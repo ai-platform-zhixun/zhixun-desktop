@@ -1,0 +1,72 @@
+/** Apply the pilot's packaged identity before Electron acquires its instance lock. */
+
+import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
+
+interface DesktopPilotApp {
+  getPath(name: 'exe'): string
+  setPath(name: 'userData' | 'sessionData' | 'temp' | 'logs' | 'crashDumps', path: string): void
+  setAppUserModelId(id: string): void
+}
+
+export function assertDesktopPilotDrive(path: string): void {
+  if (!isAbsolute(path) || (process.platform === 'win32' && !/^[a-bd-z]:[\\/]/iu.test(normalize(path)))) {
+    throw new Error('智询必须使用非 C 盘的本地绝对路径。' + path)
+  }
+}
+
+export function desktopPilotDataPaths(programDirectory: string) {
+  const data = join(programDirectory, 'local-data')
+  return {
+    data, userData: join(data, 'electron'), home: join(data, 'profile'), skills: join(data, 'skills'),
+    workspace: join(data, 'workspaces'), temp: join(data, 'temp'), logs: join(data, 'logs'), crash: join(data, 'crash'),
+    roaming: join(data, 'roaming'), local: join(data, 'local'),
+  }
+}
+
+function localDirectory(path: string, parent: string) {
+  mkdirSync(path, { recursive: true })
+  if (lstatSync(path).isSymbolicLink() || relative(parent, realpathSync(path)) !== relative(parent, path)) {
+    throw new Error('智询数据目录必须是程序目录中的实际文件夹。' + path)
+  }
+}
+
+export function configureDesktopPilot(manifest: unknown, application: DesktopPilotApp, environment: NodeJS.ProcessEnv): string | undefined {
+  if (typeof manifest !== 'object' || manifest === null || !('dshDesktopPilot' in manifest) || manifest.dshDesktopPilot !== true) return undefined
+  if (!('name' in manifest) || typeof manifest.name !== 'string' || !/^[a-z][a-z0-9-]+$/u.test(manifest.name)
+    || !('productName' in manifest) || typeof manifest.productName !== 'string' || manifest.productName.trim() === ''
+    || !('dshDesktopAppId' in manifest) || typeof manifest.dshDesktopAppId !== 'string'
+    || !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u.test(manifest.dshDesktopAppId)) {
+    throw new Error('desktop pilot: invalid packaged identity')
+  }
+
+  const releasePreview = environment.DSH_DESKTOP_RELEASE_PREVIEW === '1'
+  const previewRoot = environment.DSH_DESKTOP_PREVIEW_ROOT
+  delete environment.DSH_DESKTOP_RELEASE_PREVIEW
+  delete environment.DSH_DESKTOP_PREVIEW_ROOT
+  const programDirectory = releasePreview ? previewRoot : dirname(application.getPath('exe'))
+  if (programDirectory === undefined) throw new Error('无法确认智询预览目录。')
+  assertDesktopPilotDrive(programDirectory)
+  const root = realpathSync(resolve(programDirectory))
+  assertDesktopPilotDrive(root)
+  const paths = desktopPilotDataPaths(root)
+  for (const directory of Object.values(paths)) localDirectory(directory, root)
+  application.setPath('userData', paths.userData)
+  application.setPath('sessionData', paths.userData)
+  application.setPath('temp', paths.temp)
+  application.setPath('logs', paths.logs)
+  application.setPath('crashDumps', paths.crash)
+  application.setAppUserModelId(manifest.dshDesktopAppId)
+  environment.DSH_HOME = paths.home
+  environment.DSH_ZHIXUN_SKILLS_DIR = paths.skills
+  environment.DSH_ZHIXUN_WORKSPACE_DIR = paths.workspace
+  environment.DSH_ZHIXUN_NO_C_WORK = '1'
+  environment.TEMP = paths.temp
+  environment.TMP = paths.temp
+  environment.TMPDIR = paths.temp
+  environment.APPDATA = paths.roaming
+  environment.LOCALAPPDATA = paths.local
+  environment.DSH_PERMISSION_MODE = 'workspace-write'
+  environment.DSH_TELEMETRY_DISABLED = '1'
+  return manifest.productName
+}

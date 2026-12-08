@@ -1,0 +1,96 @@
+# 智询 Windows 开发与交付工作区
+
+此仓库包含 DSH `0.2.2-rc.5` 的完整 Windows 宿主源码、构建工具及当前四个智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。
+
+```text
+zhixun-desktop/
+├── apps/desktop/                 Electron 客户端及 Windows 打包
+├── apps/desktop-host/            桌面宿主
+├── packages/                     宿主依赖的 DSH 源码包
+├── vendor/                       宿主固定上游源码
+├── plugin-project/               预装插件及后续插件工程
+│   ├── dsh-better-sidebar-original/
+│   ├── dsh-context/
+│   ├── dsh-skills-manager-original/
+│   └── zx-mnemon/
+├── scripts/zhixun-workspace.ps1   插件构建、打包和调试入口
+└── .vscode/launch.json            三个调试进程的连接配置
+```
+
+源码随所属工程维护。Electron 桌面端在 `apps/desktop/src/`，桌面宿主在 `apps/desktop-host/src/`，宿主共用的模块在 `packages/<分组>/<包>/src/`。附件中的 `src/` 是各插件工程下的源码目录。
+
+每个插件子目录都是一个独立工程，按约束文档维护以下结构。TypeScript 工程使用 `index.ts` 和 `client.ts`，发布统一使用 JavaScript。后续开发的插件也放在 `plugin-project/` 下，只有列入 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) 的版本会装进安装器。
+
+```text
+plugin-project/<插件目录>/
+├── package.json           插件身份、导出入口和装包清单
+├── pnpm-lock.yaml         使用 pnpm 管理依赖的插件保留
+├── cordis.patch.yml       宿主加载声明
+├── src/
+│   ├── index.ts           服务端源码入口
+│   ├── client.ts          客户端源码入口
+│   └── assets/            运行时资源源码
+├── scripts/
+│   └── build.mjs          编译入口
+├── dist/                 编译后的入口与资源
+├── release/              离线 tgz 归档
+└── README.md             开发和使用说明
+```
+
+记忆插件使用 `src/index.js` 和 `src/client.js`，复用宿主锁定的 esbuild。其主插件与三个配套包分别输出到 `release/`。必要的上游构建输入随记忆插件的 `vendor/` 维护。
+
+## 准备依赖
+
+使用 Windows x64、Node.js 24.9 或更新的受支持版本、PowerShell 7、Python 和 Git，在非 C 盘的 Git 检出目录中运行构建。宿主锁定 pnpm 11.28.5，独立插件以各自 `package.json` 的版本声明为准。构建记录需要有效的 Git 提交。
+
+新机器使用获准的包仓库，并按锁文件分别准备宿主及各独立插件的依赖。离线机器使用预先准备好的 pnpm 内容存储。下列命令会读取存储路径并按锁文件执行离线安装。
+
+```powershell
+$env:npm_config_offline = 'true'
+$env:npm_config_registry = 'http://127.0.0.1:9/'
+$hostStore = Read-Host '宿主离线 pnpm 存储目录'
+$pluginStore = Read-Host '插件离线 pnpm 存储目录'
+pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --store-dir $hostStore
+pnpm --dir plugin-project/dsh-better-sidebar-original install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --store-dir $pluginStore
+pnpm --dir plugin-project/dsh-context install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --store-dir $pluginStore
+pnpm --dir plugin-project/dsh-skills-manager-original install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --store-dir $pluginStore
+```
+
+包归档验证、生成的安装器和预装插件配置均从当前检出解析。开发缓存、`node_modules/`、调试数据及生成物由 Git 忽略。
+
+## 编译和打包
+
+Windows 离线打包缓存包含 `downloads/`、生产依赖的 `pnpm-store/` 和 `pnpm-metadata/`，以及 `electron-builder-cache/` 下的 Windows 工具。生产依赖解析会读取包仓库元数据，开发依赖的安装存储与这份缓存分别准备。`-PrimaryRuntimeDir` 传入对应宿主版本和 Windows x64 的完整运行时目录。
+
+```powershell
+pnpm run build --profile local
+pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Plugins
+python scripts/verify-offline-archives.py --desktop --layout
+$packageCache = Read-Host '已准备的 Windows 打包缓存目录'
+$primaryRuntime = Read-Host '版本匹配的 Windows x64 primary-runtime 目录'
+pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Package -PackageCacheDir $packageCache -PrimaryRuntimeDir $primaryRuntime
+```
+
+成功时，安装器更新至 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。构建记录与运行时冒烟验证存放在 `apps/desktop/.desktop-build/packaging-runs/`。每次正式发放核对安装器 SHA256，按 [Windows 打包说明](apps/desktop/packaging/README.zh.md) 执行干净环境验收。
+
+## 调试
+
+完成一次打包后，可以直接使用工作区生成的 Electron 和主运行时。修改源代码后添加 `-Compile`，随后连接 VS Code 的对应调试配置。
+
+```powershell
+pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
+```
+
+| 调试对象 | 本机地址 | 配置名 |
+|---|---|---|
+| Electron 主进程 | `127.0.0.1:9229` | 智询 Desktop Main |
+| DSH Host | `127.0.0.1:9230` | 智询 Desktop Host |
+| Renderer | `127.0.0.1:9222` | 智询 Desktop Renderer |
+
+也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的四个插件、品牌和模型装配，启动同一份产品预览。
+
+Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后选择 `1 启动`，预览本工作区生成的安装包。
+
+```powershell
+pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Preview
+```

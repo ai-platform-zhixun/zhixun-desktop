@@ -1,0 +1,31 @@
+.heroMark {
+  display: block;
+  object-fit: contain;
+}
+
+.heroTitle {
+  display: block;
+  text-align: center;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--dsw-font-family-brand);
+  font-size: inherit;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.englishName {
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-label-primary-inverted);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.03em;
+}

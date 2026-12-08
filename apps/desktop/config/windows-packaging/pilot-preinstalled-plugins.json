@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "name": "zhixun_sidebar",
+      "version": "0.1.1",
+      "directory": "dsh-better-sidebar-original",
+      "artifact": "release/zhixun_sidebar-0.1.1.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "LICENSE", "dist/index.js", "dist/client.js", "dist/client-editor.js",
+        "dist/client-locale.js", "dist/client-mermaid.js", "dist/client-terminal.js"
+      ]
+    },
+    {
+      "name": "dsh-context",
+      "version": "0.90.1+zx.3",
+      "directory": "dsh-context",
+      "artifact": "release/dsh-context-0.90.1-zx.3.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "dist/index.js", "dist/client.js"]
+    },
+    {
+      "name": "@michengai/dsh-skills-manager",
+      "version": "1.5.7+zx.22",
+      "directory": "dsh-skills-manager-original",
+      "artifact": "release/michengai-dsh-skills-manager-1.5.7-zx.22.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "LICENSE", "dist/index.js", "dist/desktop-library.js", "dist/client.js", "dist/skill-icons.js",
+        "dist/assets/icon.svg", "dist/assets/locale/zh.json",
+        "dist/assets/library/general/material-check/SKILL.md", "dist/assets/library/general/meeting-notes/SKILL.md",
+        "dist/assets/library/general/weekly-review/SKILL.md", "dist/assets/library/general/executive-brief/SKILL.md",
+        "dist/assets/library/general/table-reconciliation/SKILL.md", "dist/assets/library/general/data-summary-charts/SKILL.md",
+        "dist/assets/library/general/evidence-evaluation/SKILL.md", "dist/assets/library/general/work-plan-milestones/SKILL.md",
+        "dist/assets/library/general/team-communication/SKILL.md", "dist/assets/library/general/policy-process-draft/SKILL.md",
+        "dist/assets/library/general/document-delivery-check/SKILL.md", "dist/assets/library/general/batch-document-conversion/SKILL.md",
+        "dist/assets/library/general/structured-data-delivery/SKILL.md", "dist/assets/library/general/offline-html-delivery/SKILL.md",
+        "dist/assets/library/general/data-quality-check/SKILL.md", "dist/assets/library/general/table-clean-merge/SKILL.md",
+        "dist/assets/library/general/metric-delta-analysis/SKILL.md", "dist/assets/library/general/synthetic-test-data/SKILL.md"
+      ],
+      "dependencyArtifacts": ["release/fflate-0.8.3.tgz"]
+    },
+    {
+      "name": "dsh-mnemon",
+      "version": "0.5.44+zx.7",
+      "directory": "zx-mnemon",
+      "artifact": "release/dsh-mnemon-0.5.44-zx.7.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "dist/index.js", "dist/client.js"],
+      "dependencyArtifacts": [
+        "release/dsh-mnemon-source-runtime-0.5.19-zx.2.tgz",
+        "release/dsh-mnemon-source-documents-0.6.0-zx.2.tgz",
+        "release/dsh-mnemon-strategy-default-three-tier-0.5.13-zx.1.tgz"
+      ]
+    }
+  ]
+}

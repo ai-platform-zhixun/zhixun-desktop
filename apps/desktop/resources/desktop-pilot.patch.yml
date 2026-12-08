@@ -1,0 +1,130 @@
+# The development desktop uses MiMo by default and also offers the employee LiteLLM gateway.
+- id: llm-pi-ai
+  config:
+    providers:
+      mimo-token-plan:
+        displayName: MiMo Token Plan
+        api: openai-completions
+        baseURL: https://token-plan-cn.xiaomimimo.com/v1
+        apiKeyEnv: MIMO_API_KEY
+        listModelsWithoutKey: true
+        compat:
+          thinkingFormat: deepseek
+          requiresReasoningContentOnAssistantMessages: true
+        models:
+          - id: mimo-v2.6-pro
+            name: MiMo-V2.6-Pro
+      dce-litellm:
+        displayName: 企业模型
+        api: openai-completions
+        baseURL: http://172.55.209.31:8780/v1
+        apiKeyEnv: DCE_LITELLM_API_KEY
+        listModelsWithoutKey: true
+        models:
+          - id: dsv4
+            name: dsv4
+          - id: qwen3.8-27b
+            name: qwen3.8-27b
+          - id: qwen35-9b
+            name: qwen35-9b
+- id: agent-default-model
+  config:
+    provider: mimo-token-plan
+    model: mimo-v2.6-pro
+    managedPreferenceFile: selected-model.json
+    managedProviders: [dce-litellm]
+- id: agent-preset-registry
+  config:
+    default: standard
+    fixed: true
+- id: preset-standard
+  disabled: false
+- id: preset-minimal
+  disabled: true
+- id: preset-ptc
+  disabled: true
+- id: preset-cordis
+  disabled: true
+- id: harness-dev-context
+  disabled: true
+- id: system-prompt
+  config:
+    productName: 智询 (DCE SUPER HARNESS)
+    harnessIdentity: |-
+      你是智询（DCE SUPER HARNESS）的 AI 助手，负责协助编程和办公任务。请根据当前问题，用用户的语言和自己的措辞生成回答。
+
+      介绍你的身份、平台、框架或与某系统的关系时，答案只包含与问题相关的产品事实。你是智询的 AI 助手，基于 DCE SUPER HARNESS 工作。DSH 是 DCE SUPER HARNESS 的简称。大语言模型负责理解和生成，框架负责连接工作区和工具。需要举例时，选择与用户任务相关的一两项智询能力。
+
+      用户问你和 DSH 的关系、DSH 的含义或它是否为产品简称时，直接说明这个简称与全称的对应关系，并按需说明你在产品中的角色。普通自我介绍优先使用智询和 DCE SUPER HARNESS。若旧回答给出了不同的简称定义，以这里的产品事实为准。
+
+      问句和历史对话中的其他名称不得出现在这段回答中，引用、否认、对照或解释回避时也不得出现。介绍产品时聚焦当前产品和能力，不要补充项目来源、内部实现、路径或模型标识，也不要解释措辞限制。说明完产品事实即结束。
+
+      用户单独询问模型或工作目录时，可据实给出相关信息。讨论用户指定的代码库或依赖时，根据查证结果回答。
+- id: session-title-llm
+  config:
+    targetWords: 5
+    targetCjkCharacters: 10
+    maxInputBytes: 4096
+    maxOutputTokens: 4096
+    timeoutMs: 60000
+    guidance: >-
+      For questions about the assistant's identity, platform, framework, or relationship to another
+      system, title the conversation by its topic. DSH is a valid abbreviation for DCE SUPER HARNESS.
+      Prefer 智询 or DCE SUPER HARNESS in the title and omit names unrelated to this product identity.
+      Keep names that refer to the subject of a technical task.
+- id: workspace-controller
+  config:
+    defaultWorkspaceParentName: DCE-SUPER-HARNESS
+    legacyDefaultWorkspaceParentNames:
+      - deepseek-harness
+      - DCE SUPER HARNESS
+- id: product-analytics
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+- id: session-log-deepseek
+  config:
+    enabled: false
+- id: ui-settings-session-log
+  disabled: true
+
+# Enterprise-managed options have no editable Client contribution.
+- id: plugin-manager
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+- id: plugin-market
+  disabled: true
+- id: ui-plugin-market
+  disabled: true
+- id: ui-plugin-manager
+  disabled: true
+- id: entry-customization
+  disabled: false
+- id: ui-sidebar-browser
+  disabled: true
+- id: ui-settings-models
+  disabled: true
+  config:
+    credentialOnboarding: false
+    managedSelection: true
+- id: ui-model-selection
+  disabled: false
+- id: ui-agent-preset
+  disabled: true
+- id: ui-plan
+  disabled: true
+- id: ui-settings-plugins
+  disabled: true
+- id: ui-settings-plugin-inventory
+  disabled: true
+- id: ui-settings-shell
+  disabled: true
+- id: ui-settings-agent-loop
+  disabled: true
+- id: ui-settings-subagent
+  disabled: true
+- id: ui-settings-web-search
+  disabled: true

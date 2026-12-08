@@ -1,0 +1,3 @@
+# The audited upstream-derived entry files retain source whitespace for byte-for-byte comparison.
+src/index.js text eol=lf whitespace=-blank-at-eol,-space-before-tab
+src/client.js text eol=lf whitespace=-blank-at-eol,-space-before-tab
