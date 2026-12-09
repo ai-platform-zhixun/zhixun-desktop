@@ -193,17 +193,41 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.locator('.vw-canvas-shell').waitFor()
     await reopen()
     await page.locator('.vw-gallery-shell').waitFor()
-    await page.evaluate(() => window.publishWorkbenchOpen({
-      sessionId: 'fixture-session', artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '历史数图成果',
+    const recorded = {
+      sessionId: firstSession.id, artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '历史数图成果', gallerySession: true,
       doc: {
         id: 'recorded-artifact', name: '历史数图成果', description: '', version: '1.0.0', updatedAt: '',
         theme: { mode: 'light', accent: '#4c8dff', density: 'compact' },
-        pages: [{ id: 'page-1', name: '页面 1', layout: 'grid', blocks: [], filters: [] }],
-        dataSources: [], interactions: [], dependencies: {},
+        pages: [{ id: 'page-1', name: '页面 1', layout: 'grid', filters: [], blocks: [{
+          id: 'chart-1', componentId: 'chart.bar', title: '部门分析', x: 0, y: 0, w: 5, h: 5, props: {}, style: {},
+          binding: { sourceId: 'pending-1', mapping: {}, transforms: [] },
+        }] }],
+        dataSources: [{ id: 'pending-1', name: '待绑定数据', rows: [], kind: 'inline', classification: 'pending' }],
+        interactions: [], dependencies: {},
       },
-    }))
+    }
+    await page.evaluate(recorded => window.publishWorkbenchOpen(recorded), recorded)
     await page.getByText('会话成果版本 first-revision', { exact: true }).waitFor()
     await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
+    const editor = page.locator('.vw-chat-overlay').getByRole('textbox', { name: '消息内容' })
+    await editor.fill('调整第一张图')
+    const card = page.locator('.vw-workspace-canvas').getByRole('region', { name: '部门分析', exact: true })
+    await card.getByText('待绑定数据', { exact: true }).waitFor()
+    await card.getByText('部门分析', { exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.vw-chat-overlay')?.textContent.includes('已选 1 张卡片'))
+    await editor.waitFor()
+    assert.equal(await editor.textContent(), '调整第一张图', 'Selecting a card preserves the native unsent canvas message')
+    assert.ok(hostActions.some(entry => entry.action === 'gallery-canvas-context' && entry.body.artifactId === recorded.artifactId
+      && entry.body.revisionId === recorded.revisionId && entry.body.selectedBlockIds?.includes('chart-1')))
+    const revisedDoc = { ...recorded.doc, pages: recorded.doc.pages.map(sheet => ({ ...sheet, positioning: 'freeform',
+      blocks: sheet.blocks.map(block => ({ ...block, width: 730, title: '组织结构' })) })) }
+    await page.evaluate(revised => window.publishWorkbenchOpen(revised), {
+      ...recorded, baseRevisionId: recorded.revisionId, revisionId: 'proposed-revision', pageId: 'page-1', doc: revisedDoc,
+    })
+    await page.getByRole('button', { name: '应用到画布', exact: true }).click()
+    await page.locator('.vw-workspace-canvas').getByRole('region', { name: '组织结构', exact: true }).waitFor()
+    await page.getByRole('button', { name: '撤销上次生成', exact: true }).click()
+    await card.waitFor()
 
     const oldKey = 'zx-visual-workbench:gallery-binding'
     const migratedName = '旧版预览数图验收'
