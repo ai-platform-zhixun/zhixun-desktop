@@ -153,7 +153,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
           return <div className="vw-gallery-variant-row" key={name}>
             <span className="vw-gallery-variant-label">{label}</span>
             <div className="vw-gallery-variant-options">
-              <select className="vw-gallery-button" style={{ color: 'inherit' }}
+              <select className="vw-gallery-button vw-gallery-select"
                 aria-label={lang === 'zh' ? `${label}的图形` : `Shape for ${label}`} value={setting.kind}
                 onChange={event => {
                   const value = event.currentTarget.value
@@ -163,7 +163,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
                 {comboPreviewKinds.map(kind => <option key={kind} value={kind}>{comboKinds[kind][lang]}</option>)}
                 <option value="off" disabled={visibleSeries === 1 && setting.kind !== 'off'}>{comboKinds.off[lang]}</option>
               </select>
-              <select className="vw-gallery-button" style={{ color: 'inherit' }} disabled={setting.kind === 'off'}
+              <select className="vw-gallery-button vw-gallery-select" disabled={setting.kind === 'off'}
                 aria-label={lang === 'zh' ? `${label}的纵轴` : `Axis for ${label}`} value={setting.axis}
                 onChange={event => updateCombo(index, { axis: event.currentTarget.value === 'right' ? 'right' : 'left' })}>
                 <option value="left">{comboAxes.left[lang]}</option>

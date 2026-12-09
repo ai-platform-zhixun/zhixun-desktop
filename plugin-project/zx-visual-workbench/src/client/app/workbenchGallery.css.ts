@@ -215,6 +215,9 @@ export const GALLERY_CSS = `
 .vw-gallery-mark-key p { font-size: 11px; }
 @media (max-width: 420px) {
   .vw-gallery-variant-row { grid-template-columns: minmax(0, 1fr); }
+.vw-gallery-select { color-scheme: light; color: var(--wg-ink); font: inherit; }
+.vw-gallery-shell[data-preview-theme=dark] .vw-gallery-select { color-scheme: dark; }
+.vw-gallery-select option { color: CanvasText; background-color: Canvas; }
 }
 @container gallery-main (max-width: 550px) {
   .vw-gallery-toolbar { margin-inline-start: 0; }

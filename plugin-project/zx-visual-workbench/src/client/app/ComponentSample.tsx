@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 import { bindRows } from '../../shared/transforms'
-import { comboChartSample } from '../components/charts/basic/combo'
+import { comboChartSample, comboPreviewMeasures } from '../components/charts/basic/combo'
+import { CHART_COLORS } from '../registry/toolkit'
 import type { ComponentDefinition } from '../registry/types'
 import { defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
 
@@ -15,6 +16,27 @@ interface Props {
 }
 
 const ignoreEvent = () => {}
+
+const { blue, teal, orange, amber, pink, purple } = CHART_COLORS
+const customComboPalette = [teal, orange, purple]
+const comboPalettes: Record<string, string[]> = {
+  'bar-line': [blue, amber],
+  'stacked-line': [blue, teal, orange],
+  'area-line': [purple, teal],
+  'bar-scatter': [blue, pink],
+  pareto: [purple, amber],
+}
+
+function comboSamplePalette(config: Record<string, unknown>): string[] {
+  const composition = config['composition']
+  const series = config['comboPreviewSeries']
+  if (composition === 'custom' && Array.isArray(series)) {
+    // Keep each sample measure's color when a preceding series is hidden.
+    return series.map((entry, index) =>
+      customComboPalette[comboPreviewMeasures.findIndex(name => name === entry?.name)] ?? customComboPalette[index % customComboPalette.length])
+  }
+  return typeof composition === 'string' ? comboPalettes[composition] ?? comboPalettes['bar-line'] : comboPalettes['bar-line']
+}
 
 const thumbnailOptions = ['showLegend', 'showLabels', 'showPercent', 'showValue', 'showValues', 'showBrush', 'interactive']
 const heatThumbnailValues = [
@@ -59,10 +81,12 @@ export function ComponentSample({ definition, width, height, thumbnail = false, 
         rows = rows.slice(0, 4)
       }
     }
+    const style = defaultStyleOf(definition)
+    if (definition.id === 'chart.combo') style['palette'] = comboSamplePalette(config)
     return {
       data: definition.prepare(bindRows(rows, mapping, [], {}), config),
       config,
-      style: defaultStyleOf(definition),
+      style,
     }
   }, [definition, thumbnail, previewConfig, includeSampleGroup])
   const Preview = definition.render

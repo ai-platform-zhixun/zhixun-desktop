@@ -239,6 +239,11 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await page.keyboard.press('Escape')
   await componentSearch.fill('环形图')
   assert.deepEqual(await catalogIds(), ['chart.pie'])
+  const comboColors = (scope) => scope.locator('[data-chart-mark]').evaluateAll(marks => [...new Set(marks.map(mark => {
+    const style = getComputedStyle(mark)
+    return mark.matches('[data-chart-mark=line], [data-chart-mark=area]') ? style.stroke : style.fill
+  }))].sort())
+  const palettes = []
   assert.ok(await catalog.getByRole('region', { name: '看占比', exact: true })
     .getByRole('heading', { name: '环形图', exact: true }).isVisible())
   await byShape.click()
@@ -246,6 +251,10 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.deepEqual(await catalogIds(), ['chart.pie'])
   await componentCards.getByRole('button', { name: '查看详情' }).click()
   const presetPie = page.getByRole('dialog', { name: '饼图', exact: true })
+    const palette = await comboColors(detail)
+    assert.ok(palette.length >= 2)
+    assert.deepEqual(await comboColors(card), palette)
+    palettes.push(palette.join('|'))
   assert.equal(await presetPie.getByRole('button', { name: '环形图', exact: true }).getAttribute('aria-pressed'), 'true')
   await presetPie.getByText('总计', { exact: true }).waitFor({ state: 'visible' })
   await page.keyboard.press('Escape')
@@ -253,15 +262,53 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await catalog.locator('[data-component-id="chart.bar"]').getByRole('button', { name: '查看详情' }).click()
   const barDetail = page.getByRole('dialog', { name: '柱状图', exact: true })
   const barMarks = barDetail.locator('.vw-gallery-component-preview svg rect.zx-item')
+  assert.equal(new Set(palettes).size, comboPresets.length)
+  if (capture) await capture('combo-palettes', combinations)
   await barMarks.first().waitFor()
   const barBoxes = () => barMarks.evaluateAll(marks => marks.map(mark => ({
     x: mark.x.baseVal.value, y: mark.y.baseVal.value,
+  if (switchTheme) {
+    await switchTheme('dark')
+    await shell.and(page.locator('[data-preview-theme=dark]')).waitFor()
+    const pickers = sampleSeries.getByRole('combobox')
+    const previousScheme = await page.evaluate(() => {
+      const previous = document.body.style.colorScheme
+      document.body.style.colorScheme = 'light'
+      return previous
+    })
+    try {
+      const contrastChecks = await pickers.evaluateAll(selects => selects.map(select => {
+        const luminance = (color) => color.match(/[\d.]+/gu).slice(0, 3).reduce((sum, part, index) => {
+          const channel = Number(part) / 255
+          return sum + [0.2126, 0.7152, 0.0722][index] * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+        }, 0)
+        const option = getComputedStyle(select.options[0])
+        const text = luminance(option.color)
+        const background = luminance(option.backgroundColor)
+        return { scheme: getComputedStyle(select).colorScheme, darkMenu: background < 0.2, contrast: (text + 0.05) / (background + 0.05) }
+      }))
+      assert.equal(contrastChecks.length, 6)
+      assert.ok(contrastChecks.every(({ scheme, darkMenu, contrast }) => scheme === 'dark' && darkMenu && contrast >= 4.5))
+    } finally {
+      await page.evaluate(previous => { document.body.style.colorScheme = previous }, previousScheme)
+    }
+    if (capture) await capture('combo-custom-dark', customDetail)
+    await switchTheme('light')
+    await shell.and(page.locator('[data-preview-theme=light]')).waitFor()
+  }
     width: mark.width.baseVal.value, height: mark.height.baseVal.value,
   })))
   const vertical = barDetail.getByRole('button', { name: '纵向', exact: true })
   const horizontal = barDetail.getByRole('button', { name: '横向', exact: true })
   assert.equal(await vertical.getAttribute('aria-pressed', { timeout: 2500 }), 'true')
   const firstColumn = (await barBoxes())[0]
+  const scatter = customDetail.locator('[data-chart-mark=scatter]').first()
+  const priorColor = await scatter.getAttribute('fill')
+  const actualShape = sampleSeries.getByRole('combobox', { name: '实际的图形' })
+  await actualShape.selectOption('off')
+  await customDetail.locator('[data-chart-mark=area]').waitFor({ state: 'detached' })
+  assert.equal(await scatter.getAttribute('fill'), priorColor)
+  await actualShape.selectOption('area')
   assert.ok(firstColumn.height > firstColumn.width)
   await horizontal.click()
   assert.equal(await horizontal.getAttribute('aria-pressed'), 'true')
