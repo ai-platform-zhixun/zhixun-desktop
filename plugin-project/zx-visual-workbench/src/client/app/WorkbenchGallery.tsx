@@ -18,6 +18,7 @@ const THEME_ATTRIBUTE = 'data-ds-dark-theme'
 const PREVIEW_BINDING_KEY = 'zx-visual-workbench:gallery-binding'
 
 type Layout = 'masonry' | 'grid'
+type GalleryMenu = 'template' | 'component' | 'own'
 type Scope = { kind: 'all' | 'own' } | { kind: 'template'; category?: typeof CATEGORIES[number] }
   | { kind: 'component'; category: GalleryComponentCategory }
 type GalleryExample = typeof galleryExamples[number]
@@ -82,23 +83,19 @@ async function loadGalleryWorkspace(signal: AbortSignal): Promise<GalleryWorkspa
   return opened
 }
 
-function GallerySection({ name, children, defaultOpen = true, onExpand }: {
+function GallerySection({ name, children, open, onToggle }: {
   name: string
   children: ReactNode
-  defaultOpen?: boolean
-  onExpand?: () => void
+  open: boolean
+  onToggle: () => void
 }): ReactElement {
-  const [open, setOpen] = useState(defaultOpen)
   const label = useId()
   const content = useId()
   return (
     <section aria-labelledby={label} className="vw-gallery-side-section">
       <h2>
         <button id={label} className="vw-gallery-section-toggle" type="button" aria-expanded={open} aria-controls={content}
-          onClick={() => {
-            setOpen(!open)
-            if (!open) onExpand?.()
-          }}>
+          onClick={onToggle}>
           <span>{name}</span><span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
         </button>
       </h2>
@@ -164,6 +161,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   const mounted = useRef(false)
   const [details, setDetails] = useState<Details>()
   const [scope, setScope] = useState<Scope>({ kind: 'all' })
+  const [expandedMenu, setExpandedMenu] = useState<GalleryMenu>()
   const [layout, setLayout] = useState<Layout>('masonry')
   const [search, setSearch] = useState('')
   const [componentSearch, setComponentSearch] = useState('')
@@ -244,6 +242,15 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
     setScope({ kind: 'component', category })
   }
 
+  function toggleMenu(menu: GalleryMenu): void {
+    const next = expandedMenu === menu ? undefined : menu
+    setExpandedMenu(next)
+    if (next === 'component') {
+      setChartFindMode('shape')
+      showComponents('charts')
+    }
+  }
+
   async function newSession(): Promise<void> {
     if (action.current || !navigation || !workspaceId) return
     action.current = true
@@ -272,7 +279,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
           </button>
         </header>
         <nav className="vw-gallery-side-nav" aria-label={copy.navigation}>
-          <GallerySection name={copy.templates}>
+          <GallerySection name={copy.templates} open={expandedMenu === 'template'} onToggle={() => toggleMenu('template')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'template' && !scope.category}
               onClick={() => setScope({ kind: 'template' })}>{copy.allTemplates}<span aria-hidden="true">{galleryExamples.filter(item => item.kind === 'template').length}</span></button>
             {CATEGORIES.map(category => (
@@ -281,17 +288,14 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
                 onClick={() => setScope({ kind: 'template', category })}>{copy[category]}</button>
             ))}
           </GallerySection>
-          <GallerySection name={copy.components} defaultOpen={false} onExpand={() => {
-            setChartFindMode('shape')
-            showComponents('charts')
-          }}>
+          <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
             {galleryComponentCategories.map(group => (
               <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
                 aria-pressed={inComponents && scope.category === group.id}
                 onClick={() => showComponents(group.id)}>{group.name[lang]}<span aria-hidden="true">{group.components.length}</span></button>
             ))}
           </GallerySection>
-          <GallerySection name={copy.own}>
+          <GallerySection name={copy.own} open={expandedMenu === 'own'} onToggle={() => toggleMenu('own')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'own'}
               onClick={() => setScope({ kind: 'own' })}>{copy.allOwn}</button>
           </GallerySection>
