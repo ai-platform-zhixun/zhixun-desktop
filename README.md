@@ -1,4 +1,4 @@
-# 智询桌面客户端 · DCE SUPER HARNESS
+# 智询桌面客户端 · ZhiXun HARNESS
 
 本仓库用于智询 Windows x64 桌面客户端的开发、调试和离线打包，包含 Electron 客户端、桌面宿主及侧栏、上下文、技能管理、记忆管理四个预装插件。
 
