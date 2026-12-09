@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LocalText } from '../../shared/schema'
+import { comboPreviewKinds, comboPreviewMeasures, type ComboPreviewSeries } from '../components/charts/basic/combo'
 import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
@@ -15,7 +16,22 @@ interface VariantGroup {
   options: { value: VariantValue; label: LocalText }[]
 }
 
-const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon'])
+const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon', 'composition'])
+const comboKinds: Record<ComboPreviewSeries['kind'] | 'off', LocalText> = {
+  bar: { zh: '柱形', en: 'Bar' },
+  line: { zh: '折线', en: 'Line' },
+  area: { zh: '面积', en: 'Area' },
+  scatter: { zh: '散点', en: 'Point' },
+  off: { zh: '隐藏', en: 'Hidden' },
+}
+const comboAxes = {
+  left: { zh: '左轴', en: 'Left axis' },
+  right: { zh: '右轴', en: 'Right axis' },
+}
+type ComboSetting = { kind: ComboPreviewSeries['kind'] | 'off'; axis: ComboPreviewSeries['axis'] }
+const initialComboSettings: ComboSetting[] = [
+  { kind: 'bar', axis: 'left' }, { kind: 'line', axis: 'left' }, { kind: 'off', axis: 'right' },
+]
 const booleanVariants: Record<string, readonly string[]> = {
   'chart.line': ['smooth'],
   'chart.scatter': ['showTrend'],
@@ -53,7 +69,9 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   const controls: VariantGroup[] = []
   for (const [key, field] of Object.entries(fields)) {
     if (field.type === 'enum' && field.options.length > 1 && variantKeys.has(key)) {
-      controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options: field.options })
+      const options = definition.id === 'chart.combo' && key === 'composition' ? [...field.options,
+        { value: 'custom', label: { zh: '自定义组合', en: 'Custom combination' } }] : field.options
+      controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options })
     }
     if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
       const form = booleanForms[key]
@@ -98,7 +116,21 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   initialValues?: GalleryVariantValues
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
-  const groups = variantGroups(definition)
+  const [comboSettings, setComboSettings] = useState(initialComboSettings)
+  const combo = definition.id === 'chart.combo'
+  const custom = combo && values['composition'] === 'custom'
+  const defaultSharedAxis = combo && (values['composition'] === 'area-line' || values['composition'] === 'bar-scatter')
+  const activeValues = defaultSharedAxis && values['mode'] === undefined ? { ...values, mode: 'shared' } : values
+  const groups = variantGroups(definition).filter(group =>
+    !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
+  const preview = galleryVariantPreview(definition, activeValues)
+  const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
+  const updateCombo = (index: number, change: Partial<ComboSetting>) =>
+    setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
+  const customPreview = custom ? { ...preview, previewConfig: { ...preview.previewConfig,
+    comboPreviewSeries: comboSettings.flatMap((setting, index): ComboPreviewSeries[] =>
+      setting.kind === 'off' ? [] : [{ ...setting, kind: setting.kind, name: comboPreviewMeasures[index] }]),
+  } } : preview
   return (
     <>
       {groups.length > 0 && <div className="vw-gallery-variants">
@@ -108,7 +140,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
             <div className="vw-gallery-variant-options">
               {group.options.map(option => (
                 <button type="button" className="vw-gallery-button" key={String(option.value)}
-                  aria-pressed={(values[group.key] ?? group.initial) === option.value}
+                  aria-pressed={(activeValues[group.key] ?? group.initial) === option.value}
                   onClick={() => setValues(previous => group.key === 'sampleSigned' && option.value === true
                     ? { ...previous, sampleSigned: true, orientation: 'horizontal', mode: 'stacked' }
                     : { ...previous, [group.key]: option.value })}>
@@ -119,8 +151,36 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
           </div>
         ))}
       </div>}
+      {custom && <div className="vw-gallery-variants" role="group" aria-label={lang === 'zh' ? '样例数据系列' : 'Sample data series'}>
+        <span className="vw-gallery-variant-label">{lang === 'zh' ? '样例数据' : 'Sample data'}</span>
+        {comboPreviewMeasures.map((name, index) => {
+          const setting = comboSettings[index]
+          const label = lang === 'zh' ? name : ['Actual', 'Target', 'Previous period'][index]
+          return <div className="vw-gallery-variant-row" key={name}>
+            <span className="vw-gallery-variant-label">{label}</span>
+            <div className="vw-gallery-variant-options">
+              <select className="vw-gallery-button" style={{ color: 'inherit' }}
+                aria-label={lang === 'zh' ? `${label}的图形` : `Shape for ${label}`} value={setting.kind}
+                onChange={event => {
+                  const value = event.currentTarget.value
+                  const kind = value === 'off' ? 'off' : comboPreviewKinds.find(option => option === value)
+                  if (kind) updateCombo(index, { kind })
+                }}>
+                {comboPreviewKinds.map(kind => <option key={kind} value={kind}>{comboKinds[kind][lang]}</option>)}
+                <option value="off" disabled={visibleSeries === 1 && setting.kind !== 'off'}>{comboKinds.off[lang]}</option>
+              </select>
+              <select className="vw-gallery-button" style={{ color: 'inherit' }} disabled={setting.kind === 'off'}
+                aria-label={lang === 'zh' ? `${label}的纵轴` : `Axis for ${label}`} value={setting.axis}
+                onChange={event => updateCombo(index, { axis: event.currentTarget.value === 'right' ? 'right' : 'left' })}>
+                <option value="left">{comboAxes.left[lang]}</option>
+                <option value="right">{comboAxes.right[lang]}</option>
+              </select>
+            </div>
+          </div>
+        })}
+      </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
-      <GalleryComponentPreview definition={definition} theme={theme} {...galleryVariantPreview(definition, values)} />
+      <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
     </>
   )
 }

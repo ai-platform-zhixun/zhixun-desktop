@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 import { bindRows } from '../../shared/transforms'
+import { comboChartSample } from '../components/charts/basic/combo'
 import type { ComponentDefinition } from '../registry/types'
 import { defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
 
@@ -39,8 +40,11 @@ export function ComponentSample({ definition, width, height, thumbnail = false, 
   const { data, config, style } = useMemo(() => {
     const sample = thumbnail && definition.id === 'chart.heatmap' ? heatThumbnailSample
       : definition.id === 'chart.bar' && previewConfig?.['sampleSigned'] === true ? signedBarSample
+      : definition.id === 'chart.combo' ? comboChartSample(previewConfig?.['composition'])
       : definition.sample()
     const config = { ...defaultPropsOf(definition), ...previewConfig }
+    if (definition.id === 'chart.combo' && config['mode'] === 'dual' &&
+      (config['composition'] === 'bar-line' || config['composition'] === 'stacked-line')) config['rightUnit'] = '%'
     const mapping: Record<string, string> = { ...sample.mapping }
     if (!includeSampleGroup) delete mapping['group']
     let rows = sample.rows

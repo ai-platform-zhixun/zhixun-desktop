@@ -16,11 +16,14 @@ export interface CartesianData {
   categories: string[]
   series: {
     name: string
-    kind: 'bar' | 'line'
+    kind: 'bar' | 'line' | 'area' | 'scatter'
     axis: 'left' | 'right'
     points: (CartesianPoint | null)[]
   }[]
   layout?: 'waterfall' | 'histogram'
+  stackBars?: boolean
+  rightPercent?: boolean
+  message?: string
 }
 
 export const cartesianStyle: SchemaNode = {
@@ -63,21 +66,22 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
   const { categories, series, layout } = data
   if (categories.length === 0 || !series.some(item => item.points.some(point => point !== null))) {
     return <svg width={width} height={height} role="img">
-      {!thumbnail && <text x={width / 2} y={height / 2} fill={THEME.textDim} fontSize={12} textAnchor="middle">暂无数据</text>}
+      {!thumbnail && <text x={width / 2} y={height / 2} fill={THEME.textDim} fontSize={12} textAnchor="middle">{data.message ?? '暂无数据'}</text>}
     </svg>
   }
   const dual = series.some(item => item.axis === 'right')
+  const hasLeft = series.some(item => item.axis === 'left')
   const leftUnit = typeof config['leftUnit'] === 'string' ? config['leftUnit'] : ''
-  const rightUnit = typeof config['rightUnit'] === 'string' ? config['rightUnit'] : ''
+  const rightUnit = data.rightPercent ? '%' : typeof config['rightUnit'] === 'string' ? config['rightUnit'] : ''
   const leftDomain = axisDomain(series, 'left')
-  const rightDomain = axisDomain(series, 'right')
+  const rightDomain: [number, number] = data.rightPercent ? [0, 100] : axisDomain(series, 'right')
   const leftTicks = levels5(...leftDomain)
   const rightTicks = levels5(...rightDomain)
   const leftStep = (leftDomain[1] - leftDomain[0]) / 4
   const rightStep = (rightDomain[1] - rightDomain[0]) / 4
   const gutter = (ticks: number[], step: number, unit: string) =>
     Math.min(width * 0.18, 8 + Math.max(...ticks.map(tick => textWidth(axisLabel(tick, step) + unit, 10))))
-  const left = thumbnail ? 9 : gutter(leftTicks, leftStep, leftUnit)
+  const left = thumbnail || !hasLeft ? 9 : gutter(leftTicks, leftStep, leftUnit)
   const right = width - (thumbnail ? 9 : dual ? gutter(rightTicks, rightStep, rightUnit) : 10)
   const hasLegend = !thumbnail && layout === undefined && height >= 90
   const top = hasLegend ? 26 : 9
@@ -89,7 +93,10 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
     return bottom - (bottom - top) * ((value / 2 - min / 2) / (max / 2 - min / 2))
   }
   const barCount = series.filter(item => item.kind === 'bar').length
-  const barWidth = band * (layout === 'histogram' ? 0.98 : 0.72) / Math.max(1, barCount)
+  const layerFor = { area: 0, bar: 1, line: 2, scatter: 2 }
+  const layers = series.map((item, index) => ({ item, index }))
+    .sort((left, right) => layerFor[left.item.kind] - layerFor[right.item.kind])
+  const barWidth = band * (layout === 'histogram' ? 0.98 : 0.72) / (data.stackBars ? 1 : Math.max(1, barCount))
   const active = (index: number) => hovered === index || selection === categories[index]
   const getTip = (index: number) => [
     categories[index],
@@ -120,7 +127,7 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
       return <g key={index}>
         <line x1={left} x2={right} y1={at} y2={at} stroke={THEME.grid} strokeDasharray={GRID_DASH} />
         {!thumbnail && <>
-          <text x={left - 4} y={at + 3} textAnchor="end" fill={THEME.textDim} fontSize={10}>{labelFor(tick, leftStep, leftUnit)}</text>
+          {hasLeft && <text x={left - 4} y={at + 3} textAnchor="end" fill={THEME.textDim} fontSize={10}>{labelFor(tick, leftStep, leftUnit)}</text>}
           {dual && <text x={right + 4} y={at + 3} fill={THEME.textDim} fontSize={10}>{labelFor(rightTicks[index], rightStep, rightUnit)}</text>}
         </>}
       </g>
@@ -131,20 +138,27 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
       return <line key={index} x1={center(index) + barWidth / 2} x2={center(index + 1) - barWidth / 2}
         y1={at} y2={at} stroke={THEME.textDim} strokeDasharray={GRID_DASH} />
     })}
-    {series.map((item, seriesIndex) => {
+    {layers.map(({ item, index: seriesIndex }) => {
       const color = colorAt(seriesIndex, style)
-      if (item.kind === 'line') {
-        let hasPrevious = false
-        const path = item.points.map((point, index) => {
-          if (!point) { hasPrevious = false; return '' }
-          const command = hasPrevious ? 'L' : 'M'
-          hasPrevious = true
-          return `${command}${center(index)} ${y(point.value, item.axis)}`
-        }).join(' ')
+      if (item.kind !== 'bar') {
+        const segments: { x: number; y: number }[][] = []
+        let current: { x: number; y: number }[] | undefined
+        item.points.forEach((point, index) => {
+          if (!point) { current = undefined; return }
+          if (!current) { current = []; segments.push(current) }
+          current.push({ x: center(index), y: y(point.value, item.axis) })
+        })
+        const baseline = y(0, item.axis)
+        const paths = segments.map(segment => {
+          const path = segment.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`).join(' ')
+          return item.kind === 'area' ? `${path} L${segment[segment.length - 1].x} ${baseline} L${segment[0].x} ${baseline} Z` : path
+        })
         return <g key={seriesIndex}>
-          <path data-chart-mark="line" d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+          {item.kind !== 'scatter' && <path data-chart-mark={item.kind} d={paths.join(' ')}
+            fill={item.kind === 'area' ? color : 'none'} fillOpacity={0.25} stroke={color} strokeWidth={2} strokeLinejoin="round" />}
           {item.points.map((point, index) => point && <circle key={index} cx={center(index)} cy={y(point.value, item.axis)}
-            r={active(index) ? 4 : 2.5} fill={color} />)}
+            data-chart-mark={item.kind === 'scatter' ? 'scatter' : undefined}
+            r={active(index) ? 5 : item.kind === 'scatter' ? 3.5 : 2.5} fill={color} />)}
         </g>
       }
       const barIndex = series.slice(0, seriesIndex).filter(entry => entry.kind === 'bar').length
@@ -154,7 +168,7 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
         const base = y(point.base ?? 0, item.axis)
         const fill = point.tone === 'positive' ? THEME.ok : point.tone === 'negative' ? THEME.danger : color
         return <rect key={index} data-chart-mark="bar" className={itemClass(active(index), false)}
-          x={center(index) + (barIndex - barCount / 2) * barWidth} width={barWidth}
+          x={center(index) + (data.stackBars ? -0.5 : barIndex - barCount / 2) * barWidth} width={barWidth}
           y={Math.min(base, end)} height={Math.abs(base - end)} rx={layout === 'histogram' ? 0 : 2} fill={fill}
           opacity={hovered === undefined || active(index) ? 1 : 0.48} />
       })}</g>

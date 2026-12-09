@@ -62,6 +62,51 @@ test('combo aligns multiple bar and line measures and keeps their axes and missi
   assert.match(markup, /data-chart-mark="line"/u)
 })
 
+test('stacked combo adds the bars at a shared position and keeps the line on its own axis', () => {
+  const data = prepare('chart.combo', [
+    { month: 'Jan', dc: 4, retail: 2, adjustments: -3, rate: 65 },
+    { month: 'Feb', dc: 5, retail: 3, adjustments: -2, rate: 70 },
+  ], { category: 'month', value: 'dc,retail,adjustments', lineValue: 'rate' }, { composition: 'stacked-line' })
+  assert.equal(data.stackBars, true)
+  assert.deepEqual(data.series.map(series => series.points[0]), [
+    { base: 0, value: 4, raw: 4 }, { base: 4, value: 6, raw: 2 },
+    { base: 0, value: -3, raw: -3 }, { value: 65 },
+  ])
+  assert.equal(data.series[3].axis, 'right')
+})
+
+test('Pareto sorts category totals and computes their cumulative percentage from one measure', () => {
+  const rows = [{ team: 'B', count: 2 }, { team: 'A', count: 3 }, { team: 'C', count: 1 }, { team: 'A', count: 4 }]
+  const mapping = { category: 'team', value: 'count' }
+  const data = prepare('chart.combo', rows, mapping, { composition: 'pareto', mode: 'shared' })
+  assert.deepEqual(data.categories, ['A', 'B', 'C'])
+  assert.equal(data.rightPercent, true)
+  assert.deepEqual(data.series[0].points.map(point => point.value), [7, 2, 1])
+  assert.deepEqual(data.series[1].points.map(point => Math.round(point.value)), [70, 90, 100])
+  assert.equal(data.series[1].axis, 'right')
+  assert.equal(prepare('chart.combo', [{ team: 'A', count: -1 }], mapping, { composition: 'pareto' }).series.length, 0)
+})
+
+test('combo renders filled areas and scatter points from the custom preview series', () => {
+  const definition = registry.get('chart.combo')
+  const rows = [{ month: 'Jan', orders: 18, plan: 15, observations: 20 },
+    { month: 'Feb', orders: 26, plan: 21, observations: 27 }]
+  const config = { composition: 'custom', comboPreviewSeries: [
+    { name: 'orders', kind: 'area', axis: 'left' },
+    { name: 'plan', kind: 'bar', axis: 'left' },
+    { name: 'observations', kind: 'scatter', axis: 'right' },
+  ] }
+  const data = prepare('chart.combo', rows, { category: 'month', value: 'orders,plan,observations' }, config)
+  assert.deepEqual(data.series.map(({ kind, axis }) => [kind, axis]), [
+    ['area', 'left'], ['bar', 'left'], ['scatter', 'right'],
+  ])
+  const markup = renderToStaticMarkup(React.createElement(definition.render, {
+    data, width: 340, height: 230, config, style: {}, filter: {}, emit() {}, clearFilter() {},
+  }))
+  assert.match(markup, /data-chart-mark="area"/u)
+  assert.match(markup, /data-chart-mark="scatter"/u)
+})
+
 test('percentage bars normalize each category independently and keep the original amounts', () => {
   const data = prepare('chart.bar', [
     { team: '甲', group: 'P', amount: 1 }, { team: '甲', group: 'Q', amount: 3 },

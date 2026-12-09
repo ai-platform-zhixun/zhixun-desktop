@@ -75,7 +75,7 @@ type Entry = [id: string, group: LibraryGroup, purpose: Copy, aliases?: string[]
 
 const CURATED: Entry[] = [
   ['chart.bar', 'compare', ['比较不同分类的数值高低', 'Compare values across categories']],
-  ['chart.combo', 'compare', ['同图比较规模和比率', 'Compare amounts and rates on one chart'], ['柱线', '组合图', '双轴']],
+  ['chart.combo', 'compare', ['组合多种图形比较数据系列', 'Compare series using multiple chart types'], ['柱线', '组合图', '双轴']],
   ['chart.waterfall', 'compare', ['解释期初到期末的增减变化', 'Explain changes between initial and final values'], ['瀑布图', '增减', '利润桥']],
   ['chart.histogram', 'distribution', ['按区间统计原始数值的出现频率', 'Count raw observations in numerical bins'], ['直方图', '频数', '分箱']],
   ['chart.line', 'trend', ['观察按日期或顺序变化的趋势', 'Track changes over time or in order']],
