@@ -7,6 +7,11 @@ type Series = CartesianData['series'][number]
 export const comboPreviewMeasures = ['实际', '目标', '同期'] as const
 export const comboPreviewKinds = ['bar', 'line', 'area', 'scatter'] as const
 export type ComboPreviewSeries = Pick<Series, 'name' | 'kind' | 'axis'>
+export const defaultComboPreviewSeries: ComboPreviewSeries[] = [
+  { name: comboPreviewMeasures[0], kind: 'bar', axis: 'left' },
+  { name: comboPreviewMeasures[1], kind: 'line', axis: 'left' },
+  { name: comboPreviewMeasures[2], kind: 'scatter', axis: 'left' },
+]
 
 function prepare(bound: BoundData, config: Record<string, unknown>): CartesianData {
   const { rows, mapping } = bound
@@ -178,7 +183,7 @@ export const comboChart = defineComponent<CartesianData>({
         { value: 'pareto', label: { zh: '帕累托图', en: 'Pareto chart' } },
       ] },
       mode: { type: 'enum', title: { zh: '纵轴', en: 'Value axes' }, default: 'dual', options: [
-        { value: 'dual', label: { zh: '柱线双轴', en: 'Two value axes' } },
+        { value: 'dual', label: { zh: '双纵轴', en: 'Two value axes' } },
         { value: 'shared', label: { zh: '共用纵轴', en: 'Shared value axis' } },
       ] },
       leftUnit: { type: 'string', title: { zh: '左轴单位', en: 'Left axis unit' }, default: '' },

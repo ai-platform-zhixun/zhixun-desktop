@@ -358,7 +358,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
           {error && !chatOpen && <p role="alert" className="vw-gallery-error">{error}</p>}
           {inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
-              : <GalleryComponentDirectory groups={componentGroups} showGroupHeadings={byPurpose} lang={lang} theme={theme}
+              : <GalleryComponentDirectory groups={componentGroups} showGroupHeadings={byPurpose || componentGroups.some(group => group.id === 'combinations')} lang={lang} theme={theme}
                 detailLabel={copy.details} onOpen={entry => setDetails({ kind: 'component', entry })} />
             : filtered.length === 0 ? <p className="vw-gallery-empty" role="status">{copy.noWorks}</p>
             : <div ref={collection} className="vw-gallery-collection" data-layout={layout} aria-labelledby={works}>
@@ -390,7 +390,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
         closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
         <img src={details.work.preview[theme]} alt={`${details.work.title[lang]}${copy.preview}`} />
       </GalleryDetails>}
-      {details?.kind === 'component' && <GalleryDetails title={details.entry.definition.name[lang]} description={details.entry.definition.description[lang]}
+      {details?.kind === 'component' && <GalleryDetails
+        title={(details.entry.detailsName ?? (details.entry.id === 'chart.combo' ? details.entry.name : details.entry.definition.name))[lang]}
+        description={(details.entry.description ?? details.entry.definition.description)[lang]}
         closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
         <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang} />
       </GalleryDetails>}

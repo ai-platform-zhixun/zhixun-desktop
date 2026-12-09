@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LocalText } from '../../shared/schema'
-import { comboPreviewKinds, comboPreviewMeasures, type ComboPreviewSeries } from '../components/charts/basic/combo'
+import { comboPreviewKinds, comboPreviewMeasures, defaultComboPreviewSeries, type ComboPreviewSeries } from '../components/charts/basic/combo'
 import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
@@ -16,7 +16,7 @@ interface VariantGroup {
   options: { value: VariantValue; label: LocalText }[]
 }
 
-const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon', 'composition'])
+const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon'])
 const comboKinds: Record<ComboPreviewSeries['kind'] | 'off', LocalText> = {
   bar: { zh: '柱形', en: 'Bar' },
   line: { zh: '折线', en: 'Line' },
@@ -29,9 +29,7 @@ const comboAxes = {
   right: { zh: '右轴', en: 'Right axis' },
 }
 type ComboSetting = { kind: ComboPreviewSeries['kind'] | 'off'; axis: ComboPreviewSeries['axis'] }
-const initialComboSettings: ComboSetting[] = [
-  { kind: 'bar', axis: 'left' }, { kind: 'line', axis: 'left' }, { kind: 'off', axis: 'right' },
-]
+const initialComboSettings: ComboSetting[] = defaultComboPreviewSeries.map(({ kind, axis }) => ({ kind, axis }))
 const booleanVariants: Record<string, readonly string[]> = {
   'chart.line': ['smooth'],
   'chart.scatter': ['showTrend'],
@@ -69,9 +67,7 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   const controls: VariantGroup[] = []
   for (const [key, field] of Object.entries(fields)) {
     if (field.type === 'enum' && field.options.length > 1 && variantKeys.has(key)) {
-      const options = definition.id === 'chart.combo' && key === 'composition' ? [...field.options,
-        { value: 'custom', label: { zh: '自定义组合', en: 'Custom combination' } }] : field.options
-      controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options })
+      controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options: field.options })
     }
     if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
       const form = booleanForms[key]
@@ -119,11 +115,9 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   const [comboSettings, setComboSettings] = useState(initialComboSettings)
   const combo = definition.id === 'chart.combo'
   const custom = combo && values['composition'] === 'custom'
-  const defaultSharedAxis = combo && (values['composition'] === 'area-line' || values['composition'] === 'bar-scatter')
-  const activeValues = defaultSharedAxis && values['mode'] === undefined ? { ...values, mode: 'shared' } : values
   const groups = variantGroups(definition).filter(group =>
     !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
-  const preview = galleryVariantPreview(definition, activeValues)
+  const preview = galleryVariantPreview(definition, values)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
   const updateCombo = (index: number, change: Partial<ComboSetting>) =>
     setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
@@ -140,7 +134,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
             <div className="vw-gallery-variant-options">
               {group.options.map(option => (
                 <button type="button" className="vw-gallery-button" key={String(option.value)}
-                  aria-pressed={(activeValues[group.key] ?? group.initial) === option.value}
+                  aria-pressed={(values[group.key] ?? group.initial) === option.value}
                   onClick={() => setValues(previous => group.key === 'sampleSigned' && option.value === true
                     ? { ...previous, sampleSigned: true, orientation: 'horizontal', mode: 'stacked' }
                     : { ...previous, [group.key]: option.value })}>

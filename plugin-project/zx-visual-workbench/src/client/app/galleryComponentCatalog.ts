@@ -1,4 +1,5 @@
 import type { LocalText } from '../../shared/schema'
+import { defaultComboPreviewSeries } from '../components/charts/basic/combo'
 import { registry } from '../registry'
 import type { ComponentDefinition } from '../registry/types'
 
@@ -14,6 +15,8 @@ export interface GalleryComponentEntry {
   variant?: string
   values?: GalleryVariantValues
   aliases?: readonly string[]
+  detailsName?: LocalText
+  description?: LocalText
 }
 
 export interface GalleryComponentGroup {
@@ -64,7 +67,7 @@ const categories = {
 export type GalleryComponentCategory = keyof typeof categories
 const chartPurposes = new Map(charts.map(([id, ...tags]) => [id, tags] as const))
 
-export const galleryComponentCategories = (Object.keys(categories) as GalleryComponentCategory[]).map(id => ({
+const baseCategories = (Object.keys(categories) as GalleryComponentCategory[]).map(id => ({
   id,
   name: categories[id].name,
   components: categories[id].ids.flatMap<GalleryComponentEntry>(componentId => {
@@ -84,8 +87,14 @@ interface ChartVariant {
   values: GalleryVariantValues
   purposes: readonly ChartPurpose[]
   featured?: true
+  standalone?: true
   aliases?: readonly string[]
+  detailsName?: LocalText
+  description?: LocalText
 }
+
+const combinationName = { zh: '组合图', en: 'Combination charts' }
+const barLineName = { zh: '柱线组合图', en: 'Bar and line chart' }
 
 const chartVariants: ChartVariant[] = [
   { id: 'chart.bar', variant: 'horizontal', name: { zh: '横向柱状图', en: 'Horizontal bar chart' },
@@ -122,33 +131,55 @@ const chartVariants: ChartVariant[] = [
     values: { mode: 'bubble' }, purposes: ['distribution'], featured: true },
   { id: 'chart.funnel', variant: 'pyramid', name: { zh: '金字塔图', en: 'Pyramid chart' },
     values: { mode: 'pyramid' }, purposes: ['conversion'], featured: true },
-  { id: 'chart.combo', variant: 'bar-line', name: { zh: '柱线组合图', en: 'Bar and line chart' },
-    values: { composition: 'bar-line' }, purposes: ['compare', 'trend'], aliases: ['柱状图&折线图', '柱形＋折线'] },
+  { id: 'chart.combo', variant: 'bar-line', name: barLineName,
+    values: { composition: 'bar-line' }, purposes: ['compare', 'trend'], standalone: true, aliases: ['柱状图&折线图', '柱形＋折线'],
+    description: { zh: '用柱形比较规模，用折线展示趋势或比率。', en: 'Compare amounts with bars and show a trend or rate with a line.' } },
   { id: 'chart.combo', variant: 'stacked-line', name: { zh: '堆叠柱＋折线', en: 'Stacked bars and line' },
-    values: { composition: 'stacked-line' }, purposes: ['compare', 'trend'], aliases: ['堆叠柱折线图', '堆叠柱加折线'] },
+    values: { composition: 'stacked-line' }, purposes: ['compare', 'trend'], standalone: true, aliases: ['堆叠柱折线图', '堆叠柱加折线'],
+    description: { zh: '堆叠柱显示各部分对总量的贡献，折线展示另一项指标。', en: 'Show contributions to a total with stacked bars and track another measure with a line.' } },
   { id: 'chart.combo', variant: 'area-line', name: { zh: '面积＋折线', en: 'Area and line' },
-    values: { composition: 'area-line' }, purposes: ['trend'], aliases: ['面积折线图'] },
+    values: { composition: 'area-line', mode: 'shared' }, purposes: ['trend'], standalone: true, aliases: ['面积折线图'],
+    description: { zh: '用面积显示实际走势，叠加目标或对照折线。', en: 'Show actual values as an area and overlay a target or comparison line.' } },
   { id: 'chart.combo', variant: 'bar-scatter', name: { zh: '柱形＋散点', en: 'Bars and points' },
-    values: { composition: 'bar-scatter' }, purposes: ['compare'], aliases: ['柱形散点图', '柱状图加散点'] },
+    values: { composition: 'bar-scatter', mode: 'shared' }, purposes: ['compare'], standalone: true, aliases: ['柱形散点图', '柱状图加散点'],
+    description: { zh: '用柱形展示各分类的实际值，用点标出目标或参考值。', en: 'Show actual values as bars and mark targets or reference values with points.' } },
   { id: 'chart.combo', variant: 'pareto', name: { zh: '帕累托图', en: 'Pareto chart' },
-    values: { composition: 'pareto' }, purposes: ['compare'], aliases: ['帕累托', '排列图'] },
+    values: { composition: 'pareto' }, purposes: ['compare'], standalone: true, aliases: ['帕累托', '排列图'],
+    description: { zh: '柱形按数值降序排列，折线显示累计占比。', en: 'Bars rank values from largest to smallest and the line shows cumulative share.' } },
   { id: 'chart.combo', variant: 'custom', name: { zh: '自定义组合', en: 'Custom combination' },
-    values: { composition: 'custom' }, purposes: ['compare', 'trend'] },
+    values: { composition: 'custom' }, purposes: ['compare', 'trend'], standalone: true,
+    description: { zh: '选择每个样例系列的图形和纵轴，即时查看组合效果。', en: 'Choose each sample series’s shape and axis and see the combination update.' } },
   { id: 'chart.combo', variant: 'shared', name: { zh: '单轴柱线图', en: 'Shared-axis bar and line chart' },
-    values: { mode: 'shared' }, purposes: ['compare', 'trend'] },
+    values: { composition: 'bar-line', mode: 'shared' }, purposes: ['compare', 'trend'], detailsName: barLineName },
   { id: 'chart.combo', variant: 'dual', name: { zh: '双轴柱线图', en: 'Dual-axis bar and line chart' },
-    values: { mode: 'dual' }, purposes: ['compare', 'trend'], aliases: ['双轴组合图'] },
+    values: { composition: 'bar-line', mode: 'dual' }, purposes: ['compare', 'trend'], detailsName: barLineName, aliases: ['双轴组合图'] },
 ]
 
-const directoryByCategory = new Map(galleryComponentCategories.map(group => [group.id, group]))
-const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured'>>(variant => {
-  const entry = directoryByCategory.get('charts')?.components.find(chart => chart.id === variant.id)
+const baseCharts = baseCategories.find(group => group.id === 'charts')?.components ?? []
+const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured' | 'standalone'>>(variant => {
+  const entry = baseCharts.find(chart => chart.id === variant.id)
   return entry ? [{ ...entry, ...variant }] : []
 })
+const standaloneCombinations = variants.filter(entry => entry.standalone)
+const extraVariants = variants.filter(entry => !entry.standalone)
+export const galleryComponentCategories = baseCategories.map(group => group.id === 'charts'
+  ? { ...group, components: [...group.components.filter(component => component.id !== 'chart.combo'), ...standaloneCombinations] }
+  : group)
+const directoryByCategory = new Map(galleryComponentCategories.map(group => [group.id, group]))
+
+function groupByShape(groups: GalleryComponentGroup[]): GalleryComponentGroup[] {
+  return groups.flatMap(group => group.id === 'charts' ? [
+    { ...group, components: group.components.filter(entry => entry.id !== 'chart.combo') },
+    { id: 'combinations', name: combinationName, components: group.components.filter(entry => entry.id === 'chart.combo') },
+  ].filter(section => section.components.length > 0) : [group])
+}
 
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().trim()
 
 function searchEntries(entries: readonly GalleryComponentEntry[], query: string): GalleryComponentEntry[] {
+  if ([normalize(combinationName.zh), normalize(combinationName.en), 'chart.combo'].includes(query)) {
+    return standaloneCombinations.filter(entry => entries.includes(entry))
+  }
   const terms = query.split(/\s+/u)
   const matches = (values: readonly string[]) => terms.every(term => values.some(value => normalize(value).includes(term)))
   const names = (entry: GalleryComponentEntry) => [entry.name.zh, entry.name.en, ...(entry.aliases ?? [])]
@@ -163,20 +194,20 @@ function searchEntries(entries: readonly GalleryComponentEntry[], query: string)
 export function filterGalleryComponents(category: GalleryComponentCategory | undefined, mode: ChartFindMode, query: string): GalleryComponentGroup[] {
   const search = normalize(query)
   if (category === undefined) {
-    if (!search) return galleryComponentCategories
+    if (!search) return groupByShape(galleryComponentCategories)
     const groups = galleryComponentCategories.map(group => group.id === 'charts'
-      ? { ...group, components: [...group.components, ...variants] } : group)
+      ? { ...group, components: [...group.components, ...extraVariants] } : group)
     const matches = new Set(searchEntries(groups.flatMap(group => group.components), search))
-    return groups.map(group => ({ ...group, components: group.components.filter(entry => matches.has(entry)) }))
-      .filter(group => group.components.length > 0)
+    return groupByShape(groups.map(group => ({ ...group, components: group.components.filter(entry => matches.has(entry)) }))
+      .filter(group => group.components.length > 0))
   }
   const group = directoryByCategory.get(category)
   if (!group) return []
   const usePurposes = category === 'charts' && mode === 'purpose'
   const entries = category === 'charts' && (search || usePurposes)
-    ? [...group.components, ...variants.filter(variant => search || variant.featured)] : group.components
+    ? [...group.components, ...extraVariants.filter(variant => search || variant.featured)] : group.components
   const components = search ? searchEntries(entries, search) : entries
-  if (!usePurposes) return [{ ...group, components }]
+  if (!usePurposes) return groupByShape([{ ...group, components }])
   return (Object.keys(purposes) as ChartPurpose[]).map(id => ({
     id,
     name: purposes[id],
@@ -191,5 +222,7 @@ export function galleryVariantPreview(definition: ComponentDefinition<unknown>, 
     config['areaFill'] = lineShape === 'gradient' ? 'gradient' : 'solid'
   }
   if (definition.id === 'dsh-context.timeline' && sampleGrouping === false) config['showBands'] = false
-  return { previewConfig: config, includeSampleGroup: sampleGrouping !== false }
+  const previewConfig = definition.id === 'chart.combo' && config['composition'] === 'custom'
+    ? { ...config, comboPreviewSeries: defaultComboPreviewSeries } : config
+  return { previewConfig, includeSampleGroup: sampleGrouping !== false }
 }
