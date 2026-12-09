@@ -19,7 +19,7 @@ export function GalleryCardContent({ title, heading: Heading = 'h2', kind, previ
   )
   return (
     <>
-      <header className="vw-gallery-card-heading">
+      <header className="vw-gallery-card-heading" data-detail-in-header={detailInHeader}>
         {selection && <input type="checkbox" checked={selection.checked} aria-label={selection.label} onChange={selection.onChange} />}
         <Heading title={title}>{title}</Heading>
         {detailInHeader && detail}

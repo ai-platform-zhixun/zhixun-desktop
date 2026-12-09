@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { WorkbenchDoc, WorkbenchTemplateKind } from '../shared/types'
+import { StoreError } from './projects'
 import { checkDocumentSize } from './session-artifacts'
 import { readJson, writeJson, type StorageRoot } from './storage'
 
@@ -20,6 +21,7 @@ function templateFile(id: string): string | undefined {
 }
 
 export async function saveUserTemplate(storage: StorageRoot, sourceDoc: WorkbenchDoc, name: string, kind: WorkbenchTemplateKind, limit: number): Promise<TemplateSummary> {
+  if (!hasTemplateBlocks(sourceDoc)) throw new StoreError('invalid-document', '请先添加至少一个组件再保存模板。')
   checkDocumentSize(sourceDoc, limit)
   const id = `custom-${randomUUID()}`
   const description = kind === 'group' ? '自定义组件组' : '自定义工作台'
@@ -42,14 +44,20 @@ export async function saveUserTemplate(storage: StorageRoot, sourceDoc: Workbenc
   return meta
 }
 
-export async function listUserTemplates(storage: StorageRoot): Promise<TemplateSummary[]> {
+export async function listUserTemplates(storage: StorageRoot, usable: (doc: WorkbenchDoc | undefined) => boolean = hasTemplateBlocks): Promise<TemplateSummary[]> {
   const templates = await Promise.all((await storage.list('templates')).map(file =>
     /^custom-[0-9a-f-]{36}\.json$/u.test(file) ? readJson<UserTemplate>(storage, `templates/${file}`) : undefined))
-  return templates.filter((entry): entry is UserTemplate => entry !== undefined)
+  return templates.filter((entry): entry is UserTemplate => entry !== undefined && usable(entry.doc) && !!entry.meta?.name)
     .sort((left, right) => right.doc.updatedAt.localeCompare(left.doc.updatedAt)).map(entry => entry.meta)
 }
 
 export async function readUserTemplate(storage: StorageRoot, id: string): Promise<WorkbenchDoc | undefined> {
   const path = templateFile(id)
-  return path === undefined ? undefined : (await readJson<UserTemplate>(storage, path))?.doc
+  const doc = path === undefined ? undefined : (await readJson<UserTemplate>(storage, path))?.doc
+  return hasTemplateBlocks(doc) ? doc : undefined
+}
+
+export function hasTemplateBlocks(doc: WorkbenchDoc | undefined): doc is WorkbenchDoc {
+  return !!doc && Array.isArray(doc.pages) && doc.pages.length > 0 && doc.pages.every(page => !!page && Array.isArray(page.blocks)
+    && page.blocks.every(block => !!block && typeof block.componentId === 'string')) && doc.pages.some(page => page.blocks.length > 0)
 }

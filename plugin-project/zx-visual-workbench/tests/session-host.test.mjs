@@ -93,6 +93,24 @@ test('session routes preserve ownership, historical reads, and the only successf
   assert.equal((await post('session-artifact-get', { sessionId: receipt.sessionId, artifactId: receipt.artifactId })).doc.name, saved.doc.name)
 })
 
+test('unusable templates stay out of the directory and preview leaves projects untouched', async t => {
+  const { store, post } = await harness(t)
+  const { doc } = await makeChart(store)
+  const empty = { ...doc, pages: doc.pages.map(page => ({ ...page, blocks: [] })) }
+  assert.equal((await post('template-save', { doc: empty, name: 'Empty', kind: 'workbench' })).ok, false)
+  const invalid = { ...doc, pages: doc.pages.map(page => ({
+    ...page, blocks: page.blocks.map(block => ({ ...block, componentId: 'chart.removed-component' })),
+  })) }
+  const legacy = (await post('template-save', { doc: invalid, name: 'Legacy', kind: 'workbench' })).template
+  const valid = (await post('template-save', { doc, name: 'Available', kind: 'workbench' })).template
+  const directory = await post('templates-list', {})
+  assert.ok(directory.templates.some(item => item.id === valid.id))
+  assert.ok(directory.templates.every(item => item.id !== legacy.id))
+  assert.equal((await post('template-preview', { id: legacy.id })).ok, false)
+  assert.equal((await post('template-preview', { id: valid.id })).doc.name, 'Available')
+  assert.deepEqual((await post('projects-list', {})).projects, [])
+})
+
 test('template round trip retains composition and clears source data and attachment information', async t => {
   const { store, post } = await harness(t)
   const { doc } = await makeChart(store)
@@ -288,7 +306,7 @@ async function harness(t) {
   const sessions = new SessionArtifactStore(storage, limits)
   close = () => sessions.close()
   const routes = new Map()
-  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate] }), true)
+  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
   const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, [donut, details])
   return {
     store: { storage: sessions, execute },

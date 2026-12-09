@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { galleryState, startGalleryCreation, verifyGallery } from './gallery-acceptance.mjs'
@@ -113,6 +114,12 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     const errors = []
     const requests = []
     const sessions = []
+    const customTemplate = JSON.parse(await readFile(new URL('../src/assets/templates/template-composition-analysis.json', import.meta.url), 'utf8'))
+    customTemplate.id = 'custom-11111111-2222-4333-8444-555555555555'
+    customTemplate.name = '销售渠道自定义模板'
+    let projectCards = []
+    let customVisible = false
+    const templateIds = ['template-organization-personnel-structure', 'template-rd-project', 'template-composition-analysis', 'template-employee-personal-profile']
     const hostActions = []
     const nativeConnections = []
     let workspace
@@ -141,8 +148,24 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         contentType: 'text/html',
         body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>body{color-scheme:light;margin:0;overflow:hidden;--dsw-alias-bg-base:#fbfbfd;--dsw-alias-label-primary:#191a20}body[data-ds-dark-theme]{color-scheme:dark;--dsw-alias-bg-base:#14161b;--dsw-alias-label-primary:#f5f5f8}</style><body><div id="app" style="height:100vh"></div></body></html>',
       })
-      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') return route.fulfill({ json: { ok: true, projects: [] } })
-      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/templates-list') return route.fulfill({ json: { ok: true, templates: [] } })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') return route.fulfill({ json: { ok: true, projects: projectCards } })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/templates-list') return route.fulfill({ json: { ok: true, templates: [
+        ...templateIds.map(id => ({ id, name: id })),
+        ...(customVisible ? [{ id: customTemplate.id, name: customTemplate.name, kind: 'group' }] : []),
+      ] } })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/template-preview') {
+        assert.equal(route.request().postDataJSON().id, customTemplate.id)
+        return route.fulfill({ json: { ok: true, doc: customTemplate } })
+      }
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/project-get') {
+        const project = projectCards.find(item => item.id === route.request().postDataJSON().id)
+        return route.fulfill({ json: { ok: true, doc: { ...customTemplate, ...project, dataSources: customTemplate.dataSources.map(source => ({
+          ...source, rows: [
+            { category: '实测渠道甲', value: 18, label: '渠道甲', detail: '18' },
+            { category: '实测渠道乙', value: 7, label: '渠道乙', detail: '7' },
+          ],
+        })) } } })
+      }
       if (url.hostname === '127.0.0.1' && url.pathname.startsWith('/api/zx-visual-workbench/gallery-')) {
         const action = url.pathname.split('/').at(-1)
         const body = route.request().postDataJSON()
@@ -189,6 +212,31 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.deepEqual(nativeConnections, Array(4).fill(workspace.id))
     assert.equal(activeSessionId, firstSession.id)
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
+    await page.getByRole('button', { name: '组件库', exact: true }).click()
+    await page.getByRole('button', { name: '指标卡', exact: true }).click()
+    const metricCards = page.locator('.vw-gallery-component-grid .vw-gallery-card')
+    await metricCards.filter({ has: page.getByRole('heading', { name: '仪表盘', exact: true }) }).waitFor()
+    const heights = await metricCards.evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height))
+    assert.ok(heights.length >= 4 && Math.max(...heights) - Math.min(...heights) < 1, 'Gauge and metric cards have equal heights')
+    projectCards = [{ id: 'saved-project', name: '已保存样例', description: '画布验证' }]
+    await page.getByRole('button', { name: '我的数图', exact: true }).click()
+    const project = page.locator('[data-project-id="saved-project"]')
+    await project.locator('[data-preview-state="ready"]').waitFor()
+    await project.locator('.vw-gallery-preview-stage .zx-donut-row').first().waitFor()
+    assert.match(await project.locator('.vw-gallery-preview-stage').textContent(), /实测渠道甲/u)
+    await project.locator('header').getByRole('button', { name: '查看详情', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '继续编辑', exact: true }).waitFor()
+    await page.getByRole('button', { name: '关闭详情', exact: true }).click()
+    customVisible = true
+    await startGalleryCreation(page, '从模板创建')
+    await page.getByRole('button', { name: '自定义模板', exact: true }).click()
+    const template = page.locator('.vw-gallery-card').filter({ has: page.getByRole('heading', { name: customTemplate.name, exact: true }) })
+    await template.locator('[data-preview-state="ready"]').waitFor()
+    await template.locator('svg.vw-gallery-layout-preview').waitFor()
+    await template.locator('header').getByRole('button', { name: '查看详情', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '使用模板', exact: true }).waitFor()
+    await page.getByRole('button', { name: '关闭详情', exact: true }).click()
+    customVisible = false
     await startGalleryCreation(page, '空白画布')
     await page.locator('.vw-canvas-shell').waitFor()
     await reopen()

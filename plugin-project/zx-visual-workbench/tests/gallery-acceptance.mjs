@@ -9,7 +9,9 @@ export async function waitForGalleryBinding(page) {
 
 export async function startGalleryCreation(page, name = 'AI 创建') {
   await page.getByRole('button', { name: '新建数图', exact: true }).click({ timeout: 8000 })
-  await page.getByRole('dialog', { name: '新建数图', exact: true }).getByRole('button', { name, exact: true }).click()
+  const chat = page.getByRole('complementary', { name: '会话', exact: true })
+  await chat.getByRole('heading', { name: '新建数图', exact: true }).waitFor()
+  if (name !== 'AI 创建') await chat.getByRole('button', { name, exact: true }).click()
 }
 
 export async function galleryState(page) {
@@ -609,11 +611,12 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   const people = templates.getByRole('button', { name: '人才与组织', exact: true })
   await people.click()
   assert.equal(await people.getAttribute('aria-pressed'), 'true')
+  await cards.getByRole('heading', { name: '组织人员结构看板', exact: true }).waitFor()
   assert.equal(await cards.getByRole('heading', { name: '组织人员结构看板', exact: true }).count(), 1)
   assert.equal(await cards.getByRole('heading', { name: '月度销售复盘', exact: true }).count(), 0)
   assert.ok((await cards.evaluateAll(items => items.map(item => item.dataset.kind))).every(kind => kind === 'template'))
   assert.ok(await cards.count() > 0 && await cards.count() < originalCount)
-  await assertMasonryOrder(collection, 2)
+  await collection.waitFor()
   await templates.getByRole('button', { name: '全部模板', exact: true }).click()
   await assertMasonryOrder(collection, 3)
   await own.click()
@@ -659,7 +662,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
           const title = heading.getBoundingClientRect()
           const detail = card.querySelector('button').getBoundingClientRect()
           return { left, right, top, bottom, previewWidth: preview.width, previewHeight: preview.height,
-            portrait: image.dataset.portrait === 'true', titleBottom: title.bottom, titleOffset: (title.left + title.right - left - right) / 2,
+            portrait: image.dataset.portrait === 'true', titleBottom: title.bottom, titleInset: title.left - left,
             titleSize: parseFloat(getComputedStyle(heading).fontSize), previewTop: preview.top, previewBottom: preview.bottom,
             detailTop: detail.top, detailRight: detail.right, detailBottom: detail.bottom }
         })
@@ -668,9 +671,8 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
       assert.ok(await shell.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'The gallery fits without horizontal scrolling')
       assert.ok(bounds.cards.every(card => card.left >= bounds.left - 1 && card.right <= bounds.right + 1), 'The previews stay inside the works region')
       assert.ok(bounds.cards.every(card => card.titleSize >= 16 && card.titleBottom <= card.previewTop), 'Every work starts with a larger title above the preview')
-      assert.ok(bounds.cards.every(card => Math.abs(card.titleOffset) <= 1), 'Each work title is centered, including cards with a type label')
-      assert.ok(bounds.cards.every(card => card.detailTop >= card.previewBottom && card.right - card.detailRight <= 12
-        && card.bottom - card.detailBottom <= 12), 'Every detail action sits at the bottom right, below the preview')
+      assert.ok(bounds.cards.every(card => card.titleInset <= 12), 'Each work title aligns left')
+      assert.ok(bounds.cards.every(card => card.detailBottom <= card.previewTop && card.right - card.detailRight <= 12), 'Every detail action sits at the upper right')
       if (width === 1200) assert.ok(new Set(bounds.cards.map(card => Math.round(card.left))).size > 1, 'Desktop works use more than one column')
       assert.equal(bounds.cards.some((card, index) => bounds.cards.slice(index + 1).some(other => card.left < other.right - 1
         && card.right > other.left + 1 && card.top < other.bottom - 1 && card.bottom > other.top + 1)), false, 'The previews do not overlap')

@@ -102,8 +102,15 @@ export const GALLERY_CSS = `
   color: var(--wg-ink); background: var(--wg-hover); box-shadow: inset 0 -2px var(--wg-accent);
 }
 .vw-gallery-toolbar .vw-gallery-edit { font-size: 11px; color: var(--wg-muted); }
-.vw-gallery-toolbar .vw-gallery-create { font-weight: 650; white-space: nowrap; border-color: var(--wg-accent); }
-.vw-gallery-create-options { display: grid; gap: 8px; }
+.vw-gallery-toolbar .vw-gallery-create, .vw-gallery-primary-action {
+  min-height: 36px; padding: 5px 13px; color: white; background: #245ed3; border-color: #245ed3;
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.vw-gallery-toolbar .vw-gallery-create:hover:not(:disabled), .vw-gallery-primary-action:hover:not(:disabled) { background: #194ab2; }
+.vw-gallery-create-options { display: grid; gap: 7px; padding: 10px 12px; border-bottom: 1px solid var(--wg-border); }
+.vw-gallery-create-options p { margin: 0; color: var(--wg-muted); line-height: 1.5; }
+.vw-gallery-create-options > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.vw-gallery-create-options button { min-height: 25px; font-size: 12px; }
 .vw-gallery-selection { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; background: var(--wg-base); border-top: 1px solid var(--wg-border); }
 .vw-gallery-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-bottom: 14px; }
 .vw-gallery-scroll { min-height: 0; overflow: auto; padding: 14px 16px 20px; scrollbar-width: thin; container: gallery-scroll / inline-size; }
@@ -136,7 +143,7 @@ export const GALLERY_CSS = `
 .vw-gallery-card-heading, .vw-gallery-card-footer {
   display: flex; padding: 7px 9px;
 }
-.vw-gallery-card-heading { justify-content: center; align-items: center; border-bottom: 1px solid var(--wg-border); }
+.vw-gallery-card-heading { justify-content: space-between; align-items: center; gap: 6px; border-bottom: 1px solid var(--wg-border); }
 .vw-gallery-card-footer { flex: 1; align-items: flex-end; gap: 8px; }
 .vw-gallery-card-footer > button.vw-gallery-card-detail {
   display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 28px; margin-inline-start: auto;
@@ -147,12 +154,24 @@ export const GALLERY_CSS = `
   display: inline-block; padding: 0 4px; border: 1px solid var(--wg-border); border-radius: 4px; white-space: nowrap;
   background: var(--wg-fill); color: var(--wg-muted); font-size: 10px; line-height: 15px;
 }
-.vw-gallery-card-heading > :is(h2, h3) { margin: 0; font-size: 16px; font-weight: 650; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.vw-gallery-card-heading > :is(h2, h3) { margin: 0; font-size: 16px; font-weight: 650; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
 .vw-gallery-card-footer > p {
   margin: 0; color: var(--wg-muted); font-size: 11px; overflow: hidden; display: -webkit-box;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.45;
 }
 .vw-gallery-collection[data-layout=masonry] .vw-gallery-card-footer > p { block-size: 2lh; }
+.vw-gallery-live-preview {
+  position: relative; width: 100%; aspect-ratio: 16 / 10; display: grid; place-items: center;
+  overflow: hidden; background: var(--wg-fill);
+}
+.vw-gallery-live-preview[data-expanded=true] { margin-top: 10px; aspect-ratio: auto; min-height: 155px; overflow: visible; }
+.vw-gallery-preview-viewport { position: relative; overflow: hidden; }
+.vw-gallery-preview-stage { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
+.vw-gallery-layout-preview { display: block; width: 100%; height: 100%; max-height: 68dvh; }
+.vw-gallery-layout-preview rect { fill: var(--wg-panel); stroke: var(--wg-border); stroke-width: 2; }
+.vw-gallery-layout-preview path { stroke: var(--wg-border); }
+.vw-gallery-layout-preview text { fill: var(--wg-ink); }
+.vw-gallery-preview-message { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; color: var(--wg-muted); }
 .vw-gallery-component-groups { display: grid; gap: 16px; }
 .vw-gallery-component-groups section > h2 { margin: 0 0 9px; font-size: 15px; font-weight: 650; }
 .vw-gallery-component-grid {
@@ -161,16 +180,13 @@ export const GALLERY_CSS = `
 .vw-gallery-component-grid .vw-gallery-card-heading { justify-content: space-between; gap: 6px; padding: 4px 8px; }
 .vw-gallery-component-grid .vw-gallery-card-heading > input { flex: none; margin: 0; }
 .vw-gallery-component-grid .vw-gallery-card-heading > input + :is(h2, h3) { margin-inline-end: auto; }
-.vw-gallery-component-grid .vw-gallery-card-heading > :is(h2, h3) { text-align: start; white-space: normal; overflow-wrap: anywhere; }
-.vw-gallery-component-grid .vw-gallery-card-heading > button.vw-gallery-card-detail {
+.vw-gallery-component-grid .vw-gallery-card-heading > :is(h2, h3) { line-height: 1.35; }
+.vw-gallery-card-heading > button.vw-gallery-card-detail {
   flex: none; min-height: 24px; padding: 1px 5px; font-size: 11px; line-height: 1.2; white-space: nowrap;
 }
 .vw-gallery-component-thumbnail {
-  width: 100%; aspect-ratio: 16 / 10; min-width: 0; padding: 6px; overflow: hidden;
+  width: 100%; aspect-ratio: 16 / 9; max-height: 172px; min-width: 0; padding: 8px 10px; overflow: hidden;
   background: var(--wg-fill); pointer-events: none;
-}
-.vw-gallery-component-grid :is([data-component-kind=chart], [data-component-kind=process]) .vw-gallery-component-thumbnail {
-  aspect-ratio: 16 / 9; max-height: 172px; padding: 8px 10px;
 }
 .vw-gallery-process-thumbnail { display: block; }
 .vw-gallery-component-grid [data-component-kind=chart] .vw-gallery-component-thumbnail

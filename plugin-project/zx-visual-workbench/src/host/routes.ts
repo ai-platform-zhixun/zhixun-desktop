@@ -7,7 +7,7 @@ import type { ProjectMeta, WorkbenchDoc } from '../shared/types'
 import { ProjectStore, StoreError } from './projects'
 import type { StorageRoot } from './storage'
 import { readDocument, requiredText, type SessionArtifactStore } from './session-artifacts'
-import { listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
+import { hasTemplateBlocks, listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
 import { importWorkbenchTable } from './session-tables'
 import type { ProjectConversationStore } from './project-conversations'
 import type { GalleryWorkspaceStore } from './gallery-workspace'
@@ -56,6 +56,7 @@ export interface RouteDeps {
   projectConversations?: ProjectConversationStore
   galleryWorkspace?: GalleryWorkspaceStore
   maxDocumentBytes?: number
+  componentIds?: () => Promise<ReadonlySet<string>>
 }
 
 type Handler = (deps: RouteDeps, body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown> | unknown
@@ -66,8 +67,11 @@ function handle(name: string, handler: Handler): void {
   HANDLERS[name] = handler
 }
 
-handle('projects-list', async deps => {
-  return { ok: true, projects: await deps.store.list() }
+handle('projects-list', async (deps, body) => {
+  const projects = await deps.store.list()
+  if (body.excludeTemplateSeeds !== true) return { ok: true, projects }
+  const builtIn = new Set(deps.templates().map(template => template.id))
+  return { ok: true, projects: projects.filter(project => project.revisionCount !== 1 || !builtIn.has(project.id)) }
 })
 
 handle('project-get', async (deps, body) => {
@@ -116,9 +120,15 @@ handle('publish-list', async (deps, body) => {
   return { ok: true, published: await deps.store.published(String(body['id'] ?? '')) }
 })
 
+function usableTemplateFactory(componentIds?: ReadonlySet<string>) {
+  return (doc: WorkbenchDoc | undefined): doc is WorkbenchDoc => hasTemplateBlocks(doc)
+    && (!componentIds || doc.pages.every(page => page.blocks.every(block => componentIds.has(block.componentId))))
+}
+
 handle('templates-list', async deps => {
-  const bundled = deps.templates().map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
-  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage)] }
+  const usable = usableTemplateFactory(await deps.componentIds?.())
+  const bundled = deps.templates().filter(usable).map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
+  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage, usable)] }
 })
 
 handle('template-save', async (deps, body) => {
@@ -126,6 +136,13 @@ handle('template-save', async (deps, body) => {
   if (kind !== 'group' && kind !== 'workbench') throw new StoreError('bad-request', '请选择组件组或工作台模板。')
   const template = await saveUserTemplate(deps.storage, readDocument(body['doc']), requiredText(body['name'], '模板名称'), kind, deps.maxDocumentBytes ?? 4 * 1024 * 1024)
   return { ok: true, template }
+})
+
+handle('template-preview', async (deps, body) => {
+  const id = requiredText(body.id, '模板 ID')
+  const doc = deps.templates().find(doc => doc.id === id) ?? await readUserTemplate(deps.storage, id)
+  if (!usableTemplateFactory(await deps.componentIds?.())(doc)) throw new StoreError('not-found', '此模板缺少可用画布。')
+  return { ok: true, doc }
 })
 
 handle('templates-seed', async (deps, body) => {
