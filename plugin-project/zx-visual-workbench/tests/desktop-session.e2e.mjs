@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { connect, createServer as createTcpServer } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { galleryInstruction, waitForGalleryBinding, verifyGallery } from './gallery-acceptance.mjs'
+import { galleryInstruction, galleryState, waitForGalleryBinding, verifyGallery } from './gallery-acceptance.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 const installer = join(root, 'dist/dce-super-harness/DCE SUPER HARNESS.exe')
@@ -382,7 +382,7 @@ async function verifyInstalledGallery(page, proxyPort) {
     reopen, capture,
     switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
   })
-  console.log('Final desktop: component categories, chart browsing modes and preset variants passed.')
+  console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
   const pane = page.getByRole('complementary', { name: '会话', exact: true })
   await useTestModel(page, pane)
   await pane.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().click({ timeout: 12000 })
@@ -394,10 +394,10 @@ async function verifyInstalledGallery(page, proxyPort) {
   const generatedTitle = await firstHistoryRow.getAttribute('aria-label')
   assert.ok(generatedTitle && generatedTitle !== '新会话')
   if (capture) await capture('transcript', page.locator('.vw-gallery-shell'))
-  await page.getByRole('button', { name: /^(编辑画布|Edit canvas)$/iu }).click()
-  await page.getByRole('button', { name: /返回会话|Back to session/iu }).click()
-  await page.locator('.vw-canvas-shell').waitFor({ state: 'hidden' })
-  await page.getByRole('button', { name: /^(新(?:建)?(?:会话|对话)|New (?:Session|Chat))$/iu }).first().click()
+  await pane.getByRole('button', { name: '关闭会话', exact: true }).click()
+  const nativeNew = page.locator('button[aria-label="新建会话"]')
+  await nativeNew.click({ timeout: 10000 })
+  await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden', timeout: 10000 })
   await page.waitForFunction(async firstId => {
     const response = await fetch('api/zx-visual-workbench/gallery-workspace-state', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
@@ -418,6 +418,7 @@ async function verifyInstalledGallery(page, proxyPort) {
   await nextBlank.waitFor()
   const blankId = await nextBlank.getAttribute('data-gallery-session-id')
   assert.equal(blankId, externalBlank.id, 'Workbench New Session reuses the blank opened outside the workbench')
+  console.log('Final desktop: both native and workbench New Session opened the same Session ID.')
   await firstHistoryRow.click()
   await firstHistoryRow.and(history.locator('[aria-pressed="true"]')).waitFor()
   await nextBlank.waitFor({ state: 'hidden' })
