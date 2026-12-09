@@ -1,8 +1,12 @@
 CLAUDE.local.md
 .env
-apps/desktop/.env.windows
-apps/desktop/.env.macos
-apps/desktop/*.p12
+.env.*
+!.env.example
+!.env.*.example
+*.p12
+*.pfx
+*.key
+*.private.pem
 node_modules/
 lib/
 *.tsbuildinfo
@@ -38,6 +42,9 @@ python/**/.pytest_cache/
 packages/**/__pycache__/
 apps/web/dist/
 apps/cli/docs/
+/website/.vitepress/.temp/
+/website/.vitepress/cache/
+/website/.vitepress/dist/
 .artifacts/
 .dsh-build/
 .dsh-report/
@@ -55,6 +62,7 @@ native/system/test/bin/
 
 # Local-only build state and product archives.
 /.local/
+/acl-recovery/
 /plugin-project/*/dist/
 /plugin-project/*/release/
 /plugin-project/*/.zx-mnemon-stage-*/

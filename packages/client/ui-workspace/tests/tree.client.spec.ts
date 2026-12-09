@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type {
   SessionListState, SessionProjectionMap, SessionSummary,
 } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type {
   SessionPendingInteraction, SessionStatus, SessionStatusSnapshot,
 } from '@deepseek-ai/dsh-client-ui-session/client'
@@ -15,6 +16,7 @@ import {
   pinCurrentBlank, reconcileManualOrder, sessionMemberIds, visibleSessionIds, workspaceLabel, UNGROUPED_KEY,
 } from '../src/client/tree.ts'
 import { createWorkspaceViewStore } from '../src/client/stores.ts'
+import { workspaceHistorySources } from '../src/client/history.ts'
 
 const sid = (id: string) => id as SessionId
 const wid = (id: string) => id as WorkspaceId
@@ -99,6 +101,39 @@ const rowState = (options: {
   archivedFilter: options.archivedFilter ?? 'default' as const,
 })
 const noRows = rowState()
+
+it('shares one live Workspace history, including its selected blank and visibility preferences', () => {
+  const workspaces = createSnapshotStore<WorkspaceSnapshot>({
+    items: [workspace('visual', ['current', 'unused', 'later', 'pinned', 'archived', 'child']), workspace('other', ['foreign'])],
+    phase: 'ready', state: 'idle', error: null,
+    pinnedSessionIds: [sid('pinned')], archivedSessionIds: [sid('archived')],
+  })
+  const current = { ...summary('current', 1), blank: true }
+  const later = summary('later', 20)
+  const sessions = createSnapshotStore(withMain(list(
+    current, { ...summary('unused', 21), blank: true }, later, summary('pinned', 5),
+    summary('archived', 25), { ...summary('child', 30), origin: 'subagent' }, summary('foreign', 40),
+  ), current.id))
+  const view = createWorkspaceViewStore().create()
+  const history = workspaceHistorySources(workspaces, sessions, view)('visual')!
+  const rows = () => history.getSnapshot().rows.map(row => row.id)
+  expect(rows()).toEqual(['current', 'pinned', 'later'])
+  expect(history.getSnapshot().active).toMatchObject({ id: current.id, title: '', blank: true })
+  const original = history.getSnapshot()
+  expect(history.getSnapshot()).toBe(original)
+  sessions.set(withMain(list(current, { ...later, title: 'Renamed outside the workbench' }, summary('added', 21),
+    summary('pinned', 5), summary('archived', 25), summary('foreign', 40)), later.id))
+  workspaces.set({ ...workspaces.getSnapshot(), items: [workspace('visual', ['current', 'later', 'added', 'pinned', 'archived'])] })
+  expect(rows()).toEqual(['pinned', 'added', 'later'])
+  expect(history.getSnapshot().active).toMatchObject({ id: later.id, title: 'Renamed outside the workbench' })
+  view.actions.setSessionOrder('visual', ['pinned', 'later', 'added'], {})
+  expect(rows()).toEqual(['pinned', 'later', 'added'])
+  view.actions.setArchivedFilter('only')
+  expect(rows()).toEqual(['archived'])
+  expect(history.getSnapshot().active?.id).toBe(later.id)
+  workspaces.set({ ...workspaces.getSnapshot(), archivedSessionIds: [sid('archived'), later.id] })
+  expect(history.getSnapshot().active).toBeUndefined()
+})
 
 describe('owningGroupKey', () => {
   it('returns the owning Workspace id or the Ungrouped key', () => {

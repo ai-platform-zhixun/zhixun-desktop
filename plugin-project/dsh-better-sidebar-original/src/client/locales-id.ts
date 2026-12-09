@@ -657,7 +657,7 @@ export const id: Record<string, string> = {
   contextDiagnostics: 'Diagnostik konteks',
   contextDiagnosticsTarget: 'Sesi saat ini',
   contextDiagnosticsFailed: 'Tidak dapat membuka diagnostik konteks untuk “{label}”',
-  contextDiagnosticsUnavailable: 'Halaman “Konteks” dsh-context tidak tersedia (tidak terpasang atau tidak terdaftar)',
+  contextDiagnosticsUnavailable: 'Halaman “Konteks” zx-context tidak tersedia (tidak terpasang atau tidak terdaftar)',
   contextDiagnosticsNavigation: 'Tidak dapat menemukan percakapan itu',
   contextDiagnosticsTimeout: 'Waktu buka habis — coba lagi',
   contextDiagnosticsOpenFailed: 'Halaman tidak dapat dibuka',

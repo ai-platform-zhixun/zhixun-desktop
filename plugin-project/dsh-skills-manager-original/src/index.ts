@@ -421,6 +421,10 @@ function apply(ctx: HostContext) {
     invalidators.add(control.invalidate);
     control.signal?.addEventListener("abort", () => invalidators.delete(control.invalidate), { once: true });
   });
+  const reflect = ctx.reflect;
+  if (reflect) ctx.effect(() => reflect.provide("zhixunPersonalSkillLibrary", {
+    directory: library.personalDirectory, ready: library.ready, refresh: afterWrite,
+  }), "skills-manager personal library access");
 
   if (ctx.tools && typeof ctx.tools.register === "function") {
     ctx.effect(() => ctx.tools!.register({

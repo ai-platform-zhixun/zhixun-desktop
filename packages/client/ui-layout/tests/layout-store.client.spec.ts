@@ -14,6 +14,7 @@ describe('createLayoutStore', () => {
       panelInfo: { activePanelId: null },
       layoutInfo: {
         sidebar: 280,
+        panelSidebarOpen: null,
         viewportWidth: 1920,
         narrowExpanded: false,
         rightbar: null,
@@ -80,6 +81,20 @@ describe('createLayoutStore', () => {
 describe('main panel selection', () => {
   const panelA = 'panel-a' as MainPanelId
   const panelB = 'panel-b' as MainPanelId
+
+  it('temporarily closes the sidebar for an immersive panel and preserves the previous width', () => {
+    const { store, actions } = createLayoutStore().create()
+    actions.setSidebar(400)
+    actions.selectPanel(panelA, { collapseSidebar: true })
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ sidebar: 400, panelSidebarOpen: false })
+    actions.toggleSidebar()
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ sidebar: 400, panelSidebarOpen: true })
+    actions.selectPanel(panelB)
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ sidebar: 400, panelSidebarOpen: null })
+    actions.selectPanel(panelA, { collapseSidebar: true })
+    actions.retainMainPanels([panelB])
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ sidebar: 400, panelSidebarOpen: null })
+  })
 
   it('changes only panelInfo when switching panels and returning to the Conversation', () => {
     const { store, actions } = createLayoutStore().create()

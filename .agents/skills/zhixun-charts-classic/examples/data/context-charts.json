@@ -1,0 +1,255 @@
+{
+  "title": "交付进度与资源分布",
+  "subtitle": "项目管理工作台 · 复用 dsh-context 图表结构的业务示例",
+  "badges": [
+    {
+      "label": "演示数据",
+      "status": "plain"
+    },
+    {
+      "label": "12 项待验收",
+      "status": "wait"
+    }
+  ],
+  "metrics": [
+    {
+      "label": "本周事项",
+      "value": 60
+    },
+    {
+      "label": "已交付",
+      "value": 42
+    },
+    {
+      "label": "待验收",
+      "value": 12
+    },
+    {
+      "label": "进行中",
+      "value": 6
+    }
+  ],
+  "sections": [
+    {
+      "title": "事项构成",
+      "blocks": [
+        {
+          "type": "donut",
+          "unit": " 项",
+          "caption": "交付事项",
+          "items": [
+            {
+              "label": "已交付",
+              "value": 42,
+              "color": "green"
+            },
+            {
+              "label": "待验收",
+              "value": 12,
+              "color": "amber"
+            },
+            {
+              "label": "进行中",
+              "value": 6,
+              "color": "blue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "工序耗时",
+      "blocks": [
+        {
+          "type": "timing",
+          "unit": " 分钟",
+          "composition": true,
+          "items": [
+            {
+              "label": "方案核对",
+              "value": 7,
+              "color": "blue"
+            },
+            {
+              "label": "实施",
+              "value": 19,
+              "color": "purple"
+            },
+            {
+              "label": "验收",
+              "value": 9,
+              "color": "amber"
+            },
+            {
+              "label": "实施",
+              "value": 11,
+              "color": "purple"
+            },
+            {
+              "label": "归档",
+              "value": 8,
+              "color": "teal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "本周容量",
+      "blocks": [
+        {
+          "type": "capacity",
+          "unit": " 人天",
+          "limit": 80,
+          "threshold": 70,
+          "items": [
+            {
+              "label": "产品开发",
+              "value": 32,
+              "color": "blue"
+            },
+            {
+              "label": "质量验证",
+              "value": 22,
+              "color": "teal"
+            },
+            {
+              "label": "运营配合",
+              "value": 10,
+              "color": "purple"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "事项分类明细",
+      "blocks": [
+        {
+          "type": "breakdown",
+          "items": [
+            {
+              "label": "已交付",
+              "value": 42,
+              "color": "green",
+              "details": [
+                {
+                  "label": "功能交付",
+                  "value": "30 项"
+                },
+                {
+                  "label": "文档归档",
+                  "value": "12 项"
+                }
+              ]
+            },
+            {
+              "label": "待验收",
+              "value": 12,
+              "color": "amber",
+              "details": [
+                {
+                  "label": "业务复核",
+                  "value": "7 项"
+                },
+                {
+                  "label": "技术验收",
+                  "value": "5 项"
+                }
+              ]
+            },
+            {
+              "label": "进行中",
+              "value": 6,
+              "color": "blue",
+              "details": [
+                {
+                  "label": "开发调整",
+                  "value": "4 项"
+                },
+                {
+                  "label": "资料准备",
+                  "value": "2 项"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "每日交付趋势",
+      "wide": true,
+      "blocks": [
+        {
+          "type": "timeline",
+          "unit": " 项",
+          "trendUnit": " 分",
+          "trendLabel": "平均处理耗时",
+          "series": [
+            {
+              "label": "已交付",
+              "color": "green"
+            },
+            {
+              "label": "待验收",
+              "color": "amber"
+            },
+            {
+              "label": "进行中",
+              "color": "blue"
+            }
+          ],
+          "items": [
+            {
+              "label": "周一",
+              "values": [
+                8,
+                5,
+                3
+              ],
+              "trend": 21
+            },
+            {
+              "label": "周二",
+              "values": [
+                11,
+                3,
+                4
+              ],
+              "trend": 18
+            },
+            {
+              "label": "周三",
+              "values": [
+                12,
+                7,
+                2
+              ],
+              "trend": 23
+            },
+            {
+              "label": "周四",
+              "values": [
+                18,
+                5,
+                5
+              ],
+              "trend": 16
+            },
+            {
+              "label": "周五",
+              "values": [
+                16,
+                3,
+                3
+              ],
+              "trend": 15
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "左轴表示当日处理的事项数量，右轴表示当天平均处理耗时。每张图的数值均为演示。"
+}

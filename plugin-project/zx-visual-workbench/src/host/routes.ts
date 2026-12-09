@@ -1,0 +1,283 @@
+/**
+ * Host fetch routes for the workbench client: project CRUD, revisions,
+ * publishing, template seeding, and React plugin project export.
+ */
+
+import type { ProjectMeta, WorkbenchDoc } from '../shared/types'
+import { ProjectStore, StoreError } from './projects'
+import type { StorageRoot } from './storage'
+import { readDocument, requiredText, type SessionArtifactStore } from './session-artifacts'
+import { listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
+import { importWorkbenchTable } from './session-tables'
+import type { ProjectConversationStore } from './project-conversations'
+import type { GalleryWorkspaceStore } from './gallery-workspace'
+import { bundledTemplateKind } from './templates'
+
+interface ConnectionFace {
+  fetch?: {
+    register?(route: {
+      path: string
+      methods: readonly string[]
+      requestBody: 'buffered'
+      fetch: (request: Request) => Response | Promise<Response>
+    }): () => void | Promise<void>
+  }
+}
+
+interface EffectScope {
+  effect(effect: () => () => void | Promise<void>, hint?: string): unknown
+}
+
+export const API_PREFIX = '/api/zx-visual-workbench'
+
+export function reply(value: unknown): Response {
+  return Response.json(value, { headers: { 'cache-control': 'no-store' } })
+}
+
+export function failure(code: string, message: string): Response {
+  return reply({ ok: false, error: { code, message } })
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | Response> {
+  try {
+    const body: unknown = await request.json()
+    if (typeof body === 'object' && body !== null && !Array.isArray(body)) return body as Record<string, unknown>
+    return failure('zx-visual-workbench/bad-request', 'body is not a JSON object')
+  } catch {
+    return failure('zx-visual-workbench/bad-request', 'body is not JSON')
+  }
+}
+
+export interface RouteDeps {
+  store: ProjectStore
+  storage: StorageRoot
+  templates: () => WorkbenchDoc[]
+  sessions?: SessionArtifactStore
+  projectConversations?: ProjectConversationStore
+  galleryWorkspace?: GalleryWorkspaceStore
+  maxDocumentBytes?: number
+}
+
+type Handler = (deps: RouteDeps, body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown> | unknown
+
+const HANDLERS: Record<string, Handler> = {}
+
+function handle(name: string, handler: Handler): void {
+  HANDLERS[name] = handler
+}
+
+handle('projects-list', async deps => {
+  return { ok: true, projects: await deps.store.list() }
+})
+
+handle('project-get', async (deps, body) => {
+  const id = String(body['id'] ?? '')
+  const doc = await deps.store.get(id)
+  return doc === undefined ? { ok: false, error: { code: 'not-found', message: `project ${id} not found` } } : { ok: true, doc }
+})
+
+handle('project-save', async (deps, body) => {
+  const doc = body['doc'] as WorkbenchDoc | undefined
+  if (doc === undefined || typeof doc.id !== 'string' || doc.id === '') {
+    return { ok: false, error: { code: 'bad-request', message: 'doc with id is required' } }
+  }
+  const label = typeof body['label'] === 'string' ? body['label'] : 'manual save'
+  const meta = await deps.store.save(doc, label)
+  return { ok: true, meta }
+})
+
+handle('project-delete', async (deps, body) => {
+  await deps.store.remove(String(body['id'] ?? ''))
+  return { ok: true }
+})
+
+handle('project-duplicate', async (deps, body) => {
+  const id = String(body['id'] ?? '')
+  const newId = String(body['newId'] ?? '')
+  const name = typeof body['name'] === 'string' ? body['name'] : '副本'
+  const doc = await deps.store.duplicate(id, newId, name)
+  return doc === undefined ? { ok: false, error: { code: 'not-found', message: `project ${id} not found` } } : { ok: true, doc }
+})
+
+handle('revisions-list', async (deps, body) => {
+  return { ok: true, revisions: await deps.store.revisions(String(body['id'] ?? '')) }
+})
+
+handle('revisions-restore', async (deps, body) => {
+  const doc = await deps.store.restore(String(body['id'] ?? ''), String(body['revisionId'] ?? ''))
+  return doc === undefined ? { ok: false, error: { code: 'not-found', message: 'revision not found' } } : { ok: true, doc }
+})
+
+handle('publish-create', async (deps, body) => {
+  return { ok: true, result: await deps.store.publish(String(body['id'] ?? ''), String(body['version'] ?? '1.0.0')) }
+})
+
+handle('publish-list', async (deps, body) => {
+  return { ok: true, published: await deps.store.published(String(body['id'] ?? '')) }
+})
+
+handle('templates-list', async deps => {
+  const bundled = deps.templates().map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
+  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage)] }
+})
+
+handle('template-save', async (deps, body) => {
+  const kind = body['kind']
+  if (kind !== 'group' && kind !== 'workbench') throw new StoreError('bad-request', '请选择组件组或工作台模板。')
+  const template = await saveUserTemplate(deps.storage, readDocument(body['doc']), requiredText(body['name'], '模板名称'), kind, deps.maxDocumentBytes ?? 4 * 1024 * 1024)
+  return { ok: true, template }
+})
+
+handle('templates-seed', async (deps, body) => {
+  const id = String(body['id'] ?? '')
+  const template = deps.templates().find(doc => doc.id === id)
+  if (template !== undefined) {
+    await deps.store.seedTemplate(template)
+    return { ok: true, doc: template }
+  }
+  const doc = await readUserTemplate(deps.storage, id)
+  return doc === undefined ? { ok: false, error: { code: 'not-found', message: 'template not found' } } : { ok: true, doc }
+})
+
+handle('project-data-import', (_deps, body) => ({
+  ok: true,
+  ...importWorkbenchTable(requiredText(body['name'], '文件名'), body['contents']),
+}))
+
+function sessionStore(deps: RouteDeps): SessionArtifactStore {
+  if (deps.sessions === undefined) throw new StoreError('unavailable', '会话成果存储暂不可用。')
+  return deps.sessions
+}
+
+function optionalRevision(body: Record<string, unknown>): string | undefined {
+  return body['revisionId'] === undefined ? undefined : requiredText(body['revisionId'], 'revisionId')
+}
+
+// Exact Fetch routes run only for the authenticated desktop owner. The store
+// still requires the persisted session owner for every artifact operation.
+handle('session-artifact-get', async (deps, body) => {
+  const sessionId = requiredText(body['sessionId'], 'sessionId')
+  const result = sessionStore(deps).get(sessionId, requiredText(body['artifactId'], 'artifactId'), optionalRevision(body))
+  const binding = await deps.projectConversations?.findBySession(sessionId)
+  return { ok: true, ...result, ...(binding === undefined ? {} : { projectId: binding.projectId }) }
+})
+
+handle('session-artifact-save', (deps, body) => ({
+  ok: true,
+  ...sessionStore(deps).save(requiredText(body['sessionId'], 'sessionId'), requiredText(body['artifactId'], 'artifactId'), optionalRevision(body), readDocument(body['doc'])),
+}))
+
+handle('session-artifact-fork', (deps, body) => {
+  const store = sessionStore(deps)
+  const sessionId = requiredText(body['sessionId'], 'sessionId')
+  store.get(sessionId, requiredText(body['artifactId'], 'artifactId'), requiredText(body['revisionId'], 'revisionId'))
+  return { ok: true, ...store.create(sessionId, readDocument(body['doc'])) }
+})
+
+handle('session-artifacts-list', (deps, body) => ({
+  ok: true,
+  artifacts: sessionStore(deps).list(requiredText(body['sessionId'], 'sessionId')),
+}))
+
+function galleryStore(deps: RouteDeps): GalleryWorkspaceStore {
+  if (deps.galleryWorkspace === undefined) throw new StoreError('unavailable', '数图工作区服务暂不可用。')
+  return deps.galleryWorkspace
+}
+
+handle('gallery-workspace-state', async (deps, _body, signal) => ({
+  ok: true, ...await galleryStore(deps).state(signal),
+}))
+
+handle('gallery-workspace-open', async (deps, body, signal) => ({
+  ok: true, ...await galleryStore(deps).open(body['name'] === undefined ? undefined : requiredText(body['name'], '会话名称', 100), signal),
+}))
+
+handle('gallery-session-create', async (deps, body, signal) => ({
+  ok: true, ...await galleryStore(deps).createSession(body['name'] === undefined ? undefined : requiredText(body['name'], '会话名称', 100), signal),
+}))
+
+handle('gallery-session-select', async (deps, body, signal) => ({
+  ok: true, ...await galleryStore(deps).selectSession(requiredText(body['sessionId'], '会话 ID'), signal),
+}))
+
+handle('project-conversation-open', async (deps, body) => {
+  const service = deps.projectConversations
+  if (service === undefined) throw new StoreError('unavailable', '智询项目会话服务暂不可用。')
+  const id = requiredText(body['projectId'], '项目 ID')
+  const binding = await service.open(id)
+  if (body['context'] !== undefined) await service.setContext(id, binding.sessionId, body['context'])
+  return { ok: true, binding }
+})
+
+handle('project-conversation-context', async (deps, body) => {
+  const service = deps.projectConversations
+  if (service === undefined) throw new StoreError('unavailable', '智询项目会话服务暂不可用。')
+  await service.setContext(requiredText(body['projectId'], '项目 ID'), requiredText(body['sessionId'], '会话 ID'), body['context'])
+  return { ok: true }
+})
+
+handle('export-project', async (deps, body) => {
+  const id = String(body['id'] ?? '')
+  const doc = await deps.store.get(id)
+  if (doc === undefined) return { ok: false, error: { code: 'not-found', message: `project ${id} not found` } }
+  return { ok: true, files: buildExportFiles(doc) }
+})
+
+/** Generates a standalone React plugin project file map from a workbench document. */
+export function buildExportFiles(doc: WorkbenchDoc): Record<string, string> {
+  return {
+    'package.json': `${JSON.stringify({
+      name: `zx-workbench-${doc.id.replace(/[^a-z0-9-]/giu, '-')}`,
+      version: doc.version,
+      type: 'module',
+      main: './dist/index.js',
+      exports: { '.': './dist/index.js', './client': './dist/client.js' },
+      scripts: { build: 'node scripts/build.mjs' },
+      peerDependencies: { react: '18.3.1', 'react-dom': '18.3.1' },
+      dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web', inject: [] } },
+    }, null, 2)}\n`,
+    'cordis.patch.yml': `- insert:\n    - id: zx-workbench-${doc.id.replace(/[^a-z0-9-]/giu, '-')}\n      name: zx-workbench-${doc.id.replace(/[^a-z0-9-]/giu, '-')}\n      config: {}\n`,
+    'workbench.json': `${JSON.stringify(doc, null, 2)}\n`,
+    'README.md': `# ${doc.name}\n\n${doc.description}\n\n由数图工作台导出的 React 插件工程。组件渲染依赖 zx-visual-workbench 组件库，\n构建时通过 \`zx-visual-workbench/client\` 注册表解析组件。\n`,
+  }
+}
+
+type BoundHandler = (body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown> | unknown
+
+function bind(deps: RouteDeps, name: string): BoundHandler | undefined {
+  const handler = HANDLERS[name]
+  if (handler === undefined) return undefined
+  return (body, signal) => handler(deps, body, signal)
+}
+
+export function mountRoutes(scope: EffectScope, connection: ConnectionFace | undefined, deps: RouteDeps): boolean {
+  const register = connection?.fetch?.register
+  if (typeof register !== 'function') return false
+  for (const name of Object.keys(HANDLERS)) {
+    const handler = bind(deps, name)
+    if (handler === undefined) continue
+    const path = `${API_PREFIX}/${name}`
+    try {
+      scope.effect(() => register({
+        path,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        fetch: async request => {
+          const body = await readBody(request)
+          if (body instanceof Response) return body
+          try {
+            return reply(await handler(body, request.signal))
+          } catch (error) {
+            if (error instanceof StoreError) return failure(`zx-visual-workbench/${error.code}`, error.message)
+            return failure('zx-visual-workbench/internal', error instanceof Error ? error.message : String(error))
+          }
+        },
+      }), `zx-visual-workbench route ${name}`)
+    } catch {
+      return false
+    }
+  }
+  return true
+}
+
+export type { ProjectMeta }

@@ -5,7 +5,7 @@ import type { RemoteInvocationGuard } from '@deepseek-ai/dsh-api-gateway/types'
 const MANAGED = 'managed-by-organization'
 /** Profile configuration rows employees may change. */
 export const PERSONAL_SETTINGS: readonly string[] = [
-  'locale', 'permission', 'ui-chat', 'ui-conversation', 'ui-settings', 'ui-theme', 'better-sidebar',
+  'locale', 'permission', 'ui-chat', 'ui-conversation', 'ui-settings', 'ui-theme', 'better-sidebar', 'dsh-context',
 ]
 const SETTINGS_WRITES = new Set(['settings/update', 'settings/replace', 'settings/mutate'])
 const MANAGED_ACTIONS = new Set([

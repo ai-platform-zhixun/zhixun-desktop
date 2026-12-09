@@ -448,6 +448,13 @@ describe('UiWorkspaceService', () => {
     expect(b.sessions.refreshProjections).not.toHaveBeenCalled()
   })
 
+  it('uses the same main Session selection in an embedded panel', () => {
+    const b = bench()
+    b.uiWorkspace.openSession(sid('embedded'), { preservePanel: true })
+    expect(b.sessions.retain).toHaveBeenCalledWith(sid('embedded'), { source: 'mainView' })
+    expect(b.selectPanel).not.toHaveBeenCalled()
+  })
+
   it('keeps the current panel when retaining the target fails', () => {
     const b = bench()
     b.sessions.retain.mockImplementationOnce(() => { throw new Error('open failed') })

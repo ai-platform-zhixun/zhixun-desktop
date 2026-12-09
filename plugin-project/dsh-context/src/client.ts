@@ -8,9 +8,10 @@ import { resetSessionWarm } from './client/prefetch'
 import { disposeRetention } from './client/retention'
 import { resetTimelineDetailStores } from './client/timelineSource'
 import { clearAttachmentPaths } from './client/attachmentSource'
-import { makePluginConfigCard } from './client/components/settingsCard'
+import { makeBasicSettings, makePluginConfigCard } from './client/components/settingsCard'
 import { watchInsightPage } from './client/insightPage'
 import { modalStoreOf } from './client/modalStore'
+import { PLUGIN_NAME } from './client/meta'
 import { CONTEXT_VIEW_ID, asRecord, entrySeated, type ClientCtx } from './client/services'
 import { createContextSettings, type ConfigFormsFace, type SettingsField } from './client/settings'
 import { makeContextView } from './client/components/contextView'
@@ -48,7 +49,8 @@ import './client/styles/overview.css'
 import './client/styles/contextPanel.css'
 import './client/styles/dateRange.css'
 
-const NS = 'dsh-context'
+const NS = PLUGIN_NAME
+const CONFIG_ID = 'dsh-context'
 
 function refreshCostDependents(ctx: ClientCtx): void {
   try {
@@ -73,7 +75,7 @@ function apply(ctx: ClientCtx): void {
   if (entrySeated(ctx, JUMP_SLOT, JUMP_ID)) return
   ctx.effect(() => {
     return ctx.locale.register(NS, DICTS)
-  }, 'dsh-context: dictionaries')
+  }, 'zx-context: dictionaries')
   const t = ctx.locale.bind(NS)
 
   const kit = makeViewKit(t, ctx.locale)
@@ -83,8 +85,8 @@ function apply(ctx: ClientCtx): void {
     clearAttachmentPaths()
     resetCostRefresh()
     disposeRetention()
-  }, 'dsh-context: warm-up timers')
-  ctx.effect(() => registerCostRefresh(() => { refreshCostDependents(ctx) }), 'dsh-context: cost refresh')
+  }, 'zx-context: warm-up timers')
+  ctx.effect(() => registerCostRefresh(() => { refreshCostDependents(ctx) }), 'zx-context: cost refresh')
   watchHistoryFaces(ctx)
   const settings = createContextSettings()
   const heads = makeAgentHeads()
@@ -97,7 +99,7 @@ function apply(ctx: ClientCtx): void {
       props => h(ContextView, props),
     )),
     sidebar: () => watchSidebarContextTab(ctx, ContextView, t, NS),
-  }), 'dsh-context: placement')
+  }), 'zx-context: placement')
 
   ctx.effect(() => watchFleetTab(
     ctx,
@@ -105,7 +107,7 @@ function apply(ctx: ClientCtx): void {
     props => h(FleetView, props as unknown as Parameters<typeof FleetView>[0]),
     t,
     NS,
-  ), 'dsh-context: fleet tab')
+  ), 'zx-context: fleet tab')
 
   const ContextJump = makeContextJumpButton(ctx, kit, settings)
   ctx.slots.inject(JUMP_SLOT, () => {
@@ -121,7 +123,7 @@ function apply(ctx: ClientCtx): void {
       const dispose = ctx.slots.inject('conversation.session.panel.section', () => {
         try {
           return ctx.slots.register(
-            { name: 'conversation.session.panel.section', id: 'dsh-context', order: 10, locale: NS, label: () => t('tab.context') },
+            { name: 'conversation.session.panel.section', id: 'zx-context', order: 10, locale: NS, label: () => t('tab.context') },
             props => h(ContextSection, props),
           )
         } catch {
@@ -137,7 +139,7 @@ function apply(ctx: ClientCtx): void {
     settings.store,
     () => settings.sessionPanelCard() === 'show',
     () => [installSection()],
-  ), 'dsh-context: session panel card')
+  ), 'zx-context: session panel card')
 
   registerContextCommand(ctx, kit)
   const ContextModal = makeContextModal(ctx, kit, settings)
@@ -159,7 +161,16 @@ function apply(ctx: ClientCtx): void {
     props => h(OverviewPanel, props as unknown as Parameters<typeof OverviewPanel>[0]),
     t,
     NS,
-  ), 'dsh-context: insight page')
+  ), 'zx-context: insight page')
+
+  const BasicSettings = makeBasicSettings(kit, settings, 'page')
+  ctx.effect(() => {
+    const dispose = ctx.slots.inject('settings.section', () => ctx.slots.register(
+      { name: 'settings.section', id: PLUGIN_NAME, order: 26, locale: NS, label: () => t('ov.title') },
+      () => h(BasicSettings),
+    ))
+    return typeof dispose === 'function' ? () => { dispose() } : () => {}
+  }, 'zx-context: personal settings')
 
   const cardFace = (): {
     hooks: { contextSettings: typeof settings.store }
@@ -173,21 +184,21 @@ function apply(ctx: ClientCtx): void {
     const c = raw as ClientCtx & { configForms?: ConfigFormsFace }
     const forms = c.configForms
     if (forms === undefined || typeof forms.get !== 'function' || typeof forms.whileServed !== 'function') return
-    c.effect(() => settings.attach(forms.get(NS)), 'dsh-context: config forms')
+    c.effect(() => settings.attach(forms.get(CONFIG_ID)), 'zx-context: config forms')
     const PluginConfigCard = makePluginConfigCard(kit)
-    c.effect(() => forms.whileServed([NS], () => {
+    c.effect(() => forms.whileServed([CONFIG_ID], () => {
       return c.slots.inject('plugins.bundle.config', () => {
         return c.slots.register(
           { name: 'plugins.bundle.config', key: NS, locale: NS, inject: cardFace },
           props => h(PluginConfigCard, props as unknown as Parameters<typeof PluginConfigCard>[0]),
         )
       }) as () => void
-    }), 'dsh-context: plugins-page card')
+    }), 'zx-context: plugins-page card')
   })
 }
 
 module.exports = {
-  name: 'dsh-context',
+  name: PLUGIN_NAME,
   inject: ['slots', 'locale'],
   apply,
 }

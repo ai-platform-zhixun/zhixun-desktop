@@ -417,7 +417,6 @@ export const ICON_SEAMS = [
   'IconBrowseOutlineRegular',
   'IconFolderOpenOutlineRegular',
   'IconApiOutlineRegular',
-  'IconPluginPinwheelOutlineRegular',
   'IconFlatListOutlineRegular',
   'IconCompareSplitOutlineRegular',
   'IconQueueOutlineRegular',

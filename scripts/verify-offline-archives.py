@@ -30,7 +30,7 @@ def literal_targets(value):
             yield from literal_targets(item)
 
 
-def verify_archive(path, expected=None, required=(), require_layout=False):
+def verify_archive(path, expected=None, required=(), require_layout=False, *, runtime_dir="dist"):
     if path.stat().st_size > 100 * MIB:
         raise ValueError("archive exceeds 100 MiB")
     members = {}
@@ -69,26 +69,28 @@ def verify_archive(path, expected=None, required=(), require_layout=False):
     if require_layout:
         if not members.get("package/README.md"):
             raise ValueError("release package is missing README.md")
-        if any(name.split("/")[1:2] in (["src"], ["scripts"], ["release"], ["lib"]) for name in members):
-            raise ValueError("release package contains a source, build, release or legacy lib directory")
-        if not any(name.startswith("package/dist/") and regular for name, regular in members.items()):
-            raise ValueError("release package is missing compiled dist files")
+        forbidden_dirs = {"src", "scripts", "release", "lib", "dist"} - {runtime_dir}
+        if any(name.split("/")[1] in forbidden_dirs for name in members if "/" in name):
+            raise ValueError("release package contains a source, build, release or unexpected runtime directory")
+        if not any(name.startswith(f"package/{runtime_dir}/") and regular for name, regular in members.items()):
+            raise ValueError(f"release package is missing compiled {runtime_dir} files")
         exports = manifest.get("exports", {})
         entries = [manifest.get("main"), exports.get("."), exports.get("./client")] if isinstance(exports, dict) else [
             manifest.get("main"), exports
         ]
         for target in literal_targets(entries):
-            if not target.removeprefix("./").startswith("dist/"):
-                raise ValueError(f"runtime entry must point into dist: {target}")
+            if not target.removeprefix("./").startswith(f"{runtime_dir}/"):
+                raise ValueError(f"runtime entry must point into {runtime_dir}: {target}")
         locale = exports.get("./locale/*.json") if isinstance(exports, dict) else None
         for resource in (manifest.get("icon"), locale):
             if resource is None:
                 continue
             target = resource.removeprefix("./")
-            if not target.startswith("dist/assets/") or not any(
+            resource_dir = f"{runtime_dir}/assets"
+            if not target.startswith(f"{resource_dir}/") or not any(
                 regular and fnmatchcase(name, f"package/{target}") for name, regular in members.items()
             ):
-                raise ValueError(f"runtime resource is missing from dist/assets: {resource}")
+                raise ValueError(f"runtime resource is missing from {resource_dir}: {resource}")
     entries = {
         *required,
         *literal_targets(manifest.get("main")),
@@ -107,11 +109,16 @@ def verify_archive(path, expected=None, required=(), require_layout=False):
 
 
 def verify_development_project(source, plugin):
+    uses_worktable_layout = plugin["name"] == "dsh-worktable"
+    if uses_worktable_layout:
+        source = source / "01_content"
+    build_script = "build.mjs" if uses_worktable_layout else "scripts/build.mjs"
+    runtime_dir = "lib" if uses_worktable_layout else "dist"
     manifest = json.loads((source / "package.json").read_text(encoding="utf-8"))
     identity = (manifest.get("name"), manifest.get("version"))
     if identity != (plugin["name"], plugin["version"]):
         raise ValueError(f"{source.name}: root package.json has a different plugin identity")
-    for required in ("scripts/build.mjs", "README.md", plugin["patch"]):
+    for required in (build_script, "README.md", plugin["patch"]):
         if not (source / required).is_file():
             raise ValueError(f"{source.name}: missing {required}")
     locale = manifest.get("exports", {}).get("./locale/*.json")
@@ -121,10 +128,12 @@ def verify_development_project(source, plugin):
     if manifest.get("dsh", {}).get("client") is not None:
         entries.append("client")
     for entry in entries:
-        if not any((source / "src" / f"{entry}.{ext}").is_file() for ext in ("js", "ts", "tsx")):
-            raise ValueError(f"{source.name}: missing top-level src/{entry} entry")
-        if not (source / "dist" / f"{entry}.js").is_file():
-            raise ValueError(f"{source.name}: missing compiled dist/{entry}.js")
+        source_entry = "client/index" if uses_worktable_layout and entry == "client" else entry
+        if not any((source / "src" / f"{source_entry}.{ext}").is_file() for ext in ("js", "ts", "tsx")):
+            raise ValueError(f"{source.name}: missing src/{source_entry} entry")
+        if not (source / runtime_dir / f"{entry}.js").is_file():
+            raise ValueError(f"{source.name}: missing compiled {runtime_dir}/{entry}.js")
+    return runtime_dir
 
 
 def verify_desktop_manifest(require_layout=False):
@@ -134,8 +143,7 @@ def verify_desktop_manifest(require_layout=False):
         if plugin["name"] in selected_names:
             raise ValueError(f"duplicate preinstalled package: {plugin['name']}")
         source = PLUGIN_PROJECTS / plugin["directory"]
-        if require_layout:
-            verify_development_project(source, plugin)
+        runtime_dir = verify_development_project(source, plugin) if require_layout else "dist"
         if require_layout and Path(plugin["artifact"]).parts[0] != "release":
             raise ValueError(f"{plugin['name']} must use an archive under release/")
         package = verify_archive(
@@ -143,6 +151,7 @@ def verify_desktop_manifest(require_layout=False):
             expected=(plugin["name"], plugin["version"]),
             required=[plugin["patch"], *plugin["files"]],
             require_layout=require_layout,
+            runtime_dir=runtime_dir,
         )
         selected_names.add(package["name"])
         for file in plugin.get("dependencyArtifacts", []):

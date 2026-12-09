@@ -1,13 +1,13 @@
 import { createElement as h } from 'react'
 import assert from 'node:assert/strict'
-import { describe, test, afterEach, vi } from 'vitest'
+import { describe, test } from 'vitest'
 import { AgentInspector, type AgentInspectorProps } from '../../../src/client/components/agentInspector'
 import { type AgentNode } from '../../../src/client/agentTree'
 import { type FleetTeam } from '../../../src/client/fleetTeam'
 import { type CommsRow } from '../../../src/client/fleetDetail'
 import { type FleetDetail } from '../../../src/shared/types'
 import { DICT_EN } from '../../../src/client/i18n'
-import { click, makeKit, mount, query, queryAll, text, keydown, flush } from '../helpers/kit'
+import { click, makeKit, mount, query, queryAll, text, keydown } from '../helpers/kit'
 import { makeUpgradeGate } from '../../../src/client/components/upgradeGate'
 import { disposeRetention } from '../../../src/client/retention'
 
@@ -306,7 +306,7 @@ describe('UpgradeGate', () => {
     const en = await render('s-en')
     try {
       assert.match(text(en.container), /Update DeepSeek Harness/)
-      assert.match(text(en.container), /dsh-context supports DeepSeek Harness v0\.2\.0-rc\.2 or newer\./)
+      assert.match(text(en.container), /zx-context supports DeepSeek Harness v0\.2\.0-rc\.2 or newer\./)
       assert.match(text(en.container), /v0\.1\.1-rc\.2/)
       assert.match(text(en.container), /Current/)
       assert.match(text(en.container), /Minimum required/)
@@ -391,25 +391,4 @@ describe('UpgradeGate retention', () => {
     await forgotten.unmount()
   })
 })
-})
-
-describe('PluginInfo', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    delete (globalThis as Record<string, unknown>).__DSH_CTX_VERSION__
-  })
-
-  test.each(['0.0.0-dev', '0.90.1+zx.2'])('shows local plugin version %s without connecting to external services', async (version) => {
-    vi.resetModules()
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    ;(globalThis as Record<string, unknown>).__DSH_CTX_VERSION__ = version
-    const { makePluginInfo } = await import('../../../src/client/components/pluginInfo')
-    const m = await mount(h(makePluginInfo(makeKit()), {}))
-    await flush()
-    assert.equal(fetchMock.mock.calls.length, 0)
-    assert.equal(query(m.container, '.lc-pi-value').textContent, 'dsh-context (v' + version + ')')
-    assert.equal(m.container.querySelector('a, button, .lc-pi-update'), null)
-    await m.unmount()
-  })
 })

@@ -292,7 +292,7 @@ describe('StatsContext', () => {
     }))
     await flush()
     const expected = [IconCompareSplitOutlineRegular, IconSparkleRegular, IconApiOutlineRegular, IconAgentPresetOutlineRegular].map((Icon) => {
-      const markup = renderToStaticMarkup(h(Icon, { size: 12, className: 'lc-pi-labelicon' }))
+      const markup = renderToStaticMarkup(h(Icon, { size: 12, className: 'lc-ledger-icon' }))
       return markup.slice(markup.indexOf('>') + 1, markup.lastIndexOf('</svg>'))
     })
     const icons = queryAll<SVGElement>(m.container, '.lc-ledger-head .lc-ledger-label svg')

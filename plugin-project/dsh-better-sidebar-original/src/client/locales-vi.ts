@@ -659,7 +659,7 @@ export const vi: Record<string, string> = {
   contextDiagnostics: 'Chẩn đoán ngữ cảnh',
   contextDiagnosticsTarget: 'Phiên hiện tại',
   contextDiagnosticsFailed: 'Không mở được chẩn đoán ngữ cảnh cho “{label}”',
-  contextDiagnosticsUnavailable: 'Trang “Ngữ cảnh” của dsh-context không khả dụng (chưa cài hoặc chưa đăng ký)',
+  contextDiagnosticsUnavailable: 'Trang “Ngữ cảnh” của zx-context không khả dụng (chưa cài hoặc chưa đăng ký)',
   contextDiagnosticsNavigation: 'Không xác định được cuộc trò chuyện đó',
   contextDiagnosticsTimeout: 'Mở quá thời gian — hãy thử lại',
   contextDiagnosticsOpenFailed: 'Không mở được trang',

@@ -60,7 +60,7 @@ describe('history route', () => {
     watchHistoryChannel(bare.ctx, BOUNDS)
     assert.equal(bare.captured.path, undefined)
     const fake = liveCtx()
-    assert.equal(fake.captured.path, '/api/dsh-context/history')
+    assert.equal(fake.captured.path, '/api/zx-context/history')
   })
 
   test('rejects malformed requests', async () => {

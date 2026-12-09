@@ -674,7 +674,7 @@ export const zhHK: Record<string, string> = {
   contextDiagnostics: '上下文診斷',
   contextDiagnosticsTarget: '目前工作階段',
   contextDiagnosticsFailed: '無法開啟「{label}」的上下文診斷',
-  contextDiagnosticsUnavailable: 'dsh-context 的「上下文」頁面無法使用（未安裝或未註冊）',
+  contextDiagnosticsUnavailable: 'zx-context 的「上下文」頁面無法使用（未安裝或未註冊）',
   contextDiagnosticsNavigation: '無法定位該工作階段',
   contextDiagnosticsTimeout: '開啟逾時，請重試',
   contextDiagnosticsOpenFailed: '頁面開啟失敗',

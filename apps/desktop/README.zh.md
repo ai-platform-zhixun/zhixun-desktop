@@ -49,7 +49,7 @@ Windows 试点版顶栏的「应用」菜单提供「关于智询」和「退出
 
 从仓库根目录用 `pnpm run package:desktop:win:x64:pilot` 构建并验证 Windows 安装包。随后用桌面快捷方式或 `pnpm --filter @deepseek-ai/dsh-desktop run preview:pilot` 验收同一个交付文件。两个命令输出安装包 SHA256。界面、模型路由、欢迎流程和预装插件均取自安装包。验收沿用独立预览数据目录，安装与卸载流程通过运行安装器单独验收。
 
-双击桌面快捷方式或直接运行 `apps/desktop/preview-pilot.cmd` 后，可以选择「启动」或「清空预览数据再启动」。退出正在运行的预览后选择清空并输入 `RESET`，原会话、设置、员工 Key 和缓存从 `preview/local-data` 移至同一安装包旁的 `preview/backup-*/local-data`。预览随后使用空白数据启动。正式安装数据以及预览目录以外的工作区文件保留。
+双击桌面快捷方式或直接运行 `apps/desktop/preview-pilot.cmd` 后，可以选择「启动」或「清空预览数据再启动」。退出正在运行的预览后选择清空并输入 `RESET`，原会话、设置、员工 Key 和缓存从 `preview/local-data` 移至同一安装包旁的 `preview/backup-*/local-data`。Windows 短时占用目录时，启动器会重试移动。移动完成后使用空白数据启动预览。正式安装数据以及预览目录以外的工作区文件保留。
 
 插件默认放在智询仓库旁边，也可用 `DSH_DESKTOP_PLUGIN_ROOT` 指定包含这些插件目录的绝对路径。由[默认预装配置](config/windows-packaging/pilot-preinstalled-plugins.json)选取固定版本的 `.tgz`，并在打包时校验宿主兼容性、文件和 SHA512。特定部署可通过 `DSH_DESKTOP_PLUGINS_MANIFEST` 指定配置文件的绝对路径。
 
@@ -211,6 +211,27 @@ macOS 和 Linux 从图形界面启动的程序只继承会话管理器提供的�
 
 <a id="develop"></a>
 
+<a id="enterprise-market-policy"></a>
+
+### 企业市场策略
+
+DCE SUPER HARNESS Windows 企业签名包在打包前从 `apps/desktop/.env.windows` 读取 `ZHIXUN_MARKET_URL`、`ZHIXUN_MARKET_ORGANIZATION_ID` 和 `ZHIXUN_MARKET_PUBLIC_KEY_FILE`。市场地址使用固定内网 IP 和端口的 HTTPS 地址。公钥文件为 Ed25519 PEM，相对路径以 dotenv 同目录为准。打包将这三项公开配置写入 `resources/enterprise-market.json`，并将摘要写入应用清单。
+
+Desktop 校验安装资源的摘要，并将其中的市场地址和验签公钥同时用于策略同步和 Host 目录请求。统一身份接入前，员工凭据由启动环境中的 `ZHIXUN_MARKET_TOKEN` 单独提供。升级替换安装资源，保留 `local-data`。
+
+本机验收包从启动环境读取市场地址、组织 ID、公钥文件和员工凭据。四项均未设置时，开发工作区的 [桌面快捷方式脚本](../../preview.cmd) 提供 `http://127.0.0.1:4318` 和联调信任配置。市场服务不可达、配置资源无效或员工凭据缺失时，在「插件 · 技能」显示原因。工作区仍会启动，模型访问由独立网关处理。 [正式发布待办](../../docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
+
+桌面端每 30 秒检查一次策略版本，并使用稳定的安装实例标识。桌面端验签后，将完整签名策略原子写入桌面数据目录下的 `enterprise-market/emergency-policy.json`，随后要求 Host 停用命中的版本。停用无法确认时，桌面端替换 Host，再由新 Host 确认已接受的策略。确认后才上报停用成功。服务端离线时，已接受的签名策略继续生效。管理员凭据与签名私钥保留在服务端环境中。
+
+在 Windows 上，启用了企业市场的 Host 在加载 Profile 前等待父进程把它加入 Job Object。热停用后若仍有归属不明的子进程，桌面端替换 Host。只有在旧 Job 活跃进程数为零且旧 Host 退出后，桌面端才启动替代 Host，必要时先终止 Job 内残留进程。确认策略并提交各版本回执后，桌面端在下次版本检查时带上已生效的策略序号。
+
+修改服务端策略协议时，从同级 `zhixun-server` 工程刷新 Electron 构建使用的源文件，并检查两边一致性。
+
+```sh
+node apps/desktop/scripts/sync-market-protocol.mjs --write
+node apps/desktop/scripts/sync-market-protocol.mjs --check
+```
+
 ## 开发
 
 开发环境应用菜单提供“刷新页面”（macOS 为 Cmd+R，其他平台为 Ctrl+R）和“重启应用与 Host”。重启会等待 Host 关闭，再重新启动 Electron 和新的 Host；这两项操作都不会重新构建源码。
@@ -348,7 +369,9 @@ UI 切换期间，选择器显示待应用选项和加载指示；失败时恢�
 
 ### 强制更新策略
 
-打包读取 `.env.windows` 或 `.env.macos`：`DSH_DESKTOP_AUTO_UPDATE_ENV=test`（默认值）选择 `DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN`；`production` 选择 `DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN`。模板将两个源站留空；在 Git 忽略的目标 dotenv 文件中填写所选部署的源站。本地 macOS 未签名构建省略此策略，不读取这两个文件。其他模式在准备产物或签名前必须配置所选源站，包括 Windows 未签名和仅准备构建；未选环境的源站可不填。这些配置不会回退到父进程环境或另一部署环境。打包将选定策略与应用 ID 写入元数据；打包应用忽略运行时覆盖。
+对 DCE SUPER HARNESS Windows x64 企业签名包，`DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN` 配置软件发布源 `/desktop-updates/win-x64/` 与版本策略 `/api/v0/check_client_update` 共用的 HTTPS 源站。打包会写入此源站，本机验收包省略企业发布源。策略请求失败时，本次进程保留已确认的强制更新要求。跨重启保留已确认的要求见 [正式发布待办](../../docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)。 [服务端发布配置](../../../zhixun-server/README.md#终端监控与软件发布源)
+
+标准发布打包读取 `.env.windows` 或 `.env.macos`。默认值 `DSH_DESKTOP_AUTO_UPDATE_ENV=test` 选择 `DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN`，`production` 选择 `DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN`。在准备产物或签名前，于 Git 忽略的本机 dotenv 文件中填写所选源站，未选环境的源站可留空。DCE SUPER HARNESS 本机验收包和本地 macOS 未签名构建省略强制更新策略，本地 macOS 未签名构建也跳过两个 dotenv 文件。打包将选定策略与应用 ID 写入元数据，发布配置使用所选部署的文件配置。
 
 `DSH_DESKTOP_MANDATORY_UPDATE_CONFIG` JSON 提供测试登录源站，以及可选的轮询和下载页面选项；打包拒绝其中的 `origin` 和 `authentication`。页面白名单默认只包含所选服务源站；需要其他已批准下载页面源站时应显式配置。测试包选择 `feishu-test`，且必须在 `DSH_DESKTOP_MANDATORY_UPDATE_CONFIG` 中配置 `allowedAuthOrigins`；正式包选择 `anonymous`，并拒绝该字段。每个登录源站必须是没有凭据、路径、查询或片段的 HTTPS origin。登录窗口仅允许文档导航到所选策略源站和这些已配置源站。策略请求拒绝重定向；仅测试鉴权携带网关 Cookie。未打包开发模式则从此变量读取完整策略 JSON，并要求 `DSH_DESKTOP_APP_ID`；缺少 JSON 会禁用开发模式策略查询，仅匿名开发允许 HTTP `127.0.0.1`。用户发起常规检查时会并发触发策略检查，但不会等待或展示策略失败。只有已确认的强更决定可以关闭常规弹窗。测试环境鉴权会等待当前常规弹窗结束，取消或失败不会丢弃 updater 结果。
 

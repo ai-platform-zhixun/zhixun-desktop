@@ -201,6 +201,7 @@ interface DesktopPackageInvocation {
   readonly prepareOnly: boolean
   readonly unsigned: boolean
   readonly pilot?: true
+  readonly enterpriseUpdate?: true
   readonly skipNotarization: boolean
   readonly check: boolean
   /** Build identifier to publish under, when this build does not publish the product version. */
@@ -235,6 +236,7 @@ export function parseDesktopPackageInvocation(
       'prepare-only': { type: 'boolean', default: false },
       unsigned: { type: 'boolean', default: false },
       pilot: { type: 'boolean', default: false },
+      'enterprise-update': { type: 'boolean', default: false },
       'skip-notarization': { type: 'boolean', default: false },
       check: { type: 'boolean', default: false },
       'build-version': { type: 'string' },
@@ -243,6 +245,10 @@ export function parseDesktopPackageInvocation(
   if (positionals.length > 1) throw new Error('desktop package: expected at most one target')
   const name = positionals[0] ?? hostTargetName(hostPlatform, hostArch)
   if (values.pilot && name !== 'win-x64') throw new Error('desktop package: --pilot requires the win-x64 target')
+  const enterpriseUpdate = values['enterprise-update']
+  if (enterpriseUpdate && (name !== 'win-x64' || values.unsigned || values.pilot || values['prepare-only'])) {
+    throw new Error('desktop package: --enterprise-update requires the signed Windows x64 build')
+  }
   const unsigned = values.unsigned || values.pilot
   if (unsigned && values['prepare-only']) throw new Error('desktop package: --unsigned cannot use --prepare-only')
   if (values['skip-notarization'] && (name === 'win-x64' || unsigned || values['prepare-only'])) {
@@ -258,6 +264,7 @@ export function parseDesktopPackageInvocation(
     prepareOnly: values['prepare-only'],
     unsigned,
     ...(values.pilot ? { pilot: true } : {}),
+    ...(enterpriseUpdate ? { enterpriseUpdate: true } : {}),
     skipNotarization: values['skip-notarization'],
     check: values.check,
     requestedBuildVersion,
@@ -357,6 +364,11 @@ async function main(): Promise<void> {
     : loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
       unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
     })
+  if (invocation.enterpriseUpdate) {
+    environment.DSH_DESKTOP_ENTERPRISE_UPDATE = '1'
+    environment.DSH_DESKTOP_PILOT = '1'
+    environment.DSH_DESKTOP_APP_ID = resolveDesktopPilotPackage(environment, 'win32', false)?.appId
+  }
   const productVersion = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   // Release settings come from the selected configuration files, so the version this run publishes is an
   // argument; the environment variable below only carries it to the child processes that build.
@@ -569,7 +581,7 @@ export async function packageTarget(
     await execute(['exec', 'tsx', 'scripts/smoke-packaged-runtime.ts',
       ...(invocation.unsigned ? ['--unsigned'] : []), ...(invocation.skipNotarization ? ['--skip-notarization'] : [])], targetEnv)
   }
-  if (!invocation.directory && !invocation.unsigned && !invocation.skipNotarization) {
+  if (!invocation.directory && !invocation.unsigned && !invocation.skipNotarization && !invocation.enterpriseUpdate) {
     writeReleaseRecord(target, electronBuilderEnv, buildPaths.artifacts)
   }
   if (invocation.pilot && !invocation.directory) {

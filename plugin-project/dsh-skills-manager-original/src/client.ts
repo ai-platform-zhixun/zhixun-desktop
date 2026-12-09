@@ -12,7 +12,7 @@ type ConfirmModal = {type: 'trash-confirm'; root: string; name: string; workspac
 type ModalState = ConfirmModal | null;
 type PersonalSkillDraft = { name: string; description: string; body: string; icon: string };
 import { createDestinationKit, defaultDestination, destinationPayload, destinationReady, destinationLocales, destinationCss, type DestinationValue } from "./destination-picker.js";
-import { SkillCatalog, groupSkillRows, skillDisplay } from "./library-catalog.js";
+import { SkillCatalog, groupSkillRows, skillDisplay, type EnterpriseSkillCatalog } from "./library-catalog.js";
 import { SkillFileIcon, SkillIconPicker, skillIconCss } from "./skill-icon-picker.js";
 import { inferSkillIcon, isSkillIconId, readCustomSkillIcon } from "./skill-icons.js";
 import { SkillInspectionView, type InspectionItem, type InspectionTab } from "./skill-inspection.js";
@@ -23,7 +23,7 @@ import * as primitives from "@deepseek-ai/dsh-client-ui-primitives";
 import { Button as PrimitiveButton, Modal as PrimitiveModal, SegmentedTabs } from "@deepseek-ai/dsh-client-ui-primitives";
 import { createInput, inputCss, foldChevron } from "./plugin-ui.js";
 import { SkillsNavIcon, installSettingsNavIcon } from "./settings-nav-icon.js";
-import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-entry.js";
+import { RESOURCE_HUB_CATALOG_SLOT, RESOURCE_HUB_MANAGEMENT_SLOT, setupSidebarEntry, sidebarLocales, sidebarEntryCss, type SidebarEntryController } from "./sidebar-entry.js";
 
 // dsh-skills-manager client half：按全局与项目作用域切换的多 Agent Skills 管理面板。
     var react = React;
@@ -61,6 +61,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
         "validation.ready": "已在调用目录中", "validation.model": "模型调用", "validation.manual": "手动调用",
         "validation.allowed": "允许", "validation.denied": "关闭", "diagnostic.skill.link": "技能文件或附件包含链接（{path}）",
         "catalog.search": "搜索技能", "catalog.tab.all": "全部技能", "catalog.tab.general": "通用技能",
+        "catalog.enterprise": "企业", "catalog.enterpriseUnavailable": "暂时无法读取企业技能，可继续使用本机技能。",
         "catalog.tab.personal": "个人技能", "catalog.empty": "当前分类没有技能。可在设置的「技能」中导入或新建个人技能。",
         "catalog.bundledCount": "内置 {count} 项", "catalog.count": "{count} 项",
         "catalog.category.label": "技能分类", "catalog.category.all": "全部分类", "catalog.category.other": "其他",
@@ -152,6 +153,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
         "validation.model": "Model invocation", "validation.manual": "Manual invocation", "validation.allowed": "Allowed",
         "validation.denied": "Off", "diagnostic.skill.link": "A skill file or attachment is a link ({path})",
         "catalog.search": "Search skills", "catalog.tab.all": "All skills", "catalog.tab.general": "General skills",
+        "catalog.enterprise": "Enterprise", "catalog.enterpriseUnavailable": "Enterprise skills are temporarily unavailable. Local skills are still available.",
         "catalog.tab.personal": "Personal skills", "catalog.empty": "No skills in this category. Import or create a personal skill in Settings.",
         "catalog.bundledCount": "{count} built in", "catalog.count": "{count} total",
         "catalog.category.label": "Skill categories", "catalog.category.all": "All categories", "catalog.category.other": "Other",
@@ -948,7 +950,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
           uninstall ? hostButton(t(confirmUninstall ? "inspect.uninstall.confirm" : "inspect.uninstall"),
             () => { if (confirmUninstall) void run(uninstall); else setConfirmUninstall(true); }, "danger", working) : null,
           chatNavigation && !item.external && !confirmUninstall
-            ? h(PrimitiveButton, { variant: "primary", size: "sm", type: "button", onClick: useInChat,
+            ? h(PrimitiveButton, { variant: "primary", type: "button", onClick: useInChat,
               disabled: working || !manual, title: data && !manual ? t("inspect.useInChat.unavailable") : undefined },
               t("inspect.useInChat")) : null),
       }, error ? h("p", { role: "alert", className: "dssm-feedback dssm-error" }, error) : null,
@@ -1238,11 +1240,11 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
       didChangeLibrary();
     }
 
-    function SkillCatalogSection(props: Partial<SectionProps>) {
+    function SkillCatalogSection(props: Partial<SectionProps> & { embedded?: boolean; enterpriseCatalog?: EnterpriseSkillCatalog }) {
       const t = resolveT(props.t);
-      const inspector = useSkillInspector(t);
+      const inspector = useSkillInspector(t, props.close);
       return h(React.Fragment, null, h("style", null, CSS), h(SkillCatalog, {
-        t, fetchLibrary, setEnabled: toggleLibrarySkill, subscribe: subscribeLibrary,
+        t, embedded: props.embedded, enterpriseCatalog: props.enterpriseCatalog, fetchLibrary, setEnabled: toggleLibrarySkill, subscribe: subscribeLibrary,
         translateError: reason => translateError(t, reason),
         onOpen(root, skill) {
           const display = skillDisplay(root, skill, t);
@@ -1270,7 +1272,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
     }
 
     const settingTabs = ["library", "external", "trash"] as const;
-    function SkillSettingsSection(props: Partial<SectionProps>) {
+    function SkillSettingsSection(props: Partial<SectionProps> & { embedded?: boolean }) {
       const t = resolveT(props.t);
       const [scope, setScope] = react.useState<typeof settingTabs[number]>("library");
       const [savedFilters, setSavedFilters] = react.useState<Record<string, Filters>>({});
@@ -1295,7 +1297,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
 
       return h("section", { className: "dssm-section dssm-settings" },
         h("style", null, CSS, settingsCss, skillIconCss, skillSwitchCss),
-        h("h2", { className: "dssm-settings-title" }, t("title")),
+        props.embedded ? null : h("h2", { className: "dssm-settings-title" }, t("title")),
         scope === "external"
           ? h(SkillDiscoverySection, { t, tabs, onAdd })
           : h(SkillManagerView, { t, close: props.close, scope, savedFilters, setSavedFilters, expanded, setExpanded, tabs, onAdd, createRequested,
@@ -1907,7 +1909,7 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
         return () => { if (notifyClientCatalog === notify) notifyClientCatalog = undefined; };
       });
       ctx.effect(function () { return ctx.locale.register(NS, DICT); });
-      var sidebarController: any;
+      let sidebarController: SidebarEntryController | undefined;
       let offSettingsSection: (() => void) | null = null;
       let offSettingsNavIcon: (() => void) | null = null;
       let settingsSectionSupported = false;
@@ -2027,6 +2029,23 @@ import { setupSidebarEntry, sidebarLocales, sidebarEntryCss } from "./sidebar-en
           syncSettingsSection();
         }
       });
+      const entry = sidebarController;
+      for (const slot of [RESOURCE_HUB_CATALOG_SLOT, RESOURCE_HUB_MANAGEMENT_SLOT]) {
+        const catalog = slot === RESOURCE_HUB_CATALOG_SLOT;
+        ctx.effect(() => {
+          const unsubscribe = ctx.slots.inject(slot, () => {
+            const dispose = ctx.slots.register({ name: slot, locale: NS }, (props: Partial<SectionProps> & { enterpriseCatalog?: EnterpriseSkillCatalog }) => catalog
+              ? h(SkillCatalogSection, { ...props, embedded: true })
+              : h(SkillSettingsSection, { ...props, embedded: true }));
+            if (catalog) entry.setUnifiedNavigation(true);
+            return () => {
+              try { if (typeof dispose === "function") dispose(); }
+              finally { if (catalog) entry.setUnifiedNavigation(false); }
+            };
+          });
+          return typeof unsubscribe === "function" ? unsubscribe as () => void : undefined;
+        }, `skills-manager: ${slot}`);
+      }
       ctx.effect(function () {
         return function () {
           if (sidebarController && typeof sidebarController.destroy === "function") {

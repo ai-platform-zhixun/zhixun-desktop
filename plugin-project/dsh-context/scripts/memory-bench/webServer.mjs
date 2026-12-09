@@ -13,7 +13,7 @@ export async function startBenchmarkWeb({ plugin, corpus, work, port = '0', debu
   const workRoot = resolve(work)
   const home = resolve(workRoot, 'home')
   const projection = resolve(workRoot, 'projection-storages')
-  const profilePlugin = resolve(home, 'profiles/web/node_modules/dsh-context')
+  const profilePlugin = resolve(home, 'profiles/web/node_modules/zx-context')
   await rm(workRoot, { recursive: true, force: true })
   await mkdir(profilePlugin, { recursive: true })
   await cp(pluginRoot, profilePlugin, { recursive: true })
@@ -32,7 +32,7 @@ export async function startBenchmarkWeb({ plugin, corpus, work, port = '0', debu
     '  disabled: true',
     '- insert:',
     '    - id: dsh-context',
-    '      name: dsh-context',
+    '      name: zx-context',
     '',
   ].join('\n')
   const patchPath = resolve(workRoot, 'benchmark.patch.yml')

@@ -11,7 +11,7 @@ import { identityKey, type OverviewCache } from './overviewCache'
 import { headerFactsOf, materializedSessionOf, revisionOf } from './overviewCorpus'
 import { mountPostRoute, reply } from './postRoute'
 
-export const BACKFILL_ROUTE = '/api/dsh-context/backfill'
+export const BACKFILL_ROUTE = '/api/zx-context/backfill'
 
 export interface FoldedSessions {
   version: number
@@ -315,7 +315,7 @@ export function watchActivityBackfill(
   ctx.effect(() => () => {
     pool?.dispose()
     pool = null
-  }, 'dsh-context: fold worker pool')
+  }, 'zx-context: fold worker pool')
   const coverage: BackfillCoverage = {
     complete: false,
     remaining: 0,
@@ -368,7 +368,7 @@ export function watchActivityBackfill(
     ctx,
     deps: ['connection'],
     path: BACKFILL_ROUTE,
-    label: 'dsh-context: backfill route',
+    label: 'zx-context: backfill route',
     handler: () => () => {
       requestFreshPass()
       return reply({ ok: true, coverage: { ...coverage } })
@@ -461,7 +461,7 @@ export function watchActivityBackfill(
         roundWork += costMs
         if (roundWork >= pacing.workBudgetMs) {
           roundWork = 0
-          ctx.logger.info(`dsh-context: projection backfill pausing after ${Math.round(pacing.workBudgetMs / 1000)}s of fold work; resuming in ${Math.round(pacing.roundPauseMs / 1000)}s`)
+          ctx.logger.info(`zx-context: projection backfill pausing after ${Math.round(pacing.workBudgetMs / 1000)}s of fold work; resuming in ${Math.round(pacing.roundPauseMs / 1000)}s`)
           await sleep(pacing.roundPauseMs)
           return
         }
@@ -569,7 +569,7 @@ export function watchActivityBackfill(
                 try {
                   await write()
                 } catch (error: unknown) {
-                  ctx.logger.warn(`dsh-context: projection backfill write-back for "${header.id}" failed (cache stays stale): ${messageOf(error)}`)
+                  ctx.logger.warn(`zx-context: projection backfill write-back for "${header.id}" failed (cache stays stale): ${messageOf(error)}`)
                 }
               }
               const sourceIsCurrent = async (): Promise<boolean> => {
@@ -623,7 +623,7 @@ export function watchActivityBackfill(
                     if (persisted === 'stale') return persisted
                   } catch (error) {
                     if (cancelled()) return 'aborted' as const
-                    ctx.logger.warn(`dsh-context: worker fold for "${header.id}" failed; folding on the host thread instead (${messageOf(error)})`)
+                    ctx.logger.warn(`zx-context: worker fold for "${header.id}" failed; folding on the host thread instead (${messageOf(error)})`)
                   }
                 }
               }
@@ -661,16 +661,16 @@ export function watchActivityBackfill(
           } catch (error: unknown) {
             if (isUnsupportedFormat(error)) {
               pass.unsupported++
-              ctx.logger.debug(`dsh-context: projection backfill skipped "${header.id}" (${messageOf(error)})`)
+              ctx.logger.debug(`zx-context: projection backfill skipped "${header.id}" (${messageOf(error)})`)
             } else if (isUnreadableHostLog(error)) {
               pass.unreadable++
               const reason = reasonOf(error)
               noteIssue(unreadableSessions, header.id, error)
-              ctx.logger.warn(`dsh-context: projection backfill cannot read "${header.id}" (host refused the log: ${reason})`)
+              ctx.logger.warn(`zx-context: projection backfill cannot read "${header.id}" (host refused the log: ${reason})`)
             } else {
               pass.failed++
               noteIssue(failedSessions, header.id, error)
-              ctx.logger.warn(`dsh-context: projection backfill skipped "${header.id}" (${messageOf(error)})`)
+              ctx.logger.warn(`zx-context: projection backfill skipped "${header.id}" (${messageOf(error)})`)
             }
           }
           await rest(Math.max(0, pacing.now() - started - slicedWorkMs))
@@ -691,25 +691,25 @@ export function watchActivityBackfill(
           }
         }
       }
-      if (folded > 0) ctx.logger.info(`dsh-context: projection rows backfilled for ${folded} session(s)`)
+      if (folded > 0) ctx.logger.info(`zx-context: projection rows backfilled for ${folded} session(s)`)
       if (cacheLimited) {
-        ctx.logger.info('dsh-context: projection backfill paused because the overview cache could not accept a record; another pass is required')
+        ctx.logger.info('zx-context: projection backfill paused because the overview cache could not accept a record; another pass is required')
       } else if (paused && !sourceChanged) {
-        ctx.logger.info(`dsh-context: projection backfill stopped early under heap pressure (${options.autoStart === true ? 'remaining sessions retry in the background' : 'remaining sessions refold on their next live activity'})`)
+        ctx.logger.info(`zx-context: projection backfill stopped early under heap pressure (${options.autoStart === true ? 'remaining sessions retry in the background' : 'remaining sessions refold on their next live activity'})`)
       }
       if (sourceChanged) {
-        ctx.logger.info('dsh-context: projection backfill stopped after a durable source changed during a fold')
+        ctx.logger.info('zx-context: projection backfill stopped after a durable source changed during a fold')
       }
       if (pass.unsupported > 0) {
-        ctx.logger.info(`dsh-context: projection backfill skipped ${pass.unsupported} session(s) (legacy log format is not migratable; sources left unchanged)`)
+        ctx.logger.info(`zx-context: projection backfill skipped ${pass.unsupported} session(s) (legacy log format is not migratable; sources left unchanged)`)
       }
       if (pass.unreadable > 0) {
-        ctx.logger.info(`dsh-context: projection backfill left ${pass.unreadable} session(s) unreadable by the host; the next pass retries them`)
+        ctx.logger.info(`zx-context: projection backfill left ${pass.unreadable} session(s) unreadable by the host; the next pass retries them`)
       }
     }
     launch = () => {
       void run().catch((error: unknown) => {
-        if (!abort.signal.aborted) ctx.logger.warn(`dsh-context: projection backfill stopped early (${messageOf(error)})`)
+        if (!abort.signal.aborted) ctx.logger.warn(`zx-context: projection backfill stopped early (${messageOf(error)})`)
         queueRetry()
       }).finally(() => {
         running = false
@@ -743,7 +743,7 @@ export function watchActivityBackfill(
       cancelStartup?.()
       cancelStartup = null
     }
-  }, 'dsh-context: startup backfill')
+  }, 'zx-context: startup backfill')
 
   function disposeAll(): void {
     disposed = true

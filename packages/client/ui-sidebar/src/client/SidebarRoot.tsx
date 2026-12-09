@@ -173,7 +173,7 @@ export function SidebarRoot({
   const hasEntryActions = useEntryActions(registered => registered)
   const desktopPilot = document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
   const isPinned = (id: string): boolean => desktopPilot
-    ? id === 'skills-manager' || id === 'dceh-skills' || id === 'schedules'
+    ? id === 'dsh-market-pro' || id === 'skills-manager' || id === 'dceh-skills' || id === 'schedules'
     : id === FIXED_PANEL_ID || !unpinned.includes(id)
   const launchers = panels.filter(({ id }) => !hasEntryActions || isPinned(id))
   if (desktopPilot && hasEntryActions) {

@@ -75,7 +75,7 @@ async function boot() {
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-describe('dsh-context host plugin', () => {
+describe('zx-context host plugin', () => {
   test('mounts the facts route with the shared detail shadow', async () => {
     const ctx = new Context()
     const routes = new Map<string, { fetch?: (request: Request) => Promise<Response> }>()
@@ -92,8 +92,8 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin(plugin, noConfig)
     const session = ctx.sessions.create()
     appendRealEnvelopes(session)
-    const route = await until(() => routes.get('/api/dsh-context/facts'), 'facts route mounted')
-    const response = await route.fetch!(new Request('http://dsh.test/api/dsh-context/facts', {
+    const route = await until(() => routes.get('/api/zx-context/facts'), 'facts route mounted')
+    const response = await route.fetch!(new Request('http://dsh.test/api/zx-context/facts', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId: session.id, parts: ['head', 'nodes'] }),
@@ -139,11 +139,11 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin(plugin, noConfig)
     const session = ctx.sessions.create()
     appendRealEnvelopes(session)
-    const route = await until(() => routes.get('/api/dsh-context/overview'), 'overview route mounted')
+    const route = await until(() => routes.get('/api/zx-context/overview'), 'overview route mounted')
     for (const path of ['version', 'balance', 'recom']) {
-      assert.equal(routes.has(`/api/dsh-context/${path}`), false, `${path} must not be mounted`)
+      assert.equal(routes.has(`/api/zx-context/${path}`), false, `${path} must not be mounted`)
     }
-    const response = await route.fetch!(new Request('http://dsh.test/api/dsh-context/overview', {
+    const response = await route.fetch!(new Request('http://dsh.test/api/zx-context/overview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ part: 'summary' }),
@@ -153,7 +153,7 @@ describe('dsh-context host plugin', () => {
     assert.equal(body.value.summary?.sessions, 1, 'the live session enters the hosted summary')
     assert.equal(body.value.summary?.tokens !== undefined && body.value.summary.tokens >= 0, true)
     assert.equal(typeof body.value.revision, 'string')
-    const unchanged = await route.fetch!(new Request('http://dsh.test/api/dsh-context/overview', {
+    const unchanged = await route.fetch!(new Request('http://dsh.test/api/zx-context/overview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ part: 'summary', revision: body.value.revision }),
@@ -196,9 +196,9 @@ describe('dsh-context host plugin', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(plugin, noConfig)
-    const backfill = await until(() => routes.get('/api/dsh-context/backfill'), 'backfill route mounted')
-    await backfill.fetch!(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
-    await backfill.fetch!(new Request('http://dsh.test/api/dsh-context/backfill', { method: 'POST', body: '{}' }))
+    const backfill = await until(() => routes.get('/api/zx-context/backfill'), 'backfill route mounted')
+    await backfill.fetch!(new Request('http://dsh.test/api/zx-context/backfill', { method: 'POST', body: '{}' }))
+    await backfill.fetch!(new Request('http://dsh.test/api/zx-context/backfill', { method: 'POST', body: '{}' }))
     await new Promise(resolve => setTimeout(resolve, 150))
     await ctx.fiber.dispose()
     const pending = new Context()
@@ -225,7 +225,7 @@ describe('dsh-context host plugin', () => {
   })
 
   test('module shape is the sessionProjections inject gate, and all three units serve folded views over real appends', async () => {
-    assert.equal(name, 'dsh-context')
+    assert.equal(name, 'zx-context')
     assert.deepEqual(inject, ['sessionProjections'])
     const { ctx } = await boot()
     const session = ctx.sessions.create()
@@ -373,10 +373,10 @@ describe('dsh-context host plugin', () => {
     assert.equal(timeline.nodes.length, 0, 'the collections stay off the wire value')
     assert.equal(timeline.requests.length, 0)
 
-    assert.ok(routes.has('/api/dsh-context/attachment'), 'the attachment-location route registered beside the detail route')
-    const route = routes.get('/api/dsh-context/detail')
+    assert.ok(routes.has('/api/zx-context/attachment'), 'the attachment-location route registered beside the detail route')
+    const route = routes.get('/api/zx-context/detail')
     assert.ok(route !== undefined && route.fetch !== undefined, 'the detail route registered')
-    const response = await route.fetch(new Request('http://dsh.test/api/dsh-context/detail', {
+    const response = await route.fetch(new Request('http://dsh.test/api/zx-context/detail', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId: session.header.id }),

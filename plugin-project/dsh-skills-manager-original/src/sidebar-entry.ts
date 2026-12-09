@@ -9,6 +9,8 @@ const h = React.createElement;
 export const BUNDLE_KEY = "@michengai/dsh-skills-manager";
 export const SIDEBAR_PANEL_ID = "skills-manager";
 export const SIDEBAR_PANEL_ORDER = 2;
+export const RESOURCE_HUB_CATALOG_SLOT = "zhixun.resourceHub.skills.catalog";
+export const RESOURCE_HUB_MANAGEMENT_SLOT = "zhixun.resourceHub.skills.manage";
 
 export const sidebarLocales = {
   zh: {
@@ -172,6 +174,8 @@ export interface SidebarEntryController {
   isEnabled(): boolean;
   isSupported(): boolean;
   setEnabled(enabled: boolean): Promise<boolean>;
+  /** Change the visible entry while preserving the legacy route and stored placement. */
+  setUnifiedNavigation(active: boolean): void;
   destroy(): void;
 }
 
@@ -188,12 +192,14 @@ export function setupSidebarEntry(
       isEnabled: () => false,
       isSupported: () => false,
       setEnabled: async () => false,
+      setUnifiedNavigation: () => {},
       destroy: () => {},
     };
   }
   const { callApi, headers, renderPanel, ns } = options;
   let entryLocation: EntryLocation = "both";
   let sidebarSupported = false;
+  let unifiedNavigation = false;
   let offPanel: (() => void) | null = null;
   let offRow: (() => void) | null = null;
   let epoch = 0;
@@ -216,7 +222,8 @@ export function setupSidebarEntry(
 
   const sync = () => {
     if (destroyed) return;
-    if (sidebarSupported && isSidebarEnabled()) {
+    const sidebarEnabled = sidebarSupported && isSidebarEnabled();
+    if (sidebarSupported && (isSidebarEnabled() || unifiedNavigation)) {
       if (!offPanel) {
         const res = ctx.slots.register({
           name: "main",
@@ -226,7 +233,7 @@ export function setupSidebarEntry(
         }, (ownerProps?: any) => h("div", { className: "dssm-main-panel" }, renderPanel(ownerProps)));
         offPanel = typeof res === "function" ? (res as () => void) : () => {};
       }
-      if (!offRow) {
+      if (sidebarEnabled && !unifiedNavigation && !offRow) {
         const res = ctx.slots.register({
           name: "sidebar.panellist",
           id: SIDEBAR_PANEL_ID,
@@ -235,6 +242,11 @@ export function setupSidebarEntry(
           locale: ns,
         }, ((ownerProps?: { size?: number }) => h(SkillSidebarIcon as any, ownerProps)) as any);
         offRow = typeof res === "function" ? (res as () => void) : () => {};
+      }
+      if (unifiedNavigation && offRow) {
+        const dispose = offRow;
+        offRow = null;
+        dispose();
       }
     } else {
       if (layoutService?.panelInfo && typeof layoutService.selectPanel === "function") {
@@ -330,6 +342,11 @@ export function setupSidebarEntry(
     isEnabled: () => isSidebarEnabled(),
     isSupported: () => sidebarSupported,
     setEnabled,
+    setUnifiedNavigation(active) {
+      if (destroyed || active === unifiedNavigation) return;
+      unifiedNavigation = active;
+      sync();
+    },
     destroy: () => {
       if (destroyed) return;
       // 让在途初始化请求和保存失败的回滚失效，避免卸载后重新注册或通知。

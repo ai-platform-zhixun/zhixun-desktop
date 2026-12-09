@@ -65,7 +65,7 @@ describe('deltaOf', () => {
     const value = await makeDeltaFetcher('s1')?.(20, 10)
     assert.ok(value !== null && value !== undefined)
     assert.deepEqual(value.added, [])
-    assert.equal(calls[0].url, 'api/dsh-context/delta')
+    assert.equal(calls[0].url, 'api/zx-context/delta')
     assert.deepEqual(JSON.parse(String(calls[0].init.body)), { sessionId: 's1', seq: 20, baseSeq: 10 })
   })
 

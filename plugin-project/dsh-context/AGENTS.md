@@ -1,4 +1,4 @@
-# dsh-context
+# zx-context
 
 A DeepSeek Harness plugin for context insight, actions, and management.
 

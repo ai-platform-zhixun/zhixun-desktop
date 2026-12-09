@@ -645,7 +645,7 @@ export const de: Record<string, string> = {
   contextDiagnostics: 'Kontext-Diagnose',
   contextDiagnosticsTarget: 'Aktuelle Sitzung',
   contextDiagnosticsFailed: 'Kontext-Diagnose für „{label}“ konnte nicht geöffnet werden',
-  contextDiagnosticsUnavailable: 'Die Seite „Kontext“ von dsh-context ist nicht verfügbar (nicht installiert oder nicht registriert)',
+  contextDiagnosticsUnavailable: 'Die Seite „Kontext“ von zx-context ist nicht verfügbar (nicht installiert oder nicht registriert)',
   contextDiagnosticsNavigation: 'Diese Unterhaltung konnte nicht gefunden werden',
   contextDiagnosticsTimeout: 'Zeitüberschreitung beim Öffnen – bitte erneut versuchen',
   contextDiagnosticsOpenFailed: 'Die Seite konnte nicht geöffnet werden',

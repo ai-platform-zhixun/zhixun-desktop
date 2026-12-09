@@ -73,10 +73,19 @@ interface Services {
         stateOf?: (session: unknown, key: string) => unknown;
     };
 }
+/** Access to the active Desktop personal library and its existing discovery notifications. */
+export interface PersonalSkillLibrary {
+    directory: string;
+    ready: () => Promise<void>;
+    refresh: () => void;
+}
 export interface HostContext {
     get?: <K extends keyof Services>(key: K) => Services[K] | undefined;
     sessions?: Sessions;
     skills: Skills;
+    reflect?: {
+        provide: (key: 'zhixunPersonalSkillLibrary', value: PersonalSkillLibrary) => () => void;
+    };
     webServer?: WebServer;
     connection?: {
         fetch: {

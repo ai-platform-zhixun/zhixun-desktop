@@ -92,6 +92,11 @@ export function resolveDesktopAutoUpdateConfig(
   arch: string,
 ): DesktopAutoUpdateConfig
 
+/** Resolve the independent signed Windows enterprise feed. */
+export function resolveEnterpriseDesktopUpdateFeed(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, arch: string): {
+  channel: 'nightly' | 'stable'; origin: string; publicUrl: string
+}
+
 /**
  * Resolve the public updater URL and private COS destination for one upload target.
  * @param env - Upload environment.

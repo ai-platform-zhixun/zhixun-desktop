@@ -137,9 +137,9 @@ describe('dsh-context heads route', () => {
 
   test('rejects a missing or non-array ids body, and keeps only the first 64 ids', async () => {
     const h = await boot()
-    assert.equal((await callRoute(h.routes, {})).error?.code, 'dsh-context/bad-request')
-    assert.equal((await callRoute(h.routes, { ids: 'nope' })).error?.code, 'dsh-context/bad-request')
-    assert.equal((await callRoute(h.routes, 'null')).error?.code, 'dsh-context/bad-request')
+    assert.equal((await callRoute(h.routes, {})).error?.code, 'zx-context/bad-request')
+    assert.equal((await callRoute(h.routes, { ids: 'nope' })).error?.code, 'zx-context/bad-request')
+    assert.equal((await callRoute(h.routes, 'null')).error?.code, 'zx-context/bad-request')
     const ids = Array.from({ length: 70 }, (_, i) => `cap-${i}`)
     for (const id of ids) h.listed.push({ header: { id, version: 4, createdAt: 1, cwd: '/tmp', isSeeded: false } })
     const read = await callRoute(h.routes, { ids })
@@ -827,7 +827,7 @@ test('without the connection face the route never registers, and the watcher dis
     const { routes } = await bootWithRoutes()
     const result = await callRoute(routes, 'not json')
     assert.equal(result.ok, false)
-    assert.equal(result.error?.code, 'dsh-context/bad-request')
+    assert.equal(result.error?.code, 'zx-context/bad-request')
   })
 })
 
@@ -846,7 +846,7 @@ describe('snapshot ids cap', () => {
     assert.equal(exact.ok, true, 'exactly the cap still serves')
     const over = await callRoute(h.routes, { ids: [...sessions.map(session => session.header.id), 'one-too-many'] })
     assert.equal(over.ok, false)
-    assert.equal(over.error?.code, 'dsh-context/bad-request')
+    assert.equal(over.error?.code, 'zx-context/bad-request')
   })
 })
 })
@@ -916,7 +916,7 @@ describe('version route', () => {
     assert.equal(mounted.route.path, VERSION_ROUTE)
     assert.deepEqual(mounted.route.methods, ['POST'])
     assert.equal(mounted.route.requestBody, 'buffered')
-    assert.deepEqual(mounted.labels, ['dsh-context: version route'], 'the route carries its effect label')
+    assert.deepEqual(mounted.labels, ['zx-context: version route'], 'the route carries its effect label')
     const response = await mounted.route.fetch!(new Request('http://dsh.test' + VERSION_ROUTE, { method: 'POST' }))
     assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.deepEqual(await response.json(), {

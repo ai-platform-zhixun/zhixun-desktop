@@ -45,7 +45,7 @@ import { makeScanWindow, type ScanResult } from './overviewScan'
 import { asRecord } from './record'
 import { failure, mountPostRoute, readBody, reply } from './postRoute'
 
-export const OVERVIEW_ROUTE = '/api/dsh-context/overview'
+export const OVERVIEW_ROUTE = '/api/zx-context/overview'
 
 const MAX_QUERY_CHARS = 500
 
@@ -314,7 +314,7 @@ export function watchOverviewRoute(
     ctx,
     deps: ['connection', 'sessionQuery', 'sessions', 'sessionProjectionCache', 'sessionProjections'],
     path: OVERVIEW_ROUTE,
-    label: 'dsh-context: overview route',
+    label: 'zx-context: overview route',
     handler: (c) => {
       const query = c.get('sessionQuery') as SessionQueryFace
       const cacheFace = c.get('sessionProjectionCache') as CachedSnapshotFace
@@ -578,7 +578,7 @@ export function watchOverviewRoute(
         const read = await readBody(request)
         if (!read.ok) return read.response
         const parsed = requestOf(read.body)
-        if (parsed === null) return failure('dsh-context/bad-request', 'unknown overview part')
+        if (parsed === null) return failure('zx-context/bad-request', 'unknown overview part')
         try {
           const value = await runMaterialize(async () => {
             const scanned = await awaitScan()

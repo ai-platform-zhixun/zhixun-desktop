@@ -11,7 +11,7 @@ import { asRecord } from './record'
 import type { OverviewCache } from './overviewCache'
 import type { HostSession } from './overviewCorpus'
 
-export const HEADS_ROUTE = '/api/dsh-context/heads'
+export const HEADS_ROUTE = '/api/zx-context/heads'
 
 const MAX_HEAD_IDS = 64
 
@@ -103,7 +103,7 @@ export function watchHeadsChannel(ctx: Context, options: HeadsRouteOptions = {})
     ctx,
     deps: ['connection', 'sessionQuery', 'sessions', 'sessionProjectionCache', 'sessionProjections'],
     path: HEADS_ROUTE,
-    label: 'dsh-context: heads route',
+    label: 'zx-context: heads route',
     handler: (c) => {
       const observe = observeOf(c)
       const query = c.get('sessionQuery') as SessionQueryFace
@@ -123,7 +123,7 @@ export function watchHeadsChannel(ctx: Context, options: HeadsRouteOptions = {})
         const read = await readBody(request)
         if (!read.ok) return read.response
         const ids = wantedIdsOf(read.body)
-        if (ids.length === 0) return failure('dsh-context/bad-request', 'missing ids')
+        if (ids.length === 0) return failure('zx-context/bad-request', 'missing ids')
         try {
           let headers: Map<string, unknown> | undefined
           const headerOf = async (id: string): Promise<unknown> => {

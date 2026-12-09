@@ -1,6 +1,6 @@
 # 智询 Windows 开发与交付工作区
 
-此仓库包含 DSH `0.2.2-rc.5` 的完整 Windows 宿主源码、构建工具及当前四个智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。
+此仓库包含 DSH `0.2.2-rc.5` 的完整 Windows 宿主源码、构建工具及当前五个智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。
 
 ```text
 zhixun-desktop/
@@ -12,12 +12,18 @@ zhixun-desktop/
 │   ├── dsh-better-sidebar-original/
 │   ├── dsh-context/
 │   ├── dsh-skills-manager-original/
-│   └── zx-mnemon/
+│   ├── zx-mnemon/
+│   ├── dsh-worktable/
+│   ├── dsh-market-pro/             员工端 Market Pro 源码
+│   └── zx-market/                  企业市场 Host 适配
+├── docs/zhixun-market/             企业市场实施方案、安装验收和本地预览基线
 ├── scripts/zhixun-workspace.ps1   插件构建、打包和调试入口
 └── .vscode/launch.json            三个调试进程的连接配置
 ```
 
 源码随所属工程维护。Electron 桌面端在 `apps/desktop/src/`，桌面宿主在 `apps/desktop-host/src/`，宿主共用的模块在 `packages/<分组>/<包>/src/`。附件中的 `src/` 是各插件工程下的源码目录。
+
+企业市场的 Host 集成位于 `apps/desktop-host/src/enterprise-market/`，服务端位于同级本地工程 `../zhixun-server/`。开发目录和交付边界见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
 每个插件子目录都是一个独立工程，按约束文档维护以下结构。TypeScript 工程使用 `index.ts` 和 `client.ts`，发布统一使用 JavaScript。后续开发的插件也放在 `plugin-project/` 下，只有列入 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) 的版本会装进安装器。
 
@@ -36,6 +42,8 @@ plugin-project/<插件目录>/
 ├── release/              离线 tgz 归档
 └── README.md             开发和使用说明
 ```
+
+工作台沿用上游的 `plugin-project/dsh-worktable/01_content/` 工程结构。该目录下的 `src/` 存放源码，`build.mjs` 生成 `lib/`，供预装的归档放在插件根目录的 `release/`。
 
 记忆插件使用 `src/index.js` 和 `src/client.js`，复用宿主锁定的 esbuild。其主插件与三个配套包分别输出到 `release/`。必要的上游构建输入随记忆插件的 `vendor/` 维护。
 
@@ -58,6 +66,8 @@ pnpm --dir plugin-project/dsh-skills-manager-original install --offline --frozen
 
 包归档验证、生成的安装器和预装插件配置均从当前检出解析。开发缓存、`node_modules/`、调试数据及生成物由 Git 忽略。
 
+上下文插件 `zx-context` 由 `plugin-project/dsh-context/` 构建。Windows 预装清单固定离线归档和版本，插件保留旧的配置入口 ID，升级后继续读取已保存的偏好。
+
 ## 编译和打包
 
 Windows 离线打包缓存包含 `downloads/`、生产依赖的 `pnpm-store/` 和 `pnpm-metadata/`，以及 `electron-builder-cache/` 下的 Windows 工具。生产依赖解析会读取包仓库元数据，开发依赖的安装存储与这份缓存分别准备。`-PrimaryRuntimeDir` 传入对应宿主版本和 Windows x64 的完整运行时目录。
@@ -73,6 +83,26 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Package -PackageCache
 
 成功时，安装器更新至 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。构建记录与运行时冒烟验证存放在 `apps/desktop/.desktop-build/packaging-runs/`。每次正式发放核对安装器 SHA256，按 [Windows 打包说明](apps/desktop/packaging/README.zh.md) 执行干净环境验收。
 
+本机验收包经桌面快捷方式接入开发市场。正式发布前，按实施方案核对随包市场配置、独立企业更新源和强制更新跨重启行为。 [正式发布待办](docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
+
+修改工作台后，在它的独立工程内执行锁定依赖安装、构建和归档，再运行上面的 `-Action Package` 更新同一个桌面入口。离线构建需要提前准备工作台 `package-lock.json` 对应的 npm 缓存。
+
+```powershell
+$worktable = 'plugin-project/dsh-worktable'
+npm --prefix "$worktable/01_content" ci --offline --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw 'Worktable dependency installation failed' }
+npm --prefix "$worktable/01_content" run build
+if ($LASTEXITCODE -ne 0) { throw 'Worktable build failed' }
+New-Item -ItemType Directory -Path "$worktable/release" -Force | Out-Null
+$release = (Resolve-Path "$worktable/release").Path
+$packed = npm pack "./$worktable/01_content" --offline --ignore-scripts --pack-destination $release --json | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Worktable archive creation failed' }
+$archiveName = $packed.filename.Replace('+', '-')
+if ($archiveName -ne $packed.filename) {
+    Move-Item -LiteralPath (Join-Path $release $packed.filename) -Destination (Join-Path $release $archiveName) -Force
+}
+```
+
 ## 调试
 
 完成一次打包后，可以直接使用工作区生成的 Electron 和主运行时。修改源代码后添加 `-Compile`，随后连接 VS Code 的对应调试配置。
@@ -87,7 +117,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 | DSH Host | `127.0.0.1:9230` | 智询 Desktop Host |
 | Renderer | `127.0.0.1:9222` | 智询 Desktop Renderer |
 
-也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的四个插件、品牌和模型装配，启动同一份产品预览。
+也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的预装插件、品牌和模型装配，启动同一份产品预览。
 
 Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后选择 `1 启动`，预览本工作区生成的安装包。
 

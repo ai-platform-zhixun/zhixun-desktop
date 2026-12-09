@@ -771,7 +771,7 @@ describe('makeFactsFetchers over HTTP', () => {
     assert.equal(makeFactsFetchers(''), undefined)
     const core = await fetchers.core()
     assert.ok(core !== null && 'parts' in core)
-    assert.equal(requests[0]?.url, 'api/dsh-context/facts')
+    assert.equal(requests[0]?.url, 'api/zx-context/facts')
     assert.deepEqual(requests[0]?.body, { sessionId: 's1', parts: ['head', 'series'] })
     const part = await fetchers.part('nodes', { nodesTail: 10 })
     assert.equal(part !== null, true)

@@ -1,0 +1,602 @@
+{
+  "id": "template-org-profile",
+  "name": "组织画像工作台",
+  "description": "组织画像业务案例模板：组织总览、人才结构、效能与风险三个页面，覆盖组织架构、部门人数、人才盘点、能力画像、效能趋势与风险处置的联动分析。",
+  "version": "1.0.0",
+  "templateId": "template-org-profile",
+  "theme": { "mode": "dark", "accent": "#4c8dff", "density": "comfortable" },
+  "pages": [
+    {
+      "id": "op-p1",
+      "name": "组织总览",
+      "layout": "grid",
+      "filters": [
+        {
+          "id": "op-f1",
+          "label": "事业部",
+          "field": "division",
+          "options": ["数字技术事业部", "企业服务事业部", "运营支持中心"],
+          "defaultValue": "数字技术事业部"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "op-b1",
+          "componentId": "widget.org-structure",
+          "title": "组织架构总览",
+          "x": 0, "y": 0, "w": 7, "h": 9,
+          "props": {},
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-structure",
+            "mapping": { "node": "node", "relation": "parent", "label": "label", "value": "headcount" },
+            "transforms": [{ "op": "limit", "count": 30 }]
+          }
+        },
+        {
+          "id": "op-b2",
+          "componentId": "chart.treemap",
+          "title": "部门人数分布",
+          "x": 7, "y": 0, "w": 5, "h": 9,
+          "props": { "showValues": true, "showLabels": true, "padding": 6 },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-dept",
+            "mapping": { "category": "dept", "value": "headcount", "group": "division" },
+            "transforms": [{ "op": "sort", "field": "headcount", "order": "desc" }]
+          },
+          "listens": ["selection", "filter"]
+        },
+        {
+          "id": "op-b3",
+          "componentId": "ui.metric-card",
+          "title": "在岗人数",
+          "x": 0, "y": 9, "w": 4, "h": 4,
+          "props": { "label": "在岗人数", "unit": "人", "showDelta": true, "deltaLabel": "较上季", "clickable": true },
+          "style": { "accent": "#4c8dff", "valueSize": 30, "align": "left" },
+          "binding": {
+            "sourceId": "ds-op-org-kpi",
+            "mapping": { "value": "value", "label": "metric", "detail": "detail" },
+            "transforms": [
+              { "op": "filter", "field": "metric", "equals": "在岗人数" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b4",
+          "componentId": "ui.metric-card",
+          "title": "组织层级数",
+          "x": 4, "y": 9, "w": 4, "h": 4,
+          "props": { "label": "组织层级数", "unit": "层", "showDelta": true, "deltaLabel": "较上季", "clickable": true },
+          "style": { "accent": "#4c8dff", "valueSize": 30, "align": "left" },
+          "binding": {
+            "sourceId": "ds-op-org-kpi",
+            "mapping": { "value": "value", "label": "metric", "detail": "detail" },
+            "transforms": [
+              { "op": "filter", "field": "metric", "equals": "组织层级数" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b5",
+          "componentId": "ui.metric-card",
+          "title": "平均司龄",
+          "x": 8, "y": 9, "w": 4, "h": 4,
+          "props": { "label": "平均司龄", "unit": "年", "showDelta": true, "deltaLabel": "较去年", "clickable": true },
+          "style": { "accent": "#4c8dff", "valueSize": 30, "align": "left" },
+          "binding": {
+            "sourceId": "ds-op-org-kpi",
+            "mapping": { "value": "value", "label": "metric", "detail": "detail" },
+            "transforms": [
+              { "op": "filter", "field": "metric", "equals": "平均司龄" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b6",
+          "componentId": "ui.tag",
+          "title": "部门标签",
+          "x": 0, "y": 13, "w": 12, "h": 5,
+          "props": { "variant": "soft", "closable": false },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-dept",
+            "mapping": { "series": "dept", "group": "division" },
+            "transforms": [{ "op": "limit", "count": 15 }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "op-p2",
+      "name": "人才结构",
+      "layout": "grid",
+      "filters": [
+        {
+          "id": "op-f2",
+          "label": "人才梯队",
+          "field": "group",
+          "options": ["高潜梯队", "中坚梯队", "后备梯队"],
+          "defaultValue": "高潜梯队"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "op-b7",
+          "componentId": "widget.org-composition",
+          "title": "人才结构构成",
+          "x": 0, "y": 0, "w": 6, "h": 8,
+          "props": {},
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-composition",
+            "mapping": { "category": "category", "value": "value", "series": "series" },
+            "transforms": [{ "op": "sort", "field": "value", "order": "desc" }]
+          }
+        },
+        {
+          "id": "op-b8",
+          "componentId": "chart.radar",
+          "title": "人才能力画像",
+          "x": 6, "y": 0, "w": 6, "h": 8,
+          "props": { "mode": "compare" },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-capability",
+            "mapping": { "category": "dimension", "value": "score", "series": "type" },
+            "transforms": [{ "op": "sort", "field": "dimension", "order": "asc" }]
+          }
+        },
+        {
+          "id": "op-b9",
+          "componentId": "widget.org-talent",
+          "title": "人才盘点",
+          "x": 0, "y": 8, "w": 6, "h": 8,
+          "props": {},
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-talent",
+            "mapping": { "category": "category", "value": "value", "detail": "detail", "group": "group" },
+            "transforms": [
+              { "op": "sort", "field": "value", "order": "desc" },
+              { "op": "limit", "count": 14 }
+            ]
+          },
+          "listens": ["selection", "filter"]
+        },
+        {
+          "id": "op-b10",
+          "componentId": "ui.detail-list",
+          "title": "关键梯队名录",
+          "x": 6, "y": 8, "w": 6, "h": 8,
+          "props": { "showIcon": true, "defaultExpanded": false, "maxItems": 30 },
+          "style": { "accent": "#4c8dff", "fontSize": 12 },
+          "binding": {
+            "sourceId": "ds-op-talent",
+            "mapping": { "label": "name", "detail": "detail", "group": "group" },
+            "transforms": [{ "op": "sort", "field": "value", "order": "desc" }]
+          },
+          "listens": ["drilldown", "filter"]
+        },
+        {
+          "id": "op-b11",
+          "componentId": "chart.bar",
+          "title": "职级人数分布",
+          "x": 0, "y": 16, "w": 6, "h": 5,
+          "props": { "orientation": "vertical" },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-composition",
+            "mapping": { "category": "category", "value": "value" },
+            "transforms": [
+              { "op": "filter", "field": "series", "equals": "职级" },
+              { "op": "sort", "field": "value", "order": "desc" }
+            ]
+          }
+        },
+        {
+          "id": "op-b12",
+          "componentId": "chart.bar",
+          "title": "各部门在岗人数",
+          "x": 6, "y": 16, "w": 6, "h": 5,
+          "props": { "orientation": "horizontal" },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-dept",
+            "mapping": { "category": "dept", "value": "headcount", "series": "division" },
+            "transforms": [
+              { "op": "sort", "field": "headcount", "order": "desc" },
+              { "op": "limit", "count": 10 }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "op-p3",
+      "name": "效能与风险",
+      "layout": "grid",
+      "filters": [
+        {
+          "id": "op-f3",
+          "label": "风险等级",
+          "field": "group",
+          "options": ["高", "中", "低"],
+          "defaultValue": "高"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "op-b13",
+          "componentId": "chart.gauge",
+          "title": "组织健康度",
+          "x": 0, "y": 0, "w": 4, "h": 6,
+          "props": { "mode": "ring" },
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-health",
+            "mapping": { "value": "value", "label": "label" },
+            "transforms": [
+              { "op": "filter", "field": "label", "equals": "组织健康度" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b14",
+          "componentId": "ui.metric-card",
+          "title": "人均效能",
+          "x": 4, "y": 0, "w": 4, "h": 6,
+          "props": { "label": "人均效能", "unit": "万元/人", "showDelta": true, "deltaLabel": "较上季", "clickable": true },
+          "style": { "accent": "#4c8dff", "valueSize": 30, "align": "left" },
+          "binding": {
+            "sourceId": "ds-op-org-kpi",
+            "mapping": { "value": "value", "label": "metric", "detail": "detail" },
+            "transforms": [
+              { "op": "filter", "field": "metric", "equals": "人均效能" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b15",
+          "componentId": "ui.metric-card",
+          "title": "关键岗位空缺率",
+          "x": 8, "y": 0, "w": 4, "h": 6,
+          "props": { "label": "关键岗位空缺率", "unit": "%", "showDelta": true, "deltaLabel": "较上季", "clickable": true },
+          "style": { "accent": "#4c8dff", "valueSize": 30, "align": "left" },
+          "binding": {
+            "sourceId": "ds-op-org-kpi",
+            "mapping": { "value": "value", "label": "metric", "detail": "detail" },
+            "transforms": [
+              { "op": "filter", "field": "metric", "equals": "关键岗位空缺率" },
+              { "op": "limit", "count": 1 }
+            ]
+          }
+        },
+        {
+          "id": "op-b16",
+          "componentId": "widget.org-efficiency",
+          "title": "效能指标趋势",
+          "x": 0, "y": 6, "w": 6, "h": 9,
+          "props": {},
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-efficiency",
+            "mapping": { "time": "month", "value": "effValue", "label": "metricName", "detail": "note" },
+            "transforms": [{ "op": "sort", "field": "month", "order": "asc" }]
+          }
+        },
+        {
+          "id": "op-b17",
+          "componentId": "widget.org-risk",
+          "title": "风险清单",
+          "x": 6, "y": 6, "w": 6, "h": 9,
+          "props": {},
+          "style": { "accent": "#4c8dff" },
+          "binding": {
+            "sourceId": "ds-op-risk",
+            "mapping": { "label": "label", "group": "group", "value": "value", "detail": "detail" },
+            "transforms": [{ "op": "sort", "field": "value", "order": "desc" }]
+          }
+        },
+        {
+          "id": "op-b18",
+          "componentId": "ui.detail-list",
+          "title": "风险处置跟踪",
+          "x": 0, "y": 15, "w": 12, "h": 6,
+          "props": { "showIcon": true, "defaultExpanded": false, "maxItems": 30 },
+          "style": { "accent": "#4c8dff", "fontSize": 12 },
+          "binding": {
+            "sourceId": "ds-op-action",
+            "mapping": { "label": "risk", "detail": "action", "group": "status" },
+            "transforms": [{ "op": "limit", "count": 12 }]
+          },
+          "listens": ["selection", "filter"]
+        }
+      ]
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "ds-op-structure",
+      "name": "组织架构模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "node": "n-root", "parent": "", "label": "智询科技有限公司", "headcount": 550, "manager": "周远航" },
+        { "node": "n-d1", "parent": "n-root", "label": "数字技术事业部", "headcount": 246, "manager": "林晓" },
+        { "node": "n-d2", "parent": "n-root", "label": "企业服务事业部", "headcount": 192, "manager": "罗一鸣" },
+        { "node": "n-d3", "parent": "n-root", "label": "运营支持中心", "headcount": 112, "manager": "顾南乔" },
+        { "node": "n-d1-1", "parent": "n-d1", "label": "数据平台部", "headcount": 76, "manager": "林晓" },
+        { "node": "n-d1-2", "parent": "n-d1", "label": "算法研究部", "headcount": 48, "manager": "陈墨白" },
+        { "node": "n-d1-3", "parent": "n-d1", "label": "前端体验部", "headcount": 62, "manager": "苏映雪" },
+        { "node": "n-d1-4", "parent": "n-d1", "label": "质量保障部", "headcount": 34, "manager": "傅云舟" },
+        { "node": "n-d1-5", "parent": "n-d1", "label": "架构管理部", "headcount": 26, "manager": "陆星辰" },
+        { "node": "n-d2-1", "parent": "n-d2", "label": "行业方案部", "headcount": 58, "manager": "孟星野" },
+        { "node": "n-d2-2", "parent": "n-d2", "label": "客户成功部", "headcount": 52, "manager": "白清欢" },
+        { "node": "n-d2-3", "parent": "n-d2", "label": "交付管理部", "headcount": 32, "manager": "罗一鸣" },
+        { "node": "n-d2-4", "parent": "n-d2", "label": "售前支持部", "headcount": 28, "manager": "邵雨桐" },
+        { "node": "n-d2-5", "parent": "n-d2", "label": "合作发展部", "headcount": 22, "manager": "谢临风" },
+        { "node": "n-d3-1", "parent": "n-d3", "label": "组织人事部", "headcount": 26, "manager": "顾南乔" },
+        { "node": "n-d3-2", "parent": "n-d3", "label": "财务管理部", "headcount": 22, "manager": "温如言" },
+        { "node": "n-d3-3", "parent": "n-d3", "label": "行政管理部", "headcount": 18, "manager": "席静宜" },
+        { "node": "n-d3-4", "parent": "n-d3", "label": "风险合规部", "headcount": 26, "manager": "沈砚秋" },
+        { "node": "n-d3-5", "parent": "n-d3", "label": "信息安全部", "headcount": 20, "manager": "卫峻熙" }
+      ]
+    },
+    {
+      "id": "ds-op-dept",
+      "name": "部门编制模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "dept": "数据平台部", "division": "数字技术事业部", "headcount": 76, "budget": 1280, "openRoles": 6, "manager": "林晓", "avgTenure": 4.8 },
+        { "dept": "算法研究部", "division": "数字技术事业部", "headcount": 48, "budget": 860, "openRoles": 4, "manager": "陈墨白", "avgTenure": 3.6 },
+        { "dept": "前端体验部", "division": "数字技术事业部", "headcount": 62, "budget": 980, "openRoles": 5, "manager": "苏映雪", "avgTenure": 4.1 },
+        { "dept": "质量保障部", "division": "数字技术事业部", "headcount": 34, "budget": 540, "openRoles": 2, "manager": "傅云舟", "avgTenure": 3.9 },
+        { "dept": "架构管理部", "division": "数字技术事业部", "headcount": 26, "budget": 460, "openRoles": 2, "manager": "陆星辰", "avgTenure": 6.2 },
+        { "dept": "行业方案部", "division": "企业服务事业部", "headcount": 58, "budget": 920, "openRoles": 4, "manager": "孟星野", "avgTenure": 4.4 },
+        { "dept": "客户成功部", "division": "企业服务事业部", "headcount": 52, "budget": 780, "openRoles": 5, "manager": "白清欢", "avgTenure": 3.8 },
+        { "dept": "交付管理部", "division": "企业服务事业部", "headcount": 32, "budget": 520, "openRoles": 3, "manager": "罗一鸣", "avgTenure": 5.1 },
+        { "dept": "售前支持部", "division": "企业服务事业部", "headcount": 28, "budget": 460, "openRoles": 2, "manager": "邵雨桐", "avgTenure": 3.2 },
+        { "dept": "合作发展部", "division": "企业服务事业部", "headcount": 22, "budget": 380, "openRoles": 1, "manager": "谢临风", "avgTenure": 2.9 },
+        { "dept": "组织人事部", "division": "运营支持中心", "headcount": 26, "budget": 320, "openRoles": 1, "manager": "顾南乔", "avgTenure": 4.5 },
+        { "dept": "财务管理部", "division": "运营支持中心", "headcount": 22, "budget": 300, "openRoles": 1, "manager": "温如言", "avgTenure": 5.0 },
+        { "dept": "行政管理部", "division": "运营支持中心", "headcount": 18, "budget": 260, "openRoles": 1, "manager": "席静宜", "avgTenure": 4.7 },
+        { "dept": "风险合规部", "division": "运营支持中心", "headcount": 26, "budget": 340, "openRoles": 2, "manager": "沈砚秋", "avgTenure": 5.3 },
+        { "dept": "信息安全部", "division": "运营支持中心", "headcount": 20, "budget": 300, "openRoles": 2, "manager": "卫峻熙", "avgTenure": 3.4 }
+      ]
+    },
+    {
+      "id": "ds-op-org-kpi",
+      "name": "组织指标模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "metric": "在岗人数", "value": 550, "detail": "较上季 +12", "unit": "人" },
+        { "metric": "组织层级数", "value": 3, "detail": "公司-事业部-部门", "unit": "层" },
+        { "metric": "平均司龄", "value": 4.8, "detail": "较去年 +0.3", "unit": "年" },
+        { "metric": "人均效能", "value": 81.2, "detail": "较上季 +2.6", "unit": "万元/人" },
+        { "metric": "关键岗位空缺率", "value": 6.2, "detail": "较上季 -0.8", "unit": "%" },
+        { "metric": "干部储备比", "value": 1.8, "detail": "目标 2.0", "unit": "人/岗" },
+        { "metric": "内部流动率", "value": 12.4, "detail": "较去年 +1.6", "unit": "%" },
+        { "metric": "主动离职率", "value": 8.6, "detail": "较去年 -0.9", "unit": "%" },
+        { "metric": "培训覆盖率", "value": 92, "detail": "年度目标 95", "unit": "%" },
+        { "metric": "组织健康度", "value": 86, "detail": "较上季 +2", "unit": "分" }
+      ]
+    },
+    {
+      "id": "ds-op-composition",
+      "name": "人才结构构成模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "series": "学历", "category": "博士", "value": 28, "ratio": 5.1 },
+        { "series": "学历", "category": "硕士", "value": 152, "ratio": 27.6 },
+        { "series": "学历", "category": "本科", "value": 286, "ratio": 52.0 },
+        { "series": "学历", "category": "大专", "value": 84, "ratio": 15.3 },
+        { "series": "职级", "category": "高层管理", "value": 12, "ratio": 2.2 },
+        { "series": "职级", "category": "中层管理", "value": 46, "ratio": 8.4 },
+        { "series": "职级", "category": "骨干员工", "value": 168, "ratio": 30.5 },
+        { "series": "职级", "category": "一般员工", "value": 324, "ratio": 58.9 },
+        { "series": "年龄", "category": "25岁以下", "value": 86, "ratio": 15.6 },
+        { "series": "年龄", "category": "25-30岁", "value": 178, "ratio": 32.4 },
+        { "series": "年龄", "category": "30-35岁", "value": 152, "ratio": 27.6 },
+        { "series": "年龄", "category": "35岁以上", "value": 134, "ratio": 24.4 }
+      ]
+    },
+    {
+      "id": "ds-op-capability",
+      "name": "组织能力画像模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "dimension": "战略执行", "type": "本组织", "score": 86, "note": "年度战略解码与执行跟踪机制完善。" },
+        { "dimension": "战略执行", "type": "行业标杆", "score": 90, "note": "标杆企业战略落地闭环更成熟。" },
+        { "dimension": "技术创新", "type": "本组织", "score": 84, "note": "研发投入占比 18%，累计专利 26 项。" },
+        { "dimension": "技术创新", "type": "行业标杆", "score": 88, "note": "标杆企业前沿技术储备更充足。" },
+        { "dimension": "人才梯队", "type": "本组织", "score": 78, "note": "关键岗位储备比 1.8，低于目标。" },
+        { "dimension": "人才梯队", "type": "行业标杆", "score": 85, "note": "标杆企业梯队厚度更优。" },
+        { "dimension": "协同效率", "type": "本组织", "score": 82, "note": "跨部门项目平均周期 41 天。" },
+        { "dimension": "协同效率", "type": "行业标杆", "score": 86, "note": "标杆企业流程自动化程度更高。" },
+        { "dimension": "客户经营", "type": "本组织", "score": 87, "note": "大客户续约率 92%。" },
+        { "dimension": "客户经营", "type": "行业标杆", "score": 89, "note": "标杆企业客户成功体系更完整。" },
+        { "dimension": "风险管控", "type": "本组织", "score": 90, "note": "年度审计零重大发现。" },
+        { "dimension": "风险管控", "type": "行业标杆", "score": 88, "note": "本组织风控已优于标杆。" }
+      ]
+    },
+    {
+      "id": "ds-op-talent",
+      "name": "人才盘点模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "name": "林晓", "category": "管理干部", "value": 94, "detail": "战略拆解与团队建设能力突出。", "group": "高潜梯队", "dept": "数据平台部", "dimension": "战略执行" },
+        { "name": "陈墨白", "category": "技术专家", "value": 92, "detail": "算法成果显著，技术影响力强。", "group": "高潜梯队", "dept": "算法研究部", "dimension": "技术创新" },
+        { "name": "苏映雪", "category": "管理干部", "value": 90, "detail": "体验与工程双轮驱动。", "group": "高潜梯队", "dept": "前端体验部", "dimension": "协同效率" },
+        { "name": "陆星辰", "category": "技术专家", "value": 91, "detail": "架构能力突出，稳定性贡献大。", "group": "高潜梯队", "dept": "架构管理部", "dimension": "技术创新" },
+        { "name": "顾南乔", "category": "管理干部", "value": 88, "detail": "人才体系建设方法论扎实。", "group": "中坚梯队", "dept": "组织人事部", "dimension": "人才梯队" },
+        { "name": "罗一鸣", "category": "管理干部", "value": 86, "detail": "交付口碑好，客户信任度高。", "group": "中坚梯队", "dept": "交付管理部", "dimension": "客户经营" },
+        { "name": "沈砚秋", "category": "技术专家", "value": 85, "detail": "合规体系完善，风险意识强。", "group": "中坚梯队", "dept": "风险合规部", "dimension": "风险管控" },
+        { "name": "叶知秋", "category": "产品专家", "value": 87, "detail": "指标产品落地能力强。", "group": "中坚梯队", "dept": "数据平台部", "dimension": "战略执行" },
+        { "name": "白清欢", "category": "业务骨干", "value": 84, "detail": "客户续约与增购表现稳定。", "group": "中坚梯队", "dept": "客户成功部", "dimension": "客户经营" },
+        { "name": "江逸凡", "category": "技术新星", "value": 82, "detail": "成长速度快，工程基础扎实。", "group": "后备梯队", "dept": "算法研究部", "dimension": "技术创新" },
+        { "name": "温如言", "category": "业务骨干", "value": 81, "detail": "经营分析支撑决策有力。", "group": "后备梯队", "dept": "财务管理部", "dimension": "风险管控" },
+        { "name": "傅云舟", "category": "技术新星", "value": 80, "detail": "质量效能度量体系有贡献。", "group": "后备梯队", "dept": "质量保障部", "dimension": "协同效率" },
+        { "name": "邵雨桐", "category": "业务骨干", "value": 83, "detail": "售前方案能力持续提升。", "group": "后备梯队", "dept": "售前支持部", "dimension": "客户经营" },
+        { "name": "席静宜", "category": "业务骨干", "value": 78, "detail": "行政运营保障稳定有序。", "group": "后备梯队", "dept": "行政管理部", "dimension": "协同效率" }
+      ]
+    },
+    {
+      "id": "ds-op-efficiency",
+      "name": "效能趋势模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "month": "2025-07", "metricName": "人均效能", "effValue": 68.4, "note": "三季度交付高峰前的爬坡期。" },
+        { "month": "2025-08", "metricName": "人均效能", "effValue": 69.8, "note": "流程优化试点启动。" },
+        { "month": "2025-09", "metricName": "人均效能", "effValue": 71.2, "note": "自动化测试覆盖率提升。" },
+        { "month": "2025-10", "metricName": "人均效能", "effValue": 72.0, "note": "国庆后节奏恢复。" },
+        { "month": "2025-11", "metricName": "人均效能", "effValue": 73.6, "note": "项目制协作机制试行。" },
+        { "month": "2025-12", "metricName": "人均效能", "effValue": 74.8, "note": "年度冲刺与结算。" },
+        { "month": "2026-01", "metricName": "人均效能", "effValue": 75.5, "note": "指标中台二期贡献增量。" },
+        { "month": "2026-02", "metricName": "人均效能", "effValue": 76.9, "note": "春节期间保持稳定产出。" },
+        { "month": "2026-03", "metricName": "人均效能", "effValue": 77.4, "note": "标签平台上线带动效率。" },
+        { "month": "2026-04", "metricName": "人均效能", "effValue": 78.6, "note": "AB 平台缩短实验周期。" },
+        { "month": "2026-05", "metricName": "人均效能", "effValue": 79.8, "note": "大模型助手试点提效。" },
+        { "month": "2026-06", "metricName": "人均效能", "effValue": 81.2, "note": "季度交付高峰效率创新高。" }
+      ]
+    },
+    {
+      "id": "ds-op-risk",
+      "name": "组织风险模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "label": "关键岗位断层风险", "group": "高", "value": 86, "detail": "加快高潜梯队培养，Q3 前完成继任计划。", "category": "人才" },
+        { "label": "算法团队流失风险", "group": "高", "value": 82, "detail": "实施保留激励方案，季度谈心覆盖 100%。", "category": "人才" },
+        { "label": "交付资源紧张", "group": "高", "value": 79, "detail": "建立资源池弹性调度与外包补充机制。", "category": "效能" },
+        { "label": "跨部门协同效率下滑", "group": "中", "value": 68, "detail": "推行项目制协作与联合例会机制。", "category": "效能" },
+        { "label": "新员工融入周期偏长", "group": "中", "value": 64, "detail": "优化入职带教 SOP，缩短到岗产出周期。", "category": "人才" },
+        { "label": "技术债务累积", "group": "中", "value": 63, "detail": "设立专项还债迭代，每季度清理 20%。", "category": "效能" },
+        { "label": "数据合规审计风险", "group": "中", "value": 61, "detail": "完成数据分级复核与权限清理。", "category": "合规" },
+        { "label": "预算执行偏差", "group": "中", "value": 58, "detail": "月度滚动预测，偏差超 5% 预警。", "category": "运营" },
+        { "label": "供应商依赖风险", "group": "中", "value": 55, "detail": "关键服务引入双供应商策略。", "category": "运营" },
+        { "label": "知识流失风险", "group": "低", "value": 46, "detail": "沉淀核心项目文档与案例库。", "category": "人才" },
+        { "label": "安全事件应急能力不足", "group": "低", "value": 42, "detail": "开展季度应急演练与复盘。", "category": "合规" },
+        { "label": "客户投诉处理时效", "group": "低", "value": 39, "detail": "优化工单分级与响应 SLA。", "category": "运营" }
+      ]
+    },
+    {
+      "id": "ds-op-health",
+      "name": "组织健康度模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "label": "组织健康度", "value": 86, "detail": "综合得分，较上季 +2。" },
+        { "label": "战略共识度", "value": 88, "detail": "战略解码覆盖 96% 团队。" },
+        { "label": "人才充足率", "value": 82, "detail": "关键岗位储备比 1.8。" },
+        { "label": "协同效率", "value": 84, "detail": "跨部门项目平均周期 41 天。" },
+        { "label": "员工敬业度", "value": 87, "detail": "年度调研得分。" },
+        { "label": "风险合规度", "value": 91, "detail": "年度审计零重大发现。" },
+        { "label": "创新活力", "value": 79, "detail": "人均创新提案 1.2 项。" },
+        { "label": "客户满意度", "value": 89, "detail": "NPS 52。" },
+        { "label": "干部准备度", "value": 78, "detail": "继任计划覆盖率 72%。" },
+        { "label": "组织敏捷度", "value": 81, "detail": "需求响应周期 9 天。" },
+        { "label": "文化认同度", "value": 90, "detail": "文化调研得分。" },
+        { "label": "效能达成度", "value": 85, "detail": "年度效能目标达成率。" }
+      ]
+    },
+    {
+      "id": "ds-op-action",
+      "name": "风险处置跟踪模拟数据",
+      "kind": "inline",
+      "classification": "internal",
+      "updatedAt": "2026-06-30T09:00:00.000Z",
+      "rows": [
+        { "risk": "关键岗位断层风险", "action": "完成 12 个关键岗位继任计划并启动轮岗", "owner": "顾南乔", "due": "2026-09-30", "status": "进行中" },
+        { "risk": "算法团队流失风险", "action": "落地保留激励方案与技术晋升双通道", "owner": "陈墨白", "due": "2026-08-31", "status": "进行中" },
+        { "risk": "交付资源紧张", "action": "建立资源池弹性调度与外包补充机制", "owner": "罗一鸣", "due": "2026-11-30", "status": "待启动" },
+        { "risk": "跨部门协同效率下滑", "action": "推行项目制协作机制与联合例会", "owner": "苏映雪", "due": "2026-10-31", "status": "进行中" },
+        { "risk": "新员工融入周期偏长", "action": "优化入职带教 SOP 并试点导师制", "owner": "顾南乔", "due": "2026-09-15", "status": "待启动" },
+        { "risk": "技术债务累积", "action": "设立专项还债迭代并纳入季度目标", "owner": "陆星辰", "due": "2026-12-31", "status": "进行中" },
+        { "risk": "数据合规审计风险", "action": "完成数据分级复核与权限清理", "owner": "沈砚秋", "due": "2026-07-31", "status": "进行中" },
+        { "risk": "预算执行偏差", "action": "推行月度滚动预测与偏差预警", "owner": "温如言", "due": "2026-07-15", "status": "已完成" },
+        { "risk": "供应商依赖风险", "action": "关键服务引入双供应商并完成切换演练", "owner": "卫峻熙", "due": "2026-12-31", "status": "待启动" },
+        { "risk": "知识流失风险", "action": "沉淀核心项目文档与案例库", "owner": "叶知秋", "due": "2026-10-31", "status": "待启动" },
+        { "risk": "安全事件应急能力不足", "action": "开展季度应急演练与复盘", "owner": "卫峻熙", "due": "2026-08-31", "status": "进行中" },
+        { "risk": "客户投诉处理时效", "action": "优化工单分级与响应 SLA", "owner": "白清欢", "due": "2026-07-31", "status": "已完成" }
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "id": "op-i1",
+      "source": "op-b1",
+      "event": "selection",
+      "target": "op-b2",
+      "action": { "kind": "filter", "field": "division", "valueFrom": "label" },
+      "enabled": true
+    },
+    {
+      "id": "op-i2",
+      "source": "op-b8",
+      "event": "selection",
+      "target": "op-b9",
+      "action": { "kind": "filter", "field": "dimension", "valueFrom": "category" },
+      "enabled": true
+    },
+    {
+      "id": "op-i3",
+      "source": "op-b12",
+      "event": "drilldown",
+      "target": "op-b10",
+      "action": { "kind": "drilldown", "dimensionFrom": "category" },
+      "enabled": true
+    },
+    {
+      "id": "op-i4",
+      "source": "op-b17",
+      "event": "selection",
+      "target": "op-b18",
+      "action": { "kind": "filter", "field": "risk", "valueFrom": "label" },
+      "enabled": true
+    },
+    {
+      "id": "op-i5",
+      "source": "op-b6",
+      "event": "filter",
+      "target": "op-b2",
+      "action": { "kind": "filter", "field": "division", "valueFrom": "group" },
+      "enabled": true
+    }
+  ],
+  "dependencies": {
+    "widget.org-structure": "1.0.0",
+    "widget.org-composition": "1.0.0",
+    "widget.org-talent": "1.0.0",
+    "widget.org-efficiency": "1.0.0",
+    "widget.org-risk": "1.0.0",
+    "ui.metric-card": "1.0.0",
+    "ui.detail-list": "1.0.0",
+    "ui.tag": "1.0.0",
+    "chart.treemap": "1.0.0",
+    "chart.radar": "1.0.0",
+    "chart.bar": "1.0.0",
+    "chart.gauge": "1.0.0"
+  },
+  "updatedAt": ""
+}

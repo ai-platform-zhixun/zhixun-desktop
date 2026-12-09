@@ -1,0 +1,848 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { connect, createServer as createTcpServer } from 'node:net'
+import { basename, dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { galleryInstruction, waitForGalleryBinding, verifyGallery } from './gallery-acceptance.mjs'
+
+const root = resolve(import.meta.dirname, '../../..')
+const installer = join(root, 'dist/dce-super-harness/DCE SUPER HARNESS.exe')
+const playwright = join(root, 'node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs')
+const { chromium } = await import(pathToFileURL(playwright).href)
+const expectedInstallerHash = process.env.ZX_VISUAL_DESKTOP_EXPECTED_SHA256?.toLowerCase()
+const resultTimeout = 30000
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+const idleDeadline = ms => new Promise(resolve => setTimeout(resolve, ms).unref())
+const testName = '数图验收' + new Date().toISOString().slice(11, 19).replaceAll(':', '')
+const singleTitle = '验收部门占比'
+const groupTitle = '验收部门占比及明细'
+const employeeTitle = '验收员工画像'
+const filename = 'workbench-acceptance.csv'
+const rows = Buffer.from('name,empId,dept,people,title\n周甲,E001,研发,2,工程师\n林乙,E002,质量,1,专员\n何丙,E003,研发,1,分析师\n', 'utf8')
+const attachmentId = 'sha256:' + createHash('sha256').update(rows).digest('hex')
+const marker = ['数图验收单图', '数图验收改图', '数图验收员工画像']
+const owner = '172.55.209.31:8780'
+const observed = new Set()
+let prior
+let app
+let cdp
+let startupOutput = ''
+let originalLibraryPreference
+let preferenceTab
+const acceptancePrefix = 'dce-preview-acceptance-'
+let acceptanceProfile
+const [, , mode, recordedName, recordedRevision] = process.argv
+const projectMode = mode === '--project'
+const galleryMode = mode === '--gallery'
+const projectMarker = '数图项目对话验收'
+const projectName = '项目' + testName
+const projectChart = '项目数据部门占比'
+const galleryReply = '可以按部门汇总人数。请提供部门和人数两列数据。'
+const prompts = galleryMode ? [galleryInstruction] : projectMode ? [projectMarker] : marker
+let projectSourceId
+
+function textOf(message) {
+  if (typeof message?.content === 'string') return message.content
+  if (Array.isArray(message?.content)) return message.content.map(part => part.text ?? '').join('\n')
+  return ''
+}
+
+function respondStream(response, model, delta, stopped) {
+  response.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache' })
+  const chunk = choices => ({ id: 'chatcmpl-workbench-acceptance', object: 'chat.completion.chunk', model, created: 1, choices })
+  response.write('data: ' + JSON.stringify(chunk([{ index: 0, delta: { role: 'assistant', ...delta }, finish_reason: null }])) + '\n\n')
+  response.write('data: ' + JSON.stringify(chunk([{ index: 0, delta: {}, finish_reason: stopped }])) + '\n\n')
+  response.end('data: [DONE]\n\n')
+}
+
+const model = createServer(async (request, response) => {
+  if (request.method === 'GET' && request.url?.endsWith('/models')) {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ object: 'list', data: [{ id: 'dsv4', object: 'model' }] }))
+    return
+  }
+  if (request.method !== 'POST' || !request.url?.endsWith('/chat/completions')) {
+    response.writeHead(404).end()
+    return
+  }
+  try {
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const body = JSON.parse(Buffer.concat(chunks))
+    const messages = body.messages ?? []
+    const userIndex = messages.findLastIndex(message => message.role === 'user' && prompts.some(text => textOf(message).includes(text)))
+    const requestIndex = prompts.findIndex(text => textOf(messages[userIndex]).includes(text))
+    const hasTool = body.tools?.some(item => item.function?.name === 'visual_workbench')
+    if (requestIndex >= 0 || (body.tools?.length ?? 0) > 0) {
+      console.log('Fixture request', JSON.stringify({
+        requestIndex, stream: body.stream === true, model: body.model, roles: messages.map(message => message.role),
+        toolNames: (body.tools ?? []).map(item => item.function?.name),
+        hasVisualInstructions: messages.some(message => message.role === 'system' && /visual_workbench/u.test(textOf(message))),
+      }))
+    }
+    if (galleryMode && requestIndex >= 0 && hasTool && body.stream) {
+      observed.add(requestIndex)
+      respondStream(response, body.model, { content: galleryReply }, 'stop')
+      return
+    }
+    if (requestIndex < 0 || !hasTool) {
+      if (body.stream) respondStream(response, body.model, { content: testName }, 'stop')
+      else {
+        response.writeHead(200, { 'content-type': 'application/json' })
+        response.end(JSON.stringify({ id: 'chatcmpl-title', object: 'chat.completion', created: 1, model: body.model,
+          choices: [{ index: 0, message: { role: 'assistant', content: testName }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }))
+      }
+      return
+    }
+    if (messages.slice(userIndex + 1).some(message => message.role === 'tool')) {
+      respondStream(response, body.model, { content: '已生成数图成果。' }, 'stop')
+      return
+    }
+    const donut = { componentId: 'dsh-context.donut', title: '部门占比', mapping: { category: 'dept', value: 'people' }, props: { unit: '人' } }
+    const source = { attachmentId }
+    if (projectMode) {
+      assert.deepEqual(body.tools.map(item => item.function.name).sort(), ['visual_workbench', 'visual_workbench_catalog'])
+      assert.ok(messages.some(message => message.role === 'system' && textOf(message).includes('数图工作台的项目助手')), 'project prompt missing')
+      assert.ok(projectSourceId && messages.some(message => textOf(message).includes(projectSourceId) && textOf(message).includes('people')), 'project data schema missing')
+      assert.ok(messages.some(message => textOf(message).includes(filename)), 'native composer did not submit the file attachment')
+    }
+    const args = projectMode ? { kind: 'group', title: projectChart, source: { projectSourceId }, charts: [
+      donut, { componentId: 'ui.detail-list', title: '项目人员明细', mapping: { label: 'name', detail: 'title', group: 'dept' } },
+    ] }
+      : requestIndex === 0 ? { kind: 'chart', title: singleTitle, source, charts: [donut] }
+      : requestIndex === 1 ? {
+        kind: 'group', title: groupTitle, source, artifactId: prior.artifactId, revisionId: prior.revisionId,
+        charts: [donut, { componentId: 'ui.detail-list', title: '部门明细', mapping: { label: 'dept', detail: 'people' } }],
+      } : { kind: 'employee', title: employeeTitle, source }
+    observed.add(requestIndex)
+    respondStream(response, body.model, { tool_calls: [{
+      index: 0, id: 'call_workbench_' + requestIndex, type: 'function',
+      function: { name: 'visual_workbench', arguments: JSON.stringify(args) },
+    }] }, 'tool_calls')
+  } catch (error) {
+    console.error('Fixture request failed:', String(error))
+    if (!response.headersSent) response.writeHead(500)
+    response.end()
+  }
+})
+
+const proxy = createServer((request, response) => {
+  const target = new URL(request.url ?? '/', 'http://' + owner)
+  if (target.host !== owner) { response.writeHead(502).end(); return }
+  request.url = target.pathname + target.search
+  model.emit('request', request, response)
+})
+proxy.on('connect', (request, socket, head) => {
+  if (request.url !== owner) { socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); return }
+  const peer = connect(model.address().port, '127.0.0.1', () => {
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+    if (head.length > 0) peer.write(head)
+    socket.pipe(peer).pipe(socket)
+  })
+  peer.on('error', () => socket.destroy())
+  socket.on('error', () => peer.destroy())
+  socket.on('close', () => peer.destroy())
+})
+
+async function listen(server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return server.address().port
+}
+
+async function freePort() {
+  const listener = createTcpServer()
+  const port = await listen(listener)
+  const closed = once(listener, 'close')
+  listener.close()
+  await closed
+  return port
+}
+
+async function start(proxyPort) {
+  startupOutput = ''
+  const port = await freePort()
+  const safe = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$|_PROXY$/iu.test(key)))
+  const endpoint = 'http://127.0.0.1:' + port
+  const fixtureProxy = 'http://127.0.0.1:' + proxyPort
+  const args = ['--import', 'tsx', 'apps/desktop/scripts/preview-pilot.ts', '--installer', installer]
+  if (acceptanceProfile !== undefined) args.push('--preview-root', acceptanceProfile)
+  app = spawn(process.execPath, args, {
+    cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...safe, DSH_PREVIEW_DEBUG_PORT: String(port), DSH_TELEMETRY_DISABLED: '1',
+      HTTP_PROXY: fixtureProxy, HTTPS_PROXY: fixtureProxy, NO_PROXY: '127.0.0.1,localhost',
+      DCE_LITELLM_API_KEY: 'local-workbench-test-key' },
+  })
+  for (const stream of [app.stdout, app.stderr]) stream.on('data', data => { startupOutput += data })
+  for (let attempt = 0; attempt < 130; attempt++) {
+    if (app.exitCode !== null) throw new Error('Official preview exited with ' + app.exitCode)
+    const version = await fetch(endpoint + '/json/version', { signal: AbortSignal.timeout(1000) }).catch(() => undefined)
+    if (version?.ok) {
+      cdp = await chromium.connectOverCDP(endpoint, { timeout: 6000 })
+      break
+    }
+    await pause(350)
+  }
+  if (cdp === undefined) throw new Error('Official preview did not expose its renderer')
+  for (let attempt = 0; attempt < 100; attempt++) {
+    for (const page of cdp.contexts().flatMap(context => context.pages())) {
+      const skip = page.locator('#preview-skip, #skip-key').first()
+      if (await skip.isVisible()) await skip.click({ timeout: 3000 }).catch(() => {})
+      if (await page.locator('[data-composer-input]').first().isVisible()
+        || (projectMode || galleryMode) && await page.locator('.vw-gallery-shell, .vw-workspace-header').first().isVisible()) {
+        if (expectedInstallerHash !== undefined) {
+          const actualHash = /Preview installer SHA256 ([0-9a-f]{64})/iu.exec(startupOutput)?.[1]?.toLowerCase()
+          assert.equal(actualHash, expectedInstallerHash, 'The preview must use the exact approved installer on every launch')
+        }
+        return page
+      }
+    }
+    await pause(300)
+  }
+  throw new Error('The delivered desktop did not reach its conversation composer')
+}
+
+async function stop() {
+  const pid = Number(/started with Electron PID (\d+)/u.exec(startupOutput)?.[1])
+  if (cdp?.isConnected()) {
+    if (process.platform === 'win32' && Number.isSafeInteger(pid) && app?.pid !== undefined) {
+      const closeScript = [
+        "$ProgressPreference = 'SilentlyContinue'",
+        `$entry = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid} AND ParentProcessId=${app.pid}'`,
+        "if ($entry -and $entry.ExecutablePath -like '*\\DCE-Preview-*\\DCE SUPER HARNESS.exe')",
+        `{ [void](Get-Process -Id ${pid}).CloseMainWindow() }`,
+      ].join('\n')
+      execFileSync('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(closeScript, 'utf16le').toString('base64')], {
+        windowsHide: true, timeout: 5000,
+      })
+      for (let step = 0; step < 35 && cdp.isConnected(); step++) {
+        const pages = cdp.contexts().flatMap(context => context.pages())
+        for (const page of pages) {
+          const exit = page.getByRole('button', { name: /^(直接退出|Exit)$/u }).first()
+          if (await exit.isVisible().catch(() => false)) await exit.click({ timeout: 1800 }).catch(() => {})
+        }
+        if (app.exitCode !== null) break
+        await pause(150)
+      }
+    }
+    if (cdp.isConnected() && app?.exitCode === null) {
+      const session = await cdp.newBrowserCDPSession().catch(() => undefined)
+      if (session) await Promise.race([session.send('Browser.close').catch(() => {}), pause(1000)])
+    }
+  }
+  cdp = undefined
+  if (app && app.exitCode === null) {
+    const closed = once(app, 'close')
+    await Promise.race([closed, idleDeadline(acceptanceProfile === undefined ? 55000 : 8000)])
+    if (app.exitCode === null && acceptanceProfile !== undefined && process.platform === 'win32' && Number.isSafeInteger(pid) && app.pid !== undefined) {
+      const closeTree = [
+        "$ProgressPreference = 'SilentlyContinue'",
+        `$entry = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid} AND ParentProcessId=${app.pid}'`,
+        "if ($entry -and $entry.Name -eq 'DCE SUPER HARNESS.exe' -and $entry.ExecutablePath -like '*\\DCE-Preview-*\\DCE SUPER HARNESS.exe') {",
+        `  & (Join-Path $env:SystemRoot 'System32/taskkill.exe') /PID ${pid} /T /F`,
+        '  exit $LASTEXITCODE',
+        '}',
+      ].join('\n')
+      try {
+        execFileSync('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(closeTree, 'utf16le').toString('base64')], {
+          windowsHide: true, timeout: 8000,
+        })
+      } catch (error) {
+        if (app.exitCode === null) console.error('Could not stop the isolated preview process tree:', error.message)
+      }
+      await Promise.race([closed, idleDeadline(45000)])
+    }
+    if (app.exitCode === null) throw new Error('Official preview failed to close its staged renderer')
+  }
+  app = undefined
+}
+
+async function useTestModel(page, scope = page) {
+  const picker = scope.getByRole('button', { name: /选择模型|Select model/i }).first()
+  await picker.click()
+  const modelSection = page.getByRole('menuitem', { name: /^(模型|Model)\b|^模型/u }).first()
+  if (await modelSection.isVisible()) await modelSection.click()
+  const modelChoice = page.getByRole('menuitemradio', { name: /^dsv4$/iu }).first()
+  if (await modelChoice.isVisible()) await modelChoice.click()
+  else await page.getByText('dsv4', { exact: true }).last().click()
+  await scope.getByRole('button', { name: /dsv4/i }).first().waitFor()
+}
+
+async function send(page, index) {
+  const input = page.locator('[data-composer-input][contenteditable="true"]').first()
+  await input.fill(marker[index] + '，请用当前附件和数图工作台生成可交互成果。')
+  const button = page.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first()
+  await button.click({ timeout: 12000 })
+}
+
+function card(page, title) {
+  return page.locator('.vw-result-card').filter({ has: page.getByText(title, { exact: true }) })
+}
+
+async function readPreview(page, title) {
+  const entry = card(page, title)
+  const button = entry.getByRole('button', { name: /^(预览|Preview)$/iu })
+  const group = entry.locator('xpath=ancestor::*[@data-step-process][1]')
+  const end = Date.now() + resultTimeout
+  while (Date.now() < end && !await button.isVisible()) {
+    const turn = await group.count() > 0 ? await group.getAttribute('data-chat-turn') : null
+    if (turn !== null && /^\d+$/u.test(turn)) {
+      const outer = page.locator(`[data-chat-flow-kind="turn-process"][data-chat-turn="${turn}"] button[aria-expanded="false"]:visible`).first()
+      if (await outer.count() > 0) await outer.click({ timeout: 1500 }).catch(() => {})
+    }
+    const collapsed = group.locator('button[data-process-activity][aria-expanded="false"]:visible').first()
+    if (await collapsed.count() > 0) await collapsed.click({ timeout: 1500 }).catch(() => {})
+    await pause(250)
+  }
+  await button.waitFor({ timeout: 2500 })
+  const result = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/zx-visual-workbench/session-artifact-get', { timeout: 12000 })
+  await button.click()
+  const loaded = await (await result).json()
+  assert.equal(loaded.ok, true)
+  await entry.locator('.vw-result-body').waitFor()
+  return loaded
+}
+
+async function verifyReopen(page, name, revisionId) {
+  const old = card(page, singleTitle)
+  if (await old.count() === 0) await page.getByText(name, { exact: true }).first().click({ timeout: 16000 })
+  const historic = await readPreview(page, singleTitle)
+  assert.equal(historic.receipt.revisionId, revisionId)
+  assert.equal(historic.doc.pages[0].blocks.length, 1)
+  console.log('Final desktop: reopening the Session recovered the immutable original chart revision.')
+}
+
+async function openWorkbenchPanel(page, capture) {
+  const panel = page.locator('.vw-gallery-shell, .vw-canvas-shell').first()
+  if (!await panel.isVisible()) {
+    const name = /^(数图工作台|Visual Workbench)$/iu
+    const drawer = page.locator('.dsh-wt_publishedDrawer')
+    await drawer.waitFor({ timeout: 10000 })
+    const more = page.getByRole('button', { name: /^(更多|More)$/iu }).and(page.locator('button[aria-haspopup="menu"]')).first()
+    if (await more.isVisible()) {
+      await more.click({ timeout: 8000 })
+      await page.getByRole('menuitem').first().waitFor({ timeout: 8000 })
+      assert.equal(await page.getByRole('menuitem', { name }).count(), 0, '数图工作台 must not also appear in the top More menu')
+      await page.keyboard.press('Escape')
+    }
+    const catalog = drawer.getByRole('navigation', { name: /^(工作台|Worktable)$/iu })
+    const entry = catalog.getByRole('button', { name })
+    if (!await entry.isVisible()) {
+      await drawer.getByRole('button', { name: /^(工作台|Worktable)$/iu }).click({ timeout: 8000 })
+    }
+    assert.equal(await catalog.getByRole('button', { name: /^(总控台|Console)$/iu }).count(), 0)
+    await catalog.getByRole('button', { name: /^(研发工作台|Development Worktable)$/iu }).waitFor()
+    const fills = await entry.locator('svg rect[fill]').evaluateAll(shapes => shapes.map(shape => shape.getAttribute('fill')))
+    assert.equal(new Set(fills).size, 4, 'The original four colors must appear in the Worktable icon')
+    const edges = await drawer.locator('.dsh-wt_layoutName:visible').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().left))
+    if (edges.length > 1) assert.ok(Math.max(...edges) - Math.min(...edges) <= 0.5, 'Drawer labels must share a leading edge')
+    if (capture) await capture('drawer', drawer)
+    await entry.click({ timeout: 8000 })
+    await panel.waitFor({ timeout: 10000 })
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('[data-sidebar-collapsed]')
+      return frame && getComputedStyle(frame).gridTemplateColumns.startsWith('0px ')
+    }, undefined, { timeout: 10000 })
+  }
+}
+
+async function openWorkbench(page) {
+  await openWorkbenchPanel(page)
+  const gallery = page.locator('.vw-gallery-shell')
+  if (await gallery.isVisible()) {
+    await waitForGalleryBinding(page)
+    await gallery.getByRole('button', { name: /^(编辑画布|Edit canvas)$/iu }).click()
+  }
+  const header = page.getByRole('navigation', { name: /^(数图工作台|Visual Workbench)$/iu })
+  await header.waitFor({ timeout: 10000 })
+  return header
+}
+
+async function verifyInstalledGallery(page, proxyPort) {
+  const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
+    ? (name, element) => element.screenshot({ path: join(root, 'dist/dce-super-harness', `zx-visual-workbench-gallery-${name}.png`), scale: 'css' })
+    : undefined
+  await openWorkbenchPanel(page, capture)
+  if (capture) {
+    await waitForGalleryBinding(page)
+    await capture('sidebar-hidden', page.locator('[data-sidebar-collapsed]').first())
+  }
+  const reopen = async () => {
+    await page.reload()
+    await openWorkbenchPanel(page)
+  }
+  const sessions = await verifyGallery(page, {
+    reopen, capture,
+    switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
+  })
+  console.log('Final desktop: component categories, chart browsing modes and preset variants passed.')
+  const pane = page.getByRole('complementary', { name: '会话', exact: true })
+  await useTestModel(page, pane)
+  await pane.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().click({ timeout: 12000 })
+  await pane.getByText(galleryReply, { exact: true }).first().waitFor({ timeout: resultTimeout })
+  await pane.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().waitFor({ timeout: resultTimeout })
+  assert.equal(observed.size, 1, 'The local model received the gallery message once')
+  const firstHistoryRow = page.locator(`[data-gallery-session-id=${JSON.stringify(sessions.firstSession.id)}]`)
+  await firstHistoryRow.and(page.locator('[aria-label]:not([aria-label="新会话"])')).waitFor({ timeout: resultTimeout })
+  const generatedTitle = await firstHistoryRow.getAttribute('aria-label')
+  assert.ok(generatedTitle && generatedTitle !== '新会话')
+  if (capture) await capture('transcript', page.locator('.vw-gallery-shell'))
+  await page.getByRole('button', { name: /^(编辑画布|Edit canvas)$/iu }).click()
+  await page.getByRole('button', { name: /返回会话|Back to session/iu }).click()
+  await page.locator('.vw-canvas-shell').waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: /^(新(?:建)?(?:会话|对话)|New (?:Session|Chat))$/iu }).first().click()
+  await page.waitForFunction(async firstId => {
+    const response = await fetch('api/zx-visual-workbench/gallery-workspace-state', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+    })
+    const result = await response.json()
+    return result.ok && result.sessions.some(session => session.id !== firstId)
+  }, sessions.firstSession.id, { timeout: resultTimeout, polling: 300 })
+  const externalBlank = (await galleryState(page)).sessions.find(session => session.id !== sessions.firstSession.id)
+  assert.ok(externalBlank, 'Native New Session opens a separate blank after a prompt starts a turn')
+  await page.locator(`[data-row-key=${JSON.stringify('session:' + externalBlank.id)}][aria-selected="true"]`).waitFor()
+  await openWorkbenchPanel(page)
+  await waitForGalleryBinding(page)
+  const history = page.getByRole('region', { name: '历史会话', exact: true })
+  await history.locator(`[data-gallery-session-id=${JSON.stringify(externalBlank.id)}][aria-pressed="true"]`).waitFor()
+  await history.getByRole('button', { name: '新建会话', exact: true }).click()
+  await page.locator('.vw-gallery-new-chat:enabled').waitFor()
+  const nextBlank = history.locator('[data-gallery-session-id][aria-pressed="true"]').and(history.getByRole('button', { name: '新会话', exact: true }))
+  await nextBlank.waitFor()
+  const blankId = await nextBlank.getAttribute('data-gallery-session-id')
+  assert.equal(blankId, externalBlank.id, 'Workbench New Session reuses the blank opened outside the workbench')
+  await firstHistoryRow.click()
+  await firstHistoryRow.and(history.locator('[aria-pressed="true"]')).waitFor()
+  await nextBlank.waitFor({ state: 'hidden' })
+  await stop()
+  const restarted = await start(proxyPort)
+  await openWorkbenchPanel(restarted)
+  const persisted = await waitForGalleryBinding(restarted)
+  assert.deepEqual(persisted.sessions.map(session => session.id).sort(), [sessions.firstSession.id, blankId].sort())
+  assert.equal(await restarted.getByRole('dialog').count(), 0)
+  const selected = persisted.sessions.find(session => session.id === sessions.firstSession.id)
+  assert.equal(selected?.name, generatedTitle)
+  const restoredRow = restarted.getByRole('region', { name: '历史会话', exact: true }).getByRole('button', { name: selected.name, exact: true })
+  await restoredRow.and(restarted.locator('[aria-pressed="true"]')).waitFor()
+  await restoredRow.click()
+  const restoredPane = restarted.getByRole('complementary', { name: '会话', exact: true })
+  await restoredPane.getByText(galleryReply, { exact: true }).first().waitFor({ timeout: resultTimeout })
+  await restoredPane.getByText(galleryInstruction, { exact: false }).first().waitFor({ timeout: resultTimeout })
+  console.log('Final desktop: work details opened independently, new chats opened directly, and the native title and transcript were restored after restart.')
+}
+
+function routeResponse(page, route) {
+  return page.waitForResponse(response => new URL(response.url()).pathname === `/api/zx-visual-workbench/${route}`, { timeout: 14000 })
+}
+
+function chatControl(page) {
+  return page.getByRole('button', { name: /^(AI 对话|AI chat)$/iu })
+}
+
+function libraryControl(page) {
+  const library = page.getByRole('region', { name: /^(组件库|Component library)$/iu })
+  return {
+    dock: page.locator('.vw-library-dock'), library,
+    expand: page.getByRole('button', { name: /^(展开组件库|Expand component library)$/iu }),
+    collapse: library.getByRole('button', { name: /^(收起组件库|Collapse component library)$/iu }),
+  }
+}
+
+async function settleScreen(page, overlay) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  if (overlay) await overlay.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {}))))
+}
+
+async function setChatVisible(page, visible) {
+  const chat = chatControl(page)
+  if ((await chat.getAttribute('aria-pressed') === 'true') !== visible) await chat.click()
+  await page.locator(`.vw-workspace-stage[data-chat-open="${visible}"]`).waitFor()
+  const overlay = page.locator('.vw-chat-overlay')
+  if (visible) {
+    await overlay.waitFor()
+    await settleScreen(page, overlay)
+    assert.equal(await overlay.getAttribute('aria-hidden'), 'false')
+  } else if (await overlay.count() > 0) {
+    await overlay.waitFor({ state: 'hidden' })
+    assert.equal(await overlay.getAttribute('aria-hidden'), 'true')
+  }
+  return overlay
+}
+
+async function openProjectChat(page, previousBinding) {
+  await setChatVisible(page, true)
+  const conversation = page.locator('.vw-project-conversation')
+  const button = page.getByRole('button', { name: /^(开启数图对话|Start project chat)$/iu })
+  let state
+  if (previousBinding) {
+    if (await button.isVisible()) await button.click()
+    await conversation.locator('[data-composer-input][contenteditable="true"]').waitFor({ timeout: 16000 })
+    state = await page.evaluate(async projectId => {
+      const response = await fetch('api/zx-visual-workbench/project-conversation-open', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId }),
+      })
+      return response.json()
+    }, previousBinding.projectId)
+  } else {
+    const answer = routeResponse(page, 'project-conversation-open')
+    await button.click({ timeout: 10000 })
+    state = await (await answer).json()
+  }
+  assert.equal(state.ok, true, JSON.stringify(state.error))
+  await conversation.locator('[data-composer-input][contenteditable="true"]').waitFor({ timeout: 16000 })
+  assert.equal(await conversation.getAttribute('data-project-conversation'), state.binding.projectId)
+  assert.equal(await conversation.locator('[data-conversation-session]').first().getAttribute('data-conversation-session'), state.binding.sessionId)
+  return { conversation, binding: state.binding }
+}
+
+async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  const { dock, library, expand, collapse } = libraryControl(page)
+  if (libraryPreference === 'collapsed') await expand.click()
+  await library.waitFor()
+  assert.equal(await chatControl(page).getAttribute('aria-pressed'), 'false', 'The canvas opens with AI chat closed')
+  const sizes = [[{ width: 1160, height: 760 }, true], [{ width: 520, height: 680 }, false]]
+  for (const [size, isDocked] of sizes) {
+    await page.setViewportSize(size)
+    await settleScreen(page)
+    if (!await library.isVisible()) await expand.click()
+    await library.waitFor()
+    await settleScreen(page, library)
+    const expandedCanvas = await canvas.boundingBox()
+    const libraryRect = await library.boundingBox()
+    const shellRect = await page.locator('.vw-canvas-shell').boundingBox()
+    assert.ok(expandedCanvas)
+    assert.ok(libraryRect && shellRect && libraryRect.x - shellRect.x <= 16 && libraryRect.x >= shellRect.x
+      && libraryRect.width <= 266, 'The component library stays compact at the left edge of the workbench')
+    await library.getByRole('searchbox').fill('chart.bar')
+    await library.locator('.vw-library-preview svg').first().waitFor({ timeout: 6000 })
+    await collapse.click()
+    await library.waitFor({ state: 'hidden' })
+    await expand.waitFor()
+    await settleScreen(page)
+    const before = await canvas.boundingBox()
+    const rail = await dock.boundingBox()
+    assert.ok(before && rail && Math.abs(rail.width - 30) <= 1, 'Folding the component library leaves its compact rail')
+    if (isDocked) {
+      assert.ok(Math.abs(before.width - expandedCanvas.width - 234) <= 1, 'Folding the dock returns its width to the canvas')
+      assert.ok(libraryRect.x + libraryRect.width <= expandedCanvas.x + 1, 'The dock and canvas do not cover one another')
+    } else {
+      assert.deepEqual(expandedCanvas, before, 'At narrow width the library overlays the canvas')
+      assert.ok(libraryRect.x + libraryRect.width > expandedCanvas.x, 'The narrow library reaches into the canvas area')
+    }
+    const chat = await setChatVisible(page, true)
+    const chatRect = await chat.boundingBox()
+    assert.ok(chatRect && chatRect.x >= before.x && Math.abs(chatRect.x + chatRect.width - before.x - before.width) <= 16,
+      'The AI pane belongs on the right edge of the workbench')
+    assert.deepEqual(await canvas.boundingBox(), before, 'The AI pane must not reposition or resize the canvas')
+    await setChatVisible(page, false)
+    assert.equal(await chat.getAttribute('aria-hidden'), 'true')
+  }
+  await page.setViewportSize(viewport)
+  await expand.click()
+  await settleScreen(page)
+}
+
+async function restoreLibraryPreference(page) {
+  if (originalLibraryPreference === undefined) return
+  await page.evaluate(value => {
+    const key = 'zx-visual-workbench:library'
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  }, originalLibraryPreference)
+}
+
+async function verifyProjectConversation(page, proxyPort) {
+  const header = await openWorkbench(page)
+  const preferences = await page.evaluate(() => ({
+    lastProject: localStorage.getItem('zx-visual-workbench:last-project'),
+    layout: localStorage.getItem('zx-visual-workbench:layout'),
+    library: localStorage.getItem('zx-visual-workbench:library'),
+  }))
+  originalLibraryPreference = preferences.library
+  preferenceTab = page
+  await header.getByRole('button', { name: /^(项目管理|Projects)$/iu }).click()
+  await page.getByRole('button', { name: /^(新建工作台|New workbench)$/iu }).click()
+  await page.getByRole('textbox', { name: /^(工作台名称|Workbench name)$/iu }).fill(projectName)
+  const actions = page.getByRole('group', { name: /工作台布局操作|Workspace layout controls/iu })
+  const data = actions.getByRole('button', { name: /^(数据|Data)$/iu })
+  await data.click()
+  const importing = routeResponse(page, 'project-data-import')
+  await page.locator('input[type="file"][accept=".csv,.xlsx,.json"]').setInputFiles({ name: filename, mimeType: 'text/csv', buffer: rows })
+  const importResult = await (await importing).json()
+  assert.equal(importResult.ok, true, JSON.stringify(importResult.error))
+  const source = page.getByRole('combobox', { name: /^(数据源|Data source)$/iu })
+  await source.waitFor()
+  projectSourceId = await source.inputValue()
+  assert.ok(projectSourceId)
+  const canvas = page.locator('.vw-workspace-canvas')
+  await data.click()
+  await assertWorkspaceGeometry(page, canvas, preferences.library)
+  const canvasBefore = await canvas.boundingBox()
+  const { library, expand, collapse } = libraryControl(page)
+  await library.waitFor()
+  await library.getByRole('searchbox').fill('dsh-context.donut')
+  await library.getByText(filename, { exact: false }).first().waitFor({ timeout: 6000 })
+  assert.deepEqual(await canvas.boundingBox(), canvasBefore)
+  await library.getByRole('button', { name: /添加到画布|Add to canvas/iu }).first().click()
+  assert.equal(await library.isVisible(), true, 'Adding a chart keeps the component library open')
+  await canvas.locator('.zx-panel').first().waitFor({ timeout: 6000 })
+  await collapse.click()
+  await library.waitFor({ state: 'hidden' })
+  const view = canvas.getByRole('group', { name: /^(画布视图|Canvas view)$/iu })
+  const scene = canvas.locator('.zx-infinite-scene')
+  const scale = () => scene.evaluate(node => new DOMMatrixReadOnly(getComputedStyle(node).transform).m11)
+  const initialScale = await scale()
+  await view.getByRole('button', { name: /^(放大|Zoom in)$/iu }).press('Enter')
+  await settleScreen(page)
+  assert.ok(await scale() > initialScale, 'The installed canvas can zoom in from the keyboard')
+  await view.getByRole('button', { name: /^(重置视图|Reset view)$/iu }).click()
+  await settleScreen(page)
+  assert.equal(await scale(), initialScale)
+  const { conversation, binding } = await openProjectChat(page)
+  if (!await conversation.getByRole('button', { name: /dsv4/iu }).first().isVisible()) await useTestModel(page, conversation)
+  await conversation.locator('input[type="file"]').setInputFiles({ name: filename, mimeType: 'text/csv', buffer: rows })
+  await conversation.getByTitle(filename).first().waitFor({ timeout: 15000 })
+  const editor = conversation.locator('[data-composer-input][contenteditable="true"]')
+  const instruction = projectMarker + '，请用当前工作台已导入的数据源生成部门占比。'
+  await editor.fill(instruction)
+  const preset = actions.getByRole('combobox', { name: /^(布局预设|Layout preset)$/u })
+  await preset.selectOption('present')
+  await preset.selectOption('create')
+  await setChatVisible(page, false)
+  await setChatVisible(page, true)
+  assert.equal((await editor.innerText()).trim(), instruction)
+  await conversation.getByTitle(filename).first().waitFor({ timeout: 6000 })
+  await conversation.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().click({ timeout: 12000 })
+  const result = await readPreview(page, projectChart)
+  assert.equal(result.projectId, binding.projectId)
+  assert.equal(result.receipt.sessionId, binding.sessionId)
+  assert.deepEqual(result.doc.dataSources[0].provenance, { kind: 'project', projectId: binding.projectId, sourceId: projectSourceId })
+  assert.equal(result.doc.pages[0].blocks.length, 2)
+  await card(page, projectChart).getByRole('button', { name: /^(打开画布|Open canvas)$/iu }).click()
+  await page.getByRole('button', { name: /^(应用到画布|Apply to canvas)$/iu }).click({ timeout: 10000 })
+  await setChatVisible(page, false)
+  const graph = canvas.getByRole('region', { name: '部门占比', exact: true })
+  const details = canvas.getByRole('region', { name: '项目人员明细', exact: true })
+  await details.getByText('林乙', { exact: true }).first().waitFor()
+  const segment = graph.getByRole('button', { name: /^研发/u }).first()
+  await segment.scrollIntoViewIfNeeded()
+  const beforeSelection = await graph.boundingBox()
+  const beforeClick = await canvas.boundingBox()
+  const hit = await segment.boundingBox()
+  assert.ok(hit)
+  await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2)
+  await page.mouse.down()
+  try {
+    await settleScreen(page)
+    assert.deepEqual(await graph.boundingBox(), beforeSelection, 'The graph must stay in place between pointer down and up')
+    assert.deepEqual(await canvas.boundingBox(), beforeClick, 'The canvas must stay in place between pointer down and up')
+  } finally {
+    await page.mouse.up()
+  }
+  await settleScreen(page)
+  assert.deepEqual(await graph.boundingBox(), beforeSelection, 'Selecting a graph must not move the canvas during the click')
+  assert.deepEqual(await canvas.boundingBox(), beforeClick, 'Selecting a graph must not resize the canvas')
+  await details.getByText('林乙', { exact: true }).first().waitFor({ state: 'hidden' })
+  await graph.getByRole('button', { name: /^研发/u }).first().click()
+  await details.getByText('林乙', { exact: true }).first().waitFor()
+  const graphPosition = target => target.evaluate(node => {
+    const block = node.closest('[data-canvas-block]')
+    return [Number.parseFloat(block?.style.left), Number.parseFloat(block?.style.top)]
+  })
+  const previousPosition = await graphPosition(graph)
+  await graph.locator('[data-canvas-grip]').press('ArrowRight')
+  const finalPosition = await graphPosition(graph)
+  assert.deepEqual(finalPosition, [previousPosition[0] + 12, previousPosition[1]])
+  const saved = routeResponse(page, 'project-save')
+  const committedPosition = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/project-save'))
+  await page.getByRole('button', { name: /^(保存|Save)$/iu }).click()
+  const submittedPage = (await committedPosition).postDataJSON().doc.pages[0]
+  assert.equal(submittedPage.positioning, 'freeform')
+  assert.deepEqual([submittedPage.blocks[0].x, submittedPage.blocks[0].y], finalPosition)
+  const saveResult = await (await saved).json()
+  assert.equal(saveResult.ok, true, JSON.stringify(saveResult.error))
+  assert.equal(saveResult.meta.id, binding.projectId)
+  assert.equal(observed.size, 1)
+  const chat = await setChatVisible(page, true)
+  const checkComposerBounds = async () => {
+    const pane = await conversation.boundingBox()
+    const inputBounds = await editor.boundingBox()
+    assert.ok(pane && inputBounds && inputBounds.y + inputBounds.height <= pane.y + pane.height + 1,
+      'The native AI composer must stay inside the pane when the transcript grows')
+  }
+  await checkComposerBounds()
+  const colors = await conversation.evaluate(element => {
+    const probe = document.createElement('i')
+    probe.style.backgroundColor = 'var(--dsw-alias-bg-base)'
+    probe.style.color = 'var(--dsw-alias-label-primary)'
+    document.body.append(probe)
+    const native = getComputedStyle(probe)
+    const pane = getComputedStyle(element)
+    const values = { pane: [pane.backgroundColor, pane.color], native: [native.backgroundColor, native.color] }
+    probe.remove()
+    return values
+  })
+  assert.deepEqual(colors.pane, colors.native, 'Transcript text and the embedded AI surface must share the native colors')
+  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  await page.setViewportSize({ width: 800, height: 560 })
+  await settleScreen(page, chat)
+  assert.equal(await page.locator('.vw-workspace-stage').getAttribute('data-chat-open'), 'true')
+  await checkComposerBounds()
+  await page.setViewportSize(viewport)
+  if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await settleScreen(page, chat)
+    await chat.screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-ai.png'), scale: 'css',
+    })
+    await setChatVisible(page, false)
+    if (!await library.isVisible()) await expand.click()
+    await settleScreen(page, library)
+    const shell = page.locator('.vw-canvas-shell')
+    await shell.screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-canvas.png'), scale: 'css',
+    })
+    await library.screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-library.png'), scale: 'css',
+    })
+    await setChatVisible(page, true)
+    await shell.screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-layout.png'), scale: 'css',
+    })
+    await page.locator('.dsh-wt_publishedDrawer').screenshot({
+      path: join(root, 'dist/dce-super-harness/zx-visual-workbench-drawer.png'), scale: 'css',
+    })
+    await collapse.click()
+  }
+
+  await restoreLibraryPreference(page)
+  await stop()
+  const reopenedPage = await start(proxyPort)
+  preferenceTab = reopenedPage
+  await openWorkbench(reopenedPage)
+  await reopenedPage.waitForFunction(name => document.querySelector('.vw-workspace-controls input')?.value === name, projectName)
+  const restoredGraph = reopenedPage.locator('.vw-workspace-canvas').getByRole('region', { name: '部门占比', exact: true })
+  await restoredGraph.waitFor()
+  assert.deepEqual(await graphPosition(restoredGraph), finalPosition)
+  const reopened = await openProjectChat(reopenedPage, binding)
+  assert.deepEqual(reopened.binding, binding)
+  const history = await readPreview(reopenedPage, projectChart)
+  assert.equal(history.receipt.revisionId, result.receipt.revisionId)
+  await reopenedPage.evaluate(async ({ preferences, projectId }) => {
+    const lastKey = 'zx-visual-workbench:last-project'
+    if (localStorage.getItem(lastKey) !== projectId) return
+    if (preferences.layout === null) localStorage.removeItem('zx-visual-workbench:layout')
+    else localStorage.setItem('zx-visual-workbench:layout', preferences.layout)
+    if (preferences.lastProject) {
+      const response = await fetch('api/zx-visual-workbench/project-get', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: preferences.lastProject }),
+      })
+      const result = await response.json()
+      if (result.ok && !/^项目数图验收\d{6}$/u.test(result.doc?.name ?? '')) {
+        localStorage.setItem(lastKey, preferences.lastProject)
+        return
+      }
+    }
+    localStorage.removeItem(lastKey)
+  }, { preferences, projectId: binding.projectId })
+  console.log('Final desktop: the project retained its native Workspace, nested conversation, saved canvas, and exact historical tool result across restart.')
+}
+
+try {
+  if (galleryMode || projectMode) acceptanceProfile = await mkdtemp(join(dirname(await realpath(installer)), acceptancePrefix))
+  await listen(model)
+  const proxyPort = await listen(proxy)
+  let page = await start(proxyPort)
+  if (mode === '--reopen') {
+    assert.ok(recordedName && recordedRevision, 'Reopen requires the previous Session title and original chart revision ID')
+    await verifyReopen(page, recordedName, recordedRevision)
+  } else if (projectMode) {
+    await verifyProjectConversation(page, proxyPort)
+  } else if (galleryMode) {
+    await verifyInstalledGallery(page, proxyPort)
+  } else {
+  const newSession = page.getByRole('button', { name: /新(?:建)?(?:会话|对话)|New (?:Session|Chat)/iu }).first()
+  await newSession.click({ timeout: 8000 })
+  await useTestModel(page)
+  await page.locator('input[type="file"]').first().setInputFiles({ name: filename, mimeType: 'text/csv', buffer: rows })
+  await page.getByTitle(filename).first().waitFor({ timeout: 15000 })
+  await send(page, 0)
+  const first = await readPreview(page, singleTitle)
+  prior = first.receipt
+  assert.equal(first.doc.pages[0].blocks[0].componentId, 'dsh-context.donut')
+  await card(page, singleTitle).getByRole('button', { name: /^(打开画布|Open canvas)$/iu }).click()
+  await page.getByText('数图工作台', { exact: true }).last().waitFor({ timeout: 12000 })
+  await page.getByRole('button', { name: /返回会话|Back to session/iu }).click()
+  await send(page, 1)
+  const group = await readPreview(page, groupTitle)
+  assert.equal(group.receipt.artifactId, prior.artifactId)
+  assert.notEqual(group.receipt.revisionId, prior.revisionId)
+  assert.equal(group.doc.pages[0].blocks.length, 2)
+  const detail = card(page, groupTitle).getByRole('region', { name: '部门明细' })
+  await detail.getByText('质量', { exact: true }).first().waitFor({ timeout: 6000 })
+  await card(page, groupTitle).getByRole('button', { name: /^研发/u }).first().click()
+  await detail.getByText('质量', { exact: true }).first().waitFor({ state: 'hidden', timeout: 6000 })
+  await detail.getByText('研发', { exact: true }).first().waitFor({ timeout: 6000 })
+  await send(page, 2)
+  const employee = await readPreview(page, employeeTitle)
+  assert.notEqual(employee.receipt.artifactId, prior.artifactId)
+  assert.equal(employee.receipt.sessionId, prior.sessionId)
+  assert.ok(employee.doc.pages[0].blocks.length >= 3)
+  assert.equal(observed.size, 3)
+  console.log('Final desktop: attached CSV generated one chart, a revised chart group, and an employee workbench in the same conversation.')
+  await stop()
+  page = await start(proxyPort)
+  await verifyReopen(page, testName, prior.revisionId)
+  }
+} catch (error) {
+  console.error(error.stack ?? String(error))
+  console.error('Mocked model actions:', [...observed])
+  for (const page of cdp?.contexts().flatMap(context => context.pages()) ?? []) {
+    const controls = await page.getByRole('button').evaluateAll(nodes => nodes
+      .map(node => node.getAttribute('aria-label') ?? '')
+      .filter(label => /会话|模型|发送|Session|model|Send/u.test(label)).slice(0, 15)).catch(() => [])
+    if (controls.length > 0) console.error('Desktop controls:', controls)
+    const cards = await page.locator('.vw-result-card').allTextContents().catch(() => [])
+    if (cards.length > 0) console.error('Workbench result cards:', cards.map(text => text.slice(0, 130)))
+    const process = await page.locator('[data-step-process] button[aria-expanded]').evaluateAll(nodes => nodes.map(node => ({
+      expanded: node.getAttribute('aria-expanded'), label: node.getAttribute('aria-label'), text: node.textContent?.trim().slice(0, 40),
+    }))).catch(() => [])
+    if (process.length > 0) console.error('Process group disclosure:', process.slice(-7))
+    const conversation = await page.locator('main').first().innerText({ timeout: 2000 }).catch(() => '')
+    const fixtureOffset = conversation.lastIndexOf('数图验收')
+    if (fixtureOffset >= 0) console.error('Fixture conversation:', conversation.slice(fixtureOffset, fixtureOffset + 480))
+    if (projectMode) {
+      const pane = await page.locator('.vw-project-conversation').innerText({ timeout: 1000 }).catch(() => '')
+      if (pane) console.error('Fixture project pane:', pane.slice(-650))
+    }
+  }
+  console.error(startupOutput.replace(/([?&]token=)[^&\s]+/g, '$1[redacted]').split(/\r?\n/).slice(-14).join('\n'))
+  process.exitCode = 1
+} finally {
+  if (preferenceTab && !preferenceTab.isClosed()) await restoreLibraryPreference(preferenceTab).catch(error => {
+    console.error('Could not restore the preview component library preference:', error.message)
+    process.exitCode = 1
+  })
+  try {
+    await stop()
+    if (acceptanceProfile !== undefined) {
+      const directory = await realpath(acceptanceProfile)
+      if (dirname(directory) !== dirname(await realpath(installer)) || !basename(directory).startsWith(acceptancePrefix)) {
+        throw new Error('Refusing to remove an unexpected acceptance profile: ' + directory)
+      }
+      await rm(directory, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 })
+    }
+  } finally {
+    proxy.closeAllConnections()
+    model.closeAllConnections()
+    await Promise.all([proxy, model].filter(server => server.listening).map(server => new Promise(resolve => server.close(resolve))))
+  }
+}

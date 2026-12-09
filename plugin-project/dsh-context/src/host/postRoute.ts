@@ -43,7 +43,7 @@ export async function readBody(request: Request): Promise<BodyRead> {
   try {
     return { ok: true, body: await request.json() }
   } catch {
-    return { ok: false, response: failure('dsh-context/bad-request', 'body is not JSON') }
+    return { ok: false, response: failure('zx-context/bad-request', 'body is not JSON') }
   }
 }
 

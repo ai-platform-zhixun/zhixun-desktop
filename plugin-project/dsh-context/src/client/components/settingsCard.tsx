@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react'
-import { Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react'
+import { Menu, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import { IconChevronDown } from '../primitives'
 import { seatKeyOf, seatOf } from '../services'
 import { ClearButton, clearOnEscape } from './clearableInput'
-import type { SettingsField, SettingsState } from '../settings'
+import type { ContextSettings, SettingsField, SettingsState } from '../settings'
 import type { ViewKit } from '../viewkit'
 
 interface SettingsCardProps {
@@ -42,6 +42,7 @@ function roomAround(button: HTMLElement): { above: number; below: number } {
 }
 
 function PrefRow(props: PrefRowProps): ReactElement {
+  const id = useId()
   const [open, setOpen] = useState(false)
   const [side, setSide] = useState<'bottom' | 'top'>('bottom')
   const active = props.options.find(o => o.id === props.value)?.label ?? props.value
@@ -56,7 +57,7 @@ function PrefRow(props: PrefRowProps): ReactElement {
   }
   return (
     <div className="lc-settings-row">
-      <span className="lc-settings-label">{props.label}</span>
+      <span className="lc-settings-label" id={`${id}-label`}>{props.label}</span>
       <Menu
         open={open}
         onClose={() => { setOpen(false) }}
@@ -70,11 +71,12 @@ function PrefRow(props: PrefRowProps): ReactElement {
             type="button"
             className="lc-settings-select hover:enabled:bg-(--dsw-alias-interactive-bg-hover) disabled:opacity-50 disabled:cursor-default"
             disabled={props.disabled}
+            aria-labelledby={`${id}-label ${id}-value`}
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={toggle}
           >
-            {active}
+            <span id={`${id}-value`}>{active}</span>
             <IconChevronDown />
           </button>
         )}
@@ -138,7 +140,16 @@ function PromptTextRow(props: PromptTextRowProps): ReactElement {
   )
 }
 
-function ShowHideRow(props: { t: Translate; label: string; value: string; disabled: boolean; onPick: (id: string) => void }): ReactElement {
+function ShowHideRow(props: { t: Translate; label: string; value: string; disabled: boolean; useSwitch: boolean; onPick: (id: string) => void }): ReactElement {
+  if (props.useSwitch) {
+    return (
+      <div className="lc-settings-row">
+        <span className="lc-settings-label">{props.label}</span>
+        <Switch label={props.label} checked={props.value === 'show'} disabled={props.disabled}
+          onChange={checked => { props.onPick(checked ? 'show' : 'hide') }} />
+      </div>
+    )
+  }
   return (
     <PrefRow
       label={props.label}
@@ -156,14 +167,14 @@ function ShowHideRow(props: { t: Translate; label: string; value: string; disabl
 function Group(props: { title: string; children: ReactNode }): ReactElement {
   return (
     <div className="lc-settings-group" role="group" aria-label={props.title}>
-      <div className="lc-settings-group-title">{props.title}</div>
+      <h3 className="lc-settings-group-title">{props.title}</h3>
       {props.children}
     </div>
   )
 }
 
-function PreferenceRows(props: { t: Translate; state: SettingsState; set?: SettingsCardProps['set'] }): ReactElement {
-  const { t, state, set } = props
+function PreferenceRows(props: { t: Translate; state: SettingsState; set?: SettingsCardProps['set']; basicOnly?: boolean; useSwitch?: boolean }): ReactElement {
+  const { t, state, set, basicOnly } = props
   const disabled = state.status !== 'ready' || !state.writable
   return (
     <>
@@ -180,11 +191,11 @@ function PreferenceRows(props: { t: Translate; state: SettingsState; set?: Setti
           ]}
           onPick={(id) => { set?.('defaultPlacement', id) }}
         />
-        <ShowHideRow t={t} label={t('settings.insightsEntry')} value={state.insightsEntry} disabled={disabled}
+        <ShowHideRow t={t} label={t('settings.insightsEntry')} value={state.insightsEntry} disabled={disabled} useSwitch={props.useSwitch === true}
           onPick={(id) => { set?.('insightsEntry', id) }} />
-        <ShowHideRow t={t} label={t('settings.fleetTab')} value={state.fleetTab} disabled={disabled}
+        <ShowHideRow t={t} label={t('settings.fleetTab')} value={state.fleetTab} disabled={disabled} useSwitch={props.useSwitch === true}
           onPick={(id) => { set?.('fleetTab', id) }} />
-        <ShowHideRow t={t} label={t('settings.sessionPanelCard')} value={state.sessionPanelCard} disabled={disabled}
+        <ShowHideRow t={t} label={t('settings.sessionPanelCard')} value={state.sessionPanelCard} disabled={disabled} useSwitch={props.useSwitch === true}
           onPick={(id) => { set?.('sessionPanelCard', id) }} />
       </Group>
       <Group title={t('settings.group.view')}>
@@ -266,7 +277,7 @@ function PreferenceRows(props: { t: Translate; state: SettingsState; set?: Setti
           onPick={(id) => { set?.('defaultFileSort', id) }}
         />
       </Group>
-      <Group title={t('settings.group.prompt')}>
+      {!basicOnly && <Group title={t('settings.group.prompt')}>
         <p className="lc-settings-note">{t('settings.promptHint')}</p>
         <PromptTextRow
           label={t('settings.promptPrefix')}
@@ -284,9 +295,27 @@ function PreferenceRows(props: { t: Translate; state: SettingsState; set?: Setti
           clearLabel={t('field.clear')}
           onCommit={(text) => { set?.('promptSuffix', text) }}
         />
-      </Group>
+      </Group>}
     </>
   )
+}
+
+export function makeBasicSettings(kit: ViewKit, settings: ContextSettings, surface: 'dialog' | 'page' = 'dialog'): () => ReactElement {
+  const { t } = kit
+  const className = surface === 'page' ? 'lc-settings-prefs lc-settings-basic lc-settings-page' : 'lc-settings-prefs lc-settings-basic'
+  return function BasicSettings(): ReactElement {
+    const state = useSyncExternalStore(settings.store.subscribe, settings.store.getSnapshot)
+    const note = state.status === 'unavailable' ? 'settings.unavailable'
+      : state.status === 'loading' ? 'settings.loading'
+        : !state.writable ? 'settings.readOnly' : undefined
+    return (
+      <div className={className}>
+        <h2 className="lc-settings-basic-title">{t('settings.basic')}</h2>
+        {note !== undefined && <p className="lc-settings-note" role="status">{t(note)}</p>}
+        {state.status === 'ready' && <PreferenceRows t={t} state={state} set={settings.set} basicOnly useSwitch={surface === 'page'} />}
+      </div>
+    )
+  }
 }
 
 export function makePluginConfigCard(kit: ViewKit): (props: SettingsCardProps) => ReactElement | null {

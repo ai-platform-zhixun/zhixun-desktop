@@ -75,7 +75,7 @@ describe('facts route mounting', () => {
     assert.equal(bare.captured.path, undefined)
     const fake = fakeCtx({ connection: connectionOf() })
     watchFactsChannel(fake.ctx, BOUNDS)
-    assert.equal(fake.captured.path, '/api/dsh-context/facts')
+    assert.equal(fake.captured.path, '/api/zx-context/facts')
     for (const dispose of fake.disposers) dispose()
     assert.equal(fake.captured.path, undefined)
   })
@@ -87,14 +87,14 @@ describe('request validation', () => {
     watchFactsChannel(fake.ctx, BOUNDS)
     const body = await postJson(fake.captured, FACTS_ROUTE, 'not json')
     assert.equal(body.ok, false)
-    assert.deepEqual((body.error as { code: string }).code, 'dsh-context/bad-request')
+    assert.deepEqual((body.error as { code: string }).code, 'zx-context/bad-request')
   })
 
   test('rejects a null body', async () => {
     const fake = fakeCtx({ connection: connectionOf() })
     watchFactsChannel(fake.ctx, BOUNDS)
     const body = await postJson(fake.captured, FACTS_ROUTE, 'null')
-    assert.equal((body.error as { code: string }).code, 'dsh-context/bad-request')
+    assert.equal((body.error as { code: string }).code, 'zx-context/bad-request')
   })
 
   test('rejects a missing or empty sessionId', async () => {
@@ -102,7 +102,7 @@ describe('request validation', () => {
     watchFactsChannel(fake.ctx, BOUNDS)
     for (const payload of [{}, { sessionId: '' }, { sessionId: 42 }]) {
       const body = await call(fake.captured, payload)
-      assert.equal((body.error as { code: string }).code, 'dsh-context/bad-request')
+      assert.equal((body.error as { code: string }).code, 'zx-context/bad-request')
     }
   })
 })

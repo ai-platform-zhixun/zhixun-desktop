@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError, QUIT_INSPECTION_DEADLINE_MS } from '../src/host-process.ts'
 import { OperationJournal } from '../src/operation-journal.ts'
@@ -64,6 +65,11 @@ process.on('message', message => {
     process.send({ type: 'quit-inspection', requestId: message.requestId, activeTasks: false, scheduledTasks: message.requestId % 2 === 1 })
     return
   }
+  if (message.type === 'market-apply-emergency') {
+    process.send({ type: 'market-apply-emergency', requestId: message.requestId, sequence: 4,
+      stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }], error: 'stop unconfirmed' })
+    return
+  }
   if (message.type !== 'shutdown') return
   server.close(() => {
     writeFileSync(join(process.argv[3], 'stopped'), '')
@@ -97,6 +103,49 @@ afterEach(async () => {
 })
 
 describe('desktop host process', () => {
+  it.skipIf(process.platform !== 'win32')('gates startup and drains detached market descendants before supervised stop resolves', async () => {
+    const childSource = `require('node:http').createServer((_,response) => response.end('descendant')).listen(0,'127.0.0.1',function(){ console.log(this.address().port) })`
+    const runtime = projectWithHost(`
+import { spawn } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+const project = process.argv[3]
+if (process.env.ZHIXUN_MARKET_SUPERVISED !== '1') throw new Error('Host is not supervised')
+process.on('message', message => {
+  if (message.type === 'market-supervision-ready') {
+    if (existsSync(join(project, 'supervision-accepted'))) throw new Error('Unexpected duplicate startup acknowledgment')
+    writeFileSync(join(project, 'supervision-accepted'), '')
+    const child = spawn(process.execPath, ['-e', ${JSON.stringify(childSource)}], { detached: true, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    child.stdout.once('data', bytes => {
+      child.stdout.destroy()
+      child.unref()
+      process.send({ type: 'ready', url: 'http://127.0.0.1:' + String(bytes).trim() + '/' })
+    })
+  }
+  if (message.type === 'market-apply-emergency') process.send({ type: 'market-apply-emergency', requestId: message.requestId,
+    sequence: 2, stopped: true, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
+  if (message.type === 'shutdown') process.send({ type: 'shutdown-complete' }, () => process.disconnect())
+})
+`)
+    const nativeModule = join(runtime, 'node_modules', '@deepseek-ai', 'dsh-win32-process')
+    mkdirSync(join(nativeModule, 'lib'), { recursive: true })
+    writeFileSync(join(nativeModule, 'package.json'), '{"type":"module"}\n')
+    const source = pathToFileURL(join(import.meta.dirname, '../../../packages/subprocess/win32-process/src/index.ts')).href
+    writeFileSync(join(nativeModule, 'lib', 'index.js'), `export { attachProcessJob } from ${JSON.stringify(source)}\n`)
+    const host = hostProcess(runtime, runtime, undefined, { ...process.env, ZHIXUN_MARKET_POLICY_FILE: join(runtime, 'policy.json') })
+    const ready = await host.start()
+    expect(await (await fetch(ready.url)).text()).toBe('descendant')
+    expect(await host.applyMarketPolicy()).toEqual({ sequence: 2, stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
+    await host.stop()
+    await expect(fetch(ready.url)).rejects.toThrow(/fetch failed/)
+  })
+
+  it('preserves withdrawal targets when the Host cannot confirm isolation', async () => {
+    const host = hostProcess(projectWithHost())
+    await host.start()
+    expect(await host.applyMarketPolicy()).toEqual({ sequence: 4, stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
+  })
+
   it('reveals the employee key through a private request with no caller-supplied credential reference', async () => {
     const host = hostProcess(projectWithHost())
     await host.start()

@@ -659,7 +659,7 @@ export const hi: Record<string, string> = {
   contextDiagnostics: 'कॉन्टेक्स्ट निदान',
   contextDiagnosticsTarget: 'वर्तमान सत्र',
   contextDiagnosticsFailed: '“{label}” का कॉन्टेक्स्ट निदान नहीं खोला जा सका',
-  contextDiagnosticsUnavailable: 'dsh-context का “कॉन्टेक्स्ट” पेज उपलब्ध नहीं है (इंस्टॉल या पंजीकृत नहीं)',
+  contextDiagnosticsUnavailable: 'zx-context का “कॉन्टेक्स्ट” पेज उपलब्ध नहीं है (इंस्टॉल या पंजीकृत नहीं)',
   contextDiagnosticsNavigation: 'वह वार्तालाप ढूँढा नहीं जा सका',
   contextDiagnosticsTimeout: 'खोलने में समय समाप्त — फिर प्रयास करें',
   contextDiagnosticsOpenFailed: 'पेज नहीं खोला जा सका',

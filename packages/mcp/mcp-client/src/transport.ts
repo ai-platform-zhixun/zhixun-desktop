@@ -40,7 +40,7 @@ export function createTransport(config: Config): Transport {
     case 'streamable-http':
       return new StreamableHTTPClientTransport(
         new URL(config.url),
-        { requestInit: { headers: config.headers } },
+        { requestInit: { headers: config.headers, ...(config.rejectRedirects ? { redirect: 'error' as const } : {}) } },
       )
   }
 }

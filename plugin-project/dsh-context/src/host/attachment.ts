@@ -7,7 +7,7 @@ import { type ColdReadGate, makeColdReadGate } from './coldRead'
 import { failure, leaseOf, mountPostRoute, observeOf, readBody, reply } from './postRoute'
 import { asRecord } from './record'
 
-export const ATTACHMENT_ROUTE = '/api/dsh-context/attachment'
+export const ATTACHMENT_ROUTE = '/api/zx-context/attachment'
 
 export const PREVIEWS_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -203,12 +203,12 @@ export function watchAttachmentChannel(
   coldReads: ColdReadGate = makeColdReadGate(),
   sweeper: PreviewSweeper = makePreviewSweeper(),
 ): void {
-  ctx.effect(() => () => { sweeper.dispose() }, 'dsh-context: attachment previews sweeper')
+  ctx.effect(() => () => { sweeper.dispose() }, 'zx-context: attachment previews sweeper')
   mountPostRoute({
     ctx,
     deps: ['connection'],
     path: ATTACHMENT_ROUTE,
-    label: 'dsh-context: attachment route',
+    label: 'zx-context: attachment route',
     handler: () => async (request: Request): Promise<Response> => {
       const read = await readBody(request)
       if (!read.ok) return read.response
@@ -216,10 +216,10 @@ export function watchAttachmentChannel(
       const sessionId = body?.sessionId
       const attachmentId = body?.attachmentId
       if (typeof sessionId !== 'string' || sessionId === '') {
-        return failure('dsh-context/bad-request', 'missing sessionId')
+        return failure('zx-context/bad-request', 'missing sessionId')
       }
       if (typeof attachmentId !== 'string' || attachmentId === '') {
-        return failure('dsh-context/bad-request', 'missing attachmentId')
+        return failure('zx-context/bad-request', 'missing attachmentId')
       }
       try {
         const observe = observeOf(ctx)

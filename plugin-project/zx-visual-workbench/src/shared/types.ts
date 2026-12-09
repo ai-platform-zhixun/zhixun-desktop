@@ -1,0 +1,148 @@
+/**
+ * Workbench document model: the persisted configuration of a visual workbench
+ * project. Documents are plain JSON so they survive save/restore, import/export,
+ * version history, and React plugin project generation.
+ */
+
+import type { Interaction, VizEventType } from './events'
+
+export type DataSourceKind = 'inline' | 'mock-file' | 'http' | 'mcp'
+
+export type DataProvenance =
+  | { kind: 'attachment'; attachmentId: string; name: string; sheet?: string }
+  | { kind: 'session-input'; name: string }
+  | { kind: 'artifact'; artifactId: string; revisionId: string; sourceId: string }
+  | { kind: 'project'; projectId: string; sourceId: string }
+  | { kind: 'derived'; sourceId: string }
+
+export interface DataSource {
+  id: string
+  name: string
+  kind: DataSourceKind
+  /** Inline rows for `inline`; sample rows kept for other kinds so previews run offline. */
+  rows: Record<string, unknown>[]
+  /** Known input columns, including those of a reusable template with no rows yet. */
+  fields?: string[]
+  /** Registered HTTP endpoint id for `http` sources. Never a raw credential. */
+  endpointId?: string
+  /** Registered MCP tool id for `mcp` sources. */
+  mcpToolId?: string
+  /** Update time label recorded at fetch/registration. */
+  updatedAt?: string
+  /** Data classification label, e.g. `public`, `internal`, `sensitive-mock`. */
+  classification?: string
+  provenance?: DataProvenance
+}
+
+export interface FieldMapping {
+  category?: string
+  value?: string
+  time?: string
+  series?: string
+  label?: string
+  relation?: string
+  size?: string
+  group?: string
+  detail?: string
+  [key: string]: string | undefined
+}
+
+export type TransformOp =
+  | { op: 'filter'; field: string; equals: string }
+  | { op: 'sort'; field: string; order: 'asc' | 'desc' }
+  | { op: 'aggregate'; groupField: string; valueField: string; fn: 'sum' | 'avg' | 'count' | 'min' | 'max' }
+  | { op: 'timeRange'; field: string; from?: string; to?: string }
+  | { op: 'ratio'; field: string; as: string }
+  | { op: 'format'; field: string; as: string; pattern: 'number' | 'percent' | 'date' }
+  | { op: 'fill'; field: string; value: string }
+  | { op: 'limit'; count: number }
+
+export interface Block {
+  id: string
+  componentId: string
+  title?: string
+  /** World coordinates in pixels on freeform pages. Grid layouts keep their existing ordering. */
+  x: number
+  y: number
+  /** Column and row spans used to size the card. */
+  w: number
+  h: number
+  props: Record<string, unknown>
+  style: Record<string, unknown>
+  binding: DataBinding
+  /** Event types this block subscribes to from the interaction table. */
+  listens?: VizEventType[]
+}
+
+export interface DataBinding {
+  sourceId: string
+  mapping: FieldMapping
+  transforms: TransformOp[]
+}
+
+export interface PageFilter {
+  id: string
+  label: string
+  field: string
+  options: string[]
+  defaultValue?: string
+}
+
+export interface Page {
+  id: string
+  name: string
+  layout: 'grid' | 'rows'
+  positioning?: 'freeform'
+  blocks: Block[]
+  filters: PageFilter[]
+}
+
+export interface WorkbenchTheme {
+  mode: 'dark' | 'light'
+  accent: string
+  density: 'comfortable' | 'compact'
+}
+
+export interface WorkbenchDoc {
+  id: string
+  name: string
+  description: string
+  version: string
+  theme: WorkbenchTheme
+  pages: Page[]
+  dataSources: DataSource[]
+  interactions: Interaction[]
+  /** Component versions this document depends on, keyed by component id. */
+  dependencies: Record<string, string>
+  updatedAt: string
+  /** Template identity when the project was seeded from a bundled case. */
+  templateId?: string
+}
+
+export interface ProjectRevision {
+  id: string
+  projectId: string
+  label: string
+  createdAt: string
+  doc: WorkbenchDoc
+}
+
+export interface ProjectMeta {
+  id: string
+  name: string
+  description: string
+  version: string
+  updatedAt: string
+  templateId?: string
+  revisionCount: number
+}
+
+export interface SessionArtifactReceipt {
+  sessionId: string
+  artifactId: string
+  revisionId: string
+  title: string
+  updatedAt: string
+}
+
+export type WorkbenchTemplateKind = 'group' | 'workbench'

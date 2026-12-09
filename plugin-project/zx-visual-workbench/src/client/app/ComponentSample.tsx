@@ -1,0 +1,67 @@
+import { useMemo } from 'react'
+import type { ReactElement } from 'react'
+import { bindRows } from '../../shared/transforms'
+import type { ComponentDefinition } from '../registry/types'
+import { defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
+
+interface Props {
+  definition: ComponentDefinition<unknown>
+  width: number
+  height: number
+  thumbnail?: boolean
+  previewConfig?: Record<string, unknown>
+  includeSampleGroup?: boolean
+}
+
+const ignoreEvent = () => {}
+
+const thumbnailOptions = ['showLegend', 'showLabels', 'showPercent', 'showValue', 'showValues', 'showBrush', 'interactive']
+const heatThumbnailValues = [
+  [14, 25, 42, 69, 94, 74, 53],
+  [24, 34, 58, 87, 98, 84, 62],
+  [37, 58, 77, 94, 79, 57, 36],
+  [56, 77, 83, 64, 47, 30, 21],
+]
+const heatThumbnailSample = {
+  rows: heatThumbnailValues.flatMap((values, row) => values.map((value, column) => ({ row, column, value }))),
+  mapping: { category: 'row', series: 'column', value: 'value' },
+}
+const signedBarSample = {
+  rows: [
+    ['一月', 46, -32], ['二月', 62, -38], ['三月', 54, -21], ['四月', 80, -48], ['五月', 41, -43],
+  ].flatMap(([period, inflow, outflow]) => [
+    { period, type: '流入', value: inflow }, { period, type: '流出', value: outflow },
+  ]),
+  mapping: { category: 'period', series: 'type', value: 'value' },
+}
+
+export function ComponentSample({ definition, width, height, thumbnail = false, previewConfig, includeSampleGroup = true }: Props): ReactElement {
+  const { data, config, style } = useMemo(() => {
+    const sample = thumbnail && definition.id === 'chart.heatmap' ? heatThumbnailSample
+      : definition.id === 'chart.bar' && previewConfig?.['sampleSigned'] === true ? signedBarSample
+      : definition.sample()
+    const config = { ...defaultPropsOf(definition), ...previewConfig }
+    const mapping: Record<string, string> = { ...sample.mapping }
+    if (!includeSampleGroup) delete mapping['group']
+    let rows = sample.rows
+    if (thumbnail) {
+      for (const key of thumbnailOptions) {
+        if (typeof config[key] === 'boolean') config[key] = false
+      }
+      if (definition.id === 'chart.pie' && previewConfig?.['mode'] === undefined) config['mode'] = 'pie'
+      if (definition.id === 'chart.heatmap') config['mode'] = 'matrix'
+      if (definition.id === 'chart.parallel') {
+        config['axisCount'] = 5
+        rows = rows.slice(0, 4)
+      }
+    }
+    return {
+      data: definition.prepare(bindRows(rows, mapping, [], {}), config),
+      config,
+      style: defaultStyleOf(definition),
+    }
+  }, [definition, thumbnail, previewConfig, includeSampleGroup])
+  const Preview = definition.render
+  return <Preview data={data} config={config} style={style} width={width} height={height}
+    thumbnail={thumbnail} emit={ignoreEvent} filter={{}} clearFilter={ignoreEvent} />
+}

@@ -19,6 +19,7 @@ export type {
   Win32ProcessBindings,
 } from './ffi.ts'
 export {
+  attachProcessJob,
   closeHandleChecked,
   drainPipe,
   isJobEmpty,
@@ -31,6 +32,7 @@ export {
   waitForProcessExit,
 } from './process.ts'
 export type {
+  AttachedProcessJob,
   CurrentTokenStdioFileDescriptors,
   CurrentTokenProcessSpawnOptions,
   SpawnedJobProcess,

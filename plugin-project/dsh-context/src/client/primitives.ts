@@ -40,7 +40,6 @@ export const IconAgentPreset = resolveIcon('IconAgentPresetOutlineRegular')
 export const IconFolderOpen = resolveIcon('IconFolderOpenOutlineRegular')
 export const IconWorkspaceTree = resolveIcon('IconWorkspaceTreeOutlineRegular')
 export const IconApi = resolveIcon('IconApiOutlineRegular')
-export const IconPlugin = resolveIcon('IconPluginPinwheelOutlineRegular')
 export const IconSkill = resolveIcon('IconSkillOutlineRegular')
 export const IconSparkle = resolveIcon('IconSparkleRegular')
 

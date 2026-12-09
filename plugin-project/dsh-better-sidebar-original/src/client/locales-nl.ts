@@ -657,7 +657,7 @@ export const nl: Record<string, string> = {
   contextDiagnostics: 'Contextdiagnose',
   contextDiagnosticsTarget: 'Huidige sessie',
   contextDiagnosticsFailed: 'Kon contextdiagnose voor ‘{label}’ niet openen',
-  contextDiagnosticsUnavailable: 'De pagina ‘Context’ van dsh-context is niet beschikbaar (niet geïnstalleerd of niet geregistreerd)',
+  contextDiagnosticsUnavailable: 'De pagina ‘Context’ van zx-context is niet beschikbaar (niet geïnstalleerd of niet geregistreerd)',
   contextDiagnosticsNavigation: 'Dat gesprek kon niet worden gevonden',
   contextDiagnosticsTimeout: 'Openen duurde te lang — probeer opnieuw',
   contextDiagnosticsOpenFailed: 'De pagina kon niet worden geopend',

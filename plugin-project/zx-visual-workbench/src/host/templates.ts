@@ -1,0 +1,54 @@
+/**
+ * Bundled workbench templates ship as JSON
+ * documents under `dist/assets/templates` and seed the project store on first
+ * load so every user can open and run them.
+ */
+
+import { readFile, readdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import type { WorkbenchDoc, WorkbenchTemplateKind } from '../shared/types'
+
+export const BUSINESS_TEMPLATES = {
+  personal: 'template-employee-personal-profile',
+  organization: 'template-organization-personnel-structure',
+  composition: 'template-composition-analysis',
+} as const
+
+export function bundledTemplateKind(id: string): WorkbenchTemplateKind {
+  return id === BUSINESS_TEMPLATES.composition ? 'group' : 'workbench'
+}
+
+let cache: WorkbenchDoc[] | undefined
+
+export function templatesDir(): string {
+  return fileURLToPath(new URL('./assets/templates/', import.meta.url))
+}
+
+export function bundledTemplates(): WorkbenchDoc[] {
+  return cache ?? []
+}
+
+/** Loads template documents from disk once; called during host activation. */
+export async function loadBundledTemplates(): Promise<WorkbenchDoc[]> {
+  if (cache !== undefined) return cache
+  const docs: WorkbenchDoc[] = []
+  try {
+    const dir = templatesDir()
+    for (const file of await readdir(dir)) {
+      if (!file.endsWith('.json')) continue
+      try {
+        const parsed: unknown = JSON.parse(await readFile(join(dir, file), 'utf8'))
+        if (typeof parsed === 'object' && parsed !== null && 'id' in parsed && 'pages' in parsed) {
+          docs.push(parsed as WorkbenchDoc)
+        }
+      } catch {
+        // Skip malformed template files; the store still accepts user projects.
+      }
+    }
+  } catch {
+    // Templates directory may be absent in stripped-down builds.
+  }
+  cache = docs
+  return docs
+}

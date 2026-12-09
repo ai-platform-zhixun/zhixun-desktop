@@ -30,7 +30,7 @@ import { meetsBaseline } from './shared/version'
 import { createOverviewCache } from './host/overviewCache'
 import { startFoldWorkerChannel } from './host/foldWorker'
 
-export const name = 'dsh-context'
+export const name = 'zx-context'
 
 const OVERVIEW_WARM_DELAY_MS = 100
 
@@ -74,7 +74,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.effect(() => () => {
     if (warmTimer !== null) clearTimeout(warmTimer)
     warmTimer = null
-  }, 'dsh-context: overview warm schedule')
+  }, 'zx-context: overview warm schedule')
   const backfill = watchActivityBackfill(ctx, coldReads, undefined, {
     ownCache: cache,
     config,

@@ -1,0 +1,186 @@
+/** Versioned worktables listed in the sidebar drawer. */
+import { useEffect, useId, useState } from 'react'
+import type { ReactNode } from 'react'
+import { zh, type WorktableKey } from './locales'
+
+type Translate = (key: WorktableKey) => string
+type PanelProps = { t?: Translate }
+
+type PublishedLayout = {
+  panelInfo: {
+    getSnapshot: () => { activePanelId: string | null }
+    subscribe: (listener: () => void) => () => void
+  }
+  selectPanel: (id: string | null, options?: { collapseSidebar?: boolean }) => void
+}
+
+type PublishedEntry = {
+  id: string
+  name: WorktableKey
+  icon: ReactNode
+}
+
+type PublishedWorktable = PublishedEntry & {
+  Panel?: (props: PanelProps & { onBack: () => void }) => React.JSX.Element
+}
+
+type MainPanelRoster = {
+  entries: (name: 'main') => readonly { options: { key?: string } }[]
+  subscribe: (name: 'main', listener: () => void) => () => void
+}
+
+const visualWorkbenchId = 'zx-visual-workbench'
+const collapsedPreference = 'dsh.worktable.publishedDrawer.collapsed.v1'
+
+const milestones = [
+  { name: 'published.sample.scope', state: 'published.sample.complete', tone: 'complete' },
+  { name: 'published.sample.development', state: 'published.sample.inProgress', tone: 'progress' },
+  { name: 'published.sample.release', state: 'published.sample.pending', tone: 'pending' },
+] as const
+
+function translateChinese(key: WorktableKey): string {
+  return zh[key]
+}
+
+function DevelopmentSample({ t = translateChinese, onBack }: PanelProps & { onBack: () => void }) {
+  return (
+    <main className="dsh-wt_publishedPage">
+      <div className="dsh-wt_publishedContent">
+        <button type="button" className="dsh-wt_publishedBack" onClick={onBack}>
+          <span aria-hidden>←</span> {t('published.backToConversation')}
+        </button>
+        <header className="dsh-wt_publishedHeading">
+          <h1>{t('published.sample.name')}</h1>
+          <p>{t('published.sample.description')}</p>
+        </header>
+        <section className="dsh-wt_publishedMilestones" aria-labelledby="wt-development-milestones">
+          <header>
+            <h2 id="wt-development-milestones">{t('published.sample.milestones')}</h2>
+            <span>{t('published.sample.data')}</span>
+          </header>
+          <ol>
+            {milestones.map(({ name, state, tone }) => (
+              <li key={name} data-tone={tone}>
+                <span>{t(name)}</span>
+                <span className="dsh-wt_milestoneState">{t(state)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </main>
+  )
+}
+
+/** The only items presented as installed worktables. */
+export const publishedWorktables: readonly PublishedWorktable[] = [
+  {
+    id: 'wt-development-sample',
+    name: 'published.sample.name',
+    icon: '🧩',
+    Panel: DevelopmentSample,
+  },
+  {
+    id: visualWorkbenchId,
+    name: 'published.visual.name',
+    icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
+      <rect x="3" y="3" width="8" height="8" rx="2" fill="#2879ef" />
+      <rect x="13" y="3" width="8" height="5" rx="2" fill="#00b6a5" />
+      <rect x="13" y="10" width="8" height="11" rx="2" fill="#00c653" />
+      <rect x="3" y="13" width="8" height="8" rx="2" fill="#ff9d00" />
+    </svg>,
+  },
+]
+
+/** Bind the sidebar and sample panels to the host's main-panel selection. */
+export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRoster) {
+  const visualAvailable = () => slots.entries('main').some(entry => entry.options.key === visualWorkbenchId)
+
+  function useAvailableWorktables() {
+    const [available, setAvailable] = useState(visualAvailable)
+    useEffect(() => {
+      const sync = () => setAvailable(visualAvailable())
+      const stop = slots.subscribe('main', sync)
+      sync()
+      return stop
+    }, [])
+    return publishedWorktables.filter(item => item.Panel !== undefined || available)
+  }
+
+  function Drawer({ wide, t = translateChinese }: PanelProps & { wide: boolean }) {
+    const entries = useAvailableWorktables()
+    const [active, setActive] = useState(() => layout.panelInfo.getSnapshot().activePanelId)
+    const [expanded, setExpanded] = useState(() => {
+      try {
+        return localStorage.getItem(collapsedPreference) !== '1'
+      } catch (error) {
+        return true
+      }
+    })
+    const listId = useId()
+    useEffect(() => {
+      const sync = () => setActive(layout.panelInfo.getSnapshot().activePanelId)
+      const dispose = layout.panelInfo.subscribe(sync)
+      sync()
+      return dispose
+    }, [])
+    const toggle = (id: string) => {
+      const next = layout.panelInfo.getSnapshot().activePanelId === id ? null : id
+      layout.selectPanel(next, next === visualWorkbenchId ? { collapseSidebar: true } : undefined)
+    }
+    const toggleExpanded = () => {
+      const next = !expanded
+      setExpanded(next)
+      try {
+        if (next) localStorage.removeItem(collapsedPreference)
+        else localStorage.setItem(collapsedPreference, '1')
+      } catch (error) {
+        // The current drawer still works when local storage is unavailable.
+      }
+    }
+
+    return (
+      <div className={wide ? 'dsh-wt_section dsh-wt_publishedDrawer' : 'dsh-wt_section dsh-wt_rail dsh-wt_publishedDrawer'}>
+        <div className="dsh-wt_divider" />
+        {wide && (
+          <button
+            type="button"
+            className="dsh-wt_header dsh-wt_publishedToggle"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={toggleExpanded}
+          >
+            <span className="dsh-wt_title">{t('title')}</span>
+            <span className="dsh-wt_layoutArrow dsh-wt_publishedChevron" aria-hidden>›</span>
+          </button>
+        )}
+        <nav id={listId} hidden={wide && !expanded} aria-label={t('title')} className={wide ? 'dsh-wt_projects' : 'dsh-wt_railBox'}>
+          {entries.map(({ id, name, icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={wide ? 'dsh-wt_layout' : 'dsh-wt_railBtn'}
+              data-on={active === id}
+              aria-pressed={active === id}
+              aria-label={wide ? undefined : t(name)}
+              title={t(name)}
+              onClick={() => toggle(id)}
+            >
+              <span className={wide ? 'dsh-wt_publishedIcon dsh-wt_layoutIcon' : 'dsh-wt_publishedIcon'} aria-hidden>{icon}</span>
+              {wide && <>
+                <span className="dsh-wt_layoutText"><span className="dsh-wt_layoutName">{t(name)}</span></span>
+                <span className="dsh-wt_layoutArrow" aria-hidden>›</span>
+              </>}
+            </button>
+          ))}
+        </nav>
+      </div>
+    )
+  }
+
+  const panels = publishedWorktables.flatMap(({ id, Panel }) => Panel === undefined ? [] : [{
+    id,
+    render: (props: PanelProps) => <Panel {...props} onBack={() => layout.selectPanel(null)} />,
+  }])
+  return { Drawer, panels, hasPanel: (id: string) => id === visualWorkbenchId }
+}

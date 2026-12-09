@@ -651,7 +651,7 @@ export const ko: Record<string, string> = {
   contextDiagnostics: '컨텍스트 진단',
   contextDiagnosticsTarget: '현재 세션',
   contextDiagnosticsFailed: '‘{label}’의 컨텍스트 진단을 열 수 없습니다',
-  contextDiagnosticsUnavailable: 'dsh-context의 ‘컨텍스트’ 페이지를 사용할 수 없습니다(미설치 또는 미등록)',
+  contextDiagnosticsUnavailable: 'zx-context의 ‘컨텍스트’ 페이지를 사용할 수 없습니다(미설치 또는 미등록)',
   contextDiagnosticsNavigation: '해당 대화를 찾을 수 없습니다',
   contextDiagnosticsTimeout: '여는 시간이 초과되었습니다. 다시 시도하세요',
   contextDiagnosticsOpenFailed: '페이지를 열지 못했습니다',

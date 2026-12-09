@@ -1,0 +1,151 @@
+{
+  "title": "招聘与人员概览",
+  "subtitle": "人力资源工作台 · 6 月招聘推进与关键岗位跟进",
+  "badges": [
+    {
+      "label": "招聘进行中",
+      "status": "wait"
+    },
+    {
+      "label": "本周面试已排定",
+      "status": "done"
+    }
+  ],
+  "metrics": [
+    {
+      "label": "在招岗位",
+      "value": 18,
+      "delta": "5 个重点岗位"
+    },
+    {
+      "label": "待面试",
+      "value": 27,
+      "delta": "本周安排 11 场"
+    },
+    {
+      "label": "已发录用意向",
+      "value": 9,
+      "delta": "3 人待确认"
+    },
+    {
+      "label": "本月入职",
+      "value": 12,
+      "delta": "目标 16 人"
+    }
+  ],
+  "sections": [
+    {
+      "title": "招聘进展",
+      "blocks": [
+        {
+          "type": "progress",
+          "items": [
+            {
+              "label": "简历通过",
+              "value": 73
+            },
+            {
+              "label": "完成面试",
+              "value": 57
+            },
+            {
+              "label": "入职目标达成",
+              "value": 75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "重点跟进",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "title": "产品经理 · 二轮面试",
+              "badge": {
+                "label": "待安排",
+                "status": "wait"
+              }
+            },
+            {
+              "title": "数据工程师 · 入职资料",
+              "badge": {
+                "label": "已提交",
+                "status": "done"
+              }
+            },
+            {
+              "title": "人力专员 · 岗位说明复核",
+              "note": "周五前"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "岗位明细",
+      "wide": true,
+      "blocks": [
+        {
+          "type": "table",
+          "columns": [
+            "岗位",
+            "部门",
+            "在招人数",
+            "当前进度"
+          ],
+          "rows": [
+            [
+              "产品经理",
+              "产品部",
+              2,
+              {
+                "badge": {
+                  "label": "面试中",
+                  "status": "wait"
+                }
+              }
+            ],
+            [
+              "数据工程师",
+              "数据平台",
+              3,
+              {
+                "badge": {
+                  "label": "待入职",
+                  "status": "done"
+                }
+              }
+            ],
+            [
+              "人力专员",
+              "人力资源部",
+              1,
+              {
+                "badge": {
+                  "label": "准备发布",
+                  "status": "plain"
+                }
+              }
+            ],
+            [
+              "实施顾问",
+              "服务中心",
+              2,
+              {
+                "badge": {
+                  "label": "面试中",
+                  "status": "wait"
+                }
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "演示数据 · 在招岗位按已发布且未关闭岗位统计。"
+}
+

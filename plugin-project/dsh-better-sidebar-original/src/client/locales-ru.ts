@@ -657,7 +657,7 @@ export const ru: Record<string, string> = {
   contextDiagnostics: 'Диагностика контекста',
   contextDiagnosticsTarget: 'Текущая сессия',
   contextDiagnosticsFailed: 'Не удалось открыть диагностику контекста для «{label}»',
-  contextDiagnosticsUnavailable: 'Страница «Контекст» dsh-context недоступна (не установлена или не зарегистрирована)',
+  contextDiagnosticsUnavailable: 'Страница «Контекст» zx-context недоступна (не установлена или не зарегистрирована)',
   contextDiagnosticsNavigation: 'Не удалось найти этот диалог',
   contextDiagnosticsTimeout: 'Время открытия истекло — повторите попытку',
   contextDiagnosticsOpenFailed: 'Не удалось открыть страницу',

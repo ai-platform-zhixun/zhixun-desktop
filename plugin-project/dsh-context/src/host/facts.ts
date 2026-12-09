@@ -11,7 +11,7 @@ import { failure, mountPostRoute, readBody, reply } from './postRoute'
 import { asRecord } from './record'
 import type { RecentFacts, SurfaceNodeWindow } from '../shared/types'
 
-export const FACTS_ROUTE = '/api/dsh-context/facts'
+export const FACTS_ROUTE = '/api/zx-context/facts'
 
 const KERNEL_KEYS = ['sessionStats', 'tokenUsage', 'contextBreakdown'] as const
 
@@ -219,7 +219,7 @@ export function watchFactsChannel(ctx: Context, bounds: FoldBounds, deps: FactsC
     ctx,
     deps: ['connection'],
     path: FACTS_ROUTE,
-    label: 'dsh-context: facts route',
+    label: 'zx-context: facts route',
     handler: (c) => {
       const gates = deps.gates
 
@@ -249,7 +249,7 @@ export function watchFactsChannel(ctx: Context, bounds: FoldBounds, deps: FactsC
         const read = await readBody(request)
         if (!read.ok) return read.response
         const wanted = partsOf(read.body, caps)
-        if (wanted === null) return failure('dsh-context/bad-request', 'missing sessionId')
+        if (wanted === null) return failure('zx-context/bad-request', 'missing sessionId')
         const wantedDetail = detailPartsRequested(wanted.parts)
         try {
           const session = getSession?.(wanted.sessionId)

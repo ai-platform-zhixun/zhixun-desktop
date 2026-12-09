@@ -13,7 +13,7 @@ import type { SessionsFace } from './faces'
 import { milestoneKindOf } from '../shared/milestones'
 import { HISTORY_PARTS, type HistoryPage, type HistoryPart, type HistoryRow } from '../shared/types'
 
-export const HISTORY_ROUTE = '/api/dsh-context/history'
+export const HISTORY_ROUTE = '/api/zx-context/history'
 
 const PART_SET = new Set<HistoryPart>(HISTORY_PARTS)
 const PAGE_LIMIT_MAX = 1_000
@@ -244,7 +244,7 @@ export function watchHistoryChannel(ctx: Context, bounds: FoldBounds, deps: Hist
     ctx,
     deps: ['connection'],
     path: HISTORY_ROUTE,
-    label: 'dsh-context: history route',
+    label: 'zx-context: history route',
     handler: (c) => {
       const live = async (sessionId: string): Promise<TimelineState | null> => {
         if (deps.detailState === undefined) return null
@@ -264,7 +264,7 @@ export function watchHistoryChannel(ctx: Context, bounds: FoldBounds, deps: Hist
         const read = await readBody(request)
         if (!read.ok) return read.response
         const wanted = requestOf(read.body)
-        if (wanted === null) return failure('dsh-context/bad-request', 'invalid history request')
+        if (wanted === null) return failure('zx-context/bad-request', 'invalid history request')
         try {
           const session = getSession?.(wanted.sessionId)
           if (session !== undefined && session !== null) {

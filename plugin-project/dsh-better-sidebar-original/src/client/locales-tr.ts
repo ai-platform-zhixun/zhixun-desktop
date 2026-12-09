@@ -659,7 +659,7 @@ export const tr: Record<string, string> = {
   contextDiagnostics: 'Bağlam tanılama',
   contextDiagnosticsTarget: 'Geçerli oturum',
   contextDiagnosticsFailed: '“{label}” için bağlam tanılaması açılamadı',
-  contextDiagnosticsUnavailable: 'dsh-context’in “Bağlam” sayfası kullanılamıyor (kurulu değil veya kayıtlı değil)',
+  contextDiagnosticsUnavailable: 'zx-context’in “Bağlam” sayfası kullanılamıyor (kurulu değil veya kayıtlı değil)',
   contextDiagnosticsNavigation: 'O görüşme bulunamadı',
   contextDiagnosticsTimeout: 'Açma zaman aşımına uğradı — yeniden deneyin',
   contextDiagnosticsOpenFailed: 'Sayfa açılamadı',

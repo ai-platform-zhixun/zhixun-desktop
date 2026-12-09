@@ -265,7 +265,7 @@ describe('the frame-wide alert', () => {
     })
     const { container, unmount } = renderRoot(createElement(ContextDiagnosticsAlert, { controller: fake.controller }))
     expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1)
-    expect(container.textContent).toContain('dsh-context 的「上下文」页面不可用')
+    expect(container.textContent).toContain('zx-context 的「上下文」页面不可用')
     unmount()
   })
 

@@ -660,7 +660,7 @@ export const ar: Record<string, string> = {
   contextDiagnostics: 'تشخيص السياق',
   contextDiagnosticsTarget: 'الجلسة الحالية',
   contextDiagnosticsFailed: 'تعذّر فتح تشخيص السياق لـ «{label}»',
-  contextDiagnosticsUnavailable: 'صفحة «السياق» في dsh-context غير متاحة (غير مثبّتة أو غير مسجّلة)',
+  contextDiagnosticsUnavailable: 'صفحة «السياق» في zx-context غير متاحة (غير مثبّتة أو غير مسجّلة)',
   contextDiagnosticsNavigation: 'تعذّر تحديد موقع هذه المحادثة',
   contextDiagnosticsTimeout: 'انتهت مهلة الفتح — أعد المحاولة',
   contextDiagnosticsOpenFailed: 'تعذّر فتح الصفحة',

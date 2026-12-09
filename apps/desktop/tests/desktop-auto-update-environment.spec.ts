@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { parseDesktopPackageInvocation } from '../scripts/package-target.ts'
+import { resolveDesktopPilotPackage } from '../scripts/desktop-pilot.mjs'
 import {
   desktopBuildRecordFilename,
   desktopWebsiteInstallerUrl,
@@ -7,11 +9,26 @@ import {
   resolveDesktopAutoUpdateEnvironment,
   resolveDesktopAutoUpdateTarget,
   resolveDesktopUploadConfig,
+  resolveEnterpriseDesktopUpdateFeed,
 } from '../scripts/desktop-auto-update-environment.mjs'
 
 const RELEASE_ID = '0123456789abcdef0123456789abcdef'
 
 describe('desktop auto-update environment', () => {
+  it('keeps the existing Windows enterprise identity and requires signed packaging for the update release', () => {
+    expect(parseDesktopPackageInvocation(['win-x64', '--enterprise-update'], 'win32', 'x64')).toMatchObject({ enterpriseUpdate: true, unsigned: false })
+    expect(() => parseDesktopPackageInvocation(['win-x64', '--enterprise-update', '--unsigned'], 'win32', 'x64')).toThrow(/signed Windows/u)
+    expect(resolveDesktopPilotPackage({ DSH_DESKTOP_PILOT: '1', DSH_DESKTOP_ENTERPRISE_UPDATE: '1' }, 'win32', false)?.appId)
+      .toBe(resolveDesktopPilotPackage({ DSH_DESKTOP_PILOT: '1' }, 'win32', true)?.appId)
+  })
+  it('uses the independent HTTPS enterprise feed only for its Windows target', () => {
+    const environment = { DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN: 'https://zhixun.example.com' }
+    expect(resolveEnterpriseDesktopUpdateFeed(environment, 'win32', 'x64')).toEqual({
+      channel: 'nightly', origin: 'https://zhixun.example.com', publicUrl: 'https://zhixun.example.com/desktop-updates/win-x64/',
+    })
+    expect(() => resolveEnterpriseDesktopUpdateFeed(environment, 'darwin', 'x64')).toThrow(/Windows x64/u)
+    expect(() => resolveEnterpriseDesktopUpdateFeed({ DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN: 'http://zhixun.example.com' }, 'win32', 'x64')).toThrow(/HTTPS/u)
+  })
   it.each([undefined, 'test'])('requires a release ID for deployment %s', (deployment) => {
     const environment = { DSH_DESKTOP_AUTO_UPDATE_ENV: deployment, DOWNLOAD_TEST_ORIGIN: 'https://updates.example.com',
       DOWNLOAD_TEST_COS_BUCKET: 'test-bucket' }

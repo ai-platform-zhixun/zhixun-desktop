@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>dShell 组件示例</title>
+  <link rel="stylesheet" href="./dshell.css" />
+  <link rel="stylesheet" href="./dashboard.css" />
+</head>
+<body>
+  <main class="dshell dshell-page">
+    <header class="dshell-pageHeader">
+      <h1 class="dshell-title">dShell 组件示例</h1>
+      <p class="dshell-sub">同一套风格可用于总览、任务明细和表单。</p>
+      <div class="dshell-badges">
+        <span class="dshell-badge dshell-badgeDone">已通过</span>
+        <span class="dshell-badge dshell-badgeWait">待复核</span>
+        <span class="dshell-badge">未提交</span>
+      </div>
+    </header>
+    <section class="dshell-grid" aria-label="概览指标">
+      <div class="dshell-stat"><div class="dshell-statLabel">待处理</div><div class="dshell-statValue">7</div><div class="dshell-statDelta">较昨日少 3 项</div></div>
+      <div class="dshell-stat"><div class="dshell-statLabel">已完成</div><div class="dshell-statValue">24</div></div>
+      <div class="dshell-stat"><div class="dshell-statLabel">完成率</div><div class="dshell-statValue">77%</div></div>
+    </section>
+    <div class="dshell-panels">
+      <section class="dshell-card">
+        <h2 class="dshell-panelTitle">进度与状态</h2>
+        <div class="dshell-progressLabel"><span>阶段完成率</span><strong>77%</strong></div>
+        <div class="dshell-progress" role="progressbar" aria-label="完成率" aria-valuenow="77" aria-valuemin="0" aria-valuemax="100">
+          <div class="dshell-progressBar" style="width:77%"></div>
+        </div>
+        <div class="dshell-divider" aria-hidden="true"></div>
+        <div class="dshell-badges">
+          <span class="dshell-dot dshell-dotDone" aria-hidden="true"></span><span>已通过</span>
+          <span class="dshell-dot dshell-dotWait" aria-hidden="true"></span><span>待复核</span>
+          <span class="dshell-dot" aria-hidden="true"></span><span>未提交</span>
+        </div>
+      </section>
+      <section class="dshell-card">
+        <h2 class="dshell-panelTitle">关键事项</h2>
+        <div class="dshell-list">
+          <div class="dshell-listItem"><span class="dshell-listItemTitle">交付说明复核</span><span class="dshell-badge dshell-badgeWait">待复核</span></div>
+          <div class="dshell-listItem"><span class="dshell-listItemTitle">风险事项汇总</span><span class="dshell-listItemMeta">今日更新</span></div>
+        </div>
+        <div class="dshell-kv">
+          <div class="dshell-kvRow"><span class="dshell-kvKey">负责团队</span><span class="dshell-kvValue">运营组</span></div>
+        </div>
+      </section>
+      <section class="dshell-card dshell-panelWide">
+        <h2 class="dshell-panelTitle">标签栏、表格与输入控件</h2>
+        <div class="dshell-tabs" aria-label="标签样式示例"><span class="dshell-tab dshell-tabOn">总览</span><span class="dshell-tab">历史</span></div>
+        <div class="dshell-tableScroll" role="region" aria-label="例表" tabindex="0">
+          <table class="dshell-table"><thead><tr><th scope="col">事项目录</th><th scope="col">更新时间</th><th scope="col">状态</th></tr></thead>
+            <tbody><tr><td>周度进展</td><td>今天</td><td><span class="dshell-badge dshell-badgeDone">已记录</span></td></tr></tbody>
+          </table>
+        </div>
+        <label for="sample-title">标题</label><input id="sample-title" class="dshell-input" value="周度进展" />
+        <label for="sample-note">备注</label><textarea id="sample-note" class="dshell-textarea" rows="2">下一步确认交付日期。</textarea>
+        <div class="dshell-actions">
+          <span class="dshell-btn">主要操作</span>
+          <span class="dshell-btn dshell-btnGhost">次要操作</span>
+          <span class="dshell-btn dshell-btnDanger">危险操作</span>
+        </div>
+        <p class="dshell-muted">组件外观示例。带交互的页面见 React 实例。</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
+

@@ -120,7 +120,7 @@ async function measureContextHistory(page, cdp) {
   const loadDeadline = performance.now() + 180_000
   while (performance.now() < loadDeadline) {
     const historyRequests = await page.evaluate(() =>
-      performance.getEntriesByType('resource').filter(entry => entry.name.includes('dsh-context/history')).length)
+      performance.getEntriesByType('resource').filter(entry => entry.name.includes('zx-context/history')).length)
     if (historyRequests === lastRequests) stable++
     else {
       lastRequests = historyRequests
@@ -154,7 +154,7 @@ async function measureContextHistory(page, cdp) {
     barsAttr: Number(document.querySelector('.lc-chart')?.getAttribute('data-lc-bars') ?? '0'),
     longTasks: window.__benchLongTasks ?? [],
     historyRequests: performance.getEntriesByType('resource')
-      .filter(entry => entry.name.includes('dsh-context/history'))
+      .filter(entry => entry.name.includes('zx-context/history'))
       .map(entry => ({ ms: entry.duration, bytes: entry.transferSize })),
   }))
   return {

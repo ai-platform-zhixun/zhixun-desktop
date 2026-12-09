@@ -1,0 +1,6 @@
+[
+  { "category": "应用研发", "value": 30, "label": "核心平台", "detail": "30 项" },
+  { "category": "应用研发", "value": 12, "label": "移动应用", "detail": "12 项" },
+  { "category": "数据治理", "value": 27, "label": "质量规则", "detail": "27 项" },
+  { "category": "运营支持", "value": 18, "label": "自动化流程", "detail": "18 项" }
+]

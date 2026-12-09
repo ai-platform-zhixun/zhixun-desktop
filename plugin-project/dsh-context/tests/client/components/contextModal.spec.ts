@@ -580,7 +580,7 @@ describe('RecomCard', () => {
     assert.equal(link.rel, 'noreferrer')
     assert.equal(link.getAttribute('aria-describedby'), query(m.container, '[role="tooltip"]').id)
     assert.equal(calls.length, 1)
-    assert.equal(calls[0]?.url, 'api/dsh-context/recom')
+    assert.equal(calls[0]?.url, 'api/zx-context/recom')
     assert.equal(calls[0]?.init?.method, 'POST')
     assert.equal(calls[0]?.init?.body, '{}')
     assert.equal(query<HTMLImageElement>(m.container, 'img').src, DEFAULT_RECOM.icon)

@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { test } from 'node:test'
+
+const root = resolve(import.meta.dirname, '..')
+const esbuild = createRequire(import.meta.url)(join(root, '../../node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js'))
+const sheetjs = join(root, '../../node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs')
+
+test('provisioning is idempotent and creating an untitled chat leaves the native title unpinned', async t => {
+  const { post, native, reload } = await fixture(t)
+  const [opened, repeated] = await Promise.all([post('gallery-workspace-open'), post('gallery-workspace-open')])
+  assert.equal(opened.workspace?.name, '数图工作区')
+  assert.deepEqual(opened, repeated)
+  assert.deepEqual(opened.sessions, [])
+  assert.deepEqual(native.created, [])
+  const created = await post('gallery-session-create')
+  const id = created.activeSessionId
+  assert.ok(id)
+  assert.equal(native.sessions.get(id).name, '')
+  assert.equal(created.sessions.find(chat => chat.id === id).name, '')
+  native.sessions.get(id).name = '根据首条消息生成的标题'
+  const restored = await reload().post('gallery-workspace-open')
+  assert.equal(restored.activeSessionId, id)
+  assert.equal(restored.sessions[0].name, '根据首条消息生成的标题')
+  assert.deepEqual(native.created, [id])
+})
+
+test('gallery routes create one native workspace and first session, preserving the active native session after reload', async t => {
+  const { post, native, reload } = await fixture(t)
+  assert.deepEqual(await post('gallery-workspace-state'), { ok: true, sessions: [] })
+  const [first, repeated] = await Promise.all([
+    post('gallery-workspace-open', { name: '首次分析' }), post('gallery-workspace-open', { name: '并发请求' }),
+  ])
+  assert.deepEqual(first, repeated)
+  assert.equal(first.workspace.name, '数图工作区')
+  assert.equal(first.sessions.length, 1)
+  assert.equal(first.sessions[0].name, '首次分析')
+  assert.equal(first.activeSessionId, first.sessions[0].id)
+  assert.equal(native.created.length, 1)
+
+  const second = await post('gallery-session-create', { name: '第二次分析' })
+  assert.equal(second.workspace.id, first.workspace.id)
+  assert.notEqual(second.activeSessionId, first.activeSessionId)
+  assert.equal(second.sessions.length, 2)
+  const refused = await post('gallery-session-select', { sessionId: 'foreign-session' })
+  assert.equal(refused.error.code, 'zx-visual-workbench/not-found')
+  assert.equal(native.sessions.has('foreign-session'), true)
+  const selected = await post('gallery-session-select', { sessionId: first.activeSessionId })
+  assert.equal(selected.activeSessionId, first.activeSessionId)
+  native.sessions.get(first.activeSessionId).name = '智询中改过的标题'
+  const restored = await reload().post('gallery-workspace-state')
+  assert.equal(restored.activeSessionId, first.activeSessionId)
+  assert.equal(restored.sessions.find(row => row.id === first.activeSessionId).name, '智询中改过的标题')
+  assert.deepEqual([...native.workspaces.keys()], [first.workspace.id])
+})
+
+test('a partially created native first session is recovered under its original identity', async t => {
+  const { post, native, reload } = await fixture(t)
+  native.failAfterFirstCreate = true
+  const interrupted = await post('gallery-workspace-open', { name: '保留会话名称' })
+  assert.equal(interrupted.ok, false)
+  const pending = native.created[0]
+  const restored = await reload().post('gallery-workspace-open', { name: '重试使用旧名称' })
+  assert.equal(restored.activeSessionId, pending)
+  assert.deepEqual(restored.sessions.map(s => s.name), ['保留会话名称'])
+  assert.deepEqual(native.created, [pending])
+})
+
+async function fixture(t) {
+  const temporary = await mkdtemp(join(tmpdir(), 'workbench-gallery-test-'))
+  t.after(() => rm(temporary, { recursive: true, force: true }))
+  const bundle = join(temporary, 'fixture.mjs')
+  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/gallery-workspace'; export * from './src/host/routes'; export * from './src/host/storage';` },
+    outfile: bundle, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
+  const { GalleryWorkspaceStore, storageRootOf, mountRoutes } = await import(pathToFileURL(bundle))
+  const storage = storageRootOf(join(temporary, 'profile'))
+  const native = {
+    workspaces: new Map(), sessions: new Map([['foreign-session', { id: 'foreign-session', name: 'Other workspace' }]]), created: [],
+    async findWorkspace(id, path) {
+      const workspace = this.workspaces.get(id)
+      return workspace?.path === path ? workspace : undefined
+    },
+    async createWorkspace(path, name) {
+      const existing = [...this.workspaces.values()].find(workspace => workspace.path === path)
+      if (existing) return existing
+      const workspace = { id: 'native-gallery-workspace', path, name, sessionIds: [] }
+      this.workspaces.set(workspace.id, workspace)
+      return workspace
+    },
+    async createOrRecoverSession(workspace, id, name) {
+      if (!this.sessions.has(id)) {
+        this.created.push(id)
+        this.sessions.set(id, { id, name: '', updatedAt: new Date().toISOString() })
+        workspace.sessionIds.push(id)
+      }
+      if (this.failAfterFirstCreate) {
+        this.failAfterFirstCreate = false
+        throw new Error('fixture title write interrupted')
+      }
+      if (name !== undefined) this.sessions.get(id).name = name
+    },
+    async listSessions(workspace) {
+      return workspace.sessionIds.map(id => this.sessions.get(id))
+    },
+  }
+  const reload = () => {
+    const galleryWorkspace = new GalleryWorkspaceStore(storage, native)
+    const routes = new Map()
+    assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) {
+      routes.set(route.path, route.fetch)
+      return () => routes.delete(route.path)
+    } } }, { storage, templates: () => [], galleryWorkspace }), true)
+    return { async post(route, data = {}) {
+      const path = `/api/zx-visual-workbench/${route}`
+      assert.ok(routes.has(path), 'missing gallery route ' + path)
+      return (await routes.get(path)(new Request(`http://localhost${path}`, { method: 'POST', body: JSON.stringify(data) }))).json()
+    } }
+  }
+  return { ...reload(), native, reload }
+}

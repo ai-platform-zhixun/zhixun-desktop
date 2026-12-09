@@ -67,21 +67,21 @@ function scopeWith(snapshot: { status: string; value: unknown; writable: boolean
 
 describe('client entry: identity and dictionaries', () => {
   test('name and inject declare the plugin identity; apply registers all locale dictionaries and dispose removes them', () => {
-    assert.equal(name, 'dsh-context')
+    assert.equal(name, 'zx-context')
     assert.deepEqual(inject, ['slots', 'locale'])
 
     const ctx = new TestClientCtx()
     applyTo(ctx)
-    const dicts = ctx.locale.namespaces.get('dsh-context')
+    const dicts = ctx.locale.namespaces.get('zx-context')
     assert.ok(dicts)
     for (const [locale, dict] of Object.entries(DICTS)) assert.equal(dicts[locale], dict)
-    assert.equal(ctx.locale.bind('dsh-context')('tab.context'), 'Context')
+    assert.equal(ctx.locale.bind('zx-context')('tab.context'), 'Context')
     ctx.dispose()
-    assert.equal(ctx.locale.namespaces.has('dsh-context'), false)
+    assert.equal(ctx.locale.namespaces.has('zx-context'), false)
 
     const zh = new TestClientCtx({ locale: 'zh' })
     applyTo(zh)
-    assert.equal(zh.locale.bind('dsh-context')('tab.context'), '上下文')
+    assert.equal(zh.locale.bind('zx-context')('tab.context'), '上下文')
     zh.dispose()
   })
 })
@@ -96,7 +96,7 @@ describe('client entry: conversation.view slot', () => {
     assert.equal(contextTab.registration.name, 'conversation.view')
     assert.equal(contextTab.registration.id, 'context')
     assert.equal(contextTab.registration.order, 20)
-    assert.equal(contextTab.registration.locale, 'dsh-context')
+    assert.equal(contextTab.registration.locale, 'zx-context')
     assert.equal(contextTab.registration.label?.(), 'Context')
     const contextEl = contextTab.component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
     assert.equal(typeof contextEl.type, 'function')
@@ -105,7 +105,7 @@ describe('client entry: conversation.view slot', () => {
     assert.equal(fleetTab.registration.name, 'conversation.view')
     assert.equal(fleetTab.registration.id, 'fleet')
     assert.equal(fleetTab.registration.order, 30)
-    assert.equal(fleetTab.registration.locale, 'dsh-context')
+    assert.equal(fleetTab.registration.locale, 'zx-context')
     assert.equal(fleetTab.registration.label?.(), 'Fleet')
     const fleetEl = fleetTab.component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
     assert.equal(typeof fleetEl.type, 'function')
@@ -130,7 +130,7 @@ describe('client entry: assistant-actions seat', () => {
     assert.equal(registration.name, 'conversation.chat.assistant-actions')
     assert.equal(registration.id, 'context-jump')
     assert.equal(registration.order, 20, 'right of the shipped feedback entry')
-    assert.equal(registration.locale, 'dsh-context')
+    assert.equal(registration.locale, 'zx-context')
 
     assert.equal(typeof component, 'function')
     assert.equal(typeof component({ messageId: 'm1' }), 'object')
@@ -146,9 +146,9 @@ describe('client entry: Session panel section', () => {
     assert.equal(entries.length, 1)
     const { registration, component } = entries[0]
     assert.equal(registration.name, 'conversation.session.panel.section')
-    assert.equal(registration.id, 'dsh-context')
+    assert.equal(registration.id, 'zx-context')
     assert.equal(registration.order, 10, 'directly below the built-in Environment section')
-    assert.equal(registration.locale, 'dsh-context')
+    assert.equal(registration.locale, 'zx-context')
     assert.equal(registration.label?.(), 'Context')
     const el = component({ sessionId: 's1', useProjection: () => undefined }) as ReactElement
     assert.equal(typeof el.type, 'function')
@@ -247,7 +247,7 @@ describe('client entry: conversation.input.overlay slot', () => {
     assert.equal(registration.name, 'conversation.input.overlay')
     assert.equal(registration.id, 'context-modal')
     assert.equal(registration.order, 10)
-    assert.equal(registration.locale, 'dsh-context')
+    assert.equal(registration.locale, 'zx-context')
 
     const face = registration.inject?.('sess-1') as { hooks: { contextModal: ModalStore } }
     assert.equal(face.hooks.contextModal, modalStoreOf('sess-1'))
@@ -341,8 +341,8 @@ describe('client entry: configForms inject', () => {
       inject?: () => unknown
     }
     assert.equal(registration.name, 'plugins.bundle.config')
-    assert.equal(registration.key, 'dsh-context')
-    assert.equal(registration.locale, 'dsh-context')
+    assert.equal(registration.key, 'zx-context')
+    assert.equal(registration.locale, 'zx-context')
     const face = registration.inject?.() as {
       hooks: { contextSettings: { getSnapshot(): SettingsState } }
       set: (field: SettingsField, value: string) => void
@@ -436,10 +436,12 @@ describe('client entry: placement gating', () => {
 
   test("the persisted 'insightsEntry: hide' withdraws both Insights surfaces, and live flips mount and withdraw them", () => {
     const scope = scopeWith({ status: 'ready', value: { insightsEntry: 'hide' }, writable: true })
-    const ctx = new TestClientCtx({ services: { configForms: formsServing(scope) } })
+    const ctx = new TestClientCtx({ locale: 'zh', services: { configForms: formsServing(scope) } })
     applyTo(ctx)
     assert.equal(ctx.slots.of('main').length, 0, 'the hidden Insights entry seats no main panel')
     assert.equal(ctx.slots.of('sidebar.panellist').length, 0, 'nor its panel-list row')
+    assert.deepEqual(ctx.slots.of('settings.section').map(e => e.registration.id), ['zx-context'])
+    assert.equal(ctx.slots.of('settings.section')[0]?.registration.label?.(), '上下文洞察')
 
     scope.emit({ status: 'ready', value: { insightsEntry: 'show' }, writable: true })
     assert.equal(ctx.slots.of('main').length, 1, 'showing mounts the main panel')
@@ -449,6 +451,7 @@ describe('client entry: placement gating', () => {
     assert.equal(ctx.slots.of('main').length, 0, 'hiding again withdraws both')
     assert.equal(ctx.slots.of('sidebar.panellist').length, 0)
     ctx.dispose()
+    assert.deepEqual(ctx.slots.of('settings.section'), [])
   })
 
   test("the persisted 'fleetTab: hide' withholds only the Fleet tab, and live flips seat and withdraw it", () => {

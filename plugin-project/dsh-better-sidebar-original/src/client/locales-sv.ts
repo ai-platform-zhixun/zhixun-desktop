@@ -642,7 +642,7 @@ export const sv: Record<string, string> = {
   contextDiagnostics: 'Kontextdiagnostik',
   contextDiagnosticsTarget: 'Aktuell session',
   contextDiagnosticsFailed: 'Kunde inte öppna kontextdiagnostik för ”{label}”',
-  contextDiagnosticsUnavailable: 'Sidan ”Kontext” i dsh-context är inte tillgänglig (inte installerad eller registrerad)',
+  contextDiagnosticsUnavailable: 'Sidan ”Kontext” i zx-context är inte tillgänglig (inte installerad eller registrerad)',
   contextDiagnosticsNavigation: 'Kunde inte hitta den konversationen',
   contextDiagnosticsTimeout: 'Öppningen tog för lång tid — försök igen',
   contextDiagnosticsOpenFailed: 'Sidan kunde inte öppnas',

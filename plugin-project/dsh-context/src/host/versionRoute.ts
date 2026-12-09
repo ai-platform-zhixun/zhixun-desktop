@@ -3,14 +3,14 @@ import type { CatalogService } from './catalog'
 import { isNewerRelease } from '../shared/version'
 import { failure, mountPostRoute, reply } from './postRoute'
 
-export const VERSION_ROUTE = '/api/dsh-context/version'
+export const VERSION_ROUTE = '/api/zx-context/version'
 
 export function watchVersionChannel(ctx: Context, catalog: CatalogService): void {
   mountPostRoute({
     ctx,
     deps: ['connection'],
     path: VERSION_ROUTE,
-    label: 'dsh-context: version route',
+    label: 'zx-context: version route',
     handler: () => async (): Promise<Response> => {
       try {
         const entry = await catalog.version()

@@ -54,6 +54,7 @@ try {
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-context') 'node' @('scripts/build.mjs', '--pack')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-skills-manager-original') 'pwsh' @('-NoProfile', '-File', 'scripts/pack-release.ps1')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'zx-mnemon') 'node' @('scripts/build.mjs')
+            Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-market-pro') 'node' @('scripts/build.mjs', '--pack')
             Invoke-WorkspaceCommand $root 'python' @('scripts/verify-offline-archives.py', '--desktop', '--layout')
         }
         'Package' {

@@ -35,7 +35,7 @@ export function owningGroupKey(
 export type SessionPendingInteractionStatus = 'approval' | 'plan-review' | 'question'
 type SessionStatuses = SessionStatusSnapshot
 
-function mainSessionId(list: SessionListState): SessionId | undefined {
+export function mainSessionId(list: SessionListState): SessionId | undefined {
   return Object.values(list.byId)
     .find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
 }
@@ -213,6 +213,21 @@ export function pinCurrentBlank(
   return [currentBlank, ...order.filter(id => id !== currentBlank)]
 }
 
+/** Apply the browser's selected order to an individual Workspace account. */
+export function orderWorkspaceSessions(
+  workspace: WorkspaceView,
+  list: SessionListState,
+  orderBy: SessionOrderBy,
+  savedOrder: readonly string[] | undefined,
+  rowState: Pick<SessionRowState, 'pinnedSessionIds' | 'archivedSessionIds'>,
+  currentBlank: SessionId | undefined,
+): SessionId[] {
+  const members = workspace.sessionIds
+  const order = orderBy === 'updated' ? orderByRecency(members, list.byId)
+    : reconcileManualOrder(members, savedOrder, list.byId, rowState)
+  return pinCurrentBlank(order, currentBlank !== undefined && members.includes(currentBlank) ? currentBlank : undefined)
+}
+
 /**
  * Archived-row visibility choice: the default hides archived rows, `show`
  * mixes them into their kept slots, and `only` restricts the view (and
@@ -283,7 +298,7 @@ function sectionMembers(
  * and the renderer localizes its display label. Unnamed history also yields an
  * empty title for localization and does not match a directory-name title search.
  */
-function sessionTitle(session: SessionSummary): string {
+export function sessionTitle(session: SessionSummary): string {
   return session.blank ? '' : (session.title?.trim() ?? '')
 }
 

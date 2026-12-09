@@ -579,7 +579,7 @@ describe('dsh-context overview route', () => {
     })
     for (const body of ['null', '42', '"text"']) {
       const reply = await call(harness, body)
-      assert.equal(reply.reply.error?.code, 'dsh-context/bad-request', body)
+      assert.equal(reply.reply.error?.code, 'zx-context/bad-request', body)
     }
     for (const pick of [7, { field: 'tools' }, { field: 'tools', name: '' }, { field: 'tools', name: 7 }]) {
       const reply = await call(harness, { part: 'page', pick })

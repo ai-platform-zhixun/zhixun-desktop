@@ -18,9 +18,25 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
 }
 
 try {
+  if ($FrameLibrary) {
+    $localeModule = Join-Path $PSScriptRoot 'installer-locales.mjs'
+    $stringsFile = Join-Path $scratch 'strings.nsh'
+    $renderStrings = @'
+import { writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+const { readInstallerLocales, renderInstallerStrings } = await import(pathToFileURL(process.argv[1]).href)
+writeFileSync(process.argv[2], renderInstallerStrings(readInstallerLocales()), 'utf8')
+'@
+    Invoke-Checked 'node' @('--input-type=module', '-e', $renderStrings, $localeModule, $stringsFile)
+  }
   $payload = Join-Path $scratch 'payload'
   New-Item -ItemType Directory -Path $payload | Out-Null
   [System.IO.File]::WriteAllText((Join-Path $payload 'asset.txt'), 'new asset')
+  $marketResource = 'resources/enterprise-market.json'
+  $oldMarket = '{"origin":"https://192.168.14.10:8443"}'
+  $newMarket = '{"origin":"https://192.168.14.11:8443"}'
+  [IO.Directory]::CreateDirectory((Join-Path $payload 'resources')) | Out-Null
+  [IO.File]::WriteAllText((Join-Path $payload $marketResource), $newMarket)
   $deepPayload = Join-Path $payload (('nested-' * 20) + '\asset-' + ('x' * 60) + '.txt')
   [IO.Directory]::CreateDirectory((Split-Path $deepPayload -Parent)) | Out-Null
   [IO.File]::WriteAllText($deepPayload, 'long path asset')
@@ -37,6 +53,8 @@ try {
       New-Item -ItemType Directory -Path $target | Out-Null
       [System.IO.File]::WriteAllText((Join-Path $target 'asset.txt'), 'old asset')
       [System.IO.File]::WriteAllText((Join-Path $target 'obsolete.txt'), 'old only')
+      [IO.Directory]::CreateDirectory((Join-Path $target 'resources')) | Out-Null
+      [IO.File]::WriteAllText((Join-Path $target $marketResource), $oldMarket)
       $oldDeep = Join-Path $target ([IO.Path]::GetRelativePath($payload, $deepPayload))
       [IO.Directory]::CreateDirectory((Split-Path $oldDeep -Parent)) | Out-Null
       [IO.File]::WriteAllText($oldDeep, 'old long path asset')
@@ -50,7 +68,7 @@ try {
     $caseArchive = if ($mode -eq 'broken') { $brokenArchive } else { $archive }
     $reportDir = Join-Path $caseRoot 'installer-logs'
     $compileArgs = @('/V2', "/DOUTPUT_FILE=$probe", "/DPAYLOAD_FILE=$caseArchive", "/DTARGET_DIR=$target", "/DDSH_SEVENZIP_PATH=$SevenZip")
-    if ($FrameLibrary) { $compileArgs += @("/DSOURCE_DLL=$FrameLibrary", "/DREPORT_DIR=$reportDir") }
+    if ($FrameLibrary) { $compileArgs += @("/DSOURCE_DLL=$FrameLibrary", "/DREPORT_DIR=$reportDir", "/DSTRINGS_FILE=$stringsFile") }
     if ($mode -eq 'missing-stage') { $compileArgs += '/DMISSING_STAGE' }
     if ($mode -in @('locked-stage', 'pilot-locked-stage')) { $compileArgs += '/DLOCKED_STAGE' }
     if ($pilot) { $compileArgs += "/DDCE_HARNESS_DEFAULT_INSTALL_DIR=$target" }
@@ -135,6 +153,10 @@ try {
     }
     if ($pilot -and [IO.File]::ReadAllText((Join-Path $target 'local-data/skills/marker.txt')) -ne 'personal skill') {
       throw "Directory smoke $mode did not retain skills across promotion or rollback"
+    }
+    $expectedMarket = if ($expectedExit -eq 0) { $newMarket } else { $oldMarket }
+    if ([IO.File]::ReadAllText((Join-Path $target $marketResource)) -ne $expectedMarket) {
+      throw "Directory smoke $mode did not retain the market configuration for its installed version"
     }
     if (@(Get-ChildItem -LiteralPath $caseRoot -Directory | Where-Object Name -notin @('Application', 'installer-logs')).Count -ne 0) {
       throw "Directory smoke $mode left transaction directories behind"

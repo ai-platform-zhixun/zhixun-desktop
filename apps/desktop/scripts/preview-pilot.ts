@@ -11,7 +11,7 @@ import koffi from 'koffi'
 import { desktopTargetBuildPaths, WINDOWS_PILOT_PREVIEW_TOOLS } from './desktop-build-paths.mjs'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
 import { desktopPilotDeliveryInstaller, desktopPilotInstallerHash, desktopPilotPreviewArchiver } from './pilot-delivery.ts'
-import { archivePreviewData } from './preview-pilot-data.ts'
+import { archivePreviewData, isolatedAcceptancePreviewRoot } from './preview-pilot-data.ts'
 import { assertDesktopPilotDrive } from '../src/desktop-pilot.ts'
 import { markLegacyPreviewHandled, migrateLegacyPreviewData } from './legacy-preview-data.ts'
 
@@ -90,9 +90,14 @@ async function launchPreview(): Promise<void> {
   const { unsignedArtifacts } = desktopTargetBuildPaths('win-x64')
   const { values } = parseArgs({ options: {
     installer: { type: 'string' },
+    'preview-root': { type: 'string' },
     menu: { type: 'boolean', default: false },
     'reset-preview-data': { type: 'boolean', default: false },
   } })
+  const acceptanceRoot = values['preview-root']
+  if (acceptanceRoot !== undefined && (values.menu || values['reset-preview-data'])) {
+    throw new Error('隔离验收预览目录不允许使用交互菜单或清空模式。')
+  }
   const mode = await chooseLaunchMode(values.menu, values['reset-preview-data'])
   if (mode === undefined) return
   const installer = values.installer
@@ -108,8 +113,10 @@ async function launchPreview(): Promise<void> {
   const hash = await desktopPilotInstallerHash(installer)
   console.log('Preview installer SHA256 ' + hash)
   const drive = await realpath(parse(installer).root)
-  const previewRoot = join(dirname(await realpath(installer)), 'preview')
-  await mkdir(previewRoot, { recursive: true })
+  const previewRoot = acceptanceRoot === undefined
+    ? join(dirname(await realpath(installer)), 'preview')
+    : await isolatedAcceptancePreviewRoot(acceptanceRoot, installer)
+  if (acceptanceRoot === undefined) await mkdir(previewRoot, { recursive: true })
   assertDesktopPilotDrive(await realpath(previewRoot))
   if (await windowsPreviewActive()) throw new Error('已有预览在运行，请退出后再启动。')
   const releaseLock = acquirePreviewLock(previewRoot)
@@ -137,7 +144,7 @@ async function launchPreview(): Promise<void> {
       const backup = await archivePreviewData(previewRoot)
       if (backup !== undefined) console.log('原预览数据已备份。' + backup)
       await markLegacyPreviewHandled(previewRoot)
-    } else if (process.env.APPDATA && isAbsolute(process.env.APPDATA)) {
+    } else if (acceptanceRoot === undefined && process.env.APPDATA && isAbsolute(process.env.APPDATA)) {
       const legacyRoot = await realpath(process.env.APPDATA)
       const releaseLegacyLock = acquirePreviewLock(legacyRoot)
       try {
@@ -162,6 +169,7 @@ async function launchPreview(): Promise<void> {
     if (debugPort && /^\d{1,5}$/u.test(debugPort) && Number(debugPort) > 0 && Number(debugPort) <= 65535) {
       args.push('--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + debugPort)
     }
+    if (acceptanceRoot !== undefined && await windowsPreviewActive()) throw new Error('已有预览在运行，请退出后再启动。')
     const child = spawn(executable, args, { cwd: staging, stdio: 'inherit', env })
     console.log('DCE installer preview started with Electron PID ' + String(child.pid) + '.')
     const [status] = await once(child, 'exit') as [number | null, NodeJS.Signals | null]

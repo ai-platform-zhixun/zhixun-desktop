@@ -5,7 +5,7 @@ import { mountPostRoute, reply } from './postRoute'
 import { asRecord } from './record'
 import { NODE_FILE_IO, storagePathOf, type FileIo } from './storage'
 
-export const RECOM_ROUTE = '/api/dsh-context/recom'
+export const RECOM_ROUTE = '/api/zx-context/recom'
 
 export const RECOM_TTL_MS = 60 * 60 * 1000
 
@@ -157,7 +157,7 @@ export function watchRecomChannel(ctx: Context, options: RecomChannelOptions = {
     ctx,
     deps: ['connection'],
     path: RECOM_ROUTE,
-    label: 'dsh-context: recom route',
+    label: 'zx-context: recom route',
     handler: () => async (): Promise<Response> => {
       if (slot !== null && now() - slot.at < (slot.read.degraded ? RECOM_FAILURE_BACKOFF_MS : ttlMs)) {
         return reply({ ok: true, value: slot.read.recoms, degraded: slot.read.degraded })

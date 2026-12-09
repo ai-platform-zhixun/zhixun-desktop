@@ -1,0 +1,123 @@
+/**
+ * Client API: typed calls to the host persistence routes over plain fetch.
+ */
+
+import type { ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
+import type { TemplateScope } from '../shared/editing'
+import { readWorkbenchReceipt, type WorkbenchReceipt } from './sessionNavigation'
+
+const PREFIX = 'api/zx-visual-workbench'
+
+type Envelope<T> = ({ ok: true } & T) | { ok: false; error: { code: string; message: string } }
+
+async function call<T>(name: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Envelope<T>> {
+  try {
+    const response = await fetch(`${PREFIX}/${name}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+    return await response.json() as Envelope<T>
+  } catch (error) {
+    return { ok: false, error: { code: 'network', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export class ApiError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+export interface TemplateMeta {
+  id: string
+  name: string
+  description: string
+  kind?: TemplateScope
+}
+
+interface SavedWorkbench {
+  doc: WorkbenchDoc
+  receipt: WorkbenchReceipt
+}
+
+export interface GalleryWorkspaceState {
+  workspace?: { id: string; name: string }
+  sessions: { id: string; name: string; updatedAt?: string }[]
+  activeSessionId?: string
+}
+
+function unwrap<T>(envelope: Envelope<T>): T {
+  if (!envelope.ok) throw new ApiError(envelope.error.code, envelope.error.message)
+  return envelope
+}
+
+export const api = {
+  async galleryWorkspace(signal?: AbortSignal): Promise<GalleryWorkspaceState> {
+    return unwrap(await call<GalleryWorkspaceState>('gallery-workspace-state', {}, signal))
+  },
+  async openGalleryWorkspace(signal: AbortSignal, legacyName?: string): Promise<GalleryWorkspaceState> {
+    return unwrap(await call<GalleryWorkspaceState>('gallery-workspace-open', { name: legacyName }, signal))
+  },
+  async importData(file: File): Promise<{ rows: Record<string, unknown>[]; fields: string[] }> {
+    if (file.size > 4 * 1024 * 1024) throw new ApiError('table-size', '数据文件超过 4 MiB 上限。')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    let binary = ''
+    for (let offset = 0; offset < bytes.length; offset += 16384) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384))
+    }
+    return unwrap(await call<{ rows: Record<string, unknown>[]; fields: string[] }>('project-data-import', {
+      name: file.name, contents: btoa(binary),
+    }))
+  },
+  async listProjects(): Promise<ProjectMeta[]> {
+    return unwrap<{ projects: ProjectMeta[] }>(await call('projects-list', {})).projects
+  },
+  async getProject(id: string): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('project-get', { id })).doc
+  },
+  async saveProject(doc: WorkbenchDoc, label: string): Promise<ProjectMeta> {
+    return unwrap<{ meta: ProjectMeta }>(await call('project-save', { doc, label })).meta
+  },
+  async deleteProject(id: string): Promise<void> {
+    unwrap(await call('project-delete', { id }))
+  },
+  async duplicateProject(id: string, newId: string, name: string): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('project-duplicate', { id, newId, name })).doc
+  },
+  async listRevisions(id: string): Promise<ProjectRevision[]> {
+    return unwrap<{ revisions: ProjectRevision[] }>(await call('revisions-list', { id })).revisions
+  },
+  async restoreRevision(id: string, revisionId: string): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('revisions-restore', { id, revisionId })).doc
+  },
+  async publish(id: string, version: string): Promise<void> {
+    unwrap(await call('publish-create', { id, version }))
+  },
+  async listPublished(id: string): Promise<{ version: string; doc: WorkbenchDoc }[]> {
+    return unwrap<{ published: { version: string; doc: WorkbenchDoc }[] }>(await call('publish-list', { id })).published
+  },
+  async listTemplates(): Promise<TemplateMeta[]> {
+    return unwrap<{ templates: TemplateMeta[] }>(await call('templates-list', {})).templates
+  },
+  async saveTemplate(doc: WorkbenchDoc, name: string, kind: TemplateScope): Promise<TemplateMeta> {
+    return unwrap<{ template: TemplateMeta }>(await call('template-save', { doc, name, kind })).template
+  },
+  async seedTemplate(id: string): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('templates-seed', { id })).doc
+  },
+  async saveSessionWorkbench(doc: WorkbenchDoc, { sessionId, artifactId, revisionId }: WorkbenchReceipt, fork = false): Promise<SavedWorkbench> {
+    return unwrap(await call<SavedWorkbench>(fork ? 'session-artifact-fork' : 'session-artifact-save', { doc, sessionId, artifactId, revisionId }))
+  },
+  async listSessionWorkbenches(sessionId: string, signal?: AbortSignal): Promise<WorkbenchReceipt[]> {
+    const { artifacts } = unwrap(await call<{ artifacts: unknown }>('session-artifacts-list', { sessionId }, signal))
+    if (!Array.isArray(artifacts)) throw new ApiError('response', 'Invalid session workbench list')
+    return artifacts.map(value => readWorkbenchReceipt(value, sessionId))
+      .filter((receipt): receipt is WorkbenchReceipt => receipt !== undefined)
+  },
+  async exportProject(id: string): Promise<Record<string, string>> {
+    return unwrap<{ files: Record<string, string> }>(await call('export-project', { id })).files
+  },
+}

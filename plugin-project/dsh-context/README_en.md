@@ -25,7 +25,7 @@
 
 ### Build an offline archive for Zhixun Windows
 
-With Node.js 24 and the dependencies from `pnpm-lock.yaml` available locally, run `npm run pack:offline` from this repository. It compiles the Host and Web client from `src/` into `dist/` and writes `release/dsh-context-0.90.1-zx.3.tgz`. The package manifest preserves the version `0.90.1+zx.3`.
+With Node.js 24 and the locked dependencies available locally, run `npm run pack:offline` from this directory. It compiles the Host and Web client into `dist/` and writes the versioned archive to `release/`. The [Windows preinstalled plugin manifest](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) lists the archive used by Zhixun Desktop.
 
 The Zhixun desktop build uses local Harness session data for Context Insights and the `/context` command. It contributes no agent tools. It uses local token usage and disables upstream update checks, remote model prices, official balance checks, and sponsored content. The Harness profile holds session data and the plugin's derived context records. See [Compatibility](docs/compatibility.md) for supported releases and limits.
 

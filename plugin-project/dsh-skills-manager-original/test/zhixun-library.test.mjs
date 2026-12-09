@@ -113,9 +113,10 @@ test('the desktop catalog uses its own library and protects distributed skills',
   const ctx = new Context()
   const routes = new Map()
   const providers = []
+  let invalidated = 0
   ctx.provide('connection', { fetch: { register(route) { routes.set(route.path, route); return () => {} } } })
   ctx.provide('skills', { registerProvider(create) {
-    providers.push(create({ invalidate() {}, signal: new AbortController().signal }))
+    providers.push(create({ invalidate() { invalidated++ }, signal: new AbortController().signal }))
     return () => {}
   } })
   const tools = new Map()
@@ -147,6 +148,12 @@ test('the desktop catalog uses its own library and protects distributed skills',
     assert.deepEqual(first.roots.map(root => root.key), ['zhixun-general', 'zhixun-personal'])
     assert.equal(first.roots[0].path, join(storage, 'general'))
     assert.equal(first.roots[1].path, join(storage, 'personal'))
+    const personalLibrary = ctx.reflect.get('zhixunPersonalSkillLibrary')
+    assert.equal(personalLibrary.directory, first.roots[1].path)
+    await personalLibrary.ready()
+    const previousInvalidations = invalidated
+    personalLibrary.refresh()
+    assert.ok(invalidated > previousInvalidations)
     const newSkills = {
       'data-summary-charts': ['chart', '数据汇总与图表'],
       'executive-brief': ['report', '执行摘要与汇报'],

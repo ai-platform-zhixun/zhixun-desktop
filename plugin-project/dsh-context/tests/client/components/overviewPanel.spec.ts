@@ -783,7 +783,7 @@ describe('OverviewPanel', () => {
     await m.unmount()
   })
 
-  test('a card click opens the session and the header omits plugin settings', async () => {
+  test('a card click opens the session and the header offers plugin settings', async () => {
     stubRoutes()
     const opened: string[] = []
     const ctx = new TestClientCtx({
@@ -798,7 +798,7 @@ describe('OverviewPanel', () => {
 
     const head = query(m.container, '.lc-ov-pagehead')
     assert.equal(head.children[0].className, 'lc-ov-pagetitle')
-    assert.equal(head.querySelector('.lc-ov-settings'), null)
+    assert.equal(text(query(head, '.lc-ov-settings')), 'Plugin settings')
     await m.unmount()
   })
 
@@ -858,7 +858,8 @@ describe('OverviewPanel', () => {
   test('the zh locale translates the token-only overview and a bare locale still renders', async () => {
     stubRoutes()
     const ctx = new TestClientCtx({ locale: 'zh', services: { sessions: {} } })
-    const Panel = makeOverviewPanel(asClientCtx(ctx), makeKit('zh'), settingsWith())
+    const { settings, sets } = writableSettings()
+    const Panel = makeOverviewPanel(asClientCtx(ctx), makeKit('zh'), settings)
     const m = await mount(h(Panel, propsOf()))
     await flush()
     await settle(5)
@@ -867,9 +868,24 @@ describe('OverviewPanel', () => {
     assert.ok(text(m.container).includes('仅显示已归档'), 'the coverage options ride the zh dictionary too')
     assert.ok(text(m.container).includes('Token 统计'), 'the aggregate stats row rides the zh dictionary too')
     assert.ok(text(m.container).includes('系统提示词'), 'the Context tab\'s composition categories render in zh')
-    assert.ok(!text(m.container).includes('插件设置'))
     assert.ok(!text(m.container).includes('费用'))
     assert.equal(queryAll(m.container, '.lc-ov-kpi').length, 5)
+    const trigger = query(m.container, '.lc-ov-settings[aria-haspopup="dialog"]')
+    assert.equal(text(trigger), '插件设置')
+    await click(trigger)
+    const dialog = query(document.body, '[role="dialog"][aria-label="插件设置"]')
+    assert.ok(text(dialog).includes('zx-context'))
+    assert.ok(text(dialog).includes('基本设置'))
+    assert.ok(!text(dialog).includes('系统提示词'))
+    const range = queryAll(dialog, '.lc-settings-row').find(row => text(row).includes('默认时间范围'))
+    assert.ok(range)
+    await click(query(range, 'button'))
+    const week = queryAll(document.body, '[role="menuitem"]').find(item => text(item) === makeKit('zh').t('ov.range.7d'))
+    assert.ok(week)
+    await click(week)
+    assert.deepEqual(sets, [{ field: 'defaultOverviewRange', value: '7d' }])
+    await click(query(dialog, 'button[aria-label="关闭"]'))
+    assert.equal(document.body.querySelector('[role="dialog"][aria-label="插件设置"]'), null)
     await m.unmount()
 
     const bare = {

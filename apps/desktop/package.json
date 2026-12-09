@@ -40,6 +40,7 @@
     "package:win:x64": "tsx scripts/package-target.ts win-x64",
     "package:win:x64:unsigned": "tsx scripts/package-target.ts win-x64 --unsigned",
     "package:win:x64:pilot": "tsx scripts/package-target.ts win-x64 --pilot",
+    "package:win:x64:enterprise-update": "tsx scripts/package-target.ts win-x64 --enterprise-update",
     "package:win:x64:dir": "tsx scripts/package-target.ts win-x64 --dir",
     "upload:mac:arm64": "tsx scripts/upload-target.ts mac-arm64",
     "upload:mac:x64": "tsx scripts/upload-target.ts mac-x64",

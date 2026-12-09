@@ -75,6 +75,8 @@ import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 import { configureDesktopPilot } from './desktop-pilot.ts'
+import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
+import { prepareDesktopMarket } from './enterprise-market/startup.ts'
 
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -448,6 +450,23 @@ async function main(): Promise<void> {
     ? developmentPrimaryRuntime()
     : join(process.resourcesPath, 'runtime', 'primary-runtime')
   const activeProject = paths.profile
+  const { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await prepareDesktopMarket({
+    resources: process.resourcesPath,
+    deploymentDigest: typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
+      ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined,
+    directory: join(app.getPath('userData'), 'enterprise-market'),
+    environment: process.env,
+    onError: error => { console.warn('enterprise market configuration unavailable', error) },
+  })
+  enterpriseMarket?.setVersions({ clientVersion: app.getVersion(),
+    runtimeVersion: app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion() })
+  let marketPoll: NodeJS.Timeout | undefined
+  const stopMarketPolicy = (): void => {
+    clearInterval(marketPoll)
+    powerMonitor.off('resume', refreshMarketAfterResume)
+    enterpriseMarket?.dispose()
+  }
+  const refreshMarketAfterResume = (): void => pollMarketPolicy()
   const manager = new DesktopProjectManager(paths, resources)
   // Dock and Finder launches inherit only launchd's environment; every Host shares one login-shell read.
   const loginShellRead = new AbortController()
@@ -596,11 +615,18 @@ async function main(): Promise<void> {
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
     const hostInspectPort = developmentHostInspectPort(development)
+    const environment = Object.fromEntries(Object.entries(hostEnvironment)
+      .filter(([name]) => !name.toUpperCase().startsWith('ZHIXUN_MARKET_')))
+    // Empty inherited values still reserve market settings in the Host's layered dotenv loader.
+    const inheritedMarket = Object.fromEntries(Object.entries(marketEnvironment).map(([name, value]) => [name, value ?? '']))
     const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject,
       hostInspectPort, {
-        ...hostEnvironment,
+        ...environment,
+        ...inheritedMarket,
         DSH_CLIENT_VERSION: desktopClientVersion(),
         DSH_DESKTOP_PROFILE_OVERLAY: desktopPilot ? join(process.resourcesPath, 'desktop-pilot.patch.yml') : undefined,
+        ZHIXUN_MARKET_POLICY_FILE: enterpriseMarket?.policyFile ?? '',
+        ZHIXUN_MARKET_RUNTIME_SESSION: enterpriseMarket?.runtimeSessionId ?? '',
       }, onFailure,
       primaryRuntime,
       resources, (next) => { platformView.setSession(next) }, (record) => {
@@ -662,10 +688,10 @@ async function main(): Promise<void> {
           }).catch(() => undefined)
         }, (enabled) => { analyticsEnabled = enabled })
       },
-      stop: async () => {
+      stop: async (terminateMarketJob?: boolean) => {
         analyticsEnabled = false
         stopAccount?.()
-        try { await host.stop(requireCleanStop) }
+        try { await host.stop(requireCleanStop, terminateMarketJob) }
         catch (error) {
           if (!requireCleanStop || !(error instanceof DesktopHostUncleanExitError)) throw error
           // Backend cleanup succeeded; installation still rejects the unsuccessful task teardown.
@@ -676,11 +702,42 @@ async function main(): Promise<void> {
       inspectQuit: () => host.inspectQuit(),
       resolveDragResource: (address: string, signal?: AbortSignal) => host.resolveDragResource(address, signal),
       revealEmployeeKey: () => host.revealEmployeeKey(),
+      applyMarketPolicy: (mode: 'hot' | 'restarted' | 'lease-expired') => host.applyMarketPolicy(mode),
     }
   }, (state) => {
     if (state.phase === 'error') reportFatal(state.failure, 'host')
     else if (!shuttingDown) backendReady = state.phase === 'ready'
   })
+
+  const restartMarketHost = async (terminateMarketJob = false): Promise<void> => {
+    if (quitting || shuttingDown || updateState.phase === 'installing' || backend.host === undefined) {
+      throw new Error('enterprise market: Host replacement is unavailable')
+    }
+    const replacement = (async () => {
+      await backend.stop(terminateMarketJob)
+      if (quitting || shuttingDown) throw new Error('enterprise market: Desktop is closing')
+      await backend.start(prepareHostEnvironment)
+      navigation = undefined
+      void navigateMain(applicationUrl).catch((error: unknown) => { reportFatal(error, 'main') })
+    })()
+    workspaceRecovery = replacement
+    try { await replacement }
+    finally { if (workspaceRecovery === replacement) workspaceRecovery = undefined }
+  }
+
+  const pollMarketPolicy = (): void => {
+    if (enterpriseMarket === undefined || quitting || shuttingDown || updateState.phase === 'installing' || backend.host === undefined) return
+    void enterpriseMarket.refresh({
+      apply: async (mode) => {
+        const host = backend.host
+        if (host === undefined) throw new Error('enterprise market: Host is unavailable')
+        return host.applyMarketPolicy(mode)
+      },
+      restart: restartMarketHost,
+    }).catch((error: unknown) => {
+      if (!quitting && !shuttingDown) console.warn('enterprise market policy check failed', error)
+    })
+  }
 
   const updateErrors = new WeakMap<DesktopUpdateState, Promise<void>>()
   const showUpdateFailure = (state: DesktopUpdateState): Promise<void> => {
@@ -741,6 +798,7 @@ async function main(): Promise<void> {
     return welcomeBackend.read()
   }
   stopForRecovery = async () => {
+    stopMarketPolicy()
     const reports = stopOperationReports()
     try { await backend.close() }
     finally { await Promise.all([operationJournal?.drain(500), reports]) }
@@ -1649,6 +1707,7 @@ async function main(): Promise<void> {
   const finishQuit = (): void => {
     quitting = true
     shuttingDown = true
+    stopMarketPolicy()
     updateJournal?.action('quit-requested')
     quitConfirmation.dispose()
     backgroundNotice?.dispose()
@@ -1672,6 +1731,7 @@ async function main(): Promise<void> {
   app.on('before-quit', (event) => {
     if (shellInstallerOwnsQuit) {
       shuttingDown = true
+      stopMarketPolicy()
       quitConfirmation.dispose()
       backgroundNotice?.dispose()
       updateJournal?.action('quit-requested')
@@ -1736,6 +1796,13 @@ async function main(): Promise<void> {
   await reconcileBackend().catch(() => undefined)
   // Window lifecycle callbacks run while backend startup is pending.
   if (isQuitting()) return
+  if (enterpriseMarket !== undefined && !shuttingDown) {
+    enterpriseMarket.setLeaseDeadlineHandler(pollMarketPolicy)
+    powerMonitor.on('resume', refreshMarketAfterResume)
+    pollMarketPolicy()
+    marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
+    marketPoll.unref()
+  }
   const window = currentMainWindow()
   if (window !== undefined && development && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
     window.webContents.openDevTools({ mode: 'detach' })

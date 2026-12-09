@@ -1,0 +1,130 @@
+/**
+ * Build script: compiles the host entry to ESM, bundles the client module into
+ * the DSH `__ModuleLoader__` factory format, copies assets, and (with --pack)
+ * produces the offline npm archive in release/.
+ */
+
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+
+const pluginRoot = resolve(import.meta.dirname, '..')
+const worktree = resolve(pluginRoot, '../..')
+const { values } = parseArgs({ options: { pack: { type: 'boolean' }, esbuild: { type: 'string' } } })
+const esbuildPath = values.esbuild ?? join(worktree, 'node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js')
+if (!existsSync(esbuildPath)) {
+  throw new Error('esbuild not found at ' + esbuildPath + '; pass --esbuild <main.js>')
+}
+const esbuild = createRequire(import.meta.url)(esbuildPath)
+const dist = join(pluginRoot, 'dist')
+const external = ['react', 'react-dom', 'react/jsx-runtime', '@deepseek-ai/*']
+const sheetJs = join(worktree, 'node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx')
+if (!existsSync(join(sheetJs, 'xlsx.mjs'))) throw new Error('Workspace SheetJS 0.20.3 is required to build the offline spreadsheet reader')
+
+rmSync(dist, { recursive: true, force: true })
+mkdirSync(dist, { recursive: true })
+
+await esbuild.build({
+  entryPoints: [join(sheetJs, 'xlsx.mjs')],
+  outfile: join(dist, 'spreadsheet.js'),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node24',
+  minify: true,
+})
+
+await esbuild.build({
+  entryPoints: [join(pluginRoot, 'src/index.ts')],
+  outfile: join(dist, 'index.js'),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node24',
+  external,
+  plugins: [{
+    name: 'packaged-spreadsheet',
+    setup(build) {
+      build.onResolve({ filter: /^xlsx$/ }, () => ({ path: './spreadsheet.js', external: true }))
+    },
+  }],
+  treeShaking: true,
+  logLevel: 'warning',
+})
+
+const client = await esbuild.build({
+  entryPoints: [join(pluginRoot, 'src/client.ts')],
+  write: false,
+  bundle: true,
+  platform: 'browser',
+  format: 'cjs',
+  target: 'es2022',
+  jsx: 'automatic',
+  external,
+  treeShaking: true,
+  loader: { '.css': 'text' },
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning',
+})
+const code = client.outputFiles[0].text
+const wrapped = [
+  'window.__ModuleLoader__.load({',
+  "  id: 'zx-visual-workbench',",
+  '  factory(require) {',
+  '    var module = { exports: {} };',
+  '    var exports = module.exports;',
+  code,
+  '    return module.exports;',
+  '  },',
+  '});',
+].join('\n')
+writeFileSync(join(dist, 'client.js'), wrapped)
+
+cpSync(join(pluginRoot, 'src/assets'), join(dist, 'assets'), { recursive: true })
+mkdirSync(join(dist, 'assets', 'licenses'), { recursive: true })
+cpSync(join(sheetJs, 'LICENSE'), join(dist, 'assets', 'licenses', 'sheetjs-LICENSE.txt'))
+
+// Derive tool-visible fields and presets from the same registry that renders the canvas.
+const catalogWork = mkdtempSync(join(dist, '.catalog-'))
+try {
+  const catalogEntry = join(catalogWork, 'registry.cjs')
+  await esbuild.build({
+    entryPoints: [join(pluginRoot, 'src/client/registry/index.ts')],
+    outfile: catalogEntry,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    jsx: 'automatic',
+    alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
+    define: { 'process.env.NODE_ENV': '"production"' },
+  })
+  const { registry } = createRequire(import.meta.url)(catalogEntry)
+  const entries = registry.all().map(component => ({
+    id: component.id, kind: component.kind, name: component.name, description: component.description,
+    fields: component.fields, events: component.events, version: component.version,
+    suggestedMapping: component.sample().mapping,
+  }))
+  writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
+} finally {
+  rmSync(catalogWork, { recursive: true, force: true })
+}
+
+const manifest = JSON.parse(readFileSync(join(pluginRoot, 'package.json'), 'utf8'))
+for (const [key, target] of [['main', manifest.main], ['exports./client', manifest.exports['./client']]]) {
+  const file = join(pluginRoot, target)
+  if (!existsSync(file)) throw new Error('manifest ' + key + ' points at a missing file: ' + target)
+}
+
+console.log('built host, client, offline spreadsheet reader and assets')
+if (values.pack === true) {
+  const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
+  if (!existsSync(npmCli)) throw new Error('Run npm run pack:release to supply the npm CLI')
+  execFileSync(process.execPath, [npmCli, 'pack', '--offline', '--ignore-scripts', '--pack-destination', join(pluginRoot, 'release')], {
+    cwd: pluginRoot,
+    stdio: 'inherit',
+    windowsHide: true,
+  })
+  console.log('packed archive into release/')
+}

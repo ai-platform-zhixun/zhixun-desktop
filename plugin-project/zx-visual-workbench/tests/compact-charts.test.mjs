@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { test } from 'node:test'
+
+const require = createRequire(import.meta.url)
+const modules = resolve(import.meta.dirname, '../../../node_modules/.pnpm')
+const reactPath = resolve(modules, 'react@18.3.1/node_modules/react')
+const domPath = resolve(modules, 'react-dom@18.3.1_react@18.3.1/node_modules/react-dom')
+const esbuild = require(resolve(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+const React = require(reactPath)
+const { renderToStaticMarkup } = require(resolve(domPath, 'server'))
+const { outputFiles } = await esbuild.build({
+  stdin: {
+    contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx";',
+    resolveDir: import.meta.dirname,
+  },
+  plugins: [{ name: 'shared-react', setup(build) {
+    build.onResolve({ filter: /^react(?:\/jsx-runtime)?$/ }, args => ({
+      path: args.path === 'react' ? reactPath : resolve(reactPath, 'jsx-runtime.js'), external: true,
+    }))
+  } }],
+  bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', write: false,
+})
+const exportsObject = { exports: {} }
+new Function('module', 'exports', 'require', outputFiles[0].text)(exportsObject, exportsObject.exports, require)
+const { registry, FilterStore, routeEvent } = exportsObject.exports
+
+function chart(id, width, height) {
+  const definition = registry.get(id)
+  const { rows, mapping } = definition.sample()
+  const data = definition.prepare({ rows, mapping, fields: Object.keys(rows[0]) }, {})
+  return renderToStaticMarkup(React.createElement(definition.render, {
+    data, width, height, config: {}, style: {}, filter: {}, emit() {}, clearFilter() {},
+  }))
+}
+
+test('a narrow donut has an operable native legend with an accessible selected state', () => {
+  const markup = chart('dsh-context.donut', 185, 190)
+  assert.match(markup, /<button[^>]*aria-pressed="false"[^>]*>/u)
+  assert.match(markup, />正式员工</u)
+})
+
+test('compact K-line ticks retain distinguishing month and day labels', () => {
+  const markup = chart('chart.candlestick', 225, 160)
+  const labels = [...markup.matchAll(/>(\d{2}-\d{2})<\/text>/gu)].map(match => match[1])
+  assert.ok(labels.length >= 3, `Only ${labels.length} readable dates`)
+  assert.equal(new Set(labels).size, labels.length)
+})
+
+test('bar legends allocate a full readable label at narrow width', () => {
+  const markup = chart('chart.bar', 215, 180)
+  const definition = registry.get('chart.bar')
+  const { rows, mapping } = definition.sample()
+  const firstCategory = String(rows[0][mapping.category])
+  assert.ok(markup.includes(`>${firstCategory}</`), `Missing full label ${firstCategory}`)
+})
+
+test('signed bars render on either side of zero and stack by sign', () => {
+  const bar = registry.get('chart.bar')
+  const rows = [{ group: 'A', series: 'a', value: 12 }, { group: 'A', series: 'b', value: -8 },
+    { group: 'A', series: 'c', value: 6 }, { group: 'A', series: 'd', value: -4 }]
+  const render = config => renderToStaticMarkup(React.createElement(bar.render, {
+    data: bar.prepare({ rows, mapping: { category: 'group', series: 'series', value: 'value' }, fields: Object.keys(rows[0]) }, config),
+    width: 490, height: 250, config, style: {}, filter: {}, emit() {}, clearFilter() {},
+  }))
+  const boxes = markup => [...markup.matchAll(/<rect class="zx-item" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/gu)]
+    .map(match => match.slice(1).map(Number))
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} should equal ${b}`)
+  const [left, right, moreLeft, moreRight] = boxes(render({ orientation: 'horizontal', mode: 'stacked' }))
+  assert.ok([left, right, moreLeft, moreRight].every(box => box[2] > 0))
+  near(left[0], right[0] + right[2])
+  near(moreLeft[0], left[0] + left[2])
+  near(moreRight[0] + moreRight[2], right[0])
+  const [above, below] = boxes(render({ orientation: 'vertical', mode: 'grouped' }))
+  assert.ok(above[3] > 0 && below[3] > 0)
+  near(above[1] + above[3], below[1])
+})
+
+test('base line and pie components render the legacy visual variants', () => {
+  const sample = (id, config) => {
+    const definition = registry.get(id)
+    const { rows, mapping } = definition.sample()
+    return renderToStaticMarkup(React.createElement(definition.render, {
+      data: definition.prepare({ rows, mapping, fields: Object.keys(rows[0]) }, config),
+      width: 450, height: 300, config, style: {}, filter: {}, emit() {}, clearFilter() {},
+    }))
+  }
+  const gradient = sample('chart.line', { area: true, areaFill: 'gradient' })
+  assert.match(gradient, /<linearGradient[^>]*>/u)
+  assert.match(gradient, /fill="url\(#/u)
+  const rose = sample('chart.pie', { mode: 'rose' })
+  const radii = [...rose.matchAll(/<path d="M [^"]*? A ([\d.]+) /gu)].map(match => match[1])
+  assert.ok(new Set(radii).size > 2, 'Rose slices have value-dependent radii')
+  assert.match(sample('chart.pie', { mode: 'rounded-donut' }), /<path d="M [^"]* Q /u)
+  const half = sample('chart.pie', { mode: 'half-donut' })
+  assert.match(half, /总计/u)
+  assert.notEqual(half, sample('chart.pie', { mode: 'donut' }))
+})
+
+test('detail lists highlight the category received from a linked chart hover', () => {
+  const definition = registry.get('ui.detail-list')
+  const rows = [{ label: 'First row', detail: '1', category: 'A' }, { label: 'Second row', detail: '2', category: 'B' }]
+  const data = definition.prepare({ rows, mapping: { label: 'label', detail: 'detail', group: 'category' }, fields: Object.keys(rows[0]) }, {})
+  const render = filter => renderToStaticMarkup(React.createElement(definition.render, {
+    data, width: 300, height: 180, config: {}, style: {}, filter, emit() {}, clearFilter() {},
+  }))
+  const highlighted = render({ __hoverSelection: 'B' }).match(/<div data-linked-highlight="true"[^>]*>(.*?)<\/div>/u)?.[1]
+  assert.match(highlighted ?? '', />Second row</u)
+  assert.doesNotMatch(highlighted ?? '', />First row</u)
+  assert.doesNotMatch(render({}), /data-linked-highlight/u)
+})
+
+test('wildcard updates reach subscribed blocks and preserve an explicit block filter', () => {
+  const store = new FilterStore()
+  assert.deepEqual(store.of('first'), {})
+  let notified = 0
+  store.subscribe(() => { notified++ })
+  store.apply({ filters: { '*': { team: 'A' } }, refresh: [], drilldowns: {} })
+  assert.ok(notified > 0)
+  assert.deepEqual(store.of('first'), { team: 'A' })
+  store.apply({ filters: { first: { team: 'B' } }, refresh: [], drilldowns: {} })
+  store.apply({ filters: { '*': { team: 'C' } }, refresh: [], drilldowns: {} })
+  assert.deepEqual(store.of('first'), { team: 'B' })
+  assert.deepEqual(store.of('second'), { team: 'C' })
+})
+
+test('drilldown back restores the original selection', () => {
+  const store = new FilterStore()
+  const apply = (type, payload, link) => store.apply(routeEvent({ type, payload, sourceId: 'source' }, [{
+    id: type, event: type, source: 'source', target: 'detail', enabled: true, action: link,
+  }]))
+  apply('selection', { category: 'B' }, { kind: 'selection', valueFrom: 'category' })
+  const drill = { kind: 'drilldown', dimensionFrom: 'category' }
+  apply('drilldown', { category: '2025Q1' }, drill)
+  apply('drilldown', { category: '2025Q2' }, drill)
+  assert.deepEqual(store.of('detail'), { __selection: 'B', __drilldown: ['2025Q1', '2025Q2'] })
+  store.back('detail')
+  assert.deepEqual(store.of('detail'), { __selection: 'B', __drilldown: ['2025Q1'] })
+  store.back('detail')
+  assert.deepEqual(store.of('detail'), { __selection: 'B' })
+})
+
+test('hover preview and selection remain independent on a linked block', () => {
+  const store = new FilterStore()
+  const links = ['selection', 'hover'].map(event => ({
+    id: event, event, source: 'donut', target: 'table', enabled: true,
+    action: { kind: 'selection', valueFrom: 'category' },
+  }))
+  const emit = (type, category) => store.apply(routeEvent({ type, sourceId: 'donut', payload: { category } }, links))
+  emit('selection', 'A')
+  emit('hover', 'B')
+  assert.deepEqual(store.of('table'), { __selection: 'A', __hoverSelection: 'B' })
+  emit('hover', null)
+  assert.deepEqual(store.of('table'), { __selection: 'A' })
+})
+
+test('an explicit hover filter restores the durable filter when the pointer leaves', () => {
+  const store = new FilterStore()
+  const links = ['selection', 'hover'].map(event => ({
+    id: event, event, source: 'donut', target: 'table', enabled: true,
+    action: { kind: 'filter', field: 'team', valueFrom: 'category' },
+  }))
+  const emit = (type, category) => store.apply(routeEvent({ type, sourceId: 'donut', payload: { category } }, links))
+  emit('selection', 'A')
+  emit('hover', 'B')
+  assert.deepEqual(store.of('table'), { team: 'B' })
+  emit('hover', null)
+  assert.deepEqual(store.of('table'), { team: 'A' })
+})
+
+const executablePath = process.env.DSH_TEST_CHROMIUM ?? [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+].find(existsSync)
+
+test('keyboard and arcs update a linked table, and selection survives drilldown and page changes', { skip: !executablePath }, async () => {
+  const requireWeb = createRequire(resolve(import.meta.dirname, '../../../apps/web/package.json'))
+  const { chromium } = requireWeb('playwright')
+  const { outputFiles: bundle } = await esbuild.build({
+    stdin: {
+      loader: 'tsx', resolveDir: import.meta.dirname,
+      contents: `
+        import { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { WorkbenchPage } from '../src/client/runtime/WorkbenchPage';
+        import { FilterStore } from '../src/client/runtime/eventBus';
+        const rows = [
+          { team: 'Alpha', phase: 'A', effort: 3 },
+          { team: 'Beta', phase: 'B', effort: 5 },
+        ];
+        const makeBlock = (id, componentId, title, mapping, w) => ({
+          id, componentId, title, w, h: 8, props: {}, style: {}, binding: { sourceId: 'data', mapping, transforms: [] },
+        });
+        const blocks = [
+          makeBlock('ring', 'dsh-context.donut', 'Team donut', { category: 'team', value: 'effort' }, 6),
+          makeBlock('table', 'ui.filterable-table', 'Linked details', { label: 'team', detail: 'phase,effort', time: 'phase' }, 6),
+          makeBlock('phase', 'dsh-context.donut', 'Phase donut', { category: 'phase', value: 'effort' }, 6),
+        ];
+        const pages = [{ id: 'main', layout: 'grid', blocks, filters: [] }, { id: 'second', layout: 'rows', blocks: [], filters: [] }];
+        const links = [
+          ['ring', 'hover', { kind: 'selection', valueFrom: 'category' }],
+          ['ring', 'selection', { kind: 'filter', field: 'team', valueFrom: 'category' }],
+          ['phase', 'selection', { kind: 'drilldown', dimensionFrom: 'category' }],
+        ].map(([source, event, action]) => ({ id: source + event, source, event, action, target: 'table', enabled: true }));
+        const store = new FilterStore();
+        function Demo() {
+          const [page, setPage] = useState(0);
+          const [mode, setMode] = useState('dark');
+          const doc = { theme: { mode }, pages, dataSources: [{ id: 'data', rows }], interactions: links };
+          return <><button onClick={() => setPage(page ? 0 : 1)}>Switch page</button><button onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>Switch theme</button><WorkbenchPage key={page} doc={doc} page={pages[page]} filterStore={store}/></>;
+        }
+        createRoot(document.getElementById('root')).render(<Demo/>);
+      `,
+    },
+    alias: { react: reactPath, 'react-dom': domPath },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    bundle: true, jsx: 'automatic', write: false,
+  })
+  const browser = await chromium.launch({ executablePath, args: ['--disable-background-networking'] })
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 960 } })
+    await page.setContent('<!doctype html><div id="root"></div>')
+    await page.addScriptTag({ content: bundle[0].text })
+    const ring = page.getByRole('region', { name: 'Team donut' })
+    const details = page.getByRole('region', { name: 'Linked details' })
+    const rows = details.locator('tbody tr')
+    await rows.nth(1).waitFor()
+    const alpha = ring.getByRole('button', { name: /Alpha/ })
+    await alpha.focus()
+    assert.equal(await rows.count(), 2)
+    assert.equal(await rows.first().getAttribute('data-highlighted'), 'true')
+    await page.keyboard.press('Space')
+    await rows.nth(1).waitFor({ state: 'detached' })
+    assert.match(await rows.first().innerText(), /Alpha/u)
+    assert.equal(await alpha.getAttribute('aria-pressed'), 'true')
+    await page.getByRole('region', { name: 'Phase donut' }).getByRole('button', { name: /B/ }).click()
+    const back = details.getByRole('button', { name: '返回上层' })
+    await back.click()
+    await rows.first().waitFor()
+    assert.match(await rows.first().innerText(), /Alpha/u)
+    const swap = page.getByRole('button', { name: 'Switch page' })
+    await swap.click()
+    await ring.waitFor({ state: 'detached' })
+    await swap.click()
+    await alpha.waitFor()
+    assert.equal(await alpha.getAttribute('aria-pressed'), 'true')
+    await details.getByTitle('清除联动筛选').click()
+    await rows.nth(1).waitFor()
+    assert.equal(await alpha.getAttribute('aria-pressed'), 'false')
+    const dark = await ring.evaluate(node => getComputedStyle(node).backgroundColor)
+    await page.getByRole('button', { name: 'Switch theme' }).click()
+    const light = await ring.evaluate(node => getComputedStyle(node).backgroundColor)
+    assert.deepEqual([dark, light], ['rgb(35, 35, 36)', 'rgb(255, 255, 255)'])
+    await ring.locator('[data-category="Alpha"]').dispatchEvent('click')
+    await rows.nth(1).waitFor({ state: 'detached' })
+    await alpha.press('Escape')
+    await rows.nth(1).waitFor()
+  } finally {
+    await browser.close()
+  }
+})

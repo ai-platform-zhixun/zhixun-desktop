@@ -5,7 +5,7 @@ import type { SkillInfo } from '../shared/types'
 import { makeColdReadGate, type ColdReadGate } from './coldRead'
 import { mountPostRoute, reply } from './postRoute'
 
-export const SKILLS_ROUTE = '/api/dsh-context/skills'
+export const SKILLS_ROUTE = '/api/zx-context/skills'
 
 const MAX_SKILLS = 500
 
@@ -112,7 +112,7 @@ export function watchSkillCatalog(ctx: Context, coldReads: ColdReadGate = makeCo
     ctx,
     deps: ['connection'],
     path: SKILLS_ROUTE,
-    label: 'dsh-context: skills route',
+    label: 'zx-context: skills route',
     handler: () => async (request: Request): Promise<Response> => {
       let value: { skills: SkillInfo[] } | null = null
       let lease: unknown

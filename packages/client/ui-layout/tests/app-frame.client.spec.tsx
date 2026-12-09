@@ -251,6 +251,23 @@ describe('AppFrame', () => {
     }
   })
 
+  it('uses a zero-width sidebar on a Windows panel that requests collapse and restores the previous width', () => {
+    document.documentElement.setAttribute('data-windows-titlebar', '')
+    try {
+      const { frame, instance, sidebarOwner } = mountFrame()
+      act(() => { instance.actions.setSidebar(360) })
+      act(() => { instance.actions.selectPanel('visual' as MainPanelId, { collapseSidebar: true }) })
+      expect(sidebarOwner()).toMatchObject({ collapsed: true, width: 0 })
+      expect(tracks(frame)[0]).toBe(0)
+      act(() => { instance.actions.toggleSidebar() })
+      expect(tracks(frame)[0]).toBe(360)
+      act(() => { instance.actions.toggleSidebar(); instance.actions.selectPanel(null) })
+      expect(tracks(frame)[0]).toBe(360)
+    } finally {
+      document.documentElement.removeAttribute('data-windows-titlebar')
+    }
+  })
+
   it('keeps the closed sidebar mounted at its 56px rail without a handle', () => {
     const { frame, instance, sidebarOwner, getByTestId, queryByTestId } = mountFrame()
     act(() => { instance.actions.toggleSidebar() })

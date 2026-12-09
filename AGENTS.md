@@ -1,6 +1,28 @@
 # AGENTS.md
 
+本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。
+
 `zhixun-desktop` 是智询 Windows 客户端的开发与交付工作区，入口见 [README.zhixun.md](README.zhixun.md)。桌面快捷方式指向本仓库根目录的 [preview.cmd](preview.cmd)。预装插件和后续插件工程放在 `plugin-project/`，各有自己的 `package.json`、`cordis.patch.yml`、`src/`、`scripts/build.mjs` 和 `README.md`。运行入口和资源从 `src/` 编译到 `dist/`，归档输出到 `release/`。Windows 安装包从当前预装清单装配并按实际 SHA256 验收。调试、预览、制品和凭据留在本地工作区。
+
+预装插件的 `release/` 存放[当前 Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)引用的插件包和依赖包。更新清单后，用 `python scripts/verify-offline-archives.py --desktop --layout` 校验保留的包，并清理已无本地引用的历史包。
+
+本工作区创建的临时目录用完后须清除。验收脚本须在 `finally` 中关闭并等待本轮启动的进程，核对脚本创建的临时目录的绝对路径，再清除目录。需要保留的验收记录先转存到本地构建工作区。
+
+智询 Windows 客户端及预装插件的端到端验收以最终交付的程序为准。从桌面快捷方式启动 `dist/dce-super-harness/` 中的正式安装包，或在该安装包安装后的客户端中验收。发现问题时修改本仓库的源码或正式装配配置，重新生成交付物并验收，核对验收与交付的安装包 SHA256 一致。
+
+智询工作台在 `plugin-project/dsh-worktable/01_content/` 开发，由默认 Windows 预装清单装配到桌面快捷方式使用的安装包。左下角抽屉列出随版本发布的工作台。进入数图工作台时宿主左栏临时收起，离开后恢复。工作台只使用宿主与本机资源。
+
+数图工作台在 `plugin-project/zx-visual-workbench/` 开发，由同一 Windows 预装清单交付，从左下角工作台抽屉打开。左栏上方是模板库、组件库和我的数图，下方是定高的历史会话区，两块区域独立滚动，新建会话固定在底部。作品库自动绑定一个持久的「数图工作区」，会话通过智询原生组件交互，预览跟随宿主的深浅主题。画布编辑从「编辑画布」进入。修改后在插件目录执行 `npm run build`、`npm test` 和 `npm run pack:release`，在正式安装包中按改动范围验收抽屉入口、工作区复用、新建会话、分类目录、预览和画布。
+
+组件库二级目录为「图表、表格、指标卡、关系与流程、筛选器」，目录只展示适合直接选用的基础组件，使用本地示例预览。图表页默认「按图形」找图，也可切换「按用途」，两种视图共用搜索。柱状、折线、饼图和散点优先显示。用途或搜索结果可携带变体进入同一详情，方向、堆叠和饼环形态可在详情中继续切换。图表卡片优先显示图形和完整名称，关系与流程卡片显示简洁的结构示意。验收覆盖基础目录、两种图表视图、变体预选、正负柱体与零轴、流程关系图及详情入口。
+
+数图工作台的安装、升级和验收使用智询预装清单及智询专用预览目录。原版 DeepSeek Harness 的桌面 profile 独立使用既有工作台，变更该 profile 须由用户单独授权。
+
+数图工作台的历史会话实时展示智询原生「数图工作区」的会话，沿用原生选中状态、排序和可见规则。「新建会话」复用原生工作区的空会话及未发送草稿。进入新的一轮对话后，下一次新建才打开另一个空会话。
+
+企业市场沿用 DCE SUPER HARNESS 的桌面入口和独立插件工程结构。新增模块的归属与验收见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
+
+智询图表按用户指定风格选项目技能。传统风格用 [zhixun-charts-classic](.agents/skills/zhixun-charts-classic/SKILL.md)，紧凑风格用 [zhixun-charts-compact](.agents/skills/zhixun-charts-compact/SKILL.md)。两套共用 [组件清单与验收数据](.agents/shared/chart-catalog/component-spec.md)。新增组件时用同一份输入验收两套风格。默认交付可嵌入的组件样式，整页用于验证组件组合。
 
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
@@ -194,6 +216,7 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 - The Windows x64 pilot uses the [product preinstallation manifest](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json). Develop each plugin in its own source directory, pin its local tarball in deployment configuration, and keep Desktop runtime composition driven by the validated package-set descriptor. Set deployment configuration before building the installer. Accept it with `preview:pilot` and distribute the same installer SHA256.
 - The Windows skill center uses the standalone `@zhixun/dce-skills` plugin and ships its approved library in the installer. Employees can create personal skills and change their invocation policy. Developers import and publish skill packages through the separate skill administration workflow. Verify changes through the Standard conversation's native invocation paths.
 - Package the enterprise sidebar as `zhixun_sidebar` and keep the `better-sidebar` profile entry ID so existing personal preferences can still load. Verify the settings page and start page after switching a feature, reordering a card, and restarting the packaged Host.
+- Package the enterprise context plugin as `zx-context`. Keep its `dsh-context` profile entry ID and sidebar type so the installed plugin can load saved preferences and sidebar tabs.
 - The employee welcome offers Skip for local workspace access. Use the configured credentials when sending model requests. Keep this flow the same in the deployment installer and its acceptance preview.
 - Build the branded Windows Desktop through `package:desktop:win:x64:pilot` and open its delivery artifact through `preview:pilot`. Keep the delivery path shared by the two commands. The preview isolates user data while running the packaged application and its normal startup flow.
 - 智询 Windows 版安装到非 C 盘。程序实际使用的技能、配置、工作区、会话和缓存位于安装目录的 `local-data`。升级保留该目录。预览数据位于安装包旁的 `preview/local-data`，首次普通启动在旧预览退出后只读复制旧版数据。

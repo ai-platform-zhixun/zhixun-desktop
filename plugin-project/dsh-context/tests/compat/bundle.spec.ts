@@ -14,8 +14,8 @@ import { BASELINE_DSH_VERSION, meetsBaseline } from '../../src/shared/version'
 describe('bundle', () => {
 
 test('module-table requires are scraped from both the lean and the minified wrapper', () => {
-  assert.deepEqual(staging.moduleRequiresOf('window.__ModuleLoader__.load({ id: "dsh-context", factory: (require) => {\n  require("react");\n  require("react");\n} });'), ['react'])
-  assert.deepEqual(staging.moduleRequiresOf('window.__ModuleLoader__.load({id:`dsh-context`,factory:e=>{e("react"),e("react-dom")}})'), ['react', 'react-dom'])
+  assert.deepEqual(staging.moduleRequiresOf('window.__ModuleLoader__.load({ id: "zx-context", factory: (require) => {\n  require("react");\n  require("react");\n} });'), ['react'])
+  assert.deepEqual(staging.moduleRequiresOf('window.__ModuleLoader__.load({id:`zx-context`,factory:e=>{e("react"),e("react-dom")}})'), ['react', 'react-dom'])
   assert.deepEqual(staging.moduleRequiresOf('require("react")'), ['react'])
 })
 
@@ -33,7 +33,7 @@ describe.skipIf(staging.artifactsMissing())('bundle smoke — the built dist/cli
   } = { dicts: new Map(), slots: [], sources: [], disposers: [] }
 
   const styleTags = (): HTMLElement[] =>
-    [...dom.window.document.head.querySelectorAll<HTMLElement>('style[data-plugin="dsh-context"]')]
+    [...dom.window.document.head.querySelectorAll<HTMLElement>('style[data-plugin="zx-context"]')]
 
   beforeAll(() => {
     globals.window = dom.window
@@ -100,17 +100,17 @@ describe.skipIf(staging.artifactsMissing())('bundle smoke — the built dist/cli
     plugin.apply(ctx)
   })
 
-  test('handoff: the bundle registers as dsh-context with the factory closure', () => {
+  test('handoff: the bundle registers as zx-context with the factory closure', () => {
     assert.ok(handoff !== null, 'bundle must register through __ModuleLoader__.load')
-    assert.equal(handoff.id, 'dsh-context', 'handoff id is the package name')
-    assert.equal(state.plugin?.name, 'dsh-context')
+    assert.equal(handoff.id, 'zx-context', 'handoff id is the package name')
+    assert.equal(state.plugin?.name, 'zx-context')
     assert.deepEqual(state.plugin?.inject, ['slots', 'locale'])
   })
 
   test('CSS channel: plugin-owned style tags, one per sheet, minified', () => {
     assert.ok(styleTags().length > 1, 'plugin-owned <style data-plugin> tags injected at factory execution')
     const tagIds = styleTags().map(tag => tag.dataset.pluginCss)
-    assert.ok(tagIds.every(id => typeof id === 'string' && id.startsWith('dsh-context/')), 'official data-plugin-css tag ids')
+    assert.ok(tagIds.every(id => typeof id === 'string' && id.startsWith('zx-context/')), 'official data-plugin-css tag ids')
     assert.equal(new Set(tagIds).size, tagIds.length, 'one tag per stylesheet, no duplicate tag ids')
     const css = styleTags().map(tag => tag.textContent).join('\n')
     for (const marker of ['.lc-root', '.lc-br-elem-row', '.lc-stacked-seg', '.lc-bar-tip-on', '.lc-stat-tip', '.lc-occupied-box-on']) {
@@ -142,7 +142,7 @@ describe.skipIf(staging.artifactsMissing())('bundle smoke — the built dist/cli
   })
 
   test('registrations: bilingual dictionaries, seven slots, the /context trigger source', () => {
-    assert.ok(state.dicts.get('dsh-context')?.zh && state.dicts.get('dsh-context')?.en, 'bilingual dictionaries registered')
+    assert.ok(state.dicts.get('zx-context')?.zh && state.dicts.get('zx-context')?.en, 'bilingual dictionaries registered')
     assert.equal(state.slots.length, 7, 'view tabs + assistant action + Session panel section + input overlay + insight page and sidebar entry slots')
     assert.equal(state.slots[0]?.[0], 'conversation.view')
     assert.equal(state.slots[0]?.[1].order, 20)
@@ -153,7 +153,7 @@ describe.skipIf(staging.artifactsMissing())('bundle smoke — the built dist/cli
     assert.equal(state.slots[2]?.[0], 'conversation.chat.assistant-actions')
     assert.equal(state.slots[2]?.[1].id, 'context-jump', 'jump action rides its own slot id')
     assert.equal(state.slots[3]?.[0], 'conversation.session.panel.section')
-    assert.equal(state.slots[3]?.[1].id, 'dsh-context', 'the section uses the plugin id')
+    assert.equal(state.slots[3]?.[1].id, 'zx-context', 'the section uses the plugin id')
     assert.equal(state.slots[3]?.[1].order, 10, 'the section sits below Environment')
     assert.equal(state.slots[3]?.[1].label?.(), '上下文', 'section title localized')
     assert.equal(state.slots[4]?.[0], 'conversation.input.overlay')

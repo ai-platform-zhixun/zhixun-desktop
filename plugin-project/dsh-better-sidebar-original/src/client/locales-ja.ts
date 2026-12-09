@@ -659,7 +659,7 @@ export const ja: Record<string, string> = {
   contextDiagnostics: 'コンテキスト診断',
   contextDiagnosticsTarget: '現在のセッション',
   contextDiagnosticsFailed: '「{label}」のコンテキスト診断を開けませんでした',
-  contextDiagnosticsUnavailable: 'dsh-context の「コンテキスト」ページを利用できません（未インストールまたは未登録）',
+  contextDiagnosticsUnavailable: 'zx-context の「コンテキスト」ページを利用できません（未インストールまたは未登録）',
   contextDiagnosticsNavigation: 'そのセッションを特定できませんでした',
   contextDiagnosticsTimeout: '開く処理がタイムアウトしました。再試行してください',
   contextDiagnosticsOpenFailed: 'ページを開けませんでした',

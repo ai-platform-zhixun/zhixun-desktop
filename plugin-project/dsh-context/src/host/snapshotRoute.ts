@@ -7,7 +7,7 @@ import { withCost, type CostSource } from './cost'
 import { asRecord } from './record'
 import { failure, mountPostRoute, readBody, reply } from './postRoute'
 
-export const SNAPSHOT_ROUTE = '/api/dsh-context/snapshot'
+export const SNAPSHOT_ROUTE = '/api/zx-context/snapshot'
 
 export const SNAPSHOT_IDS_MAX = 256
 
@@ -92,7 +92,7 @@ export function watchSnapshotRoute(
     ctx,
     deps: ['connection', 'sessionQuery', 'sessions', 'sessionProjectionCache', 'sessionProjections'],
     path: SNAPSHOT_ROUTE,
-    label: 'dsh-context: snapshot route',
+    label: 'zx-context: snapshot route',
     handler: (c) => {
       const query = c.get('sessionQuery') as SessionQueryFace
       const cache = c.get('sessionProjectionCache') as CachedSnapshotFace
@@ -111,7 +111,7 @@ export function watchSnapshotRoute(
           : undefined
         const wanted = body === undefined ? undefined : wantedIdsOf(body)
         if (wanted === null) {
-          return failure('dsh-context/bad-request', `at most ${String(SNAPSHOT_IDS_MAX)} ids per request`)
+          return failure('zx-context/bad-request', `at most ${String(SNAPSHOT_IDS_MAX)} ids per request`)
         }
         const requestedRevision = typeof body?.revision === 'string' && body.revision !== '' ? body.revision : undefined
         const servedKey = wanted === undefined ? 'all' : [...wanted].sort().join('\u0000')

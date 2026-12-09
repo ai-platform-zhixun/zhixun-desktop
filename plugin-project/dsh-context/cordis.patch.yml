@@ -3,4 +3,4 @@
 # its ./client bundle as the browser half.
 - insert:
     - id: dsh-context
-      name: dsh-context
+      name: zx-context

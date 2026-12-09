@@ -82,7 +82,7 @@ describe('watchCommandPageChannel gating', () => {
   test('registration opens the path and its effect disposer is collected', () => {
     const fake = fakeCtx({ connection: connectionOf(), sessionQuery: { observeSession: () => Promise.resolve(null) } })
     watchCommandPageChannel(fake.ctx, BOUNDS)
-    assert.equal(fake.captured.path, '/api/dsh-context/commands')
+    assert.equal(fake.captured.path, '/api/zx-context/commands')
     assert.equal(fake.disposers.length, 2, 'the route mount and the idle sweep both collect their disposer')
     for (const d of fake.disposers) d()
   })
@@ -94,10 +94,10 @@ describe('the command page route', () => {
     for (const body of [null, 42, {}, { sessionId: 42 }, { sessionId: '' }]) {
       const result = await call(captured, body) as { ok: boolean; error?: { code: string } }
       assert.equal(result.ok, false, `payload ${JSON.stringify(body)} rejected`)
-      assert.equal(result.error?.code, 'dsh-context/bad-request')
+      assert.equal(result.error?.code, 'zx-context/bad-request')
     }
     const raw = await call(captured, 'not json') as { ok: boolean; error?: { code: string } }
-    assert.equal(raw.error?.code, 'dsh-context/bad-request')
+    assert.equal(raw.error?.code, 'zx-context/bad-request')
     for (const beforeSeq of [-1, 'later', Number.NaN, Infinity]) {
       const result = await call(captured, { sessionId: 's1', beforeSeq }) as { ok: boolean; error?: { code: string } }
       assert.equal(result.ok, false, `beforeSeq ${String(beforeSeq)} rejected`)
@@ -647,8 +647,8 @@ describe('watchPromptInjection', () => {
     const face = fakeSystemPrompt()
     watchPromptInjection(ctxWith(face), { promptPrefix: 'FIRST', promptSuffix: 'LAST' } as never)
     assert.deepEqual(face.registered.map(section => section.name), [
-      'dsh-context:prompt-prefix',
-      'dsh-context:prompt-suffix',
+      'zx-context:prompt-prefix',
+      'zx-context:prompt-suffix',
     ])
     const [prefix, suffix] = face.registered
     assert.equal(prefix.order, -2000, 'ahead of HARNESS_IDENTITY, anchored through the harness registry')

@@ -1,10 +1,9 @@
-import { cp, lstat, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 import { assertDesktopPilotDrive, desktopPilotDataPaths } from '../src/desktop-pilot.ts'
+import { moveNewPreviewDirectory } from './preview-pilot-data.ts'
 
 const receipt = '.legacy-preview-copied'
-const windowsSharingErrors: ReadonlySet<string> = new Set(['EACCES', 'EBUSY', 'EPERM'])
 
 async function entry(path: string) {
   return lstat(path).catch((error: NodeJS.ErrnoException) => {
@@ -26,21 +25,6 @@ async function copyRegularTree(from: string, to: string) {
       return info !== undefined && !info.isSymbolicLink() && (info.isFile() || info.isDirectory())
     },
   })
-}
-
-/** Publish to an absent destination, retrying brief Windows sharing violations. */
-async function moveNewDirectory(source: string, target: string): Promise<boolean> {
-  for (let attempt = 0; ; attempt += 1) {
-    if (await entry(target)) return false
-    try {
-      await rename(source, target)
-      return true
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? ''
-      if (process.platform !== 'win32' || !windowsSharingErrors.has(code) || attempt === 8) throw error
-    }
-    await wait(Math.min(100 * 2 ** attempt, 1000))
-  }
 }
 
 export async function markLegacyPreviewHandled(previewRoot: string): Promise<void> {
@@ -69,13 +53,13 @@ export async function migrateLegacyPreviewData(legacyAppData: string, previewRoo
     if (hasHome) {
       await copyRegularTree(home, copy.home)
       const skills = join(copy.home, 'skills-manager', 'library')
-      if (await ordinaryDirectory(skills)) await moveNewDirectory(skills, copy.skills)
+      if (await ordinaryDirectory(skills)) await moveNewPreviewDirectory(skills, copy.skills)
     }
     if (hasSettings) {
       await mkdir(copy.userData)
       await copyRegularTree(settings, join(copy.userData, 'desktop'))
     }
-    if (!await moveNewDirectory(copy.data, output.data)) return false
+    if (!await moveNewPreviewDirectory(copy.data, output.data)) return false
     await markLegacyPreviewHandled(previewRoot)
     return true
   } finally {

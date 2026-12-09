@@ -11,7 +11,7 @@ import { failure, leaseOf, mountPostRoute, observeOf, readBody, reply, revisionO
 import type { ContextTimelineDetail, Snapshot } from '../shared/types'
 import type { TimelineState } from './foldState'
 
-export const DETAIL_ROUTE = '/api/dsh-context/detail'
+export const DETAIL_ROUTE = '/api/zx-context/detail'
 
 const PAYLOAD_CACHE_MAX = 4
 
@@ -84,7 +84,7 @@ export function watchDetailChannel(
     ctx,
     deps: ['connection', 'sessions'],
     path: DETAIL_ROUTE,
-    label: 'dsh-context: detail route',
+    label: 'zx-context: detail route',
     gate,
     handler: (c) => {
       const sessions = c.get('sessions') as SessionsHostFace | undefined
@@ -101,7 +101,7 @@ export function watchDetailChannel(
           : undefined
         const headOnly = body !== null && typeof body === 'object' && (body as { head?: unknown }).head === true
         if (typeof sessionId !== 'string' || sessionId === '') {
-          return failure('dsh-context/bad-request', 'missing sessionId')
+          return failure('zx-context/bad-request', 'missing sessionId')
         }
         try {
           const session = getSession(sessionId)

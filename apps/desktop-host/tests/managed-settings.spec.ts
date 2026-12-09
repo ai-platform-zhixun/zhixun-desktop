@@ -10,3 +10,12 @@ it('persists sidebar preferences without admitting plugin entry changes', () => 
     { id: 'plugin-manager', config: { enabled: true } },
   ], policy)).toEqual([{ id: 'better-sidebar', config }])
 })
+
+it('keeps the context preferences under the existing profile entry ID', () => {
+  const config = { defaultOverviewRange: '7d', insightsEntry: 'hide' }
+  const policy = { bundles: ['zx-context'], settings: PERSONAL_SETTINGS }
+  expect(managedProfilePatches([
+    { id: 'dsh-context', name: 'unmanaged-plugin', disabled: true, config },
+    { id: 'zx-context', config: { defaultOverviewRange: 'today' } },
+  ], policy)).toEqual([{ id: 'dsh-context', config }])
+})

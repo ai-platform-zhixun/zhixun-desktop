@@ -152,6 +152,15 @@ function httpsOrigin(value, name) {
   return parsed.origin
 }
 
+/** Select the independent HTTPS source for a signed Windows enterprise build. */
+export function resolveEnterpriseDesktopUpdateFeed(env, platform, arch) {
+  const value = env.DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN
+  if (!value) throw new Error('desktop enterprise update: DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN is required')
+  if (platform !== 'win32' || arch !== 'x64') throw new Error('desktop enterprise update: only Windows x64 is supported')
+  const origin = httpsOrigin(value, 'DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN')
+  return { channel: resolveDesktopUpdateChannel(env), origin, publicUrl: `${origin}/desktop-updates/win-x64/` }
+}
+
 /**
  * Resolve the public updater URL and object prefixes for one release target.
  * @param {NodeJS.ProcessEnv} env - Packaging or upload environment.

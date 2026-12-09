@@ -105,11 +105,11 @@ await ctx.plugin(plugin, {})
 const bootMs = performance.now() - started
 
 const deadline = performance.now() + 30000
-while ((!routes.has('/api/dsh-context/overview') || !routes.has('/api/dsh-context/heads')
-  || !routes.has('/api/dsh-context/snapshot')) && performance.now() < deadline) {
+while ((!routes.has('/api/zx-context/overview') || !routes.has('/api/zx-context/heads')
+  || !routes.has('/api/zx-context/snapshot')) && performance.now() < deadline) {
   await scheduler.wait(5)
 }
-for (const path of ['/api/dsh-context/overview', '/api/dsh-context/heads', '/api/dsh-context/snapshot']) {
+for (const path of ['/api/zx-context/overview', '/api/zx-context/heads', '/api/zx-context/snapshot']) {
   if (!routes.has(path)) throw new Error(`route ${path} did not register`)
 }
 
@@ -134,7 +134,7 @@ let summary
 let firstCompleteOverviewMs
 const coverageDeadline = performance.now() + Number(process.env.DSH_BENCH_COVERAGE_TIMEOUT_MS ?? '900000')
 for (;;) {
-  const result = await call('/api/dsh-context/overview', { part: 'summary', scope, sort: 'recent', page: 0 })
+  const result = await call('/api/zx-context/overview', { part: 'summary', scope, sort: 'recent', page: 0 })
   summary = result.value.summary
   if (summary.coverage.complete && summary.coverage.total === expectedCount
     && summary.coverage.covered + summary.coverage.unsupported === expectedCount
@@ -156,10 +156,10 @@ const canonical = value => {
 const digestOf = value => createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex')
 semantic.update(JSON.stringify(canonical(summary)))
 const semanticParts = { summary: digestOf(summary), days: '', tally: '', pages: '', heads: '', snapshot: '' }
-const daysResult = await call('/api/dsh-context/overview', { part: 'days', scope, sort: 'recent', page: 0 })
+const daysResult = await call('/api/zx-context/overview', { part: 'days', scope, sort: 'recent', page: 0 })
 semantic.update(JSON.stringify(canonical(daysResult.value)))
 semanticParts.days = digestOf(daysResult.value)
-const tallyResult = await call('/api/dsh-context/overview', { part: 'tally', scope, sort: 'recent', page: 0, tally: 'tools' })
+const tallyResult = await call('/api/zx-context/overview', { part: 'tally', scope, sort: 'recent', page: 0, tally: 'tools' })
 semantic.update(JSON.stringify(canonical(tallyResult.value)))
 semanticParts.tally = digestOf(tallyResult.value)
 const pageIds = []
@@ -169,7 +169,7 @@ let pageBytes = 0
 let pageIndex = 0
 let expectedRows = 0
 for (;;) {
-  const result = await call('/api/dsh-context/overview', { part: 'page', scope, sort: 'recent', page: pageIndex })
+  const result = await call('/api/zx-context/overview', { part: 'page', scope, sort: 'recent', page: pageIndex })
   const page = result.value.page
   pageMs += result.ms
   pageBytes += result.bytes
@@ -200,7 +200,7 @@ const foldClasses = new Set(selectedRanks.map(rank => sessionShape(rank, expecte
 for (const expected of ['small', 'sliced', 'worker']) {
   if (!foldClasses.has(expected)) throw new Error(`missing ${expected} head class`)
 }
-const headsResult = await call('/api/dsh-context/heads', { ids: selected })
+const headsResult = await call('/api/zx-context/heads', { ids: selected })
 const heads = headsResult.value
 if (Object.keys(heads).length !== selected.length) throw new Error(`heads returned ${Object.keys(heads).length} of ${selected.length}`)
 for (const [index, id] of selected.entries()) {
@@ -212,7 +212,7 @@ for (const [index, id] of selected.entries()) {
 }
 semantic.update(JSON.stringify(heads))
 semanticParts.heads = digestOf(heads)
-const snapshotResult = await call('/api/dsh-context/snapshot', { ids: selected })
+const snapshotResult = await call('/api/zx-context/snapshot', { ids: selected })
 if (Object.keys(snapshotResult.value).length !== selected.length) {
   throw new Error(`snapshot returned ${Object.keys(snapshotResult.value).length} of ${selected.length}`)
 }
@@ -220,7 +220,7 @@ semantic.update(JSON.stringify(snapshotResult.value))
 semanticParts.snapshot = digestOf(snapshotResult.value)
 
 let history = null
-if (process.env.DSH_BENCH_HISTORY !== '0' && routes.has('/api/dsh-context/history')) {
+if (process.env.DSH_BENCH_HISTORY !== '0' && routes.has('/api/zx-context/history')) {
   const workerIndex = selectedRanks.findIndex(rank => sessionShape(rank, expectedCount).events > 30000)
   const historyId = selected[workerIndex >= 0 ? workerIndex : selected.length - 1]
   const report = {}
@@ -234,7 +234,7 @@ if (process.env.DSH_BENCH_HISTORY !== '0' && routes.has('/api/dsh-context/histor
     const samples = []
     const seen = new Set()
     for (;;) {
-      const result = await call('/api/dsh-context/history', {
+      const result = await call('/api/zx-context/history', {
         sessionId: historyId,
         part,
         limit: 1_000,

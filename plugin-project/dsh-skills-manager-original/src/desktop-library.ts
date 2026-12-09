@@ -404,5 +404,5 @@ export function createDesktopLibrary(log: Log) {
     }), "skills-manager desktop Office provider");
   }
 
-  return { ready, sources, search, copyExternal, validateExternal, validateOwned, inspect, create, registerProviders };
+  return { ready, sources, search, copyExternal, validateExternal, validateOwned, inspect, create, registerProviders, personalDirectory: personal.path };
 }

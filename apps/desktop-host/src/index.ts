@@ -18,8 +18,10 @@ import { installPlatformSessionPublisher } from './platform-session.ts'
 import { installOperationDiagnostics } from './operation-diagnostics.ts'
 import { readEmployeeKey } from './employee-key.ts'
 import { installManagedSettings, PERSONAL_SETTINGS } from './managed-settings.ts'
+import { applyMarketEmergency, waitForMarketSupervision } from './enterprise-market/control.ts'
 
 async function main(): Promise<void> {
+  await waitForMarketSupervision()
   const runId = randomUUID() as PluginOperationRunId
   if (process.connected) process.send?.({ type: 'starting', runId }, (error) => { if (error !== null) console.error(error) })
   const runtimeDir = process.argv[2] as string
@@ -80,6 +82,22 @@ async function main(): Promise<void> {
   process.on('message', (message: unknown) => {
     if (typeof message !== 'object' || message === null || !('type' in message)) return
     if (message.type === 'shutdown') { void stop(); return }
+    if (message.type === 'market-apply-emergency') {
+      if (!('requestId' in message) || typeof message.requestId !== 'number' || !Number.isSafeInteger(message.requestId)) return
+      const requestId = message.requestId
+      void (async () => {
+        try {
+          if (profileOverlay === undefined || stopping !== undefined) throw new Error('The managed Desktop Host is unavailable.')
+          const { ctx } = await application
+          const result = await applyMarketEmergency(ctx)
+          await send({ type: 'market-apply-emergency', requestId, ...result })
+        } catch (error) {
+          await send({ type: 'market-apply-emergency', requestId, sequence: 0, stopped: false, targets: [],
+            error: error instanceof Error ? error.message : String(error) })
+        }
+      })().catch(() => { console.error('desktop host: market emergency result could not be sent') })
+      return
+    }
     if (message.type === 'file-drag-cancel') {
       if ('requestId' in message && typeof message.requestId === 'number') dragReads.get(message.requestId)?.abort()
       return

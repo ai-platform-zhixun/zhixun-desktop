@@ -1,7 +1,9 @@
-/** Select the isolated identity used only by unsigned Windows pilot packages. */
+/** Select the Windows enterprise identity for development and signed update releases. */
 export function resolveDesktopPilotPackage(environment, platform, unsigned) {
   if (environment.DSH_DESKTOP_PILOT !== '1') return undefined
-  if (platform !== 'win32' || !unsigned) throw new Error('desktop pilot: requires an unsigned Windows build')
+  if (platform !== 'win32' || (!unsigned && environment.DSH_DESKTOP_ENTERPRISE_UPDATE !== '1')) {
+    throw new Error('desktop pilot: requires an unsigned Windows build or an explicit signed enterprise update release')
+  }
 
   const appId = 'com.dceharness.desktop'
   const name = 'dce-harness'

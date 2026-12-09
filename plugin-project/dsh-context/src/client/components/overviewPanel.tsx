@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RING_COLOR } from '../categories'
 import { fmt } from '../format'
 import {
@@ -12,6 +13,7 @@ import type { OverviewRange as HostRange, OverviewScope, OverviewSummary, Backfi
 import { openSessionVia, seatKeyOf, type ClientCtx } from '../services'
 import { readSkillCatalog } from '../skills'
 import type { ContextSettings } from '../settings'
+import { PLUGIN_NAME, PLUGIN_VERSION } from '../meta'
 import type { SkillInfo } from '../../shared/types'
 import { daysBackOf, shiftDayKey } from '../../shared/days'
 import type { ViewKit } from '../viewkit'
@@ -30,7 +32,8 @@ import { makeOverviewSkills } from './overviewSkills'
 import { makeOverviewTally } from './overviewTally'
 import type { TallyCardKind } from './overviewTally'
 import { useLazyMount } from './useLazyMount'
-import { IconGauge } from '../primitives'
+import { makeBasicSettings } from './settingsCard'
+import { IconGauge, IconSettings } from '../primitives'
 
 export interface OverviewPanelProps {
   useSessions?: unknown
@@ -69,6 +72,7 @@ export function makeOverviewPanel(
   const OverviewProjects = makeOverviewProjects(kit)
   const OverviewSkills = makeOverviewSkills(kit)
   const OverviewTally = makeOverviewTally(kit)
+  const BasicSettings = makeBasicSettings(kit, settings)
   const ErrorBoundary = makeErrorBoundary(t)
 
   function activeLocale(): string {
@@ -90,6 +94,7 @@ export function makeOverviewPanel(
     const [metric, setMetric] = useState<HeatMetric>('tokens')
     const [page, setPage] = useState(0)
     const [retrying, setRetrying] = useState(false)
+    const [settingsOpen, setSettingsOpen] = useState(false)
     const { zoneProps, bubble } = useHoverTip()
     const [bodyRef, bodyMounted] = useLazyMount()
 
@@ -280,8 +285,17 @@ export function makeOverviewPanel(
                     >{t('ov.range.' + r)}</button>
                   ))}
                 </div>
+                <Button variant="outline" size="sm" className="lc-ov-settings" icon={<IconSettings size={14} />}
+                  aria-haspopup="dialog" onClick={() => { setSettingsOpen(true) }}>
+                  {t('plugin.settings')}
+                </Button>
               </div>
             </div>
+            <Modal open={settingsOpen} onClose={() => { setSettingsOpen(false) }}
+              className="lc-settings-dialog" contentClassName="lc-settings-dialog-content"
+              title={t('plugin.settings')} closeLabel={t('cmd.close')} description={`${PLUGIN_NAME} · v${PLUGIN_VERSION}`}>
+              <BasicSettings />
+            </Modal>
 
             {pageValue === null && pageState.error ? (
               <div className="lc-empty">{t('ov.unavailable')}</div>

@@ -22,9 +22,9 @@ test('foldStateOf classifies a running pass before a stale complete flag', () =>
   assert.equal(foldStateOf(coverageOf({ complete: false, total: 3, remaining: 0, failed: 1 })), 'stalled')
 })
 
-const OVERVIEW_ROUTE = 'api/dsh-context/overview'
+const OVERVIEW_ROUTE = 'api/zx-context/overview'
 
-const BACKFILL_ROUTE = 'api/dsh-context/backfill'
+const BACKFILL_ROUTE = 'api/zx-context/backfill'
 
 const POLL_MS = 30_000
 

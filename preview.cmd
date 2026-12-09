@@ -8,6 +8,19 @@ if not exist "%installer%" (
   exit /b 1
 )
 
+rem Use the sibling development market only when no explicit market configuration is set.
+if defined ZHIXUN_MARKET_URL goto launch
+if defined ZHIXUN_MARKET_TOKEN goto launch
+if defined ZHIXUN_MARKET_ORGANIZATION_ID goto launch
+if defined ZHIXUN_MARKET_PUBLIC_KEY_FILE goto launch
+set "market_public_key=%~dp0..\zhixun-server\.local\market-dev\development-signing-public-key.pem"
+if not exist "%market_public_key%" goto launch
+for %%I in ("%market_public_key%") do set "ZHIXUN_MARKET_PUBLIC_KEY_FILE=%%~fI"
+set "ZHIXUN_MARKET_URL=http://127.0.0.1:4318"
+set "ZHIXUN_MARKET_TOKEN=zhixun-dev-finance-only"
+set "ZHIXUN_MARKET_ORGANIZATION_ID=zhixun-test"
+
+:launch
 call "%~dp0apps\desktop\preview-pilot.cmd" --menu --installer "%installer%"
 set "preview_result=%ERRORLEVEL%"
 if not "%preview_result%"=="0" pause

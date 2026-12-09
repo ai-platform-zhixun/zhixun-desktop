@@ -229,7 +229,7 @@ describe('delta route', () => {
   test('rejects a body that is not JSON', async () => {
     const fake = liveFake({ state: archiveState(1) })
     const body = await postJson(fake.captured, DELTA_ROUTE, 'not json')
-    assert.equal((body.error as { code: string }).code, 'dsh-context/bad-request')
+    assert.equal((body.error as { code: string }).code, 'zx-context/bad-request')
   })
 
   test('rejects a missing or malformed seq', async () => {
@@ -242,7 +242,7 @@ describe('delta route', () => {
       { seq: 1, baseSeq: 1 },
     ]) {
       const body = await postJson(fake.captured, DELTA_ROUTE, payload)
-      assert.equal((body.error as { code: string }).code, 'dsh-context/bad-request')
+      assert.equal((body.error as { code: string }).code, 'zx-context/bad-request')
     }
   })
 })

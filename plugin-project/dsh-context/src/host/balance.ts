@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PlatformBalance, PlatformBalanceEntry } from '../shared/types'
 import { mountPostRoute, reply } from './postRoute'
 
-export const BALANCE_ROUTE = '/api/dsh-context/balance'
+export const BALANCE_ROUTE = '/api/zx-context/balance'
 
 const DEEPSEEK_PROVIDER = 'deepseek-official'
 
@@ -263,7 +263,7 @@ export function watchBalanceChannel(ctx: Context, version = '0.0.0'): void {
     ctx,
     deps: ['connection'],
     path: BALANCE_ROUTE,
-    label: 'dsh-context: balance route',
+    label: 'zx-context: balance route',
     handler: () => async (): Promise<Response> => {
       const [account, api] = await Promise.all([
         readAccountBalance(ctx, version),

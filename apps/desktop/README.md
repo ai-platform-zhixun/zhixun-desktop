@@ -47,7 +47,7 @@ The Session More menu offers Delete session. Confirmation names the Session. A H
 
 The local DCE preview can show a **Skip** action on every launch. It uses the gateway credential already stored in its separate preview data directory. The workspace sidebar pairs the transparent animation with bold Chinese and English wordmarks on one row. On Windows, the first-run welcome is a separate window. Both windows use the DCE taskbar icon. The main window opens with its loading page already drawn and removes that layer once the workspace and fonts are ready.
 
-Open `apps/desktop/preview-pilot.cmd` for the launch and reset options. Close any running preview before selecting reset and entering `RESET`. The launcher moves the previous sessions, settings, employee Key, and cache from `preview/local-data` to `preview/backup-*/local-data` beside the installer, then starts with fresh preview data. Installed application data and workspace files outside the preview directory remain in place.
+Open `apps/desktop/preview-pilot.cmd` for the launch and reset options. Close any running preview before selecting reset and entering `RESET`. The launcher moves the previous sessions, settings, employee Key, and cache from `preview/local-data` to `preview/backup-*/local-data` beside the installer. It retries brief Windows sharing violations and starts with fresh preview data after the move succeeds. Installed application data and workspace files outside the preview directory remain in place.
 
 The [default preinstallation manifest](config/windows-packaging/pilot-preinstalled-plugins.json) selects versioned local plugin tarballs. Packaging validates compatibility, required files, and SHA512. Set `DSH_DESKTOP_PLUGIN_ROOT` or `DSH_DESKTOP_PLUGINS_MANIFEST` to an absolute path to override the plugin directory or manifest. Local dependency tarballs declared in `dependencyArtifacts` must match the main plugin's exact dependency declarations.
 
@@ -207,6 +207,27 @@ macOS and Linux GUI launches inherit only the session manager's environment, wit
 
 <a id="develop"></a>
 
+<a id="enterprise-market-policy"></a>
+
+### Enterprise market policy
+
+For a signed DCE SUPER HARNESS Windows enterprise package, set `ZHIXUN_MARKET_URL`, `ZHIXUN_MARKET_ORGANIZATION_ID`, and `ZHIXUN_MARKET_PUBLIC_KEY_FILE` in `apps/desktop/.env.windows`. The market URL uses HTTPS with a fixed internal IP and port. The public key file is an Ed25519 PEM. A relative key path resolves beside the dotenv file. Packaging writes those public settings to `resources/enterprise-market.json` and records its digest in the application manifest.
+
+Desktop verifies the installed resource digest and uses its endpoint and verification key for both policy synchronization and Host catalog requests. The employee credential is supplied separately through `ZHIXUN_MARKET_TOKEN` in the launch environment until central identity integration. An upgrade replaces the installed resource and preserves `local-data`.
+
+The local acceptance package reads the market address, organization ID, public key file, and employee credential from its launch environment. The development [desktop shortcut script](../../preview.cmd) supplies `http://127.0.0.1:4318` and the development trust settings when those variables are unset. An unavailable market, invalid deployment resource, or missing employee credential is reported in Plugins & skills. The workspace still starts, and model access follows the independent model gateway. [Production release checklist](../../docs/zhixun-market/implementation-plan.md#production-release-checklist)
+
+The desktop checks the policy version every 30 seconds using a stable installation ID. It verifies and atomically stores the signed snapshot in `enterprise-market/emergency-policy.json` under the desktop data directory before asking the Host to stop matching releases. If that stop cannot be confirmed, the desktop replaces the Host and confirms the accepted policy with the replacement. The desktop reports completion only after confirmation. The signed snapshot stays in effect while the Server is unreachable. Keep the administrator token and signing private key in the Server environment.
+
+On Windows, the configured market Host waits for its parent to assign it to a Job Object before loading its profile. A hot stop with unexplained child processes triggers Host replacement. The replacement starts only after the previous Job reports zero active processes and its Host exits, including when Desktop must terminate remaining Job members. After confirming the policy and delivering its version-specific receipts, Desktop includes the applied sequence in its next version check.
+
+When updating the Server policy protocol, refresh the matching Electron build sources from the sibling `zhixun-server` checkout and verify the result.
+
+```sh
+node apps/desktop/scripts/sync-market-protocol.mjs --write
+node apps/desktop/scripts/sync-market-protocol.mjs --check
+```
+
 ## Develop
 
 The development application menu offers Reload Page (Cmd+R on macOS, Ctrl+R elsewhere) and Restart App and Host. Restart waits for Host shutdown before relaunching Electron and starting a new Host; neither action rebuilds source files.
@@ -344,7 +365,9 @@ Updater adapter compatibility and platform version records are documented in [El
 
 ### Mandatory update policy
 
-Packaging reads `.env.windows` or `.env.macos`: `DSH_DESKTOP_AUTO_UPDATE_ENV=test` (the default) selects `DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN`; `production` selects `DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN`. The templates leave both origins blank; fill in the selected deployment origin in the ignored local dotenv file. Local unsigned macOS builds omit this policy and do not read either file. Other modes require the selected origin before preparation or signing, including unsigned Windows and preparation-only builds; the unselected origin is optional. These settings never fall back to the parent environment or the other deployment. Packaging embeds the selected policy with the application ID; packaged applications ignore runtime overrides.
+For signed DCE SUPER HARNESS Windows x64 enterprise builds, `DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN` sets the HTTPS origin for both the software feed at `/desktop-updates/win-x64/` and the version policy at `/api/v0/check_client_update`. The package embeds this origin. The local acceptance installer omits the enterprise feed. A failed policy request preserves a mandatory decision for the running process. The [production release checklist](../../docs/zhixun-market/implementation-plan.md#production-release-checklist) tracks retaining a confirmed requirement across restarts. [Server publishing setup](../../../zhixun-server/README.md#终端监控与软件发布源)
+
+Standard release packaging reads `.env.windows` or `.env.macos`. The default `DSH_DESKTOP_AUTO_UPDATE_ENV=test` selects `DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN`, and `production` selects `DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN`. Fill in the selected origin in the ignored local dotenv file before preparation or signing. The unselected origin is optional. The local DCE SUPER HARNESS acceptance package and local unsigned macOS builds omit mandatory update policy. Local unsigned macOS packaging also skips both dotenv files. Packaging embeds the selected policy with the application ID and uses the selected deployment's file settings for release configuration.
 
 `DSH_DESKTOP_MANDATORY_UPDATE_CONFIG` JSON supplies test login origins and optional polling and download-page options; packaging rejects `origin` and `authentication` inside it. The page allowlist defaults to the selected service origin; explicitly allow other approved download-page origins when needed. Test builds select `feishu-test` and require `allowedAuthOrigins` in `DSH_DESKTOP_MANDATORY_UPDATE_CONFIG`; production selects `anonymous` and rejects that field. Each login origin must be an HTTPS origin without credentials, path, query, or fragment. The login window permits document navigation only to the selected policy origin and these configured origins. Policy requests reject redirects; only test authentication carries gateway cookies. Unpackaged development instead reads a complete policy JSON from this variable and requires `DSH_DESKTOP_APP_ID`; absent JSON disables development policy queries, and only anonymous development permits HTTP `127.0.0.1`. A user-initiated ordinary check triggers policy work concurrently but never waits for or reports a policy failure. Only a confirmed blocking decision cancels ordinary dialogs. Test authentication waits until the active ordinary dialog finishes, and cancellation or failure does not discard the updater result.
 

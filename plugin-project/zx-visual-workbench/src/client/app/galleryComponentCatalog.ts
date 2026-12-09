@@ -1,0 +1,165 @@
+import type { LocalText } from '../../shared/schema'
+import { registry } from '../registry'
+import type { ComponentDefinition } from '../registry/types'
+
+type ChartPurpose = 'compare' | 'trend' | 'share' | 'distribution' | 'conversion'
+export type ChartFindMode = 'shape' | 'purpose'
+export type GalleryVariantValues = Record<string, string | number | boolean>
+
+export interface GalleryComponentEntry {
+  id: string
+  name: LocalText
+  definition: ComponentDefinition<unknown>
+  purposes?: readonly ChartPurpose[]
+  variant?: string
+  values?: GalleryVariantValues
+  aliases?: readonly string[]
+}
+
+export interface GalleryComponentGroup {
+  id: string
+  name: LocalText
+  components: GalleryComponentEntry[]
+}
+
+const purposes: Record<ChartPurpose, LocalText> = {
+  compare: { zh: '做比较', en: 'Compare values' },
+  trend: { zh: '看趋势', en: 'Track trends' },
+  share: { zh: '看占比', en: 'See composition' },
+  distribution: { zh: '看分布', en: 'Explore distributions' },
+  conversion: { zh: '看转化', en: 'Track conversion' },
+}
+
+const charts: readonly [string, ...ChartPurpose[]][] = [
+  ['chart.bar', 'compare'],
+  ['chart.line', 'trend'],
+  ['chart.pie', 'share'],
+  ['chart.scatter', 'distribution'],
+  ['chart.heatmap', 'distribution'],
+  ['chart.boxplot', 'distribution'],
+  ['chart.radar', 'compare'],
+  ['chart.funnel', 'conversion'],
+  ['chart.treemap', 'share'],
+  ['chart.sunburst', 'share'],
+  ['chart.parallel', 'distribution'],
+  ['chart.map', 'distribution'],
+  ['chart.candlestick', 'trend'],
+  ['chart.theme-river', 'trend'],
+]
+
+const categories = {
+  charts: { name: { zh: '图表', en: 'Charts' }, ids: charts.map(([id]) => id) },
+  tables: { name: { zh: '表格', en: 'Tables' }, ids: ['ui.table', 'ui.detail-list', 'ui.rank-list'] },
+  metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar', 'chart.gauge'] },
+  process: { name: { zh: '关系与流程', en: 'Relationships and processes' }, ids: [
+    'chart.tree', 'chart.graph', 'chart.sankey', 'chart.lines', 'process.flow-chart', 'process.event-timeline',
+    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph',
+  ] },
+  filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search'] },
+}
+
+export type GalleryComponentCategory = keyof typeof categories
+const chartPurposes = new Map(charts.map(([id, ...tags]) => [id, tags] as const))
+
+export const galleryComponentCategories = (Object.keys(categories) as GalleryComponentCategory[]).map(id => ({
+  id,
+  name: categories[id].name,
+  components: categories[id].ids.flatMap<GalleryComponentEntry>(componentId => {
+    const definition = registry.get(componentId)
+    if (!definition) return []
+    return [{
+      id: componentId, name: definition.name, definition, purposes: chartPurposes.get(componentId),
+      ...(componentId === 'chart.pie' ? { values: { mode: 'pie' } } : {}),
+    }]
+  }),
+}))
+
+interface ChartVariant {
+  id: string
+  variant: string
+  name: LocalText
+  values: GalleryVariantValues
+  purposes: readonly ChartPurpose[]
+  featured?: true
+  aliases?: readonly string[]
+}
+
+const chartVariants: ChartVariant[] = [
+  { id: 'chart.bar', variant: 'horizontal', name: { zh: '横向柱状图', en: 'Horizontal bar chart' },
+    values: { orientation: 'horizontal' }, purposes: ['compare'], featured: true, aliases: ['条形图', '横向条形图'] },
+  { id: 'chart.bar', variant: 'vertical', name: { zh: '纵向柱状图', en: 'Column chart' },
+    values: { orientation: 'vertical' }, purposes: ['compare'], aliases: ['竖向柱状图', 'vertical bar chart'] },
+  { id: 'chart.bar', variant: 'grouped', name: { zh: '分组柱状图', en: 'Grouped bar chart' },
+    values: { mode: 'grouped' }, purposes: ['compare'], featured: true },
+  { id: 'chart.bar', variant: 'stacked', name: { zh: '堆叠柱状图', en: 'Stacked bar chart' },
+    values: { mode: 'stacked' }, purposes: ['share'], featured: true },
+  { id: 'chart.bar', variant: 'horizontal-stacked', name: { zh: '堆叠条形图', en: 'Horizontal stacked bar chart' },
+    values: { orientation: 'horizontal', mode: 'stacked' }, purposes: ['share'], aliases: ['横向堆叠柱状图'] },
+  { id: 'chart.bar', variant: 'signed', name: { zh: '正负条形图', en: 'Diverging bar chart' },
+    values: { orientation: 'horizontal', mode: 'stacked', sampleSigned: true }, purposes: ['compare'] },
+  { id: 'chart.line', variant: 'area', name: { zh: '面积图', en: 'Area chart' },
+    values: { lineShape: 'area' }, purposes: ['trend'], featured: true },
+  { id: 'chart.line', variant: 'gradient', name: { zh: '渐变面积图', en: 'Gradient area chart' },
+    values: { lineShape: 'gradient' }, purposes: ['trend'], aliases: ['渐变折线图'] },
+  { id: 'chart.pie', variant: 'pie', name: { zh: '普通饼图', en: 'Standard pie chart' },
+    values: { mode: 'pie' }, purposes: ['share'] },
+  { id: 'chart.pie', variant: 'donut', name: { zh: '环形图', en: 'Donut chart' },
+    values: { mode: 'donut' }, purposes: ['share'], featured: true, aliases: ['甜甜圈图', 'doughnut chart'] },
+  { id: 'chart.pie', variant: 'half-donut', name: { zh: '半环形图', en: 'Half donut chart' },
+    values: { mode: 'half-donut' }, purposes: ['share'] },
+  { id: 'chart.pie', variant: 'rounded-donut', name: { zh: '圆角环形图', en: 'Rounded donut chart' },
+    values: { mode: 'rounded-donut' }, purposes: ['share'] },
+  { id: 'chart.pie', variant: 'nested-donut', name: { zh: '多层环形图', en: 'Nested donut chart' },
+    values: { mode: 'nested-donut' }, purposes: ['share'], aliases: ['多层环形', '多层环形饼图'] },
+  { id: 'chart.pie', variant: 'rose', name: { zh: '玫瑰图', en: 'Rose chart' },
+    values: { mode: 'rose' }, purposes: ['share'], aliases: ['南丁格尔玫瑰图'] },
+  { id: 'chart.scatter', variant: 'bubble', name: { zh: '气泡图', en: 'Bubble chart' },
+    values: { mode: 'bubble' }, purposes: ['distribution'], featured: true },
+  { id: 'chart.funnel', variant: 'pyramid', name: { zh: '金字塔图', en: 'Pyramid chart' },
+    values: { mode: 'pyramid' }, purposes: ['conversion'], featured: true },
+]
+
+const directoryByCategory = new Map(galleryComponentCategories.map(group => [group.id, group]))
+const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured'>>(variant => {
+  const entry = directoryByCategory.get('charts')?.components.find(chart => chart.id === variant.id)
+  return entry ? [{ ...entry, ...variant }] : []
+})
+
+const normalize = (value: string) => value.normalize('NFKC').toLowerCase().trim()
+
+function searchEntries(entries: readonly GalleryComponentEntry[], query: string): GalleryComponentEntry[] {
+  const terms = query.split(/\s+/u)
+  const matches = (values: readonly string[]) => terms.every(term => values.some(value => normalize(value).includes(term)))
+  const names = (entry: GalleryComponentEntry) => [entry.name.zh, entry.name.en, ...(entry.aliases ?? [])]
+  const exact = entries.filter(entry => [...names(entry), entry.variant ? '' : entry.id].some(value => normalize(value) === query))
+  if (exact.length > 0) return exact
+  return entries.filter(entry => matches(names(entry)) || (!entry.variant && matches([
+    ...names(entry), entry.id, ...entry.definition.keywords, entry.definition.description.zh, entry.definition.description.en,
+  ])))
+}
+
+export function filterGalleryComponents(category: GalleryComponentCategory, mode: ChartFindMode, query: string): GalleryComponentGroup[] {
+  const group = directoryByCategory.get(category)
+  if (!group) return []
+  const search = normalize(query)
+  const usePurposes = category === 'charts' && mode === 'purpose'
+  const entries = category === 'charts' && (search || usePurposes)
+    ? [...group.components, ...variants.filter(variant => search || variant.featured)] : group.components
+  const components = search ? searchEntries(entries, search) : entries
+  if (!usePurposes) return [{ ...group, components }]
+  return (Object.keys(purposes) as ChartPurpose[]).map(id => ({
+    id,
+    name: purposes[id],
+    components: components.filter(entry => entry.purposes?.includes(id)),
+  })).filter(purpose => purpose.components.length > 0)
+}
+
+export function galleryVariantPreview(definition: ComponentDefinition<unknown>, values: GalleryVariantValues) {
+  const { sampleGrouping, lineShape, ...config } = values
+  if (typeof lineShape === 'string') {
+    config['area'] = lineShape !== 'line'
+    config['areaFill'] = lineShape === 'gradient' ? 'gradient' : 'solid'
+  }
+  if (definition.id === 'dsh-context.timeline' && sampleGrouping === false) config['showBands'] = false
+  return { previewConfig: config, includeSampleGroup: sampleGrouping !== false }
+}

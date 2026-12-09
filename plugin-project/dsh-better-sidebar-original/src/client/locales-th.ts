@@ -659,7 +659,7 @@ export const th: Record<string, string> = {
   contextDiagnostics: 'การวินิจฉัยบริบท',
   contextDiagnosticsTarget: 'เซสชันปัจจุบัน',
   contextDiagnosticsFailed: 'เปิดการวินิจฉัยบริบทของ “{label}” ไม่ได้',
-  contextDiagnosticsUnavailable: 'หน้า “บริบท” ของ dsh-context ใช้ไม่ได้ (ยังไม่ได้ติดตั้งหรือลงทะเบียน)',
+  contextDiagnosticsUnavailable: 'หน้า “บริบท” ของ zx-context ใช้ไม่ได้ (ยังไม่ได้ติดตั้งหรือลงทะเบียน)',
   contextDiagnosticsNavigation: 'หาบทสนทนานั้นไม่พบ',
   contextDiagnosticsTimeout: 'เปิดเกินเวลา — ลองอีกครั้ง',
   contextDiagnosticsOpenFailed: 'เปิดหน้าไม่สำเร็จ',

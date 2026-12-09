@@ -1,13 +1,16 @@
 /** Validate the assembled application, including native Office conversion outside ASAR. */
 import { isAbsolute, join, parse } from 'node:path'
 import { existsSync, mkdtempSync, rmdirSync, symlinkSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { readAsar } from 'app-builder-lib/out/asar/asar.js'
 import { desktopArtifactOutput, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { readDesktopRuntime, verifyDesktopRuntime } from '../src/runtime-tree.ts'
 import { verifyWindowsCode } from './windows-runtime-signature.mjs'
 import { smokePreparedRuntime } from './smoke-prepared-runtime.ts'
 import { resolveDesktopPackageTarget } from './package-target.ts'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { marketDeploymentDigest, marketDeploymentFileName, parseMarketDeployment } from '../src/enterprise-market/deployment.ts'
 
 const paths = resolveDesktopTargetBuildPaths()
 const { values } = parseArgs({
@@ -27,14 +30,31 @@ const application = installedApplication ?? (windows ? join(artifacts, 'win-unpa
   : join(artifacts, target === 'mac-arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app', 'Contents'))
 const pilot = resolveDesktopPilotPackage(process.env, windows ? 'win32' : 'darwin', values.unsigned)
 
+async function verifyMarketResource(resources: string): Promise<void> {
+  const file = join(resources, marketDeploymentFileName)
+  const archive = await readAsar(join(resources, 'app.asar'))
+  const manifest: unknown = JSON.parse((await archive.readFile('package.json')).toString('utf8'))
+  const digest = typeof manifest === 'object' && manifest !== null && 'dshEnterpriseMarketDeploymentDigest' in manifest
+    ? manifest.dshEnterpriseMarketDeploymentDigest : undefined
+  const enterprise = process.env.DSH_DESKTOP_ENTERPRISE_UPDATE === '1'
+  if (!enterprise) {
+    if (digest !== undefined || existsSync(file)) throw new Error('desktop smoke: unexpected enterprise market configuration')
+    return
+  }
+  const content = await readFile(file)
+  if (marketDeploymentDigest(content) !== digest) throw new Error('desktop smoke: market configuration digest differs from the installed manifest')
+  parseMarketDeployment(JSON.parse(content.toString('utf8')))
+}
+
 async function smokeApplication(directory: string): Promise<void> {
   const resources = join(directory, windows ? 'resources' : 'Resources')
-  if (pilot !== undefined && (existsSync(join(resources, 'app-update.yml')) || !existsSync(join(resources, 'desktop-pilot.patch.yml')))) {
-    throw new Error('desktop pilot: packaged resources must include the pilot profile overlay and omit the update feed')
+  if (pilot !== undefined && (existsSync(join(resources, 'app-update.yml')) !== !values.unsigned || !existsSync(join(resources, 'desktop-pilot.patch.yml')))) {
+    throw new Error('desktop enterprise: packaged resources must match the selected update and profile configuration')
   }
   if (pilot !== undefined && !['icon.png', 'tray.ico', 'mark.gif'].every(asset => existsSync(join(resources, asset)))) {
     throw new Error(`desktop pilot: packaged resources are missing ${pilot.productName} brand artwork`)
   }
+  if (pilot !== undefined) await verifyMarketResource(resources)
   const executable = windows ? join(directory, `${pilot?.productName ?? 'DeepSeek Harness'}.exe`) : join(directory, 'MacOS', 'DeepSeek Harness')
   const descriptor = await verifyDesktopRuntime(paths.dsh, readDesktopRuntime(paths.dsh).release.version,
     resolveDesktopPackageTarget(target))

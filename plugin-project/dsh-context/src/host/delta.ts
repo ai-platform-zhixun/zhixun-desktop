@@ -13,7 +13,7 @@ import { incrementOf } from '../shared/increment'
 import { contextDeltaOf, type ContextDelta } from '../shared/delta'
 import type { ContextHeaders, HeaderRecord } from '../shared/types'
 
-export const DELTA_ROUTE = '/api/dsh-context/delta'
+export const DELTA_ROUTE = '/api/zx-context/delta'
 
 interface DeltaRequest {
   seq: number | null
@@ -65,7 +65,7 @@ export function watchDeltaChannel(
     ctx,
     deps: ['connection', 'sessions'],
     path: DELTA_ROUTE,
-    label: 'dsh-context: delta route',
+    label: 'zx-context: delta route',
     gate,
     handler: (c) => {
       const sessions = c.get('sessions') as { get?(id: string): unknown } | undefined
@@ -80,7 +80,7 @@ export function watchDeltaChannel(
         const seq = seqOf(body?.seq)
         const baseSeq = seqOf(body?.baseSeq)
         if (typeof sessionId !== 'string' || sessionId === '' || seq === undefined || baseSeq === undefined) {
-          return failure('dsh-context/bad-request', 'sessionId, seq and baseSeq are required')
+          return failure('zx-context/bad-request', 'sessionId, seq and baseSeq are required')
         }
 
         try {

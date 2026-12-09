@@ -20,7 +20,7 @@ import {
   resolveWindowsUpdatePublisher,
   scrubWindowsSigningEnvironment,
 } from './windows-sign.mjs'
-import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+import { resolveDesktopAutoUpdateConfig, resolveEnterpriseDesktopUpdateFeed } from './desktop-auto-update-environment.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -30,6 +30,8 @@ import { installWindowsDirectoryInstaller } from './windows-directory-installer.
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
+import { readEnterpriseMarketPackageSettings, writeEnterpriseMarketResource } from './enterprise-market-deployment.mjs'
+import { marketDeploymentDigest, serializeMarketDeployment } from '../src/enterprise-market/deployment.ts'
 import {
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
@@ -60,6 +62,9 @@ export function createElectronBuilderConfig(
   }
   const unsigned = env.DSH_DESKTOP_UNSIGNED === '1'
   const pilot = resolveDesktopPilotPackage(env, resolvedPlatform, unsigned)
+  const enterpriseUpdate = pilot !== undefined && !unsigned && env.DSH_DESKTOP_ENTERPRISE_UPDATE === '1'
+  const enterpriseFeed = enterpriseUpdate ? resolveEnterpriseDesktopUpdateFeed(env, resolvedPlatform, resolvedArch) : undefined
+  const marketDeployment = enterpriseUpdate ? readEnterpriseMarketPackageSettings(env) : undefined
   const appId = pilot?.appId ?? resolveDesktopAppId(env)
   const pilotAssets = pilot === undefined ? undefined : fileURLToPath(new URL('../resources/dce-harness/', import.meta.url))
   const windowsIcon = pilotAssets === undefined ? fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)) : join(pilotAssets, 'icon.ico')
@@ -70,7 +75,8 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
-  const policy = pilot !== undefined || (packagesMacOS && unsigned) ? undefined : resolveDesktopPolicyEnvironment(env)
+  const policy = enterpriseFeed ? { origin: enterpriseFeed.origin, allowedPageOrigins: [enterpriseFeed.origin], authentication: 'anonymous' }
+    : pilot !== undefined || (packagesMacOS && unsigned) ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
@@ -103,7 +109,7 @@ export function createElectronBuilderConfig(
   if (windowsSigner !== undefined) {
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
-  const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
+  const update = unsigned ? undefined : enterpriseFeed ?? resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
@@ -117,6 +123,7 @@ export function createElectronBuilderConfig(
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? 'nightly',
       ...pilot?.metadata,
+      ...(marketDeployment === undefined ? {} : { dshEnterpriseMarketDeploymentDigest: marketDeploymentDigest(serializeMarketDeployment(marketDeployment)) }),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
@@ -125,7 +132,8 @@ export function createElectronBuilderConfig(
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    artifactName: pilot?.installerName ?? `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: enterpriseUpdate ? 'DCE SUPER HARNESS-${version}.exe'
+      : pilot?.installerName ?? `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,
@@ -218,6 +226,7 @@ export function createElectronBuilderConfig(
     afterPack: async context => {
       const { verifyDesktopRuntime } = await import('../lib/types/runtime-tree.js')
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+      if (marketDeployment !== undefined) await writeEnterpriseMarketResource(resourcesDir, marketDeployment)
       if (resolvedPlatform === 'darwin' && update !== undefined) {
         await writeMacOSAppUpdateConfig(resourcesDir, resolveMacOSAppUpdateFeed(context.packager.config.publish),
           context.packager.appInfo.updaterCacheDirName)

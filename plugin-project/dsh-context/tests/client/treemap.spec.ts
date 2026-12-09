@@ -203,7 +203,7 @@ describe('versionSource', () => {
 const HOUR_MS = 60 * 60 * 1000
 const RETRY_MS = 30_000
 const RETRY_MAX = 5
-const ROUTE = 'api/dsh-context/version'
+const ROUTE = 'api/zx-context/version'
 
 interface Call {
   url: string

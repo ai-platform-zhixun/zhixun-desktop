@@ -4,9 +4,28 @@ import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import test from 'node:test'
-import { archivePreviewData } from '../scripts/preview-pilot-data.ts'
+import { archivePreviewData, isolatedAcceptancePreviewRoot } from '../scripts/preview-pilot-data.ts'
 import { migrateLegacyPreviewData } from '../scripts/legacy-preview-data.ts'
 import { makeDesktopPilotTemp } from './fixtures/desktop-pilot-temp.mjs'
+
+test('an isolated acceptance root stays beside the installer and reopens only its own profile', async t => {
+  const root = makeDesktopPilotTemp('dce-preview-test-root-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const installer = join(root, 'DCE SUPER HARNESS.exe')
+  await writeFile(installer, '')
+  const fresh = join(root, 'dce-preview-acceptance-fresh')
+  const existing = join(root, 'dce-preview-acceptance-existing')
+  const junction = join(root, 'dce-preview-acceptance-junction')
+  await Promise.all([mkdir(fresh), mkdir(existing)])
+  await writeFile(join(existing, 'user-data.json'), '{}')
+  await symlink(fresh, junction, process.platform === 'win32' ? 'junction' : 'dir')
+  await assert.rejects(isolatedAcceptancePreviewRoot(existing, installer), /验收/u)
+  await assert.rejects(isolatedAcceptancePreviewRoot(junction, installer), /验收/u)
+  await assert.rejects(isolatedAcceptancePreviewRoot(join(root, 'preview'), installer), /验收/u)
+  assert.equal(await isolatedAcceptancePreviewRoot(fresh, installer), fresh)
+  await mkdir(join(fresh, 'local-data'))
+  assert.equal(await isolatedAcceptancePreviewRoot(fresh, installer), fresh)
+})
 
 test('reset archives the program-local preview data and can run again on an empty preview', async (t) => {
   const root = makeDesktopPilotTemp('dce-preview-reset-test-')
@@ -38,6 +57,34 @@ test('reset refuses redirected preview directories before moving anything', asyn
   await symlink(join(root, 'outside'), join(preview, 'local-data'), process.platform === 'win32' ? 'junction' : 'dir')
   await assert.rejects(archivePreviewData(preview), /预览目录/u)
   assert.equal(await readFile(join(preview, 'marker.txt'), 'utf8'), 'live preview')
+})
+
+test('reset retries a brief Windows sharing violation without losing profile data', { skip: process.platform !== 'win32' }, async t => {
+  const root = makeDesktopPilotTemp('dce-preview-reset-sharing-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const source = join(root, 'local-data')
+  await mkdir(source)
+  await writeFile(join(source, 'marker.txt'), 'preview data')
+  const rename = fs.rename
+  let attempts = 0
+  const mocked = t.mock.method(fs, 'rename', async (from, to) => {
+    if (from === source && ++attempts === 1) {
+      assert.equal(await readFile(join(source, 'marker.txt'), 'utf8'), 'preview data')
+      throw Object.assign(new Error('sharing violation'), { code: 'EPERM' })
+    }
+    await rename(from, to)
+  })
+  syncBuiltinESMExports()
+  try {
+    const backup = await archivePreviewData(root)
+    assert.ok(backup)
+    assert.equal(attempts, 2)
+    assert.equal(await readFile(join(backup, 'local-data', 'marker.txt'), 'utf8'), 'preview data')
+    await assert.rejects(readFile(join(source, 'marker.txt')), { code: 'ENOENT' })
+  } finally {
+    mocked.mock.restore()
+    syncBuiltinESMExports()
+  }
 })
 
 test('legacy preview is copied once with sessions and skills kept on the new drive', async (t) => {

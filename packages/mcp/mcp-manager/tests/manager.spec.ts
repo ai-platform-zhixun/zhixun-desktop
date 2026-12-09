@@ -1059,6 +1059,16 @@ describe('mcp-manager', () => {
     await vi.waitFor(() => { expect(manager.list().map(view => view.name)).toEqual(['base']) })
   })
 
+  it('keeps a registered HTTP endpoint literal and refuses redirects', async () => {
+    const { manager } = await mountWorld({ withSettings: false })
+    expect(() => manager.register('local', { transport: 'stdio', command: 'echo', rejectRedirects: true }))
+      .toThrow('redirect refusal requires an HTTP transport')
+    const url = 'https://mcp.example.com/mcp'
+    manager.register('pinned', { transport: 'streamable-http', url, rejectRedirects: true })
+    await waitForState(manager, 'pinned', 'connected')
+    expect(transportConfigs).toContainEqual({ url, requestInit: { headers: {}, redirect: 'error' } })
+  })
+
   it('refuses a settings entry that takes a registered name', async () => {
     const { manager, settings } = await mountWorld()
     manager.register('app', { transport: 'stdio', command: 'echo' })

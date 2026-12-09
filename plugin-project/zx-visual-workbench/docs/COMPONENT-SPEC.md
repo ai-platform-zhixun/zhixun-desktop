@@ -1,0 +1,61 @@
+# 组件开发规范（COMPONENT SPEC）
+
+所有可视化组件遵守本规范。参考实现：`src/client/components/charts/bar.tsx`（图表）、`ui/metricCard.tsx`（基础组件）、`process/timeline.tsx`（过程关系）、`widget/employeeInfo.tsx`（业务控件）。
+
+## 文件规则
+
+- 每个组件一个文件：`src/client/components/<分类>/<id>.tsx`，分类目录为 `charts`、`ui`、`process`、`widget`。
+- 文件用 TypeScript + JSX（esbuild `jsx: automatic`，不 import React；需要类型时 `import type { ReactElement } from 'react'`）。
+- 导出 `export const <camelId> = defineComponent<DataType>({ ... })`，从 `../registry/types` 引入 `defineComponent`。
+- 一批组件写一个聚合文件 `<分类>/<组名>/index.ts`（如 `charts/basic/index.ts`），`export const <组名>Batch: ComponentDefinition[] = [ ... ]`。若组件直接放分类目录下，则聚合文件为 `<分类>/index-<组名>.ts`。
+- 禁止引入任何第三方依赖、禁止网络、禁止全局副作用。只允许 import 本项目内模块和 react 类型。
+- 每个文件只做一件事，尽量控制在 400 行以内，纯逻辑（prepare/布局计算）与渲染分离。
+
+## ComponentDefinition 契约
+
+```ts
+{
+  id: string              // 稳定点分 id：chart.* / ui.* / process.* / widget.*
+  kind: 'chart' | 'ui' | 'process' | 'widget'
+  source: 'self'          // 自研组件
+  name / description: { zh, en }
+  keywords: string[]      // 搜索关键词，中英混合
+  version: '1.0.0'
+  variants: [{ zh, en }]  // 通过配置实现的展示形式
+  fields: DataFieldRole[] // 数据字段角色声明
+  propsSchema: SchemaNode // 配置项（object 根节点）
+  styleSchema: SchemaNode // 样式项（object 根节点）
+  events: ComponentEventSpec[]  // 交互事件声明
+  sample: () => ({ rows, mapping })   // 真实感模拟数据（禁止敏感真实数据）
+  prepare: (bound, config) => D       // 纯函数：绑定数据 → 渲染数据
+  render: (props: ComponentRenderProps<D>) => ReactElement | null
+}
+```
+
+## 渲染要求
+
+- `render` 接收 `data / config / style / width / height / emit / filter / clearFilter`。
+- 视觉：深色背景（`THEME`），白色标题（`#f2f5f8`），高对比浅灰正文（`#c3ccd6`），蓝色强调（`#4c8dff`），卡片圆角、统一间距、高信息密度。禁止白底浅字低对比。
+- SVG 图表用 `registry/toolkit.ts` 的 `PALETTE/THEME/colorAt/scaleLinear/niceTicks/formatNumber/arcPath/polar/roundedRect/smoothPath/seededRandom`。
+- CSS 实现的图表（进度条、热力格等）用内联 style 对象，不引入 CSS 文件。
+- 所有组件必须真实渲染数据，支持空数据（显示空态文案，不崩溃）、加载与错误由外层 BlockFrame 处理。
+- 交互必须真实：可点击元素调用 `emit(type, payload)`；有筛选输入的组件把当前值通过 `emit('filter', { field, value })` 发出；收到 `filter` prop 时高亮或过滤，并提供清除入口（`clearFilter`）。
+- 尺寸：组件按 `width/height` 渲染（SVG 图表），HTML 布局组件用 100% 宽自适应；不得溢出容器，文字超长省略。
+
+## 数据约定
+
+- `prepare(bound, config)` 是纯函数：`bound.rows` 为原始行，`bound.mapping` 为角色→字段映射（role key 见 `fields`）。
+- 数值计算必须确定（不使用 Math.random；随机布局用 `seededRandom`）。
+- 统计（求和/均值/排序/占比）在 prepare 中完成，使用 `shared/transforms.ts` 工具或等价确定性代码。
+
+## 测试要求
+
+- 每个组件在 `sample()` 中提供覆盖主路径的模拟数据。
+- 纯逻辑（prepare、布局函数）不得依赖 DOM，供 `scripts/test.mjs` 的 node 测试直接调用。
+- 提交前自检：`npm run build` 通过、`npm run test` 通过。
+
+## Schema 编写要求
+
+- 根节点 `type: 'object'`，属性含 `title: { zh, en }`；常用 type：`string/number/boolean/enum/color/colors/string-list`。
+- 每个配置项给合理 `default`；枚举选项用 `options: [{ value, label }]`。
+- propsSchema 放行为配置（方向、模式、显示开关、数量限制）；styleSchema 放颜色、配色、字号、间距等。

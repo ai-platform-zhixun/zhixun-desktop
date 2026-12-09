@@ -223,7 +223,7 @@ export function createCatalogService(options: CatalogOptions = {}): CatalogServi
 
 function currentVersionOf(): string | undefined {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('dsh-context/package.json')), 'utf8'))
+    const parsed: unknown = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('zx-context/package.json')), 'utf8'))
     const version = asRecord(parsed)?.version
     /* v8 ignore next 1 */
     return typeof version === 'string' && version !== '' ? version : undefined

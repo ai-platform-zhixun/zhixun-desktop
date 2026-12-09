@@ -103,6 +103,8 @@ export function apply(ctx: Context): void {
 
 `register(name, entry)` accepts every configured-entry field except `enabled` and applies the same validation. A registration lasts for the calling plugin's lifetime: disabling or uninstalling the plugin through the plugin manager unloads it, and the registration's disposal unmounts the server and withdraws its tools before the plugin's disposal settles. Values the server resolved stay in the credentials provider. A registered name must differ from every configured entry and every other registration; the registration and a later settings write both refuse a collision. Settings does not edit registered entries.
 
+HTTP registrations may set `rejectRedirects: true` to connect to a literal approved endpoint. The manager disables credential template expansion and refuses HTTP redirects for that registration. Omission preserves normal template expansion and redirects.
+
 ### Observing and recovering
 
 `ctx.mcpManager.list()` returns each server's `name`, `configured` flag, and live `status`, listing configured entries before registered ones. The list includes removed entries whose cleanup is still pending or failed, with `configured: false`; a cleanup failure retains the row until the Host restarts. Cleanup status retains the first diagnostic and reports `closeConfirmed: false` if any instance or probe could not confirm closure. Published status changes emit `mcp-manager/status` while the manager is live, including cleanup failures after an entry's removal. Lifecycle operations do not wait for listeners; synchronous throws and returned promise rejections are logged without skipping other listeners.

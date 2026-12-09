@@ -12,7 +12,7 @@ const HOME_PROBE_PACKAGES = ['@deepseek-ai/dsh', ...LIBRARY_PROBE_PACKAGES] as c
 
 function ownPackageRoot(): string {
   try {
-    return dirname(fileURLToPath(import.meta.resolve('dsh-context/package.json')))
+    return dirname(fileURLToPath(import.meta.resolve('zx-context/package.json')))
   } catch {
     /* v8 ignore next */
     return dirname(fileURLToPath(import.meta.url))
@@ -98,7 +98,7 @@ export function detectHarnessVersion(
 ): string | undefined {
   const running = probeRunningTree((specifier) => {
     const url = resolveUrl(specifier)
-    if (!url.startsWith('file:')) throw new Error(`dsh-context: non-file module URL for ${specifier}`)
+    if (!url.startsWith('file:')) throw new Error(`zx-context: non-file module URL for ${specifier}`)
     return fileURLToPath(url)
   }, pluginRoot)
   if (running !== undefined) return running
