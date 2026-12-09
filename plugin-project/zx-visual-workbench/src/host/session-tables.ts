@@ -19,6 +19,8 @@ export interface SessionInput {
   attachments: readonly FileAttachmentRef[]
   read?: (ref: FileAttachmentRef, signal: AbortSignal) => AsyncIterable<Uint8Array>
   projectSource?: (sourceId: string) => Promise<{ projectId: string; rows: Record<string, unknown>[] }>
+  creationComponents?: readonly import('../shared/types').CreationComponent[]
+  canvas?: import('../shared/project-conversation').SessionCanvasContext
   signal: AbortSignal
 }
 

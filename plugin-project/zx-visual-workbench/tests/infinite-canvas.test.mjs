@@ -26,6 +26,12 @@ test('saved coordinates including negative coordinates replace automatic placeme
   assert.deepEqual(saved.map(({ x, y }) => [x, y]), [[-46, 93], [195, 246]])
 })
 
+test('independent freeform card dimensions survive saving and leave legacy defaults available', () => {
+  const input = page([{ ...block('wide'), width: 677, height: 190 }, block('original')], 'freeform')
+  const reopened = geometry.sceneRects(JSON.parse(JSON.stringify(input)))
+  assert.deepEqual(reopened.map(rect => [rect.width, rect.height]), [[677, 190], [532, 202]])
+})
+
 test('zoom keeps the world point under the pointer fixed and fit includes negative coordinates', () => {
   const center = { x: 100, y: 40 }
   assert.deepEqual(geometry.zoomAround({ x: 10, y: 20, scale: 1 }, center, 2), { x: -80, y: 0, scale: 2 })

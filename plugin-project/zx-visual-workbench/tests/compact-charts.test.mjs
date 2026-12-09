@@ -27,11 +27,65 @@ const exportsObject = { exports: {} }
 new Function('module', 'exports', 'require', outputFiles[0].text)(exportsObject, exportsObject.exports, require)
 const { registry, FilterStore, routeEvent } = exportsObject.exports
 
+test('report components register and cross tabs total source rows without summing distinct subtotals', () => {
+  for (const id of ['ui.text-block', 'ui.image-block', 'ui.annotation', 'ui.filter-status', 'ui.number-range']) {
+    assert.ok(registry.get(id), id)
+  }
+  const data = prepare('ui.pivot-table', [
+    { team: 'A', month: 'Jan', employee: 'E01' }, { team: 'A', month: 'Feb', employee: 'E01' },
+    { team: 'B', month: 'Jan', employee: 'E02' },
+  ], { category: 'team', series: 'month', value: 'employee' }, { aggregation: 'countDistinct' })
+  assert.deepEqual(data.rows.map(row => [row.key, row.totals]), [['A', [1]], ['B', [1]]])
+  assert.deepEqual(data.totals, [2])
+})
+
 function prepare(id, rows, mapping, config = {}) {
   const definition = registry.get(id)
   assert.ok(definition, id)
   return definition.prepare({ rows, mapping, fields: Object.keys(rows[0] ?? {}) }, config)
 }
+
+test('a metric card derives actual, target, prior period and recent trend from its bound rows', () => {
+  const rows = [
+    { month: '2026-01', actual: 80, goal: 65, previous: 40 },
+    { month: '2026-01', actual: -20, goal: 15, previous: 10 },
+    { month: '2026-02', actual: 50, goal: 60, previous: 50 },
+  ]
+  const metric = prepare('ui.metric-card', rows, { value: 'actual', target: 'goal', detail: 'previous', time: 'month' },
+    { aggregation: 'sum', showTrend: true })
+  assert.equal(metric.value, 110)
+  assert.equal(metric.target, 140)
+  assert.equal(metric.previous, 100)
+  assert.deepEqual(metric.trend, [60, 50])
+})
+
+test('bar, line and combo render reference values outside their original numerical extent', () => {
+  for (const id of ['chart.bar', 'chart.line', 'chart.combo']) {
+    const definition = registry.get(id)
+    const { rows, mapping } = definition.sample()
+    const config = { referenceTarget: 2000, referenceLower: -3, referenceUpper: 1000 }
+    const data = prepare(id, rows, mapping, config)
+    const markup = renderToStaticMarkup(React.createElement(definition.render, {
+      data, config, style: {}, width: 330, height: 235, emit() {}, filter: {}, clearFilter() {},
+    }))
+    assert.match(markup, /data-reference-guides/u, id)
+    assert.match(markup, /<title>目标 2000<\/title>/u, id)
+  }
+})
+
+test('clearing a linked filter removes only that source, field and target scope', () => {
+  const store = new FilterStore()
+  const links = [
+    { id: '1', source: 'pivot', target: 'detail', enabled: true, event: 'selection', action: { kind: 'filter', field: 'department', valueFrom: 'category' } },
+    { id: '2', source: 'pivot', target: 'detail', enabled: true, event: 'selection', action: { kind: 'filter', field: 'month', valueFrom: 'series' } },
+  ]
+  store.apply(routeEvent({ type: 'selection', sourceId: 'pivot', payload: { category: 'A', series: 'Jan' } }, links))
+  store.apply({ filters: { unrelated: { department: 'B' } }, refresh: [], drilldowns: {} })
+  assert.deepEqual(store.conditions(['detail']).map(item => item.origin), ['pivot', 'pivot'])
+  store.clearCondition(['detail'], 'department', 'pivot')
+  assert.deepEqual(store.of('detail'), { month: 'Jan' })
+  assert.deepEqual(store.of('unrelated'), { department: 'B' })
+})
 
 test('waterfall keeps a running balance and draws totals from zero', () => {
   const data = prepare('chart.waterfall', [

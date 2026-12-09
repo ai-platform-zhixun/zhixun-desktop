@@ -27,7 +27,7 @@ const EMPTY: EventRouteResult = { filters: {}, refresh: [], drilldowns: {} }
 /** Resolves one event against the interaction table into per-block state changes. */
 export function routeEvent(event: VizEvent, interactions: Interaction[]): EventRouteResult {
   const result: EventRouteResult = { filters: {}, refresh: [], drilldowns: {},
-    selectionSource: event.type === 'selection' || event.type === 'click' ? event.sourceId : undefined,
+    selectionSource: event.type === 'hover' ? undefined : event.sourceId,
     transient: event.type === 'hover' ? true : undefined,
   }
   let matched = false
@@ -90,6 +90,7 @@ export type BlockFilterListener = (blockId: string, filter: FilterState) => void
  * notifies subscribers. A block filter entry of `''` removes that key.
  */
 export class FilterStore {
+  private revision = 0
   private readonly states = new Map<string, FilterState>()
   private readonly transient = new Map<string, FilterState>()
   private readonly snapshots = new Map<string, FilterState>()
@@ -134,6 +135,28 @@ export class FilterStore {
     const snapshot = Object.keys(merged).length === 0 ? EMPTY_FILTER : merged
     this.snapshots.set(blockId, snapshot)
     return snapshot
+  }
+
+  version(): number {
+    return this.revision
+  }
+
+  conditions(targets: readonly string[]): { target: string; field: string; value: unknown; origin?: string }[] {
+    return targets.flatMap(target => Object.entries(this.states.get(target) ?? {})
+      .filter(([field]) => !field.startsWith('__'))
+      .map(([field, value]) => ({ target, field, value, origin: this.selectionOrigins.get(target)?.get(field) })))
+  }
+
+  clearCondition(targets: readonly string[], field: string, origin?: string): void {
+    for (const target of targets) {
+      const current = this.states.get(target)
+      if (!current || !Object.hasOwn(current, field) || this.selectionOrigins.get(target)?.get(field) !== origin) continue
+      const { [field]: _, ...remaining } = current
+      this.states.set(target, remaining)
+      this.selectionOrigins.get(target)?.delete(field)
+      this.notify(target)
+    }
+    if (origin && ![...this.selectionOrigins.values()].some(sources => [...sources.values()].includes(origin))) this.setSelection(origin, null)
   }
 
   clearBlock(blockId: string): void {
@@ -182,6 +205,7 @@ export class FilterStore {
   }
 
   private notify(blockId: string): void {
+    this.revision++
     if (blockId === '*') this.snapshots.clear()
     else this.snapshots.delete(blockId)
     const filter = this.of(blockId)

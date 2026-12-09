@@ -159,7 +159,8 @@ handle('session-artifact-get', async (deps, body) => {
   const sessionId = requiredText(body['sessionId'], 'sessionId')
   const result = sessionStore(deps).get(sessionId, requiredText(body['artifactId'], 'artifactId'), optionalRevision(body))
   const binding = await deps.projectConversations?.findBySession(sessionId)
-  return { ok: true, ...result, ...(binding === undefined ? {} : { projectId: binding.projectId }) }
+  const gallerySession = binding === undefined && await deps.galleryWorkspace?.containsSession(sessionId) === true
+  return { ok: true, ...result, ...(binding === undefined ? { gallerySession } : { projectId: binding.projectId }) }
 })
 
 handle('session-artifact-save', (deps, body) => ({
@@ -199,6 +200,41 @@ handle('gallery-session-create', async (deps, body, signal) => ({
 handle('gallery-session-select', async (deps, body, signal) => ({
   ok: true, ...await galleryStore(deps).selectSession(requiredText(body['sessionId'], '会话 ID'), signal),
 }))
+
+handle('gallery-creation-context', async (deps, body) => {
+  await galleryStore(deps).setCreation(requiredText(body['sessionId'], '会话 ID'), body['components'])
+  return { ok: true }
+})
+
+handle('gallery-workbenches-list', async (deps, _body, signal) => {
+  const gallery = await galleryStore(deps).state(signal)
+  const store = sessionStore(deps)
+  const artifacts = gallery.sessions.flatMap(session => store.list(session.id))
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  return { ok: true, artifacts }
+})
+
+handle('gallery-canvas-context', async (deps, body) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  if (body.artifactId === undefined) {
+    await gallery.setCanvas(sessionId, undefined)
+    return { ok: true }
+  }
+  const { doc, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
+  const page = doc.pages.find(item => item.id === body.pageId)
+  if (!page) throw new StoreError('not-found', '此版本没有指定页面。请先保存画布。')
+  const ids = new Set(Array.isArray(body.selectedBlockIds) ? body.selectedBlockIds.slice(0, 60) : [])
+  await gallery.setCanvas(sessionId, {
+    artifactId: receipt.artifactId, revisionId: receipt.revisionId, pageId: page.id,
+    selectedBlockIds: page.blocks.filter(block => ids.has(block.id)).map(block => block.id),
+    blocks: page.blocks.slice(0, 60).map(block => ({ id: block.id, componentId: block.componentId,
+      title: block.title?.slice(0, 200), sourceId: block.binding.sourceId, mapping: block.binding.mapping })),
+    sources: doc.dataSources.slice(0, 24).map(source => ({ id: source.id, name: source.name,
+      fields: (source.fields ?? Object.keys(source.rows[0] ?? {})).slice(0, 128) })),
+  })
+  return { ok: true }
+})
 
 handle('project-conversation-open', async (deps, body) => {
   const service = deps.projectConversations

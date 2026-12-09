@@ -55,6 +55,17 @@ function unwrap<T>(envelope: Envelope<T>): T {
 }
 
 export const api = {
+  async setGalleryCreation(sessionId: string, components: readonly import('../shared/types').CreationComponent[]): Promise<void> {
+    unwrap(await call('gallery-creation-context', { sessionId, components }))
+  },
+  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<void> {
+    unwrap(await call('gallery-canvas-context', { sessionId, ...canvas }, signal))
+  },
+  async listGalleryWorkbenches(signal: AbortSignal): Promise<WorkbenchReceipt[]> {
+    const { artifacts } = unwrap(await call<{ artifacts: unknown }>('gallery-workbenches-list', {}, signal))
+    if (!Array.isArray(artifacts)) throw new ApiError('response', 'Invalid gallery workbench list')
+    return artifacts.map(value => readWorkbenchReceipt(value)).filter((receipt): receipt is WorkbenchReceipt => receipt !== undefined)
+  },
   async galleryWorkspace(signal?: AbortSignal): Promise<GalleryWorkspaceState> {
     return unwrap(await call<GalleryWorkspaceState>('gallery-workspace-state', {}, signal))
   },

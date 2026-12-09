@@ -60,6 +60,7 @@ function apply(ctx: ClientCtx): void {
   }
   function WorkbenchPanel(props: Record<string, unknown>): ReactElement {
     const [editing, setEditing] = useState(false)
+    const [launch, setLaunch] = useState<Parameters<typeof App>[0]['launch']>()
     const request = useSyncExternalStore(subscribeWorkbenchOpen, getWorkbenchOpen, getWorkbenchOpen)
     const openResult = request !== undefined && request !== previousEditorRequest
     useEffect(() => {
@@ -82,22 +83,24 @@ function apply(ctx: ClientCtx): void {
           onSessionBound(sessionId)
         },
       })
+    const renderGalleryConversation = Provider && renderSlot
+      ? (sessionId: string, canvas?: Parameters<typeof GalleryConversation>[0]['canvas']): ReactElement => h(GalleryConversation, {
+        key: sessionId, sessionId, lang: langOf(), sessions: ctx.sessions, SessionProvider: Provider, renderSlot, canvas,
+      }) : undefined
     if (!editing && !openResult) return h(WorkbenchGallery, {
-      lang: langOf(), onOpenCanvas: () => setEditing(true),
+      lang: langOf(), onOpenCanvas: doc => { setLaunch({ doc }); setEditing(true) },
       useWorkspaceHistory: typeof props['useWorkspaceHistory'] === 'function'
         ? props['useWorkspaceHistory'] as Parameters<typeof WorkbenchGallery>[0]['useWorkspaceHistory'] : useAbsentWorkspaceHistory,
       ...(galleryNavigation === undefined ? {} : { navigation: galleryNavigation }),
-      ...(Provider && renderSlot ? {
-        renderConversation: (sessionId: string) => h(GalleryConversation, {
-          key: sessionId, sessionId, lang: langOf(), sessions: ctx.sessions, SessionProvider: Provider, renderSlot,
-        }),
-      } : {}),
+      ...(renderGalleryConversation ? { renderConversation: renderGalleryConversation } : {}),
     })
     return h(App, {
       lang: langOf(), makeT, onReturnToSession: returnToSession, sessionContextKnown,
-      onOpenGallery: () => setEditing(false),
+      launch,
+      onOpenGallery: () => { setLaunch(undefined); setEditing(false) },
       ...(currentSessionId === undefined ? {} : { currentSessionId }),
       ...(renderProjectConversation === undefined ? {} : { renderProjectConversation }),
+      ...(renderGalleryConversation === undefined ? {} : { renderGalleryConversation }),
     })
   }
   const registerPanel = (): (() => void) => {

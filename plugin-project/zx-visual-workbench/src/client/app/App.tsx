@@ -10,6 +10,7 @@ import { VW, defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
 import { FilterStore } from '../runtime/eventBus'
 import { getWorkbenchOpen, loadSessionWorkbench, subscribeWorkbenchOpen } from '../sessionNavigation'
 import type { WorkbenchOpen, WorkbenchReceipt } from '../sessionNavigation'
+import type { GalleryCanvasSelection } from '../GalleryConversation'
 import { CatalogPage } from './CatalogPage'
 import { DetailPage } from './DetailPage'
 import type { ComponentSettings } from './DetailPage'
@@ -28,6 +29,7 @@ export interface ProjectConversationContext {
   doc: WorkbenchDoc
   pageId: string
   selectedBlockId?: string
+  selectedBlockIds?: readonly string[]
 }
 
 export interface AppProps {
@@ -37,6 +39,8 @@ export interface AppProps {
   onOpenGallery?: () => void
   currentSessionId?: string
   sessionContextKnown?: boolean
+  launch?: { doc?: WorkbenchDoc }
+  renderGalleryConversation?: (sessionId: string, canvas: GalleryCanvasSelection) => ReactElement
   renderProjectConversation?: (project: ProjectConversationContext, onSessionBound: (sessionId: string | undefined) => void) => ReactElement
 }
 
@@ -46,6 +50,7 @@ interface Draft {
   savedDoc: WorkbenchDoc
   pageId: string
   selectedBlockId?: string
+  selectedBlockIds?: readonly string[]
   receipt?: WorkbenchReceipt
   filterStore: FilterStore
   saving?: boolean
@@ -96,7 +101,7 @@ function rememberProject(id: string): void {
   try { localStorage.setItem('zx-visual-workbench:last-project', id) } catch {}
 }
 
-export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSessionId, sessionContextKnown, renderProjectConversation }: AppProps): ReactElement {
+export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSessionId, sessionContextKnown, renderProjectConversation, renderGalleryConversation, launch }: AppProps): ReactElement {
   const t = useMemo(() => makeT(lang), [lang, makeT])
   const [standalone, setStandalone] = useState(false)
   const getDraft = () => sessionContextKnown
@@ -121,9 +126,10 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
   const [chatStart, setChatStart] = useState<{ projectId: string; state: 'busy' | 'ready' | 'error'; error?: string }>()
   const [candidate, setCandidate] = useState<WorkbenchOpen>()
   const [beforeGeneration, setBeforeGeneration] = useState<{ previous: Draft; applied: WorkbenchDoc }>()
+  const handledLaunch = useRef<typeof launch>()
 
   useEffect(() => {
-    if (getDraft()) return
+    if (launch || getDraft()) return
     let canceled = false
     const restore = async () => {
       let doc: WorkbenchDoc | undefined
@@ -155,6 +161,12 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     activate(next)
   }
   useEffect(() => {
+    if (!launch || handledLaunch.current === launch) return
+    handledLaunch.current = launch
+    const doc = launch.doc ?? blankWorkbench(t)
+    if (getDraft()?.doc.id !== doc.id) openDoc({ doc })
+  }, [launch, t])
+  useEffect(() => {
     if (request === undefined || request === consumedRequest) return
     if (request.projectId !== undefined) {
       if (boundChat && boundChat.projectId === request.projectId && request.sessionId !== boundChat.sessionId) return
@@ -180,6 +192,20 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     if (sessionContextKnown && request.sessionId !== currentSessionId) return
     consumedRequest = request
     const { doc, ...receipt } = request
+    if (receipt.baseRevisionId && draft?.receipt?.artifactId === receipt.artifactId) {
+      setCandidate(request)
+      setPage('builder')
+      return
+    }
+    if (receipt.baseRevisionId) {
+      let canceled = false
+      void loadSessionWorkbench({ ...receipt, revisionId: receipt.baseRevisionId, baseRevisionId: undefined }).then(base => {
+        if (canceled) return
+        const { doc: baseDoc, ...baseReceipt } = base
+        openDoc({ doc: baseDoc, receipt: baseReceipt, preview: request })
+      }).catch(error => console.warn('Could not load the canvas edit base.', error))
+      return () => { canceled = true }
+    }
     openDoc({ doc, receipt })
   }, [request, currentSessionId, sessionContextKnown, draft?.doc.id, boundChat])
 
@@ -235,7 +261,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
       if (current?.key === saving.key) {
         setDraft({
           ...current, saving: false, doc: current.doc === saving.doc ? result.doc : current.doc,
-          savedDoc: result.doc, receipt: result.receipt,
+          savedDoc: result.doc, receipt: result.receipt ? { ...result.receipt, gallerySession: saving.receipt?.gallerySession } : undefined,
         })
       }
     } finally {
@@ -297,15 +323,20 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
       savedDoc: !latest.receipt && persisted ? doc : latest.savedDoc,
     })
   }
-  const activeCandidate = candidate && candidate.projectId === draft?.doc.id ? candidate : undefined
+  const activeCandidate = candidate && (candidate.projectId === draft?.doc.id && candidate.projectId !== undefined
+    || candidate.baseRevisionId !== undefined && candidate.artifactId === draft?.receipt?.artifactId) ? candidate : undefined
+  const canApplyCandidate = !activeCandidate?.baseRevisionId
+    || draft?.receipt?.revisionId === activeCandidate.baseRevisionId && draft?.doc === draft?.savedDoc
   const applyCandidate = () => {
     const active = getDraft()
-    if (!activeCandidate || !active || active.saving || active.doc.id !== activeCandidate.projectId) return
+    if (!activeCandidate || !active || active.saving || !canApplyCandidate
+      || active.doc.id !== (activeCandidate.projectId ?? activeCandidate.artifactId)) return
     const applied = { ...activeCandidate.doc, id: active.doc.id, name: active.doc.name }
     setBeforeGeneration({ previous: active, applied })
     setDraft({
       ...active, doc: applied,
-      pageId: activeCandidate.doc.pages[0]?.id ?? '', selectedBlockId: undefined, filterStore: new FilterStore(),
+      pageId: activeCandidate.pageId ?? activeCandidate.doc.pages[0]?.id ?? '', selectedBlockId: undefined,
+      selectedBlockIds: undefined, filterStore: new FilterStore(),
     })
     setCandidate(undefined)
   }
@@ -330,9 +361,16 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
   }
   const projectId = draft?.doc.id
   const chatStatus = chatStart && chatStart.projectId === projectId ? chatStart : undefined
-  const chat = draft && renderProjectConversation && (
+  const galleryChat = draft?.receipt?.gallerySession === true && renderGalleryConversation
+    ? renderGalleryConversation(draft.receipt.sessionId, {
+      artifactId: draft.receipt.artifactId, revisionId: draft.receipt.revisionId, pageId: draft.pageId,
+      selectedBlockIds: draft.selectedBlockIds ?? (draft.selectedBlockId ? [draft.selectedBlockId] : []),
+      dirty: draft.doc !== draft.savedDoc,
+    }) : undefined
+  const chat = galleryChat ?? (draft && renderProjectConversation && (
     chatReady(draft.doc.id)
-      ? renderProjectConversation({ id: draft.doc.id, name: draft.doc.name, doc: draft.doc, pageId: draft.pageId, selectedBlockId: draft.selectedBlockId },
+      ? renderProjectConversation({ id: draft.doc.id, name: draft.doc.name, doc: draft.doc, pageId: draft.pageId,
+          selectedBlockId: draft.selectedBlockId, selectedBlockIds: draft.selectedBlockIds },
           sessionId => setBoundChat(current => {
             const id = draft.doc.id
             if (!sessionId) return current?.projectId === id ? undefined : current
@@ -344,7 +382,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
             disabled={chatStatus?.state === 'busy' || draft.saving}>{t(chatStatus?.state === 'busy' ? 'workspace.chatStarting' : 'workspace.chatStart')}</button>
           {chatStatus?.error && <p role="alert">{chatStatus.error}</p>}
         </div>
-  )
+  ))
   return (
     <div className="vw-root vw-shell vw-canvas-shell" style={{ height: '100%' }}>
       <nav className="vw-workspace-header" aria-label={t('app.title')}>
@@ -377,10 +415,11 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
               </div>
             </div>
             <BuilderPage key={draft.key} lang={lang} t={t} doc={draft.doc} pageId={draft.pageId} selectedBlockId={draft.selectedBlockId}
+              selectedBlockIds={draft.selectedBlockIds}
               receipt={draft.receipt} saving={draft.saving} filterStore={draft.filterStore}
               onReturnToSession={onReturnToSession} onSave={saveDraft} onOpenLatest={openLatest} onAddComponent={addToCanvas}
-              onOpenLibrary={showLibrary} onImport={importData} chat={chat}
-              generation={activeCandidate && { doc: activeCandidate.doc, onApply: applyCandidate, onDismiss: () => setCandidate(undefined) }}
+              onOpenLibrary={showLibrary} onImport={importData} chat={chat} initialChatOpen={galleryChat !== undefined}
+              generation={activeCandidate && { doc: activeCandidate.doc, pageId: activeCandidate.pageId, canApply: canApplyCandidate, onApply: applyCandidate, onDismiss: () => setCandidate(undefined) }}
               onUndoGeneration={undoCandidate}
               onDocChange={mutate => {
                 const activeDraft = getDraft()
@@ -390,11 +429,16 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
               }}
               onPageChange={pageId => {
                 const activeDraft = getDraft()
-                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, pageId, selectedBlockId: undefined })
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, pageId, selectedBlockId: undefined, selectedBlockIds: undefined })
               }}
               onBlockChange={selectedBlockId => {
                 const activeDraft = getDraft()
-                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockId })
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockId, selectedBlockIds: undefined })
+              }}
+              onBlocksChange={selectedBlockIds => {
+                const activeDraft = getDraft()
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockIds,
+                  selectedBlockId: selectedBlockIds.length === 1 ? selectedBlockIds[0] : undefined })
               }}
             />
           </div>

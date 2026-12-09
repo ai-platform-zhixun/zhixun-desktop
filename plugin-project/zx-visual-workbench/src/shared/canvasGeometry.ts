@@ -10,7 +10,7 @@ const MAX_SCALE = 3
 export interface CanvasPoint { x: number; y: number }
 export interface CanvasSize { width: number; height: number }
 export type CanvasRect = CanvasPoint & CanvasSize
-export type BlockPosition = CanvasPoint & { id: string }
+export type BlockPosition = CanvasPoint & { id: string; width?: number; height?: number }
 export type BlockRect = BlockPosition & CanvasSize
 export type CanvasView = CanvasPoint & { scale: number }
 
@@ -29,7 +29,9 @@ export function sceneRects(page: Page): BlockRect[] {
     const rows = span(block.h, 3, 24)
     const width = columns * COLUMN_STEP - CARD_GAP
     const height = rows * ROW_STEP - CARD_GAP
-    if (page.positioning === 'freeform') return { id: block.id, x: coordinate(block.x), y: coordinate(block.y), width, height }
+    if (page.positioning === 'freeform') return { id: block.id, x: coordinate(block.x), y: coordinate(block.y),
+      width: Number.isFinite(block.width) ? span(block.width!, 84, 4000) : width,
+      height: Number.isFinite(block.height) ? span(block.height!, 70, 4000) : height }
     const cells = Array.from({ length: rows * columns }, (_, index) => Math.floor(index / columns) * COLUMNS + index % columns)
     while (cursor % COLUMNS + columns > COLUMNS || cells.some(offset => occupied.has(cursor + offset))) cursor++
     const x = (cursor % COLUMNS) * COLUMN_STEP

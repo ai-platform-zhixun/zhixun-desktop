@@ -55,6 +55,10 @@ function parseContext(input: unknown): ProjectCanvasContext {
   return {
     pageId: bounded(input.pageId), pageName: bounded(input.pageName), selectedComponentId: bounded(input.selectedComponentId),
     componentIds: Array.isArray(input.componentIds) ? input.componentIds.slice(0, 24).map(bounded).filter(Boolean) : [],
+    selectedBlockIds: Array.isArray(input.selectedBlockIds) ? input.selectedBlockIds.slice(0, 60).map(bounded).filter(Boolean) : [],
+    blocks: Array.isArray(input.blocks) ? input.blocks.slice(0, 60).filter(isRecord).map(block => ({
+      id: bounded(block.id), componentId: bounded(block.componentId), title: bounded(block.title),
+    })).filter(block => block.id && block.componentId) : [],
     sources,
   }
 }
@@ -120,7 +124,7 @@ export class ProjectConversationStore {
     if (!this.contexts.has(sessionId)) {
       const page = doc.pages?.[0]
       this.contexts.set(sessionId, JSON.stringify(parseContext({
-        pageId: page?.id, pageName: page?.name, componentIds: page?.blocks.map(block => block.componentId),
+        pageId: page?.id, pageName: page?.name, componentIds: page?.blocks.map(block => block.componentId), blocks: page?.blocks,
         sources: doc.dataSources.map(source => ({ id: source.id, name: source.name, fields: fieldsOf(source) })),
       })))
     }

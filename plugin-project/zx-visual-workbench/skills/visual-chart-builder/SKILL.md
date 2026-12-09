@@ -41,6 +41,8 @@ description: Use when developing, modifying or reviewing a React statistical cha
 
 ## 质量检查
 
+核验不同宽高下的轴、图例、标签和命中范围。带参考线时确认所用数轴及量纲。构造待绑定、空数据、单值与负值样例，并通过现有组件目录注册。
+
 - [ ] 所有变体可用配置切换且真实渲染。
 - [ ] 空数据不崩溃并显示空态。
 - [ ] 事件点击真实触发且载荷符合声明。

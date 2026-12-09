@@ -3,8 +3,13 @@ import assert from 'node:assert/strict'
 export const galleryInstruction = '请设计一张按部门统计人数的环形图。'
 
 export async function waitForGalleryBinding(page) {
-  await page.locator('.vw-gallery-new-chat:enabled').waitFor({ timeout: 15000 })
+  await page.locator('.vw-gallery-create:enabled').waitFor({ timeout: 15000 })
   return galleryState(page)
+}
+
+export async function startGalleryCreation(page, name = 'AI 创建') {
+  await page.getByRole('button', { name: '新建数图', exact: true }).click({ timeout: 8000 })
+  await page.getByRole('dialog', { name: '新建数图', exact: true }).getByRole('button', { name, exact: true }).click()
 }
 
 export async function galleryState(page) {
@@ -60,6 +65,53 @@ async function assertGalleryThemes(page, shell, pane, switchTheme, capture) {
   await switchTheme('light')
 }
 
+async function assertMasonryOrder(collection, expectedColumns) {
+  await collection.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const columns = await collection.evaluate(node => {
+    const columns = new Map()
+    for (const card of node.querySelectorAll('article.vw-gallery-card')) {
+      const { left, top, bottom, height } = card.getBoundingClientRect()
+      const column = columns.get(left) ?? []
+      column.push({ top, bottom, height })
+      columns.set(left, column)
+    }
+    return [...columns.entries()].sort(([left], [right]) => left - right).map(([, cards]) => cards)
+  })
+  assert.equal(columns.length, expectedColumns)
+  const bottoms = columns.map(column => column.at(-1).bottom)
+  assert.ok(bottoms.every((bottom, index) => index === 0 || bottoms[index - 1] >= bottom - 1),
+    `Masonry columns are longest on the left: ${bottoms}`)
+  const firstCardHeight = columns[0][0].height
+  assert.ok(columns.flat().every(card => card.height <= firstCardHeight + 1), 'The tallest work starts at the top left')
+  for (const column of columns) {
+    assert.ok(Math.abs(column[0].top - columns[0][0].top) < 1.1, 'Masonry columns start at the same height')
+    assert.ok(column.slice(1).every((card, index) => Math.abs(card.top - column[index].bottom - 12) < 1.1),
+      'Consecutive cards in each column keep the masonry gap')
+  }
+}
+
+async function assertComponentCardLayout(componentCards) {
+  const layout = await componentCards.evaluateAll(cards => cards.map(card => {
+    const heading = card.querySelector('h2, h3')
+    const button = card.querySelector('button[aria-haspopup="dialog"]')
+    const preview = card.querySelector('.vw-gallery-component-thumbnail').getBoundingClientRect()
+    const detail = button.getBoundingClientRect()
+    const bounds = card.getBoundingClientRect()
+    const title = heading.getBoundingClientRect()
+    return { id: card.dataset.componentId, border: parseFloat(getComputedStyle(card).borderTopWidth),
+      titleSize: parseFloat(getComputedStyle(heading).fontSize), titleInset: title.left - bounds.left,
+      titleAlign: getComputedStyle(heading).textAlign, titleToDetail: detail.left - title.right,
+      detailSize: parseFloat(getComputedStyle(button).fontSize), detailHeight: detail.height,
+      detailInset: bounds.right - detail.right, detailToPreview: preview.top - detail.bottom,
+      bottomInset: bounds.bottom - preview.bottom, hasFooter: Boolean(card.querySelector('footer')) }
+  }))
+  assert.ok(layout.length > 0)
+  assert.deepEqual(layout.filter(card => card.border <= 0 || card.border > 1.05 || card.titleSize < 16 || card.titleInset > 10
+    || !['left', 'start'].includes(card.titleAlign) || card.titleToDetail < 4 || card.detailSize >= 12
+    || card.detailHeight < 24 || card.detailHeight > 25 || card.detailInset > 10 || card.detailToPreview < 0
+    || card.bottomInset > 1.1 || card.hasFooter), [], 'Component cards have a left-aligned title, compact top-right action and no bottom strip')
+}
+
 export async function verifyGallery(page, { reopen, switchTheme, capture } = {}) {
   const shell = page.locator('.vw-gallery-shell')
   await shell.waitFor({ timeout: 10000 })
@@ -90,8 +142,9 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.deepEqual(await header.locator('svg rect[fill]').evaluateAll(rects => rects.map(rect => rect.getAttribute('fill'))),
     ['#2879ef', '#00b6a5', '#00c653', '#ff9d00'])
   assert.equal(await page.getByRole('dialog').count(), 0, 'Opening the workbench automatically binds the workspace')
-  const newChat = shell.getByRole('button', { name: '新建会话', exact: true })
-  await newChat.click()
+  assert.equal(await shell.getByRole('button', { name: '新建会话', exact: true }).count(), 0)
+  const newChat = () => startGalleryCreation(page)
+  await newChat()
   await shell.getByRole('complementary', { name: '会话', exact: true }).locator('[contenteditable=true][role=textbox]').waitFor()
   const created = await galleryState(page)
   assert.equal(created.workspace.id, initial.workspace.id)
@@ -101,27 +154,36 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.ok(firstSession.id)
   const selectedHistoryRow = id => shell.locator(`[data-gallery-session-id=${JSON.stringify(id)}][aria-pressed="true"]`)
   await selectedHistoryRow(firstSession.id).waitFor()
-  await newChat.click()
-  await shell.locator('.vw-gallery-new-chat:enabled').waitFor()
+  await newChat()
+  await shell.locator('.vw-gallery-create:enabled').waitFor()
   await chatFor(shell, firstSession.id).composer.waitFor()
   assert.deepEqual((await galleryState(page)).sessions.map(session => session.id), [firstSession.id],
     'Repeated New Session reopens the native blank instead of creating more history')
   await reopen()
   await shell.waitFor({ timeout: 10000 })
   const restored = await waitForGalleryBinding(page)
+  await shell.getByRole('button', { name: '历史会话', exact: true }).click()
   assert.equal(restored.workspace.id, created.workspace.id)
   assert.deepEqual(restored.sessions.map(({ id, name }) => ({ id, name })), [{ id: firstSession.id, name: firstSession.name }])
   await selectedHistoryRow(firstSession.id).waitFor()
 
+  assert.equal((await header.innerText()).trim(), '数图工作台', 'The workbench title has no session subtitle')
+  assert.ok(await header.locator('strong').evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 18))
+  const sidebarNavigation = shell.getByRole('navigation', { name: '数图分类' })
+  const sections = sidebarNavigation.locator(':scope > button, :scope > section > h2 > button')
+  assert.equal(await sections.count(), 4)
+  for (const [index, name] of ['全部作品', '模板库', '组件库', '我的数图'].entries()) {
+    assert.equal(await sections.nth(index).and(sidebarNavigation.getByRole('button', { name, exact: true })).count(), 1)
+  }
   const templates = shell.getByRole('region', { name: '模板库', exact: true })
   const components = shell.getByRole('region', { name: '组件库', exact: true })
-  const own = shell.getByRole('region', { name: '我的数图', exact: true })
+  const own = sidebarNavigation.getByRole('button', { name: '我的数图', exact: true })
   const histories = shell.getByRole('region', { name: '历史会话', exact: true })
-  assert.equal(await own.getByRole('region', { name: '历史会话', exact: true }).count(), 0, 'Recent chats belong to a separate sidebar area')
+  assert.equal(await sidebarNavigation.getByRole('region', { name: '历史会话', exact: true }).count(), 0, 'Recent chats belong to a separate sidebar area')
   const works = shell.getByRole('region', { name: '作品', exact: true })
   const templatesToggle = templates.getByRole('button', { name: '模板库', exact: true })
   const componentsToggle = components.getByRole('button', { name: '组件库', exact: true })
-  const expandedSections = () => shell.getByRole('navigation', { name: '数图分类' }).locator('button[aria-expanded=true]').allTextContents()
+  const expandedSections = () => sidebarNavigation.locator('button[aria-expanded=true]').allTextContents()
   assert.deepEqual(await expandedSections(), [], 'Navigation starts collapsed')
   await templatesToggle.click()
   assert.equal(await templatesToggle.getAttribute('aria-expanded'), 'true')
@@ -134,43 +196,38 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.equal(await templatesToggle.getAttribute('aria-expanded'), 'true')
   await templatesToggle.click()
   assert.deepEqual(await expandedSections(), [], 'Clicking the open section collapses it')
-  const ownToggle = own.getByRole('button', { name: '我的数图', exact: true })
-  await ownToggle.click()
-  assert.equal(await ownToggle.getAttribute('aria-expanded'), 'true')
-  await templatesToggle.click()
-  assert.equal(await ownToggle.getAttribute('aria-expanded'), 'false')
   await componentsToggle.click()
   const catalog = shell.getByRole('region', { name: '组件目录', exact: true })
   assert.deepEqual((await components.locator('.vw-gallery-category').allTextContents()).map(label => label.replace(/\d+$/u, '')),
-    ['图表', '表格', '指标卡', '关系与流程', '筛选器'])
+    ['全部组件', '图表', '表格', '指标卡', '关系与流程', '筛选器', '文字与标注'])
+  const allComponents = components.getByRole('button', { name: '全部组件', exact: true })
+  assert.equal(await allComponents.getAttribute('aria-pressed'), 'true')
   const charts = components.getByRole('button', { name: '图表', exact: true })
-  assert.equal(await charts.getAttribute('aria-pressed'), 'true')
   const byShape = catalog.getByRole('button', { name: '按图形', exact: true })
   const byPurpose = catalog.getByRole('button', { name: '按用途', exact: true })
-  assert.equal(await byShape.getAttribute('aria-pressed'), 'true')
   const componentCards = catalog.locator('[data-component-id]')
   const catalogIds = () => componentCards.evaluateAll(items => items.map(item => item.dataset.componentId))
   const catalogKeys = () => componentCards.evaluateAll(items => items.map(item =>
     [item.dataset.componentId, item.dataset.componentVariant].filter(Boolean).join(':')))
+  const allComponentIds = await catalogIds()
+  await assertComponentCardLayout(componentCards)
+  assert.equal(allComponentIds.length, new Set(await catalogKeys()).size)
+  for (const id of ['chart.bar', 'ui.table', 'ui.metric-card', 'process.flow-chart', 'ui.select']) assert.ok(allComponentIds.includes(id))
+  const componentSearch = catalog.getByRole('searchbox', { name: '搜索组件' })
+  await componentSearch.fill('ui.table')
+  assert.deepEqual(await catalogIds(), ['ui.table'])
+  await componentSearch.fill('环形图')
+  assert.deepEqual(await catalogIds(), ['chart.pie'])
+  assert.equal(await byShape.count(), 0)
+  await charts.click()
+  assert.equal(await charts.getAttribute('aria-pressed'), 'true')
+  assert.equal(await byShape.getAttribute('aria-pressed'), 'true')
   const chartIds = await catalogIds()
+  for (const id of ['chart.combo', 'chart.waterfall', 'chart.histogram']) assert.ok(chartIds.includes(id))
   assert.deepEqual(chartIds.slice(0, 4), ['chart.bar', 'chart.line', 'chart.pie', 'chart.scatter'])
   assert.equal(chartIds.length, new Set(await catalogKeys()).size)
   assert.ok(chartIds.every(id => id.startsWith('chart.')))
-  const componentLayout = await componentCards.evaluateAll(cards => cards.map(card => {
-    const heading = card.querySelector('h2, h3')
-    const preview = card.querySelector('.vw-gallery-component-thumbnail').getBoundingClientRect()
-    const detail = card.querySelector('button[aria-haspopup="dialog"]').getBoundingClientRect()
-    const bounds = card.getBoundingClientRect()
-    const title = heading.getBoundingClientRect()
-    const style = getComputedStyle(card)
-    return { id: card.dataset.componentId, border: parseFloat(style.borderTopWidth), fontSize: parseFloat(getComputedStyle(heading).fontSize),
-      titleGap: preview.top - title.bottom, titleOffset: (title.left + title.right - bounds.left - bounds.right) / 2,
-      detailGap: detail.top - preview.bottom,
-      bottomInset: bounds.bottom - detail.bottom, rightInset: bounds.right - detail.right }
-  }))
-  assert.deepEqual(componentLayout.filter(card => card.border <= 0 || card.border > 1.05 || card.fontSize < 16 || card.titleGap < 0 || Math.abs(card.titleOffset) > 1
-    || card.detailGap < 0 || card.bottomInset > 12 || card.rightInset > 12), [],
-  'Component cards match the template cards with an outline, title above the preview and details at lower right')
+  await assertComponentCardLayout(componentCards)
   if (capture) {
     const firstComponent = componentCards.first()
     await firstComponent.locator('.vw-gallery-component-thumbnail svg').first().waitFor()
@@ -189,10 +246,12 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   ]) {
     await components.getByRole('button', { name: category, exact: true }).click()
     assert.equal((await catalogIds())[0], firstId)
+    if (category === '关系与流程') assert.ok((await catalogIds()).includes('process.data-lineage'))
+    if (category === '筛选器') assert.ok((await catalogIds()).includes('ui.radio-toggle'))
     assert.equal(await byShape.count(), 0)
+    if (category === '指标卡' || category === '表格') await assertComponentCardLayout(componentCards)
   }
   await charts.click()
-  const componentSearch = catalog.getByRole('searchbox', { name: '搜索组件' })
   const combinations = catalog.getByRole('region', { name: '组合图', exact: true })
   const comboCards = combinations.locator('[data-component-id]')
   const comboPresets = [
@@ -283,6 +342,12 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await componentCards.getByRole('button', { name: '查看详情' }).click()
   assert.equal(await page.getByRole('dialog', { name: '柱线组合图' }).getByRole('button', { name: '共用纵轴' }).getAttribute('aria-pressed'), 'true')
   await page.keyboard.press('Escape')
+  await componentSearch.fill('百分比堆叠')
+  await componentCards.getByRole('button', { name: '查看详情' }).click()
+  const percentDetail = page.getByRole('dialog', { name: '柱状图', exact: true })
+  assert.equal(await percentDetail.getByRole('button', { name: '100% 堆叠' }).getAttribute('aria-pressed'), 'true')
+  await percentDetail.locator('svg').getByText('100%', { exact: true }).first().waitFor()
+  await page.keyboard.press('Escape')
   await componentSearch.fill('')
   await byPurpose.click()
   const compare = catalog.getByRole('region', { name: '做比较', exact: true })
@@ -355,6 +420,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     ['chart.boxplot', '箱线图', 'rect[rx="2"]'],
     ['chart.candlestick', 'K 线图', 'rect[rx="1"]'],
     ['chart.scatter', '散点图', 'circle'],
+    ['chart.gauge', '仪表盘', 'circle'],
     ['chart.funnel', '漏斗图', 'polygon'],
     ['chart.parallel', '平行坐标图', 'polyline'],
     ['chart.radar', '雷达图', 'polygon.zx-grid'],
@@ -364,7 +430,8 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     ['process.flow-chart', '业务流程图', 'svg path'],
     ['process.gantt', '甘特图', 'svg rect'],
   ]) {
-    await components.getByRole('button', { name: id.startsWith('process.') ? '关系与流程' : '图表', exact: true }).click()
+    const category = id === 'chart.gauge' ? '指标卡' : id.startsWith('process.') ? '关系与流程' : '图表'
+    await components.getByRole('button', { name: category, exact: true }).click()
     await componentSearch.fill(id)
     const card = catalog.locator(`[data-component-id="${id}"]`)
     const thumbnail = card.locator('.vw-gallery-component-thumbnail')
@@ -389,6 +456,39 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     const dialog = page.getByRole('dialog', { name, exact: true })
     await dialog.locator('.vw-gallery-component-preview :is(svg text, span)').first().waitFor()
     assert.ok(await dialog.locator('p').first().isVisible())
+    if (id === 'chart.gauge') {
+      const gauge = dialog.locator('.vw-gallery-component-preview svg').first()
+      const viewport = page.viewportSize() ?? await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      for (const [width, height] of [[1200, 860], [320, 470]]) {
+        await page.setViewportSize({ width, height })
+        await page.waitForFunction(narrow => {
+          const svg = document.querySelector('.vw-gallery-component-preview svg')
+          return svg && (Number(svg.getAttribute('width')) < 320) === narrow
+        }, width === 320)
+        for (const mode of ['环形', '半圆']) {
+          await dialog.getByRole('button', { name: mode, exact: true }).click()
+          const boxes = await gauge.evaluate(svg => {
+            const box = node => {
+              const { left, top, right, bottom } = node.getBoundingClientRect()
+              return { left, top, right, bottom }
+            }
+            const texts = [...svg.querySelectorAll('text')]
+            const find = value => box(texts.find(node => node.textContent === value))
+            return { svg: box(svg), value: find('78.4'), label: find('平台资源占用率'), hub: box(svg.querySelector('circle')),
+              legend: box(svg.querySelector('[data-legend]')), endpoints: texts.filter(node => ['0', '100'].includes(node.textContent)).map(box) }
+          })
+          assert.ok(boxes.value.top >= boxes.hub.bottom + 1, `${mode} ${width}px: the readout clears the pointer`)
+          assert.ok(boxes.label.top >= boxes.value.bottom, `${mode} ${width}px: the label clears the value`)
+          assert.ok(boxes.legend.top >= boxes.label.bottom, `${mode} ${width}px: the legend clears the readout`)
+          assert.equal(boxes.endpoints.length, mode === '半圆' ? 2 : 0)
+          for (const endpoint of boxes.endpoints) assert.ok(endpoint.bottom <= boxes.value.top)
+          for (const box of [boxes.value, boxes.label, ...boxes.endpoints]) {
+            assert.ok(box.left >= boxes.svg.left && box.right <= boxes.svg.right && box.top >= boxes.svg.top && box.bottom <= boxes.svg.bottom)
+          }
+        }
+      }
+      await page.setViewportSize(viewport)
+    }
     if (id === 'chart.boxplot') {
       const marks = dialog.getByRole('group', { name: '图形标记' })
       assert.equal(await marks.count(), 1, 'Box plot details identify their statistical marks')
@@ -490,13 +590,13 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   if (capture) await capture('component-library', shell)
   await componentsToggle.click()
   assert.equal(await componentsToggle.getAttribute('aria-expanded'), 'false')
-  assert.ok(await histories.getByRole('button', { name: '新建会话', exact: true }).isVisible(), 'Collapsing categories leaves the history area available')
+  assert.ok(await histories.getByRole('button', { name: '历史会话', exact: true }).isVisible(), 'Collapsing categories leaves the history area available')
   if (capture) await capture('history-sidebar', shell.locator('.vw-gallery-sidebar'))
   await shell.getByRole('button', { name: '数图工作台', exact: true }).click()
   const collection = works.locator('.vw-gallery-collection')
   const cards = collection.locator('article.vw-gallery-card')
   const search = works.getByRole('searchbox', { name: '搜索作品' })
-  const allWorks = works.getByRole('button', { name: '全部', exact: true })
+  const allWorks = sidebarNavigation.getByRole('button', { name: '全部作品', exact: true })
   await cards.first().waitFor()
   const originalCount = await cards.count()
   assert.ok(originalCount >= 8, 'The gallery renders its example works')
@@ -513,7 +613,15 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.equal(await cards.getByRole('heading', { name: '月度销售复盘', exact: true }).count(), 0)
   assert.ok((await cards.evaluateAll(items => items.map(item => item.dataset.kind))).every(kind => kind === 'template'))
   assert.ok(await cards.count() > 0 && await cards.count() < originalCount)
+  await assertMasonryOrder(collection, 2)
+  await templates.getByRole('button', { name: '全部模板', exact: true }).click()
+  await assertMasonryOrder(collection, 3)
+  await own.click()
+  assert.equal(await own.getAttribute('aria-pressed'), 'true')
+  await shell.locator('.vw-gallery-projects, .vw-gallery-empty').first().waitFor()
+  assert.equal(await cards.count(), 0, 'My work shows saved projects rather than gallery examples')
   await allWorks.click()
+  assert.equal(await allWorks.getAttribute('aria-pressed'), 'true')
   assert.equal(await cards.count(), originalCount)
 
   for (const exampleName of ['人员结构分析', '经营周报', '项目跟踪']) {
@@ -569,16 +677,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
       const tall = bounds.cards.filter(card => card.portrait)
       assert.equal(tall.length, 3)
       if (layout === 'masonry') {
-        const columns = [...new Set(bounds.cards.map(card => Math.round(card.left)))].sort((left, right) => left - right)
-        assert.equal(columns.length, masonryColumns)
-        const nextRows = columns.map(() => bounds.top)
-        for (const card of bounds.cards) {
-          const nextTop = Math.min(...nextRows)
-          const nextColumn = nextRows.indexOf(nextTop)
-          assert.equal(Math.round(card.left), columns[nextColumn], 'The next work starts in the leftmost available column')
-          assert.ok(Math.abs(card.top - nextTop) < 1.1, 'Each column starts at its own next available row')
-          nextRows[nextColumn] = nextTop + Math.ceil(card.bottom - card.top) + 12
-        }
+        await assertMasonryOrder(collection, masonryColumns)
         assert.ok(tall.every(card => card.previewHeight > card.previewWidth * 1.2), 'Masonry shows the full height of each long work')
         assert.ok(bounds.cards.some(card => card.previewHeight < card.previewWidth * 0.75), 'Short works sit alongside the portraits')
       } else {
@@ -613,14 +712,14 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await firstChat.composer.waitFor({ timeout: 15000 })
   assert.equal((await firstChat.composer.innerText()).trim(), '', 'Viewing work details leaves the chat draft empty')
   await firstChat.composer.pressSequentially(galleryInstruction)
-  await newChat.click()
-  await shell.locator('.vw-gallery-new-chat:enabled').waitFor()
+  await newChat()
+  await shell.locator('.vw-gallery-create:enabled').waitFor()
   await firstChat.composer.waitFor({ timeout: 15000 })
   assert.deepEqual((await galleryState(page)).sessions.map(session => session.id), [firstSession.id])
   await selectedHistoryRow(firstSession.id).waitFor()
   assert.ok((await firstChat.composer.innerText()).includes(galleryInstruction))
   await firstChat.pane.getByRole('button', { name: '关闭会话', exact: true }).click()
-  await newChat.click()
+  await newChat()
   await firstChat.composer.waitFor({ timeout: 15000 })
   assert.ok((await firstChat.composer.innerText()).includes(galleryInstruction), 'The native draft survives closing and reopening its panel')
   if (switchTheme) await assertGalleryThemes(page, shell, firstChat.pane, switchTheme, capture)

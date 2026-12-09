@@ -50,7 +50,7 @@ export function apply(ctx: Context, config: PluginConfig): void {
     registerBundledSkills(c)
   })
   ctx.inject(['tools'], (c) => {
-    registerVisualWorkbenchTools(c, sessions, projectConversations)
+    registerVisualWorkbenchTools(c, sessions, projectConversations, galleryWorkspace)
   })
   ctx.inject(['connection'], (c) => {
     const connection = c.get('connection') as ConnectionFace | undefined

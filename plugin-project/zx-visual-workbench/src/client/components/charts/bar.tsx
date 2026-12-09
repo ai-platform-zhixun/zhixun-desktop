@@ -1,3 +1,4 @@
+import { ReferenceGuides, referenceGuides, referenceGuideProperties } from './referenceGuides'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { defineComponent } from '../../registry/types'
@@ -172,6 +173,11 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
   const legendH = showLegend ? Math.min(Math.max(20, Math.floor(height * 0.3)), Math.ceil(legendWidth / Math.max(width - 12, 1)) * 22) : 0
   const padT = legendH + Math.min(7, Math.round(height * 0.06))
   const padB = Math.max(18, Math.min(24, Math.round(height * 0.3)))
+  const guides = referenceGuides(config)
+  if (!percent) {
+    min = Math.min(min, ...guides.extent)
+    max = Math.max(max, ...guides.extent)
+  }
   const tickStep = (max - min) / 4
   const ticks = levels5(min, max)
   const tickLabel = (tick: number) => percent ? formatPercent(tick) : axisLabel(tick, tickStep)
@@ -204,6 +210,8 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
       }}
     >
       <style>{CHART_CSS}</style>
+      {guides.extent.length > 0 && <ReferenceGuides guides={guides} x0={gx0} x1={gx1} y0={gy0} y1={gy1}
+        horizontal={orientation === 'horizontal'} position={value => orientation === 'horizontal' ? gx0 + valueScale(value) : gy1 - valueScale(value)} />}
       {showLegend && (
         <CompactLegend
           entries={legendEntries}
@@ -419,6 +427,7 @@ export const barChart = defineComponent<BarData>({
   propsSchema: {
     type: 'object',
     properties: {
+      ...referenceGuideProperties,
       orientation: {
         type: 'enum',
         title: { zh: '方向', en: 'Orientation' },

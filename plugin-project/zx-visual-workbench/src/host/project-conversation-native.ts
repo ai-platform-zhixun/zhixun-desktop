@@ -143,10 +143,12 @@ const PROJECT_INSTRUCTIONS = [
 ].join('\n')
 
 const GALLERY_INSTRUCTIONS = [
-  '你是智询数图工作台的可视化助手。当前对话属于数图工作区。',
+  '你是智询数图工作台的可视化助手。当前对话属于数图工作区。主页阶段先确定分析方向并生成可编辑构图草稿。',
   '使用当前会话上传的数据文件、此会话之前生成的成果，或用户直接提供的真实数据。',
   '需要生成图表、组件组或业务模板时，调用 visual_workbench。需要查找组件和字段时，调用 visual_workbench_catalog。',
-  '请解释字段映射和关键设计依据，不要编造数据或访问其他项目。',
+  '尚未提供数据时，调用 kind=draft 并声明构图组件。已选组件及样式按上下文保留。用户修改同一草稿时沿用成果 ID 和基准版本。',
+  '进入画布后，以注入的当前版本、页面和卡片 ID 为准。发送 kind=edit 时提供 artifactId、revisionId、pageId 及 edits，只编辑已选卡片或用户明确指认的卡片。',
+  '请解释字段映射和关键设计依据，不要编造数据或访问其他项目。非制图需求请引导至智询普通会话。',
 ].join('\n')
 
 /** Close both model exposure and native dispatch within the actual bound Agent scope. */
@@ -156,6 +158,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     if (attached.has(agent)) return undefined
     const project = await conversations.findBySession(agent.session.id)
     if (project === undefined && await gallery?.ownsSessionDirectory(agent.session.header.cwd) !== true) return undefined
+    if (project === undefined) await gallery?.loadCreation(agent.session.id)
     await agent.ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: scoped => {
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project === undefined ? GALLERY_INSTRUCTIONS : PROJECT_INSTRUCTIONS, interpolate: false, complete: true })
       scoped.systemPrompt.suppressRuntimeContext()
@@ -164,6 +167,12 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           name: 'visual-workbench:project-canvas', order: 0, required: true, interpolate: false,
           text: () => conversations.contextFor(agent.session.id),
         })
+      } else if (gallery !== undefined) {
+        scoped.systemPrompt.context({ name: 'visual-workbench:creation-components', order: 0, required: true, interpolate: false,
+          text: () => {
+            const canvas = gallery.canvasFor(agent.session.id)
+            return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : { 阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id) })
+          } })
       }
       const pipeline = new ToolExecutionPipeline(scoped)
       scoped.tools.setExecutor({

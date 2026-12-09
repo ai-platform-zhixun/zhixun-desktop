@@ -1,12 +1,14 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { api, type GalleryWorkspaceState } from '../api'
+import { api, type GalleryWorkspaceState, type TemplateMeta } from '../api'
+import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
+import { loadSessionWorkbench, publishWorkbenchOpen, type WorkbenchReceipt } from '../sessionNavigation'
 import type { Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
-import { filterGalleryComponents, galleryComponentCategories, type ChartFindMode,
+import { filterGalleryComponents, galleryComponentCategories, galleryVariantPreview, type ChartFindMode,
   type GalleryComponentCategory, type GalleryComponentEntry } from './galleryComponentCatalog'
 import { galleryExamples } from './galleryExamples'
 import { GalleryCardContent } from './GalleryCardContent'
@@ -16,11 +18,13 @@ const WORKSPACE_NAME = '数图工作区'
 const CATEGORIES = ['people', 'business', 'project'] as const
 const THEME_ATTRIBUTE = 'data-ds-dark-theme'
 const PREVIEW_BINDING_KEY = 'zx-visual-workbench:gallery-binding'
+const masonryExamples = [...galleryExamples].sort((left, right) => left.ratio - right.ratio)
+const galleryComponentCount = galleryComponentCategories.reduce((total, group) => total + group.components.length, 0)
 
 type Layout = 'masonry' | 'grid'
-type GalleryMenu = 'template' | 'component' | 'own'
+type GalleryMenu = 'template' | 'component'
 type Scope = { kind: 'all' | 'own' } | { kind: 'template'; category?: typeof CATEGORIES[number] }
-  | { kind: 'component'; category: GalleryComponentCategory }
+  | { kind: 'component'; category?: GalleryComponentCategory }
 type GalleryExample = typeof galleryExamples[number]
 type Details = { kind: 'work'; work: GalleryExample } | { kind: 'component'; entry: GalleryComponentEntry }
 
@@ -31,28 +35,32 @@ interface GalleryNavigation {
 
 const COPY = {
   zh: {
-    all: '全部作品', allShort: '全部', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
-    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件',
+    all: '全部作品', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
+    components: '组件库', allComponents: '全部组件', componentDirectory: '组件目录', searchComponents: '搜索组件',
     chartBrowse: '查找图表', shape: '按图形', purpose: '按用途',
-    noComponents: '没有符合条件的组件', componentItems: '个组件', chartItems: '个图表示例', allOwn: '全部数图',
+    noComponents: '没有符合条件的组件', componentItems: '个组件', chartItems: '个图表示例',
     people: '人才与组织', business: '经营分析', project: '项目管理', history: '历史会话', current: '当前会话',
     title: '数图工作台', gallery: '作品', search: '搜索作品', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
-    newChat: '新建会话', blank: '新会话', untitled: '未命名', chat: '会话', closeChat: '关闭会话', noChats: '暂无会话',
+    create: '新建数图', aiCreate: 'AI 创建', fromTemplate: '从模板创建', emptyCanvas: '空白画布',
+    useTemplate: '使用模板', resume: '继续编辑', blank: '新会话', untitled: '未命名', chat: '会话', closeChat: '关闭会话', noChats: '暂无会话',
+    selectComponents: '选组件', arrange: '让 AI 构图', pick: '选中', selected: '已选', selectionLimit: '最多选择 12 个组件',
     loading: '正在打开数图工作台', unavailable: '智询会话组件暂不可用', retry: '重试',
-    editCanvas: '编辑画布', navigation: '数图分类',
+    navigation: '数图分类',
   },
   en: {
-    all: 'All work', allShort: 'All', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
-    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components',
+    all: 'All work', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
+    components: 'Component library', allComponents: 'All components', componentDirectory: 'Component catalog', searchComponents: 'Search components',
     chartBrowse: 'Browse charts', shape: 'By chart type', purpose: 'By purpose',
-    noComponents: 'No matching components', componentItems: 'components', chartItems: 'chart examples', allOwn: 'All visualizations',
+    noComponents: 'No matching components', componentItems: 'components', chartItems: 'chart examples',
     people: 'People and organization', business: 'Operations', project: 'Projects', history: 'Recent chats', current: 'Current chat',
-    title: 'Visual Workbench', gallery: 'Work gallery', search: 'Search work', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
+    title: '数图工作台', gallery: 'Work gallery', search: 'Search work', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
-    newChat: 'New chat', blank: 'New Session', untitled: 'Untitled', chat: 'Chat', closeChat: 'Close chat', noChats: 'No chats yet',
+    create: 'New work', aiCreate: 'Create with AI', fromTemplate: 'Start from a template', emptyCanvas: 'Blank canvas',
+    useTemplate: 'Use template', resume: 'Continue editing', blank: 'New Session', untitled: 'Untitled', chat: 'Chat', closeChat: 'Close chat', noChats: 'No chats yet',
+    selectComponents: 'Select components', arrange: 'Arrange with AI', pick: 'Select', selected: 'Selected', selectionLimit: 'Select up to 12 components',
     loading: 'Opening Visual Workbench', unavailable: 'Chat is temporarily unavailable', retry: 'Retry',
-    editCanvas: 'Edit canvas', navigation: 'Visualization categories',
+    navigation: 'Visualization categories',
   },
 }
 
@@ -142,7 +150,7 @@ function GalleryDetails({ title, description, closeLabel, children, onClose }: {
 
 export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navigation, renderConversation }: {
   lang: Lang
-  onOpenCanvas: () => void
+  onOpenCanvas: (doc?: WorkbenchDoc) => void
   useWorkspaceHistory: (workspaceId: string) => WorkspaceHistory | undefined
   navigation?: GalleryNavigation
   renderConversation?: (sessionId: string) => ReactElement
@@ -157,6 +165,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   const [busy, setBusy] = useState(false)
   const action = useRef(false)
   const [error, setError] = useState('')
+  const [createOpen, setCreateOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [projects, setProjects] = useState<ProjectMeta[]>()
+  const [sessionWorks, setSessionWorks] = useState<WorkbenchReceipt[]>()
+  const [templates, setTemplates] = useState<TemplateMeta[]>()
+  const [selecting, setSelecting] = useState(false)
+  const [picks, setPicks] = useState<GalleryComponentEntry[]>([])
   const [chatOpen, setChatOpen] = useState(false)
   const mounted = useRef(false)
   const [details, setDetails] = useState<Details>()
@@ -169,6 +184,29 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   const collection = useRef<HTMLDivElement>(null)
   const works = useId()
   const history = useId()
+  const historyList = useId()
+
+  useEffect(() => {
+    let current = true
+    if (scope.kind === 'own') void api.listProjects().then(items => { if (current) setProjects(items) }, failure => {
+      if (current) setError(failure instanceof Error ? failure.message : String(failure))
+    })
+    if (scope.kind === 'template') void api.listTemplates().then(items => { if (current) setTemplates(items) }, failure => {
+      if (current) setError(failure instanceof Error ? failure.message : String(failure))
+    })
+    return () => { current = false }
+  }, [scope.kind])
+
+  useEffect(() => {
+    if (scope.kind !== 'own' || !workspaceId) return
+    const controller = new AbortController()
+    void api.listGalleryWorkbenches(controller.signal).then(items => {
+      if (!controller.signal.aborted) setSessionWorks(items)
+    }, failure => {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : String(failure))
+    })
+    return () => controller.abort()
+  }, [scope.kind, workspaceId])
 
   useEffect(() => {
     mounted.current = true
@@ -198,14 +236,18 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   const componentCount = componentGroups.reduce((total, group) => total + group.components.length, 0)
   const selectedComponentGroup = inComponents ? galleryComponentCategories.find(group => group.id === scope.category) : undefined
   const normalize = (value: string) => value.trim().toLocaleLowerCase(lang)
-  const filtered = galleryExamples.filter(item => (
-    scope.kind === 'all' || (scope.kind === 'own' && item.kind === 'own')
+  const filtered = (layout === 'masonry' ? masonryExamples : galleryExamples).filter(item => (
+    scope.kind === 'all'
     || (scope.kind === 'template' && item.kind === 'template' && (!scope.category || item.category === scope.category))
   ) && normalize(`${item.title[lang]} ${item.description[lang]}`).includes(normalize(search)))
-  const heading = inComponents ? selectedComponentGroup?.name[lang] ?? copy.components
+  const heading = inComponents ? selectedComponentGroup?.name[lang] ?? copy.allComponents
     : scope.kind === 'template' ? scope.category ? copy[scope.category] : copy.allTemplates
     : scope.kind === 'own' ? copy.own : copy.all
   const visibleWorks = filtered.map(item => item.id).join(',')
+  const matchingProjects = projects?.filter(item => normalize(`${item.name} ${item.description}`).includes(normalize(search))) ?? []
+  const matchingSessionWorks = sessionWorks?.filter(item => normalize(item.title).includes(normalize(search))) ?? []
+  const otherTemplates = scope.kind === 'template' && !scope.category ? templates?.filter(item =>
+    !galleryExamples.some(example => example.id === item.id) && normalize(`${item.name} ${item.description}`).includes(normalize(search))) ?? [] : []
 
   useLayoutEffect(() => {
     const node = collection.current
@@ -217,8 +259,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
       if (card.style.getPropertyValue('--wg-card-rows') !== rows) card.style.setProperty('--wg-card-rows', rows)
     }
 
-    // Each card reserves its height plus a gap. Dense placement then fills the
-    // earliest free row, starting from the first column.
+    // Reserve each card's height and the gap so neighboring columns can stack independently.
     const heights = cards.map(card => card.getBoundingClientRect().height)
     cards.forEach((card, index) => setRows(card, heights[index]))
     if (typeof ResizeObserver === 'undefined') return
@@ -234,10 +275,29 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
 
   function showChat(id: string): void {
     navigation?.openSession(id, { preservePanel: true })
+    setHistoryOpen(true)
     setChatOpen(true)
   }
 
-  function showComponents(category: GalleryComponentCategory): void {
+  async function openSessionWork(receipt: WorkbenchReceipt): Promise<void> {
+    if (action.current || !navigation) return
+    action.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const workbench = await loadSessionWorkbench(receipt)
+      if (!mounted.current) return
+      navigation.openSession(receipt.sessionId, { preservePanel: true })
+      publishWorkbenchOpen(workbench)
+    } catch (failure) {
+      if (mounted.current) setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      action.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+
+  function showComponents(category?: GalleryComponentCategory): void {
     setComponentSearch('')
     setScope({ kind: 'component', category })
   }
@@ -245,20 +305,49 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   function toggleMenu(menu: GalleryMenu): void {
     const next = expandedMenu === menu ? undefined : menu
     setExpandedMenu(next)
-    if (next === 'component') {
-      setChartFindMode('shape')
-      showComponents('charts')
+    if (next === 'component' && !inComponents) showComponents()
+  }
+
+  const keyOf = (entry: GalleryComponentEntry) => `${entry.id}:${entry.variant ?? ''}`
+  const toggleSelection = (entry: GalleryComponentEntry) => {
+    const has = picks.some(item => keyOf(item) === keyOf(entry))
+    if (!has && picks.length === 12) { setError(copy.selectionLimit); return }
+    setError('')
+    setPicks(has ? picks.filter(item => keyOf(item) !== keyOf(entry)) : [...picks, entry])
+  }
+
+  async function newSession(picked: readonly GalleryComponentEntry[] = []): Promise<void> {
+    if (action.current || !navigation || !workspaceId) return
+    action.current = true
+    setBusy(true)
+    setCreateOpen(false)
+    setError('')
+    try {
+      const id = await navigation.connectWorkspace(workspaceId)
+      const selection: CreationComponent[] = picked.map(entry => {
+        const props = entry.values ? galleryVariantPreview(entry.definition, entry.values).previewConfig : undefined
+        return { id: entry.id, props: props as CreationComponent['props'] }
+      })
+      await api.setGalleryCreation(id, selection)
+      if (mounted.current) showChat(id)
+    } catch (failure) {
+      if (mounted.current) setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      action.current = false
+      if (mounted.current) setBusy(false)
     }
   }
 
-  async function newSession(): Promise<void> {
-    if (action.current || !navigation || !workspaceId) return
+  async function openProject(id: string, asTemplate = false): Promise<void> {
+    if (action.current) return
     action.current = true
     setBusy(true)
     setError('')
     try {
-      const id = await navigation.connectWorkspace(workspaceId)
-      if (mounted.current) showChat(id)
+      const doc = asTemplate ? await api.seedTemplate(id) : await api.getProject(id)
+      if (!mounted.current) return
+      setDetails(undefined)
+      onOpenCanvas(asTemplate ? { ...doc, id: `wb-${crypto.randomUUID()}`, templateId: id, updatedAt: '' } : doc)
     } catch (failure) {
       if (mounted.current) setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -270,15 +359,17 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
   return (
     <div className="vw-gallery-shell" data-preview-theme={theme}>
       <style>{GALLERY_CSS}</style>
-      <aside className="vw-gallery-sidebar">
+      <aside className="vw-gallery-sidebar" data-history-open={historyOpen}>
         <header className="vw-gallery-workspace">
           <button className="vw-gallery-home" type="button" aria-label={copy.title}
             onClick={() => { setSearch(''); setScope({ kind: 'all' }) }}>
             <span className="vw-gallery-workspace-icon"><WorkbenchIcon /></span>
-            <span className="vw-gallery-home-label"><strong>{copy.title}</strong>{activeChat && <span>{chatName(activeChat)}</span>}</span>
+            <strong>{copy.title}</strong>
           </button>
         </header>
         <nav className="vw-gallery-side-nav" aria-label={copy.navigation}>
+          <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'all'}
+            onClick={() => setScope({ kind: 'all' })}>{copy.all}</button>
           <GallerySection name={copy.templates} open={expandedMenu === 'template'} onToggle={() => toggleMenu('template')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'template' && !scope.category}
               onClick={() => setScope({ kind: 'template' })}>{copy.allTemplates}<span aria-hidden="true">{galleryExamples.filter(item => item.kind === 'template').length}</span></button>
@@ -289,20 +380,23 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
             ))}
           </GallerySection>
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
+            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={inComponents && !scope.category}
+              onClick={() => showComponents()}>{copy.allComponents}<span aria-hidden="true">{galleryComponentCount}</span></button>
             {galleryComponentCategories.map(group => (
               <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
                 aria-pressed={inComponents && scope.category === group.id}
                 onClick={() => showComponents(group.id)}>{group.name[lang]}<span aria-hidden="true">{group.components.length}</span></button>
             ))}
           </GallerySection>
-          <GallerySection name={copy.own} open={expandedMenu === 'own'} onToggle={() => toggleMenu('own')}>
-            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'own'}
-              onClick={() => setScope({ kind: 'own' })}>{copy.allOwn}</button>
-          </GallerySection>
+          <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
+            onClick={() => { setError(''); setScope({ kind: 'own' }) }}>{copy.own}</button>
         </nav>
         <section className="vw-gallery-history" aria-labelledby={history}>
-          <h2 id={history}>{copy.history}</h2>
-          <div className="vw-gallery-history-list">
+          <h2><button id={history} className="vw-gallery-section-toggle" type="button" aria-expanded={historyOpen}
+            aria-controls={historyList} onClick={() => setHistoryOpen(!historyOpen)}>
+            <span>{copy.history}</span><span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
+          </button></h2>
+          <div id={historyList} className="vw-gallery-history-list" hidden={!historyOpen}>
             {nativeHistory?.ready && chats.length === 0 && <p>{copy.noChats}</p>}
             {chats.map(chat => (
               <button type="button" key={chat.id} className="vw-gallery-side-button" aria-pressed={chat.id === activeChat?.id}
@@ -316,15 +410,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
               </button>
             ))}
           </div>
-          <button type="button" className="vw-gallery-button vw-gallery-new-chat" disabled={blocked}
-            onClick={() => void newSession()}><span aria-hidden="true">+</span> {copy.newChat}</button>
         </section>
       </aside>
       <section aria-label={inComponents ? copy.componentDirectory : copy.gallery} className="vw-gallery-main">
         <header className="vw-gallery-top">
           <div className="vw-gallery-heading">
             <h1 id={works}>{heading}</h1>
-            <span>{inComponents ? `${componentCount} ${byPurpose ? copy.chartItems : copy.componentItems}` : `${filtered.length} ${copy.items}`}</span>
+            <span>{inComponents ? `${componentCount} ${byPurpose ? copy.chartItems : copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>
           </div>
           <div className="vw-gallery-toolbar">
             {inCharts && <div className="vw-gallery-segment vw-gallery-chart-browse" role="group" aria-label={copy.chartBrowse}>
@@ -338,20 +430,20 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
               placeholder={inComponents ? copy.searchComponents : copy.search} type="search"
               value={inComponents ? componentSearch : search}
               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />
-            {!inComponents && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
+            {inComponents && <button type="button" className="vw-gallery-button" aria-pressed={selecting} onClick={() => {
+              setSelecting(!selecting)
+              if (selecting) setPicks([])
+            }}>{copy.selectComponents}</button>}
+            {!inComponents && scope.kind !== 'own' && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
               {(['masonry', 'grid'] as const).map(value => (
                 <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>
                   {copy[value]}
                 </button>
               ))}
             </div>}
-            <button type="button" className="vw-gallery-button vw-gallery-edit" disabled={busy} onClick={onOpenCanvas}>{copy.editCanvas}</button>
+            <button type="button" className="vw-gallery-button vw-gallery-create" disabled={busy || !nativeHistory?.ready}
+              aria-haspopup="dialog" onClick={() => setCreateOpen(true)}><span aria-hidden="true">＋ </span>{copy.create}</button>
           </div>
-          {!inComponents && <div className="vw-gallery-filters">
-            <button type="button" aria-pressed={scope.kind === 'all'} onClick={() => setScope({ kind: 'all' })}>{copy.allShort}</button>
-            <button type="button" aria-pressed={scope.kind === 'template'} onClick={() => setScope({ kind: 'template' })}>{copy.template}</button>
-            <button type="button" aria-pressed={scope.kind === 'own'} onClick={() => setScope({ kind: 'own' })}>{copy.own}</button>
-          </div>}
         </header>
         <div className="vw-gallery-scroll">
           {loadError && <div role="alert" className="vw-gallery-chat-state">
@@ -360,11 +452,35 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
           </div>}
           {!state && !loadError && <p className="vw-gallery-empty" role="status">{copy.loading}</p>}
           {error && !chatOpen && <p role="alert" className="vw-gallery-error">{error}</p>}
+          {scope.kind === 'own' && ((projects === undefined || (workspaceId && sessionWorks === undefined)) && !error ? <p className="vw-gallery-empty" role="status">{copy.loading}</p>
+            : matchingProjects.length + matchingSessionWorks.length === 0 && !error ? <p className="vw-gallery-empty" role="status">{copy.noWorks}</p>
+            : <div className="vw-gallery-projects">
+              {matchingSessionWorks.map(receipt => <article key={receipt.artifactId} className="vw-gallery-card" data-artifact-id={receipt.artifactId}>
+                <header className="vw-gallery-card-heading"><h2>{receipt.title}</h2></header>
+                <footer className="vw-gallery-card-footer"><p>{lang === 'zh' ? 'AI 会话作品' : 'AI chat workbench'}</p>
+                  <button type="button" className="vw-gallery-button vw-gallery-card-detail" disabled={busy || !navigation}
+                    onClick={() => void openSessionWork(receipt)}>{copy.resume}</button></footer>
+              </article>)}
+              {matchingProjects.map(project => <article key={project.id} className="vw-gallery-card" data-project-id={project.id}>
+              <header className="vw-gallery-card-heading"><h2>{project.name}</h2></header>
+              <footer className="vw-gallery-card-footer"><p>{project.description}</p>
+                <button type="button" className="vw-gallery-button vw-gallery-card-detail" disabled={busy}
+                  onClick={() => void openProject(project.id)}>{copy.resume}</button></footer>
+            </article>)}</div>)}
+          {otherTemplates.length > 0 && <div className="vw-gallery-projects">{otherTemplates.map(template => <article key={template.id} className="vw-gallery-card">
+            <header className="vw-gallery-card-heading"><h2>{template.name}</h2></header>
+            <footer className="vw-gallery-card-footer"><p>{template.description}</p>
+              <button type="button" className="vw-gallery-button vw-gallery-card-detail" disabled={busy}
+                onClick={() => void openProject(template.id, true)}>{copy.useTemplate}</button></footer>
+          </article>)}</div>}
           {inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
-              : <GalleryComponentDirectory groups={componentGroups} showGroupHeadings={byPurpose || componentGroups.some(group => group.id === 'combinations')} lang={lang} theme={theme}
-                detailLabel={copy.details} onOpen={entry => setDetails({ kind: 'component', entry })} />
-            : filtered.length === 0 ? <p className="vw-gallery-empty" role="status">{copy.noWorks}</p>
+              : <GalleryComponentDirectory groups={componentGroups}
+                showGroupHeadings={byPurpose || !scope.category || componentGroups.some(group => group.id === 'combinations')} lang={lang} theme={theme}
+                detailLabel={copy.details} selectionFor={selecting ? entry => ({ label: `${copy.pick} ${entry.name[lang]}`,
+                  checked: picks.some(item => keyOf(item) === keyOf(entry)), onChange: () => toggleSelection(entry) }) : undefined}
+                onOpen={entry => setDetails({ kind: 'component', entry })} />
+            : scope.kind === 'own' ? null : filtered.length === 0 ? otherTemplates.length === 0 && <p className="vw-gallery-empty" role="status">{copy.noWorks}</p>
             : <div ref={collection} className="vw-gallery-collection" data-layout={layout} aria-labelledby={works}>
                 {filtered.map(item => (
                   <article key={item.id} className="vw-gallery-card" data-kind={item.kind}>
@@ -378,6 +494,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
                 ))}
               </div>}
         </div>
+        {inComponents && selecting && <div className="vw-gallery-selection" role="group" aria-label={copy.selectComponents}>
+          <span>{copy.selected} {picks.length}</span>
+          <button type="button" className="vw-gallery-button" disabled={blocked || picks.length === 0}
+            onClick={() => void newSession(picks)}>{copy.arrange}</button>
+        </div>}
         {visibleChat && <aside className="vw-gallery-chat" aria-label={copy.chat} data-open={chatOpen} aria-hidden={!chatOpen}>
           <header>
             <h2 title={chatName(visibleChat)}>{chatName(visibleChat)}</h2>
@@ -390,8 +511,20 @@ export function WorkbenchGallery({ lang, onOpenCanvas, useWorkspaceHistory, navi
           </div>
         </aside>}
       </section>
+      {createOpen && <GalleryDetails title={copy.create} description="" closeLabel={copy.closeDetails} onClose={() => setCreateOpen(false)}>
+        <div className="vw-gallery-create-options">
+          <button type="button" className="vw-gallery-button" disabled={blocked} onClick={() => void newSession()}>{copy.aiCreate}</button>
+          <button type="button" className="vw-gallery-button" onClick={() => {
+            setCreateOpen(false); setExpandedMenu('template'); setScope({ kind: 'template' }); setSearch('')
+          }}>{copy.fromTemplate}</button>
+          <button type="button" className="vw-gallery-button" onClick={() => { setCreateOpen(false); onOpenCanvas() }}>{copy.emptyCanvas}</button>
+        </div>
+      </GalleryDetails>}
       {details?.kind === 'work' && <GalleryDetails title={details.work.title[lang]} description={details.work.description[lang]}
         closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
+        {details.work.kind === 'template' && <button type="button" className="vw-gallery-button" disabled={busy}
+          onClick={() => void openProject(details.work.id, true)}>{copy.useTemplate}</button>}
+        {error && <p role="alert" className="vw-gallery-error">{error}</p>}
         <img src={details.work.preview[theme]} alt={`${details.work.title[lang]}${copy.preview}`} />
       </GalleryDetails>}
       {details?.kind === 'component' && <GalleryDetails

@@ -1,3 +1,4 @@
+import { ReferenceGuides, referenceGuides } from '../referenceGuides'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { SchemaNode } from '../../../../shared/schema'
@@ -70,10 +71,12 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
     </svg>
   }
   const dual = series.some(item => item.axis === 'right')
-  const hasLeft = series.some(item => item.axis === 'left')
+  const guides = referenceGuides(config)
+  const hasLeft = series.some(item => item.axis === 'left') || guides.extent.length > 0
   const leftUnit = typeof config['leftUnit'] === 'string' ? config['leftUnit'] : ''
   const rightUnit = data.rightPercent ? '%' : typeof config['rightUnit'] === 'string' ? config['rightUnit'] : ''
-  const leftDomain = axisDomain(series, 'left')
+  const [leftMin, leftMax] = axisDomain(series, 'left')
+  const leftDomain: [number, number] = [Math.min(leftMin, ...guides.extent), Math.max(leftMax, ...guides.extent)]
   const rightDomain: [number, number] = data.rightPercent ? [0, 100] : axisDomain(series, 'right')
   const leftTicks = levels5(...leftDomain)
   const rightTicks = levels5(...rightDomain)
@@ -122,6 +125,7 @@ export function CartesianPlot({ data, config, style, width, height, thumbnail = 
   return <svg width={width} height={height} role="img" className="zx-viz" style={{ display: 'block' }}
     onMouseLeave={() => { setHovered(undefined); emit('hover', { category: null }) }}>
     <style>{CHART_CSS}</style>
+    {guides.extent.length > 0 && <ReferenceGuides guides={guides} x0={left} x1={right} y0={top} y1={bottom} position={value => y(value, 'left')} />}
     {leftTicks.map((tick, index) => {
       const at = top + (bottom - top) * (1 - index / 4)
       return <g key={index}>

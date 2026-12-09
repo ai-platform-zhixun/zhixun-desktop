@@ -41,6 +41,8 @@ description: Use when developing, modifying or reviewing a React basic display c
 
 ## 质量检查
 
+只有独立说明、图像等无需真实数据的组件才声明 `dataOptional`。数值卡和明细表在待绑定后呈现数据状态。支持窄卡、浮动控件缩放和表格滚动。
+
 - [ ] 属性默认值完整，SchemaForm 可渲染全部配置项。
 - [ ] 交互真实生效（排序/筛选/分页/展开收起/选择）。
 - [ ] 空数据、超长文本、窄容器三种情况不破版。

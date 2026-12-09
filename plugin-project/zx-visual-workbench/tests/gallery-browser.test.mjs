@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { galleryState, verifyGallery } from './gallery-acceptance.mjs'
+import { galleryState, startGalleryCreation, verifyGallery } from './gallery-acceptance.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const modules = resolve(plugin, '../../node_modules/.pnpm')
@@ -141,11 +141,19 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         contentType: 'text/html',
         body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>body{color-scheme:light;margin:0;overflow:hidden;--dsw-alias-bg-base:#fbfbfd;--dsw-alias-label-primary:#191a20}body[data-ds-dark-theme]{color-scheme:dark;--dsw-alias-bg-base:#14161b;--dsw-alias-label-primary:#f5f5f8}</style><body><div id="app" style="height:100vh"></div></body></html>',
       })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') return route.fulfill({ json: { ok: true, projects: [] } })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/templates-list') return route.fulfill({ json: { ok: true, templates: [] } })
       if (url.hostname === '127.0.0.1' && url.pathname.startsWith('/api/zx-visual-workbench/gallery-')) {
         const action = url.pathname.split('/').at(-1)
         const body = route.request().postDataJSON()
         assert.equal(route.request().method(), 'POST')
         hostActions.push({ action, body })
+        if (action === 'gallery-canvas-context') return route.fulfill({ json: { ok: true } })
+        if (action === 'gallery-workbenches-list') return route.fulfill({ json: { ok: true, artifacts: [] } })
+        if (action === 'gallery-creation-context') {
+          assert.ok(sessions.some(session => session.id === body.sessionId))
+          return route.fulfill({ json: { ok: true } })
+        }
         if (action === 'gallery-workspace-open') {
           workspace ??= { id: 'workspace-qa', name: '数图工作区' }
           if (body.name && sessions.length === 0) {
@@ -175,13 +183,13 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       ...(screenshotDir ? { capture: (name, element) => element.screenshot({ path: join(screenshotDir, `gallery-${name}.png`), scale: 'css' }) } : {}),
     })
     assert.deepEqual(requests.filter(url => !url.endsWith('/favicon.ico')), [], 'The gallery uses only its local native host routes')
-    assert.deepEqual(hostActions.filter(entry => entry.action !== 'gallery-workspace-state'), [
+    assert.deepEqual(hostActions.filter(entry => entry.action === 'gallery-workspace-open'), [
       { action: 'gallery-workspace-open', body: {} },
     ])
     assert.deepEqual(nativeConnections, Array(4).fill(workspace.id))
     assert.equal(activeSessionId, firstSession.id)
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
-    await page.getByRole('button', { name: '编辑画布', exact: true }).click()
+    await startGalleryCreation(page, '空白画布')
     await page.locator('.vw-canvas-shell').waitFor()
     await reopen()
     await page.locator('.vw-gallery-shell').waitFor()
@@ -210,17 +218,18 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     })), { key: oldKey, name: migratedName, id: mockId })
     await reopen()
     const history = page.getByRole('region', { name: '历史会话', exact: true })
-    await history.getByRole('button', { name: '新建会话', exact: true }).waitFor()
+    await history.getByRole('button', { name: '历史会话', exact: true }).waitFor()
     await page.waitForFunction(key => localStorage.getItem(key) === null, oldKey)
     const upgraded = await galleryState(page)
     assert.deepEqual(upgraded.sessions.map(session => session.name), [migratedName])
     assert.notEqual(upgraded.sessions[0].id, mockId, 'The legacy preview name attaches to a real host-issued session ID')
     await reopen()
-    await page.waitForSelector('.vw-gallery-new-chat:enabled')
+    await page.waitForSelector('.vw-gallery-create:enabled')
     assert.equal(countOpens(), opensBeforeUpgrade + 1, 'Reload does not migrate the preview binding again')
 
     sessions.push(...Array.from({ length: 24 }, (_, index) => ({ id: `older-${index}`, name: `历史会话 ${index + 1}` })))
     await sync()
+    await history.getByRole('button', { name: '历史会话', exact: true }).click()
     await history.getByRole('button', { name: '历史会话 24', exact: true }).waitFor()
     sessions[1].name = '在外部工作区重命名'
     sessions[2].archived = true
@@ -232,7 +241,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     const sidebar = page.locator('.vw-gallery-sidebar')
     const navigation = sidebar.getByRole('navigation', { name: '数图分类', exact: true })
     const list = history.locator('.vw-gallery-history-list')
-    const newChat = history.getByRole('button', { name: '新建会话', exact: true })
+    const newChat = history.getByRole('button', { name: '历史会话', exact: true })
     await navigation.getByRole('button', { name: '组件库', exact: true }).click()
     for (const [width, height, colorScheme] of [[1200, 590, 'light'], [800, 460, 'dark']]) {
       await page.setViewportSize({ width, height })

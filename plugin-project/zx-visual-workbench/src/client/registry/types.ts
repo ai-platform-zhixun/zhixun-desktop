@@ -33,6 +33,15 @@ export interface ComponentEventSpec {
   payload: string
 }
 
+export interface ActiveFilterCondition {
+  key: string
+  field: string
+  value: unknown
+  source: string
+  scope: string
+  clear: () => void
+}
+
 export interface ComponentRenderProps<D = unknown> {
   data: D
   config: Record<string, unknown>
@@ -44,6 +53,7 @@ export interface ComponentRenderProps<D = unknown> {
   emit: (type: VizEventType, payload: Record<string, unknown>) => void
   /** Filter state routed to this block by the interaction table. */
   filter: Record<string, unknown>
+  activeFilters?: readonly ActiveFilterCondition[]
   /** A locally selected category retained across page visits. */
   selection?: string | null
   /** Clears the filter this block received from the interaction table. */
@@ -62,6 +72,8 @@ export interface ComponentDefinition<D = unknown> {
   /** Display variants delivered through config, not separate components. */
   variants: LocalText[]
   fields: DataFieldRole[]
+  /** Content blocks may prepare and render without source rows. */
+  dataOptional?: true
   propsSchema: SchemaNode
   styleSchema: SchemaNode
   events: ComponentEventSpec[]

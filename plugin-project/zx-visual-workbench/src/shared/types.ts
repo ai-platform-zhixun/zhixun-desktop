@@ -8,6 +8,11 @@ import type { Interaction, VizEventType } from './events'
 
 export type DataSourceKind = 'inline' | 'mock-file' | 'http' | 'mcp'
 
+export interface CreationComponent {
+  id: string
+  props?: Record<string, string | number | boolean>
+}
+
 export type DataProvenance =
   | { kind: 'attachment'; attachmentId: string; name: string; sheet?: string }
   | { kind: 'session-input'; name: string }
@@ -47,10 +52,14 @@ export interface FieldMapping {
   [key: string]: string | undefined
 }
 
+export type Aggregation = 'sum' | 'avg' | 'count' | 'countDistinct' | 'min' | 'max'
+export type DateBucketUnit = 'day' | 'month' | 'quarter' | 'year'
+
 export type TransformOp =
   | { op: 'filter'; field: string; equals: string }
   | { op: 'sort'; field: string; order: 'asc' | 'desc' }
-  | { op: 'aggregate'; groupField: string; valueField: string; fn: 'sum' | 'avg' | 'count' | 'min' | 'max' }
+  | { op: 'aggregate'; groupField: string; valueField: string; fn: Aggregation }
+  | { op: 'dateBucket'; field: string; as: string; unit: DateBucketUnit }
   | { op: 'timeRange'; field: string; from?: string; to?: string }
   | { op: 'ratio'; field: string; as: string }
   | { op: 'format'; field: string; as: string; pattern: 'number' | 'percent' | 'date' }
@@ -67,6 +76,11 @@ export interface Block {
   /** Column and row spans used to size the card. */
   w: number
   h: number
+  /** Explicit dimensions of a resized freeform card. Legacy cards use grid spans. */
+  width?: number
+  height?: number
+  /** Visual group identifier within a single page. */
+  groupId?: string
   props: Record<string, unknown>
   style: Record<string, unknown>
   binding: DataBinding
@@ -78,6 +92,8 @@ export interface DataBinding {
   sourceId: string
   mapping: FieldMapping
   transforms: TransformOp[]
+  /** Awaiting an explicit mapping after selecting a new source. */
+  pending?: true
 }
 
 export interface PageFilter {

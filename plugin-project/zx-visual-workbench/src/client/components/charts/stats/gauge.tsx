@@ -8,7 +8,7 @@
 
 import { defineComponent } from '../../../registry/types'
 import type { BoundData } from '../../../../shared/transforms'
-import { FONT_STACK, THEME, arcPath, polar, truncateToWidth } from '../../../registry/toolkit'
+import { FONT_STACK, THEME, arcPath, polar, textWidth, truncateToWidth } from '../../../registry/toolkit'
 import type { LegendItem } from '../hierarchy/common'
 import { SvgLegend, fitLegend, formatFull, setHighlight } from '../hierarchy/common'
 
@@ -140,7 +140,7 @@ export const gaugeChart = defineComponent<GaugeData>({
     mapping: { value: 'usage', label: 'metric' },
   }),
   prepare: prepareGauge,
-  render: ({ data, config, style, width, height, emit }) => {
+  render: ({ data, config, style, width, height, thumbnail, emit }) => {
     const mode = config['mode'] === 'semicircle' ? 'semicircle' : 'ring'
     const showPointer = config['showPointer'] !== false
     const showValue = config['showValue'] !== false
@@ -169,25 +169,34 @@ export const gaugeChart = defineComponent<GaugeData>({
       warn: [warnAt, dangerAt],
       danger: [dangerAt, data.max],
     }
+    const viewWidth = Math.max(144, width)
+    const viewHeight = Math.max(152, height)
+    const rangeText = (band: GaugeBand): string =>
+      `${formatFull(bandRanges[band][0])} ~ ${formatFull(bandRanges[band][1])}`
     const legendItems: LegendItem[] = (['success', 'warn', 'danger'] as GaugeBand[]).map(band => ({
       key: `band:${band}`,
       label: BAND_NAMES[band],
-      value: `${formatFull(bandRanges[band][0])} ~ ${formatFull(bandRanges[band][1])}`,
+      value: truncateToWidth(rangeText(band), viewWidth - 50, 10),
       color: bandColors[band],
     }))
-    const legendFit = fitLegend(legendItems, width - 8, height)
-    const legendH = showLegend ? legendFit.strip : 0
-    const plotH = Math.max(30, height - legendH)
+    const legendFit = showLegend ? fitLegend(legendItems, viewWidth - 8, viewHeight, false) : undefined
+    const plotBottom = viewHeight - (legendFit?.strip ?? 0)
 
     const ring = mode === 'ring'
-    const cx = width / 2
-    const cy = ring ? plotH / 2 : Math.max(30, plotH - 22)
-    const outerR = Math.max(18, ring
-      ? Math.min(width, plotH) / 2 - 10
-      : Math.min(width / 2 - 10, plotH - 34))
+    const valueText = format(data.value)
+    const valueWidth = viewWidth - 16
+    const valueFont = Math.max(12, Math.min(44, plotBottom * 0.19, valueWidth / textWidth(valueText, 1)))
+    const hasLabel = showValue && data.label !== ''
+    const valueLine = valueFont * 1.5
+    const readoutTop = plotBottom - (showValue ? valueLine + (hasLabel ? 17 : 0) + 4 : 0)
+    // Keep the scale, readout, and legend below the dial and clear of the rotating pointer.
+    const scaleHeight = ring || thumbnail ? 0 : 18
+    const dialBottom = readoutTop - scaleHeight
+    const cx = viewWidth / 2
+    const cy = ring ? dialBottom / 2 : dialBottom - 10
+    const outerR = Math.min(cx, cy) - 8
     const innerR = outerR * 0.7
-    const valueFont = Math.min(48, Math.max(16, outerR * 0.34))
-    const ringLabelY = cy + Math.max(20, valueFont * 0.3 + 14)
+    const scaleWidth = Math.min(cx - 10, outerR)
     const startAngle = ring ? 0 : -90
     const span = ring ? 360 : 180
     const angleOf = (t: number): number => angleAt(t, startAngle, span)
@@ -200,13 +209,14 @@ export const gaugeChart = defineComponent<GaugeData>({
       { band: 'danger', from: tDanger, to: 1 },
     ]
     const valueEnd = angleOf(data.t)
-    // Pointer tail must stay inside the canvas for every rotation angle.
-    const tail = ring ? innerR * 0.25 : Math.min(innerR * 0.25, Math.max(2, height - cy - 2))
-    const bandTip = (band: GaugeBand): string =>
-      `${BAND_NAMES[band]} · ${formatFull(bandRanges[band][0])} ~ ${formatFull(bandRanges[band][1])}`
+    const tail = ring ? innerR * 0.25 : Math.min(innerR * 0.25, 5)
+    const hubR = Math.max(5, Math.min(8, innerR * 0.12))
+    const bandTip = (band: GaugeBand): string => `${BAND_NAMES[band]} · ${rangeText(band)}`
 
     return (
-      <svg width={width} height={height} role="img" style={{ display: 'block', overflow: 'hidden', fontFamily: FONT_STACK }}>
+      <svg width={width} height={height} viewBox={`0 0 ${viewWidth} ${viewHeight}`} role="img"
+        aria-label={showValue ? [data.label, valueText].filter(Boolean).join(' · ') : undefined}
+        style={{ display: 'block', overflow: 'hidden', fontFamily: FONT_STACK }}>
         {segments.map(segment => {
           const path = arcPath(cx, cy, outerR, innerR, angleOf(segment.from), angleOf(segment.to))
           return path === '' ? null : (
@@ -253,44 +263,48 @@ export const gaugeChart = defineComponent<GaugeData>({
             }}
           >
             <line x1={cx} y1={cy + tail} x2={cx} y2={cy - outerR * 0.92} stroke={THEME.title} strokeWidth={2.5} strokeLinecap="round" />
-            <circle cx={cx} cy={cy} r={Math.max(5, innerR * 0.12)} fill={THEME.card} stroke={bandColor} strokeWidth={2} />
+            <circle cx={cx} cy={cy} r={hubR} fill={THEME.card} stroke={bandColor} strokeWidth={2} />
           </g>
         )}
         {showValue && (
           <g pointerEvents="none">
             <text
               x={cx}
-              y={ring ? cy + 2 : cy - outerR * 0.16}
+              y={readoutTop + 2 + valueLine / 2}
               fill={THEME.title}
               fontSize={valueFont}
               fontWeight={600}
               textAnchor="middle"
+              dominantBaseline="central"
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
-              {format(data.value)}
+              {truncateToWidth(valueText, valueWidth, valueFont)}
             </text>
-            {data.label !== '' && (
-              <text x={cx} y={ring ? ringLabelY : cy + 12} fill={THEME.text} fontSize={11} textAnchor="middle">
-                {truncateToWidth(data.label, Math.max(16, width - 8), 11)}
+            {hasLabel && (
+              <text x={cx} y={plotBottom - 5} fill={THEME.text} fontSize={11} textAnchor="middle">
+                {truncateToWidth(data.label, valueWidth, 11)}
               </text>
             )}
           </g>
         )}
-        {!ring && (
+        {scaleHeight > 0 && (
           <g pointerEvents="none">
-            <text x={cx - outerR} y={cy + 14} fill={THEME.textDim} fontSize={10} textAnchor="middle" style={{ fontVariantNumeric: 'tabular-nums' }}>{format(data.min)}</text>
-            <text x={cx + outerR} y={cy + 14} fill={THEME.textDim} fontSize={10} textAnchor="middle" style={{ fontVariantNumeric: 'tabular-nums' }}>{format(data.max)}</text>
+            <text x={cx - outerR} y={readoutTop - 5} fill={THEME.textDim} fontSize={10} style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {truncateToWidth(format(data.min), scaleWidth, 10)}
+            </text>
+            <text x={cx + outerR} y={readoutTop - 5} fill={THEME.textDim} fontSize={10} textAnchor="end" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {truncateToWidth(format(data.max), scaleWidth, 10)}
+            </text>
           </g>
         )}
-        {showLegend && (
+        {legendFit && (
           <SvgLegend
             items={legendItems}
             x={4}
             y={legendFit.y}
-            width={width - 8}
+            width={viewWidth - 8}
             rowH={legendFit.rowH}
             fontSize={legendFit.fontSize}
-            backdrop={legendFit.overlay}
             onEnter={(key, root) => {
               setHighlight(root, new Set([key]))
               emit('hover', { value: data.value, band: key.slice('band:'.length) })

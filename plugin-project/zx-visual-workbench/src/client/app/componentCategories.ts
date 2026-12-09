@@ -20,13 +20,13 @@ const LAYOUT_IDS = new Set([
   'ui.card-container', 'ui.group-container', 'ui.grid-container', 'ui.columns-container',
   'ui.tabs-container', 'ui.collapse-panel', 'ui.popup-panel',
 ])
-const TABLE_IDS = new Set(['ui.table', 'ui.sortable-table', 'ui.filterable-table', 'ui.rank-list', 'ui.detail-list'])
+const TABLE_IDS = new Set(['ui.table', 'ui.sortable-table', 'ui.filterable-table', 'ui.rank-list', 'ui.detail-list', 'ui.pivot-table'])
 const METRIC_IDS = new Set([
   'ui.metric-card', 'ui.number-display', 'ui.progress-bar', 'ui.rating-bar', 'ui.compare-panel', 'chart.gauge',
 ])
 const INTERACTIVE_IDS = new Set([
   'ui.select', 'ui.multi-select', 'ui.radio-toggle', 'ui.date-range', 'ui.search', 'ui.tooltip-hint',
-  'ui.pagination', 'ui.sort-control', 'ui.drill-down', 'ui.chart-link',
+  'ui.pagination', 'ui.sort-control', 'ui.drill-down', 'ui.chart-link', 'ui.number-range', 'ui.filter-status',
 ])
 
 export function componentCategory({ id, kind }: Pick<ComponentDefinition, 'id' | 'kind'>): ComponentCategory | 'layout' {

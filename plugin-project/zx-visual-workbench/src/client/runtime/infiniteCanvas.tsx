@@ -6,8 +6,8 @@ import type { Lang } from '../i18n'
 import { useElementSize } from './useElementSize'
 
 const COPY = {
-  zh: { canvas: '无限画布', controls: '画布视图', zoomOut: '缩小', zoomIn: '放大', fit: '适应画布', reset: '重置视图', move: '移动组件' },
-  en: { canvas: 'Infinite canvas', controls: 'Canvas view', zoomOut: 'Zoom out', zoomIn: 'Zoom in', fit: 'Fit canvas', reset: 'Reset view', move: 'Move component' },
+  zh: { canvas: '无限画布', controls: '画布视图', zoomOut: '缩小', zoomIn: '放大', fit: '适应画布', reset: '重置视图', move: '移动组件', resize: '调整组件尺寸' },
+  en: { canvas: 'Infinite canvas', controls: 'Canvas view', zoomOut: 'Zoom out', zoomIn: 'Zoom in', fit: 'Fit canvas', reset: 'Reset view', move: 'Move component', resize: 'Resize component' },
 }
 
 export interface CanvasHandle {
@@ -21,12 +21,29 @@ interface InfiniteProps {
   lang: Lang
   onCommit?: (positions: readonly BlockPosition[]) => void
   onSelect?: (id: string) => void
+  selectedIds?: readonly string[]
+  onSelectMany?: (ids: readonly string[]) => void
   render: (id: string, handle?: CanvasHandle) => ReactElement | undefined
 }
 
 type Gesture =
   | { kind: 'pan'; id: number; start: CanvasPoint; view: CanvasView }
   | { kind: 'move'; id: number; start: CanvasPoint; block: BlockRect; scale: number; position?: BlockPosition }
+  | { kind: 'resize'; id: number; start: CanvasPoint; block: BlockRect; scale: number; edge: CanvasPoint; position?: BlockPosition }
+  | { kind: 'select'; id: number; start: CanvasPoint; bounds?: { x: number; y: number; width: number; height: number } }
+
+const RESIZE_EDGES: Record<string, CanvasPoint> = {
+  n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 }, e: { x: 1, y: 0 },
+  nw: { x: -1, y: -1 }, ne: { x: 1, y: -1 }, sw: { x: -1, y: 1 }, se: { x: 1, y: 1 },
+}
+
+function resizeRect(block: BlockRect, edge: CanvasPoint, x: number, y: number): BlockPosition {
+  const width = Math.max(Math.min(84, block.width), Math.min(4000, Math.round(block.width + x * edge.x)))
+  const height = Math.max(Math.min(70, block.height), Math.min(4000, Math.round(block.height + y * edge.y)))
+  return { id: block.id, width, height,
+    x: edge.x < 0 ? block.x + block.width - width : block.x,
+    y: edge.y < 0 ? block.y + block.height - height : block.y }
+}
 
 const XY_KEYS: Record<string, CanvasPoint> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
@@ -42,13 +59,14 @@ function home(rects: BlockRect[], size: CanvasSize): CanvasView {
   return { x: 24 - bounds.x * scale, y: 24 - bounds.y * scale, scale }
 }
 
-export function InfiniteCanvas({ rects, lang, onCommit, onSelect, render }: InfiniteProps): ReactElement {
+export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = [], onSelectMany, render }: InfiniteProps): ReactElement {
   const copy = COPY[lang]
   const [frame, size] = useElementSize()
   const [view, setView] = useState(DEFAULT_VIEW)
   const [move, setMove] = useState<BlockPosition>()
   const [space, setSpace] = useState(false)
   const [panning, setPanning] = useState(false)
+  const [marquee, setMarquee] = useState<Extract<Gesture, { kind: 'select' }>['bounds']>()
   const gesture = useRef<Gesture>()
   const heldSpace = useRef(false)
   const touched = useRef(false)
@@ -112,7 +130,10 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, render }: Infi
   }
 
   const commit = (position: BlockPosition) => {
-    onCommit?.(rects.map(({ id, x, y }) => id === position.id ? position : { id, x, y }))
+    const anchor = rects.find(block => block.id === position.id)
+    const movingGroup = anchor && position.width === undefined && selectedIds.includes(position.id)
+    onCommit?.(rects.map(({ id, x, y }) => id === position.id ? position
+      : movingGroup && selectedIds.includes(id) ? { id, x: x + position.x - anchor.x, y: y + position.y - anchor.y } : { id, x, y }))
   }
   const capture = (event: PointerEvent<HTMLElement>, next: Gesture) => {
     const viewport = frame.current
@@ -131,19 +152,42 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, render }: Infi
     const inControls = node instanceof Element && node.closest('[data-canvas-controls]') !== null
     if (inControls) return
     const blank = node === event.currentTarget || node instanceof Element && node.hasAttribute('data-canvas-background')
+    if (event.button === 0 && event.shiftKey && onSelectMany) {
+      if (blank) {
+        const frameBox = event.currentTarget.getBoundingClientRect()
+        capture(event, { kind: 'select', id: event.pointerId, start: { x: event.clientX - frameBox.left, y: event.clientY - frameBox.top } })
+      } else if (node instanceof Element) {
+        const blockId = node.closest<HTMLElement>('[data-canvas-block]')?.dataset.canvasBlock
+        if (blockId) {
+          event.preventDefault()
+          event.stopPropagation()
+          onSelectMany(selectedIds.includes(blockId) ? selectedIds.filter(id => id !== blockId) : [...selectedIds, blockId])
+        }
+      }
+      return
+    }
     if (event.button !== 1 && !(event.button === 0 && (heldSpace.current || blank))) return
     capture(event, { kind: 'pan', id: event.pointerId, start: { x: event.clientX, y: event.clientY }, view })
   }
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const active = gesture.current
     if (active?.id !== event.pointerId) return
+    if (active.kind === 'select') {
+      const frameBox = event.currentTarget.getBoundingClientRect()
+      const x = event.clientX - frameBox.left
+      const y = event.clientY - frameBox.top
+      active.bounds = { x: Math.min(x, active.start.x), y: Math.min(y, active.start.y), width: Math.abs(x - active.start.x), height: Math.abs(y - active.start.y) }
+      setMarquee(active.bounds)
+      return
+    }
     const x = event.clientX - active.start.x
     const y = event.clientY - active.start.y
     if (active.kind === 'pan') {
       if (x || y) touched.current = true
       setView({ ...active.view, x: active.view.x + x, y: active.view.y + y })
     } else if (active.position !== undefined || Math.hypot(x, y) >= 4) {
-      const position = { id: active.block.id, x: Math.round(active.block.x + x / active.scale), y: Math.round(active.block.y + y / active.scale) }
+      const position = active.kind === 'resize' ? resizeRect(active.block, active.edge, x / active.scale, y / active.scale)
+        : { id: active.block.id, x: Math.round(active.block.x + x / active.scale), y: Math.round(active.block.y + y / active.scale) }
       active.position = position
       setMove(position)
     }
@@ -153,9 +197,18 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, render }: Infi
     if (active?.id !== event.pointerId) return
     gesture.current = undefined
     if (active.kind === 'pan') setPanning(false)
+    else if (active.kind === 'select') {
+      const box = active.bounds
+      if (save && box) onSelectMany?.(rects.filter(rect => {
+        const x = view.x + rect.x * view.scale
+        const y = view.y + rect.y * view.scale
+        return x <= box.x + box.width && y <= box.y + box.height && x + rect.width * view.scale >= box.x && y + rect.height * view.scale >= box.y
+      }).map(rect => rect.id))
+      setMarquee(undefined)
+    }
     else {
       if (save && active.position) commit(active.position)
-      if (save) onSelect?.(active.block.id)
+      if (save && !selectedIds.includes(active.block.id)) onSelect?.(active.block.id)
       setMove(undefined)
     }
   }
@@ -198,15 +251,30 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, render }: Infi
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${18 * view.scale}px ${18 * view.scale}px` }} />
       <div className="zx-infinite-scene" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}>
         {rects.map(rect => {
-          const position = move?.id === rect.id ? move : rect
+          const anchor = move && rects.find(item => item.id === move.id)
+          const position = move?.id === rect.id ? move : move && anchor && move.width === undefined && selectedIds.includes(move.id) && selectedIds.includes(rect.id)
+            ? { ...rect, x: rect.x + move.x - anchor.x, y: rect.y + move.y - anchor.y } : rect
           return (
             <div className="zx-infinite-card" key={rect.id} data-canvas-block={rect.id} data-moving={move?.id === rect.id}
-              style={{ left: position.x, top: position.y, width: rect.width, height: rect.height }}>
+              style={{ left: position.x, top: position.y, width: position.width ?? rect.width, height: position.height ?? rect.height }}>
               {render(rect.id, onCommit ? handle(rect) : undefined)}
+              {onCommit && Object.entries(RESIZE_EDGES).map(([edge, direction]) => <button key={edge} type="button"
+                data-canvas-resize={edge} className="zx-infinite-resize" aria-label={copy.resize} tabIndex={edge === 'se' ? 0 : -1}
+                onPointerDown={event => {
+                  if (event.button === 0) capture(event, { kind: 'resize', id: event.pointerId,
+                    start: { x: event.clientX, y: event.clientY }, block: rect, scale: view.scale, edge: direction })
+                }} onKeyDown={event => {
+                  const shift = XY_KEYS[event.key]
+                  if (!shift) return
+                  event.preventDefault()
+                  commit(resizeRect(rect, direction, shift.x * 12, shift.y * 12))
+                  onSelect?.(rect.id)
+                }} />)}
             </div>
           )
         })}
       </div>
+      {marquee && <div aria-hidden="true" className="zx-infinite-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}
       <div className="zx-infinite-controls" data-canvas-controls="" role="group" aria-label={copy.controls}>
         <button type="button" aria-label={copy.zoomOut} title={copy.zoomOut} onClick={() => changeView('out')}>−</button>
         <output className="zx-infinite-percent">{Math.round(view.scale * 100)}%</output>

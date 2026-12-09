@@ -1,3 +1,4 @@
+import { referenceGuideProperties } from '../referenceGuides'
 import type { BoundData } from '../../../../shared/transforms'
 import { defineComponent, type ComponentDefinition } from '../../../registry/types'
 import { CartesianPlot, cartesianEvents, cartesianStyle, numericValue, type CartesianData } from './cartesian'
@@ -175,6 +176,7 @@ export const comboChart = defineComponent<CartesianData>({
   propsSchema: {
     type: 'object',
     properties: {
+      ...referenceGuideProperties,
       composition: { type: 'enum', title: { zh: '组合类型', en: 'Combination type' }, default: 'bar-line', options: [
         { value: 'bar-line', label: { zh: '柱线组合图', en: 'Bar and line' } },
         { value: 'stacked-line', label: { zh: '堆叠柱＋折线', en: 'Stacked bars and line' } },

@@ -1,13 +1,21 @@
 # 会话制图工具
 
-## 按用途选择组件
+## 查组件和真实字段
 
-`visual_workbench_catalog` 支持可选的 `query`、`kind` 和 `limit`。组件记录的 `fields` 和 `events` 描述必填角色和联动事件，`suggestedMapping` 给出示例列名。字段映射使用实际来源中的列名。
+`visual_workbench_catalog` 接受可选的 `query`、`kind`、`limit`。查回 `id`、`fields`、`suggestedMapping`、`propsSchema`、`styleSchema` 和 `events`。字段映射中的值使用实际列名。多列角色使用注册目录声明的多字段能力。
 
-## 生成和修改
+`visual_workbench` 支持 `chart`、`group`、`draft`、`employee`、`template` 和画布内的 `edit`。数据可以来自当前会话附件 `source.attachmentId`、指定工作表 `source.sheet`、同一会话的成果及版本，或当前绑定项目已保存的 `source.projectSourceId`。行数组 `source.rows` 仅用于会话已提供的实际记录，并以 `source.inputName` 记录来源。
 
-`visual_workbench` 的 `kind` 选择 `chart`、`group` 或 `employee`。数据来源可使用当前会话的 `source.attachmentId`，Excel 可附 `source.sheet`。修改可复用 `source.artifactId` 对应的会话成果数据，可进一步指定版本和数据源。小型结构化数据可用 `source.rows`，并用 `source.inputName` 标明来源。
+## 数据准备和试算
 
-单图只绑定一个组件。图表组中每个条目带 `componentId`、可选标题及 `mapping`。用相同的实际字段连接分类图和列表。员工画像用 `employeeFields` 将 `name`、`empId`、`title`、`dept` 等角色映射到真实表头，姓名为必填。
+- 导入后先核对表头、时间、单位、缺失值、主键和粒度。区分事件明细与按天或阶段已汇总数据。
+- 每张图声明 `componentId` 和对应的 `mapping`。共用数据时保持实际字段名及口径一致。必要时用 `dateBucket` 建立日、月、季、年，随后通过 `aggregate` 汇总。按人或订单去重使用 `countDistinct`，行数用 `count`。
+- 柱状图和趋势图区分求和与均值。比率先确定分子与分母，再按需要的时间或分类粒度计算。无法得出有效分母时注明缺失。
+- 用 `links` 指定来源组件序号、目标序号、注册事件和接收字段。交叉表点选单元格使用 `category` 和 `series` 两个事件字段，分别连接到明细的两个列。
+- `draft` 可以省略数据源。此时各数据图应保持待绑定，文字块可输入摘要标题或口径。用 `charts` 保留已选组件及变体。
 
-调用成功后记录返回的 `sessionId`、`artifactId`、`revisionId` 和 `title`。进一步修改前，以原会话里用户指定的成果版本对齐编辑起点。成果中保存真实字段的计算口径及来源，供画布展示和下钻。
+## 画布审阅
+
+`edit` 需要 `artifactId`、`revisionId`、`pageId` 和 `edits`。每个条目用 `blockId` 指定当前页的卡片。可修改 `title`、`props`、`style`、`x`、`y`、`width`、`height`，或提供已保存的 `sourceId`、`mapping`、`transforms`。位置和尺寸使用工作区像素，保留未修改卡片。工具输出含基准版本。用户打开结果卡，在画布中应用并保存时才建立正式版本。对换图、增删组件和变更联动，说明影响后引导用户在画布完成。
+
+生成工具返回 `sessionId`、`artifactId`、`revisionId`、`title`。在回复中报告实际使用的数据、计算口径和下一步操作。对验证失败说明具体字段、组件或版本。
