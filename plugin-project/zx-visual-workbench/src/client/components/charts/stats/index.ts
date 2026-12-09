@@ -10,6 +10,7 @@ import { boxplotChart } from './boxplot'
 import { gaugeChart } from './gauge'
 import { funnelChart } from './funnel'
 import { parallelChart } from './parallel'
+import { histogramChart } from './histogram'
 
 export const chartsStatsBatch: ComponentDefinition[] = [
   heatmapChart,
@@ -17,4 +18,5 @@ export const chartsStatsBatch: ComponentDefinition[] = [
   gaugeChart,
   funnelChart,
   parallelChart,
+  histogramChart,
 ]

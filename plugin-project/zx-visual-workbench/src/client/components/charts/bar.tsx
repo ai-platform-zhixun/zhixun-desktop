@@ -10,6 +10,7 @@ import type { LegendEntry } from './basic/parts'
 interface BarSeries {
   name: string
   values: number[]
+  rawValues?: number[]
 }
 
 interface BarData {
@@ -66,6 +67,22 @@ function prepareBar(bound: BoundData, config: Record<string, unknown>): BarData 
     series = series.map(s => ({ ...s, name: s.name }))
   }
   const total = series.reduce((acc, s) => acc + s.values.reduce((a, b) => a + b, 0), 0)
+  if (config['mode'] === 'percent-stacked') {
+    const totals = categories.map((_, index) => series.reduce((parts, item) => {
+      const value = item.values[index] ?? 0
+      if (value < 0) parts.negative -= value
+      else parts.positive += value
+      return parts
+    }, { negative: 0, positive: 0 }))
+    series = series.map(item => ({
+      ...item,
+      rawValues: item.values,
+      values: item.values.map((value, index) => {
+        const amount = value < 0 ? totals[index].negative : totals[index].positive
+        return amount === 0 ? 0 : value / amount * 100
+      }),
+    }))
+  }
   return { categories, series, total }
 }
 
@@ -85,7 +102,8 @@ interface BarHover {
 function BarSvg({ data, config, style, width, height, emit }: ComponentRenderProps<BarData>): ReactElement {
   const [hover, setHover] = useState<BarHover | null>(null)
   const orientation = config['orientation'] === 'horizontal' ? 'horizontal' : 'vertical'
-  const mode = config['mode'] === 'grouped' ? 'grouped' : config['mode'] === 'stacked' ? 'stacked' : 'single'
+  const percent = config['mode'] === 'percent-stacked'
+  const mode = config['mode'] === 'grouped' ? 'grouped' : config['mode'] === 'stacked' || percent ? 'stacked' : 'single'
   const colorMode = config['colorMode'] === 'series' ? 'series' : config['colorMode'] === 'accent' ? 'accent' : 'category'
   const showValues = config['showValues'] === true
   const showGrid = config['showGrid'] !== false
@@ -118,9 +136,13 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
     min = Math.min(min, negative)
     max = Math.max(max, positive)
   }
-  if (min === 0) max = Math.max(1, max)
+  if (percent) {
+    min = min < 0 ? -100 : 0
+    max = max > 0 || min === 0 ? 100 : 0
+  } else if (min === 0) max = Math.max(1, max)
   const format = (value: number): string => style['valueFormat'] === 'plain' ? String(value) : formatNumber(value)
-  const share = (value: number): string => min < 0 ? '' : pctText(value, data.total)
+  const formatPercent = (value: number) => `${Number(value.toFixed(1))}%`
+  const share = (value: number): string => percent || min < 0 ? '' : pctText(value, data.total)
   const barColor = (ci: number, si: number): string => {
     if (single && colorMode === 'category') return colorAt(ci, style)
     if (single && colorMode === 'accent') return accent
@@ -128,8 +150,8 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
   }
   const keyOf = (ci: number, si: number): string =>
     single && colorMode === 'category' ? categories[ci] ?? String(ci) : series[si]?.name ?? String(si)
-  const totals = categories.map((_, ci) => series.reduce((acc, s) => acc + (s.values[ci] ?? 0), 0))
-  const seriesTotals = series.map(s => s.values.reduce((a, b) => a + b, 0))
+  const totals = categories.map((_, ci) => series.reduce((acc, s) => acc + ((s.rawValues ?? s.values)[ci] ?? 0), 0))
+  const seriesTotals = series.map(s => (s.rawValues ?? s.values).slice(0, maxBars).reduce((a, b) => a + b, 0))
   const legendEntries: LegendEntry[] = single && colorMode === 'category'
     ? categories.map((category, ci) => ({
       key: category,
@@ -152,7 +174,8 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
   const padB = Math.max(18, Math.min(24, Math.round(height * 0.3)))
   const tickStep = (max - min) / 4
   const ticks = levels5(min, max)
-  const tickLabelW = Math.max(...ticks.map(tick => textWidth(axisLabel(tick, tickStep), 10)))
+  const tickLabel = (tick: number) => percent ? formatPercent(tick) : axisLabel(tick, tickStep)
+  const tickLabelW = Math.max(...ticks.map(tick => textWidth(tickLabel(tick), 10)))
   const padL = orientation === 'horizontal'
     ? Math.round(Math.min(72, Math.max(28, width * 0.32)))
     : Math.round(Math.min(44, Math.max(tickLabelW + 10, 18), Math.max(18, width * 0.35)))
@@ -223,7 +246,7 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
         )
       })}
       {ticks.map(tick => {
-        const label = axisLabel(tick, tickStep)
+        const label = tickLabel(tick)
         const half = textWidth(label, 10) / 2
         return orientation === 'horizontal' ? (
           <text
@@ -263,6 +286,9 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
           <g key={category}>
             {items.map((s, si) => {
               const value = s.values[ci] ?? 0
+              const raw = s.rawValues?.[ci] ?? value
+              const displayValue = percent ? formatPercent(value) : format(value)
+              const point = { category, series: s.name, value: raw, ...(percent ? { percent: value } : {}) }
               const startValue = stacked ? (value < 0 ? negative : positive) : 0
               const endValue = startValue + value
               if (stacked && value < 0) negative = endValue
@@ -289,10 +315,10 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
                     opacity={0.92}
                     style={{ cursor: 'pointer' }}
                     onClick={() => {
-                      emit('click', { category, series: s?.name ?? category, value })
+                      emit('click', point)
                       emit('selection', { category })
                     }}
-                    onDoubleClick={() => emit('drilldown', { category, value })}
+                    onDoubleClick={() => emit('drilldown', point)}
                     onMouseEnter={() => {
                       setHover({
                         key,
@@ -300,36 +326,36 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
                           x: orientation === 'horizontal' ? gx0 + end : rect.x + rect.w / 2,
                           y: orientation === 'horizontal' ? rect.y + rect.h / 2 : gy1 - end,
                           name: single && colorMode === 'category' ? category : `${category}/${s?.name ?? category}`,
-                          value: format(value),
-                          pct: share(value),
+                          value: format(raw),
+                          pct: percent ? displayValue : share(value),
                         },
                       })
-                      emit('hover', { category, series: s?.name ?? category, value })
+                      emit('hover', point)
                     }}
                   />
                   {showValues && (
                     orientation === 'horizontal' ? (
                       <text
                         className="zx-num"
-                        x={value < 0 ? Math.max(rect.x - 4, gx0 + textWidth(format(value), 10))
-                          : Math.min(rect.x + rect.w + 4, width - textWidth(format(value), 10) - 2)}
+                        x={value < 0 ? Math.max(rect.x - 4, gx0 + textWidth(displayValue, 10))
+                          : Math.min(rect.x + rect.w + 4, width - textWidth(displayValue, 10) - 2)}
                         y={rect.y + rect.h / 2 + 3}
                         fill={THEME.text}
                         fontSize={10}
                         textAnchor={value < 0 ? 'end' : 'start'}
                       >
-                        {format(value)}
+                        {displayValue}
                       </text>
                     ) : (
                       <text
                         className="zx-num"
-                        x={Math.max(textWidth(format(value), 10) / 2, Math.min(rect.x + rect.w / 2, width - textWidth(format(value), 10) / 2))}
+                        x={Math.max(textWidth(displayValue, 10) / 2, Math.min(rect.x + rect.w / 2, width - textWidth(displayValue, 10) / 2))}
                         y={value < 0 ? Math.min(rect.y + rect.h + 11, gy1 - 3) : rect.y >= 13 ? rect.y - 3 : rect.y + 11}
                         fill={THEME.text}
                         fontSize={10}
                         textAnchor="middle"
                       >
-                        {format(value)}
+                        {displayValue}
                       </text>
                     )
                   )}
@@ -410,6 +436,7 @@ export const barChart = defineComponent<BarData>({
           { value: 'single', label: { zh: '单系列', en: 'Single' } },
           { value: 'grouped', label: { zh: '分组', en: 'Grouped' } },
           { value: 'stacked', label: { zh: '堆叠', en: 'Stacked' } },
+          { value: 'percent-stacked', label: { zh: '100% 堆叠', en: '100% stacked' } },
         ],
       },
       colorMode: {

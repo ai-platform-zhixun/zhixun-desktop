@@ -27,6 +27,51 @@ const exportsObject = { exports: {} }
 new Function('module', 'exports', 'require', outputFiles[0].text)(exportsObject, exportsObject.exports, require)
 const { registry, FilterStore, routeEvent } = exportsObject.exports
 
+function prepare(id, rows, mapping, config = {}) {
+  const definition = registry.get(id)
+  assert.ok(definition, id)
+  return definition.prepare({ rows, mapping, fields: Object.keys(rows[0] ?? {}) }, config)
+}
+
+test('waterfall keeps a running balance and draws totals from zero', () => {
+  const data = prepare('chart.waterfall', [
+    { label: '期初', amount: 100, step: 'start' }, { label: '收入', amount: 35 },
+    { label: '成本', amount: -20 }, { label: '期末', step: 'total' },
+  ], { category: 'label', value: 'amount', group: 'step' })
+  const points = data.series[0].points
+  assert.deepEqual(points.map(point => [point.base, point.value, point.raw]), [[0, 100, 100], [100, 135, 35], [135, 115, -20], [0, 115, 115]])
+  assert.match(chart('chart.waterfall', 320, 240), /data-chart-mark="bar"/u)
+})
+
+test('histogram bins numeric observations once and includes the upper boundary', () => {
+  const data = prepare('chart.histogram', [0, 1, 2, 3, 4, 4, null, ''].map(value => ({ value })),
+    { value: 'value' }, { binCount: 2 })
+  assert.deepEqual(data.series[0].points.map(point => point.value), [2, 4])
+  assert.match(chart('chart.histogram', 320, 240), /data-chart-mark="bar"/u)
+})
+
+test('combo aligns multiple bar and line measures and keeps their axes and missing observations', () => {
+  const data = prepare('chart.combo', [
+    { month: '一月', orders: 120, plan: 100, share: 22 }, { month: '二月', orders: 130, plan: 100, share: null },
+  ], { category: 'month', value: 'orders,plan', lineValue: 'share' }, { mode: 'dual' })
+  assert.deepEqual(data.categories, ['一月', '二月'])
+  assert.deepEqual(data.series.map(series => [series.kind, series.axis]), [['bar', 'left'], ['bar', 'left'], ['line', 'right']])
+  assert.deepEqual(data.series[2].points.map(point => point?.value ?? null), [22, null])
+  const markup = chart('chart.combo', 340, 230)
+  assert.match(markup, /data-chart-mark="bar"/u)
+  assert.match(markup, /data-chart-mark="line"/u)
+})
+
+test('percentage bars normalize each category independently and keep the original amounts', () => {
+  const data = prepare('chart.bar', [
+    { team: '甲', group: 'P', amount: 1 }, { team: '甲', group: 'Q', amount: 3 },
+    { team: '乙', group: 'P', amount: 10 }, { team: '乙', group: 'Q', amount: 10 },
+    { team: '丙', group: 'P', amount: 0 }, { team: '丙', group: 'Q', amount: 0 },
+  ], { category: 'team', series: 'group', value: 'amount' }, { mode: 'percent-stacked' })
+  assert.deepEqual(data.series.map(series => series.values), [[25, 50, 0], [75, 50, 0]])
+  assert.deepEqual(data.series.map(series => series.rawValues), [[1, 10, 0], [3, 10, 0]])
+})
+
 function chart(id, width, height) {
   const definition = registry.get(id)
   const { rows, mapping } = definition.sample()

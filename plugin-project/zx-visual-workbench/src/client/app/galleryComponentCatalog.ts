@@ -35,6 +35,9 @@ const charts: readonly [string, ...ChartPurpose[]][] = [
   ['chart.line', 'trend'],
   ['chart.pie', 'share'],
   ['chart.scatter', 'distribution'],
+  ['chart.combo', 'compare', 'trend'],
+  ['chart.waterfall', 'compare'],
+  ['chart.histogram', 'distribution'],
   ['chart.heatmap', 'distribution'],
   ['chart.boxplot', 'distribution'],
   ['chart.radar', 'compare'],
@@ -53,9 +56,9 @@ const categories = {
   metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar', 'chart.gauge'] },
   process: { name: { zh: '关系与流程', en: 'Relationships and processes' }, ids: [
     'chart.tree', 'chart.graph', 'chart.sankey', 'chart.lines', 'process.flow-chart', 'process.event-timeline',
-    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph',
+    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph', 'process.data-lineage',
   ] },
-  filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search'] },
+  filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle'] },
 }
 
 export type GalleryComponentCategory = keyof typeof categories
@@ -93,6 +96,8 @@ const chartVariants: ChartVariant[] = [
     values: { mode: 'grouped' }, purposes: ['compare'], featured: true },
   { id: 'chart.bar', variant: 'stacked', name: { zh: '堆叠柱状图', en: 'Stacked bar chart' },
     values: { mode: 'stacked' }, purposes: ['share'], featured: true },
+  { id: 'chart.bar', variant: 'percent-stacked', name: { zh: '100% 堆叠柱状图', en: '100% stacked bar chart' },
+    values: { mode: 'percent-stacked' }, purposes: ['share'], featured: true, aliases: ['百分比堆叠', '百分比堆叠柱状图', '100%堆叠'] },
   { id: 'chart.bar', variant: 'horizontal-stacked', name: { zh: '堆叠条形图', en: 'Horizontal stacked bar chart' },
     values: { orientation: 'horizontal', mode: 'stacked' }, purposes: ['share'], aliases: ['横向堆叠柱状图'] },
   { id: 'chart.bar', variant: 'signed', name: { zh: '正负条形图', en: 'Diverging bar chart' },
@@ -117,6 +122,10 @@ const chartVariants: ChartVariant[] = [
     values: { mode: 'bubble' }, purposes: ['distribution'], featured: true },
   { id: 'chart.funnel', variant: 'pyramid', name: { zh: '金字塔图', en: 'Pyramid chart' },
     values: { mode: 'pyramid' }, purposes: ['conversion'], featured: true },
+  { id: 'chart.combo', variant: 'shared', name: { zh: '单轴柱线图', en: 'Shared-axis bar and line chart' },
+    values: { mode: 'shared' }, purposes: ['compare', 'trend'] },
+  { id: 'chart.combo', variant: 'dual', name: { zh: '双轴柱线图', en: 'Dual-axis bar and line chart' },
+    values: { mode: 'dual' }, purposes: ['compare', 'trend'], aliases: ['双轴组合图'] },
 ]
 
 const directoryByCategory = new Map(galleryComponentCategories.map(group => [group.id, group]))
@@ -138,10 +147,19 @@ function searchEntries(entries: readonly GalleryComponentEntry[], query: string)
   ])))
 }
 
-export function filterGalleryComponents(category: GalleryComponentCategory, mode: ChartFindMode, query: string): GalleryComponentGroup[] {
+/** Lists gallery components for one category or searches the entire gallery when category is omitted. */
+export function filterGalleryComponents(category: GalleryComponentCategory | undefined, mode: ChartFindMode, query: string): GalleryComponentGroup[] {
+  const search = normalize(query)
+  if (category === undefined) {
+    if (!search) return galleryComponentCategories
+    const groups = galleryComponentCategories.map(group => group.id === 'charts'
+      ? { ...group, components: [...group.components, ...variants] } : group)
+    const matches = new Set(searchEntries(groups.flatMap(group => group.components), search))
+    return groups.map(group => ({ ...group, components: group.components.filter(entry => matches.has(entry)) }))
+      .filter(group => group.components.length > 0)
+  }
   const group = directoryByCategory.get(category)
   if (!group) return []
-  const search = normalize(query)
   const usePurposes = category === 'charts' && mode === 'purpose'
   const entries = category === 'charts' && (search || usePurposes)
     ? [...group.components, ...variants.filter(variant => search || variant.featured)] : group.components

@@ -4,9 +4,10 @@ export const COMPONENT_CATEGORIES = ['charts', 'tables', 'metrics', 'information
 export type ComponentCategory = typeof COMPONENT_CATEGORIES[number]
 
 export const FOUNDATION_CHART_GROUPS = [
-  { id: 'core-charts', name: { zh: '常用基础图形', en: 'Core charts' }, ids: ['chart.bar', 'chart.line', 'chart.pie', 'chart.scatter'] },
+  { id: 'core-charts', name: { zh: '常用基础图形', en: 'Core charts' },
+    ids: ['chart.bar', 'chart.line', 'chart.pie', 'chart.scatter', 'chart.combo', 'chart.waterfall'] },
   { id: 'distribution-charts', name: { zh: '分布与多维', en: 'Distribution and multivariate charts' },
-    ids: ['chart.effect-scatter', 'chart.heatmap', 'chart.boxplot', 'chart.radar', 'chart.parallel'] },
+    ids: ['chart.effect-scatter', 'chart.heatmap', 'chart.boxplot', 'chart.radar', 'chart.parallel', 'chart.histogram'] },
   { id: 'metric-charts', name: { zh: '指标与转化', en: 'Metrics and conversion' }, ids: ['chart.funnel', 'chart.gauge'] },
   { id: 'relation-charts', name: { zh: '层级与流向', en: 'Hierarchy and flow' },
     ids: ['chart.tree', 'chart.treemap', 'chart.sunburst', 'chart.graph', 'chart.sankey'] },
@@ -74,6 +75,9 @@ type Entry = [id: string, group: LibraryGroup, purpose: Copy, aliases?: string[]
 
 const CURATED: Entry[] = [
   ['chart.bar', 'compare', ['比较不同分类的数值高低', 'Compare values across categories']],
+  ['chart.combo', 'compare', ['同图比较规模和比率', 'Compare amounts and rates on one chart'], ['柱线', '组合图', '双轴']],
+  ['chart.waterfall', 'compare', ['解释期初到期末的增减变化', 'Explain changes between initial and final values'], ['瀑布图', '增减', '利润桥']],
+  ['chart.histogram', 'distribution', ['按区间统计原始数值的出现频率', 'Count raw observations in numerical bins'], ['直方图', '频数', '分箱']],
   ['chart.line', 'trend', ['观察按日期或顺序变化的趋势', 'Track changes over time or in order']],
   ['chart.pie', 'share', ['用扇区呈现分类占比', 'Compare categories as slices of a whole'], ['玫瑰图', '半环形图']],
   ['chart.scatter', 'distribution', ['判断两个数值是否相关', 'Look for relationships between two measures']],
@@ -100,6 +104,7 @@ const CURATED: Entry[] = [
   ['chart.custom', 'compare', ['用同一坐标系呈现自定义系列', 'Show a custom series on shared axes']],
   ['process.gantt', 'relations', ['按起止日期安排任务和里程碑', 'Schedule tasks and milestones with start and end dates']],
   ['process.event-timeline', 'relations', ['按时间顺序梳理关键事件', 'Present milestones and events in time order'], ['timeline']],
+  ['process.data-lineage', 'relations', ['追踪数据的上游来源和下游去向', 'Trace sources and downstream consumers of data']],
   ['ui.table', 'records', ['逐行查阅完整记录', 'Read the full set of records']],
   ['ui.filterable-table', 'records', ['按列筛选，定位需要的记录', 'Find records using column filters']],
   ['ui.sortable-table', 'records', ['按字段排序，快速比较记录', 'Sort records by field to compare them']],
@@ -117,6 +122,7 @@ const CURATED: Entry[] = [
   ['ui.multi-select', 'filter', ['用多个分类一起筛选', 'Filter by several categories at once']],
   ['ui.date-range', 'filter', ['限定其他组件查看的日期范围', 'Limit other components to a range of dates']],
   ['ui.search', 'filter', ['用关键词定位匹配的数据', 'Find matching data with keywords']],
+  ['ui.radio-toggle', 'filter', ['在少量互斥条件间快速切换', 'Switch between a few mutually exclusive values']],
   ['ui.drill-down', 'navigate', ['从汇总层级逐级查看明细', 'Drill from a summary down through levels']],
   ['ui.chart-link', 'navigate', ['查看并清除当前联动条件', 'Review and clear the current linked filters']],
 ]

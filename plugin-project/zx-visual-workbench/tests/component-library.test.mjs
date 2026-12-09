@@ -16,7 +16,7 @@ test('five product tabs distinguish metrics from information and group data rela
 
 test('the catalog exposes every chart family while retaining specific and purpose-based search', () => {
   const chartIds = library.FOUNDATION_CHART_GROUPS.flatMap(group => [...group.ids])
-  assert.equal(new Set(chartIds).size, 22)
+  assert.equal(new Set(chartIds).size, 25)
   const foundation = library.curatedComponents(chartIds.map(id => component(id, 'chart')))
   assert.deepEqual(foundation.map(entry => entry.definition.id).sort(), [...chartIds].sort())
   const definitions = [
