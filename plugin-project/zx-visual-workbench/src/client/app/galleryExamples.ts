@@ -16,7 +16,7 @@ export interface GalleryExample {
 export const galleryExampleMeta = [
   {
     id: 'template-organization-personnel-structure', kind: 'template', category: 'people', ratio: 640 / 398,
-    title: { zh: '组织人员结构看板', en: 'Workforce structure' },
+    title: { zh: '组织画像', en: 'Organization profile' },
     description: { zh: '比较部门规模、人员类型与职级构成。', en: 'Compare department sizes, employment types, and job levels.' },
   },
   {
@@ -46,7 +46,7 @@ export const galleryExampleMeta = [
   },
   {
     id: 'template-employee-personal-profile', kind: 'template', category: 'people', ratio: 640 / 1047,
-    title: { zh: '员工能力与发展', en: 'Employee skills and development' },
+    title: { zh: '人员画像', en: 'Employee profile' },
     description: { zh: '结合能力、绩效、项目经历与学习记录制定发展计划。', en: 'Plan development using skills, performance, project experience, and learning records.' },
   },
   {

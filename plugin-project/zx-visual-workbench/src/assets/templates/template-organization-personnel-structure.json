@@ -1,7 +1,7 @@
 {
   "id": "template-organization-personnel-structure",
   "templateId": "template-organization-personnel-structure",
-  "name": "组织人员结构",
+  "name": "组织画像",
   "description": "以同一份人员名册计算部门、学历构成，选中分类查看对应人员。",
   "version": "1.0.0",
   "updatedAt": "",

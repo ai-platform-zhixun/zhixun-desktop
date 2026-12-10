@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
-import { isRecord, type LocalText } from '../shared/schema'
+import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
+import { sceneRects } from '../shared/canvasGeometry'
 import { distinctValues } from '../shared/transforms'
 import type { Block, DataSource, TransformOp, WorkbenchDoc } from '../shared/types'
 import { StoreError } from './projects'
@@ -17,6 +18,8 @@ export interface CatalogComponent {
   fields: { key: string; role: string; required: boolean; multiple?: boolean; label: LocalText }[]
   events: { type: VizEventType; payload: string }[]
   suggestedMapping: Record<string, string>
+  propsSchema?: SchemaNode
+  styleSchema?: SchemaNode
 }
 
 let catalog: CatalogComponent[] | undefined
@@ -60,7 +63,7 @@ function validatedTransforms(value: unknown, sourceFields: readonly string[]): {
         break
       case 'aggregate': {
         const fn = step.fn
-        if (fn !== 'sum' && fn !== 'avg' && fn !== 'count' && fn !== 'min' && fn !== 'max') break
+        if (fn !== 'sum' && fn !== 'avg' && fn !== 'count' && fn !== 'countDistinct' && fn !== 'min' && fn !== 'max') break
         const groupField = requireField(step.groupField)
         const valueField = requireField(step.valueField)
         if (valueField === groupField) invalidFields('聚合字段应与分组字段不同。')
@@ -74,14 +77,18 @@ function validatedTransforms(value: unknown, sourceFields: readonly string[]): {
           return { op: 'timeRange', field: requireField(step.field), ...(step.from === undefined ? {} : { from: step.from }), ...(step.to === undefined ? {} : { to: step.to }) }
         }
         break
+      case 'dateBucket':
       case 'ratio':
       case 'format': {
         const field = requireField(step.field)
         const as = requiredText(step.as, '变换输出字段')
         if (['__proto__', 'constructor', 'prototype'].includes(as)) invalidFields('变换输出字段为保留字段。')
         fields.add(as)
+        if (step.op === 'dateBucket' && (step.unit === 'day' || step.unit === 'month' || step.unit === 'quarter' || step.unit === 'year')) {
+          return { op: 'dateBucket', field, as, unit: step.unit }
+        }
         if (step.op === 'ratio') return { op: 'ratio', field, as }
-        if (step.pattern === 'number' || step.pattern === 'date' || step.pattern === 'percent') return { op: 'format', field, as, pattern: step.pattern }
+        if (step.op === 'format' && (step.pattern === 'number' || step.pattern === 'date' || step.pattern === 'percent')) return { op: 'format', field, as, pattern: step.pattern }
         break
       }
       case 'fill':
@@ -101,7 +108,7 @@ function numeric(value: unknown): boolean {
     || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
 }
 
-function makeBlock(value: unknown, index: number, count: number, table: SourceTable, catalog: readonly CatalogComponent[]): { block: Block; component: CatalogComponent } {
+function makeBlock(value: unknown, index: number, count: number, table: SourceTable, catalog: readonly CatalogComponent[], pending = false): { block: Block; component: CatalogComponent } {
   if (!isRecord(value)) throw new StoreError('bad-request', '组件配置应为对象。')
   const componentId = requiredText(value.componentId, '组件 ID')
   const component = catalog.find(item => item.id === componentId)
@@ -109,10 +116,13 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
   const mapping = textRecord(value.mapping ?? {}, '组件字段')
   const { transforms, fields } = validatedTransforms(value.transforms, table.fields)
   for (const field of component.fields) {
-    if (field.required && mapping[field.key] === undefined) invalidFields(`组件 ${componentId} 需要字段角色 ${field.key}。`)
+    if (!pending && field.required && mapping[field.key] === undefined) invalidFields(`组件 ${componentId} 需要字段角色 ${field.key}。`)
   }
   for (const [key, expression] of Object.entries(mapping)) {
     const role = component.fields.find(field => field.key === key)
+    if (!role && !['category', 'value', 'time', 'series', 'label', 'relation', 'size', 'group', 'detail'].includes(key)) {
+      invalidFields(`组件 ${componentId} 没有字段角色 ${key}。`)
+    }
     const columns = fields.includes(expression) ? [expression] : expression.split(/[,，、;；]/u).map(field => field.trim())
     const multiple = role?.multiple === true || (key === 'detail' && componentId.includes('table'))
     if ((columns.length > 1 && !multiple) || columns.some(field => !fields.includes(field))) invalidFields(`字段 ${expression} 不存在或该角色不支持多字段。`)
@@ -317,11 +327,99 @@ async function employeeDoc(input: Record<string, unknown>, table: SourceTable, o
   return doc
 }
 
+function validCoordinate(value: unknown, label: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new StoreError('bad-request', `${label} 的范围应为 ${min} 至 ${max}。`)
+  }
+  return value
+}
+
+function checkedConfig(value: unknown, schema: SchemaNode | undefined, label: string): Record<string, unknown> {
+  if (value === undefined) return {}
+  function accepts(input: unknown, node: SchemaNode): boolean {
+    switch (node.type) {
+      case 'object': return isRecord(input) && Object.entries(input).every(([key, child]) =>
+        Object.hasOwn(node.properties, key) && accepts(child, node.properties[key]))
+      case 'boolean': return typeof input === 'boolean'
+      case 'number': return typeof input === 'number' && Number.isFinite(input) && input >= (node.min ?? -Infinity) && input <= (node.max ?? Infinity)
+      case 'string': return typeof input === 'string' && input.length <= (node.maxLength ?? 10000)
+      case 'enum': return node.options.some(option => option.value === input)
+      case 'color': return typeof input === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu.test(input)
+      case 'colors': return Array.isArray(input) && input.length <= 64 && input.every(child => typeof child === 'string' && /^#[0-9a-f]{3,8}$/iu.test(child))
+      case 'string-list': return Array.isArray(input) && input.length <= 128 && input.every(child => typeof child === 'string' && child.length <= 1000)
+    }
+  }
+  if (!isRecord(value) || schema === undefined || !accepts(value, schema)) throw new StoreError('bad-request', `${label}不符合组件配置。`)
+  return value
+}
+
+function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>, owner: SessionInput, registry: readonly CatalogComponent[]) {
+  const scope = owner.canvas
+  const artifactId = requiredText(input.artifactId, '成果 ID')
+  const revisionId = requiredText(input.revisionId, '基准版本')
+  const pageId = requiredText(input.pageId, '页面 ID')
+  if (!scope || scope.artifactId !== artifactId || scope.revisionId !== revisionId || scope.pageId !== pageId) {
+    throw new StoreError('conflict', '当前画布或版本已变化。请在工作台打开实际作品，并保存后重试。')
+  }
+  if (!Array.isArray(input.edits) || input.edits.length === 0 || input.edits.length > 24) {
+    throw new StoreError('bad-request', '一次修改须包含 1 至 24 张卡片。')
+  }
+  const { doc } = store.get(owner.sessionId, artifactId, revisionId)
+  const page = doc.pages.find(item => item.id === pageId)
+  if (!page) throw new StoreError('not-found', '作品中没有此页面。')
+  const revisions = new Map<string, Partial<Block>>()
+  let needsFreeform = false
+  for (const raw of input.edits) {
+    if (!isRecord(raw)) throw new StoreError('bad-request', '卡片修改格式不正确。')
+    const blockId = requiredText(raw.blockId, '卡片 ID')
+    const block = page.blocks.find(item => item.id === blockId)
+    if (!block || revisions.has(blockId) || (scope.selectedBlockIds.length > 0 && !scope.selectedBlockIds.includes(blockId))) {
+      throw new StoreError('bad-request', '修改目标须为当前页内的不同卡片，并遵守当前选中范围。')
+    }
+    if (raw.componentId !== undefined && raw.componentId !== block.componentId) {
+      throw new StoreError('bad-request', '局部修改须保留原组件类型。')
+    }
+    const component = registry.find(item => item.id === block.componentId)
+    if (!component) throw new StoreError('unknown-component', '目标组件未注册。')
+    const patch: Partial<Block> = {}
+    if (raw.title !== undefined) patch.title = requiredText(raw.title, '卡片标题')
+    if (raw.props !== undefined) patch.props = { ...block.props, ...checkedConfig(raw.props, component.propsSchema, '组件属性') }
+    if (raw.style !== undefined) patch.style = { ...block.style, ...checkedConfig(raw.style, component.styleSchema, '组件样式') }
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      if (raw[key] === undefined) continue
+      const size = key === 'width' || key === 'height'
+      patch[key] = validCoordinate(raw[key], key, size ? key === 'width' ? 84 : 70 : -1_000_000, size ? 4000 : 1_000_000)
+      needsFreeform = true
+    }
+    if (raw.sourceId !== undefined || raw.mapping !== undefined || raw.transforms !== undefined) {
+      const source = doc.dataSources.find(item => item.id === (raw.sourceId ?? block.binding.sourceId))
+      if (!source || source.classification === 'pending' || source.rows.length === 0) invalidFields('请先在画布中保存真实数据源。')
+      const table: SourceTable = {
+        rows: source.rows as SourceTable['rows'],
+        fields: source.fields ?? Object.keys(source.rows[0] ?? {}),
+        provenance: source.provenance ?? { kind: 'session-input', name: source.name },
+      }
+      const changed = makeBlock({ componentId: block.componentId, mapping: raw.mapping ?? block.binding.mapping,
+        transforms: raw.transforms ?? block.binding.transforms }, 0, 1, table, registry)
+      patch.binding = { ...changed.block.binding, sourceId: source.id }
+    }
+    if (Object.keys(patch).length === 0) throw new StoreError('bad-request', '卡片没有可应用的修改。')
+    revisions.set(blockId, patch)
+  }
+  const rects = needsFreeform ? new Map(sceneRects(page).map(rect => [rect.id, rect])) : undefined
+  const blocks = page.blocks.map(block => ({ ...block, ...rects?.get(block.id), ...revisions.get(block.id) }))
+  const updated = { ...page, ...(needsFreeform ? { positioning: 'freeform' as const } : {}), blocks }
+  owner.signal.throwIfAborted()
+  return store.propose(owner.sessionId, artifactId, revisionId, { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) })
+}
+
 export async function executeVisualWorkbench(store: SessionArtifactStore, input: Record<string, unknown>, owner: SessionInput, employeeTemplate?: WorkbenchDoc, definitions?: CatalogComponent[]) {
   if (owner.sessionId.trim() === '') throw new StoreError('session-required', '请在智询会话中运行此工具。')
   const kind = input.kind
-  if (kind !== 'chart' && kind !== 'group' && kind !== 'employee' && kind !== 'template') {
-    throw new StoreError('bad-request', '成果类型须为 chart、group、employee 或 template。')
+  if (kind === 'edit') return editCanvas(store, input, owner, definitions ?? await loadCatalog())
+  if (owner.canvas) throw new StoreError('bad-request', '当前处于画布阶段。请使用 edit 修改此作品，或返回主页创建另一张数图。')
+  if (kind !== 'chart' && kind !== 'group' && kind !== 'employee' && kind !== 'template' && kind !== 'draft') {
+    throw new StoreError('bad-request', '成果类型须为 chart、group、employee、template 或 draft。')
   }
   const artifactId = input.artifactId === undefined ? undefined : requiredText(input.artifactId, 'artifactId')
   const revisionId = input.revisionId === undefined ? undefined : requiredText(input.revisionId, 'revisionId')
@@ -330,26 +428,46 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     owner.signal.throwIfAborted()
     return artifactId === undefined ? store.create(owner.sessionId, doc) : store.save(owner.sessionId, artifactId, revisionId, doc)
   }
-  const table = await resolveSessionTable(input.source, owner, store)
+  if (owner.creationTemplate) {
+    if (kind !== 'draft' || input.source !== undefined) {
+      throw new StoreError('bad-request', '请先生成所选模板的待绑定草稿，进入画布后再绑定真实数据。')
+    }
+    const template = owner.creationTemplate
+    const name = input.title === undefined ? template.name : requiredText(input.title, '成果名称')
+    return persist({ ...template, name, templateId: template.id })
+  }
+  const pending = kind === 'draft' && input.source === undefined
+  const table: SourceTable = pending ? { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+    : await resolveSessionTable(input.source, owner, store)
+  const locked = owner.creationComponents
+  if (locked?.length && (kind === 'template' || kind === 'employee')) throw new StoreError('bad-request', '当前构图使用用户所选的组件。')
   if (kind === 'template') return persist(await instantiateBusinessTemplate(input, table, owner, store))
   if (kind === 'employee') {
     if (employeeTemplate === undefined) throw new StoreError('unavailable', '员工画像模板暂不可用。')
     const doc = await employeeDoc(input, table, owner, store, employeeTemplate)
     return persist(doc)
   }
-  const charts = input.charts
-  if (!Array.isArray(charts) || (kind === 'chart' ? charts.length !== 1 : charts.length < 2 || charts.length > 12)) {
-    throw new StoreError('bad-request', '单图需要一个组件，组件组需要 2 至 12 个组件。')
+  const charts = input.charts ?? (pending && locked?.length ? locked.map(item => ({ componentId: item.id })) : undefined)
+  if (!Array.isArray(charts) || (kind === 'chart' ? charts.length !== 1 : charts.length < (kind === 'draft' ? 1 : 2) || charts.length > 12)) {
+    throw new StoreError('bad-request', '单图需要一个组件，草稿支持 1 至 12 个组件，组件组需要 2 至 12 个组件。')
+  }
+  if (locked?.length && (charts.length !== locked.length || charts.some((chart, index) => !isRecord(chart) || chart.componentId !== locked[index].id))) {
+    throw new StoreError('bad-request', '请保留用户选择的组件，按所选顺序传入。')
   }
   const registry = definitions ?? await loadCatalog()
-  const components = charts.map((chart, index) => makeBlock(chart, index, charts.length, table, registry))
+  const components = charts.map((chart, index) => {
+    const preset = locked?.[index]?.props
+    const configured = preset && isRecord(chart) ? { ...chart, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart
+    return makeBlock(configured, index, charts.length, table, registry, pending)
+  })
   const blocks = components.map(({ block }) => block)
   const name = input.title === undefined ? (kind === 'chart' ? blocks[0]?.title ?? '会话图表' : '会话组件组') : requiredText(input.title, '成果名称')
   return persist({
     id: 'session-artifact', name, description: '', version: '1.0.0', updatedAt: '',
     theme: { mode: 'dark', accent: '#4c8dff', density: 'compact' },
     pages: [{ id: 'page-1', name: '总览', layout: 'grid', blocks, filters: [] }],
-    dataSources: [tableSource('session-source', '会话数据', table)], interactions: groupLinks(input.links, components, table.fields),
+    dataSources: [{ ...tableSource('session-source', pending ? '待绑定数据' : '会话数据', table), ...(pending ? { classification: 'pending' } : {}) }],
+    interactions: groupLinks(input.links, components, table.fields),
     dependencies: Object.fromEntries(components.map(({ component }) => [component.id, component.version])),
   })
 }

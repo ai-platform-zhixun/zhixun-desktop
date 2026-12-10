@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { StoreError } from './projects'
+import { isRecord } from '../shared/schema'
+import type { SessionCanvasContext } from '../shared/project-conversation'
+import type { CreationComponent, WorkbenchDoc } from '../shared/types'
 import { readJson, writeJson, type StorageRoot } from './storage'
 
 const WORKSPACE_NAME = '数图工作区'
@@ -48,6 +51,8 @@ export function sameHostPath(left: string, right: string): boolean {
 /** The registry owns membership and titles; this binding records the selected native workspace and active Session. */
 export class GalleryWorkspaceStore {
   private operation: Promise<unknown> = Promise.resolve()
+  private readonly canvas = new Map<string, SessionCanvasContext>()
+  private readonly creation = new Map<string, { components: CreationComponent[]; template?: WorkbenchDoc }>()
 
   constructor(private readonly storage: StorageRoot, private readonly native: NativeGalleryConversations) {}
 
@@ -98,6 +103,63 @@ export class GalleryWorkspaceStore {
     const binding = await this.getBinding()
     // The native Agent starts before the registry records its workspace membership.
     return binding !== undefined && await this.findWorkspace(binding) !== undefined
+  }
+
+  /** Stores the explicitly selected component variants for a native gallery session. */
+  async setCreation(sessionId: string, input: unknown, template?: WorkbenchDoc): Promise<void> {
+    const { workspace } = await this.requireWorkspace()
+    if (!workspace.sessionIds.includes(sessionId)) throw new StoreError('not-found', '该会话不属于数图工作区。')
+    if (!Array.isArray(input) || input.length > 12) throw new StoreError('bad-request', '最多选择 12 个组件。')
+    const picks: CreationComponent[] = input.map(entry => {
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !/^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/u.test(entry.id) || entry.id.length > 100) {
+        throw new StoreError('bad-request', '组件选择格式有误。')
+      }
+      const props = isRecord(entry.props) ? Object.fromEntries(Object.entries(entry.props).slice(0, 24).filter(([key, value]) =>
+        /^[a-z][a-z0-9]{0,48}$/iu.test(key) && (typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value)
+          || typeof value === 'string' && value.length <= 120))) as CreationComponent['props'] : undefined
+      return { id: entry.id, ...(props ? { props } : {}) }
+    })
+    const context = { components: picks, ...(template ? { template } : {}) }
+    await writeJson(this.storage, this.creationPath(sessionId), context)
+    this.creation.set(sessionId, context)
+  }
+
+  async containsSession(sessionId: string): Promise<boolean> {
+    const binding = await this.getBinding()
+    if (!binding) return false
+    return (await this.findWorkspace(binding))?.sessionIds.includes(sessionId) === true
+  }
+
+  async setCanvas(sessionId: string, context: SessionCanvasContext | undefined): Promise<void> {
+    const { workspace } = await this.requireWorkspace()
+    if (!workspace.sessionIds.includes(sessionId)) throw new StoreError('not-found', '该会话不属于数图工作区。')
+    if (context) this.canvas.set(sessionId, context)
+    else this.canvas.delete(sessionId)
+  }
+
+  canvasFor(sessionId: string): SessionCanvasContext | undefined {
+    return this.canvas.get(sessionId)
+  }
+
+  /** Restores selections written by the gallery before the Agent starts. */
+  async loadCreation(sessionId: string): Promise<void> {
+    if (this.creation.has(sessionId)) return
+    const context = await readJson<CreationComponent[] | { components: CreationComponent[]; template?: WorkbenchDoc }>(this.storage, this.creationPath(sessionId))
+    if (this.creation.has(sessionId) || context === undefined) return
+    if (Array.isArray(context)) this.creation.set(sessionId, { components: context })
+    else if (Array.isArray(context.components)) this.creation.set(sessionId, context)
+  }
+
+  creationFor(sessionId: string): readonly CreationComponent[] {
+    return this.creation.get(sessionId)?.components ?? []
+  }
+
+  creationTemplateFor(sessionId: string): WorkbenchDoc | undefined {
+    return this.creation.get(sessionId)?.template
+  }
+
+  private creationPath(sessionId: string): string {
+    return `gallery-workspace/creation/${createHash('sha256').update(sessionId).digest('hex')}.json`
   }
 
   private queue<T>(operation: () => Promise<T>): Promise<T> {

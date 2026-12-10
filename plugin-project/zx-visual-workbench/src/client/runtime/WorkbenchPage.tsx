@@ -13,6 +13,7 @@ import type { BlockPosition } from '../../shared/canvasGeometry'
 import type { Lang } from '../i18n'
 import { routeEvent, FilterStore } from './eventBus'
 import { BlockFrame } from './BlockFrame'
+import type { ActiveFilterCondition } from '../registry/types'
 import type { BlockFrameProps } from './BlockFrame'
 import { registry } from '../registry'
 import { THEME } from '../registry/toolkit'
@@ -25,7 +26,9 @@ export interface WorkbenchPageProps {
   page: Page
   editing?: boolean
   selectedBlockId?: string
+  selectedBlockIds?: readonly string[]
   onSelectBlock?: (blockId: string) => void
+  onSelectBlocks?: (blockIds: readonly string[]) => void
   onNavigatePage?: (pageId: string) => void
   filterStore?: FilterStore
   infinite?: boolean
@@ -55,6 +58,26 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
       }
     }
   }
+  const getActiveFilters = (): ActiveFilterCondition[] => {
+    const pageTarget = `page:${page.id}`
+    const all = [pageTarget, ...page.blocks.map(block => block.id)]
+    const conditions = filterStore.conditions(['*', ...all])
+    const combined = new Map<string, { entry: (typeof conditions)[number]; targets: string[] }>()
+    for (const entry of conditions) {
+      const key = JSON.stringify([entry.origin, entry.field, entry.value])
+      const existing = combined.get(key)
+      if (existing) existing.targets.push(entry.target)
+      else combined.set(key, { entry, targets: [entry.target] })
+    }
+    return [...combined].map(([key, { entry, targets }]) => {
+      const targetNames = targets.map(id => page.blocks.find(block => block.id === id)?.title ?? id)
+      const origin = entry.origin && page.blocks.find(block => block.id === entry.origin)
+      const scope = targets.includes('*') || targets.includes(pageTarget) ? '本页' : targetNames.join('、')
+      return { key, field: entry.field, value: entry.value, scope,
+        source: origin ? origin.title ?? origin.id : '页面筛选',
+        clear: () => filterStore.clearCondition(targets, entry.field, entry.origin) }
+    })
+  }
   const renderBlock = (block: Block, handle?: CanvasHandle) => (
     <BlockPanel
       doc={doc}
@@ -62,9 +85,10 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
       filterStore={filterStore}
       onEvent={onEvent}
       editing={props.editing}
-      selected={props.selectedBlockId === block.id}
+      selected={props.selectedBlockId === block.id || props.selectedBlockIds?.includes(block.id)}
       onSelect={props.onSelectBlock}
       onClearFilter={() => clearLinked(block.id)}
+      getActiveFilters={block.componentId === 'ui.filter-status' ? getActiveFilters : undefined}
       handle={handle}
       inheritTheme
     />
@@ -85,7 +109,8 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
       )}
       {props.infinite ? (
         <InfiniteCanvas key={page.id} rects={sceneRects(page)} lang={props.lang ?? 'zh'} render={renderPositioned}
-          onSelect={props.onSelectBlock} onCommit={props.editing ? props.onBlockPositionsChange : undefined} />
+          selectedIds={props.selectedBlockIds ?? (props.selectedBlockId ? [props.selectedBlockId] : [])}
+          onSelect={props.onSelectBlock} onSelectMany={props.onSelectBlocks} onCommit={props.editing ? props.onBlockPositionsChange : undefined} />
       ) : page.positioning === 'freeform' ? (
         <StaticCanvas rects={sceneRects(page)} render={renderPositioned} />
       ) : (

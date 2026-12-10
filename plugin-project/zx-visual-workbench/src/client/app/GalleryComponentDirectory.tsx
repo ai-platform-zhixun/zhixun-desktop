@@ -45,12 +45,13 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
   )
 }
 
-export function GalleryComponentDirectory({ groups, showGroupHeadings, lang, theme, detailLabel, onOpen }: {
+export function GalleryComponentDirectory({ groups, showGroupHeadings, lang, theme, detailLabel, selectionFor, onOpen }: {
   groups: GalleryComponentGroup[]
   showGroupHeadings: boolean
   lang: Lang
   theme: Theme
   detailLabel: string
+  selectionFor?: (entry: GalleryComponentEntry) => Parameters<typeof GalleryCardContent>[0]['selection']
   onOpen: (entry: GalleryComponentEntry) => void
 }): ReactElement {
   return (
@@ -63,8 +64,8 @@ export function GalleryComponentDirectory({ groups, showGroupHeadings, lang, the
             {group.components.map(entry => (
               <article key={entry.variant ? `${entry.id}:${entry.variant}` : entry.id} className="vw-gallery-card"
                 data-component-id={entry.id} data-component-kind={entry.definition.kind} data-component-variant={entry.variant}>
-                <GalleryCardContent title={entry.name[lang]} heading={showGroupHeadings ? 'h3' : 'h2'} detailLabel={detailLabel}
-                  description={entry.definition.kind !== 'chart' && entry.definition.kind !== 'process' ? entry.definition.description[lang] : undefined}
+                <GalleryCardContent title={entry.name[lang]} heading={showGroupHeadings ? 'h3' : 'h2'} detailLabel={detailLabel} detailInHeader
+                  selection={selectionFor?.(entry)}
                   onOpen={() => onOpen(entry)}
                   preview={<GalleryComponentPreview definition={entry.definition} theme={theme} thumbnail
                     {...(entry.values && galleryVariantPreview(entry.definition, entry.values))} />} />

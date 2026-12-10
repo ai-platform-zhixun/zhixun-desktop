@@ -1,3 +1,4 @@
+import { galleryTemplateCategory } from '../shared/galleryTemplates'
 /**
  * Host fetch routes for the workbench client: project CRUD, revisions,
  * publishing, template seeding, and React plugin project export.
@@ -7,7 +8,7 @@ import type { ProjectMeta, WorkbenchDoc } from '../shared/types'
 import { ProjectStore, StoreError } from './projects'
 import type { StorageRoot } from './storage'
 import { readDocument, requiredText, type SessionArtifactStore } from './session-artifacts'
-import { listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
+import { hasTemplateBlocks, listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
 import { importWorkbenchTable } from './session-tables'
 import type { ProjectConversationStore } from './project-conversations'
 import type { GalleryWorkspaceStore } from './gallery-workspace'
@@ -56,6 +57,7 @@ export interface RouteDeps {
   projectConversations?: ProjectConversationStore
   galleryWorkspace?: GalleryWorkspaceStore
   maxDocumentBytes?: number
+  componentIds?: () => Promise<ReadonlySet<string>>
 }
 
 type Handler = (deps: RouteDeps, body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown> | unknown
@@ -66,8 +68,15 @@ function handle(name: string, handler: Handler): void {
   HANDLERS[name] = handler
 }
 
-handle('projects-list', async deps => {
-  return { ok: true, projects: await deps.store.list() }
+handle('projects-list', async (deps, body) => {
+  const projects = await deps.store.list()
+  if (body.excludeTemplateSeeds !== true) return { ok: true, projects }
+  const realProjects = await Promise.all(projects.map(async project => {
+    if (project.revisionCount !== 1 || !project.id.startsWith('template-')) return project
+    const [revision] = await deps.store.revisions(project.id)
+    return revision?.label === 'seeded from template' ? undefined : project
+  }))
+  return { ok: true, projects: realProjects.filter(project => project !== undefined) }
 })
 
 handle('project-get', async (deps, body) => {
@@ -116,9 +125,16 @@ handle('publish-list', async (deps, body) => {
   return { ok: true, published: await deps.store.published(String(body['id'] ?? '')) }
 })
 
-handle('templates-list', async deps => {
-  const bundled = deps.templates().map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
-  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage)] }
+function usableTemplateFactory(componentIds?: ReadonlySet<string>) {
+  return (doc: WorkbenchDoc | undefined): doc is WorkbenchDoc => hasTemplateBlocks(doc)
+    && (!componentIds || doc.pages.every(page => page.blocks.every(block => componentIds.has(block.componentId))))
+}
+
+handle('templates-list', async (deps, body) => {
+  const usable = usableTemplateFactory(await deps.componentIds?.())
+  const bundled = deps.templates().filter(usable).map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
+  if (body.gallery === true) return { ok: true, templates: bundled.filter(item => galleryTemplateCategory(item.id)) }
+  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage, usable)] }
 })
 
 handle('template-save', async (deps, body) => {
@@ -127,6 +143,16 @@ handle('template-save', async (deps, body) => {
   const template = await saveUserTemplate(deps.storage, readDocument(body['doc']), requiredText(body['name'], '模板名称'), kind, deps.maxDocumentBytes ?? 4 * 1024 * 1024)
   return { ok: true, template }
 })
+
+async function requireUsableTemplate(deps: RouteDeps, id: string): Promise<WorkbenchDoc> {
+  const doc = deps.templates().find(item => item.id === id) ?? await readUserTemplate(deps.storage, id)
+  if (!usableTemplateFactory(await deps.componentIds?.())(doc)) throw new StoreError('not-found', '此模板缺少可用画布。')
+  return doc
+}
+
+handle('template-preview', async (deps, body) => ({
+  ok: true, doc: await requireUsableTemplate(deps, requiredText(body.id, '模板 ID')),
+}))
 
 handle('templates-seed', async (deps, body) => {
   const id = String(body['id'] ?? '')
@@ -159,7 +185,8 @@ handle('session-artifact-get', async (deps, body) => {
   const sessionId = requiredText(body['sessionId'], 'sessionId')
   const result = sessionStore(deps).get(sessionId, requiredText(body['artifactId'], 'artifactId'), optionalRevision(body))
   const binding = await deps.projectConversations?.findBySession(sessionId)
-  return { ok: true, ...result, ...(binding === undefined ? {} : { projectId: binding.projectId }) }
+  const gallerySession = binding === undefined && await deps.galleryWorkspace?.containsSession(sessionId) === true
+  return { ok: true, ...result, ...(binding === undefined ? { gallerySession } : { projectId: binding.projectId }) }
 })
 
 handle('session-artifact-save', (deps, body) => ({
@@ -199,6 +226,55 @@ handle('gallery-session-create', async (deps, body, signal) => ({
 handle('gallery-session-select', async (deps, body, signal) => ({
   ok: true, ...await galleryStore(deps).selectSession(requiredText(body['sessionId'], '会话 ID'), signal),
 }))
+
+handle('gallery-creation-context', async (deps, body) => {
+  const template = body.templateId === undefined ? undefined : await requireUsableTemplate(deps, requiredText(body.templateId, '模板 ID'))
+  const structure: WorkbenchDoc | undefined = template && {
+    ...template, pages: template.pages.map(page => ({
+      ...page,
+      filters: page.filters.map(({ id, label, field }) => ({ id, label, field, options: [] })),
+      blocks: page.blocks.map(block => ({ ...block, binding: { ...block.binding,
+        transforms: block.binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
+      } })),
+    })),
+    dataSources: template.dataSources.map((source, index) => ({
+      id: source.id, name: `待绑定数据 ${index + 1}`, kind: 'inline', rows: [], classification: 'pending',
+      fields: source.fields ?? [...new Set(source.rows.flatMap(row => Object.keys(row)))],
+    })),
+  }
+  await galleryStore(deps).setCreation(requiredText(body.sessionId, '会话 ID'), body.components, structure)
+  return { ok: true }
+})
+
+handle('gallery-workbenches-list', async (deps, _body, signal) => {
+  const gallery = await galleryStore(deps).state(signal)
+  const store = sessionStore(deps)
+  const artifacts = gallery.sessions.flatMap(session => store.list(session.id))
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  return { ok: true, artifacts }
+})
+
+handle('gallery-canvas-context', async (deps, body) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  if (body.artifactId === undefined) {
+    await gallery.setCanvas(sessionId, undefined)
+    return { ok: true }
+  }
+  const { doc, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
+  const page = doc.pages.find(item => item.id === body.pageId)
+  if (!page) throw new StoreError('not-found', '此版本没有指定页面。请先保存画布。')
+  const ids = new Set(Array.isArray(body.selectedBlockIds) ? body.selectedBlockIds.slice(0, 60) : [])
+  await gallery.setCanvas(sessionId, {
+    artifactId: receipt.artifactId, revisionId: receipt.revisionId, pageId: page.id,
+    selectedBlockIds: page.blocks.filter(block => ids.has(block.id)).map(block => block.id),
+    blocks: page.blocks.slice(0, 60).map(block => ({ id: block.id, componentId: block.componentId,
+      title: block.title?.slice(0, 200), sourceId: block.binding.sourceId, mapping: block.binding.mapping })),
+    sources: doc.dataSources.slice(0, 24).map(source => ({ id: source.id, name: source.name,
+      fields: (source.fields ?? Object.keys(source.rows[0] ?? {})).slice(0, 128) })),
+  })
+  return { ok: true }
+})
 
 handle('project-conversation-open', async (deps, body) => {
   const service = deps.projectConversations

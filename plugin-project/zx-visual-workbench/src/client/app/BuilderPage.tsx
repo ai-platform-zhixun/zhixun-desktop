@@ -16,6 +16,7 @@ import { WorkspaceData } from './WorkspaceData'
 import { normalizeLayout, PRESET_PANES, WORKSPACE_PRESETS } from './workspaceLayout'
 import type { DockPane, WorkspaceLayout, WorkspacePreset } from './workspaceLayout'
 import { componentsForCategory } from './componentCategories'
+import { recommendComponentBinding } from './componentRecommendations'
 import {
   BlockPropsPanel, DataBindingPanel, InteractionsPanel, PageSettingsPanel,
   SmallButton, Segmented, TextField,
@@ -27,12 +28,14 @@ export interface BuilderPageProps {
   doc: WorkbenchDoc
   pageId: string
   selectedBlockId?: string
+  selectedBlockIds?: readonly string[]
   receipt?: WorkbenchReceipt
   saving?: boolean
   filterStore: FilterStore
   onDocChange: (mutate: (doc: WorkbenchDoc) => WorkbenchDoc) => void
   onPageChange: (pageId: string) => void
   onBlockChange: (blockId: string | undefined) => void
+  onBlocksChange: (blockIds: readonly string[]) => void
   onAddComponent: (componentId: string) => void
   onReturnToSession?: () => void
   onSave: (fork?: boolean) => Promise<void>
@@ -40,7 +43,8 @@ export interface BuilderPageProps {
   onOpenLibrary: () => void
   onImport: (file: File) => Promise<void>
   chat?: ReactNode
-  generation?: { doc: WorkbenchDoc; onApply: () => void; onDismiss: () => void }
+  initialChatOpen?: boolean
+  generation?: { doc: WorkbenchDoc; pageId?: string; canApply: boolean; onApply: () => void; onDismiss: () => void }
   onUndoGeneration?: () => void
 }
 
@@ -74,6 +78,7 @@ function TabButton({ label, selected, onClick }: {
 export function BuilderPage(props: BuilderPageProps): ReactElement {
   const { lang, t, doc, pageId, selectedBlockId, onBlockChange, onPageChange } = props
   const [rightPanel, setRightPanel] = useState<RightPanel>('props')
+  const [bulkSource, setBulkSource] = useState('')
   const [layout, setLayout] = useState<WorkspaceLayout>(() => {
     try { return normalizeLayout(JSON.parse(localStorage.getItem('zx-visual-workbench:layout') ?? 'null')) }
     catch { return normalizeLayout(null) }
@@ -83,7 +88,7 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
     const pane = PRESET_PANES[layout.preset]
     return pane === 'chat' ? undefined : pane
   })
-  const [chatOpen, setChatOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(props.initialChatOpen === true)
   const chatUsed = useRef(false)
   if (chatOpen) chatUsed.current = true
   const updateLayout = (value: WorkspaceLayout) => {
@@ -108,6 +113,8 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
   const page = doc.pages.find(entry => entry.id === pageId)
   const selectedIndex = page?.blocks.findIndex(block => block.id === selectedBlockId) ?? -1
   const selected = page?.blocks[selectedIndex]
+  const chosen = new Set(props.selectedBlockIds ?? (selectedBlockId ? [selectedBlockId] : []))
+  const grouped = selected?.groupId
   useEffect(() => {
     if (selectedBlockId !== undefined) setPreview(false)
     setDataStatus(undefined)
@@ -115,6 +122,20 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
   const update = props.onDocChange
   const updatePage = (mutate: (draft: Page) => Page) => {
     update(draft => ({ ...draft, pages: draft.pages.map(entry => entry.id === pageId ? mutate(entry) : entry) }))
+  }
+  const changeGroup = (groupId?: string) => updatePage(entry => ({ ...entry,
+    blocks: entry.blocks.map(block => chosen.has(block.id) ? { ...block, groupId } : block) }))
+  const bindSelection = () => {
+    const available = doc.dataSources.find(source => source.id === bulkSource)
+    if (!available) return
+    updatePage(entry => ({ ...entry, blocks: entry.blocks.map(block => {
+      if (!chosen.has(block.id) || block.binding.sourceId === available.id && !block.binding.pending) return block
+      const definition = registry.get(block.componentId)
+      if (!definition) return block
+      const recommendation = recommendComponentBinding(definition, [available], available.id)
+      return { ...block, binding: { sourceId: available.id, mapping: recommendation?.mapping ?? {}, transforms: [],
+        ...(recommendation || definition.dataOptional ? {} : { pending: true as const }) } }
+    }) }))
   }
   const addComponent = (id: string) => {
     props.onAddComponent(id)
@@ -173,6 +194,29 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
           )}
           {selected !== undefined && rightPanel === 'props' && (
             <div style={{ marginTop: 14 }}>
+              {selected.componentId === 'ui.image-block' && <label className="vw-col">
+                <span>{lang === 'zh' ? '选择本地图片' : 'Choose local image'}</span>
+                <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={event => {
+                  const file = event.currentTarget.files?.[0]
+                  event.currentTarget.value = ''
+                  if (!file) return
+                  if (file.size > 2 * 1024 * 1024 || !/^image\/(?:png|jpeg|gif|webp)$/u.test(file.type)) {
+                    setDataStatus({ error: true, text: lang === 'zh' ? '请选择不超过 2 MiB 的 PNG、JPEG、GIF 或 WebP 图片。' : 'Choose a PNG, JPEG, GIF or WebP image up to 2 MiB.' })
+                    return
+                  }
+                  const reader = new FileReader()
+                  reader.onload = () => {
+                    if (typeof reader.result !== 'string') return
+                    const src = reader.result
+                    updatePage(entry => ({ ...entry, blocks: entry.blocks.map(block => block.id === selected.id
+                      ? { ...block, props: { ...block.props, src } } : block) }))
+                    setDataStatus(undefined)
+                  }
+                  reader.onerror = () => setDataStatus({ error: true, text: t('builder.invalidData') })
+                  reader.readAsDataURL(file)
+                }} />
+                {dataStatus && <span role="alert">{dataStatus.text}</span>}
+              </label>}
               <SchemaForm
                 schema={registry.get(selected.componentId)?.propsSchema ?? { type: 'object', properties: {} }}
                 value={selected.props}
@@ -188,7 +232,9 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
               lang={lang}
               block={selected}
               sources={doc.dataSources}
-              onUpdate={binding => updatePage(entry => ({ ...entry, blocks: entry.blocks.map(b => (b.id === selected.id ? { ...b, binding } : b)) }))}
+              onUpdate={binding => updatePage(entry => ({ ...entry, blocks: entry.blocks.map(b => (b.id === selected.id ? {
+                ...b, binding: { ...binding, pending: registry.get(b.componentId)?.fields.some(field => field.required && !binding.mapping[field.key]) ? true : undefined },
+              } : b)) }))}
             />
             {doc.dataSources.some(source => source.id === selected.binding.sourceId && source.kind === 'inline') && (
               <label className="vw-col">
@@ -233,7 +279,7 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
         </div>
       </div>
   )
-  const candidatePage = props.generation?.doc.pages[0]
+  const candidatePage = props.generation?.doc.pages.find(page => page.id === props.generation?.pageId) ?? props.generation?.doc.pages[0]
   const candidateStore = useMemo(() => new FilterStore(), [props.generation?.doc])
   const pages = (
     <div className="vw-page-strip" role="group" aria-label={t('builder.pages')}>
@@ -347,9 +393,23 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
           ))}
         </div>
         {pages}
+        {!preview && (chosen.size > 1 || grouped) && <div className="vw-workspace-tools" role="group" aria-label={lang === 'zh' ? '当前选择' : 'Current selection'}>
+          <span className="vw-faint">{lang === 'zh' ? `已选 ${chosen.size} 个组件` : `${chosen.size} selected`}</span>
+          {grouped && <SmallButton onClick={() => props.onBlocksChange(page?.blocks.filter(block => block.groupId === grouped).map(block => block.id) ?? [])}>
+            {lang === 'zh' ? '选中组' : 'Select group'}
+          </SmallButton>}
+          {chosen.size > 1 && <SmallButton onClick={() => changeGroup(`group-${crypto.randomUUID()}`)}>{lang === 'zh' ? '成组' : 'Group'}</SmallButton>}
+          {[...chosen].some(id => page?.blocks.find(block => block.id === id)?.groupId) && <SmallButton onClick={() => changeGroup()}>{lang === 'zh' ? '解组' : 'Ungroup'}</SmallButton>}
+          <select className="vw-select" aria-label={lang === 'zh' ? '选择数据源' : 'Choose data source'} value={bulkSource} onChange={event => setBulkSource(event.target.value)}>
+            <option value="">{lang === 'zh' ? '选择数据源' : 'Choose data source'}</option>
+            {doc.dataSources.filter(source => source.classification !== 'sample' && source.classification !== 'pending').map(source => <option key={source.id} value={source.id}>{source.name}</option>)}
+          </select>
+          <button type="button" className="vw-btn vw-btn-ghost" disabled={!bulkSource} onClick={bindSelection}>{lang === 'zh' ? '绑定选择' : 'Bind selection'}</button>
+        </div>}
         {props.generation && <div className="vw-generation-strip" role="status">
           <strong>{t('workspace.generationReady')}</strong>
-          <button type="button" className="vw-btn vw-btn-primary" onClick={props.generation.onApply}>{t('workspace.applyGeneration')}</button>
+          {!props.generation.canApply && <span>{lang === 'zh' ? '基准版本已经变化。请取消预览后重新发起修改。' : 'The base version has changed. Dismiss this preview and request the edit again.'}</span>}
+          <button type="button" className="vw-btn vw-btn-primary" disabled={!props.generation.canApply} onClick={props.generation.onApply}>{t('workspace.applyGeneration')}</button>
           <button type="button" className="vw-btn vw-btn-ghost" onClick={props.generation.onDismiss}>{t('common.cancel')}</button>
         </div>}
         {!props.generation && props.onUndoGeneration && <div className="vw-generation-strip vw-undo-strip">
@@ -362,7 +422,8 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
         canvas={candidatePage && props.generation
           ? <WorkbenchPage infinite lang={lang} doc={props.generation.doc} page={candidatePage} filterStore={candidateStore} />
           : page && <>
-              <WorkbenchPage infinite lang={lang} doc={doc} page={page} editing={!preview} selectedBlockId={selectedBlockId} filterStore={props.filterStore}
+              <WorkbenchPage infinite lang={lang} doc={doc} page={page} editing={!preview} selectedBlockId={selectedBlockId}
+                selectedBlockIds={props.selectedBlockIds} onSelectBlocks={!preview ? props.onBlocksChange : undefined} filterStore={props.filterStore}
                 onNavigatePage={id => { if (doc.pages.some(entry => entry.id === id)) onPageChange(id) }}
                 onSelectBlock={preview ? undefined : onBlockChange}
                 onBlockPositionsChange={positions => {
@@ -371,7 +432,9 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
                     ...entry, positioning: 'freeform',
                     blocks: entry.blocks.map(block => {
                       const position = byId.get(block.id)
-                      return position ? { ...block, x: position.x, y: position.y } : block
+                      return position ? { ...block, x: position.x, y: position.y,
+                        ...(position.width === undefined ? {} : { width: position.width }),
+                        ...(position.height === undefined ? {} : { height: position.height }) } : block
                     }),
                   }))
                 }} />

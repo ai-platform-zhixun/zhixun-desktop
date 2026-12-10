@@ -1,5 +1,5 @@
 import { defineComponent } from '../../registry/types'
-import type { BoundData } from '../../../shared/transforms'
+import { aggregateValues, type BoundData } from '../../../shared/transforms'
 import { THEME, formatNumber } from '../../registry/toolkit'
 
 interface MetricData {
@@ -8,21 +8,47 @@ interface MetricData {
   unit: string
   delta?: number
   target?: number
+  previous?: number
+  trend?: number[]
 }
 
 function prepareMetric(bound: BoundData, config: Record<string, unknown>): MetricData {
   const row = bound.rows[0] ?? {}
   const valueField = bound.mapping.value ?? Object.keys(row)[0]
   const labelField = bound.mapping.label
-  const value = Number(row[valueField]) || 0
-  const prevField = bound.mapping.detail
-  const prev = prevField === undefined ? undefined : Number(row[prevField])
+  const operation = config.aggregation
+  const op = operation === 'sum' || operation === 'avg' || operation === 'countDistinct' || operation === 'count' ? operation : undefined
+  const number = (value: unknown): number | undefined => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '')
+    && Number.isFinite(Number(value)) ? Number(value) : undefined
+  const read = (field: string | undefined) => {
+    if (field === undefined) return undefined
+    return op && bound.rows.length > 0 ? aggregateValues(bound.rows.map(item => item[field]), op) : number(row[field])
+  }
+  const value = read(valueField) ?? 0
+  const prev = read(bound.mapping.detail)
+  const target = bound.mapping.target ? read(bound.mapping.target) : number(config.target)
+  const trend = new Map<string, unknown[]>()
+  const time = bound.mapping.time
+  if (config.showTrend === true && time && valueField) {
+    for (const item of bound.rows) {
+      const period = String(item[time] ?? '').trim()
+      if (!period) continue
+      const values = trend.get(period) ?? []
+      values.push(item[valueField])
+      trend.set(period, values)
+    }
+  }
+  const points = [...trend.keys()].sort().slice(-12).flatMap(period => {
+    const values = trend.get(period) ?? []
+    const point = op ? aggregateValues(values, op) : number(values[0])
+    return point === undefined ? [] : [point]
+  })
   return {
     value,
     label: String((labelField === undefined ? config['label'] : row[labelField]) ?? config['label'] ?? ''),
     unit: String(config['unit'] ?? ''),
     delta: prev !== undefined && Number.isFinite(prev) && prev !== 0 ? (value - prev) / prev : undefined,
-    target: typeof config['target'] === 'number' ? config['target'] : undefined,
+    target, previous: prev, trend: points,
   }
 }
 
@@ -41,6 +67,8 @@ export const metricCard = defineComponent<MetricData>({
   fields: [
     { key: 'value', label: { zh: '数值字段', en: 'Value field' }, role: 'value', required: true },
     { key: 'label', label: { zh: '标签字段', en: 'Label field' }, role: 'label', required: false },
+    { key: 'target', label: { zh: '目标字段', en: 'Target field' }, role: 'value', required: false },
+    { key: 'time', label: { zh: '短趋势时间字段', en: 'Trend time' }, role: 'time', required: false },
     { key: 'detail', label: { zh: '对比字段', en: 'Compare field' }, role: 'detail', required: false },
   ],
   propsSchema: {
@@ -49,6 +77,12 @@ export const metricCard = defineComponent<MetricData>({
       label: { type: 'string', title: { zh: '指标名称', en: 'Metric label' }, default: '总人数' },
       unit: { type: 'string', title: { zh: '单位', en: 'Unit' }, default: '' },
       target: { type: 'number', title: { zh: '目标值', en: 'Target' }, default: 0, min: 0 },
+      aggregation: { type: 'enum', title: { zh: '数值计算', en: 'Calculation' }, default: 'first', options: [
+        { value: 'first', label: { zh: '首行', en: 'First row' } }, { value: 'sum', label: { zh: '求和', en: 'Sum' } },
+        { value: 'avg', label: { zh: '平均', en: 'Average' } }, { value: 'count', label: { zh: '计数', en: 'Count' } },
+        { value: 'countDistinct', label: { zh: '去重计数', en: 'Distinct count' } },
+      ] },
+      showTrend: { type: 'boolean', title: { zh: '显示短趋势', en: 'Show trend' }, default: false },
       showDelta: { type: 'boolean', title: { zh: '显示环比', en: 'Show delta' }, default: true },
       deltaLabel: { type: 'string', title: { zh: '环比说明', en: 'Delta caption' }, default: '较上期' },
       clickable: { type: 'boolean', title: { zh: '允许点击下钻', en: 'Drilldown enabled' }, default: true },
@@ -87,7 +121,9 @@ export const metricCard = defineComponent<MetricData>({
     const delta = data.delta ?? 0
     const deltaColor = delta >= 0 ? THEME.ok : THEME.danger
     const target = typeof data.target === 'number' && data.target > 0 ? data.target : undefined
-    const progress = target === undefined ? undefined : Math.min(1, data.value / target)
+    const progress = target === undefined ? undefined : Math.min(1, Math.max(0, data.value / target))
+    const trend = data.trend ?? []
+    const largest = Math.max(1, ...trend.map(value => Math.abs(value)))
     const clickable = config['clickable'] !== false
     return (
       <div
@@ -109,8 +145,15 @@ export const metricCard = defineComponent<MetricData>({
         {showDelta && (
           <span style={{ color: deltaColor, fontSize: 12 }}>
             {String(config['deltaLabel'] ?? '较上期')} {delta >= 0 ? '▲' : '▼'} {Math.abs(delta * 100).toFixed(1)}%
+            {data.previous === undefined ? '' : `（差额 ${formatNumber(data.value - data.previous)}）`}
           </span>
         )}
+        {trend.length > 1 && <div role="img" aria-label={`近 ${trend.length} 期：${trend.map(value => formatNumber(value)).join('、')}`}
+          style={{ display: 'flex', alignItems: 'end', gap: 3, width: '100%', height: 24, minHeight: 12 }}>
+          {trend.map((value, index) => <span key={index} title={formatNumber(value)}
+            style={{ width: 10, height: `${Math.max(5, Math.abs(value) / largest * 100)}%`, background: value < 0 ? THEME.danger : accent }} />)}
+        </div>}
+        {target !== undefined && <span style={{ color: THEME.textDim, fontSize: 11 }}>目标 {formatNumber(target)}</span>}
         {progress !== undefined && (
           <div style={{ width: '100%', height: 5, borderRadius: 3, background: THEME.grid, overflow: 'hidden' }}>
             <div style={{ width: `${progress * 100}%`, height: '100%', background: accent, borderRadius: 3 }} />

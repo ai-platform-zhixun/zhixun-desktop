@@ -24,6 +24,60 @@ const details = {
   events: [{ type: 'click', payload: '{ label, detail }' }],
 }
 
+test('a data-free AI plan creates editable placeholders and reuses the selected component', async t => {
+  const { store, execute } = await harness(t)
+  const owner = { sessionId: 'draft-owner', attachments: [], signal: new AbortController().signal }
+  const plan = await execute(store, { kind: 'draft', title: '部门分析草稿', charts: [{ componentId: 'dsh-context.donut' }] },
+    { ...owner, creationComponents: [{ id: 'dsh-context.donut', props: { mode: 'donut' } }] })
+  assert.equal(plan.doc.pages[0].blocks[0].props.mode, 'donut')
+  assert.equal(plan.doc.dataSources[0].classification, 'pending')
+  assert.deepEqual(plan.doc.dataSources[0].rows, [])
+  await assert.rejects(execute(store, { kind: 'draft', charts: [{ componentId: 'ui.detail-list' }] },
+    { ...owner, creationComponents: [{ id: 'dsh-context.donut' }] }), error => error.code === 'bad-request')
+})
+
+test('a selected template yields an editable draft in the same layout and with pending sources', async t => {
+  const { store, execute } = await harness(t)
+  const { doc: sourceDoc } = await makeChart(store)
+  const template = {
+    ...sourceDoc, id: 'template-hr-recruiting-funnel', name: '招聘',
+    dataSources: sourceDoc.dataSources.map(source => ({ ...source, classification: 'pending', rows: [] })),
+  }
+  const owner = { sessionId: 'template-owner', attachments: [], signal: new AbortController().signal, creationTemplate: template }
+  const { doc } = await execute(store, { kind: 'draft' }, owner)
+  assert.equal(doc.templateId, template.id)
+  assert.equal(doc.name, template.name)
+  assert.deepEqual(doc.pages, template.pages)
+  assert.deepEqual(doc.dataSources, template.dataSources)
+  await assert.rejects(execute(store, { kind: 'chart' }, owner), error => error.code === 'bad-request')
+})
+
+test('canvas edit proposals preserve the original version and enforce the selected scope', async t => {
+  const { store, execute } = await harness(t)
+  const signal = new AbortController().signal
+  const owner = { sessionId: 'canvas-owner', attachments: [], signal }
+  const { receipt, doc } = await execute(store, {
+    kind: 'draft', charts: [{ componentId: 'dsh-context.donut' }, { componentId: 'ui.detail-list' }],
+  }, owner)
+  const target = doc.pages[0].blocks[0]
+  const canvas = { ...receipt, pageId: doc.pages[0].id, selectedBlockIds: [target.id] }
+  const input = { kind: 'edit', ...canvas, edits: [{ blockId: target.id, width: 720, title: '组织结构' }] }
+  const proposed = await execute(store, input, { ...owner, canvas })
+  assert.equal(proposed.doc.pages[0].blocks[0].width, 720)
+  assert.equal(proposed.doc.pages[0].blocks[0].title, '组织结构')
+  assert.equal(proposed.doc.pages[0].blocks[0].componentId, target.componentId)
+  assert.equal(proposed.doc.pages[0].blocks[1].title, doc.pages[0].blocks[1].title)
+  assert.equal(store.storage.get(owner.sessionId, receipt.artifactId).receipt.revisionId, receipt.revisionId)
+  await assert.rejects(execute(store, { ...input, edits: [{ blockId: doc.pages[0].blocks[1].id, width: 300 }] },
+    { ...owner, canvas }), error => error.code === 'bad-request')
+  await assert.rejects(execute(store, { ...input, edits: [{ blockId: target.id, componentId: 'ui.detail-list' }] },
+    { ...owner, canvas }), error => error.code === 'bad-request')
+  await assert.rejects(execute(store, { ...input, revisionId: 'other-revision' },
+    { ...owner, canvas }), error => error.code === 'conflict')
+  store.storage.save(owner.sessionId, receipt.artifactId, receipt.revisionId, proposed.doc)
+  await assert.rejects(execute(store, input, { ...owner, canvas }), error => error.code === 'revision-conflict')
+})
+
 test('canvas imports CSV, validates JSON and rejects unsupported files without fetching', async t => {
   const { post } = await harness(t)
   const encoded = value => Buffer.from(value).toString('base64')
@@ -53,6 +107,34 @@ test('session routes preserve ownership, historical reads, and the only successf
   const { artifacts } = await post('session-artifacts-list', { sessionId: receipt.sessionId })
   assert.deepEqual(artifacts, [saved.receipt])
   assert.equal((await post('session-artifact-get', { sessionId: receipt.sessionId, artifactId: receipt.artifactId })).doc.name, saved.doc.name)
+})
+
+test('the home project list excludes untouched seeds of removed templates and retains edited works', async t => {
+  const { store, post } = await harness(t)
+  const { doc } = await makeChart(store)
+  const formerSeed = { ...doc, id: 'template-hr-retired-example' }
+  assert.equal((await post('project-save', { doc: formerSeed, label: 'seeded from template' })).ok, true)
+  assert.deepEqual((await post('projects-list', { excludeTemplateSeeds: true })).projects, [])
+  assert.equal((await post('project-save', { doc: { ...formerSeed, name: 'edited work' }, label: 'builder save' })).ok, true)
+  assert.deepEqual((await post('projects-list', { excludeTemplateSeeds: true })).projects.map(project => project.name), ['edited work'])
+})
+
+test('unusable templates stay out of the directory and preview leaves projects untouched', async t => {
+  const { store, post } = await harness(t)
+  const { doc } = await makeChart(store)
+  const empty = { ...doc, pages: doc.pages.map(page => ({ ...page, blocks: [] })) }
+  assert.equal((await post('template-save', { doc: empty, name: 'Empty', kind: 'workbench' })).ok, false)
+  const invalid = { ...doc, pages: doc.pages.map(page => ({
+    ...page, blocks: page.blocks.map(block => ({ ...block, componentId: 'chart.removed-component' })),
+  })) }
+  const legacy = (await post('template-save', { doc: invalid, name: 'Legacy', kind: 'workbench' })).template
+  const valid = (await post('template-save', { doc, name: 'Available', kind: 'workbench' })).template
+  const directory = await post('templates-list', {})
+  assert.ok(directory.templates.some(item => item.id === valid.id))
+  assert.ok(directory.templates.every(item => item.id !== legacy.id))
+  assert.equal((await post('template-preview', { id: legacy.id })).ok, false)
+  assert.equal((await post('template-preview', { id: valid.id })).doc.name, 'Available')
+  assert.deepEqual((await post('projects-list', {})).projects, [])
 })
 
 test('template round trip retains composition and clears source data and attachment information', async t => {
@@ -250,7 +332,7 @@ async function harness(t) {
   const sessions = new SessionArtifactStore(storage, limits)
   close = () => sessions.close()
   const routes = new Map()
-  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate] }), true)
+  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
   const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, [donut, details])
   return {
     store: { storage: sessions, execute },

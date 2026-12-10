@@ -41,6 +41,8 @@ description: Use when building or modifying composite business widgets for the D
 
 ## 质量检查
 
+组合控件记录共享数据角色与统计粒度，区分布局成组和有效联动。通过已注册的事件、接收字段及目标卡片声明联动。
+
 - [ ] 组合自真实基础组件/图表，非重复造轮。
 - [ ] 数据接口声明完整（fields + prepare）。
 - [ ] 交互联动真实触发并验证业务效果（点击学历环图 → 列表过滤）。

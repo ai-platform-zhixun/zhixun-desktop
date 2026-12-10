@@ -6,6 +6,9 @@ export interface WorkbenchReceipt {
   artifactId: string
   revisionId: string
   title: string
+  gallerySession?: boolean
+  baseRevisionId?: string
+  pageId?: string
 }
 
 /** A loaded revision ready to open in the workbench panel. */
@@ -55,7 +58,8 @@ export function readWorkbenchReceipt(value: unknown, ownerSessionId?: string): W
   const { sessionId, artifactId, revisionId, title } = value
   if (!nonempty(sessionId) || !nonempty(artifactId) || !nonempty(revisionId) || !nonempty(title)) return undefined
   if (ownerSessionId !== undefined && sessionId !== ownerSessionId) return undefined
-  return { sessionId, artifactId, revisionId, title }
+  return { sessionId, artifactId, revisionId, title,
+    ...(nonempty(value.baseRevisionId) && nonempty(value.pageId) ? { baseRevisionId: value.baseRevisionId, pageId: value.pageId } : {}) }
 }
 
 /** Fetch the exact revision recorded on a tool card and validate the returned reference. */
@@ -77,7 +81,7 @@ export async function loadSessionWorkbench(receipt: WorkbenchReceipt, request: t
     || !isWorkbenchDoc(result.doc) || result.doc.id !== artifactId) {
     throw new Error('The returned workbench revision does not match the requested result')
   }
-  return { ...stored, doc: result.doc, ...(nonempty(result.projectId) ? { projectId: result.projectId } : {}) }
+  return { ...stored, ...(result.gallerySession === true ? { gallerySession: true } : {}), ...(receipt.baseRevisionId ? { baseRevisionId: receipt.baseRevisionId, pageId: receipt.pageId } : {}), doc: result.doc, ...(nonempty(result.projectId) ? { projectId: result.projectId } : {}) }
 }
 
 /** Read the pending navigation request for the React workbench. */

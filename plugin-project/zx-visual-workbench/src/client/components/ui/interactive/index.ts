@@ -15,6 +15,7 @@ import { pagination } from './pagination'
 import { tooltipHint } from './tooltipHint'
 import { drillDown } from './drillDown'
 import { chartLink } from './chartLink'
+import { filterStatus, numberRange } from './filterBlocks'
 
 export const uiInteractiveBatch: ComponentDefinition[] = [
   searchBox,
@@ -27,4 +28,6 @@ export const uiInteractiveBatch: ComponentDefinition[] = [
   tooltipHint,
   drillDown,
   chartLink,
+  numberRange,
+  filterStatus,
 ]

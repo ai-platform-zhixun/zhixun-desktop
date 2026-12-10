@@ -105,6 +105,7 @@ try {
     id: component.id, kind: component.kind, name: component.name, description: component.description,
     fields: component.fields, events: component.events, version: component.version,
     suggestedMapping: component.sample().mapping,
+    propsSchema: component.propsSchema, styleSchema: component.styleSchema,
   }))
   writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
 } finally {

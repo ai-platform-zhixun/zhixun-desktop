@@ -3,7 +3,7 @@ import { inflateRawSync } from 'node:zlib'
 import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { read as readWorkbook, utils as workbookUtils } from 'xlsx'
 import { isRecord } from '../shared/schema'
-import type { DataProvenance } from '../shared/types'
+import type { DataProvenance, WorkbenchDoc } from '../shared/types'
 import { StoreError } from './projects'
 import { requiredText, type SessionArtifactStore } from './session-artifacts'
 
@@ -19,6 +19,9 @@ export interface SessionInput {
   attachments: readonly FileAttachmentRef[]
   read?: (ref: FileAttachmentRef, signal: AbortSignal) => AsyncIterable<Uint8Array>
   projectSource?: (sourceId: string) => Promise<{ projectId: string; rows: Record<string, unknown>[] }>
+  creationComponents?: readonly import('../shared/types').CreationComponent[]
+  creationTemplate?: WorkbenchDoc
+  canvas?: import('../shared/project-conversation').SessionCanvasContext
   signal: AbortSignal
 }
 

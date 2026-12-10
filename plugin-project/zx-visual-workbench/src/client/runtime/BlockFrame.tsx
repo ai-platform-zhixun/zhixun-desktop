@@ -1,3 +1,4 @@
+import type { ActiveFilterCondition } from '../registry/types'
 /**
  * Block runtime: resolves a block's component definition, binds data through
  * the deterministic pipeline, and renders loading/empty/error states around
@@ -70,6 +71,7 @@ export interface BlockFrameProps {
   selected?: boolean
   onSelect?: (blockId: string) => void
   onClearFilter?: () => void
+  getActiveFilters?: () => ActiveFilterCondition[]
   inheritTheme?: boolean
 }
 
@@ -86,6 +88,12 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
     () => filterStore.selectionOf(block.id),
     () => filterStore.selectionOf(block.id),
   )
+  const filterRevision = useSyncExternalStore(
+    listener => props.getActiveFilters ? filterStore.subscribe(listener) : () => {},
+    () => props.getActiveFilters ? filterStore.version() : 0,
+    () => 0,
+  )
+  const activeFilters = useMemo(() => props.getActiveFilters?.(), [props.getActiveFilters, filterRevision])
   const source = doc.dataSources.find(entry => entry.id === block.binding.sourceId)
   const data = useMemo(() => prepareBlockData(definition, source, block, filter), [definition, source, block, filter])
   const config = useMemo(
@@ -118,10 +126,12 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
         <MissingComponent componentId={block.componentId} />
       )}
       {definition !== undefined && data.state !== 'ready' && (
-        <EmptyData clearFilter={data.state === 'empty' && filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
+        source?.classification === 'pending' || block.binding.pending
+          ? <div role="status" style={{ padding: 12, color: THEME.textDim }}>待绑定数据</div>
+          : <EmptyData clearFilter={data.state === 'empty' && filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
       )}
       {definition !== undefined && data.state === 'ready' && (
-        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={filter} selection={selection} clearFilter={clearFilter} />
+        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={filter} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
       )}
     </div>
   )
@@ -136,6 +146,7 @@ function Measured(props: {
   height: number
   emit: (type: VizEventType, payload: Record<string, unknown>) => void
   filter: FilterState
+  activeFilters?: readonly ActiveFilterCondition[]
   selection: string | null
   clearFilter: () => void
 }): ReactElement | null {
@@ -149,6 +160,7 @@ function Measured(props: {
       height: props.height,
       emit: props.emit,
       filter: props.filter,
+      activeFilters: props.activeFilters,
       selection: props.selection,
       clearFilter: props.clearFilter,
     })
@@ -166,24 +178,27 @@ function prepareBlockData(
   filter: FilterState,
 ): Prepared {
   if (definition === undefined) return { state: 'empty' }
-  if (source === undefined) return { state: 'missing-source', name: block.binding.sourceId }
-  const rows = source.rows
-  if (rows.length === 0) return { state: 'empty' }
+  if (block.binding.pending && !definition.dataOptional) return { state: 'empty' }
+  if (source === undefined && !definition.dataOptional) return { state: 'missing-source', name: block.binding.sourceId }
+  const rows = source?.rows ?? []
+  if (rows.length === 0 && !definition.dataOptional) return { state: 'empty' }
   const fields = new Set(rows.flatMap(row => Object.keys(row)))
+  const transformed = new Set(block.binding.transforms.flatMap(step => 'as' in step ? [step.as] : []))
+  const known = (key: string): boolean => fields.has(key) || transformed.has(key)
   const rowFilters: FilterState = {}
   for (const [key, value] of Object.entries(filter)) {
     if (key.startsWith('__')) continue
-    const field = fields.has(key) ? key : block.binding.mapping[key]
-    if (field !== undefined && fields.has(field)) rowFilters[field] = value
+    const field = known(key) ? key : block.binding.mapping[key]
+    if (field !== undefined && known(field)) rowFilters[field] = value
   }
   const stack = filter['__drilldown']
   const level = Array.isArray(stack) ? stack.at(-1) : undefined
   const timeField = block.binding.mapping.time ?? block.binding.mapping.category
-  if (typeof level === 'string' && timeField !== undefined && fields.has(timeField) && definition.id !== 'ui.drill-down') {
+  if (typeof level === 'string' && timeField !== undefined && known(timeField) && definition.id !== 'ui.drill-down') {
     rowFilters[timeField] = level
   }
   const bound = bindRows(rows, block.binding.mapping, block.binding.transforms, rowFilters)
-  if (bound.rows.length === 0) return { state: 'empty' }
+  if (bound.rows.length === 0 && !definition.dataOptional) return { state: 'empty' }
   return { state: 'ready', value: definition.prepare(bound, block.props) }
 }
 

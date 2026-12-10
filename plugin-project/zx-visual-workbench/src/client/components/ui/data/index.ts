@@ -13,8 +13,9 @@ import { categoryList } from './categoryList'
 import { legend } from './legend'
 import { dataLabel } from './dataLabel'
 import { comparePanel } from './comparePanel'
+import { pivotTable } from './pivotTable'
 
-/** The nine `ui.*` data-display components of the data group. */
+/** Table, comparison and data-display components. */
 export const uiDataBatch: ComponentDefinition[] = [
   table,
   sortableTable,
@@ -25,4 +26,5 @@ export const uiDataBatch: ComponentDefinition[] = [
   legend,
   dataLabel,
   comparePanel,
+  pivotTable,
 ]

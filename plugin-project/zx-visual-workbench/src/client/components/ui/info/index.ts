@@ -8,8 +8,9 @@ import { numberDisplay } from './numberDisplay'
 import { progressBar } from './progressBar'
 import { ratingBar } from './ratingBar'
 import { statusIndicator } from './statusIndicator'
+import { annotationBlock, imageBlock, textBlock } from './contentBlocks'
 
-/** Batch of the nine base info-display components for registry aggregation. */
+/** Info displays and freeform report content. */
 export const uiInfoBatch: ComponentDefinition[] = [
   infoCard,
   summaryCard,
@@ -20,4 +21,7 @@ export const uiInfoBatch: ComponentDefinition[] = [
   progressBar,
   ratingBar,
   statusIndicator,
+  textBlock,
+  imageBlock,
+  annotationBlock,
 ]

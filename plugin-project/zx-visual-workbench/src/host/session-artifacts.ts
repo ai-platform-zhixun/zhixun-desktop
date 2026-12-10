@@ -31,6 +31,7 @@ export function readDocument(value: unknown): WorkbenchDoc {
     && ['grid', 'rows'].includes(String(page.layout)) && Array.isArray(page.blocks) && Array.isArray(page.filters)
     && page.blocks.every(block => isRecord(block) && typeof block.id === 'string' && typeof block.componentId === 'string'
       && [block.x, block.y, block.w, block.h].every(Number.isFinite)
+      && [block.width, block.height].every(size => size === undefined || typeof size === 'number' && Number.isFinite(size) && size > 0 && size <= 4000)
       && isRecord(block.props) && isRecord(block.style) && isRecord(block.binding)
       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'
@@ -116,7 +117,11 @@ export class SessionArtifactStore {
     return this.write(sessionId, artifactId, revisionId, doc, false)
   }
 
-  private write(sessionId: string, artifactId: string, base: string | undefined, value: WorkbenchDoc, create: boolean): SessionArtifactRevision {
+  propose(sessionId: string, artifactId: string, revisionId: string, doc: WorkbenchDoc): SessionArtifactRevision {
+    return this.write(sessionId, artifactId, revisionId, doc, false, true)
+  }
+
+  private write(sessionId: string, artifactId: string, base: string | undefined, value: WorkbenchDoc, create: boolean, proposal = false): SessionArtifactRevision {
     const updatedAt = new Date().toISOString()
     const doc = { ...readDocument(value), id: artifactId, updatedAt }
     checkDocumentSize(doc, this.limits.maxDocumentBytes)
@@ -131,7 +136,7 @@ export class SessionArtifactStore {
         const row = db.prepare('SELECT head FROM artifacts WHERE artifact_id = ? AND session_id = ?').get(artifactId, sessionId)
         if (row === undefined) throw new StoreError('not-found', '该会话中没有此成果。')
         if (row.head !== base) throw new StoreError('revision-conflict', '此成果已有新版本。请打开当前版本后重试。')
-        db.prepare('UPDATE artifacts SET head = ? WHERE artifact_id = ?').run(receipt.revisionId, artifactId)
+        if (!proposal) db.prepare('UPDATE artifacts SET head = ? WHERE artifact_id = ?').run(receipt.revisionId, artifactId)
       }
       db.prepare('INSERT INTO revisions (revision_id, artifact_id, title, updated_at, doc) VALUES (?, ?, ?, ?, ?)')
         .run(receipt.revisionId, artifactId, doc.name, updatedAt, JSON.stringify(doc))

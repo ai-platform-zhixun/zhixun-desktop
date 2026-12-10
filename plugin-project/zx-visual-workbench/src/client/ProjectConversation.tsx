@@ -12,6 +12,7 @@ export interface ProjectConversationInput {
   doc: WorkbenchDoc
   pageId: string
   selectedBlockId?: string | undefined
+  selectedBlockIds?: readonly string[] | undefined
 }
 
 export interface NativeSessionReference {
@@ -54,6 +55,8 @@ function canvasContext(project: ProjectConversationInput): ProjectCanvasContext 
   return {
     pageId: project.pageId,
     ...(page ? { pageName: page.name, componentIds: page.blocks.slice(0, 24).map(block => block.componentId) } : {}),
+    selectedBlockIds: [...project.selectedBlockIds ?? (selected ? [selected.id] : [])],
+    blocks: page?.blocks.slice(0, 60).map(block => ({ id: block.id, componentId: block.componentId, title: block.title })),
     ...(selected ? { selectedComponentId: selected.componentId } : {}),
     sources: project.doc.dataSources.slice(0, 24).map(source => {
       const fields = new Set(source.fields ?? [])
@@ -71,7 +74,7 @@ export function ProjectConversation({ project, lang, sessions, SessionProvider, 
   const [reference, setReference] = useState<NativeSessionReference>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const context = useMemo(() => canvasContext(project), [project.doc, project.pageId, project.selectedBlockId])
+  const context = useMemo(() => canvasContext(project), [project.doc, project.pageId, project.selectedBlockId, project.selectedBlockIds])
   const latest = useRef({ context, onBound })
   latest.current = { context, onBound }
   const lastPublished = useRef('')

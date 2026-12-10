@@ -4,7 +4,8 @@
  * Every step is a pure function so statistics stay reproducible and testable.
  */
 
-import type { FieldMapping, TransformOp } from './types'
+import type { Aggregation, DateBucketUnit, FieldMapping, TransformOp } from './types'
+import { isRecord } from './schema.ts'
 
 export interface BoundData {
   rows: Record<string, unknown>[]
@@ -26,20 +27,20 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
     case 'sort':
       return [...rows].sort((left, right) => compareValues(left[step.field], right[step.field]) * (step.order === 'desc' ? -1 : 1))
     case 'aggregate': {
-      const groups = new Map<string, { key: string; values: number[]; count: number }>()
+      const groups = new Map<string, unknown[]>()
       for (const row of rows) {
         const key = stringify(row[step.groupField])
-        const entry = groups.get(key) ?? { key, values: [], count: 0 }
-        entry.count += 1
-        const value = Number(row[step.valueField])
-        if (Number.isFinite(value)) entry.values.push(value)
-        groups.set(key, entry)
+        const values = groups.get(key) ?? []
+        values.push(row[step.valueField])
+        groups.set(key, values)
       }
-      return [...groups.values()].map(entry => ({
-        [step.groupField]: entry.key,
-        [step.valueField]: reduceValues(entry.values, entry.count, step.fn),
+      return [...groups].map(([key, values]) => ({
+        [step.groupField]: key,
+        [step.valueField]: aggregateValues(values, step.fn),
       }))
     }
+    case 'dateBucket':
+      return rows.map(row => ({ ...row, [step.as]: dateBucket(row[step.field], step.unit) }))
     case 'timeRange':
       return rows.filter(row => {
         const stamp = Date.parse(stringify(row[step.field]))
@@ -70,19 +71,31 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
   }
 }
 
-function reduceValues(values: number[], count: number, fn: 'sum' | 'avg' | 'count' | 'min' | 'max'): number {
+/** Computes a measure over source cells; distinct counts omit missing and blank identifiers. */
+export function aggregateValues(cells: readonly unknown[], fn: Aggregation): number {
+  if (fn === 'count') return cells.length
+  if (fn === 'countDistinct') return new Set(cells.map(cell => stringify(cell).trim()).filter(Boolean)).size
+  const values = cells.map(Number).filter(Number.isFinite)
   switch (fn) {
-    case 'count':
-      return count
     case 'sum':
       return values.reduce((acc, value) => acc + value, 0)
     case 'avg':
       return values.length === 0 ? 0 : values.reduce((acc, value) => acc + value, 0) / values.length
     case 'min':
-      return values.length === 0 ? 0 : Math.min(...values)
+      return values.length === 0 ? 0 : values.reduce((left, right) => Math.min(left, right))
     case 'max':
-      return values.length === 0 ? 0 : Math.max(...values)
+      return values.length === 0 ? 0 : values.reduce((left, right) => Math.max(left, right))
   }
+}
+
+function dateBucket(value: unknown, unit: DateBucketUnit): string {
+  const stamp = Date.parse(stringify(value))
+  if (!Number.isFinite(stamp)) return ''
+  const date = new Date(stamp)
+  const year = date.getUTCFullYear()
+  if (unit === 'year') return String(year)
+  if (unit === 'quarter') return `${year}-Q${Math.floor(date.getUTCMonth() / 3) + 1}`
+  return date.toISOString().slice(0, unit === 'day' ? 10 : 7)
 }
 
 function formatValue(value: unknown, pattern: 'number' | 'percent' | 'date'): string {
@@ -124,13 +137,40 @@ export function bindRows(
   transforms: TransformOp[],
   filters: Record<string, unknown> = {},
 ): BoundData {
-  let out = rows
-  for (const [field, value] of Object.entries(filters)) {
-    if (value === undefined || value === null || value === '') continue
-    out = out.filter(row => stringify(row[field]) === stringify(value))
+  const derived = new Set(transforms.flatMap(step => 'as' in step ? [step.as] : []))
+  const predicates = Object.entries(filters)
+  let out = filterRows(rows, predicates.filter(([field]) => !derived.has(field)))
+  const pending = new Map(predicates.filter(([field]) => derived.has(field)))
+  for (const step of transforms) {
+    out = applyTransforms(out, [step])
+    if ('as' in step && pending.has(step.as)) {
+      out = filterRows(out, [[step.as, pending.get(step.as)]])
+      pending.delete(step.as)
+    }
   }
-  out = applyTransforms(out, transforms)
-  return { rows: out, mapping, fields: rows.length > 0 ? Object.keys(rows[0]) : [] }
+  return { rows: out, mapping, fields: Object.keys(out[0] ?? rows[0] ?? {}) }
+}
+
+function filterRows(rows: Record<string, unknown>[], predicates: [string, unknown][]): Record<string, unknown>[] {
+  let out = rows
+  for (const [field, value] of predicates) {
+    if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value)) {
+      const allowed = new Set(value.map(stringify))
+      if (allowed.size > 0) out = out.filter(row => allowed.has(stringify(row[field])))
+    } else if (isRecord(value) && (typeof value.min === 'number' || typeof value.max === 'number')) {
+      const min = typeof value.min === 'number' ? value.min : -Infinity
+      const max = typeof value.max === 'number' ? value.max : Infinity
+      out = out.filter(row => {
+        const raw = row[field]
+        const number = (typeof raw === 'number' || typeof raw === 'string' && raw.trim() !== '') ? Number(raw) : NaN
+        return Number.isFinite(number) && number >= min && number <= max
+      })
+    } else {
+      out = out.filter(row => stringify(row[field]) === stringify(value))
+    }
+  }
+  return out
 }
 
 /** Reads a mapped value from a row using the mapping role keys. */

@@ -168,6 +168,21 @@ test('infinite canvas keeps the pointer anchored during zoom, preserves scrollin
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('canvas-fixture')).pages[0])
     assert.equal(saved.positioning, 'freeform')
     assert.deepEqual(saved.blocks.map(({ x, y }) => [x, y]), [[Math.round(-78 / scale), Math.round(84 / scale)], [540, 0]])
+    await controls.getByRole('button', { name: '适应画布' }).click()
+    await paint()
+    const resizedScale = (await matrix()).scale
+    const resizeHandle = page.locator('[data-canvas-block="donut"] [data-canvas-resize="se"]')
+    await resizeHandle.waitFor()
+    const resizeBounds = await resizeHandle.boundingBox()
+    const corner = { x: resizeBounds.x + resizeBounds.width / 2, y: resizeBounds.y + resizeBounds.height / 2 }
+    await page.mouse.move(corner.x, corner.y)
+    await page.mouse.down()
+    await page.mouse.move(corner.x + 56, corner.y + 40, { steps: 5 })
+    await page.mouse.up()
+    const resized = await page.evaluate(() => JSON.parse(localStorage.getItem('canvas-fixture')).pages[0].blocks)
+    assert.equal(resized[0].width, Math.round(532 + 56 / resizedScale))
+    assert.equal(resized[0].height, Math.round(202 + 40 / resizedScale))
+    assert.equal(resized[1].width, saved.blocks[1].width)
     if (process.env.ZX_EDITOR_CAPTURE_DIR) {
       await controls.getByRole('button', { name: '适应画布' }).click()
       await viewport.screenshot({ path: join(process.env.ZX_EDITOR_CAPTURE_DIR, 'infinite-canvas.png'), scale: 'css' })
@@ -183,6 +198,7 @@ test('infinite canvas keeps the pointer anchored during zoom, preserves scrollin
     const storedCard = page.locator('[data-canvas-block="donut"]')
     await storedCard.waitFor()
     assert.equal(await storedCard.evaluate(node => parseFloat(node.style.left)), saved.blocks[0].x)
+    assert.equal(await storedCard.evaluate(node => parseFloat(node.style.width)), resized[0].width)
   } finally {
     await browser.close()
   }

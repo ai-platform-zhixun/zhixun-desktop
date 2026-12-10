@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { connect, createServer as createTcpServer } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { galleryInstruction, galleryState, waitForGalleryBinding, verifyGallery } from './gallery-acceptance.mjs'
+import { galleryInstruction, galleryState, startGalleryCreation, waitForGalleryBinding, verifyGallery } from './gallery-acceptance.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 const installer = join(root, 'dist/dce-super-harness/DCE SUPER HARNESS.exe')
@@ -42,7 +42,11 @@ const projectMarker = '数图项目对话验收'
 const projectName = '项目' + testName
 const projectChart = '项目数据部门占比'
 const galleryReply = '可以按部门汇总人数。请提供部门和人数两列数据。'
-const prompts = galleryMode ? [galleryInstruction] : projectMode ? [projectMarker] : marker
+const galleryDraftInstruction = '使用部门占比和部门明细创建待绑定草稿'
+const galleryEditInstruction = '把选中的部门占比卡片拉宽并改名为组织结构'
+const galleryDraftTitle = '部门分析待绑定草稿'
+let galleryDraft
+const prompts = galleryMode ? [galleryInstruction, galleryDraftInstruction, galleryEditInstruction] : projectMode ? [projectMarker] : marker
 let projectSourceId
 
 function textOf(message) {
@@ -84,7 +88,7 @@ const model = createServer(async (request, response) => {
         hasVisualInstructions: messages.some(message => message.role === 'system' && /visual_workbench/u.test(textOf(message))),
       }))
     }
-    if (galleryMode && requestIndex >= 0 && hasTool && body.stream) {
+    if (galleryMode && requestIndex === 0 && hasTool && body.stream) {
       observed.add(requestIndex)
       respondStream(response, body.model, { content: galleryReply }, 'stop')
       return
@@ -111,7 +115,18 @@ const model = createServer(async (request, response) => {
       assert.ok(projectSourceId && messages.some(message => textOf(message).includes(projectSourceId) && textOf(message).includes('people')), 'project data schema missing')
       assert.ok(messages.some(message => textOf(message).includes(filename)), 'native composer did not submit the file attachment')
     }
-    const args = projectMode ? { kind: 'group', title: projectChart, source: { projectSourceId }, charts: [
+    if (galleryMode && requestIndex === 2) {
+      const context = messages.find(message => textOf(message).includes(galleryDraft.receipt.artifactId)
+        && textOf(message).includes('selectedBlockIds'))
+      assert.ok(context, 'The embedded canvas chat provides the artifact ID and selected IDs')
+      assert.ok(textOf(context).includes(galleryDraft.doc.pages[0].blocks[0].id))
+    }
+    const args = galleryMode
+      ? requestIndex === 1 ? { kind: 'draft', title: galleryDraftTitle, charts: [
+        { componentId: 'dsh-context.donut', title: '部门占比' }, { componentId: 'ui.detail-list', title: '部门明细' },
+      ] } : { kind: 'edit', artifactId: galleryDraft.receipt.artifactId, revisionId: galleryDraft.receipt.revisionId,
+        pageId: galleryDraft.doc.pages[0].id, edits: [{ blockId: galleryDraft.doc.pages[0].blocks[0].id, width: 730, title: '组织结构' }] }
+      : projectMode ? { kind: 'group', title: projectChart, source: { projectSourceId }, charts: [
       donut, { componentId: 'ui.detail-list', title: '项目人员明细', mapping: { label: 'name', detail: 'title', group: 'dept' } },
     ] }
       : requestIndex === 0 ? { kind: 'chart', title: singleTitle, source, charts: [donut] }
@@ -285,8 +300,7 @@ function card(page, title) {
   return page.locator('.vw-result-card').filter({ has: page.getByText(title, { exact: true }) })
 }
 
-async function readPreview(page, title) {
-  const entry = card(page, title)
+async function readPreview(page, title, entry = card(page, title)) {
   const button = entry.getByRole('button', { name: /^(预览|Preview)$/iu })
   const group = entry.locator('xpath=ancestor::*[@data-step-process][1]')
   const end = Date.now() + resultTimeout
@@ -358,7 +372,7 @@ async function openWorkbench(page) {
   const gallery = page.locator('.vw-gallery-shell')
   if (await gallery.isVisible()) {
     await waitForGalleryBinding(page)
-    await gallery.getByRole('button', { name: /^(编辑画布|Edit canvas)$/iu }).click()
+    await startGalleryCreation(page, '空白画布')
   }
   const header = page.getByRole('navigation', { name: /^(数图工作台|Visual Workbench)$/iu })
   await header.waitFor({ timeout: 10000 })
@@ -411,9 +425,11 @@ async function verifyInstalledGallery(page, proxyPort) {
   await openWorkbenchPanel(page)
   await waitForGalleryBinding(page)
   const history = page.getByRole('region', { name: '历史会话', exact: true })
+  const historyToggle = history.getByRole('button', { name: '历史会话', exact: true })
+  if (await historyToggle.getAttribute('aria-expanded') !== 'true') await historyToggle.click()
   await history.locator(`[data-gallery-session-id=${JSON.stringify(externalBlank.id)}][aria-pressed="true"]`).waitFor()
-  await history.getByRole('button', { name: '新建会话', exact: true }).click()
-  await page.locator('.vw-gallery-new-chat:enabled').waitFor()
+  await startGalleryCreation(page)
+  await page.locator('.vw-gallery-create:enabled').waitFor()
   const nextBlank = history.locator('[data-gallery-session-id][aria-pressed="true"]').and(history.getByRole('button', { name: '新会话', exact: true }))
   await nextBlank.waitFor()
   const blankId = await nextBlank.getAttribute('data-gallery-session-id')
@@ -430,12 +446,67 @@ async function verifyInstalledGallery(page, proxyPort) {
   assert.equal(await restarted.getByRole('dialog').count(), 0)
   const selected = persisted.sessions.find(session => session.id === sessions.firstSession.id)
   assert.equal(selected?.name, generatedTitle)
-  const restoredRow = restarted.getByRole('region', { name: '历史会话', exact: true }).getByRole('button', { name: selected.name, exact: true })
+  const restoredHistory = restarted.getByRole('region', { name: '历史会话', exact: true })
+  const restoredToggle = restoredHistory.getByRole('button', { name: '历史会话', exact: true })
+  if (await restoredToggle.getAttribute('aria-expanded') !== 'true') await restoredToggle.click()
+  const restoredRow = restoredHistory.getByRole('button', { name: selected.name, exact: true })
   await restoredRow.and(restarted.locator('[aria-pressed="true"]')).waitFor()
   await restoredRow.click()
   const restoredPane = restarted.getByRole('complementary', { name: '会话', exact: true })
   await restoredPane.getByText(galleryReply, { exact: true }).first().waitFor({ timeout: resultTimeout })
   await restoredPane.getByText(galleryInstruction, { exact: false }).first().waitFor({ timeout: resultTimeout })
+  const composer = '[data-composer-input][contenteditable="true"]'
+  const sendButton = /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu
+  if (!await restoredPane.getByRole('button', { name: /dsv4/iu }).first().isVisible()) await useTestModel(restarted, restoredPane)
+  await restoredPane.locator(composer).first().fill(galleryDraftInstruction)
+  const draftResponse = routeResponse(restarted, 'session-artifact-get')
+  await restoredPane.getByRole('button', { name: sendButton }).first().click()
+  const preview = restoredPane.getByRole('complementary', { name: '草稿预览', exact: true })
+  await preview.locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
+  galleryDraft = await (await draftResponse).json()
+  assert.equal(galleryDraft.ok, true)
+  assert.equal(galleryDraft.doc.dataSources[0].classification, 'pending')
+  assert.equal(await preview.getAttribute('data-draft-revision'), galleryDraft.receipt.revisionId)
+  assert.match(await restoredPane.locator('.vw-gallery-draft-guide').textContent(), /进入画布编辑/u)
+  if (capture) await capture('draft-preview', restoredPane)
+  await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
+  const canvas = restarted.locator('.vw-workspace-canvas')
+  const panel = canvas.getByRole('region', { name: '部门占比', exact: true })
+  await panel.getByText('待绑定数据', { exact: true }).waitFor()
+  await panel.getByText('部门占比', { exact: true }).click()
+  const chat = restarted.locator('.vw-chat-overlay')
+  await chat.getByText('作用范围 · 已选 1 张卡片', { exact: true }).waitFor()
+  await chat.locator(composer).first().fill(galleryEditInstruction)
+  await chat.getByRole('button', { name: sendButton }).first().click()
+  const revisedCard = card(restarted, galleryDraftTitle).last()
+  await card(restarted, galleryDraftTitle).nth(1).waitFor({ state: 'attached', timeout: resultTimeout })
+  // The native conversation folds completed tool groups when the turn finishes.
+  await chat.getByRole('button', { name: sendButton }).first().waitFor({ timeout: resultTimeout })
+  const proposed = await readPreview(restarted, galleryDraftTitle, revisedCard)
+  assert.equal(proposed.receipt.artifactId, galleryDraft.receipt.artifactId)
+  assert.equal(proposed.doc.pages[0].blocks[0].width, 730)
+  assert.equal(proposed.doc.pages[0].blocks[1].title, '部门明细')
+  await revisedCard.getByRole('button', { name: '打开画布', exact: true }).click()
+  await restarted.getByRole('button', { name: '应用到画布', exact: true }).click()
+  await canvas.getByRole('region', { name: '组织结构', exact: true }).waitFor()
+  await restarted.getByRole('button', { name: '撤销上次生成', exact: true }).click()
+  await panel.waitFor()
+  await revisedCard.getByRole('button', { name: '打开画布', exact: true }).click()
+  await restarted.getByRole('button', { name: '应用到画布', exact: true }).click()
+  const saving = routeResponse(restarted, 'session-artifact-save')
+  await restarted.getByRole('button', { name: '保存新版本', exact: true }).click()
+  const saved = await (await saving).json()
+  assert.equal(saved.ok, true)
+  assert.equal(saved.receipt.artifactId, galleryDraft.receipt.artifactId)
+  assert.notEqual(saved.receipt.revisionId, galleryDraft.receipt.revisionId)
+  await restarted.getByRole('button', { name: '返回作品', exact: true }).click()
+  await restarted.getByRole('button', { name: '我的数图', exact: true }).click()
+  const work = restarted.locator(`[data-artifact-id=${JSON.stringify(saved.receipt.artifactId)}]`)
+  await work.locator('[data-preview-state="ready"]').waitFor()
+  await work.getByRole('button', { name: '查看详情', exact: true }).click()
+  await restarted.getByRole('dialog').getByRole('button', { name: '继续编辑', exact: true }).click()
+  await canvas.getByRole('region', { name: '组织结构', exact: true }).waitFor()
+  console.log('Final desktop: gallery draft preserved its native chat, generated a scoped resize proposal and restored the original after undo.')
   console.log('Final desktop: work details opened independently, new chats opened directly, and the native title and transcript were restored after restart.')
 }
 

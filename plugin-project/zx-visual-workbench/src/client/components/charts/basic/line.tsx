@@ -1,3 +1,4 @@
+import { ReferenceGuides, referenceGuides, referenceGuideProperties } from '../referenceGuides'
 import { useId, useState } from 'react'
 import type { ReactElement } from 'react'
 import { defineComponent } from '../../../registry/types'
@@ -103,7 +104,8 @@ function LineSvg({ data, config, style, width, height, emit, filter, clearFilter
       </svg>
     )
   }
-  const values = shown.flatMap(s => s.values)
+  const guides = referenceGuides(config)
+  const values = [...shown.flatMap(s => s.values), ...guides.extent]
   let yMin = typeof config['yMin'] === 'number' ? config['yMin'] : Math.min(...values)
   let yMax = typeof config['yMax'] === 'number' ? config['yMax'] : Math.max(...values)
   if (!(yMax > yMin)) {
@@ -155,6 +157,7 @@ function LineSvg({ data, config, style, width, height, emit, filter, clearFilter
       }}
     >
       <style>{CHART_CSS}</style>
+      {guides.extent.length > 0 && <ReferenceGuides guides={guides} x0={gx0} x1={gx1} y0={gy0} y1={gy1} position={yAt} />}
       {gradientArea && <defs>
         {shown.map((series, index) => (
           <linearGradient key={series.name} id={`${areaId}-${index}`} x1="0%" x2="0%" y1="0%" y2="100%">
@@ -323,6 +326,7 @@ export const lineChart = defineComponent<LineData>({
   propsSchema: {
     type: 'object',
     properties: {
+      ...referenceGuideProperties,
       mode: {
         type: 'enum',
         title: { zh: '系列模式', en: 'Series mode' },

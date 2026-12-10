@@ -20,19 +20,28 @@ const SOURCE = { type: 'object', additionalProperties: false, properties: {
   inputName: { ...STRING, description: 'Name or short description of the real inline input.' },
 } } as const
 
-export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifactStore, projectConversations?: ProjectConversationStore): void {
+export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifactStore, projectConversations?: ProjectConversationStore,
+  gallery?: import('./gallery-workspace').GalleryWorkspaceStore): void {
   ctx.tools.register(defineTool({
     name: 'visual_workbench',
     description: 'Build an editable chart, linked component group, or employee-profile workbench from authorized conversation data. Use visual_workbench_catalog for registered component IDs and roles.',
     parameters: {
-      kind: { type: 'string', enum: ['chart', 'group', 'employee', 'template'], required: true },
+      kind: { type: 'string', enum: ['chart', 'group', 'employee', 'template', 'draft', 'edit'], required: true },
       templateId: { ...STRING, enum: Object.values(BUSINESS_TEMPLATES), description: 'Business template ID for kind template.' },
       fields: { ...OPEN_OBJECT, description: 'Canonical business template fields mapped to the actual input columns.' },
       employeeId: { ...STRING, description: 'Roster employee ID requested for a personal profile.' },
       title: STRING,
       artifactId: { ...STRING, description: 'Existing current-session artifact to update. Supply revisionId as the base for saving.' },
       revisionId: { ...STRING, description: 'Base revision of the artifact being updated.' },
-      source: { ...SOURCE, required: true, description: 'Choose one authorized attachment, current-session artifact, saved workbench project data source, or actual rows.' },
+      source: { ...SOURCE, description: 'Required except for a data-free draft. Choose one authorized attachment, current-session artifact, saved workbench data source, or actual rows.' },
+      pageId: { ...STRING, description: 'The active page ID for a scoped canvas edit.' },
+      edits: { type: 'array', description: 'Scoped edit proposals. Preserve the selected card IDs and component types.', items: {
+        type: 'object', additionalProperties: false, properties: {
+          blockId: REQUIRED_STRING, title: STRING, componentId: STRING, props: OPEN_OBJECT, style: OPEN_OBJECT,
+          x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+          sourceId: STRING, mapping: OPEN_OBJECT, transforms: { type: 'array', items: OPEN_OBJECT },
+        },
+      } },
       charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
         componentId: REQUIRED_STRING, title: STRING, mapping: OPEN_OBJECT, props: OPEN_OBJECT, style: OPEN_OBJECT,
         transforms: { type: 'array', items: OPEN_OBJECT },
@@ -50,10 +59,13 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
     },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
-        sessionId: REQUIRED_STRING, artifactId: REQUIRED_STRING, revisionId: REQUIRED_STRING, title: REQUIRED_STRING,
+        sessionId: REQUIRED_STRING, artifactId: REQUIRED_STRING, revisionId: REQUIRED_STRING, title: REQUIRED_STRING, baseRevisionId: STRING, pageId: STRING,
       } },
-      render: (_args, result) => [{ type: 'text', text: `已生成数图工作台成果「${result.title}」。可在当前会话的结果卡打开。成果 ID：${result.artifactId}，版本：${result.revisionId}。` }],
-      presentationMeta: (_args, { sessionId, artifactId, revisionId, title }) => ({ sessionId, artifactId, revisionId, title }),
+      render: (_args, result) => [{ type: 'text', text: result.baseRevisionId
+        ? `已生成「${result.title}」的修改预览。请从结果卡打开、审阅并保存。`
+        : `已生成数图工作台成果「${result.title}」。可在当前会话的结果卡打开。成果 ID：${result.artifactId}，版本：${result.revisionId}。` }],
+      presentationMeta: (_args, { sessionId, artifactId, revisionId, title, baseRevisionId, pageId }) =>
+        ({ sessionId, artifactId, revisionId, title, ...(baseRevisionId ? { baseRevisionId, pageId } : {}) }),
     },
     async execute(args, exec) {
       const session = exec.agent?.session
@@ -68,10 +80,11 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       try {
         const { receipt: { sessionId, artifactId, revisionId, title } } = await executeVisualWorkbench(store, args, {
           sessionId: session.id, attachments: references, signal: exec.signal,
+          creationComponents: gallery?.creationFor(session.id), creationTemplate: gallery?.creationTemplateFor(session.id), canvas: gallery?.canvasFor(session.id),
           ...(attachmentStore === undefined ? {} : { read: (ref, signal) => attachmentStore.readFileStream(ref, signal) }),
           ...(projectConversations === undefined ? {} : { projectSource: sourceId => projectConversations.readProjectSource(session.id, sourceId) }),
         }, template)
-        return { sessionId, artifactId, revisionId, title }
+        return { sessionId, artifactId, revisionId, title, ...(args.kind === 'edit' ? { baseRevisionId: args.revisionId, pageId: args.pageId } : {}) }
       } catch (error) {
         if (error instanceof StoreError) throw new HarnessError(error.message, `zx-visual-workbench/${error.code}`)
         throw error

@@ -55,6 +55,17 @@ function unwrap<T>(envelope: Envelope<T>): T {
 }
 
 export const api = {
+  async setGalleryCreation(sessionId: string, components: readonly import('../shared/types').CreationComponent[], templateId?: string): Promise<void> {
+    unwrap(await call('gallery-creation-context', { sessionId, components, templateId }))
+  },
+  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<void> {
+    unwrap(await call('gallery-canvas-context', { sessionId, ...canvas }, signal))
+  },
+  async listGalleryWorkbenches(signal: AbortSignal): Promise<WorkbenchReceipt[]> {
+    const { artifacts } = unwrap(await call<{ artifacts: unknown }>('gallery-workbenches-list', {}, signal))
+    if (!Array.isArray(artifacts)) throw new ApiError('response', 'Invalid gallery workbench list')
+    return artifacts.map(value => readWorkbenchReceipt(value)).filter((receipt): receipt is WorkbenchReceipt => receipt !== undefined)
+  },
   async galleryWorkspace(signal?: AbortSignal): Promise<GalleryWorkspaceState> {
     return unwrap(await call<GalleryWorkspaceState>('gallery-workspace-state', {}, signal))
   },
@@ -72,11 +83,11 @@ export const api = {
       name: file.name, contents: btoa(binary),
     }))
   },
-  async listProjects(): Promise<ProjectMeta[]> {
-    return unwrap<{ projects: ProjectMeta[] }>(await call('projects-list', {})).projects
+  async listProjects(excludeTemplateSeeds = false): Promise<ProjectMeta[]> {
+    return unwrap<{ projects: ProjectMeta[] }>(await call('projects-list', { excludeTemplateSeeds })).projects
   },
-  async getProject(id: string): Promise<WorkbenchDoc> {
-    return unwrap<{ doc: WorkbenchDoc }>(await call('project-get', { id })).doc
+  async getProject(id: string, signal?: AbortSignal): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('project-get', { id }, signal)).doc
   },
   async saveProject(doc: WorkbenchDoc, label: string): Promise<ProjectMeta> {
     return unwrap<{ meta: ProjectMeta }>(await call('project-save', { doc, label })).meta
@@ -99,11 +110,14 @@ export const api = {
   async listPublished(id: string): Promise<{ version: string; doc: WorkbenchDoc }[]> {
     return unwrap<{ published: { version: string; doc: WorkbenchDoc }[] }>(await call('publish-list', { id })).published
   },
-  async listTemplates(): Promise<TemplateMeta[]> {
-    return unwrap<{ templates: TemplateMeta[] }>(await call('templates-list', {})).templates
+  async listTemplates(gallery = false): Promise<TemplateMeta[]> {
+    return unwrap<{ templates: TemplateMeta[] }>(await call('templates-list', { gallery })).templates
   },
   async saveTemplate(doc: WorkbenchDoc, name: string, kind: TemplateScope): Promise<TemplateMeta> {
     return unwrap<{ template: TemplateMeta }>(await call('template-save', { doc, name, kind })).template
+  },
+  async getTemplate(id: string, signal?: AbortSignal): Promise<WorkbenchDoc> {
+    return unwrap<{ doc: WorkbenchDoc }>(await call('template-preview', { id }, signal)).doc
   },
   async seedTemplate(id: string): Promise<WorkbenchDoc> {
     return unwrap<{ doc: WorkbenchDoc }>(await call('templates-seed', { id })).doc

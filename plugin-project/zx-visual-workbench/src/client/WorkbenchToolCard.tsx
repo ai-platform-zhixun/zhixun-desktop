@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import type { Lang } from './i18n'
 import { WorkbenchPage } from './runtime/WorkbenchPage'
 import { loadSessionWorkbench, readWorkbenchReceipt, type WorkbenchOpen } from './sessionNavigation'
+import { GalleryDraftContext } from './GalleryDraftReview'
 
 interface WorkbenchToolCardProps {
   phase?: unknown
@@ -16,12 +17,12 @@ const copy = {
   zh: {
     generate: '生成数图', generating: '正在准备图表', noResult: '成果暂不可用',
     preview: '预览', close: '收起预览', open: '打开画布', loading: '正在读取成果',
-    failed: '读取成果失败', page: '成果页面',
+    failed: '读取成果失败', page: '成果页面', draft: '查看草稿',
   },
   en: {
     generate: 'Create visualization', generating: 'Preparing visualization', noResult: 'Result unavailable',
     preview: 'Preview', close: 'Hide preview', open: 'Open canvas', loading: 'Loading result',
-    failed: 'Could not load result', page: 'Result pages',
+    failed: 'Could not load result', page: 'Result pages', draft: 'View draft',
   },
 }
 
@@ -33,9 +34,14 @@ function fields(value: unknown): Record<string, unknown> {
 export function WorkbenchToolCard({ phase, block, ownerSessionId, lang, onOpen }: WorkbenchToolCardProps): ReactElement {
   const t = copy[lang]
   const tool = fields(block)
-  const receipt = phase === 'result' && tool.isError !== true
+  const receipt = useMemo(() => phase === 'result' && tool.isError !== true
     ? readWorkbenchReceipt(tool.meta, ownerSessionId)
-    : undefined
+    : undefined, [phase, tool.isError, tool.meta, ownerSessionId])
+  const showDraft = useContext(GalleryDraftContext)
+  const { seq, time } = tool
+  useEffect(() => {
+    if (receipt && typeof seq === 'number' && typeof time === 'number') showDraft?.(receipt, { seq, time })
+  }, [receipt, seq, time, showDraft])
   const [loaded, setLoaded] = useState<WorkbenchOpen>()
   const [preview, setPreview] = useState(false)
   const [pageIndex, setPageIndex] = useState(0)
@@ -72,11 +78,14 @@ export function WorkbenchToolCard({ phase, block, ownerSessionId, lang, onOpen }
       <div className="vw-result-heading">
         <strong>{receipt?.title ?? t.generate}</strong>
         {receipt !== undefined && (
-          <div className="vw-result-actions">
+          <div className="vw-result-actions">{showDraft
+            ? <button type="button" onClick={() => showDraft(receipt)}>{t.draft}</button>
+            : <>
             <button type="button" disabled={loading} aria-expanded={preview} onClick={() => { if (preview) setPreview(false); else void read(false) }}>
               {preview ? t.close : t.preview}
             </button>
             <button type="button" disabled={loading} onClick={() => void read(true)}>{t.open}</button>
+            </>}
           </div>
         )}
       </div>

@@ -15,6 +15,7 @@ import { mountRoutes } from './host/routes'
 import { registerBundledSkills } from './host/skills'
 import { bundledTemplates, loadBundledTemplates } from './host/templates'
 import { SessionArtifactStore } from './host/session-artifacts'
+import { loadCatalog } from './host/session-workbench'
 import { registerVisualWorkbenchTools } from './host/session-tools'
 import { ProjectConversationStore } from './host/project-conversations'
 import { nativeGalleryConversations, nativeProjectConversations, registerProjectConversationScope } from './host/project-conversation-native'
@@ -50,11 +51,13 @@ export function apply(ctx: Context, config: PluginConfig): void {
     registerBundledSkills(c)
   })
   ctx.inject(['tools'], (c) => {
-    registerVisualWorkbenchTools(c, sessions, projectConversations)
+    registerVisualWorkbenchTools(c, sessions, projectConversations, galleryWorkspace)
   })
+  let catalogIds: Promise<ReadonlySet<string>> | undefined
+  const componentIds = () => catalogIds ??= loadCatalog().then(catalog => new Set(catalog.map(item => item.id)))
   ctx.inject(['connection'], (c) => {
     const connection = c.get('connection') as ConnectionFace | undefined
-    const mounted = mountRoutes(c, connection, { store, storage, templates, sessions, projectConversations, galleryWorkspace, maxDocumentBytes: config.maxDocumentBytes })
+    const mounted = mountRoutes(c, connection, { store, storage, templates, sessions, projectConversations, galleryWorkspace, componentIds, maxDocumentBytes: config.maxDocumentBytes })
     if (!mounted) ctx.logger.warn('[zx-visual-workbench] connection.fetch.register unavailable; persistence routes not mounted')
     void (async () => {
       await loadBundledTemplates()

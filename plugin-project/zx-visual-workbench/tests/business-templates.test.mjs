@@ -35,6 +35,14 @@ test('bundled business templates coexist with legacy templates and keep sample d
   assert.equal(api.bundledTemplateKind(PERSONAL), 'workbench')
 })
 
+test('retired standalone HR templates are absent and the two portraits remain available', async t => {
+  const { api } = await harness(t)
+  const templates = await api.loadBundledTemplates()
+  assert.ok(templates.every(doc => !doc.id.startsWith('template-hr-')))
+  assert.equal(templates.find(doc => doc.id === ORGANIZATION).name, '组织画像')
+  assert.equal(templates.find(doc => doc.id === PERSONAL).name, '人员画像')
+})
+
 test('the supplied demo files can be bound explicitly through the business template tool', async t => {
   const { execute } = await harness(t)
   const example = async name => ({ rows: JSON.parse(await readFile(join(root, 'src/assets/templates/examples', `${name}.json`), 'utf8')) })

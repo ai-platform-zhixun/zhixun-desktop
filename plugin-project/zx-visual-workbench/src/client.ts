@@ -28,7 +28,7 @@ interface ClientCtx {
     register(options: Record<string, unknown>, component: (props: Record<string, unknown>) => ReactElement | null): () => void
   }
   locale?: LocaleFace
-  sessions: NativeConversationSessions
+  sessions: NativeConversationSessions & { binding?(id: string): unknown }
   layout: { selectPanel(id: string | null): void }
   effect(effect: () => () => void, hint?: string): unknown
   get?(key: string): unknown
@@ -58,8 +58,27 @@ function apply(ctx: ClientCtx): void {
     if (artifact.projectId === undefined || embedded.get(artifact.projectId) !== artifact.sessionId) ctx.layout.selectPanel(PANEL_ID)
     publishWorkbenchOpen({ ...artifact })
   }
+  function insertCreationPrompt(sessionId: string, prompt: string): boolean {
+    const binding = ctx.sessions.binding?.(sessionId)
+    const conversation = ctx.get?.('conversation') as { input?: {
+      requestDraftInitialization(binding: unknown, options: { prompt: string; whenDraftExists: 'append' }): 'applied' | 'blocked' | 'preserved'
+    } } | undefined
+    if (!binding) return false
+    const result = conversation?.input?.requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' })
+    return result === 'applied'
+  }
+  async function prepareTemplatePrompt(sessionId: string, prompt: string): Promise<boolean> {
+    const reference = ctx.sessions.retain(sessionId, { source: 'workbenchProject', signal: AbortSignal.timeout(10000) })
+    try {
+      await reference.ready
+      return insertCreationPrompt(sessionId, prompt)
+    } finally {
+      reference.release()
+    }
+  }
   function WorkbenchPanel(props: Record<string, unknown>): ReactElement {
     const [editing, setEditing] = useState(false)
+    const [launch, setLaunch] = useState<Parameters<typeof App>[0]['launch']>()
     const request = useSyncExternalStore(subscribeWorkbenchOpen, getWorkbenchOpen, getWorkbenchOpen)
     const openResult = request !== undefined && request !== previousEditorRequest
     useEffect(() => {
@@ -82,22 +101,26 @@ function apply(ctx: ClientCtx): void {
           onSessionBound(sessionId)
         },
       })
+    const renderGalleryConversation = Provider && renderSlot
+      ? (sessionId: string, canvas?: Parameters<typeof GalleryConversation>[0]['canvas'],
+        draftReview?: Parameters<typeof GalleryConversation>[0]['draftReview']): ReactElement => h(GalleryConversation, {
+        key: sessionId, sessionId, lang: langOf(), sessions: ctx.sessions, SessionProvider: Provider, renderSlot, canvas, draftReview,
+      }) : undefined
     if (!editing && !openResult) return h(WorkbenchGallery, {
-      lang: langOf(), onOpenCanvas: () => setEditing(true),
+      lang: langOf(), onInsertPrompt: insertCreationPrompt, onPrepareTemplatePrompt: prepareTemplatePrompt, onOpenCanvas: doc => { setLaunch({ doc }); setEditing(true) },
       useWorkspaceHistory: typeof props['useWorkspaceHistory'] === 'function'
         ? props['useWorkspaceHistory'] as Parameters<typeof WorkbenchGallery>[0]['useWorkspaceHistory'] : useAbsentWorkspaceHistory,
       ...(galleryNavigation === undefined ? {} : { navigation: galleryNavigation }),
-      ...(Provider && renderSlot ? {
-        renderConversation: (sessionId: string) => h(GalleryConversation, {
-          key: sessionId, sessionId, lang: langOf(), sessions: ctx.sessions, SessionProvider: Provider, renderSlot,
-        }),
-      } : {}),
+      ...(renderGalleryConversation ? { renderConversation: (sessionId, theme) =>
+        renderGalleryConversation(sessionId, undefined, { theme, onOpenCanvas: openSessionArtifact }) } : {}),
     })
     return h(App, {
       lang: langOf(), makeT, onReturnToSession: returnToSession, sessionContextKnown,
-      onOpenGallery: () => setEditing(false),
+      launch,
+      onOpenGallery: () => { setLaunch(undefined); setEditing(false) },
       ...(currentSessionId === undefined ? {} : { currentSessionId }),
       ...(renderProjectConversation === undefined ? {} : { renderProjectConversation }),
+      ...(renderGalleryConversation === undefined ? {} : { renderGalleryConversation }),
     })
   }
   const registerPanel = (): (() => void) => {
