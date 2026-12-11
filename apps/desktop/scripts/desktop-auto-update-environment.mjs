@@ -158,7 +158,10 @@ export function resolveEnterpriseDesktopUpdateFeed(env, platform, arch) {
   if (!value) throw new Error('desktop enterprise update: DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN is required')
   if (platform !== 'win32' || arch !== 'x64') throw new Error('desktop enterprise update: only Windows x64 is supported')
   const origin = httpsOrigin(value, 'DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN')
-  return { channel: resolveDesktopUpdateChannel(env), origin, publicUrl: `${origin}/desktop-updates/win-x64/` }
+  if (env.DSH_DESKTOP_UPDATE_CHANNEL && env.DSH_DESKTOP_UPDATE_CHANNEL !== 'stable') {
+    throw new Error('desktop enterprise update: only the production update channel is supported')
+  }
+  return { channel: /** @type {const} */ ('stable'), origin, publicUrl: `${origin}/desktop-updates/win-x64/` }
 }
 
 /**

@@ -49,6 +49,7 @@ export interface DesktopChannelState {
   readonly channel: DesktopUpdateChannel | null
   readonly packagedChannel: DesktopUpdateChannel
   readonly changing: boolean
+  readonly locked?: boolean
   readonly error?: 'read' | 'format' | 'channel' | 'cleanup'
 }
 

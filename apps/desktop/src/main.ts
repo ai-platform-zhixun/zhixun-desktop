@@ -896,11 +896,13 @@ async function main(): Promise<void> {
   const policyConfig = resolveDesktopPolicyConfig(policyInput, !app.isPackaged)
   const appPreloadArguments = process.platform === 'win32' && policyConfig !== undefined ? [MANDATORY_OVERLAY_ARGUMENT] : []
   if (desktopPilot) appPreloadArguments.push(EMPLOYEE_KEY_ARGUMENT)
-  const packagedChannel = desktopUpdateChannel(manifest)
+  const lockEnterpriseChannel = app.isPackaged && typeof deploymentDigest === 'string'
+  const packagedChannel = lockEnterpriseChannel ? 'stable' : desktopUpdateChannel(manifest)
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), packagedChannel)
-  const initialChannel = await channelSettings.load()
+  const initialChannel = lockEnterpriseChannel ? { kind: 'ready' as const, channel: packagedChannel } : await channelSettings.load()
   channelState = { channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
     packagedChannel, changing: false,
+    ...(lockEnterpriseChannel ? { locked: true } : {}),
     ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}) }
   const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : packagedChannel
   const updates = new DesktopUpdateCoordinator(
@@ -1119,6 +1121,7 @@ async function main(): Promise<void> {
     assertProductSender(event)
     if (!isDesktopUpdateChannel(channel)) throw new Error('desktop update: unsupported channel')
     if (channelState === undefined) throw new Error('desktop update: settings are not initialized')
+    if (lockEnterpriseChannel) return { kind: 'unchanged', state: channelState }
     channelRequests++
     publishChannel({ ...channelState, changing: true })
     try {
