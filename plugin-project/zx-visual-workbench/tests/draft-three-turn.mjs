@@ -164,7 +164,7 @@ function verifyDraftIntent(result, expected, baseline) {
   for (const [role, field] of Object.entries(expected.fields ?? {})) {
     const example = main.draftExample
     const column = example?.mapping[role]
-    assert.match(column ?? '', field, `主图 ${role} 的示意字段应符合业务口径`)
+    assert.match(column ?? '', field, `主图 ${role} 的示意字段应符合业务口径（实际：${column ?? '空'}）`)
     assert.ok(example.rows.filter(row => typeof row[column] === 'number' && Number.isFinite(row[column])).length >= 2,
       `主图 ${role} 应包含可绘制的示意数据`)
   }

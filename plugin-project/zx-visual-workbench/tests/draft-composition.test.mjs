@@ -248,14 +248,16 @@ test('optional model presentation settings preserve a valid business chart and e
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
   t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const owner = { sessionId: 'parcels', attachments: [], galleryDraft: true, semanticDraft: true,
-    draftRequirements: '比较渠道的平均包裹处理时长', draftSubject: '包裹处理', signal: t.signal }
+    draftRequirements: '比较渠道的平均包裹处理时长。只看这一张，先做个草稿。', draftSubject: '包裹处理', signal: t.signal }
   const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '渠道包裹处理时长',
-    charts: [{ componentId: 'chart.bar', title: '各渠道平均处理时长', variant: 'horizontal-single', props: { orientation: 'horizontal', unit: '分钟' },
-      example: { dataset: 'parcel-minutes', mapping: { category: '渠道', value: '平均处理时长（分钟）' } } }],
+    charts: [{ componentId: 'ui.table', title: '处理时长明细', role: 'detail' },
+      { componentId: 'chart.bar', title: '各渠道平均处理时长', role: 'main', variant: 'horizontal-single', props: { orientation: 'horizontal', unit: '分钟' },
+        example: { dataset: 'parcel-minutes', mapping: { category: '渠道', value: '平均处理时长（分钟）' } } }],
     draftExamples: [{ id: 'parcel-minutes', rows: [
       { 渠道: '直营网点', '平均处理时长（分钟）': 12 }, { 渠道: '服务站', '平均处理时长（分钟）': 17 },
     ] }],
   }, owner, undefined, registry.all())
+  assert.equal(doc.pages[0].blocks.length, 1)
   const [main] = doc.pages[0].blocks
   assert.equal(main.props.orientation, 'horizontal')
   assert.equal(main.props.unit, undefined)

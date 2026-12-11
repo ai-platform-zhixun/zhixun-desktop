@@ -1,8 +1,22 @@
 import { canvasBounds, componentSizeLimits, sceneRects } from '../../shared/canvasGeometry'
-import type { Page } from '../../shared/types'
+import type { Block, Page } from '../../shared/types'
 import { registry } from '../registry'
+import { textWidth } from '../registry/toolkit'
 
 const GAP = 8
+
+function readableFlow(block: Block, width: number, height: number): Block {
+  if (block.componentId !== 'process.flow-chart' || block.props.direction === 'TD' || !block.draftExample) return block
+  const { rows, mapping } = block.draftExample
+  const label = mapping.label
+  if (!label) return block
+  const nodes = rows.filter(row => row.type === 'node')
+  if (nodes.length < 2 || height < 42 * nodes.length + 78) return block
+  const labelWidth = (width - 56) / nodes.length * 0.78 - 8
+  return nodes.some(node => textWidth(String(node[label] ?? ''), 12) > labelWidth)
+    ? { ...block, props: { ...block.props, direction: 'TD' } }
+    : block
+}
 
 /**
  * Reflow draft cards for a readable pane while preserving their sequence and content.
@@ -14,8 +28,10 @@ const GAP = 8
  */
 export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 | 2, requiredHeights: ReadonlyMap<number, number>): Page {
   const rects = sceneRects(page)
-  if (columns === 0) return { ...page, positioning: 'freeform',
-    blocks: page.blocks.map((block, index) => ({ ...block, ...rects[index] })) }
+  if (columns === 0) return { ...page, positioning: 'freeform', blocks: page.blocks.map((block, index) => {
+    const { width, height } = rects[index]
+    return { ...readableFlow(block, width, height), ...rects[index] }
+  }) }
   const available = width - 2 * GAP
   const half = Math.floor((available - GAP) / 2)
   const primaryChart = page.blocks.findIndex(block => registry.get(block.componentId)?.kind === 'chart')
@@ -34,7 +50,8 @@ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 |
     }
     const cardHeight = Math.min(limits.maxHeight, Math.max(limits.minHeight + (columns === 1 ? 45 : 0),
       Math.min(rects[index].height, 560), requiredHeights.get(index) ?? 0))
-    const placed = { ...block, x: nextX, y, width: Math.min(narrow ? half : available, limits.maxWidth), height: cardHeight }
+    const cardWidth = Math.min(narrow ? half : available, limits.maxWidth)
+    const placed = { ...readableFlow(block, cardWidth, cardHeight), x: nextX, y, width: cardWidth, height: cardHeight }
     rowHeight = Math.max(rowHeight, cardHeight)
     if (!narrow || nextX > 0) {
       y += rowHeight + GAP

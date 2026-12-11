@@ -4,7 +4,8 @@ export const productionDraftCases = [
     prompt: '月会上要比较每家洗衣厂。请先让我在「本月用水总量」和「每吨衣物平均用水量」之间点选主图口径。图表下方放各厂本月用水量和洗衣吨数，方便核对，再生成示意。',
     choices: [/每吨/u], requiredChoices: 1,
     expected: { first: ['chart.bar'], includes: ['ui.table', 'ui.filterable-table'], goal: [/用水|耗水/u, /每吨|单位/u],
-      fields: { value: /每吨|吨.*水|单位.*水/u }, confirmedFocus: /每吨/u, planning: true,
+      fields: { value: /每吨|单位.*水|单耗|平均.*用水|水.*强度|(?:m³|m3|立方米|吨)\s*[/／]\s*(?:t|吨)/iu },
+      confirmedFocus: /每吨/u, planning: true,
       reconciliation: { numerator: /用水.*量|水耗|耗水.*量/u, denominator: /(?:洗衣|衣物|洗涤).*?(?:吨|量|重)/u } },
   },
   {

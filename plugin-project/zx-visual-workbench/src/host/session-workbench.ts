@@ -136,6 +136,7 @@ function draftProps(component: CatalogComponent, props: unknown): Record<string,
 }
 
 const EXACT_CHARTS = /(?:只(?:做|要|用|需|放|放入|包含|保留)|仅(?:做|用|放|需|保留|包含)|单(?:图|张)|(?:一|1)张[^。\n]{0,16}(?:图|图表)数图|\b(?:only|single)\b|\b(?:one|two|three)\b[^.!?]{0,24}\b(?:chart|plot)\b)/iu
+const SINGLE_DRAFT_VIEW = /(?:^|[，,。；;！？?!\n])\s*(?:我)?(?:只|仅|就)(?:看|要|放|留|画|做|展示)?(?:这|那)?(?:一|1)张\s*(?=$|[，,。；;！？?!\n])/u
 const OPTIONAL_CHART = /(?:不要|先别|无需|不需|不(?:用|放|选|加|包含|保留)|排除|可选|可考虑|\b(?:not|without|avoid|exclude|optional|maybe)\b)/iu
 const draftText = (value: string) => value.normalize('NFKC').toLowerCase().trim()
 
@@ -1073,6 +1074,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (semanticCreation && !required.length && Array.isArray(charts)) {
     const lead = charts.findIndex(chart => isRecord(chart) && chart.role === 'main')
     if (lead > 0) charts = [charts[lead], ...charts.filter((_, index) => index !== lead)]
+    if (SINGLE_DRAFT_VIEW.test(evidence)) charts = charts.slice(0, 1)
   }
   if (pending && owner.galleryDraft && !base && !locked?.length && mentionsInternationalGeography(evidence)
     && !required.some(choice => choice.componentId === 'chart.map') && Array.isArray(charts)
