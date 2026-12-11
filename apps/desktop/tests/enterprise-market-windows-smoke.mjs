@@ -209,6 +209,8 @@ async function verifyResources(page, template) {
 
 async function verifyResourceActions({ page, profile }, template) {
   const section = page.locator('.dsh_market_section')
+  const connections = section.getByRole('button', { name: /^(连接服务|Connections)$/i })
+  if (await connections.getAttribute('aria-pressed') !== 'true') await connections.click()
   const screenshot = process.env.ZHIXUN_MARKET_PRO_SCREENSHOT
   const saveTab = async suffix => {
     if (screenshot) await page.screenshot({ path: join(dirname(screenshot), `${basename(screenshot, '.png')}-${suffix}.png`) })
