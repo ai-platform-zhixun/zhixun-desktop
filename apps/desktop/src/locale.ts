@@ -1597,16 +1597,16 @@ export function employeeWelcomeLocale(locale: DesktopLocale): DesktopLocale {
     welcomeTaglineBrand: brand,
     welcomeTaglineAfter: '',
     welcomeDescription: chinese ? '拥抱智能时代，创造无限可能' : 'Embrace the intelligent era. Create endless possibilities.',
-    welcomeApiKey: chinese ? '添加员工Key' : 'Add employee key',
-    welcomeKeyTitle: chinese ? '添加员工Key' : 'Add employee key',
-    welcomeKeyDescription: chinese ? '输入员工Key，连接模型网关' : 'Enter your employee key to connect to the model gateway.',
-    welcomeKeyPlaceholder: chinese ? '输入员工Key' : 'Enter employee key',
+    welcomeApiKey: chinese ? '配置模型网关 Key' : 'Configure model gateway key',
+    welcomeKeyTitle: chinese ? '配置模型网关 Key' : 'Configure model gateway key',
+    welcomeKeyDescription: chinese ? '此处配置模型网关。企业登录可在跳过后从左下角进入。' : 'Configure the model gateway here. For enterprise sign-in, skip and use the bottom-left account entry.',
+    welcomeKeyPlaceholder: chinese ? '输入模型网关 Key' : 'Enter model gateway key',
     welcomeKeySave: chinese ? zh.welcomeKeySave : en.welcomeKeySave,
     welcomeKeyLater: chinese ? '跳过' : 'Skip',
     welcomeKeyBack: chinese ? '返回' : 'Back',
-    welcomeKeyBlank: chinese ? '请输入员工Key' : 'Enter your employee key.',
-    welcomeKeyInvalid: chinese ? '请输入员工Key本身，无需引号、空格或变量名' : 'Enter the key without quotes, spaces, or a variable name.',
-    welcomeKeyFailed: chinese ? '无法连接模型网关，请检查员工Key和网络后重试' : 'Could not connect to the model gateway. Check your employee key and connection.',
+    welcomeKeyBlank: chinese ? '请输入模型网关 Key' : 'Enter your model gateway key.',
+    welcomeKeyInvalid: chinese ? '请输入 Key 本身，无需引号、空格或变量名' : 'Enter the key without quotes, spaces, or a variable name.',
+    welcomeKeyFailed: chinese ? '无法连接模型网关，请检查 Key 和网络后重试' : 'Could not connect to the model gateway. Check your key and connection.',
   } }
 }
 

@@ -36,6 +36,13 @@ async function readDeployment(resources: string, digest: unknown) {
   return parseMarketDeployment(JSON.parse(raw.toString('utf8')))
 }
 
+/** Resolve the same trusted origin for employee sign-in and market policy requests. */
+export async function resolveDesktopMarketOrigin(resources: string, digest: unknown, origin: string | undefined): Promise<string | undefined> {
+  const deployment = await readDeployment(resources, digest)
+  if (!deployment && origin === undefined) return undefined
+  return parseMarketOrigin(deployment?.origin ?? origin, deployment === undefined)
+}
+
 /**
  * Resolve one authoritative endpoint for Desktop and Host. An invalid deployment disables managed resources.
  * @param options Bundle resources, launch credentials, and Desktop state location.

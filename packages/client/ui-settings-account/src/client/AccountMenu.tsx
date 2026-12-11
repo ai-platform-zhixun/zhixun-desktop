@@ -9,6 +9,7 @@ import { SignOutDialog } from './SignOutDialog.tsx'
 import { SignInDialog } from './SignInDialog.tsx'
 import { LogoutIcon } from './LogoutIcon.tsx'
 import { AccountAvatar } from './AccountAvatar.tsx'
+import type { EmployeeIdentityBridge } from './EmployeeIdentitySection.tsx'
 import type {} from './account-ui.ts'
 import css from './AccountMenu.module.css'
 
@@ -16,6 +17,7 @@ import css from './AccountMenu.module.css'
 export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsRenderSlots<'settings.launcher.notifications'> & PropsLocale<'settings.account'> & InjectFace<AccountSectionInjected> & {
   /** When present, opens Settings directly. Empty names use the Settings label. */
   readonly localUserName?: string
+  readonly employeeIdentity?: EmployeeIdentityBridge
 }
 
 /** The signed-in label stays empty while the profile loads.
@@ -25,7 +27,7 @@ export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsRenderSl
 export function AccountMenu({
   subscribeSessionExpired, subscribeModelSignInRequired, wide, settingsShortcut, openSettings, openOnboarding, settingsOpen,
   useAccount, useTheme, signOut, hasRunningAccountTasks, refreshAccount, renderSlot,
-  contactUs, showLogin, start, cancel, avatarFailed, localUserName, t,
+  contactUs, showLogin, start, cancel, avatarFailed, localUserName, employeeIdentity, t,
 }: AccountMenuProps) {
   // The launcher outlives the panel, so a false-to-true edge is one Settings entry:
   // re-renders, section switches and tab switches inside one open must not read again.
@@ -57,23 +59,35 @@ export function AccountMenu({
   // The plugin's start publishes `loginFailed` before it rejects, so the dialog owns the report.
   const beginSignIn = (): void => { setOpen(false); void start().catch(() => undefined) }
   const openAccount = useCallback(() => { openSettings('account') }, [openSettings])
-  const showIdentity = localUserName === undefined ? signedIn : localUserName !== ''
+  const [employeeName, setEmployeeName] = useState<string>()
+  useEffect(() => {
+    if (!employeeIdentity) return
+    let active = true
+    const refresh = () => void employeeIdentity.status().then(state => {
+      if (active) setEmployeeName('name' in state ? state.name : undefined)
+    }).catch(() => undefined)
+    refresh()
+    const timer = setInterval(refresh, 30_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [employeeIdentity])
+  const launcherName = employeeIdentity ? employeeName ?? t('signIn') : localUserName
+  const showIdentity = employeeIdentity ? employeeName !== undefined : localUserName === undefined ? signedIn : localUserName !== ''
   return <div className={css.root} data-inset={showIdentity && wide}>
     {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={() => { setSignInNotice(0) }} />}
     {expiryNotice && <Toast text={t('sessionExpired')} onDone={() => { setExpiryNotice(false) }} />}
     <div className={css.notifications} hidden={!wide}>{renderSlot('settings.launcher.notifications', {
       active: signedIn && !account.desktopOnboardingVisible && !account.onboarding, openAccount,
     })}</div>
-    {localUserName !== undefined
+    {launcherName !== undefined
       ? <Tooltip label={t('openSettings')} disabled={settingsOpen} portal>
         <button type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!showIdentity}
-          aria-label={localUserName || t('settings')} aria-description={localUserName ? t('openSettings') : undefined}
+          aria-label={launcherName || t('settings')} aria-description={launcherName ? t('openSettings') : undefined}
           aria-haspopup="dialog" aria-expanded={settingsOpen} aria-keyshortcuts={settingsShortcut?.aria}
-          onClick={() => { openSettings() }}>
+          onClick={() => { if (employeeIdentity) openAccount(); else openSettings() }}>
           {wide && showIdentity
             ? <span className={css.avatar}><IconUserOutlineMedium size={16} /></span>
             : <IconSettingsOutlineMedium size={16} />}
-          {wide && <span className={css.label}>{localUserName || t('settings')}</span>}
+          {wide && <span className={css.label}>{launcherName || t('settings')}</span>}
           {wide && showIdentity && <IconSettingsOutlineMedium className={css.trailingSettings} size={16} />}
         </button>
       </Tooltip>

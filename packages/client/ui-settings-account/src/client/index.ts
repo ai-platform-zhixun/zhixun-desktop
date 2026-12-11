@@ -23,6 +23,7 @@ import { AccountMenu } from './AccountMenu.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
 import { EmployeeKeySection, type EmployeeKeyBridge } from './EmployeeKeySection.tsx'
+import { EmployeeIdentitySection, type EmployeeIdentityBridge } from './EmployeeIdentitySection.tsx'
 import { accountClientMetadata } from './client-metadata.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type AccountKey } from './locales.ts'
 import { AccountQuotaNotice, type AccountQuotaNoticeInjected } from './AccountQuotaNotice.tsx'
@@ -47,7 +48,7 @@ export const inject = ['slots', 'locale', 'remote', 'remote.account', 'remote.se
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
-  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge } }
+  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
   const employeeKey = dshDesktop?.employeeKey
   const showDesktopOnboarding = desktop && employeeKey === undefined
   const localUserName = desktop && typeof document !== 'undefined'
@@ -263,14 +264,23 @@ export function apply(ctx: Context): void {
     },
   }
   const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
-  const launcherOperations = launcherName === undefined ? operations : { ...operations, localUserName: launcherName }
+  const launcherOperations = { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
+    ...(dshDesktop?.employeeIdentity === undefined ? {} : { employeeIdentity: dshDesktop.employeeIdentity }) }
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
     children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },
   }, AccountMenu)))
   if (employeeKey !== undefined) {
+    const employeeIdentity = dshDesktop?.employeeIdentity
+    if (employeeIdentity !== undefined) {
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section', id: 'account', order: -11,
+        label: () => ctx.locale.getSnapshot().active.startsWith('zh') ? '企业登录' : 'Enterprise sign-in',
+        inject: () => ({ employeeIdentity, chinese: ctx.locale.getSnapshot().active.startsWith('zh') }),
+      }, EmployeeIdentitySection))
+    }
     ctx.slots.inject('settings.section', () => ctx.slots.register({
-      name: 'settings.section', id: 'account', order: -10, label: () => t('employeeKeyNav'),
+      name: 'settings.section', id: employeeIdentity === undefined ? 'account' : 'employee-model-key', order: -10, label: () => t('employeeKeyNav'),
       locale: 'settings.account', inject: () => ({ employeeKey }),
     }, EmployeeKeySection))
     return

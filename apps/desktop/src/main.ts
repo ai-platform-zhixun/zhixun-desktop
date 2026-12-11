@@ -23,13 +23,14 @@ import {
   nativeImage,
   nativeTheme,
   protocol,
+  safeStorage,
   session,
   shell,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
-import { DesktopProjectManager } from './project-manager.ts'
+import { DesktopProjectManager, readDesktopProductBundles } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
@@ -76,7 +77,8 @@ import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 import { configureDesktopPilot } from './desktop-pilot.ts'
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
-import { prepareDesktopMarket } from './enterprise-market/startup.ts'
+import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
+import { EmployeeSignIn, type EmployeeSignInResult } from './enterprise-market/employee-sign-in.ts'
 
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -450,16 +452,34 @@ async function main(): Promise<void> {
     ? developmentPrimaryRuntime()
     : join(process.resourcesPath, 'runtime', 'primary-runtime')
   const activeProject = paths.profile
-  const { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await prepareDesktopMarket({
+  const deploymentDigest = typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
+    ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined
+  const identityOrigin = desktopPilot
+    ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
+  const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
+  await identity.restore()
+  const employeeCredential = identity.credential
+  const openMarket = (credential: string | undefined) => prepareDesktopMarket({
     resources: process.resourcesPath,
-    deploymentDigest: typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
-      ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined,
+    deploymentDigest,
     directory: join(app.getPath('userData'), 'enterprise-market'),
-    environment: process.env,
+    environment: credential === undefined ? process.env : { ...process.env, ZHIXUN_MARKET_TOKEN: credential },
     onError: error => { console.warn('enterprise market configuration unavailable', error) },
   })
-  enterpriseMarket?.setVersions({ clientVersion: app.getVersion(),
-    runtimeVersion: app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion() })
+  let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(employeeCredential)
+  const setMarketVersions = () => {
+    if (enterpriseMarket === undefined) return
+    const runtime = app.isPackaged ? readDesktopRuntime(resources.dsh) : undefined
+    let bundledPlugins
+    if (runtime !== undefined) {
+      try {
+        bundledPlugins = readDesktopProductBundles(resources.dsh, runtime)
+      } catch { console.warn('enterprise market: bundled plugin inventory is unavailable') }
+    }
+    enterpriseMarket.setVersions({ clientVersion: app.getVersion(), runtimeVersion: runtime?.release.version ?? app.getVersion(),
+      ...(bundledPlugins === undefined ? {} : { bundledPlugins }) })
+  }
+  setMarketVersions()
   let marketPoll: NodeJS.Timeout | undefined
   const stopMarketPolicy = (): void => {
     clearInterval(marketPoll)
@@ -737,6 +757,15 @@ async function main(): Promise<void> {
     }).catch((error: unknown) => {
       if (!quitting && !shuttingDown) console.warn('enterprise market policy check failed', error)
     })
+  }
+
+  const startMarketPolicy = (): void => {
+    if (enterpriseMarket === undefined || shuttingDown) return
+    enterpriseMarket.setLeaseDeadlineHandler(pollMarketPolicy)
+    powerMonitor.on('resume', refreshMarketAfterResume)
+    pollMarketPolicy()
+    marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
+    marketPoll.unref()
   }
 
   const updateErrors = new WeakMap<DesktopUpdateState, Promise<void>>()
@@ -1090,6 +1119,32 @@ async function main(): Promise<void> {
   })
   if (desktopPilot) {
     let savingEmployeeKey = false
+    let signingIn = false
+    ipcMain.handle(DESKTOP_IPC.employeeIdentityRead, (event) => {
+      assertProductSender(event)
+      return identity.status()
+    })
+    ipcMain.handle(DESKTOP_IPC.employeeIdentitySignIn, async (event, key: unknown): Promise<EmployeeSignInResult> => {
+      assertProductSender(event)
+      if (signingIn || quitting || shuttingDown || updateState.phase === 'installing') return 'busy'
+      signingIn = true
+      try {
+        const inspection = await backend.host?.inspectQuit().catch(() => undefined)
+        if (!inspection || inspection.activeTasks || inspection.scheduledTasks) return 'busy'
+        const result = await identity.signIn(key)
+        if (result === 'ok' && identity.credential !== marketEnvironment.ZHIXUN_MARKET_TOKEN) {
+          const next = await openMarket(identity.credential)
+          if (next.synchronizer === undefined) return 'unconfigured'
+          stopMarketPolicy()
+          enterpriseMarket = next.synchronizer
+          marketEnvironment = next.hostEnvironment
+          setMarketVersions()
+          await restartMarketHost()
+          startMarketPolicy()
+        }
+        return result
+      } finally { signingIn = false }
+    })
     ipcMain.handle(DESKTOP_IPC.employeeKeyRead, (event) => {
       assertProductSender(event)
       if (welcomeBackend === undefined) throw new Error('desktop: employee credential settings unavailable')
@@ -1796,13 +1851,7 @@ async function main(): Promise<void> {
   await reconcileBackend().catch(() => undefined)
   // Window lifecycle callbacks run while backend startup is pending.
   if (isQuitting()) return
-  if (enterpriseMarket !== undefined && !shuttingDown) {
-    enterpriseMarket.setLeaseDeadlineHandler(pollMarketPolicy)
-    powerMonitor.on('resume', refreshMarketAfterResume)
-    pollMarketPolicy()
-    marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
-    marketPoll.unref()
-  }
+  startMarketPolicy()
   const window = currentMainWindow()
   if (window !== undefined && development && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
     window.webContents.openDevTools({ mode: 'detach' })
