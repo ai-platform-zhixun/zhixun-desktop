@@ -53,6 +53,7 @@ async function runtime() {
       export * from './src/host/session-workbench'
       export * from './src/host/storage'
       export * from './src/host/templates'
+      export * from './src/shared/workbenchScope'
     ` },
     outfile: bundle, bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' },
     alias: { xlsx: join(modules, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
@@ -78,7 +79,7 @@ try {
   const ask = realModel ? await liveProvider() : undefined
   const [source, { Context }, { default: SystemPrompt }, { default: Tools, validateJsonSchemaValue },
     { createScope, scopeTarget }, { default: Llm, createUserMessage, markAgentLoopRequest }] = await runtime()
-  const { GalleryWorkspaceStore, ProjectStore, SessionArtifactStore, draftFallbackInput, evaluateDraftTurn,
+  const { GalleryWorkspaceStore, ProjectStore, SessionArtifactStore, draftFallbackInput, evaluateDraftTurn, allowsWorkbenchComponent,
     executeVisualWorkbench, loadBundledTemplates, loadCatalog, mountRoutes, refineGalleryBrief, registerProjectConversationScope,
     registerVisualWorkbenchTools, storageRootOf } = source
   const storage = storageRootOf(join(temp, 'profile'))
@@ -545,7 +546,7 @@ try {
   })
   if (!realModel) await run(draftCases.catalog, async () => {
     let variants = 0
-    for (const component of catalog) {
+    for (const component of catalog.filter(component => allowsWorkbenchComponent(component.id))) {
       for (const variant of [undefined, ...component.draftVariants ?? []]) {
         const result = await executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: component.id,
           ...(variant ? { variant: variant.id } : {}) }] }, { sessionId: `draft-catalog/${component.id}`, attachments: [],
@@ -559,7 +560,7 @@ try {
         }
       }
     }
-    return { registeredComponents: catalog.length, registeredVariants: variants }
+    return { registeredComponents: catalog.filter(component => allowsWorkbenchComponent(component.id)).length, registeredVariants: variants }
   })
   for (const [scenario, component] of [[draftCases.correlation, 'chart.scatter'], [draftCases.regional, 'chart.map']]) {
     await run(scenario, async () => ({ turns: 1,

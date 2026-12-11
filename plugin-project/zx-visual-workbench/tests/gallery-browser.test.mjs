@@ -483,6 +483,23 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.ok(await preview.locator('.vw-gallery-preview-stage').evaluate(node => node.inert))
     await preview.getByText('效果示意', { exact: true }).waitFor()
     await preview.locator('rect.zx-item').first().waitFor()
+    const view = preview.getByRole('toolbar', { name: '草稿视图' })
+    const zoom = view.getByLabel('草稿缩放比例')
+    const initialZoom = Number.parseInt(await zoom.textContent(), 10)
+    await view.getByRole('button', { name: '放大草稿' }).click()
+    assert.ok(Number.parseInt(await zoom.textContent(), 10) > initialZoom)
+    await view.getByRole('button', { name: '适应整页' }).click()
+    await view.getByRole('button', { name: '适应整页', pressed: true }).waitFor()
+    const fit = await preview.locator('.vw-gallery-preview-viewport').evaluate(node => {
+      const bounds = node.getBoundingClientRect()
+      const pane = node.closest('.vw-gallery-draft-scroll').getBoundingClientRect()
+      return { right: bounds.right - pane.right, bottom: bounds.bottom - pane.bottom }
+    })
+    assert.ok(fit.right <= 1 && fit.bottom <= 1, JSON.stringify(fit))
+    await view.getByRole('button', { name: '恢复原始大小' }).click()
+    assert.equal(await zoom.textContent(), '100%')
+    await view.getByRole('button', { name: '适应宽度' }).click()
+    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
     const renderedDraft = preview.locator('.vw-gallery-preview-stage > .zx-compact')
     const palette = async theme => {
       await page.emulateMedia({ colorScheme: theme })

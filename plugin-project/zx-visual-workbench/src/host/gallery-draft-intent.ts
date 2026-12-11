@@ -1,5 +1,6 @@
 import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
+import { isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 import type { Block } from '../shared/types'
 
 const MAX_QUESTIONS = 2
@@ -207,6 +208,7 @@ export interface DraftTurnIntent {
   local: boolean
   semantic?: true
   selectionPlan?: DraftPlanId
+  developmentDiagram?: true
   remainingQuestions: number
   requirements: string
   constraints: string
@@ -360,7 +362,8 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const attritionMetric = comparesAttrition ? requestedAttritionMetric(constraintLines) : undefined
   const contextualCreation = (!hasDraft || newArtifact) && creationBrief(latestConstraint, hasSelection)
   const retriesCreation = !hasDraft && retryOf === rawRequirement && Boolean(retryOf)
-  const draft = Boolean(current.trim()) && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
+  const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
+  const draft = Boolean(current.trim()) && !developmentDiagram && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
     || contextualCreation || retriesCreation || comparesAttrition || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
   const metricQuestion = draft && comparesAttrition && !attritionMetric && remainingQuestions > 0 && !DIRECT.test(latestConstraint) && !RECOMMEND.test(current)
     ? /[\p{Script=Han}]/u.test(constraints)
@@ -387,12 +390,13 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
   const local = draft && (usesShortcut || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
-  const semantic = Boolean(current.trim()) && !local && (!draft || force) && !textRequest(current)
+  const semantic = Boolean(current.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(current)
     && !(hasDraft && prohibitsDraftEdit(current))
   return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
     ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
+    ...(developmentDiagram ? { developmentDiagram: true } : {}),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 

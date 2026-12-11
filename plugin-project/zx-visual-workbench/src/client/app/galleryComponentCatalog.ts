@@ -60,7 +60,7 @@ const categories = {
   metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar', 'chart.gauge'] },
   process: { name: { zh: '关系与流程', en: 'Relationships and processes' }, ids: [
     'chart.tree', 'chart.graph', 'chart.sankey', 'chart.lines', 'process.flow-chart', 'process.event-timeline',
-    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph', 'process.data-lineage',
+    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph',
   ] },
   filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle', 'ui.number-range', 'ui.filter-status'] },
   content: { name: { zh: '文字与标注', en: 'Text and annotations' }, ids: ['ui.text-block', 'ui.image-block', 'ui.annotation'] },

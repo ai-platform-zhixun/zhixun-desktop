@@ -284,7 +284,10 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   ]) {
     await components.getByRole('button', { name: category, exact: true }).click()
     assert.equal((await catalogIds())[0], firstId)
-    if (category === '关系与流程') assert.ok((await catalogIds()).includes('process.data-lineage'))
+    if (category === '关系与流程') {
+      assert.ok((await catalogIds()).includes('process.dependency-graph'))
+      assert.ok(!(await catalogIds()).includes('process.data-lineage'))
+    }
     if (category === '筛选器') assert.ok((await catalogIds()).includes('ui.radio-toggle'))
     assert.equal(await byShape.count(), 0)
     if (category === '指标卡' || category === '表格') await assertComponentCardLayout(componentCards)

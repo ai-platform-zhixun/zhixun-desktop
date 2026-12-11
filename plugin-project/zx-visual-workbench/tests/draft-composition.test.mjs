@@ -22,6 +22,7 @@ try {
     stdin: { contents: `
       export * from './src/shared/draftComponentGuidance.ts'
       export * from './src/shared/draftPlans.ts'
+      export * from './src/shared/workbenchScope.ts'
       export { schemaMerge } from './src/shared/schema.ts'
       export * from './src/host/draft-layout.ts'
       export { evaluateDraftTurn } from './src/host/gallery-draft-intent.ts'
@@ -29,6 +30,7 @@ try {
       export { executeVisualWorkbench } from './src/host/session-workbench.ts'
       export { storageRootOf } from './src/host/storage.ts'
       export { draftPreviewDocument } from './src/client/app/draftPreview.ts'
+      export { positionDraftPreview } from './src/client/app/draftPreviewLayout.ts'
       export { registry } from './src/client/registry/index.ts'
       export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
     `, resolveDir: root },
@@ -48,7 +50,42 @@ try {
 
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
-  draftPreviewDocument, schemaMerge } = source
+  draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge } = source
+
+test('preview reflow snaps compact cards to the actual previous edge on wide and narrow panes', () => {
+  const metric = id => ({ id, componentId: 'ui.metric-card', title: id, props: {}, style: {}, x: 0, y: 0, w: 4, h: 4,
+    binding: { sourceId: 'pending', mapping: {}, transforms: [] } })
+  const page = { id: 'draft', name: 'Draft', layout: 'grid', filters: [], blocks: ['a', 'b', 'c'].map(metric) }
+  for (const width of [920, 1240, 2406]) {
+    const [first, second, third] = positionDraftPreview(page, width, 2, new Map()).blocks
+    assert.equal(second.y, first.y)
+    assert.equal(second.x, first.x + first.width + 8)
+    assert.equal(third.x, 0)
+    assert.equal(third.y, first.y + Math.max(first.height, second.height) + 8)
+  }
+})
+
+test('technical diagrams stay outside the workbench while business structures and reports remain available', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-business-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'scope', attachments: [], galleryDraft: true, signal: t.signal }
+  for (const prompt of ['生成一个系统架构图', '画出接入层、服务层、数据层之间的调用依赖', 'Create an application architecture diagram']) {
+    const result = evaluateDraftTurn([], prompt, false)
+    assert.equal(result.developmentDiagram, true, prompt)
+    assert.equal(result.draft, false)
+    await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'chart.graph' }] },
+      { ...owner, draftRequirements: prompt }, undefined, registry.all()), { code: 'outside-scope' })
+  }
+  await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.data-lineage' }] },
+    owner, undefined, registry.all()), { code: 'outside-scope' })
+  assert.deepEqual(artifacts.list(owner.sessionId), [])
+  for (const prompt of ['制作企业组织架构图', '做一个开发项目排期甘特图', '做系统架构评审通过率统计',
+    '不要生成系统架构图，做差旅费用看板']) {
+    assert.equal(evaluateDraftTurn([], prompt, false).developmentDiagram, undefined, prompt)
+  }
+  assert.equal(inferDraftPlanId('展示组织架构'), 'hierarchy')
+})
 
 test('the registered component and gallery variant sets have readable selection guidance', () => {
   for (const component of registry.all()) {
@@ -177,7 +214,8 @@ test('the live registry drives conversation replacements, saved scope, and draft
   t.after(async () => {
     await rm(directory, { recursive: true, force: true })
   })
-  const catalog = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  const catalog = registry.all().filter(component => allowsWorkbenchComponent(component.id))
+    .map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
   const owner = { sessionId: 'draft-switches', attachments: [], galleryDraft: true, signal: t.signal }
   const run = (input, constraints) => executeVisualWorkbench(artifacts, { kind: 'draft', ...input },
     { ...owner, draftRequirements: constraints }, undefined, catalog)

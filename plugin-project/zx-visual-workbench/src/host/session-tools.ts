@@ -10,6 +10,7 @@ import type { ProjectConversationStore } from './project-conversations'
 import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
 import { DRAFT_PURPOSES, rankDraftComponentChoices } from '../shared/draftComponentGuidance'
 import { draftConstraintText } from './gallery-draft-intent'
+import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
 const STRING = { type: 'string' } as const
 const REQUIRED_STRING = { ...STRING, required: true } as const
@@ -78,13 +79,18 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
     async execute(args, exec) {
       const session = exec.agent?.session
       if (session === undefined) throw new HarnessError('请在智询会话中运行数图工作台。', 'zx-visual-workbench/session-required')
+      const messages = session.deriveMessages()
+      const latest = messages.findLast(message => message.role === 'user' && message.source.kind === 'user')
+      if (latest?.role === 'user' && isDevelopmentDiagramRequest(latest.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n'))) {
+        throw new HarnessError(DEVELOPMENT_DIAGRAM_MESSAGE, 'zx-visual-workbench/outside-scope')
+      }
       if (gallery?.turnScopeConflict(session.id)) {
         throw new HarnessError('此轮消息的作用范围不一致。请在当前页面重新提交所需修改。', 'zx-visual-workbench/conflict')
       }
       const canvas = gallery?.canvasForTurn(session.id)
       const galleryDraft = canvas === undefined && await gallery?.ownsSessionDirectory(session.header.cwd) === true
       const references: FileAttachmentRef[] = []
-      for (const message of galleryDraft ? [] : session.deriveMessages()) {
+      for (const message of galleryDraft ? [] : messages) {
         if (message.role !== 'user' || message.source.kind !== 'user') continue
         for (const part of message.content) if (part.type === 'file') references.push(part.attachment)
       }
@@ -142,7 +148,9 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
     async execute(args): Promise<InferValue<typeof CATALOG_OUTPUT>> {
       const query = args.query?.trim().toLowerCase() ?? ''
       const limit = Math.max(1, Math.min(32, args.limit ?? 12))
-      const candidates = (await loadCatalog()).filter(component => args.kind === undefined || args.kind === component.kind || args.kind === component.id)
+      if (isDevelopmentDiagramRequest(query)) return { total: 0, components: [] }
+      const candidates = (await loadCatalog()).filter(component => allowsWorkbenchComponent(component.id)
+        && (args.kind === undefined || args.kind === component.kind || args.kind === component.id))
       if (args.draft) {
         const choices = rankDraftComponentChoices({ query, purpose: args.purpose, role: args.role, availableColumns: args.availableColumns,
           availableRows: args.availableRows }, candidates)

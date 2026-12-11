@@ -1,6 +1,6 @@
 import { Component, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { canvasBounds, sceneRects } from '../../shared/canvasGeometry'
+import { canvasBounds, fitCanvas, sceneRects, zoomAround } from '../../shared/canvasGeometry'
 import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import type { Page, WorkbenchDoc } from '../../shared/types'
 import { api } from '../api'
@@ -173,7 +173,10 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const page = doc.pages[pageIndex]
   const frame = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const toolbar = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(0)
+  const [availableHeight, setAvailableHeight] = useState(0)
+  const [view, setView] = useState<'width' | 'page' | number>('width')
   const [stageHeight, setStageHeight] = useState(0)
   const [repair, setRepair] = useState<0 | 1 | 2>(0)
   const [requiredHeights, setRequiredHeights] = useState<ReadonlyMap<number, number>>(() => new Map())
@@ -182,11 +185,17 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   useEffect(() => {
     const element = frame.current
     if (!element) return
-    const resize = new ResizeObserver(([entry]) => {
-      if (!entry) return
-      setAvailable(Math.floor(entry.contentRect.width))
+    const pane = element.closest<HTMLElement>('.vw-gallery-draft-scroll')
+    const resize = new ResizeObserver(() => {
+      setAvailable(element.clientWidth)
+      if (!pane) return
+      const start = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
+      const padding = Number.parseFloat(getComputedStyle(pane).paddingBottom) || 0
+      setAvailableHeight(Math.max(1, pane.clientHeight - start - padding - (toolbar.current?.offsetHeight ?? 0) - 16))
     })
     resize.observe(element)
+    if (pane) resize.observe(pane)
+    if (toolbar.current) resize.observe(toolbar.current)
     return () => resize.disconnect()
   }, [])
 
@@ -196,7 +205,15 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available)
   const pageForPreview = useMemo(() => positionDraftPreview(page, width, columns, requiredHeights), [columns, page, requiredHeights, width])
   const height = useMemo(() => canvasBounds(sceneRects(pageForPreview)).height + 16, [pageForPreview])
-  const scale = Math.min(1, available / width)
+  const contentHeight = Math.max(height, stageHeight)
+  const widthScale = Math.min(1, available / width)
+  const scale = typeof view === 'number' ? view : view === 'page' && available && availableHeight
+    ? fitCanvas([{ x: 0, y: 0, width, height: contentHeight }], { width: available, height: availableHeight }, 0).scale : widthScale
+  const setFit = (next: 'width' | 'page' | 1) => {
+    setView(next)
+    frame.current?.closest('.vw-gallery-draft-scroll')?.scrollTo(0, 0)
+  }
+  const zoom = (factor: number) => setView(zoomAround({ x: 0, y: 0, scale }, { x: 0, y: 0 }, scale * factor).scale)
   const limited = limitedWidth > 0 && Math.abs(limitedWidth - available) < 12
   useEffect(() => {
     const root = stage.current
@@ -236,11 +253,24 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const status = limited ? 'outline' : !checked ? 'checking' : repair === 2 ? 'fallback' : columns ? 'reflowed' : 'checked'
   const label = [page.name, ...page.blocks.map(block => block.title || registry.get(block.componentId)?.name[lang] || block.componentId)].join(' · ')
   return <div ref={frame} className="vw-gallery-live-preview" data-expanded="true" data-draft="true"
-    data-preview-state={scale > 0 ? 'ready' : 'loading'} data-preview-review={status} data-preview-repair={repair}>
+    data-preview-state={available > 0 ? 'ready' : 'loading'} data-preview-review={status} data-preview-repair={repair}>
+    <div ref={toolbar} className="vw-gallery-draft-toolbar" role="toolbar" aria-label={t('draft.viewTools')}>
+      <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale <= .16}
+        aria-label={t('draft.zoomOut')} title={t('draft.zoomOut')} onClick={() => zoom(0.8)}>−</button>
+      <output aria-label={t('draft.zoomLevel')}>{scale > 0 ? `${Math.round(scale * 100)}%` : '—'}</output>
+      <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale >= 3}
+        aria-label={t('draft.zoomIn')} title={t('draft.zoomIn')} onClick={() => zoom(1.25)}>+</button>
+      <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'width'}
+        onClick={() => setFit('width')}>{t('draft.fitWidth')}</button>
+      <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'page'}
+        onClick={() => setFit('page')}>{t('draft.fitPage')}</button>
+      <button className="vw-gallery-button" type="button" disabled={limited} aria-label={t('draft.resetZoom')}
+        title={t('draft.resetZoom')} onClick={() => setFit(1)}>100%</button>
+    </div>
     {checked && status !== 'checked' && <p className="vw-gallery-draft-review-status" role="status">
       {t(limited ? 'draft.reviewFailed' : repair === 2 ? 'draft.compactLayout' : 'draft.readableLayout')}
     </p>}
-    {limited ? <DraftOutline page={presentation.sourcePage ?? page} lang={lang} /> : scale > 0 && <div className="vw-gallery-preview-viewport" style={{ width: width * scale, height: Math.max(height, stageHeight) * scale }}
+    {limited ? <DraftOutline page={presentation.sourcePage ?? page} lang={lang} /> : available > 0 && <div className="vw-gallery-preview-viewport" style={{ width: width * scale, height: contentHeight * scale }}
       role="img" aria-label={label}>
       <div ref={stage} className="vw-gallery-preview-stage" style={{ width, transform: `scale(${scale})` }}>
         <WorkbenchPage doc={doc} page={pageForPreview} lang={lang} />

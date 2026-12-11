@@ -769,6 +769,13 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       await preview.locator('[data-map="province"]:not([data-level="0"])').first().waitFor({ timeout: resultTimeout })
       assert.equal(await preview.getByRole('button', { name: /保存.*草稿|保存新版本/u }).count(), 0)
       await preview.getByRole('button', { name: '进入画布编辑', exact: true }).waitFor({ timeout: resultTimeout })
+      const toolbar = preview.getByRole('toolbar', { name: '草稿视图' })
+      await toolbar.getByRole('button', { name: '适应整页' }).click()
+      await toolbar.getByRole('button', { name: '适应整页', pressed: true }).waitFor()
+      await toolbar.getByRole('button', { name: '恢复原始大小' }).click()
+      assert.equal(await toolbar.getByLabel('草稿缩放比例').textContent(), '100%')
+      await toolbar.getByRole('button', { name: '适应宽度' }).click()
+      assert.equal(await preview.getAttribute('data-draft-revision'), result.receipt.revisionId)
     })
     await observe('travel-count-example', await openNew(), '做一个出差次数统计，按事由展示', async result => {
       const table = result.doc.pages[0].blocks.find(card => card.componentId === 'ui.table')
@@ -793,6 +800,10 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
         }, interpreted.receipt.revisionId)
       }
     }
+    await openNew()
+    await enter('生成一个系统架构图')
+    await pane.getByText(/系统架构、部署拓扑和 UML 等开发图请使用独立的技术制图工具/u).first().waitFor({ timeout: resultTimeout })
+    assert.equal(await preview.count(), 0)
     assert.deepEqual(failures, [])
     return
   }

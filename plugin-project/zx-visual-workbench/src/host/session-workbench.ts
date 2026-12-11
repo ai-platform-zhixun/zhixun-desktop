@@ -7,6 +7,7 @@ import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
 import { distinctValues } from '../shared/transforms'
 import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
+import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 import { StoreError } from './projects'
 import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
@@ -832,6 +833,13 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
 
 export async function executeVisualWorkbench(store: SessionArtifactStore, input: Record<string, unknown>, owner: SessionInput, employeeTemplate?: WorkbenchDoc, definitions?: CatalogComponent[]) {
   if (owner.sessionId.trim() === '') throw new StoreError('session-required', '请在智询会话中运行此工具。')
+  const requested = [input.charts, input.addBlocks, input.replaceBlocks, input.edits, owner.creationComponents]
+    .flatMap(items => Array.isArray(items) ? items : [])
+  if ([owner.draftRequirements, input.title, input.purpose].some(text => typeof text === 'string' && isDevelopmentDiagramRequest(text))
+    || requested.some(item => isRecord(item) && typeof (item.componentId ?? item.id) === 'string'
+      && !allowsWorkbenchComponent(String(item.componentId ?? item.id)))) {
+    throw new StoreError('outside-scope', DEVELOPMENT_DIAGRAM_MESSAGE)
+  }
   const kind = input.kind
   if (owner.galleryDraft && (kind !== 'draft'
     || ['source', 'templateId', 'fields', 'employeeId', 'employeeFields', 'employeeTables', 'links'].some(key => input[key] !== undefined)

@@ -21,27 +21,27 @@ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 |
   const primaryChart = page.blocks.findIndex(block => registry.get(block.componentId)?.kind === 'chart')
   let y = 0
   let rowHeight = 0
-  let filled = false
+  let nextX = 0
   const blocks = page.blocks.map((block, index) => {
     const kind = registry.get(block.componentId)?.kind
     const limits = componentSizeLimits(block.componentId, block.props)
     const narrow = columns === 2 && half >= limits.minWidth &&
       (limits.maxHeight < 250 || index !== primaryChart && block.w <= 6 && kind === 'chart')
-    if (!narrow && filled) {
+    if (!narrow && nextX > 0) {
       y += rowHeight + GAP
       rowHeight = 0
-      filled = false
+      nextX = 0
     }
     const cardHeight = Math.min(limits.maxHeight, Math.max(limits.minHeight + (columns === 1 ? 45 : 0),
       Math.min(rects[index].height, 560), requiredHeights.get(index) ?? 0))
-    const placed = { ...block, x: filled ? half + GAP : 0, y, width: Math.min(narrow ? half : available, limits.maxWidth), height: cardHeight }
+    const placed = { ...block, x: nextX, y, width: Math.min(narrow ? half : available, limits.maxWidth), height: cardHeight }
     rowHeight = Math.max(rowHeight, cardHeight)
-    if (!narrow || filled) {
+    if (!narrow || nextX > 0) {
       y += rowHeight + GAP
       rowHeight = 0
-      filled = false
+      nextX = 0
     } else {
-      filled = true
+      nextX = placed.width + GAP
     }
     return placed
   })
