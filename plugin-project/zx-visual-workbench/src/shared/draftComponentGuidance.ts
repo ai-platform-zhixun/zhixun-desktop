@@ -230,7 +230,7 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
           : percent ? ['分组总量必须为正；等长柱无法表达总量差异。', 'Group totals must be positive; equal-length bars show mix only.']
             : ['按同一口径分项并控制系列数量。', 'Use comparable, consistently defined categories and limit the number of series.'],
         { purposes: percent ? ['composition', 'comparison'] : ['comparison', 'composition'],
-          geometry: { ...size, minColumns: 6, minRows: 9, legendRows: 1 } })
+          geometry: { ...size, minColumns: 6, minRows: 9, preferredRows: Math.max(size.preferredRows, 9), legendRows: 1 } })
       }
       default: return horizontal ? variant(base, ['按长岗位名称显示积压排名', 'Backlog ranking with long role names'],
         ['左侧留足类别名空间，类别过多时用表格扩展。', 'Reserve left-side label space and use a table for additional rows.'],

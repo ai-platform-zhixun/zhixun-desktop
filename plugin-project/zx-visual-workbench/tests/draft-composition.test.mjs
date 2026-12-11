@@ -62,6 +62,10 @@ test('the registered component and gallery variant sets have readable selection 
       assert.notEqual(component.id, id)
     }
     assert.ok(guide.roles.length > 0 && guide.geometry.minColumns <= 12, component.id)
+    for (const { geometry } of [guide, ...draftComponentVariants(component.id).map(variant => variant.guidance)]) {
+      assert.ok(geometry.minColumns <= geometry.preferredColumns && geometry.preferredColumns <= geometry.maxColumns, component.id)
+      assert.ok(geometry.minRows <= geometry.preferredRows && geometry.preferredRows <= geometry.maxRows, component.id)
+    }
   }
   for (const entry of filterGalleryComponents('charts', 'purpose', '图').flatMap(group => group.components)) {
     const guide = getDraftComponentGuidance(entry.id, entry.values)
