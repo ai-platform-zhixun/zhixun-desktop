@@ -734,6 +734,24 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await history.getByRole('button', { name: '历史会话 24', exact: true }).click()
     await history.locator('[data-gallery-session-id="older-23"][aria-pressed="true"]').waitFor()
     assert.equal(activeSessionId, 'older-23')
+    const activity = Date.UTC(2026, 11, 11, 8, 42)
+    sessions.push(
+      { id: 'same-name-a', name: '出差统计', updatedAt: activity },
+      { id: 'same-name-b', name: '出差统计', updatedAt: activity + 30000 },
+      { id: 'same-name-c', name: '出差统计', updatedAt: activity + 60000 },
+    )
+    await sync()
+    const sameName = history.getByRole('button', { name: /^出差统计 · /u })
+    await sameName.first().waitFor({ timeout: 5000 })
+    const names = await sameName.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
+    assert.equal(names.length, 3)
+    assert.equal(new Set(names).size, 3)
+    assert.match(names[0], /会话 1/u)
+    assert.match(names[1], /会话 2/u)
+    assert.doesNotMatch(names[2], /会话 \d/u)
+    await history.getByRole('button', { name: names[1], exact: true }).click()
+    await history.locator('[data-gallery-session-id="same-name-b"][aria-pressed="true"]').waitFor()
+    assert.equal(activeSessionId, 'same-name-b')
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

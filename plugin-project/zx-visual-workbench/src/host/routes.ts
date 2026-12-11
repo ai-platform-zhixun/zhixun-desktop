@@ -191,16 +191,16 @@ handle('session-artifact-get', async (deps, body) => {
   return { ok: true, ...result, ...(binding === undefined ? { gallerySession } : { projectId: binding.projectId }) }
 })
 
-handle('session-artifact-save', (deps, body) => ({
+handle('session-artifact-save', async (deps, body, signal) => ({
   ok: true,
-  ...sessionStore(deps).save(requiredText(body['sessionId'], 'sessionId'), requiredText(body['artifactId'], 'artifactId'), optionalRevision(body), readDocument(body['doc'])),
+  ...await sessionStore(deps).save(requiredText(body['sessionId'], 'sessionId'), requiredText(body['artifactId'], 'artifactId'), optionalRevision(body), readDocument(body['doc']), signal),
 }))
 
-handle('session-artifact-fork', (deps, body) => {
+handle('session-artifact-fork', async (deps, body, signal) => {
   const store = sessionStore(deps)
   const sessionId = requiredText(body['sessionId'], 'sessionId')
   store.get(sessionId, requiredText(body['artifactId'], 'artifactId'), requiredText(body['revisionId'], 'revisionId'))
-  return { ok: true, ...store.create(sessionId, readDocument(body['doc'])) }
+  return { ok: true, ...await store.create(sessionId, readDocument(body['doc']), signal) }
 })
 
 handle('session-artifacts-list', (deps, body) => ({

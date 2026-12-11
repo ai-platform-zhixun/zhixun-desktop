@@ -35,7 +35,7 @@ interface ConnectionFace {
 
 export { Config }
 
-export function apply(ctx: Context, config: PluginConfig): void {
+export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   const storage = storageRootOf(config.storageDir)
   const limits = {
     maxRevisions: config.maxRevisions,
@@ -43,6 +43,7 @@ export function apply(ctx: Context, config: PluginConfig): void {
   }
   const store = new ProjectStore(storage, limits)
   const sessions = new SessionArtifactStore(storage, limits)
+  await sessions.initialize()
   const projectConversations = new ProjectConversationStore(storage, store, nativeProjectConversations(ctx))
   const galleryWorkspace = new GalleryWorkspaceStore(storage, nativeGalleryConversations(ctx))
   let catalogIds: Promise<ReadonlySet<string>> | undefined
@@ -54,7 +55,6 @@ export function apply(ctx: Context, config: PluginConfig): void {
   registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions,
     choices: (request, page) => draftTargetChoices(request, page, draftCatalog),
     run: (input, owner) => executeVisualWorkbench(sessions, input, owner) })
-  ctx.effect(() => () => sessions.close(), 'zx-visual-workbench session store')
   const templates = (): WorkbenchDoc[] => bundledTemplates()
   ctx.inject(['skills'], (c) => {
     registerBundledSkills(c)

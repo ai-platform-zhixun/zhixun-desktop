@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { connect, createServer as createTcpServer } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
@@ -871,21 +870,23 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     assert.ok(before.doc.pages[0].blocks.length > 1)
     const prompt = '我只要一个柱图'
     const completion = pane.getByText('草稿修改已保存，可以在左侧审阅。', { exact: true })
-    const failure = pane.getByRole('alert').filter({ hasText: /database is locked/iu })
-    const db = new DatabaseSync(join(acceptanceProfile, 'local-data/profile/zx-visual-workbench/session-workbench.sqlite'))
+    const failure = pane.getByRole('alert').filter({ hasText: '数图存档暂时繁忙，请稍后重试。' })
+    const key = value => createHash('sha256').update(value).digest('hex')
+    const storage = join(acceptanceProfile, 'local-data/profile/zx-visual-workbench')
+    const index = join(storage, 'session-artifacts-v1', key(sessionId), key(before.receipt.artifactId), 'index.json')
+    const currentRevision = async () => JSON.parse(await readFile(index, 'utf8')).head
+    await assert.rejects(readFile(join(storage, 'session-workbench.sqlite')), { code: 'ENOENT' })
+    assert.equal(await currentRevision(), before.receipt.revisionId)
+    await writeFile(index + '.lock', String(process.pid) + '\n', { flag: 'wx' })
     try {
-      const head = db.prepare('SELECT head FROM artifacts WHERE session_id = ? AND artifact_id = ?')
-      const currentRevision = () => head.get(sessionId, before.receipt.artifactId)?.head
-      assert.equal(currentRevision(), before.receipt.revisionId)
-      db.exec('BEGIN IMMEDIATE')
       await enter(prompt)
       assert.equal(await completion.count(), 0)
       await failure.waitFor({ timeout: resultTimeout })
       assert.equal(await completion.count(), 0)
       assert.equal(await preview.getAttribute('data-draft-revision'), before.receipt.revisionId)
-      assert.equal(currentRevision(), before.receipt.revisionId)
+      assert.equal(await currentRevision(), before.receipt.revisionId)
     } finally {
-      db.close()
+      await rm(index + '.lock')
     }
     await page.reload()
     await openWorkbenchPanel(page)

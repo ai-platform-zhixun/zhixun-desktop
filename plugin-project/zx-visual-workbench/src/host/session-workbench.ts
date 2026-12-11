@@ -521,7 +521,7 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
   const blocks = page.blocks.map(block => ({ ...block, ...(needsFreeform ? rects.get(block.id) : undefined), ...revisions.get(block.id) }))
   const updated = { ...page, ...(needsFreeform ? { positioning: 'freeform' as const } : {}), blocks }
   owner.signal.throwIfAborted()
-  return store.propose(owner.sessionId, artifactId, revisionId, { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) })
+  return store.propose(owner.sessionId, artifactId, revisionId, { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) }, owner.signal)
 }
 
 function applyDraftBlockUpdates(page: WorkbenchDoc['pages'][number], updates: unknown, registry: readonly CatalogComponent[],
@@ -873,7 +873,8 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
       store.get(owner.sessionId, artifactId).receipt.revisionId !== revisionId
-    return artifactId === undefined || historical ? store.create(owner.sessionId, doc) : store.save(owner.sessionId, artifactId, revisionId, doc)
+    return artifactId === undefined || historical
+      ? store.create(owner.sessionId, doc, owner.signal) : store.save(owner.sessionId, artifactId, revisionId, doc, owner.signal)
   }
   if (owner.galleryDraft && base && activePage && artifactId && revisionId && owner.draftRequirements) {
     if (prohibitsDraftEdit(owner.draftRequirements)) throw new StoreError('bad-request', '本轮要求保留当前设置。')

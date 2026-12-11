@@ -101,6 +101,35 @@ function proposeDraft(text: string, lang: Lang): string {
     : `Follow my requirements first. For the remaining decisions, consider the ${plan.name.en} layout with ${parts}. Give the primary content the most space and use the other sections for context.`
 }
 
+function historyDetails(chats: WorkspaceHistory['rows'], nameOf: (chat: WorkspaceHistory['rows'][number]) => string, lang: Lang): Map<string, string> {
+  const groups = new Map<string, WorkspaceHistory['rows'][number][]>()
+  for (const chat of chats) {
+    const name = nameOf(chat).trim().normalize('NFKC').toLowerCase()
+    const group = groups.get(name)
+    if (group) group.push(chat)
+    else groups.set(name, [chat])
+  }
+  const details = new Map<string, string>()
+  const date = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en', { dateStyle: 'short', timeStyle: 'short' })
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const byTime = new Map<string, string[]>()
+    for (const { id, updatedAt } of group) {
+      const time = updatedAt > 0 && Number.isFinite(new Date(updatedAt).getTime()) ? date.format(updatedAt) : ''
+      const ids = byTime.get(time)
+      if (ids) ids.push(id)
+      else byTime.set(time, [id])
+    }
+    for (const [time, ids] of byTime) {
+      ids.sort().forEach((id, position) => {
+        const label = `${COPY[lang].chat} ${position + 1}`
+        details.set(id, time ? ids.length > 1 ? `${time} · ${label}` : time : label)
+      })
+    }
+  }
+  return details
+}
+
 function subscribeTheme(notify: () => void): () => void {
   const observer = new MutationObserver(notify)
   observer.observe(document.body, { attributes: true, attributeFilter: [THEME_ATTRIBUTE] })
@@ -275,6 +304,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
 
   const chatName = (chat: { title: string; blank: boolean }) => chat.blank ? copy.blank : chat.title || copy.untitled
   const chats = nativeHistory?.rows ?? []
+  const chatDetails = historyOpen ? historyDetails(chats, chatName, lang) : undefined
   const activeChat = nativeHistory?.active
   const visibleChat = chatOpen ? activeChat : undefined
   const draftTargetPending = visibleChat ? blockedDraftTargets?.has(visibleChat.id) ?? false : false
@@ -605,17 +635,25 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </button></h2>
           <div id={historyList} className="vw-gallery-history-list" hidden={!historyOpen}>
             {nativeHistory?.ready && chats.length === 0 && <p>{copy.noChats}</p>}
-            {chats.map(chat => (
+            {chats.map(chat => {
+              const name = chatName(chat)
+              const details = chatDetails?.get(chat.id)
+              const label = details ? `${name} · ${details}` : name
+              return (
               <button type="button" key={chat.id} className="vw-gallery-side-button" aria-pressed={chat.id === activeChat?.id}
-                aria-label={chatName(chat)} data-gallery-session-id={chat.id} disabled={blocked || chat.archived}
+                aria-label={label} title={label} data-gallery-session-id={chat.id} disabled={blocked || chat.archived}
                 onClick={() => {
                   setError('')
                   showChat(chat.id)
                 }}>
-                <span className="vw-gallery-chat-name" title={chatName(chat)}>{chatName(chat)}</span>
+                <span className="vw-gallery-chat-label">
+                  <span className="vw-gallery-chat-name">{name}</span>
+                  {details && <span className="vw-gallery-chat-details">{details}</span>}
+                </span>
                 {chat.id === activeChat?.id && <span>{copy.current}</span>}
               </button>
-            ))}
+              )
+            })}
           </div>
         </section>
       </aside>

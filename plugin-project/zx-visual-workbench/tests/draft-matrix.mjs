@@ -535,7 +535,6 @@ try {
   }
 } finally {
   try {
-    artifacts?.close()
     await ctx?.fiber.dispose()
   } finally {
     const directory = await realpath(temp)

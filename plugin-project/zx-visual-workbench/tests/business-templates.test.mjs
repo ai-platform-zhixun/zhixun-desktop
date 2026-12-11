@@ -126,7 +126,6 @@ async function harness(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'visual-workbench-business-'))
   let store
   t.after(async () => {
-    store?.close()
     await rm(temporary, { recursive: true, force: true })
   })
   const output = join(temporary, 'host.mjs')

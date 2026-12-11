@@ -96,7 +96,6 @@ test('the live registry drives conversation replacements, saved scope, and draft
   const directory = await mkdtemp(join(tmpdir(), 'zx-draft-switches-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 5 })
   t.after(async () => {
-    artifacts.close()
     await rm(directory, { recursive: true, force: true })
   })
   const catalog = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
@@ -139,7 +138,7 @@ test('the live registry drives conversation replacements, saved scope, and draft
         const request = `把「${target.title}」${verb}${name}`
         const intent = evaluateDraftTurn([], request, true)
         assert.ok(intent.local && intent.force && !intent.newArtifact && !intent.question, 'Expected a local edit without another question')
-        const base = artifacts.create(owner.sessionId, draft)
+        const base = await artifacts.create(owner.sessionId, draft)
         const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
         const saved = await run(input, intent.latestRequirement)
         const [changed, unchanged] = saved.doc.pages[1].blocks
@@ -192,7 +191,7 @@ test('the live registry drives conversation replacements, saved scope, and draft
       }
     }
   }
-  const base = artifacts.create(owner.sessionId, draft)
+  const base = await artifacts.create(owner.sessionId, draft)
   const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
   const chartDirections = new Set(['横向', '纵向'])
   const ambiguousNames = [...variantsByName].filter(([name, count]) => count > 1 && !chartDirections.has(name)).map(([name]) => name)
@@ -262,7 +261,7 @@ test('draft row fill respects the limits of compact components', () => {
 test('a travel brief gives selected charts business titles and one consistent example', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-travel-draft-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
-  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const components = ['chart.parallel', 'chart.sunburst', 'chart.pie', 'ui.table', 'ui.metric-card']
   const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '出差统计' }, {
     sessionId: 'travel', attachments: [], galleryDraft: true, draftRequirements: '我要做一个出差统计，用这几个插件',
@@ -300,7 +299,7 @@ test('a travel brief gives selected charts business titles and one consistent ex
 test('a model can supply one business example for multiple charts without creating business data', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-shared-draft-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
-  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const owner = { sessionId: 'specimen', attachments: [], galleryDraft: true, draftRequirements: '把样本检测耗时画出来并提供明细', signal: t.signal }
   const rows = [{ 样本批次: '试验批 A', 耗时分钟: 32 }, { 样本批次: '试验批 B', 耗时分钟: 48 }]
   const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
@@ -323,7 +322,7 @@ test('a model can supply one business example for multiple charts without creati
 test('a goal-specific draft without a valid example does not show unrelated placeholder rows', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-missing-draft-example-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
-  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
     draftExamples: [{ id: 'lab', rows: [{ 批次: '试验批 A', 耗时: '无效' }] }],
     charts: [{ componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '批次', value: '耗时' } } }],
@@ -338,7 +337,7 @@ test('a goal-specific draft without a valid example does not show unrelated plac
 test('a department rate comparison keeps its example and warning after a compatible chart change', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-attrition-draft-example-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
-  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const owner = { sessionId: 'department-rates', attachments: [], galleryDraft: true, draftSubject: '员工离职看板',
     draftRequirements: '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。', signal: t.signal }
   const { doc, receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '员工离职分析',

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
 const repository = resolve(import.meta.dirname, '../../..')
@@ -23,6 +25,63 @@ const details = {
   fields: ['label', 'detail'].map(key => ({ key, role: key, required: true })),
   events: [{ type: 'click', payload: '{ label, detail }' }],
 }
+
+test('JSON draft writes reject competing revisions and retry a busy save without changing the current version', async t => {
+  const { store, storageRoot } = await harness(t)
+  const { doc, receipt } = await makeChart(store)
+  const key = value => createHash('sha256').update(value).digest('hex')
+  const index = join(storageRoot, 'session-artifacts-v1', key(receipt.sessionId), key(receipt.artifactId), 'index.json')
+  await assert.rejects(readFile(join(storageRoot, 'session-workbench.sqlite')), { code: 'ENOENT' })
+  const changed = { ...doc, name: 'Revised chart' }
+  const save = () => store.storage.save(receipt.sessionId, receipt.artifactId, receipt.revisionId, changed)
+  await writeFile(index + '.lock', String(process.pid) + '\n', { flag: 'wx' })
+  try {
+    await assert.rejects(save, error => error.code === 'storage-busy' && /暂时繁忙/u.test(error.message))
+    assert.equal(store.storage.get(receipt.sessionId, receipt.artifactId).receipt.revisionId, receipt.revisionId)
+  } finally {
+    await rm(index + '.lock')
+  }
+  const competing = await Promise.allSettled([save(), save()])
+  assert.equal(competing.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(competing.find(result => result.status === 'rejected').reason.code, 'revision-conflict')
+  const visible = store.storage.get(receipt.sessionId, receipt.artifactId)
+  const saved = JSON.parse(await readFile(index, 'utf8'))
+  assert.equal(saved.head, visible.receipt.revisionId)
+  assert.equal(Object.keys(saved.revisions).length, 2)
+  assert.deepEqual(store.storage.get(receipt.sessionId, receipt.artifactId, receipt.revisionId).doc, doc)
+})
+
+test('old SQLite drafts and proposals migrate to JSON with their exact IDs and current version', async t => {
+  const { store, createStore, storageRoot } = await harness(t)
+  const { doc } = await makeChart(store)
+  const file = join(storageRoot, 'session-workbench.sqlite')
+  const legacy = new DatabaseSync(file)
+  const time = '2026-12-11T07:00:00.000Z'
+  try {
+    legacy.exec('CREATE TABLE artifacts (artifact_id TEXT, session_id TEXT, head TEXT); CREATE TABLE revisions (revision_id TEXT, artifact_id TEXT, title TEXT, updated_at TEXT, doc TEXT)')
+    legacy.prepare('INSERT INTO artifacts VALUES (?, ?, ?)').run('old-work', 'old-session', 'published')
+    const insert = legacy.prepare('INSERT INTO revisions VALUES (?, ?, ?, ?, ?)')
+    for (const revision of ['older', 'published', 'proposal']) {
+      insert.run(revision, 'old-work', revision, time, JSON.stringify({ ...doc, id: 'old-work', name: revision, updatedAt: time }))
+    }
+  } finally { legacy.close() }
+  const before = await readFile(file)
+  const migrated = createStore()
+  await migrated.initialize()
+  assert.deepEqual(await readFile(file), before)
+  assert.equal(migrated.list('old-session')[0].revisionId, 'published')
+  assert.equal(migrated.get('old-session', 'old-work', 'older').doc.name, 'older')
+  assert.equal(migrated.get('old-session', 'old-work', 'proposal').doc.name, 'proposal')
+  const lockedLegacy = new DatabaseSync(file)
+  try {
+    lockedLegacy.exec('BEGIN EXCLUSIVE')
+    const reopened = createStore()
+    await reopened.initialize()
+    const original = reopened.get('old-session', 'old-work')
+    const next = await reopened.save('old-session', 'old-work', original.receipt.revisionId, { ...original.doc, name: 'After migration' })
+    assert.equal(reopened.list('old-session')[0].revisionId, next.receipt.revisionId)
+  } finally { lockedLegacy.close() }
+})
 
 test('a data-free AI plan creates editable placeholders and reuses the selected component', async t => {
   const { store, execute } = await harness(t)
@@ -193,7 +252,7 @@ test('我只要一个柱图 and the full chart name retain the existing bar on t
   const otherPage = doc.pages[0]
   const link = { id: 'removed-link', source: removed.id, target: originalBar.id, event: 'selection', action: { type: 'filter', field: 'team' } }
   for (const draftRequirements of ['我只要一个柱图', '我只想要一个柱状图，其他都不要']) {
-    const base = store.storage.create(owner.sessionId, { ...doc, pages: [otherPage, page], interactions: [link] })
+    const base = await store.storage.create(owner.sessionId, { ...doc, pages: [otherPage, page], interactions: [link] })
     const input = { kind: 'draft', artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
     const request = { ...owner, draftRequirements, creationComponents: [{ id: details.id }] }
     const revised = await execute(store, input, request)
@@ -353,7 +412,7 @@ test('canvas edit proposals preserve the original version and enforce the select
     { ...owner, canvas }), error => error.code === 'bad-request')
   await assert.rejects(execute(store, { ...input, revisionId: 'other-revision' },
     { ...owner, canvas }), error => error.code === 'conflict')
-  store.storage.save(owner.sessionId, receipt.artifactId, receipt.revisionId, proposed.doc)
+  await store.storage.save(owner.sessionId, receipt.artifactId, receipt.revisionId, proposed.doc)
   await assert.rejects(execute(store, input, { ...owner, canvas }), error => error.code === 'revision-conflict')
 })
 
@@ -581,11 +640,7 @@ async function makeChart(store) {
 
 async function harness(t, definitions = [donut, details]) {
   const temporary = await mkdtemp(join(tmpdir(), 'visual-workbench-test-'))
-  let close
-  t.after(async () => {
-    close?.()
-    await rm(temporary, { recursive: true, force: true })
-  })
+  t.after(async () => { await rm(temporary, { recursive: true, force: true }) })
   const root = resolve(import.meta.dirname, '..')
   const bundle = join(temporary, 'host.mjs')
   const assets = join(temporary, 'assets')
@@ -611,11 +666,12 @@ async function harness(t, definitions = [donut, details]) {
   const storage = storageRootOf(join(temporary, 'storage'))
   const limits = { maxDocumentBytes: 128 * 1024, maxRevisions: 10 }
   const sessions = new SessionArtifactStore(storage, limits)
-  close = () => sessions.close()
   const routes = new Map()
   assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
   const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, definitions)
   return {
+    storageRoot: storage.root,
+    createStore: () => new SessionArtifactStore(storage, limits),
     store: { storage: sessions, execute },
     execute: (store, ...args) => execute(store.storage, ...args),
     register: registerVisualWorkbenchTools,
