@@ -343,9 +343,10 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     ? correctedReplacement(rawRequirement, previousEdit) : rawRequirement
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
-  const initialRequest = thread.findIndex(line => line.role === 'user' &&
+  const initialRequest = thread.findIndex(line => line.role === 'user' && !isDevelopmentDiagramRequest(draftConstraintText(line.text)) &&
     (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text) || creationBrief(line.text, hasSelection)))
-  const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user').map(line => contentOf(line.text)).filter(Boolean)
+  const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user')
+    .map(line => contentOf(line.text)).filter(text => text && !isDevelopmentDiagramRequest(draftConstraintText(text)))
   const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest).filter(line => line.role === 'assistant' && ASKING.test(line.text)).length
   const remainingQuestions = Math.max(0, MAX_QUESTIONS - questions)
   const confirming = questions > 0 && (REVISE.test(current) || SUBJECT.test(current) || ANSWER.test(current)

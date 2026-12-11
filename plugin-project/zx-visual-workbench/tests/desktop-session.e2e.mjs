@@ -800,10 +800,14 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
         }, interpreted.receipt.revisionId)
       }
     }
-    await openNew()
+    const scopeSession = await openNew()
     await enter('生成一个系统架构图')
     await pane.getByText(/系统架构、部署拓扑和 UML 等开发图请使用独立的技术制图工具/u).first().waitFor({ timeout: resultTimeout })
     assert.equal(await preview.count(), 0)
+    await observe('business-after-development-diagram', scopeSession, '做一个出差次数统计，按事由展示', result => {
+      assert.match(result.doc.name, /出差/u)
+      assert.ok(result.doc.pages[0].blocks.some(card => card.componentId === 'ui.table'))
+    })
     assert.deepEqual(failures, [])
     return
   }

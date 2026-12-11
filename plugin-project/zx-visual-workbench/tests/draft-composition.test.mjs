@@ -84,6 +84,15 @@ test('technical diagrams stay outside the workbench while business structures an
     '不要生成系统架构图，做差旅费用看板']) {
     assert.equal(evaluateDraftTurn([], prompt, false).developmentDiagram, undefined, prompt)
   }
+  const followUp = evaluateDraftTurn([
+    { role: 'user', text: '展示各部门的业务数据' },
+    { role: 'user', text: '生成一个系统架构图' },
+    { role: 'assistant', text: '系统架构图请使用独立的技术制图工具。' },
+  ], '做差旅费用看板', false)
+  assert.equal(followUp.draft, true)
+  assert.doesNotMatch(followUp.constraints, /系统架构图/u)
+  await executeVisualWorkbench(artifacts, { kind: 'draft', title: '差旅费用统计', charts: [{ componentId: 'chart.bar' }] },
+    { ...owner, draftRequirements: followUp.constraints }, undefined, registry.all())
   assert.equal(inferDraftPlanId('展示组织架构'), 'hierarchy')
 })
 

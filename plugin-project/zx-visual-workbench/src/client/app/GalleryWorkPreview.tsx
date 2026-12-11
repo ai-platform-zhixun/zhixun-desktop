@@ -173,7 +173,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const page = doc.pages[pageIndex]
   const frame = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const toolbar = useRef<HTMLDivElement>(null)
+  const viewportHeader = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(0)
   const [availableHeight, setAvailableHeight] = useState(0)
   const [view, setView] = useState<'width' | 'page' | number>('width')
@@ -191,11 +191,11 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
       if (!pane) return
       const start = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
       const padding = Number.parseFloat(getComputedStyle(pane).paddingBottom) || 0
-      setAvailableHeight(Math.max(1, pane.clientHeight - start - padding - (toolbar.current?.offsetHeight ?? 0) - 16))
+      setAvailableHeight(Math.max(1, pane.clientHeight - start - padding - (viewportHeader.current?.offsetHeight ?? 0)))
     })
     resize.observe(element)
     if (pane) resize.observe(pane)
-    if (toolbar.current) resize.observe(toolbar.current)
+    if (viewportHeader.current) resize.observe(viewportHeader.current)
     return () => resize.disconnect()
   }, [])
 
@@ -254,22 +254,24 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const label = [page.name, ...page.blocks.map(block => block.title || registry.get(block.componentId)?.name[lang] || block.componentId)].join(' · ')
   return <div ref={frame} className="vw-gallery-live-preview" data-expanded="true" data-draft="true"
     data-preview-state={available > 0 ? 'ready' : 'loading'} data-preview-review={status} data-preview-repair={repair}>
-    <div ref={toolbar} className="vw-gallery-draft-toolbar" role="toolbar" aria-label={t('draft.viewTools')}>
-      <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale <= .16}
-        aria-label={t('draft.zoomOut')} title={t('draft.zoomOut')} onClick={() => zoom(0.8)}>−</button>
-      <output aria-label={t('draft.zoomLevel')}>{scale > 0 ? `${Math.round(scale * 100)}%` : '—'}</output>
-      <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale >= 3}
-        aria-label={t('draft.zoomIn')} title={t('draft.zoomIn')} onClick={() => zoom(1.25)}>+</button>
-      <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'width'}
-        onClick={() => setFit('width')}>{t('draft.fitWidth')}</button>
-      <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'page'}
-        onClick={() => setFit('page')}>{t('draft.fitPage')}</button>
-      <button className="vw-gallery-button" type="button" disabled={limited} aria-label={t('draft.resetZoom')}
-        title={t('draft.resetZoom')} onClick={() => setFit(1)}>100%</button>
+    <div ref={viewportHeader} className="vw-gallery-draft-viewport-header">
+      <div className="vw-gallery-draft-toolbar" role="toolbar" aria-label={t('draft.viewTools')}>
+        <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale <= .16}
+          aria-label={t('draft.zoomOut')} title={t('draft.zoomOut')} onClick={() => zoom(0.8)}>−</button>
+        <output aria-label={t('draft.zoomLevel')}>{scale > 0 ? `${Math.round(scale * 100)}%` : '—'}</output>
+        <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale >= 3}
+          aria-label={t('draft.zoomIn')} title={t('draft.zoomIn')} onClick={() => zoom(1.25)}>+</button>
+        <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'width'}
+          onClick={() => setFit('width')}>{t('draft.fitWidth')}</button>
+        <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'page'}
+          onClick={() => setFit('page')}>{t('draft.fitPage')}</button>
+        <button className="vw-gallery-button" type="button" disabled={limited} aria-label={t('draft.resetZoom')}
+          title={t('draft.resetZoom')} onClick={() => setFit(1)}>100%</button>
+      </div>
+      {checked && status !== 'checked' && <p className="vw-gallery-draft-review-status" role="status">
+        {t(limited ? 'draft.reviewFailed' : repair === 2 ? 'draft.compactLayout' : 'draft.readableLayout')}
+      </p>}
     </div>
-    {checked && status !== 'checked' && <p className="vw-gallery-draft-review-status" role="status">
-      {t(limited ? 'draft.reviewFailed' : repair === 2 ? 'draft.compactLayout' : 'draft.readableLayout')}
-    </p>}
     {limited ? <DraftOutline page={presentation.sourcePage ?? page} lang={lang} /> : available > 0 && <div className="vw-gallery-preview-viewport" style={{ width: width * scale, height: contentHeight * scale }}
       role="img" aria-label={label}>
       <div ref={stage} className="vw-gallery-preview-stage" style={{ width, transform: `scale(${scale})` }}>
