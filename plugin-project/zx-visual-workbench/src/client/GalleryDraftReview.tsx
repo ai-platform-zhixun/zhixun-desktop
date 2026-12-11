@@ -14,6 +14,7 @@ export interface GalleryDraftReviewOptions {
   theme: 'light' | 'dark'
   onOpenCanvas: (open: WorkbenchOpen) => void
   onDraftTargetReady?: (sessionId: string, ready: boolean) => void
+  composerActions?: ReactElement
 }
 
 export const GalleryDraftContext = createContext<((receipt: WorkbenchReceipt, event?: ResultEvent) => void) | undefined>(undefined)
@@ -94,6 +95,7 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, child
         onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} />}
       <div className="vw-gallery-draft-chat">
         {children(ready)}
+        {options.composerActions}
         {receipt && <div className="vw-gallery-draft-guide">
           <p>{t(target?.artifactId === receipt.artifactId && target.revisionId === receipt.revisionId && !target.pending
             ? 'draft.boundGuide' : 'draft.guide')}</p>

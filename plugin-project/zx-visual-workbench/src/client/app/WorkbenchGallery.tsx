@@ -197,7 +197,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   blockedDraftTargets?: ReadonlySet<string>
   useWorkspaceHistory: (workspaceId: string) => WorkspaceHistory | undefined
   navigation?: GalleryNavigation
-  renderConversation?: (sessionId: string, theme: 'light' | 'dark') => ReactElement
+  renderConversation?: (sessionId: string, theme: 'light' | 'dark', composerActions: ReactElement) => ReactElement
 }): ReactElement {
   const copy = COPY[lang]
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => 'light' as const)
@@ -755,12 +755,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </div>}
           {creationChat && <p className="vw-gallery-start-chat-label">{copy.creationGuide}</p>}
           <div className="vw-gallery-chat-mount" ref={composerRegion}>
-            {renderConversation?.(visibleChat.id, theme) ?? <p className="vw-gallery-chat-state" role="alert">{copy.unavailable}</p>}
-          </div>
-          <div className="vw-gallery-composer-actions">
-            <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => refinePrompt(visibleChat.id)}>
-              {copy.refine}
-            </button>
+            {renderConversation?.(visibleChat.id, theme, <div className="vw-gallery-composer-actions">
+              <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => refinePrompt(visibleChat.id)}>
+                {copy.refine}
+              </button>
+            </div>) ?? <p className="vw-gallery-chat-state" role="alert">{copy.unavailable}</p>}
           </div>
         </aside>}
       </section>

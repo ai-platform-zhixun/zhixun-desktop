@@ -164,9 +164,9 @@ function apply(ctx: ClientCtx): void {
       useWorkspaceHistory: typeof props['useWorkspaceHistory'] === 'function'
         ? props['useWorkspaceHistory'] as Parameters<typeof WorkbenchGallery>[0]['useWorkspaceHistory'] : useAbsentWorkspaceHistory,
       ...(galleryNavigation === undefined ? {} : { navigation: galleryNavigation }),
-      ...(renderGalleryConversation ? { renderConversation: (sessionId: string, theme: 'light' | 'dark') =>
+      ...(renderGalleryConversation ? { renderConversation: (sessionId: string, theme: 'light' | 'dark', composerActions: ReactElement) =>
         renderGalleryConversation(sessionId, undefined, { theme, onOpenCanvas: openSessionArtifact,
-          onDraftTargetReady: handleDraftTargetReady }) } : {}),
+          onDraftTargetReady: handleDraftTargetReady, composerActions }) } : {}),
     })
     return h(App, {
       lang: langOf(), makeT, onReturnToSession: returnToSession, sessionContextKnown,

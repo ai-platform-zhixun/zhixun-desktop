@@ -203,7 +203,7 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
           assert.ok(turn < MAX_TURNS, '第 3 轮后仍需要用户回答')
           assert.ok([...watcher.revisions.keys()].every(revision => excluded.has(revision)), '追问未回答前不应保存新版本')
           consumed.add(result.key)
-          dispatch = () => answerQuestion(page, choice)
+          dispatch = () => answerQuestion(page, selected)
           continue
         }
         if (!result.saved && remainingRepairs.length && turn < MAX_TURNS) {

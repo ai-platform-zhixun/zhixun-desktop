@@ -59,7 +59,7 @@ const galleryReply = draftCases.clarify.questions[0]
 const questionPanel = page => page.locator('[data-question-key]').filter({ visible: true }).last()
 async function answerQuestion(page, name) {
   const panel = questionPanel(page)
-  await panel.getByRole('radio', { name }).click({ timeout: resultTimeout })
+  await panel.getByRole('radio', { name, exact: typeof name === 'string' }).click({ timeout: resultTimeout })
   await panel.locator('footer').getByRole('button').last().click({ timeout: resultTimeout })
 }
 const refinedSuggestion = '建议突出岗位积压排行和岗位明细。'
