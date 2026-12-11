@@ -10,6 +10,8 @@ import { assertDraftLayout, assertPendingSources, draftCases, draftEvidence, dra
 const realModel = process.argv.includes('--mimo')
 const attendanceOnly = process.argv.includes('--attendance')
 const replacementOnly = process.argv.includes('--replacement')
+const refinementOnly = process.argv.includes('--refinement')
+assert.ok(!refinementOnly || realModel, '--refinement requires --mimo')
 const forceReplacementModel = process.argv.includes('--model-replacement')
 const host = realModel ? 'mimo-host' : 'host'
 const root = resolve(import.meta.dirname, '..')
@@ -250,6 +252,7 @@ try {
   const run = async (scenario, check) => {
     if (attendanceOnly && scenario.id !== 'attendance-first-turn') return
     if (replacementOnly && scenario.id !== 'replace-current-card') return
+    if (refinementOnly && scenario.id !== 'ai-refine') return
     try {
       draftEvidence(host, scenario, { result: 'pass', ...(await check()) })
     } catch (error) {
@@ -286,21 +289,28 @@ try {
   if (ask) await run({ id: 'ai-refine', input: ['让负责人定位招聘卡在哪些岗位'],
     expected: '模型返回可编辑的构图建议，包含招聘岗位方向，不生成作品、不要求上传。' }, async () => {
     const state = await open('refine')
+    let providerFailure
     const services = {
       agents: { get: () => ({ model: { current: () => ({ provider: 'mimo-token-plan', model: 'mimo' }) } }) },
       llm: { async *stream(options) {
         const messages = [{ role: 'system', content: options.system }, ...options.messages.map(message => ({
           role: message.role, content: message.content.map(part => part.text).join('\n'),
         }))]
-        const result = await ask(messages, [], options.signal, options.maxTokens)
-        assert.ok(result.content)
+        const result = await ask(messages, [], options.signal, options.maxTokens).catch(error => {
+          providerFailure = error instanceof Error ? error.message : String(error)
+          throw error
+        })
+        assert.ok(result.content, 'MiMo returned no refinement text')
         yield { type: 'block-start', index: 0, blockType: 'text' }
         yield { type: 'text-delta', index: 0, text: result.content }
         yield { type: 'block-end', index: 0, block: { type: 'text', text: result.content } }
       } },
     }
     const suggestion = await refineGalleryBrief({ get: key => services[key] }, state.agent.id,
-      { text: '让负责人定位招聘卡在哪些岗位', componentIds: [], lang: 'zh' }, AbortSignal.timeout(30000))
+      { text: '让负责人定位招聘卡在哪些岗位', componentIds: [], lang: 'zh' }, AbortSignal.timeout(30000)).catch(error => {
+      if (providerFailure) throw new Error(`Refinement provider failed: ${providerFailure}`, { cause: error })
+      throw error
+    })
     assert.match(suggestion, /招聘|岗位/u)
     assert.doesNotMatch(suggestion, /上传|附件/u)
     assert.deepEqual(artifacts.list(state.agent.id), [])
