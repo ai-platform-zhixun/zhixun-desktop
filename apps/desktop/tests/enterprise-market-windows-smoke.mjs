@@ -298,6 +298,7 @@ async function verifyConfigurationConfirmation(instance) {
 
 async function installProbe(instance) {
   const page = instance.page
+  await page.getByRole('button', { name: 'test-finance', exact: true }).waitFor({ timeout: 45_000 })
   await openMarket(page)
   const section = page.locator('.dsh_market_section')
   await section.getByRole('tab', { name: /^(插件|Plugins)$/i }).click()
