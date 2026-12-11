@@ -357,6 +357,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const prepare = () => {
             const run = gallery.draftTurnFor(sessionId)
             if (!run?.intent.force || run.result) return
+            if (run.intent.needsUserChoice && !run.confirmedFocus) return
             const creationComponents = gallery.creationFor(sessionId)
             const creationTemplate = gallery.creationTemplateFor(sessionId)
             if (run.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId
@@ -395,6 +396,11 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           }
           const accept = (requirement: string) => {
             const resolved = evaluateDraftTurn(transcript, requirement, hasDraft, hasSelection)
+            if (intent.questionKind === 'user-options') {
+              const focus = gallery.draftTurnFor(sessionId)?.confirmedFocus
+              gallery.resumeDraftTurn(sessionId, turn, { ...resolved, confirmedFocus: focus, selectionPlan: undefined }, true)
+              return
+            }
             gallery.resumeDraftTurn(sessionId, turn, resolved, intent.questionKind === 'staff-scope' && !resolved.profilePlan)
             prepare()
           }

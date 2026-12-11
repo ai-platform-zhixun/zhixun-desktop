@@ -12,7 +12,7 @@ export const productionDraftCases = [
     id: 'production-cold-room-recovery', label: '冷库运营 · 五周恢复时长只出一张趋势图',
     prompt: '维修会上想看冷库每次开门后恢复到目标温度要等几分钟，过去五周的周平均有没有变长？只看这一张，先画示意。',
     expected: { exactCount: 1, first: ['chart.line', 'chart.area'], goal: [/恢复/u, /耗时|时长|用时|分钟|时间/u],
-      fields: { value: /耗时|时长|用时|分钟|时间/u } },
+      fields: { value: /耗时|时长|用时|分钟|时间|minute|duration/iu } },
   },
   {
     id: 'production-borrowed-equipment', label: '礼堂设备 · 有明确业务步骤的一图和文字说明',

@@ -22,6 +22,7 @@ const CONSULT = /(?:怎么选|如何(?:选|设计)|哪些.{0,10}(?:图表|方案
 const UNRELATED = /(?:天气|股价|股市|新闻|笑话|故事|翻译|代码|编程|诗歌|闲聊|weather|joke|\btranslate\b|\bnews\b|\bwrite (?:code|a story|a poem)\b)/iu
 const DIRECT = /(?:按(?:你的)?推荐.{0,10}(?:生成|出稿)|直接.{0,8}(?:生成|出稿)|不用.{0,8}(?:问|追问)|(?:create|generate)\b.{0,27}\b(?:draft|chart)\b.{0,8}\bnow\b|\brecommended layout\b|\bwithout (?:questions|asking)\b)/iu
 const RECOMMEND = /^(?:请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿[。！!]|Create a draft now using the details we have and your recommended layout\.)|^按(?:你(?:的)?)?推荐生成[。！!]?$/iu
+const USER_CHOICE_FIRST = /(?:先[^。！？!?\n]{0,100}(?:点选|让我选|我来选|让我选择|给(?:我)?[^。！？!?\n]{0,8}选项)|(?:让|由)我(?:自己)?选(?:一个|一项|了)?(?:之后|以后|再)|\blet me (?:pick|choose) (?:first|between)\b|\bask me to choose before\b)/iu
 const REVISE = /(?:改|调整|替换|增加|添加|加上|删除|删掉|移除|换成|背景|样式|布局|配色|浅色|深色|通栏|浅底|深底|light|dark|\b(?:edit|change|replace|add|remove|style|colors?)\b)/iu
 const ANSWER = /(?:第一[个种]|第二[个种]|第[一二]项|方案[一二]|默认|都可以|随意|你定|可以|好(?:的)?$|就这样|either|default|you decide|option [12]|^(?:yes|都要|全都要|全选|(?:both|all)(?: of them)?)[。！.!]?$)/iu
 const NEW_ARTIFACT = /(?:另(?:(?:外|行)?(?:做|建|生成|制作))|新建|再(?:做|来|建)一|单独做|\b(?:another|separate|new) (?:chart|dashboard|draft|canvas)\b)/iu
@@ -248,6 +249,7 @@ export interface DraftTurnIntent {
   local: boolean
   semantic?: true
   allowQuestion: boolean
+  needsUserChoice?: true
   confirmedFocus?: string
   selectionPlan?: DraftPlanId
   requestedPlanId?: DraftPlanId
@@ -263,7 +265,7 @@ export interface DraftTurnIntent {
   goal: DraftDesignGoal
   question?: string
   questionOptions?: readonly string[]
-  questionKind?: 'attrition-metric' | 'travel-focus' | 'staff-scope'
+  questionKind?: 'attrition-metric' | 'travel-focus' | 'staff-scope' | 'user-options'
   attritionMetric?: AttritionMetric
 }
 
@@ -444,7 +446,12 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     && (refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
     || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
     || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
-  const allowQuestion = remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
+  const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && USER_CHOICE_FIRST.test(current)
+  const allowQuestion = needsUserChoice || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
+  const list = needsUserChoice && current.match(/在\s*([「“『"][^。！？!?\n]{2,180}?)\s*(?:之间|里面|之中)/u)
+  const offeredOptions = list ? [...new Set(Array.from(list[1].matchAll(/[「“『"]([^」”』"]{1,64})[」”』"]/gu), match => match[1].trim()).filter(Boolean))] : []
+  const userQuestion = draft && offeredOptions.length >= 2 && offeredOptions.length <= 4
+    ? { question: '这次草稿按哪个选项继续？', questionOptions: offeredOptions } : undefined
   const metricQuestion = draft && comparesAttrition && !attritionMetric && allowQuestion
     ? /[\p{Script=Han}]/u.test(constraints)
       ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
@@ -464,7 +471,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       ? { question: '这页要展示一位员工的档案，还是按部门查看组织人员结构？', questionOptions: STAFF_SCOPE.zh }
       : { question: 'Is this a profile for one employee, or a breakdown of the workforce by department?', questionOptions: STAFF_SCOPE.en }
     : undefined
-  const decision = metricQuestion ?? staffQuestion ?? travelQuestion
+  const decision = userQuestion ?? metricQuestion ?? staffQuestion ?? travelQuestion
   const optionalGoal = designGoal(requirements)
   goal.focus ??= optionalGoal.focus
   goal.supporting ??= optionalGoal.supporting
@@ -484,15 +491,16 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(request) ? 'prompt' : prohibited && !UNRELATED.test(request) ? 'design' : 'chat'
-  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
+  const local = draft && !needsUserChoice && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
     || remainingQuestions === 0 || RECOMMEND.test(current) && (hasDraft || hasSelection || !goal.subject))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
-  const semantic = Boolean(request.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(request)
+  const semantic = Boolean(request.trim()) && !developmentDiagram && !local && (!draft || force || needsUserChoice && !userQuestion) && !textRequest(request)
     && !(hasDraft && prohibitsDraftEdit(request))
-  return { draft, force, mode, goal, allowQuestion, ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
-    ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
+  return { draft, force, mode, goal, allowQuestion, ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
+    ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
+    ...(userQuestion ? { questionKind: 'user-options' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
       : travelQuestion ? { questionKind: 'travel-focus' as const } : {}),
-    ...(draft && !force ? decision ?? draftQuestion(evidence, goal, questions > 0) : {}),
+    ...(draft && !force ? decision ?? (needsUserChoice ? {} : draftQuestion(evidence, goal, questions > 0)) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
     ...(requestedPlanId ? { requestedPlanId } : {}),
     ...(developmentDiagram ? { developmentDiagram: true } : {}),

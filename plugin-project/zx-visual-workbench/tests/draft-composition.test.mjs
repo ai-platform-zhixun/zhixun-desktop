@@ -302,6 +302,19 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
   assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
 })
 
+test('a user-owned clarification presents their quoted options before generation', () => {
+  const request = '做一页场地周转数图。请先让我在「按预约人数」和「按使用时长」之间点选主图口径，选完再生成。'
+  const intent = evaluateDraftTurn([], request, false)
+  assert.equal(intent.draft, true)
+  assert.equal(intent.force, false)
+  assert.equal(intent.needsUserChoice, true)
+  assert.equal(intent.questionKind, 'user-options')
+  assert.deepEqual(intent.questionOptions, ['按预约人数', '按使用时长'])
+  const resolved = evaluateDraftTurn([], `请直接生成数图样式草稿。\n${request}\n重点展示按使用时长。`, false)
+  assert.equal(resolved.force, true)
+  assert.equal(resolved.needsUserChoice, undefined)
+})
+
 test('a model-supplied draft uses its supported choices even when the local template differs', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-model-component-selection-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })

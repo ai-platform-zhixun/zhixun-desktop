@@ -324,6 +324,7 @@ export class GalleryWorkspaceStore {
     const turn = this.draftTurns.get(sessionId)
     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
+    if (turn.intent.needsUserChoice && !turn.confirmedFocus) throw new StoreError('draft-choice-required', '用户要求先选择。请先提交可点击选项，取得用户选择后再保存草稿。')
     if (this.turnScopeConflict(sessionId)) throw new StoreError('conflict', '此轮消息的作用范围不一致。请在当前页面重新提交所需修改。')
     if (turn.result) return Promise.resolve(turn.result)
     if (turn.pending) return turn.pending
