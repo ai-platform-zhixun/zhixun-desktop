@@ -67,6 +67,7 @@ const cancellationPrompt = '把当前草稿标题改为「项目排期复核」�
 const attendancePrompt = '我想制作一个员工出勤情况的图'
 const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
 const resizePrompt = '生成一份项目数图，使用图标、下拉选择和交叉表。'
+const largeIconPrompt = '只用图标做一份项目状态草稿，使用 96 像素大小和圆形底框。'
 let galleryDraft
 const galleryScenarios = [
   { prompt: galleryVagueInstruction, answer: galleryReply },
@@ -103,6 +104,7 @@ const galleryScenarios = [
     { componentId: 'ui.icon', columns: 12, rows: 24 }, { componentId: 'ui.select', columns: 12, rows: 24 },
     { componentId: 'ui.pivot-table', columns: 12, rows: 12 },
   ] } },
+  { prompt: largeIconPrompt, args: { kind: 'draft', title: '项目状态图标', charts: [{ componentId: 'ui.icon', props: { size: 96, boxed: true } }] } },
 ]
 const prompts = galleryMode ? galleryScenarios.map(({ prompt }) => prompt) : projectMode ? [projectMarker] : marker
 let projectSourceId
@@ -751,6 +753,9 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     const cards = original.doc.pages[0].blocks
     assert.deepEqual(cards.map(block => [block.componentId, block.w, block.h]),
       [['ui.icon', 3, 4], ['ui.select', 8, 5], ['ui.pivot-table', 12, 12]])
+    if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
+      await preview.screenshot({ path: join(dirname(installer), 'component-size-draft.png'), scale: 'css' })
+    }
     await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
     const canvas = page.locator('.vw-workspace-canvas')
     await canvas.getByRole('region', { name: '无限画布', exact: true }).waitFor()
@@ -791,6 +796,28 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       await canvas.getByRole('region', { name: '无限画布', exact: true }).screenshot({ path: join(dirname(installer), 'component-size-canvas.png'), scale: 'css' })
     }
     console.log('Final desktop: compact components stayed within their size ceilings, the pivot table stopped at its readable minimum, and the same work saved the new sizes.')
+    await page.getByRole('button', { name: '返回作品', exact: true }).click()
+    await page.getByLabel('数图分类').getByRole('button', { name: '我的数图', exact: true }).click()
+    const work = page.locator(`[data-artifact-id=${JSON.stringify(saved.receipt.artifactId)}]`)
+    await work.getByRole('button', { name: '查看详情', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '继续编辑', exact: true }).click()
+    assert.deepEqual(await readSize(icon.id), [172, 97])
+    assert.deepEqual(await readSize(table.id), [802, 342])
+    await page.getByRole('button', { name: '返回作品', exact: true }).click()
+    const largeIcon = await receive(await openNew(), () => enter(largeIconPrompt))
+    const [configured] = largeIcon.doc.pages[0].blocks
+    assert.equal(configured.componentId, 'ui.icon')
+    assert.equal(configured.props.size, 96)
+    assert.equal(configured.props.boxed, true)
+    assert.ok(configured.h >= 7)
+    const glyph = preview.locator('.zx-infinite-card svg[role="img"]').first()
+    const glyphFits = await glyph.evaluate(node => {
+      const glyph = node.getBoundingClientRect()
+      const body = node.closest('.zx-panel-body').getBoundingClientRect()
+      return glyph.height > 0 && glyph.top >= body.top && glyph.bottom <= body.bottom
+    })
+    assert.ok(glyphFits)
+    console.log('Final desktop: saved sizes survived reopening, and the configured large boxed icon had enough space in the draft preview.')
     return
   }
 
