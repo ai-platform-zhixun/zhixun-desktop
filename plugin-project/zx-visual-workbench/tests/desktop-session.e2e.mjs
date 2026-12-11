@@ -62,7 +62,7 @@ const refinedSuggestion = '建议突出岗位积压排行和岗位明细。'
 const galleryDraftInstruction = '用环形图展示部门占比，用明细列表展示部门明细，生成浅色主题的待绑定草稿。'
 const galleryEditInstruction = '把选中的部门占比卡片拉宽并改名为组织结构'
 const galleryDraftTitle = '部门分析待绑定草稿'
-const cancellationPrompt = '重新构图，让负责人先看到项目待办风险，再查看各阶段进展。'
+const cancellationPrompt = '把当前草稿标题改为「项目排期复核」，方便在周会上审阅。'
 const attendancePrompt = '我想制作一个员工出勤情况的图'
 const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
 let galleryDraft
