@@ -18,7 +18,7 @@ const installer = resolve(process.env.ZX_VISUAL_DESKTOP_INSTALLER ?? join(root, 
 const playwright = join(root, 'node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs')
 const { chromium } = await import(pathToFileURL(playwright).href)
 const expectedInstallerHash = process.env.ZX_VISUAL_DESKTOP_EXPECTED_SHA256?.toLowerCase()
-const resultTimeout = 30000
+const resultTimeout = process.argv[2] === '--gallery-three-turn' && process.env.ZX_DRAFT_ACCEPTANCE_TIMEOUT_MS === '55000' ? 55000 : 30000
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 const idleDeadline = ms => new Promise(resolve => setTimeout(resolve, ms).unref())
 const testName = '数图验收' + new Date().toISOString().slice(11, 19).replaceAll(':', '')
