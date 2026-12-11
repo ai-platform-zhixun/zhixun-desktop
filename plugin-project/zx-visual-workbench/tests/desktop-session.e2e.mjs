@@ -646,7 +646,7 @@ async function verifyInstalledGallery(page, proxyPort) {
   await verifyDesktopDraftMatrix(restarted, capture, recommendation)
 }
 
-async function verifyDesktopDraftMatrix(page, capture, recommendation) {
+async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {
   const pane = page.getByRole('complementary', { name: '会话', exact: true })
   const composer = pane.locator('[data-composer-input][contenteditable="true"]').first()
   const send = pane.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first()
@@ -687,35 +687,38 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
   }
 
   if (historyTitlesMode) {
-    const history = page.getByRole('region', { name: '历史会话', exact: true })
-    const toggle = history.getByRole('button', { name: '历史会话', exact: true })
-    const ready = async (id, name) => {
+    const openHistory = async target => {
+      const history = target.getByRole('region', { name: '历史会话', exact: true })
+      const toggle = history.getByRole('button', { name: '历史会话', exact: true })
+      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+      return history
+    }
+    const ready = async (history, id, name) => {
       const row = history.locator(`[data-gallery-session-id="${id}"]`)
       await row.and(history.getByRole('button', { name, exact: true })).waitFor({ timeout: resultTimeout })
       return row
     }
     const first = await openNew()
     await receive(first, () => enter(attendancePrompt))
-    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-    await ready(first, testName)
+    await ready(await openHistory(page), first, testName)
     const second = await openNew()
     await receive(second, () => enter('看看每个月的销售额走势'))
-    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-    const duplicate = await ready(second, `${testName} (2)`)
+    const history = await openHistory(page)
+    const duplicate = await ready(history, second, `${testName} (2)`)
     assert.equal(await duplicate.locator('.vw-gallery-chat-suffix').textContent(), '(2)')
     const saved = await galleryState(page)
     assert.equal(saved.sessions.find(chat => chat.id === first)?.name, testName)
     assert.equal(saved.sessions.find(chat => chat.id === second)?.name, `${testName} (2)`)
-    await (await ready(first, testName)).click()
+    await (await ready(history, first, testName)).click()
     await pane.locator(`[data-gallery-conversation="${first}"]`).waitFor({ timeout: resultTimeout })
-    await page.reload()
-    await openWorkbenchPanel(page)
-    await waitForGalleryBinding(page)
-    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-    await ready(first, testName)
-    await (await ready(second, `${testName} (2)`)).click()
-    await pane.locator(`[data-gallery-conversation="${second}"]`).waitFor({ timeout: resultTimeout })
-    console.log('Final desktop: duplicate automatic titles persisted as two distinct names and reopened the original sessions after reload.')
+    const reopened = await restart()
+    await openWorkbenchPanel(reopened)
+    await waitForGalleryBinding(reopened)
+    const reopenedHistory = await openHistory(reopened)
+    await ready(reopenedHistory, first, testName)
+    await (await ready(reopenedHistory, second, `${testName} (2)`)).click()
+    await reopened.locator(`[data-gallery-conversation="${second}"]`).waitFor({ timeout: resultTimeout })
+    console.log('Final desktop: duplicate automatic titles persisted as two distinct names and reopened the original sessions after restart.')
     return
   }
 
@@ -1634,7 +1637,10 @@ try {
     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
       ? (name, element) => element.screenshot({ path: join(dirname(installer), `${name}.png`), scale: 'css' }) : undefined)
     console.log('Final desktop: the welcome page opened first and the sidebar and shortcuts worked.')
-    await verifyDesktopDraftMatrix(page)
+    await verifyDesktopDraftMatrix(page, undefined, undefined, async () => {
+      await stop()
+      return start(proxyPort)
+    })
   } else if (galleryMode) {
     await verifyInstalledGallery(page, proxyPort)
   } else {

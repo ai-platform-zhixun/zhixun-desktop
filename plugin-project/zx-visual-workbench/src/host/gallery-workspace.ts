@@ -75,6 +75,7 @@ type DraftOperation = (input: Record<string, unknown>, historicalDraft: boolean,
 export interface NativeGalleryWorkspace {
   readonly id: string
   readonly name: string
+  /** Native members in attachment order, oldest first. */
   readonly sessionIds: readonly string[]
 }
 
@@ -125,7 +126,7 @@ export class GalleryWorkspaceStore {
       if (signal.aborted) return
       const binding = await this.getBinding()
       const workspace = binding && await this.findWorkspace(binding)
-      if (binding && workspace?.sessionIds.includes(id)) await this.snapshot(binding, workspace, signal)
+      if (binding && workspace?.sessionIds.includes(id)) await this.snapshot(binding, workspace, signal, id)
     })
   }
 
@@ -511,12 +512,14 @@ export class GalleryWorkspaceStore {
     return completed
   }
 
-  private async snapshot(binding: GalleryBinding, workspace: NativeGalleryWorkspace, signal: AbortSignal): Promise<GalleryWorkspaceState> {
+  private async snapshot(binding: GalleryBinding, workspace: NativeGalleryWorkspace, signal: AbortSignal, changedTitleId?: string): Promise<GalleryWorkspaceState> {
     const members = new Set(workspace.sessionIds)
     const listed = (await this.native.listSessions(workspace, signal))
       .filter(session => members.has(session.id) && session.id !== binding.pending?.id)
     const byId = new Map(listed.map(session => [session.id, session]))
-    const ordered = workspace.sessionIds.flatMap(id => byId.get(id) ?? [])
+    const order = changedTitleId === undefined ? workspace.sessionIds
+      : [...workspace.sessionIds.filter(id => id !== changedTitleId), changedTitleId]
+    const ordered = order.flatMap(id => byId.get(id) ?? [])
     const titles = uniqueGallerySessionTitles(ordered)
     for (const session of ordered) {
       const title = titles.get(session.id)

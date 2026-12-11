@@ -85,9 +85,24 @@ test('same native titles are persisted as distinct names without changing sessio
   assert.equal(restored.activeSessionId, fourth.activeSessionId)
   assert.deepEqual(restored.sessions.filter(row => row.id !== fourth.activeSessionId).map(row => row.name), ['差旅统计', '差旅统计 (2)', '差旅统计 (3)'])
   assert.equal(new Set(restored.sessions.map(session => session.name)).size, 4)
+  assert.equal(native.sessions.get(fourth.activeSessionId).name, '差旅统计 (4)')
   assert.equal((await post('gallery-session-select', { sessionId: third.activeSessionId })).activeSessionId, third.activeSessionId)
   assert.equal(native.sessions.get(second.activeSessionId).name, '差旅统计 (2)')
+  native.sessions.get(first.activeSessionId).name = '差旅统计 (3)'
+  await gallery.titleChanged(first.activeSessionId, native.workspaces.get(first.workspace.id).path, t.signal)
+  assert.equal(native.sessions.get(third.activeSessionId).name, '差旅统计 (3)')
+  assert.notEqual(native.sessions.get(first.activeSessionId).name, '差旅统计 (3)')
   assert.equal(native.sessions.get('foreign-session').name, 'Other workspace')
+})
+
+test('numbering a long duplicate retains the suffix within the native title byte limit', async t => {
+  const { post, native } = await fixture(t)
+  const title = '长'.repeat(26)
+  await post('gallery-workspace-open', { name: title })
+  const duplicate = await post('gallery-session-create', { name: title })
+  const renamed = native.sessions.get(duplicate.activeSessionId).name
+  assert.equal(renamed, `${'长'.repeat(25)} (2)`)
+  assert.ok(Buffer.byteLength(renamed, 'utf8') <= 80)
 })
 
 async function fixture(t) {

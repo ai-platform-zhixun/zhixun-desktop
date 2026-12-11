@@ -109,7 +109,8 @@ export function nativeGalleryConversations(ctx: Context): NativeGalleryConversat
     get name() { return workspace.title },
     get sessionIds() {
       const archived = new Set(registry().archivedSessionIds)
-      return workspace.sessionIds.filter(id => !archived.has(id))
+      // The registry prepends new members. Resolve older title claims first.
+      return workspace.sessionIds.filter(id => !archived.has(id)).reverse()
     },
   })
 
