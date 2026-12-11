@@ -243,6 +243,26 @@ test('open composition uses the model while a named shortcut can be resolved loc
   assert.equal(evaluateDraftTurn([], '请使用「出差统计」方案（travel），直接生成一页数图草稿。', false).local, true)
 })
 
+test('optional model presentation settings preserve a valid business chart and example', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-suggested-settings-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'parcels', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '比较渠道的平均包裹处理时长', draftSubject: '包裹处理', signal: t.signal }
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '渠道包裹处理时长',
+    charts: [{ componentId: 'chart.bar', title: '各渠道平均处理时长', props: { orientation: 'horizontal', unit: '分钟' },
+      example: { dataset: 'parcel-minutes', mapping: { category: '渠道', value: '平均处理时长（分钟）' } } }],
+    draftExamples: [{ id: 'parcel-minutes', rows: [
+      { 渠道: '直营网点', '平均处理时长（分钟）': 12 }, { 渠道: '服务站', '平均处理时长（分钟）': 17 },
+    ] }],
+  }, owner, undefined, registry.all())
+  const [main] = doc.pages[0].blocks
+  assert.equal(main.props.orientation, 'horizontal')
+  assert.equal(main.props.unit, undefined)
+  assert.equal(main.draftExample.mapping.value, '平均处理时长（分钟）')
+  assert.equal(main.draftExample.rows.length, 2)
+})
+
 test('a model-supplied draft uses its supported choices even when the local template differs', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-model-component-selection-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })

@@ -222,7 +222,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     run(input: Record<string, unknown>, owner: SessionInput): ReturnType<Parameters<GalleryWorkspaceStore['prepareDraftFallback']>[2]>
   }): void {
   const attached = new WeakSet<Agent>()
-  const modelBudget = new WeakMap<object, { steps: number; spent: number }>()
+  const modelBudget = new WeakMap<object, { steps: number; spent: number; extraRepair: boolean }>()
   if (gallery && drafts) ctx.on('llm/stream', (options, next) => {
     if (!options.sessionId || !options.signal || !isAgentLoopRequest(options)) return next()
     const { sessionId, signal } = options
@@ -262,19 +262,23 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     if (local) return streamLocalDraft(local)
     const turn = gallery.draftTurnFor(sessionId)
     if (signal.aborted || !turn || !turn.intent.draft && !turn.intent.semantic) return next()
-    const budget = modelBudget.get(turn) ?? { steps: 0, spent: 0 }
+    const budget = modelBudget.get(turn) ?? { steps: 0, spent: 0, extraRepair: false }
     modelBudget.set(turn, budget)
     const exhausted = () => {
       if (turn.intent.selectionPlan) {
         const recovered = gallery.localDraftFor(sessionId, signal, { recover: true })
         if (recovered) return recovered
       }
-      const message = '本轮模型未能在时限内提交草稿。请重试，或补充最想先看到的业务对象和指标。'
+      const message = failedDraft ? `草稿未能保存。${failedDraft}` : '本轮模型未能在时限内提交草稿。请重试，或补充最想先看到的业务对象和指标。'
       gallery.endDraftTurn(sessionId, turn.id, 'failed', message)
       return { text: message }
     }
     const timeLeft = Math.ceil(DRAFT_MODEL_TIME_MS - budget.spent)
-    if (budget.steps >= DRAFT_MODEL_STEPS || timeLeft <= 0) return streamLocalDraft(exhausted())
+    if (timeLeft <= 0) return streamLocalDraft(exhausted())
+    if (budget.steps >= DRAFT_MODEL_STEPS) {
+      if (!failedDraft || budget.extraRepair) return streamLocalDraft(exhausted())
+      budget.extraRepair = true
+    }
     budget.steps++
     return boundedDraftStream(signal, timeLeft, next(), duration => { budget.spent += duration }, exhausted,
       () => turn.intent.force ? gallery.localDraftFor(sessionId, signal, { recover: true }) : undefined)
@@ -340,6 +344,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             if (!run?.intent.force || run.result) return
             const creationComponents = gallery.creationFor(sessionId)
             const creationTemplate = gallery.creationTemplateFor(sessionId)
+            if (run.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId
+              && !creationComponents.length && !creationTemplate) return
             const input = draftFallbackInput(run.intent, run.target !== undefined || creationTemplate !== undefined)
             if (!run.target && !creationTemplate && creationComponents.length && !input.title && run.intent.goal.subject) {
               input.title = run.intent.goal.subject
@@ -447,6 +453,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               阶段: '主页', 剩余追问轮次: run?.intent.remainingQuestions ?? 2, 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
+              ...(run?.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId && !template
+                && !gallery.creationFor(sessionId).length ? { 新建草稿: '用 charts 和 draftExamples 提交主图、业务标题和示意数据。' } : {}),
               ...(run?.intent.confirmedFocus ? { 用户已点选: run.intent.confirmedFocus, 交付要求: run.target
                 ? '按已确认选项调整当前页。' : '立即提交 charts。主图标题写明已选业务指标或对象，使用对应的具体示意字段和真实量纲。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({

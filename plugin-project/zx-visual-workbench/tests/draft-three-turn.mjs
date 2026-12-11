@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { assertDraftLayout, assertPendingSources, draftSummary } from './draft-acceptance.mjs'
+import { heldOutDraftCases, unseenDraftCases } from './draft-unseen-cases.mjs'
 
 const MAX_TURNS = 3
 const METRIC = ['离职人数', '离职率', '两者都看']
@@ -43,7 +44,7 @@ export const threeTurnCases = [
   { id: 'supplier-metric-choice', label: '陌生业务 · 先确认供应商主图的指标',
     prompt: '做一页供应商看板，主图只能放一张。按供应商对比，我还没决定主图看交付及时率还是质检不合格率，先问我再画。',
     choices: [/不合格率/u], requiredChoices: 1,
-    expected: { first: ['chart.bar', 'ui.rank-list'], titles: ['不合格率'], mark: 'svg rect, svg text' } },
+    expected: { first: ['chart.bar', 'ui.rank-list'], titles: ['不合格率'], measures: ['不合格率'], mark: 'svg rect, svg text' } },
   { id: 'employee-scope-choice', label: '复现原话 · 点选个人档案',
     prompt: '我要做一个人员基本信息的组合图', choices: ['单个员工的基本信息'], requiredChoices: 1,
     expected: { exact: ['widget.employee-basic'], titles: ['基本信息'], visibleText: ['示例员工', '学历', '工作地'] } },
@@ -96,13 +97,14 @@ async function outcome({ preview, notice, questionPanel, consumed, revisions, ex
   return {}
 }
 
-async function verifyDraft(result, expected, baseline, preview) {
+function verifyDraftIntent(result, expected, baseline) {
   const doc = result.doc
   assertPendingSources(doc)
   assertDraftLayout(doc)
   const blocks = doc.pages.find(page => page.id === result.receipt.pageId)?.blocks ?? doc.pages[0].blocks
   if (expected.exact) assert.deepEqual(blocks.map(block => block.componentId), expected.exact, '组件数量和类型')
   if (expected.first) assert.ok(expected.first.includes(blocks[0]?.componentId), '主图应回答用户的问题')
+  if (expected.includes) assert.ok(blocks.slice(1).some(block => expected.includes.includes(block.componentId)), '应包含所需的辅助视图')
   if (expected.theme) assert.equal(doc.theme.mode, expected.theme, '草稿主题')
   if (expected.layout) assert.equal(doc.pages[0].layout, expected.layout, '草稿布局')
   if (expected.sameWork) assert.equal(result.receipt.artifactId, baseline?.receipt.artifactId, '修改应保存在同一作品')
@@ -127,11 +129,24 @@ async function verifyDraft(result, expected, baseline, preview) {
     assert.deepEqual(blocks.filter((_, position) => position !== index), before.filter((_, position) => position !== index), '其余卡片应保持原样')
   }
   const main = blocks[expected.selectedIndex ?? 0]
+  for (const term of expected.goal ?? []) {
+    assert.match(main.title ?? '', term, '主图标题应体现业务目标')
+  }
+  for (const [role, field] of Object.entries(expected.fields ?? {})) {
+    const example = main.draftExample
+    const column = example?.mapping[role]
+    assert.match(column ?? '', field, `主图 ${role} 的示意字段应符合业务口径`)
+    assert.ok(example.rows.filter(row => typeof row[column] === 'number' && Number.isFinite(row[column])).length >= 2,
+      `主图 ${role} 应包含可绘制的示意数据`)
+  }
   for (const [name, value] of Object.entries(expected.props ?? {})) assert.equal(main.props[name], value)
   if (expected.appendText) {
     assert.deepEqual(blocks.slice(0, -1), baseline.doc.pages[0].blocks, '追加文字时原流程保持原样')
     assert.equal(blocks.at(-1).props.text, expected.appendText)
   }
+}
+
+async function verifyRenderedDraft(expected, preview) {
   const settled = preview.locator('[data-preview-review]:not([data-preview-review="checking"])')
   await settled.waitFor({ timeout: 8_000 })
   const mode = await settled.getAttribute('data-preview-review')
@@ -157,8 +172,11 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
   questionPanel, answerQuestion, modelRequests, model, timeout }) {
   const records = []
   const selectedCases = process.env.ZX_DRAFT_THREE_TURN_CASES?.split(',').map(id => id.trim()).filter(Boolean) ?? []
-  const cases = selectedCases.length ? threeTurnCases.filter(scenario => selectedCases.includes(scenario.id)) : threeTurnCases
-  assert.ok(cases.length && selectedCases.every(id => cases.some(scenario => scenario.id === id)), '未知的三轮验收用例 ID')
+  const groups = { unseen: unseenDraftCases, holdout: heldOutDraftCases }
+  const allCases = [...threeTurnCases, ...unseenDraftCases, ...heldOutDraftCases]
+  const selected = new Set(selectedCases.flatMap(id => Object.hasOwn(groups, id) ? groups[id].map(scenario => scenario.id) : [id]))
+  const cases = selected.size ? allCases.filter(scenario => selected.has(scenario.id)) : threeTurnCases
+  assert.ok(cases.length && (!selected.size || cases.length === selected.size), '未知的三轮验收用例 ID')
   for (const scenario of cases) {
     const record = { suite: 'three-turn-draft', id: scenario.id, label: scenario.label, prompt: scenario.prompt,
       kind: scenario.notice ? 'scope' : 'draft', turns: 0, questions: [], repairs: [], model, result: 'fail' }
@@ -199,7 +217,7 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
           const choice = scenario.choices?.[record.questions.filter(entry => entry.selected !== undefined).length]
           const selected = choice && options.find(option => typeof choice === 'string' ? option === choice : choice.test(option))
           record.questions.push({ afterTurn: turn, prompt: (await panel.innerText()).trim().slice(0, 350), options, selected })
-          assert.ok(choice && selected, '追问未提供适合业务目标的选项')
+          assert.ok(choice && selected, scenario.requiredChoices ? '追问未提供适合业务目标的选项' : '业务目标明确时出现了额外追问')
           assert.ok(turn < MAX_TURNS, '第 3 轮后仍需要用户回答')
           assert.ok([...watcher.revisions.keys()].every(revision => excluded.has(revision)), '追问未回答前不应保存新版本')
           consumed.add(result.key)
@@ -218,6 +236,7 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
         assert.ok(!scenario.notice, '开发制图请求产生了草稿')
         const saved = result.saved
         excluded.add(saved.receipt.revisionId)
+        record.saved = true
         record.draft = draftSummary(saved.doc, saved.receipt)
         if (scenario.followUp && !baseline) {
           baseline = saved
@@ -226,11 +245,14 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
           dispatch = () => enter(scenario.followUp)
           continue
         }
-        phase = 'draft-quality'
+        phase = 'draft-intent'
         try {
           assert.ok(record.questions.filter(entry => entry.selected !== undefined).length >= (scenario.requiredChoices ?? 0),
             '应先确认关键歧义再保存')
-          record.preview = await verifyDraft(saved, scenario.expected, baseline, preview)
+          verifyDraftIntent(saved, scenario.expected, baseline)
+          record.intentMatched = true
+          phase = 'draft-render'
+          record.preview = await verifyRenderedDraft(scenario.expected, preview)
           record.result = 'pass'
           break
         } catch (error) {
@@ -258,6 +280,8 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
   const drafts = records.filter(record => record.kind === 'draft')
   const passed = drafts.filter(record => record.result === 'pass')
   console.log(JSON.stringify({ suite: 'three-turn-draft-summary', model, total: drafts.length,
+    saved: drafts.filter(record => record.saved).length, intentMatched: drafts.filter(record => record.intentMatched).length,
+    appropriateChoices: drafts.filter(record => record.questions.some(question => question.selected !== undefined)).length,
     withinThree: passed.length, byTurn: [1, 2, 3].map(turn => passed.filter(record => record.turns === turn).length),
     failed: drafts.filter(record => record.result !== 'pass').map(record => record.id),
     scope: records.filter(record => record.kind === 'scope').map(({ id, result }) => ({ id, result })) }))

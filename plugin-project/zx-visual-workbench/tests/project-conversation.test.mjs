@@ -556,7 +556,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.equal(galleryParameters.properties.charts.items.properties.mapping, undefined)
     assert.deepEqual(galleryParameters.properties.charts.items.properties.componentId.enum, ['chart.bar', 'chart.line'])
     assert.match(galleryAssembly.sections[0].text, /主页阶段不要要求上传数据/u)
-    assert.match(galleryAssembly.sections[0].text, /最多两轮.*剩余追问轮次为零/u)
+    assert.match(galleryAssembly.sections[0].text, /只在尚未明确.*会改变主图或结果时/u)
     assert.ok(ctx.tools.checkGuards({ name: 'local_terminal', agent: project }))
     assert.ok(ctx.tools.checkGuards({ name: 'local_terminal', agent: creatingGalleryAgent }))
     assert.equal(ctx.tools.checkGuards({ name: 'visual_workbench', agent: project }), undefined)
@@ -586,6 +586,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     const slowSignal = new AbortController().signal
     const creatingTarget = scopeTarget(creatingGalleryAgent, creatingGalleryAgent)
     ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: supplier, turn: 1 })
+    assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).retry, false, '新业务缺少专用示意方案时不可重试通用模板')
     await ctx.waterfall(creatingTarget, 'agent/pre-step', {
       agent: creatingGalleryAgent, turn: 1, step: 1, signal: slowSignal, messages: [supplier], modelSelection,
     }, async () => ({ kind: 'enter', messages: [supplier] }))
@@ -671,7 +672,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.deepEqual(consultAssembly.tools.map(tool => tool.name), ['visual_workbench_catalog'])
     assert.ok(ctx.tools.checkGuards({ name: 'visual_workbench', agent: galleryAgent }))
 
-    const compose = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '生成招聘看板，首要看各阶段转化，辅助展示岗位待办' }] })
+    const compose = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '看看每个月的销售额走势' }] })
     const composeSignal = new AbortController().signal
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: compose, turn: 5 })
     await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 5, step: 1, signal: composeSignal, messages: [compose], modelSelection },

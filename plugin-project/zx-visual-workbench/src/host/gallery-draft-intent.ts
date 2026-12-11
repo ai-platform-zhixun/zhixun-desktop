@@ -250,6 +250,7 @@ export interface DraftTurnIntent {
   allowQuestion: boolean
   confirmedFocus?: string
   selectionPlan?: DraftPlanId
+  requestedPlanId?: DraftPlanId
   profilePlan?: 'employee-basic' | 'organization'
   developmentDiagram?: true
   namedRelation?: string
@@ -478,11 +479,13 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       || hasSelection && /按\s*(?:目的地|城市|地区|部门|事由|用途|费用类别|月份|月度)/u.test(latestConstraint)))
   const usesRegisteredPlan = force && preparedExample && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
     !draftSuggestionText(latestRequirement)
-  const usesShortcut = usesRegisteredPlan && (Boolean(requestedPlan(latestConstraint)) || RECOMMEND.test(current))
+  const requestedPlanId = requestedPlan(latestConstraint)
+  const usesShortcut = usesRegisteredPlan && (Boolean(requestedPlanId) || RECOMMEND.test(current))
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(request) ? 'prompt' : prohibited && !UNRELATED.test(request) ? 'design' : 'chat'
-  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
+    || remainingQuestions === 0 || RECOMMEND.test(current) && (hasDraft || hasSelection || !goal.subject))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
   const semantic = Boolean(request.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(request)
     && !(hasDraft && prohibitsDraftEdit(request))
@@ -491,6 +494,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       : travelQuestion ? { questionKind: 'travel-focus' as const } : {}),
     ...(draft && !force ? decision ?? draftQuestion(evidence, goal, questions > 0) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
+    ...(requestedPlanId ? { requestedPlanId } : {}),
     ...(developmentDiagram ? { developmentDiagram: true } : {}),
     ...(namedRelation ? { namedRelation } : {}),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }

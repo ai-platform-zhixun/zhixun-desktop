@@ -101,9 +101,14 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       const creationTemplate = gallery?.creationTemplateFor(session.id)
       let pageId = args.pageId
       const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
-        if (draftTurn?.intent.confirmedFocus && !draftTurn.target && !Array.isArray(input.charts)) {
-          throw new StoreError('draft-confirmed-focus',
-            `用户已选择「${draftTurn.intent.confirmedFocus}」。请用 charts 提交回答该业务问题的主图、业务标题和对应示意数据。`)
+        const intent = draftTurn?.intent
+        if (intent?.semantic && !intent.local && !draftTurn?.target && !Array.isArray(input.charts)) {
+          const reference = intent.requestedPlanId ?? intent.selectionPlan
+          const hasMatchingPreset = reference !== undefined && input.planId === reference
+          if (intent.confirmedFocus || !hasMatchingPreset && !creationTemplate && !creationComponents?.length) {
+            throw new StoreError('draft-business-specific',
+              `${intent.confirmedFocus ? `用户已选择「${intent.confirmedFocus}」。` : '当前业务没有匹配的示意预置方案。'}请用 charts 提交业务主图，并用 draftExamples 绑定对应字段和示意数据。`)
+          }
         }
         pageId = typeof input.pageId === 'string' ? input.pageId : undefined
         return executeVisualWorkbench(store, input, {

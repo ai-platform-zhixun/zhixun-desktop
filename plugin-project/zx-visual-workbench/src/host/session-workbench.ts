@@ -205,8 +205,14 @@ function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, 
   })
 }
 
+function registeredPresentationSettings(value: unknown, schema: SchemaNode | undefined): unknown {
+  return isRecord(value) && schema?.type === 'object'
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => Object.hasOwn(schema.properties, key)))
+    : value
+}
+
 function makeBlock(value: unknown, index: number, count: number, table: SourceTable, catalog: readonly CatalogComponent[], pending = false,
-  examples?: ReturnType<typeof indexDraftExampleRows>): { block: Block; component: CatalogComponent } {
+  examples?: ReturnType<typeof indexDraftExampleRows>, suggestedPresentation = false): { block: Block; component: CatalogComponent } {
   if (!isRecord(value)) throw new StoreError('bad-request', '组件配置应为对象。')
   const componentId = requiredText(value.componentId, '组件 ID')
   const component = catalog.find(item => item.id === componentId)
@@ -239,9 +245,11 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
   }
   const variant = pending && value.variant !== undefined ? component.draftVariants?.find(entry => entry.id === value.variant) : undefined
   if (pending && value.variant !== undefined && !variant) throw new StoreError('bad-request', `组件 ${componentId} 没有该变体。`)
-  const config = variant ? { ...isRecord(value.props) ? value.props : {}, ...variant.props } : value.props
+  const appearance = suggestedPresentation ? registeredPresentationSettings(value.props, component.propsSchema) : value.props
+  const decoration = suggestedPresentation ? registeredPresentationSettings(value.style, component.styleSchema) : value.style
+  const config = variant ? { ...isRecord(appearance) ? appearance : {}, ...variant.props } : appearance
   const props = pending ? draftProps(component, config) : (value.props ?? {}) as Record<string, unknown>
-  const style = pending && component.styleSchema ? checkedConfig(value.style, component.styleSchema, '组件样式') : (value.style ?? {}) as Record<string, unknown>
+  const style = pending && component.styleSchema ? checkedConfig(decoration, component.styleSchema, '组件样式') : (decoration ?? {}) as Record<string, unknown>
   const example = pending && isRecord(value.example) && typeof value.example.dataset === 'string'
     ? validateDraftExample({ rows: examples?.get(value.example.dataset), mapping: value.example.mapping }, component.fields, componentId) : undefined
   return { component, block: {
@@ -462,7 +470,11 @@ function checkedConfig(value: unknown, schema: SchemaNode | undefined, label: st
       case 'string-list': return Array.isArray(input) && input.length <= 128 && input.every(child => typeof child === 'string' && child.length <= 1000)
     }
   }
-  if (!isRecord(value) || schema === undefined || !accepts(value, schema)) throw new StoreError('bad-request', `${label}不符合组件配置。`)
+  if (!isRecord(value) || schema === undefined || !accepts(value, schema)) {
+    const invalid = schema?.type === 'object' && isRecord(value) ? Object.entries(value).find(([key, child]) =>
+      !Object.hasOwn(schema.properties, key) || !accepts(child, schema.properties[key]))?.[0] : undefined
+    throw new StoreError('bad-request', invalid ? `${label}中的「${invalid}」不符合组件配置。` : `${label}不符合组件配置。`)
+  }
   return value
 }
 
@@ -1058,7 +1070,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const components = charts.map((chart, index) => {
     const preset = locked?.[index]?.props
     const configured = preset && isRecord(chart) ? { ...chart, variant: undefined, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart
-    return makeBlock(configured, index, charts.length, table, registry, pending, examples)
+    return makeBlock(configured, index, charts.length, table, registry, pending, examples, pending && !base && owner.semanticDraft === true)
   })
   const pageLayout = layout ?? activePage?.layout ?? 'grid'
   const requestedTitle = input.title === undefined ? undefined : requiredText(input.title, '成果名称')
