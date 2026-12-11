@@ -334,3 +334,20 @@ test('a goal-specific draft without a valid example does not show unrelated plac
   assert.equal(presentation.doc.pages[0].blocks[0].binding.sourceId, 'session-source')
   assert.ok(presentation.doc.dataSources.every(source => source.rows.length === 0))
 })
+
+test('a department rate comparison keeps its example and warning after a compatible chart change', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-attrition-draft-example-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'department-rates', attachments: [], galleryDraft: true, draftSubject: '员工离职看板',
+    draftRequirements: '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。', signal: t.signal }
+  const { doc, receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '员工离职分析',
+    charts: [{ componentId: 'chart.bar', title: '各部门离职率对比' }, { componentId: 'chart.line', title: '月度离职趋势' }],
+  }, owner, undefined, registry.all())
+  const rates = doc.pages[0].blocks[0].draftExample
+  assert.ok(rates?.rows.some(row => row.category === '研发部' && row.value === 7.2))
+  const { doc: changed } = await executeVisualWorkbench(artifacts, { kind: 'draft', ...receipt },
+    { ...owner, draftRequirements: '把「各部门离职率对比」换成饼图' }, undefined, registry.all())
+  assert.deepEqual(changed.pages[0].blocks[0].draftExample, rates)
+  assert.equal(draftPreviewDocument(changed, 0, 'zh').nonAdditiveShare, true)
+})

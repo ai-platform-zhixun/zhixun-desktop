@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
 import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
 import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shared/canvasGeometry'
-import { contextualExamplePlans, DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
+import { DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
 import { distinctValues } from '../shared/transforms'
@@ -864,7 +864,11 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const persist = async (doc: WorkbenchDoc, allowHistorical = true) => {
     if (kind === 'draft' && owner.galleryDraft && !base && doc.dataSources.every(source => source.rows.length === 0)) {
-      doc = prepareDraftExamples(doc, definitions ?? await loadCatalog(), owner.draftRequirements ?? purpose ?? '')
+      doc = prepareDraftExamples(doc, definitions ?? await loadCatalog(), {
+        brief: owner.draftRequirements ?? purpose ?? '',
+        hasSubject: Boolean(owner.draftSubject?.trim()),
+        hasModelExamples: input.draftExamples !== undefined,
+      })
     }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
@@ -1034,12 +1038,8 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const compositionName = composition?.id === 'overview' && subject ? subject : composition?.name.zh
   const name = pending && owner.galleryDraft ? draftWorkTitle(requestedTitle ?? base?.name ?? compositionName ?? subject, titleContext, 'zh')
     : requestedTitle ?? base?.name ?? composition?.name.zh ?? (kind === 'chart' ? components[0]?.block.title ?? '会话图表' : pending ? '数图草稿' : '会话组件组')
-  const travel = titlePlan === 'travel' || titlePlan === 'travel-count'
-  const requiresExample = travel ? requiresCustomTravelExample(titleContext)
-    : input.draftExamples !== undefined || Boolean(subject && !contextualExamplePlans.has(titlePlan))
   const built = pending && owner.galleryDraft
-    ? nameDraftCards(components, titlePlan, subject ?? requestedTitle ?? base?.name).map(block =>
-      requiresExample && block.draftExample === undefined ? { ...block, draftExample: null } : block)
+    ? nameDraftCards(components, titlePlan, subject ?? requestedTitle ?? base?.name)
     : components.map(({ block }) => block)
   const blocks = layoutDraftBlocks(built, pending ? charts : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)
   const pendingSource = { ...tableSource('session-source', pending ? '待绑定数据' : '会话数据', table),
