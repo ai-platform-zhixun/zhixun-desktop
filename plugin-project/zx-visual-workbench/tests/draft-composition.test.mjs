@@ -250,7 +250,7 @@ test('optional model presentation settings preserve a valid business chart and e
   const owner = { sessionId: 'parcels', attachments: [], galleryDraft: true, semanticDraft: true,
     draftRequirements: '比较渠道的平均包裹处理时长', draftSubject: '包裹处理', signal: t.signal }
   const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '渠道包裹处理时长',
-    charts: [{ componentId: 'chart.bar', title: '各渠道平均处理时长', props: { orientation: 'horizontal', unit: '分钟' },
+    charts: [{ componentId: 'chart.bar', title: '各渠道平均处理时长', variant: 'horizontal-single', props: { orientation: 'horizontal', unit: '分钟' },
       example: { dataset: 'parcel-minutes', mapping: { category: '渠道', value: '平均处理时长（分钟）' } } }],
     draftExamples: [{ id: 'parcel-minutes', rows: [
       { 渠道: '直营网点', '平均处理时长（分钟）': 12 }, { 渠道: '服务站', '平均处理时长（分钟）': 17 },

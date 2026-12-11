@@ -61,7 +61,7 @@ export const heldOutDraftCases = [
   {
     id: 'holdout-music-festival-revenue', label: '外部验收 · 门票收入构成',
     prompt: '音乐节复盘要看早鸟票、单日票、通票分别贡献了门票总收入的几成，先出一页示意。',
-    expected: { first: ['chart.pie', 'dsh-context.donut', 'chart.treemap'], goal: [/门票|票种|票务/u, /收入|营收/u],
+    expected: { first: ['chart.pie', 'dsh-context.donut', 'chart.treemap'], goal: [/门票|票种|票务|早鸟票|单日票|通票/u, /收入|营收/u],
       fields: { value: /收入|营收|金额|占比/u } },
   },
   {

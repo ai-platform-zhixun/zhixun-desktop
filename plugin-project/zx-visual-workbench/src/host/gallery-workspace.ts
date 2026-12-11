@@ -265,7 +265,7 @@ export class GalleryWorkspaceStore {
         this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id]) })
   }
 
-  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choiceAnswered'> | undefined {
+  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered'> | undefined {
     return this.draftTurns.get(sessionId)
   }
 

@@ -244,7 +244,9 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
     throw new StoreError('bad-request', '组件属性与样式必须是对象。')
   }
   const variant = pending && value.variant !== undefined ? component.draftVariants?.find(entry => entry.id === value.variant) : undefined
-  if (pending && value.variant !== undefined && !variant) throw new StoreError('bad-request', `组件 ${componentId} 没有该变体。`)
+  if (pending && value.variant !== undefined && !variant && !suggestedPresentation) {
+    throw new StoreError('bad-request', `组件 ${componentId} 没有该变体。`)
+  }
   const appearance = suggestedPresentation ? registeredPresentationSettings(value.props, component.propsSchema) : value.props
   const decoration = suggestedPresentation ? registeredPresentationSettings(value.style, component.styleSchema) : value.style
   const config = variant ? { ...isRecord(appearance) ? appearance : {}, ...variant.props } : appearance

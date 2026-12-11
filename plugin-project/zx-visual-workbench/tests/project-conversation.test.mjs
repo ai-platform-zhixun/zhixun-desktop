@@ -618,6 +618,22 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       stopSlowAdapter()
     }
     ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: supplier, turn: 2 })
+    const invalidQuestion = { role: 'assistant', content: [{ type: 'tool-call', id: 'incomplete-question',
+      name: 'ask_user_question', arguments: '{}' }] }
+    assert.ok(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'incomplete-question', arguments: {} }))
+    const invalidAnswer = { role: 'tool', toolCallId: 'incomplete-question', isError: true,
+      content: [{ type: 'text', text: 'Error: 请提供可点击选项。' }] }
+    const unregisterRepair = ctx.on('llm/stream', async function* (options, next) {
+      if (options.provider !== 'question-repair-fixture') return yield* next()
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })
+    try {
+      const repair = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, provider: 'question-repair-fixture',
+        sessionId: creatingGalleryAgent.session.id, messages: [supplier, invalidQuestion, invalidAnswer], signal: new AbortController().signal })))
+      assert.deepEqual(repair, [{ type: 'finish', reason: { kind: 'stop' } }])
+    } finally {
+      unregisterRepair()
+    }
     assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-metric-question',
       arguments: { questions: [{ id: 'supplier-metric', options: [{ label: '缺陷率' }, { label: '交付及时率' }] }] } }), undefined)
     ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {

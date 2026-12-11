@@ -223,6 +223,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
   }): void {
   const attached = new WeakSet<Agent>()
   const modelBudget = new WeakMap<object, { steps: number; spent: number; extraRepair: boolean }>()
+  const rejectedQuestions = new WeakMap<object, Set<ToolCallId>>()
   if (gallery && drafts) ctx.on('llm/stream', (options, next) => {
     if (!options.sessionId || !options.signal || !isAgentLoopRequest(options)) return next()
     const { sessionId, signal } = options
@@ -251,16 +252,20 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const lastUser = options.messages.findLastIndex(message => message.role === 'user' && message.source?.kind === 'user')
     const lastAssistant = options.messages.findLastIndex(message => message.role === 'assistant')
     const latestAssistant = options.messages[lastAssistant]
+    const turn = gallery.draftTurnFor(sessionId)
+    let questionNeedsRepair = false
     if (!choice && lastAssistant > lastUser && latestAssistant?.role === 'assistant') {
       const asked = latestAssistant.content.find(part => part.type === 'tool-call' && part.name === DRAFT_QUESTION_TOOL)
       const answer = asked?.type === 'tool-call' ? options.messages.slice(lastAssistant + 1)
         .find(message => message.role === 'tool' && message.toolCallId === asked.id) : undefined
-      if (answer?.role === 'tool' && answer.isError) return streamLocalDraft({ text: '本轮选项已关闭。' })
+      if (answer?.role === 'tool' && answer.isError) {
+        questionNeedsRepair = Boolean(turn && rejectedQuestions.get(turn)?.has(answer.toolCallId))
+        if (!questionNeedsRepair) return streamLocalDraft({ text: '本轮选项已关闭。' })
+      }
     }
     const failedDraft = lastAssistant > lastUser ? failedDraftCall(options.messages.slice(lastAssistant)) : undefined
     const local = gallery.localDraftFor(sessionId, signal, { toolError: failedDraft })
     if (local) return streamLocalDraft(local)
-    const turn = gallery.draftTurnFor(sessionId)
     if (signal.aborted || !turn || !turn.intent.draft && !turn.intent.semantic) return next()
     const budget = modelBudget.get(turn) ?? { steps: 0, spent: 0, extraRepair: false }
     modelBudget.set(turn, budget)
@@ -276,7 +281,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const timeLeft = Math.ceil(DRAFT_MODEL_TIME_MS - budget.spent)
     if (timeLeft <= 0) return streamLocalDraft(exhausted())
     if (budget.steps >= DRAFT_MODEL_STEPS) {
-      if (!failedDraft || budget.extraRepair) return streamLocalDraft(exhausted())
+      if (!failedDraft && !questionNeedsRepair || budget.extraRepair) return streamLocalDraft(exhausted())
       budget.extraRepair = true
     }
     budget.steps++
@@ -496,12 +501,18 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (!allowsTool(execution.name)) return { reason: '该工具不适用于当前数图对话。' }
         if (pendingConfirmation.has(execution.callId)) return { reason: '请等待用户确认选项后再提交草稿。' }
         if (execution.name !== DRAFT_QUESTION_TOOL) return undefined
-        const localChoice = gallery?.draftTurnFor(agent.session.id)?.choice?.callId === execution.callId
+        const turn = gallery?.draftTurnFor(agent.session.id)
+        const localChoice = turn?.choice?.callId === execution.callId
         const offered = localChoice ? undefined : modelQuestionOptions(execution.arguments)
-        if (!localChoice && !offered) {
-          return { reason: '请只问一个会影响出稿的问题，并提供 2 到 4 个可点击选项。' }
+        if ((!localChoice && !offered) || questionUsed) {
+          if (turn && !localChoice) {
+            const calls = rejectedQuestions.get(turn) ?? new Set<ToolCallId>()
+            calls.add(execution.callId)
+            rejectedQuestions.set(turn, calls)
+          }
+          return { reason: questionUsed ? '本轮已有一次选项确认，请使用当前已确认的内容。'
+            : '请只问一个会影响出稿的问题，并提供 2 到 4 个可点击选项。' }
         }
-        if (questionUsed) return { reason: '本轮已有一次选项确认，请使用当前已确认的内容。' }
         questionUsed = true
         if (offered) modelQuestion = { id: execution.callId, options: offered }
         return undefined
