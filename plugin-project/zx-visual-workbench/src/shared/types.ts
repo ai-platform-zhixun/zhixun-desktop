@@ -66,6 +66,12 @@ export type TransformOp =
   | { op: 'fill'; field: string; value: string }
   | { op: 'limit'; count: number }
 
+/** Illustrative rows and field roles for draft review, independent of the business binding. */
+export interface DraftExample {
+  rows: Record<string, string | number | boolean | null>[]
+  mapping: FieldMapping
+}
+
 export interface Block {
   id: string
   componentId: string
@@ -84,6 +90,8 @@ export interface Block {
   props: Record<string, unknown>
   style: Record<string, unknown>
   binding: DataBinding
+  /** Null keeps a goal-specific card empty when no suitable example is available. */
+  draftExample?: DraftExample | null
   /** Event types this block subscribes to from the interaction table. */
   listens?: VizEventType[]
 }

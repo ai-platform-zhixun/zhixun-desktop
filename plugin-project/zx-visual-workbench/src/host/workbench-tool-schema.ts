@@ -10,6 +10,8 @@ export const DRAFT_CHART = {
   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
+  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables.',
+    properties: { dataset: REQUIRED_STRING, mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name, e.g. category → 检测批次, value → 耗时（分钟）.' } } },
   columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
   rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
   role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'],
@@ -20,6 +22,11 @@ export const DRAFT_APPEARANCE = {
   purpose: { ...STRING, description: 'In one sentence, the presentation goal and what the reader should notice first. Keep actual data and field names out.' },
   themeMode: { ...STRING, enum: ['light', 'dark'], description: 'Light or dark draft appearance.' },
   layout: { ...STRING, enum: ['grid', 'rows'], description: 'Grid or full-width rows for drafts without a selected template.' },
+  draftExamples: { type: 'array', description: 'Draft preview only. Up to 6 synthetic datasets with 1–36 flat rows each. Name domain-specific columns and units, use numeric cells for measures, and reuse datasets across related views. Do not copy real records.',
+    items: { type: 'object', additionalProperties: false, properties: {
+      id: { ...REQUIRED_STRING, description: 'Short unique ASCII key referred to by chart.example.dataset.' },
+      rows: { type: 'array', required: true, items: OPEN_OBJECT },
+    } } },
 } as const
 export const DRAFT_UPDATE = {
   pageId: { ...STRING, description: 'Exact page ID in the current revision, as named in the conversation context.' },

@@ -23,6 +23,7 @@ export interface SessionInput {
   creationTemplate?: WorkbenchDoc
   galleryDraft?: boolean
   draftRequirements?: string
+  draftSubject?: string
   semanticDraft?: true
   confirmedDraftTarget?: true
   historicalDraft?: true

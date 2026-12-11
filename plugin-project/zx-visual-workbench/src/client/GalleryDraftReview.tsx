@@ -145,7 +145,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
       <div className="vw-gallery-draft-meta">
         <span id={labelId}>{t('draft.heading')}</span>
         <div className="vw-gallery-draft-tools">
-          {(pending || presentation?.illustrative) && <span>{t('draft.sample')}</span>}
+          {presentation?.illustrative ? <span>{t('draft.sample')}</span> : pending && <span>{t('draft.awaitingData')}</span>}
           <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>×</button>
         </div>
       </div>

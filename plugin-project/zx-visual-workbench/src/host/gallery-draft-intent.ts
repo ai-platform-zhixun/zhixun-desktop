@@ -1,4 +1,4 @@
-import { DRAFT_PLAN_IDS, inferDraftPlanId } from '../shared/draftPlans'
+import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import type { Block } from '../shared/types'
 
@@ -373,9 +373,14 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const evidence = requirements.join('\n').slice(-2400)
   const force = draft && !metricQuestion && (DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
-  const usesRegisteredPlan = force && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
-    !draftSuggestionText(latestRequirement) && planFor(constraints, goal.focus) !== 'overview'
-  const usesSelection = force && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
+  const planId = planFor(constraints, goal.focus)
+  const travelPlan = planId === 'travel' || planId === 'travel-count'
+  const preparedExample = contextualExamplePlans.has(planId) &&
+    !(travelPlan && (requiresCustomTravelExample(latestConstraint)
+      || hasSelection && /按\s*(?:目的地|城市|地区|部门|事由|用途|费用类别|月份|月度)/u.test(latestConstraint)))
+  const usesRegisteredPlan = force && preparedExample && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
+    !draftSuggestionText(latestRequirement)
+  const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
   const local = draft && (usesRegisteredPlan || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))

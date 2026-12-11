@@ -258,3 +258,79 @@ test('draft row fill respects the limits of compact components', () => {
   assert.ok(dense.y >= Math.max(kpi.h, compact.h))
   assert.equal(layoutDraftBlocks([icon], [], 'rows')[0].w, 3)
 })
+
+test('a travel brief gives selected charts business titles and one consistent example', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-travel-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  const components = ['chart.parallel', 'chart.sunburst', 'chart.pie', 'ui.table', 'ui.metric-card']
+  const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '出差统计' }, {
+    sessionId: 'travel', attachments: [], galleryDraft: true, draftRequirements: '我要做一个出差统计，用这几个插件',
+    creationComponents: components.map(id => ({ id })), signal: t.signal,
+  }, undefined, registry.all())
+  const { doc } = artifacts.get('travel', saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.equal(doc.name, '出差统计')
+  assert.ok(doc.pages[0].blocks.every(block => /出差|差旅/u.test(block.title)))
+  assert.deepEqual(doc.dataSources.map(source => source.rows.length), [0])
+  const preview = draftPreviewDocument(doc, 0, 'zh')
+  const [parallel, hierarchy, pie, table, metric] = preview.doc.pages[0].blocks.map(block =>
+    preview.doc.dataSources.find(source => source.id === block.binding.sourceId).rows)
+  assert.deepEqual(doc.pages[0].blocks.map(block => block.draftExample?.rows), [parallel, hierarchy, pie, table, metric])
+  assert.ok(Object.hasOwn(parallel[0], '费用（元）'))
+  assert.ok(hierarchy.some(row => row['上级标识'] !== ''))
+  const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0)
+  assert.equal(sum(pie, '费用（元）'), sum(table, '费用（元）'))
+  assert.equal(sum(table, '费用（元）'), metric[0]['费用（元）'])
+  assert.ok(table.every(row => row['目的地'] && row['出差事由']))
+
+  const count = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '出差次数统计',
+    draftExamples: [{ id: 'bad', rows: [{ 地区: '上海', 曝光量: 8000 }] }],
+    charts: [
+      { componentId: 'chart.pie', title: '出差次数按事由分布', example: { dataset: 'bad', mapping: { category: '地区', value: '曝光量' } } },
+      { componentId: 'ui.table', title: '出差次数明细' },
+    ] }, { sessionId: 'travel-count', attachments: [], galleryDraft: true, draftRequirements: '统计出差次数，按事由分类',
+    creationComponents: ['chart.pie', 'ui.table'].map(id => ({ id })), signal: t.signal }, undefined, registry.all())
+  const frequency = draftPreviewDocument(count.doc, 0, 'zh').doc
+  const [reasonRows, tripRows] = frequency.pages[0].blocks.map(block => frequency.dataSources.find(source => source.id === block.binding.sourceId).rows)
+  assert.ok(reasonRows.every(row => row['出差事由'] && Object.hasOwn(row, '次数') && !Object.hasOwn(row, '曝光量')))
+  assert.equal(sum(reasonRows, '次数'), sum(tripRows, '次数'))
+  assert.ok(tripRows.every(row => !Object.hasOwn(row, '费用（元）')))
+})
+
+test('a model can supply one business example for multiple charts without creating business data', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-shared-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'specimen', attachments: [], galleryDraft: true, draftRequirements: '把样本检测耗时画出来并提供明细', signal: t.signal }
+  const rows = [{ 样本批次: '试验批 A', 耗时分钟: 32 }, { 样本批次: '试验批 B', 耗时分钟: 48 }]
+  const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
+    draftExamples: [{ id: 'lab', rows }], charts: [
+      { componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '样本批次', value: '耗时分钟' } } },
+      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { label: '样本批次', detail: '耗时分钟' } } },
+    ] }, owner, undefined, registry.all())
+  const { doc, receipt } = artifacts.get(owner.sessionId, saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.ok(doc.dataSources.every(source => source.rows.length === 0))
+  const visible = draftPreviewDocument(doc, 0, 'zh').doc
+  for (const block of visible.pages[0].blocks) assert.deepEqual(visible.dataSources.find(item => item.id === block.binding.sourceId).rows, rows)
+  const changed = await executeVisualWorkbench(artifacts, { kind: 'draft', ...receipt, pageId: doc.pages[0].id },
+    { ...owner, draftRequirements: '把「各批次样本检测耗时」换成饼图' }, undefined, registry.all())
+  const preview = draftPreviewDocument(changed.doc, 0, 'zh').doc
+  const pie = preview.pages[0].blocks.find(block => block.title === '各批次样本检测耗时')
+  assert.equal(pie.componentId, 'chart.pie')
+  assert.deepEqual(preview.dataSources.find(item => item.id === pie.binding.sourceId).rows, rows)
+})
+
+test('a goal-specific draft without a valid example does not show unrelated placeholder rows', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-missing-draft-example-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { artifacts.close(); await rm(directory, { recursive: true, force: true }) })
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
+    draftExamples: [{ id: 'lab', rows: [{ 批次: '试验批 A', 耗时: '无效' }] }],
+    charts: [{ componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '批次', value: '耗时' } } }],
+  }, { sessionId: 'missing-example', attachments: [], galleryDraft: true, draftSubject: '样本检测耗时',
+    draftRequirements: '把样本检测耗时画出来', signal: t.signal }, undefined, registry.all())
+  const presentation = draftPreviewDocument(doc, 0, 'zh')
+  assert.equal(presentation.illustrative, false)
+  assert.equal(presentation.doc.pages[0].blocks[0].binding.sourceId, 'session-source')
+  assert.ok(presentation.doc.dataSources.every(source => source.rows.length === 0))
+})

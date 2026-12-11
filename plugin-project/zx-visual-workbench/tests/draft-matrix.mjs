@@ -272,7 +272,36 @@ try {
     assert.equal(drafted.evidence.modelCalls, 0)
     const result = expectDraft(drafted, doc => doc.name === '出差统计' && contains(doc, 'chart.pie', { mode: 'pie' }))
     assert.deepEqual(drafted.actual.doc.pages[0].blocks.map(block => block.componentId), components.map(component => component.id))
+    assert.ok(drafted.actual.doc.pages[0].blocks.every(block => /出差|差旅/u.test(block.title)))
     return result
+  })
+  await run({ id: 'custom-goal-examples', input: ['生成实验室检测耗时看板，用柱状图对比不同样本批次的检测分钟数，并用明细表核对同一批次。'],
+    expected: '作品和卡片标题能说明检测目标，柱图与表格共享有样本批次和检测分钟数的示意记录。' }, async () => {
+    const prompt = '生成实验室检测耗时看板，用柱状图对比不同样本批次的检测分钟数，并用明细表核对同一批次。'
+    const result = await turn(await open('custom-goal-examples'), prompt, {
+      kind: 'draft', title: '样本检测耗时', draftExamples: [{ id: 'lab', rows: [{ 样本批次: '试验批 A', 检测分钟: 32 }, { 样本批次: '试验批 B', 检测分钟: 48 }] }],
+      charts: [
+        { componentId: 'chart.bar', title: '各样本批次检测耗时', example: { dataset: 'lab', mapping: { category: '样本批次', value: '检测分钟' } } },
+        { componentId: 'ui.table', title: '各样本批次检测耗时明细', example: { dataset: 'lab', mapping: { label: '样本批次', detail: '检测分钟' } } },
+      ],
+    })
+    const evidence = expectDraft(result, doc => /检测|耗时/u.test(doc.name))
+    const bar = result.actual.doc.pages[0].blocks.find(block => block.componentId === 'chart.bar')
+    const table = result.actual.doc.pages[0].blocks.find(block => block.componentId === 'ui.table')
+    assert.ok(/批次|检测|耗时/u.test(bar?.title) && /批次|检测|耗时/u.test(table?.title))
+    assert.ok(bar?.draftExample?.rows.length && table?.draftExample?.rows.length, JSON.stringify(evidence.wireCalls))
+    const { category, value: measure } = bar.draftExample.mapping
+    assert.ok(/批次|batch/iu.test(category), category)
+    assert.ok(/分钟|耗时|用时|minute|duration/iu.test(measure), measure)
+    const tableDimension = table.draftExample.mapping.label ?? table.draftExample.mapping.category ?? category
+    const tableMeasure = Object.keys(table.draftExample.rows[0]).find(column => column === measure)
+      ?? Object.keys(table.draftExample.rows[0]).find(column => /分钟|耗时|用时|minute|duration/iu.test(column))
+    const byBatch = (rows, dimension, metric) => rows.map(row => {
+      assert.ok(typeof row[dimension] === 'string' && typeof row[metric] === 'number')
+      return [row[dimension], row[metric]]
+    }).sort(([a], [b]) => a.localeCompare(b))
+    assert.deepEqual(byBatch(bar.draftExample.rows, category, measure), byBatch(table.draftExample.rows, tableDimension, tableMeasure))
+    return evidence
   })
   await run({ id: 'semantic-selected-brief', input: ['用刚才选的，给财务看差旅花在哪儿'],
     expected: '模型识别未命中关键词的首稿请求，使用已选组件且只保存一次。' }, async () => {

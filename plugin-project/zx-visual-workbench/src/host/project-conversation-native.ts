@@ -307,6 +307,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             gallery.prepareDraftFallback(sessionId, directEdit ? { kind: 'draft' } : input, (args, historicalDraft, retrySignal) => drafts.run(args, {
               sessionId, attachments: [], galleryDraft: true, creationComponents, creationTemplate,
               draftRequirements: run.target ? latestRequest : run.intent.constraints,
+              draftSubject: run.intent.goal.subject,
               ...(historicalDraft ? { historicalDraft: true } : {}), signal: retrySignal,
             }))
           }

@@ -2,14 +2,16 @@ import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
 import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
 import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shared/canvasGeometry'
-import { DRAFT_PLANS, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
+import { contextualExamplePlans, DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
+import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
 import { distinctValues } from '../shared/transforms'
 import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
 import { StoreError } from './projects'
 import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
 import { instantiateBusinessTemplate } from './business-templates'
+import { prepareDraftExamples } from './draft-examples'
 import { layoutDraftBlocks } from './draft-layout'
 import { getDraftComponentGuidance, inferDraftPurpose, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
 import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
@@ -200,7 +202,8 @@ function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, 
   })
 }
 
-function makeBlock(value: unknown, index: number, count: number, table: SourceTable, catalog: readonly CatalogComponent[], pending = false): { block: Block; component: CatalogComponent } {
+function makeBlock(value: unknown, index: number, count: number, table: SourceTable, catalog: readonly CatalogComponent[], pending = false,
+  examples?: ReturnType<typeof indexDraftExampleRows>): { block: Block; component: CatalogComponent } {
   if (!isRecord(value)) throw new StoreError('bad-request', '组件配置应为对象。')
   const componentId = requiredText(value.componentId, '组件 ID')
   const component = catalog.find(item => item.id === componentId)
@@ -236,18 +239,21 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
   const config = variant ? { ...isRecord(value.props) ? value.props : {}, ...variant.props } : value.props
   const props = pending ? draftProps(component, config) : (value.props ?? {}) as Record<string, unknown>
   const style = pending && component.styleSchema ? checkedConfig(value.style, component.styleSchema, '组件样式') : (value.style ?? {}) as Record<string, unknown>
+  const example = pending && isRecord(value.example) && typeof value.example.dataset === 'string'
+    ? validateDraftExample({ rows: examples?.get(value.example.dataset), mapping: value.example.mapping }, component.fields, componentId) : undefined
   return { component, block: {
     id: `block-${index + 1}`, componentId, title: value.title === undefined ? component.name.zh : requiredText(value.title, '组件名称'),
     x: count === 1 ? 0 : index % 2 * 6, y: Math.floor(index / 2) * 5, w: count === 1 ? 12 : 6, h: 5,
     props, style,
     binding: { sourceId: 'session-source', mapping, transforms },
+    ...(example ? { draftExample: example } : {}),
   } }
 }
 
-function nameDraftCards(components: readonly ReturnType<typeof makeBlock>[], plan: DraftPlanId): Block[] {
+function nameDraftCards(components: readonly ReturnType<typeof makeBlock>[], plan: DraftPlanId, topic?: string): Block[] {
   const titles = draftCardTitles(components.map(({ block, component }) => ({ ...block,
     componentNames: [component.name.zh, component.name.en, ...(component.draftVariants ?? []).flatMap(variant => [variant.name.zh, variant.name.en])],
-  })), plan, 'zh')
+  })), plan, 'zh', topic)
   return components.map(({ block }, index) => ({ ...block, title: titles[index] ?? block.title }))
 }
 
@@ -599,6 +605,7 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
   const request = owner.semanticDraft ? undefined : owner.draftRequirements
   const required = request ? explicitDraftCharts(request, registry) : []
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+  const examples = indexDraftExampleRows(input.draftExamples)
   const configured = (value: unknown, label: string): unknown[] => {
     if (value === undefined) return []
     if (!Array.isArray(value) || value.length > 12) throw new StoreError('bad-request', `${label}最多支持 12 张卡片。`)
@@ -638,7 +645,7 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
       throw new StoreError('bad-request', '请明确替换后的组件类型。')
     }
     const selected = required.findLast(pick => pick.componentId === value.componentId && pick.variant)
-    const proposal = makeBlock(selected ? { ...value, ...selected } : value, 0, 1, emptyTable, registry, true)
+    const proposal = makeBlock(selected ? { ...value, ...selected } : value, 0, 1, emptyTable, registry, true, examples)
     const { component } = proposal
     const [block] = nameDraftCards([proposal], inferDraftPlanId(base.name))
     const { minColumns, minRows } = getDraftComponentGuidance(block.componentId, block.props).geometry
@@ -647,6 +654,7 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
     }
     dependencies[component.id] = component.version
     replacements.set(original.id, { ...original, componentId: block.componentId, title: block.title, props: block.props, style: block.style,
+      ...(block.draftExample !== undefined ? { draftExample: block.draftExample } : {}),
       binding: { ...block.binding, sourceId: original.binding.sourceId } })
   }
   const rawAdditions = configured(input.addBlocks, '添加')
@@ -660,9 +668,9 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
   const source = base.dataSources.find(entry => entry.classification === 'pending' || entry.rows.length === 0)
   if (additions.length && !source) throw new StoreError('bad-request', '请在画布中为新增卡片选择数据源。')
   const used = new Set(base.pages.flatMap(entry => entry.blocks.map(block => block.id)))
-  const addedComponents = additions.map((value, index) => makeBlock(value, index, additions.length, emptyTable, registry, true))
+  const addedComponents = additions.map((value, index) => makeBlock(value, index, additions.length, emptyTable, registry, true, examples))
   for (const { component } of addedComponents) dependencies[component.id] = component.version
-  const appended = nameDraftCards(addedComponents, inferDraftPlanId(base.name)).map(block => {
+  const appended = nameDraftCards(addedComponents, inferDraftPlanId(base.name), base.name).map(block => {
     let id = block.id
     while (used.has(id)) id = `draft-${id}`
     used.add(id)
@@ -854,7 +862,10 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
-  const persist = (doc: WorkbenchDoc, allowHistorical = true) => {
+  const persist = async (doc: WorkbenchDoc, allowHistorical = true) => {
+    if (kind === 'draft' && owner.galleryDraft && doc.dataSources.every(source => source.rows.length === 0)) {
+      doc = prepareDraftExamples(doc, definitions ?? await loadCatalog(), owner.draftRequirements ?? purpose ?? '')
+    }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
       store.get(owner.sessionId, artifactId).receipt.revisionId !== revisionId
@@ -972,12 +983,14 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     : undefined
   const hasFocus = owner.draftRequirements !== undefined && inferDraftPurpose(evidence) !== undefined && recommended?.id !== 'overview'
   const composition = !required.length && hasFocus ? recommended : plan ?? recommended
+  const slots = composition && (composition.id === 'travel' || composition.id === 'travel-count')
+    ? focusTravelDraftSlots(composition.slots, evidence, composition.id === 'travel-count') : composition?.slots
   let charts = input.charts ?? (pending && locked?.length ? locked.map(item => ({ componentId: item.id }))
-    : pending && composition ? composition.slots.map(slot => ({ ...slot, title: slot.title.zh }))
+    : pending && slots ? slots.map(slot => ({ ...slot, title: slot.title.zh }))
     : pending && activePage ? activePage.blocks.map(block => ({ componentId: block.componentId, title: block.title, props: block.props, style: block.style,
       columns: block.w, rows: block.h })) : undefined)
   if (required.length && (charts === undefined || Array.isArray(charts))) charts = completeDraftCharts(charts ?? [], required, exact)
-  if (!required.length && hasFocus && Array.isArray(charts)) {
+  if (!required.length && hasFocus && Array.isArray(charts) && input.draftExamples === undefined && slots === composition?.slots) {
     const primary = recommended?.slots.find(slot => slot.role === 'main')
     if (primary && registry.some(component => component.id === primary.componentId)) {
       const purpose = getDraftComponentGuidance(primary.componentId, 'props' in primary ? primary.props : undefined).purposes[0]
@@ -1006,19 +1019,29 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (locked?.length && (charts.length !== locked.length || charts.some((chart, index) => !isRecord(chart) || chart.componentId !== locked[index].id))) {
     throw new StoreError('bad-request', '请保留用户选择的组件，按所选顺序传入。')
   }
+  const examples = pending ? indexDraftExampleRows(input.draftExamples) : undefined
   const components = charts.map((chart, index) => {
     const preset = locked?.[index]?.props
     const configured = preset && isRecord(chart) ? { ...chart, variant: undefined, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart
-    return makeBlock(configured, index, charts.length, table, registry, pending)
+    return makeBlock(configured, index, charts.length, table, registry, pending, examples)
   })
   const pageLayout = layout ?? activePage?.layout ?? 'grid'
   const requestedTitle = input.title === undefined ? undefined : requiredText(input.title, '成果名称')
   const titleContext = [evidence, purpose, base?.name, requestedTitle].filter(Boolean).join('\n')
-  const titlePlan = recommended?.id ?? plan?.id ?? inferDraftPlanId(titleContext)
-  const built = pending && owner.galleryDraft ? nameDraftCards(components, titlePlan) : components.map(({ block }) => block)
+  const inferredPlan = inferDraftPlanId(titleContext)
+  const titlePlan = inferredPlan === 'travel' || inferredPlan === 'travel-count' ? inferredPlan : recommended?.id ?? plan?.id ?? inferredPlan
+  const subject = owner.draftSubject?.trim()
+  const compositionName = composition?.id === 'overview' && subject ? subject : composition?.name.zh
+  const name = pending && owner.galleryDraft ? draftWorkTitle(requestedTitle ?? base?.name ?? compositionName ?? subject, titleContext, 'zh')
+    : requestedTitle ?? base?.name ?? composition?.name.zh ?? (kind === 'chart' ? components[0]?.block.title ?? '会话图表' : pending ? '数图草稿' : '会话组件组')
+  const travel = titlePlan === 'travel' || titlePlan === 'travel-count'
+  const requiresExample = travel ? requiresCustomTravelExample(titleContext)
+    : input.draftExamples !== undefined || Boolean(subject && !contextualExamplePlans.has(titlePlan))
+  const built = pending && owner.galleryDraft
+    ? nameDraftCards(components, titlePlan, subject ?? requestedTitle ?? base?.name).map(block =>
+      requiresExample && block.draftExample === undefined ? { ...block, draftExample: null } : block)
+    : components.map(({ block }) => block)
   const blocks = layoutDraftBlocks(built, pending ? charts : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)
-  const name = pending && owner.galleryDraft ? draftWorkTitle(requestedTitle ?? base?.name ?? composition?.name.zh, titleContext, 'zh')
-    : requestedTitle ?? base?.name ?? composition?.name.zh ?? (kind === 'chart' ? blocks[0]?.title ?? '会话图表' : pending ? '数图草稿' : '会话组件组')
   const pendingSource = { ...tableSource('session-source', pending ? '待绑定数据' : '会话数据', table),
     ...(pending ? { classification: 'pending' as const } : {}) }
   if (pending && base && activePage) {

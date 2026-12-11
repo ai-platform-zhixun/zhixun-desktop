@@ -33,6 +33,13 @@ export const DRAFT_PLANS = [
     slots: [line('核心指标趋势', 'Primary trend', 12, 'main'), metric('当前水平', 'Current level'), metric('周期变化', 'Period change'), metric('峰值', 'Peak'), bar('阶段对比', 'Period comparison'), donut('影响因素构成', 'Contributing factors')] },
   { id: 'sales-trend', name: { zh: '销售额趋势', en: 'Sales trends' }, purpose: { zh: '查看各期销售额变化并核对数值', en: 'Review sales totals over time and check the underlying values' },
     slots: [line('销售额趋势', 'Sales over time', 12, 'main'), table('各期销售额明细', 'Sales by period')] },
+  { id: 'travel', name: { zh: '出差统计', en: 'Business travel overview' }, purpose: { zh: '查看差旅费用、出差次数、费用构成和出差明细', en: 'Review travel spending, trip counts, cost breakdown, and detailed records' },
+    slots: [metric('出差总费用', 'Total travel expenses'), metric('出差总次数', 'Total business trips'),
+      line('月度出差费用趋势', 'Monthly travel expenses', 12, 'main'), bar('各部门出差费用对比', 'Travel expenses by department'),
+      donut('出差费用构成', 'Travel expense breakdown'), table('出差费用明细', 'Travel expense records')] },
+  { id: 'travel-count', name: { zh: '出差次数统计', en: 'Business trip counts' }, purpose: { zh: '查看各部门出差次数、月度变化及出差事由', en: 'Review counts by department, month, and trip purpose' },
+    slots: [metric('出差总次数', 'Total business trips'), bar('各部门出差次数', 'Trips by department', 7, 'main'),
+      donut('出差事由构成', 'Trips by purpose'), line('月度出差次数', 'Monthly business trips'), table('出差次数明细', 'Business trip records')] },
   { id: 'comparison', name: { zh: '对比排名', en: 'Rankings' }, purpose: { zh: '逐个比较部门、对象或类别', en: 'Compare teams, items, or categories' },
     slots: [bar('对象排名', 'Ranking', 8, 'main'), metric('对比对象数', 'Items compared'), table('对比明细', 'Comparison details')] },
   { id: 'hiring', name: { zh: '招聘漏斗', en: 'Hiring funnel' }, purpose: { zh: '从投递到入职追踪阶段转化和岗位进度', en: 'Track recruiting conversion and open roles' },
@@ -82,6 +89,29 @@ export const DRAFT_PLANS = [
 export const DRAFT_PLAN_IDS = DRAFT_PLANS.map(plan => plan.id)
 export type DraftPlanId = typeof DRAFT_PLANS[number]['id']
 
+export const contextualExamplePlans: ReadonlySet<DraftPlanId> = new Set([
+  'attendance', 'hiring', 'hiring-backlog', 'hiring-details', 'hiring-trends', 'sales-trend',
+  'travel', 'travel-count', 'personnel', 'organization', 'meeting', 'project', 'exceptions',
+])
+
+export const requiresCustomTravelExample = (brief: string): boolean =>
+  /预算|超支|同比|环比|差旅政策|budget|year-over-year/iu.test(brief)
+
+/** Choose the lead travel projection from the dimension requested in the user's brief. */
+export function focusTravelDraftSlots(slots: readonly DraftSlot[], request: string, countOnly: boolean): readonly DraftSlot[] {
+  const dimension = /按\s*(目的地|城市|地区|部门|事由|用途|费用类别|费用类型|月度?|月份)/u.exec(request)?.[1]
+  if (!dimension) return slots
+  const measures = countOnly ? ['出差次数', 'trip counts'] : ['出差费用', 'travel expenses']
+  const match = /月/u.test(dimension) ? 'chart.line' : /事由|用途|费用/u.test(dimension) ? 'dsh-context.donut' : 'chart.bar'
+  const lead = slots.find(entry => entry.componentId === match)
+  if (!lead) return slots
+  const category = /月/u.test(dimension) ? '月份' : /城市|地区/u.test(dimension) ? '目的地'
+    : /用途/u.test(dimension) ? '事由' : /费用/u.test(dimension) ? '费用类别' : dimension
+  const english = { 月份: 'month', 目的地: 'destination', 部门: 'department', 事由: 'purpose', 费用类别: 'expense category' } as const
+  return [{ ...lead, role: 'main', title: { zh: '按' + category + '统计' + measures[0], en: measures[1] + ' by ' + english[category as keyof typeof english] } },
+    ...slots.filter(entry => entry !== lead).map(entry => entry.role === 'main' ? { ...entry, role: 'support' as const } : entry)]
+}
+
 /** Prefer the user's latest explicit focus, then infer from the leading question. */
 export function inferDraftPlanId(prompt: string): DraftPlanId {
   const text = prompt.normalize('NFKC')
@@ -89,6 +119,10 @@ export function inferDraftPlanId(prompt: string): DraftPlanId {
   const focus = priorities.length > 1 ? priorities[priorities.length - 1]
     .split(/[。！？；;!?\n]|[，,]?\s*(?:其次|另外|辅助|之后|然后|\bsecondary\b|\balso show\b)/iu)[0] : text
   const purpose = inferDraftPurpose(focus)
+  if (/差旅|出差|\b(?:business travel|travel expenses|business trips)\b/iu.test(text)) {
+    return /次数|频次|人次|几次|trip counts?|number of trips/iu.test(focus) &&
+      !/费用|报销|花费|金额|支出|spending|expenses?|cost/iu.test(focus) ? 'travel-count' : 'travel'
+  }
   if (/招聘|招募|岗位招聘|入职|recruit|hiring/iu.test(text)) {
     if (purpose === 'details') return 'hiring-details'
     if (purpose === 'comparison') return 'hiring-backlog'

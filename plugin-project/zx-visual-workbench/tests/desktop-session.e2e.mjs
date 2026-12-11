@@ -759,8 +759,17 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       assert.equal(result.doc.name, '出差统计')
       assert.deepEqual(result.doc.pages[0].blocks.map(card => card.componentId), components.map(component => component.id))
       assert.equal(result.doc.pages[0].blocks[2].props.mode, 'pie')
+      assert.ok(result.doc.pages[0].blocks.every(card => /出差|差旅/u.test(card.title)))
     })
     assert.equal(modelRequests.length, beforeTravelRequests)
+    await observe('travel-count-example', await openNew(), '做一个出差次数统计，按事由展示', async result => {
+      const table = result.doc.pages[0].blocks.find(card => card.componentId === 'ui.table')
+      assert.match(table?.title, /出差次数/u)
+      const detail = preview.locator('.zx-infinite-card').filter({ hasText: table.title })
+      await detail.getByText('出差事由', { exact: true }).waitFor({ timeout: resultTimeout })
+      await detail.getByText('次数', { exact: true }).waitFor({ timeout: resultTimeout })
+      assert.equal(await detail.getByText('费用（元）', { exact: true }).count(), 0)
+    })
     if (usageLiveModel) {
       const interpretedSession = await openNew()
       assert.equal((await selectComponents(interpretedSession)).ok, true)

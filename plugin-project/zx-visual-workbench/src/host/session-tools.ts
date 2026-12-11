@@ -100,6 +100,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
           sessionId: session.id, attachments: references, signal, ...(historicalDraft ? { historicalDraft: true } : {}),
           creationComponents, creationTemplate, canvas, galleryDraft,
           ...(draftTurn ? { draftRequirements: draftTurn.target ? draftConstraintText(draftTurn.intent.latestRequirement) : draftTurn.intent.constraints } : {}),
+          ...(draftTurn?.intent.goal.subject ? { draftSubject: draftTurn.intent.goal.subject } : {}),
           ...(draftTurn?.intent.semantic ? { semanticDraft: true } : {}),
           ...(draftTurn?.choiceAnswered ? { confirmedDraftTarget: true } : {}),
           ...(attachmentStore === undefined ? {} : { read: (ref, signal) => attachmentStore.readFileStream(ref, signal) }),
