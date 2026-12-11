@@ -1,8 +1,8 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.6.1'
-export const CHANGELOG_V030 = `更新公告 · v0.6.1
+export const CHANGELOG_VERSION = 'v0.1.0'
+export const CHANGELOG_V030 = `更新公告 · v0.1.0
 
-本版统一智询插件发布版本号。
+个人工作台随工作台抽屉交付，内置插件从本版开始按智询版本编号。
 
 ✨ 控制室首次引导、状态小灯重做与 DSH 0.2.2 兼容
 

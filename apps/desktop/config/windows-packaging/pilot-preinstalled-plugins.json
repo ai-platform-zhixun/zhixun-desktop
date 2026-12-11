@@ -3,9 +3,9 @@
   "plugins": [
     {
       "name": "zhixun_sidebar",
-      "version": "0.1.2",
+      "version": "0.1.0",
       "directory": "dsh-better-sidebar-original",
-      "artifact": "release/zhixun_sidebar-0.1.2.tgz",
+      "artifact": "release/zhixun_sidebar-0.1.0.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "LICENSE", "dist/index.js", "dist/client.js", "dist/client-editor.js",
@@ -13,18 +13,10 @@
       ]
     },
     {
-      "name": "zx-context",
-      "version": "0.90.2",
-      "directory": "dsh-context",
-      "artifact": "release/zx-context-0.90.2.tgz",
-      "patch": "cordis.patch.yml",
-      "files": ["LICENSE", "dist/index.js", "dist/client.js"]
-    },
-    {
       "name": "@michengai/dsh-skills-manager",
-      "version": "1.5.8",
+      "version": "0.1.0",
       "directory": "dsh-skills-manager-original",
-      "artifact": "release/michengai-dsh-skills-manager-1.5.8.tgz",
+      "artifact": "release/michengai-dsh-skills-manager-0.1.0.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "LICENSE", "dist/index.js", "dist/desktop-library.js", "dist/client.js", "dist/skill-icons.js",
@@ -42,45 +34,18 @@
       "dependencyArtifacts": ["release/fflate-0.8.3.tgz"]
     },
     {
-      "name": "dsh-mnemon",
-      "version": "0.5.45",
-      "directory": "zx-mnemon",
-      "artifact": "release/dsh-mnemon-0.5.45.tgz",
-      "patch": "cordis.patch.yml",
-      "files": ["LICENSE", "dist/index.js", "dist/client.js"],
-      "dependencyArtifacts": [
-        "release/dsh-mnemon-source-runtime-0.5.19-zx.2.tgz",
-        "release/dsh-mnemon-source-documents-0.6.0-zx.2.tgz",
-        "release/dsh-mnemon-strategy-default-three-tier-0.5.13-zx.1.tgz"
-      ]
-    },
-    {
       "name": "dsh-worktable",
-      "version": "0.6.1",
+      "version": "0.1.0",
       "directory": "dsh-worktable",
-      "artifact": "release/dsh-worktable-0.6.1.tgz",
+      "artifact": "release/dsh-worktable-0.1.0.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
     },
     {
-      "name": "zx-visual-workbench",
-      "version": "1.8.54",
-      "directory": "zx-visual-workbench",
-      "artifact": "release/zx-visual-workbench-1.8.54.tgz",
-      "patch": "cordis.patch.yml",
-      "files": [
-        "LICENSE", "dist/index.js", "dist/client.js", "dist/spreadsheet.js", "dist/assets/licenses/sheetjs-LICENSE.txt",
-        "dist/assets/locale/zh.json", "dist/assets/component-catalog.json", "skills/visual-workbench-session/SKILL.md",
-        "skills/visual-workbench-draft/SKILL.md", "skills/visual-workbench-canvas/SKILL.md",
-        "skills/visual-chart-builder/SKILL.md", "skills/visual-ui-builder/SKILL.md",
-        "skills/visual-widget-builder/SKILL.md", "skills/visual-workbench-builder/SKILL.md"
-      ]
-    },
-    {
       "name": "dsh-market-pro",
-      "version": "1.22.5",
+      "version": "0.1.0",
       "directory": "dsh-market-pro",
-      "artifact": "release/dsh-market-pro-1.22.5.tgz",
+      "artifact": "release/dsh-market-pro-0.1.0.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "LICENSE.zod", "dist/index.js", "dist/client.js", "dist/resources/manifest.json"]
     }
