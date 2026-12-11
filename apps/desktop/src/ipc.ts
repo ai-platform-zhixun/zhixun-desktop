@@ -26,7 +26,6 @@ export const DESKTOP_IPC = {
   employeeKeyReveal: 'dsh-desktop:employee-key-reveal',
   employeeKeySave: 'dsh-desktop:employee-key-save',
   employeeIdentityRead: 'dsh-desktop:employee-identity-read',
-  employeeIdentitySignIn: 'dsh-desktop:employee-identity-sign-in',
   bootFailed: 'dsh-desktop:boot-failed',
   browserAcquire: 'dsh-desktop:browser-acquire',
   browserRelease: 'dsh-desktop:browser-release',
@@ -106,8 +105,7 @@ export interface DesktopUpdatePresentation {
 
 export type EmployeeIdentityStatus =
   | { status: 'signed-in' | 'offline'; name: string }
-  | { status: 'signed-out' | 'unconfigured' | 'rejected' }
-export type EmployeeSignInResult = 'ok' | 'unavailable' | 'rejected' | 'unconfigured' | 'storage' | 'busy'
+  | { status: 'signed-out' | 'unconfigured' | 'rejected' | 'unavailable' }
 
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
 export interface DshDesktopProductApi {
@@ -124,7 +122,6 @@ export interface DshDesktopProductApi {
   }
   readonly employeeIdentity?: {
     status(): Promise<EmployeeIdentityStatus>
-    signIn(value: string): Promise<EmployeeSignInResult>
   }
   /**
    * Local machine description for the feedback questionnaire.

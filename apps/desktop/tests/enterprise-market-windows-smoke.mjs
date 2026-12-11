@@ -91,12 +91,13 @@ async function startBrowser(executable, profile, origin, token, publicKeyPath, i
   const environment = {
     ...process.env, DSH_DESKTOP_RELEASE_PREVIEW: '1', DSH_DESKTOP_PREVIEW_ROOT: profile,
     DSH_TELEMETRY_DISABLED: '1', USERPROFILE: profile, ZHIXUN_MARKET_URL: origin,
-    ZHIXUN_MARKET_TOKEN: token, ZHIXUN_MARKET_ORGANIZATION_ID: 'zhixun-test',
+    DCE_LITELLM_API_KEY: token, ZHIXUN_MARKET_ORGANIZATION_ID: 'zhixun-test',
     ZHIXUN_MARKET_PUBLIC_KEY_FILE: publicKeyPath, ZHIXUN_TEST_MARKET_MARKER: join(profile, tickFile),
     ZHIXUN_TEST_MARKET_BLOCK_DISPOSAL: blockDisposal ? '1' : '0',
     ZHIXUN_TEST_MARKET_CHILD: blockDisposal && childProbe ? '1' : '0',
   }
   delete environment.ELECTRON_RUN_AS_NODE
+  delete environment.ZHIXUN_MARKET_TOKEN
   const child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
     cwd: dirname(executable), env: environment, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   })
@@ -439,7 +440,8 @@ try {
   assert.equal(listing.status, 200)
   const employee = randomUUID()
   const operations = randomUUID()
-  const actor = (subjectId, role, departmentIds) => ({ schemaVersion: 1, organizationId: 'zhixun-test', subjectId, role, departmentIds })
+  const actor = (subjectId, role, departmentIds) => ({ schemaVersion: 1, organizationId: 'zhixun-test', subjectId, role, departmentIds,
+    ...(role === 'employee' ? { member: { id: subjectId, name: subjectId } } : {}) })
   const identities = new Map([[admin, actor('test-admin', 'administrator', [])], [employee, actor('test-finance', 'employee', ['finance'])],
     [operations, actor('test-operations', 'employee', ['operations'])]])
   templateTarget = await startHttpMcpFixture()

@@ -25,7 +25,6 @@ function createProductApi(): DshDesktopProductApi {
       },
       employeeIdentity: {
         status: () => ipcRenderer.invoke(DESKTOP_IPC.employeeIdentityRead),
-        signIn: value => ipcRenderer.invoke(DESKTOP_IPC.employeeIdentitySignIn, value),
       },
     } : {}),
     fileActions: {

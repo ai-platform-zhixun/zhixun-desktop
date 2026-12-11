@@ -19,11 +19,10 @@ import { authorizeUrlWithTheme } from './authorize-url.ts'
 import { BrowserLogin } from './browser-login.ts'
 import { AccountOnboarding } from './AccountOnboarding.tsx'
 import { AccountPlatformHost, type AccountPlatformHostInjected } from './AccountPlatformHost.tsx'
-import { AccountMenu } from './AccountMenu.tsx'
+import { AccountMenu, type EmployeeIdentityBridge } from './AccountMenu.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
 import { EmployeeKeySection, type EmployeeKeyBridge } from './EmployeeKeySection.tsx'
-import { EmployeeIdentitySection, type EmployeeIdentityBridge } from './EmployeeIdentitySection.tsx'
 import { accountClientMetadata } from './client-metadata.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type AccountKey } from './locales.ts'
 import { AccountQuotaNotice, type AccountQuotaNoticeInjected } from './AccountQuotaNotice.tsx'
@@ -271,16 +270,8 @@ export function apply(ctx: Context): void {
     children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },
   }, AccountMenu)))
   if (employeeKey !== undefined) {
-    const employeeIdentity = dshDesktop?.employeeIdentity
-    if (employeeIdentity !== undefined) {
-      ctx.slots.inject('settings.section', () => ctx.slots.register({
-        name: 'settings.section', id: 'account', order: -11,
-        label: () => ctx.locale.getSnapshot().active.startsWith('zh') ? '企业登录' : 'Enterprise sign-in',
-        inject: () => ({ employeeIdentity, chinese: ctx.locale.getSnapshot().active.startsWith('zh') }),
-      }, EmployeeIdentitySection))
-    }
     ctx.slots.inject('settings.section', () => ctx.slots.register({
-      name: 'settings.section', id: employeeIdentity === undefined ? 'account' : 'employee-model-key', order: -10, label: () => t('employeeKeyNav'),
+      name: 'settings.section', id: 'account', order: -10, label: () => t('employeeKeyNav'),
       locale: 'settings.account', inject: () => ({ employeeKey }),
     }, EmployeeKeySection))
     return

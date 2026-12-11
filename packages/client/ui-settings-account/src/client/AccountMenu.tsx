@@ -9,7 +9,6 @@ import { SignOutDialog } from './SignOutDialog.tsx'
 import { SignInDialog } from './SignInDialog.tsx'
 import { LogoutIcon } from './LogoutIcon.tsx'
 import { AccountAvatar } from './AccountAvatar.tsx'
-import type { EmployeeIdentityBridge } from './EmployeeIdentitySection.tsx'
 import type {} from './account-ui.ts'
 import css from './AccountMenu.module.css'
 
@@ -18,6 +17,10 @@ export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsRenderSl
   /** When present, opens Settings directly. Empty names use the Settings label. */
   readonly localUserName?: string
   readonly employeeIdentity?: EmployeeIdentityBridge
+}
+
+export interface EmployeeIdentityBridge {
+  status(): Promise<{ status: 'signed-in' | 'offline'; name: string } | { status: 'signed-out' | 'unconfigured' | 'rejected' | 'unavailable' }>
 }
 
 /** The signed-in label stays empty while the profile loads.

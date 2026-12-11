@@ -37,7 +37,7 @@ import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
-import { DESKTOP_IPC, EMPLOYEE_KEY_ARGUMENT, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
+import { DESKTOP_IPC, EMPLOYEE_KEY_ARGUMENT, SCHEME, assertDesktopSender, type DesktopUpdateState, type EmployeeIdentityStatus } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, employeeAboutMessages, employeeCloseMessages, employeeDesktopVersion, employeeWelcomeBrand, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
@@ -78,7 +78,7 @@ import { DesktopBackgroundNotice } from './background-notice.ts'
 import { configureDesktopPilot } from './desktop-pilot.ts'
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
 import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
-import { EmployeeSignIn, type EmployeeSignInResult } from './enterprise-market/employee-sign-in.ts'
+import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
 
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -458,15 +458,14 @@ async function main(): Promise<void> {
     ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
   const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
   await identity.restore()
-  const employeeCredential = identity.credential
   const openMarket = (credential: string | undefined) => prepareDesktopMarket({
     resources: process.resourcesPath,
     deploymentDigest,
     directory: join(app.getPath('userData'), 'enterprise-market'),
-    environment: credential === undefined ? process.env : { ...process.env, ZHIXUN_MARKET_TOKEN: credential },
+    environment: desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
     onError: error => { console.warn('enterprise market configuration unavailable', error) },
   })
-  let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(employeeCredential)
+  let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(undefined)
   const setMarketVersions = () => {
     if (enterpriseMarket === undefined) return
     const runtime = app.isPackaged ? readDesktopRuntime(resources.dsh) : undefined
@@ -766,6 +765,42 @@ async function main(): Promise<void> {
     pollMarketPolicy()
     marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
     marketPoll.unref()
+  }
+
+  let savingEmployeeKey = false
+  let checkingEmployeeIdentity: Promise<EmployeeIdentityStatus> | undefined
+  const marketHostCanSwitch = () => !savingEmployeeKey && !quitting && !shuttingDown
+    && updateState.phase !== 'installing' && workspaceRecovery === undefined
+  const refreshEmployeeIdentity = (): Promise<EmployeeIdentityStatus> => {
+    checkingEmployeeIdentity ??= (async (): Promise<EmployeeIdentityStatus> => {
+      const host = backend.host
+      if (identityOrigin === undefined) return { status: 'unconfigured' }
+      if (host === undefined) return { status: 'unavailable' }
+      const key = await host.revealEmployeeKey()
+      const state = await identity.status(key)
+      const credential = 'name' in state ? key ?? undefined : undefined
+      if (!marketHostCanSwitch() || credential === marketEnvironment.ZHIXUN_MARKET_TOKEN || backend.host !== host) return state
+      const next = await openMarket(credential)
+      if (next.hostEnvironment.ZHIXUN_MARKET_TOKEN === marketEnvironment.ZHIXUN_MARKET_TOKEN) return state
+      const activity = await host.inspectQuit().catch(() => undefined)
+      if (!activity || activity.activeTasks || activity.scheduledTasks || !marketHostCanSwitch() || backend.host !== host) {
+        next.synchronizer?.dispose()
+        return state
+      }
+      stopMarketPolicy()
+      enterpriseMarket = next.synchronizer
+      marketEnvironment = next.hostEnvironment
+      setMarketVersions()
+      await restartMarketHost()
+      startMarketPolicy()
+      return state
+    })().catch((): EmployeeIdentityStatus => ({ status: 'unavailable' }))
+      .finally(() => { checkingEmployeeIdentity = undefined })
+    return checkingEmployeeIdentity
+  }
+  const refreshAfterSavingEmployeeKey = async (): Promise<void> => {
+    await checkingEmployeeIdentity
+    await refreshEmployeeIdentity()
   }
 
   const updateErrors = new WeakMap<DesktopUpdateState, Promise<void>>()
@@ -1118,32 +1153,9 @@ async function main(): Promise<void> {
     return (await readWelcomeState()).hasApiKey
   })
   if (desktopPilot) {
-    let savingEmployeeKey = false
-    let signingIn = false
     ipcMain.handle(DESKTOP_IPC.employeeIdentityRead, (event) => {
       assertProductSender(event)
-      return identity.status()
-    })
-    ipcMain.handle(DESKTOP_IPC.employeeIdentitySignIn, async (event, key: unknown): Promise<EmployeeSignInResult> => {
-      assertProductSender(event)
-      if (signingIn || quitting || shuttingDown || updateState.phase === 'installing') return 'busy'
-      signingIn = true
-      try {
-        const inspection = await backend.host?.inspectQuit().catch(() => undefined)
-        if (!inspection || inspection.activeTasks || inspection.scheduledTasks) return 'busy'
-        const result = await identity.signIn(key)
-        if (result === 'ok' && identity.credential !== marketEnvironment.ZHIXUN_MARKET_TOKEN) {
-          const next = await openMarket(identity.credential)
-          if (next.synchronizer === undefined) return 'unconfigured'
-          stopMarketPolicy()
-          enterpriseMarket = next.synchronizer
-          marketEnvironment = next.hostEnvironment
-          setMarketVersions()
-          await restartMarketHost()
-          startMarketPolicy()
-        }
-        return result
-      } finally { signingIn = false }
+      return refreshEmployeeIdentity()
     })
     ipcMain.handle(DESKTOP_IPC.employeeKeyRead, (event) => {
       assertProductSender(event)
@@ -1158,7 +1170,11 @@ async function main(): Promise<void> {
       assertProductSender(event)
       if (welcomeBackend === undefined || typeof value !== 'string' || savingEmployeeKey) return { ok: false }
       savingEmployeeKey = true
-      try { return await welcomeBackend.save(value) }
+      try {
+        const result = await welcomeBackend.save(value)
+        if (result.ok) void refreshAfterSavingEmployeeKey()
+        return result
+      }
       finally { savingEmployeeKey = false }
     })
   }
@@ -1688,6 +1704,7 @@ async function main(): Promise<void> {
           const saved = await welcomeBackend.save(apiKey)
           if (!saved.ok) return saved
           await enterWorkspace()
+          if (desktopPilot) void refreshAfterSavingEmployeeKey()
           return { ok: true }
         },
         skip: enterWorkspace,
