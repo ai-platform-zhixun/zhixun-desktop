@@ -824,7 +824,7 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
         assert.equal(result.doc.pages[0].blocks[0].componentId, componentId)
         await preview.locator('[data-preview-review]:not([data-preview-review="checking"])').waitFor({ timeout: resultTimeout })
         const stage = preview.locator('.vw-gallery-preview-stage')
-        await stage.getByText(label, { exact: true }).first().waitFor({ timeout: resultTimeout })
+        await stage.locator('svg text').filter({ hasText: label }).first().waitFor({ timeout: resultTimeout })
         assert.ok(await stage.locator(edge).count() >= 2, 'Business nodes remain connected in the settled preview')
       })
       if (relationship && id === 'approval-flow') {
