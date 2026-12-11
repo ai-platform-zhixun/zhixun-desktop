@@ -760,11 +760,11 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     const replacements = [
       ['折线图', 'chart.line', {}, 'path'],
       ['散点图', 'chart.scatter', {}, 'circle'],
-      ['热力图（矩阵热力图）', 'chart.heatmap', { mode: 'matrix' }, 'rect'],
+      ['热力图（矩阵热力图）', 'chart.heatmap', { mode: 'matrix' }, '[data-key] rect[data-cell]'],
       ['Box plot', 'chart.boxplot', {}, '[data-boxplot-mark="median"]'],
       ['树图（纵向）', 'chart.tree', { orientation: 'vertical' }, '[data-group^="depth:"]'],
-      ['桑基图', 'chart.sankey', {}, '[data-key]'],
-      ['真实中国地图', 'chart.map', {}, '[data-map="province"]'],
+      ['桑基图', 'chart.sankey', {}, 'path[data-key]'],
+      ['真实中国地图', 'chart.map', {}, '[data-map="province"]:not([data-level="0"])'],
       ['横向柱状图', 'chart.bar', { orientation: 'horizontal' }, 'rect'],
     ]
     let current = choiceResult
@@ -778,7 +778,8 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       for (const [key, value] of Object.entries(props)) assert.deepEqual(card.props[key], value, `${name}: ${key}`)
       assert.deepEqual(sibling, choiceResult.doc.pages[0].blocks[1], name)
       const visual = preview.locator('.zx-infinite-card').filter({ hasText: originalCard.title }).locator('svg[role="img"]')
-      await visual.locator(mark).first().waitFor({ timeout: resultTimeout })
+      await visual.first().waitFor({ timeout: resultTimeout })
+      await visual.locator(mark).first().waitFor({ state: 'attached', timeout: resultTimeout })
       current = changed
       console.log(`Final desktop: ${name} saved and rendered a data mark.`)
     }
