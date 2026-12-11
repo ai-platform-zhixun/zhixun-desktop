@@ -149,7 +149,9 @@ const model = createServer(async (request, response) => {
     if (relayMiMo && body.stream && body.tools?.some(item => item.function?.name === 'visual_workbench')) {
       const latestUser = messages.findLastIndex(message => message.role === 'user')
       const afterSave = messages.slice(latestUser + 1).some(message => message.role === 'tool' && textOf(message).startsWith('已生成样式草稿「'))
-      const attempt = { started: performance.now(), firstResponseMs: undefined, afterSave }
+      const attempt = { started: performance.now(), firstResponseMs: undefined, afterSave,
+        ...(threeTurnMode ? { feedback: messages.slice(latestUser + 1).filter(message => message.role === 'tool')
+          .slice(-4).map(message => textOf(message).slice(0, 500)) } : {}) }
       modelRequests.push(attempt)
       const controller = new AbortController()
       response.once('close', () => { if (!response.writableFinished) controller.abort() })

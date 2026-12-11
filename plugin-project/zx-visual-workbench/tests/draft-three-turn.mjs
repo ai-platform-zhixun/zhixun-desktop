@@ -145,10 +145,12 @@ function verifyDraftIntent(result, expected, baseline) {
     const detail = blocks.find(block => expected.includes.includes(block.componentId))?.draftExample
     assert.ok(chart?.rows.length >= 2 && detail?.rows.length >= 2, '主图和明细都有示意数据')
     const columns = Object.keys(detail.rows[0])
-    const numerator = columns.find(name => expected.reconciliation.numerator.test(name))
-    const denominator = columns.find(name => expected.reconciliation.denominator.test(name))
     const category = chart.mapping.category
-    assert.ok(numerator && denominator && columns.includes(category), '明细包含分组、分子和分母列')
+    const inputs = columns.filter(name => name !== category && name !== chart.mapping.value)
+    const numerator = inputs.find(name => expected.reconciliation.numerator.test(name))
+    const denominator = inputs.find(name => expected.reconciliation.denominator.test(name))
+    assert.ok(numerator && denominator && numerator !== denominator && columns.includes(category),
+      `明细应包含分组、分子和分母列（分组：${category}，明细：${columns.join('、')}）`)
     for (const row of chart.rows) {
       const records = detail.rows.filter(item => item[category] === row[category])
       const total = records.reduce((sum, item) => sum + item[numerator], 0)
@@ -303,6 +305,7 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
     }
     record.elapsedMs = Math.round(performance.now() - started)
     record.modelCalls = modelRequests.length - modelStart
+    if (record.result !== 'pass') record.modelSteps = modelRequests.slice(modelStart).map(({ firstResponseMs, feedback }) => ({ firstResponseMs, feedback }))
     records.push(record)
     console.log(JSON.stringify(record))
   }

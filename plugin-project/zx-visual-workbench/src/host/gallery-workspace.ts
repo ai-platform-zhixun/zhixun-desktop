@@ -422,7 +422,7 @@ export class GalleryWorkspaceStore {
     const turn = this.draftTurns.get(sessionId)
     if (turn?.id !== id || turn.state !== 'running' || this.turnScopeConflict(sessionId)) return
     const { constraints, goal } = turn.intent
-    turn.confirmedFocus = focus.slice(0, 200)
+    turn.confirmedFocus = [turn.confirmedFocus, focus.slice(0, 200)].filter(Boolean).join(' · ').slice(-2400)
     turn.intent = { ...turn.intent, goal: { ...goal, focus }, confirmedFocus: focus,
       selectionPlan: undefined, constraints: `${constraints}\n重点展示${focus}。` }
     // A preset prepared before the question cannot represent the confirmed scope.

@@ -5,7 +5,7 @@ export const productionDraftCases = [
     choices: [/每吨/u], requiredChoices: 1,
     expected: { first: ['chart.bar'], includes: ['ui.table', 'ui.filterable-table'], goal: [/用水|耗水/u, /每吨|单位/u],
       fields: { value: /每吨|吨.*水|单位.*水/u }, confirmedFocus: /每吨/u, planning: true,
-      reconciliation: { numerator: /用水总量|耗水量|用水量/u, denominator: /吨数|洗衣量|衣物.*重量|重量.*吨/u } },
+      reconciliation: { numerator: /用水.*量|水耗|耗水.*量/u, denominator: /(?:洗衣|衣物|洗涤).*?(?:吨|量|重)/u } },
   },
   {
     id: 'production-cold-room-recovery', label: '冷库运营 · 五周恢复时长只出一张趋势图',
