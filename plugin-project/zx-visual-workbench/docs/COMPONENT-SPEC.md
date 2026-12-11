@@ -56,12 +56,12 @@
 
 ### 草稿换型验收
 
-新增组件、变体或名称别名时，运行 `npm test`。其中 `tests/draft-composition.test.mjs` 从源码注册表列举组件与草稿变体。新注册项会进入换型测试，无需手动录入测试清单。
+将新组件加入[注册表](../src/client/registry/index.ts)。可在草稿中选用的变体在[组件库目录](../src/client/app/galleryComponentCatalog.ts)登记名称、别名和对应属性。新增或修改组件、变体及别名后，在插件目录运行 `npm test`。换型测试从这些注册项生成用例。
 
 - 本地执行覆盖已登记的组件 ID、中英文名称和「组件名称（变体名称）」。双向替换沿用目标卡片 ID 和待绑定的数据源。当前作品产生新版本，旧版本、同页其他卡片和其他页面可以独立核对。
 - 变体配置必须通过属性校验。不同组件可共用「横向」等变体名，完整名称可明确指定组件。只提供有歧义的变体名或未注册名称时，保留当前版本。
 - 需要数据的组件在草稿中提供可读的示意数据。示意数据仅供预览，保存版本保留待绑定状态。检查新组件主图形、空态、深浅主题和窄卡片布局。组件有特有图形或数据约束时，增加相应的渲染或计算断言。
-- 发布前运行 `node tests/desktop-session.e2e.mjs --gallery-draft-save`，在待交付的 Windows 包验证原生会话、保存回执及预览，变更涉及组件渲染时一并检查该组件的实际画面。[数图交付验收](../skills/visual-workbench-acceptance/SKILL.md)
+- 发布前运行 `node tests/desktop-session.e2e.mjs --gallery-draft-save`，在待交付的 Windows 包验证原生会话、保存回执及预览。界面收到保存回执后再提示完成。变更涉及组件渲染时一并检查该组件的实际画面。[数图交付验收](../skills/visual-workbench-acceptance/SKILL.md)
 
 ## Schema 编写要求
 
