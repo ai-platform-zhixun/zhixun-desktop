@@ -306,7 +306,7 @@ test('a model can supply one business example for multiple charts without creati
   const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
     draftExamples: [{ id: 'lab', rows }], charts: [
       { componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '样本批次', value: '耗时分钟' } } },
-      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { label: '样本批次', detail: '耗时分钟' } } },
+      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { rows: '样本批次' } } },
     ] }, owner, undefined, registry.all())
   const { doc, receipt } = artifacts.get(owner.sessionId, saved.receipt.artifactId, saved.receipt.revisionId)
   assert.ok(doc.dataSources.every(source => source.rows.length === 0))

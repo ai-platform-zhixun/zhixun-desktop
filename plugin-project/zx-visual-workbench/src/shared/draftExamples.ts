@@ -45,9 +45,10 @@ export function validateDraftExample(value: unknown, fields?: readonly ExampleFi
   if (entries.length > 16) return undefined
   const mapping: DraftExample['mapping'] = {}
   for (const [key, expression] of entries) {
-    const field = fields?.find(field => field.key === key)
     if (!/^[a-z][a-zA-Z0-9]*$/u.test(key) || key === 'constructor' || key === 'prototype'
-      || fields && !field || typeof expression !== 'string' || expression.length > 200) return undefined
+      || typeof expression !== 'string' || expression.length > 200) return undefined
+    const field = fields?.find(field => field.key === key)
+    if (fields && !field) continue
     const columns = names.has(expression) ? [expression] : expression.split(/[,，、;；]/u).map(name => name.trim())
     if (columns.some(column => !names.has(column)) || columns.length > 1 && field && !field.multiple) return undefined
     if (field && ['value', 'size', 'weight'].includes(field.role)) {

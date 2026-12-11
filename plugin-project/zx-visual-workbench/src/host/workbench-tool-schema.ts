@@ -10,7 +10,7 @@ export const DRAFT_CHART = {
   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
-  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables.',
+  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For ui.table, mapping can be {} to show all columns.',
     properties: { dataset: REQUIRED_STRING, mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name, e.g. category → 检测批次, value → 耗时（分钟）.' } } },
   columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
   rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
@@ -57,7 +57,7 @@ export function galleryDraftToolSchema(componentIds: readonly string[] = []) {
     parameters: {
       ...parameterSchemaSpecToJsonSchema({
         kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE, ...DRAFT_UPDATE,
-        charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties } },
+        charts: { type: 'array', description: 'Send an array of chart objects. Each card has one role and may refer to a draftExamples dataset.', items: { type: 'object', additionalProperties: false, properties } },
       }),
       additionalProperties: false,
     },

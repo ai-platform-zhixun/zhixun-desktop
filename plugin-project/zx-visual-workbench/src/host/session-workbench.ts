@@ -863,7 +863,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
   const persist = async (doc: WorkbenchDoc, allowHistorical = true) => {
-    if (kind === 'draft' && owner.galleryDraft && doc.dataSources.every(source => source.rows.length === 0)) {
+    if (kind === 'draft' && owner.galleryDraft && !base && doc.dataSources.every(source => source.rows.length === 0)) {
       doc = prepareDraftExamples(doc, definitions ?? await loadCatalog(), owner.draftRequirements ?? purpose ?? '')
     }
     owner.signal.throwIfAborted()
