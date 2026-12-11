@@ -190,11 +190,14 @@ test('the live registry drives conversation replacements, saved scope, and draft
   }
   const base = artifacts.create(owner.sessionId, draft)
   const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
-  const ambiguousNames = [...variantsByName].filter(([, count]) => count > 1).map(([name]) => name)
+  const chartDirections = new Set(['横向', '纵向'])
+  const ambiguousNames = [...variantsByName].filter(([name, count]) => count > 1 && !chartDirections.has(name)).map(([name]) => name)
   for (const label of [...ambiguousNames, '无此组件']) {
     await assert.rejects(run(input, `把「${target.title}」换成${label}`), { code: 'unknown-component' })
     assert.equal(artifacts.get(owner.sessionId, input.artifactId).receipt.revisionId, input.revisionId)
   }
+  const oriented = await run(input, `把「${target.title}」换成横向`)
+  assert.deepEqual(oriented.doc.pages[1].blocks[0], { ...target, props: { ...target.props, orientation: 'horizontal' } })
   const single = await run({ charts: [{ componentId: 'chart.bar' }] })
   const intent = evaluateDraftTurn([], '改成Heatmap', true)
   assert.ok(intent.local && intent.force)

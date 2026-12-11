@@ -256,8 +256,10 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const prompt = message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n')
           const hasSelection = gallery.creationFor(sessionId).length > 0 || gallery.creationTemplateFor(sessionId) !== undefined
           const transcript = draftTranscript(agent.session)
-          const hasDraft = Boolean(scope.reviewed ?? scope.latest)
-          const intent = evaluateDraftTurn(transcript, prompt, hasDraft, hasSelection)
+          const currentDraft = scope.reviewed ?? scope.latest
+          const hasDraft = Boolean(currentDraft)
+          const previousEdit = gallery.lastSavedDraftEdit(sessionId, turn, currentDraft)
+          const intent = evaluateDraftTurn(transcript, prompt, hasDraft, hasSelection, previousEdit)
           gallery.beginDraftTurn(sessionId, turn, intent, scope.latest)
           const prepare = () => {
             const run = gallery.draftTurnFor(sessionId)
@@ -297,10 +299,13 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           }
           if (intent.question && intent.questionOptions?.length) {
             const zh = /[\p{Script=Han}]/u.test(intent.question)
-            gallery.prepareDraftChoice(sessionId, { question: intent.question, options: intent.questionOptions.map(label => ({
-              label, requirement: zh ? `请直接生成数图样式草稿。\n${intent.constraints}\n重点展示${label}。`
-                : `Create a visual draft now.\n${intent.constraints}\nFocus on ${label}.`,
-            })) }, accept)
+            const options = intent.questionOptions.map(label => {
+              const focus = intent.questionKind === 'attrition-metric' && (label === '两者都看' || label === 'Both measures')
+                ? zh ? '离职人数和离职率' : 'departure counts and attrition rates' : label
+              return { label, requirement: zh ? `请直接生成数图样式草稿。\n${intent.constraints}\n重点展示${focus}。`
+                : `Create a visual draft now.\n${intent.constraints}\nFocus on ${focus}.` }
+            })
+            gallery.prepareDraftChoice(sessionId, { question: intent.question, options }, accept)
             return
           }
           if (drafts.choices && isDirectDraftEdit(draftConstraintText(intent.latestRequirement))) {

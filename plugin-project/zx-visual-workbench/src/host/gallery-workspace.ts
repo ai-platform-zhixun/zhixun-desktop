@@ -226,6 +226,15 @@ export class GalleryWorkspaceStore {
     return this.reviewedDrafts.get(sessionId)
   }
 
+  lastSavedDraftEdit(sessionId: string, turnId: number, current?: GalleryDraftTarget): string | undefined {
+    if (!current) return undefined
+    const previous = this.completedDrafts.get(sessionId)
+    if (!previous || previous.id + 1 !== turnId) return undefined
+    const receipt = previous?.result?.receipt
+    return receipt?.artifactId === current.artifactId && receipt.revisionId === current.revisionId &&
+      previous.target?.pageId === current.pageId ? previous.intent.latestRequirement : undefined
+  }
+
   beginDraftTurn(sessionId: string, id: number, intent: DraftTurnIntent, latest?: GalleryDraftTarget): void {
     const existing = this.draftTurns.get(sessionId)
     if (existing?.id === id) return

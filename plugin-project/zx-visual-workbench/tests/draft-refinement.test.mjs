@@ -41,6 +41,8 @@ test('requirement refinement uses the current session model and returns a sugges
   assert.equal(request.provider, target.provider)
   assert.equal(request.sessionId, id)
   assert.equal(request.tools, undefined)
+  assert.match(request.system, /latest explicit correction only to the item it changes/u)
+  assert.match(request.system, /state the alternatives without silently choosing one/u)
   assert.deepEqual(JSON.parse(request.messages[0].content[0].text), { original: '让负责人定位招聘卡在哪些岗位', selectedComponents: ['chart.bar'] })
 })
 

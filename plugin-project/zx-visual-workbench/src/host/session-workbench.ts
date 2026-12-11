@@ -645,18 +645,23 @@ function matchDraftCards(page: WorkbenchDoc['pages'][number], target: string | u
 /** Offer current-page cards when a direct edit needs a target. */
 export function draftTargetChoices(request: string, page: WorkbenchDoc['pages'][number], registry: readonly CatalogComponent[]) {
   const edit = readDraftEdit(request)
-  if (!edit || (edit.kind !== 'remove' && edit.kind !== 'replace' && edit.kind !== 'rename')) return undefined
+  if (!edit || !('target' in edit)) return undefined
   if (edit.kind === 'replace' && !explicitDraftCharts(edit.component, registry, true).length) return undefined
-  const matches = matchDraftCards(page, edit.target, registry)
+  const applicable = edit.kind === 'orientation' ? page.blocks.filter(block => block.componentId === 'chart.bar') : page.blocks
+  const matches = matchDraftCards(page, edit.target, registry).filter(block => applicable.includes(block))
   if (!page.blocks.length || matches.length === 1 || edit.kind === 'remove' && page.blocks.length === 1) return undefined
-  const eligible = matches.length ? matches : page.blocks
-  return { question: edit.kind === 'remove' ? '要移除这页的哪张卡片？' : edit.kind === 'rename' ? '要给这页的哪张卡片改名？' : '要替换这页的哪张卡片？',
+  const eligible = matches.length ? matches : applicable
+  if (!eligible.length) return undefined
+  const question = { remove: '要移除这页的哪张卡片？', rename: '要给这页的哪张卡片改名？',
+    replace: '要替换这页的哪张卡片？', orientation: '要调整这页哪张柱状图的方向？' }[edit.kind]
+  return { question,
     options: eligible.map(block => {
       const name = registry.find(component => component.id === block.componentId)?.name.zh ?? block.componentId
       const label = `第 ${page.blocks.indexOf(block) + 1} 张 · ${block.title || name}`
       const target = `「${block.id}」`
       const requirement = edit.kind === 'replace' ? `把${target}换成${edit.component}`
-        : edit.kind === 'rename' ? `把卡片${target}的标题改为「${edit.title}」` : `删除${target}`
+        : edit.kind === 'rename' ? `把卡片${target}的标题改为「${edit.title}」`
+          : edit.kind === 'orientation' ? `把${target}${edit.orientation === 'horizontal' ? '横过来' : '竖过来'}` : `删除${target}`
       return { label, requirement }
     }),
   }
@@ -665,8 +670,14 @@ export function draftTargetChoices(request: string, page: WorkbenchDoc['pages'][
 function editSpecificDraftCard(base: WorkbenchDoc, page: WorkbenchDoc['pages'][number], request: DraftCardAction,
   input: Record<string, unknown>, registry: readonly CatalogComponent[], owner: SessionInput): WorkbenchDoc {
   const matches = matchDraftCards(page, request.target, registry)
+    .filter(block => request.kind !== 'orientation' || block.componentId === 'chart.bar')
+  if (request.kind === 'orientation' && !matches.length) throw new StoreError('bad-request', '请选择当前页的一张柱状图来调整方向。')
   if (matches.length !== 1) throw new StoreError('bad-request', '请指定当前页唯一的卡片标题或 ID。')
   const [original] = matches
+  if (request.kind === 'orientation') {
+    const updated = applyDraftBlockUpdates(page, [{ blockId: original.id, props: { orientation: request.orientation } }], registry, undefined)
+    return { ...base, pages: base.pages.map(entry => entry.id === page.id ? updated : entry) }
+  }
   if (request.kind === 'rename') {
     const updates = [{ blockId: original.id, title: request.title }]
     if (input.updateBlocks !== undefined && (!Array.isArray(input.updateBlocks) || input.updateBlocks.length !== 1 ||
@@ -733,6 +744,7 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
     case 'replace':
     case 'remove':
     case 'rename':
+    case 'orientation':
       return editSpecificDraftCard(base, page, edit, input, registry, owner)
     case 'keep':
       return keepOnlyDraftComponent(base, page, edit.component, registry)
@@ -797,7 +809,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     if (edit) {
       const registry = definitions ?? await loadCatalog()
       const doc = applyScopedDraftEdit(base, activePage, edit, input, registry, owner)
-      return persist(doc, edit.kind !== 'keep' && edit.kind !== 'replace')
+      return persist(doc, edit.kind !== 'keep' && edit.kind !== 'replace' && edit.kind !== 'orientation')
     }
   }
   const theme = base?.theme ?? owner.creationTemplate?.theme ?? { mode: 'dark' as const, accent: '#4c8dff', density: 'compact' as const }

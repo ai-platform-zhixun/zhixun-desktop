@@ -795,6 +795,33 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     assert.ok(created.doc.pages[0].blocks.some(block => block.componentId === 'chart.bar'))
     console.log('Final desktop: native clickable choices resolved the exact card or first draft focus, and skipping an edit kept the saved revision.')
 
+    const metricSession = await openNew()
+    await enter('对比各部门离职情况，使用浅色主题')
+    const metricOptions = questionPanel(page)
+    await metricOptions.getByRole('radio', { name: '离职人数', exact: true }).waitFor({ timeout: resultTimeout })
+    await metricOptions.getByRole('radio', { name: '离职率', exact: true }).waitFor({ timeout: resultTimeout })
+    if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
+      await metricOptions.screenshot({ path: join(dirname(installer), 'attrition-metric-choices.png'), scale: 'css' })
+    }
+    const compared = await receive(metricSession, () => answerQuestion(page, '两者都看'))
+    assert.equal(compared.doc.theme.mode, 'light')
+    assert.deepEqual(compared.doc.pages[0].blocks.map(block => block.title), ['各部门离职人数对比', '各部门离职率对比'])
+    await enter('把它竖过来，其他别动')
+    const orientations = questionPanel(page)
+    await orientations.getByRole('radio', { name: /第 2 张.*各部门离职率对比/u }).waitFor({ timeout: resultTimeout })
+    assert.equal(await preview.getAttribute('data-draft-revision'), compared.receipt.revisionId)
+    const vertical = await receive(metricSession, () => answerQuestion(page, /第 2 张.*各部门离职率对比/u), compared.receipt.revisionId)
+    assert.equal(vertical.receipt.artifactId, compared.receipt.artifactId)
+    const [count, rate] = compared.doc.pages[0].blocks
+    assert.deepEqual(vertical.doc.pages[0].blocks, [count, { ...rate, props: { ...rate.props, orientation: 'vertical' } }])
+    const correction = await receive(metricSession, () => enter('不对，换成折线图'), vertical.receipt.revisionId)
+    const [correctedCount, correctedRate] = correction.doc.pages[0].blocks
+    assert.equal(correction.receipt.artifactId, compared.receipt.artifactId)
+    assert.deepEqual(correctedCount, count)
+    assert.equal(correctedRate.id, rate.id)
+    assert.equal(correctedRate.componentId, 'chart.line')
+    console.log('Final desktop: metric choice, spoken orientation and follow-up correction saved the intended cards.')
+
     const exactSession = await openNew()
     const exactBefore = await receive(exactSession, () => enter(draftCases.components.input[1]))
     const exactBar = exactBefore.doc.pages[0].blocks.find(block => block.componentId === 'chart.bar')

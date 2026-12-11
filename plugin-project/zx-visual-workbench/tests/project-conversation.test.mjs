@@ -159,6 +159,64 @@ test('direct draft edits leave compound instructions for the shared tool', async
     { kind: 'rename', target: '各部门离职率对比', title: '部门现状' })
 })
 
+test('spoken card edits preserve the target and only reuse a verified prior edit on correction', async t => {
+  const { evaluateDraftTurn, readDraftEdit } = await fixture(t)
+  for (const text of ['把它横过来，其他别动', '请帮我把这张图改成横着的，其余卡片保持不变', '转成横向']) {
+    assert.deepEqual(readDraftEdit(text), { kind: 'orientation', target: undefined, orientation: 'horizontal' }, text)
+  }
+  const prior = '把「部门对比」换成饼图'
+  for (const text of ['不对，换成折线图', '不是饼图，是折线图', '还是改成折线图吧']) {
+    const intent = evaluateDraftTurn([], text, true, false, prior)
+    assert.equal(intent.local, true, text)
+    assert.deepEqual(readDraftEdit(intent.latestRequirement), { kind: 'replace', target: '部门对比', component: '折线图' }, text)
+  }
+  assert.equal(readDraftEdit(evaluateDraftTurn([], '换成折线图', true, false, prior).latestRequirement).target, undefined)
+  assert.equal(readDraftEdit('把它横过来，然后删掉第二张图'), undefined)
+  assert.equal(readDraftEdit('先不要把它横过来'), undefined)
+})
+
+test('department attrition asks about a material metric once and preserves user requirements', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  for (const text of ['对比各部门离职情况', '看看哪个部门离职更严重，浅色主题', '想看看各部门的员工流失差异']) {
+    const intent = evaluateDraftTurn([], text, false)
+    assert.equal(intent.force, false, text)
+    assert.deepEqual(intent.questionOptions, ['离职人数', '离职率', '两者都看'], text)
+  }
+  const current = '请直接生成数图样式草稿。\n对比各部门离职情况，浅色主题。\n重点展示离职率。'
+  const chosen = evaluateDraftTurn([], current, false)
+  assert.equal(chosen.question, undefined)
+  assert.equal(chosen.local, true)
+  assert.equal(draftFallbackInput(chosen, false).themeMode, 'light')
+  assert.deepEqual(draftFallbackInput(chosen, false).charts.map(card => card.title), ['各部门离职率对比'])
+  const both = evaluateDraftTurn([], '比较各部门的离职人数和离职率', false)
+  assert.deepEqual(draftFallbackInput(both, false).charts.map(card => card.title), ['各部门离职人数对比', '各部门离职率对比'])
+  const refined = '请直接生成数图样式草稿。\n我的原始需求\n比较各部门离职情况\n\n可调整的构图建议\n建议用离职人数。'
+  assert.equal(evaluateDraftTurn([], refined, false).questionKind, 'attrition-metric')
+  const correction = evaluateDraftTurn([{ role: 'user', text: '比较各部门离职率，使用深色主题' }], '不对，改看离职人数', false)
+  assert.equal(draftFallbackInput(correction, false).themeMode, 'dark')
+  assert.deepEqual(draftFallbackInput(correction, false).charts.map(card => card.title), ['各部门离职人数对比'])
+  assert.equal(evaluateDraftTurn([], '只提供各部门离职情况的设计建议', false).question, undefined)
+})
+
+test('conversational corrections can reuse only the immediately preceding saved card edit in the same scope', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
+  const target = { artifactId: 'work', revisionId: 'before', pageId: 'first' }
+  const request = '把「部门对比」换成饼图'
+  await gallery.setDraftTarget(sessionId, target)
+  gallery.beginTurnScope(sessionId, 1, { reviewed: target })
+  gallery.beginDraftTurn(sessionId, 1, evaluateDraftTurn([], request, true))
+  await gallery.runDraft(sessionId, { kind: 'draft' }, t.signal, async () => ({
+    receipt: { ...target, sessionId, revisionId: 'saved' }, doc: {},
+  }))
+  const saved = { ...target, revisionId: 'saved' }
+  assert.equal(gallery.lastSavedDraftEdit(sessionId, 2, saved), request)
+  assert.equal(gallery.lastSavedDraftEdit(sessionId, 3, saved), undefined)
+  for (const other of [target, { ...saved, pageId: 'other' }, { ...saved, artifactId: 'other' }]) {
+    assert.equal(gallery.lastSavedDraftEdit(sessionId, 2, other), undefined)
+  }
+})
+
 test('draft fallback keeps original appearance when a refinement suggests a conflicting theme', async t => {
   const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
   const input = '请直接生成数图样式草稿。我的原始需求\n用深色主题和通栏，标题为「月度销售」。\n\n可调整的构图建议\n建议浅色主题和网格，标题为「销售概览」。'
@@ -374,6 +432,24 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     }] }
     const resumed = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [vague, answer], signal: vagueSignal })))
     assert.equal(resumed.find(chunk => chunk.type === 'block-end').block.name, 'visual_workbench')
+
+    const attrition = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '看看各部门的离职情况，浅色主题' }] })
+    const metricSignal = new AbortController().signal
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: attrition, turn: 3 })
+    await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 3, step: 1, signal: metricSignal, messages: [attrition], modelSelection }, async () => ({ kind: 'enter', messages: [attrition] }))
+    const askMetric = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [attrition], signal: metricSignal })))
+    const metricCall = askMetric.find(chunk => chunk.type === 'block-end').block
+    assert.equal(metricCall.name, 'ask_user_question')
+    const [metricQuestion] = JSON.parse(metricCall.arguments).questions
+    assert.deepEqual(metricQuestion.options.map(option => option.label), ['离职人数', '离职率', '两者都看'])
+    const metricAnswer = { role: 'tool', toolCallId: metricCall.id, content: [{ type: 'text',
+      text: JSON.stringify({ answers: [{ id: metricQuestion.id, selected: ['两者都看'] }] }) }] }
+    const metricResult = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [attrition, metricAnswer], signal: metricSignal })))
+    const metricSave = metricResult.find(chunk => chunk.type === 'block-end').block
+    assert.equal(metricSave.name, 'visual_workbench')
+    const metricArgs = JSON.parse(metricSave.arguments)
+    assert.equal(metricArgs.themeMode, 'light')
+    assert.deepEqual(metricArgs.charts.map(chart => chart.title), ['各部门离职人数对比', '各部门离职率对比'])
 
     const simplify = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我只要一个柱图' }] })
     const current = { artifactId: 'draft', revisionId: 'draft-revision', pageId: 'first' }

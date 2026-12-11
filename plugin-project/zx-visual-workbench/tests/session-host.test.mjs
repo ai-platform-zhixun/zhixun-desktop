@@ -265,6 +265,24 @@ test('the same draft executor handles named add, ordinal removal, card rename an
   assert.equal(store.storage.get(owner.sessionId, original.receipt.artifactId).receipt.revisionId, removed.receipt.revisionId)
 })
 
+test('spoken orientation edits retain other chart settings and ambiguous references cannot save', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, details])
+  const owner = { sessionId: 'draft-orientation', attachments: [], signal: t.signal, galleryDraft: true }
+  const base = await execute(store, { kind: 'draft', charts: [
+    { componentId: bar.id, title: '部门', props: { mode: 'grouped', orientation: 'vertical' } },
+    { componentId: bar.id, title: '岗位', props: { orientation: 'vertical' } },
+    { componentId: details.id, title: '明细' },
+  ] }, owner)
+  const modify = text => execute(store, { kind: 'draft', ...base.receipt }, { ...owner, draftRequirements: text })
+  await assert.rejects(modify('把它横过来，其他别动'), { code: 'bad-request' })
+  assert.equal(store.storage.get(owner.sessionId, base.receipt.artifactId).receipt.revisionId, base.receipt.revisionId)
+  const revised = await modify('请帮我把「岗位」改成横着的，其他别动')
+  assert.equal(revised.receipt.artifactId, base.receipt.artifactId)
+  const [first, second, detail] = base.doc.pages[0].blocks
+  assert.deepEqual(revised.doc.pages[0].blocks, [first, { ...second, props: { ...second.props, orientation: 'horizontal' } }, detail])
+})
+
 test('adding to a reviewed draft keeps existing block IDs and an unknown removal saves nothing', async t => {
   const { execute, store } = await harness(t)
   const owner = { sessionId: 'structure', attachments: [], signal: AbortSignal.timeout(20000), galleryDraft: true }

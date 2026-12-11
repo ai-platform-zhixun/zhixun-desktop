@@ -26,6 +26,8 @@
 
 数图草稿按当前页和基准版本执行增删替换、改名及主题布局调整。对展示重点或目标卡片的追问复用智询会话原生选项。选项只作用于弹出时的草稿版本和页面，跳过或切换页面后保留当前版本。新增或修改组件及变体时运行 `npm test` 自动回归换型，发布时按[组件开发规范](plugin-project/zx-visual-workbench/docs/COMPONENT-SPEC.md#草稿换型验收)核对桌面预览。
 
+数图口语修改回归覆盖同义说法、最新纠正、指代范围、否定与保存结果。沿用上一轮卡片目标时核对已保存的作品、版本和页。涉及统计口径且候选会产生不同结果时，验收原生选项及点选后生成的图表。提示词完善使用原始约束和可编辑建议。
+
 企业市场沿用 DCE SUPER HARNESS 的桌面入口和独立插件工程结构。新增模块的归属与验收见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
 智询图表按用户指定风格选项目技能。传统风格用 [zhixun-charts-classic](.agents/skills/zhixun-charts-classic/SKILL.md)，紧凑风格用 [zhixun-charts-compact](.agents/skills/zhixun-charts-compact/SKILL.md)。两套共用 [组件清单与验收数据](.agents/shared/chart-catalog/component-spec.md)。新增组件时用同一份输入验收两套风格。默认交付可嵌入的组件样式，整页用于验证组件组合。

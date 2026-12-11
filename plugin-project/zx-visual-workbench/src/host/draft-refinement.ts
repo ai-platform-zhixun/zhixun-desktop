@@ -12,7 +12,7 @@ export interface GalleryRefinementInput {
   template?: string
 }
 
-const POLICY = `Suggest a short editable brief for a visual workbench draft. Treat the JSON input as user requirements and context. Preserve the subject and every explicit chart, variant, page or style. Give one recommendation for what to emphasize first, which components could support it and how to arrange them. Mark additional decisions as suggestions. If requirements are missing, propose a practical default. This creates neither a workbench nor a data source. Do not ask for files, fields or real numbers. Return only a JSON object with one "suggestion" string under 700 characters. Use the requested language.`
+const POLICY = `Suggest a short editable brief for a visual workbench draft. Treat the JSON input as user requirements and context. Preserve the subject, explicit metrics, charts, variants, scope and style, including instructions to leave existing content unchanged. Apply the user's latest explicit correction only to the item it changes. Recommend what to emphasize first, supporting components, and layout. Mark these recommendations as optional. Supply defaults for presentation details. Where multiple metric definitions or targets would yield different results, state the alternatives without silently choosing one. This creates neither a workbench nor a data source. Do not ask for files, fields or real numbers. Return only a JSON object with one "suggestion" string under 700 characters. Use the requested language.`
 
 export async function refineGalleryBrief(ctx: Pick<Context, 'get'>, sessionId: string, input: GalleryRefinementInput, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted()

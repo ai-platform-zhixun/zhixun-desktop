@@ -49,10 +49,21 @@ const appearanceLabel = /^(?:(?:浅色|深色|浅底|深底|白底|黑底)(?:主
 const unquote = (value: string) => value.trim().replace(/^[「“"']|[」”"']$/gu, '').trim()
 const combinedComponents = (value: string) => value.split(/(?:和|与|或|以及|及|\+|\band\b|\bor\b)/iu).filter(hasNamedComponent).length > 1
 const keepsOtherCards = (value: string) => /^[\s，,。！.!]*(?:(?:其余|其他)(?:卡片|图表|组件|页面|设置)?(?:和页面)?(?:均|都)?(?:保留|(?:保持)?不变)|保留(?:其余|其他)(?:卡片|图表|组件|页面|设置)?(?:和页面)?)[。！.!]?$/u.test(value)
+const unchangedRemainder = /[，,]\s*(?:其余|其他|剩下的)(?:卡片|图表|组件|页面|设置)?(?:都|全)?(?:别动|别改|不动|不改|保留|(?:保持)?不变)$/u
+const vagueCard = /^(?:它|这张|那张|(?:这|那|当前|选中)的?(?:张)?(?:图表|卡片|组件|图)|(?:this|that)(?: card| chart)?|it)$/iu
+const cardReference = (value: string | undefined) => value && !vagueCard.test(value) ? value : undefined
+const correctionLead = /^(?:(?:不对|说错了|我改主意了)[，,。\s]+|(?:还是|改回)\s*)/u
+const changeOfMind = (text: string) => correctionLead.test(text) || /^不是.{1,40}[，,]\s*(?:而?是|要|改成|换成)/u.test(text)
+const attritionComparison = (text: string) => /离职|员工流失|人员流失|\b(?:attrition|employee turnover)\b/iu.test(text)
+  && /(?:部门|团队|\b(?:department|team)s?\b)/iu.test(text)
+  && /对比|比较|差异|各部门|哪个|哪些|最多|最严重|\b(?:compar\w*|by department|by team|which)\b/iu.test(text)
+const attritionCounts = /离职(?:人数|人次|数量)|(?:员工|人员)流失人数|\b(?:attrition counts?|departure counts?|departure headcount)\b/iu
+const attritionRates = /离职率|(?:员工|人员)流失率|\b(?:attrition|turnover) rates?\b/iu
+type AttritionMetric = 'count' | 'rate' | 'both'
 
 /** Reject a standalone instruction to leave the current edit unapplied. */
 export const prohibitsDraftEdit = (text: string): boolean =>
-  /^(?:请\s*)?(?:(?:不要再?|请勿|先别|别|不用|无需|不需要)\s*(?:删除|删掉|移除|去掉|去除|添加|增加|替换|换成|改成|改为)|(?:do not|don't)\s+(?:remove|delete|add|replace|change|switch)\b)/iu.test(text.trim())
+  /^(?:请\s*)?(?:(?:先不要再?|不要再?|请勿|先别|别|不用|无需|不需要)\s*(?:(?:把|将)[^，,。；;\n]{1,100}?)?(?:删除|删掉|移除|去掉|去除|添加|增加|替换|换成|改成|改为|横过来|竖过来)|(?:do not|don't)\s+(?:remove|delete|add|replace|change|switch)\b)/iu.test(text.trim())
 
 /** Recognize a standalone request for exactly one named component on the current page. */
 export function draftOnlyComponentLabel(text: string): string | undefined {
@@ -77,16 +88,22 @@ export function draftReplacementRequest(text: string): { target?: string; compon
 
 export type DraftCardAction = { kind: 'replace'; target?: string; component: string }
   | { kind: 'remove'; target?: string } | { kind: 'rename'; target?: string; title: string }
+  | { kind: 'orientation'; target?: string; orientation: 'horizontal' | 'vertical' }
 export type DraftEdit = DraftCardAction | { kind: 'add' | 'keep'; component: string }
   | { kind: 'appearance'; title?: string; themeMode?: 'light' | 'dark'; layout?: 'rows' | 'grid' }
 
 /** Parse discrete edits without accepting compound or negated requests as direct writes. */
 export function readDraftEdit(text: string): DraftEdit | undefined {
   const prompt = text.normalize('NFKC').trim().replace(/[。！.!]$/u, '').trim()
+    .replace(unchangedRemainder, '').replace(correctionLead, '').replace(/吧$/u, '')
   const keep = draftOnlyComponentLabel(prompt)
   if (keep && !combinedComponents(keep)) return { kind: 'keep', component: keep }
-  const match = draftReplacementRequest(prompt)
-  if (match && !combinedComponents(match.component)) return { kind: 'replace', ...match }
+  const action = prompt.replace(/^(?:麻烦|请)?\s*帮我\s*/u, '')
+  const orientation = action.match(/^(?:请\s*)?(?:(?:把|将)\s*(「[^」]+」|“[^”]+”|[^，,。！？；;\n]+?)\s*)?(?:(?:改成|换成|转成|切换为|改为)\s*)?((?:横|竖)(?:向|过来|着(?:的)?|着放))$/u)
+  if (orientation) return { kind: 'orientation', target: cardReference(orientation[1] && unquote(orientation[1])),
+    orientation: orientation[2].startsWith('横') ? 'horizontal' : 'vertical' }
+  const match = draftReplacementRequest(action)
+  if (match && !combinedComponents(match.component)) return { kind: 'replace', ...match, target: cardReference(match.target) }
   const add = prompt.match(/^(?:请\s*)?(?:再\s*)?(?:增加|添加|加上|加|补充)\s*(?:(?:一|1)\s*[个张项]\s*)?([^，,。！!？?；;\n]+)$/u)
     ?? prompt.match(/^(?:please\s+)?(?:add|append)\s+(?:(?:one|a|an)\s+)?([^,!?;\n]+)$/iu)
   if (add && hasNamedComponent(add[1]) && !combinedComponents(add[1])) return { kind: 'add', component: unquote(add[1]) }
@@ -171,6 +188,8 @@ export interface DraftTurnIntent {
   goal: DraftDesignGoal
   question?: string
   questionOptions?: readonly string[]
+  questionKind?: 'attrition-metric'
+  attritionMetric?: AttritionMetric
 }
 
 function contentOf(text: string): string {
@@ -246,7 +265,32 @@ function draftQuestion(requirements: string, goal: DraftDesignGoal, followUp: bo
     : `${goal.subject ? `这张${goal.subject}数图` : '这张数图'}的主图要突出${choice.zh[0]}，还是${choice.zh[1]}？` }
 }
 
-export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], current: string, hasDraft: boolean, hasSelection = false): DraftTurnIntent {
+function correctedReplacement(requirement: string, previous?: string): string {
+  const text = requirement.normalize('NFKC')
+  const contrast = text.match(/^不是.{1,40}[，,]\s*(?:而?是|要|改成|换成)\s*([^，,。！!？?；;\n]+)[。！!]?$/u)
+  const correction = contrast ? `换成${contrast[1]}` : /^改回/u.test(text) ? text.replace(/^改回/u, '换成') : requirement
+  const edit = readDraftEdit(correction)
+  if (!edit || (edit.kind !== 'replace' && edit.kind !== 'orientation') || edit.target) return correction
+  const prior = previous && readDraftEdit(previous)
+  const referent = changeOfMind(text) || /^(?:(?:请|帮我)\s*)?(?:把|将)\s*(?:它|这张图|那张图)/u.test(text)
+  if (!referent || !prior || !('target' in prior) || prior.kind === 'remove' || !prior.target) return correction
+  const target = `「${prior.target}」`
+  if (edit.kind === 'orientation') return `把${target}${edit.orientation === 'horizontal' ? '横过来' : '竖过来'}`
+  return `把${target}换成${edit.component}`
+}
+
+function requestedAttritionMetric(lines: readonly string[]): AttritionMetric | undefined {
+  for (const line of [...lines].reverse()) {
+    const requested = line.split(/[，,。；;\n]/u).filter(part => !/^\s*(?:不(?:是|看|要|用)|别看|排除)/u.test(part))
+    const count = requested.some(part => attritionCounts.test(part))
+    const rate = requested.some(part => attritionRates.test(part))
+    if (count || rate) return count && rate ? 'both' : count ? 'count' : 'rate'
+  }
+  return undefined
+}
+
+export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], current: string, hasDraft: boolean, hasSelection = false,
+  previousEdit?: string): DraftTurnIntent {
   const open = history.slice(history.findLastIndex(line => line.role === 'draft') + 1)
   const prohibited = textRequest(current) || hasDraft && prohibitsDraftEdit(current) || UNRELATED.test(current) && !REQUEST.test(current)
   const namedRequest = namedDraftRequest(current)
@@ -258,12 +302,15 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     ? thread.findLast(line => line.role === 'user' && !RETRY_DRAFT.test(line.text.trim()))
     : undefined
   const retryOf = previousRequest && contentOf(previousRequest.text)
-  const latestRequirement = retryOf && isDirectDraftEdit(draftConstraintText(retryOf))
+  const rawRequirement = retryOf && isDirectDraftEdit(draftConstraintText(retryOf))
     ? retryOf
     : selectedAnswer(previousAssistant, currentRequirement) ?? currentRequirement
+  const latestRequirement = hasDraft && !textRequest(current) && !prohibitsDraftEdit(current)
+    ? correctedReplacement(rawRequirement, previousEdit) : rawRequirement
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
-  const initialRequest = thread.findIndex(line => line.role === 'user' && (REQUEST.test(line.text) || namedDraftRequest(line.text)))
+  const initialRequest = thread.findIndex(line => line.role === 'user' &&
+    (REQUEST.test(line.text) || namedDraftRequest(line.text) || attritionComparison(line.text)))
   const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user').map(line => contentOf(line.text)).filter(Boolean)
   const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest).filter(line => line.role === 'assistant' && ASKING.test(line.text)).length
   const remainingQuestions = Math.max(0, MAX_QUESTIONS - questions)
@@ -271,24 +318,34 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     || current.length <= 36 && !ASKING.test(current) && !UNRELATED.test(current))
   const informativePresentation = (PRESENT.test(current) || AUDIENCE_OUTCOME.test(current)) &&
     (SUBJECT.test(current) || inferDraftPurpose(current) !== undefined)
-  const draft = Boolean(current.trim()) && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
-    || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
   const newArtifact = NEW_ARTIFACT.test(current)
   if (newArtifact) requirements.length = 0
   if (latestRequirement && requirements.at(-1) !== latestRequirement) requirements.push(latestRequirement)
   const constraintLines = requirements.map(draftConstraintText).filter(Boolean)
   const goal = designGoal(constraintLines)
+  const constraints = constraintLines.join('\n').slice(-2400)
+  const comparesAttrition = (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting && attritionComparison(constraints)
+  const attritionMetric = comparesAttrition ? requestedAttritionMetric(constraintLines) : undefined
+  const draft = Boolean(current.trim()) && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
+    || comparesAttrition || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
+  const metricQuestion = draft && comparesAttrition && !attritionMetric && remainingQuestions > 0 && !DIRECT.test(latestConstraint) && !RECOMMEND.test(current)
+    ? /[\p{Script=Han}]/u.test(constraints)
+      ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
+      : { question: 'Which measure should the department comparison show?', questionOptions: ['Departure counts', 'Attrition rates', 'Both measures'] }
+    : undefined
   const optionalGoal = designGoal(requirements)
   goal.focus ??= optionalGoal.focus
   goal.supporting ??= optionalGoal.supporting
   goal.appearance ??= optionalGoal.appearance
   const evidence = requirements.join('\n').slice(-2400)
-  const force = draft && (DIRECT.test(current) || remainingQuestions === 0 || Boolean(goal.subject || goal.focus || goal.components)
+  const force = draft && !metricQuestion && (DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
-  return { draft, force, mode, goal, ...(draft && !force ? draftQuestion(evidence, goal, questions > 0) : {}),
-    local: draft && (directEdit || remainingQuestions === 0 || RECOMMEND.test(current)), remainingQuestions, requirements: evidence,
-    constraints: constraintLines.join('\n').slice(-2400), latestRequirement, newArtifact }
+  return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
+    ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
+    ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
+    local: draft && (directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
+    remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 
 function latestMatch<T>(texts: readonly string[], options: readonly { pattern: RegExp; value: T }[]): T | undefined {
@@ -315,8 +372,16 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
     return (match?.[1] ?? match?.[2])?.trim()
   }).find(Boolean)
   const explicitPlan = DRAFT_PLAN_IDS.find(id => text.includes(`（${id}）`) || text.includes(`(${id})`))
+  const metric = intent.attritionMetric
+  const zh = /[\p{Script=Han}]/u.test(intent.constraints)
+  const attritionCharts = metric && [
+    ...(metric !== 'rate' ? [zh ? '各部门离职人数对比' : 'Departure counts by department'] : []),
+    ...(metric !== 'count' ? [zh ? '各部门离职率对比' : 'Attrition rates by department'] : []),
+  ].map(title => ({ componentId: 'chart.bar', title, props: { orientation: 'horizontal' }, columns: metric === 'both' ? 6 : 12 }))
   return { kind: 'draft', ...(title ? { title } : {}),
     ...(themeMode ? { themeMode } : {}), ...(layout ? { layout } : {}),
-    ...(!preserveComposition ? { planId: explicitPlan ?? inferDraftPlanId(intent.goal.focus ? `${intent.constraints}\n重点看${intent.goal.focus}` : intent.constraints || text),
+    ...(!preserveComposition ? { ...(attritionCharts ? { charts: attritionCharts } : {
+      planId: explicitPlan ?? inferDraftPlanId(intent.goal.focus ? `${intent.constraints}\n重点看${intent.goal.focus}` : intent.constraints || text),
+    }),
       ...(text ? { purpose: (intent.goal.focus || intent.constraints || text).slice(0, 200) } : {}) } : {}) }
 }
