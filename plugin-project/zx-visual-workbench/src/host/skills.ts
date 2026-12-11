@@ -16,6 +16,8 @@ const SKILL_NAMES = [
   'visual-widget-builder',
   'visual-workbench-builder',
   'visual-workbench-session',
+  'visual-workbench-draft',
+  'visual-workbench-canvas',
 ] as const
 
 const PROVIDER = 'zx-visual-workbench'

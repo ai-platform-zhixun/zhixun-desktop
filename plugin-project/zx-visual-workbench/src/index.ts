@@ -15,11 +15,12 @@ import { mountRoutes } from './host/routes'
 import { registerBundledSkills } from './host/skills'
 import { bundledTemplates, loadBundledTemplates } from './host/templates'
 import { SessionArtifactStore } from './host/session-artifacts'
-import { loadCatalog } from './host/session-workbench'
+import { draftTargetChoices, executeVisualWorkbench, loadCatalog, type CatalogComponent } from './host/session-workbench'
 import { registerVisualWorkbenchTools } from './host/session-tools'
 import { ProjectConversationStore } from './host/project-conversations'
 import { nativeGalleryConversations, nativeProjectConversations, registerProjectConversationScope } from './host/project-conversation-native'
 import { GalleryWorkspaceStore } from './host/gallery-workspace'
+import { refineGalleryBrief } from './host/draft-refinement'
 
 interface ConnectionFace {
   fetch?: {
@@ -44,7 +45,15 @@ export function apply(ctx: Context, config: PluginConfig): void {
   const sessions = new SessionArtifactStore(storage, limits)
   const projectConversations = new ProjectConversationStore(storage, store, nativeProjectConversations(ctx))
   const galleryWorkspace = new GalleryWorkspaceStore(storage, nativeGalleryConversations(ctx))
-  registerProjectConversationScope(ctx, projectConversations, galleryWorkspace)
+  let catalogIds: Promise<ReadonlySet<string>> | undefined
+  let draftCatalog: readonly CatalogComponent[] = []
+  const componentIds = () => catalogIds ??= loadCatalog().then(catalog => {
+    draftCatalog = catalog
+    return new Set(catalog.map(item => item.id))
+  })
+  registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions,
+    choices: (request, page) => draftTargetChoices(request, page, draftCatalog),
+    run: (input, owner) => executeVisualWorkbench(sessions, input, owner) })
   ctx.effect(() => () => sessions.close(), 'zx-visual-workbench session store')
   const templates = (): WorkbenchDoc[] => bundledTemplates()
   ctx.inject(['skills'], (c) => {
@@ -53,11 +62,10 @@ export function apply(ctx: Context, config: PluginConfig): void {
   ctx.inject(['tools'], (c) => {
     registerVisualWorkbenchTools(c, sessions, projectConversations, galleryWorkspace)
   })
-  let catalogIds: Promise<ReadonlySet<string>> | undefined
-  const componentIds = () => catalogIds ??= loadCatalog().then(catalog => new Set(catalog.map(item => item.id)))
   ctx.inject(['connection'], (c) => {
     const connection = c.get('connection') as ConnectionFace | undefined
-    const mounted = mountRoutes(c, connection, { store, storage, templates, sessions, projectConversations, galleryWorkspace, componentIds, maxDocumentBytes: config.maxDocumentBytes })
+    const mounted = mountRoutes(c, connection, { store, storage, templates, sessions, projectConversations, galleryWorkspace, componentIds, maxDocumentBytes: config.maxDocumentBytes,
+      refineGalleryBrief: (id, input, signal) => refineGalleryBrief(ctx, id, input, signal) })
     if (!mounted) ctx.logger.warn('[zx-visual-workbench] connection.fetch.register unavailable; persistence routes not mounted')
     void (async () => {
       await loadBundledTemplates()

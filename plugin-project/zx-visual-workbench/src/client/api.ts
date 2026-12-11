@@ -49,6 +49,11 @@ export interface GalleryWorkspaceState {
   activeSessionId?: string
 }
 
+export interface GalleryDraftState {
+  latest?: WorkbenchReceipt
+  request?: { state: 'running' | 'failed' | 'cancelled' | 'done'; requestId: number; receipt?: WorkbenchReceipt; error?: string; retry?: boolean }
+}
+
 function unwrap<T>(envelope: Envelope<T>): T {
   if (!envelope.ok) throw new ApiError(envelope.error.code, envelope.error.message)
   return envelope
@@ -60,6 +65,18 @@ export const api = {
   },
   async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<void> {
     unwrap(await call('gallery-canvas-context', { sessionId, ...canvas }, signal))
+  },
+  async setGalleryDraftTarget(sessionId: string, target: { artifactId: string; revisionId: string; pageId: string } | undefined, signal: AbortSignal): Promise<void> {
+    unwrap(await call('gallery-draft-target', { sessionId, ...target }, signal))
+  },
+  async galleryDraftState(sessionId: string, signal: AbortSignal): Promise<GalleryDraftState> {
+    return unwrap(await call<GalleryDraftState>('gallery-draft-state', { sessionId }, signal))
+  },
+  async refineGalleryDraft(sessionId: string, text: string, lang: 'zh' | 'en', signal: AbortSignal): Promise<string> {
+    return unwrap(await call<{ suggestion: string }>('gallery-draft-refine', { sessionId, text, lang }, signal)).suggestion
+  },
+  async retryGalleryDraft(sessionId: string, requestId: number, signal: AbortSignal): Promise<GalleryDraftState> {
+    return unwrap(await call<GalleryDraftState>('gallery-draft-retry', { sessionId, requestId }, signal))
   },
   async listGalleryWorkbenches(signal: AbortSignal): Promise<WorkbenchReceipt[]> {
     const { artifacts } = unwrap(await call<{ artifacts: unknown }>('gallery-workbenches-list', {}, signal))

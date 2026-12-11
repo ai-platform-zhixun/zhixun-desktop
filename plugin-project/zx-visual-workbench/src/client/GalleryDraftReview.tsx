@@ -1,61 +1,125 @@
-import { createContext, useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import { WorkbenchDocumentPreview } from './app/GalleryWorkPreview'
-import type { Lang } from './i18n'
-import { loadSessionWorkbench, type WorkbenchOpen, type WorkbenchReceipt } from './sessionNavigation'
+import { draftWorkTitle } from '../shared/draftTitles'
+import { api } from './api'
+import { DraftDocumentPreview } from './app/GalleryWorkPreview'
+import { draftPreviewDocument } from './app/draftPreview'
+import { makeT, type Lang } from './i18n'
+import { loadSessionWorkbench, openWorkbenchPreviewPage, type WorkbenchOpen, type WorkbenchReceipt } from './sessionNavigation'
 
 type ResultEvent = { time: number; seq: number }
+type DraftLocation = { artifactId: string; revisionId: string; pageId: string; pending: boolean }
 
 export interface GalleryDraftReviewOptions {
   theme: 'light' | 'dark'
   onOpenCanvas: (open: WorkbenchOpen) => void
+  onDraftTargetReady?: (sessionId: string, ready: boolean) => void
 }
 
 export const GalleryDraftContext = createContext<((receipt: WorkbenchReceipt, event?: ResultEvent) => void) | undefined>(undefined)
 
+const scopeWrites = new Map<string, Promise<void>>()
+
+/** Serialize context writes even when the native conversation is unmounted and reopened. */
+export function queueGalleryScopeWrite(key: string, write: () => Promise<void>): void {
+  const running = (scopeWrites.get(key) ?? Promise.resolve()).then(write).finally(() => {
+    if (scopeWrites.get(key) === running) scopeWrites.delete(key)
+  })
+  scopeWrites.set(key, running)
+}
+
 /** Keep the original conversation mounted while reviewing a recorded draft. */
-export function GalleryDraftReview({ lang, sessionId, options, children }: {
-  lang: Lang; sessionId: string; options: GalleryDraftReviewOptions; children: ReactNode
+export function GalleryDraftReview({ lang, sessionId, options, stageReady, children }: {
+  lang: Lang; sessionId: string; options: GalleryDraftReviewOptions; stageReady: boolean; children: (ready: boolean) => ReactNode
 }): ReactElement {
   const started = useRef(Date.now())
   const newest = useRef(-1)
+  const shown = useRef<string>()
+  const lastViewed = useRef<DraftLocation>()
+  const t = makeT(lang)
   const [receipt, setReceipt] = useState<WorkbenchReceipt>()
   const [open, setOpen] = useState(true)
+  const [target, setTarget] = useState<DraftLocation>()
+  const [targetAttempt, retryTarget] = useState(0)
+  const [sync, setSync] = useState<{ target: DraftLocation; attempt: number; failed: boolean }>()
+  const current = sync?.target === target && sync?.attempt === targetAttempt ? sync : undefined
+  const draftReady = !receipt || current?.failed === false
+  const ready = stageReady && draftReady
+  const { onDraftTargetReady } = options
+  useLayoutEffect(() => { onDraftTargetReady?.(sessionId, ready) }, [onDraftTargetReady, ready, sessionId])
+  useLayoutEffect(() => () => { onDraftTargetReady?.(sessionId, true) }, [onDraftTargetReady, sessionId])
+  useEffect(() => {
+    if (!target) return
+    let superseded = false
+    queueGalleryScopeWrite(`draft:${sessionId}`, async () => {
+      if (superseded) return
+      try {
+        const { artifactId, revisionId, pageId } = target
+        await api.setGalleryDraftTarget(sessionId, target.pending ? { artifactId, revisionId, pageId } : undefined, AbortSignal.timeout(10_000))
+        if (!superseded) setSync({ target, attempt: targetAttempt, failed: false })
+      } catch {
+        if (!superseded) setSync({ target, attempt: targetAttempt, failed: true })
+      }
+    })
+    return () => { superseded = true }
+  }, [sessionId, target, targetAttempt])
   const show = useCallback((next: WorkbenchReceipt, event?: ResultEvent): void => {
     if (next.sessionId !== sessionId) return
     if (event) {
       if (event.time < started.current || event.seq <= newest.current) return
       newest.current = event.seq
-    } else {
-      setOpen(true)
     }
-    setReceipt(next)
-  }, [sessionId])
-  const guidance = lang === 'zh' ? '构图方向可以继续和 AI 沟通。拖拽、调整大小或修改样式，请进入画布编辑。'
-    : 'Use this chat to refine the layout. Open the canvas to move or resize components and edit their styling.'
+    setOpen(true)
+    const key = JSON.stringify([next.artifactId, next.revisionId])
+    if (shown.current !== key) {
+      shown.current = key
+      onDraftTargetReady?.(sessionId, false)
+      setTarget(undefined)
+      setReceipt(next)
+    }
+  }, [onDraftTargetReady, sessionId])
+  const onView = useCallback((next: DraftLocation) => {
+    const previous = lastViewed.current
+    if (previous?.artifactId !== next.artifactId || previous.revisionId !== next.revisionId || previous.pageId !== next.pageId
+      || previous.pending !== next.pending) {
+      lastViewed.current = next
+      setTarget(next)
+    }
+  }, [])
+  const previousPage = lastViewed.current?.artifactId === receipt?.artifactId ? lastViewed.current?.pageId : undefined
   return <GalleryDraftContext.Provider value={show}>
     <div className="vw-gallery-draft-review" data-has-draft={Boolean(receipt)} data-draft-open={Boolean(receipt && open)}>
+      {receipt && open && <DraftPreview key={`${receipt.artifactId}:${receipt.revisionId}`} receipt={receipt} lang={lang} theme={options.theme}
+        initialPageId={target?.pageId ?? receipt.pageId ?? previousPage}
+        onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} />}
       <div className="vw-gallery-draft-chat">
-        {children}
+        {children(ready)}
         {receipt && <div className="vw-gallery-draft-guide">
-          <p>{guidance}</p>
+          <p>{t(target?.artifactId === receipt.artifactId && target.revisionId === receipt.revisionId && !target.pending
+            ? 'draft.boundGuide' : 'draft.guide')}</p>
           {!open && <button type="button" className="vw-gallery-button" onClick={() => setOpen(true)}>
-            {lang === 'zh' ? '查看草稿' : 'View draft'}
+            {t('draft.show')}
           </button>}
+          {!draftReady && !current?.failed && <p role="status">{t('draft.targetSync')}</p>}
+          {current?.failed && <div role="alert" className="vw-gallery-draft-target-error">{t('draft.targetFailed')}
+            <button type="button" className="vw-gallery-button" onClick={() => retryTarget(value => value + 1)}>{t('draft.retry')}</button>
+          </div>}
         </div>}
       </div>
-      {receipt && open && <DraftPreview key={receipt.revisionId} receipt={receipt} lang={lang} options={options} onClose={() => setOpen(false)} />}
     </div>
   </GalleryDraftContext.Provider>
 }
 
-function DraftPreview({ receipt, lang, options, onClose }: {
-  receipt: WorkbenchReceipt; lang: Lang; options: GalleryDraftReviewOptions; onClose: () => void
+function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose }: {
+  receipt: WorkbenchReceipt; lang: Lang; theme: GalleryDraftReviewOptions['theme']; initialPageId?: string; onView: (target: DraftLocation) => void
+  onOpenCanvas: GalleryDraftReviewOptions['onOpenCanvas']; onClose: () => void
 }): ReactElement {
+  const t = makeT(lang)
+  const labelId = useId()
   const [loaded, setLoaded] = useState<WorkbenchOpen>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [pageIndex, setPageIndex] = useState(0)
+  const [pageId, setPageId] = useState(initialPageId)
   useEffect(() => {
     const control = new AbortController()
     setError('')
@@ -64,26 +128,46 @@ function DraftPreview({ receipt, lang, options, onClose }: {
       .catch(failure => { if (!control.signal.aborted) setError(failure instanceof Error ? failure.message : String(failure)) })
     return () => control.abort()
   }, [receipt, attempt])
-  const heading = lang === 'zh' ? '草稿预览' : 'Draft preview'
-  const close = lang === 'zh' ? '收起草稿预览' : 'Hide draft preview'
-  const edit = lang === 'zh' ? '进入画布编辑' : 'Edit in canvas'
-  return <aside className="vw-gallery-draft-preview" aria-label={heading} data-draft-revision={receipt.revisionId}>
+  const pageIndex = Math.max(0, loaded?.doc.pages.findIndex(page => page.id === pageId) ?? 0)
+  const viewedPageId = loaded?.doc.pages[pageIndex]?.id
+  const pending = loaded?.doc.dataSources.every(source => source.rows.length === 0) === true
+  const title = useMemo(() => pending && loaded ? draftWorkTitle(receipt.title,
+    [loaded.doc.name, ...loaded.doc.pages.flatMap(page => [page.name, ...page.blocks.map(block => block.title ?? '')])].join(' '), lang)
+    : receipt.title, [pending, loaded, receipt.title, lang])
+  const presentation = useMemo(() => loaded
+    ? draftPreviewDocument({ ...loaded.doc, theme: { ...loaded.doc.theme, mode: theme } }, pageIndex, lang)
+    : undefined, [loaded, pageIndex, lang, theme])
+  useLayoutEffect(() => {
+    if (viewedPageId) onView({ artifactId: receipt.artifactId, revisionId: receipt.revisionId, pageId: viewedPageId, pending })
+  }, [onView, pending, receipt.artifactId, receipt.revisionId, viewedPageId])
+  return <aside className="vw-gallery-draft-preview" aria-labelledby={labelId} data-draft-revision={receipt.revisionId}>
     <header>
-      <div><h3>{heading}</h3><p title={receipt.title}>{receipt.title}</p></div>
-      <button type="button" className="vw-gallery-button" aria-label={close} title={close} onClick={onClose}>×</button>
+      <div className="vw-gallery-draft-meta">
+        <span id={labelId}>{t('draft.heading')}</span>
+        <div className="vw-gallery-draft-tools">
+          {(pending || presentation?.illustrative) && <span>{t('draft.sample')}</span>}
+          <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>×</button>
+        </div>
+      </div>
+      <h3>{title}</h3>
     </header>
     <div className="vw-gallery-draft-scroll">
       {loaded && loaded.doc.pages.length > 1 && <select className="vw-gallery-select"
-        aria-label={lang === 'zh' ? '预览页面' : 'Preview page'} value={pageIndex}
-        onChange={event => setPageIndex(Number(event.target.value))}>
-        {loaded.doc.pages.map((page, index) => <option key={page.id} value={index}>{page.name}</option>)}
+        aria-label={t('draft.page')} value={viewedPageId}
+        onChange={event => setPageId(event.target.value)}>
+        {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
       </select>}
-      <WorkbenchDocumentPreview doc={loaded?.doc} title={receipt.title} lang={lang} theme={options.theme}
-        pageIndex={pageIndex} expanded draft failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />
+      {presentation?.nonAdditiveShare && <p className="vw-gallery-draft-review-status">{t('draft.nonAdditiveShare')}</p>}
+      <DraftDocumentPreview presentation={presentation} lang={lang} pageIndex={pageIndex}
+        failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />
     </div>
     <footer>
-      <button type="button" className="vw-gallery-button" disabled={!loaded} onClick={() => { if (loaded) options.onOpenCanvas(loaded) }}>
-        {edit}
+      <button type="button" className="vw-gallery-button" disabled={!loaded || !viewedPageId} onClick={() => {
+        if (!loaded || !viewedPageId) return
+        const request = openWorkbenchPreviewPage(loaded, viewedPageId)
+        if (request) onOpenCanvas(request)
+      }}>
+        {t('draft.edit')}
       </button>
     </footer>
   </aside>

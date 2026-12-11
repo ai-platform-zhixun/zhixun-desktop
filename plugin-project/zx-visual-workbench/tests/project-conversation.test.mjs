@@ -11,6 +11,202 @@ const esbuild = createRequire(import.meta.url)(join(root, '../../node_modules/.p
 const core = resolve(root, '../../packages/core')
 const toolsPackage = join(core, 'tools/lib/index.js')
 const pipelinePackage = join(core, 'tools/lib/pipeline.js')
+const llmPackage = resolve(root, '../../packages/llm/llm/lib/index.js')
+
+test('gallery draft policy stops clarifying after two questions and retains the supplied answers', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const history = [
+    { role: 'user', text: '给我做一张招聘数图' },
+    { role: 'assistant', text: '这张图要突出哪个招聘环节？' },
+    { role: 'user', text: '重点看各岗位积压排名' },
+    { role: 'assistant', text: '你希望用什么风格？' },
+  ]
+  const result = evaluateDraftTurn(history, '浅色通栏', false)
+  assert.equal(result.remainingQuestions, 0)
+  assert.equal(result.force, true)
+  assert.equal(result.local, true)
+  assert.match(result.requirements, /各岗位积压排名/)
+  assert.match(result.requirements, /浅色通栏/)
+  assert.equal(evaluateDraftTurn(history, '请只写提示词，不要生成草稿。', false).draft, false)
+  assert.equal(evaluateDraftTurn(history, '今天上海天气如何？', false).draft, false)
+  assert.equal(evaluateDraftTurn(history, '招聘数图应该怎么选图？', false).draft, false)
+  assert.equal(evaluateDraftTurn([], '只要一张横向柱状图，比较各部门的待办数。', false).force, true)
+  assert.equal(evaluateDraftTurn([], '请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿。', false).force, true)
+  assert.equal(evaluateDraftTurn([{ role: 'user', text: '做张图' }], '做张图', false).remainingQuestions, 2)
+})
+
+test('a draft with no topic or components asks one focused question', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const request = '帮我做一张图'
+  const initial = evaluateDraftTurn([], request, false)
+  assert.equal(initial.force, false)
+  assert.match(initial.question, /趋势.*排名/u)
+  const answered = evaluateDraftTurn([{ role: 'user', text: request }, { role: 'assistant', text: initial.question }], '第二个', false)
+  assert.equal(answered.force, true)
+  assert.equal(answered.remainingQuestions, 1)
+  assert.equal(answered.goal.focus, '不同对象的对比排名')
+  assert.match(answered.requirements, /不同对象的对比排名/u)
+  assert.equal(evaluateDraftTurn([], '只讨论招聘看板设计方案', false).mode, 'design')
+  assert.equal(evaluateDraftTurn([], '做一个招聘看板', false).force, true)
+  assert.equal(evaluateDraftTurn([], '做一个招聘看板，重点看按月变化趋势', false).force, true)
+  assert.equal(evaluateDraftTurn([], request, false, true).force, true)
+  const assisted = evaluateDraftTurn([], '请直接生成数图样式草稿。我的原始需求\n只要横向柱状图。\n\n可调整的构图建议\n增加折线图查看趋势。', false)
+  assert.match(assisted.requirements, /折线图/u)
+  assert.equal(assisted.constraints, '只要横向柱状图。')
+})
+
+test('the reported attendance request generates a viable first draft in ordinary language', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const text = '我想制作一个员工出勤情况的图'
+  const intent = evaluateDraftTurn([], text, false)
+  assert.equal(intent.draft, true)
+  assert.equal(intent.force, true)
+  assert.equal(intent.question, undefined)
+  assert.equal(intent.goal.subject, '员工出勤情况')
+  assert.equal(draftFallbackInput(intent, false).planId, 'attendance')
+  assert.equal(evaluateDraftTurn([], '我想制作一个员工出勤情况的图，先只给我设计建议。', false).draft, false)
+})
+
+test('an all-options answer resumes the earlier draft request from existing conversations', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const history = [
+    { role: 'user', text: '我想制作一个员工出勤情况的图' },
+    { role: 'assistant', text: '最想让人第一眼看到什么？\n1. **变化趋势**\n2. **对比排名**\n3. **状态构成**\n4. **整体概览**' },
+  ]
+  const intent = evaluateDraftTurn(history, '都要', false)
+  assert.equal(intent.force, true)
+  assert.match(intent.constraints, /员工出勤情况/u)
+  assert.equal(draftFallbackInput(intent, false).planId, 'attendance')
+  assert.equal(evaluateDraftTurn([], '都要', false).draft, false)
+  assert.equal(evaluateDraftTurn([{ role: 'user', text: '只讨论员工出勤可视化设计。' }, history[1]], '都要', false).draft, false)
+})
+
+test('ordinary presentation instructions create drafts when the leading need is clear', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  for (const text of ['请显示销售额按月份变化', '让负责人定位招聘卡在哪些岗位']) {
+    const intent = evaluateDraftTurn([], text, false)
+    assert.equal(intent.draft, true, text)
+    assert.equal(intent.force, true, text)
+  }
+  assert.equal(evaluateDraftTurn([], '请分析销售额走势，先别生成草稿。', false).draft, false)
+})
+
+test('重新生成 retries the most recent unsaved direct edit in the previous conversation', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const original = { role: 'user', text: '我只要一个柱图' }
+  const reply = { role: 'assistant', text: '这轮无法保存，请回复重新生成。' }
+  const retry = { role: 'user', text: '重新生成' }
+  const saved = { role: 'draft', text: '已生成样式草稿「离职分析」。' }
+  const history = [saved, original, reply, retry, reply]
+  const intent = evaluateDraftTurn(history, retry.text, true)
+  assert.equal(intent.force, true)
+  assert.equal(intent.local, true)
+  assert.equal(intent.newArtifact, false)
+  assert.equal(intent.latestRequirement, original.text)
+  assert.equal(evaluateDraftTurn([...history, saved], retry.text, true).draft, false)
+  assert.equal(evaluateDraftTurn([...history, { role: 'user', text: '上海天气如何？' }], retry.text, true).draft, false)
+  const replacement = { role: 'user', text: '把「各部门离职率对比」换成饼图' }
+  assert.equal(evaluateDraftTurn([saved, replacement, reply], retry.text, true).latestRequirement, replacement.text)
+})
+
+test('an answer cannot apply a card choice after the user changes the reviewed page', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const signal = AbortSignal.timeout(5000)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', signal)
+  const target = { artifactId: 'work', revisionId: 'base', pageId: 'first' }
+  await gallery.setDraftTarget(sessionId, target)
+  gallery.beginTurnScope(sessionId, 1, { reviewed: target })
+  gallery.beginDraftTurn(sessionId, 1, evaluateDraftTurn([], '换成饼图', true))
+  let accepted = false
+  gallery.prepareDraftChoice(sessionId, { question: '选择图表', options: [{ label: '部门', requirement: '把「block-1」换成饼图' }] },
+    () => { accepted = true })
+  gallery.bindLocalDraft(sessionId, 1, signal)
+  assert.equal(gallery.draftChoiceFor(sessionId, signal).options.length, 1)
+  await gallery.setDraftTarget(sessionId, { ...target, pageId: 'second' })
+  assert.equal(gallery.answerDraftChoice(sessionId, signal, '部门'), 'stale')
+  assert.equal(accepted, false)
+  assert.equal(gallery.draftStatus(sessionId).receipt, undefined)
+})
+
+test('clicking a card choice keeps the write bound to the reviewed revision', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const signal = AbortSignal.timeout(5000)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', signal)
+  const target = { artifactId: 'work', revisionId: 'base', pageId: 'first' }
+  await gallery.setDraftTarget(sessionId, target)
+  gallery.beginTurnScope(sessionId, 1, { reviewed: target })
+  gallery.beginDraftTurn(sessionId, 1, evaluateDraftTurn([], '删除卡片', true))
+  const requirement = '删除「block-1」'
+  gallery.prepareDraftChoice(sessionId, { question: '选择卡片', options: [{ label: '部门', requirement }] },
+    selected => gallery.resumeDraftTurn(sessionId, 1, evaluateDraftTurn([], selected, true)))
+  gallery.bindLocalDraft(sessionId, 1, signal)
+  assert.equal(gallery.answerDraftChoice(sessionId, signal, '部门'), 'accepted')
+  const conflict = new Error('当前作品已有新版本')
+  await assert.rejects(gallery.runDraft(sessionId, { kind: 'draft' }, signal, async (input, historical) => {
+    assert.deepEqual(input, { kind: 'draft', ...target })
+    assert.equal(historical, false)
+    throw conflict
+  }), conflict)
+  assert.equal(gallery.draftStatus(sessionId).receipt, undefined)
+})
+
+test('direct draft edits leave compound instructions for the shared tool', async t => {
+  const { readDraftEdit } = await fixture(t)
+  for (const prompt of ['添加折线图和柱状图', '换成折线图或饼图', '只保留柱状图和折线图', '标题改为「概览」，再添加折线图']) {
+    assert.equal(readDraftEdit(prompt), undefined, prompt)
+  }
+  assert.deepEqual(readDraftEdit('把各部门离职率对比卡片的标题改为「部门现状」，其余卡片保持不变。'),
+    { kind: 'rename', target: '各部门离职率对比', title: '部门现状' })
+})
+
+test('draft fallback keeps original appearance when a refinement suggests a conflicting theme', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const input = '请直接生成数图样式草稿。我的原始需求\n用深色主题和通栏，标题为「月度销售」。\n\n可调整的构图建议\n建议浅色主题和网格，标题为「销售概览」。'
+  const fallback = draftFallbackInput(evaluateDraftTurn([], input, false), false)
+  assert.equal(fallback.themeMode, 'dark')
+  assert.equal(fallback.layout, 'rows')
+  assert.equal(fallback.title, '月度销售')
+})
+
+test('gallery fences duplicate writes to the reviewed revision and cancels work that changes to canvas', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const signal = AbortSignal.timeout(5000)
+  const { activeSessionId: sessionId } = await gallery.open('Test', signal)
+  const target = { artifactId: 'artifact', revisionId: 'reviewed', pageId: 'page-two' }
+  await gallery.setDraftTarget(sessionId, target)
+  const intent = evaluateDraftTurn([], '切换到浅色布局', true)
+  gallery.beginDraftTurn(sessionId, 1, intent)
+  let writes = 0
+  const operation = async (args, historical) => {
+    writes++
+    assert.deepEqual(args, { kind: 'draft', ...target })
+    assert.equal(historical, true)
+    return { receipt: { sessionId, artifactId: 'new-artifact', revisionId: 'new-revision', title: 'Draft', updatedAt: '' }, doc: {} }
+  }
+  const [first, second] = await Promise.all([
+    gallery.runDraft(sessionId, { kind: 'draft', artifactId: 'wrong', pageId: 'page-one' }, signal, operation),
+    gallery.runDraft(sessionId, { kind: 'draft' }, signal, operation),
+  ])
+  assert.equal(writes, 1)
+  assert.equal(first, second)
+  gallery.beginDraftTurn(sessionId, 2, intent)
+  assert.equal(await gallery.runDraft(sessionId, { kind: 'draft' }, signal, operation), first)
+  assert.equal(writes, 1)
+
+  gallery.beginDraftTurn(sessionId, 3, evaluateDraftTurn([], '改成深色图表', true))
+  const started = Promise.withResolvers()
+  const save = Promise.withResolvers()
+  const writing = gallery.runDraft(sessionId, { kind: 'draft' }, signal, async (_args, _historical, draftSignal) => {
+    started.resolve()
+    await save.promise
+    draftSignal.throwIfAborted()
+    return first
+  })
+  await started.promise
+  await gallery.setCanvas(sessionId, { ...target, selectedBlockIds: [], blocks: [], sources: [] })
+  save.resolve()
+  await assert.rejects(writing, { name: 'AbortError' })
+})
 
 test('projects get separate native Session bindings that survive reload and share one concurrent create', async t => {
   const { store, reopen, native } = await fixture(t)
@@ -24,6 +220,27 @@ test('projects get separate native Session bindings that survive reload and shar
   assert.equal(await store.findBySession('ordinary-session'), undefined)
   await assert.rejects(store.open('unknown'), { code: 'not-found' })
   assert.equal(native.created.size, 2)
+})
+
+test('retry replays the same structural operation and reviewed target after a transient write failure', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const signal = AbortSignal.timeout(5000)
+  const { activeSessionId: sessionId } = await gallery.open('Retry', signal)
+  const reviewed = { artifactId: 'artifact', revisionId: 'reviewed', pageId: 'page-one' }
+  await gallery.setDraftTarget(sessionId, reviewed)
+  gallery.beginDraftTurn(sessionId, 7, evaluateDraftTurn([], '删除卡片 block-1', true))
+  const request = { kind: 'draft', removeBlockIds: ['block-1'] }
+  const calls = []
+  const operation = async args => {
+    calls.push(args)
+    if (calls.length === 1) throw new Error('temporary write failure')
+    return { doc: {}, receipt: { ...reviewed, revisionId: 'recovered' } }
+  }
+  await assert.rejects(gallery.runDraft(sessionId, request, signal, operation), /temporary write failure/u)
+  await gallery.setDraftTarget(sessionId, { ...reviewed, revisionId: 'another', pageId: 'page-two' })
+  await gallery.retryDraft(sessionId, 7, signal)
+  assert.deepEqual(calls, [{ ...request, ...reviewed }, { ...request, ...reviewed }])
+  assert.equal(gallery.draftStatus(sessionId).receipt.revisionId, 'recovered')
 })
 
 test('a refused project context and a context from a different project do not pollute the bound AI', async t => {
@@ -49,12 +266,13 @@ test('a native Session matching an unclaimed project identity cannot be adopted'
 
 test('native Agent scope exposes workbench tools only in bound projects and the gallery workspace', async t => {
   const { store, gallery, galleryPath, registerScope } = await fixture(t)
-  const [{ Context }, { default: SystemPrompt }, { default: Tools, defineTool }, Native, { createScope, scopeTarget }] = await Promise.all([
+  const [{ Context }, { default: SystemPrompt }, { default: Tools, defineTool }, Native, { createScope, scopeTarget }, { default: Llm, createUserMessage, markAgentLoopRequest }] = await Promise.all([
     import(pathToFileURL(resolve(root, '../../vendor/cordis/lib/index.js'))),
     import(pathToFileURL(join(core, 'system-prompt/lib/index.js'))),
     import(pathToFileURL(toolsPackage)),
     import(pathToFileURL(join(core, 'tool-executor-native/lib/index.js'))),
     import(pathToFileURL(join(core, 'scope/lib/index.js'))),
+    import(pathToFileURL(llmPackage)),
   ])
   const ctx = new Context()
   const declaration = name => defineTool({ name, description: name, parameters: {}, output: {
@@ -65,12 +283,21 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(Tools)
     await ctx.plugin(Native)
-    for (const name of ['visual_workbench', 'visual_workbench_catalog', 'pwsh']) ctx.tools.register(declaration(name))
-    await ctx.plugin(owner => registerScope(owner, store, gallery))
+    await ctx.plugin(Llm)
+    for (const name of ['visual_workbench', 'visual_workbench_catalog', 'ask_user_question', 'pwsh']) ctx.tools.register(declaration(name))
+    let fallbackResult
+    await ctx.plugin(owner => registerScope(owner, store, gallery, async () => new Set(['chart.bar', 'chart.line']), {
+      artifacts: { list: () => [] },
+      async run(input, owner) {
+        fallbackResult = { input, sessionId: owner.sessionId }
+        return { receipt: { sessionId: owner.sessionId, artifactId: 'draft', revisionId: 'draft-revision', title: 'Draft', updatedAt: '' }, doc: {} }
+      },
+    }))
     const bound = await store.open('one')
     const galleryState = await gallery.open('首个图表', signal)
-    const makeAgent = async (id, cwd) => {
-      const agent = { id, session: { id, header: { cwd } } }
+    const formerlyQueued = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '将首张卡片改成浅色主题' }] })
+    const makeAgent = async (id, cwd, nextTurn = []) => {
+      const agent = { id, session: { id, header: { cwd } }, inbox: { nextStep: [], nextTurn } }
       await ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: owner => {
         agent.ctx = createScope(owner, agent).ctx
         agent.ctx.tools.register(declaration('local_terminal'))
@@ -79,7 +306,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       return agent
     }
     const project = await makeAgent(bound.sessionId)
-    const galleryAgent = await makeAgent(galleryState.activeSessionId, galleryPath)
+    const galleryAgent = await makeAgent(galleryState.activeSessionId, galleryPath, [formerlyQueued])
     // Native Session creation emits agent/created before attaching workspace membership.
     const creatingGalleryAgent = await makeAgent('native-gallery-creating', galleryPath)
     const normal = await makeAgent('regular-session')
@@ -93,16 +320,119 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     const normalAssembly = await ctx.systemPrompt.assemble({ scope: normal, toolSet: normalToolSet })
     const workbenchTools = ['visual_workbench', 'visual_workbench_catalog']
     assert.deepEqual(projectAssembly.tools.map(tool => tool.name).sort(), workbenchTools)
-    assert.deepEqual(galleryAssembly.tools.map(tool => tool.name).sort(), workbenchTools)
-    assert.deepEqual(creatingGalleryAssembly.tools.map(tool => tool.name).sort(), workbenchTools)
+    const galleryTools = ['ask_user_question', ...workbenchTools]
+    assert.deepEqual(galleryAssembly.tools.map(tool => tool.name).sort(), galleryTools)
+    assert.deepEqual(creatingGalleryAssembly.tools.map(tool => tool.name).sort(), galleryTools)
     assert.ok(normalAssembly.tools.some(tool => tool.name === 'pwsh'))
     assert.ok(normalAssembly.tools.some(tool => tool.name === 'local_terminal'))
     assert.match(projectAssembly.sections[0].text, /数图工作台的项目助手/)
     assert.match(galleryAssembly.sections[0].text, /当前对话属于数图工作区/)
+    const galleryParameters = galleryAssembly.tools.find(tool => tool.name === 'visual_workbench').parameters
+    assert.deepEqual(galleryParameters.properties.kind.enum, ['draft'])
+    assert.ok(galleryParameters.properties.planId.enum.includes('hiring'))
+    assert.equal(galleryParameters.properties.source, undefined)
+    assert.equal(galleryParameters.properties.charts.items.properties.mapping, undefined)
+    assert.deepEqual(galleryParameters.properties.charts.items.properties.componentId.enum, ['chart.bar', 'chart.line'])
+    assert.match(galleryAssembly.sections[0].text, /主页阶段不要要求上传数据/u)
+    assert.match(galleryAssembly.sections[0].text, /最多两轮.*剩余追问轮次为零/u)
     assert.ok(ctx.tools.checkGuards({ name: 'local_terminal', agent: project }))
     assert.ok(ctx.tools.checkGuards({ name: 'local_terminal', agent: creatingGalleryAgent }))
     assert.equal(ctx.tools.checkGuards({ name: 'visual_workbench', agent: project }), undefined)
     assert.equal(ctx.tools.checkGuards({ name: 'local_terminal', agent: normal }), undefined)
+
+    const initial = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我想制作一个员工出勤情况的图' }] })
+    const modelSelection = { provider: 'nobody', model: 'nobody' }
+    const turnSignal = new AbortController().signal
+    const galleryTarget = scopeTarget(galleryAgent, galleryAgent)
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: initial, turn: 1 })
+    await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 1, step: 1, signal: turnSignal, messages: [initial], modelSelection }, async () => ({ kind: 'enter', messages: [initial] }))
+    const request = { ...modelSelection, sessionId: galleryAgent.session.id, messages: [initial], tools: galleryAssembly.tools, signal: turnSignal }
+    const ordinary = await Array.fromAsync(ctx.llm.stream(request))
+    assert.equal(ordinary.at(-1)?.reason.kind, 'error')
+    const local = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(request)))
+    const tool = local.find(chunk => chunk.type === 'block-end').block
+    assert.equal(tool.name, 'visual_workbench')
+    assert.equal(JSON.parse(tool.arguments).planId, 'attendance')
+    assert.equal(local.at(-1)?.reason.kind, 'tool-calls')
+    await ctx.serial(galleryTarget, 'agent/turn-stopping', { agent: galleryAgent, turn: 1, signal: turnSignal })
+    assert.equal(fallbackResult.sessionId, galleryAgent.session.id)
+    assert.equal(gallery.draftStatus(galleryAgent.session.id).receipt.revisionId, 'draft-revision')
+
+    const vague = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '帮我做一张图' }] })
+    const vagueSignal = new AbortController().signal
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: vague, turn: 2 })
+    await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 2, step: 1, signal: vagueSignal, messages: [vague], modelSelection }, async () => ({ kind: 'enter', messages: [vague] }))
+    const question = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [vague], signal: vagueSignal })))
+    const questionCall = question.find(chunk => chunk.type === 'block-end').block
+    assert.equal(questionCall.name, 'ask_user_question')
+    const [choice] = JSON.parse(questionCall.arguments).questions
+    assert.deepEqual(choice.options.map(option => option.label), ['随时间变化的趋势', '不同对象的对比排名'])
+    assert.equal(question.at(-1)?.reason.kind, 'tool-calls')
+    assert.equal(gallery.draftStatus(galleryAgent.session.id), undefined)
+    const answer = { role: 'tool', toolCallId: questionCall.id, content: [{
+      type: 'text', text: JSON.stringify({ answers: [{ id: choice.id, selected: [choice.options[1].label] }] }),
+    }] }
+    const resumed = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [vague, answer], signal: vagueSignal })))
+    assert.equal(resumed.find(chunk => chunk.type === 'block-end').block.name, 'visual_workbench')
+
+    const simplify = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我只要一个柱图' }] })
+    const current = { artifactId: 'draft', revisionId: 'draft-revision', pageId: 'first' }
+    await gallery.setDraftTarget(galleryAgent.session.id, current)
+    for (const [turn, saved] of [[20, false], [21, true]]) {
+      const editSignal = new AbortController().signal
+      ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: simplify, turn })
+      await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn, step: 1, signal: editSignal, messages: [simplify], modelSelection }, async () => ({ kind: 'enter', messages: [simplify] }))
+      const stream = () => Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, messages: [simplify], signal: editSignal })))
+      const beforeSave = await stream()
+      const call = beforeSave.find(chunk => chunk.type === 'block-end')?.block
+      assert.equal(call?.type, 'tool-call')
+      assert.equal(call.name, 'visual_workbench')
+      assert.equal(beforeSave.some(chunk => chunk.type === 'text-delta'), false)
+      const saving = Promise.withResolvers()
+      const write = gallery.runDraft(galleryAgent.session.id, JSON.parse(call.arguments), editSignal, args => {
+        assert.deepEqual(args, { kind: 'draft', ...current })
+        return saving.promise
+      })
+      assert.equal(gallery.draftStatus(galleryAgent.session.id).receipt, undefined)
+      if (saved) {
+        saving.resolve({ receipt: { ...current, sessionId: galleryAgent.session.id, revisionId: 'saved-single-chart' } })
+        await write
+      } else {
+        saving.reject(new Error('磁盘写入失败'))
+        await assert.rejects(write, /磁盘写入失败/u)
+      }
+      const afterSave = await stream()
+      assert.equal(afterSave.some(chunk => chunk.type === 'text-delta' && chunk.text.includes('已保存')), saved)
+      assert.equal(gallery.draftStatus(galleryAgent.session.id).receipt?.revisionId, saved ? 'saved-single-chart' : undefined)
+      ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
+    }
+
+    const sessionId = galleryAgent.session.id
+    const first = { artifactId: 'draft', revisionId: 'history', pageId: 'first' }
+    const second = { ...first, pageId: 'second' }
+    const queued = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '改为浅色主题' }] })
+    await gallery.setDraftTarget(sessionId, second)
+    ctx.emit(galleryTarget, 'agent/inbox/inserted', { agent: galleryAgent, message: queued })
+    await gallery.setDraftTarget(sessionId, first)
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: queued, turn: 3 })
+    assert.deepEqual(gallery.draftTurnFor(sessionId).target, second)
+    ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
+
+    const canvas = { ...second, selectedBlockIds: ['first-card'], blocks: [], sources: [] }
+    await gallery.setCanvas(sessionId, canvas)
+    ctx.emit(galleryTarget, 'agent/inbox/inserted', { agent: galleryAgent, message: queued })
+    await gallery.setCanvas(sessionId, { ...canvas, ...first, selectedBlockIds: ['second-card'] })
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: queued, turn: 4 })
+    assert.deepEqual(gallery.canvasForTurn(sessionId), canvas)
+    assert.equal(gallery.turnScopeConflict(sessionId), false)
+    ctx.emit(galleryTarget, 'agent/inbox/inserted', { agent: galleryAgent, message: initial })
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: initial, turn: 4 })
+    assert.equal(gallery.turnScopeConflict(sessionId), true)
+    ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn: 4, reason: { kind: 'completed' } } })
+    assert.equal(gallery.turnScopeConflict(sessionId), false)
+    assert.equal(gallery.canvasForTurn(sessionId).pageId, 'first')
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: formerlyQueued, turn: 5 })
+    assert.equal(gallery.turnScopeConflict(sessionId), true, 'Restored queued edits with no acknowledged scope cannot target a new page')
   } finally {
     await ctx.fiber.dispose()
   }
@@ -112,13 +442,14 @@ async function fixture(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'workbench-project-session-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const bundle = join(temporary, 'fixture.mjs')
-  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
-    outfile: bundle, bundle: true, format: 'esm', platform: 'node', plugins: [{ name: 'tools-runtime', setup(build) {
-      build.onResolve({ filter: /^@deepseek-ai\/dsh-tools(\/pipeline)?$/ }, ({ path }) => ({
+  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export { draftFallbackInput, readDraftEdit } from './src/host/gallery-draft-intent'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
+    outfile: bundle, bundle: true, format: 'esm', platform: 'node', loader: { '.md': 'text' }, plugins: [{ name: 'tools-runtime', setup(build) {
+    build.onResolve({ filter: /^@deepseek-ai\/dsh-llm$/ }, () => ({ path: pathToFileURL(llmPackage).href, external: true }))
+    build.onResolve({ filter: /^@deepseek-ai\/dsh-tools(\/pipeline)?$/ }, ({ path }) => ({
         path: pathToFileURL(path.endsWith('/pipeline') ? pipelinePackage : toolsPackage).href, external: true,
       }))
     } }] })
-  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope } = await import(pathToFileURL(bundle))
+  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit } = await import(pathToFileURL(bundle))
   const storage = storageRootOf(join(temporary, 'profile'))
   const projects = new Map([
     ['one', { id: 'one', name: 'One', dataSources: [{ id: 'real-source', name: 'Private data', rows: [{ count: 9 }] }] }],
@@ -140,5 +471,5 @@ async function fixture(t) {
     async createOrRecoverSession(_workspace, id, name) { galleryNames.set(id, name) },
     async listSessions() { return [...galleryNames.entries()].map(([id, name]) => ({ id, name })) },
   })
-  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope }
+  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit }
 }

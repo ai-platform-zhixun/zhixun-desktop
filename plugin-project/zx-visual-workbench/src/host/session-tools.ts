@@ -1,16 +1,22 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, type InferValue } from '@deepseek-ai/dsh-tools'
 import { StoreError } from './projects'
 import type { SessionArtifactStore } from './session-artifacts'
 import { executeVisualWorkbench, loadCatalog } from './session-workbench'
 import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
+import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
+import { rankDraftComponentChoices } from '../shared/draftComponentGuidance'
+import { draftConstraintText } from './gallery-draft-intent'
 
 const STRING = { type: 'string' } as const
 const REQUIRED_STRING = { ...STRING, required: true } as const
 const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
+const CATALOG_OUTPUT = { type: 'object', additionalProperties: false, properties: {
+  total: { type: 'integer', required: true }, components: { type: 'array', required: true, items: OPEN_OBJECT },
+} } as const
 const SOURCE = { type: 'object', additionalProperties: false, properties: {
   attachmentId: { ...STRING, description: 'Exact uploaded filename or attachment ID visible in the calling conversation.' },
   sheet: { ...STRING, description: 'Exact Excel worksheet name.' },
@@ -31,10 +37,10 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       fields: { ...OPEN_OBJECT, description: 'Canonical business template fields mapped to the actual input columns.' },
       employeeId: { ...STRING, description: 'Roster employee ID requested for a personal profile.' },
       title: STRING,
-      artifactId: { ...STRING, description: 'Existing current-session artifact to update. Supply revisionId as the base for saving.' },
-      revisionId: { ...STRING, description: 'Base revision of the artifact being updated.' },
+      ...REVISION,
+      ...DRAFT_APPEARANCE,
       source: { ...SOURCE, description: 'Required except for a data-free draft. Choose one authorized attachment, current-session artifact, saved workbench data source, or actual rows.' },
-      pageId: { ...STRING, description: 'The active page ID for a scoped canvas edit.' },
+      ...DRAFT_UPDATE,
       edits: { type: 'array', description: 'Scoped edit proposals. Preserve the selected card IDs and component types.', items: {
         type: 'object', additionalProperties: false, properties: {
           blockId: REQUIRED_STRING, title: STRING, componentId: STRING, props: OPEN_OBJECT, style: OPEN_OBJECT,
@@ -43,7 +49,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
         },
       } },
       charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
-        componentId: REQUIRED_STRING, title: STRING, mapping: OPEN_OBJECT, props: OPEN_OBJECT, style: OPEN_OBJECT,
+        ...DRAFT_CHART, mapping: OPEN_OBJECT,
         transforms: { type: 'array', items: OPEN_OBJECT },
       } } },
       links: { type: 'array', description: 'Optional explicit component links; source and target are one-based component indices.', items: {
@@ -61,30 +67,47 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       schema: { type: 'object', additionalProperties: false, properties: {
         sessionId: REQUIRED_STRING, artifactId: REQUIRED_STRING, revisionId: REQUIRED_STRING, title: REQUIRED_STRING, baseRevisionId: STRING, pageId: STRING,
       } },
-      render: (_args, result) => [{ type: 'text', text: result.baseRevisionId
+      render: (args, result) => [{ type: 'text', text: result.baseRevisionId
         ? `已生成「${result.title}」的修改预览。请从结果卡打开、审阅并保存。`
+        : args.kind === 'draft' && args.source === undefined
+        ? `已生成样式草稿「${result.title}」。审阅后可进入画布编辑并绑定数据。成果 ID：${result.artifactId}，版本：${result.revisionId}。`
         : `已生成数图工作台成果「${result.title}」。可在当前会话的结果卡打开。成果 ID：${result.artifactId}，版本：${result.revisionId}。` }],
       presentationMeta: (_args, { sessionId, artifactId, revisionId, title, baseRevisionId, pageId }) =>
-        ({ sessionId, artifactId, revisionId, title, ...(baseRevisionId ? { baseRevisionId, pageId } : {}) }),
+        ({ sessionId, artifactId, revisionId, title, ...(baseRevisionId ? { baseRevisionId } : {}), ...(pageId ? { pageId } : {}) }),
     },
     async execute(args, exec) {
       const session = exec.agent?.session
       if (session === undefined) throw new HarnessError('请在智询会话中运行数图工作台。', 'zx-visual-workbench/session-required')
+      if (gallery?.turnScopeConflict(session.id)) {
+        throw new HarnessError('此轮消息的作用范围不一致。请在当前页面重新提交所需修改。', 'zx-visual-workbench/conflict')
+      }
+      const canvas = gallery?.canvasForTurn(session.id)
+      const galleryDraft = canvas === undefined && await gallery?.ownsSessionDirectory(session.header.cwd) === true
       const references: FileAttachmentRef[] = []
-      for (const message of session.deriveMessages()) {
+      for (const message of galleryDraft ? [] : session.deriveMessages()) {
         if (message.role !== 'user' || message.source.kind !== 'user') continue
         for (const part of message.content) if (part.type === 'file') references.push(part.attachment)
       }
       const attachmentStore = ctx.get('attachments')
-      const template = args.kind === 'employee' ? (await loadBundledTemplates()).find(doc => doc.id === 'template-employee-profile') : undefined
+      const template = !galleryDraft && args.kind === 'employee' ? (await loadBundledTemplates()).find(doc => doc.id === 'template-employee-profile') : undefined
       try {
-        const { receipt: { sessionId, artifactId, revisionId, title } } = await executeVisualWorkbench(store, args, {
-          sessionId: session.id, attachments: references, signal: exec.signal,
-          creationComponents: gallery?.creationFor(session.id), creationTemplate: gallery?.creationTemplateFor(session.id), canvas: gallery?.canvasFor(session.id),
+        let pageId = args.pageId
+        const draftTurn = galleryDraft ? gallery?.draftTurnFor(session.id) : undefined
+        const creationComponents = gallery?.creationFor(session.id)
+        const creationTemplate = gallery?.creationTemplateFor(session.id)
+        const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
+          pageId = typeof input.pageId === 'string' ? input.pageId : undefined
+          return executeVisualWorkbench(store, input, {
+          sessionId: session.id, attachments: references, signal, ...(historicalDraft ? { historicalDraft: true } : {}),
+          creationComponents, creationTemplate, canvas, galleryDraft,
+          ...(draftTurn ? { draftRequirements: draftTurn.target ? draftConstraintText(draftTurn.intent.latestRequirement) : draftTurn.intent.constraints } : {}),
           ...(attachmentStore === undefined ? {} : { read: (ref, signal) => attachmentStore.readFileStream(ref, signal) }),
           ...(projectConversations === undefined ? {} : { projectSource: sourceId => projectConversations.readProjectSource(session.id, sourceId) }),
-        }, template)
-        return { sessionId, artifactId, revisionId, title, ...(args.kind === 'edit' ? { baseRevisionId: args.revisionId, pageId: args.pageId } : {}) }
+          }, template)
+        }
+        const { receipt: { sessionId, artifactId, revisionId, title } } = galleryDraft && gallery
+          ? await gallery.runDraft(session.id, args, exec.signal, execute) : await execute(args, false, exec.signal)
+        return { sessionId, artifactId, revisionId, title, ...(pageId ? { pageId } : {}), ...(args.kind === 'edit' ? { baseRevisionId: args.revisionId } : {}) }
       } catch (error) {
         if (error instanceof StoreError) throw new HarnessError(error.message, `zx-visual-workbench/${error.code}`)
         throw error
@@ -93,24 +116,39 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
   }))
   ctx.tools.register(defineTool({
     name: 'visual_workbench_catalog',
-    description: 'Find registered workbench components, available input roles, and emitted events before composing a session workbench.',
-    parameters: { query: STRING, kind: STRING, limit: { type: 'integer' } },
+    description: 'Find registered workbench components. Set draft to rank components and variants by the display purpose, page role, and available grid space.',
+    parameters: { query: { ...STRING, description: 'Component name, variant, or ID. Example: 饼图 or chart.pie.' },
+      kind: { ...STRING, description: 'Optional component family, for example chart, ui, process, or widget.' },
+      limit: { type: 'integer' }, draft: { type: 'boolean' },
+      role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'] },
+      availableColumns: { type: 'integer' }, availableRows: { type: 'integer' },
+    },
     output: {
-      schema: { type: 'object', additionalProperties: false, properties: {
-        total: { type: 'integer', required: true }, components: { type: 'array', required: true, items: OPEN_OBJECT },
-      } },
+      schema: CATALOG_OUTPUT,
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
-    async execute(args) {
+    async execute(args): Promise<InferValue<typeof CATALOG_OUTPUT>> {
       const query = args.query?.trim().toLowerCase() ?? ''
-      const components = (await loadCatalog()).filter(component => (args.kind === undefined || args.kind === component.kind)
-        && [component.id, component.name.zh, component.name.en, component.description.zh, component.description.en].some(text => text.toLowerCase().includes(query)))
-      return { total: components.length, components: components.slice(0, Math.max(1, Math.min(32, args.limit ?? 12))).map(component => ({
-        ...component,
-        name: { ...component.name }, description: { ...component.description },
-        fields: component.fields.map(field => ({ ...field, label: { ...field.label } })),
-        events: component.events.map(event => ({ ...event })),
-      })) }
+      const limit = Math.max(1, Math.min(32, args.limit ?? 12))
+      const candidates = (await loadCatalog()).filter(component => args.kind === undefined || args.kind === component.kind || args.kind === component.id)
+      if (args.draft) {
+        const choices = rankDraftComponentChoices({ query, role: args.role, availableColumns: args.availableColumns,
+          availableRows: args.availableRows }, candidates)
+        // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
+        return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))
+      }
+      const terms = [...new Set(query.split(/[\s，,；;]+/u).filter(term => term.length > 1))]
+      const components = candidates.map(component => {
+        const names = [component.id, component.name.zh, component.name.en,
+          ...component.draftVariants?.flatMap(variant => [variant.name.zh, variant.name.en, ...(variant.aliases ?? [])]) ?? []]
+          .map(name => name.toLowerCase())
+        const descriptions = [component.description.zh, component.description.en].map(value => value.toLowerCase())
+        const score = names.includes(query) ? 100 : names.some(name => name.includes(query)) ? 60
+          : descriptions.some(value => value.includes(query)) ? 20
+          : terms.filter(term => names.some(name => name.includes(term))).length * 10
+        return { component, score }
+      }).filter(item => !query || item.score > 0).sort((left, right) => right.score - left.score).map(item => item.component)
+      return JSON.parse(JSON.stringify({ total: components.length, components: components.slice(0, limit) }))
     },
   }))
 }

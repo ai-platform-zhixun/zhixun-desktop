@@ -36,20 +36,262 @@ test('a data-free AI plan creates editable placeholders and reuses the selected 
     { ...owner, creationComponents: [{ id: 'dsh-context.donut' }] }), error => error.code === 'bad-request')
 })
 
+test('gallery creation produces a style draft and defers data tools to the canvas', async t => {
+  const { execute, store } = await harness(t)
+  const owner = { sessionId: 'gallery-style-draft', attachments: [], signal: new AbortController().signal, galleryDraft: true }
+  const chart = { componentId: 'dsh-context.donut', props: { unit: '人' } }
+  const { doc, receipt } = await execute(store, { kind: 'draft', themeMode: 'light', layout: 'rows', charts: [chart] }, owner)
+  assert.equal(doc.theme.mode, 'light')
+  assert.equal(doc.pages[0].layout, 'rows')
+  assert.deepEqual(doc.pages[0].blocks[0].props, chart.props)
+  assert.deepEqual(doc.pages[0].blocks[0].binding.mapping, {})
+  assert.equal(doc.dataSources[0].classification, 'pending')
+  assert.deepEqual(doc.dataSources[0].rows, [])
+  const revision = await execute(store, { kind: 'draft', ...receipt, charts: [chart] }, owner)
+  assert.equal(revision.doc.theme.mode, 'light')
+  assert.equal(revision.doc.pages[0].layout, 'rows')
+  for (const args of [
+    { kind: 'chart', source: { rows: [{ team: 'A', people: 4 }] } },
+    { kind: 'draft', source: { rows: [{ team: 'A', people: 4 }] } },
+    { kind: 'draft', charts: [{ ...chart, mapping: { category: 'team', value: 'people' } }] },
+  ]) {
+    await assert.rejects(execute(store, { charts: [chart], ...args }, owner), /进入画布编辑/u)
+  }
+  assert.deepEqual(store.storage.list(owner.sessionId).map(entry => entry.revisionId), [revision.receipt.revisionId])
+})
+
+test('a draft plan lays out unequal regions without binding sources and keeps them when the theme changes', async t => {
+  const components = [donut, details, ...['ui.metric-card', 'chart.bar', 'chart.line'].map(id => ({
+    ...donut, id, fields: [], name: { zh: id, en: id },
+  }))]
+  const { execute, store } = await harness(t, components)
+  const owner = { sessionId: 'planned-overview', attachments: [], signal: new AbortController().signal, galleryDraft: true }
+  const { doc, receipt } = await execute(store, { kind: 'draft', planId: 'overview', title: '业务概览' }, owner)
+  const blocks = doc.pages[0].blocks
+  assert.deepEqual(blocks.map(block => [block.x, block.y, block.w]), [[0, 0, 4], [4, 0, 4], [8, 0, 4], [0, 4, 7], [7, 4, 5], [0, 13, 12]])
+  assert.deepEqual(doc.dataSources[0].rows, [])
+  const revised = await execute(store, { kind: 'draft', artifactId: receipt.artifactId, revisionId: receipt.revisionId, themeMode: 'light' }, owner)
+  assert.deepEqual(revised.doc.pages, doc.pages)
+  assert.equal(revised.doc.name, doc.name)
+  assert.equal(revised.doc.theme.mode, 'light')
+  assert.notEqual(revised.receipt.revisionId, receipt.revisionId)
+  await assert.rejects(execute(store, { kind: 'draft', planId: 'unknown' }, owner), /已注册/u)
+  const changed = await execute(store, { kind: 'draft', ...revised.receipt, themeMode: 'dark' },
+    { ...owner, creationComponents: [{ id: donut.id, props: { mode: 'donut' } }] })
+  assert.deepEqual(changed.doc.pages[0].blocks.map(block => [block.componentId, block.props.mode]), [[donut.id, 'donut']])
+})
+
+test('gallery drafts persist a business title and give unnamed cards purpose-specific titles', async t => {
+  const titled = (id, zh, en) => ({ ...donut, id, name: { zh, en }, fields: [] })
+  const bar = titled('chart.bar', '柱状图', 'Bar chart')
+  const metric = titled('ui.metric-card', '指标卡', 'Metric card')
+  const table = titled('ui.table', '数据表格', 'Table')
+  const { execute, store } = await harness(t, [bar, metric, table])
+  const owner = { sessionId: 'business-card-titles', attachments: [], signal: new AbortController().signal, galleryDraft: true,
+    draftRequirements: '做一个招聘看板，重点看各岗位的积压排名，再列出待处理明细。' }
+  const { doc, receipt } = await execute(store, { kind: 'draft', title: '数图草稿', charts: [
+    { componentId: bar.id, title: '柱状图' }, { componentId: metric.id }, { componentId: table.id, title: '待跟进的面试名单' },
+  ] }, owner)
+  assert.equal(doc.name, '招聘岗位积压')
+  assert.equal(receipt.title, doc.name)
+  assert.deepEqual(doc.pages[0].blocks.map(block => block.title), ['各岗位积压排名', '待处理总量', '待跟进的面试名单'])
+  assert.deepEqual(store.storage.get(owner.sessionId, receipt.artifactId, receipt.revisionId).doc.pages, doc.pages)
+})
+
+test('a named single-chart request uses its registered variant even when the local fallback supplied a full plan', async t => {
+  const label = { zh: '横向柱状图', en: 'Horizontal bar chart' }
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [],
+    propsSchema: { type: 'object', properties: { orientation: { type: 'enum', title: label, options: [{ value: 'horizontal', label }] } } },
+    draftVariants: [{ id: 'horizontal', name: label, props: { orientation: 'horizontal' } }] }
+  const { execute, store } = await harness(t, [bar])
+  const owner = { sessionId: 'single-variant', attachments: [], signal: AbortSignal.timeout(20000), galleryDraft: true }
+  const { doc } = await execute(store, { kind: 'draft', planId: 'comparison', purpose: '只要一张横向柱状图，比较各部门待办。' }, owner)
+  assert.deepEqual(doc.pages[0].blocks.map(block => ({ id: block.componentId, props: block.props, width: block.w })),
+    [{ id: bar.id, props: { orientation: 'horizontal' }, width: 12 }])
+  assert.deepEqual(doc.dataSources[0].rows, [])
+  await assert.rejects(execute(store, { kind: 'draft', charts: [{ componentId: bar.id, variant: 'position' }] }, owner), /没有该变体/u)
+})
+
 test('a selected template yields an editable draft in the same layout and with pending sources', async t => {
   const { store, execute } = await harness(t)
   const { doc: sourceDoc } = await makeChart(store)
   const template = {
     ...sourceDoc, id: 'template-hr-recruiting-funnel', name: '招聘',
+    pages: [...sourceDoc.pages, { ...sourceDoc.pages[0], id: 'details', name: '明细',
+      blocks: sourceDoc.pages[0].blocks.map(block => ({ ...block, id: 'detail-' + block.id })) }],
     dataSources: sourceDoc.dataSources.map(source => ({ ...source, classification: 'pending', rows: [] })),
   }
   const owner = { sessionId: 'template-owner', attachments: [], signal: new AbortController().signal, creationTemplate: template }
-  const { doc } = await execute(store, { kind: 'draft' }, owner)
+  const { doc, receipt } = await execute(store, { kind: 'draft' }, owner)
   assert.equal(doc.templateId, template.id)
   assert.equal(doc.name, template.name)
   assert.deepEqual(doc.pages, template.pages)
   assert.deepEqual(doc.dataSources, template.dataSources)
+  const revised = await execute(store, { kind: 'draft', ...receipt, charts: [{ componentId: details.id }], themeMode: 'light' }, owner)
+  assert.equal(revised.doc.templateId, template.id)
+  assert.equal(revised.doc.pages[0].blocks[0].componentId, details.id)
+  assert.deepEqual(revised.doc.pages[1], template.pages[1])
   await assert.rejects(execute(store, { kind: 'chart' }, owner), error => error.code === 'bad-request')
+
+  const page = revised.doc.pages[1]
+  const input = { kind: 'draft', artifactId: receipt.artifactId, revisionId: revised.receipt.revisionId,
+    pageId: page.id, updateBlocks: [{ blockId: page.blocks[0].id, title: '第二页当前卡片' }] }
+  const scoped = await execute(store, input, { ...owner, galleryDraft: true })
+  assert.deepEqual(scoped.doc.pages[0], revised.doc.pages[0])
+  assert.deepEqual(scoped.doc.pages[1].blocks[0], { ...page.blocks[0], title: '第二页当前卡片' })
+  assert.deepEqual(scoped.doc.dataSources, revised.doc.dataSources)
+  await assert.rejects(execute(store, input, { ...owner, galleryDraft: true }), error => error.code === 'revision-conflict')
+  const historical = await execute(store, { ...input, revisionId: receipt.revisionId }, { ...owner, galleryDraft: true, historicalDraft: true })
+  assert.notEqual(historical.receipt.artifactId, receipt.artifactId)
+  assert.deepEqual(historical.doc.pages[0], template.pages[0])
+  assert.equal(historical.doc.pages[1].blocks[0].title, '第二页当前卡片')
+  assert.equal(store.storage.get(owner.sessionId, receipt.artifactId).receipt.revisionId, scoped.receipt.revisionId)
+  await assert.rejects(execute(store, { ...input, pageId: 'unknown' }, owner), /没有指定的草稿页面/u)
+})
+
+test('explicit chart variants survive an incomplete model result and exact-only fallback excludes extras', async t => {
+  const label = { zh: '横向柱状图', en: 'Horizontal bar chart' }
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [],
+    propsSchema: { type: 'object', properties: { orientation: { type: 'enum', title: label, options: [{ value: 'horizontal', label }] } } },
+    draftVariants: [{ id: 'horizontal', name: label, props: { orientation: 'horizontal' } }] }
+  const line = { ...donut, id: 'chart.line', name: { zh: '折线图', en: 'Line chart' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, line, donut])
+  const owner = { sessionId: 'explicit-charts', attachments: [], signal: AbortSignal.timeout(20000), galleryDraft: true,
+    draftRequirements: '只要横向柱状图和折线图。' }
+  for (const charts of [undefined, [{ componentId: donut.id }, { componentId: bar.id }]]) {
+    const { doc } = await execute(store, { kind: 'draft', charts }, owner)
+    assert.deepEqual(doc.pages[0].blocks.map(block => [block.componentId, block.props.orientation]), [[bar.id, 'horizontal'], [line.id, undefined]])
+  }
+})
+
+test('我只要一个柱图 and the full chart name retain the existing bar on the requested page in the same work', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const line = { ...donut, id: 'chart.line', name: { zh: '折线图', en: 'Line chart' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, line, details])
+  const owner = { sessionId: 'session-6725f0d0-b8f6-40dc-b96b-b2956dfd615d', attachments: [], signal: AbortSignal.timeout(10000), galleryDraft: true }
+  const { doc } = await execute(store, { kind: 'draft', charts: [
+    { componentId: details.id, title: '离职人员明细' },
+    { componentId: bar.id, title: '各部门离职率对比', props: { orientation: 'horizontal', showValue: true }, style: { radius: 8 } },
+    { componentId: line.id, title: '月度离职趋势' },
+  ] }, owner)
+  const page = { ...doc.pages[0], id: 'page-2', blocks: doc.pages[0].blocks.map(block => ({ ...block, id: 'detail-' + block.id })) }
+  const [removed, originalBar] = page.blocks
+  const otherPage = doc.pages[0]
+  const link = { id: 'removed-link', source: removed.id, target: originalBar.id, event: 'selection', action: { type: 'filter', field: 'team' } }
+  for (const draftRequirements of ['我只要一个柱图', '我只想要一个柱状图，其他都不要']) {
+    const base = store.storage.create(owner.sessionId, { ...doc, pages: [otherPage, page], interactions: [link] })
+    const input = { kind: 'draft', artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
+    const request = { ...owner, draftRequirements, creationComponents: [{ id: details.id }] }
+    const revised = await execute(store, input, request)
+    assert.equal(revised.receipt.artifactId, base.receipt.artifactId)
+    assert.notEqual(revised.receipt.revisionId, base.receipt.revisionId)
+    assert.deepEqual(revised.doc.pages[0], otherPage)
+    assert.deepEqual(revised.doc.pages[1].blocks, [{ ...originalBar, x: 0, y: 0, w: 12 }])
+    assert.deepEqual(revised.doc.interactions, [])
+    assert.deepEqual(revised.doc.dataSources, base.doc.dataSources)
+    assert.deepEqual(store.storage.get(owner.sessionId, base.receipt.artifactId).doc, revised.doc)
+    assert.deepEqual(store.storage.get(owner.sessionId, base.receipt.artifactId, base.receipt.revisionId).doc, base.doc)
+    await assert.rejects(execute(store, input, { ...request, historicalDraft: true }), error => error.code === 'revision-conflict')
+  }
+})
+
+test('exclusive edits can retain another chart type or insert a missing one on the same page', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const line = { ...donut, id: 'chart.line', name: { zh: '折线图', en: 'Line chart' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, line, details])
+  const owner = { sessionId: 'exclusive-draft', attachments: [], signal: AbortSignal.timeout(10000), galleryDraft: true }
+  const first = await execute(store, { kind: 'draft', charts: [{ componentId: details.id }, { componentId: line.id }] }, owner)
+  const onlyLine = await execute(store, { kind: 'draft', ...first.receipt }, { ...owner, draftRequirements: '只保留折线图，其余都删除' })
+  assert.deepEqual(onlyLine.doc.pages[0].blocks.map(block => block.id), [first.doc.pages[0].blocks[1].id])
+  const onlyBar = await execute(store, { kind: 'draft', ...onlyLine.receipt }, { ...owner, draftRequirements: 'Keep only one bar chart.' })
+  assert.equal(onlyBar.receipt.artifactId, first.receipt.artifactId)
+  assert.deepEqual(onlyBar.doc.pages[0].blocks.map(block => block.componentId), [bar.id])
+  assert.deepEqual(onlyBar.doc.dataSources, first.doc.dataSources)
+  await assert.rejects(execute(store, { kind: 'draft', artifactId: onlyBar.receipt.artifactId, revisionId: onlyBar.receipt.revisionId }, {
+    ...owner, draftRequirements: '不要只保留柱状图，折线图也要保留',
+  }), error => error.code === 'bad-request')
+  assert.equal(store.storage.get(owner.sessionId, first.receipt.artifactId).receipt.revisionId, onlyBar.receipt.revisionId)
+})
+
+test('把「各部门离职率对比」换成饼图 saves a scoped replacement without asking for data or tool guesses', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const pie = { ...donut, id: 'chart.pie', name: { zh: '饼图', en: 'Pie chart' }, fields: [],
+    draftVariants: [{ id: 'pie', name: { zh: '普通饼图', en: 'Standard pie chart' }, aliases: ['饼图'], props: { mode: 'pie' } }] }
+  const { execute, store } = await harness(t, [bar, pie, details])
+  const owner = { sessionId: 'replace-current-card', attachments: [], signal: AbortSignal.timeout(10000), galleryDraft: true }
+  const before = await execute(store, { kind: 'draft', title: '员工离职分析', charts: [
+    { componentId: bar.id, title: '各部门离职率对比' }, { componentId: details.id, title: '离职人员明细' },
+  ] }, owner)
+  const input = { kind: 'draft', artifactId: before.receipt.artifactId, revisionId: before.receipt.revisionId, pageId: before.doc.pages[0].id }
+  await assert.rejects(execute(store, input, { ...owner, draftRequirements: '换成饼图' }), /卡片/u)
+  const revised = await execute(store, input, { ...owner, draftRequirements: '把「各部门离职率对比」换成饼图',
+    creationComponents: [{ id: bar.id }] })
+  assert.equal(revised.receipt.artifactId, before.receipt.artifactId)
+  assert.notEqual(revised.receipt.revisionId, before.receipt.revisionId)
+  const first = before.doc.pages[0].blocks[0]
+  assert.deepEqual(revised.doc.pages[0].blocks[0], { ...first, componentId: pie.id, props: { mode: 'pie' },
+    binding: { ...first.binding, pending: true } })
+  assert.deepEqual(revised.doc.pages[0].blocks[1], before.doc.pages[0].blocks[1])
+  assert.deepEqual(revised.doc.dataSources, before.doc.dataSources)
+  await assert.rejects(execute(store, input, { ...owner, historicalDraft: true, draftRequirements: '把「各部门离职率对比」换成饼图' }),
+    error => error.code === 'revision-conflict')
+  const single = await execute(store, { kind: 'draft', charts: [{ componentId: bar.id, title: '各部门离职率对比' }] }, owner)
+  const swapped = await execute(store, { kind: 'draft', ...single.receipt }, { ...owner, draftRequirements: '换成饼图' })
+  assert.equal(swapped.doc.pages[0].blocks[0].componentId, 'chart.pie')
+})
+
+test('the same draft executor handles named add, ordinal removal, card rename and theme changes', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const line = { ...donut, id: 'chart.line', name: { zh: '折线图', en: 'Line chart' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, line])
+  const owner = { sessionId: 'direct-edit-sequence', attachments: [], signal: AbortSignal.timeout(10000), galleryDraft: true }
+  const original = await execute(store, { kind: 'draft', charts: [{ componentId: bar.id }] }, owner)
+  const edit = (base, draftRequirements) => execute(store, {
+    kind: 'draft', artifactId: original.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: base.doc.pages[0].id,
+  }, { ...owner, draftRequirements })
+  const added = await edit(original, '再增加一个折线图')
+  assert.equal(added.doc.pages[0].blocks[1].componentId, line.id)
+  const renamed = await edit(added, '把第二张卡片的标题改为「月度趋势」')
+  assert.equal(renamed.doc.pages[0].blocks[1].title, '月度趋势')
+  const themed = await edit(renamed, '换成浅色主题')
+  assert.equal(themed.doc.theme.mode, 'light')
+  await assert.rejects(execute(store, { kind: 'draft', artifactId: original.receipt.artifactId, revisionId: themed.receipt.revisionId,
+    removeBlockIds: [themed.doc.pages[0].blocks[0].id] }, { ...owner, draftRequirements: '不要删掉第一张卡片' }), /保留/u)
+  assert.equal(store.storage.get(owner.sessionId, original.receipt.artifactId).receipt.revisionId, themed.receipt.revisionId)
+  const removed = await edit(themed, '删掉第一张卡片')
+  assert.deepEqual(removed.doc.pages[0].blocks.map(block => block.id), [added.doc.pages[0].blocks[1].id])
+  assert.equal(removed.receipt.artifactId, original.receipt.artifactId)
+  await assert.rejects(edit(removed, '删掉第一张卡片'), /保留/u)
+  assert.equal(store.storage.get(owner.sessionId, original.receipt.artifactId).receipt.revisionId, removed.receipt.revisionId)
+})
+
+test('adding to a reviewed draft keeps existing block IDs and an unknown removal saves nothing', async t => {
+  const { execute, store } = await harness(t)
+  const owner = { sessionId: 'structure', attachments: [], signal: AbortSignal.timeout(20000), galleryDraft: true }
+  const { doc, receipt } = await execute(store, { kind: 'draft', charts: [{ componentId: donut.id }] }, owner)
+  const added = await execute(store, { kind: 'draft', ...receipt, addBlocks: [{ componentId: details.id }] }, owner)
+  assert.equal(added.doc.pages[0].blocks[0].id, doc.pages[0].blocks[0].id)
+  assert.equal(added.doc.pages[0].blocks[1].componentId, details.id)
+  await assert.rejects(execute(store, { kind: 'draft', ...added.receipt, removeBlockIds: ['not-on-this-page'] }, owner), /卡片/u)
+  await assert.rejects(execute(store, { kind: 'draft', ...added.receipt, removeBlockIds: [doc.pages[0].blocks[0].id] },
+    { ...owner, draftRequirements: '随便删掉一张卡片' }), /唯一的卡片/u)
+  assert.equal(store.storage.get(owner.sessionId, receipt.artifactId).receipt.revisionId, added.receipt.revisionId)
+})
+
+test('a specific draft card rename rejects a sibling target and an invented title', async t => {
+  const { execute, store } = await harness(t)
+  const owner = { sessionId: 'scoped-card-title', attachments: [], signal: AbortSignal.timeout(5000), galleryDraft: true }
+  const initial = await execute(store, { kind: 'draft', charts: [
+    { componentId: donut.id, title: '覆盖范围' }, { componentId: details.id, title: '岗位明细' },
+  ] }, owner)
+  const [original, sibling] = initial.doc.pages[0].blocks
+  const request = { ...owner, draftRequirements: '把首张卡片标题改为「业务范围」，保留其他卡片。' }
+  const rename = (blockId, title) => execute(store, { kind: 'draft', ...initial.receipt, updateBlocks: [{ blockId, title }] }, request)
+  await assert.rejects(rename(sibling.id, '业务范围'), /指定的卡片/u)
+  await assert.rejects(rename(original.id, '业务概览'), /指定的卡片/u)
+  const changed = await rename(original.id, '业务范围')
+  assert.equal(changed.doc.pages[0].blocks[0].title, '业务范围')
+  assert.deepEqual(changed.doc.pages[0].blocks[1], sibling)
 })
 
 test('canvas edit proposals preserve the original version and enforce the selected scope', async t => {
@@ -277,6 +519,8 @@ test('DSH tool registry uses the execution Session attachment service and projec
     const catalogResult = await browse.execute({ query: 'donut', limit: 1 }, {})
     assert.equal(catalogResult.components[0].id, donut.id)
     assert.deepEqual(validateJsonSchemaValue(browse.output.schema, catalogResult, ''), [])
+    const mixedQuery = await browse.execute({ query: '环形图 donut 占比', kind: donut.id, limit: 1 }, {})
+    assert.equal(mixedQuery.components[0].id, donut.id)
     const session = Session.create('runtime-owner')
     session.append('user/message', { id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'file', attachment }] }, { surfaceOp: 'append' })
     const args = { kind: 'chart', source: { attachmentId: attachment.attachmentId }, charts: [{ componentId: donut.id, mapping: { category: 'team', value: 'n' } }], sessionId: 'untrusted-arg' }
@@ -298,7 +542,7 @@ async function makeChart(store) {
   return store.execute(store.storage, input, { sessionId: 'current-session', attachments: [], signal: new AbortController().signal })
 }
 
-async function harness(t) {
+async function harness(t, definitions = [donut, details]) {
   const temporary = await mkdtemp(join(tmpdir(), 'visual-workbench-test-'))
   let close
   t.after(async () => {
@@ -333,7 +577,7 @@ async function harness(t) {
   close = () => sessions.close()
   const routes = new Map()
   assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
-  const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, [donut, details])
+  const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, definitions)
   return {
     store: { storage: sessions, execute },
     execute: (store, ...args) => execute(store.storage, ...args),

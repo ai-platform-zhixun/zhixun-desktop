@@ -1,0 +1,422 @@
+import type { LocalText } from './schema.ts'
+
+export type DraftPurpose = 'overview' | 'comparison' | 'trend' | 'composition' | 'distribution' | 'correlation'
+  | 'conversion' | 'relationships' | 'regional' | 'details' | 'annotation' | 'filter'
+export type DraftRole = 'main' | 'metric' | 'comparison' | 'detail' | 'annotation' | 'process' | 'filter' | 'support'
+
+export interface DraftGeometry {
+  minColumns: number
+  minRows: number
+  preferredColumns: number
+  preferredRows: number
+  titleRows: number
+  labelColumns: number
+  legendRows: number
+}
+
+export interface DraftComponentGuidance {
+  purposes: readonly DraftPurpose[]
+  roles: readonly DraftRole[]
+  question: LocalText
+  conditions: LocalText
+  example: LocalText
+  limits: LocalText
+  alternatives: readonly string[]
+  geometry: DraftGeometry
+}
+
+type Copy = readonly [zh: string, en: string]
+type Props = Readonly<Record<string, unknown>>
+const local = ([zh, en]: Copy): LocalText => ({ zh, en })
+const geometry = (minColumns: number, minRows: number, preferredColumns: number, preferredRows: number,
+  labelColumns = 0, legendRows = 0): DraftGeometry =>
+  ({ minColumns, minRows, preferredColumns, preferredRows, titleRows: 1, labelColumns, legendRows })
+const axis = geometry(5, 7, 6, 8, 1, 1)
+const broad = geometry(7, 9, 12, 10, 1, 1)
+const compact = geometry(3, 4, 4, 4)
+const tableSpace = geometry(7, 8, 12, 9, 1)
+const focus = ['main', 'support'] as const
+const compare = ['main', 'comparison', 'support'] as const
+const process = ['main', 'process', 'support'] as const
+const detail = ['detail', 'main', 'support'] as const
+
+function guide(purposes: readonly DraftPurpose[], roles: readonly DraftRole[], size: DraftGeometry,
+  alternatives: readonly string[], question: Copy, conditions: Copy, example: Copy, limits: Copy): DraftComponentGuidance {
+  return {
+    purposes, roles, geometry: size, alternatives,
+    question: local(question), conditions: local(conditions), example: local(example), limits: local(limits),
+  }
+}
+
+const metric = guide(['overview'], ['metric', 'support'], compact, ['ui.metric-card', 'ui.number-display'],
+  ['当前最重要的数字是多少？', 'What is the current key value?'], ['使用一个统计口径明确的数字，可附单位和基准。', 'Use one measure with a clear unit and optional baseline.'],
+  ['本月待处理事项总数', 'Number of open items this month'], ['多对象排名交给柱图或明细表。', 'Use bars or a table to rank multiple entities.'])
+const chartTable = guide(['details'], detail, tableSpace, ['ui.table', 'ui.detail-list'],
+  ['怎样查到具体记录和字段？', 'How can readers find individual records and fields?'], ['记录按行组织，字段按列组织。', 'Organize records by row and fields by column.'],
+  ['对象、更新时间、负责人和状态清单', 'List of items, updated times, owners, and statuses'], ['保留列头和滚动空间；视图只展示关键列。', 'Allow for headers and scrolling and show essential fields.'])
+const notes = guide(['annotation'], ['annotation', 'support'], geometry(4, 4, 6, 5), ['ui.text-block', 'ui.annotation'],
+  ['读者需要哪些上下文？', 'What context does the reader need?'], ['有明确的说明、术语口径或需要标注的位置。', 'Use for context, definitions, or a specific callout.'],
+  ['数据范围与更新时间说明', 'Data scope and update note'], ['长说明使用独立通栏；避免重复卡片标题。', 'Give lengthy notes a full row and avoid repeating panel titles.'])
+const filter = guide(['filter'], ['filter'], geometry(3, 4, 4, 4), ['ui.select', 'ui.date-range'],
+  ['读者需要改变哪个查看范围？', 'Which viewing scope should the reader control?'], ['有明确的字段、筛选条件和受影响组件。', 'Identify the field, conditions, and affected panels.'],
+  ['按部门或周期选择查看范围', 'Choose a department or reporting period'], ['绑定和联动在画布配置；预览仅示意。', 'Configure bindings and interactions on the canvas.'])
+const relationship = guide(['relationships'], process, broad, ['process.flow-chart', 'chart.graph'],
+  ['对象之间如何连接？', 'How are items connected?'], ['结构由节点和连接组成；有方向时需要来源和目标。', 'Use nodes and links with source and target for directed edges.'],
+  ['提交、复核、发布之间的路径', 'Path from submission to review to release'], ['密集连线会遮挡标签，需扩大区域或先筛选。', 'Give dense networks more room or filter before rendering.'])
+const profile = guide(['overview', 'details'], ['main', 'detail', 'support'], broad, ['widget.employee-info', 'ui.detail-list'],
+  ['这个对象的关键属性和记录是什么？', 'What are the main attributes and records for this item?'], ['以单个对象或清晰的组织单位为中心。', 'Center the view on one item or one defined organizational unit.'],
+  ['人员概况、角色和任职记录', 'Employee profile, role, and appointment history'], ['多对象对比需使用共享维度和独立对比区。', 'Use shared dimensions and a separate comparison area for multiple entities.'])
+const composition = guide(['composition'], focus, geometry(5, 8, 5, 9, 0, 2), ['chart.pie', 'chart.bar', 'chart.treemap'],
+  ['各部分占同一个总量的多少？', 'How large is each part of one total?'], ['分类互斥，数值非负且总量大于零。', 'Use mutually exclusive categories, nonnegative values, and a positive total.'],
+  ['各来源占同一批事项的比例', 'Share of cases from each source'], ['分项过多或相近时优先以排行比较；为图例留空间。', 'Prefer rankings for many similar shares and leave room for the legend.'])
+const timeline = guide(['trend', 'relationships'], process, broad, ['process.event-timeline', 'chart.line'],
+  ['事件按什么顺序发生？', 'In what order did events occur?'], ['有日期或明确顺序，节点可以简短描述。', 'Use dated or ordered events with short labels.'],
+  ['从启动到验收的阶段事件', 'Milestone events from kickoff to acceptance'], ['需要明确起止日期与重叠任务时使用甘特图。', 'Use a Gantt chart for task durations and overlaps.'])
+
+const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
+  'chart.bar': guide(['comparison'], compare, axis, ['ui.rank-list', 'ui.table', 'chart.line'],
+    ['哪些类别更高或更低？', 'Which categories have higher or lower values?'], ['需要可比较的分类、数值和同一单位。', 'Use categories measured in comparable units.'],
+    ['各岗位积压量从高到低', 'Open requests ranked by role'], ['数值轴从零开始；长分类名宜横排。', 'Use a zero baseline and put long labels on horizontal bars.']),
+  'chart.line': guide(['trend'], focus, axis, ['chart.bar', 'chart.combo'],
+    ['数值随时间怎样变化？', 'How does a value change over time?'], ['按可排序的日期或周期提供同口径数值。', 'Use consistently defined values and ordered dates or periods.'],
+    ['按月观察岗位处理量', 'Track requests resolved by month'], ['时间缺失应保留缺口；不同单位需清晰标轴。', 'Keep gaps visible and explicitly label differing units.']),
+  'chart.scatter': guide(['correlation', 'distribution'], focus, geometry(6, 8, 7, 9, 1, 1), ['chart.heatmap', 'chart.boxplot'],
+    ['两项数值是否一起变化？', 'Do two measures vary together?'], ['每个观察对象有一对可比数值。', 'Use paired numeric values for each observation.'],
+    ['对照等待时长和处理时长', 'Compare waiting and handling times'], ['重合点多时用透明度或改用热力图；相关不说明因果。', 'Use transparency or a heatmap for overplotting. Correlation alone cannot establish cause.']),
+  'chart.combo': guide(['comparison', 'trend'], compare, broad, ['chart.bar', 'chart.line'],
+    ['能否同看各期规模和走势？', 'How do amounts and trends compare across periods?'], ['不同系列必须共享有序分类；纵轴单位要标明。', 'Series must share ordered categories and use clearly labeled axes.'],
+    ['按月对照完成量和完成率', 'Compare monthly completions and completion rate'], ['双轴不能据线条靠近推断数值相同，空间不足可拆图。', 'Avoid interpreting proximity across axes; separate charts when space is tight.']),
+  'chart.funnel': guide(['conversion'], focus, geometry(7, 9, 9, 10, 1), ['chart.bar', 'ui.table'],
+    ['在哪一阶段流失最多？', 'Where is the largest stage drop-off?'], ['按同一批对象的实际流转顺序提供非负且通常递减的计数。', 'Use nonnegative, generally decreasing counts for one cohort in stage order.'],
+    ['投递、筛选、面试、发出录用和入职', 'Applications, screens, interviews, offers, and starts'], ['独立类别、反复流转或口径混合时使用柱图或流程图。', 'Use bars or a process chart for independent groups, loops, or mixed cohorts.']),
+  'chart.histogram': guide(['distribution'], focus, axis, ['chart.boxplot', 'chart.bar'],
+    ['哪些数值区间出现最频繁？', 'Which numeric ranges occur most often?'], ['使用一列原始连续数值并明确分箱口径。', 'Use one raw continuous measure with defined bins.'],
+    ['岗位待处理天数按区间的记录数', 'Number of roles by days-open band'], ['分类计数使用柱图；结论受区间宽度影响。', 'Use bars for categories. Bin width affects the result.']),
+  'chart.boxplot': guide(['distribution', 'comparison'], compare, axis, ['chart.histogram', 'chart.scatter'],
+    ['哪些组的典型水平、离散程度或离群点不同？', 'Which groups differ in typical values, spread, or outliers?'],
+    ['每组需要一批可比较的原始数值。', 'Use comparable numerical observations per group.'],
+    ['不同流程的处理时长范围', 'Handling-time spread by process'], ['样本很少时优先显示实际散点。', 'Prefer individual points for small samples.']),
+  'chart.heatmap': guide(['distribution', 'correlation'], focus, geometry(5, 8, 7, 9, 1, 1), ['chart.scatter', 'ui.pivot-table'],
+    ['两个维度交叉处哪里更集中？', 'Which cells have higher values across two dimensions?'], ['每格有一个同口径值；明确缺值和零值的含义。', 'Use a comparable value per cell and distinguish zeros from missing values.'],
+    ['星期与时段的会议密度', 'Meeting density by weekday and time band'], ['预留行列标题和色阶；需要读精确值时配表。', 'Reserve row, column, and color labels; use a table for exact values.']),
+  'chart.map': guide(['regional', 'distribution'], focus, geometry(7, 10, 8, 12, 0, 2), ['chart.bar', 'ui.table'],
+    ['地区之间的空间分布有什么特征？', 'Which spatial patterns appear across regions?'], ['区域名称必须与离线地图覆盖范围相符。', 'Region names must match the regions supported by the offline map.'],
+    ['各省市事项规模', 'Activity totals by province'], ['精确排名要配排行；比较比率时统一分母。', 'Pair with a ranking for exact comparisons and use consistent rate denominators.']),
+  'process.gantt': guide(['relationships', 'trend'], process, geometry(9, 10, 12, 11, 2, 1), ['process.event-timeline', 'ui.table'],
+    ['任务什么时候开始、结束或相互重叠？', 'When do tasks begin, end, or overlap?'], ['每项有名称、有效起止日期，可附状态和负责人。', 'Use task names and valid start and end dates, optionally status and owner.'],
+    ['需求、开发、验收的排期', 'Requirements, development, and acceptance schedule'], ['日期跨度长或任务过多时分阶段；文字列和时间轴都需空间。', 'Split long or dense schedules into stages and reserve room for titles and dates.']),
+  'chart.radar': guide(['comparison'], compare, geometry(5, 8, 6, 9, 1, 1), ['chart.bar', 'chart.parallel'],
+    ['少量对象在一组维度上的表现如何？', 'How do a few profiles compare across measures?'], ['维度需同一量纲或统一评分标准。', 'Use consistent units or a shared scoring rubric.'],
+    ['对照沟通、交付和协作能力', 'Compare communication, delivery, and collaboration ratings'],
+    ['系列和维度过多时轮廓难以区分；精确比较改用柱图。', 'Too many profiles or dimensions obscure differences; use bars for precision.']),
+  'chart.tree': guide(['relationships'], process, broad, ['process.org-tree', 'chart.graph'],
+    ['对象的父子结构如何展开？', 'How do child items branch from parents?'], ['每个子节点有明确父级，层级不可成环。', 'Each child needs a parent and the hierarchy must be acyclic.'],
+    ['父部门到子部门的层级', 'Parent and child departments'], ['多父级或交叉关系改用网络图。', 'Use a network graph for cross-links or multiple parents.']),
+  'chart.sankey': guide(['relationships', 'composition'], process, broad, ['process.flow-chart', 'chart.bar'],
+    ['每条流向有多少量？', 'How much moves along each path?'], ['连接有来源、目标和同单位的非负权重。', 'Links require sources, targets, and nonnegative weights in the same units.'],
+    ['事项来源流向各处理渠道', 'Cases flowing from sources to handling channels'],
+    ['只有顺序或审批分支时改用流程图，避免误把线宽当成实际量。', 'Use a flowchart for unweighted paths or decisions.']),
+  'ui.rank-list': guide(['comparison', 'details'], compare, geometry(4, 6, 5, 7, 1), ['chart.bar', 'ui.sortable-table'],
+    ['前几名或积压最多的是谁？', 'Which items rank highest or have the biggest backlog?'], ['按同一指标排序并说明截取范围。', 'Sort by one comparable metric and communicate the cutoff.'],
+    ['待处理事项最多的五个岗位', 'Five roles with the largest backlog'], ['需要完整清单时用明细表。', 'Use a table when readers need the whole list.']),
+  'ui.detail-list': guide(['details'], detail, geometry(4, 5, 6, 7, 1), ['ui.table', 'ui.info-card'],
+    ['一条记录的关键信息是什么？', 'What are the key attributes of one record?'], ['每项是字段名称与对应值。', 'Use field–value pairs.'],
+    ['一个岗位的状态、负责人及更新时间', 'Status, owner, and last update for one role'], ['多条记录对比使用表格。', 'Use a table to compare multiple records.']),
+  'ui.pivot-table': guide(['details', 'comparison'], detail, geometry(9, 10, 12, 11, 2), ['ui.table', 'chart.heatmap'],
+    ['不同分组交叉后的汇总值是什么？', 'What are the aggregates at each grouping intersection?'], ['有行维度、列维度、聚合指标和明确汇总口径。', 'Use row and column dimensions and a clearly defined aggregation.'],
+    ['部门与岗位类型交叉汇总', 'Department by role type'], ['高基数维度先过滤；原始行记录另列。', 'Filter high-cardinality dimensions and show raw records separately.']),
+}
+
+const families: readonly [DraftComponentGuidance, readonly string[]][] = [
+  [composition, ['chart.pie', 'dsh-context.donut', 'dsh-context.stacked-bar', 'chart.sunburst', 'chart.treemap']],
+  [relationship, ['process.flow-chart', 'chart.graph', 'chart.tree', 'chart.sankey', 'process.org-tree', 'process.swimlane',
+    'process.dependency-graph', 'process.data-lineage', 'process.collaboration-graph', 'process.relation-network', 'dsh-context.agent-graph']],
+  [timeline, ['process.timeline', 'process.event-timeline', 'dsh-context.timeline']],
+  [profile, ['widget.employee-info', 'widget.employee-basic', 'widget.employee-engagement', 'widget.employee-evidence', 'widget.employee-ability',
+    'widget.employee-performance', 'widget.employee-timeline', 'widget.org-cadre', 'widget.org-composition', 'widget.org-efficiency',
+    'widget.org-risk', 'widget.org-structure', 'widget.org-talent']],
+  [chartTable, ['ui.table', 'ui.filterable-table', 'ui.sortable-table', 'ui.category-list']],
+  [metric, ['ui.metric-card', 'ui.number-display', 'ui.progress-bar', 'ui.rating-bar', 'ui.compare-panel', 'chart.gauge', 'ui.status-indicator']],
+  [notes, ['ui.annotation', 'ui.text-block', 'ui.image-block', 'ui.attachment', 'ui.avatar', 'ui.data-label', 'ui.data-source', 'ui.empty',
+    'ui.error', 'ui.evidence', 'ui.icon', 'ui.info-card', 'ui.legend', 'ui.loading', 'ui.summary-card', 'ui.tag', 'ui.updated-at',
+    'ui.card-container', 'ui.collapse-panel', 'ui.columns-container', 'ui.grid-container', 'ui.group-container', 'ui.popup-panel', 'ui.tabs-container']],
+  [filter, ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle', 'ui.number-range', 'ui.filter-status',
+    'ui.chart-link', 'ui.drill-down', 'ui.pagination', 'ui.sort-control', 'ui.tooltip-hint']],
+]
+const byId = new Map(families.flatMap(([metadata, ids]) => ids.map(id => [id, metadata] as const)))
+
+function variant(base: DraftComponentGuidance, example: Copy, limits: Copy, changes: Partial<DraftComponentGuidance> = {}): DraftComponentGuidance {
+  return { ...base, ...changes, example: local(example), limits: local(limits) }
+}
+
+const pieVariants: Readonly<Record<string, DraftComponentGuidance>> = {
+  donut: variant(composition, ['来源构成，中心显示总量', 'Source shares with a total in the center'],
+    ['中心仅放简短数字或标签。', 'Use only a short value or label in the center.']),
+  'half-donut': variant(composition, ['半圆展示三类事项的比例', 'Three case shares in a semicircle'],
+    ['半圆下方留出图例空间，避免多扇区小标签。', 'Reserve legend room and avoid many small sectors.']),
+  'rounded-donut': variant(composition, ['圆角扇区呈现几种清晰的类别', 'A few distinct categories in rounded sectors'],
+    ['占比非常小时圆角不利于辨认，优先普通环形。', 'Use a standard donut when tiny slices are important.']),
+  'nested-donut': variant(composition, ['内圈为一级分类，外圈为对应子类', 'Parent groups inside and matching subgroups outside'],
+    ['只使用能逐层合计的父子关系，双层标签需留出更多空间。', 'Use consistent parent totals and allow more room for two rings of labels.'],
+    { geometry: geometry(7, 10, 9, 11, 0, 2), alternatives: ['chart.sunburst', 'chart.treemap'] }),
+  rose: variant(composition, ['若干类别以不同半径强调相对量级', 'Emphasize relative magnitudes with different radii'],
+    ['要精确比较同单位数据时用柱图，避免把扇形半径误读为比例。', 'Use bars for precise comparisons to avoid treating radius as share.']),
+}
+
+const comboVariants: Readonly<Record<string, readonly [example: Copy, limits: Copy]>> = {
+  'bar-line': [['各月处理量用柱，完成率用线', 'Completion amounts in bars and rates on a line'],
+    ['单位不一致时标明两个纵轴。', 'Label both axes when units differ.']],
+  'stacked-line': [['分类型处理量堆叠，叠加完成率走势', 'Stack amounts by category and overlay the completion rate'],
+    ['分类过多可先合并小类，留够多系列图例空间。', 'Consolidate small groups when needed and reserve space for the series legend.']],
+  'area-line': [['实际量铺为面积，目标量叠加在同一纵轴', 'Actuals as an area with a target line on the same scale'],
+    ['共享轴要求同单位；填充避免遮盖目标线。', 'Shared axes require matching units; keep the target line visible above the fill.']],
+  'bar-scatter': [['各对象的实际量与参考目标点', 'Actual quantities and reference targets by group'],
+    ['只有共享分类和单位时才使用单轴。', 'Use one axis when categories and units match.']],
+  pareto: [['按来源降序排列问题数并叠加累计占比', 'Rank issue sources and overlay cumulative share'],
+    ['排序依据非负数；累计比例独立标轴。', 'Rank nonnegative counts and label the cumulative percentage axis.']],
+  custom: [['为多个系列分别选择柱、线、面积或散点与对应轴', 'Choose marks and axes separately for each series'],
+    ['清楚标识系列和单位；避免过多编码挤占主图。', 'Label series and units clearly and limit the number of encodings.']],
+}
+
+/** Readable minimum geometry includes the space for common headings, labels, and legends. */
+export function getDraftComponentGuidance(componentId: string, props: Props = {}): DraftComponentGuidance {
+  const metadata = Object.hasOwn(defaults, componentId) ? defaults[componentId]
+    : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? notes
+  const base = { ...metadata, alternatives: metadata.alternatives.filter(id => id !== componentId) }
+  if (componentId === 'chart.bar') {
+    const horizontal = props.orientation === 'horizontal'
+    const size = horizontal ? geometry(6, 8, 7, 9, 2) : axis
+    switch (props.mode) {
+      case 'grouped': return variant(base, ['同一组内比较实际和目标', 'Compare actual and target within each group'],
+        ['系列使用同单位，少量分组并保留图例。', 'Use the same unit, limit series count, and leave room for a legend.'],
+        { geometry: { ...size, minColumns: 6, minRows: 8, legendRows: 1 } })
+      case 'stacked':
+      case 'percent-stacked': {
+        const percent = props.mode === 'percent-stacked'
+        return variant(base, props.sampleSigned === true ? ['各对象相对基准的正负差额', 'Positive and negative differences from a baseline']
+          : percent ? ['比较各部门内部类型比例', 'Compare within-department shares'] : ['对比各岗位总量及状态构成', 'Compare role totals and their status mix'],
+        props.sampleSigned === true ? ['正负项分布在清晰的零轴两侧。', 'Plot positive and negative amounts on opposite sides of a visible zero line.']
+          : percent ? ['分组总量必须为正；等长柱无法表达总量差异。', 'Group totals must be positive; equal-length bars show mix only.']
+            : ['按同一口径分项并控制系列数量。', 'Use comparable, consistently defined categories and limit the number of series.'],
+        { purposes: percent ? ['composition', 'comparison'] : ['comparison', 'composition'],
+          geometry: { ...size, minColumns: 6, minRows: 9, legendRows: 1 } })
+      }
+      default: return horizontal ? variant(base, ['按长岗位名称显示积压排名', 'Backlog ranking with long role names'],
+        ['左侧留足类别名空间，类别过多时用表格扩展。', 'Reserve left-side label space and use a table for additional rows.'],
+        { geometry: size }) : base
+    }
+  }
+  if (componentId === 'chart.line') {
+    const changes = props.mode === 'multi' ? { geometry: geometry(6, 8, 8, 9, 1, 1) } : {}
+    if (props.lineShape === 'area' || props.lineShape === 'gradient' || props.area === true) {
+      return variant(base, props.lineShape === 'gradient' || props.areaFill === 'gradient'
+        ? ['周期变化，渐变填充强调高低', 'Use a gradient to emphasize changes in magnitude']
+        : ['以面积显示每周请求量变化', 'Show changes in weekly request volume as an area'],
+      ['同一图避免叠放过多不透明填充；从可解释的基准填充。', 'Limit overlapping fills and use a meaningful fill baseline.'], changes)
+    }
+    if (props.mode === 'multi') {
+      return variant(base, ['对照各渠道的每月处理量', 'Compare monthly completion counts across channels'],
+        ['系列使用同一时间轴和统计单位，留出图例空间。', 'Share a time axis and units across series and reserve legend room.'], changes)
+    }
+  }
+  if (componentId === 'chart.pie' && typeof props.mode === 'string' && Object.hasOwn(pieVariants, props.mode)) {
+    const candidate = pieVariants[props.mode]
+    return { ...candidate, alternatives: candidate.alternatives.filter(id => id !== componentId) }
+  }
+  if (componentId === 'chart.heatmap' && props.mode !== 'matrix') {
+    return variant(base, ['沿日历显示每日会议或事项密度', 'Show daily meeting or case density on a calendar'],
+      ['日历模式需要可解析日期；非日期维度选矩阵模式。', 'Calendar mode requires valid dates; use matrix mode for other dimensions.'],
+      { purposes: ['distribution', 'trend'], geometry: geometry(7, 8, 9, 9, 1, 1) })
+  }
+  if (componentId === 'chart.gauge') {
+    return variant(base, props.mode === 'semicircle' ? ['半圆量程呈现当期目标达成率', 'Show current target attainment on a semicircular scale']
+      : ['环形显示当前指标在预警量程中的位置', 'Place a current value in threshold bands on a circular scale'],
+    ['必须说明量程和阈值；比较多项时用指标卡加对比图。', 'Set the scale and thresholds. Use metric cards with a comparison chart for multiple values.'],
+    { geometry: geometry(4, 6, 5, 6, 0, 1) })
+  }
+  if (componentId === 'chart.radar' && props.mode === 'compare') {
+    return variant(base, ['用同一评分标尺对照两个人员画像', 'Compare two employee profiles on the same scoring scale'],
+      ['同一维度的尺度必须可比，图例不遮住顶点名称。', 'Use comparable scales and keep the legend clear of axis labels.'],
+      { geometry: geometry(6, 9, 7, 10, 1, 1) })
+  }
+  if (componentId === 'chart.graph' && props.mode === 'hierarchy') {
+    return variant(base, ['把依赖对象按上游和下游分层', 'Layer dependency nodes from upstream to downstream'],
+      ['层内或回流连线较多时考虑力导向布局。', 'Consider a force layout for many links within layers or feedback loops.'],
+      { geometry: geometry(8, 9, 12, 10, 2, 1) })
+  }
+  if (componentId === 'chart.tree' && props.orientation === 'vertical') {
+    return variant(base, ['从顶端逐层展开组织关系', 'Show hierarchy levels from the top down'],
+      ['层内分支宽时需要通栏；层级深时横排更容易查看。', 'Use a full row for broad branches and consider a horizontal tree for deep hierarchies.'],
+      { geometry: geometry(8, 9, 12, 10, 1, 1) })
+  }
+  if (componentId === 'chart.boxplot' && props.orientation === 'horizontal') {
+    return variant(base, ['比较多个长部门名对应的数值分布', 'Compare distributions for groups with long names'],
+      ['左侧留出组名空间；组太多时分开呈现。', 'Leave room for labels on the left and split too many groups.'],
+      { geometry: geometry(6, 8, 7, 9, 2, 1) })
+  }
+  if (componentId === 'chart.scatter' && props.mode === 'bubble') {
+    return variant(base, ['位置对照处理时长与等待时长，气泡大小表示记录数', 'Plot handling and wait time, with bubble size for case count'],
+      ['第三项使用非负数，标明大小含义并减少重叠。', 'Use a nonnegative third measure, label size encoding, and reduce overlap.'],
+      { geometry: { ...base.geometry, minColumns: 7, preferredColumns: 8 } })
+  }
+  if (componentId === 'chart.funnel' && props.mode === 'pyramid') {
+    return variant(base, ['按层显示入门、进阶、熟练三个层级规模', 'Show introductory, intermediate, and advanced levels by tier'],
+      ['层级宽度用于有序规模比较；阶段流失应使用漏斗。', 'Use width for ordered tiers. Use a funnel to represent stage drop-off.'],
+      { purposes: ['composition', 'comparison'], alternatives: ['chart.bar', 'ui.table'] })
+  }
+  if (componentId === 'chart.combo') {
+    const copy = typeof props.composition === 'string' && Object.hasOwn(comboVariants, props.composition)
+      ? comboVariants[props.composition] : comboVariants['bar-line']
+    const limits: Copy = props.mode === 'shared' ? ['共享纵轴要求单位一致，并标明各系列。', 'Use matching units on the shared axis and identify each series.']
+      : props.mode === 'dual' ? ['同时给出两个纵轴的单位，避免比较无关系列。', 'Label both units and avoid combining unrelated series.'] : copy[1]
+    return variant(base, copy[0], limits, props.mode === 'shared' ? {} : { geometry: geometry(8, 9, 12, 10, 2, 1) })
+  }
+  return base
+}
+
+export function hasDraftComponentGuidance(componentId: string): boolean {
+  return Object.hasOwn(defaults, componentId) || Object.hasOwn(supplemental, componentId) || byId.has(componentId)
+}
+
+const supplemental: Readonly<Record<string, DraftComponentGuidance>> = {
+  'chart.waterfall': guide(['comparison'], compare, broad, ['chart.bar', 'ui.table'],
+    ['哪些增减项解释了起点到终点的差额？', 'Which contributions explain the net change?'],
+    ['按步骤使用同单位的正负增减值与小计。', 'Use ordered signed changes and subtotals in the same unit.'],
+    ['按原因拆解期初至期末待办量变化', 'Explain the change in open requests from start to end'],
+    ['用途是解释累计增减；独立分类使用普通柱图。', 'Use standard bars for independent groups.']),
+  'chart.effect-scatter': guide(['correlation', 'distribution'], focus, axis, ['chart.scatter', 'chart.heatmap'],
+    ['哪些点需要在同一坐标中突出？', 'Which observations need emphasis on shared axes?'],
+    ['使用配对数值，并定义高亮条件。', 'Use paired numbers and define a highlighting rule.'],
+    ['对照两项时长并高亮超期对象', 'Compare two timing measures and highlight overdue items'],
+    ['保留普通点作参照，避免过多高亮。', 'Keep regular points as context and limit highlights.']),
+  'chart.parallel': guide(['correlation', 'distribution'], focus, broad, ['chart.radar', 'ui.table'],
+    ['多项数值的组合是否呈现模式？', 'Do profiles show patterns across multiple measures?'],
+    ['需要多个可解释的数值维度。', 'Use several interpretable numerical dimensions.'],
+    ['对照不同岗位的等待、处理和复核时长', 'Compare waiting, handling, and review duration by role'],
+    ['过多记录需筛选，轴的量程需明确。', 'Filter dense records and label axis ranges clearly.']),
+  'chart.lines': guide(['regional', 'relationships'], process, broad, ['chart.map', 'process.flow-chart'],
+    ['地点之间如何连通或流动？', 'How do locations connect or exchange flows?'],
+    ['有起点和终点，可附方向和强度。', 'Use endpoints with optional direction and strength.'],
+    ['不同地区间的交付路径', 'Delivery routes between regions'],
+    ['没有地点或路径信息时使用普通流程图。', 'Use a process chart if locations or routes are unavailable.']),
+  'chart.candlestick': guide(['trend'], focus, broad, ['chart.line', 'ui.table'],
+    ['每期的开盘、收盘与区间波动如何？', 'What are each period’s open, close, and range?'],
+    ['每期有开、高、低、收四项同单位数值。', 'Use open, high, low, and close in the same unit.'],
+    ['按日查看价格区间和收盘方向', 'Daily price ranges and closing direction'],
+    ['只有单值序列时使用折线。', 'Use a line for a single value per period.']),
+  'chart.theme-river': guide(['trend', 'composition'], focus, broad, ['chart.line', 'dsh-context.stacked-bar'],
+    ['各主题的量随时间怎样变化？', 'How do topic volumes change over time?'],
+    ['使用同一时间轴上的多个非负系列。', 'Use nonnegative series on a shared time axis.'],
+    ['不同事项类型每周的规模变化', 'Weekly volume by case type'],
+    ['精确比较各系列时可改用折线或表格。', 'Use lines or a table to compare values precisely.']),
+  'chart.pictorial-bars': guide(['comparison'], compare, axis, ['chart.bar', 'ui.rank-list'],
+    ['能否用少量图标表示一个直观的量级？', 'Can repeated icons convey relative category sizes?'],
+    ['各单位使用同一图形和比例。', 'Use the same icon and scale across categories.'],
+    ['对照各组完成事项数量', 'Compare completed case counts across groups'],
+    ['密集或需要精确标签时优先柱图。', 'Prefer standard bars for dense or precise comparisons.']),
+  'chart.custom': guide(['comparison', 'trend'], compare, broad, ['chart.combo', 'chart.line'],
+    ['能否在同一坐标系中表达多个系列？', 'Can several series share the same coordinate system?'],
+    ['确认系列图形、单位和数据字段。', 'Define series marks, units, and data fields.'],
+    ['各阶段的实际量和参考线', 'Actual values and a reference line by stage'],
+    ['只在明确需要自定义表达时使用。', 'Use when a custom visual encoding is required.']),
+}
+
+export interface DraftComponentVariant {
+  id: string
+  name: LocalText
+  props: Props
+  guidance: DraftComponentGuidance
+  aliases?: readonly string[]
+}
+
+export interface DraftChoiceSource {
+  id: string
+  name?: LocalText
+  description?: LocalText
+  keywords?: readonly string[]
+  draftGuidance?: DraftComponentGuidance
+  draftVariants?: readonly DraftComponentVariant[]
+}
+
+export interface DraftChoiceQuery {
+  purpose?: DraftPurpose
+  query?: string
+  role?: DraftRole
+  availableColumns?: number
+  availableRows?: number
+  excludeComponentIds?: readonly string[]
+}
+
+export interface DraftComponentChoice {
+  componentId: string
+  variant?: string
+  name?: LocalText
+  props?: Props
+  guidance: DraftComponentGuidance
+  score: number
+}
+
+const normalize = (value: string) => value.normalize('NFKC').toLowerCase().trim()
+const purposeQueries: Record<DraftPurpose, RegExp> = {
+  overview: /概览|摘要|指标|总览|overview|summary|metrics?|kpi/iu,
+  comparison: /对比|比较|差异|排名|排行|积压|卡在(?:哪个|哪些|什么)(?:岗位|部门|地区)|各岗位待处理(?!明细|清单)|compar|rank|backlog/iu,
+  trend: /随时间|趋势|变化|走势|环比|同比|按(?:周|月|季度|年)|trend|over time|(?:weekly|monthly|quarterly|annual) (?:changes?|trends?)/iu,
+  composition: /占比|构成|份额|组成|part of|share|composition|proportion/iu,
+  distribution: /分布|区间|离散|频数|密度|distribut|spread|frequency|density/iu,
+  correlation: /相关|关联性|散点|correlat|associat|scatter/iu,
+  conversion: /流失|转化|漏斗|conversion|drop.off|funnel/iu,
+  relationships: /关系链|关系图|流程|依赖|层级|网络|排期|组织架构|上下级|workflow|process|dependen|hierarchy|network/iu,
+  regional: /地区|地理|区域|各省|地市|地域|regional|geograph|\bmap\b/iu,
+  details: /列表|表格|明细|清单|记录|details?|records?|table|list/iu,
+  annotation: /标注|文字|说明|背景|notes?|annotation|text/iu,
+  filter: /筛选|过滤|联动|搜索|filter|drill|search/iu,
+}
+
+/** Inferred purposes use the first matching phrase in the request. */
+export function inferDraftPurpose(query: string): DraftPurpose | undefined {
+  let purpose: DraftPurpose | undefined
+  let first = Infinity
+  for (const key of Object.keys(purposeQueries) as DraftPurpose[]) {
+    const index = query.search(purposeQueries[key])
+    if (index >= 0 && index < first) {
+      first = index
+      purpose = key
+    }
+  }
+  return purpose
+}
+
+/** Rank only registered choices supplied by the caller. Space limits filter out choices that need a larger slot. */
+export function rankDraftComponentChoices(input: DraftChoiceQuery, candidates: readonly DraftChoiceSource[]): DraftComponentChoice[] {
+  const query = normalize(input.query ?? '')
+  const purpose = input.purpose ?? inferDraftPurpose(query)
+  const matches: DraftComponentChoice[] = []
+  for (const candidate of candidates) {
+    if (input.excludeComponentIds?.includes(candidate.id)) continue
+    const choices = [
+      { id: undefined, name: candidate.name, props: undefined, aliases: candidate.keywords,
+        guidance: candidate.draftGuidance ?? getDraftComponentGuidance(candidate.id) },
+      ...(candidate.draftVariants ?? []),
+    ]
+    for (const choice of choices) {
+      const { guidance } = choice
+      const { minColumns, minRows } = guidance.geometry
+      if (minColumns > (input.availableColumns ?? 12) || minRows > (input.availableRows ?? 24)) continue
+      if (input.role && !guidance.roles.includes(input.role)) continue
+      if (input.purpose && !guidance.purposes.includes(input.purpose)) continue
+      const names = [choice.id ? `${candidate.id}:${choice.id}` : candidate.id, choice.name?.zh ?? '', choice.name?.en ?? '',
+        ...(choice.aliases ?? [])].map(normalize)
+      const description = [candidate.description, guidance.question, guidance.example].flatMap(label => label ? [label.zh, label.en] : [])
+      const exact = query !== '' && names.includes(query)
+      const named = query !== '' && names.some(name => name.includes(query))
+      const described = query !== '' && description.some(label => normalize(label).includes(query))
+      const purposeIndex = purpose === undefined ? -1 : guidance.purposes.indexOf(purpose)
+      if (query && !exact && !named && !described && purposeIndex < 0 && input.purpose === undefined) continue
+      const score = (exact ? 100 : named ? 60 : described ? 20 : 0)
+        + (purposeIndex === 0 ? 20 : purposeIndex > 0 ? 10 : 0)
+        + (input.role === guidance.roles[0] ? 3 : 0) - (choice.id ? 1 : 0)
+      matches.push({ componentId: candidate.id, variant: choice.id, name: choice.name, props: choice.props, guidance, score })
+    }
+  }
+  return matches.sort((left, right) => right.score - left.score)
+}

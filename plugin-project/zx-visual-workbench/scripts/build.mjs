@@ -44,6 +44,7 @@ await esbuild.build({
   format: 'esm',
   target: 'node24',
   external,
+  loader: { '.md': 'text' },
   plugins: [{
     name: 'packaged-spreadsheet',
     setup(build) {
@@ -91,7 +92,14 @@ const catalogWork = mkdtempSync(join(dist, '.catalog-'))
 try {
   const catalogEntry = join(catalogWork, 'registry.cjs')
   await esbuild.build({
-    entryPoints: [join(pluginRoot, 'src/client/registry/index.ts')],
+    stdin: {
+      contents: `
+        export { registry } from './src/client/registry/index.ts'
+        export { draftComponentVariants } from './src/client/app/galleryComponentCatalog.ts'
+        export { getDraftComponentGuidance, hasDraftComponentGuidance } from './src/shared/draftComponentGuidance.ts'
+      `,
+      resolveDir: pluginRoot,
+    },
     outfile: catalogEntry,
     bundle: true,
     platform: 'node',
@@ -100,13 +108,17 @@ try {
     alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  const { registry } = createRequire(import.meta.url)(catalogEntry)
-  const entries = registry.all().map(component => ({
-    id: component.id, kind: component.kind, name: component.name, description: component.description,
-    fields: component.fields, events: component.events, version: component.version,
-    suggestedMapping: component.sample().mapping,
-    propsSchema: component.propsSchema, styleSchema: component.styleSchema,
-  }))
+  const { registry, draftComponentVariants, getDraftComponentGuidance, hasDraftComponentGuidance } = createRequire(import.meta.url)(catalogEntry)
+  const entries = registry.all().map(component => {
+    if (!hasDraftComponentGuidance(component.id)) throw new Error('Missing draft guidance for ' + component.id)
+    return {
+      id: component.id, kind: component.kind, name: component.name, description: component.description,
+      fields: component.fields, events: component.events, version: component.version,
+      suggestedMapping: component.sample().mapping,
+      propsSchema: component.propsSchema, styleSchema: component.styleSchema,
+      keywords: component.keywords, draftGuidance: getDraftComponentGuidance(component.id), draftVariants: draftComponentVariants(component.id),
+    }
+  })
   writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
 } finally {
   rmSync(catalogWork, { recursive: true, force: true })

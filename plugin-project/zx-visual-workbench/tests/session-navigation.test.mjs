@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   getWorkbenchOpen,
   loadSessionWorkbench,
+  openWorkbenchPreviewPage,
   publishWorkbenchOpen,
   readWorkbenchReceipt,
   selectActiveWorkbenchSession,
@@ -26,6 +27,7 @@ test('session binding selects the main retained Session rather than another open
 
 test('a recorded success produces a receipt for its exact session and revision', () => {
   assert.deepEqual(readWorkbenchReceipt({ ...receipt, irrelevant: ['saved'] }, 'session-a'), receipt)
+  assert.deepEqual(readWorkbenchReceipt({ ...receipt, pageId: 'page-2' }), { ...receipt, pageId: 'page-2' })
   assert.equal(readWorkbenchReceipt(receipt, 'session-b'), undefined)
   assert.equal(readWorkbenchReceipt({ ...receipt, revisionId: '' }), undefined)
 })
@@ -52,4 +54,13 @@ test('the canvas receives a single coherent snapshot after a card opens', () => 
   unsubscribe()
   publishWorkbenchOpen(undefined)
   assert.deepEqual(observed, { ...receipt, doc })
+})
+
+test('preview navigation preserves the historical revision and keeps the selected page separate from edit metadata', () => {
+  const document = { ...doc, pages: [...doc.pages, { ...doc.pages[0], id: 'page-2' }] }
+  const original = { ...receipt, doc: document, baseRevisionId: 'r-base', pageId: 'page-1' }
+  const open = openWorkbenchPreviewPage(original, 'page-2')
+  assert.deepEqual(open, { ...original, canvasPageId: 'page-2' })
+  assert.equal(open.doc, document)
+  assert.equal(openWorkbenchPreviewPage(original, 'disappeared-page'), undefined)
 })
