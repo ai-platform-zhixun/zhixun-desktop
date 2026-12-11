@@ -67,7 +67,7 @@ const cancellationPrompt = '把当前草稿标题改为「项目排期复核」�
 const attendancePrompt = '我想制作一个员工出勤情况的图'
 const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
 const resizePrompt = '生成一份项目数图，使用图标、下拉选择和交叉表。'
-const largeIconPrompt = '只用图标做一份项目状态草稿，使用 96 像素大小和圆形底框。'
+const largeIconPrompt = '用图标和折线图做一份项目状态草稿，图标使用 96 像素大小和圆形底框。'
 let galleryDraft
 const galleryScenarios = [
   { prompt: galleryVagueInstruction, answer: galleryReply },
@@ -104,7 +104,9 @@ const galleryScenarios = [
     { componentId: 'ui.icon', columns: 12, rows: 24 }, { componentId: 'ui.select', columns: 12, rows: 24 },
     { componentId: 'ui.pivot-table', columns: 12, rows: 12 },
   ] } },
-  { prompt: largeIconPrompt, args: { kind: 'draft', title: '项目状态图标', charts: [{ componentId: 'ui.icon', props: { size: 96, boxed: true } }] } },
+  { prompt: largeIconPrompt, args: { kind: 'draft', title: '项目状态图标', charts: [
+    { componentId: 'ui.icon', props: { size: 96, boxed: true } }, { componentId: 'chart.line' },
+  ] } },
 ]
 const prompts = galleryMode ? galleryScenarios.map(({ prompt }) => prompt) : projectMode ? [projectMarker] : marker
 let projectSourceId
@@ -805,12 +807,12 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     assert.deepEqual(await readSize(table.id), [802, 342])
     await page.getByRole('button', { name: '返回作品', exact: true }).click()
     const largeIcon = await receive(await openNew(), () => enter(largeIconPrompt))
-    const [configured] = largeIcon.doc.pages[0].blocks
-    assert.equal(configured.componentId, 'ui.icon')
+    const configured = largeIcon.doc.pages[0].blocks.find(block => block.componentId === 'ui.icon')
+    assert.ok(configured)
     assert.equal(configured.props.size, 96)
     assert.equal(configured.props.boxed, true)
     assert.ok(configured.h >= 7)
-    const glyph = preview.locator('.zx-infinite-card svg[role="img"]').first()
+    const glyph = preview.getByRole('img', { name: 'user', exact: true })
     const glyphFits = await glyph.evaluate(node => {
       const glyph = node.getBoundingClientRect()
       const body = node.closest('.zx-panel-body').getBoundingClientRect()
