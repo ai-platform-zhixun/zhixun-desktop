@@ -15,6 +15,7 @@ description: "在本地或 Windows／macOS Actions 中生成 Desktop 安装包�
 - [选择打包方式](#choose-a-build)
 - [发布版本](#release-versions)
 - [配置与本地构建](#configuration-and-local-builds)
+- [DCE SUPER HARNESS 企业签名包](#enterprise-windows-release)
 - [Windows Actions 打包](#windows-actions)
 - [macOS 自托管打包](#macos-actions)
 - [未签名 Windows 测试安装包](#unsigned-windows-test-installer)
@@ -102,6 +103,43 @@ macOS arm64 命令要求 Apple Silicon。macOS x64 命令可以在 Intel macOS �
 macOS 正式发布和本地未签名 DMG 都通过 [electron-builder 配置](../scripts/electron-builder-config.mjs)中的 `dmg.format: 'ULMO'` 使用 LZMA 压缩。[构建时补丁](../../../patches/app-builder-lib@26.17.0.patch)为固定版本 builder 的校验规则和 TypeScript 声明添加此格式。
 
 每个目标都在 `apps/desktop/.desktop-build/targets/<target>/` 下持有自己的打包输入、已准备运行时、包集合、dsh 依赖树、pnpm 准备状态、未打包应用、更新元数据和最终产物。Electron 归档缓存继续由 `.desktop-build/downloads` 共享，因为每个归档文件名都包含版本、平台和架构，并且在解包前经过验证。目标构建绝不读取其他目标的可变准备状态。
+
+<a id="enterprise-windows-release"></a>
+
+## DCE SUPER HARNESS 企业签名包
+
+在 Windows x64 打包机上，从 [Windows 模板](../.env.windows.example) 创建本机 `apps/desktop/.env.windows`，填写已确认的部署值和 [Windows 签名配置](../windows-signing/README.zh.md#signing-configuration)。发布管理员负责接入签名设备、执行签名并验收实际内网入口。
+
+| 配置项 | 填写来源 |
+| --- | --- |
+| `ZHIXUN_MARKET_URL` | 市场 API 的固定内网 HTTPS IP 和端口，例如 `https://192.168.1.50:8443`。 |
+| `ZHIXUN_MARKET_ORGANIZATION_ID` | 市场 Server 的组织 ID。 |
+| `ZHIXUN_MARKET_PUBLIC_KEY_FILE` | 市场 Server 导出的 Ed25519 验签公钥 PEM。相对路径以 `.env.windows` 所在目录为基准。 |
+| `DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN` | 软件发布源的 HTTPS IP 和端口。打包器补全发布目录路径。 |
+
+确保 HTTPS 证书覆盖客户端实际使用的 IP，并受员工电脑上的客户端信任。统一身份接入前，员工凭据由客户端启动环境中的 `ZHIXUN_MARKET_TOKEN` 另行提供。 [企业市场运行配置](../README.zh.md#enterprise-market-policy)
+
+在仓库根目录执行以下命令。先预检，再生成签名安装包。使用已确认且符合 [版本规则](#release-versions) 的版本号。预检核对配置和本机工具，实际构建验证签名设备及凭据。
+
+```powershell
+$releaseVersion = Read-Host 'Confirmed Windows release version'
+pnpm --dir apps/desktop run package:win:x64:enterprise-update --build-version $releaseVersion --check
+if ($LASTEXITCODE -ne 0) { throw 'Enterprise installer preflight failed' }
+pnpm --dir apps/desktop run package:win:x64:enterprise-update --build-version $releaseVersion
+if ($LASTEXITCODE -ne 0) { throw 'Enterprise installer build failed' }
+```
+
+产物位于 `apps/desktop/.desktop-build/targets/win-x64/artifacts/`。将本次生成的 `DCE SUPER HARNESS-<版本>.exe` 交给发布管理员，在「工作区配置 → 客户端升级」上传。后台验签后从安装包读取打包渠道和实际随包内置的插件及版本，供管理员发布前核对。 [Server 软件发布源](../../../../zhixun-server/README.md#终端监控与软件发布源)
+
+将客户端安装到非 C 盘的本地磁盘。安装后核对随包配置并打开「插件 · 技能」查看企业目录。配置错误或市场服务不可达时，核对市场提示和工作区是否仍能打开。
+
+```powershell
+$installDir = Read-Host 'DCE SUPER HARNESS installation directory'
+$marketConfig = Join-Path $installDir 'resources/enterprise-market.json'
+Get-Content -LiteralPath $marketConfig -Raw | ConvertFrom-Json | Select-Object origin, organizationId
+```
+
+更换 IP 时，确认新版使用更高的版本号，并用旧版升级到新版验证市场地址已替换、`local-data` 保留。同一企业市场搬迁应延续组织 ID、签名密钥和策略序号。更新源也迁移时，先通过旧源发布新版。 [正式发布验收](../../../docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
 
 <a id="windows-actions"></a>
 

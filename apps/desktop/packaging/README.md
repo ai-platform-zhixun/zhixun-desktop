@@ -15,6 +15,7 @@ Build Desktop installers locally or through Windows or macOS Actions, choose dep
 - [Choose a build path](#choose-a-build)
 - [Release versions](#release-versions)
 - [Configuration and local builds](#configuration-and-local-builds)
+- [DCE SUPER HARNESS signed enterprise installer](#enterprise-windows-release)
 - [Windows Actions packaging](#windows-actions)
 - [macOS self-hosted packaging](#macos-actions)
 - [Unsigned Windows test installer](#unsigned-windows-test-installer)
@@ -102,6 +103,43 @@ The macOS arm64 command requires Apple Silicon. The macOS x64 command runs on In
 Both release and local unsigned macOS DMGs use LZMA compression (`dmg.format: 'ULMO'`) in [the electron-builder configuration](../scripts/electron-builder-config.mjs). A [build-time patch](../../../patches/app-builder-lib@26.17.0.patch) adds this format to the pinned builder's validation and TypeScript declarations.
 
 Each target owns its packed package inputs, prepared runtime, package set, dsh tree, pnpm preparation state, unpacked application, update metadata, and final artifacts under `apps/desktop/.desktop-build/targets/<target>/`. The Electron archive cache remains shared under `.desktop-build/downloads` because every archive name includes its version, platform, and architecture and is verified before extraction. A target build never consumes another target's mutable preparation state.
+
+<a id="enterprise-windows-release"></a>
+
+## DCE SUPER HARNESS signed enterprise installer
+
+On a Windows x64 build machine, create the local `apps/desktop/.env.windows` from the [Windows template](../.env.windows.example). Fill in the confirmed deployment values and the [Windows signing settings](../windows-signing/README.md#signing-configuration). The release administrator connects the signing device, signs the installer, and validates the actual internal endpoints.
+
+| Setting | Source |
+| --- | --- |
+| `ZHIXUN_MARKET_URL` | Fixed internal HTTPS IP address and port for the market API, such as `https://192.168.1.50:8443`. |
+| `ZHIXUN_MARKET_ORGANIZATION_ID` | Organization ID from the market Server. |
+| `ZHIXUN_MARKET_PUBLIC_KEY_FILE` | Ed25519 verification public key PEM exported by the market Server. Relative paths resolve beside `.env.windows`. |
+| `DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN` | HTTPS IP address and port of the software update source. The packager adds the publication directory path. |
+
+Use an HTTPS certificate that covers the IP address and is trusted by the client on employee devices. Until central identity integration, the client launch environment supplies the employee credential separately through `ZHIXUN_MARKET_TOKEN`. [Enterprise market runtime settings](../README.md#enterprise-market-policy)
+
+Run these commands from the repository root. Run preflight before building the signed installer. Use the confirmed version allowed by the [version rules](#release-versions). Preflight checks configuration and local tools. The actual build verifies the signing device and credentials.
+
+```powershell
+$releaseVersion = Read-Host 'Confirmed Windows release version'
+pnpm --dir apps/desktop run package:win:x64:enterprise-update --build-version $releaseVersion --check
+if ($LASTEXITCODE -ne 0) { throw 'Enterprise installer preflight failed' }
+pnpm --dir apps/desktop run package:win:x64:enterprise-update --build-version $releaseVersion
+if ($LASTEXITCODE -ne 0) { throw 'Enterprise installer build failed' }
+```
+
+The artifacts are in `apps/desktop/.desktop-build/targets/win-x64/artifacts/`. Give the `DCE SUPER HARNESS-<version>.exe` to the release administrator for upload under Workspace Configuration → Client Updates. After verifying the signature, the console reads the build channel and the packaged plugin versions from the installer for review before publication. [Server software update source](../../../../zhixun-server/README.md#终端监控与软件发布源)
+
+Install the client on a local drive other than C. After installation, verify the packaged settings and open Plugins & skills to check the enterprise catalog. For invalid settings or an unreachable market, check the market error and confirm that the workspace still opens.
+
+```powershell
+$installDir = Read-Host 'DCE SUPER HARNESS installation directory'
+$marketConfig = Join-Path $installDir 'resources/enterprise-market.json'
+Get-Content -LiteralPath $marketConfig -Raw | ConvertFrom-Json | Select-Object origin, organizationId
+```
+
+When changing the IP, use a newer version and verify that upgrading replaces the market address and preserves `local-data`. A move of the same enterprise market retains its organization ID, signing key, and policy sequence. If the update source moves too, publish the new release through the old source first. [Production release acceptance](../../../docs/zhixun-market/implementation-plan.md#production-release-checklist)
 
 <a id="windows-actions"></a>
 
