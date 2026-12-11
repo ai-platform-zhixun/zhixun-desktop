@@ -46,11 +46,11 @@ export const threeTurnCases = [
     expected: { first: ['chart.bar', 'ui.rank-list'], titles: ['不合格率'], mark: 'svg rect, svg text' } },
   { id: 'employee-scope-choice', label: '复现原话 · 点选个人档案',
     prompt: '我要做一个人员基本信息的组合图', choices: ['单个员工的基本信息'], requiredChoices: 1,
-    expected: { exact: ['widget.employee-basic'], titles: ['基本信息'], nodes: ['示例员工', '学历', '工作地'] } },
+    expected: { exact: ['widget.employee-basic'], titles: ['基本信息'], visibleText: ['示例员工', '学历', '工作地'] } },
   { id: 'employee-scope-correction', label: '复现原话 · 组织页纠正为单人档案',
     seed: '请按推荐直接生成一页组织人员结构草稿，浅色主题。',
     prompt: '现在的是组织的人员信息，我要的是个人的基本信息',
-    expected: { exact: ['widget.employee-basic'], titles: ['基本信息'], theme: 'light', sameWork: true, nodes: ['示例员工', '学历'] } },
+    expected: { exact: ['widget.employee-basic'], titles: ['基本信息'], theme: 'light', sameWork: true, visibleText: ['示例员工', '学历'] } },
   { id: 'project-dependency', label: '任务依赖 · 节点和两条连线',
     prompt: '做一张门店开业项目的任务依赖图，先完成选址再装修，最后验收',
     expected: { exact: ['process.dependency-graph'], nodes: ['选址', '装修', '验收'], mark: 'svg path[marker-end]', marks: 2 } },
@@ -142,6 +142,9 @@ async function verifyDraft(result, expected, baseline, preview) {
   if (expected.mark) assert.ok(await card.locator(expected.mark).count() >= (expected.marks ?? 1), '主图应出现预期数据图元')
   for (const node of expected.nodes ?? []) {
     assert.ok(await card.locator('svg text').filter({ hasText: node }).count(), `应显示节点 ${node}`)
+  }
+  for (const text of expected.visibleText ?? []) {
+    await card.getByText(text, { exact: true }).first().waitFor({ timeout: 4_000 })
   }
   if (expected.appendText) await settled.getByText(expected.appendText, { exact: true }).waitFor({ timeout: 4_000 })
   return mode
