@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LocalText } from '../../shared/schema'
+import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { comboPreviewKinds, comboPreviewMeasures, defaultComboPreviewSeries, type ComboPreviewSeries } from '../components/charts/basic/combo'
 import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
@@ -118,6 +119,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   const groups = variantGroups(definition).filter(group =>
     !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
   const preview = galleryVariantPreview(definition, values)
+  const guidance = getDraftComponentGuidance(definition.id, values)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
   const updateCombo = (index: number, change: Partial<ComboSetting>) =>
     setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
@@ -175,6 +177,11 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
       <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
+      <dl className="vw-gallery-component-usage">
+        <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
+        <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
+        <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
+      </dl>
     </>
   )
 }

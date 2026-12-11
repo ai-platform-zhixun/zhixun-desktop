@@ -392,7 +392,8 @@ export class GalleryWorkspaceStore {
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     turn.error ??= options.toolError
-    if (options.toolError && turn.intent.semantic && !turn.fallback && !turn.local.dispatched && !turn.semanticRepair) {
+    if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan)
+      && !turn.local.dispatched && !turn.semanticRepair) {
       turn.semanticRepair = true
       return undefined
     }

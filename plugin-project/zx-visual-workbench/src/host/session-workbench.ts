@@ -13,7 +13,7 @@ import { resolveSessionTable, type Row, type SessionInput, type SourceTable } fr
 import { instantiateBusinessTemplate } from './business-templates'
 import { prepareDraftExamples } from './draft-examples'
 import { layoutDraftBlocks } from './draft-layout'
-import { getDraftComponentGuidance, inferDraftPurpose, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
+import { getDraftComponentGuidance, inferDraftPurpose, mentionsInternationalGeography, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
 import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
   REPLACE_DRAFT_COMPOSITION, requestsDraftCardOperation, type DraftCardAction, type DraftEdit } from './gallery-draft-intent'
 
@@ -182,7 +182,7 @@ function completeDraftCharts(charts: readonly unknown[], required: ReturnType<ty
   return exact ? locked : [...locked, ...available.filter(layer => !isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId))].slice(0, 12)
 }
 
-function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, catalog: readonly CatalogComponent[]) {
+function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, catalog: readonly CatalogComponent[], semantic?: boolean) {
   const signatures = new Set<string>()
   return charts.filter((chart, index) => {
     if (!isRecord(chart) || typeof chart.componentId !== 'string') return true
@@ -191,11 +191,12 @@ function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, 
     const variant = component.draftVariants?.find(entry => entry.id === chart.variant)
     const props = { ...(isRecord(chart.props) ? chart.props : {}), ...variant?.props }
     const title = typeof chart.title === 'string' ? draftText(chart.title).replace(/[\s\p{P}]+/gu, '') : ''
-    const purpose = inferDraftPurpose(typeof chart.title === 'string' ? chart.title : '')
     const guidance = getDraftComponentGuidance(component.id, props)
+    const purpose = chart.role === 'detail' && guidance.purposes.includes('details') ? 'details'
+      : inferDraftPurpose(typeof chart.title === 'string' ? chart.title : '')
     const role = purpose ?? guidance.purposes[0]
     const signature = `${role}:${title || component.id}`
-    const keep = index < requiredCount || !signatures.has(signature) && (!purpose
+    const keep = index < requiredCount || !signatures.has(signature) && (semantic || !purpose
       || purpose === 'overview' && component.kind === 'chart' || guidance.purposes.includes(purpose))
     if (keep) signatures.add(signature)
     return keep
@@ -987,7 +988,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     ? DRAFT_PLANS.find(entry => entry.id === inferDraftPlanId(evidence || purpose || (typeof input.title === 'string' ? input.title : '')))
     : undefined
   const hasFocus = owner.draftRequirements !== undefined && inferDraftPurpose(evidence) !== undefined && recommended?.id !== 'overview'
-  const composition = !required.length && hasFocus ? recommended : plan ?? recommended
+  const composition = owner.semanticDraft && plan ? plan : !required.length && hasFocus ? recommended : plan ?? recommended
   const slots = composition && (composition.id === 'travel' || composition.id === 'travel-count')
     ? focusTravelDraftSlots(composition.slots, evidence, composition.id === 'travel-count') : composition?.slots
   let charts = input.charts ?? (pending && locked?.length ? locked.map(item => ({ componentId: item.id }))
@@ -995,7 +996,12 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     : pending && activePage ? activePage.blocks.map(block => ({ componentId: block.componentId, title: block.title, props: block.props, style: block.style,
       columns: block.w, rows: block.h })) : undefined)
   if (required.length && (charts === undefined || Array.isArray(charts))) charts = completeDraftCharts(charts ?? [], required, exact)
-  if (!required.length && hasFocus && Array.isArray(charts) && input.draftExamples === undefined && slots === composition?.slots) {
+  if (pending && owner.galleryDraft && !base && !locked?.length && mentionsInternationalGeography(evidence)
+    && !required.some(choice => choice.componentId === 'chart.map') && Array.isArray(charts)
+    && charts.some(chart => isRecord(chart) && chart.componentId === 'chart.map')) {
+    throw new StoreError('bad-request', '真实中国地图只覆盖中国地区。当前境外或全球范围请使用按地区的排序柱图或明细表。')
+  }
+  if (!owner.semanticDraft && !required.length && hasFocus && Array.isArray(charts) && input.draftExamples === undefined && slots === composition?.slots) {
     const primary = recommended?.slots.find(slot => slot.role === 'main')
     if (primary && registry.some(component => component.id === primary.componentId)) {
       const purpose = getDraftComponentGuidance(primary.componentId, 'props' in primary ? primary.props : undefined).purposes[0]
@@ -1015,7 +1021,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     }
   }
   if (owner.galleryDraft && owner.draftRequirements !== undefined && !base && !locked?.length && Array.isArray(charts)) {
-    const filtered = simplifyDraftCharts(charts, required.length, registry)
+    const filtered = simplifyDraftCharts(charts, required.length, registry, owner.semanticDraft)
     if (filtered.length) charts = filtered
   }
   if (!Array.isArray(charts) || (kind === 'chart' ? charts.length !== 1 : charts.length < (kind === 'draft' ? 1 : 2) || charts.length > 12)) {

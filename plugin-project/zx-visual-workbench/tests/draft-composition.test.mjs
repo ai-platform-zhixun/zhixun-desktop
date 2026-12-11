@@ -46,16 +46,20 @@ try {
   await rm(work, { recursive: true, force: true })
 }
 
-const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
+const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
   draftPreviewDocument, schemaMerge } = source
 
 test('the registered component and gallery variant sets have readable selection guidance', () => {
   for (const component of registry.all()) {
     assert.ok(hasDraftComponentGuidance(component.id), component.id)
+    assert.ok(component.description.zh.trim() && component.description.en.trim(), component.id)
     const guide = getDraftComponentGuidance(component.id)
-    for (const text of [guide.question, guide.conditions, guide.example, guide.limits]) {
-      assert.ok(text.zh && text.en, component.id)
+    for (const guidance of [guide, ...draftComponentVariants(component.id).map(variant => variant.guidance)]) {
+      for (const text of [guidance.question, guidance.conditions, guidance.example, guidance.limits]) {
+        assert.ok(text.zh.trim() && text.en.trim(), component.id)
+      }
+      assert.ok(guidance.purposes.length > 0 && guidance.roles.length > 0, component.id)
     }
     for (const id of guide.alternatives) {
       assert.ok(registry.get(id), `${component.id}: ${id}`)
@@ -90,6 +94,81 @@ test('space and purpose filter the registered candidate set', () => {
     .every(choice => choice.guidance.geometry.minColumns <= 5))
   assert.ok(!rankDraftComponentChoices({ purpose: 'details', availableColumns: 5 }, definitions)
     .some(choice => choice.componentId === 'ui.pivot-table'))
+})
+
+test('catalog selection finds supported travel maps and supplies field guidance', () => {
+  const definitions = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  const map = rankDraftComponentChoices({ query: '出差都去哪儿', role: 'main' }, definitions)[0]
+  assert.equal(map.componentId, 'chart.map')
+  assert.match(map.guidance.conditions.zh, /省份|城市/u)
+  assert.ok(map.fields.some(field => field.key === 'value' && field.required))
+  assert.ok(!rankDraftComponentChoices({ query: '全球出差目的地分布', purpose: 'regional' }, definitions)
+    .some(option => option.componentId === 'chart.map'))
+  assert.equal(rankDraftComponentChoices({ query: '各部门出差费用排名', purpose: 'comparison', role: 'main' }, definitions)[0].componentId, 'chart.bar')
+})
+
+test('travel plans cover geography and keep the requested business question first', () => {
+  const slots = DRAFT_PLANS.find(plan => plan.id === 'travel').slots
+  assert.ok(slots.some(card => card.componentId === 'chart.map'))
+  for (const goal of ['我要做出差统计，重点看出差都去哪儿', '做出差统计，按省份展示', '做出差统计，展示出差路线']) {
+    assert.equal(focusTravelDraftSlots(slots, goal, false)[0].componentId, 'chart.map', goal)
+  }
+  const ranking = focusTravelDraftSlots(slots, '做出差统计，按城市比较费用排名', false)
+  assert.equal(ranking[0].componentId, 'chart.bar')
+  assert.match(ranking[0].title.zh, /目的地/u)
+  assert.ok(!focusTravelDraftSlots(slots, '做出差统计，只看各部门费用', false)
+    .some(card => card.componentId === 'chart.map'))
+})
+
+test('open composition uses the model while a named shortcut can be resolved locally', () => {
+  for (const [prompt, plan] of [['我要做一个出差统计', 'travel'], ['我想制作一个员工出勤情况的图', 'attendance']]) {
+    const intent = evaluateDraftTurn([], prompt, false)
+    assert.equal(intent.local, false)
+    assert.equal(intent.semantic, true)
+    assert.equal(intent.selectionPlan, plan)
+  }
+  assert.equal(evaluateDraftTurn([], '请使用「出差统计」方案（travel），直接生成一页数图草稿。', false).local, true)
+})
+
+test('a model-supplied draft uses its supported choices even when the local template differs', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-model-component-selection-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '差旅费报表',
+    charts: [{ componentId: 'chart.bar', title: '各城市差旅费用排名', role: 'main' },
+      { componentId: 'ui.table', title: '按目的地核对差旅费用', role: 'detail' }],
+  }, { sessionId: 'model-travel', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '做一个出差统计，重点看各城市出差费用排名', signal: t.signal }, undefined, registry.all())
+  assert.deepEqual(doc.pages[0].blocks.map(card => card.componentId), ['chart.bar', 'ui.table'])
+})
+
+test('travel drafts save real map marks and consistent examples without a separate save step', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-geographic-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const component = registry.get('chart.map')
+  for (const [prompt, mark] of [
+    ['我要做一个出差统计', /data-map="city"/u],
+    ['做一个出差统计，按省份展示出差次数', /data-level="[1-9]"/u],
+    ['做一个出差统计，展示出差路线', /data-map="route"/u],
+  ]) {
+    const owner = { sessionId: prompt, attachments: [], galleryDraft: true, draftRequirements: prompt, signal: t.signal }
+    const { receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft' }, owner, undefined, registry.all())
+    const { doc } = artifacts.get(owner.sessionId, receipt.artifactId)
+    const map = doc.pages[0].blocks.find(block => block.componentId === 'chart.map')
+    const { rows, mapping } = map.draftExample
+    const config = schemaMerge(component.propsSchema, map.props)
+    const data = component.prepare({ rows, fields: Object.keys(rows[0]), mapping }, config)
+    const markup = renderToStaticMarkup(createElement(component.render, {
+      data, config, style: schemaMerge(component.styleSchema, map.style), width: 768, height: 380,
+      emit() {}, clearFilter() {}, filter: {}, lang: 'zh',
+    }))
+    assert.match(markup, mark, prompt)
+    const table = doc.pages[0].blocks.find(block => block.componentId === 'ui.table')
+    const sum = (items, field) => items.reduce((total, row) => total + row[field], 0)
+    assert.equal(sum(rows, mapping.value), sum(table.draftExample.rows, mapping.value), prompt)
+    assert.ok(doc.dataSources.every(source => source.rows.length === 0), prompt)
+  }
 })
 
 test('the live registry drives conversation replacements, saved scope, and draft previews', async t => {
@@ -305,9 +384,10 @@ test('a model can supply one business example for multiple charts without creati
   const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
     draftExamples: [{ id: 'lab', rows }], charts: [
       { componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '样本批次', value: '耗时分钟' } } },
-      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { rows: '样本批次' } } },
+      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { rows: '样本批次', detail: ['样本批次', '耗时分钟'] } } },
     ] }, owner, undefined, registry.all())
   const { doc, receipt } = artifacts.get(owner.sessionId, saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.equal(doc.pages[0].blocks[1].draftExample.mapping.detail, '样本批次,耗时分钟')
   assert.ok(doc.dataSources.every(source => source.rows.length === 0))
   const visible = draftPreviewDocument(doc, 0, 'zh').doc
   for (const block of visible.pages[0].blocks) assert.deepEqual(visible.dataSources.find(item => item.id === block.binding.sourceId).rows, rows)

@@ -45,11 +45,14 @@ export function validateDraftExample(value: unknown, fields?: readonly ExampleFi
   if (entries.length > 16) return undefined
   const mapping: DraftExample['mapping'] = {}
   for (const [key, expression] of entries) {
-    if (!/^[a-z][a-zA-Z0-9]*$/u.test(key) || key === 'constructor' || key === 'prototype'
-      || typeof expression !== 'string' || expression.length > 200) return undefined
+    if (!/^[a-z][a-zA-Z0-9]*$/u.test(key) || key === 'constructor' || key === 'prototype') return undefined
     const field = fields?.find(field => field.key === key)
     if (fields && !field) continue
-    const columns = names.has(expression) ? [expression] : expression.split(/[,，、;；]/u).map(name => name.trim())
+    const value = Array.isArray(expression) && expression.length > 0 && expression.length <= 16 &&
+      expression.every(column => typeof column === 'string' && names.has(column))
+      ? expression.join(',') : expression
+    if (typeof value !== 'string' || value.length > 200) return undefined
+    const columns = names.has(value) ? [value] : value.split(/[,，、;；]/u).map(name => name.trim())
     if (columns.some(column => !names.has(column)) || columns.length > 1 && field && !field.multiple) return undefined
     if (field && ['value', 'size', 'weight'].includes(field.role)) {
       for (const column of columns) {
@@ -58,7 +61,7 @@ export function validateDraftExample(value: unknown, fields?: readonly ExampleFi
           (numbers.some(number => number < 0) || numbers.every(number => number === 0))) return undefined
       }
     }
-    mapping[key] = expression
+    mapping[key] = value
   }
   if (fields?.some(field => field.required && !mapping[field.key])) return undefined
   if (componentId === 'chart.map' && !rows.some(row => row.type === 'city' && mapping.label && typeof row[mapping.label] === 'string'

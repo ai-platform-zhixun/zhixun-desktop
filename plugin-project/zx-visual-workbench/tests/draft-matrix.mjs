@@ -263,6 +263,38 @@ try {
   })
   await run(draftCases.quick, async () => ({ turns: 1,
     draft: expectDraft(await generate('direct', draftCases.quick.input[0]), doc => contains(doc, 'chart.funnel')) }))
+  await run({ id: 'travel-geographic-selection', input: ['我要做一个出差统计', '做一个出差统计，重点看各省份出差次数',
+    '做一个出差统计，只看各部门出差费用排名', '做一个出差统计，只看按月出差费用趋势'],
+    expected: '通用出差草稿展示国内目的地。重点按省时地图优先，部门排名和月度走势各有对应主图。' }, async () => {
+    const cases = [
+      ['我要做一个出差统计', 'chart.line', true],
+      ['做一个出差统计，重点看各省份出差次数', 'chart.map', true],
+      ['做一个出差统计，只看各部门出差费用排名', 'chart.bar', false],
+      ['做一个出差统计，只看按月出差费用趋势', 'chart.line', false],
+    ]
+    const drafts = []
+    for (const [prompt, primary, includesMap] of cases) {
+      const intent = evaluateDraftTurn([], prompt, false)
+      const result = await turn(await open('travel-purpose'), prompt, draftFallbackInput(intent, false), { controlled: true })
+      const draft = expectDraft(result, doc => contains(doc, primary))
+      const blocks = result.actual.doc.pages[0].blocks
+      assert.equal(blocks.find(block => block.componentId.startsWith('chart.'))?.componentId, primary)
+      assert.equal(blocks.some(block => block.componentId === 'chart.map'), includesMap)
+      assert.equal(result.evidence.modelCalls, 0)
+      drafts.push(draft)
+    }
+    return { drafts }
+  })
+  if (ask) await run({ id: 'model-selected-travel-map',
+    input: ['我要给负责人做出差统计，重点想知道员工都去了哪些国内城市，各地有多少次出差。请查一下组件目录再决定。'],
+    expected: '模型查目录，选用中国地图展示目的地，并且成果自动保存。' }, async () => {
+    const result = await turn(await open('model-selected-travel-map'),
+      '我要给负责人做出差统计，重点想知道员工都去了哪些国内城市，各地有多少次出差。请查一下组件目录再决定。')
+    const evidence = expectDraft(result, doc => contains(doc, 'chart.map'))
+    assert.ok(evidence.modelCalls > 0)
+    assert.ok(evidence.wireCalls.some(call => call.name === 'visual_workbench_catalog'))
+    return evidence
+  })
   await run({ id: 'selected-components-travel', input: ['我要做一个出差统计，用这几个插件'],
     expected: '使用已选组件，首轮直接保存草稿，保留选择顺序和饼图变体。' }, async () => {
     const state = await open('travel-statistics')

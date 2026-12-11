@@ -617,6 +617,11 @@ test('DSH tool registry uses the execution Session attachment service and projec
     assert.deepEqual(validateJsonSchemaValue(browse.output.schema, catalogResult, ''), [])
     const mixedQuery = await browse.execute({ query: '环形图 donut 占比', kind: donut.id, limit: 1 }, {})
     assert.equal(mixedQuery.components[0].id, donut.id)
+    const draftChoices = await browse.execute({ query: '部门构成', purpose: 'composition', draft: true, role: 'main', limit: 2 }, {})
+    assert.equal(draftChoices.components[0].componentId, donut.id)
+    assert.deepEqual(draftChoices.components[0].fields.map(field => field.key), ['category', 'value'])
+    assert.ok(draftChoices.components[0].description.zh && draftChoices.components[0].guidance.conditions.zh)
+    assert.deepEqual(validateJsonSchemaValue(browse.output.schema, draftChoices, ''), [])
     const session = Session.create('runtime-owner')
     session.append('user/message', { id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'file', attachment }] }, { surfaceOp: 'append' })
     const args = { kind: 'chart', source: { attachmentId: attachment.attachmentId }, charts: [{ componentId: donut.id, mapping: { category: 'team', value: 'n' } }], sessionId: 'untrusted-arg' }

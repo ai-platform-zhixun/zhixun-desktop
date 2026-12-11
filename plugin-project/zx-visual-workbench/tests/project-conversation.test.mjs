@@ -149,17 +149,33 @@ test('a rejected model draft uses its scoped fallback once and then reports a sp
   assert.equal(gallery.draftStatus(sessionId).receipt, undefined)
 })
 
-test('simple recognized briefs start locally and retain the business topic', async t => {
+test('recognized open briefs provide a local reference while the model chooses components', async t => {
   const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
   for (const [text, plan] of [['我想制作一个员工出勤情况的图', 'attendance'], ['看看每个月的销售额走势', 'sales-trend'],
     ['招聘看板，重点看各岗位积压排名', 'hiring-backlog']]) {
     const intent = evaluateDraftTurn([], text, false)
-    assert.ok(intent.force && intent.local, text)
+    assert.ok(intent.force && intent.semantic && !intent.local, text)
+    assert.equal(intent.selectionPlan, plan, text)
     assert.equal(draftFallbackInput(intent, false).planId, plan, text)
   }
   const custom = evaluateDraftTurn([], '生成招聘看板，首要展示候选人流失，辅助展示待办和月度变化。', false)
   assert.equal(custom.local, false)
   assert.equal(evaluateDraftTurn([], '看看每个月的销售额走势，先别生成草稿', false).draft, false)
+})
+
+test('an open draft lets the model fix a rejected selection before using its fallback', async t => {
+  const { gallery, evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
+  const intent = evaluateDraftTurn([], '我要做一个出差统计', false)
+  const fallback = draftFallbackInput(intent, false)
+  gallery.beginDraftTurn(sessionId, 1, intent)
+  gallery.prepareDraftFallback(sessionId, fallback, async () => {
+    throw new Error('The fallback runs through the draft tool')
+  })
+  gallery.bindLocalDraft(sessionId, 1, t.signal)
+  assert.equal(gallery.localDraftFor(sessionId, t.signal), undefined)
+  assert.equal(gallery.localDraftFor(sessionId, t.signal, { toolError: '需要调整组件字段。' }), undefined)
+  assert.deepEqual(gallery.localDraftFor(sessionId, t.signal, { toolError: '仍缺少字段。' }), { input: fallback })
 })
 
 test('the combined appearance and an ordinary rename prepare scoped edits', async t => {

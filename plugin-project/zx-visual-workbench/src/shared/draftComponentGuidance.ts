@@ -130,8 +130,10 @@ const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
     ['两个维度交叉处哪里更集中？', 'Which cells have higher values across two dimensions?'], ['每格有一个同口径值；明确缺值和零值的含义。', 'Use a comparable value per cell and distinguish zeros from missing values.'],
     ['星期与时段的会议密度', 'Meeting density by weekday and time band'], ['预留行列标题和色阶；需要读精确值时配表。', 'Reserve row, column, and color labels; use a table for exact values.']),
   'chart.map': guide(['regional', 'distribution'], focus, geometry(7, 10, 8, 12, 0, 2), ['chart.bar', 'ui.table'],
-    ['地区之间的空间分布有什么特征？', 'Which spatial patterns appear across regions?'], ['区域名称必须与离线地图覆盖范围相符。', 'Region names must match the regions supported by the offline map.'],
-    ['各省市事项规模', 'Activity totals by province'], ['精确排名要配排行；比较比率时统一分母。', 'Pair with a ranking for exact comparisons and use consistent rate denominators.']),
+    ['业务活动集中在哪些地区，地点之间如何往来？', 'Where is activity concentrated, and how are locations connected?'],
+    ['中国省份着色需要省名和数值。城市标记使用 type=city 和城市名。路线使用 type=route 和 source、target 起止城市。', 'For province shading use province and value. City markers use type=city and a city name. Routes use type=route plus source and target cities.'],
+    ['各省出差次数、出差目的地与国内路线', 'Trips by province, travel destinations and domestic routes'],
+    ['覆盖中国省份和内置城市。境外地点用排名表。精确比较各地数值时配排行或明细。', 'Covers China provinces and supported cities. Use a ranking for overseas locations or exact comparisons.']),
   'process.gantt': guide(['relationships', 'trend'], process, geometry(9, 10, 12, 11, 2, 1), ['process.event-timeline', 'ui.table'],
     ['任务什么时候开始、结束或相互重叠？', 'When do tasks begin, end, or overlap?'], ['每项有名称、有效起止日期，可附状态和负责人。', 'Use task names and valid start and end dates, optionally status and owner.'],
     ['需求、开发、验收的排期', 'Requirements, development, and acceptance schedule'], ['日期跨度长或任务过多时分阶段；文字列和时间轴都需空间。', 'Split long or dense schedules into stages and reserve room for titles and dates.']),
@@ -155,6 +157,31 @@ const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
   'ui.pivot-table': guide(['details', 'comparison'], detail, geometry(9, 10, 12, 11, 2), ['ui.table', 'chart.heatmap'],
     ['不同分组交叉后的汇总值是什么？', 'What are the aggregates at each grouping intersection?'], ['有行维度、列维度、聚合指标和明确汇总口径。', 'Use row and column dimensions and a clearly defined aggregation.'],
     ['部门与岗位类型交叉汇总', 'Department by role type'], ['高基数维度先过滤；原始行记录另列。', 'Filter high-cardinality dimensions and show raw records separately.']),
+  'chart.sunburst': guide(['composition', 'relationships'], focus, geometry(7, 9, 9, 10, 0, 2), ['chart.treemap', 'chart.pie'],
+    ['一个总量怎样由多层分类构成？', 'How do multiple category levels make up one total?'],
+    ['有父子层级，叶子使用同口径的可加总数值。', 'Use a parent–child hierarchy and additive values at the leaves.'],
+    ['按部门、目的地分层查看差旅费用', 'Break down travel spending by department and destination'],
+    ['类别很多时用矩形树图。单层构成可用饼图。', 'Use a treemap for many categories or a pie for one level.']),
+  'chart.treemap': guide(['composition', 'relationships'], focus, broad, ['chart.sunburst', 'chart.bar'],
+    ['层级内哪些分项占用的面积最大？', 'Which groups account for most of a hierarchy?'],
+    ['使用可加总的非负数值描述分类和可选父级。', 'Use additive nonnegative values for categories and optional parents.'],
+    ['按业务线和项目查看预算构成', 'Show budget shares by business line and project'],
+    ['要读取精确排名时使用柱图或排序表。', 'Use bars or a sorted table for exact rankings.']),
+  'dsh-context.stacked-bar': guide(['comparison', 'composition'], compare, broad, ['chart.bar', 'chart.pie'],
+    ['各组总量和组内构成怎样变化？', 'How do group totals and their mixes compare?'],
+    ['每组有多个可加总且同单位的子类。', 'Use multiple additive subcategories in the same unit per group.'],
+    ['比较不同部门的出差费用及交通、住宿构成', 'Compare trip costs and their transport and lodging components across teams'],
+    ['精确比较同一个子类时使用分组柱图。', 'Use grouped bars for exact comparisons of one subcategory.']),
+  'ui.progress-bar': guide(['overview', 'comparison'], ['metric', 'support', 'comparison'], compact, ['chart.gauge', 'ui.metric-card'],
+    ['任务或指标离目标还有多远？', 'How much progress has been made toward a target?'],
+    ['需要已完成量与目标或有定义的完成率。', 'Use a completed amount and target, or a defined completion rate.'],
+    ['显示预算执行进度', 'Show budget utilization progress'],
+    ['未定义目标时直接展示指标值。', 'Show the measured value alone when a target is unavailable.']),
+  'ui.compare-panel': guide(['comparison'], compare, axis, ['chart.bar', 'ui.metric-card'],
+    ['两个对象或期间差了多少？', 'How far apart are two items or periods?'],
+    ['两个对象使用同一个指标、单位及统计口径。', 'Use the same measure, unit and definition for both items.'],
+    ['本月和上月差旅总额对照', 'Compare this month’s travel spending with last month’s'],
+    ['多对象排名使用柱图。', 'Use a bar chart for a ranking of many items.']),
 }
 
 const families: readonly [DraftComponentGuidance, readonly string[]][] = [
@@ -325,7 +352,7 @@ const supplemental: Readonly<Record<string, DraftComponentGuidance>> = {
     ['需要多个可解释的数值维度。', 'Use several interpretable numerical dimensions.'],
     ['对照不同岗位的等待、处理和复核时长', 'Compare waiting, handling, and review duration by role'],
     ['过多记录需筛选，轴的量程需明确。', 'Filter dense records and label axis ranges clearly.']),
-  'chart.lines': guide(['regional', 'relationships'], process, broad, ['chart.map', 'process.flow-chart'],
+  'chart.lines': guide(['relationships', 'regional'], process, broad, ['chart.map', 'process.flow-chart'],
     ['地点之间如何连通或流动？', 'How do locations connect or exchange flows?'],
     ['有起点和终点，可附方向和强度。', 'Use endpoints with optional direction and strength.'],
     ['不同地区间的交付路径', 'Delivery routes between regions'],
@@ -365,8 +392,17 @@ export interface DraftChoiceSource {
   name?: LocalText
   description?: LocalText
   keywords?: readonly string[]
+  fields?: readonly DraftChoiceField[]
   draftGuidance?: DraftComponentGuidance
   draftVariants?: readonly DraftComponentVariant[]
+}
+
+interface DraftChoiceField {
+  key: string
+  label: LocalText
+  role: string
+  required: boolean
+  multiple?: boolean
 }
 
 export interface DraftChoiceQuery {
@@ -382,8 +418,10 @@ export interface DraftComponentChoice {
   componentId: string
   variant?: string
   name?: LocalText
+  description?: LocalText
   props?: Props
   guidance: DraftComponentGuidance
+  fields: readonly DraftChoiceField[]
   score: number
 }
 
@@ -397,17 +435,21 @@ const purposeQueries: Record<DraftPurpose, RegExp> = {
   correlation: /相关|关联性|散点|correlat|associat|scatter/iu,
   conversion: /流失|转化|漏斗|conversion|drop.off|funnel/iu,
   relationships: /关系链|关系图|流程|依赖|层级|网络|排期|组织架构|上下级|workflow|process|dependen|hierarchy|network/iu,
-  regional: /地区|地理|区域|各省|地市|地域|regional|geograph|\bmap\b/iu,
+  regional: /地区|地理|区域|各省|地市|地域|目的地|都去(?:了)?哪|去向分布|出差路线|regional|geograph|\b(?:destination|map)s?\b/iu,
   details: /列表|表格|明细|清单|记录|details?|records?|table|list/iu,
   annotation: /标注|文字|说明|背景|notes?|annotation|text/iu,
   filter: /筛选|过滤|联动|搜索|filter|drill|search/iu,
 }
 
+export const DRAFT_PURPOSES = Object.keys(purposeQueries) as DraftPurpose[]
+export const mentionsInternationalGeography = (text: string): boolean =>
+  /境外|海外|国际|跨国|全球|世界地图|各国|\b(?:worldwide|global|international|overseas|world map)\b/iu.test(text)
+
 /** Inferred purposes use the first matching phrase in the request. */
 export function inferDraftPurpose(query: string): DraftPurpose | undefined {
   let purpose: DraftPurpose | undefined
   let first = Infinity
-  for (const key of Object.keys(purposeQueries) as DraftPurpose[]) {
+  for (const key of DRAFT_PURPOSES) {
     const index = query.search(purposeQueries[key])
     if (index >= 0 && index < first) {
       first = index
@@ -424,6 +466,7 @@ export function rankDraftComponentChoices(input: DraftChoiceQuery, candidates: r
   const matches: DraftComponentChoice[] = []
   for (const candidate of candidates) {
     if (input.excludeComponentIds?.includes(candidate.id)) continue
+    if (candidate.id === 'chart.map' && mentionsInternationalGeography(query)) continue
     const choices = [
       { id: undefined, name: candidate.name, props: undefined, aliases: candidate.keywords,
         guidance: candidate.draftGuidance ?? getDraftComponentGuidance(candidate.id) },
@@ -446,7 +489,8 @@ export function rankDraftComponentChoices(input: DraftChoiceQuery, candidates: r
       const score = (exact ? 100 : named ? 60 : described ? 20 : 0)
         + (purposeIndex === 0 ? 20 : purposeIndex > 0 ? 10 : 0)
         + (input.role === guidance.roles[0] ? 3 : 0) - (choice.id ? 1 : 0)
-      matches.push({ componentId: candidate.id, variant: choice.id, name: choice.name, props: choice.props, guidance, score })
+      matches.push({ componentId: candidate.id, variant: choice.id, name: choice.name, description: candidate.description,
+        props: choice.props, guidance, fields: candidate.fields ?? [], score })
     }
   }
   return matches.sort((left, right) => right.score - left.score)

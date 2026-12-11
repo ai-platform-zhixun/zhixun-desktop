@@ -99,6 +99,9 @@ const galleryScenarios = [
   { prompt: attendancePrompt, args: { kind: 'draft', title: '数图草稿', charts: [
     { componentId: 'chart.line', title: '折线图' }, { componentId: 'dsh-context.donut' }, { componentId: 'ui.table' },
   ] } },
+  { prompt: '做一个出差统计，重点看各省份出差次数', args: { kind: 'draft', planId: 'travel-count', title: '各省出差次数统计' } },
+  { prompt: '做一个出差次数统计，按事由展示', args: { kind: 'draft', planId: 'travel-count', title: '出差次数统计' } },
+  { prompt: '看看每个月的销售额走势', args: { kind: 'draft', planId: 'sales-trend', title: '销售额趋势' } },
   { prompt: resizePrompt, args: { kind: 'draft', title: '项目进展尺寸验收', charts: [
     { componentId: 'ui.icon', columns: 12, rows: 24 }, { componentId: 'ui.select', columns: 12, rows: 24 },
     { componentId: 'ui.pivot-table', columns: 12, rows: 12 },
@@ -761,6 +764,12 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       assert.ok(result.doc.pages[0].blocks.every(card => /出差|差旅/u.test(card.title)))
     })
     assert.equal(modelRequests.length, beforeTravelRequests)
+    await observe('travel-geographic-map', await openNew(), '做一个出差统计，重点看各省份出差次数', async result => {
+      assert.ok(result.doc.pages[0].blocks.some(card => card.componentId === 'chart.map' && /省份/u.test(card.title)))
+      await preview.locator('[data-map="province"]:not([data-level="0"])').first().waitFor({ timeout: resultTimeout })
+      assert.equal(await preview.getByRole('button', { name: /保存.*草稿|保存新版本/u }).count(), 0)
+      await preview.getByRole('button', { name: '进入画布编辑', exact: true }).waitFor({ timeout: resultTimeout })
+    })
     await observe('travel-count-example', await openNew(), '做一个出差次数统计，按事由展示', async result => {
       const table = result.doc.pages[0].blocks.find(card => card.componentId === 'ui.table')
       assert.match(table?.title, /出差次数/u)

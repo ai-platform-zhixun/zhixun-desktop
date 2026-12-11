@@ -5,6 +5,7 @@ type Lang = keyof LocalText
 
 const departments = { zh: ['销售部', '交付部', '运维部'], en: ['Sales', 'Delivery', 'Operations'] }
 const destinations = { zh: ['上海', '北京', '成都', '深圳'], en: ['Shanghai', 'Beijing', 'Chengdu', 'Shenzhen'] }
+const provinces = { zh: ['上海', '北京', '四川', '广东'], en: ['Shanghai', 'Beijing', 'Sichuan', 'Guangdong'] }
 const reasons = { zh: ['客户拜访', '项目交付', '现场运维'], en: ['Client visit', 'Project delivery', 'On-site support'] }
 const categories = { zh: ['交通', '住宿', '餐补'], en: ['Transport', 'Lodging', 'Meals'] }
 const fields = {
@@ -12,10 +13,10 @@ const fields = {
   en: ['Travel month', 'Department', 'Destination', 'Trip purpose', 'Trips', 'Days', 'Expenses (CNY)', 'Category', 'Node id', 'Parent id'],
 } as const
 
-const journeys = Array.from({ length: 12 }, (_, index) => {
+const journeys = [0, 1, 2, 3, 0, 1, 3, 0, 2, 3, 0, 0].map((city, index) => {
   const days = 2 + index % 4
   return {
-    month: 1 + Math.floor(index / 2), department: index % 3, city: index % 4, reason: index % 3, days,
+    month: 1 + Math.floor(index / 2), department: index % 3, city, reason: index % 3, days,
     costs: [620 + 160 * (index % 5), (days - 1) * (320 + 45 * (index % 3)), days * 120],
   }
 }).map(journey => ({ ...journey, expense: journey.costs.reduce((total, amount) => total + amount, 0) }))
@@ -37,12 +38,15 @@ export function travelExampleMatchesGoal(example: DraftExample, title: string, c
 /** All travel views project the same fictional trips, so totals agree across cards. */
 export function travelDraftExample(block: Block, lang: Lang, countOnly: boolean): DraftExample | undefined {
   const [month, department, city, reason, trips, days, cost, category, node, parent] = fields[lang]
+  const province = lang === 'zh' ? '目的地省份' : 'Destination province'
+  const origin = lang === 'zh' ? '出发城市' : 'Departure city'
   const title = block.title ?? ''
   const measure = /天数|\bdays\b/iu.test(title) ? days
     : countOnly || /次数|人次|频次|\btrip counts?\b/iu.test(title) ? trips : cost
   const rows = journeys.map(row => ({
     [month]: lang === 'zh' ? row.month + '月' : String(row.month).padStart(2, '0'),
     [department]: departments[lang][row.department], [city]: destinations[lang][row.city],
+    [province]: provinces[lang][row.city], [origin]: (row.city === 0 ? ['杭州', 'Hangzhou'] : ['上海', 'Shanghai'])[lang === 'zh' ? 0 : 1],
     [reason]: reasons[lang][row.reason], [trips]: 1, [days]: row.days,
     ...(!countOnly || measure === cost ? { [cost]: row.expense } : {}),
   }))
@@ -53,7 +57,7 @@ export function travelDraftExample(block: Block, lang: Lang, countOnly: boolean)
       const records = rows.filter(row => row[dimension] === value)
       return { [dimension]: value, ...Object.fromEntries(metrics.map(key => [key, sum(records, key)])) }
     })
-  const dimension = block.componentId === 'chart.map' || /目的地|城市|destination|city/iu.test(title) ? city : /事由|目的|purpose|reason/iu.test(title) ? reason
+  const dimension = /省份|\bprovinces?\b/iu.test(title) ? province : block.componentId === 'chart.map' || /目的地|城市|destination|city/iu.test(title) ? city : /事由|目的|purpose|reason/iu.test(title) ? reason
     : /月份|月度|monthly|month/iu.test(title) ? month : department
   switch (block.componentId) {
     case 'ui.metric-card':
@@ -87,9 +91,15 @@ export function travelDraftExample(block: Block, lang: Lang, countOnly: boolean)
     case 'chart.bar':
     case 'ui.rank-list':
       return { rows: by(dimension), mapping: { category: dimension, label: dimension, value: measure } }
-    case 'chart.map':
-      return { rows: by(city).map((row, index) => ({ ...row, [city]: destinations.zh[index], type: 'city' })),
-        mapping: { category: city, label: city, value: measure } }
+    case 'chart.map': {
+      if (dimension === province) return { rows: by(province).map(row => ({ ...row, [province]: provinces.zh[provinces[lang].indexOf(String(row[province]))] })),
+        mapping: { category: province, value: measure } }
+      const routes = /路线|\broutes?\b/iu.test(title)
+      return { rows: by(city).map(row => {
+        const target = destinations.zh[destinations[lang].indexOf(String(row[city]))]
+        return { ...row, [city]: target, ...(routes ? { type: 'route', source: target === '上海' ? '杭州' : '上海', target } : { type: 'city' }) }
+      }), mapping: { category: city, label: city, value: measure } }
+    }
     case 'chart.scatter':
     case 'chart.effect-scatter':
       return { rows: countOnly ? by(department, [trips, days]) : rows,
@@ -101,7 +111,7 @@ export function travelDraftExample(block: Block, lang: Lang, countOnly: boolean)
     case 'ui.table':
     case 'ui.sortable-table':
     case 'ui.filterable-table':
-      return { rows, mapping: { label: month, detail: [department, city, reason, trips, days,
+      return { rows, mapping: { label: month, detail: [department, ...(/路线|route/iu.test(title) ? [origin] : []), city, province, reason, trips, days,
         ...(!countOnly || measure === cost ? [cost] : [])].join(',') } }
     case 'ui.detail-list':
       return { rows, mapping: { label: city, detail: measure, group: department } }

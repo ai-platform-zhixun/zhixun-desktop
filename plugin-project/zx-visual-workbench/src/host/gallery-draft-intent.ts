@@ -1,4 +1,4 @@
-import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample } from '../shared/draftPlans'
+import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import type { Block } from '../shared/types'
 
@@ -11,7 +11,7 @@ export const DRAFT_COMPONENT_ALIASES: Readonly<Record<string, readonly string[]>
   'ui.pivot-table': ['交叉表', '透视表'],
 }
 const REQUEST = /(?:数图|图表|看板|大屏|仪表盘|可视化|构图|草稿|(?:做|制作|生成|创建|绘制|画).{0,32}[图表]|\b(?:dashboard|visualization|visual draft|chart|canvas|layout|draft)\b)/iu
-const SUBJECT = /(?:招聘|部门|组织|人员|员工|绩效|项目|会议|销售|库存|区域|进度|异常|趋势|对比|排名|漏斗|指标|分布|业务|运营|收入|hiring|employee|organization|meeting|project|sales|regional|progress|trend|ranking|funnel|inventory)/iu
+const SUBJECT = /(?:招聘|部门|组织|人员|员工|绩效|项目|会议|销售|库存|区域|进度|异常|趋势|对比|排名|漏斗|指标|分布|业务|运营|收入|出差|差旅|hiring|employee|organization|meeting|project|sales|regional|progress|trend|ranking|funnel|inventory|business travel)/iu
 const TEXT_ONLY = /(?:只(?:想|要|需|用)?\s*(?:写|要|给|提供|输出|谈|讨论|分析|说|解释|建议).{0,18}(?:提示词|设计|方案|建议)|(?:不要|无需|先别|暂不|不必|不需要|禁止).{0,10}(?:生成|制作|创建|出稿|画图)|(?:write|give|provide|output|discuss)\b.{0,24}\b(?:prompt|design|layout).{0,10}\bonly\b|\bonly\s+(?:write|discuss|suggest)|\b(?:do not|don't|no need to)\s+(?:create|generate|make|draft))/iu
 const CONSULT = /(?:怎么选|如何(?:选|设计)|哪些.{0,10}(?:图表|方案).{0,8}(?:适合|合适)|有什么.{0,12}(?:建议|思路)|\bwhich\b.{0,25}\b(?:chart|layout)\b|\bhow to (?:choose|design)\b|\breusable (?:draft )?prompt\b)/iu
 const UNRELATED = /(?:天气|股价|股市|新闻|笑话|故事|翻译|代码|编程|诗歌|闲聊|weather|joke|\btranslate\b|\bnews\b|\bwrite (?:code|a story|a poem)\b)/iu
@@ -206,6 +206,7 @@ export interface DraftTurnIntent {
   force: boolean
   local: boolean
   semantic?: true
+  selectionPlan?: DraftPlanId
   remainingQuestions: number
   requirements: string
   constraints: string
@@ -380,21 +381,27 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       || hasSelection && /按\s*(?:目的地|城市|地区|部门|事由|用途|费用类别|月份|月度)/u.test(latestConstraint)))
   const usesRegisteredPlan = force && preparedExample && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
     !draftSuggestionText(latestRequirement)
+  const usesShortcut = usesRegisteredPlan && (Boolean(requestedPlan(latestConstraint)) || RECOMMEND.test(current))
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
-  const local = draft && (usesRegisteredPlan || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const local = draft && (usesShortcut || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
   const semantic = Boolean(current.trim()) && !local && (!draft || force) && !textRequest(current)
     && !(hasDraft && prohibitsDraftEdit(current))
   return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
     ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
-    local, ...(semantic ? { semantic: true } : {}),
+    local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 
 function planFor(constraints: string, focus?: string) {
   return inferDraftPlanId(focus ? `${constraints}\n重点看${focus}` : constraints)
+}
+
+function requestedPlan(text: string): DraftPlanId | undefined {
+  return DRAFT_PLAN_IDS.find(id => text.includes(`（${id}）`) || text.includes(`(${id})`))
 }
 
 function latestMatch<T>(texts: readonly string[], options: readonly { pattern: RegExp; value: T }[]): T | undefined {
@@ -421,7 +428,7 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
     const match = line.match(DRAFT_TITLE)
     return (match?.[1] ?? match?.[2])?.trim()
   }).find(Boolean)
-  const explicitPlan = DRAFT_PLAN_IDS.find(id => text.includes(`（${id}）`) || text.includes(`(${id})`))
+  const explicitPlan = requestedPlan(text)
   const metric = intent.attritionMetric
   const zh = /[\p{Script=Han}]/u.test(intent.constraints)
   const attritionCharts = metric && [

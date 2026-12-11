@@ -12,7 +12,7 @@ import type { NativeProjectConversations, ProjectConversationStore } from './pro
 import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
 import { StoreError } from './projects'
 import { galleryDraftToolSchema } from './workbench-tool-schema'
-import { DRAFT_PLANS } from '../shared/draftPlans'
+import { DRAFT_PLANS, focusTravelDraftSlots } from '../shared/draftPlans'
 import { isRecord } from '../shared/schema'
 import type { Page } from '../shared/types'
 import { ADD_DRAFT_BLOCK, CARD_DRAFT_TITLE, draftCardRename, draftConstraintText, draftFallbackInput, evaluateDraftTurn, isDirectDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
@@ -342,7 +342,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const run = gallery.draftStatus(sessionId)
           const intent = gallery.draftTurnFor(sessionId)?.intent
           if (!inCanvas() && !signal.aborted && !gallery.turnScopeConflict(sessionId) && run?.requestId === turn && run.state === 'running' && run.retry
-            && (!intent?.semantic || run.error)) {
+            && (!intent?.semantic || run.error || intent.selectionPlan)) {
             await gallery.retryDraft(sessionId, turn, signal)
           }
         })
@@ -365,9 +365,16 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const canvas = gallery.canvasForTurn(agent.session.id)
             const template = gallery.creationTemplateFor(agent.session.id)
             const run = gallery.draftTurnFor(sessionId)
+            const suggested = DRAFT_PLANS.find(plan => plan.id === run?.intent.selectionPlan)
+            const reference = suggested && (suggested.id === 'travel' || suggested.id === 'travel-count'
+              ? focusTravelDraftSlots(suggested.slots, run?.intent.constraints ?? '', suggested.id === 'travel-count')
+              : suggested.slots)
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               阶段: '主页', 剩余追问轮次: run?.intent.remainingQuestions ?? 2, 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
+              ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
+                id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
+              })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
               ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时用 visual_workbench 在本轮提交方案。咨询、假设和暂缓只回复文字。多个卡片或统计口径都可能时用 ask_user_question，请用户点选。' }
                 : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
               ...(run?.target ? { 当前草稿: { ...run.target, 组件: drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages

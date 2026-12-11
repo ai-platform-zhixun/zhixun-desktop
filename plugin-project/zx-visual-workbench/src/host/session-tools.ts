@@ -8,7 +8,7 @@ import { DraftTargetChoiceError, executeVisualWorkbench, loadCatalog } from './s
 import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
 import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
-import { rankDraftComponentChoices } from '../shared/draftComponentGuidance'
+import { DRAFT_PURPOSES, rankDraftComponentChoices } from '../shared/draftComponentGuidance'
 import { draftConstraintText } from './gallery-draft-intent'
 
 const STRING = { type: 'string' } as const
@@ -127,10 +127,11 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
   }))
   ctx.tools.register(defineTool({
     name: 'visual_workbench_catalog',
-    description: 'Find registered workbench components. Set draft to rank components and variants by the display purpose, page role, and available grid space.',
-    parameters: { query: { ...STRING, description: 'Component name, variant, or ID. Example: 饼图 or chart.pie.' },
+    description: 'Find registered workbench components. Draft choices include use cases, limits, field roles, alternatives, and available-space requirements.',
+    parameters: { query: { ...STRING, description: 'A business question such as 出差都去哪儿, or a component name, variant, or ID.' },
       kind: { ...STRING, description: 'Optional component family, for example chart, ui, process, or widget.' },
       limit: { type: 'integer' }, draft: { type: 'boolean' },
+      purpose: { ...STRING, enum: DRAFT_PURPOSES, description: 'In draft mode, the purpose the component must answer. Use regional for spatial patterns, comparison for exact rankings, and composition for parts of one total.' },
       role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'] },
       availableColumns: { type: 'integer' }, availableRows: { type: 'integer' },
     },
@@ -143,7 +144,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       const limit = Math.max(1, Math.min(32, args.limit ?? 12))
       const candidates = (await loadCatalog()).filter(component => args.kind === undefined || args.kind === component.kind || args.kind === component.id)
       if (args.draft) {
-        const choices = rankDraftComponentChoices({ query, role: args.role, availableColumns: args.availableColumns,
+        const choices = rankDraftComponentChoices({ query, purpose: args.purpose, role: args.role, availableColumns: args.availableColumns,
           availableRows: args.availableRows }, candidates)
         // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
         return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))
