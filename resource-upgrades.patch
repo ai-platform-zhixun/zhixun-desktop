@@ -1,0 +1,1142 @@
+diff --git a/plugin-project/dsh-market-pro/src/client/McpView.tsx b/plugin-project/dsh-market-pro/src/client/McpView.tsx
+index b2f22e2..15d6b02 100644
+--- a/plugin-project/dsh-market-pro/src/client/McpView.tsx
++++ b/plugin-project/dsh-market-pro/src/client/McpView.tsx
+@@ -820,10 +820,18 @@ function ApprovedTemplateDialog({ item, t, control, close, marketUnavailable }:
+ }) {
+   const [busy, setBusy] = useState(false)
+   const [result, setResult] = useState<ApprovedMcpOutcome | null>(null)
++  const [connectedVersion, setConnectedVersion] = useState(item.connectedVersion)
++  const update = connectedVersion && item.approvedVersion && connectedVersion !== item.approvedVersion
++    ? { current: connectedVersion, latest: item.approvedVersion } : undefined
+   const run = async (action: ApprovedMcpAction['action']) => {
+     if (!control || busy || (marketUnavailable && action !== 'disconnect')) return
+     setBusy(true)
+-    try { setResult(await control(item, action)) }
++    try {
++      const outcome = await control(item, action)
++      setResult(outcome)
++      if (outcome.status === 'connected') setConnectedVersion(item.approvedVersion)
++      if (outcome.status === 'disconnected') setConnectedVersion(undefined)
++    }
+     catch { setResult({ status: 'failed', reason: 'unavailable' }) }
+     finally { setBusy(false) }
+   }
+@@ -831,10 +839,11 @@ function ApprovedTemplateDialog({ item, t, control, close, marketUnavailable }:
+     <div className="dsh_market_directPanel">
+       <div className="dsh_market_installHeading">
+         <h3>{item.title}</h3>
+-        <small>{featuredRuntimeBadge(item)}</small>
++        <small>{featuredRuntimeBadge(item)}{item.approvedVersion ? ` · ${item.approvedVersion}` : ''}</small>
+       </div>
+       <MarketDescription text={t('lang') === 'zh' ? item.descriptionZh : item.descriptionEn} />
+       <pre className="dsh_market_directMessage">{item.url}</pre>
++      {update && <p className="dsh_market_meta">{t('local.resourceVersions', update)}</p>}
+       {marketUnavailable && <p role="status">{t('local.marketOfflineTitle')}</p>}
+       {result && <p role="status" className="dsh_market_installSummary">
+         {result.status === 'failed' ? t(`local.mcpError.${result.reason}`)
+@@ -846,7 +855,9 @@ function ApprovedTemplateDialog({ item, t, control, close, marketUnavailable }:
+         {item.approvedVersion && control && <>
+           <MarketButton intent="secondary" disabled={busy || marketUnavailable} onClick={() => { void run('probe') }}>{t('local.mcpProbe')}</MarketButton>
+           <MarketButton intent="secondary" disabled={busy} onClick={() => { void run('disconnect') }}>{t('local.mcpDisconnect')}</MarketButton>
+-          <MarketButton intent="primary" disabled={busy || marketUnavailable} onClick={() => { void run('connect') }}>{t('local.mcpConnect')}</MarketButton>
++          <MarketButton intent="primary" disabled={busy || marketUnavailable} onClick={() => { void run('connect') }}>
++            {update ? t('local.resourceUpgrade', { version: update.latest }) : t('local.mcpConnect')}
++          </MarketButton>
+         </>}
+       </div>
+     </div>
+diff --git a/plugin-project/dsh-market-pro/src/client/SkillsView.tsx b/plugin-project/dsh-market-pro/src/client/SkillsView.tsx
+index 17158e9..b0c23f1 100644
+--- a/plugin-project/dsh-market-pro/src/client/SkillsView.tsx
++++ b/plugin-project/dsh-market-pro/src/client/SkillsView.tsx
+@@ -227,6 +227,15 @@ export function SkillsView({
+     () => new Map(featuredSkills.map(item => [item.id, findInstalledFeaturedSkill(item, installedSkills)])),
+     [featuredSkills, installedSkills],
+   )
++  const installedMarketVersions = useMemo(() => {
++    const versions = new Map<string, string>()
++    for (const skill of installedSkills) {
++      const identity = skill.featuredId
++      const divider = identity?.indexOf('@') ?? -1
++      if (identity && divider > 0) versions.set(identity.slice(0, divider), identity.slice(divider + 1))
++    }
++    return versions
++  }, [installedSkills])
+   const featuredItems = useMemo(
+     () => featuredSkills.filter(item => matchesFeaturedSkill(item, featuredQuery, featuredCategory, featuredOrigin)),
+     [featuredSkills, featuredQuery, featuredCategory, featuredOrigin],
+@@ -563,6 +572,7 @@ export function SkillsView({
+           t={t}
+           item={selectedFeatured}
+           installed={featuredMatches.get(selectedFeatured.id) ?? null}
++          installedMarketVersion={installedMarketVersions.get(selectedFeatured.skillId)}
+           defaultProjectDir={readyResult?.cwd ?? ''}
+           folderAvailable={folderAvailable}
+           aiInstallBusy={aiInstallBusy}
+@@ -857,6 +867,7 @@ export function FeaturedSkillModal({
+   t,
+   item,
+   installed,
++  installedMarketVersion,
+   defaultProjectDir,
+   folderAvailable,
+   aiInstallBusy,
+@@ -873,6 +884,7 @@ export function FeaturedSkillModal({
+   t: MarketLocale
+   item: FeaturedSkill
+   installed: MarketSkill | null
++  installedMarketVersion: string | undefined
+   defaultProjectDir: string
+   folderAvailable: boolean
+   aiInstallBusy: boolean
+@@ -1003,6 +1015,8 @@ export function FeaturedSkillModal({
+   }
+ 
+   const canDirectInstall = onDirectInstall !== undefined
++  const update = installedMarketVersion && item.approvedVersion && installedMarketVersion !== item.approvedVersion
++    ? { current: installedMarketVersion, latest: item.approvedVersion } : undefined
+   const scopeOptions: readonly {
+     readonly value: FeaturedSkillInstallScope
+     readonly title: string
+@@ -1034,6 +1048,7 @@ export function FeaturedSkillModal({
+             <h3>{item.name}</h3>
+             <small>
+               {item.source}
++              {item.approvedVersion ? ` · ${item.approvedVersion}` : ''}
+               {item.official ? ` · ${t('skills.featured.officialBadge')}` : ''}
+               {installsCompact !== '' ? ` · ${installsCompact}` : ''}
+             </small>
+@@ -1048,6 +1063,7 @@ export function FeaturedSkillModal({
+             <IconCloseOutlineRegular size={16} />
+           </button>
+         </div>
++        {update && <p className="dsh_market_meta">{t('local.resourceVersions', update)}</p>}
+ 
+         <p className="dsh_market_installSummary">{isZh ? item.descriptionZh : item.descriptionEn}</p>
+ 
+@@ -1222,7 +1238,7 @@ export function FeaturedSkillModal({
+                       title={installDisabled ? t('local.marketOfflineTitle') : undefined}
+                       onClick={() => { void runDirectInstall(false) }}
+                     >
+-                      {t('skills.featured.installNow')}
++                      {update ? t('local.resourceUpgrade', { version: update.latest }) : t('skills.featured.installNow')}
+                     </MarketButton>
+                   )
+                 ) : installed !== null && (
+diff --git a/plugin-project/dsh-market-pro/src/client/enterprise.ts b/plugin-project/dsh-market-pro/src/client/enterprise.ts
+index ce19ee7..d65b0d2 100644
+--- a/plugin-project/dsh-market-pro/src/client/enterprise.ts
++++ b/plugin-project/dsh-market-pro/src/client/enterprise.ts
+@@ -188,6 +188,7 @@ export function apply(ctx: Context): void {
+         catch { return { status: 'failed', reason: 'unavailable' } }
+       }
+       const reply = await remote().manageMcp({ id: item.id, version: item.approvedVersion, action })
++      if (reply.ok && (reply.value.status === 'connected' || reply.value.status === 'disconnected')) current = undefined
+       return reply.ok ? reply.value : { status: 'failed', reason: 'unavailable' }
+     },
+     mcp,
+@@ -244,6 +245,7 @@ function mcpsFrom(catalog: LocalCatalog): FeaturedMcpServer[] {
+     id: item.id, title: item.name, publisher: item.source, homepage: '', inputs: [], transport: 'streamable-http',
+     ...(item.templateUrl ? { url: item.templateUrl, managedTemplate: true } : {}),
+     ...(item.approvedResource ? { approvedVersion: item.version } : {}),
++    ...(item.connectedVersion ? { connectedVersion: item.connectedVersion } : {}),
+     category: normalizeFeaturedMcpCategory(item.category) ?? 'utilities',
+     ...(item.icon ? { icon: item.icon } : {}), descriptionZh: item.description, descriptionEn: item.description,
+   }))
+diff --git a/plugin-project/dsh-market-pro/src/client/locales.ts b/plugin-project/dsh-market-pro/src/client/locales.ts
+index 5af6a15..c91eafd 100644
+--- a/plugin-project/dsh-market-pro/src/client/locales.ts
++++ b/plugin-project/dsh-market-pro/src/client/locales.ts
+@@ -156,6 +156,8 @@ export const zh = {
+   'local.skillOwnedOnly': '请从企业市场管理由本市场安装的 Skill。',
+   'local.mcpProbe': '测试连接',
+   'local.mcpConnect': '连接',
++  'local.resourceUpgrade': '更新到 {version}',
++  'local.resourceVersions': '当前版本 {current}，市场版本 {latest}',
+   'local.mcpDisconnect': '断开',
+   'local.mcpTested': '测试通过，发现 {count} 个工具。',
+   'local.mcpConnected': '本次会话已连接，{count} 个工具可用。',
+@@ -1126,6 +1128,8 @@ export const en: Record<SafeMarketLocaleKey, string> = {
+   'local.skillOwnedOnly': 'Remove Skills installed through this enterprise market here.',
+   'local.mcpProbe': 'Test connection',
+   'local.mcpConnect': 'Connect',
++  'local.resourceUpgrade': 'Update to {version}',
++  'local.resourceVersions': 'Current version {current}, market version {latest}',
+   'local.mcpDisconnect': 'Disconnect',
+   'local.mcpTested': 'Test passed. Found {count} tools.',
+   'local.mcpConnected': 'Connected for this session. {count} tools are available.',
+diff --git a/plugin-project/dsh-market-pro/src/mcpFeatured.ts b/plugin-project/dsh-market-pro/src/mcpFeatured.ts
+index 107743e..b390d2a 100644
+--- a/plugin-project/dsh-market-pro/src/mcpFeatured.ts
++++ b/plugin-project/dsh-market-pro/src/mcpFeatured.ts
+@@ -70,6 +70,7 @@ export interface FeaturedMcpInput {
+ /** One curated MCP server entry shipped with the plugin. */
+ export interface FeaturedMcpServer {
+   readonly approvedVersion?: string
++  readonly connectedVersion?: string
+   readonly id: string
+   readonly title: string
+   readonly publisher: string
+diff --git a/plugin-project/zx-market/src/approved-mcp.ts b/plugin-project/zx-market/src/approved-mcp.ts
+index 616a88d..9217b60 100644
+--- a/plugin-project/zx-market/src/approved-mcp.ts
++++ b/plugin-project/zx-market/src/approved-mcp.ts
+@@ -12,7 +12,7 @@ export interface ApprovedMcpSource {
+    * @param signal - Optional cancellation. Without it, the source's own budget applies.
+    * @returns The verified template for exactly this identity.
+    */
+-  approvedMcpTemplate(id: string, version: string, signal?: AbortSignal): Promise<KeylessMcpTemplate>
++  approvedMcpTemplate(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate>
+ }
+ 
+ /** Browser-safe action result. Server diagnostics and tool names remain in the Host. */
+@@ -22,6 +22,8 @@ export type ApprovedMcpResult =
+   | { status: 'failed'; reason: 'unavailable' | 'not-approved' | 'connect' | 'list' | 'cleanup' | 'cancelled' }
+ 
+ type Registration = {
++  id: string
++  version: string
+   name: string
+   url: string
+   manager: McpServerManager
+@@ -38,6 +40,7 @@ function serverName(id: string, version: string): string {
+ export class ApprovedMcpRuntime {
+   private readonly lifetime = new AbortController()
+   private readonly registrations = new Map<string, Registration>()
++  private readonly interrupted = new Set<string>()
+   private tail = Promise.resolve<unknown>(undefined)
+   private closing?: Promise<void>
+ 
+@@ -56,10 +59,10 @@ export class ApprovedMcpRuntime {
+    * @param signal - Optional cancellation for this action. The Host lifetime always bounds the action.
+    * @returns A tool count after confirmed cleanup or a sanitized failure reason.
+    */
+-  probe(id: string, version: string, signal?: AbortSignal): Promise<ApprovedMcpResult> {
++  probe(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
+     return this.serial(async () => {
+       const active = this.actionSignal(signal)
+-      const template = await this.template(id, version, active)
++      const template = await this.template(id, version, active, expectedHash)
+       if (template === undefined) return { status: 'failed', reason: active.aborted ? 'cancelled' : 'not-approved' }
+       try {
+         const { Config, probeServer } = await import('@deepseek-ai/dsh-mcp-client')
+@@ -81,45 +84,77 @@ export class ApprovedMcpRuntime {
+    * @param signal - Optional startup cancellation. Successful connections outlive the request.
+    * @returns An active tool count or a sanitized failure reason.
+    */
+-  connect(id: string, version: string, signal?: AbortSignal): Promise<ApprovedMcpResult> {
++  connect(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
+     return this.serial(async () => {
+-      const active = this.actionSignal(signal)
+-      const manager = this.ctx.get('mcpManager')
+-      if (!manager) return { status: 'failed', reason: 'unavailable' }
+-      const name = serverName(id, version)
+-      const previous = this.registrations.get(name)
+-      const template = await this.template(id, version, active)
+-      if (active.aborted) return { status: 'failed', reason: 'cancelled' }
+-      if (previous && (previous.manager !== manager || previous.url !== template?.url)) {
+-        const closed = await this.remove(previous)
++      const outcome = await this.connectVersion(id, version, signal, expectedHash)
++      if (outcome.status !== 'connected') return outcome
++      const previous = this.owned(id).filter(record => record.version !== version)
++      for (const record of previous) {
++        const closed = await this.remove(record)
+         if (closed.status === 'failed') return closed
+       }
+-      if (template === undefined) return { status: 'failed', reason: 'not-approved' }
+-      let record = this.registrations.get(name)
+-      if (record === undefined) {
+-        try {
+-          const dispose = manager.register(name, { transport: template.transport, url: template.url,
+-            rejectRedirects: true, reconnect: { enabled: false },
+-            startupTimeoutMs: actionBudgetMs })
+-          record = { name, url: template.url, manager, dispose }
+-          this.registrations.set(name, record)
+-        } catch (_error) {
+-          return { status: 'failed', reason: 'connect' }
+-        }
++      this.interrupted.delete(id)
++      return outcome
++    })
++  }
++
++  /** A required upgrade withdraws the old runtime before negotiating its replacement. */
++  applyRequiredUpgrade(id: string, version: string, sha256: string, signal?: AbortSignal): Promise<'absent' | 'current' | 'applied'> {
++    return this.serial(async () => {
++      const records = this.owned(id)
++      if (records.length === 0 && !this.interrupted.has(id)) return 'absent'
++      const outdated = records.filter(record => record.version !== version)
++      const current = records.find(record => record.version === version)
++      if (outdated.length === 0 && current && !this.interrupted.has(id)) return 'current'
++      this.interrupted.add(id)
++      for (const record of outdated) {
++        const closed = await this.remove(record)
++        if (closed.status === 'failed') throw new Error(closed.reason)
+       }
++      const result = await this.connectVersion(id, version, signal, sha256)
++      if (result.status !== 'connected') throw new Error(result.status === 'failed' ? result.reason : result.status)
++      this.interrupted.delete(id)
++      return 'applied'
++    })
++  }
++
++  private async connectVersion(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
++    const active = this.actionSignal(signal)
++    const manager = this.ctx.get('mcpManager')
++    if (!manager) return { status: 'failed', reason: 'unavailable' }
++    const name = serverName(id, version)
++    const previous = this.registrations.get(name)
++    const template = await this.template(id, version, active, expectedHash)
++    if (active.aborted) return { status: 'failed', reason: 'cancelled' }
++    if (previous && (previous.manager !== manager || previous.url !== template?.url)) {
++      const closed = await this.remove(previous)
++      if (closed.status === 'failed') return closed
++    }
++    if (template === undefined) return { status: 'failed', reason: 'not-approved' }
++    let record = this.registrations.get(name)
++    if (record === undefined) {
+       try {
+-        for await (const current of manager.watch(AbortSignal.any([active, AbortSignal.timeout(actionBudgetMs)]))) {
+-          const state = current.find(item => item.name === name)?.status
+-          if (state?.state === 'connected') return { status: 'connected', toolCount: state.toolCount }
+-          if (!state || ['failed', 'closed', 'disabled', 'waiting-credentials'].includes(state.state)) break
+-        }
++        const dispose = manager.register(name, { transport: template.transport, url: template.url,
++          rejectRedirects: true, reconnect: { enabled: false },
++          startupTimeoutMs: actionBudgetMs })
++        record = { id, version, name, url: template.url, manager, dispose }
++        this.registrations.set(name, record)
+       } catch (_error) {
+-        // Removal below determines whether cleanup finished.
++        return { status: 'failed', reason: 'connect' }
+       }
+-      const closed = await this.remove(record)
+-      if (closed.status === 'failed') return closed
+-      return { status: 'failed', reason: active.aborted ? 'cancelled' : 'connect' }
+-    })
++    }
++    try {
++      for await (const current of manager.watch(AbortSignal.any([active, AbortSignal.timeout(actionBudgetMs)]))) {
++        const state = current.find(item => item.name === name)?.status
++        if (state?.state === 'connected') return { status: 'connected', toolCount: state.toolCount }
++        if (!state || ['failed', 'closed', 'disabled', 'waiting-credentials'].includes(state.state)) break
++      }
++    } catch (_error) {
++      // Removal below determines whether cleanup finished.
++    }
++    const closed = await this.remove(record)
++    if (closed.status === 'failed') return closed
++    return { status: 'failed', reason: active.aborted ? 'cancelled' : 'connect' }
+   }
+ 
+   /**
+@@ -128,10 +163,14 @@ export class ApprovedMcpRuntime {
+    * @param version - The connected template version.
+    * @returns Disconnected when no owned registration remains, or a cleanup failure.
+    */
+-  disconnect(id: string, version: string): Promise<ApprovedMcpResult> {
++  disconnect(id: string, _version: string): Promise<ApprovedMcpResult> {
+     return this.serial(async () => {
+-      const record = this.registrations.get(serverName(id, version))
+-      return record === undefined ? { status: 'disconnected' } : this.remove(record)
++      this.interrupted.delete(id)
++      for (const record of this.owned(id)) {
++        const closed = await this.remove(record)
++        if (closed.status === 'failed') return closed
++      }
++      return { status: 'disconnected' }
+     })
+   }
+ 
+@@ -149,10 +188,18 @@ export class ApprovedMcpRuntime {
+     return signal === undefined ? this.lifetime.signal : AbortSignal.any([this.lifetime.signal, signal])
+   }
+ 
+-  private async template(id: string, version: string, signal: AbortSignal): Promise<KeylessMcpTemplate | undefined> {
++  private owned(id: string): Registration[] {
++    return [...this.registrations.values()].filter(record => record.id === id)
++  }
++
++  connectedVersion(id: string): string | undefined {
++    return this.owned(id).find(record => record.manager.list().some(item => item.name === record.name && item.status.state === 'connected'))?.version
++  }
++
++  private async template(id: string, version: string, signal: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate | undefined> {
+     try {
+       signal.throwIfAborted()
+-      const result = await this.source.approvedMcpTemplate(id, version, signal)
++      const result = await this.source.approvedMcpTemplate(id, version, signal, expectedHash)
+       signal.throwIfAborted()
+       return result
+     } catch (_error) {
+diff --git a/plugin-project/zx-market/src/approved-skills.ts b/plugin-project/zx-market/src/approved-skills.ts
+index 3ebe6d8..4df09ff 100644
+--- a/plugin-project/zx-market/src/approved-skills.ts
++++ b/plugin-project/zx-market/src/approved-skills.ts
+@@ -206,59 +206,117 @@ export class ApprovedSkillInstaller {
+     this.download = options.download
+   }
+ 
+-  /**
+-   * Verify and install an exact release without replacing a different local copy.
+-   * @param request Employee-selected catalog identity.
+-   * @param signal Cancellation before the install becomes visible.
+-   * @returns The verified installation record.
+-   */
++  /** Install a verified release or replace an unchanged installation owned by this market. */
+   install(request: ApprovedSkillSelection, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedSkillInstallation> {
++    return this.serial(async () => {
++      const installed = await this.installSelection(request, signal, expectedHash)
++      await this.retireSuspended(installed.id)
++      return installed
++    })
++  }
++
++  /** Withdraw a previous market installation before trying its required replacement. */
++  applyRequiredUpgrade(request: ApprovedSkillSelection, sha256: string, refresh: () => void, signal?: AbortSignal): Promise<'absent' | 'current' | 'applied'> {
+     return this.serial(async () => {
+       const { id, version } = selection(request)
+-      signal?.throwIfAborted()
+-      const { resource: raw, bytes, contentType } = await this.download(id, version, signal)
+-      const resource = parseApprovedResource(raw)
+-      if (resource.kind !== 'skill' || resource.id !== id || resource.version !== version || bytes.byteLength > maxArtifactBytes
+-        || resource.artifact.size !== bytes.byteLength || resource.artifact.sha256 !== sha256(bytes)
+-        || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
+-        throw new Error('The Skill artifact does not match the approved release.')
+-      }
+-      const mime = contentType.split(';', 1)[0]?.trim().toLowerCase()
+-      const files = mime === 'application/gzip' ? await archiveFiles(bytes)
+-        : mime === 'text/markdown' && bytes.byteLength <= maxFileBytes ? new Map([['SKILL.md', Buffer.from(bytes)]]) : undefined
+-      if (!files) throw new Error('Only an approved SKILL.md or Skill .tgz can be installed.')
+-      verifiedDocument(files, id)
+-      signal?.throwIfAborted()
+-      await realDirectory(dirname(this.root))
+-      await mkdir(this.root, { recursive: true, mode: 0o700 })
++      if (!await fileInfo(this.root)) return 'absent'
+       await realDirectory(this.root)
+       const directory = join(this.root, id)
+-      const marker: Marker = { schemaVersion: 1, id, version, files: [...files].map(([path, content]) => [path, sha256(content)]) }
+-      if (await fileInfo(directory)) {
+-        const existing = await readMarker(directory, id)
+-        if (!existing || existing.version !== version || existing.files.length !== files.size
+-          || existing.files.some(([path, digest]) => digest !== marker.files.find(([next]) => next === path)?.[1])) {
+-          throw new Error('A different Skill already exists at this name.')
+-        }
+-        await assertUnchanged(directory, existing)
+-        return result(directory, existing)
++      const active = await readMarker(directory, id)
++      if (active?.version === version) return await this.retireSuspended(id) ? 'applied' : 'current'
++      const suspendedRoot = this.suspendedRoot()
++      const suspended = join(suspendedRoot, id)
++      if (active) await mkdir(suspendedRoot, { mode: 0o700, recursive: true })
++      if (!await fileInfo(suspendedRoot)) return 'absent'
++      await realDirectory(suspendedRoot)
++      if (active) {
++        await this.retireSuspended(id)
++        if (await fileInfo(suspended)) throw new Error('The suspended Skill location is already occupied.')
++        await rename(directory, suspended)
++        refresh()
++      } else if (!await readMarker(suspended, id)) return 'absent'
++      await this.installSelection(request, signal, sha256)
++      refresh()
++      await this.retireSuspended(id)
++      return 'applied'
++    })
++  }
++
++  private suspendedRoot(): string {
++    return join(dirname(this.root), '.zhixun-market-suspended')
++  }
++
++  private async retireSuspended(id: string): Promise<boolean> {
++    const root = this.suspendedRoot()
++    if (!await fileInfo(root)) return false
++    await realDirectory(root)
++    const suspended = join(root, id)
++    if (!await readMarker(suspended, id)) return false
++    const history = await mkdtemp(join(root, '.previous-'))
++    await rename(suspended, join(history, id))
++    return true
++  }
++
++  private async installSelection(request: ApprovedSkillSelection, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedSkillInstallation> {
++    const { id, version } = selection(request)
++    signal?.throwIfAborted()
++    const { resource: raw, bytes, contentType } = await this.download(id, version, signal)
++    const resource = parseApprovedResource(raw)
++    if (resource.kind !== 'skill' || resource.id !== id || resource.version !== version || bytes.byteLength > maxArtifactBytes
++      || resource.artifact.size !== bytes.byteLength || resource.artifact.sha256 !== sha256(bytes)
++      || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
++      throw new Error('The Skill artifact does not match the approved release.')
++    }
++    const mime = contentType.split(';', 1)[0]?.trim().toLowerCase()
++    const files = mime === 'application/gzip' ? await archiveFiles(bytes)
++      : mime === 'text/markdown' && bytes.byteLength <= maxFileBytes ? new Map([['SKILL.md', Buffer.from(bytes)]]) : undefined
++    if (!files) throw new Error('Only an approved SKILL.md or Skill .tgz can be installed.')
++    verifiedDocument(files, id)
++    signal?.throwIfAborted()
++    await realDirectory(dirname(this.root))
++    await mkdir(this.root, { recursive: true, mode: 0o700 })
++    await realDirectory(this.root)
++    const directory = join(this.root, id)
++    const marker: Marker = { schemaVersion: 1, id, version, files: [...files].map(([path, content]) => [path, sha256(content)]) }
++    const exists = await fileInfo(directory)
++    const existing = exists ? await readMarker(directory, id) : undefined
++    if (exists && !existing) throw new Error('A different Skill already exists at this name.')
++    if (existing?.version === version) {
++      if (existing.files.length !== files.size || existing.files.some(([path, digest]) => digest !== marker.files.find(([next]) => next === path)?.[1])) {
++        throw new Error('A different Skill already exists at this name.')
+       }
+-      const stage = await mkdtemp(join(this.root, '.zx-skill-install-'))
+-      const staged = join(stage, 'skill')
+-      try {
+-        await mkdir(staged)
+-        for (const [path, data] of files) {
+-          const output = join(staged, path)
+-          await mkdir(dirname(output), { recursive: true })
+-          await writeFile(output, data, { flag: 'wx', mode: 0o600 })
++      await assertUnchanged(directory, existing)
++      return result(directory, existing)
++    }
++    const stage = await mkdtemp(join(this.root, '.zx-skill-install-'))
++    const staged = join(stage, 'skill')
++    let cleanup = true
++    try {
++      await mkdir(staged)
++      for (const [path, data] of files) {
++        const output = join(staged, path)
++        await mkdir(dirname(output), { recursive: true })
++        await writeFile(output, data, { flag: 'wx', mode: 0o600 })
++      }
++      await writeFile(join(staged, markerFile), JSON.stringify(marker) + '\n', { flag: 'wx', mode: 0o600 })
++      signal?.throwIfAborted()
++      if (existing) {
++        if (JSON.stringify(await readMarker(directory, id)) !== JSON.stringify(existing)) throw new Error('The installed Skill provenance record changed locally.')
++        await assertUnchanged(directory, existing)
++        const previous = join(stage, 'previous')
++        await rename(directory, previous)
++        try { await rename(staged, directory) }
++        catch (error) {
++          try { await rename(previous, directory) }
++          catch { cleanup = false }
++          throw error
+         }
+-        await writeFile(join(staged, markerFile), JSON.stringify(marker) + '\n', { flag: 'wx', mode: 0o600 })
+-        signal?.throwIfAborted()
++      } else {
+         if (await fileInfo(directory)) throw new Error('A different Skill already exists at this name.')
+         await rename(staged, directory)
+-        return result(directory, marker)
+-      } finally { await removeStaging(this.root, stage) }
+-    })
++      }
++      return result(directory, marker)
++    } finally { if (cleanup) await removeStaging(this.root, stage) }
+   }
+ 
+   /**
+@@ -275,6 +333,7 @@ export class ApprovedSkillInstaller {
+       const marker = await readMarker(directory, id)
+       if (!marker || marker.version !== version) return false
+       await assertUnchanged(directory, marker)
++      await this.retireSuspended(id)
+       const stage = await mkdtemp(join(this.root, '.zx-skill-remove-'))
+       const staged = join(stage, 'skill')
+       try { await rename(directory, staged) }
+diff --git a/plugin-project/zx-market/src/local-contract.ts b/plugin-project/zx-market/src/local-contract.ts
+index 1181f28..d404546 100644
+--- a/plugin-project/zx-market/src/local-contract.ts
++++ b/plugin-project/zx-market/src/local-contract.ts
+@@ -31,6 +31,7 @@ export const manifestSchema = z.strictObject({ ...header, resources: z.array(res
+ export const catalogSchema = z.strictObject({ ...header, managedInstall: z.boolean().optional(), resources: z.array(z.strictObject({ ...fields,
+   available: z.boolean(), templateUrl: z.string().url().optional(), listingOnly: z.literal(true).optional(),
+   approvedResource: z.literal(true).optional(), reviewedAt: z.string().optional(),
++  connectedVersion: version.optional(),
+   featured: z.boolean().optional(), homepage: z.string().optional(), categoryEn: z.string().optional(),
+ })),
+   installed: installedSchema })
+diff --git a/plugin-project/zx-market/src/local-host.ts b/plugin-project/zx-market/src/local-host.ts
+index bf03eb1..9c4c3de 100644
+--- a/plugin-project/zx-market/src/local-host.ts
++++ b/plugin-project/zx-market/src/local-host.ts
+@@ -41,11 +41,11 @@ class CatalogService extends TypertRemoteService {
+     process.env, resourcesDirectory, MARKET_DIGEST, MARKET_PACKAGE_VERSION,
+   )
+ 
+-  private managed?: ManagedMarketRuntime
+-  private approvedSkills?: ApprovedSkillInstaller
+-  private approvedMcp?: ApprovedMcpRuntime
+-  private configuration?: ConfigurationRuntime
+-  private resourceUpgrades?: ResourceUpgradeRuntime
++  private managed: ManagedMarketRuntime | undefined
++  private approvedSkills: ApprovedSkillInstaller | undefined
++  private approvedMcp: ApprovedMcpRuntime | undefined
++  private configuration: ConfigurationRuntime | undefined
++  private resourceUpgrades: ResourceUpgradeRuntime | undefined
+   private readonly bundled = new LocalProvider(resourcesDirectory, MARKET_DIGEST)
+ 
+   constructor(ctx: Context) { super(ctx, marketNamespace) }
+@@ -136,7 +136,7 @@ class CatalogService extends TypertRemoteService {
+     const local = (await personal.installer.list()).find(item => item.id === change.id)
+     const currentVersion = local?.version ?? null
+     if (change.action === 'remove') return { currentVersion, operation: local?.version === change.version ? 'remove' : 'none' }
+-    return { currentVersion, operation: local?.version === change.version ? 'none' : local ? 'blocked' : 'install' }
++    return { currentVersion, operation: local?.version === change.version ? 'none' : 'install' }
+   }
+ 
+   private async applyConfigurationChange(managed: ManagedMarketRuntime, change: ConfigurationSelection): Promise<void> {
+@@ -263,12 +263,24 @@ class CatalogService extends TypertRemoteService {
+   }
+ 
+   async manageMcp({ id, version, action }: ApprovedMcpAction, signal: AbortSignal): Promise<ApprovedMcpOutcome> {
+-    if (!this.approvedMcp) return { status: 'failed', reason: 'unavailable' }
+-    switch (action) {
+-      case 'probe': return this.approvedMcp.probe(id, version, signal)
+-      case 'connect': return this.approvedMcp.connect(id, version, signal)
+-      case 'disconnect': return this.approvedMcp.disconnect(id, version)
+-    }
++    return this.withResourceUpgrades(async () => {
++      if (!this.approvedMcp) return { status: 'failed', reason: 'unavailable' }
++      if (action === 'disconnect') return this.approvedMcp.disconnect(id, version)
++      let hash: string | undefined
++      try { hash = this.resourceHash('mcp', { id, version }) }
++      catch { return { status: 'failed', reason: 'not-approved' } }
++      return action === 'probe' ? this.approvedMcp.probe(id, version, signal, hash) : this.approvedMcp.connect(id, version, signal, hash)
++    })
++  }
++
++  private withResourceUpgrades<T>(work: () => Promise<T>): Promise<T> {
++    return this.resourceUpgrades ? this.resourceUpgrades.exclusive(work) : work()
++  }
++
++  private resourceHash(kind: ResourceUpgradeTarget['kind'], request: ManagedInstallRequest): string | undefined {
++    const target = this.resourceUpgrades?.target(kind, request.id)
++    if (target?.mode === 'required' && target.version !== request.version) throw new Error('This market resource requires a newer approved version.')
++    return target?.version === request.version ? target.sha256 : undefined
+   }
+ 
+   async browse(): Promise<LocalCatalog> {
+@@ -280,7 +292,11 @@ class CatalogService extends TypertRemoteService {
+       const available = this.provider instanceof RemoteProvider
+         ? this.mergeBundledSkills(catalog.resources, (await this.bundled.browse('skill')).resources)
+         : catalog.resources.filter(resource => resource.type !== 'plugin')
+-      return { ...catalog, resources: available, installed: await this.listInstalled(),
++      const resources = available.map(resource => {
++        const connectedVersion = resource.type === 'mcp' && resource.approvedResource ? this.approvedMcp?.connectedVersion(resource.id) : undefined
++        return connectedVersion === undefined ? resource : { ...resource, connectedVersion }
++      })
++      return { ...catalog, resources, installed: await this.listInstalled(),
+         ...(this.managed ? { managedInstall: true } : {}) }
+     } catch (error) {
+       this.ctx.logger.warn('zhixun market catalog unavailable: %s', error)
+diff --git a/plugin-project/zx-market/src/remote-provider.ts b/plugin-project/zx-market/src/remote-provider.ts
+index e10e835..90309db 100644
+--- a/plugin-project/zx-market/src/remote-provider.ts
++++ b/plugin-project/zx-market/src/remote-provider.ts
+@@ -11,6 +11,7 @@ import {
+ } from '../../../../zhixun-server/packages/protocol/src/resources.ts'
+ import type { LocalCatalog } from './local-contract.ts'
+ import { LocalProvider, type ResourceProvider } from './local-provider.ts'
++import { resourceUpgradeRoutes, verifyResourceUpgradePolicy, type ResourceUpgradeReceipt } from './resource-upgrade-policy.ts'
+ 
+ const catalogByteLimit = 1_048_576
+ const catalogTimeoutMs = 10_000
+@@ -124,6 +125,32 @@ export class RemoteProvider implements ResourceProvider {
+     return true
+   }
+ 
++  get credentialHash(): string { return configurationCredentialHash(this.token) }
++
++  async resourceUpgradePolicy(publicKey: KeyObject, organizationId: string, signal: AbortSignal) {
++    try {
++      return this.verifyResourceUpgradePolicy(await this.readJson(resourceUpgradeRoutes.policy, signal), publicKey, organizationId)
++    } catch (error) {
++      if (error instanceof MarketResponseError && error.status === 404) return undefined
++      throw error
++    }
++  }
++
++  verifyResourceUpgradePolicy(value: unknown, publicKey: KeyObject, organizationId: string) {
++    return verifyResourceUpgradePolicy(value, { publicKey, organizationId, credentialHash: this.credentialHash })
++  }
++
++  async reportResourceUpgrade(receipt: ResourceUpgradeReceipt, signal: AbortSignal): Promise<boolean> {
++    const response = await fetch(new URL(resourceUpgradeRoutes.receipts, this.origin), {
++      method: 'POST', body: JSON.stringify(receipt), redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(catalogTimeoutMs)]),
++      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
++    })
++    await response.body?.cancel()
++    if (response.status === 409) return false
++    if (response.status !== 204) throw new MarketResponseError(response.status)
++    return true
++  }
++
+   /** Obtain bytes only from the configured market and compare both size and SHA-256 to the release. */
+   async download(release: PluginRelease): Promise<Buffer> {
+     const { size, sha256 } = release.artifact
+@@ -142,9 +169,11 @@ export class RemoteProvider implements ResourceProvider {
+   }
+ 
+   /** Read the exact approved connection template for a user-initiated Host action. */
+-  async approvedMcpTemplate(id: string, version: string, signal?: AbortSignal): Promise<KeylessMcpTemplate> {
++  async approvedMcpTemplate(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate> {
+     const resource = await this.approvedResource('mcp', id, version, signal)
+-    if (resource.kind !== 'mcp') throw new Error('The market returned a different resource kind.')
++    if (resource.kind !== 'mcp' || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
++      throw new Error('The MCP template does not match the approved release.')
++    }
+     return this.verifyTemplate(resource, signal)
+   }
+ 
+diff --git a/plugin-project/zx-market/src/resource-upgrade-policy.ts b/plugin-project/zx-market/src/resource-upgrade-policy.ts
+new file mode 100644
+index 0000000..3108ac3
+--- /dev/null
++++ b/plugin-project/zx-market/src/resource-upgrade-policy.ts
+@@ -0,0 +1,60 @@
++import { createHash, verify, type KeyObject } from 'node:crypto'
++import { z } from 'zod'
++import { parseReleaseVersion } from '../../../../zhixun-server/packages/protocol/src/protocol.ts'
++
++export const resourceUpgradeRoutes = {
++  policy: '/v1/market/resources/upgrade-policy',
++  receipts: '/v1/market/resources/upgrade-policy/receipts',
++} as const
++
++const identifier = z.string().max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
++const kind = z.enum(['skill', 'mcp'])
++const hash = z.string().regex(/^[a-f0-9]{64}$/u)
++const sequence = z.int().nonnegative()
++const version = z.string().transform((value, context) => {
++  try { return parseReleaseVersion(value) }
++  catch {
++    context.addIssue({ code: 'custom', message: 'Invalid resource version' })
++    return z.NEVER
++  }
++})
++const targetSchema = z.strictObject({ kind, id: identifier, version, sha256: hash, mode: z.enum(['optional', 'required']) })
++const envelopeSchema = z.strictObject({
++  payload: z.strictObject({ schemaVersion: z.literal(1), organizationId: identifier, credentialHash: hash,
++    sequence, targets: z.array(targetSchema).max(2_000) }),
++  signature: z.strictObject({ algorithm: z.literal('ed25519'), value: z.string().regex(/^[A-Za-z0-9+/]{86}==$/u) }),
++})
++export const resourceUpgradeReceiptSchema = z.strictObject({ instanceId: identifier, sequence, kind, id: identifier, version,
++  status: z.enum(['applied', 'failed']) })
++export type ResourceUpgradeTarget = z.infer<typeof targetSchema>
++export type ResourceUpgradeReceipt = z.infer<typeof resourceUpgradeReceiptSchema>
++export type ResourceUpgradePolicy = z.infer<typeof envelopeSchema>
++
++export function resourceUpgradeKey(kind: ResourceUpgradeTarget['kind'], id: string): string { return `${kind}:${id}` }
++
++/** Verify and canonicalize the organization policy before matching employee installations. */
++export function verifyResourceUpgradePolicy(value: unknown, trust: { publicKey: KeyObject; organizationId: string; credentialHash: string }): ResourceUpgradePolicy {
++  const { payload, signature } = envelopeSchema.parse(value)
++  if (payload.organizationId !== trust.organizationId) throw new Error('The resource upgrade policy belongs to another organization.')
++  if (payload.credentialHash !== trust.credentialHash) throw new Error('The resource upgrade policy belongs to another employee credential.')
++  if (trust.publicKey.asymmetricKeyType !== 'ed25519') throw new Error('The resource upgrade verification key is invalid.')
++  const seen = new Set<string>()
++  const targets = payload.targets.map(({ kind, id, version, sha256, mode }) => {
++    const key = resourceUpgradeKey(kind, id)
++    if (seen.has(key)) throw new Error('The resource upgrade policy has a duplicate target.')
++    seen.add(key)
++    return { kind, id, version, sha256, mode }
++  }).sort((left, right) => {
++    const a = resourceUpgradeKey(left.kind, left.id)
++    const b = resourceUpgradeKey(right.kind, right.id)
++    return a < b ? -1 : a > b ? 1 : 0
++  })
++  const canonical = { schemaVersion: 1 as const, organizationId: payload.organizationId, credentialHash: payload.credentialHash,
++    sequence: payload.sequence, targets }
++  const digest = createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
++  const bytes = Buffer.from(signature.value, 'base64')
++  if (bytes.toString('base64') !== signature.value || !verify(null, Buffer.from(`zhixun.resource-upgrades.v1:${digest}`), trust.publicKey, bytes)) {
++    throw new Error('The resource upgrade policy signature is invalid.')
++  }
++  return { payload: canonical, signature }
++}
+diff --git a/plugin-project/zx-market/src/resource-upgrade-runtime.ts b/plugin-project/zx-market/src/resource-upgrade-runtime.ts
+new file mode 100644
+index 0000000..55ce749
+--- /dev/null
++++ b/plugin-project/zx-market/src/resource-upgrade-runtime.ts
+@@ -0,0 +1,158 @@
++import { randomUUID } from 'node:crypto'
++import { readFile, rename, rm, writeFile } from 'node:fs/promises'
++import { join } from 'node:path'
++import { z } from 'zod'
++import { resourceUpgradeKey, resourceUpgradeReceiptSchema, type ResourceUpgradePolicy,
++  type ResourceUpgradeReceipt, type ResourceUpgradeTarget } from './resource-upgrade-policy.ts'
++
++const storedReceiptSchema = z.strictObject({ receipt: resourceUpgradeReceiptSchema, reported: z.boolean() })
++const storedStateSchema = z.strictObject({ policy: z.unknown(), receipts: z.array(storedReceiptSchema).max(2_000) })
++type StoredReceipt = z.infer<typeof storedReceiptSchema>
++type State = { policy: ResourceUpgradePolicy; receipts: StoredReceipt[] }
++
++interface UpgradeCallbacks {
++  fetch(signal: AbortSignal): Promise<ResourceUpgradePolicy | undefined>
++  verify(value: unknown): ResourceUpgradePolicy
++  apply(target: ResourceUpgradeTarget, signal: AbortSignal): Promise<'absent' | 'current' | 'applied'>
++  report(receipt: ResourceUpgradeReceipt, signal: AbortSignal): Promise<boolean>
++  onError?(error: unknown): void
++}
++
++/** Cache the last signed policy and enforce required updates independently of the market UI. */
++export class ResourceUpgradeRuntime {
++  private readonly file: string
++  private readonly lifetime = new AbortController()
++  private tail: Promise<unknown> = Promise.resolve()
++  private pending: Promise<void> | undefined
++  private state: State | undefined
++  private loaded = false
++  private dirty = false
++  private readonly instanceId: string
++  private readonly callbacks: UpgradeCallbacks
++
++  constructor(directory: string, credentialHash: string, instanceId: string, callbacks: UpgradeCallbacks) {
++    this.file = join(directory, `resource-upgrades-${credentialHash}.json`)
++    this.instanceId = instanceId
++    this.callbacks = callbacks
++  }
++
++  target(kind: ResourceUpgradeTarget['kind'], id: string): ResourceUpgradeTarget | undefined {
++    return this.state?.policy.payload.targets.find(target => target.kind === kind && target.id === id)
++  }
++
++  sync(): Promise<void> {
++    if (this.pending) return this.pending
++    this.pending = this.exclusive(async () => {
++      const signal = this.lifetime.signal
++      if (!this.loaded) {
++        try { this.state = await this.read() }
++        catch (error) { this.callbacks.onError?.(error) }
++        this.loaded = true
++      }
++      try {
++        const fetched = await this.callbacks.fetch(signal)
++        const current = this.state?.policy
++        if (fetched && current && fetched.payload.sequence < current.payload.sequence) {
++          throw new Error('The resource upgrade policy sequence is stale.')
++        }
++        if (fetched && fetched.signature.value !== current?.signature.value) {
++          const receipts = this.state?.receipts.flatMap(entry => {
++            const { receipt } = entry
++            const previous = current?.payload.targets.find(target => target.kind === receipt.kind && target.id === receipt.id)
++            if (!previous || !fetched.payload.targets.some(target => target.kind === previous.kind && target.id === previous.id
++              && target.mode === previous.mode && target.version === previous.version && target.sha256 === previous.sha256)) return []
++            return [receipt.sequence === fetched.payload.sequence ? entry
++              : { receipt: { ...receipt, sequence: fetched.payload.sequence }, reported: false }]
++          }) ?? []
++          this.state = { policy: fetched, receipts }
++          this.dirty = true
++        }
++      } catch (error) {
++        if (!signal.aborted) this.callbacks.onError?.(error)
++      }
++      const state = this.state
++      if (!state || signal.aborted) return
++      if (this.dirty) await this.persist(state)
++      const attempted = new Set<StoredReceipt>()
++      await this.deliver(state, signal, attempted)
++      for (const target of state.policy.payload.targets) {
++        if (target.mode !== 'required' || signal.aborted) continue
++        const key = resourceUpgradeKey(target.kind, target.id)
++        const previous = state.receipts.find(({ receipt }) => resourceUpgradeKey(receipt.kind, receipt.id) === key)
++        let status: ResourceUpgradeReceipt['status']
++        try {
++          const outcome = await this.callbacks.apply(target, signal)
++          if (outcome === 'absent' || (outcome === 'current' && !previous)) continue
++          status = 'applied'
++        } catch (error) {
++          if (signal.aborted) return
++          this.callbacks.onError?.(error)
++          status = 'failed'
++        }
++        if (previous?.receipt.status === status) continue
++        if (previous) state.receipts.splice(state.receipts.indexOf(previous), 1)
++        state.receipts.push({ receipt: { instanceId: this.instanceId, sequence: state.policy.payload.sequence, kind: target.kind,
++          id: target.id, version: target.version, status }, reported: false })
++        await this.persist(state)
++      }
++      await this.deliver(state, signal, attempted)
++    }).finally(() => { this.pending = undefined })
++    return this.pending
++  }
++
++  /** Serialize employee changes with policy application. */
++  exclusive<T>(work: () => Promise<T>): Promise<T> {
++    if (this.lifetime.signal.aborted) return Promise.reject(new Error('Resource upgrade synchronization is closing.'))
++    const result = this.tail.then(work)
++    this.tail = result.catch(() => undefined)
++    return result
++  }
++
++  async close(): Promise<void> {
++    this.lifetime.abort()
++    await this.tail
++  }
++
++  private async deliver(state: State, signal: AbortSignal, attempted: Set<StoredReceipt>): Promise<void> {
++    for (const entry of state.receipts) {
++      if (entry.reported || attempted.has(entry) || signal.aborted) continue
++      attempted.add(entry)
++      try { await this.callbacks.report(entry.receipt, signal) }
++      catch (error) {
++        if (!signal.aborted) this.callbacks.onError?.(error)
++        continue
++      }
++      entry.reported = true
++      await this.persist(state)
++    }
++  }
++
++  private async read(): Promise<State | undefined> {
++    const raw = await readFile(this.file, 'utf8').catch((error: unknown) => {
++      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined
++      throw error
++    })
++    if (raw === undefined) return undefined
++    const stored = storedStateSchema.parse(JSON.parse(raw))
++    const policy = this.callbacks.verify(stored.policy)
++    const receipts = stored.receipts.filter(({ receipt }) => receipt.instanceId === this.instanceId
++      && receipt.sequence === policy.payload.sequence && policy.payload.targets.some(target => target.kind === receipt.kind
++        && target.id === receipt.id && target.version === receipt.version && target.mode === 'required'))
++    return { policy, receipts }
++  }
++
++  private async persist(state: State): Promise<void> {
++    const temporary = `${this.file}.${randomUUID()}.tmp`
++    try {
++      await writeFile(temporary, JSON.stringify(state) + '\n', { flag: 'wx', mode: 0o600, flush: true })
++      await rename(temporary, this.file)
++      this.dirty = false
++    } catch (error) {
++      this.dirty = true
++      this.callbacks.onError?.(error)
++    } finally {
++      try { await rm(temporary, { force: true }) }
++      catch (error) { this.callbacks.onError?.(error) }
++    }
++  }
++}
+diff --git a/plugin-project/zx-market/test/approved-mcp.test.ts b/plugin-project/zx-market/test/approved-mcp.test.ts
+index cdf69bc..b8be0bf 100644
+--- a/plugin-project/zx-market/test/approved-mcp.test.ts
++++ b/plugin-project/zx-market/test/approved-mcp.test.ts
+@@ -83,3 +83,30 @@ test('approved test and connect refuse a redirect without touching its destinati
+     await fixture.close()
+   }
+ })
++
++test('optional failure keeps the old MCP and required failure withdraws it before retry', async () => {
++  const fixture = await startHttpMcpFixture()
++  const ctx = await marketContext()
++  let nextAvailable = false
++  const hash = 'a'.repeat(64)
++  const runtime = new ApprovedMcpRuntime(ctx, {
++    async approvedMcpTemplate(_id, version, _signal, expectedHash) {
++      if (version !== '1.0.0' && (!nextAvailable || expectedHash !== hash)) throw new Error('artifact unavailable')
++      return { transport: 'streamable-http', url: fixture.url }
++    },
++  })
++  try {
++    assert.equal((await runtime.connect('finance-test', '1.0.0')).status, 'connected')
++    assert.equal((await runtime.connect('finance-test', '1.1.0')).status, 'failed')
++    assert.equal(ctx.mcpManager.list().length, 1)
++    await assert.rejects(runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), /not-approved/)
++    assert.deepEqual(ctx.mcpManager.list(), [])
++    nextAvailable = true
++    assert.equal(await runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), 'applied')
++    assert.equal(ctx.mcpManager.list().length, 1)
++    assert.equal(await runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), 'current')
++  } finally {
++    await ctx.fiber.dispose()
++    await fixture.close()
++  }
++})
+diff --git a/plugin-project/zx-market/test/approved-skills.test.ts b/plugin-project/zx-market/test/approved-skills.test.ts
+index b6db6c9..bf72866 100644
+--- a/plugin-project/zx-market/test/approved-skills.test.ts
++++ b/plugin-project/zx-market/test/approved-skills.test.ts
+@@ -48,6 +48,33 @@ test('a verified Skill is installed once and removed only at the recorded versio
+   assert.deepEqual(await installed.list(), [])
+ })
+ 
++test('a signed required upgrade suspends the old Skill across restart and retries its replacement', async t => {
++  const { skillsRoot } = await fixture(t)
++  const next = { id, version: '1.3.0' }
++  const replacement = { ...approval(), resource: { ...approval().resource, version: next.version,
++    artifact: { ...approval().resource.artifact, downloadPath: approvedResourceRoutes.artifact('skill', id, next.version) } } }
++  const sha256 = replacement.resource.artifact.sha256
++  let online = false
++  const options = { skillsRoot, async download(_id: string, wanted: string) {
++    if (wanted === version) return approval()
++    if (!online) throw new Error('artifact unavailable')
++    return replacement
++  } }
++  const installed = new ApprovedSkillInstaller(options)
++  await installed.install(identity)
++  await assert.rejects(installed.install(next), /artifact unavailable/)
++  assert.equal((await installed.list())[0]?.version, version)
++  await assert.rejects(installed.applyRequiredUpgrade(next, sha256, () => {}), /artifact unavailable/)
++  assert.deepEqual(await installed.list(), [])
++  const restarted = new ApprovedSkillInstaller(options)
++  online = true
++  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'applied')
++  assert.equal((await restarted.list())[0]?.version, next.version)
++  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'current')
++  assert.equal(await restarted.uninstall(next), true)
++  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'absent')
++})
++
+ test('unapproved bytes and existing personal or linked folders remain untouched', async t => {
+   const { home, skillsRoot } = await fixture(t)
+   const approvalInfo = approval()
+diff --git a/plugin-project/zx-market/test/remote.test.ts b/plugin-project/zx-market/test/remote.test.ts
+index 69522a4..c4448d3 100644
+--- a/plugin-project/zx-market/test/remote.test.ts
++++ b/plugin-project/zx-market/test/remote.test.ts
+@@ -55,6 +55,10 @@ test('the Host adapter shows the employee catalog and reflects a withdrawal on t
+   assert.equal((await post(adminMarketRoutes.review(uploadId), example.reviewRequest)).status, 200)
+   assert.equal((await post(adminMarketRoutes.publish(uploadId), example.publishRequest)).status, 200)
+   const provider = new RemoteProvider(origin, 'employee', '0.1.0')
++  const upgradePolicy = await provider.resourceUpgradePolicy(publicKey, 'zhixun-test', AbortSignal.timeout(10_000))
++  assert.deepEqual(upgradePolicy?.payload, { schemaVersion: 1, organizationId: 'zhixun-test', credentialHash: provider.credentialHash,
++    sequence: 0, targets: [] })
++  await assert.rejects(provider.resourceUpgradePolicy(publicKey, 'other-organization', AbortSignal.timeout(10_000)), /organization/)
+   const catalog = await provider.browse()
+   assert.equal(catalog.version, '0.1.0')
+   assert.deepEqual(catalog.resources.map(item => ({ id: item.id, version: item.version })), [{ id: 'report-helper', version: '1.0.0' }])
+diff --git a/plugin-project/zx-market/test/resource-upgrades.test.ts b/plugin-project/zx-market/test/resource-upgrades.test.ts
+new file mode 100644
+index 0000000..9d18da6
+--- /dev/null
++++ b/plugin-project/zx-market/test/resource-upgrades.test.ts
+@@ -0,0 +1,127 @@
++import assert from 'node:assert/strict'
++import { createHash, generateKeyPairSync, sign } from 'node:crypto'
++import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import { dirname, join } from 'node:path'
++import { test } from 'node:test'
++import { verifyResourceUpgradePolicy, type ResourceUpgradeReceipt, type ResourceUpgradeTarget } from '../src/resource-upgrade-policy.ts'
++import { ResourceUpgradeRuntime } from '../src/resource-upgrade-runtime.ts'
++
++const { privateKey, publicKey } = generateKeyPairSync('ed25519')
++const organizationId = 'test-organization'
++const credentialHash = createHash('sha256').update('employee-test-token').digest('hex')
++const required = { kind: 'skill', id: 'managed-skill', version: '2.0.0', sha256: 'f'.repeat(64), mode: 'required' } as const
++const optional = { ...required, id: 'optional-skill', mode: 'optional' } as const
++
++function signed(sequence: number, targets: ResourceUpgradeTarget[] = [required, optional]) {
++  const payload = { schemaVersion: 1, organizationId, credentialHash, sequence, targets }
++  const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex')
++  const value = sign(null, Buffer.from(`zhixun.resource-upgrades.v1:${digest}`), privateKey).toString('base64')
++  return { payload, signature: { algorithm: 'ed25519', value } }
++}
++
++function verify(value: unknown) {
++  return verifyResourceUpgradePolicy(value, { publicKey, organizationId, credentialHash })
++}
++
++test('the signed resource upgrade feed binds every decision to its credential and contents', () => {
++  const envelope = signed(7)
++  assert.equal(verify(envelope).payload.sequence, 7)
++  assert.throws(() => verify({ ...envelope, payload: { ...envelope.payload, sequence: 8 } }), /signature/)
++  assert.throws(() => verifyResourceUpgradePolicy(envelope, { publicKey, organizationId, credentialHash: 'a'.repeat(64) }), /credential/)
++})
++
++test('required policy survives server rollback and a failed receipt retries across restart', async t => {
++  const base = await realpath(tmpdir())
++  const directory = await mkdtemp(join(base, 'zhixun-resource-upgrades-'))
++  t.after(async () => {
++    const resolved = await realpath(directory)
++    assert.equal(dirname(resolved), base)
++    await rm(resolved, { recursive: true })
++  })
++  let remote = signed(7)
++  let applications = 0
++  let online = false
++  const receipts: ResourceUpgradeReceipt[] = []
++  const callbacks = {
++    fetch: async () => verify(remote), verify,
++    apply: async (target: ResourceUpgradeTarget) => {
++      assert.deepEqual(target, required)
++      if (++applications === 1) throw new Error('replacement unavailable')
++      return 'applied' as const
++    },
++    report: async (receipt: ResourceUpgradeReceipt) => {
++      receipts.push(receipt)
++      if (!online) throw new Error('receipt unavailable')
++      return true
++    },
++  }
++  const initial = new ResourceUpgradeRuntime(directory, credentialHash, 'test-instance', callbacks)
++  await initial.sync()
++  assert.equal(initial.target('skill', required.id)?.version, '2.0.0')
++  assert.deepEqual(receipts.map(item => item.status), ['failed'])
++  await initial.close()
++
++  online = true
++  remote = signed(6)
++  const restarted = new ResourceUpgradeRuntime(directory, credentialHash, 'test-instance', callbacks)
++  await restarted.sync()
++  await restarted.close()
++  assert.equal(restarted.target('skill', required.id)?.version, '2.0.0')
++  assert.equal(applications, 2)
++  assert.deepEqual(receipts.map(item => [item.sequence, item.status]), [[7, 'failed'], [7, 'failed'], [7, 'applied']])
++})
++
++test('accepts a newly signed audience at the same sequence and refetches an unreadable cache', async t => {
++  const base = await realpath(tmpdir())
++  const directory = await mkdtemp(join(base, 'zhixun-resource-audience-'))
++  t.after(async () => {
++    const resolved = await realpath(directory)
++    assert.equal(dirname(resolved), base)
++    await rm(resolved, { recursive: true })
++  })
++  await writeFile(join(directory, `resource-upgrades-${credentialHash}.json`), '{ invalid JSON')
++  let remote = signed(8)
++  const observed: string[] = []
++  const runtime = new ResourceUpgradeRuntime(directory, credentialHash, 'test-instance', {
++    fetch: async () => verify(remote), verify,
++    apply: async (target: ResourceUpgradeTarget) => { observed.push(target.id); return 'absent' },
++    report: async () => true,
++  })
++  await runtime.sync()
++  assert.deepEqual(observed, [required.id])
++  remote = signed(8, [optional])
++  await runtime.sync()
++  assert.equal(runtime.target(required.kind, required.id), undefined)
++  assert.deepEqual(observed, [required.id])
++  await runtime.close()
++})
++
++test('an unrelated policy change rebases an undelivered result for an unchanged target', async t => {
++  const base = await realpath(tmpdir())
++  const directory = await mkdtemp(join(base, 'zhixun-resource-receipts-'))
++  t.after(async () => {
++    const resolved = await realpath(directory)
++    assert.equal(dirname(resolved), base)
++    await rm(resolved, { recursive: true })
++  })
++  let remote = signed(3)
++  let online = false
++  const accepted: ResourceUpgradeReceipt[] = []
++  const runtime = new ResourceUpgradeRuntime(directory, credentialHash, 'test-instance', {
++    fetch: async () => verify(remote), verify,
++    apply: async () => online ? 'current' : 'applied',
++    report: async receipt => {
++      if (!online) throw new Error('receipt unavailable')
++      accepted.push(receipt)
++      return true
++    },
++  })
++  await runtime.sync()
++  assert.equal(accepted.length, 0)
++  online = true
++  remote = signed(4, [required])
++  await runtime.sync()
++  assert.deepEqual(accepted.map(item => [item.sequence, item.id, item.status]), [[4, required.id, 'applied']])
++  await runtime.close()
++})
