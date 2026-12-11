@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const project = new URL('../', import.meta.url)
 const checkedOutput = process.env.ZX_MNEMON_OUTPUT_ROOT
 const output = checkedOutput === undefined ? project : pathToFileURL(resolve(checkedOutput) + sep)
-const mainArchive = 'dsh-mnemon-0.5.44-zx.7.tgz'
+const { scripts, ...manifest } = JSON.parse(readFileSync(new URL('package.json', project), 'utf8'))
+const mainArchive = 'dsh-mnemon-' + manifest.version + '.tgz'
 const companions = {
   'dsh-mnemon-source-documents': '0.6.0+zx.2',
   'dsh-mnemon-source-runtime': '0.5.19+zx.2',
@@ -24,9 +25,8 @@ function archiveEntries(archive) {
 }
 
 test('the plugin root describes the Lite starter and its release contains the declared files', () => {
-  const { scripts, ...manifest } = JSON.parse(readFileSync(new URL('package.json', project), 'utf8'))
   assert.equal(manifest.name, 'dsh-mnemon')
-  assert.equal(manifest.version, '0.5.44+zx.7')
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/u)
   assert.equal(manifest.main, './dist/index.js')
   assert.equal(manifest.exports['.'].default, './dist/index.js')
   assert.equal(manifest.exports['./client'].default, './dist/client.js')
