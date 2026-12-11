@@ -241,3 +241,16 @@ test('dense draft cards gain room and move to another row without changing their
   assert.equal(cards[1].w, 12)
   assert.equal(cards[1].y, cards[0].h)
 })
+
+test('draft row fill respects the limits of compact components', () => {
+  const icon = { id: 'icon', componentId: 'ui.icon', props: {}, title: '状态' }
+  const metric = { id: 'metric', componentId: 'ui.metric-card', props: {}, title: '处理量' }
+  const table = { id: 'table', componentId: 'ui.pivot-table', props: {}, title: '核对明细' }
+  const [compact, kpi, dense] = layoutDraftBlocks([icon, metric, table], [{ columns: 12, rows: 24 }], 'grid')
+  assert.deepEqual([compact.x, compact.y, compact.w, compact.h], [0, 0, 3, 4])
+  assert.equal(kpi.y, compact.y)
+  assert.ok(kpi.w <= 6)
+  assert.equal(dense.w, 12)
+  assert.ok(dense.y >= Math.max(kpi.h, compact.h))
+  assert.equal(layoutDraftBlocks([icon], [], 'rows')[0].w, 3)
+})

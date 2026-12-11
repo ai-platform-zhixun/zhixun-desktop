@@ -1,5 +1,7 @@
 import type { LocalText } from './schema.ts'
 
+export const COMPONENT_GRID = { columns: 12, rows: 24, columnStep: 90, rowStep: 35, gap: 8 } as const
+
 export type DraftPurpose = 'overview' | 'comparison' | 'trend' | 'composition' | 'distribution' | 'correlation'
   | 'conversion' | 'relationships' | 'regional' | 'details' | 'annotation' | 'filter'
 export type DraftRole = 'main' | 'metric' | 'comparison' | 'detail' | 'annotation' | 'process' | 'filter' | 'support'
@@ -9,6 +11,8 @@ export interface DraftGeometry {
   minRows: number
   preferredColumns: number
   preferredRows: number
+  maxColumns: number
+  maxRows: number
   titleRows: number
   labelColumns: number
   legendRows: number
@@ -30,11 +34,37 @@ type Props = Readonly<Record<string, unknown>>
 const local = ([zh, en]: Copy): LocalText => ({ zh, en })
 const geometry = (minColumns: number, minRows: number, preferredColumns: number, preferredRows: number,
   labelColumns = 0, legendRows = 0): DraftGeometry =>
-  ({ minColumns, minRows, preferredColumns, preferredRows, titleRows: 1, labelColumns, legendRows })
+  ({ minColumns, minRows, preferredColumns, preferredRows, maxColumns: 18, maxRows: 32, titleRows: 1, labelColumns, legendRows })
 const axis = geometry(5, 7, 6, 8, 1, 1)
 const broad = geometry(7, 9, 12, 10, 1, 1)
 const compact = geometry(3, 4, 4, 4)
 const tableSpace = geometry(7, 8, 12, 9, 1)
+const compactSizes = [
+  { ids: ['ui.icon', 'ui.tag', 'ui.status-indicator', 'ui.updated-at', 'ui.tooltip-hint'],
+    size: { ...geometry(2, 3, 2, 3), maxColumns: 3, maxRows: 4 } },
+  { ids: ['ui.avatar'], size: { ...geometry(2, 3, 3, 3), maxColumns: 6, maxRows: 4 } },
+  { ids: ['ui.metric-card', 'ui.number-display', 'ui.rating-bar', 'ui.info-card'],
+    size: { ...geometry(3, 4, 4, 4), maxColumns: 6, maxRows: 7 } },
+  { ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle', 'ui.number-range', 'ui.filter-status',
+    'ui.chart-link', 'ui.drill-down', 'ui.pagination', 'ui.sort-control', 'ui.progress-bar', 'ui.data-label'],
+    size: { ...geometry(3, 3, 4, 4), maxColumns: 8, maxRows: 5 } },
+  { ids: ['chart.gauge'], size: { ...geometry(4, 6, 5, 7), maxColumns: 8, maxRows: 12 } },
+  { ids: ['ui.annotation', 'ui.text-block', 'ui.legend'],
+    size: { ...geometry(4, 4, 6, 5), maxColumns: 12, maxRows: 16 } },
+] as const
+const componentSizes = new Map<string, DraftGeometry>(compactSizes.flatMap(({ ids, size }) => ids.map(id => [id, size] as const)))
+
+function mediaGeometry(id: string, props: Props, size: DraftGeometry): DraftGeometry {
+  if (id !== 'ui.icon' && id !== 'ui.avatar') return size
+  const configured = typeof props.size === 'number' && Number.isFinite(props.size) ? props.size : id === 'ui.icon' ? 24 : 36
+  const media = Math.min(96, Math.max(0, configured)) * (id === 'ui.icon' && props.boxed === true ? 1.8 : 1)
+  // Include the card heading, padding and room for an icon badge.
+  const minRows = Math.max(size.minRows, Math.ceil((media + 44 + COMPONENT_GRID.gap) / COMPONENT_GRID.rowStep))
+  const minColumns = Math.max(size.minColumns, Math.ceil((media + 20 + COMPONENT_GRID.gap) / COMPONENT_GRID.columnStep))
+  return { ...size, minRows, minColumns, preferredRows: Math.max(size.preferredRows, minRows),
+    preferredColumns: Math.max(size.preferredColumns, minColumns), maxRows: Math.max(size.maxRows, minRows + 1),
+    maxColumns: Math.max(size.maxColumns, minColumns + 1) }
+}
 const focus = ['main', 'support'] as const
 const compare = ['main', 'comparison', 'support'] as const
 const process = ['main', 'process', 'support'] as const
@@ -182,7 +212,8 @@ const comboVariants: Readonly<Record<string, readonly [example: Copy, limits: Co
 export function getDraftComponentGuidance(componentId: string, props: Props = {}): DraftComponentGuidance {
   const metadata = Object.hasOwn(defaults, componentId) ? defaults[componentId]
     : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? notes
-  const base = { ...metadata, alternatives: metadata.alternatives.filter(id => id !== componentId) }
+  const base = { ...metadata, geometry: mediaGeometry(componentId, props, componentSizes.get(componentId) ?? metadata.geometry),
+    alternatives: metadata.alternatives.filter(id => id !== componentId) }
   if (componentId === 'chart.bar') {
     const horizontal = props.orientation === 'horizontal'
     const size = horizontal ? geometry(6, 8, 7, 9, 2) : axis

@@ -1,4 +1,4 @@
-import { canvasBounds, sceneRects } from '../../shared/canvasGeometry'
+import { canvasBounds, componentSizeLimits, sceneRects } from '../../shared/canvasGeometry'
 import type { Page } from '../../shared/types'
 import { registry } from '../registry'
 
@@ -24,17 +24,17 @@ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 |
   let filled = false
   const blocks = page.blocks.map((block, index) => {
     const kind = registry.get(block.componentId)?.kind
-    const metric = ['ui.metric-card', 'ui.number-display', 'ui.progress-bar', 'ui.status-indicator'].includes(block.componentId)
-    const narrow = columns === 2 && (metric || index !== primaryChart && block.w <= 6 && kind === 'chart' && half >= 280)
+    const limits = componentSizeLimits(block.componentId, block.props)
+    const narrow = columns === 2 && half >= limits.minWidth &&
+      (limits.maxHeight < 250 || index !== primaryChart && block.w <= 6 && kind === 'chart')
     if (!narrow && filled) {
       y += rowHeight + GAP
       rowHeight = 0
       filled = false
     }
-    const minHeight = metric ? 130 : block.componentId === 'ui.text-block' ? 158 : kind === 'process' || kind === 'widget' ? 300 : 245
-    const cardHeight = Math.max(minHeight + (columns === 1 ? 45 : 0), Math.min(rects[index].height, 560),
-      Math.min(requiredHeights.get(index) ?? 0, 900))
-    const placed = { ...block, x: filled ? half + GAP : 0, y, width: narrow ? half : available, height: cardHeight }
+    const cardHeight = Math.min(limits.maxHeight, Math.max(limits.minHeight + (columns === 1 ? 45 : 0),
+      Math.min(rects[index].height, 560), requiredHeights.get(index) ?? 0))
+    const placed = { ...block, x: filled ? half + GAP : 0, y, width: Math.min(narrow ? half : available, limits.maxWidth), height: cardHeight }
     rowHeight = Math.max(rowHeight, cardHeight)
     if (!narrow || filled) {
       y += rowHeight + GAP

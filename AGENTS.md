@@ -30,6 +30,8 @@
 
 数图主页验收记录发送到首张卡片可见的时间，以及草稿保存后能继续发起调整的时间。简单首稿按注册构图在本地生成，保存成功后结束本轮。用安装版 `--gallery-usage --mimo` 核对自然语言首稿、连续小改和模型调用次数。
 
+数图组件尺寸以 `src/shared/draftComponentGuidance.ts` 的组件和变体规格为准。新增组件需验收默认尺寸、拖拽与键盘的上下限、草稿自动排版，以及旧自由画布的尺寸兼容。小型组件只占所需空间，复杂组件为标题、坐标、图例或滚动留出空间。
+
 企业市场沿用 DCE SUPER HARNESS 的桌面入口和独立插件工程结构。新增模块的归属与验收见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
 智询图表按用户指定风格选项目技能。传统风格用 [zhixun-charts-classic](.agents/skills/zhixun-charts-classic/SKILL.md)，紧凑风格用 [zhixun-charts-compact](.agents/skills/zhixun-charts-compact/SKILL.md)。两套共用 [组件清单与验收数据](.agents/shared/chart-catalog/component-spec.md)。新增组件时用同一份输入验收两套风格。默认交付可嵌入的组件样式，整页用于验证组件组合。

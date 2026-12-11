@@ -32,6 +32,38 @@ test('independent freeform card dimensions survive saving and leave legacy defau
   assert.deepEqual(reopened.map(rect => [rect.width, rect.height]), [[677, 190], [532, 202]])
 })
 
+test('component size limits stop new edits and let older cards resize toward the allowed range', () => {
+  const icon = geometry.componentSizeLimits('ui.icon')
+  const largeIcon = geometry.componentSizeLimits('ui.icon', { size: 96, boxed: true })
+  assert.ok(largeIcon.minHeight >= 220 && largeIcon.maxHeight > largeIcon.minHeight)
+  assert.ok(geometry.componentSizeLimits('ui.avatar', { size: 96 }).minHeight >= 135)
+  const gantt = geometry.componentSizeLimits('process.gantt')
+  assert.ok(icon.maxHeight < gantt.minHeight)
+  const requested = { width: 4000, height: 1 }
+  assert.deepEqual(geometry.constrainComponentSize(icon, requested), { width: icon.maxWidth, height: icon.minHeight })
+  const legacy = { width: 900, height: 70 }
+  assert.deepEqual(geometry.constrainComponentSize(icon, requested, legacy), legacy)
+  assert.deepEqual(geometry.constrainComponentSize(icon, { width: 800 }, legacy), { width: 800 })
+  assert.deepEqual(geometry.constrainComponentSize(icon, { width: 120, height: 200 }, legacy), { width: icon.minWidth, height: icon.maxHeight })
+})
+
+test('newly inserted controls and dense charts use their component size in freeform', () => {
+  const original = doc(page([], 'freeform'))
+  for (const [id, kind] of [['ui.icon', 'ui'], ['ui.select', 'ui'], ['process.gantt', 'process']]) {
+    const { doc: created } = insertComponent(original, 'page', { id, kind, version: '1' }, { rows: [], mapping: {} },
+      { sampleName: 'Sample', title: 'Chart', props: {} })
+    const [rect] = geometry.sceneRects(created.pages[0])
+    const bounds = geometry.componentSizeLimits(id)
+    assert.ok(rect.width >= bounds.minWidth && rect.width <= bounds.maxWidth, id)
+    assert.ok(rect.height >= bounds.minHeight && rect.height <= bounds.maxHeight, id)
+  }
+  const icon = { ...block('icon', 3, 3), componentId: 'ui.icon' }
+  const [grid] = geometry.sceneRects(page([icon], undefined, 'rows'))
+  const [moved] = geometry.sceneRects(page([{ ...icon, x: 100, y: 80 }], 'freeform', 'rows'))
+  assert.equal(grid.width, 262)
+  assert.deepEqual([moved.x, moved.y, moved.width, moved.height], [100, 80, grid.width, grid.height])
+})
+
 test('zoom keeps the world point under the pointer fixed and fit includes negative coordinates', () => {
   const center = { x: 100, y: 40 }
   assert.deepEqual(geometry.zoomAround({ x: 10, y: 20, scale: 1 }, center, 2), { x: -80, y: 0, scale: 2 })
@@ -49,7 +81,8 @@ test('inserted and duplicated freeform blocks append outside existing rectangles
   const added = insertComponent(original, 'page', component, { rows: [], mapping: {} }, { sampleName: 'Sample', title: 'Chart', props: {} })
   assert.deepEqual([added.block.x, added.block.y], [-84, 295])
   const copy = duplicateBlock(added.doc, 'page', 'initial')
-  assert.deepEqual([copy.block.x, copy.block.y], [-84, 505])
+  const [, addedRect] = geometry.sceneRects(added.doc.pages[0])
+  assert.deepEqual([copy.block.x, copy.block.y], [addedRect.x, addedRect.y + addedRect.height + 8])
   assert.deepEqual([original.pages[0].blocks[0].x, original.pages[0].blocks[0].y], [-84, 85])
 })
 

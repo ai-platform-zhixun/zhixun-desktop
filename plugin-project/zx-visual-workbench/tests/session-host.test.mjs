@@ -342,6 +342,11 @@ test('canvas edit proposals preserve the original version and enforce the select
   assert.equal(proposed.doc.pages[0].blocks[0].componentId, target.componentId)
   assert.equal(proposed.doc.pages[0].blocks[1].title, doc.pages[0].blocks[1].title)
   assert.equal(store.storage.get(owner.sessionId, receipt.artifactId).receipt.revisionId, receipt.revisionId)
+  const constrained = await execute(store, { ...input, edits: [{ blockId: target.id, width: 4000, height: 1 }] }, { ...owner, canvas })
+  const edited = constrained.doc.pages[0].blocks[0]
+  assert.equal(edited.width, 1612)
+  assert.equal(edited.height, 272)
+  assert.equal(store.storage.get(owner.sessionId, receipt.artifactId).receipt.revisionId, receipt.revisionId)
   await assert.rejects(execute(store, { ...input, edits: [{ blockId: doc.pages[0].blocks[1].id, width: 300 }] },
     { ...owner, canvas }), error => error.code === 'bad-request')
   await assert.rejects(execute(store, { ...input, edits: [{ blockId: target.id, componentId: 'ui.detail-list' }] },

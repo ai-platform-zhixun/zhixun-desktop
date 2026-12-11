@@ -42,8 +42,9 @@ let acceptanceProfile
 const [, , mode, recordedName, recordedRevision] = process.argv
 const projectMode = mode === '--project'
 const draftSaveMode = mode === '--gallery-draft-save'
+const resizeMode = mode === '--gallery-resize'
 const usageMode = mode === '--gallery-usage'
-const galleryMode = mode === '--gallery' || draftSaveMode || usageMode
+const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode
 const usageLiveModel = usageMode && process.argv.includes('--mimo')
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient() : undefined
 const modelRequests = []
@@ -65,6 +66,7 @@ const galleryDraftTitle = '部门分析待绑定草稿'
 const cancellationPrompt = '把当前草稿标题改为「项目排期复核」，方便在周会上审阅。'
 const attendancePrompt = '我想制作一个员工出勤情况的图'
 const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
+const resizePrompt = '生成一份项目数图，使用图标、下拉选择和交叉表。'
 let galleryDraft
 const galleryScenarios = [
   { prompt: galleryVagueInstruction, answer: galleryReply },
@@ -96,6 +98,10 @@ const galleryScenarios = [
   ] } },
   { prompt: attendancePrompt, args: { kind: 'draft', title: '数图草稿', charts: [
     { componentId: 'chart.line', title: '折线图' }, { componentId: 'dsh-context.donut' }, { componentId: 'ui.table' },
+  ] } },
+  { prompt: resizePrompt, args: { kind: 'draft', title: '项目进展尺寸验收', charts: [
+    { componentId: 'ui.icon', columns: 12, rows: 24 }, { componentId: 'ui.select', columns: 12, rows: 24 },
+    { componentId: 'ui.pivot-table', columns: 12, rows: 12 },
   ] } },
 ]
 const prompts = galleryMode ? galleryScenarios.map(({ prompt }) => prompt) : projectMode ? [projectMarker] : marker
@@ -736,6 +742,55 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       await table.getByText('1月', { exact: true }).waitFor({ timeout: resultTimeout })
     })
     assert.deepEqual(failures, [])
+    return
+  }
+
+  if (resizeMode) {
+    const sessionId = await openNew()
+    const original = await receive(sessionId, () => enter(resizePrompt))
+    const cards = original.doc.pages[0].blocks
+    assert.deepEqual(cards.map(block => [block.componentId, block.w, block.h]),
+      [['ui.icon', 3, 4], ['ui.select', 8, 5], ['ui.pivot-table', 12, 12]])
+    await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
+    const canvas = page.locator('.vw-workspace-canvas')
+    await canvas.getByRole('region', { name: '无限画布', exact: true }).waitFor()
+    await setChatVisible(page, false)
+    await canvas.getByRole('button', { name: '适应画布', exact: true }).click()
+    const cardOnCanvas = id => canvas.locator(`[data-canvas-block=${JSON.stringify(id)}]`)
+    const readSize = id => cardOnCanvas(id).evaluate(node => [parseFloat(node.style.width), parseFloat(node.style.height)])
+    const drag = async (id, dx, dy) => {
+      const handle = cardOnCanvas(id).locator('[data-canvas-resize="se"]')
+      const { x, y, width, height } = await handle.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x + width / 2 + dx, y + height / 2 + dy, { steps: 7 })
+      await page.mouse.up()
+    }
+    const [icon, filter, table] = cards
+    await drag(icon.id, 220, 180)
+    assert.deepEqual(await readSize(icon.id), [262, 132])
+    const iconHandle = cardOnCanvas(icon.id).locator('[data-canvas-resize="se"]')
+    await iconHandle.press('ArrowRight')
+    await iconHandle.press('ArrowDown')
+    assert.deepEqual(await readSize(icon.id), [262, 132])
+    await drag(icon.id, -140, -90)
+    assert.deepEqual(await readSize(icon.id), [172, 97])
+    await drag(table.id, -420, -260)
+    assert.deepEqual(await readSize(table.id), [802, 342])
+    assert.deepEqual(await readSize(filter.id), [712, 167])
+    const written = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/session-artifact-save'))
+    const saving = routeResponse(page, 'session-artifact-save')
+    await page.getByRole('button', { name: '保存新版本', exact: true }).click()
+    assert.deepEqual((await written).postDataJSON().doc.pages[0].blocks.map(({ width, height }) => [width, height]),
+      [[172, 97], [undefined, undefined], [802, 342]])
+    const saved = await (await saving).json()
+    assert.ok(saved.ok)
+    assert.notEqual(saved.receipt.revisionId, original.receipt.revisionId)
+    assert.equal(saved.receipt.artifactId, original.receipt.artifactId)
+    if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
+      await canvas.getByRole('region', { name: '无限画布', exact: true }).screenshot({ path: join(dirname(installer), 'component-size-canvas.png'), scale: 'css' })
+    }
+    console.log('Final desktop: compact components stayed within their size ceilings, the pivot table stopped at its readable minimum, and the same work saved the new sizes.')
     return
   }
 
@@ -1403,7 +1458,7 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
-  } else if (draftSaveMode || usageMode) {
+  } else if (draftSaveMode || usageMode || resizeMode) {
     await openWorkbenchPanel(page)
     await waitForGalleryBinding(page)
     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'

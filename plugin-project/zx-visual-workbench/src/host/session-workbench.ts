@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
 import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
-import { sceneRects } from '../shared/canvasGeometry'
+import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shared/canvasGeometry'
 import { DRAFT_PLANS, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { distinctValues } from '../shared/transforms'
@@ -471,6 +471,7 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
   const { doc } = store.get(owner.sessionId, artifactId, revisionId)
   const page = doc.pages.find(item => item.id === pageId)
   if (!page) throw new StoreError('not-found', '作品中没有此页面。')
+  const rects = new Map(sceneRects(page).map(rect => [rect.id, rect]))
   const revisions = new Map<string, Partial<Block>>()
   let needsFreeform = false
   for (const raw of input.edits) {
@@ -492,9 +493,10 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
     for (const key of ['x', 'y', 'width', 'height'] as const) {
       if (raw[key] === undefined) continue
       const size = key === 'width' || key === 'height'
-      patch[key] = validCoordinate(raw[key], key, size ? key === 'width' ? 84 : 70 : -1_000_000, size ? 4000 : 1_000_000)
+      patch[key] = validCoordinate(raw[key], key, size ? 1 : -1_000_000, size ? 4000 : 1_000_000)
       needsFreeform = true
     }
+    Object.assign(patch, constrainComponentSize(componentSizeLimits(block.componentId, patch.props ?? block.props), patch, rects.get(block.id)))
     if (raw.sourceId !== undefined || raw.mapping !== undefined || raw.transforms !== undefined) {
       const source = doc.dataSources.find(item => item.id === (raw.sourceId ?? block.binding.sourceId))
       if (!source || source.classification === 'pending' || source.rows.length === 0) invalidFields('请先在画布中保存真实数据源。')
@@ -510,8 +512,7 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
     if (Object.keys(patch).length === 0) throw new StoreError('bad-request', '卡片没有可应用的修改。')
     revisions.set(blockId, patch)
   }
-  const rects = needsFreeform ? new Map(sceneRects(page).map(rect => [rect.id, rect])) : undefined
-  const blocks = page.blocks.map(block => ({ ...block, ...rects?.get(block.id), ...revisions.get(block.id) }))
+  const blocks = page.blocks.map(block => ({ ...block, ...(needsFreeform ? rects.get(block.id) : undefined), ...revisions.get(block.id) }))
   const updated = { ...page, ...(needsFreeform ? { positioning: 'freeform' as const } : {}), blocks }
   owner.signal.throwIfAborted()
   return store.propose(owner.sessionId, artifactId, revisionId, { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) })
@@ -699,7 +700,11 @@ function editSpecificDraftCard(base: WorkbenchDoc, page: WorkbenchDoc['pages'][n
   if (!selection) throw new StoreError('unknown-component', '请使用组件库中的组件名称。指定变体时，可写成「组件名称（变体名称）」。')
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
   const { block, component } = makeBlock(selection, 0, 1, emptyTable, registry, true)
-  const replacement = { ...original, componentId: block.componentId, props: block.props, style: block.style,
+  const { minColumns, minRows, maxColumns, maxRows } = getDraftComponentGuidance(block.componentId, block.props).geometry
+  const gridDimensions = page.positioning === 'freeform' ? {} : {
+    w: Math.min(maxColumns, Math.max(minColumns, original.w)), h: Math.min(maxRows, Math.max(minRows, original.h)),
+  }
+  const replacement = { ...original, ...gridDimensions, componentId: block.componentId, props: block.props, style: block.style,
     binding: { ...block.binding, sourceId: original.binding.sourceId, pending: true as const } }
   return { ...base, dependencies: { ...base.dependencies, [component.id]: component.version },
     pages: base.pages.map(entry => entry.id === page.id ? { ...page,
@@ -728,7 +733,8 @@ function keepOnlyDraftComponent(base: WorkbenchDoc, page: WorkbenchDoc['pages'][
     while (used.has(id)) id = `draft-${id}`
     kept = { ...block, id, binding: { ...block.binding, sourceId: source.id } }
   }
-  const retained = { ...kept, x: 0, y: 0, ...(page.positioning ? {} : { w: 12 }) }
+  const maxColumns = getDraftComponentGuidance(kept.componentId, kept.props).geometry.maxColumns
+  const retained = { ...kept, x: 0, y: 0, ...(page.positioning ? {} : { w: Math.min(12, maxColumns) }) }
   const removed = new Set(page.blocks.filter(block => block.id !== retained.id).map(block => block.id))
   return { ...base,
     pages: base.pages.map(entry => entry.id === page.id ? { ...page, blocks: [retained], filters: [] } : entry),
@@ -939,7 +945,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const titleContext = [evidence, purpose, base?.name, requestedTitle].filter(Boolean).join('\n')
   const titlePlan = recommended?.id ?? plan?.id ?? inferDraftPlanId(titleContext)
   const built = pending && owner.galleryDraft ? nameDraftCards(components, titlePlan) : components.map(({ block }) => block)
-  const blocks = pending ? layoutDraftBlocks(built, charts, pageLayout) : built
+  const blocks = layoutDraftBlocks(built, pending ? charts : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)
   const name = pending && owner.galleryDraft ? draftWorkTitle(requestedTitle ?? base?.name ?? composition?.name.zh, titleContext, 'zh')
     : requestedTitle ?? base?.name ?? composition?.name.zh ?? (kind === 'chart' ? blocks[0]?.title ?? '会话图表' : pending ? '数图草稿' : '会话组件组')
   const pendingSource = { ...tableSource('session-source', pending ? '待绑定数据' : '会话数据', table),
