@@ -60,6 +60,7 @@ interface GalleryDraftTurn {
   local?: { signal: AbortSignal; dispatched: boolean }
   choice?: DraftChoice & { callId?: string; accept: (requirement: string) => void }
   choiceAnswered?: true
+  semanticRepair?: true
 }
 
 export interface DraftChoice {
@@ -247,7 +248,7 @@ export class GalleryWorkspaceStore {
         this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id]) })
   }
 
-  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state'> | undefined {
+  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choiceAnswered'> | undefined {
     return this.draftTurns.get(sessionId)
   }
 
@@ -270,7 +271,7 @@ export class GalleryWorkspaceStore {
       turn.error = '此轮消息的作用范围不一致。请在当前页面重新提交所需修改。'
       return
     }
-    const incomplete = outcome === 'done' && turn.intent.force && !turn.result
+    const incomplete = outcome === 'done' && turn.intent.force && !turn.result && (!turn.intent.semantic || !!turn.error)
     turn.state = incomplete ? 'failed' : outcome
     turn.error = error ?? (incomplete ? turn.error ?? (turn.target
       ? '这一轮未保存草稿。请补充要修改的对象或操作后重新提交。'
@@ -288,11 +289,12 @@ export class GalleryWorkspaceStore {
   runDraft(sessionId: string, input: Record<string, unknown>, signal: AbortSignal, operation: DraftOperation) {
     signal.throwIfAborted()
     const turn = this.draftTurns.get(sessionId)
-    if (!turn?.intent.draft || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
+    if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
     if (this.turnScopeConflict(sessionId)) throw new StoreError('conflict', '此轮消息的作用范围不一致。请在当前页面重新提交所需修改。')
     if (turn.result) return Promise.resolve(turn.result)
     if (turn.pending) return turn.pending
+    if (turn.intent.semantic) turn.intent = { ...turn.intent, draft: true, force: true }
     const previous = this.completedDrafts.get(sessionId)
     if (previous?.result && turn.id === previous.id + 1 && previous.fingerprint === turn.fingerprint
       && (previous.result.receipt.revisionId === turn.target?.revisionId || previous.target?.revisionId === turn.target?.revisionId)) {
@@ -308,6 +310,11 @@ export class GalleryWorkspaceStore {
     const pending = Promise.resolve().then(() => {
       operationSignal.throwIfAborted()
       if (this.draftTurns.get(sessionId) !== turn || this.canvas.has(sessionId)) throw new StoreError('conflict', '草稿请求的会话或编辑范围已更改。')
+      const current = this.draftTargetFor(sessionId)
+      if (turn.intent.semantic && target && (turn.reviewed || current) &&
+        (current?.artifactId !== target.artifactId || current?.revisionId !== target.revisionId || current?.pageId !== target.pageId)) {
+        throw new StoreError('conflict', '当前草稿页面或版本已切换，请在当前页面重新提交修改。')
+      }
       return operation(scopedInput, turn.reviewed && !turn.choiceAnswered, operationSignal)
     }).then(result => {
       turn.result = result
@@ -350,7 +357,7 @@ export class GalleryWorkspaceStore {
     if (!turn || !choice) return 'stale'
     turn.choice = undefined
     const current = this.draftTargetFor(sessionId)
-    if (turn.reviewed && (current?.artifactId !== turn.target?.artifactId || current?.revisionId !== turn.target?.revisionId ||
+    if ((turn.reviewed || current !== undefined) && (current?.artifactId !== turn.target?.artifactId || current?.revisionId !== turn.target?.revisionId ||
       current?.pageId !== turn.target?.pageId)) {
       turn.state = 'failed'
       return 'stale'
@@ -369,13 +376,14 @@ export class GalleryWorkspaceStore {
     const turn = this.draftTurns.get(sessionId)
     if (turn?.id !== id || turn.state !== 'running') return
     turn.intent = { ...intent, local: true }
+    turn.error = undefined
     turn.fingerprint = JSON.stringify([intent.latestRequirement.normalize('NFKC').replace(/\s+/gu, ' ').trim(),
       this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id])
   }
 
   bindLocalDraft(sessionId: string, id: number, signal: AbortSignal): void {
     const turn = this.draftTurns.get(sessionId)
-    if (turn?.id === id && turn.intent.draft && !turn.local) turn.local = { signal, dispatched: false }
+    if (turn?.id === id && (turn.intent.draft || turn.intent.semantic) && !turn.local) turn.local = { signal, dispatched: false }
   }
 
   localDraftFor(sessionId: string, signal: AbortSignal, options: { recover?: boolean; toolError?: string } = {}) {
@@ -384,6 +392,10 @@ export class GalleryWorkspaceStore {
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     turn.error ??= options.toolError
+    if (options.toolError && turn.intent.semantic && !turn.fallback && !turn.local.dispatched && !turn.semanticRepair) {
+      turn.semanticRepair = true
+      return undefined
+    }
     if (turn.error && (turn.local.dispatched || !turn.fallback)) {
       this.endDraftTurn(sessionId, turn.id, 'failed', turn.error)
       return { text: `草稿未保存。${turn.error}` }

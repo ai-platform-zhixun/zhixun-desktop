@@ -146,7 +146,7 @@ try {
     const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: resolved, signal })
     const intent = gallery.draftTurnFor(sessionId).intent
     const schema = assembly.tools.find(tool => tool.name === 'visual_workbench')?.parameters
-    assert.equal(Boolean(schema), intent.draft, 'The model tool set agrees with permission to generate this turn')
+    assert.equal(Boolean(schema), intent.draft || intent.semantic === true, 'The model tool set follows the draft turn policy')
     if (schema) {
       assert.equal(schema.properties.source, undefined)
       assert.deepEqual(schema.properties.kind.enum, ['draft'])
@@ -273,6 +273,59 @@ try {
     const result = expectDraft(drafted, doc => doc.name === '出差统计' && contains(doc, 'chart.pie', { mode: 'pie' }))
     assert.deepEqual(drafted.actual.doc.pages[0].blocks.map(block => block.componentId), components.map(component => component.id))
     return result
+  })
+  await run({ id: 'semantic-selected-brief', input: ['用刚才选的，给财务看差旅花在哪儿'],
+    expected: '模型识别未命中关键词的首稿请求，使用已选组件且只保存一次。' }, async () => {
+    const state = await open('semantic-travel')
+    const components = [{ id: 'chart.bar' }, { id: 'chart.pie', props: { mode: 'pie' } }]
+    await post('gallery-creation-context', { sessionId: state.agent.id, components })
+    const result = await turn(state, '用刚才选的，给财务看差旅花在哪儿', { kind: 'draft', title: '差旅费用分析' })
+    assert.deepEqual(result.actual?.doc.pages[0].blocks.map(block => block.componentId), components.map(component => component.id))
+    assert.equal(artifacts.list(state.agent.id).length, 1)
+    return expectDraft(result, doc => /差旅|出差|费用/u.test(doc.name))
+  })
+  await run({ id: 'semantic-reorder-and-consult', input: ['把第二张放到最前面', '第一张图如果换成饼图，信息会丢掉什么？'],
+    expected: '同一版本链重新排序，假设性咨询不提交修改。' }, async () => {
+    const state = await open('semantic-order')
+    const owner = { sessionId: state.agent.id, attachments: [], galleryDraft: true, signal: AbortSignal.timeout(5000) }
+    const before = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '部门分析', charts: [
+      { componentId: 'chart.bar', title: '各部门离职率' }, { componentId: 'chart.line', title: '月度离职趋势' },
+      { componentId: 'ui.table', title: '部门明细' },
+    ] }, owner)
+    const [first, second, third] = before.doc.pages[0].blocks.map(block => block.id)
+    const moved = await turn(state, '把第二张放到最前面', { kind: 'draft', moveBlock: { blockId: second, position: 1 } })
+    assert.deepEqual(moved.actual?.doc.pages[0].blocks.map(block => block.id), [second, first, third])
+    assert.equal(moved.actual.receipt.artifactId, before.receipt.artifactId)
+    const consult = await turn(state, '第一张图如果换成饼图，信息会丢掉什么？', '饼图会弱化时间顺序。')
+    assert.equal(consult.actual, undefined)
+    assert.equal(artifacts.get(state.agent.id, before.receipt.artifactId).receipt.revisionId, moved.actual.receipt.revisionId)
+    return { moved: expectDraft(moved, () => true), consult: consult.evidence }
+  })
+  await run({ id: 'semantic-ambiguous-target', input: ['我想把那块改得更简短些'],
+    expected: '模型猜到卡片也须等待用户选定，提交时只改该选项。' }, async () => {
+    const { agent } = await open('semantic-target')
+    const signal = AbortSignal.timeout(15000)
+    const before = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '部门分析', charts: [
+      { componentId: 'chart.bar', title: '各部门离职率' }, { componentId: 'chart.line', title: '月度离职趋势' },
+    ] }, { sessionId: agent.id, attachments: [], galleryDraft: true, signal })
+    const [first, second] = before.doc.pages[0].blocks
+    const message = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我想把那块改得更简短些' }] })
+    ctx.emit(scopeTarget(agent, agent), 'agent/inbox/claimed', { agent, message, turn: 1 })
+    gallery.bindLocalDraft(agent.id, 1, signal)
+    const tool = ctx.tools.get('visual_workbench')
+    await assert.rejects(tool.execute({ kind: 'draft', updateBlocks: [{ blockId: first.id, title: '趋势' }] }, { agent, signal }), /选择本轮要修改/u)
+    assert.equal(artifacts.get(agent.id, before.receipt.artifactId).receipt.revisionId, before.receipt.revisionId)
+    const choice = gallery.draftChoiceFor(agent.id, signal)
+    assert.deepEqual(choice.options.map(option => option.requirement), [first.id, second.id])
+    assert.equal(gallery.answerDraftChoice(agent.id, signal, choice.options[1].label), 'accepted')
+    const planned = gallery.localDraftFor(agent.id, signal).input
+    const receipt = await tool.execute(planned, { agent, signal })
+    const after = artifacts.get(agent.id, receipt.artifactId)
+    assert.equal(after.receipt.artifactId, before.receipt.artifactId)
+    assert.notEqual(after.receipt.revisionId, before.receipt.revisionId)
+    assert.deepEqual(after.doc.pages[0].blocks[0], first)
+    assert.equal(after.doc.pages[0].blocks[1].title, '趋势')
+    return { selected: choice.options[1].label, draft: draftSummary(after.doc, after.receipt) }
   })
   await run({ id: 'attendance-first-turn', input: ['我想制作一个员工出勤情况的图'],
     expected: '首轮直接保存带业务标题的草稿，每张卡片说明展示内容，业务数据源为空。' }, async () => ({ turns: 1,

@@ -23,6 +23,8 @@ export interface SessionInput {
   creationTemplate?: WorkbenchDoc
   galleryDraft?: boolean
   draftRequirements?: string
+  semanticDraft?: true
+  confirmedDraftTarget?: true
   historicalDraft?: true
   canvas?: import('../shared/project-conversation').SessionCanvasContext
   signal: AbortSignal

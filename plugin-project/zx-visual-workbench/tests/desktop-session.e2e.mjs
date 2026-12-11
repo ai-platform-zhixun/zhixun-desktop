@@ -745,15 +745,15 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       await table.getByText('月份', { exact: true }).waitFor({ timeout: resultTimeout })
       await table.getByText('1月', { exact: true }).waitFor({ timeout: resultTimeout })
     })
-    const travelSession = await openNew()
     const components = [{ id: 'chart.parallel' }, { id: 'chart.sunburst' }, { id: 'chart.pie', props: { mode: 'pie' } }]
-    const context = await page.evaluate(async ({ sessionId, components }) => {
+    const selectComponents = async sessionId => page.evaluate(async ({ sessionId, components }) => {
       const result = await fetch('/api/zx-visual-workbench/gallery-creation-context', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, components }),
       })
       return result.json()
-    }, { sessionId: travelSession, components })
-    assert.equal(context.ok, true)
+    }, { sessionId, components })
+    const travelSession = await openNew()
+    assert.equal((await selectComponents(travelSession)).ok, true)
     const beforeTravelRequests = modelRequests.length
     await observe('selected-components-travel', travelSession, '我要做一个出差统计，用这几个插件', result => {
       assert.equal(result.doc.name, '出差统计')
@@ -761,6 +761,21 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       assert.equal(result.doc.pages[0].blocks[2].props.mode, 'pie')
     })
     assert.equal(modelRequests.length, beforeTravelRequests)
+    if (usageLiveModel) {
+      const interpretedSession = await openNew()
+      assert.equal((await selectComponents(interpretedSession)).ok, true)
+      const interpreted = await observe('semantic-travel', interpretedSession, '用刚才选的，给财务看差旅花在哪儿', result => {
+        assert.match(result.doc.name, /差旅|出差|费用/u)
+        assert.deepEqual(result.doc.pages[0].blocks.map(card => card.componentId), components.map(component => component.id))
+      })
+      if (interpreted) {
+        const [first, second, third] = interpreted.doc.pages[0].blocks.map(card => card.id)
+        await observe('semantic-reorder', interpretedSession, '把第二张放到最前面', result => {
+          assert.equal(result.receipt.artifactId, interpreted.receipt.artifactId)
+          assert.deepEqual(result.doc.pages[0].blocks.map(card => card.id), [second, first, third])
+        }, interpreted.receipt.revisionId)
+      }
+    }
     assert.deepEqual(failures, [])
     return
   }

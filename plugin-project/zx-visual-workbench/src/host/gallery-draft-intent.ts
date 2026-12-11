@@ -49,7 +49,10 @@ const STATISTICAL_OUTPUT = /(?:统计|汇总|分析|报表|概览|盘点|分布|
 const USE_SELECTION = /(?:用|拿|按|基于)\s*(?:(?:刚才|刚刚|上面|前面)?(?:我)?(?:已|勾|所)?选(?:中|择)?(?:的)?|(?:这|那)(?:些|几[个张]|[个张]))(?:组件|插件|图表|图|(?=$|[\s，,.。]|做|搭|生成|制作))|\b(?:using|with) (?:the selected|these|those) (?:components|charts)\b/iu
 const SELECTION_HELP = /(?:怎么|如何)(?:使用|用)|\bhow (?:to|(?:do|can|should) (?:i|we)) use\b/iu
 const DEFER_CREATION = /(?:先|暂时)?不用(?:急着)?(?:生成|出稿|制作)/u
+const EXPLANATION = /^(?:请\s*)?(?:(?:把|请把).{1,64}翻译|翻译|我在学.{0,20}(?:讲讲|解释)|(?:can you |could you |please )?(?:explain|translate)\b)/iu
+const HYPOTHETICAL = /(?:如果|假如|假设).{1,64}(?:会丢|会怎样|有什么|你会|[？?]$)|\bwhat (?:would|will) (?:happen|change) if\b/iu
 const textRequest = (text: string) => TEXT_ONLY.test(text) || DEFER_CREATION.test(text)
+  || EXPLANATION.test(text) || HYPOTHETICAL.test(text)
   || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
 const creationBrief = (text: string, hasSelection: boolean) => CREATE_BRIEF.test(text) && STATISTICAL_OUTPUT.test(text)
   || hasSelection && USE_SELECTION.test(text) && /(?:做|制|搭|画|生成|创建|\b(?:build|make|create|generate|draw)\b)/iu.test(text)
@@ -202,6 +205,7 @@ export interface DraftTurnIntent {
   draft: boolean
   force: boolean
   local: boolean
+  semantic?: true
   remainingQuestions: number
   requirements: string
   constraints: string
@@ -374,10 +378,13 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const usesSelection = force && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
+  const local = draft && (usesRegisteredPlan || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const semantic = Boolean(current.trim()) && !local && (!draft || force) && !textRequest(current)
+    && !(hasDraft && prohibitsDraftEdit(current))
   return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
     ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
-    local: draft && (usesRegisteredPlan || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
+    local, ...(semantic ? { semantic: true } : {}),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 

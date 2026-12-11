@@ -34,6 +34,8 @@ export const DRAFT_UPDATE = {
     items: STRING },
   replaceBlocks: { type: 'array', description: 'Replace only specifically identified cards with the requested registered component and variant.',
     items: { type: 'object', additionalProperties: false, properties: { ...DRAFT_CHART, blockId: REQUIRED_STRING } } },
+  moveBlock: { type: 'object', additionalProperties: false, description: 'Move one existing card to a one-based position on the current page. Keep the relative order of other cards.',
+    properties: { blockId: REQUIRED_STRING, position: { type: 'integer', required: true } } },
 } as const
 export const REVISION = {
   artifactId: { ...STRING, description: 'Existing current-session artifact to update. Supply revisionId as the base for saving.' },

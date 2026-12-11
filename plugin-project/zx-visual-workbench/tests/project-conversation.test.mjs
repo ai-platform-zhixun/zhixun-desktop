@@ -112,6 +112,26 @@ test('locked component creation accepts new business topics and leaves consultat
   assert.equal(evaluateDraftTurn([{ role: 'user', text: '请只讨论设计' }], '重新生成', false, true).draft, false)
 })
 
+test('unfamiliar language can use the model without enabling writes for explicit consultation', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
+  const intent = evaluateDraftTurn([], '用刚才选的，给财务看差旅花在哪儿', false, true)
+  assert.equal(intent.semantic, true)
+  assert.equal(intent.local, false)
+  gallery.beginDraftTurn(sessionId, 1, intent)
+  gallery.bindLocalDraft(sessionId, 1, t.signal)
+  assert.equal(gallery.localDraftFor(sessionId, t.signal), undefined)
+  const save = async () => ({ receipt: { sessionId, artifactId: 'travel', revisionId: 'saved' }, doc: {} })
+  await gallery.runDraft(sessionId, { kind: 'draft', title: '差旅费用' }, t.signal, save)
+  assert.deepEqual(gallery.localDraftFor(sessionId, t.signal), { completed: true, updated: false })
+  for (const prompt of ['第一张图如果换成饼图，信息会丢掉什么？', '把“数图工作台”翻译成英文',
+    'Can you explain how a pie chart works?', '我在学图表，讲讲横向柱和竖向柱适合什么情况']) {
+    const read = evaluateDraftTurn([], prompt, true)
+    assert.equal(read.semantic, undefined, prompt)
+    assert.equal(read.draft, false, prompt)
+  }
+})
+
 test('a rejected model draft uses its scoped fallback once and then reports a specific failure', async t => {
   const { gallery, evaluateDraftTurn } = await fixture(t)
   const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)

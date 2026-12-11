@@ -4,7 +4,7 @@ import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { defineTool, type InferValue } from '@deepseek-ai/dsh-tools'
 import { StoreError } from './projects'
 import type { SessionArtifactStore } from './session-artifacts'
-import { executeVisualWorkbench, loadCatalog } from './session-workbench'
+import { DraftTargetChoiceError, executeVisualWorkbench, loadCatalog } from './session-workbench'
 import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
 import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
@@ -90,25 +90,35 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       }
       const attachmentStore = ctx.get('attachments')
       const template = !galleryDraft && args.kind === 'employee' ? (await loadBundledTemplates()).find(doc => doc.id === 'template-employee-profile') : undefined
-      try {
-        let pageId = args.pageId
-        const draftTurn = galleryDraft ? gallery?.draftTurnFor(session.id) : undefined
-        const creationComponents = gallery?.creationFor(session.id)
-        const creationTemplate = gallery?.creationTemplateFor(session.id)
-        const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
-          pageId = typeof input.pageId === 'string' ? input.pageId : undefined
-          return executeVisualWorkbench(store, input, {
+      const draftTurn = galleryDraft ? gallery?.draftTurnFor(session.id) : undefined
+      const creationComponents = gallery?.creationFor(session.id)
+      const creationTemplate = gallery?.creationTemplateFor(session.id)
+      let pageId = args.pageId
+      const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
+        pageId = typeof input.pageId === 'string' ? input.pageId : undefined
+        return executeVisualWorkbench(store, input, {
           sessionId: session.id, attachments: references, signal, ...(historicalDraft ? { historicalDraft: true } : {}),
           creationComponents, creationTemplate, canvas, galleryDraft,
           ...(draftTurn ? { draftRequirements: draftTurn.target ? draftConstraintText(draftTurn.intent.latestRequirement) : draftTurn.intent.constraints } : {}),
+          ...(draftTurn?.intent.semantic ? { semanticDraft: true } : {}),
+          ...(draftTurn?.choiceAnswered ? { confirmedDraftTarget: true } : {}),
           ...(attachmentStore === undefined ? {} : { read: (ref, signal) => attachmentStore.readFileStream(ref, signal) }),
           ...(projectConversations === undefined ? {} : { projectSource: sourceId => projectConversations.readProjectSource(session.id, sourceId) }),
-          }, template)
-        }
+        }, template)
+      }
+      try {
         const { receipt: { sessionId, artifactId, revisionId, title } } = galleryDraft && gallery
           ? await gallery.runDraft(session.id, args, exec.signal, execute) : await execute(args, false, exec.signal)
         return { sessionId, artifactId, revisionId, title, ...(pageId ? { pageId } : {}), ...(args.kind === 'edit' ? { baseRevisionId: args.revisionId } : {}) }
       } catch (error) {
+        if (error instanceof DraftTargetChoiceError && gallery && draftTurn && !draftTurn.choiceAnswered) {
+          gallery.prepareDraftChoice(session.id, { question: '要调整当前页的哪张卡片？',
+            options: error.candidates.map((block, index) => ({ label: `第 ${index + 1} 张 · ${block.title ?? block.componentId}`,
+              requirement: block.id })) }, selectedId => {
+            gallery.resumeDraftTurn(session.id, draftTurn.id, draftTurn.intent)
+            gallery.prepareDraftFallback(session.id, error.choose(selectedId), execute)
+          })
+        }
         if (error instanceof StoreError) throw new HarnessError(error.message, `zx-visual-workbench/${error.code}`)
         throw error
       }

@@ -5,7 +5,7 @@ import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shar
 import { DRAFT_PLANS, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { distinctValues } from '../shared/transforms'
-import type { Block, DataSource, TransformOp, WorkbenchDoc } from '../shared/types'
+import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
 import { StoreError } from './projects'
 import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
@@ -543,9 +543,60 @@ function applyDraftBlockUpdates(page: WorkbenchDoc['pages'][number], updates: un
   return { ...page, blocks: page.blocks.map(block => patches.get(block.id) ?? block) }
 }
 
+export class DraftTargetChoiceError extends StoreError {
+  constructor(readonly candidates: readonly Block[], readonly choose: (id: string) => Record<string, unknown>) {
+    super('draft-target-choice', '请先选择本轮要修改的卡片。')
+  }
+}
+
+function validateSemanticTargets(page: Page, input: Record<string, unknown>, request: string,
+  registry: readonly CatalogComponent[], confirmed: boolean): void {
+  const references = [
+    ...['updateBlocks', 'replaceBlocks', 'removeBlockIds'].flatMap(key => {
+      const items = input[key]
+      if (!Array.isArray(items)) return []
+      return items.map((item, index) => ({
+        id: isRecord(item) ? item.blockId : item,
+        choose: (id: string) => ({ ...input, [key]: items.map((entry, offset) =>
+          index !== offset ? entry : isRecord(entry) ? { ...entry, blockId: id } : id) }),
+      }))
+    }),
+    ...(isRecord(input.moveBlock) ? [{ id: input.moveBlock.blockId, choose: (id: string) =>
+      ({ ...input, moveBlock: { ...input.moveBlock as Record<string, unknown>, blockId: id } }) }] : []),
+  ]
+  if (!references.length) return
+  if (references.some(reference => !page.blocks.some(block => block.id === reference.id))) {
+    throw new StoreError('bad-request', '只能修改本轮页面中的卡片。')
+  }
+  if (page.blocks.length === 1 || confirmed && references.length === 1) return
+  const text = draftText(request)
+  const anchors = new Set<string>()
+  for (const match of request.matchAll(/首张|第[一二三四五六七八九十0-9]{1,3}(?:张|个|项)|\b(?:card|chart) (?:1[0-2]|[1-9])\b/giu)) {
+    for (const block of matchDraftCards(page, match[0], registry)) anchors.add(block.id)
+  }
+  for (const block of page.blocks) {
+    const title = draftText(block.title ?? '')
+    const sameType = page.blocks.filter(candidate => candidate.componentId === block.componentId)
+    const names = registry.find(component => component.id === block.componentId)?.name
+    const referenceText = draftText(request.split(REPLACE_DRAFT_BLOCK, 1)[0])
+    if (text.includes(draftText(block.id)) || title && text.includes(title) &&
+      page.blocks.filter(candidate => draftText(candidate.title ?? '') === title).length === 1
+      || sameType.length === 1 && names && [names.zh, names.en].some(name => referenceText.includes(draftText(name)))) anchors.add(block.id)
+  }
+  if (Array.isArray(input.removeBlockIds) && references.length === input.removeBlockIds.length && anchors.size > 0
+    && /(?:保留|留下|留着|留).{0,32}(?:其余|其他|别的|剩下的).{0,10}(?:不要|去掉|删|移除)|(?:其余|其他|别的|剩下的).{0,10}(?:不要|去掉|删|移除)/u.test(request)) {
+    const others = page.blocks.filter(block => !anchors.has(block.id))
+    if (others.length === references.length && others.every(block => references.some(reference => reference.id === block.id))) return
+    throw new StoreError('bad-request', '请保留用户指定卡片，只移除其余卡片。')
+  }
+  if (references.every(reference => anchors.has(String(reference.id)))) return
+  if (!anchors.size && references.length === 1) throw new DraftTargetChoiceError(page.blocks, references[0].choose)
+  throw new StoreError('bad-request', '草稿方案的目标卡片与当前要求不一致。')
+}
+
 function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][number], input: Record<string, unknown>,
   registry: readonly CatalogComponent[], owner: SessionInput): WorkbenchDoc {
-  const request = owner.draftRequirements
+  const request = owner.semanticDraft ? undefined : owner.draftRequirements
   const required = request ? explicitDraftCharts(request, registry) : []
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
   const configured = (value: unknown, label: string): unknown[] => {
@@ -805,7 +856,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const persist = (doc: WorkbenchDoc, allowHistorical = true) => {
     owner.signal.throwIfAborted()
-    const historical = allowHistorical && owner.historicalDraft && artifactId !== undefined &&
+    const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
       store.get(owner.sessionId, artifactId).receipt.revisionId !== revisionId
     return artifactId === undefined || historical ? store.create(owner.sessionId, doc) : store.save(owner.sessionId, artifactId, revisionId, doc)
   }
@@ -822,17 +873,37 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const locked = owner.creationComponents
   if (base && owner.draftRequirements !== undefined) {
     const request = owner.draftRequirements
-    if ([input.title, themeMode, layout, plan, input.charts, input.updateBlocks, input.addBlocks, input.removeBlockIds, input.replaceBlocks]
+    if ([input.title, themeMode, layout, plan, input.charts, input.updateBlocks, input.addBlocks, input.removeBlockIds, input.replaceBlocks, input.moveBlock]
       .every(value => value === undefined)) {
       throw new StoreError('bad-request', '请指定需要修改的草稿内容。')
     }
     const rename = activePage ? draftCardRename(request, activePage.blocks) : undefined
-    if (requestsDraftCardOperation(request, ADD_DRAFT_BLOCK) && input.addBlocks === undefined
+    if (!owner.semanticDraft && (requestsDraftCardOperation(request, ADD_DRAFT_BLOCK) && input.addBlocks === undefined
         || requestsDraftCardOperation(request, REMOVE_DRAFT_BLOCK) && input.removeBlockIds === undefined
         || rename && (!rename.blockId || !Array.isArray(input.updateBlocks) || input.updateBlocks.length !== 1
-          || !isRecord(input.updateBlocks[0]) || input.updateBlocks[0].blockId !== rename.blockId || input.updateBlocks[0].title !== rename.title)) {
+          || !isRecord(input.updateBlocks[0]) || input.updateBlocks[0].blockId !== rename.blockId || input.updateBlocks[0].title !== rename.title))) {
       throw new StoreError('bad-request', '请使用用户所指定的卡片操作，保留其他卡片。')
     }
+  }
+  if (owner.galleryDraft && owner.semanticDraft && activePage) {
+    validateSemanticTargets(activePage, input, owner.draftRequirements ?? '', definitions ?? await loadCatalog(), owner.confirmedDraftTarget === true)
+  }
+  if (input.moveBlock !== undefined) {
+    if (!owner.galleryDraft || !base || !activePage || activePage.positioning === 'freeform' || !isRecord(input.moveBlock)
+      || [input.charts, plan, input.updateBlocks, input.addBlocks, input.removeBlockIds, input.replaceBlocks].some(value => value !== undefined)) {
+      throw new StoreError('bad-request', '请在当前草稿页单独调整一张卡片的顺序。')
+    }
+    const from = activePage.blocks.findIndex(block => block.id === (input.moveBlock as Record<string, unknown>).blockId)
+    const position = input.moveBlock.position
+    if (from < 0 || typeof position !== 'number' || !Number.isInteger(position) || position < 1 || position > activePage.blocks.length) {
+      throw new StoreError('bad-request', '请指定当前页的卡片和有效位置。')
+    }
+    const cards = [...activePage.blocks]
+    cards.splice(position - 1, 0, ...cards.splice(from, 1))
+    const blocks = layoutDraftBlocks(cards, cards.map(block => ({ columns: block.w, rows: block.h })), layout ?? activePage.layout)
+    return persist({ ...base, name: input.title === undefined ? base.name : requiredText(input.title, '成果名称'),
+      theme: { ...theme, mode: themeMode ?? theme.mode },
+      pages: base.pages.map(entry => entry.id === activePage.id ? { ...activePage, layout: layout ?? activePage.layout, blocks } : entry) })
   }
   if (kind === 'draft' && [input.addBlocks, input.removeBlockIds, input.replaceBlocks].some(value => value !== undefined)) {
     if (!base || !activePage || input.source !== undefined || input.charts !== undefined || layout !== undefined || plan !== undefined || input.updateBlocks !== undefined) {

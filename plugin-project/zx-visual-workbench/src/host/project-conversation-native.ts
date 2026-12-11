@@ -339,7 +339,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         })
         scoped.on('agent/turn-stopping', async ({ turn, signal }) => {
           const run = gallery.draftStatus(sessionId)
-          if (!inCanvas() && !signal.aborted && !gallery.turnScopeConflict(sessionId) && run?.requestId === turn && run.state === 'running' && run.retry) {
+          const intent = gallery.draftTurnFor(sessionId)?.intent
+          if (!inCanvas() && !signal.aborted && !gallery.turnScopeConflict(sessionId) && run?.requestId === turn && run.state === 'running' && run.retry
+            && (!intent?.semantic || run.error)) {
             await gallery.retryDraft(sessionId, turn, signal)
           }
         })
@@ -364,8 +366,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const run = gallery.draftTurnFor(sessionId)
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               阶段: '主页', 剩余追问轮次: run?.intent.remainingQuestions ?? 2, 用户所选组件: gallery.creationFor(agent.session.id),
-              ...(run ? { 交付形式: run.intent.mode, 设计目标: run.intent.goal } : {}),
-              ...(run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
+              ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
+              ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时用 visual_workbench 在本轮提交方案。咨询、假设和暂缓只回复文字。多个卡片或统计口径都可能时用 ask_user_question，请用户点选。' }
+                : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
               ...(run?.target ? { 当前草稿: { ...run.target, 组件: drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages
                 .find(page => page.id === run.target?.pageId)?.blocks.map(block => ({ id: block.id, name: block.title, type: block.componentId })) } } : {}),
               ...(template ? { 已选模板: { id: template.id, name: template.name, description: template.description,
@@ -379,7 +382,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name)
         if (name === 'visual_workbench_catalog') return true
         const intent = gallery?.draftTurnFor(agent.session.id)?.intent
-        return intent?.draft !== false && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL)
+        return (intent?.draft !== false || intent?.semantic === true) && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL)
       }
       scoped.tools.setExecutor({
         describe: definitions => ({
