@@ -810,6 +810,37 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       assert.match(result.doc.name, /出差/u)
       assert.ok(result.doc.pages[0].blocks.some(card => card.componentId === 'ui.table'))
     })
+    const relationSessions = [
+      ['org-tree', '给运营中心画一张组织架构图，包含客服组和渠道组', 'process.org-tree', '客服组', 'svg path[fill="none"]'],
+      ['project-dependency', '做一张门店开业项目的任务依赖图，先完成选址再装修，最后验收', 'process.dependency-graph', '装修', 'svg path[marker-end]'],
+      ['supplier-flow', '用一张业务流程图说明供应商入驻。环节叫「资料提交」「合规复核」「建档启用」；提交后复核，复核完成才建档，只保留流程图。',
+        'process.flow-chart', '合规复核', 'svg path[marker-end]'],
+      ['approval-flow', '用流程图画出提交申请、主管审批和财务报销的先后顺序', 'process.flow-chart', '主管审批', 'svg path[marker-end]'],
+    ]
+    for (const [id, prompt, componentId, label, edge] of relationSessions) {
+      const relationshipSession = await openNew()
+      const requestsBefore = modelRequests.length
+      const relationship = await observe(id, relationshipSession, prompt, async result => {
+        assert.equal(result.doc.pages[0].blocks[0].componentId, componentId)
+        await preview.locator('[data-preview-review]:not([data-preview-review="checking"])').waitFor({ timeout: resultTimeout })
+        const stage = preview.locator('.vw-gallery-preview-stage')
+        await stage.getByText(label, { exact: true }).first().waitFor({ timeout: resultTimeout })
+        assert.ok(await stage.locator(edge).count() >= 2, 'Business nodes remain connected in the settled preview')
+      })
+      if (relationship && id === 'approval-flow') {
+        const note = '审批结束后，由财务在两个工作日内处理。'
+        await observe('append-explicit-note', relationshipSession,
+          '保留当前流程图，再加一个文字框，标题叫处理口径，写「审批结束后，由财务在两个工作日内处理。」', async result => {
+            assert.equal(result.receipt.artifactId, relationship.receipt.artifactId)
+            assert.deepEqual(result.doc.pages[0].blocks[0], relationship.doc.pages[0].blocks[0])
+            assert.equal(result.doc.pages[0].blocks[1].props.text, note)
+            const stage = preview.locator('.vw-gallery-preview-stage')
+            await stage.getByText(note, { exact: true }).waitFor({ timeout: resultTimeout })
+            assert.ok(await stage.locator(edge).count() >= 2)
+          }, relationship.receipt.revisionId)
+      }
+      assert.equal(modelRequests.length, requestsBefore, 'Explicit nodes, edges and text should use the local draft operation')
+    }
     assert.deepEqual(failures, [])
     return
   }

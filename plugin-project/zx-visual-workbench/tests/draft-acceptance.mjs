@@ -8,8 +8,10 @@ export async function createMiMoAcceptanceClient() {
   const lines = config.match(/^      mimo-token-plan:\r?\n((?: {8}[^\r\n]+\r?\n)+)/mu)?.[1]
   const baseURL = lines?.match(/^        baseURL:\s+(https:\/\/[^\s]+)$/mu)?.[1]
   const credentialName = lines?.match(/^        apiKeyEnv:\s+([A-Z_]+)$/mu)?.[1]
-  const model = lines?.match(/^          - id:\s+([^\s]+)$/mu)?.[1]
-  assert.ok(baseURL && credentialName === 'MIMO_API_KEY' && model, 'Read MiMo provider from the desktop pilot patch')
+  const configuredModel = lines?.match(/^          - id:\s+([^\s]+)$/mu)?.[1]
+  assert.ok(baseURL && credentialName === 'MIMO_API_KEY' && configuredModel, 'Read MiMo provider from the desktop pilot patch')
+  const model = process.env.ZX_DRAFT_MIMO_MODEL ?? configuredModel
+  if (process.env.ZX_DRAFT_MIMO_MODEL) assert.match(model, /^mimo-v2\.6-(?:pro|flash)$/u, 'Choose a MiMo acceptance model')
   const apiKey = process.env[credentialName]?.trim() || (process.platform === 'win32'
     ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
       "[Console]::Write([Environment]::GetEnvironmentVariable('MIMO_API_KEY', 'User'))"],

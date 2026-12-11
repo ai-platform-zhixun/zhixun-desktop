@@ -5,6 +5,7 @@ import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shar
 import { DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
+import { isDraftRelation } from '../shared/draftRelations'
 import { distinctValues } from '../shared/transforms'
 import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
@@ -820,6 +821,9 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
       if (!component) throw new StoreError('unknown-component', '请使用组件库中的图表名称或变体。')
       return editDraftStructure(base, page, { addBlocks: [component] }, registry, { ...owner, draftRequirements: undefined })
     }
+    case 'add-text':
+      return editDraftStructure(base, page, { addBlocks: [{ componentId: 'ui.text-block', title: edit.title, props: { text: edit.text } }] },
+        registry, { ...owner, draftRequirements: undefined })
     case 'appearance': {
       const { layout } = edit
       if (layout && page.positioning) throw new StoreError('bad-request', '此页使用自由定位，请进入画布调整布局。')
@@ -873,11 +877,20 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const persist = async (doc: WorkbenchDoc, allowHistorical = true) => {
     if (kind === 'draft' && owner.galleryDraft && !base && doc.dataSources.every(source => source.rows.length === 0)) {
-      doc = prepareDraftExamples(doc, definitions ?? await loadCatalog(), {
-        brief: owner.draftRequirements ?? purpose ?? '',
+      const catalog = definitions ?? await loadCatalog()
+      const brief = owner.draftRequirements ?? purpose ?? ''
+      const requiredRelations = new Set(owner.creationTemplate ? [] : explicitDraftCharts(brief, catalog)
+        .map(entry => entry.componentId).filter(isDraftRelation))
+      doc = prepareDraftExamples(doc, catalog, {
+        brief,
         hasSubject: Boolean(owner.draftSubject?.trim()),
         hasModelExamples: input.draftExamples !== undefined,
+        requiredRelations,
       })
+      const incomplete = doc.pages.flatMap(page => page.blocks)
+        .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
+      if (incomplete) throw new StoreError('invalid-draft-relation',
+        `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
     }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
@@ -891,7 +904,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     if (edit) {
       const registry = definitions ?? await loadCatalog()
       const doc = applyScopedDraftEdit(base, activePage, edit, input, registry, owner)
-      return persist(doc, edit.kind !== 'keep' && edit.kind !== 'replace' && edit.kind !== 'orientation')
+      return persist(doc, edit.kind !== 'keep' && edit.kind !== 'replace' && edit.kind !== 'orientation' && edit.kind !== 'add-text')
     }
   }
   const theme = base?.theme ?? owner.creationTemplate?.theme ?? { mode: 'dark' as const, accent: '#4c8dff', density: 'compact' as const }

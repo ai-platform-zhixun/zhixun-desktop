@@ -1,4 +1,5 @@
 import { isRecord } from './schema'
+import { normalizeDraftRelation } from './draftRelations'
 import type { DraftExample } from './types'
 
 type Rows = DraftExample['rows']
@@ -67,5 +68,6 @@ export function validateDraftExample(value: unknown, fields?: readonly ExampleFi
   if (componentId === 'chart.map' && !rows.some(row => row.type === 'city' && mapping.label && typeof row[mapping.label] === 'string'
     || row.type === 'route' && typeof row.source === 'string' && typeof row.target === 'string'
     || mapping.category && chinaProvince.test(String(row[mapping.category] ?? '').trim()))) return undefined
-  return { rows, mapping }
+  const example = { rows, mapping }
+  return componentId ? normalizeDraftRelation(example, componentId) : example
 }

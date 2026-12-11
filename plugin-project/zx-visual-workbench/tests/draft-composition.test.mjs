@@ -23,9 +23,10 @@ try {
       export * from './src/shared/draftComponentGuidance.ts'
       export * from './src/shared/draftPlans.ts'
       export * from './src/shared/workbenchScope.ts'
+      export { validateDraftExample } from './src/shared/draftExamples.ts'
       export { schemaMerge } from './src/shared/schema.ts'
       export * from './src/host/draft-layout.ts'
-      export { evaluateDraftTurn } from './src/host/gallery-draft-intent.ts'
+      export { evaluateDraftTurn, draftFallbackInput } from './src/host/gallery-draft-intent.ts'
       export { SessionArtifactStore } from './src/host/session-artifacts.ts'
       export { executeVisualWorkbench } from './src/host/session-workbench.ts'
       export { storageRootOf } from './src/host/storage.ts'
@@ -50,7 +51,73 @@ try {
 
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
-  draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge } = source
+  draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('relation drafts render a business chain even when the planner picks the wrong component', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-relations-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const catalog = registry.all()
+  const owner = { sessionId: 'relations', attachments: [], galleryDraft: true, signal: t.signal }
+  const cases = [
+    ['做一张门店开业项目的任务依赖图，先完成选址再装修，最后验收', 'process.dependency-graph', '装修'],
+    ['用流程图画出提交申请、主管审批和财务报销的先后顺序', 'process.flow-chart', '主管审批'],
+    ['用一张业务流程图说明供应商入驻。环节叫「资料提交」「合规复核」「建档启用」；提交后复核，复核完成才建档，只保留流程图。',
+      'process.flow-chart', '合规复核'],
+    ['给运营中心画一张组织架构图，包含客服组和渠道组', 'process.org-tree', '客服组'],
+  ]
+  for (const [brief, id, label] of cases) {
+    assert.equal(evaluateDraftTurn([], brief, false).local, true)
+    const result = await executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.gantt' }] },
+      { ...owner, draftRequirements: brief }, undefined, catalog)
+    const block = result.doc.pages[0].blocks[0]
+    assert.equal(block.componentId, id)
+    assert.ok(block.draftExample.rows.some(row => Object.values(row).includes(label)), brief)
+    const component = registry.get(id)
+    const markup = renderToStaticMarkup(createElement(component.render, {
+      data: component.prepare(block.draftExample, {}), config: {}, style: {}, width: 650, height: 330,
+      emit: () => {}, filter: () => {}, clearFilter: () => {},
+    }))
+    assert.match(markup, new RegExp(label, 'u'))
+    assert.match(markup, id === 'process.org-tree' ? /<path\b/ : /marker-end=/u)
+  }
+  await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.flow-chart' }] },
+    { ...owner, draftRequirements: '请用业务流程图展示合作伙伴审批路径' }, undefined, catalog), { code: 'invalid-draft-relation' })
+  assert.equal(artifacts.list(owner.sessionId).length, cases.length)
+})
+
+test('flat relationship rows become renderable edges and dangling links are rejected', () => {
+  const id = 'process.flow-chart'
+  const fields = registry.get(id).fields
+  const mapping = { node: '任务', relation: '下一站', label: '名称' }
+  const rows = [{ 任务: 'a', 下一站: 'b', 名称: '填写申请' }, { 任务: 'b', 下一站: '', 名称: '财务审批' }]
+  const example = validateDraftExample({ rows, mapping }, fields, id)
+  assert.equal(example.rows.filter(row => row.type === 'link').length, 1)
+  assert.equal(example.rows.filter(row => row.type === 'node').length, 2)
+  assert.equal(validateDraftExample({ rows: [rows[0], { ...rows[1], 任务: 'missing' }], mapping }, fields, id), undefined)
+})
+
+test('explicit text boxes preserve the quoted text and the existing draft cards', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-note-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const owner = { sessionId: 'text', attachments: [], galleryDraft: true, signal: t.signal }
+  const catalog = registry.all()
+  const create = '生成一个草稿，只放一个文字框，写「试行期间每周五集中复盘。」'
+  const intent = evaluateDraftTurn([], create, false)
+  assert.equal(intent.local, true)
+  const first = await executeVisualWorkbench(artifacts, draftFallbackInput(intent, false), { ...owner, draftRequirements: create }, undefined, catalog)
+  assert.deepEqual(first.doc.pages[0].blocks.map(block => [block.componentId, block.props.text]), [['ui.text-block', '试行期间每周五集中复盘。']])
+  const append = '保留当前流程图，再加一个文字框，标题叫处理口径，写「审批结束后，由财务在两个工作日内处理。」'
+  assert.equal(evaluateDraftTurn([], append, true).local, true)
+  const second = await executeVisualWorkbench(artifacts, { kind: 'draft', artifactId: first.receipt.artifactId,
+    revisionId: first.receipt.revisionId }, { ...owner, draftRequirements: append }, undefined, catalog)
+  assert.equal(second.receipt.artifactId, first.receipt.artifactId)
+  assert.notEqual(second.receipt.revisionId, first.receipt.revisionId)
+  assert.deepEqual(second.doc.pages[0].blocks[0], first.doc.pages[0].blocks[0])
+  assert.equal(second.doc.pages[0].blocks[1].title, '处理口径')
+  assert.equal(second.doc.pages[0].blocks[1].props.text, '审批结束后，由财务在两个工作日内处理。')
+})
 
 test('preview reflow snaps compact cards to the actual previous edge on wide and narrow panes', () => {
   const metric = id => ({ id, componentId: 'ui.metric-card', title: id, props: {}, style: {}, x: 0, y: 0, w: 4, h: 4,

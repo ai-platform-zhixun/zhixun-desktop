@@ -54,6 +54,7 @@ interface GalleryDraftTurn {
   result?: { receipt: SessionArtifactReceipt; doc: WorkbenchDoc }
   pending?: Promise<{ receipt: SessionArtifactReceipt; doc: WorkbenchDoc }>
   error?: string
+  relationValidationFailed?: true
   state: 'running' | 'failed' | 'cancelled' | 'done'
   fallback?: { input: Record<string, unknown>; operation: DraftOperation }
   attempted?: { input: Record<string, unknown>; operation: DraftOperation }
@@ -320,10 +321,13 @@ export class GalleryWorkspaceStore {
       turn.result = result
       turn.state = 'done'
       turn.error = undefined
+      turn.relationValidationFailed = undefined
       this.completedDrafts.set(sessionId, turn)
       return result
     }).catch(error => {
-      const validation = error instanceof StoreError && ['bad-request', 'invalid-fields', 'unknown-component', 'not-found', 'revision-conflict', 'conflict'].includes(error.code)
+      const invalidRelation = error instanceof StoreError && error.code === 'invalid-draft-relation'
+      const validation = invalidRelation || error instanceof StoreError && ['bad-request', 'invalid-fields', 'unknown-component', 'not-found', 'revision-conflict', 'conflict'].includes(error.code)
+      if (invalidRelation) turn.relationValidationFailed = true
       if (!validation) turn.attempted = { input: requested, operation }
       turn.error = operationSignal.aborted ? undefined : error instanceof Error ? error.message : String(error)
       if (turn.local?.dispatched) this.endDraftTurn(sessionId, turn.id, operationSignal.aborted ? 'cancelled' : 'failed',
@@ -392,12 +396,12 @@ export class GalleryWorkspaceStore {
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     turn.error ??= options.toolError
-    if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan)
+    if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan || turn.relationValidationFailed)
       && !turn.local.dispatched && !turn.semanticRepair) {
       turn.semanticRepair = true
       return undefined
     }
-    if (turn.error && (turn.local.dispatched || !turn.fallback)) {
+    if (turn.error && (turn.local.dispatched || !turn.fallback || turn.relationValidationFailed)) {
       this.endDraftTurn(sessionId, turn.id, 'failed', turn.error)
       return { text: `草稿未保存。${turn.error}` }
     }

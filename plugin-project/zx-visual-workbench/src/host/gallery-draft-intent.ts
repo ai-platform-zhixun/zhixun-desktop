@@ -1,5 +1,6 @@
 import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
+import { namedDraftRelationComponent } from '../shared/draftRelations'
 import { isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 import type { Block } from '../shared/types'
 
@@ -10,6 +11,9 @@ export const DRAFT_COMPONENT_ALIASES: Readonly<Record<string, readonly string[]>
   'chart.bar': ['柱图', '柱形图'],
   'ui.table': ['明细表格', '明细表', '数据表格', '详情表', 'detail table'],
   'ui.pivot-table': ['交叉表', '透视表'],
+  'process.org-tree': ['组织架构图', '组织关系图'],
+  'process.dependency-graph': ['任务依赖图', '项目依赖图'],
+  'process.flow-chart': ['流程图', '审批流程图'],
 }
 const REQUEST = /(?:数图|图表|看板|大屏|仪表盘|可视化|构图|草稿|(?:做|制作|生成|创建|绘制|画).{0,32}[图表]|\b(?:dashboard|visualization|visual draft|chart|canvas|layout|draft)\b)/iu
 const SUBJECT = /(?:招聘|部门|组织|人员|员工|绩效|项目|会议|销售|库存|区域|进度|异常|趋势|对比|排名|漏斗|指标|分布|业务|运营|收入|出差|差旅|hiring|employee|organization|meeting|project|sales|regional|progress|trend|ranking|funnel|inventory|business travel)/iu
@@ -107,10 +111,27 @@ export type DraftCardAction = { kind: 'replace'; target?: string; component: str
   | { kind: 'remove'; target?: string } | { kind: 'rename'; target?: string; title: string }
   | { kind: 'orientation'; target?: string; orientation: 'horizontal' | 'vertical' }
 export type DraftEdit = DraftCardAction | { kind: 'add' | 'keep'; component: string }
+  | { kind: 'add-text'; title: string; text: string }
   | { kind: 'appearance'; title?: string; themeMode?: 'light' | 'dark'; layout?: 'rows' | 'grid' }
+
+const TEXT_BOX = '(?:文字框|文本框|文字信息块|文字说明块)'
+const NOTE_CONTENT = /^(?:[，,：:\s]+)?(?:(?:标题(?:为|叫|用|是)\s*(?:[「“"]([^」”"]+)[」”"]|([^，,。\n]+))[，,]\s*)?)(?:写(?:上|着)?|(?:内容|正文)(?:是|为)?)[：:\s]*[「“"]([^」”"]{1,10000})[」”"]\s*[。！.]?$/u
+const APPEND_TEXT_BOX = new RegExp(String.raw`^(?:请\s*)?(?:保留[^，,。；;\n]+[，,]\s*)?(?:再\s*)?(?:加|添加|增加|补充)\s*(?:(?:一|1)(?:个|块))?\s*${TEXT_BOX}`, 'u')
+const CREATE_TEXT_BOX = new RegExp(String.raw`^(?:请\s*)?(?:(?:生成|创建|做)\s*(?:一个|一份|一页)?(?:说明页)?草稿[，,]\s*(?:只|仅)(?:放|用|加)\s*(?:一个|一块)?\s*${TEXT_BOX}|用\s*(?:一个|一块)?\s*${TEXT_BOX}\s*(?:生成|创建|做)\s*(?:一份|一页)?(?:说明页)?草稿)`, 'u')
+
+function readTextBox(prompt: string, start: RegExp) {
+  const prefix = start.exec(prompt.trim())
+  if (!prefix) return undefined
+  const content = NOTE_CONTENT.exec(prompt.trim().slice(prefix[0].length))
+  if (!content?.[3].trim()) return undefined
+  const title = (content[1] ?? content[2])?.trim() || '文字说明'
+  return { title, text: content[3] }
+}
 
 /** Parse discrete edits without accepting compound or negated requests as direct writes. */
 export function readDraftEdit(text: string): DraftEdit | undefined {
+  const note = readTextBox(text, APPEND_TEXT_BOX)
+  if (note) return { kind: 'add-text', ...note }
   const prompt = text.normalize('NFKC').trim().replace(/[。！.!]$/u, '').trim()
     .replace(unchangedRemainder, '').replace(correctionLead, '').replace(/吧$/u, '')
   const keep = draftOnlyComponentLabel(prompt)
@@ -209,6 +230,7 @@ export interface DraftTurnIntent {
   semantic?: true
   selectionPlan?: DraftPlanId
   developmentDiagram?: true
+  namedRelation?: string
   remainingQuestions: number
   requirements: string
   constraints: string
@@ -343,6 +365,9 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     ? correctedReplacement(rawRequirement, previousEdit) : rawRequirement
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
+  const newDraft = (!hasDraft || NEW_ARTIFACT.test(current)) && !hasSelection
+  const namedRelation = newDraft ? namedDraftRelationComponent(latestConstraint) : undefined
+  const directCreation = newDraft && Boolean(readTextBox(latestConstraint, CREATE_TEXT_BOX) || namedRelation)
   const initialRequest = thread.findIndex(line => line.role === 'user' && !isDevelopmentDiagramRequest(draftConstraintText(line.text)) &&
     (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text) || creationBrief(line.text, hasSelection)))
   const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user')
@@ -376,7 +401,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   goal.supporting ??= optionalGoal.supporting
   goal.appearance ??= optionalGoal.appearance
   const evidence = requirements.join('\n').slice(-2400)
-  const force = draft && !metricQuestion && (DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
+  const force = draft && !metricQuestion && (directCreation || DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
   const planId = planFor(constraints, goal.focus)
   const travelPlan = planId === 'travel' || planId === 'travel-count'
@@ -389,7 +414,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
-  const local = draft && (usesShortcut || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
   const semantic = Boolean(current.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(current)
     && !(hasDraft && prohibitsDraftEdit(current))
@@ -398,6 +423,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
     ...(developmentDiagram ? { developmentDiagram: true } : {}),
+    ...(namedRelation ? { namedRelation } : {}),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 
@@ -419,6 +445,11 @@ function latestMatch<T>(texts: readonly string[], options: readonly { pattern: R
 }
 
 export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition: boolean): Record<string, unknown> {
+  const textBox = !preserveComposition && readTextBox(draftConstraintText(intent.latestRequirement), CREATE_TEXT_BOX)
+  if (textBox) return { kind: 'draft', title: textBox.title,
+    charts: [{ componentId: 'ui.text-block', title: textBox.title, props: { text: textBox.text } }] }
+  const relation = !preserveComposition && intent.namedRelation
+  if (relation) return { kind: 'draft', charts: [{ componentId: relation, role: 'main' }] }
   const text = intent.requirements
   const recent = [draftConstraintText(intent.latestRequirement),
     ...preserveComposition ? [] : intent.constraints.split('\n').reverse(),
