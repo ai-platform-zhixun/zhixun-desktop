@@ -275,15 +275,19 @@ async function start(proxyPort) {
   if (cdp === undefined) throw new Error('Official preview did not expose its renderer')
   for (let attempt = 0; attempt < 100; attempt++) {
     for (const page of cdp.contexts().flatMap(context => context.pages())) {
-      const skip = page.locator('#preview-skip, #skip-key').first()
-      if (await skip.isVisible()) await skip.click({ timeout: 3000 }).catch(() => {})
-      if (await page.locator('[data-composer-input]').first().isVisible()
-        || (projectMode || galleryMode) && await page.locator('.vw-gallery-shell, .vw-workspace-header').first().isVisible()) {
-        if (expectedInstallerHash !== undefined) {
-          const actualHash = /Preview installer SHA256 ([0-9a-f]{64})/iu.exec(startupOutput)?.[1]?.toLowerCase()
-          assert.equal(actualHash, expectedInstallerHash, 'The preview must use the exact approved installer on every launch')
+      try {
+        const skip = page.locator('#preview-skip, #skip-key').first()
+        if (await skip.isVisible()) await skip.click({ timeout: 3000 }).catch(() => {})
+        if (await page.locator('[data-composer-input]').first().isVisible()
+          || (projectMode || galleryMode) && await page.locator('.vw-gallery-shell, .vw-workspace-header').first().isVisible()) {
+          if (expectedInstallerHash !== undefined) {
+            const actualHash = /Preview installer SHA256 ([0-9a-f]{64})/iu.exec(startupOutput)?.[1]?.toLowerCase()
+            assert.equal(actualHash, expectedInstallerHash, 'The preview must use the exact approved installer on every launch')
+          }
+          return page
         }
-        return page
+      } catch (error) {
+        if (!page.isClosed() || !cdp.isConnected()) throw error
       }
     }
     await pause(300)
