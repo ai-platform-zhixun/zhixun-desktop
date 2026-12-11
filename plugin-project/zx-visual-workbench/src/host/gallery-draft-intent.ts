@@ -69,7 +69,8 @@ export function draftReplacementRequest(text: string): { target?: string; compon
   const english = normalized.match(/^(?:please\s+)?(?:replace\s+([^,.!?;\n]+?)\s+with|switch\s+to)\s+([^,.!?;\n]+?)[.!]?$/iu)
   const target = match?.[1] ?? english?.[1]
   const label = match?.[3] ?? english?.[2]
-  if (!label || match?.[2] === '改成' && !hasNamedComponent(label)) return undefined
+  if (!label || match?.[2] === '改成' && target && !/^[「“]/u.test(target)
+    && /(?:标题|名称|主题|背景|颜色|配色|布局|尺寸|大小|宽度|高度|字段|样式|数据源)$/u.test(target.trim())) return undefined
   const component = unquote(label)
   return component && !appearanceLabel.test(component) ? { target: target && unquote(target), component } : undefined
 }

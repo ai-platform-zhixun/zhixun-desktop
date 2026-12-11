@@ -756,6 +756,33 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     await questionPanel(page).getByRole('button', { name: '跳过', exact: true }).click({ timeout: resultTimeout })
     await pane.getByText('已跳过本轮草稿操作。', { exact: true }).waitFor({ timeout: resultTimeout })
     assert.equal(await preview.getAttribute('data-draft-revision'), choiceResult.receipt.revisionId)
+
+    const replacements = [
+      ['折线图', 'chart.line', {}, 'path'],
+      ['散点图', 'chart.scatter', {}, 'circle'],
+      ['热力图（矩阵热力图）', 'chart.heatmap', { mode: 'matrix' }, 'rect'],
+      ['Box plot', 'chart.boxplot', {}, '[data-boxplot-mark="median"]'],
+      ['树图（纵向）', 'chart.tree', { orientation: 'vertical' }, '[data-group^="depth:"]'],
+      ['桑基图', 'chart.sankey', {}, '[data-key]'],
+      ['真实中国地图', 'chart.map', {}, '[data-map="province"]'],
+      ['横向柱状图', 'chart.bar', { orientation: 'horizontal' }, 'rect'],
+    ]
+    let current = choiceResult
+    for (const [name, type, props, mark] of replacements) {
+      const changed = await receive(replacementSession,
+        () => enter(`把「各部门离职率对比」改成${name}`), current.receipt.revisionId)
+      const [card, sibling] = changed.doc.pages[0].blocks
+      assert.equal(changed.receipt.artifactId, current.receipt.artifactId, name)
+      assert.equal(card.id, originalCard.id, name)
+      assert.equal(card.componentId, type, name)
+      for (const [key, value] of Object.entries(props)) assert.deepEqual(card.props[key], value, `${name}: ${key}`)
+      assert.deepEqual(sibling, choiceResult.doc.pages[0].blocks[1], name)
+      const visual = preview.locator('.zx-infinite-card').filter({ hasText: originalCard.title }).locator('svg[role="img"]')
+      await visual.locator(mark).first().waitFor({ timeout: resultTimeout })
+      current = changed
+      console.log(`Final desktop: ${name} saved and rendered a data mark.`)
+    }
+
     const guided = await openNew()
     await enter('帮我做一张图')
     await questionPanel(page).getByRole('radio', { name: '不同对象的对比排名' }).waitFor({ timeout: resultTimeout })

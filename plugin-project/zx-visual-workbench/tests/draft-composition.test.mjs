@@ -4,34 +4,51 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const root = resolve(import.meta.dirname, '..')
 const store = resolve(root, '../../node_modules/.pnpm')
 const esbuild = require(join(store, 'esbuild@0.28.2/node_modules/esbuild/lib/main.js'))
+const reactPath = join(store, 'react@18.3.1/node_modules/react')
+const { createElement } = require(reactPath)
+const { renderToStaticMarkup } = require(join(store, 'react-dom@18.3.1_react@18.3.1/node_modules/react-dom/server'))
 const work = await mkdtemp(join(tmpdir(), 'zx-draft-composition-'))
 
 let source
 try {
-  const bundle = join(work, 'draft.cjs')
+  const bundle = join(work, 'draft.mjs')
   await esbuild.build({
     stdin: { contents: `
       export * from './src/shared/draftComponentGuidance.ts'
       export * from './src/shared/draftPlans.ts'
+      export { schemaMerge } from './src/shared/schema.ts'
       export * from './src/host/draft-layout.ts'
+      export { evaluateDraftTurn } from './src/host/gallery-draft-intent.ts'
+      export { SessionArtifactStore } from './src/host/session-artifacts.ts'
+      export { executeVisualWorkbench } from './src/host/session-workbench.ts'
+      export { storageRootOf } from './src/host/storage.ts'
+      export { draftPreviewDocument } from './src/client/app/draftPreview.ts'
       export { registry } from './src/client/registry/index.ts'
       export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
     `, resolveDir: root },
-    outfile: bundle, platform: 'node', format: 'cjs', bundle: true, jsx: 'automatic',
-    alias: { react: join(store, 'react@18.3.1/node_modules/react') },
+    outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+    alias: { xlsx: join(store, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
+    plugins: [{ name: 'shared-react', setup(build) {
+      build.onResolve({ filter: /^react(?:\/jsx-runtime)?$/ }, args => ({
+        path: pathToFileURL(join(reactPath, args.path === 'react' ? 'index.js' : 'jsx-runtime.js')).href, external: true,
+      }))
+    } }],
   })
-  source = require(bundle)
+  source = await import(pathToFileURL(bundle).href)
 } finally {
   await rm(work, { recursive: true, force: true })
 }
 
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
-  layoutDraftBlocks, rankDraftComponentChoices, registry } = source
+  layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
+  draftPreviewDocument, schemaMerge } = source
 
 test('the registered component and gallery variant sets have readable selection guidance', () => {
   for (const component of registry.all()) {
@@ -69,6 +86,122 @@ test('space and purpose filter the registered candidate set', () => {
     .every(choice => choice.guidance.geometry.minColumns <= 5))
   assert.ok(!rankDraftComponentChoices({ purpose: 'details', availableColumns: 5 }, definitions)
     .some(choice => choice.componentId === 'ui.pivot-table'))
+})
+
+test('the live registry drives conversation replacements, saved scope, and draft previews', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-switches-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 5 })
+  t.after(async () => {
+    artifacts.close()
+    await rm(directory, { recursive: true, force: true })
+  })
+  const catalog = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  const owner = { sessionId: 'draft-switches', attachments: [], galleryDraft: true, signal: t.signal }
+  const run = (input, constraints) => executeVisualWorkbench(artifacts, { kind: 'draft', ...input },
+    { ...owner, draftRequirements: constraints }, undefined, catalog)
+  const { doc } = await run({ title: '员工离职分析', charts: [
+    { componentId: 'chart.bar', title: '各部门离职率对比' }, { componentId: 'chart.line', title: '月度离职趋势' },
+  ] })
+  const first = doc.pages[0]
+  const page = { ...first, id: 'second', blocks: first.blocks.map(block => ({ ...block, id: `second-${block.id}` })) }
+  const [target, sibling] = page.blocks
+  const draft = { ...doc, pages: [first, page] }
+  const variantNames = variant => [variant.name.zh, variant.name.en, ...(variant.aliases ?? [])]
+  const variantsByName = new Map()
+  for (const component of catalog) {
+    for (const variant of component.draftVariants) {
+      for (const name of new Set(variantNames(variant).map(label => label.normalize('NFKC').toLowerCase().trim()))) {
+        variantsByName.set(name, (variantsByName.get(name) ?? 0) + 1)
+      }
+    }
+  }
+  let checks = 0
+  let renders = 0
+  const failures = []
+  for (const component of catalog) {
+    const labels = [{ name: component.id }]
+    if (!component.id.startsWith('dsh-context.')) labels.push({ name: component.name.zh }, { name: component.name.en, verb: '改成' })
+    for (const variant of component.draftVariants) {
+      labels.push({ name: `${component.name.zh}（${variant.name.zh}）`, variant, validateRender: true })
+      const seen = new Set()
+      for (const name of variantNames(variant)) {
+        const key = name.normalize('NFKC').toLowerCase().trim()
+        if (variantsByName.get(key) === 1 && !seen.has(key)) labels.push({ name, variant })
+        seen.add(key)
+      }
+    }
+    for (const { name, variant, validateRender, verb = '换成' } of labels) {
+      try {
+        const request = `把「${target.title}」${verb}${name}`
+        const intent = evaluateDraftTurn([], request, true)
+        assert.ok(intent.local && intent.force && !intent.newArtifact && !intent.question, 'Expected a local edit without another question')
+        const base = artifacts.create(owner.sessionId, draft)
+        const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
+        const saved = await run(input, intent.latestRequirement)
+        const [changed, unchanged] = saved.doc.pages[1].blocks
+        assert.equal(saved.receipt.artifactId, input.artifactId)
+        assert.notEqual(saved.receipt.revisionId, input.revisionId)
+        assert.equal(changed.componentId, component.id)
+        assert.equal(changed.id, target.id)
+        assert.equal(changed.title, target.title)
+        assert.equal(changed.binding.sourceId, target.binding.sourceId)
+        assert.equal(changed.binding.pending, true)
+        assert.deepEqual(unchanged, sibling)
+        assert.deepEqual(saved.doc.pages[0], first)
+        assert.deepEqual(saved.doc.dataSources, draft.dataSources)
+        for (const [key, value] of Object.entries(variant?.props ?? {})) assert.deepEqual(changed.props[key], value, key)
+        const preview = draftPreviewDocument(saved.doc, 1, 'zh')
+        assert.equal(preview.substituted, false)
+        const prepared = preview.doc.pages[1].blocks[0]
+        assert.equal(prepared.componentId, component.id)
+        const rows = preview.doc.dataSources.find(entry => entry.id === prepared.binding.sourceId)?.rows ?? []
+        if (!component.dataOptional) assert.ok(rows.length, 'Expected a nonempty, local example for a component that requires data')
+        assert.deepEqual(artifacts.get(owner.sessionId, input.artifactId).doc, saved.doc)
+        assert.deepEqual(artifacts.get(owner.sessionId, input.artifactId, input.revisionId).doc, base.doc)
+        checks++
+        if (name === component.id || validateRender) {
+          if (component.kind === 'chart') {
+            const config = schemaMerge(component.propsSchema, prepared.props)
+            const fields = [...new Set(rows.flatMap(Object.keys))]
+            const data = component.prepare({ rows, fields, mapping: prepared.binding.mapping }, config)
+            const markup = renderToStaticMarkup(createElement(component.render, {
+              data, config, style: schemaMerge(component.styleSchema, prepared.style), width: 768, height: 380,
+              emit() {}, clearFilter() {}, filter: {}, lang: 'zh',
+            }))
+            assert.ok(/<(?:svg|canvas)\b|<(?:div|span)[^>]+(?:title|aria-label)=/u.test(markup), 'Expected rendered chart content')
+            assert.ok(!/\b(?:NaN|Infinity)\b|暂无数据/u.test(markup), 'Preview contains invalid values or the empty-data message')
+            renders++
+          }
+          const changedVersion = { ...input, revisionId: saved.receipt.revisionId }
+          const restored = await run(changedVersion, `把「${target.title}」换成柱状图`)
+          assert.equal(restored.receipt.artifactId, input.artifactId)
+          assert.notEqual(restored.receipt.revisionId, saved.receipt.revisionId)
+          assert.equal(restored.doc.pages[1].blocks[0].id, target.id)
+          assert.equal(restored.doc.pages[1].blocks[0].componentId, 'chart.bar')
+          assert.deepEqual(restored.doc.pages[0], first)
+          assert.deepEqual(restored.doc.pages[1].blocks[1], sibling)
+          assert.deepEqual(restored.doc.dataSources, draft.dataSources)
+          checks++
+        }
+      } catch (error) {
+        failures.push(`${component.id} · ${verb}${name}: ${error.message}`)
+      }
+    }
+  }
+  const base = artifacts.create(owner.sessionId, draft)
+  const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
+  const ambiguousNames = [...variantsByName].filter(([, count]) => count > 1).map(([name]) => name)
+  for (const label of [...ambiguousNames, '无此组件']) {
+    await assert.rejects(run(input, `把「${target.title}」换成${label}`), { code: 'unknown-component' })
+    assert.equal(artifacts.get(owner.sessionId, input.artifactId).receipt.revisionId, input.revisionId)
+  }
+  const single = await run({ charts: [{ componentId: 'chart.bar' }] })
+  const intent = evaluateDraftTurn([], '改成Heatmap', true)
+  assert.ok(intent.local && intent.force)
+  const changed = await run(single.receipt, intent.latestRequirement)
+  assert.equal(changed.doc.pages[0].blocks[0].componentId, 'chart.heatmap')
+  assert.deepEqual(failures, [])
+  t.diagnostic(`${catalog.length} components, ${catalog.flatMap(component => component.draftVariants).length} variants, ${checks} verified replacements, ${renders} chart renders`)
 })
 
 test('fallback layouts follow the leading question for the same topic', () => {

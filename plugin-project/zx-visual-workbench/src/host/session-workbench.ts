@@ -132,6 +132,19 @@ const draftText = (value: string) => value.normalize('NFKC').toLowerCase().trim(
 function explicitDraftCharts(prompt: string, catalog: readonly CatalogComponent[], exactLabel = false) {
   const text = draftText(prompt)
   const lowerNames = (name: LocalText) => [name.zh, name.en]
+  if (exactLabel) {
+    const byId = catalog.find(component => draftText(component.id) === text)
+    if (byId) return [{ componentId: byId.id, variant: undefined }]
+    const components = catalog.filter(component => !component.id.startsWith('dsh-context.'))
+    const hasLabel = (names: readonly string[]) => names.some(name => draftText(name) === text)
+    const variants = components.flatMap(component => (component.draftVariants ?? [])
+      .filter(variant => hasLabel([`${component.id}:${variant.id}`, ...lowerNames(variant.name), ...(variant.aliases ?? []),
+        `${component.name.zh}（${variant.name.zh}）`, `${component.name.en} (${variant.name.en})`]))
+      .map(variant => ({ componentId: component.id, variant: variant.id })))
+    if (variants.length) return variants.length === 1 ? variants : []
+    const defaults = components.filter(component => hasLabel([...lowerNames(component.name), ...(DRAFT_COMPONENT_ALIASES[component.id] ?? [])]))
+    return defaults.length === 1 ? [{ componentId: defaults[0].id, variant: undefined }] : []
+  }
   const matches = catalog.filter(component => !component.id.startsWith('dsh-context.')).flatMap(component => [
     { componentId: component.id, variant: undefined, names: [component.id, ...lowerNames(component.name), ...(DRAFT_COMPONENT_ALIASES[component.id] ?? [])] },
     ...(component.draftVariants ?? []).map(variant => ({ componentId: component.id, variant: variant.id,
@@ -139,7 +152,6 @@ function explicitDraftCharts(prompt: string, catalog: readonly CatalogComponent[
   ]).flatMap(({ names, ...choice }) => names.map(draftText)
     .filter(name => /[\p{Script=Han}]/u.test(name) ? name.length >= 2 : name.length >= 3 && /[\s.:]/u.test(name))
     .flatMap(name => {
-      if (exactLabel && name !== text) return []
       const index = text.indexOf(name)
       if (index < 0) return []
       const end = index + name.length
@@ -673,7 +685,7 @@ function editSpecificDraftCard(base: WorkbenchDoc, page: WorkbenchDoc['pages'][n
       { ...owner, draftRequirements: undefined, creationComponents: undefined })
   }
   const [selection] = explicitDraftCharts(request.component, registry, true)
-  if (!selection) throw new StoreError('unknown-component', '请使用组件库中的图表名称或变体。')
+  if (!selection) throw new StoreError('unknown-component', '请使用组件库中的组件名称。指定变体时，可写成「组件名称（变体名称）」。')
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
   const { block, component } = makeBlock(selection, 0, 1, emptyTable, registry, true)
   const replacement = { ...original, componentId: block.componentId, props: block.props, style: block.style,
