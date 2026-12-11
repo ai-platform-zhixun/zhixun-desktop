@@ -103,7 +103,15 @@ try {
   await copyFile(join(dirname(require.resolve('zod/package.json')), 'LICENSE'), join(root, 'LICENSE.zod'))
   if (process.argv.includes('--pack')) {
     await mkdir(join(root, 'release'), { recursive: true })
-    console.log(execSync('npm pack --offline --ignore-scripts --pack-destination release --json', { cwd: root, encoding: 'utf8' }))
+    const packed = JSON.parse(execSync('npm pack --offline --ignore-scripts --pack-destination release --json', { cwd: root, encoding: 'utf8' }))
+    for (const archive of packed) {
+      const filename = archive.filename.replaceAll('+', '-')
+      if (archive.filename !== filename) {
+        await rename(join(root, 'release', archive.filename), join(root, 'release', filename))
+        archive.filename = filename
+      }
+    }
+    console.log(JSON.stringify(packed, null, 2))
   }
   console.log(`Built Zhixun market with ${manifest.resources.length} local resources.`)
 } finally {

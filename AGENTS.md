@@ -28,6 +28,8 @@
 
 智询员工只通过原有「账号KEY」配置凭据。Host 保存的同一把 Key 用于模型网关和后台成员识别。左下角「登录」打开原有设置项。没有 Key 时允许进入本地工作区，企业市场按后台身份和部门授权。Windows 验收覆盖跳过、从原入口保存 Key、姓名回显和市场可见范围。
 
+智询后台断开时保留「插件 · 技能」入口及本机资源操作。企业安装、更新、重新启用、连接和场景确认等待后台恢复，Host 继续执行已验签的禁用与运行授权。联调使用回环代理切断测试客户端的企业请求，核对已打开的安装对话框、技能库和重试恢复。
+
 智询图表按用户指定风格选项目技能。传统风格用 [zhixun-charts-classic](.agents/skills/zhixun-charts-classic/SKILL.md)，紧凑风格用 [zhixun-charts-compact](.agents/skills/zhixun-charts-compact/SKILL.md)。两套共用 [组件清单与验收数据](.agents/shared/chart-catalog/component-spec.md)。新增组件时用同一份输入验收两套风格。默认交付可嵌入的组件样式，整页用于验证组件组合。
 
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.

@@ -1,7 +1,7 @@
 {
   "name": "dsh-market-pro",
   "description": "DSH 插件市场Pro — Agent-native DSH plugin market (plugins, Agent skills & MCP) for DeepSeek Harness with 30,000+ plugins, 100 curated skills, 200 curated MCPs, and /market-pro AI discovery.",
-  "version": "1.22.4",
+  "version": "1.22.4+zx.2",
   "author": {
     "name": "bruc3van",
     "url": "https://dsh-market-pro.com"

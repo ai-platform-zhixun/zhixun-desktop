@@ -77,9 +77,9 @@
     },
     {
       "name": "dsh-market-pro",
-      "version": "1.22.4",
+      "version": "1.22.4+zx.2",
       "directory": "dsh-market-pro",
-      "artifact": "release/dsh-market-pro-1.22.4.tgz",
+      "artifact": "release/dsh-market-pro-1.22.4-zx.2.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "LICENSE.zod", "dist/index.js", "dist/client.js", "dist/resources/manifest.json"]
     }

@@ -11,7 +11,9 @@ export interface EmployeeConfiguration {
 }
 
 /** Show the signed changes the Host can apply after a direct employee confirmation. */
-export function ConfigurationButton({ configuration, t, onApplied }: { configuration: EmployeeConfiguration; t: MarketLocale; onApplied(): void }) {
+export function ConfigurationButton({ configuration, t, onApplied, marketUnavailable = false }: {
+  configuration: EmployeeConfiguration; t: MarketLocale; onApplied(): void; marketUnavailable?: boolean
+}) {
   const [preview, setPreview] = useState<ConfigurationPreview | null>()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -19,6 +21,7 @@ export function ConfigurationButton({ configuration, t, onApplied }: { configura
   const [outcome, setOutcome] = useState<ConfigurationOutcome>()
 
   useEffect(() => {
+    if (marketUnavailable) return
     let active = true
     let pending = false
     async function check() {
@@ -35,7 +38,7 @@ export function ConfigurationButton({ configuration, t, onApplied }: { configura
     const timer = window.setInterval(() => { void check() }, 120_000)
     document.addEventListener('visibilitychange', check)
     return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
-  }, [configuration])
+  }, [configuration, marketUnavailable])
 
   async function refresh() {
     setBusy(true)
@@ -46,7 +49,7 @@ export function ConfigurationButton({ configuration, t, onApplied }: { configura
   }
 
   async function decide(decision: ConfigurationRequest['decision']) {
-    if (!preview?.confirmation || busy) return
+    if (!preview?.confirmation || busy || marketUnavailable) return
     setBusy(true)
     setUnavailable(false)
     try {
@@ -63,20 +66,20 @@ export function ConfigurationButton({ configuration, t, onApplied }: { configura
   const actionable = Boolean(preview?.profiles.length && preview.revision > 0 && (!outcome || outcome.status === 'failed'))
   if (!preview && !open && !unavailable) return null
   return <>
-    <MarketButton intent="secondary" onClick={() => { setOpen(true); setOutcome(undefined); void refresh() }}>
+    <MarketButton intent="secondary" disabled={marketUnavailable} onClick={() => { setOpen(true); setOutcome(undefined); void refresh() }}>
       {t(pending ? 'configuration.pending' : 'configuration.title')}
     </MarketButton>
     {open && <Modal open={open} title={t('configuration.title')} closeLabel={t('configuration.close')} onClose={() => { if (!busy) setOpen(false) }}
       footer={<>
-        {actionable && !unavailable && !outcome && <MarketButton intent="secondary" disabled={busy} onClick={() => { void decide('decline') }}>{t('configuration.defer')}</MarketButton>}
-        {actionable && !unavailable && !outcome && <MarketButton intent="primary" disabled={busy} onClick={() => { void decide('apply') }}>{t('configuration.apply')}</MarketButton>}
-        {(unavailable || outcome?.status === 'failed') && <MarketButton intent="secondary" disabled={busy}
+        {actionable && !unavailable && !outcome && <MarketButton intent="secondary" disabled={busy || marketUnavailable} onClick={() => { void decide('decline') }}>{t('configuration.defer')}</MarketButton>}
+        {actionable && !unavailable && !outcome && <MarketButton intent="primary" disabled={busy || marketUnavailable} onClick={() => { void decide('apply') }}>{t('configuration.apply')}</MarketButton>}
+        {(unavailable || outcome?.status === 'failed') && <MarketButton intent="secondary" disabled={busy || marketUnavailable}
           onClick={() => { setOutcome(undefined); void refresh() }}>{t('refresh')}</MarketButton>}
-        {(!actionable || outcome || unavailable) && <MarketButton intent="secondary" disabled={busy} onClick={() => setOpen(false)}>{t('configuration.close')}</MarketButton>}
+        {(!actionable || outcome || unavailable || marketUnavailable) && <MarketButton intent="secondary" disabled={busy} onClick={() => setOpen(false)}>{t('configuration.close')}</MarketButton>}
       </>}>
       <div className="dsh_market_configuration" aria-busy={busy}>
         {busy && <p role="status">{t('configuration.working')}</p>}
-        {unavailable && <p role="alert">{t('configuration.unavailable')}</p>}
+        {(unavailable || marketUnavailable) && <p role="alert">{t('configuration.unavailable')}</p>}
         {outcome && <div role="status">
           <p>{t(`configuration.result.${outcome.status}`)}</p>
           {outcome.failures.length > 0 && <p>{outcome.failures.join(', ')}</p>}

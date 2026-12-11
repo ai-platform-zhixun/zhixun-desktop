@@ -113,8 +113,13 @@ export interface SafeMarketSnapshot {
   readonly featuredMcps?: readonly import('../mcpFeatured.ts').FeaturedMcpServer[]
   readonly enterpriseCatalog?: true
   readonly enterpriseCatalogUnavailable?: boolean
+  readonly enterpriseCatalogMessage?: string
 }
 export type SafeMarketSource = ObservableSnapshot<SafeMarketSnapshot>
+
+function onlineActionsDisabled(snapshot: SafeMarketSnapshot): boolean {
+  return snapshot.enterpriseCatalog === true && snapshot.enterpriseCatalogUnavailable !== false
+}
 
 /** What the review hand-off reports back to the card that asked for it. */
 export type InstallOutcome =
@@ -684,7 +689,7 @@ function InstalledCard({ t, english, item, matched, reason, installed, snapshot,
                 ? (
                   <div className="dsh_market_updateSplit">
                     <MarketButton intent="primary"
-                      disabled={anyBusy || installBusy || item.error !== ''}
+                      disabled={onlineActionsDisabled(snapshot) || anyBusy || installBusy || item.error !== ''}
                       onClick={() => { setUpdateMenuOpen(false); onCheckUpdate(item.packageName) }}>
                       {t('update.to', { version: availableVersion })}
                     </MarketButton>
@@ -725,7 +730,7 @@ function InstalledCard({ t, english, item, matched, reason, installed, snapshot,
                   )
                 : (
                   <MarketButton intent={availableVersion ? 'primary' : 'secondary'}
-                    disabled={anyBusy || installBusy || item.error !== ''}
+                    disabled={onlineActionsDisabled(snapshot) || anyBusy || installBusy || item.error !== ''}
                     onClick={() => onCheckUpdate(item.packageName)}>
                     {availableVersion ? t('update.to', { version: availableVersion }) : t('update.check')}
                   </MarketButton>
@@ -745,7 +750,7 @@ function InstalledCard({ t, english, item, matched, reason, installed, snapshot,
               {(!snapshot.enterpriseCatalog || item.managed) && !item.self && !item.unregistered && (
                 <MarketButton
                   intent="secondary"
-                  disabled={busyRow || anyBusy || installBusy || (!item.enabled && item.blocked)
+                  disabled={busyRow || anyBusy || installBusy || (!item.enabled && (item.blocked || onlineActionsDisabled(snapshot)))
                     || (!item.enabled && (item.hostError?.code === 'incompatible-version' || item.hostError?.code === 'unsupported-platform'))
                     || (item.error !== ''
                       // An unreadable package can still be switched off by the Host, never on.
@@ -1531,6 +1536,10 @@ function PluginsPage({ t, english, snapshot, loadCatalog, peekCatalog, listInsta
     load(false)
   }, [enabled, load])
 
+  useEffect(() => {
+    if (enabled && snapshot.enterpriseCatalogUnavailable === false) load(false)
+  }, [enabled, load, snapshot.enterpriseCatalogUnavailable])
+
   const catalog = state.status === 'ready' ? state.catalog : null
   const updates = new Map<string, MarketPlugin>()
   if (snapshot.enterpriseCatalog && installedResult && catalog) {
@@ -2007,7 +2016,7 @@ function PluginsPage({ t, english, snapshot, loadCatalog, peekCatalog, listInsta
             </div>
             )
         : state.status === 'error'
-          ? (
+          ? (snapshot.enterpriseCatalogUnavailable === true ? null : (
             <MarketEmptyState
               icon="error"
               title={t('loading.errorTitle')}
@@ -2015,7 +2024,7 @@ function PluginsPage({ t, english, snapshot, loadCatalog, peekCatalog, listInsta
               primaryAction={{ label: t('loading.retry'), onClick: () => { load(true) } }}
               secondaryAction={installed.count > 0 ? { label: t('loading.viewInstalled'), onClick: () => setCategory(INSTALLED_FILTER) } : undefined}
             />
-            )
+            ))
           : catalog === null
             ? (
               <MarketLoadingState
@@ -2194,18 +2203,18 @@ function PluginsPage({ t, english, snapshot, loadCatalog, peekCatalog, listInsta
                             setCategory(INSTALLED_FILTER)
                           }}>{t('direct.manage')}</MarketButton>
                         {approvedUpdate && (
-                          <MarketButton intent="primary" disabled={installBusy} onClick={() => setDirectItem(item)}>
+                          <MarketButton intent="primary" disabled={installBusy || onlineActionsDisabled(snapshot)} onClick={() => setDirectItem(item)}>
                             {t('update.to', { version: item.localVersion ?? '' })}
                           </MarketButton>
                         )}
                         {canInstallMore && !approvedUpdate && (
-                          <MarketButton intent="primary" disabled={!directInstaller || installBusy}
+                          <MarketButton intent="primary" disabled={!directInstaller || installBusy || onlineActionsDisabled(snapshot)}
                             onClick={() => setDirectItem(item)}>{t('direct.install')}</MarketButton>
                         )}
                       </>
                       )
                     : (
-                      <MarketButton intent="primary" disabled={installBusy}
+                      <MarketButton intent="primary" disabled={installBusy || (item.managedId !== undefined && onlineActionsDisabled(snapshot))}
                         onClick={() => setDirectItem(item)}>{t(directInstaller || item.managedId ? 'direct.install' : 'local.detail')}</MarketButton>
                       )}
                 </div>
@@ -2276,6 +2285,32 @@ export function MarketSection({
   const [selectedSkill, setSelectedSkill] = useState<FeaturedSkill | null>(null)
   const [skillRevision, setSkillRevision] = useState(0)
   const [refreshingSkills, setRefreshingSkills] = useState(false)
+  const [retryingMarket, setRetryingMarket] = useState(false)
+  const marketOffline = snapshot.enterpriseCatalogUnavailable === true
+  const marketActionsDisabled = onlineActionsDisabled(snapshot)
+  useEffect(() => {
+    if (!snapshot.enterpriseCatalog) return
+    const check = () => {
+      if (document.visibilityState === 'visible') void loadCatalog(true).catch(() => undefined)
+    }
+    check()
+    const timer = window.setInterval(check, 30_000)
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('online', check)
+      window.removeEventListener('offline', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [loadCatalog, snapshot.enterpriseCatalog])
+  const retryMarket = async () => {
+    setRetryingMarket(true)
+    try { await loadCatalog(true) }
+    catch { /* The shared connection state displays the failure. */ }
+    finally { setRetryingMarket(false) }
+  }
   const unifiedSkills = unifiedDesktop && renderSlot !== undefined
   const enterpriseSkills = useMemo(() => {
     const byName = new Map<string, FeaturedSkill>()
@@ -2679,7 +2714,8 @@ export function MarketSection({
         reviewMessage={reviewResult?.status === 'error' || reviewResult?.status === 'needs-workspace' ? reviewResult.message : ''} />}
       {!directInstaller && directItem && <DirectInstallPanel item={directItem} installer={detailsOnly} t={t} readOnly
         onClose={closeInstallPanel} onInstalled={refreshInstalled} onReview={reviewInstalled}
-        reviewBusy={false} reviewAvailable={false} reviewMessage="" installApproved={installApproved} />}
+        reviewBusy={false} reviewAvailable={false} reviewMessage="" installApproved={installApproved}
+        managedInstallDisabled={marketActionsDisabled} />}
       {directInstaller && <ManualInstallPanel open={overlay.kind === 'manual-install'} installer={directInstaller} dshVersion={snapshot.dshVersion} t={t}
         onClose={closeManualPanel}
         onInstalled={handleManualInstalled}
@@ -2735,7 +2771,7 @@ export function MarketSection({
         || (page === 'mcp' && Boolean(mcpToolbar?.canAdd))
         || (snapshot.settingsReady && snapshot.value.aiAssistantEnabled)))) && (
         <div className="dsh_market_tabToolbarActions">
-          {unifiedDesktop && configuration && <ConfigurationButton configuration={configuration} t={t}
+          {unifiedDesktop && configuration && <ConfigurationButton configuration={configuration} t={t} marketUnavailable={marketActionsDisabled}
             onApplied={() => { refreshInstalled(); refreshSkillLibrary() }} />}
           {unifiedDesktop && activeTab === 'plugins' && mcp && (
             <MarketButton intent="secondary" aria-pressed={page === 'mcp'} onClick={() => setPage(page === 'mcp' ? 'plugins' : 'mcp')}
@@ -2811,6 +2847,14 @@ export function MarketSection({
         </div>
       )}
       </div>
+      {marketOffline && <div className="dsh_market_connection" data-market-connection="unavailable">
+        <div role="status">
+          <strong>{t('local.marketOfflineTitle')}</strong>
+          <p>{snapshot.enterpriseCatalogMessage || t('local.marketUnavailable')}</p>
+        </div>
+        <MarketButton intent="secondary" disabled={retryingMarket} aria-busy={retryingMarket}
+          onClick={() => { void retryMarket() }}>{t(retryingMarket ? 'refreshing' : 'retry')}</MarketButton>
+      </div>}
       {aiPickCard && (aiPickCard.status === 'error' || aiPickCard.status === 'needs-workspace') && page !== 'settings' && (
         <p className="dsh_market_status" data-error={aiPickCard.status === 'error' ? 'true' : undefined} role="status">
           {aiPickCard.message}
@@ -2886,20 +2930,22 @@ export function MarketSection({
           {unifiedSkills ? <div className="dsh_market_personalSkills">
             {manageSkills ? renderSlot('zhixun.resourceHub.skills.manage', { close }) : renderSlot('zhixun.resourceHub.skills.catalog', {
               close, enterpriseCatalog: {
-                items: enterpriseSkills.map(skill => ({ id: skill.id, name: skill.skillId, title: skill.name,
+                items: (marketActionsDisabled ? [] : enterpriseSkills).map(skill => ({ id: skill.id, name: skill.skillId, title: skill.name,
                   description: english ? skill.descriptionEn : skill.descriptionZh, category: t(`skills.featured.category.${skill.category}`),
                   ...(skill.icon ? { icon: skill.icon } : {}) })),
-                revision: skillRevision, unavailable: snapshot.enterpriseCatalogUnavailable === true,
+                revision: skillRevision,
                 open: id => setSelectedSkill(enterpriseSkills.find(skill => skill.id === id) ?? null),
               },
             })}
             {selectedSkill && <FeaturedSkillModal key={selectedSkill.id} t={t} item={selectedSkill} installed={null} defaultProjectDir=""
               folderAvailable={false} aiInstallBusy={false} aiInstallFeedback={null} onOpenFolder={openFolder} onDirectInstall={installFeaturedSkill}
+              installDisabled={marketActionsDisabled}
               onInstalled={refreshSkillLibrary} onClose={() => setSelectedSkill(null)} onViewInstalled={() => setSelectedSkill(null)} />}
           </div> : <SkillsView
             t={t}
             enterpriseCatalog={snapshot.enterpriseCatalog === true}
-            featuredSkills={snapshot.featuredSkills ?? []}
+            featuredSkills={marketActionsDisabled ? [] : snapshot.featuredSkills ?? []}
+            installDisabled={marketActionsDisabled}
             listSkills={listSkills}
             skillsSession={skillsSession}
             installFeaturedSkill={installFeaturedSkill}
@@ -2929,6 +2975,7 @@ export function MarketSection({
             featuredMcps={snapshot.featuredMcps ?? []}
             controller={mcp}
             manageApprovedMcp={manageApprovedMcp}
+            marketUnavailable={marketActionsDisabled}
             pluginVersion={snapshot.version}
             onBrowsePlugins={() => { setPage('plugins') }}
             onRegisterRefresh={onRegisterMcpRefresh}
