@@ -28,6 +28,8 @@
 
 数图口语修改回归覆盖同义说法、最新纠正、指代范围、否定与保存结果。沿用上一轮卡片目标时核对已保存的作品、版本和页。涉及统计口径且候选会产生不同结果时，验收原生选项及点选后生成的图表。提示词完善使用原始约束和可编辑建议。
 
+数图主页验收记录发送到首张卡片可见的时间，以及草稿保存后能继续发起调整的时间。简单首稿按注册构图在本地生成，保存成功后结束本轮。用安装版 `--gallery-usage --mimo` 核对自然语言首稿、连续小改和模型调用次数。
+
 企业市场沿用 DCE SUPER HARNESS 的桌面入口和独立插件工程结构。新增模块的归属与验收见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
 智询图表按用户指定风格选项目技能。传统风格用 [zhixun-charts-classic](.agents/skills/zhixun-charts-classic/SKILL.md)，紧凑风格用 [zhixun-charts-compact](.agents/skills/zhixun-charts-compact/SKILL.md)。两套共用 [组件清单与验收数据](.agents/shared/chart-catalog/component-spec.md)。新增组件时用同一份输入验收两套风格。默认交付可嵌入的组件样式，整页用于验证组件组合。

@@ -64,9 +64,9 @@
     },
     {
       "name": "zx-visual-workbench",
-      "version": "1.8.43",
+      "version": "1.8.44",
       "directory": "zx-visual-workbench",
-      "artifact": "release/zx-visual-workbench-1.8.43.tgz",
+      "artifact": "release/zx-visual-workbench-1.8.44.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "LICENSE", "dist/index.js", "dist/client.js", "dist/spreadsheet.js", "dist/assets/licenses/sheetjs-LICENSE.txt",

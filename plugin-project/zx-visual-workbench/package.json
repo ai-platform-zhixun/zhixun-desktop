@@ -1,6 +1,6 @@
 {
   "name": "zx-visual-workbench",
-  "version": "1.8.43",
+  "version": "1.8.44",
   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
   "icon": "./dist/assets/icon.svg",
   "type": "module",

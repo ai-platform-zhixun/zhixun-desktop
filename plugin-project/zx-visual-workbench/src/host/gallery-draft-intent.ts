@@ -22,7 +22,7 @@ const ANSWER = /(?:第一[个种]|第二[个种]|第[一二]项|方案[一二]|�
 const NEW_ARTIFACT = /(?:另(?:(?:外|行)?(?:做|建|生成|制作))|新建|再(?:做|来|建)一|单独做|\b(?:another|separate|new) (?:chart|dashboard|draft|canvas)\b)/iu
 const ASKING = /[？?]|(?:请问|想确认|可否|能否|请(?:先)?告诉|你(?:想|希望|倾向)|could you |would you |please (?:tell|confirm|choose))/iu
 const GENERIC_NAME = /^(?:做(?:个|一张)?(?:图|图表|数图|看板)|图|表|数图|图表|看板|生成草稿|draft|chart|dashboard)$/iu
-const PRESENT = /^(?:(?:请|帮我|我想)\s*)?(?:做一(?:张|页)|显示|展示|呈现|汇报|可视化|(?:show|display|visuali[sz]e|present)\b)/iu
+const PRESENT = /^(?:(?:请|帮我|我想)\s*)?(?:做一(?:张|页)|看看|看一下|看下|显示|展示|呈现|汇报|可视化|(?:show|display|visuali[sz]e|present)\b)/iu
 const AUDIENCE_OUTCOME = /^(?:请\s*)?(?:让|帮助|方便|使)\s*([^。！？；;，,\n]{1,28}?)(?:能|可以|快速)?\s*(?:定位|找出|识别|查看|比较|看到|看清)|^(?:please\s+)?(?:help|let|enable)\s+([^.!?\n]{1,45}?)\s+(?:to\s+)?(?:identify|locate|compare|see|find)\b/iu
 const NAMED_ACTION = /(?:要|使用|用|做|生成|画|选|设计|\b(?:create|make|draw|use|want|only|single)\b)/iu
 const FOCUS = /(?:重点(?:是|看|关注|展示)?|首要(?:看|关注|展示)?|主要(?:看|关注|展示)|优先(?:看|展示|关注)?|想(?:看|比较|了解)|关注|突出|focus on|prioriti[sz]e|highlight)/iu
@@ -46,6 +46,7 @@ const ONLY_COMPONENT_ZH = /^(?:请\s*)?(?:我\s*)?(?:只(?:想)?(?:要|留下?|�
 const ONLY_COMPONENT_EN = /^(?:please\s+)?(?:(?:i\s+)?(?:only\s+want|just\s+want)|(?:keep|leave)\s+only)\s+(?:(?:a|an|one|1|a single)\s+)?([^,.!?;\n]+?)(?:,\s*(?:remove|delete)\s+(?:the rest|everything else))?[.!]?$/iu
 const RETRY_DRAFT = /^(?:(?:请\s*)?(?:重新生成|再生成一次|重试)|(?:please\s+)?(?:regenerate|try again))[。！.!]?$/iu
 const appearanceLabel = /^(?:(?:浅色|深色|浅底|深底|白底|黑底)(?:主题|模式|背景)?|(?:通栏|单栏|网格|栅格)(?:布局)?|(?:light|dark)(?: (?:theme|mode|background))?|single column|grid)$/iu
+const compoundAppearance = /^(浅色|深色|浅底|深底|白底|黑底)(?:主题|模式|背景)?\s*(?:[、,，和与]\s*)?(通栏|单栏|网格|栅格)(?:布局)?$/u
 const unquote = (value: string) => value.trim().replace(/^[「“"']|[」”"']$/gu, '').trim()
 const combinedComponents = (value: string) => value.split(/(?:和|与|或|以及|及|\+|\band\b|\bor\b)/iu).filter(hasNamedComponent).length > 1
 const keepsOtherCards = (value: string) => /^[\s，,。！.!]*(?:(?:其余|其他)(?:卡片|图表|组件|页面|设置)?(?:和页面)?(?:均|都)?(?:保留|(?:保持)?不变)|保留(?:其余|其他)(?:卡片|图表|组件|页面|设置)?(?:和页面)?)[。！.!]?$/u.test(value)
@@ -99,6 +100,16 @@ export function readDraftEdit(text: string): DraftEdit | undefined {
   const keep = draftOnlyComponentLabel(prompt)
   if (keep && !combinedComponents(keep)) return { kind: 'keep', component: keep }
   const action = prompt.replace(/^(?:麻烦|请)?\s*帮我\s*/u, '')
+  const combinedAppearance = action.replace(/^(?:请\s*)?(?:(?:把|将)\s*(?:(?:当前|这份|这张)(?:的)?)?(?:草稿|作品|页面)(?:的(?:主题|样式))?\s*)?(?:切换(?:为|到)|改成|换成|改为|使用|用)\s*/u, '')
+    .match(compoundAppearance)
+  if (combinedAppearance) return { kind: 'appearance', themeMode: /深色|深底|黑底/u.test(combinedAppearance[1]) ? 'dark' : 'light',
+    layout: /通栏|单栏/u.test(combinedAppearance[2]) ? 'rows' : 'grid' }
+  const rename = action.match(/^(?:请\s*)?(?:把|将)\s*(「[^」]+」|“[^”]+”|[^，,。！!？?；;\n]+?)\s*(?:改名为|改名叫|更名为|重命名为|命名为)\s*(「[^」]+」|“[^”]+”|[^，,。！!？?；;\n]+)$/u)
+  if (rename) {
+    const title = unquote(rename[2])
+    if (/^(?:这份|整份|当前)?(?:的)?(?:草稿|作品|数图|看板)$/u.test(rename[1].trim())) return { kind: 'appearance', title }
+    return { kind: 'rename', target: cardReference(unquote(rename[1])), title }
+  }
   const orientation = action.match(/^(?:请\s*)?(?:(?:把|将)\s*(「[^」]+」|“[^”]+”|[^，,。！？；;\n]+?)\s*)?(?:(?:改成|换成|转成|切换为|改为)\s*)?((?:横|竖)(?:向|过来|着(?:的)?|着放))$/u)
   if (orientation) return { kind: 'orientation', target: cardReference(orientation[1] && unquote(orientation[1])),
     orientation: orientation[2].startsWith('横') ? 'horizontal' : 'vertical' }
@@ -310,7 +321,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
   const initialRequest = thread.findIndex(line => line.role === 'user' &&
-    (REQUEST.test(line.text) || namedDraftRequest(line.text) || attritionComparison(line.text)))
+    (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text)))
   const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user').map(line => contentOf(line.text)).filter(Boolean)
   const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest).filter(line => line.role === 'assistant' && ASKING.test(line.text)).length
   const remainingQuestions = Math.max(0, MAX_QUESTIONS - questions)
@@ -340,12 +351,18 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const evidence = requirements.join('\n').slice(-2400)
   const force = draft && !metricQuestion && (DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
+  const usesRegisteredPlan = force && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
+    !draftSuggestionText(latestRequirement) && planFor(constraints, goal.focus) !== 'overview'
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
   return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
     ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
-    local: draft && (directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
+    local: draft && (usesRegisteredPlan || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
+}
+
+function planFor(constraints: string, focus?: string) {
+  return inferDraftPlanId(focus ? `${constraints}\n重点看${focus}` : constraints)
 }
 
 function latestMatch<T>(texts: readonly string[], options: readonly { pattern: RegExp; value: T }[]): T | undefined {
@@ -381,7 +398,7 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
   return { kind: 'draft', ...(title ? { title } : {}),
     ...(themeMode ? { themeMode } : {}), ...(layout ? { layout } : {}),
     ...(!preserveComposition ? { ...(attritionCharts ? { charts: attritionCharts } : {
-      planId: explicitPlan ?? inferDraftPlanId(intent.goal.focus ? `${intent.constraints}\n重点看${intent.goal.focus}` : intent.constraints || text),
+      planId: explicitPlan ?? planFor(intent.constraints || text, intent.goal.focus),
     }),
       ...(text ? { purpose: (intent.goal.focus || intent.constraints || text).slice(0, 200) } : {}) } : {}) }
 }

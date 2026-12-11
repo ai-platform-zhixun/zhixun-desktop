@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cp, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { cp, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { assertDraftLayout, assertPendingSources, draftCases, draftEvidence, draftSummary } from './draft-acceptance.mjs'
+import { assertDraftLayout, assertPendingSources, createMiMoAcceptanceClient, draftCases, draftEvidence, draftSummary } from './draft-acceptance.mjs'
 
 const realModel = process.argv.includes('--mimo')
 const attendanceOnly = process.argv.includes('--attendance')
@@ -29,30 +28,10 @@ const tempParent = await realpath(tmpdir())
 const tempPrefix = 'zx-draft-matrix-'
 const temp = await mkdtemp(join(tempParent, tempPrefix))
 
-// Read a user-level Windows credential only inside the test process.
 async function liveProvider() {
-  const path = join(repo, 'apps/desktop/resources/desktop-pilot.patch.yml')
-  const config = await readFile(path, 'utf8')
-  const lines = config.match(/^      mimo-token-plan:\r?\n((?: {8}[^\r\n]+\r?\n)+)/mu)?.[1]
-  const baseURL = lines?.match(/^        baseURL:\s+(https:\/\/[^\s]+)$/mu)?.[1]
-  const credentialName = lines?.match(/^        apiKeyEnv:\s+([A-Z_]+)$/mu)?.[1]
-  const model = lines?.match(/^          - id:\s+([^\s]+)$/mu)?.[1]
-  assert.ok(baseURL && credentialName === 'MIMO_API_KEY' && model, 'Read MiMo provider from the desktop pilot patch')
-  const apiKey = process.env[credentialName]?.trim() || (process.platform === 'win32'
-    ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      "[Console]::Write([Environment]::GetEnvironmentVariable('MIMO_API_KEY', 'User'))"],
-    { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-    : undefined)
-  assert.ok(apiKey, 'MiMo verification requires MIMO_API_KEY')
+  const send = await createMiMoAcceptanceClient()
   return async (messages, tools, signal = AbortSignal.timeout(120000), maxTokens = 6000) => {
-    const response = await fetch(baseURL.replace(/\/$/u, '') + '/chat/completions', {
-      method: 'POST', headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
-      signal,
-      body: JSON.stringify({ model, messages, ...(tools?.length ? { tools } : {}),
-        max_completion_tokens: maxTokens, thinking: { type: 'disabled' } }),
-    })
-    assert.ok(response.ok, `MiMo request returned HTTP ${response.status}`)
-    const result = await response.json()
+    const result = await (await send({ messages, tools, maxTokens }, signal)).json()
     assert.ok(result.choices?.[0]?.message, 'MiMo response did not include a message')
     return result.choices[0].message
   }
@@ -207,7 +186,7 @@ try {
           }
         }
       }
-    } else if (intent.local || intent.question) {
+    } else if (!options.controlled && (intent.local || intent.question)) {
       const scope = scopeTarget(agent, agent)
       const modelSelection = { provider: 'acceptance', model: 'acceptance' }
       await ctx.waterfall(scope, 'agent/pre-step', { agent, turn: turnNumber, step: 1, signal, messages: [message], modelSelection },

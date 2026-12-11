@@ -7,8 +7,10 @@ import { createServer } from 'node:http'
 import { connect, createServer as createTcpServer } from 'node:net'
 import { basename, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
-import { assertDraftLayout, assertPendingSources, draftCases, draftEvidence, draftSummary } from './draft-acceptance.mjs'
+import { assertDraftLayout, assertPendingSources, createMiMoAcceptanceClient, draftCases, draftEvidence, draftSummary } from './draft-acceptance.mjs'
 import { galleryState, startGalleryCreation, waitForGalleryBinding, verifyGallery, verifyGalleryWelcome } from './gallery-acceptance.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -40,7 +42,11 @@ let acceptanceProfile
 const [, , mode, recordedName, recordedRevision] = process.argv
 const projectMode = mode === '--project'
 const draftSaveMode = mode === '--gallery-draft-save'
-const galleryMode = mode === '--gallery' || draftSaveMode
+const usageMode = mode === '--gallery-usage'
+const galleryMode = mode === '--gallery' || draftSaveMode || usageMode
+const usageLiveModel = usageMode && process.argv.includes('--mimo')
+const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient() : undefined
+const modelRequests = []
 const projectMarker = '数图项目对话验收'
 const projectName = '项目' + testName
 const projectChart = '项目数据部门占比'
@@ -56,7 +62,7 @@ const refinedSuggestion = '建议突出岗位积压排行和岗位明细。'
 const galleryDraftInstruction = '使用部门占比和部门明细创建待绑定草稿'
 const galleryEditInstruction = '把选中的部门占比卡片拉宽并改名为组织结构'
 const galleryDraftTitle = '部门分析待绑定草稿'
-const cancellationPrompt = '把这份草稿的标题改为「项目排期复核」'
+const cancellationPrompt = '重新构图，让负责人先看到项目待办风险，再查看各阶段进展。'
 const attendancePrompt = '我想制作一个员工出勤情况的图'
 const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
 let galleryDraft
@@ -124,6 +130,20 @@ const model = createServer(async (request, response) => {
     for await (const chunk of request) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks))
     const messages = body.messages ?? []
+    if (relayMiMo && body.stream && body.tools?.some(item => item.function?.name === 'visual_workbench')) {
+      const latestUser = messages.findLastIndex(message => message.role === 'user')
+      const afterSave = messages.slice(latestUser + 1).some(message => message.role === 'tool' && textOf(message).startsWith('已生成样式草稿「'))
+      const attempt = { started: performance.now(), firstResponseMs: undefined, afterSave }
+      modelRequests.push(attempt)
+      const controller = new AbortController()
+      response.once('close', () => { if (!response.writableFinished) controller.abort() })
+      const reply = await relayMiMo({ messages, tools: body.tools, stream: true },
+        AbortSignal.any([controller.signal, AbortSignal.timeout(resultTimeout)]))
+      attempt.firstResponseMs = Math.round(performance.now() - attempt.started)
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      await pipeline(Readable.fromWeb(reply.body), response)
+      return
+    }
     if (galleryMode && messages.some(message => message.role === 'system' && textOf(message).includes('Suggest a short editable brief for a visual workbench draft'))) {
       assert.equal(body.tools?.length ?? 0, 0)
       respondStream(response, body.model, { content: JSON.stringify({ suggestion: refinedSuggestion }) }, 'stop')
@@ -579,7 +599,7 @@ async function verifyInstalledGallery(page, proxyPort) {
   assert.equal(saved.receipt.artifactId, galleryDraft.receipt.artifactId)
   assert.notEqual(saved.receipt.revisionId, galleryDraft.receipt.revisionId)
   await restarted.getByRole('button', { name: '返回作品', exact: true }).click()
-  await restarted.getByRole('button', { name: '我的数图', exact: true }).click()
+  await restarted.getByLabel('数图分类').getByRole('button', { name: '我的数图', exact: true }).click()
   const work = restarted.locator(`[data-artifact-id=${JSON.stringify(saved.receipt.artifactId)}]`)
   await work.locator('[data-preview-state="ready"]').waitFor()
   await work.getByRole('button', { name: '查看详情', exact: true }).click()
@@ -648,6 +668,72 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       .locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
     assertPendingSources(result.doc)
     return result
+  }
+
+  if (usageMode) {
+    const failures = []
+    const observe = async (id, sessionId, text, verify, previousRevision) => {
+      const base = modelRequests.length
+      const started = performance.now()
+      let result
+      try {
+        result = await receive(sessionId, () => enter(text), previousRevision)
+        await preview.locator('.zx-infinite-card').first().waitFor({ timeout: resultTimeout })
+        const previewMs = Math.round(performance.now() - started)
+        verify(result)
+        await send.waitFor({ timeout: resultTimeout })
+        const requests = modelRequests.slice(base)
+        console.log(JSON.stringify({ surface: 'desktop-usage', id, result: 'pass', ms: previewMs,
+          readyToContinueMs: Math.round(performance.now() - started), modelRequests: requests.map(({ firstResponseMs }) => firstResponseMs),
+          afterSaveModelRequests: requests.filter(entry => entry.afterSave).length, draft: draftSummary(result.doc, result.receipt) }))
+        if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1' && (id === 'spoken-sales' || id === 'rename')) {
+          await preview.screenshot({ path: join(dirname(installer), `usage-${id}.png`), scale: 'css' })
+        }
+        return result
+      } catch (error) {
+        const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
+        failures.push(id)
+        console.log(JSON.stringify({ surface: 'desktop-usage', id, result: 'fail', ms: Math.round(performance.now() - started),
+          modelRequests: modelRequests.slice(base).map(({ firstResponseMs }) => firstResponseMs), error: message,
+          ...(result ? { draft: draftSummary(result.doc, result.receipt) } : {}) }))
+        return undefined
+      }
+    }
+    const attendance = await openNew()
+    const first = await observe('attendance', attendance, attendancePrompt, result => {
+      assert.match(result.doc.name, /出勤|考勤/u)
+      assert.ok(result.doc.pages[0].blocks.some(card => card.componentId === 'chart.line'))
+    })
+    if (first) {
+      let current = first
+      const edits = [
+        ['keep-one', '我只想要一个柱状图，其他都不要', result => assert.deepEqual(result.doc.pages[0].blocks.map(card => card.componentId), ['chart.bar'])],
+        ['append', '再加一张明细表', result => assert.deepEqual(result.doc.pages[0].blocks.map(card => card.componentId), ['chart.bar', 'ui.table'])],
+        ['presentation', '把当前草稿改成浅色通栏', result => {
+          assert.equal(result.doc.theme.mode, 'light')
+          assert.equal(result.doc.pages[0].layout, 'rows')
+          assert.deepEqual(result.doc.pages[0].blocks.map(card => card.id), current.doc.pages[0].blocks.map(card => card.id))
+        }],
+        ['rename', '把第一张图改名为「部门考勤率」', result => assert.equal(result.doc.pages[0].blocks[0].title, '部门考勤率')],
+      ]
+      for (const [id, text, verify] of edits) {
+        const result = await observe(id, attendance, text, saved => {
+          assert.equal(saved.receipt.artifactId, first.receipt.artifactId)
+          assert.notEqual(saved.receipt.revisionId, current.receipt.revisionId)
+          verify(saved)
+        }, current.receipt.revisionId)
+        if (result) current = result
+      }
+    }
+    await observe('recruiting', await openNew(), draftCases.quick.input[0], result => {
+      assert.equal(result.doc.pages[0].blocks[0].componentId, 'chart.funnel')
+    })
+    await observe('spoken-sales', await openNew(), '看看每个月的销售额走势', result => {
+      assert.match(result.doc.name, /销售/u)
+      assert.equal(result.doc.pages[0].blocks[0].componentId, 'chart.line')
+    })
+    assert.deepEqual(failures, [])
+    return
   }
 
   if (draftSaveMode) {
@@ -1314,7 +1400,7 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
-  } else if (draftSaveMode) {
+  } else if (draftSaveMode || usageMode) {
     await openWorkbenchPanel(page)
     await waitForGalleryBinding(page)
     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'

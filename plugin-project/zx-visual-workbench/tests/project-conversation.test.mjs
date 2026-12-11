@@ -91,6 +91,42 @@ test('ordinary presentation instructions create drafts when the leading need is 
   assert.equal(evaluateDraftTurn([], '请分析销售额走势，先别生成草稿。', false).draft, false)
 })
 
+test('simple recognized briefs start locally and retain the business topic', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  for (const [text, plan] of [['我想制作一个员工出勤情况的图', 'attendance'], ['看看每个月的销售额走势', 'sales-trend'],
+    ['招聘看板，重点看各岗位积压排名', 'hiring-backlog']]) {
+    const intent = evaluateDraftTurn([], text, false)
+    assert.ok(intent.force && intent.local, text)
+    assert.equal(draftFallbackInput(intent, false).planId, plan, text)
+  }
+  const custom = evaluateDraftTurn([], '生成招聘看板，首要展示候选人流失，辅助展示待办和月度变化。', false)
+  assert.equal(custom.local, false)
+  assert.equal(evaluateDraftTurn([], '看看每个月的销售额走势，先别生成草稿', false).draft, false)
+})
+
+test('the combined appearance and an ordinary rename prepare scoped edits', async t => {
+  const { readDraftEdit } = await fixture(t)
+  assert.deepEqual(readDraftEdit('把当前草稿改成浅色通栏'), { kind: 'appearance', themeMode: 'light', layout: 'rows' })
+  assert.deepEqual(readDraftEdit('把第一张图改名为「部门考勤率」'), { kind: 'rename', target: '第一张图', title: '部门考勤率' })
+  assert.deepEqual(readDraftEdit('把这份草稿改名为「出勤概览」'), { kind: 'appearance', title: '出勤概览' })
+})
+
+test('a model-built draft completes locally only after its store operation succeeds', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
+  const intent = evaluateDraftTurn([], '生成招聘看板，首要看各阶段转化，辅助展示岗位待办', false)
+  assert.equal(intent.local, false)
+  gallery.beginDraftTurn(sessionId, 1, intent)
+  gallery.bindLocalDraft(sessionId, 1, t.signal)
+  const saved = Promise.withResolvers()
+  const pending = gallery.runDraft(sessionId, { kind: 'draft' }, t.signal, () => saved.promise)
+  assert.equal(gallery.localDraftFor(sessionId, t.signal), undefined)
+  saved.resolve({ receipt: { sessionId, artifactId: 'draft', revisionId: 'saved' }, doc: {} })
+  await pending
+  assert.deepEqual(gallery.localDraftFor(sessionId, t.signal), { completed: true, updated: false })
+  assert.equal(gallery.localDraftFor(sessionId, new AbortController().signal), undefined)
+})
+
 test('重新生成 retries the most recent unsaved direct edit in the previous conversation', async t => {
   const { evaluateDraftTurn } = await fixture(t)
   const original = { role: 'user', text: '我只要一个柱图' }

@@ -375,15 +375,16 @@ export class GalleryWorkspaceStore {
 
   bindLocalDraft(sessionId: string, id: number, signal: AbortSignal): void {
     const turn = this.draftTurns.get(sessionId)
-    if (turn?.id === id && (turn.intent.question || turn.fallback || turn.choice) && !turn.local) turn.local = { signal, dispatched: false }
+    if (turn?.id === id && turn.intent.draft && !turn.local) turn.local = { signal, dispatched: false }
   }
 
   localDraftFor(sessionId: string, signal: AbortSignal, recover = false) {
     const turn = this.draftTurns.get(sessionId)
     if (signal.aborted || turn?.local?.signal !== signal || this.canvas.has(sessionId) || this.turnScopeConflict(sessionId)) return undefined
+    if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     if (!turn.fallback) return undefined
-    if (turn.local.dispatched) return { completed: Boolean(turn.result), updated: Boolean(turn.result && turn.target) }
+    if (turn.local.dispatched) return { completed: false }
     if (!turn.intent.local && !recover) return undefined
     turn.local.dispatched = true
     return { input: turn.fallback.input }

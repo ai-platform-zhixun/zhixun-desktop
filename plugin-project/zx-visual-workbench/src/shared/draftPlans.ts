@@ -31,6 +31,8 @@ export const DRAFT_PLANS = [
     slots: [metric('核心指标', 'Key metric'), metric('完成进度', 'Progress'), metric('同期变化', 'Change'), bar('各维度对比', 'Comparison', 7, 'main'), donut('构成占比', 'Breakdown'), line('变化趋势', 'Trend')] },
   { id: 'trends', name: { zh: '趋势分析', en: 'Trends' }, purpose: { zh: '突出周期走势和阶段变化', en: 'Highlight movement over time' },
     slots: [line('核心指标趋势', 'Primary trend', 12, 'main'), metric('当前水平', 'Current level'), metric('周期变化', 'Period change'), metric('峰值', 'Peak'), bar('阶段对比', 'Period comparison'), donut('影响因素构成', 'Contributing factors')] },
+  { id: 'sales-trend', name: { zh: '销售额趋势', en: 'Sales trends' }, purpose: { zh: '查看各期销售额变化并核对数值', en: 'Review sales totals over time and check the underlying values' },
+    slots: [line('销售额趋势', 'Sales over time', 12, 'main'), table('各期销售额明细', 'Sales by period')] },
   { id: 'comparison', name: { zh: '对比排名', en: 'Rankings' }, purpose: { zh: '逐个比较部门、对象或类别', en: 'Compare teams, items, or categories' },
     slots: [bar('对象排名', 'Ranking', 8, 'main'), metric('对比对象数', 'Items compared'), table('对比明细', 'Comparison details')] },
   { id: 'hiring', name: { zh: '招聘漏斗', en: 'Hiring funnel' }, purpose: { zh: '从投递到入职追踪阶段转化和岗位进度', en: 'Track recruiting conversion and open roles' },
@@ -98,6 +100,7 @@ export function inferDraftPlanId(prompt: string): DraftPlanId {
   if (/项目|milestone|project/iu.test(text) && (purpose === undefined || purpose === 'overview' || purpose === 'relationships')) return 'project'
   if (/会议|meeting/iu.test(text) && (purpose === undefined || purpose === 'overview' || purpose === 'trend')) return 'meeting'
   if (/出勤|考勤|\battendance\b/iu.test(text) && (purpose === undefined || purpose === 'overview')) return 'attendance'
+  if (purpose === 'trend' && /销售额|营收|销售收入|\b(?:sales|revenue)\b/iu.test(focus)) return 'sales-trend'
   if (priorities.length === 1) {
     if (/员工画像|人员画像|个人画像|个人能力|employee profile/iu.test(text)) return 'personnel'
     if (/组织画像|部门画像|组织概览|组织构成|人才盘点|organization profile/iu.test(text)) return 'organization'

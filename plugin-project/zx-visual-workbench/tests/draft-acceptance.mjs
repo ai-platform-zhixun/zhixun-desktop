@@ -1,4 +1,31 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+export async function createMiMoAcceptanceClient() {
+  const config = await readFile(resolve(import.meta.dirname, '../../../apps/desktop/resources/desktop-pilot.patch.yml'), 'utf8')
+  const lines = config.match(/^      mimo-token-plan:\r?\n((?: {8}[^\r\n]+\r?\n)+)/mu)?.[1]
+  const baseURL = lines?.match(/^        baseURL:\s+(https:\/\/[^\s]+)$/mu)?.[1]
+  const credentialName = lines?.match(/^        apiKeyEnv:\s+([A-Z_]+)$/mu)?.[1]
+  const model = lines?.match(/^          - id:\s+([^\s]+)$/mu)?.[1]
+  assert.ok(baseURL && credentialName === 'MIMO_API_KEY' && model, 'Read MiMo provider from the desktop pilot patch')
+  const apiKey = process.env[credentialName]?.trim() || (process.platform === 'win32'
+    ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      "[Console]::Write([Environment]::GetEnvironmentVariable('MIMO_API_KEY', 'User'))"],
+    { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    : undefined)
+  assert.ok(apiKey, 'MiMo verification requires MIMO_API_KEY')
+  return async ({ messages, tools, stream = false, maxTokens = 6000 }, signal) => {
+    const response = await fetch(baseURL.replace(/\/$/u, '') + '/chat/completions', {
+      method: 'POST', headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' }, signal,
+      body: JSON.stringify({ model, messages, ...(tools?.length ? { tools } : {}), stream,
+        max_completion_tokens: maxTokens, thinking: { type: 'disabled' } }),
+    })
+    assert.ok(response.ok, `MiMo request returned HTTP ${response.status}`)
+    return response
+  }
+}
 
 const recommend = '请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿。'
 
@@ -44,7 +71,7 @@ export const draftCases = {
   },
   recover: {
     id: 'generation-recovery',
-    input: ['生成项目进度看板，把里程碑排期作为主图。', '把当前招聘草稿的主卡片标题改为「岗位待办」。'],
+    input: ['生成项目进度看板，把里程碑甘特图作为主图，另外列出风险和待办。', '把当前招聘草稿的主卡片标题改为「岗位待办」。'],
     invalidComponent: 'chart.acceptance-unknown',
     expected: '非法组件有错误或可读重试结果。失败、取消、重试、重复提交和会话切换保留最近有效草稿。',
   },
