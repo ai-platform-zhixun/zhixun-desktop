@@ -93,6 +93,11 @@ export function draftPreviewDocument(doc: WorkbenchDoc, pageIndex: number, lang:
     if (['chart.pie', 'dsh-context.donut'].includes(component.id) && nonAdditiveRate.test(title)) nonAdditiveShare = true
     let props = component.id === 'ui.metric-card' && block.props.unit === undefined && rateTitle.test(title)
       ? { ...block.props, unit: '%' } : block.props
+    if (travel && component.id === 'dsh-context.donut' && props.unit === undefined) {
+      const field = sample.mapping.value
+      const unit = field === '次数' ? '次' : field === '费用（元）' ? '元' : field === 'Trips' ? 'trips' : field === 'Expenses (CNY)' ? 'CNY' : undefined
+      if (unit) props = { ...props, unit }
+    }
     if (['ui.metric-card', 'ui.number-display'].includes(component.id) && props.unit === undefined) {
       const field = sample.mapping.value ?? ''
       const unit = field.match(/[（(]([^（）()]{1,8})[）)]$/u)?.[1]

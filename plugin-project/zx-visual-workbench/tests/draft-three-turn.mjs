@@ -144,7 +144,10 @@ async function verifyDraft(result, expected, baseline, preview) {
     assert.ok(await card.locator('svg text').filter({ hasText: node }).count(), `应显示节点 ${node}`)
   }
   for (const text of expected.visibleText ?? []) {
-    await card.getByText(text, { exact: true }).first().waitFor({ timeout: 4_000 })
+    const label = card.getByText(text, { exact: true }).filter({ visible: true }).first()
+    await label.waitFor({ timeout: 4_000 }).catch(error => {
+      throw new Error(`个人档案应显示“${text}”`, { cause: error })
+    })
   }
   if (expected.appendText) await settled.getByText(expected.appendText, { exact: true }).waitFor({ timeout: 4_000 })
   return mode

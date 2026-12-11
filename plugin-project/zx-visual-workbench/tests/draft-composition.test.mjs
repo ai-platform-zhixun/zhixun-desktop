@@ -280,6 +280,9 @@ test('travel drafts save real map marks and consistent examples without a separa
     const table = doc.pages[0].blocks.find(block => block.componentId === 'ui.table')
     const sum = (items, field) => items.reduce((total, row) => total + row[field], 0)
     assert.equal(sum(rows, mapping.value), sum(table.draftExample.rows, mapping.value), prompt)
+    const tableColumns = [table.draftExample.mapping.label, ...table.draftExample.mapping.detail.split(',')]
+    assert.deepEqual(Object.keys(table.draftExample.rows[0]), tableColumns)
+    assert.ok(tableColumns.length <= 7)
     assert.ok(doc.dataSources.every(source => source.rows.length === 0), prompt)
   }
 })
@@ -543,4 +546,30 @@ test('a department rate comparison keeps its example and warning after a compati
     { ...owner, draftRequirements: '把「各部门离职率对比」换成饼图' }, undefined, registry.all())
   assert.deepEqual(changed.pages[0].blocks[0].draftExample, rates)
   assert.equal(draftPreviewDocument(changed, 0, 'zh').nonAdditiveShare, true)
+})
+
+test('recomposing the current draft saves the new scope’s example in a new revision of the same work', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-scope-change-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'staff-scope', attachments: [], galleryDraft: true, draftSubject: '人员基本信息', signal: t.signal }
+  const initial = await executeVisualWorkbench(artifacts, { kind: 'draft', planId: 'organization', themeMode: 'light' },
+    { ...owner, draftRequirements: '请按推荐直接生成一页组织人员结构草稿，浅色主题。' }, undefined, registry.all())
+  const untouched = { id: 'other-page', name: '备注', blocks: [], filters: [], layout: 'grid' }
+  const withOtherPage = await artifacts.save(owner.sessionId, initial.receipt.artifactId, initial.receipt.revisionId,
+    { ...initial.doc, pages: [...initial.doc.pages, untouched] }, t.signal)
+  const correction = '现在的是组织的人员信息，我要的是个人的基本信息'
+  const intent = evaluateDraftTurn([], correction, true)
+  const updated = await executeVisualWorkbench(artifacts,
+    { ...withOtherPage.receipt, ...draftFallbackInput(intent, true), pageId: initial.doc.pages[0].id },
+    { ...owner, draftRequirements: correction }, undefined, registry.all())
+  assert.equal(updated.receipt.artifactId, initial.receipt.artifactId)
+  assert.notEqual(updated.receipt.revisionId, withOtherPage.receipt.revisionId)
+  assert.equal(updated.doc.theme.mode, 'light')
+  assert.equal(updated.doc.name, '个人基本信息')
+  assert.deepEqual(updated.doc.pages[1], untouched)
+  const [card] = updated.doc.pages[0].blocks
+  assert.equal(card.componentId, 'widget.employee-basic')
+  assert.equal(card.draftExample.rows[0][card.draftExample.mapping.label], '示例员工')
+  assert.ok(updated.doc.dataSources.every(source => source.rows.length === 0))
 })

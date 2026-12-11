@@ -875,8 +875,8 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
-  const persist = async (doc: WorkbenchDoc, allowHistorical = true) => {
-    if (kind === 'draft' && owner.galleryDraft && !base && doc.dataSources.every(source => source.rows.length === 0)) {
+  const persist = async (doc: WorkbenchDoc, allowHistorical = true, recomposedPageId?: string) => {
+    if (kind === 'draft' && owner.galleryDraft && (!base || recomposedPageId) && doc.dataSources.every(source => source.rows.length === 0)) {
       const catalog = definitions ?? await loadCatalog()
       const brief = owner.draftRequirements ?? purpose ?? ''
       const requiredRelations = new Set(owner.creationTemplate ? [] : explicitDraftCharts(brief, catalog)
@@ -886,8 +886,9 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         hasSubject: Boolean(owner.draftSubject?.trim()),
         hasModelExamples: input.draftExamples !== undefined,
         requiredRelations,
+        pageId: recomposedPageId,
       })
-      const incomplete = doc.pages.flatMap(page => page.blocks)
+      const incomplete = doc.pages.flatMap(page => recomposedPageId === undefined || page.id === recomposedPageId ? page.blocks : [])
         .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
       if (incomplete) throw new StoreError('invalid-draft-relation',
         `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
@@ -1092,7 +1093,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
       dataSources: [...base.dataSources.filter(source => source.id !== pendingSource.id), pendingSource],
       interactions: base.interactions.filter(link => !replaced.has(link.source) && !replaced.has(link.target)),
       dependencies: { ...base.dependencies, ...Object.fromEntries(components.map(({ component }) => [component.id, component.version])) },
-    })
+    }, true, activePage.id)
   }
   return persist({
     id: 'session-artifact', name, description: '', version: '1.0.0', updatedAt: '',

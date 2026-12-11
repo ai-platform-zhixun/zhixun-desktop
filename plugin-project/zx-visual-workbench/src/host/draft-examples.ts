@@ -8,11 +8,12 @@ import type { CatalogComponent } from './session-workbench'
 
 /** Persist the example with the version while leaving the business binding pending. */
 export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly CatalogComponent[],
-  { brief, hasSubject, hasModelExamples, requiredRelations }: { brief: string; hasSubject: boolean; hasModelExamples: boolean;
-    requiredRelations?: ReadonlySet<string> }): WorkbenchDoc {
+  { brief, hasSubject, hasModelExamples, requiredRelations, pageId }: { brief: string; hasSubject: boolean; hasModelExamples: boolean;
+    requiredRelations?: ReadonlySet<string>; pageId?: string }): WorkbenchDoc {
   const definitions = new Map(catalog.map(component => [component.id, component]))
   const lang = /[\p{Script=Han}]/u.test(brief || doc.name) ? 'zh' : 'en'
   return { ...doc, pages: doc.pages.map(page => {
+    if (pageId !== undefined && page.id !== pageId) return page
     const context = [brief, doc.name, page.name, ...page.blocks.map(block => block.title ?? '')].join('\n')
     const plan = inferDraftPlanId(context)
     const countOnly = plan === 'travel-count'

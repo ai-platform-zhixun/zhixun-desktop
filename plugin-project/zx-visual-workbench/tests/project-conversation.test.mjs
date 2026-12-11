@@ -589,24 +589,27 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     await ctx.waterfall(creatingTarget, 'agent/pre-step', {
       agent: creatingGalleryAgent, turn: 1, step: 1, signal: slowSignal, messages: [supplier], modelSelection,
     }, async () => ({ kind: 'enter', messages: [supplier] }))
-    let providerAborted = false
+    const providerClosed = Promise.withResolvers()
     const stopSlowAdapter = ctx.on('llm/stream', async function* (options, next) {
       if (options.provider !== 'slow-fixture') return yield* next()
-      yield { type: 'block-start', index: 0, blockType: 'text' }
-      yield { type: 'text-delta', index: 0, text: 'unfinished draft' }
-      await new Promise(resolve => {
-        const timer = setTimeout(resolve, 500)
-        options.signal.addEventListener('abort', () => { providerAborted = true; clearTimeout(timer); resolve() }, { once: true })
-      })
+      assert.equal(options.signal, slowSignal)
+      try {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text: 'unfinished draft' }
+        await new Promise(resolve => setTimeout(resolve, 70))
+        yield { type: 'text-delta', index: 0, text: 'late draft' }
+      } finally {
+        providerClosed.resolve()
+      }
     })
     const timeout = AbortSignal.timeout
     const shorterDeadline = t.mock.method(AbortSignal, 'timeout', duration => timeout(duration === 55_000 ? 30 : duration))
     try {
-      const late = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, provider: 'slow-fixture',
-        sessionId: creatingGalleryAgent.session.id, messages: [supplier], signal: slowSignal })))
-      assert.ok(providerAborted)
+      const late = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(Object.freeze({ ...request, provider: 'slow-fixture',
+        sessionId: creatingGalleryAgent.session.id, messages: [supplier], signal: slowSignal }))))
       assert.match(late.find(chunk => chunk.type === 'block-end').block.text, /时限内提交草稿/u)
       assert.equal(late.some(chunk => chunk.type === 'text-delta' && chunk.text === 'unfinished draft'), false)
+      await providerClosed.promise
       assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).state, 'failed')
       assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).receipt, undefined)
     } finally {

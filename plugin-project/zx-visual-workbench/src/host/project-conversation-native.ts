@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
-import { ToolCallId, isAgentLoopRequest, type GenerateOptions, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { ToolCallId, isAgentLoopRequest, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { projectToolSchema } from '@deepseek-ai/dsh-tools'
@@ -276,7 +276,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const timeLeft = Math.ceil(DRAFT_MODEL_TIME_MS - budget.spent)
     if (budget.steps >= DRAFT_MODEL_STEPS || timeLeft <= 0) return streamLocalDraft(exhausted())
     budget.steps++
-    return boundedDraftStream(options, signal, timeLeft, next, duration => { budget.spent += duration }, exhausted,
+    return boundedDraftStream(signal, timeLeft, next(), duration => { budget.spent += duration }, exhausted,
       () => turn.intent.force ? gallery.localDraftFor(sessionId, signal, { recover: true }) : undefined)
   })
   ctx.on('agent/created', async ({ agent }) => {
@@ -521,8 +521,8 @@ async function* streamLocalDraft(result: { input?: Record<string, unknown>; comp
   yield { type: 'finish', reason: { kind: 'stop' } }
 }
 
-async function* boundedDraftStream(options: GenerateOptions, signal: AbortSignal, timeLeft: number,
-  next: () => AsyncIterable<StreamChunk>, recordDuration: (duration: number) => void,
+async function* boundedDraftStream(signal: AbortSignal, timeLeft: number,
+  stream: AsyncIterable<StreamChunk>, recordDuration: (duration: number) => void,
   exhausted: () => NonNullable<ReturnType<GalleryWorkspaceStore['localDraftFor']>>,
   recover: () => ReturnType<GalleryWorkspaceStore['localDraftFor']>): AsyncIterable<StreamChunk> {
   const started = performance.now()
@@ -535,10 +535,8 @@ async function* boundedDraftStream(options: GenerateOptions, signal: AbortSignal
     streamSignal.addEventListener('abort', onAbort, { once: true })
     if (streamSignal.aborted) onAbort()
   })
-  options.signal = streamSignal
-  let iterator: AsyncIterator<StreamChunk> | undefined
+  const iterator = stream[Symbol.asyncIterator]()
   try {
-    iterator = next()[Symbol.asyncIterator]()
     while (!streamSignal.aborted) {
       const step = await Promise.race([iterator.next(), stopped])
       if (!step || step.done) break
@@ -549,8 +547,8 @@ async function* boundedDraftStream(options: GenerateOptions, signal: AbortSignal
   } finally {
     recordDuration(performance.now() - started)
     streamSignal.removeEventListener('abort', onAbort)
-    options.signal = signal
-    if (streamSignal.aborted) void iterator?.return?.().catch(() => {})
+    // The agent owns the frozen request and its signal. Close this reader and discard late chunks.
+    if (streamSignal.aborted) void iterator.return?.().catch(() => {})
   }
   signal.throwIfAborted()
   if (deadline.aborted) {

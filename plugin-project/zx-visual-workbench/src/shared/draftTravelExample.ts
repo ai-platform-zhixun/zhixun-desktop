@@ -110,9 +110,12 @@ export function travelDraftExample(block: Block, lang: Lang, countOnly: boolean)
       return { rows, mapping: { category: department, series: city, value: measure } }
     case 'ui.table':
     case 'ui.sortable-table':
-    case 'ui.filterable-table':
-      return { rows, mapping: { label: month, detail: [department, ...(/路线|route/iu.test(title) ? [origin] : []), city, province, reason, trips, days,
-        ...(!countOnly || measure === cost ? [cost] : [])].join(',') } }
+    case 'ui.filterable-table': {
+      const location = /路线|route/iu.test(title) ? [origin, city] : [city, province]
+      const columns = [department, ...location, reason, trips, ...measure === days ? [days] : !countOnly || measure === cost ? [cost] : []]
+      return { rows: rows.map(row => Object.fromEntries([month, ...columns].map(column => [column, row[column]]))),
+        mapping: { label: month, detail: columns.join(',') } }
+    }
     case 'ui.detail-list':
       return { rows, mapping: { label: city, detail: measure, group: department } }
     default:
