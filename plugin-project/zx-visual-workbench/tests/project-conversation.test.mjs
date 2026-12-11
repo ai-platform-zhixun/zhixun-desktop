@@ -91,6 +91,44 @@ test('ordinary presentation instructions create drafts when the leading need is 
   assert.equal(evaluateDraftTurn([], '请分析销售额走势，先别生成草稿。', false).draft, false)
 })
 
+test('locked component creation accepts new business topics and leaves consultation read-only', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const original = '我要做一个出差统计，用这几个插件'
+  const intent = evaluateDraftTurn([], original, false, true)
+  assert.ok(intent.draft && intent.force && intent.local)
+  assert.equal(intent.goal.subject, '出差统计')
+  for (const prompt of ['用刚才选的组件做一份差旅报销汇总', '帮我拿这些组件搭一个实验记录概览',
+    '来一份供应商结构统计', 'I want to build a travel expense summary with these components']) {
+    assert.ok(evaluateDraftTurn([], prompt, false, true).force, prompt)
+  }
+  assert.ok(evaluateDraftTurn([], '我要做一个出差统计', false).force)
+  for (const prompt of ['这几个图怎么用？', '怎么用这些组件做出差统计？', '用这几个组件做出差统计，先不用生成',
+    '请用选中的组件做出差统计，我现在只要提示词', '帮我做一份天气预报']) {
+    assert.equal(evaluateDraftTurn([], prompt, false, true).draft, false, prompt)
+  }
+  const retry = evaluateDraftTurn([{ role: 'user', text: original }], '重新生成', false, true)
+  assert.ok(retry.force && retry.local)
+  assert.equal(retry.latestRequirement, original)
+  assert.equal(evaluateDraftTurn([{ role: 'user', text: '请只讨论设计' }], '重新生成', false, true).draft, false)
+})
+
+test('a rejected model draft uses its scoped fallback once and then reports a specific failure', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
+  const intent = evaluateDraftTurn([], '生成招聘看板，首要看各阶段转化，辅助展示岗位待办', false)
+  gallery.beginDraftTurn(sessionId, 1, intent)
+  gallery.bindLocalDraft(sessionId, 1, t.signal)
+  const fallback = { kind: 'draft', planId: 'hiring' }
+  const fail = () => Promise.reject(new Error('草稿写入失败'))
+  gallery.prepareDraftFallback(sessionId, fallback, fail)
+  await assert.rejects(gallery.runDraft(sessionId, { kind: 'draft', charts: [] }, t.signal, fail))
+  assert.deepEqual(gallery.localDraftFor(sessionId, t.signal), { input: fallback })
+  await assert.rejects(gallery.runDraft(sessionId, fallback, t.signal, fail))
+  assert.match(gallery.localDraftFor(sessionId, t.signal).text, /草稿写入失败/u)
+  assert.equal(gallery.draftStatus(sessionId).state, 'failed')
+  assert.equal(gallery.draftStatus(sessionId).receipt, undefined)
+})
+
 test('simple recognized briefs start locally and retain the business topic', async t => {
   const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
   for (const [text, plan] of [['我想制作一个员工出勤情况的图', 'attendance'], ['看看每个月的销售额走势', 'sales-trend'],
@@ -490,6 +528,25 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     const metricArgs = JSON.parse(metricSave.arguments)
     assert.equal(metricArgs.themeMode, 'light')
     assert.deepEqual(metricArgs.charts.map(chart => chart.title), ['各部门离职人数对比', '各部门离职率对比'])
+
+    const consult = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '怎么用这些组件做出差统计？' }] })
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: consult, turn: 4 })
+    const consultToolSet = await ctx.tools.resolve({ agent: galleryAgent, signal })
+    const consultAssembly = await ctx.systemPrompt.assemble({ scope: galleryAgent, toolSet: consultToolSet })
+    assert.deepEqual(consultAssembly.tools.map(tool => tool.name), ['visual_workbench_catalog'])
+    assert.ok(ctx.tools.checkGuards({ name: 'visual_workbench', agent: galleryAgent }))
+
+    const compose = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '生成招聘看板，首要看各阶段转化，辅助展示岗位待办' }] })
+    const composeSignal = new AbortController().signal
+    ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: compose, turn: 5 })
+    await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 5, step: 1, signal: composeSignal, messages: [compose], modelSelection },
+      async () => ({ kind: 'enter', messages: [compose] }))
+    const rejectedCall = { role: 'assistant', content: [{ type: 'tool-call', id: 'invalid-draft-args', name: 'visual_workbench', arguments: '{}' }] }
+    const rejection = { role: 'tool', toolCallId: 'invalid-draft-args', isError: true, content: [{ type: 'text', text: 'Error: 组件字段无效' }] }
+    const recovered = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request,
+      messages: [compose, rejectedCall, rejection], signal: composeSignal })))
+    assert.equal(recovered.find(chunk => chunk.type === 'block-end').block.name, 'visual_workbench')
+    assert.equal(gallery.draftStatus(galleryAgent.session.id).error, '组件字段无效')
 
     const simplify = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我只要一个柱图' }] })
     const current = { artifactId: 'draft', revisionId: 'draft-revision', pageId: 'first' }

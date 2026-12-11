@@ -378,14 +378,19 @@ export class GalleryWorkspaceStore {
     if (turn?.id === id && turn.intent.draft && !turn.local) turn.local = { signal, dispatched: false }
   }
 
-  localDraftFor(sessionId: string, signal: AbortSignal, recover = false) {
+  localDraftFor(sessionId: string, signal: AbortSignal, options: { recover?: boolean; toolError?: string } = {}) {
     const turn = this.draftTurns.get(sessionId)
     if (signal.aborted || turn?.local?.signal !== signal || this.canvas.has(sessionId) || this.turnScopeConflict(sessionId)) return undefined
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
+    turn.error ??= options.toolError
+    if (turn.error && (turn.local.dispatched || !turn.fallback)) {
+      this.endDraftTurn(sessionId, turn.id, 'failed', turn.error)
+      return { text: `草稿未保存。${turn.error}` }
+    }
     if (!turn.fallback) return undefined
     if (turn.local.dispatched) return { completed: false }
-    if (!turn.intent.local && !recover) return undefined
+    if (!turn.intent.local && !options.recover && !turn.error) return undefined
     turn.local.dispatched = true
     return { input: turn.fallback.input }
   }

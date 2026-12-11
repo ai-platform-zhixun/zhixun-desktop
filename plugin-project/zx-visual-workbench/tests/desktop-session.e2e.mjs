@@ -745,6 +745,22 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       await table.getByText('月份', { exact: true }).waitFor({ timeout: resultTimeout })
       await table.getByText('1月', { exact: true }).waitFor({ timeout: resultTimeout })
     })
+    const travelSession = await openNew()
+    const components = [{ id: 'chart.parallel' }, { id: 'chart.sunburst' }, { id: 'chart.pie', props: { mode: 'pie' } }]
+    const context = await page.evaluate(async ({ sessionId, components }) => {
+      const result = await fetch('/api/zx-visual-workbench/gallery-creation-context', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, components }),
+      })
+      return result.json()
+    }, { sessionId: travelSession, components })
+    assert.equal(context.ok, true)
+    const beforeTravelRequests = modelRequests.length
+    await observe('selected-components-travel', travelSession, '我要做一个出差统计，用这几个插件', result => {
+      assert.equal(result.doc.name, '出差统计')
+      assert.deepEqual(result.doc.pages[0].blocks.map(card => card.componentId), components.map(component => component.id))
+      assert.equal(result.doc.pages[0].blocks[2].props.mode, 'pie')
+    })
+    assert.equal(modelRequests.length, beforeTravelRequests)
     assert.deepEqual(failures, [])
     return
   }

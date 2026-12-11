@@ -44,7 +44,15 @@ function hasNamedComponent(text: string): boolean {
   return NAMED_CHART.test(normalized) || componentAliases.some(alias => normalized.includes(alias))
 }
 const namedDraftRequest = (text: string) => hasNamedComponent(text) && NAMED_ACTION.test(text)
-const textRequest = (text: string) => TEXT_ONLY.test(text) || !DIRECT.test(text) && CONSULT.test(text)
+const CREATE_BRIEF = /^(?:(?:请|帮我|给我|我想(?:要)?|我要|我希望|麻烦)\s*)*(?:(?:做|制作|来|生成|创建|设计|搭|绘制|画)(?:一?[个张份页])?|(?:please\s+|i (?:want|would like) to\s+)?(?:create|make|design|build|generate|draw)\b)\s*/iu
+const STATISTICAL_OUTPUT = /(?:统计|汇总|分析|报表|概览|盘点|分布|对比|构成|趋势|\b(?:statistics|summary|analytics|report|overview|breakdown|comparison|trend)\b)/iu
+const USE_SELECTION = /(?:用|拿|按|基于)\s*(?:(?:刚才|刚刚|上面|前面)?(?:我)?(?:已|勾|所)?选(?:中|择)?(?:的)?|(?:这|那)(?:些|几[个张]|[个张]))(?:组件|插件|图表|图|(?=$|[\s，,.。]|做|搭|生成|制作))|\b(?:using|with) (?:the selected|these|those) (?:components|charts)\b/iu
+const SELECTION_HELP = /(?:怎么|如何)(?:使用|用)|\bhow (?:to|(?:do|can|should) (?:i|we)) use\b/iu
+const DEFER_CREATION = /(?:先|暂时)?不用(?:急着)?(?:生成|出稿|制作)/u
+const textRequest = (text: string) => TEXT_ONLY.test(text) || DEFER_CREATION.test(text)
+  || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
+const creationBrief = (text: string, hasSelection: boolean) => CREATE_BRIEF.test(text) && STATISTICAL_OUTPUT.test(text)
+  || hasSelection && USE_SELECTION.test(text) && /(?:做|制|搭|画|生成|创建|\b(?:build|make|create|generate|draw)\b)/iu.test(text)
 const CARD_TARGET = /(?:卡片|组件|(?:主|副)图|表格|(?:block|draft)-[\w-]+|\b(?:card|component|panel)\b)/iu
 const ONLY_COMPONENT_ZH = /^(?:请\s*)?(?:我\s*)?(?:只(?:想)?(?:要|留下?|保留)|仅(?:要|留下?|保留))\s*(?:(?:一|1)\s*[张个幅]\s*)?([^，,。！!？?；;\n]+?)\s*(?:[，,]\s*(?:其[他余]|剩下的)(?:卡片|组件|图表)?\s*(?:都|全)?\s*(?:不要|删掉|删除|去掉|移除))?[。！!]?$/u
 const ONLY_COMPONENT_EN = /^(?:please\s+)?(?:(?:i\s+)?(?:only\s+want|just\s+want)|(?:keep|leave)\s+only)\s+(?:(?:a|an|one|1|a single)\s+)?([^,.!?;\n]+?)(?:,\s*(?:remove|delete)\s+(?:the rest|everything else))?[.!]?$/iu
@@ -251,7 +259,8 @@ function designGoal(requirements: readonly string[]): DraftDesignGoal {
     return purpose !== undefined && !['annotation', 'filter'].includes(purpose)
       || /(?:项目进度|员工画像|组织画像|异常监测|会议分析|project progress|employee profile|organization profile|exception monitoring|meeting analysis)/iu.test(line)
   })
-  const first = requirements[0]?.split(/[。！？.!?；;，,\n]/u)[0]?.replace(PRESENT, '').trim()
+  const first = requirements[0]?.split(/[。！？.!?；;，,\n]/u)[0]?.replace(USE_SELECTION, '').trim().replace(PRESENT, '').trim()
+    .replace(CREATE_BRIEF, '')
     .replace(/^(?:(?:请|帮我|给我|我想)\s*)*(?:先\s*)?(?:(?:来|制作|做|生成|创建|设计|绘制|画)\s*(?:一个|一张|一份|一页|个|张)?|(?:create|make|design|build|generate|draw)\s+(?:an?\s+)?)/iu, '')
     .replace(/^(?:一张|一页|一个|一份)\s*/u, '')
     .replace(/(?:大屏|仪表盘|看板|数图|图表|草稿|的[图表]|dashboard|visual draft)\s*$/iu, '').trim()
@@ -313,11 +322,14 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const thread = open.slice(priorRequest)
   const previousAssistant = thread.findLast(line => line.role === 'assistant')?.text
   const currentRequirement = contentOf(current)
-  const previousRequest = hasDraft && RETRY_DRAFT.test(currentRequirement)
+  const previousRequest = RETRY_DRAFT.test(currentRequirement)
     ? thread.findLast(line => line.role === 'user' && !RETRY_DRAFT.test(line.text.trim()))
     : undefined
   const retryOf = previousRequest && contentOf(previousRequest.text)
-  const rawRequirement = retryOf && isDirectDraftEdit(draftConstraintText(retryOf))
+  const retryConstraint = retryOf && draftConstraintText(retryOf)
+  const rawRequirement = retryOf && retryConstraint && !textRequest(retryConstraint) && (hasDraft
+    ? isDirectDraftEdit(retryConstraint)
+    : !UNRELATED.test(retryConstraint) && (creationBrief(retryConstraint, hasSelection) || REQUEST.test(retryConstraint) || namedDraftRequest(retryConstraint)))
     ? retryOf
     : selectedAnswer(previousAssistant, currentRequirement) ?? currentRequirement
   const latestRequirement = hasDraft && !textRequest(current) && !prohibitsDraftEdit(current)
@@ -325,7 +337,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
   const initialRequest = thread.findIndex(line => line.role === 'user' &&
-    (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text)))
+    (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text) || creationBrief(line.text, hasSelection)))
   const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user').map(line => contentOf(line.text)).filter(Boolean)
   const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest).filter(line => line.role === 'assistant' && ASKING.test(line.text)).length
   const remainingQuestions = Math.max(0, MAX_QUESTIONS - questions)
@@ -341,8 +353,10 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const constraints = constraintLines.join('\n').slice(-2400)
   const comparesAttrition = (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting && attritionComparison(constraints)
   const attritionMetric = comparesAttrition ? requestedAttritionMetric(constraintLines) : undefined
+  const contextualCreation = (!hasDraft || newArtifact) && creationBrief(latestConstraint, hasSelection)
+  const retriesCreation = !hasDraft && retryOf === rawRequirement && Boolean(retryOf)
   const draft = Boolean(current.trim()) && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
-    || comparesAttrition || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
+    || contextualCreation || retriesCreation || comparesAttrition || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
   const metricQuestion = draft && comparesAttrition && !attritionMetric && remainingQuestions > 0 && !DIRECT.test(latestConstraint) && !RECOMMEND.test(current)
     ? /[\p{Script=Han}]/u.test(constraints)
       ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
@@ -357,11 +371,13 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
   const usesRegisteredPlan = force && (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting &&
     !draftSuggestionText(latestRequirement) && planFor(constraints, goal.focus) !== 'overview'
+  const usesSelection = force && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
+    !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
   return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
     ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
     ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
-    local: draft && (usesRegisteredPlan || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
+    local: draft && (usesRegisteredPlan || usesSelection || directEdit || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current)),
     remainingQuestions, requirements: evidence, constraints, latestRequirement, newArtifact }
 }
 

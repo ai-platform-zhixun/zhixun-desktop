@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
-import { ToolCallId, isAgentLoopRequest, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { ToolCallId, isAgentLoopRequest, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { projectToolSchema } from '@deepseek-ai/dsh-tools'
@@ -173,6 +173,17 @@ function draftTranscript(session: Session): DraftTranscriptLine[] {
   })
 }
 
+function failedDraftCall(messages: readonly RequestMessage[]): string | undefined {
+  const [assistant] = messages
+  if (assistant?.role !== 'assistant') return undefined
+  const draftCalls = new Set(assistant.content.flatMap(block =>
+    block.type === 'tool-call' && block.name === 'visual_workbench' ? [block.id] : []))
+  const failure = messages.findLast(message => message.role === 'tool' && message.isError && draftCalls.has(message.toolCallId))
+  if (failure?.role !== 'tool') return undefined
+  const text = failure.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').replace(/^Error:\s*/u, '').trim()
+  return text || '生成工具未接受本轮草稿请求。'
+}
+
 /** Close both model exposure and native dispatch within the actual bound Agent scope. */
 export function registerProjectConversationScope(ctx: Context, conversations: ProjectConversationStore, gallery?: GalleryWorkspaceStore,
   componentIds?: () => Promise<ReadonlySet<string>>, drafts?: {
@@ -205,10 +216,13 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       if (outcome === 'stale') return streamLocalDraft({ text: '草稿页面已切换。请在当前页提交要执行的修改。' })
       if (outcome === 'skipped') return streamLocalDraft({ text: answer.isError ? '本轮选项已关闭。' : '已跳过本轮草稿操作。' })
     }
-    const local = gallery.localDraftFor(sessionId, signal)
+    const lastUser = options.messages.findLastIndex(message => message.role === 'user' && message.source?.kind === 'user')
+    const lastAssistant = options.messages.findLastIndex(message => message.role === 'assistant')
+    const failedDraft = lastAssistant > lastUser ? failedDraftCall(options.messages.slice(lastAssistant)) : undefined
+    const local = gallery.localDraftFor(sessionId, signal, { toolError: failedDraft })
     if (local) return streamLocalDraft(local)
     if (!gallery.draftTurnFor(sessionId)?.intent.force) return next()
-    return recoverDraftStream(next(), () => gallery.localDraftFor(sessionId, signal, true))
+    return recoverDraftStream(next(), () => gallery.localDraftFor(sessionId, signal, { recover: true }))
   })
   ctx.on('agent/created', async ({ agent }) => {
     if (attached.has(agent)) return undefined
@@ -267,6 +281,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const creationComponents = gallery.creationFor(sessionId)
             const creationTemplate = gallery.creationTemplateFor(sessionId)
             const input = draftFallbackInput(run.intent, run.target !== undefined || creationTemplate !== undefined)
+            if (!run.target && !creationTemplate && creationComponents.length && !input.title && run.intent.goal.subject) {
+              input.title = run.intent.goal.subject
+            }
             const latestRequest = draftConstraintText(run.intent.latestRequirement)
             const directEdit = run.target && isDirectDraftEdit(latestRequest)
             const addsCard = run.target && requestsDraftCardOperation(latestRequest, ADD_DRAFT_BLOCK)
@@ -358,7 +375,12 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           } })
       }
       const pipeline = new ToolExecutionPipeline(scoped)
-      const allowsTool = (name: string) => PROJECT_TOOLS.has(name) || project === undefined && !inCanvas() && name === DRAFT_QUESTION_TOOL
+      const allowsTool = (name: string) => {
+        if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name)
+        if (name === 'visual_workbench_catalog') return true
+        const intent = gallery?.draftTurnFor(agent.session.id)?.intent
+        return intent?.draft !== false && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL)
+      }
       scoped.tools.setExecutor({
         describe: definitions => ({
           schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool =>

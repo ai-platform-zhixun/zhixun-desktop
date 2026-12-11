@@ -144,13 +144,16 @@ try {
     ctx.emit(scopeTarget(agent, agent), 'agent/inbox/claimed', { agent, message, turn: turnNumber })
     const resolved = await ctx.tools.resolve({ agent, signal })
     const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: resolved, signal })
-    const schema = assembly.tools.find(tool => tool.name === 'visual_workbench').parameters
-    assert.equal(schema.properties.source, undefined)
-    assert.deepEqual(schema.properties.kind.enum, ['draft'])
-    assert.ok(schema.properties.charts.items.properties.componentId.enum.includes('chart.bar'))
+    const intent = gallery.draftTurnFor(sessionId).intent
+    const schema = assembly.tools.find(tool => tool.name === 'visual_workbench')?.parameters
+    assert.equal(Boolean(schema), intent.draft, 'The model tool set agrees with permission to generate this turn')
+    if (schema) {
+      assert.equal(schema.properties.source, undefined)
+      assert.deepEqual(schema.properties.kind.enum, ['draft'])
+      assert.ok(schema.properties.charts.items.properties.componentId.enum.includes('chart.bar'))
+    }
     const system = assembly.sections.map(section => section.text).join('\n')
     assert.match(system, /主页阶段不要要求上传数据/u)
-    const intent = gallery.draftTurnFor(sessionId).intent
     const context = assembly.contexts.map(section => section.text).filter(Boolean).join('\n')
     history.push(message)
     conversation.push({ role: 'user', content: prompt })
@@ -260,6 +263,17 @@ try {
   })
   await run(draftCases.quick, async () => ({ turns: 1,
     draft: expectDraft(await generate('direct', draftCases.quick.input[0]), doc => contains(doc, 'chart.funnel')) }))
+  await run({ id: 'selected-components-travel', input: ['我要做一个出差统计，用这几个插件'],
+    expected: '使用已选组件，首轮直接保存草稿，保留选择顺序和饼图变体。' }, async () => {
+    const state = await open('travel-statistics')
+    const components = [{ id: 'chart.parallel' }, { id: 'chart.sunburst' }, { id: 'chart.pie', props: { mode: 'pie' } }]
+    await post('gallery-creation-context', { sessionId: state.agent.id, components })
+    const drafted = await turn(state, '我要做一个出差统计，用这几个插件')
+    assert.equal(drafted.evidence.modelCalls, 0)
+    const result = expectDraft(drafted, doc => doc.name === '出差统计' && contains(doc, 'chart.pie', { mode: 'pie' }))
+    assert.deepEqual(drafted.actual.doc.pages[0].blocks.map(block => block.componentId), components.map(component => component.id))
+    return result
+  })
   await run({ id: 'attendance-first-turn', input: ['我想制作一个员工出勤情况的图'],
     expected: '首轮直接保存带业务标题的草稿，每张卡片说明展示内容，业务数据源为空。' }, async () => ({ turns: 1,
     draft: expectDraft(await generate('attendance', '我想制作一个员工出勤情况的图'), doc => /出勤|考勤/u.test(doc.name)
