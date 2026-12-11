@@ -263,6 +263,8 @@ export const GALLERY_CSS = `
 .vw-gallery-component-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); gap: 10px; align-items: start;
 }
+.vw-gallery-component-grid[data-live-preview=true] { grid-template-columns: minmax(0, 760px); }
+.vw-gallery-component-grid[data-live-preview=true] .vw-gallery-component-preview { margin: 0 8px 8px; }
 .vw-gallery-component-grid .vw-gallery-card-heading { justify-content: space-between; gap: 6px; padding: 4px 8px; }
 .vw-gallery-component-grid .vw-gallery-card-heading > input { flex: none; margin: 0; }
 .vw-gallery-component-grid .vw-gallery-card-heading > input + :is(h2, h3) { margin-inline-end: auto; }
@@ -335,6 +337,17 @@ export const GALLERY_CSS = `
 }
 .vw-gallery-draft-preview button:focus-visible, .vw-gallery-draft-guide button:focus-visible { outline: 2px solid var(--wg-accent); outline-offset: 2px; }
 .vw-gallery-draft-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 13px; }
+.vw-gallery-draft-planning-layout { display: grid; gap: 8px; }
+.vw-gallery-draft-planning-layout section {
+  min-height: 116px; padding: 14px; background: var(--wg-fill); border: 1px dashed var(--wg-border); border-radius: 8px;
+}
+.vw-gallery-draft-planning-layout section:first-child { min-height: 210px; }
+.vw-gallery-draft-planning-layout :is(h4, p), .vw-gallery-draft-context p { margin: 0; overflow-wrap: anywhere; }
+.vw-gallery-draft-planning-layout h4 { margin-block-end: 6px; }
+.vw-gallery-draft-planning-layout p { color: var(--wg-muted); font-size: 13px; }
+.vw-gallery-draft-context { margin-block: 0 8px; padding: 7px 10px; border: 1px solid var(--wg-border); border-radius: 7px; font-size: 12px; }
+.vw-gallery-draft-context summary { cursor: pointer; }
+.vw-gallery-draft-context :is(p, ul) { margin-block: 6px; }
 .vw-gallery-live-preview[data-draft=true] { margin: 0; grid-template-columns: minmax(0, 1fr); align-content: start; background: transparent; }
 .vw-gallery-draft-viewport-header {
   position: sticky; z-index: 2; inset-block-start: 0; inset-inline-start: 0; justify-self: stretch;

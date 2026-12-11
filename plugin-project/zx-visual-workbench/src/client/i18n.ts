@@ -8,6 +8,13 @@ export type Lang = 'zh' | 'en'
 const DICTS: Record<Lang, Record<string, string>> = {
   zh: {
     'draft.heading': '草稿预览',
+    'draft.planning': '正在确定草稿内容',
+    'draft.mainRegion': '主区',
+    'draft.supportRegion': '辅助区',
+    'draft.waitingForGoal': '待明确要回答的业务问题',
+    'draft.context': '业务口径与展示建议',
+    'draft.confirmedFocus': '已选口径',
+    'draft.assumptions': '可调整建议',
     'draft.hide': '收起草稿预览',
     'draft.show': '查看草稿',
     'draft.edit': '进入画布编辑',
@@ -186,6 +193,13 @@ const DICTS: Record<Lang, Record<string, string>> = {
   },
   en: {
     'draft.heading': 'Draft preview',
+    'draft.planning': 'Planning the draft',
+    'draft.mainRegion': 'Main area',
+    'draft.supportRegion': 'Supporting area',
+    'draft.waitingForGoal': 'Waiting for the main business question',
+    'draft.context': 'Business scope and presentation suggestions',
+    'draft.confirmedFocus': 'Confirmed choice',
+    'draft.assumptions': 'Adjustable suggestions',
     'draft.hide': 'Hide draft preview',
     'draft.show': 'View draft',
     'draft.edit': 'Edit in canvas',

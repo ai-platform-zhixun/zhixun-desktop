@@ -297,7 +297,8 @@ handle('gallery-draft-state', async (deps, body) => {
   const sessionId = requiredText(body.sessionId, '会话 ID')
   const gallery = galleryStore(deps)
   if (!await gallery.containsSession(sessionId)) throw new StoreError('not-found', '该会话不属于数图工作区。')
-  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId) }
+  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId),
+    progress: gallery.draftProgress(sessionId) }
 })
 
 handle('gallery-draft-retry', async (deps, body, signal) => {
@@ -307,7 +308,8 @@ handle('gallery-draft-retry', async (deps, body, signal) => {
   const requestId = body.requestId
   if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId < 1) throw new StoreError('bad-request', '草稿请求 ID 无效。')
   await gallery.retryDraft(sessionId, requestId, signal)
-  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId) }
+  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId),
+    progress: gallery.draftProgress(sessionId) }
 })
 
 handle('gallery-canvas-context', async (deps, body, signal) => {

@@ -263,6 +263,43 @@ test('optional model presentation settings preserve a valid business chart and e
   assert.equal(main.draftExample.rows.length, 2)
 })
 
+test('drafts compute a grouped ratio from the same illustrative rows as the detail table', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-shared-examples-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'kilns', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '比较各炉的每公斤燃料消耗，下方放工单记录', draftSubject: '窑炉燃料消耗',
+    confirmedDraftFocus: '每公斤燃料消耗', signal: t.signal }
+  const rows = [
+    { 炉号: '甲炉', 燃料升数: 12, 产品公斤: 3 },
+    { 炉号: '甲炉', 燃料升数: 12, 产品公斤: 9 },
+    { 炉号: '乙炉', 燃料升数: 9, 产品公斤: 3 },
+  ]
+  const example = { dataset: 'kilns', mapping: { category: '炉号', value: '单位耗油（升/公斤）' }, aggregate: {
+    groupBy: '炉号', value: '燃料升数', denominator: '产品公斤', output: '单位耗油（升/公斤）', method: 'ratio', order: 'desc',
+  } }
+  const input = { kind: 'draft', title: '窑炉燃料消耗', purpose: '比较各炉单位耗油',
+    assumptions: ['按单位耗油降序'], draftExamples: [{ id: 'kilns', rows }],
+    charts: [{ componentId: 'chart.bar', role: 'main', title: '各炉单位耗油', example },
+      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } }] }
+  await assert.rejects(executeVisualWorkbench(artifacts, { ...input,
+    draftExamples: [{ id: 'kilns', rows: rows.map(row => ({ ...row, 产品公斤: 0 })) }] }, owner, undefined, registry.all()), /无法从示意明细计算/u)
+  const { receipt, doc } = await executeVisualWorkbench(artifacts, input, owner, undefined, registry.all())
+  const [page] = artifacts.get('kilns', receipt.artifactId, receipt.revisionId).doc.pages
+  assert.deepEqual(page.draftContext, { goal: '比较各炉单位耗油', confirmedFocus: '每公斤燃料消耗', assumptions: ['按单位耗油降序'] })
+  assert.deepEqual(page.blocks[0].draftExample.rows, [
+    { 炉号: '乙炉', '单位耗油（升/公斤）': 3 }, { 炉号: '甲炉', '单位耗油（升/公斤）': 2 },
+  ])
+  assert.deepEqual(page.blocks[1].draftExample.rows, rows)
+  assert.ok(doc.dataSources.every(source => source.rows.length === 0))
+  const revised = await executeVisualWorkbench(artifacts, {
+    kind: 'draft', artifactId: receipt.artifactId, revisionId: receipt.revisionId, themeMode: 'light',
+  }, { ...owner, confirmedDraftFocus: undefined, draftRequirements: '改成浅色' }, undefined, registry.all())
+  assert.equal(revised.receipt.artifactId, receipt.artifactId)
+  assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
+  assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
+})
+
 test('a model-supplied draft uses its supported choices even when the local template differs', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-model-component-selection-'))
   const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })

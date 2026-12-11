@@ -5,6 +5,7 @@ import { api, type GalleryDraftState } from './api'
 import { GalleryDraftContext, GalleryDraftReview, queueGalleryScopeWrite, type GalleryDraftReviewOptions } from './GalleryDraftReview'
 import type { WorkbenchReceipt } from './sessionNavigation'
 import { makeT, type Lang } from './i18n'
+import type { DraftProgress } from '../shared/types'
 
 type NativeView = Pick<Parameters<typeof ProjectConversation>[0], 'SessionProvider' | 'renderSlot'>
 
@@ -34,6 +35,7 @@ export function GalleryConversation({ sessionId, lang, sessions, SessionProvider
   const [scopeSync, setScopeSync] = useState<{ scope: typeof scope; error?: string }>()
   const [attempt, setAttempt] = useState(0)
   const [reviewRestored, setReviewRestored] = useState(false)
+  const [draftProgress, setDraftProgress] = useState<DraftProgress>()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -95,10 +97,12 @@ export function GalleryConversation({ sessionId, lang, sessions, SessionProvider
     </div>
   }
   const sessionReady = session?.sessionId === sessionId && !error
-  return draftReview && !canvas ? <GalleryDraftReview lang={lang} sessionId={sessionId} options={draftReview} stageReady={scopeReady && sessionReady && reviewRestored}>
+  return draftReview && !canvas ? <GalleryDraftReview lang={lang} sessionId={sessionId} options={draftReview}
+    stageReady={scopeReady && sessionReady && reviewRestored} progress={draftProgress}>
     {ready => <>
       {conversation(ready)}
-      {sessionReady && <GalleryDraftStatus sessionId={sessionId} lang={lang} useRunning={useRunning} onRestored={setReviewRestored} />}
+      {sessionReady && <GalleryDraftStatus sessionId={sessionId} lang={lang} useRunning={useRunning}
+        onRestored={setReviewRestored} onProgress={setDraftProgress} />}
     </>}
   </GalleryDraftReview> : conversation(true)
 }
@@ -108,8 +112,9 @@ function blockInteraction(event: SyntheticEvent): void {
   event.stopPropagation()
 }
 
-function GalleryDraftStatus({ sessionId, lang, useRunning, onRestored }: {
+function GalleryDraftStatus({ sessionId, lang, useRunning, onRestored, onProgress }: {
   sessionId: string; lang: Lang; useRunning: UseGalleryRunning; onRestored: (ready: boolean) => void
+  onProgress: (progress: DraftProgress | undefined) => void
 }): ReactElement | null {
   const running = useRunning(sessionId)
   const t = makeT(lang)
@@ -141,13 +146,14 @@ function GalleryDraftStatus({ sessionId, lang, useRunning, onRestored }: {
   useEffect(() => () => request.current?.abort(), [sessionId])
   useLayoutEffect(() => {
     if (!state) return
+    onProgress(state.progress)
     const receipt = state?.request?.receipt ?? state?.latest
     if (receipt?.sessionId === sessionId && shown.current !== receipt.revisionId && show) {
       shown.current = receipt.revisionId
       show(receipt)
     }
     onRestored(true)
-  }, [sessionId, show, state, onRestored])
+  }, [sessionId, show, state, onProgress, onRestored])
 
   function retry(requestId: number): void {
     if (request.current) return

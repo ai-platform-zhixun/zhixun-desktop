@@ -634,8 +634,11 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     } finally {
       unregisterRepair()
     }
+    const supplierQuestion = { questions: [{ id: 'supplier-metric', question: '比较哪一个供应商指标？',
+      options: [{ label: '缺陷率' }, { label: '交付及时率' }] }] }
     assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-metric-question',
-      arguments: { questions: [{ id: 'supplier-metric', options: [{ label: '缺陷率' }, { label: '交付及时率' }] }] } }), undefined)
+      arguments: supplierQuestion }), undefined)
+    assert.equal(gallery.draftProgress(creatingGalleryAgent.session.id).question, '比较哪一个供应商指标？')
     ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
       toolCallId: 'supplier-metric-question', content: [{ type: 'text',
         text: JSON.stringify({ answers: [{ id: 'supplier-metric', selected: ['缺陷率'] }] }) }],
@@ -645,6 +648,17 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.equal(confirmed.intent.goal.focus, '缺陷率')
     assert.match(confirmed.intent.constraints, /重点展示缺陷率/u)
     assert.equal(confirmed.fallback, undefined)
+    assert.equal(gallery.draftProgress(creatingGalleryAgent.session.id).focus, '缺陷率')
+    assert.ok(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-duplicate',
+      arguments: supplierQuestion }), 'An answered question cannot be asked again')
+    assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-period',
+      arguments: { questions: [{ id: 'supplier-period', question: '缺陷率要比较哪一个统计期间？',
+        options: [{ label: '本月' }, { label: '本季度' }] }] } }), undefined)
+    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
+      toolCallId: 'supplier-period', content: [{ type: 'text',
+        text: JSON.stringify({ answers: [{ id: 'supplier-period', selected: [], custom: '最近八周' }] }) }],
+    } } })
+    assert.match(gallery.draftTurnFor(creatingGalleryAgent.session.id).intent.constraints, /缺陷率[\s\S]*最近八周/u)
 
     const vague = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '帮我做一张图' }] })
     const vagueSignal = new AbortController().signal

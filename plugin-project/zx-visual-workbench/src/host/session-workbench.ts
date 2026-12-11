@@ -14,6 +14,7 @@ import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
 import { instantiateBusinessTemplate } from './business-templates'
 import { prepareDraftExamples } from './draft-examples'
+import { aggregateDraftRows } from './draft-aggregation'
 import { layoutDraftBlocks } from './draft-layout'
 import { getDraftComponentGuidance, inferDraftPurpose, mentionsInternationalGeography, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
 import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
@@ -47,6 +48,11 @@ export async function loadCatalog(): Promise<CatalogComponent[]> {
 
 function invalidFields(message: string): never {
   throw new StoreError('invalid-fields', message)
+}
+
+function draftAssumptions(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 8) throw new StoreError('bad-request', '草稿最多支持 8 项可调整建议。')
+  return [...new Set(value.map(item => requiredText(item, '草稿建议')))]
 }
 
 function textRecord(value: unknown, label: string): Record<string, string> {
@@ -252,10 +258,17 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
   const config = variant ? { ...isRecord(appearance) ? appearance : {}, ...variant.props } : appearance
   const props = pending ? draftProps(component, config) : (value.props ?? {}) as Record<string, unknown>
   const style = pending && component.styleSchema ? checkedConfig(decoration, component.styleSchema, '组件样式') : (decoration ?? {}) as Record<string, unknown>
+  const title = value.title === undefined ? component.name.zh : requiredText(value.title, '组件名称')
   const example = pending && isRecord(value.example) && typeof value.example.dataset === 'string'
-    ? validateDraftExample({ rows: examples?.get(value.example.dataset), mapping: value.example.mapping }, component.fields, componentId) : undefined
+    ? validateDraftExample({
+      rows: aggregateDraftRows(examples?.get(value.example.dataset), value.example.aggregate, title),
+      mapping: value.example.mapping,
+    }, component.fields, componentId) : undefined
+  if (pending && isRecord(value.example) && value.example.aggregate !== undefined && !example) {
+    throw new StoreError('invalid-draft-example', `「${title}」请把组件字段映射到 aggregate.groupBy 和 aggregate.output，并选择合适的组件角色。`)
+  }
   return { component, block: {
-    id: `block-${index + 1}`, componentId, title: value.title === undefined ? component.name.zh : requiredText(value.title, '组件名称'),
+    id: `block-${index + 1}`, componentId, title,
     x: count === 1 ? 0 : index % 2 * 6, y: Math.floor(index / 2) * 5, w: count === 1 ? 12 : 6, h: 5,
     props, style,
     binding: { sourceId: 'session-source', mapping, transforms },
@@ -880,6 +893,8 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const plan = kind === 'draft' && input.planId !== undefined ? DRAFT_PLANS.find(entry => entry.id === input.planId) : undefined
   if (kind === 'draft' && input.planId !== undefined && !plan) throw new StoreError('bad-request', '请选择已注册的数图构图方案。')
   const purpose = kind === 'draft' && input.purpose !== undefined ? requiredText(input.purpose, '展示重点') : undefined
+  const assumptions = kind === 'draft' && owner.galleryDraft && input.assumptions !== undefined
+    ? draftAssumptions(input.assumptions) : undefined
   const base = kind === 'draft' && artifactId !== undefined && revisionId !== undefined
     ? store.get(owner.sessionId, artifactId, revisionId).doc
     : undefined
@@ -889,7 +904,19 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
-  const persist = async (doc: WorkbenchDoc, allowHistorical = true, recomposedPageId?: string) => {
+  const persist = async (doc: WorkbenchDoc, allowHistorical = true, recomposedPageId?: string, primary?: CatalogComponent) => {
+    if (kind === 'draft' && owner.galleryDraft && (purpose || assumptions !== undefined || owner.confirmedDraftFocus)) {
+      const reviewedPage = activePage?.id ?? doc.pages[0]?.id
+      doc = { ...doc, pages: doc.pages.map(page => {
+        if (page.id !== reviewedPage) return page
+        const previous = activePage?.draftContext ?? page.draftContext
+        const goal = purpose ?? previous?.goal
+        const confirmedFocus = owner.confirmedDraftFocus ?? (purpose === undefined || purpose === previous?.goal ? previous?.confirmedFocus : undefined)
+        const suggestions = assumptions ?? previous?.assumptions
+        return { ...page, draftContext: { ...(goal ? { goal } : {}), ...(confirmedFocus ? { confirmedFocus } : {}),
+          ...(suggestions?.length ? { assumptions: suggestions } : {}) } }
+      }) }
+    }
     if (kind === 'draft' && owner.galleryDraft && (!base || recomposedPageId) && doc.dataSources.every(source => source.rows.length === 0)) {
       const catalog = definitions ?? await loadCatalog()
       const brief = owner.draftRequirements ?? purpose ?? ''
@@ -906,6 +933,13 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
       if (incomplete) throw new StoreError('invalid-draft-relation',
         `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
+      const lead = doc.pages[0]?.blocks[0]
+      if (primary && lead && !lead.draftExample && (primary.kind === 'chart' || primary.kind === 'process'
+        || primary.fields.some(field => field.required))) {
+        const fields = primary.fields.filter(field => field.required).map(field => `${field.key}（${field.label.zh}）`).join('、')
+        throw new StoreError('invalid-draft-example',
+          `「${lead.title}」缺少可展示的业务示意数据。保留当前业务口径，在 draftExamples 提供示意行，在主图的 example 中引用数据集 ID 并映射字段角色${fields ? `：${fields}` : ''}。只需先提交满足本轮要求的卡片。`)
+      }
     }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
@@ -1034,6 +1068,12 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     : pending && activePage ? activePage.blocks.map(block => ({ componentId: block.componentId, title: block.title, props: block.props, style: block.style,
       columns: block.w, rows: block.h })) : undefined)
   if (required.length && (charts === undefined || Array.isArray(charts))) charts = completeDraftCharts(charts ?? [], required, exact)
+  const semanticCreation = pending && owner.galleryDraft && owner.semanticDraft && !base && !locked?.length
+    && !owner.creationTemplate && Array.isArray(input.charts)
+  if (semanticCreation && !required.length && Array.isArray(charts)) {
+    const lead = charts.findIndex(chart => isRecord(chart) && chart.role === 'main')
+    if (lead > 0) charts = [charts[lead], ...charts.filter((_, index) => index !== lead)]
+  }
   if (pending && owner.galleryDraft && !base && !locked?.length && mentionsInternationalGeography(evidence)
     && !required.some(choice => choice.componentId === 'chart.map') && Array.isArray(charts)
     && charts.some(chart => isRecord(chart) && chart.componentId === 'chart.map')) {
@@ -1069,10 +1109,17 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     throw new StoreError('bad-request', '请保留用户选择的组件，按所选顺序传入。')
   }
   const examples = pending ? indexDraftExampleRows(input.draftExamples) : undefined
-  const components = charts.map((chart, index) => {
+  const chartCount = charts.length
+  const components = charts.flatMap((chart, index) => {
     const preset = locked?.[index]?.props
     const configured = preset && isRecord(chart) ? { ...chart, variant: undefined, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart
-    return makeBlock(configured, index, charts.length, table, registry, pending, examples, pending && !base && owner.semanticDraft === true)
+    try {
+      return [{ chart, ...makeBlock(configured, index, chartCount, table, registry, pending, examples, pending && !base && owner.semanticDraft === true) }]
+    } catch (error) {
+      if (error instanceof StoreError && semanticCreation && index >= Math.max(1, required.length)
+        && isRecord(chart) && chart.role === 'support') return []
+      throw error
+    }
   })
   const pageLayout = layout ?? activePage?.layout ?? 'grid'
   const requestedTitle = input.title === undefined ? undefined : requiredText(input.title, '成果名称')
@@ -1086,7 +1133,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const built = pending && owner.galleryDraft
     ? nameDraftCards(components, titlePlan, subject ?? requestedTitle ?? base?.name)
     : components.map(({ block }) => block)
-  const blocks = layoutDraftBlocks(built, pending ? charts : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)
+  const blocks = layoutDraftBlocks(built, pending ? components.map(({ chart }) => chart) : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)
   const pendingSource = { ...tableSource('session-source', pending ? '待绑定数据' : '会话数据', table),
     ...(pending ? { classification: 'pending' as const } : {}) }
   if (pending && base && activePage) {
@@ -1116,5 +1163,5 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     dataSources: [pendingSource],
     interactions: groupLinks(input.links, components, table.fields),
     dependencies: Object.fromEntries(components.map(({ component }) => [component.id, component.version])),
-  })
+  }, true, undefined, semanticCreation ? components[0]?.component : undefined)
 }

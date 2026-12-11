@@ -296,7 +296,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const draftSchema = project === undefined ? galleryDraftToolSchema([...(await componentIds?.() ?? [])].filter(allowsWorkbenchComponent)) : undefined
     await agent.ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: scoped => {
       const inCanvas = () => gallery?.canvasForTurn(agent.session.id) !== undefined
-      let questionUsed = false
+      const askedQuestions = new Set<string>()
       let modelQuestion: { id: ToolCallId; options: string[] } | undefined
       const pendingConfirmation = new Set<ToolCallId>()
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project !== undefined
@@ -325,7 +325,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         scoped.on('agent/inbox/discarded', ({ message }) => { pending.delete(message.id); restored.delete(message.id) })
         scoped.on('agent/inbox/claimed', ({ message, turn }) => {
           if (message.source.kind !== 'user') return
-          questionUsed = false
+          askedQuestions.clear()
           modelQuestion = undefined
           if (restored.delete(message.id)) {
             pending.delete(message.id)
@@ -379,6 +379,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               sessionId, attachments: [], galleryDraft: true, creationComponents, creationTemplate,
               draftRequirements: run.target ? latestRequest : run.intent.constraints,
               draftSubject: run.intent.goal.subject,
+              confirmedDraftFocus: run.confirmedFocus,
               ...(historicalDraft ? { historicalDraft: true } : {}), signal: retrySignal,
             }))
           }
@@ -432,10 +433,16 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           if (event.type === 'tool/result' && modelQuestion && modelQuestion.id === event.data.message.toolCallId) {
             const question = modelQuestion
             modelQuestion = undefined
+            gallery.setModelDraftQuestion(sessionId, event.data.turn)
             const answer = event.data.message
             if (!answer.isError) {
-              const chosen = readChoiceLabel(answer.content.flatMap(part => part.type === 'text' ? [part.text] : []).join(''))
-              if (chosen && question.options.includes(chosen)) gallery.confirmModelDraftFocus(sessionId, event.data.turn, chosen)
+              const chosen = readChoiceLabel(answer.content.flatMap(part => part.type === 'text' ? [part.text] : []).join(''), undefined, question.options)
+              if (chosen) {
+                gallery.confirmModelDraftFocus(sessionId, event.data.turn, chosen)
+                const active = gallery.draftTurnFor(sessionId)
+                const budget = active && modelBudget.get(active)
+                if (budget) { budget.steps = 0; budget.extraRepair = false }
+              }
             }
           }
           if (event.type !== 'turn/end') return
@@ -451,24 +458,26 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const canvas = gallery.canvasForTurn(agent.session.id)
             const template = gallery.creationTemplateFor(agent.session.id)
             const run = gallery.draftTurnFor(sessionId)
+            const currentPage = run?.target && drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages
+              .find(page => page.id === run.target?.pageId)
             const suggested = DRAFT_PLANS.find(plan => plan.id === run?.intent.selectionPlan)
             const reference = suggested && (suggested.id === 'travel' || suggested.id === 'travel-count'
               ? focusTravelDraftSlots(suggested.slots, run?.intent.constraints ?? '', suggested.id === 'travel-count')
               : suggested.slots)
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
-              阶段: '主页', 剩余追问轮次: run?.intent.remainingQuestions ?? 2, 用户所选组件: gallery.creationFor(agent.session.id),
+              阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
               ...(run?.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId && !template
                 && !gallery.creationFor(sessionId).length ? { 新建草稿: '用 charts 和 draftExamples 提交主图、业务标题和示意数据。' } : {}),
               ...(run?.intent.confirmedFocus ? { 用户已点选: run.intent.confirmedFocus, 交付要求: run.target
-                ? '按已确认选项调整当前页。' : '立即提交 charts。主图标题写明已选业务指标或对象，使用对应的具体示意字段和真实量纲。' } : {}),
+                ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
               })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
               ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时本轮提交草稿。咨询、假设和暂缓只回复文字。有多个合理的业务对象、方向、统计口径或目标卡片，且会改变结果时，在查目录或生成前用 ask_user_question 提供 2–4 个具体选项。用户点选后继续，不让用户复述。目录集中查询一次，即可按现有信息提交草稿。' }
                 : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
-              ...(run?.target ? { 当前草稿: { ...run.target, 组件: drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages
-                .find(page => page.id === run.target?.pageId)?.blocks.map(block => ({ id: block.id, name: block.title, type: block.componentId })) } } : {}),
+              ...(run?.target ? { 当前草稿: { ...run.target, 业务上下文: currentPage?.draftContext,
+                组件: currentPage?.blocks.map(block => ({ id: block.id, name: block.title, type: block.componentId })) } } : {}),
               ...(template ? { 已选模板: { id: template.id, name: template.name, description: template.description,
                 pages: template.pages.slice(0, 6).map(page => ({ name: page.name, components: page.blocks.slice(0, 24).map(block => block.componentId) })),
               } } : {}),
@@ -503,18 +512,22 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (execution.name !== DRAFT_QUESTION_TOOL) return undefined
         const turn = gallery?.draftTurnFor(agent.session.id)
         const localChoice = turn?.choice?.callId === execution.callId
-        const offered = localChoice ? undefined : modelQuestionOptions(execution.arguments)
-        if ((!localChoice && !offered) || questionUsed) {
+        const offered = localChoice ? undefined : readModelDraftQuestion(execution.arguments)
+        const signature = offered && JSON.stringify([offered.text.normalize('NFKC').replace(/\s+/gu, ''), ...[...offered.options].sort()])
+        if (!localChoice && (!offered || modelQuestion || signature && askedQuestions.has(signature))) {
           if (turn && !localChoice) {
             const calls = rejectedQuestions.get(turn) ?? new Set<ToolCallId>()
             calls.add(execution.callId)
             rejectedQuestions.set(turn, calls)
           }
-          return { reason: questionUsed ? '本轮已有一次选项确认，请使用当前已确认的内容。'
+          return { reason: offered ? '请使用已经确认的内容。只有另一个未决业务问题影响出图时才继续追问。'
             : '请只问一个会影响出稿的问题，并提供 2 到 4 个可点击选项。' }
         }
-        questionUsed = true
-        if (offered) modelQuestion = { id: execution.callId, options: offered }
+        if (offered && signature) {
+          askedQuestions.add(signature)
+          modelQuestion = { id: execution.callId, options: offered.options }
+          if (turn) gallery?.setModelDraftQuestion(agent.session.id, turn.id, offered.text)
+        }
         return undefined
       })
     } }).await()
@@ -523,22 +536,26 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
   })
 }
 
-function modelQuestionOptions(input: unknown): string[] | undefined {
+function readModelDraftQuestion(input: unknown): { text: string; options: string[] } | undefined {
   const questions = isRecord(input) && input.questions
   if (!Array.isArray(questions) || questions.length !== 1 || !isRecord(questions[0])) return undefined
-  const options = questions[0].options
+  const { question, options } = questions[0]
+  if (typeof question !== 'string' || !question.trim()) return undefined
   if (!Array.isArray(options) || options.length < 2 || options.length > 4) return undefined
   const labels = options.flatMap(option => isRecord(option) && typeof option.label === 'string' && option.label.trim() ? [option.label] : [])
-  return new Set(labels).size === options.length ? labels : undefined
+  return new Set(labels).size === options.length ? { text: question.trim().slice(0, 500), options: labels } : undefined
 }
 
-function readChoiceLabel(text: string, questionId?: string): string | undefined {
+function readChoiceLabel(text: string, questionId?: string, options?: readonly string[]): string | undefined {
   try {
     const payload: unknown = JSON.parse(text)
     const answer = isRecord(payload) && Array.isArray(payload.answers)
       ? payload.answers.find(item => isRecord(item) && (questionId === undefined || item.id === questionId)) : undefined
-    return isRecord(answer) && Array.isArray(answer.selected) && answer.selected.length === 1 && typeof answer.selected[0] === 'string'
-      ? answer.selected[0] : undefined
+    if (!isRecord(answer) || !Array.isArray(answer.selected)) return undefined
+    const choice = answer.selected.length === 1 && typeof answer.selected[0] === 'string' ? answer.selected[0] : undefined
+    if (choice && (!options || options.includes(choice))) return choice
+    if (options && typeof answer.custom === 'string' && answer.custom.trim()) return answer.custom.trim().slice(0, 200)
+    return undefined
   } catch { return undefined }
 }
 

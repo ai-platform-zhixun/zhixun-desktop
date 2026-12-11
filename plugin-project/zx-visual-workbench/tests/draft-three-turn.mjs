@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { assertDraftLayout, assertPendingSources, draftSummary } from './draft-acceptance.mjs'
 import { heldOutDraftCases, unseenDraftCases } from './draft-unseen-cases.mjs'
+import { productionDraftCases } from './draft-production-cases.mjs'
 
 const MAX_TURNS = 3
 const METRIC = ['离职人数', '离职率', '两者都看']
@@ -103,6 +104,7 @@ function verifyDraftIntent(result, expected, baseline) {
   assertDraftLayout(doc)
   const blocks = doc.pages.find(page => page.id === result.receipt.pageId)?.blocks ?? doc.pages[0].blocks
   if (expected.exact) assert.deepEqual(blocks.map(block => block.componentId), expected.exact, '组件数量和类型')
+  if (expected.exactCount) assert.equal(blocks.length, expected.exactCount, '保留用户指定的图数')
   if (expected.first) assert.ok(expected.first.includes(blocks[0]?.componentId), '主图应回答用户的问题')
   if (expected.includes) assert.ok(blocks.slice(1).some(block => expected.includes.includes(block.componentId)), '应包含所需的辅助视图')
   if (expected.theme) assert.equal(doc.theme.mode, expected.theme, '草稿主题')
@@ -129,6 +131,31 @@ function verifyDraftIntent(result, expected, baseline) {
     assert.deepEqual(blocks.filter((_, position) => position !== index), before.filter((_, position) => position !== index), '其余卡片应保持原样')
   }
   const main = blocks[expected.selectedIndex ?? 0]
+  if (expected.preserveMain) {
+    const original = baseline.doc.pages[0].blocks.find(block => block.componentId === main.componentId)
+    assert.equal(main.id, original.id)
+    assert.deepEqual(main.props, original.props, '优先沿用已有柱图配置')
+    assert.deepEqual(main.draftExample, original.draftExample)
+  }
+  if (expected.confirmedFocus) {
+    assert.match(doc.pages[0].draftContext?.confirmedFocus ?? '', expected.confirmedFocus, '保存实际点选的统计口径')
+  }
+  if (expected.reconciliation) {
+    const chart = main.draftExample
+    const detail = blocks.find(block => expected.includes.includes(block.componentId))?.draftExample
+    assert.ok(chart?.rows.length >= 2 && detail?.rows.length >= 2, '主图和明细都有示意数据')
+    const columns = Object.keys(detail.rows[0])
+    const numerator = columns.find(name => expected.reconciliation.numerator.test(name))
+    const denominator = columns.find(name => expected.reconciliation.denominator.test(name))
+    const category = chart.mapping.category
+    assert.ok(numerator && denominator && columns.includes(category), '明细包含分组、分子和分母列')
+    for (const row of chart.rows) {
+      const records = detail.rows.filter(item => item[category] === row[category])
+      const total = records.reduce((sum, item) => sum + item[numerator], 0)
+      const weight = records.reduce((sum, item) => sum + item[denominator], 0)
+      assert.ok(weight > 0 && Math.abs(total / weight - row[chart.mapping.value]) < 0.005, '图表数值可以从明细复算')
+    }
+  }
   for (const term of expected.goal ?? []) {
     assert.match(main.title ?? '', term, '主图标题应体现业务目标')
   }
@@ -165,6 +192,7 @@ async function verifyRenderedDraft(expected, preview) {
     })
   }
   if (expected.appendText) await settled.getByText(expected.appendText, { exact: true }).waitFor({ timeout: 4_000 })
+  if (expected.visibleNote) await settled.getByText(expected.visibleNote, { exact: true }).waitFor({ timeout: 4_000 })
   return mode
 }
 
@@ -172,8 +200,8 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
   questionPanel, answerQuestion, modelRequests, model, timeout }) {
   const records = []
   const selectedCases = process.env.ZX_DRAFT_THREE_TURN_CASES?.split(',').map(id => id.trim()).filter(Boolean) ?? []
-  const groups = { unseen: unseenDraftCases, holdout: heldOutDraftCases }
-  const allCases = [...threeTurnCases, ...unseenDraftCases, ...heldOutDraftCases]
+  const groups = { unseen: unseenDraftCases, holdout: heldOutDraftCases, production: productionDraftCases }
+  const allCases = [...threeTurnCases, ...unseenDraftCases, ...heldOutDraftCases, ...productionDraftCases]
   const selected = new Set(selectedCases.flatMap(id => Object.hasOwn(groups, id) ? groups[id].map(scenario => scenario.id) : [id]))
   const cases = selected.size ? allCases.filter(scenario => selected.has(scenario.id)) : threeTurnCases
   assert.ok(cases.length && (!selected.size || cases.length === selected.size), '未知的三轮验收用例 ID')
@@ -220,6 +248,7 @@ export async function runThreeTurnSuite({ page, pane, preview, openNew, enter, r
           assert.ok(choice && selected, scenario.requiredChoices ? '追问未提供适合业务目标的选项' : '业务目标明确时出现了额外追问')
           assert.ok(turn < MAX_TURNS, '第 3 轮后仍需要用户回答')
           assert.ok([...watcher.revisions.keys()].every(revision => excluded.has(revision)), '追问未回答前不应保存新版本')
+          if (scenario.expected?.planning) await page.locator('[data-draft-planning="true"]').waitFor({ timeout: 4_000 })
           consumed.add(result.key)
           dispatch = () => answerQuestion(page, selected)
           continue

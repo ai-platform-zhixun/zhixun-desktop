@@ -55,13 +55,15 @@ interface GalleryDraftTurn {
   result?: { receipt: SessionArtifactReceipt; doc: WorkbenchDoc }
   pending?: Promise<{ receipt: SessionArtifactReceipt; doc: WorkbenchDoc }>
   error?: string
-  relationValidationFailed?: true
+  exampleValidationFailed?: true
   state: 'running' | 'failed' | 'cancelled' | 'done'
   fallback?: { input: Record<string, unknown>; operation: DraftOperation }
   attempted?: { input: Record<string, unknown>; operation: DraftOperation }
   local?: { signal: AbortSignal; dispatched: boolean }
   choice?: DraftChoice & { callId?: string; accept: (requirement: string) => void }
   choiceAnswered?: true
+  confirmedFocus?: string
+  modelQuestion?: string
   semanticRepair?: true
 }
 
@@ -265,8 +267,22 @@ export class GalleryWorkspaceStore {
         this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id]) })
   }
 
-  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered'> | undefined {
+  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered' | 'confirmedFocus'> | undefined {
     return this.draftTurns.get(sessionId)
+  }
+
+  draftProgress(sessionId: string): import('../shared/types').DraftProgress | undefined {
+    const turn = this.draftTurns.get(sessionId)
+    if (!turn || turn.state !== 'running' || turn.result || this.turnScopeConflict(sessionId)) return undefined
+    const question = turn.choice?.question ?? turn.modelQuestion
+    if (!question && !turn.intent.force && !turn.confirmedFocus) return undefined
+    const { subject, focus, supporting } = turn.intent.goal
+    return { subject, focus: turn.confirmedFocus ?? focus, supporting, question }
+  }
+
+  setModelDraftQuestion(sessionId: string, id: number, question?: string): void {
+    const turn = this.draftTurns.get(sessionId)
+    if (turn?.id === id && turn.state === 'running') turn.modelQuestion = question
   }
 
   draftStatus(sessionId: string) {
@@ -337,13 +353,13 @@ export class GalleryWorkspaceStore {
       turn.result = result
       turn.state = 'done'
       turn.error = undefined
-      turn.relationValidationFailed = undefined
+      turn.exampleValidationFailed = undefined
       this.completedDrafts.set(sessionId, turn)
       return result
     }).catch(error => {
-      const invalidRelation = error instanceof StoreError && error.code === 'invalid-draft-relation'
-      const validation = invalidRelation || error instanceof StoreError && ['bad-request', 'invalid-fields', 'unknown-component', 'not-found', 'revision-conflict', 'conflict'].includes(error.code)
-      if (invalidRelation) turn.relationValidationFailed = true
+      const invalidExample = error instanceof StoreError && ['invalid-draft-relation', 'invalid-draft-example'].includes(error.code)
+      const validation = invalidExample || error instanceof StoreError && ['bad-request', 'invalid-fields', 'unknown-component', 'not-found', 'revision-conflict', 'conflict'].includes(error.code)
+      if (invalidExample) turn.exampleValidationFailed = true
       if (!validation) turn.attempted = { input: requested, operation }
       turn.error = operationSignal.aborted ? undefined : error instanceof Error ? error.message : String(error)
       if (turn.local?.dispatched) this.endDraftTurn(sessionId, turn.id, operationSignal.aborted ? 'cancelled' : 'failed',
@@ -388,6 +404,7 @@ export class GalleryWorkspaceStore {
       return 'skipped'
     }
     turn.choiceAnswered = true
+    turn.confirmedFocus = selected.label.slice(0, 200)
     choice.accept(selected.requirement)
     return 'accepted'
   }
@@ -405,6 +422,7 @@ export class GalleryWorkspaceStore {
     const turn = this.draftTurns.get(sessionId)
     if (turn?.id !== id || turn.state !== 'running' || this.turnScopeConflict(sessionId)) return
     const { constraints, goal } = turn.intent
+    turn.confirmedFocus = focus.slice(0, 200)
     turn.intent = { ...turn.intent, goal: { ...goal, focus }, confirmedFocus: focus,
       selectionPlan: undefined, constraints: `${constraints}\n重点展示${focus}。` }
     // A preset prepared before the question cannot represent the confirmed scope.
@@ -422,12 +440,12 @@ export class GalleryWorkspaceStore {
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     turn.error ??= options.toolError
-    if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan || turn.relationValidationFailed)
+    if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan || turn.exampleValidationFailed)
       && !turn.local.dispatched && !turn.semanticRepair) {
       turn.semanticRepair = true
       return undefined
     }
-    if (turn.error && (turn.local.dispatched || !turn.fallback || turn.relationValidationFailed)) {
+    if (turn.error && (turn.local.dispatched || !turn.fallback || turn.exampleValidationFailed)) {
       this.endDraftTurn(sessionId, turn.id, 'failed', turn.error)
       return { text: `草稿未保存。${turn.error}` }
     }

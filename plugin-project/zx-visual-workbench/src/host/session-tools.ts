@@ -118,6 +118,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
           ...(draftTurn?.intent.goal.subject ? { draftSubject: draftTurn.intent.goal.subject } : {}),
           ...(draftTurn?.intent.semantic ? { semanticDraft: true } : {}),
           ...(draftTurn?.choiceAnswered ? { confirmedDraftTarget: true } : {}),
+          confirmedDraftFocus: draftTurn?.confirmedFocus,
           ...(attachmentStore === undefined ? {} : { read: (ref, signal) => attachmentStore.readFileStream(ref, signal) }),
           ...(projectConversations === undefined ? {} : { projectSource: sourceId => projectConversations.readProjectSource(session.id, sourceId) }),
         }, template)

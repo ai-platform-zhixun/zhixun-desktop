@@ -112,6 +112,20 @@ export interface PageFilter {
   defaultValue?: string
 }
 
+/** Business context retained with the exact page revision it produced. */
+export interface DraftPageContext {
+  goal?: string
+  confirmedFocus?: string
+  assumptions?: string[]
+}
+
+export interface DraftProgress {
+  subject?: string
+  focus?: string
+  supporting?: string
+  question?: string
+}
+
 export interface Page {
   id: string
   name: string
@@ -119,6 +133,7 @@ export interface Page {
   positioning?: 'freeform'
   blocks: Block[]
   filters: PageFilter[]
+  draftContext?: DraftPageContext
 }
 
 export interface WorkbenchTheme {

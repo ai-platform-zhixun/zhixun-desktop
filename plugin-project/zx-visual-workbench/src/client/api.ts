@@ -2,7 +2,7 @@
  * Client API: typed calls to the host persistence routes over plain fetch.
  */
 
-import type { ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
+import type { DraftProgress, ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
 import type { TemplateScope } from '../shared/editing'
 import { readWorkbenchReceipt, type WorkbenchReceipt } from './sessionNavigation'
 
@@ -51,6 +51,7 @@ export interface GalleryWorkspaceState {
 
 export interface GalleryDraftState {
   latest?: WorkbenchReceipt
+  progress?: DraftProgress
   request?: { state: 'running' | 'failed' | 'cancelled' | 'done'; requestId: number; receipt?: WorkbenchReceipt; error?: string; retry?: boolean }
 }
 

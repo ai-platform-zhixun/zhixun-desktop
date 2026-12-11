@@ -5,13 +5,25 @@ const STRING = { type: 'string' } as const
 const REQUIRED_STRING = { ...STRING, required: true } as const
 const DRAFT_TITLE = { ...STRING, description: 'Business title identifying the subject and question of the draft.' } as const
 const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
+const DRAFT_AGGREGATE = {
+  type: 'object', additionalProperties: false,
+  description: 'Compute chart rows from the same detailed draftExamples rows as the table. For per-unit comparisons use ratio of summed numerator to summed denominator. Scale only when the ratio is expressed in percent.',
+  properties: {
+    groupBy: REQUIRED_STRING, value: REQUIRED_STRING, output: REQUIRED_STRING,
+    method: { ...REQUIRED_STRING, enum: ['sum', 'average', 'ratio'] },
+    denominator: { ...STRING, description: 'Numeric denominator column, required for ratio.' },
+    percentage: { type: 'boolean', description: 'Multiply a ratio by 100.' },
+    order: { ...STRING, enum: ['asc', 'desc'], description: 'Order groups by computed output value.' },
+  },
+} as const
 
 export const DRAFT_CHART = {
   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
   example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For ui.table, mapping can be {} to show all columns.',
-    properties: { dataset: REQUIRED_STRING, mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name, e.g. category → 检测批次, value → 耗时（分钟）.' } } },
+    properties: { dataset: REQUIRED_STRING, aggregate: DRAFT_AGGREGATE,
+      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. If aggregate is set, use groupBy and output as column names.' } } },
   columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
   rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
   role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'],
@@ -19,7 +31,8 @@ export const DRAFT_CHART = {
 } as const
 export const DRAFT_APPEARANCE = {
   planId: { ...STRING, enum: DRAFT_PLAN_IDS, description: 'Built-in composition plan. Omit charts to use its complete composition.' },
-  purpose: { ...STRING, description: 'In one sentence, the presentation goal and what the reader should notice first. Keep actual data and field names out.' },
+  purpose: { ...STRING, description: 'The business question the reader wants to answer. Keep the confirmed measure, unit and scope.' },
+  assumptions: { type: 'array', items: STRING, description: 'Reversible suggestions applied to this draft, such as a default period or sorting. User choices and business facts are separate.' },
   themeMode: { ...STRING, enum: ['light', 'dark'], description: 'Light or dark draft appearance.' },
   layout: { ...STRING, enum: ['grid', 'rows'], description: 'Grid or full-width rows for drafts without a selected template.' },
   draftExamples: { type: 'array', description: 'Draft preview only. Up to 6 synthetic datasets with 1–36 flat rows each. Name domain-specific columns and units, use numeric cells for measures, and reuse datasets across related views. Do not copy real records.',

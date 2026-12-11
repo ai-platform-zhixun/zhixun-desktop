@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { draftWorkTitle } from '../shared/draftTitles'
+import type { DraftProgress } from '../shared/types'
 import { api } from './api'
 import { DraftDocumentPreview } from './app/GalleryWorkPreview'
 import { draftPreviewDocument } from './app/draftPreview'
@@ -30,8 +31,9 @@ export function queueGalleryScopeWrite(key: string, write: () => Promise<void>):
 }
 
 /** Keep the original conversation mounted while reviewing a recorded draft. */
-export function GalleryDraftReview({ lang, sessionId, options, stageReady, children }: {
-  lang: Lang; sessionId: string; options: GalleryDraftReviewOptions; stageReady: boolean; children: (ready: boolean) => ReactNode
+export function GalleryDraftReview({ lang, sessionId, options, stageReady, progress, children }: {
+  lang: Lang; sessionId: string; options: GalleryDraftReviewOptions; stageReady: boolean; progress?: DraftProgress
+  children: (ready: boolean) => ReactNode
 }): ReactElement {
   const started = useRef(Date.now())
   const newest = useRef(-1)
@@ -88,11 +90,25 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, child
     }
   }, [])
   const previousPage = lastViewed.current?.artifactId === receipt?.artifactId ? lastViewed.current?.pageId : undefined
+  const planning = !receipt && progress
   return <GalleryDraftContext.Provider value={show}>
-    <div className="vw-gallery-draft-review" data-has-draft={Boolean(receipt)} data-draft-open={Boolean(receipt && open)}>
+    <div className="vw-gallery-draft-review" data-has-draft={Boolean(receipt)} data-draft-open={Boolean(receipt && open || planning)}>
+      {planning && <aside className="vw-gallery-draft-preview" data-draft-planning="true" aria-label={t('draft.planning')}>
+        <header>
+          <div className="vw-gallery-draft-meta"><span>{t('draft.planning')}</span></div>
+          {planning.subject && <h3>{planning.subject}</h3>}
+        </header>
+        <div className="vw-gallery-draft-scroll">
+          <div className="vw-gallery-draft-planning-layout">
+            <section><h4>{t('draft.mainRegion')}</h4><p>{planning.focus || planning.subject || t('draft.waitingForGoal')}</p></section>
+            {planning.supporting && <section><h4>{t('draft.supportRegion')}</h4><p>{planning.supporting}</p></section>}
+          </div>
+          {planning.question && <p className="vw-gallery-draft-review-status" role="status">{planning.question}</p>}
+        </div>
+      </aside>}
       {receipt && open && <DraftPreview key={`${receipt.artifactId}:${receipt.revisionId}`} receipt={receipt} lang={lang} theme={options.theme}
         initialPageId={target?.pageId ?? receipt.pageId ?? previousPage}
-        onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} />}
+        onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} progress={progress} />}
       <div className="vw-gallery-draft-chat">
         {children(ready)}
         {options.composerActions}
@@ -112,9 +128,10 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, child
   </GalleryDraftContext.Provider>
 }
 
-function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose }: {
+function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose, progress }: {
   receipt: WorkbenchReceipt; lang: Lang; theme: GalleryDraftReviewOptions['theme']; initialPageId?: string; onView: (target: DraftLocation) => void
   onOpenCanvas: GalleryDraftReviewOptions['onOpenCanvas']; onClose: () => void
+  progress?: DraftProgress
 }): ReactElement {
   const t = makeT(lang)
   const labelId = useId()
@@ -132,6 +149,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
   }, [receipt, attempt])
   const pageIndex = Math.max(0, loaded?.doc.pages.findIndex(page => page.id === pageId) ?? 0)
   const viewedPageId = loaded?.doc.pages[pageIndex]?.id
+  const context = loaded?.doc.pages[pageIndex]?.draftContext
   const pending = loaded?.doc.dataSources.every(source => source.rows.length === 0) === true
   const title = useMemo(() => pending && loaded ? draftWorkTitle(receipt.title,
     [loaded.doc.name, ...loaded.doc.pages.flatMap(page => [page.name, ...page.blocks.map(block => block.title ?? '')])].join(' '), lang)
@@ -159,6 +177,14 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
         onChange={event => setPageId(event.target.value)}>
         {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
       </select>}
+      {progress?.question && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}
+      {context && (context.goal || context.confirmedFocus || context.assumptions?.length) && <details className="vw-gallery-draft-context">
+        <summary>{t('draft.context')}</summary>
+        {context.goal && <p>{context.goal}</p>}
+        {context.confirmedFocus && <p><strong>{t('draft.confirmedFocus')}</strong> {context.confirmedFocus}</p>}
+        {context.assumptions?.length ? <><strong>{t('draft.assumptions')}</strong>
+          <ul>{context.assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</ul></> : null}
+      </details>}
       {presentation?.nonAdditiveShare && <p className="vw-gallery-draft-review-status">{t('draft.nonAdditiveShare')}</p>}
       <DraftDocumentPreview presentation={presentation} lang={lang} pageIndex={pageIndex}
         failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />

@@ -32,6 +32,10 @@ export function readDocument(value: unknown): WorkbenchDoc {
   requiredText(value.name, '工作台名称')
   const valid = value.pages.every(page => isRecord(page) && typeof page.id === 'string' && typeof page.name === 'string'
     && ['grid', 'rows'].includes(String(page.layout)) && Array.isArray(page.blocks) && Array.isArray(page.filters)
+    && (page.draftContext === undefined || isRecord(page.draftContext) &&
+      [page.draftContext.goal, page.draftContext.confirmedFocus].every(text => text === undefined || typeof text === 'string' && text.length <= 2400) &&
+      (page.draftContext.assumptions === undefined || Array.isArray(page.draftContext.assumptions) &&
+        page.draftContext.assumptions.length <= 8 && page.draftContext.assumptions.every(text => typeof text === 'string' && text.length <= 200)))
     && page.blocks.every(block => isRecord(block) && typeof block.id === 'string' && typeof block.componentId === 'string'
       && [block.x, block.y, block.w, block.h].every(Number.isFinite)
       && [block.width, block.height].every(size => size === undefined || typeof size === 'number' && Number.isFinite(size) && size > 0 && size <= 4000)

@@ -26,6 +26,7 @@ export interface SessionInput {
   draftSubject?: string
   semanticDraft?: true
   confirmedDraftTarget?: true
+  confirmedDraftFocus?: string
   historicalDraft?: true
   canvas?: import('../shared/project-conversation').SessionCanvasContext
   signal: AbortSignal
