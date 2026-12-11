@@ -11,6 +11,7 @@ import { pipeline } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { assertDraftLayout, assertPendingSources, createMiMoAcceptanceClient, draftCases, draftEvidence, draftSummary } from './draft-acceptance.mjs'
 import { galleryState, startGalleryCreation, waitForGalleryBinding, verifyGallery, verifyGalleryWelcome } from './gallery-acceptance.mjs'
+import { runThreeTurnSuite } from './draft-three-turn.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 const installer = resolve(process.env.ZX_VISUAL_DESKTOP_INSTALLER ?? join(root, 'dist/dce-super-harness/DCE SUPER HARNESS.exe'))
@@ -43,9 +44,11 @@ const projectMode = mode === '--project'
 const draftSaveMode = mode === '--gallery-draft-save'
 const resizeMode = mode === '--gallery-resize'
 const usageMode = mode === '--gallery-usage'
-const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode
-const usageLiveModel = usageMode && process.argv.includes('--mimo')
-const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient() : undefined
+const threeTurnMode = mode === '--gallery-three-turn'
+const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode || threeTurnMode
+const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
+const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
+const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
 const modelRequests = []
 const projectMarker = '数图项目对话验收'
 const projectName = '项目' + testName
@@ -680,6 +683,12 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       .locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
     assertPendingSources(result.doc)
     return result
+  }
+
+  if (threeTurnMode) {
+    await runThreeTurnSuite({ page, pane, preview, openNew, enter, receive, questionPanel,
+      answerQuestion, modelRequests, model: threeTurnModel, timeout: resultTimeout })
+    return
   }
 
   if (usageMode) {
@@ -1585,7 +1594,7 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
-  } else if (draftSaveMode || usageMode || resizeMode) {
+  } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode) {
     await openWorkbenchPanel(page)
     await waitForGalleryBinding(page)
     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
