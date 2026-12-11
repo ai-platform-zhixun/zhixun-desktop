@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { StoreError } from './projects'
 import { isRecord } from '../shared/schema'
+import { uniqueGallerySessionTitles } from '../shared/gallerySessionTitles'
 import type { SessionCanvasContext } from '../shared/project-conversation'
 import type { CreationComponent, SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
 import { readJson, writeJson, type StorageRoot } from './storage'
@@ -82,6 +83,7 @@ export interface NativeGalleryConversations {
   createWorkspace(path: string, name: string): Promise<NativeGalleryWorkspace>
   createOrRecoverSession(workspace: NativeGalleryWorkspace, sessionId: string, name?: string): Promise<void>
   listSessions(workspace: NativeGalleryWorkspace, signal: AbortSignal): Promise<GallerySession[]>
+  renameSessionTitle(workspace: NativeGalleryWorkspace, id: string, previous: string, title: string): Promise<boolean>
 }
 
 interface GalleryBinding {
@@ -105,13 +107,26 @@ export class GalleryWorkspaceStore {
   private readonly turnScopes = new Map<string, { id: number; scope: GalleryTurnScope; conflict?: boolean }>()
   private readonly draftTurns = new Map<string, GalleryDraftTurn>()
   private readonly completedDrafts = new Map<string, GalleryDraftTurn>()
+  private readonly applyingTitles = new Set<string>()
 
   constructor(private readonly storage: StorageRoot, private readonly native: NativeGalleryConversations) {}
 
-  async state(signal: AbortSignal): Promise<GalleryWorkspaceState> {
-    const binding = await this.getBinding()
-    const workspace = binding === undefined ? undefined : await this.findWorkspace(binding)
-    return binding === undefined || workspace === undefined ? { sessions: [] } : this.snapshot(binding, workspace, signal)
+  state(signal: AbortSignal): Promise<GalleryWorkspaceState> {
+    return this.queue(async () => {
+      const binding = await this.getBinding()
+      const workspace = binding === undefined ? undefined : await this.findWorkspace(binding)
+      return binding === undefined || workspace === undefined ? { sessions: [] } : this.snapshot(binding, workspace, signal)
+    })
+  }
+
+  async titleChanged(id: string, cwd: string | undefined, signal: AbortSignal): Promise<void> {
+    if (this.applyingTitles.has(id) || cwd === undefined || !sameHostPath(cwd, this.storage.resolve(WORKSPACE_PATH))) return
+    await this.queue(async () => {
+      if (signal.aborted) return
+      const binding = await this.getBinding()
+      const workspace = binding && await this.findWorkspace(binding)
+      if (binding && workspace?.sessionIds.includes(id)) await this.snapshot(binding, workspace, signal)
+    })
   }
 
   open(name: string | undefined, signal: AbortSignal): Promise<GalleryWorkspaceState> {
@@ -498,9 +513,25 @@ export class GalleryWorkspaceStore {
 
   private async snapshot(binding: GalleryBinding, workspace: NativeGalleryWorkspace, signal: AbortSignal): Promise<GalleryWorkspaceState> {
     const members = new Set(workspace.sessionIds)
-    const sessions = (await this.native.listSessions(workspace, signal))
+    const listed = (await this.native.listSessions(workspace, signal))
       .filter(session => members.has(session.id) && session.id !== binding.pending?.id)
-      .map(session => ({ ...session, name: session.name || binding.names?.[session.id] || '' }))
+    const byId = new Map(listed.map(session => [session.id, session]))
+    const ordered = workspace.sessionIds.flatMap(id => byId.get(id) ?? [])
+    const titles = uniqueGallerySessionTitles(ordered)
+    for (const session of ordered) {
+      const title = titles.get(session.id)
+      if (signal.aborted || !title || title === session.name) continue
+      this.applyingTitles.add(session.id)
+      try {
+        if (await this.native.renameSessionTitle(workspace, session.id, session.name, title)) {
+          byId.set(session.id, { ...session, name: title })
+        }
+      } finally {
+        this.applyingTitles.delete(session.id)
+      }
+    }
+    const sessions = listed.map(session => ({ ...session,
+      name: byId.get(session.id)?.name || binding.names?.[session.id] || '' }))
     const current = sessions.find(session => session.id === binding.activeSessionId) ?? sessions[0]
     return {
       workspace: { id: workspace.id, name: workspace.name }, sessions,

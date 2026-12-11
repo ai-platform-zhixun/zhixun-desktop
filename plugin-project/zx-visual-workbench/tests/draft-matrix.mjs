@@ -97,6 +97,11 @@ try {
     createWorkspace: async () => workspace,
     createOrRecoverSession: async (_workspace, id, name) => sessions.set(id, name),
     listSessions: async () => [...sessions].map(([id, name]) => ({ id, name })),
+    async renameSessionTitle(_workspace, id, previous, title) {
+      if (sessions.get(id) !== previous) return false
+      sessions.set(id, title)
+      return true
+    },
   })
   const templates = await loadBundledTemplates()
   const template = templates.find(doc => doc.id === 'template-meeting')

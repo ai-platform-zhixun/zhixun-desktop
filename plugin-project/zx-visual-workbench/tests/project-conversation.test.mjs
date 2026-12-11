@@ -679,6 +679,11 @@ async function fixture(t) {
     async createWorkspace() { return galleryWorkspace },
     async createOrRecoverSession(_workspace, id, name) { galleryNames.set(id, name) },
     async listSessions() { return [...galleryNames.entries()].map(([id, name]) => ({ id, name })) },
+    async renameSessionTitle(_workspace, id, previous, title) {
+      if (galleryNames.get(id) !== previous) return false
+      galleryNames.set(id, title)
+      return true
+    },
   })
   return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit }
 }

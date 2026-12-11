@@ -45,7 +45,8 @@ const draftSaveMode = mode === '--gallery-draft-save'
 const resizeMode = mode === '--gallery-resize'
 const usageMode = mode === '--gallery-usage'
 const threeTurnMode = mode === '--gallery-three-turn'
-const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode || threeTurnMode
+const historyTitlesMode = mode === '--gallery-history-titles'
+const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
 const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
 const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
@@ -683,6 +684,39 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
       .locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
     assertPendingSources(result.doc)
     return result
+  }
+
+  if (historyTitlesMode) {
+    const history = page.getByRole('region', { name: '历史会话', exact: true })
+    const toggle = history.getByRole('button', { name: '历史会话', exact: true })
+    const ready = async (id, name) => {
+      const row = history.locator(`[data-gallery-session-id="${id}"]`)
+      await row.and(history.getByRole('button', { name, exact: true })).waitFor({ timeout: resultTimeout })
+      return row
+    }
+    const first = await openNew()
+    await receive(first, () => enter(attendancePrompt))
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+    await ready(first, testName)
+    const second = await openNew()
+    await receive(second, () => enter('看看每个月的销售额走势'))
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+    const duplicate = await ready(second, `${testName} (2)`)
+    assert.equal(await duplicate.locator('.vw-gallery-chat-suffix').textContent(), '(2)')
+    const saved = await galleryState(page)
+    assert.equal(saved.sessions.find(chat => chat.id === first)?.name, testName)
+    assert.equal(saved.sessions.find(chat => chat.id === second)?.name, `${testName} (2)`)
+    await (await ready(first, testName)).click()
+    await pane.locator(`[data-gallery-conversation="${first}"]`).waitFor({ timeout: resultTimeout })
+    await page.reload()
+    await openWorkbenchPanel(page)
+    await waitForGalleryBinding(page)
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+    await ready(first, testName)
+    await (await ready(second, `${testName} (2)`)).click()
+    await pane.locator(`[data-gallery-conversation="${second}"]`).waitFor({ timeout: resultTimeout })
+    console.log('Final desktop: duplicate automatic titles persisted as two distinct names and reopened the original sessions after reload.')
+    return
   }
 
   if (threeTurnMode) {
@@ -1594,7 +1628,7 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
-  } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode) {
+  } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {
     await openWorkbenchPanel(page)
     await waitForGalleryBinding(page)
     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'

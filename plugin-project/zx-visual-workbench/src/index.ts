@@ -46,6 +46,14 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   await sessions.initialize()
   const projectConversations = new ProjectConversationStore(storage, store, nativeProjectConversations(ctx))
   const galleryWorkspace = new GalleryWorkspaceStore(storage, nativeGalleryConversations(ctx))
+  const galleryTitles = new AbortController()
+  ctx.effect(() => () => galleryTitles.abort(), 'visual workbench session titles')
+  ctx.on('session/event', (session, event) => {
+    if (event.type !== 'session/title') return
+    void galleryWorkspace.titleChanged(session.id, session.header.cwd, galleryTitles.signal).catch(error => {
+      if (!galleryTitles.signal.aborted) ctx.logger.warn('[zx-visual-workbench] Could not reconcile gallery titles: ' + String(error))
+    })
+  })
   let catalogIds: Promise<ReadonlySet<string>> | undefined
   let draftCatalog: readonly CatalogComponent[] = []
   const componentIds = () => catalogIds ??= loadCatalog().then(catalog => {

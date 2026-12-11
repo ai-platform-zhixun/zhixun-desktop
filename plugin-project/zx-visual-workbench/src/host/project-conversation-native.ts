@@ -36,6 +36,7 @@ interface WorkspaceFace {
 interface SessionControllerFace {
   create(request: { sessionId: SessionId; workspaceId: WorkspaceId }): Promise<{ sessionId: SessionId }>
   rename(request: { sessionId: SessionId; title: string }): Promise<unknown>
+  resolveAgent(id: SessionId): Promise<{ agent: Agent } | { error: unknown }>
   list(request: Record<never, never>, signal: AbortSignal): Promise<{ items: SessionSummary[] }>
 }
 
@@ -52,6 +53,11 @@ interface WorkspaceRegistryFace {
 interface SessionsFace {
   get(id: SessionId): Session | undefined
   flush(session: Session): Promise<boolean>
+}
+
+interface SessionTitleFace {
+  get(session: Session): { title: string } | undefined
+  rename(session: Session, title: string): { title: string }
 }
 
 function requireService<T>(ctx: Context, name: string): T {
@@ -129,6 +135,23 @@ export function nativeGalleryConversations(ctx: Context): NativeGalleryConversat
       const sessions = requireService<SessionsFace>(ctx, 'sessions')
       const session = sessions.get(id)
       if (session !== undefined) await sessions.flush(session)
+    },
+    async renameSessionTitle(workspace, sessionId, previous, title) {
+      const id = sessionId as SessionId
+      if (!workspace.sessionIds.includes(id)) return false
+      const sessions = requireService<SessionsFace>(ctx, 'sessions')
+      let session = sessions.get(id)
+      if (session === undefined) {
+        const result = await controller().resolveAgent(id)
+        if ('error' in result) return false
+        session = result.agent.session
+      }
+      if (!workspace.sessionIds.includes(id)) return false
+      const titles = requireService<SessionTitleFace>(ctx, 'sessionTitle')
+      if (titles.get(session)?.title !== previous) return false
+      const accepted = titles.rename(session, title)
+      await sessions.flush(session)
+      return accepted.title === title
     },
     async listSessions(workspace, signal) {
       const members = workspace.sessionIds

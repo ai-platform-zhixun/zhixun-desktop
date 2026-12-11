@@ -70,6 +70,26 @@ test('a partially created native first session is recovered under its original i
   assert.deepEqual(native.created, [pending])
 })
 
+test('same native titles are persisted as distinct names without changing session identity', async t => {
+  const { post, native, reload, gallery } = await fixture(t)
+  const first = await post('gallery-workspace-open', { name: '差旅统计' })
+  const second = await post('gallery-session-create', { name: '差旅统计 (2)' })
+  const third = await post('gallery-session-create')
+  native.sessions.get(third.activeSessionId).name = '差旅统计'
+  await gallery.titleChanged(third.activeSessionId, native.workspaces.get(first.workspace.id).path, t.signal)
+  const fourth = await post('gallery-session-create', { name: '差旅统计' })
+  assert.equal(native.sessions.get(third.activeSessionId).name, '差旅统计 (3)')
+  assert.equal(native.sessions.get(fourth.activeSessionId).name, '差旅统计 (4)')
+  native.sessions.get(fourth.activeSessionId).name = '差旅统计 (2)'
+  const restored = await reload().post('gallery-workspace-state')
+  assert.equal(restored.activeSessionId, fourth.activeSessionId)
+  assert.deepEqual(restored.sessions.filter(row => row.id !== fourth.activeSessionId).map(row => row.name), ['差旅统计', '差旅统计 (2)', '差旅统计 (3)'])
+  assert.equal(new Set(restored.sessions.map(session => session.name)).size, 4)
+  assert.equal((await post('gallery-session-select', { sessionId: third.activeSessionId })).activeSessionId, third.activeSessionId)
+  assert.equal(native.sessions.get(second.activeSessionId).name, '差旅统计 (2)')
+  assert.equal(native.sessions.get('foreign-session').name, 'Other workspace')
+})
+
 async function fixture(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'workbench-gallery-test-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
@@ -106,6 +126,12 @@ async function fixture(t) {
     async listSessions(workspace) {
       return workspace.sessionIds.map(id => this.sessions.get(id))
     },
+    async renameSessionTitle(workspace, id, previous, title) {
+      const session = this.sessions.get(id)
+      if (!workspace.sessionIds.includes(id) || session?.name !== previous) return false
+      session.name = title
+      return true
+    },
   }
   const reload = () => {
     const galleryWorkspace = new GalleryWorkspaceStore(storage, native)
@@ -114,7 +140,7 @@ async function fixture(t) {
       routes.set(route.path, route.fetch)
       return () => routes.delete(route.path)
     } } }, { storage, templates: () => [], galleryWorkspace }), true)
-    return { async post(route, data = {}) {
+    return { gallery: galleryWorkspace, async post(route, data = {}) {
       const path = `/api/zx-visual-workbench/${route}`
       assert.ok(routes.has(path), 'missing gallery route ' + path)
       return (await routes.get(path)(new Request(`http://localhost${path}`, { method: 'POST', body: JSON.stringify(data) }))).json()

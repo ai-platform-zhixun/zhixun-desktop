@@ -67,11 +67,11 @@ export const GALLERY_CSS = `
 .vw-gallery-side-button[aria-pressed=true] { border-color: var(--wg-border); font-weight: 650; }
 .vw-gallery-category { padding-inline-start: 14px; }
 .vw-gallery-history-list > p { margin: 3px 7px 6px; color: var(--wg-muted); font-size: 11px; }
-.vw-gallery-side-button .vw-gallery-chat-label { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: inherit; }
+.vw-gallery-side-button .vw-gallery-chat-label { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 4px; font-size: inherit; }
 .vw-gallery-side-button .vw-gallery-chat-name {
-  min-width: 0; color: var(--wg-ink); font-size: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  flex: 0 1 auto; min-width: 0; color: var(--wg-ink); font-size: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.vw-gallery-side-button .vw-gallery-chat-details { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vw-gallery-side-button .vw-gallery-chat-suffix { white-space: nowrap; font-size: inherit; }
 .vw-gallery-history-list .vw-gallery-side-button:disabled { opacity: .6; cursor: default; }
 .vw-gallery-new-chat { display: flex; align-items: center; gap: 6px; margin-inline: 4px; text-align: start; }
 .vw-gallery-new-chat > span { font-size: 16px; line-height: 1; color: var(--wg-muted); }
