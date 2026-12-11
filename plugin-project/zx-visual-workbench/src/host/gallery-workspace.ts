@@ -392,10 +392,10 @@ export class GalleryWorkspaceStore {
     return 'accepted'
   }
 
-  resumeDraftTurn(sessionId: string, id: number, intent: DraftTurnIntent): void {
+  resumeDraftTurn(sessionId: string, id: number, intent: DraftTurnIntent, useModel = false): void {
     const turn = this.draftTurns.get(sessionId)
     if (turn?.id !== id || turn.state !== 'running') return
-    turn.intent = { ...intent, local: true }
+    turn.intent = useModel ? { ...intent, local: false, semantic: true } : { ...intent, local: true }
     turn.error = undefined
     turn.fingerprint = JSON.stringify([intent.latestRequirement.normalize('NFKC').replace(/\s+/gu, ' ').trim(),
       this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id])

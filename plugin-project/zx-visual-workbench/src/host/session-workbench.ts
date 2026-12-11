@@ -17,7 +17,7 @@ import { prepareDraftExamples } from './draft-examples'
 import { layoutDraftBlocks } from './draft-layout'
 import { getDraftComponentGuidance, inferDraftPurpose, mentionsInternationalGeography, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
 import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
-  REPLACE_DRAFT_COMPOSITION, requestsDraftCardOperation, type DraftCardAction, type DraftEdit } from './gallery-draft-intent'
+  replacesDraftComposition, requestsDraftCardOperation, type DraftCardAction, type DraftEdit } from './gallery-draft-intent'
 
 export interface CatalogComponent {
   id: string
@@ -960,7 +960,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
       theme: { ...theme, mode: themeMode ?? theme.mode }, pages: base.pages.map(entry => entry.id === page.id ? page : entry) })
   }
   if (base && owner.draftRequirements !== undefined && (input.charts !== undefined || plan !== undefined)
-      && !REPLACE_DRAFT_COMPOSITION.test(owner.draftRequirements)) {
+      && !replacesDraftComposition(owner.draftRequirements)) {
     throw new StoreError('bad-request', '请使用卡片的准确 ID 仅修改指定卡片。整页替换需要用户明确要求。')
   }
   if (base && activePage && layout !== undefined && input.charts === undefined && plan === undefined && owner.galleryDraft
@@ -1001,9 +1001,11 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const registry = definitions ?? await loadCatalog()
   const evidence = owner.draftRequirements ?? purpose ?? ''
+  const chartEvidence = plan?.id === 'employee-basic'
+    ? evidence.replace(/(?<!柱线)组合图|(?<!bar-line )\bcombination chart\b/giu, '') : evidence
   const exact = EXACT_CHARTS.test(evidence)
-  const required = owner.galleryDraft && pending && !locked?.length && (!base || REPLACE_DRAFT_COMPOSITION.test(evidence))
-    && (owner.draftRequirements !== undefined || exact) ? explicitDraftCharts(evidence, registry) : []
+  const required = owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
+    && (owner.draftRequirements !== undefined || exact) ? explicitDraftCharts(chartEvidence, registry) : []
   if (required.length > 12) throw new StoreError('bad-request', '草稿最多支持 12 个指定组件。')
   const recommended = owner.galleryDraft && !base && !locked?.length
     ? DRAFT_PLANS.find(entry => entry.id === inferDraftPlanId(evidence || purpose || (typeof input.title === 'string' ? input.title : '')))

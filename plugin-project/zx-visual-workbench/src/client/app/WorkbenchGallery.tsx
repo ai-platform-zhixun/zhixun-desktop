@@ -55,8 +55,8 @@ const COPY = {
     useTemplate: '使用模板', templateChat: '模板', resume: '继续编辑', blank: '新会话', untitled: '未命名', chat: '会话', closeChat: '关闭会话', noChats: '暂无会话',
     selectComponents: '选组件', arrange: '让 AI 构图', pick: '选中', selected: '已选', selectionLimit: '最多选择 12 个组件',
     loading: '正在打开数图工作台', unavailable: '智询会话组件暂不可用', retry: '重试',
-    navigation: '数图分类', refine: '完善需求', original: '你已明确的需求', suggestion: '推荐方案（可编辑）',
-    generate: '确认并生成草稿', cancel: '取消', emptyRequirement: '可在下方加入你的展示需求。',
+    navigation: '数图分类', refine: '优化提示词', original: '你的原始需求', suggestion: '推荐方案（可编辑）',
+    generate: '采用并发送', cancel: '取消', emptyRequirement: '先在消息输入框写下你的需求，再优化提示词。',
     refineError: '会话输入已变化，或含引用和附件。请返回输入框确认后再继续。',
     refining: 'AI 正在完善需求', refinedByAI: 'AI 构图建议', editedSuggestion: '已保留你编辑的建议',
     refineFallback: 'AI 建议暂不可用，已载入构图建议。', retryRefine: '重试 AI 建议', targetPending: '请等待草稿页面同步后再发送。',
@@ -76,8 +76,8 @@ const COPY = {
     useTemplate: 'Use template', templateChat: 'Template', resume: 'Continue editing', blank: 'New Session', untitled: 'Untitled', chat: 'Chat', closeChat: 'Close chat', noChats: 'No chats yet',
     selectComponents: 'Select components', arrange: 'Arrange with AI', pick: 'Select', selected: 'Selected', selectionLimit: 'Select up to 12 components',
     loading: 'Opening Visual Workbench', unavailable: 'Chat is temporarily unavailable', retry: 'Retry',
-    navigation: 'Visualization categories', refine: 'Refine requirements', original: 'Your requirements', suggestion: 'Suggested design (editable)',
-    generate: 'Generate draft', cancel: 'Cancel', emptyRequirement: 'Add your presentation requirements in the text below.',
+    navigation: 'Visualization categories', refine: 'Improve prompt', original: 'Your original request', suggestion: 'Suggested design (editable)',
+    generate: 'Use and send', cancel: 'Cancel', emptyRequirement: 'Write your request in the chat input before improving it.',
     refineError: 'The chat input changed or contains references or attachments. Review it before continuing.',
     refining: 'AI is refining your requirements', refinedByAI: 'AI design suggestion', editedSuggestion: 'Your edits have been kept',
     refineFallback: 'AI refinement is unavailable. A suggested layout is ready.', retryRefine: 'Retry AI suggestion', targetPending: 'Wait for the draft page to sync before sending.',
@@ -414,6 +414,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     const snapshot = onReadPrompt?.(sessionId)
     if (!snapshot) { setError(copy.promptUnavailable); return }
     if (snapshot.attachmentIds?.length || snapshot.occurrences?.length) { setError(copy.refineError); return }
+    if (!snapshot.draft.trim()) {
+      setError(copy.emptyRequirement)
+      composerRegion.current?.querySelector<HTMLElement>('[data-composer-input][contenteditable="true"]')?.focus()
+      return
+    }
     setError('')
     requestRefinement({ sessionId, original: snapshot.draft, draftRev: snapshot.draftRev,
       suggestion: proposeDraft(snapshot.draft, lang), phase: 'loading', edited: false })
@@ -421,7 +426,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
 
   function generateRefined(draft: RefinedDraft): void {
     if (blockedDraftTargets?.has(draft.sessionId)) { setError(copy.targetPending); return }
-    const heading = lang === 'zh' ? '请直接生成数图样式草稿。' : 'Create a visual draft now.'
+    const heading = lang === 'zh' ? '根据这份需求生成数图草稿。' : 'Create a visual draft from this brief.'
     const original = draft.original.trim()
     const suggestion = draft.suggestion.trim()
     const prompt = [heading, original && `${lang === 'zh' ? '我的原始需求' : 'My original requirements'}\n${original}`,
@@ -745,9 +750,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
                   : `Create a visual draft now using the “${plan.name.en}” plan (${plan.id}).`)}>{plan.name[lang]}</button>)}</div>
               <div>
                 <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => generateRecommendation(visibleChat.id)}>{copy.useRecommendation}</button>
-                <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => refinePrompt(visibleChat.id)}>
-                  {copy.refine}
-                </button>
               </div>
             </section>
           </div>}
@@ -755,13 +757,18 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           <div className="vw-gallery-chat-mount" ref={composerRegion}>
             {renderConversation?.(visibleChat.id, theme) ?? <p className="vw-gallery-chat-state" role="alert">{copy.unavailable}</p>}
           </div>
+          <div className="vw-gallery-composer-actions">
+            <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => refinePrompt(visibleChat.id)}>
+              {copy.refine}
+            </button>
+          </div>
         </aside>}
       </section>
       {refined && visibleChat?.id === refined.sessionId && <GalleryDetails title={copy.refine} description="" closeLabel={copy.cancel}
         onClose={closeRefinement}>
         <form className="vw-gallery-refine" onSubmit={event => { event.preventDefault(); generateRefined(refined) }}>
           <strong>{copy.original}</strong>
-          <p>{refined.original.trim() || copy.emptyRequirement}</p>
+          <p>{refined.original.trim()}</p>
           <div className="vw-gallery-refine-state" role="status">
             <span>{refined.phase === 'loading' ? copy.refining : refined.phase === 'fallback' ? copy.refineFallback
               : refined.edited ? copy.editedSuggestion : copy.refinedByAI}</span>
@@ -770,7 +777,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           <label>{copy.suggestion}<textarea value={refined.suggestion} autoFocus rows={5}
             onChange={event => setRefined({ ...refined, suggestion: event.target.value, edited: true })} /></label>
           {error && <p role="alert" className="vw-gallery-error">{error}</p>}
-          <button type="submit" className="vw-gallery-button" disabled={draftTargetPending || !refined.original.trim() && !refined.suggestion.trim()}>{copy.generate}</button>
+          <button type="submit" className="vw-gallery-button" disabled={draftTargetPending || refined.phase === 'loading' && !refined.edited}>{copy.generate}</button>
         </form>
       </GalleryDetails>}
       {details?.kind === 'saved' && <GalleryDetails title={details.title} description={details.description ?? ''}

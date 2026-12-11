@@ -301,6 +301,8 @@ export const GALLERY_CSS = `
 .vw-gallery-chat > header h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
 .vw-gallery-chat > header > button { flex: none; width: 30px; font-size: 18px; line-height: 1; }
 .vw-gallery-chat-mount { flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+.vw-gallery-composer-actions { display: flex; flex: none; justify-content: flex-end; padding: 2px 12px 6px; }
+.vw-gallery-composer-actions .vw-gallery-button { min-height: 24px; padding: 2px 8px; font-size: 11px; }
 .vw-gallery-chat:has([data-has-draft=true]) > :is(.vw-gallery-start, .vw-gallery-start-chat-label) { display: none; }
 .vw-gallery-chat:has([data-draft-open=true]) { inset-inline: 0; width: auto; border-inline-start: 0; box-shadow: none; }
 .vw-gallery-main:has([data-draft-open=true]) > :is(.vw-gallery-scroll, .vw-gallery-selection) { visibility: hidden; }

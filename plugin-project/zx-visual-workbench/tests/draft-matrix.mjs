@@ -269,11 +269,11 @@ try {
   })
   await run(draftCases.quick, async () => ({ turns: 1,
     draft: expectDraft(await generate('direct', draftCases.quick.input[0]), doc => contains(doc, 'chart.funnel')) }))
-  await run({ id: 'travel-geographic-selection', input: ['我要做一个出差统计', '做一个出差统计，重点看各省份出差次数',
+  await run({ id: 'travel-geographic-selection', input: ['我要做一个出差统计概览', '做一个出差统计，重点看各省份出差次数',
     '做一个出差统计，只看各部门出差费用排名', '做一个出差统计，只看按月出差费用趋势'],
     expected: '通用出差草稿展示国内目的地。重点按省时地图优先，部门排名和月度走势各有对应主图。' }, async () => {
     const cases = [
-      ['我要做一个出差统计', 'chart.line', true],
+      ['我要做一个出差统计概览', 'chart.line', true],
       ['做一个出差统计，重点看各省份出差次数', 'chart.map', true],
       ['做一个出差统计，只看各部门出差费用排名', 'chart.bar', false],
       ['做一个出差统计，只看按月出差费用趋势', 'chart.line', false],

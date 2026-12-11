@@ -35,15 +35,19 @@ test('requirement refinement uses the current session model and returns a sugges
       yield { type: 'text-delta', index: 1, text: '{"suggestion":"建议先展示各岗位积压排行，再放岗位明细。"}' }
     } }
   } }
-  const result = await refineGalleryBrief(ctx, id, { text: '让负责人定位招聘卡在哪些岗位', lang: 'zh', componentIds: ['chart.bar'] }, new AbortController().signal)
+  const currentCards = [{ title: '岗位积压', componentId: 'chart.bar' }]
+  const result = await refineGalleryBrief(ctx, id, { text: '让负责人定位招聘卡在哪些岗位', lang: 'zh', componentIds: ['chart.bar'],
+    currentCards }, new AbortController().signal)
   assert.equal(result, '建议先展示各岗位积压排行，再放岗位明细。')
   assert.equal(request.model, target.model)
   assert.equal(request.provider, target.provider)
   assert.equal(request.sessionId, id)
   assert.equal(request.tools, undefined)
-  assert.match(request.system, /latest explicit correction only to the item it changes/u)
-  assert.match(request.system, /state the alternatives without silently choosing one/u)
-  assert.deepEqual(JSON.parse(request.messages[0].content[0].text), { original: '让负责人定位招聘卡在哪些岗位', selectedComponents: ['chart.bar'] })
+  assert.match(request.system, /Apply corrections only to the affected requirement/u)
+  assert.match(request.system, /concrete options as choices to confirm/u)
+  assert.deepEqual(JSON.parse(request.messages[0].content[0].text), {
+    original: '让负责人定位招聘卡在哪些岗位', selectedComponents: ['chart.bar'], currentCards,
+  })
 })
 
 test('requirement refinement provides recoverable errors for absent models, malformed results, and cancelled requests', async t => {

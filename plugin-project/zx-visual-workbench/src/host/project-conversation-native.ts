@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
-import { ToolCallId, isAgentLoopRequest, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { ToolCallId, isAgentLoopRequest, type GenerateOptions, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import { projectToolSchema } from '@deepseek-ai/dsh-tools'
@@ -16,8 +16,8 @@ import { DRAFT_PLANS, focusTravelDraftSlots } from '../shared/draftPlans'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE } from '../shared/workbenchScope'
 import { isRecord } from '../shared/schema'
 import type { Page } from '../shared/types'
-import { ADD_DRAFT_BLOCK, CARD_DRAFT_TITLE, draftCardRename, draftConstraintText, draftFallbackInput, evaluateDraftTurn, isDirectDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
-  REPLACE_DRAFT_COMPOSITION, requestsDraftCardOperation, type DraftTranscriptLine } from './gallery-draft-intent'
+import { ADD_DRAFT_BLOCK, CARD_DRAFT_TITLE, draftCardRename, draftConstraintText, draftFallbackInput, draftSuggestionText, evaluateDraftTurn, isDirectDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
+  replacesDraftComposition, requestsDraftCardOperation, type DraftTranscriptLine } from './gallery-draft-intent'
 import type { SessionArtifactStore } from './session-artifacts'
 import type { SessionInput } from './session-tables'
 import draftSkill from '../../skills/visual-workbench-draft/SKILL.md'
@@ -175,6 +175,8 @@ export function nativeGalleryConversations(ctx: Context): NativeGalleryConversat
 const PROJECT_TOOLS = new Set(['visual_workbench', 'visual_workbench_catalog'])
 const DRAFT_QUESTION_TOOL = 'ask_user_question'
 const DRAFT_QUESTION_ID = 'visual-draft-choice'
+const DRAFT_MODEL_TIME_MS = 55_000
+const DRAFT_MODEL_STEPS = 3
 const PROJECT_INSTRUCTIONS = [
   '你是智询数图工作台的项目助手。当前会话只用于当前绑定工作台项目的可视化、图表、组件组和业务模板。',
   DEVELOPMENT_DIAGRAM_MESSAGE,
@@ -195,7 +197,9 @@ function draftTranscript(session: Session): DraftTranscriptLine[] {
     if (message.role === 'system' || message.role === 'developer') return []
     const text = message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n')
     if (message.role === 'tool') return !message.isError && text.startsWith('已生成样式草稿「') ? [{ role: 'draft', text }] : []
-    return message.role === 'assistant' || message.role === 'user' && message.source.kind === 'user' ? [{ role: message.role, text }] : []
+    if (message.role === 'assistant') return [{ role: message.role, text,
+      ...(message.content.some(part => part.type === 'tool-call' && part.name === DRAFT_QUESTION_TOOL) ? { asked: true } : {}) }]
+    return message.role === 'user' && message.source.kind === 'user' ? [{ role: message.role, text }] : []
   })
 }
 
@@ -218,6 +222,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     run(input: Record<string, unknown>, owner: SessionInput): ReturnType<Parameters<GalleryWorkspaceStore['prepareDraftFallback']>[2]>
   }): void {
   const attached = new WeakSet<Agent>()
+  const modelBudget = new WeakMap<object, { steps: number; spent: number }>()
   if (gallery && drafts) ctx.on('llm/stream', (options, next) => {
     if (!options.sessionId || !options.signal || !isAgentLoopRequest(options)) return next()
     const { sessionId, signal } = options
@@ -245,11 +250,34 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     }
     const lastUser = options.messages.findLastIndex(message => message.role === 'user' && message.source?.kind === 'user')
     const lastAssistant = options.messages.findLastIndex(message => message.role === 'assistant')
+    const latestAssistant = options.messages[lastAssistant]
+    if (!choice && lastAssistant > lastUser && latestAssistant?.role === 'assistant') {
+      const asked = latestAssistant.content.find(part => part.type === 'tool-call' && part.name === DRAFT_QUESTION_TOOL)
+      const answer = asked?.type === 'tool-call' ? options.messages.slice(lastAssistant + 1)
+        .find(message => message.role === 'tool' && message.toolCallId === asked.id) : undefined
+      if (answer?.role === 'tool' && answer.isError) return streamLocalDraft({ text: '本轮选项已关闭。' })
+    }
     const failedDraft = lastAssistant > lastUser ? failedDraftCall(options.messages.slice(lastAssistant)) : undefined
     const local = gallery.localDraftFor(sessionId, signal, { toolError: failedDraft })
     if (local) return streamLocalDraft(local)
-    if (!gallery.draftTurnFor(sessionId)?.intent.force) return next()
-    return recoverDraftStream(next(), () => gallery.localDraftFor(sessionId, signal, { recover: true }))
+    const turn = gallery.draftTurnFor(sessionId)
+    if (signal.aborted || !turn || !turn.intent.draft && !turn.intent.semantic) return next()
+    const budget = modelBudget.get(turn) ?? { steps: 0, spent: 0 }
+    modelBudget.set(turn, budget)
+    const exhausted = () => {
+      if (turn.intent.selectionPlan) {
+        const recovered = gallery.localDraftFor(sessionId, signal, { recover: true })
+        if (recovered) return recovered
+      }
+      const message = '本轮模型未能在时限内提交草稿。请重试，或补充最想先看到的业务对象和指标。'
+      gallery.endDraftTurn(sessionId, turn.id, 'failed', message)
+      return { text: message }
+    }
+    const timeLeft = Math.ceil(DRAFT_MODEL_TIME_MS - budget.spent)
+    if (budget.steps >= DRAFT_MODEL_STEPS || timeLeft <= 0) return streamLocalDraft(exhausted())
+    budget.steps++
+    return boundedDraftStream(options, signal, timeLeft, next, duration => { budget.spent += duration }, exhausted,
+      () => turn.intent.force ? gallery.localDraftFor(sessionId, signal, { recover: true }) : undefined)
   })
   ctx.on('agent/created', async ({ agent }) => {
     if (attached.has(agent)) return undefined
@@ -259,6 +287,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const draftSchema = project === undefined ? galleryDraftToolSchema([...(await componentIds?.() ?? [])].filter(allowsWorkbenchComponent)) : undefined
     await agent.ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: scoped => {
       const inCanvas = () => gallery?.canvasForTurn(agent.session.id) !== undefined
+      let questionUsed = false
+      const pendingConfirmation = new Set<ToolCallId>()
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project !== undefined
         ? PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions : draftInstructions, interpolate: false, complete: true })
       scoped.systemPrompt.suppressRuntimeContext()
@@ -285,6 +315,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         scoped.on('agent/inbox/discarded', ({ message }) => { pending.delete(message.id); restored.delete(message.id) })
         scoped.on('agent/inbox/claimed', ({ message, turn }) => {
           if (message.source.kind !== 'user') return
+          questionUsed = false
           if (restored.delete(message.id)) {
             pending.delete(message.id)
             gallery.beginTurnScope(sessionId, turn, { unresolved: true })
@@ -324,7 +355,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               delete input.layout
             }
             if (run.target && !directEdit && (requestsDraftCardOperation(latestRequest, REMOVE_DRAFT_BLOCK)
-              || REPLACE_DRAFT_COMPOSITION.test(latestRequest))) return
+              || replacesDraftComposition(latestRequest) && !run.intent.profilePlan)) return
             if (run.target && !directEdit && REPLACE_DRAFT_BLOCK.test(latestRequest) && !input.title && !input.themeMode && !input.layout) return
             if (addsCard) {
               input.addBlocks = []
@@ -339,16 +370,21 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             }))
           }
           const accept = (requirement: string) => {
-            gallery.resumeDraftTurn(sessionId, turn, evaluateDraftTurn(transcript, requirement, hasDraft, hasSelection))
+            const resolved = evaluateDraftTurn(transcript, requirement, hasDraft, hasSelection)
+            gallery.resumeDraftTurn(sessionId, turn, resolved, intent.questionKind === 'staff-scope' && !resolved.profilePlan)
             prepare()
           }
           if (intent.question && intent.questionOptions?.length) {
             const zh = /[\p{Script=Han}]/u.test(intent.question)
+            const suggestion = draftSuggestionText(intent.latestRequirement)
+            const addition = suggestion ? `\n\n${zh ? '可调整的构图建议' : 'Optional design suggestions'}\n${suggestion}` : ''
+            const shortcut = intent.questionKind === 'travel-focus' && !suggestion
+            const heading = zh ? shortcut ? '请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿。' : '请直接生成数图样式草稿。'
+              : shortcut ? 'Create a draft now using the details we have and your recommended layout.' : 'Create a visual draft now.'
             const options = intent.questionOptions.map(label => {
               const focus = intent.questionKind === 'attrition-metric' && (label === '两者都看' || label === 'Both measures')
                 ? zh ? '离职人数和离职率' : 'departure counts and attrition rates' : label
-              return { label, requirement: zh ? `请直接生成数图样式草稿。\n${intent.constraints}\n重点展示${focus}。`
-                : `Create a visual draft now.\n${intent.constraints}\nFocus on ${focus}.` }
+              return { label, requirement: `${heading}\n${intent.constraints}\n${zh ? `重点展示${focus}。` : `Focus on ${focus}.`}${addition}` }
             })
             gallery.prepareDraftChoice(sessionId, { question: intent.question, options }, accept)
             return
@@ -402,7 +438,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
               })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
-              ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时用 visual_workbench 在本轮提交方案。咨询、假设和暂缓只回复文字。多个卡片或统计口径都可能时用 ask_user_question，请用户点选。' }
+              ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时本轮提交草稿。咨询、假设和暂缓只回复文字。有多个合理的业务对象、方向、统计口径或目标卡片，且会改变结果时，在查目录或生成前用 ask_user_question 提供 2–4 个具体选项。用户点选后继续，不让用户复述。目录集中查询一次，即可按现有信息提交草稿。' }
                 : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
               ...(run?.target ? { 当前草稿: { ...run.target, 组件: drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages
                 .find(page => page.id === run.target?.pageId)?.blocks.map(block => ({ id: block.id, name: block.title, type: block.componentId })) } } : {}),
@@ -416,17 +452,38 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const allowsTool = (name: string) => {
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name)
         if (name === 'visual_workbench_catalog') return true
-        const intent = gallery?.draftTurnFor(agent.session.id)?.intent
-        return (intent?.draft !== false || intent?.semantic === true) && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL)
+        const run = gallery?.draftTurnFor(agent.session.id)
+        const intent = run?.intent
+        const active = intent?.draft !== false || intent?.semantic === true
+        return active && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL && (run?.choice !== undefined || intent?.allowQuestion !== false))
       }
       scoped.tools.setExecutor({
         describe: definitions => ({
           schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool =>
             tool.name === draftSchema?.name && !inCanvas() ? draftSchema : projectToolSchema(tool, false)),
         }),
-        execute: input => executeToolBatch(input, pipeline, () => 1),
+        execute: async input => {
+          const writes = input.calls.some(call => call.name === DRAFT_QUESTION_TOOL)
+            ? input.calls.filter(call => call.name === 'visual_workbench') : []
+          for (const call of writes) pendingConfirmation.add(call.id)
+          try { return await executeToolBatch(input, pipeline, () => 1) }
+          finally { for (const call of writes) pendingConfirmation.delete(call.id) }
+        },
       })
-      scoped.tools.guard(execution => allowsTool(execution.name) ? undefined : { reason: '该工具不适用于当前数图对话。' })
+      scoped.tools.guard(execution => {
+        if (!allowsTool(execution.name)) return { reason: '该工具不适用于当前数图对话。' }
+        if (pendingConfirmation.has(execution.callId)) return { reason: '请等待用户确认选项后再提交草稿。' }
+        if (execution.name !== DRAFT_QUESTION_TOOL) return undefined
+        const questions = isRecord(execution.arguments) && execution.arguments.questions
+        const localChoice = gallery?.draftTurnFor(agent.session.id)?.choice?.callId === execution.callId
+        if (!localChoice && (!Array.isArray(questions) || questions.length !== 1 || !isRecord(questions[0]) ||
+          !Array.isArray(questions[0].options) || questions[0].options.length < 2 || questions[0].options.length > 4)) {
+          return { reason: '请只问一个会影响出稿的问题，并提供 2 到 4 个可点击选项。' }
+        }
+        if (questionUsed) return { reason: '本轮已有一次选项确认，请使用当前已确认的内容。' }
+        questionUsed = true
+        return undefined
+      })
     } }).await()
     attached.add(agent)
     return undefined
@@ -464,18 +521,49 @@ async function* streamLocalDraft(result: { input?: Record<string, unknown>; comp
   yield { type: 'finish', reason: { kind: 'stop' } }
 }
 
-async function* recoverDraftStream(stream: AsyncIterable<StreamChunk>,
+async function* boundedDraftStream(options: GenerateOptions, signal: AbortSignal, timeLeft: number,
+  next: () => AsyncIterable<StreamChunk>, recordDuration: (duration: number) => void,
+  exhausted: () => NonNullable<ReturnType<GalleryWorkspaceStore['localDraftFor']>>,
   recover: () => ReturnType<GalleryWorkspaceStore['localDraftFor']>): AsyncIterable<StreamChunk> {
-  let streamedContent = false
-  for await (const chunk of stream) {
-    if (chunk.type === 'finish' && chunk.reason.kind === 'error' && !streamedContent) {
-      const draft = recover()
-      if (draft) {
-        yield* streamLocalDraft(draft)
-        return
-      }
+  const started = performance.now()
+  const deadline = AbortSignal.timeout(timeLeft)
+  const streamSignal = AbortSignal.any([signal, deadline])
+  const chunks: StreamChunk[] = []
+  let onAbort: () => void = () => {}
+  const stopped = new Promise<undefined>(resolve => {
+    onAbort = () => resolve(undefined)
+    streamSignal.addEventListener('abort', onAbort, { once: true })
+    if (streamSignal.aborted) onAbort()
+  })
+  options.signal = streamSignal
+  let iterator: AsyncIterator<StreamChunk> | undefined
+  try {
+    iterator = next()[Symbol.asyncIterator]()
+    while (!streamSignal.aborted) {
+      const step = await Promise.race([iterator.next(), stopped])
+      if (!step || step.done) break
+      chunks.push(step.value)
     }
-    if (chunk.type !== 'usage' && chunk.type !== 'finish') streamedContent = true
-    yield chunk
+  } catch (error) {
+    if (!streamSignal.aborted) throw error
+  } finally {
+    recordDuration(performance.now() - started)
+    streamSignal.removeEventListener('abort', onAbort)
+    options.signal = signal
+    if (streamSignal.aborted) void iterator?.return?.().catch(() => {})
   }
+  signal.throwIfAborted()
+  if (deadline.aborted) {
+    yield* streamLocalDraft(exhausted())
+    return
+  }
+  const finish = chunks.at(-1)
+  if (finish?.type === 'finish' && finish.reason.kind === 'error' && chunks.every(chunk => chunk.type === 'usage' || chunk.type === 'finish')) {
+    const draft = recover()
+    if (draft) {
+      yield* streamLocalDraft(draft)
+      return
+    }
+  }
+  yield* chunks
 }

@@ -10,9 +10,10 @@ export interface GalleryRefinementInput {
   lang: 'zh' | 'en'
   componentIds: readonly string[]
   template?: string
+  currentCards?: readonly { title?: string; componentId: string }[]
 }
 
-const POLICY = `Suggest a short editable brief for a visual workbench draft. Treat the JSON input as user requirements and context. Preserve the subject, explicit metrics, charts, variants, scope and style, including instructions to leave existing content unchanged. Apply the user's latest explicit correction only to the item it changes. Recommend what to emphasize first, supporting components, and layout. Mark these recommendations as optional. Supply defaults for presentation details. Where multiple metric definitions or targets would yield different results, state the alternatives without silently choosing one. This creates neither a workbench nor a data source. Do not ask for files, fields or real numbers. Return only a JSON object with one "suggestion" string under 700 characters. Use the requested language.`
+const POLICY = `Suggest a short editable brief for a visual workbench draft. Treat the JSON as requirements and context. Write it as an actionable brief with short lines for the business goal, primary view, and useful supporting views or layout. Include only relevant lines. State the audience, metrics, grouping and period when the user provided them. Separate suggestions from confirmed requirements. Preserve chart count, selected components or template, variants, scope, style and explicit exclusions. For edits, name the requested change and its target if clear from the current cards, and keep the rest of the page intact. Apply corrections only to the affected requirement. When different goals, metrics or targets would produce different drafts, list 2 or 3 concrete options as choices to confirm. Supply ordinary visual defaults when it is safe. Mention illustrative sample data only when useful and tied to the goal. Do not request files, fields or real numbers. Return only a JSON object with one "suggestion" string under 700 characters in the requested language.`
 
 export async function refineGalleryBrief(ctx: Pick<Context, 'get'>, sessionId: string, input: GalleryRefinementInput, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted()
@@ -27,7 +28,8 @@ export async function refineGalleryBrief(ctx: Pick<Context, 'get'>, sessionId: s
     for await (const chunk of llm.stream({ ...target, sessionId: id, signal: timeout, temperature: 0.15, maxTokens: 1600,
       system: `${POLICY}\nLanguage: ${input.lang === 'zh' ? 'Simplified Chinese' : 'English'}.`,
       messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify({ original: input.text,
-        selectedComponents: input.componentIds, ...(input.template ? { selectedTemplate: input.template } : {}) }) }] }],
+        selectedComponents: input.componentIds, ...(input.template ? { selectedTemplate: input.template } : {}),
+        ...(input.currentCards?.length ? { currentCards: input.currentCards } : {}) }) }] }],
     })) assembler.push(chunk)
     timeout.throwIfAborted()
     const raw = assembler.blocks().flatMap(block => block.type === 'text' ? [block.text] : []).join('').trim()

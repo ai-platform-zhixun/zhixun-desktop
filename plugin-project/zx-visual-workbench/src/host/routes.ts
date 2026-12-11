@@ -284,8 +284,12 @@ handle('gallery-draft-refine', async (deps, body, signal) => {
   await gallery.loadCreation(sessionId)
   signal.throwIfAborted()
   const template = gallery.creationTemplateFor(sessionId)?.name
+  const target = gallery.draftTargetFor(sessionId)
+  const page = target && sessionStore(deps).get(sessionId, target.artifactId, target.revisionId).doc.pages
+    .find(entry => entry.id === target.pageId)
   const input: GalleryRefinementInput = { text: body.text, lang: body.lang, componentIds: gallery.creationFor(sessionId).map(component => component.id),
-    ...(template ? { template } : {}) }
+    ...(template ? { template } : {}),
+    ...(page ? { currentCards: page.blocks.slice(0, 24).map(({ title, componentId }) => ({ title, componentId })) } : {}) }
   return { ok: true, suggestion: await deps.refineGalleryBrief(sessionId, input, signal) }
 })
 

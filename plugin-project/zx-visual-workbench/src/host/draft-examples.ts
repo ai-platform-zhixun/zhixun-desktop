@@ -3,7 +3,7 @@ import { namedDraftRelation } from '../shared/draftRelations'
 import { contextualExamplePlans, inferDraftPlanId, requiresCustomTravelExample } from '../shared/draftPlans'
 import { findDraftExampleScene, sceneDraftExample } from '../shared/draftSceneExamples'
 import { travelDraftExample, travelExampleMatchesGoal } from '../shared/draftTravelExample'
-import type { WorkbenchDoc } from '../shared/types'
+import type { DraftExample, WorkbenchDoc } from '../shared/types'
 import type { CatalogComponent } from './session-workbench'
 
 /** Persist the example with the version while leaving the business binding pending. */
@@ -30,7 +30,12 @@ export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly Catalo
       if (existing && (!travel || customTravel || travelExampleMatchesGoal(existing, block.title ?? '', countOnly))) return block
       if (requiresExample || requiredRelations?.has(component.id)) return { ...block, draftExample: null }
       if (!contextual) return block
-      const sample = travel ? travelDraftExample(block, lang, countOnly) : sceneDraftExample(block, component, scene, lang, index)
+      const sample: DraftExample | undefined = component.id === 'widget.employee-basic' && plan === 'employee-basic' ? {
+        rows: [lang === 'zh'
+          ? { name: '示例员工', title: '数据分析师', department: '运营部', details: '学历:本科|司龄:3年|职级:P5|工作地:杭州' }
+          : { name: 'Sample employee', title: 'Data analyst', department: 'Operations', details: 'Education:Bachelor’s|Tenure:3 years|Level:P5|Location:Hangzhou' }],
+        mapping: { label: 'name', category: 'title', group: 'department', detail: 'details' },
+      } : travel ? travelDraftExample(block, lang, countOnly) : sceneDraftExample(block, component, scene, lang, index)
       if (!sample) return block
       const mapping = Object.fromEntries(component.fields.flatMap(field => {
         const column = sample.mapping[field.key]

@@ -57,6 +57,9 @@ export const DRAFT_PLANS = [
     slots: [metric('在岗人数', 'Headcount'), metric('部门数', 'Departments'), metric('平均司龄', 'Average tenure'), bar('按部门分布', 'By department', 7, 'main'), donut('人员类型构成', 'Employment mix'), table('职级与人员明细', 'Role and headcount details')] },
   { id: 'personnel', name: { zh: '人员画像', en: 'Employee profile' }, purpose: { zh: '展示人员概况、能力和发展表现', en: 'Show an employee overview, skills, and growth' },
     slots: [slot('widget.employee-info', '人员概况', 'Profile', 12, 9, 'main'), slot('chart.radar', '能力结构', 'Skills', 5, 9, 'comparison'), line('发展趋势', 'Development trend', 7), table('项目与成长记录', 'Project and growth record')] },
+  { id: 'employee-basic', name: { zh: '个人基本信息', en: 'Employee basic information' },
+    purpose: { zh: '展示单个员工的姓名、任职、学历和工作地', en: 'Show one employee’s name, position, education and location' },
+    slots: [slot('widget.employee-basic', '员工基本信息', 'Employee basic information', 12, 11, 'main')] },
   { id: 'project', name: { zh: '项目进度', en: 'Project progress' }, purpose: { zh: '汇报交付状态、里程碑和风险', en: 'Review delivery progress, milestones, and risks' },
     slots: [slot('process.gantt', '里程碑与排期', 'Milestones and timeline', 12, 10, 'main'), metric('项目进度', 'Progress'), metric('已完成事项', 'Completed items'), metric('待处理风险', 'Open risks'), table('风险和待办', 'Risks and actions')] },
   { id: 'meeting', name: { zh: '会议汇报', en: 'Meeting report' }, purpose: { zh: '汇总会议效率和行动项', en: 'Summarize meeting activity and follow-ups' },
@@ -94,8 +97,11 @@ export type DraftPlanId = typeof DRAFT_PLANS[number]['id']
 
 export const contextualExamplePlans: ReadonlySet<DraftPlanId> = new Set([
   'attendance', 'hiring', 'hiring-backlog', 'hiring-details', 'hiring-trends', 'sales-trend',
-  'travel', 'travel-count', 'personnel', 'organization', 'meeting', 'project', 'exceptions',
+  'travel', 'travel-count', 'personnel', 'employee-basic', 'organization', 'meeting', 'project', 'exceptions',
 ])
+
+export const employeeBasicScope = (text: string) =>
+  /(?:个人|单个(?:员工|人员)|某位员工)(?:的)?(?:基本信息|档案|资料)|(?:single|one) employee(?:['’]s)? (?:basic information|profile)|individual employee profile/iu.test(text)
 
 export const requiresCustomTravelExample = (brief: string): boolean =>
   /预算|超支|同比|环比|差旅政策|budget|year-over-year/iu.test(brief) || mentionsInternationalGeography(brief)
@@ -143,6 +149,7 @@ export function inferDraftPlanId(prompt: string): DraftPlanId {
   const text = prompt.normalize('NFKC')
   const focus = draftFocus(text)
   const purpose = inferDraftPurpose(focus)
+  if (employeeBasicScope(focus)) return 'employee-basic'
   if (/差旅|出差|\b(?:business travel|travel expenses|business trips)\b/iu.test(text)) {
     return /次数|频次|人次|几次|trip counts?|number of trips/iu.test(focus) &&
       !/费用|报销|花费|金额|支出|spending|expenses?|cost/iu.test(focus) ? 'travel-count' : 'travel'

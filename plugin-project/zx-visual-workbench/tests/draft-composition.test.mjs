@@ -234,7 +234,7 @@ test('travel plans cover geography and keep the requested business question firs
 })
 
 test('open composition uses the model while a named shortcut can be resolved locally', () => {
-  for (const [prompt, plan] of [['我要做一个出差统计', 'travel'], ['我想制作一个员工出勤情况的图', 'attendance']]) {
+  for (const [prompt, plan] of [['我要做一个出差统计概览', 'travel'], ['我想制作一个员工出勤情况的图', 'attendance']]) {
     const intent = evaluateDraftTurn([], prompt, false)
     assert.equal(intent.local, false)
     assert.equal(intent.semantic, true)

@@ -1,4 +1,4 @@
-import { contextualExamplePlans, DRAFT_PLAN_IDS, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
+import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import { namedDraftRelationComponent } from '../shared/draftRelations'
 import { isDevelopmentDiagramRequest } from '../shared/workbenchScope'
@@ -34,7 +34,26 @@ const FOCUS = /(?:重点(?:是|看|关注|展示)?|首要(?:看|关注|展示)?|
 const SUPPORT = /(?:其次|辅助(?:展示|看)?|同时(?:展示|看)?|另外(?:展示|看)?|之后(?:再看)?|然后(?:提供|展示|看)?|\b(?:secondary|alongside|also show)\b)/iu
 export const ADD_DRAFT_BLOCK = /(?:增加|添加|加上|补一|再加|加个|加一|\b(?:add|append|include)\b)/iu
 export const REMOVE_DRAFT_BLOCK = /(?:删除|删掉|移除|去掉|去除|\b(?:remove|delete)\b)/iu
-export const REPLACE_DRAFT_COMPOSITION = /(?:重新(?:构图|编排|布局)|(?:整页|全部|整体).{0,8}(?:替换|重做|重排)|重做(?:整页|全部|整体)|\b(?:replace|rebuild|recompose) (?:the )?(?:whole |entire )?(?:page|composition|layout)\b)/iu
+const REPLACE_DRAFT_COMPOSITION = /(?:重新(?:构图|编排|布局)|(?:整页|全部|整体).{0,8}(?:替换|重做|重排)|重做(?:整页|全部|整体)|\b(?:replace|rebuild|recompose) (?:the )?(?:whole |entire )?(?:page|composition|layout)\b)/iu
+const organizationPeople = /(?:组织|部门|全员).{0,8}(?:人员|员工|人力|统计|汇总)|(?:departmental|organization-wide|workforce) (?:statistics|summary|profile)/iu
+const staffBasic = /(?:人员|员工)(?:的)?基本信息|staff (?:basic information|details)|employee basic information/iu
+const keepPage = /(?:其余|其他|原有|所有)(?:卡片|组件|页面|内容|图表)?(?:都)?(?:保持不变|不变|不动|不改|保留)|保留(?:其他|原有|所有)|\bkeep (?:everything|all other|the other)\b/iu
+
+function profileScopeCorrection(text: string): 'employee-basic' | 'organization' | undefined {
+  if (keepPage.test(text)) return undefined
+  const parts = text.split(/(?:，|,)\s*(?:我)?(?:要的?是|想看的是|改为|改成|而是)|\b(?:but|instead)\b/iu)
+  const prior = parts[0]
+  const next = parts.at(-1) ?? ''
+  if (parts.length < 2 || !/^(?:现在|当前|这个|这页|不是|不对|\b(?:the current|not)\b)/iu.test(prior.trim())) return undefined
+  if (organizationPeople.test(prior) && employeeBasicScope(next)) return 'employee-basic'
+  if (employeeBasicScope(prior) && organizationPeople.test(next)) return 'organization'
+  return undefined
+}
+
+/** An explicit change of the entity described by the whole draft authorizes recomposition. */
+export function replacesDraftComposition(text: string): boolean {
+  return REPLACE_DRAFT_COMPOSITION.test(text) || profileScopeCorrection(text) !== undefined
+}
 export const REPLACE_DRAFT_BLOCK = /(?:替换|换成|改成|\b(?:replace|swap)\b)/iu
 export const CARD_DRAFT_TITLE = /(?:(?:卡片|主卡|主图|主表|组件).{0,10}(?:标题|名称)|(?:card|main chart|panel).{0,12}\b(?:title|name)\b)/iu
 const DRAFT_TITLE = /(?:标题(?:改为|改成|设为|为|叫|用|是|[:：])|命名为|title(?:d)?\s*[:：])\s*(?:[「“"']([^」”"'\n]{1,100})[」”"']|([^。！？；;，,\n]{1,100}))/iu
@@ -212,7 +231,7 @@ export function draftCardRename(text: string, blocks: readonly Pick<Block, 'id' 
   return { title, blockId: block?.id }
 }
 
-export interface DraftTranscriptLine { role: 'user' | 'assistant' | 'draft'; text: string }
+export interface DraftTranscriptLine { role: 'user' | 'assistant' | 'draft'; text: string; asked?: true }
 
 export interface DraftDesignGoal {
   subject?: string
@@ -228,7 +247,9 @@ export interface DraftTurnIntent {
   force: boolean
   local: boolean
   semantic?: true
+  allowQuestion: boolean
   selectionPlan?: DraftPlanId
+  profilePlan?: 'employee-basic' | 'organization'
   developmentDiagram?: true
   namedRelation?: string
   remainingQuestions: number
@@ -240,7 +261,7 @@ export interface DraftTurnIntent {
   goal: DraftDesignGoal
   question?: string
   questionOptions?: readonly string[]
-  questionKind?: 'attrition-metric'
+  questionKind?: 'attrition-metric' | 'travel-focus' | 'staff-scope'
   attritionMetric?: AttritionMetric
 }
 
@@ -248,7 +269,8 @@ function contentOf(text: string): string {
   return text.replace(/^请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿[。！!]\s*/u, '')
     .replace(/^Create a draft now using the details we have and your recommended layout\.\s*/iu, '')
     .replace(/^请直接生成数图样式草稿[。！!]\s*/u, '')
-    .replace(/^Create a visual draft now\.\s*/iu, '').trim()
+    .replace(/^Create a visual draft now\.\s*/iu, '')
+    .replace(/^(?:根据这份需求生成数图草稿。|Create a visual draft from this brief\.)\s*/iu, '').trim()
 }
 
 export function draftConstraintText(text: string): string {
@@ -256,7 +278,7 @@ export function draftConstraintText(text: string): string {
     .replace(/^(?:我的原始需求|My original requirements)\s*\n/iu, '').trim()
 }
 
-function draftSuggestionText(text: string): string {
+export function draftSuggestionText(text: string): string {
   return text.split(/\n+\s*(?:可调整的构图建议|Optional design suggestions)\s*(?:\n|$)/iu)[1]?.trim() ?? ''
 }
 
@@ -266,6 +288,17 @@ const QUESTION_CHOICES = [
   { topic: /会议|meeting/iu, zh: ['会议时长趋势', '行动项完成明细'], en: ['meeting duration trends', 'action item details'] },
   { topic: /.*/u, zh: ['随时间变化的趋势', '不同对象的对比排名'], en: ['trends over time', 'comparisons and rankings'] },
 ] as const
+
+const TRAVEL_FOCUS = {
+  zh: ['各省份出差次数', '按月差旅费用趋势', '差旅概览'],
+  en: ['Trip counts by province', 'Monthly travel spending trends', 'Travel overview'],
+} as const
+const STAFF_SCOPE = {
+  zh: ['单个员工的基本信息', '部门汇总与组织人员结构'],
+  en: ['One employee’s basic information', 'Workforce statistics by department'],
+} as const
+const generalTravelBrief = /^(?:(?:请|帮我|给我|我要|我想(?:要)?|我们(?:要|想)|想要?)\s*|(?:先\s*)?(?:做|来|制作|生成|创建|搭|设计)(?:一?[个张份页])?\s*)*(?:一个|一份)?\s*(?:出差|差旅)(?:情况|统计|数据)?(?:的)?(?:看板|仪表盘|大屏|数图|草稿|统计|可视化)?[。！.!]?$/u
+const unspecifiedTravelFocus = /^(?:business travel|travel) (?:dashboard|statistics|report|visualization)[.!]?$/iu
 
 function selectedAnswer(question: string | undefined, answer: string): string | undefined {
   if (!question) return undefined
@@ -345,12 +378,15 @@ function requestedAttritionMetric(lines: readonly string[]): AttritionMetric | u
 export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], current: string, hasDraft: boolean, hasSelection = false,
   previousEdit?: string): DraftTurnIntent {
   const open = history.slice(history.findLastIndex(line => line.role === 'draft') + 1)
-  const prohibited = textRequest(current) || hasDraft && prohibitsDraftEdit(current) || UNRELATED.test(current) && !REQUEST.test(current)
-  const namedRequest = namedDraftRequest(current)
+  const currentRequirement = contentOf(current)
+  const original = draftConstraintText(currentRequirement)
+  const refinedSubmission = /^(?:根据这份需求生成数图草稿。|Create a visual draft from this brief\.)/iu.test(current)
+  const request = refinedSubmission || /^(?:我的原始需求|My original requirements)\s*\n/iu.test(currentRequirement) ? original : current
+  const prohibited = textRequest(request) || hasDraft && prohibitsDraftEdit(request) || UNRELATED.test(request) && !REQUEST.test(request)
+  const namedRequest = namedDraftRequest(request)
   const priorRequest = open.findLastIndex(line => line.role === 'user' && textRequest(line.text)) + 1
   const thread = open.slice(priorRequest)
   const previousAssistant = thread.findLast(line => line.role === 'assistant')?.text
-  const currentRequirement = contentOf(current)
   const previousRequest = RETRY_DRAFT.test(currentRequirement)
     ? thread.findLast(line => line.role === 'user' && !RETRY_DRAFT.test(line.text.trim()))
     : undefined
@@ -361,24 +397,26 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     : !UNRELATED.test(retryConstraint) && (creationBrief(retryConstraint, hasSelection) || REQUEST.test(retryConstraint) || namedDraftRequest(retryConstraint)))
     ? retryOf
     : selectedAnswer(previousAssistant, currentRequirement) ?? currentRequirement
-  const latestRequirement = hasDraft && !textRequest(current) && !prohibitsDraftEdit(current)
-    ? correctedReplacement(rawRequirement, previousEdit) : rawRequirement
+  const corrected = hasDraft && !textRequest(request) && !prohibitsDraftEdit(request)
+    ? correctedReplacement(draftConstraintText(rawRequirement), previousEdit) : draftConstraintText(rawRequirement)
+  const latestRequirement = corrected === draftConstraintText(rawRequirement) ? rawRequirement : corrected
   const latestConstraint = draftConstraintText(latestRequirement)
   const directEdit = hasDraft && isDirectDraftEdit(latestConstraint)
-  const newDraft = (!hasDraft || NEW_ARTIFACT.test(current)) && !hasSelection
+  const newDraft = (!hasDraft || NEW_ARTIFACT.test(request)) && !hasSelection
   const namedRelation = newDraft ? namedDraftRelationComponent(latestConstraint) : undefined
   const directCreation = newDraft && Boolean(readTextBox(latestConstraint, CREATE_TEXT_BOX) || namedRelation)
   const initialRequest = thread.findIndex(line => line.role === 'user' && !isDevelopmentDiagramRequest(draftConstraintText(line.text)) &&
     (REQUEST.test(line.text) || namedDraftRequest(line.text) || PRESENT.test(line.text) || attritionComparison(line.text) || creationBrief(line.text, hasSelection)))
   const requirements = (initialRequest === -1 ? [] : thread.slice(initialRequest)).filter(line => line.role === 'user')
     .map(line => contentOf(line.text)).filter(text => text && !isDevelopmentDiagramRequest(draftConstraintText(text)))
-  const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest).filter(line => line.role === 'assistant' && ASKING.test(line.text)).length
+  const questions = initialRequest === -1 ? 0 : thread.slice(initialRequest)
+    .filter(line => line.role === 'assistant' && (line.asked || ASKING.test(line.text))).length
   const remainingQuestions = Math.max(0, MAX_QUESTIONS - questions)
-  const confirming = questions > 0 && (REVISE.test(current) || SUBJECT.test(current) || ANSWER.test(current)
-    || current.length <= 36 && !ASKING.test(current) && !UNRELATED.test(current))
-  const informativePresentation = (PRESENT.test(current) || AUDIENCE_OUTCOME.test(current)) &&
-    (SUBJECT.test(current) || inferDraftPurpose(current) !== undefined)
-  const newArtifact = NEW_ARTIFACT.test(current)
+  const confirming = questions > 0 && (REVISE.test(request) || SUBJECT.test(request) || ANSWER.test(request)
+    || request.length <= 36 && !ASKING.test(request) && !UNRELATED.test(request))
+  const informativePresentation = (PRESENT.test(request) || AUDIENCE_OUTCOME.test(request)) &&
+    (SUBJECT.test(request) || inferDraftPurpose(request) !== undefined)
+  const newArtifact = NEW_ARTIFACT.test(request)
   if (newArtifact) requirements.length = 0
   if (latestRequirement && requirements.at(-1) !== latestRequirement) requirements.push(latestRequirement)
   const constraintLines = requirements.map(draftConstraintText).filter(Boolean)
@@ -387,22 +425,51 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const comparesAttrition = (!hasDraft || newArtifact) && !hasSelection && !goal.components && !goal.supporting && attritionComparison(constraints)
   const attritionMetric = comparesAttrition ? requestedAttritionMetric(constraintLines) : undefined
   const contextualCreation = (!hasDraft || newArtifact) && creationBrief(latestConstraint, hasSelection)
+  const correctedProfile = hasDraft ? profileScopeCorrection(latestConstraint) : undefined
+  const recomposes = hasDraft && replacesDraftComposition(latestConstraint)
+  const staffSubject = staffBasic.test(latestConstraint)
+  const singleEmployee = employeeBasicScope(latestConstraint)
+  const explicitProfileChart = hasNamedComponent(draftActionText(latestConstraint).replace(/(?<!柱线)组合图|(?<!bar-line )\bcombination chart\b/giu, ''))
+  const customProfile = /(?:包括|包含|必须|仅展示|只展示|只要姓名|字段|工号|联系方式|合同|薪资|绩效|\b(?:fields|include|salary|performance)\b)/iu
+    .test(latestConstraint)
+  const profilePlan = !hasSelection && !explicitProfileChart && !customProfile && !goal.supporting && (newDraft || recomposes)
+    ? correctedProfile ?? (singleEmployee && !organizationPeople.test(latestConstraint) ? 'employee-basic'
+      : (staffSubject || /人员结构|workforce statistics/iu.test(latestConstraint)) && organizationPeople.test(latestConstraint) ? 'organization' : undefined)
+    : undefined
   const retriesCreation = !hasDraft && retryOf === rawRequirement && Boolean(retryOf)
   const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
-  const draft = Boolean(current.trim()) && !developmentDiagram && !prohibited && (REQUEST.test(current) || DIRECT.test(current) || namedRequest || informativePresentation
-    || contextualCreation || retriesCreation || comparesAttrition || directEdit || hasDraft && REVISE.test(current) || confirming || hasSelection && (SUBJECT.test(current) || ANSWER.test(current)))
-  const metricQuestion = draft && comparesAttrition && !attritionMetric && remainingQuestions > 0 && !DIRECT.test(latestConstraint) && !RECOMMEND.test(current)
+  const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && !prohibited
+    && (refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
+    || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
+    || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
+  const allowQuestion = remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
+  const metricQuestion = draft && comparesAttrition && !attritionMetric && allowQuestion
     ? /[\p{Script=Han}]/u.test(constraints)
       ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
       : { question: 'Which measure should the department comparison show?', questionOptions: ['Departure counts', 'Attrition rates', 'Both measures'] }
     : undefined
+  const travelTopic = latestConstraint.split(/[。；;，,\n]/u)[0].trim().replace(CREATE_BRIEF, '').replace(/^(?:an?|one)\s+/iu, '')
+  const travelQuestion = draft && newDraft && allowQuestion && !goal.focus && !goal.components && !goal.supporting
+    && (generalTravelBrief.test(travelTopic) || unspecifiedTravelFocus.test(travelTopic))
+    && !/(?:概览|总览|总览页|汇总|overview|目的地|省份|次数|费用|金额|报销|部门|月份|monthly|spending|expense|trip counts?)/iu.test(constraints)
+    ? /[\p{Script=Han}]/u.test(travelTopic)
+      ? { question: '这份出差统计希望先看什么？', questionOptions: TRAVEL_FOCUS.zh }
+      : { question: 'What should the travel dashboard show first?', questionOptions: TRAVEL_FOCUS.en }
+    : undefined
+  const staffQuestion = draft && newDraft && allowQuestion && staffSubject && !singleEmployee && !organizationPeople.test(latestConstraint)
+    && !explicitProfileChart && !goal.supporting && !/(?:按|各|每个)部门|占比|趋势|排行|\b(?:by department|trend|ranking)\b/iu.test(latestConstraint)
+    ? /[\p{Script=Han}]/u.test(latestConstraint)
+      ? { question: '这页要展示一位员工的档案，还是按部门查看组织人员结构？', questionOptions: STAFF_SCOPE.zh }
+      : { question: 'Is this a profile for one employee, or a breakdown of the workforce by department?', questionOptions: STAFF_SCOPE.en }
+    : undefined
+  const decision = metricQuestion ?? staffQuestion ?? travelQuestion
   const optionalGoal = designGoal(requirements)
   goal.focus ??= optionalGoal.focus
   goal.supporting ??= optionalGoal.supporting
   goal.appearance ??= optionalGoal.appearance
   const evidence = requirements.join('\n').slice(-2400)
-  const force = draft && !metricQuestion && (directCreation || DIRECT.test(current) || remainingQuestions === 0 || Boolean(attritionMetric || goal.subject || goal.focus || goal.components)
-    || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(current) || hasDraft && REVISE.test(current) && !newArtifact)
+  const force = draft && !decision && (directCreation || recomposes || !allowQuestion || Boolean(profilePlan || attritionMetric || goal.subject || goal.focus || goal.components)
+    || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(request) || hasDraft && REVISE.test(request) && !newArtifact)
   const planId = planFor(constraints, goal.focus)
   const travelPlan = planId === 'travel' || planId === 'travel-count'
   const preparedExample = contextualExamplePlans.has(planId) &&
@@ -413,14 +480,15 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const usesShortcut = usesRegisteredPlan && (Boolean(requestedPlan(latestConstraint)) || RECOMMEND.test(current))
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
-  const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(current) ? 'prompt' : prohibited && !UNRELATED.test(current) ? 'design' : 'chat'
-  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
+  const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(request) ? 'prompt' : prohibited && !UNRELATED.test(request) ? 'design' : 'chat'
+  const local = draft && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric) || remainingQuestions === 0 || RECOMMEND.test(current))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
-  const semantic = Boolean(current.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(current)
-    && !(hasDraft && prohibitsDraftEdit(current))
-  return { draft, force, mode, goal, ...(attritionMetric ? { attritionMetric } : {}),
-    ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : {}),
-    ...(draft && !force ? metricQuestion ?? draftQuestion(evidence, goal, questions > 0) : {}),
+  const semantic = Boolean(request.trim()) && !developmentDiagram && !local && (!draft || force) && !textRequest(request)
+    && !(hasDraft && prohibitsDraftEdit(request))
+  return { draft, force, mode, goal, allowQuestion, ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
+    ...(metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
+      : travelQuestion ? { questionKind: 'travel-focus' as const } : {}),
+    ...(draft && !force ? decision ?? draftQuestion(evidence, goal, questions > 0) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
     ...(developmentDiagram ? { developmentDiagram: true } : {}),
     ...(namedRelation ? { namedRelation } : {}),
@@ -463,7 +531,7 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
   const title = recent.map(line => {
     const match = line.match(DRAFT_TITLE)
     return (match?.[1] ?? match?.[2])?.trim()
-  }).find(Boolean)
+  }).find(Boolean) ?? (intent.profilePlan === 'employee-basic' ? '个人基本信息' : intent.profilePlan === 'organization' ? '组织人员结构' : undefined)
   const explicitPlan = requestedPlan(text)
   const metric = intent.attritionMetric
   const zh = /[\p{Script=Han}]/u.test(intent.constraints)
@@ -473,8 +541,8 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
   ].map(title => ({ componentId: 'chart.bar', title, props: { orientation: 'horizontal' }, columns: metric === 'both' ? 6 : 12 }))
   return { kind: 'draft', ...(title ? { title } : {}),
     ...(themeMode ? { themeMode } : {}), ...(layout ? { layout } : {}),
-    ...(!preserveComposition ? { ...(attritionCharts ? { charts: attritionCharts } : {
-      planId: explicitPlan ?? planFor(intent.constraints || text, intent.goal.focus),
+    ...(!preserveComposition || intent.profilePlan ? { ...(attritionCharts ? { charts: attritionCharts } : {
+      planId: explicitPlan ?? intent.profilePlan ?? planFor(intent.constraints || text, intent.goal.focus),
     }),
       ...(text ? { purpose: (intent.goal.focus || intent.constraints || text).slice(0, 200) } : {}) } : {}) }
 }

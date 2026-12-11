@@ -101,7 +101,7 @@ test('locked component creation accepts new business topics and leaves consultat
     '来一份供应商结构统计', 'I want to build a travel expense summary with these components']) {
     assert.ok(evaluateDraftTurn([], prompt, false, true).force, prompt)
   }
-  assert.ok(evaluateDraftTurn([], '我要做一个出差统计', false).force)
+  assert.ok(evaluateDraftTurn([], '我要做一个出差统计概览', false).force)
   for (const prompt of ['这几个图怎么用？', '怎么用这些组件做出差统计？', '用这几个组件做出差统计，先不用生成',
     '请用选中的组件做出差统计，我现在只要提示词', '帮我做一份天气预报']) {
     assert.equal(evaluateDraftTurn([], prompt, false, true).draft, false, prompt)
@@ -166,7 +166,7 @@ test('recognized open briefs provide a local reference while the model chooses c
 test('an open draft lets the model fix a rejected selection before using its fallback', async t => {
   const { gallery, evaluateDraftTurn, draftFallbackInput } = await fixture(t)
   const { activeSessionId: sessionId } = await gallery.open('Draft', t.signal)
-  const intent = evaluateDraftTurn([], '我要做一个出差统计', false)
+  const intent = evaluateDraftTurn([], '我要做一个出差统计概览', false)
   const fallback = draftFallbackInput(intent, false)
   gallery.beginDraftTurn(sessionId, 1, intent)
   gallery.prepareDraftFallback(sessionId, fallback, async () => {
@@ -310,6 +310,56 @@ test('department attrition asks about a material metric once and preserves user 
   assert.equal(draftFallbackInput(correction, false).themeMode, 'dark')
   assert.deepEqual(draftFallbackInput(correction, false).charts.map(card => card.title), ['各部门离职人数对比'])
   assert.equal(evaluateDraftTurn([], '只提供各部门离职情况的设计建议', false).question, undefined)
+})
+
+test('the brief clarifies competing draft directions and preserves explicit user choices', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const request = '我要做一个出差统计，浅色主题'
+  for (const text of [request, '帮我生成一个差旅看板', 'Make a travel dashboard']) {
+    const intent = evaluateDraftTurn([], text, false)
+    assert.equal(intent.questionKind, 'travel-focus', text)
+    assert.equal(intent.force, false, text)
+    assert.equal(intent.local, false, text)
+    assert.equal(intent.questionOptions.length, 3, text)
+  }
+  for (const text of ['我要做一个出差统计，重点看各省份出差次数', '帮我做一个差旅概览',
+    '直接生成出差统计，按你的推荐', '用选中的折线图做差旅看板']) {
+    assert.equal(evaluateDraftTurn([], text, false).question, undefined, text)
+  }
+  assert.equal(evaluateDraftTurn([], request, false, true).question, undefined)
+  const refined = `根据这份需求生成数图草稿。\n\n我的原始需求\n${request}\n\n可调整的构图建议\n可以看差旅费用趋势。`
+  const unresolved = evaluateDraftTurn([], refined, false)
+  assert.equal(unresolved.questionKind, 'travel-focus')
+  assert.equal(unresolved.constraints, request)
+  const accepted = evaluateDraftTurn([], `请根据当前会话里已经确认的需求，按你的推荐方案直接生成数图草稿。\n${request}\n重点展示各省份出差次数。`, false)
+  assert.equal(accepted.local, true)
+  assert.equal(draftFallbackInput(accepted, false).planId, 'travel-count')
+  assert.equal(draftFallbackInput(accepted, false).themeMode, 'light')
+  const prior = [{ role: 'user', text: request }, { role: 'assistant', text: '', asked: true },
+    { role: 'assistant', text: '', asked: true }]
+  assert.equal(evaluateDraftTurn(prior, request, false).allowQuestion, false)
+  const onlyAdvice = refined.replace(request, '只提供差旅看板的设计建议')
+  assert.equal(evaluateDraftTurn([], onlyAdvice, false).draft, false)
+})
+
+test('the reported staff brief asks about scope and its correction recomposes the current page', async t => {
+  const { evaluateDraftTurn, draftFallbackInput } = await fixture(t)
+  const first = '我要做一个人员基本信息的组合图'
+  const second = '现在的是组织的人员信息，我要的是个人的基本信息'
+  assert.equal(evaluateDraftTurn([], first, false).questionKind, 'staff-scope')
+  const accepted = evaluateDraftTurn([], `请直接生成数图样式草稿。\n${first}\n重点展示单个员工的基本信息。`, false)
+  assert.equal(accepted.local, true)
+  assert.equal(draftFallbackInput(accepted, false).planId, 'employee-basic')
+  const correction = evaluateDraftTurn([], second, true)
+  assert.equal(correction.newArtifact, false)
+  assert.equal(correction.local, true)
+  assert.equal(draftFallbackInput(correction, true).planId, 'employee-basic')
+  const toOrganization = evaluateDraftTurn([], '现在的是个人的基本信息，我要的是组织的人员信息', true)
+  assert.equal(draftFallbackInput(toOrganization, true).planId, 'organization')
+  assert.equal(evaluateDraftTurn([], `${second}，保留其他卡片。`, true).profilePlan, undefined)
+  assert.equal(evaluateDraftTurn([], '做一张柱线组合图，展示各部门的人员基本信息分布', false).question, undefined)
+  assert.equal(evaluateDraftTurn([], '做一张个人基本信息档案，使用浅色主题', false).profilePlan, 'employee-basic')
+  assert.equal(evaluateDraftTurn([], '做一张个人基本信息档案，必须包含姓名和工号', false).profilePlan, undefined)
 })
 
 test('conversational corrections can reuse only the immediately preceding saved card edit in the same scope', async t => {
@@ -529,6 +579,40 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     await ctx.serial(galleryTarget, 'agent/turn-stopping', { agent: galleryAgent, turn: 1, signal: turnSignal })
     assert.equal(fallbackResult.sessionId, galleryAgent.session.id)
     assert.equal(gallery.draftStatus(galleryAgent.session.id).receipt.revisionId, 'draft-revision')
+
+    const supplier = createUserMessage({ source: { kind: 'user' }, content: [{
+      type: 'text', text: '做一个供应商来货质量统计看板，按供应商比较缺陷率',
+    }] })
+    const slowSignal = new AbortController().signal
+    const creatingTarget = scopeTarget(creatingGalleryAgent, creatingGalleryAgent)
+    ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: supplier, turn: 1 })
+    await ctx.waterfall(creatingTarget, 'agent/pre-step', {
+      agent: creatingGalleryAgent, turn: 1, step: 1, signal: slowSignal, messages: [supplier], modelSelection,
+    }, async () => ({ kind: 'enter', messages: [supplier] }))
+    let providerAborted = false
+    const stopSlowAdapter = ctx.on('llm/stream', async function* (options, next) {
+      if (options.provider !== 'slow-fixture') return yield* next()
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text: 'unfinished draft' }
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 500)
+        options.signal.addEventListener('abort', () => { providerAborted = true; clearTimeout(timer); resolve() }, { once: true })
+      })
+    })
+    const timeout = AbortSignal.timeout
+    const shorterDeadline = t.mock.method(AbortSignal, 'timeout', duration => timeout(duration === 55_000 ? 30 : duration))
+    try {
+      const late = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, provider: 'slow-fixture',
+        sessionId: creatingGalleryAgent.session.id, messages: [supplier], signal: slowSignal })))
+      assert.ok(providerAborted)
+      assert.match(late.find(chunk => chunk.type === 'block-end').block.text, /时限内提交草稿/u)
+      assert.equal(late.some(chunk => chunk.type === 'text-delta' && chunk.text === 'unfinished draft'), false)
+      assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).state, 'failed')
+      assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).receipt, undefined)
+    } finally {
+      shorterDeadline.mock.restore()
+      stopSlowAdapter()
+    }
 
     const vague = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '帮我做一张图' }] })
     const vagueSignal = new AbortController().signal
