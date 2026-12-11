@@ -460,7 +460,7 @@ async function openWorkbenchPanel(page, capture) {
       await drawer.getByRole('button', { name: /^(工作台|Worktable)$/iu }).click({ timeout: 8000 })
     }
     assert.equal(await catalog.getByRole('button', { name: /^(总控台|Console)$/iu }).count(), 0)
-    await catalog.getByRole('button', { name: /^(研发工作台|Development Worktable)$/iu }).waitFor()
+    await entry.waitFor()
     const fills = await entry.locator('svg rect[fill]').evaluateAll(shapes => shapes.map(shape => shape.getAttribute('fill')))
     assert.equal(new Set(fills).size, 4, 'The original four colors must appear in the Worktable icon')
     const edges = await drawer.locator('.dsh-wt_layoutName:visible').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().left))
