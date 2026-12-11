@@ -12,7 +12,7 @@ import { resolveSessionTable, type Row, type SessionInput, type SourceTable } fr
 import { instantiateBusinessTemplate } from './business-templates'
 import { layoutDraftBlocks } from './draft-layout'
 import { getDraftComponentGuidance, inferDraftPurpose, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
-import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
+import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
   REPLACE_DRAFT_COMPOSITION, requestsDraftCardOperation, type DraftCardAction, type DraftEdit } from './gallery-draft-intent'
 
 export interface CatalogComponent {
@@ -130,7 +130,7 @@ const OPTIONAL_CHART = /(?:不要|先别|无需|不需|不(?:用|放|选|加|包
 const draftText = (value: string) => value.normalize('NFKC').toLowerCase().trim()
 
 function explicitDraftCharts(prompt: string, catalog: readonly CatalogComponent[], exactLabel = false) {
-  const text = draftText(prompt)
+  const text = draftText(exactLabel ? prompt : draftActionText(prompt))
   const lowerNames = (name: LocalText) => [name.zh, name.en]
   if (exactLabel) {
     const byId = catalog.find(component => draftText(component.id) === text)

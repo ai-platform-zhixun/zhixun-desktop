@@ -59,7 +59,7 @@ async function answerQuestion(page, name) {
   await panel.locator('footer').getByRole('button').last().click({ timeout: resultTimeout })
 }
 const refinedSuggestion = '建议突出岗位积压排行和岗位明细。'
-const galleryDraftInstruction = '使用部门占比和部门明细创建待绑定草稿'
+const galleryDraftInstruction = '用环形图展示部门占比，用明细列表展示部门明细，生成浅色主题的待绑定草稿。'
 const galleryEditInstruction = '把选中的部门占比卡片拉宽并改名为组织结构'
 const galleryDraftTitle = '部门分析待绑定草稿'
 const cancellationPrompt = '重新构图，让负责人先看到项目待办风险，再查看各阶段进展。'
@@ -69,7 +69,7 @@ let galleryDraft
 const galleryScenarios = [
   { prompt: galleryVagueInstruction, answer: galleryReply },
   { prompt: galleryDraftInstruction, args: { kind: 'draft', title: galleryDraftTitle, themeMode: 'light', charts: [
-    { componentId: 'dsh-context.donut', title: '部门占比' }, { componentId: 'ui.detail-list', title: '部门明细' },
+    { componentId: 'chart.pie', variant: 'donut', title: '部门占比' }, { componentId: 'ui.detail-list', title: '部门明细' },
   ] } },
   { prompt: galleryEditInstruction },
   { prompt: draftCases.clarify.input[1], answer: draftCases.clarify.questions[1] },
@@ -680,7 +680,7 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
         result = await receive(sessionId, () => enter(text), previousRevision)
         await preview.locator('.zx-infinite-card').first().waitFor({ timeout: resultTimeout })
         const previewMs = Math.round(performance.now() - started)
-        verify(result)
+        await verify(result)
         await send.waitFor({ timeout: resultTimeout })
         const requests = modelRequests.slice(base)
         console.log(JSON.stringify({ surface: 'desktop-usage', id, result: 'pass', ms: previewMs,
@@ -728,9 +728,12 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation) {
     await observe('recruiting', await openNew(), draftCases.quick.input[0], result => {
       assert.equal(result.doc.pages[0].blocks[0].componentId, 'chart.funnel')
     })
-    await observe('spoken-sales', await openNew(), '看看每个月的销售额走势', result => {
+    await observe('spoken-sales', await openNew(), '看看每个月的销售额走势', async result => {
       assert.match(result.doc.name, /销售/u)
       assert.equal(result.doc.pages[0].blocks[0].componentId, 'chart.line')
+      const table = preview.locator('.zx-infinite-card').filter({ hasText: '各期销售额明细' })
+      await table.getByText('月份', { exact: true }).waitFor({ timeout: resultTimeout })
+      await table.getByText('1月', { exact: true }).waitFor({ timeout: resultTimeout })
     })
     assert.deepEqual(failures, [])
     return

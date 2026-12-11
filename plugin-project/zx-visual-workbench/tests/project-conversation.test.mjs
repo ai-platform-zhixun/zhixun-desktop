@@ -105,10 +105,14 @@ test('simple recognized briefs start locally and retain the business topic', asy
 })
 
 test('the combined appearance and an ordinary rename prepare scoped edits', async t => {
-  const { readDraftEdit } = await fixture(t)
+  const { readDraftEdit, evaluateDraftTurn, draftFallbackInput } = await fixture(t)
   assert.deepEqual(readDraftEdit('把当前草稿改成浅色通栏'), { kind: 'appearance', themeMode: 'light', layout: 'rows' })
   assert.deepEqual(readDraftEdit('把第一张图改名为「部门考勤率」'), { kind: 'rename', target: '第一张图', title: '部门考勤率' })
   assert.deepEqual(readDraftEdit('把这份草稿改名为「出勤概览」'), { kind: 'appearance', title: '出勤概览' })
+  const draft = draftFallbackInput(evaluateDraftTurn([], '生成出勤看板，标题为「深色通栏一览」，实际用浅色网格。', false), false)
+  assert.equal(draft.title, '深色通栏一览')
+  assert.equal(draft.themeMode, 'light')
+  assert.equal(draft.layout, 'grid')
 })
 
 test('a model-built draft completes locally only after its store operation succeeds', async t => {

@@ -164,6 +164,20 @@ test('explicit chart variants survive an incomplete model result and exact-only 
   }
 })
 
+test('a card title cannot select additional gallery components', async t => {
+  const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
+  const icon = { ...details, id: 'ui.icon', name: { zh: '图标', en: 'Icon' }, fields: [] }
+  const { execute, store } = await harness(t, [bar, icon, details])
+  const owner = { sessionId: 'title-is-content', attachments: [], signal: t.signal, galleryDraft: true }
+  const input = { kind: 'draft', charts: [{ componentId: bar.id, title: '部门图标与排序' }] }
+  const instruction = '生成部门图表，主图标题为「部门图标与排序」，使用柱状图。'
+  const base = await execute(store, input, { ...owner, draftRequirements: instruction })
+  assert.deepEqual(base.doc.pages[0].blocks.map(card => card.componentId), [bar.id])
+  assert.equal(base.doc.pages[0].blocks[0].title, '部门图标与排序')
+  const requestedIcon = await execute(store, input, { ...owner, draftRequirements: `${instruction}另外添加图标。` })
+  assert.ok(requestedIcon.doc.pages[0].blocks.some(card => card.componentId === icon.id))
+})
+
 test('我只要一个柱图 and the full chart name retain the existing bar on the requested page in the same work', async t => {
   const bar = { ...donut, id: 'chart.bar', name: { zh: '柱状图', en: 'Bar chart' }, fields: [] }
   const line = { ...donut, id: 'chart.line', name: { zh: '折线图', en: 'Line chart' }, fields: [] }

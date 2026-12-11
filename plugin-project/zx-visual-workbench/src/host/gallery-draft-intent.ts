@@ -33,10 +33,14 @@ export const REPLACE_DRAFT_COMPOSITION = /(?:重新(?:构图|编排|布局)|(?:�
 export const REPLACE_DRAFT_BLOCK = /(?:替换|换成|改成|\b(?:replace|swap)\b)/iu
 export const CARD_DRAFT_TITLE = /(?:(?:卡片|主卡|主图|主表|组件).{0,10}(?:标题|名称)|(?:card|main chart|panel).{0,12}\b(?:title|name)\b)/iu
 const DRAFT_TITLE = /(?:标题(?:改为|改成|设为|为|叫|用|是|[:：])|命名为|title(?:d)?\s*[:：])\s*(?:[「“"']([^」”"'\n]{1,100})[」”"']|([^。！？；;，,\n]{1,100}))/iu
+const DRAFT_TITLE_CLAUSE = new RegExp(DRAFT_TITLE.source, 'giu')
+
+/** Keep title wording out of component and appearance detection. */
+export const draftActionText = (text: string): string => text.replace(DRAFT_TITLE_CLAUSE, ' ')
 
 const componentAliases = Object.values(DRAFT_COMPONENT_ALIASES).flat()
 function hasNamedComponent(text: string): boolean {
-  const normalized = text.normalize('NFKC').toLowerCase()
+  const normalized = draftActionText(text).normalize('NFKC').toLowerCase()
   return NAMED_CHART.test(normalized) || componentAliases.some(alias => normalized.includes(alias))
 }
 const namedDraftRequest = (text: string) => hasNamedComponent(text) && NAMED_ACTION.test(text)
@@ -380,9 +384,10 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
     ...preserveComposition ? [] : intent.constraints.split('\n').reverse(),
     draftSuggestionText(intent.latestRequirement),
     ...preserveComposition ? [] : draftSuggestionText(text).split('\n').reverse()]
-  const themeMode = latestMatch(recent, [{ pattern: /(?:浅色|浅底|白底|\blight(?: theme| mode| background)?\b)/iu, value: 'light' },
+  const appearance = recent.map(draftActionText)
+  const themeMode = latestMatch(appearance, [{ pattern: /(?:浅色|浅底|白底|\blight(?: theme| mode| background)?\b)/iu, value: 'light' },
     { pattern: /(?:深色|深底|黑底|\bdark(?: theme| mode| background)?\b)/iu, value: 'dark' }])
-  const layout = latestMatch(recent, [{ pattern: /(?:通栏|单栏|full[- ]width|single column)/iu, value: 'rows' },
+  const layout = latestMatch(appearance, [{ pattern: /(?:通栏|单栏|full[- ]width|single column)/iu, value: 'rows' },
     { pattern: /(?:网格|栅格|grid)/iu, value: 'grid' }])
   const title = recent.map(line => {
     const match = line.match(DRAFT_TITLE)

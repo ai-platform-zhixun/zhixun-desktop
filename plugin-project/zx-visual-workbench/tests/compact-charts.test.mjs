@@ -79,6 +79,20 @@ test('department attrition examples keep the same categories and values when a b
   assert.deepEqual(doc.dataSources[0].rows, [])
 })
 
+test('the sales trend and its period details show the same illustrative months and totals', () => {
+  const card = (id, componentId, title) => ({ id, componentId, title, x: 0, y: 0, w: 12, h: 9, props: {}, style: {},
+    binding: { sourceId: 'pending', mapping: {}, transforms: [], pending: true } })
+  const doc = { name: '销售额趋势', dataSources: [{ id: 'pending', name: '待绑定', classification: 'pending', rows: [] }],
+    pages: [{ id: 'page-1', name: '总览', blocks: [card('trend', 'chart.line', '销售额趋势'), card('details', 'ui.table', '各期销售额明细')] }] }
+  const preview = draftPreviewDocument(doc, 0, 'zh')
+  const [trend, details] = preview.doc.pages[0].blocks
+  const rowsFor = block => preview.doc.dataSources.find(source => source.id === block.binding.sourceId).rows
+  assert.deepEqual(rowsFor(trend), rowsFor(details))
+  assert.deepEqual(rowsFor(details).map(row => row.月份), ['1月', '2月', '3月', '4月', '5月', '6月'])
+  assert.ok(rowsFor(trend).every(row => Number.isFinite(row.销售额)))
+  assert.deepEqual(doc.dataSources[0].rows, [])
+})
+
 test('report components register and cross tabs total source rows without summing distinct subtotals', () => {
   for (const id of ['ui.text-block', 'ui.image-block', 'ui.annotation', 'ui.filter-status', 'ui.number-range']) {
     assert.ok(registry.get(id), id)

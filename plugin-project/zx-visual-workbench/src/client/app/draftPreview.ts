@@ -122,6 +122,13 @@ function sceneSample(block: Block, component: ComponentDefinition, scene: Scene,
   const groupRows = groups.map((category, slot) => ({ category, value: values[slot], label: category }))
   const periods = scene.id === 'attendance' ? labels('周一|周二|周三|周四|周五', 'Mon|Tue|Wed|Thu|Fri')[lang]
     : lang === 'zh' ? ['1月', '2月', '3月', '4月', '5月', '6月'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
+  if (scene.id === 'business' && ['chart.line', 'ui.table', 'ui.filterable-table'].includes(component.id)
+    && /销售额趋势|各期销售额明细|sales (?:over time|by period)/iu.test(title)) {
+    const [month, sales] = labels('月份|销售额', 'Month|Sales')[lang]
+    return { rows: periods.map((period, slot) => ({ [month]: period,
+      [sales]: Math.round(scene.values[0] * (0.65 + slot * 0.07 + (slot % 2 === 0 ? 0.08 : 0))),
+    })), mapping: { category: month, value: sales } }
+  }
   switch (component.id) {
     case 'ui.metric-card': {
       const amount = metricValue(scene, title, index)
