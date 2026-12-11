@@ -244,7 +244,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const answer = options.messages.findLast(message => message.role === 'tool' && message.toolCallId === choice.callId)
       if (answer?.role !== 'tool') return streamLocalDraft({ text: choice.question })
       const answerText = answer.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('')
-      const outcome = gallery.answerDraftChoice(sessionId, signal, answer.isError ? undefined : readChoiceLabel(answerText))
+      const outcome = gallery.answerDraftChoice(sessionId, signal, answer.isError ? undefined : readChoiceLabel(answerText, DRAFT_QUESTION_ID))
       if (outcome === 'stale') return streamLocalDraft({ text: '草稿页面已切换。请在当前页提交要执行的修改。' })
       if (outcome === 'skipped') return streamLocalDraft({ text: answer.isError ? '本轮选项已关闭。' : '已跳过本轮草稿操作。' })
     }
@@ -288,6 +288,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     await agent.ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: scoped => {
       const inCanvas = () => gallery?.canvasForTurn(agent.session.id) !== undefined
       let questionUsed = false
+      let modelQuestion: { id: ToolCallId; options: string[] } | undefined
       const pendingConfirmation = new Set<ToolCallId>()
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project !== undefined
         ? PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions : draftInstructions, interpolate: false, complete: true })
@@ -316,6 +317,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         scoped.on('agent/inbox/claimed', ({ message, turn }) => {
           if (message.source.kind !== 'user') return
           questionUsed = false
+          modelQuestion = undefined
           if (restored.delete(message.id)) {
             pending.delete(message.id)
             gallery.beginTurnScope(sessionId, turn, { unresolved: true })
@@ -415,7 +417,17 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           return decision
         })
         scoped.on('session/event', (session, event) => {
-          if (session !== agent.session || event.type !== 'turn/end') return
+          if (session !== agent.session) return
+          if (event.type === 'tool/result' && modelQuestion && modelQuestion.id === event.data.message.toolCallId) {
+            const question = modelQuestion
+            modelQuestion = undefined
+            const answer = event.data.message
+            if (!answer.isError) {
+              const chosen = readChoiceLabel(answer.content.flatMap(part => part.type === 'text' ? [part.text] : []).join(''))
+              if (chosen && question.options.includes(chosen)) gallery.confirmModelDraftFocus(sessionId, event.data.turn, chosen)
+            }
+          }
+          if (event.type !== 'turn/end') return
           const { turn, reason } = event.data
           if (reason.kind === 'error') gallery.endDraftTurn(sessionId, turn, 'failed', reason.error.message)
           else gallery.endDraftTurn(sessionId, turn, reason.kind === 'aborted' ? 'cancelled' : 'done')
@@ -435,6 +447,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               阶段: '主页', 剩余追问轮次: run?.intent.remainingQuestions ?? 2, 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
+              ...(run?.intent.confirmedFocus ? { 用户已点选: run.intent.confirmedFocus, 交付要求: run.target
+                ? '按已确认选项调整当前页。' : '立即提交 charts。主图标题写明已选业务指标或对象，使用对应的具体示意字段和真实量纲。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
               })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
@@ -474,14 +488,14 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (!allowsTool(execution.name)) return { reason: '该工具不适用于当前数图对话。' }
         if (pendingConfirmation.has(execution.callId)) return { reason: '请等待用户确认选项后再提交草稿。' }
         if (execution.name !== DRAFT_QUESTION_TOOL) return undefined
-        const questions = isRecord(execution.arguments) && execution.arguments.questions
         const localChoice = gallery?.draftTurnFor(agent.session.id)?.choice?.callId === execution.callId
-        if (!localChoice && (!Array.isArray(questions) || questions.length !== 1 || !isRecord(questions[0]) ||
-          !Array.isArray(questions[0].options) || questions[0].options.length < 2 || questions[0].options.length > 4)) {
+        const offered = localChoice ? undefined : modelQuestionOptions(execution.arguments)
+        if (!localChoice && !offered) {
           return { reason: '请只问一个会影响出稿的问题，并提供 2 到 4 个可点击选项。' }
         }
         if (questionUsed) return { reason: '本轮已有一次选项确认，请使用当前已确认的内容。' }
         questionUsed = true
+        if (offered) modelQuestion = { id: execution.callId, options: offered }
         return undefined
       })
     } }).await()
@@ -490,11 +504,20 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
   })
 }
 
-function readChoiceLabel(text: string): string | undefined {
+function modelQuestionOptions(input: unknown): string[] | undefined {
+  const questions = isRecord(input) && input.questions
+  if (!Array.isArray(questions) || questions.length !== 1 || !isRecord(questions[0])) return undefined
+  const options = questions[0].options
+  if (!Array.isArray(options) || options.length < 2 || options.length > 4) return undefined
+  const labels = options.flatMap(option => isRecord(option) && typeof option.label === 'string' && option.label.trim() ? [option.label] : [])
+  return new Set(labels).size === options.length ? labels : undefined
+}
+
+function readChoiceLabel(text: string, questionId?: string): string | undefined {
   try {
     const payload: unknown = JSON.parse(text)
     const answer = isRecord(payload) && Array.isArray(payload.answers)
-      ? payload.answers.find(item => isRecord(item) && item.id === DRAFT_QUESTION_ID) : undefined
+      ? payload.answers.find(item => isRecord(item) && (questionId === undefined || item.id === questionId)) : undefined
     return isRecord(answer) && Array.isArray(answer.selected) && answer.selected.length === 1 && typeof answer.selected[0] === 'string'
       ? answer.selected[0] : undefined
   } catch { return undefined }

@@ -248,6 +248,7 @@ export interface DraftTurnIntent {
   local: boolean
   semantic?: true
   allowQuestion: boolean
+  confirmedFocus?: string
   selectionPlan?: DraftPlanId
   profilePlan?: 'employee-basic' | 'organization'
   developmentDiagram?: true

@@ -401,6 +401,16 @@ export class GalleryWorkspaceStore {
       this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id])
   }
 
+  confirmModelDraftFocus(sessionId: string, id: number, focus: string): void {
+    const turn = this.draftTurns.get(sessionId)
+    if (turn?.id !== id || turn.state !== 'running' || this.turnScopeConflict(sessionId)) return
+    const { constraints, goal } = turn.intent
+    turn.intent = { ...turn.intent, goal: { ...goal, focus }, confirmedFocus: focus,
+      selectionPlan: undefined, constraints: `${constraints}\n重点展示${focus}。` }
+    // A preset prepared before the question cannot represent the confirmed scope.
+    turn.fallback = undefined
+  }
+
   bindLocalDraft(sessionId: string, id: number, signal: AbortSignal): void {
     const turn = this.draftTurns.get(sessionId)
     if (turn?.id === id && (turn.intent.draft || turn.intent.semantic) && !turn.local) turn.local = { signal, dispatched: false }

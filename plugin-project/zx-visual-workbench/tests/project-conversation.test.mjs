@@ -616,6 +616,18 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       shorterDeadline.mock.restore()
       stopSlowAdapter()
     }
+    ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: supplier, turn: 2 })
+    assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-metric-question',
+      arguments: { questions: [{ id: 'supplier-metric', options: [{ label: '缺陷率' }, { label: '交付及时率' }] }] } }), undefined)
+    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
+      toolCallId: 'supplier-metric-question', content: [{ type: 'text',
+        text: JSON.stringify({ answers: [{ id: 'supplier-metric', selected: ['缺陷率'] }] }) }],
+    } } })
+    const confirmed = gallery.draftTurnFor(creatingGalleryAgent.session.id)
+    assert.equal(confirmed.intent.confirmedFocus, '缺陷率')
+    assert.equal(confirmed.intent.goal.focus, '缺陷率')
+    assert.match(confirmed.intent.constraints, /重点展示缺陷率/u)
+    assert.equal(confirmed.fallback, undefined)
 
     const vague = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '帮我做一张图' }] })
     const vagueSignal = new AbortController().signal
