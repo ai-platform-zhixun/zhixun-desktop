@@ -21,6 +21,13 @@ export interface SessionInput {
   projectSource?: (sourceId: string) => Promise<{ projectId: string; rows: Record<string, unknown>[] }>
   creationComponents?: readonly import('../shared/types').CreationComponent[]
   creationTemplate?: WorkbenchDoc
+  galleryDraft?: boolean
+  draftRequirements?: string
+  draftSubject?: string
+  semanticDraft?: true
+  confirmedDraftTarget?: true
+  confirmedDraftFocus?: string
+  historicalDraft?: true
   canvas?: import('../shared/project-conversation').SessionCanvasContext
   signal: AbortSignal
 }

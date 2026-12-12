@@ -86,13 +86,13 @@ function blankWorkbench(t: Translate): WorkbenchDoc {
   }
 }
 
-type OpenRequest = { doc: WorkbenchDoc; receipt?: WorkbenchReceipt; preview?: WorkbenchOpen }
+type OpenRequest = { doc: WorkbenchDoc; receipt?: WorkbenchReceipt; preview?: WorkbenchOpen; pageId?: string }
 
-function newDraft({ doc, receipt }: OpenRequest): Draft {
+function newDraft({ doc, receipt, pageId }: OpenRequest): Draft {
   return {
     doc, savedDoc: doc, receipt,
     key: ++draftVersion,
-    pageId: doc.pages[0]?.id ?? '',
+    pageId: doc.pages.find(page => page.id === pageId)?.id ?? doc.pages[0]?.id ?? '',
     filterStore: new FilterStore(),
   }
 }
@@ -168,6 +168,13 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
   }, [launch, t])
   useEffect(() => {
     if (request === undefined || request === consumedRequest) return
+    if (request.canvasPageId !== undefined) {
+      if (sessionContextKnown && request.sessionId !== currentSessionId) return
+      consumedRequest = request
+      const { canvasPageId, projectId: _projectId, doc, ...receipt } = request
+      openDoc({ doc, receipt, pageId: canvasPageId })
+      return
+    }
     if (request.projectId !== undefined) {
       if (boundChat && boundChat.projectId === request.projectId && request.sessionId !== boundChat.sessionId) return
       if (request.projectId === draft?.doc.id) {

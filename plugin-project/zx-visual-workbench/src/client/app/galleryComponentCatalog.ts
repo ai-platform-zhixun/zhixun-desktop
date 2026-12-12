@@ -1,4 +1,5 @@
 import type { LocalText } from '../../shared/schema'
+import { getDraftComponentGuidance, type DraftComponentVariant } from '../../shared/draftComponentGuidance.ts'
 import { defaultComboPreviewSeries } from '../components/charts/basic/combo'
 import { registry } from '../registry'
 import type { ComponentDefinition } from '../registry/types'
@@ -59,7 +60,7 @@ const categories = {
   metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar', 'chart.gauge'] },
   process: { name: { zh: '关系与流程', en: 'Relationships and processes' }, ids: [
     'chart.tree', 'chart.graph', 'chart.sankey', 'chart.lines', 'process.flow-chart', 'process.event-timeline',
-    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph', 'process.data-lineage',
+    'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph',
   ] },
   filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle', 'ui.number-range', 'ui.filter-status'] },
   content: { name: { zh: '文字与标注', en: 'Text and annotations' }, ids: ['ui.text-block', 'ui.image-block', 'ui.annotation'] },
@@ -117,7 +118,7 @@ const chartVariants: ChartVariant[] = [
   { id: 'chart.line', variant: 'gradient', name: { zh: '渐变面积图', en: 'Gradient area chart' },
     values: { lineShape: 'gradient' }, purposes: ['trend'], aliases: ['渐变折线图'] },
   { id: 'chart.pie', variant: 'pie', name: { zh: '普通饼图', en: 'Standard pie chart' },
-    values: { mode: 'pie' }, purposes: ['share'] },
+    values: { mode: 'pie' }, purposes: ['share'], aliases: ['饼图', 'pie chart'] },
   { id: 'chart.pie', variant: 'donut', name: { zh: '环形图', en: 'Donut chart' },
     values: { mode: 'donut' }, purposes: ['share'], featured: true, aliases: ['甜甜圈图', 'doughnut chart'] },
   { id: 'chart.pie', variant: 'half-donut', name: { zh: '半环形图', en: 'Half donut chart' },
@@ -157,6 +158,15 @@ const chartVariants: ChartVariant[] = [
 ]
 
 const baseCharts = baseCategories.find(group => group.id === 'charts')?.components ?? []
+export const echartsLibraryName = { zh: '组件库（EChart）', en: 'Component library (EChart)' }
+const echartsComponents: GalleryComponentGroup = {
+  id: 'echarts',
+  name: categories.charts.name,
+  components: baseCharts.filter(entry => entry.id === 'chart.line').map(entry => ({
+    ...entry, variant: 'echarts', aliases: ['ECharts'], values: { rangeZoom: true, mode: 'multi' },
+  })),
+}
+
 const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured' | 'standalone'>>(variant => {
   const entry = baseCharts.find(chart => chart.id === variant.id)
   return entry ? [{ ...entry, ...variant }] : []
@@ -189,6 +199,11 @@ function searchEntries(entries: readonly GalleryComponentEntry[], query: string)
   return entries.filter(entry => matches(names(entry)) || (!entry.variant && matches([
     ...names(entry), entry.id, ...entry.definition.keywords, entry.definition.description.zh, entry.definition.description.en,
   ])))
+}
+
+export function filterEChartsGalleryComponents(query: string): GalleryComponentGroup[] {
+  const components = searchEntries(echartsComponents.components, normalize(query))
+  return components.length > 0 ? [{ ...echartsComponents, components }] : []
 }
 
 /** Lists gallery components for one category or searches the entire gallery when category is omitted. */
@@ -227,3 +242,33 @@ export function galleryVariantPreview(definition: ComponentDefinition<unknown>, 
     ? { ...config, comboPreviewSeries: defaultComboPreviewSeries } : config
   return { previewConfig, includeSampleGroup: sampleGrouping !== false }
 }
+
+/** Keep the tool's draft choices aligned with the presets the gallery can open. */
+export function draftComponentVariants(componentId: string): DraftComponentVariant[] {
+  const presets = variants.flatMap(entry => {
+    const { variant, values, definition, name, aliases } = entry
+    if (entry.id !== componentId || !variant || !values) return []
+    const { previewConfig } = galleryVariantPreview(definition, values)
+    const { comboPreviewSeries: _previewSeries, ...props } = previewConfig
+    return [{ id: variant, name, props, aliases, guidance: getDraftComponentGuidance(componentId, props) }]
+  })
+  const schema = registry.get(componentId)?.propsSchema
+  if (schema?.type !== 'object') return presets
+  const dimension = commonDraftVariants.get(componentId)
+  const field = dimension && schema.properties[dimension]
+  if (!dimension || !field || field.type !== 'enum') return presets
+  return [...presets, ...field.options.map(({ value, label }) => {
+    const props = { [dimension]: value }
+    return { id: String(value), name: label, props, guidance: getDraftComponentGuidance(componentId, props) }
+  })]
+}
+
+const commonDraftVariants = new Map([
+  ['chart.line', 'mode'],
+  ['chart.heatmap', 'mode'],
+  ['chart.gauge', 'mode'],
+  ['chart.radar', 'mode'],
+  ['chart.graph', 'mode'],
+  ['chart.tree', 'orientation'],
+  ['chart.boxplot', 'orientation'],
+])

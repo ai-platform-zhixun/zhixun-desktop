@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactElement } from 'react'
-import { canvasBounds, DEFAULT_VIEW, fitCanvas, zoomAround } from '../../shared/canvasGeometry'
-import type { BlockPosition, BlockRect, CanvasPoint, CanvasSize, CanvasView } from '../../shared/canvasGeometry'
+import { canvasBounds, constrainComponentSize, DEFAULT_VIEW, fitCanvas, zoomAround } from '../../shared/canvasGeometry'
+import type { BlockPosition, BlockRect, CanvasPoint, CanvasSize, CanvasView, ComponentSizeLimits } from '../../shared/canvasGeometry'
 import type { Lang } from '../i18n'
 import { useElementSize } from './useElementSize'
 
@@ -23,6 +23,7 @@ interface InfiniteProps {
   onSelect?: (id: string) => void
   selectedIds?: readonly string[]
   onSelectMany?: (ids: readonly string[]) => void
+  sizeLimits: (id: string) => ComponentSizeLimits
   render: (id: string, handle?: CanvasHandle) => ReactElement | undefined
 }
 
@@ -37,9 +38,11 @@ const RESIZE_EDGES: Record<string, CanvasPoint> = {
   nw: { x: -1, y: -1 }, ne: { x: 1, y: -1 }, sw: { x: -1, y: 1 }, se: { x: 1, y: 1 },
 }
 
-function resizeRect(block: BlockRect, edge: CanvasPoint, x: number, y: number): BlockPosition {
-  const width = Math.max(Math.min(84, block.width), Math.min(4000, Math.round(block.width + x * edge.x)))
-  const height = Math.max(Math.min(70, block.height), Math.min(4000, Math.round(block.height + y * edge.y)))
+function resizeRect(block: BlockRect, edge: CanvasPoint, x: number, y: number, limits: ComponentSizeLimits): BlockPosition {
+  const { width = block.width, height = block.height } = constrainComponentSize(limits, {
+    ...(edge.x ? { width: block.width + x * edge.x } : {}),
+    ...(edge.y ? { height: block.height + y * edge.y } : {}),
+  }, block)
   return { id: block.id, width, height,
     x: edge.x < 0 ? block.x + block.width - width : block.x,
     y: edge.y < 0 ? block.y + block.height - height : block.y }
@@ -59,7 +62,7 @@ function home(rects: BlockRect[], size: CanvasSize): CanvasView {
   return { x: 24 - bounds.x * scale, y: 24 - bounds.y * scale, scale }
 }
 
-export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = [], onSelectMany, render }: InfiniteProps): ReactElement {
+export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = [], onSelectMany, render, sizeLimits }: InfiniteProps): ReactElement {
   const copy = COPY[lang]
   const [frame, size] = useElementSize()
   const [view, setView] = useState(DEFAULT_VIEW)
@@ -131,6 +134,8 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
 
   const commit = (position: BlockPosition) => {
     const anchor = rects.find(block => block.id === position.id)
+    if (anchor && position.x === anchor.x && position.y === anchor.y &&
+      (position.width ?? anchor.width) === anchor.width && (position.height ?? anchor.height) === anchor.height) return
     const movingGroup = anchor && position.width === undefined && selectedIds.includes(position.id)
     onCommit?.(rects.map(({ id, x, y }) => id === position.id ? position
       : movingGroup && selectedIds.includes(id) ? { id, x: x + position.x - anchor.x, y: y + position.y - anchor.y } : { id, x, y }))
@@ -186,7 +191,7 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
       if (x || y) touched.current = true
       setView({ ...active.view, x: active.view.x + x, y: active.view.y + y })
     } else if (active.position !== undefined || Math.hypot(x, y) >= 4) {
-      const position = active.kind === 'resize' ? resizeRect(active.block, active.edge, x / active.scale, y / active.scale)
+      const position = active.kind === 'resize' ? resizeRect(active.block, active.edge, x / active.scale, y / active.scale, sizeLimits(active.block.id))
         : { id: active.block.id, x: Math.round(active.block.x + x / active.scale), y: Math.round(active.block.y + y / active.scale) }
       active.position = position
       setMove(position)
@@ -251,6 +256,7 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${18 * view.scale}px ${18 * view.scale}px` }} />
       <div className="zx-infinite-scene" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}>
         {rects.map(rect => {
+          const limits = sizeLimits(rect.id)
           const anchor = move && rects.find(item => item.id === move.id)
           const position = move?.id === rect.id ? move : move && anchor && move.width === undefined && selectedIds.includes(move.id) && selectedIds.includes(rect.id)
             ? { ...rect, x: rect.x + move.x - anchor.x, y: rect.y + move.y - anchor.y } : rect
@@ -260,6 +266,7 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
               {render(rect.id, onCommit ? handle(rect) : undefined)}
               {onCommit && Object.entries(RESIZE_EDGES).map(([edge, direction]) => <button key={edge} type="button"
                 data-canvas-resize={edge} className="zx-infinite-resize" aria-label={copy.resize} tabIndex={edge === 'se' ? 0 : -1}
+                title={`${copy.resize} · ${limits.minWidth}–${limits.maxWidth} × ${limits.minHeight}–${limits.maxHeight} px`}
                 onPointerDown={event => {
                   if (event.button === 0) capture(event, { kind: 'resize', id: event.pointerId,
                     start: { x: event.clientX, y: event.clientY }, block: rect, scale: view.scale, edge: direction })
@@ -267,7 +274,7 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
                   const shift = XY_KEYS[event.key]
                   if (!shift) return
                   event.preventDefault()
-                  commit(resizeRect(rect, direction, shift.x * 12, shift.y * 12))
+                  commit(resizeRect(rect, direction, shift.x * 12, shift.y * 12, limits))
                   onSelect?.(rect.id)
                 }} />)}
             </div>

@@ -1,0 +1,647 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+
+const require = createRequire(import.meta.url)
+const root = resolve(import.meta.dirname, '..')
+const store = resolve(root, '../../node_modules/.pnpm')
+const esbuild = require(join(store, 'esbuild@0.28.2/node_modules/esbuild/lib/main.js'))
+const reactPath = join(store, 'react@18.3.1/node_modules/react')
+const { createElement } = require(reactPath)
+const { renderToStaticMarkup } = require(join(store, 'react-dom@18.3.1_react@18.3.1/node_modules/react-dom/server'))
+const work = await mkdtemp(join(tmpdir(), 'zx-draft-composition-'))
+
+let source
+try {
+  const bundle = join(work, 'draft.mjs')
+  await esbuild.build({
+    stdin: { contents: `
+      export * from './src/shared/draftComponentGuidance.ts'
+      export * from './src/shared/draftPlans.ts'
+      export * from './src/shared/workbenchScope.ts'
+      export { validateDraftExample } from './src/shared/draftExamples.ts'
+      export { schemaMerge } from './src/shared/schema.ts'
+      export * from './src/host/draft-layout.ts'
+      export { evaluateDraftTurn, draftFallbackInput } from './src/host/gallery-draft-intent.ts'
+      export { SessionArtifactStore } from './src/host/session-artifacts.ts'
+      export { executeVisualWorkbench } from './src/host/session-workbench.ts'
+      export { storageRootOf } from './src/host/storage.ts'
+      export { draftPreviewDocument } from './src/client/app/draftPreview.ts'
+      export { positionDraftPreview } from './src/client/app/draftPreviewLayout.ts'
+      export { registry } from './src/client/registry/index.ts'
+      export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
+    `, resolveDir: root },
+    outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
+    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
+    alias: { xlsx: join(store, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
+    plugins: [{ name: 'shared-react', setup(build) {
+      build.onResolve({ filter: /^react(?:\/jsx-runtime)?$/ }, args => ({
+        path: pathToFileURL(join(reactPath, args.path === 'react' ? 'index.js' : 'jsx-runtime.js')).href, external: true,
+      }))
+    } }],
+  })
+  source = await import(pathToFileURL(bundle).href)
+} finally {
+  await rm(work, { recursive: true, force: true })
+}
+
+const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
+  layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
+  draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('relation drafts render a business chain even when the planner picks the wrong component', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-relations-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const catalog = registry.all()
+  const owner = { sessionId: 'relations', attachments: [], galleryDraft: true, signal: t.signal }
+  const cases = [
+    ['做一张门店开业项目的任务依赖图，先完成选址再装修，最后验收', 'process.dependency-graph', '装修'],
+    ['用流程图画出提交申请、主管审批和财务报销的先后顺序', 'process.flow-chart', '主管审批'],
+    ['用一张业务流程图说明供应商入驻。环节叫「资料提交」「合规复核」「建档启用」；提交后复核，复核完成才建档，只保留流程图。',
+      'process.flow-chart', '合规复核'],
+    ['给运营中心画一张组织架构图，包含客服组和渠道组', 'process.org-tree', '客服组'],
+  ]
+  for (const [brief, id, label] of cases) {
+    assert.equal(evaluateDraftTurn([], brief, false).local, true)
+    const result = await executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.gantt' }] },
+      { ...owner, draftRequirements: brief }, undefined, catalog)
+    const block = result.doc.pages[0].blocks[0]
+    assert.equal(block.componentId, id)
+    assert.ok(block.draftExample.rows.some(row => Object.values(row).includes(label)), brief)
+    const component = registry.get(id)
+    const markup = renderToStaticMarkup(createElement(component.render, {
+      data: component.prepare(block.draftExample, {}), config: {}, style: {}, width: 650, height: 330,
+      emit: () => {}, filter: () => {}, clearFilter: () => {},
+    }))
+    assert.match(markup, new RegExp(label, 'u'))
+    assert.match(markup, id === 'process.org-tree' ? /<path\b/ : /marker-end=/u)
+  }
+  await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.flow-chart' }] },
+    { ...owner, draftRequirements: '请用业务流程图展示合作伙伴审批路径' }, undefined, catalog), { code: 'invalid-draft-relation' })
+  assert.equal(artifacts.list(owner.sessionId).length, cases.length)
+})
+
+test('flat relationship rows become renderable edges and dangling links are rejected', () => {
+  const id = 'process.flow-chart'
+  const fields = registry.get(id).fields
+  const mapping = { node: '任务', relation: '下一站', label: '名称' }
+  const rows = [{ 任务: 'a', 下一站: 'b', 名称: '填写申请' }, { 任务: 'b', 下一站: '', 名称: '财务审批' }]
+  const example = validateDraftExample({ rows, mapping }, fields, id)
+  assert.equal(example.rows.filter(row => row.type === 'link').length, 1)
+  assert.equal(example.rows.filter(row => row.type === 'node').length, 2)
+  assert.equal(validateDraftExample({ rows: [rows[0], { ...rows[1], 任务: 'missing' }], mapping }, fields, id), undefined)
+})
+
+test('explicit text boxes preserve the quoted text and the existing draft cards', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-note-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const owner = { sessionId: 'text', attachments: [], galleryDraft: true, signal: t.signal }
+  const catalog = registry.all()
+  const create = '生成一个草稿，只放一个文字框，写「试行期间每周五集中复盘。」'
+  const intent = evaluateDraftTurn([], create, false)
+  assert.equal(intent.local, true)
+  const first = await executeVisualWorkbench(artifacts, draftFallbackInput(intent, false), { ...owner, draftRequirements: create }, undefined, catalog)
+  assert.deepEqual(first.doc.pages[0].blocks.map(block => [block.componentId, block.props.text]), [['ui.text-block', '试行期间每周五集中复盘。']])
+  const append = '保留当前流程图，再加一个文字框，标题叫处理口径，写「审批结束后，由财务在两个工作日内处理。」'
+  assert.equal(evaluateDraftTurn([], append, true).local, true)
+  const second = await executeVisualWorkbench(artifacts, { kind: 'draft', artifactId: first.receipt.artifactId,
+    revisionId: first.receipt.revisionId }, { ...owner, draftRequirements: append }, undefined, catalog)
+  assert.equal(second.receipt.artifactId, first.receipt.artifactId)
+  assert.notEqual(second.receipt.revisionId, first.receipt.revisionId)
+  assert.deepEqual(second.doc.pages[0].blocks[0], first.doc.pages[0].blocks[0])
+  assert.equal(second.doc.pages[0].blocks[1].title, '处理口径')
+  assert.equal(second.doc.pages[0].blocks[1].props.text, '审批结束后，由财务在两个工作日内处理。')
+})
+
+test('preview reflow snaps compact cards to the actual previous edge on wide and narrow panes', () => {
+  const metric = id => ({ id, componentId: 'ui.metric-card', title: id, props: {}, style: {}, x: 0, y: 0, w: 4, h: 4,
+    binding: { sourceId: 'pending', mapping: {}, transforms: [] } })
+  const page = { id: 'draft', name: 'Draft', layout: 'grid', filters: [], blocks: ['a', 'b', 'c'].map(metric) }
+  for (const width of [920, 1240, 2406]) {
+    const [first, second, third] = positionDraftPreview(page, width, 2, new Map()).blocks
+    assert.equal(second.y, first.y)
+    assert.equal(second.x, first.x + first.width + 8)
+    assert.equal(third.x, 0)
+    assert.equal(third.y, first.y + Math.max(first.height, second.height) + 8)
+  }
+})
+
+test('technical diagrams stay outside the workbench while business structures and reports remain available', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-business-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'scope', attachments: [], galleryDraft: true, signal: t.signal }
+  for (const prompt of ['生成一个系统架构图', '画出接入层、服务层、数据层之间的调用依赖', 'Create an application architecture diagram']) {
+    const result = evaluateDraftTurn([], prompt, false)
+    assert.equal(result.developmentDiagram, true, prompt)
+    assert.equal(result.draft, false)
+    await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'chart.graph' }] },
+      { ...owner, draftRequirements: prompt }, undefined, registry.all()), { code: 'outside-scope' })
+  }
+  await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.data-lineage' }] },
+    owner, undefined, registry.all()), { code: 'outside-scope' })
+  assert.deepEqual(artifacts.list(owner.sessionId), [])
+  for (const prompt of ['制作企业组织架构图', '做一个开发项目排期甘特图', '做系统架构评审通过率统计',
+    '不要生成系统架构图，做差旅费用看板']) {
+    assert.equal(evaluateDraftTurn([], prompt, false).developmentDiagram, undefined, prompt)
+  }
+  const followUp = evaluateDraftTurn([
+    { role: 'user', text: '展示各部门的业务数据' },
+    { role: 'user', text: '生成一个系统架构图' },
+    { role: 'assistant', text: '系统架构图请使用独立的技术制图工具。' },
+  ], '做差旅费用看板', false)
+  assert.equal(followUp.draft, true)
+  assert.doesNotMatch(followUp.constraints, /系统架构图/u)
+  await executeVisualWorkbench(artifacts, { kind: 'draft', title: '差旅费用统计', charts: [{ componentId: 'chart.bar' }] },
+    { ...owner, draftRequirements: followUp.constraints }, undefined, registry.all())
+  assert.equal(inferDraftPlanId('展示组织架构'), 'hierarchy')
+})
+
+test('the registered component and gallery variant sets have readable selection guidance', () => {
+  for (const component of registry.all()) {
+    assert.ok(hasDraftComponentGuidance(component.id), component.id)
+    assert.ok(component.description.zh.trim() && component.description.en.trim(), component.id)
+    const guide = getDraftComponentGuidance(component.id)
+    for (const guidance of [guide, ...draftComponentVariants(component.id).map(variant => variant.guidance)]) {
+      for (const text of [guidance.question, guidance.conditions, guidance.example, guidance.limits]) {
+        assert.ok(text.zh.trim() && text.en.trim(), component.id)
+      }
+      assert.ok(guidance.purposes.length > 0 && guidance.roles.length > 0, component.id)
+    }
+    for (const id of guide.alternatives) {
+      assert.ok(registry.get(id), `${component.id}: ${id}`)
+      assert.notEqual(component.id, id)
+    }
+    assert.ok(guide.roles.length > 0 && guide.geometry.minColumns <= 12, component.id)
+    for (const { geometry } of [guide, ...draftComponentVariants(component.id).map(variant => variant.guidance)]) {
+      assert.ok(geometry.minColumns <= geometry.preferredColumns && geometry.preferredColumns <= geometry.maxColumns, component.id)
+      assert.ok(geometry.minRows <= geometry.preferredRows && geometry.preferredRows <= geometry.maxRows, component.id)
+    }
+  }
+  for (const entry of filterGalleryComponents('charts', 'purpose', '图').flatMap(group => group.components)) {
+    const guide = getDraftComponentGuidance(entry.id, entry.values)
+    assert.ok(guide.example.zh && guide.limits.en, entry.variant ?? entry.id)
+  }
+  assert.deepEqual(draftComponentVariants('chart.line').find(entry => entry.id === 'gradient').props, { area: true, areaFill: 'gradient' })
+  assert.ok(draftComponentVariants('chart.heatmap').find(entry => entry.id === 'calendar').guidance.geometry.minColumns >
+    draftComponentVariants('chart.heatmap').find(entry => entry.id === 'matrix').guidance.geometry.minColumns)
+  const horizontal = getDraftComponentGuidance('chart.bar', { orientation: 'horizontal' })
+  const vertical = getDraftComponentGuidance('chart.bar', { orientation: 'vertical' })
+  assert.ok(horizontal.geometry.labelColumns > vertical.geometry.labelColumns)
+  assert.notEqual(horizontal.example.zh, vertical.example.zh)
+  assert.ok(getDraftComponentGuidance('chart.bar', { mode: 'grouped' }).geometry.legendRows > 0)
+  assert.ok(getDraftComponentGuidance('chart.pie', { mode: 'nested-donut' }).geometry.minColumns > 5)
+})
+
+test('space and purpose filter the registered candidate set', () => {
+  const definitions = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  assert.equal(rankDraftComponentChoices({ purpose: 'correlation', role: 'main' }, definitions)[0].componentId, 'chart.scatter')
+  assert.equal(rankDraftComponentChoices({ query: '横向柱状图' }, definitions)[0].props.orientation, 'horizontal')
+  assert.ok(rankDraftComponentChoices({ purpose: 'details', availableColumns: 5 }, definitions)
+    .every(choice => choice.guidance.geometry.minColumns <= 5))
+  assert.ok(!rankDraftComponentChoices({ purpose: 'details', availableColumns: 5 }, definitions)
+    .some(choice => choice.componentId === 'ui.pivot-table'))
+})
+
+test('catalog selection finds supported travel maps and supplies field guidance', () => {
+  const definitions = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  const map = rankDraftComponentChoices({ query: '出差都去哪儿', role: 'main' }, definitions)[0]
+  assert.equal(map.componentId, 'chart.map')
+  assert.match(map.guidance.conditions.zh, /省份|城市/u)
+  assert.ok(map.fields.some(field => field.key === 'value' && field.required))
+  assert.ok(!rankDraftComponentChoices({ query: '全球出差目的地分布', purpose: 'regional' }, definitions)
+    .some(option => option.componentId === 'chart.map'))
+  assert.equal(rankDraftComponentChoices({ query: '各部门出差费用排名', purpose: 'comparison', role: 'main' }, definitions)[0].componentId, 'chart.bar')
+})
+
+test('travel plans cover geography and keep the requested business question first', () => {
+  const slots = DRAFT_PLANS.find(plan => plan.id === 'travel').slots
+  assert.ok(slots.some(card => card.componentId === 'chart.map'))
+  for (const goal of ['我要做出差统计，重点看出差都去哪儿', '做出差统计，按省份展示', '做出差统计，展示出差路线']) {
+    assert.equal(focusTravelDraftSlots(slots, goal, false)[0].componentId, 'chart.map', goal)
+  }
+  const ranking = focusTravelDraftSlots(slots, '做出差统计，按城市比较费用排名', false)
+  assert.equal(ranking[0].componentId, 'chart.bar')
+  assert.match(ranking[0].title.zh, /目的地/u)
+  assert.ok(!focusTravelDraftSlots(slots, '做出差统计，只看各部门费用', false)
+    .some(card => card.componentId === 'chart.map'))
+})
+
+test('open composition uses the model while a named shortcut can be resolved locally', () => {
+  for (const [prompt, plan] of [['我要做一个出差统计概览', 'travel'], ['我想制作一个员工出勤情况的图', 'attendance']]) {
+    const intent = evaluateDraftTurn([], prompt, false)
+    assert.equal(intent.local, false)
+    assert.equal(intent.semantic, true)
+    assert.equal(intent.selectionPlan, plan)
+  }
+  assert.equal(evaluateDraftTurn([], '请使用「出差统计」方案（travel），直接生成一页数图草稿。', false).local, true)
+})
+
+test('optional model presentation settings preserve a valid business chart and example', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-suggested-settings-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'parcels', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '比较渠道的平均包裹处理时长。只看这一张，先做个草稿。', draftSubject: '包裹处理', signal: t.signal }
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '渠道包裹处理时长',
+    charts: [{ componentId: 'ui.table', title: '处理时长明细', role: 'detail' },
+      { componentId: 'chart.bar', title: '各渠道平均处理时长', role: 'main', variant: 'horizontal-single', props: { orientation: 'horizontal', unit: '分钟' },
+        example: { dataset: 'parcel-minutes', mapping: { category: '渠道', value: '平均处理时长（分钟）' } } }],
+    draftExamples: [{ id: 'parcel-minutes', rows: [
+      { 渠道: '直营网点', '平均处理时长（分钟）': 12 }, { 渠道: '服务站', '平均处理时长（分钟）': 17 },
+    ] }],
+  }, owner, undefined, registry.all())
+  assert.equal(doc.pages[0].blocks.length, 1)
+  const [main] = doc.pages[0].blocks
+  assert.equal(main.props.orientation, 'horizontal')
+  assert.equal(main.props.unit, undefined)
+  assert.equal(main.draftExample.mapping.value, '平均处理时长（分钟）')
+  assert.equal(main.draftExample.rows.length, 2)
+})
+
+test('drafts compute a grouped ratio from the same illustrative rows as the detail table', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-shared-examples-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'kilns', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '比较各炉的每公斤燃料消耗，下方放工单记录', draftSubject: '窑炉燃料消耗',
+    confirmedDraftFocus: '每公斤燃料消耗', signal: t.signal }
+  const rows = [
+    { 炉号: '甲炉', 燃料升数: 12, 产品公斤: 3 },
+    { 炉号: '甲炉', 燃料升数: 12, 产品公斤: 9 },
+    { 炉号: '乙炉', 燃料升数: 9, 产品公斤: 3 },
+  ]
+  const example = { dataset: 'kilns', mapping: { category: '炉号', value: '单位耗油（升/公斤）' }, aggregate: {
+    groupBy: '炉号', value: '燃料升数', denominator: '产品公斤', output: '单位耗油（升/公斤）', method: 'ratio', order: 'desc',
+  } }
+  const input = { kind: 'draft', title: '窑炉燃料消耗', purpose: '比较各炉单位耗油',
+    assumptions: ['按单位耗油降序'], draftExamples: [{ id: 'kilns', rows }],
+    charts: [{ componentId: 'chart.bar', role: 'main', title: '各炉单位耗油', example },
+      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } }] }
+  await assert.rejects(executeVisualWorkbench(artifacts, { ...input,
+    draftExamples: [{ id: 'kilns', rows: rows.map(row => ({ ...row, 产品公斤: 0 })) }] }, owner, undefined, registry.all()), /无法从示意明细计算/u)
+  const { receipt, doc } = await executeVisualWorkbench(artifacts, input, owner, undefined, registry.all())
+  const [page] = artifacts.get('kilns', receipt.artifactId, receipt.revisionId).doc.pages
+  assert.deepEqual(page.draftContext, { goal: '比较各炉单位耗油', confirmedFocus: '每公斤燃料消耗', assumptions: ['按单位耗油降序'] })
+  assert.deepEqual(page.blocks[0].draftExample.rows, [
+    { 炉号: '乙炉', '单位耗油（升/公斤）': 3 }, { 炉号: '甲炉', '单位耗油（升/公斤）': 2 },
+  ])
+  assert.deepEqual(page.blocks[1].draftExample.rows, rows)
+  assert.ok(doc.dataSources.every(source => source.rows.length === 0))
+  const revised = await executeVisualWorkbench(artifacts, {
+    kind: 'draft', artifactId: receipt.artifactId, revisionId: receipt.revisionId, themeMode: 'light',
+  }, { ...owner, confirmedDraftFocus: undefined, draftRequirements: '改成浅色' }, undefined, registry.all())
+  assert.equal(revised.receipt.artifactId, receipt.artifactId)
+  assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
+  assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
+})
+
+test('a user-owned clarification presents their quoted options before generation', () => {
+  const request = '做一页场地周转数图。请先让我在「按预约人数」和「按使用时长」之间点选主图口径，选完再生成。'
+  const intent = evaluateDraftTurn([], request, false)
+  assert.equal(intent.draft, true)
+  assert.equal(intent.force, false)
+  assert.equal(intent.needsUserChoice, true)
+  assert.equal(intent.questionKind, 'user-options')
+  assert.deepEqual(intent.questionOptions, ['按预约人数', '按使用时长'])
+  const resolved = evaluateDraftTurn([], `请直接生成数图样式草稿。\n${request}\n重点展示按使用时长。`, false)
+  assert.equal(resolved.force, true)
+  assert.equal(resolved.needsUserChoice, undefined)
+})
+
+test('a model-supplied draft uses its supported choices even when the local template differs', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-model-component-selection-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '差旅费报表',
+    charts: [{ componentId: 'chart.bar', title: '各城市差旅费用排名', role: 'main' },
+      { componentId: 'ui.table', title: '按目的地核对差旅费用', role: 'detail' }],
+  }, { sessionId: 'model-travel', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '做一个出差统计，重点看各城市出差费用排名', signal: t.signal }, undefined, registry.all())
+  assert.deepEqual(doc.pages[0].blocks.map(card => card.componentId), ['chart.bar', 'ui.table'])
+})
+
+test('travel drafts save real map marks and consistent examples without a separate save step', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-geographic-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const component = registry.get('chart.map')
+  for (const [prompt, mark] of [
+    ['我要做一个出差统计', /data-map="city"/u],
+    ['做一个出差统计，按省份展示出差次数', /data-level="[1-9]"/u],
+    ['做一个出差统计，展示出差路线', /data-map="route"/u],
+  ]) {
+    const owner = { sessionId: prompt, attachments: [], galleryDraft: true, draftRequirements: prompt, signal: t.signal }
+    const { receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft' }, owner, undefined, registry.all())
+    const { doc } = artifacts.get(owner.sessionId, receipt.artifactId)
+    const map = doc.pages[0].blocks.find(block => block.componentId === 'chart.map')
+    const { rows, mapping } = map.draftExample
+    const config = schemaMerge(component.propsSchema, map.props)
+    const data = component.prepare({ rows, fields: Object.keys(rows[0]), mapping }, config)
+    const markup = renderToStaticMarkup(createElement(component.render, {
+      data, config, style: schemaMerge(component.styleSchema, map.style), width: 768, height: 380,
+      emit() {}, clearFilter() {}, filter: {}, lang: 'zh',
+    }))
+    assert.match(markup, mark, prompt)
+    const table = doc.pages[0].blocks.find(block => block.componentId === 'ui.table')
+    const sum = (items, field) => items.reduce((total, row) => total + row[field], 0)
+    assert.equal(sum(rows, mapping.value), sum(table.draftExample.rows, mapping.value), prompt)
+    const tableColumns = [table.draftExample.mapping.label, ...table.draftExample.mapping.detail.split(',')]
+    assert.deepEqual(Object.keys(table.draftExample.rows[0]), tableColumns)
+    assert.ok(tableColumns.length <= 7)
+    assert.ok(doc.dataSources.every(source => source.rows.length === 0), prompt)
+  }
+})
+
+test('the live registry drives conversation replacements, saved scope, and draft previews', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-switches-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 5 })
+  t.after(async () => {
+    await rm(directory, { recursive: true, force: true })
+  })
+  const catalog = registry.all().filter(component => allowsWorkbenchComponent(component.id))
+    .map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  const owner = { sessionId: 'draft-switches', attachments: [], galleryDraft: true, signal: t.signal }
+  const run = (input, constraints) => executeVisualWorkbench(artifacts, { kind: 'draft', ...input },
+    { ...owner, draftRequirements: constraints }, undefined, catalog)
+  const { doc } = await run({ title: '员工离职分析', charts: [
+    { componentId: 'chart.bar', title: '各部门离职率对比' }, { componentId: 'chart.line', title: '月度离职趋势' },
+  ] })
+  const first = doc.pages[0]
+  const page = { ...first, id: 'second', blocks: first.blocks.map(block => ({ ...block, id: `second-${block.id}` })) }
+  const [target, sibling] = page.blocks
+  const draft = { ...doc, pages: [first, page] }
+  const variantNames = variant => [variant.name.zh, variant.name.en, ...(variant.aliases ?? [])]
+  const variantsByName = new Map()
+  for (const component of catalog) {
+    for (const variant of component.draftVariants) {
+      for (const name of new Set(variantNames(variant).map(label => label.normalize('NFKC').toLowerCase().trim()))) {
+        variantsByName.set(name, (variantsByName.get(name) ?? 0) + 1)
+      }
+    }
+  }
+  let checks = 0
+  let renders = 0
+  const failures = []
+  for (const component of catalog) {
+    const labels = [{ name: component.id }]
+    if (!component.id.startsWith('dsh-context.')) labels.push({ name: component.name.zh }, { name: component.name.en, verb: '改成' })
+    for (const variant of component.draftVariants) {
+      labels.push({ name: `${component.name.zh}（${variant.name.zh}）`, variant, validateRender: true })
+      const seen = new Set()
+      for (const name of variantNames(variant)) {
+        const key = name.normalize('NFKC').toLowerCase().trim()
+        if (variantsByName.get(key) === 1 && !seen.has(key)) labels.push({ name, variant })
+        seen.add(key)
+      }
+    }
+    for (const { name, variant, validateRender, verb = '换成' } of labels) {
+      try {
+        const request = `把「${target.title}」${verb}${name}`
+        const intent = evaluateDraftTurn([], request, true)
+        assert.ok(intent.local && intent.force && !intent.newArtifact && !intent.question, 'Expected a local edit without another question')
+        const base = await artifacts.create(owner.sessionId, draft)
+        const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
+        const saved = await run(input, intent.latestRequirement)
+        const [changed, unchanged] = saved.doc.pages[1].blocks
+        assert.equal(saved.receipt.artifactId, input.artifactId)
+        assert.notEqual(saved.receipt.revisionId, input.revisionId)
+        assert.equal(changed.componentId, component.id)
+        assert.equal(changed.id, target.id)
+        assert.equal(changed.title, target.title)
+        assert.equal(changed.binding.sourceId, target.binding.sourceId)
+        assert.equal(changed.binding.pending, true)
+        assert.deepEqual(unchanged, sibling)
+        assert.deepEqual(saved.doc.pages[0], first)
+        assert.deepEqual(saved.doc.dataSources, draft.dataSources)
+        for (const [key, value] of Object.entries(variant?.props ?? {})) assert.deepEqual(changed.props[key], value, key)
+        const preview = draftPreviewDocument(saved.doc, 1, 'zh')
+        assert.equal(preview.substituted, false)
+        const prepared = preview.doc.pages[1].blocks[0]
+        assert.equal(prepared.componentId, component.id)
+        const rows = preview.doc.dataSources.find(entry => entry.id === prepared.binding.sourceId)?.rows ?? []
+        if (!component.dataOptional) assert.ok(rows.length, 'Expected a nonempty, local example for a component that requires data')
+        assert.deepEqual(artifacts.get(owner.sessionId, input.artifactId).doc, saved.doc)
+        assert.deepEqual(artifacts.get(owner.sessionId, input.artifactId, input.revisionId).doc, base.doc)
+        checks++
+        if (name === component.id || validateRender) {
+          if (component.kind === 'chart') {
+            const config = schemaMerge(component.propsSchema, prepared.props)
+            const fields = [...new Set(rows.flatMap(Object.keys))]
+            const data = component.prepare({ rows, fields, mapping: prepared.binding.mapping }, config)
+            const markup = renderToStaticMarkup(createElement(component.render, {
+              data, config, style: schemaMerge(component.styleSchema, prepared.style), width: 768, height: 380,
+              emit() {}, clearFilter() {}, filter: {}, lang: 'zh',
+            }))
+            assert.ok(/<(?:svg|canvas)\b|<(?:div|span)[^>]+(?:title|aria-label)=/u.test(markup), 'Expected rendered chart content')
+            assert.ok(!/\b(?:NaN|Infinity)\b|暂无数据/u.test(markup), 'Preview contains invalid values or the empty-data message')
+            renders++
+          }
+          const changedVersion = { ...input, revisionId: saved.receipt.revisionId }
+          const restored = await run(changedVersion, `把「${target.title}」换成柱状图`)
+          assert.equal(restored.receipt.artifactId, input.artifactId)
+          assert.notEqual(restored.receipt.revisionId, saved.receipt.revisionId)
+          assert.equal(restored.doc.pages[1].blocks[0].id, target.id)
+          assert.equal(restored.doc.pages[1].blocks[0].componentId, 'chart.bar')
+          assert.deepEqual(restored.doc.pages[0], first)
+          assert.deepEqual(restored.doc.pages[1].blocks[1], sibling)
+          assert.deepEqual(restored.doc.dataSources, draft.dataSources)
+          checks++
+        }
+      } catch (error) {
+        failures.push(`${component.id} · ${verb}${name}: ${error.message}`)
+      }
+    }
+  }
+  const base = await artifacts.create(owner.sessionId, draft)
+  const input = { artifactId: base.receipt.artifactId, revisionId: base.receipt.revisionId, pageId: page.id }
+  const chartDirections = new Set(['横向', '纵向'])
+  const ambiguousNames = [...variantsByName].filter(([name, count]) => count > 1 && !chartDirections.has(name)).map(([name]) => name)
+  for (const label of [...ambiguousNames, '无此组件']) {
+    await assert.rejects(run(input, `把「${target.title}」换成${label}`), { code: 'unknown-component' })
+    assert.equal(artifacts.get(owner.sessionId, input.artifactId).receipt.revisionId, input.revisionId)
+  }
+  const oriented = await run(input, `把「${target.title}」换成横向`)
+  assert.deepEqual(oriented.doc.pages[1].blocks[0], { ...target, props: { ...target.props, orientation: 'horizontal' } })
+  const single = await run({ charts: [{ componentId: 'chart.bar' }] })
+  const intent = evaluateDraftTurn([], '改成Heatmap', true)
+  assert.ok(intent.local && intent.force)
+  const changed = await run(single.receipt, intent.latestRequirement)
+  assert.equal(changed.doc.pages[0].blocks[0].componentId, 'chart.heatmap')
+  assert.deepEqual(failures, [])
+  t.diagnostic(`${catalog.length} components, ${catalog.flatMap(component => component.draftVariants).length} variants, ${checks} verified replacements, ${renders} chart renders`)
+})
+
+test('fallback layouts follow the leading question for the same topic', () => {
+  for (const plan of DRAFT_PLANS) {
+    assert.equal(plan.slots.filter(slot => slot.role === 'main').length, 1, plan.id)
+    for (const slot of plan.slots) assert.ok(registry.get(slot.componentId), `${plan.id}: ${slot.componentId}`)
+  }
+  const cases = [
+    ['招聘看阶段流失', 'hiring', 'chart.funnel'],
+    ['招聘漏斗也可以展示，但重点看各岗位积压排名', 'hiring-backlog', 'chart.bar'],
+    ['招聘重点看各岗位待处理明细', 'hiring-details', 'ui.table'],
+    ['招聘重点看按月变化趋势', 'hiring-trends', 'chart.line'],
+    ['分析评分的频数分布', 'distribution', 'chart.histogram'],
+    ['工资与司龄相关性', 'correlation', 'chart.scatter'],
+    ['各产品占比', 'composition', 'dsh-context.donut'],
+    ['订单处理流程', 'relationships', 'process.flow-chart'],
+    ['展示组织架构', 'hierarchy', 'process.org-tree'],
+    ['项目重点看里程碑的排期', 'project', 'process.gantt'],
+  ]
+  for (const [prompt, planId, main] of cases) {
+    assert.equal(inferDraftPlanId(prompt), planId, prompt)
+    assert.equal(DRAFT_PLANS.find(plan => plan.id === planId).slots.find(slot => slot.role === 'main').componentId, main, prompt)
+  }
+})
+
+test('dense draft cards gain room and move to another row without changing their variants', () => {
+  const bar = { id: 'bar', componentId: 'chart.bar', props: { orientation: 'horizontal', mode: 'stacked' },
+    title: '各部门工作任务进展和待解决事项详尽情况对比分析', style: {}, binding: { sourceId: 'none', mapping: {}, transforms: [] } }
+  const table = { ...bar, id: 'table', componentId: 'ui.pivot-table', props: {}, title: '核对明细' }
+  const cards = layoutDraftBlocks([bar, table], [{ columns: 1, rows: 3 }, { columns: 2, rows: 4 }], 'grid')
+  assert.deepEqual(cards[0].props, bar.props)
+  assert.ok(cards[0].h >= getDraftComponentGuidance(bar.componentId, bar.props).geometry.minRows)
+  assert.equal(cards[0].w, 12)
+  assert.equal(cards[1].w, 12)
+  assert.equal(cards[1].y, cards[0].h)
+})
+
+test('draft row fill respects the limits of compact components', () => {
+  const icon = { id: 'icon', componentId: 'ui.icon', props: {}, title: '状态' }
+  const metric = { id: 'metric', componentId: 'ui.metric-card', props: {}, title: '处理量' }
+  const table = { id: 'table', componentId: 'ui.pivot-table', props: {}, title: '核对明细' }
+  const [compact, kpi, dense] = layoutDraftBlocks([icon, metric, table], [{ columns: 12, rows: 24 }], 'grid')
+  assert.deepEqual([compact.x, compact.y, compact.w, compact.h], [0, 0, 3, 4])
+  assert.equal(kpi.y, compact.y)
+  assert.ok(kpi.w <= 6)
+  assert.equal(dense.w, 12)
+  assert.ok(dense.y >= Math.max(kpi.h, compact.h))
+  assert.equal(layoutDraftBlocks([icon], [], 'rows')[0].w, 3)
+})
+
+test('a travel brief gives selected charts business titles and one consistent example', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-travel-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const components = ['chart.parallel', 'chart.sunburst', 'chart.pie', 'ui.table', 'ui.metric-card']
+  const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '出差统计' }, {
+    sessionId: 'travel', attachments: [], galleryDraft: true, draftRequirements: '我要做一个出差统计，用这几个插件',
+    creationComponents: components.map(id => ({ id })), signal: t.signal,
+  }, undefined, registry.all())
+  const { doc } = artifacts.get('travel', saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.equal(doc.name, '出差统计')
+  assert.ok(doc.pages[0].blocks.every(block => /出差|差旅/u.test(block.title)))
+  assert.deepEqual(doc.dataSources.map(source => source.rows.length), [0])
+  const preview = draftPreviewDocument(doc, 0, 'zh')
+  const [parallel, hierarchy, pie, table, metric] = preview.doc.pages[0].blocks.map(block =>
+    preview.doc.dataSources.find(source => source.id === block.binding.sourceId).rows)
+  assert.deepEqual(doc.pages[0].blocks.map(block => block.draftExample?.rows), [parallel, hierarchy, pie, table, metric])
+  assert.ok(Object.hasOwn(parallel[0], '费用（元）'))
+  assert.ok(hierarchy.some(row => row['上级标识'] !== ''))
+  const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0)
+  assert.equal(sum(pie, '费用（元）'), sum(table, '费用（元）'))
+  assert.equal(sum(table, '费用（元）'), metric[0]['费用（元）'])
+  assert.ok(table.every(row => row['目的地'] && row['出差事由']))
+
+  const count = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '出差次数统计',
+    draftExamples: [{ id: 'bad', rows: [{ 地区: '上海', 曝光量: 8000 }] }],
+    charts: [
+      { componentId: 'chart.pie', title: '出差次数按事由分布', example: { dataset: 'bad', mapping: { category: '地区', value: '曝光量' } } },
+      { componentId: 'ui.table', title: '出差次数明细' },
+    ] }, { sessionId: 'travel-count', attachments: [], galleryDraft: true, draftRequirements: '统计出差次数，按事由分类',
+    creationComponents: ['chart.pie', 'ui.table'].map(id => ({ id })), signal: t.signal }, undefined, registry.all())
+  const frequency = draftPreviewDocument(count.doc, 0, 'zh').doc
+  const [reasonRows, tripRows] = frequency.pages[0].blocks.map(block => frequency.dataSources.find(source => source.id === block.binding.sourceId).rows)
+  assert.ok(reasonRows.every(row => row['出差事由'] && Object.hasOwn(row, '次数') && !Object.hasOwn(row, '曝光量')))
+  assert.equal(sum(reasonRows, '次数'), sum(tripRows, '次数'))
+  assert.ok(tripRows.every(row => !Object.hasOwn(row, '费用（元）')))
+})
+
+test('a model can supply one business example for multiple charts without creating business data', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-shared-draft-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'specimen', attachments: [], galleryDraft: true, draftRequirements: '把样本检测耗时画出来并提供明细', signal: t.signal }
+  const rows = [{ 样本批次: '试验批 A', 耗时分钟: 32 }, { 样本批次: '试验批 B', 耗时分钟: 48 }]
+  const saved = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
+    draftExamples: [{ id: 'lab', rows }], charts: [
+      { componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '样本批次', value: '耗时分钟' } } },
+      { componentId: 'ui.table', title: '样本耗时记录', example: { dataset: 'lab', mapping: { rows: '样本批次', detail: ['样本批次', '耗时分钟'] } } },
+    ] }, owner, undefined, registry.all())
+  const { doc, receipt } = artifacts.get(owner.sessionId, saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.equal(doc.pages[0].blocks[1].draftExample.mapping.detail, '样本批次,耗时分钟')
+  assert.ok(doc.dataSources.every(source => source.rows.length === 0))
+  const visible = draftPreviewDocument(doc, 0, 'zh').doc
+  for (const block of visible.pages[0].blocks) assert.deepEqual(visible.dataSources.find(item => item.id === block.binding.sourceId).rows, rows)
+  const changed = await executeVisualWorkbench(artifacts, { kind: 'draft', ...receipt, pageId: doc.pages[0].id },
+    { ...owner, draftRequirements: '把「各批次样本检测耗时」换成饼图' }, undefined, registry.all())
+  const preview = draftPreviewDocument(changed.doc, 0, 'zh').doc
+  const pie = preview.pages[0].blocks.find(block => block.title === '各批次样本检测耗时')
+  assert.equal(pie.componentId, 'chart.pie')
+  assert.deepEqual(preview.dataSources.find(item => item.id === pie.binding.sourceId).rows, rows)
+})
+
+test('a goal-specific draft without a valid example does not show unrelated placeholder rows', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-missing-draft-example-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '样本检测耗时',
+    draftExamples: [{ id: 'lab', rows: [{ 批次: '试验批 A', 耗时: '无效' }] }],
+    charts: [{ componentId: 'chart.bar', title: '各批次样本检测耗时', example: { dataset: 'lab', mapping: { category: '批次', value: '耗时' } } }],
+  }, { sessionId: 'missing-example', attachments: [], galleryDraft: true, draftSubject: '样本检测耗时',
+    draftRequirements: '把样本检测耗时画出来', signal: t.signal }, undefined, registry.all())
+  const presentation = draftPreviewDocument(doc, 0, 'zh')
+  assert.equal(presentation.illustrative, false)
+  assert.equal(presentation.doc.pages[0].blocks[0].binding.sourceId, 'session-source')
+  assert.ok(presentation.doc.dataSources.every(source => source.rows.length === 0))
+})
+
+test('a department rate comparison keeps its example and warning after a compatible chart change', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-attrition-draft-example-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'department-rates', attachments: [], galleryDraft: true, draftSubject: '员工离职看板',
+    draftRequirements: '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。', signal: t.signal }
+  const { doc, receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '员工离职分析',
+    charts: [{ componentId: 'chart.bar', title: '各部门离职率对比' }, { componentId: 'chart.line', title: '月度离职趋势' }],
+  }, owner, undefined, registry.all())
+  const rates = doc.pages[0].blocks[0].draftExample
+  assert.ok(rates?.rows.some(row => row.category === '研发部' && row.value === 7.2))
+  const { doc: changed } = await executeVisualWorkbench(artifacts, { kind: 'draft', ...receipt },
+    { ...owner, draftRequirements: '把「各部门离职率对比」换成饼图' }, undefined, registry.all())
+  assert.deepEqual(changed.pages[0].blocks[0].draftExample, rates)
+  assert.equal(draftPreviewDocument(changed, 0, 'zh').nonAdditiveShare, true)
+})
+
+test('recomposing the current draft saves the new scope’s example in a new revision of the same work', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-scope-change-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'staff-scope', attachments: [], galleryDraft: true, draftSubject: '人员基本信息', signal: t.signal }
+  const initial = await executeVisualWorkbench(artifacts, { kind: 'draft', planId: 'organization', themeMode: 'light' },
+    { ...owner, draftRequirements: '请按推荐直接生成一页组织人员结构草稿，浅色主题。' }, undefined, registry.all())
+  const untouched = { id: 'other-page', name: '备注', blocks: [], filters: [], layout: 'grid' }
+  const withOtherPage = await artifacts.save(owner.sessionId, initial.receipt.artifactId, initial.receipt.revisionId,
+    { ...initial.doc, pages: [...initial.doc.pages, untouched] }, t.signal)
+  const correction = '现在的是组织的人员信息，我要的是个人的基本信息'
+  const intent = evaluateDraftTurn([], correction, true)
+  const updated = await executeVisualWorkbench(artifacts,
+    { ...withOtherPage.receipt, ...draftFallbackInput(intent, true), pageId: initial.doc.pages[0].id },
+    { ...owner, draftRequirements: correction }, undefined, registry.all())
+  assert.equal(updated.receipt.artifactId, initial.receipt.artifactId)
+  assert.notEqual(updated.receipt.revisionId, withOtherPage.receipt.revisionId)
+  assert.equal(updated.doc.theme.mode, 'light')
+  assert.equal(updated.doc.name, '个人基本信息')
+  assert.deepEqual(updated.doc.pages[1], untouched)
+  const [card] = updated.doc.pages[0].blocks
+  assert.equal(card.componentId, 'widget.employee-basic')
+  assert.equal(card.draftExample.rows[0][card.draftExample.mapping.label], '示例员工')
+  assert.ok(updated.doc.dataSources.every(source => source.rows.length === 0))
+})

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LocalText } from '../../shared/schema'
+import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { comboPreviewKinds, comboPreviewMeasures, defaultComboPreviewSeries, type ComboPreviewSeries } from '../components/charts/basic/combo'
 import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
@@ -56,6 +57,7 @@ const booleanOptions: VariantGroup['options'] = [
 ]
 const booleanForms: Record<string, { label: LocalText; names: [LocalText, LocalText] }> = {
   normalize: { label: { zh: '刻度', en: 'Scale' }, names: [{ zh: '统一刻度', en: 'Shared scale' }, { zh: '归一化', en: 'Normalized' }] },
+  'chart.line:smooth': { label: { zh: '线条', en: 'Line' }, names: [{ zh: '直线连接', en: 'Straight' }, { zh: '平滑曲线', en: 'Smooth' }] },
   smooth: { label: displayForm, names: [{ zh: '折线流带', en: 'Linear bands' }, { zh: '平滑流带', en: 'Smooth bands' }] },
   showMA: { label: displayForm, names: [{ zh: '纯 K 线', en: 'Candlesticks' }, { zh: 'K 线 + 均线', en: 'Candlesticks + MA' }] },
   compact: { label: displayForm, names: [{ zh: '网格泳道', en: 'Grid swimlanes' }, { zh: '紧凑泳道', en: 'Compact swimlanes' }] },
@@ -69,8 +71,13 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
     if (field.type === 'enum' && field.options.length > 1 && variantKeys.has(key)) {
       controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options: field.options })
     }
-    if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
-      const form = booleanForms[key]
+    if (field.type === 'boolean' && field.labels !== undefined) {
+      controls.push({ key, label: field.title, initial: field.default ?? false, options: [
+        { value: false, label: field.labels.false },
+        { value: true, label: field.labels.true },
+      ] })
+    } else if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
+      const form = booleanForms[`${definition.id}:${key}`] ?? booleanForms[key]
       controls.push({ key, label: form?.label ?? field.title, initial: field.default ?? false,
         options: form ? form.names.map((label, index) => ({ value: index === 1, label })) : booleanOptions })
     }
@@ -118,6 +125,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   const groups = variantGroups(definition).filter(group =>
     !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
   const preview = galleryVariantPreview(definition, values)
+  const guidance = getDraftComponentGuidance(definition.id, values)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
   const updateCombo = (index: number, change: Partial<ComboSetting>) =>
     setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
@@ -175,6 +183,11 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
       <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
+      <dl className="vw-gallery-component-usage">
+        <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
+        <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
+        <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
+      </dl>
     </>
   )
 }

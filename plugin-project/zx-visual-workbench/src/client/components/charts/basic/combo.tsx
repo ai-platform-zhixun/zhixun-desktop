@@ -183,6 +183,7 @@ export const comboChart = defineComponent<CartesianData>({
         { value: 'area-line', label: { zh: '面积＋折线', en: 'Area and line' } },
         { value: 'bar-scatter', label: { zh: '柱形＋散点', en: 'Bars and points' } },
         { value: 'pareto', label: { zh: '帕累托图', en: 'Pareto chart' } },
+        { value: 'custom', label: { zh: '自定义组合', en: 'Custom combination' } },
       ] },
       mode: { type: 'enum', title: { zh: '纵轴', en: 'Value axes' }, default: 'dual', options: [
         { value: 'dual', label: { zh: '双纵轴', en: 'Two value axes' } },

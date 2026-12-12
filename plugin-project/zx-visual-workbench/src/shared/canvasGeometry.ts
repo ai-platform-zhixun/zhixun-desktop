@@ -1,9 +1,7 @@
-import type { Page } from './types'
+import { COMPONENT_GRID, getDraftComponentGuidance } from './draftComponentGuidance.ts'
+import type { Block, Page } from './types'
 
-const COLUMNS = 12
-const COLUMN_STEP = 90
-const ROW_STEP = 35
-const CARD_GAP = 8
+const { columns: COLUMNS, rows: MAX_ROWS, columnStep: COLUMN_STEP, rowStep: ROW_STEP, gap: CARD_GAP } = COMPONENT_GRID
 const MIN_SCALE = 0.16
 const MAX_SCALE = 3
 
@@ -13,6 +11,7 @@ export type CanvasRect = CanvasPoint & CanvasSize
 export type BlockPosition = CanvasPoint & { id: string; width?: number; height?: number }
 export type BlockRect = BlockPosition & CanvasSize
 export type CanvasView = CanvasPoint & { scale: number }
+export interface ComponentSizeLimits { minWidth: number; minHeight: number; maxWidth: number; maxHeight: number }
 
 export const DEFAULT_VIEW: CanvasView = { x: 24, y: 24, scale: 1 }
 
@@ -21,13 +20,31 @@ const span = (value: number, low: number, high: number) => Number.isFinite(value
   : low
 const coordinate = (value: number) => Number.isFinite(value) ? Math.max(-1_000_000, Math.min(value, 1_000_000)) : 0
 
+export function componentSizeLimits(id: string, props?: Block['props']): ComponentSizeLimits {
+  const { minColumns, minRows, maxColumns, maxRows } = getDraftComponentGuidance(id, props).geometry
+  return { minWidth: minColumns * COLUMN_STEP - CARD_GAP, minHeight: minRows * ROW_STEP - CARD_GAP,
+    maxWidth: maxColumns * COLUMN_STEP - CARD_GAP, maxHeight: maxRows * ROW_STEP - CARD_GAP }
+}
+
+/** Legacy dimensions can move toward the range one edit at a time. Unedited axes are left alone. */
+export function constrainComponentSize(limits: ComponentSizeLimits, requested: Partial<CanvasSize>, current?: CanvasSize): Partial<CanvasSize> {
+  return {
+    ...(requested.width === undefined ? {} : { width: span(requested.width,
+      Math.min(limits.minWidth, current?.width ?? limits.minWidth), Math.max(limits.maxWidth, current?.width ?? limits.maxWidth)) }),
+    ...(requested.height === undefined ? {} : { height: span(requested.height,
+      Math.min(limits.minHeight, current?.height ?? limits.minHeight), Math.max(limits.maxHeight, current?.height ?? limits.maxHeight)) }),
+  }
+}
+
 export function sceneRects(page: Page): BlockRect[] {
   const occupied = new Set<number>()
   let cursor = 0
   return page.blocks.map(block => {
     const columns = page.layout === 'rows' ? COLUMNS : span(block.w, 1, COLUMNS)
-    const rows = span(block.h, 3, 24)
-    const width = columns * COLUMN_STEP - CARD_GAP
+    const rows = span(block.h, 3, MAX_ROWS)
+    const gridWidth = columns * COLUMN_STEP - CARD_GAP
+    const width = page.layout === 'rows'
+      ? Math.min(gridWidth, componentSizeLimits(block.componentId, block.props).maxWidth) : gridWidth
     const height = rows * ROW_STEP - CARD_GAP
     if (page.positioning === 'freeform') return { id: block.id, x: coordinate(block.x), y: coordinate(block.y),
       width: Number.isFinite(block.width) ? span(block.width!, 84, 4000) : width,

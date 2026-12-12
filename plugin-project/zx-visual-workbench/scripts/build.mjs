@@ -17,7 +17,8 @@ const esbuildPath = values.esbuild ?? join(worktree, 'node_modules/.pnpm/esbuild
 if (!existsSync(esbuildPath)) {
   throw new Error('esbuild not found at ' + esbuildPath + '; pass --esbuild <main.js>')
 }
-const esbuild = createRequire(import.meta.url)(esbuildPath)
+const require = createRequire(import.meta.url)
+const esbuild = require(esbuildPath)
 const dist = join(pluginRoot, 'dist')
 const external = ['react', 'react-dom', 'react/jsx-runtime', '@deepseek-ai/*']
 const sheetJs = join(worktree, 'node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx')
@@ -44,6 +45,7 @@ await esbuild.build({
   format: 'esm',
   target: 'node24',
   external,
+  loader: { '.md': 'text' },
   plugins: [{
     name: 'packaged-spreadsheet',
     setup(build) {
@@ -64,6 +66,8 @@ const client = await esbuild.build({
   jsx: 'automatic',
   external,
   treeShaking: true,
+  minifyWhitespace: true,
+  legalComments: 'none',
   loader: { '.css': 'text' },
   define: { 'process.env.NODE_ENV': '"production"' },
   logLevel: 'warning',
@@ -85,13 +89,32 @@ writeFileSync(join(dist, 'client.js'), wrapped)
 cpSync(join(pluginRoot, 'src/assets'), join(dist, 'assets'), { recursive: true })
 mkdirSync(join(dist, 'assets', 'licenses'), { recursive: true })
 cpSync(join(sheetJs, 'LICENSE'), join(dist, 'assets', 'licenses', 'sheetjs-LICENSE.txt'))
+const echartsManifest = require.resolve('echarts/package.json')
+const resolveChartDependency = createRequire(echartsManifest).resolve
+for (const [source, name] of [
+  [join(dirname(echartsManifest), 'LICENSE'), 'echarts-LICENSE.txt'],
+  [join(dirname(echartsManifest), 'NOTICE'), 'echarts-NOTICE.txt'],
+  [join(dirname(echartsManifest), 'licenses', 'LICENSE-d3'), 'echarts-d3-LICENSE.txt'],
+  [join(dirname(resolveChartDependency('zrender/package.json')), 'LICENSE'), 'zrender-LICENSE.txt'],
+  [join(dirname(resolveChartDependency('tslib')), 'LICENSE.txt'), 'tslib-LICENSE.txt'],
+  [join(dirname(resolveChartDependency('tslib')), 'CopyrightNotice.txt'), 'tslib-CopyrightNotice.txt'],
+]) {
+  cpSync(source, join(dist, 'assets', 'licenses', name))
+}
 
 // Derive tool-visible fields and presets from the same registry that renders the canvas.
 const catalogWork = mkdtempSync(join(dist, '.catalog-'))
 try {
   const catalogEntry = join(catalogWork, 'registry.cjs')
   await esbuild.build({
-    entryPoints: [join(pluginRoot, 'src/client/registry/index.ts')],
+    stdin: {
+      contents: `
+        export { registry } from './src/client/registry/index.ts'
+        export { draftComponentVariants } from './src/client/app/galleryComponentCatalog.ts'
+        export { getDraftComponentGuidance, hasDraftComponentGuidance } from './src/shared/draftComponentGuidance.ts'
+      `,
+      resolveDir: pluginRoot,
+    },
     outfile: catalogEntry,
     bundle: true,
     platform: 'node',
@@ -100,13 +123,17 @@ try {
     alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  const { registry } = createRequire(import.meta.url)(catalogEntry)
-  const entries = registry.all().map(component => ({
-    id: component.id, kind: component.kind, name: component.name, description: component.description,
-    fields: component.fields, events: component.events, version: component.version,
-    suggestedMapping: component.sample().mapping,
-    propsSchema: component.propsSchema, styleSchema: component.styleSchema,
-  }))
+  const { registry, draftComponentVariants, getDraftComponentGuidance, hasDraftComponentGuidance } = createRequire(import.meta.url)(catalogEntry)
+  const entries = registry.all().map(component => {
+    if (!hasDraftComponentGuidance(component.id)) throw new Error('Missing draft guidance for ' + component.id)
+    return {
+      id: component.id, kind: component.kind, name: component.name, description: component.description,
+      fields: component.fields, events: component.events, version: component.version,
+      suggestedMapping: component.sample().mapping,
+      propsSchema: component.propsSchema, styleSchema: component.styleSchema,
+      keywords: component.keywords, draftGuidance: getDraftComponentGuidance(component.id), draftVariants: draftComponentVariants(component.id),
+    }
+  })
   writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
 } finally {
   rmSync(catalogWork, { recursive: true, force: true })

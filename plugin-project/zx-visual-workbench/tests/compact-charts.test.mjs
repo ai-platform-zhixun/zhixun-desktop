@@ -13,7 +13,7 @@ const React = require(reactPath)
 const { renderToStaticMarkup } = require(resolve(domPath, 'server'))
 const { outputFiles } = await esbuild.build({
   stdin: {
-    contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx";',
+    contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx"; export * from "../src/client/app/draftPreview.ts";',
     resolveDir: import.meta.dirname,
   },
   plugins: [{ name: 'shared-react', setup(build) {
@@ -25,7 +25,73 @@ const { outputFiles } = await esbuild.build({
 })
 const exportsObject = { exports: {} }
 new Function('module', 'exports', 'require', outputFiles[0].text)(exportsObject, exportsObject.exports, require)
-const { registry, FilterStore, routeEvent } = exportsObject.exports
+const { registry, FilterStore, routeEvent, draftPreviewDocument } = exportsObject.exports
+
+test('draft illustration uses recruitment stages and keeps mixed source bindings and the original pages intact', () => {
+  const block = (id, componentId, title, sourceId = 'pending') => ({
+    id, componentId, title, x: 0, y: 0, w: 6, h: 8, props: {}, style: {},
+    binding: { sourceId, mapping: {}, transforms: [], ...(sourceId === 'pending' ? { pending: true } : {}) },
+  })
+  const doc = {
+    id: 'workbench', name: '统计', description: '', version: '1', updatedAt: '',
+    theme: { mode: 'light', accent: '#2879ef', density: 'compact' }, interactions: [], dependencies: {},
+    pages: [
+      { id: 'other', name: '真实数据', layout: 'grid', filters: [], blocks: [] },
+      { id: 'hiring', name: '招聘漏斗', layout: 'grid', filters: [],
+        blocks: [block('funnel', 'chart.funnel', '招聘转化'), block('metric', 'ui.metric-card', '入职转化率'),
+          block('note', 'ui.text-block', '口径说明'), block('table', 'ui.table', '真实审批单', 'business'),
+          block('obsolete', 'chart.removed', '旧组件')] },
+    ],
+    dataSources: [
+      { id: 'pending', name: '待绑定数据', kind: 'inline', classification: 'pending', rows: [] },
+      { id: 'business', name: '真实数据', kind: 'inline', rows: [{ name: '真实记录' }] },
+    ],
+  }
+  const original = structuredClone(doc)
+  const preview = draftPreviewDocument(doc, 1, 'zh')
+  assert.equal(preview.illustrative, true)
+  assert.equal(preview.substituted, true)
+  assert.deepEqual(doc, original)
+  assert.equal(preview.doc.pages[0], doc.pages[0])
+  const [funnel, metric, note, table, obsolete] = preview.doc.pages[1].blocks
+  assert.deepEqual(preview.doc.dataSources.find(source => source.id === funnel.binding.sourceId).rows.map(row => row.category),
+    ['投递', '初筛', '面试', '录用', '入职'])
+  assert.equal(preview.doc.dataSources.find(source => source.id === metric.binding.sourceId).rows[0].value, 9)
+  assert.match(note.props.text, /面试到入职/u)
+  assert.equal(table, doc.pages[1].blocks[3])
+  assert.equal(obsolete.componentId, 'ui.text-block')
+  assert.match(obsolete.props.text, /chart\.removed/u)
+})
+
+test('department attrition examples keep the same categories and values when a bar changes to a pie', () => {
+  const block = { id: 'chart', componentId: 'chart.bar', title: '各部门离职率对比', x: 0, y: 0, w: 12, h: 12,
+    props: {}, style: {}, binding: { sourceId: 'pending', mapping: {}, transforms: [] } }
+  const page = { id: 'page-1', name: '总览', layout: 'grid', filters: [], blocks: [block] }
+  const doc = { id: 'example', name: '员工离职分析', pages: [page],
+    dataSources: [{ id: 'pending', name: '待绑定', classification: 'pending', kind: 'inline', rows: [] }] }
+  const pieDoc = { ...doc, pages: [{ ...page, blocks: [{ ...block, componentId: 'chart.pie', props: { mode: 'pie' } }] }] }
+  const sample = preview => preview.doc.dataSources.find(source => source.id === preview.doc.pages[0].blocks[0].binding.sourceId).rows
+  const bar = draftPreviewDocument(doc, 0, 'zh')
+  const pie = draftPreviewDocument(pieDoc, 0, 'zh')
+  assert.deepEqual(sample(bar), sample(pie))
+  assert.ok(sample(bar).every(row => row.category.endsWith('部')))
+  assert.equal(pie.nonAdditiveShare, true)
+  assert.deepEqual(doc.dataSources[0].rows, [])
+})
+
+test('the sales trend and its period details show the same illustrative months and totals', () => {
+  const card = (id, componentId, title) => ({ id, componentId, title, x: 0, y: 0, w: 12, h: 9, props: {}, style: {},
+    binding: { sourceId: 'pending', mapping: {}, transforms: [], pending: true } })
+  const doc = { name: '销售额趋势', dataSources: [{ id: 'pending', name: '待绑定', classification: 'pending', rows: [] }],
+    pages: [{ id: 'page-1', name: '总览', blocks: [card('trend', 'chart.line', '销售额趋势'), card('details', 'ui.table', '各期销售额明细')] }] }
+  const preview = draftPreviewDocument(doc, 0, 'zh')
+  const [trend, details] = preview.doc.pages[0].blocks
+  const rowsFor = block => preview.doc.dataSources.find(source => source.id === block.binding.sourceId).rows
+  assert.deepEqual(rowsFor(trend), rowsFor(details))
+  assert.deepEqual(rowsFor(details).map(row => row.月份), ['1月', '2月', '3月', '4月', '5月', '6月'])
+  assert.ok(rowsFor(trend).every(row => Number.isFinite(row.销售额)))
+  assert.deepEqual(doc.dataSources[0].rows, [])
+})
 
 test('report components register and cross tabs total source rows without summing distinct subtotals', () => {
   for (const id of ['ui.text-block', 'ui.image-block', 'ui.annotation', 'ui.filter-status', 'ui.number-range']) {

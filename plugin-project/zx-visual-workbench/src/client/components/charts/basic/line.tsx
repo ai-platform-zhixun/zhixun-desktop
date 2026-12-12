@@ -7,13 +7,14 @@ import type { BoundData } from '../../../../shared/transforms'
 import { THEME, colorAt, formatNumber, scaleLinear, smoothPath, textWidth, truncateToWidth } from '../../../registry/toolkit'
 import { CHART_CSS, GRID_DASH, LegendRow, Tip, itemClass, levels5, axisLabel, pctText } from './parts'
 import type { LegendEntry } from './parts'
+import { ZoomableLine } from './zoomableLine'
 
 interface LineSeries {
   name: string
   values: number[]
 }
 
-interface LineData {
+export interface LineData {
   categories: string[]
   series: LineSeries[]
   total: number
@@ -326,6 +327,16 @@ export const lineChart = defineComponent<LineData>({
   propsSchema: {
     type: 'object',
     properties: {
+      rangeZoom: {
+        type: 'boolean',
+        title: { zh: '渲染方式', en: 'Renderer' },
+        labels: {
+          false: { zh: '原生 SVG', en: 'Native SVG' },
+          true: { zh: 'ECharts', en: 'ECharts' },
+        },
+        description: { zh: '选择 ECharts 后可拖动时间轴查看局部趋势，按数据原有顺序显示。', en: 'ECharts adds a range slider to inspect part of the series in source order.' },
+        default: false,
+      },
       ...referenceGuideProperties,
       mode: {
         type: 'enum',
@@ -389,5 +400,9 @@ export const lineChart = defineComponent<LineData>({
     mapping: { category: 'month', value: 'amount', series: 'metric' },
   }),
   prepare: prepareLine,
-  render: props => <LineSvg {...props} />,
+  render: props => props.config['rangeZoom'] === true && !props.thumbnail
+    && props.data.categories.length >= 2 && props.data.series.length > 0
+    && props.width >= 140 && props.height >= 100
+    ? <ZoomableLine {...props} />
+    : <LineSvg {...props} />,
 })
