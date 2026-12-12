@@ -34,6 +34,8 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 expect(page.locator(".ck-graph")).to_be_visible()
                 page.get_by_label("深度").select_option("2")
                 expect(page.get_by_role("status")).to_have_count(0)
+                page.get_by_label("方向").select_option("downstream")
+                expect(page.get_by_role("status")).to_have_count(0)
                 if artifacts:
                     artifacts.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=artifacts / "code-workbench-light.png")
@@ -42,6 +44,10 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 expect(page.locator(".ck-citation").first).to_have_css("background-color", "rgb(27, 36, 32)")
                 if artifacts:
                     page.screenshot(path=artifacts / "code-workbench-dark.png")
+                page.locator(".ck-graph").get_by_role("button", name="resolveProfile", exact=True).click()
+                expect(page.locator(".ck-focus strong")).to_have_text("resolveProfile")
+                page.get_by_role("button", name="放大图谱").click()
+                expect(page.get_by_role("button", name="重置图谱比例")).to_have_text("120%")
                 page.locator(".ck-citations").get_by_role("button", name="applyRollback", exact=False).click()
                 expect(page.locator(".ck-snippet")).to_contain_text("applyRollback")
                 page.get_by_role("button", name="保存知识").click()
@@ -59,6 +65,8 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 for width in (1280, 900, 620, 375):
                     page.set_viewport_size({"width": width, "height": 820})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+                if artifacts:
+                    page.screenshot(path=artifacts / "code-workbench-narrow.png")
                 page.get_by_role("button", name="返回智询会话").click()
                 expect(page.get_by_role("heading", name="代码知识工作台")).to_have_count(0)
                 assert not errors, errors
