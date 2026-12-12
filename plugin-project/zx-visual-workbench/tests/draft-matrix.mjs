@@ -257,7 +257,11 @@ try {
   const contains = (doc, componentId, props = {}) => doc.pages[0].blocks.some(block => block.componentId === componentId
     && Object.entries(props).every(([key, value]) => block.props[key] === value))
 
-  if (process.argv.includes('--selection')) {
+  if (process.argv.includes('--guided')) {
+    const { guided } = await import('./draft-guided.mjs')
+    await guided({ open, turn, catalog, source, artifacts, reopen: (id, receipt) =>
+      new SessionArtifactStore(storage, limits).get(id, receipt.artifactId, receipt.revisionId).doc })
+  } else if (process.argv.includes('--selection')) {
     if (realModel) {
       const { compareLive } = await import('./selection-live.mjs')
       await compareLive({ open, turn, catalog, source, usage, root,

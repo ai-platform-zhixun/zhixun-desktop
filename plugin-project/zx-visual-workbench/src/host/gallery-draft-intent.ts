@@ -1,3 +1,4 @@
+import { guidedTravel } from '../shared/draftRegions'
 import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import { namedDraftRelationComponent } from '../shared/draftRelations'
@@ -457,6 +458,10 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     && (needsUserChoice || refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
     || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
     || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
+  if (!hasDraft && !hasSelection && !prohibited && !needsUserChoice && guidedTravel(current)) {
+    return { draft: true, force: true, local: true, mode: 'draft', goal, allowQuestion: false, remainingQuestions,
+      requirements: current, constraints: current, latestRequirement, newArtifact }
+  }
   const askPopulation = draft && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
     && /出差|差旅/u.test(constraints) && !/全员|实际出差|出过差|全体|在册|按出差人数|一步步|一步一步|逐区|先做/u.test(constraints)
   const allowQuestion = needsUserChoice || askPopulation || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
@@ -542,6 +547,11 @@ function latestMatch<T>(texts: readonly string[], options: readonly { pattern: R
 }
 
 export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition: boolean): Record<string, unknown> {
+  if (!preserveComposition && guidedTravel(intent.constraints)) return {
+    kind: 'draft', title: '本季度出差分析', purpose: intent.constraints,
+    charts: [{ componentId: 'chart.map', title: '各省出差人次', role: 'main' }],
+    nextRegion: { title: '部门人均出差次数', question: '人均出差次数按哪些人算？', options: ['部门全员', '实际出差员工'] },
+  }
   const textBox = !preserveComposition && readTextBox(draftConstraintText(intent.latestRequirement), CREATE_TEXT_BOX)
   if (textBox) return { kind: 'draft', title: textBox.title,
     charts: [{ componentId: 'ui.text-block', title: textBox.title, props: { text: textBox.text } }] }
