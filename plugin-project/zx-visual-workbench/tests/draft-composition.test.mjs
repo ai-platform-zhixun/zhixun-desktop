@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -38,7 +39,7 @@ try {
     outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
     alias: { xlsx: join(store, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
-    plugins: [{ name: 'shared-react', setup(build) {
+    plugins: [echartsGLResolver, { name: 'shared-react', setup(build) {
       build.onResolve({ filter: /^react(?:\/jsx-runtime)?$/ }, args => ({
         path: pathToFileURL(join(reactPath, args.path === 'react' ? 'index.js' : 'jsx-runtime.js')).href, external: true,
       }))
@@ -189,7 +190,7 @@ test('the registered component and gallery variant sets have readable selection 
       assert.ok(geometry.minRows <= geometry.preferredRows && geometry.preferredRows <= geometry.maxRows, component.id)
     }
   }
-  for (const entry of filterGalleryComponents('charts', 'purpose', '图').flatMap(group => group.components)) {
+  for (const entry of filterGalleryComponents(undefined, '').flatMap(group => group.components)) {
     const guide = getDraftComponentGuidance(entry.id, entry.values)
     assert.ok(guide.example.zh && guide.limits.en, entry.variant ?? entry.id)
   }

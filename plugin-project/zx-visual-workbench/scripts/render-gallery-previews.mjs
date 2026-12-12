@@ -1,3 +1,4 @@
+import { echartsGLResolver } from './echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -8,10 +9,11 @@ const modules = resolve(root, '../../node_modules/.pnpm')
 const require = createRequire(import.meta.url)
 const executablePath = process.env.ZX_EDITOR_CHROMIUM
 if (!executablePath) throw new Error('Set ZX_EDITOR_CHROMIUM to the installed Chromium or Edge executable')
-const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
 const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
 
-const build = buildSync({
+const output = await build({
+    plugins: [echartsGLResolver],
   stdin: {
     resolveDir: root,
     loader: 'tsx',
@@ -163,7 +165,8 @@ const build = buildSync({
   nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
   bundle: true, jsx: 'automatic', write: false,
   define: { 'process.env.NODE_ENV': '"production"' },
-}).outputFiles[0].text
+})
+const script = output.outputFiles[0].text
 
 const html = `<!doctype html><meta charset="utf-8"><style>
   body { margin: 0; font: 13px/1.45 "Microsoft YaHei UI","Segoe UI",sans-serif; }
@@ -183,7 +186,7 @@ const browser = await chromium.launch({ executablePath })
 try {
   const page = await browser.newPage({ viewport: { width: 680, height: 510 }, deviceScaleFactor: 1, reducedMotion: 'reduce' })
   await page.setContent(html)
-  await page.addScriptTag({ content: build })
+  await page.addScriptTag({ content: script })
   const previews = {}
   for (const example of await page.evaluate(() => window.examples)) {
     const variants = {}

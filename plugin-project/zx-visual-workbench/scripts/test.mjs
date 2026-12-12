@@ -1,3 +1,4 @@
+import { echartsGLResolver } from './echarts-gl-resolver.mjs'
 /**
  * Test runner: unit tests for shared pure logic and registry integrity, plus a
  * render smoke test of every registered component with sample and empty data
@@ -32,6 +33,7 @@ for (const [entry, name] of [
   ['src/host/routes.ts', 'routes.cjs'],
 ]) {
   await esbuild.build({
+    plugins: [echartsGLResolver],
     entryPoints: [join(pluginRoot, entry)],
     outfile: join(work, name),
     bundle: true,

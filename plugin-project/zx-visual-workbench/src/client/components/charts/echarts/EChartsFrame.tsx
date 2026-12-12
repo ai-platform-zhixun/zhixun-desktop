@@ -2,26 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { init, use } from 'echarts/core'
 import type { ECElementEvent, EChartsType } from 'echarts/core'
 import {
-  BarChart, BoxplotChart, CandlestickChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart,
+  BarChart, BoxplotChart, CandlestickChart, ChordChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart,
   GraphChart, HeatmapChart, LineChart, LinesChart, MapChart, ParallelChart, PieChart, PictorialBarChart, RadarChart,
   SankeyChart, ScatterChart, SunburstChart, ThemeRiverChart, TreeChart, TreemapChart,
 } from 'echarts/charts'
 import {
-  CalendarComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent,
-  ParallelComponent, RadarComponent, SingleAxisComponent, TooltipComponent, VisualMapComponent,
+  CalendarComponent, DatasetComponent, DataZoomComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent,
+  MarkAreaComponent, MarkLineComponent, MatrixComponent, ParallelComponent, RadarComponent, SingleAxisComponent,
+  TooltipComponent, TransformComponent, VisualMapComponent,
 } from 'echarts/components'
-import { SVGRenderer } from 'echarts/renderers'
+import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 import { isRecord } from '../../../../shared/schema'
 import type { ComponentRenderProps } from '../../../registry/types'
 import { FONT_STACK, THEME } from '../../../registry/toolkit'
 import { chartTheme, measureText, type ChartOptions } from './optionTypes'
 
 use([
-  SVGRenderer, BarChart, BoxplotChart, CandlestickChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart,
+  SVGRenderer, CanvasRenderer, BarChart, BoxplotChart, CandlestickChart, ChordChart, CustomChart, EffectScatterChart, FunnelChart, GaugeChart,
   GraphChart, HeatmapChart, LineChart, LinesChart, MapChart, ParallelChart, PieChart, PictorialBarChart, RadarChart,
   SankeyChart, ScatterChart, SunburstChart, ThemeRiverChart, TreeChart, TreemapChart,
-  CalendarComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent,
-  ParallelComponent, RadarComponent, SingleAxisComponent, TooltipComponent, VisualMapComponent,
+  CalendarComponent, DatasetComponent, DataZoomComponent, GeoComponent, GraphicComponent, GridComponent, LegendComponent,
+  MarkAreaComponent, MarkLineComponent, MatrixComponent, ParallelComponent, RadarComponent, SingleAxisComponent,
+  TooltipComponent, TransformComponent, VisualMapComponent,
 ])
 
 function chartEvent(event: ECElementEvent) {
@@ -32,28 +34,43 @@ function chartEvent(event: ECElementEvent) {
   return { category, value, series: event.seriesName, ...(isRecord(data['payload']) ? data['payload'] : {}) }
 }
 
-export function EChartsFrame<D>({ props, label, options }: {
+export function EChartsFrame<D>({ props, label, options, webgl = false }: {
   props: ComponentRenderProps<D>
   label: string
   options: ChartOptions<D>
+  webgl?: boolean
 }) {
   const { width, height, emit, clearFilter, filter, thumbnail } = props
   const holder = useRef<HTMLDivElement>(null)
   const chart = useRef<EChartsType>()
   const [empty, setEmpty] = useState(false)
+  const [ready, setReady] = useState(!webgl)
+  const [unavailable, setUnavailable] = useState(false)
   const [themeRevision, setThemeRevision] = useState(0)
   const showClear = !thumbnail && Object.keys(filter).some(key => !key.startsWith('__'))
 
   useEffect(() => {
     const node = holder.current
     if (!node) return
-    const instance = init(node, undefined, { renderer: 'svg' })
-    chart.current = instance
+    let disposed = false
+    const start = () => {
+      if (disposed) return
+      chart.current = init(node, undefined, { renderer: webgl ? 'canvas' : 'svg' })
+      setReady(true)
+    }
+    if (webgl) {
+      void import('./glEngine').then(start).catch(() => { if (!disposed) setUnavailable(true) })
+    } else start()
     const themeRoot = node.closest('.zx-compact')
     const observer = new MutationObserver(() => setThemeRevision(revision => revision + 1))
     if (themeRoot) observer.observe(themeRoot, { attributes: true, attributeFilter: ['class', 'style'] })
-    return () => { observer.disconnect(); instance.dispose(); chart.current = undefined }
-  }, [])
+    return () => {
+      disposed = true
+      observer.disconnect()
+      chart.current?.dispose()
+      chart.current = undefined
+    }
+  }, [webgl])
 
   useEffect(() => {
     const instance = chart.current
@@ -85,11 +102,11 @@ export function EChartsFrame<D>({ props, label, options }: {
       instance.off('click', click)
       instance.off('dblclick', drilldown)
     }
-  }, [emit, thumbnail])
+  }, [emit, ready, thumbnail])
 
   useEffect(() => {
     chart.current?.resize({ width, height })
-  }, [width, height])
+  }, [width, height, ready])
 
   useEffect(() => {
     const node = holder.current
@@ -111,10 +128,11 @@ export function EChartsFrame<D>({ props, label, options }: {
       },
       ...option,
     }, { notMerge: true })
-  }, [props, options, themeRevision, thumbnail])
+  }, [props, options, ready, themeRevision, thumbnail])
 
   return <div style={{ position: 'relative', width, height }}>
-    <div ref={holder} role="img" aria-label={label} data-chart-engine="echarts" style={{ width, height }} />
+    <div ref={holder} role="img" aria-label={label} data-chart-engine="echarts" data-chart-renderer={webgl ? 'webgl' : 'svg'} style={{ width, height }} />
+    {unavailable && <span role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: THEME.textDim }}>WebGL 图表加载失败</span>}
     {empty && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: THEME.textDim }}>暂无数据</span>}
     {showClear && <button type="button" className="zx-compact-control" style={{ position: 'absolute', top: 2, right: 2 }}
       onClick={clearFilter}>清除筛选</button>}

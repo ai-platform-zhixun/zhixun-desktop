@@ -506,7 +506,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
               ...(run?.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId && !template
-                && !gallery.creationFor(sessionId).length ? { 新建草稿: '逐项覆盖业务判断。能同时表达排名和最高项的一张图就够。不同维度看同一总量时优先用 draftExamples.unpivot，一行一个时间或类别，其他列为第二维度各项数量，所有图用同一 dataset、同一 value 列，按各自维度 aggregate.sum。不同统计范围标明 scope，确实不同的指标才用 independentMeasures。' } : {}),
+                && !gallery.creationFor(sessionId).length ? { 新建草稿: '逐项覆盖业务判断。能同时表达排名和最高项的一张图就够。不同维度看同一总量时优先用 draftExamples.unpivot，一行一个时间或类别，其他列为第二维度各项数量，所有图用同一 dataset、同一 value 列，按各自维度 aggregate.sum。不同期间或统计范围分别建小表，每表 scope 是一句话。不同指标可标 independentMeasures。用户没要求时省去核对表。' } : {}),
               ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.target
                 ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({

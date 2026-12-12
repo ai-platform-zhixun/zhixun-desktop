@@ -3,7 +3,7 @@ import { getMap, registerMap } from 'echarts/core'
 import type { candlestickChart } from '../special/candlestick'
 import type { customChart } from '../special/custom'
 import type { linesChart } from '../special/lines'
-import { GEO_PROVINCES, levelColorOf, VIEW_H, VIEW_W, type MapData } from '../special/mapRealData'
+import { GEO_PROVINCES, levelColorOf, unprojectLngLat, VIEW_H, VIEW_W, type MapData } from '../special/mapRealData'
 import { pictorialSymbol, type pictorialBarsChart } from '../special/pictorialBars'
 import type { themeRiverChart } from '../special/themeRiver'
 import { cartesianOptions } from './cartesianOptions'
@@ -11,23 +11,27 @@ import { categoryAxis, chartLegend, chartOpacity, plotGrid, valueAxis, type Char
 
 const mapName = 'zx-workbench-provinces'
 
-/** The existing offline boundaries use an SVG viewBox. Negating y preserves their projection in ECharts. */
-function ensureOfflineMap(): void {
-  if (getMap(mapName)) return
-  registerMap(mapName, { specialAreas: {}, geoJSON: { type: 'FeatureCollection', features: GEO_PROVINCES.map(province => ({
-    type: 'Feature', properties: { name: province.name, cp: [province.center[0], -province.center[1]] },
+function registerProvinces(id: string, coordinates: (x: number, y: number) => [number, number]): string {
+  if (getMap(id)) return id
+  registerMap(id, { specialAreas: {}, geoJSON: { type: 'FeatureCollection', features: GEO_PROVINCES.map(province => ({
+    type: 'Feature', properties: { name: province.name, cp: coordinates(...province.center) },
     geometry: { type: 'MultiPolygon', coordinates: province.paths.flatMap(path => {
-      const vertices = [...path.matchAll(/(?:M|L)\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/gu)].map(([, x, y]) => [Number(x), -Number(y)])
+      const vertices = [...path.matchAll(/(?:M|L)\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/gu)].map(([, x, y]) => coordinates(Number(x), Number(y)))
       if (vertices.length < 3) return []
       return [[vertices.concat([vertices[0]])]]
     }) },
   })) } })
+  return id
+}
+
+export function geographicProvinceMap(): string {
+  return registerProvinces('zx-workbench-provinces-lng-lat', unprojectLngLat)
 }
 
 export const mapOptions: ChartOptions<MapData> = (props, theme) => {
   const { data, config, thumbnail } = props
   if (!data.hasProvinceData && !data.cities.length && !data.routes.length) return
-  ensureOfflineMap()
+  registerProvinces(mapName, (x, y) => [x, -y])
   const showLegend = !thumbnail && config['showLegend'] !== false && data.hasProvinceData
   const regionColor = (level: number) => levelColorOf(level, data.levels.length, config['colorScale'] === 'green' ? 'green' : 'blue')
   const showNames = !thumbnail && config['showLabels'] !== false && config['showProvinceNames'] !== false
@@ -78,8 +82,10 @@ export const mapOptions: ChartOptions<MapData> = (props, theme) => {
     const show = showNames && (!data.hasProvinceData || province.hasValue) &&
       !placed.some(label => Math.abs(x - label.x) < halfWidth + label.halfWidth && Math.abs(y - label.y) < 13)
     if (show) placed.push({ x, y, halfWidth })
-    return { name: province.name, label: { show }, itemStyle: province.hasValue
-      ? { areaColor: regionColor(province.level), opacity: chartOpacity(props, province.name) } : undefined }
+    return { name: province.name, label: { show, ...(province.hasValue ? {
+      color: '#fff', textBorderColor: 'rgba(0,0,0,0.45)', textBorderWidth: 2,
+    } : {}) }, ...(province.hasValue
+      ? { itemStyle: { areaColor: regionColor(province.level), opacity: chartOpacity(props, province.name) } } : {}) }
   })
   return { geo: { map: mapName, regions, roam: !thumbnail, aspectScale: 1,
     layoutCenter: ['50%', `${(height / 2 + 8) * 100 / Math.max(1, props.height)}%`],

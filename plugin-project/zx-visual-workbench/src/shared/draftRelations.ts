@@ -27,10 +27,11 @@ export function normalizeDraftRelation(example: DraftExample, componentId: strin
   const links = new Map<string, DraftExample['rows'][number]>()
   for (const row of rows) {
     const tag = cell(row, 'type').toLowerCase()
-    const source = cell(row, sourceKey) || cell(row, 'source')
+    const edge = tag === 'link' || tag === 'edge'
+    // An explicit link may have its own id, distinct from both endpoint ids.
+    const source = edge && sourceKey === nodeKey && cell(row, 'source') || cell(row, sourceKey) || cell(row, 'source')
     const target = cell(row, targetKey) || cell(row, 'target')
     const id = cell(row, nodeKey)
-    const edge = tag === 'link' || tag === 'edge'
     if (!edge && id && !nodes.has(id)) nodes.set(id, { ...row, type: 'node' })
     if (tag !== 'node' && source && target && source !== target) {
       links.set(JSON.stringify([source, target]), { ...row, [sourceKey]: source, [targetKey]: target, type: 'link' })

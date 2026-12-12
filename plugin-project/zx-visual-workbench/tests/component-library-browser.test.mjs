@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -11,9 +12,10 @@ const executablePath = process.env.ZX_EDITOR_CHROMIUM
 test('the narrow component picker supports keyboard tabs, purpose search, preview, and bound insertion', {
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
 }, async () => {
-  const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+  const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
   const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
-  const script = buildSync({
+  const script = (await build({
+    plugins: [echartsGLResolver],
     stdin: {
       contents: `
         import { createRoot } from 'react-dom/client'
@@ -37,7 +39,7 @@ test('the narrow component picker supports keyboard tabs, purpose search, previe
     write: false,
     nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
-  }).outputFiles[0].text
+  })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath })
   try {
     const page = await browser.newPage({ viewport: { width: 360, height: 670 } })

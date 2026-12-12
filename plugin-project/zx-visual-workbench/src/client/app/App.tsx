@@ -6,7 +6,7 @@ import type { TemplateScope } from '../../shared/editing'
 import type { Lang } from '../i18n'
 import { api } from '../api'
 import { registry } from '../registry'
-import { VW, defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
+import { defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
 import { FilterStore } from '../runtime/eventBus'
 import { getWorkbenchOpen, loadSessionWorkbench, subscribeWorkbenchOpen } from '../sessionNavigation'
 import type { WorkbenchOpen, WorkbenchReceipt } from '../sessionNavigation'
@@ -16,6 +16,7 @@ import { DetailPage } from './DetailPage'
 import type { ComponentSettings } from './DetailPage'
 import { BuilderPage } from './BuilderPage'
 import { ProjectsPage } from './ProjectsPage'
+import { blankWorkbench } from './workbenchDocument'
 import { FloatingLibrary } from './FloatingLibrary'
 import { recommendComponentBinding } from './componentRecommendations'
 import type { ComponentBindingRecommendation } from './componentRecommendations'
@@ -72,18 +73,6 @@ function setDraft(draft: Draft): void {
   if (draft.receipt) sessionDrafts.set(draft.receipt.sessionId, draft)
   else standaloneDraft = draft
   for (const listener of draftListeners) listener()
-}
-
-function blankWorkbench(t: Translate): WorkbenchDoc {
-  return {
-    id: `wb-${crypto.randomUUID()}`,
-    name: t('builder.untitled'),
-    description: '',
-    version: '1.0.0',
-    theme: { mode: 'dark', accent: VW.blue, density: 'compact' },
-    pages: [{ id: 'page-1', name: `${t('builder.page')} 1`, layout: 'grid', blocks: [], filters: [] }],
-    dataSources: [], interactions: [], dependencies: {}, updatedAt: '',
-  }
 }
 
 type OpenRequest = { doc: WorkbenchDoc; receipt?: WorkbenchReceipt; preview?: WorkbenchOpen; pageId?: string }

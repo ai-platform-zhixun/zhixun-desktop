@@ -91,6 +91,8 @@ function lineOption(
       const focusCategory = hasCategoryFilter || (selectedLabel != null && data.categories.includes(selectedLabel))
       return {
         id: series.name, name: series.name, type: 'line', smooth: config['smooth'] === true,
+        step: config['step'] === 'start' || config['step'] === 'middle' || config['step'] === 'end' ? config['step'] : false,
+        stack: config['stacked'] === true ? 'total' : '',
         emphasis: { focus: 'series', scale: false },
         blur: { lineStyle: { opacity: 0.35 }, itemStyle: { opacity: config['showPoints'] === false ? 0 : 0.35 } },
         showSymbol: true, symbol: 'circle',

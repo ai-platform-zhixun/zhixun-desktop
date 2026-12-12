@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -15,9 +16,10 @@ const screenshotDir = process.env.ZX_EDITOR_CAPTURE_DIR
 test('the default workbench gallery manages native chats, drafts and responsive works', {
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
 }, async () => {
-  const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+  const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
   const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
-  const script = buildSync({
+  const script = (await build({
+    plugins: [echartsGLResolver],
     stdin: {
       contents: `
         import { createContext, createElement, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -140,7 +142,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     bundle: true, jsx: 'automatic', write: false,
     nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
-  }).outputFiles[0].text
+  })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath, ignoreDefaultArgs: ['--hide-scrollbars'] })
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 860 } })
@@ -353,11 +355,10 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.equal(await lineDetails.locator('[data-chart-range-zoom]').count(), 0)
     await linePreview.waitFor()
     await lineDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
-    await page.getByRole('button', { name: '指标卡', exact: true }).click()
-    const metricCards = page.locator('.vw-gallery-component-grid .vw-gallery-card')
-    await metricCards.filter({ has: page.getByRole('heading', { name: '指标卡', exact: true }) }).waitFor()
-    const heights = await metricCards.evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height))
-    assert.ok(heights.length >= 3 && Math.max(...heights) - Math.min(...heights) < 1, 'Metric cards have equal heights')
+    await page.locator('[data-echarts-category="chord"]').click()
+    const chordCard = page.locator('.vw-gallery-card[data-component-id="chart.chord"]')
+    await chordCard.getByRole('heading', { name: '和弦图', exact: true }).waitFor()
+    await chordCard.locator('[data-chart-engine] svg').waitFor()
     projectCards = [{ id: 'saved-project', name: '已保存样例', description: '画布验证' }]
     await page.getByRole('button', { name: '我的数图', exact: true }).click()
     const project = page.locator('[data-project-id="saved-project"]')
@@ -786,6 +787,12 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await history.locator('[data-gallery-session-id="same-name-b"]').click()
     await history.locator('[data-gallery-session-id="same-name-b"][aria-pressed="true"]').waitFor()
     assert.equal(activeSessionId, 'same-name-b')
+    await page.locator('[data-echarts-category="matrix"]').click()
+    await page.locator('[data-component-id="chart.matrix"]').getByRole('button', { name: '查看详情' }).click()
+    const matrixDetail = page.getByRole('dialog', { name: '行列矩阵' })
+    await matrixDetail.getByRole('button', { name: '添加到画布' }).click()
+    await page.locator('.zx-compact [data-chart-engine="echarts"] svg').first().waitFor()
+    assert.equal(await page.locator('.vw-gallery-shell').count(), 0)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

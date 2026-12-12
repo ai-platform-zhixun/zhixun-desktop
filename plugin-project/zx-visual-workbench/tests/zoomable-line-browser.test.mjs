@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -12,9 +13,10 @@ test('the ECharts line keeps point events and preserves an optional offline zoom
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
   timeout: 20000,
 }, async () => {
-  const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+  const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
   const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
-  const script = buildSync({
+  const result = await build({
+    plugins: [echartsGLResolver],
     stdin: {
       contents: `
         import { getInstanceByDom } from 'echarts/core'
@@ -66,7 +68,8 @@ test('the ECharts line keeps point events and preserves an optional offline zoom
     bundle: true, jsx: 'automatic', write: false,
     nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
     define: { 'process.env.NODE_ENV': '"development"' },
-  }).outputFiles[0].text
+  })
+  const script = result.outputFiles[0].text
   const browser = await chromium.launch({ executablePath })
   try {
     const page = await browser.newPage()

@@ -111,8 +111,8 @@ export function prepareScatter(bound: BoundData, config: Record<string, unknown>
   const seriesNames = [...new Set(points.map(p => p.series))].filter(name => name !== '')
   return {
     points,
-    xField: typeof xField === 'string' ? xField : undefined,
-    yField: typeof yField === 'string' ? yField : undefined,
+    ...(typeof xField === 'string' ? { xField } : {}),
+    ...(typeof yField === 'string' ? { yField } : {}),
     xMin: xs.length > 0 ? Math.min(...xs) : 0,
     xMax: xs.length > 0 ? Math.max(...xs) : 1,
     yMin: ys.length > 0 ? Math.min(...ys) : 0,

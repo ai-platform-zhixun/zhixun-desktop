@@ -154,6 +154,9 @@ export function readDraftEdit(text: string): DraftEdit | undefined {
   if (note) return { kind: 'add-text', ...note }
   const prompt = text.normalize('NFKC').trim().replace(/[。！.!]$/u, '').trim()
     .replace(unchangedRemainder, '').replace(correctionLead, '').replace(/吧$/u, '')
+  // A relative title edit needs the saved page's geometry. Never infer it from card order.
+  const sideTitle = prompt.match(/^(?:(左|右)(?:图|侧|边)不动,\s*)?(?:请)?(?:仅|只)?(?:把|将)?(左|右)(?:边|侧)?(?:的)?(?:图表|图|卡片)?(?:的)?(?:标题(?:改为|改成|换成|写成|设为)|改名为)\s*[「“"]([^」”"\n]{1,100})[」”"]$/u)
+  if (sideTitle?.[3]?.trim() && sideTitle[2] && sideTitle[1] !== sideTitle[2]) return { kind: 'rename', target: sideTitle[2] + '图', title: sideTitle[3].trim() }
   const keep = draftOnlyComponentLabel(prompt)
   if (keep && !combinedComponents(keep)) return { kind: 'keep', component: keep }
   const action = prompt.replace(/^(?:麻烦|请)?\s*帮我\s*/u, '')
@@ -446,7 +449,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
   const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && !developmentDiagram
     && !UNRELATED.test(request) && !EXPLANATION.test(request) && !HYPOTHETICAL.test(request)
-    && (USER_CHOICE_FIRST.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
+    && (USER_CHOICE_FIRST.test(current) || /(?:^|[，,。])\s*(?:请)?先问我[^。！？!?\n]{1,64}再(?:做|画|生成|出稿)/u.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
   const untilChoice = /(?:确认|选择|点选|选完|选好)(?:以|之)?前|(?:确认|选完|选好|选了)(?:后|以后|之后)?再/u.test(current)
   const choiceOnly = needsUserChoice && !untilChoice && (prohibited || /别画|不要画|仅选|只选|先不画/u.test(current))
   const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && (!prohibited || needsUserChoice)
@@ -465,7 +468,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
       : { question: 'Which measure should the department comparison show?', questionOptions: ['Departure counts', 'Attrition rates', 'Both measures'] }
     : undefined
-  const travelTopic = latestConstraint.split(/[。；;，,\n]/u)[0].trim().replace(CREATE_BRIEF, '').replace(/^(?:an?|one)\s+/iu, '')
+  const travelTopic = (latestConstraint.split(/[。；;，,\n]/u)[0] ?? '').trim().replace(CREATE_BRIEF, '').replace(/^(?:an?|one)\s+/iu, '')
   const travelQuestion = draft && newDraft && allowQuestion && !goal.focus && !goal.components && !goal.supporting
     && (generalTravelBrief.test(travelTopic) || unspecifiedTravelFocus.test(travelTopic))
     && !/(?:概览|总览|总览页|汇总|overview|目的地|省份|次数|费用|金额|报销|部门|月份|monthly|spending|expense|trip counts?)/iu.test(constraints)
@@ -528,7 +531,7 @@ function requestedPlan(text: string): DraftPlanId | undefined {
 function latestMatch<T>(texts: readonly string[], options: readonly { pattern: RegExp; value: T }[]): T | undefined {
   for (const text of texts) {
     const index = options.map(({ pattern }) => text.search(pattern)).reduce((latest, position, index, positions) =>
-      position >= 0 && (latest < 0 || position > positions[latest]) ? index : latest, -1)
+      position >= 0 && position > (positions[latest] ?? -1) ? index : latest, -1)
     if (index >= 0) return options[index]?.value
   }
   return undefined

@@ -3,17 +3,20 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { api, type GalleryWorkspaceState, type TemplateMeta } from '../api'
 import { GALLERY_TEMPLATE_CATEGORIES, galleryTemplateCategory, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
+import { insertComponent } from '../../shared/editing'
 import { DRAFT_PLANS, inferDraftPlanId } from '../../shared/draftPlans'
 import { splitGallerySessionTitle, uniqueGallerySessionTitles } from '../../shared/gallerySessionTitles'
 import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
 import { loadSessionWorkbench, publishWorkbenchOpen, type WorkbenchReceipt } from '../sessionNavigation'
-import type { Lang } from '../i18n'
+import { makeT, type Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
+import { componentSample } from './ComponentSample'
+import { blankWorkbench } from './workbenchDocument'
 import { EChartsLinkagePreview } from './EChartsLinkagePreview'
-import { echartsChartTypes, filterGalleryComponents, galleryComponentCategories, galleryVariantPreview, type ChartFindMode,
-  type EChartsGalleryCategory, type GalleryComponentCategory, type GalleryComponentEntry } from './galleryComponentCatalog'
+import { filterGalleryComponents, galleryComponentCategories, galleryVariantPreview,
+  type GalleryComponentCategory, type GalleryComponentEntry } from './galleryComponentCatalog'
 import { galleryExamples } from './galleryExamples'
 import { GalleryCardContent } from './GalleryCardContent'
 import { GalleryWorkPreview, type GalleryWork } from './GalleryWorkPreview'
@@ -43,17 +46,16 @@ interface GalleryNavigation {
 const COPY = {
   zh: {
     all: '全部作品', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
-    components: '组件库', allComponents: '全部组件', componentDirectory: '组件目录', searchComponents: '搜索组件',
+    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', allChartTypes: '全部分类',
     linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
-    chartBrowse: '查找图表', shape: '按图形', purpose: '按用途', chartType: '图形分类', allChartTypes: '所有图形',
-    noComponents: '没有符合条件的组件', componentItems: '个组件', chartItems: '个图表示例',
+    noComponents: '没有符合条件的组件', componentItems: '个组件',
     people: '人才与组织', project: '项目管理', reporting: '会议汇报', history: '历史会话', current: '当前会话',
     title: '数图工作台', gallery: '作品', search: '搜索作品', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
     create: '新建数图', creationGuide: '告诉 AI 想要的风格、布局和组件。进入画布后再绑定数据。', promptHeading: '快速出草稿', useRecommendation: '按推荐生成',
     promptUnavailable: '输入框还在准备，请稍后再试。', aiHeading: 'AI 构图', aiDescription: '确定展示风格和组件，生成可编辑的样式草稿。',
-    templateDescription: '从业务场景的成套布局开始。', componentDescription: '先选图表和指标卡，再由 AI 编排。', blankDescription: '直接进入画布，自由摆放和编辑。', chooseComponents: '自选组件', fromTemplate: '从模板创建', emptyCanvas: '空白画布',
+    templateDescription: '从业务场景的成套布局开始。', componentDescription: '先选图表，再由 AI 编排。', blankDescription: '直接进入画布，自由摆放和编辑。', chooseComponents: '自选组件', fromTemplate: '从模板创建', emptyCanvas: '空白画布',
     useTemplate: '使用模板', templateChat: '模板', resume: '继续编辑', blank: '新会话', untitled: '未命名', chat: '会话', closeChat: '关闭会话', noChats: '暂无会话',
     selectComponents: '选组件', arrange: '让 AI 构图', pick: '选中', selected: '已选', selectionLimit: '最多选择 12 个组件',
     loading: '正在打开数图工作台', unavailable: '智询会话组件暂不可用', retry: '重试',
@@ -65,17 +67,16 @@ const COPY = {
   },
   en: {
     all: 'All work', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
-    components: 'Component library', allComponents: 'All components', componentDirectory: 'Component catalog', searchComponents: 'Search components',
+    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', allChartTypes: 'All categories',
     linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
-    chartBrowse: 'Browse charts', shape: 'By chart type', purpose: 'By purpose', chartType: 'Chart type', allChartTypes: 'All chart types',
-    noComponents: 'No matching components', componentItems: 'components', chartItems: 'chart examples',
+    noComponents: 'No matching components', componentItems: 'components',
     people: 'People and organization', project: 'Projects', reporting: 'Meeting reports', history: 'Recent chats', current: 'Current chat',
     title: '数图工作台', gallery: 'Work gallery', search: 'Search work', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
     create: 'New work', creationGuide: 'Describe the style, layout and components you want. Bind your data in the canvas.', promptHeading: 'Create a quick draft', useRecommendation: 'Use recommended layout',
     promptUnavailable: 'The input is still loading. Try again shortly.', aiHeading: 'Design with AI', aiDescription: 'Choose a visual style and components for an editable draft.',
-    templateDescription: 'Start with a layout for your use case.', componentDescription: 'Choose charts and metrics for AI to arrange.', blankDescription: 'Open the canvas and build your layout.', chooseComponents: 'Choose components', fromTemplate: 'Start from a template', emptyCanvas: 'Blank canvas',
+    templateDescription: 'Start with a layout for your use case.', componentDescription: 'Choose charts for AI to arrange.', blankDescription: 'Open the canvas and build your layout.', chooseComponents: 'Choose components', fromTemplate: 'Start from a template', emptyCanvas: 'Blank canvas',
     useTemplate: 'Use template', templateChat: 'Template', resume: 'Continue editing', blank: 'New Session', untitled: 'Untitled', chat: 'Chat', closeChat: 'Close chat', noChats: 'No chats yet',
     selectComponents: 'Select components', arrange: 'Arrange with AI', pick: 'Select', selected: 'Selected', selectionLimit: 'Select up to 12 components',
     loading: 'Opening Visual Workbench', unavailable: 'Chat is temporarily unavailable', retry: 'Retry',
@@ -231,8 +232,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const [layout, setLayout] = useState<Layout>('masonry')
   const [search, setSearch] = useState('')
   const [componentSearch, setComponentSearch] = useState('')
-  const [chartFindMode, setChartFindMode] = useState<ChartFindMode>('shape')
-  const [chartType, setChartType] = useState<EChartsGalleryCategory>()
   const collection = useRef<HTMLDivElement>(null)
   const composerRegion = useRef<HTMLDivElement>(null)
   const works = useId()
@@ -306,17 +305,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const inComponents = scope.kind === 'component'
   const inLinkage = scope.kind === 'linkage'
   const componentCategory = scope.kind === 'component' ? scope.category : undefined
-  const inCharts = componentCategory === 'charts'
-  const byPurpose = inCharts && chartFindMode === 'purpose'
-  const componentGroups = inComponents ? filterGalleryComponents(componentCategory, chartFindMode, componentSearch, inCharts ? chartType : undefined) : []
-  const chartGroupIds = new Set<string>(echartsChartTypes.filter(([id]) => id !== 'combinations').map(([id]) => id))
-  const browseAllShapes = (inCharts && !byPurpose && chartType === undefined) || (inComponents && componentCategory === undefined)
-  const shapeCards = browseAllShapes ? componentGroups.filter(group => chartGroupIds.has(group.id)).flatMap(group => group.components) : []
-  const visibleGroups = shapeCards.length ? [
-    { id: 'charts', name: { zh: '图表', en: 'Charts' }, components: shapeCards },
-    ...componentGroups.filter(group => !chartGroupIds.has(group.id)),
-  ] : componentGroups
-  const componentCount = componentGroups.reduce((total, group) => total + group.components.length, 0)
+  const componentGroups = inComponents ? filterGalleryComponents(componentCategory, componentSearch) : []
+  const componentCount = !componentCategory && !componentSearch ? galleryComponentCount
+    : componentGroups.reduce((total, group) => total + group.components.length, 0)
   const selectedComponentGroup = galleryComponentCategories.find(group => group.id === componentCategory)
   const normalize = (value: string) => value.trim().toLocaleLowerCase(lang)
   const filtered = (layout === 'masonry' ? masonryExamples : galleryExamples).filter(item => (
@@ -485,8 +476,19 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
 
   function showComponents(category?: GalleryComponentCategory): void {
     setComponentSearch('')
-    setChartType(undefined)
     navigateTo({ kind: 'component', category })
+  }
+
+  function openComponentCanvas(entry: GalleryComponentEntry, preview: ReturnType<typeof galleryVariantPreview>): void {
+    const translate = makeT(lang)
+    const doc = blankWorkbench(translate)
+    const title = entry.name[lang]
+    const { sample, config, style } = componentSample(entry.definition, preview)
+    const { sampleSigned: _sampleSigned, ...props } = config
+    const next = insertComponent({ ...doc, name: title, theme: { ...doc.theme, mode: theme } }, doc.pages[0].id, entry.definition, sample, {
+      title, props, style, sampleName: `${title} · ${translate('builder.sampleData')}`,
+    })
+    onOpenCanvas(next.doc)
   }
 
   function showWelcome(): void {
@@ -609,15 +611,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             ))}
           </GallerySection>
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
-            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'component' && !componentCategory}
-              onClick={() => showComponents()}>{copy.allComponents}<span aria-hidden="true">{galleryComponentCount}</span></button>
             {galleryComponentCategories.map(group => (
               <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
-                aria-pressed={componentCategory === group.id}
+                aria-pressed={componentCategory === group.id} data-echarts-category={group.id}
                 onClick={() => showComponents(group.id)}>{group.name[lang]}<span aria-hidden="true">{group.components.length}</span></button>
             ))}
-            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={inLinkage}
-              onClick={() => navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>
           </GallerySection>
           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
             onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>
@@ -659,21 +657,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           {!sidebarOpen && scope.kind !== 'welcome' && <button type="button" className="vw-gallery-button" onClick={showWelcome}>{copy.home}</button>}
           {scope.kind !== 'welcome' && <div className="vw-gallery-heading">
             <h1 id={works}>{heading}</h1>
-            {!inLinkage && <span>{inComponents ? `${componentCount} ${byPurpose ? copy.chartItems : copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
+            {!inLinkage && <span>{inComponents ? `${componentCount} ${copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
           </div>}
           <div className="vw-gallery-toolbar">
-            {inCharts && <div className="vw-gallery-segment vw-gallery-chart-browse" role="group" aria-label={copy.chartBrowse}>
-              {(['shape', 'purpose'] as const).map(value => (
-                <button type="button" key={value} aria-pressed={chartFindMode === value} onClick={() => setChartFindMode(value)}>
-                  {copy[value]}
-                </button>
-              ))}
-            </div>}
-            {inCharts && !byPurpose && <select className="vw-gallery-button vw-gallery-select" aria-label={copy.chartType}
-              value={chartType ?? ''} onChange={event => setChartType(echartsChartTypes.find(([id]) => id === event.target.value)?.[0])}>
-              <option value="">{copy.allChartTypes}</option>
-              {echartsChartTypes.map(([id, name]) => <option key={id} value={id}>{name[lang]}</option>)}
-            </select>}
+            {componentCategory && <button className="vw-gallery-button" type="button"
+              onClick={() => showComponents()}>{copy.allChartTypes}</button>}
+            {(inLinkage || componentCategory === 'dataZoom') && <button className="vw-gallery-button" type="button"
+              aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents('dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
             {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}
               placeholder={inComponents ? copy.searchComponents : copy.search} type="search"
               value={inComponents ? componentSearch : search}
@@ -693,7 +683,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               aria-expanded={!!visibleChat && creationChat} onClick={() => void newSession()}><span aria-hidden="true">＋ </span>{copy.create}</button>
           </div>
         </header>
-        <div className="vw-gallery-scroll">
+        <div className="vw-gallery-scroll" key={componentCategory}>
           {loadError && <div role="alert" className="vw-gallery-chat-state">
             <span>{loadError}</span>
             <button type="button" className="vw-gallery-button" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</button>
@@ -707,8 +697,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             { label: copy.own, description: copy.ownDescription, open: () => navigateTo({ kind: 'own' }) },
           ]} /> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
-              : <GalleryComponentDirectory groups={visibleGroups}
-                showGroupHeadings={visibleGroups.length > 1}
+              : <GalleryComponentDirectory groups={componentGroups}
+                showGroupHeadings={!componentCategory}
                 lang={lang} theme={theme}
                 detailLabel={copy.details} selectionFor={selecting ? entry => ({ label: `${copy.pick} ${entry.name[lang]}`,
                   checked: picks.some(item => keyOf(item) === keyOf(entry)), onChange: () => toggleSelection(entry) }) : undefined}
@@ -817,7 +807,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         title={(details.entry.detailsName ?? (details.entry.id === 'chart.combo' ? details.entry.name : details.entry.definition.name))[lang]}
         description={(details.entry.description ?? details.entry.definition.description)[lang]}
         closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
-        <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang} />
+        <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang}
+          onUse={preview => openComponentCanvas(details.entry, preview)} />
       </GalleryDetails>}
     </div>
   )

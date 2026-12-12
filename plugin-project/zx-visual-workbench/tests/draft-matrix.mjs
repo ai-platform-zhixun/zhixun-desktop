@@ -28,10 +28,12 @@ const tempParent = await realpath(tmpdir())
 const tempPrefix = 'zx-draft-matrix-'
 const temp = await mkdtemp(join(tempParent, tempPrefix))
 
+const usage = { total: 0 }
 async function liveProvider() {
   const send = await createMiMoAcceptanceClient()
   return async (messages, tools, signal = AbortSignal.timeout(120000), maxTokens = 6000) => {
     const result = await (await send({ messages, tools, maxTokens }, signal)).json()
+    usage.total += result.usage?.total_tokens ?? 0
     assert.ok(result.choices?.[0]?.message, 'MiMo response did not include a message')
     return result.choices[0].message
   }
@@ -54,6 +56,9 @@ async function runtime() {
       export * from './src/host/storage'
       export * from './src/host/templates'
       export * from './src/shared/workbenchScope'
+      export * from './src/shared/draftBusinessCandidates'
+      export * from './src/shared/draftComponentGuidance'
+      export * from './src/host/draft-aggregation'
     ` },
     outfile: bundle, bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' },
     alias: { xlsx: join(modules, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
@@ -158,7 +163,7 @@ try {
       assert.deepEqual(schema.properties.kind.enum, ['draft'])
       assert.ok(schema.properties.charts.items.properties.componentId.enum.includes('chart.bar'))
     }
-    const system = assembly.sections.map(section => section.text).join('\n')
+    const system = assembly.sections.map(section => section.text).concat(options.extra ?? []).join('\n')
     assert.match(system, /主页阶段不要要求上传数据/u)
     const context = assembly.contexts.map(section => section.text).filter(Boolean).join('\n')
     history.push(message)
@@ -252,6 +257,18 @@ try {
   const contains = (doc, componentId, props = {}) => doc.pages[0].blocks.some(block => block.componentId === componentId
     && Object.entries(props).every(([key, value]) => block.props[key] === value))
 
+  if (process.argv.includes('--selection')) {
+    if (realModel) {
+      const { compareLive } = await import('./selection-live.mjs')
+      await compareLive({ open, turn, catalog, source, usage, root,
+        reopen: (id, receipt) => new SessionArtifactStore(storage, limits).get(id, receipt.artifactId, receipt.revisionId).doc })
+    } else {
+      const { compareLocal } = await import('./selection-local.mjs')
+      await compareLocal({ catalog, source, artifacts })
+    }
+  } else await runMatrix()
+
+  async function runMatrix() {
   await run({ id: 'replace-current-card', input: ['把「各部门离职率对比」换成饼图'],
     expected: '在同一作品的新版本中替换指定图卡。' }, async () => {
     const state = await open('example-replacement')
@@ -570,6 +587,7 @@ try {
   for (const [scenario, component] of [[draftCases.correlation, 'chart.scatter'], [draftCases.regional, 'chart.map']]) {
     await run(scenario, async () => ({ turns: 1,
       draft: expectDraft(await generate(scenario.id, scenario.input[0]), doc => contains(doc, component)) }))
+  }
   }
 } finally {
   try {
