@@ -93,7 +93,7 @@ export const graphOptions: ChartOptions<ReturnType<typeof graphChart.prepare>> =
   if (!data.nodes.length) return
   const groupNames = [...new Set(data.nodes.map(node => node.group))]
   const legend = !thumbnail && config['showLegend'] !== false && groupNames.length > 1
-  return { legend: chartLegend(legend, theme), series: [{ type: 'graph', layout: 'none', roam: !thumbnail,
+  return { legend: chartLegend(legend, theme, props.width), series: [{ type: 'graph', layout: 'none', roam: !thumbnail,
     left: 15, right: 15, top: legend ? 40 : 18, bottom: 18,
     categories: groupNames.map((name, index) => ({ name, itemStyle: { color: theme.color(index) } })),
     data: data.nodes.map(node => ({ id: node.id, name: node.label, category: groupNames.indexOf(node.group),

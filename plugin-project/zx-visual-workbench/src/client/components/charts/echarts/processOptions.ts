@@ -72,7 +72,7 @@ function diagram(props: ComponentRenderProps, theme: ChartTheme, nodes: DiagramN
         ...(settings.critical?.has(link.source) && settings.critical.has(link.target) ? { color: theme.warning } : {}) },
     })),
   }
-  return { legend: chartLegend(legend, theme), series: [series] }
+  return { legend: chartLegend(legend, theme, props.width), series: [series] }
 }
 
 export const flowOptions: ChartOptions<ReturnType<typeof flowChart.prepare>> = (props, theme) => diagram(props, theme, props.data.nodes, props.data.links,
@@ -120,7 +120,7 @@ function timelineOptions(props: ComponentRenderProps, theme: ChartTheme, events:
   const axis = date ? { type: 'time' as const, axisLabel: { color: theme.muted }, splitLine: { show: false } } : categoryAxis(categories, theme)
   const baseline = { type: 'value' as const, show: false, min: -0.5, max: Math.max(0.5, groups.length - 0.5) }
   const legend = groups.length > 1 && !props.thumbnail
-  return { grid: plotGrid(legend, vertical), legend: chartLegend(legend, theme), xAxis: vertical ? baseline : axis, yAxis: vertical ? axis : baseline,
+  return { grid: plotGrid(legend, vertical), legend: chartLegend(legend, theme, props.width), xAxis: vertical ? baseline : axis, yAxis: vertical ? axis : baseline,
     series: groups.map((name, index) => ({ type: 'scatter', name, symbolSize: 10, emphasis: { focus: 'self' }, blur: { itemStyle: { opacity: 0.35 } },
       label: { show: !props.thumbnail, formatter: '{b}', position: vertical ? 'right' : 'top', color: theme.ink, fontSize: 10 },
       itemStyle: { color: theme.color(index) }, data: events.filter(event => event.group === name).map(event => ({ name: event.label, category: event.key,

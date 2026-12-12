@@ -433,9 +433,9 @@ export const GALLERY_CSS = `
 .vw-gallery-variant-options > button[aria-pressed=true] {
   border-color: var(--wg-accent); background: color-mix(in srgb, var(--wg-accent) 16%, var(--wg-panel)); font-weight: 650;
 }
-.vw-gallery-mark-key { margin-block-end: 8px; color: var(--wg-ink); font-size: 12px; }
-.vw-gallery-mark-key ul { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; padding: 0; list-style: none; }
-.vw-gallery-mark-key li { display: inline-flex; align-items: center; gap: 4px; }
+.vw-gallery-mark-key { margin-block-end: 8px; color: var(--wg-ink); font-size: 13px; line-height: 1.45; }
+.vw-gallery-mark-key ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.vw-gallery-mark-key li { display: inline-flex; align-items: center; gap: 6px; }
 .vw-gallery-mark-key li svg { flex: none; }
 .vw-gallery-mark-key p { font-size: 11px; }
 @media (max-width: 420px) {

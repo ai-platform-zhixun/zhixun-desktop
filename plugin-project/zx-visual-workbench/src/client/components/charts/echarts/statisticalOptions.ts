@@ -7,6 +7,7 @@ import type { gaugeChart } from '../stats/gauge'
 import type { HeatmapData } from '../stats/heatmapData'
 import type { parallelChart } from '../stats/parallel'
 import { CHART_COLORS, formatNumber } from '../../../registry/toolkit'
+import { LEGEND_FONT_SIZE, LEGEND_MARK_SIZE } from '../legendStyle'
 import { categoryAxis, chartLegend, chartOpacity, plotGrid, valueAxis, type ChartOptions } from './optionTypes'
 
 const focus = { focus: 'self' as const }
@@ -26,7 +27,7 @@ export const radarOptions: ChartOptions<ReturnType<typeof radarChart.prepare>> =
         areaStyle: { color: selectedColor, opacity: config['showArea'] === false ? 0 : opacity * 0.18 } }
     }),
   }
-  return { legend: chartLegend(showLegend, theme), radar: {
+  return { legend: chartLegend(showLegend, theme, props.width), radar: {
     indicator: data.axes.map(name => ({ name, max: Math.max(1, data.max * 1.05) })),
     center: ['50%', showLegend ? '54%' : '51%'], radius: thumbnail ? '77%' : '61%',
     splitNumber: Number(config['levels'] ?? 5), axisName: { color: theme.muted, fontSize: 10 },
@@ -58,11 +59,11 @@ export const heatmapOptions: ChartOptions<HeatmapData> = (props, theme) => {
     }]),
   }
   const visualMap = { show: showLegend, type: 'continuous' as const, min: data.min, max: data.max,
-    dimension: calendar ? 1 : 2, orient: 'horizontal' as const, bottom: 1, left: 'center', itemWidth: 8, itemHeight: 75,
-    textStyle: { color: theme.muted }, inRange: { color: colors }, calculable: false }
+    dimension: calendar ? 1 : 2, orient: 'horizontal' as const, bottom: 1, left: 'center', itemWidth: LEGEND_MARK_SIZE, itemHeight: 75,
+    textStyle: { color: theme.ink, fontSize: LEGEND_FONT_SIZE }, inRange: { color: colors }, calculable: false }
   if (calendar) return { visualMap, series: [series], calendar: {
     range: [calendar.cells[0].date, calendar.cells[calendar.cells.length - 1].date],
-    left: 27, right: 10, top: 23, bottom: showLegend ? 26 : 7,
+    left: 27, right: 10, top: 23, bottom: showLegend ? 31 : 7,
     cellSize: ['auto', 'auto'], yearLabel: { show: false },
     dayLabel: { firstDay: 1, nameMap: ['日', '一', '二', '三', '四', '五', '六'], color: theme.muted },
     monthLabel: { color: theme.muted }, splitLine: { show: false },
@@ -93,7 +94,7 @@ export const boxplotOptions: ChartOptions<ReturnType<typeof boxplotChart.prepare
   if (config['showMean'] === true) series.push({ type: 'scatter', name: '平均值', symbol: 'diamond', symbolSize: 7, itemStyle: { color: theme.positive }, data: points(group => [group.mean]) })
   const legend = !thumbnail && config['showLegend'] !== false
   return { xAxis: horizontal ? values : categories, yAxis: horizontal ? categories : values,
-    grid: plotGrid(legend, horizontal), legend: chartLegend(legend, theme), series }
+    grid: plotGrid(legend, horizontal), legend: chartLegend(legend, theme, props.width), series }
 }
 
 export const funnelOptions: ChartOptions<ReturnType<typeof funnelChart.prepare>> = (props, theme) => {
@@ -139,7 +140,7 @@ export const parallelOptions: ChartOptions<ReturnType<typeof parallelChart.prepa
   const groups = [...new Set(data.rows.map(row => row.group))]
   const legend = !thumbnail && config['showLegend'] !== false && groups.length > 1
   const normalize = config['normalize'] === true
-  return { legend: chartLegend(legend, theme), parallel: { left: 41, right: 41, top: legend ? 45 : 28, bottom: 22 },
+  return { legend: chartLegend(legend, theme, props.width), parallel: { left: 41, right: 41, top: legend ? 45 : 28, bottom: 22 },
     parallelAxis: data.axes.map((axis, dim) => ({ dim, name: axis.field,
       min: normalize ? axis.min : data.globalMin, max: normalize ? axis.max : data.globalMax,
       axisLabel: { color: theme.muted, fontSize: 9 }, nameTextStyle: { color: theme.ink },

@@ -12,6 +12,7 @@ import type { BoundData } from '../../../shared/transforms'
 import { FONT_STACK, THEME, colorAt, formatNumber } from '../../registry/toolkit'
 import { hasActiveFilter, matchesFilter } from '../charts/hierarchy/common'
 import { EChartsPieLayer } from '../charts/basic/echartsPie'
+import { LEGEND_FONT_SIZE, LEGEND_MARK_SIZE } from '../charts/legendStyle'
 
 interface DonutSlice {
   key: string
@@ -203,11 +204,11 @@ export const dshContextDonut = defineComponent<DonutData>({
               }
               const content = <>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: colorAt(index, style), flex: 'none', alignSelf: 'center' }} />
-                  <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: THEME.title, fontSize: 12 }}>{slice.label}</span>
+                  <span aria-hidden="true" style={{ width: LEGEND_MARK_SIZE, height: LEGEND_MARK_SIZE, borderRadius: 2, background: colorAt(index, style), flex: 'none', alignSelf: 'center' }} />
+                  <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: THEME.title, fontSize: LEGEND_FONT_SIZE }}>{slice.label}</span>
                   {showLabels && <span style={{ color: THEME.title, fontSize: 12 }}>{percentText(slice.pct)}</span>}
                 </span>
-                {showLabels && <span style={{ display: 'block', marginLeft: 14, color: THEME.textDim, fontSize: 11 }}>{formatNumber(slice.value)}{unit}</span>}
+                {showLabels && <span style={{ display: 'block', marginLeft: LEGEND_MARK_SIZE + 6, color: THEME.textDim, fontSize: 11 }}>{formatNumber(slice.value)}{unit}</span>}
               </>
               const title = `${slice.label} ${formatNumber(slice.value)}${unit} ${percentText(slice.pct)}`
               return interactive ? (
