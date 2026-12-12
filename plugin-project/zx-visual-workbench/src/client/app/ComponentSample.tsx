@@ -3,10 +3,15 @@ import type { ReactElement } from 'react'
 import { bindRows } from '../../shared/transforms'
 import { comboChartSample, comboPreviewMeasures } from '../components/charts/basic/combo'
 import { CHART_COLORS } from '../registry/toolkit'
-import type { ComponentDefinition } from '../registry/types'
+import type { ComponentDefinition, ComponentRenderProps } from '../registry/types'
 import { defaultPropsOf, defaultStyleOf } from '../runtime/BlockFrame'
 
-interface Props {
+export interface SamplePreviewOptions {
+  sample?: ReturnType<ComponentDefinition['sample']>
+  interaction?: Pick<ComponentRenderProps, 'emit' | 'filter' | 'clearFilter' | 'selection'>
+}
+
+interface Props extends SamplePreviewOptions {
   definition: ComponentDefinition<unknown>
   width: number
   height: number
@@ -58,12 +63,13 @@ const signedBarSample = {
   mapping: { category: 'period', series: 'type', value: 'value' },
 }
 
-export function ComponentSample({ definition, width, height, thumbnail = false, previewConfig, includeSampleGroup = true }: Props): ReactElement {
+export function ComponentSample({ definition, width, height, thumbnail = false, previewConfig, includeSampleGroup = true,
+  sample: previewSample, interaction }: Props): ReactElement {
   const { data, config, style } = useMemo(() => {
-    const sample = thumbnail && definition.id === 'chart.heatmap' ? heatThumbnailSample
+    const sample = previewSample ?? (thumbnail && definition.id === 'chart.heatmap' ? heatThumbnailSample
       : definition.id === 'chart.bar' && previewConfig?.['sampleSigned'] === true ? signedBarSample
       : definition.id === 'chart.combo' ? comboChartSample(previewConfig?.['composition'])
-      : definition.sample()
+      : definition.sample())
     const config = { ...defaultPropsOf(definition), ...previewConfig }
     if (definition.id === 'chart.combo' && config['mode'] === 'dual' &&
       (config['composition'] === 'bar-line' || config['composition'] === 'stacked-line')) config['rightUnit'] = '%'
@@ -88,8 +94,8 @@ export function ComponentSample({ definition, width, height, thumbnail = false, 
       config,
       style,
     }
-  }, [definition, thumbnail, previewConfig, includeSampleGroup])
+  }, [definition, thumbnail, previewConfig, includeSampleGroup, previewSample])
   const Preview = definition.render
   return <Preview data={data} config={config} style={style} width={width} height={height}
-    thumbnail={thumbnail} emit={ignoreEvent} filter={{}} clearFilter={ignoreEvent} />
+    thumbnail={thumbnail} emit={ignoreEvent} filter={{}} clearFilter={ignoreEvent} {...interaction} />
 }

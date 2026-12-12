@@ -285,6 +285,12 @@ export const GALLERY_CSS = `
   border: 1px solid var(--wg-border); border-radius: 6px; background: var(--wg-fill);
   overflow: auto; scrollbar-width: thin;
 }
+.vw-gallery-chart-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 12px; }
+.vw-gallery-chart-pair > section { min-width: 0; }
+.vw-gallery-chart-pair h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.vw-gallery-linkage { max-width: 1120px; }
+.vw-gallery-linkage-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; color: var(--wg-muted); }
+.vw-gallery-linkage-toolbar p { margin: 0; }
 .vw-gallery-empty { padding: 25px 6px; color: var(--wg-muted); }
 .vw-gallery-chat {
   position: absolute; grid-area: 2 / 1; z-index: 1; inset: 0 0 0 auto; width: min(430px, 100%); min-width: 0;
@@ -369,6 +375,7 @@ export const GALLERY_CSS = `
   background: var(--wg-panel); color: var(--wg-ink); box-shadow: 0 12px 38px #0004;
 }
 .vw-gallery-details::backdrop { background: #0006; }
+.vw-gallery-details[data-wide=true] { width: min(1120px, calc(100% - 28px)); }
 .vw-gallery-details-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 30px); }
 .vw-gallery-details header {
   display: flex; justify-content: space-between; align-items: start; gap: 12px; flex: none;

@@ -11,7 +11,7 @@ import type {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { ComponentRenderProps } from '../../../registry/types'
-import { THEME, colorAt, formatNumber } from '../../../registry/toolkit'
+import { THEME, colorAt, formatNumber, resolveCanvasColor } from '../../../registry/toolkit'
 import { referenceGuides } from '../referenceGuides'
 import type { LineData } from './line'
 
@@ -38,11 +38,7 @@ function lineOption(
   { data, config, style, filter, selection, height }: ComponentRenderProps<LineData>,
   css: CSSStyleDeclaration,
 ): LineOption {
-  // Canvas requires resolved colors, while the workbench theme exposes CSS custom properties.
-  const resolveColor = (color: string) => {
-    const token = /^var\((--[^,]+),\s*([^)]*)\)$/u.exec(color)
-    return token ? css.getPropertyValue(token[1]).trim() || token[2] : color
-  }
+  const resolveColor = (color: string) => resolveCanvasColor(color, css)
   const muted = resolveColor(THEME.textDim)
   const grid = resolveColor(THEME.grid)
   const surface = resolveColor(THEME.card)
@@ -94,6 +90,8 @@ function lineOption(
       const focusCategory = hasCategoryFilter || (selectedLabel != null && data.categories.includes(selectedLabel))
       return {
         id: series.name, name: series.name, type: 'line', smooth: config['smooth'] === true,
+        emphasis: { focus: 'series', scale: false },
+        blur: { lineStyle: { opacity: 0.35 }, itemStyle: { opacity: config['showPoints'] === false ? 0 : 0.35 } },
         showSymbol: true, symbol: 'circle',
         // Transparent symbols retain the existing point click targets when dots are hidden.
         symbolSize: 6,
@@ -150,17 +148,23 @@ export function ZoomableLine(props: ComponentRenderProps<LineData>) {
     const instance = chart.current
     if (!instance) return
     const relay = (type: 'hover' | 'click') => (event: ECElementEvent) => {
-      if (event.componentType !== 'series' || typeof event.value !== 'number') return
+      const value = typeof event.value === 'number' ? event.value : seriesValue(event.data)
+      if (event.componentType !== 'series' || value === undefined) return
       const category = event.name
-      emit(type, { category, series: event.seriesName, value: event.value })
+      emit(type, { category, series: event.seriesName, value })
       if (type === 'click') emit('selection', { category })
     }
     const hover = relay('hover')
     const click = relay('click')
+    const clearHover = () => emit('hover', { category: null, series: null, value: null })
     instance.on('mouseover', hover)
+    instance.on('mouseout', clearHover)
+    instance.on('globalout', clearHover)
     instance.on('click', click)
     return () => {
       instance.off('mouseover', hover)
+      instance.off('mouseout', clearHover)
+      instance.off('globalout', clearHover)
       instance.off('click', click)
     }
   }, [emit])
@@ -188,4 +192,9 @@ export function ZoomableLine(props: ComponentRenderProps<LineData>) {
       <div ref={holder} role="img" aria-label="支持时间范围缩放的折线图" style={{ width, height: height - TOOLBAR_HEIGHT }} />
     </div>
   )
+}
+
+function seriesValue(datum: unknown): number | undefined {
+  return datum !== null && typeof datum === 'object' && 'value' in datum && typeof datum.value === 'number'
+    ? datum.value : undefined
 }

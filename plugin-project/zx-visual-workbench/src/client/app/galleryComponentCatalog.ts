@@ -159,13 +159,19 @@ const chartVariants: ChartVariant[] = [
 
 const baseCharts = baseCategories.find(group => group.id === 'charts')?.components ?? []
 export const echartsLibraryName = { zh: '组件库（EChart）', en: 'Component library (EChart)' }
-const echartsComponents: GalleryComponentGroup = {
-  id: 'echarts',
-  name: categories.charts.name,
-  components: baseCharts.filter(entry => entry.id === 'chart.line').map(entry => ({
-    ...entry, variant: 'echarts', aliases: ['ECharts'], values: { rangeZoom: true, mode: 'multi' },
-  })),
-}
+const echartsPresets = [
+  { id: 'line', componentId: 'chart.line', aliases: ['ECharts', '趋势', '看趋势', '面积图', '时间序列'],
+    values: { rangeZoom: true, mode: 'multi' } },
+  { id: 'pie', componentId: 'chart.pie', aliases: ['ECharts', '占比', '构成', '甜甜圈', '环形图', '玫瑰图', '南丁格尔'],
+    values: { renderer: 'echarts', mode: 'pie' } },
+] as const
+export type EChartsGalleryCategory = typeof echartsPresets[number]['id']
+export const echartsGalleryCategories = echartsPresets.flatMap(preset => {
+  const entry = baseCharts.find(item => item.id === preset.componentId)
+  return entry ? [{ id: preset.id, name: entry.name, components: [{
+    ...entry, variant: 'echarts', aliases: preset.aliases, values: preset.values,
+  }] }] : []
+}) satisfies GalleryComponentGroup[]
 
 const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured' | 'standalone'>>(variant => {
   const entry = baseCharts.find(chart => chart.id === variant.id)
@@ -201,9 +207,12 @@ function searchEntries(entries: readonly GalleryComponentEntry[], query: string)
   ])))
 }
 
-export function filterEChartsGalleryComponents(query: string): GalleryComponentGroup[] {
-  const components = searchEntries(echartsComponents.components, normalize(query))
-  return components.length > 0 ? [{ ...echartsComponents, components }] : []
+export function filterEChartsGalleryComponents(query: string, category?: EChartsGalleryCategory): GalleryComponentGroup[] {
+  const search = normalize(query)
+  return echartsGalleryCategories.filter(group => category === undefined || group.id === category).flatMap(group => {
+    const components = searchEntries(group.components, search)
+    return components.length > 0 ? [{ ...group, components }] : []
+  })
 }
 
 /** Lists gallery components for one category or searches the entire gallery when category is omitted. */

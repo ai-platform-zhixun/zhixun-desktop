@@ -11,8 +11,9 @@ import type { Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
-import { echartsLibraryName, filterEChartsGalleryComponents, filterGalleryComponents, galleryComponentCategories, galleryVariantPreview, type ChartFindMode,
-  type GalleryComponentCategory, type GalleryComponentEntry } from './galleryComponentCatalog'
+import { EChartsLinkagePreview } from './EChartsLinkagePreview'
+import { echartsGalleryCategories, echartsLibraryName, filterEChartsGalleryComponents, filterGalleryComponents, galleryComponentCategories, galleryVariantPreview, type ChartFindMode,
+  type EChartsGalleryCategory, type GalleryComponentCategory, type GalleryComponentEntry } from './galleryComponentCatalog'
 import { galleryExamples } from './galleryExamples'
 import { GalleryCardContent } from './GalleryCardContent'
 import { GalleryWorkPreview, type GalleryWork } from './GalleryWorkPreview'
@@ -26,9 +27,9 @@ const masonryExamples = [...galleryExamples].sort((left, right) => left.ratio - 
 const galleryComponentCount = galleryComponentCategories.reduce((total, group) => total + group.components.length, 0)
 
 type Layout = 'masonry' | 'grid'
-type GalleryMenu = 'template' | 'component'
-type Scope = { kind: 'welcome' | 'all' | 'own' | 'echarts' } | { kind: 'template'; category?: GalleryTemplateCategory }
-  | { kind: 'component'; category?: GalleryComponentCategory }
+type GalleryMenu = 'template' | 'component' | 'echarts'
+type Scope = { kind: 'welcome' | 'all' | 'own' } | { kind: 'template'; category?: GalleryTemplateCategory }
+  | { kind: 'component'; category?: GalleryComponentCategory } | { kind: 'echarts'; category?: EChartsGalleryCategory | 'linkage' }
 type GalleryExample = typeof galleryExamples[number]
 type Details = SavedDetails | { kind: 'work'; work: GalleryExample } | { kind: 'component'; entry: GalleryComponentEntry }
 
@@ -43,6 +44,7 @@ const COPY = {
   zh: {
     all: '全部作品', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
     components: '组件库', allComponents: '全部组件', componentDirectory: '组件目录', searchComponents: '搜索组件',
+    linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
     chartBrowse: '查找图表', shape: '按图形', purpose: '按用途',
     noComponents: '没有符合条件的组件', componentItems: '个组件', chartItems: '个图表示例',
@@ -64,6 +66,7 @@ const COPY = {
   en: {
     all: 'All work', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
     components: 'Component library', allComponents: 'All components', componentDirectory: 'Component catalog', searchComponents: 'Search components',
+    linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
     chartBrowse: 'Browse charts', shape: 'By chart type', purpose: 'By purpose',
     noComponents: 'No matching components', componentItems: 'components', chartItems: 'chart examples',
@@ -150,12 +153,13 @@ function GallerySection({ name, children, open, onToggle }: {
   )
 }
 
-function GalleryDetails({ title, description, closeLabel, children, onClose }: {
+function GalleryDetails({ title, description, closeLabel, children, onClose, wide = false }: {
   title: string
   description: string
   closeLabel: string
   children: ReactNode
   onClose: () => void
+  wide?: boolean
 }): ReactElement {
   const node = useRef<HTMLDialogElement>(null)
   const label = useId()
@@ -166,7 +170,7 @@ function GalleryDetails({ title, description, closeLabel, children, onClose }: {
   }, [])
   const close = () => { node.current?.close(); onClose() }
   return (
-    <dialog ref={node} className="vw-gallery-details" aria-labelledby={label} onCancel={event => {
+    <dialog ref={node} className="vw-gallery-details" data-wide={wide || undefined} aria-labelledby={label} onCancel={event => {
       event.preventDefault()
       close()
     }}>
@@ -300,11 +304,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     return () => observer.disconnect()
   }, [creationChat, visibleChat?.id])
   const inECharts = scope.kind === 'echarts'
-  const inComponents = scope.kind === 'component' || inECharts
+  const echartsCategory = inECharts ? scope.category : undefined
+  const inLinkage = echartsCategory === 'linkage'
+  const inComponents = scope.kind === 'component' || (inECharts && !inLinkage)
   const componentCategory = scope.kind === 'component' ? scope.category : undefined
   const inCharts = componentCategory === 'charts'
   const byPurpose = inCharts && chartFindMode === 'purpose'
-  const componentGroups = inECharts ? filterEChartsGalleryComponents(componentSearch)
+  const componentGroups = inECharts && !inLinkage ? filterEChartsGalleryComponents(componentSearch, echartsCategory)
     : scope.kind === 'component' ? filterGalleryComponents(componentCategory, chartFindMode, componentSearch) : []
   const componentCount = componentGroups.reduce((total, group) => total + group.components.length, 0)
   const selectedComponentGroup = galleryComponentCategories.find(group => group.id === componentCategory)
@@ -313,7 +319,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     scope.kind === 'all' && (item.kind !== 'template' || galleryTemplateCategory(item.id) && (!templates || templates.some(template => template.id === item.id)))
     || (scope.kind === 'template' && item.kind === 'template' && templates?.some(template => template.id === item.id) && (!scope.category || item.category === scope.category))
   ) && normalize(`${item.title[lang]} ${item.description[lang]}`).includes(normalize(search)))
-  const heading = inECharts ? echartsLibraryName[lang]
+  const heading = inECharts ? inLinkage ? copy.linkage : echartsGalleryCategories.find(group => group.id === echartsCategory)?.name[lang] ?? echartsLibraryName[lang]
     : inComponents ? selectedComponentGroup?.name[lang] ?? copy.allComponents
     : scope.kind === 'template' ? scope.category ? copy[scope.category] : copy.allTemplates
     : scope.kind === 'own' ? copy.own : copy.all
@@ -479,6 +485,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     navigateTo({ kind: 'component', category })
   }
 
+  function showECharts(category?: EChartsGalleryCategory | 'linkage'): void {
+    setComponentSearch('')
+    navigateTo({ kind: 'echarts', category })
+  }
+
   function showWelcome(): void {
     setSearch('')
     setExpandedMenu(undefined)
@@ -495,6 +506,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     const next = expandedMenu === menu ? undefined : menu
     setExpandedMenu(next)
     if (next === 'component' && scope.kind !== 'component') showComponents()
+    if (next === 'echarts' && scope.kind !== 'echarts') showECharts()
   }
 
   const keyOf = (entry: GalleryComponentEntry) => `${entry.id}:${entry.variant ?? ''}`
@@ -578,7 +590,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   return (
     <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={sidebarOpen}>
       <style>{GALLERY_CSS}</style>
-      <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={historyOpen}>
+      <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={!inECharts && historyOpen}>
         <header className="vw-gallery-workspace">
           <button className="vw-gallery-home" type="button" aria-label={copy.title}
             onClick={showWelcome}>
@@ -587,6 +599,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </button>
         </header>
         <nav className="vw-gallery-side-nav" aria-label={copy.navigation}>
+          {!inECharts && <>
           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'all'}
             onClick={() => navigateTo({ kind: 'all' })}>{copy.all}</button>
           <GallerySection name={copy.templates} open={expandedMenu === 'template'} onToggle={() => toggleMenu('template')}>
@@ -598,6 +611,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
                 onClick={() => navigateTo({ kind: 'template', category })}>{copy[category]}{templates && <span aria-hidden="true">{templates.filter(item => galleryTemplateCategory(item.id) === category).length}</span>}</button>
             ))}
           </GallerySection>
+          </>}
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={scope.kind === 'component' && !componentCategory}
               onClick={() => showComponents()}>{copy.allComponents}<span aria-hidden="true">{galleryComponentCount}</span></button>
@@ -607,14 +621,20 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
                 onClick={() => showComponents(group.id)}>{group.name[lang]}<span aria-hidden="true">{group.components.length}</span></button>
             ))}
           </GallerySection>
-          <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={inECharts}
-            onClick={() => { setExpandedMenu(undefined); setComponentSearch(''); navigateTo({ kind: 'echarts' }) }}>
-            {echartsLibraryName[lang]}
-          </button>
-          <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
-            onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>
+          <GallerySection name={echartsLibraryName[lang]} open={expandedMenu === 'echarts'} onToggle={() => toggleMenu('echarts')}>
+            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={inECharts && echartsCategory === undefined}
+              onClick={() => showECharts()}>{copy.allComponents}</button>
+            {echartsGalleryCategories.map(group => (
+              <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={echartsCategory === group.id}
+                onClick={() => showECharts(group.id)}>{group.name[lang]}</button>
+            ))}
+            <button className="vw-gallery-side-button vw-gallery-category" type="button" aria-pressed={inLinkage}
+              onClick={() => showECharts('linkage')}>{copy.linkage}</button>
+          </GallerySection>
+          {!inECharts && <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
+            onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>}
         </nav>
-        <section className="vw-gallery-history" aria-labelledby={history}>
+        {!inECharts && <section className="vw-gallery-history" aria-labelledby={history}>
           <h2><button id={history} className="vw-gallery-section-toggle" type="button" aria-expanded={historyOpen}
             aria-controls={historyList} onClick={() => setHistoryOpen(!historyOpen)}>
             <span>{copy.history}</span><span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
@@ -640,7 +660,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               )
             })}
           </div>
-        </section>
+        </section>}
       </aside>
       <section aria-label={inECharts ? echartsLibraryName[lang] : inComponents ? copy.componentDirectory : copy.gallery} className="vw-gallery-main">
         <header className="vw-gallery-top">
@@ -651,7 +671,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           {!sidebarOpen && scope.kind !== 'welcome' && <button type="button" className="vw-gallery-button" onClick={showWelcome}>{copy.home}</button>}
           {scope.kind !== 'welcome' && <div className="vw-gallery-heading">
             <h1 id={works}>{heading}</h1>
-            <span>{inComponents ? `${componentCount} ${byPurpose ? copy.chartItems : copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>
+            {!inLinkage && <span>{inComponents ? `${componentCount} ${byPurpose ? copy.chartItems : copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
           </div>}
           <div className="vw-gallery-toolbar">
             {inCharts && <div className="vw-gallery-segment vw-gallery-chart-browse" role="group" aria-label={copy.chartBrowse}>
@@ -661,7 +681,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
                 </button>
               ))}
             </div>}
-            {scope.kind !== 'welcome' && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}
+            {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}
               placeholder={inComponents ? copy.searchComponents : copy.search} type="search"
               value={inComponents ? componentSearch : search}
               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
@@ -669,7 +689,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               setSelecting(!selecting)
               if (selecting) setPicks([])
             }}>{copy.selectComponents}</button>}
-            {!inComponents && scope.kind !== 'welcome' && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
+            {!inComponents && !inLinkage && scope.kind !== 'welcome' && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
               {(['masonry', 'grid'] as const).map(value => (
                 <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>
                   {copy[value]}
@@ -692,7 +712,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             { label: copy.components, description: copy.componentDescription, open: () => { setExpandedMenu('component'); showComponents() } },
             { label: copy.emptyCanvas, description: copy.blankDescription, open: () => onOpenCanvas() },
             { label: copy.own, description: copy.ownDescription, open: () => navigateTo({ kind: 'own' }) },
-          ]} /> : inComponents
+          ]} /> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
               : <GalleryComponentDirectory groups={componentGroups}
                 showGroupHeadings={!inECharts && (byPurpose || !componentCategory || componentGroups.some(group => group.id === 'combinations'))}
@@ -803,8 +823,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
       {details?.kind === 'component' && <GalleryDetails
         title={(details.entry.detailsName ?? (details.entry.id === 'chart.combo' ? details.entry.name : details.entry.definition.name))[lang]}
         description={(details.entry.description ?? details.entry.definition.description)[lang]}
-        closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
-        <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang} />
+        closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)} wide={details.entry.variant === 'echarts'}>
+        <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang}
+          compareRenderers={details.entry.variant === 'echarts'} />
       </GalleryDetails>}
     </div>
   )
