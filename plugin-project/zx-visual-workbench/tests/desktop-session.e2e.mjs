@@ -835,7 +835,7 @@ async function verifyInstalledOfficialExamples(page, capture) {
     await sample.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
     await sample.getByRole('button', { name: '用自己的数据', exact: true }).click()
     const component = page.getByRole('dialog', { name: title, exact: true })
-    await component.locator('.vw-gallery-component-preview canvas').first().waitFor()
+    await component.locator('.vw-gallery-component-render').locator('canvas, svg').first().waitFor()
     if (option) await component.getByRole('button', { name: option, exact: true, pressed: true }).waitFor()
     await component.getByRole('button', { name: '关闭详情' }).click()
   }
