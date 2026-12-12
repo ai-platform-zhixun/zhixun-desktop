@@ -80,7 +80,12 @@ interface Configuration {
   trust: Omit<EmergencyPolicyTrust, 'minimumSequence'>
 }
 
-interface TerminalVersions { clientVersion: string; runtimeVersion: string }
+interface TerminalVersions {
+  clientVersion: string
+  runtimeVersion: string
+  bundledPlugins?: { packageName: string; version: string }[]
+  bundledSkills?: { name: string; version: string; sha256: string }[]
+}
 
 /** Read the configured market and its verified local state before launching the Host. */
 export class EnterpriseMarket {
@@ -96,6 +101,8 @@ export class EnterpriseMarket {
   private readonly sent = new Map<string, 'deactivated' | 'failed'>()
   private pending: Promise<void> | undefined
   private versions?: TerminalVersions
+  private bundledPluginsHeader: string | undefined
+  private bundledSkillsHeader: string | undefined
   private lease?: RuntimeLease
   private expirationApplied?: RuntimeLease
   private expiryTimer?: ReturnType<typeof setTimeout>
@@ -127,7 +134,13 @@ export class EnterpriseMarket {
   }
 
   /** Attach packaged client and runtime versions to the existing policy heartbeat. */
-  setVersions(versions: TerminalVersions): void { this.versions = versions }
+  setVersions(versions: TerminalVersions): void {
+    this.versions = versions
+    const inventory = versions.bundledPlugins === undefined ? undefined : Buffer.from(JSON.stringify(versions.bundledPlugins)).toString('base64url')
+    this.bundledPluginsHeader = inventory !== undefined && inventory.length <= 4096 ? inventory : undefined
+    const skills = versions.bundledSkills === undefined ? undefined : Buffer.from(JSON.stringify(versions.bundledSkills)).toString('base64url')
+    this.bundledSkillsHeader = skills !== undefined && skills.length <= 4096 ? skills : undefined
+  }
 
   /** Call the Desktop supervisor when the cached authorization reaches its local deadline. */
   setLeaseDeadlineHandler(check: () => void): void {
@@ -202,6 +215,8 @@ export class EnterpriseMarket {
       headers.set('X-Zhixun-Client-Version', this.versions.clientVersion)
       headers.set('X-Zhixun-Runtime-Version', this.versions.runtimeVersion)
     }
+    if (this.bundledPluginsHeader !== undefined) headers.set('X-Zhixun-Bundled-Plugins', this.bundledPluginsHeader)
+    if (this.bundledSkillsHeader !== undefined) headers.set('X-Zhixun-Bundled-Skills', this.bundledSkillsHeader)
     if (this.etag !== null) headers.set('If-None-Match', this.etag)
     if (this.appliedSequence !== undefined) headers.set('X-Zhixun-Applied-Policy-Sequence', String(this.appliedSequence))
     const requestedAt = uptimeMs()

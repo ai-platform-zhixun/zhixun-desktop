@@ -44,6 +44,9 @@ test('the Office baseline exposes all four model workflows without manual entrie
   try {
     const state = async () => (await (await request('state')).json()).data
     const initial = await state()
+    const staleDir = join(storage, '.office-runtime-v1', 'office-docx')
+    await mkdir(staleDir, { recursive: true })
+    await writeFile(join(staleDir, 'SKILL.md'), 'stale cached workflow')
     assert.equal(initial.summary.total, 0)
     assert.deepEqual(await readdir(join(storage, 'general')), [])
     const office = providers.find(item => item.name === 'dsh-office')
@@ -53,6 +56,7 @@ test('the Office baseline exposes all four model workflows without manual entrie
     for (const entry of candidates) {
       assert.deepEqual(entry.invocation, { modelInvocable: true, userInvocable: false })
       const skill = await office.get(entry, {})
+      assert.doesNotMatch(skill.content, /stale cached workflow/)
       assert.ok(skill.content.length > 100)
       assert.equal(skill.invocation.userInvocable, false)
       for (const path of ['enable', 'disable', 'detail', 'inspect', 'validate', 'delete']) {

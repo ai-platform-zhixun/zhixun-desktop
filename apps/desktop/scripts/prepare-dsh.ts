@@ -8,6 +8,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { desktopNodeEnvironment } from '../src/node-environment.ts'
+import { prepareOfficeInventory } from './prepare-office-inventory.ts'
 import { createRuntimeProjectMetadata } from '../src/project-manager.ts'
 import { readProfileManifest } from '@deepseek-ai/dsh-app-boot'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
@@ -164,6 +165,7 @@ async function main(): Promise<void> {
       name: '@deepseek-ai/dsh-desktop-runtime', private: true, version: release.version, type: 'module',
       dependencies: Object.fromEntries(packageSet.packages.map(entry => [entry.name, entry.version])),
       dsh: readProfileManifest('dsh', BUILD_ROOT).dsh,
+      zhixunOfficeSkills: prepareOfficeInventory(DSH_OUTPUT_ROOT, process.env.DSH_DESKTOP_PLUGINS_MANIFEST),
     }, undefined, 2)}\n`)
     for (const file of DESKTOP_HOST_RUNTIME_FILES) {
       if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', DESKTOP_HOST_PACKAGE, file))) {

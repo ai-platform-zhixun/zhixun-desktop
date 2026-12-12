@@ -31,6 +31,7 @@ import {
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager, readDesktopProductBundles } from './project-manager.ts'
+import { readOfficeInventory } from './office-inventory.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
@@ -470,13 +471,16 @@ async function main(): Promise<void> {
     if (enterpriseMarket === undefined) return
     const runtime = app.isPackaged ? readDesktopRuntime(resources.dsh) : undefined
     let bundledPlugins
+    let bundledSkills
     if (runtime !== undefined) {
       try {
         bundledPlugins = readDesktopProductBundles(resources.dsh, runtime)
       } catch { console.warn('enterprise market: bundled plugin inventory is unavailable') }
+      try { bundledSkills = readOfficeInventory(resources.dsh) }
+      catch { console.warn('enterprise market: bundled Skill inventory is unavailable') }
     }
     enterpriseMarket.setVersions({ clientVersion: app.getVersion(), runtimeVersion: runtime?.release.version ?? app.getVersion(),
-      ...(bundledPlugins === undefined ? {} : { bundledPlugins }) })
+      ...(bundledPlugins === undefined ? {} : { bundledPlugins }), ...(bundledSkills === undefined ? {} : { bundledSkills }) })
   }
   setMarketVersions()
   let marketPoll: NodeJS.Timeout | undefined

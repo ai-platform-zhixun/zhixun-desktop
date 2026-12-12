@@ -152,7 +152,10 @@ export function createDesktopLibrary(log: Log) {
   const [general, personal] = libraryRoots();
   const library = dirname(general.path);
   // Keep files needed by the Office tools accessible outside ASAR and separate from employee-managed skills.
-  const officeRoot = officeBaseline ? join(library, ".office-runtime-v1") : general.path;
+  // The signed package is the only source of managed workflows, even on an in-place update.
+  const officeRoot = officeBaseline
+    ? join(dirname(require.resolve("@deepseek-ai/dsh-skill-office/package.json")), "assets")
+    : general.path;
   let preparing: Promise<void> | undefined;
 
   async function namesIn(root: SkillRoot) {
@@ -245,13 +248,12 @@ export function createDesktopLibrary(log: Log) {
     await ensureDirectory(personal.path);
     await retireBundledCreator(library, general.path);
     const officeAssets = join(dirname(require.resolve("@deepseek-ai/dsh-skill-office/package.json")), "assets");
-    if (officeBaseline) await ensureDirectory(officeRoot);
     const distributedSkills = officeBaseline ? [] : (await readdir(packagedSkills, { withFileTypes: true }))
       .filter(entry => entry.isDirectory() && KEBAB_RE.test(entry.name) && !officeNames.has(entry.name))
       .map(entry => entry.name);
     await Promise.all([
       ...distributedSkills.map(name => seedSkill(packagedSkills, general.path, name)),
-      ...OFFICIAL_OFFICE_SKILL_NAMES.map(name => seedSkill(officeAssets, officeRoot, name)),
+      ...officeBaseline ? [] : OFFICIAL_OFFICE_SKILL_NAMES.map(name => seedSkill(officeAssets, officeRoot, name)),
     ]);
     await migrateOwnSkills();
   }

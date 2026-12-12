@@ -16,7 +16,7 @@ const manager = await readJson(join(root, 'package.json'))
 const manifest = await readJson(desktop)
 const skillPlugin = manifest.plugins.find(item => item.name === manager.name)
 assert.ok(skillPlugin && manager.version === '0.1.0' && skillPlugin.version === manager.version)
-const version = '0.1.1'
+const version = '0.1.2'
 const archive = 'michengai-dsh-skills-manager-' + version + '.tgz'
 const recommended = new Set(['meeting-notes', 'weekly-review', 'team-communication', 'work-plan-milestones',
   'material-check', 'executive-brief', 'data-summary-charts', 'table-clean-merge'])
@@ -24,7 +24,7 @@ const specialist = new Set(['evidence-evaluation', 'policy-process-draft', 'batc
   'structured-data-delivery', 'offline-html-delivery', 'data-quality-check', 'metric-delta-analysis', 'table-reconciliation', 'synthetic-test-data'])
 assert.deepEqual((await readdir(input)).sort(), [...recommended, ...specialist].sort())
 execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), '--office-baseline'], { cwd: root, stdio: 'inherit', windowsHide: true })
-await save(join(directory, 'package.json'), { ...manager, version })
+await save(join(directory, 'package.json'), { ...manager, version, zhixunOfficeBaseline: 1 })
 for (const file of ['LICENSE', 'cordis.patch.yml', 'README.md']) await copyFile(join(root, file), join(directory, file))
 const npmCli = process.env.npm_execpath
 assert.ok(npmCli?.endsWith('npm-cli.js'), 'Run using npm run build:office')
