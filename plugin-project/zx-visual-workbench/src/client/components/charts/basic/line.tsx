@@ -12,6 +12,7 @@ import { ZoomableLine } from './zoomableLine'
 interface LineSeries {
   name: string
   values: number[]
+  intervals?: ([number, number] | null)[]
 }
 
 export interface LineData {
@@ -20,7 +21,7 @@ export interface LineData {
   total: number
 }
 
-function prepareLine(bound: BoundData, _config: Record<string, unknown>): LineData {
+function prepareLine(bound: BoundData, config: Record<string, unknown>): LineData {
   const categoryField = bound.mapping.category
   const valueField = bound.mapping.value
   const seriesField = bound.mapping.series
@@ -62,6 +63,25 @@ function prepareLine(bound: BoundData, _config: Record<string, unknown>): LineDa
       bound.rows.forEach((entry, i) => { values[slots[i] ?? i] = Number(entry[field]) || 0 })
       return { name: field, values }
     })
+  }
+  const { lower, upper } = bound.mapping
+  if (config['intervalBand'] === true && lower && upper) {
+    const byName = new Map<string, ([number, number] | null)[]>()
+    for (const item of series) byName.set(item.name, new Array(categories.length).fill(null))
+    bound.rows.forEach((entry, position) => {
+      const category = typeof categoryField === 'string' ? String(entry[categoryField] ?? '') : String(position + 1)
+      const slot = index.get(category)
+      const low = entry[lower]
+      const high = entry[upper]
+      const a = (typeof low === 'number' || typeof low === 'string' && low.trim() !== '') ? Number(low) : NaN
+      const b = (typeof high === 'number' || typeof high === 'string' && high.trim() !== '') ? Number(high) : NaN
+      if (slot === undefined || !Number.isFinite(a) || !Number.isFinite(b) || a > b) return
+      const name = typeof seriesField === 'string' && typeof valueField === 'string' ? String(entry[seriesField] ?? '') : series[0]?.name
+      if (name === undefined) return
+      const intervals = byName.get(name)
+      if (intervals) intervals[slot] = [a, b]
+    })
+    series = series.map(item => ({ ...item, intervals: byName.get(item.name) }))
   }
   const total = series.reduce((acc, s) => acc + s.values.reduce((a, b) => a + b, 0), 0)
   return { categories, series, total }
@@ -323,6 +343,8 @@ export const lineChart = defineComponent<LineData>({
     { key: 'category', label: { zh: '分类/时间字段', en: 'Category / time field' }, role: 'category', required: true },
     { key: 'value', label: { zh: '数值字段', en: 'Value field' }, role: 'value', required: true, multiple: true },
     { key: 'series', label: { zh: '系列字段', en: 'Series field' }, role: 'series', required: false },
+    { key: 'lower', label: { zh: '区间下限', en: 'Lower bound' }, role: 'value', required: false },
+    { key: 'upper', label: { zh: '区间上限', en: 'Upper bound' }, role: 'value', required: false },
   ],
   propsSchema: {
     type: 'object',

@@ -445,6 +445,8 @@ export const scatterChart = defineComponent<ScatterData>({
         ],
       },
       showTrend: { type: 'boolean', title: { zh: '显示趋势线', en: 'Show trend line' }, default: false },
+      brush: { type: 'boolean', title: { zh: '框选联动', en: 'Brush linking' }, default: false,
+        labels: { true: { zh: '开启', en: 'On' }, false: { zh: '关闭', en: 'Off' } } },
       showGrid: { type: 'boolean', title: { zh: '显示网格线', en: 'Show grid' }, default: true },
       xLabel: { type: 'string', title: { zh: 'X 轴标题', en: 'X axis label' }, default: '', maxLength: 24 },
       yLabel: { type: 'string', title: { zh: 'Y 轴标题', en: 'Y axis label' }, default: '', maxLength: 24 },
@@ -461,6 +463,7 @@ export const scatterChart = defineComponent<ScatterData>({
     { type: 'hover', label: { zh: '悬浮数据点', en: 'Point hover' }, payload: '{ label, x, y, series }' },
     { type: 'click', label: { zh: '点击数据点', en: 'Point click' }, payload: '{ x, y, label, series }' },
     { type: 'selection', label: { zh: '选中数据点', en: 'Point selection' }, payload: '{ label }' },
+    { type: 'filter', label: { zh: '框选标签', en: 'Brushed labels' }, payload: '{ categories, labels, selected }' },
   ],
   sample: () => ({
     rows: [

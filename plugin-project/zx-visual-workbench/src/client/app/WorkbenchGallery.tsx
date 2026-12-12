@@ -46,7 +46,7 @@ interface GalleryNavigation {
 const COPY = {
   zh: {
     all: '全部作品', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
-    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', allChartTypes: '全部分类',
+    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', allComponents: '全部组件',
     linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
     noComponents: '没有符合条件的组件', componentItems: '个组件',
@@ -67,7 +67,7 @@ const COPY = {
   },
   en: {
     all: 'All work', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
-    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', allChartTypes: 'All categories',
+    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', allComponents: 'All components',
     linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
     noComponents: 'No matching components', componentItems: 'components',
@@ -611,6 +611,10 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             ))}
           </GallerySection>
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
+            <button className="vw-gallery-side-button vw-gallery-category" type="button"
+              aria-pressed={inComponents && componentCategory === undefined} onClick={() => showComponents()}>
+              {copy.allComponents}<span aria-hidden="true">{galleryComponentCount}</span>
+            </button>
             {galleryComponentCategories.map(group => (
               <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
                 aria-pressed={componentCategory === group.id} data-echarts-category={group.id}
@@ -660,8 +664,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             {!inLinkage && <span>{inComponents ? `${componentCount} ${copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
           </div>}
           <div className="vw-gallery-toolbar">
-            {componentCategory && <button className="vw-gallery-button" type="button"
-              onClick={() => showComponents()}>{copy.allChartTypes}</button>}
+            {!sidebarOpen && componentCategory && <button className="vw-gallery-button" type="button"
+              onClick={() => showComponents()}>{copy.allComponents}</button>}
             {(inLinkage || componentCategory === 'dataZoom') && <button className="vw-gallery-button" type="button"
               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents('dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
             {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}

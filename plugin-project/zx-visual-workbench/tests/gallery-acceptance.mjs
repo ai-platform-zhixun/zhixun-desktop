@@ -241,21 +241,24 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   const componentCards = catalog.locator('[data-component-id]')
   const catalogIds = () => componentCards.evaluateAll(items => items.map(item => item.dataset.componentId))
   const componentSearch = catalog.getByRole('searchbox', { name: '搜索组件' })
-  const allCategories = catalog.getByRole('button', { name: '全部分类', exact: true })
+  const allCategories = components.getByRole('button', { name: '全部组件', exact: true })
   assert.deepEqual(await components.locator('[data-echarts-category]').evaluateAll(items => items.map(item => item.dataset.echartsCategory)), [
     'line', 'bar', 'pie', 'scatter', 'map', 'candlestick', 'radar', 'boxplot', 'heatmap', 'graph', 'lines', 'tree',
     'treemap', 'sunburst', 'parallel', 'sankey', 'funnel', 'gauge', 'pictorialBar', 'themeRiver', 'calendar',
     'matrix', 'chord', 'custom', 'dataset', 'dataZoom', 'graphic', 'rich', 'globe', 'bar3D', 'scatter3D',
     'surface', 'map3D', 'lines3D', 'line3D', 'scatterGL', 'linesGL', 'flowGL', 'graphGL',
   ])
-  assert.equal(await components.locator('.vw-gallery-category').count(), 39)
-  assert.ok((await catalogIds()).every(id => id.startsWith('chart.')))
+  assert.equal(await components.locator('.vw-gallery-category').count(), 40)
+  assert.equal(await allCategories.getAttribute('aria-pressed'), 'true')
+  assert.ok((await catalogIds()).every(id => id.startsWith('chart.') || id === 'process.gantt'))
   await componentSearch.fill('ui.table')
   assert.deepEqual(await catalogIds(), [])
   await componentSearch.fill('环形图')
   assert.deepEqual(await catalogIds(), ['chart.pie'])
   await category('line').click()
   assert.equal(await category('line').getAttribute('aria-pressed'), 'true')
+  assert.equal(await allCategories.getAttribute('aria-pressed'), 'false')
+  assert.equal(await catalog.getByRole('heading', { name: '区间带折线', exact: true }).count(), 1)
   assert.equal(await catalog.getByRole('heading', { name: '阶梯折线图', exact: true }).count(), 1)
   assert.equal(await catalog.getByRole('heading', { name: '堆叠面积图', exact: true }).count(), 1)
   await componentCards.filter({ has: page.getByRole('heading', { name: '可缩放折线图', exact: true }) })
@@ -275,6 +278,29 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   }
   if (capture) await capture('echarts-pie', pieDetails)
   await pieDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
+  await category('scatter').click()
+  await catalog.locator('[data-component-variant="brush"]').getByRole('button', { name: '查看详情' }).click()
+  const brush = page.getByRole('dialog', { name: '散点图', exact: true })
+  const plot = brush.getByRole('region', { name: '框选散点图' }).locator('[data-chart-engine]')
+  const linked = brush.getByRole('region', { name: '联动柱状图' })
+  await linked.locator('[data-chart-engine] svg').waitFor()
+  await plot.locator('svg path').first().waitFor({ state: 'attached' })
+  assert.ok(await plot.locator('xpath=ancestor::div[contains(@class,"vw-gallery-component-preview")]').evaluate(preview =>
+    preview.scrollWidth <= preview.clientWidth + 1))
+  const [point] = await plot.locator('svg path').evaluateAll(nodes => nodes.map(node => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return { x, y, width, height }
+  }).filter(mark => Math.abs(mark.width - 8) < 0.5 && Math.abs(mark.height - 8) < 0.5))
+  assert.ok(point)
+  await page.mouse.move(point.x - 4, point.y - 4)
+  await page.mouse.down()
+  await page.mouse.move(point.x + point.width + 4, point.y + point.height + 4, { steps: 8 })
+  await page.mouse.up()
+  await linked.and(brush.locator('[data-linked-count]:not([data-linked-count="8"]):not([data-linked-count="0"])')).waitFor()
+  if (capture) await capture('scatter-brush', brush)
+  await brush.getByRole('button', { name: '清除框选' }).click()
+  await linked.and(brush.locator('[data-linked-count="8"]')).waitFor()
+  await brush.getByRole('button', { name: '关闭详情', exact: true }).click()
   await category('dataZoom').click()
   assert.equal(await catalog.getByRole('heading', { name: '可缩放折线图', exact: true }).count(), 1)
   await catalog.getByRole('button', { name: '联动预览', exact: true }).click()
@@ -292,6 +318,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.equal(await linkedLine.getAttribute('data-linked-category'), null)
   await linkage.getByRole('button', { name: '联动预览', exact: true }).click()
   await allCategories.click()
+  assert.equal(await allCategories.getAttribute('aria-pressed'), 'true')
   await assertComponentCardLayout(componentCards)
   if (capture) await capture('component-library', shell)
   const comboCards = componentCards.and(catalog.locator('[data-component-id="chart.combo"]'))
@@ -412,6 +439,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     ['chart.scatter', '散点图'], ['chart.gauge', '仪表盘'], ['chart.funnel', '漏斗图'],
     ['chart.parallel', '平行坐标图'], ['chart.radar', '雷达图'], ['chart.heatmap', '热力图'],
     ['chart.matrix', '行列矩阵'], ['chart.chord', '和弦图'], ['chart.dataset', '数据集柱状图'],
+    ['chart.scatter-matrix', '散点矩阵'], ['process.gantt', '甘特图'],
   ]) {
     await componentSearch.fill(id)
     const card = catalog.locator('[data-component-id]').filter({ has: page.getByRole('heading', { name, exact: true }) })

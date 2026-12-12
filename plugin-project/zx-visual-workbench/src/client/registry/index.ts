@@ -23,6 +23,7 @@ import { widgetOrgBatch } from '../components/widget/org'
 import { dshContextBatch } from '../components/dshcontext'
 import { useEChartsRenderer } from '../components/charts/echarts/registryRenderers'
 import { advancedEChartsDefinitions } from '../components/charts/echarts/advancedDefinitions'
+import { scatterMatrixChart } from '../components/charts/echarts/scatterMatrix'
 
 const DEFINITIONS: ComponentDefinition<unknown>[] = [
   barChart, metricCard, timelineChart, employeeInfo,
@@ -106,4 +107,4 @@ class Registry {
   }
 }
 
-export const registry = new Registry([...DEFINITIONS.map(useEChartsRenderer), ...advancedEChartsDefinitions])
+export const registry = new Registry([...DEFINITIONS.map(useEChartsRenderer), ...advancedEChartsDefinitions, scatterMatrixChart])

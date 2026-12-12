@@ -25,6 +25,30 @@ function referenceOptions(config: Record<string, unknown>, theme: ChartTheme, ho
 
 export const barOptions: ChartOptions<ReturnType<typeof barChart.prepare>> = (props, theme) => {
   const { data, config, thumbnail } = props
+  if (data.ranking?.length) {
+    const limit = typeof config['maxBars'] === 'number' ? Math.max(1, config['maxBars']) : data.categories.length
+    const showTimeline = !thumbnail && data.ranking.length > 1
+    const horizontal = { ...categoryAxis(data.categories, theme), inverse: true, max: Math.min(limit, data.categories.length) - 1 }
+    return {
+      baseOption: {
+        animation: !thumbnail, animationDuration: 0, animationDurationUpdate: 560,
+        grid: { ...plotGrid(false, true), bottom: showTimeline ? 54 : 24, right: 52 },
+        xAxis: valueAxis(theme, config['showGrid'] !== false), yAxis: horizontal,
+        timeline: { show: showTimeline, axisType: 'category', data: data.ranking.map(frame => frame.period), autoPlay: false,
+          loop: false, playInterval: 1300, height: 24, bottom: 4,
+          label: { color: theme.muted }, lineStyle: { color: theme.grid }, checkpointStyle: { color: theme.accent },
+          controlStyle: { color: theme.ink, borderColor: theme.muted } },
+        series: [{ id: 'ranking', name: '排名', type: 'bar', realtimeSort: true, barMaxWidth: 28,
+          label: { show: !thumbnail, color: theme.ink, position: 'right', valueAnimation: true },
+          itemStyle: { borderRadius: [0, 3, 3, 0] }, emphasis: focus, blur }],
+      },
+      options: data.ranking.map(frame => ({ series: [{ id: 'ranking', type: 'bar',
+        data: frame.values.map((value, index) => ({ name: data.categories[index], value, category: data.categories[index],
+          itemStyle: { color: config['colorMode'] === 'accent' ? theme.accent : theme.color(index) },
+        })),
+      }] })),
+    }
+  }
   if (!data.categories.length || !data.series.length) return
   const limit = typeof config['maxBars'] === 'number' ? Math.max(1, config['maxBars']) : data.categories.length
   const categories = data.categories.slice(0, limit)
@@ -124,7 +148,13 @@ export const scatterOptions = (effect: boolean): ChartOptions<ScatterData> => (p
     nameTextStyle: { color: theme.muted, fontSize: 11 } }
   const x = thumbnail ? '' : String(config['xLabel'] || data.xField || '')
   const y = thumbnail ? '' : String(config['yLabel'] || data.yField || '')
-  return { grid: { ...plotGrid(showLegend), left: y ? 67 : 49, bottom: x ? 46 : 26 }, legend: chartLegend(showLegend, theme),
+  const brush = !thumbnail && !effect && config['brush'] === true
+  return { grid: { ...plotGrid(showLegend), ...(brush ? { top: showLegend ? 56 : 26 } : {}),
+      left: y ? 67 : 49, bottom: x ? 46 : 26 },
+    legend: chartLegend(showLegend, theme),
+    ...(brush ? { brush: { toolbox: [], xAxisIndex: 0, yAxisIndex: 0,
+      outOfBrush: { colorAlpha: 0.22 }, brushStyle: { borderColor: theme.accent, color: 'rgba(40,121,239,.12)', borderWidth: 1 },
+    } } : {}),
     xAxis: { ...axis, name: x, nameGap: 28, nameTruncate: { maxWidth: Math.max(30, props.width - 90) } },
     yAxis: { ...axis, name: y, nameGap: 45, nameTruncate: { maxWidth: Math.max(30, props.height - 70) } }, series }
 }

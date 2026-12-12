@@ -7,6 +7,7 @@ import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
 import { GalleryComponentPreview } from './GalleryComponentDirectory'
+import { ScatterBrushPreview } from './ScatterBrushPreview'
 import { galleryVariantPreview, type GalleryVariantValues } from './galleryComponentCatalog'
 
 type VariantValue = GalleryVariantValues[string]
@@ -183,7 +184,9 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
         })}
       </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
-      <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
+      {definition.id === 'chart.scatter' && values['brush'] === true
+        ? <ScatterBrushPreview definition={definition} theme={theme} lang={lang} previewConfig={preview.previewConfig} />
+        : <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />}
       <dl className="vw-gallery-component-usage">
         <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
         <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>

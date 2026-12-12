@@ -59,7 +59,7 @@ function lineOption(
   return {
     animation: false,
     grid: { top: showLegend ? 29 : 8, bottom: rangeHeight + 25, left: 43, right: 14 },
-    legend: { show: showLegend, top: 0, selectedMode: false, textStyle: { color: muted } },
+    legend: { show: showLegend, top: 0, selectedMode: false, textStyle: { color: muted }, data: shown.map(series => series.name) },
     tooltip: {
       trigger: 'axis', renderMode: 'richText', confine: true,
       backgroundColor: resolveColor(THEME.tip), borderColor: grid,
@@ -84,12 +84,12 @@ function lineOption(
       handleStyle: { color: surface, borderColor: accent },
       textStyle: { color: muted },
     } } : { dataZoom: [] }),
-    series: shown.map((series, index): LineSeriesOption => {
+    series: shown.flatMap((series, index): LineSeriesOption[] => {
       const color = shown.length > 1 ? resolveColor(colorAt(index, style)) : accent
       const dimSeries = (labels.size > 0 && !hasCategoryFilter && !labels.has(series.name))
         || (shown.some(item => item.name === selectedLabel) && series.name !== selectedLabel)
       const focusCategory = hasCategoryFilter || (selectedLabel != null && data.categories.includes(selectedLabel))
-      return {
+      const main: LineSeriesOption = {
         id: series.name, name: series.name, type: 'line', smooth: config['smooth'] === true,
         step: config['step'] === 'start' || config['step'] === 'middle' || config['step'] === 'end' ? config['step'] : false,
         stack: config['stacked'] === true ? 'total' : '',
@@ -122,6 +122,17 @@ function lineOption(
           data: index === 0 && guides.band ? [[{ yAxis: guides.band[0] }, { yAxis: guides.band[1] }]] : [],
         },
       }
+      if (!series.intervals?.some(Boolean)) return [main]
+      const band: LineSeriesOption = {
+        type: 'line', stack: `interval-${index}`, stackStrategy: 'all', symbol: 'none',
+        silent: true, tooltip: { show: false }, lineStyle: { opacity: 0 }, z: 1,
+      }
+      return [main, {
+        ...band, id: `interval-low-${index}`, data: series.intervals.map(bounds => bounds?.[0] ?? null),
+      }, {
+        ...band, id: `interval-high-${index}`, data: series.intervals.map(bounds => bounds ? bounds[1] - bounds[0] : null),
+        areaStyle: { color, opacity: 0.2 },
+      }]
     }),
   }
 }
