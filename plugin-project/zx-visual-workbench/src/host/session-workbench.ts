@@ -205,7 +205,14 @@ function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, 
     const purpose = chart.role === 'detail' && guidance.purposes.includes('details') ? 'details'
       : inferDraftPurpose(typeof chart.title === 'string' ? chart.title : '')
     const role = purpose ?? guidance.purposes[0]
-    const signature = `${role}:${title || component.id}`
+    // Two views can have the same caption but compare different fields, populations or formulas.
+    const example = isRecord(chart.example) ? chart.example : undefined
+    const bindings = example && typeof example.dataset === 'string' ? [
+      example.dataset,
+      isRecord(example.mapping) ? Object.entries(example.mapping).sort(([a], [b]) => a.localeCompare(b)) : [],
+      isRecord(example.aggregate) ? Object.entries(example.aggregate).sort(([a], [b]) => a.localeCompare(b)) : [],
+    ] : []
+    const signature = JSON.stringify([role, title || component.id, ...bindings])
     const keep = index < requiredCount || !signatures.has(signature) && (semantic || !purpose
       || purpose === 'overview' && component.kind === 'chart' || guidance.purposes.includes(purpose))
     if (keep) signatures.add(signature)
@@ -257,6 +264,10 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
   }
   const appearance = suggestedPresentation ? registeredPresentationSettings(value.props, component.propsSchema) : value.props
   const decoration = suggestedPresentation ? registeredPresentationSettings(value.style, component.styleSchema) : value.style
+  if (suggestedPresentation && componentId === 'process.flow-chart' && isRecord(appearance)) {
+    if (appearance.direction === 'TB' || appearance.direction === 'vertical') appearance.direction = 'TD'
+    if (appearance.direction === 'horizontal') appearance.direction = 'LR'
+  }
   const config = variant ? { ...isRecord(appearance) ? appearance : {}, ...variant.props } : appearance
   const props = pending ? draftProps(component, config) : (value.props ?? {}) as Record<string, unknown>
   const style = pending && component.styleSchema ? checkedConfig(decoration, component.styleSchema, '组件样式') : (decoration ?? {}) as Record<string, unknown>
@@ -266,6 +277,15 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
       rows: aggregateDraftRows(examples?.get(value.example.dataset), value.example.aggregate, title),
       mapping: value.example.mapping,
     }, component.fields, componentId) : undefined
+  if (pending && isRecord(value.example) && isRecord(value.example.aggregate)) {
+    const { method } = value.example.aggregate
+    if ((componentId === 'chart.pie' || componentId === 'dsh-context.donut') && (method === 'ratio' || method === 'average')) {
+      throw new StoreError('invalid-draft-example', `「${title}」各组分别计算的比率或均值不能直接相加。请保留原指标，改用比较图或表格。`)
+    }
+    if (componentId === 'chart.scatter' && !example) {
+      throw new StoreError('invalid-draft-example', `「${title}」散点图需同一条记录的 x 和 y。若每行已是一次观察，请去掉 aggregate，直接映射两个数值列。`)
+    }
+  }
   if (pending && isRecord(value.example) && value.example.aggregate !== undefined && !example) {
     throw new StoreError('invalid-draft-example', `「${title}」请把组件字段映射到 aggregate.groupBy 和 aggregate.output，并选择合适的组件角色。`)
   }
@@ -721,6 +741,12 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
 function matchDraftCards(page: WorkbenchDoc['pages'][number], target: string | undefined, registry: readonly CatalogComponent[]): readonly Block[] {
   const label = target && draftText(target)
   if (label === '首张') return page.blocks.slice(0, 1)
+  if (label === '左图' || label === '右图') {
+    if (page.blocks.length !== 2) return []
+    const [left, right] = [...page.blocks].sort((a, b) => a.x - b.x)
+    if (!left || !right || left.x + left.w > right.x || left.y + left.h <= right.y || right.y + right.h <= left.y) return []
+    return [label === '左图' ? left : right]
+  }
   const ordinal = label?.match(/^(?:第([一二三四五六七八九十]|1[0-2]|[1-9])(?:张|个|项)(?:卡片|图表|图|组件)?|(?:card|chart) (1[0-2]|[1-9]))$/u)
   if (ordinal) {
     const value = ordinal[1] ?? ordinal[2]
@@ -1115,7 +1141,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const examples = pending ? indexDraftExampleRows(input.draftExamples) : undefined
   const chartCount = charts.length
-  const proposals = examples && owner.galleryDraft && owner.semanticDraft ? resolveDraftAggregations(charts, examples) : charts
+  const proposals = examples && owner.galleryDraft && owner.semanticDraft ? resolveDraftAggregations(charts, examples, owner.draftRequirements) : charts
   const components = proposals.map((chart, index) => {
     const preset = locked?.[index]?.props
     const configured = preset && isRecord(chart) ? { ...chart, variant: undefined, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart

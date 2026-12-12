@@ -70,6 +70,13 @@ export function projectLngLat(lng: number, lat: number): [number, number] {
   ]
 }
 
+export function unprojectLngLat(x: number, y: number): [number, number] {
+  return [
+    GEO_PROJECTION.minLng + (x - GEO_PROJECTION.offsetX) / (GEO_PROJECTION.kx * GEO_PROJECTION.scale),
+    GEO_PROJECTION.maxLat - (y - GEO_PROJECTION.offsetY) / GEO_PROJECTION.scale,
+  ]
+}
+
 /** Built-in city coordinates projected into viewBox space. */
 export const CITY_POINT: Record<string, [number, number]> = Object.fromEntries(
   CITY_LNG_LAT.map(([name, lng, lat]) => [name, projectLngLat(lng, lat)]),

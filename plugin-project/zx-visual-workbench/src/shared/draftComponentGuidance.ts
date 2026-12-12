@@ -1,4 +1,5 @@
 import type { LocalText } from './schema.ts'
+import { ADVANCED_ECHARTS_CHARTS } from './advancedEchartsCharts.ts'
 
 export const COMPONENT_GRID = { columns: 12, rows: 24, columnStep: 90, rowStep: 35, gap: 8 } as const
 
@@ -238,7 +239,7 @@ const comboVariants: Readonly<Record<string, readonly [example: Copy, limits: Co
 /** Readable minimum geometry includes the space for common headings, labels, and legends. */
 export function getDraftComponentGuidance(componentId: string, props: Props = {}): DraftComponentGuidance {
   const metadata = Object.hasOwn(defaults, componentId) ? defaults[componentId]
-    : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? notes
+    : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? advancedGuidance(componentId) ?? notes
   const base = { ...metadata, geometry: mediaGeometry(componentId, props, componentSizes.get(componentId) ?? metadata.geometry),
     alternatives: metadata.alternatives.filter(id => id !== componentId) }
   if (componentId === 'chart.bar') {
@@ -334,6 +335,34 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
 
 export function hasDraftComponentGuidance(componentId: string): boolean {
   return Object.hasOwn(defaults, componentId) || Object.hasOwn(supplemental, componentId) || byId.has(componentId)
+    || Object.hasOwn(ADVANCED_ECHARTS_CHARTS, componentId)
+}
+
+const advancedFieldGuidance = {
+  values: ['comparison', '一列对象名称和一列数值。', 'An item name and a numeric value.'],
+  matrix: ['comparison', '每条记录包含行类别、列类别和数值。', 'Each record needs a row category, column category and measure.'],
+  edges: ['relationships', '每条连线都有来源、目标和非负权重。', 'Every edge needs a source, target and nonnegative weight.'],
+  xyz: ['correlation', '三列数值对应 X、Y、Z 轴。', 'Use three numeric columns for the X, Y and Z axes.'],
+  coordinates: ['distribution', '每个对象包含两列数值坐标。', 'Each item needs two numeric coordinates.'],
+  routes: ['relationships', '每条路线需要成对的起点和终点坐标。', 'Use paired start and end coordinates for every path.'],
+  geoRoutes: ['regional', '每条路线需要起点和终点的经度、纬度。', 'Use longitude and latitude for both geographic endpoints.'],
+  vectors: ['distribution', '在规则网格上记录 X、Y 和两个方向的速度。', 'Record X, Y and both velocity components on a regular grid.'],
+  regions: ['regional', '使用与省级边界对应的地区名称以及一列数值。', 'Use province names matching the map and one measure.'],
+  intervals: ['comparison', '对象名称、起点和终点，起止值使用相同单位。', 'Use an item name and two endpoints with matching units.'],
+} as const
+
+function advancedGuidance(id: string): DraftComponentGuidance | undefined {
+  if (!Object.hasOwn(ADVANCED_ECHARTS_CHARTS, id)) return
+  const item = ADVANCED_ECHARTS_CHARTS[id as keyof typeof ADVANCED_ECHARTS_CHARTS]
+  const [purpose, zh, en] = advancedFieldGuidance[item.fields]
+  const spatial = 'webgl' in item && item.webgl
+  return {
+    purposes: [purpose], roles: focus, geometry: spatial ? geometry(7, 9, 10, 11) : broad,
+    question: item.description, conditions: { zh, en }, example: item.description,
+    limits: spatial ? { zh: '需要启用 WebGL。用于对照精确值时可补充明细。', en: 'Requires WebGL. Add details for exact comparisons.' }
+      : { zh: '明确字段口径，使用代表性的数据区间。', en: 'Define comparable fields and use a representative range.' },
+    alternatives: purpose === 'relationships' ? ['chart.graph', 'chart.sankey'] : ['chart.bar', 'chart.scatter'],
+  }
 }
 
 const supplemental: Readonly<Record<string, DraftComponentGuidance>> = {

@@ -63,34 +63,43 @@ const signedBarSample = {
   mapping: { category: 'period', series: 'type', value: 'value' },
 }
 
+export type SampleConfiguration = Pick<Props, 'sample' | 'previewConfig' | 'includeSampleGroup' | 'thumbnail'>
+
+export function componentSample(definition: ComponentDefinition<unknown>, {
+  sample: previewSample, previewConfig, includeSampleGroup = true, thumbnail = false,
+}: SampleConfiguration = {}) {
+  const sample = previewSample ?? (thumbnail && definition.id === 'chart.heatmap' && previewConfig?.['mode'] !== 'calendar' ? heatThumbnailSample
+    : definition.id === 'chart.bar' && previewConfig?.['sampleSigned'] === true ? signedBarSample
+    : definition.id === 'chart.combo' ? comboChartSample(previewConfig?.['composition'])
+    : definition.sample())
+  const config = { ...defaultPropsOf(definition), ...previewConfig }
+  if (definition.id === 'chart.combo' && config['mode'] === 'dual' &&
+    (config['composition'] === 'bar-line' || config['composition'] === 'stacked-line')) config['rightUnit'] = '%'
+  const mapping: Record<string, string> = { ...sample.mapping }
+  if (!includeSampleGroup) delete mapping['group']
+  let rows = sample.rows
+  if (thumbnail) {
+    for (const key of thumbnailOptions) {
+      if (typeof config[key] === 'boolean') config[key] = false
+    }
+    if (definition.id === 'chart.pie' && previewConfig?.['mode'] === undefined) config['mode'] = 'pie'
+    if (definition.id === 'chart.heatmap' && previewConfig?.['mode'] !== 'calendar') config['mode'] = 'matrix'
+    if (definition.id === 'chart.parallel') {
+      config['axisCount'] = 5
+      rows = rows.slice(0, 4)
+    }
+  }
+  const style = defaultStyleOf(definition)
+  if (definition.id === 'chart.combo') style['palette'] = comboSamplePalette(config)
+  return { sample: { rows, mapping }, config, style }
+}
+
 export function ComponentSample({ definition, width, height, thumbnail = false, previewConfig, includeSampleGroup = true,
   sample: previewSample, interaction }: Props): ReactElement {
   const { data, config, style } = useMemo(() => {
-    const sample = previewSample ?? (thumbnail && definition.id === 'chart.heatmap' ? heatThumbnailSample
-      : definition.id === 'chart.bar' && previewConfig?.['sampleSigned'] === true ? signedBarSample
-      : definition.id === 'chart.combo' ? comboChartSample(previewConfig?.['composition'])
-      : definition.sample())
-    const config = { ...defaultPropsOf(definition), ...previewConfig }
-    if (definition.id === 'chart.combo' && config['mode'] === 'dual' &&
-      (config['composition'] === 'bar-line' || config['composition'] === 'stacked-line')) config['rightUnit'] = '%'
-    const mapping: Record<string, string> = { ...sample.mapping }
-    if (!includeSampleGroup) delete mapping['group']
-    let rows = sample.rows
-    if (thumbnail) {
-      for (const key of thumbnailOptions) {
-        if (typeof config[key] === 'boolean') config[key] = false
-      }
-      if (definition.id === 'chart.pie' && previewConfig?.['mode'] === undefined) config['mode'] = 'pie'
-      if (definition.id === 'chart.heatmap') config['mode'] = 'matrix'
-      if (definition.id === 'chart.parallel') {
-        config['axisCount'] = 5
-        rows = rows.slice(0, 4)
-      }
-    }
-    const style = defaultStyleOf(definition)
-    if (definition.id === 'chart.combo') style['palette'] = comboSamplePalette(config)
+    const { sample, config, style } = componentSample(definition, { sample: previewSample, previewConfig, includeSampleGroup, thumbnail })
     return {
-      data: definition.prepare(bindRows(rows, mapping, [], {}), config),
+      data: definition.prepare(bindRows(sample.rows, sample.mapping, [], {}), config),
       config,
       style,
     }

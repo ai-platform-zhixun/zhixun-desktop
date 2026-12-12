@@ -27,7 +27,7 @@ function exampleRows(value: unknown): Rows | undefined {
 }
 
 function unpivotRows(rows: Rows, spec: unknown): Rows | undefined {
-  if (!isRecord(spec)) return undefined
+  if (!isRecord(spec) || !rows[0]) return undefined
   const { key, dimension, value } = spec
   if (typeof key !== 'string' || typeof dimension !== 'string' || typeof value !== 'string'
     || new Set([key, dimension, value]).size !== 3) return undefined

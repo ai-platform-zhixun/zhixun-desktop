@@ -17,7 +17,7 @@ interface VariantGroup {
   options: { value: VariantValue; label: LocalText }[]
 }
 
-const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon'])
+const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon', 'step'])
 const comboKinds: Record<ComboPreviewSeries['kind'] | 'off', LocalText> = {
   bar: { zh: '柱形', en: 'Bar' },
   line: { zh: '折线', en: 'Line' },
@@ -112,11 +112,12 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   return controls
 }
 
-export function GalleryComponentDetails({ definition, theme, lang, initialValues }: {
+export function GalleryComponentDetails({ definition, theme, lang, initialValues, onUse }: {
   definition: ComponentDefinition<unknown>
   theme: 'light' | 'dark'
   lang: Lang
   initialValues?: GalleryVariantValues
+  onUse?: (sample: ReturnType<typeof galleryVariantPreview>) => void
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
   const [comboSettings, setComboSettings] = useState(initialComboSettings)
@@ -188,6 +189,11 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
         <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
         <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
       </dl>
+      {onUse && <div className="vw-gallery-template-action">
+        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onUse(customPreview)}>
+          {lang === 'zh' ? '添加到画布' : 'Add to canvas'}
+        </button>
+      </div>}
     </>
   )
 }

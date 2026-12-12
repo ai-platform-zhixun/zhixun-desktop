@@ -52,10 +52,10 @@ function diagram(props: ComponentRenderProps, theme: ChartTheme, nodes: DiagramN
     edgeLabel: { show: !props.thumbnail && settings.directed === true && !settings.hideLinkLabel,
       formatter: params => params.value == null ? '' : String(params.value), color: theme.muted, fontSize: 10 },
     edgeSymbol: settings.directed ? ['none', 'arrow'] : ['none', 'none'], edgeSymbolSize: 6,
-    lineStyle: { color: theme.grid, width: 1.4, curveness: settings.directed ? 0.06 : 0.12 },
+    lineStyle: { color: settings.directed ? theme.muted : theme.grid, width: 1.4, curveness: settings.directed ? 0.06 : 0.12 },
     emphasis: { focus: 'adjacency' }, blur: { itemStyle: { opacity: 0.35 }, lineStyle: { opacity: 0.2 } },
     data: nodes.map((node, index) => {
-      const { x, y } = positions[index]
+      const { x, y } = positions[index]!
       const group = groups.indexOf(node.group)
       return { id: node.id, name: node.label, category: group, value: node.size ?? 1,
         x: dx ? x * width / dx : 0, y: dy ? y * height / dy : 0,
@@ -65,7 +65,7 @@ function diagram(props: ComponentRenderProps, theme: ChartTheme, nodes: DiagramN
         payload: { category: node.id, node: node.id, label: node.label, group: node.group },
       }
     }),
-    links: links.map(link => ({ source: link.source, target: link.target, value: link.weight,
+    links: links.map(link => ({ source: link.source, target: link.target, ...(link.weight !== undefined ? { value: link.weight } : {}),
       ...(link.label ? { label: { formatter: link.label } } : {}),
       payload: { source: link.source, target: link.target, category: link.source },
       lineStyle: { width: Math.min(5, Math.max(1, (link.weight ?? 4) / 3)), opacity: chartOpacity(props, link.source, link.target),

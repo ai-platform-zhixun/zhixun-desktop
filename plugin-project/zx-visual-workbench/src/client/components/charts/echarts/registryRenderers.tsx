@@ -117,6 +117,17 @@ export function useEChartsRenderer(definition: Definition): Definition {
   if (propsSchema.type === 'object' && definition.id === lineChart.id) {
     const properties = { ...propsSchema.properties, rangeZoom: {
       type: 'boolean' as const, title: { zh: '启用时间范围缩放', en: 'Zoom time range' }, default: false,
+    }, stacked: {
+      type: 'boolean' as const, title: { zh: '堆叠系列', en: 'Stack series' }, default: false,
+      labels: { true: { zh: '堆叠', en: 'Stacked' }, false: { zh: '平铺', en: 'Separate' } },
+    }, step: {
+      type: 'enum' as const, title: { zh: '阶梯连接', en: 'Step alignment' }, default: 'off',
+      options: [
+        { value: 'off', label: { zh: '关闭', en: 'Off' } },
+        { value: 'start', label: { zh: '起点', en: 'Start' } },
+        { value: 'middle', label: { zh: '中点', en: 'Middle' } },
+        { value: 'end', label: { zh: '终点', en: 'End' } },
+      ],
     } }
     return { ...definition, render, propsSchema: { ...propsSchema, properties } }
   }

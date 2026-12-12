@@ -9,6 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { echartsGLResolver } from './echarts-gl-resolver.mjs'
 
 const pluginRoot = resolve(import.meta.dirname, '..')
 const worktree = resolve(pluginRoot, '../..')
@@ -66,9 +67,11 @@ const client = await esbuild.build({
   jsx: 'automatic',
   external,
   treeShaking: true,
+  minifySyntax: true,
   minifyWhitespace: true,
   legalComments: 'none',
   loader: { '.css': 'text' },
+  plugins: [echartsGLResolver],
   define: { 'process.env.NODE_ENV': '"production"' },
   logLevel: 'warning',
 })
@@ -95,6 +98,8 @@ for (const [source, name] of [
   [join(dirname(echartsManifest), 'LICENSE'), 'echarts-LICENSE.txt'],
   [join(dirname(echartsManifest), 'NOTICE'), 'echarts-NOTICE.txt'],
   [join(dirname(echartsManifest), 'licenses', 'LICENSE-d3'), 'echarts-d3-LICENSE.txt'],
+  [join(dirname(require.resolve('echarts-gl/package.json')), 'LICENSE'), 'echarts-gl-LICENSE.txt'],
+  [join(dirname(require.resolve('claygl/package.json')), 'LICENSE'), 'claygl-LICENSE.txt'],
   [join(dirname(resolveChartDependency('zrender/package.json')), 'LICENSE'), 'zrender-LICENSE.txt'],
   [join(dirname(resolveChartDependency('tslib')), 'LICENSE.txt'), 'tslib-LICENSE.txt'],
   [join(dirname(resolveChartDependency('tslib')), 'CopyrightNotice.txt'), 'tslib-CopyrightNotice.txt'],
@@ -120,6 +125,7 @@ try {
     platform: 'node',
     format: 'cjs',
     jsx: 'automatic',
+    plugins: [echartsGLResolver],
     alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })

@@ -8,7 +8,8 @@ import { DraftTargetChoiceError, executeVisualWorkbench, loadCatalog } from './s
 import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
 import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
-import { DRAFT_PURPOSES, rankDraftComponentChoices } from '../shared/draftComponentGuidance'
+import { DRAFT_PURPOSES } from '../shared/draftComponentGuidance'
+import { businessCandidates } from '../shared/draftBusinessCandidates'
 import { draftConstraintText } from './gallery-draft-intent'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
@@ -147,7 +148,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
     parameters: { query: { ...STRING, description: 'A business question such as 出差都去哪儿, or a component name, variant, or ID.' },
       kind: { ...STRING, description: 'Optional component family, for example chart, ui, process, or widget.' },
       limit: { type: 'integer' }, draft: { type: 'boolean' },
-      purpose: { ...STRING, enum: DRAFT_PURPOSES, description: 'In draft mode, the purpose the component must answer. Use regional for spatial patterns, comparison for exact rankings, and composition for parts of one total.' },
+      purpose: { ...STRING, description: `Optional draft purpose. Prefer one of ${DRAFT_PURPOSES.join(', ')}. Put the business question in query.` },
       role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'] },
       availableColumns: { type: 'integer' }, availableRows: { type: 'integer' },
     },
@@ -156,14 +157,16 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args): Promise<InferValue<typeof CATALOG_OUTPUT>> {
-      const query = args.query?.trim().toLowerCase() ?? ''
+      const purpose = DRAFT_PURPOSES.find(key => key === args.purpose?.trim().toLowerCase())
+      const query = [args.query, args.draft && !purpose ? args.purpose : undefined].filter(Boolean).join(' ').trim().toLowerCase()
       const limit = Math.max(1, Math.min(32, args.limit ?? 12))
       if (isDevelopmentDiagramRequest(query)) return { total: 0, components: [] }
       const candidates = (await loadCatalog()).filter(component => allowsWorkbenchComponent(component.id)
         && (args.kind === undefined || args.kind === component.kind || args.kind === component.id))
       if (args.draft) {
-        const choices = rankDraftComponentChoices({ query, purpose: args.purpose, role: args.role, availableColumns: args.availableColumns,
-          availableRows: args.availableRows }, candidates)
+        const choices = businessCandidates({ query, ...(purpose && { purpose }), ...(args.role && { role: args.role }),
+          ...(args.availableColumns !== undefined && { availableColumns: args.availableColumns }),
+          ...(args.availableRows !== undefined && { availableRows: args.availableRows }) }, candidates)
         // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
         return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))
       }

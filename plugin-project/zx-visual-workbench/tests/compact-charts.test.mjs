@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -16,7 +17,7 @@ const { outputFiles } = await esbuild.build({
     contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx"; export * from "../src/client/app/draftPreview.ts"; export * from "../src/client/components/charts/echarts/cartesianOptions.ts"; export * from "../src/client/components/charts/echarts/optionTypes.ts"; export * from "../src/client/components/charts/echarts/specialOptions.ts";',
     resolveDir: import.meta.dirname,
   },
-  plugins: [{ name: 'shared-react', setup(build) {
+  plugins: [echartsGLResolver, { name: 'shared-react', setup(build) {
     build.onResolve({ filter: /^react(?:\/jsx-runtime)?$/ }, args => ({
       path: args.path === 'react' ? reactPath : resolve(reactPath, 'jsx-runtime.js'), external: true,
     }))
@@ -360,6 +361,7 @@ test('keyboard and arcs update a linked table, and selection survives drilldown 
   const requireWeb = createRequire(resolve(import.meta.dirname, '../../../apps/web/package.json'))
   const { chromium } = requireWeb('playwright')
   const { outputFiles: bundle } = await esbuild.build({
+    plugins: [echartsGLResolver],
     stdin: {
       loader: 'tsx', resolveDir: import.meta.dirname,
       contents: `
