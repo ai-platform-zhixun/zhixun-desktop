@@ -46,7 +46,8 @@ const resizeMode = mode === '--gallery-resize'
 const usageMode = mode === '--gallery-usage'
 const threeTurnMode = mode === '--gallery-three-turn'
 const historyTitlesMode = mode === '--gallery-history-titles'
-const galleryMode = mode === '--gallery' || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+const componentGalleryMode = mode === '--gallery-components'
+const galleryMode = mode === '--gallery' || componentGalleryMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
 const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
 const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
@@ -495,7 +496,9 @@ async function openWorkbench(page) {
 
 async function verifyInstalledGallery(page, proxyPort) {
   const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
-    ? (name, element) => element.screenshot({ path: join(root, 'dist/dce-super-harness', `zx-visual-workbench-gallery-${name}.png`), scale: 'css' })
+    ? (name, element) => element.screenshot({
+      path: join(componentGalleryMode ? dirname(installer) : join(root, 'dist/dce-super-harness'), `zx-visual-workbench-gallery-${name}.png`), scale: 'css',
+    })
     : undefined
   await openWorkbenchPanel(page, capture)
   if (capture) {
@@ -511,6 +514,7 @@ async function verifyInstalledGallery(page, proxyPort) {
     switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
   })
   console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
+  if (componentGalleryMode) return
   const pane = page.getByRole('complementary', { name: '会话', exact: true })
   await useTestModel(page, pane)
   await pane.locator('[data-composer-input][contenteditable="true"]').first().fill(galleryVagueInstruction)
