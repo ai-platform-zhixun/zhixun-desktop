@@ -267,7 +267,7 @@ export class GalleryWorkspaceStore {
         this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id]) })
   }
 
-  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered' | 'confirmedFocus'> | undefined {
+  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered' | 'confirmedFocus' | 'local'> | undefined {
     return this.draftTurns.get(sessionId)
   }
 
@@ -323,6 +323,7 @@ export class GalleryWorkspaceStore {
     signal.throwIfAborted()
     const turn = this.draftTurns.get(sessionId)
     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
+    if (turn.intent.choiceOnly) throw new StoreError('draft-choice-required', '本轮只讨论选项，不生成或修改草稿。')
     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
     if (turn.intent.needsUserChoice && !turn.confirmedFocus) throw new StoreError('draft-choice-required', '用户要求先选择。请先提交可点击选项，取得用户选择后再保存草稿。')
     if (this.turnScopeConflict(sessionId)) throw new StoreError('conflict', '此轮消息的作用范围不一致。请在当前页面重新提交所需修改。')

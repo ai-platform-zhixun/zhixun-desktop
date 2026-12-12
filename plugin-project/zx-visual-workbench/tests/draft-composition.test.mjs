@@ -150,8 +150,11 @@ test('technical diagrams stay outside the workbench while business structures an
     owner, undefined, registry.all()), { code: 'outside-scope' })
   assert.deepEqual(artifacts.list(owner.sessionId), [])
   for (const prompt of ['制作企业组织架构图', '做一个开发项目排期甘特图', '做系统架构评审通过率统计',
-    '不要生成系统架构图，做差旅费用看板']) {
+    '不要生成系统架构图，做差旅费用看板', '各类图书的借阅量排名', '哪类图书借阅量最高', '统计各类图片占比']) {
     assert.equal(evaluateDraftTurn([], prompt, false).developmentDiagram, undefined, prompt)
+  }
+  for (const prompt of ['画订单类图', '不要画系统架构图但要生成 UML 类图']) {
+    assert.equal(evaluateDraftTurn([], prompt, false).developmentDiagram, true, prompt)
   }
   const followUp = evaluateDraftTurn([
     { role: 'user', text: '展示各部门的业务数据' },
@@ -199,6 +202,28 @@ test('the registered component and gallery variant sets have readable selection 
   assert.notEqual(horizontal.example.zh, vertical.example.zh)
   assert.ok(getDraftComponentGuidance('chart.bar', { mode: 'grouped' }).geometry.legendRows > 0)
   assert.ok(getDraftComponentGuidance('chart.pie', { mode: 'nested-donut' }).geometry.minColumns > 5)
+})
+
+test('multi-goal retrieval reserves space for each purpose regardless of word order', () => {
+  const definitions = registry.all().map(component => ({ ...component, draftVariants: draftComponentVariants(component.id) }))
+  for (const [a, b, x, y] of [
+    ['国内出差目的地分布', '部门排名', 'chart.map', 'chart.bar'],
+    ['比较各仓的逾期件数', '每月趋势', 'chart.bar', 'chart.line'],
+    ['各培训环节转化', '报名渠道构成', 'chart.funnel', 'chart.pie'],
+    ['客诉类型占比', '投诉明细', 'chart.pie', 'ui.table'],
+    ['车间能耗趋势', '班组排名', 'chart.line', 'chart.bar'],
+    ['各省退货量', '退货原因构成', 'chart.map', 'chart.pie'],
+    ['订单明细', '门店排名', 'ui.table', 'chart.bar'],
+    ['各省网点分布', '每月开店趋势', 'chart.map', 'chart.line'],
+    ['文物捐赠渠道份额', '各地市接收情况', 'chart.pie', 'chart.map'],
+  ]) {
+    for (const query of [a + '，还要' + b, b + '，还要' + a]) {
+      const choices = rankDraftComponentChoices({ query }, definitions).slice(0, 12)
+      const ids = choices.map(item => item.componentId)
+      assert.ok(ids.includes(x) && ids.includes(y), query + ' ' + ids.join(','))
+      assert.equal(new Set(choices.map(item => JSON.stringify([item.componentId, item.variant]))).size, choices.length)
+    }
+  }
 })
 
 test('space and purpose filter the registered candidate set', () => {
@@ -302,6 +327,92 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
   assert.equal(revised.receipt.artifactId, receipt.artifactId)
   assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
   assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
+})
+
+test('choice before generation keeps ordinary alternatives and blocks the first write', () => {
+  const intent = evaluateDraftTurn([], '我要比较三座仓库的人均分拣件数。分母是全体员工还是只算上岗的？这件事先让我选，确认前不要生成。', false)
+  assert.equal(intent.draft, true)
+  assert.equal(intent.force, false)
+  assert.equal(intent.questionKind, 'user-options')
+  assert.deepEqual(intent.questionOptions, ['全体员工', '只算上岗的'])
+  const explore = evaluateDraftTurn([], '我们托育中心想做点东西，先给我几个方向选，别画。', false)
+  assert.equal(explore.needsUserChoice, true)
+  assert.equal(explore.choiceOnly, true)
+  assert.equal(explore.force, false)
+  assert.equal(evaluateDraftTurn([], '先不要生成，讨论一下统计口径', false).draft, false)
+})
+
+test('draft measures reconcile across views, with explicit independent scopes and read-back', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-totals-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const owner = { sessionId: 'totals', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '比较维修故障类型和各周的报修次数', signal: t.signal }
+  const run = (draftExamples, charts) => executeVisualWorkbench(artifacts, { kind: 'draft', title: '维修巡查', draftExamples, charts },
+    owner, undefined, registry.all())
+  const card = (componentId, dataset, category) => ({ componentId, title: category + '报修次数',
+    example: { dataset, mapping: { category, value: '报修次数' } } })
+  const a = { id: 'a', rows: [{ 故障: '电路', 报修次数: 44 }, { 故障: '液压', 报修次数: 110 }] }
+  const b = { id: 'b', rows: [{ 周: '第一周', 报修次数: 300 }, { 周: '第二周', 报修次数: 371 }] }
+  const cards = [card('chart.bar', 'a', '故障'), card('chart.line', 'b', '周')]
+  await assert.rejects(run([a, b], cards), /154.*671/u)
+  const alias = { id: 'b', rows: [{ 周: '第一周', 报修量: 300 }, { 周: '第二周', 报修量: 371 }] }
+  const renamed = { ...cards[1], example: { dataset: 'b', mapping: { category: '周', value: '报修量' } } }
+  await assert.rejects(run([a, alias], [cards[0], renamed]), /一个数值列/u)
+  const mixed = { id: 'mixed', rows: [{ 故障: '电路', 周: '一', 报修量: 2, 报修次数: 4 }, { 故障: '液压', 周: '二', 报修量: 3, 报修次数: 6 }] }
+  const mixedCharts = [cards[0], renamed].map(item => ({ ...item, example: { ...item.example, dataset: 'mixed' } }))
+  await assert.rejects(run([mixed], mixedCharts), /一个数值列/u)
+  const leaders = { id: 'a', differentLeaders: { groupBy: '故障', value: '报修次数', denominator: '台数' },
+    rows: a.rows.map(row => ({ ...row, 台数: 200 })) }
+  await assert.rejects(run([leaders], [cards[0]]), /不能是同一组/u)
+  await assert.rejects(run([a], [cards[0], { componentId: 'ui.metric-card', role: 'metric', title: '最大报修量' }]), /最大报修量/u)
+  await assert.rejects(run([a], [cards[0], { componentId: 'chart.line', role: 'support', title: '报修走势',
+    example: { dataset: 'a', mapping: { category: '缺失', value: '报修次数' } } }]), /报修走势/u)
+  const details = { id: 'rows', rows: [{ 故障: '电路', 周: '第一周', 报修次数: 110 }, { 故障: '液压', 周: '第二周', 报修次数: 44 }] }
+  const table = { componentId: 'ui.table', title: '明细', example: { dataset: 'rows', mapping: {} } }
+  await assert.rejects(run([a, details], [cards[0], table]), /分组/u)
+  await assert.rejects(run([a, { ...a }], [cards[0]]), /重复/u)
+  assert.equal(artifacts.list('totals').length, 0)
+  await executeVisualWorkbench(artifacts, { kind: 'draft', title: '工厂生产', draftExamples: [
+    { id: 'output', rows: [{ 季度: 'Q1', 产量_件: 128000 }, { 季度: 'Q2', 产量_件: 145000 }] },
+    { id: 'scrap', rows: [{ 车间: '一车间', 报废件数: 860 }, { 车间: '二车间', 报废件数: 740 }] },
+  ], charts: [
+    { componentId: 'chart.line', title: '各季度工厂产量', example: { dataset: 'output', mapping: { category: '季度', value: '产量_件' },
+      aggregate: { groupBy: '季度', value: '产量_件', output: '产量', method: 'sum' } } },
+    { componentId: 'chart.bar', title: '本月各车间报废件数', example: { dataset: 'scrap', mapping: { category: '车间', value: '报废件数' } } },
+  ] }, { ...owner, draftRequirements: '按季度看工厂产量，再按车间比较本月报废件数。只要这两项。' }, undefined, registry.all())
+  await run([{ ...mixed, independentMeasures: true }], mixedCharts)
+  const tickets = { id: 'tickets', rows: [{ 片区: '南', 网点: '小楼', 本月报障单数: 45, 未处理工单数: 8 },
+    { 片区: '北', 网点: '中街', 本月报障单数: 90, 未处理工单数: 2 }] }
+  const ticketCharts = [['片区', '本月报障单数'], ['网点', '未处理工单数']].map(([category, value]) => ({
+    componentId: 'chart.bar', title: category + value, example: { dataset: 'tickets', mapping: { category, value } },
+  }))
+  const distinct = await run([tickets], [...ticketCharts, { componentId: 'ui.table', title: '核对明细',
+    example: { dataset: 'tickets', mapping: { 片区: '片区', 网点: '网点' } } }])
+  assert.equal(distinct.doc.pages[0].blocks.length, 3)
+  assert.deepEqual(distinct.doc.pages[0].blocks[2].draftExample.rows, tickets.rows)
+  await run([{ ...leaders, rows: [{ ...a.rows[0], 台数: 50 }, { ...a.rows[1], 台数: 200 }] }], [cards[0]])
+  await run([{ ...a, scope: '未结案' }, { ...b, scope: '全部' }], cards)
+  const shared = cards.map(item => ({ ...item, example: { ...item.example, dataset: 'rows',
+    aggregate: { method: 'sum', groupBy: item.example.mapping.category, value: '报修次数', output: '报修次数' } } }))
+  const saved = await run([details], [...shared, table])
+  const grid = { id: 'rows', unpivot: { key: '周', dimension: '故障', value: '报修次数' },
+    rows: [{ 周: '第一周', 电路: 44, 液压: 6 }, { 周: '第二周', 电路: 20, 液压: 84 }] }
+  const expanded = await run([grid], [...shared, table])
+  const blocks = expanded.doc.pages[0].blocks
+  assert.deepEqual(blocks[0].draftExample.rows, [{ 故障: '电路', 报修次数: 64 }, { 故障: '液压', 报修次数: 90 }])
+  assert.deepEqual(blocks[1].draftExample.rows, [{ 周: '第一周', 报修次数: 50 }, { 周: '第二周', 报修次数: 104 }])
+  assert.equal(blocks[2].draftExample.rows.length, 4)
+  const inferred = await run([grid], [
+    { ...shared[0], example: { ...shared[0].example, aggregate: { ...shared[0].example.aggregate, output: '累计' } } },
+    card('chart.line', 'rows', '周'),
+  ])
+  assert.equal(inferred.doc.pages[0].blocks[0].draftExample.mapping.value, '累计')
+  assert.deepEqual(inferred.doc.pages[0].blocks[1].draftExample.rows, blocks[1].draftExample.rows)
+  await assert.rejects(run([{ ...grid, rows: [grid.rows[0], { 周: '第二周', 电路: 5 }] }], shared), { code: 'invalid-draft-example' })
+  const { doc } = artifacts.get('totals', saved.receipt.artifactId, saved.receipt.revisionId)
+  assert.deepEqual(doc.pages[0].blocks.map(b => b.draftExample.rows.reduce((n, row) => n + row.报修次数, 0)), [154, 154, 154])
+  assert.ok(doc.dataSources.every(source => !source.rows.length))
 })
 
 test('a user-owned clarification presents their quoted options before generation', () => {

@@ -102,10 +102,12 @@ export const cartesianOptions: ChartOptions<CartesianData> = (props, theme) => {
 export const scatterOptions = (effect: boolean): ChartOptions<ScatterData> => (props, theme) => {
   const { data, config, thumbnail } = props
   if (!data.points.length) return
-  const showLegend = !thumbnail && data.seriesNames.length > 1
+  // Missing group labels still represent observations, including an entirely ungrouped dataset.
+  const names = [...new Set(data.points.map(point => point.series))]
+  const showLegend = !thumbnail && names.length > 1
   const bubbles = config['mode'] === 'bubble'
-  const series: EChartsOption['series'] = data.seriesNames.map((name, index) => ({
-    name, type: effect ? 'effectScatter' : 'scatter', emphasis: focus, blur,
+  const series: EChartsOption['series'] = names.map((name, index) => ({
+    name: name || (showLegend ? '未分组' : ''), type: effect ? 'effectScatter' : 'scatter', emphasis: focus, blur,
     itemStyle: { color: theme.color(index) },
     ...(effect && !thumbnail ? { rippleEffect: { period: Math.max(0.1, Number(config['rippleDuration'] ?? 3)), scale: 2 } } : {}),
     data: data.points.filter(point => point.series === name).map(point => ({
@@ -118,9 +120,13 @@ export const scatterOptions = (effect: boolean): ChartOptions<ScatterData> => (p
   const trend = data.trend
   if (!effect && trend && config['showTrend'] !== false) series.push({ type: 'line', silent: true, symbol: 'none',
     lineStyle: { color: theme.muted, type: 'dashed', width: 1 }, data: [data.xMin, data.xMax].map(x => [x, x * trend.slope + trend.intercept]) })
-  return { grid: plotGrid(showLegend), legend: chartLegend(showLegend, theme),
-    xAxis: { ...valueAxis(theme, config['showGrid'] !== false), scale: true, name: String(config['xLabel'] ?? '') },
-    yAxis: { ...valueAxis(theme, config['showGrid'] !== false), scale: true, name: String(config['yLabel'] ?? '') }, series }
+  const axis = { ...valueAxis(theme, config['showGrid'] !== false), scale: true, nameLocation: 'middle' as const,
+    nameTextStyle: { color: theme.muted, fontSize: 11 } }
+  const x = thumbnail ? '' : String(config['xLabel'] || data.xField || '')
+  const y = thumbnail ? '' : String(config['yLabel'] || data.yField || '')
+  return { grid: { ...plotGrid(showLegend), left: y ? 67 : 49, bottom: x ? 46 : 26 }, legend: chartLegend(showLegend, theme),
+    xAxis: { ...axis, name: x, nameGap: 28, nameTruncate: { maxWidth: Math.max(30, props.width - 90) } },
+    yAxis: { ...axis, name: y, nameGap: 45, nameTruncate: { maxWidth: Math.max(30, props.height - 70) } }, series }
 }
 
 export const contextStackedOptions: ChartOptions<ReturnType<typeof dshContextStackedBar.prepare>> = (props, theme) => {

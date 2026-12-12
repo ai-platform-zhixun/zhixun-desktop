@@ -14,7 +14,8 @@ import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
 import { instantiateBusinessTemplate } from './business-templates'
 import { prepareDraftExamples } from './draft-examples'
-import { aggregateDraftRows } from './draft-aggregation'
+import { aggregateDraftRows, resolveDraftAggregations } from './draft-aggregation'
+import { checkDraftConsistency } from './draft-consistency'
 import { layoutDraftBlocks } from './draft-layout'
 import { getDraftComponentGuidance, inferDraftPurpose, mentionsInternationalGeography, type DraftComponentGuidance, type DraftComponentVariant } from '../shared/draftComponentGuidance'
 import { ADD_DRAFT_BLOCK, DRAFT_COMPONENT_ALIASES, draftActionText, draftCardRename, prohibitsDraftEdit, readDraftEdit, REMOVE_DRAFT_BLOCK, REPLACE_DRAFT_BLOCK,
@@ -934,12 +935,14 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
       if (incomplete) throw new StoreError('invalid-draft-relation',
         `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
-      const lead = doc.pages[0]?.blocks[0]
-      if (primary && lead && !lead.draftExample && (primary.kind === 'chart' || primary.kind === 'process'
-        || primary.fields.some(field => field.required))) {
-        const fields = primary.fields.filter(field => field.required).map(field => `${field.key}（${field.label.zh}）`).join('、')
+      if (primary) for (const block of doc.pages[0]?.blocks ?? []) {
+        if (block.draftExample) continue
+        const component = catalog.find(entry => entry.id === block.componentId)
+        if (!component || component.kind !== 'chart' && component.kind !== 'process' && component.id !== 'ui.table'
+          && !component.fields.some(field => field.required)) continue
+        const fields = component.fields.filter(field => field.required).map(field => `${field.key}（${field.label.zh}）`).join('、')
         throw new StoreError('invalid-draft-example',
-          `「${lead.title}」缺少可展示的业务示意数据。保留当前业务口径，在 draftExamples 提供示意行，在主图的 example 中引用数据集 ID 并映射字段角色${fields ? `：${fields}` : ''}。只需先提交满足本轮要求的卡片。`)
+          `「${block.title}」缺少可展示的业务示意数据。保留当前业务口径，在 draftExamples 提供示意行，在该卡的 example 中引用数据集 ID 并映射字段角色${fields ? `：${fields}` : ''}。若该卡只重复已有结论且用户未要求，去掉它。`)
       }
     }
     owner.signal.throwIfAborted()
@@ -1073,8 +1076,8 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     && !owner.creationTemplate && Array.isArray(input.charts)
   if (semanticCreation && !required.length && Array.isArray(charts)) {
     const lead = charts.findIndex(chart => isRecord(chart) && chart.role === 'main')
-    if (lead > 0) charts = [charts[lead], ...charts.filter((_, index) => index !== lead)]
-    if (SINGLE_DRAFT_VIEW.test(evidence)) charts = charts.slice(0, 1)
+    const ordered = lead > 0 ? [charts[lead], ...charts.filter((_, index) => index !== lead)] : charts
+    charts = SINGLE_DRAFT_VIEW.test(evidence) ? ordered.slice(0, 1) : ordered
   }
   if (pending && owner.galleryDraft && !base && !locked?.length && mentionsInternationalGeography(evidence)
     && !required.some(choice => choice.componentId === 'chart.map') && Array.isArray(charts)
@@ -1112,17 +1115,13 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   const examples = pending ? indexDraftExampleRows(input.draftExamples) : undefined
   const chartCount = charts.length
-  const components = charts.flatMap((chart, index) => {
+  const proposals = examples && owner.galleryDraft && owner.semanticDraft ? resolveDraftAggregations(charts, examples) : charts
+  const components = proposals.map((chart, index) => {
     const preset = locked?.[index]?.props
     const configured = preset && isRecord(chart) ? { ...chart, variant: undefined, props: { ...isRecord(chart.props) ? chart.props : {}, ...preset } } : chart
-    try {
-      return [{ chart, ...makeBlock(configured, index, chartCount, table, registry, pending, examples, pending && !base && owner.semanticDraft === true) }]
-    } catch (error) {
-      if (error instanceof StoreError && semanticCreation && index >= Math.max(1, required.length)
-        && isRecord(chart) && chart.role === 'support') return []
-      throw error
-    }
+    return { chart, ...makeBlock(configured, index, chartCount, table, registry, pending, examples, pending && !base && owner.semanticDraft === true) }
   })
+  if (owner.galleryDraft && owner.semanticDraft && examples) checkDraftConsistency(input.draftExamples, examples, components, owner.draftRequirements)
   const pageLayout = layout ?? activePage?.layout ?? 'grid'
   const requestedTitle = input.title === undefined ? undefined : requiredText(input.title, '成果名称')
   const titleContext = [evidence, purpose, base?.name, requestedTitle].filter(Boolean).join('\n')

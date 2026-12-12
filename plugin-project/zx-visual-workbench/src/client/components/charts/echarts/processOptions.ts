@@ -23,29 +23,49 @@ function diagram(props: ComponentRenderProps, theme: ChartTheme, nodes: DiagramN
   if (!nodes.length) return
   const groups = [...new Set(nodes.map(node => node.group))]
   const legend = !props.thumbnail && props.config['showLegend'] !== false && !settings.directed && groups.length > 1
+  // The graph view scales each axis to the occupied bounds. Use pixel positions so that
+  // node boxes and arrowheads keep their aspect ratio, even on a single row or column.
+  const positions = nodes.map((node, index) => {
+    const angle = 2 * Math.PI * index / nodes.length - Math.PI / 2
+    const row = (node.index ?? 0) - ((node.count ?? 1) - 1) / 2
+    const [x, y] = node.layer === undefined ? [Math.cos(angle), Math.sin(angle)] : [node.layer, row]
+    return settings.vertical ? { x: y, y: x } : { x, y }
+  })
+  const span = (key: 'x' | 'y') => {
+    const values = positions.map(item => item[key])
+    const range = Math.max(...values) - Math.min(...values)
+    return range < 1e-6 ? 0 : range
+  }
+  const dx = span('x')
+  const dy = span('y')
+  const boxWidth = props.thumbnail ? 24 : Math.max(42, Math.min(168, Math.floor((props.width - 20) / (dx + 1) * 0.78)))
+  const boxHeight = props.thumbnail ? 13 : Math.max(22, Math.min(36, Math.floor((props.height - 16) / (dy + 1) * 0.66)))
+  const top = legend ? 38 : settings.rectangles ? boxHeight / 2 + 6 : 20
+  const bottom = settings.rectangles ? top : 30
+  const width = dx ? Math.max(2, props.width - (settings.rectangles ? boxWidth + 24 : 90)) : 2
+  const height = dy ? Math.max(2, props.height - top - bottom) : 2
   const series: GraphSeriesOption = {
-    type: 'graph', layout: 'none', top: legend ? 38 : 20, left: 40, right: 40, bottom: 24,
+    type: 'graph', layout: 'none', top: (props.height - height + top - bottom) / 2, left: (props.width - width) / 2, width, height,
     roam: !props.thumbnail, categories: groups.map((name, index) => ({ name, itemStyle: { color: theme.color(index) } })),
     label: { show: !props.thumbnail && props.config['showLabels'] !== false, position: settings.rectangles ? 'inside' : 'bottom',
-      width: 95, overflow: 'truncate', color: settings.rectangles ? '#fff' : theme.ink, fontSize: 10 },
-    edgeLabel: { show: !props.thumbnail && settings.directed === true && !settings.hideLinkLabel, formatter: '{c}', color: theme.muted, fontSize: 9 },
+      width: settings.rectangles ? boxWidth - 8 : 95, overflow: 'truncate', color: settings.rectangles ? '#fff' : theme.ink, fontSize: 11 },
+    edgeLabel: { show: !props.thumbnail && settings.directed === true && !settings.hideLinkLabel,
+      formatter: params => params.value == null ? '' : String(params.value), color: theme.muted, fontSize: 10 },
     edgeSymbol: settings.directed ? ['none', 'arrow'] : ['none', 'none'], edgeSymbolSize: 6,
-    lineStyle: { color: theme.grid, width: 1.4, curveness: settings.directed ? 0.06 : 0.12 },
+    lineStyle: { color: settings.directed ? theme.muted : theme.grid, width: 1.4, curveness: settings.directed ? 0.06 : 0.12 },
     emphasis: { focus: 'adjacency' }, blur: { itemStyle: { opacity: 0.35 }, lineStyle: { opacity: 0.2 } },
     data: nodes.map((node, index) => {
-      const angle = 2 * Math.PI * index / nodes.length - Math.PI / 2
-      const row = (node.index ?? 0) - ((node.count ?? 1) - 1) / 2
-      const [x, y] = node.layer === undefined ? [Math.cos(angle) * 240, Math.sin(angle) * 165] : [node.layer * 150, row * 82]
+      const { x, y } = positions[index]!
       const group = groups.indexOf(node.group)
       return { id: node.id, name: node.label, category: group, value: node.size ?? 1,
-        x: settings.vertical ? y : x, y: settings.vertical ? x : y,
+        x: dx ? x * width / dx : 0, y: dy ? y * height / dy : 0,
         symbol: settings.rectangles ? node.group === 'decision' ? 'diamond' : props.config['nodeShape'] === 'rect' ? 'rect' : 'roundRect' : 'circle',
-        symbolSize: settings.rectangles ? [props.thumbnail ? 24 : 100, props.thumbnail ? 13 : 28] : Math.max(8, Math.min(32, (node.size ?? 16) / 2)),
+        symbolSize: settings.rectangles ? [boxWidth, boxHeight] : Math.max(8, Math.min(32, (node.size ?? 16) / 2)),
         itemStyle: { color: settings.critical?.has(node.id) ? theme.warning : theme.color(node.colorIndex ?? group), opacity: chartOpacity(props, node.id, node.group, node.label) },
         payload: { category: node.id, node: node.id, label: node.label, group: node.group },
       }
     }),
-    links: links.map(link => ({ source: link.source, target: link.target, value: link.weight,
+    links: links.map(link => ({ source: link.source, target: link.target, ...(link.weight !== undefined ? { value: link.weight } : {}),
       ...(link.label ? { label: { formatter: link.label } } : {}),
       payload: { source: link.source, target: link.target, category: link.source },
       lineStyle: { width: Math.min(5, Math.max(1, (link.weight ?? 4) / 3)), opacity: chartOpacity(props, link.source, link.target),
@@ -56,7 +76,7 @@ function diagram(props: ComponentRenderProps, theme: ChartTheme, nodes: DiagramN
 }
 
 export const flowOptions: ChartOptions<ReturnType<typeof flowChart.prepare>> = (props, theme) => diagram(props, theme, props.data.nodes, props.data.links,
-  { directed: true, rectangles: true, vertical: props.config['direction'] !== 'horizontal', hideLinkLabel: props.config['showDecisionLabel'] === false })
+  { directed: true, rectangles: true, vertical: props.config['direction'] === 'TD', hideLinkLabel: props.config['showDecisionLabel'] === false })
 export const dependencyOptions: ChartOptions<ReturnType<typeof dependencyGraph.prepare>> = (props, theme) => diagram(props, theme, props.data.nodes, props.data.links,
   { directed: true, rectangles: true, vertical: props.config['direction'] === 'vertical', critical: props.config['showCriticalPath'] !== false ? new Set(props.data.criticalNodes) : undefined })
 export const lineageOptions: ChartOptions<ReturnType<typeof dataLineage.prepare>> = (props, theme) => diagram(props, theme, props.data.nodes, props.data.links,

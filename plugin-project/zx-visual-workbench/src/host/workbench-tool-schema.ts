@@ -35,9 +35,17 @@ export const DRAFT_APPEARANCE = {
   assumptions: { type: 'array', items: STRING, description: 'Reversible suggestions applied to this draft, such as a default period or sorting. User choices and business facts are separate.' },
   themeMode: { ...STRING, enum: ['light', 'dark'], description: 'Light or dark draft appearance.' },
   layout: { ...STRING, enum: ['grid', 'rows'], description: 'Grid or full-width rows for drafts without a selected template.' },
-  draftExamples: { type: 'array', description: 'Draft preview only. Up to 6 synthetic datasets with 1–36 flat rows each. Name domain-specific columns and units, use numeric cells for measures, and reuse datasets across related views. Do not copy real records.',
+  draftExamples: { type: 'array', description: 'Only synthetic rows for preview. Up to 6 datasets, 1–36 rows each. Use business column names, units and numeric measures. For multiple views of one metric, supply ONE table with all grouping dimensions and use example.aggregate per chart. Reuse those rows in the detail table. Do not invent separate totals or use real records.',
     items: { type: 'object', additionalProperties: false, properties: {
       id: { ...REQUIRED_STRING, description: 'Short unique ASCII key referred to by chart.example.dataset.' },
+      scope: { ...STRING, description: 'One short string per dataset. Use separate datasets for separate periods or populations. Grouping alone does not change scope.' },
+      independentMeasures: { type: 'boolean', description: 'True only for genuinely distinct measures compared across different dimensions, such as sales and returns.' },
+      unpivot: { type: 'object', additionalProperties: false,
+        description: 'Compact cross table. Keep the key column, turn all remaining numeric columns into dimension labels and a single value field. E.g. rows [{week:1,east:5,west:7}], key=week, dimension=region, value=orders. Aggregate each chart by key or dimension. Up to 36 expanded rows.',
+        properties: { key: REQUIRED_STRING, dimension: REQUIRED_STRING, value: REQUIRED_STRING } },
+      differentLeaders: { type: 'object', additionalProperties: false,
+        description: 'When the user wants the highest count and highest rate in different groups, declare the raw columns. Use aggregate.ratio for the rate chart.',
+        properties: { groupBy: REQUIRED_STRING, value: REQUIRED_STRING, denominator: REQUIRED_STRING } },
       rows: { type: 'array', required: true, items: OPEN_OBJECT },
     } } },
 } as const

@@ -462,6 +462,24 @@ export function inferDraftPurpose(query: string): DraftPurpose | undefined {
 /** Rank only registered choices supplied by the caller. Space limits filter out choices that need a larger slot. */
 export function rankDraftComponentChoices(input: DraftChoiceQuery, candidates: readonly DraftChoiceSource[]): DraftComponentChoice[] {
   const query = normalize(input.query ?? '')
+  if (!input.purpose) {
+    const purposes = DRAFT_PURPOSES.map(key => ({ key, index: query.search(purposeQueries[key]) }))
+      .filter(match => match.index >= 0).sort((a, b) => a.index - b.index)
+    if (purposes.length > 1) {
+      // Interleave before applying the caller's limit. One component may serve several goals.
+      const lists = purposes.map(({ key }) => rankDraftComponentChoices({ ...input, purpose: key }, candidates))
+      const ranked = new Map<string, DraftComponentChoice>()
+      for (let i = 0; i < Math.max(...lists.map(list => list.length)); i++) {
+        for (const list of lists) {
+          const choice = list[i]
+          if (!choice) continue
+          const id = JSON.stringify([choice.componentId, choice.variant])
+          if (!ranked.has(id)) ranked.set(id, choice)
+        }
+      }
+      return [...ranked.values()]
+    }
+  }
   const purpose = input.purpose ?? inferDraftPurpose(query)
   const matches: DraftComponentChoice[] = []
   for (const candidate of candidates) {

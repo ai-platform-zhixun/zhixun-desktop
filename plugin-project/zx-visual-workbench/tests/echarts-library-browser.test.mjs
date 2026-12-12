@@ -22,14 +22,14 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       import { schemaDefault } from './src/shared/schema'
       const root = createRoot(document.querySelector('#app'))
       window.samples = registry.all().filter(definition => definition.kind === 'chart' || definition.kind === 'process').map(definition => definition.id)
-      window.showSample = (id, overrides = {}) => {
+      window.showSample = (id, overrides = {}, sample, width = 590, height = 320) => {
         const definition = registry.get(id)
         const config = { ...schemaDefault(definition.propsSchema), ...overrides }
-        const { rows, mapping } = definition.sample()
+        const { rows, mapping } = sample ?? definition.sample()
         const data = definition.prepare(bindRows(rows, mapping, []), config)
         const Chart = definition.render
         root.render(<div className="zx-compact" data-sample={id} key={id}>
-          <Chart data={data} config={config} style={schemaDefault(definition.styleSchema)} width={590} height={320}
+          <Chart data={data} config={config} style={schemaDefault(definition.styleSchema)} width={width} height={height}
             emit={() => {}} filter={{}} clearFilter={() => {}} />
         </div>)
       }
@@ -65,6 +65,50 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       }, id, { timeout: 2500 }).catch(async error => {
         throw new Error(`${id}: ${JSON.stringify(await page.evaluate(() => window.chartStatus()))} ${errors.join(' · ')}`, { cause: error })
       })
+    }
+    // Real drafts omit optional columns and use wider panels than the library samples.
+    const render = async (id, sample, props = {}, width = 1054, height = 301) => {
+      await page.evaluate(args => window.showSample(...args), [id, props, sample, width, height])
+      await page.waitForFunction(id => window.chartStatus()?.sample === id, id)
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      return page.locator('[data-chart-engine]').evaluate(node => ({
+        texts: [...node.querySelectorAll('svg text')].map(item => item.textContent),
+        marks: [...node.querySelectorAll('svg path')].map(item => {
+          const { x, y, width, height } = item.getBoundingClientRect()
+          return { x, y, width, height, fill: getComputedStyle(item).fill }
+        }),
+      }))
+    }
+    const samples = Array.from({ length: 8 }, (_, index) => ({ 起拍价: index + 1, 成交价: 2 + index * 3 }))
+    for (const grouped of [false, true]) {
+      const result = await render('chart.scatter', {
+        rows: samples.map((row, index) => grouped && index > 2 ? { ...row, 组: '陶瓷' } : row),
+        mapping: { x: '起拍价', y: '成交价', ...(grouped ? { series: '组' } : {}) },
+      }, { showTrend: false })
+      assert.equal(result.marks.filter(mark => mark.fill !== 'none' && Math.abs(mark.width - 8) < 0.5 && Math.abs(mark.height - 8) < 0.5).length, 8)
+      assert.ok(result.texts.includes('起拍价') && result.texts.includes('成交价'))
+    }
+    const map = await render('chart.map', {
+      rows: ['河南', '四川', '河北', '云南', '甘肃'].map((省, i) => ({ 省, 场次: 12 + 7 * i })),
+      mapping: { category: '省', value: '场次' },
+    }, {}, 340, 310)
+    const areaColors = new Set(map.marks.filter(mark => mark.width > 6 && mark.height > 6 && mark.fill !== 'none').map(mark => mark.fill))
+    assert.equal(areaColors.size, 6, 'five differently shaded provinces plus regions without values')
+    const flow = { mapping: { node: 'id', relation: 'target', label: 'label' }, rows: [
+      ...['收货', '鉴定', '上架', '退回'].map((label, i) => ({ type: 'node', id: String(i), label })),
+      { type: 'link', source: '0', target: '1' }, { type: 'link', source: '1', target: '2', label: '通过' },
+      { type: 'link', source: '1', target: '3', label: '驳回' },
+    ] }
+    for (const direction of ['LR', 'TD']) {
+      const result = await render('process.flow-chart', flow, { direction })
+      const nodes = result.marks.filter(mark => mark.fill !== 'none' && mark.width > 40 && mark.height >= 20)
+      assert.equal(nodes.length, 4)
+      assert.ok(result.texts.includes('通过') && !result.texts.includes('undefined'))
+      assert.equal(Math.abs(nodes[0].y - nodes[1].y) < 1, direction === 'LR')
+      const chain = await render('process.flow-chart', {
+        ...flow, rows: flow.rows.filter(row => row.id !== '3' && row.target !== '3'),
+      }, { direction })
+      assert.equal(chain.marks.filter(mark => mark.fill !== 'none' && mark.width > 40 && mark.height >= 20).length, 3)
     }
     assert.deepEqual(errors, [])
     assert.deepEqual(requests, [])

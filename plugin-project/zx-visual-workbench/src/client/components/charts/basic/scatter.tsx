@@ -22,6 +22,8 @@ export interface ScatterTrend {
 
 export interface ScatterData {
   points: ScatterPoint[]
+  xField?: string
+  yField?: string
   xMin: number
   xMax: number
   yMin: number
@@ -91,8 +93,8 @@ export function prepareScatter(bound: BoundData, config: Record<string, unknown>
   const seriesField = bound.mapping.series
   const points: ScatterPoint[] = []
   bound.rows.forEach(entry => {
-    const x = typeof xField === 'string' ? Number(entry[xField]) : NaN
-    const y = typeof yField === 'string' ? Number(entry[yField]) : NaN
+    const x = typeof xField === 'string' && entry[xField] != null && String(entry[xField]).trim() ? Number(entry[xField]) : NaN
+    const y = typeof yField === 'string' && entry[yField] != null && String(entry[yField]).trim() ? Number(entry[yField]) : NaN
     if (!Number.isFinite(x) || !Number.isFinite(y)) return
     const size = typeof sizeField === 'string' ? Number(entry[sizeField]) : NaN
     points.push({
@@ -109,6 +111,8 @@ export function prepareScatter(bound: BoundData, config: Record<string, unknown>
   const seriesNames = [...new Set(points.map(p => p.series))].filter(name => name !== '')
   return {
     points,
+    ...(typeof xField === 'string' ? { xField } : {}),
+    ...(typeof yField === 'string' ? { yField } : {}),
     xMin: xs.length > 0 ? Math.min(...xs) : 0,
     xMax: xs.length > 0 ? Math.max(...xs) : 1,
     yMin: ys.length > 0 ? Math.min(...ys) : 0,

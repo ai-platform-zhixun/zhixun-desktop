@@ -3,7 +3,7 @@ import { getMap, registerMap } from 'echarts/core'
 import type { candlestickChart } from '../special/candlestick'
 import type { customChart } from '../special/custom'
 import type { linesChart } from '../special/lines'
-import { GEO_PROVINCES, levelColor, type MapData } from '../special/mapRealData'
+import { GEO_PROVINCES, levelColorOf, VIEW_H, VIEW_W, type MapData } from '../special/mapRealData'
 import { pictorialSymbol, type pictorialBarsChart } from '../special/pictorialBars'
 import type { themeRiverChart } from '../special/themeRiver'
 import { cartesianOptions } from './cartesianOptions'
@@ -15,7 +15,7 @@ const mapName = 'zx-workbench-provinces'
 function ensureOfflineMap(): void {
   if (getMap(mapName)) return
   registerMap(mapName, { specialAreas: {}, geoJSON: { type: 'FeatureCollection', features: GEO_PROVINCES.map(province => ({
-    type: 'Feature', properties: { name: province.name },
+    type: 'Feature', properties: { name: province.name, cp: [province.center[0], -province.center[1]] },
     geometry: { type: 'MultiPolygon', coordinates: province.paths.flatMap(path => {
       const vertices = [...path.matchAll(/(?:M|L)\s*(-?[\d.]+)[,\s]+(-?[\d.]+)/gu)].map(([, x, y]) => [Number(x), -Number(y)])
       if (vertices.length < 3) return []
@@ -29,10 +29,11 @@ export const mapOptions: ChartOptions<MapData> = (props, theme) => {
   if (!data.hasProvinceData && !data.cities.length && !data.routes.length) return
   ensureOfflineMap()
   const showLegend = !thumbnail && config['showLegend'] !== false && data.hasProvinceData
-  const regionColor = (level: number) => levelColor(level, config['colorScale'] === 'green' ? 'green' : 'blue')
+  const regionColor = (level: number) => levelColorOf(level, data.levels.length, config['colorScale'] === 'green' ? 'green' : 'blue')
+  const showNames = !thumbnail && config['showLabels'] !== false && config['showProvinceNames'] !== false
   const series: (MapSeriesOption | LinesSeriesOption | ScatterSeriesOption)[] = [{ type: 'map', map: mapName, geoIndex: 0,
     emphasis: { itemStyle: { borderColor: theme.accent, borderWidth: 2 } },
-    label: { show: !thumbnail && (config['showLabels'] === true || config['showProvinceNames'] === true), color: theme.ink, fontSize: 9 },
+    label: { show: showNames, color: theme.ink, fontSize: 10 },
     data: data.provinces.filter(province => province.hasValue).map(province => ({ name: province.name,
       category: province.name, value: province.value, payload: { province: province.name, percent: province.percent },
       itemStyle: { areaColor: regionColor(province.level), opacity: chartOpacity(props, province.name) },
@@ -54,12 +55,39 @@ export const mapOptions: ChartOptions<MapData> = (props, theme) => {
       payload: { city: city.name }, symbolSize: city.radius * Number(config['markerScale'] ?? 1) * 2, itemStyle: { opacity: chartOpacity(props, city.name) },
     })),
   } as ScatterSeriesOption)
-  const legend = showLegend ? data.levels.map((level, index) => ({ type: 'group' as const, bottom: 6, left: 9 + index * 75, silent: true,
+  const format = (value: number) => String(Number(value.toPrecision(5)))
+  const labels = data.levels.map(level => level.lo === level.hi ? format(level.lo) : `${format(level.lo)}–${format(level.hi)}`)
+  const slot = Math.max(68, ...labels.map(label => label.length * 6 + 24))
+  const columns = Math.max(1, Math.floor((props.width - 16) / slot))
+  const rows = showLegend ? Math.ceil(labels.length / columns) : 0
+  const legend = showLegend ? labels.map((text, index) => ({ type: 'group' as const,
+    bottom: 6 + (rows - 1 - Math.floor(index / columns)) * 16, left: 9 + index % columns * slot, silent: true,
     children: [{ type: 'rect' as const, shape: { width: 7, height: 7 }, style: { fill: regionColor(index) } },
-      { type: 'text' as const, x: 10, style: { text: `${Math.round(level.lo)}–${Math.round(level.hi)}`, fontSize: 9, fill: theme.muted } }],
+      { type: 'text' as const, x: 10, style: { text, fontSize: 10, fill: theme.muted } }],
   })) : []
-  return { geo: { map: mapName, roam: !thumbnail, left: 9, right: 9, top: 8, bottom: showLegend ? 24 : 9,
-    itemStyle: { areaColor: theme.surface, borderColor: theme.grid }, emphasis: { itemStyle: { borderColor: theme.accent } },
+  const height = Math.max(1, props.height - 16 - rows * 16)
+  const layoutSize = Math.max(1, Math.min(props.width - 18, height * VIEW_W / VIEW_H))
+  // With geoIndex the geo component paints both polygons and labels. Give populated
+  // regions first choice of space and keep nearby labels available on hover.
+  const scale = layoutSize / VIEW_W
+  const placed: { x: number; y: number; halfWidth: number }[] = []
+  const regions = [...data.provinces].sort((a, b) => Number(b.hasValue) - Number(a.hasValue)).map(province => {
+    const x = province.center[0] * scale
+    const y = province.center[1] * scale
+    const halfWidth = province.name.length * 5 + 2
+    const show = showNames && (!data.hasProvinceData || province.hasValue) &&
+      !placed.some(label => Math.abs(x - label.x) < halfWidth + label.halfWidth && Math.abs(y - label.y) < 13)
+    if (show) placed.push({ x, y, halfWidth })
+    return { name: province.name, label: { show, ...(province.hasValue ? {
+      color: '#fff', textBorderColor: 'rgba(0,0,0,0.45)', textBorderWidth: 2,
+    } : {}) }, ...(province.hasValue
+      ? { itemStyle: { areaColor: regionColor(province.level), opacity: chartOpacity(props, province.name) } } : {}) }
+  })
+  return { geo: { map: mapName, regions, roam: !thumbnail, aspectScale: 1,
+    layoutCenter: ['50%', `${(height / 2 + 8) * 100 / Math.max(1, props.height)}%`],
+    layoutSize, label: { show: showNames, color: theme.ink, fontSize: 10 },
+    itemStyle: { areaColor: theme.surface, borderColor: theme.grid },
+    emphasis: { label: { show: showNames }, itemStyle: { borderColor: theme.accent } },
   }, graphic: legend, series }
 }
 
