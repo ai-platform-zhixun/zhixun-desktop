@@ -411,7 +411,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      const requestIndex = prompts.findIndex(text => textOf(messages[userIndex]).includes(text))
      const hasTool = body.tools?.some(item => item.function?.name === 'visual_workbench')
      if (progressiveMode && body.stream && (hasTool || body.tools?.some(t => t.function.name === 'ask_user_question'))) {
-@@ -933,6 +954,74 @@
+@@ -933,6 +954,85 @@
    console.log('Installed preview: 329 chart samples, 13 graphs, packaged GPS data, pointer tooltip, and insertion into the canvas passed.')
  }
  
@@ -421,11 +421,22 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +  assert.ok(table?.rows.length >= (id === 'delivery' ? 2 : 6), 'Missing auditable detail records')
 +  if (id === 'delivery') {
 +    const gantt = sample('process.gantt')
-+    assert.ok(gantt?.rows.length >= 6, 'All six milestones need dates')
++    assert.ok(gantt, 'Missing delivery schedule')
++    for (const milestone of ['需求', '原型', '开发', '联调', '灰度', '验收']) {
++      const row = gantt.rows.find(record => String(record[gantt.mapping.label]).includes(milestone))
++      assert.ok(row, 'Missing milestone ' + milestone)
++      const start = Date.parse(row[gantt.mapping.time])
++      const finish = Date.parse(row[gantt.mapping.detail])
++      assert.ok(Number.isFinite(start) && finish >= start, 'Invalid dates for ' + milestone)
++    }
 +    const flow = sample('process.flow-chart')
-+    const edges = flow?.rows.filter(row => row.type === 'link' || 'source' in row && 'target' in row)
-+    assert.ok(edges?.length >= 2, 'Review needs both outgoing branches')
-+    return 'milestones and flow branches'
++    assert.ok(flow, 'Missing review workflow')
++    const { node, relation, label } = flow.mapping
++    const names = new Map(flow.rows.filter(row => row.type === 'node').map(row => [row[node], String(row[label])]))
++    const edges = flow.rows.filter(row => row.type === 'link' && /评审|审核/u.test(names.get(row[node]) ?? ''))
++    assert.ok(edges.some(row => (names.get(row[relation]) ?? '').includes('开发')), 'Review must be able to proceed to development')
++    assert.ok(edges.some(row => (names.get(row[relation]) ?? '').includes('原型')), 'Review must be able to return to prototype')
++    return 'six dated milestones and both review branches'
 +  }
 +  function groups(rows, key, numerator, denominator) {
 +    const totals = new Map()
@@ -486,7 +497,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
  async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {
    const pane = page.getByRole('complementary', { name: '会话', exact: true })
    const composer = pane.locator('[data-composer-input][contenteditable="true"]').first()
-@@ -976,6 +1065,64 @@
+@@ -976,6 +1076,65 @@
      return result
    }
  
@@ -501,6 +512,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +        prompt: '直接生成跨团队应用改版的交付看板，不用追问。把需求、原型、开发、联调、灰度、验收六个里程碑的时间区间做成甘特图，另用业务流程图单独表达评审通过进开发、退回进原型的分支，再给一份风险和负责人明细。采用业务示意数据，名称与阶段语义保持一致。保留这三个不同区域。' },
 +    ]
 +    const failures = []
++    const files = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT_DIR ?? dirname(installer)
 +    for (const scenario of cases) {
 +      const started = performance.now()
 +      try {
@@ -511,7 +523,6 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +        const captured = cards.map(card => ({ title: card.title, componentId: card.componentId,
 +          exampleRows: card.draftExample?.rows?.length ?? 0, mapping: card.draftExample?.mapping }))
 +        const covered = scenario.views.map(ids => cards.some(card => ids.includes(card.componentId)))
-+        const files = dirname(installer)
 +        await preview.locator('.zx-panel').nth(cards.length - 1).waitFor({ timeout: 15000 })
 +        for (const card of cards) {
 +          await preview.getByRole('region', { name: card.title, exact: true }).first().locator('.zx-panel-body')
@@ -535,13 +546,14 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +            await page.screenshot({ path: join(files, 'complex-logistics-canvas.png'), scale: 'css' })
 +          }
 +          await page.getByRole('button', { name: '返回会话', exact: true }).click()
++          await openWorkbenchPanel(page)
 +          await pane.waitFor()
 +        }
 +      } catch (error) {
 +        failures.push(scenario.id + ' · ' + String(error.message).slice(0, 300))
 +        console.log('Complex failure', failures.at(-1))
 +        if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
-+          await page.screenshot({ path: join(dirname(installer), 'complex-failed-' + scenario.id + '.png'), scale: 'css' }).catch(() => {})
++          await page.screenshot({ path: join(files, 'complex-failed-' + scenario.id + '.png'), scale: 'css' }).catch(() => {})
 +        }
 +      }
 +    }
@@ -551,7 +563,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
    if (canvasMode) {
      await page.setViewportSize({ width: 1680, height: 1024 })
      const direct = await receive(await openNew(), () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
-@@ -1030,6 +1177,7 @@
+@@ -1030,6 +1189,7 @@
        assert.fail(JSON.stringify(await bars()))
      }
      await waitBars(v=>v[0].w>v[3].w)
@@ -559,7 +571,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      await ask('最高两个标红，其他保留')
      await waitBars(v=>v[0].fill===v[1].fill&&v[0].fill!==v[2].fill)
      const grip=await detail.locator('[data-canvas-resize=se]').boundingBox()
-@@ -1057,6 +1205,24 @@
+@@ -1057,6 +1217,24 @@
      assert.equal(await records.count(),2)
      await detail.getByTitle('清除联动筛选').click()
      await records.nth(7).waitFor()
@@ -584,7 +596,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
        await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-evidence.png'),scale:'css'})
      }
-@@ -1084,6 +1250,17 @@
+@@ -1084,6 +1262,17 @@
      await page.locator('.vw-insert-list').waitFor()
      console.log('Canvas toolbar restored after restart. Height reclaimed:', folded.height - beforeFold.height)
      await page.locator('[data-canvas-block=metric]').getByText('5.04%',{exact:false}).first().waitFor()
