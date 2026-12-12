@@ -50,6 +50,7 @@ function lineOption(
   const selectedLabel = hasCategoryFilter ? null : selection
   const showLegend = !thumbnail && shown.length > 1 && height >= 144
   const showRange = !thumbnail && config['rangeZoom'] === true && data.categories.length > 1
+  const showReferenceLabels = config['referenceLabels'] === true && height >= 100
   const rangeHeight = showRange ? height >= 144 ? 18 : 12 : 0
   const guideLines = [
     { name: '目标', yAxis: guides.target, lineStyle: { color: resolveColor(THEME.warn), type: 'dashed' as const } },
@@ -108,18 +109,22 @@ function lineOption(
         } : { opacity: 0 },
         data: series.values.map((value, i) => {
           if (!Number.isFinite(value)) return null
-          if (!focusCategory || config['showPoints'] === false) return value
           const category = data.categories[i]
           const focused = hasCategoryFilter ? labels.has(category) : category === selectedLabel
+          if (series.anomalies?.has(i)) return { value, symbol: 'diamond', symbolSize: 11,
+            itemStyle: { color: resolveColor(THEME.danger), opacity: focusCategory && !focused ? 0.3 : dimSeries ? 0.3 : 1 } }
+          if (!focusCategory || config['showPoints'] === false) return value
           return { value, itemStyle: { opacity: focused ? 1 : 0.22 }, symbolSize: focused ? 8 : 6 }
         }),
         markLine: {
-          silent: true, symbol: 'none', label: { show: false },
+          silent: true, symbol: 'none',
+          label: { show: showReferenceLabels, position: 'insideEndTop', color: muted, fontSize: 10, formatter: '{b} {c}' },
           data: index === 0 ? guideLines : [],
         },
         markArea: {
           silent: true, itemStyle: { color: 'rgba(40, 121, 239, 0.12)' },
-          data: index === 0 && guides.band ? [[{ yAxis: guides.band[0] }, { yAxis: guides.band[1] }]] : [],
+          label: { show: showReferenceLabels, position: 'insideTopRight', color: muted, fontSize: 10 },
+          data: index === 0 && guides.band ? [[{ yAxis: guides.band[0], name: '参考区间' }, { yAxis: guides.band[1] }]] : [],
         },
       }
       if (!series.intervals?.some(Boolean)) return [main]

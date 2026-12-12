@@ -13,6 +13,7 @@ interface LineSeries {
   name: string
   values: number[]
   intervals?: ([number, number] | null)[]
+  anomalies?: ReadonlySet<number>
 }
 
 export interface LineData {
@@ -83,8 +84,38 @@ function prepareLine(bound: BoundData, config: Record<string, unknown>): LineDat
     })
     series = series.map(item => ({ ...item, intervals: byName.get(item.name) }))
   }
+  if (config['showAnomalies'] === true) {
+    const threshold = config['anomalyThreshold']
+    const flagField = bound.mapping.anomaly
+    const flagValue = normalizeFlag(config['anomalyValue'] ?? '异常')
+    const hasThreshold = typeof threshold === 'number' && Number.isFinite(threshold)
+    if (flagField || hasThreshold) {
+      const marks = new Map(series.map(item => [item.name, new Set<number>()]))
+      bound.rows.forEach((row, rowIndex) => {
+        const category = categoryField ? String(row[categoryField] ?? '') : String(rowIndex + 1)
+        const slot = index.get(category)
+        if (slot === undefined) return
+        for (const item of series) {
+          const grouped = typeof valueField === 'string' && typeof seriesField === 'string'
+          if (grouped && item.name !== String(row[seriesField] ?? '')) continue
+          const value = row[grouped ? valueField : item.name]
+          const number = typeof value === 'number' || typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+          const points = marks.get(item.name)!
+          const flagged = flagField ? flagValue !== '' && normalizeFlag(row[flagField]) === flagValue : hasThreshold && number >= threshold
+          if (Number.isFinite(number) && flagged) points.add(slot)
+          else points.delete(slot)
+        }
+      })
+      series = series.map(item => ({ ...item, anomalies: marks.get(item.name) }))
+    }
+  }
   const total = series.reduce((acc, s) => acc + s.values.reduce((a, b) => a + b, 0), 0)
   return { categories, series, total }
+}
+
+function normalizeFlag(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value).normalize('NFKC').trim().toLowerCase() : ''
 }
 
 interface PointTip {
@@ -345,6 +376,7 @@ export const lineChart = defineComponent<LineData>({
     { key: 'series', label: { zh: '系列字段', en: 'Series field' }, role: 'series', required: false },
     { key: 'lower', label: { zh: '区间下限', en: 'Lower bound' }, role: 'value', required: false },
     { key: 'upper', label: { zh: '区间上限', en: 'Upper bound' }, role: 'value', required: false },
+    { key: 'anomaly', label: { zh: '异常标记字段', en: 'Anomaly flag field' }, role: 'label', required: false },
   ],
   propsSchema: {
     type: 'object',
@@ -360,6 +392,12 @@ export const lineChart = defineComponent<LineData>({
         default: false,
       },
       ...referenceGuideProperties,
+      referenceLabels: { type: 'boolean', title: { zh: '显示参考标注', en: 'Show reference labels' }, default: false },
+      showAnomalies: { type: 'boolean', title: { zh: '显示异常点', en: 'Show anomalies' }, default: false },
+      anomalyThreshold: { type: 'number', title: { zh: '异常阈值', en: 'Anomaly threshold' },
+        description: { zh: '未绑定异常标记字段时，标出达到或超过阈值的数据点。', en: 'Without a bound flag field, mark values at or above this threshold.' } },
+      anomalyValue: { type: 'string', title: { zh: '异常标记值', en: 'Anomaly flag value' }, default: '异常',
+        description: { zh: '绑定了异常标记字段时使用此值，例如异常、1 或 true。', en: 'Match this value in the bound flag field, such as 异常, 1, or true.' } },
       mode: {
         type: 'enum',
         title: { zh: '系列模式', en: 'Series mode' },

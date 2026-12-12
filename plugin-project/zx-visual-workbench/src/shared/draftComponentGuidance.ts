@@ -110,6 +110,26 @@ const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
     ['使用内置样例数据。', 'Uses built-in sample data.'],
     ['预览关系图力导布局', 'Preview a force-directed graph'],
     ['业务数据请选择相应的数图组件。', 'Use the corresponding workbench component for business data.']),
+  'ui.section-heading': guide(['annotation'], ['annotation', 'support'], geometry(4, 3, 8, 3), ['ui.text-block'],
+    ['这组图表回答什么问题？', 'What question do these charts answer?'],
+    ['标题和副标题都是可编辑文本。', 'The heading and subtitle are editable text.'],
+    ['经营概览与月度趋势', 'Operations overview and monthly trends'],
+    ['标题用短语，详细口径放文字信息块。', 'Use a short heading and a text block for methodology.']),
+  'ui.status-marker': guide(['overview', 'composition'], ['metric', 'support'], geometry(4, 3, 7, 4), ['chart.linked-status-details'],
+    ['各状态分别有多少条记录？', 'How many records are in each state?'],
+    ['绑定状态字段，可设置正常、预警和异常对应值。', 'Bind a status field and set the values for normal, warning, and abnormal.'],
+    ['工单正常、预警和异常计数', 'Counts of normal, warning, and abnormal work orders'],
+    ['一行计一条，重复记录会重复计数。', 'Each row is counted, including duplicates.']),
+  'chart.linked-ranking-trend': guide(['comparison', 'trend'], compare, geometry(8, 8, 12, 11), ['chart.bar', 'chart.line'],
+    ['谁的累计值最高，它的走势怎样？', 'Who ranks highest, and how has that metric changed over time?'],
+    ['绑定对象、时间和可加总的数值，点选排行切换趋势。', 'Bind an entity, time, and an additive measure. Select a ranked entity to see its trend.'],
+    ['订单量排行与所选区域的月度趋势', 'Order rankings and monthly trends for the selected region'],
+    ['排行展示前八名；比率需先按正确口径聚合。', 'The ranking shows the top eight. Aggregate rates using the correct denominator first.']),
+  'chart.linked-status-details': guide(['composition', 'details'], detail, geometry(8, 9, 12, 11), ['ui.table', 'chart.pie'],
+    ['各状态有多少条记录，明细分别是什么？', 'How many records are in each state and which records are they?'],
+    ['绑定状态和明细字段，点击状态筛选记录。', 'Bind a status and detail fields. Click a state to filter records.'],
+    ['点击异常查看对应的工单', 'Select abnormal to see the relevant work orders'],
+    ['分布按行计数，画布最多显示前 500 条匹配明细。', 'The chart counts rows and the detail view shows up to 500 matching records.']),
   'chart.bar': guide(['comparison'], compare, axis, ['ui.rank-list', 'ui.table', 'chart.line'],
     ['哪些类别更高或更低？', 'Which categories have higher or lower values?'], ['需要可比较的分类、数值和同一单位。', 'Use categories measured in comparable units.'],
     ['各岗位积压量从高到低', 'Open requests ranked by role'], ['数值轴从零开始；长分类名宜横排。', 'Use a zero baseline and put long labels on horizontal bars.']),
@@ -274,6 +294,18 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
     }
   }
   if (componentId === 'chart.line') {
+    if (props.showAnomalies === true) return variant(base,
+      ['找出时间序列中需要核查的点', 'Identify points in a time series that need review'],
+      ['绑定异常标记字段或配置同单位的阈值。', 'Bind a flag field or set a threshold in the same unit.'])
+    if (typeof props.referenceTarget === 'number') return variant(base,
+      ['对照目标值查看何时达标', 'See when a series reaches its target'],
+      ['目标值与纵轴使用同一单位。', 'Use the same unit for the target and axis.'])
+    if (typeof props.referenceBaseline === 'number') return variant(base,
+      ['查看每期较固定基准的偏离', 'Compare each period with a fixed baseline'],
+      ['基准值与纵轴使用同一单位。', 'Use the same unit for the baseline and axis.'])
+    if (typeof props.referenceLower === 'number' && typeof props.referenceUpper === 'number') return variant(base,
+      ['查看数据何时超出固定参考区间', 'See when values leave a fixed reference band'],
+      ['上下限与纵轴使用同一单位，下限应小于上限。', 'Use axis units for both bounds and set the lower value below the upper value.'])
     if (props.intervalBand === true) return variant(base, ['每周预测及其上下限', 'Weekly forecast with upper and lower bounds'],
       ['每个期次绑定同单位的数值、下限和上限。', 'Bind a value, lower bound and upper bound in the same unit for each period.'])
     const changes = props.mode === 'multi' ? { geometry: geometry(6, 8, 8, 9, 1, 1) } : {}

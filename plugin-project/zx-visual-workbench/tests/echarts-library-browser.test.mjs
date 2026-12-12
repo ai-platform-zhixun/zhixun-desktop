@@ -77,8 +77,8 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
     await page.route(/^https?:/u, route => { requests.push(route.request().url()); return route.abort() })
     await page.setContent('<!doctype html><meta charset="utf-8"><div id="app"></div>')
     await page.addScriptTag({ content: script })
-    const ids = await page.evaluate(() => window.samples)
-    assert.equal(ids.length, 58)
+    const ids = await page.evaluate(() => window.samples.filter(id => id !== 'chart.echarts-example'))
+    assert.equal(ids.length, 60)
     const categories = await page.evaluate(() => window.categories)
     assert.deepEqual(categories.map(group => group.id), [
       'line', 'bar', 'pie', 'scatter', 'map', 'candlestick', 'radar', 'boxplot', 'heatmap', 'graph', 'lines',
@@ -87,7 +87,8 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       'scatter3D', 'surface', 'map3D', 'lines3D', 'line3D', 'scatterGL', 'linesGL', 'flowGL', 'graphGL',
     ])
     assert.ok(categories.every(group => group.entries.length && group.entries.every(entry => entry.kind === 'chart'
-      || (group.id === 'custom' && entry.id === 'process.gantt'))))
+      || (group.id === 'custom' && entry.id === 'process.gantt')
+      || (group.id === 'graphic' && ['ui.section-heading', 'ui.status-marker'].includes(entry.id)))))
     const lines = categories.find(group => group.id === 'line').entries
     assert.ok(lines.find(entry => entry.variant === 'step').config.step)
     assert.ok(lines.find(entry => entry.variant === 'stacked-area').config.stacked)
@@ -107,6 +108,64 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       return [series.find(item => item.id === 'interval-low-0').data[0], series.find(item => item.id === 'interval-high-0').data[0]]
     })
     assert.deepEqual(interval, [48, 16])
+    for (const [variant, read, expected] of [
+      ['reference-target', 'markLine', 450], ['reference-baseline', 'markLine', 400], ['reference-band', 'markArea', 320],
+    ]) {
+      const { config } = lines.find(entry => entry.variant === variant)
+      await page.evaluate(config => window.showPreset('chart.line', config), config)
+      await page.waitForFunction(([read, expected]) => {
+        const data = window.activeChart()?.getOption()?.series?.[0]?.[read]?.data?.[0]
+        return (Array.isArray(data) ? data[0]?.yAxis : data?.yAxis) === expected
+      }, [read, expected])
+    }
+    const anomaly = lines.find(entry => entry.variant === 'anomaly-points')
+    await page.evaluate(config => window.showPreset('chart.line', config), anomaly.config)
+    await page.waitForFunction(() => window.activeChart()?.getOption()?.series?.[0]?.data?.[5]?.symbol === 'diamond')
+    await page.evaluate(() => window.showSample('chart.line', { showAnomalies: true, anomalyThreshold: 1, anomalyValue: 'inspect' }, {
+      rows: [{ period: 'Jan', orders: 9, flag: 'inspect' }, { period: 'Feb', orders: 99, flag: 'pass' }],
+      mapping: { category: 'period', value: 'orders', anomaly: 'flag' },
+    }))
+    await page.waitForFunction(() => {
+      const points = window.activeChart()?.getOption()?.series?.[0]?.data
+      return points?.length === 2 && points[0]?.symbol === 'diamond' && points[0].value === 9 && points[1] === 99
+    })
+    await page.evaluate(() => window.showSample('ui.section-heading', { heading: '区域订单', subtitle: '按月汇总' }))
+    await page.getByRole('heading', { name: '区域订单' }).waitFor()
+    assert.ok(await page.getByText('按月汇总', { exact: true }).isVisible())
+    await page.evaluate(() => window.showSample('ui.status-marker', { normal: 'pass', warning: 'watch', abnormal: 'blocked' }, {
+      rows: [{ phase: 'pass' }, { phase: 'blocked' }, { phase: 'blocked' }],
+      mapping: { category: 'phase' },
+    }))
+    assert.match(await page.locator('[data-sample="ui.status-marker"]').getByText('blocked', { exact: true }).locator('..').innerText(), /blocked\s*2/u)
+    await page.evaluate(() => window.showSample('chart.linked-ranking-trend', {}, {
+      rows: [
+        { site: 'One', month_code: '01', count: 70 }, { site: 'One', month_code: '02', count: 60 },
+        { site: 'Two', month_code: '01', count: 40 }, { site: 'Two', month_code: '02', count: 30 },
+      ],
+      mapping: { category: 'site', time: 'month_code', value: 'count' },
+    }))
+    await page.getByText('One · 趋势', { exact: true }).waitFor()
+    const rankingPosition = await page.evaluate(() => window.activeChart()?.convertToPixel({ seriesIndex: 0 }, [35, 'Two']))
+    await page.getByRole('img', { name: '排行', exact: true }).click({ position: { x: rankingPosition[0], y: rankingPosition[1] } })
+    await page.getByText('Two · 趋势', { exact: true }).waitFor()
+    await page.evaluate(() => window.showSample('chart.linked-status-details', {}, {
+      rows: [
+        { ref_code: 'N-19', phase: 'ready' }, { ref_code: 'Q-26', phase: 'review' }, { ref_code: 'Q-51', phase: 'review' },
+      ],
+      mapping: { category: 'phase', label: 'ref_code', detail: 'phase' },
+    }))
+    await page.getByText('全部 · 3 条', { exact: true }).waitFor()
+    const segmentPosition = await page.evaluate(() => {
+      const layout = window.activeChart().getModel().getSeriesByIndex(0).getData().getItemLayout(1)
+      const angle = (layout.startAngle + layout.endAngle) / 2
+      const radius = (layout.r + layout.r0) / 2
+      return { x: layout.cx + Math.cos(angle) * radius, y: layout.cy + Math.sin(angle) * radius }
+    })
+    await page.getByRole('img', { name: '状态分布', exact: true }).click({ position: segmentPosition })
+    await page.getByText('review · 2 条', { exact: true }).waitFor()
+    assert.deepEqual(await page.getByRole('table').locator('tbody tr td:first-child').allTextContents(), ['Q-26', 'Q-51'])
+    await page.getByRole('combobox', { name: '状态分布' }).selectOption({ label: '所有状态' })
+    await page.getByText('全部 · 3 条', { exact: true }).waitFor()
     await page.evaluate(() => window.showPreset('chart.bar', { mode: 'ranking', orientation: 'horizontal' }))
     await page.waitForFunction(() => window.activeChart()?.getOption()?.timeline?.[0]?.data.length === 4)
     const ranking = await page.evaluate(() => {

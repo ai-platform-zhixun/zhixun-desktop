@@ -47,8 +47,9 @@ const usageMode = mode === '--gallery-usage'
 const threeTurnMode = mode === '--gallery-three-turn'
 const historyTitlesMode = mode === '--gallery-history-titles'
 const componentGalleryMode = mode === '--gallery-components'
+const materialsMode = mode === '--gallery-materials'
 const startupPreferenceMode = mode === '--startup-preference'
-const galleryMode = mode === '--gallery' || componentGalleryMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+const galleryMode = mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
 const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
 const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
@@ -716,6 +717,57 @@ async function verifyInstalledGallery(page, proxyPort) {
   console.log('Final desktop: gallery draft preserved its native chat, generated a scoped resize proposal and restored the original after undo.')
   console.log('Final desktop: work details opened independently, new chats opened directly, and the native title and transcript were restored after restart.')
   await verifyDesktopDraftMatrix(restarted, capture, recommendation)
+}
+
+async function verifyInstalledMaterials(page) {
+  await openWorkbenchPanel(page)
+  const nav = page.getByRole('navigation', { name: '数图分类', exact: true })
+  await nav.getByRole('button', { name: '组件库', exact: true }).click()
+  const catalog = page.getByRole('region', { name: '组件目录', exact: true })
+  const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
+    ? (name, element) => element.screenshot({ path: join(dirname(installer), `materials-${name}.png`), scale: 'css' })
+    : undefined
+  const entries = [
+    ['trend', 'chart.line', 'reference-target', '目标线预设'],
+    ['trend', 'chart.line', 'reference-baseline', '基准线预设'],
+    ['trend', 'chart.line', 'reference-band', '参考区间预设'],
+    ['trend', 'chart.line', 'anomaly-points', '异常点标注'],
+    ['combination', 'ui.section-heading', undefined, '分区标题'],
+    ['combination', 'ui.status-marker', undefined, '状态标记'],
+    ['combination', 'chart.linked-ranking-trend', undefined, '排行＋趋势'],
+    ['combination', 'chart.linked-status-details', undefined, '状态分布＋明细'],
+  ]
+  let activeGroup
+  for (const [group, id, preset, name] of entries) {
+    if (activeGroup !== group) {
+      await nav.locator(`[data-chart-group="${group}"]`).click()
+      activeGroup = group
+    }
+    const selector = `[data-component-id="${id}"]${preset ? `[data-component-variant="${preset}"]` : ''}`
+    const card = catalog.locator(selector)
+    await card.getByRole('heading', { name, exact: true }).waitFor()
+    await card.getByRole('button', { name: '查看详情', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    if (preset) await dialog.locator('[data-chart-engine] canvas').first().waitFor()
+    if (id === 'ui.section-heading') await dialog.getByText('经营概览', { exact: true }).waitFor()
+    if (id === 'ui.status-marker') await dialog.getByText('异常', { exact: true }).waitFor()
+    if (id === 'chart.linked-ranking-trend') {
+      await dialog.getByRole('combobox', { name: '排行', exact: true }).selectOption('华南')
+      await dialog.getByText('华南 · 趋势', { exact: true }).waitFor()
+      if (capture) await capture('ranking', dialog)
+    }
+    if (id === 'chart.linked-status-details') {
+      await dialog.getByRole('combobox', { name: '状态分布', exact: true }).selectOption('异常')
+      await dialog.getByText('异常 · 1 条', { exact: true }).waitFor()
+      assert.deepEqual(await dialog.getByRole('table').locator('tbody tr td:first-child').allTextContents(), ['TK-106'])
+      if (capture) await capture('status', dialog)
+      await dialog.getByRole('button', { name: '添加到画布', exact: true }).click()
+      const canvas = page.locator('.vw-canvas-shell')
+      await canvas.getByRole('combobox', { name: '状态分布', exact: true }).selectOption('预警')
+      await canvas.getByText('预警 · 2 条', { exact: true }).waitFor()
+    } else await dialog.getByRole('button', { name: '关闭详情', exact: true }).click()
+  }
+  console.log('Installed preview: eight component cards render and both linked compositions work in the component library. The status composition also works after adding it to the canvas.')
 }
 
 async function verifyInstalledOfficialExamples(page, capture) {
@@ -1776,6 +1828,8 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
+  } else if (materialsMode) {
+    await verifyInstalledMaterials(page)
   } else if (startupPreferenceMode) {
     await verifyStartupPreference(proxyPort, page)
   } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {

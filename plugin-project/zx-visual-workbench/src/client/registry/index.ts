@@ -24,6 +24,8 @@ import { dshContextBatch } from '../components/dshcontext'
 import { useEChartsRenderer } from '../components/charts/echarts/registryRenderers'
 import { advancedEChartsDefinitions } from '../components/charts/echarts/advancedDefinitions'
 import { scatterMatrixChart } from '../components/charts/echarts/scatterMatrix'
+import { linkedRankingTrend, linkedStatusDetails } from '../components/charts/echarts/linkedCompositions'
+import { sectionHeading, statusMarker } from '../components/ui/info/pageMaterials'
 import { officialExampleComponent } from '../officialExamples/component'
 
 const DEFINITIONS: ComponentDefinition<unknown>[] = [
@@ -41,6 +43,7 @@ const DEFINITIONS: ComponentDefinition<unknown>[] = [
   ...widgetEmployeeBatch,
   ...widgetOrgBatch,
   ...dshContextBatch,
+  sectionHeading, statusMarker,
 ]
 
 export interface ExternalCatalogEntry {
@@ -108,4 +111,5 @@ class Registry {
   }
 }
 
-export const registry = new Registry([...DEFINITIONS.map(useEChartsRenderer), ...advancedEChartsDefinitions, scatterMatrixChart, officialExampleComponent])
+export const registry = new Registry([...DEFINITIONS.map(useEChartsRenderer), ...advancedEChartsDefinitions, scatterMatrixChart,
+  linkedRankingTrend, linkedStatusDetails, officialExampleComponent])

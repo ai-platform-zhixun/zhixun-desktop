@@ -54,6 +54,18 @@ const chartVariants: ChartVariant[] = [
     values: { orientation: 'horizontal', mode: 'stacked', sampleSigned: true } },
   { id: 'chart.bar', variant: 'ranking', name: { zh: '动态排名柱状图', en: 'Dynamic ranking chart' },
     values: { orientation: 'horizontal', mode: 'ranking' }, aliases: ['动态排序柱状图', 'bar race'] },
+  { id: 'chart.line', variant: 'reference-target', name: { zh: '目标线预设', en: 'Target line preset' },
+    values: { referenceTarget: 450, referenceLabels: true }, aliases: ['目标线', '达标线'],
+    description: { zh: '叠加目标值，查看数值何时达到目标。', en: 'Overlay a target value to see when the series reaches it.' } },
+  { id: 'chart.line', variant: 'reference-baseline', name: { zh: '基准线预设', en: 'Baseline preset' },
+    values: { referenceBaseline: 400, referenceLabels: true }, aliases: ['基准线', '对照线'],
+    description: { zh: '叠加一个固定基准，比较各期与基准的差异。', en: 'Compare each period with a fixed baseline.' } },
+  { id: 'chart.line', variant: 'reference-band', name: { zh: '参考区间预设', en: 'Reference band preset' },
+    values: { referenceLower: 320, referenceUpper: 440, referenceLabels: true }, aliases: ['参考区间', '允差带'],
+    description: { zh: '用固定的上下限标出正常波动范围。', en: 'Shade the normal range between two fixed bounds.' } },
+  { id: 'chart.line', variant: 'anomaly-points', name: { zh: '异常点标注', en: 'Anomaly markers' },
+    values: { showAnomalies: true, anomalyThreshold: 470 }, aliases: ['异常点', '阈值标注'],
+    description: { zh: '按异常字段或阈值标出折线上的数据点。', en: 'Mark line points from a flag field or a numeric threshold.' } },
   { id: 'chart.line', variant: 'multi', name: { zh: '多系列折线图', en: 'Multi-series line chart' },
     values: { mode: 'multi' } },
   { id: 'chart.line', variant: 'smooth', name: { zh: '平滑折线图', en: 'Smooth line chart' },
@@ -157,7 +169,9 @@ export const galleryComponentCategories = ECHARTS_CATEGORIES.map(([id, zh, en, .
   const components = componentIds.flatMap(componentId => categoryEntries(id, componentId))
   if (id === 'bar') components.push(...combinationPresets.filter(entry => !['area-line', 'custom'].includes(entry.variant)))
   if (id === 'line') components.push(...combinationPresets.filter(entry => entry.variant === 'area-line'))
-  if (id === 'custom') components.push(...combinationPresets.filter(entry => entry.variant === 'custom'))
+  if (id === 'custom') components.push(...combinationPresets.filter(entry => entry.variant === 'custom'),
+    componentEntry('chart.linked-ranking-trend'), componentEntry('chart.linked-status-details'))
+  if (id === 'graphic') components.push(componentEntry('ui.section-heading'), componentEntry('ui.status-marker'))
   if (id === 'dataZoom' && zoomLine) components.push(zoomLine)
   return { id, name: { zh, en }, components }
 })

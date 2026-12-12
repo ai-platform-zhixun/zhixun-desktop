@@ -50,7 +50,8 @@ for (const group of galleryComponentCategories) {
     const key = componentEntryKey(entry)
     const record = components.get(key) ?? { entry, facets: new Set<LibraryFacet>() }
     record.facets.add(group.id)
-    if (entry.id === 'chart.combo') record.facets.add('combo')
+    if (entry.id === 'chart.combo' || entry.id.startsWith('chart.linked-')) record.facets.add('combo')
+    if (entry.id.startsWith('chart.linked-')) record.facets.add('dataZoom')
     if (entry.id === 'process.gantt') record.facets.add('schedule')
     components.set(key, record)
   }
