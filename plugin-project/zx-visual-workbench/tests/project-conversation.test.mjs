@@ -848,3 +848,23 @@ async function fixture(t) {
   })
   return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit }
 }
+
+test('business decisions outlive styling questions and review never grants write access', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const history = [
+    { role: 'user', text: '做一份部门出差看板' },
+    { role: 'assistant', text: '突出哪个方向？' },
+    { role: 'user', text: '比较部门' },
+    { role: 'assistant', text: '比较哪个指标？' },
+  ]
+  const question = evaluateDraftTurn(history, '各部门人均出差次数', false)
+  assert.deepEqual(question.questionOptions, ['部门全员', '实际出差员工'])
+  assert.equal(question.force, false)
+  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只评审一下，给我改进建议']) {
+    const intent = evaluateDraftTurn([], text, true)
+    assert.equal(Boolean(intent.semantic || intent.draft), false, text)
+  }
+  assert.equal(evaluateDraftTurn([], '只画一张图比较各部门本季度出差人次', false).force, true)
+  assert.equal(evaluateDraftTurn([], '做一个公司出差看板', false).questionKind, 'travel-focus')
+  assert.equal(evaluateDraftTurn([], '按全员比较各部门人均出差次数', false).question, undefined)
+})

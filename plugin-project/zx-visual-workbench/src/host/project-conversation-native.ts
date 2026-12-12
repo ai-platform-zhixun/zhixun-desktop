@@ -512,7 +512,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
               })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
-              ...(run?.intent.needsUserChoice && !run.confirmedFocus ? { 当前操作: '用户要求先选。只调用 ask_user_question，围绕当前业务给出 2–4 个不同方向或口径。保留用户提供的选项，不查目录、不写入草稿。' }
+              ...(run && !run.intent.draft && !run.intent.semantic ? { 当前操作: '只讨论或评审，不写入。评审请指出具体区域、问题和建议，区分示意与事实。' }
+                : run?.intent.needsUserChoice && !run.confirmedFocus ? { 当前操作: '用户要求先选。只调用 ask_user_question，围绕当前业务给出 2–4 个不同方向或口径。保留用户提供的选项，不查目录、不写入草稿。' }
                 : run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时本轮提交草稿。咨询、假设和暂缓只回复文字。只在有不同解释且会改变结果时用 ask_user_question 给 2–4 个选项。用户已说明的单位、口径和数量不重复问。已知组件直接提交，查询目录时按目标分别取候选。' }
                 : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
               ...(run?.target ? { 当前草稿: { ...run.target, 业务上下文: currentPage?.draftContext,
