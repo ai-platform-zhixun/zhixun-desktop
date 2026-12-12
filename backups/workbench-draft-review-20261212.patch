@@ -1,0 +1,1328 @@
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.86",
++  "version": "1.8.89",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts b/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
+--- a/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
++++ b/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
+@@ -1,3 +1,4 @@
++import { readStoryboard, storyInput } from '../shared/draftStoryboard'
+ import { guidedTravel } from '../shared/draftRegions'
+ import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
+ import { inferDraftPurpose } from '../shared/draftComponentGuidance'
+@@ -79,7 +80,7 @@ const EXPLANATION = /^(?:请\s*)?(?:(?:把|请把).{1,64}翻译|翻译|我在学
+ const HYPOTHETICAL = /(?:如果|假如|假设).{1,64}(?:会丢|会怎样|有什么|你会|[？?]$)|\bwhat (?:would|will) (?:happen|change) if\b/iu
+ const reviewOnly = /^(?:(?:请|帮我|麻烦|先|只|给我)\s*)*(?:检查|评审|点评|评价|看看|审核)(?:一下)?(?:这份|这张|当前|我的)?(?:草稿|数图|看板|页面|布局)?(?:[，,]\s*(?:只)?(?:给我)?(?:改进|优化|设计)?建议)?[。！？?]?$|先别画|只(?:讨论|优化(?:提示词|这段话|这句话|以下文字|文案|表述)|评审|提建议|回答问题|检查)|暂时不生成|不要创建作品|暂不(?:作图|画|修改)|\breview only\b/iu
+ const wordingOnly = /(?:只|仅)(?:需|要|用)?(?:请|帮我|替我|帮忙)?(?:润色|改写|优化|精简|调整|修改|整理)(?:一下)?(?:以下|下面|这|我的|原始)?(?:这|一)?(?:段话|段文字|句话|文字|需求描述|文案|说法|表述|提示词|prompt)/iu
+-const textRequest = (text: string) => wordingOnly.test(text) || TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
++const textRequest = (text: string) => /(?:仅讨论(?:布局|方案)|(?:^|[，。；、\s])不生成(?:数图)?草稿)/u.test(text) || wordingOnly.test(text) || TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
+   || EXPLANATION.test(text) || HYPOTHETICAL.test(text)
+   || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
+ const creationBrief = (text: string, hasSelection: boolean) => CREATE_BRIEF.test(text) && STATISTICAL_OUTPUT.test(text)
+@@ -460,9 +461,9 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
+     && (needsUserChoice || refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
+     || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
+     || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
+-  if (!hasDraft && !hasSelection && !prohibited && !needsUserChoice && guidedTravel(current)) {
++  if (!hasDraft && !hasSelection && !prohibited && !needsUserChoice && !developmentDiagram && (guidedTravel(current) || readStoryboard(currentRequirement))) {
+     return { draft: true, force: true, local: true, mode: 'draft', goal, allowQuestion: false, remainingQuestions,
+-      requirements: current, constraints: current, latestRequirement, newArtifact }
++      requirements: currentRequirement, constraints: currentRequirement, latestRequirement, newArtifact }
+   }
+   const previewFirst = newDraft && !needsUserChoice && /(?:先|仅|只)(?:想)?(?:看|出|做|给|画|预览)(?:看|一版|一下|个|一张|一页|我)?(?:草稿|页面|看板)?(?:样式|排版|布局|效果)|\b(?:layout only|style preview|wireframe only)\b/iu.test(current)
+   const askPopulation = draft && !previewFirst && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
+@@ -550,6 +551,8 @@ function latestMatch<T>(texts: readonly string[], options: readonly { pattern: R
+ }
+ 
+ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition: boolean): Record<string, unknown> {
++  const plan = !preserveComposition && intent.local && readStoryboard(intent.constraints)
++  if (plan) return storyInput(plan)
+   if (!preserveComposition && guidedTravel(intent.constraints)) return {
+     kind: 'draft', title: '本季度出差分析', purpose: intent.constraints,
+     charts: [{ componentId: 'chart.map', title: '各省出差人次', role: 'main' }],
+diff --git a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+--- a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
++++ b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+@@ -1,3 +1,4 @@
++import { readStoryboard } from '../shared/draftStoryboard'
+ import { guidedTravel } from '../shared/draftRegions'
+ import { summarizeTravel, travelFacts, populationChoice } from './draft-facts'
+ import { regionsFor } from '../shared/draftRegions'
+@@ -1160,7 +1161,11 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
+   const chartEvidence = plan?.id === 'employee-basic'
+     ? evidence.replace(/(?<!柱线)组合图|(?<!bar-line )\bcombination chart\b/giu, '') : evidence
+   const exact = EXACT_CHARTS.test(evidence)
+-  const required = owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
++  // A confirmed storyboard already supplies an ordered list. Inferring components from
++  // its labels again would move explicitly named cards (notably tables) to the front.
++  const orderedBrief = pending && owner.galleryDraft && !base && !owner.semanticDraft && Array.isArray(input.charts)
++    && input.draftExamples !== undefined && readStoryboard(evidence)
++  const required = !orderedBrief && owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
+     && (owner.draftRequirements !== undefined || exact) ? explicitDraftCharts(chartEvidence, registry) : []
+   if (required.length > 12) throw new StoreError('bad-request', '草稿最多支持 12 个指定组件。')
+   const recommended = owner.galleryDraft && !base && !locked?.length
+diff --git a/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx b/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
+@@ -1,3 +1,4 @@
++import { regionsFor } from '../shared/draftRegions'
+ import { DraftRegionOutline } from './app/DraftOutline'
+ import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type { ReactElement, ReactNode } from 'react'
+@@ -154,7 +155,9 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
+   }, [receipt, attempt])
+   const pageIndex = Math.max(0, loaded?.doc.pages.findIndex(page => page.id === pageId) ?? 0)
+   const viewedPageId = loaded?.doc.pages[pageIndex]?.id
+-  const context = loaded?.doc.pages[pageIndex]?.draftContext
++  const page = loaded?.doc.pages[pageIndex]
++  const context = page?.draftContext
++  const regions = useMemo(() => page ? page.draftContext?.regions ?? regionsFor(page.blocks, [], '') : [], [page])
+   const pending = loaded?.doc.dataSources.every(source => source.rows.length === 0) === true
+   const title = useMemo(() => pending && loaded ? draftWorkTitle(receipt.title,
+     [loaded.doc.name, ...loaded.doc.pages.flatMap(page => [page.name, ...page.blocks.map(block => block.title ?? '')])].join(' '), lang)
+@@ -182,7 +185,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
+         onChange={event => setPageId(event.target.value)}>
+         {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
+       </select>}
+-      {pending && context?.regions && context.regions.length > 1 && <DraftRegionOutline key={viewedPageId} regions={context.regions} lang={lang} population={context.travel?.population}
++      {pending && page && regions.length > 0 && <DraftRegionOutline key={viewedPageId} blocks={page.blocks} regions={regions} lang={lang} population={context?.travel?.population}
+         submit={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, true) : undefined}
+         insert={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, false) : undefined} />}
+       {progress?.question && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}
+@@ -198,6 +201,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
+         failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />
+     </div>
+     <footer>
++      {loaded && <span>{presentation?.illustrative ? (lang === 'zh' ? '示意数据仅供预览' : 'Illustrative data only') : title}</span>}
+       <button type="button" className="vw-gallery-button" disabled={!loaded || !viewedPageId} onClick={() => {
+         if (!loaded || !viewedPageId) return
+         const request = openWorkbenchPreviewPage(loaded, viewedPageId)
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+@@ -1,3 +1,4 @@
++import { DraftPlanner } from './DraftPlanner'
+ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+ import type { CSSProperties, ReactElement, ReactNode } from 'react'
+ import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/client'
+@@ -198,7 +199,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const refinementRequest = useRef<AbortController>()
+   const [creationChat, setCreationChat] = useState(false)
+   const [activeTemplate, setActiveTemplate] = useState<string>()
+-  const [sidebarOpen, setSidebarOpen] = useState(true)
++  const [browseSidebar, setBrowseSidebar] = useState(true)
++  const [reviewing, setReviewing] = useState(false)
++  const [reviewSidebar, setReviewSidebar] = useState(false)
++  const sidebarOpen = reviewing ? reviewSidebar : browseSidebar
++  const setSidebarOpen = reviewing ? setReviewSidebar : setBrowseSidebar
++  const [hasPicks, setHasPicks] = useState(false)
++  const [planner, setPlanner] = useState<{ id: string; goal: string; rev: number }>()
+   const [historyOpen, setHistoryOpen] = useState(false)
+   const [projects, setProjects] = useState<ProjectMeta[]>()
+   const [sessionWorks, setSessionWorks] = useState<WorkbenchReceipt[]>()
+@@ -269,6 +276,21 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const chatName = (chat: Pick<WorkspaceHistory['rows'][number], 'id' | 'title' | 'blank'>) => chatTitles.get(chat.id) ?? originalChatName(chat)
+   const activeChat = nativeHistory?.active
+   const visibleChat = chatOpen ? activeChat : undefined
++  useEffect(() => {
++    const node = composerRegion.current
++    setPlanner(undefined)
++    setReviewSidebar(false)
++    if (!node) { setReviewing(false); return }
++    const sync = () => {
++      const open = Boolean(node.querySelector('[data-draft-open="true"]'))
++      setReviewing(open)
++      if (!open) setReviewSidebar(false)
++    }
++    const observer = new MutationObserver(sync)
++    observer.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-draft-open'] })
++    sync()
++    return () => observer.disconnect()
++  }, [visibleChat?.id])
+   const draftTargetPending = visibleChat ? blockedDraftTargets?.has(visibleChat.id) ?? false : false
+   useEffect(() => {
+     setRefined(current => current?.sessionId === visibleChat?.id ? current : undefined)
+@@ -554,6 +576,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+       await api.setGalleryCreation(id, selection, template?.id)
+       if (!mounted.current) return
+       setDetails(undefined)
++      setHasPicks(picked.length > 0)
+       showChat(id, true, template?.name)
+       if (template && onPrepareTemplatePrompt) {
+         const instruction = lang === 'zh'
+@@ -610,7 +633,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   }
+ 
+   return (
+-    <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={sidebarOpen}>
++    <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={sidebarOpen} data-reviewing={reviewing}>
+       <style>{GALLERY_CSS}</style>
+       <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={historyOpen}>
+         <header className="vw-gallery-workspace">
+@@ -801,7 +824,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+         </div>}
+         {visibleChat && <aside className="vw-gallery-chat" aria-label={copy.chat} data-open={chatOpen} aria-hidden={!chatOpen}>
+           <header>
+-            <h2 title={chatName(visibleChat)}>{creationChat ? copy.create : chatName(visibleChat)}</h2>
++            <h2 title={chatName(visibleChat)}>{reviewing ? (lang === 'zh' ? '数图会话' : 'Conversation') : creationChat ? copy.create : chatName(visibleChat)}</h2>
+             <button type="button" className="vw-gallery-button" aria-label={copy.closeChat} title={copy.closeChat}
+               onClick={() => { setChatOpen(false); setError('') }}>×</button>
+           </header>
+@@ -814,6 +837,12 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+                 <div><h3>{copy.aiHeading}</h3><p>{copy.aiDescription}</p></div>
+               </div>
+               <div className="vw-gallery-start-methods">
++                {lang === 'zh' && !hasPicks && <button type="button" className="vw-gallery-button" aria-label="分步设计" onClick={() => {
++                  const input = onReadPrompt?.(visibleChat.id)
++                  if (!input || input.attachmentIds?.length || input.occurrences?.length) { setError(copy.refineError); return }
++                  setError('')
++                  setPlanner({ id: visibleChat.id, goal: input.draft, rev: input.draftRev })
++                }}><strong>分步设计</strong><span>确定画幅、对比指标和各区图表</span><span aria-hidden="true">›</span></button>}
+                 <button type="button" className="vw-gallery-button" aria-label={copy.fromTemplate} onClick={showTemplates}>
+                   <strong>{copy.fromTemplate}</strong><span>{copy.templateDescription}</span><span aria-hidden="true">›</span></button>
+                 <button type="button" className="vw-gallery-button" aria-label={copy.chooseComponents} onClick={() => {
+@@ -845,6 +874,12 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </div>
+         </aside>}
+       </section>
++      {planner && planner.id === visibleChat?.id && <DraftPlanner key={planner.id} goal={planner.goal} theme={theme}
++        close={() => setPlanner(undefined)} submit={prompt => {
++          if (draftTargetPending || !onSubmitPrompt?.(planner.id, prompt, planner.rev)) return false
++          setPlanner(undefined)
++          return true
++        }} />}
+       {refined && visibleChat?.id === refined.sessionId && <GalleryDetails title={copy.refine} description="" closeLabel={copy.cancel}
+         onClose={closeRefinement}>
+         <form className="vw-gallery-refine" onSubmit={event => { event.preventDefault(); generateRefined(refined) }}>
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx b/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
+@@ -189,6 +189,8 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+   const [view, setView] = useState<'width' | 'page' | number>('width')
+   const [stageHeight, setStageHeight] = useState(0)
+   const [repair, setRepair] = useState<0 | 1 | 2>(0)
++  const [paneWidth, setPaneWidth] = useState(0)
++  const [minTableWidth, setMinTableWidth] = useState(0)
+   const [requiredHeights, setRequiredHeights] = useState<ReadonlyMap<number, number>>(() => new Map())
+   const [checked, setChecked] = useState(false)
+   const [limitedWidth, setLimitedWidth] = useState(0)
+@@ -198,6 +200,8 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+     const pane = element.closest<HTMLElement>('.vw-gallery-draft-scroll')
+     const resize = new ResizeObserver(() => {
+       setAvailable(element.clientWidth)
++      // Scrollbars change the inner width during repair, even when the pane hasn't resized.
++      setPaneWidth(pane?.offsetWidth ?? element.clientWidth)
+       if (!pane) return
+       const start = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
+       const padding = Number.parseFloat(getComputedStyle(pane).paddingBottom) || 0
+@@ -209,10 +213,18 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+     return () => resize.disconnect()
+   }, [])
+ 
++  useEffect(() => {
++    setRepair(0)
++    setRequiredHeights(new Map())
++    setMinTableWidth(0)
++    setChecked(false)
++    setLimitedWidth(0)
++  }, [paneWidth, page])
++
+   const originWidth = useMemo(() => canvasBounds(sceneRects(page)).width + 16, [page])
+   const narrow = available / originWidth < 0.67
+   const columns = repair === 2 ? 1 : narrow || repair === 1 ? available < 410 ? 1 : 2 : 0
+-  const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available)
++  const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available, minTableWidth)
+   const pageForPreview = useMemo(() => positionDraftPreview(page, width, columns, requiredHeights), [columns, page, requiredHeights, width])
+   const height = useMemo(() => canvasBounds(sceneRects(pageForPreview)).height + 16, [pageForPreview])
+   const contentHeight = Math.max(height, stageHeight)
+@@ -224,7 +236,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+     frame.current?.closest('.vw-gallery-draft-scroll')?.scrollTo(0, 0)
+   }
+   const zoom = (factor: number) => setView(zoomAround({ x: 0, y: 0, scale }, { x: 0, y: 0 }, scale * factor).scale)
+-  const limited = limitedWidth > 0 && Math.abs(limitedWidth - available) < 12
++  const limited = limitedWidth > 0 && limitedWidth === paneWidth
+   useEffect(() => {
+     const root = stage.current
+     if (!root || available <= 0) return
+@@ -236,12 +248,15 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+         pending = requestAnimationFrame(() => {
+           const audit = inspectDraftRender(root, pageForPreview.blocks.length)
+           if (audit.defect && repair < 2) {
++            if (audit.minTableWidth && audit.minTableWidth <= originWidth) {
++              setMinTableWidth(previous => Math.max(previous, audit.minTableWidth))
++            }
+             setRequiredHeights(previous => new Map([...previous, ...audit.requiredHeights]))
+             setRepair(repair === 0 ? 1 : 2)
+             setChecked(false)
+           } else {
+             setChecked(true)
+-            setLimitedWidth(audit.defect || substituted ? available : 0)
++            setLimitedWidth(audit.defect || substituted ? paneWidth : 0)
+           }
+         })
+       })
+@@ -259,7 +274,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
+       resize.disconnect()
+       mutation.disconnect()
+     }
+-  }, [available, limited, pageForPreview, repair, substituted])
++  }, [available, limited, originWidth, pageForPreview, paneWidth, repair, substituted])
+   const status = limited ? 'outline' : !checked ? 'checking' : repair === 2 ? 'fallback' : columns ? 'reflowed' : 'checked'
+   const label = [page.name, ...page.blocks.map(block => block.title || registry.get(block.componentId)?.name[lang] || block.componentId)].join(' · ')
+   return <div ref={frame} className="vw-gallery-live-preview" data-expanded="true" data-draft="true"
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/draftPreviewLayout.ts b/plugin-project/zx-visual-workbench/src/client/app/draftPreviewLayout.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/draftPreviewLayout.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/draftPreviewLayout.ts
+@@ -29,7 +29,7 @@ function readableFlow(block: Block, width: number, height: number): Block {
+ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 | 2, requiredHeights: ReadonlyMap<number, number>): Page {
+   const rects = sceneRects(page)
+   if (columns === 0) return { ...page, positioning: 'freeform', blocks: page.blocks.map((block, index) => {
+-    const { width, height } = rects[index]
++    const { width, height } = rects[index]!
+     return { ...readableFlow(block, width, height), ...rects[index] }
+   }) }
+   const available = width - 2 * GAP
+@@ -41,15 +41,19 @@ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 |
+   const blocks = page.blocks.map((block, index) => {
+     const kind = registry.get(block.componentId)?.kind
+     const limits = componentSizeLimits(block.componentId, block.props)
++    const adjacent = page.blocks[index + 1]
++    const pair = index === primaryChart && block.w <= 6 && adjacent && adjacent.w <= 6
++      && rects[index + 1]?.y === rects[index]?.y && half >= 300
++      && half >= componentSizeLimits(adjacent.componentId, adjacent.props).minWidth
+     const narrow = columns === 2 && half >= limits.minWidth &&
+-      (limits.maxHeight < 250 || index !== primaryChart && block.w <= 6 && kind === 'chart')
++      (limits.maxHeight < 250 || (index !== primaryChart || pair) && block.w <= 6 && kind === 'chart')
+     if (!narrow && nextX > 0) {
+       y += rowHeight + GAP
+       rowHeight = 0
+       nextX = 0
+     }
+     const cardHeight = Math.min(limits.maxHeight, Math.max(limits.minHeight + (columns === 1 ? 45 : 0),
+-      Math.min(rects[index].height, 560), requiredHeights.get(index) ?? 0))
++      Math.min(rects[index]!.height, 560), requiredHeights.get(index) ?? 0))
+     const cardWidth = Math.min(narrow ? half : available, limits.maxWidth)
+     const placed = { ...readableFlow(block, cardWidth, cardHeight), x: nextX, y, width: cardWidth, height: cardHeight }
+     rowHeight = Math.max(rowHeight, cardHeight)
+@@ -96,10 +100,11 @@ function insufficientContrast(foreground: string, background: string): boolean {
+  * @param blockCount Number of cards expected in the rendered scene.
+  * @returns Whether geometry, content, or contrast require repair, with measured card height requirements.
+  */
+-export function inspectDraftRender(stage: HTMLElement, blockCount: number): { defect: boolean; requiredHeights: ReadonlyMap<number, number> } {
++export function inspectDraftRender(stage: HTMLElement, blockCount: number): { defect: boolean; minTableWidth: number; requiredHeights: ReadonlyMap<number, number> } {
++  let minTableWidth = 0
+   const requiredHeights = new Map<number, number>()
+   const canvas = stage.querySelector('.zx-static-canvas')
+-  if (!canvas) return { defect: blockCount > 0, requiredHeights }
++  if (!canvas) return { defect: blockCount > 0, minTableWidth, requiredHeights }
+   const canvasRect = canvas.getBoundingClientRect()
+   const panels = [...canvas.querySelectorAll<HTMLElement>('.zx-infinite-card > .zx-panel')]
+   const cardRects = panels.map(panel => panel.getBoundingClientRect())
+@@ -127,7 +132,13 @@ export function inspectDraftRender(stage: HTMLElement, blockCount: number): { de
+       requiredHeights.set(index, panel.offsetHeight + overflowHeight + GAP)
+       defect = true
+     }
+-    if (scrollers.some(node => node.scrollWidth > node.clientWidth + 2)) defect = true
++    for (const node of scrollers) {
++      const overflow = node.scrollWidth - node.clientWidth
++      if (overflow <= 2) continue
++      defect = true
++      // An inert table cannot be scrolled. Measure its columns before scaling the full preview.
++      if (node.querySelector('table')) minTableWidth = Math.max(minTableWidth, 2 * GAP + panel.offsetWidth + overflow)
++    }
+     const note = content.querySelector(':scope > section, :scope > aside')
+     if (note && insufficientContrast(getComputedStyle(note).color, background)) defect = true
+     const legend = [...body.querySelectorAll<SVGTextElement>(':is(.zx-legend-item, [data-legend], [data-legend-item], [data-legend-key]) text')]
+@@ -137,5 +148,5 @@ export function inspectDraftRender(stage: HTMLElement, blockCount: number): { de
+         || legend.slice(offset + 1).some(other => overlaps(rect, other.getBoundingClientRect()))
+     })) defect = true
+   })
+-  return { defect, requiredHeights }
++  return { defect, minTableWidth, requiredHeights }
+ }
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/DraftOutline.tsx b/plugin-project/zx-visual-workbench/src/client/app/DraftOutline.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/DraftOutline.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/DraftOutline.tsx
+@@ -1,23 +1,63 @@
+-import { useState } from 'react'
++import { useEffect, useRef, useState } from 'react'
++import type { Block } from '../../shared/types'
++import { registry } from '../registry'
+ import type { DraftRegion } from '../../shared/draftRegions'
+ import type { Lang } from '../i18n'
+ 
+-export function DraftRegionOutline({ regions, lang, submit, insert, population }: {
++export function DraftRegionOutline({ blocks, regions, lang, submit, insert, population }: {
++  blocks: Block[]
+   population?: 'all' | 'active' | undefined
+-  regions: DraftRegion[]; lang: Lang; submit?: (prompt: string) => boolean; insert?: (prompt: string) => boolean
++  regions: DraftRegion[]; lang: Lang; submit?: ((prompt: string) => boolean) | undefined; insert?: ((prompt: string) => boolean) | undefined
+ }) {
+   const zh = lang === 'zh'
+   const [deferred, defer] = useState(false)
+   const [error, setError] = useState(false)
+   const pending = regions.find(region => region.question)
+   const ready = regions.filter(r => r.blockIds.length)
+-  return <nav className="vw-gallery-draft-context vw-draft-regions" aria-label={zh ? '业务区域' : 'Sections'}>
+-    {ready.map((region, index) => <button key={region.id} type="button" className="vw-gallery-button"
+-      onClick={event => {
+-        const panels = event.currentTarget.closest('.vw-gallery-draft-scroll')?.querySelectorAll<HTMLElement>('.zx-infinite-card > .zx-panel')
+-        panels?.[index]?.scrollIntoView({ block: 'nearest' })
+-        if (insert) setError(!insert(zh ? '只修改第' + (index + 1) + '张「' + region.title + '」，' : 'Only edit card ' + (index + 1) + ' (' + region.title + '), '))
+-      }}>{region.title}</button>)}
++  const outline = useRef<HTMLElement>(null)
++  useEffect(() => {
++    const root = outline.current?.closest('.vw-gallery-draft-preview')
++    if (!root || !insert) return
++    const click = (event: Event) => {
++      // The rendered charts stay inert. Hit test their actual scaled bounds instead of replaying a chart event.
++      if (!(event instanceof MouseEvent) || !(event.target instanceof Element) || !event.target.closest('.vw-gallery-preview-viewport')) return
++      const index = Array.from(root.querySelectorAll('.zx-infinite-card')).findIndex(card => {
++        const { left, top, right, bottom } = card.getBoundingClientRect()
++        return event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom
++      })
++      const button = outline.current?.querySelector<HTMLButtonElement>('[data-region-index="' + index + '"]')
++      button?.click()
++    }
++    root.addEventListener('click', click)
++    return () => root.removeEventListener('click', click)
++  }, [insert])
++  return <nav ref={outline} className="vw-gallery-draft-context vw-draft-regions" aria-label={zh ? '业务区域' : 'Sections'}>
++    <details style={{ width: '100%' }}>
++      <summary>{zh ? '设计大纲' : 'Outline'}　{ready.length} {zh ? '个区域' : 'sections'} <small>{zh ? '点击图表可指定修改范围' : 'Click a card to target an edit'}</small></summary>
++      <div className="vw-draft-region-list">
++        {ready.map(region => {
++          const index = blocks.findIndex(block => region.blockIds.includes(block.id))
++          const block = blocks[index]
++          if (!block) return null
++          return <button key={region.id} type="button" className="vw-gallery-button" disabled={!insert}
++            data-region-index={index} onClick={event => {
++              const scroll = event.currentTarget.closest('.vw-gallery-draft-scroll')
++              const card = scroll?.querySelectorAll<HTMLElement>('.zx-infinite-card')[index]
++              card?.scrollIntoView({ block: 'nearest' })
++              const accepted = insert?.(zh ? '只修改第' + (index + 1) + '张「' + region.title + '」，' : 'Only edit card ' + (index + 1) + ' (' + region.title + '), ')
++              setError(!accepted)
++              if (accepted && card) {
++                const parent = card.closest('.vw-gallery-draft-review')
++                card.dataset.reviewActive = 'true'
++                setTimeout(() => { delete card.dataset.reviewActive }, 1600)
++                parent?.querySelector<HTMLElement>('[data-composer-input][contenteditable="true"]')?.focus({ preventScroll: true })
++              }
++            }}>
++            <span>{index + 1}　{region.title}</span><small>{registry.get(block.componentId)?.name[lang]}</small>
++          </button>
++        })}
++      </div>
++    </details>
+     {population && <><p>{zh ? '人均次数 = 部门出差次数 ÷ ' + (population === 'all' ? '部门全员人数（含零出差）' : '实际出差员工去重人数')
+       : 'Trips per person = trips / ' + (population === 'all' ? 'all department staff' : 'unique travelers')}</p>
+       <button type="button" className="vw-gallery-button" disabled={!submit} onClick={() => setError(!submit?.(
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts b/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
+@@ -1,3 +1,4 @@
++import { DRAFT_DESIGN_CSS } from './draftDesign.css'
+ export const GALLERY_CSS = `
+ .vw-gallery-shell {
+   --wg-base: var(--dsw-alias-bg-base, Canvas);
+@@ -332,9 +333,10 @@ export const GALLERY_CSS = `
+ .vw-gallery-main:has([data-draft-open=true]) > :is(.vw-gallery-scroll, .vw-gallery-selection) { visibility: hidden; }
+ .vw-gallery-draft-review, .vw-gallery-draft-chat { height: 100%; min-width: 0; min-height: 0; }
+ .vw-gallery-draft-review { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+-.vw-gallery-draft-review[data-draft-open=true] { grid-template-columns: minmax(0, 1fr) min(48%, 430px); }
++.vw-gallery-draft-review[data-draft-open=true] { grid-template-columns: min(42%, clamp(292px, 30%, 412px)) minmax(0, 1fr); }
+ .vw-gallery-draft-chat { display: flex; flex-direction: column; }
+-.vw-gallery-draft-review[data-draft-open=true] > .vw-gallery-draft-chat { border-inline-start: 1px solid var(--wg-border); }
++.vw-gallery-draft-review[data-draft-open=true] > .vw-gallery-draft-chat { grid-area: 1 / 1; border-inline-end: 1px solid var(--wg-border); }
++.vw-gallery-draft-review[data-draft-open=true] > .vw-gallery-draft-preview { grid-area: 1 / 2; }
+ .vw-gallery-draft-chat > .vw-project-conversation { flex: 1; height: auto; }
+ .vw-gallery-draft-guide {
+   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 13px; flex: none;
+@@ -480,4 +482,5 @@ export const GALLERY_CSS = `
+   color: var(--zx-ink) !important;
+ }
+ .vw-gallery-live-preview[data-preview-repair="2"] :is(.zx-legend-item, [data-legend], [data-legend-item], [data-legend-key]) text { fill: var(--zx-ink) !important; }
++${DRAFT_DESIGN_CSS}
+ `
+diff --git a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
+@@ -24,6 +24,7 @@ try {
+       export * from './src/shared/draftComponentGuidance.ts'
+       export { businessCandidates } from './src/shared/draftBusinessCandidates.ts'
+       export * from './src/shared/draftPlans.ts'
++      export * from './src/shared/draftStoryboard.ts'
+       export * from './src/shared/workbenchScope.ts'
+       export { validateDraftExample } from './src/shared/draftExamples.ts'
+       export { schemaMerge } from './src/shared/schema.ts'
+@@ -865,3 +866,87 @@ test('recomposing the current draft saves the new scope’s example in a new rev
+   assert.equal(card.draftExample.rows[0][card.draftExample.mapping.label], '示例员工')
+   assert.ok(updated.doc.dataSources.every(source => source.rows.length === 0))
+ })
++
++test('a meeting brief yields a comparable pair and a reconciled detail table without binding a source', async t => {
++  const directory = await mkdtemp(join(tmpdir(), 'zx-board-'))
++  t.after(() => rm(directory, { recursive: true, force: true }))
++  const open = () => new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
++  for (const [dimension, amount] of [['车间', '返修费用'], ['实验室', '耗电量']]) {
++    const prompt = '会议投屏，比较各' + dimension + amount + '和月度变化，下面放明细'
++    const intent = evaluateDraftTurn([], prompt, false)
++    assert.equal(intent.local, true)
++    const owner = { sessionId: 'story-' + amount, galleryDraft: true, attachments: [], draftRequirements: prompt, signal: t.signal }
++    const { receipt } = await executeVisualWorkbench(open(), draftFallbackInput(intent, false), owner, undefined, registry.all())
++    const doc = open().get(owner.sessionId, receipt.artifactId, receipt.revisionId).doc
++    const blocks = doc.pages[0].blocks
++    assert.deepEqual(blocks.map(b => [b.componentId, b.w]), [['chart.bar', 6], ['chart.line', 6], ['ui.table', 12]])
++    assert.equal(blocks[0].props.orientation, 'horizontal')
++    assert.equal(blocks[0].y, blocks[1].y)
++    assert.ok(doc.dataSources.every(source => !source.rows.length))
++    const [bar, trend, details] = blocks.map(b => b.draftExample)
++    assert.equal(bar.mapping.category, dimension)
++    assert.ok(bar.mapping.value.startsWith(amount))
++    assert.equal(details.rows.length, 5)
++    assert.deepEqual(bar.rows.map(r => r[bar.mapping.value]), details.rows.map(r => r.合计))
++    for (const month of trend.rows) assert.equal(month[trend.mapping.value], details.rows.reduce((n, row) => n + row[month.月份], 0))
++    assert.equal(draftPreviewDocument(doc, 0, 'zh').illustrative, true)
++    assert.equal(evaluateDraftTurn([], '仅讨论布局，不生成草稿。' + prompt, false).draft, false)
++  }
++})
++
++test('the storyboard retains the confirmed order, expressions and all examples for a custom dimension', async t => {
++  const directory = await mkdtemp(join(tmpdir(), 'zx-brief-'))
++  t.after(() => rm(directory, { recursive: true, force: true }))
++  const store = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
++  const plan = '按设计大纲生成数图草稿\n标题：展厅用电分析\n画幅：会议投屏\n比较对象：展厅\n汇总指标：用电量\n单位：千瓦时\n依次展示：月度趋势、构成占比、明细表'
++  const intent = evaluateDraftTurn([], plan, false)
++  assert.equal(intent.local, true)
++  const result = await executeVisualWorkbench(store, draftFallbackInput(intent, false), {
++    sessionId: 'brief', attachments: [], galleryDraft: true, draftRequirements: intent.requirements, signal: t.signal,
++  }, undefined, registry.all())
++  assert.equal(result.doc.name, '展厅用电分析')
++  const blocks = result.doc.pages[0].blocks
++  assert.deepEqual(blocks.map(b => b.componentId), ['chart.line', 'dsh-context.donut', 'ui.table'])
++  assert.ok(blocks.every(b => b.draftExample?.rows.length))
++  assert.deepEqual(blocks.map(b => b.w), [6, 6, 12])
++})
++
++test('storyboard round trips valid view sequences, keeps a single meaning for each chart and respects locked choices', async t => {
++  const { viewIds, views, validStoryboard, readStoryboard, storyPrompt } = source
++  const directory = await mkdtemp(join(tmpdir(), 'zx-story-orders-'))
++  t.after(() => rm(directory, { recursive: true, force: true }))
++  const store = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
++  const base = { title: '维修开支', measure: '返修费用', dimension: '车间', unit: '万元' }
++  const arrangements = []
++  function visit(sections) {
++    for (const format of ['会议投屏', '纵向阅读']) {
++      const plan = { ...base, sections, format }
++      if (validStoryboard(plan)) arrangements.push(plan)
++    }
++    if (sections.length < 4) for (const id of viewIds) if (!sections.includes(id)) visit([...sections, id])
++  }
++  visit([])
++  assert.ok(arrangements.length > 100)
++  const catalog = registry.all().map(c => ({ ...c, draftVariants: draftComponentVariants(c.id) }))
++  for (const [i, plan] of arrangements.entries()) {
++    const brief = storyPrompt(plan)
++    assert.deepEqual(readStoryboard(brief), plan)
++    const intent = evaluateDraftTurn([], brief, false)
++    assert.ok(intent.local, brief)
++    const { doc } = await executeVisualWorkbench(store, draftFallbackInput(intent, false), {
++      sessionId: 'order-' + i, attachments: [], galleryDraft: true, draftRequirements: intent.constraints,
++      draftSubject: intent.goal.subject, signal: t.signal,
++    }, undefined, catalog)
++    const blocks = doc.pages[0].blocks
++    assert.deepEqual(blocks.map(b => b.componentId), plan.sections.map(id => views[id].componentId), brief)
++    assert.ok(blocks.every(b => b.draftExample?.rows.length && b.title.includes(plan.measure)), brief)
++    assert.equal(doc.dataSources.some(source => source.rows.length), false)
++    if (plan.format === '纵向阅读') assert.ok(blocks.every(b => b.w === 12), brief)
++  }
++  t.diagnostic('Verified ' + arrangements.length + ' submitted layouts')
++  assert.equal(validStoryboard({ ...arrangements[0], measure: '人均费用' }), false)
++  assert.equal(validStoryboard({ ...arrangements[0], dimension: '__proto__' }), false)
++  assert.equal(readStoryboard('比较各车间返修费用和月度趋势，下面放明细，另外加地图'), undefined)
++  assert.equal(readStoryboard('比较各部门人均费用和月度趋势，下面放明细'), undefined)
++  assert.equal(readStoryboard('比较各车间返修费用和月度趋势，不要明细'), undefined)
++})
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -327,6 +327,57 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     await startGalleryCreation(page)
+     const starter = page.getByRole('complementary', { name: '会话', exact: true })
+     const input = starter.getByRole('textbox', { name: '消息内容' })
++    const demand = '会议投屏，比较各车间返修费用和月度变化，下面放明细'
++    await input.fill(demand)
++    const planButton = starter.getByRole('button', { name: '分步设计', exact: true })
++    await planButton.click()
++    const plan = page.getByRole('dialog', { name: '分步设计', exact: true })
++    await plan.locator('[data-preview-state="ready"]').waitFor()
++    assert.equal(await plan.getByLabel('比较对象').inputValue(), '车间')
++    assert.equal(await plan.getByLabel('汇总指标').inputValue(), '返修费用')
++    const nextStep = plan.getByRole('button', { name: '下一步' })
++    const measureField = plan.getByRole('textbox', { name: '汇总指标' })
++    await measureField.fill('人均费用')
++    assert.ok(await nextStep.isDisabled())
++    await measureField.fill('返修费用')
++    await plan.getByRole('button', { name: '纵向阅读' }).click()
++    await page.setViewportSize({ width: 620, height: 800 })
++    await plan.locator('.zx-infinite-card').nth(2).waitFor()
++    await plan.locator('[data-preview-review="reflowed"], [data-preview-review="fallback"]').waitFor({ timeout: 6000 })
++    assert.ok(await plan.locator('table').evaluate(table => table.parentElement.scrollWidth <= table.parentElement.clientWidth + 2))
++    assert.ok(await plan.evaluate(element => element.scrollWidth <= element.clientWidth + 1))
++    assert.ok(await nextStep.isVisible())
++    await page.setViewportSize(viewport)
++    await plan.getByRole('button', { name: '会议投屏' }).click()
++    await nextStep.click()
++    await plan.getByRole('button', { name: '添加区域' }).click()
++    assert.ok(await nextStep.isDisabled(), 'Four sections need the scrolling format')
++    await plan.getByRole('button', { name: '移除构成占比' }).click()
++    await plan.getByLabel('区域 1').selectOption('bars')
++    await plan.getByRole('button', { name: '移除月度趋势' }).click()
++    await plan.getByRole('button', { name: '添加区域' }).click()
++    await plan.getByRole('button', { name: '上移月度趋势' }).click()
++    await plan.getByLabel('区域 1').selectOption('rank')
++    await plan.locator('.zx-infinite-card').nth(2).waitFor()
++    if (screenshotDir) {
++      await page.waitForTimeout(400)
++      await page.screenshot({ path: join(screenshotDir, 'story-light.png') })
++      await page.emulateMedia({ colorScheme: 'dark' })
++      await page.waitForTimeout(400)
++      await page.screenshot({ path: join(screenshotDir, 'story-dark.png') })
++      await page.emulateMedia({ colorScheme: 'light' })
++    }
++    await nextStep.click()
++    await plan.getByRole('button', { name: '上一步' }).click()
++    await page.keyboard.press('Escape')
++    assert.equal(await input.textContent(), demand)
++    await planButton.click()
++    await nextStep.click()
++    await nextStep.click()
++    await plan.getByRole('button', { name: '生成这份草稿' }).click()
++    await plan.waitFor({ state: 'hidden' })
++    const sentBrief = await page.evaluate(() => window.quickSubmissions.at(-1))
++    assert.match(sentBrief, /按设计大纲生成数图草稿.*车间.*返修费用.*横条排名、月度趋势、明细表/su)
+     await input.fill('这些是稍后要发送的独立要求')
+     await starter.getByRole('button', { name: '招聘漏斗', exact: true }).click()
+     const presetPrompt = await page.evaluate(() => window.quickSubmissions.at(-1))
+@@ -537,7 +588,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     await composer.waitFor()
+     const chatPane = creation.locator('.vw-gallery-draft-chat')
+     const preview = creation.getByRole('complementary', { name: '草稿预览', exact: true })
+-    const expectChatAtRight = async (draftOpen) => {
++    const expectDraftLayout = async (draftOpen) => {
+       const measured = await page.waitForFunction(() => {
+         const main = document.querySelector('.vw-gallery-main').getBoundingClientRect()
+         const drawer = document.querySelector('.vw-gallery-chat').getBoundingClientRect()
+@@ -548,16 +599,17 @@ test('the default workbench gallery manages native chats, drafts and responsive
+       const { main, chat, draft } = await measured.jsonValue()
+       await measured.dispose()
+       assert.equal(Boolean(draft), draftOpen)
+-      assert.ok(Math.abs(main.right - chat.right) <= 2, 'The native conversation reaches the right edge of the workbench')
++      assert.ok(Math.abs(draftOpen ? main.left - chat.left : main.right - chat.right) <= 2,
++        'The conversation moves left only while the draft is open')
+       if (draftOpen) {
+-        assert.ok(draft.width > 0 && draft.right <= chat.left + 1, 'The draft is left of the native conversation')
+-        assert.ok(Math.abs(draft.left - main.left) <= 1 && Math.abs(draft.right - chat.left) <= 1,
+-          'The draft meets the left edge of the available workspace and the chat without gutters')
++        assert.ok(draft.width > 0 && draft.left >= chat.right - 1, 'The draft is right of the native conversation')
++        assert.ok(Math.abs(draft.right - main.right) <= 1 && Math.abs(draft.left - chat.right) <= 1,
++          'The draft meets the right edge of the available workspace and the chat without gutters')
+         assert.ok(Math.abs(draft.top - chat.top) <= 1 && Math.abs(draft.bottom - chat.bottom) <= 1,
+           'Draft and native conversation remain on the same row')
+       }
+     }
+-    await expectChatAtRight(false)
++    await expectDraftLayout(false)
+     await composer.evaluate(node => { node.dataset.preservedComposer = 'true' })
+     const deliver = (receipt, seq, historical = false) => page.evaluate(({ receipt, seq, historical }) => {
+       window.dispatchEvent(new CustomEvent('native-workbench-result', {
+@@ -612,13 +664,25 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.deepEqual(await palette('light'), lightDraft)
+     assert.equal(await preview.getByText('待绑定数据', { exact: true }).count(), 0)
+     assert.match(await creation.locator('.vw-gallery-draft-guide').textContent(), /进入画布编辑/u)
+-    await expectChatAtRight(true)
++    await expectDraftLayout(true)
++    if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'review.png') })
++    await composer.fill('')
++    const pickCard = async () => {
++      const rect = await preview.locator('.zx-infinite-card').first().boundingBox()
++      await page.mouse.click(rect.x + 24, rect.y + 16)
++    }
++    await pickCard()
++    assert.match(await composer.textContent(), /只修改第1张/u)
++    await composer.fill('保留我输入的内容')
++    await pickCard()
++    assert.equal(await composer.textContent(), '保留我输入的内容')
++    await composer.fill('')
+     await page.setViewportSize({ width: 1560, height: 860 })
+-    await expectChatAtRight(true)
+-    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+-    await expectChatAtRight(true)
+-    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
++    await expectDraftLayout(true)
+     await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
++    await expectDraftLayout(true)
++    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
++    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+     await page.setViewportSize({ width: 1200, height: 860 })
+     assert.equal(await composer.getAttribute('data-preserved-composer'), 'true', 'Opening a preview keeps the native composer mounted')
+     const businessTitle = preview.getByRole('heading', { name: latestDraft.title, exact: true })
+@@ -626,13 +690,13 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.ok(await fontSize(businessTitle) > await fontSize(preview.getByText('草稿预览', { exact: true })),
+       'The business title has higher visual priority than the preview label')
+     await page.setViewportSize({ width: 620, height: 860 })
+-    await expectChatAtRight(true)
++    await expectDraftLayout(true)
+     assert.ok(await businessTitle.evaluate(node => node.scrollWidth <= node.clientWidth + 1
+       && node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight)), 'A long business title wraps in narrow windows')
+     await page.setViewportSize({ width: 1200, height: 860 })
+     await preview.getByRole('button', { name: '收起草稿预览', exact: true }).click()
+     await preview.waitFor({ state: 'hidden' })
+-    await expectChatAtRight(false)
++    await expectDraftLayout(false)
+     await creation.locator('.vw-result-card').first().getByRole('button', { name: '查看草稿', exact: true }).click()
+     assert.equal(await preview.getAttribute('data-draft-revision'), recorded.revisionId)
+     await page.waitForFunction(() => !document.querySelector('.vw-gallery-draft-chat [data-gallery-conversation] [inert]'))
+@@ -675,11 +739,14 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.match(await outline.textContent(), /说明结束/u, 'The full original explanation remains readable')
+     const outlineThemes = {}
+     await page.setViewportSize({ width: 748, height: 860 })
+-    await expectChatAtRight(true)
++    await expectDraftLayout(true)
+     await preview.getByRole('heading', { name: '招聘漏斗', exact: true }).waitFor()
+     assert.ok(await chatPane.locator('[data-composer-input]').isVisible())
+     const draftScroll = preview.locator('.vw-gallery-draft-scroll')
+-    assert.ok(await draftScroll.evaluate(node => node.scrollHeight > node.clientHeight), 'The long outline scrolls within the draft pane')
++    await page.waitForFunction(() => {
++      const scroll = document.querySelector('.vw-gallery-draft-scroll')
++      return scroll?.querySelector('.vw-gallery-draft-outline') && scroll.scrollHeight > scroll.clientHeight
++    }, undefined, { timeout: 8000 })
+     for (const theme of ['light', 'dark']) {
+       await page.emulateMedia({ colorScheme: theme })
+       await page.waitForFunction(theme => document.querySelector('.vw-gallery-shell')?.dataset.previewTheme === theme, theme)
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -47,10 +47,11 @@ const resizeMode = mode === '--gallery-resize'
+ const usageMode = mode === '--gallery-usage'
+ const threeTurnMode = mode === '--gallery-three-turn'
+ const historyTitlesMode = mode === '--gallery-history-titles'
++const designMode = mode === '--gallery-design'
+ const componentGalleryMode = mode === '--gallery-components'
+ const materialsMode = mode === '--gallery-materials'
+ const startupPreferenceMode = mode === '--startup-preference'
+-const galleryMode = mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
++const galleryMode = designMode || mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+ const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
+ const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
+ const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
+@@ -945,6 +946,74 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart)
+     return result
+   }
+ 
++  if (designMode) {
++    const captureDesign = async name => {
++      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT !== '1') return
++      await page.waitForTimeout(420)
++      await page.locator('.vw-gallery-shell').screenshot({ path: join(dirname(installer), 'design-' + name + '.png'), scale: 'css' })
++    }
++    await page.setViewportSize({ width: 1480, height: 944 })
++    const session = await openNew()
++    await composer.fill('会议投屏，比较各车间返修费用和月度变化，下面放明细')
++    await pane.getByRole('button', { name: '分步设计', exact: true }).click()
++    const planner = page.getByRole('dialog', { name: '分步设计' })
++    await planner.locator('.zx-infinite-card').nth(2).waitFor()
++    const next = planner.getByRole('button', { name: '下一步' })
++    await next.click()
++    await captureDesign('planning')
++    await next.click()
++    const first = await receive(session, () => planner.getByRole('button', { name: '生成这份草稿' }).click())
++    const cards = first.doc.pages[0].blocks
++    assert.deepEqual(cards.map(b => [b.componentId, b.w]), [['chart.bar', 6], ['chart.line', 6], ['ui.table', 12]])
++    assert.ok(cards.every(card => card.draftExample?.rows.length))
++    assert.equal(cards[0].props.orientation, 'horizontal')
++    assert.equal(cards[0].props.colorMode, 'accent')
++    assert.equal(first.doc.name, '车间返修费用分析')
++    const chat = pane.locator('.vw-gallery-draft-chat')
++    const check = async () => {
++      const draftBounds = await preview.boundingBox()
++      const chatBounds = await chat.boundingBox()
++      assert.ok(Math.abs(draftBounds.x - chatBounds.x - chatBounds.width) <= 1)
++      assert.ok(draftBounds.width > chatBounds.width)
++      assert.equal(await preview.getAttribute('data-draft-revision'), first.receipt.revisionId)
++    }
++    const marks = preview.locator('.zx-infinite-card')
++    await marks.nth(2).waitFor({ timeout: resultTimeout })
++    await preview.getByText('装配车间', { exact: true }).first().waitFor()
++    for (const colorScheme of ['light', 'dark']) {
++      await page.emulateMedia({ colorScheme })
++      await page.locator('.vw-gallery-shell[data-preview-theme="' + colorScheme + '"]').waitFor({ timeout: 6000 })
++      await check()
++      await captureDesign(colorScheme)
++    }
++    await page.emulateMedia({ colorScheme: 'light' })
++    const second = await marks.nth(1).boundingBox()
++    await page.mouse.click(second.x + 32, second.y + 18)
++    await page.waitForFunction(() => document.querySelector('.vw-gallery-draft-chat [data-composer-input]')?.textContent.includes('只修改第2张'), undefined, { timeout: 5000 })
++    await composer.fill('')
++    await page.setViewportSize({ width: 936, height: 828 })
++    await check()
++    await preview.locator('[data-preview-review="reflowed"], [data-preview-review="fallback"]').waitFor({ timeout: 6000 })
++    await captureDesign('narrow')
++    assert.equal(await preview.locator('.zx-infinite-card').count(), 3)
++    assert.ok(await preview.locator('table').evaluate(table => table.parentElement.scrollWidth <= table.parentElement.clientWidth + 2))
++    await pane.getByText('草稿已生成，可以在右侧审阅。', { exact: true }).first().waitFor({ timeout: 6000 })
++    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
++    await check()
++    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
++    await page.setViewportSize({ width: 1480, height: 944 })
++    const other = await openNew()
++    const direct = await receive(other, () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
++    assert.equal(direct.doc.name, '实验室耗电量分析')
++    assert.ok(direct.doc.pages[0].blocks.every(card => card.draftExample?.rows.length))
++    await captureDesign('direct')
++    await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
++    await page.locator('.vw-canvas-shell').waitFor({ timeout: resultTimeout })
++    await page.locator('.vw-chat-overlay [data-gallery-conversation="' + other + '"]').waitFor({ timeout: resultTimeout })
++    console.log('Guided draft, direct draft, scoped card click, unbound source, light and dark, responsive layout and canvas handoff passed.')
++    return
++  }
++
+   if (historyTitlesMode) {
+     const openHistory = async target => {
+       const history = target.getByRole('region', { name: '历史会话', exact: true })
+@@ -1232,7 +1301,7 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart)
+     assert.ok(originalBar)
+     assert.ok(before.doc.pages[0].blocks.length > 1)
+     const prompt = '我只要一个柱图'
+-    const completion = pane.getByText('草稿修改已保存，可以在左侧审阅。', { exact: true })
++    const completion = pane.getByText('草稿修改已保存，可以在右侧审阅。', { exact: true })
+     const failure = pane.getByRole('alert').filter({ hasText: '数图存档暂时繁忙，请稍后重试。' })
+     const key = value => createHash('sha256').update(value).digest('hex')
+     const storage = join(acceptanceProfile, 'local-data/profile/zx-visual-workbench')
+@@ -1266,17 +1335,17 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart)
+     assert.deepEqual(saved.doc.pages[0].blocks, [{ ...originalBar, x: 0, y: 0, w: 12 }])
+     await completion.waitFor({ timeout: resultTimeout })
+     assert.equal(await preview.locator('.zx-infinite-card').count(), 1)
+-    for (const sidebarOpen of [true, false]) {
++    for (const sidebarOpen of [false, true]) {
+       const boundaries = await preview.evaluate(node => {
+         const main = node.closest('.vw-gallery-main').getBoundingClientRect()
+         const draft = node.getBoundingClientRect()
+         const chat = node.nextElementSibling.getBoundingClientRect()
+-        return [Math.abs(draft.left - main.left), Math.abs(draft.right - chat.left), Math.abs(draft.bottom - main.bottom)]
++        return [Math.abs(draft.right - main.right), Math.abs(draft.left - chat.right), Math.abs(draft.bottom - main.bottom)]
+       })
+       assert.ok(boundaries.every(gap => gap <= 1), `Draft has a gutter with sidebar open=${sidebarOpen}: ${boundaries}`)
+       await page.getByRole('button', { name: sidebarOpen ? '收起侧栏' : '展开侧栏', exact: true }).click()
+     }
+-    console.log('Final desktop: the draft filled the workbench area left of the conversation with the sidebar expanded and collapsed.')
++    console.log('Final desktop: the draft filled the workbench area right of the conversation with the sidebar expanded and collapsed.')
+     console.log('Final desktop: 我只要一个柱图 targeted the current draft. After a save failure, reopening the session and sending 重新生成 kept the existing bar in a new version of the same work.')
+     const palettes = []
+     for (const colorScheme of ['light', 'dark', 'light']) {
+@@ -1436,9 +1505,9 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart)
+     await preview.getByText(block.title, { exact: true }).first().waitFor({ timeout: resultTimeout })
+   }
+   const attendanceChat = pane.locator('.vw-gallery-draft-chat')
+-  assert.ok((await preview.boundingBox()).x < (await attendanceChat.boundingBox()).x)
++  assert.ok((await preview.boundingBox()).x > (await attendanceChat.boundingBox()).x)
+   if (capture) await capture('attendance-first-draft', pane)
+-  console.log('Final desktop: the original attendance request produced one titled draft immediately with three purpose-specific cards and the native conversation on the right.')
++  console.log('Final desktop: the original attendance request produced one titled draft immediately with three purpose-specific cards and the native conversation on the left.')
+   const quickSession = await openNew()
+   await composer.fill('这些是稍后要发送的独立要求')
+   const quick = await receive(quickSession, () => pane.getByRole('button', { name: '现状概览', exact: true }).click())
+@@ -1910,7 +1979,7 @@ try {
+     await verifyInstalledMaterials(page)
+   } else if (startupPreferenceMode) {
+     await verifyStartupPreference(proxyPort, page)
+-  } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {
++  } else if (designMode || draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {
+     await openWorkbenchPanel(page)
+     await waitForGalleryBinding(page)
+     await verifyGalleryWelcome(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
+diff --git a/plugin-project/zx-visual-workbench/docs/DRAFT-ENGINEERING.md b/plugin-project/zx-visual-workbench/docs/DRAFT-ENGINEERING.md
+--- a/plugin-project/zx-visual-workbench/docs/DRAFT-ENGINEERING.md
++++ b/plugin-project/zx-visual-workbench/docs/DRAFT-ENGINEERING.md
+@@ -4,9 +4,18 @@
+ 
+ **交付一页用户看得懂、愿意接着改的数图。** 用户能从首稿判断方向是否齐全、主次是否正确、每区用什么表达、整页放到目标屏幕上效果如何。首稿使用明确标注的效果示意。无需连接数据、确定数据库主键或逐项设置样式。
+ 
++## 1.8.87 首版交付范围
++
++「新建数图」保留原有直接描述、模板和自选组件路径。中文会话增加「分步设计」，适用于按对象汇总、可按月相加的数量和金额类指标。用户可在目标与画幅、区域与组件、整页预览三步中往返。可比较两种阅读方式，按需移除、添加、排序和替换区域。会议投屏优先双图并列和末行通栏明细。纵向阅读每行一个区域。会议投屏采用网格策略，尚无自定义像素画幅。
++
++- 从 [Mokkup AI](https://www.mokkup.ai/help/article/getting-started-with-mokkup-ai/) 借鉴先评审图面再交接的交互。参照 [开源引入表](DRAFT-ADOPTION.md) 中 Quanthea 分阶段组织需求、AVA 按表达目标排除不适合的候选。沿用智询现有组件和布局引擎，不调用外部产品。
++- [大纲与示意记录](../src/shared/draftStoryboard.ts)将对象、指标、单位和组件顺序写成可读会话消息。排名按合计从高到低，折线按月汇总，环形用同一合计，表格按对象逐月列示。示意来自固定的五个对象和六个月份，供判断布局。比率和平均数不能直接相加，应回到自然语言确认口径。普通会话中只自动匹配范围明确的双图加明细需求，其余保留原智能生成路径。
++- [引导界面](../src/client/app/DraftPlanner.tsx)和[草稿评审](../src/client/GalleryDraftReview.tsx)复用真实组件。确认之前是临时预览，关闭不保存。确认后通过同一会话生成正式草稿版本。点击图表或大纲可在空输入框填入修改目标。已有输入时保留原文。进入画布传递当前版本与页面，业务数据源仍为空。
++- 试用示例为「会议投屏，比较各车间返修费用和月度变化，下面放明细」。反例为「按部门比较人均费用」，需确认分母，不能套用按月求和。其他业务的步骤式选型、任意固定尺寸、跨会话恢复未提交步骤仍属后续范围。
++
+ ## 一份设计大纲，逐步长成画面
+ 
+-用户负责业务取舍，智询给出可直接采用的默认方案，程序检查实际能否画下。左侧大纲记录业务方向和进度，中间预览同一份作品，右侧沿用原生会话。下表是系统需要做齐的决策。用户可以一句话完成多步，也可以停在任一步。
++用户负责业务取舍，智询给出可直接采用的默认方案，程序检查实际能否画下。左侧沿用原生会话，右侧预览同一份作品，可展开设计大纲核对业务方向。下表是系统需要做齐的决策。用户可以一句话完成多步，也可以停在任一步。
+ 
+ | 阶段 | 智询先提出什么 | 用户值得决定什么 | 预览如何变化 |
+ | --- | --- | --- | --- |
+diff --git a/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts b/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
+--- a/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
++++ b/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
+@@ -625,8 +625,8 @@ async function* streamLocalDraft(result: { input?: Record<string, unknown>; comp
+     yield* streamDraftTool('visual_workbench', ToolCallId(`visual_draft_${randomUUID()}`), result.input)
+     return
+   }
+-  const text = result.text ?? (result.updated ? '草稿修改已保存，可以在左侧审阅。'
+-    : result.completed ? '草稿已生成，可以在左侧审阅。' : '暂未生成草稿。请查看生成状态。')
++  const text = result.text ?? (result.updated ? '草稿修改已保存，可以在右侧审阅。'
++    : result.completed ? '草稿已生成，可以在右侧审阅。' : '暂未生成草稿。请查看生成状态。')
+   yield { type: 'block-start', index: 0, blockType: 'text' }
+   yield { type: 'text-delta', index: 0, text }
+   yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+diff --git a/plugin-project/zx-visual-workbench/skills/visual-workbench-session/SKILL.md b/plugin-project/zx-visual-workbench/skills/visual-workbench-session/SKILL.md
+--- a/plugin-project/zx-visual-workbench/skills/visual-workbench-session/SKILL.md
++++ b/plugin-project/zx-visual-workbench/skills/visual-workbench-session/SKILL.md
+@@ -9,7 +9,7 @@ description: 在智询数图工作台或会话里用真实数据构图、绑定
+ 
+ ## 根据工作阶段处理
+ 
+-- **主页**　确认展示目的、风格、布局和组件。沿用用户选择的组件、变体或模板。调用 `visual_workbench` 的 `kind: draft` 生成样式草稿，数据图使用占位。展示目标足以形成草稿时首轮调用工具，为整份草稿和各卡片提供业务标题。仅在展示对象或需求无法判断时追问。生成后请用户查看左侧预览，进入画布后绑定数据或精调。
++- **主页**　确认展示目的、风格、布局和组件。沿用用户选择的组件、变体或模板。调用 `visual_workbench` 的 `kind: draft` 生成样式草稿，数据图使用占位。展示目标足以形成草稿时首轮调用工具，为整份草稿和各卡片提供业务标题。仅在展示对象或需求无法判断时追问。生成后请用户查看右侧预览，进入画布后绑定数据或精调。
+ - **画布**　按运行时注入的成果、基准版本、页面与选中卡片工作。涉及局部布局、标题、属性、样式或绑定时使用 `kind: edit`，指定卡片 ID。请求中指向多个可能对象时先确认。修改结果由用户在画布中预览并应用。基准冲突时请用户保存或打开当前版本并重新发起。
+ - **核对**　从当前数据和有效筛选查来源、字段、粒度与汇总方式。顺序、字段映射、去重口径和数值精度依据真实源数据。带解释的总结在附有依据的文字信息块中呈现，并明确哪些结论需要在换数后重算。
+ - **交付**　请用户预览空数据与待绑定卡片、检查联动目标和范围，再保存作品版本。提取模板时保留布局、字段角色、统计和联动配置。另一个项目使用自己的待绑定数据源。
+diff --git a/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md b/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
+--- a/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
++++ b/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
+@@ -34,7 +34,7 @@ description: 在智询新建数图会话中根据自然语言生成可评审的
+ 用户纠正一项要求时，仅更新对应的图形、对象、口径或外观。沿用其他已确认的要求。用当前页实际卡片及组件目录识别简称和指代。方向调整只修改原柱图的方向。只有对象或统计口径会改变结果且仍有多个候选时，使用会话原生选项追问。优化过的构图建议只补充展示方式，业务口径以用户明确表述或所选选项为准。
+ 
+ 用户点选模型提出的业务方向后，新建草稿用 `charts` 指定回答该问题的主图。主图标题、示例字段和单位应体现已选对象或口径。比如选择「质检不合格率」时，主图写「各供应商质检不合格率」，示例按供应商提供百分比。
+-4. 草稿标题交代主题和展示目的。每张卡片的标题写它回答的业务问题或展示的指标，例如「各岗位待处理简历」。修改时沿用当前预览的成果、版本、页面。用 `updateBlocks` 更新指定卡片，用 `addBlocks` 追加新卡片，用 `removeBlockIds` 删除已明确指认的卡片，用 `replaceBlocks` 指定准确的卡片 ID 与新组件。用户明确要求整体替换选中页时才用 `charts`。只调整主题时只传主题和已有成果定位。工具自动保存草稿，成功后提示用户查看左侧草稿。需要精调和确认作品时进入画布。工具报错时按提示修正再调用。
++4. 草稿标题交代主题和展示目的。每张卡片的标题写它回答的业务问题或展示的指标，例如「各岗位待处理简历」。修改时沿用当前预览的成果、版本、页面。用 `updateBlocks` 更新指定卡片，用 `addBlocks` 追加新卡片，用 `removeBlockIds` 删除已明确指认的卡片，用 `replaceBlocks` 指定准确的卡片 ID 与新组件。用户明确要求整体替换选中页时才用 `charts`。只调整主题时只传主题和已有成果定位。工具自动保存草稿，成功后提示用户查看右侧草稿。需要精调和确认作品时进入画布。工具报错时按提示修正再调用。
+ 
+ 主页阶段不要要求上传数据，不要询问技术字段或绑定。业务口径只有在改变展示结果时才确认。预览按业务场景提供效果示意，相容的图表可复用同一组示例分类和数值。只在画布中绑定业务数据。明确的草稿编辑可直接执行。复杂修改应把同一页的增删替换合并为一次 `visual_workbench` 调用。跳过选项时结束本轮操作。需要查找组件时用名称或组件 ID 查询。工具返回相同错误后，说明缺少的具体信息。只有保存成功才提示完成。只有用户明确要求只写提示词时，才输出可复制文本作为交付。
+ 
+diff --git a/plugin-project/zx-visual-workbench/README.md b/plugin-project/zx-visual-workbench/README.md
+--- a/plugin-project/zx-visual-workbench/README.md
++++ b/plugin-project/zx-visual-workbench/README.md
+@@ -18,9 +18,9 @@
+ 
+ 环形和半圆仪表盘的数值与指标名称位于表盘下方。半圆的量程刻度和色带图例各有独立空间。
+ 
+-需求明确时首轮生成草稿。只读预览贴齐并铺满右侧对话以左的可用内容区，跟随智询的深浅主题。预览底部的「进入画布编辑」打开正在查看的版本并使用作品保存的主题。卡片尺寸、样式和数据绑定在画布里调整。画布左侧组件库可折叠。通过「数据」窗格导入 CSV、单工作表 Excel 或 JSON 表格，再选组件可以使用实际字段。
++需求明确时首轮生成草稿。可通过「分步设计」确认草稿的比较对象、指标和展示区域。智询对话在左侧，右侧大图显示示意数据，跟随智询的深浅主题。预览底部的「进入画布编辑」打开正在查看的版本并使用作品保存的主题。卡片尺寸、样式和数据绑定在画布里调整。画布左侧组件库可折叠。通过「数据」窗格导入 CSV、单工作表 Excel 或 JSON 表格，再选组件可以使用实际字段。
+ 
+-在当前草稿页发送「我只要一个柱图」或「只保留折线图」，会在同一作品保存新版本。页面已有匹配组件时沿用其配置，仅保留其中第一张。保存成功后，对话会提示可在左侧审阅。指定仅保留一种组件的请求若未保存，可在原会话发送「重新生成」。版本冲突时，请打开该作品的最新版本再提交。
++在当前草稿页发送「我只要一个柱图」或「只保留折线图」，会在同一作品保存新版本。页面已有匹配组件时沿用其配置，仅保留其中第一张。保存成功后，对话会提示可在右侧审阅。指定仅保留一种组件的请求若未保存，可在原会话发送「重新生成」。版本冲突时，请打开该作品的最新版本再提交。
+ 
+ 发送「把『各部门离职率对比』换成饼图」时，工作台按标题或 ID 定位当前页的卡片，使用已注册的普通饼图变体，并在原作品上保存。当前页只有一张卡片时，也可直接说「换成饼图」。相容图表在预览中复用场景示例，业务数据由用户在画布里绑定。比率型指标改用饼图时，预览会标明扇区的示意性质。
+ 
+diff --git a/plugin-project/zx-visual-workbench/docs/DRAFT-DESIGN.md b/plugin-project/zx-visual-workbench/docs/DRAFT-DESIGN.md
+--- a/plugin-project/zx-visual-workbench/docs/DRAFT-DESIGN.md
++++ b/plugin-project/zx-visual-workbench/docs/DRAFT-DESIGN.md
+@@ -24,7 +24,7 @@
+ 
+ 「新建数图」直接打开草稿页。空态居中显示「想让谁看清什么问题？」和原生输入框，下方提供场景示例、模板、自选组件和空白画布。仅开页不请求模型、不创建空作品。带着组件或模板进入时，输入框上方列出已经带入的内容，允许移除。用户可以直接发送，也可以点「完善想法」查看可修改的设计说明。
+ 
+-首次发送后在原页展开。左侧为可收起的「设计大纲」，中间为真实组件渲染的草稿，右侧为同一原生会话。主页导航退出编辑区。收起大纲后，草稿铺满会话左侧空间。窄窗将大纲改为抽屉，保持预览可用。打开已存草稿直接恢复页面和范围，不再重复欢迎步骤。
++首次发送后在原页展开。左侧为同一原生会话，右侧为真实组件渲染的草稿和可展开的「设计大纲」。主页导航自动收起，可按需展开。收起大纲后，草稿铺满会话右侧空间。窄窗将大纲改为抽屉，保持预览可用。打开已存草稿直接恢复页面和范围，不再重复欢迎步骤。
+ 
+ 默认根据需求清晰度决定直接生成还是提问。用户可主动选择「快速生成」或「引导设计」，中途随时切换。快速生成可采用可逆的展示建议，重要业务歧义依然需要点选或暂缓。引导设计允许用户先讨论任一区域。两种方式都能选择极简、智能推荐或完整。
+ 
+@@ -68,13 +68,13 @@ flowchart TD
+ 
+ ### 使用同一会话修改区域
+ 
+-区域对应一个业务问题，可以包含一张或多张卡片。用户可以直接说区域名、卡片标题或相对位置。拟在预览中支持点选区域，右侧会话显示当前作用范围，例如「正在调整 · 目的地分布」。用户可切回「整页」。选中只改变对话范围，精确拖拽和尺寸编辑留在画布。
++区域对应一个业务问题，可以包含一张或多张卡片。用户可以直接说区域名、卡片标题或相对位置。拟在预览中支持点选区域，左侧会话显示当前作用范围，例如「正在调整 · 目的地分布」。用户可切回「整页」。选中只改变对话范围，精确拖拽和尺寸编辑留在画布。
+ 
+-用户主动选择逐区引导时，左侧先显示建议布局，右侧只展开当前区域。每到一个区域，先给出一句可修改的建议，例如「按门店比较本月实收金额，按金额从高到低排列」。用户可以点「采用建议」、直接说修改意见或点「稍后再做」。采用后立即在左侧画出这一块。系统可以推荐下一块，用户也能回看前一块、补齐其余部分或结束引导。无需逐一决定图型、数量和尺寸。
++用户主动选择逐区引导时，右侧先显示建议布局，左侧只展开当前区域。每到一个区域，先给出一句可修改的建议，例如「按门店比较本月实收金额，按金额从高到低排列」。用户可以点「采用建议」、直接说修改意见或点「稍后再做」。采用后立即在右侧画出这一块。系统可以推荐下一块，用户也能回看前一块、补齐其余部分或结束引导。无需逐一决定图型、数量和尺寸。
+ 
+ 以出差看板为例，以下是一条可随时结束的路径。
+ 
+-| 用户输入或选择 | 会话回应与左侧变化 | 保留的内容 |
++| 用户输入或选择 | 会话回应与右侧变化 | 保留的内容 |
+ | --- | --- | --- |
+ | 「部门周会想看这季度大家都去哪儿出差，也要知道哪些部门出差人次多」 | 直接给出目的地、部门比较两个区域。境内范围明确时用中国地图，否则先用目的地排名 | 保留两个业务问题，无需先问分几块 |
+ | 「目的地这块只看国内，想看集中在哪些省」 | 只更新目的地区，展示分省地图并标注「国内」 | 部门比较继续覆盖原范围，示意记录沿用兼容部分 |
+diff --git a/plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md b/plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md
+--- a/plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md
++++ b/plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md
+@@ -52,10 +52,10 @@ flowchart TD
+ | 位置 | 设计决定 |
+ | --- | --- |
+ | 顶栏 | 作品标题、示意数据标记、保存状态、版本比较、进入画布编辑 |
+-| 左侧设计大纲 | 全局设计、业务区域和所属卡片、整页检查。选中后同步预览和会话范围，允许一键收起 |
+-| 中央预览 | 与画布共用组件渲染。支持点选、查看推荐理由、试联动和兼容换型。仅在框架阶段展示带业务标题的占位区域 |
++| 可展开的设计大纲 | 全局设计、业务区域和所属卡片、整页检查。选中后同步预览和会话范围，允许一键收起 |
++| 右侧草稿预览 | 与画布共用组件渲染。支持点选、查看推荐理由、试联动和兼容换型。仅在框架阶段展示带业务标题的占位区域 |
+ | 预览工具栏 | 缩放、适宽、适页、原始大小、全屏。收起其他面板后铺满可用空间，视图操作不写版本 |
+-| 右侧原生会话 | 同一输入框支持整页、区域和单卡，支持点选回答、完善想法、查阅差异和继续调整 |
++| 左侧原生会话 | 同一输入框支持整页、区域和单卡，支持点选回答、完善想法、查阅差异和继续调整 |
+ 
+ 生成状态、业务确认和保存状态独立显示。仅在版本与索引提交成功后提示完成。草稿示意记录与设计一起保存，真实数据在画布中首次绑定。局部变更、过期选项、错误处理与交接规则见[草稿交互](DRAFT-DESIGN.md)。
+ 
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -22,11 +22,11 @@
+ 
+ 工作台抽屉与个人工作台在 `plugin-project/dsh-worktable/01_content/` 开发，由默认 Windows 预装清单装配到智询安装包。左下角抽屉列出个人工作台和已启用的工作台。进入数图工作台时宿主左栏临时收起，离开后恢复。工作台只使用宿主与本机资源。
+ 
+-数图工作台在 `plugin-project/zx-visual-workbench/` 开发，由员工从市场选装。安装启用后可从左下角工作台抽屉打开。左栏依次为全部作品、模板库、组件库、我的数图，历史会话默认收起。「新建数图」打开原生对话，支持从模板、组件或空白画布开始。主页只讨论样式、布局和组件。需求足以确定展示对象和内容时，首轮生成带有业务标题的草稿。草稿在左侧只读预览，原生对话始终位于最右侧。「进入画布编辑」打开正在看的版本，绑定数据或精调。瀑布流按预览原始比例分配高度，两张图片并排时可根据比例分配列宽。作品库自动绑定「数图工作区」。构建与实机核对见 [数图交付验收](plugin-project/zx-visual-workbench/skills/visual-workbench-acceptance/SKILL.md)。
++数图工作台在 `plugin-project/zx-visual-workbench/` 开发，由员工从市场选装。安装启用后可从左下角工作台抽屉打开。左栏依次为全部作品、模板库、组件库、我的数图，历史会话默认收起。「新建数图」打开原生对话，支持从模板、组件或空白画布开始。主页只讨论样式、布局和组件。需求足以确定展示对象和内容时，首轮生成带有业务标题的草稿。草稿阶段左侧保留智询原生对话，右侧大幅预览同一作品。可点击卡片将作用范围填入空输入框，画布中的原生对话仍在右侧。「进入画布编辑」打开正在看的版本，绑定数据或精调。瀑布流按预览原始比例分配高度，两张图片并排时可根据比例分配列宽。作品库自动绑定「数图工作区」。构建与实机核对见 [数图交付验收](plugin-project/zx-visual-workbench/skills/visual-workbench-acceptance/SKILL.md)。
+ 
+ 数图工作台的界面沿用 DeepSeek Harness 宿主风格。侧栏、输入框、按钮和菜单优先复用宿主控件、语义主题变量与共享图标。按 [客户端设计规范](.agents/skills/dsh-client-ui-ux/SKILL.md) 对照宿主界面核对深浅主题和窄窗布局。
+ 
+-每次进入数图工作台时，默认显示欢迎页、工作台介绍和常用功能入口。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。草稿打开时铺满工作台内容区中原生对话左侧的可用空间。
++每次进入数图工作台时，默认显示欢迎页、工作台介绍和常用功能入口。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。展开作品导航或收起草稿均不重建会话。用 `node tests/desktop-session.e2e.mjs --gallery-design` 验收分步设计、直接出稿、区域选择、主题和画布交接。
+ 
+ 数图草稿的工具栏提供缩小、放大、适应宽度、适应整页和恢复原始大小，视图操作不创建新版本。预览重新排版时，根据实际卡片边界计算邻接位置，并继续遵守组件尺寸上限。数图工作台服务业务统计、组织关系、业务流程及项目排期。系统架构、部署拓扑、UML 和技术数据血缘由独立技术制图工具处理。
+ 
+@@ -62,7 +62,7 @@
+ 
+ 多目标草稿验收要交换目标语序，分别记录候选覆盖、模型提交、版本重开、业务复算和实际图形。用同指标多维度与独立指标两组对照，避免误合并。模型实跑和历史参数回放分开统计，页面可见与业务正确分开判定。
+ 
+-数图草稿的展示目标、已点选口径与可调整建议随该页版本保存。原生选项等待确认时，左侧显示当前构图或保留已打开的草稿。已回答的业务问题不重复问。需要和明细对账的派生图共用示意记录，按组计算总计、均值或分子与分母之比。用 `ZX_DRAFT_THREE_TURN_CASES=production` 核对点选前没有保存、点选口径随页保存、主图可以从明细复算，以及历史同一作品的直接修改。
++数图草稿的展示目标、已点选口径与可调整建议随该页版本保存。原生选项等待确认时，右侧显示当前构图或保留已打开的草稿。已回答的业务问题不重复问。需要和明细对账的派生图共用示意记录，按组计算总计、均值或分子与分母之比。用 `ZX_DRAFT_THREE_TURN_CASES=production` 核对点选前没有保存、点选口径随页保存、主图可以从明细复算，以及历史同一作品的直接修改。
+ 
+ 数图主页验收记录发送到选项或首张卡片可见的时间，以及草稿保存后能继续发起调整的时间。简单首稿按注册构图在本地生成，保存成功后结束本轮。一次出稿通常最多使用三步模型调用，提交未通过校验时可追加一次修正。草稿界面等待模型合计最多 55 秒，等待用户点选的时间单独计算。用安装版 `--gallery-usage --mimo` 核对自然语言首稿、连续小改和模型调用次数。
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/shared/draftStoryboard.ts b/plugin-project/zx-visual-workbench/src/shared/draftStoryboard.ts
+new file mode 100644
+--- /dev/null
++++ b/plugin-project/zx-visual-workbench/src/shared/draftStoryboard.ts
+@@ -0,0 +1,106 @@
++/** A small, reversible brief for additive measures. The submitted plan is readable in the native conversation. */
++export const views = {
++  rank: { label: '横条排名', componentId: 'chart.bar', hint: '比较各对象的合计，按高到低排列' },
++  bars: { label: '柱形对比', componentId: 'chart.bar', hint: '比较不同对象的数值大小' },
++  trend: { label: '月度趋势', componentId: 'chart.line', hint: '按月份先后观察变化' },
++  share: { label: '构成占比', componentId: 'dsh-context.donut', hint: '查看各对象占总量的比例' },
++  detail: { label: '明细表', componentId: 'ui.table', hint: '按对象核对各月数值与合计' },
++} as const
++export type StoryView = keyof typeof views
++export const viewIds = Object.keys(views) as StoryView[]
++export interface Storyboard {
++  title: string
++  dimension: string
++  measure: string
++  unit: string
++  format: '会议投屏' | '纵向阅读'
++  sections: StoryView[]
++}
++const names: Record<string, string[]> = {
++  车间: ['装配车间', '涂装车间', '机加车间', '焊接车间', '冲压车间'],
++  部门: ['运营部', '研发部', '市场部', '技术部', '财务部'],
++  区域: ['华东', '华南', '华北', '华中', '西南'],
++  门店: ['中心店', '滨江店', '东城店', '西苑店', '新港店'],
++  仓库: ['东区仓', '南区仓', '西区仓', '北区仓', '中心仓'],
++}
++const validField = (value: string) => /^[\p{L}\p{N}·_（）() -]{1,24}$/u.test(value) && !['constructor', '__proto__', 'prototype'].includes(value)
++export function validStoryboard(plan: Storyboard): boolean {
++  const { title, dimension, measure, unit, sections } = plan
++  return !!title.trim() && title.length <= 48 && !/[\r\n]/u.test(title)
++    && [dimension, measure, unit].every(s => s.trim() === s && validField(s)) && unit.length <= 6
++    && !/率|比例|占比|平均|人均|单价|中位数/u.test(measure)
++    && dimension !== measure && dimension !== measure + '（' + unit + '）' && !/^(?:月份|合计|[1-6]月)$/u.test(dimension)
++    && ['会议投屏', '纵向阅读'].includes(plan.format)
++    && sections.length >= 1 && sections.length <= 4 && new Set(sections).size === sections.length
++    && sections.every(id => viewIds.includes(id)) && !(sections.includes('bars') && sections.includes('rank'))
++    && (plan.format !== '会议投屏' || sections.length <= 2 ||
++      sections.length === 3 && (!sections.includes('detail') || sections[2] === 'detail'))
++}
++
++export function storyPrompt(plan: Storyboard): string {
++  return ['按设计大纲生成数图草稿', '标题：' + plan.title, '画幅：' + plan.format, '比较对象：' + plan.dimension,
++    '汇总指标：' + plan.measure, '单位：' + plan.unit, '依次展示：' + plan.sections.map(id => views[id].label).join('、')].join('\n')
++}
++
++export function suggestedStoryboard(goal: string): Storyboard {
++  const dimension = goal.match(/(?:各个?|按|不同|每个)(车间|区域|部门|仓库|门店|站点|厂区|项目组|实验室|园区|航线|产线|网点|班组|分公司|渠道)/u)?.[1] ?? '区域'
++  const measure = goal.split(dimension).at(-1)?.match(/^[的\s]*([\p{Script=Han}]{0,7}?(?:费用|成本|金额|收入|支出|产量|订单量|销售额|次数|人次|件数|数量|耗电量|用电量|发货量|维修费|销售量))/u)?.[1] ?? '销售额'
++  const unit = /量$|人次|次数|件数/u.test(measure) ? /电量/u.test(measure) ? '千瓦时' : /人次/u.test(measure) ? '人次' : /次数/u.test(measure) ? '次' : '件' : '万元'
++  const sections: StoryView[] = []
++  if (/对比|比较|排名|排行|各/u.test(goal)) sections.push('rank')
++  if (/趋势|变化|月度|按月/u.test(goal)) sections.push('trend')
++  if (/占比|构成/u.test(goal)) sections.push('share')
++  if (/明细|记录|清单/u.test(goal)) sections.push('detail')
++  return { title: dimension + measure + '分析', dimension, measure, unit,
++    format: /滚动|纵向/u.test(goal) || sections.length > 3 ? '纵向阅读' : '会议投屏',
++    sections: sections.length ? sections : ['rank', 'trend', 'detail'] }
++}
++
++export function readStoryboard(text: string): Storyboard | undefined {
++  const lines = text.trim().split(/\r?\n/u)
++  if (lines[0] === '按设计大纲生成数图草稿' && lines.length === 7) {
++    const [, title, format, dimension, measure, unit, sequence = ''] = lines.map(line => line.slice(line.indexOf('：') + 1))
++    const sections = sequence.split('、').flatMap(label => viewIds.filter(id => views[id].label === label))
++    const plan = { title, format, dimension, measure, unit, sections } as Storyboard
++    return validStoryboard(plan) && storyPrompt(plan) === lines.join('\n') ? plan : undefined
++  }
++  // Only short, unambiguous requests can skip the planning step. Other requests retain the normal model route.
++  const plan = suggestedStoryboard(text)
++  if (text.length > 120 || !validStoryboard(plan) || !text.includes(plan.dimension) || !text.includes(plan.measure)) return
++  const [prefix = '', tail] = text.split(plan.dimension)
++  if (!/^(?:请|帮我|做一页|生成一页|生成|做个|会议投屏|开会时|用于会议|看板|草稿|分析|对比|比较|展示|[，,：\s])*(?:各个?|不同|按)$/u.test(prefix)) return
++  if (!tail || /和|及|与|不要|不含|单次|年|月|季度|平均|累计|率|每/u.test(plan.measure)) return
++  const body = tail.replace(/^的/u, '')
++  if (!body.startsWith(plan.measure) || text.split(plan.dimension).length !== 2) return
++  const rest = body.slice(plan.measure.length)
++  if (!/^(?:对比|比较|排名)?[，、,和及与\s]*(?:月度变化|月度趋势|按月变化|月度走势)[，、,。和及与\s]*(?:下面|底部|下方|再|并|配|放|加|附|展示|一张|列出|提供|显示|要|带|有|个|看|\s)*(?:明细表?|记录)[。！!\s]*$/u.test(rest)) return
++  return plan
++}
++
++export function storyTitle(plan: Storyboard, id: StoryView): string {
++  const suffix = id === 'detail' ? '明细' : id === 'trend' ? '月度趋势' : id === 'share' ? '构成' : id === 'bars' ? '对比' : '排名'
++  return (id === 'trend' ? '' : plan.dimension) + plan.measure + suffix + '（' + plan.unit + '）'
++}
++
++export function storyInput(plan: Storyboard) {
++  // Project every card from the same five-by-six illustration so totals agree across unrelated views.
++  const months = Array.from({ length: 6 }, (_, i) => (i + 1) + '月')
++  const labels = Object.hasOwn(names, plan.dimension) ? names[plan.dimension]! : ['一', '二', '三', '四', '五'].map(n => plan.dimension + n)
++  const matrix = [[6, 7, 6, 9, 9, 11], [4, 6, 5, 7, 6, 8], [3, 5, 4, 5, 5, 6], [3, 3, 3, 4, 3, 5], [2, 3, 2, 3, 3, 4]]
++  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
++  const value = plan.measure + '（' + plan.unit + '）'
++  const categories = labels.map((label, i) => ({ [plan.dimension]: label, [value]: sum(matrix[i]!) }))
++  const timeline = months.map((month, i) => ({ 月份: month, [value]: sum(matrix.map(row => row[i]!)) }))
++  const detail = labels.map((label, i) => ({ [plan.dimension]: label,
++    ...Object.fromEntries(months.map((month, j) => [month, matrix[i]![j]!])), 合计: sum(matrix[i]!) }))
++  const paired = plan.format === '会议投屏' && plan.sections.length >= 2 && !plan.sections.slice(0, 2).includes('detail')
++  return { kind: 'draft', title: plan.title, layout: plan.format === '会议投屏' ? 'grid' : 'rows',
++    draftExamples: [{ id: 'categories', rows: categories }, { id: 'timeline', rows: timeline }, { id: 'detail', rows: detail }],
++    charts: plan.sections.map((id, i) => ({
++      componentId: views[id].componentId, title: storyTitle(plan, id),
++      ...(id === 'rank' || id === 'bars' ? { props: { orientation: id === 'rank' ? 'horizontal' : 'vertical', colorMode: 'accent', showValues: true } } : {}),
++      columns: paired && i < 2 ? 6 : 12, rows: plan.format === '纵向阅读' ? 10 : paired && plan.sections.length === 2 || plan.sections.length === 1 ? 14 : i < 2 && paired ? 9 : 8,
++      example: id === 'detail' ? { dataset: 'detail', mapping: { label: plan.dimension, category: plan.dimension, value: '合计' } }
++        : { dataset: id === 'trend' ? 'timeline' : 'categories', mapping: { category: id === 'trend' ? '月份' : plan.dimension, value } },
++    })) }
++}
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/DraftPlanner.tsx b/plugin-project/zx-visual-workbench/src/client/app/DraftPlanner.tsx
+new file mode 100644
+--- /dev/null
++++ b/plugin-project/zx-visual-workbench/src/client/app/DraftPlanner.tsx
+@@ -0,0 +1,113 @@
++import { useMemo, useState } from 'react'
++import { storyInput, storyPrompt, suggestedStoryboard, validStoryboard, viewIds, views, type Storyboard, type StoryView } from '../../shared/draftStoryboard'
++import { makeT } from '../i18n'
++import { blankWorkbench } from './workbenchDocument'
++import { draftPreviewDocument } from './draftPreview'
++import { DraftDocumentPreview } from './GalleryWorkPreview'
++import { GalleryDetails } from './GalleryDetails'
++
++/** The planning view never creates a revision. Only the confirmed brief enters the session. */
++function illustrate(plan: Storyboard, theme: 'light' | 'dark') {
++  const doc = blankWorkbench(makeT('zh'))
++  const input = storyInput(plan)
++  doc.name = plan.title
++  doc.theme.mode = theme
++  const page = doc.pages[0]!
++  page.name = plan.title
++  page.layout = plan.format === '会议投屏' ? 'grid' : 'rows'
++  page.blocks = input.charts.map((item, i) => ({
++    id: 'preview-' + i, componentId: item.componentId, title: item.title,
++    x: 0, y: 0, w: item.columns, h: item.rows, props: item.props ?? {}, style: {},
++    binding: { sourceId: 'pending', mapping: {}, transforms: [], pending: true },
++    draftExample: { mapping: item.example.mapping, rows: input.draftExamples.find(d => d.id === item.example.dataset)!.rows },
++  }))
++  return draftPreviewDocument(doc, 0, 'zh')
++}
++
++const steps = ['目标与画幅', '区域与组件', '整页预览']
++export function DraftPlanner({ goal, theme, close, submit }: {
++  goal: string
++  theme: 'light' | 'dark'
++  close: () => void
++  submit: (prompt: string) => boolean
++}) {
++  const [step, setStep] = useState(0)
++  const [plan, setPlan] = useState(() => suggestedStoryboard(goal))
++  const [error, setError] = useState(false)
++  const valid = validStoryboard(plan)
++  const sample = useMemo(() => valid ? illustrate(plan, theme) : undefined, [valid, plan, theme])
++  const update = (value: Partial<Storyboard>) => setPlan(previous => ({ ...previous, ...value }))
++  const setView = (index: number, view: StoryView) => update({ sections: plan.sections.map((item, i) => index === i ? view : item) })
++  const available = viewIds.filter(id => !plan.sections.includes(id)
++    && !(id === 'bars' && plan.sections.includes('rank')) && !(id === 'rank' && plan.sections.includes('bars')))
++  const compact = plan.format === '会议投屏'
++  const fieldsValid = validStoryboard({ ...plan, sections: ['rank'] })
++  const disabled = !fieldsValid || step > 0 && !valid
++  const move = (index: number, next: number) => {
++    const sections = plan.sections.slice()
++    const current = sections[index]
++    const other = sections[next]
++    if (!current || !other) return
++    sections[index] = other
++    sections[next] = current
++    update({ sections })
++  }
++  return <GalleryDetails title="分步设计" description="先用示意数据看效果，确认后生成可继续修改的草稿。" closeLabel="关闭分步设计"
++    onClose={close} actions={<>
++      <button className="vw-gallery-button" type="button" onClick={() => step ? setStep(step - 1) : close()}>{step ? '上一步' : '取消'}</button>
++      <button className="vw-gallery-button vw-gallery-primary-action" type="button" disabled={disabled}
++        onClick={() => step < 2 ? setStep(step + 1) : setError(!submit(storyPrompt(plan)))}>
++        {step === 2 ? '生成这份草稿' : '下一步'}
++      </button>
++    </>}>
++    <div className="vw-plan">
++      <div className="vw-plan-controls">
++        <ol>{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}>{index + 1}　{label}</li>)}</ol>
++        {goal && <details><summary>原始需求</summary><p>{goal}</p></details>}
++        {step === 0 && <>
++          <h3>这页要比较什么？</h3>
++          <p>适合费用、数量等可加总的指标。比率、流程或其他需求请直接在会话里描述。</p>
++          {([['title', '页面标题'], ['dimension', '比较对象'], ['measure', '汇总指标'], ['unit', '单位']] as const).map(([key, label]) =>
++            <label key={key}>{label}<input value={plan[key]} maxLength={key === 'unit' ? 6 : key === 'title' ? 48 : 24}
++              onChange={event => update({ [key]: event.target.value })} /></label>)}
++          <h3>在哪里看？</h3>
++          <div className="vw-plan-formats">{(['会议投屏', '纵向阅读'] as const).map(format => <button type="button" key={format}
++            className="vw-gallery-button" aria-pressed={plan.format === format} onClick={() => update({ format })}>{format}</button>)}</div>
++          <p>{compact ? '优先两图并排，明细通栏。' : '每区占一行，向下滚动查看。'}</p>
++          {!fieldsValid && <p role="alert">请填写标题、不同的对象和可加总指标，以及对应单位。</p>}
++        </>}
++        {step === 1 && <>
++          <h3>按什么顺序展示？</h3>
++          <p>从上到下排列。切换组件后可直接查看效果。</p>
++          {plan.sections.map((id, index) => <div className="vw-plan-section" key={id}>
++            <select aria-label={'区域 ' + (index + 1)} value={id} onChange={event => setView(index, event.target.value as StoryView)}>
++              {viewIds.map(option => <option value={option} key={option} disabled={id !== option && !available.includes(option)
++                && !(id === 'rank' && option === 'bars' || id === 'bars' && option === 'rank')}>{views[option].label}</option>)}
++            </select>
++            <button type="button" className="vw-gallery-button" disabled={!index} aria-label={'上移' + views[id].label} onClick={() => move(index, index - 1)}>↑</button>
++            <button type="button" className="vw-gallery-button" disabled={index === plan.sections.length - 1} aria-label={'下移' + views[id].label} onClick={() => move(index, index + 1)}>↓</button>
++            <button type="button" className="vw-gallery-button" disabled={plan.sections.length === 1} aria-label={'移除' + views[id].label}
++              onClick={() => update({ sections: plan.sections.filter(item => item !== id) })}>×</button>
++            <p>{views[id].hint}</p>
++          </div>)}
++          {available.length > 0 && <button className="vw-gallery-button" type="button"
++            onClick={() => update({ sections: [...plan.sections, available[0]!] })}>添加区域</button>}
++          {!valid && <p role="alert">投屏最多安排三个区域，三块时请将表格置底。也可以<button type="button" className="vw-gallery-button"
++            onClick={() => update({ format: '纵向阅读' })}>改为纵向阅读</button></p>}
++        </>}
++        {step === 2 && <>
++          <h3>{plan.title}</h3>
++          <p>{plan.format} · {plan.sections.length} 个区域</p>
++          {plan.sections.map((id, i) => <p key={id}><b>{i + 1}　{views[id].label}</b><br />{views[id].hint}</p>)}
++          <p>确认后将按这份大纲发送到当前会话{goal ? '，替换输入框里的原需求' : ''}。可返回上一步调整。</p>
++        </>}
++        {error && <p role="alert">会话或输入内容有变化。请关闭后重新打开分步设计。</p>}
++      </div>
++      <div className="vw-plan-paper vw-gallery-draft-scroll">
++        <div className="vw-plan-heading"><h3>{plan.title}</h3><span>效果示意</span></div>
++        {sample ? <DraftDocumentPreview key={plan.sections.join('-') + plan.format} presentation={sample} lang="zh" pageIndex={0} />
++          : <p role="status">调整当前设置后即可预览。</p>}
++      </div>
++    </div>
++  </GalleryDetails>
++}
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts b/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts
+new file mode 100644
+--- /dev/null
++++ b/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts
+@@ -0,0 +1,95 @@
++export const DRAFT_DESIGN_CSS = `
++.vw-gallery-details:has(.vw-plan) { width: min(1240px, calc(100% - 36px)); container-type: inline-size; }
++.vw-gallery-details:has(.vw-plan) .vw-gallery-details-scroll { padding: 0; }
++.vw-gallery-details:has(.vw-plan) .vw-gallery-preview-actions { display: flex; justify-content: end; gap: 8px; padding: 12px 20px; }
++.vw-gallery-details:has(.vw-plan) .vw-gallery-preview-actions button { width: auto; min-width: 88px; padding: 6px 16px; }
++.vw-plan { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: min(680px, 73dvh); min-height: 380px; }
++.vw-plan-controls { overflow: auto; padding: 20px; border-inline-end: 1px solid var(--wg-border); background: var(--wg-base); }
++.vw-plan ol { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 0 0 20px; color: var(--wg-muted); font-size: 12px; }
++.vw-plan li[aria-current] { color: var(--wg-accent); font-weight: 600; border-bottom: 2px solid currentColor; padding-bottom: 6px; }
++.vw-plan h3 { font-size: 16px; font-weight: 600; margin: 16px 0 8px; overflow-wrap: anywhere; }
++.vw-plan p { margin: 4px 0 16px; color: var(--wg-muted); line-height: 1.6; overflow-wrap: anywhere; }
++.vw-plan p b { font-weight: 600; color: var(--wg-ink); }
++.vw-plan details { max-height: 108px; overflow: auto; }
++.vw-plan summary { cursor: pointer; color: var(--wg-muted); }
++.vw-plan label { display: grid; gap: 4px; margin-bottom: 12px; }
++.vw-plan :is(input, select) { min-width: 0; font: inherit; color: var(--wg-ink); background: var(--wg-panel); border: 1px solid var(--wg-border); padding: 7px 10px; border-radius: 6px; }
++.vw-plan :focus-visible { outline: 2px solid var(--wg-accent); outline-offset: 1px; }
++.vw-plan-formats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
++.vw-plan-formats button[aria-pressed=true] { border-color: var(--wg-accent); background: color-mix(in srgb, var(--wg-accent) 8%, var(--wg-base)); color: var(--wg-accent); }
++.vw-plan-section { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 32px); gap: 4px; margin-top: 12px; }
++.vw-plan-section p { grid-column: 1 / -1; font-size: 12px; }
++.vw-plan-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
++.vw-plan-heading h3 { margin: 0; font-size: 19px; }
++.vw-plan-heading span { color: var(--wg-muted); white-space: nowrap; }
++.vw-plan .vw-plan-paper { min-width: 0; background: var(--wg-fill); padding: 20px; }
++.vw-plan-paper .vw-gallery-live-preview[data-draft=true] { height: auto; }
++.vw-plan-paper .vw-gallery-draft-toolbar button { color: inherit; }
++.vw-plan [role=alert] { color: var(--dsw-alias-state-error-primary, #b44727); margin-top: 12px; }
++@container (max-width: 800px) {
++  .vw-plan { display: flex; flex-direction: column; height: auto; }
++  .vw-plan-controls { border: 0; padding: 16px; }
++  .vw-plan .vw-plan-paper { min-height: 352px; padding: 12px; }
++}
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-top > :not(.vw-gallery-sidebar-toggle, .vw-gallery-toolbar),
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-toolbar > :not(.vw-gallery-create),
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-start,
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-start-chat-label,
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat-template { display: none; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-top { min-height: 44px; padding-block: 6px; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header { min-height: 40px; padding-block: 4px; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat-mount { background: var(--wg-base); }
++.vw-gallery-draft-preview { container: review / inline-size; }
++.vw-gallery-draft-preview > header { padding: 12px 20px; gap: 0; }
++.vw-gallery-draft-preview .vw-gallery-draft-meta { gap: 12px; }
++.vw-gallery-draft-preview h3 { font-size: 18px; font-weight: 600; }
++.vw-gallery-draft-preview .vw-gallery-draft-tools span { background: var(--wg-fill); color: var(--wg-ink); border: none; font-size: 12px; }
++.vw-gallery-draft-preview .vw-gallery-draft-scroll { padding: 12px 16px 20px; background: var(--wg-fill); }
++.vw-gallery-draft-preview .vw-gallery-draft-context { background: var(--wg-panel); margin: 0 0 8px; padding: 8px 12px; }
++.vw-gallery-draft-preview .vw-gallery-draft-toolbar { padding: 0 0 12px; gap: 4px; }
++.vw-gallery-draft-preview .vw-gallery-draft-toolbar button { background: transparent; border-color: transparent; }
++.vw-gallery-draft-preview .vw-gallery-draft-toolbar button:is([aria-pressed=true], :hover) { background: var(--wg-panel); border-color: var(--wg-border); }
++.vw-gallery-draft-preview .vw-gallery-draft-toolbar output { color: var(--wg-ink); }
++.vw-gallery-live-preview[data-draft=true] .vw-gallery-preview-viewport { justify-self: safe center; }
++.vw-gallery-draft-preview > footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
++.vw-gallery-draft-preview > footer span { color: var(--wg-muted); font-size: 12px; }
++.vw-gallery-draft-preview > footer button { margin-inline-start: auto; font-weight: 500; }
++.vw-gallery-draft-preview > footer button:not(:disabled), .vw-gallery-details:has(.vw-plan) .vw-gallery-primary-action:not(:disabled) {
++  background: var(--dsw-alias-label-primary, CanvasText); color: var(--dsw-alias-bg-base, Canvas); border-color: transparent; padding-block: 7px;
++}
++.vw-gallery-draft-preview > footer button:hover:not(:disabled), .vw-gallery-details:has(.vw-plan) .vw-gallery-primary-action:hover:not(:disabled) { opacity: .85; }
++.vw-gallery-draft-preview .vw-draft-regions summary { font-weight: 500; }
++.vw-draft-region-list { display: grid; gap: 4px; margin-top: 8px; }
++.vw-gallery-draft-preview .vw-draft-region-list button { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: none; background: transparent; min-width: 0; }
++.vw-draft-region-list small { flex: none; font-size: 12px; color: var(--wg-muted); }
++.vw-gallery-draft-preview .vw-draft-region-list button:hover { background: var(--wg-fill); }
++.vw-gallery-draft-preview[data-draft-revision] .zx-infinite-card[data-review-active] { outline: 2px solid var(--wg-accent); outline-offset: -2px; border-radius: 8px; }
++.vw-gallery-draft-preview:has(.vw-draft-regions) .vw-gallery-preview-viewport { cursor: pointer; }
++.vw-draft-regions summary small { font-size: 12px; font-weight: 400; color: var(--wg-muted); margin-inline-start: 8px; }
++@container review (max-width: 480px) {
++  .vw-gallery-draft-preview > header, .vw-gallery-draft-preview > footer, .vw-gallery-draft-preview .vw-gallery-draft-scroll { padding: 8px; }
++  .vw-gallery-draft-preview h3 { font-size: 16px; }
++  .vw-gallery-draft-preview > footer span { display: none; }
++}
++
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-main { grid-template-rows: 44px minmax(0, 1fr); }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-library-filters { display: none; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat { grid-area: 2 / 1; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header {
++  position: absolute; inset: -44px 12px auto 128px; min-height: 44px; padding: 0; border: 0; pointer-events: none;
++}
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header button { pointer-events: auto; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-toolbar { margin-inline: auto 40px; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-meta { flex-wrap: nowrap; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-preview > header:has(h3) { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-meta > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
++.vw-gallery-shell[data-reviewing=true] [data-draft-planning] .vw-gallery-draft-meta > span { position: static; width: auto; height: auto; clip-path: none; }
++.vw-gallery-draft-preview .vw-gallery-draft-viewport-header, .vw-plan-paper .vw-gallery-draft-viewport-header { background: color-mix(in srgb, var(--wg-base) 94%, var(--wg-ink)); }
++.vw-gallery-draft-preview .vw-gallery-draft-scroll, .vw-plan .vw-plan-paper { background: color-mix(in srgb, var(--wg-base) 94%, var(--wg-ink)); }
++.vw-plan-paper .vw-gallery-draft-toolbar button { background: transparent; border-color: transparent; }
++.vw-plan-paper .vw-gallery-draft-toolbar button[aria-pressed=true] { background: var(--wg-panel); border-color: var(--wg-border); }
++@container gallery-main (max-width: 420px) {
++  .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header h2 { display: none; }
++  .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header { justify-content: end; }
++}
++`
