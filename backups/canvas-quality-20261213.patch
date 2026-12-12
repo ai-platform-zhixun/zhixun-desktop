@@ -486,7 +486,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
  async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {
    const pane = page.getByRole('complementary', { name: '会话', exact: true })
    const composer = pane.locator('[data-composer-input][contenteditable="true"]').first()
-@@ -976,6 +1065,60 @@
+@@ -976,6 +1065,64 @@
      return result
    }
  
@@ -512,7 +512,11 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +          exampleRows: card.draftExample?.rows?.length ?? 0, mapping: card.draftExample?.mapping }))
 +        const covered = scenario.views.map(ids => cards.some(card => ids.includes(card.componentId)))
 +        const files = dirname(installer)
-+        await page.waitForTimeout(500)
++        await preview.locator('.zx-panel').nth(cards.length - 1).waitFor({ timeout: 15000 })
++        for (const card of cards) {
++          await preview.getByRole('region', { name: card.title, exact: true }).first().locator('.zx-panel-body')
++            .waitFor({ timeout: 8000 })
++        }
 +        if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
 +          await page.screenshot({ path: join(files, 'complex-' + scenario.id + '.png'), scale: 'css' })
 +        }
@@ -547,7 +551,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
    if (canvasMode) {
      await page.setViewportSize({ width: 1680, height: 1024 })
      const direct = await receive(await openNew(), () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
-@@ -1030,6 +1173,7 @@
+@@ -1030,6 +1177,7 @@
        assert.fail(JSON.stringify(await bars()))
      }
      await waitBars(v=>v[0].w>v[3].w)
@@ -555,13 +559,18 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      await ask('最高两个标红，其他保留')
      await waitBars(v=>v[0].fill===v[1].fill&&v[0].fill!==v[2].fill)
      const grip=await detail.locator('[data-canvas-resize=se]').boundingBox()
-@@ -1057,6 +1201,19 @@
+@@ -1057,6 +1205,24 @@
      assert.equal(await records.count(),2)
      await detail.getByTitle('清除联动筛选').click()
      await records.nth(7).waitFor()
 +    await ask(canvasReviewPrompt)
 +    const reasoning = overlay.locator('[data-variant="think"]').last()
-+    await reasoning.waitFor({ timeout: 10000 })
++    await reasoning.waitFor({ state: 'attached', timeout: 10000 })
++    if (!await reasoning.isVisible()) {
++      await reasoning.locator('xpath=ancestor::*[@data-step-process][1]')
++        .locator('button[aria-expanded="false"]').first().click()
++      await reasoning.waitFor({ timeout: 5000 })
++    }
 +    if (!await reasoning.getByText(processEvidence, { exact: false }).first().isVisible()) {
 +      await reasoning.getByRole('button').first().click()
 +    }
@@ -575,7 +584,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
        await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-evidence.png'),scale:'css'})
      }
-@@ -1084,6 +1241,17 @@
+@@ -1084,6 +1250,17 @@
      await page.locator('.vw-insert-list').waitFor()
      console.log('Canvas toolbar restored after restart. Height reclaimed:', folded.height - beforeFold.height)
      await page.locator('[data-canvas-block=metric]').getByText('5.04%',{exact:false}).first().waitFor()
