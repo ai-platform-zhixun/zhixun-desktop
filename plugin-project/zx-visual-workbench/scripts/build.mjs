@@ -14,7 +14,8 @@ import { buildOfficialExamples } from './build-official-examples.mjs'
 
 const pluginRoot = resolve(import.meta.dirname, '..')
 const worktree = resolve(pluginRoot, '../..')
-const { values } = parseArgs({ options: { pack: { type: 'boolean' }, esbuild: { type: 'string' } } })
+const { values } = parseArgs({ options: { pack: { type: 'boolean' }, esbuild: { type: 'string' },
+  'prepare-sample-usage': { type: 'boolean' } } })
 const esbuildPath = values.esbuild ?? join(worktree, 'node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js')
 if (!existsSync(esbuildPath)) {
   throw new Error('esbuild not found at ' + esbuildPath + '; pass --esbuild <main.js>')
@@ -117,7 +118,7 @@ try {
     stdin: {
       contents: `
         export { registry } from './src/client/registry/index.ts'
-        export { draftComponentVariants } from './src/client/app/galleryComponentCatalog.ts'
+        export { draftComponentVariants, galleryComponentCategories, galleryVariantPreview } from './src/client/app/galleryComponentCatalog.ts'
         export { getDraftComponentGuidance, hasDraftComponentGuidance } from './src/shared/draftComponentGuidance.ts'
       `,
       resolveDir: pluginRoot,
@@ -131,7 +132,8 @@ try {
     alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  const { registry, draftComponentVariants, getDraftComponentGuidance, hasDraftComponentGuidance } = createRequire(import.meta.url)(catalogEntry)
+  const { registry, draftComponentVariants, galleryComponentCategories, galleryVariantPreview,
+    getDraftComponentGuidance, hasDraftComponentGuidance } = createRequire(import.meta.url)(catalogEntry)
   const entries = registry.all().map(component => {
     if (!hasDraftComponentGuidance(component.id)) throw new Error('Missing draft guidance for ' + component.id)
     return {
@@ -142,6 +144,30 @@ try {
       keywords: component.keywords, draftGuidance: getDraftComponentGuidance(component.id), draftVariants: draftComponentVariants(component.id),
     }
   })
+  const gallery = new Map(galleryComponentCategories.flatMap(group => group.components)
+    .map(entry => [`${entry.id}:${entry.variant ?? ''}`, entry]))
+  const documented = new Set()
+  for (const [key, entry] of gallery) {
+    const { previewConfig } = galleryVariantPreview(entry.definition, entry.values ?? {})
+    const guidance = getDraftComponentGuidance(entry.id, previewConfig)
+    const usage = guidance.usage
+    for (const copy of [guidance.question, guidance.conditions, guidance.limits, guidance.example, usage?.bindingNote]) {
+      if (!copy?.zh.trim() || !copy.en.trim()) throw new Error(`Incomplete gallery documentation: ${key}`)
+    }
+    const fieldKeys = new Set(entry.definition.fields.map(field => field.key))
+    for (const field of [...usage.hiddenFields ?? [], ...usage.requiredForVariant ?? []]) {
+      if (!fieldKeys.has(field)) throw new Error(`Unknown field in gallery documentation: ${key} · ${field}`)
+    }
+    documented.add(entry.id)
+  }
+  const vendor = join(pluginRoot, 'vendor', 'echarts-examples')
+  const samples = JSON.parse(readFileSync(join(vendor, 'manifest.json'), 'utf8')).entries
+  const sampleUsage = JSON.parse(readFileSync(join(vendor, 'sample-usage.json'), 'utf8'))
+  const indexed = samples.length === Object.keys(sampleUsage).length && samples.every(sample => Array.isArray(sampleUsage[sample.id]))
+  if (!indexed && (values.pack || !values['prepare-sample-usage'])) {
+    throw new Error('Sample usage index is incomplete. Run npm run index:sample-usage with the local Chromium path.')
+  }
+  console.log(`Verified documentation for ${documented.size} components and ${gallery.size} gallery cards${indexed ? ` and ${samples.length} samples` : ''}`)
   writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
 } finally {
   rmSync(catalogWork, { recursive: true, force: true })

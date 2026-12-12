@@ -13,7 +13,7 @@ import { makeT, type Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
-import { findGallerySampleUsage } from './gallerySampleUsage'
+import { findGallerySampleUsage, getGallerySampleReference } from './gallerySampleUsage'
 import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { GalleryOfficialExamples } from './GalleryOfficialExamples'
 import { availableGalleryFacets, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryCounts, galleryLibraryResults,
@@ -244,6 +244,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const mounted = useRef(false)
   const [details, setDetails] = useState<Details>()
   const sampleUsage = details?.kind === 'official-example' ? findGallerySampleUsage(details.example.id) : undefined
+  const sampleReference = details?.kind === 'official-example' ? getGallerySampleReference(details.example) : undefined
   const [scope, setScope] = useState<Scope>({ kind: 'welcome' })
   const [expandedMenu, setExpandedMenu] = useState<GalleryMenu>()
   const [layout, setLayout] = useState<Layout>('masonry')
@@ -896,15 +897,25 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         <div className="vw-gallery-component-preview">
           <OfficialExampleFrame example={details.example} theme={theme} lang={lang} />
         </div>
-        {sampleUsage && <dl className="vw-gallery-component-usage">
-          <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt>
-            <dd>{getDraftComponentGuidance(sampleUsage.component.id, sampleUsage.component.values).conditions[lang]}</dd></div>
-          <div><dt>{lang === 'zh' ? '样例特点' : 'Example details'}</dt><dd>{sampleUsage.difference[lang]}</dd></div>
+        {sampleReference && <dl className="vw-gallery-component-usage">
+          <div><dt>{lang === 'zh' ? '图型' : 'Chart types'}</dt>
+            <dd>{sampleReference.types.map(type => type[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>
+          <div><dt>{lang === 'zh' ? '数据来源' : 'Data source'}</dt>
+            <dd>{lang === 'zh' ? '随包提供的内置数据。添加到画布后可保留样例效果。' : 'Built-in data shipped with the app. Add this sample to the canvas to keep its presentation.'}</dd></div>
+          {sampleReference.actions.length > 0 && <div><dt>{lang === 'zh' ? '样例操作' : 'Sample actions'}</dt>
+            <dd>{sampleReference.actions.map(action => action[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>}
+          {sampleUsage && <>
+            <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt>
+              <dd>{getDraftComponentGuidance(sampleUsage.component.id, sampleUsage.component.values).conditions[lang]}</dd></div>
+            <div><dt>{lang === 'zh' ? '样例特点' : 'Example details'}</dt><dd>{sampleUsage.difference[lang]}</dd></div>
+          </>}
           <div><dt>{lang === 'zh' ? '用自己的数据' : 'Use your data'}</dt><dd>
-            <button type="button" className="vw-gallery-button"
-              onClick={() => setDetails({ kind: 'component', entry: sampleUsage.component })}>
-              {lang === 'zh' ? `查看「${sampleUsage.component.name.zh}」` : `View ${sampleUsage.component.name.en}`}
-            </button>
+            {sampleUsage
+              ? <button type="button" className="vw-gallery-button" onClick={() => setDetails({ kind: 'component', entry: sampleUsage.component })}>
+                {lang === 'zh' ? `查看「${sampleUsage.component.name.zh}」` : `View ${sampleUsage.component.name.en}`}
+              </button>
+              : (lang === 'zh' ? '在同类图型中选一张可绑定组件，然后在画布绑定自己的字段。'
+                : 'Choose a data-bindable card in a related chart type, then map your fields on the canvas.')}
           </dd></div>
         </dl>}
         <div className="vw-gallery-template-action">

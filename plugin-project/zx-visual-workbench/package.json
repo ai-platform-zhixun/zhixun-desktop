@@ -1,6 +1,6 @@
 {
   "name": "zx-visual-workbench",
-  "version": "1.8.80",
+  "version": "1.8.81",
   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
   "icon": "./dist/assets/icon.svg",
   "type": "module",
@@ -28,6 +28,7 @@
     "build": "node scripts/build.mjs",
     "sync:echarts-examples": "node scripts/sync-official-examples.mjs",
     "render:chart-thumbnails": "node scripts/render-official-thumbnails.mjs",
+    "index:sample-usage": "node scripts/build.mjs --prepare-sample-usage && node scripts/index-sample-usage.mjs",
     "test": "node scripts/test.mjs && node --test tests/*.test.mjs",
     "pack:release": "node scripts/build.mjs --pack",
     "pack:skills": "node scripts/pack-skills.mjs"

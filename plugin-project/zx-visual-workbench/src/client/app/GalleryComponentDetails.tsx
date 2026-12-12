@@ -8,6 +8,7 @@ import { registry } from '../registry'
 import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
 import { GalleryComponentPreview } from './GalleryComponentDirectory'
+import { activePresetSettings, GalleryComponentReference } from './GalleryComponentReference'
 import { ScatterBrushPreview } from './ScatterBrushPreview'
 import { galleryVariantPreview, type GalleryVariantValues } from './galleryComponentCatalog'
 
@@ -130,15 +131,18 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   const preview = galleryVariantPreview(definition, values)
   const guidance = getDraftComponentGuidance(definition.id, values)
   const usage = guidance.usage
-  const fields = usage ? definition.fields.filter(field => !usage.hiddenFields?.includes(field.key)) : []
+  const fields = definition.fields.filter(field => !usage?.hiddenFields?.includes(field.key))
   const isRequired = (field: typeof fields[number]) => field.required || usage?.requiredForVariant?.includes(field.key)
   const separator = lang === 'zh' ? '、' : ', '
-  const required = fields.filter(isRequired).map(field => field.label[lang]).join(separator)
-  const optional = fields.filter(field => !isRequired(field)).map(field => field.label[lang]).join(separator)
-  const alternatives = usage ? guidance.alternatives.flatMap(id => {
+  const fieldName = (field: typeof fields[number]) => field.label[lang] + (field.multiple ? (lang === 'zh' ? '（可多选）' : ' (multiple)') : '')
+  const required = fields.filter(isRequired).map(fieldName).join(separator)
+  const optional = fields.filter(field => !isRequired(field)).map(fieldName).join(separator)
+  const alternatives = guidance.alternatives.flatMap(id => {
     const alternative = registry.get(id)
     return alternative ? [alternative.name[lang]] : []
-  }).join(separator) : ''
+  }).join(separator)
+  const presets = activePresetSettings(definition, preview.previewConfig, lang)
+  const interactions = definition.events.map(event => event.label[lang]).join(separator)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
   const updateCombo = (index: number, change: Partial<ComboSetting>) =>
     setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
@@ -201,20 +205,25 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       <dl className="vw-gallery-component-usage">
         <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
         <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
-        {usage && <>
+        {(usage || required || optional) && (
           <div><dt>{lang === 'zh' ? '数据绑定' : 'Data binding'}</dt>
             <dd className="vw-gallery-binding-summary">
               {required && <div><strong>{lang === 'zh' ? '必填' : 'Required'}</strong> {required}</div>}
               {optional && <div><strong>{lang === 'zh' ? '可选' : 'Optional'}</strong> {optional}</div>}
-              <div>{usage.bindingNote[lang]}</div>
+              {usage && <div>{usage.bindingNote[lang]}</div>}
             </dd>
           </div>
-          <div><dt>{lang === 'zh' ? '怎么操作' : 'How to use'}</dt><dd>{usage.operation[lang]}</dd></div>
-          <div><dt>{lang === 'zh' ? '业务示例' : 'Example'}</dt><dd>{guidance.example[lang]}</dd></div>
-        </>}
+        )}
+        {(usage?.operation || interactions) && <div>
+          <dt>{usage?.operation ? (lang === 'zh' ? '怎么操作' : 'How to use') : (lang === 'zh' ? '可用交互' : 'Interactions')}</dt>
+          <dd>{usage?.operation?.[lang] ?? interactions}</dd>
+        </div>}
+        {presets.length > 0 && <div><dt>{lang === 'zh' ? '预设设置' : 'Preset settings'}</dt><dd>{presets.join(separator)}</dd></div>}
+        <div><dt>{lang === 'zh' ? '业务示例' : 'Example'}</dt><dd>{guidance.example[lang]}</dd></div>
         <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
         {alternatives && <div><dt>{lang === 'zh' ? '备选组件' : 'Alternatives'}</dt><dd>{alternatives}</dd></div>}
       </dl>
+      <GalleryComponentReference definition={definition} props={preview.previewConfig} geometry={guidance.geometry} lang={lang} />
       {onUse && <div className="vw-gallery-template-action">
         <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onUse(customPreview)}>
           {lang === 'zh' ? '添加到画布' : 'Add to canvas'}

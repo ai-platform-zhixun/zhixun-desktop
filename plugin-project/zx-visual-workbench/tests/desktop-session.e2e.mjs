@@ -809,6 +809,8 @@ async function verifyInstalledOfficialExamples(page, capture) {
   const graph = page.getByRole('dialog', { name: '力引导布局', exact: true })
   await graph.getByText('内置样例数据', { exact: true }).waitFor()
   await graph.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  await graph.getByText('数据来源', { exact: true }).waitFor()
+  await graph.getByText(/在同类图型中选一张可绑定组件/u).waitFor()
   await graph.getByRole('button', { name: '关闭详情' }).click()
 
   await page.getByRole('button', { name: '全部组件', exact: true }).click()

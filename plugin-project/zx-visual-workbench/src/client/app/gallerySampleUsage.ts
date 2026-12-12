@@ -1,5 +1,8 @@
 import type { LocalText } from '../../shared/schema'
+import type { OfficialExample } from '../../shared/officialExamples'
+import indexedUsage from '../../../vendor/echarts-examples/sample-usage.json'
 import { galleryComponentCategories } from './galleryComponentCatalog'
+import { galleryChartFacets } from './galleryChartLibrary'
 
 interface SampleUsage {
   componentId: string
@@ -33,6 +36,29 @@ const sampleUsage: Readonly<Partial<Record<string, SampleUsage>>> = {
     difference: { zh: '用访问来源展示同一站点的流量构成，悬停扇区查看对应来源。',
       en: 'Shows one site’s traffic by source. Hover over a slice to inspect that source.' },
   },
+}
+
+const sampleActions: Readonly<Record<string, LocalText>> = {
+  tooltip: { zh: '悬停查看提示', en: 'Hover for details' },
+  legend: { zh: '点击图例切换系列', en: 'Toggle series from the legend' },
+  slider: { zh: '拖动缩放条', en: 'Drag the zoom slider' },
+  insideZoom: { zh: '在图内滚动缩放', en: 'Scroll inside the plot to zoom' },
+  timeline: { zh: '切换时间轴期次', en: 'Switch timeline periods' },
+}
+
+/** Only advertise interactions found in the rendered, offline sample configuration. */
+export function getGallerySampleReference(example: OfficialExample) {
+  const index: Readonly<Partial<Record<string, readonly string[]>>> = indexedUsage
+  return {
+    types: example.categories.flatMap(id => {
+      const label = galleryChartFacets.get(id)
+      return label ? [label] : []
+    }),
+    actions: Object.hasOwn(index, example.id) ? (index[example.id] ?? []).flatMap(id => {
+      const action = sampleActions[id]
+      return action ? [action] : []
+    }) : [],
+  }
 }
 
 /** Pair a curated sample with the workbench component that accepts bound data. */

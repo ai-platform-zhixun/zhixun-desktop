@@ -1,8 +1,9 @@
 import type { LocalText } from './schema'
+import { componentBindingNotes } from './componentBindingNotes.ts'
 
 /** Extra instructions for using a registered component and its active variant. */
 export interface ComponentUsage {
-  operation: LocalText
+  operation?: LocalText
   bindingNote: LocalText
   hiddenFields?: readonly string[]
   requiredForVariant?: readonly string[]
@@ -70,4 +71,33 @@ export function getComponentUsage(id: string, props: Readonly<Record<string, unk
     bindingNote: { zh: '每行对应一条记录。绑定状态列，明细首列可选工单号，其余列可选处理组等。', en: 'Use one row per record. Bind a status column, and optionally show a ticket ID first and fields such as the owner team next.' },
     operation: { zh: '点击环图里的「异常」，右侧筛出异常记录；再点一次恢复全部。下拉框也可以切换状态。', en: 'Click Abnormal in the ring to filter the table. Click it again to restore all records, or switch states from the dropdown.' },
   }
+  if (id === 'chart.heatmap' && props.mode === 'calendar') return {
+    hiddenFields: ['category', 'series'],
+    requiredForVariant: ['time'],
+    bindingNote: { zh: '日期对应日历中的格子，数值决定格子深浅。按日整理同口径的指标。', en: 'Dates map to calendar cells and values determine color intensity. Prepare comparable daily measurements.' },
+  }
+  if (id === 'chart.scatter' && props.mode === 'bubble') return {
+    requiredForVariant: ['size'],
+    bindingNote: { zh: 'X、Y 和大小都来自同一条记录，大小字段使用非负数值。', en: 'X, Y, and size come from one observation. Use a nonnegative value for size.' },
+  }
+  if (id === 'chart.scatter' && props.brush === true) return {
+    hiddenFields: ['size'],
+    bindingNote: { zh: '绑定同一条记录的 X、Y，使用标签区分待筛选对象。', en: 'Bind X and Y from the same row. Use the label to identify the objects being filtered.' },
+    operation: { zh: '在图内拖出矩形选中一组点，联动组件会显示对应对象。点击「清除框选」还原。', en: 'Drag a rectangle over points to filter linked components. Choose Clear area selection to reset.' },
+  }
+  if (id === 'chart.data-zoom') {
+    const [zh, en] = componentBindingNotes['chart.data-zoom']!
+    return {
+      bindingNote: { zh, en },
+      operation: props.mode === 'inside' ? {
+        zh: '在图内滚动缩放，拖动平移查看临近时间段。',
+        en: 'Scroll inside the plot to zoom and drag to move to adjacent periods.',
+      } : {
+        zh: '拖动底部缩放条两端来调整显示起止时间。',
+        en: 'Move the handles below the plot to adjust the visible start and end.',
+      },
+    }
+  }
+  const note = Object.hasOwn(componentBindingNotes, id) ? componentBindingNotes[id] : undefined
+  if (note) return { bindingNote: { zh: note[0], en: note[1] } }
 }
