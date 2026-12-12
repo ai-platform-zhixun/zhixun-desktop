@@ -81,6 +81,12 @@ with tempfile.TemporaryDirectory(prefix="dce-preview-acceptance-", dir=installer
                 expect(panel.get_by_role("heading", name="配置回退验收")).to_be_visible()
                 panel.get_by_role("button", name="返回智询会话").click()
                 expect(panel.locator(".ck-app")).to_have_count(0)
+                expect(panel.locator("[data-composer-input]").first).to_be_visible()
+                panel.get_by_text("代码知识工作台", exact=True).first.click()
+                panel.get_by_role("button", name="员工配置怎么回退？").click()
+                panel.get_by_role("button", name="在智询会话中追问").click()
+                expect(panel.locator(".ck-app")).to_have_count(0)
+                expect(panel.locator("[data-composer-input]").first).to_contain_text("员工配置怎么回退？")
                 panel.close()
                 completed = True
         finally:
@@ -98,4 +104,4 @@ with tempfile.TemporaryDirectory(prefix="dce-preview-acceptance-", dir=installer
                 log.seek(0)
                 print(log.read().decode("utf-8", errors="replace")[-3500:], file=sys.stderr)
 
-print("Installed desktop checks passed: drawer, index, graph, source, knowledge, return to conversation.")
+print("Installed desktop checks passed: drawer, index, graph, source, knowledge, and native conversation draft.")
