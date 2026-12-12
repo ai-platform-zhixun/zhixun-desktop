@@ -497,7 +497,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
  async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {
    const pane = page.getByRole('complementary', { name: '会话', exact: true })
    const composer = pane.locator('[data-composer-input][contenteditable="true"]').first()
-@@ -976,6 +1076,65 @@
+@@ -976,6 +1076,68 @@
      return result
    }
  
@@ -511,9 +511,12 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +      { id: 'delivery', views: [['process.gantt'], ['process.flow-chart'], ['ui.table']],
 +        prompt: '直接生成跨团队应用改版的交付看板，不用追问。把需求、原型、开发、联调、灰度、验收六个里程碑的时间区间做成甘特图，另用业务流程图单独表达评审通过进开发、退回进原型的分支，再给一份风险和负责人明细。采用业务示意数据，名称与阶段语义保持一致。保留这三个不同区域。' },
 +    ]
++    const requested = process.argv.find(arg => arg.startsWith('--case='))?.slice('--case='.length)
++    const scenarios = requested ? cases.filter(item => item.id === requested) : cases
++    assert.ok(scenarios.length > 0, 'Unknown complex draft case')
 +    const failures = []
 +    const files = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT_DIR ?? dirname(installer)
-+    for (const scenario of cases) {
++    for (const scenario of scenarios) {
 +      const started = performance.now()
 +      try {
 +        const session = await openNew()
@@ -563,7 +566,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
    if (canvasMode) {
      await page.setViewportSize({ width: 1680, height: 1024 })
      const direct = await receive(await openNew(), () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
-@@ -1030,6 +1189,7 @@
+@@ -1030,6 +1192,7 @@
        assert.fail(JSON.stringify(await bars()))
      }
      await waitBars(v=>v[0].w>v[3].w)
@@ -571,7 +574,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      await ask('最高两个标红，其他保留')
      await waitBars(v=>v[0].fill===v[1].fill&&v[0].fill!==v[2].fill)
      const grip=await detail.locator('[data-canvas-resize=se]').boundingBox()
-@@ -1057,6 +1217,24 @@
+@@ -1057,6 +1220,24 @@
      assert.equal(await records.count(),2)
      await detail.getByTitle('清除联动筛选').click()
      await records.nth(7).waitFor()
@@ -596,7 +599,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
        await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-evidence.png'),scale:'css'})
      }
-@@ -1084,6 +1262,17 @@
+@@ -1084,6 +1265,17 @@
      await page.locator('.vw-insert-list').waitFor()
      console.log('Canvas toolbar restored after restart. Height reclaimed:', folded.height - beforeFold.height)
      await page.locator('[data-canvas-block=metric]').getByText('5.04%',{exact:false}).first().waitFor()
