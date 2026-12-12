@@ -2,7 +2,7 @@
 
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。
 
-凡改动客户端或插件的页面、组件、样式、交互或界面文案，都先读取 `unslop` 和 `huashu-design`。用 `unslop` 检查视觉冗余、可读性和交互，用 `huashu-design` 的评审方法检查信息层级、版式和细节。沿用现有设计系统，交付前在实际客户端或相关预览入口核对受影响的界面状态。
+所有设计与页面实现任务都先读取 `huashu-design` 和 `unslop`。新页面或重做信息结构由 `huashu-design` 主导设计方向、原型和层级，`unslop` 负责落实后的可读性与交互审查。优化现有页面由 `unslop` 主导，`huashu-design` 复核层级、版式和细节。沿用项目现有设计系统，交付前在实际客户端或相关预览入口核对受影响的界面状态。
 
 `zhixun-desktop` 是智询 Windows 客户端的开发与交付工作区，入口见 [README.zhixun.md](README.zhixun.md)。桌面快捷方式指向本仓库根目录的 [preview.cmd](preview.cmd)。预装插件和后续插件工程放在 `plugin-project/`，各有自己的 `package.json`、`cordis.patch.yml`、`src/`、`scripts/build.mjs` 和 `README.md`。运行入口和资源从 `src/` 编译到 `dist/`，归档输出到 `release/`。Windows 安装包从当前预装清单装配并按实际 SHA256 验收。调试、预览、制品和凭据留在本地工作区。
 
