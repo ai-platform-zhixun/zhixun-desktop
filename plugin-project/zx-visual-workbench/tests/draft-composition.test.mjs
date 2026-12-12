@@ -316,7 +316,9 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
     draftExamples: [{ id: 'kilns', rows: rows.map(row => ({ ...row, 产品公斤: 0 })) }] }, owner, undefined, registry.all()), /无法从示意明细计算/u)
   const { receipt, doc } = await executeVisualWorkbench(artifacts, input, owner, undefined, registry.all())
   const [page] = artifacts.get('kilns', receipt.artifactId, receipt.revisionId).doc.pages
-  assert.deepEqual(page.draftContext, { goal: '比较各炉单位耗油', confirmedFocus: '每公斤燃料消耗', assumptions: ['按单位耗油降序'] })
+  const { regions, ...context } = page.draftContext
+  assert.deepEqual(regions.map(r => r.blockIds), page.blocks.map(b => [b.id]))
+  assert.deepEqual(context, { goal: '比较各炉单位耗油', confirmedFocus: '每公斤燃料消耗', assumptions: ['按单位耗油降序'] })
   assert.deepEqual(page.blocks[0].draftExample.rows, [
     { 炉号: '乙炉', '单位耗油（升/公斤）': 3 }, { 炉号: '甲炉', '单位耗油（升/公斤）': 2 },
   ])

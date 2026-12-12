@@ -1,3 +1,4 @@
+import { populationChoice } from './draft-facts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -364,6 +365,11 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const hasDraft = Boolean(currentDraft)
           const previousEdit = gallery.lastSavedDraftEdit(sessionId, turn, currentDraft)
           const intent = evaluateDraftTurn(transcript, prompt, hasDraft, hasSelection, previousEdit)
+          const population = currentDraft && populationChoice(prompt) && drafts.artifacts
+            .get(sessionId, currentDraft.artifactId, currentDraft.revisionId).doc.pages
+            .find(page => page.id === currentDraft.pageId)?.draftContext?.travel
+          if (population) Object.assign(intent, { draft: true, mode: 'draft', force: true, local: true, semantic: undefined,
+            newArtifact: false, latestRequirement: prompt, question: undefined, questionOptions: undefined, allowQuestion: false })
           gallery.beginDraftTurn(sessionId, turn, intent, scope.latest)
           const prepare = () => {
             const run = gallery.draftTurnFor(sessionId)
@@ -378,7 +384,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               input.title = run.intent.goal.subject
             }
             const latestRequest = draftConstraintText(run.intent.latestRequirement)
-            const directEdit = run.target && isDirectDraftEdit(latestRequest)
+            const directEdit = run.target && (population || isDirectDraftEdit(latestRequest))
             const addsCard = run.target && requestsDraftCardOperation(latestRequest, ADD_DRAFT_BLOCK)
             if (run.target && !directEdit && !addsCard && CARD_DRAFT_TITLE.test(latestRequest)) {
               const page = drafts.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages

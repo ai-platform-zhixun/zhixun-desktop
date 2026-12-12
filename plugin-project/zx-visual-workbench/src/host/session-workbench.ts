@@ -944,7 +944,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         const goal = purpose ?? previous?.goal
         const confirmedFocus = owner.confirmedDraftFocus ?? (purpose === undefined || purpose === previous?.goal ? previous?.confirmedFocus : undefined)
         const suggestions = assumptions ?? previous?.assumptions
-        return { ...page, draftContext: { ...(goal ? { goal } : {}), ...(confirmedFocus ? { confirmedFocus } : {}),
+        return { ...page, draftContext: { ...previous, assumptions: suggestions, confirmedFocus, ...(goal ? { goal } : {}), ...(confirmedFocus ? { confirmedFocus } : {}),
           ...(suggestions?.length ? { assumptions: suggestions } : {}) } }
       }) }
     }
@@ -1000,6 +1000,30 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   if (owner.galleryDraft && base && activePage && artifactId && revisionId && owner.draftRequirements) {
     if (prohibitsDraftEdit(owner.draftRequirements)) throw new StoreError('bad-request', '本轮要求保留当前设置。')
+    const travel = activePage.draftContext?.travel
+    const population = populationChoice(owner.draftRequirements)
+    if (travel && population) {
+      const map = activePage.blocks.find(block => block.id === travel.mapId && block.componentId === 'chart.map')
+      const old = activePage.blocks.find(block => block.id === travel.rankingId)
+      if (!map || (travel.rankingId && !old) || old && old.componentId !== 'chart.bar' || !old && activePage.blocks.length >= 12)
+        throw new StoreError('conflict', '原图已改变，请重新确认要调整的部门图。')
+      const { ranking } = summarizeTravel(travel.facts, population)
+      const title = '部门人均出差次数'
+      const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+      const { block, component } = makeBlock({ componentId: 'chart.bar', title }, 0, 1, table, definitions ?? await loadCatalog(), true)
+      const bottom = Math.max(...activePage.blocks.map(b => b.y + b.h))
+      let id = old?.id ?? 'department-trips'
+      while (!old && base.pages.some(page => page.blocks.some(b => b.id === id))) id += '-1'
+      const next = { ...(old ?? { ...block, id, y: bottom, h: 8, binding: { ...block.binding, sourceId: map.binding.sourceId } }),
+        draftExample: { rows: ranking, mapping: { category: '部门', value: '人均次数' } } }
+      const blocks = old ? activePage.blocks.map(b => b === old ? next : b) : [...activePage.blocks, next]
+      const regions = activePage.draftContext?.regions?.map(r => r.id === 'pending' || r.blockIds.includes(id)
+        ? { ...r, question: undefined, blockIds: [id] } : r)
+      const draftContext = { ...activePage.draftContext, travel: { ...travel, rankingId: id, population }, regions,
+        confirmedFocus: '部门出差次数 ÷ ' + (population === 'all' ? '部门全员人数（含零出差）' : '实际出差员工去重人数') }
+      return persist({ ...base, dependencies: { ...base.dependencies, [component.id]: component.version },
+        pages: base.pages.map(page => page === activePage ? { ...page, blocks, draftContext } : page) }, false)
+    }
     const edit = readDraftEdit(owner.draftRequirements)
     if (edit) {
       const registry = definitions ?? await loadCatalog()
