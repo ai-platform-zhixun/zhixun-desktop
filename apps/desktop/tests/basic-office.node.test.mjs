@@ -32,14 +32,22 @@ test('packaged runtime extracts location-tagged content and refuses bad inputs',
   const node = join(deps, 'node', 'bin', process.platform === 'win32' ? 'node.exe' : 'node')
   const python = process.platform === 'win32' ? join(deps, 'python', 'python.exe') : join(deps, 'python', 'bin', 'python3')
   const reader = join(deps, 'office-reader', 'read-office.mjs')
-  assert.ok([node, python, reader].every(existsSync))
+  const pythonReader = join(deps, 'office-reader', 'read-office.py')
+  assert.ok([node, python, reader, pythonReader].every(existsSync))
   const fixture = fileURLToPath(new URL('./fixtures/basic-office-samples.py', import.meta.url))
   execFileSync(python, ['-I', fixture, directory], { windowsHide: true, timeout: 25_000 })
   const readPath = (path, ...options) => JSON.parse(execFileSync(node, [reader, ...options, '--', path], {
     encoding: 'utf8', windowsHide: true, timeout: 35_000, stdio: 'pipe',
   }))
   const read = (name, ...options) => readPath(join(directory, name), ...options)
+  const readDirect = (name, ...options) => JSON.parse(execFileSync(python, ['-X', 'utf8', pythonReader, join(directory, name), ...options], {
+    encoding: 'utf8', windowsHide: true, timeout: 35_000, stdio: 'pipe',
+  }))
   const original = readFileSync(join(directory, '周报.docx'))
+  assert.deepEqual(readDirect('周报.docx'), read('周报.docx'))
+  assert.deepEqual(readDirect('周报.docx', '2', '1'), read('周报.docx', '--start', '2', '--limit', '1'))
+  assert.deepEqual(readDirect('历史.txt', '1', '16', 'gb18030'), read('历史.txt', '--encoding', 'gb18030'))
+  assert.throws(() => readDirect('周报.docx', '1', '0'), /Invalid excerpt bounds or encoding/u)
   const word = read('周报.docx', '--limit', '3')
   assert.deepEqual(word.segments.map(p => p.location), ['paragraph 1', 'paragraph 2', 'table 1 row 1'])
   assert.match(word.segments[1].text, /R-001/)
