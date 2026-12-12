@@ -16,7 +16,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as workspaceDependencies from '../src/index.ts'
-import { copyPrimaryRuntime, installPrimaryRuntime, parsePrimaryRuntime, readPrimaryRuntime, resolvePrimaryRuntime, workspaceDependencyPaths, type PrimaryRuntimeManifest } from '../src/index.ts'
+import { bundledOfficePaths, copyPrimaryRuntime, installPrimaryRuntime, parsePrimaryRuntime, readPrimaryRuntime, resolvePrimaryRuntime, workspaceDependencyPaths, type PrimaryRuntimeManifest } from '../src/index.ts'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fs>()
@@ -68,6 +68,19 @@ it('installs offline, reuses the same release, and leaves environment and user p
   expect(installed.pythonDistributions).toEqual(manifest.pythonPackages)
   expect(await readFile(join(installed.pythonPackages, 'user-package.py'), 'utf8')).toBe('user content')
   expect(process.env).toEqual(environment)
+})
+
+it('reports absolute Office paths from the current installed application instead of a retained runtime copy', async () => {
+  const { source, root, manifest } = await fixture()
+  const installed = workspaceDependencyPaths(root, manifest)
+  const directory = join(source, 'dependencies', 'office-reader')
+  await mkdir(directory, { recursive: true })
+  const officeReader = join(directory, 'read-office.mjs')
+  const officeGuide = join(directory, 'workflow.md')
+  await writeFile(officeReader, 'export {}\n')
+  expect(await bundledOfficePaths(source, installed)).toEqual(installed)
+  await writeFile(officeGuide, '# Current application guide\n')
+  expect(await bundledOfficePaths(source, installed)).toEqual({ ...installed, officeReader, officeGuide })
 })
 
 // Windows installations use python.exe; this upgrade needs the native POSIX alias layout.

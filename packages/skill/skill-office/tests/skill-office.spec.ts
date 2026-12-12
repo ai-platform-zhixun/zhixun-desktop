@@ -30,7 +30,8 @@ describe('bundled Office skills', () => {
       const route = (await ctx.skills.get('office'))!
       expect(route.description).toMatch(/Draft, proofread, compare, summarize/)
       expect(route.description).toContain('office_render, office_convert, or office_recalculate')
-      expect(route.content).toContain('office-reader/read-office.mjs')
+      expect(route.content).toContain('absolute `officeGuide` path')
+      expect(route.content).toContain('`officeReader` paths')
       expect(route.content).toContain('Keep source files intact')
       expect(Math.ceil(route.description.length / 4)).toBeLessThanOrEqual(50)
       expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(300)

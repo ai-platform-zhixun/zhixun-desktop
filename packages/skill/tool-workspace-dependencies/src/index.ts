@@ -53,6 +53,10 @@ export interface WorkspaceDependencies {
   readonly pnpm?: string
   readonly pythonPackages: string
   readonly nodePackages?: string
+  /** Script in the shipped runtime. Pass it to the returned Node executable. */
+  readonly officeReader?: string
+  /** Shipped Office workflow instructions to read as UTF-8. */
+  readonly officeGuide?: string
   /** Locked distribution versions; excludes packages users add to the installed environment. */
   readonly pythonDistributions: Readonly<Record<string, string>>
 }
@@ -220,6 +224,21 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
+/** Prefer the shipped copy so unchanged Python dependencies cannot pin an older Office workflow. */
+export async function bundledOfficePaths(source: string, paths: WorkspaceDependencies): Promise<WorkspaceDependencies> {
+  if (paths.node === undefined) return paths
+  const directory = join(source, 'dependencies', 'office-reader')
+  const officeReader = join(directory, 'read-office.mjs')
+  const officeGuide = join(directory, 'workflow.md')
+  try {
+    const [reader, guide] = await Promise.all([lstat(officeReader), lstat(officeGuide)])
+    return reader.isFile() && guide.isFile() ? { ...paths, officeReader, officeGuide } : paths
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return paths
+    throw error
+  }
+}
+
 async function compatibleManifest(source: string): Promise<PrimaryRuntimeManifest> {
   const manifest = await readPrimaryRuntime(source)
   if (manifest.platform !== process.platform || manifest.arch !== process.arch) throw new Error('primary runtime: incompatible platform or architecture')
@@ -293,7 +312,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.tools.register(defineTool({
     name: 'load_workspace_dependencies',
-    description: 'Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.',
+    description: 'Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. If present, read officeGuide as UTF-8 and run officeReader with the returned Node executable for document excerpts. Run pnpm with its returned Node executable and script path. This does not change PATH or package-manager settings.',
     parameters: {},
     output: {
       schema: {
@@ -304,6 +323,8 @@ export function apply(ctx: Context, config: Config): void {
           pnpm: { type: 'string', description: 'Absent when the payload ships no pnpm.' },
           pythonPackages: { type: 'string', required: true },
           nodePackages: { type: 'string', description: 'Absent when the payload ships no Node.js.' },
+          officeReader: { type: 'string', description: 'Absolute path to the packaged document reader script. Run with the returned Node executable.' },
+          officeGuide: { type: 'string', description: 'Absolute path to the packaged Office workflow guide. Read as UTF-8.' },
           pythonDistributions: { type: 'object', additionalProperties: true, required: true, description: 'Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions.' },
         },
       },
@@ -311,6 +332,7 @@ export function apply(ctx: Context, config: Config): void {
     },
     execute: () => {
       preparation ??= (config.root === undefined ? resolvePrimaryRuntime(config.source) : installPrimaryRuntime(config.source, config.root))
+        .then(paths => bundledOfficePaths(config.source, paths))
         .catch((error: unknown) => {
           preparation = undefined
           throw error
