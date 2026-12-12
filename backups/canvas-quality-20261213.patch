@@ -5,7 +5,7 @@ diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx
  {
    "name": "zx-visual-workbench",
 -  "version": "1.8.96",
-+  "version": "1.8.100",
++  "version": "1.8.101",
    "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
    "icon": "./dist/assets/icon.svg",
    "type": "module",
@@ -708,7 +708,7 @@ diff --git a/AGENTS.md b/AGENTS.md
  
  进入数图工作台和点击工作台标志时，直接打开「新建数图」的原生对话。自动进入仅读取空会话已选的组件或模板，保留未发送输入，不创建空作品。左侧历史与智询主页面共用「数图工作区」原生会话。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。展开作品导航或收起草稿均不重建会话。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对会话、未发送输入和重开，换用 `--gallery-design` 验收分步设计、直接出稿、区域选择、主题和画布交接。
 +
-+数图原生对话应即时呈现模型已发送的思考摘要和真实工具运行。保存或修改完成的提示以工作台返回的版本凭据为准。明确要求整页直接出稿时，保存前校验每个区域已有有效组件及示意配置。复杂案例验收同时核对实际渲染、从明细复算的结果与重新打开的版本。
++数图原生对话应即时呈现模型已发送的思考摘要和真实工具运行。保存或修改完成的提示以工作台返回的版本凭据为准。明确要求整页直接出稿时，保存前校验每个区域已有有效组件及示意配置。复杂案例验收同时核对实际渲染、从明细复算的结果与重新打开的版本。比率散点按行计算配对观测，甘特图校验独立的开始和结束日期。
  
  数图渐进草稿沿用原生 ask_user_question，先区分单选的互斥方向与多选的页面内容。流程节点通用，业务区域来自当前设计。确认一个区域只更新该区，补齐时保留已生成、暂缓与待确认区域。验收运行 `node tests/desktop-session.e2e.mjs --gallery-progressive`，用 ZX_DESIGN_MATRIX=1、ZX_VISUAL_DESKTOP_SCREENSHOT=1 覆盖直接出稿、陌生主题、分区、重开、换图和交接。核对实际安装包 SHA256，逐张看图，区分本机模型样例与真实模型结果。
  
@@ -761,7 +761,7 @@ diff --git a/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SK
 +
 +用户明确说「直接生成」「不用追问」且描述各图内容时，本轮交付完整草稿。优先一次提交 `visual_workbench` 的 `charts` 与配套 `draftExamples`。一般出稿省略 `design`。明确指定分区和画幅时可一次提交 `design.action=plan`、全量区域和各区组件。逐步设计与只看画幅的请求可以保存空画幅。按用户要求保留所有独立业务问题及明确要求的明细。用户指定组件数量时按该数量提交，内部用于核对的数据可以留在 draftExamples，无需加一张表。
 +
-+同一个指标在对比、趋势和构成中分别按对应维度聚合。合计指标卡用 example.aggregate 的 method=total、value=明细列名、output=结果列名，example.mapping.value 填结果列名。不传 groupBy。不能直接取明细的第一条。涉及不同分母的率用 ratio 和 denominator 复算。单条观测用于散点时以同一批次配对，禁止把另一粒度汇总后的比例接到该点。
++同一个指标在对比、趋势和构成中分别按对应维度聚合。合计指标卡用 example.aggregate 的 method=total、value=明细列名、output=结果列名，example.mapping.value 填结果列名。不传 groupBy。不能直接取明细的第一条。涉及不同分母的率用 ratio 和 denominator 复算。单条观测用于散点时以同一批次配对。如果原始明细只有分子与分母，散点使用 example.aggregate 的 method=row-ratio、value=分子列、denominator=分母列、output=结果列，将 example.mapping.y 指向结果列，x 指向同一行的观测列。禁止把另一粒度汇总后的比例接到该点。甘特图将开始和结束日期分别作为物理列，使用 YYYY-MM-DD，映射到 time 和 detail。时间区间字符串、负责人或状态不能充当日期。
  
  先理解业务目标，再决定画幅、内容、布局、区域表达、视觉与整页检查。它们是可跳过的设计决定，禁止照着七步逐一盘问。需求完整或明确要求直接出图时沿用快速路径。用户只提供领域名称、不同目标会形成不同页面时，必须先调 ask_user_question。选项从当前业务推导，每次只问一件事，2–4 个互斥方向用单选，能并存的内容用 multi_select:true 多选。保留自填，选项无需“其他”。不要在正文模拟选项，等待答案再继续，未授权的阶段不能越过。选择了业务方向只表示明确了范围。只讨论不提交工具。相关追问优先使用原生选项。
  
@@ -862,7 +862,29 @@ diff --git a/plugin-project/zx-visual-workbench/tests/draft-matrix.mjs b/plugin-
 diff --git a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts b/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
 --- a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
 +++ b/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
-@@ -69,15 +69,18 @@
+@@ -65,19 +65,40 @@
+     const { dataset, mapping, aggregate } = item.example
+     if (typeof dataset !== 'string') return item
+     const records = rows.get(dataset)
++    if (item.componentId === 'chart.scatter' && typeof mapping.x === 'string' && typeof mapping.y === 'string') {
++      const y = mapping.y
++      if (isRecord(aggregate) && aggregate.method === 'ratio' && aggregate.output === y && aggregate.groupBy !== mapping.x) {
++        const { value, denominator, percentage } = aggregate
++        return { ...item, example: { ...item.example, aggregate: { method: 'row-ratio', value, denominator, percentage, output: y } } }
++      }
++      if (aggregate === undefined && records?.length && records.every(row => !Object.hasOwn(row, y))) {
++        const ratios = new Map<string, Record<string, unknown>>()
++        for (const candidate of normalized) {
++          if (!isRecord(candidate) || !isRecord(candidate.example) || candidate.example.dataset !== dataset) continue
++          const calculation = candidate.example.aggregate
++          if (!isRecord(calculation) || calculation.method !== 'ratio' || calculation.output !== y) continue
++          const { value, denominator, percentage } = calculation
++          ratios.set(JSON.stringify([value, denominator, percentage === true]), { method: 'row-ratio', value, denominator, percentage, output: y })
++        }
++        if (ratios.size === 1) return { ...item, example: { ...item.example, aggregate: ratios.values().next().value } }
++      }
++    }
+     if (records?.length && item.componentId === 'chart.histogram'
        && Object.keys(records[0] ?? {}).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
        throw new StoreError('invalid-draft-example', '直方图需要逐条原始观测值，不能将分箱后的频数再次分箱。')
      }
@@ -885,7 +907,28 @@ diff --git a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts b/
      }
      // Tables already show every column. A model may repeat physical column names as roles.
      if (item.componentId === 'ui.table' && !aggregate && Object.keys(mapping).length &&
-@@ -119,7 +122,9 @@
+@@ -106,6 +127,20 @@
+   }
+   if (!rows?.length || !isRecord(spec)) return invalid()
+   const { groupBy, value, output, method, denominator, percentage, order } = spec
++  if (method === 'row-ratio') {
++    if (typeof value !== 'string' || typeof denominator !== 'string' || typeof output !== 'string' ||
++        !output.trim() || output.length > 48 || ['__proto__', 'constructor', 'prototype'].includes(output) ||
++        output === value || output === denominator || groupBy !== undefined || order !== undefined ||
++        percentage !== undefined && typeof percentage !== 'boolean') return invalid()
++    return rows.map(row => {
++      const numerator = row[value]
++      const base = row[denominator]
++      if (typeof numerator !== 'number' || typeof base !== 'number' || base <= 0) return invalid()
++      const result = numerator / base * (percentage ? 100 : 1)
++      if (!Number.isFinite(result)) return invalid()
++      return { ...row, [output]: result }
++    })
++  }
+   // Grouping across funnel stages would count the same person repeatedly.
+   const stage = Object.keys(rows[0] ?? {}).find(key => /^(?:阶段|环节|步骤|stage)$/iu.test(key) && key !== groupBy)
+   if (stage && (method === 'sum' || method === 'total') && typeof value === 'string') {
+@@ -119,7 +154,9 @@
    if (method === 'total' && typeof value === 'string' && rows.every(r => typeof r[value] === 'number')) {
      const sum = rows.reduce((n, row) => n + Number(row[value]), 0)
      if (!Number.isFinite(sum)) return invalid()
@@ -899,37 +942,83 @@ diff --git a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts b/
 diff --git a/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts b/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
 --- a/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
 +++ b/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
-@@ -7,10 +7,11 @@
+@@ -7,11 +7,12 @@
  const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
  const DRAFT_AGGREGATE = {
    type: 'object', additionalProperties: false,
 -  description: 'Compute chart rows from the same detailed draftExamples rows as the table. For per-unit comparisons use ratio of summed numerator to summed denominator. Scale only when the ratio is expressed in percent.',
-+  description: 'Compute values from the same draftExamples rows as the detail table. Use total for a single additive KPI, without groupBy. Use groupBy for sum, average and ratio. For ratio use numerator sum divided by denominator sum.',
++  description: 'Compute from the same draftExamples rows as the table. Use total for a single additive value. Use groupBy for sum, average and ratio. Ratio divides the summed numerator by the summed denominator. Row-ratio divides each individual row and keeps its other columns for paired scatter plots.',
    properties: {
 -    groupBy: REQUIRED_STRING, value: REQUIRED_STRING, output: REQUIRED_STRING,
 -    method: { ...REQUIRED_STRING, enum: ['sum', 'average', 'ratio'] },
-+    groupBy: { ...STRING, description: 'Required for grouped calculations, omit for total.' },
+-    denominator: { ...STRING, description: 'Numeric denominator column, required for ratio.' },
++    groupBy: { ...STRING, description: 'Required for grouped calculations. Omit for total and row-ratio.' },
 +    value: REQUIRED_STRING, output: REQUIRED_STRING,
-+    method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio'] },
-     denominator: { ...STRING, description: 'Numeric denominator column, required for ratio.' },
++    method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio', 'row-ratio'] },
++    denominator: { ...STRING, description: 'Numeric denominator column, required for ratio and row-ratio.' },
      percentage: { type: 'boolean', description: 'Multiply a ratio by 100.' },
      order: { ...STRING, enum: ['asc', 'desc'], description: 'Order groups by computed output value.' },
-@@ -24,7 +25,7 @@
+   },
+@@ -22,9 +23,9 @@
+   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
+   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
    props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
-   example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns on the original rows and omit aggregate. For ui.table, mapping can be {} to show all columns.',
+-  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns on the original rows and omit aggregate. For ui.table, mapping can be {} to show all columns.',
++  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns. Use row-ratio and map y to output when y is computed from the counts on each row. For process.gantt, use separate ISO start and end date columns mapped to time and detail. For ui.table, mapping can be {} to show all columns.',
      properties: { dataset: REQUIRED_STRING, aggregate: DRAFT_AGGREGATE,
 -      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. If aggregate is set, use groupBy and output as column names.' } } },
-+      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. For aggregate, map value to output. Map category to groupBy for grouped charts.' } } },
++      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. For grouped charts, map value to output and category to groupBy. For scatter with row-ratio, map y to output and x to the corresponding physical column.' } } },
    columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
    rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
    role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'],
 diff --git a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
 --- a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
-@@ -464,6 +464,34 @@
+@@ -445,7 +445,9 @@
+   const input = { kind: 'draft', title: '窑炉燃料消耗', purpose: '比较各炉单位耗油',
+     assumptions: ['按单位耗油降序'], draftExamples: [{ id: 'kilns', rows }],
+     charts: [{ componentId: 'chart.bar', role: 'main', title: '各炉单位耗油', example },
+-      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } }] }
++      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } },
++      { componentId: 'chart.scatter', title: '各工单重量与单位耗油',
++        example: { dataset: 'kilns', mapping: { x: '产品公斤', y: '单位耗油（升/公斤）' } } }] }
+   await assert.rejects(executeVisualWorkbench(artifacts, { ...input,
+     draftExamples: [{ id: 'kilns', rows: rows.map(row => ({ ...row, 产品公斤: 0 })) }] }, owner, undefined, registry.all()), /无法从示意明细计算/u)
+   const { receipt, doc } = await executeVisualWorkbench(artifacts, input, owner, undefined, registry.all())
+@@ -457,6 +459,9 @@
+     { 炉号: '乙炉', '单位耗油（升/公斤）': 3 }, { 炉号: '甲炉', '单位耗油（升/公斤）': 2 },
+   ])
+   assert.deepEqual(page.blocks[1].draftExample.rows, rows)
++  assert.deepEqual(page.blocks[2].draftExample.rows, rows.map(row => ({
++    ...row, '单位耗油（升/公斤）': row.燃料升数 / row.产品公斤,
++  })))
+   assert.ok(doc.dataSources.every(source => source.rows.length === 0))
+   const revised = await executeVisualWorkbench(artifacts, {
+     kind: 'draft', artifactId: receipt.artifactId, revisionId: receipt.revisionId, themeMode: 'light',
+@@ -464,6 +469,54 @@
    assert.equal(revised.receipt.artifactId, receipt.artifactId)
    assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
    assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
++})
++
++test('schedule examples require dates for every task and keep dependency rows', async t => {
++  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-schedule-dates-'))
++  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
++  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
++  const owner = { sessionId: 'schedule', attachments: [], galleryDraft: true, semanticDraft: true,
++    draftRequirements: '用甘特图展示设备验收排期', signal: t.signal }
++  const rows = [
++    { type: 'node', 编号: 'a', 任务: '备料', 开始: '2026-12-13', 结束: '2026-12-14', 团队: '采购' },
++    { type: 'node', 编号: 'b', 任务: '验收', 开始: '2026-12-15', 结束: '2026-12-16', 团队: '设备' },
++    { type: 'link', 编号: 'a', 前置到: 'b' },
++  ]
++  const save = detail => executeVisualWorkbench(artifacts, { kind: 'draft', title: '设备验收排期', draftExamples: [{ id: 'schedule', rows }],
++    charts: [{ componentId: 'process.gantt', title: '设备任务排期', example: {
++      dataset: 'schedule', mapping: { label: '任务', time: '开始', detail, node: '编号', relation: '前置到' },
++    } }] }, owner, undefined, registry.all())
++  await assert.rejects(save('团队'), /需要任务名、开始日期和结束日期/u)
++  const { doc } = await save('结束')
++  assert.deepEqual(doc.pages[0].blocks[0].draftExample.rows, rows)
 +})
 +
 +test('additive metrics keep their named output and reconcile with detail rows', async t => {
@@ -1015,4 +1104,44 @@ diff --git a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts b/
 +    return true
    })
    return [...locked, ...extra].slice(0, 12)
+ }
+@@ -308,13 +323,16 @@
+       rows: aggregateDraftRows(examples?.get(value.example.dataset), value.example.aggregate, title),
+       mapping: value.example.mapping,
+     }, component.fields, componentId) : undefined
++  if (pending && componentId === 'process.gantt' && value.example !== undefined && !example) {
++    throw new StoreError('invalid-draft-example', `「${title}」甘特图需要任务名、开始日期和结束日期三列。请将日期拆为两列，使用 YYYY-MM-DD，分别映射到 time 和 detail，并确保结束日期不早于开始日期。`)
++  }
+   if (pending && isRecord(value.example) && isRecord(value.example.aggregate)) {
+     const { method } = value.example.aggregate
+     if ((componentId === 'chart.pie' || componentId === 'dsh-context.donut') && (method === 'ratio' || method === 'average')) {
+       throw new StoreError('invalid-draft-example', `「${title}」各组分别计算的比率或均值不能直接相加。请保留原指标，改用比较图或表格。`)
+     }
+     if (componentId === 'chart.scatter' && !example) {
+-      throw new StoreError('invalid-draft-example', `「${title}」散点图需同一条记录的 x 和 y。若每行已是一次观察，请去掉 aggregate，直接映射两个数值列。`)
++      throw new StoreError('invalid-draft-example', `「${title}」散点图需同一条记录的 x 和 y。已有数值列时直接映射。要用同一行计算比值时使用 row-ratio，并把 y 映射到 output。`)
+     }
+   }
+   if (pending && isRecord(value.example) && value.example.aggregate !== undefined && !example) {
+diff --git a/plugin-project/zx-visual-workbench/src/shared/draftExamples.ts b/plugin-project/zx-visual-workbench/src/shared/draftExamples.ts
+--- a/plugin-project/zx-visual-workbench/src/shared/draftExamples.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/draftExamples.ts
+@@ -91,6 +91,18 @@
+   if (componentId === 'chart.map' && !rows.some(row => row.type === 'city' && mapping.label && typeof row[mapping.label] === 'string'
+     || row.type === 'route' && typeof row.source === 'string' && typeof row.target === 'string'
+     || mapping.category && chinaProvince.test(String(row[mapping.category] ?? '').trim()))) return undefined
++  if (componentId === 'process.gantt') {
++    const tasks = rows.filter(row => {
++      const type = String(row.type ?? '').trim().toLowerCase()
++      return type !== 'link' && type !== 'edge' && (type === 'node' || row.target === undefined || row.source !== undefined)
++    })
++    const { label, time, detail } = mapping
++    if (!label || !time || !detail || !tasks.length || tasks.some(row => {
++      const start = Date.parse(String(row[time] ?? ''))
++      const finish = Date.parse(String(row[detail] ?? ''))
++      return !String(row[label] ?? '').trim() || !Number.isFinite(start) || !Number.isFinite(finish) || finish < start
++    })) return undefined
++  }
+   const example = { rows, mapping }
+   return componentId ? normalizeDraftRelation(example, componentId) : example
  }
