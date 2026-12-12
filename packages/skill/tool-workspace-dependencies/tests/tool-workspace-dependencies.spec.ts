@@ -77,10 +77,12 @@ it('reports absolute Office paths from the current installed application instead
   await mkdir(directory, { recursive: true })
   const officeReader = join(directory, 'read-office.mjs')
   const officeGuide = join(directory, 'workflow.md')
+  const officePythonReader = join(directory, 'read-office.py')
   await writeFile(officeReader, 'export {}\n')
   expect(await bundledOfficePaths(source, installed)).toEqual(installed)
   await writeFile(officeGuide, '# Current application guide\n')
-  expect(await bundledOfficePaths(source, installed)).toEqual({ ...installed, officeReader, officeGuide })
+  await writeFile(officePythonReader, 'print("example")\n')
+  expect(await bundledOfficePaths(source, installed)).toEqual({ ...installed, officeReader, officeGuide, officePythonReader })
 })
 
 // Windows installations use python.exe; this upgrade needs the native POSIX alias layout.

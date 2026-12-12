@@ -55,6 +55,8 @@ export interface WorkspaceDependencies {
   readonly nodePackages?: string
   /** Script in the shipped runtime. Pass it to the returned Node executable. */
   readonly officeReader?: string
+  /** Entry point for reading non-PDF documents without child-process creation in the Windows sandbox. */
+  readonly officePythonReader?: string
   /** Shipped Office workflow instructions to read as UTF-8. */
   readonly officeGuide?: string
   /** Locked distribution versions; excludes packages users add to the installed environment. */
@@ -231,8 +233,10 @@ export async function bundledOfficePaths(source: string, paths: WorkspaceDepende
   const officeReader = join(directory, 'read-office.mjs')
   const officeGuide = join(directory, 'workflow.md')
   try {
-    const [reader, guide] = await Promise.all([lstat(officeReader), lstat(officeGuide)])
-    return reader.isFile() && guide.isFile() ? { ...paths, officeReader, officeGuide } : paths
+    const officePythonReader = join(directory, 'read-office.py')
+    const [reader, guide, pythonReader] = await Promise.all([lstat(officeReader), lstat(officeGuide), lstat(officePythonReader)])
+    return reader.isFile() && guide.isFile() && pythonReader.isFile()
+      ? { ...paths, officeReader, officeGuide, officePythonReader } : paths
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return paths
     throw error
@@ -324,6 +328,7 @@ export function apply(ctx: Context, config: Config): void {
           pythonPackages: { type: 'string', required: true },
           nodePackages: { type: 'string', description: 'Absent when the payload ships no Node.js.' },
           officeReader: { type: 'string', description: 'Absolute path to the packaged document reader script. Run with the returned Node executable.' },
+          officePythonReader: { type: 'string', description: 'Absolute path to the packaged Office and text reader. Run directly with the returned Python executable.' },
           officeGuide: { type: 'string', description: 'Absolute path to the packaged Office workflow guide. Read as UTF-8.' },
           pythonDistributions: { type: 'object', additionalProperties: true, required: true, description: 'Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions.' },
         },
