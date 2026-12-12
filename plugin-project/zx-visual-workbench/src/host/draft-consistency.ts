@@ -101,7 +101,13 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
     if (!source) invalid(`「${block.title}」引用的示意数据不存在。`)
     const aggregate = chart.example.aggregate
     const mapping = block.draftExample?.mapping
-    if (block.componentId === 'ui.table' && !aggregate) source.detail = true
+    if (block.componentId === 'ui.table' && !aggregate) {
+      source.detail = true
+      if (/(?:各批|每批|逐批|批次)(?:次)?(?:的)?明细/u.test(request) && !Object.keys(source.rows[0] ?? {}).some(key =>
+        /批次|批号|批编号|batch/iu.test(key) && source.rows.every(row => String(row[key] ?? '').trim()))) {
+        invalid('要求逐批明细，每行需提供批号或批次。')
+      }
+    }
     if (isRecord(aggregate) && aggregate.method !== 'sum') continue
     const measure = isRecord(aggregate) ? aggregate.value : mapping?.value
     const dimension = isRecord(aggregate) ? aggregate.groupBy : mapping?.category

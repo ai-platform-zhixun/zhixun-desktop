@@ -1,3 +1,5 @@
+import { guidedTravel } from '../shared/draftRegions'
+import { summarizeTravel, travelFacts, populationChoice } from './draft-facts'
 import { regionsFor } from '../shared/draftRegions'
 import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
@@ -978,6 +980,15 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         if (page.id !== id || (!page.draftContext?.regions && !input.nextRegion && page.blocks.length < 2)) return page
         const regions = regionsFor(page.blocks, page.draftContext?.regions ?? activePage?.draftContext?.regions,
           owner.draftRequirements ?? purpose ?? '', input.nextRegion)
+        if (!base && input.nextRegion && guidedTravel(owner.draftRequirements ?? '') && page.blocks[0]?.componentId === 'chart.map') {
+          const facts = travelFacts()
+          const { byProvince } = summarizeTravel(facts, 'all')
+          const map = page.blocks[0]
+          regions[0].dependencies = ['出差明细']
+          regions[1].dependencies = ['员工名册', '出差明细']
+          const blocks = [{ ...map, draftExample: { rows: byProvince, mapping: { category: '省份', value: '人次' } } }, ...page.blocks.slice(1)]
+          return { ...page, blocks, draftContext: { ...page.draftContext, regions, travel: { facts, mapId: map.id } } }
+        }
         return { ...page, draftContext: { ...page.draftContext, regions } }
       }) }
     }

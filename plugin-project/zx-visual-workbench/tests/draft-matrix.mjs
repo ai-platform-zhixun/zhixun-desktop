@@ -59,6 +59,7 @@ async function runtime() {
       export * from './src/shared/draftBusinessCandidates'
       export * from './src/shared/draftComponentGuidance'
       export * from './src/host/draft-aggregation'
+      export * from './src/host/draft-facts'
     ` },
     outfile: bundle, bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' },
     alias: { xlsx: join(modules, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },

@@ -17,7 +17,8 @@ export async function checkBusinessDrafts({ source, catalog, artifacts }) {
     example: { dataset: 'facts', mapping: { category: '炉号', value: '气泡率' }, aggregate } })
   const detail = { componentId: 'ui.table', title: '明细', example: { dataset: 'facts', mapping: {} } }
   for (const { arm, rows, aggregate } of rates) {
-    const blocks = await run('rate-' + arm, prompt, rows, [chart(aggregate), detail])
+    if (arm === 'C') await assert.rejects(run('missing-batch', prompt, rows, [chart(aggregate), detail]), /批号/u)
+    const blocks = await run('rate-' + arm, arm === 'C' ? prompt.split('，列出')[0] : prompt, rows, [chart(aggregate), detail])
     assert.equal(blocks.length, 2)
     const entries = blocks[1].draftExample.rows
     assert.deepEqual(entries, rows)
