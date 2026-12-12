@@ -1117,7 +1117,7 @@ index bb497af8..58bf3de1 100644
 +  yield* chunks
 +}
 diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
-index 7a9dd596..8856b3d1 100644
+index 7a9dd596..284e17eb 100644
 --- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 @@ -2,19 +2,26 @@ import assert from 'node:assert/strict'
@@ -1300,7 +1300,7 @@ index 7a9dd596..8856b3d1 100644
  
  const model = createServer(async (request, response) => {
    if (request.method === 'GET' && request.url?.endsWith('/models')) {
-@@ -78,9 +188,102 @@ const model = createServer(async (request, response) => {
+@@ -78,9 +188,103 @@ const model = createServer(async (request, response) => {
      for await (const chunk of request) chunks.push(chunk)
      const body = JSON.parse(Buffer.concat(chunks))
      const messages = body.messages ?? []
@@ -1333,11 +1333,12 @@ index 7a9dd596..8856b3d1 100644
 +        if (response.destroyed) return
 +        write({ reasoning_content: status + '。' })
 +      }
-+      const draft = { kind: 'draft', title: recoveryTitle, charts: [
-+        { componentId: 'chart.bar', title: '各产线缺陷率', role: 'main', example: {
-+          rows: [{ category: '一线', value: 2 }, { category: '二线', value: 4 }], mapping: { category: 'category', value: 'value' },
-+        } },
-+      ] }
++      const draft = {
++        kind: 'draft', title: recoveryTitle,
++        draftExamples: [{ id: 'defect-rates', rows: [{ 产线: '一线', 缺陷率: 2 }, { 产线: '二线', 缺陷率: 4 }] }],
++        charts: [{ componentId: 'chart.bar', title: '各产线缺陷率', role: 'main',
++          example: { dataset: 'defect-rates', mapping: { category: '产线', value: '缺陷率' } } }],
++      }
 +      write(fixtureTool('visual_workbench', draft, 'recovered-draft'))
 +      write({}, 'tool_calls')
 +      response.end('data: [DONE]\n\n')
@@ -1404,7 +1405,7 @@ index 7a9dd596..8856b3d1 100644
      if (requestIndex >= 0 || (body.tools?.length ?? 0) > 0) {
        console.log('Fixture request', JSON.stringify({
          requestIndex, stream: body.stream === true, model: body.model, roles: messages.map(message => message.role),
-@@ -88,9 +291,27 @@ const model = createServer(async (request, response) => {
+@@ -88,9 +292,27 @@ const model = createServer(async (request, response) => {
          hasVisualInstructions: messages.some(message => message.role === 'system' && /visual_workbench/u.test(textOf(message))),
        }))
      }
@@ -1434,7 +1435,7 @@ index 7a9dd596..8856b3d1 100644
        return
      }
      if (requestIndex < 0 || !hasTool) {
-@@ -103,7 +324,21 @@ const model = createServer(async (request, response) => {
+@@ -103,7 +325,21 @@ const model = createServer(async (request, response) => {
        }
        return
      }
@@ -1457,7 +1458,7 @@ index 7a9dd596..8856b3d1 100644
        respondStream(response, body.model, { content: '已生成数图成果。' }, 'stop')
        return
      }
-@@ -122,9 +357,7 @@ const model = createServer(async (request, response) => {
+@@ -122,9 +358,7 @@ const model = createServer(async (request, response) => {
        assert.ok(textOf(context).includes(galleryDraft.doc.pages[0].blocks[0].id))
      }
      const args = galleryMode
@@ -1468,7 +1469,7 @@ index 7a9dd596..8856b3d1 100644
          pageId: galleryDraft.doc.pages[0].id, edits: [{ blockId: galleryDraft.doc.pages[0].blocks[0].id, width: 730, title: '组织结构' }] }
        : projectMode ? { kind: 'group', title: projectChart, source: { projectSourceId }, charts: [
        donut, { componentId: 'ui.detail-list', title: '项目人员明细', mapping: { label: 'name', detail: 'title', group: 'dept' } },
-@@ -207,15 +440,19 @@ async function start(proxyPort) {
+@@ -207,15 +441,19 @@ async function start(proxyPort) {
    if (cdp === undefined) throw new Error('Official preview did not expose its renderer')
    for (let attempt = 0; attempt < 100; attempt++) {
      for (const page of cdp.contexts().flatMap(context => context.pages())) {
@@ -1496,7 +1497,7 @@ index 7a9dd596..8856b3d1 100644
        }
      }
      await pause(300)
-@@ -302,6 +539,17 @@ function card(page, title) {
+@@ -302,6 +540,17 @@ function card(page, title) {
  
  async function readPreview(page, title, entry = card(page, title)) {
    const button = entry.getByRole('button', { name: /^(预览|Preview)$/iu })
@@ -1514,7 +1515,7 @@ index 7a9dd596..8856b3d1 100644
    const group = entry.locator('xpath=ancestor::*[@data-step-process][1]')
    const end = Date.now() + resultTimeout
    while (Date.now() < end && !await button.isVisible()) {
-@@ -315,13 +563,6 @@ async function readPreview(page, title, entry = card(page, title)) {
+@@ -315,13 +564,6 @@ async function readPreview(page, title, entry = card(page, title)) {
      await pause(250)
    }
    await button.waitFor({ timeout: 2500 })
@@ -1528,7 +1529,7 @@ index 7a9dd596..8856b3d1 100644
  }
  
  async function verifyReopen(page, name, revisionId) {
-@@ -352,7 +593,7 @@ async function openWorkbenchPanel(page, capture) {
+@@ -352,7 +594,7 @@ async function openWorkbenchPanel(page, capture) {
        await drawer.getByRole('button', { name: /^(工作台|Worktable)$/iu }).click({ timeout: 8000 })
      }
      assert.equal(await catalog.getByRole('button', { name: /^(总控台|Console)$/iu }).count(), 0)
@@ -1537,7 +1538,7 @@ index 7a9dd596..8856b3d1 100644
      const fills = await entry.locator('svg rect[fill]').evaluateAll(shapes => shapes.map(shape => shape.getAttribute('fill')))
      assert.equal(new Set(fills).size, 4, 'The original four colors must appear in the Worktable icon')
      const edges = await drawer.locator('.dsh-wt_layoutName:visible').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().left))
-@@ -379,9 +620,53 @@ async function openWorkbench(page) {
+@@ -379,9 +621,53 @@ async function openWorkbench(page) {
    return header
  }
  
@@ -1592,7 +1593,7 @@ index 7a9dd596..8856b3d1 100644
      : undefined
    await openWorkbenchPanel(page, capture)
    if (capture) {
-@@ -397,12 +682,40 @@ async function verifyInstalledGallery(page, proxyPort) {
+@@ -397,12 +683,40 @@ async function verifyInstalledGallery(page, proxyPort) {
      switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
    })
    console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
@@ -1634,7 +1635,7 @@ index 7a9dd596..8856b3d1 100644
    const firstHistoryRow = page.locator(`[data-gallery-session-id=${JSON.stringify(sessions.firstSession.id)}]`)
    await firstHistoryRow.and(page.locator('[aria-label]:not([aria-label="新会话"])')).waitFor({ timeout: resultTimeout })
    const generatedTitle = await firstHistoryRow.getAttribute('aria-label')
-@@ -422,12 +735,21 @@ async function verifyInstalledGallery(page, proxyPort) {
+@@ -422,12 +736,21 @@ async function verifyInstalledGallery(page, proxyPort) {
    const externalBlank = (await galleryState(page)).sessions.find(session => session.id !== sessions.firstSession.id)
    assert.ok(externalBlank, 'Native New Session opens a separate blank after a prompt starts a turn')
    await page.locator(`[data-row-key=${JSON.stringify('session:' + externalBlank.id)}][aria-selected="true"]`).waitFor()
@@ -1657,7 +1658,7 @@ index 7a9dd596..8856b3d1 100644
    await startGalleryCreation(page)
    await page.locator('.vw-gallery-create:enabled').waitFor()
    const nextBlank = history.locator('[data-gallery-session-id][aria-pressed="true"]').and(history.getByRole('button', { name: '新会话', exact: true }))
-@@ -450,11 +772,10 @@ async function verifyInstalledGallery(page, proxyPort) {
+@@ -450,11 +773,10 @@ async function verifyInstalledGallery(page, proxyPort) {
    const restoredToggle = restoredHistory.getByRole('button', { name: '历史会话', exact: true })
    if (await restoredToggle.getAttribute('aria-expanded') !== 'true') await restoredToggle.click()
    const restoredRow = restoredHistory.getByRole('button', { name: selected.name, exact: true })
@@ -1671,7 +1672,7 @@ index 7a9dd596..8856b3d1 100644
    const composer = '[data-composer-input][contenteditable="true"]'
    const sendButton = /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu
    if (!await restoredPane.getByRole('button', { name: /dsv4/iu }).first().isVisible()) await useTestModel(restarted, restoredPane)
-@@ -463,51 +784,1641 @@ async function verifyInstalledGallery(page, proxyPort) {
+@@ -463,51 +785,1641 @@ async function verifyInstalledGallery(page, proxyPort) {
    await restoredPane.getByRole('button', { name: sendButton }).first().click()
    const preview = restoredPane.getByRole('complementary', { name: '草稿预览', exact: true })
    await preview.locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
@@ -3331,7 +3332,7 @@ index 7a9dd596..8856b3d1 100644
  }
  
  function routeResponse(page, route) {
-@@ -574,14 +2485,14 @@ async function openProjectChat(page, previousBinding) {
+@@ -574,14 +2486,14 @@ async function openProjectChat(page, previousBinding) {
    return { conversation, binding: state.binding }
  }
  
@@ -3350,7 +3351,7 @@ index 7a9dd596..8856b3d1 100644
      await page.setViewportSize(size)
      await settleScreen(page)
      if (!await library.isVisible()) await expand.click()
-@@ -591,8 +2502,8 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -591,8 +2503,8 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
      const libraryRect = await library.boundingBox()
      const shellRect = await page.locator('.vw-canvas-shell').boundingBox()
      assert.ok(expandedCanvas)
@@ -3361,7 +3362,7 @@ index 7a9dd596..8856b3d1 100644
      await library.getByRole('searchbox').fill('chart.bar')
      await library.locator('.vw-library-preview svg').first().waitFor({ timeout: 6000 })
      await collapse.click()
-@@ -600,20 +2511,21 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -600,20 +2512,21 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
      await expand.waitFor()
      await settleScreen(page)
      const before = await canvas.boundingBox()
@@ -3395,7 +3396,7 @@ index 7a9dd596..8856b3d1 100644
      await setChatVisible(page, false)
      assert.equal(await chat.getAttribute('aria-hidden'), 'true')
    }
-@@ -625,7 +2537,7 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -625,7 +2538,7 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
  async function restoreLibraryPreference(page) {
    if (originalLibraryPreference === undefined) return
    await page.evaluate(value => {
@@ -3404,7 +3405,7 @@ index 7a9dd596..8856b3d1 100644
      if (value === null) localStorage.removeItem(key)
      else localStorage.setItem(key, value)
    }, originalLibraryPreference)
-@@ -636,7 +2548,7 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -636,7 +2549,7 @@ async function verifyProjectConversation(page, proxyPort) {
    const preferences = await page.evaluate(() => ({
      lastProject: localStorage.getItem('zx-visual-workbench:last-project'),
      layout: localStorage.getItem('zx-visual-workbench:layout'),
@@ -3413,7 +3414,7 @@ index 7a9dd596..8856b3d1 100644
    }))
    originalLibraryPreference = preferences.library
    preferenceTab = page
-@@ -656,7 +2568,7 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -656,7 +2569,7 @@ async function verifyProjectConversation(page, proxyPort) {
    assert.ok(projectSourceId)
    const canvas = page.locator('.vw-workspace-canvas')
    await data.click()
@@ -3422,7 +3423,7 @@ index 7a9dd596..8856b3d1 100644
    const canvasBefore = await canvas.boundingBox()
    const { library, expand, collapse } = libraryControl(page)
    await library.waitFor()
-@@ -799,7 +2711,10 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -799,7 +2712,10 @@ async function verifyProjectConversation(page, proxyPort) {
    await stop()
    const reopenedPage = await start(proxyPort)
    preferenceTab = reopenedPage
@@ -3434,7 +3435,7 @@ index 7a9dd596..8856b3d1 100644
    await reopenedPage.waitForFunction(name => document.querySelector('.vw-workspace-controls input')?.value === name, projectName)
    const restoredGraph = reopenedPage.locator('.vw-workspace-canvas').getByRole('region', { name: '部门占比', exact: true })
    await restoredGraph.waitFor()
-@@ -838,6 +2753,20 @@ try {
+@@ -838,6 +2754,20 @@ try {
      await verifyReopen(page, recordedName, recordedRevision)
    } else if (projectMode) {
      await verifyProjectConversation(page, proxyPort)
