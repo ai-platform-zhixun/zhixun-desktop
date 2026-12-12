@@ -4,21 +4,63 @@ import { StoreError } from './projects'
 
 type Rows = DraftExample['rows']
 
+/** Match an affirmative formula only when the input names an exact pair of numeric columns. */
+function reconcileRate(request: string, rows: Rows, aggregate: Record<string, unknown>) {
+  const { method, output, value, groupBy } = aggregate
+  if (typeof output !== 'string' || !/(?:率|占比|比例|ratio|rate)/iu.test(output) ||
+      !request.includes(output) || typeof groupBy !== 'string' || !rows.length) return aggregate
+  const formulas = request.split(/[，,。；;\n]/u).flatMap(clause => {
+    const match = clause.trim().match(/^(?:用|按|以|计算方式为)?\s*([^/÷]+?)\s*(?:除以|÷|\/)\s*(.+?)$/u)
+    return match?.[1] && match[2] ? [{ numerator: match[1], denominator: match[2] }] : []
+  })
+  const formula = formulas[0]
+  if (!formula || formulas.length !== 1 || formula.numerator === formula.denominator) return aggregate
+  const { numerator, denominator } = formula
+  if (!rows.every(row => typeof row[numerator] === 'number' && typeof row[denominator] === 'number')) return aggregate
+  const invalid = (): never => {
+    throw new StoreError('invalid-draft-example', '请按「' + groupBy + '」分组，用「' + numerator + '」合计除以「' +
+      denominator + '」合计计算「' + output + '」，使用 ratio 并明确百分比单位。')
+  }
+  if (method === 'ratio') {
+    if (value !== numerator || aggregate.denominator !== denominator) invalid()
+    return aggregate
+  }
+  // A precomputed rate can be rounded and expressed as a fraction or percentage.
+  // Preserve its scale only if all sample rows agree and no unit is ambiguous.
+  if (value !== output || (method !== 'sum' && method !== 'average')) return invalid()
+  const scales = [1, 100].filter(scale => rows.every(row => {
+    const count = row[numerator]
+    const base = row[denominator]
+    const shown = row[output]
+    return typeof count === 'number' && typeof base === 'number' && base > 0 && typeof shown === 'number'
+      && Math.abs(shown - count / base * scale) <= scale * 0.000051
+  }))
+  if (scales.length !== 1) return invalid()
+  return { ...aggregate, method: 'ratio', value: numerator, denominator, percentage: scales[0] === 100 }
+}
+
 /**
  * Align the model's field references with the output of an explicitly requested aggregation.
  * A shared additive column may be grouped on another dimension without duplicating the spec.
  * @param charts Registered view proposals for the current page.
  * @param rows Validated synthetic records.
+ * @param request User instructions containing any explicit ratio formula.
  * @returns Proposals with unambiguous bindings resolved, leaving raw records unchanged.
  */
-export function resolveDraftAggregations(charts: readonly unknown[], rows: ReadonlyMap<string, Rows>): unknown[] {
+export function resolveDraftAggregations(charts: readonly unknown[], rows: ReadonlyMap<string, Rows>, request = ''): unknown[] {
+  const normalized = charts.map(item => {
+    if (!isRecord(item) || !isRecord(item.example) || typeof item.example.dataset !== 'string' ||
+        !isRecord(item.example.aggregate)) return item
+    const aggregate = reconcileRate(request, rows.get(item.example.dataset) ?? [], item.example.aggregate)
+    return { ...item, example: { ...item.example, aggregate } }
+  })
   const sums = new Set<string>()
-  for (const item of charts) {
+  for (const item of normalized) {
     if (!isRecord(item) || !isRecord(item.example)) continue
     const { dataset, aggregate } = item.example
     if (isRecord(aggregate) && aggregate.method === 'sum') sums.add(JSON.stringify([dataset, aggregate.value]))
   }
-  return charts.map(item => {
+  return normalized.map(item => {
     if (!isRecord(item) || !isRecord(item.example) || !isRecord(item.example.mapping)) return item
     const { dataset, mapping, aggregate } = item.example
     if (typeof dataset !== 'string') return item

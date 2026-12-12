@@ -44,6 +44,8 @@
 | Node.js（Host） | >= 24.9.0 |
 | React / React DOM | 平台提供的 18.3.1（peer，不随包携带） |
 
+各参考项目在智询中承担的功能、已落地范围和离线复测见[产品借鉴与实施对照](docs/PRODUCT-REFERENCE-MAP.md)。
+
 ## 构建与打包（制作机）
 
 ```sh

@@ -8,7 +8,8 @@ import { DraftTargetChoiceError, executeVisualWorkbench, loadCatalog } from './s
 import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
 import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
-import { DRAFT_PURPOSES, rankDraftComponentChoices } from '../shared/draftComponentGuidance'
+import { DRAFT_PURPOSES } from '../shared/draftComponentGuidance'
+import { businessCandidates } from '../shared/draftBusinessCandidates'
 import { draftConstraintText } from './gallery-draft-intent'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
@@ -163,8 +164,9 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       const candidates = (await loadCatalog()).filter(component => allowsWorkbenchComponent(component.id)
         && (args.kind === undefined || args.kind === component.kind || args.kind === component.id))
       if (args.draft) {
-        const choices = rankDraftComponentChoices({ query, purpose, role: args.role, availableColumns: args.availableColumns,
-          availableRows: args.availableRows }, candidates)
+        const choices = businessCandidates({ query, ...(purpose && { purpose }), ...(args.role && { role: args.role }),
+          ...(args.availableColumns !== undefined && { availableColumns: args.availableColumns }),
+          ...(args.availableRows !== undefined && { availableRows: args.availableRows }) }, candidates)
         // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
         return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))
       }
