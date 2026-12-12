@@ -972,21 +972,27 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     if (kind === 'draft' && owner.galleryDraft && (!base || recomposedPageId) && doc.dataSources.every(source => source.rows.length === 0)) {
       const catalog = definitions ?? await loadCatalog()
       const brief = owner.draftRequirements ?? purpose ?? ''
+      // Only an unbound first layout may use the gallery samples. Explicit datasets,
+      // incomplete mappings, edits and saved templates keep their validation rules.
+      const layoutOnly = !base && !owner.creationTemplate && owner.semanticDraft === true &&
+        input.draftExamples === undefined && Array.isArray(input.charts) && input.charts.length > 0 &&
+        input.charts.every(chart => isRecord(chart) && chart.example === undefined)
       const requiredRelations = new Set(owner.creationTemplate ? [] : explicitDraftCharts(brief, catalog)
         .map(entry => entry.componentId).filter(isDraftRelation))
       doc = prepareDraftExamples(doc, catalog, {
         brief,
+        layoutOnly,
         hasSubject: Boolean(owner.draftSubject?.trim()),
         hasModelExamples: input.draftExamples !== undefined,
         requiredRelations,
-        pageId: recomposedPageId,
+        ...(recomposedPageId && { pageId: recomposedPageId }),
       })
       const incomplete = doc.pages.flatMap(page => recomposedPageId === undefined || page.id === recomposedPageId ? page.blocks : [])
-        .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
+        .find(block => requiredRelations.has(block.componentId) && !block.draftExample && !block.previewSample)
       if (incomplete) throw new StoreError('invalid-draft-relation',
         `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
       if (primary) for (const block of doc.pages[0]?.blocks ?? []) {
-        if (block.draftExample) continue
+        if (block.draftExample || block.previewSample === 'component') continue
         const component = catalog.find(entry => entry.id === block.componentId)
         if (!component || component.kind !== 'chart' && component.kind !== 'process' && component.id !== 'ui.table'
           && !component.fields.some(field => field.required)) continue

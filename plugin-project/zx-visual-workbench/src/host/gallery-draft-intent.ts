@@ -464,9 +464,10 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     return { draft: true, force: true, local: true, mode: 'draft', goal, allowQuestion: false, remainingQuestions,
       requirements: current, constraints: current, latestRequirement, newArtifact }
   }
-  const askPopulation = draft && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
+  const previewFirst = newDraft && !needsUserChoice && /(?:先|仅|只)(?:想)?(?:看|出|做|给|画|预览)(?:看|一版|一下|个|一张|一页|我)?(?:草稿|页面|看板)?(?:样式|排版|布局|效果)|\b(?:layout only|style preview|wireframe only)\b/iu.test(current)
+  const askPopulation = draft && !previewFirst && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
     && /出差|差旅/u.test(constraints) && !/全员|实际出差|出过差|全体|在册|按出差人数/u.test(constraints)
-  const allowQuestion = needsUserChoice || askPopulation || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
+  const allowQuestion = needsUserChoice || askPopulation || !previewFirst && remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
   const list = needsUserChoice && current.match(/在\s*([「“『"][^。！？!?\n]{2,180}?)\s*(?:之间|里面|之中)/u)
   const alternatives = needsUserChoice && current.match(/(?:^|[。！？?!，,\n])\s*([^。！？?!，,\n]{0,22}?)(?:是|用|选|按)([^。！？?!，,\n]{1,48}?)\s*还是\s*([^。！？?!，,\n]{1,48})[？?]/u)
   const offeredOptions = list ? [...new Set(Array.from(list[1].matchAll(/[「“『"]([^」”』"]{1,64})[」”』"]/gu), match => match[1].trim()).filter(Boolean))]

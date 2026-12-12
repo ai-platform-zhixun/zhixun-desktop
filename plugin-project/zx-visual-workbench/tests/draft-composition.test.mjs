@@ -22,6 +22,7 @@ try {
   await esbuild.build({
     stdin: { contents: `
       export * from './src/shared/draftComponentGuidance.ts'
+      export { businessCandidates } from './src/shared/draftBusinessCandidates.ts'
       export * from './src/shared/draftPlans.ts'
       export * from './src/shared/workbenchScope.ts'
       export { validateDraftExample } from './src/shared/draftExamples.ts'
@@ -53,6 +54,82 @@ try {
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
   draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('business terms return usable variants and relationship components within the default menu', () => {
+  const catalog = registry.all().filter(c => allowsWorkbenchComponent(c.id)).map(c => ({
+    ...c, draftVariants: draftComponentVariants(c.id),
+  }))
+  for (const [query, purpose, id, variant] of [
+    ['并排比较各分部运费和仓储费', 'comparison', 'chart.bar', 'grouped'],
+    ['各工区内部材料费用的百分比', 'composition', 'chart.bar', 'percent-stacked'],
+    ['按工区比较总额和各分项', 'comparison', 'chart.bar', 'stacked'],
+    ['想看每个人向谁汇报', 'relationships', 'process.org-tree'],
+    ['审批未通过退回修改再重审', 'relationships', 'process.flow-chart'],
+    ['哪些前置任务会延误工期', 'relationships', 'process.dependency-graph'],
+  ]) {
+    for (const hint of [undefined, purpose]) {
+      const choices = source.businessCandidates({ query, purpose: hint }, catalog).slice(0, 12)
+      assert.ok(choices.some(c => c.componentId === id && c.variant === variant), query)
+    }
+  }
+})
+
+test('wide measures remain separate and a flow returning to its start has no empty layout column', () => {
+  const bar = registry.get('chart.bar')
+  const rows = [{ 部门: '甲', 交通: 1, 住宿: 3 }, { 部门: '乙', 交通: 2, 住宿: 2 }]
+  const sample = validateDraftExample({ rows, mapping: { category: '部门', value: ['交通', '住宿'] } }, bar.fields, bar.id)
+  const data = bar.prepare({ ...sample, fields: Object.keys(rows[0]) }, { mode: 'percent-stacked' })
+  assert.equal(data.total, 8)
+  assert.deepEqual(data.series.map(s => s.values), [[25, 50], [75, 50]])
+  const flow = registry.get('chart.sankey').prepare({
+    rows: [{ from: '甲', to: '乙', amount: 10 }, { from: '乙', to: '甲', amount: 5 }],
+    fields: ['from', 'to', 'amount'], mapping: { source: 'from', target: 'to', value: 'amount' },
+  }, {})
+  assert.equal(flow.flows.length, 2)
+  assert.ok(flow.nodes.every(node => Number.isFinite(node.x) && Number.isFinite(node.y)))
+})
+
+test('a first layout previews registered variants without asking the model for any rows', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-style-first-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const open = () => new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  const catalog = registry.all().map(c => ({ ...c, draftVariants: draftComponentVariants(c.id) }))
+  const owner = { sessionId: 'layout', galleryDraft: true, semanticDraft: true, attachments: [], signal: t.signal,
+    draftRequirements: '先看布局，比较各车间返修金额和月度变化，配一张明细表', draftSubject: '返修管理' }
+  const input = { kind: 'draft', title: '返修管理', charts: [
+    { componentId: 'chart.bar', variant: 'grouped', title: '车间返修金额比较' },
+    { componentId: 'chart.line', title: '月度变化' },
+    { componentId: 'ui.table', title: '返修明细' },
+  ] }
+  const { receipt } = await executeVisualWorkbench(open(), input, owner, undefined, catalog)
+  const saved = open().get(owner.sessionId, receipt.artifactId, receipt.revisionId).doc
+  const snapshot = structuredClone(saved)
+  assert.deepEqual(saved.pages[0].blocks.map(b => b.componentId).sort(), input.charts.map(c => c.componentId).sort())
+  assert.ok(saved.dataSources.every(s => s.rows.length === 0))
+  assert.ok(saved.pages[0].blocks.every(b => b.previewSample === 'component' && !b.draftExample))
+  const preview = draftPreviewDocument(saved, 0, 'zh')
+  assert.ok(preview.illustrative && !preview.substituted)
+  for (const b of preview.doc.pages[0].blocks) {
+    const rows = preview.doc.dataSources.find(s => s.id === b.binding.sourceId)?.rows
+    assert.ok(rows?.length, b.componentId)
+    const data = registry.get(b.componentId).prepare({ rows, fields: Object.keys(rows[0]), mapping: b.binding.mapping }, b.props)
+    if (b.componentId === 'chart.bar') {
+      assert.equal(b.props.mode, 'grouped')
+      assert.ok(data.series.length >= 2)
+    }
+  }
+  assert.deepEqual(saved, snapshot)
+  await assert.rejects(executeVisualWorkbench(open(), { ...input, draftExamples: [{ id: 'wrong', rows: [{ x: 1 }] }] },
+    owner, undefined, catalog), /缺少可展示/)
+})
+
+test('a style request can defer details and still respects a request to ask first', () => {
+  const layout = evaluateDraftTurn([], '做部门人均出差费用对比，先看布局', false)
+  assert.equal(layout.draft, true)
+  assert.equal(layout.allowQuestion, false)
+  const ask = evaluateDraftTurn([], '先让我选择部门人均出差费用的分母，选完之后再画布局', false)
+  assert.ok(ask.needsUserChoice || ask.question)
+})
 
 test('relation drafts render a business chain even when the planner picks the wrong component', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-relations-'))

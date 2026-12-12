@@ -82,7 +82,7 @@ export function galleryDraftToolSchema(componentIds: readonly string[] = []) {
     parameters: {
       ...parameterSchemaSpecToJsonSchema({
         kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE, ...DRAFT_UPDATE,
-        charts: { type: 'array', description: 'Send an array of chart objects. Each card has one role and may refer to a draftExamples dataset.', items: { type: 'object', additionalProperties: false, properties } },
+        charts: { type: 'array', description: 'For a first layout, send components, variants, business titles and sizes. Omit both draftExamples and every chart.example to preview with local samples. Supply synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } },
       }),
       additionalProperties: false,
     },

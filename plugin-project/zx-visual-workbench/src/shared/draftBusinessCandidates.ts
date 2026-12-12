@@ -2,7 +2,15 @@ import { mentionsInternationalGeography, rankDraftComponentChoices, type DraftCh
   type DraftComponentChoice, type DraftPurpose } from './draftComponentGuidance'
 
 /** Soft preferences only. A user can request a different registered component. */
-function preferred(query: string): [DraftPurpose, string] | undefined {
+function preferred(query: string): [DraftPurpose, string, string?] | undefined {
+  if (/并排比较|并排对比|分组对比|side by side/iu.test(query)) return ['comparison', 'chart.bar', 'grouped']
+  if (/总量|总额|总金额|总费用|总数/u.test(query) && /构成|分项|各项金额|组成/u.test(query)) return ['comparison', 'chart.bar', 'stacked']
+  if (/(?:各|每个|不同).{1,12}(?:内部|各占|各自|分别|本部门).{0,16}(?:占比|百分比|比例|构成)/u.test(query)) return ['composition', 'chart.bar', 'percent-stacked']
+  if (/退回.{0,12}(?:重审|修改|重交|重新)|审批分支/u.test(query)) return ['relationships', 'process.flow-chart']
+  if (/向谁汇报|直接上级|隶属|report(?:s|ing)? to/iu.test(query)) return ['relationships', 'process.org-tree']
+  if (/前置任务|任务依赖|关键路径|完成.{0,4}才能开始/u.test(query)) return ['relationships', 'process.dependency-graph']
+  if (/(?:星期|周几).{0,10}(?:小时|几点|时段)/u.test(query) && /深浅|格子|集中|繁忙/u.test(query)) return ['distribution', 'chart.heatmap']
+  if (/(?:哪些人|部门|团队).{0,10}(?:合作|协作|联系).{0,6}(?:频繁|强度)/u.test(query)) return ['relationships', 'process.relation-network']
   if (/排期|甘特/u.test(query)) return ['relationships', 'process.gantt']
   if (/组织架构|组织树|上下级/u.test(query)) return ['relationships', 'process.org-tree']
   if (/条件分支|流程|审批步骤/u.test(query)) return ['relationships', 'process.flow-chart']
@@ -26,7 +34,15 @@ function preferred(query: string): [DraftPurpose, string] | undefined {
 /** Gather alternatives per clause before applying the tool's shared result limit. */
 export function businessCandidates(input: DraftChoiceQuery, catalog: readonly DraftChoiceSource[], usePreferences = true): DraftComponentChoice[] {
   const query = input.query?.trim()
-  if (!query || input.purpose) return rankDraftComponentChoices(input, catalog)
+  if (!query) return rankDraftComponentChoices(input, catalog)
+  const promote = (choices: DraftComponentChoice[], choice: DraftComponentChoice | undefined) =>
+    choice && (choices[0]?.score ?? 0) < 100 ? [choice, ...choices.filter(item => item !== choice)] : choices
+  if (input.purpose) {
+    const choices = rankDraftComponentChoices(input, catalog)
+    const match = usePreferences && preferred(query)
+    if (!match) return choices
+    return promote(choices, choices.find(c => c.componentId === match[1] && c.variant === match[2]))
+  }
   // A scope stated before a comma still constrains the following location clause.
   const available = mentionsInternationalGeography(query) ? catalog.filter(item => item.id !== 'chart.map') : catalog
   const clauses = query.split(/[，,；;。\n]|同时|还要|以及|再看|再列|(?:和|及)(?=[^，,；;。\n]*(?:地图|走势|趋势|排名|明细|构成|占比))/u)
@@ -35,13 +51,20 @@ export function businessCandidates(input: DraftChoiceQuery, catalog: readonly Dr
     const preference = usePreferences && (preferred(part) ?? (/调拨|流向|转运/u.test(part) ? preferred(query) : undefined))
     const choices = rankDraftComponentChoices({ ...input, query: part }, available)
     if (!preference || (choices[0]?.score ?? 0) >= 100) return choices
-    const [purpose, id] = preference
+    const [purpose, id, variant] = preference
     const primary = rankDraftComponentChoices({ ...input, query: part, purpose }, available)
-      .find(choice => choice.componentId === id)
+      .find(choice => choice.componentId === id && choice.variant === variant)
     return primary ? [primary, ...choices] : choices
   })
   const whole = rankDraftComponentChoices(input, catalog)
   if (lists.length <= 1 && (whole[0]?.score ?? 0) >= 100) return whole
+  const preference = usePreferences && preferred(query)
+  // An explicit breakdown may span two clauses. Keep the other goals in play.
+  if (lists.length > 1 && preference && preference[2]) {
+    const [purpose, id, variant] = preference
+    const choice = rankDraftComponentChoices({ ...input, purpose }, available).find(c => c.componentId === id && c.variant === variant)
+    if (choice) lists.push([choice])
+  }
   lists.push(whole)
   const result = new Map<string, DraftComponentChoice>()
   for (let i = 0; i < Math.max(...lists.map(list => list.length)); i++) {

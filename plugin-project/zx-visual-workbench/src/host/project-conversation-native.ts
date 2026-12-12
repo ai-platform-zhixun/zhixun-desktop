@@ -517,8 +517,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
-              ...(run?.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId && !template
-                && !gallery.creationFor(sessionId).length ? { 新建草稿: '逐项覆盖业务判断。能同时表达排名和最高项的一张图就够。不同维度看同一总量时优先用 draftExamples.unpivot，一行一个时间或类别，其他列为第二维度各项数量，所有图用同一 dataset、同一 value 列，按各自维度 aggregate.sum。不同期间或统计范围分别建小表，每表 scope 是一句话。不同指标可标 independentMeasures。用户没要求时省去核对表。' } : {}),
+              ...(run?.intent.semantic && !run.intent.local && !run.target && !template
+                ? { 新建草稿: '首稿先展示样式。每个业务区域选好组件、变体、业务标题和相对位置，保留用户手选项。仅看布局和样式时提交 charts，省略 draftExamples 和所有 example，工作台用本地样例预览。样例仅供看效果，不据此下结论。不要为数据、配色和尺寸追问。明确指定关系、具体标签、数值或要求可复算时，提供对应示意记录。跨图同一指标用同源记录，交叉表可用 draftExamples.unpivot 转成长表。' } : {}),
               ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.target
                 ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({

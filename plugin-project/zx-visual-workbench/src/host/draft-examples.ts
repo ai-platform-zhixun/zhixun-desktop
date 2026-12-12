@@ -8,7 +8,7 @@ import type { CatalogComponent } from './session-workbench'
 
 /** Persist the example with the version while leaving the business binding pending. */
 export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly CatalogComponent[],
-  { brief, hasSubject, hasModelExamples, requiredRelations, pageId }: { brief: string; hasSubject: boolean; hasModelExamples: boolean;
+  { brief, hasSubject, hasModelExamples, requiredRelations, pageId, layoutOnly }: { brief: string; hasSubject: boolean; hasModelExamples: boolean; layoutOnly?: boolean;
     requiredRelations?: ReadonlySet<string>; pageId?: string }): WorkbenchDoc {
   const definitions = new Map(catalog.map(component => [component.id, component]))
   const lang = /[\p{Script=Han}]/u.test(brief || doc.name) ? 'zh' : 'en'
@@ -29,6 +29,10 @@ export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly Catalo
       if (named) return { ...block, draftExample: named }
       const existing = validateDraftExample(block.draftExample, component.fields, component.id)
       if (existing && (!travel || customTravel || travelExampleMatchesGoal(existing, block.title ?? '', countOnly))) return block
+      if (layoutOnly && !existing && (component.kind === 'chart' || component.kind === 'process' ||
+        component.id === 'ui.table' || component.fields.some(field => field.required))) {
+        return { ...block, previewSample: 'component' as const }
+      }
       if (requiresExample || requiredRelations?.has(component.id)) return { ...block, draftExample: null }
       if (!contextual) return block
       const sample: DraftExample | undefined = component.id === 'widget.employee-basic' && plan === 'employee-basic' ? {

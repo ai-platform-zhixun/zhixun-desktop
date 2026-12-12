@@ -108,7 +108,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
           const hasMatchingPreset = reference !== undefined && input.planId === reference
           if (intent.confirmedFocus || !hasMatchingPreset && !creationTemplate && !creationComponents?.length) {
             throw new StoreError('draft-business-specific',
-              `${intent.confirmedFocus ? `用户已选择「${intent.confirmedFocus}」。` : '当前业务没有匹配的示意预置方案。'}请用 charts 提交业务主图，并用 draftExamples 绑定对应字段和示意数据。`)
+              `${intent.confirmedFocus ? `用户已选择「${intent.confirmedFocus}」。` : '当前业务没有匹配的示意预置方案。'}请用 charts 提交组件、业务标题和布局。预览样式时可省略 draftExamples 和 example。`)
           }
         }
         pageId = typeof input.pageId === 'string' ? input.pageId : undefined

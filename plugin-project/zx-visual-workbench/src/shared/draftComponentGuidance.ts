@@ -105,6 +105,32 @@ const timeline = guide(['trend', 'relationships'], process, broad, ['process.eve
   ['从启动到验收的阶段事件', 'Milestone events from kickoff to acceptance'], ['需要明确起止日期与重叠任务时使用甘特图。', 'Use a Gantt chart for task durations and overlaps.'])
 
 const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
+  'process.org-tree': guide(['relationships'], process, broad, ['process.relation-network', 'process.collaboration-graph'],
+    ['谁向谁汇报？', 'Who reports to whom?'], ['逐层展示直接上级，每个下级只有一个直接上级。', 'Each subordinate has one direct manager.'],
+    ['总监、组长与组员的隶属关系', 'Director, team leads and members'], ['跨项目任职用协作图，横向往来用关系网络。', 'Use a collaboration chart for project assignments and a network for peer links.']),
+  'process.flow-chart': guide(['relationships'], process, broad, ['process.swimlane', 'process.dependency-graph', 'chart.sankey'],
+    ['下一步做什么，未通过退回哪一步？', 'What happens next and where does a rejection lead?'], ['用箭头表示步骤、条件分支和退回路径。', 'Connect steps, conditional branches and return paths with arrows.'],
+    ['申请未通过退回修改后重审', 'Return an application for revision and review'], ['分工与时段用泳道图，需要连线粗细表示数量时用桑基图。', 'Use swimlanes for timed responsibilities and a Sankey for amounts.']),
+  'process.dependency-graph': guide(['relationships'], process, broad, ['process.gantt', 'process.flow-chart'],
+    ['哪些前置任务完成后才能开始？', 'Which tasks must finish first?'], ['依赖有方向且不能成环，可突出关键路径。', 'Use directed, acyclic prerequisites to show a critical path.'],
+    ['验收依赖施工和检测完成', 'Inspection depends on construction and testing'], ['有退回步骤用流程图，需要工期刻度用甘特图。', 'Use a flowchart for returns or a Gantt chart for a time scale.']),
+  'process.swimlane': guide(['relationships'], process, broad, ['process.flow-chart', 'process.gantt'],
+    ['各团队在哪个阶段负责哪项任务？', 'Which team owns each task at each stage?'], ['按职责分行、按时间阶段安排任务。', 'Organize work by owner and time period.'],
+    ['各部门分阶段交接', 'Handoffs between teams by stage'], ['只有判断分支时用流程图。', 'Use a flowchart when only decisions matter.']),
+  'process.collaboration-graph': guide(['relationships'], process, broad, ['process.relation-network', 'process.org-tree'],
+    ['哪些人共同参与了哪些项目？', 'Who works on which projects?'], ['区分项目和人员两类节点，连线表示参与。', 'Link people to the projects they participate in.'],
+    ['项目组与跨组成员协作', 'Projects and contributors across teams'], ['只看人员之间的联系用关系网络。', 'Use a network for person-to-person ties.']),
+  'process.relation-network': guide(['relationships'], process, broad, ['chart.graph', 'process.org-tree'],
+    ['哪些人或团队联系频繁？', 'Which people or teams interact frequently?'], ['展示成员名称、分组、负载和联系。', 'Show members, groups, workloads and their connections.'],
+    ['跨部门协作强度', 'Cross-team collaboration intensity'], ['明确上下级用组织树。', 'Use an organization tree for reporting lines.']),
+  'chart.graph': guide(['relationships'], process, broad, ['process.relation-network', 'chart.sankey'],
+    ['多类对象之间有哪些联系？', 'How are different types of entities related?'], ['用节点和连线展示网络结构或联系强弱。', 'Use nodes and edges to show network structure or link strength.'],
+    ['供应商、仓库和门店的联系', 'Links among suppliers, warehouses and stores'], ['明确流向和流量时优先桑基图。', 'Prefer a Sankey for directed quantities.']),
+  'chart.echarts-example': guide(['overview'], focus, broad, ['chart.bar', 'chart.line'],
+    ['想预览哪一种图表？', 'Which chart should appear?'],
+    ['使用内置样例数据。', 'Uses built-in sample data.'],
+    ['预览关系图力导布局', 'Preview a force-directed graph'],
+    ['业务数据请选择相应的数图组件。', 'Use the corresponding workbench component for business data.']),
   'chart.bar': guide(['comparison'], compare, axis, ['ui.rank-list', 'ui.table', 'chart.line'],
     ['哪些类别更高或更低？', 'Which categories have higher or lower values?'], ['需要可比较的分类、数值和同一单位。', 'Use categories measured in comparable units.'],
     ['各岗位积压量从高到低', 'Open requests ranked by role'], ['数值轴从零开始；长分类名宜横排。', 'Use a zero baseline and put long labels on horizontal bars.']),
@@ -238,8 +264,8 @@ const comboVariants: Readonly<Record<string, readonly [example: Copy, limits: Co
 
 /** Readable minimum geometry includes the space for common headings, labels, and legends. */
 export function getDraftComponentGuidance(componentId: string, props: Props = {}): DraftComponentGuidance {
-  const metadata = Object.hasOwn(defaults, componentId) ? defaults[componentId]
-    : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? advancedGuidance(componentId) ?? notes
+  const metadata = (Object.hasOwn(defaults, componentId) ? defaults[componentId]
+    : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? advancedGuidance(componentId)) ?? notes
   const base = { ...metadata, geometry: mediaGeometry(componentId, props, componentSizes.get(componentId) ?? metadata.geometry),
     alternatives: metadata.alternatives.filter(id => id !== componentId) }
   if (componentId === 'chart.bar') {
@@ -248,10 +274,12 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
     switch (props.mode) {
       case 'ranking': return variant(base, ['逐月播放各团队排名变化', 'Play monthly shifts in team rankings'],
         ['绑定分类、数值和期次字段，按期次比较同一指标。', 'Bind a category, a measure and a period, then compare the same measure over time.'],
-        { purposes: ['comparison', 'trend'], geometry: broad })
+        { purposes: ['comparison', 'trend'], geometry: broad,
+          conditions: local(['同一批对象有多个可排序的期次，关注名次变化。', 'Compare ranks of the same categories across ordered periods.']) })
       case 'grouped': return variant(base, ['同一组内比较实际和目标', 'Compare actual and target within each group'],
         ['系列使用同单位，少量分组并保留图例。', 'Use the same unit, limit series count, and leave room for a legend.'],
-        { geometry: { ...size, minColumns: 6, minRows: 8, legendRows: 1 } })
+        { conditions: local(['每类有多个同单位数值，重点是并排比较各项高低。', 'Compare several values in the same unit side by side for each category.']),
+          geometry: { ...size, minColumns: 6, minRows: 8, legendRows: 1 } })
       case 'stacked':
       case 'percent-stacked': {
         const percent = props.mode === 'percent-stacked'
@@ -261,11 +289,15 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
           : percent ? ['分组总量必须为正；等长柱无法表达总量差异。', 'Group totals must be positive; equal-length bars show mix only.']
             : ['按同一口径分项并控制系列数量。', 'Use comparable, consistently defined categories and limit the number of series.'],
         { purposes: percent ? ['composition', 'comparison'] : ['comparison', 'composition'],
+          conditions: local(props.sampleSigned === true ? ['同一基准上比较正负差额。', 'Compare gains and losses from a common baseline.']
+            : percent ? ['只比较每组内部构成比例，各组分别归一到 100%。', 'Compare within-group shares, normalizing each group to 100%.']
+              : horizontal ? ['类别名较长，同时比较总量与可相加的各分项。', 'Show totals and additive parts for long category names.']
+                : ['各分项可以相加，既要看总量也要比较构成。', 'Compare totals together with their additive parts.']),
           geometry: { ...size, minColumns: 6, minRows: 9, preferredRows: Math.max(size.preferredRows, 9), legendRows: 1 } })
       }
       default: return horizontal ? variant(base, ['按长岗位名称显示积压排名', 'Backlog ranking with long role names'],
         ['左侧留足类别名空间，类别过多时用表格扩展。', 'Reserve left-side label space and use a table for additional rows.'],
-        { geometry: size }) : base
+        { geometry: size, conditions: local(['类别名较长或类别较多，横排便于比较名次。', 'Use horizontal bars for long labels or many ranked categories.']) }) : base
     }
   }
   if (componentId === 'chart.line') {
@@ -284,7 +316,7 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
     }
   }
   if (componentId === 'chart.pie' && typeof props.mode === 'string' && Object.hasOwn(pieVariants, props.mode)) {
-    const candidate = pieVariants[props.mode]
+    const candidate = pieVariants[props.mode] ?? base
     return { ...candidate, alternatives: candidate.alternatives.filter(id => id !== componentId) }
   }
   if (componentId === 'chart.heatmap' && props.mode !== 'matrix') {

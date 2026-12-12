@@ -27,6 +27,21 @@
 | 局部修改 | Quanthea 的[计划差异](https://github.com/jboix/quanthea/blob/f9732c2d66623cd72b51a55d4fe6ceffa1013056/apps/web/src/features/thread/plan-changes.ts#L84-L150)区分变动和保留项，[编辑逻辑](https://github.com/jboix/quanthea/blob/f9732c2d66623cd72b51a55d4fe6ceffa1013056/apps/server/src/dashboards/panels/edit.ts#L76-L174)检查目标。json-render 的[编辑模式](https://github.com/vercel-labs/json-render/blob/e1b75b699bb2bbb98c320a7a7418df0c9f2b5724/packages/core/src/edit-modes.ts#L121-L133)区分字段修改和结构调整 | 标题、排序等小改只发变更字段。增删区域或更换统计口径先算受影响的卡片。仅在影响超出指定范围或目标不明确时追问。提交时校验作品、基准版本、页面、区域和卡片标识 |
 | 评审与保存 | json-render 的[结构验证](https://github.com/vercel-labs/json-render/blob/e1b75b699bb2bbb98c320a7a7418df0c9f2b5724/packages/core/src/spec-validator.ts)检查引用和孤立元素。Mokkup 提供独立的布局评审入口 | 保存前按原话核对必答项，再检查字段、计算和实际预览。能局部修复就只修相关项。失败保留旧版本。用户主动要求评审时只给建议，采纳后再改稿 |
 
+## 先补哪些组件知识
+
+**当前首稿范围**见[样式预览实施记录](DRAFT-STYLE-RESEARCH.md)。先用现有组件和场景样例画出可编辑的布局。下述出差人均口径、跨图复算用于业务精调，用户只想看样式时可以先出稿。
+
+2026-12-12 本地盘点以工作台范围过滤后的注册目录为准。119 个组件已有选型说明，22 个组件登记了 67 个变体。按业务问题、适用条件、限制和示例四项中文文本完全相同分组，有 8 组共 69 个组件共用说明。这些是优先复核项，共用说明本身不等于选错。另有 329 个图表样例，样例数不能当成可自动出稿的图型数。目录变化后按实际 ID 重新核对。
+
+| 来源 | 具体借鉴 | 智询怎么落地 |
+| --- | --- | --- |
+| [AVA 图型定义](https://github.com/antvis/AVA/blob/5b75559d8cd0d365fededab8299909f1f02b4099/src/visualization/vis.ts#L16-L44) | 用途、数据要求和不适用条件 | 把业务问题写成一句话，将可以由程序判断的限制用于校验 |
+| [Quanthea 柱状图配方](https://github.com/jboix/quanthea/blob/f9732c2d66623cd72b51a55d4fe6ceffa1013056/packages/shared/src/chart-recipes/comparison/bar.ts#L6-L60)和[一级目录](https://github.com/jboix/quanthea/blob/f9732c2d66623cd72b51a55d4fe6ceffa1013056/packages/shared/src/chart-recipes/catalogue.ts) | 反例指向替代图型，变体各有适用条件和配置差异 | 先分清横向、分组、堆叠、百分比堆叠等用途。数量限制按实际渲染能力确定 |
+| [DataRoom 组件目录](https://github.com/gcpaas/DataRoom/blob/7b1b380abe823b6e161dbd3c2fe34dad2d7eefc6/dataRoomServer/src/main/resources/mcp/component-configs/index.json)和[配置明细](https://github.com/gcpaas/DataRoom/blob/7b1b380abe823b6e161dbd3c2fe34dad2d7eefc6/dataRoomServer/src/main/resources/mcp/component-configs/DrBarChart.config.json) | 简短索引与详细配置分开读取 | 使用智询的字段、默认值、尺寸和交互，选中后按需读取 |
+| [图表样例快照](../vendor/echarts-examples/README.md) | 同一图型有多种视觉表现 | 记录样例与组件、变体之间的对应关系，只补差异。换用业务示意数据验证后才可自动采用 |
+
+编写时按[组件规范](COMPONENT-SPEC.md#草稿选型说明与样例)检查五项知识。使用时按[区域目标分步读取](DRAFT-SELECTION.md#按区域分步选图)。本轮不增加独立 AVA 请求，不建设上游自动同步服务。
+
 ## 一件作品，贯穿所有步骤
 
 用户说“做一页出差分析，想知道这个季度国内都去了哪些省，还想比较各部门人均出差次数。一步一步来。”
@@ -41,7 +56,7 @@
 
 [查看六项实施计划和三次产品演示](superpowers/plans/2026-12-12-draft-generation.md) · [查看已复算的出差示意样本](superpowers/plans/2026-12-12-travel-example.json)
 
-**第一步先打通问答与计划。** 提炼 Quanthea 的分阶段指令和计划差异，定义“直出、待答、只做局部、按推荐补齐”四种行为。保留一个原生会话，内部计划无需每轮交给用户审批。
+**先补选型说明，再接入问答与计划。** 执行[本轮清单](superpowers/plans/2026-12-12-draft-generation.md#本轮先做任务-4-的组件选型说明)，先用柱状图变体和关系类组件打通一条路径。提炼 Quanthea 的分阶段指令和计划差异，定义“直出、待答、只做局部、按推荐补齐”四种行为。保留一个原生会话，内部计划无需每轮交给用户审批。
 
 **第二步完成示意稿。** 取 DataRoom 的静态示例和配置检索机制、AVA 的图型条件，由智询把业务问题、同源记录、图型和区域串在一起。一次提交可以包括多个区域，按业务依赖执行即可，无需逐区调用模型。
 

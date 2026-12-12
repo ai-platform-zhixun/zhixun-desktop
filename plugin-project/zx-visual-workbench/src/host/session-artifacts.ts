@@ -43,6 +43,7 @@ export function readDocument(value: unknown): WorkbenchDoc {
       && [block.x, block.y, block.w, block.h].every(Number.isFinite)
       && [block.width, block.height].every(size => size === undefined || typeof size === 'number' && Number.isFinite(size) && size > 0 && size <= 4000)
       && isRecord(block.props) && isRecord(block.style) && isRecord(block.binding)
+      && (block.previewSample === undefined || block.previewSample === 'component')
       && (block.draftExample == null || validateDraftExample(block.draftExample) !== undefined)
       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'

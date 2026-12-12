@@ -55,7 +55,11 @@ export function barRankingSample() {
 function prepareBar(bound: BoundData, config: Record<string, unknown>): BarData {
   if (config['mode'] === 'ranking') return prepareRanking(bound)
   const categoryField = bound.mapping.category
-  const seriesFields = [bound.mapping.value, bound.mapping.series].filter((f): f is string => typeof f === 'string')
+  // Multi-column draft bindings use comma-separated names. A physical column
+  // with that exact name takes precedence, as it does during validation.
+  const valueField = bound.mapping.value
+  const seriesFields = !valueField ? [] : bound.rows.some(entry => Object.hasOwn(entry, valueField))
+    ? [valueField] : valueField.split(/[,，、;；]/u).map(name => name.trim()).filter(Boolean)
   const useSeriesField = typeof bound.mapping.series === 'string' && typeof bound.mapping.value === 'string'
   const categories: string[] = []
   const index = new Map<string, number>()

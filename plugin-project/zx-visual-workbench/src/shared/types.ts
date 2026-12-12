@@ -92,6 +92,8 @@ export interface Block {
   binding: DataBinding
   /** Null keeps a goal-specific card empty when no suitable example is available. */
   draftExample?: DraftExample | null
+  /** A first layout may request a local sample without persisting any sample rows. */
+  previewSample?: 'component'
   /** Event types this block subscribes to from the interaction table. */
   listens?: VizEventType[]
 }

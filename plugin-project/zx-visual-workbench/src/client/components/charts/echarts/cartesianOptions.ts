@@ -66,7 +66,7 @@ export const barOptions: ChartOptions<ReturnType<typeof barChart.prepare>> = (pr
     data: categories.map((name, position) => ({
       name, category: name, value: entry.values[position], rawValue: entry.rawValues?.[position] ?? entry.values[position],
       itemStyle: { opacity: chartOpacity(props, name, entry.name),
-        ...(config['colorMode'] === 'category' ? { color: theme.color(position) } : {}) },
+        ...(data.series.length === 1 && config['colorMode'] === 'category' ? { color: theme.color(position) } : {}) },
     })),
     ...(index === 0 ? referenceOptions(config, theme, horizontal) : {}),
   }))
