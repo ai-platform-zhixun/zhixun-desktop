@@ -133,7 +133,16 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
     checkLeaders(a)
     if (!a.independent && a.dimensions.size > 1 && ambiguousMeasures(a.measures)) invalid(sharedMeasure)
     for (const b of used.slice(i + 1)) {
-      if (a.scope !== b.scope) continue
+      if (a.scope !== b.scope) {
+        // A label describing a grouping alone is not evidence for two different populations.
+        const scopes = [a.scope, b.scope]
+        const spatial = scopes.some(scope => /按(?:省份|区域|地区|城市|门店)汇总/u.test(scope))
+        const temporal = scopes.some(scope => /按(?:月|周|日|季)汇总/u.test(scope))
+        if (spatial && temporal && !a.independent && !b.independent && !/上年|去年|最近|截至|分别统计|不同期间/u.test(request)) {
+          for (const key of a.measures) if (b.measures.has(key)) checkPair(a, b, key)
+        }
+        continue
+      }
       if (!a.independent && !b.independent && a.measures.size && b.measures.size &&
         new Set([...a.dimensions, ...b.dimensions]).size > 1 && ![...a.measures].some(key => b.measures.has(key))
         && ambiguousMeasures(new Set([...a.measures, ...b.measures]))) {

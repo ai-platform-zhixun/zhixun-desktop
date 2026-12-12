@@ -319,7 +319,7 @@ export class GalleryWorkspaceStore {
     this.completedDrafts.delete(sessionId)
   }
 
-  runDraft(sessionId: string, input: Record<string, unknown>, signal: AbortSignal, operation: DraftOperation) {
+  runDraft(sessionId: string, input: Record<string, unknown>, signal: AbortSignal, operation: DraftOperation, retry = false) {
     signal.throwIfAborted()
     const turn = this.draftTurns.get(sessionId)
     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
@@ -346,7 +346,7 @@ export class GalleryWorkspaceStore {
       operationSignal.throwIfAborted()
       if (this.draftTurns.get(sessionId) !== turn || this.canvas.has(sessionId)) throw new StoreError('conflict', '草稿请求的会话或编辑范围已更改。')
       const current = this.draftTargetFor(sessionId)
-      if (target && (turn.reviewed || current) &&
+      if ((!retry || turn.intent.semantic || turn.choiceAnswered || turn.intent.regionAnswer) && target && (turn.reviewed || current) &&
         (current?.artifactId !== target.artifactId || current?.revisionId !== target.revisionId || current?.pageId !== target.pageId)) {
         throw new StoreError('conflict', '当前草稿页面或版本已切换，请在当前页面重新提交修改。')
       }
@@ -467,7 +467,7 @@ export class GalleryWorkspaceStore {
     turn.state = 'running'
     turn.error = undefined
     try {
-      await this.runDraft(sessionId, retry.input, signal, retry.operation)
+      await this.runDraft(sessionId, retry.input, signal, retry.operation, true)
     } catch (error) {
       if (signal.aborted || turn.abort.signal.aborted) turn.state = 'cancelled'
       else {

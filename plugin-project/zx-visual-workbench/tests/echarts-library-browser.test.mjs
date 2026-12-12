@@ -77,7 +77,7 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
     await page.route(/^https?:/u, route => { requests.push(route.request().url()); return route.abort() })
     await page.setContent('<!doctype html><meta charset="utf-8"><div id="app"></div>')
     await page.addScriptTag({ content: script })
-    const ids = await page.evaluate(() => window.samples)
+    const ids = await page.evaluate(() => window.samples.filter(id => id !== 'chart.echarts-example'))
     assert.equal(ids.length, 58)
     const categories = await page.evaluate(() => window.categories)
     assert.deepEqual(categories.map(group => group.id), [

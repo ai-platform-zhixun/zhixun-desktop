@@ -548,7 +548,8 @@ test('the live registry drives conversation replacements, saved scope, and draft
         assert.deepEqual(artifacts.get(owner.sessionId, input.artifactId, input.revisionId).doc, base.doc)
         checks++
         if (name === component.id || validateRender) {
-          if (component.kind === 'chart') {
+          // The official-example iframe has its own browser runtime and no data-bound SSR chart.
+          if (component.kind === 'chart' && component.id !== 'chart.echarts-example') {
             const config = schemaMerge(component.propsSchema, prepared.props)
             const fields = [...new Set(rows.flatMap(Object.keys))]
             const data = component.prepare({ rows, fields, mapping: prepared.binding.mapping }, config)

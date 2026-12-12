@@ -248,7 +248,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     'matrix', 'chord', 'custom', 'dataset', 'dataZoom', 'graphic', 'rich', 'globe', 'bar3D', 'scatter3D',
     'surface', 'map3D', 'lines3D', 'line3D', 'scatterGL', 'linesGL', 'flowGL', 'graphGL',
   ])
-  assert.equal(await components.locator('.vw-gallery-category').count(), 40)
+  assert.equal(await components.locator('.vw-gallery-category').filter({ hasNotText: /官网示例|Official examples/u }).count(), 40)
   assert.equal(await allCategories.getAttribute('aria-pressed'), 'true')
   assert.ok((await catalogIds()).every(id => id.startsWith('chart.') || id === 'process.gantt'))
   await componentSearch.fill('ui.table')

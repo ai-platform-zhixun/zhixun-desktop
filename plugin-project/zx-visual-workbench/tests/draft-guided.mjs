@@ -1,4 +1,6 @@
 import sample from '../docs/superpowers/plans/2026-12-12-travel-example.json' with { type: 'json' }
+import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
 export async function guided({ open, turn, reopen, source }) {
@@ -38,5 +40,8 @@ export async function guided({ open, turn, reopen, source }) {
   assert.deepEqual(after.draftContext.travel.facts, page.draftContext.travel.facts)
   assert.equal(third.actual.receipt.artifactId, first.actual.receipt.artifactId)
   assert.equal((await turn(state, '检查一下，只评审不修改')).actual, undefined)
+  const dir = resolve(import.meta.dirname, '../../../dist/draft-six-20261212')
+  await mkdir(dir, { recursive: true })
+  await writeFile(resolve(dir, 'guided.json'), JSON.stringify([first, second, third].map(t => reopen(state.agent.id, t.actual.receipt))))
   console.log('同一作品重开后排名反转，地图、记录和卡片标识保持，评审未写稿')
 }

@@ -192,7 +192,20 @@ function completeDraftCharts(charts: readonly unknown[], required: ReturnType<ty
     return { ...isRecord(existing) ? existing : {}, ...pick,
       ...(!pick.variant && isRecord(existing) && existing.variant ? { variant: existing.variant } : {}) }
   })
-  return exact ? locked : [...locked, ...available.filter(layer => !isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId))].slice(0, 12)
+  if (exact) return locked
+  const extra = available.filter(layer => {
+    if (!isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId)) return true
+    if (!isRecord(layer.example)) return false
+    const example = layer.example
+    const dimension = isRecord(example.aggregate) ? example.aggregate.groupBy : isRecord(example.mapping) ? example.mapping.category : undefined
+    return typeof dimension === 'string' && locked.some(other => {
+      if (other.componentId !== layer.componentId || !('example' in other) || !isRecord(other.example)) return false
+      const original = other.example
+      const key = isRecord(original.aggregate) ? original.aggregate.groupBy : isRecord(original.mapping) ? original.mapping.category : undefined
+      return typeof key === 'string' && key !== dimension
+    })
+  })
+  return [...locked, ...extra].slice(0, 12)
 }
 
 function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, catalog: readonly CatalogComponent[], semantic?: boolean) {
