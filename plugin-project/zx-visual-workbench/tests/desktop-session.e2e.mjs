@@ -827,7 +827,8 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
     assert.equal(modelRequests.length, beforeTravelRequests)
     await observe('travel-geographic-map', await openNew(), '做一个出差统计，重点看各省份出差次数', async result => {
       assert.ok(result.doc.pages[0].blocks.some(card => card.componentId === 'chart.map' && /省份/u.test(card.title)))
-      await preview.locator('[data-map="province"]:not([data-level="0"])').first().waitFor({ timeout: resultTimeout })
+      await preview.locator('[data-chart-engine][aria-label="真实中国地图"] svg path[fill]:not([fill="none"])').first()
+        .waitFor({ state: 'attached', timeout: resultTimeout })
       assert.equal(await preview.getByRole('button', { name: /保存.*草稿|保存新版本/u }).count(), 0)
       await preview.getByRole('button', { name: '进入画布编辑', exact: true }).waitFor({ timeout: resultTimeout })
     })
@@ -1085,14 +1086,14 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
     assert.equal(await preview.getAttribute('data-draft-revision'), choiceResult.receipt.revisionId)
 
     const replacements = [
-      ['折线图', 'chart.line', {}, 'path'],
-      ['散点图', 'chart.scatter', {}, 'circle'],
-      ['热力图（矩阵热力图）', 'chart.heatmap', { mode: 'matrix' }, '[data-key] rect[data-cell]'],
-      ['Box plot', 'chart.boxplot', {}, '[data-boxplot-mark="median"]'],
-      ['树图（纵向）', 'chart.tree', { orientation: 'vertical' }, '[data-group^="depth:"]'],
-      ['桑基图', 'chart.sankey', {}, 'path[data-key]'],
-      ['真实中国地图', 'chart.map', {}, '[data-map="province"]:not([data-level="0"])'],
-      ['横向柱状图', 'chart.bar', { orientation: 'horizontal' }, 'rect'],
+      ['折线图', 'chart.line', {}, 'canvas'],
+      ['散点图', 'chart.scatter', {}, 'svg path[fill]'],
+      ['热力图（矩阵热力图）', 'chart.heatmap', { mode: 'matrix' }, 'svg path[fill]'],
+      ['Box plot', 'chart.boxplot', {}, 'svg path[fill]'],
+      ['树图（纵向）', 'chart.tree', { orientation: 'vertical' }, 'svg path[fill]'],
+      ['桑基图', 'chart.sankey', {}, 'svg path[fill]'],
+      ['真实中国地图', 'chart.map', {}, 'svg path[fill]'],
+      ['横向柱状图', 'chart.bar', { orientation: 'horizontal' }, 'svg path[fill]:not([fill="none"])'],
     ]
     let current = choiceResult
     for (const [name, type, props, mark] of replacements) {
@@ -1104,7 +1105,7 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
       assert.equal(card.componentId, type, name)
       for (const [key, value] of Object.entries(props)) assert.deepEqual(card.props[key], value, `${name}: ${key}`)
       assert.deepEqual(sibling, choiceResult.doc.pages[0].blocks[1], name)
-      const visual = preview.locator('.zx-infinite-card').filter({ hasText: originalCard.title }).locator('svg[role="img"]')
+      const visual = preview.locator('.zx-infinite-card').filter({ hasText: originalCard.title }).locator('[data-chart-engine="echarts"]')
       await visual.first().waitFor({ timeout: resultTimeout })
       await visual.locator(mark).first().waitFor({ state: 'attached', timeout: resultTimeout })
       current = changed

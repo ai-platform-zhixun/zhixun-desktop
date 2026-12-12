@@ -4,15 +4,18 @@ import type { Lang } from '../i18n'
 import { COMPACT_CSS } from '../runtime/compactStyle'
 import { FilterStore, routeEvent } from '../runtime/eventBus'
 import { GalleryComponentPreview } from './GalleryComponentDirectory'
-import { echartsGalleryCategories } from './galleryComponentCatalog'
+import { registry } from '../registry'
 
-const charts = echartsGalleryCategories.flatMap(group => group.components)
+const charts = ['chart.line', 'chart.pie'].flatMap(id => {
+  const definition = registry.get(id)
+  return definition ? [{ id, name: definition.name, definition }] : []
+})
 const sample = {
   mapping: { category: 'month', value: 'sales' },
   rows: [48, 57, 51, 76, 70, 84].map((sales, index) => ({ month: `${index + 1}月`, sales })),
 }
 const lineConfig = { rangeZoom: true, mode: 'single' }
-const pieConfig = { renderer: 'echarts', mode: 'donut' }
+const pieConfig = { mode: 'donut' }
 const interactions = charts.flatMap(source => charts.flatMap(target => source === target ? [] :
   (['hover', 'selection'] as const).map((event): Interaction => ({
     id: `${source.id}:${event}:${target.id}`, source: source.id, target: target.id, event, enabled: true,

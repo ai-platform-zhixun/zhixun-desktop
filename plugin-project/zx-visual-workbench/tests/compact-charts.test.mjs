@@ -13,7 +13,7 @@ const React = require(reactPath)
 const { renderToStaticMarkup } = require(resolve(domPath, 'server'))
 const { outputFiles } = await esbuild.build({
   stdin: {
-    contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx"; export * from "../src/client/app/draftPreview.ts";',
+    contents: 'export * from "../src/client/registry/index.ts"; export * from "../src/client/runtime/eventBus.ts"; export * from "../src/client/runtime/WorkbenchPage.tsx"; export * from "../src/client/app/draftPreview.ts"; export * from "../src/client/components/charts/echarts/cartesianOptions.ts"; export * from "../src/client/components/charts/echarts/optionTypes.ts"; export * from "../src/client/components/charts/echarts/specialOptions.ts";',
     resolveDir: import.meta.dirname,
   },
   plugins: [{ name: 'shared-react', setup(build) {
@@ -25,7 +25,7 @@ const { outputFiles } = await esbuild.build({
 })
 const exportsObject = { exports: {} }
 new Function('module', 'exports', 'require', outputFiles[0].text)(exportsObject, exportsObject.exports, require)
-const { registry, FilterStore, routeEvent, draftPreviewDocument } = exportsObject.exports
+const { registry, FilterStore, routeEvent, draftPreviewDocument, barOptions, cartesianOptions, candlestickOptions, chartTheme } = exportsObject.exports
 
 test('draft illustration uses recruitment stages and keeps mixed source bindings and the original pages intact', () => {
   const block = (id, componentId, title, sourceId = 'pending') => ({
@@ -125,17 +125,16 @@ test('a metric card derives actual, target, prior period and recent trend from i
   assert.deepEqual(metric.trend, [60, 50])
 })
 
-test('bar, line and combo render reference values outside their original numerical extent', () => {
-  for (const id of ['chart.bar', 'chart.line', 'chart.combo']) {
-    const definition = registry.get(id)
-    const { rows, mapping } = definition.sample()
-    const config = { referenceTarget: 2000, referenceLower: -3, referenceUpper: 1000 }
-    const data = prepare(id, rows, mapping, config)
-    const markup = renderToStaticMarkup(React.createElement(definition.render, {
-      data, config, style: {}, width: 330, height: 235, emit() {}, filter: {}, clearFilter() {},
-    }))
-    assert.match(markup, /data-reference-guides/u, id)
-    assert.match(markup, /<title>目标 2000<\/title>/u, id)
+const theme = chartTheme({ getPropertyValue: () => '' }, {})
+const chartProps = (data, config = {}, width = 340) => ({ data, config, width, height: 230, style: {}, filter: {}, emit() {}, clearFilter() {} })
+
+test('ECharts cartesian charts forward reference bands and targets beyond the data range', () => {
+  const config = { referenceTarget: 2000, referenceLower: -3, referenceUpper: 1000 }
+  for (const [id, options] of [['chart.bar', barOptions], ['chart.combo', cartesianOptions]]) {
+    const { rows, mapping } = registry.get(id).sample()
+    const series = options(chartProps(prepare(id, rows, mapping, config), config), theme).series[0]
+    assert.equal(series.markLine.data[0].yAxis, 2000)
+    assert.deepEqual(series.markArea.data[0].map(bound => bound.yAxis), [-3, 1000])
   }
 })
 
@@ -160,14 +159,14 @@ test('waterfall keeps a running balance and draws totals from zero', () => {
   ], { category: 'label', value: 'amount', group: 'step' })
   const points = data.series[0].points
   assert.deepEqual(points.map(point => [point.base, point.value, point.raw]), [[0, 100, 100], [100, 135, 35], [135, 115, -20], [0, 115, 115]])
-  assert.match(chart('chart.waterfall', 320, 240), /data-chart-mark="bar"/u)
+  assert.deepEqual(cartesianOptions(chartProps(data), theme).series[0].data.map(mark => mark.value.slice(1)), [[0, 100], [100, 135], [135, 115], [0, 115]])
 })
 
 test('histogram bins numeric observations once and includes the upper boundary', () => {
   const data = prepare('chart.histogram', [0, 1, 2, 3, 4, 4, null, ''].map(value => ({ value })),
     { value: 'value' }, { binCount: 2 })
   assert.deepEqual(data.series[0].points.map(point => point.value), [2, 4])
-  assert.match(chart('chart.histogram', 320, 240), /data-chart-mark="bar"/u)
+  assert.deepEqual(cartesianOptions(chartProps(data), theme).series[0].data.map(mark => mark.value), [2, 4])
 })
 
 test('combo aligns multiple bar and line measures and keeps their axes and missing observations', () => {
@@ -177,9 +176,8 @@ test('combo aligns multiple bar and line measures and keeps their axes and missi
   assert.deepEqual(data.categories, ['一月', '二月'])
   assert.deepEqual(data.series.map(series => [series.kind, series.axis]), [['bar', 'left'], ['bar', 'left'], ['line', 'right']])
   assert.deepEqual(data.series[2].points.map(point => point?.value ?? null), [22, null])
-  const markup = chart('chart.combo', 340, 230)
-  assert.match(markup, /data-chart-mark="bar"/u)
-  assert.match(markup, /data-chart-mark="line"/u)
+  const series = cartesianOptions(chartProps(data), theme).series
+  assert.deepEqual(series.map(item => [item.type, item.yAxisIndex]), [['bar', 0], ['bar', 0], ['line', 1]])
 })
 
 test('stacked combo adds the bars at a shared position and keeps the line on its own axis', () => {
@@ -208,7 +206,6 @@ test('Pareto sorts category totals and computes their cumulative percentage from
 })
 
 test('combo renders filled areas and scatter points from the custom preview series', () => {
-  const definition = registry.get('chart.combo')
   const rows = [{ month: 'Jan', orders: 18, plan: 15, observations: 20 },
     { month: 'Feb', orders: 26, plan: 21, observations: 27 }]
   const config = { composition: 'custom', comboPreviewSeries: [
@@ -220,11 +217,10 @@ test('combo renders filled areas and scatter points from the custom preview seri
   assert.deepEqual(data.series.map(({ kind, axis }) => [kind, axis]), [
     ['area', 'left'], ['bar', 'left'], ['scatter', 'right'],
   ])
-  const markup = renderToStaticMarkup(React.createElement(definition.render, {
-    data, width: 340, height: 230, config, style: {}, filter: {}, emit() {}, clearFilter() {},
-  }))
-  assert.match(markup, /data-chart-mark="area"/u)
-  assert.match(markup, /data-chart-mark="scatter"/u)
+  const series = cartesianOptions(chartProps(data, config), theme).series
+  assert.ok(series[0].areaStyle.opacity > 0)
+  assert.equal(series[2].type, 'scatter')
+  assert.equal(series[2].yAxisIndex, 1)
 })
 
 test('percentage bars normalize each category independently and keep the original amounts', () => {
@@ -253,60 +249,35 @@ test('a narrow donut has an operable native legend with an accessible selected s
 })
 
 test('compact K-line ticks retain distinguishing month and day labels', () => {
-  const markup = chart('chart.candlestick', 225, 160)
-  const labels = [...markup.matchAll(/>(\d{2}-\d{2})<\/text>/gu)].map(match => match[1])
-  assert.ok(labels.length >= 3, `Only ${labels.length} readable dates`)
+  const { rows, mapping } = registry.get('chart.candlestick').sample()
+  const axis = candlestickOptions(chartProps(prepare('chart.candlestick', rows, mapping), {}, 225), theme).xAxis
+  assert.ok(axis.data.length >= 3)
+  const labels = axis.data.map(axis.axisLabel.formatter)
+  assert.ok(labels.every(label => /^\d{2}-\d{2}$/u.test(label)))
   assert.equal(new Set(labels).size, labels.length)
 })
 
-test('bar legends allocate a full readable label at narrow width', () => {
-  const markup = chart('chart.bar', 215, 180)
-  const definition = registry.get('chart.bar')
-  const { rows, mapping } = definition.sample()
-  const firstCategory = String(rows[0][mapping.category])
-  assert.ok(markup.includes(`>${firstCategory}</`), `Missing full label ${firstCategory}`)
+test('bar category labels remain intact at narrow widths', () => {
+  const { rows, mapping } = registry.get('chart.bar').sample()
+  const axis = barOptions(chartProps(prepare('chart.bar', rows, mapping), {}, 215), theme).xAxis
+  assert.equal(axis.data[0], rows[0][mapping.category])
 })
 
-test('signed bars render on either side of zero and stack by sign', () => {
-  const bar = registry.get('chart.bar')
+test('signed bars keep their signed values and share the ECharts stack', () => {
   const rows = [{ group: 'A', series: 'a', value: 12 }, { group: 'A', series: 'b', value: -8 },
     { group: 'A', series: 'c', value: 6 }, { group: 'A', series: 'd', value: -4 }]
-  const render = config => renderToStaticMarkup(React.createElement(bar.render, {
-    data: bar.prepare({ rows, mapping: { category: 'group', series: 'series', value: 'value' }, fields: Object.keys(rows[0]) }, config),
-    width: 490, height: 250, config, style: {}, filter: {}, emit() {}, clearFilter() {},
-  }))
-  const boxes = markup => [...markup.matchAll(/<rect class="zx-item" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/gu)]
-    .map(match => match.slice(1).map(Number))
-  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} should equal ${b}`)
-  const [left, right, moreLeft, moreRight] = boxes(render({ orientation: 'horizontal', mode: 'stacked' }))
-  assert.ok([left, right, moreLeft, moreRight].every(box => box[2] > 0))
-  near(left[0], right[0] + right[2])
-  near(moreLeft[0], left[0] + left[2])
-  near(moreRight[0] + moreRight[2], right[0])
-  const [above, below] = boxes(render({ orientation: 'vertical', mode: 'grouped' }))
-  assert.ok(above[3] > 0 && below[3] > 0)
-  near(above[1] + above[3], below[1])
+  const config = { orientation: 'horizontal', mode: 'stacked' }
+  const data = prepare('chart.bar', rows, { category: 'group', series: 'series', value: 'value' }, config)
+  const options = barOptions(chartProps(data, config), theme)
+  assert.deepEqual(options.series.map(series => series.data[0].value), [12, -8, 6, -4])
+  assert.ok(options.series.every(series => series.stack === 'total'))
+  assert.equal(options.yAxis.type, 'category')
 })
 
-test('base line and pie components render the legacy visual variants', () => {
-  const sample = (id, config) => {
-    const definition = registry.get(id)
-    const { rows, mapping } = definition.sample()
-    return renderToStaticMarkup(React.createElement(definition.render, {
-      data: definition.prepare({ rows, mapping, fields: Object.keys(rows[0]) }, config),
-      width: 450, height: 300, config, style: {}, filter: {}, emit() {}, clearFilter() {},
-    }))
-  }
-  const gradient = sample('chart.line', { area: true, areaFill: 'gradient' })
-  assert.match(gradient, /<linearGradient[^>]*>/u)
-  assert.match(gradient, /fill="url\(#/u)
-  const rose = sample('chart.pie', { mode: 'rose' })
-  const radii = [...rose.matchAll(/<path d="M [^"]*? A ([\d.]+) /gu)].map(match => match[1])
-  assert.ok(new Set(radii).size > 2, 'Rose slices have value-dependent radii')
-  assert.match(sample('chart.pie', { mode: 'rounded-donut' }), /<path d="M [^"]* Q /u)
-  const half = sample('chart.pie', { mode: 'half-donut' })
-  assert.match(half, /总计/u)
-  assert.notEqual(half, sample('chart.pie', { mode: 'donut' }))
+test('registered line and pie charts use ECharts and the ring overlay keeps the total', () => {
+  assert.match(chart('chart.line', 450, 300), /data-chart-engine="echarts"/u)
+  assert.match(chart('chart.pie', 450, 300), /data-chart-echarts-pie/u)
+  assert.match(chart('chart.pie', 450, 300), /总计/u)
 })
 
 test('detail lists highlight the category received from a linked chart hover', () => {

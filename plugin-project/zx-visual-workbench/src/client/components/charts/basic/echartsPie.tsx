@@ -80,11 +80,13 @@ export function EChartsPieLayer(props: PieLayerProps) {
     const instance = chart.current
     if (!instance) return
     const hover = (event: ECElementEvent) => {
-      const slice = event.componentType === 'series' && rings[event.seriesIndex]?.slices[event.dataIndex]
+      const slice = event.componentType === 'series' && event.seriesIndex !== undefined && event.dataIndex !== undefined
+        && rings[event.seriesIndex]?.slices[event.dataIndex]
       if (slice && event.event) onHover(slice.name, slice.value, event.event.offsetX, event.event.offsetY)
     }
     const relay = (callback: PieLayerProps['onClick']) => (event: ECElementEvent) => {
-      const slice = event.componentType === 'series' && rings[event.seriesIndex]?.slices[event.dataIndex]
+      const slice = event.componentType === 'series' && event.seriesIndex !== undefined && event.dataIndex !== undefined
+        && rings[event.seriesIndex]?.slices[event.dataIndex]
       if (slice) callback(slice.name, slice.value)
     }
     const click = relay(onClick)
@@ -113,5 +115,5 @@ export function EChartsPieLayer(props: PieLayerProps) {
     }, { replaceMerge: ['series'] })
   }, [props, themeRevision])
 
-  return <div ref={holder} data-chart-echarts-pie aria-hidden="true" style={{ width, height }} />
+  return <div ref={holder} data-chart-engine="echarts" data-chart-echarts-pie aria-hidden="true" style={{ width, height }} />
 }

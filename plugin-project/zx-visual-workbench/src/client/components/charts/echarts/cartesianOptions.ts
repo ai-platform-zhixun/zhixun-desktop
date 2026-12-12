@@ -1,0 +1,145 @@
+import type { BarSeriesOption, CustomSeriesOption, EChartsOption, LineSeriesOption, ScatterSeriesOption } from 'echarts'
+import { graphic } from 'echarts/core'
+import type { barChart } from '../bar'
+import type { CartesianData } from '../basic/cartesian'
+import type { ScatterData } from '../basic/scatter'
+import type { dshContextStackedBar } from '../../dshcontext/stackedBar'
+import { referenceGuides } from '../referenceGuides'
+import { categoryAxis, chartLegend, chartOpacity, plotGrid, valueAxis, type ChartOptions, type ChartTheme } from './optionTypes'
+
+const focus = { focus: 'series' as const }
+const blur = { itemStyle: { opacity: 0.35 }, lineStyle: { opacity: 0.35 } }
+
+function referenceOptions(config: Record<string, unknown>, theme: ChartTheme, horizontal = false): Pick<BarSeriesOption, 'markLine' | 'markArea'> {
+  const { target, baseline, band } = referenceGuides(config)
+  const axis = horizontal ? 'xAxis' : 'yAxis'
+  return {
+    markLine: { silent: true, symbol: 'none', label: { show: false }, data: [
+      { value: target, name: '目标', color: theme.warning, type: 'dashed' as const },
+      { value: baseline, name: '基准', color: theme.muted, type: 'dotted' as const },
+    ].flatMap(line => line.value === undefined ? [] : [{ name: line.name, [axis]: line.value, lineStyle: { color: line.color, type: line.type } }]) },
+    markArea: { silent: true, label: { show: false }, itemStyle: { color: 'rgba(40,121,239,.12)' },
+      data: band ? [[{ [axis]: band[0] }, { [axis]: band[1] }]] : [] },
+  }
+}
+
+export const barOptions: ChartOptions<ReturnType<typeof barChart.prepare>> = (props, theme) => {
+  const { data, config, thumbnail } = props
+  if (!data.categories.length || !data.series.length) return
+  const limit = typeof config['maxBars'] === 'number' ? Math.max(1, config['maxBars']) : data.categories.length
+  const categories = data.categories.slice(0, limit)
+  const horizontal = config['orientation'] === 'horizontal'
+  const percent = config['mode'] === 'percent-stacked'
+  const stacked = percent || config['mode'] === 'stacked'
+  const legend = data.series.length > 1 && !thumbnail
+  const category = { ...categoryAxis(categories, theme), inverse: horizontal }
+  const values = valueAxis(theme, config['showGrid'] !== false, percent ? '%' : '')
+  const radius = stacked ? 0 : typeof config['barRadius'] === 'number' ? config['barRadius'] : 3
+  const series: BarSeriesOption[] = data.series.map((entry, index) => ({
+    type: 'bar', name: entry.name, stack: stacked ? 'total' : undefined, emphasis: focus, blur,
+    itemStyle: { borderRadius: radius, color: data.series.length === 1 ? theme.accent : theme.color(index) },
+    label: { show: !thumbnail && config['showValues'] === true, color: theme.ink, fontSize: 10 },
+    data: categories.map((name, position) => ({
+      name, category: name, value: entry.values[position], rawValue: entry.rawValues?.[position] ?? entry.values[position],
+      itemStyle: { opacity: chartOpacity(props, name, entry.name),
+        ...(config['colorMode'] === 'category' ? { color: theme.color(position) } : {}) },
+    })),
+    ...(index === 0 ? referenceOptions(config, theme, horizontal) : {}),
+  }))
+  return { grid: plotGrid(legend, horizontal), legend: chartLegend(legend, theme),
+    xAxis: horizontal ? values : category, yAxis: horizontal ? category : values, series }
+}
+
+export const cartesianOptions: ChartOptions<CartesianData> = (props, theme) => {
+  const { data, config, thumbnail } = props
+  if (data.categories.length === 0 || data.series.length === 0) return
+  if (data.layout === 'waterfall') {
+    const items = data.series[0].points.flatMap((point, index) => point === null ? [] : [{
+      name: data.categories[index], category: data.categories[index], value: [index, point.base ?? 0, point.value],
+      rawValue: point.raw ?? point.value, itemStyle: { color: point.tone === 'negative' ? theme.negative : point.tone === 'positive' ? theme.positive : theme.accent,
+        opacity: chartOpacity(props, data.categories[index]) },
+    }])
+    const series: CustomSeriesOption = {
+      type: 'custom', encode: { x: 0, y: [1, 2] }, data: items,
+      renderItem: (_params, api) => {
+        const x = api.value(0)
+        const start = api.coord([x, api.value(1)])
+        const end = api.coord([x, api.value(2)])
+        const unit = api.size?.([1, 0])
+        const width = Array.isArray(unit) ? unit[0] * 0.62 : 12
+        return { type: 'rect', shape: { x: start[0] - width / 2, y: Math.min(start[1], end[1]), width, height: Math.max(1, Math.abs(start[1] - end[1])) }, style: api.style() }
+      },
+    }
+    return { xAxis: categoryAxis(data.categories, theme), yAxis: valueAxis(theme, true, String(config['leftUnit'] ?? '')), grid: plotGrid(false), series: [series] }
+  }
+  const legend = data.series.length > 1 && !thumbnail
+  const hasRight = data.series.some(entry => entry.axis === 'right')
+  const guides = referenceOptions(config, theme)
+  const series = data.series.map((entry, index): BarSeriesOption | LineSeriesOption | ScatterSeriesOption => {
+    const color = data.series.length === 1 ? theme.accent : theme.color(index)
+    const options = {
+      name: entry.name, yAxisIndex: entry.axis === 'right' ? 1 : 0, emphasis: focus, blur,
+      itemStyle: { color },
+      data: entry.points.map((point, position) => ({
+        name: data.categories[position], category: data.categories[position], value: point?.value ?? null,
+        rawValue: point?.raw ?? point?.value, itemStyle: { opacity: chartOpacity(props, data.categories[position], entry.name) },
+      })),
+      ...(index === 0 ? guides : {}),
+    }
+    if (entry.kind === 'bar') return { ...options, type: 'bar', stack: data.stackBars ? 'bar' : undefined,
+      barCategoryGap: data.layout === 'histogram' ? '4%' : '30%' }
+    if (entry.kind === 'scatter') return { ...options, type: 'scatter', symbolSize: 8 }
+    return { ...options, type: 'line', lineStyle: { color, width: 2 }, symbolSize: 6,
+      ...(entry.kind === 'area' ? { areaStyle: { opacity: 0.18 } } : {}) }
+  })
+  const y = valueAxis(theme, true, String(config['leftUnit'] ?? ''))
+  const right = { ...valueAxis(theme, false, data.rightPercent ? '%' : String(config['rightUnit'] ?? '')),
+    ...(data.rightPercent ? { min: 0, max: 100 } : {}) }
+  return { grid: { ...plotGrid(legend), right: hasRight ? 48 : 20 }, legend: chartLegend(legend, theme),
+    xAxis: categoryAxis(data.categories, theme), yAxis: hasRight ? [y, right] : y, series }
+}
+
+export const scatterOptions = (effect: boolean): ChartOptions<ScatterData> => (props, theme) => {
+  const { data, config, thumbnail } = props
+  if (!data.points.length) return
+  const showLegend = !thumbnail && data.seriesNames.length > 1
+  const bubbles = config['mode'] === 'bubble'
+  const series: EChartsOption['series'] = data.seriesNames.map((name, index) => ({
+    name, type: effect ? 'effectScatter' : 'scatter', emphasis: focus, blur,
+    itemStyle: { color: theme.color(index) },
+    ...(effect && !thumbnail ? { rippleEffect: { period: Math.max(0.1, Number(config['rippleDuration'] ?? 3)), scale: 2 } } : {}),
+    data: data.points.filter(point => point.series === name).map(point => ({
+      name: point.label, category: point.label, value: [point.x, point.y], rawValue: point.y,
+      symbolSize: bubbles ? 7 + 23 * (point.size - data.sizeMin) / (data.sizeMax - data.sizeMin || 1) : 8,
+      payload: { label: point.label, x: point.x, y: point.y, size: point.size, series: name },
+      itemStyle: { opacity: chartOpacity(props, point.label, name) },
+    })),
+  }))
+  const trend = data.trend
+  if (!effect && trend && config['showTrend'] !== false) series.push({ type: 'line', silent: true, symbol: 'none',
+    lineStyle: { color: theme.muted, type: 'dashed', width: 1 }, data: [data.xMin, data.xMax].map(x => [x, x * trend.slope + trend.intercept]) })
+  return { grid: plotGrid(showLegend), legend: chartLegend(showLegend, theme),
+    xAxis: { ...valueAxis(theme, config['showGrid'] !== false), scale: true, name: String(config['xLabel'] ?? '') },
+    yAxis: { ...valueAxis(theme, config['showGrid'] !== false), scale: true, name: String(config['yLabel'] ?? '') }, series }
+}
+
+export const contextStackedOptions: ChartOptions<ReturnType<typeof dshContextStackedBar.prepare>> = (props, theme) => {
+  const { data, config, thumbnail } = props
+  const rows = data.rows.slice(0, Number(config['maxRows'] ?? data.rows.length))
+  if (!rows.length) return
+  const showLegend = !thumbnail && config['showLegend'] !== false
+  return { grid: plotGrid(showLegend, true), tooltip: { show: !thumbnail && config['interactive'] !== false },
+    legend: chartLegend(showLegend, theme), xAxis: valueAxis(theme, false),
+    yAxis: { ...categoryAxis(rows.map(row => row.label), theme), inverse: true },
+    series: data.series.map((entry, index): BarSeriesOption => ({ type: 'bar', stack: 'total', name: entry.label,
+      emphasis: focus, blur, itemStyle: { color: theme.color(index) },
+      label: { show: !thumbnail && config['showValues'] === true, color: theme.ink },
+      data: rows.map(row => ({ name: row.label, category: row.key, value: row.segments.find(segment => segment.key === entry.key)?.value ?? 0,
+        payload: { row: row.key, series: entry.key }, itemStyle: { opacity: chartOpacity(props, row.key, entry.key) } })),
+    })),
+  }
+}
+
+export const fadeToTransparent = (color: string) => new graphic.LinearGradient(0, 0, 0, 1, [
+  { offset: 0, color }, { offset: 1, color: 'transparent' },
+])

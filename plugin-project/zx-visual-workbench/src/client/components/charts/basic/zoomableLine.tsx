@@ -35,7 +35,7 @@ function filterLabels(filter: ComponentRenderProps['filter']): string[] {
 }
 
 function lineOption(
-  { data, config, style, filter, selection, height }: ComponentRenderProps<LineData>,
+  { data, config, style, filter, selection, height, thumbnail }: ComponentRenderProps<LineData>,
   css: CSSStyleDeclaration,
 ): LineOption {
   const resolveColor = (color: string) => resolveCanvasColor(color, css)
@@ -48,8 +48,9 @@ function lineOption(
   const labels = new Set(filterLabels(filter))
   const hasCategoryFilter = data.categories.some(label => labels.has(label))
   const selectedLabel = hasCategoryFilter ? null : selection
-  const showLegend = shown.length > 1 && height >= 144
-  const rangeHeight = height >= 144 ? 18 : 12
+  const showLegend = !thumbnail && shown.length > 1 && height >= 144
+  const showRange = !thumbnail && config['rangeZoom'] === true && data.categories.length > 1
+  const rangeHeight = showRange ? height >= 144 ? 18 : 12 : 0
   const guideLines = [
     { name: '目标', yAxis: guides.target, lineStyle: { color: resolveColor(THEME.warn), type: 'dashed' as const } },
     { name: '基准', yAxis: guides.baseline, lineStyle: { color: muted, type: 'dotted' as const } },
@@ -76,13 +77,13 @@ function lineOption(
       axisLabel: { color: muted, fontSize: 10, formatter: value => formatNumber(value), hideOverlap: true, overflow: 'truncate', width: 36 },
       splitLine: { show: config['showGrid'] !== false, lineStyle: { color: grid, type: 'dashed' } },
     },
-    dataZoom: {
+    ...(showRange ? { dataZoom: {
       id: RANGE_ID, type: 'slider', filterMode: 'none', realtime: false,
       xAxisIndex: 0, left: 43, right: 14, bottom: 4, height: rangeHeight,
       backgroundColor: surface, borderColor: grid, fillerColor: 'rgba(40, 121, 239, 0.2)',
       handleStyle: { color: surface, borderColor: accent },
       textStyle: { color: muted },
-    },
+    } } : { dataZoom: [] }),
     series: shown.map((series, index): LineSeriesOption => {
       const color = shown.length > 1 ? resolveColor(colorAt(index, style)) : accent
       const dimSeries = (labels.size > 0 && !hasCategoryFilter && !labels.has(series.name))
@@ -124,7 +125,10 @@ function lineOption(
 }
 
 export function ZoomableLine(props: ComponentRenderProps<LineData>) {
-  const { width, height, emit, filter, clearFilter } = props
+  const { width, height, emit, filter, clearFilter, config, thumbnail } = props
+  const showRange = !thumbnail && config['rangeZoom'] === true && props.data.categories.length > 1
+  const hasFilter = !thumbnail && filterLabels(filter).length > 0
+  const toolbarHeight = showRange || hasFilter ? TOOLBAR_HEIGHT : 0
   const holder = useRef<HTMLDivElement>(null)
   const chart = useRef<EChartsType>()
   const [themeRevision, setThemeRevision] = useState(0)
@@ -170,12 +174,12 @@ export function ZoomableLine(props: ComponentRenderProps<LineData>) {
   }, [emit])
 
   useEffect(() => {
-    chart.current?.resize({ width, height: height - TOOLBAR_HEIGHT })
-  }, [width, height])
+    chart.current?.resize({ width, height: Math.max(1, height - toolbarHeight) })
+  }, [width, height, toolbarHeight])
 
   useEffect(() => {
     if (holder.current) {
-      chart.current?.setOption(lineOption(props, getComputedStyle(holder.current)), { replaceMerge: ['series'] })
+      chart.current?.setOption(lineOption(props, getComputedStyle(holder.current)), { replaceMerge: ['series', 'dataZoom'] })
     }
   }, [props, themeRevision])
 
@@ -184,12 +188,12 @@ export function ZoomableLine(props: ComponentRenderProps<LineData>) {
     padding: '1px 5px', color: THEME.focus, background: 'transparent', border: 0, cursor: 'pointer', fontSize: 11,
   }
   return (
-    <div data-chart-range-zoom style={{ width, height }}>
-      <div style={{ height: TOOLBAR_HEIGHT, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
-        {filterLabels(filter).length > 0 && <button type="button" style={buttonStyle} onClick={clearFilter}>清除筛选</button>}
-        <button type="button" style={buttonStyle} onClick={resetRange}>重置时间范围</button>
-      </div>
-      <div ref={holder} role="img" aria-label="支持时间范围缩放的折线图" style={{ width, height: height - TOOLBAR_HEIGHT }} />
+    <div data-chart-engine="echarts" data-chart-range-zoom={showRange || undefined} style={{ width, height }}>
+      {toolbarHeight > 0 && <div style={{ height: toolbarHeight, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
+        {hasFilter && <button type="button" style={buttonStyle} onClick={clearFilter}>清除筛选</button>}
+        {showRange && <button type="button" style={buttonStyle} onClick={resetRange}>重置时间范围</button>}
+      </div>}
+      <div ref={holder} role="img" aria-label={showRange ? '支持时间范围缩放的折线图' : '折线图'} style={{ width, height: Math.max(1, height - toolbarHeight) }} />
     </div>
   )
 }

@@ -21,6 +21,7 @@ import { processRelationBatch } from '../components/process/relation'
 import { widgetEmployeeBatch } from '../components/widget/employee'
 import { widgetOrgBatch } from '../components/widget/org'
 import { dshContextBatch } from '../components/dshcontext'
+import { useEChartsRenderer } from '../components/charts/echarts/registryRenderers'
 
 const DEFINITIONS: ComponentDefinition<unknown>[] = [
   barChart, metricCard, timelineChart, employeeInfo,
@@ -104,4 +105,4 @@ class Registry {
   }
 }
 
-export const registry = new Registry(DEFINITIONS)
+export const registry = new Registry(DEFINITIONS.map(useEChartsRenderer))

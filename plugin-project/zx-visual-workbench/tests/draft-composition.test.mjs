@@ -74,12 +74,14 @@ test('relation drafts render a business chain even when the planner picks the wr
     assert.equal(block.componentId, id)
     assert.ok(block.draftExample.rows.some(row => Object.values(row).includes(label)), brief)
     const component = registry.get(id)
+    const diagram = component.prepare(block.draftExample, {})
+    assert.match(JSON.stringify(diagram), new RegExp(label, 'u'))
+    assert.ok(id === 'process.org-tree' ? diagram.forest.roots.length : diagram.links.length)
     const markup = renderToStaticMarkup(createElement(component.render, {
-      data: component.prepare(block.draftExample, {}), config: {}, style: {}, width: 650, height: 330,
-      emit: () => {}, filter: () => {}, clearFilter: () => {},
+      data: diagram, config: {}, style: {}, width: 650, height: 330,
+      emit: () => {}, filter: {}, clearFilter: () => {},
     }))
-    assert.match(markup, new RegExp(label, 'u'))
-    assert.match(markup, id === 'process.org-tree' ? /<path\b/ : /marker-end=/u)
+    assert.match(markup, /data-chart-engine="echarts"/u)
   }
   await assert.rejects(executeVisualWorkbench(artifacts, { kind: 'draft', charts: [{ componentId: 'process.flow-chart' }] },
     { ...owner, draftRequirements: '请用业务流程图展示合作伙伴审批路径' }, undefined, catalog), { code: 'invalid-draft-relation' })
@@ -333,9 +335,9 @@ test('travel drafts save real map marks and consistent examples without a separa
   t.after(async () => { await rm(directory, { recursive: true, force: true }) })
   const component = registry.get('chart.map')
   for (const [prompt, mark] of [
-    ['我要做一个出差统计', /data-map="city"/u],
-    ['做一个出差统计，按省份展示出差次数', /data-level="[1-9]"/u],
-    ['做一个出差统计，展示出差路线', /data-map="route"/u],
+    ['我要做一个出差统计', 'cities'],
+    ['做一个出差统计，按省份展示出差次数', 'provinces'],
+    ['做一个出差统计，展示出差路线', 'routes'],
   ]) {
     const owner = { sessionId: prompt, attachments: [], galleryDraft: true, draftRequirements: prompt, signal: t.signal }
     const { receipt } = await executeVisualWorkbench(artifacts, { kind: 'draft' }, owner, undefined, registry.all())
@@ -348,7 +350,8 @@ test('travel drafts save real map marks and consistent examples without a separa
       data, config, style: schemaMerge(component.styleSchema, map.style), width: 768, height: 380,
       emit() {}, clearFilter() {}, filter: {}, lang: 'zh',
     }))
-    assert.match(markup, mark, prompt)
+    assert.ok(mark === 'provinces' ? data.provinces.some(province => province.hasValue) : data[mark].length > 0, prompt)
+    assert.match(markup, /data-chart-engine="echarts"/u, prompt)
     const table = doc.pages[0].blocks.find(block => block.componentId === 'ui.table')
     const sum = (items, field) => items.reduce((total, row) => total + row[field], 0)
     assert.equal(sum(rows, mapping.value), sum(table.draftExample.rows, mapping.value), prompt)

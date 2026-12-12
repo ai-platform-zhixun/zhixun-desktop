@@ -8,7 +8,7 @@ const modules = resolve(plugin, '../../node_modules/.pnpm')
 const require = createRequire(import.meta.url)
 const executablePath = process.env.ZX_EDITOR_CHROMIUM
 
-test('the registered line chart supports an offline, opt-in range and preserves point events and legacy rendering', {
+test('the ECharts line keeps point events and preserves an optional offline zoom range', {
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
   timeout: 20000,
 }, async () => {
@@ -85,10 +85,10 @@ test('the registered line chart supports an offline, opt-in range and preserves 
     })
     await page.goto('http://127.0.0.1/zoomable-line')
     await page.addScriptTag({ content: script })
-    await page.locator('svg[role="img"]').waitFor()
-    const renderer = page.getByRole('combobox', { name: '渲染方式' })
-    assert.equal(await renderer.inputValue(), 'false')
-    await renderer.selectOption({ label: 'ECharts' })
+    await page.getByRole('img', { name: '折线图', exact: true }).locator('canvas').waitFor()
+    const zoom = page.getByRole('checkbox', { name: '启用时间范围缩放' })
+    assert.equal(await zoom.isChecked(), false)
+    await zoom.check()
     const graph = page.getByRole('img', { name: '支持时间范围缩放的折线图' })
     await graph.locator('canvas').waitFor()
     assert.equal(await page.evaluate(() => window.chartStatus.zoom().start), 0)
@@ -118,8 +118,8 @@ test('the registered line chart supports an offline, opt-in range and preserves 
       { type: 'selection', payload: { category: '2025-01-01' } },
     ])
 
-    await renderer.selectOption({ label: '原生 SVG' })
-    await page.locator('svg[role="img"]').waitFor()
+    await zoom.uncheck()
+    await page.getByRole('img', { name: '折线图', exact: true }).locator('canvas').waitFor()
     assert.equal(await graph.count(), 0)
     assert.deepEqual(unexpected, [])
   } finally {
