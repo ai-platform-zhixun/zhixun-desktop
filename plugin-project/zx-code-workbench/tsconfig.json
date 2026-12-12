@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "paths": {
+      "@deepseek-ai/dsh-session": ["../../packages/core/session/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-workspace/types": ["../../packages/workspace/workspace/lib/types/types.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}
