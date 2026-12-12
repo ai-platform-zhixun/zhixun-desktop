@@ -97,6 +97,16 @@ export function galleryLibraryResults(category: GalleryChartGroupId | undefined,
   return { bindable, builtIn }
 }
 
+function countLibraryCards(category?: GalleryChartGroupId): number {
+  const { bindable, builtIn } = galleryLibraryResults(category, undefined, '')
+  return bindable.length + builtIn.length
+}
+
+export const galleryLibraryCounts = {
+  all: countLibraryCards(),
+  byType: new Map(galleryChartGroups.map(({ id }) => [id, countLibraryCards(id)])),
+}
+
 function matchesText(query: string, id: string, label: LocalText): boolean {
   return [id, label.zh, label.en].some(value => value.normalize('NFKC').toLowerCase().includes(query))
 }

@@ -1,5 +1,6 @@
 import type { LocalText } from './schema.ts'
 import { ADVANCED_ECHARTS_CHARTS } from './advancedEchartsCharts.ts'
+import { getComponentUsage, type ComponentUsage } from './componentUsage.ts'
 
 export const COMPONENT_GRID = { columns: 12, rows: 24, columnStep: 90, rowStep: 35, gap: 8 } as const
 
@@ -28,6 +29,7 @@ export interface DraftComponentGuidance {
   limits: LocalText
   alternatives: readonly string[]
   geometry: DraftGeometry
+  usage?: ComponentUsage
 }
 
 type Copy = readonly [zh: string, en: string]
@@ -135,7 +137,8 @@ const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
     ['各岗位积压量从高到低', 'Open requests ranked by role'], ['数值轴从零开始；长分类名宜横排。', 'Use a zero baseline and put long labels on horizontal bars.']),
   'chart.line': guide(['trend'], focus, axis, ['chart.bar', 'chart.combo'],
     ['数值随时间怎样变化？', 'How does a value change over time?'], ['按可排序的日期或周期提供同口径数值。', 'Use consistently defined values and ordered dates or periods.'],
-    ['按月观察岗位处理量', 'Track requests resolved by month'], ['时间缺失应保留缺口；不同单位需清晰标轴。', 'Keep gaps visible and explicitly label differing units.']),
+    ['按月观察岗位处理量', 'Track requests resolved by month'],
+    ['缺测值应先处理；不同单位可分图或用标明单位的双轴图。', 'Handle missing measurements before binding. Use separate charts or label the units on a dual-axis chart.']),
   'chart.scatter': guide(['correlation', 'distribution'], focus, geometry(6, 8, 7, 9, 1, 1), ['chart.heatmap', 'chart.boxplot'],
     ['两项数值是否一起变化？', 'Do two measures vary together?'], ['每个观察对象有一对可比数值。', 'Use paired numeric values for each observation.'],
     ['对照等待时长和处理时长', 'Compare waiting and handling times'], ['重合点多时用透明度或改用热力图；相关不说明因果。', 'Use transparency or a heatmap for overplotting. Correlation alone cannot establish cause.']),
@@ -265,7 +268,8 @@ const comboVariants: Readonly<Record<string, readonly [example: Copy, limits: Co
 export function getDraftComponentGuidance(componentId: string, props: Props = {}): DraftComponentGuidance {
   const metadata = Object.hasOwn(defaults, componentId) ? defaults[componentId]
     : Object.hasOwn(supplemental, componentId) ? supplemental[componentId] : byId.get(componentId) ?? advancedGuidance(componentId) ?? notes
-  const base = { ...metadata, geometry: mediaGeometry(componentId, props, componentSizes.get(componentId) ?? metadata.geometry),
+  const usage = getComponentUsage(componentId, props)
+  const base = { ...metadata, ...(usage && { usage }), geometry: mediaGeometry(componentId, props, componentSizes.get(componentId) ?? metadata.geometry),
     alternatives: metadata.alternatives.filter(id => id !== componentId) }
   if (componentId === 'chart.bar') {
     const horizontal = props.orientation === 'horizontal'
@@ -322,7 +326,7 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
   }
   if (componentId === 'chart.pie' && typeof props.mode === 'string' && Object.hasOwn(pieVariants, props.mode)) {
     const candidate = pieVariants[props.mode]
-    return { ...candidate, alternatives: candidate.alternatives.filter(id => id !== componentId) }
+    return { ...candidate, ...(usage && { usage }), alternatives: candidate.alternatives.filter(id => id !== componentId) }
   }
   if (componentId === 'chart.heatmap' && props.mode !== 'matrix') {
     return variant(base, ['沿日历显示每日会议或事项密度', 'Show daily meeting or case density on a calendar'],

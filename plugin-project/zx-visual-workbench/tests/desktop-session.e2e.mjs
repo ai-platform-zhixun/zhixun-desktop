@@ -792,6 +792,15 @@ async function verifyInstalledOfficialExamples(page, capture) {
     }
   }
   assert.equal(covered.size, 329)
+  await page.locator('[data-chart-group="line"]').click()
+  await page.locator('[data-official-example="line-step"]').getByRole('button', { name: '查看详情' }).click()
+  const documentedSample = page.getByRole('dialog', { name: '阶梯折线图', exact: true })
+  await documentedSample.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  await documentedSample.getByText(/样例对照了三种阶梯转折位置/u).waitFor()
+  await documentedSample.getByRole('button', { name: '查看「阶梯折线图」', exact: true }).click()
+  const target = page.getByRole('dialog', { name: '折线图', exact: true })
+  await target.getByText('数据绑定', { exact: true }).waitFor()
+  await target.getByRole('button', { name: '关闭详情', exact: true }).click()
   await page.locator('[data-chart-group="graph"]').click()
   await page.locator('[data-chart-facet="graph"]').click()
   assert.ok(await page.locator('[data-component-id="chart.graph"]').count())

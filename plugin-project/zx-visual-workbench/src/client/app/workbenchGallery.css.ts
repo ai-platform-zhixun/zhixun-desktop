@@ -411,6 +411,8 @@ export const GALLERY_CSS = `
 .vw-gallery-component-usage > div { display: grid; grid-template-columns: minmax(4em, max-content) minmax(0, 1fr); gap: 10px; }
 .vw-gallery-component-usage dt { color: var(--wg-muted); font-weight: 600; }
 .vw-gallery-component-usage dd { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.vw-gallery-binding-summary { display: grid; gap: 3px; }
+.vw-gallery-binding-summary strong { margin-inline-end: 4px; }
 .vw-gallery-variant-row { display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); align-items: baseline; gap: 4px 10px; }
 .vw-gallery-variant-label { font-size: 12px; font-weight: 600; color: var(--wg-muted); }
 .vw-gallery-variant-options { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }

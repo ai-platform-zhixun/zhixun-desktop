@@ -13,8 +13,10 @@ import { makeT, type Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
+import { findGallerySampleUsage } from './gallerySampleUsage'
+import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { GalleryOfficialExamples } from './GalleryOfficialExamples'
-import { availableGalleryFacets, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryResults,
+import { availableGalleryFacets, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryCounts, galleryLibraryResults,
   type GalleryChartGroupId, type LibraryFacet, type LibraryKind } from './galleryChartLibrary'
 import { OfficialExampleFrame } from '../officialExamples/OfficialExampleFrame'
 import { officialExampleComponent } from '../officialExamples/component'
@@ -241,6 +243,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const [chatOpen, setChatOpen] = useState(false)
   const mounted = useRef(false)
   const [details, setDetails] = useState<Details>()
+  const sampleUsage = details?.kind === 'official-example' ? findGallerySampleUsage(details.example.id) : undefined
   const [scope, setScope] = useState<Scope>({ kind: 'welcome' })
   const [expandedMenu, setExpandedMenu] = useState<GalleryMenu>()
   const [layout, setLayout] = useState<Layout>('masonry')
@@ -329,11 +332,16 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const sampleEntries = activeLibraryKind !== 'bindable' ? result?.builtIn ?? [] : []
   const componentFacets = inComponents ? availableGalleryFacets(componentCategory) : []
   const selectedComponentGroup = galleryChartGroups.find(group => group.id === componentCategory)
-  const renderChartType = (group: typeof galleryChartGroups[number]) => (
-    <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
+  const describeLibraryCount = (count: number) => lang === 'zh' ? `${count} 项` : `${count} items`
+  const renderChartType = (group: typeof galleryChartGroups[number]) => {
+    const count = galleryLibraryCounts.byType.get(group.id)!
+    return <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
+      aria-description={describeLibraryCount(count)}
       aria-pressed={componentCategory === group.id} data-chart-group={group.id}
-      onClick={() => showComponents(group.id)}>{group.name[lang]}</button>
-  )
+      onClick={() => showComponents(group.id)}>
+      {group.name[lang]}<span aria-hidden="true">{count}</span>
+    </button>
+  }
   const showLibraryHeadings = componentEntries.length > 0 && sampleEntries.length > 0
   const normalize = (value: string) => value.trim().toLocaleLowerCase(lang)
   const filtered = (layout === 'masonry' ? masonryExamples : galleryExamples).filter(item => (
@@ -646,8 +654,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </GallerySection>
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button"
+              aria-description={describeLibraryCount(galleryLibraryCounts.all)}
               aria-pressed={inComponents && componentCategory === undefined} onClick={() => showComponents()}>
-              {copy.allComponents}
+              {copy.allComponents}<span aria-hidden="true">{galleryLibraryCounts.all}</span>
             </button>
             {galleryChartGroups.slice(0, frequentlyUsedChartTypes).map(renderChartType)}
             <button className="vw-gallery-side-button vw-gallery-category vw-gallery-section-toggle" type="button"
@@ -887,6 +896,17 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         <div className="vw-gallery-component-preview">
           <OfficialExampleFrame example={details.example} theme={theme} lang={lang} />
         </div>
+        {sampleUsage && <dl className="vw-gallery-component-usage">
+          <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt>
+            <dd>{getDraftComponentGuidance(sampleUsage.component.id, sampleUsage.component.values).conditions[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '样例特点' : 'Example details'}</dt><dd>{sampleUsage.difference[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '用自己的数据' : 'Use your data'}</dt><dd>
+            <button type="button" className="vw-gallery-button"
+              onClick={() => setDetails({ kind: 'component', entry: sampleUsage.component })}>
+              {lang === 'zh' ? `查看「${sampleUsage.component.name.zh}」` : `View ${sampleUsage.component.name.en}`}
+            </button>
+          </dd></div>
+        </dl>}
         <div className="vw-gallery-template-action">
           <button type="button" className="vw-gallery-button vw-gallery-primary-action"
             onClick={() => openOfficialExampleCanvas(details.example)}>{copy.addToCanvas}</button>
