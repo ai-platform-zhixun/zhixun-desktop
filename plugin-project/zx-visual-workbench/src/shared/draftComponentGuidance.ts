@@ -246,6 +246,9 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
     const horizontal = props.orientation === 'horizontal'
     const size = horizontal ? geometry(6, 8, 7, 9, 2) : axis
     switch (props.mode) {
+      case 'ranking': return variant(base, ['逐月播放各团队排名变化', 'Play monthly shifts in team rankings'],
+        ['绑定分类、数值和期次字段，按期次比较同一指标。', 'Bind a category, a measure and a period, then compare the same measure over time.'],
+        { purposes: ['comparison', 'trend'], geometry: broad })
       case 'grouped': return variant(base, ['同一组内比较实际和目标', 'Compare actual and target within each group'],
         ['系列使用同单位，少量分组并保留图例。', 'Use the same unit, limit series count, and leave room for a legend.'],
         { geometry: { ...size, minColumns: 6, minRows: 8, legendRows: 1 } })
@@ -266,6 +269,8 @@ export function getDraftComponentGuidance(componentId: string, props: Props = {}
     }
   }
   if (componentId === 'chart.line') {
+    if (props.intervalBand === true) return variant(base, ['每周预测及其上下限', 'Weekly forecast with upper and lower bounds'],
+      ['每个期次绑定同单位的数值、下限和上限。', 'Bind a value, lower bound and upper bound in the same unit for each period.'])
     const changes = props.mode === 'multi' ? { geometry: geometry(6, 8, 8, 9, 1, 1) } : {}
     if (props.lineShape === 'area' || props.lineShape === 'gradient' || props.area === true) {
       return variant(base, props.lineShape === 'gradient' || props.areaFill === 'gradient'
@@ -366,6 +371,11 @@ function advancedGuidance(id: string): DraftComponentGuidance | undefined {
 }
 
 const supplemental: Readonly<Record<string, DraftComponentGuidance>> = {
+  'chart.scatter-matrix': guide(['correlation', 'distribution'], focus, broad, ['chart.scatter', 'chart.parallel'],
+    ['多项指标任意两项之间有什么关系？', 'How do pairs of measures relate to each other?'],
+    ['绑定两至四个不同的数值列，可附对象标签。', 'Bind two to four distinct numeric columns and an optional item label.'],
+    ['对照各团队成本、工时和产量之间的关系', 'Compare cost, effort and output across teams'],
+    ['每格使用同一维度的统一量程，密集数据先筛选。', 'Each dimension uses a consistent scale. Filter dense records first.']),
   'chart.waterfall': guide(['comparison'], compare, broad, ['chart.bar', 'ui.table'],
     ['哪些增减项解释了起点到终点的差额？', 'Which contributions explain the net change?'],
     ['按步骤使用同单位的正负增减值与小计。', 'Use ordered signed changes and subtotals in the same unit.'],

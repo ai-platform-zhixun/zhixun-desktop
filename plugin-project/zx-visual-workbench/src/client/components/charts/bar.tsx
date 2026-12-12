@@ -18,9 +18,42 @@ interface BarData {
   categories: string[]
   series: BarSeries[]
   total: number
+  ranking?: { period: string; values: (number | null)[] }[]
+}
+
+function prepareRanking(bound: BoundData): BarData {
+  const { category, value, time } = bound.mapping
+  const categories = new Set<string>()
+  const periods = new Map<string, Map<string, number>>()
+  if (category && value && time) for (const row of bound.rows) {
+    const name = String(row[category] ?? '').trim()
+    const period = String(row[time] ?? '').trim()
+    const raw = row[value]
+    const number = raw == null || String(raw).trim() === '' ? NaN : Number(raw)
+    if (!name || !period || !Number.isFinite(number)) continue
+    const values = periods.get(period) ?? new Map<string, number>()
+    values.set(name, (values.get(name) ?? 0) + number)
+    periods.set(period, values)
+    categories.add(name)
+  }
+  const names = [...categories]
+  const order = new Intl.Collator(undefined, { numeric: true })
+  const ranking = [...periods.entries()].sort(([left], [right]) => order.compare(left, right))
+    .map(([period, values]) => ({ period, values: names.map(name => values.get(name) ?? null) }))
+  return { categories: names, series: [], total: 0, ranking }
+}
+
+export function barRankingSample() {
+  const teams = ['华东', '华南', '华北', '西部']
+  const periods = [[82, 70, 51, 40], [85, 91, 57, 49], [91, 83, 96, 58], [103, 92, 78, 125]]
+  return {
+    rows: periods.flatMap((values, index) => teams.map((team, i) => ({ 团队: team, 月份: `${index + 1}月`, 完成量: values[i] }))),
+    mapping: { category: '团队', time: '月份', value: '完成量' },
+  }
 }
 
 function prepareBar(bound: BoundData, config: Record<string, unknown>): BarData {
+  if (config['mode'] === 'ranking') return prepareRanking(bound)
   const categoryField = bound.mapping.category
   const seriesFields = [bound.mapping.value, bound.mapping.series].filter((f): f is string => typeof f === 'string')
   const useSeriesField = typeof bound.mapping.series === 'string' && typeof bound.mapping.value === 'string'
@@ -423,6 +456,7 @@ export const barChart = defineComponent<BarData>({
     { key: 'category', label: { zh: '分类字段', en: 'Category field' }, role: 'category', required: true },
     { key: 'value', label: { zh: '数值字段', en: 'Value field' }, role: 'value', required: true, multiple: true },
     { key: 'series', label: { zh: '系列字段', en: 'Series field' }, role: 'series', required: false },
+    { key: 'time', label: { zh: '排名期次', en: 'Ranking period' }, role: 'time', required: false },
   ],
   propsSchema: {
     type: 'object',
@@ -446,6 +480,7 @@ export const barChart = defineComponent<BarData>({
           { value: 'grouped', label: { zh: '分组', en: 'Grouped' } },
           { value: 'stacked', label: { zh: '堆叠', en: 'Stacked' } },
           { value: 'percent-stacked', label: { zh: '100% 堆叠', en: '100% stacked' } },
+          { value: 'ranking', label: { zh: '动态排名', en: 'Dynamic ranking' } },
         ],
       },
       colorMode: {

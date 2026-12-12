@@ -120,6 +120,9 @@ export function useEChartsRenderer(definition: Definition): Definition {
     }, stacked: {
       type: 'boolean' as const, title: { zh: '堆叠系列', en: 'Stack series' }, default: false,
       labels: { true: { zh: '堆叠', en: 'Stacked' }, false: { zh: '平铺', en: 'Separate' } },
+    }, intervalBand: {
+      type: 'boolean' as const, title: { zh: '显示区间带', en: 'Show interval band' }, default: false,
+      labels: { true: { zh: '显示', en: 'Show' }, false: { zh: '隐藏', en: 'Hide' } },
     }, step: {
       type: 'enum' as const, title: { zh: '阶梯连接', en: 'Step alignment' }, default: 'off',
       options: [

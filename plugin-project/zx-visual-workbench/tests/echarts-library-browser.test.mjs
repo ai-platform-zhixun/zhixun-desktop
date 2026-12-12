@@ -20,10 +20,12 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       import { getInstanceByDom } from 'echarts/core'
       import { createRoot } from 'react-dom/client'
       import { registry } from './src/client/registry'
+      import { componentSample } from './src/client/app/ComponentSample'
       import { galleryComponentCategories, galleryVariantPreview } from './src/client/app/galleryComponentCatalog'
       import { bindRows } from './src/shared/transforms'
       import { schemaDefault } from './src/shared/schema'
       const root = createRoot(document.querySelector('#app'))
+      window.chartEvents = []
       window.samples = registry.all().filter(definition => definition.kind === 'chart' || definition.kind === 'process').map(definition => definition.id)
       window.categories = galleryComponentCategories.map(group => ({
         id: group.id, entries: group.components.map(entry => ({
@@ -39,12 +41,20 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
         const Chart = definition.render
         root.render(<div className="zx-compact" data-sample={id} key={id}>
           <Chart data={data} config={config} style={schemaDefault(definition.styleSchema)} width={width} height={height}
-            emit={() => {}} filter={{}} clearFilter={() => {}} />
+            emit={(type, payload) => window.chartEvents.push({ type, payload })} filter={{}} clearFilter={() => {}} />
         </div>)
+      }
+      window.showPreset = (id, config) => {
+        const options = componentSample(registry.get(id), { previewConfig: config })
+        window.showSample(id, options.config, options.sample)
+      }
+      window.activeChart = () => {
+        const node = document.querySelector('[data-sample] [_echarts_instance_]')
+        return node && getInstanceByDom(node)
       }
       window.chartStatus = () => {
         const node = document.querySelector('[data-sample] [_echarts_instance_]')
-        const chart = node && getInstanceByDom(node)
+        const chart = window.activeChart()
         if (!chart?.getModel()) return null
         const series = chart.getOption()?.series ?? []
         const gl = node.dataset.chartRenderer === 'webgl'
@@ -68,7 +78,7 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
     await page.setContent('<!doctype html><meta charset="utf-8"><div id="app"></div>')
     await page.addScriptTag({ content: script })
     const ids = await page.evaluate(() => window.samples)
-    assert.equal(ids.length, 57)
+    assert.equal(ids.length, 58)
     const categories = await page.evaluate(() => window.categories)
     assert.deepEqual(categories.map(group => group.id), [
       'line', 'bar', 'pie', 'scatter', 'map', 'candlestick', 'radar', 'boxplot', 'heatmap', 'graph', 'lines',
@@ -76,7 +86,8 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       'calendar', 'matrix', 'chord', 'custom', 'dataset', 'dataZoom', 'graphic', 'rich', 'globe', 'bar3D',
       'scatter3D', 'surface', 'map3D', 'lines3D', 'line3D', 'scatterGL', 'linesGL', 'flowGL', 'graphGL',
     ])
-    assert.ok(categories.every(group => group.entries.length && group.entries.every(entry => entry.kind === 'chart')))
+    assert.ok(categories.every(group => group.entries.length && group.entries.every(entry => entry.kind === 'chart'
+      || (group.id === 'custom' && entry.id === 'process.gantt'))))
     const lines = categories.find(group => group.id === 'line').entries
     assert.ok(lines.find(entry => entry.variant === 'step').config.step)
     assert.ok(lines.find(entry => entry.variant === 'stacked-area').config.stacked)
@@ -89,6 +100,33 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
         throw new Error(`${id}: ${JSON.stringify(await page.evaluate(() => window.chartStatus()))} ${errors.join(' · ')}`, { cause: error })
       })
     }
+    await page.evaluate(() => window.showPreset('chart.line', { intervalBand: true }))
+    await page.waitForFunction(() => window.activeChart()?.getOption()?.series.some(series => series.id === 'interval-high-0'))
+    const interval = await page.evaluate(() => {
+      const series = window.activeChart().getOption().series
+      return [series.find(item => item.id === 'interval-low-0').data[0], series.find(item => item.id === 'interval-high-0').data[0]]
+    })
+    assert.deepEqual(interval, [48, 16])
+    await page.evaluate(() => window.showPreset('chart.bar', { mode: 'ranking', orientation: 'horizontal' }))
+    await page.waitForFunction(() => window.activeChart()?.getOption()?.timeline?.[0]?.data.length === 4)
+    const ranking = await page.evaluate(() => {
+      const chart = window.activeChart()
+      const before = chart.getOption().series[0].data.map(item => item.value)
+      chart.dispatchAction({ type: 'timelineChange', currentIndex: 3 })
+      return { before, after: chart.getOption().series[0].data.map(item => item.value) }
+    })
+    assert.deepEqual(ranking, { before: [82, 70, 51, 40], after: [103, 92, 78, 125] })
+    await page.evaluate(() => window.showPreset('chart.scatter', { brush: true }))
+    await page.waitForFunction(() => window.activeChart()?.getOption()?.brush?.length)
+    await page.evaluate(() => window.activeChart().dispatchAction({
+      type: 'brush', areas: [{ brushType: 'rect', coordRange: [[37, 43], [80, 95]], xAxisIndex: 0, yAxisIndex: 0 }],
+    }))
+    await page.waitForFunction(() => window.chartEvents.some(event => event.type === 'filter' && event.payload.selected))
+    const brushed = await page.evaluate(() => window.chartEvents.findLast(event => event.type === 'filter'))
+    assert.deepEqual([...brushed.payload.categories].sort(), ['平台组', '算法组'].sort())
+    await page.locator('[data-chart-brush-clear]').click()
+    const cleared = await page.evaluate(() => window.chartEvents.findLast(event => event.type === 'filter'))
+    assert.equal(cleared.payload.selected, false)
     // Real drafts omit optional columns and use wider panels than the library samples.
     const render = async (id, sample, props = {}, width = 1054, height = 301) => {
       await page.evaluate(args => window.showSample(...args), [id, props, sample, width, height])

@@ -21,6 +21,7 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
 }): ReactElement {
   const [ref, size] = useElementSize()
   const [visible, setVisible] = useState(!thumbnail || typeof IntersectionObserver === 'undefined')
+  const useDetailWidth = !thumbnail && detailMinWidth.has(definition.id) && previewConfig?.['brush'] !== true
   useEffect(() => {
     const node = ref.current
     if (!thumbnail || !node || typeof IntersectionObserver === 'undefined') return
@@ -32,7 +33,7 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
     <div className={thumbnail ? 'vw-gallery-component-thumbnail' : 'vw-gallery-component-preview'}
       {...(thumbnail ? { inert: '', 'aria-hidden': true } : {})}>
       <div ref={ref} className={`vw-gallery-component-render ${compactClass(theme)}`}
-        style={!thumbnail && detailMinWidth.has(definition.id) ? { minWidth: 320 } : undefined}>
+        style={useDetailWidth ? { minWidth: 320 } : undefined}>
         {visible && size.width > 0 && size.height > 0 && (
           <ComponentSample definition={definition} width={size.width} height={size.height}
             thumbnail={thumbnail && (definition.kind === 'chart' || definition.kind === 'process')}
