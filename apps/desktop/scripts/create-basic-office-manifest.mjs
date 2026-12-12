@@ -10,7 +10,7 @@ const pluginVersions = new Map([
   ['dsh-market-pro', '0.1.1'],
 ])
 const skillVersions = {
-  office: '0.1.3',
+  office: '0.1.4',
   'office-docx': '0.1.1',
   'office-pptx': '0.1.0',
   'office-xlsx': '0.1.0',

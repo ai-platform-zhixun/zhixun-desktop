@@ -12,7 +12,7 @@ Choose the output based on the requested task, language, audience, template, and
 
 Call `load_workspace_dependencies` for absolute paths. Read the returned `officeGuide` path as UTF-8. The paths identify files in the installed application. On Windows, invoke the executable directly within the workspace shell.
 
-- **DOCX, XLSX, PPTX, TXT, Markdown, CSV and TSV.** Call the returned `python` executable directly with `-X utf8`, the returned `officePythonReader` path, the input file path, and `1 16 utf-8-sig`. The final three arguments are the starting segment, limit, and encoding. For GB18030 input, use `gb18030` as the encoding.
+- **DOCX, XLSX, PPTX, TXT, Markdown, CSV and TSV.** Call the returned `python` executable directly with `-X utf8`, the returned `officePythonReader` path, and the input file path. It reads the first 16 segments in UTF-8 by default. Append a starting segment, segment limit, and encoding to override these values, for example `1 16 gb18030`.
 - **PDF.** Call the returned `node` executable with the returned `officeReader` path and `--start 1 --limit 5 -- <workspace-PDF>`. The start is a page number and the limit is at most ten pages.
 
 Follow `nextStart` to read more. A truncated segment needs further inspection. A workbook formula is an expression. Use the workbook calculation tool before reporting results. For direct Python authoring on Windows, use `-X utf8` and preserve UTF-8 output.

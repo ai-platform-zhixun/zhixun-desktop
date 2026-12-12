@@ -116,9 +116,13 @@ def segments(path, encoding):
 
 
 def main():
-    if len(sys.argv) != 5:
-        raise ValueError("Expected file, start, limit and text encoding")
-    path, start, limit, encoding = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    arguments = sys.argv[1:]
+    if not 1 <= len(arguments) <= 4:
+        raise ValueError("Usage: read-office.py FILE [START [LIMIT [ENCODING]]]")
+    filename, *options = arguments
+    defaults = ("1", "16", "utf-8-sig")
+    start_value, limit_value, encoding = (*options, *defaults[len(options):])
+    path, start, limit = Path(filename), int(start_value), int(limit_value)
     if not (1 <= start <= 10001 and 1 <= limit <= 100 and encoding in ("utf-8-sig", "gb18030")):
         raise ValueError("Invalid excerpt bounds or encoding")
     if not path.is_file() or path.stat().st_size > MAX_BYTES:
