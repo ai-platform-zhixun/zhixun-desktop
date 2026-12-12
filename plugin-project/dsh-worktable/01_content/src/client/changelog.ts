@@ -1,6 +1,12 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.6.0'
-export const CHANGELOG_V030 = `更新公告 · v0.6.0
+export const CHANGELOG_VERSION = 'v0.1.1'
+export const CHANGELOG_V030 = `更新公告 · v0.1.1
+
+从左下方工作台抽屉进入已启用的代码知识工作台。代码与数图工作台各自按插件启用状态显示，个人工作台继续保留。
+
+此前版本说明（v0.1.0）
+
+个人工作台随工作台抽屉交付，内置插件从本版开始按智询版本编号。
 
 ✨ 控制室首次引导、状态小灯重做与 DSH 0.2.2 兼容
 
