@@ -4,16 +4,15 @@ import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { COMPACT_CSS, compactClass } from '../runtime/compactStyle'
 import { useElementSize } from '../runtime/useElementSize'
-import { ComponentSample } from './ComponentSample'
+import { ComponentSample, type SamplePreviewOptions } from './ComponentSample'
 import { GalleryCardContent } from './GalleryCardContent'
-import { ProcessThumbnail } from './ProcessThumbnail'
 import { galleryVariantPreview, type GalleryComponentEntry, type GalleryComponentGroup } from './galleryComponentCatalog'
 
 type Theme = 'light' | 'dark'
 
 const detailMinWidth = new Set(['chart.sunburst', 'chart.graph', 'chart.scatter', 'process.gantt', 'process.dependency-graph'])
 
-export function GalleryComponentPreview({ definition, theme, thumbnail = false, previewConfig, includeSampleGroup }: {
+export function GalleryComponentPreview({ definition, theme, thumbnail = false, previewConfig, includeSampleGroup, sample, interaction }: SamplePreviewOptions & {
   definition: ComponentDefinition<unknown>
   theme: Theme
   thumbnail?: boolean
@@ -35,10 +34,9 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
       <div ref={ref} className={`vw-gallery-component-render ${compactClass(theme)}`}
         style={!thumbnail && detailMinWidth.has(definition.id) ? { minWidth: 320 } : undefined}>
         {visible && size.width > 0 && size.height > 0 && (
-          thumbnail && definition.kind === 'process'
-            ? <ProcessThumbnail id={definition.id} />
-            : <ComponentSample definition={definition} width={size.width} height={size.height}
-              thumbnail={thumbnail && definition.kind === 'chart'} previewConfig={previewConfig} includeSampleGroup={includeSampleGroup} />
+          <ComponentSample definition={definition} width={size.width} height={size.height}
+            thumbnail={thumbnail && (definition.kind === 'chart' || definition.kind === 'process')}
+            previewConfig={previewConfig} includeSampleGroup={includeSampleGroup} sample={sample} interaction={interaction} />
         )}
       </div>
     </div>

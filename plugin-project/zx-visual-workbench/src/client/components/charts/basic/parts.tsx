@@ -144,7 +144,7 @@ export function legendSpan(twoLine: boolean): number {
 }
 
 /** Vertical legend list beside a pie: dot, name, right-aligned share and quantity. */
-export function LegendColumn(props: LegendProps & { height: number }): ReactElement {
+export function LegendColumn(props: LegendProps & { height: number; rowHitArea?: boolean }): ReactElement {
   const pitch = legendPitch(props.twoLine, props.entries.length, props.height)
   return (
     <g>
@@ -163,6 +163,7 @@ export function LegendColumn(props: LegendProps & { height: number }): ReactElem
             onClick={props.onSelect === undefined ? undefined : () => props.onSelect?.(entry.key)}
           >
             <title>{`${entry.label} · ${entry.value} · ${entry.pct}`}</title>
+            {props.rowHitArea && <rect x={props.x} y={rowY} width={props.width} height={pitch} fill="transparent" />}
             <rect className="zx-dot" x={props.x} y={rowY} width={8} height={8} rx={2} fill={entry.color} />
             <text className="zx-name" x={props.x + 13} y={rowY + 7} fontSize={10} fontWeight={600} fill={THEME.text}>
               {truncateToWidth(entry.label, nameW, 10)}

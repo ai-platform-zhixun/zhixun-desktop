@@ -59,6 +59,14 @@ function NodeInput(props: {
     case 'number':
       return <input className="vw-input" type="number" value={typeof value === 'number' ? value : ''} min={node.min} max={node.max} step={node.step} onChange={event => props.onChange(event.target.value === '' ? undefined : Number(event.target.value))} />
     case 'boolean':
+      if (node.labels !== undefined) {
+        return (
+          <select className="vw-select" value={String(value === true)} onChange={event => props.onChange(event.target.value === 'true')}>
+            <option value="false">{text(node.labels.false, lang)}</option>
+            <option value="true">{text(node.labels.true, lang)}</option>
+          </select>
+        )
+      }
       return (
         <input
           type="checkbox"

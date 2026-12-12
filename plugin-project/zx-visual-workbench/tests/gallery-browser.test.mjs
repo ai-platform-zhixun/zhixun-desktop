@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { galleryState, startGalleryCreation, verifyGallery } from './gallery-acceptance.mjs'
+import { draftCases, draftEvidence } from './draft-acceptance.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const modules = resolve(plugin, '../../node_modules/.pnpm')
@@ -29,16 +30,19 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         applyTheme(media)
         const nativeDrafts = new Map()
         const nativeSession = createContext(undefined)
+        window.quickSubmissions = []
         let WorkbenchTool
         function draftFor(sessionId) {
           let state = nativeDrafts.get(sessionId)
           if (state) return state
           let snapshot = ''
+          let draftRev = 0
           const listeners = new Set()
           state = {
             get: () => snapshot,
+            getInput: () => ({ draft: snapshot, draftRev }),
             subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
-            change: next => { snapshot = next; for (const listener of listeners) listener() },
+            change: next => { snapshot = next; draftRev++; for (const listener of listeners) listener() },
           }
           nativeDrafts.set(sessionId, state)
           return state
@@ -60,11 +64,14 @@ test('the default workbench gallery manages native chats, drafts and responsive 
           useLayoutEffect(() => {
             if (editor.current && editor.current.textContent !== snapshot) editor.current.textContent = snapshot
           }, [snapshot])
+          const send = () => { window.quickSubmissions.push(draft.get()); draft.change('') }
           return <section data-conversation-session={sessionId}>
             {results.map(block => <WorkbenchTool key={block.seq} phase="result" block={block} ownerSessionId={sessionId} />)}
             <div ref={editor} data-composer-input role="textbox" contentEditable aria-label="消息内容"
               style={{ minHeight: '35px', border: '1px solid currentColor', whiteSpace: 'pre-wrap' }}
-              onInput={event => draft.change(event.currentTarget.textContent ?? '')} />
+              onInput={event => draft.change(event.currentTarget.textContent ?? '')}
+              onKeyDown={event => { if (event.key === 'Enter') send() }} />
+            <button type="button" onClick={send}>发送</button>
           </section>
         }
         let nativeState = { sessions: [] }
@@ -103,15 +110,24 @@ test('the default workbench gallery manages native chats, drafts and responsive 
             },
           },
           sessions: {
-            binding: sessionId => ({ sessionId }),
+            binding: sessionId => ({ sessionId, ctx: { sessionId }, session: { sessionId } }),
             retain: sessionId => ({ sessionId, ready: Promise.resolve(), release() {} }),
           },
           layout: { selectPanel() {} }, effect: setup => setup(),
           get: key => key === 'uiWorkspace' ? navigation : key === 'conversation' ? {
-            input: { requestDraftInitialization(binding, { prompt, whenDraftExists }) {
+            async sendSession(session, text, attachments, mode) {
+              if (!session.sessionId || attachments.length || mode !== 'queue') throw new Error('Wrong native shortcut route')
+              window.quickSubmissions.push(text)
+              return { kind: 'success' }
+            },
+            input: { for(scope) { return { state: { getSnapshot: () => draftFor(scope.sessionId).getInput() }, submit() {
+              const draft = draftFor(scope.sessionId)
+              window.quickSubmissions.push(draft.get())
+              draft.change('')
+            } } }, requestDraftInitialization(binding, { prompt, whenDraftExists }) {
               const draft = draftFor(binding.sessionId)
-              if (whenDraftExists !== 'append') throw new Error('Existing conversation text must be preserved')
-              draft.change([draft.get(), prompt].filter(Boolean).join(String.fromCharCode(10, 10)))
+              if (whenDraftExists === 'keep' && draft.get().trim()) return 'preserved'
+              draft.change(whenDraftExists === 'replace' ? prompt : [draft.get(), prompt].filter(Boolean).join(String.fromCharCode(10, 10)))
               return 'applied'
             } },
           } : undefined,
@@ -128,8 +144,11 @@ test('the default workbench gallery manages native chats, drafts and responsive 
   const browser = await chromium.launch({ executablePath, ignoreDefaultArgs: ['--hide-scrollbars'] })
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 860 } })
+    page.setDefaultTimeout(9000)
     const errors = []
     const requests = []
+    let refinementAttempts = 0
+    const pendingRefinement = Promise.withResolvers()
     const sessions = []
     const customTemplate = JSON.parse(await readFile(new URL('../src/assets/templates/template-composition-analysis.json', import.meta.url), 'utf8'))
     customTemplate.id = 'custom-11111111-2222-4333-8444-555555555555'
@@ -142,7 +161,13 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     ]
     const hostActions = []
     const recordedRevisions = new Map()
+    const failedPreviewLoads = new Set()
     const nativeConnections = []
+    let finishDraftTarget
+    let delayHistoryPage = true
+    let delayGalleryStage = false
+    let finishGalleryStage
+    let restoreDraftState
     let workspace
     let activeSessionId
     const snapshot = () => ({ workspace, activeSessionId, sessions: sessions.map(session => ({ ...session, title: session.name })) })
@@ -175,6 +200,9 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         const receipt = recordedRevisions.get(body.revisionId)
         assert.equal(body.artifactId, receipt.artifactId)
         assert.equal(body.sessionId, receipt.sessionId)
+        if (failedPreviewLoads.delete(body.revisionId)) {
+          return route.fulfill({ status: 503, json: { ok: false, error: { message: '预览暂时不可用' } } })
+        }
         return route.fulfill({ json: { ok: true, receipt, doc: receipt.doc, gallerySession: true } })
       }
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/templates-list') return route.fulfill({ json: { ok: true, templates: [
@@ -202,7 +230,33 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         const body = route.request().postDataJSON()
         assert.equal(route.request().method(), 'POST')
         hostActions.push({ action, body })
-        if (action === 'gallery-canvas-context') return route.fulfill({ json: { ok: true } })
+        if (action === 'gallery-draft-refine') {
+          assert.equal(body.text, '招聘会看岗位积压')
+          assert.equal(body.lang, 'zh')
+          refinementAttempts++
+          if (refinementAttempts === 2) return route.fulfill({ json: { ok: false, error: { message: 'model busy' } } })
+          if (refinementAttempts === 3) await pendingRefinement.promise
+          return route.fulfill({ json: { ok: true, suggestion: '建议用岗位积压排名作主图，并列出待处理岗位。' } })
+        }
+        if (action === 'gallery-draft-target' && body.revisionId === 'first-revision' && body.pageId === 'page-2' && delayHistoryPage) {
+          delayHistoryPage = false
+          await new Promise(resolve => { finishDraftTarget = resolve })
+          return route.fulfill({ status: 409, json: { ok: false, error: { message: 'Pending target unavailable' } } })
+        }
+        if (action === 'gallery-canvas-context' && !body.artifactId && delayGalleryStage) {
+          delayGalleryStage = false
+          await new Promise(resolve => { finishGalleryStage = resolve })
+          return route.fulfill({ json: { ok: true } })
+        }
+        if (action === 'gallery-draft-state' && restoreDraftState) {
+          const pendingRestore = restoreDraftState
+          restoreDraftState = undefined
+          pendingRestore.started()
+          return route.fulfill({ json: { ok: true, latest: await pendingRestore.receipt } })
+        }
+        if (action === 'gallery-canvas-context' || action === 'gallery-draft-state' || action === 'gallery-draft-target') {
+          return route.fulfill({ json: { ok: true } })
+        }
         if (action === 'gallery-workbenches-list') return route.fulfill({ json: { ok: true, artifacts: [] } })
         if (action === 'gallery-creation-context') {
           assert.ok(sessions.some(session => session.id === body.sessionId))
@@ -239,9 +293,34 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await startGalleryCreation(page)
     const starter = page.getByRole('complementary', { name: '会话', exact: true })
     const input = starter.getByRole('textbox', { name: '消息内容' })
-    await input.fill('保留原有草稿')
-    await starter.getByRole('button', { name: '生成我的提示词', exact: true }).click()
-    assert.match(await input.textContent(), /^保留原有草稿[\s\S]*可复制的数图创建提示词/u)
+    await input.fill('这些是稍后要发送的独立要求')
+    await starter.getByRole('button', { name: '招聘漏斗', exact: true }).click()
+    const presetPrompt = await page.evaluate(() => window.quickSubmissions.at(-1))
+    assert.match(presetPrompt, /hiring.*直接生成/u)
+    assert.equal(await input.textContent(), '这些是稍后要发送的独立要求')
+    await input.fill('招聘会看岗位积压')
+    const refine = starter.getByRole('button', { name: '优化提示词', exact: true })
+    await refine.click()
+    const refinement = page.getByRole('dialog', { name: '优化提示词' })
+    await refinement.getByText('招聘会看岗位积压', { exact: true }).waitFor()
+    await refinement.getByRole('status').getByText('AI 构图建议', { exact: true }).waitFor()
+    assert.equal(await refinement.getByRole('textbox', { name: /推荐方案/u }).inputValue(), '建议用岗位积压排名作主图，并列出待处理岗位。')
+    await refinement.getByRole('button', { name: '取消', exact: true }).click()
+    assert.equal(await input.textContent(), '招聘会看岗位积压')
+    await refine.click()
+    await refinement.getByRole('status').getByText('AI 建议暂不可用，已载入构图建议。', { exact: true }).waitFor()
+    await refinement.getByRole('button', { name: '重试 AI 建议', exact: true }).click()
+    await refinement.getByRole('status').getByText('AI 正在完善需求', { exact: true }).waitFor()
+    await refinement.getByRole('textbox', { name: /推荐方案/u }).fill('让岗位排名居左，并使用浅色主题。')
+    pendingRefinement.resolve()
+    await refinement.getByRole('status').getByText('已保留你编辑的建议', { exact: true }).waitFor()
+    await refinement.getByRole('button', { name: '采用并发送', exact: true }).click()
+    assert.match(await page.evaluate(() => window.quickSubmissions.at(-1)), /招聘会看岗位积压[\s\S]*岗位排名居左/u)
+    await input.fill('展示会议行动项')
+    await starter.getByRole('button', { name: '按推荐生成', exact: true }).click()
+    assert.match(await page.evaluate(() => window.quickSubmissions.at(-1)), /推荐方案直接生成数图草稿[\s\S]*展示会议行动项/u)
+    draftEvidence('browser', draftCases.quick, { presetPrompt, sameComposer: true, cancelledRefinementPreservedOriginal: true,
+      lateModelSuggestionPreservedEdits: true, recommendationIncludedOriginal: true })
     assert.deepEqual(await page.locator('.vw-gallery-create').evaluate(node => {
       const style = getComputedStyle(node)
       return { weight: style.fontWeight, background: style.backgroundImage, color: style.color }
@@ -259,11 +338,26 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.equal(activeSessionId, firstSession.id)
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
     await page.getByRole('button', { name: '组件库', exact: true }).click()
+    const lineCard = page.locator('.vw-gallery-card[data-component-id="chart.line"]:not([data-component-variant])')
+    await lineCard.getByRole('button', { name: '查看详情', exact: true }).click()
+    const lineDetails = page.getByRole('dialog', { name: '折线图' })
+    const controls = lineDetails.getByRole('group', { name: '启用时间范围缩放' })
+    const linePreview = lineDetails.locator('[data-chart-engine] canvas')
+    await linePreview.waitFor()
+    await controls.getByRole('button', { name: '开启' }).click()
+    await lineDetails.locator('[data-chart-range-zoom] canvas').waitFor()
+    const seriesMode = lineDetails.getByRole('button', { name: '多系列', exact: true })
+    await seriesMode.click()
+    assert.equal(await seriesMode.getAttribute('aria-pressed'), 'true')
+    await controls.getByRole('button', { name: '关闭' }).click()
+    assert.equal(await lineDetails.locator('[data-chart-range-zoom]').count(), 0)
+    await linePreview.waitFor()
+    await lineDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
     await page.getByRole('button', { name: '指标卡', exact: true }).click()
     const metricCards = page.locator('.vw-gallery-component-grid .vw-gallery-card')
-    await metricCards.filter({ has: page.getByRole('heading', { name: '仪表盘', exact: true }) }).waitFor()
+    await metricCards.filter({ has: page.getByRole('heading', { name: '指标卡', exact: true }) }).waitFor()
     const heights = await metricCards.evaluateAll(cards => cards.map(card => card.getBoundingClientRect().height))
-    assert.ok(heights.length >= 4 && Math.max(...heights) - Math.min(...heights) < 1, 'Gauge and metric cards have equal heights')
+    assert.ok(heights.length >= 3 && Math.max(...heights) - Math.min(...heights) < 1, 'Metric cards have equal heights')
     projectCards = [{ id: 'saved-project', name: '已保存样例', description: '画布验证' }]
     await page.getByRole('button', { name: '我的数图', exact: true }).click()
     const project = page.locator('[data-project-id="saved-project"]')
@@ -306,7 +400,11 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     const fromTemplateChat = page.getByRole('complementary', { name: '会话', exact: true })
     await fromTemplateChat.getByText(`模板 · ${meeting.name}`, { exact: true }).waitFor()
     await page.waitForFunction(name => document.querySelector('.vw-gallery-chat [data-composer-input]')?.textContent.includes(name), meeting.name)
+    const templatePrompt = await fromTemplateChat.locator('[data-composer-input]').textContent()
+    assert.match(templatePrompt, /样式草稿.*布局和组件.*进入画布后再绑定数据/u)
+    assert.doesNotMatch(templatePrompt, /可用字段|确认.*数据范围|上传/u)
     assert.ok(hostActions.some(entry => entry.action === 'gallery-creation-context' && entry.body.templateId === meeting.id))
+    draftEvidence('browser', draftCases.components, { templateId: meeting.id, templatePrompt, templatePages: meeting.pages.map(item => item.id) })
     await fromTemplateChat.getByRole('button', { name: '关闭会话', exact: true }).click()
     customVisible = false
     await startGalleryCreation(page, '空白画布')
@@ -314,54 +412,256 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await reopen()
     await page.locator('.vw-gallery-shell').waitFor()
     const recorded = {
-      sessionId: firstSession.id, artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '历史数图成果', gallerySession: true,
+      sessionId: firstSession.id, artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '未命名数图', gallerySession: true,
       doc: {
-        id: 'recorded-artifact', name: '历史数图成果', description: '', version: '1.0.0', updatedAt: '',
+        id: 'recorded-artifact', name: '未命名数图', description: '', version: '1.0.0', updatedAt: '',
         theme: { mode: 'light', accent: '#4c8dff', density: 'compact' },
         pages: [{ id: 'page-1', name: '页面 1', layout: 'grid', filters: [], blocks: [{
           id: 'chart-1', componentId: 'chart.bar', title: '部门分析', x: 0, y: 0, w: 5, h: 5, props: {}, style: {},
           binding: { sourceId: 'pending-1', mapping: {}, transforms: [] },
-        }] }],
+        }] }, {
+          id: 'page-2', name: '招聘漏斗', layout: 'grid', positioning: 'freeform', filters: [], blocks: [{
+            id: 'funnel-1', componentId: 'chart.funnel', title: '招聘转化', x: 0, y: 0, w: 6, h: 7, props: {}, style: {},
+            binding: { sourceId: 'pending-1', mapping: {}, transforms: [], pending: true },
+          }, {
+            id: 'metric-2', componentId: 'ui.metric-card', title: '从已投递到最终入职各阶段转化率与目标达成情况', x: 0, y: 0, w: 3, h: 3,
+            props: {}, style: {}, binding: { sourceId: 'pending-1', mapping: {}, transforms: [], pending: true },
+          }],
+        }, {
+          id: 'page-3', name: '密集说明', layout: 'grid', filters: [], blocks: [{
+            id: 'note-1', componentId: 'ui.text-block', title: '保留长标题和说明内容', x: 0, y: 0, w: 3, h: 3,
+            props: { text: '需完整呈现的已确认设计说明。\n'.repeat(220) + '说明结束' }, style: { fontSize: 32 },
+            binding: { sourceId: 'pending-1', mapping: {}, transforms: [], pending: true },
+          }, {
+            id: 'unavailable-1', componentId: 'legacy.unavailable', title: '保留原组件和设计意图', x: 3, y: 0, w: 3, h: 3,
+            props: {}, style: {}, binding: { sourceId: 'pending-1', mapping: {}, transforms: [], pending: true },
+          }, {
+            id: 'grouped-compare', componentId: 'chart.bar', title: draftCases.dense.input[0].split('「')[1].split('」')[0],
+            x: 6, y: 0, w: 5, h: 5, props: { mode: 'grouped', orientation: 'vertical' }, style: {},
+            binding: { sourceId: 'pending-1', mapping: {}, transforms: [], pending: true },
+          }],
+        }],
         dataSources: [{ id: 'pending-1', name: '待绑定数据', rows: [], kind: 'inline', classification: 'pending' }],
         interactions: [], dependencies: {},
       },
     }
     const latestDraft = {
-      ...recorded, revisionId: 'second-revision', title: '调整后的草稿',
+      ...recorded, revisionId: 'second-revision', title: '各业务部门关键岗位招聘进度与候选人阶段流转情况',
       doc: { ...recorded.doc, pages: recorded.doc.pages.map(sheet => ({
         ...sheet, blocks: sheet.blocks.map(block => ({ ...block, title: '调整后的部门分析' })),
       })) },
     }
     recordedRevisions.set(recorded.revisionId, recorded)
     recordedRevisions.set(latestDraft.revisionId, latestDraft)
+    failedPreviewLoads.add(latestDraft.revisionId)
     await startGalleryCreation(page)
     const creation = page.getByRole('complementary', { name: '会话', exact: true })
     const composer = creation.locator('[data-composer-input]')
     await composer.waitFor()
+    const chatPane = creation.locator('.vw-gallery-draft-chat')
+    const preview = creation.getByRole('complementary', { name: '草稿预览', exact: true })
+    const expectChatAtRight = async (draftOpen) => {
+      const measured = await page.waitForFunction(() => {
+        const main = document.querySelector('.vw-gallery-main').getBoundingClientRect()
+        const drawer = document.querySelector('.vw-gallery-chat').getBoundingClientRect()
+        const chat = document.querySelector('.vw-gallery-draft-chat').getBoundingClientRect()
+        const draft = document.querySelector('.vw-gallery-draft-preview')?.getBoundingClientRect()
+        return Math.abs(main.right - drawer.right) <= 2 && { main: main.toJSON(), chat: chat.toJSON(), draft: draft?.toJSON() }
+      }, undefined, { timeout: 5000 })
+      const { main, chat, draft } = await measured.jsonValue()
+      await measured.dispose()
+      assert.equal(Boolean(draft), draftOpen)
+      assert.ok(Math.abs(main.right - chat.right) <= 2, 'The native conversation reaches the right edge of the workbench')
+      if (draftOpen) {
+        assert.ok(draft.width > 0 && draft.right <= chat.left + 1, 'The draft is left of the native conversation')
+        assert.ok(Math.abs(draft.left - main.left) <= 1 && Math.abs(draft.right - chat.left) <= 1,
+          'The draft meets the left edge of the available workspace and the chat without gutters')
+        assert.ok(Math.abs(draft.top - chat.top) <= 1 && Math.abs(draft.bottom - chat.bottom) <= 1,
+          'Draft and native conversation remain on the same row')
+      }
+    }
+    await expectChatAtRight(false)
+    await composer.evaluate(node => { node.dataset.preservedComposer = 'true' })
     const deliver = (receipt, seq, historical = false) => page.evaluate(({ receipt, seq, historical }) => {
       window.dispatchEvent(new CustomEvent('native-workbench-result', {
         detail: { seq, time: historical ? 1 : Date.now(), meta: receipt },
       }))
     }, { receipt, seq, historical })
-    const preview = creation.getByRole('complementary', { name: '草稿预览', exact: true })
     await deliver(recorded, 1, true)
     await creation.getByRole('button', { name: '查看草稿', exact: true }).waitFor()
     assert.equal(await preview.count(), 0, 'Historical results wait for the user to open their preview')
     await deliver(latestDraft, 2)
+    await preview.getByText('预览暂时不可用', { exact: true }).waitFor()
+    assert.equal(await preview.getByRole('button', { name: '进入画布编辑', exact: true }).isEnabled(), false)
+    await preview.getByRole('button', { name: '重试', exact: true }).click()
     await preview.locator('[data-preview-state=ready]').waitFor()
     assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
     assert.ok(await preview.locator('.vw-gallery-preview-stage').evaluate(node => node.inert))
+    await preview.getByText('效果示意', { exact: true }).waitFor()
+    await preview.locator('[data-chart-engine] svg path[fill]:not([fill="none"])').first().waitFor({ state: 'attached' })
+    const view = preview.getByRole('toolbar', { name: '草稿视图' })
+    const zoom = view.getByLabel('草稿缩放比例')
+    const initialZoom = Number.parseInt(await zoom.textContent(), 10)
+    await view.getByRole('button', { name: '放大草稿' }).click()
+    assert.ok(Number.parseInt(await zoom.textContent(), 10) > initialZoom)
+    await view.getByRole('button', { name: '适应整页' }).click()
+    await view.getByRole('button', { name: '适应整页', pressed: true }).waitFor()
+    const fit = await preview.locator('.vw-gallery-preview-viewport').evaluate(node => {
+      const bounds = node.getBoundingClientRect()
+      const pane = node.closest('.vw-gallery-draft-scroll').getBoundingClientRect()
+      return { right: bounds.right - pane.right, bottom: bounds.bottom - pane.bottom }
+    })
+    assert.ok(fit.right <= 1 && fit.bottom <= 1, JSON.stringify(fit))
+    await view.getByRole('button', { name: '恢复原始大小' }).click()
+    assert.equal(await zoom.textContent(), '100%')
+    await view.getByRole('button', { name: '适应宽度' }).click()
+    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
+    const renderedDraft = preview.locator('.vw-gallery-preview-stage > .zx-compact')
+    const palette = async theme => {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.locator(`.vw-gallery-shell[data-preview-theme="${theme}"]`).waitFor()
+      return renderedDraft.evaluate(node => {
+        const style = getComputedStyle(node)
+        return { mode: style.colorScheme, background: style.backgroundColor, ink: style.color }
+      })
+    }
+    const lightDraft = await palette('light')
+    const darkDraft = await palette('dark')
+    assert.equal(lightDraft.mode, 'light')
+    assert.equal(darkDraft.mode, 'dark')
+    assert.notEqual(lightDraft.background, darkDraft.background)
+    assert.notEqual(lightDraft.ink, darkDraft.ink)
+    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
+    assert.deepEqual(await palette('light'), lightDraft)
+    assert.equal(await preview.getByText('待绑定数据', { exact: true }).count(), 0)
     assert.match(await creation.locator('.vw-gallery-draft-guide').textContent(), /进入画布编辑/u)
-    const chatBounds = await composer.boundingBox()
-    const previewBounds = await preview.boundingBox()
-    assert.ok(chatBounds.x + chatBounds.width <= previewBounds.x + 1, 'The draft is beside the still usable native composer')
+    await expectChatAtRight(true)
+    await page.setViewportSize({ width: 1560, height: 860 })
+    await expectChatAtRight(true)
+    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+    await expectChatAtRight(true)
+    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await page.setViewportSize({ width: 1200, height: 860 })
+    assert.equal(await composer.getAttribute('data-preserved-composer'), 'true', 'Opening a preview keeps the native composer mounted')
+    const businessTitle = preview.getByRole('heading', { name: latestDraft.title, exact: true })
+    const fontSize = element => element.evaluate(node => parseFloat(getComputedStyle(node).fontSize))
+    assert.ok(await fontSize(businessTitle) > await fontSize(preview.getByText('草稿预览', { exact: true })),
+      'The business title has higher visual priority than the preview label')
+    await page.setViewportSize({ width: 620, height: 860 })
+    await expectChatAtRight(true)
+    assert.ok(await businessTitle.evaluate(node => node.scrollWidth <= node.clientWidth + 1
+      && node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight)), 'A long business title wraps in narrow windows')
+    await page.setViewportSize({ width: 1200, height: 860 })
     await preview.getByRole('button', { name: '收起草稿预览', exact: true }).click()
     await preview.waitFor({ state: 'hidden' })
+    await expectChatAtRight(false)
     await creation.locator('.vw-result-card').first().getByRole('button', { name: '查看草稿', exact: true }).click()
     assert.equal(await preview.getAttribute('data-draft-revision'), recorded.revisionId)
+    await page.waitForFunction(() => !document.querySelector('.vw-gallery-draft-chat [data-gallery-conversation] [inert]'))
+    await composer.fill('微调已打开的历史页面')
+    const sendsBefore = await page.evaluate(() => window.quickSubmissions.length)
+    await preview.getByRole('combobox', { name: '预览页面', exact: true }).selectOption({ label: '招聘漏斗' })
+    await page.evaluate(() => {
+      const draft = document.querySelector('.vw-gallery-draft-chat [data-composer-input]')
+      draft.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    })
+    assert.equal(await page.evaluate(() => window.quickSubmissions.length), sendsBefore,
+      'Enter cannot submit until the exact inspected historical page is acknowledged')
+    assert.equal(await composer.textContent(), '微调已打开的历史页面')
+    await page.waitForFunction(() => document.querySelector('.vw-gallery-draft-chat [data-gallery-conversation] [inert]'))
+    const reviewed = preview.locator('[data-preview-review]:not([data-preview-review=checking])')
+    await reviewed.waitFor()
+    assert.match(await reviewed.getAttribute('data-preview-review'), /^(reflowed|fallback)$/u)
+    assert.ok(await reviewed.locator('.zx-infinite-card').evaluateAll(cards => {
+      const [chart, metric] = cards.map(card => card.getBoundingClientRect())
+      return chart.bottom <= metric.top || chart.right <= metric.left
+    }), 'The preview reflows its overlapping cards')
+    const funnel = reviewed.locator('[data-chart-engine][aria-label="漏斗图"]')
+    await funnel.getByText(/^投递(?:\s|$)/u).first().waitFor()
+    assert.ok(await funnel.evaluate(chart => chart.scrollHeight <= chart.clientHeight + 2),
+      'The read-only funnel displays its example without inner scrolling')
+    assert.ok(hostActions.some(entry => entry.action === 'gallery-draft-target' && entry.body.artifactId === recorded.artifactId
+      && entry.body.revisionId === recorded.revisionId && entry.body.pageId === 'page-2'))
+    finishDraftTarget()
+    await creation.getByRole('alert').getByRole('button', { name: '重试', exact: true }).click()
+    await creation.getByRole('button', { name: '发送', exact: true }).click()
+    assert.equal(await page.evaluate(() => window.quickSubmissions.at(-1)), '微调已打开的历史页面')
+    await preview.getByRole('combobox', { name: '预览页面', exact: true }).selectOption({ label: '密集说明' })
+    const outline = preview.getByRole('list', { name: '页面排版建议', exact: true })
+    await outline.waitFor({ timeout: 8_000 })
+    await outline.getByRole('heading', { name: '保留长标题和说明内容', exact: true }).waitFor()
+    await outline.getByText('legacy.unavailable', { exact: true }).waitFor()
+    await outline.getByText('分组柱状图', { exact: true }).waitFor()
+    assert.equal(await preview.locator('[data-preview-review="outline"]').getAttribute('data-preview-repair'), '2',
+      'When the compact chart and text render still overflows, the outline preserves the content and selected variants')
+    assert.match(await outline.textContent(), /说明结束/u, 'The full original explanation remains readable')
+    const outlineThemes = {}
+    await page.setViewportSize({ width: 748, height: 860 })
+    await expectChatAtRight(true)
+    await preview.getByRole('heading', { name: '招聘漏斗', exact: true }).waitFor()
+    assert.ok(await chatPane.locator('[data-composer-input]').isVisible())
+    const draftScroll = preview.locator('.vw-gallery-draft-scroll')
+    assert.ok(await draftScroll.evaluate(node => node.scrollHeight > node.clientHeight), 'The long outline scrolls within the draft pane')
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.waitForFunction(theme => document.querySelector('.vw-gallery-shell')?.dataset.previewTheme === theme, theme)
+      const measured = await page.waitForFunction(() => {
+        const node = document.querySelector('.vw-gallery-draft-outline')
+        if (!node) return false
+        const card = node.querySelector('li')
+        if (!card?.querySelector('h4')) return false
+        const canvas = document.createElement('canvas')
+        canvas.style.colorScheme = getComputedStyle(card).colorScheme
+        const pixels = canvas.getContext('2d', { willReadFrequently: true })
+        const luminance = color => {
+          pixels.clearRect(0, 0, 1, 1)
+          pixels.fillStyle = color
+          pixels.fillRect(0, 0, 1, 1)
+          return [...pixels.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((total, channel, index) => {
+            const value = channel / 255
+            return total + [0.2126, 0.7152, 0.0722][index] * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+          }, 0)
+        }
+        const ink = luminance(getComputedStyle(card.querySelector('h4')).color)
+        const paper = luminance(getComputedStyle(card).backgroundColor)
+        const horizontalOverflow = node.scrollWidth > node.clientWidth + 1
+        const textContrast = (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)
+        return !horizontalOverflow && textContrast >= 4.5 && { horizontalOverflow, textContrast }
+      }, undefined, { timeout: 6000 })
+      const outcome = await measured.jsonValue()
+      await measured.dispose()
+      assert.equal(outcome.horizontalOverflow, false)
+      assert.ok(outcome.textContrast >= 4.5, `The outline is readable in ${theme} mode`)
+      outlineThemes[theme] = outcome
+    }
+    draftEvidence('browser', draftCases.dense, { viewport: [748, 860], attemptedRepairs: 2, fallback: 'semantic outline',
+      selectedVariant: '分组柱状图', fullExplanation: true, themes: outlineThemes })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await preview.getByRole('combobox', { name: '预览页面', exact: true }).selectOption({ label: '招聘漏斗' })
+    await page.setViewportSize({ width: 748, height: 860 })
+    await preview.getByRole('button', { name: '进入画布编辑', exact: true }).waitFor()
+    assert.ok(await draftScroll.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'The funnel preview fits the narrower draft pane without horizontal scrolling')
+    if (screenshotDir) await preview.screenshot({ path: join(screenshotDir, 'gallery-draft-review.png'), scale: 'css' })
+    await page.setViewportSize({ width: 1200, height: 860 })
+    await palette('dark')
     await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
     await page.getByText('会话成果版本 first-revision', { exact: true }).waitFor()
     await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
+    await page.locator('.vw-workspace-canvas').getByRole('region', { name: '招聘转化', exact: true })
+      .getByText('待绑定数据', { exact: true }).waitFor()
+    assert.equal(await page.locator('.vw-workspace-canvas > .zx-compact').evaluate(node => getComputedStyle(node).colorScheme), 'light',
+      'Entering the canvas carries the saved work theme')
+    await page.emulateMedia({ colorScheme: 'light' })
+    draftEvidence('browser', draftCases.illustration, { preview: 'sample stage 投递', canvas: '待绑定数据' })
+    draftEvidence('browser', draftCases.recover, { previewLoadFailure: true, previewRetrySucceeded: true,
+      targetWriteFailure: true, unsentMessageRetained: true, targetRetrySucceeded: true, unknownComponentId: 'legacy.unavailable' })
+    await page.waitForFunction(() => document.querySelector('.vw-chat-overlay')?.textContent.includes('作用范围 · 当前页'))
+    assert.ok(hostActions.some(entry => entry.action === 'gallery-canvas-context' && entry.body.artifactId === recorded.artifactId
+      && entry.body.revisionId === recorded.revisionId && entry.body.pageId === 'page-2'))
+    draftEvidence('browser', draftCases.history, { historicalRevision: recorded.revisionId, pageId: 'page-2',
+      sessionId: recorded.sessionId, pendingEnterBlocked: true, failedTargetRetried: true })
+    await page.getByRole('button', { name: '页面 1', exact: true }).click()
     const editor = page.locator('.vw-chat-overlay').getByRole('textbox', { name: '消息内容' })
     await editor.fill('调整第一张图')
     const card = page.locator('.vw-workspace-canvas').getByRole('region', { name: '部门分析', exact: true })
@@ -381,6 +681,30 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.locator('.vw-workspace-canvas').getByRole('region', { name: '组织结构', exact: true }).waitFor()
     await page.getByRole('button', { name: '撤销上次生成', exact: true }).click()
     await card.waitFor()
+    delayGalleryStage = true
+    let finishRestore
+    const restoreReceipt = new Promise(resolve => { finishRestore = resolve })
+    let restoreStarted
+    const startedRestore = new Promise(resolve => { restoreStarted = resolve })
+    restoreDraftState = { started: restoreStarted, receipt: restoreReceipt }
+    await page.getByRole('button', { name: '返回作品', exact: true }).click()
+    await startGalleryCreation(page)
+    await composer.waitFor()
+    const sendsBeforeStageClear = await page.evaluate(() => window.quickSubmissions.length)
+    await composer.evaluate(draft => draft.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    assert.equal(await page.evaluate(() => window.quickSubmissions.length), sendsBeforeStageClear,
+      'The gallery composer waits until the old canvas scope clears')
+    const stageCleared = page.waitForResponse(response => response.url().endsWith('/gallery-canvas-context'))
+    finishGalleryStage()
+    await startedRestore
+    await stageCleared
+    await composer.evaluate(draft => draft.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    assert.equal(await page.evaluate(() => window.quickSubmissions.length), sendsBeforeStageClear,
+      'A restored session waits for the host to identify its latest draft')
+    finishRestore({ ...recorded, pageId: 'page-2' })
+    await preview.locator('[data-preview-state="ready"]').waitFor()
+    await creation.getByRole('button', { name: '发送', exact: true }).click()
+    assert.equal(await page.evaluate(() => window.quickSubmissions.at(-1)), '调整第一张图')
 
     const oldKey = 'zx-visual-workbench:gallery-binding'
     const migratedName = '旧版预览数图验收'
@@ -444,6 +768,24 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await history.getByRole('button', { name: '历史会话 24', exact: true }).click()
     await history.locator('[data-gallery-session-id="older-23"][aria-pressed="true"]').waitFor()
     assert.equal(activeSessionId, 'older-23')
+    const longTitle = '员工各部门季度出差统计及现场审批情况复核明细汇总'
+    sessions.push(
+      { id: 'same-name-a', name: longTitle },
+      { id: 'same-name-b', name: longTitle },
+      { id: 'same-name-c', name: longTitle },
+    )
+    await sync()
+    const sameName = history.locator('[data-gallery-session-id^="same-name-"]')
+    await sameName.first().waitFor({ timeout: 5000 })
+    const names = await sameName.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
+    assert.equal(names.length, 3)
+    assert.ok(names.includes(longTitle))
+    assert.ok(names.some(name => name.endsWith(' (2)')))
+    assert.ok(names.some(name => name.endsWith(' (3)')))
+    await sameName.locator('.vw-gallery-chat-suffix').getByText('(2)', { exact: true }).waitFor()
+    await history.locator('[data-gallery-session-id="same-name-b"]').click()
+    await history.locator('[data-gallery-session-id="same-name-b"][aria-pressed="true"]').waitFor()
+    assert.equal(activeSessionId, 'same-name-b')
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

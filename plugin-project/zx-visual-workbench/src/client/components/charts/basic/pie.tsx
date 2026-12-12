@@ -6,6 +6,8 @@ import type { BoundData } from '../../../../shared/transforms'
 import { THEME, arcPath, colorAt, formatNumber, polar, textWidth, truncateToWidth } from '../../../registry/toolkit'
 import { CHART_CSS, LegendColumn, Tip, itemClass, legendPitch, legendSpan, pctText } from './parts'
 import type { LegendEntry } from './parts'
+import { EChartsPieLayer } from './echartsPie'
+import type { PieLayerRing } from './echartsPie'
 
 interface PieSlice {
   name: string
@@ -111,8 +113,9 @@ function roundedRingPath(cx: number, cy: number, outer: number, inner: number, s
   ].join(' ')
 }
 
-function PieSvg({ data, config, style, width, height, emit, filter, clearFilter }: ComponentRenderProps<PieData>): ReactElement {
+function Pie({ data, config, style, width, height, emit, filter, selection, clearFilter, thumbnail }: ComponentRenderProps<PieData>): ReactElement {
   const [hover, setHover] = useState<PieHover | null>(null)
+  const echarts = config['renderer'] === 'echarts' && !thumbnail
   const mode = config['mode'] ?? 'donut'
   const half = mode === 'half-donut'
   const rose = mode === 'rose'
@@ -147,6 +150,7 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
     return colorAt(si >= 0 ? si : i, style)
   }
   const hoverKey = hover?.key ?? null
+  const focusKey = hoverKey ?? (echarts ? selection ?? null : null)
   const legendEntries: LegendEntry[] = data.slices.map(slice => ({
     key: slice.name,
     label: slice.name,
@@ -156,6 +160,22 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
   }))
   const legendTwoLine = legendEntries.length > 0 && legendEntries.length * 23 <= height - 10
   const legendY = Math.max(2, (height - ((legendEntries.length - 1) * legendPitch(legendTwoLine, legendEntries.length, height) + legendSpan(legendTwoLine))) / 2)
+  const hoverSlice = (name: string, value: number, x: number, y: number) => {
+    setHover({ key: name, tip: { x, y, name, value: formatNumber(value), pct: pctText(value, data.total) } })
+    emit('hover', { category: name, value })
+  }
+  const clearHover = () => {
+    setHover(null)
+    emit('hover', { category: null, value: null })
+  }
+  const clickSlice = (name: string, value: number) => {
+    emit('click', { category: name, value })
+    emit('selection', { category: name })
+  }
+  const rings = nested ? [
+    { slices: data.rings[0]?.slices ?? [], outer: outerR, inner: outerR * 0.6 },
+    { slices: data.rings[1]?.slices ?? [], outer: outerR * 0.56, inner: outerR * 0.24 },
+  ] : [{ slices: data.slices, outer: outerR, inner: mode === 'pie' ? 0 : outerR * (rose ? 0.25 : innerRatio) }]
   const ring = (slices: PieSlice[], rOuter: number, rInner: number, key: string): ReactElement[] => {
     let angle = half ? -90 : 0
     const visibleSlices = slices.filter(slice => slice.ratio > 0)
@@ -168,28 +188,18 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
       const outer = rose ? Math.sqrt(rInner ** 2 + (rOuter ** 2 - rInner ** 2) * (slice.value / roseMaximum)) : rOuter
       const gap = visibleSlices.length > 1 ? Math.min(rounded ? 3 : 0.8, spread * 0.15) : 0
       const draw = rounded ? roundedRingPath : arcPath
-      const d = draw(cx, cy, outer, rInner, start + gap / 2, end - gap / 2)
       const [lx, ly] = polar(cx, cy, (outer + rInner) / 2, (start + end) / 2)
       return (
         <g
           key={`${key}-${slice.name}`}
           className={itemClass(hoverKey !== null && hoverKey === slice.name, offOf(slice.name))}
-          onMouseEnter={() => {
-            setHover({
-              key: slice.name,
-              tip: { x: lx, y: ly, name: slice.name, value: formatNumber(slice.value), pct: pctText(slice.value, data.total) },
-            })
-            emit('hover', { category: slice.name, value: slice.value })
-          }}
-          onClick={() => {
-            emit('click', { category: slice.name, value: slice.value })
-            emit('selection', { category: slice.name })
-          }}
-          onDoubleClick={() => emit('drilldown', { category: slice.name, value: slice.value })}
+          onMouseEnter={echarts ? undefined : () => hoverSlice(slice.name, slice.value, lx, ly)}
+          onClick={echarts ? undefined : () => clickSlice(slice.name, slice.value)}
+          onDoubleClick={echarts ? undefined : () => emit('drilldown', { category: slice.name, value: slice.value })}
         >
-          <path d={d} fill={colorOf(i, slice.name)} style={{ cursor: 'pointer' }}>
+          {!echarts && <path d={draw(cx, cy, outer, rInner, start + gap / 2, end - gap / 2)} fill={colorOf(i, slice.name)} style={{ cursor: 'pointer' }}>
             <title>{`${slice.name} · ${formatNumber(slice.value)} · ${pctText(slice.value, data.total)}`}</title>
-          </path>
+          </path>}
           {labelsInPlot && spread > 12 && (() => {
             const arcLen = (spread * Math.PI * (outer + rInner)) / 360
             const nameText = truncateToWidth(slice.name, Math.max(10, Math.min(64, arcLen * 1.6, width - 8)), 10)
@@ -229,19 +239,17 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
       )
     })
   }
-  return (
+  const overlay = (
     <svg
       width={width}
       height={height}
       role="img"
       className={hoverKey !== null ? 'zx-viz zx-dim' : 'zx-viz'}
-      style={{ display: 'block', overflow: 'visible' }}
-      onMouseLeave={() => setHover(null)}
+      style={{ display: 'block', overflow: 'visible', ...(echarts ? { position: 'absolute', inset: 0, pointerEvents: 'none' } : {}) }}
+      onMouseLeave={echarts ? undefined : () => setHover(null)}
     >
       <style>{CHART_CSS}</style>
-      {nested && ring(data.rings[0]?.slices ?? [], outerR, outerR * 0.6, 'outer')}
-      {nested && ring(data.rings[1]?.slices ?? [], outerR * 0.56, outerR * 0.24, 'inner')}
-      {!nested && ring(data.slices, outerR, mode === 'pie' ? 0 : outerR * (rose ? 0.25 : innerRatio), 'ring')}
+      {(!echarts || labelsInPlot) && rings.map(({ slices, outer, inner }, index) => ring(slices, outer, inner, `ring-${index}`))}
       {mode !== 'pie' && !rose && (
         <g pointerEvents="none">
           <text className="zx-num" x={cx} y={cy + 1} fill={THEME.title} fontSize={18} fontWeight={600} textAnchor="middle">
@@ -250,20 +258,24 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
           <text x={cx} y={cy + 18} fill={THEME.textDim} fontSize={10} textAnchor="middle">总计</text>
         </g>
       )}
-      {showLegend && legendEntries.length > 0 && (
+      {showLegend && legendEntries.length > 0 && <g pointerEvents={echarts ? 'auto' : undefined}>
         <LegendColumn
           entries={legendEntries}
           x={width - legendW + 6}
           y={legendY}
           width={legendW - 12}
           height={height}
+          rowHitArea={echarts}
           twoLine={legendTwoLine}
-          hoverKey={hoverKey}
+          hoverKey={focusKey}
           offOf={offOf}
-          onHover={key => setHover(key === null ? null : { key, tip: null })}
+          onHover={key => {
+            setHover(key === null ? null : { key, tip: null })
+            if (echarts) emit('hover', { category: key, value: data.slices.find(slice => slice.name === key)?.value ?? null })
+          }}
           onSelect={key => emit('selection', { category: key })}
         />
-      )}
+      </g>}
       {hover?.tip != null && (
         <Tip x={hover.tip.x} y={hover.tip.y} width={width} height={height} name={hover.tip.name} value={hover.tip.value} pct={hover.tip.pct} />
       )}
@@ -274,7 +286,7 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
           fill={THEME.accent}
           fontSize={10}
           textAnchor="end"
-          style={{ cursor: 'pointer' }}
+          style={{ cursor: 'pointer', pointerEvents: echarts ? 'auto' : undefined }}
           onClick={clearFilter}
         >
           ✕ 清除筛选
@@ -282,6 +294,21 @@ function PieSvg({ data, config, style, width, height, emit, filter, clearFilter 
       )}
     </svg>
   )
+  if (!echarts) return overlay
+
+  const hasFocus = focusKey !== null && rings.some(({ slices }) => slices.some(slice => slice.name === focusKey))
+  const layers: PieLayerRing[] = rings.map(({ slices, inner, outer }) => ({
+    inner, outer,
+    slices: slices.filter(slice => slice.value > 0).map(({ name, value }, index) => ({
+      name, value, color: colorOf(index, name),
+      opacity: offOf(name) ? 0.28 : hasFocus && focusKey !== name ? 0.35 : 1,
+    })),
+  }))
+  return <div style={{ position: 'relative', width, height }}>
+    <EChartsPieLayer width={width} height={height} center={[cx, cy]} rings={layers} half={half} rounded={rounded} rose={rose}
+      onHover={hoverSlice} onLeave={clearHover} onClick={clickSlice} onDrilldown={(name, value) => emit('drilldown', { category: name, value })} />
+    {overlay}
+  </div>
 }
 
 export const pieChart = defineComponent<PieData>({
@@ -335,6 +362,13 @@ export const pieChart = defineComponent<PieData>({
       showLegend: { type: 'boolean', title: { zh: '显示图例', en: 'Show legend' }, default: true },
       showLabels: { type: 'boolean', title: { zh: '显示扇区标签', en: 'Show slice labels' }, default: true },
       showPercent: { type: 'boolean', title: { zh: '显示百分比', en: 'Show percent' }, default: true },
+      renderer: {
+        type: 'enum', title: { zh: '渲染方式', en: 'Renderer' }, default: 'svg',
+        options: [
+          { value: 'svg', label: { zh: '原生 SVG', en: 'Native SVG' } },
+          { value: 'echarts', label: { zh: 'ECharts', en: 'ECharts' } },
+        ],
+      },
     },
   },
   styleSchema: {
@@ -366,5 +400,5 @@ export const pieChart = defineComponent<PieData>({
     mapping: { category: 'domain', value: 'budget' },
   }),
   prepare: preparePie,
-  render: props => <PieSvg {...props} />,
+  render: props => <Pie {...props} />,
 })

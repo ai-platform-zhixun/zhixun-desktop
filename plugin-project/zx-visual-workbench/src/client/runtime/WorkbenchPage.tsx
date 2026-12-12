@@ -8,7 +8,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import type { Block, Page, WorkbenchDoc } from '../../shared/types'
 import type { VizEvent, VizEventType } from '../../shared/events'
-import { sceneRects } from '../../shared/canvasGeometry'
+import { componentSizeLimits, sceneRects } from '../../shared/canvasGeometry'
 import type { BlockPosition } from '../../shared/canvasGeometry'
 import type { Lang } from '../i18n'
 import { routeEvent, FilterStore } from './eventBus'
@@ -109,6 +109,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
       )}
       {props.infinite ? (
         <InfiniteCanvas key={page.id} rects={sceneRects(page)} lang={props.lang ?? 'zh'} render={renderPositioned}
+          sizeLimits={id => { const block = blocksById?.get(id); return componentSizeLimits(block?.componentId ?? '', block?.props) }}
           selectedIds={props.selectedBlockIds ?? (props.selectedBlockId ? [props.selectedBlockId] : [])}
           onSelect={props.onSelectBlock} onSelectMany={props.onSelectBlocks} onCommit={props.editing ? props.onBlockPositionsChange : undefined} />
       ) : page.positioning === 'freeform' ? (
@@ -117,7 +118,8 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
         <div className="zx-panel-grid" data-layout={page.layout}>
           {page.blocks.map(block => (
             <div key={block.id} className="zx-panel-slot"
-              style={{ '--zx-columns': Math.max(1, Math.min(12, block.w)), '--zx-rows': Math.max(3, Math.min(24, block.h)) } as CSSProperties}>
+              style={{ '--zx-columns': Math.max(1, Math.min(12, block.w)), '--zx-rows': Math.max(3, Math.min(24, block.h)),
+                maxWidth: componentSizeLimits(block.componentId, block.props).maxWidth } as CSSProperties}>
               {renderBlock(block)}
             </div>
           ))}

@@ -1,6 +1,7 @@
 import type { Block, DataBinding, DataSource, Page, PageFilter, WorkbenchDoc } from './types'
 import type { Interaction } from './events'
 import { appendOrigin, canvasBounds, sceneRects } from './canvasGeometry.ts'
+import { getDraftComponentGuidance } from './draftComponentGuidance.ts'
 
 export type TemplateScope = 'group' | 'workbench'
 
@@ -90,9 +91,10 @@ export function insertComponent(
   const dataSources = matched ? doc.dataSources
     : [...doc.dataSources, { id: sourceId, name: sampleName, kind: 'inline' as const, rows: sample.rows, classification: 'sample' }]
   const position = page.positioning === 'freeform' ? appendOrigin(sceneRects(page)) : { x: 0, y: 0 }
+  const { preferredColumns, preferredRows } = getDraftComponentGuidance(component.id, props).geometry
   const block: Block = {
     id: allocate('block'), componentId: component.id, title,
-    ...position, w: component.kind === 'ui' ? 4 : 6, h: component.kind === 'widget' ? 8 : 6,
+    ...position, w: preferredColumns, h: preferredRows,
     props, style, binding: { ...binding, sourceId },
   }
   return {

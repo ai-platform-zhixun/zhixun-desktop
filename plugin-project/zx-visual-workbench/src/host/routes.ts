@@ -11,8 +11,9 @@ import { readDocument, requiredText, type SessionArtifactStore } from './session
 import { hasTemplateBlocks, listUserTemplates, readUserTemplate, saveUserTemplate } from './user-templates'
 import { importWorkbenchTable } from './session-tables'
 import type { ProjectConversationStore } from './project-conversations'
-import type { GalleryWorkspaceStore } from './gallery-workspace'
+import { latestGalleryDraft, type GalleryWorkspaceStore } from './gallery-workspace'
 import { bundledTemplateKind } from './templates'
+import type { GalleryRefinementInput } from './draft-refinement'
 
 interface ConnectionFace {
   fetch?: {
@@ -58,6 +59,7 @@ export interface RouteDeps {
   galleryWorkspace?: GalleryWorkspaceStore
   maxDocumentBytes?: number
   componentIds?: () => Promise<ReadonlySet<string>>
+  refineGalleryBrief?: (sessionId: string, input: GalleryRefinementInput, signal: AbortSignal) => Promise<string>
 }
 
 type Handler = (deps: RouteDeps, body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown> | unknown
@@ -189,16 +191,16 @@ handle('session-artifact-get', async (deps, body) => {
   return { ok: true, ...result, ...(binding === undefined ? { gallerySession } : { projectId: binding.projectId }) }
 })
 
-handle('session-artifact-save', (deps, body) => ({
+handle('session-artifact-save', async (deps, body, signal) => ({
   ok: true,
-  ...sessionStore(deps).save(requiredText(body['sessionId'], 'sessionId'), requiredText(body['artifactId'], 'artifactId'), optionalRevision(body), readDocument(body['doc'])),
+  ...await sessionStore(deps).save(requiredText(body['sessionId'], 'sessionId'), requiredText(body['artifactId'], 'artifactId'), optionalRevision(body), readDocument(body['doc']), signal),
 }))
 
-handle('session-artifact-fork', (deps, body) => {
+handle('session-artifact-fork', async (deps, body, signal) => {
   const store = sessionStore(deps)
   const sessionId = requiredText(body['sessionId'], 'sessionId')
   store.get(sessionId, requiredText(body['artifactId'], 'artifactId'), requiredText(body['revisionId'], 'revisionId'))
-  return { ok: true, ...store.create(sessionId, readDocument(body['doc'])) }
+  return { ok: true, ...await store.create(sessionId, readDocument(body['doc']), signal) }
 })
 
 handle('session-artifacts-list', (deps, body) => ({
@@ -254,11 +256,67 @@ handle('gallery-workbenches-list', async (deps, _body, signal) => {
   return { ok: true, artifacts }
 })
 
-handle('gallery-canvas-context', async (deps, body) => {
+handle('gallery-draft-target', async (deps, body, signal) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  signal.throwIfAborted()
+  if (body.artifactId === undefined) {
+    await gallery.setDraftTarget(sessionId, undefined, signal)
+    return { ok: true }
+  }
+  const { doc, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
+  const page = doc.pages.find(item => item.id === body.pageId)
+  if (!page || doc.dataSources.some(source => source.rows.length > 0)) throw new StoreError('not-found', '此页面不是可修改的样式草稿。')
+  await gallery.setDraftTarget(sessionId, { artifactId: receipt.artifactId, revisionId: receipt.revisionId, pageId: page.id }, signal)
+  return { ok: true }
+})
+
+handle('gallery-draft-refine', async (deps, body, signal) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  if (!await gallery.containsSession(sessionId) || gallery.canvasFor(sessionId)) {
+    throw new StoreError('not-found', '该会话没有处于数图草稿阶段。')
+  }
+  if (!deps.refineGalleryBrief) throw new StoreError('unavailable', 'AI 构图建议暂不可用。')
+  if (typeof body.text !== 'string' || body.text.length > 6000 || body.lang !== 'zh' && body.lang !== 'en') {
+    throw new StoreError('bad-request', '请提供有效的展示需求和语言。')
+  }
+  await gallery.loadCreation(sessionId)
+  signal.throwIfAborted()
+  const template = gallery.creationTemplateFor(sessionId)?.name
+  const target = gallery.draftTargetFor(sessionId)
+  const page = target && sessionStore(deps).get(sessionId, target.artifactId, target.revisionId).doc.pages
+    .find(entry => entry.id === target.pageId)
+  const input: GalleryRefinementInput = { text: body.text, lang: body.lang, componentIds: gallery.creationFor(sessionId).map(component => component.id),
+    ...(template ? { template } : {}),
+    ...(page ? { currentCards: page.blocks.slice(0, 24).map(({ title, componentId }) => ({ title, componentId })) } : {}) }
+  return { ok: true, suggestion: await deps.refineGalleryBrief(sessionId, input, signal) }
+})
+
+handle('gallery-draft-state', async (deps, body) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  if (!await gallery.containsSession(sessionId)) throw new StoreError('not-found', '该会话不属于数图工作区。')
+  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId),
+    progress: gallery.draftProgress(sessionId) }
+})
+
+handle('gallery-draft-retry', async (deps, body, signal) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const gallery = galleryStore(deps)
+  if (!await gallery.containsSession(sessionId)) throw new StoreError('not-found', '该会话不属于数图工作区。')
+  const requestId = body.requestId
+  if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId < 1) throw new StoreError('bad-request', '草稿请求 ID 无效。')
+  await gallery.retryDraft(sessionId, requestId, signal)
+  return { ok: true, latest: latestGalleryDraft(sessionStore(deps), sessionId)?.receipt, request: gallery.draftStatus(sessionId),
+    progress: gallery.draftProgress(sessionId) }
+})
+
+handle('gallery-canvas-context', async (deps, body, signal) => {
   const sessionId = requiredText(body.sessionId, '会话 ID')
   const gallery = galleryStore(deps)
   if (body.artifactId === undefined) {
-    await gallery.setCanvas(sessionId, undefined)
+    await gallery.setCanvas(sessionId, undefined, signal)
     return { ok: true }
   }
   const { doc, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
@@ -272,7 +330,7 @@ handle('gallery-canvas-context', async (deps, body) => {
       title: block.title?.slice(0, 200), sourceId: block.binding.sourceId, mapping: block.binding.mapping })),
     sources: doc.dataSources.slice(0, 24).map(source => ({ id: source.id, name: source.name,
       fields: (source.fields ?? Object.keys(source.rows[0] ?? {})).slice(0, 128) })),
-  })
+  }, signal)
   return { ok: true }
 })
 

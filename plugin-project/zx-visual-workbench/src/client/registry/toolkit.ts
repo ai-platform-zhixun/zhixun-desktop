@@ -51,6 +51,12 @@ export function colorAt(index: number, style?: Record<string, unknown>): string 
   return palette[index % palette.length]
 }
 
+/** Resolve the workbench's CSS colors before passing them to a Canvas chart. */
+export function resolveCanvasColor(color: string, css: CSSStyleDeclaration): string {
+  const token = /^var\((--[^,]+),\s*([^)]*)\)$/u.exec(color)
+  return token ? css.getPropertyValue(token[1]).trim() || token[2] : color
+}
+
 /** Linear scale mapping [min,max] to [0,size]; equal min/max map to the middle. */
 export function scaleLinear(min: number, max: number, size: number): (value: number) => number {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max === min) return () => size / 2

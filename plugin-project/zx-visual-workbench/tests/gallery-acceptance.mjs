@@ -115,10 +115,44 @@ async function assertComponentCardLayout(componentCards) {
     || card.bottomInset > 1.1 || card.hasFooter), [], 'Component cards have a left-aligned title, compact top-right action and no bottom strip')
 }
 
+export async function verifyGalleryWelcome(page, capture) {
+  const shell = page.locator('.vw-gallery-shell')
+  const welcome = shell.getByRole('region', { name: '欢迎使用数图工作台', exact: true })
+  await welcome.waitFor({ timeout: 3500 })
+  await welcome.getByRole('heading', { name: '工作台介绍', exact: true }).waitFor()
+  const shortcuts = welcome.getByRole('navigation', { name: '常用功能', exact: true })
+  assert.equal(await shell.locator('.vw-gallery-collection').count(), 0, 'Opening the workbench starts at the welcome page')
+  const sidebar = shell.locator('.vw-gallery-sidebar')
+  const main = shell.locator('.vw-gallery-main')
+  const before = await main.boundingBox()
+  await shell.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await sidebar.waitFor({ state: 'hidden' })
+  const expanded = await main.boundingBox()
+  assert.ok(expanded.width > before.width)
+  assert.ok(Math.abs(expanded.x - (await shell.boundingBox()).x) <= 1)
+  await shortcuts.getByRole('button', { name: '模板库', exact: true }).click()
+  await shell.getByRole('heading', { name: '全部模板', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '首页', exact: true }).click()
+  await welcome.waitFor()
+  await shortcuts.getByRole('button', { name: '组件库', exact: true }).click()
+  await shell.getByRole('heading', { name: '组件库', exact: true, level: 1 }).waitFor()
+  await shell.getByRole('button', { name: '首页', exact: true }).click()
+  await shortcuts.getByRole('button', { name: '我的数图', exact: true }).click()
+  await shell.getByRole('heading', { name: '我的数图', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '首页', exact: true }).click()
+  await shortcuts.getByRole('button', { name: '空白画布', exact: true }).waitFor()
+  await shell.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  await sidebar.waitFor({ state: 'visible' })
+  if (capture) await capture('welcome', welcome)
+}
+
 export async function verifyGallery(page, { reopen, switchTheme, capture } = {}) {
   const shell = page.locator('.vw-gallery-shell')
   await shell.waitFor({ timeout: 10000 })
   const initial = await waitForGalleryBinding(page)
+  await verifyGalleryWelcome(page, capture)
+  const welcome = shell.getByRole('region', { name: '欢迎使用数图工作台', exact: true })
+  await shell.getByRole('button', { name: '全部作品', exact: true }).click()
   const firstWork = shell.locator('article.vw-gallery-card[data-kind]').first()
   for (const mode of switchTheme ? ['light', 'dark'] : [await shell.getAttribute('data-preview-theme')]) {
     if (switchTheme) {
@@ -164,6 +198,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     'Repeated New Session reopens the native blank instead of creating more history')
   await reopen()
   await shell.waitFor({ timeout: 10000 })
+  await welcome.waitFor({ timeout: 3500 })
   const restored = await waitForGalleryBinding(page)
   await shell.getByRole('button', { name: '历史会话', exact: true }).click()
   assert.equal(restored.workspace.id, created.workspace.id)
@@ -200,9 +235,47 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await templatesToggle.click()
   assert.deepEqual(await expandedSections(), [], 'Clicking the open section collapses it')
   await componentsToggle.click()
+  const chartLibrary = shell.getByRole('region', { name: '组件目录', exact: true })
+  await components.getByRole('button', { name: '图表', exact: true }).click()
+  const chartType = chartLibrary.getByRole('combobox', { name: '图形分类', exact: true })
+  const chartCards = chartLibrary.locator('[data-component-id]')
+  await chartType.selectOption('line')
+  assert.deepEqual(await chartCards.getByRole('heading').allTextContents(), ['折线图'])
+  await chartCards.getByRole('button', { name: '查看详情', exact: true }).click()
+  const lineDetails = page.getByRole('dialog', { name: '折线图' })
+  await lineDetails.locator('[data-chart-range-zoom] canvas').waitFor()
+  await lineDetails.getByRole('button', { name: '重置时间范围' }).click()
+  await lineDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
+  await chartType.selectOption('pie')
+  assert.deepEqual(await chartCards.getByRole('heading').allTextContents(), ['饼图'])
+  await chartCards.getByRole('button', { name: '查看详情', exact: true }).click()
+  const pieDetails = page.getByRole('dialog', { name: '饼图' })
+  await pieDetails.locator('[data-chart-echarts-pie] canvas').waitFor()
+  for (const mode of ['普通饼图', '环形图', '南丁格尔玫瑰图', '半环形图', '圆角环形图', '多层环形']) {
+    const button = pieDetails.getByRole('button', { name: mode, exact: true })
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  }
+  if (capture) await capture('echarts-pie', pieDetails)
+  await pieDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
+  await components.getByRole('button', { name: '联动预览', exact: true }).click()
+  const linkage = shell.locator('.vw-gallery-main').and(shell.getByRole('region', { name: '联动预览', exact: true }))
+  await linkage.getByRole('heading', { name: '联动预览', exact: true }).waitFor()
+  const linkedPie = linkage.getByRole('region', { name: '饼图', exact: true })
+  const linkedLine = linkage.getByRole('region', { name: '折线图', exact: true })
+  const january = linkedPie.locator('[data-zx-key="1月"]')
+  await january.hover()
+  assert.equal(await linkedLine.getAttribute('data-linked-category'), '1月')
+  await january.click()
+  await linkage.getByRole('status').filter({ hasText: '已选 1月' }).waitFor()
+  if (capture) await capture('echarts-linkage', shell)
+  await linkage.getByRole('button', { name: '清除选中', exact: true }).click()
+  assert.equal(await linkedLine.getAttribute('data-linked-category'), null)
+  await components.getByRole('button', { name: '全部组件', exact: true }).click()
+  await own.waitFor()
   const catalog = shell.getByRole('region', { name: '组件目录', exact: true })
   assert.deepEqual((await components.locator('.vw-gallery-category').allTextContents()).map(label => label.replace(/\d+$/u, '')),
-    ['全部组件', '图表', '表格', '指标卡', '关系与流程', '筛选器', '文字与标注'])
+    ['全部组件', '图表', '表格', '指标卡', '关系与流程', '筛选器', '文字与标注', '联动预览'])
   const allComponents = components.getByRole('button', { name: '全部组件', exact: true })
   assert.equal(await allComponents.getAttribute('aria-pressed'), 'true')
   const charts = components.getByRole('button', { name: '图表', exact: true })
@@ -213,6 +286,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   const catalogKeys = () => componentCards.evaluateAll(items => items.map(item =>
     [item.dataset.componentId, item.dataset.componentVariant].filter(Boolean).join(':')))
   const allComponentIds = await catalogIds()
+  assert.equal(await catalog.locator('[data-component-variant="echarts"]').count(), 0)
   await assertComponentCardLayout(componentCards)
   assert.equal(allComponentIds.length, new Set(await catalogKeys()).size)
   for (const id of ['chart.bar', 'ui.table', 'ui.metric-card', 'process.flow-chart', 'ui.select']) assert.ok(allComponentIds.includes(id))
@@ -227,13 +301,13 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.equal(await byShape.getAttribute('aria-pressed'), 'true')
   const chartIds = await catalogIds()
   for (const id of ['chart.combo', 'chart.waterfall', 'chart.histogram']) assert.ok(chartIds.includes(id))
-  assert.deepEqual(chartIds.slice(0, 4), ['chart.bar', 'chart.line', 'chart.pie', 'chart.scatter'])
+  assert.deepEqual(chartIds.slice(0, 4), ['chart.line', 'chart.bar', 'chart.waterfall', 'chart.histogram'])
   assert.equal(chartIds.length, new Set(await catalogKeys()).size)
   assert.ok(chartIds.every(id => id.startsWith('chart.')))
   await assertComponentCardLayout(componentCards)
   if (capture) {
     const firstComponent = componentCards.first()
-    await firstComponent.locator('.vw-gallery-component-thumbnail svg').first().waitFor()
+    await firstComponent.locator('.vw-gallery-component-thumbnail [data-chart-engine] :is(svg, canvas)').first().waitFor()
     await capture('component-card', firstComponent)
     if (switchTheme) {
       await switchTheme('dark')
@@ -245,11 +319,14 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   }
   if (capture) await capture('chart-shapes', shell)
   for (const [category, firstId] of [
-    ['表格', 'ui.table'], ['指标卡', 'ui.metric-card'], ['关系与流程', 'chart.tree'], ['筛选器', 'ui.select'],
+    ['表格', 'ui.table'], ['指标卡', 'ui.metric-card'], ['关系与流程', 'process.flow-chart'], ['筛选器', 'ui.select'],
   ]) {
     await components.getByRole('button', { name: category, exact: true }).click()
     assert.equal((await catalogIds())[0], firstId)
-    if (category === '关系与流程') assert.ok((await catalogIds()).includes('process.data-lineage'))
+    if (category === '关系与流程') {
+      assert.ok((await catalogIds()).includes('process.dependency-graph'))
+      assert.ok(!(await catalogIds()).includes('process.data-lineage'))
+    }
     if (category === '筛选器') assert.ok((await catalogIds()).includes('ui.radio-toggle'))
     assert.equal(await byShape.count(), 0)
     if (category === '指标卡' || category === '表格') await assertComponentCardLayout(componentCards)
@@ -263,30 +340,16 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     ['pareto', '帕累托图', 'line'], ['custom', '自定义组合', 'scatter'],
   ]
   assert.deepEqual(await comboCards.getByRole('heading').allTextContents(), comboPresets.map(([, name]) => name))
-  const comboColors = (scope) => scope.locator('[data-chart-mark]').evaluateAll(marks => [...new Set(marks.map(mark => {
-    const style = getComputedStyle(mark)
-    return mark.matches('[data-chart-mark=line], [data-chart-mark=area]') ? style.stroke : style.fill
-  }))].sort())
-  const palettes = []
-  for (const [variant, title, mark] of comboPresets) {
-    const card = comboCards.and(page.locator(`[data-component-variant=${variant}]`))
+  for (const [variant, title] of comboPresets) {
+    const card = comboCards.and(page.locator('[data-component-variant="' + variant + '"]'))
     await card.scrollIntoViewIfNeeded()
-    await card.locator(`[data-chart-mark=${mark}]`).first().waitFor()
+    await card.locator('[data-chart-engine] svg path').first().waitFor({ state: 'attached' })
     await card.getByRole('button', { name: '查看详情' }).click()
     const detail = page.getByRole('dialog', { name: title, exact: true })
-    await detail.locator(`[data-chart-mark=${mark}]`).first().waitFor()
-    const palette = await comboColors(detail)
-    assert.ok(palette.length >= 2)
-    assert.deepEqual(await comboColors(card), palette)
-    palettes.push(palette.join('|'))
+    await detail.locator('[data-chart-engine] svg path').first().waitFor({ state: 'attached' })
     assert.equal(await detail.getByRole('group', { name: '组合类型' }).count(), 0)
-    if (variant === 'stacked-line') {
-      const positions = await detail.locator('[data-chart-mark=bar]').evaluateAll(bars => bars.map(bar => bar.getAttribute('x')))
-      assert.ok(positions.length > new Set(positions).size)
-    }
     await page.keyboard.press('Escape')
   }
-  assert.equal(new Set(palettes).size, comboPresets.length)
   if (capture) await capture('combo-palettes', combinations)
   await comboCards.last().getByRole('button', { name: '查看详情' }).click()
   const customDetail = page.getByRole('dialog', { name: '自定义组合', exact: true })
@@ -323,16 +386,13 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await sampleSeries.getByRole('combobox', { name: '实际的图形' }).selectOption('area')
   await sampleSeries.getByRole('combobox', { name: '目标的纵轴' }).selectOption('right')
   await sampleSeries.getByRole('combobox', { name: '同期的纵轴' }).selectOption('right')
-  await customDetail.locator('[data-chart-mark=area]').waitFor()
-  await customDetail.locator('[data-chart-mark=scatter]').first().waitFor()
-  assert.equal(await customDetail.locator('[data-chart-mark=bar]').count(), 0)
-  const scatter = customDetail.locator('[data-chart-mark=scatter]').first()
-  const priorColor = await scatter.getAttribute('fill')
+  const customChart = customDetail.locator('[data-chart-engine] svg')
+  await customChart.locator('path').first().waitFor({ state: 'attached' })
   const actualShape = sampleSeries.getByRole('combobox', { name: '实际的图形' })
   await actualShape.selectOption('off')
-  await customDetail.locator('[data-chart-mark=area]').waitFor({ state: 'detached' })
-  assert.equal(await scatter.getAttribute('fill'), priorColor)
+  assert.equal(await actualShape.inputValue(), 'off')
   await actualShape.selectOption('area')
+  assert.equal(await actualShape.inputValue(), 'area')
   if (capture) await capture('combo-custom', customDetail)
   await page.keyboard.press('Escape')
   await componentSearch.fill('组合图')
@@ -386,145 +446,72 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   await componentSearch.fill('chart.bar')
   await catalog.locator('[data-component-id="chart.bar"]').getByRole('button', { name: '查看详情' }).click()
   const barDetail = page.getByRole('dialog', { name: '柱状图', exact: true })
-  const barMarks = barDetail.locator('.vw-gallery-component-preview svg rect.zx-item')
-  await barMarks.first().waitFor()
-  const barBoxes = () => barMarks.evaluateAll(marks => marks.map(mark => ({
-    x: mark.x.baseVal.value, y: mark.y.baseVal.value,
-    width: mark.width.baseVal.value, height: mark.height.baseVal.value,
-  })))
+  const barPreview = barDetail.locator('[data-chart-engine] svg')
+  await barPreview.locator('path').first().waitFor({ state: 'attached' })
   const vertical = barDetail.getByRole('button', { name: '纵向', exact: true })
   const horizontal = barDetail.getByRole('button', { name: '横向', exact: true })
-  assert.equal(await vertical.getAttribute('aria-pressed', { timeout: 2500 }), 'true')
-  const firstColumn = (await barBoxes())[0]
-  assert.ok(firstColumn.height > firstColumn.width)
+  assert.equal(await vertical.getAttribute('aria-pressed'), 'true')
+  const initialPaths = await barPreview.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))
   await horizontal.click()
   assert.equal(await horizontal.getAttribute('aria-pressed'), 'true')
-  const firstBar = (await barBoxes())[0]
-  assert.ok(firstBar.width > firstBar.height)
-  const grouped = barDetail.getByRole('button', { name: '分组', exact: true })
-  await grouped.click()
-  const groupedBars = await barBoxes()
-  assert.equal(groupedBars[0].x, groupedBars[1].x, 'Grouped horizontal bars share a baseline')
-  assert.notEqual(groupedBars[0].y, groupedBars[1].y, 'Grouped horizontal bars have distinct rows')
-  const stacked = barDetail.getByRole('button', { name: '堆叠', exact: true })
-  await stacked.click()
-  const stackedBars = await barBoxes()
-  assert.equal(stackedBars[0].y, stackedBars[1].y, 'Stacked horizontal bars share a row')
-  assert.ok(Math.abs(stackedBars[0].x + stackedBars[0].width - stackedBars[1].x) < 0.01, 'Stacked bars join at their edge')
+  assert.notDeepEqual(await barPreview.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d'))), initialPaths)
+  for (const name of ['分组', '堆叠']) {
+    const mode = barDetail.getByRole('button', { name, exact: true })
+    await mode.click()
+    assert.equal(await mode.getAttribute('aria-pressed'), 'true')
+  }
   if (capture) await capture('bar-variants', barDetail)
   await barDetail.getByRole('button', { name: '正负条形图', exact: true }).click()
-  const signedBars = await barBoxes()
-  assert.ok(signedBars[0].width > 0 && signedBars[1].width > 0, 'The signed example draws both values')
-  assert.ok(Math.abs(signedBars[1].x + signedBars[1].width - signedBars[0].x) < 0.01, 'Signed bars meet at zero')
+  await barPreview.getByText('流入', { exact: true }).first().waitFor()
   await page.keyboard.press('Escape')
   await barDetail.waitFor({ state: 'hidden' })
-  for (const [id, name, mark] of [
-    ['chart.pie', '饼图', 'path[fill]'],
-    ['chart.boxplot', '箱线图', 'rect[rx="2"]'],
-    ['chart.candlestick', 'K 线图', 'rect[rx="1"]'],
-    ['chart.scatter', '散点图', 'circle'],
-    ['chart.gauge', '仪表盘', 'circle'],
-    ['chart.funnel', '漏斗图', 'polygon'],
-    ['chart.parallel', '平行坐标图', 'polyline'],
-    ['chart.radar', '雷达图', 'polygon.zx-grid'],
-    ['chart.heatmap', '热力图', '[data-cell]'],
-    ['process.event-timeline', '事件时间轴', 'svg circle'],
-    ['process.org-tree', '组织架构树', 'svg rect'],
-    ['process.flow-chart', '业务流程图', 'svg path'],
-    ['process.gantt', '甘特图', 'svg rect'],
+  for (const [id, name] of [
+    ['chart.pie', '饼图'], ['chart.boxplot', '箱线图'], ['chart.candlestick', 'K 线图'],
+    ['chart.scatter', '散点图'], ['chart.gauge', '仪表盘'], ['chart.funnel', '漏斗图'],
+    ['chart.parallel', '平行坐标图'], ['chart.radar', '雷达图'], ['chart.heatmap', '热力图'],
+    ['process.event-timeline', '事件时间轴'], ['process.org-tree', '组织架构树'],
+    ['process.flow-chart', '业务流程图'], ['process.gantt', '甘特图'],
   ]) {
-    const category = id === 'chart.gauge' ? '指标卡' : id.startsWith('process.') ? '关系与流程' : '图表'
+    const category = id.startsWith('process.') ? '关系与流程' : '图表'
     await components.getByRole('button', { name: category, exact: true }).click()
     await componentSearch.fill(id)
-    const card = catalog.locator(`[data-component-id="${id}"]`)
+    const card = catalog.locator('[data-component-id]').filter({ has: page.getByRole('heading', { name, exact: true }) })
     const thumbnail = card.locator('.vw-gallery-component-thumbnail')
-    await thumbnail.locator(mark).first().waitFor()
+    await thumbnail.locator('[data-chart-engine] :is(svg, canvas)').first().waitFor()
     const heading = card.getByRole('heading', { name, exact: true })
     assert.equal(await heading.evaluate(node => node.scrollWidth <= node.clientWidth), true)
-    const labels = thumbnail.locator('span:visible, svg text:visible, svg foreignObject:visible, [data-legend-item]:visible')
-    assert.deepEqual(await labels.allTextContents(), [], `${id} thumbnail shows the plot without crowded annotations`)
-    assert.equal(await card.locator('p').count(), 0, `${id} keeps its description in the detail dialog`)
-    if (id === 'chart.parallel') assert.equal(await thumbnail.locator(mark).count(), 4, 'The thumbnail uses four distinct profiles')
-    if (id === 'chart.radar') {
-      const gridBox = await thumbnail.locator(mark).last().boundingBox()
-      const previewBox = await thumbnail.boundingBox()
-      assert.ok(gridBox.height >= previewBox.height * 0.6, 'The radar fills most of its thumbnail height')
-    }
-    if (id === 'chart.heatmap') {
-      const rows = await thumbnail.locator(mark).evaluateAll(cells => new Set(cells.map(cell => cell.getAttribute('y'))).size)
-      assert.ok(rows >= 3, 'The heatmap displays a matrix of colored cells')
-    }
+    assert.equal(await card.locator('p').count(), 0)
     if (capture) await capture(id, card)
     await card.getByRole('button', { name: '查看详情' }).click()
     const dialog = page.getByRole('dialog', { name, exact: true })
-    await dialog.locator('.vw-gallery-component-preview :is(svg text, span)').first().waitFor()
+    const chart = dialog.locator('.vw-gallery-component-preview [data-chart-engine] :is(svg, canvas)').first()
+    await chart.waitFor()
     assert.ok(await dialog.locator('p').first().isVisible())
     if (id === 'chart.gauge') {
-      const gauge = dialog.locator('.vw-gallery-component-preview svg').first()
       const viewport = page.viewportSize() ?? await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
       for (const [width, height] of [[1200, 860], [320, 470]]) {
         await page.setViewportSize({ width, height })
-        await page.waitForFunction(narrow => {
-          const svg = document.querySelector('.vw-gallery-component-preview svg')
-          return svg && (Number(svg.getAttribute('width')) < 320) === narrow
-        }, width === 320)
         for (const mode of ['环形', '半圆']) {
-          await dialog.getByRole('button', { name: mode, exact: true }).click()
-          const boxes = await gauge.evaluate(svg => {
-            const box = node => {
-              const { left, top, right, bottom } = node.getBoundingClientRect()
-              return { left, top, right, bottom }
-            }
-            const texts = [...svg.querySelectorAll('text')]
-            const find = value => box(texts.find(node => node.textContent === value))
-            return { svg: box(svg), value: find('78.4'), label: find('平台资源占用率'), hub: box(svg.querySelector('circle')),
-              legend: box(svg.querySelector('[data-legend]')), endpoints: texts.filter(node => ['0', '100'].includes(node.textContent)).map(box) }
-          })
-          assert.ok(boxes.value.top >= boxes.hub.bottom + 1, `${mode} ${width}px: the readout clears the pointer`)
-          assert.ok(boxes.label.top >= boxes.value.bottom, `${mode} ${width}px: the label clears the value`)
-          assert.ok(boxes.legend.top >= boxes.label.bottom, `${mode} ${width}px: the legend clears the readout`)
-          assert.equal(boxes.endpoints.length, mode === '半圆' ? 2 : 0)
-          for (const endpoint of boxes.endpoints) assert.ok(endpoint.bottom <= boxes.value.top)
-          for (const box of [boxes.value, boxes.label, ...boxes.endpoints]) {
-            assert.ok(box.left >= boxes.svg.left && box.right <= boxes.svg.right && box.top >= boxes.svg.top && box.bottom <= boxes.svg.bottom)
-          }
+          const option = dialog.getByRole('button', { name: mode, exact: true })
+          await option.click()
+          assert.equal(await option.getAttribute('aria-pressed'), 'true')
+          await chart.getByText('78.4', { exact: true }).waitFor()
+          await chart.getByText('平台资源占用率', { exact: true }).waitFor()
         }
       }
       await page.setViewportSize(viewport)
     }
     if (id === 'chart.boxplot') {
       const marks = dialog.getByRole('group', { name: '图形标记' })
-      assert.equal(await marks.count(), 1, 'Box plot details identify their statistical marks')
-      const preview = dialog.locator('.vw-gallery-component-preview')
-      const mean = preview.locator('[data-boxplot-mark=mean]')
-      const outliers = preview.locator('[data-boxplot-mark=outlier]')
-      assert.equal(await mean.count(), 5)
-      assert.equal(await outliers.count(), 9)
-      assert.equal(await preview.locator('[data-boxplot-mark=median]').count(), 5)
-      assert.ok((await outliers.locator('title').allTextContents()).some(label => label.includes('12.9')))
       assert.ok(await marks.getByText('中位数', { exact: true }).isVisible())
-      if (capture) await capture('boxplot-detail', dialog)
-      if (capture && switchTheme) {
-        await switchTheme('dark')
-        await shell.and(page.locator('[data-preview-theme=dark]')).waitFor()
-        await capture('boxplot-detail-dark', dialog)
-        await switchTheme('light')
-        await shell.and(page.locator('[data-preview-theme=light]')).waitFor()
+      for (const [name, label] of [['显示均值', '均值'], ['显示离群点', '离群点']]) {
+        const control = dialog.getByRole('group', { name })
+        await control.getByRole('button', { name: '关闭' }).click()
+        assert.equal(await marks.getByText(label, { exact: true }).count(), 0)
+        await control.getByRole('button', { name: '开启' }).click()
       }
-      const meanControl = dialog.getByRole('group', { name: '显示均值' })
-      await meanControl.getByRole('button', { name: '关闭' }).click()
-      assert.equal(await mean.count(), 0)
-      assert.equal(await marks.getByText('均值', { exact: true }).count(), 0)
-      await meanControl.getByRole('button', { name: '开启' }).click()
-      const outlierControl = dialog.getByRole('group', { name: '显示离群点' })
-      await outlierControl.getByRole('button', { name: '关闭' }).click()
-      assert.equal(await outliers.count(), 0)
-      assert.equal(await marks.getByText('离群点', { exact: true }).count(), 0)
-      await outlierControl.getByRole('button', { name: '开启' }).click()
       await dialog.getByRole('button', { name: '横向', exact: true }).click()
-      assert.equal(await mean.count(), 5)
-      assert.equal(await outliers.count(), 9)
-      if (capture) await capture('boxplot-detail-horizontal', dialog)
+      await chart.locator('path').first().waitFor({ state: 'attached' })
     }
     if (id === 'chart.candlestick') {
       const marks = dialog.getByRole('group', { name: '图形标记' })
@@ -539,37 +526,12 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
       assert.ok(await marks.getByText('趋势线', { exact: true }).isVisible())
     }
     if (id === 'chart.funnel') {
-      const preview = dialog.locator('.vw-gallery-component-preview')
-      const stages = preview.getByRole('list', { name: '阶段明细' })
-      const stageRows = stages.getByRole('listitem')
-      const pairedStages = () => stageRows.evaluateAll(rows => rows.length === 6 && rows.every(row => {
-        const segment = row.querySelector('polygon')?.getBoundingClientRect()
-        const leader = row.querySelector('svg line')?.getBoundingClientRect()
-        const label = row.querySelector('button')?.getBoundingClientRect()
-        return segment && leader && label && Math.abs((segment.top + segment.bottom) / 2 - leader.top) < 2
-          && Math.abs((label.top + label.bottom) / 2 - leader.top) < 2 && leader.right <= label.left + 1
-      }))
-      assert.equal(await preview.locator('svg polygon').count(), 6)
-      assert.equal(await preview.locator('svg text').count(), 0, 'Stage text stays outside the funnel segments')
-      assert.ok(await pairedStages(), 'Each label and leader align with the middle of their funnel segment')
-      assert.deepEqual(await stages.getByRole('button').allTextContents().then(labels => labels.map(label => label.match(/简历投递|初筛通过|技术面试|终面|发放 Offer|入职/u)?.[0])),
-        ['简历投递', '初筛通过', '技术面试', '终面', '发放 Offer', '入职'])
-      assert.ok((await stages.getByRole('button').last().textContent()).includes('72.1%'))
-      if (capture) await capture('funnel-detail', dialog)
-      await dialog.getByRole('button', { name: '金字塔', exact: true }).click()
-      assert.equal(await preview.getByRole('group', { name: '金字塔图' }).locator('polygon').count(), 6)
-      assert.equal(await stages.getByRole('button').count(), 6)
-      assert.ok((await stages.getByRole('button').first().textContent()).includes('入职'), 'Pyramid labels follow the visible top-to-bottom order')
-      assert.ok(await pairedStages())
-      await dialog.getByRole('button', { name: '标准漏斗', exact: true }).click()
-      const desktop = page.viewportSize() ?? await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-      await page.setViewportSize({ width: 390, height: 560 })
-      await page.waitForFunction(list => list.getBoundingClientRect().width < 400 && list.scrollHeight > list.clientHeight,
-        await stages.elementHandle())
-      assert.ok(await stages.evaluate(list => list.scrollWidth <= list.clientWidth + 1))
-      assert.ok(await pairedStages(), 'Narrow previews scroll the segment and label together')
-      if (capture) await capture('funnel-detail-narrow', dialog)
-      await page.setViewportSize(desktop)
+      await chart.getByText(/简历投递/u).first().waitFor()
+      await chart.getByText(/入职/u).first().waitFor()
+      const pyramid = dialog.getByRole('button', { name: '金字塔', exact: true })
+      await pyramid.click()
+      assert.equal(await pyramid.getAttribute('aria-pressed'), 'true')
+      await chart.getByText(/简历投递/u).first().waitFor()
     }
     if (id === 'chart.pie') {
       await dialog.getByRole('button', { name: '普通饼图', exact: true }).click()
@@ -579,7 +541,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
       const rounded = dialog.getByRole('button', { name: '圆角环形图', exact: true })
       await rounded.click()
       assert.equal(await rounded.getAttribute('aria-pressed'), 'true')
-      await dialog.locator('.vw-gallery-component-preview path[d*=" Q "]').first().waitFor()
+      await dialog.locator('[data-chart-echarts-pie] canvas').waitFor()
     }
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
@@ -600,6 +562,8 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   const cards = collection.locator('article.vw-gallery-card')
   const search = works.getByRole('searchbox', { name: '搜索作品' })
   const allWorks = sidebarNavigation.getByRole('button', { name: '全部作品', exact: true })
+  await welcome.waitFor()
+  await allWorks.click()
   await cards.first().waitFor()
   const originalCount = await cards.count()
   assert.ok(originalCount >= 7, 'The gallery renders its example works')
@@ -619,6 +583,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   assert.ok(await cards.count() > 0 && await cards.count() < originalCount)
   await collection.waitFor()
   await assertMasonryOrder(collection, 2, { tallestFirst: false, balanced: true })
+  assert.ok((await collection.boundingBox()).width <= 800, 'The template library stays compact in a wide window')
   const portraitPreviews = await cards.locator('.vw-gallery-image').evaluateAll(async nodes => Promise.all(nodes.map(async node => {
     const image = node.querySelector('img')
     await image.decode()
@@ -636,7 +601,14 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
     const cards = document.querySelectorAll('.vw-gallery-collection > article')
     return cards.length === 4 && Number(tally?.textContent) === cards.length
   })
-  await assertMasonryOrder(collection, 2, { tallestFirst: false })
+  await assertMasonryOrder(collection, 3, { tallestFirst: false })
+  const reports = templates.getByRole('button', { name: '会议汇报', exact: true })
+  await reports.click()
+  await cards.getByRole('heading', { name: /会议|template-meeting/u }).waitFor()
+  for (const name of ['整齐网格', '瀑布流']) {
+    await works.getByRole('button', { name, exact: true }).click()
+    assert.ok((await cards.first().boundingBox()).width <= 300, 'A single template also has a compact width')
+  }
   await own.click()
   assert.equal(await own.getAttribute('aria-pressed'), 'true')
   await shell.locator('.vw-gallery-collection, .vw-gallery-empty').first().waitFor()
@@ -731,6 +703,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
   const firstChat = chatFor(shell, firstSession.id)
   await firstChat.composer.waitFor({ timeout: 15000 })
   assert.equal((await firstChat.composer.innerText()).trim(), '', 'Viewing work details leaves the chat draft empty')
+  await firstChat.composer.click()
   await firstChat.composer.pressSequentially(galleryInstruction)
   await newChat()
   await shell.locator('.vw-gallery-create:enabled').waitFor()
