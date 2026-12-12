@@ -166,7 +166,12 @@ function apply(ctx: ClientCtx): void {
       ...(galleryNavigation === undefined ? {} : { navigation: galleryNavigation }),
       ...(renderGalleryConversation ? { renderConversation: (sessionId: string, theme: 'light' | 'dark', composerActions: ReactElement) =>
         renderGalleryConversation(sessionId, undefined, { theme, onOpenCanvas: openSessionArtifact,
-          onDraftTargetReady: handleDraftTargetReady, composerActions }) } : {}),
+          onDraftTargetReady: handleDraftTargetReady, composerActions,
+          regionAction: (session, prompt, send) => {
+            const current = readCreationDraft(session)
+            if (!current || current.draft.trim() || current.attachmentIds?.length || current.occurrences?.length) return false
+            return send ? submitCreationPrompt(session, prompt, current.draftRev) : insertCreationPrompt(session, prompt)
+          } }) } : {}),
     })
     return h(App, {
       lang: langOf(), makeT, onReturnToSession: returnToSession, sessionContextKnown,

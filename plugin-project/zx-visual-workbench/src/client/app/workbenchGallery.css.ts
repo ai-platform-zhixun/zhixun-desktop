@@ -349,6 +349,9 @@ export const GALLERY_CSS = `
 .vw-gallery-draft-planning-layout :is(h4, p), .vw-gallery-draft-context p { margin: 0; overflow-wrap: anywhere; }
 .vw-gallery-draft-planning-layout h4 { margin-block-end: 6px; }
 .vw-gallery-draft-planning-layout p { color: var(--wg-muted); font-size: 13px; }
+.vw-draft-regions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vw-draft-regions p { width: 100%; line-height: 1.6; }
+.vw-draft-regions button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .vw-gallery-draft-context { margin-block: 0 8px; padding: 7px 10px; border: 1px solid var(--wg-border); border-radius: 7px; font-size: 12px; }
 .vw-gallery-draft-context summary { cursor: pointer; }
 .vw-gallery-draft-context :is(p, ul) { margin-block: 6px; }

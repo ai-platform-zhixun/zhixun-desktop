@@ -114,6 +114,7 @@ export interface PageFilter {
 
 /** Business context retained with the exact page revision it produced. */
 export interface DraftPageContext {
+  regions?: import('./draftRegions').DraftRegion[]
   goal?: string
   confirmedFocus?: string
   assumptions?: string[]

@@ -30,6 +30,10 @@ export const DRAFT_CHART = {
     description: 'One main view answers the leading question. Assign other cards supporting roles.' },
 } as const
 export const DRAFT_APPEARANCE = {
+  nextRegion: { type: 'object', description: 'For staged drafts only. Save ready cards and defer this unresolved area. No placeholder chart.',
+    additionalProperties: false, properties: {
+      title: REQUIRED_STRING, question: REQUIRED_STRING, options: { type: 'array', required: true, items: STRING },
+    } },
   planId: { ...STRING, enum: DRAFT_PLAN_IDS, description: 'Built-in composition plan. Omit charts to use its complete composition.' },
   purpose: { ...STRING, description: 'The business question the reader wants to answer. Keep the confirmed measure, unit and scope.' },
   assumptions: { type: 'array', items: STRING, description: 'Reversible suggestions applied to this draft, such as a default period or sorting. User choices and business facts are separate.' },

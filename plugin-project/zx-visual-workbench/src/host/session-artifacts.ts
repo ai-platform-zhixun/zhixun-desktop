@@ -1,3 +1,4 @@
+import { validRegions } from '../shared/draftRegions'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
@@ -33,6 +34,7 @@ export function readDocument(value: unknown): WorkbenchDoc {
   const valid = value.pages.every(page => isRecord(page) && typeof page.id === 'string' && typeof page.name === 'string'
     && ['grid', 'rows'].includes(String(page.layout)) && Array.isArray(page.blocks) && Array.isArray(page.filters)
     && (page.draftContext === undefined || isRecord(page.draftContext) &&
+      (page.draftContext.regions === undefined || validRegions(page.draftContext.regions)) &&
       [page.draftContext.goal, page.draftContext.confirmedFocus].every(text => text === undefined || typeof text === 'string' && text.length <= 2400) &&
       (page.draftContext.assumptions === undefined || Array.isArray(page.draftContext.assumptions) &&
         page.draftContext.assumptions.length <= 8 && page.draftContext.assumptions.every(text => typeof text === 'string' && text.length <= 200)))

@@ -346,7 +346,7 @@ export class GalleryWorkspaceStore {
       operationSignal.throwIfAborted()
       if (this.draftTurns.get(sessionId) !== turn || this.canvas.has(sessionId)) throw new StoreError('conflict', '草稿请求的会话或编辑范围已更改。')
       const current = this.draftTargetFor(sessionId)
-      if (turn.intent.semantic && target && (turn.reviewed || current) &&
+      if (target && (turn.reviewed || current) &&
         (current?.artifactId !== target.artifactId || current?.revisionId !== target.revisionId || current?.pageId !== target.pageId)) {
         throw new StoreError('conflict', '当前草稿页面或版本已切换，请在当前页面重新提交修改。')
       }

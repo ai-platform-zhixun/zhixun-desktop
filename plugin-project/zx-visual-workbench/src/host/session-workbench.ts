@@ -1,3 +1,4 @@
+import { regionsFor } from '../shared/draftRegions'
 import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
 import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
@@ -970,6 +971,15 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         throw new StoreError('invalid-draft-example',
           `「${block.title}」缺少可展示的业务示意数据。保留当前业务口径，在 draftExamples 提供示意行，在该卡的 example 中引用数据集 ID 并映射字段角色${fields ? `：${fields}` : ''}。若该卡只重复已有结论且用户未要求，去掉它。`)
       }
+    }
+    if (kind === 'draft' && owner.galleryDraft) {
+      const id = activePage?.id ?? doc.pages[0]?.id
+      doc = { ...doc, pages: doc.pages.map(page => {
+        if (page.id !== id || (!page.draftContext?.regions && !input.nextRegion && page.blocks.length < 2)) return page
+        const regions = regionsFor(page.blocks, page.draftContext?.regions ?? activePage?.draftContext?.regions,
+          owner.draftRequirements ?? purpose ?? '', input.nextRegion)
+        return { ...page, draftContext: { ...page.draftContext, regions } }
+      }) }
     }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&

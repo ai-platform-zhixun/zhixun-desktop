@@ -1,3 +1,4 @@
+import { DraftRegionOutline } from './app/DraftOutline'
 import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { draftWorkTitle } from '../shared/draftTitles'
@@ -16,6 +17,7 @@ export interface GalleryDraftReviewOptions {
   onOpenCanvas: (open: WorkbenchOpen) => void
   onDraftTargetReady?: (sessionId: string, ready: boolean) => void
   composerActions?: ReactElement
+  regionAction?: (session: string, prompt: string, send: boolean) => boolean
 }
 
 export const GalleryDraftContext = createContext<((receipt: WorkbenchReceipt, event?: ResultEvent) => void) | undefined>(undefined)
@@ -108,6 +110,8 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
       </aside>}
       {receipt && open && <DraftPreview key={`${receipt.artifactId}:${receipt.revisionId}`} receipt={receipt} lang={lang} theme={options.theme}
         initialPageId={target?.pageId ?? receipt.pageId ?? previousPage}
+        action={ready && target?.pending && target.artifactId === receipt.artifactId && target.revisionId === receipt.revisionId
+          ? { pageId: target.pageId, run: options.regionAction } : undefined}
         onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} progress={progress} />}
       <div className="vw-gallery-draft-chat">
         {children(ready)}
@@ -128,7 +132,8 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
   </GalleryDraftContext.Provider>
 }
 
-function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose, progress }: {
+function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose, progress, action }: {
+  action?: { pageId: string; run?: GalleryDraftReviewOptions['regionAction'] }
   receipt: WorkbenchReceipt; lang: Lang; theme: GalleryDraftReviewOptions['theme']; initialPageId?: string; onView: (target: DraftLocation) => void
   onOpenCanvas: GalleryDraftReviewOptions['onOpenCanvas']; onClose: () => void
   progress?: DraftProgress
@@ -177,6 +182,9 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
         onChange={event => setPageId(event.target.value)}>
         {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
       </select>}
+      {pending && context?.regions && context.regions.length > 1 && <DraftRegionOutline key={viewedPageId} regions={context.regions} lang={lang}
+        submit={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, true) : undefined}
+        insert={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, false) : undefined} />}
       {progress?.question && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}
       {context && (context.goal || context.confirmedFocus || context.assumptions?.length) && <details className="vw-gallery-draft-context">
         <summary>{t('draft.context')}</summary>
