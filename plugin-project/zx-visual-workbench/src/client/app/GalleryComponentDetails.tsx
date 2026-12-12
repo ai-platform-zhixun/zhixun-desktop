@@ -9,6 +9,7 @@ import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
 import { GalleryComponentPreview } from './GalleryComponentDirectory'
 import { activePresetSettings, GalleryComponentReference } from './GalleryComponentReference'
+import { GalleryDetails } from './GalleryDetails'
 import { ScatterBrushPreview } from './ScatterBrushPreview'
 import { galleryVariantPreview, type GalleryVariantValues } from './galleryComponentCatalog'
 
@@ -115,12 +116,16 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   return controls
 }
 
-export function GalleryComponentDetails({ definition, theme, lang, initialValues, onUse }: {
+export function GalleryComponentDetails({ definition, theme, lang, initialValues, title, description, closeLabel, onClose, onUse }: {
   definition: ComponentDefinition<unknown>
   theme: 'light' | 'dark'
   lang: Lang
   initialValues?: GalleryVariantValues
-  onUse?: (sample: ReturnType<typeof galleryVariantPreview>) => void
+  title: string
+  description: string
+  closeLabel: string
+  onClose: () => void
+  onUse: (sample: ReturnType<typeof galleryVariantPreview>) => void
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
   const [comboSettings, setComboSettings] = useState(initialComboSettings)
@@ -151,7 +156,12 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       setting.kind === 'off' ? [] : [{ ...setting, kind: setting.kind, name: comboPreviewMeasures[index] }]),
   } } : preview
   return (
-    <>
+    <GalleryDetails title={title} description={description} closeLabel={closeLabel} onClose={onClose}
+      actions={
+        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onUse(customPreview)}>
+          {lang === 'zh' ? '添加到画布' : 'Add to canvas'}
+        </button>
+      }>
       {groups.length > 0 && <div className="vw-gallery-variants">
         {groups.map(group => (
           <div className="vw-gallery-variant-row" key={group.key} role="group" aria-label={group.label[lang]}>
@@ -202,33 +212,31 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       {definition.id === 'chart.scatter' && values['brush'] === true
         ? <ScatterBrushPreview definition={definition} theme={theme} lang={lang} previewConfig={preview.previewConfig} />
         : <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />}
-      <dl className="vw-gallery-component-usage">
-        <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
-        <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
-        {(usage || required || optional) && (
-          <div><dt>{lang === 'zh' ? '数据绑定' : 'Data binding'}</dt>
-            <dd className="vw-gallery-binding-summary">
-              {required && <div><strong>{lang === 'zh' ? '必填' : 'Required'}</strong> {required}</div>}
-              {optional && <div><strong>{lang === 'zh' ? '可选' : 'Optional'}</strong> {optional}</div>}
-              {usage && <div>{usage.bindingNote[lang]}</div>}
-            </dd>
-          </div>
-        )}
-        {(usage?.operation || interactions) && <div>
-          <dt>{usage?.operation ? (lang === 'zh' ? '怎么操作' : 'How to use') : (lang === 'zh' ? '可用交互' : 'Interactions')}</dt>
-          <dd>{usage?.operation?.[lang] ?? interactions}</dd>
-        </div>}
-        {presets.length > 0 && <div><dt>{lang === 'zh' ? '预设设置' : 'Preset settings'}</dt><dd>{presets.join(separator)}</dd></div>}
-        <div><dt>{lang === 'zh' ? '业务示例' : 'Example'}</dt><dd>{guidance.example[lang]}</dd></div>
-        <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
-        {alternatives && <div><dt>{lang === 'zh' ? '备选组件' : 'Alternatives'}</dt><dd>{alternatives}</dd></div>}
-      </dl>
-      <GalleryComponentReference definition={definition} props={preview.previewConfig} geometry={guidance.geometry} lang={lang} />
-      {onUse && <div className="vw-gallery-template-action">
-        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onUse(customPreview)}>
-          {lang === 'zh' ? '添加到画布' : 'Add to canvas'}
-        </button>
-      </div>}
-    </>
+      <details className="vw-gallery-preview-guide">
+        <summary>{lang === 'zh' ? '使用说明' : 'Usage guide'}</summary>
+        <dl className="vw-gallery-component-usage">
+          <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
+          {(usage || required || optional) && (
+            <div><dt>{lang === 'zh' ? '数据绑定' : 'Data binding'}</dt>
+              <dd className="vw-gallery-binding-summary">
+                {required && <div><strong>{lang === 'zh' ? '必填' : 'Required'}</strong> {required}</div>}
+                {optional && <div><strong>{lang === 'zh' ? '可选' : 'Optional'}</strong> {optional}</div>}
+                {usage && <div>{usage.bindingNote[lang]}</div>}
+              </dd>
+            </div>
+          )}
+          {(usage?.operation || interactions) && <div>
+            <dt>{usage?.operation ? (lang === 'zh' ? '怎么操作' : 'How to use') : (lang === 'zh' ? '可用交互' : 'Interactions')}</dt>
+            <dd>{usage?.operation?.[lang] ?? interactions}</dd>
+          </div>}
+          {presets.length > 0 && <div><dt>{lang === 'zh' ? '预设设置' : 'Preset settings'}</dt><dd>{presets.join(separator)}</dd></div>}
+          <div><dt>{lang === 'zh' ? '业务示例' : 'Example'}</dt><dd>{guidance.example[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
+          {alternatives && <div><dt>{lang === 'zh' ? '备选组件' : 'Alternatives'}</dt><dd>{alternatives}</dd></div>}
+        </dl>
+        <GalleryComponentReference definition={definition} props={preview.previewConfig} geometry={guidance.geometry} lang={lang} />
+      </details>
+    </GalleryDetails>
   )
 }

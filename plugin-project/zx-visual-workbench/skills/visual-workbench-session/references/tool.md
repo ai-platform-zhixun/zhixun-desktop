@@ -2,7 +2,7 @@
 
 ## 查组件和真实字段
 
-`visual_workbench_catalog` 接受可选的 `query`、`kind`、`limit`。查回 `id`、`fields`、`suggestedMapping`、`propsSchema`、`styleSchema` 和 `events`。字段映射中的值使用实际列名。多列角色使用注册目录声明的多字段能力。
+`visual_workbench_catalog` 可按需要分步调用。用 `view: "summary"` 查询业务目标，多个目标在 `query` 中按分号分开。返回组件和变体 ID、业务用途及必需角色。候选接近时用 `view: "compare"` 读取适用条件、限制和备选。确定方案后用 `view: "configuration"` 查已选项的可绑定字段、默认属性、尺寸、事件和已核验的样例差异。后两种用同一个 `selection` 数组批量传入精确的 `componentId` 和可选的 `variant`。找不到的项出现在 `unavailable`。已知且兼容的配置可直接提交。字段映射使用实际列名，多列角色按注册目录声明绑定。
 
 `visual_workbench` 支持 `chart`、`group`、`draft`、`employee`、`template` 和画布内的 `edit`。数据可以来自当前会话附件 `source.attachmentId`、指定工作表 `source.sheet`、同一会话的成果及版本，或当前绑定项目已保存的 `source.projectSourceId`。行数组 `source.rows` 仅用于会话已提供的实际记录，并以 `source.inputName` 记录来源。
 

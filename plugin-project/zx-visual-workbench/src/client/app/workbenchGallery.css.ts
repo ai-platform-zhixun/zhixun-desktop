@@ -407,6 +407,10 @@ export const GALLERY_CSS = `
 .vw-gallery-refine button { justify-self: end; border-color: var(--wg-accent); }
 .vw-gallery-refine-state { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--wg-muted); font-size: 12px; }
 .vw-gallery-variants { display: grid; gap: 8px; margin-block-end: 12px; }
+.vw-gallery-preview-guide { margin-top: 10px; font-size: 12px; }
+.vw-gallery-preview-guide > summary { width: fit-content; max-width: 100%; padding: 5px 0; color: var(--wg-ink); cursor: pointer; font-weight: 600; }
+.vw-gallery-preview-guide .vw-gallery-component-usage { margin: 0; padding: 6px 0 12px; border-top: 0; }
+.vw-gallery-preview-actions { flex: none; gap: 8px; padding-inline: 12px; }
 .vw-gallery-component-usage { display: grid; gap: 8px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--wg-border); font-size: 12px; }
 .vw-gallery-component-usage > div { display: grid; grid-template-columns: minmax(4em, max-content) minmax(0, 1fr); gap: 10px; }
 .vw-gallery-component-usage dt { color: var(--wg-muted); font-weight: 600; }

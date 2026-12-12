@@ -78,6 +78,14 @@ function belongsToGroup(facets: Set<LibraryFacet>, group: typeof galleryChartGro
   return !group || group.facets.some(facet => facets.has(facet))
 }
 
+export function bindableGroupForSample(example: OfficialExample, currentGroup?: GalleryChartGroupId): GalleryChartGroupId | undefined {
+  const facets = exampleFacets(example)
+  const compatible = galleryChartGroups.filter(group => belongsToGroup(facets, group)
+    && [...components.values()].some(component => belongsToGroup(component.facets, group)))
+  return compatible.find(group => group.id === currentGroup)?.id
+    ?? compatible.find(group => group.id === example.categories[0])?.id ?? compatible[0]?.id
+}
+
 export function galleryLibraryResults(category: GalleryChartGroupId | undefined, facet: LibraryFacet | undefined, query: string) {
   const group = galleryChartGroups.find(item => item.id === category)
   const needle = query.normalize('NFKC').trim().toLowerCase()

@@ -34,6 +34,7 @@ export interface CatalogComponent {
   styleSchema?: SchemaNode
   draftGuidance?: DraftComponentGuidance
   draftVariants?: DraftComponentVariant[]
+  sampleReferences?: { variant?: string; title: LocalText; difference: LocalText }[]
 }
 
 let catalog: CatalogComponent[] | undefined

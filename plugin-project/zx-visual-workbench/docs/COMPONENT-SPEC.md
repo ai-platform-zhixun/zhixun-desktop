@@ -60,6 +60,10 @@
 
 组件详情从注册定义读取绑定字段，从 [组件操作说明](../src/shared/componentUsage.ts) 读取当前变体的数据约束和操作步骤。图型切换后同步更新字段和说明。对已核验的样例，在 [样例说明登记](../src/client/app/gallerySampleUsage.ts) 中关联业务组件及变体，并写清样例独有的差异。样例详情可以打开对应组件，供用户绑定自己的数据。
 
+详情默认展示预览、变体和画布操作。「使用说明」和「样例说明」默认收起。配置、尺寸与联动位于使用说明内。已核对组件与变体对应关系的样例可从「用自己的数据」打开对应组件。其余样例在说明中提供同类可绑定组件的入口（有同类时）。样例渲染继续使用随包数据。
+
+模型通过同一份目录获取三种信息。先看候选用途和所需字段角色，遇到相近候选再比较边界，绑定或精调时批量取已选组件的配置。配置限定到选中的变体，并附上已核对的样例差异。旧目录参数继续兼容。构建检查所有注册组件及变体的双语选型说明、数据字段引用、备选 ID 和样例映射。
+
 - 选型按 [AntV AVA 的图型条目](https://github.com/antvis/AVA/blob/5b75559d8cd0d365fededab8299909f1f02b4099/src/visualization/vis.ts) 核对目的、字段和限制。变体沿用 [Quanthea 的配方组织](https://github.com/jboix/quanthea/blob/f9732c2d66623cd72b51a55d4fe6ceffa1013056/packages/shared/src/chart-recipes/recipe.ts) 思路，共用基础说明并展示实际变动的预设。
 - 「配置、尺寸与联动」从注册定义读取属性、样式、当前预设值、可选范围和事件字段。详细程度参考 [DataRoom 的组件配置](https://github.com/gcpaas/DataRoom/blob/7b1b380abe823b6e161dbd3c2fe34dad2d7eefc6/dataRoomServer/src/main/resources/mcp/component-configs/DrBarChart.config.json) 和 [json-render 的组件目录](https://github.com/vercel-labs/json-render/blob/e1b75b699bb2bbb98c320a7a7418df0c9f2b5724/examples/dashboard/lib/render/catalog.ts)。属性值、可选范围和事件以数图当前实现为准。
 - 构建核对每张可绑定卡片的双语选型及数据说明、字段引用和样例索引。样例的工具提示、图例、缩放和时间轴说明从离线绘制后的配置取证。样例使用内置数据，业务数据绑定走相应的注册组件。更新样例快照后，将 `ZX_EDITOR_CHROMIUM` 指向本机 Chromium，再运行 `npm run index:sample-usage` 更新索引。
