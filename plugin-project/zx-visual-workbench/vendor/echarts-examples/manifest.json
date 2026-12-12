@@ -11,7 +11,6 @@
         "custom"
       ],
       "source": "examples/ts/bar-histogram.ts",
-      "thumbnail": "data/thumb/bar-histogram.webp",
       "webgl": false,
       "dark": false
     },
@@ -25,7 +24,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-simple.ts",
-      "thumbnail": "data/thumb/bar-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -39,7 +37,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-tick-align.ts",
-      "thumbnail": "data/thumb/bar-tick-align.webp",
       "webgl": false,
       "dark": false
     },
@@ -53,7 +50,6 @@
         "calendar"
       ],
       "source": "examples/ts/calendar-simple.ts",
-      "thumbnail": "data/thumb/calendar-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -67,7 +63,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-simple.ts",
-      "thumbnail": "data/thumb/candlestick-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -81,7 +76,6 @@
         "chord"
       ],
       "source": "examples/ts/chord-simple.ts",
-      "thumbnail": "data/thumb/chord-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -96,7 +90,6 @@
         "bar"
       ],
       "source": "examples/ts/data-transform-sort-bar.ts",
-      "thumbnail": "data/thumb/data-transform-sort-bar.webp",
       "webgl": false,
       "dark": false
     },
@@ -110,7 +103,6 @@
         "heatmap"
       ],
       "source": "examples/ts/heatmap-cartesian.ts",
-      "thumbnail": "data/thumb/heatmap-cartesian.webp",
       "webgl": false,
       "dark": false
     },
@@ -124,7 +116,6 @@
         "line"
       ],
       "source": "examples/ts/line-simple.ts",
-      "thumbnail": "data/thumb/line-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -138,7 +129,6 @@
         "line"
       ],
       "source": "examples/ts/line-smooth.ts",
-      "thumbnail": "data/thumb/line-smooth.webp",
       "webgl": false,
       "dark": false
     },
@@ -152,7 +142,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-simple.ts",
-      "thumbnail": "data/thumb/pie-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -166,7 +155,6 @@
         "radar"
       ],
       "source": "examples/ts/radar.ts",
-      "thumbnail": "data/thumb/radar.webp",
       "webgl": false,
       "dark": false
     },
@@ -180,7 +168,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-simple.ts",
-      "thumbnail": "data/thumb/sankey-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -194,7 +181,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-simple.ts",
-      "thumbnail": "data/thumb/scatter-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -208,7 +194,6 @@
         "line"
       ],
       "source": "examples/ts/area-basic.ts",
-      "thumbnail": "data/thumb/area-basic.webp",
       "webgl": false,
       "dark": false
     },
@@ -222,7 +207,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-background.ts",
-      "thumbnail": "data/thumb/bar-background.webp",
       "webgl": false,
       "dark": false
     },
@@ -236,7 +220,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-data-color.ts",
-      "thumbnail": "data/thumb/bar-data-color.webp",
       "webgl": false,
       "dark": false
     },
@@ -250,7 +233,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-waterfall.ts",
-      "thumbnail": "data/thumb/bar-waterfall.webp",
       "webgl": false,
       "dark": false
     },
@@ -265,7 +247,6 @@
         "heatmap"
       ],
       "source": "examples/ts/calendar-heatmap.ts",
-      "thumbnail": "data/thumb/calendar-heatmap.webp",
       "webgl": false,
       "dark": false
     },
@@ -280,7 +261,6 @@
         "heatmap"
       ],
       "source": "examples/ts/calendar-vertical.ts",
-      "thumbnail": "data/thumb/calendar-vertical.webp",
       "webgl": false,
       "dark": false
     },
@@ -294,7 +274,6 @@
         "chord"
       ],
       "source": "examples/ts/chord-minAngle.ts",
-      "thumbnail": "data/thumb/chord-minAngle.webp",
       "webgl": false,
       "dark": false
     },
@@ -308,7 +287,6 @@
         "candlestick"
       ],
       "source": "examples/ts/custom-ohlc.ts",
-      "thumbnail": "data/thumb/custom-ohlc.webp",
       "webgl": false,
       "dark": false
     },
@@ -322,7 +300,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-profit.ts",
-      "thumbnail": "data/thumb/custom-profit.webp",
       "webgl": false,
       "dark": false
     },
@@ -337,7 +314,6 @@
         "bar"
       ],
       "source": "examples/ts/dataset-encode0.ts",
-      "thumbnail": "data/thumb/dataset-encode0.webp",
       "webgl": false,
       "dark": false
     },
@@ -351,7 +327,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge.ts",
-      "thumbnail": "data/thumb/gauge.webp",
       "webgl": false,
       "dark": false
     },
@@ -365,7 +340,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-simple.ts",
-      "thumbnail": "data/thumb/gauge-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -379,7 +353,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-force2.ts",
-      "thumbnail": "data/thumb/graph-force2.webp",
       "webgl": false,
       "dark": false
     },
@@ -393,7 +366,6 @@
         "line"
       ],
       "source": "examples/ts/line-stack.ts",
-      "thumbnail": "data/thumb/line-stack.webp",
       "webgl": false,
       "dark": false
     },
@@ -407,7 +379,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-simple.ts",
-      "thumbnail": "data/thumb/matrix-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -421,7 +392,6 @@
         "parallel"
       ],
       "source": "examples/ts/parallel-simple.ts",
-      "thumbnail": "data/thumb/parallel-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -435,7 +405,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-borderRadius.ts",
-      "thumbnail": "data/thumb/pie-borderRadius.webp",
       "webgl": false,
       "dark": false
     },
@@ -449,7 +418,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-doughnut.ts",
-      "thumbnail": "data/thumb/pie-doughnut.webp",
       "webgl": false,
       "dark": false
     },
@@ -463,7 +431,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-half-donut.ts",
-      "thumbnail": "data/thumb/pie-half-donut.webp",
       "webgl": false,
       "dark": false
     },
@@ -477,7 +444,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-padAngle.ts",
-      "thumbnail": "data/thumb/pie-padAngle.webp",
       "webgl": false,
       "dark": false
     },
@@ -491,7 +457,6 @@
         "radar"
       ],
       "source": "examples/ts/radar-aqi.ts",
-      "thumbnail": "data/thumb/radar-aqi.webp",
       "webgl": false,
       "dark": false
     },
@@ -505,7 +470,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-vertical.ts",
-      "thumbnail": "data/thumb/sankey-vertical.webp",
       "webgl": false,
       "dark": false
     },
@@ -519,7 +483,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-anscombe-quartet.ts",
-      "thumbnail": "data/thumb/scatter-anscombe-quartet.webp",
       "webgl": false,
       "dark": false
     },
@@ -533,7 +496,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-clustering.ts",
-      "thumbnail": "data/thumb/scatter-clustering.webp",
       "webgl": false,
       "dark": false
     },
@@ -547,7 +509,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-clustering-process.js",
-      "thumbnail": "data/thumb/scatter-clustering-process.webp",
       "webgl": false,
       "dark": false
     },
@@ -561,10 +522,8 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-exponential-regression.ts",
-      "thumbnail": "data/thumb/scatter-exponential-regression.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "sunburst-simple",
@@ -576,7 +535,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-simple.ts",
-      "thumbnail": "data/thumb/sunburst-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -590,7 +548,6 @@
         "line"
       ],
       "source": "examples/ts/area-stack.ts",
-      "thumbnail": "data/thumb/area-stack.webp",
       "webgl": false,
       "dark": false
     },
@@ -604,7 +561,6 @@
         "line"
       ],
       "source": "examples/ts/area-stack-gradient.ts",
-      "thumbnail": "data/thumb/area-stack-gradient.webp",
       "webgl": false,
       "dark": false
     },
@@ -618,7 +574,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-negative2.ts",
-      "thumbnail": "data/thumb/bar-negative2.webp",
       "webgl": false,
       "dark": false
     },
@@ -632,7 +587,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-polar-label-radial.ts",
-      "thumbnail": "data/thumb/bar-polar-label-radial.webp",
       "webgl": false,
       "dark": false
     },
@@ -646,7 +600,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-polar-label-tangential.ts",
-      "thumbnail": "data/thumb/bar-polar-label-tangential.webp",
       "webgl": false,
       "dark": false
     },
@@ -660,7 +613,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-y-category.ts",
-      "thumbnail": "data/thumb/bar-y-category.webp",
       "webgl": false,
       "dark": false
     },
@@ -674,7 +626,6 @@
         "line"
       ],
       "source": "examples/ts/bump-chart.ts",
-      "thumbnail": "data/thumb/bump-chart.webp",
       "webgl": false,
       "dark": false
     },
@@ -688,7 +639,6 @@
         "calendar"
       ],
       "source": "examples/ts/calendar-horizontal.ts",
-      "thumbnail": "data/thumb/calendar-horizontal.webp",
       "webgl": false,
       "dark": false
     },
@@ -702,7 +652,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-sh.ts",
-      "thumbnail": "data/thumb/candlestick-sh.webp",
       "webgl": false,
       "dark": false
     },
@@ -717,7 +666,6 @@
         "dataZoom"
       ],
       "source": "examples/ts/custom-error-scatter.ts",
-      "thumbnail": "data/thumb/custom-error-scatter.webp",
       "webgl": false,
       "dark": false
     },
@@ -731,7 +679,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-speed.ts",
-      "thumbnail": "data/thumb/gauge-speed.webp",
       "webgl": false,
       "dark": false
     },
@@ -745,7 +692,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-grid.ts",
-      "thumbnail": "data/thumb/graph-grid.webp",
       "webgl": false,
       "dark": false
     },
@@ -759,7 +705,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-simple.ts",
-      "thumbnail": "data/thumb/graph-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -773,7 +718,6 @@
         "heatmap"
       ],
       "source": "examples/ts/heatmap-large.ts",
-      "thumbnail": "data/thumb/heatmap-large.webp",
       "webgl": false,
       "dark": false
     },
@@ -787,7 +731,6 @@
         "heatmap"
       ],
       "source": "examples/ts/heatmap-large-piecewise.ts",
-      "thumbnail": "data/thumb/heatmap-large-piecewise.webp",
       "webgl": false,
       "dark": false
     },
@@ -801,7 +744,6 @@
         "line"
       ],
       "source": "examples/ts/line-marker.ts",
-      "thumbnail": "data/thumb/line-marker.webp",
       "webgl": false,
       "dark": false
     },
@@ -815,7 +757,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-correlation-heatmap.ts",
-      "thumbnail": "data/thumb/matrix-correlation-heatmap.webp",
       "webgl": false,
       "dark": false
     },
@@ -829,7 +770,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-correlation-scatter.ts",
-      "thumbnail": "data/thumb/matrix-correlation-scatter.webp",
       "webgl": false,
       "dark": false
     },
@@ -843,7 +783,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-covariance.ts",
-      "thumbnail": "data/thumb/matrix-covariance.webp",
       "webgl": false,
       "dark": false
     },
@@ -857,7 +796,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-graph.ts",
-      "thumbnail": "data/thumb/matrix-graph.webp",
       "webgl": false,
       "dark": false
     },
@@ -871,7 +809,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-pie.ts",
-      "thumbnail": "data/thumb/matrix-pie.webp",
       "webgl": false,
       "dark": false
     },
@@ -885,7 +822,6 @@
         "parallel"
       ],
       "source": "examples/ts/parallel-aqi.ts",
-      "thumbnail": "data/thumb/parallel-aqi.webp",
       "webgl": false,
       "dark": false
     },
@@ -899,7 +835,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-custom.ts",
-      "thumbnail": "data/thumb/pie-custom.webp",
       "webgl": false,
       "dark": false
     },
@@ -913,7 +848,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-pattern.ts",
-      "thumbnail": "data/thumb/pie-pattern.webp",
       "webgl": false,
       "dark": false
     },
@@ -927,7 +861,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-roseType.ts",
-      "thumbnail": "data/thumb/pie-roseType.webp",
       "webgl": false,
       "dark": false
     },
@@ -941,7 +874,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-roseType-simple.ts",
-      "thumbnail": "data/thumb/pie-roseType-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -955,7 +887,6 @@
         "bar"
       ],
       "source": "examples/ts/polar-endAngle.ts",
-      "thumbnail": "data/thumb/polar-endAngle.webp",
       "webgl": false,
       "dark": false
     },
@@ -969,7 +900,6 @@
         "radar"
       ],
       "source": "examples/ts/radar-custom.ts",
-      "thumbnail": "data/thumb/radar-custom.webp",
       "webgl": false,
       "dark": false
     },
@@ -983,7 +913,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-itemstyle.ts",
-      "thumbnail": "data/thumb/sankey-itemstyle.webp",
       "webgl": false,
       "dark": false
     },
@@ -997,7 +926,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-levels.ts",
-      "thumbnail": "data/thumb/sankey-levels.webp",
       "webgl": false,
       "dark": false
     },
@@ -1011,7 +939,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-effect.ts",
-      "thumbnail": "data/thumb/scatter-effect.webp",
       "webgl": false,
       "dark": false
     },
@@ -1025,10 +952,8 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-linear-regression.ts",
-      "thumbnail": "data/thumb/scatter-linear-regression.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "scatter-polynomial-regression",
@@ -1040,10 +965,8 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-polynomial-regression.ts",
-      "thumbnail": "data/thumb/scatter-polynomial-regression.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "sunburst-borderRadius",
@@ -1055,7 +978,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-borderRadius.ts",
-      "thumbnail": "data/thumb/sunburst-borderRadius.webp",
       "webgl": false,
       "dark": false
     },
@@ -1069,7 +991,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-label-rotate.ts",
-      "thumbnail": "data/thumb/sunburst-label-rotate.webp",
       "webgl": false,
       "dark": false
     },
@@ -1083,7 +1004,6 @@
         "line"
       ],
       "source": "examples/ts/area-pieces.ts",
-      "thumbnail": "data/thumb/area-pieces.webp",
       "webgl": false,
       "dark": false
     },
@@ -1097,7 +1017,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-breaks-simple.ts",
-      "thumbnail": "data/thumb/bar-breaks-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -1111,7 +1030,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-gradient.ts",
-      "thumbnail": "data/thumb/bar-gradient.webp",
       "webgl": false,
       "dark": false
     },
@@ -1125,7 +1043,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-label-rotation.ts",
-      "thumbnail": "data/thumb/bar-label-rotation.webp",
       "webgl": false,
       "dark": false
     },
@@ -1139,7 +1056,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-stack.ts",
-      "thumbnail": "data/thumb/bar-stack.webp",
       "webgl": false,
       "dark": false
     },
@@ -1153,7 +1069,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-stack-borderRadius.ts",
-      "thumbnail": "data/thumb/bar-stack-borderRadius.webp",
       "webgl": false,
       "dark": false
     },
@@ -1167,7 +1082,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-stack-normalization.ts",
-      "thumbnail": "data/thumb/bar-stack-normalization.webp",
       "webgl": false,
       "dark": false
     },
@@ -1181,7 +1095,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-stack-normalization-and-variation.ts",
-      "thumbnail": "data/thumb/bar-stack-normalization-and-variation.webp",
       "webgl": false,
       "dark": false
     },
@@ -1195,7 +1108,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-waterfall2.ts",
-      "thumbnail": "data/thumb/bar-waterfall2.webp",
       "webgl": false,
       "dark": false
     },
@@ -1209,7 +1121,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-y-category-stack.ts",
-      "thumbnail": "data/thumb/bar-y-category-stack.webp",
       "webgl": false,
       "dark": false
     },
@@ -1223,7 +1134,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-large.ts",
-      "thumbnail": "data/thumb/candlestick-large.webp",
       "webgl": false,
       "dark": false
     },
@@ -1237,7 +1147,6 @@
         "chord"
       ],
       "source": "examples/ts/chord-lineStyle-color.ts",
-      "thumbnail": "data/thumb/chord-lineStyle-color.webp",
       "webgl": false,
       "dark": false
     },
@@ -1251,7 +1160,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-bar-trend.ts",
-      "thumbnail": "data/thumb/custom-bar-trend.webp",
       "webgl": false,
       "dark": false
     },
@@ -1265,7 +1173,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-cartesian-polygon.ts",
-      "thumbnail": "data/thumb/custom-cartesian-polygon.webp",
       "webgl": false,
       "dark": false
     },
@@ -1279,7 +1186,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-error-bar.ts",
-      "thumbnail": "data/thumb/custom-error-bar.webp",
       "webgl": false,
       "dark": false
     },
@@ -1293,7 +1199,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-profile.js",
-      "thumbnail": "data/thumb/custom-profile.webp",
       "webgl": false,
       "dark": false
     },
@@ -1307,7 +1212,6 @@
         "custom"
       ],
       "source": "examples/ts/cycle-plot.js",
-      "thumbnail": "data/thumb/cycle-plot.webp",
       "webgl": false,
       "dark": false
     },
@@ -1321,7 +1225,6 @@
         "line"
       ],
       "source": "examples/ts/data-transform-filter.ts",
-      "thumbnail": "data/thumb/data-transform-filter.webp",
       "webgl": false,
       "dark": false
     },
@@ -1336,7 +1239,6 @@
         "pie"
       ],
       "source": "examples/ts/data-transform-multiple-pie.ts",
-      "thumbnail": "data/thumb/data-transform-multiple-pie.webp",
       "webgl": false,
       "dark": false
     },
@@ -1351,7 +1253,6 @@
         "pie"
       ],
       "source": "examples/ts/dataset-default.ts",
-      "thumbnail": "data/thumb/dataset-default.webp",
       "webgl": false,
       "dark": false
     },
@@ -1365,7 +1266,6 @@
         "dataset"
       ],
       "source": "examples/ts/dataset-encode1.ts",
-      "thumbnail": "data/thumb/dataset-encode1.webp",
       "webgl": false,
       "dark": false
     },
@@ -1379,7 +1279,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-progress.ts",
-      "thumbnail": "data/thumb/gauge-progress.webp",
       "webgl": false,
       "dark": false
     },
@@ -1393,7 +1292,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-stage.ts",
-      "thumbnail": "data/thumb/gauge-stage.webp",
       "webgl": false,
       "dark": false
     },
@@ -1408,7 +1306,6 @@
         "graph"
       ],
       "source": "examples/ts/geo-graph.ts",
-      "thumbnail": "data/thumb/geo-graph.webp",
       "webgl": false,
       "dark": false
     },
@@ -1422,7 +1319,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-force.ts",
-      "thumbnail": "data/thumb/graph-force.webp",
       "webgl": false,
       "dark": false
     },
@@ -1436,7 +1332,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-label-overlap.ts",
-      "thumbnail": "data/thumb/graph-label-overlap.webp",
       "webgl": false,
       "dark": false
     },
@@ -1450,7 +1345,6 @@
         "line"
       ],
       "source": "examples/ts/line-gradient.ts",
-      "thumbnail": "data/thumb/line-gradient.webp",
       "webgl": false,
       "dark": false
     },
@@ -1464,7 +1358,6 @@
         "line"
       ],
       "source": "examples/ts/line-sections.ts",
-      "thumbnail": "data/thumb/line-sections.webp",
       "webgl": false,
       "dark": false
     },
@@ -1478,7 +1371,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-confusion.ts",
-      "thumbnail": "data/thumb/matrix-confusion.webp",
       "webgl": false,
       "dark": false
     },
@@ -1492,7 +1384,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-grid-layout.js",
-      "thumbnail": "data/thumb/matrix-grid-layout.webp",
       "webgl": false,
       "dark": false
     },
@@ -1507,7 +1398,6 @@
         "candlestick"
       ],
       "source": "examples/ts/matrix-stock.ts",
-      "thumbnail": "data/thumb/matrix-stock.webp",
       "webgl": false,
       "dark": false
     },
@@ -1521,7 +1411,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-alignTo.ts",
-      "thumbnail": "data/thumb/pie-alignTo.webp",
       "webgl": false,
       "dark": false
     },
@@ -1535,7 +1424,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-labelLine-adjust.ts",
-      "thumbnail": "data/thumb/pie-labelLine-adjust.webp",
       "webgl": false,
       "dark": false
     },
@@ -1549,7 +1437,6 @@
         "radar"
       ],
       "source": "examples/ts/radar2.ts",
-      "thumbnail": "data/thumb/radar2.webp",
       "webgl": false,
       "dark": false
     },
@@ -1563,7 +1450,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-energy.ts",
-      "thumbnail": "data/thumb/sankey-energy.webp",
       "webgl": false,
       "dark": false
     },
@@ -1577,7 +1463,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-nodeAlign-left.ts",
-      "thumbnail": "data/thumb/sankey-nodeAlign-left.webp",
       "webgl": false,
       "dark": false
     },
@@ -1591,7 +1476,6 @@
         "sankey"
       ],
       "source": "examples/ts/sankey-nodeAlign-right.ts",
-      "thumbnail": "data/thumb/sankey-nodeAlign-right.webp",
       "webgl": false,
       "dark": false
     },
@@ -1605,7 +1489,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-jitter.ts",
-      "thumbnail": "data/thumb/scatter-jitter.webp",
       "webgl": false,
       "dark": false
     },
@@ -1619,7 +1502,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-punchCard.ts",
-      "thumbnail": "data/thumb/scatter-punchCard.webp",
       "webgl": false,
       "dark": false
     },
@@ -1633,7 +1515,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-single-axis.ts",
-      "thumbnail": "data/thumb/scatter-single-axis.webp",
       "webgl": false,
       "dark": false
     },
@@ -1647,7 +1528,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-weight.ts",
-      "thumbnail": "data/thumb/scatter-weight.webp",
       "webgl": false,
       "dark": false
     },
@@ -1661,7 +1541,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-monochrome.ts",
-      "thumbnail": "data/thumb/sunburst-monochrome.webp",
       "webgl": false,
       "dark": false
     },
@@ -1676,7 +1555,6 @@
         "dataZoom"
       ],
       "source": "examples/ts/area-simple.ts",
-      "thumbnail": "data/thumb/area-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -1690,7 +1568,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-brush.ts",
-      "thumbnail": "data/thumb/bar-brush.webp",
       "webgl": false,
       "dark": false
     },
@@ -1704,7 +1581,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-negative.ts",
-      "thumbnail": "data/thumb/bar-negative.webp",
       "webgl": false,
       "dark": false
     },
@@ -1718,7 +1594,6 @@
         "bar"
       ],
       "source": "examples/ts/bar1.ts",
-      "thumbnail": "data/thumb/bar1.webp",
       "webgl": false,
       "dark": false
     },
@@ -1733,7 +1608,6 @@
         "graph"
       ],
       "source": "examples/ts/calendar-graph.ts",
-      "thumbnail": "data/thumb/calendar-graph.webp",
       "webgl": false,
       "dark": false
     },
@@ -1747,7 +1621,6 @@
         "calendar"
       ],
       "source": "examples/ts/calendar-lunar.ts",
-      "thumbnail": "data/thumb/calendar-lunar.webp",
       "webgl": false,
       "dark": false
     },
@@ -1761,7 +1634,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-touch.ts",
-      "thumbnail": "data/thumb/candlestick-touch.webp",
       "webgl": false,
       "dark": false
     },
@@ -1775,7 +1647,6 @@
         "line"
       ],
       "source": "examples/ts/confidence-band.ts",
-      "thumbnail": "data/thumb/confidence-band.webp",
       "webgl": false,
       "dark": false
     },
@@ -1790,7 +1661,6 @@
         "dataZoom"
       ],
       "source": "examples/ts/custom-gantt-flight.js",
-      "thumbnail": "data/thumb/custom-gantt-flight.webp",
       "webgl": false,
       "dark": false
     },
@@ -1804,7 +1674,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-polar-heatmap.ts",
-      "thumbnail": "data/thumb/custom-polar-heatmap.webp",
       "webgl": false,
       "dark": false
     },
@@ -1818,7 +1687,6 @@
         "boxplot"
       ],
       "source": "examples/ts/data-transform-aggregate.js",
-      "thumbnail": "data/thumb/data-transform-aggregate.webp",
       "webgl": false,
       "dark": false
     },
@@ -1832,7 +1700,6 @@
         "custom"
       ],
       "source": "examples/ts/flame-graph.ts",
-      "thumbnail": "data/thumb/flame-graph.webp",
       "webgl": false,
       "dark": false
     },
@@ -1846,7 +1713,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-grade.ts",
-      "thumbnail": "data/thumb/gauge-grade.webp",
       "webgl": false,
       "dark": false
     },
@@ -1860,7 +1726,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-multi-title.ts",
-      "thumbnail": "data/thumb/gauge-multi-title.webp",
       "webgl": false,
       "dark": false
     },
@@ -1874,7 +1739,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-temperature.ts",
-      "thumbnail": "data/thumb/gauge-temperature.webp",
       "webgl": false,
       "dark": false
     },
@@ -1888,7 +1752,6 @@
         "graph"
       ],
       "source": "examples/ts/graph.ts",
-      "thumbnail": "data/thumb/graph.webp",
       "webgl": false,
       "dark": false
     },
@@ -1902,7 +1765,6 @@
         "line"
       ],
       "source": "examples/ts/grid-multiple.ts",
-      "thumbnail": "data/thumb/grid-multiple.webp",
       "webgl": false,
       "dark": false
     },
@@ -1917,7 +1779,6 @@
         "line"
       ],
       "source": "examples/ts/intraday-breaks-1.ts",
-      "thumbnail": "data/thumb/intraday-breaks-1.webp",
       "webgl": false,
       "dark": false
     },
@@ -1932,7 +1793,6 @@
         "line"
       ],
       "source": "examples/ts/intraday-breaks-2.ts",
-      "thumbnail": "data/thumb/intraday-breaks-2.webp",
       "webgl": false,
       "dark": false
     },
@@ -1946,7 +1806,6 @@
         "line"
       ],
       "source": "examples/ts/line-aqi.ts",
-      "thumbnail": "data/thumb/line-aqi.webp",
       "webgl": false,
       "dark": false
     },
@@ -1960,7 +1819,6 @@
         "bar"
       ],
       "source": "examples/ts/mix-line-bar.ts",
-      "thumbnail": "data/thumb/mix-line-bar.webp",
       "webgl": false,
       "dark": false
     },
@@ -1974,7 +1832,6 @@
         "bar"
       ],
       "source": "examples/ts/mix-zoom-on-value.ts",
-      "thumbnail": "data/thumb/mix-zoom-on-value.webp",
       "webgl": false,
       "dark": false
     },
@@ -1988,7 +1845,6 @@
         "line"
       ],
       "source": "examples/ts/multiple-x-axis.ts",
-      "thumbnail": "data/thumb/multiple-x-axis.webp",
       "webgl": false,
       "dark": false
     },
@@ -2002,7 +1858,6 @@
         "bar"
       ],
       "source": "examples/ts/multiple-y-axis.ts",
-      "thumbnail": "data/thumb/multiple-y-axis.webp",
       "webgl": false,
       "dark": false
     },
@@ -2016,7 +1871,6 @@
         "parallel"
       ],
       "source": "examples/ts/parallel-nutrients.ts",
-      "thumbnail": "data/thumb/parallel-nutrients.webp",
       "webgl": false,
       "dark": false
     },
@@ -2030,7 +1884,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-bar-transition.ts",
-      "thumbnail": "data/thumb/pictorialBar-bar-transition.webp",
       "webgl": false,
       "dark": false
     },
@@ -2044,7 +1897,6 @@
         "pie"
       ],
       "source": "examples/ts/pie-legend.ts",
-      "thumbnail": "data/thumb/pie-legend.webp",
       "webgl": false,
       "dark": false
     },
@@ -2059,7 +1911,6 @@
         "rich"
       ],
       "source": "examples/ts/pie-rich-text.ts",
-      "thumbnail": "data/thumb/pie-rich-text.webp",
       "webgl": false,
       "dark": false
     },
@@ -2073,7 +1924,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-aggregate-bar.ts",
-      "thumbnail": "data/thumb/scatter-aggregate-bar.webp",
       "webgl": false,
       "dark": false
     },
@@ -2087,7 +1937,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-label-align-right.ts",
-      "thumbnail": "data/thumb/scatter-label-align-right.webp",
       "webgl": false,
       "dark": false
     },
@@ -2101,7 +1950,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-label-align-top.ts",
-      "thumbnail": "data/thumb/scatter-label-align-top.webp",
       "webgl": false,
       "dark": false
     },
@@ -2115,7 +1963,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-symbol-morph.ts",
-      "thumbnail": "data/thumb/scatter-symbol-morph.webp",
       "webgl": false,
       "dark": false
     },
@@ -2129,7 +1976,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-visualMap.ts",
-      "thumbnail": "data/thumb/sunburst-visualMap.webp",
       "webgl": false,
       "dark": false
     },
@@ -2143,10 +1989,8 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-sunburst-transition.ts",
-      "thumbnail": "data/thumb/treemap-sunburst-transition.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "area-rainfall",
@@ -2158,7 +2002,6 @@
         "line"
       ],
       "source": "examples/ts/area-rainfall.ts",
-      "thumbnail": "data/thumb/area-rainfall.webp",
       "webgl": false,
       "dark": false
     },
@@ -2172,7 +2015,6 @@
         "line"
       ],
       "source": "examples/ts/area-time-axis.ts",
-      "thumbnail": "data/thumb/area-time-axis.webp",
       "webgl": false,
       "dark": false
     },
@@ -2186,7 +2028,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-animation-delay.ts",
-      "thumbnail": "data/thumb/bar-animation-delay.webp",
       "webgl": false,
       "dark": false
     },
@@ -2200,7 +2041,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-drilldown.ts",
-      "thumbnail": "data/thumb/bar-drilldown.webp",
       "webgl": false,
       "dark": false
     },
@@ -2214,7 +2054,6 @@
         "bar"
       ],
       "source": "examples/ts/doc-example/bar-large.js",
-      "thumbnail": "data/thumb/bar-large.webp",
       "webgl": false,
       "dark": false
     },
@@ -2228,7 +2067,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-race.ts",
-      "thumbnail": "data/thumb/bar-race.webp",
       "webgl": false,
       "dark": false
     },
@@ -2244,7 +2082,6 @@
         "pie"
       ],
       "source": "examples/ts/dataset-link.ts",
-      "thumbnail": "data/thumb/dataset-link.webp",
       "webgl": false,
       "dark": false
     },
@@ -2259,7 +2096,6 @@
         "bar"
       ],
       "source": "examples/ts/dataset-series-layout-by.ts",
-      "thumbnail": "data/thumb/dataset-series-layout-by.webp",
       "webgl": false,
       "dark": false
     },
@@ -2274,7 +2110,6 @@
         "bar"
       ],
       "source": "examples/ts/dataset-simple0.ts",
-      "thumbnail": "data/thumb/dataset-simple0.webp",
       "webgl": false,
       "dark": false
     },
@@ -2289,7 +2124,6 @@
         "bar"
       ],
       "source": "examples/ts/dataset-simple1.ts",
-      "thumbnail": "data/thumb/dataset-simple1.webp",
       "webgl": false,
       "dark": false
     },
@@ -2303,7 +2137,6 @@
         "line"
       ],
       "source": "examples/ts/dynamic-data2.ts",
-      "thumbnail": "data/thumb/dynamic-data2.webp",
       "webgl": false,
       "dark": false
     },
@@ -2317,7 +2150,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-ring.ts",
-      "thumbnail": "data/thumb/gauge-ring.webp",
       "webgl": false,
       "dark": false
     },
@@ -2332,7 +2164,6 @@
         "scatter"
       ],
       "source": "examples/ts/geo-choropleth-scatter.ts",
-      "thumbnail": "data/thumb/geo-choropleth-scatter.webp",
       "webgl": false,
       "dark": false
     },
@@ -2346,7 +2177,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-circular-layout.ts",
-      "thumbnail": "data/thumb/graph-circular-layout.webp",
       "webgl": false,
       "dark": false
     },
@@ -2360,10 +2190,8 @@
         "graphic"
       ],
       "source": "examples/ts/graphic-stroke-animation.ts",
-      "thumbnail": "data/thumb/graphic-stroke-animation.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "line-function",
@@ -2375,7 +2203,6 @@
         "line"
       ],
       "source": "examples/ts/line-function.ts",
-      "thumbnail": "data/thumb/line-function.webp",
       "webgl": false,
       "dark": false
     },
@@ -2389,7 +2216,6 @@
         "line"
       ],
       "source": "examples/ts/line-race.ts",
-      "thumbnail": "data/thumb/line-race.webp",
       "webgl": false,
       "dark": false
     },
@@ -2404,7 +2230,6 @@
         "pie"
       ],
       "source": "examples/ts/map-iceland-pie.ts",
-      "thumbnail": "data/thumb/map-iceland-pie.webp",
       "webgl": false,
       "dark": false
     },
@@ -2419,7 +2244,6 @@
         "line"
       ],
       "source": "examples/ts/matrix-sparkline.js",
-      "thumbnail": "data/thumb/matrix-sparkline.webp",
       "webgl": false,
       "dark": false
     },
@@ -2434,7 +2258,6 @@
         "rich"
       ],
       "source": "examples/ts/pie-nest.ts",
-      "thumbnail": "data/thumb/pie-nest.webp",
       "webgl": false,
       "dark": false
     },
@@ -2448,7 +2271,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-large.ts",
-      "thumbnail": "data/thumb/scatter-large.webp",
       "webgl": false,
       "dark": false
     },
@@ -2462,7 +2284,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-nebula.ts",
-      "thumbnail": "data/thumb/scatter-nebula.webp",
       "webgl": false,
       "dark": false
     },
@@ -2476,7 +2297,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-stream-visual.ts",
-      "thumbnail": "data/thumb/scatter-stream-visual.webp",
       "webgl": false,
       "dark": false
     },
@@ -2490,7 +2310,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-drink.ts",
-      "thumbnail": "data/thumb/sunburst-drink.webp",
       "webgl": false,
       "dark": false
     },
@@ -2505,7 +2324,6 @@
         "dataZoom"
       ],
       "source": "examples/ts/wind-barb.ts",
-      "thumbnail": "data/thumb/wind-barb.webp",
       "webgl": false,
       "dark": false
     },
@@ -2519,7 +2337,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-multi-drilldown.ts",
-      "thumbnail": "data/thumb/bar-multi-drilldown.webp",
       "webgl": false,
       "dark": false
     },
@@ -2533,7 +2350,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-race-country.ts",
-      "thumbnail": "data/thumb/bar-race-country.webp",
       "webgl": false,
       "dark": false
     },
@@ -2548,7 +2364,6 @@
         "rich"
       ],
       "source": "examples/ts/bar-rich-text.ts",
-      "thumbnail": "data/thumb/bar-rich-text.webp",
       "webgl": false,
       "dark": false
     },
@@ -2562,7 +2377,6 @@
         "scatter"
       ],
       "source": "examples/ts/bubble-gradient.ts",
-      "thumbnail": "data/thumb/bubble-gradient.webp",
       "webgl": false,
       "dark": false
     },
@@ -2577,7 +2391,6 @@
         "pie"
       ],
       "source": "examples/ts/calendar-pie.ts",
-      "thumbnail": "data/thumb/calendar-pie.webp",
       "webgl": false,
       "dark": false
     },
@@ -2592,7 +2405,6 @@
         "map"
       ],
       "source": "examples/ts/custom-hexbin.js",
-      "thumbnail": "data/thumb/custom-hexbin.webp",
       "webgl": false,
       "dark": false
     },
@@ -2606,7 +2418,6 @@
         "bar"
       ],
       "source": "examples/ts/dynamic-data.ts",
-      "thumbnail": "data/thumb/dynamic-data.webp",
       "webgl": false,
       "dark": false
     },
@@ -2620,7 +2431,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-barometer.ts",
-      "thumbnail": "data/thumb/gauge-barometer.webp",
       "webgl": false,
       "dark": false
     },
@@ -2634,7 +2444,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-force-dynamic.ts",
-      "thumbnail": "data/thumb/graph-force-dynamic.webp",
       "webgl": false,
       "dark": false
     },
@@ -2648,7 +2457,6 @@
         "graphic"
       ],
       "source": "examples/ts/graphic-loading.ts",
-      "thumbnail": "data/thumb/graphic-loading.webp",
       "webgl": false,
       "dark": false
     },
@@ -2662,7 +2470,6 @@
         "line"
       ],
       "source": "examples/ts/line-markline.ts",
-      "thumbnail": "data/thumb/line-markline.webp",
       "webgl": false,
       "dark": false
     },
@@ -2676,7 +2483,6 @@
         "line"
       ],
       "source": "examples/ts/line-style.ts",
-      "thumbnail": "data/thumb/line-style.webp",
       "webgl": false,
       "dark": false
     },
@@ -2691,7 +2497,6 @@
         "bar"
       ],
       "source": "examples/ts/matrix-mini-bar-geo.ts",
-      "thumbnail": "data/thumb/matrix-mini-bar-geo.webp",
       "webgl": false,
       "dark": false
     },
@@ -2705,7 +2510,6 @@
         "bar"
       ],
       "source": "examples/ts/mix-timeline-finance.js",
-      "thumbnail": "data/thumb/mix-timeline-finance.webp",
       "webgl": false,
       "dark": false
     },
@@ -2719,7 +2523,6 @@
         "sunburst"
       ],
       "source": "examples/ts/sunburst-book.js",
-      "thumbnail": "data/thumb/sunburst-book.webp",
       "webgl": false,
       "dark": false
     },
@@ -2733,10 +2536,8 @@
         "bar"
       ],
       "source": "examples/ts/watermark.ts",
-      "thumbnail": "data/thumb/watermark.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "bar-polar-real-estate",
@@ -2748,7 +2549,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-polar-real-estate.ts",
-      "thumbnail": "data/thumb/bar-polar-real-estate.webp",
       "webgl": false,
       "dark": false
     },
@@ -2762,7 +2562,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-polar-stack.ts",
-      "thumbnail": "data/thumb/bar-polar-stack.webp",
       "webgl": false,
       "dark": false
     },
@@ -2776,7 +2575,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-polar-stack-radial.ts",
-      "thumbnail": "data/thumb/bar-polar-stack-radial.webp",
       "webgl": false,
       "dark": false
     },
@@ -2791,7 +2589,6 @@
         "calendar"
       ],
       "source": "examples/ts/custom-calendar-icon.ts",
-      "thumbnail": "data/thumb/custom-calendar-icon.webp",
       "webgl": false,
       "dark": false
     },
@@ -2805,7 +2602,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-wind.ts",
-      "thumbnail": "data/thumb/custom-wind.webp",
       "webgl": false,
       "dark": false
     },
@@ -2819,7 +2615,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-clock.ts",
-      "thumbnail": "data/thumb/gauge-clock.webp",
       "webgl": false,
       "dark": false
     },
@@ -2833,7 +2628,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-life-expectancy.ts",
-      "thumbnail": "data/thumb/graph-life-expectancy.webp",
       "webgl": false,
       "dark": false
     },
@@ -2847,7 +2641,6 @@
         "line"
       ],
       "source": "examples/ts/line-in-cartesian-coordinate-system.ts",
-      "thumbnail": "data/thumb/line-in-cartesian-coordinate-system.webp",
       "webgl": false,
       "dark": false
     },
@@ -2861,7 +2654,6 @@
         "line"
       ],
       "source": "examples/ts/line-log.ts",
-      "thumbnail": "data/thumb/line-log.webp",
       "webgl": false,
       "dark": false
     },
@@ -2875,7 +2667,6 @@
         "line"
       ],
       "source": "examples/ts/line-step.ts",
-      "thumbnail": "data/thumb/line-step.webp",
       "webgl": false,
       "dark": false
     },
@@ -2889,7 +2680,6 @@
         "bar"
       ],
       "source": "examples/ts/polar-roundCap.ts",
-      "thumbnail": "data/thumb/polar-roundCap.webp",
       "webgl": false,
       "dark": false
     },
@@ -2903,7 +2693,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-aqi-color.ts",
-      "thumbnail": "data/thumb/scatter-aqi-color.webp",
       "webgl": false,
       "dark": false
     },
@@ -2917,7 +2706,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-nutrients.ts",
-      "thumbnail": "data/thumb/scatter-nutrients.webp",
       "webgl": false,
       "dark": false
     },
@@ -2931,7 +2719,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-nutrients-matrix.ts",
-      "thumbnail": "data/thumb/scatter-nutrients-matrix.webp",
       "webgl": false,
       "dark": false
     },
@@ -2945,7 +2732,6 @@
         "bar"
       ],
       "source": "examples/ts/bar-breaks-brush.ts",
-      "thumbnail": "data/thumb/bar-breaks-brush.webp",
       "webgl": false,
       "dark": false
     },
@@ -2959,7 +2745,6 @@
         "gauge"
       ],
       "source": "examples/ts/gauge-car.ts",
-      "thumbnail": "data/thumb/gauge-car.webp",
       "webgl": false,
       "dark": false
     },
@@ -2973,7 +2758,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-webkit-dep.ts",
-      "thumbnail": "data/thumb/graph-webkit-dep.webp",
       "webgl": false,
       "dark": false
     },
@@ -2987,7 +2771,6 @@
         "line"
       ],
       "source": "examples/ts/line-easing.ts",
-      "thumbnail": "data/thumb/line-easing.webp",
       "webgl": false,
       "dark": false
     },
@@ -3001,7 +2784,6 @@
         "line"
       ],
       "source": "examples/ts/line-fisheye-lens.ts",
-      "thumbnail": "data/thumb/line-fisheye-lens.webp",
       "webgl": false,
       "dark": false
     },
@@ -3015,7 +2797,6 @@
         "line"
       ],
       "source": "examples/ts/line-y-category.ts",
-      "thumbnail": "data/thumb/line-y-category.webp",
       "webgl": false,
       "dark": false
     },
@@ -3029,7 +2810,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-polar-punchCard.ts",
-      "thumbnail": "data/thumb/scatter-polar-punchCard.webp",
       "webgl": false,
       "dark": false
     },
@@ -3043,7 +2823,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-gauge.js",
-      "thumbnail": "data/thumb/custom-gauge.webp",
       "webgl": false,
       "dark": false
     },
@@ -3057,7 +2836,6 @@
         "graph"
       ],
       "source": "examples/ts/graph-npm.ts",
-      "thumbnail": "data/thumb/graph-npm.webp",
       "webgl": false,
       "dark": false
     },
@@ -3072,10 +2850,8 @@
         "graphic"
       ],
       "source": "examples/ts/line-graphic.ts",
-      "thumbnail": "data/thumb/line-graphic.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "line-pen",
@@ -3087,7 +2863,6 @@
         "line"
       ],
       "source": "examples/ts/line-pen.ts",
-      "thumbnail": "data/thumb/line-pen.webp",
       "webgl": false,
       "dark": false
     },
@@ -3101,7 +2876,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-life-expectancy-timeline.js",
-      "thumbnail": "data/thumb/scatter-life-expectancy-timeline.webp",
       "webgl": false,
       "dark": false
     },
@@ -3115,7 +2889,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-painter-choice.ts",
-      "thumbnail": "data/thumb/scatter-painter-choice.webp",
       "webgl": false,
       "dark": false
     },
@@ -3129,7 +2902,6 @@
         "boxplot"
       ],
       "source": "examples/ts/boxplot-light-velocity.ts",
-      "thumbnail": "data/thumb/boxplot-light-velocity.webp",
       "webgl": false,
       "dark": false
     },
@@ -3143,7 +2915,6 @@
         "boxplot"
       ],
       "source": "examples/ts/boxplot-light-velocity2.ts",
-      "thumbnail": "data/thumb/boxplot-light-velocity2.webp",
       "webgl": false,
       "dark": false
     },
@@ -3157,7 +2928,6 @@
         "boxplot"
       ],
       "source": "examples/ts/boxplot-multi.ts",
-      "thumbnail": "data/thumb/boxplot-multi.webp",
       "webgl": false,
       "dark": false
     },
@@ -3171,7 +2941,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-brush.ts",
-      "thumbnail": "data/thumb/candlestick-brush.webp",
       "webgl": false,
       "dark": false
     },
@@ -3185,7 +2954,6 @@
         "candlestick"
       ],
       "source": "examples/ts/candlestick-sh-2015.ts",
-      "thumbnail": "data/thumb/candlestick-sh-2015.webp",
       "webgl": false,
       "dark": false
     },
@@ -3199,7 +2967,6 @@
         "chord"
       ],
       "source": "examples/ts/chord-style.ts",
-      "thumbnail": "data/thumb/chord-style.webp",
       "webgl": false,
       "dark": false
     },
@@ -3213,7 +2980,6 @@
         "funnel"
       ],
       "source": "examples/ts/funnel.ts",
-      "thumbnail": "data/thumb/funnel.webp",
       "webgl": false,
       "dark": false
     },
@@ -3227,7 +2993,6 @@
         "funnel"
       ],
       "source": "examples/ts/funnel-align.ts",
-      "thumbnail": "data/thumb/funnel-align.webp",
       "webgl": false,
       "dark": false
     },
@@ -3241,7 +3006,6 @@
         "funnel"
       ],
       "source": "examples/ts/funnel-customize.ts",
-      "thumbnail": "data/thumb/funnel-customize.webp",
       "webgl": false,
       "dark": false
     },
@@ -3255,7 +3019,6 @@
         "funnel"
       ],
       "source": "examples/ts/funnel-mutiple.ts",
-      "thumbnail": "data/thumb/funnel-mutiple.webp",
       "webgl": false,
       "dark": false
     },
@@ -3269,7 +3032,6 @@
         "map"
       ],
       "source": "examples/ts/geo-beef-cuts.ts",
-      "thumbnail": "data/thumb/geo-beef-cuts.webp",
       "webgl": false,
       "dark": false
     },
@@ -3283,7 +3045,6 @@
         "map"
       ],
       "source": "examples/ts/geo-organ.js",
-      "thumbnail": "data/thumb/geo-organ.webp",
       "webgl": false,
       "dark": false
     },
@@ -3297,7 +3058,6 @@
         "map"
       ],
       "source": "examples/ts/geo-seatmap-flight.ts",
-      "thumbnail": "data/thumb/geo-seatmap-flight.webp",
       "webgl": false,
       "dark": false
     },
@@ -3311,7 +3071,6 @@
         "custom"
       ],
       "source": "examples/ts/geo-svg-custom-effect.ts",
-      "thumbnail": "data/thumb/geo-svg-custom-effect.webp",
       "webgl": false,
       "dark": false
     },
@@ -3325,7 +3084,6 @@
         "map"
       ],
       "source": "examples/ts/geo-svg-lines.ts",
-      "thumbnail": "data/thumb/geo-svg-lines.webp",
       "webgl": false,
       "dark": false
     },
@@ -3339,7 +3097,6 @@
         "map"
       ],
       "source": "examples/ts/geo-svg-map.ts",
-      "thumbnail": "data/thumb/geo-svg-map.webp",
       "webgl": false,
       "dark": false
     },
@@ -3353,7 +3110,6 @@
         "map"
       ],
       "source": "examples/ts/geo-svg-scatter-simple.ts",
-      "thumbnail": "data/thumb/geo-svg-scatter-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -3367,7 +3123,6 @@
         "map"
       ],
       "source": "examples/ts/geo-svg-traffic.ts",
-      "thumbnail": "data/thumb/geo-svg-traffic.webp",
       "webgl": false,
       "dark": false
     },
@@ -3381,7 +3136,6 @@
         "graphic"
       ],
       "source": "examples/ts/graphic-wave-animation.js",
-      "thumbnail": "data/thumb/graphic-wave-animation.webp",
       "webgl": false,
       "dark": false
     },
@@ -3395,7 +3149,6 @@
         "line"
       ],
       "source": "examples/ts/line-polar.ts",
-      "thumbnail": "data/thumb/line-polar.webp",
       "webgl": false,
       "dark": false
     },
@@ -3409,7 +3162,6 @@
         "line"
       ],
       "source": "examples/ts/line-polar2.ts",
-      "thumbnail": "data/thumb/line-polar2.webp",
       "webgl": false,
       "dark": false
     },
@@ -3424,7 +3176,6 @@
         "dataZoom"
       ],
       "source": "examples/ts/line-tooltip-touch.ts",
-      "thumbnail": "data/thumb/line-tooltip-touch.webp",
       "webgl": false,
       "dark": false
     },
@@ -3439,7 +3190,6 @@
         "lines"
       ],
       "source": "examples/ts/lines-ny.ts",
-      "thumbnail": "data/thumb/lines-ny.webp",
       "webgl": false,
       "dark": false
     },
@@ -3453,7 +3203,6 @@
         "map"
       ],
       "source": "examples/ts/map-bar-morph.ts",
-      "thumbnail": "data/thumb/map-bar-morph.webp",
       "webgl": false,
       "dark": false
     },
@@ -3467,7 +3216,6 @@
         "map"
       ],
       "source": "examples/ts/map-HK.ts",
-      "thumbnail": "data/thumb/map-HK.webp",
       "webgl": false,
       "dark": false
     },
@@ -3481,10 +3229,8 @@
         "map"
       ],
       "source": "examples/ts/map-usa.ts",
-      "thumbnail": "data/thumb/map-usa.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "map-usa-projection",
@@ -3496,10 +3242,8 @@
         "map"
       ],
       "source": "examples/ts/map-usa-projection.ts",
-      "thumbnail": "data/thumb/map-usa-projection.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "matrix-periodic-table",
@@ -3511,7 +3255,6 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-periodic-table.ts",
-      "thumbnail": "data/thumb/matrix-periodic-table.webp",
       "webgl": false,
       "dark": false
     },
@@ -3525,7 +3268,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-body-fill.ts",
-      "thumbnail": "data/thumb/pictorialBar-body-fill.webp",
       "webgl": false,
       "dark": false
     },
@@ -3539,7 +3281,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-dotted.ts",
-      "thumbnail": "data/thumb/pictorialBar-dotted.webp",
       "webgl": false,
       "dark": false
     },
@@ -3553,7 +3294,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-forest.ts",
-      "thumbnail": "data/thumb/pictorialBar-forest.webp",
       "webgl": false,
       "dark": false
     },
@@ -3567,7 +3307,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-hill.ts",
-      "thumbnail": "data/thumb/pictorialBar-hill.webp",
       "webgl": false,
       "dark": false
     },
@@ -3581,7 +3320,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-spirit.ts",
-      "thumbnail": "data/thumb/pictorialBar-spirit.webp",
       "webgl": false,
       "dark": false
     },
@@ -3595,7 +3333,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-vehicle.ts",
-      "thumbnail": "data/thumb/pictorialBar-vehicle.webp",
       "webgl": false,
       "dark": false
     },
@@ -3609,7 +3346,6 @@
         "pictorialBar"
       ],
       "source": "examples/ts/pictorialBar-velocity.ts",
-      "thumbnail": "data/thumb/pictorialBar-velocity.webp",
       "webgl": false,
       "dark": false
     },
@@ -3623,7 +3359,6 @@
         "custom"
       ],
       "source": "examples/ts/pie-parliament-transition.ts",
-      "thumbnail": "data/thumb/pie-parliament-transition.webp",
       "webgl": false,
       "dark": false
     },
@@ -3637,7 +3372,6 @@
         "radar"
       ],
       "source": "examples/ts/radar-multiple.ts",
-      "thumbnail": "data/thumb/radar-multiple.webp",
       "webgl": false,
       "dark": false
     },
@@ -3652,7 +3386,6 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-matrix.ts",
-      "thumbnail": "data/thumb/scatter-matrix.webp",
       "webgl": false,
       "dark": false
     },
@@ -3666,7 +3399,6 @@
         "themeRiver"
       ],
       "source": "examples/ts/themeRiver-basic.ts",
-      "thumbnail": "data/thumb/themeRiver-basic.webp",
       "webgl": false,
       "dark": false
     },
@@ -3680,7 +3412,6 @@
         "themeRiver"
       ],
       "source": "examples/ts/themeRiver-lastfm.ts",
-      "thumbnail": "data/thumb/themeRiver-lastfm.webp",
       "webgl": false,
       "dark": false
     },
@@ -3694,7 +3425,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-basic.ts",
-      "thumbnail": "data/thumb/tree-basic.webp",
       "webgl": false,
       "dark": false
     },
@@ -3708,7 +3438,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-legend.ts",
-      "thumbnail": "data/thumb/tree-legend.webp",
       "webgl": false,
       "dark": false
     },
@@ -3722,7 +3451,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-orient-bottom-top.ts",
-      "thumbnail": "data/thumb/tree-orient-bottom-top.webp",
       "webgl": false,
       "dark": false
     },
@@ -3736,7 +3464,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-orient-right-left.ts",
-      "thumbnail": "data/thumb/tree-orient-right-left.webp",
       "webgl": false,
       "dark": false
     },
@@ -3750,7 +3477,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-polyline.ts",
-      "thumbnail": "data/thumb/tree-polyline.webp",
       "webgl": false,
       "dark": false
     },
@@ -3764,7 +3490,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-radial.ts",
-      "thumbnail": "data/thumb/tree-radial.webp",
       "webgl": false,
       "dark": false
     },
@@ -3778,7 +3503,6 @@
         "tree"
       ],
       "source": "examples/ts/tree-vertical.ts",
-      "thumbnail": "data/thumb/tree-vertical.webp",
       "webgl": false,
       "dark": false
     },
@@ -3792,7 +3516,6 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-disk.ts",
-      "thumbnail": "data/thumb/treemap-disk.webp",
       "webgl": false,
       "dark": false
     },
@@ -3806,10 +3529,8 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-drill-down.ts",
-      "thumbnail": "data/thumb/treemap-drill-down.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "treemap-obama",
@@ -3821,7 +3542,6 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-obama.ts",
-      "thumbnail": "data/thumb/treemap-obama.webp",
       "webgl": false,
       "dark": false
     },
@@ -3835,7 +3555,6 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-show-parent.ts",
-      "thumbnail": "data/thumb/treemap-show-parent.webp",
       "webgl": false,
       "dark": false
     },
@@ -3849,7 +3568,6 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-simple.ts",
-      "thumbnail": "data/thumb/treemap-simple.webp",
       "webgl": false,
       "dark": false
     },
@@ -3863,7 +3581,6 @@
         "treemap"
       ],
       "source": "examples/ts/treemap-visual.ts",
-      "thumbnail": "data/thumb/treemap-visual.webp",
       "webgl": false,
       "dark": false
     },
@@ -3878,7 +3595,6 @@
         "scatter"
       ],
       "source": "examples/ts/calendar-charts.ts",
-      "thumbnail": "data/thumb/calendar-charts.webp",
       "webgl": false,
       "dark": false
     },
@@ -3892,7 +3608,6 @@
         "custom"
       ],
       "source": "examples/ts/circle-packing-with-d3.js",
-      "thumbnail": "data/thumb/circle-packing-with-d3.webp",
       "webgl": false,
       "dark": false
     },
@@ -3906,7 +3621,6 @@
         "custom"
       ],
       "source": "examples/ts/custom-spiral-race.js",
-      "thumbnail": "data/thumb/custom-spiral-race.webp",
       "webgl": false,
       "dark": false
     },
@@ -3920,10 +3634,8 @@
         "matrix"
       ],
       "source": "examples/ts/matrix-mbti.ts",
-      "thumbnail": "data/thumb/matrix-mbti.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "line-draggable",
@@ -3936,7 +3648,6 @@
         "graphic"
       ],
       "source": "examples/ts/line-draggable.ts",
-      "thumbnail": "data/thumb/line-draggable.webp",
       "webgl": false,
       "dark": false
     },
@@ -3950,10 +3661,8 @@
         "scatter"
       ],
       "source": "examples/ts/scatter-logarithmic-regression.ts",
-      "thumbnail": "data/thumb/scatter-logarithmic-regression.webp",
       "webgl": false,
-      "dark": false,
-      "liveThumbnail": true
+      "dark": false
     },
     {
       "id": "globe-echarts-gl-hello-world",
@@ -3965,7 +3674,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-echarts-gl-hello-world.js",
-      "thumbnail": "data-gl/thumb/globe-echarts-gl-hello-world.webp",
       "webgl": true,
       "dark": false
     },
@@ -3979,7 +3687,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-atmosphere.js",
-      "thumbnail": "data-gl/thumb/globe-atmosphere.webp",
       "webgl": true,
       "dark": false
     },
@@ -3993,7 +3700,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-layers.js",
-      "thumbnail": "data-gl/thumb/globe-layers.webp",
       "webgl": true,
       "dark": false
     },
@@ -4007,7 +3713,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/animating-contour-on-globe.js",
-      "thumbnail": "data-gl/thumb/animating-contour-on-globe.webp",
       "webgl": true,
       "dark": false
     },
@@ -4021,7 +3726,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-dataset.js",
-      "thumbnail": "data-gl/thumb/bar3d-dataset.webp",
       "webgl": true,
       "dark": false
     },
@@ -4035,7 +3739,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-global-population.js",
-      "thumbnail": "data-gl/thumb/bar3d-global-population.webp",
       "webgl": true,
       "dark": false
     },
@@ -4049,7 +3752,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-myth.js",
-      "thumbnail": "data-gl/thumb/bar3d-myth.webp",
       "webgl": true,
       "dark": false
     },
@@ -4063,7 +3765,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-noise-modified-from-marpi-demo.js",
-      "thumbnail": "data-gl/thumb/bar3d-noise-modified-from-marpi-demo.webp",
       "webgl": true,
       "dark": false
     },
@@ -4077,7 +3778,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-punch-card.js",
-      "thumbnail": "data-gl/thumb/bar3d-punch-card.webp",
       "webgl": true,
       "dark": false
     },
@@ -4091,7 +3791,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-simplex-noise.js",
-      "thumbnail": "data-gl/thumb/bar3d-simplex-noise.webp",
       "webgl": true,
       "dark": true
     },
@@ -4105,7 +3804,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/bar3d-voxelize-image.js",
-      "thumbnail": "data-gl/thumb/bar3d-voxelize-image.webp",
       "webgl": true,
       "dark": false
     },
@@ -4119,7 +3817,6 @@
         "flowGL"
       ],
       "source": "examples/ts/gl/flowGL-noise.js",
-      "thumbnail": "data-gl/thumb/flowGL-noise.webp",
       "webgl": true,
       "dark": true
     },
@@ -4133,7 +3830,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/global-population-bar3d-on-globe.js",
-      "thumbnail": "data-gl/thumb/global-population-bar3d-on-globe.webp",
       "webgl": true,
       "dark": false
     },
@@ -4147,7 +3843,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-contour-paint.js",
-      "thumbnail": "data-gl/thumb/globe-contour-paint.webp",
       "webgl": true,
       "dark": false
     },
@@ -4161,7 +3856,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-displacement.js",
-      "thumbnail": "data-gl/thumb/globe-displacement.webp",
       "webgl": true,
       "dark": false
     },
@@ -4175,7 +3869,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/globe-moon.js",
-      "thumbnail": "data-gl/thumb/globe-moon.webp",
       "webgl": true,
       "dark": false
     },
@@ -4189,7 +3882,6 @@
         "graphGL"
       ],
       "source": "examples/ts/gl/graphgl-gpu-layout.js",
-      "thumbnail": "data-gl/thumb/graphgl-gpu-layout.webp",
       "webgl": true,
       "dark": true
     },
@@ -4203,7 +3895,6 @@
         "graphGL"
       ],
       "source": "examples/ts/gl/graphgl-large-internet.js",
-      "thumbnail": "data-gl/thumb/graphgl-large-internet.webp",
       "webgl": true,
       "dark": true
     },
@@ -4217,7 +3908,6 @@
         "graphGL"
       ],
       "source": "examples/ts/gl/graphgl-npm-dep.js",
-      "thumbnail": "data-gl/thumb/graphgl-npm-dep.webp",
       "webgl": true,
       "dark": true
     },
@@ -4231,7 +3921,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/image-surface-sushuang.js",
-      "thumbnail": "data-gl/thumb/image-surface-sushuang.webp",
       "webgl": true,
       "dark": false
     },
@@ -4245,7 +3934,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/image-to-bar3d.js",
-      "thumbnail": "data-gl/thumb/image-to-bar3d.webp",
       "webgl": true,
       "dark": false
     },
@@ -4259,7 +3947,6 @@
         "globe"
       ],
       "source": "examples/ts/gl/iron-globe.js",
-      "thumbnail": "data-gl/thumb/iron-globe.webp",
       "webgl": true,
       "dark": false
     },
@@ -4273,7 +3960,6 @@
         "line3D"
       ],
       "source": "examples/ts/gl/line3d-orthographic.js",
-      "thumbnail": "data-gl/thumb/line3d-orthographic.webp",
       "webgl": true,
       "dark": false
     },
@@ -4287,7 +3973,6 @@
         "lines3D"
       ],
       "source": "examples/ts/gl/lines3d-airline-on-globe.js",
-      "thumbnail": "data-gl/thumb/lines3d-airline-on-globe.webp",
       "webgl": true,
       "dark": false
     },
@@ -4301,7 +3986,6 @@
         "lines3D"
       ],
       "source": "examples/ts/gl/lines3d-flights.js",
-      "thumbnail": "data-gl/thumb/lines3d-flights.webp",
       "webgl": true,
       "dark": false
     },
@@ -4315,7 +3999,6 @@
         "lines3D"
       ],
       "source": "examples/ts/gl/lines3d-flights-gl.js",
-      "thumbnail": "data-gl/thumb/lines3d-flights-gl.webp",
       "webgl": true,
       "dark": false
     },
@@ -4329,7 +4012,6 @@
         "lines3D"
       ],
       "source": "examples/ts/gl/lines3d-flights-on-geo3d.js",
-      "thumbnail": "data-gl/thumb/lines3d-flights-on-geo3d.webp",
       "webgl": true,
       "dark": false
     },
@@ -4343,7 +4025,6 @@
         "linesGL"
       ],
       "source": "examples/ts/gl/linesGL-ny.js",
-      "thumbnail": "data-gl/thumb/linesGL-ny.webp",
       "webgl": true,
       "dark": false
     },
@@ -4357,7 +4038,6 @@
         "map3D"
       ],
       "source": "examples/ts/gl/map3d-buildings.js",
-      "thumbnail": "data-gl/thumb/map3d-buildings.webp",
       "webgl": true,
       "dark": false
     },
@@ -4371,7 +4051,6 @@
         "map3D"
       ],
       "source": "examples/ts/gl/map3d-wood-city.js",
-      "thumbnail": "data-gl/thumb/map3d-wood-city.webp",
       "webgl": true,
       "dark": false
     },
@@ -4385,7 +4064,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/metal-bar3d.js",
-      "thumbnail": "data-gl/thumb/metal-bar3d.webp",
       "webgl": true,
       "dark": false
     },
@@ -4399,7 +4077,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/metal-surface.js",
-      "thumbnail": "data-gl/thumb/metal-surface.webp",
       "webgl": true,
       "dark": false
     },
@@ -4413,7 +4090,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/parametric-surface-rose.js",
-      "thumbnail": "data-gl/thumb/parametric-surface-rose.webp",
       "webgl": true,
       "dark": false
     },
@@ -4427,7 +4103,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3d.js",
-      "thumbnail": "data-gl/thumb/scatter3d.webp",
       "webgl": true,
       "dark": true
     },
@@ -4441,7 +4116,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3D-dataset.js",
-      "thumbnail": "data-gl/thumb/scatter3D-dataset.webp",
       "webgl": true,
       "dark": false
     },
@@ -4455,7 +4129,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3d-globe-population.js",
-      "thumbnail": "data-gl/thumb/scatter3d-globe-population.webp",
       "webgl": true,
       "dark": false
     },
@@ -4469,7 +4142,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3d-orthographic.js",
-      "thumbnail": "data-gl/thumb/scatter3d-orthographic.webp",
       "webgl": true,
       "dark": true
     },
@@ -4483,7 +4155,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3d-scatter.js",
-      "thumbnail": "data-gl/thumb/scatter3d-scatter.webp",
       "webgl": true,
       "dark": false
     },
@@ -4497,7 +4168,6 @@
         "scatter3D"
       ],
       "source": "examples/ts/gl/scatter3d-simplex-noise.js",
-      "thumbnail": "data-gl/thumb/scatter3d-simplex-noise.webp",
       "webgl": true,
       "dark": true
     },
@@ -4511,7 +4181,6 @@
         "scatterGL"
       ],
       "source": "examples/ts/gl/scatterGL-gps.js",
-      "thumbnail": "data-gl/thumb/scatterGL-gps.webp",
       "webgl": true,
       "dark": false
     },
@@ -4525,7 +4194,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/simple-surface.js",
-      "thumbnail": "data-gl/thumb/simple-surface.webp",
       "webgl": true,
       "dark": false
     },
@@ -4539,7 +4207,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/sphere-parametric-surface.js",
-      "thumbnail": "data-gl/thumb/sphere-parametric-surface.webp",
       "webgl": true,
       "dark": false
     },
@@ -4553,7 +4220,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/stacked-bar3d.js",
-      "thumbnail": "data-gl/thumb/stacked-bar3d.webp",
       "webgl": true,
       "dark": false
     },
@@ -4567,7 +4233,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-breather.js",
-      "thumbnail": "data-gl/thumb/surface-breather.webp",
       "webgl": true,
       "dark": false
     },
@@ -4581,7 +4246,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-golden-rose.js",
-      "thumbnail": "data-gl/thumb/surface-golden-rose.webp",
       "webgl": true,
       "dark": false
     },
@@ -4595,7 +4259,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-leather.js",
-      "thumbnail": "data-gl/thumb/surface-leather.webp",
       "webgl": true,
       "dark": false
     },
@@ -4609,7 +4272,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-mollusc-shell.js",
-      "thumbnail": "data-gl/thumb/surface-mollusc-shell.webp",
       "webgl": true,
       "dark": false
     },
@@ -4623,7 +4285,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-theme-roses.js",
-      "thumbnail": "data-gl/thumb/surface-theme-roses.webp",
       "webgl": true,
       "dark": false
     },
@@ -4637,7 +4298,6 @@
         "surface"
       ],
       "source": "examples/ts/gl/surface-wave.js",
-      "thumbnail": "data-gl/thumb/surface-wave.webp",
       "webgl": true,
       "dark": false
     },
@@ -4651,7 +4311,6 @@
         "bar3D"
       ],
       "source": "examples/ts/gl/transparent-bar3d.js",
-      "thumbnail": "data-gl/thumb/transparent-bar3d.webp",
       "webgl": true,
       "dark": false
     }

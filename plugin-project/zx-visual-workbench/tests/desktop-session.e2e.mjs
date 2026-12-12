@@ -560,7 +560,8 @@ async function verifyInstalledGallery(page, proxyPort) {
   if (componentGalleryMode) {
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
     await page.getByRole('navigation', { name: '数图分类', exact: true }).getByRole('button', { name: '组件库', exact: true }).click()
-    await page.locator('[data-echarts-category="bar3D"]').click()
+    await page.locator('[data-chart-group="webgl"]').click()
+    await page.locator('[data-chart-facet="bar3D"]').click()
     await page.locator('[data-component-id="chart.bar-3d"]:not([data-component-variant])')
       .getByRole('button', { name: '查看详情', exact: true }).click()
     const detail = page.getByRole('dialog', { name: '三维柱状图' })
@@ -718,10 +719,19 @@ async function verifyInstalledGallery(page, proxyPort) {
 }
 
 async function verifyInstalledOfficialExamples(page, capture) {
-  await page.getByRole('button', { name: '图表样例', exact: true }).click()
-  await page.getByRole('heading', { name: '图表样例', exact: true }).waitFor()
+  await page.getByRole('button', { name: '全部组件', exact: true }).click()
   assert.equal(await page.locator('[data-official-example]').count(), 329)
-  await page.locator('[data-echarts-category="graph"]').click()
+  const covered = new Set()
+  for (const group of await page.locator('[data-chart-group]').all()) {
+    await group.click()
+    for (const id of await page.locator('[data-official-example]').evaluateAll(cards => cards.map(card => card.dataset.officialExample))) {
+      covered.add(id)
+    }
+  }
+  assert.equal(covered.size, 329)
+  await page.locator('[data-chart-group="structure"]').click()
+  await page.locator('[data-chart-facet="graph"]').click()
+  assert.ok(await page.locator('[data-component-id="chart.graph"]').count())
   assert.equal(await page.locator('[data-official-example]').count(), 13)
   await page.locator('[data-official-example="graph-force"]').getByRole('button', { name: '查看详情' }).click()
   const graph = page.getByRole('dialog', { name: '力引导布局', exact: true })
@@ -729,15 +739,21 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await graph.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
   await graph.getByRole('button', { name: '关闭详情' }).click()
 
-  await page.getByRole('button', { name: '图表样例', exact: true }).click()
-  const search = page.getByRole('searchbox', { name: '搜索图表样例' })
+  await page.getByRole('button', { name: '全部组件', exact: true }).click()
+  await page.getByRole('button', { name: '内置样例', exact: true }).click()
+  const search = page.getByRole('searchbox', { name: '搜索组件' })
   await search.fill('关键帧描边动画')
   const stroke = page.locator('[data-official-example="graphic-stroke-animation"]')
-  const thumbnail = stroke.locator('iframe').contentFrame()
-  await thumbnail.locator('html[data-state="ready"]').waitFor()
-  const strokeText = await thumbnail.locator('#chart').evaluate(element =>
+  const thumbnail = stroke.locator('img')
+  await page.waitForFunction(img => img.complete && img.naturalWidth === 384, await thumbnail.elementHandle())
+  await stroke.getByRole('button', { name: '查看详情' }).click()
+  const strokeDetail = page.getByRole('dialog', { name: '关键帧描边动画', exact: true })
+  const strokeFrame = strokeDetail.locator('iframe').contentFrame()
+  await strokeFrame.locator('html[data-state="ready"]').waitFor()
+  const strokeText = await strokeFrame.locator('#chart').evaluate(element =>
     window.echarts.getInstanceByDom(element).getOption().graphic[0].elements[0].style.text)
   assert.equal(strokeText, 'CHART SAMPLE')
+  await strokeDetail.getByRole('button', { name: '关闭详情' }).click()
 
   await search.fill('scatterGL-gps')
   const gpsResponse = page.waitForResponse(response => {
@@ -750,7 +766,8 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await gpsResponse
   await gps.getByRole('button', { name: '关闭详情' }).click()
 
-  await search.fill('组合图')
+  await page.locator('[data-chart-group="combination"]').click()
+  await page.locator('[data-chart-facet="combo"]').click()
   await page.locator('[data-official-example="mix-line-bar"]').getByRole('button', { name: '查看详情' }).click()
   const combination = page.getByRole('dialog', { name: '折柱混合', exact: true })
   const frame = combination.locator('iframe').contentFrame()

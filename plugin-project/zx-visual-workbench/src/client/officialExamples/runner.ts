@@ -1,4 +1,6 @@
 import type { EChartsType, EChartsOption } from 'echarts'
+import { chartTheme } from '../components/charts/echarts/optionTypes'
+import { FONT_STACK, THEME } from '../registry/toolkit'
 
 type ControlValue = string | number | boolean
 interface ControlOptions {
@@ -39,6 +41,36 @@ const chartElement = document.getElementById('chart')!
 const controlsElement = document.getElementById('controls')!
 const status = document.getElementById('state')!
 const english = page.lang === 'en'
+
+function registerSampleTheme(echarts: typeof import('echarts')) {
+  const theme = chartTheme(getComputedStyle(page), {})
+  const axes = {
+    axisLine: { lineStyle: { color: theme.grid } },
+    axisTick: { lineStyle: { color: theme.grid } },
+    axisLabel: { color: theme.muted },
+    nameTextStyle: { color: theme.ink },
+    splitLine: { lineStyle: { color: theme.grid, type: 'dashed' } },
+    splitArea: { areaStyle: { color: ['transparent', theme.resolve(THEME.tile)] } },
+  }
+  const ink = { color: theme.ink }
+  const muted = { color: theme.muted }
+  const thumbnail = page.dataset.thumbnail === 'true'
+  echarts.registerTheme('zx-chart-sample', {
+    darkMode: page.dataset.theme === 'dark',
+    color: Array.from({ length: 10 }, (_, index) => theme.color(index)),
+    textStyle: { fontFamily: FONT_STACK, fontSize: 12, ...ink },
+    title: { textStyle: { ...ink, fontSize: 15 }, subtextStyle: muted },
+    legend: { textStyle: ink, inactiveColor: theme.muted },
+    categoryAxis: axes, valueAxis: axes, logAxis: axes, timeAxis: axes,
+    tooltip: {
+      backgroundColor: theme.tip, borderColor: theme.grid, textStyle: { ...ink, fontSize: 12 },
+      axisPointer: { lineStyle: { color: theme.muted }, crossStyle: { color: theme.muted } },
+    },
+    toolbox: { iconStyle: { borderColor: theme.muted }, emphasis: { iconStyle: { borderColor: theme.accent } } },
+    visualMap: { textStyle: ink },
+    ...(thumbnail && page.dataset.example !== 'graphic-stroke-animation' ? { animation: false } : {}),
+  })
+}
 
 class ExampleImage extends Image {
   constructor(width?: number, height?: number) {
@@ -159,7 +191,8 @@ scope.runOfficialExample = (settings, program) => {
       const url = URL.createObjectURL(await scope.zxExampleAsset(file))
       return [file, url] as const
     })))
-    const chart = echarts.init(chartElement, page.dataset.theme === 'dark' ? 'dark' : undefined, {
+    registerSampleTheme(echarts)
+    const chart = echarts.init(chartElement, 'zx-chart-sample', {
       renderer: 'canvas', locale: english ? 'EN' : 'ZH',
     })
     const app: ExampleApp = {}

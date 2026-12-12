@@ -34,9 +34,8 @@ export async function buildOfficialExamples({ pluginRoot, dist, esbuild, require
   await mkdir(join(destination, 'examples'), { recursive: true })
   const manifest = JSON.parse(await readFile(join(vendor, 'manifest.json'), 'utf8'))
   const assets = JSON.parse(await readFile(join(vendor, 'assets.json'), 'utf8'))
-  const liveThumbnails = new Set(manifest.entries.filter(entry => entry.liveThumbnail).map(entry => entry.thumbnail))
   await Promise.all([
-    ...assets.filter(file => !liveThumbnails.has(file) && file !== packageSizeData)
+    ...assets.filter(file => file !== packageSizeData)
       .map(file => cp(join(vendor, file), join(destination, file))),
     cp(join(vendor, 'LICENSE'), join(dist, 'assets', 'licenses', 'echarts-examples-LICENSE.txt')),
     cp(require.resolve('echarts/dist/echarts.min.js'), join(destination, 'runtime', 'echarts.js')),
@@ -61,6 +60,10 @@ export async function buildOfficialExamples({ pluginRoot, dist, esbuild, require
     source = source.replace(/^[ \t]*(?:link|sublink):\s*['"]https?:\/\/[^'"]+['"],?\r?\n/gm, '')
     for (const [original, replacement] of Object.entries({ ...commonText, ...sampleText[entry.id] })) {
       source = source.replaceAll(`'${original}'`, `'${replacement}'`)
+    }
+    if (entry.id === 'graphic-stroke-animation') {
+      source = source.replaceAll(/'(?:#000|black)'/g,
+        "(document.documentElement.dataset.theme === 'dark' ? '#f4f4f5' : '#242731')")
     }
     for (const [original, replacement] of Object.entries(textureReplacements)) {
       if (source.includes(original) && !assets.includes(original.slice(1))) source = source.replaceAll(original, replacement)

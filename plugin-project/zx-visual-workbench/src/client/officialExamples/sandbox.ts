@@ -1,5 +1,7 @@
 import { isOfficialExampleFile, officialExampleFilePath, type OfficialExample } from '../../shared/officialExamples'
 import type { Lang } from '../i18n'
+import { COMPACT_CSS, compactClass } from '../runtime/compactStyle'
+import { FONT_STACK, THEME } from '../registry/toolkit'
 
 /** This function runs inside the opaque iframe and has no references to the parent bundle. */
 function bootstrapSandbox() {
@@ -52,21 +54,23 @@ function bootstrapSandbox() {
   })
 }
 
-export function officialExampleDocument(example: OfficialExample, theme: 'light' | 'dark', lang: Lang): string {
+export function officialExampleDocument(example: OfficialExample, theme: 'light' | 'dark', lang: Lang, thumbnail = false): string {
   const csp = `default-src 'none'; script-src 'unsafe-inline' blob:${example.webgl ? " 'unsafe-eval'" : ''}; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'`
-  return `<!doctype html><html lang="${lang}" data-theme="${example.dark || theme === 'dark' ? 'dark' : 'light'}"
-    data-webgl="${example.webgl}" data-example="${example.id}" data-state="loading">
+  const frameTheme = example.dark ? 'dark' : theme
+  return `<!doctype html><html lang="${lang}" class="${compactClass(frameTheme)}" data-theme="${frameTheme}"
+    data-webgl="${example.webgl}" data-example="${example.id}" data-state="loading" data-thumbnail="${thumbnail}">
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="${csp}">
     <style>
-      html,body,#chart{margin:0;width:100%;height:100%;overflow:hidden}body{font:13px system-ui;color:#273144;background:#fff}
-      html[data-theme=dark] body{color:#e6edf7;background:#141a23;color-scheme:dark}
+      ${COMPACT_CSS}
+      html,body,#chart{margin:0;width:100%;height:100%;overflow:hidden}
+      body{font:13px/1.4 ${FONT_STACK};color:${THEME.title};background:${THEME.card}}
       #state{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
       [data-state=ready] #state{display:none}#controls{position:absolute;top:8px;right:8px;max-width:45%;z-index:3}
+      [data-thumbnail=true] #controls{display:none}
       #controls summary{cursor:pointer}#controls div{display:grid;gap:6px;padding:6px}
       #controls label{display:grid;gap:3px}#controls input,#controls select{max-width:100%}
-      #controls details{padding:6px;border:1px solid #7e899360;border-radius:5px;background:#fff}
-      [data-theme=dark] #controls details{background:#141a23}
+      #controls details{padding:6px;border:1px solid ${THEME.cardBorder};border-radius:5px;background:${THEME.card}}
     </style>
     <body><div id="chart"></div><div id="state" role="status">${lang === 'zh' ? '正在加载示例' : 'Loading example'}</div>
     <div id="controls"></div><script>(${bootstrapSandbox.toString()})()</script></body></html>`

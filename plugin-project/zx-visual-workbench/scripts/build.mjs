@@ -155,6 +155,9 @@ for (const [key, target] of [['main', manifest.main], ['exports./client', manife
 
 console.log('built host, client, offline spreadsheet reader and assets')
 if (values.pack === true) {
+  execFileSync(process.execPath, [join(pluginRoot, 'scripts/render-official-thumbnails.mjs')], {
+    cwd: pluginRoot, stdio: 'inherit', windowsHide: true,
+  })
   const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
   if (!existsSync(npmCli)) throw new Error('Run npm run pack:release to supply the npm CLI')
   const release = join(pluginRoot, 'release')

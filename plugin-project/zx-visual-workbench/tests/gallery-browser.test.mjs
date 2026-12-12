@@ -196,6 +196,16 @@ test('the default workbench gallery manages native chats, drafts and responsive 
         contentType: 'text/html',
         body: '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>body{color-scheme:light;margin:0;overflow:hidden;--dsw-alias-bg-base:#fbfbfd;--dsw-alias-label-primary:#191a20}body[data-ds-dark-theme]{color-scheme:dark;--dsw-alias-bg-base:#14161b;--dsw-alias-label-primary:#f5f5f8}</style><body><div id="app" style="height:100vh"></div></body></html>',
       })
+      if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/echarts-example-file') {
+        const file = url.searchParams.get('file')
+        assert.match(file, /^thumbnails\/(dark|light)\/[a-z0-9_-]+\.webp$/i)
+        const bytes = await readFile(join(plugin, 'dist/assets/echarts-examples', file)).catch(error => {
+          if (error.code !== 'ENOENT') throw error
+          return undefined
+        })
+        return bytes ? route.fulfill({ body: bytes, contentType: 'image/webp' })
+          : route.fulfill({ body: '<svg xmlns="http://www.w3.org/2000/svg" width="384" height="216"/>', contentType: 'image/svg+xml' })
+      }
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/projects-list') return route.fulfill({ json: { ok: true, projects: projectCards } })
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/session-artifact-get') {
         const body = route.request().postDataJSON()
@@ -355,7 +365,8 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.equal(await lineDetails.locator('[data-chart-range-zoom]').count(), 0)
     await linePreview.waitFor()
     await lineDetails.getByRole('button', { name: '关闭详情', exact: true }).click()
-    await page.locator('[data-echarts-category="chord"]').click()
+    await page.locator('[data-chart-group="structure"]').click()
+    await page.locator('[data-chart-facet="chord"]').click()
     const chordCard = page.locator('.vw-gallery-card[data-component-id="chart.chord"]')
     await chordCard.getByRole('heading', { name: '和弦图', exact: true }).waitFor()
     await chordCard.locator('[data-chart-engine] svg').waitFor()
@@ -757,7 +768,9 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       if (screenshotDir) await sidebar.screenshot({ path: join(screenshotDir, `gallery-sidebar-${colorScheme}.png`), scale: 'css' })
       await navigation.hover()
       await page.mouse.wheel(0, 1500)
-      await page.waitForFunction(element => element.scrollTop > 0, await navigation.elementHandle())
+      if (await navigation.evaluate(element => element.scrollHeight > element.clientHeight)) {
+        await page.waitForFunction(element => element.scrollTop > 0, await navigation.elementHandle())
+      }
       assert.equal(await list.evaluate(element => element.scrollTop), 0, 'Browsing categories leaves recent chats in place')
       const navigationOffset = await navigation.evaluate(element => element.scrollTop)
       await list.hover()
@@ -787,7 +800,8 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await history.locator('[data-gallery-session-id="same-name-b"]').click()
     await history.locator('[data-gallery-session-id="same-name-b"][aria-pressed="true"]').waitFor()
     assert.equal(activeSessionId, 'same-name-b')
-    await page.locator('[data-echarts-category="matrix"]').click()
+    await page.locator('[data-chart-group="distribution"]').click()
+    await page.locator('[data-chart-facet="matrix"]').click()
     await page.locator('[data-component-id="chart.matrix"]').getByRole('button', { name: '查看详情' }).click()
     const matrixDetail = page.getByRole('dialog', { name: '行列矩阵' })
     await matrixDetail.getByRole('button', { name: '添加到画布' }).click()

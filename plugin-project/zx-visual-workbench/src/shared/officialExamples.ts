@@ -8,13 +8,9 @@ export interface OfficialExample {
   name: LocalText
   categories: readonly EChartsCategory[]
   source: string
-  thumbnail: string
   webgl: boolean
   dark: boolean
-  liveThumbnail?: true
 }
-
-export const sampleLibraryName = { zh: '图表样例', en: 'Chart samples' }
 
 export const OFFICIAL_EXAMPLE_COMPONENT = 'chart.echarts-example'
 export const OFFICIAL_EXAMPLE_FILE = 'echarts-example-file'
@@ -30,7 +26,11 @@ export function officialExampleFilePath(file: string): string {
   return `api/zx-visual-workbench/${OFFICIAL_EXAMPLE_FILE}?rev=${officialExampleCommit}.${version}&file=${encodeURIComponent(file)}`
 }
 
+export function officialExampleThumbnail(example: OfficialExample, theme: 'light' | 'dark'): string {
+  return `thumbnails/${theme}/${example.id}.webp`
+}
+
 export function isOfficialExampleFile(file: unknown): file is string {
-  return typeof file === 'string' && /^(?:runtime|examples|data|data-gl|asset|cdn)\/[a-z0-9_@./-]+$/iu.test(file)
+  return typeof file === 'string' && /^(?:runtime|examples|thumbnails|data|data-gl|asset|cdn)\/[a-z0-9_@./-]+$/iu.test(file)
     && file.split('/').every(part => part && part !== '.' && part !== '..')
 }

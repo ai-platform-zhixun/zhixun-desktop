@@ -28,7 +28,7 @@ export function OfficialExampleFrame({ example, lang, theme, thumbnail }: {
   useEffect(() => () => disconnect.current?.(), [])
   const language = lang ?? (typeof document !== 'undefined' && document.documentElement.lang.startsWith('en') ? 'en' : 'zh')
   return <iframe ref={frame} sandbox="allow-scripts" referrerPolicy="no-referrer"
-    title={example.name[language]} srcDoc={officialExampleDocument(example, theme ?? canvasTheme, language)}
+    title={example.name[language]} srcDoc={officialExampleDocument(example, theme ?? canvasTheme, language, thumbnail)}
     tabIndex={thumbnail ? -1 : undefined}
     onLoad={event => {
       disconnect.current?.()
