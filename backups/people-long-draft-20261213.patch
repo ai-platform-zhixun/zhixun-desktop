@@ -964,7 +964,7 @@ index bb497af8..546cf73a 100644
 +  yield* chunks
 +}
 diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
-index 7a9dd596..0020fd30 100644
+index 7a9dd596..bc171028 100644
 --- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 @@ -2,19 +2,27 @@ import assert from 'node:assert/strict'
@@ -1948,7 +1948,7 @@ index 7a9dd596..0020fd30 100644
 +      const history = page.getByRole('region', { name: '历史会话', exact: true })
 +      const toggle = history.getByRole('button', { name: '历史会话', exact: true })
 +      if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-+      await history.getByRole('button', { name: session.name, exact: true }).click()
++      await history.locator(`[data-gallery-session-id=${JSON.stringify(session.id)}]`).click()
 +      result = await page.evaluate(async receipt => (await fetch('api/zx-visual-workbench/session-artifact-get', {
 +        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(receipt),
 +      })).json(), receipt)
