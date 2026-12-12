@@ -182,7 +182,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
         onChange={event => setPageId(event.target.value)}>
         {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
       </select>}
-      {pending && context?.regions && context.regions.length > 1 && <DraftRegionOutline key={viewedPageId} regions={context.regions} lang={lang}
+      {pending && context?.regions && context.regions.length > 1 && <DraftRegionOutline key={viewedPageId} regions={context.regions} lang={lang} population={context.travel?.population}
         submit={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, true) : undefined}
         insert={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, false) : undefined} />}
       {progress?.question && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}

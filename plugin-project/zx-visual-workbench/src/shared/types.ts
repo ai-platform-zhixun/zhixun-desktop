@@ -114,7 +114,7 @@ export interface PageFilter {
 
 /** Business context retained with the exact page revision it produced. */
 export interface DraftPageContext {
-  travel?: { facts: import('../host/draft-facts').TravelFacts; mapId: string; rankingId?: string; population?: 'all' | 'active' }
+  travel?: { facts: import('./draftRegions').TravelFacts; mapId: string; rankingId?: string; population?: 'all' | 'active' }
   regions?: import('./draftRegions').DraftRegion[]
   goal?: string
   confirmedFocus?: string

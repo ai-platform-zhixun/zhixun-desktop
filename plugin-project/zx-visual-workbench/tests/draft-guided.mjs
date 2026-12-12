@@ -4,6 +4,10 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
 export async function guided({ open, turn, reopen, source }) {
+  const stages = [{ 阶段: '咨询', 客户数: 100 }, { 阶段: '成交', 客户数: 15 }]
+  const total = title => source.aggregateDraftRows(stages, { method: 'total', value: '客户数' }, title)
+  assert.deepEqual(total('成交客户总数'), [{ 客户数: 15 }])
+  assert.throws(() => total('客户总数'), /环节/)
   const facts = { roster: sample.员工名册, events: sample.出差明细 }
   const { roster, events } = facts
   assert.deepEqual(source.travelFacts(new Date(2026, 11, 12)), facts)
@@ -25,6 +29,11 @@ export async function guided({ open, turn, reopen, source }) {
   assert.equal(page.draftContext.regions.length, 2)
   assert.deepEqual(page.draftContext.regions[1].blockIds, [])
   assert.equal(page.draftContext.regions[1].question.options.length, 2)
+  const more = source.regionsFor([...page.blocks, { id: 'second', title: page.draftContext.regions[1].title }],
+    page.draftContext.regions, '继续', { title: '交通方式', question: '按什么统计？', options: ['次数','里程'] })
+  assert.equal(more[1].id, page.draftContext.regions[1].id)
+  assert.deepEqual(more[1].dependencies, page.draftContext.regions[1].dependencies)
+  assert.notEqual(more[1].id, more[2].id)
   const second = await turn(state, '部门人均出差次数按部门全员计算')
   assert.ok(second.actual, JSON.stringify(second.evidence))
   const before = reopen(state.agent.id, second.actual.receipt).pages[0]

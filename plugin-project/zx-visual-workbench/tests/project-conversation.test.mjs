@@ -860,11 +860,13 @@ test('business decisions outlive styling questions and review never grants write
   const question = evaluateDraftTurn(history, '各部门人均出差次数', false)
   assert.deepEqual(question.questionOptions, ['部门全员', '实际出差员工'])
   assert.equal(question.force, false)
-  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只优化这段话，做个稻谷收储趋势图', '只评审一下，给我改进建议']) {
+  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只优化这段话，做个稻谷收储趋势图',
+    '只帮我优化这段话，做个粮仓看板', '只润色这段话，做个库存趋势图', '只评审一下，给我改进建议']) {
     const intent = evaluateDraftTurn([], text, true)
     assert.equal(Boolean(intent.semantic || intent.draft), false, text)
   }
   assert.equal(evaluateDraftTurn([], '只画一张图比较各部门本季度出差人次', false).force, true)
   assert.equal(evaluateDraftTurn([], '做一个公司出差看板', false).questionKind, 'travel-focus')
+  assert.equal(evaluateDraftTurn([], '做本季度出差分析。先比较各部门人均出差次数，再看国内各省出差人次。我们一步一步来。', false).questionKind, 'population')
   assert.equal(evaluateDraftTurn([], '按全员比较各部门人均出差次数', false).question, undefined)
 })

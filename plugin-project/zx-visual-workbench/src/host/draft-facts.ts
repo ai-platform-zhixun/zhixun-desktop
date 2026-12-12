@@ -1,20 +1,18 @@
 import { StoreError } from './projects'
 
+import type { TravelFacts } from '../shared/draftRegions'
+
 export type Population = 'active' | 'all'
-export interface TravelFacts {
-  roster: { 员工编号: string; 部门: string }[]
-  events: { 出差编号: string; 员工编号: string; 省份: string; 出发日期: string }[]
-}
 
 export function travelFacts(clock = new Date()): TravelFacts {
   const month = Math.floor(clock.getMonth() / 3) * 3 + 1
   const two = (n: number) => String(n).padStart(2, '0')
   const roster = [8, 4].flatMap((size, i) => Array.from({ length: size }, (_, j) => ({
-    员工编号: ['A', 'B'][i] + two(j + 1), 部门: ['甲部', '乙部'][i],
+    员工编号: (i === 0 ? 'A' : 'B') + two(j + 1), 部门: i === 0 ? '甲部' : '乙部',
   })))
   // Concentrate repeated trips in one department, spread them across the other.
   const events = [0, 0, 1, 1, 0, 1, 8, 9, 10, 11, 8, 9, 10, 11].map((person, index) => ({
-    出差编号: 'T' + two(index + 1), 员工编号: roster[person].员工编号,
+    出差编号: 'T' + two(index + 1), 员工编号: roster[person]!.员工编号,
     省份: [4, 5, 13].includes(index) ? '四川' : index < 8 ? '江苏' : '浙江',
     出发日期: clock.getFullYear() + '-' + two(month) + '-' + two(index + 1),
   }))

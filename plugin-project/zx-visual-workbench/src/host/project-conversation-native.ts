@@ -305,7 +305,13 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     }
     budget.steps++
     return boundedDraftStream(signal, timeLeft, next(), duration => { budget.spent += duration }, exhausted,
-      () => turn.intent.force ? gallery.localDraftFor(sessionId, signal, { recover: true }) : undefined)
+      () => turn.intent.force ? gallery.localDraftFor(sessionId, signal, { recover: true }) : undefined,
+      () => {
+        if (turn.result) return undefined
+        const message = '本轮没有收到保存回执，草稿未确认更新。请重试。'
+        gallery.endDraftTurn(sessionId, turn.id, 'failed', message)
+        return message
+      })
   })
   ctx.on('agent/created', async ({ agent }) => {
     if (attached.has(agent)) return undefined
@@ -627,10 +633,14 @@ async function* streamLocalDraft(result: { input?: Record<string, unknown>; comp
   yield { type: 'finish', reason: { kind: 'stop' } }
 }
 
+export function unverifiedDraftClaim(text: string): boolean {
+  return /已(?:经)?(?:为你|帮你|核对并|完成)?(?:修正|修复|修改|保存|更新|生成|调整|创建|更改|补齐)|(?:草稿|图表|看板)(?:已)?(?:更新|修改|生成|保存)完成|\b(?:saved|updated|created) (?:the |your )?(?:draft|chart|dashboard)\b/iu.test(text)
+}
+
 async function* boundedDraftStream(signal: AbortSignal, timeLeft: number,
   stream: AsyncIterable<StreamChunk>, recordDuration: (duration: number) => void,
   exhausted: () => NonNullable<ReturnType<GalleryWorkspaceStore['localDraftFor']>>,
-  recover: () => ReturnType<GalleryWorkspaceStore['localDraftFor']>): AsyncIterable<StreamChunk> {
+  recover: () => ReturnType<GalleryWorkspaceStore['localDraftFor']>, missingReceipt: () => string | undefined): AsyncIterable<StreamChunk> {
   const started = performance.now()
   const deadline = AbortSignal.timeout(timeLeft)
   const streamSignal = AbortSignal.any([signal, deadline])
@@ -667,6 +677,17 @@ async function* boundedDraftStream(signal: AbortSignal, timeLeft: number,
     if (draft) {
       yield* streamLocalDraft(draft)
       return
+    }
+  }
+  if (!chunks.some(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call')) {
+    const text = chunks.flatMap(chunk => chunk.type === 'block-end' && chunk.block.type === 'text' ? [chunk.block.text] : []).join('')
+    if (unverifiedDraftClaim(text)) {
+      const message = missingReceipt()
+      if (message) {
+        for (const chunk of chunks) if (chunk.type === 'usage') yield chunk
+        yield* streamLocalDraft({ text: message })
+        return
+      }
     }
   }
   yield* chunks

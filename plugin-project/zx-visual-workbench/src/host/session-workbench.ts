@@ -674,6 +674,9 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
   const required = request ? explicitDraftCharts(request, registry) : []
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
   const examples = indexDraftExampleRows(input.draftExamples)
+  if (input.draftExamples !== undefined && (!Array.isArray(input.draftExamples) || examples.size !== input.draftExamples.length)) {
+    throw new StoreError('invalid-draft-example', '请检查示意数据集的编号和行数。每张示意表最多 36 行，不能截断后保存。')
+  }
   const configured = (value: unknown, label: string): unknown[] => {
     if (value === undefined) return []
     if (!Array.isArray(value) || value.length > 12) throw new StoreError('bad-request', `${label}最多支持 12 张卡片。`)
@@ -957,8 +960,13 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         const goal = purpose ?? previous?.goal
         const confirmedFocus = owner.confirmedDraftFocus ?? (purpose === undefined || purpose === previous?.goal ? previous?.confirmedFocus : undefined)
         const suggestions = assumptions ?? previous?.assumptions
-        return { ...page, draftContext: { ...previous, assumptions: suggestions, confirmedFocus, ...(goal ? { goal } : {}), ...(confirmedFocus ? { confirmedFocus } : {}),
-          ...(suggestions?.length ? { assumptions: suggestions } : {}) } }
+        const draftContext = { ...previous }
+        if (goal) draftContext.goal = goal
+        if (confirmedFocus) draftContext.confirmedFocus = confirmedFocus
+        else delete draftContext.confirmedFocus
+        if (suggestions?.length) draftContext.assumptions = suggestions
+        else delete draftContext.assumptions
+        return { ...page, draftContext }
       }) }
     }
     if (kind === 'draft' && owner.galleryDraft && (!base || recomposedPageId) && doc.dataSources.every(source => source.rows.length === 0)) {
@@ -993,7 +1001,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         if (page.id !== id || (!page.draftContext?.regions && !input.nextRegion && page.blocks.length < 2)) return page
         const regions = regionsFor(page.blocks, page.draftContext?.regions ?? activePage?.draftContext?.regions,
           owner.draftRequirements ?? purpose ?? '', input.nextRegion)
-        if (!base && input.nextRegion && guidedTravel(owner.draftRequirements ?? '') && page.blocks[0]?.componentId === 'chart.map') {
+        if (!base && !owner.creationTemplate && !owner.creationComponents?.length && input.nextRegion && regions[0] && regions[1] && guidedTravel(owner.draftRequirements ?? '') && page.blocks[0]?.componentId === 'chart.map') {
           const facts = travelFacts()
           const { byProvince } = summarizeTravel(facts, 'all')
           const map = page.blocks[0]
@@ -1030,8 +1038,12 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
       const next = { ...(old ?? { ...block, id, y: bottom, h: 8, binding: { ...block.binding, sourceId: map.binding.sourceId } }),
         draftExample: { rows: ranking, mapping: { category: '部门', value: '人均次数' } } }
       const blocks = old ? activePage.blocks.map(b => b === old ? next : b) : [...activePage.blocks, next]
-      const regions = activePage.draftContext?.regions?.map(r => r.id === 'pending' || r.blockIds.includes(id)
-        ? { ...r, question: undefined, blockIds: [id] } : r)
+      const regions = (activePage.draftContext?.regions ?? []).map(r => {
+        if (r.id !== 'pending' && !r.blockIds.includes(id)) return r
+        const updated = { ...r, blockIds: [id] }
+        delete updated.question
+        return updated
+      })
       const draftContext = { ...activePage.draftContext, travel: { ...travel, rankingId: id, population }, regions,
         confirmedFocus: '部门出差次数 ÷ ' + (population === 'all' ? '部门全员人数（含零出差）' : '实际出差员工去重人数') }
       return persist({ ...base, dependencies: { ...base.dependencies, [component.id]: component.version },

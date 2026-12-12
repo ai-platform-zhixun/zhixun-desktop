@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { isDeepStrictEqual as same } from 'node:util'
 import { pilotCases } from './draft-pilot-cases.mjs'
@@ -39,7 +39,16 @@ function checkEdit({ seed, original }, turn, { goals, formula }) {
   if (!same(current[1-index], old[1-index])) return false
   return goals.startsWith('title') ? same({ ...old[index], title: formula }, current[index]) : current[index].componentId === formula
 }
-function check(item, result, t) {
+function branchPaths(rows, nodes) {
+  const label = pattern => rows.find(row => row.type === 'node' && pattern.test(row.label))?.id
+  const edges = rows.filter(r => r.type === 'link')
+  return nodes.every(path => {
+    const ids = path.map(label)
+    return ids.every((id,i) => id && (!i || edges.some(row => row.source === ids[i-1] && row.target === id)))
+  })
+}
+
+function check(item, result, t, retry = false) {
   if (t.error) return '执行异常'
   const { id, goals, group } = item
   if (group === 'edit') return checkEdit(result,t,item) ? '' : '改动超出范围或未完成'
@@ -52,12 +61,18 @@ function check(item, result, t) {
   const blocks = t.doc.pages[0].blocks
   const expected = goals.split(' ').map(k => types[k] ?? 'chart.' + k).sort()
   if (!same(expected, blocks.map(b => b.componentId).sort())) return '组件不符或漏项'
-  const view = preview[id]
-  if (view?.panels?.length !== blocks.length || view.panels.some(p => !(p.width && (p.text || p.marks)))) return '无可见内容'
+  if (retry && t.artifact !== result.original) return '另建作品'
+  const view = preview[retry ? 'retry-' + id : id]
+  if (view?.panels?.length !== blocks.length || view.panels.some((p,i) => !p.width ||
+    (blocks[i].componentId.startsWith('ui.') ? !p.text : !p.marks || !p.series?.some(([,n]) => n > 0)))) return '无可见内容'
   if (blocks.some(b => !b.draftExample?.rows.length)) return '缺示意'
   if (group === 'metric' && !ratio(blocks, item.formula)) return '明细复算失败'
   const [a,b] = blocks.map(block => block.draftExample)
-  if (id === 'single10' && a.rows.some(r => r.寿命区间)) return '对频数重复分箱'
+  if (id === 'multi10' && (!same([a.mapping.category,b.mapping.category].sort(), ['仓库','材质']) ||
+    sum(a.rows,a.mapping.value) !== sum(b.rows,b.mapping.value))) return '两个统计维度缺失或合计不同'
+  if (id === 'shape02' && !branchPaths(a.rows, [[/^图纸初审$/, /^初审通过$/, /归档/],[/^图纸初审$/, /未通过/, /修改/, /^图纸初审$/]])) return '流程缺少通过或退回重审路径'
+  if (id === 'shape07' && !branchPaths(a.rows, [[/抽样/, /^检验合格$/, /上架/],[/抽样/, /不合格/, /隔离/]])) return '缺少检验分支'
+  if (id === 'single10' && (a.rows.some(r => r.寿命区间) || !/寿命|小时/u.test(a.mapping.value))) return '对频数重复分箱'
   if (id === 'multi01' && sum(a.rows,a.mapping.value) !== sum(b.rows,b.mapping.value)) return '同一销量合计不一致'
   if (id === 'multi04' && !view.panels[1].text.includes(String(sum(a.rows,a.mapping.value)))) return '总数卡显示首行'
   if (id === 'multi07' && sum(b.rows,b.mapping.value) !== a.rows.at(-1)[a.mapping.value]) return '成交数混入其他环节'
@@ -73,7 +88,9 @@ const items = pilotCases.map(item => {
   const raw = read('real/' + item.id)
   const result = raw.turns[0].error?.includes('model tool set') ? read('questions/' + item.id) : raw
   const errors = result.turns.map(t => check(item,result,t))
-  return { id:item.id, group:item.group, first:!errors[0], usable:errors.includes(''), errors,
+  const followup = existsSync(resolve(root,'corrections',item.id + '.json')) ? read('corrections/' + item.id) : undefined
+  const corrections = followup?.turns.map(t => check(item,followup,t,true))
+  return { id:item.id, group:item.group, first:!errors[0], usable:errors.includes(''), errors, corrections,
     saved:!!result.turns[0].doc, ms:result.turns[0].elapsedMs, origin:result.turns[0].origin }
 })
 const summary = {}
@@ -84,5 +101,6 @@ for (const group of ['single','multi','shape','metric','hold','edit','create']) 
     p50:ms[Math.ceil(ms.length*.5)-1],p95:ms[Math.ceil(ms.length*.95)-1] }
 }
 console.table(summary)
+console.log('原稿重开后的修正',items.filter(i=>i.corrections).map(i=>[i.id,i.corrections]))
 console.log(items.filter(i => !i.first).map(i => [i.id,i.errors]))
 writeFileSync(resolve(root,'score.json'), JSON.stringify({summary,items},null,2))

@@ -29,7 +29,8 @@ const tempPrefix = 'zx-draft-matrix-'
 const temp = await mkdtemp(join(tempParent, tempPrefix))
 
 const questions = process.argv.includes('--pilot-questions')
-const pilot = process.argv.includes('--pilot') || questions
+const corrections = process.argv.includes('--pilot-corrections')
+const pilot = process.argv.includes('--pilot') || questions || corrections
 const usage = { total: 0, reserved: 0, unknown: 0, calls: 0, stopped: false }
 async function liveProvider() {
   const send = await createMiMoAcceptanceClient(pilot ? 'mimo-v2.6-flash' : undefined)
@@ -80,6 +81,7 @@ async function runtime() {
       export * from './src/shared/draftComponentGuidance'
       export * from './src/host/draft-aggregation'
       export * from './src/host/draft-facts'
+      export * from './src/shared/draftRegions'
     ` },
     outfile: bundle, bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' },
     alias: { xlsx: join(modules, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
@@ -109,9 +111,9 @@ async function runtime() {
 let ctx
 let artifacts
 try {
-  if (questions) {
+  if (questions || corrections) {
     const { readFile } = await import('node:fs/promises')
-    const previous = JSON.parse(await readFile(join(repo, 'dist/draft-six-20261212/real/usage.json'), 'utf8'))
+    const previous = JSON.parse(await readFile(join(repo, 'dist/draft-six-20261212', corrections ? 'questions' : 'real', 'usage.json'), 'utf8'))
     if (!previous.finished) {
       const log = await readFile(join(repo, 'dist/draft-six-20261212/pilot.log'), 'utf8')
       assert.ok(log.trimEnd().endsWith('Finished { total: ' + previous.total + ', reserved: 0, unknown: 0, calls: ' +
@@ -171,7 +173,7 @@ try {
     })
   } })
 
-  if (questions) (await fromRepo('packages/interaction/tool-ask-user/lib/index.js')).apply(ctx)
+  if (questions || corrections) (await fromRepo('packages/interaction/tool-ask-user/lib/index.js')).apply(ctx)
 
   async function open(name, template) {
     const signal = AbortSignal.timeout(120000)
@@ -305,7 +307,7 @@ try {
   if (pilot) {
     assert.ok(realModel)
     const { runPilot } = await import('./draft-pilot.mjs')
-    await runPilot({ open, turn, usage, root, questions, artifacts, executeVisualWorkbench, reopen: (id, receipt) =>
+    await runPilot({ open, turn, usage, root, questions, corrections, artifacts, executeVisualWorkbench, reopen: (id, receipt) =>
       new SessionArtifactStore(storage, limits).get(id, receipt.artifactId, receipt.revisionId).doc })
   } else if (process.argv.includes('--replay')) {
     const { replay } = await import('./draft-replay.mjs')

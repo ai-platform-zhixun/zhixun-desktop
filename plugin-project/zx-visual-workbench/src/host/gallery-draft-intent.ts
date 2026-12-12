@@ -78,7 +78,8 @@ const DEFER_CREATION = /(?:先|暂时)?不用(?:急着)?(?:生成|出稿|制作)
 const EXPLANATION = /^(?:请\s*)?(?:(?:把|请把).{1,64}翻译|翻译|我在学.{0,20}(?:讲讲|解释)|(?:can you |could you |please )?(?:explain|translate)\b)/iu
 const HYPOTHETICAL = /(?:如果|假如|假设).{1,64}(?:会丢|会怎样|有什么|你会|[？?]$)|\bwhat (?:would|will) (?:happen|change) if\b/iu
 const reviewOnly = /^(?:(?:请|帮我|麻烦|先|只|给我)\s*)*(?:检查|评审|点评|评价|看看|审核)(?:一下)?(?:这份|这张|当前|我的)?(?:草稿|数图|看板|页面|布局)?(?:[，,]\s*(?:只)?(?:给我)?(?:改进|优化|设计)?建议)?[。！？?]?$|先别画|只(?:讨论|优化(?:提示词|这段话|这句话|以下文字|文案|表述)|评审|提建议|回答问题|检查)|暂时不生成|不要创建作品|暂不(?:作图|画|修改)|\breview only\b/iu
-const textRequest = (text: string) => TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
+const wordingOnly = /(?:只|仅)(?:需|要|用)?(?:请|帮我|替我|帮忙)?(?:润色|改写|优化|精简|调整|修改|整理)(?:一下)?(?:以下|下面|这|我的|原始)?(?:这|一)?(?:段话|段文字|句话|文字|需求描述|文案|说法|表述|提示词|prompt)/iu
+const textRequest = (text: string) => wordingOnly.test(text) || TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
   || EXPLANATION.test(text) || HYPOTHETICAL.test(text)
   || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
 const creationBrief = (text: string, hasSelection: boolean) => CREATE_BRIEF.test(text) && STATISTICAL_OUTPUT.test(text)
@@ -464,7 +465,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       requirements: current, constraints: current, latestRequirement, newArtifact }
   }
   const askPopulation = draft && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
-    && /出差|差旅/u.test(constraints) && !/全员|实际出差|出过差|全体|在册|按出差人数|一步步|一步一步|逐区|先做/u.test(constraints)
+    && /出差|差旅/u.test(constraints) && !/全员|实际出差|出过差|全体|在册|按出差人数/u.test(constraints)
   const allowQuestion = needsUserChoice || askPopulation || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
   const list = needsUserChoice && current.match(/在\s*([「“『"][^。！？!?\n]{2,180}?)\s*(?:之间|里面|之中)/u)
   const alternatives = needsUserChoice && current.match(/(?:^|[。！？?!，,\n])\s*([^。！？?!，,\n]{0,22}?)(?:是|用|选|按)([^。！？?!，,\n]{1,48}?)\s*还是\s*([^。！？?!，,\n]{1,48})[？?]/u)

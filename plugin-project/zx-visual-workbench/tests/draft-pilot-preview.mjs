@@ -1,4 +1,5 @@
 import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
@@ -36,7 +37,7 @@ const result = await build({
       const submit = text => { window.reply = text; return true }
       root.render(<div key={key} data-key={key} className="vw-gallery-shell" style={{height:'98vh', display:'block'}}>
         <div className="vw-gallery-draft-scroll" style={{width:'100%',height:'95vh'}}>
-          {regions && <DraftRegionOutline regions={regions} lang="zh" submit={submit} insert={submit}/>}
+          {regions && <DraftRegionOutline regions={regions} population={doc.pages[0].draftContext?.travel?.population} lang="zh" submit={submit} insert={submit}/>}
           <DraftDocumentPreview presentation={presentation} pageIndex={0} lang="zh"/>
         </div>
       </div>)
@@ -84,15 +85,21 @@ try {
     const last = await render(docs[2], key + '-changed', theme)
     assert.equal(last.length, 2)
     assert.ok([...first, ...last].every(panel => panel.marks && panel.width > 0))
+    await page.getByRole('button', { name:'改按部门全员', exact:true }).click()
+    assert.equal(await page.evaluate(() => window.reply), '部门人均出差次数按部门全员计算')
     await page.screenshot({ path: join(evidence, key + '.png') })
   }
   await page.setViewportSize({ width: 1200, height: 850 })
-  for (const name of await readdir(join(evidence, 'real'))) {
+  for (const folder of ['real','corrections']) {
+    if (!existsSync(join(evidence, folder))) continue
+    for (const name of await readdir(join(evidence, folder))) {
     if (!/^(?:single|multi|shape|metric|edit)\d+\.json$/.test(name)) continue
-    const { id, turns } = await read('real/' + name)
+    const { id, turns } = await read(folder + '/' + name)
     const doc = turns.find(t => t.doc)?.doc
     if (!doc) continue
-    try { await render(doc, id) } catch (error) { results[id] = { error: error.message } }
+    const key = folder === 'real' ? id : 'retry-' + id
+    try { await render(doc, key) } catch (error) { results[key] = { error: error.message } }
+    }
   }
 } finally {
   await writeFile(join(evidence, 'preview.json'), JSON.stringify(results))

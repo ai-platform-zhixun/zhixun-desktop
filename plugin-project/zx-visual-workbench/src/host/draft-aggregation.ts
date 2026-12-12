@@ -66,7 +66,7 @@ export function resolveDraftAggregations(charts: readonly unknown[], rows: Reado
     if (typeof dataset !== 'string') return item
     const records = rows.get(dataset)
     if (records?.length && item.componentId === 'chart.histogram'
-      && Object.keys(records[0]).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
+      && Object.keys(records[0] ?? {}).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
       throw new StoreError('invalid-draft-example', '直方图需要逐条原始观测值，不能将分箱后的频数再次分箱。')
     }
     if (records && records.length > 1 && item.componentId === 'ui.metric-card' && (aggregate === undefined ||
@@ -106,6 +106,16 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
   }
   if (!rows?.length || !isRecord(spec)) return invalid()
   const { groupBy, value, output, method, denominator, percentage, order } = spec
+  // Grouping across funnel stages would count the same person repeatedly.
+  const stage = Object.keys(rows[0] ?? {}).find(key => /^(?:阶段|环节|步骤|stage)$/iu.test(key) && key !== groupBy)
+  if (stage && (method === 'sum' || method === 'total') && typeof value === 'string') {
+    const stages = [...new Set(rows.map(row => row[stage]))]
+    const scoped = stages.filter(s => typeof s === 'string' && s.length > 1 && title.includes(s))
+    if (scoped.length === 1) rows = rows.filter(row => row[stage] === scoped[0])
+    else if (stages.length > 1 && /人数|用户数|客户数/u.test(value)) {
+      throw new StoreError('invalid-draft-example', '跨环节相加会重复计人。请在图标题中明确要比较的一个环节。')
+    }
+  }
   if (method === 'total' && typeof value === 'string' && rows.every(r => typeof r[value] === 'number')) {
     const sum = rows.reduce((n, row) => n + Number(row[value]), 0)
     if (!Number.isFinite(sum)) return invalid()
@@ -118,16 +128,6 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     percentage !== undefined && (typeof percentage !== 'boolean' || method !== 'ratio')) return invalid()
 
   const groups = new Map<string | number, { sum: number; count: number; denominator: number }>()
-  // Grouping across funnel stages would count the same person repeatedly.
-  const stage = Object.keys(rows[0]).find(key => /^(?:阶段|环节|步骤|stage)$/iu.test(key) && key !== groupBy)
-  if (stage && method === 'sum') {
-    const stages = [...new Set(rows.map(row => row[stage]))]
-    const scoped = stages.filter(s => typeof s === 'string' && s.length > 1 && title.includes(s))
-    if (scoped.length === 1) rows = rows.filter(row => row[stage] === scoped[0])
-    else if (stages.length > 1 && /人数|用户数|客户数/u.test(value)) {
-      throw new StoreError('invalid-draft-example', '跨环节相加会重复计人。请在图标题中明确要比较的一个环节。')
-    }
-  }
   for (const row of rows) {
     const group = row[groupBy]
     const measure = row[value]
@@ -147,7 +147,7 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     return { group, measure }
   })
   const top = /(?:前\s*|\btop\s*)([1-9]\d?|[一二三四五六七八九十])(?![\d一二三四五六七八九十百年月日周季天])/iu.exec(title)
-  if (top && order !== 'asc') {
+  if (top?.[1] && order !== 'asc') {
     const limit = Number(top[1]) || '一二三四五六七八九十'.indexOf(top[1]) + 1
     totals.sort((a, b) => b.measure - a.measure)
     totals.splice(limit)
