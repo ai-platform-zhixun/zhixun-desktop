@@ -4,7 +4,44 @@
 
 主界面「插件 · 技能」的技能页展示通用技能和个人技能，可按分类筛选、搜索、启用或停用。「管理技能」提供新建、导入和回收站，沿用「设置 → 技能」的个人技能库和操作。通用技能按办公管理、文档与演示、数据与表格展示，个人技能沿用自建分类。资源页缺席的宿主使用独立「技能」入口及已保存的入口位置。
 
-基础版随包提供 22 个通用技能，分为办公管理 7 项、文档与演示 8 项、数据与表格 7 项。新增工作流包括证据评价、里程碑计划、团队沟通、制度流程、交付检查、批量转换、结构化报告、离线 HTML、数据质量、表格清洗与合并、指标差异拆解和测试数据生成。表格流程处理本地 Excel 或 CSV，通过随包的 Python 环境生成结果。
+## 基础办公客户端
+
+基础办公构建将原有 22 项按使用场景拆分。新建配置时通用库和个人库为空。Office 总入口、Word、Excel、PowerPoint 由宿主自动加载到 `skills/.office-runtime-v1`，模型可按任务调用，员工列表、搜索与手动调用入口隐藏。旧通用库中的同名 Office 条目保留在磁盘上。旧版其他通用条目及个人文件不会被批量删除。
+
+会议纪要、周报与行动项、团队沟通文案、工作计划与里程碑、材料齐备检查、执行摘要与汇报、数据汇总与图表、表格清洗与合并是建议选装的 8 项。其他 10 项保留作专项候选。后台上架决定员工实际可见的选装项。
+
+使用 Node.js 24 和 PowerShell 7，在已完成宿主依赖准备的插件目录执行以下离线检查。首次准备插件依赖可运行 `pnpm install --offline --frozen-lockfile`。
+
+```powershell
+npm --offline run build:office
+node --test test/office-baseline.test.mjs
+npm --offline run verify
+```
+
+产物位于 `release/office-baseline`。技能管理器使用独立版本 v0.1.1，兼容构建保留 v0.1.0。桌面装配前在本目录设置下列变量，再执行宿主已有的 Windows 打包流程，使用独立目标目录。指定的插件归档和预装清单须来自同一次构建。
+
+```powershell
+$release = (Resolve-Path ./release/office-baseline).Path
+$env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $release 'plugins.json'
+$env:DSH_DESKTOP_OFFICE_SKILLS_ARCHIVE = Join-Path $release 'michengai-dsh-skills-manager-0.1.1.tgz'
+```
+
+`approved-resources.json` 指向 `common/`，仅供隔离验收的 zhixun-test 组织使用。构建没有发布动作。正式发布前复核组织、部门与版本。`specialist/` 不在此清单内。新增或调整分类时同步更新 `scripts/build-office-baseline.mjs`，避免未分类文件进入制品。
+
+脚本从进程参数指定的员工目录中匹配唯一在职员工，用其身份和部门进行模拟。隔离服务器使用随机本机端口和临时凭据，测试结束即清理。真实登录与后台在线状态需要另行验证。将 `$env:ZHIXUN_TEST_MEMBER` 设为验收员工姓名并在插件目录执行，工作区下的两个仓库须已准备依赖。
+
+```powershell
+$desktop = (Resolve-Path ../..).Path
+$server = (Resolve-Path ../../../zhixun-server).Path
+$green = (Resolve-Path ../../../dist/dce-super-harness/office-baseline-20261212/Green).Path
+$members = Join-Path $server '.local/desktop-pro/desktop-pro-state.json'
+node scripts/smoke-office-client.mjs $green $desktop $server $members $env:ZHIXUN_TEST_MEMBER $env:TEMP
+& "$green/resources/runtime/primary-runtime/dependencies/python/python.exe" -I -B test/office-roundtrip.py -v
+```
+
+预期看到 4 项模型工作流、8 项可安装技能、会议纪要安装与卸载校验通过。中文样例测试用随包 Python 写入、重新打开并核对 Excel 台账、Word 周报和 PowerPoint 汇报。公式重算和 PDF 转换另由宿主 `smoke-packaged-runtime.ts` 检查。
+
+## 技能使用与兼容构建
 
 在「设置 → 技能 → 检索与导入」下展开本机 Agent 来源或搜索技能。「校验技能」检查技能声明、文件及附件路径。「导入个人库」复制正文和附件。同名技能保留现有副本，来源文件保持原样。对话的 `/` 菜单和模型均从智询库加载技能。
 
@@ -18,7 +55,7 @@
 
 可在设置中手动新建，也可在对话中让智询把某项工作流程保存成个人技能，由 `create_skill` 按权限写入同一个个人库。升级时，旧版随包且内容未修改的「技能创建助手」从通用库移到 `skills/.retired-general-*` 备份。
 
-开发者可在 `src/assets/library/general/` 下为每个通用技能建立独立目录。技能目录使用标准 `SKILL.md`，附属资源放在同一目录内。Office 技能由桌面运行时提供资源，启动时写入通用库。
+开发者可在 `src/assets/library/general/` 下为每个通用技能建立独立目录。技能目录使用标准 `SKILL.md`。兼容构建保留原有随包技能和附件，启动时将 Office 技能写入通用库。基础办公构建的后台候选项当前仅接受单一 `SKILL.md`。
 
 在插件目录使用 Node.js 24 和 PowerShell 7 运行以下命令。`scripts/build.mjs` 将服务端、客户端和静态资源生成到 `dist/`。制品存放在 `release/`，其中技能管理器包与本地 `fflate` 依赖包一同交给桌面预装清单。
 

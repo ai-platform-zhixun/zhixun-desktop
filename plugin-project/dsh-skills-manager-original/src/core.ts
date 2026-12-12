@@ -176,6 +176,12 @@ export const KNOWN_OFFICE_SKILL_NAMES = [
 
 export const OFFICIAL_OFFICE_SKILL_NAMES = KNOWN_OFFICE_SKILL_NAMES;
 
+declare const __ZHIXUN_OFFICE_BASELINE__: boolean;
+export const officeBaseline = typeof __ZHIXUN_OFFICE_BASELINE__ !== "undefined" && __ZHIXUN_OFFICE_BASELINE__;
+export function isManagedOfficeSkill(name: string): boolean {
+  return officeBaseline && (KNOWN_OFFICE_SKILL_NAMES as readonly string[]).includes(name);
+}
+
 export function isOfficialOfficeSkillName(name: string): boolean {
   if ((KNOWN_OFFICE_SKILL_NAMES as readonly string[]).includes(name)) {
     return true;
@@ -4929,7 +4935,8 @@ export async function state(options: ScopeOptions = {}) {
     if (!scanResult) continue;
     const { exists, truncated } = scanResult;
     const entries: SkillEntry[] = options.library
-      ? scanResult.entries.filter((entry: SkillEntry) => !entry.linked)
+      ? scanResult.entries.filter((entry: SkillEntry) => !entry.linked
+        && !(root.key === GENERAL_LIBRARY && isManagedOfficeSkill(entry.name)))
       : scanResult.entries;
     // 即使项目 .dsh/skills 尚不存在，也要把可写根返回给创建表单；只读项目根仍按实际存在性展示。
     if (root.scope === "project" && !exists && root.kind !== "project-dsh")

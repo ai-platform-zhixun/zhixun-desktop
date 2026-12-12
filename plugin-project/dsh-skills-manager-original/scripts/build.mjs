@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const projectDirectory = fileURLToPath(new URL("../", import.meta.url));
-const outputDirectory = join(projectDirectory, "dist");
+const officeBaseline = process.argv.includes("--office-baseline");
+const outputDirectory = officeBaseline ? join(projectDirectory, "release", "office-baseline", "dist") : join(projectDirectory, "dist");
 const stagingDirectory = join(projectDirectory, `.dsh-skills-manager-build-${randomUUID()}`);
 const backupDirectory = join(projectDirectory, `.dsh-skills-manager-build-backup-${randomUUID()}`);
 const publishLock = join(projectDirectory, ".dsh-skills-manager-build-lock");
@@ -22,6 +23,7 @@ try {
     format: "esm",
     platform: "node",
     target: "node20",
+    define: { __ZHIXUN_OFFICE_BASELINE__: JSON.stringify(officeBaseline) },
   });
 
   await build({
@@ -41,7 +43,11 @@ try {
     footer: { js: "return module.exports;\n} });" },
   });
 
-  await cp(join(projectDirectory, "src", "assets"), join(stagingDirectory, "assets"), { recursive: true });
+  const assets = join(projectDirectory, "src", "assets");
+  await cp(assets, join(stagingDirectory, "assets"), {
+    recursive: true,
+    filter: source => !officeBaseline || source !== join(assets, "library", "general"),
+  });
 
   if (process.env.DSH_SKILLS_MANAGER_TEST_FAIL_BEFORE_PUBLISH === "1") {
     throw new Error("测试：在发布构建产物前中断");

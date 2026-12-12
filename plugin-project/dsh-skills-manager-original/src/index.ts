@@ -6,7 +6,7 @@ import {
   PERSONAL_LIBRARY, assignSkillCategory, collectPresetRoots, createCategory, deleteCategory, deleteSkill,
   getProviderSkill, isLibraryRoot, listProviderCandidates, listTrash, logPath, moveCategory, moveSkillInCategory,
   permanentlyDeleteTrash, renameCategory, restoreTrash, setCategoryEnabled, setSkillEnabled, setSkillIcon, setSkillNote,
-  sortCategoriesByName, skillDetail, state,
+  sortCategoriesByName, skillDetail, state, GENERAL_LIBRARY, isManagedOfficeSkill,
 } from "./core.js";
 import { createDesktopLibrary } from "./desktop-library.js";
 
@@ -525,6 +525,7 @@ function apply(ctx: HostContext) {
 
   function skillRoot(body: RequestBody) {
     if (!body.root || !isLibraryRoot(body.root)) return forbidden();
+    if (body.root === GENERAL_LIBRARY && isManagedOfficeSkill(String(body.name ?? ""))) return forbidden();
     return body.root;
   }
 
