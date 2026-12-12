@@ -28,9 +28,12 @@ describe('bundled Office skills', () => {
       const catalog = await ctx.skills.list()
       expect(catalog.map(skill => skill.name)).toEqual(names)
       const route = (await ctx.skills.get('office'))!
-      expect(route.description).toBe('Create or edit Office files; inspect Office files and PDFs. Load before rendering, conversion, or recalculation to enable office_render, office_convert, and office_recalculate next step.')
+      expect(route.description).toMatch(/Draft, proofread, compare, summarize/)
+      expect(route.description).toContain('office_render, office_convert, or office_recalculate')
+      expect(route.content).toContain('office-reader/read-office.mjs')
+      expect(route.content).toContain('Keep source files intact')
       expect(Math.ceil(route.description.length / 4)).toBeLessThanOrEqual(50)
-      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(200)
+      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(300)
       for (const [name, previousTokens] of [['office-docx', 1688], ['office-pptx', 1879], ['office-xlsx', 2330]] as const) {
         const skill = (await ctx.skills.get(name))!
         expect(Math.ceil(skill.content.length / 4)).toBeLessThanOrEqual(Math.floor(previousTokens * 0.7))

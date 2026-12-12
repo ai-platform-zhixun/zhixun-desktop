@@ -37,6 +37,8 @@ python-docx does not paginate or render documents. Do not represent ordinary rep
 
 ## Check and deliver
 
+Keep the source intact. In the change summary, cite locations and separate corrections, suggestions, and unverified facts.
+
 Reopen the saved document with python-docx and verify the requested content, related formatting, and unchanged content that must be preserved. These checks complete routine validation; deliver the file once they pass. ZIP integrity, package inventories, and metadata matter only for a concrete failure.
 
 Call `office_render` on the changed page when the user asks for images or visual inspection, or when styling, font color, spacing, sizing, or text alignment is the requested edit; a request to skip rendering takes precedence. New documents and content edits, with incidental basic formatting, are checked with python-docx alone. For PDF output, call `office_convert` with `format: "pdf"`, then copy the returned temporary file to the destination.

@@ -2,7 +2,7 @@ import { readInstallerLocales, renderInstallerStrings } from './installer-locale
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { X509Certificate } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
@@ -25,6 +25,8 @@ import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { officeReaderResources } from './office-reader-resources.mjs'
+import { basicOfficeOverlay } from './basic-office-overlay.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
@@ -81,6 +83,10 @@ export function createElectronBuilderConfig(
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
+  const basicOffice = pilot !== undefined && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
+    && JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition === 'basic-office'
+  const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
+  const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
   let primaryRuntimeDestination
   let dshDestination
@@ -140,6 +146,14 @@ export function createElectronBuilderConfig(
     electronFuses: { runAsNode: true },
     beforeBuild: async () => {
       if (resolvedPlatform !== 'win32') return true
+      if (basicOffice) {
+        await mkdir(join(buildPaths.root, 'basic-office'), { recursive: true })
+        const original = await readFile(pilotOverlay, 'utf8')
+        await writeFile(selectedPilotOverlay, basicOfficeOverlay(original, {
+          baseURL: env.ZHIXUN_LITELLM_BASE_URL,
+          model: env.ZHIXUN_LITELLM_MODEL,
+        }))
+      }
       await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         fileURLToPath(new URL('./prepare-windows-installer.ps1', import.meta.url)),
         '-OutputDirectory', join(buildPaths.root, 'installer-ui'),
@@ -178,8 +192,9 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
+      ...officeReaderResources(),
       ...(pilot === undefined ? [] : [{
-        from: fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url)),
+        from: selectedPilotOverlay,
         to: 'desktop-pilot.patch.yml',
       }]),
       ...(pilotAssets === undefined ? [] : [{ from: join(pilotAssets, 'mark.gif'), to: 'mark.gif' }]),

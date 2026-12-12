@@ -12,7 +12,6 @@ const repo = resolve(root, '../..')
 const require = createRequire(import.meta.url)
 const paths = [root, join(repo, 'node_modules/.pnpm/node_modules')]
 const { build } = require(require.resolve('esbuild', { paths }))
-const { parse } = require(require.resolve('yaml', { paths }))
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const { version } = await readJson(join(root, 'package.json'))
@@ -47,15 +46,6 @@ async function add(path, artifact, metadata) {
   await writeFile(dest, bytes, { flag: 'wx' })
 }
 
-async function addSkill(path, source, version) {
-  const content = await readFile(path, 'utf8')
-  const frontmatter = /^---\r?\n([\s\S]+?)\r?\n---/.exec(content)?.[1]
-  if (!frontmatter) throw new Error(`Missing frontmatter in ${path}`)
-  const { name: id, description } = parse(frontmatter)
-  const name = /^#\s+(.+)$/m.exec(content)?.[1]?.trim() || id
-  await add(path, `skills/${id}/SKILL.md`, { id, name, category: 'agents-workflows', description, source, type: 'skill', version })
-}
-
 try {
   await mkdir(resources)
   for (const plugin of plugins) {
@@ -67,16 +57,6 @@ try {
       : undefined
     await add(join(repo, 'plugin-project', plugin.directory, plugin.artifact), `plugins/${basename(plugin.artifact)}`,
       { id, name, category, description, type: 'plugin', source: '智询 Windows 预装清单', version: plugin.version, packageName: plugin.name, icon })
-  }
-  const skills = plugins.find(plugin => plugin.name === '@michengai/dsh-skills-manager')
-  if (!skills) throw new Error('The Windows preinstall manifest has no Zhixun skills library')
-  for (const file of skills.files.filter(file => /^dist\/assets\/library\/general\/[a-z0-9-]+\/SKILL\.md$/.test(file))) {
-    await addSkill(join(repo, 'plugin-project', skills.directory, file.replace(/^dist\//, 'src/')), '智询技能库', skills.version)
-  }
-  const office = join(repo, 'packages/skill/skill-office')
-  const officeVersion = (await readJson(join(office, 'package.json'))).version
-  for (const id of ['office', 'office-docx', 'office-pptx', 'office-xlsx']) {
-    await addSkill(join(office, 'assets', id, 'SKILL.md'), '智询技能库', officeVersion)
   }
   const catalog = JSON.stringify(manifestSchema.parse(manifest), null, 2) + '\n'
   await writeFile(join(resources, 'manifest.json'), catalog)
