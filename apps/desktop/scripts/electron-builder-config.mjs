@@ -83,7 +83,7 @@ export function createElectronBuilderConfig(
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
-  const basicOffice = pilot !== undefined && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
+  const basicOffice = pilot !== undefined && resolvedPlatform === 'win32' && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
     && JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition === 'basic-office'
   const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
   const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
@@ -192,7 +192,7 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
-      ...officeReaderResources(),
+      ...(basicOffice ? officeReaderResources() : []),
       ...(pilot === undefined ? [] : [{
         from: selectedPilotOverlay,
         to: 'desktop-pilot.patch.yml',
