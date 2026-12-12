@@ -23,5 +23,20 @@ export async function guided({ open, turn, reopen, source }) {
   assert.equal(page.draftContext.regions.length, 2)
   assert.deepEqual(page.draftContext.regions[1].blockIds, [])
   assert.equal(page.draftContext.regions[1].question.options.length, 2)
-  console.log('首区已保存，部门口径待选')
+  const second = await turn(state, '部门人均出差次数按部门全员计算')
+  assert.ok(second.actual, JSON.stringify(second.evidence))
+  const before = reopen(state.agent.id, second.actual.receipt).pages[0]
+  const third = await turn(state, '改为只算实际出差的人')
+  assert.ok(third.actual, JSON.stringify(third.evidence))
+  const after = reopen(state.agent.id, third.actual.receipt).pages[0]
+  assert.deepEqual(before.blocks[0], page.blocks[0])
+  assert.deepEqual(after.blocks[0], page.blocks[0])
+  assert.deepEqual(after.blocks[1].draftExample.rows, active.ranking)
+  assert.deepEqual(before.blocks[1].draftExample.rows, all.ranking)
+  assert.equal(after.blocks[1].id, before.blocks[1].id)
+  assert.equal(after.draftContext.regions[1].id, page.draftContext.regions[1].id)
+  assert.deepEqual(after.draftContext.travel.facts, page.draftContext.travel.facts)
+  assert.equal(third.actual.receipt.artifactId, first.actual.receipt.artifactId)
+  assert.equal((await turn(state, '检查一下，只评审不修改')).actual, undefined)
+  console.log('同一作品重开后排名反转，地图、记录和卡片标识保持，评审未写稿')
 }
