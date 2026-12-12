@@ -5,7 +5,7 @@ diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx
  {
    "name": "zx-visual-workbench",
 -  "version": "1.8.101",
-+  "version": "1.8.104",
++  "version": "1.8.105",
    "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
    "icon": "./dist/assets/icon.svg",
    "type": "module",
@@ -162,7 +162,7 @@ diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage
  import type { CSSProperties, ReactElement } from 'react'
  import type { Block, Page, WorkbenchDoc } from '../../shared/types'
  import type { VizEvent, VizEventType } from '../../shared/events'
-@@ -41,6 +41,26 @@
+@@ -41,6 +41,24 @@
    const storeRef = useRef<FilterStore | undefined>(undefined)
    if (storeRef.current === undefined) storeRef.current = new FilterStore()
    const filterStore = props.filterStore ?? storeRef.current
@@ -182,24 +182,44 @@ diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage
 +      const value = typeof current === 'string' && filter.options.includes(current) ? current : fallback
 +      return value ? [[filter.field, value]] : []
 +    }))
-+    if (!Object.keys(defaults).length) return
-+    filterStore.apply({ filters: Object.fromEntries([pageTarget, ...page.blocks.map(block => block.id)].map(id => [id, defaults])),
-+      refresh: [], drilldowns: {} })
++    applyPageFilters(page, filterStore, defaults)
 +  }, [page, filterStore])
    const onNavigatePage = props.onNavigatePage
    const onEvent = useCallback((event: VizEvent) => {
      const result = routeEvent(event, doc.interactions)
-@@ -191,11 +211,12 @@
+@@ -179,6 +197,21 @@
+   )
+ }
+ 
++function applyPageFilters(page: Page, filterStore: FilterStore, values: Record<string, string>): void {
++  const pageTarget = `page:${page.id}`
++  const targets = [pageTarget, ...page.blocks.map(block => block.id)]
++  const required = new Set(page.filters.filter(filter => filter.required).map(filter => filter.field))
++  const scope = Object.fromEntries([...required].flatMap(field => {
++    const value = values[field] ?? filterStore.scopeOf(pageTarget)[field]
++    return typeof value === 'string' && value ? [[field, value]] : []
++  }))
++  for (const id of targets) filterStore.setScope(id, scope)
++  const ordinary = Object.fromEntries(Object.entries(values).filter(([field]) => !required.has(field)))
++  if (Object.keys(ordinary).length) {
++    filterStore.apply({ filters: Object.fromEntries(targets.map(id => [id, ordinary])), refresh: [], drilldowns: {} })
++  }
++}
++
+ function PageFilterBar({ page, filterStore }: { page: Page; filterStore: FilterStore }): ReactElement {
+   const pageFilterId = `page:${page.id}`
+   const values = useSyncExternalStore(
+@@ -191,11 +224,9 @@
        {page.filters.map(filter => (
          <label key={filter.id} style={{ display: 'flex', gap: 6, alignItems: 'center', color: THEME.text, fontSize: 12 }}>
            {filter.label}
 -          <select className="zx-compact-control" value={String(values[filter.field] ?? '')} onChange={event => {
-+          <select className="zx-compact-control" style={{ height: 28, boxSizing: 'border-box' }}
-+            value={String(values[filter.field] ?? '')} onChange={event => {
-             const patch = { [filter.field]: event.target.value }
-             filterStore.apply({ filters: Object.fromEntries([pageFilterId, ...page.blocks.map(block => block.id)].map(id => [id, patch])), refresh: [], drilldowns: {} })
-           }}>
+-            const patch = { [filter.field]: event.target.value }
+-            filterStore.apply({ filters: Object.fromEntries([pageFilterId, ...page.blocks.map(block => block.id)].map(id => [id, patch])), refresh: [], drilldowns: {} })
+-          }}>
 -            <option value="">全部</option>
++          <select className="zx-compact-control" style={{ height: 28, boxSizing: 'border-box' }}
++            value={String(values[filter.field] ?? '')} onChange={event => applyPageFilters(page, filterStore, { [filter.field]: event.target.value })}>
 +            {!filter.required && <option value="">全部</option>}
              {filter.options.map(option => <option key={option} value={option}>{option}</option>)}
            </select>
@@ -509,7 +529,7 @@ diff --git a/plugin-project/zx-visual-workbench/scripts/render-gallery-previews.
 diff --git a/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs b/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
 --- a/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
-@@ -25,12 +25,58 @@
+@@ -25,12 +25,74 @@
  test('the public catalog contains only the new starters, isolated from data tools', async t => {
    const { api } = await harness(t)
    const templates = await api.loadBundledTemplates()
@@ -566,10 +586,26 @@ diff --git a/plugin-project/zx-visual-workbench/tests/business-templates.test.mj
 +  assert.equal(read(sales, 'sales-attainment', november).rows[0].目标达成率, .9)
 +  assert.equal(read(sales, 'sales-attainment', november).evidence[0].count, 3)
 +  assert.deepEqual(read(sales, 'sales-gap', november).rows.map(row => row.收入差额), [-40, -20, 20])
++})
++
++test('required employee scope survives chart filtering and clearing', async t => {
++  const { api } = await harness(t)
++  const profile = api.createDatasetTemplates().find(doc => doc.id === 'template-employee-portrait')
++  const evidence = profile.pages[0].blocks.find(block => block.id === 'evidence')
++  const filters = new api.FilterStore()
++  filters.setScope(evidence.id, { 员工编号: 'ZX-E02' })
++  filters.apply({ filters: { [evidence.id]: { 员工编号: 'ZX-E01', 类型: '项目' } }, refresh: [], drilldowns: {} })
++  assert.deepEqual(filters.of(evidence.id), { 员工编号: 'ZX-E02', 类型: '项目' })
++  filters.clearBlock(evidence.id)
++  filters.clearAll()
++  assert.deepEqual(filters.of(evidence.id), { 员工编号: 'ZX-E02' })
++  const result = api.queryBlock(profile, evidence, filters.of(evidence.id))
++  assert.equal(result.total, 3)
++  assert.ok(result.rows.every(row => row.员工编号 === 'ZX-E02'))
  })
  
  test('the supplied demo files can be bound explicitly through the business template tool', async t => {
-@@ -121,7 +167,7 @@
+@@ -121,7 +183,7 @@
    const output = join(temporary, 'host.mjs')
    await cp(join(root, 'src/assets/templates'), join(temporary, 'assets/templates'), { recursive: true })
    await esbuild.build({ stdin: {
@@ -578,7 +614,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/business-templates.test.mj
      resolveDir: root,
    }, outfile: output, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
    const api = await import(pathToFileURL(output))
-@@ -130,7 +176,7 @@
+@@ -130,7 +192,7 @@
    return { api, store, owner, execute: input => api.executeVisualWorkbench(store, { kind: 'template', ...input }, owner) }
  }
  
@@ -587,7 +623,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/business-templates.test.mj
    const { api, store, owner } = await harness(t)
    const catalog = JSON.parse(await readFile(join(root, 'dist/assets/component-catalog.json'), 'utf8'))
    const starters = await api.loadBundledTemplates()
-@@ -141,6 +187,17 @@
+@@ -141,6 +203,17 @@
      const saved = store.get(owner.sessionId, result.receipt.artifactId, result.receipt.revisionId).doc
      assert.equal(saved.templateId, template.id)
      assert.equal(saved.pages.length, template.pages.length)
@@ -634,7 +670,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
        const call = calls.shift()
        if (!call) {
          unexpectedDraftRequests++
-@@ -1072,8 +1073,129 @@
+@@ -1072,8 +1073,130 @@
      assert.ok(result.ok, JSON.stringify(result.error))
      await preview.and(page.locator(`[data-draft-revision="${result.receipt.revisionId}"]`))
        .locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
@@ -694,6 +730,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/
 +    await employee(canvas).selectOption('ZX-E02')
 +    await checkEmployee(canvas, 'ZX-E02', '产品经理', '上线反馈闭环看板')
 +    assert.equal(await panel(canvas, '经历与成果明细').getByText('改造工单核数流程', { exact: true }).count(), 0)
++    assert.equal(await panel(canvas, '经历与成果明细').getByTitle('清除联动筛选').count(), 0)
 +    await canvas.getByRole('button', { name: '数据', exact: true }).click()
 +    await canvas.getByRole('combobox', { name: '选择通用示例数据集', exact: true }).selectOption('example-regional-sales')
 +    const addDataset = canvas.getByRole('button', { name: '添加数据集', exact: true })
@@ -992,7 +1029,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
 diff --git a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
 --- a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
-@@ -91,3 +91,71 @@
+@@ -91,3 +91,72 @@
      assert.deepEqual(errors, [])
    } finally { await browser.close() }
  })
@@ -1044,6 +1081,7 @@ diff --git a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs b
 +    await profile.getByText('产品经理', { exact: true }).waitFor()
 +    await records.getByText('上线反馈闭环看板', { exact: true }).waitFor()
 +    assert.equal(await records.getByText('改造工单核数流程', { exact: true }).count(), 0)
++    assert.equal(await records.getByTitle('清除联动筛选').count(), 0)
 +    await page.getByRole('button', { name: '数据', exact: true }).click()
 +    await page.setViewportSize({ width: 760, height: 700 })
 +    await page.emulateMedia({ colorScheme: 'dark' })
@@ -1064,6 +1102,65 @@ diff --git a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs b
 +    assert.ok(saved.pages[0].blocks.every(block => block.binding.datasetId && block.binding.version))
 +  } finally { await browser.close() }
 +})
+diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/eventBus.ts b/plugin-project/zx-visual-workbench/src/client/runtime/eventBus.ts
+--- a/plugin-project/zx-visual-workbench/src/client/runtime/eventBus.ts
++++ b/plugin-project/zx-visual-workbench/src/client/runtime/eventBus.ts
+@@ -92,6 +92,7 @@
+ export class FilterStore {
+   private revision = 0
+   private readonly states = new Map<string, FilterState>()
++  private readonly scopes = new Map<string, FilterState>()
+   private readonly transient = new Map<string, FilterState>()
+   private readonly snapshots = new Map<string, FilterState>()
+   private readonly listeners = new Set<BlockFilterListener>()
+@@ -128,10 +129,24 @@
+     for (const id of changed) this.notify(id)
+   }
+ 
++  scopeOf(blockId: string): FilterState {
++    return this.scopes.get(blockId) ?? EMPTY_FILTER
++  }
++
++  setScope(blockId: string, scope: FilterState): void {
++    const current = this.scopeOf(blockId)
++    const entries = Object.entries(scope)
++    if (entries.length === Object.keys(current).length && entries.every(([field, value]) => current[field] === value)) return
++    if (entries.length) this.scopes.set(blockId, scope)
++    else this.scopes.delete(blockId)
++    this.notify(blockId)
++  }
++
+   of(blockId: string): FilterState {
+     const cached = this.snapshots.get(blockId)
+     if (cached !== undefined) return cached
+-    const merged = { ...this.states.get('*'), ...this.states.get(blockId), ...this.transient.get('*'), ...this.transient.get(blockId) }
++    const merged = { ...this.states.get('*'), ...this.states.get(blockId), ...this.transient.get('*'), ...this.transient.get(blockId),
++      ...this.scopeOf(blockId) }
+     const snapshot = Object.keys(merged).length === 0 ? EMPTY_FILTER : merged
+     this.snapshots.set(blockId, snapshot)
+     return snapshot
+diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/BlockFrame.tsx b/plugin-project/zx-visual-workbench/src/client/runtime/BlockFrame.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/runtime/BlockFrame.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/runtime/BlockFrame.tsx
+@@ -117,6 +117,9 @@
+     onEvent({ type, sourceId: block.id, payload })
+   }
+   const clearFilter = props.onClearFilter ?? (() => filterStore.clearBlock(block.id))
++  const scope = filterStore.scopeOf(block.id)
++  const visibleFilters = Object.keys(scope).length
++    ? Object.fromEntries(Object.entries(filter).filter(([field]) => !Object.hasOwn(scope, field))) : filter
+   return (
+     <div
+       ref={ref}
+@@ -136,7 +139,7 @@
+         : <EmptyData clearFilter={filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
+       )}
+       {definition !== undefined && data.state === 'ready' && (
+-        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={filter} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
++        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={visibleFilters} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
+       )}
+       {(data.sample || data.warning) && <div role="status" style={{ position: 'absolute', top: 2, right: 4, pointerEvents: 'none',
+         background: THEME.bg, color: data.warning ? THEME.warn : THEME.textDim, fontSize: 11, padding: '2px 4px' }}>
 diff --git a/plugin-project/zx-visual-workbench/src/shared/sampleDatasets.ts b/plugin-project/zx-visual-workbench/src/shared/sampleDatasets.ts
 new file mode 100644
 --- /dev/null
