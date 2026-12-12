@@ -4,7 +4,7 @@ import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/clie
 import { api, type GalleryWorkspaceState, type TemplateMeta } from '../api'
 import { GALLERY_TEMPLATE_CATEGORIES, galleryTemplateCategory, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
 import { insertComponent } from '../../shared/editing'
-import { officialExamples, type OfficialExample } from '../../shared/officialExamples'
+import { officialExamples, sampleLibraryName, type OfficialExample } from '../../shared/officialExamples'
 import { DRAFT_PLANS, inferDraftPlanId } from '../../shared/draftPlans'
 import { splitGallerySessionTitle, uniqueGallerySessionTitles } from '../../shared/gallerySessionTitles'
 import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
@@ -55,8 +55,8 @@ const COPY = {
     linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
     noComponents: '没有符合条件的组件', componentItems: '个组件',
-    officialExamples: '官网示例', exampleItems: '个示例', searchExamples: '搜索官网示例', noExamples: '没有符合条件的示例',
-    originalData: '使用 Apache ECharts 官网示例数据', addToCanvas: '添加到画布',
+    officialExamples: sampleLibraryName.zh, exampleItems: '个样例', searchExamples: '搜索图表样例', noExamples: '没有符合条件的样例',
+    originalData: '内置样例数据', addToCanvas: '添加到画布',
     people: '人才与组织', project: '项目管理', reporting: '会议汇报', history: '历史会话', current: '当前会话',
     title: '数图工作台', gallery: '作品', search: '搜索作品', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
@@ -78,8 +78,8 @@ const COPY = {
     linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
     noComponents: 'No matching components', componentItems: 'components',
-    officialExamples: 'Official examples', exampleItems: 'examples', searchExamples: 'Search official examples', noExamples: 'No matching examples',
-    originalData: 'Uses Apache ECharts sample data', addToCanvas: 'Add to canvas',
+    officialExamples: sampleLibraryName.en, exampleItems: 'samples', searchExamples: 'Search chart samples', noExamples: 'No matching samples',
+    originalData: 'Built-in sample data', addToCanvas: 'Add to canvas',
     people: 'People and organization', project: 'Projects', reporting: 'Meeting reports', history: 'Recent chats', current: 'Current chat',
     title: '数图工作台', gallery: 'Work gallery', search: 'Search work', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
@@ -729,7 +729,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             { label: copy.own, description: copy.ownDescription, open: () => navigateTo({ kind: 'own' }) },
           ]} /> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inOfficialExamples
             ? officialResults.length === 0 ? <p className="vw-gallery-empty" role="status">{copy.noExamples}</p>
-              : <GalleryOfficialExamples entries={officialResults} lang={lang} detailLabel={copy.details}
+              : <GalleryOfficialExamples entries={officialResults} lang={lang} theme={theme} detailLabel={copy.details}
                 onOpen={example => setDetails({ kind: 'official-example', example })} />
             : inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>

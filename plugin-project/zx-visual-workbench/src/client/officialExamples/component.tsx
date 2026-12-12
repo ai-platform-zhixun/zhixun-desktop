@@ -2,11 +2,11 @@ import { OFFICIAL_EXAMPLE_COMPONENT, getOfficialExample, officialExamples, type 
 import { defineComponent, type ComponentRenderProps } from '../registry/types'
 import { OfficialExampleFrame } from './OfficialExampleFrame'
 
-const name = { zh: 'ECharts 官网示例', en: 'Official ECharts example' }
+const name = { zh: '图表样例', en: 'Chart sample' }
 
 function RenderOfficialExample({ data: example }: ComponentRenderProps<OfficialExample | null>) {
   return example ? <OfficialExampleFrame example={example} />
-    : <div role="status">{name.zh}不存在 / Example not found</div>
+    : <div role="status">图表样例不可用 / Chart sample unavailable</div>
 }
 
 export const officialExampleComponent = defineComponent({
@@ -14,8 +14,8 @@ export const officialExampleComponent = defineComponent({
   kind: 'chart',
   source: 'self',
   name,
-  description: { zh: '使用官网的示例数据与交互。', en: 'Uses the original sample data and interactions.' },
-  keywords: ['Apache ECharts', '官网示例'],
+  description: { zh: '使用内置数据预览图表和交互。', en: 'Preview charts and interactions with built-in data.' },
+  keywords: ['图表样例', 'chart sample'],
   version: '1.0.0',
   variants: [],
   fields: [],

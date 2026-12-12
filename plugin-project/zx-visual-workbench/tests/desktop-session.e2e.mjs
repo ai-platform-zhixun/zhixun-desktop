@@ -718,17 +718,27 @@ async function verifyInstalledGallery(page, proxyPort) {
 }
 
 async function verifyInstalledOfficialExamples(page, capture) {
-  await page.getByRole('button', { name: '官网示例', exact: true }).click()
+  await page.getByRole('button', { name: '图表样例', exact: true }).click()
+  await page.getByRole('heading', { name: '图表样例', exact: true }).waitFor()
   assert.equal(await page.locator('[data-official-example]').count(), 329)
   await page.locator('[data-echarts-category="graph"]').click()
   assert.equal(await page.locator('[data-official-example]').count(), 13)
   await page.locator('[data-official-example="graph-force"]').getByRole('button', { name: '查看详情' }).click()
   const graph = page.getByRole('dialog', { name: '力引导布局', exact: true })
+  await graph.getByText('内置样例数据', { exact: true }).waitFor()
   await graph.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
   await graph.getByRole('button', { name: '关闭详情' }).click()
 
-  await page.getByRole('button', { name: '官网示例', exact: true }).click()
-  const search = page.getByRole('searchbox', { name: '搜索官网示例' })
+  await page.getByRole('button', { name: '图表样例', exact: true }).click()
+  const search = page.getByRole('searchbox', { name: '搜索图表样例' })
+  await search.fill('关键帧描边动画')
+  const stroke = page.locator('[data-official-example="graphic-stroke-animation"]')
+  const thumbnail = stroke.locator('iframe').contentFrame()
+  await thumbnail.locator('html[data-state="ready"]').waitFor()
+  const strokeText = await thumbnail.locator('#chart').evaluate(element =>
+    window.echarts.getInstanceByDom(element).getOption().graphic[0].elements[0].style.text)
+  assert.equal(strokeText, 'CHART SAMPLE')
+
   await search.fill('scatterGL-gps')
   const gpsResponse = page.waitForResponse(response => {
     const file = new URL(response.url()).searchParams.get('file')
@@ -754,7 +764,7 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await combination.getByRole('button', { name: '添加到画布' }).click()
   await page.locator('.zx-compact iframe[data-official-example-frame="mix-line-bar"]').contentFrame()
     .locator('html[data-state="ready"]').waitFor()
-  console.log('Installed preview: 329 official examples, 13 graphs, packaged GPS data, pointer tooltip, and insertion into the canvas passed.')
+  console.log('Installed preview: 329 chart samples, 13 graphs, packaged GPS data, pointer tooltip, and insertion into the canvas passed.')
 }
 
 async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {

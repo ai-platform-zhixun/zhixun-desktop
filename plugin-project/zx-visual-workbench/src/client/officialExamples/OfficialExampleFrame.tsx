@@ -5,10 +5,11 @@ import { connectOfficialExample, officialExampleDocument } from './sandbox'
 
 const themeAttribute = 'data-ds-dark-theme'
 
-export function OfficialExampleFrame({ example, lang, theme }: {
+export function OfficialExampleFrame({ example, lang, theme, thumbnail }: {
   example: OfficialExample
   lang?: Lang
   theme?: 'light' | 'dark'
+  thumbnail?: boolean
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const disconnect = useRef<() => void>()
@@ -28,6 +29,7 @@ export function OfficialExampleFrame({ example, lang, theme }: {
   const language = lang ?? (typeof document !== 'undefined' && document.documentElement.lang.startsWith('en') ? 'en' : 'zh')
   return <iframe ref={frame} sandbox="allow-scripts" referrerPolicy="no-referrer"
     title={example.name[language]} srcDoc={officialExampleDocument(example, theme ?? canvasTheme, language)}
+    tabIndex={thumbnail ? -1 : undefined}
     onLoad={event => {
       disconnect.current?.()
       disconnect.current = connectOfficialExample(event.currentTarget)

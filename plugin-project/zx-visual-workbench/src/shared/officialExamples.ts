@@ -1,6 +1,7 @@
 import type { EChartsCategory } from './echartsCategories'
 import type { LocalText } from './schema'
 import snapshot from '../../vendor/echarts-examples/manifest.json'
+import { version } from '../../package.json'
 
 export interface OfficialExample {
   id: string
@@ -10,7 +11,10 @@ export interface OfficialExample {
   thumbnail: string
   webgl: boolean
   dark: boolean
+  liveThumbnail?: true
 }
+
+export const sampleLibraryName = { zh: '图表样例', en: 'Chart samples' }
 
 export const OFFICIAL_EXAMPLE_COMPONENT = 'chart.echarts-example'
 export const OFFICIAL_EXAMPLE_FILE = 'echarts-example-file'
@@ -23,7 +27,7 @@ export function getOfficialExample(id: unknown): OfficialExample | undefined {
 }
 
 export function officialExampleFilePath(file: string): string {
-  return `api/zx-visual-workbench/${OFFICIAL_EXAMPLE_FILE}?rev=${officialExampleCommit}&file=${encodeURIComponent(file)}`
+  return `api/zx-visual-workbench/${OFFICIAL_EXAMPLE_FILE}?rev=${officialExampleCommit}.${version}&file=${encodeURIComponent(file)}`
 }
 
 export function isOfficialExampleFile(file: unknown): file is string {

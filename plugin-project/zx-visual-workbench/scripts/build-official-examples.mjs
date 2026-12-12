@@ -7,6 +7,26 @@ const textureReplacements = {
   '/asset/get/s/data-1494250104909-SkZtfeAyZ.jpg': '/data-gl/asset/leather/leather_height.jpg',
 }
 
+const packageSizeData = 'data/asset/data/echarts-package-size.json'
+const sampleText = {
+  'graphic-stroke-animation': { 'Apache ECharts': 'CHART SAMPLE' },
+  'line-graphic': { 'ECHARTS LINE CHART': 'LINE CHART' },
+  watermark: {
+    'echarts.min.js': '压缩版',
+    'echarts.simple.min.js': '精简版',
+    'echarts.common.min.js': '常用版',
+    'echarts.js': '完整版',
+    ECHARTS: 'SAMPLE',
+    在线构建: '图表配置',
+  },
+  'treemap-drill-down': { 'ECharts Options': 'Chart Options' },
+}
+const commonText = {
+  'By ecStat.regression': 'Regression fit',
+  'Data from www.census.gov': 'Data from the U.S. Census Bureau',
+  'Data from: https://www.personalitydata.org/16-types/enfj-relationships#partner-matrix': 'Data from Personality Data',
+}
+
 export async function buildOfficialExamples({ pluginRoot, dist, esbuild, require }) {
   const vendor = join(pluginRoot, 'vendor', 'echarts-examples')
   const destination = join(dist, 'assets', 'echarts-examples')
@@ -14,8 +34,10 @@ export async function buildOfficialExamples({ pluginRoot, dist, esbuild, require
   await mkdir(join(destination, 'examples'), { recursive: true })
   const manifest = JSON.parse(await readFile(join(vendor, 'manifest.json'), 'utf8'))
   const assets = JSON.parse(await readFile(join(vendor, 'assets.json'), 'utf8'))
+  const liveThumbnails = new Set(manifest.entries.filter(entry => entry.liveThumbnail).map(entry => entry.thumbnail))
   await Promise.all([
-    ...assets.map(file => cp(join(vendor, file), join(destination, file))),
+    ...assets.filter(file => !liveThumbnails.has(file) && file !== packageSizeData)
+      .map(file => cp(join(vendor, file), join(destination, file))),
     cp(join(vendor, 'LICENSE'), join(dist, 'assets', 'licenses', 'echarts-examples-LICENSE.txt')),
     cp(require.resolve('echarts/dist/echarts.min.js'), join(destination, 'runtime', 'echarts.js')),
     cp(join(dirname(require.resolve('echarts-gl/package.json')), 'dist', 'echarts-gl.min.js'),
@@ -29,9 +51,17 @@ export async function buildOfficialExamples({ pluginRoot, dist, esbuild, require
       format: 'iife',
     }),
   ])
+  const sizes = await readFile(join(vendor, packageSizeData), 'utf8')
+  await writeFile(join(destination, packageSizeData),
+    sizes.replace(/"name": "([^"]*)"/g, (_, name) =>
+      `"name": "${name.replace(/\becharts\b/g, 'charts').replace(/\bzrender\b/g, 'renderer')}"`))
 
   await Promise.all(manifest.entries.map(async entry => {
     let source = await readFile(join(vendor, entry.source), 'utf8')
+    source = source.replace(/^[ \t]*(?:link|sublink):\s*['"]https?:\/\/[^'"]+['"],?\r?\n/gm, '')
+    for (const [original, replacement] of Object.entries({ ...commonText, ...sampleText[entry.id] })) {
+      source = source.replaceAll(`'${original}'`, `'${replacement}'`)
+    }
     for (const [original, replacement] of Object.entries(textureReplacements)) {
       if (source.includes(original) && !assets.includes(original.slice(1))) source = source.replaceAll(original, replacement)
     }

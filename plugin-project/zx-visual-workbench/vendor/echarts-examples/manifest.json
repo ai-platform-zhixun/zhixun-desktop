@@ -554,7 +554,7 @@
     {
       "id": "scatter-exponential-regression",
       "name": {
-        "zh": "指数回归（使用统计插件）",
+        "zh": "指数回归",
         "en": "Exponential Regression"
       },
       "categories": [
@@ -563,7 +563,8 @@
       "source": "examples/ts/scatter-exponential-regression.ts",
       "thumbnail": "data/thumb/scatter-exponential-regression.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "sunburst-simple",
@@ -1017,7 +1018,7 @@
     {
       "id": "scatter-linear-regression",
       "name": {
-        "zh": "线性回归（使用统计插件）",
+        "zh": "线性回归",
         "en": "Linear Regression"
       },
       "categories": [
@@ -1026,12 +1027,13 @@
       "source": "examples/ts/scatter-linear-regression.ts",
       "thumbnail": "data/thumb/scatter-linear-regression.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "scatter-polynomial-regression",
       "name": {
-        "zh": "多项式回归（使用统计插件）",
+        "zh": "多项式回归",
         "en": "Polynomial Regression"
       },
       "categories": [
@@ -1040,7 +1042,8 @@
       "source": "examples/ts/scatter-polynomial-regression.ts",
       "thumbnail": "data/thumb/scatter-polynomial-regression.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "sunburst-borderRadius",
@@ -2142,7 +2145,8 @@
       "source": "examples/ts/treemap-sunburst-transition.ts",
       "thumbnail": "data/thumb/treemap-sunburst-transition.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "area-rainfall",
@@ -2358,7 +2362,8 @@
       "source": "examples/ts/graphic-stroke-animation.ts",
       "thumbnail": "data/thumb/graphic-stroke-animation.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "line-function",
@@ -2721,8 +2726,8 @@
     {
       "id": "watermark",
       "name": {
-        "zh": "水印 - ECharts 下载统计",
-        "en": "Watermark - ECharts Download"
+        "zh": "带水印的柱状图",
+        "en": "Column Chart with Watermark"
       },
       "categories": [
         "bar"
@@ -2730,7 +2735,8 @@
       "source": "examples/ts/watermark.ts",
       "thumbnail": "data/thumb/watermark.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "bar-polar-real-estate",
@@ -3068,7 +3074,8 @@
       "source": "examples/ts/line-graphic.ts",
       "thumbnail": "data/thumb/line-graphic.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "line-pen",
@@ -3476,7 +3483,8 @@
       "source": "examples/ts/map-usa.ts",
       "thumbnail": "data/thumb/map-usa.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "map-usa-projection",
@@ -3490,7 +3498,8 @@
       "source": "examples/ts/map-usa-projection.ts",
       "thumbnail": "data/thumb/map-usa-projection.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "matrix-periodic-table",
@@ -3790,8 +3799,8 @@
     {
       "id": "treemap-drill-down",
       "name": {
-        "zh": "ECharts 配置项查询分布",
-        "en": "ECharts Option Query"
+        "zh": "配置项查询分布",
+        "en": "Configuration Query Breakdown"
       },
       "categories": [
         "treemap"
@@ -3799,7 +3808,8 @@
       "source": "examples/ts/treemap-drill-down.ts",
       "thumbnail": "data/thumb/treemap-drill-down.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "treemap-obama",
@@ -3912,7 +3922,8 @@
       "source": "examples/ts/matrix-mbti.ts",
       "thumbnail": "data/thumb/matrix-mbti.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "line-draggable",
@@ -3932,7 +3943,7 @@
     {
       "id": "scatter-logarithmic-regression",
       "name": {
-        "zh": "对数回归（使用统计插件）",
+        "zh": "对数回归",
         "en": "Logarithmic Regression"
       },
       "categories": [
@@ -3941,13 +3952,14 @@
       "source": "examples/ts/scatter-logarithmic-regression.ts",
       "thumbnail": "data/thumb/scatter-logarithmic-regression.webp",
       "webgl": false,
-      "dark": false
+      "dark": false,
+      "liveThumbnail": true
     },
     {
       "id": "globe-echarts-gl-hello-world",
       "name": {
-        "zh": "ECharts GL 入门",
-        "en": "ECharts-GL Hello World"
+        "zh": "三维地球入门",
+        "en": "Basic 3D Globe"
       },
       "categories": [
         "globe"

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { ECHARTS_CATEGORIES, type EChartsCategory } from '../../shared/echartsCategories'
 import { officialExampleFilePath, officialExamples, type OfficialExample } from '../../shared/officialExamples'
 import type { Lang } from '../i18n'
+import { OfficialExampleFrame } from '../officialExamples/OfficialExampleFrame'
 import { GalleryCardContent } from './GalleryCardContent'
 
 const categoryNames = new Map(ECHARTS_CATEGORIES.map(([id, zh, en]) => [id, { zh, en }]))
@@ -20,16 +22,33 @@ export function matchingOfficialExamples(category: EChartsCategory | undefined, 
   })
 }
 
-export function GalleryOfficialExamples({ entries, lang, detailLabel, onOpen }: {
+function LiveSampleThumbnail({ example, lang, theme }: { example: OfficialExample; lang: Lang; theme: 'light' | 'dark' }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting === true), { rootMargin: '160px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return <div ref={ref} className="vw-gallery-component-thumbnail vw-gallery-official-thumbnail" aria-hidden="true">
+    {visible && <OfficialExampleFrame example={example} lang={lang} theme={theme} thumbnail />}
+  </div>
+}
+
+export function GalleryOfficialExamples({ entries, lang, theme, detailLabel, onOpen }: {
   entries: readonly OfficialExample[]
   lang: Lang
+  theme: 'light' | 'dark'
   detailLabel: string
   onOpen: (example: OfficialExample) => void
 }) {
   return <div className="vw-gallery-component-grid">
     {entries.map(example => <article className="vw-gallery-card" key={example.id} data-official-example={example.id}>
       <GalleryCardContent title={example.name[lang]} detailLabel={detailLabel} detailInHeader
-        preview={<div className="vw-gallery-component-thumbnail vw-gallery-official-thumbnail">
+        preview={example.liveThumbnail ? <LiveSampleThumbnail example={example} lang={lang} theme={theme} />
+          : <div className="vw-gallery-component-thumbnail vw-gallery-official-thumbnail">
           <img src={officialExampleFilePath(example.thumbnail)} alt="" loading="lazy" decoding="async" />
         </div>}
         onOpen={() => onOpen(example)} />

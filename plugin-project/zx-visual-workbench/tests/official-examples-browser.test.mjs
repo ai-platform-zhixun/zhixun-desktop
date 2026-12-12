@@ -19,6 +19,7 @@ test('the official ECharts snapshot includes 329 examples in 39 categories', () 
   assert.equal(new Set(manifest.entries.flatMap(example => example.categories)).size, 39)
   assert.equal(manifest.entries.filter(example => example.categories.includes('graph')).length, 13)
   assert.deepEqual(manifest.entries.find(example => example.id === 'mix-line-bar')?.categories, ['bar'])
+  for (const { name } of manifest.entries) assert.doesNotMatch(`${name.zh} ${name.en}`, /ECharts|官网|official/i)
 })
 
 test('every packaged official example renders in the offline workbench sandbox', {
@@ -49,7 +50,10 @@ test('every packaged official example renders in the offline workbench sandbox',
         frame.style.cssText = 'border:0;width:800px;height:500px'
         frame.sandbox = 'allow-scripts'
         frame.srcdoc = officialExampleDocument(sample, 'light', 'zh')
-        frame.onload = () => connectOfficialExample(frame)
+        frame.onload = () => {
+          const disconnect = connectOfficialExample(frame)
+          window.addEventListener('pagehide', disconnect, { once: true })
+        }
         document.body.append(frame)
       `,
     },
@@ -98,6 +102,14 @@ test('every packaged official example renders in the offline workbench sandbox',
           await state.waitFor({ timeout: 14000 })
           assert.equal(await state.getAttribute('data-state'), 'ready', await frame.locator('#state').textContent())
           assert.ok(await frame.locator('#chart canvas').count(), 'chart canvas is missing')
+          if (example.id === 'graphic-stroke-animation' || example.id === 'scatter-linear-regression') {
+            const visibleOptions = await frame.locator('#chart').evaluate(element => {
+              const options = window.echarts.getInstanceByDom(element).getOption()
+              return JSON.stringify([options.graphic, options.title])
+            })
+            assert.doesNotMatch(visibleOptions, /Apache ECharts|echarts-stat|ecStat\.regression|https?:\/\//i)
+            assert.match(visibleOptions, example.id === 'graphic-stroke-animation' ? /CHART SAMPLE/ : /Regression fit/)
+          }
           assert.deepEqual(problems, [])
         } catch (error) {
           failures.push(`${example.id} ${error.message.split('\n')[0]} ${problems.slice(0, 4).join(' | ')}`)

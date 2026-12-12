@@ -106,8 +106,8 @@ const timeline = guide(['trend', 'relationships'], process, broad, ['process.eve
 
 const defaults: Readonly<Record<string, DraftComponentGuidance>> = {
   'chart.echarts-example': guide(['overview'], focus, broad, ['chart.bar', 'chart.line'],
-    ['想预览哪一张 ECharts 官网示例？', 'Which official ECharts example should appear?'],
-    ['使用官网示例自带的数据。', 'Uses the data bundled with the official example.'],
+    ['想预览哪一种图表？', 'Which chart should appear?'],
+    ['使用内置样例数据。', 'Uses built-in sample data.'],
     ['预览关系图力导布局', 'Preview a force-directed graph'],
     ['业务数据请选择相应的数图组件。', 'Use the corresponding workbench component for business data.']),
   'chart.bar': guide(['comparison'], compare, axis, ['ui.rank-list', 'ui.table', 'chart.line'],
