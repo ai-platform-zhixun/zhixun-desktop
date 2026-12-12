@@ -1,0 +1,1304 @@
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.101",
++  "version": "1.8.104",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/plugin-project/zx-visual-workbench/src/shared/types.ts b/plugin-project/zx-visual-workbench/src/shared/types.ts
+--- a/plugin-project/zx-visual-workbench/src/shared/types.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/types.ts
+@@ -153,6 +153,7 @@
+   field: string
+   options: string[]
+   defaultValue?: string
++  required?: true
+ }
+ 
+ /** Business context retained with the exact page revision it produced. */
+diff --git a/plugin-project/zx-visual-workbench/src/shared/editing.ts b/plugin-project/zx-visual-workbench/src/shared/editing.ts
+--- a/plugin-project/zx-visual-workbench/src/shared/editing.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/editing.ts
+@@ -93,7 +93,10 @@
+   const sampleId = `sample-${component.id}`
+   const binding = { sourceId: sampleId, mapping: sample.mapping, transforms }
+   const available = doc.dataSources.filter(source => source.classification !== 'sample' || source.id === sampleId)
+-  const matched = matchingSource(available, inputFields(binding), preferredSourceId ?? sampleId)
++  const fields = inputFields(binding)
++  const preferred = doc.dataSources.find(source => source.id === preferredSourceId && source.dataset?.status === 'sample')
++  const matched = (preferred && matchingSource([preferred], fields, preferred.id)) ??
++    matchingSource(available, fields, preferredSourceId ?? sampleId)
+   const sourceId = matched?.id ?? (doc.dataSources.some(source => source.id === sampleId) ? allocate('sample') : sampleId)
+   const dataSources = matched ? doc.dataSources
+     : [...doc.dataSources, { id: sourceId, name: sampleName, kind: 'inline' as const, rows: sample.rows, classification: 'sample' }]
+@@ -229,7 +232,9 @@
+   }
+   const sourceIds = new Map<string, string>()
+   for (const source of template.dataSources) {
+-    const match = matchingSource(doc.dataSources, bindings.get(source.id) ?? new Set(), source.id)
++    const snapshot = source.dataset
++    const match = snapshot ? dataSources.find(candidate => candidate.dataset?.datasetId === snapshot.datasetId &&
++      candidate.dataset.version === snapshot.version) : matchingSource(doc.dataSources, bindings.get(source.id) ?? new Set(), source.id)
+     const id = match?.id ?? allocate('source')
+     if (match === undefined) dataSources.push({ ...structuredClone(source), id })
+     sourceIds.set(source.id, id)
+diff --git a/plugin-project/zx-visual-workbench/src/shared/galleryTemplates.ts b/plugin-project/zx-visual-workbench/src/shared/galleryTemplates.ts
+--- a/plugin-project/zx-visual-workbench/src/shared/galleryTemplates.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/galleryTemplates.ts
+@@ -1,5 +1,5 @@
+ /** The gallery separates reusable pages from insertable groups. */
+-export const GALLERY_TEMPLATE_CATEGORIES = ['overview', 'compare', 'mix', 'delivery', 'personal'] as const
++export const GALLERY_TEMPLATE_CATEGORIES = ['overview', 'compare', 'mix', 'delivery', 'workforce', 'personal'] as const
+ export type GalleryTemplateCategory = typeof GALLERY_TEMPLATE_CATEGORIES[number]
+ 
+ export const starterCategories = {
+@@ -11,6 +11,10 @@
+   'template-conversion': 'mix',
+   'template-schedule': 'delivery',
+   'template-workflow': 'delivery',
++  'template-employee-portrait': 'workforce',
++  'template-staffing-overview': 'workforce',
++  'template-team-hours': 'workforce',
++  'template-region-attainment': 'overview',
+ } as const satisfies Record<string, GalleryTemplateCategory>
+ 
+ export function galleryTemplateCategory(id: string): GalleryTemplateCategory | undefined {
+diff --git a/plugin-project/zx-visual-workbench/src/host/templates.ts b/plugin-project/zx-visual-workbench/src/host/templates.ts
+--- a/plugin-project/zx-visual-workbench/src/host/templates.ts
++++ b/plugin-project/zx-visual-workbench/src/host/templates.ts
+@@ -8,6 +8,7 @@
+ import { fileURLToPath } from 'node:url'
+ import { join } from 'node:path'
+ import type { WorkbenchDoc, WorkbenchTemplateKind } from '../shared/types'
++import { createDatasetTemplates } from '../shared/datasetTemplates'
+ 
+ import employee from './business-layouts/employee-profile.json'
+ import personal from './business-layouts/employee-personal-profile.json'
+@@ -41,7 +42,7 @@
+ /** Loads template documents from disk once; called during host activation. */
+ export async function loadBundledTemplates(): Promise<WorkbenchDoc[]> {
+   if (cache !== undefined) return cache
+-  const docs: WorkbenchDoc[] = []
++  const docs = createDatasetTemplates()
+   try {
+     const dir = templatesDir()
+     for (const file of await readdir(dir)) {
+diff --git a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+--- a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
++++ b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+@@ -11,6 +11,7 @@
+ import { DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
+ import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
+ import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
++import { hasBusinessData } from '../shared/datasetSnapshot'
+ import { isDraftRelation } from '../shared/draftRelations'
+ import { distinctValues } from '../shared/transforms'
+ import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
+@@ -990,7 +991,7 @@
+     !owner.creationTemplate && !owner.creationComponents?.length && input.charts === undefined ? plan : undefined
+   const activePage = base?.pages.find(page => page.id === (pageId ?? base.pages[0]?.id))
+   if (pageId && !activePage) throw new StoreError('bad-request', '该版本中没有指定的草稿页面。')
+-  if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
++  if (owner.galleryDraft && base && hasBusinessData(base)) {
+     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
+   }
+   if (input.design !== undefined || activePage?.draftContext?.design) {
+@@ -1241,7 +1242,7 @@
+     && activePage.blocks.every((block, index) => block.componentId === locked[index].id
+       && Object.entries(locked[index].props ?? {}).every(([key, value]) => block.props[key] === value))
+   if (base && pending && matchesSelection && input.charts === undefined && plan === undefined && layout === undefined
+-    && base.dataSources.every(source => source.rows.length === 0)) {
++    && !hasBusinessData(base)) {
+     return persist({ ...base, name: input.title === undefined ? base.name : requiredText(input.title, '成果名称'),
+       theme: { ...theme, mode: themeMode ?? theme.mode } })
+   }
+diff --git a/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts b/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
+--- a/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
++++ b/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
+@@ -4,6 +4,7 @@
+ import { StoreError } from './projects'
+ import { isRecord } from '../shared/schema'
+ import { uniqueGallerySessionTitles } from '../shared/gallerySessionTitles'
++import { hasBusinessData } from '../shared/datasetSnapshot'
+ import type { SessionCanvasContext } from '../shared/project-conversation'
+ import type { CreationComponent, SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
+ import { readJson, writeJson, type StorageRoot } from './storage'
+@@ -38,7 +39,7 @@
+ export function latestGalleryDraft(store: SessionArtifactStore, sessionId: string) {
+   for (const receipt of store.list(sessionId)) {
+     const { doc } = store.get(sessionId, receipt.artifactId, receipt.revisionId)
+-    if (doc.pages[0] && doc.dataSources.every(source => source.rows.length === 0)) {
++    if (doc.pages[0] && !hasBusinessData(doc)) {
+       return { receipt, pageId: doc.pages[0].id }
+     }
+   }
+diff --git a/plugin-project/zx-visual-workbench/src/host/session-artifacts.ts b/plugin-project/zx-visual-workbench/src/host/session-artifacts.ts
+--- a/plugin-project/zx-visual-workbench/src/host/session-artifacts.ts
++++ b/plugin-project/zx-visual-workbench/src/host/session-artifacts.ts
+@@ -49,7 +49,9 @@
+       && (block.draftExample == null || validateDraftExample(block.draftExample) !== undefined)
+       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
+     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'
+-      && typeof filter.field === 'string' && Array.isArray(filter.options)))
++      && typeof filter.field === 'string' && Array.isArray(filter.options)
++      && (filter.required === undefined || filter.required === true &&
++        filter.options.length > 0 && filter.options.every(value => typeof value === 'string' && value.trim().length > 0))))
+     && value.dataSources.every(source => isRecord(source) && typeof source.id === 'string' && typeof source.name === 'string'
+       && Array.isArray(source.rows) && source.rows.every(isRecord))
+     && value.interactions.every(interaction => isRecord(interaction) && typeof interaction.id === 'string'
+diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx b/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
+@@ -4,7 +4,7 @@
+  * filter bar. Used both in preview and on the builder canvas.
+  */
+ 
+-import { useCallback, useRef, useSyncExternalStore } from 'react'
++import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+ import type { CSSProperties, ReactElement } from 'react'
+ import type { Block, Page, WorkbenchDoc } from '../../shared/types'
+ import type { VizEvent, VizEventType } from '../../shared/events'
+@@ -41,6 +41,26 @@
+   const storeRef = useRef<FilterStore | undefined>(undefined)
+   if (storeRef.current === undefined) storeRef.current = new FilterStore()
+   const filterStore = props.filterStore ?? storeRef.current
++  const initializedFilters = useRef(new WeakMap<FilterStore, Set<string>>())
++  useLayoutEffect(() => {
++    const pageTarget = `page:${page.id}`
++    const initialized = initializedFilters.current.get(filterStore) ?? new Set<string>()
++    initializedFilters.current.set(filterStore, initialized)
++    const values = filterStore.of(pageTarget)
++    const defaults = Object.fromEntries(page.filters.flatMap(filter => {
++      const current = values[filter.field]
++      const key = pageTarget + ':' + filter.id
++      const useDefault = filter.required || !initialized.has(key)
++      initialized.add(key)
++      const fallback = useDefault && filter.defaultValue && filter.options.includes(filter.defaultValue)
++        ? filter.defaultValue : filter.required ? filter.options[0] : undefined
++      const value = typeof current === 'string' && filter.options.includes(current) ? current : fallback
++      return value ? [[filter.field, value]] : []
++    }))
++    if (!Object.keys(defaults).length) return
++    filterStore.apply({ filters: Object.fromEntries([pageTarget, ...page.blocks.map(block => block.id)].map(id => [id, defaults])),
++      refresh: [], drilldowns: {} })
++  }, [page, filterStore])
+   const onNavigatePage = props.onNavigatePage
+   const onEvent = useCallback((event: VizEvent) => {
+     const result = routeEvent(event, doc.interactions)
+@@ -191,11 +211,12 @@
+       {page.filters.map(filter => (
+         <label key={filter.id} style={{ display: 'flex', gap: 6, alignItems: 'center', color: THEME.text, fontSize: 12 }}>
+           {filter.label}
+-          <select className="zx-compact-control" value={String(values[filter.field] ?? '')} onChange={event => {
++          <select className="zx-compact-control" style={{ height: 28, boxSizing: 'border-box' }}
++            value={String(values[filter.field] ?? '')} onChange={event => {
+             const patch = { [filter.field]: event.target.value }
+             filterStore.apply({ filters: Object.fromEntries([pageFilterId, ...page.blocks.map(block => block.id)].map(id => [id, patch])), refresh: [], drilldowns: {} })
+           }}>
+-            <option value="">全部</option>
++            {!filter.required && <option value="">全部</option>}
+             {filter.options.map(option => <option key={option} value={option}>{option}</option>)}
+           </select>
+         </label>
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/App.tsx b/plugin-project/zx-visual-workbench/src/client/app/App.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/App.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/App.tsx
+@@ -2,6 +2,7 @@
+ import type { ReactElement } from 'react'
+ import type { DataSource, WorkbenchDoc } from '../../shared/types'
+ import { applyTemplate, insertComponent } from '../../shared/editing'
++import { createSampleDataset } from '../../shared/sampleDatasets'
+ import type { TemplateScope } from '../../shared/editing'
+ import type { Lang } from '../i18n'
+ import { api } from '../api'
+@@ -339,6 +340,19 @@
+       ...changeCanvas(latest, latest === current ? doc : { ...latest.doc, dataSources: [source, ...latest.doc.dataSources] }),
+       savedDoc: !latest.receipt && persisted ? doc : latest.savedDoc,
+     })
++  }
++  const addSampleDataset = (id: string): string => {
++    const active = getDraft()
++    if (!active || active.saving) throw new Error(t('builder.waitForSave'))
++    const source = createSampleDataset(id)
++    if (!source?.dataset) throw new Error(t('workspace.sampleUnavailable'))
++    const version = source.dataset
++    const existing = active.doc.dataSources.find(item => item.dataset?.datasetId === version.datasetId && item.dataset.version === version.version)
++    if (existing) return existing.id
++    if (active.doc.dataSources.some(item => item.id === source.id)) source.id = `source-${crypto.randomUUID()}`
++    const doc = { ...active.doc, dataSources: [...active.doc.dataSources, source] }
++    setDraft(changeCanvas(active, doc))
++    return source.id
+   }
+   const activeCandidate = candidate && (candidate.projectId === draft?.doc.id && candidate.projectId !== undefined
+     || candidate.baseRevisionId !== undefined && candidate.artifactId === draft?.receipt?.artifactId) ? candidate : undefined
+@@ -517,7 +531,7 @@
+               </div>}
+               receipt={draft.receipt} saving={draft.saving} filterStore={draft.filterStore}
+               onReturnToSession={onReturnToSession} onSave={saveDraft} onOpenLatest={openLatest} onAddComponent={addToCanvas}
+-              onOpenLibrary={showLibrary} onImport={importData} chatOpen={chatOpen} onChatOpen={open => {
++              onOpenLibrary={showLibrary} onImport={importData} onAddSampleDataset={addSampleDataset} chatOpen={chatOpen} onChatOpen={open => {
+                 if (open && chat) chooseSide('chat')
+                 else if (chatOpen) chooseSide('closed')
+               }}
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx b/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
+@@ -44,6 +44,7 @@
+   onOpenLibrary: () => void
+   insertBar?: ReactElement
+   onImport: (file: File) => Promise<void>
++  onAddSampleDataset?: (id: string) => string
+   chatOpen?: boolean
+   onChatOpen?: (open: boolean) => void
+   generation?: { doc: WorkbenchDoc; pageId?: string; message?: string; canApply: boolean; onApply: () => void; onDismiss: () => void }
+@@ -455,7 +456,8 @@
+           {dockPane === 'properties' && properties}
+           {dockPane === 'data' && <WorkspaceData key={evidence?.requestId ?? selectedBlockId ?? pageId}
+             doc={display} t={t} selected={displayPage?.blocks.find(item => item.id === (evidence?.blockId ?? selectedBlockId))}
+-            filters={props.filterStore} category={evidence?.category} onImport={props.onImport} />}
++            filters={props.filterStore} category={evidence?.category} onImport={props.onImport}
++            onAddSampleDataset={props.onAddSampleDataset} />}
+         </>} />
+     </div>
+   )
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkspaceData.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkspaceData.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkspaceData.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkspaceData.tsx
+@@ -3,6 +3,7 @@
+ import type { Block, WorkbenchDoc } from '../../shared/types'
+ import type { FilterStore } from '../runtime/eventBus'
+ import { queryBlock } from '../../shared/datasetQuery'
++import { sampleDatasetCatalog } from '../../shared/sampleDatasets'
+ import { stringify } from '../../shared/transforms'
+ 
+ export interface EvidenceRequest {
+@@ -11,15 +12,17 @@
+   requestId?: string
+ }
+ 
+-export function WorkspaceData({ doc, selected, filters, t, onImport, category }: {
++export function WorkspaceData({ doc, selected, filters, t, onImport, category, onAddSampleDataset }: {
+   doc: WorkbenchDoc
+   selected?: Block
+   filters: FilterStore
+   t: (key: string) => string
+   onImport: (file: File) => Promise<void>
++  onAddSampleDataset?: (id: string) => string
+   category?: string
+ }): ReactElement {
+   const [sourceId, setSourceId] = useState('')
++  const [sampleId, setSampleId] = useState('')
+   const [busy, setBusy] = useState(false)
+   const [error, setError] = useState<string>()
+   const [limit, setLimit] = useState(50)
+@@ -82,6 +85,23 @@
+           }} />
+         </label>
+       </div>
++      {onAddSampleDataset && <div className="vw-dataset-tools">
++        <select className="vw-select" aria-label={t('workspace.sampleDatasets')} value={sampleId}
++          onChange={event => setSampleId(event.target.value)}>
++          <option value="">{t('workspace.sampleDatasets')}</option>
++          {sampleDatasetCatalog.map(item => <option key={item.id} value={item.id}>{item.name} · {item.grain}</option>)}
++        </select>
++        <button type="button" className="vw-btn vw-btn-ghost" disabled={!sampleId} onClick={() => {
++          try {
++            setSourceId(onAddSampleDataset(sampleId))
++            setGroup(undefined)
++            setOffset(0)
++            setError(undefined)
++          } catch (cause) {
++            setError(cause instanceof Error ? cause.message : String(cause))
++          }
++        }}>{t('workspace.addSampleDataset')}</button>
++      </div>}
+       {error && <div role="alert" className="vw-alert">{error}</div>}
+       {result && snapshot ? <>
+         <div className="vw-dataset-count" style={{ overflowWrap: 'anywhere' }}>
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+@@ -64,7 +64,7 @@
+     exampleItems: '个样例', libraryKinds: { all: '全部', bindable: '可绑定数据', sample: '内置样例' },
+     libraryKindLabel: '显示内容', chartType: '图形与功能', allChartTypes: '全部图形',
+     originalData: '内置样例数据', addToCanvas: '添加到画布',
+-    overview: '概览汇报', compare: '趋势对比', mix: '构成转化', delivery: '项目流程', personal: '我的模板', history: '历史会话', current: '当前会话',
++    overview: '概览汇报', compare: '趋势对比', mix: '构成转化', delivery: '项目流程', workforce: '人力资源', personal: '我的模板', history: '历史会话', current: '当前会话',
+     title: '数图工作台', gallery: '作品', search: '搜索作品', searchTemplates: '搜索模板名称或用途', templateCount: '套模板', noTemplates: '没有符合条件的模板', myTemplatesEmpty: '在画布中将作品保存为工作台模板后，就能在这里使用。', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
+     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
+     create: '新建数图', creationGuide: '描述你关心的问题，先用示意数据看效果。', promptHeading: '快速出草稿', useRecommendation: '按推荐生成',
+@@ -89,7 +89,7 @@
+     exampleItems: 'samples', libraryKinds: { all: 'All', bindable: 'Data-bindable', sample: 'Built-in samples' },
+     libraryKindLabel: 'Show', chartType: 'Chart type and features', allChartTypes: 'All chart types',
+     originalData: 'Built-in sample data', addToCanvas: 'Add to canvas',
+-    overview: 'Reports', compare: 'Trends and comparisons', mix: 'Breakdown and conversion', delivery: 'Projects and processes', personal: 'My templates', history: 'Recent chats', current: 'Current chat',
++    overview: 'Reports', compare: 'Trends and comparisons', mix: 'Breakdown and conversion', delivery: 'Projects and processes', workforce: 'Human resources', personal: 'My templates', history: 'Recent chats', current: 'Current chat',
+     title: '数图工作台', gallery: 'Work gallery', search: 'Search work', searchTemplates: 'Search templates by name or purpose', templateCount: 'templates', noTemplates: 'No matching templates', myTemplatesEmpty: 'Save a workbench as a template in the canvas to use it here.', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
+     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
+     create: 'New work', creationGuide: 'Describe your goal to preview a draft with sample data.', promptHeading: 'Create a quick draft', useRecommendation: 'Use recommended layout',
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/galleryExamples.ts b/plugin-project/zx-visual-workbench/src/client/app/galleryExamples.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/galleryExamples.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/galleryExamples.ts
+@@ -56,6 +56,26 @@
+     description: { zh: '画出办理路径和退回分支，说明各环节责任。', en: 'Map the approval path, exceptions and responsibilities.' },
+   },
+   {
++    id: 'template-employee-portrait', kind: 'template', category: starterCategories['template-employee-portrait'], ratio: 640 / 502,
++    title: { zh: '员工画像', en: 'Employee profile' },
++    description: { zh: '按员工编号浏览资料、季度绩效、任职经历与项目成果。', en: 'Review an employee’s profile, performance, career and work by employee ID.' },
++  },
++  {
++    id: 'template-staffing-overview', kind: 'template', category: starterCategories['template-staffing-overview'], ratio: 640 / 443,
++    title: { zh: '组织人员概览', en: 'Workforce overview' },
++    description: { zh: '核对在职人数、部门分布、任职阶段和员工花名册。', en: 'Explore headcount, departments, tenure stages and the employee roster.' },
++  },
++  {
++    id: 'template-team-hours', kind: 'template', category: starterCategories['template-team-hours'], ratio: 640 / 500,
++    title: { zh: '团队工时周报', en: 'Weekly team hours' },
++    description: { zh: '对账实际工时、常规工时、核定加班与待核实记录。', en: 'Reconcile regular hours, approved overtime and records awaiting review.' },
++  },
++  {
++    id: 'template-region-attainment', kind: 'template', category: starterCategories['template-region-attainment'], ratio: 640 / 416,
++    title: { zh: '区域经营达成', en: 'Regional target attainment' },
++    description: { zh: '对比月度收入目标、实际和区域差额，查看历月趋势。', en: 'Compare monthly targets, actual revenue and regional gaps, then review history.' },
++  },
++  {
+     id: 'demo-sales-review', kind: 'own', category: 'business', sessionId: 'business-session', ratio: 640 / 795,
+     title: { zh: '月度销售复盘', en: 'Monthly sales review' },
+     description: { zh: '复盘营收、区域贡献、签约趋势和订单明细。', en: 'Review revenue, regional contributions, contract trends, and order details.' },
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/draftPreview.ts b/plugin-project/zx-visual-workbench/src/client/app/draftPreview.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/draftPreview.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/draftPreview.ts
+@@ -2,6 +2,7 @@
+ import { inferDraftPlanId, requiresCustomTravelExample } from '../../shared/draftPlans'
+ import { draftCardTitles } from '../../shared/draftTitles'
+ import { validateDraftExample } from '../../shared/draftExamples'
++import { isSampleDataset } from '../../shared/datasetSnapshot'
+ import { makeT, type Lang } from '../i18n'
+ import { registry } from '../registry'
+ import { componentSample } from './ComponentSample'
+@@ -74,7 +75,10 @@
+         props: { text: `${t('draft.unavailableComponent')} (${block.componentId})` }, style: {} }
+     }
+     const source = sources.get(block.binding.sourceId)
+-    if (source && source.classification !== 'pending' && !block.binding.pending) return block
++    if (source && source.classification !== 'pending' && !block.binding.pending) {
++      illustrative ||= isSampleDataset(source)
++      return block
++    }
+     if (source?.dataset?.status === 'unreadable' || block.binding.version || block.binding.datasetId) return block
+     const proposed = validateDraftExample(block.draftExample, component.fields, component.id)
+     const example = proposed && (!travel || customTravel || travelExampleMatchesGoal(proposed, block.title ?? '', countOnly)) ? proposed : undefined
+diff --git a/plugin-project/zx-visual-workbench/src/client/i18n.ts b/plugin-project/zx-visual-workbench/src/client/i18n.ts
+--- a/plugin-project/zx-visual-workbench/src/client/i18n.ts
++++ b/plugin-project/zx-visual-workbench/src/client/i18n.ts
+@@ -77,6 +77,9 @@
+     'workspace.chatStart': '开启数图对话',
+     'workspace.chatStarting': '正在开启对话',
+     'workspace.import': '导入数据',
++    'workspace.sampleDatasets': '选择通用示例数据集',
++    'workspace.addSampleDataset': '添加数据集',
++    'workspace.sampleUnavailable': '示例数据集暂不可用',
+     'workspace.importing': '正在导入',
+     'workspace.records': '条记录',
+     'workspace.firstRecords': '显示前 200 条',
+@@ -263,6 +266,9 @@
+     'workspace.chatStart': 'Start project chat',
+     'workspace.chatStarting': 'Opening chat',
+     'workspace.import': 'Import data',
++    'workspace.sampleDatasets': 'Choose a sample dataset',
++    'workspace.addSampleDataset': 'Add dataset',
++    'workspace.sampleUnavailable': 'The sample dataset is unavailable',
+     'workspace.importing': 'Importing',
+     'workspace.records': 'records',
+     'workspace.firstRecords': 'Showing the first 200',
+diff --git a/plugin-project/zx-visual-workbench/scripts/render-gallery-previews.mjs b/plugin-project/zx-visual-workbench/scripts/render-gallery-previews.mjs
+--- a/plugin-project/zx-visual-workbench/scripts/render-gallery-previews.mjs
++++ b/plugin-project/zx-visual-workbench/scripts/render-gallery-previews.mjs
+@@ -27,6 +27,7 @@
+       import { WorkbenchPage } from './src/client/runtime/WorkbenchPage'
+       import { registry } from './src/client/registry'
+       import { galleryExampleMeta } from './src/client/app/galleryExamples'
++      import { createDatasetTemplates } from './src/shared/datasetTemplates'
+ 
+       const width = 640
+       const months = ['1月','2月','3月','4月','5月','6月','7月','8月']
+@@ -114,7 +115,9 @@
+             [componentId, title, w, h, draftExample.rows, draftExample.mapping, props]),
+         }
+       }
++      const datasetLayouts = new Map(createDatasetTemplates().map(doc => [doc.id, doc]))
+       const root = createRoot(document.getElementById('root'))
++      window.datasetLayoutIds = [...datasetLayouts.keys()]
+       window.examples = galleryExampleMeta.map(({id,title,ratio}) => ({id,title:title.zh,width,height:Math.round(width/ratio)}))
+       window.seriesNames = panel => {
+         const chart = panel.querySelector('[_echarts_instance_]')
+@@ -123,8 +126,9 @@
+       window.paint = ({id,theme}) => {
+         const meta = galleryExampleMeta.find(entry => entry.id === id)
+         const fixture = fixtures[id]
+-        if (!meta || !fixture) throw new Error('Missing sample: '+id)
+-        const load = fixture.cards.map(([componentId,title,w,h,rows,mapping,props],i) => {
++        const layout = datasetLayouts.get(id)
++        if (!meta || (!fixture && !layout)) throw new Error('Missing sample: '+id)
++        const load = fixture?.cards.map(([componentId,title,w,h,rows,mapping,props],i) => {
+           const definition = registry.get(componentId)
+           if (!definition) throw new Error('Unknown gallery component: '+componentId)
+           const sample = rows ? { rows, mapping } : definition.sample()
+@@ -132,11 +136,14 @@
+           const block = { id:'card-'+i,componentId,title,w,h,x:0,y:0,binding:{sourceId,mapping:sample.mapping,transforms:[]},props:props??{},style:{} }
+           return {block, source:{id:sourceId,name:title,kind:'inline',rows:sample.rows}}
+         })
+-        const page = {id:'page',name:meta.title.zh,layout:'grid',filters:[],blocks:load.map(item=>item.block)}
+-        const doc = {id,name:meta.title.zh,description:'',version:'1.0.0',theme:{mode:theme,accent:'#2879ef',density:'compact'},
+-          pages:[page],dataSources:load.map(item=>item.source),interactions:[],dependencies:{},updatedAt:''}
++        const doc = layout ? { ...layout, theme: { ...layout.theme, mode: theme } } : {
++          id,name:meta.title.zh,description:'',version:'1.0.0',theme:{mode:theme,accent:'#2879ef',density:'compact'},
++          pages:[{id:'page',name:meta.title.zh,layout:'grid',filters:[],blocks:load.map(item=>item.block)}],
++          dataSources:load.map(item=>item.source),interactions:[],dependencies:{},updatedAt:'',
++        }
++        const page = doc.pages[0]
+         root.render(<article className={meta.kind === "template" ? "sheet starter" : "sheet"} data-example={id} data-theme={theme} style={{width,height:Math.round(width/meta.ratio)}}>
+-          <header><div><h1>{meta.title.zh}</h1><p>{fixture.data}</p></div><span>模拟数据</span></header>
++          <header><div><h1>{meta.title.zh}</h1><p>{layout?.description ?? fixture.data}</p></div><span>模拟数据</span></header>
+           <div className="sheet-charts"><WorkbenchPage key={id+':'+theme} doc={doc} page={page}/></div>
+         </article>)
+       }
+@@ -169,10 +176,13 @@
+   await page.setContent(html)
+   await page.addScriptTag({ content: script })
+   const onlyTemplates = process.argv.includes('--templates-only')
++  const onlyDatasetTemplates = process.argv.includes('--dataset-templates-only')
++  const datasetIds = await page.evaluate(() => window.datasetLayoutIds)
+   const previews = {}
+-  const saved = onlyTemplates ? JSON.parse(readFileSync(join(root, 'src/client/app/galleryPreviews.json'), 'utf8')) : {}
++  const saved = onlyTemplates || onlyDatasetTemplates
++    ? JSON.parse(readFileSync(join(root, 'src/client/app/galleryPreviews.json'), 'utf8')) : {}
+   for (const example of await page.evaluate(() => window.examples)) {
+-    if (onlyTemplates && !example.id.startsWith('template-')) {
++    if (onlyDatasetTemplates ? !datasetIds.includes(example.id) : onlyTemplates && !example.id.startsWith('template-')) {
+       assert.ok(saved[example.id]?.light && saved[example.id]?.dark)
+       previews[example.id] = saved[example.id]
+       continue
+@@ -196,7 +206,11 @@
+       })
+       assert.ok(!state.clipped && state.charts >= (example.id.startsWith('template-') ? 1 : 2) && !state.errors, JSON.stringify({ id: example.id, theme, ...state }))
+       assert.equal(state.background, theme === 'light' ? 'rgb(237, 240, 245)' : 'rgb(25, 27, 32)')
+-      if (layout) assert.deepEqual(state.boxes, layout, example.id)
++      if (layout) {
++        assert.equal(state.boxes.length, layout.length, example.id)
++        assert.ok(state.boxes.every((box, index) => box.every((point, axis) => Math.abs(point - layout[index][axis]) <= (datasetIds.includes(example.id) ? 2 : .1))),
++          JSON.stringify({ id: example.id, layout, theme, boxes: state.boxes }))
++      }
+       layout = state.boxes
+       if (['demo-sales-review', 'demo-retention', 'demo-operations'].includes(example.id)) {
+         const firstChart = art.locator('.zx-panel').first()
+@@ -215,7 +229,7 @@
+     }
+     previews[example.id] = variants
+   }
+-  assert.equal(Object.keys(previews).length, 4 + templates.length)
++  assert.equal(Object.keys(previews).length, 4 + templates.length + datasetIds.length)
+   writeFileSync(join(root, 'src/client/app/galleryPreviews.json'), JSON.stringify(previews, null, 2) + '\n')
+   console.log('Rendered light and dark PNG previews for all gallery examples')
+ } finally {
+diff --git a/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs b/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/business-templates.test.mjs
+@@ -25,12 +25,58 @@
+ test('the public catalog contains only the new starters, isolated from data tools', async t => {
+   const { api } = await harness(t)
+   const templates = await api.loadBundledTemplates()
+-  assert.equal(templates.length, 8)
++  assert.equal(templates.length, 12)
+   assert.ok(templates.every(doc => ![PERSONAL, ORGANIZATION, COMPOSITION, 'template-employee-profile', 'template-org-profile', 'template-rd-project', 'template-meeting'].includes(doc.id)))
+   assert.deepEqual(api.businessLayouts.map(doc => doc.id), [PERSONAL, ORGANIZATION, COMPOSITION])
+   for (const doc of api.businessLayouts) {
+     assert.ok(doc.dataSources.every(source => source.rows.length === 0 && source.fields.length > 0))
+   }
++})
++
++test('sample datasets reconcile independent rows and reuse the exact version when applying templates', async t => {
++  const { api } = await harness(t)
++  const docs = await api.loadBundledTemplates()
++  const template = name => docs.find(doc => doc.id === 'template-' + name)
++  const read = (doc, blockId, filters = {}) => {
++    const block = doc.pages.flatMap(page => page.blocks).find(item => item.id === blockId)
++    const result = api.queryBlock(doc, block, filters)
++    assert.equal(result.status, 'ok', blockId + ': ' + result.diagnostics.join('、'))
++    return result
++  }
++  const portrait = template('employee-portrait')
++  const employeeOne = { 员工编号: 'ZX-E01' }
++  const employeeTwo = { 员工编号: 'ZX-E02' }
++  assert.equal(read(portrait, 'identity', employeeOne).rows[0].姓名, read(portrait, 'identity', employeeTwo).rows[0].姓名)
++  assert.deepEqual(read(portrait, 'quarterly', employeeOne).rows.map(row => row.绩效评分), [86, 90, 93, 92])
++  assert.deepEqual(read(portrait, 'quarterly', employeeTwo).rows.map(row => row.绩效评分), [91, 88, 90, 95])
++  assert.ok(read(portrait, 'evidence', employeeTwo).rows.every(row => row.员工编号 === 'ZX-E02'))
++
++  const staffing = template('staffing-overview')
++  const combined = api.applyTemplate(portrait, staffing, 'workbench', 'portrait')
++  assert.equal(combined.dataSources.length, portrait.dataSources.length)
++  assert.equal(read(staffing, 'headcount').rows[0].在职人数, 4)
++  assert.equal(read(staffing, 'headcount', { 部门: '交付支持' }).rows[0].在职人数, 2)
++  for (const source of combined.dataSources) assert.ok(source.dataset?.version)
++  const independent = api.createDatasetTemplates().find(doc => doc.id === portrait.id)
++  portrait.dataSources[0].rows[0].岗位 = '仅修改该作品'
++  assert.equal(independent.dataSources[0].rows[0].岗位, '运营分析师')
++  assert.equal(staffing.dataSources[0].rows[0].岗位, '运营分析师')
++
++  const hours = template('team-hours')
++  assert.equal(read(hours, 'hours-total').rows[0].工时合计, 160)
++  assert.equal(read(hours, 'hours-regular').details.reduce((sum, row) => sum + row.常规工时, 0), 148)
++  assert.equal(read(hours, 'hours-overtime').rows[0].加班合计, 12)
++  assert.deepEqual(read(hours, 'hours-by-day').rows.map(row => row.工时合计), [34, 26, 28, 34, 38])
++  assert.deepEqual(read(hours, 'hours-by-employee').rows.map(row => [row.员工编号, row.加班合计]),
++    [['ZX-E01', 6], ['ZX-E03', 4], ['ZX-E02', 2], ['ZX-E04', 0]])
++
++  const sales = template('region-attainment')
++  const november = { 月份: '2026-11-01' }
++  assert.equal(read(sales, 'sales-target', november).rows[0].目标合计, 400)
++  assert.equal(read(sales, 'sales-actual', november).rows[0].收入合计, 360)
++  assert.equal(read(sales, 'sales-attainment', november).rows[0].目标达成率, .9)
++  assert.equal(read(sales, 'sales-attainment', november).evidence[0].count, 3)
++  assert.deepEqual(read(sales, 'sales-gap', november).rows.map(row => row.收入差额), [-40, -20, 20])
+ })
+ 
+ test('the supplied demo files can be bound explicitly through the business template tool', async t => {
+@@ -121,7 +167,7 @@
+   const output = join(temporary, 'host.mjs')
+   await cp(join(root, 'src/assets/templates'), join(temporary, 'assets/templates'), { recursive: true })
+   await esbuild.build({ stdin: {
+-    contents: `export * from './src/host/storage'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/templates'; export * from './src/shared/transforms'; export * from './src/shared/draftExamples'; export * from './src/shared/galleryTemplates'; export * from './src/client/runtime/eventBus';`,
++    contents: `export * from './src/host/storage'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/templates'; export * from './src/shared/transforms'; export * from './src/shared/draftExamples'; export * from './src/shared/galleryTemplates'; export * from './src/shared/datasetSnapshot'; export * from './src/shared/datasetTemplates'; export * from './src/shared/datasetQuery'; export * from './src/shared/editing'; export * from './src/host/gallery-workspace'; export * from './src/client/runtime/eventBus';`,
+     resolveDir: root,
+   }, outfile: output, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
+   const api = await import(pathToFileURL(output))
+@@ -130,7 +176,7 @@
+   return { api, store, owner, execute: input => api.executeVisualWorkbench(store, { kind: 'template', ...input }, owner) }
+ }
+ 
+-test('all starter pages persist as unbound drafts with valid and reusable examples', async t => {
++test('starter templates preserve their data and pending example contracts across save and reload', async t => {
+   const { api, store, owner } = await harness(t)
+   const catalog = JSON.parse(await readFile(join(root, 'dist/assets/component-catalog.json'), 'utf8'))
+   const starters = await api.loadBundledTemplates()
+@@ -141,6 +187,17 @@
+     const saved = store.get(owner.sessionId, result.receipt.artifactId, result.receipt.revisionId).doc
+     assert.equal(saved.templateId, template.id)
+     assert.equal(saved.pages.length, template.pages.length)
++    if (template.dataSources.some(api.isSampleDataset)) {
++      assert.ok(saved.dataSources.every(source => api.isSampleDataset(source) && source.rows.length))
++      assert.deepEqual(saved.dataSources, template.dataSources)
++      assert.equal(api.latestGalleryDraft(store, owner.sessionId).receipt.revisionId, result.receipt.revisionId)
++      for (const page of saved.pages) for (const block of page.blocks) {
++        const filters = Object.fromEntries(page.filters.flatMap(filter => filter.defaultValue ? [[filter.field, filter.defaultValue]] : []))
++        const result = api.queryBlock(saved, block, filters)
++        assert.equal(result.status, 'ok', block.id + ': ' + result.diagnostics.join('、'))
++      }
++      continue
++    }
+     assert.ok(saved.dataSources.every(source => source.rows.length === 0 && source.classification === 'pending'))
+     for (const page of saved.pages) {
+       for (const block of page.blocks) {
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -49,6 +49,7 @@
+ const threeTurnMode = mode === '--gallery-three-turn'
+ const historyTitlesMode = mode === '--gallery-history-titles'
+ const canvasMode = mode === '--canvas'
++const datasetTemplateMode = mode === '--dataset-templates'
+ const complexMode = mode === '--gallery-complex-live'
+ const progressiveMode = mode === '--gallery-progressive'
+ const calls = []
+@@ -57,7 +58,7 @@
+   { id: 'scope', question, options: labels.map(label => ({ label })), multi_select: multi },
+ ] }])
+ const saveDesign = (design, patch = {}) => calls.push(['visual_workbench', { kind: 'draft', design, ...patch }])
+-const designMode = complexMode || progressiveMode || mode === '--gallery-design' || canvasMode
++const designMode = complexMode || progressiveMode || datasetTemplateMode || mode === '--gallery-design' || canvasMode
+ const componentGalleryMode = mode === '--gallery-components'
+ const materialsMode = mode === '--gallery-materials'
+ const startupPreferenceMode = mode === '--startup-preference'
+@@ -212,7 +213,7 @@
+     }
+     const requestIndex = prompts.findIndex(text => textOf(messages[userIndex]).includes(text))
+     const hasTool = body.tools?.some(item => item.function?.name === 'visual_workbench')
+-    if (progressiveMode && body.stream && (hasTool || body.tools?.some(t => t.function.name === 'ask_user_question'))) {
++    if ((progressiveMode || datasetTemplateMode) && body.stream && (hasTool || body.tools?.some(t => t.function.name === 'ask_user_question'))) {
+       const call = calls.shift()
+       if (!call) {
+         unexpectedDraftRequests++
+@@ -1072,8 +1073,129 @@
+     assert.ok(result.ok, JSON.stringify(result.error))
+     await preview.and(page.locator(`[data-draft-revision="${result.receipt.revisionId}"]`))
+       .locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
+-    assertPendingSources(result.doc)
++    if (datasetTemplateMode) {
++      assert.ok(result.doc.dataSources.every(source => source.rows.length && source.classification === 'sample' && source.dataset?.version))
++    } else assertPendingSources(result.doc)
+     return result
++  }
++
++  if (datasetTemplateMode) {
++    assert.ok(restart, 'Installed template acceptance requires the real restart path')
++    await page.setViewportSize({ width: 1480, height: 900 })
++    const saveImage = async (name, target = page) => {
++      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++        await target.screenshot({ path: join(dirname(installer), name + '.png'), scale: 'css' })
++      }
++    }
++    const useTemplate = async (category, title, id) => {
++      await startGalleryCreation(page, '从模板创建')
++      await page.getByRole('button', { name: category, exact: true }).click()
++      const tile = page.locator('.vw-gallery-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
++      await tile.getByRole('button', { name: '使用模板', exact: true }).click()
++      await page.waitForFunction(() => document.querySelector('.vw-gallery-chat [data-composer-input]')?.textContent?.includes('沿用模板的布局和组件'))
++      const session = await pane.locator('[data-gallery-conversation]').getAttribute('data-gallery-conversation')
++      if (!await pane.getByRole('button', { name: /dsv4/iu }).first().isVisible()) await useTestModel(page, pane)
++      const result = await receive(session, () => send.click({ timeout: resultTimeout }))
++      assert.equal(result.doc.templateId, id)
++      assert.equal(unexpectedDraftRequests, 0)
++      await preview.locator('.zx-panel').first().waitFor()
++      return result
++    }
++    const panel = (target, title) => target.getByRole('region', { name: title, exact: true })
++    const employee = target => target.getByRole('combobox', { name: '员工编号', exact: true })
++    const checkEmployee = async (target, id, role, achievement) => {
++      assert.equal(await employee(target).inputValue(), id)
++      await panel(target, '员工资料').getByText(role, { exact: true }).waitFor()
++      await panel(target, '经历与成果明细').getByText(achievement, { exact: true }).waitFor()
++    }
++    const openCanvas = async () => {
++      await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
++      const canvas = page.locator('.vw-canvas-shell')
++      await canvas.waitFor()
++      return canvas
++    }
++    const returnToWorkbench = async canvas => {
++      await canvas.getByRole('button', { name: '返回会话', exact: true }).click()
++      await openWorkbenchPanel(page)
++    }
++    const profile = await useTemplate('人力资源', '员工画像', 'template-employee-portrait')
++    await preview.locator('.zx-panel[aria-label="员工资料"]').getByText('运营分析师', { exact: true }).waitFor()
++    await preview.locator('.zx-panel[aria-label="经历与成果明细"]').getByText('改造工单核数流程', { exact: true }).waitFor()
++    await saveImage('template-portrait-draft', preview)
++
++    const canvas = await openCanvas()
++    await checkEmployee(canvas, 'ZX-E01', '运营分析师', '改造工单核数流程')
++    await employee(canvas).selectOption('ZX-E02')
++    await checkEmployee(canvas, 'ZX-E02', '产品经理', '上线反馈闭环看板')
++    assert.equal(await panel(canvas, '经历与成果明细').getByText('改造工单核数流程', { exact: true }).count(), 0)
++    await canvas.getByRole('button', { name: '数据', exact: true }).click()
++    await canvas.getByRole('combobox', { name: '选择通用示例数据集', exact: true }).selectOption('example-regional-sales')
++    const addDataset = canvas.getByRole('button', { name: '添加数据集', exact: true })
++    await addDataset.click()
++    await addDataset.click()
++    const data = canvas.locator('.vw-dataset')
++    await data.getByText('华东', { exact: true }).first().waitFor()
++    await canvas.getByRole('button', { name: '数据', exact: true }).click()
++    await page.emulateMedia({ colorScheme: 'dark' })
++    await saveImage('template-portrait-canvas-dark', canvas)
++    await page.emulateMedia({ colorScheme: 'light' })
++    const savedResponse = routeResponse(page, 'session-artifact-save')
++    await page.getByRole('button', { name: '保存新版本', exact: true }).click()
++    const saved = await (await savedResponse).json()
++    assert.ok(saved.ok, JSON.stringify(saved.error))
++    assert.equal(saved.receipt.artifactId, profile.receipt.artifactId)
++    assert.notEqual(saved.receipt.revisionId, profile.receipt.revisionId)
++    assert.equal(saved.doc.dataSources.length, profile.doc.dataSources.length + 1)
++    assert.deepEqual(saved.doc.dataSources.slice(0, 3), profile.doc.dataSources)
++    assert.equal(saved.doc.dataSources.at(-1).dataset.datasetId, 'example-regional-sales')
++    assert.deepEqual(saved.doc.pages[0].blocks.map(block => block.binding), profile.doc.pages[0].blocks.map(block => block.binding))
++    await returnToWorkbench(canvas)
++
++    await openNew()
++    await useTemplate('人力资源', '组织人员概览', 'template-staffing-overview')
++    const staffing = await openCanvas()
++    await panel(staffing, '在职人数').getByText('4', { exact: true }).waitFor()
++    await staffing.getByRole('combobox', { name: '部门', exact: true }).selectOption('交付支持')
++    await panel(staffing, '在职人数').getByText('2', { exact: true }).waitFor()
++    await returnToWorkbench(staffing)
++
++    await openNew()
++    await useTemplate('人力资源', '团队工时周报', 'template-team-hours')
++    const hours = await openCanvas()
++    await panel(hours, '实际工时').getByText('160', { exact: true }).waitFor()
++    await panel(hours, '核定加班').getByText('12', { exact: true }).waitFor()
++    await hours.getByRole('combobox', { name: '部门', exact: true }).selectOption('产品运营')
++    await panel(hours, '实际工时').getByText('80', { exact: true }).waitFor()
++    await panel(hours, '核定加班').getByText('8', { exact: true }).waitFor()
++    await saveImage('template-hours-filtered', hours)
++    await returnToWorkbench(hours)
++
++    await openNew()
++    await useTemplate('概览汇报', '区域经营达成', 'template-region-attainment')
++    const sales = await openCanvas()
++    await panel(sales, '整体达成率').getByText('90.00%', { exact: true }).waitFor()
++    await panel(sales, '收入目标').getByText('400', { exact: true }).waitFor()
++    await panel(sales, '实际收入').getByText('360', { exact: true }).waitFor()
++    await sales.getByRole('combobox', { name: '月份', exact: true }).selectOption('2026-10-01')
++    await panel(sales, '收入目标').getByText('420', { exact: true }).waitFor()
++    await panel(sales, '实际收入').getByText('391', { exact: true }).waitFor()
++    await saveImage('template-sales-filtered', sales)
++
++    const reopened = await restart()
++    await openWorkbenchPanel(reopened)
++    const state = await waitForGalleryBinding(reopened)
++    const session = state.sessions.find(item => item.id === profile.receipt.sessionId)
++    assert.ok(session)
++    const history = reopened.getByRole('region', { name: '历史会话', exact: true })
++    const historyToggle = history.getByRole('button', { name: '历史会话', exact: true })
++    if (await historyToggle.getAttribute('aria-expanded') !== 'true') await historyToggle.click()
++    await history.getByRole('button', { name: session.name, exact: true }).click()
++    const revision = reopened.locator(`[data-draft-revision="${saved.receipt.revisionId}"]`)
++    await revision.locator('.zx-panel[aria-label="员工资料"]').getByText('运营分析师', { exact: true }).waitFor()
++    await revision.locator('.zx-panel[aria-label="经历与成果明细"]').getByText('改造工单核数流程', { exact: true }).waitFor()
++    await saveImage('template-portrait-reopened', revision)
++    console.log('Final desktop: all four reusable dataset templates rendered with exact filtered values, no model calls, and the portrait revision reopened.')
++    return
+   }
+ 
+   if (complexMode) {
+diff --git a/plugin-project/zx-visual-workbench/docs/TEMPLATE-BENCHMARK.md b/plugin-project/zx-visual-workbench/docs/TEMPLATE-BENCHMARK.md
+--- a/plugin-project/zx-visual-workbench/docs/TEMPLATE-BENCHMARK.md
++++ b/plugin-project/zx-visual-workbench/docs/TEMPLATE-BENCHMARK.md
+@@ -1,8 +1,23 @@
+ # 智询数图模板调研与首批设计建议
+ 
+-2026-12-12 · 以不接业务数据、能在草稿看到完整效果为边界。下文的页面是设计建议，尚未加入可选模板库。
++首轮调研于 2026-12-12 完成。2026-12-13 新增四套使用可复用示例数据集的模板，并保留此前的场景目录。
+ 
+ **先让用户从要解决的问题进入。** “员工基本信息”可能是一个人的资料卡，也可能是全员花名册。“工时”可能是实际出勤，也可能是填报到各项目的投入。首屏只在这类选择确实会改变页面结构时追问。每个答案直接落到一种可浏览、可修改的页面。
++
++## 2026-12-13 实现
++
++| 模板 | 公开参考 | 智询实现 |
++| --- | --- | --- |
++| 员工画像 | [用友 BIP 人才画像](https://www.yonyou.com/subject/xcgx-rl/news/4078)把人员基础、任职、绩效和培训放在同一名员工的档案内。 | 按员工编号联动资料、季度绩效、任职与成长经历、成果明细。测试数据故意包含两位同名员工。 |
++| 组织人员概览 | [Tableau People Overview](https://exchange.tableau.com/ipg/products/690)和 [Power BI Employee Hiring and History](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-employee-hiring-history)将人员规模、人员结构和时间变化做成独立问题。 | 先做当前人员快照，提供在职人数、部门与阶段分布、按部门筛选的花名册。变动趋势需有历史状态记录。 |
++| 团队工时周报 | [Mokkup 工时与考勤模板](https://www.mokkup.ai/templates/hr-time-attendance-management-dashboard-workforce-insights/)包含时间趋势、部门比较和加班分布。 | 同一份人日数据计算常规工时与核定加班。请假和待核实时间作为单独状态，明细可逐行核对。 |
++| 区域经营达成 | [Tableau Sales vs Quota](https://exchange.tableau.com/en-us/products/570)和 [Power BI Retail Analysis](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-retail-analysis)展示目标对照、时间变化和明细。 | 月度实际值、目标、总额相除的达成率和有正有负的区域差额同口径。历月趋势独立成页。 |
++
++这四套采用智询现有组件和自行定义的虚构记录。示例数据集包括员工名册、季度绩效、任职和成果记录、团队人日工时、区域月度经营。每套有稳定标识、版本、记录粒度、字段和键。画布的「数据」可以向任意作品添加一份；再次选择已有相同版本时读取现有快照。保存项目或会话版本时一起保存绑定；保存为个人模板时移除原始记录。
++
++模板缩略图由页面实际渲染生成。修改这四套数据集模板后，使用本机 Chromium 运行 `node scripts/render-gallery-previews.mjs --dataset-templates-only` 更新深浅色缩略图。
++
++通用模板目录还覆盖同期对比、预算构成、阶段转化、项目排期和审批流程。后续补齐招聘、人员流动、客服工单或库存时，先建立能回答业务问题的粒度、样例和复算用例，再登记模板。
+ 
+ ## 哪些做法可以引入
+ 
+@@ -15,7 +30,7 @@
+ | Power BI 的[人力资源样例](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-human-resources) | 同一模型上分开看新增、在岗和离开，支持从汇总追到具体群体 | 从人员月报到流动明细时沿用部门与月份。期末人数按截止日取快照，新增与离职按期间累计 |
+ | [Superset 交互筛选](https://superset.apache.org/user-docs/using-superset/creating-your-first-dashboard/)、Mokkup 的[销售概览](https://www.mokkup.ai/blogs/power-bi-sales-dashboard-examples/)及[财务分析](https://www.mokkup.ai/templates/financial-summary-analysis-dashboard-template/) | 经营主题将目标、差距、周期变化、部门贡献放在同一阅读路径，筛选值有作用范围 | 顶部统一期间、组织与单位，主图区解释指标，底表核数。若草稿只读，展示已选期间和部门，避免画出无响应的下拉框 |
+ 
+-## 现有能力和真实缺口
++## 首轮调研时的覆盖
+ 
+ 按 [模板注册表](../src/shared/galleryTemplates.ts) 和 [模板文件](../src/assets/templates) 核对，内置 **8 套、9 页、31 个区块**。月度经营概览有概览和区域明细两页，其余七套各一页。目标达成对比仅两张柱图，周报主要由指标和条形图组成。库中分类按分析方式和汇报形式划分，没有人力专题。个人自存模板另计。
+ 
+diff --git a/plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md b/plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md
+--- a/plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md
++++ b/plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md
+@@ -66,6 +66,10 @@
+ 3. 对联动中的明细插入一张柱状图，再点撤销。卡片数恢复，筛选仍指向同一炉的两批记录。
+ 4. 在桌面端保存后收起组件栏，重启并打开同一作品，组件栏仍应收起。重新展开后可用快捷插入。
+ 
++## 数据集与模板
++
++使用 `node tests/desktop-session.e2e.mjs --dataset-templates` 从安装版的模板库出稿和进入画布。员工画像按编号切换同名员工，核对绩效和经历均使用同一个编号。为当前作品增加同一通用数据集两次，保存并重开，确认只有一份指定版本且原有绑定完整。组织概览和工时按部门复算人数与小时数，区域经营用收入合计除以目标合计。固定模板的提交走本地路径，开放请求另用真实模型测试。
++
+ ## 验收记录
+ 
+ 每轮记录客户端和插件版本、用例编号、输入、基准版本、工作副本序号、目标 ID、数据集版本、动作差异、实际数字、模型调用次数、首个可见反馈与完成用时、是否通过及失败原因。仅保留验证所需的局部截图和脱敏字段。每个新增动作同时测自然语言入口、手工入口与无效请求。明确小改不应要求额外确认，核数和取消不得新增正式版本。性能先保留可重放的基线，再依据同一设备和数据规模比较。
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -29,6 +29,8 @@
+ 数图画布以原生对话连续编辑同一作品为优先目标。画布所需数据统一来自已有业务数据集，当前范围不含数据库接入或物理表映射。按[画布开发计划](plugin-project/zx-visual-workbench/docs/CANVAS-PLAN.md)从草稿进入画布，连续发出局部修改、追问和纠正，核对统计口径、选区外内容与用户手动调整。
+ 
+ 进入数图工作台和点击工作台标志时，直接打开「新建数图」的原生对话。自动进入仅读取空会话已选的组件或模板，保留未发送输入，不创建空作品。左侧历史与智询主页面共用「数图工作区」原生会话。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。展开作品导航或收起草稿均不重建会话。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对会话、未发送输入和重开，换用 `--gallery-design` 验收分步设计、直接出稿、区域选择、主题和画布交接。
++
++数图通用示例数据集按记录粒度、主键、字段与版本登记，模板使用同一数据快照驱动指标和明细。按工号核对画像的所有区域，添加同一数据集版本时复用已有快照。用 `node tests/desktop-session.e2e.mjs --dataset-templates` 验收模板直出、筛选、画布保存与退出重开。
+ 
+ 数图原生对话应即时呈现模型已发送的思考摘要和真实工具运行。保存或修改完成的提示以工作台返回的版本凭据为准。明确要求整页直接出稿时，保存前校验每个区域已有有效组件及示意配置。复杂案例验收同时核对实际渲染、从明细复算的结果与重新打开的版本。比率散点按行计算配对观测，甘特图校验独立的开始和结束日期。
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/componentRecommendations.ts b/plugin-project/zx-visual-workbench/src/client/app/componentRecommendations.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/componentRecommendations.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/componentRecommendations.ts
+@@ -105,15 +105,19 @@
+ export function recommendComponentBinding(
+   definition: RecommendationInput, sources: readonly DataSource[], preferredSourceId?: string,
+ ): ComponentBindingRecommendation | undefined {
+-  const usable = sources.filter(source => source.classification !== 'sample' && source.rows.length > 0)
++  const usable = sources.filter(source => source.rows.length > 0 &&
++    (source.classification !== 'sample' || source.dataset?.status === 'sample'))
+   if (usable.length === 0) return undefined
+   const sampleMapping = definition.sample().mapping
+-  let best: { sourceId: string; mapping: FieldMapping; score: number } | undefined
++  let best: { sourceId: string; mapping: FieldMapping; score: number; sample: boolean } | undefined
+   for (const source of usable) {
+     const match = matchingBinding(definition, profile(source), sampleMapping)
+     if (!match) continue
+     if (source.id === preferredSourceId) return { sourceId: source.id, mapping: match.mapping }
+-    if (!best || match.score > best.score) best = { sourceId: source.id, ...match }
++    const sample = source.classification === 'sample'
++    if (!best || best.sample && !sample || sample === best.sample && match.score > best.score) {
++      best = { sourceId: source.id, ...match, sample }
++    }
+   }
+   return best && { sourceId: best.sourceId, mapping: best.mapping }
+ }
+diff --git a/plugin-project/zx-visual-workbench/src/shared/datasetSnapshot.ts b/plugin-project/zx-visual-workbench/src/shared/datasetSnapshot.ts
+--- a/plugin-project/zx-visual-workbench/src/shared/datasetSnapshot.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/datasetSnapshot.ts
+@@ -2,6 +2,14 @@
+ import { isRecord } from './schema.ts'
+ 
+ export type { DatasetSnapshot } from './types'
++
++export function isSampleDataset(source: DataSource): boolean {
++  return source.classification === 'sample' || source.dataset?.status === 'sample'
++}
++
++export function hasBusinessData(doc: WorkbenchDoc): boolean {
++  return doc.dataSources.some(source => source.rows.length > 0 && !isSampleDataset(source))
++}
+ 
+ const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+ const aggregations = ['sum', 'count', 'countDistinct', 'avg', 'min', 'max']
+diff --git a/plugin-project/zx-visual-workbench/src/host/routes.ts b/plugin-project/zx-visual-workbench/src/host/routes.ts
+--- a/plugin-project/zx-visual-workbench/src/host/routes.ts
++++ b/plugin-project/zx-visual-workbench/src/host/routes.ts
+@@ -244,19 +244,22 @@
+ 
+ handle('gallery-creation-context', async (deps, body) => {
+   const template = body.templateId === undefined ? undefined : await requireUsableTemplate(deps, requiredText(body.templateId, '模板 ID'))
+-  const structure: WorkbenchDoc | undefined = template && {
++  const useSample = template?.dataSources.length && template.dataSources.every(source =>
++    source.classification === 'sample' && source.dataset?.status === 'sample')
++  const structure: WorkbenchDoc | undefined = template && (useSample ? template : {
+     ...template, pages: template.pages.map(page => ({
+       ...page,
+       filters: page.filters.map(({ id, label, field }) => ({ id, label, field, options: [] })),
+-      blocks: page.blocks.map(block => ({ ...block, binding: { ...block.binding,
+-        transforms: block.binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
++      blocks: page.blocks.map(({ binding, ...block }) => ({ ...block, binding: {
++        sourceId: binding.sourceId, mapping: binding.mapping, pending: true,
++        transforms: binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
+       } })),
+     })),
+     dataSources: template.dataSources.map((source, index) => ({
+       id: source.id, name: `待绑定数据 ${index + 1}`, kind: 'inline', rows: [], classification: 'pending',
+       fields: source.fields ?? [...new Set(source.rows.flatMap(row => Object.keys(row)))],
+     })),
+-  }
++  })
+   await galleryStore(deps).setCreation(requiredText(body.sessionId, '会话 ID'), body.components, structure)
+   return { ok: true }
+ })
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-examples.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-examples.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-examples.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-examples.test.mjs
+@@ -12,10 +12,10 @@
+     bundle: true, format: 'esm', write: false,
+   })
+   const { galleryExamples } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+-  assert.equal(galleryExamples.length, 12)
+-  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 12)
+-  assert.deepEqual(new Set(galleryExamples.map(example => example.category)), new Set(['people', 'business', 'project', 'overview', 'compare', 'mix', 'delivery']))
+-  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 8)
++  assert.equal(galleryExamples.length, 16)
++  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 16)
++  assert.deepEqual(new Set(galleryExamples.map(example => example.category)), new Set(['people', 'business', 'project', 'overview', 'compare', 'mix', 'delivery', 'workforce']))
++  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 12)
+   const portraits = galleryExamples.filter(example => example.ratio < 1 / 1.2)
+   assert.deepEqual(portraits.map(entry => entry.id), ['demo-sales-review'])
+   const images = new Set()
+@@ -37,5 +37,5 @@
+     assert.deepEqual(dimensions[0], dimensions[1])
+     assert.equal(example.sessionId, example.kind === 'own' ? `${example.category}-session` : undefined)
+   }
+-  assert.equal(images.size, 24)
++  assert.equal(images.size, 32)
+ })
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
+@@ -20,6 +20,30 @@
+   assert.deepEqual(await next.post('gallery-creation-summary', { sessionId }), { ok: true, componentCount: 1 })
+   assert.deepEqual(next.gallery.creationFor(sessionId), components)
+   assert.equal((await next.post('gallery-creation-summary', { sessionId: 'foreign' })).ok, false)
++})
++
++test('the template route keeps bundled example datasets and strips business records', async t => {
++  const { post, reload, templates } = await fixture(t)
++  const profile = templates.find(doc => doc.id === 'template-employee-portrait')
++  const business = structuredClone(profile)
++  business.id = 'custom-fixture'
++  business.dataSources[0].classification = 'internal'
++  business.dataSources[0].dataset.status = 'ready'
++  templates.push(business)
++  await post('gallery-workspace-open')
++  const { activeSessionId: sessionId } = await post('gallery-session-create')
++  assert.deepEqual(await post('gallery-creation-context', { sessionId, components: [], templateId: profile.id }), { ok: true })
++  const next = reload()
++  await next.gallery.loadCreation(sessionId)
++  assert.deepEqual(next.gallery.creationTemplateFor(sessionId), profile)
++
++  assert.deepEqual(await post('gallery-creation-context', { sessionId, components: [], templateId: business.id }), { ok: true })
++  const updated = reload()
++  await updated.gallery.loadCreation(sessionId)
++  const scrubbed = updated.gallery.creationTemplateFor(sessionId)
++  assert.ok(scrubbed.dataSources.every(source => source.rows.length === 0 && source.classification === 'pending'))
++  assert.ok(scrubbed.pages[0].blocks.every(block => !block.binding.datasetId && !block.binding.version))
++  assert.deepEqual(scrubbed.pages[0].filters[0].options, [])
+ })
+ 
+ test('provisioning is idempotent and creating an untitled chat leaves the native title unpinned', async t => {
+@@ -134,9 +158,10 @@
+   const temporary = await mkdtemp(join(tmpdir(), 'workbench-gallery-test-'))
+   t.after(() => rm(temporary, { recursive: true, force: true }))
+   const bundle = join(temporary, 'fixture.mjs')
+-  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/gallery-workspace'; export * from './src/host/routes'; export * from './src/host/storage';` },
++  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/gallery-workspace'; export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/shared/datasetTemplates';` },
+     outfile: bundle, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
+-  const { GalleryWorkspaceStore, storageRootOf, mountRoutes } = await import(pathToFileURL(bundle))
++  const { GalleryWorkspaceStore, storageRootOf, mountRoutes, createDatasetTemplates } = await import(pathToFileURL(bundle))
++  const templates = createDatasetTemplates()
+   const storage = storageRootOf(join(temporary, 'profile'))
+   const native = {
+     workspaces: new Map(), sessions: new Map([['foreign-session', { id: 'foreign-session', name: 'Other workspace' }]]), created: [],
+@@ -179,12 +204,12 @@
+     assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) {
+       routes.set(route.path, route.fetch)
+       return () => routes.delete(route.path)
+-    } } }, { storage, templates: () => [], galleryWorkspace }), true)
++    } } }, { storage, templates: () => templates, galleryWorkspace }), true)
+     return { gallery: galleryWorkspace, async post(route, data = {}) {
+       const path = `/api/zx-visual-workbench/${route}`
+       assert.ok(routes.has(path), 'missing gallery route ' + path)
+       return (await routes.get(path)(new Request(`http://localhost${path}`, { method: 'POST', body: JSON.stringify(data) }))).json()
+     } }
+   }
+-  return { ...reload(), native, reload }
++  return { ...reload(), native, reload, templates }
+ }
+diff --git a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/dataset-browser.test.mjs
+@@ -91,3 +91,71 @@
+     assert.deepEqual(errors, [])
+   } finally { await browser.close() }
+ })
++
++test('the portrait canvas switches same-name employees and reuses a sample dataset at narrow widths', { skip: !executablePath }, async () => {
++  const { build } = require(resolve(modules, 'esbuild@0.28.2/node_modules/esbuild'))
++  const { chromium } = createRequire(resolve(root, '../../apps/web/package.json'))('playwright')
++  const { outputFiles } = await build({
++    plugins: [echartsGLResolver], stdin: { loader: 'tsx', resolveDir: root, contents: `
++      import { createRoot } from 'react-dom/client'
++      import { App } from './src/client/app/App'
++      import { VW_CSS } from './src/client/app/vw.css'
++      import { makeT } from './src/client/i18n'
++      import { createDatasetTemplates } from './src/shared/datasetTemplates'
++      import { publishWorkbenchOpen } from './src/client/sessionNavigation'
++      const style = document.createElement('style')
++      style.textContent = VW_CSS
++      document.head.append(style)
++      window.fetch = async (url, init) => {
++        if (String(url).endsWith('session-artifact-save')) {
++          const body = JSON.parse(init.body)
++          window.saved = body.doc
++          return Response.json({ ok: true, doc: body.doc, receipt: {
++            sessionId: body.sessionId, artifactId: body.artifactId, revisionId: 'v2', title: body.doc.name,
++          } })
++        }
++        return Response.json({ ok: true, templates: [], projects: [] })
++      }
++      const doc = createDatasetTemplates().find(item => item.id === 'template-employee-portrait')
++      createRoot(document.getElementById('root')).render(<App lang="zh" makeT={makeT} />)
++      publishWorkbenchOpen({ doc, receipt: { sessionId: 'portrait', artifactId: doc.id, revisionId: 'v1', title: doc.name } })
++    ` },
++    nodePaths: [resolve(modules, 'react@18.3.1/node_modules'), resolve(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
++    bundle: true, jsx: 'automatic', write: false, define: { 'process.env.NODE_ENV': '"production"' },
++  })
++  const browser = await chromium.launch({ executablePath, args: ['--disable-background-networking'] })
++  try {
++    const page = await browser.newPage({ viewport: { width: 1024, height: 768 } })
++    page.setDefaultTimeout(7000)
++    await page.setContent('<div id="root" style="height:100vh"></div>')
++    await page.addScriptTag({ content: outputFiles[0].text })
++    const profile = page.getByRole('region', { name: '员工资料', exact: true })
++    const records = page.getByRole('region', { name: '经历与成果明细', exact: true })
++    const picker = page.getByRole('combobox', { name: '员工编号', exact: true })
++    await profile.getByText('运营分析师', { exact: true }).waitFor()
++    assert.equal(await picker.inputValue(), 'ZX-E01')
++    assert.match(await profile.innerText(), /2021-06-15 入职/u)
++    await picker.selectOption('ZX-E02')
++    await profile.getByText('产品经理', { exact: true }).waitFor()
++    await records.getByText('上线反馈闭环看板', { exact: true }).waitFor()
++    assert.equal(await records.getByText('改造工单核数流程', { exact: true }).count(), 0)
++    await page.getByRole('button', { name: '数据', exact: true }).click()
++    await page.setViewportSize({ width: 760, height: 700 })
++    await page.emulateMedia({ colorScheme: 'dark' })
++    const samples = page.getByRole('combobox', { name: '选择通用示例数据集', exact: true })
++    await samples.selectOption('example-regional-sales')
++    const add = page.getByRole('button', { name: '添加数据集', exact: true })
++    const pickerRect = await samples.boundingBox()
++    const addRect = await add.boundingBox()
++    assert.ok(pickerRect.x + pickerRect.width <= 760 && addRect.x + addRect.width <= 760)
++    await add.click()
++    await add.click()
++    await page.locator('.vw-dataset').getByText('华东', { exact: true }).first().waitFor()
++    await page.getByRole('button', { name: '保存新版本', exact: true }).click()
++    await page.waitForFunction(() => Array.isArray(window.saved?.dataSources))
++    const saved = await page.evaluate(() => window.saved)
++    assert.equal(saved.dataSources.length, 4)
++    assert.equal(saved.dataSources.at(-1).dataset.datasetId, 'example-regional-sales')
++    assert.ok(saved.pages[0].blocks.every(block => block.binding.datasetId && block.binding.version))
++  } finally { await browser.close() }
++})
+diff --git a/plugin-project/zx-visual-workbench/src/shared/sampleDatasets.ts b/plugin-project/zx-visual-workbench/src/shared/sampleDatasets.ts
+new file mode 100644
+--- /dev/null
++++ b/plugin-project/zx-visual-workbench/src/shared/sampleDatasets.ts
+@@ -0,0 +1,107 @@
++import { datasetVersion } from './datasetSnapshot'
++import type { DataSource, DatasetField, MetricDefinition } from './types'
++
++type RecordRow = Record<string, string | number>
++
++const textField = (fieldId: string, label: string, role: DatasetField['role'] = 'dimension'): DatasetField => ({
++  fieldId, label, role, type: 'text', nullable: false,
++})
++const measure = (fieldId: string, label: string, unit?: string): DatasetField => ({
++  fieldId, label, role: 'measure', type: 'number', nullable: false, unit,
++})
++const date = (fieldId: string, label: string, period: 'day' | 'month' = 'day'): DatasetField => ({
++  fieldId, label, role: 'time', type: 'date', nullable: false, timeZone: 'Asia/Shanghai', period,
++})
++
++function dataset(id: string, name: string, grain: string, fields: DatasetField[], keyFields: string[],
++  rows: RecordRow[], metrics: MetricDefinition[] = []): DataSource {
++  const source: DataSource = { id, name, kind: 'inline', classification: 'sample', fields: fields.map(field => field.fieldId), rows }
++  return { ...source, dataset: { datasetId: id, version: datasetVersion(source), status: 'sample', grain, keyFields, fields, metrics } }
++}
++
++const employee = textField('员工编号', '员工编号', 'key')
++const department = textField('部门', '部门')
++const people = [
++  { 员工编号: 'ZX-E01', 姓名: '林晓', 部门: '产品运营', 岗位: '运营分析师', 工作地: '杭州', 入职日期: '2021-06-15', 任职状态: '在职', 任职阶段: '骨干', 业务方向: '服务分析|流程优化' },
++  { 员工编号: 'ZX-E02', 姓名: '林晓', 部门: '产品运营', 岗位: '产品经理', 工作地: '上海', 入职日期: '2023-08-14', 任职状态: '在职', 任职阶段: '独立负责', 业务方向: '产品规划|用户研究' },
++  { 员工编号: 'ZX-E03', 姓名: '陈然', 部门: '交付支持', 岗位: '实施工程师', 工作地: '成都', 入职日期: '2024-03-04', 任职状态: '在职', 任职阶段: '独立负责', 业务方向: '系统交付|项目实施' },
++  { 员工编号: 'ZX-E04', 姓名: '周舟', 部门: '交付支持', 岗位: '服务专员', 工作地: '杭州', 入职日期: '2025-07-07', 任职状态: '在职', 任职阶段: '成长', 业务方向: '客户支持|问题排查' },
++]
++const performance = [[86, 90, 93, 92], [91, 88, 90, 95], [83, 89, 92, 90], [82, 84, 87, 89]]
++const career = [
++  ['2021-06-15', '加入产品运营', '任职', '开始负责服务指标维护'],
++  ['2024-04-12', '改造工单核数流程', '项目', '建立每日核数和异常复核记录'],
++  ['2026-08-20', '完成数据建模培训', '培训', '提交工单主题建模练习'],
++  ['2023-08-14', '加入产品运营', '任职', '负责产品目录规划'],
++  ['2025-11-06', '上线反馈闭环看板', '项目', '贯通意见收集和需求跟踪'],
++  ['2026-06-23', '完成用户研究课程', '培训', '提交访谈分析报告'],
++  ['2024-03-04', '加入交付支持', '任职', '负责客户系统部署'],
++  ['2026-05-11', '上线交付巡检模板', '项目', '交接运行维护清单'],
++  ['2026-09-15', '完成交付认证', '培训', '通过模拟交付审核'],
++  ['2025-07-07', '加入交付支持', '任职', '负责客户问题登记'],
++  ['2026-04-27', '改进问题归类', '项目', '整理知识库与复查记录'],
++  ['2026-08-11', '完成服务复盘', '培训', '提交事故复盘演练'],
++]
++const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']
++const regular = [[8, 8, 8, 8, 8], [8, 0, 8, 8, 8], [8, 8, 4, 8, 8], [8, 8, 8, 8, 8]]
++const overtime = [[0, 2, 0, 2, 2], [0, 0, 0, 0, 2], [2, 0, 0, 0, 2], [0, 0, 0, 0, 0]]
++const regions = ['华东', '华北', '华南']
++const targets = [[90, 165, 125], [95, 175, 130], [100, 180, 140], [100, 180, 120]]
++const actual = [[86, 157, 112], [100, 172, 119], [106, 153, 132], [120, 140, 100]]
++
++const definitions = [
++  dataset('example-employees', '员工名册', '每位员工一行', [
++    employee, textField('姓名', '姓名'), department, textField('岗位', '岗位'), textField('工作地', '工作地'),
++    date('入职日期', '入职日期'), textField('任职状态', '任职状态'), textField('任职阶段', '任职阶段'),
++    textField('业务方向', '业务方向'), textField('档案摘要', '档案摘要'),
++  ], ['员工编号'], people.map(person => ({ ...person, 档案摘要: [
++    person.员工编号, person.工作地, person.入职日期 + ' 入职', person.任职状态,
++    person.业务方向.replaceAll('|', '、'),
++  ].join(' · ') })), [
++    { metricId: '在职人数', label: '在职人数', unit: '人', operation: 'countDistinct', field: '员工编号',
++      filters: [{ field: '任职状态', equals: '在职' }] },
++  ]),
++  dataset('example-performance', '员工季度绩效', '每位员工每季度一行', [
++    employee, textField('季度', '季度', 'key'), measure('绩效评分', '绩效评分', '分'),
++  ], ['员工编号', '季度'], people.flatMap((person, index) => performance[index].map((score, quarter) => ({
++    员工编号: person.员工编号, 季度: '2026Q' + (quarter + 1), 绩效评分: score,
++  })))),
++  dataset('example-career', '员工经历与成果', '每个员工事件一行', [
++    employee, textField('事件编号', '事件编号', 'key'), date('日期', '日期'),
++    textField('事项', '事项'), textField('类型', '类型'), textField('成果记录', '成果记录'),
++  ], ['事件编号'], career.map(([日期, 事项, 类型, 成果记录], index) => ({
++    员工编号: people[Math.floor(index / 3)].员工编号, 事件编号: 'EV-' + (index + 1), 日期, 事项, 类型, 成果记录,
++  }))),
++  dataset('example-work-hours', '团队工时记录', '每位员工每日一行', [
++    employee, textField('姓名', '姓名'), department, date('日期', '日期'),
++    measure('常规工时', '常规工时', '小时'), measure('核定加班', '核定加班', '小时'),
++    measure('实际工时', '实际工时', '小时'), textField('核查状态', '核查状态'),
++  ], ['员工编号', '日期'], people.flatMap((person, index) => days.map((日期, day) => ({
++    员工编号: person.员工编号, 姓名: person.姓名, 部门: person.部门, 日期,
++    常规工时: regular[index][day], 核定加班: overtime[index][day], 实际工时: regular[index][day] + overtime[index][day],
++    核查状态: index === 1 && day === 1 ? '请假' : index === 2 && day === 2 ? '另有 4 小时待核实' : '已核定',
++  }))), [
++    { metricId: '工时合计', label: '实际工时', unit: '小时', operation: 'sum', field: '实际工时' },
++    { metricId: '加班合计', label: '核定加班', unit: '小时', operation: 'sum', field: '核定加班' },
++  ]),
++  dataset('example-regional-sales', '区域经营月度记录', '每个区域每月一行', [
++    date('月份', '月份', 'month'), textField('区域', '区域', 'key'), measure('目标收入', '目标收入', '万元'),
++    measure('实际收入', '实际收入', '万元'), measure('收入差额', '收入差额', '万元'),
++  ], ['月份', '区域'], targets.flatMap((target, period) => regions.map((区域, index) => ({
++    月份: '2026-' + String(8 + period).padStart(2, '0') + '-01', 区域,
++    目标收入: target[index], 实际收入: actual[period][index], 收入差额: actual[period][index] - target[index],
++  }))), [
++    { metricId: '目标合计', label: '目标收入', unit: '万元', operation: 'sum', field: '目标收入' },
++    { metricId: '收入合计', label: '实际收入', unit: '万元', operation: 'sum', field: '实际收入' },
++    { metricId: '目标达成率', label: '目标达成率', unit: '%', operation: 'ratioOfSums',
++      numerator: '实际收入', denominator: '目标收入', zeroDenominator: 'reject' },
++  ]),
++]
++
++export const sampleDatasetCatalog = definitions.map(({ id, name, dataset }) => ({ id, name, grain: dataset?.grain }))
++
++export function createSampleDataset(id: string): DataSource | undefined {
++  const source = definitions.find(item => item.id === id)
++  return source && structuredClone(source)
++}
++
+diff --git a/plugin-project/zx-visual-workbench/src/shared/datasetTemplates.ts b/plugin-project/zx-visual-workbench/src/shared/datasetTemplates.ts
+new file mode 100644
+--- /dev/null
++++ b/plugin-project/zx-visual-workbench/src/shared/datasetTemplates.ts
+@@ -0,0 +1,121 @@
++import { createSampleDataset } from './sampleDatasets'
++import type { Block, Page, TransformOp, WorkbenchDoc } from './types'
++
++type Card = Omit<Block, 'x' | 'y'>
++
++function card(id: string, componentId: string, title: string, w: number, h: number, sourceId: string,
++  mapping: Block['binding']['mapping'], props: Block['props'] = {}, transforms: TransformOp[] = []): Card {
++  return { id, componentId, title, w, h, props, style: {}, binding: { sourceId, mapping, transforms } }
++}
++function metric(id: string, title: string, source: string, value: string, unit = '', aggregation = 'first'): Card {
++  return card(id, 'ui.metric-card', title, 4, 3, source, { value }, { label: title, unit, aggregation, clickable: false })
++}
++function grouped(groupField: string, valueField: string): TransformOp {
++  return { op: 'aggregate', groupField, valueField, fn: 'sum' }
++}
++function page(id: string, name: string, rows: Card[][], filters: Page['filters'] = []): Page {
++  let y = 0
++  const blocks = rows.flatMap(row => {
++    let x = 0
++    const positioned = row.map(item => {
++      const block = { ...item, x, y }
++      x += item.w
++      return block
++    })
++    y += Math.max(...row.map(item => item.h))
++    return positioned
++  })
++  return { id, name, layout: 'grid', blocks, filters }
++}
++function workbench(id: string, name: string, description: string, pages: Page[], sourceIds: string[]): WorkbenchDoc {
++  const dataSources = sourceIds.map(sourceId => {
++    const source = createSampleDataset(sourceId)
++    if (!source) throw new Error('Unknown bundled dataset ' + sourceId)
++    return source
++  })
++  const versions = new Map(dataSources.map(source => [source.id, source.dataset]))
++  const boundPages = pages.map(item => ({ ...item, blocks: item.blocks.map(block => {
++    const dataset = versions.get(block.binding.sourceId)
++    return dataset ? { ...block, binding: { ...block.binding, datasetId: dataset.datasetId, version: dataset.version } } : block
++  }) }))
++  return { id, name, description, version: '1.0.0', updatedAt: '', pages: boundPages, dataSources,
++    theme: { mode: 'light', accent: '#2475d9', density: 'compact' }, interactions: [],
++    dependencies: Object.fromEntries(pages.flatMap(item => item.blocks.map(block => [block.componentId, '1.0.0']))) }
++}
++
++export function createDatasetTemplates(): WorkbenchDoc[] {
++  const profile = 'example-employees'
++  const performance = 'example-performance'
++  const career = 'example-career'
++  const hours = 'example-work-hours'
++  const sales = 'example-regional-sales'
++  const roster = createSampleDataset(profile)!
++  const markets = createSampleDataset(sales)!
++  const employeeIds = roster.rows.map(row => String(row.员工编号))
++  const months = [...new Set(markets.rows.map(row => String(row.月份)))]
++  const departmentOptions = [...new Set(roster.rows.map(row => String(row.部门)))]
++  const regionOptions = [...new Set(markets.rows.map(row => String(row.区域)))]
++  const teamFilter = [{ id: 'department', label: '部门', field: '部门', options: departmentOptions }]
++  return [
++    workbench('template-employee-portrait', '员工画像', '按员工编号查看个人资料、季度绩效、任职经历、培训和项目成果。', [
++      page('portrait', '个人档案', [
++        [{ ...card('identity', 'widget.employee-info', '员工资料', 12, 5, profile,
++          { label: '姓名', category: '岗位', group: '部门', detail: '档案摘要' }, { showMetrics: false }),
++        style: { avatarSize: 40 } }],
++        [card('quarterly', 'chart.line', '季度绩效', 6, 6, performance,
++          { category: '季度', value: '绩效评分' }, { showPoints: true }, [{ op: 'sort', field: '季度', order: 'asc' }]),
++        card('career', 'widget.employee-timeline', '任职和发展经历', 6, 7, career,
++          { time: '日期', label: '事项', series: '类型', detail: '成果记录' })],
++        [card('evidence', 'ui.table', '经历与成果明细', 12, 6, career,
++          { label: '日期', detail: '类型,事项,成果记录' }, { maxRows: 6 })],
++      ], [{ id: 'employee', label: '员工编号', field: '员工编号', options: employeeIds, defaultValue: employeeIds[0], required: true }]),
++    ], [profile, performance, career]),
++    workbench('template-staffing-overview', '组织人员概览', '看在职规模、部门分布、人员任职阶段和花名册。', [
++      page('staffing', '人员结构', [
++        [metric('headcount', '在职人数', profile, '在职人数', '人'),
++          metric('department-count', '部门数', profile, '部门', '个', 'countDistinct'),
++          metric('office-count', '工作地点数', profile, '工作地', '个', 'countDistinct')],
++        [card('headcount-by-team', 'chart.bar', '各部门在职人数', 6, 5, profile,
++          { category: '部门', value: '在职人数' }, { orientation: 'horizontal' }),
++        card('tenure-stages', 'chart.bar', '任职阶段分布', 6, 5, profile,
++          { category: '任职阶段', value: '在职人数' })],
++        [card('roster', 'ui.table', '员工花名册', 12, 6, profile,
++          { label: '员工编号', detail: '姓名,部门,岗位,工作地,入职日期,任职状态' }, { maxRows: 8 })],
++      ], teamFilter),
++    ], [profile]),
++    workbench('template-team-hours', '团队工时周报', '从人日工时核对常规工时、已核定加班和请假或待核实记录。', [
++      page('hours', '工时周报', [
++        [metric('hours-total', '实际工时', hours, '工时合计', '小时'),
++          metric('hours-regular', '常规工时', hours, '常规工时', '小时', 'sum'),
++          metric('hours-overtime', '核定加班', hours, '加班合计', '小时')],
++        [card('hours-by-day', 'chart.line', '每日实际工时', 7, 5, hours, { category: '日期', value: '工时合计' },
++          { showPoints: true }, [{ op: 'sort', field: '日期', order: 'asc' }]),
++        card('hours-by-employee', 'chart.bar', '核定加班排行', 5, 5, hours,
++          { category: '员工编号', value: '加班合计' }, { orientation: 'horizontal' }, [{ op: 'sort', field: '加班合计', order: 'desc' }])],
++        [card('hours-records', 'ui.table', '人日工时与核查记录', 12, 8, hours,
++          { label: '日期', detail: '员工编号,姓名,部门,常规工时,核定加班,实际工时,核查状态' }, { maxRows: 20 })],
++      ], teamFilter),
++    ], [hours]),
++    workbench('template-region-attainment', '区域经营达成', '按月看收入达成率和区域差额，追查按月趋势与明细。', [
++      page('attainment', '目标达成', [
++        [metric('sales-target', '收入目标', sales, '目标合计', '万元'),
++          metric('sales-actual', '实际收入', sales, '收入合计', '万元'),
++          metric('sales-attainment', '整体达成率', sales, '目标达成率')],
++        [card('sales-gap', 'chart.bar', '各区域收入差额（万元）', 7, 6, sales,
++          { category: '区域', value: '收入差额' }, { orientation: 'horizontal' },
++          [grouped('区域', '收入差额'), { op: 'sort', field: '收入差额', order: 'asc' }]),
++        card('sales-detail', 'ui.table', '区域收入核对', 5, 6, sales,
++          { label: '区域', detail: '目标收入,实际收入,收入差额' }, { maxRows: 6 })],
++      ], [{ id: 'month', label: '月份', field: '月份', options: months, defaultValue: months.at(-1), required: true }]),
++      page('trends', '历月趋势', [
++        [card('actual-trend', 'chart.line', '实际收入趋势（万元）', 6, 6, sales,
++          { category: '月份', value: '收入合计' }, { showPoints: true }, [{ op: 'sort', field: '月份', order: 'asc' }]),
++        card('target-trend', 'chart.line', '收入目标趋势（万元）', 6, 6, sales,
++          { category: '月份', value: '目标合计' }, { showPoints: true }, [{ op: 'sort', field: '月份', order: 'asc' }])],
++        [card('trends-detail', 'ui.table', '区域月度明细', 12, 7, sales,
++          { label: '月份', detail: '区域,目标收入,实际收入,收入差额' }, { maxRows: 12 })],
++      ], [{ id: 'region', label: '区域', field: '区域', options: regionOptions }]),
++    ], [sales]),
++  ]
++}
++
