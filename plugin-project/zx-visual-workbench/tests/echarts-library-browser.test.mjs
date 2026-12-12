@@ -105,6 +105,10 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       assert.equal(nodes.length, 4)
       assert.ok(result.texts.includes('通过') && !result.texts.includes('undefined'))
       assert.equal(Math.abs(nodes[0].y - nodes[1].y) < 1, direction === 'LR')
+      const chain = await render('process.flow-chart', {
+        ...flow, rows: flow.rows.filter(row => row.id !== '3' && row.target !== '3'),
+      }, { direction })
+      assert.equal(chain.marks.filter(mark => mark.fill !== 'none' && mark.width > 40 && mark.height >= 20).length, 3)
     }
     assert.deepEqual(errors, [])
     assert.deepEqual(requests, [])

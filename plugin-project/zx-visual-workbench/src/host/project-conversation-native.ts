@@ -191,6 +191,10 @@ const draftQuickComponents: Record<string, string> = {
   'chart.bar': '分组比较或排名，示意字段 category / value，横向柱图可用 props.orientation=horizontal',
   'chart.line': '时间走势，category / value',
   'chart.pie': '同一总量的构成，category / value，数值应非负',
+  'chart.map': '中国省域分布，category 省名 / value 数值，先按省汇总',
+  'chart.scatter': '两个连续量按对象配对，x / y，可选 label，props.xLabel 和 yLabel 写含单位的轴名',
+  'process.flow-chart': '有向流程，节点行 type=node、id、label，连线行 type=link、source、target、label。mapping 为 node 到 id、relation 到 target、label 到 label',
+  'process.org-tree': '上下级隶属，mapping 的 node、relation、label 对应节点 id、上级 parent 和名称 label，顶层 parent 为空',
   'ui.table': '核对明细，example.mapping 可用空对象显示同一数据集的列',
   'ui.text-block': '文字说明，props.text 放原文',
 }
@@ -235,7 +239,11 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     if (!options.sessionId || !options.signal || !isAgentLoopRequest(options)) return next()
     const { sessionId, signal } = options
     if (gallery.draftTurnFor(sessionId)?.intent.developmentDiagram) return streamLocalDraft({ text: DEVELOPMENT_DIAGRAM_MESSAGE })
-    if (!options.tools?.some(tool => tool.name === 'visual_workbench')) return next()
+    const waiting = gallery.draftTurnFor(sessionId)
+    if (!options.tools?.some(tool => tool.name === 'visual_workbench' || waiting?.intent.needsUserChoice && tool.name === DRAFT_QUESTION_TOOL)) return next()
+    if (waiting?.state === 'failed' && waiting.intent.needsUserChoice && !waiting.confirmedFocus) {
+      return streamLocalDraft({ text: '草稿页面已切换。请在当前页提交要执行的修改。' })
+    }
     const choice = gallery.draftChoiceFor(sessionId, signal)
     if (choice) {
       const schema = options.tools.find(tool => tool.name === DRAFT_QUESTION_TOOL)
@@ -260,6 +268,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     const lastAssistant = options.messages.findLastIndex(message => message.role === 'assistant')
     const latestAssistant = options.messages[lastAssistant]
     const turn = gallery.draftTurnFor(sessionId)
+    if (turn?.intent.choiceOnly && turn.confirmedFocus) {
+      return streamLocalDraft({ text: `已选择「${turn.confirmedFocus}」，本轮未生成草稿。` })
+    }
     let questionNeedsRepair = false
     if (!choice && lastAssistant > lastUser && latestAssistant?.role === 'assistant') {
       const asked = latestAssistant.content.find(part => part.type === 'tool-call' && part.name === DRAFT_QUESTION_TOOL)
@@ -395,6 +406,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             }))
           }
           const accept = (requirement: string) => {
+            if (intent.choiceOnly) return
             const resolved = evaluateDraftTurn(transcript, requirement, hasDraft, hasSelection)
             if (intent.questionKind === 'user-options') {
               const focus = gallery.draftTurnFor(sessionId)?.confirmedFocus
@@ -434,7 +446,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         scoped.on('agent/turn-stopping', async ({ turn, signal }) => {
           const run = gallery.draftStatus(sessionId)
           const intent = gallery.draftTurnFor(sessionId)?.intent
-          if (!inCanvas() && !signal.aborted && !gallery.turnScopeConflict(sessionId) && run?.requestId === turn && run.state === 'running' && run.retry
+          if (!inCanvas() && !signal.aborted && !gallery.turnScopeConflict(sessionId) && run && run.requestId === turn && run.state === 'running' && run.retry
             && (!intent?.semantic || run.error || intent.selectionPlan)) {
             await gallery.retryDraft(sessionId, turn, signal)
           }
@@ -446,6 +458,16 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         })
         scoped.on('session/event', (session, event) => {
           if (session !== agent.session) return
+          // Apply an explicit choice before the next step resolves its tools and draft instructions.
+          if (event.type === 'tool/result' && !event.data.message.isError && !inCanvas()) {
+            const active = gallery.draftTurnFor(sessionId)
+            if (active?.intent.needsUserChoice && active.id === event.data.turn && active.local &&
+              active.choice && active.choice.callId === event.data.message.toolCallId) {
+              const answer = event.data.message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('')
+              const label = readChoiceLabel(answer, DRAFT_QUESTION_ID)
+              if (label && active.choice.options.some(item => item.label === label)) gallery.answerDraftChoice(sessionId, active.local.signal, label)
+            }
+          }
           if (event.type === 'tool/result' && modelQuestion && modelQuestion.id === event.data.message.toolCallId) {
             const question = modelQuestion
             modelQuestion = undefined
@@ -484,13 +506,14 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
               ...(run?.intent.semantic && !run.intent.local && !run.target && !run.intent.selectionPlan && !run.intent.requestedPlanId && !template
-                && !gallery.creationFor(sessionId).length ? { 新建草稿: '用 charts 和 draftExamples 提交主图、业务标题和示意数据。' } : {}),
+                && !gallery.creationFor(sessionId).length ? { 新建草稿: '逐项覆盖业务判断。能同时表达排名和最高项的一张图就够。不同维度看同一总量时优先用 draftExamples.unpivot，一行一个时间或类别，其他列为第二维度各项数量，所有图用同一 dataset、同一 value 列，按各自维度 aggregate.sum。不同统计范围标明 scope，确实不同的指标才用 independentMeasures。' } : {}),
               ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.target
                 ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
               })), 用法: '按用户的展示目标判断每张卡是否合适。必要时查询组件目录，选择合适的候选并直接提交草稿。' } } : {}),
-              ...(run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时本轮提交草稿。咨询、假设和暂缓只回复文字。有多个合理的业务对象、方向、统计口径或目标卡片，且会改变结果时，用 ask_user_question 提供 2–4 个具体选项。用户列出的选项视为约束。使用上面已知的组件和字段直接提交。需要查目录时按组件名称或明确的 purpose 查询。' }
+              ...(run?.intent.needsUserChoice && !run.confirmedFocus ? { 当前操作: '用户要求先选。只调用 ask_user_question，围绕当前业务给出 2–4 个不同方向或口径。保留用户提供的选项，不查目录、不写入草稿。' }
+                : run?.intent.semantic ? { 当前操作: '结合最新原话、已选组件和当前页面判断。明确行动时本轮提交草稿。咨询、假设和暂缓只回复文字。只在有不同解释且会改变结果时用 ask_user_question 给 2–4 个选项。用户已说明的单位、口径和数量不重复问。已知组件直接提交，查询目录时按目标分别取候选。' }
                 : run?.intent.force ? { 当前操作: '直接调用 visual_workbench 生成草稿，本轮无需追问' } : {}),
               ...(run?.target ? { 当前草稿: { ...run.target, 业务上下文: currentPage?.draftContext,
                 组件: currentPage?.blocks.map(block => ({ id: block.id, name: block.title, type: block.componentId })) } } : {}),
@@ -503,9 +526,10 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const pipeline = new ToolExecutionPipeline(scoped)
       const allowsTool = (name: string) => {
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name)
-        if (name === 'visual_workbench_catalog') return true
         const run = gallery?.draftTurnFor(agent.session.id)
         const intent = run?.intent
+        if (intent?.choiceOnly || intent?.needsUserChoice && !run?.confirmedFocus) return name === DRAFT_QUESTION_TOOL
+        if (name === 'visual_workbench_catalog') return true
         const active = intent?.draft !== false || intent?.semantic === true
         return active && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL && (run?.choice !== undefined || intent?.allowQuestion !== false))
       }

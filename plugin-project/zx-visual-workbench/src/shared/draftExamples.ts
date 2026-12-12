@@ -26,12 +26,35 @@ function exampleRows(value: unknown): Rows | undefined {
   return rows
 }
 
+function unpivotRows(rows: Rows, spec: unknown): Rows | undefined {
+  if (!isRecord(spec)) return undefined
+  const { key, dimension, value } = spec
+  if (typeof key !== 'string' || typeof dimension !== 'string' || typeof value !== 'string'
+    || new Set([key, dimension, value]).size !== 3) return undefined
+  const columns = Object.keys(rows[0]).filter(column => column !== key)
+  if (!columns.length || columns.length * rows.length > 36) return undefined
+  const records: Rows = []
+  for (const row of rows) {
+    if (!Object.hasOwn(row, key) || row[key] == null || Object.keys(row).length !== columns.length + 1) return undefined
+    for (const column of columns) {
+      if (typeof row[column] !== 'number') return undefined
+      records.push({ [key]: row[key], [dimension]: column, [value]: row[column] })
+    }
+  }
+  return exampleRows(records)
+}
+
+/** Expand compact synthetic tables once so every view receives the same ordered records.
+ * @param value Dataset declarations from a draft operation.
+ * @returns Bounded records available for aggregation or direct preview.
+ */
 export function indexDraftExampleRows(value: unknown): ReadonlyMap<string, Rows> {
   const tables = new Map<string, Rows>()
   if (!Array.isArray(value) || value.length > 6) return tables
   for (const entry of value) {
     if (!isRecord(entry) || typeof entry.id !== 'string' || !/^[\w-]{1,32}$/u.test(entry.id) || tables.has(entry.id)) continue
-    const rows = exampleRows(entry.rows)
+    const raw = exampleRows(entry.rows)
+    const rows = raw && entry.unpivot !== undefined ? unpivotRows(raw, entry.unpivot) : raw
     if (rows) tables.set(entry.id, rows)
   }
   return tables

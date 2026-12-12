@@ -250,6 +250,8 @@ export interface DraftTurnIntent {
   semantic?: true
   allowQuestion: boolean
   needsUserChoice?: true
+  /** The user is exploring options and has not authorized creating or changing a page. */
+  choiceOnly?: true
   confirmedFocus?: string
   selectionPlan?: DraftPlanId
   requestedPlanId?: DraftPlanId
@@ -442,16 +444,22 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     : undefined
   const retriesCreation = !hasDraft && retryOf === rawRequirement && Boolean(retryOf)
   const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
-  const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && !prohibited
-    && (refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
+  const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && !developmentDiagram
+    && !UNRELATED.test(request) && !EXPLANATION.test(request) && !HYPOTHETICAL.test(request)
+    && (USER_CHOICE_FIRST.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
+  const untilChoice = /(?:确认|选择|点选|选完|选好)(?:以|之)?前|(?:确认|选完|选好|选了)(?:后|以后|之后)?再/u.test(current)
+  const choiceOnly = needsUserChoice && !untilChoice && (prohibited || /别画|不要画|仅选|只选|先不画/u.test(current))
+  const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && (!prohibited || needsUserChoice)
+    && (needsUserChoice || refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
     || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
     || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
-  const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && USER_CHOICE_FIRST.test(current)
   const allowQuestion = needsUserChoice || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
   const list = needsUserChoice && current.match(/在\s*([「“『"][^。！？!?\n]{2,180}?)\s*(?:之间|里面|之中)/u)
-  const offeredOptions = list ? [...new Set(Array.from(list[1].matchAll(/[「“『"]([^」”』"]{1,64})[」”』"]/gu), match => match[1].trim()).filter(Boolean))] : []
+  const alternatives = needsUserChoice && current.match(/(?:^|[。！？?!，,\n])\s*([^。！？?!，,\n]{0,22}?)(?:是|用|选|按)([^。！？?!，,\n]{1,48}?)\s*还是\s*([^。！？?!，,\n]{1,48})[？?]/u)
+  const offeredOptions = list ? [...new Set(Array.from(list[1].matchAll(/[「“『"]([^」”』"]{1,64})[」”』"]/gu), match => match[1].trim()).filter(Boolean))]
+    : alternatives ? [...new Set(alternatives[2].split('还是').concat(alternatives[3].split('还是')).map(label => label.trim()).filter(Boolean))] : []
   const userQuestion = draft && offeredOptions.length >= 2 && offeredOptions.length <= 4
-    ? { question: '这次草稿按哪个选项继续？', questionOptions: offeredOptions } : undefined
+    ? { question: alternatives && !list ? alternatives[0].replace(/^[。！？?!，,\s]+/u, '') : '这次草稿按哪个选项继续？', questionOptions: offeredOptions } : undefined
   const metricQuestion = draft && comparesAttrition && !attritionMetric && allowQuestion
     ? /[\p{Script=Han}]/u.test(constraints)
       ? { question: '比较各部门的离职情况时，你想看哪个统计口径？', questionOptions: ['离职人数', '离职率', '两者都看'] }
@@ -477,7 +485,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   goal.supporting ??= optionalGoal.supporting
   goal.appearance ??= optionalGoal.appearance
   const evidence = requirements.join('\n').slice(-2400)
-  const force = draft && !decision && (directCreation || recomposes || !allowQuestion || Boolean(profilePlan || attritionMetric || goal.subject || goal.focus || goal.components)
+  const force = draft && !decision && !needsUserChoice && (directCreation || recomposes || !allowQuestion || Boolean(profilePlan || attritionMetric || goal.subject || goal.focus || goal.components)
     || directEdit || namedRequest || hasSelection || questions > 0 && ANSWER.test(request) || hasDraft && REVISE.test(request) && !newArtifact)
   const planId = planFor(constraints, goal.focus)
   const travelPlan = planId === 'travel' || planId === 'travel-count'
@@ -494,9 +502,10 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const local = draft && !needsUserChoice && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
     || remainingQuestions === 0 || RECOMMEND.test(current) && (hasDraft || hasSelection || !goal.subject))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
-  const semantic = Boolean(request.trim()) && !developmentDiagram && !local && (!draft || force || needsUserChoice && !userQuestion) && !textRequest(request)
+  const semantic = Boolean(request.trim()) && !developmentDiagram && !local && ((!draft || force) && !textRequest(request) || needsUserChoice && !userQuestion)
     && !(hasDraft && prohibitsDraftEdit(request))
   return { draft, force, mode, goal, allowQuestion, ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
+    ...(choiceOnly ? { choiceOnly: true as const } : {}),
     ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
     ...(userQuestion ? { questionKind: 'user-options' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
       : travelQuestion ? { questionKind: 'travel-focus' as const } : {}),

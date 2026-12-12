@@ -660,6 +660,37 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     } } })
     assert.match(gallery.draftTurnFor(creatingGalleryAgent.session.id).intent.constraints, /缺陷率[\s\S]*最近八周/u)
 
+    const warehouseText = '我要比较三座仓库的人均分拣件数。分母是全体员工还是只算上岗的？这件事先让我选，确认前不要生成。'
+    const warehouse = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: warehouseText }] })
+    const warehouseSignal = new AbortController().signal
+    const creatingId = creatingGalleryAgent.session.id
+    ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: warehouse, turn: 3 })
+    const beforeChoice = await ctx.tools.resolve({ agent: creatingGalleryAgent, signal: warehouseSignal })
+    const promptBefore = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolSet: beforeChoice })
+    assert.deepEqual(promptBefore.tools.map(item => item.name), ['ask_user_question'])
+    await ctx.waterfall(creatingTarget, 'agent/pre-step', { agent: creatingGalleryAgent, turn: 3, step: 1,
+      signal: warehouseSignal, messages: [warehouse], modelSelection }, async () => ({ kind: 'enter', messages: [warehouse] }))
+    const ask = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, sessionId: creatingId,
+      tools: promptBefore.tools, messages: [warehouse], signal: warehouseSignal })))
+    const askCall = ask.find(chunk => chunk.type === 'block-end').block
+    assert.equal(askCall.name, 'ask_user_question')
+    assert.deepEqual(JSON.parse(askCall.arguments).questions[0].options.map(item => item.label), ['全体员工', '只算上岗的'])
+    assert.equal(gallery.draftStatus(creatingId), undefined)
+    assert.throws(() => gallery.runDraft(creatingId, {}, warehouseSignal, () => assert.fail('unexpected write')))
+    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 3, message: {
+      toolCallId: askCall.id, content: [{ type: 'text', text: JSON.stringify({
+        answers: [{ id: 'visual-draft-choice', selected: ['只算上岗的'] }],
+      }) }],
+    } } })
+    assert.equal(gallery.draftTurnFor(creatingId).intent.confirmedFocus, '只算上岗的')
+    const afterChoice = await ctx.tools.resolve({ agent: creatingGalleryAgent, signal: warehouseSignal })
+    const promptAfter = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolSet: afterChoice })
+    assert.ok(promptAfter.tools.some(tool => tool.name === 'visual_workbench'))
+    const explore = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我们托育中心想做点东西，先给我几个方向选，别画。' }] })
+    ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: explore, turn: 4 })
+    gallery.confirmModelDraftFocus(creatingId, 4, '入园与出勤')
+    assert.throws(() => gallery.runDraft(creatingId, {}, warehouseSignal, () => assert.fail('unexpected write')), /只讨论选项/u)
+
     const vague = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '帮我做一张图' }] })
     const vagueSignal = new AbortController().signal
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: vague, turn: 2 })
