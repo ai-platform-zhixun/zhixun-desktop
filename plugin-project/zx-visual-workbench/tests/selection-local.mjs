@@ -51,6 +51,10 @@ export async function compareLocal(runtime) {
   const { source, catalog } = runtime
   assert.equal(new Set(cases.map(c => c.id)).size, 60)
   const components = catalog.filter(c => source.allowsWorkbenchComponent(c.id))
+  for (const query of ['要国内各省放映场次地图和放映场次按月走势', '放映场次按月走势和国内各省放映场次地图']) {
+    const first = source.businessCandidates({ query }, components).slice(0, 2)
+    assert.deepEqual(first.map(c => c.componentId).sort(), ['chart.line', 'chart.map'])
+  }
   const scores = {}
   const controls = []
   for (const item of cases) {

@@ -14,7 +14,7 @@ function preferred(query: string): [DraftPurpose, string] | undefined {
   if (/频数|直方|分箱/u.test(query)) return ['distribution', 'chart.histogram']
   if (/相关性?|散点/u.test(query)) return ['correlation', 'chart.scatter']
   if (/转化|流失/u.test(query)) return ['conversion', 'chart.funnel']
-  if (/走势|趋势|逐月|逐周/u.test(query)) return ['trend', 'chart.line']
+  if (/走势|趋势|逐月|逐周|月度变化|按月变化|按周变化/u.test(query)) return ['trend', 'chart.line']
   if (/明细|清单|逐笔|逐条/u.test(query)) return ['details', 'ui.table']
   if (/一个数|总数|总量/u.test(query)) return ['overview', 'ui.metric-card']
   if (/文字|说明/u.test(query)) return ['annotation', 'ui.text-block']
@@ -29,10 +29,10 @@ export function businessCandidates(input: DraftChoiceQuery, catalog: readonly Dr
   if (!query || input.purpose) return rankDraftComponentChoices(input, catalog)
   // A scope stated before a comma still constrains the following location clause.
   const available = mentionsInternationalGeography(query) ? catalog.filter(item => item.id !== 'chart.map') : catalog
-  const clauses = query.split(/[，,；;。\n]|同时|还要|以及|再看|再列/u)
+  const clauses = query.split(/[，,；;。\n]|同时|还要|以及|再看|再列|(?:和|及)(?=[^，,；;。\n]*(?:地图|走势|趋势|排名|明细|构成|占比))/u)
     .map(part => part.trim()).filter(part => part && !/^(?:不要|不用|先不看|不看|无需)/u.test(part))
   const lists = clauses.map(part => {
-    const preference = usePreferences && preferred(part)
+    const preference = usePreferences && (preferred(part) ?? (/调拨|流向|转运/u.test(part) ? preferred(query) : undefined))
     const choices = rankDraftComponentChoices({ ...input, query: part }, available)
     if (!preference || (choices[0]?.score ?? 0) >= 100) return choices
     const [purpose, id] = preference
@@ -41,7 +41,7 @@ export function businessCandidates(input: DraftChoiceQuery, catalog: readonly Dr
     return primary ? [primary, ...choices] : choices
   })
   const whole = rankDraftComponentChoices(input, catalog)
-  if ((whole[0]?.score ?? 0) >= 100) return whole
+  if (lists.length <= 1 && (whole[0]?.score ?? 0) >= 100) return whole
   lists.push(whole)
   const result = new Map<string, DraftComponentChoice>()
   for (let i = 0; i < Math.max(...lists.map(list => list.length)); i++) {
