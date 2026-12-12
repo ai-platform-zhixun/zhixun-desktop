@@ -47,7 +47,8 @@ const usageMode = mode === '--gallery-usage'
 const threeTurnMode = mode === '--gallery-three-turn'
 const historyTitlesMode = mode === '--gallery-history-titles'
 const componentGalleryMode = mode === '--gallery-components'
-const galleryMode = mode === '--gallery' || componentGalleryMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+const startupPreferenceMode = mode === '--startup-preference'
+const galleryMode = mode === '--gallery' || componentGalleryMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
 const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
 const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
 const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
@@ -494,6 +495,48 @@ async function openWorkbench(page) {
   return header
 }
 
+async function verifyStartupPreference(proxyPort, page) {
+  const currentSession = page => page.evaluate(() => {
+    const stored = localStorage.getItem('dsh.sessions.current')
+    return stored && JSON.parse(stored).sessionId
+  })
+  const selectStartup = async (page, label, value) => {
+    const accountMenu = page.getByRole('button', { name: '账号菜单', exact: true })
+    if (await accountMenu.isVisible()) {
+      await accountMenu.click()
+      await page.getByRole('menuitem', { name: '设置', exact: true }).click()
+    } else {
+      await page.locator('button[aria-description="打开设置"], button[data-signed-out][aria-label="设置"]').first().click()
+    }
+    await page.getByText('通用设置', { exact: true }).first().click()
+    const row = page.getByText('启动时打开的页面', { exact: true }).locator('xpath=../..')
+    await row.getByRole('button').click()
+    await page.getByRole('menuitem', { name: label, exact: true }).click()
+    await page.waitForFunction(next => JSON.parse(localStorage.getItem('dsh.workspace.startupSession')) === next, value)
+  }
+  const composer = page.locator('[data-composer-input][contenteditable="true"]').first()
+  const marker = '启动时打开页面的隔离验收'
+  await composer.fill(marker)
+  await page.getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().click()
+  await page.getByText(marker, { exact: true }).last().waitFor()
+  const restoredId = await currentSession(page)
+  assert.ok(restoredId)
+  await selectStartup(page, '上次的会话', 'last-session')
+  await stop()
+  page = await start(proxyPort)
+  await page.getByLabel('会话层级').getByText(marker, { exact: true }).waitFor()
+  assert.equal(await currentSession(page), restoredId)
+  await selectStartup(page, '欢迎页', 'welcome')
+  await stop()
+  page = await start(proxyPort)
+  await page.waitForFunction(previous => {
+    const selected = JSON.parse(localStorage.getItem('dsh.sessions.current'))?.sessionId
+    return selected && selected !== previous
+  }, restoredId, { timeout: 15000 })
+  await page.getByLabel('会话层级').getByText(marker, { exact: true }).waitFor({ state: 'hidden' })
+  console.log('Installed preview: both startup pages worked after a full restart.')
+}
+
 async function verifyInstalledGallery(page, proxyPort) {
   const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
     ? (name, element) => element.screenshot({
@@ -514,7 +557,25 @@ async function verifyInstalledGallery(page, proxyPort) {
     switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
   })
   console.log('Final desktop: the workbench reopened the same blank Session, preserved its unsent draft, and passed the component gallery checks.')
-  if (componentGalleryMode) return
+  if (componentGalleryMode) {
+    await page.getByRole('button', { name: '关闭会话', exact: true }).click()
+    await page.getByRole('navigation', { name: '数图分类', exact: true }).getByRole('button', { name: '组件库', exact: true }).click()
+    await page.locator('[data-echarts-category="bar3D"]').click()
+    await page.locator('[data-component-id="chart.bar-3d"]:not([data-component-variant])')
+      .getByRole('button', { name: '查看详情', exact: true }).click()
+    const detail = page.getByRole('dialog', { name: '三维柱状图' })
+    await detail.locator('[data-chart-renderer="webgl"] canvas').first().waitFor()
+    await page.waitForFunction(() => [...document.querySelectorAll('dialog[open] [data-chart-renderer="webgl"] canvas')].some(canvas => {
+      const gl = canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl')
+      if (!gl) return false
+      const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return pixels.some((value, index) => index % 4 === 3 && value > 0)
+    }), undefined, { timeout: 10000 })
+    if (capture) await capture('3d-bar', detail)
+    console.log('Installed preview: the 3D column generated visible WebGL pixels.')
+    return
+  }
   const pane = page.getByRole('complementary', { name: '会话', exact: true })
   await useTestModel(page, pane)
   await pane.locator('[data-composer-input][contenteditable="true"]').first().fill(galleryVagueInstruction)
@@ -1644,6 +1705,8 @@ try {
     await verifyReopen(page, recordedName, recordedRevision)
   } else if (projectMode) {
     await verifyProjectConversation(page, proxyPort)
+  } else if (startupPreferenceMode) {
+    await verifyStartupPreference(proxyPort, page)
   } else if (draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {
     await openWorkbenchPanel(page)
     await waitForGalleryBinding(page)
