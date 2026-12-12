@@ -77,7 +77,7 @@ const SELECTION_HELP = /(?:怎么|如何)(?:使用|用)|\bhow (?:to|(?:do|can|sh
 const DEFER_CREATION = /(?:先|暂时)?不用(?:急着)?(?:生成|出稿|制作)/u
 const EXPLANATION = /^(?:请\s*)?(?:(?:把|请把).{1,64}翻译|翻译|我在学.{0,20}(?:讲讲|解释)|(?:can you |could you |please )?(?:explain|translate)\b)/iu
 const HYPOTHETICAL = /(?:如果|假如|假设).{1,64}(?:会丢|会怎样|有什么|你会|[？?]$)|\bwhat (?:would|will) (?:happen|change) if\b/iu
-const reviewOnly = /^(?:(?:请|帮我|麻烦|先|只|给我)\s*)*(?:检查|评审|点评|评价|看看|审核)(?:一下)?(?:这份|这张|当前|我的)?(?:草稿|数图|看板|页面|布局)?(?:[，,]\s*(?:只)?(?:给我)?(?:改进|优化|设计)?建议)?[。！？?]?$|先别画|只(?:讨论|优化提示词|评审|提建议)|暂不(?:作图|画|修改)|\breview only\b/iu
+const reviewOnly = /^(?:(?:请|帮我|麻烦|先|只|给我)\s*)*(?:检查|评审|点评|评价|看看|审核)(?:一下)?(?:这份|这张|当前|我的)?(?:草稿|数图|看板|页面|布局)?(?:[，,]\s*(?:只)?(?:给我)?(?:改进|优化|设计)?建议)?[。！？?]?$|先别画|只(?:讨论|优化(?:提示词|这段话|这句话|以下文字|文案|表述)|评审|提建议|回答问题|检查)|暂时不生成|不要创建作品|暂不(?:作图|画|修改)|\breview only\b/iu
 const textRequest = (text: string) => TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
   || EXPLANATION.test(text) || HYPOTHETICAL.test(text)
   || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
@@ -254,6 +254,7 @@ export interface DraftTurnIntent {
   local: boolean
   semantic?: true
   allowQuestion: boolean
+  regionAnswer?: true
   needsUserChoice?: true
   /** The user is exploring options and has not authorized creating or changing a page. */
   choiceOnly?: true
@@ -451,7 +452,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
   const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && !developmentDiagram
     && !UNRELATED.test(request) && !EXPLANATION.test(request) && !HYPOTHETICAL.test(request)
-    && (USER_CHOICE_FIRST.test(current) || /(?:^|[，,。])\s*(?:请)?先问我[^。！？!?\n]{1,64}再(?:做|画|生成|出稿)/u.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
+    && (USER_CHOICE_FIRST.test(current) || /先问我(?:关注|想看|需要|侧重)|先确认[^。！？!?\n]{1,48}再(?:画|做|生成)/u.test(current) || /(?:^|[，,。])\s*(?:请)?先问我[^。！？!?\n]{1,64}再(?:做|画|生成|出稿)/u.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
   const untilChoice = /(?:确认|选择|点选|选完|选好)(?:以|之)?前|(?:确认|选完|选好|选了)(?:后|以后|之后)?再/u.test(current)
   const choiceOnly = needsUserChoice && !untilChoice && (prohibited || /别画|不要画|仅选|只选|先不画/u.test(current))
   const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && (!prohibited || needsUserChoice)

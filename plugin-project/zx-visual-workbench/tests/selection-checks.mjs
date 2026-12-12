@@ -40,6 +40,8 @@ export async function checkBusinessDrafts({ source, catalog, artifacts }) {
     aggregate: { groupBy, method: 'sum', value: '烧制件数', output: '总件数' }, mapping: { category: groupBy, value: '总件数' } } })
   const cards = await run('coverage', '比较各炉和各批次的烧制件数', rows, [by('炉号'), by('批次'), by('批次')])
   assert.deepEqual(cards.map(b => b.draftExample.mapping.category), ['炉号', '批次'])
+  const paired = await run('same-component', '做两张柱状图，分别按炉号和按批次统计烧制件数', rows, [by('炉号'), by('批次')])
+  assert.deepEqual(paired.map(b => b.draftExample.mapping.category), ['炉号', '批次'])
   const sum = block => block.draftExample.rows.reduce((s, row) => s + row.总件数, 0)
   assert.equal(sum(cards[0]), sum(cards[1]))
 

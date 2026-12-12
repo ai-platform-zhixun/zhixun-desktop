@@ -28,12 +28,32 @@ const tempParent = await realpath(tmpdir())
 const tempPrefix = 'zx-draft-matrix-'
 const temp = await mkdtemp(join(tempParent, tempPrefix))
 
-const usage = { total: 0 }
+const questions = process.argv.includes('--pilot-questions')
+const pilot = process.argv.includes('--pilot') || questions
+const usage = { total: 0, reserved: 0, unknown: 0, calls: 0, stopped: false }
 async function liveProvider() {
-  const send = await createMiMoAcceptanceClient()
+  const send = await createMiMoAcceptanceClient(pilot ? 'mimo-v2.6-flash' : undefined)
   return async (messages, tools, signal = AbortSignal.timeout(120000), maxTokens = 6000) => {
-    const result = await (await send({ messages, tools, maxTokens }, signal)).json()
-    usage.total += result.usage?.total_tokens ?? 0
+    const reserve = Buffer.byteLength(JSON.stringify({ messages, tools })) + maxTokens + 4096
+    if (pilot && (usage.stopped || usage.total + usage.unknown + usage.reserved + reserve > 2_000_000)) {
+      usage.stopped = true
+      throw new Error('Pilot budget reached')
+    }
+    usage.reserved += reserve
+    usage.calls++
+    let result
+    try {
+      result = await (await send({ messages, tools, maxTokens }, signal)).json()
+      const tokens = result.usage?.total_tokens
+      if (pilot && !(Number.isSafeInteger(tokens) && tokens > 0)) throw Error('Missing usage')
+      usage.total += tokens ?? 0
+    } catch (error) {
+      usage.unknown += reserve
+      if (pilot && /HTTP 40|Missing usage|HTTP 429|fetch failed/u.test(error.message)) usage.stopped = true
+      throw error
+    } finally {
+      usage.reserved -= reserve
+    }
     assert.ok(result.choices?.[0]?.message, 'MiMo response did not include a message')
     return result.choices[0].message
   }
@@ -64,6 +84,13 @@ async function runtime() {
     outfile: bundle, bundle: true, platform: 'node', format: 'esm', loader: { '.md': 'text' },
     alias: { xlsx: join(modules, 'xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs') },
     plugins: [{ name: 'workbench-runtime', setup(build) {
+      // The pilot only exercises registered draft components, never the external example gallery.
+      if (pilot) build.onLoad({ filter: /vendor[\\/]echarts-examples[\\/]manifest\.json$/ }, () => ({
+        contents: '{"entries":[],"commit":"pilot"}', loader: 'json',
+      }))
+      if (pilot) build.onResolve({ filter: /vendor[\\/]echarts-examples[\\/]manifest\.json$/ }, () => ({
+        path: join(root, 'vendor/echarts-examples/manifest.json'),
+      }))
       build.onResolve({ filter: /^@deepseek-ai\/dsh-(llm|tools(?:\/pipeline)?)$/ }, ({ path }) => ({
         path: pathToFileURL(join(repo, imports[path])).href, external: true,
       }))
@@ -82,6 +109,16 @@ async function runtime() {
 let ctx
 let artifacts
 try {
+  if (questions) {
+    const { readFile } = await import('node:fs/promises')
+    const previous = JSON.parse(await readFile(join(repo, 'dist/draft-six-20261212/real/usage.json'), 'utf8'))
+    if (!previous.finished) {
+      const log = await readFile(join(repo, 'dist/draft-six-20261212/pilot.log'), 'utf8')
+      assert.ok(log.trimEnd().endsWith('Finished { total: ' + previous.total + ', reserved: 0, unknown: 0, calls: ' +
+        previous.calls + ', stopped: false }'), 'Wait for the main run to finish')
+    }
+    Object.assign(usage, previous)
+  }
   const ask = realModel ? await liveProvider() : undefined
   const [source, { Context }, { default: SystemPrompt }, { default: Tools, validateJsonSchemaValue },
     { createScope, scopeTarget }, { default: Llm, createUserMessage, markAgentLoopRequest }] = await runtime()
@@ -134,6 +171,8 @@ try {
     })
   } })
 
+  if (questions) (await fromRepo('packages/interaction/tool-ask-user/lib/index.js')).apply(ctx)
+
   async function open(name, template) {
     const signal = AbortSignal.timeout(120000)
     const { activeSessionId: id } = sessions.size === 0
@@ -158,7 +197,7 @@ try {
     const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: resolved, signal })
     const intent = gallery.draftTurnFor(sessionId).intent
     const schema = assembly.tools.find(tool => tool.name === 'visual_workbench')?.parameters
-    assert.equal(Boolean(schema), intent.draft || intent.semantic === true, 'The model tool set follows the draft turn policy')
+    assert.equal(Boolean(schema), !intent.needsUserChoice && (intent.draft || intent.semantic === true), 'The model tool set follows the draft turn policy')
     if (schema) {
       assert.equal(schema.properties.source, undefined)
       assert.deepEqual(schema.properties.kind.enum, ['draft'])
@@ -187,6 +226,10 @@ try {
           const { name, arguments: argumentsJson } = call.function
           const args = JSON.parse(argumentsJson)
           wireCalls.push({ name, args })
+          if (pilot && name === 'ask_user_question') {
+            assistantText = JSON.stringify(args)
+            break
+          }
           const tool = ctx.tools.get(name)
           assert.ok(tool && assembly.tools.some(item => item.name === name), name)
           const violations = validateJsonSchemaValue(assembly.tools.find(item => item.name === name).parameters, args, '')
@@ -200,6 +243,7 @@ try {
             conversation.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify({ error: error.message }) })
           }
         }
+        if (pilot && wireCalls.at(-1)?.name === 'ask_user_question') break
       }
     } else if (!options.controlled && (intent.local || intent.question)) {
       const scope = scopeTarget(agent, agent)
@@ -258,7 +302,15 @@ try {
   const contains = (doc, componentId, props = {}) => doc.pages[0].blocks.some(block => block.componentId === componentId
     && Object.entries(props).every(([key, value]) => block.props[key] === value))
 
-  if (process.argv.includes('--guided')) {
+  if (pilot) {
+    assert.ok(realModel)
+    const { runPilot } = await import('./draft-pilot.mjs')
+    await runPilot({ open, turn, usage, root, questions, artifacts, executeVisualWorkbench, reopen: (id, receipt) =>
+      new SessionArtifactStore(storage, limits).get(id, receipt.artifactId, receipt.revisionId).doc })
+  } else if (process.argv.includes('--replay')) {
+    const { replay } = await import('./draft-replay.mjs')
+    await replay({ artifacts, executeVisualWorkbench, catalog, source })
+  } else if (process.argv.includes('--guided')) {
     const { guided } = await import('./draft-guided.mjs')
     await guided({ open, turn, catalog, source, artifacts, reopen: (id, receipt) =>
       new SessionArtifactStore(storage, limits).get(id, receipt.artifactId, receipt.revisionId).doc })

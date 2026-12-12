@@ -368,7 +368,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const population = currentDraft && populationChoice(prompt) && drafts.artifacts
             .get(sessionId, currentDraft.artifactId, currentDraft.revisionId).doc.pages
             .find(page => page.id === currentDraft.pageId)?.draftContext?.travel
-          if (population) Object.assign(intent, { draft: true, mode: 'draft', force: true, local: true, semantic: undefined,
+          if (population) Object.assign(intent, { regionAnswer: true, draft: true, mode: 'draft', force: true, local: true, semantic: undefined,
             newArtifact: false, latestRequirement: prompt, question: undefined, questionOptions: undefined, allowQuestion: false })
           gallery.beginDraftTurn(sessionId, turn, intent, scope.latest)
           const prepare = () => {

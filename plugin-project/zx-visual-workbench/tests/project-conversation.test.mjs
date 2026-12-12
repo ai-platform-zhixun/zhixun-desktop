@@ -860,7 +860,7 @@ test('business decisions outlive styling questions and review never grants write
   const question = evaluateDraftTurn(history, '各部门人均出差次数', false)
   assert.deepEqual(question.questionOptions, ['部门全员', '实际出差员工'])
   assert.equal(question.force, false)
-  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只评审一下，给我改进建议']) {
+  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只优化这段话，做个稻谷收储趋势图', '只评审一下，给我改进建议']) {
     const intent = evaluateDraftTurn([], text, true)
     assert.equal(Boolean(intent.semantic || intent.draft), false, text)
   }
