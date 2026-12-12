@@ -32,7 +32,7 @@ const comboAxes = {
 type ComboSetting = { kind: ComboPreviewSeries['kind'] | 'off'; axis: ComboPreviewSeries['axis'] }
 const initialComboSettings: ComboSetting[] = defaultComboPreviewSeries.map(({ kind, axis }) => ({ kind, axis }))
 const booleanVariants: Record<string, readonly string[]> = {
-  'chart.line': ['smooth'],
+  'chart.line': ['smooth', 'rangeZoom'],
   'chart.scatter': ['showTrend'],
   'chart.boxplot': ['showMean', 'showOutliers'],
   'chart.radar': ['showArea', 'showDots'],
@@ -112,20 +112,18 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   return controls
 }
 
-export function GalleryComponentDetails({ definition, theme, lang, initialValues, compareRenderers = false }: {
+export function GalleryComponentDetails({ definition, theme, lang, initialValues }: {
   definition: ComponentDefinition<unknown>
   theme: 'light' | 'dark'
   lang: Lang
   initialValues?: GalleryVariantValues
-  compareRenderers?: boolean
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
   const [comboSettings, setComboSettings] = useState(initialComboSettings)
   const combo = definition.id === 'chart.combo'
   const custom = combo && values['composition'] === 'custom'
   const groups = variantGroups(definition).filter(group =>
-    !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto'))
-    && !(compareRenderers && group.key === 'rangeZoom'))
+    !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
   const preview = galleryVariantPreview(definition, values)
   const guidance = getDraftComponentGuidance(definition.id, values)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
@@ -184,16 +182,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
         })}
       </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
-      {compareRenderers ? <div className="vw-gallery-chart-pair">
-        <section aria-label={lang === 'zh' ? '原生 SVG' : 'Native SVG'}>
-          <h3>{lang === 'zh' ? '原生 SVG' : 'Native SVG'}</h3>
-          <GalleryComponentPreview definition={definition} theme={theme} {...galleryVariantPreview(definition, { ...values, rangeZoom: false, renderer: 'svg' })} />
-        </section>
-        <section aria-label="ECharts">
-          <h3>ECharts</h3>
-          <GalleryComponentPreview definition={definition} theme={theme} {...preview} />
-        </section>
-      </div> : <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />}
+      <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
       <dl className="vw-gallery-component-usage">
         <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
         <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>

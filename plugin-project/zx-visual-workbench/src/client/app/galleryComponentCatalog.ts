@@ -52,14 +52,22 @@ const charts: readonly [string, ...ChartPurpose[]][] = [
   ['chart.map', 'distribution'],
   ['chart.candlestick', 'trend'],
   ['chart.theme-river', 'trend'],
+  ['chart.tree', 'distribution'],
+  ['chart.graph', 'distribution'],
+  ['chart.lines', 'distribution'],
+  ['chart.sankey', 'distribution'],
+  ['chart.gauge', 'compare'],
+  ['chart.effect-scatter', 'distribution'],
+  ['chart.pictorial-bars', 'compare'],
+  ['chart.custom', 'trend', 'compare'],
 ]
 
 const categories = {
   charts: { name: { zh: '图表', en: 'Charts' }, ids: charts.map(([id]) => id) },
   tables: { name: { zh: '表格', en: 'Tables' }, ids: ['ui.table', 'ui.detail-list', 'ui.rank-list', 'ui.pivot-table'] },
-  metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar', 'chart.gauge'] },
+  metrics: { name: { zh: '指标卡', en: 'Metric cards' }, ids: ['ui.metric-card', 'ui.compare-panel', 'ui.progress-bar'] },
   process: { name: { zh: '关系与流程', en: 'Relationships and processes' }, ids: [
-    'chart.tree', 'chart.graph', 'chart.sankey', 'chart.lines', 'process.flow-chart', 'process.event-timeline',
+    'process.flow-chart', 'process.event-timeline',
     'process.org-tree', 'process.gantt', 'process.swimlane', 'process.dependency-graph',
   ] },
   filters: { name: { zh: '筛选器', en: 'Filters' }, ids: ['ui.select', 'ui.multi-select', 'ui.date-range', 'ui.search', 'ui.radio-toggle', 'ui.number-range', 'ui.filter-status'] },
@@ -78,6 +86,8 @@ const baseCategories = (Object.keys(categories) as GalleryComponentCategory[]).m
     return [{
       id: componentId, name: definition.name, definition, purposes: chartPurposes.get(componentId),
       ...(componentId === 'chart.pie' ? { values: { mode: 'pie' } } : {}),
+      ...(componentId === 'chart.line' ? { values: { mode: 'multi', rangeZoom: true } } : {}),
+      ...(componentId === 'chart.heatmap' ? { values: { mode: 'matrix' } } : {}),
     }]
   }),
 }))
@@ -158,20 +168,33 @@ const chartVariants: ChartVariant[] = [
 ]
 
 const baseCharts = baseCategories.find(group => group.id === 'charts')?.components ?? []
-export const echartsLibraryName = { zh: '组件库（EChart）', en: 'Component library (EChart)' }
-const echartsPresets = [
-  { id: 'line', componentId: 'chart.line', aliases: ['ECharts', '趋势', '看趋势', '面积图', '时间序列'],
-    values: { rangeZoom: true, mode: 'multi' } },
-  { id: 'pie', componentId: 'chart.pie', aliases: ['ECharts', '占比', '构成', '甜甜圈', '环形图', '玫瑰图', '南丁格尔'],
-    values: { renderer: 'echarts', mode: 'pie' } },
+export const echartsChartTypes = [
+  ['line', { zh: '折线图', en: 'Line' }, 'chart.line'],
+  ['bar', { zh: '柱状图', en: 'Bar' }, 'chart.bar', 'chart.waterfall', 'chart.histogram'],
+  ['pie', { zh: '饼图', en: 'Pie' }, 'chart.pie'],
+  ['scatter', { zh: '散点图', en: 'Scatter' }, 'chart.scatter', 'chart.effect-scatter'],
+  ['map', { zh: '地理坐标与地图', en: 'Maps' }, 'chart.map'],
+  ['candlestick', { zh: 'K 线图', en: 'Candlestick' }, 'chart.candlestick'],
+  ['radar', { zh: '雷达图', en: 'Radar' }, 'chart.radar'],
+  ['boxplot', { zh: '箱线图', en: 'Boxplot' }, 'chart.boxplot'],
+  ['heatmap', { zh: '热力图', en: 'Heatmap' }, 'chart.heatmap'],
+  ['graph', { zh: '关系图', en: 'Graph' }, 'chart.graph'],
+  ['lines', { zh: '路径图', en: 'Lines' }, 'chart.lines'],
+  ['tree', { zh: '树图', en: 'Tree' }, 'chart.tree'],
+  ['treemap', { zh: '矩形树图', en: 'Treemap' }, 'chart.treemap'],
+  ['sunburst', { zh: '旭日图', en: 'Sunburst' }, 'chart.sunburst'],
+  ['parallel', { zh: '平行坐标', en: 'Parallel' }, 'chart.parallel'],
+  ['sankey', { zh: '桑基图', en: 'Sankey' }, 'chart.sankey'],
+  ['funnel', { zh: '漏斗图', en: 'Funnel' }, 'chart.funnel'],
+  ['gauge', { zh: '仪表盘', en: 'Gauge' }, 'chart.gauge'],
+  ['pictorialBar', { zh: '象形柱图', en: 'Pictorial bar' }, 'chart.pictorial-bars'],
+  ['themeRiver', { zh: '主题河流图', en: 'Theme river' }, 'chart.theme-river'],
+  ['calendar', { zh: '日历图', en: 'Calendar' }, 'chart.heatmap'],
+  ['custom', { zh: '自定义图表', en: 'Custom charts' }, 'chart.custom'],
+  ['combinations', combinationName, 'chart.combo'],
 ] as const
-export type EChartsGalleryCategory = typeof echartsPresets[number]['id']
-export const echartsGalleryCategories = echartsPresets.flatMap(preset => {
-  const entry = baseCharts.find(item => item.id === preset.componentId)
-  return entry ? [{ id: preset.id, name: entry.name, components: [{
-    ...entry, variant: 'echarts', aliases: preset.aliases, values: preset.values,
-  }] }] : []
-}) satisfies GalleryComponentGroup[]
+export type EChartsGalleryCategory = typeof echartsChartTypes[number][0]
+const calendarName = { zh: '日历热力图', en: 'Calendar heatmap' }
 
 const variants = chartVariants.flatMap<GalleryComponentEntry & Pick<ChartVariant, 'featured' | 'standalone'>>(variant => {
   const entry = baseCharts.find(chart => chart.id === variant.id)
@@ -185,10 +208,11 @@ export const galleryComponentCategories = baseCategories.map(group => group.id =
 const directoryByCategory = new Map(galleryComponentCategories.map(group => [group.id, group]))
 
 function groupByShape(groups: GalleryComponentGroup[]): GalleryComponentGroup[] {
-  return groups.flatMap(group => group.id === 'charts' ? [
-    { ...group, components: group.components.filter(entry => entry.id !== 'chart.combo') },
-    { id: 'combinations', name: combinationName, components: group.components.filter(entry => entry.id === 'chart.combo') },
-  ].filter(section => section.components.length > 0) : [group])
+  return groups.flatMap(group => group.id === 'charts' ? echartsChartTypes.flatMap(([id, name, ...ids]) => {
+    const matching = group.components.filter(entry => (ids as readonly string[]).includes(entry.id))
+    const components = id === 'calendar' ? matching.map(entry => ({ ...entry, name: calendarName, variant: 'calendar', values: { ...entry.values, mode: 'calendar' } })) : matching
+    return components.length ? [{ id, name, components }] : []
+  }) : [group])
 }
 
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().trim()
@@ -207,24 +231,17 @@ function searchEntries(entries: readonly GalleryComponentEntry[], query: string)
   ])))
 }
 
-export function filterEChartsGalleryComponents(query: string, category?: EChartsGalleryCategory): GalleryComponentGroup[] {
-  const search = normalize(query)
-  return echartsGalleryCategories.filter(group => category === undefined || group.id === category).flatMap(group => {
-    const components = searchEntries(group.components, search)
-    return components.length > 0 ? [{ ...group, components }] : []
-  })
-}
-
 /** Lists gallery components for one category or searches the entire gallery when category is omitted. */
-export function filterGalleryComponents(category: GalleryComponentCategory | undefined, mode: ChartFindMode, query: string): GalleryComponentGroup[] {
+export function filterGalleryComponents(category: GalleryComponentCategory | undefined, mode: ChartFindMode, query: string,
+  chartType?: EChartsGalleryCategory): GalleryComponentGroup[] {
   const search = normalize(query)
   if (category === undefined) {
     if (!search) return groupByShape(galleryComponentCategories)
     const groups = galleryComponentCategories.map(group => group.id === 'charts'
       ? { ...group, components: [...group.components, ...extraVariants] } : group)
-    const matches = new Set(searchEntries(groups.flatMap(group => group.components), search))
-    return groupByShape(groups.map(group => ({ ...group, components: group.components.filter(entry => matches.has(entry)) }))
-      .filter(group => group.components.length > 0))
+    const shaped = groupByShape(groups)
+    const matches = new Set(searchEntries(shaped.flatMap(group => group.components), search))
+    return shaped.map(group => ({ ...group, components: group.components.filter(entry => matches.has(entry)) })).filter(group => group.components.length > 0)
   }
   const group = directoryByCategory.get(category)
   if (!group) return []
@@ -232,7 +249,18 @@ export function filterGalleryComponents(category: GalleryComponentCategory | und
   const entries = category === 'charts' && (search || usePurposes)
     ? [...group.components, ...extraVariants.filter(variant => search || variant.featured)] : group.components
   const components = search ? searchEntries(entries, search) : entries
-  if (!usePurposes) return groupByShape([{ ...group, components }])
+  if (!usePurposes) {
+    if (chartType === undefined) {
+      const shaped = groupByShape([{ ...group, components: search ? entries : group.components }])
+      if (!search) return shaped
+      const matches = new Set(searchEntries(shaped.flatMap(section => section.components), search))
+      return shaped.map(section => ({ ...section, components: section.components.filter(entry => matches.has(entry)) })).filter(section => section.components.length > 0)
+    }
+    return groupByShape([{ ...group, components: entries }]).filter(section => section.id === chartType).flatMap(section => {
+      const hits = search ? searchEntries(section.components, search) : section.components
+      return hits.length ? [{ ...section, components: hits }] : []
+    })
+  }
   return (Object.keys(purposes) as ChartPurpose[]).map(id => ({
     id,
     name: purposes[id],

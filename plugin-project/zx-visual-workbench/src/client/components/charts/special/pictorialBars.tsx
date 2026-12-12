@@ -40,6 +40,10 @@ const ICONS: Record<IconKind, IconShape> = {
   },
 }
 
+export function pictorialSymbol(icon: unknown): string {
+  return `path://${ICONS[typeof icon === 'string' && Object.hasOwn(ICONS, icon) ? icon as IconKind : 'person'].fill}`
+}
+
 interface PictorialItem {
   category: string
   value: number
