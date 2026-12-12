@@ -8,7 +8,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { desktopNodeEnvironment } from '../src/node-environment.ts'
-import { prepareOfficeInventory } from './prepare-office-inventory.ts'
+import { officeAssetFilter, prepareOfficeInventory } from './prepare-office-inventory.ts'
 import { createRuntimeProjectMetadata } from '../src/project-manager.ts'
 import { readProfileManifest } from '@deepseek-ai/dsh-app-boot'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
@@ -156,9 +156,10 @@ async function main(): Promise<void> {
     const officeEngine = selectOfficeEngine(officeManifest, target)
     mkdirSync(DSH_OUTPUT_ROOT, { recursive: true })
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:materialize-modules', async () => {
+      const includeAsset = officeAssetFilter(BUILD_ROOT)
       cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
         recursive: true, dereference: true,
-        filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
+        filter: source => includeAsset(source) && desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
       })
     })
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({

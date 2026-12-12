@@ -1,27 +1,35 @@
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkOfficeEntry, officeFile, officeNames, type OfficeEntry } from '../src/office-inventory.ts'
 
-/** Assemble only the four packaged assets. Uploaded names never determine output paths. */
-export function prepareOfficeInventory(root: string, manifest?: string): OfficeEntry[] | undefined {
+function managed(root: string) {
   const manager = join(root, 'node_modules', '@michengai', 'dsh-skills-manager', 'package.json')
-  const baseline = existsSync(manager) && JSON.parse(readFileSync(manager, 'utf8')).zhixunOfficeBaseline === 1
+  return existsSync(manager) && JSON.parse(readFileSync(manager, 'utf8')).zhixunOfficeBaseline === 1
+}
+
+/** Do not copy sample instructions to a managed runtime. Tool assets stay in place. */
+export function officeAssetFilter(root: string) {
+  const excluded = new Set(managed(root) ? officeNames.map(name => officeFile(root, name)) : [])
+  return (file: string) => !excluded.has(file)
+}
+
+/** Fully validate an explicit selection before writing into the staging runtime. */
+export function prepareOfficeInventory(root: string, manifest?: string): OfficeEntry[] | undefined {
   const selected = manifest ? JSON.parse(readFileSync(manifest, 'utf8')).skills as (OfficeEntry & { content: string })[] | undefined : undefined
-  if (selected === undefined && !baseline) return undefined
-  if (!baseline) throw new Error('desktop: build the Office baseline skills manager before packaging managed Skills')
-  if (selected !== undefined && (!Array.isArray(selected) || selected.length !== officeNames.length)) throw new Error('desktop: incomplete Office selection')
-  return officeNames.map(name => {
-    const file = officeFile(root, name)
-    if (!selected) {
-      const bytes = readFileSync(file)
-      return checkOfficeEntry({ name, version: '0.1.0', sha256: createHash('sha256').update(bytes).digest('hex') }, bytes)
-    }
-    const item = selected.find(row => row.name === name)
-    if (!item || typeof item.content !== 'string') throw new Error('desktop: missing Office selection ' + name)
+  if (!managed(root)) {
+    if (selected === undefined) return undefined
+    throw new Error('desktop: build the Office baseline skills manager before packaging managed Skills')
+  }
+  const rows = selected === undefined ? [] : selected
+  if (!Array.isArray(rows) || rows.length > officeNames.length || new Set(rows.map(row => row.name)).size !== rows.length) {
+    throw new Error('desktop: invalid Office selection')
+  }
+  const checked = rows.map(item => {
+    if (typeof item.content !== 'string') throw new Error('desktop: missing Office content')
     const bytes = Buffer.from(item.content, 'base64')
     const entry = checkOfficeEntry(item, bytes)
-    writeFileSync(file, bytes)
-    return entry
+    return { entry, bytes }
   })
+  for (const { entry, bytes } of checked) writeFileSync(officeFile(root, entry.name), bytes)
+  return checked.map(item => item.entry).sort((a, b) => a.name.localeCompare(b.name))
 }

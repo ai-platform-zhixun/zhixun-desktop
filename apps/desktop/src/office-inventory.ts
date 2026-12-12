@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const officeNames = ['office', 'office-docx', 'office-pptx', 'office-xlsx'] as const
@@ -23,10 +23,11 @@ export function checkOfficeEntry(entry: OfficeEntry, bytes: Buffer): OfficeEntry
 export function readOfficeInventory(root: string): OfficeEntry[] | undefined {
   const rows = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).zhixunOfficeSkills as OfficeEntry[] | undefined
   if (rows === undefined) return undefined
-  if (!Array.isArray(rows) || rows.length !== officeNames.length) throw new Error('desktop: incomplete Office inventory')
-  return officeNames.map(name => {
-    const entry = rows.find(row => row.name === name)
-    if (!entry) throw new Error('desktop: missing Office Skill ' + name)
-    return checkOfficeEntry(entry, readFileSync(officeFile(root, name)))
-  })
+  if (!Array.isArray(rows) || rows.length > officeNames.length || new Set(rows.map(row => row.name)).size !== rows.length) {
+    throw new Error('desktop: invalid Office inventory')
+  }
+  for (const name of officeNames) {
+    if (!rows.some(item => item.name === name) && existsSync(officeFile(root, name))) throw new Error('desktop: undeclared Office Skill ' + name)
+  }
+  return rows.map(entry => checkOfficeEntry(entry, readFileSync(officeFile(root, entry.name))))
 }

@@ -532,6 +532,7 @@ async function main(): Promise<void> {
   // NSIS passes --updated when it launches the application after installation.
   let raiseAfterUpdate = process.platform === 'win32' && process.argv.includes('--updated')
   let shellInstallerOwnsQuit = false
+  let preparingNormalExit = false
   let requireCleanStop = false
   let updateStoppedHost = false
   let updateStopFailure: DesktopHostUncleanExitError | undefined
@@ -820,7 +821,7 @@ async function main(): Promise<void> {
     }
     return shown
   }
-  const publishUpdate = (state: DesktopUpdateState): DesktopUpdateState => {
+  const publishUpdate = (state: DesktopUpdateState, background = false): DesktopUpdateState => {
     updateJournal?.state(state)
     updateState = state
     mandatoryUI?.sync()
@@ -828,6 +829,13 @@ async function main(): Promise<void> {
       window.webContents.send(DESKTOP_IPC.updatesPresentation, updatePresentation(state))
     }
     if (state.phase === 'error' && state.failedOperation !== 'check' && state.failedOperation !== 'configuration') {
+      if (background && state.failedOperation === 'download') return state
+      if (preparingNormalExit && state.failedOperation === 'install') {
+        // The employee already confirmed quit. A failed handoff must not revive the workspace.
+        shellInstallerOwnsQuit = false
+        queueMicrotask(() => { if (!quitting) finishQuit() })
+        return state
+      }
       if (state.failedOperation === 'install' && fileDragStopped && !quitting) {
         fileDragCleanups.add(installFileDrag())
         fileDragStopped = false
@@ -911,34 +919,42 @@ async function main(): Promise<void> {
   const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : packagedChannel
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
-    async () => {
+    async (onExit) => {
       await commandManager.idle()
       await workspaceRecovery
       await startup?.catch(() => undefined)
       const host = backend.host
       if (host === undefined) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       const active = await host.updateTasks('inspect')
-      const parent = currentDialogWindow()
-      if (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout)) return false
-      const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
-      const confirmation: Electron.MessageBoxOptions = {
-        type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
-        message: active ? locale.messages.updateActiveTasks : ready.message,
-        detail: active ? locale.messages.updateActiveTasksDetail : ready.detail,
-        buttons: active ? [locale.messages.updateStopTasks, locale.messages.updateLater] : [locale.messages.installAndRestart],
-        defaultId: 1, cancelId: 1,
-      }
-      if (isMandatory()) {
-        if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
+      if (onExit) {
+        if (active || isMandatory() || sessionEnding || shuttingDown || quitting) return false
       } else {
-        const result = await updateDialog.show(parent, confirmation)
-        if (result.response !== 0 || isMandatory()) return false
+        const parent = currentDialogWindow()
+        if (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout)) return false
+        const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
+        const confirmation: Electron.MessageBoxOptions = {
+          type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
+          message: active ? locale.messages.updateActiveTasks : ready.message,
+          detail: active ? locale.messages.updateActiveTasksDetail : ready.detail,
+          buttons: active ? [locale.messages.updateStopTasks, locale.messages.updateLater] : [locale.messages.installAndRestart],
+          defaultId: 1, cancelId: 1,
+        }
+        if (isMandatory()) {
+          if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
+        } else {
+          const result = await updateDialog.show(parent, confirmation)
+          if (result.response !== 0 || isMandatory()) return false
+        }
+        // The update lock rejects new HTTP requests, including analytics intake.
+        await track('desktop_upgrade_install_restart_click', {})
       }
-      // The update lock rejects new HTTP requests, including analytics intake.
-      await track('desktop_upgrade_install_restart_click', {})
       if (backend.host !== host) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       try {
         const stillActive = await host.updateTasks('lock')
+        if (onExit && (isMandatory() || sessionEnding || shuttingDown || quitting)) {
+          await host.updateTasks('unlock')
+          return false
+        }
         if (stillActive && !active) throw new DesktopUpdatePreparationError('tasks-changed', locale.messages.updateTasksChanged)
         mandatoryUI?.preparingRestart(stillActive)
         // The embedded Platform document holds credentials issued by the Host that is about to stop.
@@ -966,7 +982,8 @@ async function main(): Promise<void> {
     },
     undefined, undefined, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
-    updateChannel,
+    updateChannel, undefined,
+    () => process.platform === 'win32' && lockEnterpriseChannel && !isMandatory() && !sessionEnding && !shuttingDown && !quitting,
   )
 
   if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
@@ -1824,9 +1841,16 @@ async function main(): Promise<void> {
     if (quitting) return
     event.preventDefault()
     if (skipQuitConfirmation || sessionEnding) { finishQuit(); return }
-    void quitConfirmation.confirm().then((approved) => {
+    if (preparingNormalExit) return
+    void quitConfirmation.confirm().then(async (approved) => {
       if (quitting || shellInstallerOwnsQuit) return
-      if (approved) { finishQuit(); return }
+      if (preparingNormalExit) return
+      if (approved) {
+        preparingNormalExit = true
+        if (lockEnterpriseChannel && await updates.installOnQuit()) return
+        if (!quitting && !shellInstallerOwnsQuit) finishQuit()
+        return
+      }
       // A quit that started from closing the welcome window destroyed it; a cancelled quit needs it back.
       if (!enteredWorkspace && !recovery.active) void showWelcome().catch((error: unknown) => { reportFatal(error, 'main') })
     }).catch((error: unknown) => { console.error(error); if (!quitting && !shellInstallerOwnsQuit) finishQuit() })
