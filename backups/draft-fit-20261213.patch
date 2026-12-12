@@ -1,0 +1,343 @@
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.94",
++  "version": "1.8.95",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+@@ -737,6 +737,7 @@
+             onClick={() => setSidebarOpen(open => !open)}>
+             <span aria-hidden="true" />{sidebarOpen ? copy.collapseSidebar : copy.expandSidebar}
+           </button>
++          {reviewing && <h1 className="vw-gallery-draft-title">{lang === 'zh' ? '数图草稿' : 'Visual draft'}</h1>}
+           {!sidebarOpen && !inChat && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
+           {!inChat && <div className="vw-gallery-heading">
+             <h1 id={works}>{heading}</h1>
+@@ -851,7 +852,7 @@
+         </div>}
+         {visibleChat && <aside className="vw-gallery-chat" aria-label={copy.chat} data-open={chatOpen} aria-hidden={!chatOpen}>
+           <header>
+-            <h2 title={chatName(visibleChat)}>{reviewing ? (lang === 'zh' ? '数图会话' : 'Conversation') : creationChat && visibleChat.blank ? copy.create : chatName(visibleChat)}</h2>
++            {!reviewing && <h2 title={chatName(visibleChat)}>{creationChat && visibleChat.blank ? copy.create : chatName(visibleChat)}</h2>}
+             <button type="button" className="vw-gallery-button" aria-label={copy.closeChat} title={copy.closeChat}
+               onClick={() => {
+                 if (entry) navigateTo({ kind: 'all' })
+diff --git a/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx b/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/GalleryDraftReview.tsx
+@@ -176,7 +176,11 @@
+         <span id={labelId}>{t('draft.heading')}</span>
+         <div className="vw-gallery-draft-tools">
+           {presentation?.illustrative ? <span>{t('draft.sample')}</span> : pending && !context?.design && <span>{t('draft.awaitingData')}</span>}
+-          <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>×</button>
++          <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>
++            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
++              <rect x="1.5" y="2" width="13" height="12" rx="2" /><path d="M10.5 2v12M5 5.5 7.5 8 5 10.5" />
++            </svg>
++          </button>
+         </div>
+       </div>
+       <h3>{title}</h3>
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx b/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/GalleryWorkPreview.tsx
+@@ -186,7 +186,7 @@
+   const viewportHeader = useRef<HTMLDivElement>(null)
+   const [available, setAvailable] = useState(0)
+   const [availableHeight, setAvailableHeight] = useState(0)
+-  const [view, setView] = useState<'width' | 'page' | number>('width')
++  const [view, setView] = useState<'width' | 'page' | number>('page')
+   const [stageHeight, setStageHeight] = useState(0)
+   const [repair, setRepair] = useState<0 | 1 | 2>(0)
+   const [paneWidth, setPaneWidth] = useState(0)
+@@ -208,7 +208,11 @@
+       setAvailableHeight(Math.max(1, pane.clientHeight - start - padding - (viewportHeader.current?.offsetHeight ?? 0)))
+     })
+     resize.observe(element)
+-    if (pane) resize.observe(pane)
++    if (pane) {
++      resize.observe(pane)
++      // Outline and brief expansion move the preview without resizing the pane.
++      for (const child of pane.children) if (child !== element) resize.observe(child)
++    }
+     if (viewportHeader.current) resize.observe(viewportHeader.current)
+     return () => resize.disconnect()
+   }, [])
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts b/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/draftDesign.css.ts
+@@ -20,17 +20,28 @@
+ .vw-flow-mark[data-state="4"]{color:var(--wg-ink)}
+ .vw-flow-tools{color:var(--wg-muted);font-size:12px}
+ .vw-flow-tools>span{margin-right:auto}
+-.vw-flow[data-design-flow]{height:100%;min-height:380px;grid-template-rows:auto auto minmax(180px,1fr) auto;gap:6px;grid-template-columns:minmax(0,1fr)}
+-.vw-flow-window{width:100%;min-width:0;min-height:0;overflow:auto;display:grid;align-items:safe center}
++.vw-flow[data-design-flow]{height:0;min-height:min(100%,260px);grid-template-rows:auto auto minmax(96px,1fr) auto;gap:6px;grid-template-columns:minmax(0,1fr)}
++.vw-flow-window{width:100%;min-width:0;min-height:0;overflow:auto;display:flex;overscroll-behavior:contain}
++.vw-flow-window>.vw-flow-paper{flex:none}
+ .vw-gallery-draft-review:has([data-design-flow]) .vw-gallery-draft-guide>p:first-child{display:none}
+ .vw-flow-steps button{white-space:nowrap}
+ .vw-flow-areas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+ .vw-flow-areas button{white-space:nowrap}
+ .vw-flow-paper{background:var(--wg-panel);position:relative;margin:auto;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+-.vw-flow-box{background:var(--wg-panel);border-radius:9px;position:absolute;overflow:hidden}
++.vw-flow-box{container:flow-box / size;background:var(--wg-panel);border-radius:9px;position:absolute;overflow:hidden}
+ .vw-flow-box>button{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:6px;flex-direction:column;overflow:hidden}
+ .vw-flow-box[data-empty=true]>button{border:1px dashed var(--wg-border);background:color-mix(in srgb,var(--wg-fill) 50%,transparent)}
+ .vw-flow-box button span{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
++.vw-flow-box button>span{max-width:100%;min-height:0}
++.vw-flow-box strong,.vw-flow-box small{max-width:100%;font-weight:inherit;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
++@container flow-box (max-height: 76px) or (max-width: 120px) {
++  .vw-flow-box>button{padding:2px}
++  .vw-flow-box button>span{font-size:12px;gap:2px}
++  .vw-flow-box button small{display:none}
++}
++@container flow-box (max-width: 92px) {
++  .vw-flow-box button .vw-flow-mark{display:none}
++}
+ .vw-flow-box small,.vw-flow-actions span{font-size:12px;color:var(--wg-muted)}
+ .vw-flow-box[data-selected=true]>button,.vw-flow-box>button:hover{border:1.5px solid var(--wg-accent);color:var(--wg-accent);background:color-mix(in srgb,var(--wg-accent) 4%,transparent)}
+ .vw-flow-render>div{padding:0!important}
+@@ -71,7 +82,7 @@
+   .vw-plan-controls { border: 0; padding: 16px; }
+   .vw-plan .vw-plan-paper { min-height: 352px; padding: 12px; }
+ }
+-.vw-gallery-shell[data-reviewing=true] .vw-gallery-top > :not(.vw-gallery-sidebar-toggle, .vw-gallery-toolbar),
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-top > :not(.vw-gallery-sidebar-toggle, .vw-gallery-toolbar, .vw-gallery-draft-title),
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-toolbar > :not(.vw-gallery-create),
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-start,
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-start-chat-label,
+@@ -116,10 +127,30 @@
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-library-filters { display: none; }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat { grid-area: 2 / 1; }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header {
+-  position: absolute; inset: -44px 12px auto 128px; min-height: 44px; padding: 0; border: 0; pointer-events: none;
++  position: absolute; inset: 0 12px auto auto; min-height: 44px; padding: 0; border: 0; pointer-events: none;
+ }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header button { pointer-events: auto; }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-toolbar { margin-inline: auto 40px; }
++.vw-gallery-shell[data-reviewing=true] .vw-gallery-top { flex-wrap: nowrap; }
++.vw-gallery-draft-title { margin: 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--wg-border); color: var(--wg-ink); font-size: 16px; line-height: 20px; font-weight: 600; white-space: nowrap; }
++.vw-gallery-draft-preview { grid-template-columns: minmax(0, 1fr); }
++.vw-gallery-draft-preview .vw-gallery-draft-tools { flex-wrap: nowrap; }
++.vw-gallery-draft-preview .vw-gallery-draft-meta { flex: none; }
++.vw-gallery-draft-scroll:has(> [data-design-flow]) { display: flex; flex-direction: column; }
++.vw-gallery-draft-scroll > [data-design-flow] { flex: 1 0 auto; }
++.vw-flow-tools button[aria-pressed=true] { color:var(--wg-accent); background:var(--wg-panel); }
++.vw-flow-tools output { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
++@container review (max-width: 560px) {
++  .vw-flow-steps button, .vw-flow-steps > span { padding: 3px 4px; font-size: 12px; gap: 3px; }
++  .vw-flow-tools { gap: 2px; }
++  .vw-flow-tools button { padding: 4px; }
++  .vw-flow-areas button { padding-block: 4px; }
++  .vw-flow-tools > span { flex-basis: 100%; }
++}
++@container review (max-width: 350px) {
++  .vw-gallery-draft-preview .vw-gallery-draft-tools span { display: none; }
++  .vw-flow-actions span { flex-basis: 100%; }
++}
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-meta { flex-wrap: nowrap; }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-preview > header:has(h3) { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; }
+ .vw-gallery-shell[data-reviewing=true] .vw-gallery-draft-meta > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@@ -129,7 +160,9 @@
+ .vw-plan-paper .vw-gallery-draft-toolbar button { background: transparent; border-color: transparent; }
+ .vw-plan-paper .vw-gallery-draft-toolbar button[aria-pressed=true] { background: var(--wg-panel); border-color: var(--wg-border); }
+ @container gallery-main (max-width: 420px) {
+-  .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header h2 { display: none; }
++  .vw-gallery-draft-title { font-size: 14px; padding-inline-start: 6px; }
++  .vw-gallery-shell[data-reviewing=true] .vw-gallery-top { gap: 5px; padding-inline: 6px; }
++  .vw-gallery-shell[data-reviewing=true] .vw-gallery-toolbar { margin-inline-end: 34px; }
+   .vw-gallery-shell[data-reviewing=true] .vw-gallery-chat > header { justify-content: end; }
+ }
+ `
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/DesignFlowPreview.tsx b/plugin-project/zx-visual-workbench/src/client/app/DesignFlowPreview.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/DesignFlowPreview.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/DesignFlowPreview.tsx
+@@ -43,7 +43,7 @@
+     if (!design.checked) expand(true)
+   }, [design])
+   const [error, fail] = useState(false)
+-  const [zoom, setZoom] = useState(1)
++  const [view, setView] = useState<'page' | 'width' | number>('page')
+   const [size, resize] = useState({ width: 0, height: 0 })
+   const [expanded, expand] = useState(!design.checked)
+   const viewport = useRef<HTMLDivElement>(null)
+@@ -56,9 +56,14 @@
+     return () => observer.disconnect()
+   }, [])
+   const page = presentation.doc.pages[pageIndex]!
+-  const fit = Math.min(size.width / design.width, design.scroll ? Infinity : size.height / design.height)
+-  const scale = fit * zoom
+   const { rects, height } = designRects(design)
++  const widthScale = size.width / design.width
++  const fit = Math.min(widthScale, size.height / height, 1)
++  const scale = typeof view === 'number' ? view : view === 'width' ? widthScale : fit
++  function setFit(next: 'page' | 'width' | 1) {
++    setView(next)
++    viewport.current?.scrollTo(0, 0)
++  }
+   const picked = design.areas.find(a => a.id === focus)
+   const done = design.areas.filter(a => a.blockIds.length).length
+   const states: number[] = design.areas.map(a => designIssue(a, page.blocks) ? 4 : a.question ? 2 : a.blockIds.length ? 3 : a.suggestion ? 1 : 0)
+@@ -94,12 +99,13 @@
+         <button key={a.id} type="button" aria-pressed={a === picked} onClick={() => locate(a.id)}>{marker(states[i]!)}{a.title}{a.deferred && ' · ' + t.later}</button>)}</div>}
+     </nav>
+     <div className="vw-flow-tools">
+-      <span>{design.width} × {design.height} · {design.scroll ? t.scroll : t.fixed}</span>
+-      <button type="button" aria-label={t.shrink} disabled={zoom <= .5} onClick={() => setZoom(Math.max(.5, zoom / 1.25))}>−</button>
+-      <button type="button" onClick={() => setZoom(1)} title={lang === 'zh' ? '适应整页' : 'Fit page'}>{Math.round(scale * 100)}%</button>
+-      <button type="button" aria-label={t.enlarge} disabled={zoom >= 4} onClick={() => setZoom(Math.min(4, zoom * 1.25))}>+</button>
+-      <button type="button" onClick={() => setZoom(size.width / design.width / fit)} disabled={!fit}>{t.fit}</button>
+-      <button type="button" onClick={() => setZoom(1 / fit)} disabled={!fit}>1:1</button>
++      <span>{design.width} × {height} · {design.scroll ? t.scroll : t.fixed}</span>
++      <button type="button" aria-label={t.shrink} disabled={scale <= fit / 2} onClick={() => setView(Math.max(fit / 2, scale / 1.25))}>−</button>
++      <output>{Math.round(scale * 100)}%</output>
++      <button type="button" aria-label={t.enlarge} disabled={!scale || scale >= 3} onClick={() => setView(Math.min(3, scale * 1.25))}>+</button>
++      <button type="button" aria-pressed={view === 'width'} onClick={() => setFit('width')}>{t.fit}</button>
++      <button type="button" aria-pressed={view === 'page'} onClick={() => setFit('page')}>{lang === 'zh' ? '适应整页' : 'Fit page'}</button>
++      <button type="button" aria-pressed={view === 1} onClick={() => setFit(1)}>1:1</button>
+       <button type="button" disabled={!run} onClick={() => submit('调整整体布局，保留未提及的区域和组件：', false)}>{t.adjust}</button>
+     </div>
+     <div ref={viewport} className="vw-flow-window">
+@@ -113,8 +119,8 @@
+             {blocks.length > 0 && <div className="vw-flow-render" style={{ width: box.width, transform: 'scale(' + scale + ')' }}>
+               <WorkbenchPage doc={presentation.doc} page={{ ...page, blocks }} lang={lang} />
+             </div>}
+-            <button type="button" aria-label={a.title} aria-pressed={a === picked} onClick={() => locate(a.id)}>
+-              {!blocks.length && <><span>{marker(states[i]!)}{a.title}</span><small>{a.deferred ? t.later : a.question || a.intent || a.suggestion}</small></>}
++            <button type="button" aria-label={a.title} title={[a.title, a.question || a.intent || a.suggestion].filter(Boolean).join(' · ')} aria-pressed={a === picked} onClick={() => locate(a.id)}>
++              {!blocks.length && <><span>{marker(states[i]!)}<strong>{a.title}</strong></span><small>{a.deferred ? t.later : a.question || a.intent || a.suggestion}</small></>}
+             </button>
+           </div>
+         })}
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -660,7 +660,51 @@
+     await deliver(recorded, 1, true)
+     await creation.getByRole('button', { name: '查看草稿', exact: true }).waitFor()
+     assert.equal(await preview.count(), 0, 'Historical results wait for the user to open their preview')
+-    await deliver(latestDraft, 2)
++    const draftTitle = page.getByRole('heading', { name: '数图草稿', exact: true })
++    async function checkPageFits(selector) {
++      await draftTitle.waitFor()
++      await page.waitForFunction(selector => {
++        const title = document.querySelector('.vw-gallery-draft-title')
++        const frame = document.querySelector('.vw-gallery-draft-scroll')
++        const paper = frame?.querySelector(selector)
++        if (!title || !frame || !paper) return false
++        const t = title.getBoundingClientRect()
++        const p = paper.getBoundingClientRect()
++        const f = frame.getBoundingClientRect()
++        return t.top >= 0 && t.bottom <= f.top && t.width > 40 && p.width > 0 && p.height > 0
++          && p.top >= f.top - 1 && p.left >= f.left - 1 && p.bottom <= f.bottom + 1 && p.right <= f.right + 1
++      }, selector, { timeout: 5000 })
++    }
++    const long = { ...recorded, title: '项目安排与执行情况', revisionId: 'long-design',
++      doc: { ...recorded.doc, pages: [{ ...recorded.doc.pages[0], blocks: [], draftContext: {
++        design: { version: 1, width: 1080, height: 1920, scroll: true, goal: '项目安排', focus: '', checked: false, samples: [],
++          areas: Array.from({ length: 4 }, (_, i) => ({ id: 'part-' + i, title: '工作区 ' + (i + 1), intent: '查看工作安排',
++            suggestion: '', question: '', options: [], answer: '', deferred: false, columns: 12, weight: 14, blockIds: [] })) },
++      } }] } }
++    recordedRevisions.set(long.revisionId, long)
++    await deliver(long, 2)
++    const flow = preview.locator('[data-design-flow]')
++    await flow.waitFor()
++    for (const [width, height, colorScheme] of [[1366, 720, 'light'], [1024, 620, 'dark'], [720, 560, 'light']]) {
++      await page.setViewportSize({ width, height })
++      await page.emulateMedia({ colorScheme })
++      await page.waitForTimeout(320)
++      if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'tall-' + width + '.png') })
++      await checkPageFits('.vw-flow-paper')
++      assert.ok(await flow.evaluate(node => {
++        const box = node.querySelector('.vw-flow-window')
++        return [...node.querySelectorAll('.vw-flow-box > button')].every(button =>
++          button.scrollHeight <= button.clientHeight + 1 && button.scrollWidth <= button.clientWidth + 1)
++          && box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1
++          && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
++      }))
++    }
++    await flow.getByRole('button', { name: '适应宽度' }).click()
++    await flow.locator('.vw-flow-window').evaluate(el => { el.scrollTop = el.scrollHeight })
++    await flow.getByRole('button', { name: '适应整页' }).click()
++    await checkPageFits('.vw-flow-paper')
++    await page.setViewportSize({ width: 1200, height: 860 })
++    await deliver(latestDraft, 3)
+     await preview.getByText('预览暂时不可用', { exact: true }).waitFor()
+     assert.equal(await preview.getByRole('button', { name: '进入画布编辑', exact: true }).isEnabled(), false)
+     await preview.getByRole('button', { name: '重试', exact: true }).click()
+@@ -671,6 +715,8 @@
+     await preview.locator('[data-chart-engine] svg path[fill]:not([fill="none"])').first().waitFor({ state: 'attached' })
+     const view = preview.getByRole('toolbar', { name: '草稿视图' })
+     const zoom = view.getByLabel('草稿缩放比例')
++    await view.getByRole('button', { name: '适应整页', pressed: true }).waitFor()
++    await checkPageFits('.vw-gallery-preview-viewport')
+     const initialZoom = Number.parseInt(await zoom.textContent(), 10)
+     await view.getByRole('button', { name: '放大草稿' }).click()
+     assert.ok(Number.parseInt(await zoom.textContent(), 10) > initialZoom)
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -1100,6 +1100,19 @@
+         await page.waitForTimeout(450)
+         if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') await page.screenshot({ path: join(dirname(installer), 'stage-' + name + '.png'), scale: 'css' })
+       }
++      const checkFit = async name => {
++        await page.getByRole('heading', { name: '数图草稿', exact: true }).waitFor({ timeout: 6000 })
++        await page.waitForFunction(() => {
++          const title = document.querySelector('.vw-gallery-draft-title')?.getBoundingClientRect()
++          const pane = document.querySelector('.vw-gallery-draft-scroll')?.getBoundingClientRect()
++          const paper = document.querySelector('.vw-gallery-draft-scroll :is(.vw-gallery-preview-viewport,.vw-flow-paper)')?.getBoundingClientRect()
++          const actions = document.querySelector('.vw-flow-actions')?.getBoundingClientRect()
++          return title && title.top >= 0 && title.bottom > title.top && pane && paper && paper.height > 0 && paper.width > 0
++            && paper.left >= pane.left - 1 && paper.top >= pane.top - 1 && paper.right <= pane.right + 1
++            && paper.bottom <= pane.bottom + 1 && (!actions || actions.bottom <= pane.bottom + 1) && pane.right <= innerWidth + 1
++        }, undefined, { timeout: 6000 })
++        await captureFlow(name)
++      }
+       const flow = () => page.locator('[data-design-flow]')
+       const press = name => flow().getByRole('button', { name, exact: true }).click({ timeout: 8000 })
+       let revision
+@@ -1126,7 +1139,10 @@
+           const direct = await receive(session, () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
+           assert.equal(direct.doc.name, '实验室耗电量分析')
+           assert.equal(direct.doc.pages[0].blocks.length, 3)
+-          await captureFlow('00-direct')
++          await checkFit('00-direct')
++          await page.setViewportSize({ width: 1366, height: 720 })
++          await checkFit('00-direct-short')
++          await page.setViewportSize({ width: 1480, height: 944 })
+           session = await openNew()
+           const samples = [{ 岩芯: 'X-01', 孔隙率: 16.2 }, { 岩芯: 'X-02', 孔隙率: 10.3 }, { 岩芯: 'X-03', 孔隙率: 21.8 }]
+           saveDesign({ action: 'plan', width: 1440, height: 900, areas: [
+@@ -1205,7 +1221,13 @@
+         saveDesign({ action: 'render', remaining: true }, { charts: [table] })
+         const full = await saved(() => press('按推荐补齐'))
+         assert.deepEqual(full.blocks[0], partial.blocks[0])
+-        await captureFlow('09-complete')
++        await checkFit('09-complete')
++        await page.setViewportSize({ width: 1280, height: 660 })
++        await checkFit('09-short')
++        await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
++        await checkFit('09-sidebar')
++        await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
++        await page.setViewportSize({ width: 1480, height: 944 })
+         await flow().locator('[data-flow-area="staff"] button').click()
+         askDesign('更适合看人数还是占比？', ['横向条形图','环形图看占比'])
+         await press('更换组件')
+@@ -1220,7 +1242,7 @@
+         await saved(() => answerQuestion(page, '深色'))
+         await captureFlow('11-edit-dark')
+         await page.setViewportSize({ width: 900, height: 850 })
+-        await captureFlow('12-narrow')
++        await checkFit('12-narrow')
+         await page.setViewportSize({ width: 1480, height: 944 })
+         await page.emulateMedia({ colorScheme: 'light' })
+         await flow().locator('.vw-flow-steps button').nth(5).click()
