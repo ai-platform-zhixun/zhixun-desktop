@@ -118,7 +118,13 @@ export function sceneDraftExample(block: Block, component: { id: string; name: L
   const series = [measure, comparison]
   const values = scene.id === 'attrition' && /离职率|(?:attrition|turnover) rate/iu.test(title) ? [4.8, 7.2, 5.4, 3.6]
     : scene.id === 'attendance' && rateTitle.test(title) ? [96, 92, 97, 94] : scene.values
-  const groupRows = groups.map((category, slot) => ({ category, value: values[slot], label: category }))
+  const groupRows = groups.flatMap((category, slot) => {
+    const value = values[slot]
+    return value === undefined ? [] : [{ category, value, label: category }]
+  })
+  // Reuse the same illustrative comparison in bars and detail rows. A fixed
+  // multiplier would make every 100% stack look identical.
+  const comparisonAt = (value: number, slot: number) => Math.round(value * ([1.15, 0.75, 1.3, 0.85][slot % 4] ?? 1))
   const periods = scene.id === 'attendance' ? labels('周一|周二|周三|周四|周五', 'Mon|Tue|Wed|Thu|Fri')[lang]
     : lang === 'zh' ? ['1月', '2月', '3月', '4月', '5月', '6月'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
   if (scene.id === 'business' && ['chart.line', 'ui.table', 'ui.filterable-table'].includes(component.id)
@@ -149,8 +155,8 @@ export function sceneDraftExample(block: Block, component: { id: string; name: L
         return { rows: actions.map((action, slot) => ({ [item]: action, [state]: states[slot], [due]: baseDate(slot * 4) })),
           mapping: { label: item, category: state, detail: due } }
       }
-      return { rows: groupRows.map(({ category, value }) => ({
-        [dimension]: category, [measure]: value, [comparison]: Math.round(value * 1.15),
+      return { rows: groupRows.map(({ category, value }, slot) => ({
+        [dimension]: category, [measure]: value, [comparison]: comparisonAt(value, slot),
       })), mapping: { label: dimension, category: dimension, value: measure, detail: comparison } }
     }
     case 'chart.funnel': {
@@ -177,7 +183,7 @@ export function sceneDraftExample(block: Block, component: { id: string; name: L
         mapping: { category: 'category', value: 'value' },
       }
       return block.props.mode === 'stacked' || block.props.mode === 'percent-stacked' || block.props.mode === 'grouped'
-        ? { rows: series.flatMap((name, rank) => groupRows.map(row => ({ ...row, value: Math.round(row.value * (1 - rank * 0.25)), series: name }))),
+        ? { rows: series.flatMap((name, rank) => groupRows.map((row, slot) => ({ ...row, value: rank ? comparisonAt(row.value, slot) : row.value, series: name }))),
           mapping: { category: 'category', value: 'value', series: 'series' } }
         : { rows: groupRows, mapping: categoricalMapping }
     case 'chart.pie':

@@ -1,5 +1,6 @@
 import type { EChartsType, EChartsOption } from 'echarts'
 import { chartTheme } from '../components/charts/echarts/optionTypes'
+import { LEGEND_FONT_SIZE } from '../components/charts/legendStyle'
 import { FONT_STACK, THEME } from '../registry/toolkit'
 
 type ControlValue = string | number | boolean
@@ -60,7 +61,7 @@ function registerSampleTheme(echarts: typeof import('echarts')) {
     color: Array.from({ length: 10 }, (_, index) => theme.color(index)),
     textStyle: { fontFamily: FONT_STACK, fontSize: 12, ...ink },
     title: { textStyle: { ...ink, fontSize: 15 }, subtextStyle: muted },
-    legend: { textStyle: ink, inactiveColor: theme.muted },
+    legend: { textStyle: { ...ink, fontSize: thumbnail ? 12 : LEGEND_FONT_SIZE }, inactiveColor: theme.muted },
     categoryAxis: axes, valueAxis: axes, logAxis: axes, timeAxis: axes,
     tooltip: {
       backgroundColor: theme.tip, borderColor: theme.grid, textStyle: { ...ink, fontSize: 12 },

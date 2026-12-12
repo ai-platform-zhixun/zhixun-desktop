@@ -29,7 +29,7 @@ function readableFlow(block: Block, width: number, height: number): Block {
 export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 | 2, requiredHeights: ReadonlyMap<number, number>): Page {
   const rects = sceneRects(page)
   if (columns === 0) return { ...page, positioning: 'freeform', blocks: page.blocks.map((block, index) => {
-    const { width, height } = rects[index]
+    const { width, height } = rects[index]!
     return { ...readableFlow(block, width, height), ...rects[index] }
   }) }
   const available = width - 2 * GAP
@@ -41,15 +41,19 @@ export function positionDraftPreview(page: Page, width: number, columns: 0 | 1 |
   const blocks = page.blocks.map((block, index) => {
     const kind = registry.get(block.componentId)?.kind
     const limits = componentSizeLimits(block.componentId, block.props)
+    const adjacent = page.blocks[index + 1]
+    const pair = index === primaryChart && block.w <= 6 && adjacent && adjacent.w <= 6
+      && rects[index + 1]?.y === rects[index]?.y && half >= 300
+      && half >= componentSizeLimits(adjacent.componentId, adjacent.props).minWidth
     const narrow = columns === 2 && half >= limits.minWidth &&
-      (limits.maxHeight < 250 || index !== primaryChart && block.w <= 6 && kind === 'chart')
+      (limits.maxHeight < 250 || (index !== primaryChart || pair) && block.w <= 6 && kind === 'chart')
     if (!narrow && nextX > 0) {
       y += rowHeight + GAP
       rowHeight = 0
       nextX = 0
     }
     const cardHeight = Math.min(limits.maxHeight, Math.max(limits.minHeight + (columns === 1 ? 45 : 0),
-      Math.min(rects[index].height, 560), requiredHeights.get(index) ?? 0))
+      Math.min(rects[index]!.height, 560), requiredHeights.get(index) ?? 0))
     const cardWidth = Math.min(narrow ? half : available, limits.maxWidth)
     const placed = { ...readableFlow(block, cardWidth, cardHeight), x: nextX, y, width: cardWidth, height: cardHeight }
     rowHeight = Math.max(rowHeight, cardHeight)
@@ -96,10 +100,11 @@ function insufficientContrast(foreground: string, background: string): boolean {
  * @param blockCount Number of cards expected in the rendered scene.
  * @returns Whether geometry, content, or contrast require repair, with measured card height requirements.
  */
-export function inspectDraftRender(stage: HTMLElement, blockCount: number): { defect: boolean; requiredHeights: ReadonlyMap<number, number> } {
+export function inspectDraftRender(stage: HTMLElement, blockCount: number): { defect: boolean; minTableWidth: number; requiredHeights: ReadonlyMap<number, number> } {
+  let minTableWidth = 0
   const requiredHeights = new Map<number, number>()
   const canvas = stage.querySelector('.zx-static-canvas')
-  if (!canvas) return { defect: blockCount > 0, requiredHeights }
+  if (!canvas) return { defect: blockCount > 0, minTableWidth, requiredHeights }
   const canvasRect = canvas.getBoundingClientRect()
   const panels = [...canvas.querySelectorAll<HTMLElement>('.zx-infinite-card > .zx-panel')]
   const cardRects = panels.map(panel => panel.getBoundingClientRect())
@@ -127,7 +132,13 @@ export function inspectDraftRender(stage: HTMLElement, blockCount: number): { de
       requiredHeights.set(index, panel.offsetHeight + overflowHeight + GAP)
       defect = true
     }
-    if (scrollers.some(node => node.scrollWidth > node.clientWidth + 2)) defect = true
+    for (const node of scrollers) {
+      const overflow = node.scrollWidth - node.clientWidth
+      if (overflow <= 2) continue
+      defect = true
+      // An inert table cannot be scrolled. Measure its columns before scaling the full preview.
+      if (node.querySelector('table')) minTableWidth = Math.max(minTableWidth, 2 * GAP + panel.offsetWidth + overflow)
+    }
     const note = content.querySelector(':scope > section, :scope > aside')
     if (note && insufficientContrast(getComputedStyle(note).color, background)) defect = true
     const legend = [...body.querySelectorAll<SVGTextElement>(':is(.zx-legend-item, [data-legend], [data-legend-item], [data-legend-key]) text')]
@@ -137,5 +148,5 @@ export function inspectDraftRender(stage: HTMLElement, blockCount: number): { de
         || legend.slice(offset + 1).some(other => overlaps(rect, other.getBoundingClientRect()))
     })) defect = true
   })
-  return { defect, requiredHeights }
+  return { defect, minTableWidth, requiredHeights }
 }

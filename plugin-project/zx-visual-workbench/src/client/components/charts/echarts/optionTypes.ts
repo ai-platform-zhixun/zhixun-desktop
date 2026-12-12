@@ -1,6 +1,7 @@
 import type { EChartsOption } from 'echarts'
 import type { ComponentRenderProps } from '../../../registry/types'
-import { THEME, colorAt, formatNumber, resolveCanvasColor } from '../../../registry/toolkit'
+import { FONT_STACK, THEME, colorAt, formatNumber, resolveCanvasColor, truncateToWidth } from '../../../registry/toolkit'
+import { SERIES_LEGEND_FONT_SIZE, SERIES_LEGEND_PLOT_TOP } from '../legendStyle'
 
 export function chartTheme(css: CSSStyleDeclaration, style: Record<string, unknown>) {
   const resolve = (color: string) => resolveCanvasColor(color, css)
@@ -45,9 +46,18 @@ export function valueAxis(theme: ChartTheme, showGrid = true, unit = '') {
 }
 
 export function plotGrid(showLegend: boolean, horizontal = false) {
-  return { top: showLegend ? 34 : 12, bottom: 26, left: horizontal ? 84 : 49, right: 20 };
+  return { top: showLegend ? SERIES_LEGEND_PLOT_TOP : 12, bottom: 26, left: horizontal ? 84 : 49, right: 20 }
 }
 
-export function chartLegend(show: boolean, theme: ChartTheme) {
-  return { show, type: 'scroll' as const, top: 2, textStyle: { color: theme.muted, fontSize: 10 }, itemWidth: 12, itemHeight: 7 };
+export function chartLegend(show: boolean, theme: Pick<ChartTheme, 'ink' | 'muted'>, width: number) {
+  const labelWidth = Math.min(260, Math.max(18, width - 112))
+  return {
+    show, type: 'scroll' as const, top: 4, left: 'center' as const, width: Math.max(1, width - 24), padding: [4, 0],
+    itemGap: 17, itemWidth: 18, itemHeight: 11,
+    textStyle: { color: theme.ink, fontFamily: FONT_STACK, fontSize: SERIES_LEGEND_FONT_SIZE, fontWeight: 500 },
+    formatter: (name: string) => truncateToWidth(name, labelWidth, SERIES_LEGEND_FONT_SIZE),
+    pageTextStyle: { color: theme.ink, fontFamily: FONT_STACK, fontSize: 13 },
+    pageIconSize: 12, pageIconColor: theme.ink, pageIconInactiveColor: theme.muted,
+    tooltip: { show: true, confine: true },
+  }
 }

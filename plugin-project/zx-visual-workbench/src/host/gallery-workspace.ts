@@ -277,7 +277,7 @@ export class GalleryWorkspaceStore {
     const question = turn.choice?.question ?? turn.modelQuestion
     if (!question && !turn.intent.force && !turn.confirmedFocus) return undefined
     const { subject, focus, supporting } = turn.intent.goal
-    return { subject, focus: turn.confirmedFocus ?? focus, supporting, question }
+    return { ...(turn.intent.outlineOnly ? { progressive: true } : {}), subject, focus: turn.confirmedFocus ?? focus, supporting, question }
   }
 
   setModelDraftQuestion(sessionId: string, id: number, question?: string): void {
@@ -319,10 +319,13 @@ export class GalleryWorkspaceStore {
     this.completedDrafts.delete(sessionId)
   }
 
-  runDraft(sessionId: string, input: Record<string, unknown>, signal: AbortSignal, operation: DraftOperation) {
+  runDraft(sessionId: string, input: Record<string, unknown>, signal: AbortSignal, operation: DraftOperation, retry = false) {
     signal.throwIfAborted()
     const turn = this.draftTurns.get(sessionId)
     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
+    if (turn.intent.outlineOnly && (!isRecord(input.design) || !['frame','plan'].includes(String(input.design.action)) || input.charts !== undefined)) {
+      throw new StoreError('draft-choice-required', '用户希望逐步设计，请先保存画幅或大纲，不要生成组件。')
+    }
     if (turn.intent.choiceOnly) throw new StoreError('draft-choice-required', '本轮只讨论选项，不生成或修改草稿。')
     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
     if (turn.intent.needsUserChoice && !turn.confirmedFocus) throw new StoreError('draft-choice-required', '用户要求先选择。请先提交可点击选项，取得用户选择后再保存草稿。')
@@ -331,7 +334,7 @@ export class GalleryWorkspaceStore {
     if (turn.pending) return turn.pending
     if (turn.intent.semantic) turn.intent = { ...turn.intent, draft: true, force: true }
     const previous = this.completedDrafts.get(sessionId)
-    if (previous?.result && turn.id === previous.id + 1 && previous.fingerprint === turn.fingerprint
+    if (!input.design && previous?.result && turn.id === previous.id + 1 && previous.fingerprint === turn.fingerprint
       && (previous.result.receipt.revisionId === turn.target?.revisionId || previous.target?.revisionId === turn.target?.revisionId)) {
       turn.result = previous.result
       turn.state = 'done'
@@ -346,7 +349,7 @@ export class GalleryWorkspaceStore {
       operationSignal.throwIfAborted()
       if (this.draftTurns.get(sessionId) !== turn || this.canvas.has(sessionId)) throw new StoreError('conflict', '草稿请求的会话或编辑范围已更改。')
       const current = this.draftTargetFor(sessionId)
-      if (turn.intent.semantic && target && (turn.reviewed || current) &&
+      if ((!retry || turn.intent.semantic || turn.choiceAnswered || turn.intent.regionAnswer) && target && (turn.reviewed || current) &&
         (current?.artifactId !== target.artifactId || current?.revisionId !== target.revisionId || current?.pageId !== target.pageId)) {
         throw new StoreError('conflict', '当前草稿页面或版本已切换，请在当前页面重新提交修改。')
       }
@@ -467,7 +470,7 @@ export class GalleryWorkspaceStore {
     turn.state = 'running'
     turn.error = undefined
     try {
-      await this.runDraft(sessionId, retry.input, signal, retry.operation)
+      await this.runDraft(sessionId, retry.input, signal, retry.operation, true)
     } catch (error) {
       if (signal.aborted || turn.abort.signal.aborted) turn.state = 'cancelled'
       else {

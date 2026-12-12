@@ -10,22 +10,16 @@ interface StageProps {
   dockVisible: boolean
   canvas: ReactNode
   dock: ReactNode
-  chat?: ReactNode
   chatOpen: boolean
-  onCloseChat: () => void
   onClose: () => void
   onLayout: (value: WorkspaceLayout) => void
 }
 
-export function WorkspaceStage({ label, t, layout, dockVisible, canvas, dock, chat, chatOpen, onCloseChat, onClose, onLayout }: StageProps): ReactElement {
+export function WorkspaceStage({ label, t, layout, dockVisible, canvas, dock, chatOpen, onClose, onLayout }: StageProps): ReactElement {
   const frame = useRef<HTMLDivElement>(null)
-  const chatPanel = useRef<HTMLElement>(null)
   const pointer = useRef<{ id: number; start: number; extent: number }>()
   const [space, setSpace] = useState({ width: 0, height: 0 })
   const [moving, setMoving] = useState(false)
-  useLayoutEffect(() => {
-    if (chatPanel.current) chatPanel.current.inert = !chatOpen
-  }, [chatOpen, chat])
   useLayoutEffect(() => {
     const node = frame.current
     if (!node) return
@@ -91,18 +85,6 @@ export function WorkspaceStage({ label, t, layout, dockVisible, canvas, dock, ch
         </div>
         <div className="vw-dock-content">{dock}</div>
       </aside>
-      {chat && (
-        <aside ref={chatPanel} className="vw-chat-overlay" aria-label={t('workspace.chat')} aria-hidden={!chatOpen}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && !event.defaultPrevented) onCloseChat()
-          }}>
-          <div className="vw-dock-heading">
-            <strong>{t('workspace.chat')}</strong>
-            <button type="button" className="vw-btn vw-btn-ghost vw-icon-btn" aria-label={t('workspace.closePanel')} onClick={onCloseChat}>×</button>
-          </div>
-          <div className="vw-chat-mount">{chat}</div>
-        </aside>
-      )}
       {moving && (['right', 'bottom'] as const).map(position => (
         <div key={position} className="vw-dock-drop" data-position={position}
           onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move' }}

@@ -116,7 +116,7 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   return controls
 }
 
-export function GalleryComponentDetails({ definition, theme, lang, initialValues, title, description, closeLabel, onClose, onUse }: {
+export function GalleryComponentDetails({ definition, theme, lang, initialValues, title, description, closeLabel, onClose, onUse, onPick }: {
   definition: ComponentDefinition<unknown>
   theme: 'light' | 'dark'
   lang: Lang
@@ -125,6 +125,7 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   description: string
   closeLabel: string
   onClose: () => void
+  onPick?: ((values: GalleryVariantValues) => void) | undefined
   onUse: (sample: ReturnType<typeof galleryVariantPreview>) => void
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
@@ -158,8 +159,8 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   return (
     <GalleryDetails title={title} description={description} closeLabel={closeLabel} onClose={onClose}
       actions={
-        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onUse(customPreview)}>
-          {lang === 'zh' ? '添加到画布' : 'Add to canvas'}
+        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onPick ? onPick(values) : onUse(customPreview)}>
+          {onPick ? (lang === 'zh' ? '选择此组件' : 'Select component') : (lang === 'zh' ? '添加到画布' : 'Add to canvas')}
         </button>
       }>
       {groups.length > 0 && <div className="vw-gallery-variants">

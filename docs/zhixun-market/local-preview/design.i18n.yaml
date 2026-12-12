@@ -3,5 +3,5 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-market/local-preview/design.md
 /zhixun-market-local-preview-design:
-  en: 1ef686b22a9e20a7
-  zh: 2896395a9a521f76
+  en: 5c5b2cfdc5a774f4
+  zh: 197260c2f5dfa3d2

@@ -148,8 +148,10 @@ export function createElectronBuilderConfig(
       })
       const defaultInstallDirectory = pilot === undefined ? ''
         : `!define DCE_HARNESS_DEFAULT_INSTALL_DIR "${pilot.defaultInstallDirectory}"\n`
+      const releaseVersionKey = enterpriseFeed === undefined ? '' :
+        (await import('./enterprise-installer-version-key.mjs')).enterpriseInstallerVersionKey(buildPaths.dsh, enterpriseFeed.channel)
       await writeFile(join(buildPaths.root, 'installer-ui', 'strings.nsh'),
-        defaultInstallDirectory + renderInstallerStrings(readInstallerLocales(), pilot?.productName), 'utf8')
+        defaultInstallDirectory + renderInstallerStrings(readInstallerLocales(), pilot?.productName) + releaseVersionKey, 'utf8')
       if (windowsSigner !== undefined) {
         await windowsSigner({ path: join(buildPaths.root, 'installer-ui', 'window-frame.dll'), hash: 'sha256', isNest: false })
       }

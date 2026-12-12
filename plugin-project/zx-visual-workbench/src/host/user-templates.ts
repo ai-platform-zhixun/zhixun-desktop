@@ -28,10 +28,11 @@ export async function saveUserTemplate(storage: StorageRoot, sourceDoc: Workbenc
   const doc: WorkbenchDoc = {
     id, name, description, templateId: id, version: sourceDoc.version, theme: sourceDoc.theme,
     updatedAt: new Date().toISOString(), dependencies: sourceDoc.dependencies, interactions: sourceDoc.interactions,
-    pages: sourceDoc.pages.map(page => ({ ...page,
+    pages: sourceDoc.pages.map(({ draftContext: _draft, ...page }) => ({ ...page,
       filters: page.filters.map(({ id: filterId, label, field }) => ({ id: filterId, label, field, options: [] })),
-      blocks: page.blocks.map(block => ({ ...block, binding: { ...block.binding,
-        transforms: block.binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
+      blocks: page.blocks.map(({ draftExample: _example, binding, ...block }) => ({ ...block, binding: {
+        sourceId: binding.sourceId, mapping: binding.mapping,
+        transforms: binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
       } })),
     })),
     dataSources: sourceDoc.dataSources.map((source, index) => ({

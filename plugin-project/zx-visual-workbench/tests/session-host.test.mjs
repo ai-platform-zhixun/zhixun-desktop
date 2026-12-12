@@ -14,7 +14,7 @@ const esbuild = require(join(repository, 'node_modules/.pnpm/esbuild@0.28.2/node
 const sheetjs = join(repository, 'node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs')
 const toolsEntry = join(repository, 'packages/core/tools/lib/index.js')
 const llmEntry = join(repository, 'packages/llm/llm/lib/index.js')
-const employeeTemplate = JSON.parse(await readFile(new URL('../src/assets/templates/template-employee-profile.json', import.meta.url), 'utf8'))
+const employeeTemplate = JSON.parse(await readFile(new URL('../src/host/business-layouts/employee-profile.json', import.meta.url), 'utf8'))
 const donut = {
   id: 'dsh-context.donut', kind: 'chart', name: { zh: '环形图', en: 'Donut chart' }, version: '1.0.0',
   fields: ['category', 'value'].map(key => ({ key, role: key, required: true })),
@@ -487,6 +487,10 @@ test('template round trip retains composition and clears source data and attachm
   ]
   const { template } = await post('template-save', { doc, name: 'Reusable group', kind: 'group' })
   assert.equal(template.kind, 'group')
+  const { template: pageTemplate } = await post('template-save', { doc, name: 'Reusable page', kind: 'workbench' })
+  const gallery = await post('templates-list', { gallery: true })
+  assert.deepEqual(gallery.templates.filter(item => item.id.startsWith('custom-')), [pageTemplate])
+  assert.ok(!gallery.templates.some(item => item.id === template.id))
   const list = await post('templates-list', {})
   assert.deepEqual(list.templates.find(row => row.id === template.id), template)
   const seed = await post('templates-seed', { id: template.id })
@@ -588,7 +592,7 @@ test('employee list click distinguishes same-name employees and joins supplement
 })
 
 test('DSH tool registry uses the execution Session attachment service and projects only replay coordinates', async t => {
-  const { register, store, post } = await harness(t)
+  const { register, store, post, canvas } = await harness(t)
   const [{ Context, Service }, { default: SystemPrompt }, { default: Tools, validateJsonSchemaValue }, { Session }] = await Promise.all([
     import(pathToFileURL(join(repository, 'vendor/cordis/lib/index.js'))),
     import(pathToFileURL(join(repository, 'packages/core/system-prompt/lib/index.js'))),
@@ -607,7 +611,7 @@ test('DSH tool registry uses the execution Session attachment service and projec
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(Tools)
     await ctx.plugin(Attachments)
-    await ctx.plugin({ inject: ['tools'], apply: scope => register(scope, store.storage) })
+    await ctx.plugin({ inject: ['tools'], apply: scope => register(scope, store.storage, { canvas }) })
     const generate = ctx.tools.get('visual_workbench')
     const browse = ctx.tools.get('visual_workbench_catalog')
     assert.ok(generate)
@@ -657,9 +661,117 @@ test('DSH tool registry uses the execution Session attachment service and projec
     assert.doesNotMatch(JSON.stringify(value), /input-only-value|raw\.csv|sha256:/)
     const persisted = await post('session-artifact-get', value)
     assert.equal(persisted.doc.dataSources[0].rows[0].team, 'input-only-value')
+
+    const doc = persisted.doc
+    const page = doc.pages[0]
+    const target = page.blocks[0]
+    const clientId = 'editor'
+    target.height = 363
+    const { token } = await post('gallery-canvas-context', { ...value, pageId: page.id, selectedBlockIds: [target.id],
+      snapshot: { doc, clientId, revision: 4 } })
+    assert.ok(token)
+    const scope = canvas.capture(session.id)
+    assert.doesNotMatch(scope.summary, /input-only-value|raw\.csv|sha256:/)
+    canvas.begin(scope, 4, '调整标题')
+    const execute = actions => generate.execute({ kind: 'edit', artifactId: doc.id, revisionId: value.revisionId, pageId: page.id, actions },
+      { agent: { session }, signal: AbortSignal.timeout(4000) })
+    const title = { type: 'title', id: target.id, title: '调整后' }
+    await assert.rejects(execute([title, { type: 'unknown', id: target.id }]))
+    await assert.rejects(execute([title, { ...title, id: 'other' }]))
+    const wait = post('canvas-result', { sessionId: session.id, token, clientId })
+    const reply = await execute([title])
+    assert.ok(reply.canvasMessage)
+    assert.deepEqual(validateJsonSchemaValue(generate.output.schema, reply, ''), [])
+    assert.deepEqual(generate.output.presentationMeta({}, reply), { sessionId: session.id, canvasMessage: reply.canvasMessage })
+    assert.deepEqual(await execute([title]), reply)
+    const { result } = await wait
+    assert.equal(result.revision, 4)
+    assert.equal(result.doc.pages[0].blocks[0].title, title.title)
+    assert.equal(result.doc.pages[0].blocks[0].height, target.height)
+    assert.equal(result.preview, false)
+    assert.equal((await post('canvas-result', { sessionId: session.id, token, clientId })).result.requestId, result.requestId)
+    assert.equal((await post('canvas-result', { sessionId: 'wrong', token, clientId })).ok, false)
+    assert.notEqual((await post('session-artifact-get', value)).doc.pages[0].blocks[0].title, title.title)
+    canvas.end(session.id, 4)
+    const next = await post('gallery-canvas-context', { ...value, pageId: page.id, selectedBlockIds: [target.id],
+      snapshot: { doc, clientId, revision: 5 } })
+    assert.notEqual(next.token, token)
+    canvas.begin(canvas.capture(session.id), 5, '调整标题')
+    await store.storage.save(session.id, doc.id, value.revisionId, doc)
+    await assert.rejects(execute([title]), /保存版本已变化/)
+    canvas.end(session.id, 5)
+    await post('canvas-release', { sessionId: session.id, clientId })
+    assert.equal(canvas.capture(session.id), undefined)
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+test('project and gallery transient scopes reject stale results but keep the selection frozen when sent', async t => {
+  const { post, store, canvas } = await harness(t)
+  const { doc, receipt } = await makeChart(store)
+  const page = doc.pages[0]
+  const block = page.blocks[0]
+  page.blocks.push({ ...block, id: 'other' })
+  const clientId = 'editor'
+  for (const project of [false, true]) {
+    const sessionId = project ? 'local-chat' : receipt.sessionId
+    const write = async (id, revision) => {
+      const snapshot = { doc: { ...doc, id: project ? 'local' : doc.id }, clientId, revision }
+      const context = { pageId: page.id, selectedBlockIds: [id] }
+      return project
+        ? post('project-conversation-context', { sessionId, projectId: 'local', snapshot, context })
+        : post('gallery-canvas-context', { ...receipt, ...context, snapshot })
+    }
+    const { token } = await write(block.id, 1)
+    assert.ok(token)
+    const original = canvas.capture(sessionId)
+    canvas.begin(original, 0, '请用当前工作台已导入的数据源生成部门占比。')
+    assert.equal(canvas.turn(sessionId).createFromProject, project)
+    canvas.end(sessionId, 0)
+    assert.equal((await write('other', 1)).token, token)
+    canvas.begin(original, 1, '调整标题')
+    const turn = canvas.turn(sessionId)
+    assert.equal(turn.createFromProject, false)
+    assert.deepEqual(canvas.context(turn, []).selectedIds, [block.id])
+    const next = await write('other', 2)
+    assert.notEqual(next.token, token)
+    assert.throws(() => canvas.context(turn, []), { code: 'conflict' })
+    assert.equal((await post('canvas-result', { sessionId, clientId, token })).ok, false)
+    assert.equal(canvas.release(sessionId, 'old-editor'), false)
+    assert.equal(canvas.release(sessionId, clientId), true)
+    canvas.end(sessionId, 1)
+  }
+})
+
+test('versioned datasets round trip independently and never leak into templates', async t => {
+  const { post, store } = await harness(t)
+  const { doc } = await makeChart(store)
+  const meta = { datasetId: 'staff', version: 'v1', grain: 'department', status: 'ready' }
+  doc.dataSources[0].dataset = meta
+  const binding = doc.pages[0].blocks[0].binding
+  Object.assign(binding, { datasetId: 'staff', version: 'v1' })
+  binding.transforms.push({ op: 'ratioOfSums', numerator: 'n', denominator: 'n', as: 'ratio', groupField: 'dept' })
+  assert.equal((await post('project-save', { doc })).ok, true)
+  const other = await store.storage.create('other', doc)
+  doc.dataSources[0].rows[0].n = 10
+  assert.equal((await post('project-save', { doc })).error.code, 'zx-visual-workbench/dataset-version-conflict')
+  await assert.rejects(store.storage.save('other', other.receipt.artifactId, other.receipt.revisionId, doc), { code: 'dataset-version-conflict' })
+  meta.version = binding.version = 'v2'
+  assert.equal((await post('project-save', { doc })).ok, true)
+  assert.equal((await post('project-get', { id: doc.id })).doc.dataSources[0].dataset.version, 'v2')
+  const independent = store.storage.get('other', other.receipt.artifactId).doc
+  assert.equal(independent.dataSources[0].rows[0].n, 14)
+  assert.equal(independent.dataSources[0].dataset.version, 'v1')
+  const { template } = await post('template-save', { doc, name: 'Copy', kind: 'group' })
+  const seed = (await post('templates-seed', { id: template.id })).doc
+  assert.equal(seed.dataSources[0].dataset, undefined)
+  assert.equal(seed.pages[0].blocks[0].binding.version, undefined)
+  assert.equal(seed.pages[0].blocks[0].binding.datasetId, undefined)
+  assert.deepEqual(seed.pages[0].blocks[0].binding.transforms, binding.transforms)
+  binding.transforms[0].op = 'unsupported'
+  assert.equal((await post('project-save', { doc })).ok, false)
+  await assert.rejects(store.storage.create('other', doc), { code: 'invalid-document' })
 })
 
 async function makeChart(store) {
@@ -680,7 +792,7 @@ async function harness(t, definitions = [donut, details]) {
     ...component,
   }))))
   await esbuild.build({ stdin: {
-    contents: `export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/host/projects'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/session-tools';`,
+    contents: `export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/host/projects'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/session-tools'; export * from './src/host/canvas-sessions';`,
     resolveDir: root,
   }, outfile: bundle, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs }, plugins: [{
     name: 'workspace-tools',
@@ -691,15 +803,25 @@ async function harness(t, definitions = [donut, details]) {
       }))
     },
   }] })
-  const { storageRootOf, ProjectStore, SessionArtifactStore, executeVisualWorkbench, mountRoutes, registerVisualWorkbenchTools } = await import(pathToFileURL(bundle))
+  const { CanvasSessions, storageRootOf, ProjectStore, SessionArtifactStore, executeVisualWorkbench, mountRoutes, registerVisualWorkbenchTools } = await import(pathToFileURL(bundle))
   const storage = storageRootOf(join(temporary, 'storage'))
   const limits = { maxDocumentBytes: 128 * 1024, maxRevisions: 10 }
   const sessions = new SessionArtifactStore(storage, limits)
   const routes = new Map()
-  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
+  const canvas = new CanvasSessions()
+  const scopes = new Map()
+  const projectConversations = { canvas, async findBySession() {}, async setContext(id, sessionId) {
+    if (id !== 'local' || sessionId !== 'local-chat') throw new Error('unexpected project')
+  } }
+  const galleryWorkspace = {
+    async containsSession() { return true },
+    async setCanvas(id, context) { if (context) scopes.set(id, context); else scopes.delete(id) },
+    canvasFor(id) { return scopes.get(id) },
+  }
+  assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, projectConversations, galleryWorkspace, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
   const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, definitions)
   return {
-    storageRoot: storage.root,
+    storageRoot: storage.root, canvas, scopes,
     createStore: () => new SessionArtifactStore(storage, limits),
     store: { storage: sessions, execute },
     execute: (store, ...args) => execute(store.storage, ...args),

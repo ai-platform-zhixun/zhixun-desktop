@@ -22,25 +22,15 @@ const roster = [
 ]
 const rosterFields = { empId: '编号', name: '姓名', dept: '部门', education: '学历' }
 
-test('bundled business templates coexist with legacy templates and keep sample data apart', async t => {
+test('the public catalog contains only the new starters, isolated from data tools', async t => {
   const { api } = await harness(t)
   const templates = await api.loadBundledTemplates()
-  for (const id of ['template-employee-profile', 'template-org-profile', PERSONAL, ORGANIZATION, COMPOSITION]) {
-    assert.ok(templates.some(template => template.id === id), id)
-  }
-  for (const doc of templates.filter(template => [PERSONAL, ORGANIZATION, COMPOSITION].includes(template.id))) {
+  assert.equal(templates.length, 8)
+  assert.ok(templates.every(doc => ![PERSONAL, ORGANIZATION, COMPOSITION, 'template-employee-profile', 'template-org-profile', 'template-rd-project', 'template-meeting'].includes(doc.id)))
+  assert.deepEqual(api.businessLayouts.map(doc => doc.id), [PERSONAL, ORGANIZATION, COMPOSITION])
+  for (const doc of api.businessLayouts) {
     assert.ok(doc.dataSources.every(source => source.rows.length === 0 && source.fields.length > 0))
   }
-  assert.equal(api.bundledTemplateKind(COMPOSITION), 'group')
-  assert.equal(api.bundledTemplateKind(PERSONAL), 'workbench')
-})
-
-test('retired standalone HR templates are absent and the two portraits remain available', async t => {
-  const { api } = await harness(t)
-  const templates = await api.loadBundledTemplates()
-  assert.ok(templates.every(doc => !doc.id.startsWith('template-hr-')))
-  assert.equal(templates.find(doc => doc.id === ORGANIZATION).name, '组织画像')
-  assert.equal(templates.find(doc => doc.id === PERSONAL).name, '人员画像')
 })
 
 test('the supplied demo files can be bound explicitly through the business template tool', async t => {
@@ -131,11 +121,48 @@ async function harness(t) {
   const output = join(temporary, 'host.mjs')
   await cp(join(root, 'src/assets/templates'), join(temporary, 'assets/templates'), { recursive: true })
   await esbuild.build({ stdin: {
-    contents: `export * from './src/host/storage'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/templates'; export * from './src/shared/transforms'; export * from './src/client/runtime/eventBus';`,
+    contents: `export * from './src/host/storage'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/templates'; export * from './src/shared/transforms'; export * from './src/shared/draftExamples'; export * from './src/shared/galleryTemplates'; export * from './src/client/runtime/eventBus';`,
     resolveDir: root,
   }, outfile: output, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
   const api = await import(pathToFileURL(output))
   store = new api.SessionArtifactStore(api.storageRootOf(join(temporary, 'storage')), { maxDocumentBytes: 128 * 1024, maxRevisions: 10 })
   const owner = { sessionId: 'test-business-templates', attachments: [], signal: new AbortController().signal }
-  return { api, execute: input => api.executeVisualWorkbench(store, { kind: 'template', ...input }, owner) }
+  return { api, store, owner, execute: input => api.executeVisualWorkbench(store, { kind: 'template', ...input }, owner) }
 }
+
+test('all starter pages persist as unbound drafts with valid and reusable examples', async t => {
+  const { api, store, owner } = await harness(t)
+  const catalog = JSON.parse(await readFile(join(root, 'dist/assets/component-catalog.json'), 'utf8'))
+  const starters = await api.loadBundledTemplates()
+  assert.deepEqual(starters.map(doc => doc.id).sort(), Object.keys(api.starterCategories).sort())
+  for (const template of starters) {
+    const result = await api.executeVisualWorkbench(store, { kind: 'draft' },
+      { ...owner, galleryDraft: true, creationTemplate: template }, undefined, catalog)
+    const saved = store.get(owner.sessionId, result.receipt.artifactId, result.receipt.revisionId).doc
+    assert.equal(saved.templateId, template.id)
+    assert.equal(saved.pages.length, template.pages.length)
+    assert.ok(saved.dataSources.every(source => source.rows.length === 0 && source.classification === 'pending'))
+    for (const page of saved.pages) {
+      for (const block of page.blocks) {
+        const def = catalog.find(component => component.id === block.componentId)
+        assert.ok(def && block.binding.pending, block.id)
+        assert.deepEqual(api.validateDraftExample(block.draftExample, def.fields, def.id), block.draftExample, block.id)
+        assert.ok(block.draftExample?.rows.length, block.id)
+        assert.deepEqual(block.draftExample, template.pages.find(p => p.id === page.id).blocks.find(b => b.id === block.id).draftExample)
+      }
+    }
+  }
+  const blocks = id => starters.find(doc => doc.id === 'template-' + id).pages[0].blocks
+  const [start, end, rate, funnel, losses] = blocks('conversion').map(b => b.draftExample.rows.map(r => r.数值))
+  assert.equal(start[0], funnel[0])
+  assert.equal(end[0], funnel.at(-1))
+  assert.equal(rate[0], end[0] * 100 / start[0])
+  assert.deepEqual(losses, funnel.slice(1).map((n, i) => funnel[i] - n))
+  const [trend, deltas, total] = blocks('trend')
+  assert.equal(trend.props.mode, 'multi')
+  const values = trend.draftExample.rows
+  assert.deepEqual([...new Set(values.map(item => item.系列))], ['今年', '去年'])
+  const diff = deltas.draftExample.rows.map(item => item.数值)
+  assert.deepEqual(diff, values.filter((_, i) => i % 2 === 0).map((item, i) => item.数量 - values[i * 2 + 1].数量))
+  assert.equal(total.draftExample.rows[0].数值, diff.reduce((a, b) => a + b))
+})

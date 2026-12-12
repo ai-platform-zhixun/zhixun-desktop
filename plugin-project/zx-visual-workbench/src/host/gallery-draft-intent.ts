@@ -1,3 +1,5 @@
+import { readStoryboard, storyInput } from '../shared/draftStoryboard'
+import { guidedTravel } from '../shared/draftRegions'
 import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import { namedDraftRelationComponent } from '../shared/draftRelations'
@@ -76,7 +78,9 @@ const SELECTION_HELP = /(?:怎么|如何)(?:使用|用)|\bhow (?:to|(?:do|can|sh
 const DEFER_CREATION = /(?:先|暂时)?不用(?:急着)?(?:生成|出稿|制作)/u
 const EXPLANATION = /^(?:请\s*)?(?:(?:把|请把).{1,64}翻译|翻译|我在学.{0,20}(?:讲讲|解释)|(?:can you |could you |please )?(?:explain|translate)\b)/iu
 const HYPOTHETICAL = /(?:如果|假如|假设).{1,64}(?:会丢|会怎样|有什么|你会|[？?]$)|\bwhat (?:would|will) (?:happen|change) if\b/iu
-const textRequest = (text: string) => TEXT_ONLY.test(text) || DEFER_CREATION.test(text)
+const reviewOnly = /^(?:(?:请|帮我|麻烦|先|只|给我)\s*)*(?:检查|评审|点评|评价|看看|审核)(?:一下)?(?:这份|这张|当前|我的)?(?:草稿|数图|看板|页面|布局)?(?:[，,]\s*(?:只)?(?:给我)?(?:改进|优化|设计)?建议)?[。！？?]?$|先别画|只(?:讨论|优化(?:提示词|这段话|这句话|以下文字|文案|表述)|评审|提建议|回答问题|检查)|暂时不生成|不要创建作品|暂不(?:作图|画|修改)|\breview only\b/iu
+const wordingOnly = /(?:只|仅)(?:需|要|用)?(?:请|帮我|替我|帮忙)?(?:润色|改写|优化|精简|调整|修改|整理)(?:一下)?(?:以下|下面|这|我的|原始)?(?:这|一)?(?:段话|段文字|句话|文字|需求描述|文案|说法|表述|提示词|prompt)/iu
+const textRequest = (text: string) => /(?:仅讨论(?:布局|方案)|(?:^|[，。；、\s])不生成(?:数图)?草稿)/u.test(text) || wordingOnly.test(text) || TEXT_ONLY.test(text) || DEFER_CREATION.test(text) || reviewOnly.test(text.trim())
   || EXPLANATION.test(text) || HYPOTHETICAL.test(text)
   || !DIRECT.test(text) && (CONSULT.test(text) || SELECTION_HELP.test(text))
 const creationBrief = (text: string, hasSelection: boolean) => CREATE_BRIEF.test(text) && STATISTICAL_OUTPUT.test(text)
@@ -247,11 +251,13 @@ export interface DraftDesignGoal {
 }
 
 export interface DraftTurnIntent {
+  outlineOnly?: true
   draft: boolean
   force: boolean
   local: boolean
   semantic?: true
   allowQuestion: boolean
+  regionAnswer?: true
   needsUserChoice?: true
   /** The user is exploring options and has not authorized creating or changing a page. */
   choiceOnly?: true
@@ -270,7 +276,7 @@ export interface DraftTurnIntent {
   goal: DraftDesignGoal
   question?: string
   questionOptions?: readonly string[]
-  questionKind?: 'attrition-metric' | 'travel-focus' | 'staff-scope' | 'user-options'
+  questionKind?: 'population' | 'attrition-metric' | 'travel-focus' | 'staff-scope' | 'user-options'
   attritionMetric?: AttritionMetric
 }
 
@@ -449,14 +455,21 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const developmentDiagram = isDevelopmentDiagramRequest(latestConstraint)
   const needsUserChoice = !DIRECT.test(request) && !RECOMMEND.test(current) && !developmentDiagram
     && !UNRELATED.test(request) && !EXPLANATION.test(request) && !HYPOTHETICAL.test(request)
-    && (USER_CHOICE_FIRST.test(current) || /(?:^|[，,。])\s*(?:请)?先问我[^。！？!?\n]{1,64}再(?:做|画|生成|出稿)/u.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
+    && (USER_CHOICE_FIRST.test(current) || /先问我(?:关注|想看|需要|侧重)|先确认[^。！？!?\n]{1,48}再(?:画|做|生成)/u.test(current) || /(?:^|[，,。])\s*(?:请)?先问我[^。！？!?\n]{1,64}再(?:做|画|生成|出稿)/u.test(current) || /先给我?(?:几|两|三|四|\d)个(?:方向|方案|选项)(?:让)?我?选/u.test(current))
   const untilChoice = /(?:确认|选择|点选|选完|选好)(?:以|之)?前|(?:确认|选完|选好|选了)(?:后|以后|之后)?再/u.test(current)
   const choiceOnly = needsUserChoice && !untilChoice && (prohibited || /别画|不要画|仅选|只选|先不画/u.test(current))
   const draft = Boolean(original || !refinedSubmission) && Boolean(current.trim()) && !developmentDiagram && (!prohibited || needsUserChoice)
     && (needsUserChoice || refinedSubmission || REQUEST.test(request) || DIRECT.test(request) || namedRequest || informativePresentation
     || contextualCreation || retriesCreation || comparesAttrition || singleEmployee && newDraft || recomposes
     || directEdit || hasDraft && REVISE.test(request) || confirming || hasSelection && (SUBJECT.test(request) || ANSWER.test(request)))
-  const allowQuestion = needsUserChoice || remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
+  if (!hasDraft && !hasSelection && !prohibited && !needsUserChoice && !developmentDiagram && (guidedTravel(current) || readStoryboard(currentRequirement))) {
+    return { draft: true, force: true, local: true, mode: 'draft', goal, allowQuestion: false, remainingQuestions,
+      requirements: currentRequirement, constraints: currentRequirement, latestRequirement, newArtifact }
+  }
+  const previewFirst = newDraft && !needsUserChoice && /(?:先|仅|只)(?:想)?(?:看|出|做|给|画|预览)(?:看|一版|一下|个|一张|一页|我)?(?:草稿|页面|看板)?(?:样式|排版|布局|效果)|\b(?:layout only|style preview|wireframe only)\b/iu.test(current)
+  const askPopulation = draft && !previewFirst && !needsUserChoice && /人均/u.test(constraints) && /部门/u.test(constraints)
+    && /出差|差旅/u.test(constraints) && !/全员|实际出差|出过差|全体|在册|按出差人数/u.test(constraints)
+  const allowQuestion = needsUserChoice || askPopulation || !previewFirst && remainingQuestions > 0 && !DIRECT.test(request) && !RECOMMEND.test(current)
   const list = needsUserChoice && current.match(/在\s*([「“『"][^。！？!?\n]{2,180}?)\s*(?:之间|里面|之中)/u)
   const alternatives = needsUserChoice && current.match(/(?:^|[。！？?!，,\n])\s*([^。！？?!，,\n]{0,22}?)(?:是|用|选|按)([^。！？?!，,\n]{1,48}?)\s*还是\s*([^。！？?!，,\n]{1,48})[？?]/u)
   const offeredOptions = list ? [...new Set(Array.from(list[1].matchAll(/[「“『"]([^」”』"]{1,64})[」”』"]/gu), match => match[1].trim()).filter(Boolean))]
@@ -470,7 +483,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     : undefined
   const travelTopic = (latestConstraint.split(/[。；;，,\n]/u)[0] ?? '').trim().replace(CREATE_BRIEF, '').replace(/^(?:an?|one)\s+/iu, '')
   const travelQuestion = draft && newDraft && allowQuestion && !goal.focus && !goal.components && !goal.supporting
-    && (generalTravelBrief.test(travelTopic) || unspecifiedTravelFocus.test(travelTopic))
+    && (generalTravelBrief.test(travelTopic.replace(/公司(?=出差|差旅)/u, '')) || unspecifiedTravelFocus.test(travelTopic))
     && !/(?:概览|总览|总览页|汇总|overview|目的地|省份|次数|费用|金额|报销|部门|月份|monthly|spending|expense|trip counts?)/iu.test(constraints)
     ? /[\p{Script=Han}]/u.test(travelTopic)
       ? { question: '这份出差统计希望先看什么？', questionOptions: TRAVEL_FOCUS.zh }
@@ -482,7 +495,8 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
       ? { question: '这页要展示一位员工的档案，还是按部门查看组织人员结构？', questionOptions: STAFF_SCOPE.zh }
       : { question: 'Is this a profile for one employee, or a breakdown of the workforce by department?', questionOptions: STAFF_SCOPE.en }
     : undefined
-  const decision = userQuestion ?? metricQuestion ?? staffQuestion ?? travelQuestion
+  const populationQuestion = askPopulation ? { question: '人均出差次数按哪些人算？', questionOptions: ['部门全员', '实际出差员工'] } : undefined
+  const decision = userQuestion ?? populationQuestion ?? metricQuestion ?? staffQuestion ?? travelQuestion
   const optionalGoal = designGoal(requirements)
   goal.focus ??= optionalGoal.focus
   goal.supporting ??= optionalGoal.supporting
@@ -502,7 +516,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const usesSelection = force && preparedExample && contextualCreation && hasSelection && USE_SELECTION.test(latestConstraint) && !goal.focus && !goal.supporting &&
     !goal.components && !draftSuggestionText(latestRequirement)
   const mode = draft ? 'draft' : /提示词|\bprompt\b/iu.test(request) ? 'prompt' : prohibited && !UNRELATED.test(request) ? 'design' : 'chat'
-  const local = draft && !needsUserChoice && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
+  const local = draft && !decision && !needsUserChoice && (usesShortcut || usesSelection || directEdit || directCreation || Boolean(profilePlan || attritionMetric)
     || remainingQuestions === 0 || RECOMMEND.test(current) && (hasDraft || hasSelection || !goal.subject))
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
   const semantic = Boolean(request.trim()) && !developmentDiagram && !local && ((!draft || force) && !textRequest(request) || needsUserChoice && !userQuestion)
@@ -510,7 +524,7 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   return { draft, force, mode, goal, allowQuestion, ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
     ...(choiceOnly ? { choiceOnly: true as const } : {}),
     ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
-    ...(userQuestion ? { questionKind: 'user-options' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
+    ...(userQuestion ? { questionKind: 'user-options' as const } : populationQuestion ? { questionKind: 'population' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
       : travelQuestion ? { questionKind: 'travel-focus' as const } : {}),
     ...(draft && !force ? decision ?? (needsUserChoice ? {} : draftQuestion(evidence, goal, questions > 0)) : {}),
     local, ...(semantic ? { semantic: true } : {}), ...(selectionPlan ? { selectionPlan } : {}),
@@ -538,6 +552,13 @@ function latestMatch<T>(texts: readonly string[], options: readonly { pattern: R
 }
 
 export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition: boolean): Record<string, unknown> {
+  const plan = !preserveComposition && intent.local && readStoryboard(intent.constraints)
+  if (plan) return storyInput(plan)
+  if (!preserveComposition && guidedTravel(intent.constraints)) return {
+    kind: 'draft', title: '本季度出差分析', purpose: intent.constraints,
+    charts: [{ componentId: 'chart.map', title: '各省出差人次', role: 'main' }],
+    nextRegion: { title: '部门人均出差次数', question: '人均出差次数按哪些人算？', options: ['部门全员', '实际出差员工'] },
+  }
   const textBox = !preserveComposition && readTextBox(draftConstraintText(intent.latestRequirement), CREATE_TEXT_BOX)
   if (textBox) return { kind: 'draft', title: textBox.title,
     charts: [{ componentId: 'ui.text-block', title: textBox.title, props: { text: textBox.text } }] }

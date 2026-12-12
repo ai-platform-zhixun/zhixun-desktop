@@ -55,6 +55,10 @@ test('the Host adapter shows the employee catalog and reflects a withdrawal on t
   assert.equal((await post(adminMarketRoutes.review(uploadId), example.reviewRequest)).status, 200)
   assert.equal((await post(adminMarketRoutes.publish(uploadId), example.publishRequest)).status, 200)
   const provider = new RemoteProvider(origin, 'employee', '0.1.0')
+  const upgradePolicy = await provider.resourceUpgradePolicy(publicKey, 'zhixun-test', AbortSignal.timeout(10_000))
+  assert.deepEqual(upgradePolicy?.payload, { schemaVersion: 1, organizationId: 'zhixun-test', credentialHash: provider.credentialHash,
+    sequence: 0, targets: [] })
+  await assert.rejects(provider.resourceUpgradePolicy(publicKey, 'other-organization', AbortSignal.timeout(10_000)), /organization/)
   const catalog = await provider.browse()
   assert.equal(catalog.version, '0.1.0')
   assert.deepEqual(catalog.resources.map(item => ({ id: item.id, version: item.version })), [{ id: 'report-helper', version: '1.0.0' }])

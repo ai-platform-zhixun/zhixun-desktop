@@ -139,8 +139,8 @@ export const metricCard = defineComponent<MetricData>({
       >
         <span style={{ color: THEME.text, fontSize: 12 }}>{data.label}</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <b style={{ color: THEME.title, fontSize: valueSize, lineHeight: 1.1, fontFamily: 'inherit' }}>{formatNumber(data.value)}</b>
-          {data.unit !== '' && <span style={{ color: THEME.textDim, fontSize: 12 }}>{data.unit}</span>}
+          <b style={{ color: THEME.title, fontSize: valueSize, lineHeight: 1.1, fontFamily: 'inherit' }}>{config.percent ? (data.value * 100).toFixed(2) + '%' : formatNumber(data.value)}</b>
+          {!config.percent && data.unit !== '' && <span style={{ color: THEME.textDim, fontSize: 12 }}>{data.unit}</span>}
         </div>
         {showDelta && (
           <span style={{ color: deltaColor, fontSize: 12 }}>

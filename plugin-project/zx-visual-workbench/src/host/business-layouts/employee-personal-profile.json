@@ -1,0 +1,166 @@
+{
+  "id": "template-employee-personal-profile",
+  "templateId": "template-employee-personal-profile",
+  "name": "人员画像",
+  "description": "按唯一工号展示一名员工的档案、绩效趋势及成果证据。",
+  "version": "1.0.0",
+  "updatedAt": "",
+  "theme": {
+    "mode": "dark",
+    "accent": "#4c8dff",
+    "density": "compact"
+  },
+  "pages": [
+    {
+      "id": "personal-overview",
+      "name": "个人概览",
+      "layout": "grid",
+      "filters": [],
+      "blocks": [
+        {
+          "id": "personal-profile",
+          "componentId": "widget.employee-info",
+          "title": "员工档案",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 4,
+          "props": {},
+          "style": {},
+          "binding": {
+            "sourceId": "ds-personal-profile",
+            "mapping": {
+              "label": "name",
+              "category": "title",
+              "group": "dept",
+              "series": "tags",
+              "detail": "summary"
+            },
+            "transforms": []
+          }
+        },
+        {
+          "id": "personal-trend",
+          "componentId": "chart.line",
+          "title": "绩效趋势",
+          "x": 0,
+          "y": 4,
+          "w": 6,
+          "h": 6,
+          "props": {},
+          "style": {},
+          "binding": {
+            "sourceId": "ds-personal-performance",
+            "mapping": {
+              "category": "quarter",
+              "value": "score"
+            },
+            "transforms": [
+              {
+                "op": "sort",
+                "field": "quarter",
+                "order": "asc"
+              }
+            ]
+          }
+        },
+        {
+          "id": "personal-period",
+          "componentId": "ui.detail-list",
+          "title": "绩效明细",
+          "x": 6,
+          "y": 4,
+          "w": 6,
+          "h": 6,
+          "props": {},
+          "style": {},
+          "binding": {
+            "sourceId": "ds-personal-performance",
+            "mapping": {
+              "label": "quarter",
+              "detail": "score"
+            },
+            "transforms": []
+          }
+        },
+        {
+          "id": "personal-evidence",
+          "componentId": "ui.detail-list",
+          "title": "成果证据",
+          "x": 0,
+          "y": 10,
+          "w": 12,
+          "h": 6,
+          "props": {},
+          "style": {},
+          "binding": {
+            "sourceId": "ds-personal-evidence",
+            "mapping": {
+              "label": "label",
+              "detail": "detail"
+            },
+            "transforms": []
+          }
+        }
+      ]
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "ds-personal-profile",
+      "name": "员工档案",
+      "kind": "inline",
+      "fields": [
+        "empId",
+        "name",
+        "dept",
+        "title",
+        "education",
+        "tags",
+        "summary"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-personal-performance",
+      "name": "员工绩效",
+      "kind": "inline",
+      "fields": [
+        "empId",
+        "quarter",
+        "score"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-personal-evidence",
+      "name": "员工成果证据",
+      "kind": "inline",
+      "fields": [
+        "empId",
+        "label",
+        "detail"
+      ],
+      "rows": []
+    }
+  ],
+  "interactions": [
+    {
+      "id": "personal-select-period",
+      "source": "personal-trend",
+      "target": "personal-period",
+      "event": "selection",
+      "action": {
+        "kind": "filter",
+        "field": "quarter",
+        "valueFrom": "category"
+      },
+      "enabled": true
+    }
+  ],
+  "dependencies": {
+    "widget.employee-info": "1.0.0",
+    "chart.line": "1.0.0",
+    "ui.detail-list": "1.0.0"
+  }
+}

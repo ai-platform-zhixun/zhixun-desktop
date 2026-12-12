@@ -11,7 +11,7 @@ node plugin-project/zx-market/scripts/build.mjs
 pnpm dsh web --patch apps/web/tests/pin-browse-picker.overlay.yml --patch apps/desktop/resources/desktop-pilot.patch.yml --patch plugin-project/zx-market/preview.patch.yml --no-open
 ```
 
-在客户端侧栏选择「插件市场Pro」。本地预览的插件页读取 Windows 预装清单中的批准归档，技能页提供智询技能库和四项 Office Skill，MCP 页呈现空目录。正式 Windows 构建读取 `plugin-project/dsh-market-pro/release/dsh-market-pro-1.22.4.tgz`。仓库的 `scripts/zhixun-workspace.ps1 -Action Plugins` 同时构建市场归档和校验预装清单。
+在客户端侧栏选择「插件 · 技能」。本地预览的插件页读取 Windows 预装清单中的批准归档，技能页提供智询技能库和 Office Skill，MCP 页呈现空目录。Windows 构建使用预装清单中固定的 Market Pro 归档。仓库的 `scripts/zhixun-workspace.ps1 -Action Plugins` 同时构建市场归档和校验预装清单。 [Windows 预装清单](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)
 
 ```powershell
 node --test plugin-project/zx-market/test/local.test.ts
@@ -39,11 +39,11 @@ $env:ZHIXUN_MARKET_TOKEN = 'zhixun-dev-finance-only'
 
 在仓库根目录运行 `node --import tsx apps/desktop/tests/enterprise-market-windows-smoke.mjs`，从 `dist/dce-super-harness/DCE SUPER HARNESS.exe` 验收 Windows 程序。可以追加安装包路径验收隔离构建。如果指定 `ZHIXUN_TEST_INSTALLER_SHA256`，脚本会核对安装包摘要，并在解包后再次校验同一摘要。
 
-脚本使用两个隔离的 Desktop Profile 与一个本地市场服务。验收指定部门发布、插件和私有依赖运行、Office Skill、MCP 模板展示和制品隔离、在线停用、离线终端待确认、篡改签名拒绝、Host 重启和策略跨重启保留。运行目录位于 `apps/desktop/.desktop-build/test-temp/`，验收结束关闭测试进程并清理本轮目录。
+脚本使用隔离的 Desktop Profile 与本地市场服务。验收部门发布、插件和私有依赖运行、Office Skill、MCP 模板、在线停用、离线待确认和策略跨重启保留，也检查市场配置错误时工作区仍可打开。运行目录位于 `apps/desktop/.desktop-build/test-temp/`，验收结束关闭测试进程并清理本轮目录。 [本机验收记录](../../docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
 
-Windows Desktop 签名策略接入还需在启动客户端的环境中设置 `ZHIXUN_MARKET_ORGANIZATION_ID=zhixun-test`，以及 `ZHIXUN_MARKET_PUBLIC_KEY_FILE` 为开发 Server 输出的 `development-signing-public-key.pem` 绝对路径。Desktop 验证策略后，员工可在插件详情中确认安装。Host 验证 Server 对当前员工凭据签发的精确版本批准，核对制品 SHA-256 和包身份，再挂载归档声明的 Cordis 入口。缓存归档每次启动重新验签并核对 SHA-256。私有依赖随归档的 `node_modules` 一同交付。
+本机联调的签名策略使用 `zhixun-test` 和开发 Server 公钥。企业签名包从 `resources/enterprise-market.json` 取市场地址和验签公钥。员工确认安装时，Host 验证当前员工的精确版本批准，核对制品 SHA-256 和包身份，再挂载归档声明的 Cordis 入口。缓存归档每次启动重新验签并核对 SHA-256。私有依赖随归档的 `node_modules` 一同交付。 [客户端配置](../../apps/desktop/README.zh.md#enterprise-market-policy)
 
-Desktop 每 30 秒检查策略序号。Host 按签名策略停止受影响的插件并保留禁用记录，下一次启动时跳过已禁用版本。管理端根据终端回执判断停用结果。离线时继续执行已验证的缓存策略和运行授权，重连后应用新策略。远程配置缺少受信公钥时，目录仍可浏览，安装入口需等待策略验签。
+Desktop 每 30 秒检查策略序号。Host 按签名策略停止受影响的插件并保留禁用记录，下一次启动时跳过已禁用版本。管理端根据终端回执判断停用结果。离线时继续执行已验证的缓存策略和运行授权，重连后应用新策略。企业签名包配置异常时，市场显示错误，工作区仍可打开。 [企业市场运维与排障](../../docs/zhixun-market/operations.zh.md)
 
 ## 上游与本地化
 

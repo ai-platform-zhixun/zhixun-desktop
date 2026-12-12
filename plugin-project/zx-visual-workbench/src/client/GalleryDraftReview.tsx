@@ -1,3 +1,6 @@
+import { DesignFlowPreview, DesignProgress } from './app/DesignFlowPreview'
+import { regionsFor } from '../shared/draftRegions'
+import { DraftRegionOutline } from './app/DraftOutline'
 import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { draftWorkTitle } from '../shared/draftTitles'
@@ -16,6 +19,7 @@ export interface GalleryDraftReviewOptions {
   onOpenCanvas: (open: WorkbenchOpen) => void
   onDraftTargetReady?: (sessionId: string, ready: boolean) => void
   composerActions?: ReactElement
+  regionAction?: (session: string, prompt: string, send: boolean) => boolean
 }
 
 export const GalleryDraftContext = createContext<((receipt: WorkbenchReceipt, event?: ResultEvent) => void) | undefined>(undefined)
@@ -99,15 +103,18 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
           {planning.subject && <h3>{planning.subject}</h3>}
         </header>
         <div className="vw-gallery-draft-scroll">
-          <div className="vw-gallery-draft-planning-layout">
+          {planning.progressive ? <DesignProgress lang={lang} focus={planning.focus} subject={planning.subject} />
+            : <div className="vw-gallery-draft-planning-layout">
             <section><h4>{t('draft.mainRegion')}</h4><p>{planning.focus || planning.subject || t('draft.waitingForGoal')}</p></section>
             {planning.supporting && <section><h4>{t('draft.supportRegion')}</h4><p>{planning.supporting}</p></section>}
-          </div>
-          {planning.question && <p className="vw-gallery-draft-review-status" role="status">{planning.question}</p>}
+          </div>}
+          {planning.question && !planning.progressive && <p className="vw-gallery-draft-review-status" role="status">{planning.question}</p>}
         </div>
       </aside>}
       {receipt && open && <DraftPreview key={`${receipt.artifactId}:${receipt.revisionId}`} receipt={receipt} lang={lang} theme={options.theme}
         initialPageId={target?.pageId ?? receipt.pageId ?? previousPage}
+        action={ready && target?.pending && target.artifactId === receipt.artifactId && target.revisionId === receipt.revisionId
+          ? { pageId: target.pageId, run: options.regionAction } : undefined}
         onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} progress={progress} />}
       <div className="vw-gallery-draft-chat">
         {children(ready)}
@@ -128,7 +135,8 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
   </GalleryDraftContext.Provider>
 }
 
-function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose, progress }: {
+function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanvas, onClose, progress, action }: {
+  action?: { pageId: string; run?: GalleryDraftReviewOptions['regionAction'] }
   receipt: WorkbenchReceipt; lang: Lang; theme: GalleryDraftReviewOptions['theme']; initialPageId?: string; onView: (target: DraftLocation) => void
   onOpenCanvas: GalleryDraftReviewOptions['onOpenCanvas']; onClose: () => void
   progress?: DraftProgress
@@ -149,14 +157,16 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
   }, [receipt, attempt])
   const pageIndex = Math.max(0, loaded?.doc.pages.findIndex(page => page.id === pageId) ?? 0)
   const viewedPageId = loaded?.doc.pages[pageIndex]?.id
-  const context = loaded?.doc.pages[pageIndex]?.draftContext
+  const page = loaded?.doc.pages[pageIndex]
+  const context = page?.draftContext
+  const regions = useMemo(() => page ? page.draftContext?.regions ?? regionsFor(page.blocks, [], '') : [], [page])
   const pending = loaded?.doc.dataSources.every(source => source.rows.length === 0) === true
-  const title = useMemo(() => pending && loaded ? draftWorkTitle(receipt.title,
+  const title = useMemo(() => pending && loaded && !context?.design ? draftWorkTitle(receipt.title,
     [loaded.doc.name, ...loaded.doc.pages.flatMap(page => [page.name, ...page.blocks.map(block => block.title ?? '')])].join(' '), lang)
-    : receipt.title, [pending, loaded, receipt.title, lang])
+    : receipt.title, [pending, loaded, receipt.title, lang, context?.design])
   const presentation = useMemo(() => loaded
-    ? draftPreviewDocument({ ...loaded.doc, theme: { ...loaded.doc.theme, mode: theme } }, pageIndex, lang)
-    : undefined, [loaded, pageIndex, lang, theme])
+    ? draftPreviewDocument({ ...loaded.doc, theme: { ...loaded.doc.theme, mode: context?.design ? loaded.doc.theme.mode : theme } }, pageIndex, lang)
+    : undefined, [loaded, pageIndex, lang, theme, context?.design])
   useLayoutEffect(() => {
     if (viewedPageId) onView({ artifactId: receipt.artifactId, revisionId: receipt.revisionId, pageId: viewedPageId, pending })
   }, [onView, pending, receipt.artifactId, receipt.revisionId, viewedPageId])
@@ -165,7 +175,7 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
       <div className="vw-gallery-draft-meta">
         <span id={labelId}>{t('draft.heading')}</span>
         <div className="vw-gallery-draft-tools">
-          {presentation?.illustrative ? <span>{t('draft.sample')}</span> : pending && <span>{t('draft.awaitingData')}</span>}
+          {presentation?.illustrative ? <span>{t('draft.sample')}</span> : pending && !context?.design && <span>{t('draft.awaitingData')}</span>}
           <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>×</button>
         </div>
       </div>
@@ -177,8 +187,11 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
         onChange={event => setPageId(event.target.value)}>
         {loaded.doc.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}
       </select>}
-      {progress?.question && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}
-      {context && (context.goal || context.confirmedFocus || context.assumptions?.length) && <details className="vw-gallery-draft-context">
+      {!context?.design && pending && page && regions.length > 0 && <DraftRegionOutline key={viewedPageId} blocks={page.blocks} regions={regions} lang={lang} population={context?.travel?.population}
+        submit={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, true) : undefined}
+        insert={action?.run && action.pageId === viewedPageId ? prompt => action.run!(receipt.sessionId, prompt, false) : undefined} />}
+      {progress?.question && !context?.design && <p className="vw-gallery-draft-review-status" role="status">{progress.question}</p>}
+      {context && !context.design && (context.goal || context.confirmedFocus || context.assumptions?.length) && <details className="vw-gallery-draft-context">
         <summary>{t('draft.context')}</summary>
         {context.goal && <p>{context.goal}</p>}
         {context.confirmedFocus && <p><strong>{t('draft.confirmedFocus')}</strong> {context.confirmedFocus}</p>}
@@ -186,11 +199,14 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
           <ul>{context.assumptions.map(assumption => <li key={assumption}>{assumption}</li>)}</ul></> : null}
       </details>}
       {presentation?.nonAdditiveShare && <p className="vw-gallery-draft-review-status">{t('draft.nonAdditiveShare')}</p>}
-      <DraftDocumentPreview presentation={presentation} lang={lang} pageIndex={pageIndex}
-        failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />
+      {context?.design && presentation ? <DesignFlowPreview key={viewedPageId} design={context.design} presentation={presentation}
+        pageIndex={pageIndex} lang={lang} run={action?.run && action.pageId === viewedPageId ? (prompt, send) => action.run!(receipt.sessionId, prompt, send) : undefined} />
+        : <DraftDocumentPreview presentation={presentation} lang={lang} pageIndex={pageIndex}
+        failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />}
     </div>
     <footer>
-      <button type="button" className="vw-gallery-button" disabled={!loaded || !viewedPageId} onClick={() => {
+      {loaded && <span>{presentation?.illustrative ? (lang === 'zh' ? '示意数据仅供预览' : 'Illustrative data only') : title}</span>}
+      <button type="button" className="vw-gallery-button" disabled={!loaded || !viewedPageId || Boolean(context?.design && !page?.blocks.length)} onClick={() => {
         if (!loaded || !viewedPageId) return
         const request = openWorkbenchPreviewPage(loaded, viewedPageId)
         if (request) onOpenCanvas(request)

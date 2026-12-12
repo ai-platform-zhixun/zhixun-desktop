@@ -11,6 +11,7 @@ import {
 } from '../../../../zhixun-server/packages/protocol/src/resources.ts'
 import type { LocalCatalog } from './local-contract.ts'
 import { LocalProvider, type ResourceProvider } from './local-provider.ts'
+import { resourceUpgradeRoutes, verifyResourceUpgradePolicy, type ResourceUpgradeReceipt } from './resource-upgrade-policy.ts'
 
 const catalogByteLimit = 1_048_576
 const catalogTimeoutMs = 10_000
@@ -124,6 +125,32 @@ export class RemoteProvider implements ResourceProvider {
     return true
   }
 
+  get credentialHash(): string { return configurationCredentialHash(this.token) }
+
+  async resourceUpgradePolicy(publicKey: KeyObject, organizationId: string, signal: AbortSignal) {
+    try {
+      return this.verifyResourceUpgradePolicy(await this.readJson(resourceUpgradeRoutes.policy, signal), publicKey, organizationId)
+    } catch (error) {
+      if (error instanceof MarketResponseError && error.status === 404) return undefined
+      throw error
+    }
+  }
+
+  verifyResourceUpgradePolicy(value: unknown, publicKey: KeyObject, organizationId: string) {
+    return verifyResourceUpgradePolicy(value, { publicKey, organizationId, credentialHash: this.credentialHash })
+  }
+
+  async reportResourceUpgrade(receipt: ResourceUpgradeReceipt, signal: AbortSignal): Promise<boolean> {
+    const response = await fetch(new URL(resourceUpgradeRoutes.receipts, this.origin), {
+      method: 'POST', body: JSON.stringify(receipt), redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(catalogTimeoutMs)]),
+      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
+    })
+    await response.body?.cancel()
+    if (response.status === 409) return false
+    if (response.status !== 204) throw new MarketResponseError(response.status)
+    return true
+  }
+
   /** Obtain bytes only from the configured market and compare both size and SHA-256 to the release. */
   async download(release: PluginRelease): Promise<Buffer> {
     const { size, sha256 } = release.artifact
@@ -142,9 +169,11 @@ export class RemoteProvider implements ResourceProvider {
   }
 
   /** Read the exact approved connection template for a user-initiated Host action. */
-  async approvedMcpTemplate(id: string, version: string, signal?: AbortSignal): Promise<KeylessMcpTemplate> {
+  async approvedMcpTemplate(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate> {
     const resource = await this.approvedResource('mcp', id, version, signal)
-    if (resource.kind !== 'mcp') throw new Error('The market returned a different resource kind.')
+    if (resource.kind !== 'mcp' || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
+      throw new Error('The MCP template does not match the approved release.')
+    }
     return this.verifyTemplate(resource, signal)
   }
 

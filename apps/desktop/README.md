@@ -31,7 +31,7 @@ Desktop runs the Harness workspace in a native application. This reference cover
 
 ## Application overview
 
-The [Windows pilot profile](resources/desktop-pilot.patch.yml) defaults to MiMo for development and offers the three configured LiteLLM models in the composer. Employees enter their LiteLLM Key in the welcome screen or Account settings. The local credential service stores it separately from the MiMo key. Selecting a model and saving its Key work offline. The app contacts the selected gateway when sending a message. Use the [internal deployment overlay](config/windows-packaging/pilot-gateway.patch.example.yml) to make LiteLLM the default for the installer.
+The [Windows pilot profile](resources/desktop-pilot.patch.yml) defaults to MiMo-V2.6-Flash for development. The composer also offers MiMo-V2.6-Pro and the three configured LiteLLM models. Both MiMo models use the same Token Plan key. Employees enter their LiteLLM Key in the welcome screen or Account settings. The local credential service stores it separately from the MiMo key. Selecting a model and saving its Key work offline. The app contacts the selected gateway when sending a message. Use the [internal deployment overlay](config/windows-packaging/pilot-gateway.patch.example.yml) to make LiteLLM the default for the installer.
 
 The Windows pilot's Application menu contains About DCE SUPER HARNESS and Exit. The About dialog displays v0.1.0.
 

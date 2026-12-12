@@ -2,7 +2,7 @@
 
 English | [中文](market-source-audit.zh.md)
 
-The local preview uses DSH Market Pro 1.22.4 under its MIT license. The table records which upstream capabilities the preview uses and which need enterprise adaptation. [Upstream project](https://github.com/bruc3van/dsh-market-pro)
+The initial local preview used DSH Market Pro 1.22.4 under its MIT license. The table records the reuse and adaptation decisions for that preview. [Upstream project](https://github.com/bruc3van/dsh-market-pro) · [Current integration status](../implementation-plan.md)
 
 | Treatment | Components and behavior |
 | --- | --- |

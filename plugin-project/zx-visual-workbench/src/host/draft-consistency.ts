@@ -101,7 +101,13 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
     if (!source) invalid(`「${block.title}」引用的示意数据不存在。`)
     const aggregate = chart.example.aggregate
     const mapping = block.draftExample?.mapping
-    if (block.componentId === 'ui.table' && !aggregate) source.detail = true
+    if (block.componentId === 'ui.table' && !aggregate) {
+      source.detail = true
+      if (/(?:各批|每批|逐批|批次)(?:次)?(?:的)?明细/u.test(request) && !Object.keys(source.rows[0] ?? {}).some(key =>
+        /批次|批号|批编号|batch/iu.test(key) && source.rows.every(row => String(row[key] ?? '').trim()))) {
+        invalid('要求逐批明细，每行需提供批号或批次。')
+      }
+    }
     if (isRecord(aggregate) && aggregate.method !== 'sum') continue
     const measure = isRecord(aggregate) ? aggregate.value : mapping?.value
     const dimension = isRecord(aggregate) ? aggregate.groupBy : mapping?.category
@@ -127,7 +133,16 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
     checkLeaders(a)
     if (!a.independent && a.dimensions.size > 1 && ambiguousMeasures(a.measures)) invalid(sharedMeasure)
     for (const b of used.slice(i + 1)) {
-      if (a.scope !== b.scope) continue
+      if (a.scope !== b.scope) {
+        // A label describing a grouping alone is not evidence for two different populations.
+        const scopes = [a.scope, b.scope]
+        const spatial = scopes.some(scope => /按(?:省份|区域|地区|城市|门店)汇总/u.test(scope))
+        const temporal = scopes.some(scope => /按(?:月|周|日|季)汇总/u.test(scope))
+        if (spatial && temporal && !a.independent && !b.independent && !/上年|去年|最近|截至|分别统计|不同期间/u.test(request)) {
+          for (const key of a.measures) if (b.measures.has(key)) checkPair(a, b, key)
+        }
+        continue
+      }
       if (!a.independent && !b.independent && a.measures.size && b.measures.size &&
         new Set([...a.dimensions, ...b.dimensions]).size > 1 && ![...a.measures].some(key => b.measures.has(key))
         && ambiguousMeasures(new Set([...a.measures, ...b.measures]))) {

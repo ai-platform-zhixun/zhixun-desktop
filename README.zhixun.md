@@ -1,6 +1,6 @@
 # 智询 Windows 开发与交付工作区
 
-此仓库包含 DSH `0.2.2-rc.5` 的完整 Windows 宿主源码、构建工具及当前五个智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。
+此仓库包含 DSH `0.2.2-rc.5` 的 Windows 宿主源码、构建工具和智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)
 
 ```text
 zhixun-desktop/
@@ -24,6 +24,18 @@ zhixun-desktop/
 源码随所属工程维护。Electron 桌面端在 `apps/desktop/src/`，桌面宿主在 `apps/desktop-host/src/`，宿主共用的模块在 `packages/<分组>/<包>/src/`。附件中的 `src/` 是各插件工程下的源码目录。
 
 企业市场的 Host 集成位于 `apps/desktop-host/src/enterprise-market/`，服务端位于同级本地工程 `../zhixun-server/`。开发目录和交付边界见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
+
+## 企业市场文档
+
+| 使用场景 | 入口 |
+| --- | --- |
+| 日常操作与一线排障 | [企业市场运维与排障](docs/zhixun-market/operations.zh.md) |
+| 管理台功能、真实数据与 Mock 范围 | [管理后台实现与启用范围](../zhixun-server/docs/console-capabilities.zh.md) |
+| 服务启停、发布、备份与恢复 | [zhixun-server 使用说明](../zhixun-server/README.md) |
+| 固定内网 IP、签名打包与升级 | [企业签名包操作说明](apps/desktop/packaging/README.zh.md#enterprise-windows-release) |
+| 已验收内容与正式发布待办 | [实施方案](docs/zhixun-market/implementation-plan.zh.md#production-release-checklist) · [企业准入验收](docs/zhixun-market/security-gaps.zh.md) |
+
+## 插件目录
 
 每个插件子目录都是一个独立工程，按约束文档维护以下结构。TypeScript 工程使用 `index.ts` 和 `client.ts`，发布统一使用 JavaScript。后续开发的插件也放在 `plugin-project/` 下，只有列入 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) 的版本会装进安装器。
 
@@ -83,7 +95,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Package -PackageCache
 
 成功时，安装器更新至 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。构建记录与运行时冒烟验证存放在 `apps/desktop/.desktop-build/packaging-runs/`。每次正式发放核对安装器 SHA256，按 [Windows 打包说明](apps/desktop/packaging/README.zh.md) 执行干净环境验收。
 
-本机验收包经桌面快捷方式接入开发市场。正式发布前，按实施方案核对随包市场配置、独立企业更新源和强制更新跨重启行为。 [正式发布待办](docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
+本机验收包经桌面快捷方式接入开发市场。正式发布时按企业签名包说明填写内网 IP、预检并打包，再按实施方案核对剩余验收项。 [企业签名包操作说明](apps/desktop/packaging/README.zh.md#enterprise-windows-release) · [正式发布待办](docs/zhixun-market/implementation-plan.zh.md#production-release-checklist)
 
 修改工作台后，在它的独立工程内执行锁定依赖安装、构建和归档，再运行上面的 `-Action Package` 更新同一个桌面入口。离线构建需要提前准备工作台 `package-lock.json` 对应的 npm 缓存。
 

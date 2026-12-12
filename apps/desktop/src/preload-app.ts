@@ -23,6 +23,9 @@ function createProductApi(): DshDesktopProductApi {
         reveal: () => ipcRenderer.invoke(DESKTOP_IPC.employeeKeyReveal) as Promise<string | null>,
         save: (value: string) => ipcRenderer.invoke(DESKTOP_IPC.employeeKeySave, value) as Promise<{ ok: boolean }>,
       },
+      employeeIdentity: {
+        status: () => ipcRenderer.invoke(DESKTOP_IPC.employeeIdentityRead),
+      },
     } : {}),
     fileActions: {
       save: request => ipcRenderer.invoke(DESKTOP_IPC.fileSave, request) as Promise<FileSaveResult>,

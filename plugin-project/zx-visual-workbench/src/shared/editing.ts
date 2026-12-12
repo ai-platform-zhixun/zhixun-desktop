@@ -2,6 +2,7 @@ import type { Block, DataBinding, DataSource, Page, PageFilter, WorkbenchDoc } f
 import type { Interaction } from './events'
 import { appendOrigin, canvasBounds, sceneRects } from './canvasGeometry.ts'
 import { getDraftComponentGuidance } from './draftComponentGuidance.ts'
+import { datasetVersion } from './datasetSnapshot.ts'
 
 export type TemplateScope = 'group' | 'workbench'
 
@@ -41,8 +42,14 @@ function inputFields({ mapping, transforms }: DataBinding): Set<string> {
   const add = (field: string) => { if (!produced.has(field)) fields.add(field) }
   for (const transform of transforms) {
     if (transform.op === 'aggregate') {
-      add(transform.groupField)
+      if (transform.groupField) add(transform.groupField)
       add(transform.valueField)
+      if (transform.as) produced.add(transform.as)
+    } else if (transform.op === 'ratioOfSums') {
+      if (transform.groupField) add(transform.groupField)
+      add(transform.numerator)
+      add(transform.denominator)
+      produced.add(transform.as)
     } else if ('field' in transform) {
       add(transform.field)
       if ('as' in transform) produced.add(transform.as)
@@ -54,7 +61,7 @@ function inputFields({ mapping, transforms }: DataBinding): Set<string> {
 
 function matchingSource(sources: DataSource[], fields: Set<string>, preferredId: string): DataSource | undefined {
   const candidates = sources.filter(source => {
-    if (source.rows.length === 0) return false
+    if (source.rows.length === 0 || source.dataset?.status === 'unreadable' || source.dataset?.status === 'pending') return false
     if (fields.size === 0) return source.id === preferredId
     const available = sourceFields(source)
     return [...fields].every(field => available.has(field)
@@ -95,7 +102,8 @@ export function insertComponent(
   const block: Block = {
     id: allocate('block'), componentId: component.id, title,
     ...position, w: preferredColumns, h: preferredRows,
-    props, style, binding: { ...binding, sourceId },
+    props, style, binding: { ...binding, sourceId, ...(matched?.dataset
+      ? { datasetId: matched.dataset.datasetId, version: matched.dataset.version } : {}) },
   }
   return {
     block,
@@ -172,14 +180,18 @@ export function replaceSourceRows(doc: WorkbenchDoc, sourceId: string, json: str
   const source = doc.dataSources.find(entry => entry.id === sourceId)
   if (source === undefined || source.kind !== 'inline') throw new Error('Expected an inline data source')
   const fields = [...sourceFields({ ...source, rows, fields: [] })]
+  const version = datasetVersion({ fields, rows })
   const dataSources = doc.dataSources.map(entry => entry.id === sourceId
-    ? { ...source, rows, fields, provenance: undefined, classification: 'internal', updatedAt: new Date().toISOString() }
+    ? { ...source, rows, fields, provenance: undefined, classification: 'internal', updatedAt: new Date().toISOString(),
+        ...(source.dataset ? { dataset: { ...source.dataset, version, status: 'ready' as const } } : {}) }
     : entry)
   const pages = doc.pages.map(page => {
     const ids = new Set(page.blocks.map(block => block.binding.sourceId))
     if (!ids.has(sourceId)) return page
     const sources = dataSources.filter(entry => ids.has(entry.id))
-    return { ...page, filters: page.filters.map(filter => filterWithSources(filter, sources)) }
+    return { ...page, filters: page.filters.map(filter => filterWithSources(filter, sources)),
+      blocks: page.blocks.map(block => block.binding.sourceId === sourceId && block.binding.version
+        ? { ...block, binding: { ...block.binding, version } } : block) }
   })
   return { ...doc, dataSources, pages }
 }

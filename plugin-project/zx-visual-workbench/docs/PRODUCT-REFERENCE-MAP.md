@@ -1,6 +1,6 @@
 # 智询数图要从每个项目拿走什么
 
-[产品方案](PRODUCT-DESIGN.md) · [逐项来源和证据](PRODUCT-EVIDENCE.md) · [选型与组合](DRAFT-SELECTION.md)
+[草稿功能与开源实现引入方案](DRAFT-ADOPTION.md) · [产品方案](PRODUCT-DESIGN.md) · [逐项来源和证据](PRODUCT-EVIDENCE.md) · [选型与组合](DRAFT-SELECTION.md)
 
 **本阶段只交付可评审、可续改的业务草稿。** 用户没有文件也能开始。草稿必须明确标注示意数据，回答原话里的每个问题，允许用户只改一处，重开后保留同一版。真实数据连接、字段映射、发布和导出以后再讨论。
 

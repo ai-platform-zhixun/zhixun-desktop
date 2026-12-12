@@ -14,6 +14,10 @@
         models:
           - id: mimo-v2.6-pro
             name: MiMo-V2.6-Pro
+            input: [text, image]
+          - id: mimo-v2.6-flash
+            name: MiMo-V2.6-Flash
+            input: [text, image]
       dce-litellm:
         displayName: 企业模型
         api: openai-completions
@@ -30,7 +34,7 @@
 - id: agent-default-model
   config:
     provider: mimo-token-plan
-    model: mimo-v2.6-pro
+    model: mimo-v2.6-flash
     managedPreferenceFile: selected-model.json
     managedProviders: [dce-litellm]
 - id: agent-preset-registry

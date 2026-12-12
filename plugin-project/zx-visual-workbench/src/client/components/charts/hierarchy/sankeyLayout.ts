@@ -98,7 +98,14 @@ export function layoutSankey(links: SankeyLinkInput[], options: { levels: number
   }
   const level = new Map<string, number>()
   const assignLevels = (seeds: string[]): void => {
-    const queue = [...seeds]
+    // A disconnected cycle has no root. Anchor one node before walking it so
+    // a back edge cannot leave the first column empty.
+    const queue: string[] = []
+    for (const seed of seeds) {
+      if (level.has(seed)) continue
+      level.set(seed, 0)
+      queue.push(seed)
+    }
     let head = 0
     while (head < queue.length) {
       const id = queue[head]
@@ -112,7 +119,7 @@ export function layoutSankey(links: SankeyLinkInput[], options: { levels: number
     }
   }
   assignLevels(order.filter(id => (inFlows.get(id) ?? []).length === 0))
-  assignLevels(order.filter(id => !level.has(id)))
+  for (const id of order) if (!level.has(id)) assignLevels([id])
   const visible = order.filter(id => (level.get(id) ?? 0) < maxLevels)
   const visibleSet = new Set(visible)
   const visibleFlows = flows.filter(flow => visibleSet.has(flow.source) && visibleSet.has(flow.target))

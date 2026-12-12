@@ -88,8 +88,16 @@ export function validateDesktopBuildVersion(buildVersion, productVersion) {
  */
 export function resolveDesktopBuildVersion(env, productVersion) {
   const buildVersion = env[DESKTOP_BUILD_VERSION_ENV]?.trim()
+  if (env.DSH_DESKTOP_ENTERPRISE_UPDATE === '1') return validateEnterpriseDesktopVersion(buildVersion || productVersion.split('-')[0])
   if (buildVersion === undefined || buildVersion === '') return productVersion
   return validateDesktopBuildVersion(buildVersion, productVersion)
+}
+
+/** Enterprise versions track signed client releases independently of the bundled Host version. */
+export function validateEnterpriseDesktopVersion(version) {
+  const parsed = parseVersion(version, 'enterprise build version')
+  if (parsed.prerelease.length || parsed.version !== version) throw new Error('desktop enterprise update: use an X.Y.Z production version')
+  return parsed.version
 }
 
 /**

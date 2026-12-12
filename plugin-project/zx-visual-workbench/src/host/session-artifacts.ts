@@ -1,3 +1,5 @@
+import { validDesign } from '../shared/designFlow'
+import { validRegions, validTravel } from '../shared/draftRegions'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
@@ -6,7 +8,7 @@ import { withFileLock, writeFileAtomic } from '../../../../packages/util/atomic-
 import { isRecord } from '../shared/schema'
 import { validateDraftExample } from '../shared/draftExamples'
 import type { SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
-import { StoreError, type StoreLimits } from './projects'
+import { checkDatasets, checkDatasetVersions, StoreError, type StoreLimits } from './projects'
 import type { StorageRoot } from './storage'
 
 export interface SessionArtifactRevision {
@@ -33,6 +35,9 @@ export function readDocument(value: unknown): WorkbenchDoc {
   const valid = value.pages.every(page => isRecord(page) && typeof page.id === 'string' && typeof page.name === 'string'
     && ['grid', 'rows'].includes(String(page.layout)) && Array.isArray(page.blocks) && Array.isArray(page.filters)
     && (page.draftContext === undefined || isRecord(page.draftContext) &&
+      (page.draftContext.travel === undefined || validTravel(page.draftContext.travel)) &&
+      (page.draftContext.design === undefined || validDesign(page.draftContext.design)) &&
+      (page.draftContext.regions === undefined || validRegions(page.draftContext.regions)) &&
       [page.draftContext.goal, page.draftContext.confirmedFocus].every(text => text === undefined || typeof text === 'string' && text.length <= 2400) &&
       (page.draftContext.assumptions === undefined || Array.isArray(page.draftContext.assumptions) &&
         page.draftContext.assumptions.length <= 8 && page.draftContext.assumptions.every(text => typeof text === 'string' && text.length <= 200)))
@@ -40,6 +45,7 @@ export function readDocument(value: unknown): WorkbenchDoc {
       && [block.x, block.y, block.w, block.h].every(Number.isFinite)
       && [block.width, block.height].every(size => size === undefined || typeof size === 'number' && Number.isFinite(size) && size > 0 && size <= 4000)
       && isRecord(block.props) && isRecord(block.style) && isRecord(block.binding)
+      && (block.previewSample === undefined || block.previewSample === 'component')
       && (block.draftExample == null || validateDraftExample(block.draftExample) !== undefined)
       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'
@@ -49,7 +55,7 @@ export function readDocument(value: unknown): WorkbenchDoc {
     && value.interactions.every(interaction => isRecord(interaction) && typeof interaction.id === 'string'
       && typeof interaction.source === 'string' && typeof interaction.target === 'string' && isRecord(interaction.action))
   if (!valid) throw new StoreError('invalid-document', '组件、数据源、联动或筛选器格式有误。')
-  return value as unknown as WorkbenchDoc
+  return checkDatasets(value as unknown as WorkbenchDoc)
 }
 
 export function checkDocumentSize(doc: WorkbenchDoc, limit: number): void {
@@ -141,6 +147,11 @@ export class SessionArtifactStore {
     return this.write(sessionId, randomUUID(), undefined, doc, 'create', signal)
   }
 
+  currentRevision(sessionId: string, artifactId: string): string | undefined {
+    const index = readJsonFile<ArtifactIndex>(this.indexPath(sessionId, artifactId))
+    if (index?.sessionId === sessionId && index.artifactId === artifactId) return index.head
+  }
+
   get(sessionId: string, artifactId: string, revisionId?: string): SessionArtifactRevision {
     const path = this.indexPath(sessionId, artifactId)
     const index = readJsonFile<ArtifactIndex>(path)
@@ -149,7 +160,7 @@ export class SessionArtifactStore {
     if (!receipt) throw new StoreError('not-found', '该会话中没有此成果或版本。')
     const doc = readJsonFile<WorkbenchDoc>(revisionPath(path, receipt.revisionId))
     if (!doc) throw new StoreError('invalid-document', '该数图版本的存档文件缺失。')
-    return { receipt, doc }
+    return { receipt, doc: checkDatasets(doc) }
   }
 
   list(sessionId: string): SessionArtifactReceipt[] {
@@ -196,6 +207,9 @@ export class SessionArtifactStore {
         }
         if (mode === 'create' ? prior !== undefined : prior?.head !== base) {
           throw new StoreError('revision-conflict', '此成果已有新版本。请打开当前版本后重试。')
+        }
+        if (prior && doc.dataSources.some(source => source.dataset)) {
+          checkDatasetVersions(this.get(sessionId, artifactId, prior.head).doc, doc)
         }
         const index: ArtifactIndex = {
           sessionId, artifactId, head: mode === 'propose' && prior ? prior.head : revisionId,

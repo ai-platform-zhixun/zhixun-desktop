@@ -12,13 +12,12 @@ test('gallery examples bundle light and dark offline PNGs at the same declared a
     bundle: true, format: 'esm', write: false,
   })
   const { galleryExamples } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
-  assert.equal(galleryExamples.length, 8)
-  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 8)
-  assert.deepEqual(new Set(galleryExamples.map(example => example.category)), new Set(['people', 'business', 'project']))
-  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 4)
+  assert.equal(galleryExamples.length, 12)
+  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 12)
+  assert.deepEqual(new Set(galleryExamples.map(example => example.category)), new Set(['people', 'business', 'project', 'overview', 'compare', 'mix', 'delivery']))
+  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 8)
   const portraits = galleryExamples.filter(example => example.ratio < 1 / 1.2)
-  assert.equal(portraits.length, 3, 'The gallery includes three distinct long-form previews')
-  assert.equal(new Set(portraits.map(example => example.category)).size, 3, 'Long previews cover all three categories')
+  assert.deepEqual(portraits.map(entry => entry.id), ['demo-sales-review'])
   const images = new Set()
   for (const example of galleryExamples) {
     assert.equal(typeof example.preview, 'object', example.id)
@@ -38,5 +37,5 @@ test('gallery examples bundle light and dark offline PNGs at the same declared a
     assert.deepEqual(dimensions[0], dimensions[1])
     assert.equal(example.sessionId, example.kind === 'own' ? `${example.category}-session` : undefined)
   }
-  assert.equal(images.size, 16)
+  assert.equal(images.size, 24)
 })

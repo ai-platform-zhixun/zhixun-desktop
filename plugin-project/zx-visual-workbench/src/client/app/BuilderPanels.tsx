@@ -8,7 +8,8 @@ import { useState } from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes } from 'react'
 import type { Lang } from '../i18n'
 import { registry } from '../registry'
-import type { Block, DataBinding, DataSource, Page, TransformOp, WorkbenchDoc, WorkbenchTheme } from '../../shared/types'
+import type { Block, Page, WorkbenchDoc, WorkbenchTheme } from '../../shared/types'
+import { validateCanvasLink } from '../../shared/canvasOperations'
 import type { Interaction, VizEventType } from '../../shared/events'
 import { VIZ_EVENT_TYPES } from '../../shared/events'
 import { text } from './SchemaForm'
@@ -388,76 +389,7 @@ export function BlockPropsPanel({ t, lang, block, onUpdate }: {
   )
 }
 
-export function DataBindingPanel({ lang, t, block, sources, onUpdate }: {
-  lang: Lang
-  t: (key: string) => string
-  block: Block
-  sources: DataSource[]
-  onUpdate: (binding: DataBinding) => void
-}): ReactElement {
-  const source = sources.find(entry => entry.id === block.binding.sourceId)
-  const fields = [...new Set([...(source?.fields ?? []), ...(source?.rows.flatMap(row => Object.keys(row)) ?? [])])]
-  const definition = registry.get(block.componentId)
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <SectionTitle color={VW.amber} icon="rows">{t('builder.dataSource')}</SectionTitle>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <SelectField
-          aria-label={t('builder.dataSource')}
-          value={block.binding.sourceId}
-          onChange={event => onUpdate({ ...block.binding, sourceId: event.target.value })}
-        >
-          {sources.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </SelectField>
-      </label>
-      {definition?.fields.map(role => (
-        <label key={role.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ color: VW.muted, fontSize: 11 }}>{text(role.label, lang)}{role.required ? ' *' : ''}</span>
-          <SelectField
-            value={block.binding.mapping[role.key] ?? ''}
-            onChange={event => onUpdate({ ...block.binding, mapping: { ...block.binding.mapping, [role.key]: event.target.value === '' ? undefined : event.target.value } })}
-          >
-            <option value="">—</option>
-            {block.binding.mapping[role.key] && !fields.includes(block.binding.mapping[role.key]!) &&
-              <option value={block.binding.mapping[role.key]}>{block.binding.mapping[role.key]}</option>}
-            {fields.map(field => <option key={field} value={field}>{field}</option>)}
-          </SelectField>
-        </label>
-      ))}
-      <SectionTitle color={VW.amber} icon="grid">数据处理</SectionTitle>
-      {block.binding.transforms.map((step, index) => (
-        <div key={index} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <code style={{ color: VW.dim, fontSize: 10, flex: 1, overflowWrap: 'anywhere' }}>{JSON.stringify(step)}</code>
-          <MiniButton tone="danger" label="✕" onClick={() => onUpdate({ ...block.binding, transforms: block.binding.transforms.filter((_, i) => i !== index) })} />
-        </div>
-      ))}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {(['sort', 'filter', 'limit', 'aggregate', 'ratio'] as const).map(op => (
-          <MiniButton
-            key={op}
-            label={`+ ${op}`}
-            onClick={() => onUpdate({ ...block.binding, transforms: [...block.binding.transforms, transformFor(op, fields[0] ?? 'value')] })}
-          />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function transformFor(op: 'sort' | 'filter' | 'limit' | 'aggregate' | 'ratio', field: string): TransformOp {
-  switch (op) {
-    case 'sort':
-      return { op: 'sort', field, order: 'desc' }
-    case 'filter':
-      return { op: 'filter', field, equals: '' }
-    case 'limit':
-      return { op: 'limit', count: 10 }
-    case 'aggregate':
-      return { op: 'aggregate', groupField: field, valueField: field, fn: 'sum' }
-    case 'ratio':
-      return { op: 'ratio', field, as: 'ratio' }
-  }
-}
+export { DataBindingPanel } from './DatasetPanel'
 
 /** Action-kind accent used to tint interaction cards. */
 export function actionColor(kind: string): string {
@@ -477,16 +409,24 @@ export function actionColor(kind: string): string {
   }
 }
 
-export function InteractionsPanel({ t, doc, page, onUpdate }: {
+export function InteractionsPanel({ t, doc, page, onUpdate: commit }: {
   t: (key: string) => string
   doc: WorkbenchDoc
   page: Page | undefined
   onUpdate: (interactions: Interaction[]) => void
 }): ReactElement {
   const blocks = page?.blocks ?? []
+  const [trial, setTrial] = useState<{ base: WorkbenchDoc; pageId?: string; interactions: Interaction[] }>()
+  const current = trial?.base === doc && trial.pageId === page?.id ? trial.interactions : doc.interactions
+  const onUpdate = (interactions: Interaction[]) => setTrial({ base: doc, pageId: page?.id, interactions })
+  const issues = current.flatMap(link => {
+    if (!link.enabled || doc.interactions.includes(link)) return []
+    const issue = validateCanvasLink({ ...doc, interactions: current }, link, registry.all())
+    return issue ? [issue] : []
+  })
   const add = (): void => {
     if (blocks.length < 2) return
-    onUpdate([...doc.interactions, {
+    onUpdate([...current, {
       id: `i-${Date.now().toString(36)}`,
       source: blocks[0].id,
       event: 'selection',
@@ -501,7 +441,7 @@ export function InteractionsPanel({ t, doc, page, onUpdate }: {
       <div style={{ color: VW.muted, fontSize: 11, lineHeight: 1.6 }}>
         源组件事件 → 目标组件动作。支持 selection / filter / drilldown / navigate 等事件。
       </div>
-      {doc.interactions.map(link => {
+      {current.map(link => {
         const accent = actionColor(link.action.kind)
         return (
           <div
@@ -522,28 +462,28 @@ export function InteractionsPanel({ t, doc, page, onUpdate }: {
                   type="checkbox"
                   checked={link.enabled}
                   style={{ accentColor: VW.blue }}
-                  onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id ? { ...i, enabled: event.target.checked } : i)))}
+                  onChange={event => onUpdate(current.map(i => (i.id === link.id ? { ...i, enabled: event.target.checked } : i)))}
                 />
                 on
               </label>
-              <MiniButton tone="danger" label="✕" onClick={() => onUpdate(doc.interactions.filter(i => i.id !== link.id))} />
+              <MiniButton tone="danger" label="✕" onClick={() => onUpdate(current.filter(i => i.id !== link.id))} />
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <SelectField style={{ flex: 1 }} value={link.source} onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id ? { ...i, source: event.target.value } : i)))}>
+              <SelectField style={{ flex: 1 }} value={link.source} onChange={event => onUpdate(current.map(i => (i.id === link.id ? { ...i, source: event.target.value } : i)))}>
                 {blocks.map(block => <option key={block.id} value={block.id}>{block.title ?? block.componentId}</option>)}
               </SelectField>
-              <SelectField style={{ width: 96, flex: 'none' }} value={link.event} onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id ? { ...i, event: event.target.value as VizEventType } : i)))}>
+              <SelectField style={{ width: 96, flex: 'none' }} value={link.event} onChange={event => onUpdate(current.map(i => (i.id === link.id ? { ...i, event: event.target.value as VizEventType } : i)))}>
                 {VIZ_EVENT_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
               </SelectField>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <span style={{ color: VW.dim, fontSize: 11 }}>→</span>
-              <SelectField style={{ flex: 1 }} value={link.target} onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id ? { ...i, target: event.target.value } : i)))}>
+              <SelectField style={{ flex: 1 }} value={link.target} onChange={event => onUpdate(current.map(i => (i.id === link.id ? { ...i, target: event.target.value } : i)))}>
                 {blocks.map(block => <option key={block.id} value={block.id}>{block.title ?? block.componentId}</option>)}
               </SelectField>
               <SelectField style={{ width: 90, flex: 'none' }} value={link.action.kind} onChange={event => {
                 const kind = event.target.value
-                onUpdate(doc.interactions.map(i => (i.id === link.id
+                onUpdate(current.map(i => (i.id === link.id
                   ? { ...i, action: kind === 'filter' ? { kind: 'filter', field: 'category', valueFrom: 'category' } : kind === 'drilldown' ? { kind: 'drilldown', dimensionFrom: 'category' } : kind === 'selection' ? { kind: 'selection', valueFrom: 'category' } : kind === 'navigate' ? { kind: 'navigate', pageFrom: 'page' } : { kind: 'refresh' } }
                   : i)))
               }}>
@@ -552,14 +492,20 @@ export function InteractionsPanel({ t, doc, page, onUpdate }: {
             </div>
             {link.action.kind === 'filter' && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <TextField style={{ flex: 1 }} placeholder="field" value={link.action.field} onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id && i.action.kind === 'filter' ? { ...i, action: { ...i.action, field: event.target.value } } : i)))} />
-                <TextField style={{ flex: 1 }} placeholder="valueFrom" value={link.action.valueFrom} onChange={event => onUpdate(doc.interactions.map(i => (i.id === link.id && i.action.kind === 'filter' ? { ...i, action: { ...i.action, valueFrom: event.target.value } } : i)))} />
+                <TextField style={{ flex: 1 }} placeholder="field" value={link.action.field} onChange={event => onUpdate(current.map(i => (i.id === link.id && i.action.kind === 'filter' ? { ...i, action: { ...i.action, field: event.target.value } } : i)))} />
+                <TextField style={{ flex: 1 }} placeholder="valueFrom" value={link.action.valueFrom} onChange={event => onUpdate(current.map(i => (i.id === link.id && i.action.kind === 'filter' ? { ...i, action: { ...i.action, valueFrom: event.target.value } } : i)))} />
               </div>
             )}
           </div>
         )
       })}
       <SmallButton onClick={add} full>+ 添加联动</SmallButton>
+      {current !== doc.interactions && <div className="vw-col" role="status">
+        {issues.length > 0 && <span>{issues.join('、')}</span>}
+        <button type="button" className="vw-btn vw-btn-primary" disabled={issues.length > 0}
+          onClick={() => { commit(current); setTrial(undefined) }}>应用联动</button>
+        <button type="button" className="vw-btn vw-btn-ghost" onClick={() => setTrial(undefined)}>取消</button>
+      </div>}
     </div>
   )
 }

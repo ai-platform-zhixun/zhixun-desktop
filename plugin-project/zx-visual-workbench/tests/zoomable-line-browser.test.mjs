@@ -27,14 +27,15 @@ test('the ECharts line keeps point events and preserves an optional offline zoom
         import { bindRows } from './src/shared/transforms'
 
         const line = registry.get('chart.line')
-        const rows = Array.from({ length: 365 }, (_, index) => ({
-          date: new Date(Date.UTC(2025, 0, index + 1)).toISOString().slice(0, 10),
-          sales: (index % 11) + 5,
-        }))
-        const data = line.prepare(bindRows(rows, { category: 'date', value: 'sales' }, []), {})
+        const rows = Array.from({ length: 365 }, (_, index) => {
+          const date = new Date(Date.UTC(2025, 0, index + 1)).toISOString().slice(0, 10)
+          return [{ date, series: 'sales', amount: (index % 11) + 5 }, { date, series: 'costs', amount: (index % 9) + 2 }]
+        }).flat()
+        const data = line.prepare(bindRows(rows, { category: 'date', value: 'amount', series: 'series' }, []), {})
         const current = () => getInstanceByDom(document.querySelector('[data-chart-range-zoom] [role="img"]'))
         window.chartStatus = {
           zoom: () => current().getOption().dataZoom[0],
+          legend: () => current().getOption().legend[0],
           dragTargets: () => current().getZr().storage.getDisplayList()
             .filter(mark => mark.draggable && !mark.invisible)
             .map(mark => {
@@ -54,7 +55,7 @@ test('the ECharts line keeps point events and preserves an optional offline zoom
               value={config} onChange={setConfig} />
             <button onClick={() => setWidth(520)}>缩小卡片</button>
             {line.render({
-              data, config, width, height: 240, style: {}, filter: {},
+              data, config: { ...config, mode: 'multi' }, width, height: 240, style: {}, filter: {},
               emit: (type, payload) => window.chartStatus.events.push({ type, payload }),
               clearFilter: () => {},
             })}
@@ -95,6 +96,10 @@ test('the ECharts line keeps point events and preserves an optional offline zoom
     const graph = page.getByRole('img', { name: '支持时间范围缩放的折线图' })
     await graph.locator('canvas').waitFor()
     assert.equal(await page.evaluate(() => window.chartStatus.zoom().start), 0)
+    assert.deepEqual(await page.evaluate(() => {
+      const legend = window.chartStatus.legend()
+      return [legend.show, legend.type, legend.textStyle.fontSize]
+    }), [true, 'scroll', 16])
 
     const box = await graph.boundingBox()
     const targets = await page.evaluate(() => window.chartStatus.dragTargets())

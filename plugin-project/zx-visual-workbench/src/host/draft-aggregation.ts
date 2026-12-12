@@ -64,6 +64,21 @@ export function resolveDraftAggregations(charts: readonly unknown[], rows: Reado
     if (!isRecord(item) || !isRecord(item.example) || !isRecord(item.example.mapping)) return item
     const { dataset, mapping, aggregate } = item.example
     if (typeof dataset !== 'string') return item
+    const records = rows.get(dataset)
+    if (records?.length && item.componentId === 'chart.histogram'
+      && Object.keys(records[0] ?? {}).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
+      throw new StoreError('invalid-draft-example', '直方图需要逐条原始观测值，不能将分箱后的频数再次分箱。')
+    }
+    if (records && records.length > 1 && item.componentId === 'ui.metric-card' && (aggregate === undefined ||
+        isRecord(aggregate) && aggregate.method === 'sum' && aggregate.value === mapping.value) &&
+        typeof item.title === 'string' && /总|合计|累计|total/iu.test(item.title)) {
+      const field = mapping.value
+      if (typeof field !== 'string' || /率|比例|平均|均值|去重|占比|人数|单价|%|％/u.test(item.title + field)
+        || records.some(row => typeof row[field] !== 'number')) {
+        throw new StoreError('invalid-draft-example', '总数卡需要一行可核对的总数或可相加的明细列。')
+      }
+      return { ...item, example: { ...item.example, aggregate: { method: 'total', value: field } } }
+    }
     // Tables already show every column. A model may repeat physical column names as roles.
     if (item.componentId === 'ui.table' && !aggregate && Object.keys(mapping).length &&
       Object.entries(mapping).every(([key, value]) => key === value && rows.get(dataset)?.some(row => Object.hasOwn(row, key)))) {
@@ -77,7 +92,6 @@ export function resolveDraftAggregations(charts: readonly unknown[], rows: Reado
     if (aggregate !== undefined || Object.keys(mapping).some(key => key !== 'category' && key !== 'value')
       || typeof category !== 'string' || typeof value !== 'string' || category === value
       || !sums.has(JSON.stringify([dataset, value]))) return item
-    const records = rows.get(dataset)
     if (!records || new Set(records.map(row => row[category])).size === records.length) return item
     return { ...item, example: { ...item.example, aggregate: { method: 'sum', groupBy: category, value, output: value } } }
   })
@@ -92,6 +106,21 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
   }
   if (!rows?.length || !isRecord(spec)) return invalid()
   const { groupBy, value, output, method, denominator, percentage, order } = spec
+  // Grouping across funnel stages would count the same person repeatedly.
+  const stage = Object.keys(rows[0] ?? {}).find(key => /^(?:阶段|环节|步骤|stage)$/iu.test(key) && key !== groupBy)
+  if (stage && (method === 'sum' || method === 'total') && typeof value === 'string') {
+    const stages = [...new Set(rows.map(row => row[stage]))]
+    const scoped = stages.filter(s => typeof s === 'string' && s.length > 1 && title.includes(s))
+    if (scoped.length === 1) rows = rows.filter(row => row[stage] === scoped[0])
+    else if (stages.length > 1 && /人数|用户数|客户数/u.test(value)) {
+      throw new StoreError('invalid-draft-example', '跨环节相加会重复计人。请在图标题中明确要比较的一个环节。')
+    }
+  }
+  if (method === 'total' && typeof value === 'string' && rows.every(r => typeof r[value] === 'number')) {
+    const sum = rows.reduce((n, row) => n + Number(row[value]), 0)
+    if (!Number.isFinite(sum)) return invalid()
+    return [{ [value]: sum }]
+  }
   if (typeof groupBy !== 'string' || typeof value !== 'string' || typeof output !== 'string' ||
     !output.trim() || output.length > 48 || output === groupBy || ['__proto__', 'constructor', 'prototype'].includes(output) ||
     !['sum', 'average', 'ratio'].includes(String(method)) || method === 'ratio' && typeof denominator !== 'string' ||
@@ -117,6 +146,11 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     if (!Number.isFinite(measure)) return invalid()
     return { group, measure }
   })
-  if (order) totals.sort((left, right) => order === 'desc' ? right.measure - left.measure : left.measure - right.measure)
+  const top = /(?:前\s*|\btop\s*)([1-9]\d?|[一二三四五六七八九十])(?![\d一二三四五六七八九十百年月日周季天])/iu.exec(title)
+  if (top?.[1] && order !== 'asc') {
+    const limit = Number(top[1]) || '一二三四五六七八九十'.indexOf(top[1]) + 1
+    totals.sort((a, b) => b.measure - a.measure)
+    totals.splice(limit)
+  } else if (order) totals.sort((left, right) => order === 'desc' ? right.measure - left.measure : left.measure - right.measure)
   return totals.map(({ group, measure }) => ({ [groupBy]: group, [output]: measure }))
 }

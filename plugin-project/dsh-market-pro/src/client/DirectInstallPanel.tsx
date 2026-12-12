@@ -23,7 +23,7 @@ import { installedReviewTargets, type ReviewTarget } from './reviewPrompt.ts'
 import { PluginLogo } from './PluginLogo.tsx'
 
 /** One shared installation remains observable if the recommendation page remounts. */
-export function DirectInstallPanel({ item, installer, ownedIndex, dshVersion, t, onClose, onInstalled, onReview, onAgentInstall, reviewBusy, reviewAvailable, reviewMessage, readOnly = false, installApproved }: {
+export function DirectInstallPanel({ item, installer, ownedIndex, dshVersion, t, onClose, onInstalled, onReview, onAgentInstall, reviewBusy, reviewAvailable, reviewMessage, readOnly = false, installApproved, managedInstallDisabled = false }: {
   item: MarketPlugin | null; installer: DirectInstaller
   ownedIndex?: ReadonlyMap<string, MarketInstalledPackage>
   dshVersion?: string
@@ -34,6 +34,7 @@ export function DirectInstallPanel({ item, installer, ownedIndex, dshVersion, t,
   reviewBusy: boolean; reviewAvailable: boolean; reviewMessage: string
   readOnly?: boolean
   installApproved?: (id: string, version: string) => Promise<void>
+  managedInstallDisabled?: boolean
 }) {
   const state = useSyncExternalStore(installer.subscribe, installer.getSnapshot)
   const [selected, setSelected] = useState<number[]>([0])
@@ -107,6 +108,7 @@ export function DirectInstallPanel({ item, installer, ownedIndex, dshVersion, t,
   const managedVersion = visibleItem?.localVersion
   const installManaged = managedId && managedVersion && installApproved
     ? async () => {
+      if (managedInstallDisabled) return
       setManaged({ status: 'installing' })
       try {
         await installApproved(managedId, managedVersion)
@@ -236,11 +238,12 @@ export function DirectInstallPanel({ item, installer, ownedIndex, dshVersion, t,
       </div>
     </details>}
     {reviewTargets.length > 0 && reviewMessage && <p role="status">{reviewMessage}</p>}
+    {managedId && managedInstallDisabled && <p role="status">{t('local.marketOfflineTitle')}</p>}
     <fieldset className="dsh_market_installFooter" disabled={reviewBusy}>
       {readOnly ? <>
         <MarketButton size="md" intent="secondary" disabled={!canDismiss} onClick={dismiss}>{t('direct.close')}</MarketButton>
         {installManaged && managed.status !== 'done' && <MarketButton size="md" intent="primary"
-          disabled={!canDismiss || visibleItem?.disabled} onClick={() => { void installManaged() }}>{t('direct.confirm')}</MarketButton>}
+          disabled={!canDismiss || visibleItem?.disabled || managedInstallDisabled} onClick={() => { void installManaged() }}>{t('direct.confirm')}</MarketButton>}
       </> : needsApproval ? <>
         <MarketButton size="md" intent="secondary" onClick={dismiss}>{t('direct.decline')}</MarketButton>
         <MarketButton size="md" intent="primary" onClick={() => { void installer.approve() }}>{t('direct.allowContinue')}</MarketButton>

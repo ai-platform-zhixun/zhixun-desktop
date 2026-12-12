@@ -153,7 +153,7 @@ test('the pilot leaves the workspace enabled and defaults to the independent MiM
     assert.notEqual(entries.get(name)?.disabled, true, `${name} is part of the original workspace`)
   }
   assert.deepEqual(entries.get('agent-default-model')?.config, {
-    provider: 'mimo-token-plan', model: 'mimo-v2.6-pro', managedPreferenceFile: 'selected-model.json',
+    provider: 'mimo-token-plan', model: 'mimo-v2.6-flash', managedPreferenceFile: 'selected-model.json',
     managedProviders: ['dce-litellm'],
   })
 })
@@ -195,7 +195,11 @@ test('the packaged pilot routes MiMo directly using the existing developer crede
   const route = providers?.['mimo-token-plan']
   assert.equal(route?.baseURL, 'https://token-plan-cn.xiaomimimo.com/v1')
   assert.equal(route.apiKeyEnv, 'MIMO_API_KEY')
-  assert.ok(route?.models?.some(model => model.id === 'mimo-v2.6-pro'))
+  assert.equal(route.listModelsWithoutKey, true)
+  assert.deepEqual(route.models?.find(model => model.id === 'mimo-v2.6-pro')?.input, ['text', 'image'])
+  assert.deepEqual(route.models?.find(model => model.id === 'mimo-v2.6-flash'), {
+    id: 'mimo-v2.6-flash', name: 'MiMo-V2.6-Flash', input: ['text', 'image'],
+  })
   assert.equal(providers['dce-gateway'], undefined)
 })
 

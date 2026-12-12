@@ -12,7 +12,7 @@ export interface ApprovedMcpSource {
    * @param signal - Optional cancellation. Without it, the source's own budget applies.
    * @returns The verified template for exactly this identity.
    */
-  approvedMcpTemplate(id: string, version: string, signal?: AbortSignal): Promise<KeylessMcpTemplate>
+  approvedMcpTemplate(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate>
 }
 
 /** Browser-safe action result. Server diagnostics and tool names remain in the Host. */
@@ -22,6 +22,8 @@ export type ApprovedMcpResult =
   | { status: 'failed'; reason: 'unavailable' | 'not-approved' | 'connect' | 'list' | 'cleanup' | 'cancelled' }
 
 type Registration = {
+  id: string
+  version: string
   name: string
   url: string
   manager: McpServerManager
@@ -38,6 +40,7 @@ function serverName(id: string, version: string): string {
 export class ApprovedMcpRuntime {
   private readonly lifetime = new AbortController()
   private readonly registrations = new Map<string, Registration>()
+  private readonly interrupted = new Set<string>()
   private tail = Promise.resolve<unknown>(undefined)
   private closing?: Promise<void>
 
@@ -56,10 +59,10 @@ export class ApprovedMcpRuntime {
    * @param signal - Optional cancellation for this action. The Host lifetime always bounds the action.
    * @returns A tool count after confirmed cleanup or a sanitized failure reason.
    */
-  probe(id: string, version: string, signal?: AbortSignal): Promise<ApprovedMcpResult> {
+  probe(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
     return this.serial(async () => {
       const active = this.actionSignal(signal)
-      const template = await this.template(id, version, active)
+      const template = await this.template(id, version, active, expectedHash)
       if (template === undefined) return { status: 'failed', reason: active.aborted ? 'cancelled' : 'not-approved' }
       try {
         const { Config, probeServer } = await import('@deepseek-ai/dsh-mcp-client')
@@ -81,45 +84,77 @@ export class ApprovedMcpRuntime {
    * @param signal - Optional startup cancellation. Successful connections outlive the request.
    * @returns An active tool count or a sanitized failure reason.
    */
-  connect(id: string, version: string, signal?: AbortSignal): Promise<ApprovedMcpResult> {
+  connect(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
     return this.serial(async () => {
-      const active = this.actionSignal(signal)
-      const manager = this.ctx.get('mcpManager')
-      if (!manager) return { status: 'failed', reason: 'unavailable' }
-      const name = serverName(id, version)
-      const previous = this.registrations.get(name)
-      const template = await this.template(id, version, active)
-      if (active.aborted) return { status: 'failed', reason: 'cancelled' }
-      if (previous && (previous.manager !== manager || previous.url !== template?.url)) {
-        const closed = await this.remove(previous)
+      const outcome = await this.connectVersion(id, version, signal, expectedHash)
+      if (outcome.status !== 'connected') return outcome
+      const previous = this.owned(id).filter(record => record.version !== version)
+      for (const record of previous) {
+        const closed = await this.remove(record)
         if (closed.status === 'failed') return closed
       }
-      if (template === undefined) return { status: 'failed', reason: 'not-approved' }
-      let record = this.registrations.get(name)
-      if (record === undefined) {
-        try {
-          const dispose = manager.register(name, { transport: template.transport, url: template.url,
-            rejectRedirects: true, reconnect: { enabled: false },
-            startupTimeoutMs: actionBudgetMs })
-          record = { name, url: template.url, manager, dispose }
-          this.registrations.set(name, record)
-        } catch (_error) {
-          return { status: 'failed', reason: 'connect' }
-        }
-      }
-      try {
-        for await (const current of manager.watch(AbortSignal.any([active, AbortSignal.timeout(actionBudgetMs)]))) {
-          const state = current.find(item => item.name === name)?.status
-          if (state?.state === 'connected') return { status: 'connected', toolCount: state.toolCount }
-          if (!state || ['failed', 'closed', 'disabled', 'waiting-credentials'].includes(state.state)) break
-        }
-      } catch (_error) {
-        // Removal below determines whether cleanup finished.
-      }
-      const closed = await this.remove(record)
-      if (closed.status === 'failed') return closed
-      return { status: 'failed', reason: active.aborted ? 'cancelled' : 'connect' }
+      this.interrupted.delete(id)
+      return outcome
     })
+  }
+
+  /** A required upgrade withdraws the old runtime before negotiating its replacement. */
+  applyRequiredUpgrade(id: string, version: string, sha256: string, signal?: AbortSignal): Promise<'absent' | 'current' | 'applied'> {
+    return this.serial(async () => {
+      const records = this.owned(id)
+      if (records.length === 0 && !this.interrupted.has(id)) return 'absent'
+      const outdated = records.filter(record => record.version !== version)
+      const current = records.find(record => record.version === version)
+      if (outdated.length === 0 && current && !this.interrupted.has(id)) return 'current'
+      this.interrupted.add(id)
+      for (const record of outdated) {
+        const closed = await this.remove(record)
+        if (closed.status === 'failed') throw new Error(closed.reason)
+      }
+      const result = await this.connectVersion(id, version, signal, sha256)
+      if (result.status !== 'connected') throw new Error(result.status === 'failed' ? result.reason : result.status)
+      this.interrupted.delete(id)
+      return 'applied'
+    })
+  }
+
+  private async connectVersion(id: string, version: string, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedMcpResult> {
+    const active = this.actionSignal(signal)
+    const manager = this.ctx.get('mcpManager')
+    if (!manager) return { status: 'failed', reason: 'unavailable' }
+    const name = serverName(id, version)
+    const previous = this.registrations.get(name)
+    const template = await this.template(id, version, active, expectedHash)
+    if (active.aborted) return { status: 'failed', reason: 'cancelled' }
+    if (previous && (previous.manager !== manager || previous.url !== template?.url)) {
+      const closed = await this.remove(previous)
+      if (closed.status === 'failed') return closed
+    }
+    if (template === undefined) return { status: 'failed', reason: 'not-approved' }
+    let record = this.registrations.get(name)
+    if (record === undefined) {
+      try {
+        const dispose = manager.register(name, { transport: template.transport, url: template.url,
+          rejectRedirects: true, reconnect: { enabled: false },
+          startupTimeoutMs: actionBudgetMs })
+        record = { id, version, name, url: template.url, manager, dispose }
+        this.registrations.set(name, record)
+      } catch (_error) {
+        return { status: 'failed', reason: 'connect' }
+      }
+    }
+    try {
+      for await (const current of manager.watch(AbortSignal.any([active, AbortSignal.timeout(actionBudgetMs)]))) {
+        const state = current.find(item => item.name === name)?.status
+        if (state?.state === 'connected') return { status: 'connected', toolCount: state.toolCount }
+        if (!state || ['failed', 'closed', 'disabled', 'waiting-credentials'].includes(state.state)) break
+      }
+    } catch (_error) {
+      // Removal below determines whether cleanup finished.
+    }
+    const closed = await this.remove(record)
+    if (closed.status === 'failed') return closed
+    return { status: 'failed', reason: active.aborted ? 'cancelled' : 'connect' }
   }
 
   /**
@@ -128,10 +163,14 @@ export class ApprovedMcpRuntime {
    * @param version - The connected template version.
    * @returns Disconnected when no owned registration remains, or a cleanup failure.
    */
-  disconnect(id: string, version: string): Promise<ApprovedMcpResult> {
+  disconnect(id: string, _version: string): Promise<ApprovedMcpResult> {
     return this.serial(async () => {
-      const record = this.registrations.get(serverName(id, version))
-      return record === undefined ? { status: 'disconnected' } : this.remove(record)
+      this.interrupted.delete(id)
+      for (const record of this.owned(id)) {
+        const closed = await this.remove(record)
+        if (closed.status === 'failed') return closed
+      }
+      return { status: 'disconnected' }
     })
   }
 
@@ -149,10 +188,18 @@ export class ApprovedMcpRuntime {
     return signal === undefined ? this.lifetime.signal : AbortSignal.any([this.lifetime.signal, signal])
   }
 
-  private async template(id: string, version: string, signal: AbortSignal): Promise<KeylessMcpTemplate | undefined> {
+  private owned(id: string): Registration[] {
+    return [...this.registrations.values()].filter(record => record.id === id)
+  }
+
+  connectedVersion(id: string): string | undefined {
+    return this.owned(id).find(record => record.manager.list().some(item => item.name === record.name && item.status.state === 'connected'))?.version
+  }
+
+  private async template(id: string, version: string, signal: AbortSignal, expectedHash?: string): Promise<KeylessMcpTemplate | undefined> {
     try {
       signal.throwIfAborted()
-      const result = await this.source.approvedMcpTemplate(id, version, signal)
+      const result = await this.source.approvedMcpTemplate(id, version, signal, expectedHash)
       signal.throwIfAborted()
       return result
     } catch (_error) {

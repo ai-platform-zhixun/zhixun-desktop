@@ -1,11 +1,17 @@
-/** Localized two-column selector shared by Chat preference rows. */
+/** Settings preference row: a label, a one-line description, and a selector menu. */
 import { useRef, useState } from 'react'
-import { IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Menu } from './Menu.tsx'
+import { IconChevronDownOutlineRegular } from './icons/index.tsx'
 import css from './PreferenceRow.module.css'
 
 /**
  * Render a preference label and its menu; selection restores focus before publishing the new value.
- * @param props - localized copy, selected value, choices, and mutation callback.
+ * @param props.title - localized preference name.
+ * @param props.description - localized supporting copy under the name.
+ * @param props.value - selected option id.
+ * @param props.selectedLabel - localized label of the selected option.
+ * @param props.options - every option in menu order.
+ * @param props.onSelect - receives the chosen option id.
  * @returns the settings row.
  */
 export function PreferenceRow({ title, description, value, selectedLabel, options, onSelect }: {

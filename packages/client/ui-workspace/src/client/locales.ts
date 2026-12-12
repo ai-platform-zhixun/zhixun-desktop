@@ -132,6 +132,10 @@ export const zh = {
   'time.months': '{n}个月',
   'time.years': '{n}年',
   'time.ago': '{t}前',
+  'settings.startup.title': '启动时打开的页面',
+  'settings.startup.description': '选择客户端启动时显示的页面。设置会在下次启动时生效。',
+  'settings.startup.welcome': '欢迎页',
+  'settings.startup.lastSession': '上次的会话',
 } satisfies Record<string, string>
 
 /** The workspace namespace key union. */
@@ -265,6 +269,10 @@ export const en = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': '{t} ago',
+  'settings.startup.title': 'Page to open at startup',
+  'settings.startup.description': 'Choose the page the client shows when it starts. The change applies on the next launch.',
+  'settings.startup.welcome': 'Welcome page',
+  'settings.startup.lastSession': 'Last session',
 } satisfies Record<WorkspaceKey, string>
 
 /** Japanese copy, checked against the English keys. */
@@ -395,6 +403,10 @@ export const ja = {
   'time.months': '{n}か月',
   'time.years': '{n}年',
   'time.ago': '{t}前',
+  'settings.startup.title': '起動時に開くページ',
+  'settings.startup.description': 'クライアント起動時に表示するページを選択します。変更は次回の起動時に適用されます。',
+  'settings.startup.welcome': 'ウェルカムページ',
+  'settings.startup.lastSession': '前回のセッション',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -525,6 +537,10 @@ export const es = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Hace {t}',
+  'settings.startup.title': 'Página al iniciar',
+  'settings.startup.description': 'Elija la página que muestra el cliente al iniciarse. El cambio se aplica en el próximo inicio.',
+  'settings.startup.welcome': 'Página de bienvenida',
+  'settings.startup.lastSession': 'Última sesión',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -655,6 +671,10 @@ export const fr = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Il y a {t}',
+  'settings.startup.title': 'Page affichée au démarrage',
+  'settings.startup.description': 'Choisissez la page affichée au démarrage du client. La modification prend effet au prochain démarrage.',
+  'settings.startup.welcome': 'Page de bienvenue',
+  'settings.startup.lastSession': 'Dernière session',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -785,6 +805,10 @@ export const de = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': 'Vor {t}',
+  'settings.startup.title': 'Beim Start geöffnete Seite',
+  'settings.startup.description': 'Wählen Sie die Seite, die der Client beim Start zeigt. Die Änderung gilt beim nächsten Start.',
+  'settings.startup.welcome': 'Willkommensseite',
+  'settings.startup.lastSession': 'Letzte Sitzung',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -915,6 +939,10 @@ export const ru = {
   'time.months': '{n}mo',
   'time.years': '{n}y',
   'time.ago': '{t} назад',
+  'settings.startup.title': 'Страница при запуске',
+  'settings.startup.description': 'Выберите страницу, которую клиент показывает при запуске. Изменение вступит в силу при следующем запуске.',
+  'settings.startup.welcome': 'Приветственная страница',
+  'settings.startup.lastSession': 'Последний сеанс',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -1045,4 +1073,8 @@ export const pt = {
   'time.months': '{n} mês',
   'time.years': '{n}s',
   'time.ago': '{t} atrás',
+  'settings.startup.title': 'Página ao iniciar',
+  'settings.startup.description': 'Escolha a página que o cliente exibe ao iniciar. A alteração vale no próximo início.',
+  'settings.startup.welcome': 'Página de boas-vindas',
+  'settings.startup.lastSession': 'Última sessão',
 } satisfies Record<keyof typeof en, string>

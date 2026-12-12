@@ -1,16 +1,18 @@
+import { executeCanvasActions } from '../shared/canvasExecutor'
+import type { CanvasResult } from '../shared/canvasActions'
 import type { Context } from '@deepseek-ai/cordis'
 import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { defineTool, type InferValue } from '@deepseek-ai/dsh-tools'
 import { StoreError } from './projects'
 import type { SessionArtifactStore } from './session-artifacts'
-import { DraftTargetChoiceError, executeVisualWorkbench, loadCatalog } from './session-workbench'
-import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
+import { DraftTargetChoiceError, editCanvasDocument, executeVisualWorkbench, loadCatalog } from './session-workbench'
+import { BUSINESS_TEMPLATES, employeeLayout } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
-import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
+import { CANVAS_EDIT, DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
 import { DRAFT_PURPOSES } from '../shared/draftComponentGuidance'
 import { businessCandidates } from '../shared/draftBusinessCandidates'
-import { draftConstraintText } from './gallery-draft-intent'
+import { draftConstraintText, prohibitsDraftEdit } from './gallery-draft-intent'
 import { readCatalogSelection, summarizeCatalogChoice } from './workbench-catalog-views'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
@@ -49,13 +51,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       ...DRAFT_APPEARANCE,
       source: { ...SOURCE, description: 'Required except for a data-free draft. Choose one authorized attachment, current-session artifact, saved workbench data source, or actual rows.' },
       ...DRAFT_UPDATE,
-      edits: { type: 'array', description: 'Scoped edit proposals. Preserve the selected card IDs and component types.', items: {
-        type: 'object', additionalProperties: false, properties: {
-          blockId: REQUIRED_STRING, title: STRING, componentId: STRING, props: OPEN_OBJECT, style: OPEN_OBJECT,
-          x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
-          sourceId: STRING, mapping: OPEN_OBJECT, transforms: { type: 'array', items: OPEN_OBJECT },
-        },
-      } },
+      ...CANVAS_EDIT,
       charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: {
         ...DRAFT_CHART, mapping: OPEN_OBJECT,
         transforms: { type: 'array', items: OPEN_OBJECT },
@@ -73,15 +69,15 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
     },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
-        sessionId: REQUIRED_STRING, artifactId: REQUIRED_STRING, revisionId: REQUIRED_STRING, title: REQUIRED_STRING, baseRevisionId: STRING, pageId: STRING,
+        sessionId: REQUIRED_STRING, artifactId: REQUIRED_STRING, revisionId: REQUIRED_STRING, title: REQUIRED_STRING, baseRevisionId: STRING, pageId: STRING, canvasMessage: STRING,
       } },
-      render: (args, result) => [{ type: 'text', text: result.baseRevisionId
+      render: (args, result) => [{ type: 'text', text: result.canvasMessage ?? (result.baseRevisionId
         ? `已生成「${result.title}」的修改预览。请从结果卡打开、审阅并保存。`
         : args.kind === 'draft' && args.source === undefined
         ? `已生成样式草稿「${result.title}」。审阅后可进入画布编辑并绑定数据。成果 ID：${result.artifactId}，版本：${result.revisionId}。`
-        : `已生成数图工作台成果「${result.title}」。可在当前会话的结果卡打开。成果 ID：${result.artifactId}，版本：${result.revisionId}。` }],
-      presentationMeta: (_args, { sessionId, artifactId, revisionId, title, baseRevisionId, pageId }) =>
-        ({ sessionId, artifactId, revisionId, title, ...(baseRevisionId ? { baseRevisionId } : {}), ...(pageId ? { pageId } : {}) }),
+        : `已生成数图工作台成果「${result.title}」。可在当前会话的结果卡打开。成果 ID：${result.artifactId}，版本：${result.revisionId}。`) }],
+      presentationMeta: (_args, { sessionId, artifactId, revisionId, title, baseRevisionId, pageId, canvasMessage }): Record<string, string> =>
+        canvasMessage ? { sessionId, canvasMessage } : ({ sessionId, artifactId, revisionId, title, ...(baseRevisionId ? { baseRevisionId } : {}), ...(pageId ? { pageId } : {}) }),
     },
     async execute(args, exec) {
       const session = exec.agent?.session
@@ -94,6 +90,50 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       if (gallery?.turnScopeConflict(session.id)) {
         throw new HarnessError('此轮消息的作用范围不一致。请在当前页面重新提交所需修改。', 'zx-visual-workbench/conflict')
       }
+      const live = projectConversations?.canvas
+      const edit = live?.turn(session.id)
+      if (live && edit?.createFromProject) {
+        live.context(edit, [])
+        if (!['chart', 'group'].includes(args.kind) || !args.source?.projectSourceId || args.artifactId || args.revisionId || args.edits || args.actions) {
+          throw new HarnessError('请从当前项目的数据集生成新数图。', 'zx-visual-workbench/bad-request')
+        }
+      } else if (live && edit) {
+        try {
+          const { docId: artifactId, revisionId, pageId, protectedIds } = edit.scope
+          if (args.kind !== 'edit' || args.artifactId !== artifactId || args.revisionId !== revisionId || args.pageId !== pageId
+            || Object.keys(args).some(key => !['kind', 'artifactId', 'revisionId', 'pageId', 'actions', 'edits'].includes(key))) {
+            throw new StoreError('conflict', '请只针对本轮画布页面提交 edit，核对作品、版本和页面。')
+          }
+          if (prohibitsDraftEdit(edit.text) || /先别改|先不要改|只(?:想)?(?:看|问|解释|讨论)|不要(?:修改|操作)|为什么/u.test(edit.text)) {
+            throw new StoreError('bad-request', '本轮为只读咨询，请勿修改画布。')
+          }
+          const registry = await loadCatalog()
+          exec.signal.throwIfAborted()
+          const context = live.context(edit, registry)
+          let result: CanvasResult
+          if (args.edits && !args.actions) {
+            const ids = args.edits.map(item => item.blockId)
+            if (ids.some(id => protectedIds?.includes(id))) throw new StoreError('conflict', '请保留受保护的卡片。')
+            const doc = editCanvasDocument(context.doc, pageId, context.selectedIds ?? [], args.edits,
+              registry.filter(component => allowsWorkbenchComponent(component.id)))
+            const preview = args.edits.some(item => item.sourceId !== undefined || item.mapping || item.transforms || item.x !== undefined || item.y !== undefined)
+            result = { kind: 'edit', doc, preview, targetIds: ids, protectedIds: [...protectedIds ?? []], actions: [],
+              message: preview ? `请在画布上确认 ${ids.length} 张卡片的修改。` : `已调整 ${ids.length} 张卡片，尚未保存。` }
+          } else {
+            if (args.edits) throw new StoreError('bad-request', '一次只能使用 actions 或 edits。')
+            result = executeCanvasActions(args.actions, context)
+          }
+          if (result.kind !== 'edit') throw new StoreError('bad-request', result.message)
+          const canvasMessage = live.deliver(edit, result)
+          return { sessionId: session.id, artifactId, revisionId, pageId, title: context.doc.name, canvasMessage }
+        } catch (error) {
+          if (error instanceof StoreError) throw new HarnessError(error.message, `zx-visual-workbench/${error.code}`)
+          throw error
+        }
+      }
+      if (args.actions || live?.capture(session.id) && !edit?.createFromProject) {
+        throw new HarnessError('画布请求已失效，请在当前页面重新提交。', 'zx-visual-workbench/conflict')
+      }
       const canvas = gallery?.canvasForTurn(session.id)
       const galleryDraft = canvas === undefined && await gallery?.ownsSessionDirectory(session.header.cwd) === true
       const references: FileAttachmentRef[] = []
@@ -102,19 +142,19 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
         for (const part of message.content) if (part.type === 'file') references.push(part.attachment)
       }
       const attachmentStore = ctx.get('attachments')
-      const template = !galleryDraft && args.kind === 'employee' ? (await loadBundledTemplates()).find(doc => doc.id === 'template-employee-profile') : undefined
+      const template = !galleryDraft && args.kind === 'employee' ? employeeLayout : undefined
       const draftTurn = galleryDraft ? gallery?.draftTurnFor(session.id) : undefined
       const creationComponents = gallery?.creationFor(session.id)
       const creationTemplate = gallery?.creationTemplateFor(session.id)
       let pageId = args.pageId
       const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
         const intent = draftTurn?.intent
-        if (intent?.semantic && !intent.local && !draftTurn?.target && !Array.isArray(input.charts)) {
+        if (intent?.semantic && !intent.local && !draftTurn?.target && input.design === undefined && !Array.isArray(input.charts)) {
           const reference = intent.requestedPlanId ?? intent.selectionPlan
           const hasMatchingPreset = reference !== undefined && input.planId === reference
           if (intent.confirmedFocus || !hasMatchingPreset && !creationTemplate && !creationComponents?.length) {
             throw new StoreError('draft-business-specific',
-              `${intent.confirmedFocus ? `用户已选择「${intent.confirmedFocus}」。` : '当前业务没有匹配的示意预置方案。'}请用 charts 提交业务主图，并用 draftExamples 绑定对应字段和示意数据。`)
+              `${intent.confirmedFocus ? `用户已选择「${intent.confirmedFocus}」。` : '当前业务没有匹配的示意预置方案。'}请用 charts 提交组件、业务标题和布局。预览样式时可省略 draftExamples 和 example。`)
           }
         }
         pageId = typeof input.pageId === 'string' ? input.pageId : undefined
@@ -176,7 +216,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
         if (!args.selection?.length || args.selection.length > CATALOG_BATCH_LIMIT) {
           throw new StoreError('bad-request', '请提供 1 至 32 个组件及可选的变体 ID。')
         }
-        return readCatalogSelection(candidates, args.selection, args.view)
+        return JSON.parse(JSON.stringify(readCatalogSelection(candidates, args.selection, args.view)))
       }
       const limit = Math.max(1, Math.min(CATALOG_BATCH_LIMIT, args.limit ?? 12))
       if (usesDraftRanking) {
@@ -184,7 +224,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
           ...(args.availableColumns !== undefined && { availableColumns: args.availableColumns }),
           ...(args.availableRows !== undefined && { availableRows: args.availableRows }) }, candidates)
         if (args.view === 'summary') {
-          return { total: choices.length, components: choices.slice(0, limit).map(summarizeCatalogChoice) }
+          return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(summarizeCatalogChoice) }))
         }
         // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
         return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))

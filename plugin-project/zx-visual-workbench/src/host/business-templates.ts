@@ -3,7 +3,7 @@ import type { DataSource, WorkbenchDoc } from '../shared/types'
 import { StoreError } from './projects'
 import { requiredText, type SessionArtifactStore } from './session-artifacts'
 import { resolveSessionTable, type Row, type SessionInput, type SourceTable } from './session-tables'
-import { BUSINESS_TEMPLATES, loadBundledTemplates } from './templates'
+import { BUSINESS_TEMPLATES, businessLayouts } from './templates'
 
 function invalidFields(message: string): never {
   throw new StoreError('invalid-fields', message)
@@ -125,7 +125,7 @@ export async function instantiateBusinessTemplate(input: Record<string, unknown>
   if (id !== BUSINESS_TEMPLATES.personal && id !== BUSINESS_TEMPLATES.organization && id !== BUSINESS_TEMPLATES.composition) {
     throw new StoreError('bad-request', '请选择员工个人画像、组织人员结构或构成分析模板。')
   }
-  const template = (await loadBundledTemplates()).find(doc => doc.id === id)
+  const template = businessLayouts.find(doc => doc.id === id)
   if (template === undefined) throw new StoreError('unavailable', '业务模板暂不可用。')
   const doc = structuredClone(template)
   const [source] = doc.dataSources

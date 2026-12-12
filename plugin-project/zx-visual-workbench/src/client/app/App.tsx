@@ -17,14 +17,21 @@ import type { ComponentSettings } from './DetailPage'
 import { BuilderPage } from './BuilderPage'
 import { ProjectsPage } from './ProjectsPage'
 import { blankWorkbench } from './workbenchDocument'
+import { InsertToolbar } from './InsertToolbar'
 import { FloatingLibrary } from './FloatingLibrary'
 import { recommendComponentBinding } from './componentRecommendations'
 import type { ComponentBindingRecommendation } from './componentRecommendations'
+import type { CanvasBridge } from '../../shared/canvasResponse'
+import { runCanvasCommand } from '../../shared/canvasOperations'
+import { createHistory } from './canvasHistory'
+import { applyCanvasResult, changeCanvas, receiveCanvasResult, selectCanvasTargets, stepCanvas } from './canvasSession'
+import type { CanvasDraft as Draft } from './canvasSession'
 
 type PageId = 'builder' | 'projects'
 type Translate = (key: string) => string
 
 export interface ProjectConversationContext {
+  canvas?: CanvasBridge
   id: string
   name: string
   doc: WorkbenchDoc
@@ -43,18 +50,6 @@ export interface AppProps {
   launch?: { doc?: WorkbenchDoc }
   renderGalleryConversation?: (sessionId: string, canvas: GalleryCanvasSelection) => ReactElement
   renderProjectConversation?: (project: ProjectConversationContext, onSessionBound: (sessionId: string | undefined) => void) => ReactElement
-}
-
-interface Draft {
-  key: number
-  doc: WorkbenchDoc
-  savedDoc: WorkbenchDoc
-  pageId: string
-  selectedBlockId?: string
-  selectedBlockIds?: readonly string[]
-  receipt?: WorkbenchReceipt
-  filterStore: FilterStore
-  saving?: boolean
 }
 
 // The host unmounts the main panel when returning to the conversation.
@@ -81,6 +76,7 @@ function newDraft({ doc, receipt, pageId }: OpenRequest): Draft {
   return {
     doc, savedDoc: doc, receipt,
     key: ++draftVersion,
+    revision: 0, history: createHistory(), received: [],
     pageId: doc.pages.find(page => page.id === pageId)?.id ?? doc.pages[0]?.id ?? '',
     filterStore: new FilterStore(),
   }
@@ -99,16 +95,41 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
   const draft = useSyncExternalStore(subscribeDraft, getDraft, getDraft)
   const request = useSyncExternalStore(subscribeWorkbenchOpen, getWorkbenchOpen, getWorkbenchOpen)
   const [page, setPage] = useState<PageId>('builder')
-  const [library, setLibraryExpanded] = useState(() => {
-    try { return localStorage.getItem('zx-visual-workbench:library') !== 'collapsed' } catch { return true }
+  const [toolbar, setToolbar] = useState(() => {
+    try { return localStorage.getItem('zx-visual-workbench:insert-bar') !== 'collapsed' } catch { return true }
   })
+  const [library, setLibrary] = useState(false)
   const libraryId = useId()
-  const libraryContent = useRef<HTMLDivElement>(null)
-  const expandLibraryButton = useRef<HTMLButtonElement>(null)
-  const setLibrary = (expanded: boolean): void => {
-    setLibraryExpanded(expanded)
-    try { localStorage.setItem('zx-visual-workbench:library', expanded ? 'expanded' : 'collapsed') } catch {}
+  const chatId = useId()
+  const [left, setLeft] = useState<{ key: number; pane: 'chat' | 'closed'; visited: boolean }>()
+  const defaultPane = draft?.receipt?.gallerySession && renderGalleryConversation ? 'chat' : 'closed'
+  const side = draft && left?.key === draft.key ? left.pane : defaultPane
+  const chatOpen = side === 'chat'
+  const visited = chatOpen || !!(draft && left?.key === draft.key && left.visited)
+  const chooseSide = (pane: 'chat' | 'closed') => {
+    if (draft) setLeft({ key: draft.key, pane, visited: visited || pane === 'chat' })
   }
+  const libraryContent = useRef<HTMLDivElement>(null)
+  const toolbarButton = useRef<HTMLButtonElement>(null)
+  const toolbarId = useId()
+  const expandLibraryButton = useRef<HTMLButtonElement>(null)
+  const toggleToolbar = (open: boolean) => {
+    setToolbar(open)
+    if (!open) setLibrary(false)
+    try { localStorage.setItem('zx-visual-workbench:insert-bar', open ? 'expanded' : 'collapsed') } catch {}
+  }
+  useEffect(() => {
+    setLibrary(false)
+    setSelectedComponentId(undefined)
+  }, [draft?.key, page])
+  useEffect(() => {
+    if (!library) return
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest('.vw-library-dock')) setLibrary(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [library])
   const [selectedComponentId, setSelectedComponentId] = useState<string>()
   const [pending, setPending] = useState<OpenRequest>()
   const [boundChat, setBoundChat] = useState<{ projectId: string; sessionId: string }>()
@@ -232,7 +253,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
         preferredSourceId: source?.id,
       },
     )
-    setDraft({ ...current, doc: result.doc, selectedBlockId: result.block.id })
+    setDraft(selectCanvasTargets(changeCanvas(current, result.doc), [result.block.id]))
     setSelectedComponentId(undefined)
     setPage('builder')
   }
@@ -241,12 +262,12 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     if (current === undefined) return
     const doc = applyTemplate(current.doc, template, scope, current.pageId)
     const appended = doc.pages[current.doc.pages.length]
-    setDraft({ ...current, doc, pageId: appended?.id ?? current.pageId, selectedBlockId: undefined })
+    setDraft({ ...changeCanvas(current, doc), pageId: appended?.id ?? current.pageId, selectedBlockId: undefined, selectedBlockIds: undefined })
     setPage('builder')
   }
   const saveDraft = async (fork = false): Promise<void> => {
     const saving = getDraft()
-    if (saving === undefined || saving.saving) return
+    if (saving === undefined || saving.saving || saving.pendingEdit) return
     setDraft({ ...saving, saving: true })
     try {
       const result = saving.receipt
@@ -256,7 +277,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
       const current = saving.receipt ? sessionDrafts.get(saving.receipt.sessionId) : standaloneDraft
       if (current?.key === saving.key) {
         setDraft({
-          ...current, saving: false, doc: current.doc === saving.doc ? result.doc : current.doc,
+          ...current, saving: false, revision: current.revision + 1, doc: current.doc === saving.doc ? result.doc : current.doc,
           savedDoc: result.doc, receipt: result.receipt ? { ...result.receipt, gallerySession: saving.receipt?.gallerySession } : undefined,
         })
       }
@@ -304,7 +325,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     const current = getDraft()
     if (current?.key !== active.key) return
     const source: DataSource = {
-      id: `source-${crypto.randomUUID()}`, name: file.name, kind: 'inline', rows: table.rows, fields: table.fields,
+      id: `source-${crypto.randomUUID()}`, name: file.name, kind: 'inline', rows: table.rows, fields: table.fields, classification: 'internal',
     }
     const doc = { ...current.doc, dataSources: [source, ...current.doc.dataSources] }
     const persisted = chatReady(doc.id)
@@ -315,7 +336,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     const latest = getDraft()
     if (latest?.key !== active.key) return
     setDraft({
-      ...latest, doc: latest === current ? doc : { ...latest.doc, dataSources: [source, ...latest.doc.dataSources] },
+      ...changeCanvas(latest, latest === current ? doc : { ...latest.doc, dataSources: [source, ...latest.doc.dataSources] }),
       savedDoc: !latest.receipt && persisted ? doc : latest.savedDoc,
     })
   }
@@ -330,20 +351,22 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     const applied = { ...activeCandidate.doc, id: active.doc.id, name: active.doc.name }
     setBeforeGeneration({ previous: active, applied })
     setDraft({
-      ...active, doc: applied,
+      ...changeCanvas(active, applied, 'assistant'),
       pageId: activeCandidate.pageId ?? activeCandidate.doc.pages[0]?.id ?? '', selectedBlockId: undefined,
-      selectedBlockIds: undefined, filterStore: new FilterStore(),
+      selectedBlockIds: undefined,
     })
     setCandidate(undefined)
   }
   const undoCandidate = beforeGeneration && beforeGeneration.applied === draft?.doc ? () => {
     const active = getDraft()
     if (!active || active.doc !== beforeGeneration.applied || active.saving) return
-    setDraft({ ...beforeGeneration.previous, receipt: active.receipt, savedDoc: active.savedDoc })
+    setDraft(stepCanvas(active, 'undo'))
     setBeforeGeneration(undefined)
   } : undefined
   const showLibrary = () => {
     setPage('builder')
+    toggleToolbar(true)
+    if (chatOpen && (libraryContent.current?.closest('.vw-canvas-shell')?.clientWidth ?? Infinity) <= 820) chooseSide('closed')
     setLibrary(true)
     requestAnimationFrame(() => {
       const panel = libraryContent.current
@@ -356,17 +379,42 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
     requestAnimationFrame(() => expandLibraryButton.current?.focus())
   }
   const projectId = draft?.doc.id
+  const updateActive = (mutate: (active: Draft) => Draft) => {
+    const current = getDraft()
+    if (current && current.key === draft?.key) {
+      const updated = mutate(current)
+      if (updated !== current) setDraft(updated)
+    }
+  }
+  const step = (direction: 'undo' | 'redo') => updateActive(active => stepCanvas(active, direction))
+  const cancelEdit = () => updateActive(active => ({ ...active, pendingEdit: undefined, feedback: undefined, revision: active.revision + 1 }))
+  const store = draft?.filterStore
+  const targets = useMemo(() => ['*', ...(draft?.doc.pages.find(p => p.id === draft.pageId)?.blocks ?? []).map(b => b.id)],
+    [draft?.doc, draft?.pageId])
+  const conditions = useSyncExternalStore(listener => store?.subscribe(listener) ?? (() => {}),
+    () => JSON.stringify(store?.conditions(targets) ?? []), () => '[]')
+  const filters = useMemo(() => {
+    const active: ReturnType<FilterStore['conditions']> = JSON.parse(conditions)
+    return Object.fromEntries(targets.slice(1).map(id => [id, Object.fromEntries(active
+      .filter(c => c.target === '*' || c.target === id).map(c => [c.field, c.value]))]))
+  }, [targets, conditions])
+  const bridge: CanvasBridge | undefined = draft && page === 'builder' ? {
+    revision: draft.revision, recentBlockIds: draft.recentIds, protectedBlockIds: draft.protectedIds,
+    filters,
+    onResult: response => updateActive(active => receiveCanvasResult(active, response, lang === 'zh')),
+    onSelect: ids => updateActive(active => selectCanvasTargets(active, ids)),
+  } : undefined
   const chatStatus = chatStart && chatStart.projectId === projectId ? chatStart : undefined
   const galleryChat = draft?.receipt?.gallerySession === true && renderGalleryConversation
     ? renderGalleryConversation(draft.receipt.sessionId, {
       artifactId: draft.receipt.artifactId, revisionId: draft.receipt.revisionId, pageId: draft.pageId,
       selectedBlockIds: draft.selectedBlockIds ?? (draft.selectedBlockId ? [draft.selectedBlockId] : []),
-      dirty: draft.doc !== draft.savedDoc,
+      dirty: draft.doc !== draft.savedDoc, doc: draft.doc, canvas: bridge,
     }) : undefined
   const chat = galleryChat ?? (draft && renderProjectConversation && (
     chatReady(draft.doc.id)
       ? renderProjectConversation({ id: draft.doc.id, name: draft.doc.name, doc: draft.doc, pageId: draft.pageId,
-          selectedBlockId: draft.selectedBlockId, selectedBlockIds: draft.selectedBlockIds },
+          selectedBlockId: draft.selectedBlockId, selectedBlockIds: draft.selectedBlockIds, canvas: bridge },
           sessionId => setBoundChat(current => {
             const id = draft.doc.id
             if (!sessionId) return current?.projectId === id ? undefined : current
@@ -380,13 +428,48 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
         </div>
   ))
   return (
-    <div className="vw-root vw-shell vw-canvas-shell" style={{ height: '100%' }}>
+    <div className="vw-root vw-shell vw-canvas-shell" data-left={page === 'builder' ? side : 'closed'} style={{ height: '100%' }} onKeyDown={event => {
+      if (!draft || page !== 'builder' || event.defaultPrevented || event.nativeEvent.isComposing) return
+      if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable=true],.vw-chat-overlay')) return
+      if (event.key === 'Escape' && draft.pendingEdit) { event.preventDefault(); cancelEdit(); return }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || !['z', 'y'].includes(event.key.toLowerCase())) return
+      event.preventDefault()
+      step(event.shiftKey || event.key.toLowerCase() === 'y' ? 'redo' : 'undo')
+    }}>
       <nav className="vw-workspace-header" aria-label={t('app.title')}>
-        <div className="vw-workspace-brand">
-          {t('app.title')}
+        <div className="vw-left-switch">
+          {chat && page === 'builder' && <button type="button" className="vw-btn vw-btn-ghost" aria-controls={chatId}
+            aria-pressed={chatOpen} onClick={() => chooseSide(chatOpen ? 'closed' : 'chat')}>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3h14v11H8l-5 3zM6 7h8M6 10h5"/></svg>{t('workspace.chat')}
+          </button>}
+          {page === 'builder' && <button type="button" className="vw-btn vw-btn-ghost vw-insert-toggle"
+            ref={toolbarButton} aria-controls={toolbarId} aria-expanded={toolbar}
+            onClick={() => toggleToolbar(!toolbar)} title={lang === 'zh' ? '显示或收起组件栏' : 'Toggle insert toolbar'}>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
+            {lang === 'zh' ? '组件栏' : 'Insert'}
+          </button>}
+          {chatOpen && page === 'builder' && <button type="button" className="vw-btn vw-btn-ghost vw-fold-chat"
+            aria-label={t('workspace.closePanel')} title={t('workspace.closePanel')} onClick={() => chooseSide('closed')}>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
+          </button>}
         </div>
-        <button type="button" className="vw-btn vw-btn-ghost" aria-controls={libraryId} aria-expanded={page === 'builder' && library}
-          onClick={page === 'builder' && library ? hideLibrary : showLibrary}>{t('workspace.library')}</button>
+        {draft && page === 'builder' && <>
+          <button type="button" className="vw-btn vw-btn-ghost" disabled={draft.saving || !!draft.pendingEdit || !draft.history.past.length}
+            aria-keyshortcuts="Control+z" title="Ctrl+Z" onClick={() => step('undo')}>{lang === 'zh' ? '撤销' : 'Undo'}</button>
+          <button type="button" className="vw-btn vw-btn-ghost" disabled={draft.saving || !!draft.pendingEdit || !draft.history.future.length}
+            aria-keyshortcuts="Control+y" title="Ctrl+Y" onClick={() => step('redo')}>{lang === 'zh' ? '重做' : 'Redo'}</button>
+          <span className="vw-faint">{draft.saving ? (lang === 'zh' ? '保存中' : 'Saving')
+            : draft.doc !== draft.savedDoc ? (lang === 'zh' ? '未保存' : 'Unsaved') : ''}</span>
+          {draft.feedback && <span role="status" className="vw-edit-feedback" title={draft.feedback}>{draft.feedback}</span>}
+          {draft.suggestions?.map(option => <button key={option.label} type="button" className="vw-btn"
+            disabled={draft.saving} onClick={() => updateActive(active => {
+              if (!active.suggestions?.includes(option)) return active
+              const result = runCanvasCommand(option.text, { doc: active.doc, pageId: active.pageId,
+                selectedIds: option.targetIds, protectedIds: active.protectedIds, components: registry.all(), filters })
+              return receiveCanvasResult(active, { ...result, requestId: crypto.randomUUID(), docId: active.doc.id,
+                pageId: active.pageId, revision: active.revision }, lang === 'zh')
+            })}>{option.label}</button>)}
+        </>}
         <button type="button" className="vw-btn vw-btn-ghost vw-canvas-nav" aria-current={page === 'builder' ? 'page' : undefined}
           onClick={() => navigate('builder')}>{t('nav.builder')}</button>
         <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'projects' ? 'page' : undefined}
@@ -395,45 +478,72 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
       </nav>
       <main className="vw-main vw-workspace-main" data-page={page}>
         {draft !== undefined && (
-          <div className="vw-workspace-view" hidden={page !== 'builder'} data-library-expanded={library}>
-            <div className="vw-library-dock">
-              {!library && <button type="button" ref={expandLibraryButton} className="vw-btn vw-btn-ghost vw-library-expand"
-                aria-label={t('workspace.expandLibrary')} title={t('workspace.expandLibrary')}
-                aria-controls={libraryId} aria-expanded={false} onClick={showLibrary}>›</button>}
-              <div id={libraryId} ref={libraryContent} className="vw-library-content" hidden={!library}>
-                <FloatingLibrary t={t} onClose={hideLibrary} onApplyTemplate={applyToCanvas}
-                  onBack={selectedComponentId ? () => setSelectedComponentId(undefined) : undefined}>
-                  {selectedComponentId
-                    ? <DetailPage key={selectedComponentId} lang={lang} t={t} componentId={selectedComponentId} onAdd={addToCanvas} />
-                    : <CatalogPage lang={lang} t={t} sources={draft.doc.dataSources} onOpen={openComponent}
-                        onAdd={(id, binding) => addToCanvas(id, undefined, binding)} />}
-                </FloatingLibrary>
-              </div>
+          <div className="vw-workspace-view" hidden={page !== 'builder'} data-left={side}>
+            <div className="vw-chat-rail" hidden={!chatOpen}>
+              {visited && chat && <aside key={draft.key} id={chatId} className="vw-chat-overlay" aria-label={t('workspace.chat')}
+                hidden={!chatOpen} aria-hidden={!chatOpen} onKeyDown={event => {
+                  if (event.key === 'Escape' && !event.nativeEvent.isComposing && !event.defaultPrevented) chooseSide('closed')
+                }}>
+                <div className="vw-chat-mount">{chat}</div>
+              </aside>}
             </div>
             <BuilderPage key={draft.key} lang={lang} t={t} doc={draft.doc} pageId={draft.pageId} selectedBlockId={draft.selectedBlockId}
               selectedBlockIds={draft.selectedBlockIds}
+              insertBar={<div id={toolbarId} className="vw-library-dock" hidden={!toolbar}>
+                <button type="button" ref={expandLibraryButton} className="vw-btn vw-btn-ghost vw-all-components"
+                  aria-label={t('workspace.expandLibrary')} title={t('workspace.expandLibrary')}
+                  aria-controls={libraryId} aria-expanded={library} onClick={library ? hideLibrary : showLibrary}>
+                  <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg>
+                  {lang === 'zh' ? '全部组件' : 'All components'}
+                </button>
+                <InsertToolbar lang={lang} disabled={!!draft.pendingEdit || !!draft.saving} onInsert={id => {
+                  setLibrary(false)
+                  addToCanvas(id)
+                }} onCollapse={() => {
+                  toggleToolbar(false)
+                  toolbarButton.current?.focus()
+                }} />
+                <div id={libraryId} ref={libraryContent} className="vw-library-content" hidden={!library}>
+                  <FloatingLibrary t={t} onClose={hideLibrary} onApplyTemplate={applyToCanvas}
+                    onBack={selectedComponentId ? () => setSelectedComponentId(undefined) : undefined}>
+                    {selectedComponentId
+                      ? <DetailPage key={selectedComponentId} lang={lang} t={t} componentId={selectedComponentId} onAdd={addToCanvas} />
+                      : <CatalogPage lang={lang} t={t} sources={draft.doc.dataSources} onOpen={openComponent}
+                          onAdd={(id, binding) => addToCanvas(id, undefined, binding)} />}
+                  </FloatingLibrary>
+                </div>
+              </div>}
               receipt={draft.receipt} saving={draft.saving} filterStore={draft.filterStore}
               onReturnToSession={onReturnToSession} onSave={saveDraft} onOpenLatest={openLatest} onAddComponent={addToCanvas}
-              onOpenLibrary={showLibrary} onImport={importData} chat={chat} initialChatOpen={galleryChat !== undefined}
-              generation={activeCandidate && { doc: activeCandidate.doc, pageId: activeCandidate.pageId, canApply: canApplyCandidate, onApply: applyCandidate, onDismiss: () => setCandidate(undefined) }}
+              onOpenLibrary={showLibrary} onImport={importData} chatOpen={chatOpen} onChatOpen={open => {
+                if (open && chat) chooseSide('chat')
+                else if (chatOpen) chooseSide('closed')
+              }}
+              evidence={draft.evidence}
+              generation={draft.pendingEdit ? { doc: draft.pendingEdit.doc, pageId: draft.pageId, message: draft.pendingEdit.message,
+                canApply: !draft.saving, onApply: () => updateActive(active => active.pendingEdit && active.pendingEdit === draft.pendingEdit
+                  ? applyCanvasResult(active, active.pendingEdit) : active), onDismiss: cancelEdit }
+                : activeCandidate && { doc: activeCandidate.doc, pageId: activeCandidate.pageId, canApply: canApplyCandidate, onApply: applyCandidate, onDismiss: () => setCandidate(undefined) }}
               onUndoGeneration={undoCandidate}
               onDocChange={mutate => {
                 const activeDraft = getDraft()
                 if (activeDraft?.key !== draft.key) return
                 const doc = mutate(activeDraft.doc)
-                if (doc !== activeDraft.doc) setDraft({ ...activeDraft, doc })
+                if (doc !== activeDraft.doc) setDraft(changeCanvas(activeDraft, doc))
               }}
               onPageChange={pageId => {
                 const activeDraft = getDraft()
-                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, pageId, selectedBlockId: undefined, selectedBlockIds: undefined })
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, pageId, selectedBlockId: undefined, selectedBlockIds: undefined,
+                  revision: activeDraft.revision + 1, recentIds: undefined, recentActions: undefined, protectedIds: undefined,
+                  pendingEdit: undefined, feedback: undefined, evidence: undefined, suggestions: undefined })
               }}
               onBlockChange={selectedBlockId => {
                 const activeDraft = getDraft()
-                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockId, selectedBlockIds: undefined })
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockId, selectedBlockIds: undefined, suggestions: undefined })
               }}
               onBlocksChange={selectedBlockIds => {
                 const activeDraft = getDraft()
-                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockIds,
+                if (activeDraft?.key === draft.key) setDraft({ ...activeDraft, selectedBlockIds, suggestions: undefined,
                   selectedBlockId: selectedBlockIds.length === 1 ? selectedBlockIds[0] : undefined })
               }}
             />

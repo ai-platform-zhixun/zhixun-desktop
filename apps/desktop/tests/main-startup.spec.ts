@@ -336,6 +336,7 @@ vi.mock('electron', () => ({
     removeHandler: (channel: string) => { harness.handlers.delete(channel) },
   },
   Menu: { setApplicationMenu: harness.menu.setApplicationMenu, buildFromTemplate: harness.menu },
+  safeStorage: { isEncryptionAvailable: () => false, encryptString: vi.fn(), decryptString: vi.fn() },
   session: { defaultSession: {
     on: vi.fn(), cookies: harness.hostCookies,
     setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), webRequest: { onBeforeSendHeaders: harness.socketHeaders },
@@ -354,7 +355,8 @@ vi.mock('../src/desktop-pilot.ts', () => ({ configureDesktopPilot: () => harness
 
 function testManifestJson(): string {
   return JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
-    dshDesktopPilotPreview: harness.pilot.preview })
+    dshDesktopPilotPreview: harness.pilot.preview,
+    ...(process.env.DSH_TEST_ENTERPRISE_MANIFEST === '1' ? { dshEnterpriseMarketDeploymentDigest: 'fixture' } : {}) })
 }
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -555,6 +557,17 @@ describe('desktop main startup', () => {
       { channel: 'stable', packagedChannel: 'nightly', changing: false })
     await expect(invoke(DESKTOP_IPC.updatesChannelSet, 'app', 'alpha')).rejects.toThrow('unsupported channel')
     expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable' })
+  })
+
+  it('keeps an enterprise desktop on the production channel despite a saved development choice', async () => {
+    harness.app.isPackaged = true
+    vi.stubEnv('DSH_TEST_ENTERPRISE_MANIFEST', '1')
+    const directory = join(harness.app.getPath('userData'), 'desktop')
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'settings.json'), JSON.stringify({ updates: { channel: 'nightly' } }))
+    await readyForUpdate()
+    expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable', locked: true })
+    expect(await invoke(DESKTOP_IPC.updatesChannelSet, 'app', 'nightly')).toMatchObject({ kind: 'unchanged', state: { channel: 'stable', locked: true } })
   })
 
   it('reports a corrupt document without replacing it or pretending a UI save succeeded', async () => {
@@ -2530,7 +2543,7 @@ describe('desktop main startup', () => {
     expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
       message: 'Tasks are still in progress', buttons: ['Stop tasks and update', 'Update later'],
     }))
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })
@@ -2632,7 +2645,7 @@ describe('desktop main startup', () => {
     expect(host.stop).not.toHaveBeenCalled()
     cleanup.resolve()
     await host.stopping.promise
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })

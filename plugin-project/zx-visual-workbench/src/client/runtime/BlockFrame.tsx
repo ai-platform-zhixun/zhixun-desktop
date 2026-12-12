@@ -6,10 +6,10 @@ import type { ActiveFilterCondition } from '../registry/types'
  * workbench chrome.
  */
 
-import { createElement, useMemo, useSyncExternalStore } from 'react'
+import { createContext, createElement, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import type { Block, DataSource, WorkbenchDoc } from '../../shared/types'
-import { bindRows } from '../../shared/transforms'
+import type { Block, WorkbenchDoc } from '../../shared/types'
+import { queryBlock } from '../../shared/datasetQuery'
 import type { FilterState, VizEvent, VizEventType } from '../../shared/events'
 import type { ComponentDefinition } from '../registry/types'
 import { schemaDefault, schemaMerge } from '../../shared/schema'
@@ -61,6 +61,8 @@ export function kindColor(kind: string): string {
   }
 }
 
+export const InspectDataset = createContext<((blockId: string, category?: string) => void) | undefined>(undefined)
+
 export interface BlockFrameProps {
   doc: WorkbenchDoc
   block: Block
@@ -77,6 +79,7 @@ export interface BlockFrameProps {
 
 export function BlockFrame(props: BlockFrameProps): ReactElement {
   const { doc, block, definition, filterStore, onEvent } = props
+  const inspect = useContext(InspectDataset)
   const [ref, size] = useElementSize()
   const filter = useSyncExternalStore(
     listener => filterStore.subscribe(() => listener()),
@@ -94,17 +97,20 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
     () => 0,
   )
   const activeFilters = useMemo(() => props.getActiveFilters?.(), [props.getActiveFilters, filterRevision])
-  const source = doc.dataSources.find(entry => entry.id === block.binding.sourceId)
-  const data = useMemo(() => prepareBlockData(definition, source, block, filter), [definition, source, block, filter])
+  const data = useMemo(() => prepareBlockData(definition, doc, block, filter), [definition, doc, block, filter])
   const config = useMemo(
-    () => (definition === undefined ? {} : (schemaMerge(definition.propsSchema, block.props) as Record<string, unknown>)),
-    [definition, block.props],
+    () => (definition === undefined ? {} : { ...(schemaMerge(definition.propsSchema, block.props) as Record<string, unknown>),
+      ...(data.percent ? { percent: true } : {}) }),
+    [definition, block.props, data.percent],
   )
   const style = useMemo(
     () => (definition === undefined ? {} : (schemaMerge(definition.styleSchema, block.style) as Record<string, unknown>)),
     [definition, block.style],
   )
   const emit = (type: VizEventType, payload: Record<string, unknown>): void => {
+    if (inspect && type === 'click' && data.percent && !doc.interactions.some(link => link.enabled && link.source === block.id)) {
+      inspect(block.id, typeof payload.category === 'string' ? payload.category : undefined)
+    }
     if (type === 'selection' && (payload['category'] === null || typeof payload['category'] === 'string')) {
       filterStore.setSelection(block.id, payload['category'])
     }
@@ -125,14 +131,17 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
       {definition === undefined && (
         <MissingComponent componentId={block.componentId} />
       )}
-      {definition !== undefined && data.state !== 'ready' && (
-        source?.classification === 'pending' || block.binding.pending
-          ? <div role="status" style={{ padding: 12, color: THEME.textDim }}>待绑定数据</div>
-          : <EmptyData clearFilter={data.state === 'empty' && filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
+      {definition !== undefined && data.state !== 'ready' && (data.message
+        ? <div role="status" style={{ padding: 12, color: THEME.textDim }}><span>{data.message}</span>{data.requirements}</div>
+        : <EmptyData clearFilter={filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
       )}
       {definition !== undefined && data.state === 'ready' && (
         <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={filter} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
       )}
+      {(data.sample || data.warning) && <div role="status" style={{ position: 'absolute', top: 2, right: 4, pointerEvents: 'none',
+        background: THEME.bg, color: data.warning ? THEME.warn : THEME.textDim, fontSize: 11, padding: '2px 4px' }}>
+        {data.sample && <span>效果示意</span>} {data.warning}
+      </div>}
     </div>
   )
 }
@@ -169,37 +178,39 @@ function Measured(props: {
   }
 }
 
-type Prepared = { state: 'ready'; value: unknown } | { state: 'empty' } | { state: 'missing-source'; name: string }
+type Prepared = {
+  state: 'ready' | 'empty'
+  value?: unknown
+  message?: string
+  requirements?: string
+  percent?: boolean
+  sample?: boolean
+  warning?: string
+}
 
 function prepareBlockData(
   definition: ComponentDefinition<unknown> | undefined,
-  source: DataSource | undefined,
+  doc: WorkbenchDoc,
   block: Block,
   filter: FilterState,
 ): Prepared {
-  if (definition === undefined) return { state: 'empty' }
-  if (block.binding.pending && !definition.dataOptional) return { state: 'empty' }
-  if (source === undefined && !definition.dataOptional) return { state: 'missing-source', name: block.binding.sourceId }
-  const rows = source?.rows ?? []
-  if (rows.length === 0 && !definition.dataOptional) return { state: 'empty' }
-  const fields = new Set(rows.flatMap(row => Object.keys(row)))
-  const transformed = new Set(block.binding.transforms.flatMap(step => 'as' in step ? [step.as] : []))
-  const known = (key: string): boolean => fields.has(key) || transformed.has(key)
-  const rowFilters: FilterState = {}
-  for (const [key, value] of Object.entries(filter)) {
-    if (key.startsWith('__')) continue
-    const field = known(key) ? key : block.binding.mapping[key]
-    if (field !== undefined && known(field)) rowFilters[field] = value
+  if (!definition) return { state: 'empty' }
+  const result = queryBlock(doc, block, filter, { limit: 0 })
+  const required = definition.fields.filter(role => role.required && !result.mapping[role.key]).map(role => role.label.zh)
+  const sample = result.snapshot.status === 'sample' && !definition.dataOptional
+  if (!definition.dataOptional && result.status !== 'ok') {
+    return { state: 'empty', sample, message: result.status === 'empty' ? undefined : result.diagnostics.join('、'),
+      requirements: result.status === 'pending' && required.length ? ' · 缺少' + required.join('、') : undefined }
   }
-  const stack = filter['__drilldown']
-  const level = Array.isArray(stack) ? stack.at(-1) : undefined
-  const timeField = block.binding.mapping.time ?? block.binding.mapping.category
-  if (typeof level === 'string' && timeField !== undefined && known(timeField) && definition.id !== 'ui.drill-down') {
-    rowFilters[timeField] = level
+  const percent = result.snapshot.transforms.some(step => step.op === 'ratioOfSums' && step.as === result.mapping.value)
+  const rows = percent && result.mapping.value ? result.rows.filter(row => row[result.mapping.value!] != null) : result.rows
+  if (percent && !rows.length) return { state: 'empty', sample, message: result.diagnostics[0] }
+  try {
+    const prepared = definition.prepare({ rows, fields: result.fields, mapping: result.mapping }, block.props)
+    return { state: 'ready', value: prepared, sample, percent, warning: result.status === 'ok' ? result.diagnostics[0] : undefined }
+  } catch (error) {
+    return { state: 'empty', sample, message: error instanceof Error ? error.message : String(error) }
   }
-  const bound = bindRows(rows, block.binding.mapping, block.binding.transforms, rowFilters)
-  if (bound.rows.length === 0 && !definition.dataOptional) return { state: 'empty' }
-  return { state: 'ready', value: definition.prepare(bound, block.props) }
 }
 
 function MissingComponent({ componentId }: { componentId: string }): ReactElement {

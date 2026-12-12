@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import { createRequire } from 'node:module'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { galleryState, startGalleryCreation, verifyGallery } from './gallery-acceptance.mjs'
+import { galleryState, startGalleryCreation, verifyGallery, verifyHomeTransitions } from './gallery-acceptance.mjs'
 import { draftCases, draftEvidence } from './draft-acceptance.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -152,25 +152,27 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     let refinementAttempts = 0
     const pendingRefinement = Promise.withResolvers()
     const sessions = []
-    const customTemplate = JSON.parse(await readFile(new URL('../src/assets/templates/template-composition-analysis.json', import.meta.url), 'utf8'))
+    const customTemplate = JSON.parse(await readFile(new URL('../src/host/business-layouts/composition-analysis.json', import.meta.url), 'utf8'))
     customTemplate.id = 'custom-11111111-2222-4333-8444-555555555555'
     customTemplate.name = '销售渠道自定义模板'
     let projectCards = []
     let customVisible = false
-    const templateIds = [
-      'template-organization-personnel-structure', 'template-rd-project', 'template-composition-analysis', 'template-employee-personal-profile',
-      'template-employee-profile', 'template-org-profile', 'template-meeting',
-    ]
+    const templateIds = (await readdir(new URL('../src/assets/templates/', import.meta.url)))
+      .filter(file => file.endsWith('.json')).map(file => file.slice(0, -5))
     const hostActions = []
     const recordedRevisions = new Map()
     const failedPreviewLoads = new Set()
     const nativeConnections = []
+    const contexts = new Map()
+    let failSummary = true
+    let pauseSummary
     let finishDraftTarget
     let delayHistoryPage = true
     let delayGalleryStage = false
     let finishGalleryStage
     let restoreDraftState
     let workspace
+    let offline = true
     let activeSessionId
     const snapshot = () => ({ workspace, activeSessionId, sessions: sessions.map(session => ({ ...session, title: session.name })) })
     const sync = () => page.evaluate(state => window.updateNativeGallery(state), snapshot())
@@ -219,7 +221,10 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       }
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/templates-list') return route.fulfill({ json: { ok: true, templates: [
         ...templateIds.map(id => ({ id, name: id })),
-        ...(customVisible ? [{ id: customTemplate.id, name: customTemplate.name, kind: 'group' }] : []),
+        ...(customVisible ? [
+          { id: customTemplate.id, name: customTemplate.name, kind: 'workbench', description: '测试用途' },
+          { id: 'custom-22222222-2222-4333-8444-555555555555', name: '测试组件组', kind: 'group' },
+        ] : []),
       ] } })
       if (url.hostname === '127.0.0.1' && url.pathname === '/api/zx-visual-workbench/template-preview') {
         const id = route.request().postDataJSON().id
@@ -270,7 +275,19 @@ test('the default workbench gallery manages native chats, drafts and responsive 
           return route.fulfill({ json: { ok: true } })
         }
         if (action === 'gallery-workbenches-list') return route.fulfill({ json: { ok: true, artifacts: [] } })
+        if (action === 'gallery-creation-summary') {
+          if (failSummary) {
+            failSummary = false
+            return route.fulfill({ json: { ok: false, error: { code: 'network', message: '暂时无法恢复会话' } } })
+          }
+          if (pauseSummary) await pauseSummary
+
+          const saved = contexts.get(body.sessionId)
+          return route.fulfill({ json: { ok: true, componentCount: saved?.components.length ?? 0,
+            templateName: saved?.templateId ? monthly.name : undefined } })
+        }
         if (action === 'gallery-creation-context') {
+          contexts.set(body.sessionId, body)
           assert.ok(sessions.some(session => session.id === body.sessionId))
           return route.fulfill({ json: { ok: true } })
         }
@@ -282,6 +299,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
           }
         } else {
           assert.equal(action, 'gallery-workspace-state')
+          if (offline) return route.fulfill({ status: 503, json: { ok: false, error: { message: '工作区暂时不可用' } } })
         }
         await route.fulfill({ json: { ok: true, workspace, sessions, activeSessionId: sessions[0]?.id } })
         if (action === 'gallery-workspace-open') await sync()
@@ -296,7 +314,43 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     }
     await page.goto('http://127.0.0.1/gallery')
     await mount()
+    const offlineWarning = page.getByRole('alert').filter({ hasText: '工作区暂时不可用' })
+    await offlineWarning.waitFor({ timeout: 5000 })
+    assert.ok(await page.getByRole('button', { name: '新建数图', exact: true }).isDisabled())
+    offline = false
+    await offlineWarning.getByRole('button', { name: '重试', exact: true }).click()
+    await offlineWarning.waitFor({ state: 'hidden' })
+    await page.getByRole('alert').filter({ hasText: '暂时无法恢复会话' }).waitFor()
+    assert.deepEqual(nativeConnections, [workspace.id])
+    await page.getByRole('button', { name: '重试', exact: true }).click()
+    const entry = page.locator('.vw-gallery-chat')
+    await entry.locator('[data-composer-input]').waitFor()
+    assert.deepEqual(nativeConnections, [workspace.id, workspace.id])
+    assert.equal(sessions.length, 1)
+    assert.equal(contexts.size, 0, 'Entering never resets the existing creation context')
+    const viewport = page.viewportSize()
+    for (const [width, colorScheme] of [[520, 'dark'], [760, 'light'], [1200, 'dark']]) {
+      await page.setViewportSize({ width, height: viewport.height })
+      await page.emulateMedia({ colorScheme })
+      await page.locator(`.vw-gallery-shell[data-preview-theme="${colorScheme}"]`).waitFor()
+      await entry.getByRole('button', { name: '分步设计' }).waitFor()
+      assert.ok(await entry.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'entry-' + width + '-' + colorScheme + '.png') })
+    }
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ colorScheme: 'light' })
     const reopen = async () => { await page.reload(); await mount() }
+    const paused = Promise.withResolvers()
+    pauseSummary = paused.promise
+    const pending = page.waitForRequest(request => request.url().endsWith('/gallery-creation-summary'))
+    await reopen()
+    await pending
+    await page.getByRole('button', { name: '我的数图', exact: true }).click()
+    paused.resolve()
+    pauseSummary = undefined
+    await page.getByRole('heading', { name: '我的数图', exact: true }).waitFor()
+    assert.equal(await entry.count(), 0, 'A late workspace connection must not take over the library')
+    await reopen()
     const { firstSession } = await verifyGallery(page, {
       reopen,
       switchTheme: colorScheme => page.emulateMedia({ colorScheme }),
@@ -305,6 +359,65 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await startGalleryCreation(page)
     const starter = page.getByRole('complementary', { name: '会话', exact: true })
     const input = starter.getByRole('textbox', { name: '消息内容' })
+    const demand = '会议投屏，比较各车间返修费用和月度变化，下面放明细'
+    await input.fill(demand)
+    const planButton = starter.getByRole('button', { name: '分步设计', exact: true })
+    await planButton.click()
+    const plan = page.getByRole('dialog', { name: '分步设计', exact: true })
+    await plan.locator('[data-preview-state="ready"]').waitFor()
+    assert.equal(await plan.getByLabel('比较对象').inputValue(), '车间')
+    assert.equal(await plan.getByLabel('汇总指标').inputValue(), '返修费用')
+    const nextStep = plan.getByRole('button', { name: '下一步' })
+    const measureField = plan.getByRole('textbox', { name: '汇总指标' })
+    await measureField.fill('人均费用')
+    assert.ok(await nextStep.isDisabled())
+    await measureField.fill('返修费用')
+    await plan.getByRole('button', { name: '纵向阅读' }).click()
+    await page.setViewportSize({ width: 620, height: 800 })
+    await plan.locator('.zx-infinite-card').nth(2).waitFor()
+    await plan.locator('[data-preview-review="reflowed"], [data-preview-review="fallback"]').waitFor({ timeout: 6000 })
+    const tableBounds = await plan.locator('table').evaluate(async table => {
+      const parent = table.parentElement
+      for (let i = 0; i < 60; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        if (parent.clientWidth > 0 && parent.scrollWidth <= parent.clientWidth + 2) break
+      }
+      return { width: parent.clientWidth, content: parent.scrollWidth, labels: Array.from(table.querySelectorAll('th'), th => th.textContent) }
+    })
+    assert.ok(tableBounds.width > 0 && tableBounds.content <= tableBounds.width + 2, JSON.stringify(tableBounds))
+    assert.ok(await plan.evaluate(element => element.scrollWidth <= element.clientWidth + 1))
+    assert.ok(await nextStep.isVisible())
+    await page.setViewportSize(viewport)
+    await plan.getByRole('button', { name: '会议投屏' }).click()
+    await nextStep.click()
+    await plan.getByRole('button', { name: '添加区域' }).click()
+    assert.ok(await nextStep.isDisabled(), 'Four sections need the scrolling format')
+    await plan.getByRole('button', { name: '移除构成占比' }).click()
+    await plan.getByLabel('区域 1').selectOption('bars')
+    await plan.getByRole('button', { name: '移除月度趋势' }).click()
+    await plan.getByRole('button', { name: '添加区域' }).click()
+    await plan.getByRole('button', { name: '上移月度趋势' }).click()
+    await plan.getByLabel('区域 1').selectOption('rank')
+    await plan.locator('.zx-infinite-card').nth(2).waitFor()
+    if (screenshotDir) {
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: join(screenshotDir, 'story-light.png') })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: join(screenshotDir, 'story-dark.png') })
+      await page.emulateMedia({ colorScheme: 'light' })
+    }
+    await nextStep.click()
+    await plan.getByRole('button', { name: '上一步' }).click()
+    await page.keyboard.press('Escape')
+    assert.equal(await input.textContent(), demand)
+    await planButton.click()
+    await nextStep.click()
+    await nextStep.click()
+    await plan.getByRole('button', { name: '生成这份草稿' }).click()
+    await plan.waitFor({ state: 'hidden' })
+    const sentBrief = await page.evaluate(() => window.quickSubmissions.at(-1))
+    assert.match(sentBrief, /按设计大纲生成数图草稿.*车间.*返修费用.*横条排名、月度趋势、明细表/su)
     await input.fill('这些是稍后要发送的独立要求')
     await starter.getByRole('button', { name: '招聘漏斗', exact: true }).click()
     const presetPrompt = await page.evaluate(() => window.quickSubmissions.at(-1))
@@ -337,19 +450,49 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       const style = getComputedStyle(node)
       return { weight: style.fontWeight, background: style.backgroundImage, color: style.color }
     }), { weight: '800', background: 'none', color: 'rgb(16, 24, 39)' })
-    const createBounds = await page.locator('.vw-gallery-create').boundingBox()
-    const searchBounds = await page.locator('.vw-gallery-search').boundingBox()
-    assert.ok(Math.abs(createBounds.height - searchBounds.height) <= 2)
-    assert.ok(Math.abs(createBounds.y + createBounds.height / 2 - searchBounds.y - searchBounds.height / 2) <= 1)
+    assert.equal(await page.getByRole('searchbox').count(), 0, 'Work search is hidden during a conversation')
     await input.fill('请设计一张按部门统计人数的环形图。')
     assert.deepEqual(requests.filter(url => !url.endsWith('/favicon.ico')), [], 'The gallery uses only its local native host routes')
     assert.deepEqual(hostActions.filter(entry => entry.action === 'gallery-workspace-open'), [
       { action: 'gallery-workspace-open', body: {} },
     ])
-    assert.deepEqual(nativeConnections, Array(5).fill(workspace.id))
+    assert.ok(nativeConnections.length >= 5 && nativeConnections.every(id => id === workspace.id))
+    assert.equal(sessions.length, 1)
     assert.equal(activeSessionId, firstSession.id)
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
-    await page.getByRole('button', { name: '组件库', exact: true }).click()
+
+    await verifyHomeTransitions(page, firstSession.id, screenshotDir
+      ? (name, locator) => locator.screenshot({ path: join(screenshotDir, name + '.png') })
+      : undefined)
+    const submission = hostActions.filter(entry => entry.action === 'gallery-creation-context').at(-1).body
+    assert.deepEqual(submission.components.map(item => item.id), ['chart.line', 'chart.bar'])
+    assert.equal(submission.components[0].props.mode, 'multi')
+    assert.equal(submission.components[1].props.orientation, 'horizontal')
+    assert.equal(submission.sessionId, firstSession.id)
+    await page.getByRole('navigation', { name: '数图分类' }).getByRole('button', { name: '组件库', exact: true }).click()
+    const library = page.locator('.vw-gallery-shell')
+    const togglePicks = library.getByRole('button', { name: '选组件', exact: true })
+    await togglePicks.click()
+    const items = library.getByRole('checkbox')
+    const arrange = library.getByRole('button', { name: '让 AI 构图', exact: true })
+    assert.ok(await arrange.isDisabled())
+    for (let index = 0; index < 12; index++) await items.nth(index).check()
+    await page.setViewportSize({ width: 520, height: 860 })
+    assert.ok(await library.locator('.vw-gallery-selection').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    assert.ok(await arrange.isEnabled())
+    if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'selection-520.png') })
+    await page.setViewportSize(viewport)
+    await items.nth(12).click()
+    await library.getByRole('alert').filter({ hasText: '最多选择 12 个组件' }).waitFor()
+    assert.equal(await items.nth(12).isChecked(), false)
+    await items.first().uncheck()
+    await items.nth(12).check()
+    assert.equal(await library.getByRole('checkbox', { checked: true }).count(), 12)
+    await togglePicks.click()
+    await togglePicks.click()
+    assert.ok(await arrange.isDisabled())
+    assert.equal(await library.getByRole('checkbox', { checked: true }).count(), 0)
+    await togglePicks.click()
     const lineCard = page.locator('.vw-gallery-card[data-component-id="chart.line"]:not([data-component-variant])')
     await lineCard.getByRole('button', { name: '查看详情', exact: true }).click()
     const lineDetails = page.getByRole('dialog', { name: '折线图' })
@@ -395,34 +538,48 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     for (const category of ['经营分析', '智能人力', '自定义模板']) {
       assert.equal(await page.getByRole('button', { name: category, exact: true }).count(), 0)
     }
-    const meeting = await readFile(new URL('../src/assets/templates/template-meeting.json', import.meta.url), 'utf8').then(JSON.parse)
-    await page.getByRole('button', { name: '会议汇报', exact: true }).click()
-    const template = page.locator('.vw-gallery-card').filter({ has: page.getByRole('heading', { name: meeting.id, exact: true }) })
-    await template.locator('[data-preview-state="ready"]').waitFor()
+    await page.getByRole('button', { name: '我的模板', exact: true }).click()
+    await page.getByRole('heading', { name: customTemplate.name, exact: true }).waitFor()
+    assert.equal(await page.locator('.vw-gallery-card').count(), 1)
+    const monthly = await readFile(new URL('../src/assets/templates/template-monthly.json', import.meta.url), 'utf8').then(JSON.parse)
+    await page.getByRole('button', { name: '概览汇报', exact: true }).click()
+    const template = page.locator('.vw-gallery-card').filter({ has: page.getByRole('heading', { name: monthly.name, exact: true }) })
+    await template.locator('img').evaluate(img => img.decode())
     await template.locator('header').getByRole('button', { name: '查看详情', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: '使用模板', exact: true }).waitFor()
+    const templateDialog = page.getByRole('dialog')
+    await templateDialog.getByRole('button', { name: '使用模板', exact: true }).waitFor()
+    if (screenshotDir) await templateDialog.screenshot({ path: join(screenshotDir, 'template-detail.png') })
+    await templateDialog.getByRole('button', { name: '区域明细' }).click()
+    await templateDialog.getByText('收入与目标（万元）', { exact: true }).first().waitFor()
     await page.getByRole('button', { name: '关闭详情', exact: true }).click()
     const templateStart = template.getByRole('button', { name: '使用模板', exact: true })
-    const templatePreview = await template.locator('.vw-gallery-live-preview').boundingBox()
+    const templatePreview = await template.locator('.vw-gallery-image').boundingBox()
     const ctaBounds = await templateStart.boundingBox()
     assert.ok(ctaBounds.y >= templatePreview.y + templatePreview.height - 1)
     assert.ok(ctaBounds.width >= 150)
     assert.ok(Math.abs(ctaBounds.x + ctaBounds.width / 2 - templatePreview.x - templatePreview.width / 2) <= 1)
     await templateStart.click()
     const fromTemplateChat = page.getByRole('complementary', { name: '会话', exact: true })
-    await fromTemplateChat.getByText(`模板 · ${meeting.name}`, { exact: true }).waitFor()
-    await page.waitForFunction(name => document.querySelector('.vw-gallery-chat [data-composer-input]')?.textContent.includes(name), meeting.name)
+    await fromTemplateChat.getByText(`模板 · ${monthly.name}`, { exact: true }).waitFor()
+    await page.waitForFunction(name => document.querySelector('.vw-gallery-chat [data-composer-input]')?.textContent.includes(name), monthly.name)
     const templatePrompt = await fromTemplateChat.locator('[data-composer-input]').textContent()
     assert.match(templatePrompt, /样式草稿.*布局和组件.*进入画布后再绑定数据/u)
     assert.doesNotMatch(templatePrompt, /可用字段|确认.*数据范围|上传/u)
-    assert.ok(hostActions.some(entry => entry.action === 'gallery-creation-context' && entry.body.templateId === meeting.id))
-    draftEvidence('browser', draftCases.components, { templateId: meeting.id, templatePrompt, templatePages: meeting.pages.map(item => item.id) })
+    assert.ok(hostActions.some(entry => entry.action === 'gallery-creation-context' && entry.body.templateId === monthly.id))
+    draftEvidence('browser', draftCases.components, { templateId: monthly.id, templatePrompt, templatePages: monthly.pages.map(item => item.id) })
+    await reopen()
+    await fromTemplateChat.getByText(`模板 · ${monthly.name}`, { exact: true }).waitFor()
+    assert.equal(contexts.get(firstSession.id).templateId, monthly.id)
     await fromTemplateChat.getByRole('button', { name: '关闭会话', exact: true }).click()
     customVisible = false
     await startGalleryCreation(page, '空白画布')
     await page.locator('.vw-canvas-shell').waitFor()
     await reopen()
     await page.locator('.vw-gallery-shell').waitFor()
+    await entry.getByRole('button', { name: '空白画布', exact: true }).click()
+    await page.locator('.vw-canvas-shell').waitFor()
+    await reopen()
+    await entry.locator('[data-composer-input]').waitFor()
     const recorded = {
       sessionId: firstSession.id, artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '未命名数图', gallerySession: true,
       doc: {
@@ -472,7 +629,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await composer.waitFor()
     const chatPane = creation.locator('.vw-gallery-draft-chat')
     const preview = creation.getByRole('complementary', { name: '草稿预览', exact: true })
-    const expectChatAtRight = async (draftOpen) => {
+    const expectDraftLayout = async (draftOpen) => {
       const measured = await page.waitForFunction(() => {
         const main = document.querySelector('.vw-gallery-main').getBoundingClientRect()
         const drawer = document.querySelector('.vw-gallery-chat').getBoundingClientRect()
@@ -483,16 +640,17 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       const { main, chat, draft } = await measured.jsonValue()
       await measured.dispose()
       assert.equal(Boolean(draft), draftOpen)
-      assert.ok(Math.abs(main.right - chat.right) <= 2, 'The native conversation reaches the right edge of the workbench')
+      if (draftOpen) assert.ok(Math.abs(main.left - chat.left) <= 2, 'Review aligns the conversation to the left')
+      else assert.ok(Math.abs(main.left + main.right - chat.left - chat.right) <= 2, 'Standalone conversation is centered')
       if (draftOpen) {
-        assert.ok(draft.width > 0 && draft.right <= chat.left + 1, 'The draft is left of the native conversation')
-        assert.ok(Math.abs(draft.left - main.left) <= 1 && Math.abs(draft.right - chat.left) <= 1,
-          'The draft meets the left edge of the available workspace and the chat without gutters')
+        assert.ok(draft.width > 0 && draft.left >= chat.right - 1, 'The draft is right of the native conversation')
+        assert.ok(Math.abs(draft.right - main.right) <= 1 && Math.abs(draft.left - chat.right) <= 1,
+          'The draft meets the right edge of the available workspace and the chat without gutters')
         assert.ok(Math.abs(draft.top - chat.top) <= 1 && Math.abs(draft.bottom - chat.bottom) <= 1,
           'Draft and native conversation remain on the same row')
       }
     }
-    await expectChatAtRight(false)
+    await expectDraftLayout(false)
     await composer.evaluate(node => { node.dataset.preservedComposer = 'true' })
     const deliver = (receipt, seq, historical = false) => page.evaluate(({ receipt, seq, historical }) => {
       window.dispatchEvent(new CustomEvent('native-workbench-result', {
@@ -547,13 +705,25 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.deepEqual(await palette('light'), lightDraft)
     assert.equal(await preview.getByText('待绑定数据', { exact: true }).count(), 0)
     assert.match(await creation.locator('.vw-gallery-draft-guide').textContent(), /进入画布编辑/u)
-    await expectChatAtRight(true)
+    await expectDraftLayout(true)
+    if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'review.png') })
+    await composer.fill('')
+    const pickCard = async () => {
+      const rect = await preview.locator('.zx-infinite-card').first().boundingBox()
+      await page.mouse.click(rect.x + 24, rect.y + 16)
+    }
+    await pickCard()
+    assert.match(await composer.textContent(), /只修改第1张/u)
+    await composer.fill('保留我输入的内容')
+    await pickCard()
+    assert.equal(await composer.textContent(), '保留我输入的内容')
+    await composer.fill('')
     await page.setViewportSize({ width: 1560, height: 860 })
-    await expectChatAtRight(true)
-    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-    await expectChatAtRight(true)
-    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
+    await expectDraftLayout(true)
     await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await expectDraftLayout(true)
+    assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
+    await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
     await page.setViewportSize({ width: 1200, height: 860 })
     assert.equal(await composer.getAttribute('data-preserved-composer'), 'true', 'Opening a preview keeps the native composer mounted')
     const businessTitle = preview.getByRole('heading', { name: latestDraft.title, exact: true })
@@ -561,13 +731,13 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.ok(await fontSize(businessTitle) > await fontSize(preview.getByText('草稿预览', { exact: true })),
       'The business title has higher visual priority than the preview label')
     await page.setViewportSize({ width: 620, height: 860 })
-    await expectChatAtRight(true)
+    await expectDraftLayout(true)
     assert.ok(await businessTitle.evaluate(node => node.scrollWidth <= node.clientWidth + 1
       && node.offsetHeight > parseFloat(getComputedStyle(node).lineHeight)), 'A long business title wraps in narrow windows')
     await page.setViewportSize({ width: 1200, height: 860 })
     await preview.getByRole('button', { name: '收起草稿预览', exact: true }).click()
     await preview.waitFor({ state: 'hidden' })
-    await expectChatAtRight(false)
+    await expectDraftLayout(false)
     await creation.locator('.vw-result-card').first().getByRole('button', { name: '查看草稿', exact: true }).click()
     assert.equal(await preview.getAttribute('data-draft-revision'), recorded.revisionId)
     await page.waitForFunction(() => !document.querySelector('.vw-gallery-draft-chat [data-gallery-conversation] [inert]'))
@@ -605,16 +775,20 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await outline.getByRole('heading', { name: '保留长标题和说明内容', exact: true }).waitFor()
     await outline.getByText('legacy.unavailable', { exact: true }).waitFor()
     await outline.getByText('分组柱状图', { exact: true }).waitFor()
+    await preview.locator('[data-preview-review="outline"][data-preview-repair="2"]').waitFor({ timeout: 8000 })
     assert.equal(await preview.locator('[data-preview-review="outline"]').getAttribute('data-preview-repair'), '2',
       'When the compact chart and text render still overflows, the outline preserves the content and selected variants')
     assert.match(await outline.textContent(), /说明结束/u, 'The full original explanation remains readable')
     const outlineThemes = {}
     await page.setViewportSize({ width: 748, height: 860 })
-    await expectChatAtRight(true)
+    await expectDraftLayout(true)
     await preview.getByRole('heading', { name: '招聘漏斗', exact: true }).waitFor()
     assert.ok(await chatPane.locator('[data-composer-input]').isVisible())
     const draftScroll = preview.locator('.vw-gallery-draft-scroll')
-    assert.ok(await draftScroll.evaluate(node => node.scrollHeight > node.clientHeight), 'The long outline scrolls within the draft pane')
+    await page.waitForFunction(() => {
+      const scroll = document.querySelector('.vw-gallery-draft-scroll')
+      return scroll?.querySelector('.vw-gallery-draft-outline') && scroll.scrollHeight > scroll.clientHeight
+    }, undefined, { timeout: 8000 })
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme })
       await page.waitForFunction(theme => document.querySelector('.vw-gallery-shell')?.dataset.previewTheme === theme, theme)
@@ -661,11 +835,11 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.getByText('会话成果版本 first-revision', { exact: true }).waitFor()
     await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
     await page.locator('.vw-workspace-canvas').getByRole('region', { name: '招聘转化', exact: true })
-      .getByText('待绑定数据', { exact: true }).waitFor()
+      .getByText('效果示意', { exact: true }).waitFor()
     assert.equal(await page.locator('.vw-workspace-canvas > .zx-compact').evaluate(node => getComputedStyle(node).colorScheme), 'light',
       'Entering the canvas carries the saved work theme')
     await page.emulateMedia({ colorScheme: 'light' })
-    draftEvidence('browser', draftCases.illustration, { preview: 'sample stage 投递', canvas: '待绑定数据' })
+    draftEvidence('browser', draftCases.illustration, { preview: 'sample stage 投递', canvas: '效果示意' })
     draftEvidence('browser', draftCases.recover, { previewLoadFailure: true, previewRetrySucceeded: true,
       targetWriteFailure: true, unsentMessageRetained: true, targetRetrySucceeded: true, unknownComponentId: 'legacy.unavailable' })
     await page.waitForFunction(() => document.querySelector('.vw-chat-overlay')?.textContent.includes('作用范围 · 当前页'))
@@ -676,6 +850,12 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.getByRole('button', { name: '页面 1', exact: true }).click()
     const editor = page.locator('.vw-chat-overlay').getByRole('textbox', { name: '消息内容' })
     await editor.fill('调整第一张图')
+    await page.locator('.vw-all-components').click()
+    await page.getByRole('region', {name:'组件库', exact:true}).waitFor()
+    assert.equal(await editor.isVisible(), true)
+    await page.getByRole('button',{name:'收起组件库',exact:true}).click()
+    await editor.waitFor()
+    assert.equal(await editor.textContent(), '调整第一张图')
     const card = page.locator('.vw-workspace-canvas').getByRole('region', { name: '部门分析', exact: true })
     await card.getByText('待绑定数据', { exact: true }).waitFor()
     await card.getByText('部门分析', { exact: true }).click()
@@ -742,7 +922,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
 
     sessions.push(...Array.from({ length: 24 }, (_, index) => ({ id: `older-${index}`, name: `历史会话 ${index + 1}` })))
     await sync()
-    await history.getByRole('button', { name: '历史会话', exact: true }).click()
+    assert.equal(await history.getByRole('button', { name: '历史会话', exact: true }).getAttribute('aria-expanded'), 'true')
     await history.getByRole('button', { name: '历史会话 24', exact: true }).waitFor()
     sessions[1].name = '在外部工作区重命名'
     sessions[2].archived = true
@@ -805,7 +985,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.locator('[data-component-id="chart.matrix"]').getByRole('button', { name: '查看详情' }).click()
     const matrixDetail = page.getByRole('dialog', { name: '行列矩阵' })
     await matrixDetail.getByRole('button', { name: '添加到画布' }).click()
-    await page.locator('.zx-compact [data-chart-engine="echarts"] svg').first().waitFor()
+    await page.locator('.vw-workspace-canvas .zx-compact [data-chart-engine="echarts"] svg').first().waitFor()
     assert.equal(await page.locator('.vw-gallery-shell').count(), 0)
     assert.deepEqual(errors, [])
   } finally {

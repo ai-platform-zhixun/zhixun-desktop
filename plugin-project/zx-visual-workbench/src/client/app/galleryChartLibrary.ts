@@ -105,9 +105,14 @@ export function galleryLibraryResults(category: GalleryChartGroupId | undefined,
   return { bindable, builtIn }
 }
 
-function countLibraryCards(category?: GalleryChartGroupId): number {
+function countLibraryCards(category?: GalleryChartGroupId, selecting = false): number {
   const { bindable, builtIn } = galleryLibraryResults(category, undefined, '')
-  return bindable.length + builtIn.length
+  return bindable.length + (selecting ? 0 : builtIn.length)
+}
+
+export const selectableLibraryCounts = {
+  all: countLibraryCards(undefined, true),
+  byType: new Map(galleryChartGroups.map(({ id }) => [id, countLibraryCards(id, true)])),
 }
 
 export const galleryLibraryCounts = {

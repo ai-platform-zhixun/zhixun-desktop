@@ -1,0 +1,384 @@
+{
+  "id": "template-monthly",
+  "templateId": "template-monthly",
+  "name": "月度经营概览",
+  "description": "先看收入和目标，再查各区域的贡献与差距。",
+  "version": "1.0.0",
+  "theme": {
+    "mode": "light",
+    "accent": "#386bdf",
+    "density": "compact"
+  },
+  "pages": [
+    {
+      "id": "monthly-1",
+      "name": "经营概览",
+      "layout": "grid",
+      "filters": [],
+      "blocks": [
+        {
+          "id": "monthly-1-1",
+          "x": 0,
+          "y": 0,
+          "componentId": "ui.metric-card",
+          "title": "六月收入",
+          "w": 4,
+          "h": 4,
+          "props": {
+            "unit": "万元"
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "数值": 1200
+              }
+            ],
+            "mapping": {
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-1-1",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        },
+        {
+          "id": "monthly-1-2",
+          "x": 4,
+          "y": 0,
+          "componentId": "ui.metric-card",
+          "title": "月度目标",
+          "w": 4,
+          "h": 4,
+          "props": {
+            "unit": "万元"
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "数值": 1200
+              }
+            ],
+            "mapping": {
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-1-2",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        },
+        {
+          "id": "monthly-1-3",
+          "x": 8,
+          "y": 0,
+          "componentId": "ui.metric-card",
+          "title": "达成率",
+          "w": 4,
+          "h": 4,
+          "props": {
+            "unit": "%"
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "数值": 100
+              }
+            ],
+            "mapping": {
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-1-3",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        },
+        {
+          "id": "monthly-1-4",
+          "x": 0,
+          "y": 4,
+          "componentId": "chart.line",
+          "title": "上半年收入走势（万元）",
+          "w": 8,
+          "h": 10,
+          "props": {
+            "smooth": false
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "类别": "1月",
+                "数值": 820
+              },
+              {
+                "类别": "2月",
+                "数值": 780
+              },
+              {
+                "类别": "3月",
+                "数值": 950
+              },
+              {
+                "类别": "4月",
+                "数值": 1030
+              },
+              {
+                "类别": "5月",
+                "数值": 1100
+              },
+              {
+                "类别": "6月",
+                "数值": 1200
+              }
+            ],
+            "mapping": {
+              "category": "类别",
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-1-4",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        },
+        {
+          "id": "monthly-1-5",
+          "x": 8,
+          "y": 4,
+          "componentId": "chart.pie",
+          "title": "六月区域贡献",
+          "w": 4,
+          "h": 10,
+          "props": {
+            "mode": "donut"
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "类别": "华东",
+                "数值": 420
+              },
+              {
+                "类别": "华南",
+                "数值": 320
+              },
+              {
+                "类别": "华北",
+                "数值": 280
+              },
+              {
+                "类别": "西部",
+                "数值": 180
+              }
+            ],
+            "mapping": {
+              "category": "类别",
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-1-5",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "monthly-2",
+      "name": "区域明细",
+      "layout": "grid",
+      "filters": [],
+      "blocks": [
+        {
+          "id": "monthly-2-1",
+          "x": 0,
+          "y": 0,
+          "componentId": "chart.bar",
+          "title": "六月收入排行（万元）",
+          "w": 6,
+          "h": 9,
+          "props": {
+            "orientation": "horizontal"
+          },
+          "draftExample": {
+            "rows": [
+              {
+                "类别": "华东",
+                "数值": 420
+              },
+              {
+                "类别": "华南",
+                "数值": 320
+              },
+              {
+                "类别": "华北",
+                "数值": 280
+              },
+              {
+                "类别": "西部",
+                "数值": 180
+              }
+            ],
+            "mapping": {
+              "category": "类别",
+              "value": "数值"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-2-1",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        },
+        {
+          "id": "monthly-2-2",
+          "x": 6,
+          "y": 0,
+          "componentId": "ui.table",
+          "title": "收入与目标（万元）",
+          "w": 6,
+          "h": 9,
+          "props": {},
+          "draftExample": {
+            "rows": [
+              {
+                "区域": "华东",
+                "收入": 420,
+                "目标": 400,
+                "达成率": "105%"
+              },
+              {
+                "区域": "华南",
+                "收入": 320,
+                "目标": 300,
+                "达成率": "106.7%"
+              },
+              {
+                "区域": "华北",
+                "收入": 280,
+                "目标": 300,
+                "达成率": "93.3%"
+              },
+              {
+                "区域": "西部",
+                "收入": 180,
+                "目标": 200,
+                "达成率": "90%"
+              }
+            ],
+            "mapping": {
+              "label": "区域",
+              "detail": "收入"
+            }
+          },
+          "style": {},
+          "binding": {
+            "sourceId": "ds-monthly-2-2",
+            "mapping": {},
+            "pending": true,
+            "transforms": []
+          }
+        }
+      ]
+    }
+  ],
+  "dataSources": [
+    {
+      "id": "ds-monthly-1-1",
+      "name": "六月收入",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-1-2",
+      "name": "月度目标",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-1-3",
+      "name": "达成率",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-1-4",
+      "name": "上半年收入走势（万元）",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "类别",
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-1-5",
+      "name": "六月区域贡献",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "类别",
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-2-1",
+      "name": "六月收入排行（万元）",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "类别",
+        "数值"
+      ],
+      "rows": []
+    },
+    {
+      "id": "ds-monthly-2-2",
+      "name": "收入与目标（万元）",
+      "kind": "inline",
+      "classification": "pending",
+      "fields": [
+        "区域",
+        "收入",
+        "目标",
+        "达成率"
+      ],
+      "rows": []
+    }
+  ],
+  "interactions": [],
+  "dependencies": {},
+  "updatedAt": ""
+}

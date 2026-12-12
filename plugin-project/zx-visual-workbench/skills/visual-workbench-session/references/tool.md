@@ -16,6 +16,8 @@
 
 ## 画布审阅
 
-`edit` 需要 `artifactId`、`revisionId`、`pageId` 和 `edits`。每个条目用 `blockId` 指定当前页的卡片。可修改 `title`、`props`、`style`、`x`、`y`、`width`、`height`，或提供已保存的 `sourceId`、`mapping`、`transforms`。位置和尺寸使用工作区像素，保留未修改卡片。工具输出含基准版本。用户打开结果卡，在画布中应用并保存时才建立正式版本。对换图、增删组件和变更联动，说明影响后引导用户在画布完成。
+画布上下文带有工作副本序号时，用 `kind=edit`、`artifactId`、`revisionId`、`pageId` 和 `actions` 提交同一轮要求。每项给出 `type`、当前页面的 `id` 和相应参数。排序、方向、颜色、标题和尺寸可以直接调整并撤销。换型、增删、绑定、联动和排列在原画布确认。复合修改按最高风险处理。只用当前数据集，不提交原始记录。具体字段见[画布编辑](../../visual-workbench-canvas/SKILL.md)。
+
+兼容调用可以用 `edits` 替代 `actions`。每项用 `blockId` 指定卡片，可提供 `title`、`props`、`style`、`x`、`y`、`width`、`height`，或提供已有的 `sourceId`、`mapping`、`transforms`。位置和尺寸使用画布像素。缺少工作副本序号时，用该格式生成带基准版本的候选，在结果卡打开审阅。只有用户保存后才建立正式版本。
 
 生成工具返回 `sessionId`、`artifactId`、`revisionId`、`title`。在回复中报告实际使用的数据、计算口径和下一步操作。对验证失败说明具体字段、组件或版本。

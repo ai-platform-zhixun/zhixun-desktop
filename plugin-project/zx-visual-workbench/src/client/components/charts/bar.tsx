@@ -1,4 +1,5 @@
 import { ReferenceGuides, referenceGuides, referenceGuideProperties } from './referenceGuides'
+import { rankedColors } from './rankedColors'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { defineComponent } from '../../registry/types'
@@ -55,7 +56,11 @@ export function barRankingSample() {
 function prepareBar(bound: BoundData, config: Record<string, unknown>): BarData {
   if (config['mode'] === 'ranking') return prepareRanking(bound)
   const categoryField = bound.mapping.category
-  const seriesFields = [bound.mapping.value, bound.mapping.series].filter((f): f is string => typeof f === 'string')
+  // Multi-column draft bindings use comma-separated names. A physical column
+  // with that exact name takes precedence, as it does during validation.
+  const valueField = bound.mapping.value
+  const seriesFields = !valueField ? [] : bound.rows.some(entry => Object.hasOwn(entry, valueField))
+    ? [valueField] : valueField.split(/[,，、;；]/u).map(name => name.trim()).filter(Boolean)
   const useSeriesField = typeof bound.mapping.series === 'string' && typeof bound.mapping.value === 'string'
   const categories: string[] = []
   const index = new Map<string, number>()
@@ -174,10 +179,13 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
     min = min < 0 ? -100 : 0
     max = max > 0 || min === 0 ? 100 : 0
   } else if (min === 0) max = Math.max(1, max)
-  const format = (value: number): string => style['valueFormat'] === 'plain' ? String(value) : formatNumber(value)
+  const format = (value: number): string => config.percent === true && !percent ? `${(value * 100).toFixed(2)}%` : style['valueFormat'] === 'plain' ? String(value) : formatNumber(value)
   const formatPercent = (value: number) => `${Number(value.toFixed(1))}%`
-  const share = (value: number): string => percent || min < 0 ? '' : pctText(value, data.total)
+  const share = (value: number): string => percent || min < 0 || config.percent === true ? '' : pctText(value, data.total)
+  const highlights = single ? rankedColors(categories, series[0].values, config) : undefined
   const barColor = (ci: number, si: number): string => {
+    const highlight = highlights?.get(ci)
+    if (highlight) return highlight
     if (single && colorMode === 'category') return colorAt(ci, style)
     if (single && colorMode === 'accent') return accent
     return colorAt(si, style)
@@ -501,6 +509,8 @@ export const barChart = defineComponent<BarData>({
       showGrid: { type: 'boolean', title: { zh: '显示网格线', en: 'Show grid' }, default: true },
       barRadius: { type: 'number', title: { zh: '圆角', en: 'Corner radius' }, default: 3, min: 0, max: 12 },
       maxBars: { type: 'number', title: { zh: '最大柱数', en: 'Max bars' }, default: 30, min: 2, max: 200 },
+      highlightTop: { type: 'number', title: { zh: '单系列高亮前几名', en: 'Highlight top bars' }, default: 0, min: 0, max: 200 },
+      highlightColor: { type: 'color', title: { zh: '高亮颜色', en: 'Highlight color' }, default: '#dc2626' },
     },
   },
   styleSchema: {

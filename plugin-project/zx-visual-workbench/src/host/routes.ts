@@ -1,3 +1,4 @@
+import { isRecord } from '../shared/schema'
 import { galleryTemplateCategory } from '../shared/galleryTemplates'
 /**
  * Host fetch routes for the workbench client: project CRUD, revisions,
@@ -137,8 +138,10 @@ function usableTemplateFactory(componentIds?: ReadonlySet<string>) {
 handle('templates-list', async (deps, body) => {
   const usable = usableTemplateFactory(await deps.componentIds?.())
   const bundled = deps.templates().filter(usable).map(doc => ({ id: doc.id, name: doc.name, description: doc.description, kind: bundledTemplateKind(doc.id) }))
-  if (body.gallery === true) return { ok: true, templates: bundled.filter(item => galleryTemplateCategory(item.id)) }
-  return { ok: true, templates: [...bundled, ...await listUserTemplates(deps.storage, usable)] }
+  const templates = [...bundled, ...await listUserTemplates(deps.storage, usable)]
+  return { ok: true, templates: body.gallery === true
+    ? templates.filter(item => item.kind === 'workbench' && galleryTemplateCategory(item.id))
+    : templates }
 })
 
 handle('template-save', async (deps, body) => {
@@ -231,6 +234,14 @@ handle('gallery-session-select', async (deps, body, signal) => ({
   ok: true, ...await galleryStore(deps).selectSession(requiredText(body['sessionId'], '会话 ID'), signal),
 }))
 
+handle('gallery-creation-summary', async (deps, body) => {
+  const store = galleryStore(deps)
+  const id = requiredText(body.sessionId, '会话 ID')
+  if (!await store.containsSession(id)) throw new StoreError('not-found', '该会话不属于数图工作区。')
+  await store.loadCreation(id)
+  return { ok: true, componentCount: store.creationFor(id).length, templateName: store.creationTemplateFor(id)?.name }
+})
+
 handle('gallery-creation-context', async (deps, body) => {
   const template = body.templateId === undefined ? undefined : await requireUsableTemplate(deps, requiredText(body.templateId, '模板 ID'))
   const structure: WorkbenchDoc | undefined = template && {
@@ -319,9 +330,13 @@ handle('gallery-canvas-context', async (deps, body, signal) => {
   const gallery = galleryStore(deps)
   if (body.artifactId === undefined) {
     await gallery.setCanvas(sessionId, undefined, signal)
+    deps.projectConversations?.canvas.release(sessionId)
     return { ok: true }
   }
-  const { doc, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
+  const { doc: saved, receipt } = sessionStore(deps).get(sessionId, requiredText(body.artifactId, '成果 ID'), requiredText(body.revisionId, '版本 ID'))
+  const snapshot = body.snapshot === undefined ? undefined : deps.projectConversations?.canvas.prepare(sessionId, receipt.artifactId,
+    receipt.revisionId, requiredText(body.pageId, '页面 ID'), body.selectedBlockIds, body.snapshot, deps.maxDocumentBytes ?? 4 * 1024 * 1024)
+  const doc = snapshot?.doc ?? saved
   const page = doc.pages.find(item => item.id === body.pageId)
   if (!page) throw new StoreError('not-found', '此版本没有指定页面。请先保存画布。')
   const ids = new Set(Array.isArray(body.selectedBlockIds) ? body.selectedBlockIds.slice(0, 60) : [])
@@ -333,6 +348,24 @@ handle('gallery-canvas-context', async (deps, body, signal) => {
     sources: doc.dataSources.slice(0, 24).map(source => ({ id: source.id, name: source.name,
       fields: (source.fields ?? Object.keys(source.rows[0] ?? {})).slice(0, 128) })),
   }, signal)
+  if (!snapshot) deps.projectConversations?.canvas.release(sessionId)
+  const token = snapshot?.commit(() => sessionStore(deps).currentRevision(sessionId, receipt.artifactId) === receipt.revisionId)
+  return { ok: true, token }
+})
+
+handle('canvas-result', async (deps, body, signal) => {
+  const canvas = deps.projectConversations?.canvas
+  if (!canvas) throw new StoreError('unavailable', '画布会话服务暂不可用。')
+  const result = await canvas.result(requiredText(body.sessionId, '会话 ID'), requiredText(body.clientId, '编辑器标识'),
+    requiredText(body.token, '画布标识'), body.after, signal)
+  return { ok: true, result }
+})
+
+handle('canvas-release', async (deps, body, signal) => {
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  if (deps.projectConversations?.canvas.release(sessionId, requiredText(body.clientId, '编辑器标识')) && deps.galleryWorkspace?.canvasFor(sessionId)) {
+    await deps.galleryWorkspace.setCanvas(sessionId, undefined, signal)
+  }
   return { ok: true }
 })
 
@@ -348,8 +381,14 @@ handle('project-conversation-open', async (deps, body) => {
 handle('project-conversation-context', async (deps, body) => {
   const service = deps.projectConversations
   if (service === undefined) throw new StoreError('unavailable', '智询项目会话服务暂不可用。')
-  await service.setContext(requiredText(body['projectId'], '项目 ID'), requiredText(body['sessionId'], '会话 ID'), body['context'])
-  return { ok: true }
+  const id = requiredText(body.projectId, '项目 ID')
+  const sessionId = requiredText(body.sessionId, '会话 ID')
+  const context = body.context
+  if (!isRecord(context)) throw new StoreError('bad-request', '工作台上下文格式无效。')
+  await service.setContext(id, sessionId, context)
+  const snapshot = body.snapshot === undefined ? undefined : service.canvas.prepare(sessionId, id, 'project',
+    requiredText(context.pageId, '页面 ID'), context.selectedBlockIds, body.snapshot, deps.maxDocumentBytes ?? 4 * 1024 * 1024)
+  return { ok: true, token: snapshot?.commit() }
 })
 
 handle('export-project', async (deps, body) => {

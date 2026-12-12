@@ -1,6 +1,7 @@
 import type { BarSeriesOption, CustomSeriesOption, EChartsOption, LineSeriesOption, ScatterSeriesOption } from 'echarts'
 import { graphic } from 'echarts/core'
 import type { barChart } from '../bar'
+import { rankedColors } from '../rankedColors'
 import type { CartesianData } from '../basic/cartesian'
 import type { ScatterData } from '../basic/scatter'
 import type { dshContextStackedBar } from '../../dshcontext/stackedBar'
@@ -58,19 +59,26 @@ export const barOptions: ChartOptions<ReturnType<typeof barChart.prepare>> = (pr
   const legend = data.series.length > 1 && !thumbnail
   const category = { ...categoryAxis(categories, theme), inverse: horizontal }
   const values = valueAxis(theme, config['showGrid'] !== false, percent ? '%' : '')
+  const rate = config.percent === true && !percent
+  const formatRate = (value: number) => `${(value * 100).toFixed(2)}%`
+  if (rate) values.axisLabel.formatter = formatRate
+  const highlights = data.series.length === 1 ? rankedColors(categories, data.series[0].values, config) : undefined
   const radius = stacked ? 0 : typeof config['barRadius'] === 'number' ? config['barRadius'] : 3
   const series: BarSeriesOption[] = data.series.map((entry, index) => ({
     type: 'bar', name: entry.name, stack: stacked ? 'total' : undefined, emphasis: focus, blur,
     itemStyle: { borderRadius: radius, color: data.series.length === 1 ? theme.accent : theme.color(index) },
-    label: { show: !thumbnail && config['showValues'] === true, color: theme.ink, fontSize: 10 },
+    label: { show: !thumbnail && config['showValues'] === true, color: theme.ink, fontSize: 10,
+      ...(rate ? { formatter: (item: { value: unknown }) => formatRate(Number(item.value)) } : {}) },
+    ...(rate ? { tooltip: { valueFormatter: (value: unknown) => formatRate(Number(value)) } } : {}),
     data: categories.map((name, position) => ({
       name, category: name, value: entry.values[position], rawValue: entry.rawValues?.[position] ?? entry.values[position],
       itemStyle: { opacity: chartOpacity(props, name, entry.name),
-        ...(config['colorMode'] === 'category' ? { color: theme.color(position) } : {}) },
+        ...(highlights?.has(position) ? { color: highlights.get(position) }
+          : data.series.length === 1 && config['colorMode'] === 'category' ? { color: theme.color(position) } : {}) },
     })),
     ...(index === 0 ? referenceOptions(config, theme, horizontal) : {}),
   }))
-  return { grid: plotGrid(legend, horizontal), legend: chartLegend(legend, theme),
+  return { grid: plotGrid(legend, horizontal), legend: chartLegend(legend, theme, props.width),
     xAxis: horizontal ? values : category, yAxis: horizontal ? category : values, series }
 }
 
@@ -119,7 +127,7 @@ export const cartesianOptions: ChartOptions<CartesianData> = (props, theme) => {
   const y = valueAxis(theme, true, String(config['leftUnit'] ?? ''))
   const right = { ...valueAxis(theme, false, data.rightPercent ? '%' : String(config['rightUnit'] ?? '')),
     ...(data.rightPercent ? { min: 0, max: 100 } : {}) }
-  return { grid: { ...plotGrid(legend), right: hasRight ? 48 : 20 }, legend: chartLegend(legend, theme),
+  return { grid: { ...plotGrid(legend), right: hasRight ? 48 : 20 }, legend: chartLegend(legend, theme, props.width),
     xAxis: categoryAxis(data.categories, theme), yAxis: hasRight ? [y, right] : y, series }
 }
 
@@ -151,7 +159,7 @@ export const scatterOptions = (effect: boolean): ChartOptions<ScatterData> => (p
   const brush = !thumbnail && !effect && config['brush'] === true
   return { grid: { ...plotGrid(showLegend), ...(brush ? { top: showLegend ? 56 : 26 } : {}),
       left: y ? 67 : 49, bottom: x ? 46 : 26 },
-    legend: chartLegend(showLegend, theme),
+    legend: chartLegend(showLegend, theme, props.width),
     ...(brush ? { brush: { toolbox: [], xAxisIndex: 0, yAxisIndex: 0,
       outOfBrush: { colorAlpha: 0.22 }, brushStyle: { borderColor: theme.accent, color: 'rgba(40,121,239,.12)', borderWidth: 1 },
     } } : {}),
@@ -165,7 +173,7 @@ export const contextStackedOptions: ChartOptions<ReturnType<typeof dshContextSta
   if (!rows.length) return
   const showLegend = !thumbnail && config['showLegend'] !== false
   return { grid: plotGrid(showLegend, true), tooltip: { show: !thumbnail && config['interactive'] !== false },
-    legend: chartLegend(showLegend, theme), xAxis: valueAxis(theme, false),
+    legend: chartLegend(showLegend, theme, props.width), xAxis: valueAxis(theme, false),
     yAxis: { ...categoryAxis(rows.map(row => row.label), theme), inverse: true },
     series: data.series.map((entry, index): BarSeriesOption => ({ type: 'bar', stack: 'total', name: entry.label,
       emphasis: focus, blur, itemStyle: { color: theme.color(index) },

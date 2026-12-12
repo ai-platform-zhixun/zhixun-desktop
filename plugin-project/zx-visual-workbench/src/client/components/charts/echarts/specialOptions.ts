@@ -117,7 +117,7 @@ export const linesOptions: ChartOptions<ReturnType<typeof linesChart.prepare>> =
       data: [...points].map(([name, value]) => ({ name, value, category: name })),
     })
   }
-  return { grid: { left: 9, right: 9, top: showLegend ? 34 : 9, bottom: 12 }, legend: chartLegend(showLegend, theme),
+  return { grid: { ...plotGrid(showLegend), left: 9, right: 9, bottom: 12 }, legend: chartLegend(showLegend, theme, props.width),
     xAxis: { type: 'value', show: false, min: 75, max: 940 }, yAxis: { type: 'value', show: false, inverse: true, min: 55, max: 680 }, series }
 }
 
@@ -137,18 +137,18 @@ export const candlestickOptions: ChartOptions<ReturnType<typeof candlestickChart
   averages.forEach((line, index) => series.push({ type: 'line', name: `MA ${line.period}`, symbol: 'none',
     lineStyle: { width: 1.2, color: theme.color(index + 1) }, data: line.values.map(value => value ?? '-') }))
   const days = categoryAxis(data.candles.map(candle => candle.time), theme)
-  return { grid: plotGrid(legend), legend: chartLegend(legend, theme),
+  return { grid: plotGrid(legend), legend: chartLegend(legend, theme, props.width),
     xAxis: { ...days, axisLabel: { ...days.axisLabel, formatter: (time: string) => width < 300 ? time.replace(/^\d{4}-/u, '') : time } },
     yAxis: { ...valueAxis(theme), scale: true }, series }
 }
 
-export const riverOptions: ChartOptions<ReturnType<typeof themeRiverChart.prepare>> = ({ data, config, thumbnail }, theme) => {
+export const riverOptions: ChartOptions<ReturnType<typeof themeRiverChart.prepare>> = ({ data, config, width, thumbnail }, theme) => {
   if (!data.times.length || !data.bands.length) return
   const start = Date.UTC(2000, 0, 1)
   const interval = 365 * 86400000
   const dates = data.times.map((_, index) => start + index * interval)
   const legend = config['showLegend'] !== false && !thumbnail
-  return { legend: chartLegend(legend, theme), singleAxis: { type: 'time', left: 19, right: 19, top: legend ? 38 : 14, bottom: 22,
+  return { legend: chartLegend(legend, theme, width), singleAxis: { type: 'time', left: 19, right: 19, top: legend ? 38 : 14, bottom: 22,
     minInterval: interval, axisLabel: { color: theme.muted, formatter: value => data.times[Math.round((Number(value) - start) / interval)] ?? '' },
     axisLine: { lineStyle: { color: theme.grid } }, splitLine: { show: false },
   }, series: [{ type: 'themeRiver', label: { show: !thumbnail && config['showLabels'] !== false, color: '#fff', fontSize: 10 },

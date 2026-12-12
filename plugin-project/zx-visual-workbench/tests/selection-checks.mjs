@@ -17,7 +17,8 @@ export async function checkBusinessDrafts({ source, catalog, artifacts }) {
     example: { dataset: 'facts', mapping: { category: '炉号', value: '气泡率' }, aggregate } })
   const detail = { componentId: 'ui.table', title: '明细', example: { dataset: 'facts', mapping: {} } }
   for (const { arm, rows, aggregate } of rates) {
-    const blocks = await run('rate-' + arm, prompt, rows, [chart(aggregate), detail])
+    if (arm === 'C') await assert.rejects(run('missing-batch', prompt, rows, [chart(aggregate), detail]), /批号/u)
+    const blocks = await run('rate-' + arm, arm === 'C' ? prompt.split('，列出')[0] : prompt, rows, [chart(aggregate), detail])
     assert.equal(blocks.length, 2)
     const entries = blocks[1].draftExample.rows
     assert.deepEqual(entries, rows)
@@ -39,6 +40,8 @@ export async function checkBusinessDrafts({ source, catalog, artifacts }) {
     aggregate: { groupBy, method: 'sum', value: '烧制件数', output: '总件数' }, mapping: { category: groupBy, value: '总件数' } } })
   const cards = await run('coverage', '比较各炉和各批次的烧制件数', rows, [by('炉号'), by('批次'), by('批次')])
   assert.deepEqual(cards.map(b => b.draftExample.mapping.category), ['炉号', '批次'])
+  const paired = await run('same-component', '做两张柱状图，分别按炉号和按批次统计烧制件数', rows, [by('炉号'), by('批次')])
+  assert.deepEqual(paired.map(b => b.draftExample.mapping.category), ['炉号', '批次'])
   const sum = block => block.draftExample.rows.reduce((s, row) => s + row.总件数, 0)
   assert.equal(sum(cards[0]), sum(cards[1]))
 

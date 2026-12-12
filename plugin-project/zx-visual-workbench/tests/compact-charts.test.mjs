@@ -258,6 +258,18 @@ test('compact K-line ticks retain distinguishing month and day labels', () => {
   assert.equal(new Set(labels).size, labels.length)
 })
 
+test('ranked bars keep raw values and show rate units when sorted ascending', () => {
+  const config = { highlightTop: 2, highlightColor: '#aa2211', percent: true, orientation: 'horizontal', showValues: true }
+  const rows = [.0235, .03, .0653, .0824].map((value, i) => ({ name: String(i), value }))
+  const data = prepare('chart.bar', rows, { category: 'name', value: 'value' }, config)
+  const opts = barOptions(chartProps(data, config), theme)
+  const points = opts.series[0].data
+  assert.deepEqual(points.map(point => point.itemStyle.color === '#aa2211'), [false, false, true, true])
+  assert.equal(points[1].value, .03)
+  assert.equal(opts.xAxis.axisLabel.formatter(.03), '3.00%')
+  assert.equal(opts.series[0].label.formatter({ value: .03 }), '3.00%')
+})
+
 test('bar category labels remain intact at narrow widths', () => {
   const { rows, mapping } = registry.get('chart.bar').sample()
   const axis = barOptions(chartProps(prepare('chart.bar', rows, mapping), {}, 215), theme).xAxis

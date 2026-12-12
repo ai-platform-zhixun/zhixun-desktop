@@ -18,6 +18,7 @@ const DRAFT_AGGREGATE = {
 } as const
 
 export const DRAFT_CHART = {
+  areaId: { ...STRING, description: 'Stable area ID from design.areas for this chart.' },
   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
@@ -30,6 +31,22 @@ export const DRAFT_CHART = {
     description: 'One main view answers the leading question. Assign other cards supporting roles.' },
 } as const
 export const DRAFT_APPEARANCE = {
+  design: { type: 'object', additionalProperties: false, description: 'Progressive design. frame saves page bounds only. plan saves ordered areas without drawing unless charts are explicitly requested. render changes one areaId or remaining unblocked areas. Reuse stored sample IDs.',
+    properties: {
+      action: { ...REQUIRED_STRING, enum: ['frame','plan','render','defer','resume','review'] },
+      width: { type: 'integer' }, height: { type: 'integer' }, scroll: { type: 'boolean' }, areaId: STRING, remaining: { type: 'boolean' },
+      layoutConfirmed: { type: 'boolean', description: 'True when the user supplied or accepted the proposed layout.' },
+      remove: { type: 'array', items: STRING },
+      areas: { type: 'array', description: 'Full ordered outline on plan. Retain previous IDs. columns use a 12-column grid. Weight controls row height.',
+        items: { type: 'object', additionalProperties: false, properties: {
+          id: REQUIRED_STRING, title: REQUIRED_STRING, intent: STRING, suggestion: STRING, question: STRING,
+          options: { type: 'array', items: STRING }, columns: { type: 'integer' }, weight: { type: 'integer' },
+        } } },
+    } },
+  nextRegion: { type: 'object', description: 'For staged drafts only. Save ready cards and defer this unresolved area. No placeholder chart.',
+    additionalProperties: false, properties: {
+      title: REQUIRED_STRING, question: REQUIRED_STRING, options: { type: 'array', required: true, items: STRING },
+    } },
   planId: { ...STRING, enum: DRAFT_PLAN_IDS, description: 'Built-in composition plan. Omit charts to use its complete composition.' },
   purpose: { ...STRING, description: 'The business question the reader wants to answer. Keep the confirmed measure, unit and scope.' },
   assumptions: { type: 'array', items: STRING, description: 'Reversible suggestions applied to this draft, such as a default period or sorting. User choices and business facts are separate.' },
@@ -78,7 +95,32 @@ export function galleryDraftToolSchema(componentIds: readonly string[] = []) {
     parameters: {
       ...parameterSchemaSpecToJsonSchema({
         kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE, ...DRAFT_UPDATE,
-        charts: { type: 'array', description: 'Send an array of chart objects. Each card has one role and may refer to a draftExamples dataset.', items: { type: 'object', additionalProperties: false, properties } },
+        charts: { type: 'array', description: 'For a first layout, send components, variants, business titles and sizes. Omit both draftExamples and every chart.example to preview with local samples. Supply synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } },
+      }),
+      additionalProperties: false,
+    },
+  }
+}
+
+export const CANVAS_EDIT = {
+  actions: { type: 'array', items: OPEN_OBJECT,
+    description: 'One atomic list of typed canvas actions. Use exact block IDs. Never provide rows or code.' },
+  edits: { type: 'array', description: 'Legacy scoped edits. Preserve the selected card IDs and component types.', items: {
+    type: 'object', additionalProperties: false, properties: {
+      blockId: REQUIRED_STRING, title: STRING, componentId: STRING, props: OPEN_OBJECT, style: OPEN_OBJECT,
+      x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' },
+      sourceId: STRING, mapping: OPEN_OBJECT, transforms: { type: 'array', items: OPEN_OBJECT },
+    },
+  } },
+} as const
+
+export function canvasToolSchema() {
+  return {
+    name: 'visual_workbench',
+    description: 'Apply one scoped edit to the current working copy. Use actions or legacy edits. Never creates a saved version.',
+    parameters: {
+      ...parameterSchemaSpecToJsonSchema({
+        kind: { ...REQUIRED_STRING, enum: ['edit'] }, ...REVISION, pageId: REQUIRED_STRING, ...CANVAS_EDIT,
       }),
       additionalProperties: false,
     },

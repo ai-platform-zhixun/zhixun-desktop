@@ -24,6 +24,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
+import type { StartupSession } from './settings/startup-session.ts'
 import type { WorkspaceViewStoreActions } from './stores.ts'
 
 interface MainSelection {
@@ -201,6 +202,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * @param sessions - pure Session Controller.
    * @param view - the browser's viewing-store write set (one instance shared with its registration).
    * @param notify - show one notice through the Workspace notice channel.
+   * @param startupSession - reads the page startup selection opens: the saved Session or the
+   * welcome page's blank Session.
    */
   constructor(
     ctx: Context,
@@ -209,6 +212,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly sessions: ISessions,
     private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder'>,
     private readonly notify: (toast: RowToast) => void,
+    private readonly startupSession: () => StartupSession = () => 'last-session',
   ) {
     super(ctx, 'uiWorkspace')
     ctx.effect(() => {
@@ -501,8 +505,14 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
+  /**
+   * Open the startup destination: the saved selection or, when the welcome
+   * page is elected, the first eligible blank of the most recent Workspace.
+   * The welcome page still publishes its blank to `dsh.sessions.current`, so
+   * other packages keep reading the Session the main view shows.
+   */
   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
-    const saved = this.selection.getSnapshot()
+    const saved: MainSelection = this.startupSession() === 'welcome' ? {} : this.selection.getSnapshot()
     if (saved.subagentAddress !== undefined) {
       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
       return

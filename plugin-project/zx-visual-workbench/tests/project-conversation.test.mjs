@@ -510,6 +510,9 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     let fallbackResult
     await ctx.plugin(owner => registerScope(owner, store, gallery, async () => new Set(['chart.bar', 'chart.line']), {
       artifacts: { list: () => [] },
+      catalog: async () => [{ id: 'chart.bar', name: { zh: '柱状图' }, fields: [], events: [], propsSchema: {
+        type: 'object', properties: { orientation: { type: 'enum', options: [{ value: 'horizontal' }, { value: 'vertical' }] } },
+      } }],
       async run(input, owner) {
         fallbackResult = { input, sessionId: owner.sessionId }
         return { receipt: { sessionId: owner.sessionId, artifactId: 'draft', revisionId: 'draft-revision', title: 'Draft', updatedAt: '' }, doc: {} }
@@ -801,6 +804,65 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn: 4, reason: { kind: 'completed' } } })
     assert.equal(gallery.turnScopeConflict(sessionId), false)
     assert.equal(gallery.canvasForTurn(sessionId).pageId, 'first')
+    // Both native surfaces use the working copy even when the configured provider is unavailable.
+    for (const agent of [project, galleryAgent]) {
+      const ownerId = agent.session.id
+      const target = scopeTarget(agent, agent)
+      const doc = { id: agent === project ? 'one' : 'draft', name: '画布', description: '', version: '1', theme: { mode: 'light' },
+        dependencies: {}, interactions: [], pages: [{ id: 'first', name: '第一页', layout: 'grid', filters: [],
+          blocks: ['first-card', 'second-card'].map((id, i) => ({ id, title: '销售额', componentId: 'chart.bar',
+            x: 400 * i, y: 0, w: 4, h: 5, height: 281, props: {}, style: {}, binding: { sourceId: 'actual', mapping: {}, transforms: [] } })) }],
+        dataSources: [{ id: 'actual', name: '销售', fields: ['销售额'], rows: [{ 销售额: 'private-row-value' }] }] }
+      const clientId = 'active'
+      const publish = (ids, revision) => store.canvas.prepare(ownerId, doc.id, 'history', 'first', ids,
+        { doc, revision, clientId }, 50_000).commit()
+      const token = publish([], 1)
+      const tools = await ctx.tools.resolve({ agent, signal })
+      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: tools })
+      const parameters = assembly.tools.find(tool => tool.name === 'visual_workbench').parameters
+      assert.deepEqual(parameters.properties.kind.enum, ['edit'])
+      assert.ok(parameters.properties.actions)
+      assert.equal(parameters.properties.source, undefined)
+      assert.ok(assembly.tools.some(tool => tool.name === 'ask_user_question'))
+      assert.doesNotMatch(JSON.stringify(assembly), /private-row-value/)
+      const ask = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '横过来' }] })
+      const turn = 81
+      const turnSignal = new AbortController().signal
+      ctx.emit(target, 'agent/inbox/inserted', { agent, message: ask })
+      assert.equal(publish(['second-card'], 1), token)
+      ctx.emit(target, 'agent/inbox/claimed', { agent, message: ask, turn })
+      const stream = messages => Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({
+        ...modelSelection, sessionId: ownerId, messages, tools: assembly.tools, signal: turnSignal,
+      })))
+      await ctx.waterfall(target, 'agent/pre-step', { agent, turn, step: 1, signal: turnSignal, messages: [ask], modelSelection },
+        async () => ({ kind: 'enter', messages: [ask] }))
+      const question = (await stream([ask])).find(chunk => chunk.type === 'block-end').block
+      assert.equal(question.name, 'ask_user_question')
+      const { questions: [choice] } = JSON.parse(question.arguments)
+      assert.equal(choice.options.length, 2)
+      const answer = { role: 'tool', toolCallId: question.id, isError: false, content: [{ type: 'text',
+        text: JSON.stringify({ answers: [{ id: choice.id, selected: [choice.options[0].label] }] }) }] }
+      const chunks = await stream([ask, { role: 'assistant', content: [question] }, answer])
+      assert.match(chunks.find(chunk => chunk.type === 'text-delta').text, /已调整/)
+      const result = await store.canvas.result(ownerId, clientId, token, undefined, AbortSignal.timeout(500))
+      assert.equal(result.doc.pages[0].blocks[0].props.orientation, 'horizontal')
+      assert.equal(result.doc.pages[0].blocks[0].height, 281)
+      assert.equal(result.doc.pages[0].blocks[1].props.orientation, undefined)
+      ctx.emit(target, 'session/event', agent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
+      assert.equal(store.canvas.turn(ownerId), undefined)
+      const reviewToken = publish(['first-card'], 2)
+      const review = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '评审一下，先别改' }] })
+      ctx.emit(target, 'agent/inbox/claimed', { agent, message: review, turn: turn + 1 })
+      await ctx.waterfall(target, 'agent/pre-step', { agent, turn: turn + 1, step: 1, signal: turnSignal, messages: [review], modelSelection },
+        async () => ({ kind: 'enter', messages: [review] }))
+      const feedback = await stream([review])
+      assert.equal(feedback.find(chunk => chunk.type === 'block-end').block.type, 'text')
+      const checked = await store.canvas.result(ownerId, clientId, reviewToken, undefined, AbortSignal.timeout(500))
+      assert.equal(checked.kind, 'review')
+      assert.deepEqual(checked.doc, doc)
+      ctx.emit(target, 'session/event', agent.session, { type: 'turn/end', data: { turn: turn + 1, reason: { kind: 'completed' } } })
+      store.canvas.release(ownerId, clientId)
+    }
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: formerlyQueued, turn: 5 })
     assert.equal(gallery.turnScopeConflict(sessionId), true, 'Restored queued edits with no acknowledged scope cannot target a new page')
   } finally {
@@ -848,3 +910,25 @@ async function fixture(t) {
   })
   return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit }
 }
+
+test('business decisions outlive styling questions and review never grants write access', async t => {
+  const { evaluateDraftTurn } = await fixture(t)
+  const history = [
+    { role: 'user', text: '做一份部门出差看板' },
+    { role: 'assistant', text: '突出哪个方向？' },
+    { role: 'user', text: '比较部门' },
+    { role: 'assistant', text: '比较哪个指标？' },
+  ]
+  const question = evaluateDraftTurn(history, '各部门人均出差次数', false)
+  assert.deepEqual(question.questionOptions, ['部门全员', '实际出差员工'])
+  assert.equal(question.force, false)
+  for (const text of ['帮我检查一下这份草稿', '先别画，只讨论', '只优化提示词', '只优化这段话，做个稻谷收储趋势图',
+    '只帮我优化这段话，做个粮仓看板', '只润色这段话，做个库存趋势图', '只评审一下，给我改进建议']) {
+    const intent = evaluateDraftTurn([], text, true)
+    assert.equal(Boolean(intent.semantic || intent.draft), false, text)
+  }
+  assert.equal(evaluateDraftTurn([], '只画一张图比较各部门本季度出差人次', false).force, true)
+  assert.equal(evaluateDraftTurn([], '做一个公司出差看板', false).questionKind, 'travel-focus')
+  assert.equal(evaluateDraftTurn([], '做本季度出差分析。先比较各部门人均出差次数，再看国内各省出差人次。我们一步一步来。', false).questionKind, 'population')
+  assert.equal(evaluateDraftTurn([], '按全员比较各部门人均出差次数', false).question, undefined)
+})

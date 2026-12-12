@@ -1,3 +1,9 @@
+import { areaPrompt } from '../shared/designFlow'
+import { assembleDesign, prepareDesign } from './progressive-design'
+import { readStoryboard } from '../shared/draftStoryboard'
+import { guidedTravel } from '../shared/draftRegions'
+import { summarizeTravel, travelFacts, populationChoice } from './draft-facts'
+import { regionsFor } from '../shared/draftRegions'
 import { readFile } from 'node:fs/promises'
 import { VIZ_EVENT_TYPES, type Interaction, type InteractionAction, type VizEventType } from '../shared/events'
 import { isRecord, type LocalText, type SchemaNode } from '../shared/schema'
@@ -90,6 +96,17 @@ function validatedTransforms(value: unknown, sourceFields: readonly string[]): {
         fields.clear()
         fields.add(groupField).add(valueField)
         return { op: 'aggregate', groupField, valueField, fn }
+      }
+      case 'ratioOfSums': {
+        const groupField = step.groupField === undefined ? undefined : requireField(step.groupField)
+        const numerator = requireField(step.numerator)
+        const denominator = requireField(step.denominator)
+        const as = requiredText(step.as, '变换输出字段')
+        if (as === groupField || ['__proto__', 'constructor', 'prototype'].includes(as)) invalidFields('比率输出字段与分组冲突或名称无效。')
+        fields.clear()
+        if (groupField) fields.add(groupField)
+        fields.add(as)
+        return { op: 'ratioOfSums', ...(groupField ? { groupField } : {}), numerator, denominator, as }
       }
       case 'timeRange':
         if ((step.from === undefined || (typeof step.from === 'string' && Number.isFinite(Date.parse(step.from))))
@@ -190,7 +207,20 @@ function completeDraftCharts(charts: readonly unknown[], required: ReturnType<ty
     return { ...isRecord(existing) ? existing : {}, ...pick,
       ...(!pick.variant && isRecord(existing) && existing.variant ? { variant: existing.variant } : {}) }
   })
-  return exact ? locked : [...locked, ...available.filter(layer => !isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId))].slice(0, 12)
+  if (exact) return locked
+  const extra = available.filter(layer => {
+    if (!isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId)) return true
+    if (!isRecord(layer.example)) return false
+    const example = layer.example
+    const dimension = isRecord(example.aggregate) ? example.aggregate.groupBy : isRecord(example.mapping) ? example.mapping.category : undefined
+    return typeof dimension === 'string' && locked.some(other => {
+      if (other.componentId !== layer.componentId || !('example' in other) || !isRecord(other.example)) return false
+      const original = other.example
+      const key = isRecord(original.aggregate) ? original.aggregate.groupBy : isRecord(original.mapping) ? original.mapping.category : undefined
+      return typeof key === 'string' && key !== dimension
+    })
+  })
+  return [...locked, ...extra].slice(0, 12)
 }
 
 function simplifyDraftCharts(charts: readonly unknown[], requiredCount: number, catalog: readonly CatalogComponent[], semantic?: boolean) {
@@ -432,7 +462,7 @@ function deriveEmployeeSources(people: SourceTable): Map<string, SourceTable> {
 }
 
 async function employeeDoc(input: Record<string, unknown>, table: SourceTable, owner: SessionInput, store: SessionArtifactStore, template: WorkbenchDoc): Promise<WorkbenchDoc> {
-  const expected = new Map(template.dataSources.map(source => [source.id, [...new Set(source.rows.flatMap(row => Object.keys(row)))]]))
+  const expected = new Map(template.dataSources.map(source => [source.id, [...new Set([...(source.fields ?? []), ...source.rows.flatMap(row => Object.keys(row))])]]))
   const sources = new Map<string, SourceTable>()
   const rawPeople = employeeTable(EMPLOYEE_PEOPLE, table, [...expected.get(EMPLOYEE_PEOPLE) ?? [], 'annualScore', 'annualAchievements', 'trainingHours'], input.employeeFields)
   const identities = indexEmployeeRoster(rawPeople)
@@ -528,16 +558,23 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
     throw new StoreError('bad-request', '一次修改须包含 1 至 24 张卡片。')
   }
   const { doc } = store.get(owner.sessionId, artifactId, revisionId)
+  const proposed = editCanvasDocument(doc, pageId, scope.selectedBlockIds, input.edits, registry)
+  owner.signal.throwIfAborted()
+  return store.propose(owner.sessionId, artifactId, revisionId, proposed, owner.signal)
+}
+
+export function editCanvasDocument(doc: WorkbenchDoc, pageId: string, selected: readonly string[], edits: unknown[], registry: readonly CatalogComponent[]) {
+  if (!edits.length || edits.length > 24) throw new StoreError('bad-request', '一次修改须包含 1 至 24 张卡片。')
   const page = doc.pages.find(item => item.id === pageId)
   if (!page) throw new StoreError('not-found', '作品中没有此页面。')
   const rects = new Map(sceneRects(page).map(rect => [rect.id, rect]))
   const revisions = new Map<string, Partial<Block>>()
   let needsFreeform = false
-  for (const raw of input.edits) {
+  for (const raw of edits) {
     if (!isRecord(raw)) throw new StoreError('bad-request', '卡片修改格式不正确。')
     const blockId = requiredText(raw.blockId, '卡片 ID')
     const block = page.blocks.find(item => item.id === blockId)
-    if (!block || revisions.has(blockId) || (scope.selectedBlockIds.length > 0 && !scope.selectedBlockIds.includes(blockId))) {
+    if (!block || revisions.has(blockId) || (selected.length > 0 && !selected.includes(blockId))) {
       throw new StoreError('bad-request', '修改目标须为当前页内的不同卡片，并遵守当前选中范围。')
     }
     if (raw.componentId !== undefined && raw.componentId !== block.componentId) {
@@ -566,15 +603,15 @@ function editCanvas(store: SessionArtifactStore, input: Record<string, unknown>,
       }
       const changed = makeBlock({ componentId: block.componentId, mapping: raw.mapping ?? block.binding.mapping,
         transforms: raw.transforms ?? block.binding.transforms }, 0, 1, table, registry)
-      patch.binding = { ...changed.block.binding, sourceId: source.id }
+      patch.binding = { ...changed.block.binding, sourceId: source.id,
+        ...(source.dataset && { datasetId: source.dataset.datasetId, version: source.dataset.version }) }
     }
     if (Object.keys(patch).length === 0) throw new StoreError('bad-request', '卡片没有可应用的修改。')
     revisions.set(blockId, patch)
   }
   const blocks = page.blocks.map(block => ({ ...block, ...(needsFreeform ? rects.get(block.id) : undefined), ...revisions.get(block.id) }))
   const updated = { ...page, ...(needsFreeform ? { positioning: 'freeform' as const } : {}), blocks }
-  owner.signal.throwIfAborted()
-  return store.propose(owner.sessionId, artifactId, revisionId, { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) }, owner.signal)
+  return { ...doc, pages: doc.pages.map(item => item.id === page.id ? updated : item) }
 }
 
 function applyDraftBlockUpdates(page: WorkbenchDoc['pages'][number], updates: unknown, registry: readonly CatalogComponent[],
@@ -659,6 +696,9 @@ function editDraftStructure(base: WorkbenchDoc, page: WorkbenchDoc['pages'][numb
   const required = request ? explicitDraftCharts(request, registry) : []
   const emptyTable: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
   const examples = indexDraftExampleRows(input.draftExamples)
+  if (input.draftExamples !== undefined && (!Array.isArray(input.draftExamples) || examples.size !== input.draftExamples.length)) {
+    throw new StoreError('invalid-draft-example', '请检查示意数据集的编号和行数。每张示意表最多 36 行，不能截断后保存。')
+  }
   const configured = (value: unknown, label: string): unknown[] => {
     if (value === undefined) return []
     if (!Array.isArray(value) || value.length > 12) throw new StoreError('bad-request', `${label}最多支持 12 张卡片。`)
@@ -933,6 +973,63 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
+  if (input.design !== undefined || activePage?.draftContext?.design) {
+    if (!owner.galleryDraft || kind !== 'draft' || owner.creationTemplate || owner.creationComponents?.length && !base ||
+      [input.planId, input.addBlocks, input.replaceBlocks, input.removeBlockIds, input.updateBlocks, input.moveBlock, input.nextRegion].some(x => x !== undefined)) {
+      throw new StoreError('bad-request', '分区设计请使用 design 操作，保留所选模板和组件。')
+    }
+    const { design, area, remaining } = prepareDesign(input, activePage)
+    const command = isRecord(input.design) ? input.design : {}
+    const scoped = activePage?.draftContext?.design?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
+    if (scoped && (area?.id !== scoped.id || remaining || command.action === 'plan' || command.action === 'frame')) {
+      throw new StoreError('conflict', '请只更新选中的区域。')
+    }
+    if (owner.draftRequirements === '按推荐补齐其余区域' && !remaining) throw new StoreError('conflict', '请保留已生成的区域。')
+    if (area && command.action === 'render' && area.question) {
+      const answer = owner.confirmedDraftFocus ?? ''
+      if (!answer || !area.options.some(option => answer.split(' · ').includes(option))) throw new StoreError('bad-request', '请先用原生选项确认「' + area.title + '」的口径。')
+      area.answer = answer
+      area.question = ''
+      area.options = []
+    }
+    const registry = definitions ?? await loadCatalog()
+    const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+    const charts = input.charts ?? []
+    if (!Array.isArray(charts) || charts.length > 24) throw new StoreError('bad-request', '请核对区域组件数量。')
+    const changes = new Map<string, Block[]>()
+    const examples = indexDraftExampleRows(design.samples)
+    const proposals = resolveDraftAggregations(charts, examples, owner.draftRequirements)
+    const references = { ...activePage?.draftContext?.design?.examples }
+    proposals.forEach((chart, i) => {
+      const target = isRecord(chart) && typeof chart.areaId === 'string' ? chart.areaId : area?.id
+      if (!target || area && target !== area.id || !design.areas.some(a => a.id === target)) throw new StoreError('bad-request', '每个组件必须指向本次设计的区域 ID。')
+      const { component, block } = makeBlock(chart, i, charts.length, table, registry, true, examples)
+      if (!block.draftExample && (component.fields.some(f => f.required) || component.kind === 'chart' || component.kind === 'process' || component.id === 'ui.table')) {
+        throw new StoreError('invalid-draft-example', '「' + block.title + '」需要匹配业务的示意记录与映射。')
+      }
+      const list = changes.get(target) ?? []
+      const id = design.areas.find(a => a.id === target)?.blockIds[list.length] ?? 'design-' + target + '-' + (list.length + 1)
+      list.push({ ...block, id })
+      changes.set(target, list)
+      delete references[id]
+      if (isRecord(chart) && isRecord(chart.example) && typeof chart.example.dataset === 'string') {
+        references[id] = { dataset: chart.example.dataset, ...(chart.example.aggregate ? { aggregate: chart.example.aggregate } : {}) }
+      }
+    })
+    const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining)
+    design.examples = Object.fromEntries(Object.entries(references).filter(([id]) => blocks.some(b => b.id === id)))
+    checkDraftConsistency(design.samples, examples, blocks.map(block => ({ block, chart: { example: references[block.id] } })), owner.draftRequirements)
+    const title = input.title === undefined ? base?.name ?? design.goal : requiredText(input.title, '草稿标题')
+    if (!title || blocks.length > 48) throw new StoreError('bad-request', '请核对标题和组件数量。')
+    const page: Page = { id: activePage?.id ?? 'page-1', name: activePage?.name ?? '总览', filters: [], layout: 'grid',
+      positioning: 'freeform', blocks, draftContext: { ...activePage?.draftContext, design, goal: design.goal } }
+    const doc: WorkbenchDoc = { id: base?.id ?? 'session-artifact', name: title, description: '', version: '1.0.0', updatedAt: '',
+      pages: [page], theme: { accent: '#3478eb', density: 'compact', ...base?.theme, mode: themeMode ?? base?.theme.mode ?? 'light' },
+      dataSources: [{ ...tableSource('session-source', '待绑定数据', table), classification: 'pending' }], interactions: [],
+      dependencies: Object.fromEntries(blocks.map(b => [b.componentId, registry.find(c => c.id === b.componentId)!.version])) }
+    owner.signal.throwIfAborted()
+    return artifactId ? store.save(owner.sessionId, artifactId, revisionId, doc, owner.signal) : store.create(owner.sessionId, doc, owner.signal)
+  }
   const persist = async (doc: WorkbenchDoc, allowHistorical = true, recomposedPageId?: string, primary?: CatalogComponent) => {
     if (kind === 'draft' && owner.galleryDraft && (purpose || assumptions !== undefined || owner.confirmedDraftFocus)) {
       const reviewedPage = activePage?.id ?? doc.pages[0]?.id
@@ -942,28 +1039,39 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         const goal = purpose ?? previous?.goal
         const confirmedFocus = owner.confirmedDraftFocus ?? (purpose === undefined || purpose === previous?.goal ? previous?.confirmedFocus : undefined)
         const suggestions = assumptions ?? previous?.assumptions
-        return { ...page, draftContext: { ...(goal ? { goal } : {}), ...(confirmedFocus ? { confirmedFocus } : {}),
-          ...(suggestions?.length ? { assumptions: suggestions } : {}) } }
+        const draftContext = { ...previous }
+        if (goal) draftContext.goal = goal
+        if (confirmedFocus) draftContext.confirmedFocus = confirmedFocus
+        else delete draftContext.confirmedFocus
+        if (suggestions?.length) draftContext.assumptions = suggestions
+        else delete draftContext.assumptions
+        return { ...page, draftContext }
       }) }
     }
     if (kind === 'draft' && owner.galleryDraft && (!base || recomposedPageId) && doc.dataSources.every(source => source.rows.length === 0)) {
       const catalog = definitions ?? await loadCatalog()
       const brief = owner.draftRequirements ?? purpose ?? ''
+      // Only an unbound first layout may use the gallery samples. Explicit datasets,
+      // incomplete mappings, edits and saved templates keep their validation rules.
+      const layoutOnly = !base && !owner.creationTemplate && owner.semanticDraft === true &&
+        input.draftExamples === undefined && Array.isArray(input.charts) && input.charts.length > 0 &&
+        input.charts.every(chart => isRecord(chart) && chart.example === undefined)
       const requiredRelations = new Set(owner.creationTemplate ? [] : explicitDraftCharts(brief, catalog)
         .map(entry => entry.componentId).filter(isDraftRelation))
       doc = prepareDraftExamples(doc, catalog, {
         brief,
+        layoutOnly,
         hasSubject: Boolean(owner.draftSubject?.trim()),
         hasModelExamples: input.draftExamples !== undefined,
         requiredRelations,
-        pageId: recomposedPageId,
+        ...(recomposedPageId && { pageId: recomposedPageId }),
       })
       const incomplete = doc.pages.flatMap(page => recomposedPageId === undefined || page.id === recomposedPageId ? page.blocks : [])
-        .find(block => requiredRelations.has(block.componentId) && !block.draftExample)
+        .find(block => requiredRelations.has(block.componentId) && !block.draftExample && !block.previewSample)
       if (incomplete) throw new StoreError('invalid-draft-relation',
         `请为「${incomplete.title}」提供与当前业务有关的节点和连线。节点行用 type=node，连线行用 type=link，起终点引用已有节点。组织树使用节点 ID 和直接上级 ID。`)
       if (primary) for (const block of doc.pages[0]?.blocks ?? []) {
-        if (block.draftExample) continue
+        if (block.draftExample || block.previewSample === 'component') continue
         const component = catalog.find(entry => entry.id === block.componentId)
         if (!component || component.kind !== 'chart' && component.kind !== 'process' && component.id !== 'ui.table'
           && !component.fields.some(field => field.required)) continue
@@ -971,6 +1079,24 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
         throw new StoreError('invalid-draft-example',
           `「${block.title}」缺少可展示的业务示意数据。保留当前业务口径，在 draftExamples 提供示意行，在该卡的 example 中引用数据集 ID 并映射字段角色${fields ? `：${fields}` : ''}。若该卡只重复已有结论且用户未要求，去掉它。`)
       }
+    }
+    if (kind === 'draft' && owner.galleryDraft) {
+      const id = activePage?.id ?? doc.pages[0]?.id
+      doc = { ...doc, pages: doc.pages.map(page => {
+        if (page.id !== id || (!page.draftContext?.regions && !input.nextRegion && page.blocks.length < 2)) return page
+        const regions = regionsFor(page.blocks, page.draftContext?.regions ?? activePage?.draftContext?.regions,
+          owner.draftRequirements ?? purpose ?? '', input.nextRegion)
+        if (!base && !owner.creationTemplate && !owner.creationComponents?.length && input.nextRegion && regions[0] && regions[1] && guidedTravel(owner.draftRequirements ?? '') && page.blocks[0]?.componentId === 'chart.map') {
+          const facts = travelFacts()
+          const { byProvince } = summarizeTravel(facts, 'all')
+          const map = page.blocks[0]
+          regions[0].dependencies = ['出差明细']
+          regions[1].dependencies = ['员工名册', '出差明细']
+          const blocks = [{ ...map, draftExample: { rows: byProvince, mapping: { category: '省份', value: '人次' } } }, ...page.blocks.slice(1)]
+          return { ...page, blocks, draftContext: { ...page.draftContext, regions, travel: { facts, mapId: map.id } } }
+        }
+        return { ...page, draftContext: { ...page.draftContext, regions } }
+      }) }
     }
     owner.signal.throwIfAborted()
     const historical = allowHistorical && !owner.semanticDraft && owner.historicalDraft && artifactId !== undefined &&
@@ -980,6 +1106,34 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   }
   if (owner.galleryDraft && base && activePage && artifactId && revisionId && owner.draftRequirements) {
     if (prohibitsDraftEdit(owner.draftRequirements)) throw new StoreError('bad-request', '本轮要求保留当前设置。')
+    const travel = activePage.draftContext?.travel
+    const population = populationChoice(owner.draftRequirements)
+    if (travel && population) {
+      const map = activePage.blocks.find(block => block.id === travel.mapId && block.componentId === 'chart.map')
+      const old = activePage.blocks.find(block => block.id === travel.rankingId)
+      if (!map || (travel.rankingId && !old) || old && old.componentId !== 'chart.bar' || !old && activePage.blocks.length >= 12)
+        throw new StoreError('conflict', '原图已改变，请重新确认要调整的部门图。')
+      const { ranking } = summarizeTravel(travel.facts, population)
+      const title = '部门人均出差次数'
+      const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+      const { block, component } = makeBlock({ componentId: 'chart.bar', title }, 0, 1, table, definitions ?? await loadCatalog(), true)
+      const bottom = Math.max(...activePage.blocks.map(b => b.y + b.h))
+      let id = old?.id ?? 'department-trips'
+      while (!old && base.pages.some(page => page.blocks.some(b => b.id === id))) id += '-1'
+      const next = { ...(old ?? { ...block, id, y: bottom, h: 8, binding: { ...block.binding, sourceId: map.binding.sourceId } }),
+        draftExample: { rows: ranking, mapping: { category: '部门', value: '人均次数' } } }
+      const blocks = old ? activePage.blocks.map(b => b === old ? next : b) : [...activePage.blocks, next]
+      const regions = (activePage.draftContext?.regions ?? []).map(r => {
+        if (r.id !== 'pending' && !r.blockIds.includes(id)) return r
+        const updated = { ...r, blockIds: [id] }
+        delete updated.question
+        return updated
+      })
+      const draftContext = { ...activePage.draftContext, travel: { ...travel, rankingId: id, population }, regions,
+        confirmedFocus: '部门出差次数 ÷ ' + (population === 'all' ? '部门全员人数（含零出差）' : '实际出差员工去重人数') }
+      return persist({ ...base, dependencies: { ...base.dependencies, [component.id]: component.version },
+        pages: base.pages.map(page => page === activePage ? { ...page, blocks, draftContext } : page) }, false)
+    }
     const edit = readDraftEdit(owner.draftRequirements)
     if (edit) {
       const registry = definitions ?? await loadCatalog()
@@ -1084,7 +1238,11 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const chartEvidence = plan?.id === 'employee-basic'
     ? evidence.replace(/(?<!柱线)组合图|(?<!bar-line )\bcombination chart\b/giu, '') : evidence
   const exact = EXACT_CHARTS.test(evidence)
-  const required = owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
+  // A confirmed storyboard already supplies an ordered list. Inferring components from
+  // its labels again would move explicitly named cards (notably tables) to the front.
+  const orderedBrief = pending && owner.galleryDraft && !base && !owner.semanticDraft && Array.isArray(input.charts)
+    && input.draftExamples !== undefined && readStoryboard(evidence)
+  const required = !orderedBrief && owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
     && (owner.draftRequirements !== undefined || exact) ? explicitDraftCharts(chartEvidence, registry) : []
   if (required.length > 12) throw new StoreError('bad-request', '草稿最多支持 12 个指定组件。')
   const recommended = owner.galleryDraft && !base && !locked?.length

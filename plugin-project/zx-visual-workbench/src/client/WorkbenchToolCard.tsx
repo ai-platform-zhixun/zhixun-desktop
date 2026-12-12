@@ -73,6 +73,10 @@ export function WorkbenchToolCard({ phase, block, ownerSessionId, lang, onOpen }
   const reason = typeof toolError.reason === 'string' ? toolError.reason : undefined
   const page = loaded?.doc.pages[pageIndex]
 
+  const meta = fields(tool.meta)
+  if (phase === 'result' && !tool.isError && typeof meta.canvasMessage === 'string' && meta.sessionId === ownerSessionId) {
+    return <div role="status" className="vw-result-heading">{meta.canvasMessage}</div>
+  }
   return (
     <div className="vw-result-card" aria-busy={loading}>
       <div className="vw-result-heading">

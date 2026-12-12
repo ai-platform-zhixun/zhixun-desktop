@@ -8,7 +8,7 @@ import { makeT, type Lang } from '../i18n'
 import { registry } from '../registry'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
 import { loadSessionWorkbench, type WorkbenchReceipt } from '../sessionNavigation'
-import type { DraftPresentation } from './draftPreview'
+import { draftPreviewDocument, type DraftPresentation } from './draftPreview'
 import { inspectDraftRender, positionDraftPreview } from './draftPreviewLayout'
 import { draftComponentVariants } from './galleryComponentCatalog'
 
@@ -18,6 +18,7 @@ export function GalleryWorkPreview({ work, title, lang, theme, expanded = false,
   work: GalleryWork; title: string; lang: Lang; theme: 'light' | 'dark'; expanded?: boolean; natural?: boolean
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null)
+  const [pageIndex, setPageIndex] = useState(0)
   const [entered, setEntered] = useState(expanded)
   const [doc, setDoc] = useState<WorkbenchDoc>()
   const [failed, setFailed] = useState(false)
@@ -41,6 +42,7 @@ export function GalleryWorkPreview({ work, title, lang, theme, expanded = false,
   useEffect(() => {
     if (!entered) return
     const controller = new AbortController()
+    setPageIndex(0)
     setFailed(false)
     setDoc(undefined)
     const load = kind === 'project' ? api.getProject(id, controller.signal)
@@ -51,8 +53,16 @@ export function GalleryWorkPreview({ work, title, lang, theme, expanded = false,
     })
     return () => controller.abort()
   }, [entered, kind, id, session, revision, title, attempt])
+  const displayDoc = useMemo(() => doc && kind === 'template' && doc.pages[pageIndex]?.blocks.some(block => block.draftExample)
+    ? draftPreviewDocument(doc, pageIndex, lang).doc : doc, [doc, kind, pageIndex, lang])
   return <div ref={ref}>
-    <WorkbenchDocumentPreview doc={doc} title={title} lang={lang} theme={theme} expanded={expanded} natural={natural}
+    {expanded && kind === 'template' && doc && doc.pages.length > 1 && (
+      <div className="vw-gallery-segment" role="group" aria-label={lang === 'zh' ? '模板页面' : 'Template pages'}>
+        {doc.pages.map((page, index) => <button key={page.id} type="button"
+          aria-pressed={index === pageIndex} onClick={() => setPageIndex(index)}>{page.name}</button>)}
+      </div>
+    )}
+    <WorkbenchDocumentPreview doc={displayDoc} pageIndex={pageIndex} title={title} lang={lang} theme={theme} expanded={expanded} natural={natural}
       failure={failed ? { retry: () => retry(value => value + 1) } : undefined} />
   </div>
 }
@@ -179,6 +189,8 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const [view, setView] = useState<'width' | 'page' | number>('width')
   const [stageHeight, setStageHeight] = useState(0)
   const [repair, setRepair] = useState<0 | 1 | 2>(0)
+  const [paneWidth, setPaneWidth] = useState(0)
+  const [minTableWidth, setMinTableWidth] = useState(0)
   const [requiredHeights, setRequiredHeights] = useState<ReadonlyMap<number, number>>(() => new Map())
   const [checked, setChecked] = useState(false)
   const [limitedWidth, setLimitedWidth] = useState(0)
@@ -188,6 +200,8 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
     const pane = element.closest<HTMLElement>('.vw-gallery-draft-scroll')
     const resize = new ResizeObserver(() => {
       setAvailable(element.clientWidth)
+      // Scrollbars change the inner width during repair, even when the pane hasn't resized.
+      setPaneWidth(pane?.offsetWidth ?? element.clientWidth)
       if (!pane) return
       const start = element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
       const padding = Number.parseFloat(getComputedStyle(pane).paddingBottom) || 0
@@ -199,10 +213,18 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
     return () => resize.disconnect()
   }, [])
 
+  useEffect(() => {
+    setRepair(0)
+    setRequiredHeights(new Map())
+    setMinTableWidth(0)
+    setChecked(false)
+    setLimitedWidth(0)
+  }, [paneWidth, page])
+
   const originWidth = useMemo(() => canvasBounds(sceneRects(page)).width + 16, [page])
   const narrow = available / originWidth < 0.67
   const columns = repair === 2 ? 1 : narrow || repair === 1 ? available < 410 ? 1 : 2 : 0
-  const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available)
+  const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available, minTableWidth)
   const pageForPreview = useMemo(() => positionDraftPreview(page, width, columns, requiredHeights), [columns, page, requiredHeights, width])
   const height = useMemo(() => canvasBounds(sceneRects(pageForPreview)).height + 16, [pageForPreview])
   const contentHeight = Math.max(height, stageHeight)
@@ -214,7 +236,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
     frame.current?.closest('.vw-gallery-draft-scroll')?.scrollTo(0, 0)
   }
   const zoom = (factor: number) => setView(zoomAround({ x: 0, y: 0, scale }, { x: 0, y: 0 }, scale * factor).scale)
-  const limited = limitedWidth > 0 && Math.abs(limitedWidth - available) < 12
+  const limited = limitedWidth > 0 && limitedWidth === paneWidth
   useEffect(() => {
     const root = stage.current
     if (!root || available <= 0) return
@@ -226,12 +248,15 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
         pending = requestAnimationFrame(() => {
           const audit = inspectDraftRender(root, pageForPreview.blocks.length)
           if (audit.defect && repair < 2) {
+            if (audit.minTableWidth && audit.minTableWidth <= originWidth) {
+              setMinTableWidth(previous => Math.max(previous, audit.minTableWidth))
+            }
             setRequiredHeights(previous => new Map([...previous, ...audit.requiredHeights]))
             setRepair(repair === 0 ? 1 : 2)
             setChecked(false)
           } else {
             setChecked(true)
-            setLimitedWidth(audit.defect || substituted ? available : 0)
+            setLimitedWidth(audit.defect || substituted ? paneWidth : 0)
           }
         })
       })
@@ -249,7 +274,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
       resize.disconnect()
       mutation.disconnect()
     }
-  }, [available, limited, pageForPreview, repair, substituted])
+  }, [available, limited, originWidth, pageForPreview, paneWidth, repair, substituted])
   const status = limited ? 'outline' : !checked ? 'checking' : repair === 2 ? 'fallback' : columns ? 'reflowed' : 'checked'
   const label = [page.name, ...page.blocks.map(block => block.title || registry.get(block.componentId)?.name[lang] || block.componentId)].join(' · ')
   return <div ref={frame} className="vw-gallery-live-preview" data-expanded="true" data-draft="true"

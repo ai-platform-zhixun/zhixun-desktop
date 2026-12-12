@@ -4,11 +4,12 @@ import { draftCardTitles } from '../../shared/draftTitles'
 import { validateDraftExample } from '../../shared/draftExamples'
 import { makeT, type Lang } from '../i18n'
 import { registry } from '../registry'
+import { componentSample } from './ComponentSample'
 import type { ComponentDefinition } from '../registry/types'
 import { travelDraftExample, travelExampleMatchesGoal } from '../../shared/draftTravelExample'
 import { findDraftExampleScene, sceneDraftExample } from '../../shared/draftSceneExamples'
 
-type Sample = ReturnType<ComponentDefinition['sample']>
+type Sample = ReturnType<ComponentDefinition['sample']> | NonNullable<Block['draftExample']>
 const rateTitle = /率|conversion|progress|completion/iu
 const nonAdditiveRate = /(?:离职率|出勤率|转化率|完成率|通过率|合格率|达成率|(?:attrition|turnover|attendance|conversion|completion|pass) rates?)/iu
 
@@ -49,16 +50,17 @@ export function draftPreviewDocument(doc: WorkbenchDoc, pageIndex: number, lang:
   const sources = new Map(doc.dataSources.map(source => [source.id, source]))
   const titleContext = [doc.name, page.name, ...page.blocks.map(block => block.title ?? '')].join('\n')
   const titlePlan = inferDraftPlanId(titleContext)
-  const travel = titlePlan === 'travel' || titlePlan === 'travel-count'
+  const travel = !page.draftContext?.design && (titlePlan === 'travel' || titlePlan === 'travel-count')
   const countOnly = titlePlan === 'travel-count'
   const customTravel = travel && requiresCustomTravelExample(titleContext)
   const titles = draftCardTitles(page.blocks.map(block => {
     const component = registry.get(block.componentId)
     return { ...block, componentNames: component ? [component.name.zh, component.name.en] : [] }
   }), titlePlan, lang)
-  const displayPage = { ...page, blocks: page.blocks.map((block, index) => {
+  const displayPage: Page = { ...page, blocks: page.blocks.map((block, index) => {
     const bound = !block.binding.pending && Boolean(sources.get(block.binding.sourceId)?.rows.length)
-    return bound || !registry.get(block.componentId) ? block : { ...block, title: titles[index] }
+    const title = page.draftContext?.design ? block.title : titles[index]
+    return bound || !title || !registry.get(block.componentId) ? block : { ...block, title }
   }) }
   const samples: DataSource[] = []
   let illustrative = false
@@ -72,16 +74,25 @@ export function draftPreviewDocument(doc: WorkbenchDoc, pageIndex: number, lang:
         props: { text: `${t('draft.unavailableComponent')} (${block.componentId})` }, style: {} }
     }
     const source = sources.get(block.binding.sourceId)
-    if (!block.binding.pending && source?.rows.length) return block
+    if (source && source.classification !== 'pending' && !block.binding.pending) return block
+    if (source?.dataset?.status === 'unreadable' || block.binding.version || block.binding.datasetId) return block
     const proposed = validateDraftExample(block.draftExample, component.fields, component.id)
     const example = proposed && (!travel || customTravel || travelExampleMatchesGoal(proposed, block.title ?? '', countOnly)) ? proposed : undefined
-    if (!example && (block.draftExample === null || customTravel)) return block
+    const previewSample = block.previewSample === 'component' && !block.draftExample &&
+      (block.binding.pending || source?.classification === 'pending')
+    if (!example && (block.draftExample === null || customTravel && !previewSample)) return block
     if (!example && component.dataOptional) {
       if (!['ui.text-block', 'ui.annotation'].includes(component.id) || typeof block.props.text === 'string' && block.props.text.trim()) return block
       illustrative = true
       return { ...block, props: { ...block.props, text: scene.note[lang] } }
     }
-    const sample = example ?? (travel ? travelDraftExample(block, lang, countOnly) : sceneSample(block, component, scene, lang, index))
+    // Keep labels in the business context. Some gallery variants need their own columns.
+    const variantSample = component.id === 'chart.bar' && (block.props.mode === 'ranking' || block.props.sampleSigned === true)
+      || component.id === 'chart.line' && block.props.intervalBand === true || component.id === 'chart.combo'
+    const sample = example ?? (previewSample
+      ? (!variantSample && sceneDraftExample(block, component, scene, lang, index))
+        || componentSample(component, { previewConfig: block.props }).sample
+      : travel ? travelDraftExample(block, lang, countOnly) : sceneSample(block, component, scene, lang, index))
     if (!sample?.rows.length) return block
     let sourceId = `draft-preview:${block.id}`
     while (sources.has(sourceId)) sourceId = `_${sourceId}`

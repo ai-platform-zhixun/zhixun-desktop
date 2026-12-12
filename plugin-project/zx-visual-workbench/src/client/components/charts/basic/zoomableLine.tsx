@@ -12,6 +12,8 @@ import type {
 import { CanvasRenderer } from 'echarts/renderers'
 import type { ComponentRenderProps } from '../../../registry/types'
 import { THEME, colorAt, formatNumber, resolveCanvasColor } from '../../../registry/toolkit'
+import { chartLegend } from '../echarts/optionTypes'
+import { SERIES_LEGEND_PLOT_TOP } from '../legendStyle'
 import { referenceGuides } from '../referenceGuides'
 import type { LineData } from './line'
 
@@ -35,11 +37,12 @@ function filterLabels(filter: ComponentRenderProps['filter']): string[] {
 }
 
 function lineOption(
-  { data, config, style, filter, selection, height, thumbnail }: ComponentRenderProps<LineData>,
+  { data, config, style, filter, selection, width, height, thumbnail }: ComponentRenderProps<LineData>,
   css: CSSStyleDeclaration,
 ): LineOption {
   const resolveColor = (color: string) => resolveCanvasColor(color, css)
   const muted = resolveColor(THEME.textDim)
+  const ink = resolveColor(THEME.title)
   const grid = resolveColor(THEME.grid)
   const surface = resolveColor(THEME.card)
   const accent = resolveColor(typeof style['accent'] === 'string' ? style['accent'] : THEME.accent)
@@ -59,8 +62,8 @@ function lineOption(
 
   return {
     animation: false,
-    grid: { top: showLegend ? 29 : 8, bottom: rangeHeight + 25, left: 43, right: 14 },
-    legend: { show: showLegend, top: 0, selectedMode: false, textStyle: { color: muted }, data: shown.map(series => series.name) },
+    grid: { top: showLegend ? SERIES_LEGEND_PLOT_TOP : 8, bottom: rangeHeight + 25, left: 43, right: 14 },
+    legend: { ...chartLegend(showLegend, { ink, muted }, width), selectedMode: false, data: shown.map(series => series.name) },
     tooltip: {
       trigger: 'axis', renderMode: 'richText', confine: true,
       backgroundColor: resolveColor(THEME.tip), borderColor: grid,

@@ -1,3 +1,4 @@
+import type { CanvasResponse } from '../shared/canvasResponse'
 /**
  * Client API: typed calls to the host persistence routes over plain fetch.
  */
@@ -61,11 +62,20 @@ function unwrap<T>(envelope: Envelope<T>): T {
 }
 
 export const api = {
+  async galleryCreationSummary(sessionId: string, signal: AbortSignal) {
+    return unwrap(await call<{ componentCount: number; templateName?: string }>('gallery-creation-summary', { sessionId }, signal))
+  },
   async setGalleryCreation(sessionId: string, components: readonly import('../shared/types').CreationComponent[], templateId?: string): Promise<void> {
     unwrap(await call('gallery-creation-context', { sessionId, components, templateId }))
   },
-  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<void> {
-    unwrap(await call('gallery-canvas-context', { sessionId, ...canvas }, signal))
+  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<string | undefined> {
+    return unwrap(await call<{ token?: string }>('gallery-canvas-context', { sessionId, ...canvas }, signal)).token
+  },
+  async canvasResult(sessionId: string, clientId: string, token: string, after: string | undefined, signal: AbortSignal) {
+    return unwrap(await call<{ result?: CanvasResponse }>('canvas-result', { sessionId, clientId, token, after }, signal)).result
+  },
+  async releaseCanvas(sessionId: string, clientId: string) {
+    unwrap(await call('canvas-release', { sessionId, clientId }, AbortSignal.timeout(5_000)))
   },
   async setGalleryDraftTarget(sessionId: string, target: { artifactId: string; revisionId: string; pageId: string } | undefined, signal: AbortSignal): Promise<void> {
     unwrap(await call('gallery-draft-target', { sessionId, ...target }, signal))

@@ -73,11 +73,11 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = 
   const gesture = useRef<Gesture>()
   const heldSpace = useRef(false)
   const touched = useRef(false)
-  const hasPlaced = useRef(false)
+  const placedWidth = useRef(0)
 
   useEffect(() => {
-    if (hasPlaced.current || touched.current || rects.length === 0 || size.width === 0) return
-    hasPlaced.current = true
+    if (placedWidth.current === size.width || touched.current || rects.length === 0 || size.width === 0) return
+    placedWidth.current = size.width
     setView(home(rects, size))
   }, [rects, size])
 

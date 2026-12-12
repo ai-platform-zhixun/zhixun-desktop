@@ -4,7 +4,7 @@ import { defineComponent } from '../../../registry/types'
 import type { ComponentRenderProps } from '../../../registry/types'
 import type { BoundData } from '../../../../shared/transforms'
 import { THEME, arcPath, colorAt, formatNumber, polar, textWidth, truncateToWidth } from '../../../registry/toolkit'
-import { CHART_CSS, LegendColumn, Tip, itemClass, legendPitch, legendSpan, pctText } from './parts'
+import { CHART_CSS, LegendColumn, Tip, itemClass, pctText } from './parts'
 import type { LegendEntry } from './parts'
 import { EChartsPieLayer } from './echartsPie'
 import type { PieLayerRing } from './echartsPie'
@@ -138,10 +138,15 @@ function Pie({ data, config, style, width, height, emit, filter, selection, clea
     )
   }
   const showLegend = config['showLegend'] !== false && width >= 160
-  const legendW = showLegend ? Math.min(225, Math.max(104, width * 0.4)) : 0
-  const cx = (width - legendW) / 2
-  const outerR = Math.max(6, Math.min(cx - 8, half ? height - 38 : height / 2 - 8))
-  const cy = half ? (height + outerR - 12) / 2 : height / 2
+  const legendBelow = showLegend && width < 360 && height >= 180
+  const sideLegendW = showLegend ? Math.min(250, width * 0.5, Math.max(120, width * 0.43)) : 0
+  const legendW = legendBelow ? width : sideLegendW
+  const legendH = legendBelow ? Math.min(124, Math.floor(height * 0.38), data.slices.length * 36 + 8) : height
+  const plotWidth = legendBelow ? width : width - sideLegendW
+  const plotHeight = legendBelow ? height - legendH : height
+  const cx = plotWidth / 2
+  const outerR = Math.max(6, Math.min(cx - 8, half ? plotHeight - 38 : plotHeight / 2 - 8))
+  const cy = half ? (plotHeight + outerR - 12) / 2 : plotHeight / 2
   const nested = mode === 'nested-donut'
   const labelsInPlot = showLabels && (!showLegend || (!nested && outerR >= 150 && data.slices.length <= 6))
   const colorOf = (i: number, name: string): string => {
@@ -158,8 +163,6 @@ function Pie({ data, config, style, width, height, emit, filter, selection, clea
     value: formatNumber(slice.value),
     pct: pctText(slice.value, data.total),
   }))
-  const legendTwoLine = legendEntries.length > 0 && legendEntries.length * 23 <= height - 10
-  const legendY = Math.max(2, (height - ((legendEntries.length - 1) * legendPitch(legendTwoLine, legendEntries.length, height) + legendSpan(legendTwoLine))) / 2)
   const hoverSlice = (name: string, value: number, x: number, y: number) => {
     setHover({ key: name, tip: { x, y, name, value: formatNumber(value), pct: pctText(value, data.total) } })
     emit('hover', { category: name, value })
@@ -258,24 +261,6 @@ function Pie({ data, config, style, width, height, emit, filter, selection, clea
           <text x={cx} y={cy + 18} fill={THEME.textDim} fontSize={10} textAnchor="middle">总计</text>
         </g>
       )}
-      {showLegend && legendEntries.length > 0 && <g pointerEvents={echarts ? 'auto' : undefined}>
-        <LegendColumn
-          entries={legendEntries}
-          x={width - legendW + 6}
-          y={legendY}
-          width={legendW - 12}
-          height={height}
-          rowHitArea={echarts}
-          twoLine={legendTwoLine}
-          hoverKey={focusKey}
-          offOf={offOf}
-          onHover={key => {
-            setHover(key === null ? null : { key, tip: null })
-            if (echarts) emit('hover', { category: key, value: data.slices.find(slice => slice.name === key)?.value ?? null })
-          }}
-          onSelect={key => emit('selection', { category: key })}
-        />
-      </g>}
       {hover?.tip != null && (
         <Tip x={hover.tip.x} y={hover.tip.y} width={width} height={height} name={hover.tip.name} value={hover.tip.value} pct={hover.tip.pct} />
       )}
@@ -294,8 +279,6 @@ function Pie({ data, config, style, width, height, emit, filter, selection, clea
       )}
     </svg>
   )
-  if (!echarts) return overlay
-
   const hasFocus = focusKey !== null && rings.some(({ slices }) => slices.some(slice => slice.name === focusKey))
   const layers: PieLayerRing[] = rings.map(({ slices, inner, outer }) => ({
     inner, outer,
@@ -305,9 +288,24 @@ function Pie({ data, config, style, width, height, emit, filter, selection, clea
     })),
   }))
   return <div style={{ position: 'relative', width, height }}>
-    <EChartsPieLayer width={width} height={height} center={[cx, cy]} rings={layers} half={half} rounded={rounded} rose={rose}
-      onHover={hoverSlice} onLeave={clearHover} onClick={clickSlice} onDrilldown={(name, value) => emit('drilldown', { category: name, value })} />
+    {echarts && <EChartsPieLayer width={width} height={height} center={[cx, cy]} rings={layers} half={half} rounded={rounded} rose={rose}
+      onHover={hoverSlice} onLeave={clearHover} onClick={clickSlice} onDrilldown={(name, value) => emit('drilldown', { category: name, value })} />}
     {overlay}
+    {showLegend && <LegendColumn
+      entries={legendEntries}
+      x={legendBelow ? 0 : plotWidth}
+      y={legendBelow ? plotHeight : Math.max(filterValues.length ? 18 : 0, (height - legendEntries.length * 36 - 6) / 2)}
+      width={legendW}
+      height={legendBelow ? legendH : Math.min(height - (filterValues.length ? 18 : 0), legendEntries.length * 36 + 6)}
+      hoverKey={focusKey}
+      selectedKey={selection}
+      offOf={offOf}
+      onHover={key => {
+        setHover(key === null ? null : { key, tip: null })
+        if (echarts) emit('hover', { category: key, value: data.slices.find(slice => slice.name === key)?.value ?? null })
+      }}
+      onSelect={key => emit('selection', { category: key })}
+    />}
   </div>
 }
 

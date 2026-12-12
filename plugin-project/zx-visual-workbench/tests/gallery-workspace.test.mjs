@@ -10,6 +10,18 @@ const root = resolve(import.meta.dirname, '..')
 const esbuild = createRequire(import.meta.url)(join(root, '../../node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js'))
 const sheetjs = join(root, '../../node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs')
 
+test('entry restores a blank selection without allowing cross-workspace reads', async t => {
+  const { post, reload } = await fixture(t)
+  await post('gallery-workspace-open')
+  const { activeSessionId: sessionId } = await post('gallery-session-create')
+  const components = [{ id: 'chart.bar' }]
+  await post('gallery-creation-context', { sessionId, components })
+  const next = reload()
+  assert.deepEqual(await next.post('gallery-creation-summary', { sessionId }), { ok: true, componentCount: 1 })
+  assert.deepEqual(next.gallery.creationFor(sessionId), components)
+  assert.equal((await next.post('gallery-creation-summary', { sessionId: 'foreign' })).ok, false)
+})
+
 test('provisioning is idempotent and creating an untitled chat leaves the native title unpinned', async t => {
   const { post, native, reload } = await fixture(t)
   const [opened, repeated] = await Promise.all([post('gallery-workspace-open'), post('gallery-workspace-open')])

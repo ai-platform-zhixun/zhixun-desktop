@@ -28,6 +28,7 @@ async function fixture() {
   const ids: Array<string | null> = []
   const applied: Array<string | null> = []
   const versions: Array<[string | null, string | null]> = []
+  const inventories: unknown[] = []
   const request: typeof fetch = async (url, init) => {
     const path = new URL(String(url)).pathname
     if (path === marketRoutes.policyVersion) {
@@ -35,6 +36,8 @@ async function fixture() {
       ids.push(headers.get('x-zhixun-instance-id'))
       applied.push(headers.get('x-zhixun-applied-policy-sequence'))
       versions.push([headers.get('x-zhixun-client-version'), headers.get('x-zhixun-runtime-version')])
+      const inventory = headers.get('x-zhixun-bundled-plugins')
+      if (inventory !== null) inventories.push(JSON.parse(Buffer.from(inventory, 'base64url').toString('utf8')))
       return Response.json({ schemaVersion: 1, sequence: offeredSequence }, { headers: { etag: `"fixture-${offeredSequence}"` } })
     }
     if (path === marketRoutes.emergencyPolicy) return Response.json(policy)
@@ -42,7 +45,7 @@ async function fixture() {
     receipts.push(JSON.parse(init.body))
     return new Response(null, { status: 204 })
   }
-  return { directory, opts, receipts, ids, applied, versions, targets, request, policy, privateKey,
+  return { directory, opts, receipts, ids, applied, versions, inventories, targets, request, policy, privateKey,
     advertise(sequence: number) { offeredSequence = sequence }, replacePolicy(value: typeof policy) { policy = value } }
 }
 
@@ -51,7 +54,8 @@ it('persists a verified policy before restarting the Host and only acknowledges 
   const market = await openEnterpriseMarket(test.opts, test.directory, test.request)
   expect(market).toBeDefined()
   if (market === undefined) throw new Error('Expected configured market')
-  market.setVersions({ clientVersion: '1.2.3', runtimeVersion: '0.2.2-rc.5' })
+  const bundledPlugins = [{ packageName: '@michengai/dsh-skills-manager', version: '1.5.7+zx.22' }]
+  market.setVersions({ clientVersion: '1.2.3', runtimeVersion: '0.2.2-rc.5', bundledPlugins })
   const apply = vi.fn<() => Promise<MarketPolicyApplication>>().mockResolvedValueOnce({ sequence: 4, stopped: false, targets: test.targets })
     .mockResolvedValueOnce({ sequence: 4, stopped: true, targets: test.targets })
   const restart = vi.fn(async () => {
@@ -65,6 +69,7 @@ it('persists a verified policy before restarting the Host and only acknowledges 
   expect(test.receipts).toHaveLength(1)
   expect(test.applied).toEqual([null, '4'])
   expect(test.versions).toEqual([['1.2.3', '0.2.2-rc.5'], ['1.2.3', '0.2.2-rc.5']])
+  expect(test.inventories).toEqual([bundledPlugins, bundledPlugins])
 
   const reopened = await openEnterpriseMarket(test.opts, test.directory, test.request)
   expect(reopened?.policyFile).toBe(market.policyFile)

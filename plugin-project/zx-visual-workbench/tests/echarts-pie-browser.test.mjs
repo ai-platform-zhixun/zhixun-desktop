@@ -36,11 +36,13 @@ test('ECharts pie renders source area and emits raw values from real sectors', {
       }
       function Fixture() {
         const [mode, setMode] = useState('rose')
+        const [width, setWidth] = useState(540)
         return <main className="zx-compact" style={{ '--zx-blue': '#123abc' }}>
           <label>样式 <select value={mode} onChange={event => setMode(event.target.value)}>
             {['rose','pie','donut','half-donut','rounded-donut','nested-donut'].map(value => <option key={value}>{value}</option>)}
           </select></label>
-          {pieChart.render({ data, config: { renderer: 'echarts', mode }, style: {}, width: 540, height: 300,
+          <button onClick={() => setWidth(320)}>缩小卡片</button>
+          {pieChart.render({ data, config: { renderer: 'echarts', mode }, style: {}, width, height: 300,
             emit: (type, payload) => window.result.events.push({ type, payload }), filter: {}, clearFilter: () => {} })}
         </main>
       }
@@ -86,6 +88,18 @@ test('ECharts pie renders source area and emits raw values from real sectors', {
       if (mode === 'rounded-donut') assert.ok(options[0].itemStyle.borderRadius > 0)
       if (mode === 'nested-donut') assert.equal(options[1].data.reduce((sum, slice) => sum + slice.value, 0), 607)
     }
+    const legend = page.getByRole('group', { name: '图例' })
+    const firstLegend = legend.getByRole('button').first()
+    assert.equal(await firstLegend.evaluate(element => getComputedStyle(element).fontSize), '13px')
+    assert.equal(await legend.evaluate(element => parseFloat(element.style.left) > 0), true)
+    await page.getByRole('button', { name: '缩小卡片' }).click()
+    await page.waitForFunction(() => document.querySelector('[data-chart-legend]').style.left === '0px')
+    assert.ok(await legend.evaluate(element => parseFloat(element.style.top) > 0 && element.scrollHeight > element.clientHeight))
+    const last = legend.getByRole('button').last()
+    await last.press('Enter')
+    assert.ok(await legend.evaluate(element => element.scrollTop > 0))
+    assert.deepEqual(await page.evaluate(() => window.result.events.findLast(entry => entry.type === 'selection').payload),
+      { category: '其他' })
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

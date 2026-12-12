@@ -199,6 +199,23 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
         }),
       }))
     }
+    const groups = ['销售收入', '采购成本', '华东区域长期合作项目的全部设备服务费用', '研发投入', '运营费用', '仓储费用']
+    const bar = await render('chart.bar', {
+      rows: groups.map((group, index) => ({ category: '一月', value: index + 1, group })),
+      mapping: { category: 'category', value: 'value', series: 'group' },
+    }, { mode: 'grouped' }, 250, 190)
+    assert.ok(bar.texts.some(text => /^\d+\/\d+$/u.test(text)), 'the legend paginates on a narrow chart')
+    const seriesLegend = page.getByText('销售收入', { exact: true })
+    assert.equal(await seriesLegend.evaluate(element => getComputedStyle(element).fontSize), '16px')
+    await seriesLegend.click()
+    assert.equal(await page.evaluate(() => window.activeChart().getOption().legend[0].selected['销售收入']), false)
+    await page.evaluate(() => window.activeChart().dispatchAction({ type: 'legendScroll', scrollDataIndex: 2 }))
+    const compactName = page.getByText(/^华东区域.*…$/u)
+    assert.equal(await compactName.evaluate(element => getComputedStyle(element).fontSize), '16px')
+    assert.ok(await page.evaluate(() => window.activeChart().getOption().legend[0].data
+      ?.some(item => item === '华东区域长期合作项目的全部设备服务费用' || item.name === '华东区域长期合作项目的全部设备服务费用')
+      ?? window.activeChart().getOption().series.some(series => series.name === '华东区域长期合作项目的全部设备服务费用')))
+
     const samples = Array.from({ length: 8 }, (_, index) => ({ 起拍价: index + 1, 成交价: 2 + index * 3 }))
     for (const grouped of [false, true]) {
       const result = await render('chart.scatter', {

@@ -60,7 +60,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     draftCatalog = catalog
     return new Set(catalog.map(item => item.id))
   })
-  registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions,
+  registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions, catalog: loadCatalog,
     choices: (request, page) => draftTargetChoices(request, page, draftCatalog),
     run: (input, owner) => executeVisualWorkbench(sessions, input, owner) })
   const templates = (): WorkbenchDoc[] => bundledTemplates()

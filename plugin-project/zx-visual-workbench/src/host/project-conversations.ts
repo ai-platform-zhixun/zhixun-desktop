@@ -1,3 +1,4 @@
+import { CanvasSessions } from './canvas-sessions'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import type { ProjectCanvasContext, ProjectConversationBinding } from '../shared/project-conversation'
@@ -65,6 +66,7 @@ function parseContext(input: unknown): ProjectCanvasContext {
 
 /** Own the mapping before creating the native Session so failed creation can retry the same identity. */
 export class ProjectConversationStore {
+  readonly canvas = new CanvasSessions()
   private readonly opens = new Map<string, Promise<ProjectConversationBinding>>()
   private readonly contexts = new Map<string, string>()
 

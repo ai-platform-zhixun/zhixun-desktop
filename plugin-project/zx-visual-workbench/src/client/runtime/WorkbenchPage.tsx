@@ -102,7 +102,8 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
   return (
     <div className={compactClass(doc.theme.mode)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--zx-gap)', width: '100%',
       height: props.infinite ? '100%' : undefined, minHeight: props.infinite ? 0 : undefined, boxSizing: 'border-box',
-      padding: 'var(--zx-gap)', borderRadius: props.infinite ? 0 : 10, background: THEME.bg, container: 'zx-workbench / inline-size' }}>
+      padding: props.infinite && !page.filters.length ? 0 : 'var(--zx-gap)', borderRadius: props.infinite ? 0 : 10,
+      background: props.infinite ? 'var(--vw-workarea, ' + THEME.bg + ')' : THEME.bg, container: 'zx-workbench / inline-size' }}>
       <style>{canvas ? COMPACT_CSS + INFINITE_CSS : COMPACT_CSS}</style>
       {page.filters.length > 0 && (
         <PageFilterBar page={page} filterStore={filterStore} />

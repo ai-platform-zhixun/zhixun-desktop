@@ -43,3 +43,122 @@ test('a cross-tab drilldown filters a derived month before aggregation', () => {
   ], { region: 'East', month: '2026-01' })
   assert.deepEqual(result.rows, [{ month: '2026-01', amount: 60 }])
 })
+
+import { readFileSync } from 'node:fs'
+import { datasetSnapshot, validateDatasetDocument } from '../src/shared/datasetSnapshot.ts'
+import { queryBlock } from '../src/shared/datasetQuery.ts'
+import { previewDatasetChange } from '../src/shared/datasetBinding.ts'
+
+const rates = JSON.parse(readFileSync(new URL('./selection-rates.json', import.meta.url), 'utf8'))[0].rows
+const ratio = { op: 'ratioOfSums', groupField: '炉号', numerator: '气泡件数', denominator: '烧制件数', as: '气泡率' }
+function furnaceFixture(rows = rates) {
+  const source = { id: 'input', name: '炉次质量', kind: 'inline', rows,
+    dataset: { datasetId: 'quality', version: 'v1', keyFields: ['炉号', '批次'], grain: '批次' } }
+  const chart = { id: 'bar', componentId: 'chart.bar', title: '炉级气泡率',
+    binding: { sourceId: 'input', mapping: { category: '炉号', value: '气泡率' }, transforms: [ratio, { op: 'sort', field: '气泡率', order: 'desc' }] } }
+  const table = { id: 'detail', componentId: 'ui.table', title: '批次明细', binding: { sourceId: 'input', mapping: {}, transforms: [] } }
+  const doc = { id: 'first', dataSources: [source], pages: [{ id: 'sheet', filters: [], blocks: [chart, table] }], interactions: [] }
+  return { chart, source, table, doc }
+}
+
+test('D1 draft samples stay isolated, rows in a bound empty dataset never fall back to a sample', () => {
+  const { chart, doc, source } = furnaceFixture([])
+  chart.draftExample = { rows: rates, mapping: chart.binding.mapping }
+  assert.equal(queryBlock(doc, chart).status, 'empty')
+  chart.binding.pending = true
+  source.classification = 'pending'
+  const original = structuredClone(doc)
+  const result = queryBlock(doc, chart)
+  assert.equal(result.snapshot.status, 'sample')
+  assert.equal(result.rows.length, 4)
+  assert.notEqual(datasetSnapshot(doc, { ...chart, id: 'other' }).datasetId, result.snapshot.datasetId)
+  assert.deepEqual(doc, original)
+  assert.equal(queryBlock(doc, { ...chart, draftExample: null }).status, 'pending')
+  delete chart.binding.pending
+  delete source.classification
+  chart.binding.version = 'gone'
+  assert.equal(queryBlock(doc, chart).status, 'unavailable')
+})
+
+test('D2/Q1 calculate ratios from complete batches before paging and retain legacy share semantics', () => {
+  const { doc, chart } = furnaceFixture()
+  const result = queryBlock(doc, chart, {}, { category: '1号炉', limit: 1, offset: 1 })
+  assert.equal(result.snapshot.version, 'v1')
+  assert.deepEqual(result.rows.map(row => [row.炉号, (row.气泡率 * 100).toFixed(2)]),
+    [['4号炉', '8.24'], ['2号炉', '6.53'], ['1号炉', '3.00'], ['3号炉', '2.35']])
+  assert.equal(result.total, 2)
+  assert.equal(result.details[0].批次, 'P240515')
+  assert.equal(result.evidence[0].numerator, 30)
+  assert.equal(result.evidence[0].denominator, 1000)
+  assert.equal(result.evidence[0].count, 2)
+  assert.equal(result.evidence[0].value, 0.03)
+  assert.equal(queryBlock(doc, chart, { 炉号: '无' }).status, 'empty')
+  assert.equal(queryBlock(doc, chart, { 气泡率: { min: 0.05 } }).total, 4)
+  const all = applyTransforms(rates, [{ ...ratio, groupField: undefined }])
+  assert.equal(all[0].气泡率, 199 / 3950)
+  const share = applyTransforms(rates, [{ op: 'aggregate', groupField: '炉号', valueField: '气泡件数', fn: 'sum' }, { op: 'ratio', field: '气泡件数', as: '占比' }])
+  assert.equal(share[0].占比, 30 / 199)
+})
+
+test('D2 invalid grain and invalid denominators never produce numeric zero', () => {
+  for (const value of [null, '', undefined, 0]) {
+    const { doc, chart } = furnaceFixture(rates.map(row => row.炉号 === '1号炉' ? { ...row, 烧制件数: value } : row))
+    const result = queryBlock(doc, chart, {}, { category: '1号炉' })
+    assert.equal(result.evidence[0].value, null)
+    assert.match(result.diagnostics.join(''), /分母/)
+    assert.equal(result.rows.at(-1).气泡率, null)
+  }
+  const { doc, chart } = furnaceFixture([...rates, rates[0]])
+  assert.match(queryBlock(doc, chart).diagnostics.join(''), /重复/)
+  assert.equal(queryBlock(doc, chart, { 炉号: '2号炉' }).status, 'ok')
+  assert.doesNotThrow(() => validateDatasetDocument(doc))
+  chart.binding.transforms = [{ op: 'execute' }]
+  assert.throws(() => validateDatasetDocument(doc))
+  assert.equal(queryBlock(doc, chart).status, 'error')
+})
+
+test('D3 switching a selection reports lost detail, compatible versions preserve existing rules', () => {
+  const { doc, source, chart, table } = furnaceFixture()
+  const summary = { ...source, id: 'summary', dataset: { datasetId: 'quality', version: 'v2', grain: '炉号', keyFields: ['炉号'] },
+    rows: [{ 炉号: '1号炉', 烧制件数: 1000, 气泡件数: 30 }] }
+  const next = { ...source, id: 'next', dataset: { ...source.dataset, version: 'v3' } }
+  doc.dataSources.push(summary, next)
+  const original = structuredClone(doc)
+  const preview = previewDatasetChange(doc, [chart, table], summary)
+  assert.equal(preview[0].issues.length, 0)
+  assert.match(preview[1].issues.join(''), /批次/)
+  const compatible = previewDatasetChange(doc, [chart, table], next)
+  assert.deepEqual(compatible.map(item => item.issues), [[], []])
+  assert.deepEqual(compatible[0].binding.transforms, chart.binding.transforms)
+  assert.equal(compatible[0].binding.version, 'v3')
+  assert.deepEqual(doc, original)
+})
+
+test('named metrics enforce source scope, typed inputs and null handling before grouping', () => {
+  const { doc, source, chart } = furnaceFixture([...rates, { 炉号: '1号炉', 批次: 'missing', 烧制件数: null, 气泡件数: 100 }])
+  source.dataset.metrics = [{ metricId: 'bubbleRate', label: '气泡率', operation: 'ratioOfSums',
+    numerator: '气泡件数', denominator: '烧制件数', nulls: 'exclude', filters: [{ field: '炉号', equals: '1号炉' }] }]
+  chart.binding = { sourceId: 'input', mapping: { category: '炉号', value: 'bubbleRate' }, transforms: [] }
+  assert.deepEqual(queryBlock(doc, chart).rows, [{ 炉号: '1号炉', bubbleRate: 0.03 }])
+  source.dataset.metrics[0].nulls = 'reject'
+  assert.equal(queryBlock(doc, chart).status, 'invalid')
+  source.dataset.metrics = [{ metricId: 'bubbleCount', operation: 'sum', field: '气泡件数', label: '气泡件数合计' }]
+  chart.binding.mapping = { value: 'bubbleCount' }
+  assert.deepEqual(queryBlock(doc, chart).rows, [{ bubbleCount: 299 }])
+  assert.doesNotThrow(() => validateDatasetDocument(doc))
+  source.dataset.metrics[0].operation = 'script'
+  assert.throws(() => validateDatasetDocument(doc), /指标/)
+})
+
+test('inferred snapshot versions are scoped to each work and change with content', () => {
+  const { doc, source, chart } = furnaceFixture(structuredClone(rates))
+  delete source.dataset
+  const original = datasetSnapshot(doc, chart)
+  const other = structuredClone(doc)
+  other.id = 'copy'
+  assert.notEqual(original.datasetId, datasetSnapshot(other, chart).datasetId)
+  other.dataSources[0].rows[0].气泡件数++
+  assert.notEqual(original.version, datasetSnapshot(other, chart).version)
+  assert.equal(datasetSnapshot(doc, chart).version, original.version)
+  assert.equal(queryBlock(doc, chart, {}, { category: '1号炉' }).evidence[0].value, 0.03)
+})

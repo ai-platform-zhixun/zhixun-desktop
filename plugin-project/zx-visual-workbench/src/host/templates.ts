@@ -9,6 +9,15 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import type { WorkbenchDoc, WorkbenchTemplateKind } from '../shared/types'
 
+import employee from './business-layouts/employee-profile.json'
+import personal from './business-layouts/employee-personal-profile.json'
+import organization from './business-layouts/organization-personnel-structure.json'
+import composition from './business-layouts/composition-analysis.json'
+
+// Explicit data tools use private layouts. They are never catalog entries or seeded projects.
+export const employeeLayout = employee as unknown as WorkbenchDoc
+export const businessLayouts = [personal, organization, composition] as unknown as WorkbenchDoc[]
+
 export const BUSINESS_TEMPLATES = {
   personal: 'template-employee-personal-profile',
   organization: 'template-organization-personnel-structure',

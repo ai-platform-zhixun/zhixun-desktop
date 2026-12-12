@@ -64,8 +64,8 @@ export function apply(ctx: Context): void {
   })
   const read = async (force = false): Promise<LocalCatalog> => {
     if (pending) return pending
-    if (!force && current) return current
-    pending = remote().browse().then(reply => {
+    if (!force && current && !snapshot.enterpriseCatalogUnavailable) return current
+    pending = Promise.resolve().then(() => remote().browse()).then(reply => {
       if (!reply.ok) {
         const t = ctx.locale.bind(namespace)
         switch (reply.error.code) {
@@ -76,29 +76,40 @@ export function apply(ctx: Context): void {
         }
       }
       current = reply.value
-      snapshot = { ...snapshot, version: current.version, featuredSkills: skillsFrom(current), featuredMcps: mcpsFrom(current), enterpriseCatalogUnavailable: false }
+      snapshot = { ...snapshot, version: current.version, featuredSkills: skillsFrom(current), featuredMcps: mcpsFrom(current),
+        enterpriseCatalogUnavailable: false, enterpriseCatalogMessage: '' }
       for (const listener of listeners) listener()
       return current
     }).catch((error: unknown) => {
-      snapshot = { ...snapshot, enterpriseCatalogUnavailable: true }
+      const message = error instanceof Error ? error.message : ctx.locale.bind(namespace)('local.marketUnavailable')
+      snapshot = { ...snapshot, enterpriseCatalogUnavailable: true, enterpriseCatalogMessage: message }
       for (const listener of listeners) listener()
       throw error
     }).finally(() => { pending = undefined })
     return pending
   }
 
+  const loadCatalog: MarketSectionInjected['loadCatalog'] = async force => ({ catalog: pluginCatalog(await read(force)), stale: false, error: '' })
+  const requireMarket = async () => {
+    if (snapshot.enterpriseCatalogUnavailable !== false) {
+      throw new Error(snapshot.enterpriseCatalogMessage || ctx.locale.bind(namespace)('local.marketUnavailable'))
+    }
+    await read(true)
+  }
+
   const listInstalled = async () => {
     const result = await remote().listInstalled()
     if (!result.ok) throw new Error(result.error.message)
-    return { profile: 'desktop', error: '', packages: result.value.map(state => {
+    return { profile: 'desktop', error: '', packages: result.value.filter(state => state.managed).map(state => {
       const item = current?.resources.find(resource => resource.packageName === state.packageName && resource.version === state.version)
       return { ...state, titleZh: item?.name ?? state.packageName, description: item?.description ?? '',
-        repository: '', self: false, inBox: !state.managed, unregistered: false, entries: [], error: '', heldDown: false,
-        ...(state.managed ? { bundleEnabled: state.enabled } : {}) }
+        repository: '', self: false, inBox: false, unregistered: false, entries: [], error: '', heldDown: false,
+        bundleEnabled: state.enabled }
     }) }
   }
 
   const changeInstalled = async (packageName: string, action: ManagedChange['action']) => {
+    if (action === 'enable') await requireMarket()
     const reply = await remote().changeInstalled({ packageName, action })
     if (!reply.ok) throw new Error(reply.error.message)
     return listInstalled()
@@ -111,6 +122,7 @@ export function apply(ctx: Context): void {
       return reply.value
     },
     async confirm(request) {
+      await requireMarket()
       const reply = await remote().confirmConfiguration(request)
       if (!reply.ok) throw new Error(reply.error.message)
       return reply.value
@@ -123,7 +135,7 @@ export function apply(ctx: Context): void {
     hooks: { scope: { getSnapshot, subscribe } },
     batchUninstaller,
     configuration,
-    loadCatalog: async force => ({ catalog: pluginCatalog(await read(force)), stale: false, error: '' }),
+    loadCatalog,
     listSkills: async () => {
       const reply = await remote().listSkills()
       if (!reply.ok) throw new Error(reply.error.message)
@@ -134,6 +146,7 @@ export function apply(ctx: Context): void {
     canOpenFolder: async () => false, openFolder: refuse,
     install: async () => ({ ok: false, reason: 'not-ready' }),
     installApproved: async (id, version) => {
+      await requireMarket()
       const reply = await remote().installApproved({ id, version })
       if (!reply.ok) throw new Error(reply.error.message)
       current = undefined
@@ -151,6 +164,8 @@ export function apply(ctx: Context): void {
       if (!selection || request.scope !== 'user-dsh' || request.overwrite || request.projectDir) {
         return failed(ctx.locale.bind(namespace)('local.skillOptions'))
       }
+      try { await requireMarket() }
+      catch (error) { return failed(error instanceof Error ? error.message : ctx.locale.bind(namespace)('local.marketUnavailable')) }
       const reply = await remote().installSkill(selection, signal)
       if (!reply.ok) return failed(reply.error.message)
       const { name, directory, fileCount, hasScripts } = reply.value
@@ -168,7 +183,12 @@ export function apply(ctx: Context): void {
     },
     manageApprovedMcp: async (item, action) => {
       if (!item.approvedVersion) return { status: 'failed', reason: 'not-approved' }
+      if (action !== 'disconnect') {
+        try { await requireMarket() }
+        catch { return { status: 'failed', reason: 'unavailable' } }
+      }
       const reply = await remote().manageMcp({ id: item.id, version: item.approvedVersion, action })
+      if (reply.ok && (reply.value.status === 'connected' || reply.value.status === 'disconnected')) current = undefined
       return reply.ok ? reply.value : { status: 'failed', reason: 'unavailable' }
     },
     mcp,
@@ -190,7 +210,9 @@ function approvedSkillSelection(identity: string): ManagedInstallRequest | undef
 }
 
 function pluginCatalog(catalog: LocalCatalog): MarketCatalog {
-  const items: MarketPlugin[] = catalog.resources.filter(item => item.type === 'plugin').map(item => ({
+  const bundled = new Set(catalog.installed.filter(item => !item.managed).map(item => item.packageName))
+  const items: MarketPlugin[] = catalog.resources.filter(item => item.type === 'plugin'
+    && (item.packageName === undefined || !bundled.has(item.packageName))).map(item => ({
     name: item.name, titleZh: item.name, ...(item.packageName ? { packageName: item.packageName } : {}),
     fullName: '', owner: item.source, url: item.homepage ?? '', description: item.description, installStatus: 'none',
     ...(catalog.managedInstall && item.available && !item.listingOnly ? { managedId: item.id } : {}),
@@ -223,6 +245,7 @@ function mcpsFrom(catalog: LocalCatalog): FeaturedMcpServer[] {
     id: item.id, title: item.name, publisher: item.source, homepage: '', inputs: [], transport: 'streamable-http',
     ...(item.templateUrl ? { url: item.templateUrl, managedTemplate: true } : {}),
     ...(item.approvedResource ? { approvedVersion: item.version } : {}),
+    ...(item.connectedVersion ? { connectedVersion: item.connectedVersion } : {}),
     category: normalizeFeaturedMcpCategory(item.category) ?? 'utilities',
     ...(item.icon ? { icon: item.icon } : {}), descriptionZh: item.description, descriptionEn: item.description,
   }))

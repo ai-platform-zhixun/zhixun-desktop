@@ -83,3 +83,30 @@ test('approved test and connect refuse a redirect without touching its destinati
     await fixture.close()
   }
 })
+
+test('optional failure keeps the old MCP and required failure withdraws it before retry', async () => {
+  const fixture = await startHttpMcpFixture()
+  const ctx = await marketContext()
+  let nextAvailable = false
+  const hash = 'a'.repeat(64)
+  const runtime = new ApprovedMcpRuntime(ctx, {
+    async approvedMcpTemplate(_id, version, _signal, expectedHash) {
+      if (version !== '1.0.0' && (!nextAvailable || expectedHash !== hash)) throw new Error('artifact unavailable')
+      return { transport: 'streamable-http', url: fixture.url }
+    },
+  })
+  try {
+    assert.equal((await runtime.connect('finance-test', '1.0.0')).status, 'connected')
+    assert.equal((await runtime.connect('finance-test', '1.1.0')).status, 'failed')
+    assert.equal(ctx.mcpManager.list().length, 1)
+    await assert.rejects(runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), /not-approved/)
+    assert.deepEqual(ctx.mcpManager.list(), [])
+    nextAvailable = true
+    assert.equal(await runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), 'applied')
+    assert.equal(ctx.mcpManager.list().length, 1)
+    assert.equal(await runtime.applyRequiredUpgrade('finance-test', '1.1.0', hash), 'current')
+  } finally {
+    await ctx.fiber.dispose()
+    await fixture.close()
+  }
+})
