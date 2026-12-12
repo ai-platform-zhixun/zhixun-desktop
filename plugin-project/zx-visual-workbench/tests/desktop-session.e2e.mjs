@@ -561,7 +561,7 @@ async function verifyInstalledGallery(page, proxyPort) {
   if (componentGalleryMode) {
     await page.getByRole('button', { name: '关闭会话', exact: true }).click()
     await page.getByRole('navigation', { name: '数图分类', exact: true }).getByRole('button', { name: '组件库', exact: true }).click()
-    await page.locator('[data-chart-group="webgl"]').click()
+    await page.locator('[data-chart-group="bar"]').click()
     await page.locator('[data-chart-facet="bar3D"]').click()
     await page.locator('[data-component-id="chart.bar-3d"]:not([data-component-variant])')
       .getByRole('button', { name: '查看详情', exact: true }).click()
@@ -728,19 +728,22 @@ async function verifyInstalledMaterials(page) {
     ? (name, element) => element.screenshot({ path: join(dirname(installer), `materials-${name}.png`), scale: 'css' })
     : undefined
   const entries = [
-    ['trend', 'chart.line', 'reference-target', '目标线预设'],
-    ['trend', 'chart.line', 'reference-baseline', '基准线预设'],
-    ['trend', 'chart.line', 'reference-band', '参考区间预设'],
-    ['trend', 'chart.line', 'anomaly-points', '异常点标注'],
-    ['combination', 'ui.section-heading', undefined, '分区标题'],
-    ['combination', 'ui.status-marker', undefined, '状态标记'],
-    ['combination', 'chart.linked-ranking-trend', undefined, '排行＋趋势'],
-    ['combination', 'chart.linked-status-details', undefined, '状态分布＋明细'],
+    ['line', 'chart.line', 'reference-target', '目标线预设'],
+    ['line', 'chart.line', 'reference-baseline', '基准线预设'],
+    ['line', 'chart.line', 'reference-band', '参考区间预设'],
+    ['line', 'chart.line', 'anomaly-points', '异常点标注'],
+    ['materials', 'ui.section-heading', undefined, '分区标题'],
+    ['materials', 'ui.status-marker', undefined, '状态标记'],
+    ['combo', 'chart.linked-ranking-trend', undefined, '排行＋趋势'],
+    ['combo', 'chart.linked-status-details', undefined, '状态分布＋明细'],
   ]
   let activeGroup
   for (const [group, id, preset, name] of entries) {
     if (activeGroup !== group) {
-      await nav.locator(`[data-chart-group="${group}"]`).click()
+      if (group === 'materials') {
+        await nav.getByRole('button', { name: '全部组件', exact: true }).click()
+        await catalog.locator('[data-chart-facet="materials"]').click()
+      } else await nav.locator(`[data-chart-group="${group}"]`).click()
       activeGroup = group
     }
     const selector = `[data-component-id="${id}"]${preset ? `[data-component-variant="${preset}"]` : ''}`
@@ -774,14 +777,22 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await page.getByRole('button', { name: '全部组件', exact: true }).click()
   assert.equal(await page.locator('[data-official-example]').count(), 329)
   const covered = new Set()
+  await page.getByRole('button', { name: '更多图型', exact: true }).click()
   for (const group of await page.locator('[data-chart-group]').all()) {
     await group.click()
     for (const id of await page.locator('[data-official-example]').evaluateAll(cards => cards.map(card => card.dataset.officialExample))) {
       covered.add(id)
     }
   }
+  for (const feature of ['materials', 'dataset', 'dataZoom']) {
+    await page.getByRole('button', { name: '全部组件', exact: true }).click()
+    await page.locator(`[data-chart-facet="${feature}"]`).click()
+    for (const id of await page.locator('[data-official-example]').evaluateAll(cards => cards.map(card => card.dataset.officialExample))) {
+      covered.add(id)
+    }
+  }
   assert.equal(covered.size, 329)
-  await page.locator('[data-chart-group="structure"]').click()
+  await page.locator('[data-chart-group="graph"]').click()
   await page.locator('[data-chart-facet="graph"]').click()
   assert.ok(await page.locator('[data-component-id="chart.graph"]').count())
   assert.equal(await page.locator('[data-official-example]').count(), 13)
@@ -818,8 +829,7 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await gpsResponse
   await gps.getByRole('button', { name: '关闭详情' }).click()
 
-  await page.locator('[data-chart-group="combination"]').click()
-  await page.locator('[data-chart-facet="combo"]').click()
+  await page.locator('[data-chart-group="combo"]').click()
   await page.locator('[data-official-example="mix-line-bar"]').getByRole('button', { name: '查看详情' }).click()
   const combination = page.getByRole('dialog', { name: '折柱混合', exact: true })
   const frame = combination.locator('iframe').contentFrame()

@@ -14,7 +14,7 @@ import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
 import { GalleryOfficialExamples } from './GalleryOfficialExamples'
-import { availableGalleryFacets, componentEntryKey, galleryChartFacets, galleryChartGroups, galleryLibraryResults,
+import { availableGalleryFacets, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryResults,
   type GalleryChartGroupId, type LibraryFacet, type LibraryKind } from './galleryChartLibrary'
 import { OfficialExampleFrame } from '../officialExamples/OfficialExampleFrame'
 import { officialExampleComponent } from '../officialExamples/component'
@@ -52,7 +52,8 @@ interface GalleryNavigation {
 const COPY = {
   zh: {
     all: '全部作品', template: '模板', own: '我的数图', templates: '模板库', allTemplates: '全部模板',
-    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', allComponents: '全部组件',
+    components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', typeSearch: '按图型搜索', allComponents: '全部组件',
+    moreChartTypes: '更多图型', fewerChartTypes: '收起图型',
     linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
     noComponents: '没有符合条件的组件', componentItems: '个组件',
@@ -76,7 +77,8 @@ const COPY = {
   },
   en: {
     all: 'All work', template: 'Template', own: 'My work', templates: 'Templates', allTemplates: 'All templates',
-    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', allComponents: 'All components',
+    components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', typeSearch: 'Search by chart type', allComponents: 'All components',
+    moreChartTypes: 'More chart types', fewerChartTypes: 'Fewer chart types',
     linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
     noComponents: 'No matching components', componentItems: 'components',
@@ -244,6 +246,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const [layout, setLayout] = useState<Layout>('masonry')
   const [search, setSearch] = useState('')
   const [componentSearch, setComponentSearch] = useState('')
+  const [showMoreChartTypes, setShowMoreChartTypes] = useState(false)
   const [libraryKind, setLibraryKind] = useState<LibraryKind>('all')
   const collection = useRef<HTMLDivElement>(null)
   const composerRegion = useRef<HTMLDivElement>(null)
@@ -251,6 +254,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const sidebar = useId()
   const history = useId()
   const historyList = useId()
+  const moreChartTypes = useId()
 
   useEffect(() => {
     let current = true
@@ -325,6 +329,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const sampleEntries = activeLibraryKind !== 'bindable' ? result?.builtIn ?? [] : []
   const componentFacets = inComponents ? availableGalleryFacets(componentCategory) : []
   const selectedComponentGroup = galleryChartGroups.find(group => group.id === componentCategory)
+  const renderChartType = (group: typeof galleryChartGroups[number]) => (
+    <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
+      aria-pressed={componentCategory === group.id} data-chart-group={group.id}
+      onClick={() => showComponents(group.id)}>{group.name[lang]}</button>
+  )
   const showLibraryHeadings = componentEntries.length > 0 && sampleEntries.length > 0
   const normalize = (value: string) => value.trim().toLocaleLowerCase(lang)
   const filtered = (layout === 'masonry' ? masonryExamples : galleryExamples).filter(item => (
@@ -640,13 +649,16 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               aria-pressed={inComponents && componentCategory === undefined} onClick={() => showComponents()}>
               {copy.allComponents}
             </button>
-            {galleryChartGroups.map(group => (
-              <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
-                aria-pressed={componentCategory === group.id} data-chart-group={group.id}
-                onClick={() => showComponents(group.id)}>
-                {group.name[lang]}
-              </button>
-            ))}
+            {galleryChartGroups.slice(0, frequentlyUsedChartTypes).map(renderChartType)}
+            <button className="vw-gallery-side-button vw-gallery-category vw-gallery-section-toggle" type="button"
+              aria-expanded={showMoreChartTypes} aria-controls={moreChartTypes}
+              onClick={() => setShowMoreChartTypes(current => !current)}>
+              {showMoreChartTypes ? copy.fewerChartTypes : copy.moreChartTypes}
+              <span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
+            </button>
+            <div id={moreChartTypes} className="vw-gallery-side-content" hidden={!showMoreChartTypes}>
+              {galleryChartGroups.slice(frequentlyUsedChartTypes).map(renderChartType)}
+            </div>
           </GallerySection>
           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
             onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>
@@ -701,7 +713,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             {(inLinkage || componentFacet === 'dataZoom') && <button className="vw-gallery-button" type="button"
               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents(undefined, 'dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
             {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}
-              placeholder={inComponents ? copy.searchComponents : copy.search} type="search"
+              placeholder={inComponents ? copy.typeSearch : copy.search} type="search"
               value={inComponents ? componentSearch : search}
               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
             {inComponents && <button type="button" className="vw-gallery-button" aria-pressed={selecting} onClick={() => {
