@@ -1,0 +1,997 @@
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.96",
++  "version": "1.8.100",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts b/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
+--- a/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
++++ b/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts
+@@ -250,6 +250,7 @@
+       const messages = options.messages
+       return (async function* (): AsyncIterable<StreamChunk> {
+         if (active.response) return yield* streamLocalDraft({ text: active.response })
++        if (active.local) return yield* streamLocalDraft({ text: '本轮画布操作未完成。请在当前页面重试。' })
+         const model = () => {
+           const budget = modelBudget.get(active) ?? { steps: 0, spent: 0, extraRepair: false }
+           modelBudget.set(active, budget)
+@@ -295,8 +296,16 @@
+           }
+           if (result.kind === 'unhandled' && active.choice) return yield* streamLocalDraft({ text: '请补充具体修改，当前画布未改变。' })
+           if (result.kind !== 'unhandled') {
+-            const response = result.kind === 'error' ? result.message : canvasSessions.deliver(active, result)
+-            return yield* streamLocalDraft({ text: response })
++            if (result.kind === 'error') return yield* streamLocalDraft({ text: result.message })
++            if (!tools?.some(tool => tool.name === 'visual_workbench')) {
++              return yield* streamLocalDraft({ text: canvasSessions.deliver(active, result) })
++            }
++            const callId = ToolCallId(`canvas_operation_${randomUUID()}`)
++            active.local = { callId, result }
++            const { docId, revisionId, pageId } = active.scope
++            return yield* streamDraftTool('visual_workbench', callId, {
++              kind: 'edit', artifactId: docId, revisionId, pageId,
++            })
+           }
+           active.delegated = true
+         } catch (error) {
+@@ -684,6 +693,7 @@
+               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
+               ...(run?.intent.semantic && !run.intent.outlineOnly && !run.intent.local && !run.target && !template
+                 ? { 新建草稿: '首稿先展示样式。每个业务区域选好组件、变体、业务标题和相对位置，保留用户手选项。仅看布局和样式时提交 charts，省略 draftExamples 和所有 example，工作台用本地样例预览。样例仅供看效果，不据此下结论。不要为数据、配色和尺寸追问。明确指定关系、具体标签、数值或要求可复算时，提供对应示意记录。跨图同一指标用同源记录，交叉表可用 draftExamples.unpivot 转成长表。' } : {}),
++              ...(run?.intent.fullDraft && !run.intent.outlineOnly ? { 直接出稿: '要求本轮生成完整可查看草稿。直接调用 visual_workbench 提交全部 charts 和可复算的示意数据。普通需求省略 design。需要自定义分区时一次提交 plan、全部区域和对应组件。单独保存空画幅或大纲不会完成请求。' } : {}),
+               ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.intent.outlineOnly ? '记录目标和选项。已有画幅并选了内容时提交 design.action=plan，只有目标和画幅时提交 frame。禁止生成组件。' : run.target
+                 ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
+               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
+@@ -781,24 +791,24 @@
+   } catch { return undefined }
+ }
+ 
+-async function* streamDraftTool(name: string, id: ToolCallId, input: Record<string, unknown>): AsyncIterable<StreamChunk> {
++async function* streamDraftTool(name: string, id: ToolCallId, input: Record<string, unknown>, index = 0): AsyncIterable<StreamChunk> {
+   const argumentsJson = JSON.stringify(input)
+-  yield { type: 'block-start', index: 0, blockType: 'tool-call' }
+-  yield { type: 'tool-call-delta', index: 0, id, name, argumentsDelta: argumentsJson }
+-  yield { type: 'block-end', index: 0, block: { type: 'tool-call', id, name, arguments: argumentsJson } }
++  yield { type: 'block-start', index, blockType: 'tool-call' }
++  yield { type: 'tool-call-delta', index, id, name, argumentsDelta: argumentsJson }
++  yield { type: 'block-end', index, block: { type: 'tool-call', id, name, arguments: argumentsJson } }
+   yield { type: 'finish', reason: { kind: 'tool-calls' } }
+ }
+ 
+-async function* streamLocalDraft(result: { input?: Record<string, unknown>; completed?: boolean; updated?: boolean; text?: string }): AsyncIterable<StreamChunk> {
++async function* streamLocalDraft(result: { input?: Record<string, unknown>; completed?: boolean; updated?: boolean; text?: string }, index = 0): AsyncIterable<StreamChunk> {
+   if (result.input) {
+-    yield* streamDraftTool('visual_workbench', ToolCallId(`visual_draft_${randomUUID()}`), result.input)
++    yield* streamDraftTool('visual_workbench', ToolCallId(`visual_draft_${randomUUID()}`), result.input, index)
+     return
+   }
+   const text = result.text ?? (result.updated ? '草稿修改已保存，可以在右侧审阅。'
+     : result.completed ? '草稿已生成，可以在右侧审阅。' : '暂未生成草稿。请查看生成状态。')
+-  yield { type: 'block-start', index: 0, blockType: 'text' }
+-  yield { type: 'text-delta', index: 0, text }
+-  yield { type: 'block-end', index: 0, block: { type: 'text', text } }
++  yield { type: 'block-start', index, blockType: 'text' }
++  yield { type: 'text-delta', index, text }
++  yield { type: 'block-end', index, block: { type: 'text', text } }
+   yield { type: 'finish', reason: { kind: 'stop' } }
+ }
+ 
+@@ -814,6 +824,9 @@
+   const deadline = AbortSignal.timeout(timeLeft)
+   const streamSignal = AbortSignal.any([signal, deadline])
+   const chunks: StreamChunk[] = []
++  let reasoning: { index: number; text: string } | undefined
++  let nextIndex = 0
++  let heldAnswer = false
+   let onAbort: () => void = () => {}
+   const stopped = new Promise<undefined>(resolve => {
+     onAbort = () => resolve(undefined)
+@@ -825,7 +838,23 @@
+     while (!streamSignal.aborted) {
+       const step = await Promise.race([iterator.next(), stopped])
+       if (!step || step.done) break
+-      chunks.push(step.value)
++      const chunk = step.value
++      // Preserve the provider's native reasoning disclosure while the answer and
++      // write arguments wait for the same completion and receipt checks as before.
++      if (!heldAnswer && chunk.type === 'block-start' && chunk.blockType === 'reasoning') {
++        reasoning = { index: chunk.index, text: '' }
++        nextIndex = Math.max(nextIndex, chunk.index + 1)
++        yield chunk
++      } else if (!heldAnswer && chunk.type === 'reasoning-delta' && reasoning?.index === chunk.index) {
++        reasoning.text += chunk.text
++        yield chunk
++      } else if (!heldAnswer && chunk.type === 'block-end' && chunk.block.type === 'reasoning' && reasoning?.index === chunk.index) {
++        reasoning = undefined
++        yield chunk
++      } else {
++        if (chunk.type !== 'usage') heldAnswer = true
++        chunks.push(chunk)
++      }
+     }
+   } catch (error) {
+     if (!streamSignal.aborted) throw error
+@@ -836,15 +865,16 @@
+     if (streamSignal.aborted) void iterator.return?.().catch(() => {})
+   }
+   signal.throwIfAborted()
++  if (reasoning) yield { type: 'block-end', index: reasoning.index, block: { type: 'reasoning', text: reasoning.text } }
+   if (deadline.aborted) {
+-    yield* streamLocalDraft(exhausted())
++    yield* streamLocalDraft(exhausted(), nextIndex)
+     return
+   }
+   const finish = chunks.at(-1)
+   if (finish?.type === 'finish' && finish.reason.kind === 'error' && chunks.every(chunk => chunk.type === 'usage' || chunk.type === 'finish')) {
+     const draft = recover()
+     if (draft) {
+-      yield* streamLocalDraft(draft)
++      yield* streamLocalDraft(draft, nextIndex)
+       return
+     }
+   }
+@@ -854,7 +884,7 @@
+       const message = missingReceipt()
+       if (message) {
+         for (const chunk of chunks) if (chunk.type === 'usage') yield chunk
+-        yield* streamLocalDraft({ text: message })
++        yield* streamLocalDraft({ text: message }, nextIndex)
+         return
+       }
+     }
+diff --git a/plugin-project/zx-visual-workbench/src/host/session-tools.ts b/plugin-project/zx-visual-workbench/src/host/session-tools.ts
+--- a/plugin-project/zx-visual-workbench/src/host/session-tools.ts
++++ b/plugin-project/zx-visual-workbench/src/host/session-tools.ts
+@@ -104,6 +104,12 @@
+             || Object.keys(args).some(key => !['kind', 'artifactId', 'revisionId', 'pageId', 'actions', 'edits'].includes(key))) {
+             throw new StoreError('conflict', '请只针对本轮画布页面提交 edit，核对作品、版本和页面。')
+           }
++          const trusted = live.takeLocalResult(edit, exec.callId)
++          if (trusted) {
++            exec.signal.throwIfAborted()
++            const canvasMessage = live.deliver(edit, trusted)
++            return { sessionId: session.id, artifactId, revisionId, pageId, title: trusted.doc.name, canvasMessage }
++          }
+           if (prohibitsDraftEdit(edit.text) || /先别改|先不要改|只(?:想)?(?:看|问|解释|讨论)|不要(?:修改|操作)|为什么/u.test(edit.text)) {
+             throw new StoreError('bad-request', '本轮为只读咨询，请勿修改画布。')
+           }
+diff --git a/plugin-project/zx-visual-workbench/src/host/canvas-sessions.ts b/plugin-project/zx-visual-workbench/src/host/canvas-sessions.ts
+--- a/plugin-project/zx-visual-workbench/src/host/canvas-sessions.ts
++++ b/plugin-project/zx-visual-workbench/src/host/canvas-sessions.ts
+@@ -39,6 +39,7 @@
+   conflict?: boolean
+   signal?: AbortSignal
+   choice?: { id: string; options: NonNullable<CanvasResult['options']> }
++  local?: { callId: string; result?: CanvasResult }
+   response?: string
+   delegated?: boolean
+ }
+@@ -155,6 +156,16 @@
+       components: components.filter(component => allowsWorkbenchComponent(component.id)) }
+   }
+ 
++  takeLocalResult(turn: CanvasTurn, callId?: string): CanvasResult | undefined {
++    const queued = turn.local
++    if (!queued || queued.callId !== callId) return
++    this.current(turn)
++    const result = queued.result
++    delete queued.result
++    if (!result) throw stale()
++    return result
++  }
++
+   deliver(turn: CanvasTurn, result: CanvasResult): string {
+     if (turn.response) return turn.response
+     const editor = this.current(turn)
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/App.tsx b/plugin-project/zx-visual-workbench/src/client/app/App.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/App.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/App.tsx
+@@ -470,11 +470,13 @@
+                 pageId: active.pageId, revision: active.revision }, lang === 'zh')
+             })}>{option.label}</button>)}
+         </>}
+-        <button type="button" className="vw-btn vw-btn-ghost vw-canvas-nav" aria-current={page === 'builder' ? 'page' : undefined}
+-          onClick={() => navigate('builder')}>{t('nav.builder')}</button>
+-        <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'projects' ? 'page' : undefined}
+-          onClick={() => navigate('projects')}>{t('nav.projects')}</button>
+-        {onOpenGallery && <button type="button" className="vw-btn vw-btn-ghost" onClick={onOpenGallery}>{t('workspace.backToGallery')}</button>}
++        <div className="vw-canvas-nav">
++          <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'builder' ? 'page' : undefined}
++            onClick={() => navigate('builder')}>{t('nav.builder')}</button>
++          <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'projects' ? 'page' : undefined}
++            onClick={() => navigate('projects')}>{t('nav.projects')}</button>
++          {onOpenGallery && <button type="button" className="vw-btn vw-btn-ghost" onClick={onOpenGallery}>{t('workspace.backToGallery')}</button>}
++        </div>
+       </nav>
+       <main className="vw-main vw-workspace-main" data-page={page}>
+         {draft !== undefined && (
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx b/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
+--- a/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/BuilderPage.tsx
+@@ -296,13 +296,16 @@
+         {props.receipt && (
+           <div className="vw-toolbar vw-revision-tools">
+             {props.onReturnToSession && <SmallButton onClick={props.onReturnToSession}>{t('builder.backToSession')}</SmallButton>}
+-            <span className="vw-faint" title={props.receipt.revisionId}>{t('builder.sessionRevision')} {props.receipt.revisionId}</span>
++            <span className="vw-source-revision" title={props.receipt.revisionId}>{t('builder.sessionRevision')}</span>
+           </div>
+         )}
+         <div className="vw-toolbar vw-document-tools">
+-          <input className="vw-input vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
+-            onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
+-          <div className="vw-seg">
++          <div className="vw-workspace-identity">
++            <h1>{t('workspace.canvas')}</h1>
++            <input className="vw-input vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
++              title={doc.name} onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
++          </div>
++          <div className="vw-seg" role="group" aria-label={t('workspace.view')}>
+             <button className="vw-seg-item" type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>{t('builder.edit')}</button>
+             <button className="vw-seg-item" type="button" aria-pressed={preview} onClick={() => setPreview(true)}>{t('builder.preview')}</button>
+           </div>
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts b/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
+--- a/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
+@@ -83,7 +83,8 @@
+ }
+ .vw-edit-feedback { flex: 1 1 80px; min-width: 0; color: var(--vw-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .vw-root .vw-workspace-header button:disabled { opacity: .46; cursor: default; }
+-.vw-canvas-nav { margin-inline-start: auto; }
++.vw-canvas-nav { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
++.vw-canvas-nav button { white-space: nowrap; }
+ .vw-main.vw-workspace-main { min-width: 0; min-height: 0; flex: 1; overflow: hidden; padding: 0; }
+ .vw-main.vw-workspace-main[data-page="projects"] { overflow: auto; padding: 8px; }
+ .vw-workspace-view, .vw-workspace { height: 100%; min-height: 0; min-width: 0; }
+@@ -98,7 +99,8 @@
+ }
+ .vw-library-dock:not([hidden]) {
+   display: flex; align-items: center; position: relative; gap: 6px; flex: 0 0 calc(100% + 16px); min-width: 0;
+-  margin-inline: -8px; padding: 4px 10px; border-top: 1px solid var(--vw-hairline); box-sizing: border-box;
++  margin-inline: -12px; padding: 4px 12px; flex-basis: calc(100% + 24px);
++  border-top: 1px solid var(--vw-hairline); box-sizing: border-box;
+ }
+ .vw-insert-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; border-left: 1px solid var(--vw-hairline); padding-left: 6px; }
+ .vw-root .vw-library-dock :is(.vw-insert-list button,.vw-all-components,.vw-insert-fold) {
+@@ -145,7 +147,12 @@
+ .vw-root :is(.vw-workspace-header, .vw-workspace-controls, .vw-dock-heading) .vw-btn-ghost:not([aria-pressed="true"]):not([aria-current="page"]) {
+   border-color: transparent;
+ }
+-.vw-root .vw-document-tools input { width: clamp(96px, 19cqw, 182px); font-size: 12px; font-weight: 600; padding: 2px 6px; }
++.vw-workspace-identity { display: grid; min-width: 0; gap: 2px; }
++.vw-workspace-identity h1 { margin: 0; padding-inline: 4px; color: var(--vw-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
++.vw-root .vw-document-tools input {
++  width: clamp(120px, 22cqw, 286px); min-width: 0; padding: 0 4px;
++  font-size: 18px; font-weight: 500; line-height: 24px; text-overflow: ellipsis;
++}
+ .vw-action-menu { position: relative; }
+ .vw-action-menu > summary { list-style: none; cursor: pointer; }
+ .vw-action-menu > summary::-webkit-details-marker { display: none; }
+@@ -195,14 +202,18 @@
+ .vw-chat-overlay:not([hidden]) { display: flex; flex-direction: column; }
+ .vw-chat-overlay[hidden] { display: none; }
+ .vw-chat-mount { flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+-.vw-root .vw-workspace-controls { padding: 4px 8px 0; gap: 3px 6px; }
+-.vw-workspace-controls .vw-document-tools { order: -1; }
+-.vw-root .vw-workspace-controls .vw-revision-tools { max-width: 146px; min-width: 0; }
+-.vw-revision-tools .vw-faint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+-.vw-root .vw-document-tools input.vw-project-name { background: transparent; border-color: transparent; color: var(--vw-ink); font-size: 14px; }
++.vw-root .vw-workspace-controls { padding: 8px 12px 0; gap: 4px 8px; background: var(--vw-surface); }
++.vw-workspace-controls .vw-document-tools { order: -1; align-items: center; gap: 8px; max-width: 100%; }
++.vw-workspace-controls .vw-revision-tools { min-width: 0; gap: 8px; }
++.vw-source-revision { color: var(--vw-muted); font-size: 12px; white-space: nowrap; }
++.vw-root .vw-document-tools input.vw-project-name { background: transparent; border-color: transparent; color: var(--vw-ink); }
+ .vw-root .vw-document-tools input.vw-project-name:is(:hover,:focus) { border-color: var(--vw-border); }
+-.vw-root .vw-workspace-controls .vw-page-strip { margin-inline: -8px; padding: 3px 10px; flex-basis: calc(100% + 16px); background: var(--vw-surface); }
+-.vw-root .vw-workspace-controls .vw-page-strip button { border-radius: 5px; }
++.vw-root .vw-workspace-controls .vw-page-strip {
++  margin-inline: -12px; padding: 4px 12px; flex-basis: calc(100% + 24px);
++  background: var(--vw-surface); scrollbar-width: thin;
++}
++.vw-root .vw-workspace-controls .vw-page-strip button { border-radius: 5px; min-height: 27px; }
++.vw-root .vw-page-strip > [aria-pressed="true"] { background: var(--vw-tile); }
+ .vw-root .vw-workspace-tools > .vw-btn, .vw-root .vw-document-tools > .vw-btn { padding: 4px 10px; font-size: 12px; min-height: 29px; }
+ .vw-workspace-stage .vw-dock-heading { min-height: 34px; padding-inline: 12px; font-size: 12px; }
+ @container (max-width: 820px) {
+@@ -215,7 +226,14 @@
+   .vw-left-switch { padding-inline: 4px; margin-right: 0; }
+   .vw-root .vw-left-switch button.vw-btn { padding-inline: 6px; gap: 4px; }
+   .vw-workspace-header { gap: 2px; padding-right: 4px; }
+-  .vw-root .vw-workspace-controls .vw-revision-tools { max-width: 88px; }
++  .vw-source-revision { display: none; }
++  .vw-root .vw-document-tools input { font-size: 16px; }
++}
++@container (max-width: 460px) {
++  .vw-workspace-controls .vw-document-tools { flex-wrap: wrap; }
++  .vw-workspace-identity { flex-basis: 100%; }
++  .vw-root .vw-document-tools input.vw-project-name { width: 100%; }
++  .vw-workspace-controls .vw-workspace-tools { margin-inline-start: 0; }
+ }
+ .vw-project-conversation {
+   display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: hidden;
+diff --git a/plugin-project/zx-visual-workbench/src/client/i18n.ts b/plugin-project/zx-visual-workbench/src/client/i18n.ts
+--- a/plugin-project/zx-visual-workbench/src/client/i18n.ts
++++ b/plugin-project/zx-visual-workbench/src/client/i18n.ts
+@@ -49,6 +49,7 @@
+     'draft.stageSync': '正在同步当前编辑范围。',
+     'workspace.backToGallery': '返回作品',
+     'workspace.canvas': '数图画布',
++    'workspace.view': '画布视图',
+     'workspace.library': '组件库',
+     'workspace.components': '组件',
+     'workspace.templates': '组合与模板',
+@@ -234,6 +235,7 @@
+     'draft.stageSync': 'Syncing the editing scope.',
+     'workspace.backToGallery': 'Back to gallery',
+     'workspace.canvas': 'Canvas',
++    'workspace.view': 'Canvas view',
+     'workspace.library': 'Component library',
+     'workspace.components': 'Components',
+     'workspace.templates': 'Groups and templates',
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -19,7 +19,7 @@
+ const playwright = join(root, 'node_modules/.pnpm/playwright@1.61.1/node_modules/playwright/index.mjs')
+ const { chromium } = await import(pathToFileURL(playwright).href)
+ const expectedInstallerHash = process.env.ZX_VISUAL_DESKTOP_EXPECTED_SHA256?.toLowerCase()
+-const resultTimeout = process.argv[2] === '--gallery-three-turn' && process.env.ZX_DRAFT_ACCEPTANCE_TIMEOUT_MS === '55000' ? 55000 : 30000
++const resultTimeout = process.argv[2] === '--gallery-complex-live' ? 82000 : process.argv[2] === '--gallery-three-turn' && process.env.ZX_DRAFT_ACCEPTANCE_TIMEOUT_MS === '55000' ? 55000 : 30000
+ const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+ const idleDeadline = ms => new Promise(resolve => setTimeout(resolve, ms).unref())
+ const testName = '数图验收' + new Date().toISOString().slice(11, 19).replaceAll(':', '')
+@@ -49,6 +49,7 @@
+ const threeTurnMode = mode === '--gallery-three-turn'
+ const historyTitlesMode = mode === '--gallery-history-titles'
+ const canvasMode = mode === '--canvas'
++const complexMode = mode === '--gallery-complex-live'
+ const progressiveMode = mode === '--gallery-progressive'
+ const calls = []
+ let unexpectedDraftRequests = 0
+@@ -56,14 +57,14 @@
+   { id: 'scope', question, options: labels.map(label => ({ label })), multi_select: multi },
+ ] }])
+ const saveDesign = (design, patch = {}) => calls.push(['visual_workbench', { kind: 'draft', design, ...patch }])
+-const designMode = progressiveMode || mode === '--gallery-design' || canvasMode
++const designMode = complexMode || progressiveMode || mode === '--gallery-design' || canvasMode
+ const componentGalleryMode = mode === '--gallery-components'
+ const materialsMode = mode === '--gallery-materials'
+ const startupPreferenceMode = mode === '--startup-preference'
+ const galleryMode = designMode || mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+ const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
+-const usageLiveModel = (usageMode && process.argv.includes('--mimo')) || threeTurnMode
+-const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel) : undefined
++const usageLiveModel = complexMode || (usageMode && process.argv.includes('--mimo')) || threeTurnMode
++const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel ?? (complexMode ? 'mimo-v2.6-flash' : undefined)) : undefined
+ const modelRequests = []
+ const projectMarker = '数图项目对话验收'
+ const projectName = '项目' + testName
+@@ -80,6 +81,10 @@
+ const galleryDraftInstruction = '用环形图展示部门占比，用明细列表展示部门明细，生成浅色主题的待绑定草稿。'
+ const galleryEditInstruction = '把选中的部门占比卡片拉宽并改名为组织结构'
+ const galleryDraftTitle = '部门分析待绑定草稿'
++const canvasReviewPrompt = '请分别用一句话给运营负责人和新同事写一个阅读导语。'
++const processEvidence = '先核对主图和明细表用途'
++const reasoningObserved = Promise.withResolvers()
++const reviewEvidence = '先看主图区的风险排序，再用明细定位批次。'
+ const cancellationPrompt = '把当前草稿标题改为「项目排期复核」，方便在周会上审阅。'
+ const attendancePrompt = '我想制作一个员工出勤情况的图'
+ const attritionFixture = '做一份员工离职看板，主图展示各部门离职率对比，辅助展示月度离职趋势。'
+@@ -176,6 +181,7 @@
+       const reply = await relayMiMo({ messages, tools: body.tools, stream: true },
+         AbortSignal.any([controller.signal, AbortSignal.timeout(resultTimeout)]))
+       attempt.firstResponseMs = Math.round(performance.now() - attempt.started)
++      if (complexMode) console.log('MiMo draft response headers in', attempt.firstResponseMs, 'ms')
+       response.writeHead(200, { 'content-type': 'text/event-stream' })
+       await pipeline(Readable.fromWeb(reply.body), response)
+       return
+@@ -189,6 +195,21 @@
+       && prompts.some(text => textOf(message).trim() === text.trim())) : -1
+     const userIndex = exactUserIndex >= 0 ? exactUserIndex
+       : messages.findLastIndex(message => message.role === 'user' && prompts.some(text => textOf(message).includes(text)))
++    if (canvasMode && body.stream && messages.some(message =>
++      message.role === 'user' && textOf(message).includes(canvasReviewPrompt))) {
++      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
++      const write = (delta, finish_reason = null) => response.write('data: ' + JSON.stringify({
++        id: 'chatcmpl-canvas-reasoning', object: 'chat.completion.chunk', model: body.model, created: 1,
++        choices: [{ index: 0, delta, finish_reason }],
++      }) + '\n\n')
++      write({ role: 'assistant', reasoning_content: processEvidence + '\n\n随后核对两种读者的需要。' })
++      await Promise.race([reasoningObserved.promise, idleDeadline(12000)])
++      if (response.destroyed) return
++      write({ content: reviewEvidence })
++      write({}, 'stop')
++      response.end('data: [DONE]\n\n')
++      return
++    }
+     const requestIndex = prompts.findIndex(text => textOf(messages[userIndex]).includes(text))
+     const hasTool = body.tools?.some(item => item.function?.name === 'visual_workbench')
+     if (progressiveMode && body.stream && (hasTool || body.tools?.some(t => t.function.name === 'ask_user_question'))) {
+@@ -933,6 +954,74 @@
+   console.log('Installed preview: 329 chart samples, 13 graphs, packaged GPS data, pointer tooltip, and insertion into the canvas passed.')
+ }
+ 
++function auditComplexDraft(id, cards) {
++  const sample = component => cards.find(card => card.componentId === component)?.draftExample
++  const table = sample('ui.table') ?? sample('ui.sortable-table')
++  assert.ok(table?.rows.length >= (id === 'delivery' ? 2 : 6), 'Missing auditable detail records')
++  if (id === 'delivery') {
++    const gantt = sample('process.gantt')
++    assert.ok(gantt?.rows.length >= 6, 'All six milestones need dates')
++    const flow = sample('process.flow-chart')
++    const edges = flow?.rows.filter(row => row.type === 'link' || 'source' in row && 'target' in row)
++    assert.ok(edges?.length >= 2, 'Review needs both outgoing branches')
++    return 'milestones and flow branches'
++  }
++  function groups(rows, key, numerator, denominator) {
++    const totals = new Map()
++    for (const row of rows) {
++      assert.notEqual(row[key], undefined, 'Missing ' + key)
++      assert.ok(Number.isFinite(row[numerator]), 'Missing ' + numerator)
++      if (denominator) assert.ok(Number.isFinite(row[denominator]) && row[denominator] > 0, 'Invalid ' + denominator)
++      const previous = totals.get(String(row[key])) ?? [0, 0]
++      totals.set(String(row[key]), [previous[0] + row[numerator], previous[1] + (denominator ? row[denominator] : 0)])
++    }
++    return totals
++  }
++  const rateMatches = (shown, expected) => Math.abs(shown - expected) <= 0.000051 ||
++    Math.abs(shown - 100 * expected) <= 0.0051
++  function reconcile(example, key, count, base) {
++    const { category, value } = example.mapping
++    const expected = groups(table.rows, key, count, base)
++    assert.equal(example.rows.length, expected.size, 'Incomplete or repeated groups for ' + key)
++    for (const row of example.rows) {
++      const group = String(row[category])
++      const [numerator, denominator] = expected.get(group) ?? []
++      assert.ok(base ? rateMatches(row[value], numerator / denominator) : row[value] === numerator,
++        'Numerator, denominator, or total disagrees with detail for ' + group)
++      expected.delete(group)
++    }
++  }
++  if (id === 'logistics') {
++    const rank = sample('chart.bar')
++    const trend = sample('chart.line')
++    const share = sample('chart.pie') ?? sample('dsh-context.donut') ?? sample('chart.treemap')
++    reconcile(rank, '仓库', '待处理量')
++    reconcile(trend, '月份', '订单量')
++    reconcile(share, '仓库', '订单量')
++    const metrics = cards.filter(card => card.componentId === 'ui.metric-card')
++    for (const field of ['订单量', '待处理量']) {
++      const total = table.rows.reduce((sum, row) => sum + row[field], 0)
++      assert.ok(metrics.some(card => card.title?.replace(/总计|合计|总/gu, '').includes(field) &&
++        card.draftExample.rows.length === 1 && card.draftExample.rows[0][card.draftExample.mapping.value] === total),
++      'Incorrect metric total for ' + field + ' (expected ' + total + ')')
++    }
++    return 'two totals and three groupings reconcile with detail'
++  }
++  assert.ok(!cards.some(card => ['chart.pie', 'dsh-context.donut'].includes(card.componentId)), 'Independent rates cannot be plotted as a share')
++  reconcile(sample('chart.bar'), '产线', '缺陷件数', '抽检件数')
++  reconcile(sample('chart.line'), '周', '缺陷件数', '抽检件数')
++  const scatter = sample('chart.scatter')
++  assert.equal(scatter.rows.length, table.rows.length)
++  const unmatched = [...table.rows]
++  for (const row of scatter.rows) {
++    const index = unmatched.findIndex(record => record.温度 === row[scatter.mapping.x] &&
++      rateMatches(row[scatter.mapping.y], record.缺陷件数 / record.抽检件数))
++    assert.ok(index >= 0, 'Scatter observations must carry paired values from the same batch')
++    unmatched.splice(index, 1)
++  }
++  return 'verified two weighted rates and all scatter pairs'
++}
++
+ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {
+   const pane = page.getByRole('complementary', { name: '会话', exact: true })
+   const composer = pane.locator('[data-composer-input][contenteditable="true"]').first()
+@@ -976,6 +1065,60 @@
+     return result
+   }
+ 
++  if (complexMode) {
++    await page.setViewportSize({ width: 1480, height: 944 })
++    const cases = [
++      { id: 'logistics', views: [['ui.metric-card'], ['chart.bar'], ['chart.line'], ['dsh-context.donut', 'chart.pie', 'chart.treemap'], ['ui.table', 'ui.sortable-table']],
++        prompt: '直接生成一页给物流主管看的出库监控看板，不用追问。第一行要并排放两张不同的指标卡，分别命名为订单量合计、待处理量合计。再展示按仓库的待处理量排行、逐月订单走势、订单量在各仓库的占比、以及逐仓逐月明细。用同一份仓库×月份明细编制少量示意记录，明细列名为月份、仓库、订单量、待处理量，单位为单。指标卡标题包含对应指标名。不同维度的同一指标总和要一致。浅色。' },
++      { id: 'quality', views: [['chart.bar'], ['chart.line'], ['chart.scatter'], ['ui.table', 'ui.sortable-table']],
++        prompt: '直接生成一页包装质检风险看板，不用追问。分别回答各产线哪条缺陷率最高、缺陷率按周怎么走、单批封口温度和缺陷率有无关系，以及需要复查哪些批次。缺陷率等于缺陷件数除以抽检件数，排行和周趋势都用合计之比，不能用平均批次比例，也不要用扇区图。散点用同批温度和本批比例。用一张明细表展示同一份逐批记录，至少六个批次，包含批号、产线、周、温度、缺陷件数、抽检件数六个原名列。' },
++      { id: 'delivery', views: [['process.gantt'], ['process.flow-chart'], ['ui.table']],
++        prompt: '直接生成跨团队应用改版的交付看板，不用追问。把需求、原型、开发、联调、灰度、验收六个里程碑的时间区间做成甘特图，另用业务流程图单独表达评审通过进开发、退回进原型的分支，再给一份风险和负责人明细。采用业务示意数据，名称与阶段语义保持一致。保留这三个不同区域。' },
++    ]
++    const failures = []
++    for (const scenario of cases) {
++      const started = performance.now()
++      try {
++        const session = await openNew()
++        const { doc, receipt } = await receive(session, () => enter(scenario.prompt))
++        assertDraftLayout(doc)
++        const cards = doc.pages[0].blocks
++        const captured = cards.map(card => ({ title: card.title, componentId: card.componentId,
++          exampleRows: card.draftExample?.rows?.length ?? 0, mapping: card.draftExample?.mapping }))
++        const covered = scenario.views.map(ids => cards.some(card => ids.includes(card.componentId)))
++        const files = dirname(installer)
++        await page.waitForTimeout(500)
++        if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++          await page.screenshot({ path: join(files, 'complex-' + scenario.id + '.png'), scale: 'css' })
++        }
++        console.log('Complex result', JSON.stringify({ id: scenario.id, name: doc.name, covered, cards: captured,
++          seconds: Math.round((performance.now() - started) / 100) / 10, revision: receipt.revisionId }))
++        assert.ok(covered.every(Boolean), 'Missing one or more analysis views')
++        assert.ok(cards.every(card => card.draftExample?.rows?.length > 0), 'Business examples missing from one or more cards')
++        console.log('Complex check', scenario.id, auditComplexDraft(scenario.id, cards))
++        if (scenario.id === 'logistics') {
++          assert.ok(cards.filter(card => card.componentId === 'ui.metric-card').length >= 2)
++          const docTitle = doc.name
++          await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
++          await page.locator('.vw-canvas-shell [data-canvas-block]').nth(cards.length - 1).waitFor({ state: 'attached', timeout: 15000 })
++          assert.equal(await page.getByLabel('工作台名称').inputValue(), docTitle)
++          if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++            await page.screenshot({ path: join(files, 'complex-logistics-canvas.png'), scale: 'css' })
++          }
++          await page.getByRole('button', { name: '返回会话', exact: true }).click()
++          await pane.waitFor()
++        }
++      } catch (error) {
++        failures.push(scenario.id + ' · ' + String(error.message).slice(0, 300))
++        console.log('Complex failure', failures.at(-1))
++        if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++          await page.screenshot({ path: join(dirname(installer), 'complex-failed-' + scenario.id + '.png'), scale: 'css' }).catch(() => {})
++        }
++      }
++    }
++    assert.deepEqual(failures, [])
++    return
++  }
+   if (canvasMode) {
+     await page.setViewportSize({ width: 1680, height: 1024 })
+     const direct = await receive(await openNew(), () => enter('会议投屏，比较各实验室耗电量和月度变化，下面放明细'))
+@@ -1030,6 +1173,7 @@
+       assert.fail(JSON.stringify(await bars()))
+     }
+     await waitBars(v=>v[0].w>v[3].w)
++    await overlay.locator('[data-step-process]').filter({ visible: true }).last().waitFor({ timeout: 6000 })
+     await ask('最高两个标红，其他保留')
+     await waitBars(v=>v[0].fill===v[1].fill&&v[0].fill!==v[2].fill)
+     const grip=await detail.locator('[data-canvas-resize=se]').boundingBox()
+@@ -1057,6 +1201,19 @@
+     assert.equal(await records.count(),2)
+     await detail.getByTitle('清除联动筛选').click()
+     await records.nth(7).waitFor()
++    await ask(canvasReviewPrompt)
++    const reasoning = overlay.locator('[data-variant="think"]').last()
++    await reasoning.waitFor({ timeout: 10000 })
++    if (!await reasoning.getByText(processEvidence, { exact: false }).first().isVisible()) {
++      await reasoning.getByRole('button').first().click()
++    }
++    await reasoning.getByText(processEvidence, { exact: false }).first().waitFor({ timeout: 8000 })
++    assert.equal(await overlay.getByText(reviewEvidence, { exact: true }).count(), 0, 'Reasoning appears while the final reply is still streaming')
++    if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++      await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-process.png'),scale:'css'})
++    }
++    reasoningObserved.resolve()
++    await overlay.getByText(reviewEvidence, { exact: true }).waitFor({ timeout: 8000 })
+     if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
+       await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-evidence.png'),scale:'css'})
+     }
+@@ -1084,6 +1241,17 @@
+     await page.locator('.vw-insert-list').waitFor()
+     console.log('Canvas toolbar restored after restart. Height reclaimed:', folded.height - beforeFold.height)
+     await page.locator('[data-canvas-block=metric]').getByText('5.04%',{exact:false}).first().waitFor()
++    if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
++      await setChatVisible(page, true)
++      await page.setViewportSize({ width: 900, height: 760 })
++      await page.emulateMedia({ colorScheme: 'dark' })
++      await settleScreen(page)
++      await page.getByRole('heading', { name: '数图画布', exact: true }).waitFor()
++      await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-900-dark.png'),scale:'css'})
++      await page.setViewportSize({ width: 760, height: 690 })
++      await settleScreen(page)
++      await page.locator('.vw-canvas-shell').screenshot({path:join(dirname(installer),'canvas-760-dark-chat.png'),scale:'css'})
++    }
+     console.log('Canvas eight steps passed with native conversation, saved version, full restart and eight records.')
+     return
+   }
+diff --git a/plugin-project/zx-visual-workbench/tests/draft-acceptance.mjs b/plugin-project/zx-visual-workbench/tests/draft-acceptance.mjs
+--- a/plugin-project/zx-visual-workbench/tests/draft-acceptance.mjs
++++ b/plugin-project/zx-visual-workbench/tests/draft-acceptance.mjs
+@@ -119,9 +119,16 @@
+ 
+ export function assertDraftLayout(doc) {
+   for (const page of doc.pages) {
+-    const boxes = page.blocks.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))
++    const design = page.draftContext?.design
++    const freeform = page.positioning === 'freeform'
++    const maxWidth = freeform ? design?.width ?? Infinity : 12
++    const maxHeight = freeform && design && !design.scroll ? design.height : Infinity
++    const boxes = page.blocks.map(({ id, x, y, w, h, width, height }) => ({
++      id, x, y, w: freeform ? width : w, h: freeform ? height : h,
++    }))
+     for (const [index, box] of boxes.entries()) {
+-      assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 && box.x + box.w <= 12, box.id)
++      assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 &&
++        box.x + box.w <= maxWidth && box.y + box.h <= maxHeight, box.id)
+       for (const other of boxes.slice(0, index)) {
+         const overlap = box.x < other.x + other.w && other.x < box.x + box.w &&
+           box.y < other.y + other.h && other.y < box.y + box.h
+diff --git a/plugin-project/zx-visual-workbench/tests/project-conversation.test.mjs b/plugin-project/zx-visual-workbench/tests/project-conversation.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/project-conversation.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/project-conversation.test.mjs
+@@ -614,10 +614,13 @@
+       if (options.provider !== 'slow-fixture') return yield* next()
+       assert.equal(options.signal, slowSignal)
+       try {
+-        yield { type: 'block-start', index: 0, blockType: 'text' }
+-        yield { type: 'text-delta', index: 0, text: 'unfinished draft' }
++        yield { type: 'block-start', index: 0, blockType: 'reasoning' }
++        yield { type: 'reasoning-delta', index: 0, text: 'Visible provider explanation' }
++        yield { type: 'block-end', index: 0, block: { type: 'reasoning', text: 'Visible provider explanation' } }
++        yield { type: 'block-start', index: 1, blockType: 'text' }
++        yield { type: 'text-delta', index: 1, text: 'unfinished draft' }
+         await new Promise(resolve => setTimeout(resolve, 70))
+-        yield { type: 'text-delta', index: 0, text: 'late draft' }
++        yield { type: 'text-delta', index: 1, text: 'late draft' }
+       } finally {
+         providerClosed.resolve()
+       }
+@@ -627,7 +630,11 @@
+     try {
+       const late = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(Object.freeze({ ...request, provider: 'slow-fixture',
+         sessionId: creatingGalleryAgent.session.id, messages: [supplier], signal: slowSignal }))))
+-      assert.match(late.find(chunk => chunk.type === 'block-end').block.text, /未在时限内收到可保存的草稿/u)
++      assert.equal(late[1].type, 'reasoning-delta')
++      assert.equal(late[1].text, 'Visible provider explanation')
++      const finalText = late.find(chunk => chunk.type === 'block-end' && chunk.block.type === 'text')
++      assert.equal(finalText.index, 1)
++      assert.match(finalText.block.text, /未在时限内收到可保存的草稿/u)
+       assert.equal(late.some(chunk => chunk.type === 'text-delta' && chunk.text === 'unfinished draft'), false)
+       await providerClosed.promise
+       assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).state, 'failed')
+@@ -859,7 +866,16 @@
+       const answer = { role: 'tool', toolCallId: question.id, isError: false, content: [{ type: 'text',
+         text: JSON.stringify({ answers: [{ id: choice.id, selected: [choice.options[0].label] }] }) }] }
+       const chunks = await stream([ask, { role: 'assistant', content: [question] }, answer])
+-      assert.match(chunks.find(chunk => chunk.type === 'text-delta').text, /已调整/)
++      const edit = chunks.find(chunk => chunk.type === 'block-end').block
++      assert.equal(edit.name, 'visual_workbench')
++      const active = store.canvas.turn(ownerId)
++      assert.equal(store.canvas.takeLocalResult(active, 'unknown-call-id'), undefined)
++      const proposed = store.canvas.takeLocalResult(active, edit.id)
++      const message = store.canvas.deliver(active, proposed)
++      assert.match(message, /已调整/)
++      assert.throws(() => store.canvas.takeLocalResult(active, edit.id), /画布已更改/u)
++      const settled = await stream([ask, { role: 'assistant', content: [edit] }])
++      assert.equal(settled.find(chunk => chunk.type === 'text-delta').text, message)
+       const result = await store.canvas.result(ownerId, clientId, token, undefined, AbortSignal.timeout(500))
+       assert.equal(result.doc.pages[0].blocks[0].props.orientation, 'horizontal')
+       assert.equal(result.doc.pages[0].blocks[0].height, 281)
+@@ -872,7 +888,11 @@
+       await ctx.waterfall(target, 'agent/pre-step', { agent, turn: turn + 1, step: 1, signal: turnSignal, messages: [review], modelSelection },
+         async () => ({ kind: 'enter', messages: [review] }))
+       const feedback = await stream([review])
+-      assert.equal(feedback.find(chunk => chunk.type === 'block-end').block.type, 'text')
++      const audit = feedback.find(chunk => chunk.type === 'block-end').block
++      assert.equal(audit.name, 'visual_workbench')
++      const reviewTurn = store.canvas.turn(ownerId)
++      const inspected = store.canvas.takeLocalResult(reviewTurn, audit.id)
++      store.canvas.deliver(reviewTurn, inspected)
+       const checked = await store.canvas.result(ownerId, clientId, reviewToken, undefined, AbortSignal.timeout(500))
+       assert.equal(checked.kind, 'review')
+       assert.deepEqual(checked.doc, doc)
+diff --git a/AGENTS.md b/AGENTS.md
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -29,6 +29,8 @@
+ 数图画布以原生对话连续编辑同一作品为优先目标。画布所需数据统一来自已有业务数据集，当前范围不含数据库接入或物理表映射。按[画布开发计划](plugin-project/zx-visual-workbench/docs/CANVAS-PLAN.md)从草稿进入画布，连续发出局部修改、追问和纠正，核对统计口径、选区外内容与用户手动调整。
+ 
+ 进入数图工作台和点击工作台标志时，直接打开「新建数图」的原生对话。自动进入仅读取空会话已选的组件或模板，保留未发送输入，不创建空作品。左侧历史与智询主页面共用「数图工作区」原生会话。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。展开作品导航或收起草稿均不重建会话。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对会话、未发送输入和重开，换用 `--gallery-design` 验收分步设计、直接出稿、区域选择、主题和画布交接。
++
++数图原生对话应即时呈现模型已发送的思考摘要和真实工具运行。保存或修改完成的提示以工作台返回的版本凭据为准。明确要求整页直接出稿时，保存前校验每个区域已有有效组件及示意配置。复杂案例验收同时核对实际渲染、从明细复算的结果与重新打开的版本。
+ 
+ 数图渐进草稿沿用原生 ask_user_question，先区分单选的互斥方向与多选的页面内容。流程节点通用，业务区域来自当前设计。确认一个区域只更新该区，补齐时保留已生成、暂缓与待确认区域。验收运行 `node tests/desktop-session.e2e.mjs --gallery-progressive`，用 ZX_DESIGN_MATRIX=1、ZX_VISUAL_DESKTOP_SCREENSHOT=1 覆盖直接出稿、陌生主题、分区、重开、换图和交接。核对实际安装包 SHA256，逐张看图，区分本机模型样例与真实模型结果。
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts b/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
+--- a/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
++++ b/plugin-project/zx-visual-workbench/src/host/gallery-draft-intent.ts
+@@ -252,6 +252,7 @@
+ 
+ export interface DraftTurnIntent {
+   outlineOnly?: true
++  fullDraft?: true
+   draft: boolean
+   force: boolean
+   local: boolean
+@@ -528,7 +529,8 @@
+   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
+   const semantic = Boolean(request.trim()) && !developmentDiagram && !local && ((!draft || force) && !textRequest(request) || needsUserChoice && !userQuestion)
+     && !(hasDraft && prohibitsDraftEdit(request))
+-  return { draft, force, mode, goal, allowQuestion, ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
++  const fullDraft = draft && !hasDraft && !hasSelection && !previewFirst && !allowQuestion && DIRECT.test(request)
++  return { draft, force, mode, goal, allowQuestion, ...(fullDraft ? { fullDraft: true as const } : {}), ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
+     ...(choiceOnly ? { choiceOnly: true as const } : {}),
+     ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
+     ...(userQuestion ? { questionKind: 'user-options' as const } : populationQuestion ? { questionKind: 'population' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
+diff --git a/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts b/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
+--- a/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
++++ b/plugin-project/zx-visual-workbench/src/host/gallery-workspace.ts
+@@ -325,6 +325,14 @@
+     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
+     if (turn.intent.outlineOnly && (!isRecord(input.design) || !['frame','plan'].includes(String(input.design.action)) || input.charts !== undefined)) {
+       throw new StoreError('draft-choice-required', '用户希望逐步设计，请先保存画幅或大纲，不要生成组件。')
++    }
++    if (turn.intent.fullDraft && !turn.intent.outlineOnly && isRecord(input.design)) {
++      const { design, charts } = input
++      if (design.action !== 'plan' || !Array.isArray(design.areas) || !design.areas.length || !Array.isArray(charts) ||
++        !design.areas.every(area => isRecord(area) && typeof area.id === 'string' && !area.question &&
++          charts.some(chart => isRecord(chart) && chart.areaId === area.id))) {
++        throw new StoreError('draft-incomplete', '用户要求直接出稿。本轮提交全部 charts 和配套示意记录。使用 design 时，请同一次 plan 提交所有区域和各区组件。')
++      }
+     }
+     if (turn.intent.choiceOnly) throw new StoreError('draft-choice-required', '本轮只讨论选项，不生成或修改草稿。')
+     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
+diff --git a/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md b/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
+--- a/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
++++ b/plugin-project/zx-visual-workbench/skills/visual-workbench-draft/SKILL.md
+@@ -6,6 +6,10 @@
+ # 数图草稿
+ 
+ ## 默认对话与逐步设计
++
++用户明确说「直接生成」「不用追问」且描述各图内容时，本轮交付完整草稿。优先一次提交 `visual_workbench` 的 `charts` 与配套 `draftExamples`。一般出稿省略 `design`。明确指定分区和画幅时可一次提交 `design.action=plan`、全量区域和各区组件。逐步设计与只看画幅的请求可以保存空画幅。按用户要求保留所有独立业务问题及明确要求的明细。用户指定组件数量时按该数量提交，内部用于核对的数据可以留在 draftExamples，无需加一张表。
++
++同一个指标在对比、趋势和构成中分别按对应维度聚合。合计指标卡用 example.aggregate 的 method=total、value=明细列名、output=结果列名，example.mapping.value 填结果列名。不传 groupBy。不能直接取明细的第一条。涉及不同分母的率用 ratio 和 denominator 复算。单条观测用于散点时以同一批次配对，禁止把另一粒度汇总后的比例接到该点。
+ 
+ 先理解业务目标，再决定画幅、内容、布局、区域表达、视觉与整页检查。它们是可跳过的设计决定，禁止照着七步逐一盘问。需求完整或明确要求直接出图时沿用快速路径。用户只提供领域名称、不同目标会形成不同页面时，必须先调 ask_user_question。选项从当前业务推导，每次只问一件事，2–4 个互斥方向用单选，能并存的内容用 multi_select:true 多选。保留自填，选项无需“其他”。不要在正文模拟选项，等待答案再继续，未授权的阶段不能越过。选择了业务方向只表示明确了范围。只讨论不提交工具。相关追问优先使用原生选项。
+ 
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-workspace.test.mjs
+@@ -117,6 +117,19 @@
+   assert.ok(Buffer.byteLength(renamed, 'utf8') <= 80)
+ })
+ 
++test('a direct draft cannot save an empty frame or leave part of the requested layout unresolved', async t => {
++  const { gallery, post } = await fixture(t)
++  await post('gallery-workspace-open')
++  const { activeSessionId: sessionId } = await post('gallery-session-create')
++  const signal = t.signal
++  gallery.beginDraftTurn(sessionId, 1, { fullDraft: true, draft: true, force: true, local: false, allowQuestion: false,
++    goal: {}, mode: 'draft', remainingQuestions: 0, requirements: '直接出稿', constraints: '直接出稿', latestRequirement: '直接出稿', newArtifact: false })
++  const write = () => assert.fail('An incomplete draft must fail before writing')
++  assert.throws(() => gallery.runDraft(sessionId, { kind: 'draft', design: { action: 'frame' } }, signal, write), /直接出稿/u)
++  assert.throws(() => gallery.runDraft(sessionId, { kind: 'draft', design: { action: 'plan',
++    areas: [{ id: 'trend' }, { id: 'detail' }] }, charts: [{ areaId: 'trend', componentId: 'chart.line' }] }, signal, write), /全部 charts/u)
++})
++
+ async function fixture(t) {
+   const temporary = await mkdtemp(join(tmpdir(), 'workbench-gallery-test-'))
+   t.after(() => rm(temporary, { recursive: true, force: true }))
+diff --git a/plugin-project/zx-visual-workbench/tests/editor-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/editor-browser.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/editor-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/editor-browser.test.mjs
+@@ -290,7 +290,7 @@
+     assert.equal(await legend.getAttribute('aria-pressed'), 'true')
+     if (screenshotDir) await donut.screenshot({ path: join(screenshotDir, 'canvas-chart.png'), scale: 'css' })
+     await page.getByRole('button', { name: '保存新版本' }).click()
+-    await page.getByText('会话成果版本 revision-new').waitFor()
++    await page.getByTitle('revision-new', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
+     const saved = await page.evaluate(() => window.requests.find(entry => entry.url.endsWith('session-artifact-save')).body)
+     assert.equal(saved.revisionId, 'revision-1')
+     assert.equal(saved.artifactId, 'result-1')
+@@ -300,7 +300,7 @@
+     await page.getByRole('region', { name: '当前会话成果' }).getByRole('button', { name: '第二份会话成果' }).click({ timeout: 3000 })
+     await page.getByRole('dialog').waitFor()
+     await page.getByRole('button', { name: '切换工作台' }).click()
+-    await page.getByText('会话成果版本 rel-2-current').waitFor()
++    await page.getByTitle('rel-2-current', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
+     const history = await page.evaluate(() => window.requests.filter(entry => /session-artifacts?-/.test(entry.url)))
+     assert.deepEqual(history.find(entry => entry.url.endsWith('session-artifacts-list')).body, { sessionId: 'session-1' })
+     assert.deepEqual(history.find(entry => entry.url.endsWith('session-artifact-get')).body, {
+@@ -312,7 +312,7 @@
+     await page.getByRole('dialog').waitFor()
+     await page.getByRole('button', { name: '保留当前编辑' }).click()
+     await page.getByRole('button', { name: '另存为会话成果' }).click()
+-    await page.getByText('会话成果版本 first-fork-revision').waitFor()
++    await page.getByTitle('first-fork-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
+     const fork = await page.evaluate(() => window.requests.find(entry => entry.url.endsWith('session-artifact-fork')).body)
+     assert.equal(fork.doc.name, '历史成果分支')
+     assert.equal(fork.revisionId, 'rel-2-current')
+@@ -320,7 +320,7 @@
+     await page.getByRole('button', { name: '工作台画布' }).click()
+     assert.notEqual(await page.getByRole('textbox', { name: '工作台名称' }).inputValue(), '历史成果分支')
+     await page.evaluate(() => window.renderWorkbench('session-1'))
+-    await page.getByText('会话成果版本 first-fork-revision').waitFor()
++    await page.getByTitle('first-fork-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
+     if (!await library.isVisible()) await openLibrary.click()
+     await page.getByRole('tab', { name: '信息' }).click()
+     await page.getByRole('searchbox').fill('ui.attachment')
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -878,7 +878,7 @@
+     await page.setViewportSize({ width: 1200, height: 860 })
+     await palette('dark')
+     await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
+-    await page.getByText('会话成果版本 first-revision', { exact: true }).waitFor()
++    await page.getByTitle('first-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
+     await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
+     await page.locator('.vw-workspace-canvas').getByRole('region', { name: '招聘转化', exact: true })
+       .getByText('效果示意', { exact: true }).waitFor()
+diff --git a/plugin-project/zx-visual-workbench/tests/draft-matrix.mjs b/plugin-project/zx-visual-workbench/tests/draft-matrix.mjs
+--- a/plugin-project/zx-visual-workbench/tests/draft-matrix.mjs
++++ b/plugin-project/zx-visual-workbench/tests/draft-matrix.mjs
+@@ -66,6 +66,7 @@
+   await esbuild.build({
+     stdin: { resolveDir: root, contents: `
+       export * from './src/host/gallery-draft-intent'
++      export { CanvasSessions } from './src/host/canvas-sessions'
+       export * from './src/host/draft-refinement'
+       export * from './src/host/gallery-workspace'
+       export * from './src/host/project-conversation-native'
+@@ -133,7 +134,7 @@
+   const catalog = await loadCatalog()
+   assert.ok(catalog.length >= 80)
+   const componentIds = new Set(catalog.map(item => item.id))
+-  const projects = { findBySession: async () => undefined }
++  const projects = { findBySession: async () => undefined, canvas: new source.CanvasSessions() }
+   const sessions = new Map()
+   const workspace = { id: 'matrix-workspace', name: '数图工作区', get sessionIds() { return [...sessions.keys()] } }
+   const cwd = storage.resolve('gallery-workspace/workspace')
+diff --git a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts b/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
+--- a/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
++++ b/plugin-project/zx-visual-workbench/src/host/draft-aggregation.ts
+@@ -69,15 +69,18 @@
+       && Object.keys(records[0] ?? {}).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
+       throw new StoreError('invalid-draft-example', '直方图需要逐条原始观测值，不能将分箱后的频数再次分箱。')
+     }
+-    if (records && records.length > 1 && item.componentId === 'ui.metric-card' && (aggregate === undefined ||
+-        isRecord(aggregate) && aggregate.method === 'sum' && aggregate.value === mapping.value) &&
++    const additiveMetric = isRecord(aggregate) && aggregate.method === 'sum' &&
++      (aggregate.value === mapping.value || aggregate.output === mapping.value)
++    if (records && records.length > 1 && item.componentId === 'ui.metric-card' &&
++        (aggregate === undefined || additiveMetric) &&
+         typeof item.title === 'string' && /总|合计|累计|total/iu.test(item.title)) {
+-      const field = mapping.value
++      const field = additiveMetric ? aggregate.value : mapping.value
+       if (typeof field !== 'string' || /率|比例|平均|均值|去重|占比|人数|单价|%|％/u.test(item.title + field)
+         || records.some(row => typeof row[field] !== 'number')) {
+         throw new StoreError('invalid-draft-example', '总数卡需要一行可核对的总数或可相加的明细列。')
+       }
+-      return { ...item, example: { ...item.example, aggregate: { method: 'total', value: field } } }
++      const output = typeof mapping.value === 'string' ? mapping.value : field
++      return { ...item, example: { ...item.example, aggregate: { method: 'total', value: field, output } } }
+     }
+     // Tables already show every column. A model may repeat physical column names as roles.
+     if (item.componentId === 'ui.table' && !aggregate && Object.keys(mapping).length &&
+@@ -119,7 +122,9 @@
+   if (method === 'total' && typeof value === 'string' && rows.every(r => typeof r[value] === 'number')) {
+     const sum = rows.reduce((n, row) => n + Number(row[value]), 0)
+     if (!Number.isFinite(sum)) return invalid()
+-    return [{ [value]: sum }]
++    const resultField = typeof output === 'string' ? output : value
++    if (!resultField.trim() || resultField.length > 48 || ['__proto__', 'constructor', 'prototype'].includes(resultField)) return invalid()
++    return [{ [resultField]: sum }]
+   }
+   if (typeof groupBy !== 'string' || typeof value !== 'string' || typeof output !== 'string' ||
+     !output.trim() || output.length > 48 || output === groupBy || ['__proto__', 'constructor', 'prototype'].includes(output) ||
+diff --git a/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts b/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
+--- a/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
++++ b/plugin-project/zx-visual-workbench/src/host/workbench-tool-schema.ts
+@@ -7,10 +7,11 @@
+ const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
+ const DRAFT_AGGREGATE = {
+   type: 'object', additionalProperties: false,
+-  description: 'Compute chart rows from the same detailed draftExamples rows as the table. For per-unit comparisons use ratio of summed numerator to summed denominator. Scale only when the ratio is expressed in percent.',
++  description: 'Compute values from the same draftExamples rows as the detail table. Use total for a single additive KPI, without groupBy. Use groupBy for sum, average and ratio. For ratio use numerator sum divided by denominator sum.',
+   properties: {
+-    groupBy: REQUIRED_STRING, value: REQUIRED_STRING, output: REQUIRED_STRING,
+-    method: { ...REQUIRED_STRING, enum: ['sum', 'average', 'ratio'] },
++    groupBy: { ...STRING, description: 'Required for grouped calculations, omit for total.' },
++    value: REQUIRED_STRING, output: REQUIRED_STRING,
++    method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio'] },
+     denominator: { ...STRING, description: 'Numeric denominator column, required for ratio.' },
+     percentage: { type: 'boolean', description: 'Multiply a ratio by 100.' },
+     order: { ...STRING, enum: ['asc', 'desc'], description: 'Order groups by computed output value.' },
+@@ -24,7 +25,7 @@
+   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
+   example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns on the original rows and omit aggregate. For ui.table, mapping can be {} to show all columns.',
+     properties: { dataset: REQUIRED_STRING, aggregate: DRAFT_AGGREGATE,
+-      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. If aggregate is set, use groupBy and output as column names.' } } },
++      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. For aggregate, map value to output. Map category to groupBy for grouped charts.' } } },
+   columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
+   rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
+   role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'],
+diff --git a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
+--- a/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/draft-composition.test.mjs
+@@ -464,6 +464,34 @@
+   assert.equal(revised.receipt.artifactId, receipt.artifactId)
+   assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
+   assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
++})
++
++test('additive metrics keep their named output and reconcile with detail rows', async t => {
++  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-total-output-'))
++  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
++  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
++  const owner = { sessionId: 'warehouse', attachments: [], galleryDraft: true, semanticDraft: true,
++    draftRequirements: '展示订单总量和待处理总量的指标卡，以及各仓订单明细', draftSubject: '仓库订单', signal: t.signal }
++  const rows = [{ 仓库: '甲仓', 单量: 8, 待处理: 4 }, { 仓库: '乙仓', 单量: 15, 待处理: 3 }]
++  for (const aggregation of [{ method: 'total' }, { method: 'sum', groupBy: '仓库' }]) {
++    const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '仓库订单',
++      draftExamples: [{ id: 'orders', rows }],
++      charts: [
++        { componentId: 'ui.metric-card', title: '订单总量', example: {
++          dataset: 'orders', mapping: { value: '总订单' },
++          aggregate: { ...aggregation, value: '单量', output: '总订单' },
++        } },
++        { componentId: 'ui.metric-card', title: '待处理总量', example: {
++          dataset: 'orders', mapping: { value: '总待处理' },
++          aggregate: { method: 'total', value: '待处理', output: '总待处理' },
++        } },
++        { componentId: 'ui.table', title: '各仓订单明细', example: { dataset: 'orders', mapping: {} } },
++      ] }, owner, undefined, registry.all())
++    const [metric, backlogged, detail] = doc.pages[0].blocks
++    assert.deepEqual(metric.draftExample.rows, [{ 总订单: 23 }])
++    assert.deepEqual(backlogged.draftExample.rows, [{ 总待处理: 7 }])
++    assert.deepEqual(detail.draftExample.rows, rows)
++  }
+ })
+ 
+ test('choice before generation keeps ordinary alternatives and blocks the first write', () => {
+diff --git a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+--- a/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
++++ b/plugin-project/zx-visual-workbench/src/host/session-workbench.ts
+@@ -155,7 +155,7 @@
+ }
+ 
+ const EXACT_CHARTS = /(?:只(?:做|要|用|需|放|放入|包含|保留)|仅(?:做|用|放|需|保留|包含)|单(?:图|张)|(?:一|1)张[^。\n]{0,16}(?:图|图表)数图|\b(?:only|single)\b|\b(?:one|two|three)\b[^.!?]{0,24}\b(?:chart|plot)\b)/iu
+-const SINGLE_DRAFT_VIEW = /(?:^|[，,。；;！？?!\n])\s*(?:我)?(?:只|仅|就)(?:看|要|放|留|画|做|展示)?(?:这|那)?(?:一|1)张\s*(?=$|[，,。；;！？?!\n])/u
++const SINGLE_DRAFT_VIEW = /(?:^|[，,。；;！？?!\n])\s*(?:我)?(?:只|仅|就)(?:看|要|放|留|画|做|展示)?(?:这|那)?(?:一|1)张\s*(?:图表|图|表格|表)?\s*(?=$|[，,。；;！？?!\n])/u
+ const OPTIONAL_CHART = /(?:不要|先别|无需|不需|不(?:用|放|选|加|包含|保留)|排除|可选|可考虑|\b(?:not|without|avoid|exclude|optional|maybe)\b)/iu
+ const draftText = (value: string) => value.normalize('NFKC').toLowerCase().trim()
+ 
+@@ -208,17 +208,32 @@
+       ...(!pick.variant && isRecord(existing) && existing.variant ? { variant: existing.variant } : {}) }
+   })
+   if (exact) return locked
++  const bindingKey = (example: unknown): string | undefined => {
++    if (!isRecord(example) || typeof example.dataset !== 'string' || !isRecord(example.mapping)) return
++    const { aggregate, mapping } = example
++    const fieldRoles = Object.entries(mapping).sort(([left], [right]) => left.localeCompare(right))
++    const measure = isRecord(aggregate)
++      ? [aggregate.groupBy, aggregate.value, aggregate.denominator, aggregate.method, aggregate.percentage]
++      : fieldRoles
++    return JSON.stringify([example.dataset, measure])
++  }
++  const used = new Map<string, Set<string>>()
++  for (const layer of locked) {
++    if (!('example' in layer)) continue
++    const key = bindingKey(layer.example)
++    if (key === undefined) continue
++    const keys = used.get(layer.componentId) ?? new Set()
++    keys.add(key)
++    used.set(layer.componentId, keys)
++  }
+   const extra = available.filter(layer => {
+-    if (!isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId)) return true
+-    if (!isRecord(layer.example)) return false
+-    const example = layer.example
+-    const dimension = isRecord(example.aggregate) ? example.aggregate.groupBy : isRecord(example.mapping) ? example.mapping.category : undefined
+-    return typeof dimension === 'string' && locked.some(other => {
+-      if (other.componentId !== layer.componentId || !('example' in other) || !isRecord(other.example)) return false
+-      const original = other.example
+-      const key = isRecord(original.aggregate) ? original.aggregate.groupBy : isRecord(original.mapping) ? original.mapping.category : undefined
+-      return typeof key === 'string' && key !== dimension
+-    })
++    if (!isRecord(layer) || typeof layer.componentId !== 'string' ||
++        !required.some(pick => pick.componentId === layer.componentId)) return true
++    const key = bindingKey(layer.example)
++    const keys = used.get(layer.componentId)
++    if (!keys || key === undefined || keys.has(key)) return false
++    keys.add(key)
++    return true
+   })
+   return [...locked, ...extra].slice(0, 12)
+ }
