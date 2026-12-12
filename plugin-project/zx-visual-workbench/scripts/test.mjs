@@ -110,8 +110,8 @@ test('registry: every definition is complete', () => {
     assert.ok(def.propsSchema.type === 'object', def.id + ' propsSchema')
     assert.ok(def.styleSchema.type === 'object', def.id + ' styleSchema')
     const sample = def.sample()
-    assert.ok(Array.isArray(sample.rows) && sample.rows.length > 0, def.id + ' sample rows')
-    const data = def.prepare({ rows: sample.rows, mapping: sample.mapping, fields: Object.keys(sample.rows[0]) }, {})
+    assert.ok(Array.isArray(sample.rows) && (def.dataOptional || sample.rows.length > 0), def.id + ' sample rows')
+    const data = def.prepare({ rows: sample.rows, mapping: sample.mapping, fields: Object.keys(sample.rows[0] ?? {}) }, {})
     assert.ok(data !== undefined && data !== null, def.id + ' prepare')
   }
 })
@@ -134,7 +134,7 @@ const { registry } = require(${JSON.stringify(join(work, 'registry.cjs'))})
 test('render smoke: every component renders sample and empty data', () => {
   for (const def of registry.all()) {
     const sample = def.sample()
-    const data = def.prepare({ rows: sample.rows, mapping: sample.mapping, fields: Object.keys(sample.rows[0]) }, {})
+    const data = def.prepare({ rows: sample.rows, mapping: sample.mapping, fields: Object.keys(sample.rows[0] ?? {}) }, {})
     const props = {
       data, config: {}, style: {}, width: 480, height: 260,
       emit: () => {}, filter: {}, clearFilter: () => {},

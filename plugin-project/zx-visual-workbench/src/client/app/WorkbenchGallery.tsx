@@ -4,6 +4,7 @@ import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/clie
 import { api, type GalleryWorkspaceState, type TemplateMeta } from '../api'
 import { GALLERY_TEMPLATE_CATEGORIES, galleryTemplateCategory, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
 import { insertComponent } from '../../shared/editing'
+import { officialExamples, type OfficialExample } from '../../shared/officialExamples'
 import { DRAFT_PLANS, inferDraftPlanId } from '../../shared/draftPlans'
 import { splitGallerySessionTitle, uniqueGallerySessionTitles } from '../../shared/gallerySessionTitles'
 import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
@@ -12,6 +13,9 @@ import { makeT, type Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
+import { GalleryOfficialExamples, matchingOfficialExamples, officialExampleCounts } from './GalleryOfficialExamples'
+import { OfficialExampleFrame } from '../officialExamples/OfficialExampleFrame'
+import { officialExampleComponent } from '../officialExamples/component'
 import { componentSample } from './ComponentSample'
 import { blankWorkbench } from './workbenchDocument'
 import { EChartsLinkagePreview } from './EChartsLinkagePreview'
@@ -32,9 +36,10 @@ const galleryComponentCount = galleryComponentCategories.reduce((total, group) =
 type Layout = 'masonry' | 'grid'
 type GalleryMenu = 'template' | 'component'
 type Scope = { kind: 'welcome' | 'all' | 'own' } | { kind: 'template'; category?: GalleryTemplateCategory }
-  | { kind: 'component'; category?: GalleryComponentCategory } | { kind: 'linkage' }
+  | { kind: 'component'; category?: GalleryComponentCategory; official?: boolean } | { kind: 'linkage' }
 type GalleryExample = typeof galleryExamples[number]
 type Details = SavedDetails | { kind: 'work'; work: GalleryExample } | { kind: 'component'; entry: GalleryComponentEntry }
+  | { kind: 'official-example'; example: OfficialExample }
 
 type SavedDetails = { kind: 'saved'; work: GalleryWork; title: string; description?: string }
 
@@ -50,6 +55,8 @@ const COPY = {
     linkage: '联动预览',
     home: '首页', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏', ownDescription: '查看、打开和继续编辑已保存的作品。',
     noComponents: '没有符合条件的组件', componentItems: '个组件',
+    officialExamples: '官网示例', exampleItems: '个示例', searchExamples: '搜索官网示例', noExamples: '没有符合条件的示例',
+    originalData: '使用 Apache ECharts 官网示例数据', addToCanvas: '添加到画布',
     people: '人才与组织', project: '项目管理', reporting: '会议汇报', history: '历史会话', current: '当前会话',
     title: '数图工作台', gallery: '作品', search: '搜索作品', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
@@ -71,6 +78,8 @@ const COPY = {
     linkage: 'Linked charts',
     home: 'Home', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar', ownDescription: 'Find saved work and open it for editing.',
     noComponents: 'No matching components', componentItems: 'components',
+    officialExamples: 'Official examples', exampleItems: 'examples', searchExamples: 'Search official examples', noExamples: 'No matching examples',
+    originalData: 'Uses Apache ECharts sample data', addToCanvas: 'Add to canvas',
     people: 'People and organization', project: 'Projects', reporting: 'Meeting reports', history: 'Recent chats', current: 'Current chat',
     title: '数图工作台', gallery: 'Work gallery', search: 'Search work', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
@@ -303,9 +312,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     return () => observer.disconnect()
   }, [creationChat, visibleChat?.id])
   const inComponents = scope.kind === 'component'
+  const inOfficialExamples = scope.kind === 'component' && scope.official === true
   const inLinkage = scope.kind === 'linkage'
   const componentCategory = scope.kind === 'component' ? scope.category : undefined
-  const componentGroups = inComponents ? filterGalleryComponents(componentCategory, componentSearch) : []
+  const componentGroups = inComponents && !inOfficialExamples ? filterGalleryComponents(componentCategory, componentSearch) : []
+  const officialResults = inOfficialExamples ? matchingOfficialExamples(componentCategory, componentSearch) : []
   const componentCount = !componentCategory && !componentSearch ? galleryComponentCount
     : componentGroups.reduce((total, group) => total + group.components.length, 0)
   const selectedComponentGroup = galleryComponentCategories.find(group => group.id === componentCategory)
@@ -314,7 +325,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     scope.kind === 'all' && (item.kind !== 'template' || galleryTemplateCategory(item.id) && (!templates || templates.some(template => template.id === item.id)))
     || (scope.kind === 'template' && item.kind === 'template' && templates?.some(template => template.id === item.id) && (!scope.category || item.category === scope.category))
   ) && normalize(`${item.title[lang]} ${item.description[lang]}`).includes(normalize(search)))
-  const heading = inLinkage ? copy.linkage : inComponents ? selectedComponentGroup?.name[lang] ?? copy.components
+  const heading = inLinkage ? copy.linkage : inComponents
+    ? selectedComponentGroup?.name[lang] ?? (inOfficialExamples ? copy.officialExamples : copy.components)
     : scope.kind === 'template' ? scope.category ? copy[scope.category] : copy.allTemplates
     : scope.kind === 'own' ? copy.own : copy.all
   const matchingProjects = projects?.filter(item => normalize(`${item.name} ${item.description}`).includes(normalize(search))) ?? []
@@ -474,9 +486,9 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
     setScope(next)
   }
 
-  function showComponents(category?: GalleryComponentCategory): void {
+  function showComponents(category?: GalleryComponentCategory, official = false): void {
     setComponentSearch('')
-    navigateTo({ kind: 'component', category })
+    navigateTo({ kind: 'component', category, official })
   }
 
   function openComponentCanvas(entry: GalleryComponentEntry, preview: ReturnType<typeof galleryVariantPreview>): void {
@@ -489,6 +501,12 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
       title, props, style, sampleName: `${title} · ${translate('builder.sampleData')}`,
     })
     onOpenCanvas(next.doc)
+  }
+
+  function openOfficialExampleCanvas(example: OfficialExample): void {
+    const definition = officialExampleComponent
+    const entry = { id: definition.id, definition, name: example.name }
+    openComponentCanvas(entry, galleryVariantPreview(definition, { exampleId: example.id }))
   }
 
   function showWelcome(): void {
@@ -612,13 +630,19 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </GallerySection>
           <GallerySection name={copy.components} open={expandedMenu === 'component'} onToggle={() => toggleMenu('component')}>
             <button className="vw-gallery-side-button vw-gallery-category" type="button"
-              aria-pressed={inComponents && componentCategory === undefined} onClick={() => showComponents()}>
+              aria-pressed={inComponents && !inOfficialExamples && componentCategory === undefined} onClick={() => showComponents()}>
               {copy.allComponents}<span aria-hidden="true">{galleryComponentCount}</span>
+            </button>
+            <button className="vw-gallery-side-button vw-gallery-category" type="button"
+              aria-pressed={inOfficialExamples && componentCategory === undefined} onClick={() => showComponents(undefined, true)}>
+              {copy.officialExamples}<span aria-hidden="true">{officialExamples.length}</span>
             </button>
             {galleryComponentCategories.map(group => (
               <button key={group.id} className="vw-gallery-side-button vw-gallery-category" type="button"
                 aria-pressed={componentCategory === group.id} data-echarts-category={group.id}
-                onClick={() => showComponents(group.id)}>{group.name[lang]}<span aria-hidden="true">{group.components.length}</span></button>
+                onClick={() => showComponents(group.id, inOfficialExamples)}>
+                {group.name[lang]}<span aria-hidden="true">{inOfficialExamples ? officialExampleCounts.get(group.id as GalleryComponentCategory) : group.components.length}</span>
+              </button>
             ))}
           </GallerySection>
           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
@@ -661,18 +685,22 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           {!sidebarOpen && scope.kind !== 'welcome' && <button type="button" className="vw-gallery-button" onClick={showWelcome}>{copy.home}</button>}
           {scope.kind !== 'welcome' && <div className="vw-gallery-heading">
             <h1 id={works}>{heading}</h1>
-            {!inLinkage && <span>{inComponents ? `${componentCount} ${copy.componentItems}` : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
+            {!inLinkage && <span>{inOfficialExamples ? `${officialResults.length} ${copy.exampleItems}`
+              : inComponents ? `${componentCount} ${copy.componentItems}`
+              : `${scope.kind === 'own' ? matchingProjects.length + matchingSessionWorks.length : filtered.length + otherTemplates.length} ${copy.items}`}</span>}
           </div>}
           <div className="vw-gallery-toolbar">
-            {!sidebarOpen && componentCategory && <button className="vw-gallery-button" type="button"
-              onClick={() => showComponents()}>{copy.allComponents}</button>}
-            {(inLinkage || componentCategory === 'dataZoom') && <button className="vw-gallery-button" type="button"
+            {!sidebarOpen && inComponents && <div className="vw-gallery-segment" role="group" aria-label={copy.componentDirectory}>
+              <button type="button" aria-pressed={!inOfficialExamples} onClick={() => showComponents()}>{copy.allComponents}</button>
+              <button type="button" aria-pressed={inOfficialExamples} onClick={() => showComponents(undefined, true)}>{copy.officialExamples}</button>
+            </div>}
+            {(inLinkage || (!inOfficialExamples && componentCategory === 'dataZoom')) && <button className="vw-gallery-button" type="button"
               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents('dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
-            {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : copy.search}
-              placeholder={inComponents ? copy.searchComponents : copy.search} type="search"
+            {scope.kind !== 'welcome' && !inLinkage && <input className="vw-gallery-search" aria-label={inOfficialExamples ? copy.searchExamples : inComponents ? copy.searchComponents : copy.search}
+              placeholder={inOfficialExamples ? copy.searchExamples : inComponents ? copy.searchComponents : copy.search} type="search"
               value={inComponents ? componentSearch : search}
               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
-            {inComponents && <button type="button" className="vw-gallery-button" aria-pressed={selecting} onClick={() => {
+            {inComponents && !inOfficialExamples && <button type="button" className="vw-gallery-button" aria-pressed={selecting} onClick={() => {
               setSelecting(!selecting)
               if (selecting) setPicks([])
             }}>{copy.selectComponents}</button>}
@@ -687,7 +715,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
               aria-expanded={!!visibleChat && creationChat} onClick={() => void newSession()}><span aria-hidden="true">＋ </span>{copy.create}</button>
           </div>
         </header>
-        <div className="vw-gallery-scroll" key={componentCategory}>
+        <div className="vw-gallery-scroll" key={`${inOfficialExamples}:${componentCategory ?? ''}`}>
           {loadError && <div role="alert" className="vw-gallery-chat-state">
             <span>{loadError}</span>
             <button type="button" className="vw-gallery-button" onClick={() => setAttempt(value => value + 1)}>{copy.retry}</button>
@@ -699,7 +727,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             { label: copy.components, description: copy.componentDescription, open: () => { setExpandedMenu('component'); showComponents() } },
             { label: copy.emptyCanvas, description: copy.blankDescription, open: () => onOpenCanvas() },
             { label: copy.own, description: copy.ownDescription, open: () => navigateTo({ kind: 'own' }) },
-          ]} /> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inComponents
+          ]} /> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inOfficialExamples
+            ? officialResults.length === 0 ? <p className="vw-gallery-empty" role="status">{copy.noExamples}</p>
+              : <GalleryOfficialExamples entries={officialResults} lang={lang} detailLabel={copy.details}
+                onOpen={example => setDetails({ kind: 'official-example', example })} />
+            : inComponents
             ? componentCount === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
               : <GalleryComponentDirectory groups={componentGroups}
                 showGroupHeadings={!componentCategory}
@@ -728,7 +760,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
                 ))}
               </div>}
         </div>
-        {inComponents && selecting && <div className="vw-gallery-selection" role="group" aria-label={copy.selectComponents}>
+        {inComponents && !inOfficialExamples && selecting && <div className="vw-gallery-selection" role="group" aria-label={copy.selectComponents}>
           <span>{copy.selected} {picks.length}</span>
           <button type="button" className="vw-gallery-button" disabled={blocked || picks.length === 0}
             onClick={() => void newSession(picks)}>{copy.arrange}</button>
@@ -813,6 +845,16 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
         <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang}
           onUse={preview => openComponentCanvas(details.entry, preview)} />
+      </GalleryDetails>}
+      {details?.kind === 'official-example' && <GalleryDetails title={details.example.name[lang]}
+        description={copy.originalData} closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
+        <div className="vw-gallery-component-preview">
+          <OfficialExampleFrame example={details.example} theme={theme} lang={lang} />
+        </div>
+        <div className="vw-gallery-template-action">
+          <button type="button" className="vw-gallery-button vw-gallery-primary-action"
+            onClick={() => openOfficialExampleCanvas(details.example)}>{copy.addToCanvas}</button>
+        </div>
       </GalleryDetails>}
     </div>
   )

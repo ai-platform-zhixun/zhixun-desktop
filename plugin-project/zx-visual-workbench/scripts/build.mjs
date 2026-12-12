@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { echartsGLResolver } from './echarts-gl-resolver.mjs'
+import { buildOfficialExamples } from './build-official-examples.mjs'
 
 const pluginRoot = resolve(import.meta.dirname, '..')
 const worktree = resolve(pluginRoot, '../..')
@@ -106,6 +107,7 @@ for (const [source, name] of [
 ]) {
   cpSync(source, join(dist, 'assets', 'licenses', name))
 }
+await buildOfficialExamples({ pluginRoot, dist, esbuild, require })
 
 // Derive tool-visible fields and presets from the same registry that renders the canvas.
 const catalogWork = mkdtempSync(join(dist, '.catalog-'))
@@ -155,10 +157,27 @@ console.log('built host, client, offline spreadsheet reader and assets')
 if (values.pack === true) {
   const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
   if (!existsSync(npmCli)) throw new Error('Run npm run pack:release to supply the npm CLI')
-  execFileSync(process.execPath, [npmCli, 'pack', '--offline', '--ignore-scripts', '--pack-destination', join(pluginRoot, 'release')], {
-    cwd: pluginRoot,
+  const release = join(pluginRoot, 'release')
+  const pack = cwd => execFileSync(process.execPath, [npmCli, 'pack', '--offline', '--ignore-scripts', '--pack-destination', release], {
+    cwd,
     stdio: 'inherit',
     windowsHide: true,
   })
+  const samples = mkdtempSync(join(dist, '.sample-pack-'))
+  try {
+    const snapshot = join(pluginRoot, 'vendor', 'echarts-examples')
+    const name = 'zx-visual-workbench-echarts-samples'
+    writeFileSync(join(samples, 'package.json'), JSON.stringify({
+      name, version: manifest.dependencies[name], license: 'Apache-2.0',
+      description: 'GPS data for the official Apache ECharts example bundled with Visual Workbench',
+      files: ['*.bin', 'LICENSE'],
+    }, null, 2) + '\n')
+    cpSync(join(snapshot, 'data', 'asset', 'data', 'gps'), samples, { recursive: true })
+    cpSync(join(snapshot, 'LICENSE'), join(samples, 'LICENSE'))
+    pack(samples)
+  } finally {
+    rmSync(samples, { recursive: true, force: true })
+  }
+  pack(pluginRoot)
   console.log('packed archive into release/')
 }

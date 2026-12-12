@@ -574,6 +574,10 @@ async function verifyInstalledGallery(page, proxyPort) {
     }), undefined, { timeout: 10000 })
     if (capture) await capture('3d-bar', detail)
     console.log('Installed preview: the 3D column generated visible WebGL pixels.')
+    if (process.argv.includes('--official-examples')) {
+      await detail.getByRole('button', { name: '关闭详情' }).click()
+      await verifyInstalledOfficialExamples(page, capture)
+    }
     return
   }
   const pane = page.getByRole('complementary', { name: '会话', exact: true })
@@ -711,6 +715,46 @@ async function verifyInstalledGallery(page, proxyPort) {
   console.log('Final desktop: gallery draft preserved its native chat, generated a scoped resize proposal and restored the original after undo.')
   console.log('Final desktop: work details opened independently, new chats opened directly, and the native title and transcript were restored after restart.')
   await verifyDesktopDraftMatrix(restarted, capture, recommendation)
+}
+
+async function verifyInstalledOfficialExamples(page, capture) {
+  await page.getByRole('button', { name: '官网示例', exact: true }).click()
+  assert.equal(await page.locator('[data-official-example]').count(), 329)
+  await page.locator('[data-echarts-category="graph"]').click()
+  assert.equal(await page.locator('[data-official-example]').count(), 13)
+  await page.locator('[data-official-example="graph-force"]').getByRole('button', { name: '查看详情' }).click()
+  const graph = page.getByRole('dialog', { name: '力引导布局', exact: true })
+  await graph.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  await graph.getByRole('button', { name: '关闭详情' }).click()
+
+  await page.getByRole('button', { name: '官网示例', exact: true }).click()
+  const search = page.getByRole('searchbox', { name: '搜索官网示例' })
+  await search.fill('scatterGL-gps')
+  const gpsResponse = page.waitForResponse(response => {
+    const file = new URL(response.url()).searchParams.get('file')
+    return file?.startsWith('data/asset/data/gps/gps_') && response.ok()
+  })
+  await page.locator('[data-official-example="scatterGL-gps"]').getByRole('button', { name: '查看详情' }).click()
+  const gps = page.getByRole('dialog')
+  await gps.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  await gpsResponse
+  await gps.getByRole('button', { name: '关闭详情' }).click()
+
+  await search.fill('组合图')
+  await page.locator('[data-official-example="mix-line-bar"]').getByRole('button', { name: '查看详情' }).click()
+  const combination = page.getByRole('dialog', { name: '折柱混合', exact: true })
+  const frame = combination.locator('iframe').contentFrame()
+  await frame.locator('html[data-state="ready"]').waitFor()
+  const chart = frame.locator('#chart')
+  const x = await chart.evaluate(element => window.echarts.getInstanceByDom(element).convertToPixel({ xAxisIndex: 0 }, 'Thu'))
+  const bounds = await chart.boundingBox()
+  await page.mouse.move(bounds.x + x, bounds.y + bounds.height / 2)
+  await frame.getByText(/Temperature.*4\.5/).waitFor()
+  if (capture) await capture('official-combination', combination)
+  await combination.getByRole('button', { name: '添加到画布' }).click()
+  await page.locator('.zx-compact iframe[data-official-example-frame="mix-line-bar"]').contentFrame()
+    .locator('html[data-state="ready"]').waitFor()
+  console.log('Installed preview: 329 official examples, 13 graphs, packaged GPS data, pointer tooltip, and insertion into the canvas passed.')
 }
 
 async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) {

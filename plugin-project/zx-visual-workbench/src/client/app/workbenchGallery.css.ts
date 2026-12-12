@@ -274,6 +274,8 @@ export const GALLERY_CSS = `
   width: 100%; aspect-ratio: 16 / 9; max-height: 172px; min-width: 0; padding: 8px 10px; overflow: hidden;
   background: var(--wg-fill); pointer-events: none;
 }
+.vw-gallery-official-thumbnail { padding: 0; }
+.vw-gallery-official-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vw-gallery-process-thumbnail { display: block; }
 .vw-gallery-component-grid [data-component-kind=chart] .vw-gallery-component-thumbnail
   :is(svg text, svg foreignObject, .zx-legend-item, [data-legend], [data-legend-item], [data-legend-key]) { display: none; }

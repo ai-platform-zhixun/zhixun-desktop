@@ -14,6 +14,8 @@ import type { ProjectConversationStore } from './project-conversations'
 import { latestGalleryDraft, type GalleryWorkspaceStore } from './gallery-workspace'
 import { bundledTemplateKind } from './templates'
 import type { GalleryRefinementInput } from './draft-refinement'
+import { OFFICIAL_EXAMPLE_FILE } from '../shared/officialExamples'
+import { readOfficialExampleFile } from './officialExamples'
 
 interface ConnectionFace {
   fetch?: {
@@ -387,6 +389,12 @@ function bind(deps: RouteDeps, name: string): BoundHandler | undefined {
 export function mountRoutes(scope: EffectScope, connection: ConnectionFace | undefined, deps: RouteDeps): boolean {
   const register = connection?.fetch?.register
   if (typeof register !== 'function') return false
+  try {
+    scope.effect(() => register({ path: `${API_PREFIX}/${OFFICIAL_EXAMPLE_FILE}`, methods: ['GET'],
+      requestBody: 'buffered', fetch: readOfficialExampleFile }), 'zx-visual-workbench packaged examples')
+  } catch {
+    return false
+  }
   for (const name of Object.keys(HANDLERS)) {
     const handler = bind(deps, name)
     if (handler === undefined) continue
