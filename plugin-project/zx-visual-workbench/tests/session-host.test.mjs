@@ -626,6 +626,26 @@ test('DSH tool registry uses the execution Session attachment service and projec
     assert.deepEqual(descriptive, await browse.execute({ draft: true, query: '部门构成', role: 'main', limit: 2 }, {}))
     assert.equal(descriptive.components[0].componentId, donut.id)
     assert.equal((await browse.execute({ draft: true, purpose: '生成开发系统架构图' }, {})).total, 0)
+    const summary = await browse.execute({ view: 'summary', query: '部门构成', limit: 1 }, {})
+    assert.deepEqual(summary.components.map(item => item.componentId), [donut.id])
+    assert.deepEqual(summary.components[0].requiredRoles, ['category', 'value'])
+    assert.ok(summary.components[0].question.zh)
+    assert.equal('guidance' in summary.components[0] || 'fields' in summary.components[0], false)
+    const selection = [{ componentId: details.id }, { componentId: donut.id }, { componentId: donut.id },
+      { componentId: donut.id, variant: 'invalid-variant' }, { componentId: 'unknown.component' }]
+    const comparison = await browse.execute({ view: 'compare', selection }, {})
+    assert.deepEqual(comparison.components.map(item => item.componentId), [details.id, donut.id])
+    assert.deepEqual(comparison.unavailable, selection.slice(3))
+    assert.ok(comparison.components[1].conditions.zh && comparison.components[1].limits.zh)
+    assert.equal('events' in comparison.components[1], false)
+    const configuration = await browse.execute({ view: 'configuration', selection: [{ componentId: donut.id }] }, {})
+    assert.deepEqual(configuration.components.map(item => item.componentId), [donut.id])
+    assert.deepEqual(configuration.components[0].fields.map(field => field.key), ['category', 'value'])
+    assert.deepEqual(configuration.components[0].events, donut.events)
+    for (const result of [summary, comparison, configuration]) {
+      assert.deepEqual(validateJsonSchemaValue(browse.output.schema, result, ''), [])
+    }
+    await assert.rejects(browse.execute({ view: 'configuration' }, {}), { code: 'bad-request' })
     const session = Session.create('runtime-owner')
     session.append('user/message', { id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'file', attachment }] }, { surfaceOp: 'append' })
     const args = { kind: 'chart', source: { attachmentId: attachment.attachmentId }, charts: [{ componentId: donut.id, mapping: { category: 'team', value: 'n' } }], sessionId: 'untrusted-arg' }

@@ -22,6 +22,7 @@ try {
   await esbuild.build({
     stdin: { contents: `
       export * from './src/shared/draftComponentGuidance.ts'
+      export { businessCandidates } from './src/shared/draftBusinessCandidates.ts'
       export * from './src/shared/draftPlans.ts'
       export * from './src/shared/workbenchScope.ts'
       export { validateDraftExample } from './src/shared/draftExamples.ts'
@@ -35,6 +36,7 @@ try {
       export { positionDraftPreview } from './src/client/app/draftPreviewLayout.ts'
       export { registry } from './src/client/registry/index.ts'
       export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
+      export { readCatalogSelection } from './src/host/workbench-catalog-views.ts'
     `, resolveDir: root },
     outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
@@ -53,6 +55,64 @@ try {
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
   draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('business terms return usable variants and relationship components within the default menu', () => {
+  const catalog = registry.all().filter(c => allowsWorkbenchComponent(c.id)).map(c => ({
+    ...c, draftVariants: draftComponentVariants(c.id),
+  }))
+  for (const [query, purpose, id, variant] of [
+    ['门店名称很长，给销售总额排名', 'comparison', 'chart.bar', 'horizontal'],
+    ['比较各门店相对预算的正负偏差', 'comparison', 'chart.bar', 'signed'],
+    ['并排比较各分部运费和仓储费', 'comparison', 'chart.bar', 'grouped'],
+    ['各工区内部材料费用的百分比', 'composition', 'chart.bar', 'percent-stacked'],
+    ['按工区比较总额和各分项', 'comparison', 'chart.bar', 'stacked'],
+    ['想看每个人向谁汇报', 'relationships', 'process.org-tree'],
+    ['审批未通过退回修改再重审', 'relationships', 'process.flow-chart'],
+    ['哪些前置任务会延误工期', 'relationships', 'process.dependency-graph'],
+    ['按阶段展示质检和仓储的交接', 'relationships', 'process.swimlane'],
+    ['哪些员工分别参与哪个项目', 'relationships', 'process.collaboration-graph'],
+  ]) {
+    for (const hint of [undefined, purpose]) {
+      const choices = source.businessCandidates({ query, purpose: hint }, catalog).slice(0, 12)
+      assert.ok(choices.some(c => c.componentId === id && c.variant === variant), query)
+    }
+  }
+  for (const query of ['门店名称很长的费用排名；国内目的地地图', '国内目的地地图；门店名称很长的费用排名']) {
+    const choices = source.businessCandidates({ query }, catalog).slice(0, 4)
+    assert.ok(choices.some(choice => choice.componentId === 'chart.map'), query)
+    assert.ok(choices.some(choice => choice.componentId === 'chart.bar' && choice.variant === 'horizontal'), query)
+  }
+  assert.match(getDraftComponentGuidance('chart.bar', { mode: 'percent-stacked' }).limits.zh, /非负.*总量为正.*普通堆叠/u)
+})
+
+test('wide measures remain separate and a flow returning to its start has no empty layout column', () => {
+  const bar = registry.get('chart.bar')
+  const rows = [{ 部门: '甲', 交通: 1, 住宿: 3 }, { 部门: '乙', 交通: 2, 住宿: 2 }]
+  const sample = validateDraftExample({ rows, mapping: { category: '部门', value: ['交通', '住宿'] } }, bar.fields, bar.id)
+  const data = bar.prepare({ ...sample, fields: Object.keys(rows[0]) }, { mode: 'percent-stacked' })
+  assert.equal(data.total, 8)
+  assert.deepEqual(data.series.map(s => s.values), [[25, 50], [75, 50]])
+  const flow = registry.get('chart.sankey').prepare({
+    rows: [{ from: '甲', to: '乙', amount: 10 }, { from: '乙', to: '甲', amount: 5 }],
+    fields: ['from', 'to', 'amount'], mapping: { source: 'from', target: 'to', value: 'amount' },
+  }, {})
+  assert.equal(flow.flows.length, 2)
+  assert.ok(flow.nodes.every(node => Number.isFinite(node.x) && Number.isFinite(node.y)))
+})
+
+test('batch configuration respects active fields and the exact selected preset', () => {
+  const line = registry.get('chart.line')
+  const catalog = [{ ...line, draftVariants: draftComponentVariants(line.id), suggestedMapping: line.sample().mapping,
+    sampleReferences: [{ variant: 'step', title: { zh: '阶梯折线图', en: 'Step line' }, difference: { zh: '阶梯跳变', en: 'Step changes' } }] }]
+  const selection = [undefined, 'interval-band', 'step'].map(variant => ({ componentId: line.id, variant }))
+  const { components } = source.readCatalogSelection(catalog, selection, 'configuration')
+  assert.deepEqual(components.map(item => item.variant), [undefined, 'interval-band', 'step'])
+  assert.equal(components[0].fields.some(field => field.key === 'lower'), false)
+  assert.deepEqual(components[1].fields.filter(field => ['lower', 'upper'].includes(field.key)).map(field => field.required), [true, true])
+  assert.equal(components[1].props.intervalBand, true)
+  assert.equal(components[2].props.step, 'end')
+  assert.deepEqual(components.map(item => item.sampleReferences?.[0]?.title.zh), [undefined, undefined, '阶梯折线图'])
+})
 
 test('relation drafts render a business chain even when the planner picks the wrong component', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-relations-'))

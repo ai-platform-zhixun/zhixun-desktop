@@ -796,9 +796,12 @@ async function verifyInstalledOfficialExamples(page, capture) {
   await page.locator('[data-official-example="line-step"]').getByRole('button', { name: '查看详情' }).click()
   const documentedSample = page.getByRole('dialog', { name: '阶梯折线图', exact: true })
   await documentedSample.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  assert.equal(await documentedSample.getByText('样例特点', { exact: true }).isVisible(), false)
+  await documentedSample.getByText('样例说明', { exact: true }).click()
   await documentedSample.getByText(/样例对照了三种阶梯转折位置/u).waitFor()
-  await documentedSample.getByRole('button', { name: '查看「阶梯折线图」', exact: true }).click()
+  await documentedSample.getByRole('button', { name: '用自己的数据', exact: true }).click()
   const target = page.getByRole('dialog', { name: '折线图', exact: true })
+  await target.getByText('使用说明', { exact: true }).click()
   await target.getByText('数据绑定', { exact: true }).waitFor()
   await target.getByRole('button', { name: '关闭详情', exact: true }).click()
   await page.locator('[data-chart-group="graph"]').click()
@@ -809,13 +812,33 @@ async function verifyInstalledOfficialExamples(page, capture) {
   const graph = page.getByRole('dialog', { name: '力引导布局', exact: true })
   await graph.getByText('内置样例数据', { exact: true }).waitFor()
   await graph.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+  await graph.getByText('样例说明', { exact: true }).click()
   await graph.getByText('数据来源', { exact: true }).waitFor()
   await graph.getByText(/在同类图型中选一张可绑定组件/u).waitFor()
-  await graph.getByRole('button', { name: '关闭详情' }).click()
+  assert.equal(await graph.getByRole('button', { name: '用自己的数据', exact: true }).count(), 0)
+  await graph.getByRole('button', { name: '查看同类可绑定组件' }).click()
+  await page.getByRole('button', { name: '可绑定数据', exact: true, pressed: true }).waitFor()
+  assert.ok(await page.locator('[data-component-id="chart.graph"]').count())
+  assert.equal(await page.locator('[data-official-example]').count(), 0)
 
   await page.getByRole('button', { name: '全部组件', exact: true }).click()
   await page.getByRole('button', { name: '内置样例', exact: true }).click()
   const search = page.getByRole('searchbox', { name: '搜索组件' })
+  for (const [id, title, option] of [
+    ['line-simple', '折线图'], ['line-smooth', '折线图', '平滑曲线'], ['area-stack', '折线图', '堆叠'],
+    ['bar-simple', '柱状图', '纵向'], ['pie-roseType', '饼图', '南丁格尔玫瑰图'], ['scatter-simple', '散点图'],
+    ['bubble-gradient', '散点图', '气泡图'], ['funnel', '漏斗图'], ['sankey-simple', '桑基图'],
+  ]) {
+    await search.fill(id)
+    await page.locator(`[data-official-example="${id}"]`).getByRole('button', { name: '查看详情' }).click()
+    const sample = page.getByRole('dialog')
+    await sample.locator('iframe').contentFrame().locator('html[data-state="ready"]').waitFor()
+    await sample.getByRole('button', { name: '用自己的数据', exact: true }).click()
+    const component = page.getByRole('dialog', { name: title, exact: true })
+    await component.locator('.vw-gallery-component-preview canvas').first().waitFor()
+    if (option) await component.getByRole('button', { name: option, exact: true, pressed: true }).waitFor()
+    await component.getByRole('button', { name: '关闭详情' }).click()
+  }
   await search.fill('关键帧描边动画')
   const stroke = page.locator('[data-official-example="graphic-stroke-animation"]')
   const thumbnail = stroke.locator('img')

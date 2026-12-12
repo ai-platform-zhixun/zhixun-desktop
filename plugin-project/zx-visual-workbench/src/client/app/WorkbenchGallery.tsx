@@ -13,10 +13,11 @@ import { makeT, type Lang } from '../i18n'
 import { WorkbenchIcon } from '../WorkbenchIcon'
 import { GalleryComponentDirectory } from './GalleryComponentDirectory'
 import { GalleryComponentDetails } from './GalleryComponentDetails'
+import { GalleryDetails } from './GalleryDetails'
 import { findGallerySampleUsage, getGallerySampleReference } from './gallerySampleUsage'
 import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { GalleryOfficialExamples } from './GalleryOfficialExamples'
-import { availableGalleryFacets, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryCounts, galleryLibraryResults,
+import { availableGalleryFacets, bindableGroupForSample, componentEntryKey, frequentlyUsedChartTypes, galleryChartFacets, galleryChartGroups, galleryLibraryCounts, galleryLibraryResults,
   type GalleryChartGroupId, type LibraryFacet, type LibraryKind } from './galleryChartLibrary'
 import { OfficialExampleFrame } from '../officialExamples/OfficialExampleFrame'
 import { officialExampleComponent } from '../officialExamples/component'
@@ -170,42 +171,6 @@ function GallerySection({ name, children, open, onToggle }: {
   )
 }
 
-function GalleryDetails({ title, description, closeLabel, children, onClose }: {
-  title: string
-  description: string
-  closeLabel: string
-  children: ReactNode
-  onClose: () => void
-}): ReactElement {
-  const node = useRef<HTMLDialogElement>(null)
-  const label = useId()
-  useEffect(() => {
-    const dialog = node.current
-    if (dialog && !dialog.open) dialog.showModal()
-    return () => { dialog?.close() }
-  }, [])
-  const close = () => { node.current?.close(); onClose() }
-  return (
-    <dialog ref={node} className="vw-gallery-details" aria-labelledby={label} onCancel={event => {
-      event.preventDefault()
-      close()
-    }}>
-      <div className="vw-gallery-details-frame">
-        <header>
-          <div>
-            <h2 id={label}>{title}</h2>
-            <p>{description}</p>
-          </div>
-          <button type="button" className="vw-gallery-button" aria-label={closeLabel} title={closeLabel} autoFocus onClick={close}>×</button>
-        </header>
-        <div className="vw-gallery-details-scroll" tabIndex={0} role="region" aria-labelledby={label}>
-          {children}
-        </div>
-      </div>
-    </dialog>
-  )
-}
-
 export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitPrompt, onReadPrompt, onPrepareTemplatePrompt,
   useWorkspaceHistory, navigation, renderConversation, blockedDraftTargets }: {
   lang: Lang
@@ -327,6 +292,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const inLinkage = scope.kind === 'linkage'
   const componentCategory = scope.kind === 'component' ? scope.category : undefined
   const componentFacet = scope.kind === 'component' ? scope.facet : undefined
+  const relatedSampleGroup = details?.kind === 'official-example' && !sampleUsage
+    ? bindableGroupForSample(details.example, componentCategory) : undefined
   const result = inComponents ? galleryLibraryResults(componentCategory, componentFacet, componentSearch) : undefined
   const activeLibraryKind = selecting ? 'bindable' : libraryKind
   const componentEntries = activeLibraryKind !== 'sample' ? result?.bindable ?? [] : []
@@ -885,43 +852,53 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         <img src={details.work.preview[theme]} alt={`${details.work.title[lang]}${copy.preview}`} />
         {details.work.kind === 'template' && templates?.some(template => template.id === details.work.id) && workAction({ kind: 'template', id: details.work.id })}
       </GalleryDetails>}
-      {details?.kind === 'component' && <GalleryDetails
+      {details?.kind === 'component' && <GalleryComponentDetails
+        definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang}
         title={(details.entry.detailsName ?? (details.entry.id === 'chart.combo' ? details.entry.name : details.entry.definition.name))[lang]}
         description={(details.entry.description ?? details.entry.definition.description)[lang]}
-        closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
-        <GalleryComponentDetails definition={details.entry.definition} initialValues={details.entry.values} theme={theme} lang={lang}
-          onUse={preview => openComponentCanvas(details.entry, preview)} />
-      </GalleryDetails>}
+        closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}
+        onUse={preview => openComponentCanvas(details.entry, preview)} />}
       {details?.kind === 'official-example' && <GalleryDetails title={details.example.name[lang]}
-        description={copy.originalData} closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
+        description={copy.originalData} closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}
+        actions={<>
+          {sampleUsage && <button type="button" className="vw-gallery-button"
+            title={sampleUsage.component.name[lang]} onClick={() => setDetails({ kind: 'component', entry: sampleUsage.component })}>
+            {lang === 'zh' ? '用自己的数据' : 'Use your data'}
+          </button>}
+          <button type="button" className="vw-gallery-button vw-gallery-primary-action"
+            onClick={() => openOfficialExampleCanvas(details.example)}>{copy.addToCanvas}</button>
+        </>}>
         <div className="vw-gallery-component-preview">
           <OfficialExampleFrame example={details.example} theme={theme} lang={lang} />
         </div>
-        {sampleReference && <dl className="vw-gallery-component-usage">
-          <div><dt>{lang === 'zh' ? '图型' : 'Chart types'}</dt>
-            <dd>{sampleReference.types.map(type => type[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>
-          <div><dt>{lang === 'zh' ? '数据来源' : 'Data source'}</dt>
-            <dd>{lang === 'zh' ? '随包提供的内置数据。添加到画布后可保留样例效果。' : 'Built-in data shipped with the app. Add this sample to the canvas to keep its presentation.'}</dd></div>
-          {sampleReference.actions.length > 0 && <div><dt>{lang === 'zh' ? '样例操作' : 'Sample actions'}</dt>
-            <dd>{sampleReference.actions.map(action => action[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>}
-          {sampleUsage && <>
-            <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt>
-              <dd>{getDraftComponentGuidance(sampleUsage.component.id, sampleUsage.component.values).conditions[lang]}</dd></div>
-            <div><dt>{lang === 'zh' ? '样例特点' : 'Example details'}</dt><dd>{sampleUsage.difference[lang]}</dd></div>
-          </>}
-          <div><dt>{lang === 'zh' ? '用自己的数据' : 'Use your data'}</dt><dd>
-            {sampleUsage
-              ? <button type="button" className="vw-gallery-button" onClick={() => setDetails({ kind: 'component', entry: sampleUsage.component })}>
-                {lang === 'zh' ? `查看「${sampleUsage.component.name.zh}」` : `View ${sampleUsage.component.name.en}`}
-              </button>
-              : (lang === 'zh' ? '在同类图型中选一张可绑定组件，然后在画布绑定自己的字段。'
-                : 'Choose a data-bindable card in a related chart type, then map your fields on the canvas.')}
-          </dd></div>
-        </dl>}
-        <div className="vw-gallery-template-action">
-          <button type="button" className="vw-gallery-button vw-gallery-primary-action"
-            onClick={() => openOfficialExampleCanvas(details.example)}>{copy.addToCanvas}</button>
-        </div>
+        {sampleReference && <details className="vw-gallery-preview-guide">
+          <summary>{lang === 'zh' ? '样例说明' : 'Sample guide'}</summary>
+          <dl className="vw-gallery-component-usage">
+            <div><dt>{lang === 'zh' ? '图型' : 'Chart types'}</dt>
+              <dd>{sampleReference.types.map(type => type[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>
+            <div><dt>{lang === 'zh' ? '数据来源' : 'Data source'}</dt>
+              <dd>{lang === 'zh' ? '随包提供的内置数据。添加到画布后可保留样例效果。' : 'Built-in data shipped with the app. Add this sample to the canvas to keep its presentation.'}</dd></div>
+            {sampleReference.actions.length > 0 && <div><dt>{lang === 'zh' ? '样例操作' : 'Sample actions'}</dt>
+              <dd>{sampleReference.actions.map(action => action[lang]).join(lang === 'zh' ? '、' : ', ')}</dd></div>}
+            {sampleUsage ? <>
+              <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt>
+                <dd>{getDraftComponentGuidance(sampleUsage.component.id, sampleUsage.component.values).conditions[lang]}</dd></div>
+              <div><dt>{lang === 'zh' ? '样例特点' : 'Example details'}</dt><dd>{sampleUsage.difference[lang]}</dd></div>
+            </> : <div><dt>{lang === 'zh' ? '用自己的数据' : 'Use your data'}</dt>
+              <dd className="vw-gallery-binding-summary">
+                <div>{relatedSampleGroup
+                  ? (lang === 'zh' ? '在同类图型中选一张可绑定组件，然后在画布绑定自己的字段。'
+                    : 'Choose a data-bindable card in a related chart type, then map your fields on the canvas.')
+                  : (lang === 'zh' ? '这个样例会保留内置数据。需要绑定业务字段时，可在组件库筛选「可绑定数据」。'
+                    : 'This sample keeps its built-in data. Use the Data-bindable filter in the component library to map your own fields.')}</div>
+                {relatedSampleGroup && <button type="button" className="vw-gallery-button" onClick={() => {
+                  setDetails(undefined)
+                  showComponents(relatedSampleGroup)
+                  setLibraryKind('bindable')
+                }}>{lang === 'zh' ? '查看同类可绑定组件' : 'Browse similar data-bindable components'}</button>}
+              </dd></div>}
+          </dl>
+        </details>}
       </GalleryDetails>}
     </div>
   )

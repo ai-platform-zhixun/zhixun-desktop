@@ -11,13 +11,19 @@ import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workben
 import { DRAFT_PURPOSES } from '../shared/draftComponentGuidance'
 import { businessCandidates } from '../shared/draftBusinessCandidates'
 import { draftConstraintText } from './gallery-draft-intent'
+import { readCatalogSelection, summarizeCatalogChoice } from './workbench-catalog-views'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
 const STRING = { type: 'string' } as const
 const REQUIRED_STRING = { ...STRING, required: true } as const
 const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
+const CATALOG_SELECTION = { type: 'object', additionalProperties: false, properties: {
+  componentId: REQUIRED_STRING, variant: STRING,
+} } as const
+const CATALOG_BATCH_LIMIT = 32
 const CATALOG_OUTPUT = { type: 'object', additionalProperties: false, properties: {
   total: { type: 'integer', required: true }, components: { type: 'array', required: true, items: OPEN_OBJECT },
+  unavailable: { type: 'array', items: CATALOG_SELECTION },
 } } as const
 const SOURCE = { type: 'object', additionalProperties: false, properties: {
   attachmentId: { ...STRING, description: 'Exact uploaded filename or attachment ID visible in the calling conversation.' },
@@ -144,10 +150,13 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
   }))
   ctx.tools.register(defineTool({
     name: 'visual_workbench_catalog',
-    description: 'Find registered workbench components. Draft choices include use cases, limits, field roles, alternatives, and available-space requirements.',
+    description: 'Find registered workbench components. Search with view summary, weigh close choices with compare, and read the exact selected variants with configuration.',
     parameters: { query: { ...STRING, description: 'A business question such as 出差都去哪儿, or a component name, variant, or ID.' },
       kind: { ...STRING, description: 'Optional component family, for example chart, ui, process, or widget.' },
       limit: { type: 'integer' }, draft: { type: 'boolean' },
+      view: { ...STRING, enum: ['summary', 'compare', 'configuration'] },
+      selection: { type: 'array', items: CATALOG_SELECTION,
+        description: 'For compare or configuration only. Batch up to 32 exact componentId and optional variant pairs from the catalog.' },
       purpose: { ...STRING, description: `Optional draft purpose. Prefer one of ${DRAFT_PURPOSES.join(', ')}. Put the business question in query.` },
       role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'] },
       availableColumns: { type: 'integer' }, availableRows: { type: 'integer' },
@@ -157,16 +166,26 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args): Promise<InferValue<typeof CATALOG_OUTPUT>> {
+      const usesDraftRanking = args.draft || args.view === 'summary'
       const purpose = DRAFT_PURPOSES.find(key => key === args.purpose?.trim().toLowerCase())
-      const query = [args.query, args.draft && !purpose ? args.purpose : undefined].filter(Boolean).join(' ').trim().toLowerCase()
-      const limit = Math.max(1, Math.min(32, args.limit ?? 12))
+      const query = [args.query, usesDraftRanking && !purpose ? args.purpose : undefined].filter(Boolean).join(' ').trim().toLowerCase()
       if (isDevelopmentDiagramRequest(query)) return { total: 0, components: [] }
       const candidates = (await loadCatalog()).filter(component => allowsWorkbenchComponent(component.id)
         && (args.kind === undefined || args.kind === component.kind || args.kind === component.id))
-      if (args.draft) {
+      if (args.view === 'compare' || args.view === 'configuration') {
+        if (!args.selection?.length || args.selection.length > CATALOG_BATCH_LIMIT) {
+          throw new StoreError('bad-request', '请提供 1 至 32 个组件及可选的变体 ID。')
+        }
+        return readCatalogSelection(candidates, args.selection, args.view)
+      }
+      const limit = Math.max(1, Math.min(CATALOG_BATCH_LIMIT, args.limit ?? 12))
+      if (usesDraftRanking) {
         const choices = businessCandidates({ query, ...(purpose && { purpose }), ...(args.role && { role: args.role }),
           ...(args.availableColumns !== undefined && { availableColumns: args.availableColumns }),
           ...(args.availableRows !== undefined && { availableRows: args.availableRows }) }, candidates)
+        if (args.view === 'summary') {
+          return { total: choices.length, components: choices.slice(0, limit).map(summarizeCatalogChoice) }
+        }
         // Catalog metadata comes from JSON. Omit undefined optional choice fields for the native tool boundary.
         return JSON.parse(JSON.stringify({ total: choices.length, components: choices.slice(0, limit).map(({ score: _score, ...choice }) => choice) }))
       }

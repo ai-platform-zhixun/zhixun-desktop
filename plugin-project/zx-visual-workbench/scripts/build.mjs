@@ -119,6 +119,7 @@ try {
       contents: `
         export { registry } from './src/client/registry/index.ts'
         export { draftComponentVariants, galleryComponentCategories, galleryVariantPreview } from './src/client/app/galleryComponentCatalog.ts'
+        export { findGallerySampleUsage, gallerySampleLinks } from './src/client/app/gallerySampleUsage.ts'
         export { getDraftComponentGuidance, hasDraftComponentGuidance } from './src/shared/draftComponentGuidance.ts'
       `,
       resolveDir: pluginRoot,
@@ -132,7 +133,7 @@ try {
     alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })
-  const { registry, draftComponentVariants, galleryComponentCategories, galleryVariantPreview,
+  const { registry, draftComponentVariants, galleryComponentCategories, galleryVariantPreview, findGallerySampleUsage, gallerySampleLinks,
     getDraftComponentGuidance, hasDraftComponentGuidance } = createRequire(import.meta.url)(catalogEntry)
   const entries = registry.all().map(component => {
     if (!hasDraftComponentGuidance(component.id)) throw new Error('Missing draft guidance for ' + component.id)
@@ -144,6 +145,25 @@ try {
       keywords: component.keywords, draftGuidance: getDraftComponentGuidance(component.id), draftVariants: draftComponentVariants(component.id),
     }
   })
+  const registeredIds = new Set(entries.map(component => component.id))
+  for (const component of entries) {
+    if (new Set(component.draftVariants.map(variant => variant.id)).size !== component.draftVariants.length) {
+      throw new Error('Duplicate variant ID: ' + component.id)
+    }
+    const fieldKeys = new Set(component.fields.map(field => field.key))
+    for (const { id, guidance } of [{ id: component.id, guidance: component.draftGuidance },
+      ...component.draftVariants.map(variant => ({ id: component.id + ':' + variant.id, guidance: variant.guidance }))]) {
+      for (const copy of [guidance.question, guidance.conditions, guidance.limits, guidance.example]) {
+        if (!copy?.zh.trim() || !copy.en.trim()) throw new Error('Incomplete selection guidance: ' + id)
+      }
+      for (const key of [...guidance.usage?.hiddenFields ?? [], ...guidance.usage?.requiredForVariant ?? []]) {
+        if (!fieldKeys.has(key)) throw new Error(`Unknown selection field: ${id} · ${key}`)
+      }
+      for (const alternative of guidance.alternatives) {
+        if (!registeredIds.has(alternative)) throw new Error(`Unknown alternative: ${id} · ${alternative}`)
+      }
+    }
+  }
   const gallery = new Map(galleryComponentCategories.flatMap(group => group.components)
     .map(entry => [`${entry.id}:${entry.variant ?? ''}`, entry]))
   const documented = new Set()
@@ -162,13 +182,26 @@ try {
   }
   const vendor = join(pluginRoot, 'vendor', 'echarts-examples')
   const samples = JSON.parse(readFileSync(join(vendor, 'manifest.json'), 'utf8')).entries
+  const samplesById = new Map(samples.map(sample => [sample.id, sample]))
+  const sampleReferences = new Map()
+  for (const id of Object.keys(gallerySampleLinks)) {
+    const link = findGallerySampleUsage(id)
+    const sample = samplesById.get(id)
+    if (!sample || !link?.difference.zh.trim() || !link.difference.en.trim()) {
+      throw new Error('Incomplete editable sample link: ' + id)
+    }
+    const references = sampleReferences.get(link.component.id) ?? []
+    references.push({ variant: link.component.variant, title: sample.name, difference: link.difference })
+    sampleReferences.set(link.component.id, references)
+  }
   const sampleUsage = JSON.parse(readFileSync(join(vendor, 'sample-usage.json'), 'utf8'))
   const indexed = samples.length === Object.keys(sampleUsage).length && samples.every(sample => Array.isArray(sampleUsage[sample.id]))
   if (!indexed && (values.pack || !values['prepare-sample-usage'])) {
     throw new Error('Sample usage index is incomplete. Run npm run index:sample-usage with the local Chromium path.')
   }
-  console.log(`Verified documentation for ${documented.size} components and ${gallery.size} gallery cards${indexed ? ` and ${samples.length} samples` : ''}`)
-  writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(entries) + '\n')
+  console.log(`Verified documentation for ${documented.size} components and ${gallery.size} gallery cards${indexed ? ` and ${samples.length} samples` : ''}. Editable sample links: ${Object.keys(gallerySampleLinks).length}.`)
+  const toolCatalog = entries.map(component => ({ ...component, sampleReferences: sampleReferences.get(component.id) }))
+  writeFileSync(join(dist, 'assets', 'component-catalog.json'), JSON.stringify(toolCatalog) + '\n')
 } finally {
   rmSync(catalogWork, { recursive: true, force: true })
 }
