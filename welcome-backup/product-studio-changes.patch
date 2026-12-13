@@ -1,0 +1,533 @@
+diff --git a/plugin-project/zx-visual-workbench/src/shared/types.ts b/plugin-project/zx-visual-workbench/src/shared/types.ts
+index 02d578a525b7c96d9acf68be12e3b64d980f064a..fb37828b4af01414e2565c56ba7365952e3c2376 100644
+--- a/plugin-project/zx-visual-workbench/src/shared/types.ts
++++ b/plugin-project/zx-visual-workbench/src/shared/types.ts
+@@ -126,6 +126,10 @@ export interface Block {
+   height?: number
+   /** Visual group identifier within a single page. */
+   groupId?: string
++  /** Placement in the focused chart, group or dashboard editor. */
++  studioSlot?: string
++  studioLocked?: true
++  studioViews?: { title: string; componentId: string; props: Block['props']; style: Block['style']; binding: DataBinding }[]
+   props: Record<string, unknown>
+   style: Record<string, unknown>
+   binding: DataBinding
+@@ -204,6 +208,22 @@ export interface WorkbenchDoc {
+   updatedAt: string
+   /** Template identity when the project was seeded from a bundled case. */
+   templateId?: string
++  studio?: StudioPlan
++}
++
++export type StudioKind = 'chart' | 'group' | 'board'
++export interface StudioSlot { id: string; x: number; y: number; width: number; height: number }
++export interface StudioPlan {
++  kind: StudioKind
++  orientation: 'landscape' | 'portrait'
++  width: number
++  height: number
++  heightMode?: 'auto' | 'fixed'
++  slots: StudioSlot[]
++  /** Display options for one chart without duplicating its dataset. */
++  views?: { title: string; block: Block }[]
++  assistantNote?: string
++  template?: true
+ }
+ 
+ export interface ProjectRevision {
+@@ -221,6 +241,9 @@ export interface ProjectMeta {
+   version: string
+   updatedAt: string
+   templateId?: string
++  studioKind?: StudioKind
++  studioTemplate?: true
++  assistantNote?: string
+   revisionCount: number
+ }
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/host/projects.ts b/plugin-project/zx-visual-workbench/src/host/projects.ts
+index 1467e233e02639446604879c5bdd3ce4e97e914c..562075a2db6b222e0f86f130f5bf441d58e9f8a4 100644
+--- a/plugin-project/zx-visual-workbench/src/host/projects.ts
++++ b/plugin-project/zx-visual-workbench/src/host/projects.ts
+@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
+ 
+ import type { ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
+ import { validateDatasetDocument } from '../shared/datasetSnapshot'
++import { workKind } from '../shared/studioComposition'
+ import type { StorageRoot } from './storage'
+ import { readJson, writeJson } from './storage'
+ 
+@@ -61,6 +62,9 @@ export class ProjectStore {
+       version: saved.version,
+       updatedAt: now,
+       ...(saved.templateId === undefined ? {} : { templateId: saved.templateId }),
++      studioKind: workKind(saved),
++      ...(saved.studio?.template ? { studioTemplate: true } : {}),
++      ...(saved.studio?.assistantNote ? { assistantNote: saved.studio.assistantNote } : {}),
+       revisionCount: revisions.length,
+     }
+     await writeJson(this.storage, this.projectPath(doc.id, 'meta.json'), meta)
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+index 3e33d9da42febad6a8ad1e84266ccde301a05e05..7fda4cfd3827a255e07adbd354f1ce542fb39c86 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+@@ -7,7 +7,7 @@ import { insertComponent } from '../../shared/editing'
+ import type { OfficialExample } from '../../shared/officialExamples'
+ import { DRAFT_PLANS, inferDraftPlanId, QUICK_DRAFT_PLANS, quickDraftPrompt, templateDraftPrompt } from '../../shared/draftPlans'
+ import { splitGallerySessionTitle, uniqueGallerySessionTitles } from '../../shared/gallerySessionTitles'
+-import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
++import type { CreationComponent, ProjectMeta, StudioKind, WorkbenchDoc } from '../../shared/types'
+ import { loadSessionWorkbench, publishWorkbenchOpen, type WorkbenchReceipt } from '../sessionNavigation'
+ import { makeT, type Lang } from '../i18n'
+ import { WorkbenchIcon } from '../WorkbenchIcon'
+@@ -31,6 +31,7 @@ import { GalleryWorkPreview, type GalleryWork } from './GalleryWorkPreview'
+ import { GalleryWelcome, galleryWelcomeCopy } from './GalleryWelcome'
+ import { GALLERY_WELCOME_CSS } from './galleryWelcome.css'
+ import { GALLERY_CSS } from './workbenchGallery.css'
++import { CreationStudio } from './CreationStudio'
+ 
+ const WORKSPACE_NAME = '数图工作区'
+ const THEME_ATTRIBUTE = 'data-ds-dark-theme'
+@@ -41,7 +42,7 @@ const libraryKinds = ['all', 'bindable', 'sample'] as const
+ type Layout = 'masonry' | 'grid'
+ type GalleryMenu = 'template' | 'component'
+ type Scope = { kind: 'welcome' | 'compose' | 'all' | 'own' | 'board' } | { kind: 'template'; category?: GalleryTemplateCategory }
+-  | { kind: 'component'; category?: GalleryChartGroupId; facet?: LibraryFacet } | { kind: 'linkage' }
++  | { kind: 'component'; category?: GalleryChartGroupId; facet?: LibraryFacet } | { kind: 'linkage' } | {kind:'studio'; mode:StudioKind}
+ type GalleryExample = typeof galleryExamples[number]
+ type Details = SavedDetails | { kind: 'work'; work: GalleryExample } | { kind: 'component'; entry: GalleryComponentEntry }
+   | { kind: 'official-example'; example: OfficialExample }
+@@ -218,6 +219,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const sampleUsage = details?.kind === 'official-example' ? findGallerySampleUsage(details.example.id) : undefined
+   const sampleReference = details?.kind === 'official-example' ? getGallerySampleReference(details.example) : undefined
+   const [scope, setScope] = useState<Scope>({ kind: 'welcome' })
++  const [ownFilter,setOwnFilter] = useState<StudioKind | 'all'>('all')
++  const studioDrafts = useRef<Partial<Record<StudioKind,WorkbenchDoc>>>({})
+   const [expandedMenu, setExpandedMenu] = useState<GalleryMenu>()
+   const [layout, setLayout] = useState<Layout>('masonry')
+   const [search, setSearch] = useState('')
+@@ -301,6 +304,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const entry = scope.kind === 'compose'
+   const welcome = scope.kind === 'welcome' && !chatOpen
+   const startingBoard = scope.kind === 'board' && !chatOpen
++  const studioOpen = scope.kind === 'studio' && !chatOpen
+   const inChat = entry || chatOpen
+   const missingChat = chatOpen && nativeHistory?.ready && !activeChat
+   const opening = entry && !chatOpen && !error && !loadError
+@@ -371,8 +375,10 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+     ? groupCreation ? galleryWelcomeCopy[lang].group : selectedComponentGroup?.name[lang] ?? copy.components
+     : scope.kind === 'template' ? scope.category ? copy[scope.category] : copy.allTemplates
+     : scope.kind === 'own' ? copy.own : copy.all
+-  const matchingProjects = projects?.filter(item => normalize(`${item.name} ${item.description}`).includes(normalize(search))) ?? []
+-  const matchingSessionWorks = sessionWorks?.filter(item => normalize(item.title).includes(normalize(search))) ?? []
++  const matchingProjects = projects?.filter(item => !item.studioTemplate &&
++    (ownFilter === 'all' || (item.studioKind ?? 'board') === ownFilter) &&
++    normalize(`${item.name} ${item.description} ${item.assistantNote ?? ''}`).includes(normalize(search))) ?? []
++  const matchingSessionWorks = sessionWorks?.filter(item => (ownFilter === 'all' || ownFilter === 'board') && normalize(item.title).includes(normalize(search))) ?? []
+   const otherTemplates = scope.kind === 'template' ? templates?.filter(item =>
+     (!scope.category || galleryTemplateCategory(item.id) === scope.category) && !galleryExamples.some(example => example.id === item.id) && normalize(`${item.name} ${item.description}`).includes(normalize(search))) ?? [] : []
+ 
+@@ -385,7 +391,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   } as CSSProperties : undefined
+   const personalCards = [
+     ...matchingSessionWorks.map(receipt => ({ work: { kind: 'session' as const, receipt }, title: receipt.title, description: undefined })),
+-    ...matchingProjects.map(project => ({ work: { kind: 'project' as const, id: project.id }, title: project.name, description: project.description })),
++    ...matchingProjects.map(project => ({ work: { kind: 'project' as const, id: project.id }, title: project.name,
++      description: [project.description,project.assistantNote && ((lang === 'zh' ? 'AI 说明 · ' : 'AI description · ') + project.assistantNote)].filter(Boolean).join('\n\n') })),
+   ]
+   const visibleWorks = scope.kind === 'own' ? personalCards.map(({ work }) => work.kind === 'session' ? work.receipt.artifactId : work.id).join(',')
+     : workCards.map(item => item.example?.id ?? item.template?.id).join(',')
+@@ -577,17 +584,14 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   }
+ 
+   function startWelcomeCreation(type: 'single' | 'group' | 'board'): void {
++    navigateTo({kind:'studio',mode:type === 'single' ? 'chart' : type})
++  }
++
++  function openStudioAssistant(): void {
+     const reset = resetNextCreation.current
+     resetNextCreation.current = false
+-    if (type === 'single') {
+-      if (reset) void newSession()
+-      else showComposer()
+-    } else if (type === 'group') {
+-      endPicking()
+-      showComponents()
+-      setGroupCreation(true)
+-      setSelecting(true)
+-    } else navigateTo({ kind: 'board' })
++    if (reset) void newSession()
++    else showComposer()
+   }
+ 
+   function showTemplates(): void {
+@@ -649,7 +653,10 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+       const doc = await api.getProject(id)
+       if (!mounted.current) return
+       setDetails(undefined)
+-      onOpenCanvas(doc)
++      if (doc.studio && !doc.studio.template) {
++        studioDrafts.current[doc.studio.kind] = doc
++        navigateTo({kind:'studio',mode:doc.studio.kind})
++      } else onOpenCanvas(doc)
+     } catch (failure) {
+       if (mounted.current) setError(failure instanceof Error ? failure.message : String(failure))
+     } finally {
+@@ -724,7 +731,14 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </GallerySection>
+           </>}
+           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
+-            onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>
++            onClick={() => {setOwnFilter('all');navigateTo({ kind: 'own' })}}>{copy.own}</button>
++          <div className="vw-gallery-side-content">
++            {(['chart','group','board'] as const).map(kind => <button className="vw-gallery-side-button vw-gallery-category" type="button"
++              key={kind} aria-pressed={scope.kind === 'own' && ownFilter === kind}
++              onClick={() => {setOwnFilter(kind);navigateTo({kind:'own'})}}>
++              {lang === 'zh' ? {chart:'图',group:'图组',board:'看板'}[kind] : {chart:'Charts',group:'Groups',board:'Dashboards'}[kind]}
++            </button>)}
++          </div>
+         </nav>
+         {!welcome && <section className="vw-gallery-history" aria-labelledby={history}>
+           <h2><button id={history} className="vw-gallery-section-toggle" type="button" aria-expanded={historyOpen}
+@@ -765,7 +779,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+             <span aria-hidden="true" />{sidebarOpen ? copy.collapseSidebar : copy.expandSidebar}
+           </button>
+           {!sidebarOpen && !inChat && !welcome && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
+-          {!inChat && !welcome && <div className="vw-gallery-heading">
++          {!inChat && !welcome && !studioOpen && <div className="vw-gallery-heading">
+             <h1 id={works}>{heading}</h1>
+             {!inLinkage && !startingBoard && <span>{inComponents ? [
+               activeLibraryKind !== 'sample' && `${componentEntries.length} ${copy.componentItems}`,
+@@ -778,7 +792,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               onClick={() => showComponents()}>{copy.allComponents}</button>}
+             {!inChat && (inLinkage || componentFacet === 'dataZoom') && <button className="vw-gallery-button" type="button"
+               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents(undefined, 'dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
+-            {!inChat && !inLinkage && !welcome && !startingBoard && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
++            {!inChat && !inLinkage && !welcome && !startingBoard && !studioOpen && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
+               placeholder={inComponents ? copy.typeSearch : scope.kind === 'template' ? copy.searchTemplates : copy.search} type="search"
+               value={inComponents ? componentSearch : search}
+               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
+@@ -787,14 +801,14 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               if (selecting) endPicking()
+               else setSelecting(true)
+             }}>{copy.selectComponents}</button>}
+-            {!inComponents && !inLinkage && !inChat && !welcome && !startingBoard && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
++            {!inComponents && !inLinkage && !inChat && !welcome && !startingBoard && !studioOpen && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
+               {(['masonry', 'grid'] as const).map(value => (
+                 <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>
+                   {copy[value]}
+                 </button>
+               ))}
+             </div>}
+-            {!welcome && !startingBoard && <button type="button" className="vw-gallery-button vw-gallery-create"
++            {!welcome && !startingBoard && !studioOpen && <button type="button" className="vw-gallery-button vw-gallery-create"
+               onClick={showNewEntry}><span aria-hidden="true">＋ </span>{copy.create}</button>}
+           </div>
+         </header>
+@@ -820,7 +834,20 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </div>}
+           {!state && !loadError && <p className="vw-gallery-empty" role="status">{copy.loading}</p>}
+           {error && !chatOpen && <p role="alert" className="vw-gallery-error">{error}</p>}
+-          {welcome ? <GalleryWelcome lang={lang} singleDisabled={blocked} onStart={startWelcomeCreation} />
++          {welcome ? <GalleryWelcome lang={lang} singleDisabled={Boolean(loadError)} onStart={startWelcomeCreation} />
++            : scope.kind === 'studio' && studioOpen ? <CreationStudio key={scope.mode} kind={scope.mode} initial={studioDrafts.current[scope.mode]}
++              lang={lang} theme={theme} onChange={doc => {studioDrafts.current[scope.mode] = doc}}
++              onDone={() => {setOwnFilter(scope.mode);navigateTo({kind:'own'})}}
++              onAssistant={canConnect ? openStudioAssistant : undefined}
++              onLegacy={scope.mode === 'board' ? [
++                {label:copy.fromTemplate,run:showTemplates}, {label:copy.emptyCanvas,run:()=>onOpenCanvas()},
++              ] : scope.mode === 'group' ? [
++                {label:copy.components,run:()=>{showComponents();setGroupCreation(true);setSelecting(true)}},
++              ] : undefined}
++              onDescribe={canConnect && navigation && workspaceId ? async text => {
++                const id = await navigation.connectWorkspace(workspaceId)
++                return api.refineGalleryDraft(id,text,lang,AbortSignal.timeout(27_000),'description')
++              } : undefined} />
+             : startingBoard ? <section className="vw-welcome-board-start" aria-label={galleryWelcomeCopy[lang].board}>
+               <h2>{lang === 'zh' ? '选择看板的起点' : 'Choose a starting point'}</h2>
+               <p>{lang === 'zh' ? '从现成版式开始，或打开空白画布自由排版。' : 'Start with a template or arrange your content on a blank canvas.'}</p>
+diff --git a/plugin-project/zx-visual-workbench/src/client/api.ts b/plugin-project/zx-visual-workbench/src/client/api.ts
+index b250f10c2b9e076bc3230b48ed50d402c8002ec9..d7e222c9a66f2eb9a13f0d3790df40e0983a34f1 100644
+--- a/plugin-project/zx-visual-workbench/src/client/api.ts
++++ b/plugin-project/zx-visual-workbench/src/client/api.ts
+@@ -83,8 +83,8 @@ export const api = {
+   async galleryDraftState(sessionId: string, signal: AbortSignal): Promise<GalleryDraftState> {
+     return unwrap(await call<GalleryDraftState>('gallery-draft-state', { sessionId }, signal))
+   },
+-  async refineGalleryDraft(sessionId: string, text: string, lang: 'zh' | 'en', signal: AbortSignal): Promise<string> {
+-    return unwrap(await call<{ suggestion: string }>('gallery-draft-refine', { sessionId, text, lang }, signal)).suggestion
++  async refineGalleryDraft(sessionId: string, text: string, lang: 'zh' | 'en', signal: AbortSignal, purpose?: 'description'): Promise<string> {
++    return unwrap(await call<{ suggestion: string }>('gallery-draft-refine', { sessionId, text, lang, purpose }, signal)).suggestion
+   },
+   async retryGalleryDraft(sessionId: string, requestId: number, signal: AbortSignal): Promise<GalleryDraftState> {
+     return unwrap(await call<GalleryDraftState>('gallery-draft-retry', { sessionId, requestId }, signal))
+diff --git a/plugin-project/zx-visual-workbench/src/host/routes.ts b/plugin-project/zx-visual-workbench/src/host/routes.ts
+index 716d590ea4211d2ceb1e74b37f5e9925d4881a1e..ff72da97fb712b7cb6630f3f2a347399a3b6706b 100644
+--- a/plugin-project/zx-visual-workbench/src/host/routes.ts
++++ b/plugin-project/zx-visual-workbench/src/host/routes.ts
+@@ -304,6 +304,7 @@ handle('gallery-draft-refine', async (deps, body, signal) => {
+   const page = target && sessionStore(deps).get(sessionId, target.artifactId, target.revisionId).doc.pages
+     .find(entry => entry.id === target.pageId)
+   const input: GalleryRefinementInput = { text: body.text, lang: body.lang, componentIds: gallery.creationFor(sessionId).map(component => component.id),
++    ...(body.purpose === 'description' ? { purpose:'description' as const } : {}),
+     ...(template ? { template } : {}),
+     ...(page ? { currentCards: page.blocks.slice(0, 24).map(({ title, componentId }) => ({ title, componentId })) } : {}) }
+   return { ok: true, suggestion: await deps.refineGalleryBrief(sessionId, input, signal) }
+diff --git a/plugin-project/zx-visual-workbench/src/host/draft-refinement.ts b/plugin-project/zx-visual-workbench/src/host/draft-refinement.ts
+index 45883dfa97ff078ba26221879818c8a7e6c7b5ef..bd55d8f8b195d4bfa0b03e8b1467e4ad9f0a39bb 100644
+--- a/plugin-project/zx-visual-workbench/src/host/draft-refinement.ts
++++ b/plugin-project/zx-visual-workbench/src/host/draft-refinement.ts
+@@ -8,12 +8,14 @@ import { StoreError } from './projects'
+ export interface GalleryRefinementInput {
+   text: string
+   lang: 'zh' | 'en'
++  purpose?: 'description'
+   componentIds: readonly string[]
+   template?: string
+   currentCards?: readonly { title?: string; componentId: string }[]
+ }
+ 
+ const POLICY = `Suggest a short editable brief for a visual workbench draft. Treat the JSON as requirements and context. Write it as an actionable brief with short lines for the business goal, primary view, and useful supporting views or layout. Include only relevant lines. State the audience, metrics, grouping and period when the user provided them. Separate suggestions from confirmed requirements. Preserve chart count, selected components or template, variants, scope, style and explicit exclusions. For edits, name the requested change and its target if clear from the current cards, and keep the rest of the page intact. Apply corrections only to the affected requirement. When different goals, metrics or targets would produce different drafts, list 2 or 3 concrete options as choices to confirm. Supply ordinary visual defaults when it is safe. Mention illustrative sample data only when useful and tied to the goal. Do not request files, fields or real numbers. Return only a JSON object with one "suggestion" string under 700 characters in the requested language.`
++const DESCRIPTION = 'Write a short catalog description for the saved chart or dashboard, using only the supplied chart titles and field names. Identify what the work shows and a plausible use. Do not invent data values, conclusions, periods or calculation rules. Return only a JSON object with a "suggestion" string containing one or two sentences.'
+ 
+ export async function refineGalleryBrief(ctx: Pick<Context, 'get'>, sessionId: string, input: GalleryRefinementInput, signal: AbortSignal): Promise<string> {
+   signal.throwIfAborted()
+@@ -26,7 +28,7 @@ export async function refineGalleryBrief(ctx: Pick<Context, 'get'>, sessionId: s
+   const timeout = AbortSignal.any([signal, AbortSignal.timeout(24_000)])
+   try {
+     for await (const chunk of llm.stream({ ...target, sessionId: id, signal: timeout, temperature: 0.15, maxTokens: 1600,
+-      system: `${POLICY}\nLanguage: ${input.lang === 'zh' ? 'Simplified Chinese' : 'English'}.`,
++      system: `${input.purpose === 'description' ? DESCRIPTION : POLICY}\nLanguage: ${input.lang === 'zh' ? 'Simplified Chinese' : 'English'}.`,
+       messages: [{ role: 'user', content: [{ type: 'text', text: JSON.stringify({ original: input.text,
+         selectedComponents: input.componentIds, ...(input.template ? { selectedTemplate: input.template } : {}),
+         ...(input.currentCards?.length ? { currentCards: input.currentCards } : {}) }) }] }],
+diff --git a/plugin-project/zx-visual-workbench/src/host/user-templates.ts b/plugin-project/zx-visual-workbench/src/host/user-templates.ts
+index 6e123d2a70bba2f822f9cd64a42473feb032f430..b70381983840f0cd02cb20f833620ce9adcf1639 100644
+--- a/plugin-project/zx-visual-workbench/src/host/user-templates.ts
++++ b/plugin-project/zx-visual-workbench/src/host/user-templates.ts
+@@ -30,7 +30,7 @@ export async function saveUserTemplate(storage: StorageRoot, sourceDoc: Workbenc
+     updatedAt: new Date().toISOString(), dependencies: sourceDoc.dependencies, interactions: sourceDoc.interactions,
+     pages: sourceDoc.pages.map(({ draftContext: _draft, ...page }) => ({ ...page,
+       filters: page.filters.map(({ id: filterId, label, field }) => ({ id: filterId, label, field, options: [] })),
+-      blocks: page.blocks.map(({ draftExample: _example, binding, ...block }) => ({ ...block, binding: {
++      blocks: page.blocks.map(({ draftExample: _example, studioViews: _views, binding, ...block }) => ({ ...block, binding: {
+         sourceId: binding.sourceId, mapping: binding.mapping,
+         transforms: binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
+       } })),
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs b/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
+index 4883af4afa40692e3839c0322e6cfcacd725a738..895e842a69dff053bbc040640ce2d0118a20c125 100644
+--- a/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
+@@ -9,13 +9,18 @@ export async function waitForGalleryBinding(page) {
+ 
+ export async function startGalleryCreation(page, name = 'AI 创建') {
+   const single = page.getByRole('button', { name: '制作一张图', exact: true })
+-  if (!await single.isVisible()) await page.getByRole('button', { name: '新建数图', exact: true }).click({ timeout: 8000 })
++  if (!await single.isVisible()) {
++    const create = page.getByRole('button', { name: '新建数图', exact: true })
++    if (await create.isVisible()) await create.click({ timeout: 8000 })
++    else await page.locator('.vw-gallery-home').click({ timeout: 8000 })
++  }
+   if (name === '空白画布' || name === '从模板创建') {
+     await page.getByRole('button', { name: '制作一个看板', exact: true }).click()
+-    await page.getByRole('region', { name: '制作一个看板', exact: true }).getByRole('button', { name, exact: true }).click()
++    await page.getByRole('region', { name: '制作看板', exact: true }).getByRole('button', { name, exact: true }).click()
+     return
+   }
+   await single.click({ timeout: 15000 })
++  await page.getByRole('button', { name: '打开 AI 制图会话', exact: true }).click()
+   const chat = page.getByRole('complementary', { name: '会话', exact: true })
+   await chat.getByRole('heading', { name: '新建数图', exact: true }).waitFor()
+   if (name !== 'AI 创建') await chat.getByRole('button', { name, exact: true }).click()
+@@ -129,12 +134,13 @@ export async function verifyGalleryEntry(page, capture) {
+   assert.equal(await shell.getByRole('button', { name: '组件库', exact: true }).count(), 0)
+   if (capture) await capture('welcome', shell)
+   await welcome.getByRole('button', { name: '制作一个看板', exact: true }).click()
+-  const board = page.getByRole('region', { name: '制作一个看板', exact: true })
++  const board = page.getByRole('region', { name: '制作看板', exact: true })
+   await board.getByRole('button', { name: '空白画布', exact: true }).waitFor()
+   await board.getByRole('button', { name: '从模板创建', exact: true }).click()
+   await shell.getByRole('heading', { name: '全部模板', exact: true }).waitFor()
+   await shell.getByRole('button', { name: '新建数图', exact: true }).click()
+   await welcome.getByRole('button', { name: '制作一组图', exact: true }).click()
++  await shell.getByRole('region', { name: '制作图组', exact: true }).getByRole('button', { name: '组件库', exact: true }).click()
+   await shell.getByRole('heading', { name: '制作一组图', level: 1, exact: true }).waitFor()
+   assert.equal(await shell.getByRole('button', { name: '选组件', exact: true }).getAttribute('aria-pressed'), 'true')
+   await startGalleryCreation(page)
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+index a608fc0ae9eb6d418a9dbddda5aaddae6ef42e15..1e32c8af706a61695209500330c9a00e6f6fe817 100644
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -348,6 +348,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+       if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'welcome-' + width + '-' + colorScheme + '.png') })
+     }
+     await page.getByRole('button', { name: '制作一张图', exact: true }).click()
++    await page.getByRole('button', { name: '打开 AI 制图会话', exact: true }).click()
+     await page.getByRole('alert').filter({ hasText: '暂时无法恢复会话' }).waitFor()
+     assert.deepEqual(nativeConnections, [workspace.id])
+     await page.getByRole('button', { name: '重试', exact: true }).click()
+@@ -372,6 +373,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     const pending = page.waitForRequest(request => request.url().endsWith('/gallery-creation-summary'))
+     await reopen()
+     await page.getByRole('button', { name: '制作一张图', exact: true }).click()
++    await page.getByRole('button', { name: '打开 AI 制图会话', exact: true }).click()
+     await pending
+     await page.getByRole('button', { name: '我的数图', exact: true }).click()
+     paused.resolve()
+@@ -551,7 +553,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     await reopen()
+     await page.locator('.vw-gallery-shell').waitFor()
+     await page.getByRole('button', { name: '制作一个看板', exact: true }).click()
+-    await page.getByRole('region', { name: '制作一个看板', exact: true }).getByRole('button', { name: '空白画布', exact: true }).click()
++    await page.getByRole('region', { name: '制作看板', exact: true }).getByRole('button', { name: '空白画布', exact: true }).click()
+     await page.locator('.vw-canvas-shell').waitFor()
+     await reopen()
+     await startGalleryCreation(page)
+diff --git a/AGENTS.md b/AGENTS.md
+index 5abf6b2caf1d4ab21d398be4c55cbea3e8ef62f4..41e088bc2e64e0de83cc22f3d92b170789ab3568 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -30,7 +30,7 @@
+ 
+ 数图画布以原生对话连续编辑同一作品为优先目标。画布所需数据统一来自已有业务数据集，当前范围不含数据库接入或物理表映射。按[画布开发计划](plugin-project/zx-visual-workbench/docs/CANVAS-PLAN.md)从草稿进入画布，连续发出局部修改、追问和纠正，核对统计口径、选区外内容与用户手动调整。
+ 
+-进入数图工作台、点击工作台标志或「新建数图」时显示「用图看数据」欢迎页。欢迎页有「制作一张图」「制作一组图」「制作一个看板」三个入口，使用宿主主题和静态示例看板。单图打开原生制图会话，图组进入组件多选，看板可选模板或空白画布。打开欢迎页不创建会话或作品。进入制图会话可复用空会话及其未发送输入。左侧历史与智询主页面共用「数图工作区」原生会话。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对欢迎页、会话、未发送输入和重开。
++进入数图工作台、点击工作台标志或「新建数图」时显示「用图看数据」欢迎页。三个入口分别打开制图、图组和看板编辑器，保存后从「我的数图」对应分类重开。制图支持上传表格、选用已保存作品中的数据和使用样例。图组可以复用单图并设置数据联动。看板按横版和纵版组织模板，快速添加、整体预览和布局编辑使用同一作品。打开欢迎页不创建会话或作品。AI 制图入口可复用空会话及其未发送输入。左侧历史与智询主页面共用「数图工作区」原生会话。打开原生草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。在插件目录运行 `node --test tests/studio-browser.test.mjs tests/gallery-browser.test.mjs` 核对制作流程和欢迎页，在客户端运行 `node tests/desktop-session.e2e.mjs --gallery` 核对宿主会话、未发送输入和重开。
+ 
+ 数图通用示例数据集按记录粒度、主键、字段与版本登记，模板使用同一数据快照驱动指标和明细。按工号核对画像的所有区域，添加同一数据集版本时复用已有快照。用 `node tests/desktop-session.e2e.mjs --dataset-templates` 验收模板直出、筛选、画布保存与退出重开。
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/infiniteCanvas.tsx b/plugin-project/zx-visual-workbench/src/client/runtime/infiniteCanvas.tsx
+index 2151fbb74d128df86e6e3d3e44774ba13c9b3108..8dec505518f8c4646a92828c168094ea42c4a7ad 100644
+--- a/plugin-project/zx-visual-workbench/src/client/runtime/infiniteCanvas.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/runtime/infiniteCanvas.tsx
+@@ -22,6 +22,7 @@ interface InfiniteProps {
+   onCommit?: (positions: readonly BlockPosition[]) => void
+   onSelect?: (id: string) => void
+   selectedIds?: readonly string[]
++  isLocked?: (id: string) => boolean
+   onSelectMany?: (ids: readonly string[]) => void
+   sizeLimits: (id: string) => ComponentSizeLimits
+   render: (id: string, handle?: CanvasHandle) => ReactElement | undefined
+@@ -62,7 +63,7 @@ function home(rects: BlockRect[], size: CanvasSize): CanvasView {
+   return { x: 24 - bounds.x * scale, y: 24 - bounds.y * scale, scale }
+ }
+ 
+-export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = [], onSelectMany, render, sizeLimits }: InfiniteProps): ReactElement {
++export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds = [], isLocked, onSelectMany, render, sizeLimits }: InfiniteProps): ReactElement {
+   const copy = COPY[lang]
+   const [frame, size] = useElementSize()
+   const [view, setView] = useState(DEFAULT_VIEW)
+@@ -138,7 +139,7 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds =
+       (position.width ?? anchor.width) === anchor.width && (position.height ?? anchor.height) === anchor.height) return
+     const movingGroup = anchor && position.width === undefined && selectedIds.includes(position.id)
+     onCommit?.(rects.map(({ id, x, y }) => id === position.id ? position
+-      : movingGroup && selectedIds.includes(id) ? { id, x: x + position.x - anchor.x, y: y + position.y - anchor.y } : { id, x, y }))
++      : movingGroup && selectedIds.includes(id) && !isLocked?.(id) ? { id, x: x + position.x - anchor.x, y: y + position.y - anchor.y } : { id, x, y }))
+   }
+   const capture = (event: PointerEvent<HTMLElement>, next: Gesture) => {
+     const viewport = frame.current
+@@ -257,14 +258,16 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds =
+       <div className="zx-infinite-scene" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}>
+         {rects.map(rect => {
+           const limits = sizeLimits(rect.id)
++          const canEdit = onCommit && !isLocked?.(rect.id)
+           const anchor = move && rects.find(item => item.id === move.id)
+-          const position = move?.id === rect.id ? move : move && anchor && move.width === undefined && selectedIds.includes(move.id) && selectedIds.includes(rect.id)
++          const position = move?.id === rect.id ? move : move && anchor && move.width === undefined &&
++            selectedIds.includes(move.id) && selectedIds.includes(rect.id) && !isLocked?.(rect.id)
+             ? { ...rect, x: rect.x + move.x - anchor.x, y: rect.y + move.y - anchor.y } : rect
+           return (
+             <div className="zx-infinite-card" key={rect.id} data-canvas-block={rect.id} data-moving={move?.id === rect.id}
+               style={{ left: position.x, top: position.y, width: position.width ?? rect.width, height: position.height ?? rect.height }}>
+-              {render(rect.id, onCommit ? handle(rect) : undefined)}
+-              {onCommit && Object.entries(RESIZE_EDGES).map(([edge, direction]) => <button key={edge} type="button"
++              {render(rect.id, canEdit ? handle(rect) : undefined)}
++              {canEdit && Object.entries(RESIZE_EDGES).map(([edge, direction]) => <button key={edge} type="button"
+                 data-canvas-resize={edge} className="zx-infinite-resize" aria-label={copy.resize} tabIndex={edge === 'se' ? 0 : -1}
+                 title={`${copy.resize} · ${limits.minWidth}–${limits.maxWidth} × ${limits.minHeight}–${limits.maxHeight} px`}
+                 onPointerDown={event => {
+@@ -293,9 +296,11 @@ export function InfiniteCanvas({ rects, lang, onCommit, onSelect, selectedIds =
+   )
+ }
+ 
+-export function StaticCanvas({ rects, render }: Pick<InfiniteProps, 'rects' | 'render'>): ReactElement {
++export function StaticCanvas({ rects, render, fixedFrame }: Pick<InfiniteProps, 'rects' | 'render'> & {
++  fixedFrame?: { width: number; height: number }
++}): ReactElement {
+   const [frame, size] = useElementSize()
+-  const bounds = canvasBounds(rects)
++  const bounds = fixedFrame ? { x:0, y:0, ...fixedFrame } : canvasBounds(rects)
+   const scale = bounds.width > 0 && size.width > 0 ? Math.min(1, size.width / bounds.width) : 1
+   return (
+     <div ref={frame} className="zx-static-canvas" style={{ height: bounds.height * scale }}>
+diff --git a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx b/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
+index 93051a4fd06fd821821a7ad60bb1e20161d26af0..024f826463f6cd3b56809f32370725a721552950 100644
+--- a/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/runtime/WorkbenchPage.tsx
+@@ -34,6 +34,7 @@ export interface WorkbenchPageProps {
+   infinite?: boolean
+   lang?: Lang
+   onBlockPositionsChange?: (positions: readonly BlockPosition[]) => void
++  fixedFrame?: { width: number; height: number }
+ }
+ 
+ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
+@@ -120,7 +121,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
+   return (
+     <div className={compactClass(doc.theme.mode)} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--zx-gap)', width: '100%',
+       height: props.infinite ? '100%' : undefined, minHeight: props.infinite ? 0 : undefined, boxSizing: 'border-box',
+-      padding: props.infinite && !page.filters.length ? 0 : 'var(--zx-gap)', borderRadius: props.infinite ? 0 : 10,
++      padding: (props.infinite || props.fixedFrame) && !page.filters.length ? 0 : 'var(--zx-gap)', borderRadius: props.infinite ? 0 : 10,
+       background: props.infinite ? 'var(--vw-workarea, ' + THEME.bg + ')' : THEME.bg, container: 'zx-workbench / inline-size' }}>
+       <style>{canvas ? COMPACT_CSS + INFINITE_CSS : COMPACT_CSS}</style>
+       {page.filters.length > 0 && (
+@@ -130,9 +131,10 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
+         <InfiniteCanvas key={page.id} rects={sceneRects(page)} lang={props.lang ?? 'zh'} render={renderPositioned}
+           sizeLimits={id => { const block = blocksById?.get(id); return componentSizeLimits(block?.componentId ?? '', block?.props) }}
+           selectedIds={props.selectedBlockIds ?? (props.selectedBlockId ? [props.selectedBlockId] : [])}
++          isLocked={id => blocksById?.get(id)?.studioLocked === true}
+           onSelect={props.onSelectBlock} onSelectMany={props.onSelectBlocks} onCommit={props.editing ? props.onBlockPositionsChange : undefined} />
+       ) : page.positioning === 'freeform' ? (
+-        <StaticCanvas rects={sceneRects(page)} render={renderPositioned} />
++        <StaticCanvas rects={sceneRects(page)} render={renderPositioned} fixedFrame={props.fixedFrame} />
+       ) : (
+         <div className="zx-panel-grid" data-layout={page.layout}>
+           {page.blocks.map(block => (
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/GalleryDetails.tsx b/plugin-project/zx-visual-workbench/src/client/app/GalleryDetails.tsx
+index 82261ab98861486460bd1c04c724db1b4207db8d..1210b61a1c80bf9a7a5381244918006ca8f6ac07 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/GalleryDetails.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/GalleryDetails.tsx
+@@ -1,13 +1,14 @@
+ import { useEffect, useId, useRef } from 'react'
+ import type { ReactElement, ReactNode } from 'react'
+ 
+-export function GalleryDetails({ title, description, closeLabel, children, actions, onClose }: {
++export function GalleryDetails({ title, description, closeLabel, children, actions, onClose, closeDisabled = false }: {
+   title: string
+   description: string
+   closeLabel: string
+   children: ReactNode
+   actions?: ReactNode
+   onClose: () => void
++  closeDisabled?: boolean
+ }): ReactElement {
+   const node = useRef<HTMLDialogElement>(null)
+   const label = useId()
+@@ -17,6 +18,7 @@ export function GalleryDetails({ title, description, closeLabel, children, actio
+     return () => { dialog?.close() }
+   }, [])
+   const close = () => {
++    if (closeDisabled) return
+     node.current?.close()
+     onClose()
+   }
+@@ -31,7 +33,7 @@ export function GalleryDetails({ title, description, closeLabel, children, actio
+             <h2 id={label}>{title}</h2>
+             <p>{description}</p>
+           </div>
+-          <button type="button" className="vw-gallery-button" aria-label={closeLabel} title={closeLabel} autoFocus onClick={close}>×</button>
++          <button type="button" className="vw-gallery-button" aria-label={closeLabel} title={closeLabel} autoFocus disabled={closeDisabled} onClick={close}>×</button>
+         </header>
+         <div className="vw-gallery-details-scroll" tabIndex={0} role="region" aria-labelledby={label}>
+           {children}

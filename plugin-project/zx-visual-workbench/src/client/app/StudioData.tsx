@@ -1,0 +1,209 @@
+import { useEffect, useState } from 'react'
+import type { ReactElement } from 'react'
+import { api } from '../api'
+import type { Lang } from '../i18n'
+import type { ComponentDefinition } from '../registry/types'
+import { createSampleDataset, sampleDatasetCatalog } from '../../shared/sampleDatasets'
+import { queryBlock } from '../../shared/datasetQuery'
+import type { Block, DataSource, FieldMapping, ProjectMeta, TransformOp, WorkbenchDoc } from '../../shared/types'
+import { recommendComponentBinding } from './componentRecommendations'
+
+export interface StudioComponent {
+  key: string
+  definition: ComponentDefinition
+  name: string
+  props: Record<string, unknown>
+  style: Record<string, unknown>
+}
+
+export function studioBindingBlock(component: StudioComponent, source: DataSource, mapping: FieldMapping, transforms: TransformOp[] = []): Block {
+  return {
+    id:'block-' + crypto.randomUUID(), componentId:component.definition.id, title:component.name,
+    x:0,y:0,w:8,h:8, props:component.props,style:component.style,
+    binding:{ sourceId:source.id,mapping,transforms,...(source.dataset ? {datasetId:source.dataset.datasetId,version:source.dataset.version} : {}) },
+  }
+}
+
+function sourceColumns(source: DataSource | undefined): string[] {
+  return source ? [...new Set([...(source.fields ?? []),...source.rows.flatMap(row => Object.keys(row))])] : []
+}
+
+export function StudioData({ doc, component, projectList, lang, initial, onApply }: {
+  doc: WorkbenchDoc; component: StudioComponent; projectList: ProjectMeta[]; lang: Lang; initial?: Block
+  onApply: (source: DataSource, block: Block) => void
+}): ReactElement {
+  const zh = lang === 'zh'
+  const [origin,setOrigin] = useState('')
+  const [projectSources,setProjectSources] = useState<DataSource[]>([])
+  const [localSources,setLocalSources] = useState<DataSource[]>([])
+  const [source,setSource] = useState(() => doc.dataSources.find(item => item.id === initial?.binding.sourceId))
+  const [mapping,setMapping] = useState<FieldMapping>(() => initial?.binding.mapping ?? {})
+  const [aggregation,setAggregation] = useState<'sum'|'countDistinct'|''>('')
+  const [condition,setCondition] = useState({field:'',value:''})
+  const [busy,setBusy] = useState(false)
+  const [error,setError] = useState('')
+  const definition = component.definition
+  const columns = sourceColumns(source)
+  const isTable = definition.id === 'ui.table'
+  const pendingFilter = condition.field && condition.value.trim()
+
+  useEffect(() => {
+    if (!origin) return
+    let current = true
+    void api.getProject(origin).then(value => {
+      if (current) setProjectSources(value.dataSources.filter(item => item.rows.length > 0))
+    }, reason => { if (current) setError(String(reason instanceof Error ? reason.message : reason)) })
+    return () => { current = false }
+  }, [origin])
+
+  function choose(next: DataSource): void {
+    setSource(next)
+    setMapping(recommendComponentBinding(definition,[next],next.id)?.mapping ?? {})
+    setAggregation('')
+    setCondition({field:'',value:''})
+    setError('')
+  }
+
+  async function upload(file: File): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      const table = await api.importData(file)
+      if (!table.rows.length) {
+        setError(zh ? '文件里没有可绘制的记录。' : 'This file has no rows to visualize.')
+        return
+      }
+      const next: DataSource = {id:'data-' + crypto.randomUUID(),name:file.name,kind:'inline',classification:'internal',...table}
+      setLocalSources(previous => [...previous,next])
+      choose(next)
+    } catch (reason) {
+      setError(String(reason instanceof Error ? reason.message : reason))
+    } finally { setBusy(false) }
+  }
+
+  function apply(): void {
+    if (!source || busy) return
+    const stacked = component.props.mode === 'stacked'
+    const missing = definition.fields.find(field => (field.required || stacked && field.key === 'series') && !mapping[field.key])
+    if (missing) { setError((zh ? '请选择字段 · ' : 'Choose a field · ') + missing.label[lang]); return }
+    if (condition.field && !pendingFilter) { setError(zh ? '请填写筛选值。' : 'Enter a filter value.'); return }
+    const invalid = definition.fields.find(field => {
+      if (!['value','size','weight'].includes(field.role) || field.key === 'value' && aggregation === 'countDistinct') return false
+      const key = mapping[field.key]
+      return key && !source.rows.some(row => row[key] != null && String(row[key]).trim() !== '' && Number.isFinite(Number(row[key])))
+    })
+    if (invalid) { setError(tNumeric(zh) + invalid.label[lang]); return }
+    const transforms: TransformOp[] = []
+    if (pendingFilter) transforms.push({ op:'filter',field:condition.field,equals:condition.value.trim() })
+    if (aggregation && mapping.value) {
+      // Preserve the source itself; the component consumes only this query result.
+      const as = '__studio_metric'
+      transforms.push({ op:'aggregate',groupField:mapping.category ?? '',valueField:mapping.value,fn:aggregation,as })
+      const result = { ...mapping, value:as }
+      if (result.series) {
+        setError(zh ? '按分类汇总时，请先清除系列字段。' : 'Clear the series field before aggregating by category.')
+        return
+      }
+      validate(source,result,transforms)
+      return
+    }
+    validate(source,mapping,transforms)
+  }
+
+  function validate(selected: DataSource, fields: FieldMapping, steps: TransformOp[]): void {
+    const block = studioBindingBlock(component,selected,fields,steps)
+    const result = queryBlock({ ...doc,dataSources:[...doc.dataSources.filter(item => item.id !== selected.id),selected] },block)
+    if (result.status !== 'ok') {
+      setError(result.diagnostics.join(' · '))
+      return
+    }
+    onApply(selected,block)
+  }
+
+  const local = [...doc.dataSources,...localSources]
+  return <div className="zx-studio-data-form">
+    <div className="zx-studio-data-tabs">
+      <label className="zx-studio-upload">
+        <span>{busy ? zh ? '正在导入' : 'Importing' : zh ? '上传表格' : 'Upload table'}</span>
+        <input type="file" accept=".csv,.xlsx,.json" aria-label={zh ? '上传表格' : 'Upload table'} disabled={busy}
+          onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) void upload(file)
+          }} />
+      </label>
+      <label>{zh ? '工作中已有数据' : 'Current datasets'}
+        <select value={local.some(item => item.id === source?.id) ? source?.id : ''} onChange={event => {
+          const next = local.find(item => item.id === event.target.value)
+          if (next) choose(next)
+        }}>
+          <option value="">{zh ? '选择数据集' : 'Select dataset'}</option>
+          {local.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <label>{zh ? '从已有作品取数据' : 'Use data from a saved work'}
+        <select value={origin} onChange={event => {
+          setProjectSources([])
+          setError('')
+          setOrigin(event.target.value)
+        }}>
+          <option value="">{zh ? '选择作品' : 'Select work'}</option>
+          {projectList.filter(item => item.id !== doc.id && !item.studioTemplate).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      {origin && <label>{zh ? '作品的数据集' : 'Datasets in selected work'}
+        <select defaultValue="" key={origin} onChange={event => {
+          const next = projectSources.find(item => item.id === event.target.value)
+          if (next) choose({ ...next,id:'data-' + crypto.randomUUID(), provenance:{kind:'project',projectId:origin,sourceId:next.id} })
+        }}>
+          <option value="">{zh ? '选择数据集' : 'Select dataset'}</option>
+          {projectSources.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select>
+      </label>}
+      <label>{zh ? '通用样例' : 'Sample datasets'}
+        <select defaultValue="" onChange={event => {
+          const next = createSampleDataset(event.target.value)
+          if (next) choose(next)
+        }}>
+          <option value="">{zh ? '试用样例数据' : 'Try a sample'}</option>
+          {sampleDatasetCatalog.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+    </div>
+    {source && <>
+      <p className="zx-studio-data-source"><strong>{source.name}</strong> · {source.rows.length} {zh ? '条记录' : 'rows'}
+        {source.dataset?.grain && ` · ${source.dataset.grain}`}{source.classification === 'sample' && (zh ? ' · 示例数据' : ' · Sample')}</p>
+      <div className="zx-studio-data-grid">
+        {(isTable ? definition.fields.filter(field => field.required) : definition.fields).map(field =>
+          <label key={field.key}>{field.label[lang]}{field.required && ' *'}
+            <select value={mapping[field.key] ?? ''} onChange={event => setMapping(current => ({...current,[field.key]:event.target.value || undefined}))}>
+              <option value="">{zh ? '选择字段' : 'Select field'}</option>
+              {columns.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>)}
+        {!isTable && definition.fields.some(field => field.key === 'value') && <label>{zh ? '统计方式' : 'Aggregation'}
+          <select value={aggregation} onChange={event => setAggregation(event.target.value as typeof aggregation)}>
+            <option value="">{zh ? '逐条记录' : 'Individual records'}</option>
+            <option value="sum">{zh ? '求和' : 'Sum'}</option>
+            <option value="countDistinct">{zh ? '去重计数' : 'Distinct count'}</option>
+          </select></label>}
+        <label>{zh ? '筛选字段' : 'Filter field'}
+          <select value={condition.field} onChange={event => setCondition({field:event.target.value,value:''})}>
+            <option value="">{zh ? '全部记录' : 'All records'}</option>
+            {columns.map(name => <option key={name} value={name}>{name}</option>)}
+          </select></label>
+        {condition.field && <label>{zh ? '等于' : 'Equals'}
+          <input value={condition.value} onChange={event => setCondition(current => ({...current,value:event.target.value}))} />
+        </label>}
+      </div>
+    </>}
+    {error && <p className="vw-gallery-error" role="alert">{error}</p>}
+    <div className="zx-studio-actions">
+      <button type="button" className="vw-gallery-button zx-studio-primary" onClick={apply} disabled={!source || busy}>
+        {zh ? '试算并预览' : 'Calculate and preview'}
+      </button>
+    </div>
+  </div>
+}
+
+const tNumeric = (zh: boolean): string => zh ? '该角色需要数值字段 · ' : 'A numeric field is required · '
