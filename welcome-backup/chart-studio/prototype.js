@@ -114,7 +114,7 @@ const state = {
   prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
   chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'', groupCustomLayout:null,
   groupLinks:[],
-  boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false,
+  boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false,boardMode:'quick',boardGroupFocus:'',boardGroupTarget:'',
 }
 const charts = new Map()
 const renderedGroups = new Map()
@@ -407,8 +407,8 @@ function assetTile(asset, owner = '') {
     <footer class="tile-foot">${button('打开看板','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
   if (asset.kind === 'group') {
     const layout = asset.layoutSpec ?? findGroupLayout(asset.layoutId,asset.items.length)
-    const context = owner === 'board' ? registerGroup('board-' + asset.slot,asset.items,asset.links) : null
-    const content = context
+    const context = owner === 'board' && !asset.boardFrames ? registerGroup('board-' + asset.slot,asset.items,asset.links) : null
+    const content = owner === 'board' && asset.boardFrames ? renderEmbeddedGroupLayout(asset) : context
       ? `${groupLinkStatus(context)}<div class="group-plots" ${layout ? `data-templated style="${layoutStyle(layout)}"` : ''}>
         ${asset.items.map(item => `<section class="group-plot" ${layout ? `style="grid-area:${item.slot}"` : ''}><h3>${escape(item.title)}</h3>
           ${groupAreaLinkLabel(item,context)}${renderGroupChart(item,context)}</section>`).join('')}</div>`
@@ -728,7 +728,11 @@ function newScreen(page) {
   if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
   if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},
     groupLegacyCount:0,groupTarget:'',groupCustomLayout:null,groupLinks:[]})
-  if (page === 'board') Object.assign(state,{boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false})
+  if (page === 'board') {
+    Object.assign(state,{boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false,
+      boardMode:'quick',boardGroupFocus:'',boardGroupTarget:''})
+    boardLayoutUndo.length = 0
+  }
   state.page = page
   render()
   window.scrollTo(0,0)
@@ -740,6 +744,9 @@ function sourceRow(title, label, action, value, glyph = 'source') {
 
 function openDialog(kind, value = '') {
   const node = document.getElementById('dialog')
+  for (const [element,chart] of charts) {
+    if (node.contains(element)) { chart.dispose(); charts.delete(element) }
+  }
   document.getElementById('toast').textContent = ''
   let title, content
   if (kind.startsWith('board-')) {
@@ -855,6 +862,7 @@ function openDialog(kind, value = '') {
   node.innerHTML = `<header class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="btn icon-only ghost" type="button" aria-label="关闭" data-act="close">${icon('close')}</button></header>
     <div class="dialog-body">${content}</div>`
   if (!node.open) node.showModal()
+  if (kind === 'board-preview') requestAnimationFrame(drawCharts)
 }
 
 function closeDialog() {
@@ -1045,7 +1053,8 @@ function openCollection(id) {
       groupLinks:compatibleGroupLinks(state.group,asset.links ?? [])})
   } else {
     Object.assign(state,{boardPlan:asset.plan ? copy(asset.plan) : null,boardDraft:null,boardTitle:asset.title,
-      boardTarget:'',boardLegacy:!asset.plan})
+      boardTarget:'',boardLegacy:!asset.plan,boardMode:'quick',boardGroupFocus:'',boardGroupTarget:''})
+    boardLayoutUndo.length = 0
     if (state.boardPlan) setBoardTarget()
   }
   render()
@@ -1288,6 +1297,8 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'group-save') { event.preventDefault(); saveCollection(event.target) }
   if (event.target.id === 'group-link-form') { event.preventDefault(); saveGroupLink(event.target) }
   if (event.target.id === 'board-quick-layout-form') { event.preventDefault(); applyQuickBoardLayouts(event.target) }
+  if (event.target.id === 'board-frame-form') { event.preventDefault(); commitBoardFrameForm(event.target) }
+  if (event.target.id === 'board-canvas-size-form') { event.preventDefault(); applyBoardCanvasSize(event.target) }
   if (event.target.id === 'asset-search') {
     event.preventDefault()
     state.assetQuery = String(new FormData(event.target).get('query'))

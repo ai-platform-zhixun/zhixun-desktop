@@ -24,6 +24,7 @@ const boardPresets = [
 ]
 let boardOrientation = 'landscape'
 const orientationOf = plan => plan?.orientation === 'portrait' ? 'portrait' : 'landscape'
+let boardPending = null
 let savedBoardTemplates = []
 try {
   const stored = JSON.parse(localStorage.getItem(boardTemplateKey) ?? '[]')
@@ -77,6 +78,7 @@ function boardTemplatePage() {
   return `<main class="collection board-editor">
     <header class="collection-head"><div><h1>制作看板</h1><p>先选一个模板，或用图组版式搭出自己的看板。</p></div>
       <div class="actions">
+        ${button('直接进入布局编辑器','board-start-layout')}
         ${button('用图组模板快速搭建','board-quick-templates',{glyph:'group'})}
         ${button('自定义看板','board-create-template',{style:'primary',glyph:'plus'})}</div></header>
     <div class="board-orientation-switch actions" role="group" aria-label="模板方向">${Object.entries(boardOrientations).map(([id,label]) =>
@@ -117,9 +119,10 @@ function boardDraftPage() {
 
 function boardContentPage() {
   const targets = boardTargets()
+  const layoutMode = state.boardMode === 'layout'
   const active = state.board.find(item => item.slot === state.boardTarget)
   const filled = targets.filter(slot => state.board.some(item => item.slot === slot)).length
-  const sections = state.boardPlan.sections.map(section => {
+  const sections = layoutMode ? '' : state.boardPlan.sections.map(section => {
     const whole = state.board.find(item => item.slot === boardSlot(section,'all'))
     const partial = state.board.some(item => item.sectionId === section.id && item.area !== 'all')
     const content = whole ? `<div class="board-area" data-active="${state.boardTarget === whole.slot}">
@@ -147,17 +150,21 @@ function boardContentPage() {
   return `<main class="collection board-editor" data-orientation="${orientation}">
     <header class="collection-head"><div><h1>制作看板</h1><p>${boardOrientations[orientation]} · ${escape(state.boardPlan.name)} · 已填 ${filled}/${targets.length} 个位置</p></div>
       <div class="actions board-ui">${button('调整模板','board-edit-template',{glyph:'group'})}
-        ${button('打印或保存 PDF','print',{glyph:'export'})}
+        ${button('预览整体','board-preview')}
+        ${button('打印或保存 PDF','board-print',{glyph:'export'})}
         <button type="button" class="btn primary" data-act="board-save" ${filled === targets.length ? '' : 'disabled'}>${icon('save')}保存看板</button></div></header>
-    <label class="group-name">看板名称<input id="board-title" maxlength="96" value="${escape(state.boardTitle)}"></label>
-    <section class="studio-library group-library board-ui" aria-labelledby="board-library-title">
+    <div class="board-template-metadata board-ui"><label class="group-name">看板名称<input id="board-title" maxlength="96" value="${escape(state.boardTitle)}"></label>
+      <div class="board-orientation-switch actions board-mode-switch" role="group" aria-label="看板制作方式">
+        ${button('快速添加','board-mode',{value:'quick',pressed:!layoutMode})}
+        ${button('布局编辑器','board-mode',{value:'layout',pressed:layoutMode})}</div></div>
+    ${layoutMode ? boardLayoutEditor() : `<section class="studio-library group-library board-ui" aria-labelledby="board-library-title">
       <header><div><h2 id="board-library-title">组件库</h2><p role="status">当前编辑 ${escape(boardTargetName(state.boardTarget))}</p></div>
       <div class="actions">${button('从我的数图选图','board-pick-chart',{glyph:'library',value:state.boardTarget})}
         ${button('从我的数图选图组','board-pick-group',{glyph:'group',value:state.boardTarget})}</div></header>
       ${state.boardTarget.endsWith(':all') ? '<p>整块区域已使用图组。可更换图组，或移除后逐区填充。</p>'
         : componentCards(active?.kind === 'chart' ? active : undefined,'board-component')}
     </section>
-    <div class="board-stage" data-orientation="${orientation}">${sections}</div></main>`
+    <div class="board-stage" data-orientation="${orientation}">${sections}</div>`}</main>`
 }
 
 function boardPage() {
@@ -166,6 +173,19 @@ function boardPage() {
 }
 
 function boardDialog(kind, value) {
+  if (kind === 'board-canvas-size') return boardCanvasSizeDialog()
+  if (kind === 'board-preview') {
+    const candidate = boardPending?.item
+    const slot = boardPending?.slot
+    const items = candidate ? [...state.board.filter(item => item.slot !== slot),candidate] : state.board
+    return {title:'整体预览',content:`<div class="board-overall-preview">
+      <header><h3>${escape(state.boardTitle || state.boardPlan.name)}</h3>
+        ${candidate ? `<p>正在试放「${escape(candidate.title)}」 · ${escape(boardTargetName(slot))}</p>` : ''}</header>
+      ${renderLayoutSurface(boardLayoutModel(items),{previewSlot:slot})}
+      ${candidate ? `<div class="actions board-template-actions">
+        ${button('返回选择','board-preview-back')}
+        ${button('确认添加','board-preview-confirm',{style:'primary'})}</div>` : ''}</div>`}
+  }
   if (kind === 'board-quick-templates') {
     const choices = layouts => layouts.map(layout => `<label class="board-layout-check">
       <input type="checkbox" name="layout" value="${layout.id}">
@@ -210,16 +230,36 @@ function boardDialog(kind, value) {
     const [slot,type] = value.split('|')
     return {title:'为看板区域选择数据',content:`<p>${escape(boardTargetName(slot))} · ${typeNames[type]}</p>`
       + Object.entries(sources).filter(([,source]) => source.types.includes(type)).map(([key,source]) =>
-        sourceRow(source.name,source.grain + ' · 合成样例','board-fill-component',slot + '|' + key + '|' + type)).join('')}
+        boardPickerRow(source.name,source.grain + ' · 合成样例','board-fill-component',slot + '|' + key + '|' + type,
+          'source','board-preview-component')).join('')}
   }
   const group = kind === 'board-pick-group'
   const items = state.assets.filter(asset => asset.kind === (group ? 'group' : 'chart'))
   return {title:group ? '从我的数图选图组' : '从我的数图选图',
-    content:`<p>${escape(boardTargetName(value))}</p>` + (items.length ? items.map(item => sourceRow(item.title,
+    content:`<p>${escape(boardTargetName(value))}</p>` + (items.length ? items.map(item => boardPickerRow(item.title,
       group ? item.items.length + ' 张图' : sources[item.source].name,'board-fill-saved',value + '|' + item.id,
-      group ? 'group' : item.type)).join('') : `<p>暂无已保存的${group ? '图组' : '图'}。</p>`)}
+      group ? 'group' : item.type,'board-preview-saved')).join('') : `<p>暂无已保存的${group ? '图组' : '图'}。</p>`)}
 }
 
+function boardPickerRow(title, description, action, value, glyph, previewAction) {
+  return `<div class="board-picker-row">${sourceRow(title,description,action,value,glyph)}
+    ${button('预览',previewAction,{value,title:'预览 ' + title})}</div>`
+}
+
+function boardItemForSlot(slot, item) {
+  const [sectionId,area] = slot.split(':')
+  return {...copy(item),sectionId,area,slot}
+}
+
+function previewBoardItem(slot,item,from,value) {
+  if (!item) return
+  boardPending = {slot,item:boardItemForSlot(slot,item),from,value}
+  openDialog('board-preview')
+}
+
+function boardChartFromSelection(source,type) {
+  return {kind:'chart',title:suggestedTitle(sources[source],type),source,type,palette:'blue',views:[]}
+}
 function setBoardTarget(slot = boardTargets().find(target => !state.board.some(item => item.slot === target)) ?? boardTargets()[0]) {
   state.boardTarget = slot
 }
@@ -316,7 +356,7 @@ function fillBoardSlot(slot, item) {
     return
   }
   groupSelections.delete('board-' + slot)
-  state.board = [...state.board.filter(entry => entry.slot !== slot),{...copy(item),sectionId,area,slot}]
+  state.board = [...state.board.filter(entry => entry.slot !== slot),boardItemForSlot(slot,item)]
   setBoardTarget()
   closeDialog()
   render()
@@ -324,6 +364,48 @@ function fillBoardSlot(slot, item) {
 
 function handleBoardAction(action,value) {
   switch (action) {
+    case 'board-start-layout':
+      state.boardMode = 'layout'
+      applyBoardPlan({name:'自定义看板',orientation:boardOrientation,sections:[boardSection('主图区',boardLayout('full-width'))]})
+      break
+    case 'board-mode':
+      Object.assign(state,{boardMode:value,boardGroupFocus:'',boardGroupTarget:''})
+      render()
+      break
+    case 'board-preview':
+      boardPending = null
+      openDialog(action)
+      break
+    case 'board-canvas-size':
+      openDialog(action)
+      break
+    case 'board-print':
+      printBoardLayout()
+      break
+    case 'board-layout-select':
+      if (state.boardGroupFocus) state.boardGroupTarget = value
+      else setBoardTarget(value)
+      render()
+      break
+    case 'board-layout-enter-group': {
+      const group = state.board.find(item => item.slot === value && item.kind === 'group')
+      if (!group) break
+      Object.assign(state,{boardGroupFocus:group.slot,boardGroupTarget:group.items[0].slot})
+      render()
+      break
+    }
+    case 'board-layout-exit-group':
+      Object.assign(state,{boardGroupFocus:'',boardGroupTarget:''})
+      render()
+      break
+    case 'board-layout-lock': {
+      const {selected} = currentBoardEditor()
+      setBoardFrame(selected.slot,{...selected.frame,locked:!selected.frame.locked})
+      break
+    }
+    case 'board-layout-undo':
+      undoBoardLayout()
+      break
     case 'board-template-orientation':
       boardOrientation = value
       render()
@@ -402,9 +484,28 @@ function handleBoardAction(action,value) {
     }
     case 'board-fill-component': {
       const [slot,source,type] = value.split('|')
-      fillBoardSlot(slot,{kind:'chart',title:suggestedTitle(sources[source],type),source,type,palette:'blue',views:[]})
+      fillBoardSlot(slot,boardChartFromSelection(source,type))
       break
     }
+    case 'board-preview-component': {
+      const [slot,source,type] = value.split('|')
+      previewBoardItem(slot,boardChartFromSelection(source,type),'board-component-data',slot + '|' + type)
+      break
+    }
+    case 'board-preview-saved': {
+      const [slot,id] = value.split('|')
+      const item = state.assets.find(asset => asset.id === id)
+      previewBoardItem(slot,item,item?.kind === 'group' ? 'board-pick-group' : 'board-pick-chart',slot)
+      break
+    }
+    case 'board-preview-back':
+      openDialog(boardPending.from,boardPending.value)
+      boardPending = null
+      break
+    case 'board-preview-confirm':
+      fillBoardSlot(boardPending.slot,boardPending.item)
+      boardPending = null
+      break
     case 'board-fill-saved': {
       const [slot,id] = value.split('|')
       fillBoardSlot(slot,state.assets.find(asset => asset.id === id))
