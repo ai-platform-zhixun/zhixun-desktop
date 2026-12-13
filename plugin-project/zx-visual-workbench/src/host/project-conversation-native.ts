@@ -223,7 +223,7 @@ const focusedDraftInstructions = [
   '画幅用 design.action=frame。分区用 plan。已确认区域用 render。区域比较用 visual_workbench_advise 提交可绘制的单图或互补组合，每个选项说明用途。',
   '指标卡、柱图、折线、饼图、表格优先用 views。每个 view 给组件、标题、示意表 ID、维度列和度量列。模型确定表达和计算口径，程序绑定字段、应用默认配置并计算布局。',
   'views 使用 dataset、dimension、measure 和 calculation。只有 charts 才使用 example、mapping 和 props。能用默认变体就省略 variant。分区操作使用 design，省略 planId、nextRegion 和旧版卡片编辑字段。',
-  '同一总体使用同一份少量示意明细。发送总计用 calculation.method=total，分类合计用 sum，计算比率须给分母。明细表只需要 dataset。单条已计算的指标可直接使用其数值列。',
+  '同一总体引用同一示意表 ID，已有表不重复提交。每行一个对象时可用 count 计数，省略 measure。数值求总用 total，分类合计用 sum，整体均值卡用 average 和数值列，整体比率须给分母。明细表只需要 dataset。',
   '整页直接出稿时，一个工具提交所有区域和 views。用户已给出的组件 ID 可直接用。工具指出区域有业务问题时，保留其它区域的选择和数据，只改该区。遇到特殊字段角色，用 charts；必要时查组件目录。',
   '示意记录只用于预览，勿作为事实。保留对话范围和当前草稿。' + DEVELOPMENT_DIAGRAM_MESSAGE,
 ].join('\n')
@@ -537,7 +537,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const guided = !hasDraft && !hasSelection && !intent.developmentDiagram && !intent.choiceOnly &&
             /逐步设计|分步设计|一步步|一步一步|先定画幅|先确定画幅|先看分区|先画分区|step by step/iu.test(prompt) && !guidedTravel(prompt)
           const briefOnly = !hasDraft && !hasSelection && intent.draft && intent.allowQuestion && !intent.local &&
-            !intent.questionKind && !intent.needsUserChoice && !intent.goal.focus && !intent.goal.supporting && !intent.goal.components &&
+            !intent.questionKind && !intent.needsUserChoice && (!intent.goal.focus || intent.goal.focus === prompt.trim()) &&
+            !intent.goal.supporting && !intent.goal.components &&
             /(?:看板|大屏|仪表盘|长图|报告|dashboard)[。.!！]?$/iu.test(prompt.trim()) && !/[，,；;\n]/u.test(prompt)
           const previous = gallery.draftTurnFor(sessionId)
           const resumeProgressive = !hasDraft && !hasSelection && intent.draft && !intent.fullDraft &&

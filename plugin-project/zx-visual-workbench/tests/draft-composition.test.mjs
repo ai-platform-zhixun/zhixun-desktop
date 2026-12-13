@@ -140,6 +140,15 @@ test('region advice preflight rejects the invalid summary component and validate
       calculation: { method: 'ratio', denominator: '总任务', percentage: true } }],
   }, owner, catalog, saved.doc, saved.doc.pages[0])
   assert.deepEqual(rate.pages[0].blocks[0].draftExample.rows, [{ 总体按期率: 62.5 }])
+  const summaryViews = source.prepareProgressiveDocument({
+    ...input,
+    views: [
+      { areaId: 'ranking', componentId: 'ui.metric-card', title: '部门数', dataset: 'headcount', calculation: { method: 'count' } },
+      { areaId: 'ranking', componentId: 'ui.metric-card', title: '部门平均人数', dataset: 'headcount',
+        measure: '人数', calculation: { method: 'average' } },
+    ],
+  }, owner, catalog, saved.doc, saved.doc.pages[0])
+  assert.deepEqual(summaryViews.pages[0].blocks.map(block => block.draftExample.rows), [[{ 部门数: 2 }], [{ 部门平均人数: 6.5 }]])
   const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
   assert.equal(evidence.area.id, 'ranking')
   assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),

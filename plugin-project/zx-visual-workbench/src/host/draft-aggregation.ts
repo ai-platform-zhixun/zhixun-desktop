@@ -159,16 +159,17 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     return [{ [resultField]: sum }]
   }
   const grouped = typeof groupBy === 'string'
-  if ((!grouped && (groupBy !== undefined || method !== 'ratio')) || typeof value !== 'string' || typeof output !== 'string' ||
+  const countRows = method === 'count'
+  if ((!grouped && (groupBy !== undefined || method === 'sum')) || (countRows ? value !== undefined : typeof value !== 'string') || typeof output !== 'string' ||
     !output.trim() || output.length > 48 || output === groupBy || ['__proto__', 'constructor', 'prototype'].includes(output) ||
-    !['sum', 'average', 'ratio'].includes(String(method)) || method === 'ratio' && typeof denominator !== 'string' ||
+    !['count', 'sum', 'average', 'ratio'].includes(String(method)) || method === 'ratio' && typeof denominator !== 'string' ||
     order !== undefined && order !== 'asc' && order !== 'desc' ||
     percentage !== undefined && (typeof percentage !== 'boolean' || method !== 'ratio')) return invalid()
 
   const groups = new Map<string | number, { sum: number; count: number; denominator: number }>()
   for (const row of rows) {
     const group = grouped ? row[groupBy] : 0
-    const measure = row[value]
+    const measure = typeof value === 'string' ? row[value] : 1
     const weight = method === 'ratio' && typeof denominator === 'string' ? row[denominator] : 0
     if (group === '' || typeof group !== 'number' && typeof group !== 'string' || typeof measure !== 'number' ||
       typeof weight !== 'number' || weight < 0) return invalid()

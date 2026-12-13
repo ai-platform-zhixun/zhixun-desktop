@@ -18,8 +18,7 @@ export function normalizeDraftDesignArguments(raw: string): string {
         design = JSON.parse(value.slice(0, -1))
       }
     }
-    if (!isRecord(design)) return raw
-    const { purpose, views, charts, draftExamples, ...section } = design
+    const { purpose, views, charts, draftExamples, ...section } = isRecord(design) ? design : {}
     const misplaced = Object.entries({ purpose, views, charts, draftExamples }).filter(([, value]) => value !== undefined)
     const promoted = Object.fromEntries(misplaced.filter(([name]) => !Object.hasOwn(args, name)))
     const proposedAreas = section.areas
@@ -29,11 +28,22 @@ export function normalizeDraftDesignArguments(raw: string): string {
       const { answer: _answer, ...proposal } = area
       return proposal
     }) : undefined
+    const proposedViews = args.views ?? promoted.views
+    const compactViews = Array.isArray(proposedViews) ? proposedViews.map(view => {
+      if (!isRecord(view) || !isRecord(view.calculation)) return view
+      const { value, groupBy, output, ...calculation } = view.calculation
+      if (value === undefined && groupBy === undefined && output === undefined) return view
+      return { ...view, ...(view.measure === undefined && typeof value === 'string' && { measure: value }),
+        ...(view.dimension === undefined && typeof groupBy === 'string' && { dimension: groupBy }),
+        calculation: { ...calculation, ...(calculation.result === undefined && typeof output === 'string' && { result: output }) } }
+    }) : undefined
     const changed = design !== args.design || misplaced.length > 0 ||
-      Boolean(Array.isArray(proposedAreas) && areas?.some((area, index) => area !== proposedAreas[index]))
+      Boolean(Array.isArray(proposedAreas) && areas?.some((area, index) => area !== proposedAreas[index])) ||
+      Boolean(Array.isArray(proposedViews) && compactViews?.some((view, index) => view !== proposedViews[index]))
     if (!changed) return raw
     return JSON.stringify({ ...args, ...promoted,
-      design: { ...section, ...(areas && { areas }) } })
+      ...(compactViews && { views: compactViews }),
+      ...(isRecord(design) && { design: { ...section, ...(areas && { areas }) } }) })
   } catch { return raw }
 }
 
@@ -43,11 +53,11 @@ const DRAFT_TITLE = { ...STRING, description: 'Business title identifying the su
 const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
 const DRAFT_AGGREGATE = {
   type: 'object', additionalProperties: false,
-  description: 'Compute from the same draftExamples rows as the table. Use total for a single additive value. Use groupBy for sum, average and ratio. Ratio divides the summed numerator by the summed denominator. Row-ratio divides each individual row and keeps its other columns for paired scatter plots.',
+  description: 'Compute from the same draftExamples rows as the table. Use total for a single additive value. Use count when each row represents one object being counted. Ratio divides the summed numerator by the summed denominator. Row-ratio divides each individual row and keeps its other columns for paired scatter plots.',
   properties: {
-    groupBy: { ...STRING, description: 'Required for grouped calculations. Omit for total, an overall ratio, and row-ratio.' },
-    value: REQUIRED_STRING, output: REQUIRED_STRING,
-    method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio', 'row-ratio'] },
+    groupBy: { ...STRING, description: 'Use a category column for grouped calculations. Omit for totals, overall counts, means and ratios, and row-ratio.' },
+    value: { ...STRING, description: 'Numeric column required except for count. Omit for count.' }, output: REQUIRED_STRING,
+    method: { ...REQUIRED_STRING, enum: ['count', 'total', 'sum', 'average', 'ratio', 'row-ratio'] },
     denominator: { ...STRING, description: 'Numeric denominator column, required for ratio and row-ratio.' },
     percentage: { type: 'boolean', description: 'Multiply a ratio by 100.' },
     order: { ...STRING, enum: ['asc', 'desc'], description: 'Order groups by computed output value.' },
@@ -71,11 +81,12 @@ export const DRAFT_VIEW = {
   areaId: DRAFT_CHART.areaId, componentId: REQUIRED_STRING, title: DRAFT_CHART.title, variant: DRAFT_CHART.variant,
   dataset: { ...REQUIRED_STRING, description: 'ID of this view’s draftExamples dataset. Reuse the same records across views of the same measure.' },
   dimension: { ...STRING, description: 'Physical category, date or label column.' },
-  measure: { ...STRING, description: 'Physical numeric column. A table may omit dimension and measure.' },
+  measure: { ...STRING, description: 'Physical numeric column. Omit for a table or when counting rows.' },
   series: { ...STRING, description: 'Optional physical column separating series without aggregation.' },
   unit: { ...STRING, description: 'Business unit, e.g. 人, 小时 or %.' },
   calculation: { type: 'object', additionalProperties: false,
-    properties: { method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio'] }, denominator: STRING, percentage: { type: 'boolean' },
+    description: 'Count rows only when one row represents one entity being counted. Metric cards can compute an overall count or arithmetic mean without dimension.',
+    properties: { method: { ...REQUIRED_STRING, enum: ['count', 'total', 'sum', 'average', 'ratio'] }, denominator: STRING, percentage: { type: 'boolean' },
       result: { ...STRING, description: 'Business name of computed measure, if different from this view’s title.' },
       order: { ...STRING, enum: ['asc', 'desc'] } } },
   columns: DRAFT_CHART.columns, rows: DRAFT_CHART.rows, role: DRAFT_CHART.role,
