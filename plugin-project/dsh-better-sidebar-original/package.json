@@ -1,6 +1,6 @@
 {
   "name": "zhixun_sidebar",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "智询侧栏，提供工作区文件、编辑、预览、Git 和任务管理。",
   "type": "module",
   "repository": {

@@ -733,8 +733,9 @@ export interface SidebarSessionInput {
   setDraft(text: string): void
 }
 
-/** The composer draft face the sidebar reaches through `ctx.get('conversation')`. */
+/** The conversation face the sidebar reaches from a session scope. */
 export interface SidebarConversation {
+  send?(text: string): Promise<void>
   input: {
     for(actx: Context): SidebarSessionInput
   }

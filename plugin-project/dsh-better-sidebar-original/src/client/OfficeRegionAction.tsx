@@ -1,7 +1,7 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, IconEditOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { Context } from '../context-types.ts'
-import { appendToDraft } from './conversation-draft.ts'
+import type { Context, SidebarConversation } from '../context-types.ts'
 import { isZh } from './locales.ts'
 import { parseFileAddress } from './resource-address.ts'
 import { buildOfficeRegionRequest, officeRegionKind, readOfficeSelection, type OfficeSelection } from './office-region-edit.ts'
@@ -18,8 +18,13 @@ const dictionaries = {
     change: '修改要求',
     changeExample: '例如把提交日期改为 12 月 20 日',
     cancel: '取消',
-    queue: '加入对话',
-    invalid: '请确认修改位置和要求。工作表范围示例为 B2:D6。',
+    submit: '提交修改',
+    submitting: '正在提交',
+    close: '收起',
+    submitted: '修改请求已提交。完成后可从当前对话打开修订副本。',
+    rejected: '修改请求提交失败，请重试。',
+    invalid: '请检查修改位置和要求。',
+    invalidRange: '请输入有效的单元格范围，例如 B2:D6。',
     unavailable: '当前文件或对话已切换，请从当前文件重试。',
   },
   en: {
@@ -32,8 +37,13 @@ const dictionaries = {
     change: 'Requested change',
     changeExample: 'e.g. Change the submission date to December 20',
     cancel: 'Cancel',
-    queue: 'Add to chat',
-    invalid: 'Check the edit location and the request. An example cell range is B2:D6.',
+    submit: 'Submit edit',
+    submitting: 'Submitting',
+    close: 'Collapse',
+    submitted: 'Edit submitted. Open the revised copy from this conversation when it is ready.',
+    rejected: 'Could not submit the edit. Try again.',
+    invalid: 'Check the edit location and request.',
+    invalidRange: 'Enter a valid cell range, such as B2:D6.',
     unavailable: 'The file or conversation has changed. Try again from the current file.',
   },
 }
@@ -41,18 +51,38 @@ const dictionaries = {
 type Props = {
   absolutePath: string
   sessionId: string
-  queue: (draft: string) => boolean
+  send: (request: string) => Promise<void>
 }
 
-function OfficeRegionAction({ absolutePath, sessionId, queue }: Props): ReactNode {
+type RegionForm = {
+  host: HTMLElement
+  address: string
+  original: string
+  page: string
+  sheet: string
+  range: string
+  instruction: string
+}
+
+function OfficeRegionAction({ absolutePath, sessionId, send }: Props): ReactNode {
   const t = dictionaries[isZh() ? 'zh' : 'en']
   const kind = officeRegionKind(absolutePath)
+  const panelId = useId()
   const button = useRef<HTMLButtonElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const selection = useRef<OfficeSelection>()
-  const initial = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
-  const [form, setForm] = useState<{ address: string; original: string; page: string; sheet: string; range: string; instruction: string }>()
+  const firstField = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+  const instructionField = useRef<HTMLTextAreaElement>(null)
+  const receipt = useRef<HTMLParagraphElement>(null)
+  const [form, setForm] = useState<RegionForm>()
+  const [state, setState] = useState<'editing' | 'submitting' | 'submitted'>('editing')
   const [error, setError] = useState('')
+  const isOpen = form !== undefined && form.host.dataset.textpreviewUrl === form.address
+  useEffect(() => {
+    if (isOpen) (instructionField.current?.dataset.ready === 'true' ? instructionField : firstField).current?.focus()
+  }, [isOpen])
+  useEffect(() => {
+    if (state === 'submitted') receipt.current?.focus()
+  }, [state])
   if (kind === undefined) return null
 
   const preview = (): HTMLElement | null => button.current?.closest<HTMLElement>('[data-textpreview-url]') ?? null
@@ -60,21 +90,31 @@ function OfficeRegionAction({ absolutePath, sessionId, queue }: Props): ReactNod
     const root = preview()
     selection.current = root === null ? undefined : readOfficeSelection(root, root.ownerDocument.getSelection())
   }
-  const show = (): void => {
+  const close = (): void => {
+    selection.current = undefined
+    setForm(undefined)
+    setState('editing')
+    setError('')
+    button.current?.focus()
+  }
+  const toggle = (): void => {
+    if (isOpen) {
+      close()
+      return
+    }
     const root = preview()
     const address = root?.dataset.textpreviewUrl
     const parsed = address === undefined ? undefined : parseFileAddress(address)
-    if (dialog.current === null || address === undefined || parsed?.scope !== 'session' || parsed.sessionId !== sessionId) return
-    const selected = selection.current ?? (root === null ? undefined : readOfficeSelection(root, root.ownerDocument.getSelection()))
+    if (root === null || address === undefined || parsed?.scope !== 'session' || parsed.sessionId !== sessionId) return
+    const selected = selection.current ?? readOfficeSelection(root, root.ownerDocument.getSelection())
     selection.current = undefined
-    setForm({ address, original: selected?.text ?? '', page: selected?.page?.toString() ?? '', sheet: '', range: '', instruction: '' })
+    setForm({ host: root, address, original: selected?.text ?? '', page: selected?.page?.toString() ?? '', sheet: '', range: '', instruction: '' })
+    setState('editing')
     setError('')
-    dialog.current.showModal()
-    requestAnimationFrame(() => initial.current?.focus())
   }
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    if (form === undefined) return
+    if (form === undefined || state !== 'editing') return
     const current = preview()?.dataset.textpreviewUrl
     const path = parseFileAddress(form.address)
     if (current !== form.address || path?.scope !== 'session' || path.sessionId !== sessionId) {
@@ -83,11 +123,18 @@ function OfficeRegionAction({ absolutePath, sessionId, queue }: Props): ReactNod
     }
     const request = buildOfficeRegionRequest(path.path, kind, form)
     if (request === undefined) {
-      setError(t.invalid)
+      setError(kind === 'xlsx' && form.sheet.trim() && form.instruction.trim() ? t.invalidRange : t.invalid)
       return
     }
-    if (queue(request)) dialog.current?.close()
-    else setError(t.unavailable)
+    setState('submitting')
+    setError('')
+    try {
+      await send(request)
+      setState('submitted')
+    } catch {
+      setError(t.rejected)
+      setState('editing')
+    }
   }
   const change = (key: 'original' | 'page' | 'sheet' | 'range' | 'instruction', value: string): void => {
     setForm(previous => previous === undefined ? undefined : { ...previous, [key]: value })
@@ -97,35 +144,53 @@ function OfficeRegionAction({ absolutePath, sessionId, queue }: Props): ReactNod
   return <>
     <Tooltip label={t.label} side="bottom" delayMs={500}>
       <button ref={button} type="button" className={css.trigger} aria-label={t.label}
-        data-office-region-action onPointerDown={capture} onClick={show}>
+        aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined}
+        disabled={state === 'submitting'} data-office-region-action onPointerDown={capture} onClick={toggle}>
         <IconEditOutlineRegular size={16} />
       </button>
     </Tooltip>
-    <dialog ref={dialog} className={css.dialog} aria-label={t.label} data-office-region-dialog onClose={() => { setForm(undefined); setError('') }}>
-      {form !== undefined && <form className={css.form} onSubmit={submit}>
-        <h2>{t.label}</h2>
-        {kind === 'xlsx'
-          ? <div className={css.fields}>
-            <label>{t.sheet}<input ref={element => { initial.current = element }} value={form.sheet}
-              onChange={event => change('sheet', event.target.value)} maxLength={31} required /></label>
-            <label>{t.range}<input value={form.range} placeholder={t.rangeExample}
-              onChange={event => change('range', event.target.value)} maxLength={24} required /></label>
-          </div>
-          : <>
-            {kind === 'pptx' && <label>{t.slide}<input type="number" min="1" max="10000" value={form.page}
-              onChange={event => change('page', event.target.value)} required /></label>}
-            <label>{t.original}<textarea aria-label={t.original} ref={element => { initial.current = element }} rows={3}
-              value={form.original} onChange={event => change('original', event.target.value)} maxLength={2000} required /></label>
-          </>}
-        <label>{t.change}<textarea aria-label={t.change} rows={2} value={form.instruction} placeholder={t.changeExample}
-          onChange={event => change('instruction', event.target.value)} maxLength={2000} required /></label>
-        {error && <p className={css.error} role="alert">{error}</p>}
-        <div className={css.controls}>
-          <Button size="sm" type="button" onClick={() => dialog.current?.close()}>{t.cancel}</Button>
-          <Button size="sm" variant="primary" type="submit">{t.queue}</Button>
-        </div>
-      </form>}
-    </dialog>
+    {isOpen && createPortal(
+      <section id={panelId} className={css.panel} data-office-region-panel aria-labelledby={panelId + '-title'}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || state === 'submitting') return
+          event.stopPropagation()
+          close()
+        }}>
+        <h2 id={panelId + '-title'}>{t.label}</h2>
+        {state === 'submitted' ? <div className={css.receipt}>
+          <p ref={receipt} role="status" tabIndex={-1}>{t.submitted}</p>
+          <Button size="sm" type="button" onClick={close}>{t.close}</Button>
+        </div> : <form onSubmit={event => { void submit(event) }}>
+          <fieldset className={css.form} disabled={state === 'submitting'} aria-busy={state === 'submitting'}>
+            {kind === 'xlsx'
+              ? <div className={css.fields}>
+                <label>{t.sheet}<input ref={element => { firstField.current = element }} value={form.sheet}
+                  onChange={event => change('sheet', event.target.value)} maxLength={31} required /></label>
+                <label>{t.range}<input value={form.range} placeholder={t.rangeExample}
+                  onChange={event => change('range', event.target.value)} maxLength={24} required /></label>
+              </div>
+              : <>
+                {kind === 'pptx' && <label>{t.slide}<input type="number" min="1" max="10000" value={form.page}
+                  ref={element => { firstField.current = element }}
+                  onChange={event => change('page', event.target.value)} required /></label>}
+                <label>{t.original}<textarea aria-label={t.original} rows={2} value={form.original}
+                  ref={element => { if (kind === 'docx') firstField.current = element }}
+                  onChange={event => change('original', event.target.value)} maxLength={2000} required /></label>
+              </>}
+            <label>{t.change}<textarea aria-label={t.change} ref={instructionField}
+              data-ready={kind === 'docx' ? !!form.original : kind === 'pptx' && !!form.original && !!form.page}
+              rows={2} value={form.instruction} placeholder={t.changeExample}
+              onChange={event => change('instruction', event.target.value)} maxLength={2000} required /></label>
+            {error && <p className={css.error} role="alert">{error}</p>}
+            <div className={css.controls}>
+              <Button size="sm" type="button" onClick={close}>{t.cancel}</Button>
+              <Button size="sm" variant="primary" type="submit">{state === 'submitting' ? t.submitting : t.submit}</Button>
+            </div>
+          </fieldset>
+        </form>}
+      </section>,
+      form.host,
+    )}
   </>
 }
 
@@ -136,6 +201,13 @@ export function registerOfficeRegionEdit(ctx: Context): () => void {
     name,
     id: 'better-sidebar-office-region-edit',
     order: 50,
-    inject: (sessionId: string) => ({ queue: (draft: string) => appendToDraft(ctx, sessionId, draft) }),
-  }, OfficeRegionAction))
+    inject: (sessionId: string) => ({
+      send: async (request: string) => {
+        const scoped = ctx.sessions.scope(sessionId)
+        const conversation = scoped?.get('conversation') as SidebarConversation | undefined
+        if (conversation?.send === undefined) throw new Error('The session has no conversation sender')
+        await conversation.send(request)
+      },
+    }),
+  }, (props: Props) => <OfficeRegionAction key={props.sessionId + ':' + props.absolutePath} {...props} />))
 }
