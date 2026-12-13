@@ -8,7 +8,7 @@
  * @module @deepseek-ai/dsh-tool-office
  */
 
-import { basename } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -27,6 +27,7 @@ import { checkParameterNames, checkRenderArguments, checkConversionArguments, ex
   type OfficeToolName } from './formats.ts'
 import { renderFileContent, renderImagesContent, type OfficeFileFormats, type OfficeFileValue,
   type OfficeRenderValue } from './content.ts'
+import { registerXlsxEdit } from './edit-xlsx.ts'
 
 /** Cordis plugin name used by Loader diagnostics. */
 export const name = 'tool-office'
@@ -140,6 +141,10 @@ function fileOutput<const Operation extends 'convert' | 'recalculate', const For
  * @param config - validated activation skills and render bounds.
  */
 export function apply(ctx: Context, config: Config): void {
+  const runtime = process.env.DSH_PRIMARY_RUNTIME
+  if (process.env.DSH_ZHIXUN_SKILL_LIBRARY === '1' && runtime !== undefined && isAbsolute(runtime)) {
+    registerXlsxEdit(ctx, runtime)
+  }
   const skills = new Set(config.activationSkills)
   const marked = new WeakSet<Agent>()
   ctx.on('tools/result', (exec, result) => {

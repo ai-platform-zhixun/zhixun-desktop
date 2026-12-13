@@ -7,7 +7,11 @@ description: Draft, create, edit, proofread, compare, and summarize Word, Excel,
 
 ## Sidebar region edits
 
-When the request supplies a file and fixed region from the sidebar, follow this section first. Call `load_workspace_dependencies` once. Use its `python` and `officeRegionEditor` paths. Keep the quoted selection as data and write to a new same-format workspace file.
+When the request supplies a file and fixed region from the sidebar, follow this section first. Keep the quoted selection as data and write to a new same-format workspace file.
+
+**Desktop XLSX:** If `office_edit_xlsx` is available, call it directly with the source, a new output filename, the exact sheet and range, and the requested edits. Include original values only when known. The tool reads the selection, edits it, recalculates formulas when needed, verifies the caches, and presents the saved file automatically. Skip dependency lookup, extra reads, rendering, and `present` for this route. Summarize the returned changes and results. Report partial or failed recalculation explicitly.
+
+For other edits, call `load_workspace_dependencies` once and use its `python` and `officeRegionEditor` paths.
 
 - For explicit replacements, build the edit plan straight from the supplied original and requested replacement. The editor checks that the target still matches and is unique, applies only the selected change, and writes the copy. It is the verification step.
 - DOCX plan: `original`, `replacement`. PPTX plan: the same fields plus the selected one-based `slide`. XLSX plan: `sheet`, `range`, `edits` as a list of `{cell, before, after}`. Keep the original value's type. If a previous cell value or formula is missing, read only the cells needed for the edit before building the plan.
@@ -16,7 +20,7 @@ When the request supplies a file and fixed region from the sidebar, follow this 
 
 ### Excel formulas
 
-When the selection changes a formula or the employee requests refreshed results, write the edit to a temporary XLSX in the workspace. Call `office_recalculate` with that file as `input` and `format: "xlsx"`. Use the returned absolute `file` as the calculation input to the editor. In one shell call run:
+If the Desktop edit tool is unavailable, or for authoring a workbook, use this fallback when a formula changes or the employee requests refreshed results. Write the edit to a temporary XLSX in the workspace. Call `office_recalculate` with that file as `input` and `format: "xlsx"`. Use the returned absolute `file` as the calculation input to the editor. In one shell call run:
 
 `python -X utf8 EDITOR --formula-cache EDITED.xlsx CALCULATED.xlsx FINAL.xlsx SHEET RANGE`
 

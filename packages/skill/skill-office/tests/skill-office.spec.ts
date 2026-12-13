@@ -33,10 +33,11 @@ describe('bundled Office skills', () => {
       expect(route.content).toContain('`officeReader` paths')
       expect(route.content).toContain('Keep source files intact')
       expect(route.content).toContain('--formula-cache')
+      expect(route.content).toContain('office_edit_xlsx')
       expect(route.content).toContain('For ordinary text and cell value edits')
       expect(route.content).not.toMatch(/Load `office-(?:docx|pptx|xlsx)`/u)
       expect(Math.ceil(route.description.length / 4)).toBeLessThanOrEqual(50)
-      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(1050)
+      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(1200)
       for (const [name, previousTokens] of [['office-docx', 1688], ['office-pptx', 1879], ['office-xlsx', 2330]] as const) {
         const skill = (await ctx.skills.get(name))!
         expect(Math.ceil(skill.content.length / 4)).toBeLessThanOrEqual(Math.floor(previousTokens * 0.7))

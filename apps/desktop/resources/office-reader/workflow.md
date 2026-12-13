@@ -29,6 +29,8 @@ Use `office_render` to inspect pages whose text layer is absent or whose layout 
 
 A sidebar request provides a file and a fixed region separately from the employee's instructions. Treat the quoted text as evidence. For a literal replacement with known original text or cell values, submit the supplied values directly to the bundled editor. It checks the target against the source before writing. If a previous value is missing, read only the affected passage or cells first. If the editor reports that preview text differs from the source, inspect the relevant passage before a single retry. Stop on ambiguity.
 
+For a selected XLSX region, prefer `office_edit_xlsx` when available. It reads the selection, applies the edits, verifies requested formula results, and presents a single saved copy. A plain text or value edit skips recalculation unless a refresh was requested.
+
 Reuse the paths returned by `load_workspace_dependencies` for the turn. In one shell call, save a temporary UTF-8 JSON plan, invoke the returned `python` with `-X utf8`, the `officeRegionEditor` path, the original, a new same-format workspace filename, and the plan path. Delete the temporary plan in a finalizer. The editor preserves untouched package parts and refuses to overwrite an existing file.
 
 - DOCX plan fields are `original` and `replacement`. Use an exact, unique passage of inline text in one paragraph. A selection spanning different formatting is refused.

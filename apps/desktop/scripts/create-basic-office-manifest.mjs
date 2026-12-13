@@ -9,7 +9,7 @@ const pluginVersions = new Map([
   ['dsh-worktable', '0.1.0'],
   ['dsh-market-pro', '0.1.1'],
 ])
-const officeVersion = '0.1.7'
+const officeVersion = '0.1.8'
 const assets = fileURLToPath(new URL('../../../packages/skill/skill-office/assets/', import.meta.url))
 
 /**

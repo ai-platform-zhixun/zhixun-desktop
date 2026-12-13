@@ -241,7 +241,7 @@ def update_cells(archive, root, plan):
         if cell is None:
             raise ValueError("Only existing cells can be revised")
         before = cell_value(cell, strings)
-        expected = edit["before"]
+        expected = before if plan.get("inspectMissingBefore") is True and "before" not in edit else edit["before"]
         if before != expected or isinstance(before, bool) != isinstance(expected, bool):
             raise ValueError("A selected cell no longer matches the expected original value")
         after = edit["after"]

@@ -83,6 +83,15 @@ class OfficeRegionTests(TestCase):
             with self.assertRaises(ValueError):
                 apply_revision(source, self.root / "拒绝.xlsx", {**plan, "edits": [edit]})
 
+        read_inside = self.root / "读取旧值后修订.xlsx"
+        formula_plan = {"sheet": "部门统计", "range": "B2", "edits": [{"cell": "B2", "after": "=B1*2"}]}
+        with self.assertRaises(KeyError):
+            apply_revision(source, read_inside, formula_plan)
+        receipt = apply_revision(source, read_inside, {**formula_plan, "inspectMissingBefore": True})
+        self.assertEqual(receipt["changes"], [{"cell": "B2", "before": "=SUM(B1:B1)", "after": "=B1*2"}])
+        self.assertEqual(load_workbook(read_inside)["部门统计"]["B2"].value, "=B1*2")
+        self.assertEqual(load_workbook(source)["部门统计"]["B2"].value, "=SUM(B1:B1)")
+
     def test_pptx_uses_slide_order_and_preserves_same_text_on_other_slide(self):
         source = self.root / "汇报.pptx"
         output = self.root / "汇报-修订.pptx"
