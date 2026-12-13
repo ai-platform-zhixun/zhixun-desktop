@@ -1,0 +1,640 @@
+'use strict'
+
+const iconPaths = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10M9 20v-6h6v6',
+  library: 'M4 5h4v14H4zM11 5h4v14h-4zM17 6l3-.5L23 19l-3 .5z',
+  bar: 'M3 4v16h18M7 16v-5m5 5V7m5 9v-7',
+  line: 'M3 4v16h18M6 15l4-5 4 2 5-6',
+  pie: 'M11 3a9 9 0 1 0 9 9h-9zM14 3v6h6a8 8 0 0 0-6-6z',
+  table: 'M3 5h18v14H3zM3 10h18M3 15h18M10 5v14',
+  group: 'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
+  board: 'M3 4h18v16H3zM3 8h18M10 8v12',
+  arrow: 'M5 12h14m-5-5 5 5-5 5',
+  close: 'M6 6l12 12M18 6 6 18',
+  moon: 'M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10z',
+  source: 'M12 4c-4 0-7 1.5-7 3.5S8 11 12 11s7-1.5 7-3.5S16 4 12 4zM5 7.5V12c0 2 3 3.5 7 3.5s7-1.5 7-3.5V7.5M5 12v4.5c0 2 3 3.5 7 3.5s7-1.5 7-3.5V12',
+  plus: 'M12 5v14M5 12h14',
+  save: 'M5 4h12l3 3v13H4V5zM8 4v6h8V4M8 20v-7h8v7',
+  export: 'M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3',
+  check: 'M4 12l5 5L20 6',
+  assistant: 'M4 5h16v11H9l-4 4v-4H4zM8 10h1m3 0h1m3 0h1',
+}
+
+function icon(name, extra = '') {
+  return `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]}"/></svg>`
+}
+
+const escape = value => String(value ?? '').replace(/[&<>"']/gu, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[character])
+const copy = value => JSON.parse(JSON.stringify(value))
+const typeNames = { bar: '柱状图', pie: '环形图', line: '折线图', table: '表格' }
+const themes = { blue: '默认配色', green: '青绿', neutral: '灰蓝' }
+const sources = window.HR_PROTOTYPE_SOURCES
+const direction = document.body.dataset.direction
+const directionNames = { native: '分析台', result: '预览室', source: '制图目录' }
+const query = new URLSearchParams(location.search)
+const initialTheme = query.get('theme') ?? document.body.dataset.theme
+const assetKinds = { chart: '图', group: '图组', board: '看板' }
+const createScreen = { chart: 'single', group: 'group', board: 'board' }
+const dashboardExample = {
+  'sample-trend': {
+    unit: '人', value: '在职人数',
+    summary: [['7 月',224],['8 月',227],['9 月',234],['10 月',241],['11 月',248]],
+  },
+  'sample-departments': {
+    unit: '人', value: '部门人数',
+    summary: [['研发',92],['交付',61],['运营',43],['销售',34],['职能',18]],
+  },
+}
+const state = {
+  page: 'welcome', theme: initialTheme === 'dark' || initialTheme !== 'light' && direction === 'result' ? 'dark' : 'light', source: '',
+  type: 'bar', palette: 'blue', selectedView: '', views: [], editId: '', details: false, detailLabel: '',
+  prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
+}
+const charts = new Map()
+let modal = null
+let toastTimer = 0
+let nextId = Date.now()
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('zx-design-drafts-v1') ?? '[]')
+    return Array.isArray(saved) ? saved.filter(item => item && Object.hasOwn(assetKinds,item.kind)) : []
+  } catch { return [] }
+}
+
+function persist() {
+  try { localStorage.setItem('zx-design-drafts-v1', JSON.stringify(state.assets)) } catch { }
+}
+
+function button(label, action, options = {}) {
+  const { style = '', glyph, value = '', title = '', pressed } = options
+  return `<button type="button" class="btn ${style}" data-act="${action}" data-value="${escape(value)}"${title ? ` title="${escape(title)}"` : ''}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${glyph ? icon(glyph) : ''}${escape(label)}</button>`
+}
+
+const navItems = [['welcome', '欢迎页', 'home'], ['library', '我的数图', 'library']]
+const screenNames = { welcome: '欢迎页', single: '制作一张图', group: '制作一组图', board: '制作一个看板', library: '我的数图' }
+const entryActions = [
+  { route: 'single', title: '制作一张图', text: '选一份数据，切换图型与视图', icon: 'bar' },
+  { route: 'group', title: '制作一组图', text: '把几个相关的图放在一起', icon: 'group' },
+  { route: 'board', title: '制作一个看板', text: '把图和图组排成一页', icon: 'board' },
+]
+
+function launchAction(entry, preview = '') {
+  return `<button class="launch-action ${entry.route === 'single' ? 'launch-primary' : ''}" data-act="go" data-value="${entry.route}" type="button"
+    aria-label="${entry.title}" aria-describedby="launch-${entry.route}">
+    ${preview}<span class="launch-action-line"><span class="launch-icon">${icon(entry.icon)}</span>
+    <span class="launch-action-text"><strong>${entry.title}</strong><small id="launch-${entry.route}">${entry.text}</small></span>
+    ${icon('arrow','launch-arrow')}</span></button>`
+}
+
+function welcomeDashboard() {
+  return `<article class="native-hero" aria-label="人力资源看板示例">
+    <header class="sample-dashboard-head"><h2>人力资源看板</h2><span class="sample-label">示例</span></header>
+    <div class="sample-metrics">
+      <div><span>在职员工</span><p><strong>248</strong><small>人</small></p></div>
+      <div><span>本月入职</span><p><strong>16</strong><small>人</small></p></div>
+      <div><span>本月离职</span><p><strong>9</strong><small>人</small></p></div>
+    </div>
+    <div class="sample-panels">
+      <section class="sample-panel"><h3>月度在职趋势</h3><div class="sample-plot" data-chart="sample-trend" data-type="line" data-hero="dashboard" role="img" aria-label="示例月度趋势"></div></section>
+      <section class="sample-panel"><h3>部门人数分布</h3><div class="sample-plot" data-chart="sample-departments" data-type="bar" data-hero="dashboard" role="img" aria-label="示例部门人数"></div></section>
+    </div>
+  </article>`
+}
+
+function chartMini(key, type) {
+  return `<div class="launch-mini" data-chart="${key}" data-type="${type}" data-hero="mini" aria-hidden="true"></div>`
+}
+
+function welcome() {
+  const actions = `<div class="launch-actions">${entryActions.map(entry => launchAction(entry)).join('')}</div>`
+  if (direction === 'result') {
+    return `<section class="launch page-result"><div class="result-hero"><div class="result-heading"><h1>制作数图</h1>
+      <p>从一张图开始，把相关结果整理成图组或看板。</p><div class="hero-metric"><strong>45</strong><span>人</span></div>
+      <p class="result-caption">11 月末在职人数</p></div><article class="result-chart-card">
+      <header><h2>月末在职人数趋势</h2><span>2026 年 7–11 月</span></header>
+      <div class="result-plot" data-chart="monthly" data-type="line" data-hero="trend"></div>
+      <footer>月末在职快照 · 人力合成样例</footer></article></div>${actions}</section>`
+  }
+  if (direction === 'source') {
+    const miniatures = [
+      `<div class="entry-preview entry-single">${chartMini('roster','bar')}</div>`,
+      `<div class="entry-preview entry-group">${chartMini('roster','pie')}${chartMini('monthly','line')}</div>`,
+      `<div class="entry-preview entry-board"><span class="entry-board-title">人力月报 <small>月末在职 <b>45</b> 人</small></span>${chartMini('roster','bar')}${chartMini('monthly','line')}</div>`,
+    ]
+    return `<section class="launch page-source"><div class="source-heading"><h1>制作数图</h1><p>选择这次要交付的成果。</p></div>
+      <div class="launch-actions">${entryActions.map((entry,index)=>launchAction(entry,miniatures[index])).join('')}</div>
+      <div class="source-index"><strong>人力样例数据</strong>${Object.values(sources).map(item=>`<span>${item.name}<b>${item.count.toLocaleString('zh-CN')} 条</b></span>`).join('')}</div></section>`
+  }
+  return `<section class="launch page-native"><div class="native-copy"><h1>用图看数据</h1><p>制作一张图，或把已有的图组合成看板。</p>${actions}</div>
+    ${welcomeDashboard()}</section>`
+}
+
+function messageList(source) {
+  if (!state.messages.length) {
+    return `<div class="chat-start"><p>说说你想看什么，或试用一个示例。</p>
+      ${button(source ? '比较各部门占比' : '看看各部门在职人数', 'example-prompt', { style:'ghost', value:source ? '比较各部门占比' : '看看各部门在职人数' })}</div>`
+  }
+  return state.messages.map(message => `<p class="message ${message.side}">${escape(message.text)}</p>`).join('')
+}
+
+function chat(source) {
+  return `<aside class="chat studio-tools" aria-label="制图工具">
+    <section class="studio-control"><h2>数据</h2>
+      <button class="studio-source" type="button" data-act="data">${icon('source')}
+        <span><strong>${source ? escape(source.name) : '选择数据'}</strong><small>${source ? escape(source.grain) + ' · 合成样例' : '打开数据集或试用人力样例'}</small></span>${icon('arrow')}</button></section>
+    <section class="studio-control"><h2>图表组件</h2>${chartTabs(source)}</section>
+    <section class="studio-ai" aria-label="AI 制图助手">
+      <header><h2>${icon('assistant')}AI 制图助手</h2><span>交互演示</span></header>
+      <div class="chat-log" role="log" aria-label="对话内容">${messageList(source)}
+        ${state.proposal ? `<div class="studio-proposal"><strong>${escape(sources[state.proposal.source].title)}</strong>
+          <p>${typeNames[state.proposal.type]} · ${escape(sources[state.proposal.source].name)}</p>
+          <div class="actions">${button('应用建议','apply-proposal',{style:'primary'})}${button('取消预览','cancel-proposal',{style:'ghost'})}</div></div>` : ''}</div>
+      <div class="composer"><form id="composer"><textarea id="prompt" aria-label="输入制图需求" placeholder="例如，改成环形图">${escape(state.prompt)}</textarea><button class="btn primary" type="submit">发送</button></form></div>
+    </section></aside>`
+}
+
+function dataTable(source, details = false, group = '') {
+  const rows = details ? source.details.filter(row => !group || row[0] === group) : source.summary
+  const columns = details ? source.columns : [source.category, source.value + '（' + source.unit + '）']
+  return `<div class="table-wrap"><table class="summary-table"><thead><tr>${columns.map(label => `<th scope="col">${escape(label)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+
+function chartTabs(source) {
+  const ordered = ['bar', 'pie', 'line', 'table']
+  return `<div class="chart-tabs studio-components" role="group" aria-label="图型">${ordered.map(type => {
+    const selected = state.type === type
+    const note = !source || source.types.includes(type) ? '' : type === 'line' ? '需要时间字段' : '当前数据不适合计算占比'
+    return `<button type="button" class="chart-tab ${selected ? 'active' : ''}" data-act="type" data-value="${type}" aria-pressed="${selected}"${note ? ` data-needs-source="true" title="${note}"` : ''}>${icon(type)}${typeNames[type]}</button>`
+  }).join('')}</div>`
+}
+
+function renderChartBody(key, type, palette, extra = '') {
+  return type === 'table' ? dataTable(sources[key])
+    : `<div class="chart" data-chart="${key}" data-type="${type}" data-palette="${palette}" ${extra}></div>`
+}
+
+function studioFigure(source) {
+  if (state.type !== 'pie') return renderChartBody(state.source,state.type,state.palette,'data-inspect="true"')
+  const total = source.summary.reduce((sum, [, value]) => sum + value, 0)
+  const colors = chartColors(getTheme(),state.palette)
+  const legend = source.summary.map(([name,value],index) =>
+    `<button class="legend-row" data-act="detail-group" data-value="${escape(name)}" type="button">
+      <span class="legend-swatch" style="background:${colors[index%colors.length]}"></span><span>${escape(name)}</span>
+      <strong>${value}</strong><small>${(100*value/total).toFixed(1)}%</small></button>`).join('')
+  return `<div class="studio-figure"><div class="studio-ring">
+      ${renderChartBody(state.source,state.type,state.palette,'data-inspect="true" data-external-legend="true"')}
+      <div class="ring-total"><strong>${total}</strong><span>${escape(source.value)}（${escape(source.unit)}）</span></div></div>
+    <div class="figure-legend" role="group" aria-label="按部门查看数据依据">${legend}</div></div>`
+}
+
+function studio() {
+  const source = sources[state.source]
+  const proposal = state.proposal
+  if (proposal) {
+    const suggested = sources[proposal.source]
+    return `<div class="editor studio-editor">${chat(source)}<main class="preview"><header class="preview-heading">
+      <div><h1>${escape(suggested.title)}</h1><p>AI 建议预览 · 应用后更新当前图</p></div>
+      </header><article class="preview-card studio-preview-card">${renderChartBody(proposal.source,proposal.type,state.palette)}</article></main></div>`
+  }
+  const empty = `<section class="preview-empty studio-empty"><div class="empty-chart-icon">${icon('bar')}</div><h1>给第一张图选份数据</h1>
+    <p class="muted">选好数据就会出图，再按需切换图型。</p>
+    <div class="actions">${button('选择数据','data',{style:'primary',glyph:'source'})}
+    ${button('试用人力样例','source',{style:'ghost',value:'roster'})}</div></section>`
+  if (!source) return `<div class="editor studio-editor">${chat(source)}<main class="preview">${empty}</main></div>`
+  const currentView = state.views.find(view => view.id === state.selectedView && view.type === state.type && view.palette === state.palette)
+  const views = state.views.map(view => `<button type="button" aria-pressed="${currentView?.id === view.id}" class="view-link ${currentView?.id === view.id ? 'active' : ''}"
+    data-act="view" data-value="${view.id}">${typeNames[view.type]}${view.palette === 'blue' ? '' : ' · ' + themes[view.palette]}</button>`).join('')
+  return `<div class="editor studio-editor">${chat(source)}<main class="preview">
+    <header class="preview-heading"><div><h1>${source.title}</h1><p>${source.scope}</p></div>
+    <div class="actions">${button('保存到我的数图','save-chart',{style:'primary',glyph:'save'})}</div></header>
+    <article class="preview-card studio-preview-card">
+    <div class="chart-toolbar"><span class="studio-chart-label">${icon(state.type)}${typeNames[state.type]}</span><div class="actions">
+    ${button('样式','style',{style:'ghost'})}${button('导出','export',{style:'ghost',glyph:'export'})}</div></div>
+    ${studioFigure(source)}
+    <div class="saved-views"><span class="small">备选视图</span>${views || '<span class="muted small">暂无</span>'}
+    ${button('保存当前视图','save-view',{style:'ghost',glyph:'plus'})}</div>
+    <div class="chart-meta"><span>${source.name} · 合成样例</span>
+    <div class="actions">${button(state.details ? '收起数据依据' : '查看数据依据','details',{style:'ghost', pressed:state.details})}</div></div>
+    ${state.details ? `<section aria-label="数据依据">${state.detailLabel ? `<p class="small muted" style="padding:0 18px 6px">${escape(state.detailLabel)}的参与记录</p>` : ''}${dataTable(source,true,state.detailLabel)}</section>` : ''}
+  </article></main></div>`
+}
+
+function assetTile(asset, owner = '') {
+  if (asset.kind === 'board') return `<article class="tile"><header class="tile-head"><div><h2>${escape(asset.title)}</h2>
+    <small>${asset.items.length} 个内容块</small></div>${icon('board')}</header>
+    <div class="table-wrap"><table class="summary-table"><tbody>${asset.items.map(item => `<tr><td>${escape(item.title)}</td><td>${assetKinds[item.kind]}</td></tr>`).join('')}</tbody></table></div>
+    <footer class="tile-foot">${button('打开看板','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
+  if (asset.kind === 'group') {
+    const content = owner === 'board'
+      ? `<div class="group-plots">${asset.items.map(item => `<section class="group-plot"><h3>${escape(item.title)}</h3>${renderChartBody(item.source,item.type,item.palette)}</section>`).join('')}</div>`
+      : `<div class="table-wrap"><table class="summary-table"><tbody>${asset.items.map(item => `<tr><td>${escape(item.title)}</td><td>${typeNames[item.type]}</td></tr>`).join('')}</tbody></table></div>`
+    return `<article class="tile ${owner==='board' ? 'board-group' : ''}"><header class="tile-head"><div><h2>${escape(asset.title)}</h2><small>${asset.items.length} 张图</small></div>${icon('group')}</header>
+      ${content}
+      <footer class="tile-foot">${owner ? button('移除','remove',{style:'ghost',value:asset.slot}) : button('打开图组','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
+  }
+  return `<article class="tile"><header class="tile-head"><div><h2>${escape(asset.title)}</h2><small>${sources[asset.source].name}${asset.views?.length ? ' · ' + asset.views.length + ' 个视图' : ''}</small></div></header>
+    ${renderChartBody(asset.source,asset.type,asset.palette)}
+    <footer class="tile-foot">${owner ? `${asset.views?.length > 1 ? button('切换视图','slot-view',{style:'ghost',value:asset.slot}) : ''}
+      ${button('移除','remove',{style:'ghost',value:asset.slot})}` : button('打开','open-chart',{style:'ghost',value:asset.id})}</footer></article>`
+}
+
+function collection() {
+  const library = state.page === 'library'
+  const group = state.page === 'group'
+  const key = group ? 'group' : 'board'
+  const entries = library ? state.assets.filter(asset => asset.kind === state.library) : state[key]
+  const kind = assetKinds[state.library]
+  const title = library ? '我的数图' : group ? '制作一组图' : '制作一个看板'
+  const subtitle = library ? '' : group ? '从已保存的图中选择需要一起看的内容。' : '把单图和图组排成一页。'
+  const start = entryActions.find(entry => entry.route === createScreen[state.library])
+  const actions = library ? button(start.title,'go',{style:'primary',glyph:'plus',value:start.route})
+    : `${group ? button('选图表组件','group-components',{style:'primary',glyph:'plus'}) : ''}
+       ${button('从我的数图添加','add',{style:group ? '' : 'primary',glyph:'plus'})}
+       ${button(group ? '保存图组' : '保存看板','save-collection',{glyph:'save'})}
+       ${group ? '' : button('打印或保存 PDF','print',{glyph:'export'})}`
+  const filters = library ? `<div class="asset-tabs" role="group" aria-label="成果类别">${Object.entries(assetKinds).map(([id,label]) =>
+    button(label,'library-kind',{pressed:state.library === id,value:id})).join('')}</div>` : ''
+  const empty = `<div class="collection-empty"><span class="large-icon">${icon(library ? 'library' : key)}</span>
+    <h2>${library ? '暂无已保存的' + kind : group ? '添加图到图组' : '添加内容到看板'}</h2>
+    ${library ? '' : '<p class="muted">可以选已保存的图，也可以先试试人力示例。</p>'}
+    ${library ? '' : button('加入人力示例','add-sample',{glyph:'plus'})}</div>`
+  return `<main class="collection" data-mode="${library ? 'library' : key}"><header class="collection-head"><div><h1>${title}</h1>${subtitle ? `<p>${subtitle}</p>` : ''}</div><div class="actions">${actions}</div></header>${filters}
+    ${entries.length ? `<div class="tile-grid">${entries.map(entry => assetTile(entry,library ? '' : key)).join('')}</div>` : empty}</main>`
+}
+
+function render() {
+  for (const chart of charts.values()) chart.dispose()
+  charts.clear()
+  document.body.dataset.theme = state.theme
+  document.body.dataset.screen = state.page
+  document.getElementById('app').innerHTML = `<div class="shell">
+    <aside class="rail" aria-label="数图导航"><div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="3" width="8" height="8" rx="2" fill="#2879ef"/><rect x="13" y="3" width="8" height="5" rx="2" fill="#00b6a5"/>
+      <rect x="13" y="10" width="8" height="11" rx="2" fill="#00c653"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#ff9d00"/>
+    </svg>数图工作台</div>
+      <nav>${navItems.map(([page,label,glyph]) => `<button type="button" class="nav ${state.page === page ? 'active' : ''}" data-act="go" data-value="${page}"
+        ${state.page === page ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</button>`).join('')}
+        <div class="rail-assets" aria-label="我的数图分类">${Object.entries(assetKinds).map(([id,label]) => `<button type="button" class="nav ${state.page === 'library' && state.library === id ? 'active' : ''}"
+          ${state.page === 'library' && state.library === id ? 'aria-current="page"' : ''} data-act="library-kind" data-value="${id}">${label}</button>`).join('')}</div></nav>
+      <div class="rail-end"><span class="rail-note">智询 · 设计预览</span></div></aside>
+    <div class="main"><header class="top"><div class="actions">${state.page === 'welcome' ? '<strong>数图工作台</strong>' : `<button class="btn icon-only ghost" type="button" aria-label="返回欢迎页" data-act="go" data-value="welcome">${icon('home')}</button><strong>${screenNames[state.page]}</strong>`}</div>
+      <div class="top-end"><button type="button" class="btn icon-only ghost mobile-only" aria-label="我的数图" data-act="go" data-value="library">${icon('library')}</button>
+        <select id="direction" aria-label="设计方案">${Object.entries(directionNames).map(([key,label]) => `<option value="${key}" ${key===direction ? 'selected' : ''}>${label}</option>`).join('')}</select>
+        <button type="button" class="btn icon-only" aria-label="切换深浅主题" data-act="theme" aria-pressed="${state.theme==='dark'}">${icon('moon')}</button>
+      </div></header>${state.page === 'welcome' ? welcome() : state.page === 'single' ? studio() : collection()}
+    </div></div>`
+  const log = document.querySelector('.studio-ai .chat-log')
+  if (log) log.scrollTop = log.scrollHeight
+  requestAnimationFrame(drawCharts)
+}
+
+function getTheme(element = document.body) {
+  const css = getComputedStyle(element)
+  const color = key => css.getPropertyValue(key).trim()
+  return { line:color('--line'), muted:color('--muted'), ink:color('--ink'), chart:color('--chart'), green:color('--green'), amber:color('--amber') }
+}
+
+function chartColors(theme, palette) {
+  const color = palette === 'green' ? theme.green : palette === 'neutral' ? '#6b7c97' : theme.chart
+  const secondary = palette === 'green' ? theme.chart : theme.green
+  return [color,secondary,theme.amber,'#879ad1','#58a6bc','#8b788e']
+}
+
+function drawCharts() {
+  for (const node of document.querySelectorAll('[data-chart]')) {
+    if (charts.has(node) || !node.clientWidth) continue
+    const source = sources[node.dataset.chart] ?? dashboardExample[node.dataset.chart]
+    const type = node.dataset.type
+    const theme = getTheme(node)
+    const colors = chartColors(theme,node.dataset.palette)
+    const color = colors[0]
+    const mini = node.dataset.hero === 'mini'
+    const trend = node.dataset.hero === 'trend'
+    const dashboard = node.dataset.hero === 'dashboard'
+    const compact = mini || dashboard || node.closest('.tile')
+    const narrow = node.clientWidth < 500
+    const base = { color:colors, animation:false,
+      textStyle:{fontFamily:'Microsoft YaHei UI, Microsoft YaHei, sans-serif',color:theme.ink},
+      tooltip:{show:!dashboard,trigger:type==='pie' ? 'item' : 'axis', confine:true} }
+    const option = type === 'pie' ? { ...base, series:[{
+      type:'pie', radius:compact ? ['37%','68%'] : ['40%','73%'], center:['50%','49%'],
+      label:{show:!compact && !node.dataset.externalLegend, formatter:narrow ? '{b}' : '{b}\n{c} 人 · {d}%',color:theme.ink,fontSize:12},
+      data:source.summary.map(([name,value])=>({name,value})),
+    }] } : { ...base,
+      grid:{left:mini ? 8 : dashboard ? 33 : compact ? 46 : 52,right:mini ? 8 : dashboard ? 10 : 24,
+        top:mini ? 7 : dashboard ? 12 : 31,bottom:mini ? 7 : dashboard ? 24 : narrow && !compact ? 51 : 35},
+      xAxis:{type:'category',data:source.summary.map(([name])=>name),
+        show:!mini,
+        axisLine:{lineStyle:{color:theme.line}},axisTick:{show:false},
+        axisLabel:{color:theme.muted,fontSize:compact ? 10 : 12,hideOverlap:true,interval:0,rotate:narrow && !compact ? 28 : 0}},
+      yAxis:{type:'value',show:!mini,minInterval:1,...(trend ? {min:35,max:50,interval:5} : {}),
+        ...(dashboard && type === 'line' ? {min:210,max:250,interval:20} : {}),
+        splitNumber:dashboard ? 2 : compact ? 3 : 5,axisLabel:{color:theme.muted,fontSize:dashboard ? 9 : 11},splitLine:{lineStyle:{color:theme.line}},
+        ...(compact ? {} : {name:source.unit,nameTextStyle:{color:theme.muted,padding:[0,22,0,0]}})},
+      series:[{type,data:source.summary.map(([,value])=>value), name:source.value,
+        ...(trend || dashboard && type === 'line' ? {areaStyle:{color,opacity:.10},lineStyle:{width:dashboard ? 2 : 3}} : {}),
+        barMaxWidth:dashboard ? 19 : compact ? 42 : 52,itemStyle:{color,borderRadius:type==='bar' ? [3,3,0,0] : 0},symbol:'circle',symbolSize:dashboard ? 4 : 7,
+        label:{show:!compact,position:'top',color:theme.ink,fontSize:12}}],
+    }
+    const chart = echarts.init(node,null,{renderer:'svg'})
+    chart.setOption(option)
+    if (node.dataset.inspect) chart.on('click', item => {
+      state.detailLabel = item.name
+      state.details = true
+      render()
+    })
+    charts.set(node,chart)
+  }
+}
+
+function notify(message) {
+  window.clearTimeout(toastTimer)
+  const toast = document.getElementById('toast')
+  toast.textContent = message
+  toastTimer = window.setTimeout(() => { toast.textContent = '' }, 3300)
+}
+
+function chooseSource(key) {
+  if (!sources[key]) return
+  if (key !== state.source) {
+    state.source = key
+    state.editId = ''
+    state.selectedView = ''
+    state.views = []
+    state.details = false
+    state.detailLabel = ''
+    state.type = sources[key].types.includes(state.type) ? state.type : sources[key].types[0]
+  }
+  state.proposal = null
+  state.messages.push({ side:'assistant',text:'已使用' + sources[key].name + '。' + sources[key].recordNote })
+  closeDialog()
+  render()
+}
+
+function saveView() {
+  const existing = state.views.find(view => view.type === state.type && view.palette === state.palette)
+  const entry = existing ?? {id:String(nextId++), type:state.type, palette:state.palette}
+  if (!existing) state.views.push(entry)
+  state.selectedView = entry.id
+  return entry
+}
+
+function saveChart() {
+  const view = saveView()
+  const id = state.editId || 'chart-' + nextId++
+  const chart = {id,kind:'chart',title:sources[state.source].title,source:state.source, type:view.type,palette:view.palette,views:copy(state.views),selected:view.id}
+  state.assets = [chart,...state.assets.filter(item => item.id !== id)]
+  state.editId = id
+  state.library = 'chart'
+  persist()
+  render()
+  notify('已保存到「我的数图」')
+}
+
+function openChart(id) {
+  const chart = state.assets.find(item => item.id === id && item.kind === 'chart')
+  if (!chart) return
+  Object.assign(state,{page:'single',editId:id,source:chart.source,type:chart.type,palette:chart.palette,views:copy(chart.views),
+    selectedView:chart.selected,details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
+  render()
+}
+
+function newScreen(page) {
+  if (page === 'single') Object.assign(state,{source:'',type:'bar',palette:'blue',selectedView:'',views:[],editId:'',details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
+  if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
+  state.page = page
+  render()
+  window.scrollTo(0,0)
+}
+
+function sourceRow(title, label, action, value, glyph = 'source') {
+  return `<button type="button" class="source-row" data-act="${action}" data-value="${escape(value)}">${icon(glyph)}<span><strong>${escape(title)}</strong><small>${escape(label)}</small></span>${icon('arrow','action-arrow')}</button>`
+}
+
+function openDialog(kind, value = '') {
+  const node = document.getElementById('dialog')
+  let title, content
+  if (kind === 'data') {
+    title = '选择数据'
+    content = Object.entries(sources).map(([key, source]) => sourceRow(source.name, source.grain + ' · 合成样例', 'source', key)).join('')
+      + button('导入表格', 'import', {style:'ghost',glyph:'plus'})
+  } else if (kind === 'import') {
+    title = '导入表格'
+    content = '<p>正式版可在这里导入自己的表格。设计预览提供可交互的人力样例。</p>' + button('试用员工名册','source',{style:'primary',value:'roster'})
+  } else if (kind === 'style') {
+    title = '选择配色'
+    content = Object.entries(themes).map(([key,label])=>sourceRow(label,key===state.palette?'正在使用':'用于当前视图','palette',key,'bar')).join('')
+  } else if (kind === 'compatibility') {
+    title = value === 'line' ? '月末趋势需要月份字段' : '选择适合占比的数据'
+    content = value === 'line'
+      ? '<p>选择「月末在职快照」，以月末人数绘制折线图。</p>' + sourceRow(sources.monthly.name,sources.monthly.grain,'source','monthly','line')
+      : '<p>可以用员工名册查看各部门在职人数占比。</p>' + sourceRow(sources.roster.name,sources.roster.grain,'source','roster','pie')
+  } else if (kind === 'add') {
+    title = '从我的数图添加'
+    const candidates = state.assets.filter(asset => asset.kind === 'chart' || state.page === 'board' && asset.kind === 'group')
+    content = candidates.map(item => sourceRow(item.title,item.kind==='group'?'图组':typeNames[item.type],'insert',item.id,item.kind==='group'?'group':item.type)).join('')
+      + (candidates.length ? '' : '<p>保存单图或图组后，会显示在这里。</p>')
+      + button('加入人力示例','add-sample',{style:'ghost',glyph:'plus'})
+  } else if (kind === 'group-components') {
+    title = '选图表组件'
+    content = [['roster','bar'],['roster','pie'],['monthly','line'],['hours','line']].map(([source,type]) =>
+      sourceRow(typeNames[type],sources[source].title,'add-component',source + '|' + type,type)).join('')
+  } else if (kind === 'slot-view') {
+    title = '选择这个位置使用的视图'
+    const item = state[state.page].find(entry => entry.slot === value)
+    content = item.views.map(view => sourceRow(typeNames[view.type],themes[view.palette],'apply-slot',value+'|'+view.id,view.type)).join('')
+  } else {
+    title = '导出当前视图'
+    content = button('打印或保存 PDF','print',{glyph:'export'})
+      + (state.type !== 'table' ? ' ' + button('下载 PNG','png',{glyph:'export'}) : '')
+  }
+  modal = kind
+  node.innerHTML = `<header class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="btn icon-only ghost" type="button" aria-label="关闭" data-act="close">${icon('close')}</button></header>
+    <div class="dialog-body">${content}</div>`
+  if (!node.open) node.showModal()
+}
+
+function closeDialog() {
+  const node = document.getElementById('dialog')
+  if (node.open) node.close()
+  modal = null
+}
+
+function addSample() {
+  const entries = state[state.page]
+  const usedSources = new Set(entries.flatMap(item => item.kind === 'group'
+    ? item.items.map(chart => chart.source) : [item.source]))
+  const keys = ['roster','monthly','hours'].filter(key => !usedSources.has(key))
+  entries.push(...keys.map(key => ({
+    kind:'chart',slot:String(nextId++),title:sources[key].title,source:key,type:key==='roster'?'bar':'line',palette:'blue',views:[],
+  })))
+  closeDialog()
+  render()
+  if (keys.length === 0) notify('已包含这三张人力示例图。')
+}
+
+function submitPrompt() {
+  const prompt = state.prompt.trim()
+  if (!prompt) return
+  state.messages.push({side:'user',text:prompt})
+  state.prompt = ''
+  const type = /饼|环|占比/u.test(prompt) ? 'pie' : /表格|明细/u.test(prompt) ? 'table' : /折线|趋势/u.test(prompt) ? 'line' : /柱状/u.test(prompt) ? 'bar' : ''
+  const key = /加班|工时/u.test(prompt) ? 'hours' : /月末|趋势/u.test(prompt) ? 'monthly' : /部门|在职|员工/u.test(prompt) ? 'roster' : state.source
+  state.proposal = null
+  if (!key || !type && !/部门|在职|员工|加班|工时|月末/u.test(prompt)) {
+    state.messages.push({side:'assistant',text:'可以试试「看各部门在职人数」「看月末在职趋势」或「改成环形图」。'})
+  } else if (type && !sources[key].types.includes(type)) {
+    state.messages.push({side:'assistant',text:`「${sources[key].name}」当前不支持${typeNames[type]}。请在「数据」中选择适合这个图型的数据。`})
+  } else {
+    state.proposal = {source:key,type:type || sources[key].types[0]}
+    state.messages.push({side:'assistant',text:sources[key].scope})
+  }
+  render()
+}
+
+async function downloadPng() {
+  const node = document.querySelector('[data-inspect]')
+  const chart = charts.get(node)
+  if (!chart) return
+  const source = state.source
+  const svg = chart.renderToSVGString()
+  const url = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml;charset=utf-8'}))
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width * 2
+    canvas.height = image.height * 2
+    const context = canvas.getContext('2d')
+    context.fillStyle = getComputedStyle(node).getPropertyValue('--surface')
+    context.fillRect(0,0,canvas.width,canvas.height)
+    context.drawImage(image,0,0,canvas.width,canvas.height)
+    const link = document.createElement('a')
+    link.download = sources[source].title + '.png'
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+    closeDialog()
+  } catch { notify('图片未生成，请重新导出。') } finally { URL.revokeObjectURL(url) }
+}
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-act]')
+  if (!target) return
+  const { act, value } = target.dataset
+  switch (act) {
+    case 'go': newScreen(value); break
+    case 'library-kind': state.library = value; newScreen('library'); break
+    case 'theme': state.theme = state.theme === 'light' ? 'dark' : 'light'; render(); break
+    case 'data': case 'style': case 'add': case 'group-components': case 'slot-view': case 'export': case 'import': openDialog(act,value); break
+    case 'close': closeDialog(); break
+    case 'source': {
+      const fromPie = modal === 'compatibility' && value === 'roster'
+      chooseSource(value)
+      if (fromPie) { state.type = 'pie'; render() }
+      break
+    }
+    case 'type': {
+      if (!state.source) { state.type = value; openDialog('data'); break }
+      if (!sources[state.source].types.includes(value)) { openDialog('compatibility',value); break }
+      state.proposal = null
+      state.type = value
+      state.selectedView = state.views.find(view => view.type === value && view.palette === state.palette)?.id ?? ''
+      render()
+      break
+    }
+    case 'palette': state.palette = value; closeDialog(); render(); break
+    case 'save-view': saveView(); render(); notify('已添加到备选视图'); break
+    case 'save-chart': saveChart(); break
+    case 'details': state.details = !state.details; state.detailLabel = ''; render(); break
+    case 'detail-group': state.details = true; state.detailLabel = value; render(); break
+    case 'view': {
+      const view = state.views.find(entry => entry.id === value)
+      if (view) { state.type = view.type; state.palette = view.palette; state.selectedView = view.id; render() }
+      break
+    }
+    case 'open-chart': openChart(value); break
+    case 'open-collection': {
+      const asset = state.assets.find(item => item.id === value && (item.kind === 'group' || item.kind === 'board'))
+      if (asset) {
+        Object.assign(state,{page:asset.kind,[asset.kind]:copy(asset.items),collectionId:asset.id})
+        render()
+      }
+      break
+    }
+    case 'example-prompt': state.prompt = value; submitPrompt(); break
+    case 'cancel-proposal': state.proposal = null; render(); break
+    case 'apply-proposal': {
+      const proposal = state.proposal
+      if (!proposal) break
+      state.type = proposal.type
+      chooseSource(proposal.source)
+      state.selectedView = state.views.find(view => view.type === proposal.type && view.palette === state.palette)?.id ?? ''
+      render()
+      break
+    }
+    case 'add-sample': addSample(); break
+    case 'add-component': {
+      const [source,type] = value.split('|')
+      state.group.push({kind:'chart',slot:String(nextId++),title:sources[source].title,source,type,palette:'blue',views:[]})
+      closeDialog()
+      render()
+      break
+    }
+    case 'insert': {
+      const asset = state.assets.find(item => item.id === value)
+      if (asset) state[state.page].push({ ...copy(asset),slot:String(nextId++) })
+      closeDialog(); render(); break
+    }
+    case 'remove': state[state.page] = state[state.page].filter(item => item.slot !== value); render(); break
+    case 'apply-slot': {
+      const [slot, id] = value.split('|')
+      const item = state[state.page].find(entry => entry.slot === slot)
+      const view = item?.views.find(entry => entry.id === id)
+      if (view) { item.type = view.type; item.palette = view.palette }
+      closeDialog(); render(); break
+    }
+    case 'save-collection': {
+      const kind = state.page
+      const items = state[kind]
+      if (items.length < (kind === 'group' ? 2 : 1)) {
+        notify(kind === 'group' ? '图组至少需要两张图。' : '先添加一张图或一个图组。')
+        break
+      }
+      const id = state.collectionId || kind + '-' + nextId++
+      state.assets = [{id,kind,title:'人力' + assetKinds[kind],items:copy(items)},...state.assets.filter(item => item.id !== id)]
+      state.library = kind
+      state.collectionId = id
+      persist()
+      render()
+      notify('已保存到「我的数图」')
+      break
+    }
+    case 'print': closeDialog(); window.print(); break
+    case 'png': void downloadPng(); break
+  }
+})
+
+document.addEventListener('submit', event => {
+  if (event.target.id === 'composer') { event.preventDefault(); submitPrompt() }
+})
+document.addEventListener('input', event => {
+  if (event.target.id === 'prompt') state.prompt = event.target.value
+})
+document.addEventListener('change', event => {
+  if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
+})
+document.getElementById('dialog').addEventListener('close', () => { modal = null })
+window.addEventListener('resize', () => {
+  for (const chart of charts.values()) chart.resize()
+  drawCharts()
+})
+if ((query.get('screen') ?? document.body.dataset.entry) === 'single') {
+  const sample = query.get('sample') ?? document.body.dataset.sample
+  newScreen('single')
+  if (Object.hasOwn(sources,sample)) chooseSource(sample)
+} else render()
