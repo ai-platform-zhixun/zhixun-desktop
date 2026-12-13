@@ -1,0 +1,469 @@
+diff --git a/plugin-project/zx-visual-workbench/src/client/registry/toolkit.ts b/plugin-project/zx-visual-workbench/src/client/registry/toolkit.ts
+index 4b3ee4329918d599295747e4ac831101090823cf..20397123b238baf69ab99f6c7dbb6fc03b56ccb9 100644
+--- a/plugin-project/zx-visual-workbench/src/client/registry/toolkit.ts
++++ b/plugin-project/zx-visual-workbench/src/client/registry/toolkit.ts
+@@ -216,4 +216,6 @@ export function seededRandom(seed: number): () => number {
+   }
+ }
+ 
+-export const FONT_STACK = "'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
++export const DEFAULT_FONT_STACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif"
++export const FONT_STACK = `var(--dsw-font-family, ${DEFAULT_FONT_STACK})`
++export const CODE_FONT_STACK = "var(--ds-font-family-code, 'SF Mono', Consolas, Menlo, Courier, 'PingFang SC', 'Microsoft YaHei')"
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts b/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
+index d6a343bcf4ef28fa53da5a903a0a54ea82a1a8ae..54701d40c8e014cf9566bac8e3dccb15c97ac74e 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/workbenchGallery.css.ts
+@@ -1,3 +1,4 @@
++import { FONT_STACK } from '../registry/toolkit'
+ import { DRAFT_DESIGN_CSS } from './draftDesign.css'
+ export const GALLERY_CSS = `
+ .vw-gallery-shell {
+@@ -11,8 +12,9 @@ export const GALLERY_CSS = `
+   --wg-accent: var(--dsw-alias-state-accent-primary, #4979db);
+   box-sizing: border-box; display: grid; grid-template-columns: clamp(132px, 23%, 220px) minmax(0, 1fr);
+   width: 100%; height: 100%; min-width: 0; overflow: hidden; container-type: inline-size;
+-  background: var(--wg-base); color: var(--wg-ink); font: 13px/1.45 "Segoe UI", "Microsoft YaHei", sans-serif;
++  background: var(--wg-base); color: var(--wg-ink); font: 13px/1.45 ${FONT_STACK};
+ }
++.vw-gallery-shell :is(button,input,select,textarea) { font-family:inherit; }
+ .vw-gallery-shell[data-sidebar-open=false] { grid-template-columns: minmax(0, 1fr); }
+ .vw-gallery-sidebar[hidden] { display: none; }
+ .vw-gallery-shell *, .vw-gallery-shell *::before, .vw-gallery-shell *::after { box-sizing: border-box; }
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/galleryWelcome.css.ts b/plugin-project/zx-visual-workbench/src/client/app/galleryWelcome.css.ts
+index 4eedba2fcba00dad2dde5099cff4e0ce90ff929a..7bded242b4d91071aba7a61ad92e3966eaa2ba23 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/galleryWelcome.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/galleryWelcome.css.ts
+@@ -32,8 +32,8 @@ export const GALLERY_WELCOME_CSS = `
+ .vw-welcome-intro,.vw-welcome-dashboard { min-width: 0; }
+ .vw-welcome-intro { align-self: center; padding-block: clamp(10px,1.4cqw,20px); }
+ .vw-welcome-intro h1 {
+-  color: var(--wg-ink); font: 650 clamp(37px,6.6cqw,81px)/1.14 "Noto Serif SC", "Songti SC", SimSun, serif;
+-  letter-spacing: -.035em; text-wrap: balance; margin: 0;
++  color: var(--wg-ink); font-size: clamp(37px,6.6cqw,81px); line-height:1.14; font-weight:500;
++  text-wrap: balance; margin: 0;
+ }
+ .vw-welcome-intro > p { color: var(--welcome-muted); margin: 12px 0 26px; font-size: 14px; line-height: 1.6; }
+ .vw-welcome-actions { display: grid; gap: 10px; }
+@@ -74,7 +74,7 @@ export const GALLERY_WELCOME_CSS = `
+ .vw-welcome-metrics > div { display: flex; flex-direction: column; }
+ .vw-welcome-metrics > div > span { color: var(--welcome-preview-muted); font-size: 11px; }
+ .vw-welcome-metrics p { display: flex; align-items: baseline; gap: 3px; color: inherit; margin: auto 0 0; padding-top: 3px; }
+-.vw-welcome-metrics strong { font: 650 clamp(22px,3.45cqw,39px)/1.05 "Segoe UI", sans-serif; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
++.vw-welcome-metrics strong { font-size: clamp(22px,3.45cqw,39px); line-height:1.05; font-weight:500; font-variant-numeric: tabular-nums; }
+ .vw-welcome-metrics small { color: var(--welcome-preview-muted); font-size: 11px; }
+ .vw-welcome-panels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .vw-welcome-panels > section { display: grid; grid-template-rows: auto 1fr; }
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/studio.css.ts b/plugin-project/zx-visual-workbench/src/client/app/studio.css.ts
+index 9dc5c6f652b6ce39f5faa2f7757a9f2107f855cd..62ab9b1cb7e88975335bd05cae93aef3da9bf6fd 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/studio.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/studio.css.ts
+@@ -6,12 +6,11 @@ export const STUDIO_CSS = `
+   --studio-tint: color-mix(in srgb,var(--studio-accent) 9%,var(--wg-panel));
+   max-width: 1440px; margin-inline: auto; color:var(--wg-ink); min-width:0;
+   padding: clamp(12px,2vw,28px);
+-  font-family:var(--ds-font-family-sans, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif);
+   line-height:1.55;
+ }
+ [data-preview-theme=dark] .zx-studio { --studio-accent:var(--dsw-alias-state-accent-primary,#94b8ff); }
+ .zx-studio-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--wg-border); }
+-.zx-studio-heading h1 { margin:0; font-family:inherit; font-size:28px; line-height:36px; font-weight:650; }
++.zx-studio-heading h1 { margin:0; font-size:28px; line-height:36px; font-weight:500; }
+ .zx-studio-heading p,.zx-studio-assistant p,.zx-studio-data-source,.zx-studio-chart-caption p { color:var(--wg-muted); margin:4px 0 0; }
+ .zx-studio-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+ .zx-studio-actions [role=group] { display:inline-flex; gap:4px; }
+@@ -53,7 +52,7 @@ export const STUDIO_CSS = `
+   color:var(--wg-ink); background:var(--wg-panel); border:1px solid var(--wg-border); border-radius:8px; }
+ .zx-studio-component-card:hover,.zx-studio-component-card:focus-within,.zx-studio-component-card[data-selected=true] {
+   border-color:var(--studio-accent,#315fb1); background:var(--studio-tint,var(--wg-fill)); }
+-.zx-studio-component-card strong { font-size:12px; font-weight:600; }
++.zx-studio-component-card strong { font-size:12px; font-weight:500; }
+ .zx-studio-component-card small { color:var(--wg-muted); font-size:11px; }
+ .zx-studio-component-art { display:grid; place-items:center; height:52px; overflow:hidden; pointer-events:none;
+   --zx-surface:transparent; --zx-canvas:transparent; --zx-tile:var(--wg-fill); --zx-ink:var(--wg-ink);
+@@ -63,7 +62,7 @@ export const STUDIO_CSS = `
+ .zx-studio-card-choice { position:absolute; inset:0; border:0; border-radius:inherit; padding:0; background:transparent!important; cursor:pointer; }
+ .zx-studio-card-choice:focus-visible { outline:2px solid var(--studio-accent,#315fb1); outline-offset:2px; }
+ .zx-studio-chart-caption { display:flex; align-items:flex-end; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+-.zx-studio-chart-caption h2 { font-size:21px; line-height:28px; font-weight:600; }
++.zx-studio-chart-caption h2 { font-size:20px; line-height:28px; font-weight:500; }
+ .zx-studio-view-actions { align-items:center; border-top:1px solid var(--wg-border); padding-top:8px; }
+ .zx-studio-data-origin { margin-inline-start:auto; color:var(--wg-muted); }
+ .zx-studio-template {
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts b/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
+index 08ddbb1f3d067d92a789c7cdd98ff90465967e90..dce25d40fe5231802b4ea43820d1cfe65f3db292 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
++++ b/plugin-project/zx-visual-workbench/src/client/app/vw.css.ts
+@@ -5,6 +5,8 @@
+  * component library rendered beside them.
+  */
+ 
++import { CODE_FONT_STACK, FONT_STACK } from '../registry/toolkit'
++
+ /** CSS text injected once by the client entry; every class name is `vw-` prefixed. */
+ export const VW_CSS = `
+ .vw-root {
+@@ -30,7 +32,7 @@ export const VW_CSS = `
+   --vw-tone: var(--vw-slate);
+   --vw-tone-ink: var(--vw-muted);
+   color: var(--vw-ink);
+-  font: 13px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
++  font: 13px/1.4 ${FONT_STACK};
+   font-variant-numeric: tabular-nums;
+ }
+ .vw-shell, .vw-nav, .vw-nav-title, .vw-nav-item, .vw-main, .vw-col, .vw-row,
+@@ -370,7 +372,7 @@ export const VW_CSS = `
+ .vw-lede { color: var(--vw-muted); font-size: 12px; line-height: 1.6; }
+ .vw-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+ .vw-meta { display: flex; align-items: baseline; gap: 8px; font-size: 11px; color: var(--vw-slate); min-width: 0; }
+-.vw-mono { font-family: Consolas, "Courier New", monospace; overflow-wrap: anywhere; }
++.vw-mono { font-family: ${CODE_FONT_STACK}; overflow-wrap: anywhere; }
+ .vw-faint { color: var(--vw-slate); font-size: 11px; }
+ .vw-dim { color: var(--vw-muted); }
+ .vw-empty {
+@@ -573,14 +575,14 @@ export const VW_CSS = `
+   flex: 1; min-width: 0; padding: 3px 8px;
+   border: 1px solid var(--vw-border); border-radius: 6px;
+   background: var(--vw-canvas); color: var(--vw-slate);
+-  font-family: Consolas, "Courier New", monospace; font-size: 10.5px;
++  font-family: ${CODE_FONT_STACK}; font-size: 10.5px;
+   overflow-wrap: anywhere;
+ }
+ .vw-code {
+   display: block; max-height: 180px; overflow: auto; padding: 8px 10px;
+   border: 1px solid var(--vw-border); border-radius: 8px;
+   background: var(--vw-canvas); color: var(--vw-slate);
+-  font-family: Consolas, "Courier New", monospace; font-size: 11px;
++  font-family: ${CODE_FONT_STACK}; font-size: 11px;
+   white-space: pre-wrap; overflow-wrap: anywhere;
+ }
+ .vw-events { display: grid; gap: 7px; }
+diff --git a/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/EChartsFrame.tsx b/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/EChartsFrame.tsx
+index 5c599ec370e55be4ff9e4d0b42d68a50b5f9b92f..82837f1ded6f1c5e447162a13c52c2ef039165dc 100644
+--- a/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/EChartsFrame.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/EChartsFrame.tsx
+@@ -15,6 +15,7 @@ import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
+ import { isRecord } from '../../../../shared/schema'
+ import type { ComponentRenderProps } from '../../../registry/types'
+ import { FONT_STACK, THEME } from '../../../registry/toolkit'
++import { useHostFontFamily } from '../../../runtime/useHostFontFamily'
+ import { chartTheme, measureText, type ChartOptions } from './optionTypes'
+ 
+ use([
+@@ -65,6 +66,7 @@ export function EChartsFrame<D>({ props, label, options, webgl = false }: {
+   const { width, height, emit, clearFilter, filter, thumbnail } = props
+   const holder = useRef<HTMLDivElement>(null)
+   const chart = useRef<EChartsType>()
++  const hostFont = useHostFontFamily()
+   const [empty, setEmpty] = useState(false)
+   const [ready, setReady] = useState(!webgl)
+   const [unavailable, setUnavailable] = useState(false)
+@@ -143,18 +145,18 @@ export function EChartsFrame<D>({ props, label, options, webgl = false }: {
+     const node = holder.current
+     const instance = chart.current
+     if (!node || !instance) return
+-    const theme = chartTheme(getComputedStyle(node), props.style)
++    const theme = chartTheme(getComputedStyle(node), props.style, hostFont)
+     const option = options(props, theme)
+     setEmpty(option === undefined)
+     if (!option) { instance.clear(); return }
+     const common = {
+       animation: false,
+       color: Array.from({ length: 10 }, (_, index) => theme.color(index)),
+-      textStyle: { color: theme.ink, fontFamily: FONT_STACK, fontSize: 11 },
++      textStyle: { color: theme.ink, fontFamily: theme.fontFamily, fontSize: 11 },
+       backgroundColor: 'transparent',
+       tooltip: {
+         show: !thumbnail, confine: true, renderMode: 'richText' as const,
+-        backgroundColor: theme.tip, borderColor: theme.grid, textStyle: { color: theme.ink },
++        backgroundColor: theme.tip, borderColor: theme.grid, textStyle: { color: theme.ink, fontFamily: theme.fontFamily },
+         valueFormatter: (value: unknown) => Array.isArray(value) ? value.map(measureText).join(' · ') : measureText(value),
+       },
+     }
+@@ -164,7 +166,7 @@ export function EChartsFrame<D>({ props, label, options, webgl = false }: {
+     if (brushEnabled) instance.dispatchAction({
+       type: 'takeGlobalCursor', key: 'brush', brushOption: { brushType: 'rect', brushMode: 'single' },
+     })
+-  }, [brushEnabled, props, options, ready, themeRevision, thumbnail])
++  }, [brushEnabled, hostFont, props, options, ready, themeRevision, thumbnail])
+ 
+   const clearBrush = () => {
+     chart.current?.dispatchAction({ type: 'brush', areas: [] })
+@@ -173,7 +175,7 @@ export function EChartsFrame<D>({ props, label, options, webgl = false }: {
+   }
+ 
+   return <div style={{ position: 'relative', width, height }}>
+-    <div ref={holder} role="img" aria-label={label} data-chart-engine="echarts" data-chart-renderer={webgl ? 'webgl' : 'svg'} style={{ width, height }} />
++    <div ref={holder} role="img" aria-label={label} data-chart-engine="echarts" data-chart-renderer={webgl ? 'webgl' : 'svg'} style={{ width, height, fontFamily: FONT_STACK }} />
+     {unavailable && <span role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: THEME.textDim }}>WebGL 图表加载失败</span>}
+     {empty && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: THEME.textDim }}>暂无数据</span>}
+     {brushEnabled && !empty && <button type="button" className="zx-compact-control" data-chart-brush-clear=""
+diff --git a/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/optionTypes.ts b/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/optionTypes.ts
+index 28e4f335517c5b380f67980b2120a145a0de46f7..96b68567f237edf0e3674208f15f508368d05ec5 100644
+--- a/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/optionTypes.ts
++++ b/plugin-project/zx-visual-workbench/src/client/components/charts/echarts/optionTypes.ts
+@@ -1,12 +1,12 @@
+ import type { EChartsOption } from 'echarts'
+ import type { ComponentRenderProps } from '../../../registry/types'
+-import { FONT_STACK, THEME, colorAt, formatNumber, resolveCanvasColor, truncateToWidth } from '../../../registry/toolkit'
++import { DEFAULT_FONT_STACK, THEME, colorAt, formatNumber, resolveCanvasColor, truncateToWidth } from '../../../registry/toolkit'
+ import { SERIES_LEGEND_FONT_SIZE, SERIES_LEGEND_PLOT_TOP } from '../legendStyle'
+ 
+-export function chartTheme(css: CSSStyleDeclaration, style: Record<string, unknown>) {
++export function chartTheme(css: CSSStyleDeclaration, style: Record<string, unknown>, fontFamily = css.fontFamily || DEFAULT_FONT_STACK) {
+   const resolve = (color: string) => resolveCanvasColor(color, css)
+   return {
+-    resolve,
++    resolve, fontFamily,
+     color: (index: number) => resolve(colorAt(index, style)),
+     accent: resolve(typeof style['accent'] === 'string' ? style['accent'] : THEME.focus),
+     ink: resolve(THEME.title), muted: resolve(THEME.textDim), grid: resolve(THEME.grid),
+@@ -49,14 +49,14 @@ export function plotGrid(showLegend: boolean, horizontal = false) {
+   return { top: showLegend ? SERIES_LEGEND_PLOT_TOP : 12, bottom: 26, left: horizontal ? 84 : 49, right: 20 }
+ }
+ 
+-export function chartLegend(show: boolean, theme: Pick<ChartTheme, 'ink' | 'muted'>, width: number) {
++export function chartLegend(show: boolean, theme: Pick<ChartTheme, 'ink' | 'muted' | 'fontFamily'>, width: number) {
+   const labelWidth = Math.min(260, Math.max(18, width - 112))
+   return {
+     show, type: 'scroll' as const, top: 4, left: 'center' as const, width: Math.max(1, width - 24), padding: [4, 0],
+     itemGap: 17, itemWidth: 18, itemHeight: 11,
+-    textStyle: { color: theme.ink, fontFamily: FONT_STACK, fontSize: SERIES_LEGEND_FONT_SIZE, fontWeight: 500 },
++    textStyle: { color: theme.ink, fontFamily: theme.fontFamily, fontSize: SERIES_LEGEND_FONT_SIZE, fontWeight: 500 },
+     formatter: (name: string) => truncateToWidth(name, labelWidth, SERIES_LEGEND_FONT_SIZE),
+-    pageTextStyle: { color: theme.ink, fontFamily: FONT_STACK, fontSize: 13 },
++    pageTextStyle: { color: theme.ink, fontFamily: theme.fontFamily, fontSize: 13 },
+     pageIconSize: 12, pageIconColor: theme.ink, pageIconInactiveColor: theme.muted,
+     tooltip: { show: true, confine: true },
+   }
+diff --git a/plugin-project/zx-visual-workbench/src/client/officialExamples/sandbox.ts b/plugin-project/zx-visual-workbench/src/client/officialExamples/sandbox.ts
+index 51b1c5726900814d18dec6c861019d09f325b160..a1b25f4fc6051a6e658bfc24bee1252134c44ec8 100644
+--- a/plugin-project/zx-visual-workbench/src/client/officialExamples/sandbox.ts
++++ b/plugin-project/zx-visual-workbench/src/client/officialExamples/sandbox.ts
+@@ -1,7 +1,7 @@
+ import { isOfficialExampleFile, officialExampleFilePath, type OfficialExample } from '../../shared/officialExamples'
+ import type { Lang } from '../i18n'
+ import { COMPACT_CSS, compactClass } from '../runtime/compactStyle'
+-import { FONT_STACK, THEME } from '../registry/toolkit'
++import { DEFAULT_FONT_STACK, FONT_STACK, THEME } from '../registry/toolkit'
+ 
+ /** This function runs inside the opaque iframe and has no references to the parent bundle. */
+ function bootstrapSandbox() {
+@@ -38,6 +38,7 @@ function bootstrapSandbox() {
+       }
+     }
+     const page = document.documentElement
++    page.style.setProperty('--dsw-font-family', page.dataset.fontFamily ?? '')
+     Object.assign(window, { zxExampleAsset: fetchAsset, zxExampleScript: load })
+     window.addEventListener('pagehide', () => port.close(), { once: true })
+     void (async () => {
+@@ -54,17 +55,20 @@ function bootstrapSandbox() {
+   })
+ }
+ 
+-export function officialExampleDocument(example: OfficialExample, theme: 'light' | 'dark', lang: Lang, thumbnail = false): string {
++export function officialExampleDocument(example: OfficialExample, theme: 'light' | 'dark', lang: Lang, thumbnail = false,
++  fontFamily = DEFAULT_FONT_STACK): string {
+   const csp = `default-src 'none'; script-src 'unsafe-inline' blob:${example.webgl ? " 'unsafe-eval'" : ''}; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'`
+   const frameTheme = example.dark ? 'dark' : theme
++  const encodedFont = fontFamily.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+   return `<!doctype html><html lang="${lang}" class="${compactClass(frameTheme)}" data-theme="${frameTheme}"
+-    data-webgl="${example.webgl}" data-example="${example.id}" data-state="loading" data-thumbnail="${thumbnail}">
++    data-webgl="${example.webgl}" data-example="${example.id}" data-state="loading" data-thumbnail="${thumbnail}" data-font-family="${encodedFont}">
+     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+     <meta http-equiv="Content-Security-Policy" content="${csp}">
+     <style>
+       ${COMPACT_CSS}
+       html,body,#chart{margin:0;width:100%;height:100%;overflow:hidden}
+       body{font:13px/1.4 ${FONT_STACK};color:${THEME.title};background:${THEME.card}}
++      button,input,select,textarea{font-family:inherit}
+       #state{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+       [data-state=ready] #state{display:none}#controls{position:absolute;top:8px;right:8px;max-width:45%;z-index:3}
+       [data-thumbnail=true] #controls{display:none}
+diff --git a/plugin-project/zx-visual-workbench/src/client/officialExamples/runner.ts b/plugin-project/zx-visual-workbench/src/client/officialExamples/runner.ts
+index 20edd765840516976e1a68cd3c58df37a9c77eba..ff80c64ec9c0288732949ccc47fd36b1c6229152 100644
+--- a/plugin-project/zx-visual-workbench/src/client/officialExamples/runner.ts
++++ b/plugin-project/zx-visual-workbench/src/client/officialExamples/runner.ts
+@@ -1,7 +1,7 @@
+ import type { EChartsType, EChartsOption } from 'echarts'
+ import { chartTheme } from '../components/charts/echarts/optionTypes'
+ import { LEGEND_FONT_SIZE } from '../components/charts/legendStyle'
+-import { FONT_STACK, THEME } from '../registry/toolkit'
++import { THEME } from '../registry/toolkit'
+ 
+ type ControlValue = string | number | boolean
+ interface ControlOptions {
+@@ -59,7 +59,7 @@ function registerSampleTheme(echarts: typeof import('echarts')) {
+   echarts.registerTheme('zx-chart-sample', {
+     darkMode: page.dataset.theme === 'dark',
+     color: Array.from({ length: 10 }, (_, index) => theme.color(index)),
+-    textStyle: { fontFamily: FONT_STACK, fontSize: 12, ...ink },
++    textStyle: { fontFamily: theme.fontFamily, fontSize: 12, ...ink },
+     title: { textStyle: { ...ink, fontSize: 15 }, subtextStyle: muted },
+     legend: { textStyle: { ...ink, fontSize: thumbnail ? 12 : LEGEND_FONT_SIZE }, inactiveColor: theme.muted },
+     categoryAxis: axes, valueAxis: axes, logAxis: axes, timeAxis: axes,
+diff --git a/plugin-project/zx-visual-workbench/src/client/officialExamples/OfficialExampleFrame.tsx b/plugin-project/zx-visual-workbench/src/client/officialExamples/OfficialExampleFrame.tsx
+index 3c83f1f2479cd4032a7c1d538aba4371472fddec..94568595dabe330a12a53dc1c76be111661839cb 100644
+--- a/plugin-project/zx-visual-workbench/src/client/officialExamples/OfficialExampleFrame.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/officialExamples/OfficialExampleFrame.tsx
+@@ -1,6 +1,7 @@
+ import { useEffect, useRef, useState } from 'react'
+ import type { OfficialExample } from '../../shared/officialExamples'
+ import type { Lang } from '../i18n'
++import { useHostFontFamily } from '../runtime/useHostFontFamily'
+ import { connectOfficialExample, officialExampleDocument } from './sandbox'
+ 
+ const themeAttribute = 'data-ds-dark-theme'
+@@ -12,6 +13,7 @@ export function OfficialExampleFrame({ example, lang, theme, thumbnail }: {
+   thumbnail?: boolean
+ }) {
+   const frame = useRef<HTMLIFrameElement>(null)
++  const fontFamily = useHostFontFamily()
+   const disconnect = useRef<() => void>()
+   const [canvasTheme, setCanvasTheme] = useState<'dark' | 'light'>('light')
+   useEffect(() => {
+@@ -28,7 +30,7 @@ export function OfficialExampleFrame({ example, lang, theme, thumbnail }: {
+   useEffect(() => () => disconnect.current?.(), [])
+   const language = lang ?? (typeof document !== 'undefined' && document.documentElement.lang.startsWith('en') ? 'en' : 'zh')
+   return <iframe ref={frame} sandbox="allow-scripts" referrerPolicy="no-referrer"
+-    title={example.name[language]} srcDoc={officialExampleDocument(example, theme ?? canvasTheme, language, thumbnail)}
++    title={example.name[language]} srcDoc={officialExampleDocument(example, theme ?? canvasTheme, language, thumbnail, fontFamily)}
+     tabIndex={thumbnail ? -1 : undefined}
+     onLoad={event => {
+       disconnect.current?.()
+diff --git a/plugin-project/zx-visual-workbench/src/client/components/process/timeline.tsx b/plugin-project/zx-visual-workbench/src/client/components/process/timeline.tsx
+index 673fcf2a390430d42f589a62ca819a7a15c163ad..2642d01b08a6d48004e1f9275d7362d3e3febd89 100644
+--- a/plugin-project/zx-visual-workbench/src/client/components/process/timeline.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/components/process/timeline.tsx
+@@ -1,6 +1,6 @@
+ import { defineComponent } from '../../registry/types'
+ import type { BoundData } from '../../../shared/transforms'
+-import { THEME, colorAt } from '../../registry/toolkit'
++import { CODE_FONT_STACK, THEME, colorAt } from '../../registry/toolkit'
+ 
+ interface TimelineEntry {
+   time: string
+@@ -134,7 +134,7 @@ export const timelineChart = defineComponent<TimelineData>({
+               </div>
+               <div style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
+                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+-                  <span style={{ color: THEME.textDim, fontSize: 11, fontFamily: 'monospace' }}>{entry.time}</span>
++                  <span style={{ color: THEME.textDim, fontSize: 11, fontFamily: CODE_FONT_STACK }}>{entry.time}</span>
+                   <span style={{ color: THEME.title, fontSize: 13, fontWeight: 600 }}>{entry.title}</span>
+                 </div>
+                 {showDetail && entry.detail !== '' && (
+diff --git a/plugin-project/zx-visual-workbench/tests/studio-acceptance.mjs b/plugin-project/zx-visual-workbench/tests/studio-acceptance.mjs
+index 170a1abcc8c34afd86721b73ad7553f84d338a31..ed05e7bd6580135ac20502975421656a5a77394a 100644
+--- a/plugin-project/zx-visual-workbench/tests/studio-acceptance.mjs
++++ b/plugin-project/zx-visual-workbench/tests/studio-acceptance.mjs
+@@ -1,6 +1,38 @@
+ import assert from 'node:assert/strict'
+ import { join } from 'node:path'
+ 
++async function verifyHostTypography(page) {
++  const selectors = ['.zx-studio-heading h1', '.zx-studio-library select', '.zx-studio-stage [data-chart-engine="echarts"] svg text']
++  const token = '--dsh-font-family-text'
++  const original = await page.evaluate(token => ({
++    value: document.body.style.getPropertyValue(token),
++    priority: document.body.style.getPropertyPriority(token),
++  }), token)
++  const expectHostFont = () => page.waitForFunction(selectors => {
++    const probe = document.createElement('span')
++    probe.style.fontFamily = 'var(--dsw-font-family)'
++    document.body.append(probe)
++    const [hostFamily] = getComputedStyle(probe).fontFamily.split(',')
++    probe.remove()
++    const normalize = value => value.trim().replaceAll('"', '').replaceAll("'", '')
++    return selectors.every(selector => {
++      const element = document.querySelector(selector)
++      return element && normalize(getComputedStyle(element).fontFamily.split(',')[0]) === normalize(hostFamily)
++    })
++  }, selectors)
++  await expectHostFont()
++  try {
++    await page.evaluate(token => document.body.style.setProperty(token, 'Georgia'), token)
++    await expectHostFont()
++    assert.match(await page.locator(selectors[0]).evaluate(element => getComputedStyle(element).fontFamily), /^Georgia/)
++  } finally {
++    await page.evaluate(({token,original}) => {
++      document.body.style.setProperty(token,original.value,original.priority)
++    }, {token,original})
++  }
++  await expectHostFont()
++}
++
+ export async function verifyStudioFlow(page, {readWork,capture}) {
+   const action = (name,scope=page)=>scope.getByRole('button',{name,exact:true})
+   const choice = page.getByRole('dialog')
+@@ -14,6 +46,7 @@ export async function verifyStudioFlow(page, {readWork,capture}) {
+   const stage = page.locator('.zx-studio-stage')
+   await stage.getByRole('region',{name:'柱状图',exact:true}).waitFor()
+   await stage.locator('.zx-panel-body svg').first().waitFor()
++  await verifyHostTypography(page)
+   const componentLibrary = page.locator('.zx-studio-library')
+   const rail = componentLibrary.getByRole('region',{name:'组件预览工具条'})
+   await rail.locator('[data-preview-source="data"] svg').first().waitFor()
+diff --git a/plugin-project/zx-visual-workbench/tests/studio-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/studio-browser.test.mjs
+index 3465c3f92c4f89ad4adeed4694fa1f449d38c56c..d2e4ee16e17a3bcda21648808e6b0869f403c455 100644
+--- a/plugin-project/zx-visual-workbench/tests/studio-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/studio-browser.test.mjs
+@@ -37,7 +37,9 @@ test('studio imports a chart, reuses it in a linked group, and saves the board l
+     await page.route('**/*',async route=>{
+       const url = new URL(route.request().url())
+       if (url.pathname === '/studio') return route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh"><meta charset="utf-8">
+-        <style>body{margin:0;color-scheme:light}body[data-ds-dark-theme]{color-scheme:dark;--dsw-alias-bg-base:#14161b;
++        <style>body{margin:0;color-scheme:light;--dsh-font-family-text-default:Arial,sans-serif;
++        --dsw-font-family:var(--dsh-font-family-text,var(--dsh-font-family-text-default)),var(--dsh-font-family-text-default)}
++        body[data-ds-dark-theme]{color-scheme:dark;--dsw-alias-bg-base:#14161b;
+         --dsw-alias-bg-layer-1:#1d2026;--dsw-alias-label-primary:#f5f5f8;--dsw-alias-label-secondary:#adb5c1}</style>
+         <body><div id="root" style="height:100vh"></div></body></html>`})
+       const action = url.pathname.split('/').at(-1)
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+index 16864ddc2798d5debcef0f54225e31b0e4408c56..bec33aa6bacb6acf058fb62235f58f9c2cae6f57 100644
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.121",
++  "version": "1.8.122",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/AGENTS.md b/AGENTS.md
+index 0d0fa215fc081d3785aa47bfe99c53d87d3f4e37..62f9701619af080be122a8b684222125620a4c33 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -28,6 +28,8 @@
+ 
+ 制图、图组和看板编辑器参照洞察上下文使用宿主无衬线字体、中性表面和克制的图表配色。组件工具条沿用原组件库的可绑定组件、分类和变体，支持横向浏览。正式图表和组件缩略图均使用组件注册表的渲染器。单图确认数据后在右侧直接出图，换图沿用已有统计口径，缺少所需字段时进入字段配置。图组和看板新增区域内容先预览再确认。
+ 
++数图工作台的正文和控件继承宿主 `--dsw-font-family`，代码类内容使用 `--ds-font-family-code`。ECharts 和隔离示例使用解析后的同一字体，并跟随宿主字体偏好更新。
++
+ 数图欢迎页沿用墨绿样例。双栏时右侧示例整体约为左栏的 1.4 倍宽，两栏外框上下对齐；窄窗堆叠后左右边缘对齐。欢迎页的看板入口先进入独立制作页，在其中打开空白画布或模板库。
+ 
+ 数图画布以原生对话连续编辑同一作品为优先目标。画布所需数据统一来自已有业务数据集，当前范围不含数据库接入或物理表映射。按[画布开发计划](plugin-project/zx-visual-workbench/docs/CANVAS-PLAN.md)从草稿进入画布，连续发出局部修改、追问和纠正，核对统计口径、选区外内容与用户手动调整。
+diff --git a/plugin-project/zx-visual-workbench/src/client/components/ui/status/errorState.tsx b/plugin-project/zx-visual-workbench/src/client/components/ui/status/errorState.tsx
+index 54331f27a0ed9ba5e8bfb1e6855e2c5e91c4d643..acd9079281d4f9edb1bc69e66f7761515c0d5409 100644
+--- a/plugin-project/zx-visual-workbench/src/client/components/ui/status/errorState.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/components/ui/status/errorState.tsx
+@@ -2,9 +2,7 @@ import type { ReactElement } from 'react'
+ import { defineComponent } from '../../../registry/types'
+ import type { BoundData } from '../../../../shared/transforms'
+ import { stringify } from '../../../../shared/transforms'
+-import { THEME } from '../../../registry/toolkit'
+-
+-const MONO_STACK = 'Consolas, Menlo, Monaco, "Courier New", monospace'
++import { CODE_FONT_STACK, THEME } from '../../../registry/toolkit'
+ 
+ interface ErrorData {
+   title: string
+@@ -101,7 +99,7 @@ export const errorState = defineComponent<ErrorData>({
+             style={{
+               width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8,
+               border: `1px solid ${THEME.cardBorder}`, background: THEME.card,
+-              color: danger, fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.6,
++              color: danger, fontFamily: CODE_FONT_STACK, fontSize: 11, lineHeight: 1.6,
+               textAlign: 'left', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+               maxHeight: 120, overflow: 'auto',
+             }}
