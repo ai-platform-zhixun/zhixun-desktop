@@ -991,14 +991,19 @@ export function progressiveTextReplacement(request: string, page: Page, registry
   if (scoped && edit.target && ![original.title, original.id, scoped.title].some(name => name && draftText(name) === draftText(edit.target!))) return undefined
   const mapping = original.draftExample.mapping
   const prior = registry.find(item => item.id === original.componentId)
-  const adapted = Object.fromEntries(component.fields.flatMap(field => {
-    const sameRole = prior?.fields.find(item => item.role === field.role && mapping[item.key])
-    const value = mapping[field.key] ?? (sameRole && mapping[sameRole.key])
-    return value ? [[field.key, value]] : []
-  }))
   const usage = component.draftVariants?.find(variant => variant.id === pick.variant)?.guidance.usage ?? component.draftGuidance?.usage
-  if (component.fields.some(field => !usage?.hiddenFields?.includes(field.key) &&
-    (field.required || usage?.requiredForVariant?.includes(field.key)) && !adapted[field.key])) return undefined
+  const fields = component.fields.filter(field => !usage?.hiddenFields?.includes(field.key))
+  const adapted = Object.fromEntries(fields.filter(field => mapping[field.key]).map(field => [field.key, mapping[field.key]]))
+  const used = new Set(Object.values(adapted))
+  for (const field of fields) {
+    if (adapted[field.key] || !field.required && !usage?.requiredForVariant?.includes(field.key)) continue
+    const available = new Set(prior?.fields.filter(item => item.role === field.role && mapping[item.key] && !used.has(mapping[item.key]))
+      .map(item => mapping[item.key]))
+    if (available.size !== 1) return undefined
+    const [column] = available
+    adapted[field.key] = column!
+    used.add(column!)
+  }
   const unit = original.props.unit
   const props = typeof unit === 'string' && component.propsSchema?.type === 'object' &&
     component.propsSchema.properties.unit?.type === 'string' ? { unit } : undefined

@@ -169,6 +169,8 @@ test('region advice preflight rejects the invalid summary component and validate
   const replaced = source.prepareProgressiveDocument({ kind: 'draft', ...replacement }, { ...owner, draftRequirements: text },
     catalog, trend, trend.pages[0])
   assert.deepEqual(replaced.pages[0].blocks[0].draftExample, trend.pages[0].blocks[0].draftExample)
+  const backToLine = source.progressiveTextReplacement('把部门人数换成折线图', replaced.pages[0], catalog)
+  assert.deepEqual(backToLine.charts[0].example.mapping, { category: '月份', value: '交付量' })
   const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
   assert.equal(evidence.area.id, 'ranking')
   assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),
