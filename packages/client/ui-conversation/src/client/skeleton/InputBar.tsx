@@ -17,7 +17,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
 import clsx from 'clsx'
 import {
-  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
+  focusWithoutRing, IconDataOutlineRegular, IconDeliverDocRegular, IconEditOutlineRegular, IconPlusOutlineMedium,
+  IconSearchOutlineRegular, IconTriangleRightFillRegular, IconUsersOutlineRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 // Type-only: the `plan` projection key merge (the TodoDock posture — the
 // composer reads a host-computed value; the domain owns the key).
@@ -35,11 +36,20 @@ import {
   keepDraftFocus, revealDraftSelection,
 } from '../input/editor/view-binding.ts'
 import { resolveSubmitMode } from '../input/submission-policy.ts'
+import { OFFICE_SCENES, type OfficeScene } from '../input/office-scenes.ts'
 import { attachmentErrorText, imageSizeText } from '../image-labels.ts'
 import { isImageMediaType } from '../service.ts'
 import { ContextMeter } from './ContextMeter.tsx'
 import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
+
+const officeSceneIcons = {
+  '创作文档': IconEditOutlineRegular,
+  '研读资料': IconSearchOutlineRegular,
+  '分析数据': IconDataOutlineRegular,
+  '制作 PPT': IconDeliverDocRegular,
+  '整理会议': IconUsersOutlineRegular,
+} satisfies Record<OfficeScene, typeof IconEditOutlineRegular>
 
 export type InputBarProps = ComposerBarProps
 
@@ -54,6 +64,9 @@ export const InputBar = memo(function InputBar({
   placeholder, accessory,
 }: InputBarProps) {
   const input = useInput(s => s)
+  const showOfficeScenes = variant === 'hero' && occurrence === 'main'
+    && typeof document !== 'undefined'
+    && document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-product-local-name"]')?.content === '智询'
   const notice = useNotices(s => s)
   const busyEnter = useBusyEnter(s => s)
   const stopKeys = useStopShortcut(keys => keys)
@@ -448,6 +461,27 @@ export const InputBar = memo(function InputBar({
       {notice?.level === 'info' && (
         <div className={css.notice} role="status">
           {notice.text}
+        </div>
+      )}
+      {showOfficeScenes && (
+        <div className={css.officeScenes} role="group" aria-label="办公场景">
+          {OFFICE_SCENES.map(scene => {
+            const Icon = officeSceneIcons[scene]
+            const pressed = input?.officeScene === scene
+            return (
+              <button
+                key={scene}
+                type="button"
+                className={css.officeScene}
+                aria-pressed={pressed}
+                disabled={!editable || promptDenied}
+                onClick={() => inputActions?.selectOfficeScene?.(pressed ? undefined : scene)}
+              >
+                <Icon size={15} aria-hidden />
+                {scene}
+              </button>
+            )
+          })}
         </div>
       )}
       {/* Trigger clicks land on the card, not the editor: the toolbar row's

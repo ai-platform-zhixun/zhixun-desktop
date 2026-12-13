@@ -176,10 +176,16 @@ export const KNOWN_OFFICE_SKILL_NAMES = [
 
 export const OFFICIAL_OFFICE_SKILL_NAMES = KNOWN_OFFICE_SKILL_NAMES;
 
+// Module-relative so the same manifest is used by the plugin builder and host.
+export const OFFICE_SCENE_SKILL_NAMES: readonly string[] = JSON.parse(
+  readFileSync(new URL("./assets/office-scene-skills.json", import.meta.url), "utf8"),
+);
+
 declare const __ZHIXUN_OFFICE_BASELINE__: boolean;
 export const officeBaseline = typeof __ZHIXUN_OFFICE_BASELINE__ !== "undefined" && __ZHIXUN_OFFICE_BASELINE__;
 export function isManagedOfficeSkill(name: string): boolean {
-  return officeBaseline && (KNOWN_OFFICE_SKILL_NAMES as readonly string[]).includes(name);
+  return officeBaseline && ((KNOWN_OFFICE_SKILL_NAMES as readonly string[]).includes(name)
+    || OFFICE_SCENE_SKILL_NAMES.includes(name));
 }
 
 export function isOfficialOfficeSkillName(name: string): boolean {

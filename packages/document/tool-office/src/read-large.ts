@@ -111,6 +111,19 @@ export function registerLargeOfficeReads(ctx: Context, runtime: string, when: (c
   const reader = join(dependencies, 'office-reader')
   const pending = new WeakMap<ToolExecution, string>()
   const scopes = new WeakMap<Agent, { key: string; filters: readonly ScopeFilter[] }>()
+  const workbookUploads = new WeakSet<Agent>()
+  const pdfUploads = new WeakSet<Agent>()
+  // Claim precedes tool resolution; an uploaded document can use its reader on
+  // the first model request, before the Office skill injection enters history.
+  ctx.on('agent/inbox/claimed', ({ agent, message }) => {
+    if (message.source.kind !== 'user') return
+    for (const part of message.content) {
+      if (part.type !== 'file') continue
+      const extension = extname(part.attachment.name).toLowerCase()
+      if (extension === '.xlsx') workbookUploads.add(agent)
+      if (extension === '.pdf') pdfUploads.add(agent)
+    }
+  })
   ctx.tools.register(defineTool({
     name: 'office_workbook_query',
     description: 'Analyze every matching row of an uploaded XLSX. Query the records table with a read-only SQLite SELECT; original headers are column names, _sheet and _row give the exact source location. Omit query for file schema; supply output to deliver a new XLSX/CSV. In follow-ups use the same workbook and carry forward previous filters.',
@@ -174,7 +187,7 @@ export function registerLargeOfficeReads(ctx: Context, runtime: string, when: (c
         return { data: JSON.stringify(report) }
       })
     },
-  }), { when })
+  }), { when: context => workbookUploads.has(context.agent) || when(context) })
 
   ctx.tools.register(defineTool({
     name: 'office_pdf_read',
@@ -217,7 +230,7 @@ export function registerLargeOfficeReads(ctx: Context, runtime: string, when: (c
         return { data: JSON.stringify({ ...coverage, file: source.name, segments, omittedMatchedText: segments.some(segment => segment.truncated) }) }
       })
     },
-  }), { when })
+  }), { when: context => pdfUploads.has(context.agent) || when(context) })
 
   ctx.on('tools/result', (exec, response) => {
     const file = pending.get(exec)

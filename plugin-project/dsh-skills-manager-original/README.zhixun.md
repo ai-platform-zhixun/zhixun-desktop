@@ -8,7 +8,7 @@
 
 基础办公构建将原有 22 项按使用场景拆分。新建配置时通用库和个人库为空。Office 总入口、Word、Excel、PowerPoint 由宿主从应用包的 `@deepseek-ai/dsh-skill-office/assets` 直接加载，模型可按任务调用，员工列表、搜索与手动调用入口隐藏。早期版本的 `skills/.office-runtime-v1` 缓存及旧通用库中的同名 Office 文件留在磁盘上，不覆盖随包正文。旧版其他通用条目及个人文件不会被批量删除。
 
-会议纪要、周报与行动项、团队沟通文案、工作计划与里程碑、材料齐备检查、执行摘要与汇报、数据汇总与图表、表格清洗与合并是建议选装的 8 项。其他 10 项保留作专项候选。后台上架决定员工实际可见的选装项。
+首页输入框上方提供创作文档、研读资料、分析数据、制作 PPT 和整理会议。选中场景后，下一条消息会加载对应的随包工作流。场景复用 4 项原生 Office 技能及 12 项办公技能，员工技能库隐藏这些内置条目。后台上架决定员工实际可见的选装项。
 
 使用 Node.js 24 和 PowerShell 7，在已完成宿主依赖准备的插件目录执行以下离线检查。首次准备插件依赖可运行 `pnpm install --offline --frozen-lockfile`。
 
@@ -18,12 +18,12 @@ node --test test/office-baseline.test.mjs
 npm --offline run verify
 ```
 
-产物位于 `release/office-baseline`。技能管理器使用独立版本 v0.1.2，兼容构建保留 v0.1.0。桌面装配前在本目录设置下列变量，再执行宿主已有的 Windows 打包流程，使用独立目标目录。指定的插件归档和预装清单须来自同一次构建。
+产物位于 `release/office-baseline`。技能管理器使用独立版本 v0.1.3，兼容构建保留 v0.1.0。桌面装配前在本目录设置下列变量，再执行宿主已有的 Windows 打包流程，使用独立目标目录。指定的插件归档和预装清单须来自同一次构建。
 
 ```powershell
 $release = (Resolve-Path ./release/office-baseline).Path
 $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $release 'plugins.json'
-$env:DSH_DESKTOP_OFFICE_SKILLS_ARCHIVE = Join-Path $release 'michengai-dsh-skills-manager-0.1.2.tgz'
+$env:DSH_DESKTOP_OFFICE_SKILLS_ARCHIVE = Join-Path $release 'michengai-dsh-skills-manager-0.1.3.tgz'
 ```
 
 `approved-resources.json` 指向 `common/`，仅供隔离验收的 zhixun-test 组织使用。构建没有发布动作。正式发布前复核组织、部门与版本。`specialist/` 不在此清单内。新增或调整分类时同步更新 `scripts/build-office-baseline.mjs`，避免未分类文件进入制品。
@@ -39,7 +39,7 @@ node scripts/smoke-office-client.mjs $green $desktop $server $members $env:ZHIXU
 & "$green/resources/runtime/primary-runtime/dependencies/python/python.exe" -I -B test/office-roundtrip.py -v
 ```
 
-预期看到 4 项模型工作流、8 项可安装技能、会议纪要安装与卸载校验通过。中文样例测试用随包 Python 写入、重新打开并核对 Excel 台账、Word 周报和 PowerPoint 汇报。公式重算和 PDF 转换另由宿主 `smoke-packaged-runtime.ts` 检查。
+预期看到 4 项原生模型工作流及批量文档转换测试项安装、卸载校验通过。员工库中隐藏内置的 Word 和会议工作流。中文样例测试用随包 Python 写入、重新打开并核对 Excel 台账、Word 周报和 PowerPoint 汇报。公式重算和 PDF 转换另由宿主 `smoke-packaged-runtime.ts` 检查。
 
 ## 技能使用与兼容构建
 

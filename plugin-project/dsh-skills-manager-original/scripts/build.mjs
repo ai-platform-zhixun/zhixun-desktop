@@ -1,8 +1,8 @@
 // 从 src 生成 dist 中的运行文件，保留仍由旧桌面打包任务使用的归档。
 
-import { cp, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -44,9 +44,12 @@ try {
   });
 
   const assets = join(projectDirectory, "src", "assets");
+  const general = join(assets, "library", "general");
+  const scenePaths = new Set(JSON.parse(await readFile(join(assets, "office-scene-skills.json"), "utf8"))
+    .flatMap(name => [join(general, name), join(general, name, "SKILL.md")]));
   await cp(assets, join(stagingDirectory, "assets"), {
     recursive: true,
-    filter: source => !officeBaseline || source !== join(assets, "library", "general"),
+    filter: source => !officeBaseline || !source.startsWith(general + sep) || scenePaths.has(source),
   });
 
   if (process.env.DSH_SKILLS_MANAGER_TEST_FAIL_BEFORE_PUBLISH === "1") {

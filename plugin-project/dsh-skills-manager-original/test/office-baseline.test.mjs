@@ -6,7 +6,7 @@ import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import * as plugin from '../release/office-baseline/dist/index.js'
 
-test('the Office baseline exposes all four model workflows without manual entries or employee management controls', async t => {
+test('the Office baseline keeps bundled Office and scene workflows out of the employee library', async t => {
   const parent = await realpath(tmpdir())
   const home = await mkdtemp(join(parent, 'zhixun-office-base-'))
   const storage = join(home, 'skills')
@@ -63,6 +63,19 @@ test('the Office baseline exposes all four model workflows without manual entrie
         assert.equal((await request(path, { root: 'zhixun-general', name: entry.name })).status, 403)
       }
     }
+    const scene = providers.find(item => item.name === 'zhixun-office-scenes')
+    assert.ok(scene)
+    const sceneSkills = await scene.list({})
+    assert.equal(sceneSkills.length, 12)
+    assert.ok(sceneSkills.some(item => item.name === 'meeting-notes'))
+    for (const candidate of sceneSkills) {
+      const skill = await scene.get(candidate, {})
+      assert.equal(skill.provider, 'zhixun-office-scenes')
+      assert.deepEqual(skill.invocation, { modelInvocable: false, userInvocable: false })
+      assert.ok(skill.content.length > 100)
+    }
+    assert.equal((await request('detail', { root: 'zhixun-general', name: 'meeting-notes' })).status, 403)
+
     const prior = join(storage, 'general', 'office-docx')
     await mkdir(prior)
     const oldFile = join(prior, 'SKILL.md')

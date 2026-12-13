@@ -16,13 +16,12 @@ const manager = await readJson(join(root, 'package.json'))
 const manifest = await readJson(desktop)
 const skillPlugin = manifest.plugins.find(item => item.name === manager.name)
 assert.ok(skillPlugin && manager.version === '0.1.0' && skillPlugin.version === manager.version)
-const version = '0.1.2'
+const version = '0.1.3'
+const sceneNames = await readJson(join(root, 'src', 'assets', 'office-scene-skills.json'))
 const archive = 'michengai-dsh-skills-manager-' + version + '.tgz'
-const recommended = new Set(['meeting-notes', 'weekly-review', 'team-communication', 'work-plan-milestones',
-  'material-check', 'executive-brief', 'data-summary-charts', 'table-clean-merge'])
-const specialist = new Set(['evidence-evaluation', 'policy-process-draft', 'batch-document-conversion', 'document-delivery-check',
-  'structured-data-delivery', 'offline-html-delivery', 'data-quality-check', 'metric-delta-analysis', 'table-reconciliation', 'synthetic-test-data'])
-assert.deepEqual((await readdir(input)).sort(), [...recommended, ...specialist].sort())
+const marketFixture = 'batch-document-conversion'
+const specialist = ['structured-data-delivery', 'offline-html-delivery', 'data-quality-check', 'metric-delta-analysis', 'synthetic-test-data']
+assert.deepEqual((await readdir(input)).sort(), [...sceneNames, marketFixture, ...specialist].sort())
 execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), '--office-baseline'], { cwd: root, stdio: 'inherit', windowsHide: true })
 await save(join(directory, 'package.json'), { ...manager, version, zhixunOfficeBaseline: 1 })
 for (const file of ['LICENSE', 'cordis.patch.yml', 'README.md']) await copyFile(join(root, file), join(directory, file))
@@ -31,15 +30,17 @@ assert.ok(npmCli?.endsWith('npm-cli.js'), 'Run using npm run build:office')
 const [pack] = JSON.parse(execFileSync(process.execPath, [npmCli, 'pack', '--offline', '--ignore-scripts', '--json'],
   { cwd: directory, encoding: 'utf8', windowsHide: true }))
 assert.equal(pack.filename, archive)
-assert.ok(!pack.files.some(file => file.path.endsWith('SKILL.md')))
+const sceneFiles = sceneNames.map(name => 'dist/assets/library/general/' + name + '/SKILL.md')
+assert.deepEqual(pack.files.filter(file => file.path.endsWith('/SKILL.md')).map(file => file.path).sort(), sceneFiles.sort())
 skillPlugin.version = version
 skillPlugin.artifact = 'release/office-baseline/' + archive
 skillPlugin.artifactOverride = 'DSH_DESKTOP_OFFICE_SKILLS_ARCHIVE'
-skillPlugin.files = skillPlugin.files.filter(file => !file.startsWith('dist/assets/library/general/'))
+skillPlugin.files = [...skillPlugin.files.filter(file => !file.startsWith('dist/assets/library/general/')),
+  'dist/assets/office-scene-skills.json', ...sceneFiles]
 for (const file of skillPlugin.files) assert.ok(pack.files.some(entry => entry.path === file), file)
 await save(join(directory, 'plugins.json'), manifest)
 const resources = []
-for (const id of [...recommended, ...specialist]) {
+for (const id of [marketFixture, ...specialist]) {
   const source = join(input, id)
   assert.deepEqual(await readdir(source), ['SKILL.md'])
   const bytes = await readFile(join(source, 'SKILL.md'))
@@ -48,13 +49,13 @@ for (const id of [...recommended, ...specialist]) {
   const name = /^# (.+)$/m.exec(document)?.[1]?.trim()
   const description = /^description: (.+)$/m.exec(document)?.[1]?.trim()
   assert.ok(name && description, id)
-  const folder = recommended.has(id) ? 'common' : 'specialist'
+  const folder = id === marketFixture ? 'common' : 'specialist'
   const relative = folder + '/' + id + '/SKILL.md'
   await mkdir(join(directory, folder, id), { recursive: true })
   await writeFile(join(directory, relative), bytes)
-  if (recommended.has(id)) resources.push({ kind: 'skill', id, name, description, category: 'office', version: '0.1.0',
+  if (id === marketFixture) resources.push({ kind: 'skill', id, name, description, category: 'office', version: '0.1.0',
     visibility: { scope: 'organization' }, artifact: { file: relative, size: bytes.length, sha256: sha256(bytes) } })
 }
 await save(join(directory, 'approved-resources.json'), { schemaVersion: 1, organizationId: 'zhixun-test', resources })
 console.log(JSON.stringify({ version, archive, sha256: sha256(await readFile(join(directory, archive))),
-  recommended: resources.length, specialist: specialist.size }))
+  sceneSkills: sceneNames.length, marketFixtures: resources.length, specialist: specialist.length }))

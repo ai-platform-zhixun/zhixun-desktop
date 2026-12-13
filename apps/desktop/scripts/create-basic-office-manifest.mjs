@@ -5,11 +5,16 @@ import { fileURLToPath } from 'node:url'
 
 const pluginVersions = new Map([
   ['zhixun_sidebar', '0.1.3'],
-  ['@michengai/dsh-skills-manager', '0.1.2'],
+  ['@michengai/dsh-skills-manager', '0.1.3'],
   ['dsh-worktable', '0.1.0'],
   ['dsh-market-pro', '0.1.1'],
 ])
-const officeVersion = '0.1.9'
+const officeVersions = new Map([
+  ['office', '0.1.9'],
+  ['office-docx', '0.1.0'],
+  ['office-pptx', '0.1.0'],
+  ['office-xlsx', '0.1.0'],
+])
 const assets = fileURLToPath(new URL('../../../packages/skill/skill-office/assets/', import.meta.url))
 
 /**
@@ -31,11 +36,15 @@ export async function createBasicOfficeManifest(source, output) {
     pending.delete(plugin.name)
   }
   if (dirname(input) !== dirname(destination)) throw new Error('Write the manifest beside its input so its release paths remain valid')
-  const bytes = await readFile(join(assets, 'office', 'SKILL.md'))
-  if (!/^---\r?\nname: office\r?\n/u.test(bytes.toString('utf8'))) throw new Error('Unexpected Office Skill identity')
-  const office = { name: 'office', version: officeVersion, sha256: createHash('sha256').update(bytes).digest('hex'), content: bytes.toString('base64') }
-  await writeFile(destination, JSON.stringify({ ...manifest, edition: 'basic-office', skills: [office] }, null, 2) + '\n', { flag: 'wx' })
-  console.log('Created ' + basename(destination) + ' with four pinned plugins and one Office Skill.')
+  const skills = await Promise.all([...officeVersions].map(async ([name, version]) => {
+    const bytes = await readFile(join(assets, name, 'SKILL.md'))
+    if (/^---\r?\nname: ([a-z-]+)\r?\n/u.exec(bytes.toString('utf8'))?.[1] !== name) {
+      throw new Error('Unexpected Office Skill identity for ' + name)
+    }
+    return { name, version, sha256: createHash('sha256').update(bytes).digest('hex'), content: bytes.toString('base64') }
+  }))
+  await writeFile(destination, JSON.stringify({ ...manifest, edition: 'basic-office', skills }, null, 2) + '\n', { flag: 'wx' })
+  console.log('Created ' + basename(destination) + ' with four pinned plugins and four Office workflows.')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

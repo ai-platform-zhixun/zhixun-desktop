@@ -1,5 +1,5 @@
 import { apply as applyOffice } from "@deepseek-ai/dsh-skill-office";
-import type { SkillRegistry } from "@deepseek-ai/dsh-skill";
+import type { SkillCandidate, SkillRegistry } from "@deepseek-ai/dsh-skill";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -7,7 +7,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   GENERAL_LIBRARY, PERSONAL_LIBRARY, OFFICIAL_OFFICE_SKILL_NAMES, KEBAB_RE, officeBaseline, isManagedOfficeSkill,
-  createSkill, getProviderSkill, importSkill, libraryRoots, listProviderCandidates,
+  createSkill, getProviderSkill, importSkill, libraryRoots, listProviderCandidates, OFFICE_SCENE_SKILL_NAMES, parseSkillDoc,
   managerHomePath, readManagerState, readSkillDetail, scanEntries, setSkillEnabled, skillDetail, toKebab, userRoots,
   validateImportSourceTree,
 } from "./core.js";
@@ -17,6 +17,8 @@ import { canReadDesktopSkillPath } from "./readonly-discovery.js";
 
 const require = createRequire(import.meta.url);
 const packagedSkills = fileURLToPath(new URL("./assets/library/general/", import.meta.url));
+const managedOfficeRank = 50;
+const officeSceneProvider = "zhixun-office-scenes";
 const officeNames: ReadonlySet<string> = new Set(OFFICIAL_OFFICE_SKILL_NAMES);
 // Default SKILL.md shipped in 1.5.7+zx.11, normalized to LF for Windows.
 const retiredCreatorHash = "ce57ce90d697f2636e28cb824dfbe960c27a06c5fc0f5c640987341bc4b24dc3";
@@ -371,6 +373,30 @@ export function createDesktopLibrary(log: Log) {
     }), "skills-manager desktop library provider");
 
     const registerOffice = ctx.skills.registerProvider.bind(ctx.skills) as unknown as SkillRegistry["registerProvider"];
+    if (officeBaseline) {
+      ctx.effect(() => registerOffice(() => ({
+        name: officeSceneProvider,
+        async list({ signal }) {
+          return Promise.all(OFFICE_SCENE_SKILL_NAMES.map(async name => {
+            const path = join(packagedSkills, name, "SKILL.md");
+            const doc = parseSkillDoc(await readFile(path, { encoding: "utf8", signal }));
+            if (doc.map.name !== name || !doc.map.description || !doc.body.trim()) {
+              throw new Error(`Invalid bundled office workflow: ${name}`);
+            }
+            return {
+              name, description: doc.map.description, path,
+              source: "bundled", provider: officeSceneProvider, rank: managedOfficeRank,
+              invocation: { modelInvocable: false, userInvocable: false },
+              locator: doc.body.trim(),
+            } satisfies SkillCandidate;
+          }));
+        },
+        async get(candidate) {
+          const { rank: _rank, locator, ...summary } = candidate;
+          return typeof locator === "string" ? { ...summary, content: locator } : undefined;
+        },
+      })), "skills-manager built-in Office scenes");
+    }
     const officeContext = {
       logger: ctx.logger,
       skills: {
@@ -386,7 +412,7 @@ export function createDesktopLibrary(log: Log) {
                 const observation = "candidates" in listing ? listing : { candidates: listing, complete: true };
                 if (officeBaseline) {
                   return { ...observation, candidates: observation.candidates.map(entry => ({
-                    ...entry, invocation: { modelInvocable: true, userInvocable: false },
+                    ...entry, rank: managedOfficeRank, invocation: { modelInvocable: true, userInvocable: false },
                   })) };
                 }
                 const active = (await listProviderCandidates({ ...options, library: true })).filter(isOffice);
@@ -399,7 +425,7 @@ export function createDesktopLibrary(log: Log) {
               async get(candidate, options) {
                 await ready();
                 if (officeBaseline) {
-                  if (!isManagedOfficeSkill(candidate.name)) return undefined;
+                  if (!officeNames.has(candidate.name)) return undefined;
                   return provider.get({ ...candidate, invocation: { modelInvocable: true, userInvocable: false } }, options);
                 }
                 if (!(await listProviderCandidates({ ...options, library: true })).some(

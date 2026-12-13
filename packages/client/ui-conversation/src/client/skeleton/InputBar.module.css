@@ -39,6 +39,53 @@
   padding: 0 var(--dsh-composer-side-clearance);
 }
 
+.officeScenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width);
+  margin-bottom: 10px;
+}
+
+.officeScene {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 20px;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.officeScene:hover:enabled {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.officeScene[aria-pressed="true"] {
+  color: var(--dsw-alias-label-primary);
+  border-color: currentColor;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.officeScene:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.officeScene:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .notice {
   width: 100%;
   max-width: var(--dsh-composer-card-max-width);
