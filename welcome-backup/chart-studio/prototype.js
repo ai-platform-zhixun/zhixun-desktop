@@ -548,6 +548,7 @@ function sourceRow(title, label, action, value, glyph = 'source') {
 
 function openDialog(kind, value = '') {
   const node = document.getElementById('dialog')
+  document.getElementById('toast').textContent = ''
   let title, content
   if (kind === 'save-chart' || kind === 'save-group') {
     const group = kind === 'save-group'
@@ -749,6 +750,7 @@ document.addEventListener('click', event => {
         const source = sources[state.source]
         field.value = `此图展示「${source.title}」，数据来自${source.name}（合成样例）。统计口径为${source.scope.replaceAll(' · ','，')}。`
       }
+      field.dispatchEvent(new Event('input',{bubbles:true}))
       field.focus()
       break
     }
@@ -816,6 +818,8 @@ document.addEventListener('submit', event => {
 document.addEventListener('input', event => {
   if (event.target.id === 'prompt') state.prompt = event.target.value
   if (event.target.id === 'group-title') state.groupTitle = event.target.value
+  const error = event.target.form?.querySelector('.chart-save-error')
+  if (error) error.textContent = ''
 })
 document.addEventListener('change', event => {
   if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
