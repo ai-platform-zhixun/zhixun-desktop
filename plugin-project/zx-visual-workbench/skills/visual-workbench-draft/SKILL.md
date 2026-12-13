@@ -7,11 +7,19 @@ description: 在智询新建数图会话中根据自然语言生成可评审的�
 
 ## 默认对话与逐步设计
 
+用户明确要求直接出稿且信息足够时，一次提交 `design.action=plan`、画幅、版式、全部区域和各区组件。先看布局时只保存分区。先看画幅时保存边界。用户选了可直接复用的整页模板或只指定一张图时沿用对应入口。示意明细可以供多图复算，不必自动加明细表。
+
+同一个指标在对比、趋势和构成中分别按对应维度聚合。合计指标卡用 example.aggregate 的 method=total、value=明细列名、output=结果列名，example.mapping.value 填结果列名。不传 groupBy。不能直接取明细的第一条。涉及不同分母的率用 ratio 和 denominator 复算。单条观测用于散点时以同一批次配对。如果原始明细只有分子与分母，散点使用 example.aggregate 的 method=row-ratio、value=分子列、denominator=分母列、output=结果列，将 example.mapping.y 指向结果列，x 指向同一行的观测列。禁止把另一粒度汇总后的比例接到该点。甘特图将开始和结束日期分别作为物理列，使用 YYYY-MM-DD，映射到 time 和 detail。时间区间字符串、负责人或状态不能充当日期。
+
 先理解业务目标，再决定画幅、内容、布局、区域表达、视觉与整页检查。它们是可跳过的设计决定，禁止照着七步逐一盘问。需求完整或明确要求直接出图时沿用快速路径。用户只提供领域名称、不同目标会形成不同页面时，必须先调 ask_user_question。选项从当前业务推导，每次只问一件事，2–4 个互斥方向用单选，能并存的内容用 multi_select:true 多选。保留自填，选项无需“其他”。不要在正文模拟选项，等待答案再继续，未授权的阶段不能越过。选择了业务方向只表示明确了范围。只讨论不提交工具。相关追问优先使用原生选项。
 
-明确要求逐步、先看画幅或分区，或从模糊目标选定方向后仍有多个业务问题时，使用 visual_workbench 的 design，kind=draft，title 业务名称，purpose 记下对象、受众、目标和已选内容。先定画幅时 design.action=frame，width/height 为像素，scroll 为布尔值。内容尚不清晰时在原生弹窗提供多选。已有画幅不再重问。确定分区用 design.action=plan，areas 按阅读顺序列出全部区域。每区 id 为稳定英文标识，title 业务名称，intent 要回答的问题，suggestion 写出推荐组件及理由，columns 为 12 列内占宽，weight 为行高权重。同一行列宽和不超过 12，通栏为 12。尚未决定表达保留空 suggestion。存在必须确认的口径时设置 question 与 options 两到四项。调整布局保留原区域 ID，删除显式传 remove。只看大纲或画幅禁止提交 charts。用户只明确局部时 plan 可同时给该区 charts，各组件指定 areaId，其他区域空置。
+一句口语也足够推进。例如「做个人力看板」先确认最想判断的事情，「给管理层看」记下受众，「滚动长页」确认后立即保存画幅，「先看分区」保存无组件的大纲。依据上一轮已选项理解「这个」「两个都看」「先做左边」，无需用户复述。问题用一句话，选项写短标题和一条决定性的区别。正常讨论中不提工具名、字段或内部参数。
 
-已有设计的区域生成或重做使用 design.action=render，design.areaId 指向一个区域，charts 只列该区所需全部组件。补齐其余区域使用 design.remaining=true，每个 chart 必须提供 areaId，仅生成未完成、没有 question 且未暂缓的区域。复用 design.samples 的数据集 ID，新增示意明细才传 draftExamples。每张图都要有能复算的 example，保留已有口径和无关区域。自选组件先按问题查目录，以 ask_user_question 列合适的组件和变体。暂缓或恢复用 defer 或 resume 和 areaId。整页检查用 review。此节的分区约束优先于下文的快速出稿建议。
+使用 visual_workbench 的 design 保存设计大纲。画幅用 frame，分区用 plan。新分区选择 layoutId：概览汇报 overview、主图加侧栏 focus、并排比较加明细 comparison、纵向报告 report。areas 给稳定 ID、业务标题、要回答的问题及 role（metric、main、comparison、support、detail）。程序计算版式宽高，只有用户明确要求自定义尺寸时才传 columns 和 weight。只看分区时省略 charts 和 views。调整局部沿用原有区域 ID，删除显式传 remove。业务口径待定时，每区记录一条问题及两到四个原生选项。
+
+生成或重做一个区域用 design.action=render 及 areaId。补齐时用 remaining=true，组件逐一指向未完成、口径已明确且未暂缓的区域。优先复用已有示意数据。常见图用 views 的 dataset、category、value 和 calculation。其他图用 charts 的 example 和 mapping。组件走默认变体时省略 variant。选型使用当前区域可用尺寸，保留已画区域的内容和位置。呈现单图或组合的选项先调用 visual_workbench_advise 验证。暂缓和恢复用 defer、resume。整页检查用 review。
+
+一个区域围绕一个业务目标，图表数量由该目标决定。确实存在取舍时，为同一区域提供单图和互补组合两个方案，例如「单张排行 · 快速比部门人数」和「总量卡＋部门排行 · 同时看总盘和差距」。组合里的每张图各有作用，合计、分组或明细共用示意口径。需要先选时，把简短问题和选项写入该区的 question 和 options，其他区域可以保留推荐方案，供用户稍后批量补齐。用户选中哪个方案就只生成该区域；`design`、`charts` 和 `draftExamples` 传结构化 JSON，禁止把它们序列化为字符串。
 
 先把用户要做的业务判断逐项对应到组件。同一个排序图可以同时回答对比和最高项。用户要看地点时保留地理位置，要看名次时提供可排序的数值。只在非负部分共享同一个整体时用构成图。分母各自独立的比率用比较图。散点图按同一对象配对，`xLabel` 和 `yLabel` 标明指标与单位。区分有数量的流向、条件分支和上下级关系。
 

@@ -1,5 +1,5 @@
 import { runCanvasCommand } from '../shared/canvasOperations'
-import { areaPrompt } from '../shared/designFlow'
+import { areaPrompt, designRects } from '../shared/designFlow'
 import { DESIGN_LAYOUTS, DESIGN_LAYOUT_IDS } from '../shared/designLayouts'
 import { guidedTravel } from '../shared/draftRegions'
 import { populationChoice } from './draft-facts'
@@ -221,6 +221,7 @@ const focusedDraftInstructions = [
   '画幅用 design.action=frame。分区用 plan。已确认区域用 render。区域比较用 visual_workbench_advise 提交可绘制的单图或互补组合，每个选项说明用途。',
   '分区时选择 layoutId（' + availableLayouts + '），每区声明 role，程序负责计算尺寸。除非用户指定精确分区，不提供 columns 或 weight。',
   '指标卡、柱图、折线、饼图、表格优先用 views。每个 view 给组件、标题、示意表 ID、维度列和度量列。模型确定表达和计算口径，程序绑定字段、应用默认配置并计算布局。',
+  'views 使用 dataset、category、value 和 calculation。只有 charts 才使用 example、mapping 和 props。能用默认变体就省略 variant。分区操作使用 design，省略 planId、nextRegion 和旧版卡片编辑字段。',
   '同一总体使用同一份少量示意明细。发送总计用 calculation.method=total，分类合计用 sum，计算比率须给分母。明细表只需要 dataset。单条已计算的指标可直接使用其数值列。',
   '整页直接出稿时，一个工具提交所有区域和 views。用户已给出的组件 ID 可直接用。工具指出区域有业务问题时，保留其它区域的选择和数据，只改该区。遇到特殊字段角色，用 charts；必要时查组件目录。',
   '示意记录只用于预览，勿作为事实。保留对话范围和当前草稿。' + DEVELOPMENT_DIAGRAM_MESSAGE,
@@ -468,10 +469,16 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         return { componentIds: undefined }
       }
       const pendingConfirmation = new Set<ToolCallId>()
+      const draftPrompt = () => {
+        const run = draftTurn()
+        if (run?.intent.fullDraft || run?.intent.outlineOnly || draftPage(run?.target)?.draftContext?.design?.layoutId || compactDraft()) {
+          return focusedDraftInstructions
+        }
+        return quickGuide ? `${draftInstructions}\n\n以下常用组件可直接提交，无需查目录\n${quickGuide}` : draftInstructions
+      }
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project !== undefined
-        ? () => editor() ? canvasInstructions : PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions :
-          draftTurn()?.intent.outlineOnly || compactDraft() ? focusedDraftInstructions : quickGuide
-          ? `${draftInstructions}\n\n以下常用组件可直接提交，无需查目录\n${quickGuide}` : draftInstructions, interpolate: false, complete: true })
+        ? () => editor() ? canvasInstructions : PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions : draftPrompt(),
+        interpolate: false, complete: true })
       scoped.systemPrompt.suppressRuntimeContext()
       if (project !== undefined) {
         scoped.systemPrompt.context({
@@ -730,18 +737,20 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const components = gallery.creationFor(agent.session.id)
             const run = draftTurn()
             const currentPage = draftPage(run?.target)
-            const advising = currentPage?.draftContext?.design?.areas.length && run?.intent.needsUserChoice && !run.confirmedFocus && !run.intent.choiceOnly
+            const outline = currentPage?.draftContext?.design
+            const advising = outline?.areas.length && run?.intent.needsUserChoice && !run.confirmedFocus && !run.intent.choiceOnly
             const advisingContext = advising && currentPage && run && draftAdvisorEvidence(currentPage, run.intent.latestRequirement, registry)
             const suggested = DRAFT_PLANS.find(plan => plan.id === run?.intent.selectionPlan)
             const reference = suggested && (suggested.id === 'travel' || suggested.id === 'travel-count'
               ? focusTravelDraftSlots(suggested.slots, run?.intent.constraints ?? '', suggested.id === 'travel-count')
               : suggested.slots)
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
-              ...(currentPage?.draftContext?.design || run?.intent.outlineOnly ? { 设计操作: run?.intent.outlineOnly
-                ? currentPage?.draftContext?.design ? '确认还未确定的内容，再保存 design.action=plan。保留已有区域 ID。根据业务问题选择 layoutId 和各区 role。仅保存分区。'
+              ...(outline || run?.intent.outlineOnly ? { 设计操作: run?.intent.outlineOnly
+                ? outline ? '确认还未确定的内容，再保存 design.action=plan。保留已有区域 ID。根据业务问题选择 layoutId 和各区 role。仅保存分区。'
                   : '用原生选项确认真正未决的目标或画幅，每次只问一个关键问题。已知内容时用 design.action=plan 一次保存画幅、layoutId 和全部空区域。只知道画幅时用 frame。仅保存分区。'
                 : '当前是分区草稿，必须提交 design。点击区域后严格使用指定 areaId。需要选择单图、互补组合或更换组件时用 visual_workbench_advise 先核对方案，原生点选后程序绘制已核对的方案。业务口径待定时先问口径。' } : {}),
               ...(advisingContext && { 选型依据: advisingContext, 选型顺序: '先明确目标与用户固定选择，再看字段、粒度、时间、空值、负值及区域尺寸。数值型编号不当度量。用有共同分母的非负部分画构成，用有序时间画趋势，跨图复用同一底表。区域无数据时只准备当前目标需要的少量示意行。用已注册组件和变体。' }),
+              ...(outline?.layoutId && !advisingContext ? { 区域可用尺寸: designRects(outline).rects.map(({ id, width, height }) => ({ id, width, height })) } : {}),
               阶段: '主页', 用户所选组件: components,
               ...(run && draftRecovery.has(run) ? { 续跑要求: '沿用本轮原要求和已确认选项。已查到的组件无需重复查询。用更紧凑的工具参数提交下一步，保留必要的业务口径、区域和示意记录；确需用户选择时用原生单选或多选。' } : {}),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),

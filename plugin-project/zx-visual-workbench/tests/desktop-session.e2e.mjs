@@ -1213,11 +1213,13 @@ async function observeNativeProgressive(page, restart) {
         if (await stopTurn.isVisible()) await stopTurn.click()
         const trace = await collectNativeDraftSteps(sessionId)
         if (trace) await writeFile(join(output, 'native-tools-' + sessionId + '.json'), JSON.stringify(trace, null, 2) + '\n')
-        await startGalleryCreation(page)
-        await page.waitForFunction(previous => {
-          const current = document.querySelector('.vw-gallery-chat [data-gallery-conversation]')?.getAttribute('data-gallery-conversation')
-          return current && current !== previous
-        }, sessionId)
+        if (!await pane().locator('.vw-gallery-objective').isVisible()) {
+          await startGalleryCreation(page)
+          await page.waitForFunction(previous => {
+            const current = document.querySelector('.vw-gallery-chat [data-gallery-conversation]')?.getAttribute('data-gallery-conversation')
+            return current && current !== previous
+          }, sessionId)
+        }
         sessionId = await session().getAttribute('data-gallery-conversation')
         lastRevision = undefined
         if (!await pane().getByRole('button', { name: nativeDraftModel }).first().isVisible()) {
