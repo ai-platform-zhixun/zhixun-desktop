@@ -3133,7 +3133,7 @@ index 00000000..48e6cf66
 +  const owner = { sessionId: 'advisor', attachments: [], galleryDraft: true, signal: t.signal }
 +  const saved = await executeVisualWorkbench(store, { kind: 'draft', title: '人员规模', design: {
 +    action: 'plan', width: 1440, height: 1800, scroll: true, areas: [
-+      { id: 'ranking', title: '部门人数', columns: 12 }, { id: 'types', title: '人员构成', columns: 12 },
++      { id: 'ranking', title: '部门人数', intent: '比较各部门人数并排名', columns: 12 }, { id: 'types', title: '人员构成', columns: 12 },
 +    ],
 +  } }, owner, undefined, catalog)
 +  const input = { kind: 'draft', design: { action: 'render', areaId: 'ranking' },
