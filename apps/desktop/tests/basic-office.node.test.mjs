@@ -73,3 +73,14 @@ test('packaged runtime extracts location-tagged content and refuses bad inputs',
   assert.throws(() => read('资料.md', '--limit', '0'), /Limit must be between/u)
   assert.throws(() => readPath(samplePdf, '--start', '2'), /Starting page exceeds/u)
 })
+
+test('packaged Office revision confines changes to the selected region', {
+  skip: !resources, timeout: 30_000,
+}, () => {
+  const deps = join(resources, 'runtime', 'primary-runtime', 'dependencies')
+  const python = process.platform === 'win32' ? join(deps, 'python', 'python.exe') : join(deps, 'python', 'bin', 'python3')
+  const editor = join(deps, 'office-reader', 'edit-office-region.py')
+  const fixture = fileURLToPath(new URL('./fixtures/office-region-edits.py', import.meta.url))
+  assert.ok([python, editor, fixture].every(existsSync))
+  execFileSync(python, ['-X', 'utf8', fixture, editor], { windowsHide: true, timeout: 25_000, stdio: 'pipe' })
+})

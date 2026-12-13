@@ -11,6 +11,8 @@ Keep source files intact. Ground claims in the supplied material. Cite pages, pa
 
 Call `load_workspace_dependencies` and read the absolute `officeGuide` path as UTF-8. PDFs use the returned `node` and `officeReader` paths. For other documents, run the bundled Python with `-X utf8`, `officePythonReader`, and the input file path. The guide describes pagination and fallback.
 
+For a specified Office region from the sidebar, use the bundled `officeRegionEditor` and the confined revision workflow in `officeGuide`. Preserve the source and stop if the region cannot be verified.
+
 If `office_render`, `office_convert`, or `office_recalculate` is not in your tools, load `office` with `skill`; they appear next step.
 
 - `office_render`: appearance and scanned pages.

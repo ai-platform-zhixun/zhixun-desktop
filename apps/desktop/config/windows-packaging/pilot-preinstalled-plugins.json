@@ -3,9 +3,9 @@
   "plugins": [
     {
       "name": "zhixun_sidebar",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "directory": "dsh-better-sidebar-original",
-      "artifact": "release/zhixun_sidebar-0.1.0.tgz",
+      "artifact": "release/zhixun_sidebar-0.1.1.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "LICENSE", "dist/index.js", "dist/client.js", "dist/client-editor.js",

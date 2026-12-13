@@ -60,6 +60,8 @@ export interface WorkspaceDependencies {
   readonly officePythonReader?: string
   /** Shipped Office workflow instructions to read as UTF-8. */
   readonly officeGuide?: string
+  /** Shipped bounded Office revision script. */
+  readonly officeRegionEditor?: string
   /** Locked distribution versions; excludes packages users add to the installed environment. */
   readonly pythonDistributions: Readonly<Record<string, string>>
 }
@@ -236,8 +238,10 @@ export async function bundledOfficePaths(source: string, paths: WorkspaceDepende
   try {
     const officePythonReader = join(directory, 'read-office.py')
     const [reader, guide, pythonReader] = await Promise.all([lstat(officeReader), lstat(officeGuide), lstat(officePythonReader)])
-    return reader.isFile() && guide.isFile() && pythonReader.isFile()
-      ? { ...paths, officeReader, officeGuide, officePythonReader } : paths
+    if (!reader.isFile() || !guide.isFile() || !pythonReader.isFile()) return paths
+    const officeRegionEditor = join(directory, 'edit-office-region.py')
+    const editor = await lstat(officeRegionEditor).catch(() => undefined)
+    return { ...paths, officeReader, officeGuide, officePythonReader, ...(editor?.isFile() ? { officeRegionEditor } : {}) }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return paths
     throw error
@@ -331,6 +335,7 @@ export function apply(ctx: Context, config: Config): void {
           officeReader: { type: 'string', description: 'Absolute path to the packaged document reader script. Run with the returned Node executable.' },
           officePythonReader: { type: 'string', description: 'Absolute path to the packaged Office and text reader. Run directly with the returned Python executable.' },
           officeGuide: { type: 'string', description: 'Absolute path to the packaged Office workflow guide. Read as UTF-8.' },
+          officeRegionEditor: { type: 'string', description: 'Absolute path to the packaged editor for a specific Office region. Run directly with the returned Python executable.' },
           pythonDistributions: { type: 'object', additionalProperties: true, required: true, description: 'Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions.' },
         },
       },

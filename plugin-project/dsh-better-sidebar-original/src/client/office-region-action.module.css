@@ -1,0 +1,42 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  color: var(--dsw-text-2, inherit);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.trigger:hover { background: var(--dsw-bg-hover, color-mix(in srgb, currentColor 9%, transparent)); }
+.dialog {
+  width: min(416px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 20px;
+  color: var(--dsw-text-1, CanvasText);
+  background: var(--dsw-bg-1, Canvas);
+  border: 1px solid var(--dsw-border-2, color-mix(in srgb, currentColor 20%, transparent));
+  border-radius: 12px;
+}
+.dialog::backdrop { background: rgb(0 0 0 / 28%); }
+.form { display: grid; gap: 12px; }
+.form h2 { margin: 0 0 4px; font-size: 16px; line-height: 24px; }
+.form label { display: grid; min-width: 0; gap: 4px; font-size: 13px; line-height: 20px; }
+.form input, .form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 8px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--dsw-border-2, color-mix(in srgb, currentColor 22%, transparent));
+  border-radius: 6px;
+}
+.form textarea { resize: vertical; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.controls { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.error { margin: 0; color: var(--dsw-text-danger, #b4483f); font-size: 13px; }

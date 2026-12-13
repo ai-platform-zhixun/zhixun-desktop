@@ -4,13 +4,13 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const pluginVersions = new Map([
-  ['zhixun_sidebar', '0.1.0'],
+  ['zhixun_sidebar', '0.1.1'],
   ['@michengai/dsh-skills-manager', '0.1.2'],
   ['dsh-worktable', '0.1.0'],
   ['dsh-market-pro', '0.1.1'],
 ])
 const skillVersions = {
-  office: '0.1.4',
+  office: '0.1.5',
   'office-docx': '0.1.1',
   'office-pptx': '0.1.0',
   'office-xlsx': '0.1.0',
