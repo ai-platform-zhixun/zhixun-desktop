@@ -36,7 +36,7 @@ import {
   keepDraftFocus, revealDraftSelection,
 } from '../input/editor/view-binding.ts'
 import { resolveSubmitMode } from '../input/submission-policy.ts'
-import { OFFICE_SCENES, type OfficeScene } from '../input/office-scenes.ts'
+import { OFFICE_SCENES, OFFICE_SCENE_PLACEHOLDERS, type OfficeScene } from '../input/office-scenes.ts'
 import { attachmentErrorText, imageSizeText } from '../image-labels.ts'
 import { isImageMediaType } from '../service.ts'
 import { ContextMeter } from './ContextMeter.tsx'
@@ -438,7 +438,10 @@ export const InputBar = memo(function InputBar({
     return translated !== hintKey ? translated : rawHint
   })()
 
-  const placeholderText = placeholder ?? (disabled
+  const scenePlaceholder = showOfficeScenes && !locked && !promptDenied && input?.officeScene !== undefined
+    ? OFFICE_SCENE_PLACEHOLDERS[input.officeScene]
+    : undefined
+  const placeholderText = scenePlaceholder ?? placeholder ?? (disabled
     ? t('placeholder.unavailable')
   // The steer hint deliberately outranks the plan placeholder:
   // while it shows, the whole-queue gesture is genuinely available
@@ -492,7 +495,7 @@ export const InputBar = memo(function InputBar({
       <div
         ref={cardRef}
         tabIndex={-1}
-        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}
+        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger, scenePlaceholder !== undefined && css.cardOfficeScene)}
         data-composer-card
         onClick={workspaceTrigger ? onRequestWorkspace : undefined}
         onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
@@ -533,7 +536,7 @@ export const InputBar = memo(function InputBar({
           workspacePickerOpen={workspacePickerOpen}
           onWorkspaceKeyDown={onWorkspaceKeyDown}
           hint={hint}
-          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+          showPlaceholder={draft === '' && !claimActive && (attachments.length === 0 || scenePlaceholder !== undefined)}
         />
         <div ref={rowRef} className={css.row}>
           <div className={css.tools} hidden={activity}>
