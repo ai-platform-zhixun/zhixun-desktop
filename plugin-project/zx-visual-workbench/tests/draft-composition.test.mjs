@@ -149,6 +149,12 @@ test('region advice preflight rejects the invalid summary component and validate
     ],
   }, owner, catalog, saved.doc, saved.doc.pages[0])
   assert.deepEqual(summaryViews.pages[0].blocks.map(block => block.draftExample.rows), [[{ 部门数: 2 }], [{ 部门平均人数: 6.5 }]])
+  const trend = source.prepareProgressiveDocument({
+    kind: 'draft', design: { action: 'render', areaId: 'ranking' },
+    draftExamples: [{ id: 'deliveries', rows: [{ 月份: '2026-11', 交付量: 5 }, { 月份: '2026-09', 交付量: 2 }, { 月份: '2026-10', 交付量: 3 }] }],
+    views: [{ areaId: 'ranking', componentId: 'chart.line', dataset: 'deliveries', dimension: '月份', measure: '交付量' }],
+  }, owner, catalog, saved.doc, saved.doc.pages[0])
+  assert.deepEqual(trend.pages[0].blocks[0].draftExample.rows.map(row => row.交付量), [2, 3, 5])
   const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
   assert.equal(evidence.area.id, 'ranking')
   assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),
@@ -157,8 +163,10 @@ test('region advice preflight rejects the invalid summary component and validate
   assert.equal(JSON.stringify(evidence.samples).includes('研发'), false)
   const completed = source.prepareProgressiveDocument({
     kind: 'draft', design: { action: 'render', remaining: true, areaId: 'types' },
-    charts: [{ ...ranking, areaId: 'types', componentId: 'chart.pie', props: {} }],
+    charts: [{ ...ranking, areaId: 'ranking', variant: 'ignored-out-of-scope' },
+      { ...ranking, areaId: 'types', componentId: 'chart.pie', props: {} }],
   }, { ...owner, draftRequirements: '按推荐补齐其余区域' }, catalog, result, result.pages[0])
+  assert.deepEqual(completed.pages[0].blocks.slice(0, 2), result.pages[0].blocks)
   const swapped = source.prepareProgressiveDocument({
     kind: 'draft', design: { action: 'render', areaId: 'ranking' },
     draftExamples: [{ id: 'headcount', rows: [{ 部门: '示意重复提交', 人数: 100 }] }],

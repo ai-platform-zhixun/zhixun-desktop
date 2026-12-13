@@ -325,6 +325,11 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
       rows: aggregateDraftRows(examples?.get(value.example.dataset), value.example.aggregate, title),
       mapping: value.example.mapping,
     }, component.fields, componentId) : undefined
+  const category = example?.mapping.category
+  if (componentId === 'chart.line' && example && category && example.rows.every(row =>
+    typeof row[category] === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/u.test(row[category]))) {
+    example.rows.sort((left, right) => String(left[category]).localeCompare(String(right[category])))
+  }
   if (pending && componentId === 'process.gantt' && value.example !== undefined && !example) {
     throw new StoreError('invalid-draft-example', `「${title}」甘特图需要任务名、开始日期和结束日期三列。请将日期拆为两列，使用 YYYY-MM-DD，分别映射到 time 和 detail，并确保结束日期不早于开始日期。`)
   }
@@ -957,20 +962,26 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
 /** Build and validate a progressive draft without creating or writing an artifact. */
 export function prepareProgressiveDocument(input: Record<string, unknown>, owner: SessionInput, registry: CatalogComponent[],
   base?: WorkbenchDoc, activePage?: Page, themeMode?: 'light' | 'dark'): WorkbenchDoc {
-  input = normalizeDraftViews(input, registry)
   const priorDesign = activePage?.draftContext?.design
+  const fillRemaining = owner.draftRequirements === '按推荐补齐其余区域' && isRecord(input.design) &&
+    input.design.action === 'render' && input.design.remaining === true
+  if (fillRemaining && priorDesign && isRecord(input.design)) {
+    const { areaId: _areaId, ...design } = input.design
+    const protectedIds = new Set(priorDesign.areas.filter(area => area.blockIds.length || area.question || area.deferred).map(area => area.id))
+    const allowed = (entry: unknown) => !isRecord(entry) || typeof entry.areaId !== 'string' || !protectedIds.has(entry.areaId)
+    input = { ...input, design,
+      ...(Array.isArray(input.charts) && { charts: input.charts.filter(allowed) }),
+      ...(Array.isArray(input.views) && { views: input.views.filter(allowed) }) }
+  }
+  input = normalizeDraftViews(input, registry)
   const scoped = priorDesign?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
   const areaRequest = scoped && owner.draftRequirements?.slice(areaPrompt(scoped).length).replace(/^[，,\s]+/u, '')
   const edit = areaRequest ? readDraftEdit(areaRequest) : undefined
   const visualReplacement = areaRequest === '更换组件' || edit?.kind === 'replace' && explicitDraftCharts(edit.component, registry, true).length > 0
-  if (visualReplacement && priorDesign && Array.isArray(input.draftExamples)) {
+  if ((visualReplacement || fillRemaining) && priorDesign && Array.isArray(input.draftExamples)) {
     const previous = indexDraftExampleRows(priorDesign.samples)
     input = { ...input, draftExamples: input.draftExamples.filter(sample => !isRecord(sample) ||
       typeof sample.id !== 'string' || !previous.has(sample.id)) }
-  }
-  if (owner.draftRequirements === '按推荐补齐其余区域' && isRecord(input.design) && input.design.action === 'render' && input.design.remaining === true) {
-    const { areaId: _areaId, ...design } = input.design
-    input = { ...input, design }
   }
   const { design, area, remaining } = prepareDesign(input, activePage)
   const command = isRecord(input.design) ? input.design : {}
