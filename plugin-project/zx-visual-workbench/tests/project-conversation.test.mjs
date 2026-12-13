@@ -25,6 +25,13 @@ test('a complete progressive plan survives a provider quoting it with an extra a
     const raw = JSON.stringify({ kind: 'draft', design: invalid })
     assert.equal(normalizeDraftDesignArguments(raw), raw)
   }
+  const view = { areaId: 'staff', componentId: 'chart.bar', dataset: 'staff', dimension: '部门', measure: '人数' }
+  const submitted = JSON.stringify({ kind: 'draft', design: { action: 'plan', purpose: '看部门人数', views: [view],
+    areas: [{ id: 'staff', title: '人员结构', answer: '由模型代填', question: '用哪个口径？', options: ['全员', '在岗'] }] } })
+  assert.deepEqual(JSON.parse(normalizeDraftDesignArguments(submitted)), {
+    kind: 'draft', purpose: '看部门人数', views: [view], design: { action: 'plan',
+      areas: [{ id: 'staff', title: '人员结构', question: '用哪个口径？', options: ['全员', '在岗'] }] },
+  })
 })
 
 test('progressive layout selections preserve the business goal and confirmed choices separately', async t => {

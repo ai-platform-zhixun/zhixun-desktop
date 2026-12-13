@@ -17,7 +17,7 @@ description: 在智询新建数图会话中根据自然语言生成可评审的�
 
 使用 visual_workbench 的 design 保存设计大纲。画幅用 frame，分区用 plan。新分区选择 layoutId：概览汇报 overview、主图加侧栏 focus、并排比较加明细 comparison、纵向报告 report。areas 给稳定 ID、业务标题、要回答的问题及 role（metric、main、comparison、support、detail）。程序计算版式宽高，只有用户明确要求自定义尺寸时才传 columns 和 weight。只看分区时省略 charts 和 views。调整局部沿用原有区域 ID，删除显式传 remove。业务口径待定时，每区记录一条问题及两到四个原生选项。
 
-生成或重做一个区域用 design.action=render 及 areaId。补齐时用 remaining=true，组件逐一指向未完成、口径已明确且未暂缓的区域。优先复用已有示意数据。常见图用 views 的 dataset、category、value 和 calculation。其他图用 charts 的 example 和 mapping。组件走默认变体时省略 variant。选型使用当前区域可用尺寸，保留已画区域的内容和位置。呈现单图或组合的选项先调用 visual_workbench_advise 验证。暂缓和恢复用 defer、resume。整页检查用 review。
+生成或重做一个区域用 design.action=render 及 areaId。补齐时用 remaining=true，组件逐一指向未完成、口径已明确且未暂缓的区域。优先复用已有示意数据。常见图用 views 的 dataset、dimension、measure 和 calculation。其他图用 charts 的 example 和 mapping。组件走默认变体时省略 variant。选型使用当前区域可用尺寸，保留已画区域的内容和位置。呈现单图或组合的选项先调用 visual_workbench_advise 验证。暂缓和恢复用 defer、resume。整页检查用 review。
 
 一个区域围绕一个业务目标，图表数量由该目标决定。确实存在取舍时，为同一区域提供单图和互补组合两个方案，例如「单张排行 · 快速比部门人数」和「总量卡＋部门排行 · 同时看总盘和差距」。组合里的每张图各有作用，合计、分组或明细共用示意口径。需要先选时，把简短问题和选项写入该区的 question 和 options，其他区域可以保留推荐方案，供用户稍后批量补齐。用户选中哪个方案就只生成该区域；`design`、`charts` 和 `draftExamples` 传结构化 JSON，禁止把它们序列化为字符串。
 

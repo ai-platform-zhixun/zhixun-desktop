@@ -6,17 +6,34 @@ import { isRecord } from '../shared/schema'
 export function normalizeDraftDesignArguments(raw: string): string {
   try {
     const args: unknown = JSON.parse(raw)
-    if (!isRecord(args) || args.kind !== 'draft' || typeof args.design !== 'string') return raw
-    const value = args.design.trim()
-    if (!value.startsWith('{')) return raw
-    let design: unknown
-    try { design = JSON.parse(value) }
-    catch {
-      // Some providers copy the closing bracket of the surrounding tool array into the JSON string.
-      if (!value.endsWith('}]')) return raw
-      design = JSON.parse(value.slice(0, -1))
+    if (!isRecord(args) || args.kind !== 'draft') return raw
+    let design = args.design
+    if (typeof design === 'string') {
+      const value = design.trim()
+      if (!value.startsWith('{')) return raw
+      try { design = JSON.parse(value) }
+      catch {
+        // Some providers copy the closing bracket of the surrounding tool array into the JSON string.
+        if (!value.endsWith('}]')) return raw
+        design = JSON.parse(value.slice(0, -1))
+      }
     }
-    return isRecord(design) ? JSON.stringify({ ...args, design }) : raw
+    if (!isRecord(design)) return raw
+    const { purpose, views, charts, draftExamples, ...section } = design
+    const misplaced = Object.entries({ purpose, views, charts, draftExamples }).filter(([, value]) => value !== undefined)
+    const promoted = Object.fromEntries(misplaced.filter(([name]) => !Object.hasOwn(args, name)))
+    const proposedAreas = section.areas
+    const areas = Array.isArray(proposedAreas) ? proposedAreas.map(area => {
+      if (!isRecord(area) || area.answer === undefined) return area
+      // Only the native answer recorded by the server can resolve an area question.
+      const { answer: _answer, ...proposal } = area
+      return proposal
+    }) : undefined
+    const changed = design !== args.design || misplaced.length > 0 ||
+      Boolean(Array.isArray(proposedAreas) && areas?.some((area, index) => area !== proposedAreas[index]))
+    if (!changed) return raw
+    return JSON.stringify({ ...args, ...promoted,
+      design: { ...section, ...(areas && { areas }) } })
   } catch { return raw }
 }
 
