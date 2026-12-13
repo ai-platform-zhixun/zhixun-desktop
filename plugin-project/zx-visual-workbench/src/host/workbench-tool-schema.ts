@@ -126,15 +126,44 @@ export const REVISION = {
   revisionId: { ...STRING, description: 'Base revision of the artifact being updated.' },
 } as const
 
-export function galleryDraftToolSchema(componentIds: readonly string[] = []) {
+export function galleryDraftToolSchema(componentIds: readonly string[] = [], compact = false) {
   const properties = componentIds.length ? { ...DRAFT_CHART, componentId: { ...REQUIRED_STRING, enum: componentIds } } : DRAFT_CHART
+  const view = componentIds.length ? { ...DRAFT_VIEW, componentId: { ...REQUIRED_STRING, enum: componentIds } } : DRAFT_VIEW
   return {
     name: 'visual_workbench',
     description: 'Create or revise a visual draft with registered components, layout and styles. Data binding takes place in the canvas.',
     parameters: {
       ...parameterSchemaSpecToJsonSchema({
-        kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE, ...DRAFT_UPDATE, views: DRAFT_VIEWS,
-        charts: { type: 'array', description: 'For a first layout, send components, variants, business titles and sizes. Omit both draftExamples and every chart.example to preview with local samples. Supply synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } },
+        kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE,
+        ...(compact ? { views: { ...DRAFT_VIEWS, description: 'Semantic expressions compiled into registered components. Include all requested areas and their views.',
+          items: { ...DRAFT_VIEWS.items, properties: view } } } : { ...DRAFT_UPDATE, views: DRAFT_VIEWS,
+          charts: { type: 'array', description: 'Send components, variants, business titles and sizes. Omit draftExamples and every chart.example to preview with local samples. Send synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } } }),
+      }),
+      additionalProperties: false,
+    },
+  }
+}
+
+export const DRAFT_ADVISOR_PARAMETERS = {
+  areaId: { ...REQUIRED_STRING, description: 'Stable ID of the area the user wants to design.' },
+  question: { ...REQUIRED_STRING, description: 'A short business-facing question.' },
+  draftExamples: DRAFT_APPEARANCE.draftExamples,
+  options: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
+    label: REQUIRED_STRING, reason: REQUIRED_STRING, views: DRAFT_VIEWS,
+    charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: DRAFT_CHART } },
+  } } },
+} as const
+
+export function compactAdvisorSchema(name: string) {
+  const { options } = DRAFT_ADVISOR_PARAMETERS
+  const { charts: _charts, ...properties } = options.items.properties
+  return {
+    name,
+    description: 'Prepare two to four executable expressions for this area and present a native choice. The program compiles each view and checks shared samples before presenting the choices.',
+    parameters: {
+      ...parameterSchemaSpecToJsonSchema({
+        ...DRAFT_ADVISOR_PARAMETERS,
+        options: { ...options, items: { ...options.items, properties: { ...properties, views: { ...properties.views, required: true } } } },
       }),
       additionalProperties: false,
     },

@@ -5,25 +5,14 @@ import { hasBusinessData } from '../shared/datasetSnapshot'
 import { StoreError } from './projects'
 import { readDocument, requiredText, type SessionArtifactStore } from './session-artifacts'
 import { executeVisualWorkbench, loadCatalog, prepareProgressiveDocument } from './session-workbench'
-import { DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_VIEWS } from './workbench-tool-schema'
-
+import { DRAFT_ADVISOR_PARAMETERS } from './workbench-tool-schema'
 import { DRAFT_ADVISOR_TOOL } from './draft-advisor-evidence'
 
 export function registerDraftAdvisor(ctx: Context, store: SessionArtifactStore, gallery: GalleryWorkspaceStore) {
-  const text = { type: 'string', required: true } as const
   ctx.tools.register(defineTool({
     name: DRAFT_ADVISOR_TOOL,
-    description: 'Offer two to four executable alternatives for one existing draft area. Each alternative contains the actual charts. Validate all alternatives against the same data and layout, then present a native single-choice question. A selection draws exactly that alternative. The call itself does not write an artifact.',
-    parameters: {
-      areaId: { ...text, description: 'Stable ID of the single area the user wants to design.' },
-      question: { ...text, description: 'One short business-facing question. Use plain language.' },
-      draftExamples: DRAFT_APPEARANCE.draftExamples,
-      options: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
-        label: text, reason: text,
-        views: DRAFT_VIEWS,
-        charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: DRAFT_CHART } },
-      } } },
-    },
+    description: 'Validate two to four draft area alternatives against the same data and layout. Present a native choice. The selected option determines which components are saved.',
+    parameters: DRAFT_ADVISOR_PARAMETERS,
     output: {
       schema: { type: 'object', additionalProperties: false, properties: { ready: { type: 'boolean', required: true } } },
       render: () => [{ type: 'text', text: '候选已通过校验，等待原生选项。' }],

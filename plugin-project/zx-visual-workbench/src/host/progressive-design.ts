@@ -20,8 +20,8 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
   const areas = change.areas
   if (change.action === 'plan' && !Array.isArray(areas)) reject('请提交完整的区域清单。')
   if (change.action !== 'render' && change.remaining) reject('只有生成操作可以补齐其余区域。')
-  const views = input.views ?? input.charts
-  if (change.action === 'plan' && old && views !== undefined) reject('请先更新布局，再逐区生成。')
+  const charts = input.charts
+  if (change.action === 'plan' && old && charts !== undefined) reject('请先更新布局，再逐区生成。')
   if (areas !== undefined && (!Array.isArray(areas) || !areas.length || areas.length > 24)) reject('页面需要一至二十四个分区。')
   const sections = Array.isArray(areas) ? areas.map((a, i) => {
     if (!isRecord(a)) reject('请提供分区名称和布局。')
@@ -62,8 +62,8 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
   if (design.checked && (!design.areas.length || design.areas.some(item => !item.blockIds.length || item.question))) reject('仍有未完成或待确认的区域。')
   if (change.action === 'render' && !area && change.remaining !== true) reject('生成时请指定 areaId 或 remaining。')
   if (change.remaining && area) reject('一次请选择一个区域或补齐其余区域。')
-  if (change.action === 'render' && (!Array.isArray(views) || !views.length)) reject('请为本次区域提供组件。')
-  if (change.action !== 'render' && change.action !== 'plan' && views !== undefined) reject('当前操作不生成图表。')
+  if (change.action === 'render' && (!Array.isArray(charts) || !charts.length)) reject('请为本次区域提供组件。')
+  if (change.action !== 'render' && change.action !== 'plan' && charts !== undefined) reject('当前操作不生成图表。')
   return { design, area, remaining: change.remaining === true }
 }
 
@@ -93,41 +93,35 @@ export function assembleDesign(design: DesignFlow, previous: readonly Block[], c
     const blocks = next ?? area.blockIds.map(id => existing.get(id) ?? reject('区域引用的组件已变更，请刷新重试。'))
     return { blocks, ...fitArea(area, blocks, original[i]!.width) }
   })
-  if (areas.some((area, i) => area.minHeight > original[i]!.height)) {
+  const deficient = design.areas.filter((_, i) => areas[i]!.minHeight > original[i]!.height)
+  if (deficient.length) {
     const { rows, height, gap } = designGrid(design)
     let offset = 0
-    const minimum = rows.map(row => {
+    const heights = rows.map(row => {
       const min = Math.max(...areas.slice(offset, offset + row.length).map(area => area.minHeight))
-      offset += row.length
-      return min
-    })
-    offset = 0
-    const preferred = rows.map(row => {
       const current = original[offset]!.height
       offset += row.length
-      return current
+      return { min, slack: Math.max(0, current - min) }
     })
     const available = height - gap * (rows.length - 1)
-    const reserve = minimum.reduce((sum, value) => sum + value, 0)
+    const reserve = heights.reduce((sum, row) => sum + row.min, 0)
     if (reserve > available) {
-      const deficient = design.areas.filter((_, i) => areas[i]!.minHeight > original[i]!.height)
-        .map(area => `「${area.title}」[${area.id}]`).join('、')
-      reject(`${deficient}当前组合需要更多空间，整页至少需要 ${reserve + gap * (rows.length - 1)} 像素高。请调整这些区域或明确扩大画幅。`)
+      const names = deficient.map(area => `「${area.title}」[${area.id}]`).join('、')
+      reject(`${names}当前组合需要更多空间，整页至少需要 ${reserve + gap * (rows.length - 1)} 像素高。请调整这些区域或明确扩大画幅。`)
     }
-    const slack = preferred.map((value, i) => Math.max(0, value - minimum[i]!))
-    const totalSlack = slack.reduce((sum, value) => sum + value, 0)
+    const totalSlack = heights.reduce((sum, row) => sum + row.slack, 0)
     let cumulative = 0
     let allocated = 0
-    design.rowHeights = minimum.map((value, i) => {
-      cumulative += totalSlack ? slack[i]! : 1
-      const share = i === minimum.length - 1 ? available - reserve
-        : Math.floor((available - reserve) * cumulative / (totalSlack || minimum.length))
-      const result = value + share - allocated
+    design.rowHeights = heights.map(({ min, slack }, i) => {
+      cumulative += totalSlack ? slack : 1
+      const share = i === heights.length - 1 ? available - reserve
+        : Math.floor((available - reserve) * cumulative / (totalSlack || heights.length))
+      const result = min + share - allocated
       allocated = share
       return result
     })
   }
-  const { rects } = designRects(design)
+  const rects = deficient.length ? designRects(design).rects : original
   return areas.flatMap(({ blocks, columns, rows, sizes }, i) => {
     if (!rows) return []
     const box = rects[i]!

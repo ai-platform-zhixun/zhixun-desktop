@@ -1,6 +1,6 @@
 import { areaPrompt } from '../shared/designFlow'
 import { assembleDesign, prepareDesign } from './progressive-design'
-import { compileDraftViews, DraftAreaError } from './draft-view'
+import { normalizeDraftViews, DraftAreaError } from './draft-view'
 import { readStoryboard } from '../shared/draftStoryboard'
 import { guidedTravel } from '../shared/draftRegions'
 import { summarizeTravel, travelFacts, populationChoice } from './draft-facts'
@@ -957,6 +957,7 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
 /** Build and validate a progressive draft without creating or writing an artifact. */
 export function prepareProgressiveDocument(input: Record<string, unknown>, owner: SessionInput, registry: CatalogComponent[],
   base?: WorkbenchDoc, activePage?: Page, themeMode?: 'light' | 'dark'): WorkbenchDoc {
+  input = normalizeDraftViews(input, registry)
   const { design, area, remaining } = prepareDesign(input, activePage)
   const command = isRecord(input.design) ? input.design : {}
   const scoped = activePage?.draftContext?.design?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
@@ -972,8 +973,7 @@ export function prepareProgressiveDocument(input: Record<string, unknown>, owner
     area.options = []
   }
   const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
-  if (input.views !== undefined && input.charts !== undefined) throw new StoreError('bad-request', '请选择简洁表达 views 或完整配置 charts。')
-  const charts = input.views === undefined ? input.charts ?? [] : compileDraftViews(input.views, registry)
+  const charts = input.charts ?? []
   if (!Array.isArray(charts) || charts.length > 24) throw new StoreError('bad-request', '请核对区域组件数量。')
   const changes = new Map<string, Block[]>()
   const examples = indexDraftExampleRows(design.samples)
@@ -1053,13 +1053,18 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     ? store.get(owner.sessionId, artifactId, revisionId).doc
     : undefined
   const pageId = kind === 'draft' && input.pageId !== undefined ? requiredText(input.pageId, '页面 ID') : undefined
-  const quickPlan = plan && plan.id === owner.draftQuickPlan && owner.galleryDraft && !base &&
-    !owner.creationTemplate && !owner.creationComponents?.length && input.charts === undefined ? plan : undefined
   const activePage = base?.pages.find(page => page.id === (pageId ?? base.pages[0]?.id))
   if (pageId && !activePage) throw new StoreError('bad-request', '该版本中没有指定的草稿页面。')
   if (owner.galleryDraft && base && hasBusinessData(base)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
+  if (input.views !== undefined) {
+    if (kind !== 'draft' || !owner.galleryDraft) throw new StoreError('bad-request', '简洁表达只用于数图草稿。')
+    definitions ??= await loadCatalog()
+    input = normalizeDraftViews(input, definitions)
+  }
+  const quickPlan = plan && plan.id === owner.draftQuickPlan && owner.galleryDraft && !base &&
+    !owner.creationTemplate && !owner.creationComponents?.length && input.charts === undefined ? plan : undefined
   if (input.design !== undefined || activePage?.draftContext?.design) {
     if (!owner.galleryDraft || kind !== 'draft' || owner.creationTemplate || owner.creationComponents?.length && !base ||
       [input.planId, input.addBlocks, input.replaceBlocks, input.removeBlockIds, input.updateBlocks, input.moveBlock, input.nextRegion].some(x => x !== undefined)) {
@@ -1068,10 +1073,6 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     const doc = prepareProgressiveDocument(input, owner, definitions ?? await loadCatalog(), base, activePage, themeMode)
     owner.signal.throwIfAborted()
     return artifactId ? store.save(owner.sessionId, artifactId, revisionId, doc, owner.signal) : store.create(owner.sessionId, doc, owner.signal)
-  }
-  if (input.views !== undefined) {
-    if (kind !== 'draft' || !owner.galleryDraft || input.charts !== undefined) throw new StoreError('bad-request', '草稿请选择简洁表达 views 或完整配置 charts。')
-    input = { ...input, charts: compileDraftViews(input.views, definitions ?? await loadCatalog()) }
   }
   const persist = async (doc: WorkbenchDoc, allowHistorical = true, recomposedPageId?: string, primary?: CatalogComponent) => {
     if (kind === 'draft' && owner.galleryDraft && (purpose || assumptions !== undefined || owner.confirmedDraftFocus)) {

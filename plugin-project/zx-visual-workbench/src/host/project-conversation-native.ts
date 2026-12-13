@@ -13,10 +13,11 @@ import { projectToolSchema } from '@deepseek-ai/dsh-tools'
 import { executeToolBatch, ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { NativeProjectConversations, ProjectConversationStore } from './project-conversations'
-import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
+import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryDraftTarget, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
 import { StoreError } from './projects'
-import { galleryDraftToolSchema, canvasToolSchema, normalizeDraftDesignArguments } from './workbench-tool-schema'
+import { galleryDraftToolSchema, canvasToolSchema, compactAdvisorSchema, normalizeDraftDesignArguments } from './workbench-tool-schema'
 import { DRAFT_ADVISOR_TOOL, draftAdvisorEvidence } from './draft-advisor-evidence'
+import { supportsDraftView } from './draft-view'
 import type { CatalogComponent } from './session-workbench'
 import { DRAFT_PLANS, focusTravelDraftSlots, templateDraftPrompt } from '../shared/draftPlans'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
@@ -442,26 +443,30 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (session === agent.session && event.type === 'turn/end') canvasSessions.end(ownerId, event.data.turn)
       })
       const inCanvas = () => gallery?.canvasForTurn(agent.session.id) !== undefined
-      const focusedDraft = () => {
-        const run = gallery?.draftTurnFor(agent.session.id)
-        if (!run || run.intent.local) return false
+      const draftTurn = () => gallery?.draftTurnFor(ownerId)
+      const draftPage = (target: GalleryDraftTarget | undefined) => target &&
+        drafts?.artifacts.get?.(ownerId, target.artifactId, target.revisionId)?.doc.pages.find(page => page.id === target.pageId)
+      const compactDraft = () => {
+        const run = draftTurn()
+        if (!run || run.intent.local || run.error || run.intent.outlineOnly) return undefined
         const { intent } = run
         const requirement = intent.latestRequirement
-        if (intent.outlineOnly && run.confirmedFocus) return true
         // Ratios and special field roles benefit from the full compatibility guidance.
-        if (/(?:分母|口径|占比|比率|除以|denominator|ratio)/iu.test(requirement)) return false
-        const known = Object.keys(draftQuickComponents).filter(id => requirement.includes(id) && registered.includes(id))
-        if (known.some(id => !['ui.metric-card', 'ui.table', 'chart.bar', 'chart.line', 'chart.pie'].includes(id))) return false
-        if (intent.fullDraft && known.length >= 2) return true
-        if (!run.target || !run.confirmedFocus && !intent.needsUserChoice) return false
-        const page = drafts?.artifacts.get(ownerId, run.target.artifactId, run.target.revisionId).doc.pages
-          .find(item => item.id === run.target?.pageId)
+        if (/(?:分母|口径|占比|比率|除以|denominator|ratio)/iu.test(requirement)) return undefined
+        const known = registry.filter(component => requirement.includes(component.id))
+        if (intent.fullDraft && known.length >= 2 && known.every(component => supportsDraftView(component))) {
+          return { componentIds: known.map(component => component.id) }
+        }
+        const page = draftPage(run.target)
         const evidence = page && draftAdvisorEvidence(page, requirement, registry)
-        return Boolean(evidence?.area?.intent && evidence.candidates.length)
+        if (!evidence?.area?.intent || !evidence.candidates.length || evidence.candidates.some(choice =>
+          !supportsDraftView(registry.find(component => component.id === choice.componentId), choice.variant))) return undefined
+        return { componentIds: undefined }
       }
       const pendingConfirmation = new Set<ToolCallId>()
       scoped.systemPrompt.section({ name: 'visual-workbench:conversation', order: 0, text: project !== undefined
-        ? () => editor() ? canvasInstructions : PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions : focusedDraft() ? focusedDraftInstructions : quickGuide
+        ? () => editor() ? canvasInstructions : PROJECT_INSTRUCTIONS : () => inCanvas() ? canvasInstructions :
+          draftTurn()?.intent.outlineOnly || compactDraft() ? focusedDraftInstructions : quickGuide
           ? `${draftInstructions}\n\n以下常用组件可直接提交，无需查目录\n${quickGuide}` : draftInstructions, interpolate: false, complete: true })
       scoped.systemPrompt.suppressRuntimeContext()
       if (project !== undefined) {
@@ -717,9 +722,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const activeEditor = editor()
             if (canvas && activeEditor) return activeEditor.summary
             const template = gallery.creationTemplateFor(agent.session.id)
-            const run = gallery.draftTurnFor(sessionId)
-            const currentPage = run?.target && drafts?.artifacts.get(sessionId, run.target.artifactId, run.target.revisionId).doc.pages
-              .find(page => page.id === run.target?.pageId)
+            const run = draftTurn()
+            const currentPage = draftPage(run?.target)
             const advising = currentPage?.draftContext?.design?.areas.length && run?.intent.needsUserChoice && !run.confirmedFocus && !run.intent.choiceOnly
             const advisingContext = advising && currentPage && run && draftAdvisorEvidence(currentPage, run.intent.latestRequirement, registry)
             const suggested = DRAFT_PLANS.find(plan => plan.id === run?.intent.selectionPlan)
@@ -761,11 +765,10 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const pipeline = new ToolExecutionPipeline(scoped)
       const allowsTool = (name: string) => {
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name) || !!editor() && name === DRAFT_QUESTION_TOOL
-        const run = gallery?.draftTurnFor(agent.session.id)
+        const run = draftTurn()
         const intent = run?.intent
-        const canAdvise = () => Boolean(run?.target && intent?.draft && !intent.local && !intent.outlineOnly && !intent.choiceOnly && !run.result && !run.choice &&
-          drafts?.artifacts.get?.(agent.session.id, run.target.artifactId, run.target.revisionId).doc.pages
-            .some(page => page.id === run.target?.pageId && page.draftContext?.design?.areas.length))
+        const canAdvise = () => Boolean(run && intent?.draft && !intent.local && !intent.outlineOnly && !intent.choiceOnly &&
+          !run.result && !run.choice && draftPage(run.target)?.draftContext?.design?.areas.length)
         if (name === DRAFT_ADVISOR_TOOL) return canAdvise()
         if (intent?.choiceOnly || intent?.needsUserChoice && !run?.confirmedFocus) {
           return name === DRAFT_QUESTION_TOOL || name === 'visual_workbench_catalog' && canAdvise()
@@ -775,11 +778,17 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         return active && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL && (run?.choice !== undefined || intent?.allowQuestion !== false))
       }
       scoped.tools.setExecutor({
-        describe: definitions => ({
-          schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool =>
-            tool.name === 'visual_workbench' && editor() ? canvasToolSchema() :
-            tool.name === draftSchema?.name && !inCanvas() ? draftSchema : projectToolSchema(tool, false)),
-        }),
+        describe: definitions => {
+          const galleryDraft = inCanvas() ? undefined : draftSchema
+          const compact = galleryDraft ? compactDraft() : undefined
+          return { schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool => {
+            if (tool.name === 'visual_workbench' && editor()) return canvasToolSchema()
+            if (tool.name === DRAFT_ADVISOR_TOOL && compact) return compactAdvisorSchema(tool.name)
+            if (tool.name === galleryDraft?.name) return compact?.componentIds
+              ? galleryDraftToolSchema(compact.componentIds, true) : galleryDraft
+            return projectToolSchema(tool, false)
+          }) }
+        },
         execute: async input => {
           const advising = input.calls.some(call => call.name === DRAFT_ADVISOR_TOOL)
           const blocked = advising || input.calls.some(call => call.name === DRAFT_QUESTION_TOOL)
