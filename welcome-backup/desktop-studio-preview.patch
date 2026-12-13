@@ -25,14 +25,14 @@ index 484aa278c3995e2aa07e9b4514ce5ea38f631da9..eb0facac02efe6e81d20d9f1b6ce65ed
  ```powershell
  pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Preview
 diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
-index 967634d448bc3c19e6afb36a0f879248a86c9299..08a122796462b5e9f7ca538f2b688eb988a75fad 100644
+index 967634d448bc3c19e6afb36a0f879248a86c9299..47eb3a812870fa65383839829e74079256cfc6f1 100644
 --- a/plugin-project/zx-visual-workbench/package.json
 +++ b/plugin-project/zx-visual-workbench/package.json
 @@ -1,6 +1,6 @@
  {
    "name": "zx-visual-workbench",
 -  "version": "1.8.116",
-+  "version": "1.8.117",
++  "version": "1.8.118",
    "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
    "icon": "./dist/assets/icon.svg",
    "type": "module",

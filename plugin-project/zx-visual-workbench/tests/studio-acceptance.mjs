@@ -25,7 +25,8 @@ export async function verifyStudioFlow(page, {readWork,capture}) {
   await page.getByRole('status').filter({hasText:'已保存到'}).waitFor()
   const chart = await readWork('部门人数图')
   assert.equal(chart.studio.views.length,2)
-  assert.deepEqual(chart.dataSources[0].rows,[{部门:'研发',在职人数:14},{部门:'运营',在职人数:9}])
+  // CSV snapshots preserve cell text so identifier columns can retain leading zeros.
+  assert.deepEqual(chart.dataSources[0].rows.map(row=>[row.部门,Number(row.在职人数)]),[['研发',14],['运营',9]])
   assert.equal(chart.description,'用于核对在职人数')
   await page.locator('.vw-gallery-home').click()
   await action('制作一组图').click()
@@ -57,6 +58,8 @@ export async function verifyStudioFlow(page, {readWork,capture}) {
   assert.equal(await groupCharts.nth(1).getByText(/清除筛选/u).count(),0)
   await page.mouse.click(slicePoint.x,slicePoint.y)
   await groupCharts.nth(1).getByText(/清除筛选/u).waitFor()
+  await page.mouse.move(2,2)
+  if (capture) await page.locator('.zx-studio').screenshot({path:join(capture,'group-linked.png')})
   await action('保存到我的数图').click()
   await choice.getByLabel('名称',{exact:true}).fill('部门图组')
   await action('确认保存',choice).click()

@@ -1,4 +1,6 @@
 export const STUDIO_CSS = `
+/* A fitted canvas changes height with width. Reserve the gutter even at the overflow threshold. */
+.vw-gallery-scroll:has(> .zx-studio) { scrollbar-gutter:stable; }
 .zx-studio {
   --studio-accent: #146048;
   --studio-tint: color-mix(in srgb,var(--studio-accent) 10%,var(--wg-panel));
