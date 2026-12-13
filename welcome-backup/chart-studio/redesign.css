@@ -303,6 +303,31 @@ body[data-direction="source"][data-theme="dark"] {
 .group-slot .chart { flex: 1; min-height: 165px; height: 185px; }
 .group-plot { min-width: 0; }
 .group-plot .chart { height: 150px; }
+.group-picker-search,.group-link-form select {
+  min-width: 0; color: var(--ink); background: var(--base); border: 1px solid var(--line); border-radius: 7px;
+  padding: 8px 10px; min-height: 39px; font: inherit;
+}
+.group-picker-search { display: block; width: 100%; margin-bottom: 10px; }
+.group-link-form { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 12px; }
+.group-link-form > label { min-width: 0; display: grid; gap: 5px; font-weight: 600; }
+.group-link-form fieldset { margin: 0; padding: 7px 11px 10px; min-width: 0; border: 1px solid var(--line); border-radius: 7px; }
+.group-link-form legend { padding-inline: 4px; font-weight: 600; }
+.group-link-form fieldset label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+.group-link-form fieldset input { accent-color: var(--accent); }
+.group-link-form > :is(fieldset,p,.actions) { grid-column: 1/-1; }
+.group-link-form > .actions { justify-content: flex-end; }
+.group-link-form button:disabled { cursor: default; opacity: .6; }
+.group-link-rules { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.group-link-rules h3 { font: 650 14px/1.5 var(--sans); }
+.group-link-rules ul { margin: 3px 0 0; padding: 0; }
+.group-link-rules li { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); }
+.group-link-status { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px;
+  margin-block: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); background: var(--surface); font-size: 13px; }
+.group-link-status .btn { min-height: 32px; }
+.group-area-link-label { display: block; color: var(--accent); font-size: 12px; margin-block: 3px 0; }
+.board-group .group-link-status { margin: 8px 10px 0; }
+.group-chart-empty { padding: 20px 12px; color: var(--muted); text-align: center; }
+.summary-table .group-cell-filter { min-height: 30px; padding: 2px 4px; text-decoration: underline; text-underline-offset: 3px; }
 .group-editor button:disabled { opacity: .55; cursor: default; }
 .custom-layout { display: grid; gap: 12px; }
 .custom-layout label { display: grid; gap: 5px; font-weight: 600; min-width: 0; }

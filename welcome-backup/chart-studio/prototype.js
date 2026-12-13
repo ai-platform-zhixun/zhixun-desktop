@@ -21,6 +21,7 @@ const iconPaths = {
   horizontal: 'M4 4v16h16M8 8h5m-5 4h11m-11 4h8',
   stacked: 'M3 4v16h18M7 16V9h4v7m3 0V5h4v11M7 13h4m3-3h4',
   metric: 'M4 5h16v14H4zM8 14l3-4v5m3-5h3l-2 5',
+  link: 'M10 7H8a5 5 0 1 0 0 10h2m4-10h2a5 5 0 1 1 0 10h-2M8 12h8',
 }
 
 function icon(name, extra = '') {
@@ -38,10 +39,12 @@ const sources = window.HR_PROTOTYPE_SOURCES
 sources.roster.types.push('horizontal','metric')
 sources.monthly.types.push('horizontal','stacked')
 sources.hours.types.push('horizontal')
-const departmentStack = [...new Set(sources.monthly.details.map(row => row[2]))].map(name => ({
-  name, values: sources.monthly.summary.map(([month]) => new Set(sources.monthly.details
-    .filter(row => row[0] === month && row[2] === name).map(row => row[1])).size),
-}))
+function departmentStack(source) {
+  return [...new Set(source.details.map(row => row[2]))].map(name => ({
+    name, values: source.summary.map(([month]) => new Set(source.details
+      .filter(row => row[0] === month && row[2] === name).map(row => row[1])).size),
+  }))
+}
 const suggestedTitle = (source,type) => type === 'metric' ? '在职总人数' : type === 'stacked' ? '各部门月末在职人数' : source.title
 const direction = document.body.dataset.direction
 const directionNames = { native: '分析台', result: '预览室', source: '制图目录' }
@@ -110,8 +113,12 @@ const state = {
   type: 'bar', palette: 'blue', appearance: 'plain', selectedView: '', views: [], editId: '', details: false, detailLabel: '',
   prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
   chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'', groupCustomLayout:null,
+  groupLinks:[],
 }
 const charts = new Map()
+const renderedGroups = new Map()
+const groupSelections = new Map()
+let linkDraft
 let toastTimer = 0
 let nextId = Date.now()
 
@@ -217,11 +224,11 @@ function chat(source) {
     </section></aside>`
 }
 
-function dataTable(source, details = false, group = '') {
+function dataTable(source, details = false, group = '', renderCategory) {
   const rows = details ? source.details.filter(row => !group || row[0] === group) : source.summary
   const columns = details ? source.columns : [source.category, source.value + '（' + source.unit + '）']
   return `<div class="table-wrap"><table class="summary-table"><thead><tr>${columns.map(label => `<th scope="col">${escape(label)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    <tbody>${rows.map(row => `<tr>${row.map((cell,index) => `<td>${index === 0 && renderCategory ? renderCategory(cell) : escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
 
 function componentCards({ source: sourceKey, type: selectedType, palette } = {}, action = 'type') {
@@ -251,6 +258,95 @@ function componentLibrary() {
 function renderChartBody(key, type, palette, extra = '', appearance = 'plain') {
   return type === 'table' ? dataTable(sources[key])
     : `<div class="chart" data-chart="${key}" data-type="${type}" data-palette="${palette}" data-appearance="${appearance}" ${extra}></div>`
+}
+
+const linkableFields = {roster:['部门'],monthly:['月份','部门'],hours:['月份']}
+
+function groupSourceFields(item) {
+  if (item.type === 'metric') return []
+  return item.type === 'stacked' ? linkableFields[item.source] : [sources[item.source].category]
+}
+
+function compatibleGroupLinks(items, links) {
+  if (!Array.isArray(links)) return []
+  return links.flatMap(link => {
+    const source = items.find(item => item.slot === link.source)
+    if (!source || !groupSourceFields(source).includes(link.field)) return []
+    const targets = link.targets.filter(slot => slot !== link.source && items.some(item => item.slot === slot
+      && linkableFields[item.source].includes(link.field)))
+    return targets.length ? [{...link,targets}] : []
+  })
+}
+
+function linkedGroupData(item, filters) {
+  const source = sources[item.source]
+  if (!filters.length) return source
+  const byColumn = filters.map(filter => [source.columns.indexOf(filter.field),filter.value])
+  const details = source.details.filter(row => byColumn.every(([index,value]) => row[index] === value))
+  const byCategory = new Map()
+  for (const row of details) {
+    const category = row[0]
+    if (item.source === 'hours') {
+      byCategory.set(category,(byCategory.get(category) ?? 0) + row[3])
+    } else {
+      if (!byCategory.has(category)) byCategory.set(category,new Set())
+      byCategory.get(category).add(row[1])
+    }
+  }
+  const summary = source.summary.filter(([key]) => byCategory.has(key)).map(([key]) => {
+    const value = byCategory.get(key)
+    return [key,typeof value === 'number' ? value : value.size]
+  })
+  return {...source,summary,details,total:summary.reduce((sum,[,value]) => sum + value,0)}
+}
+
+function registerGroup(scope, items, links = []) {
+  const activeLinks = compatibleGroupLinks(items,links)
+  const selections = groupSelections.get(scope)
+  const filters = activeLinks.filter(link => selections?.has(link.source))
+    .map(link => ({...link,value:selections.get(link.source)}))
+  const context = {scope,links:activeLinks,filters,data:new Map()}
+  renderedGroups.set(scope,context)
+  return context
+}
+
+function renderGroupChart(item, context) {
+  const source = linkedGroupData(item,context.filters.filter(filter => filter.targets.includes(item.slot)))
+  const outgoing = context.links.find(link => link.source === item.slot)
+  context.data.set(item.slot,source)
+  if (source.summary.length === 0) return '<p class="group-chart-empty" role="status">当前筛选下没有数据。</p>'
+  if (item.type === 'table') return dataTable(source,false,'',outgoing ? name =>
+    button(name,'group-filter-value',{style:'ghost group-cell-filter',value:JSON.stringify([context.scope,item.slot,name])}) : undefined)
+  const attributes = `data-link-scope="${escape(context.scope)}" data-link-area="${escape(item.slot)}"`
+  return renderChartBody(item.source,item.type,item.palette,attributes,item.appearance)
+}
+
+function groupLinkStatus(context) {
+  if (!context.links.length) return ''
+  return `<div class="group-link-status"><span role="status">${context.filters.length
+    ? '当前筛选 · ' + context.filters.map(filter => escape(filter.field) + '：' + escape(filter.value)).join(' · ')
+    : '点击来源图中的类别，筛选关联区域。'}</span>
+    ${context.filters.length ? button('清除筛选','group-filter-clear',{style:'ghost',value:context.scope}) : ''}</div>`
+}
+
+function groupAreaLinkLabel(item, context) {
+  const incoming = context.filters.filter(filter => filter.targets.includes(item.slot))
+  const outgoing = context.links.find(link => link.source === item.slot)
+  const labels = incoming.map(filter => filter.field + '：' + filter.value)
+  if (outgoing) labels.push('联动来源 · ' + outgoing.field)
+  return labels.length ? `<span class="group-area-link-label">${escape(labels.join(' · '))}</span>` : ''
+}
+
+function applyGroupSelection(scope, slot, name, seriesName) {
+  const context = renderedGroups.get(scope)
+  const link = context?.links.find(rule => rule.source === slot)
+  const value = link?.field === '部门' && seriesName ? seriesName : name
+  if (!link || typeof value !== 'string' || !value) return
+  const selections = groupSelections.get(scope) ?? new Map()
+  if (selections.get(slot) === value) selections.delete(slot)
+  else selections.set(slot,value)
+  groupSelections.set(scope,selections)
+  render()
 }
 
 function studioFigure(source) {
@@ -310,8 +406,11 @@ function assetTile(asset, owner = '') {
     <footer class="tile-foot">${button('打开看板','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
   if (asset.kind === 'group') {
     const layout = asset.layoutSpec ?? findGroupLayout(asset.layoutId,asset.items.length)
-    const content = owner === 'board'
-      ? `<div class="group-plots" ${layout ? `data-templated style="${layoutStyle(layout)}"` : ''}>${asset.items.map(item => `<section class="group-plot" ${layout ? `style="grid-area:${item.slot}"` : ''}><h3>${escape(item.title)}</h3>${renderChartBody(item.source,item.type,item.palette,'',item.appearance)}</section>`).join('')}</div>`
+    const context = owner === 'board' ? registerGroup('board-' + asset.slot,asset.items,asset.links) : null
+    const content = context
+      ? `${groupLinkStatus(context)}<div class="group-plots" ${layout ? `data-templated style="${layoutStyle(layout)}"` : ''}>
+        ${asset.items.map(item => `<section class="group-plot" ${layout ? `style="grid-area:${item.slot}"` : ''}><h3>${escape(item.title)}</h3>
+          ${groupAreaLinkLabel(item,context)}${renderGroupChart(item,context)}</section>`).join('')}</div>`
       : `<div class="table-wrap"><table class="summary-table"><tbody>${asset.items.map(item => `<tr><td>${escape(item.title)}</td><td>${typeNames[item.type]}</td></tr>`).join('')}</tbody></table></div>`
     return `<article class="tile ${owner==='board' ? 'board-group' : ''}"><header class="tile-head"><div><h2>${escape(asset.title)}</h2><small>${layout ? escape(layout.name) + ' · ' : ''}${asset.items.length} 张图</small></div>${icon('group')}</header>
       ${content}${owner ? '' : assetDescription(asset)}
@@ -352,6 +451,7 @@ function groupEditor() {
       <section aria-label="图组模板库" class="group-template-library">${groupLayouts.map(groupTemplateCard).join('')}</section></main>`
   }
   const areas = layoutAreas(layout)
+  const context = registerGroup('editor',state.group,state.groupLinks)
   const active = state.group.find(item => item.slot === state.groupTarget)
   const areaLabel = '区域 ' + (areas.indexOf(state.groupTarget) + 1)
   const slots = areas.map((area,index) => {
@@ -360,16 +460,19 @@ function groupEditor() {
     const selected = state.groupTarget === area
     return `<section class="group-slot" aria-label="${label}" data-area="${area}" data-active="${selected}" data-filled="${Boolean(item)}" style="grid-area:${area}">
       ${item ? `<header><div>${button(label,'select-group-slot',{style:'ghost group-area-control',value:area,pressed:selected})}
-        <h2>${escape(item.title)}</h2><small>${escape(sources[item.source].name)}</small></div>
+        <h2>${escape(item.title)}</h2><small>${escape(sources[item.source].name)}</small>
+        ${groupAreaLinkLabel(item,context)}</div>
         <div class="actions">${item.views?.length > 1 ? button('切换视图','slot-view',{style:'ghost',value:area}) : ''}
           ${button('清空','remove',{style:'ghost',value:area})}</div></header>
-        ${renderChartBody(item.source,item.type,item.palette,'',item.appearance)}`
-      : `${button(label,'select-group-slot',{glyph:'plus',value:area,pressed:selected})}<span>待填组件</span>`}</section>`
+        ${renderGroupChart(item,context)}`
+      : `${button(label,'select-group-slot',{glyph:'plus',value:area,pressed:selected})}
+        ${button('选已有图','group-slot',{style:'ghost',glyph:'library',value:area})}`}</section>`
   }).join('')
   const complete = state.group.length === areas.length
   return `<main class="collection group-editor">
     <header class="collection-head"><div><h1>制作图组</h1><p>${layout.name} · 已填 ${state.group.length}/${areas.length} 个区域</p></div>
-      <div class="actions">${button('调整布局','custom-layout-start',{glyph:'group'})}${button('更换模板','group-layout-open')}
+      <div class="actions">${button('数据联动','group-links',{glyph:'link'})}
+        ${button('调整布局','custom-layout-start',{glyph:'group'})}${button('更换模板','group-layout-open')}
         <button type="button" data-act="save-group" class="btn primary" ${complete ? '' : 'disabled'}>${icon('save')}保存图组</button></div></header>
     <label class="group-name">图组名称<input id="group-title" maxlength="96" value="${escape(state.groupTitle)}" placeholder="${layout.name}"></label>
     <section class="studio-library group-library" aria-labelledby="group-library-title"><header>
@@ -378,7 +481,7 @@ function groupEditor() {
       ${button('更换数据','group-component-data',{style:'ghost',glyph:'source',value:state.groupTarget + '|' + active.type})}` : ''}
       ${button('从我的数图选图','group-slot',{glyph:'library',value:state.groupTarget})}</div></header>
       ${componentCards(active,'group-component')}</section>
-    <div class="group-stage" style="${layoutStyle(layout)}">${slots}</div></main>`
+    ${groupLinkStatus(context)}<div class="group-stage" style="${layoutStyle(layout)}">${slots}</div></main>`
 }
 
 function collection() {
@@ -409,6 +512,7 @@ function collection() {
 function render() {
   for (const chart of charts.values()) chart.dispose()
   charts.clear()
+  renderedGroups.clear()
   document.getElementById('toast').textContent = ''
   document.body.dataset.theme = state.theme
   document.body.dataset.screen = state.page
@@ -449,7 +553,10 @@ function chartColors(theme, palette) {
 function drawCharts() {
   for (const node of document.querySelectorAll('[data-chart]')) {
     if (charts.has(node) || !node.clientWidth) continue
-    const source = sources[node.dataset.chart] ?? dashboardExample[node.dataset.chart]
+    const scope = node.dataset.linkScope
+    const slot = node.dataset.linkArea
+    const context = renderedGroups.get(scope)
+    const source = context?.data.get(slot) ?? sources[node.dataset.chart] ?? dashboardExample[node.dataset.chart]
     const type = node.dataset.type
     const theme = getTheme(node)
     const colors = chartColors(theme,node.dataset.palette)
@@ -492,7 +599,7 @@ function drawCharts() {
       xAxis:horizontal ? valueAxis : categoryAxis,
       yAxis:horizontal ? categoryAxis : valueAxis,
       ...(stacked && !compact ? {legend:{type:'scroll',bottom:4,textStyle:{color:theme.ink},pageTextStyle:{color:theme.muted}}} : {}),
-      series:stacked ? departmentStack.map(dept => ({type:'bar',name:dept.name,data:dept.values,stack:'headcount',barMaxWidth:46}))
+      series:stacked ? departmentStack(source).map(dept => ({type:'bar',name:dept.name,data:dept.values,stack:'headcount',barMaxWidth:46}))
         : [{type:horizontal ? 'bar' : type,data:source.summary.map(([,value])=>value), name:source.value,
         ...(trend || type === 'line' && (dashboard || node.dataset.appearance === 'area') ? {areaStyle:{color,opacity:.14},lineStyle:{width:dashboard ? 2 : 3}} : {}),
         barMaxWidth:dashboard ? 19 : compact ? 42 : 52,itemStyle:{color,borderRadius:type==='bar' ? [3,3,0,0] : 0},symbol:'circle',symbolSize:dashboard ? 4 : 7,
@@ -500,6 +607,9 @@ function drawCharts() {
     }
     const chart = echarts.init(node,null,{renderer:'svg'})
     chart.setOption(option)
+    if (context?.links.some(link => link.source === slot)) chart.on('click','series', item => {
+      applyGroupSelection(scope,slot,item.name,stacked ? item.seriesName : undefined)
+    })
     if (node.dataset.inspect) chart.on('click', item => {
       state.detailLabel = item.name
       state.details = true
@@ -589,7 +699,9 @@ function saveCollection(form) {
   const title = layout ? String(data.get('title')).trim() || layout.name : '人力看板'
   const description = layout ? {user:String(data.get('user')).trim(),ai:String(data.get('ai')).trim()} : undefined
   const layoutSpec = layout?.id.startsWith('custom-') ? copy(layout) : undefined
-  if (!saveAsset({id,kind,title,items:copy(ordered),...(layout ? {layoutId:layout.id,layoutSpec,description} : {})})) {
+  if (!saveAsset({id,kind,title,items:copy(ordered),...(layout ? {
+    layoutId:layout.id,layoutSpec,description,links:compatibleGroupLinks(items,state.groupLinks),
+  } : {})})) {
     if (form) form.querySelector('[role=alert]').textContent = '无法写入本地存储，成果尚未保存。'
     return
   }
@@ -609,9 +721,11 @@ function openChart(id) {
 }
 
 function newScreen(page) {
+  groupSelections.clear()
   if (page === 'single') Object.assign(state,{source:'',type:'bar',palette:'blue',appearance:'plain',selectedView:'',views:[],editId:'',chartTitle:'',description:{},details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
   if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
-  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},groupLegacyCount:0,groupTarget:'',groupCustomLayout:null})
+  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},
+    groupLegacyCount:0,groupTarget:'',groupCustomLayout:null,groupLinks:[]})
   state.page = page
   render()
   window.scrollTo(0,0)
@@ -700,9 +814,18 @@ function openDialog(kind, value = '') {
     const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
     title = '从我的数图为区域 ' + (layoutAreas(layout).indexOf(value) + 1) + ' 选图'
     const saved = state.assets.filter(asset => asset.kind === 'chart')
-    content = saved.length ? saved.map(asset => sourceRow(asset.title,[sources[asset.source].name,
-        (asset.description?.user || asset.description?.ai || '').slice(0,70)].filter(Boolean).join(' · '),
-        'fill-saved-chart',value + '|' + asset.id,asset.type)).join('') : '<p>暂无已保存的图。可以返回组件库，选组件后用人力样例出图。</p>'
+    content = saved.length ? `<input id="group-chart-search" class="group-picker-search" type="search" aria-label="搜索已有图"
+      placeholder="搜索图名、说明或数据集"><div id="group-chart-options">${saved.map(asset => {
+        const name = sources[asset.source].name
+        const description = asset.description?.user || asset.description?.ai || ''
+        const search = [asset.title,name,asset.description?.user,asset.description?.ai].join(' ').toLowerCase()
+        return `<div data-chart-search="${escape(search)}">${sourceRow(asset.title,[name,description.slice(0,70)].filter(Boolean).join(' · '),
+          'fill-saved-chart',value + '|' + asset.id,asset.type)}</div>`
+      }).join('')}</div><p id="group-picker-empty" role="status" hidden>没有符合条件的图。</p>`
+      : '<p>暂无已保存的图。可以返回组件库，选组件后用人力样例出图。</p>'
+  } else if (kind === 'group-links') {
+    title = '数据联动'
+    content = groupLinkConfiguration()
   } else if (kind === 'group-component-data') {
     const [slot,type] = value.split('|')
     const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
@@ -734,6 +857,65 @@ function closeDialog() {
   if (node.open) node.close()
 }
 
+function groupAreaName(layout, slot) {
+  return '区域 ' + (layoutAreas(layout).indexOf(slot) + 1)
+}
+
+function editGroupLink(slot, field) {
+  const item = state.group.find(chart => chart.slot === slot)
+  const from = (item && groupSourceFields(item).length ? item : null)
+    ?? state.group.find(chart => groupSourceFields(chart).length)
+  const existing = state.groupLinks.find(rule => rule.source === from?.slot)
+  const selectedField = field ?? existing?.field ?? (from ? groupSourceFields(from)[0] : '')
+  linkDraft = {source:from?.slot ?? '',field:selectedField,targets:existing?.field === selectedField ? existing.targets : [],error:''}
+  openDialog('group-links')
+}
+
+function groupLinkConfiguration() {
+  const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
+  const source = state.group.find(item => item.slot === linkDraft.source)
+  const candidates = state.group.filter(item => groupSourceFields(item).length)
+  const targets = state.group.filter(item => item.slot !== linkDraft.source && linkableFields[item.source].includes(linkDraft.field))
+  const itemLabel = item => escape(groupAreaName(layout,item.slot) + ' · ' + item.title)
+  if (!source || state.group.length < 2) return '<p>先填好至少两个区域，再指定点击哪张图、筛选哪些区域。</p>'
+  const rules = state.groupLinks.map(rule =>
+    `<li><span>${groupAreaName(layout,rule.source)} → ${rule.targets.map(slot => groupAreaName(layout,slot)).join('、')} · ${escape(rule.field)}</span>
+      ${button('移除此规则','remove-group-link',{style:'ghost',value:rule.source})}</li>`).join('')
+  return `<p>点击来源图中的类别，用同一个字段筛选目标区域。</p>
+    <form id="group-link-form" class="group-link-form">
+      <label>来源区域<select id="group-link-source">${candidates.map(item => `<option value="${item.slot}" ${source.slot === item.slot ? 'selected' : ''}>${itemLabel(item)}</option>`).join('')}</select></label>
+      <label>匹配字段<select id="group-link-field">${groupSourceFields(source).map(field =>
+        `<option value="${escape(field)}" ${field === linkDraft.field ? 'selected' : ''}>${escape(field)}</option>`).join('')}</select></label>
+      <fieldset><legend>目标区域</legend>${targets.length ? targets.map(item => `<label>
+        <input type="checkbox" name="target" value="${item.slot}" ${linkDraft.targets.includes(item.slot) ? 'checked' : ''}>
+        <span>${itemLabel(item)}</span></label>`).join('') : '<p>其他区域还没有可匹配的字段。</p>'}</fieldset>
+      <p class="chart-save-error" role="alert">${escape(linkDraft.error)}</p>
+      <div class="actions">${button('取消','close',{style:'ghost'})}
+        <button class="btn primary" type="submit" ${targets.length ? '' : 'disabled'}>启用联动</button></div></form>
+    ${rules ? `<section class="group-link-rules"><h3>已启用的联动</h3><ul>${rules}</ul></section>` : ''}`
+}
+
+function saveGroupLink(form) {
+  const targets = new FormData(form).getAll('target')
+  if (!targets.length) {
+    form.querySelector('[role=alert]').textContent = '请至少选择一个目标区域。'
+    return
+  }
+  const rule = {source:linkDraft.source,field:linkDraft.field,targets}
+  state.groupLinks = compatibleGroupLinks(state.group,[...state.groupLinks.filter(link => link.source !== rule.source),rule])
+  groupSelections.get('editor')?.delete(rule.source)
+  closeDialog()
+  render()
+  notify('联动已启用，点击来源图试一下。')
+}
+
+function refreshGroupLinks() {
+  const previous = state.groupLinks.reduce((count,link) => count + link.targets.length,0)
+  state.groupLinks = compatibleGroupLinks(state.group,state.groupLinks)
+  groupSelections.delete('editor')
+  return state.groupLinks.reduce((count,link) => count + link.targets.length,0) < previous
+}
+
 function changeGroupLayout(id, customLayout) {
   const layout = customLayout ?? findGroupLayout(id)
   const slots = layoutAreas(layout)
@@ -746,7 +928,12 @@ function changeGroupLayout(id, customLayout) {
     const ordered = layoutAreas(previous).map(slot => state.group.find(item => item.slot === slot)).filter(Boolean)
     const preserved = customLayout ? ordered.filter(item => slots.includes(item.slot)) : []
     const available = slots.filter(slot => !preserved.some(item => item.slot === slot))
-    state.group = [...preserved,...ordered.filter(item => !preserved.includes(item)).map((item,index) => ({...item,slot:available[index]}))]
+    const placement = new Map(preserved.map(item => [item.slot,item.slot]))
+    ordered.filter(item => !preserved.includes(item)).forEach((item,index) => placement.set(item.slot,available[index]))
+    state.group = ordered.map(item => ({...item,slot:placement.get(item.slot)}))
+    state.groupLinks = state.groupLinks.map(rule => ({...rule,source:placement.get(rule.source),
+      targets:rule.targets.map(slot => placement.get(slot))}))
+    refreshGroupLinks()
   }
   state.groupLayout = id
   state.groupCustomLayout = id.startsWith('custom-') ? layout : null
@@ -841,6 +1028,7 @@ function applyCustomLayout(saveTemplate) {
 function openCollection(id) {
   const asset = state.assets.find(item => item.id === id && (item.kind === 'group' || item.kind === 'board'))
   if (!asset) return
+  groupSelections.clear()
   Object.assign(state,{page:asset.kind,[asset.kind]:copy(asset.items),collectionId:asset.id})
   if (asset.kind === 'group') {
     const legacy = groupLayouts.find(layout => layoutAreas(layout).length === Math.max(2,asset.items.length))?.id ?? 'legacy'
@@ -848,7 +1036,8 @@ function openCollection(id) {
     const slots = layoutAreas(layout)
     state.group = state.group.map((item,index) => ({...item,slot:asset.layoutId ? item.slot : slots[index]}))
     Object.assign(state,{groupTitle:asset.title,groupDescription:asset.description ?? {},groupLayout:layout.id,groupChoosing:false,
-      groupLegacyCount:asset.items.length,groupTarget:slots[0],groupCustomLayout:asset.layoutSpec ?? null})
+      groupLegacyCount:asset.items.length,groupTarget:slots[0],groupCustomLayout:asset.layoutSpec ?? null,
+      groupLinks:compatibleGroupLinks(state.group,asset.links ?? [])})
   }
   render()
 }
@@ -859,8 +1048,10 @@ function fillGroupSlot(slot, chart) {
   const replacing = state.group.some(item => item.slot === slot)
   state.group = [...state.group.filter(item => item.slot !== slot),{...copy(chart),slot}]
   state.groupTarget = replacing ? slot : layoutAreas(layout).find(area => !state.group.some(item => item.slot === area)) ?? slot
+  const invalidated = refreshGroupLinks()
   closeDialog()
   render()
+  if (invalidated) notify('已移除与新图字段不匹配的联动。')
 }
 
 function selectGroupSlot(slot) {
@@ -933,7 +1124,7 @@ document.addEventListener('click', event => {
   const target = event.target.closest('[data-act]')
   if (!target) {
     const slot = event.target.closest('.group-slot')
-    if (slot) selectGroupSlot(slot.dataset.area)
+    if (slot && !event.target.closest('[data-chart]')) selectGroupSlot(slot.dataset.area)
     return
   }
   const { act, value } = target.dataset
@@ -941,7 +1132,18 @@ document.addEventListener('click', event => {
     case 'go': newScreen(value); break
     case 'library-kind': state.library = value; state.assetQuery = ''; newScreen('library'); break
     case 'theme': state.theme = state.theme === 'light' ? 'dark' : 'light'; render(); break
-    case 'data': case 'style': case 'group-style': case 'add': case 'group-slot': case 'group-component-data': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
+    case 'data': case 'style': case 'group-style': case 'add': case 'group-component-data': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
+    case 'group-slot': selectGroupSlot(value); openDialog(act,value); break
+    case 'group-links': editGroupLink(state.groupTarget); break
+    case 'remove-group-link': {
+      state.groupLinks = state.groupLinks.filter(link => link.source !== value)
+      groupSelections.get('editor')?.delete(value)
+      render()
+      editGroupLink(linkDraft.source)
+      break
+    }
+    case 'group-filter-value': applyGroupSelection(...JSON.parse(value)); break
+    case 'group-filter-clear': groupSelections.delete(value); render(); break
     case 'close': closeDialog(); break
     case 'source': chooseSource(value); break
     case 'source-for-type': {
@@ -1043,8 +1245,12 @@ document.addEventListener('click', event => {
     }
     case 'remove': {
       state[state.page] = state[state.page].filter(item => item.slot !== value)
-      if (state.page === 'group') state.groupTarget = value
+      const editingGroup = state.page === 'group'
+      if (editingGroup) state.groupTarget = value
+      else groupSelections.delete('board-' + value)
+      const invalidated = editingGroup && refreshGroupLinks()
       render()
+      if (invalidated) notify('已移除这个区域对应的联动。')
       break
     }
     case 'apply-slot': {
@@ -1052,7 +1258,10 @@ document.addEventListener('click', event => {
       const item = state[state.page].find(entry => entry.slot === slot)
       const view = item?.views.find(entry => entry.id === id)
       if (view) Object.assign(item,{type:view.type,palette:view.palette,appearance:view.appearance ?? 'plain'})
-      closeDialog(); render(); break
+      const invalidated = Boolean(view && state.page === 'group' && refreshGroupLinks())
+      closeDialog(); render()
+      if (invalidated) notify('已移除与当前视图字段不匹配的联动。')
+      break
     }
     case 'save-collection': saveCollection(); break
     case 'print': closeDialog(); window.print(); break
@@ -1064,6 +1273,7 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'composer') { event.preventDefault(); submitPrompt() }
   if (event.target.id === 'chart-save') { event.preventDefault(); saveChart(event.target) }
   if (event.target.id === 'group-save') { event.preventDefault(); saveCollection(event.target) }
+  if (event.target.id === 'group-link-form') { event.preventDefault(); saveGroupLink(event.target) }
   if (event.target.id === 'asset-search') {
     event.preventDefault()
     state.assetQuery = String(new FormData(event.target).get('query'))
@@ -1075,11 +1285,19 @@ document.addEventListener('input', event => {
   if (event.target.id === 'prompt') state.prompt = event.target.value
   if (event.target.id === 'group-title') state.groupTitle = event.target.value
   if (event.target.id === 'custom-layout-name') layoutDraft.name = event.target.value
+  if (event.target.id === 'group-chart-search') {
+    const query = event.target.value.trim().toLowerCase()
+    const options = [...document.querySelectorAll('#group-chart-options > [data-chart-search]')]
+    for (const option of options) option.hidden = !option.dataset.chartSearch.includes(query)
+    document.getElementById('group-picker-empty').hidden = options.some(option => !option.hidden)
+  }
   const error = event.target.form?.querySelector('.chart-save-error')
   if (error) error.textContent = ''
 })
 document.addEventListener('change', event => {
   if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
+  if (event.target.id === 'group-link-source') editGroupLink(event.target.value)
+  if (event.target.id === 'group-link-field') editGroupLink(linkDraft.source,event.target.value)
   if (event.target.id === 'custom-layout-balance') {
     layoutDraft.balance = Number(event.target.value)
     updateCustomLayout(layoutDraft.rows)
