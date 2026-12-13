@@ -9,12 +9,7 @@ const pluginVersions = new Map([
   ['dsh-worktable', '0.1.0'],
   ['dsh-market-pro', '0.1.1'],
 ])
-const skillVersions = {
-  office: '0.1.6',
-  'office-docx': '0.1.1',
-  'office-pptx': '0.1.0',
-  'office-xlsx': '0.1.0',
-}
+const officeVersion = '0.1.7'
 const assets = fileURLToPath(new URL('../../../packages/skill/skill-office/assets/', import.meta.url))
 
 /**
@@ -36,15 +31,11 @@ export async function createBasicOfficeManifest(source, output) {
     pending.delete(plugin.name)
   }
   if (dirname(input) !== dirname(destination)) throw new Error('Write the manifest beside its input so its release paths remain valid')
-  const skills = await Promise.all(Object.entries(skillVersions).map(async ([name, version]) => {
-    const bytes = await readFile(join(assets, name, 'SKILL.md'))
-    if (!bytes.toString('utf8').startsWith('---\nname: ' + name + '\n') && !bytes.toString('utf8').startsWith('---\r\nname: ' + name + '\r\n')) {
-      throw new Error('Unexpected Skill identity in ' + name)
-    }
-    return { name, version, sha256: createHash('sha256').update(bytes).digest('hex'), content: bytes.toString('base64') }
-  }))
-  await writeFile(destination, JSON.stringify({ ...manifest, edition: 'basic-office', skills }, null, 2) + '\n', { flag: 'wx' })
-  console.log('Created ' + basename(destination) + ' with four pinned plugins and four Office Skills.')
+  const bytes = await readFile(join(assets, 'office', 'SKILL.md'))
+  if (!/^---\r?\nname: office\r?\n/u.test(bytes.toString('utf8'))) throw new Error('Unexpected Office Skill identity')
+  const office = { name: 'office', version: officeVersion, sha256: createHash('sha256').update(bytes).digest('hex'), content: bytes.toString('base64') }
+  await writeFile(destination, JSON.stringify({ ...manifest, edition: 'basic-office', skills: [office] }, null, 2) + '\n', { flag: 'wx' })
+  console.log('Created ' + basename(destination) + ' with four pinned plugins and one Office Skill.')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

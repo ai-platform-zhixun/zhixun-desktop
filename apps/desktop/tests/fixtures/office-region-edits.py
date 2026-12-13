@@ -6,11 +6,14 @@ import runpy
 import sys
 
 from docx import Document
+from lxml import etree
 from openpyxl import Workbook, load_workbook
 from pptx import Presentation
 from pptx.util import Inches
 
-apply_revision = runpy.run_path(str(Path(sys.argv.pop(1))))["apply_revision"]
+editor = runpy.run_path(str(Path(sys.argv.pop(1))))
+apply_revision = editor["apply_revision"]
+merge_formula_caches = editor["merge_formula_caches"]
 
 
 class OfficeRegionTests(TestCase):
@@ -23,7 +26,7 @@ class OfficeRegionTests(TestCase):
         with ZipFile(source) as original, ZipFile(result) as revised:
             self.assertEqual(original.namelist(), revised.namelist())
             changed = [name for name in original.namelist() if original.read(name) != revised.read(name)]
-        self.assertEqual(changed, [expected])
+        self.assertEqual(changed, [expected] if isinstance(expected, str) else expected)
 
     def test_word_preserves_non_text_parts_and_runs(self):
         source = self.root / "通知.docx"
@@ -94,6 +97,67 @@ class OfficeRegionTests(TestCase):
         self.assertEqual(result.slides[0].shapes[0].text, "状态：等待确认")
         self.assertEqual(result.slides[1].shapes[0].text, "状态：已通过")
         self.verify_only_part_changed(source, output, "ppt/slides/slide2.xml")
+
+    def test_recalculation_imports_only_matching_formula_caches(self):
+        edited, computed, final = (self.root / name for name in ("编辑.xlsx", "计算.xlsx", "修订.xlsx"))
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "汇总"
+        sheet["B1"], sheet["B2"], sheet["B3"] = 120, 80, 55
+        sheet["C3"] = "=SUM(B1:B3)"
+        sheet["C3"].number_format = "#,##0.00"
+        sheet["C4"] = "=B1/B2"
+        sheet["C5"] = "=B1/0"
+        sheet["C6"] = '="通过"'
+        sheet["C7"] = "=B1=B2"
+        sheet["C8"] = "=B1-B1"
+        book.create_sheet("交叉核对")["A1"] = "=汇总!C3*2"
+        book.save(edited)
+
+        # Stand in for the calculator and give it a formula and a value it must not copy.
+        values = {
+            "C3": ("n", "255"), "C4": ("n", "999"), "C5": ("e", "#DIV/0!"),
+            "C6": ("str", "通过"), "C7": ("b", "0"), "C8": ("n", "0"), "A1": ("n", "510"),
+        }
+        with ZipFile(edited) as source, ZipFile(computed, "w") as output:
+            for part in source.namelist():
+                data = source.read(part)
+                if part.startswith("xl/worksheets/sheet"):
+                    root = etree.fromstring(data)
+                    for cell in editor["worksheet_cells"](root).values():
+                        formula = cell.find(editor["FORMULA"])
+                        if formula is not None:
+                            address = cell.get("r")
+                            kind, value = values[address]
+                            cell.set("t", kind)
+                            cell.find(editor["VALUE"]).text = value
+                            if address == "C4":
+                                formula.text = "B1+B2"
+                        elif cell.get("r") == "B1":
+                            cell.find(editor["VALUE"]).text = "999"
+                    data = etree.tostring(root)
+                output.writestr(part, data)
+
+        receipt = merge_formula_caches(edited, computed, final, "汇总", "C3:C8")
+        self.assertEqual((receipt["verified"], receipt["unverified"], receipt["errors"]), (5, 1, 1))
+        self.assertEqual(receipt["selectedResults"][0], {"cell": "C3", "status": "verified", "type": "n", "value": "255"})
+        self.assertEqual(receipt["selectedResults"][1], {"cell": "C4", "status": "unverified"})
+        formulas = load_workbook(final)
+        values = load_workbook(final, data_only=True)
+        self.assertEqual(formulas["汇总"]["C3"].value, "=SUM(B1:B3)")
+        self.assertEqual(formulas["汇总"]["C3"].number_format, "#,##0.00")
+        self.assertEqual(values["汇总"]["C3"].value, 255)
+        self.assertEqual(values["汇总"]["B1"].value, 120)
+        self.assertIsNone(values["汇总"]["C4"].value)
+        self.assertEqual(formulas["汇总"]["C4"].value, "=B1/B2")
+        self.assertEqual(values["汇总"]["C5"].data_type, "e")
+        self.assertEqual(values["汇总"]["C6"].value, "通过")
+        self.assertIs(values["汇总"]["C7"].value, False)
+        self.assertEqual(values["汇总"]["C8"].value, 0)
+        self.assertEqual(values["交叉核对"]["A1"].value, 510)
+        self.verify_only_part_changed(edited, final, ["xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"])
+        with self.assertRaises(ValueError):
+            merge_formula_caches(edited, computed, final, "汇总", "C3")
 
 
 if __name__ == "__main__":

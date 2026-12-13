@@ -20,7 +20,7 @@ const workspacePython = 'Follow an explicit user or applicable AGENTS.md require
 const names = ['office', 'office-docx', 'office-pptx', 'office-xlsx']
 
 describe('bundled Office skills', () => {
-  it('keeps routing and authoring within the progressive context budgets', async () => {
+  it('keeps the unified Office workflow and format references within their context budgets', async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
@@ -28,13 +28,15 @@ describe('bundled Office skills', () => {
       const catalog = await ctx.skills.list()
       expect(catalog.map(skill => skill.name)).toEqual(names)
       const route = (await ctx.skills.get('office'))!
-      expect(route.description).toMatch(/Draft, proofread, compare, summarize/)
-      expect(route.description).toContain('office_render, office_convert, or office_recalculate')
+      expect(route.description).toMatch(/Word, Excel, PowerPoint and PDF/)
       expect(route.content).toContain('absolute `officeGuide` path')
       expect(route.content).toContain('`officeReader` paths')
       expect(route.content).toContain('Keep source files intact')
+      expect(route.content).toContain('--formula-cache')
+      expect(route.content).toContain('For ordinary text and cell value edits')
+      expect(route.content).not.toMatch(/Load `office-(?:docx|pptx|xlsx)`/u)
       expect(Math.ceil(route.description.length / 4)).toBeLessThanOrEqual(50)
-      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(300)
+      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(1050)
       for (const [name, previousTokens] of [['office-docx', 1688], ['office-pptx', 1879], ['office-xlsx', 2330]] as const) {
         const skill = (await ctx.skills.get(name))!
         expect(Math.ceil(skill.content.length / 4)).toBeLessThanOrEqual(Math.floor(previousTokens * 0.7))

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { createBasicOfficeManifest } from '../scripts/create-basic-office-manifest.mjs'
 import { officeAssetFilter, prepareOfficeInventory } from '../scripts/prepare-office-inventory.ts'
 import { officeFile, officeNames, readOfficeInventory } from '../src/office-inventory.ts'
 
@@ -49,4 +50,30 @@ test('the selected Word document replaces the packaged asset and inventory reche
   assert.throws(() => readOfficeInventory(root), /digest/)
   await writeFile(manager, '{}')
   assert.throws(() => prepareOfficeInventory(root, manifest), /baseline skills manager/)
+})
+
+test('the base-office manifest distributes only the unified Office Skill', async t => {
+  const parent = await realpath(tmpdir())
+  const root = await mkdtemp(join(parent, 'zhixun-office-manifest-'))
+  t.after(async () => {
+    assert.equal(dirname(await realpath(root)), parent)
+    await rm(root, { recursive: true, force: true })
+  })
+  const versions = {
+    zhixun_sidebar: '0.1.3',
+    '@michengai/dsh-skills-manager': '0.1.2',
+    'dsh-worktable': '0.1.0',
+    'dsh-market-pro': '0.1.1',
+  }
+  const input = join(root, 'plugins.json')
+  const output = join(root, 'base-office.json')
+  const plugins = Object.entries(versions).map(([name, version]) => ({ name, version, artifact: name + '-' + version + '.tgz' }))
+  await writeFile(input, JSON.stringify({ schemaVersion: 1, plugins }))
+  await createBasicOfficeManifest(input, output)
+  const manifest = JSON.parse(await readFile(output, 'utf8'))
+  assert.deepEqual(manifest.plugins, plugins)
+  assert.deepEqual(manifest.skills.map(({ name, version }) => ({ name, version })), [{ name: 'office', version: '0.1.7' }])
+  const skill = Buffer.from(manifest.skills[0].content, 'base64')
+  assert.equal(createHash('sha256').update(skill).digest('hex'), manifest.skills[0].sha256)
+  assert.match(skill.toString('utf8'), /--formula-cache/u)
 })

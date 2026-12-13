@@ -3,8 +3,9 @@ import json
 import posixpath
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from lxml import etree
 
@@ -16,6 +17,9 @@ R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 MAX_INPUT = 32 * 1024 * 1024
 MAX_EXPANDED = 160 * 1024 * 1024
+WORKBOOK = "xl/workbook.xml"
+FORMULA = f"{{{S}}}f"
+VALUE = f"{{{S}}}v"
 
 
 def tag(namespace, local):
@@ -126,13 +130,36 @@ def coordinates(cell):
 
 
 def worksheet_part(archive, requested):
-    workbook = "xl/workbook.xml"
-    sheets = read_xml(archive, workbook).find(tag(S, "sheets"))
-    if sheets is not None:
-        for sheet in sheets:
-            if sheet.get("name") == requested:
-                return relation_part(archive, workbook, sheet.get(tag(R, "id")), "xl/worksheets/")
+    for sheet in workbook_sheets(archive):
+        if sheet.get("name") == requested:
+            return sheet_part(archive, sheet)
     raise ValueError("The selected worksheet was not found")
+
+
+def workbook_sheets(archive):
+    return read_xml(archive, WORKBOOK).findall(f"{tag(S, 'sheets')}/{tag(S, 'sheet')}")
+
+
+def sheet_part(archive, sheet, *, worksheet_only=True):
+    part = relation_part(archive, WORKBOOK, sheet.get(tag(R, "id")), "xl/")
+    if part.startswith("xl/worksheets/"):
+        return part
+    if worksheet_only:
+        raise ValueError("The selected part is not a worksheet")
+    return None
+
+
+def shared_strings(archive):
+    if "xl/sharedStrings.xml" not in archive.namelist():
+        return []
+    return [
+        "".join(text.text or "" for text in part.iter(tag(S, "t")))
+        for part in read_xml(archive, "xl/sharedStrings.xml")
+    ]
+
+
+def worksheet_cells(root):
+    return {cell.get("r"): cell for cell in root.findall(f"{tag(S, 'sheetData')}/{tag(S, 'row')}/{tag(S, 'c')}")}
 
 
 def cell_value(cell, strings):
@@ -198,16 +225,10 @@ def update_cells(archive, root, plan):
     edits = plan["edits"]
     if not isinstance(edits, list) or not 1 <= len(edits) <= 200 or top > bottom or left > right:
         raise ValueError("Supply between 1 and 200 cell edits in the selected range")
-    data = root.find(tag(S, "sheetData"))
-    if data is None:
+    cells = worksheet_cells(root)
+    if not cells:
         raise ValueError("The selected worksheet has no addressable cells")
-    cells = {cell.get("r"): cell for row in data for cell in row if cell.tag == tag(S, "c")}
-    strings = []
-    if "xl/sharedStrings.xml" in archive.namelist():
-        strings = [
-            "".join(node.text or "" for node in part.iter(tag(S, "t")))
-            for part in read_xml(archive, "xl/sharedStrings.xml")
-        ]
+    strings = shared_strings(archive)
     seen = set()
     changed = []
     for edit in edits:
@@ -231,17 +252,43 @@ def update_cells(archive, root, plan):
     return changed
 
 
+def check_size(source):
+    if not source.is_file() or source.stat().st_size > MAX_INPUT:
+        raise ValueError("The source must be a regular file no larger than 32 MiB")
+
+
+def archive_entries(archive):
+    info = archive.infolist()
+    if len(info) > 10000 or len({item.filename for item in info}) != len(info) or sum(item.file_size for item in info) > MAX_EXPANDED:
+        raise ValueError("The Office package exceeds the supported archive bounds")
+    return info
+
+
+def write_revision(archive, info, destination, parts):
+    with destination.open("xb") as handle:
+        try:
+            with ZipFile(handle, "w") as output:
+                for item in info:
+                    content = parts[item.filename] if item.filename in parts else archive.read(item.filename)
+                    output.writestr(item, content)
+        except Exception:
+            handle.close()
+            destination.unlink()
+            raise
+
+
+def xml_bytes(root):
+    return etree.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
+
+
 def apply_revision(source, destination, plan):
     if source.suffix.lower() not in {".docx", ".xlsx", ".pptx"} or source.suffix.lower() != destination.suffix.lower():
         raise ValueError("The revised file must keep the same Office format")
     if source.resolve() == destination.resolve() or destination.exists():
         raise ValueError("Choose a new output filename")
-    if not source.is_file() or source.stat().st_size > MAX_INPUT:
-        raise ValueError("The source must be a regular file no larger than 32 MiB")
+    check_size(source)
     with ZipFile(source) as archive:
-        info = archive.infolist()
-        if len(info) > 10000 or len({item.filename for item in info}) != len(info) or sum(item.file_size for item in info) > MAX_EXPANDED:
-            raise ValueError("The Office package exceeds the supported archive bounds")
+        info = archive_entries(archive)
         if source.suffix.lower() == ".docx":
             part = "word/document.xml"
             root = read_xml(archive, part)
@@ -254,22 +301,117 @@ def apply_revision(source, destination, plan):
             part = worksheet_part(archive, plan["sheet"])
             root = read_xml(archive, part)
             change = update_cells(archive, root, plan)
-        updated = etree.tostring(root, encoding="UTF-8", xml_declaration=True, standalone=True)
-        with destination.open("xb") as handle:
-            try:
-                with ZipFile(handle, "w") as output:
-                    for item in info:
-                        output.writestr(item, updated if item.filename == part else archive.read(item.filename))
-            except Exception:
-                handle.close()
-                destination.unlink()
-                raise
+        write_revision(archive, info, destination, {part: xml_bytes(root)})
     return {"source": source.name, "file": destination.name, "changedPart": part, "changes": change}
 
 
+def calculated_value(formula, result, strings):
+    # Compare definitions because another application can rewrite formulas it cannot calculate faithfully.
+    other = result.find(FORMULA) if result is not None else None
+    if other is None or not formula.text or formula.text != other.text:
+        return None
+    # Normal formulas may carry calculation scheduling flags in LibreOffice exports.
+    if any(node.get("t", "normal") != "normal" or set(node.attrib) - {"t", "aca", "ca"} for node in (formula, other)):
+        return None
+    kind = result.get("t", "n")
+    raw = result.findtext(VALUE)
+    if kind == "inlineStr" and result.find(tag(S, "is")) is not None:
+        return "str", "".join(node.text or "" for node in result.iter(tag(S, "t")))
+    if raw is None:
+        return None
+    if kind == "n" and re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?", raw) and Decimal(raw).is_finite():
+        return "n", raw
+    if (kind == "b" and raw in {"0", "1"}) or kind in {"str", "e"}:
+        return kind, raw
+    if kind == "s" and raw.isdecimal() and int(raw) < len(strings):
+        return "str", strings[int(raw)]
+    return None
+
+
+def set_cache(cell, formula, cache):
+    current = cell.find(VALUE)
+    if cache is None:
+        if current is None:
+            return False
+        cell.remove(current)
+        cell.attrib.pop("t", None)
+        return True
+    kind, value = cache
+    if current is not None and (current.text or "") == value and cell.get("t", "n") == kind:
+        return False
+    if current is None:
+        current = etree.Element(VALUE)
+        formula.addnext(current)
+    current.text = value
+    if kind == "n":
+        cell.attrib.pop("t", None)
+    else:
+        cell.set("t", kind)
+    return True
+
+
+def merge_formula_caches(source, calculated, destination, selected_sheet, selected_range):
+    if any(path.suffix.lower() != ".xlsx" for path in (source, calculated, destination)):
+        raise ValueError("Formula caches require XLSX workbooks")
+    if len({path.resolve() for path in (source, calculated, destination)}) != 3 or destination.exists():
+        raise ValueError("Choose a new output filename")
+    bounds = selected_range.split(":")
+    if len(bounds) not in {1, 2}:
+        raise ValueError("Use one rectangular cell range")
+    top, left = coordinates(bounds[0])
+    bottom, right = coordinates(bounds[-1])
+    if top > bottom or left > right:
+        raise ValueError("Invalid selected range")
+    check_size(source)
+    check_size(calculated)
+    receipt = {"file": destination.name, "verified": 0, "unverified": 0, "errors": 0, "selectedResults": []}
+    with ZipFile(source) as archive, ZipFile(calculated) as computed:
+        info = archive_entries(archive)
+        archive_entries(computed)
+        selected_part = worksheet_part(archive, selected_sheet)
+        computed_sheets = {sheet.get("name"): sheet for sheet in workbook_sheets(computed)}
+        strings = shared_strings(computed)
+        parts = {}
+        for sheet in workbook_sheets(archive):
+            match = computed_sheets.get(sheet.get("name"))
+            # Chart sheets are preserved by copying the original package entry.
+            part = sheet_part(archive, sheet, worksheet_only=False)
+            if part is None:
+                continue
+            match_part = sheet_part(computed, match, worksheet_only=False) if match is not None else None
+            cached_cells = worksheet_cells(read_xml(computed, match_part)) if match_part else {}
+            root = read_xml(archive, part)
+            changed = False
+            for cell in worksheet_cells(root).values():
+                formula = cell.find(FORMULA)
+                if formula is None:
+                    continue
+                address = cell.get("r")
+                cache = calculated_value(formula, cached_cells.get(address), strings)
+                changed |= set_cache(cell, formula, cache)
+                status = "unverified" if cache is None else "errors" if cache[0] == "e" else "verified"
+                receipt[status] += 1
+                if part == selected_part and len(receipt["selectedResults"]) < 200:
+                    row, column = coordinates(address)
+                    if top <= row <= bottom and left <= column <= right:
+                        result = {"cell": address, "status": status}
+                        if cache is not None:
+                            result.update(type=cache[0], value=cache[1])
+                        receipt["selectedResults"].append(result)
+            if changed:
+                parts[part] = xml_bytes(root)
+        write_revision(archive, info, destination, parts)
+    return receipt
+
+
 def main():
+    if len(sys.argv) == 7 and sys.argv[1] == "--formula-cache":
+        source, calculated, destination = map(Path, sys.argv[2:5])
+        result = merge_formula_caches(source, calculated, destination, sys.argv[5], sys.argv[6])
+        print(json.dumps(result, ensure_ascii=True))
+        return
     if len(sys.argv) != 4:
-        raise ValueError("Usage: edit-office-region.py SOURCE REVISED EDITS.json")
+        raise ValueError("Usage: edit-office-region.py SOURCE REVISED EDITS.json | --formula-cache SOURCE CALCULATED REVISED SHEET RANGE")
     source, destination, specification = map(Path, sys.argv[1:])
     if specification.stat().st_size > 256 * 1024:
         raise ValueError("The edit plan exceeds 256 KiB")
@@ -281,6 +423,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, etree.XMLSyntaxError) as error:
+    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, BadZipFile, etree.XMLSyntaxError) as error:
         print(f"Office revision stopped: {error}", file=sys.stderr)
         sys.exit(1)
