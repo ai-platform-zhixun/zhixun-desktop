@@ -10,6 +10,8 @@
 
 [版式登记](../src/shared/designLayouts.ts)只依赖阅读角色、画幅与区域数量。模型提交 `layoutId`、稳定区域 ID、业务标题及 `role`，程序排列指标、主图、同级比较和明细。草图和成稿共享尺寸，已锁定区域会排除装不下的表达。旧大纲仍可读取它原有的列宽与权重。
 
+[布局 Skill](../skills/visual-workbench-layout/SKILL.md)在确定整页分区、修改整体版式和一次出稿时由会话加载。进入单区后，选型依据来自已确认的业务问题、组件登记和实际可用尺寸。布局 Skill 与版式登记共用工具 schema，程序校验作用范围并保存新版本。
+
 ### 决策与版本
 
 - [原生会话](../src/host/project-conversation-native.ts)和[草稿技能](../skills/visual-workbench-draft/SKILL.md)沿用 Quanthea 的分阶段规划原则。使用 ask_user_question 一次询问一个影响决策的问题。单选用于互斥方向和口径，多选用于可并存的页面内容。只给主题的常规看板请求先等答案。用户明确说逐步设计或只看分区时，首轮仅保存画幅或大纲。明确要求直接成稿、快捷模板和旧版草稿仍可走原路径。

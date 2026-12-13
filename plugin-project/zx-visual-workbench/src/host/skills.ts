@@ -17,6 +17,7 @@ const SKILL_NAMES = [
   'visual-workbench-builder',
   'visual-workbench-session',
   'visual-workbench-draft',
+  'visual-workbench-layout',
   'visual-workbench-canvas',
 ] as const
 

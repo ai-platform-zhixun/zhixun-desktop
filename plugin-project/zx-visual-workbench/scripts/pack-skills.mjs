@@ -14,7 +14,7 @@ const { values } = parseArgs({ options: { out: { type: 'string' } } })
 const skillsDir = join(pluginRoot, 'skills')
 const release = values.out === undefined ? join(pluginRoot, 'release') : resolve(values.out)
 const manifest = JSON.parse(await import('node:fs').then(fs => fs.promises.readFile(join(pluginRoot, 'package.json'), 'utf8')))
-const expected = ['visual-chart-builder', 'visual-ui-builder', 'visual-widget-builder', 'visual-workbench-builder', 'visual-workbench-session', 'visual-workbench-draft', 'visual-workbench-canvas', 'visual-workbench-acceptance']
+const expected = ['visual-chart-builder', 'visual-ui-builder', 'visual-widget-builder', 'visual-workbench-builder', 'visual-workbench-session', 'visual-workbench-draft', 'visual-workbench-layout', 'visual-workbench-canvas', 'visual-workbench-acceptance']
 
 const found = readdirSync(skillsDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
 for (const name of expected) {

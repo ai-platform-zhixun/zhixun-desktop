@@ -29,6 +29,7 @@ import { ADD_DRAFT_BLOCK, CARD_DRAFT_TITLE, draftCardRename, draftConstraintText
 import type { SessionArtifactStore } from './session-artifacts'
 import type { SessionInput } from './session-tables'
 import draftSkill from '../../skills/visual-workbench-draft/SKILL.md'
+import layoutSkill from '../../skills/visual-workbench-layout/SKILL.md'
 import canvasSkill from '../../skills/visual-workbench-canvas/SKILL.md'
 
 export { evaluateDraftTurn } from './gallery-draft-intent'
@@ -215,11 +216,11 @@ const availablePlans = DRAFT_PLANS.map(plan => `- ${plan.id} · ${plan.name.zh}�
 const availableLayouts = DESIGN_LAYOUT_IDS.map(id => id + '＝' + DESIGN_LAYOUTS[id].use).join('，')
 const skillBody = (skill: string) => skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
 const draftInstructions = `${commonGalleryRules}\n\n${skillBody(draftSkill)}\n\n可用构图方案\n${availablePlans}`
+const layoutInstructions = skillBody(layoutSkill) + '\n可用版式：' + availableLayouts
 const focusedDraftInstructions = [
   '你是智询数图工作台的可视化助手。按当前阶段和已确认的口径，只完成这一步。使用本轮原话和已确认选项。',
   '只在决定目标、画幅或业务口径确实需要用户时，用 ask_user_question 给 2–4 个短选项。已经明确的选择直接推进。',
   '画幅用 design.action=frame。分区用 plan。已确认区域用 render。区域比较用 visual_workbench_advise 提交可绘制的单图或互补组合，每个选项说明用途。',
-  '分区时选择 layoutId（' + availableLayouts + '），每区声明 role，程序负责计算尺寸。除非用户指定精确分区，不提供 columns 或 weight。',
   '指标卡、柱图、折线、饼图、表格优先用 views。每个 view 给组件、标题、示意表 ID、维度列和度量列。模型确定表达和计算口径，程序绑定字段、应用默认配置并计算布局。',
   'views 使用 dataset、category、value 和 calculation。只有 charts 才使用 example、mapping 和 props。能用默认变体就省略 variant。分区操作使用 design，省略 planId、nextRegion 和旧版卡片编辑字段。',
   '同一总体使用同一份少量示意明细。发送总计用 calculation.method=total，分类合计用 sum，计算比率须给分母。明细表只需要 dataset。单条已计算的指标可直接使用其数值列。',
@@ -471,7 +472,12 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const pendingConfirmation = new Set<ToolCallId>()
       const draftPrompt = () => {
         const run = draftTurn()
-        if (run?.intent.fullDraft || run?.intent.outlineOnly || draftPage(run?.target)?.draftContext?.design?.layoutId || compactDraft()) {
+        const intent = run?.intent
+        const planningLayout = intent?.fullDraft || intent?.outlineOnly || intent?.latestRequirement.startsWith('调整整体布局') ||
+          intent?.draft && intent.semantic && !intent.local && !run?.target && !gallery?.creationTemplateFor(ownerId) &&
+          !gallery?.creationFor(ownerId).length
+        if (planningLayout) return focusedDraftInstructions + '\n\n' + layoutInstructions
+        if (draftPage(run?.target)?.draftContext?.design?.layoutId || compactDraft()) {
           return focusedDraftInstructions
         }
         return quickGuide ? `${draftInstructions}\n\n以下常用组件可直接提交，无需查目录\n${quickGuide}` : draftInstructions

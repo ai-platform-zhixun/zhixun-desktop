@@ -1178,7 +1178,7 @@ async function observeNativeProgressive(page, restart) {
         const outline = draftContext?.design
         design = outline && { title: result.doc.name, width: outline.width, height: outline.height,
           scroll: outline.scroll, layoutId: outline.layoutId, layoutConfirmed: outline.layoutConfirmed, checked: outline.checked,
-          areas: outline.areas.map(area => ({ id: area.id, title: area.title, intent: area.intent,
+          areas: outline.areas.map(area => ({ id: area.id, title: area.title, intent: area.intent, role: area.role,
             suggestion: area.suggestion, question: area.question, options: area.options, deferred: area.deferred,
             blocks: blocks.filter(block => area.blockIds.includes(block.id))
               .map(({ id, title, componentId, x, y, width, height }) => ({ id, title, componentId, x, y, width, height })) })) }
