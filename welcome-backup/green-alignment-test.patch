@@ -1,0 +1,18 @@
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+index 97fcc3d8..fc2a8e54 100644
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -329,6 +329,13 @@ test('the default workbench gallery manages native chats, drafts and responsive
+       await page.locator(`.vw-gallery-shell[data-preview-theme="${colorScheme}"]`).waitFor()
+       assert.ok(await welcome.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
+       assert.equal(await welcome.getByRole('button').count(), 3)
++      for (const row of ['.vw-welcome-metrics', '.vw-welcome-panels']) {
++        const sizes = await welcome.locator(row).evaluate(node => Array.from(node.children, card => card.getBoundingClientRect().toJSON()))
++        assert.ok(sizes.every(card => Math.abs(card.width - sizes[0].width) < 1 && Math.abs(card.height - sizes[0].height) < 1))
++        if (width === 1200) assert.ok(sizes.every(card => Math.abs(card.top - sizes[0].top) < 1))
++      }
++      const plotInk = await welcome.locator('.vw-welcome-plot-line').evaluate(line => getComputedStyle(line).stroke)
++      assert.equal(plotInk, 'rgb(131, 221, 189)')
+       if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'welcome-' + width + '-' + colorScheme + '.png') })
+     }
+     await page.getByRole('button', { name: '制作一张图', exact: true }).click()
