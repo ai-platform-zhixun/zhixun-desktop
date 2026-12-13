@@ -80,7 +80,7 @@ const state = {
   page: 'welcome', theme: initialTheme === 'dark' || initialTheme !== 'light' && direction === 'result' ? 'dark' : 'light', source: '',
   type: 'bar', palette: 'blue', selectedView: '', views: [], editId: '', details: false, detailLabel: '',
   prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
-  chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0,
+  chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'',
 }
 const charts = new Map()
 let toastTimer = 0
@@ -195,21 +195,26 @@ function dataTable(source, details = false, group = '') {
     <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
 
-function componentLibrary(source) {
+function componentCards({ source: sourceKey, type: selectedType, palette } = {}, action = 'type') {
+  const source = sources[sourceKey]
   const ordered = ['bar', 'pie', 'line', 'table']
-  return `<section class="studio-library" aria-labelledby="studio-library-title"><h2 id="studio-library-title">组件库</h2>
-    <div class="chart-tabs studio-components" role="group" aria-label="图型">${ordered.map(type => {
-      const selected = Boolean(source && state.type === type)
+  return `<div class="chart-tabs studio-components" role="group" aria-label="图型">${ordered.map(type => {
+      const selected = Boolean(source && selectedType === type)
       const compatible = source?.types.includes(type)
       const note = source && !compatible ? type === 'line' ? '需要时间字段' : '需要可比较的分类' : ''
       const thumbnail = !compatible ? icon(type) : type === 'table'
         ? `<span class="studio-table-mini">${source.summary.slice(0,2).map(([name,value]) => `<span>${escape(name)} <b>${escape(value)}</b></span>`).join('')}</span>`
-        : `<span class="studio-chart-mini" data-chart="${state.source}" data-type="${type}" data-palette="${state.palette}" data-hero="component"></span>`
-      return `<button type="button" class="chart-tab ${selected ? 'active' : ''}" data-act="type" data-value="${type}" aria-label="${typeNames[type]}"
+        : `<span class="studio-chart-mini" data-chart="${sourceKey}" data-type="${type}" data-palette="${palette}" data-hero="component"></span>`
+      return `<button type="button" class="chart-tab ${selected ? 'active' : ''}" data-act="${action}" data-value="${type}" aria-label="${typeNames[type]}"
         aria-pressed="${selected}" ${note ? 'aria-describedby="component-note-' + type + '"' : ''}>
         <span class="studio-thumbnail" aria-hidden="true">${thumbnail}</span><span>${typeNames[type]}</span>
         ${note ? `<small id="component-note-${type}">${note}</small>` : ''}</button>`
-    }).join('')}</div></section>`
+    }).join('')}</div>`
+}
+
+function componentLibrary() {
+  return `<section class="studio-library" aria-labelledby="studio-library-title"><h2 id="studio-library-title">组件库</h2>
+    ${componentCards(state)}</section>`
 }
 
 function renderChartBody(key, type, palette, extra = '') {
@@ -233,7 +238,7 @@ function studioFigure(source) {
 
 function studio() {
   const source = sources[state.source]
-  return `<div class="editor studio-editor">${chat(source)}<main class="studio-workbench">${componentLibrary(source)}
+  return `<div class="editor studio-editor">${chat(source)}<main class="studio-workbench">${componentLibrary()}
     <div class="preview">${studioPreview(source)}</div></main></div>`
 }
 
@@ -309,15 +314,19 @@ function groupEditor() {
       <section aria-label="图组模板库" class="group-template-library">${cards}</section></main>`
   }
   const areas = layoutAreas(layout)
+  const active = state.group.find(item => item.slot === state.groupTarget)
+  const areaLabel = '区域 ' + (areas.indexOf(state.groupTarget) + 1)
   const slots = areas.map((area,index) => {
     const item = state.group.find(entry => entry.slot === area)
     const label = '区域 ' + (index + 1)
-    return `<section class="group-slot" aria-label="${label}" data-filled="${Boolean(item)}" style="grid-area:${area}">
-      ${item ? `<header><div><small>${label}</small><h2>${escape(item.title)}</h2></div>
+    const selected = state.groupTarget === area
+    return `<section class="group-slot" aria-label="${label}" data-area="${area}" data-active="${selected}" data-filled="${Boolean(item)}" style="grid-area:${area}">
+      ${item ? `<header><div>${button(label,'select-group-slot',{style:'ghost group-area-control',value:area,pressed:selected})}
+        <h2>${escape(item.title)}</h2><small>${escape(sources[item.source].name)}</small></div>
         <div class="actions">${item.views?.length > 1 ? button('切换视图','slot-view',{style:'ghost',value:area}) : ''}
-          ${button('换图','group-slot',{style:'ghost',value:area})}${button('清空','remove',{style:'ghost',value:area})}</div></header>
+          ${button('清空','remove',{style:'ghost',value:area})}</div></header>
         ${renderChartBody(item.source,item.type,item.palette)}`
-      : `<span>${label}</span>${button('添加图表','group-slot',{glyph:'plus',value:area})}`}</section>`
+      : `${button(label,'select-group-slot',{glyph:'plus',value:area,pressed:selected})}<span>待填组件</span>`}</section>`
   }).join('')
   const complete = state.group.length === areas.length
   return `<main class="collection group-editor">
@@ -325,6 +334,11 @@ function groupEditor() {
       <div class="actions">${button('更换模板','group-layout-open')}
         <button type="button" data-act="save-group" class="btn primary" ${complete ? '' : 'disabled'}>${icon('save')}保存图组</button></div></header>
     <label class="group-name">图组名称<input id="group-title" maxlength="96" value="${escape(state.groupTitle)}" placeholder="${layout.name}"></label>
+    <section class="studio-library group-library" aria-labelledby="group-library-title"><header>
+      <div><h2 id="group-library-title">组件库</h2><p role="status">当前编辑 ${areaLabel}${active ? ' · ' + escape(sources[active.source].name) : ' · 选择一个组件'}</p></div>
+      <div class="actions">${active ? button('更换数据','group-component-data',{style:'ghost',glyph:'source',value:state.groupTarget + '|' + active.type}) : ''}
+      ${button('从我的数图选图','group-slot',{glyph:'library',value:state.groupTarget})}</div></header>
+      ${componentCards(active,'group-component')}</section>
     <div class="group-stage" style="${layoutStyle(layout)}">${slots}</div></main>`
 }
 
@@ -536,7 +550,7 @@ function openChart(id) {
 function newScreen(page) {
   if (page === 'single') Object.assign(state,{source:'',type:'bar',palette:'blue',selectedView:'',views:[],editId:'',chartTitle:'',description:{},details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
   if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
-  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},groupLegacyCount:0})
+  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},groupLegacyCount:0,groupTarget:''})
   state.page = page
   render()
   window.scrollTo(0,0)
@@ -587,15 +601,21 @@ function openDialog(kind, value = '') {
       + button('加入人力示例','add-sample',{style:'ghost',glyph:'plus'})
   } else if (kind === 'group-slot') {
     const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
-    title = '给区域 ' + (layoutAreas(layout).indexOf(value) + 1) + ' 选择图表'
+    title = '从我的数图为区域 ' + (layoutAreas(layout).indexOf(value) + 1) + ' 选图'
     const saved = state.assets.filter(asset => asset.kind === 'chart')
-    content = '<h3 class="group-options-title">我的数图</h3>'
-      + (saved.length ? saved.map(asset => sourceRow(asset.title,[sources[asset.source].name,
+    content = saved.length ? saved.map(asset => sourceRow(asset.title,[sources[asset.source].name,
         (asset.description?.user || asset.description?.ai || '').slice(0,70)].filter(Boolean).join(' · '),
-        'fill-saved-chart',value + '|' + asset.id,asset.type)).join('') : '<p>暂无已保存的图。</p>')
-      + '<h3 class="group-options-title">人力示例</h3>'
-      + [['roster','bar'],['roster','pie'],['monthly','line'],['hours','line']].map(([source,type]) =>
-        sourceRow(sources[source].title,typeNames[type],'fill-sample-chart',value + '|' + source + '|' + type,type)).join('')
+        'fill-saved-chart',value + '|' + asset.id,asset.type)).join('') : '<p>暂无已保存的图。可以返回组件库，选组件后用人力样例出图。</p>'
+  } else if (kind === 'group-component-data') {
+    const [slot,type] = value.split('|')
+    const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
+    const current = state.group.find(item => item.slot === slot)
+    title = '为区域 ' + (layoutAreas(layout).indexOf(slot) + 1) + ' 选择数据'
+    const compatible = Object.entries(sources).filter(([,source]) => source.types.includes(type))
+    content = `<p>${typeNames[type]} · ${current && !sources[current.source].types.includes(type)
+      ? '当前数据不适用，请选一份适合的数据。' : '选择一份数据后即出图。'}</p>`
+      + compatible.map(([key,source]) => sourceRow(source.name,source.grain + ' · 合成样例',
+        'fill-sample-chart',slot + '|' + key + '|' + type)).join('')
   } else if (kind === 'slot-view') {
     title = '选择这个位置使用的视图'
     const item = state[state.page].find(entry => entry.slot === value)
@@ -629,6 +649,7 @@ function changeGroupLayout(id) {
   }
   state.groupLayout = id
   state.groupChoosing = false
+  state.groupTarget = slots.find(slot => !state.group.some(item => item.slot === slot)) ?? slots[0]
   render()
 }
 
@@ -641,7 +662,8 @@ function openCollection(id) {
     const layout = findGroupLayout(asset.layoutId || legacy,asset.items.length)
     const slots = layoutAreas(layout)
     state.group = state.group.map((item,index) => ({...item,slot:asset.layoutId ? item.slot : slots[index]}))
-    Object.assign(state,{groupTitle:asset.title,groupDescription:asset.description ?? {},groupLayout:layout.id,groupChoosing:false,groupLegacyCount:asset.items.length})
+    Object.assign(state,{groupTitle:asset.title,groupDescription:asset.description ?? {},groupLayout:layout.id,groupChoosing:false,
+      groupLegacyCount:asset.items.length,groupTarget:slots[0]})
   }
   render()
 }
@@ -649,9 +671,18 @@ function openCollection(id) {
 function fillGroupSlot(slot, chart) {
   const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
   if (!layout || !layoutAreas(layout).includes(slot) || !chart) return
+  const replacing = state.group.some(item => item.slot === slot)
   state.group = [...state.group.filter(item => item.slot !== slot),{...copy(chart),slot}]
+  state.groupTarget = replacing ? slot : layoutAreas(layout).find(area => !state.group.some(item => item.slot === area)) ?? slot
   closeDialog()
   render()
+}
+
+function selectGroupSlot(slot) {
+  if (state.groupTarget === slot) return
+  state.groupTarget = slot
+  render()
+  document.querySelector('.group-slot[data-active=true] [data-act=select-group-slot]')?.focus({preventScroll:true})
 }
 
 function addSample() {
@@ -714,13 +745,17 @@ async function downloadPng() {
 
 document.addEventListener('click', event => {
   const target = event.target.closest('[data-act]')
-  if (!target) return
+  if (!target) {
+    const slot = event.target.closest('.group-slot')
+    if (slot) selectGroupSlot(slot.dataset.area)
+    return
+  }
   const { act, value } = target.dataset
   switch (act) {
     case 'go': newScreen(value); break
     case 'library-kind': state.library = value; state.assetQuery = ''; newScreen('library'); break
     case 'theme': state.theme = state.theme === 'light' ? 'dark' : 'light'; render(); break
-    case 'data': case 'style': case 'add': case 'group-slot': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
+    case 'data': case 'style': case 'add': case 'group-slot': case 'group-component-data': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
     case 'close': closeDialog(); break
     case 'source': chooseSource(value); break
     case 'source-for-type': {
@@ -766,6 +801,18 @@ document.addEventListener('click', event => {
     case 'group-layout-open': state.groupChoosing = true; render(); break
     case 'group-layout-close': state.groupChoosing = false; render(); break
     case 'group-template': changeGroupLayout(value); break
+    case 'select-group-slot': selectGroupSlot(value); break
+    case 'group-component': {
+      const slot = state.groupTarget
+      const current = state.group.find(item => item.slot === slot)
+      if (!current || !sources[current.source].types.includes(value)) {
+        openDialog('group-component-data',slot + '|' + value)
+      } else if (current.type !== value) {
+        fillGroupSlot(slot,{...current,type:value})
+        document.querySelector('.group-library .chart-tab[aria-pressed=true]')?.focus({preventScroll:true})
+      }
+      break
+    }
     case 'example-prompt': state.prompt = value; submitPrompt(); break
     case 'cancel-proposal': state.proposal = null; render(); break
     case 'apply-proposal': {
@@ -790,7 +837,12 @@ document.addEventListener('click', event => {
       if (asset) state[state.page].push({ ...copy(asset),slot:String(nextId++) })
       closeDialog(); render(); break
     }
-    case 'remove': state[state.page] = state[state.page].filter(item => item.slot !== value); render(); break
+    case 'remove': {
+      state[state.page] = state[state.page].filter(item => item.slot !== value)
+      if (state.page === 'group') state.groupTarget = value
+      render()
+      break
+    }
     case 'apply-slot': {
       const [slot, id] = value.split('|')
       const item = state[state.page].find(entry => entry.slot === slot)
