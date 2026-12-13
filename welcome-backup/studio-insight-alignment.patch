@@ -101,14 +101,14 @@ index 2d6bc4f30cd2acdd3012265f810523c8ab6202d1..1811f8134b2b016bcf564910b62341b8
  }
  
 diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
-index 47eb3a812870fa65383839829e74079256cfc6f1..0e3534a53e1497fe2e5f8757a3999ee87af7f03b 100644
+index 47eb3a812870fa65383839829e74079256cfc6f1..1913e70cb7a09f6893db722161fcc868fcc30219 100644
 --- a/plugin-project/zx-visual-workbench/package.json
 +++ b/plugin-project/zx-visual-workbench/package.json
 @@ -1,6 +1,6 @@
  {
    "name": "zx-visual-workbench",
 -  "version": "1.8.118",
-+  "version": "1.8.119",
++  "version": "1.8.120",
    "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
    "icon": "./dist/assets/icon.svg",
    "type": "module",

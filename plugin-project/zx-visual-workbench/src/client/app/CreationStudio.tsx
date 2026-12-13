@@ -22,6 +22,8 @@ const LABELS = {
 }
 const AREA = 'aaaaaa'
 const MAX_SLOTS = 32
+const reusableBindings = new Set(['chart.bar','chart.pie','dsh-context.donut','chart.line','dsh-context.timeline',
+  'ui.metric-card','ui.table','ui.sortable-table','ui.filterable-table'])
 type Dialog = {kind:'data';component:StudioComponent} | {kind:'asset'|'preview'|'save'|'size'|'link'|'compose'|'components'|'saveTemplate'|'style'|'evidence'}
 
 const occupied = (doc: WorkbenchDoc, id: string) => doc.pages[0].blocks.some(block => block.studioSlot === id)
@@ -177,6 +179,7 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
     const { definition } = component
     if (definition.dataOptional) return studioBindingBlock(component,undefined,{})
     if (!source || !active || !query || query.status !== 'ok') return
+    if (definition.id !== active.componentId && !reusableBindings.has(definition.id)) return
     const required = definition.fields.filter(field=>field.required || definition.id === 'chart.bar' && field.key === 'series' &&
       ['stacked','percent-stacked','grouped'].includes(String(component.props.mode)))
     const mapping = active.binding.mapping

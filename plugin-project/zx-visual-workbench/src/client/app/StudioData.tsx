@@ -62,6 +62,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   })
   const [aggregation,setAggregation] = useState<'sum'|'countDistinct'|''>(aggregationRule?.op === 'aggregate' && ['sum','countDistinct'].includes(aggregationRule.fn) ? aggregationRule.fn as 'sum'|'countDistinct' : '')
   const [condition,setCondition] = useState(savedFilter?.op === 'filter' ? {field:savedFilter.field,value:savedFilter.equals} : {field:'',value:''})
+  const [multiFields,setMultiFields] = useState(()=>new Set(Object.entries(mapping).filter(([,value])=>value?.includes(',')).map(([key])=>key)))
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const definition = component.definition
@@ -82,6 +83,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   function choose(next: DataSource): void {
     setSource(next)
     setMapping(suggestedStudioMapping(component,next))
+    setMultiFields(new Set())
     setAggregation('')
     setCondition({field:'',value:''})
     setError('')
@@ -113,8 +115,8 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
     const invalid = definition.fields.find(field => {
       if (!['value','size','weight'].includes(field.role) || field.key === 'value' &&
         (aggregation === 'countDistinct' || metrics.some(metric=>metric.metricId === mapping.value))) return false
-      const key = mapping[field.key]
-      return key && !source.rows.some(row => row[key] != null && String(row[key]).trim() !== '' && Number.isFinite(Number(row[key])))
+      const names = mapping[field.key]?.split(',') ?? []
+      return names.some(key=>!source.rows.some(row=>row[key] != null && String(row[key]).trim() !== '' && Number.isFinite(Number(row[key]))))
     })
     if (invalid) { setError(tNumeric(zh) + invalid.label[lang]); return }
     const sameMapping = initial && Object.entries(mapping).every(([key,value])=>
@@ -123,6 +125,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
       ? initial.binding.transforms.filter(step=>step !== savedFilter && step !== aggregationRule) : []
     if (pendingFilter) transforms.push({ op:'filter',field:condition.field,equals:condition.value.trim() })
     if (aggregation && mapping.value) {
+      if (mapping.value.includes(',')) {setError(zh ? '先选一个数值字段，再设置汇总方式。' : 'Choose one value field to apply an aggregation.');return}
       // Preserve the source itself; the component consumes only this query result.
       const as = '__studio_metric'
       transforms.push({ op:'aggregate',groupField:mapping.category ?? '',valueField:mapping.value,fn:aggregation,as })
@@ -201,14 +204,34 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
       <p className="zx-studio-data-source"><strong>{source.name}</strong> · {source.rows.length} {zh ? '条记录' : 'rows'}
         {source.dataset?.grain && ` · ${source.dataset.grain}`}{source.classification === 'sample' && (zh ? ' · 示例数据' : ' · Sample')}</p>
       <div className="zx-studio-data-grid">
-        {(isTable ? definition.fields.filter(field => field.required) : definition.fields).map(field =>
-          <label key={field.key}>{field.label[lang]}{field.required && ' *'}
-            <select value={mapping[field.key] ?? ''} onChange={event => setMapping(current => ({...current,[field.key]:event.target.value || undefined}))}>
-              <option value="">{zh ? '选择字段' : 'Select field'}</option>
-              {columns.map(name => <option key={name} value={name}>{name}</option>)}
-              {field.key === 'value' && metrics.map(metric=><option key={metric.metricId} value={metric.metricId}>{metric.label} · {zh ? '统计指标' : 'Metric'}</option>)}
-            </select>
-          </label>)}
+        {(isTable ? definition.fields.filter(field => field.required || field.multiple) : definition.fields).map(field => {
+          const multiple = Boolean(field.multiple && multiFields.has(field.key))
+          const value = mapping[field.key] ?? ''
+          return <div key={field.key} className="zx-studio-field">
+            <label>{field.label[lang]}{field.required && ' *'}
+              <select multiple={multiple} size={multiple ? Math.min(Math.max(columns.length,3),6) : undefined}
+                value={multiple ? value.split(',').filter(Boolean) : value} onChange={event=>{
+                  const selected = multiple ? Array.from(event.currentTarget.selectedOptions,option=>option.value).join(',') : event.currentTarget.value
+                  setMapping(current=>({...current,[field.key]:selected || undefined}))
+                  if (field.key === 'value' && metrics.some(metric=>metric.metricId === selected)) setAggregation('')
+                }}>
+                {!multiple && <option value="">{zh ? '选择字段' : 'Select field'}</option>}
+                {columns.map(name => <option key={name} value={name}>{name}</option>)}
+                {!multiple && field.key === 'value' && metrics.map(metric=><option key={metric.metricId} value={metric.metricId}>{metric.label} · {zh ? '统计指标' : 'Metric'}</option>)}
+              </select>
+            </label>
+            {field.multiple && <button type="button" className="zx-studio-text-action" onClick={()=>{
+              setMultiFields(previous=>{
+                const next = new Set(previous)
+                if (multiple) next.delete(field.key)
+                else next.add(field.key)
+                return next
+              })
+              if (multiple || metrics.some(metric=>metric.metricId === value)) setMapping(previous=>({...previous,
+                [field.key]:multiple ? value.split(',')[0] || undefined : undefined}))
+            }}>{multiple ? (zh ? '改为单选' : 'Choose one field') : (zh ? '选择多列' : 'Choose multiple fields')}</button>}
+          </div>
+        })}
         {!isTable && definition.fields.some(field => field.key === 'value') && !metrics.some(metric=>metric.metricId === mapping.value) && <label>{zh ? '统计方式' : 'Aggregation'}
           <select value={aggregation} onChange={event => setAggregation(event.target.value as typeof aggregation)}>
             <option value="">{zh ? '逐条记录' : 'Individual records'}</option>
