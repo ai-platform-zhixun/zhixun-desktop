@@ -326,9 +326,18 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
       mapping: value.example.mapping,
     }, component.fields, componentId) : undefined
   const category = example?.mapping.category
-  if (componentId === 'chart.line' && example && category && example.rows.every(row =>
-    typeof row[category] === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/u.test(row[category]))) {
-    example.rows.sort((left, right) => String(left[category]).localeCompare(String(right[category])))
+  if (componentId === 'chart.line' && example && category) {
+    const series = example.mapping.series
+    const points = new Set(example.rows.map(row => JSON.stringify([
+      String(row[category] ?? ''), series ? String(row[series] ?? '') : '',
+    ])))
+    if (points.size !== example.rows.length) {
+      throw new StoreError('invalid-draft-example', `「${title}」在同一横轴分类和系列有多个数值。请先按口径汇总，或提供能区分数据的系列。`)
+    }
+    if (example.rows.every(row =>
+      typeof row[category] === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/u.test(row[category]))) {
+      example.rows.sort((left, right) => String(left[category]).localeCompare(String(right[category])))
+    }
   }
   if (pending && componentId === 'process.gantt' && value.example !== undefined && !example) {
     throw new StoreError('invalid-draft-example', `「${title}」甘特图需要任务名、开始日期和结束日期三列。请将日期拆为两列，使用 YYYY-MM-DD，分别映射到 time 和 detail，并确保结束日期不早于开始日期。`)

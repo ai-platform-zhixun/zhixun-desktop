@@ -149,12 +149,19 @@ test('region advice preflight rejects the invalid summary component and validate
     ],
   }, owner, catalog, saved.doc, saved.doc.pages[0])
   assert.deepEqual(summaryViews.pages[0].blocks.map(block => block.draftExample.rows), [[{ 部门数: 2 }], [{ 部门平均人数: 6.5 }]])
-  const trend = source.prepareProgressiveDocument({
+  const trendInput = {
     kind: 'draft', design: { action: 'render', areaId: 'ranking' },
-    draftExamples: [{ id: 'deliveries', rows: [{ 月份: '2026-11', 交付量: 5 }, { 月份: '2026-09', 交付量: 2 }, { 月份: '2026-10', 交付量: 3 }] }],
+    draftExamples: [{ id: 'deliveries', rows: [
+      { 月份: '2026-11', 交付量: 5 }, { 月份: '2026-09', 交付量: 2 },
+      { 月份: '2026-10', 交付量: 3 }, { 月份: '2026-09', 交付量: 4 },
+    ] }],
     views: [{ areaId: 'ranking', componentId: 'chart.line', dataset: 'deliveries', dimension: '月份', measure: '交付量' }],
+  }
+  assert.throws(() => source.prepareProgressiveDocument(trendInput, owner, catalog, saved.doc, saved.doc.pages[0]), /有多个数值/u)
+  const trend = source.prepareProgressiveDocument({ ...trendInput,
+    views: [{ ...trendInput.views[0], calculation: { method: 'sum', result: '交付量' } }],
   }, owner, catalog, saved.doc, saved.doc.pages[0])
-  assert.deepEqual(trend.pages[0].blocks[0].draftExample.rows.map(row => row.交付量), [2, 3, 5])
+  assert.deepEqual(trend.pages[0].blocks[0].draftExample.rows.map(row => row.交付量), [6, 3, 5])
   const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
   assert.equal(evidence.area.id, 'ranking')
   assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),

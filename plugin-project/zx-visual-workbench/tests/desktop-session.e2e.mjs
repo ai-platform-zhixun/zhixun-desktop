@@ -1263,11 +1263,15 @@ async function observeNativeProgressive(page, restart) {
         if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
         await history.locator('[data-gallery-session-id=' + JSON.stringify(sessionId) + ']').click()
         await flow().waitFor({ timeout: 12000 })
+        const lastMessage = evidence.findLast(step => step.command.action === 'send')?.command.text
+        if (lastMessage) await pane().getByText(lastMessage, { exact: true }).first().waitFor({ timeout: 12000 })
       } else if (command.action === 'canvas') {
         await preview().getByRole('button', { name: '进入画布编辑', exact: true }).click({ timeout: 5000 })
         const canvas = page.locator('.vw-canvas-shell')
         await canvas.waitFor()
         await canvas.locator('[data-canvas-block]').first().waitFor()
+        await settleScreen(page)
+        assert.equal(await page.getByText(/历史加载失败|stored session .* is corrupt/iu).count(), 0)
         outcome = { blocks: await canvas.locator('[data-canvas-block]').evaluateAll(elements => elements.map(element => element.getAttribute('data-canvas-block'))) }
         await page.screenshot({ path: join(output, 'canvas.png'), scale: 'css' })
       } else assert.equal(command.action, 'inspect')
