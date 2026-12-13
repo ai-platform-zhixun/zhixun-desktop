@@ -58,6 +58,8 @@ export interface WorkspaceDependencies {
   readonly officeReader?: string
   /** Entry point for reading non-PDF documents without child-process creation in the Windows sandbox. */
   readonly officePythonReader?: string
+  /** Read-only full-workbook SQL reporting using bundled Python. */
+  readonly officeWorkbookQuery?: string
   /** Shipped Office workflow instructions to read as UTF-8. */
   readonly officeGuide?: string
   /** Shipped bounded Office revision script. */
@@ -240,8 +242,13 @@ export async function bundledOfficePaths(source: string, paths: WorkspaceDepende
     const [reader, guide, pythonReader] = await Promise.all([lstat(officeReader), lstat(officeGuide), lstat(officePythonReader)])
     if (!reader.isFile() || !guide.isFile() || !pythonReader.isFile()) return paths
     const officeRegionEditor = join(directory, 'edit-office-region.py')
-    const editor = await lstat(officeRegionEditor).catch(() => undefined)
-    return { ...paths, officeReader, officeGuide, officePythonReader, ...(editor?.isFile() ? { officeRegionEditor } : {}) }
+    const officeWorkbookQuery = join(directory, 'query-workbook.py')
+    const [editor, query] = await Promise.all([
+      lstat(officeRegionEditor).catch(() => undefined),
+      lstat(officeWorkbookQuery).catch(() => undefined),
+    ])
+    return { ...paths, officeReader, officeGuide, officePythonReader,
+      ...(editor?.isFile() ? { officeRegionEditor } : {}), ...(query?.isFile() ? { officeWorkbookQuery } : {}) }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return paths
     throw error

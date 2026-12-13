@@ -6,10 +6,11 @@ import fortuneCss from '@fortune-sheet/react/dist/index.css?inline'
 import type { ExcelFormat } from './format.ts'
 import type { ExcelPreview } from './model.ts'
 import type { LoadedExcelBodyProps } from './LazyExcelBody.tsx'
-import { parseExcel } from './parse.ts'
+import { parseExcel, type PagedWorkbook } from './parse.ts'
+import { LargeExcelBody } from './large-body.tsx'
 import css from './ExcelBody.module.css'
 
-type State = { data: Uint8Array<ArrayBuffer>; format: ExcelFormat } & ({ value: ExcelPreview } | { error: string })
+type State = { data: Uint8Array<ArrayBuffer>; format: ExcelFormat } & ({ value: ExcelPreview | PagedWorkbook } | { error: string })
 const scopedStyles = `@scope ([data-excel-preview]) { ${fortuneCss} }`
 
 /**
@@ -18,7 +19,7 @@ const scopedStyles = `@scope ([data-excel-preview]) { ${fortuneCss} }`
  * @param props - Complete workbook bytes, limits, and locale.
  * @returns An isolated spreadsheet surface with cancellable loading.
  */
-export function ExcelBody({ content, format, limits, t, loading }: LoadedExcelBodyProps): ReactNode {
+export function ExcelBody({ content, format, limits, t, loading, scrollportRef }: LoadedExcelBodyProps): ReactNode {
   const data = content.kind === 'bytes' ? content.data : undefined
   const [state, setState] = useState<State>()
   const [attempt, setAttempt] = useState(0)
@@ -27,7 +28,7 @@ export function ExcelBody({ content, format, limits, t, loading }: LoadedExcelBo
     if (data === undefined) return
     const controller = new AbortController()
     setState(undefined)
-    void parseExcel(data, format, limits, controller.signal).then(
+    void parseExcel(data, format, limits, controller.signal, true).then(
       (value) => { if (!controller.signal.aborted) setState({ data, format, value }) },
       (error: unknown) => { if (!controller.signal.aborted) setState({ data, format, error: error instanceof Error ? error.message : 'invalid' }) },
     )
@@ -47,6 +48,7 @@ export function ExcelBody({ content, format, limits, t, loading }: LoadedExcelBo
     <span>{t(state.error === 'tooLarge' || state.error === 'timeout' || state.error === 'encoding' ? state.error : 'invalid')}</span>
     <Button size="sm" onClick={() => { setAttempt(value => value + 1) }}>{t('retry')}</Button>
   </div>
+  if ('firstPage' in state.value) return <LargeExcelBody workbook={state.value} chinese={t('language') === 'zh'} scrollportRef={scrollportRef} />
   const hasFormulas = state.value.sheets.some(sheet => sheet.celldata?.some(cell => cell.v?.f !== undefined))
   return <section className={css.body} data-excel-preview aria-label={t('title')}>
     <style>{scopedStyles}</style>

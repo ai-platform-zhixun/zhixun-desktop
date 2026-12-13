@@ -1,6 +1,6 @@
 /** Read an explicit workspace file with the shipped document readers. */
 import { execFile } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify, parseArgs } from 'node:util'
@@ -42,7 +42,7 @@ export function arrangePdfLines(items) {
   })
 }
 
-async function readPdf(file, start, limit) {
+async function readPdf(file, start, limit, indexed = false) {
   const { getDocument, VerbosityLevel } = await import(new URL('legacy/build/pdf.mjs', pdfPath))
   // Keep PDF.js in text-only mode. Do not evaluate PDF code, load fonts from the system, or use WASM.
   const task = getDocument({
@@ -63,17 +63,28 @@ async function readPdf(file, start, limit) {
     if (start > document.numPages) throw new Error('Starting page exceeds the PDF page count')
     const segments = []
     const last = Math.min(start + limit - 1, document.numPages)
+    let consumed = 0
+    let nextStart = null
     for (let index = start; index <= last; index++) {
       const page = await document.getPage(index)
       const content = await page.getTextContent()
       const lines = arrangePdfLines(content.items)
       const text = lines.join('\n')
-      segments.push({ location: 'page ' + index, text: text.slice(0, 6000),
-        ...(text.length > 6000 ? { truncated: true } : {}),
+      const cap = indexed ? 96_000 : 6000
+      const retained = text.slice(0, cap)
+      if (segments.length > 0 && consumed + retained.length > (indexed ? 16_000_000 : 48_000)) {
+        nextStart = index
+        page.cleanup()
+        break
+      }
+      segments.push({ location: 'page ' + index, text: retained,
+        ...(text.length > cap ? { truncated: true } : {}),
         ...(text ? {} : { status: 'no-text-layer' }) })
+      consumed += retained.length
+      nextStart = index < document.numPages ? index + 1 : null
       page.cleanup()
     }
-    return { file: basename(file), start, segments, pageCount: document.numPages, nextStart: last < document.numPages ? last + 1 : null }
+    return { file: basename(file), start, segments, pageCount: document.numPages, nextStart }
   } finally {
     clearTimeout(alarm)
     await task.destroy()
@@ -85,23 +96,36 @@ async function run() {
     options: {
       start: { type: 'string', default: '1' },
       limit: { type: 'string' },
+      index: { type: 'string' },
       encoding: { type: 'string', default: 'utf-8-sig' },
     },
     allowPositionals: true,
   })
   if (positionals.length !== 1) {
-    throw new Error('Usage: node read-office.mjs --start 1 --limit 16 -- <workspace-file>')
+    throw new Error('Usage: node read-office.mjs [--start 1] [--limit N] [--index output.jsonl] -- <workspace-file>')
   }
   const file = resolve(positionals[0])
   const pdf = extname(file).toLowerCase() === '.pdf'
   const start = positiveInteger(values.start, 10000, 'Start')
-  const limit = positiveInteger(values.limit ?? (pdf ? '5' : '16'), pdf ? 10 : 100, 'Limit')
+  const limit = positiveInteger(values.limit ?? (pdf ? (values.index ? '512' : '128') : '16'), pdf ? 512 : 100, 'Limit')
   const input = await stat(file)
   if (!input.isFile() || input.size > maxFileBytes) throw new Error('Input must be a regular file no larger than 32 MiB')
   if (pdf) {
-    console.log(JSON.stringify(await readPdf(file, start, limit)))
+    const report = await readPdf(file, start, limit, values.index !== undefined)
+    if (values.index === undefined) {
+      console.log(JSON.stringify(report))
+      return
+    }
+    const output = resolve(values.index)
+    if (extname(output).toLowerCase() !== '.jsonl') throw new Error('Choose a .jsonl index output')
+    const { segments, ...coverage } = report
+    await writeFile(output, segments.map(segment => JSON.stringify(segment)).join('\n') + '\n', { flag: 'wx' })
+    console.log(JSON.stringify({ ...coverage, index: output, pagesRead: segments.length,
+      scannedPages: segments.filter(segment => segment.status === 'no-text-layer').map(segment => segment.location),
+      truncatedPages: segments.filter(segment => segment.truncated).map(segment => segment.location) }))
     return
   }
+  if (values.index !== undefined) throw new Error('--index is only available for PDF')
   const python = new URL(process.platform === 'win32' ? '../python/python.exe' : '../python/bin/python3', import.meta.url)
   const reader = new URL('./read-office.py', import.meta.url)
   const { stdout } = await exec(fileURLToPath(python), ['-I', fileURLToPath(reader), file, String(start), String(limit), values.encoding], {

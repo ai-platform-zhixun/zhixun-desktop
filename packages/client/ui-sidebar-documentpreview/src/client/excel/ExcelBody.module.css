@@ -8,6 +8,76 @@
   font-family: var(--dsw-font, sans-serif);
 }
 
+.rangeControls, .rangeFooter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.rangeControls form, .rangeFooter > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rangeControls input, .rangeControls select {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.rangeControls select { max-width: min(100%, 220px); }
+.rangeControls input { width: 104px; }
+
+.rangeGrid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.rangeGrid table { border-collapse: separate; border-spacing: 0; width: max-content; }
+
+.rangeGrid th, .rangeGrid td {
+  height: 27px;
+  max-width: 220px;
+  padding: 2px 9px;
+  overflow: hidden;
+  border-right: 1px solid color-mix(in srgb, CanvasText 14%, Canvas);
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 14%, Canvas);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.rangeGrid td { min-width: 92px; }
+
+.rangeGrid th {
+  position: sticky;
+  background: color-mix(in srgb, CanvasText 7%, Canvas);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rangeGrid th:first-child { inset-inline-start: 0; }
+.rangeGrid thead th { top: 0; z-index: 1; text-align: center; }
+.rangeGrid thead th:first-child { z-index: 2; }
+.rangeFooter { border-bottom: 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.rangeFooter > span { font-size: 12px; font-variant-numeric: tabular-nums; }
+
 .workbook {
   position: relative;
   flex: 1;

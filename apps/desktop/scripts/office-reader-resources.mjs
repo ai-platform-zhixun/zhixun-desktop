@@ -12,7 +12,7 @@ const target = 'runtime/primary-runtime/dependencies/office-reader'
 export function officeReaderResources() {
   const pdf = dirname(realpathSync(requirePreview.resolve('pdfjs-dist/package.json')))
   return [
-    { from: readerDirectory, to: target, filter: ['read-office.py', 'read-office.mjs', 'edit-office-region.py', 'workflow.md'] },
+    { from: readerDirectory, to: target, filter: ['read-office.py', 'read-office.mjs', 'query-workbook.py', 'edit-office-region.py', 'workflow.md'] },
     { from: pdf, to: target + '/pdfjs', filter: [
       'legacy/build/pdf.mjs', 'legacy/build/pdf.worker.mjs', 'cmaps/**/*', 'standard_fonts/**/*', 'LICENSE', 'package.json',
     ] },
