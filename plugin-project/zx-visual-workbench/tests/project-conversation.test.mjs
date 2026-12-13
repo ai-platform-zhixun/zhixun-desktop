@@ -32,6 +32,10 @@ test('a complete progressive plan survives a provider quoting it with an extra a
     kind: 'draft', purpose: '看部门人数', views: [view], design: { action: 'plan',
       areas: [{ id: 'staff', title: '人员结构', question: '用哪个口径？', options: ['全员', '在岗'] }] },
   })
+  assert.deepEqual(JSON.parse(normalizeDraftDesignArguments(submitted, true)), {
+    kind: 'draft', purpose: '看部门人数', design: { action: 'plan',
+      areas: [{ id: 'staff', title: '人员结构', question: '用哪个口径？', options: ['全员', '在岗'] }] },
+  })
   const nested = { componentId: 'chart.bar', dataset: 'staff', dimension: '岗位',
     calculation: { method: 'sum', value: '人数', groupBy: '部门', output: '合计' } }
   const compact = JSON.parse(normalizeDraftDesignArguments(JSON.stringify({ kind: 'draft', views: [nested] })))

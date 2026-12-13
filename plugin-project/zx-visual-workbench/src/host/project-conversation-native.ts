@@ -16,7 +16,7 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { NativeProjectConversations, ProjectConversationStore } from './project-conversations'
 import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryDraftTarget, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
 import { StoreError } from './projects'
-import { galleryDraftToolSchema, canvasToolSchema, compactAdvisorSchema, normalizeDraftDesignArguments } from './workbench-tool-schema'
+import { galleryDraftToolSchema, canvasToolSchema, compactAdvisorSchema, normalizeDraftDesignArguments, outlineDraftToolSchema } from './workbench-tool-schema'
 import { DRAFT_ADVISOR_TOOL, draftAdvisorEvidence } from './draft-advisor-evidence'
 import { supportsDraftView } from './draft-view'
 import type { CatalogComponent } from './session-workbench'
@@ -804,10 +804,12 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       scoped.tools.setExecutor({
         describe: definitions => {
           const galleryDraft = inCanvas() ? undefined : draftSchema
+          const outlineOnly = draftTurn()?.intent.outlineOnly === true
           const compact = galleryDraft ? compactDraft() : undefined
           return { schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool => {
             if (tool.name === 'visual_workbench' && editor()) return canvasToolSchema()
             if (tool.name === DRAFT_ADVISOR_TOOL && compact) return compactAdvisorSchema(tool.name)
+            if (tool.name === galleryDraft?.name && outlineOnly) return outlineDraftToolSchema()
             if (tool.name === galleryDraft?.name) return compact?.componentIds
               ? galleryDraftToolSchema(compact.componentIds, true) : galleryDraft
             return projectToolSchema(tool, false)
@@ -820,7 +822,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           for (const call of blocked) pendingConfirmation.add(call.id)
           const calls = project === undefined && !inCanvas() ? input.calls.map(call => {
             if (call.name !== 'visual_workbench') return call
-            const args = normalizeDraftDesignArguments(call.arguments)
+            const args = normalizeDraftDesignArguments(call.arguments, draftTurn()?.intent.outlineOnly)
             return args === call.arguments ? call : { ...call, arguments: args }
           }) : input.calls
           try { return await executeToolBatch({ ...input, calls }, pipeline, () => 1) }

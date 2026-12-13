@@ -3,7 +3,7 @@ import { DRAFT_PLAN_IDS } from '../shared/draftPlans'
 import { DESIGN_AREA_ROLES, DESIGN_LAYOUT_IDS } from '../shared/designLayouts'
 import { isRecord } from '../shared/schema'
 
-export function normalizeDraftDesignArguments(raw: string): string {
+export function normalizeDraftDesignArguments(raw: string, outlineOnly = false): string {
   try {
     const args: unknown = JSON.parse(raw)
     if (!isRecord(args) || args.kind !== 'draft') return raw
@@ -37,13 +37,19 @@ export function normalizeDraftDesignArguments(raw: string): string {
         ...(view.dimension === undefined && typeof groupBy === 'string' && { dimension: groupBy }),
         calculation: { ...calculation, ...(calculation.result === undefined && typeof output === 'string' && { result: output }) } }
     }) : undefined
-    const changed = design !== args.design || misplaced.length > 0 ||
+    const outline = outlineOnly && (section.action === 'frame' || section.action === 'plan')
+    const changed = outline || design !== args.design || misplaced.length > 0 ||
       Boolean(Array.isArray(proposedAreas) && areas?.some((area, index) => area !== proposedAreas[index])) ||
       Boolean(Array.isArray(proposedViews) && compactViews?.some((view, index) => view !== proposedViews[index]))
     if (!changed) return raw
-    return JSON.stringify({ ...args, ...promoted,
+    const normalized: Record<string, unknown> = { ...args, ...promoted,
       ...(compactViews && { views: compactViews }),
-      ...(isRecord(design) && { design: { ...section, ...(areas && { areas }) } }) })
+      ...(isRecord(design) && { design: { ...section, ...(areas && { areas }) } }) }
+    if (outline) {
+      const { kind, title, artifactId, revisionId, purpose, design } = normalized
+      return JSON.stringify({ kind, title, artifactId, revisionId, purpose, design })
+    }
+    return JSON.stringify(normalized)
   } catch { return raw }
 }
 
@@ -158,6 +164,22 @@ export const REVISION = {
   artifactId: { ...STRING, description: 'Existing current-session artifact to update. Supply revisionId as the base for saving.' },
   revisionId: { ...STRING, description: 'Base revision of the artifact being updated.' },
 } as const
+
+export function outlineDraftToolSchema() {
+  const { design, purpose } = DRAFT_APPEARANCE
+  return {
+    name: 'visual_workbench',
+    description: 'Save the confirmed page bounds or ordered empty areas of the visual draft.',
+    parameters: {
+      ...parameterSchemaSpecToJsonSchema({
+        kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, purpose, ...REVISION,
+        design: { ...design, required: true, description: 'Save a frame or a full page outline with no rendered charts.',
+          properties: { ...design.properties, action: { ...REQUIRED_STRING, enum: ['frame', 'plan'] } } },
+      }),
+      additionalProperties: false,
+    },
+  }
+}
 
 export function galleryDraftToolSchema(componentIds: readonly string[] = [], compact = false) {
   const properties = componentIds.length ? { ...DRAFT_CHART, componentId: { ...REQUIRED_STRING, enum: componentIds } } : DRAFT_CHART
