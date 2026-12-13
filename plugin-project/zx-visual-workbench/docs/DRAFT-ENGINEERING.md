@@ -12,6 +12,10 @@
 
 [布局 Skill](../skills/visual-workbench-layout/SKILL.md)在确定整页分区、修改整体版式和一次出稿时由会话加载。进入单区后，选型依据来自已确认的业务问题、组件登记和实际可用尺寸。布局 Skill 与版式登记共用工具 schema，程序校验作用范围并保存新版本。
 
+[选型 Skill](../skills/visual-workbench-selection/SKILL.md)指导区域表达。模型读取组件的必填字段、变体和实际最小尺寸，程序用与保存相同的检查校验原生选项。明确指定兼容的组件时，程序复用已保存的示意表、字段映射和聚合表达。
+
+[批量补齐 Skill](../skills/visual-workbench-completion/SKILL.md)仅处理尚未绘制且已明确口径的区域。程序从当前大纲划定范围，保留待确认、暂缓和已保存的区域。尺寸、字段或可归属的数据口径问题返回该区的 `repairAreaId`。本轮保留其他区已提交的方案与共享数据，局部修正通过整批复核后保存同一个新版本。
+
 ### 决策与版本
 
 - [原生会话](../src/host/project-conversation-native.ts)和[草稿技能](../skills/visual-workbench-draft/SKILL.md)沿用 Quanthea 的分阶段规划原则。使用 ask_user_question 一次询问一个影响决策的问题。单选用于互斥方向和口径，多选用于可并存的页面内容。只给主题的常规看板请求先等答案。用户明确说逐步设计或只看分区时，首轮仅保存画幅或大纲。明确要求直接成稿、快捷模板和旧版草稿仍可走原路径。

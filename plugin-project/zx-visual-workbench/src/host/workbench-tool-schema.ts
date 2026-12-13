@@ -104,7 +104,7 @@ export const DRAFT_VIEWS = {
 } as const
 
 export const DRAFT_APPEARANCE = {
-  repairAreaId: { ...STRING, description: 'Only after a whole-page submission identifies a repairable area in this turn. Send just that area in the same views or charts format. Omit design and unchanged datasets.' },
+  repairAreaId: { ...STRING, description: 'After the tool identifies a repairable area, send just that area in the same views or charts format.' },
   design: { type: 'object', additionalProperties: false, description: 'A JSON object, never a quoted JSON string. frame saves page bounds only. plan saves ordered areas without drawing unless charts are explicitly requested. render changes one areaId or remaining unblocked areas. Reuse stored sample IDs.',
     properties: {
       action: { ...REQUIRED_STRING, enum: ['frame','plan','render','defer','resume','review'] },
@@ -193,6 +193,26 @@ export function galleryDraftToolSchema(componentIds: readonly string[] = [], com
         ...(compact ? { views: { ...DRAFT_VIEWS, description: 'Semantic expressions compiled into registered components. Include all requested areas and their views.',
           items: { ...DRAFT_VIEWS.items, properties: view } } } : { ...DRAFT_UPDATE, views: DRAFT_VIEWS,
           charts: { type: 'array', description: 'Send components, variants, business titles and sizes. Omit draftExamples and every chart.example to preview with local samples. Send synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } } }),
+      }),
+      additionalProperties: false,
+    },
+  }
+}
+
+export function batchDraftToolSchema(repair?: { areaId: string; input: Record<string, unknown> }) {
+  const charts = { type: 'array', items: { type: 'object', additionalProperties: false, properties: DRAFT_CHART } } as const
+  const proposals = repair ? {
+    repairAreaId: { ...REQUIRED_STRING, enum: [repair.areaId] },
+    ...(repair.input.views === undefined ? { charts: { ...charts, required: true } }
+      : { views: { ...DRAFT_VIEWS, required: true } }),
+  } : { views: DRAFT_VIEWS, charts }
+  return {
+    name: 'visual_workbench',
+    description: repair ? 'Correct the specified area. The program keeps submissions for every other area.'
+      : 'Draw the eligible empty areas using the current page layout and confirmed scope.',
+    parameters: {
+      ...parameterSchemaSpecToJsonSchema({
+        kind: { ...REQUIRED_STRING, enum: ['draft'] }, ...proposals, draftExamples: DRAFT_APPEARANCE.draftExamples,
       }),
       additionalProperties: false,
     },

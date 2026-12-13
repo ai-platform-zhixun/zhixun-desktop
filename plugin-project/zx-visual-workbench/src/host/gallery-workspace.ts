@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { StoreError } from './projects'
@@ -6,7 +7,7 @@ import { DraftAreaError } from './draft-view'
 import { isRecord } from '../shared/schema'
 import { uniqueGallerySessionTitles } from '../shared/gallerySessionTitles'
 import { hasBusinessData } from '../shared/datasetSnapshot'
-import { describesAreaQuestion } from '../shared/designFlow'
+import { describesAreaQuestion, isDraftBatchFill } from '../shared/designFlow'
 import type { SessionCanvasContext } from '../shared/project-conversation'
 import type { CreationComponent, SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
 import { readJson, writeJson, type StorageRoot } from './storage'
@@ -63,7 +64,7 @@ interface GalleryDraftTurn {
   state: 'running' | 'failed' | 'cancelled' | 'done'
   fallback?: { input: Record<string, unknown>; operation: DraftOperation }
   attempted?: { input: Record<string, unknown>; operation: DraftOperation }
-  repair?: { input: Record<string, unknown>; areaId: string }
+  repair?: { input: Record<string, unknown>; areaId: string; batch: boolean }
   local?: { signal: AbortSignal; dispatched: boolean }
   choice?: DraftChoice & { callId?: string; accept: (requirement: string) => void }
   choiceAnswered?: true
@@ -80,19 +81,23 @@ export interface DraftChoice {
 type DraftOperation = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => Promise<{ receipt: SessionArtifactReceipt; doc: WorkbenchDoc }>
 
 function repairDraftArea(input: Record<string, unknown>, repair: GalleryDraftTurn['repair']) {
-  if (input.repairAreaId === undefined) return input
-  if (!repair || input.repairAreaId !== repair.areaId) throw new StoreError('bad-request', '本轮没有这个可修复的区域。')
+  if (input.repairAreaId === undefined && !repair?.batch) return input
+  if (!repair || input.repairAreaId !== undefined && input.repairAreaId !== repair.areaId) {
+    throw new StoreError('bad-request', '本轮没有这个可修复的区域。')
+  }
   const { areaId, input: previous } = repair
   const format = previous.views !== undefined ? 'views' : 'charts'
-  const original = previous[format]
-  const replacement = input[format]
+  const original = previous[format] ?? []
+  const proposed = input[format]
+  const replacement = repair.batch && input.repairAreaId === undefined && Array.isArray(proposed)
+    ? proposed.filter(card => isRecord(card) && card.areaId === areaId) : proposed
   const keys = new Set(['kind', 'repairAreaId', format, 'draftExamples'])
-  if (Object.entries(input).some(([key, value]) => value !== undefined && !keys.has(key)) ||
+  if ((!repair.batch || input.repairAreaId !== undefined) && Object.entries(input).some(([key, value]) => value !== undefined && !keys.has(key)) ||
     !Array.isArray(original) || !Array.isArray(replacement) || !replacement.length ||
     replacement.some(card => !isRecord(card) || card.areaId !== undefined && card.areaId !== areaId)) {
     throw new StoreError('bad-request', '局部修复只需同样格式的组件和该区要用的示意记录。')
   }
-  const keep = original.filter(card => isRecord(card) && card.areaId !== areaId)
+  const keep = original.filter(card => isRecord(card) && typeof card.areaId === 'string' && card.areaId !== areaId)
   const samples = Array.isArray(previous.draftExamples) ? previous.draftExamples : []
   const added = input.draftExamples ?? []
   if (!Array.isArray(added)) throw new StoreError('bad-request', '请提供有效的示意记录。')
@@ -100,7 +105,7 @@ function repairDraftArea(input: Record<string, unknown>, repair: GalleryDraftTur
   const data = new Map(samples.filter(isRecord).map(sample => [sample.id, sample]))
   for (const sample of added) {
     if (!isRecord(sample) || typeof sample.id !== 'string') throw new StoreError('bad-request', '请提供示意记录 ID。')
-    if (otherSources.has(sample.id) && JSON.stringify(data.get(sample.id)) !== JSON.stringify(sample)) {
+    if (otherSources.has(sample.id) && !isDeepStrictEqual(data.get(sample.id), sample)) {
       throw new StoreError('bad-request', '该示意表也被其他区域引用。若此区使用不同口径，请给它新的示意表 ID。')
     }
     data.set(sample.id, sample)
@@ -409,9 +414,11 @@ export class GalleryWorkspaceStore {
       return result
     }).catch(error => {
       const submissions = scopedInput.views ?? scopedInput.charts
-      if (!operationSignal.aborted && error instanceof DraftAreaError && isRecord(scopedInput.design) && scopedInput.design.action === 'plan' &&
-        Array.isArray(submissions) && submissions.some(card => isRecord(card) && card.areaId === error.areaId)) {
-        turn.repair = { input: requested, areaId: error.areaId }
+      const batch = Boolean(target && isDraftBatchFill(turn.intent.latestRequirement))
+      const firstPage = isRecord(scopedInput.design) && scopedInput.design.action === 'plan' && Array.isArray(submissions)
+      if (!operationSignal.aborted && error instanceof DraftAreaError && (batch ||
+        firstPage && submissions.some(card => isRecord(card) && card.areaId === error.areaId))) {
+        turn.repair = { input: requested, areaId: error.areaId, batch }
         const format = scopedInput.views === undefined ? 'charts' : 'views'
         error = new StoreError(error.code, `${error.message} 已保留其余区域的输入。本轮可用 repairAreaId="${error.areaId}" 和 ${format} 只修这一处。`)
       } else if (!operationSignal.aborted) turn.repair = undefined
@@ -498,6 +505,7 @@ export class GalleryWorkspaceStore {
     if (turn.result) return { completed: true, updated: Boolean(turn.target) }
     if (turn.intent.question) return { text: turn.intent.question }
     turn.error ??= options.toolError
+    if (turn.repair && !turn.local.dispatched) return undefined
     if (options.toolError && turn.intent.semantic && (!turn.fallback || turn.intent.selectionPlan || turn.exampleValidationFailed)
       && !turn.local.dispatched && !turn.semanticRepair) {
       turn.semanticRepair = true

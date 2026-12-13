@@ -1,4 +1,4 @@
-import { areaPrompt } from '../shared/designFlow'
+import { areaPrompt, isDraftBatchFill, pendingDesignAreas } from '../shared/designFlow'
 import { assembleDesign, prepareDesign } from './progressive-design'
 import { normalizeDraftViews, DraftAreaError } from './draft-view'
 import { readStoryboard } from '../shared/draftStoryboard'
@@ -334,10 +334,12 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
     if (points.size !== example.rows.length) {
       throw new StoreError('invalid-draft-example', `「${title}」在同一横轴分类和系列有多个数值。请先按口径汇总，或提供能区分数据的系列。`)
     }
-    if (example.rows.every(row =>
+  }
+  const order = isRecord(value.example) && isRecord(value.example.aggregate) ? value.example.aggregate.order : undefined
+  if (example && category && (componentId === 'chart.line' || componentId === 'chart.bar' && order === undefined) &&
+    example.rows.every(row =>
       typeof row[category] === 'string' && /^\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?$/u.test(row[category]))) {
-      example.rows.sort((left, right) => String(left[category]).localeCompare(String(right[category])))
-    }
+    example.rows.sort((left, right) => String(left[category]).localeCompare(String(right[category])))
   }
   if (pending && componentId === 'process.gantt' && value.example !== undefined && !example) {
     throw new StoreError('invalid-draft-example', `「${title}」甘特图需要任务名、开始日期和结束日期三列。请将日期拆为两列，使用 YYYY-MM-DD，分别映射到 time 和 detail，并确保结束日期不早于开始日期。`)
@@ -968,19 +970,68 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
   }
 }
 
+/** A named component change carries over the approved dataset, calculation and mapping. */
+export function progressiveTextReplacement(request: string, page: Page, registry: readonly CatalogComponent[]) {
+  const design = page.draftContext?.design
+  if (!design) return undefined
+  const scoped = design.areas.find(area => request.startsWith(areaPrompt(area)))
+  const detail = scoped ? request.slice(areaPrompt(scoped).length).replace(/^[，,\s]+/u, '') : request
+  const edit = readDraftEdit(detail)
+  if (edit?.kind !== 'replace') return undefined
+  const [pick] = explicitDraftCharts(edit.component, registry, true)
+  if (!pick) return undefined
+  const named = edit.target && design.areas.find(area => draftText(area.title) === draftText(edit.target!))
+  const matched = scoped || named ? undefined : matchDraftCards(page, edit.target, registry)
+  const area = scoped || named || (matched?.length === 1 ? design.areas.find(area => area.blockIds.includes(matched[0]!.id)) : undefined)
+  if (!area || area.deferred || area.question || area.blockIds.length !== 1) return undefined
+  const original = page.blocks.find(block => block.id === area.blockIds[0])
+  const sample = original && design.examples?.[original.id]
+  const component = registry.find(item => item.id === pick.componentId)
+  if (!original?.draftExample || !sample || !component) return undefined
+  if (scoped && edit.target && ![original.title, original.id, scoped.title].some(name => name && draftText(name) === draftText(edit.target!))) return undefined
+  const mapping = original.draftExample.mapping
+  const prior = registry.find(item => item.id === original.componentId)
+  const adapted = Object.fromEntries(component.fields.flatMap(field => {
+    const sameRole = prior?.fields.find(item => item.role === field.role && mapping[item.key])
+    const value = mapping[field.key] ?? (sameRole && mapping[sameRole.key])
+    return value ? [[field.key, value]] : []
+  }))
+  const usage = component.draftVariants?.find(variant => variant.id === pick.variant)?.guidance.usage ?? component.draftGuidance?.usage
+  if (component.fields.some(field => !usage?.hiddenFields?.includes(field.key) &&
+    (field.required || usage?.requiredForVariant?.includes(field.key)) && !adapted[field.key])) return undefined
+  const unit = original.props.unit
+  const props = typeof unit === 'string' && component.propsSchema?.type === 'object' &&
+    component.propsSchema.properties.unit?.type === 'string' ? { unit } : undefined
+  return { design: { action: 'render', areaId: area.id }, charts: [{ ...pick, areaId: area.id, title: original.title,
+    props, example: { ...sample, mapping: adapted } }] }
+}
+
 /** Build and validate a progressive draft without creating or writing an artifact. */
 export function prepareProgressiveDocument(input: Record<string, unknown>, owner: SessionInput, registry: CatalogComponent[],
   base?: WorkbenchDoc, activePage?: Page, themeMode?: 'light' | 'dark'): WorkbenchDoc {
   const priorDesign = activePage?.draftContext?.design
-  const fillRemaining = owner.draftRequirements === '按推荐补齐其余区域' && isRecord(input.design) &&
-    input.design.action === 'render' && input.design.remaining === true
-  if (fillRemaining && priorDesign && isRecord(input.design)) {
-    const { areaId: _areaId, ...design } = input.design
-    const protectedIds = new Set(priorDesign.areas.filter(area => area.blockIds.length || area.question || area.deferred).map(area => area.id))
-    const allowed = (entry: unknown) => !isRecord(entry) || typeof entry.areaId !== 'string' || !protectedIds.has(entry.areaId)
-    input = { ...input, design,
-      ...(Array.isArray(input.charts) && { charts: input.charts.filter(allowed) }),
-      ...(Array.isArray(input.views) && { views: input.views.filter(allowed) }) }
+  const fillRemaining = isDraftBatchFill(owner.draftRequirements)
+  if (fillRemaining && priorDesign) {
+    const pending = pendingDesignAreas(priorDesign)
+    if (!pending.length) throw new StoreError('bad-request', '当前没有可补齐的区域。')
+    const pendingIds = new Set(pending.map(area => area.id))
+    const scope = (entries: unknown[]) => entries.flatMap(entry => {
+      if (!isRecord(entry)) return [entry]
+      if (typeof entry.areaId === 'string') return pendingIds.has(entry.areaId) ? [entry] : []
+      if (pending.length === 1) return [{ ...entry, areaId: pending[0]!.id }]
+      throw new DraftAreaError('bad-request', pending[0]!.id, '批量补齐时，每个组件需指定待补齐的区域 ID。')
+    })
+    input = { ...input, title: undefined, purpose: undefined, design: { action: 'render', remaining: true },
+      ...(Array.isArray(input.charts) && { charts: scope(input.charts) }),
+      ...(Array.isArray(input.views) && { views: scope(input.views) }) }
+    const submissions = input.views ?? input.charts
+    if (submissions === undefined || Array.isArray(submissions) && !submissions.length) {
+      throw new DraftAreaError('bad-request', pending[0]!.id, `还缺「${pending[0]!.title}」的组件，请只补这一处。`)
+    }
+    if (Array.isArray(input.draftExamples) && Array.isArray(submissions)) {
+      const used = new Set(submissions.filter(isRecord).map(card => card.dataset ?? (isRecord(card.example) ? card.example.dataset : undefined)))
+      input = { ...input, draftExamples: input.draftExamples.filter(sample => !isRecord(sample) || used.has(sample.id)) }
+    }
   }
   input = normalizeDraftViews(input, registry)
   const scoped = priorDesign?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
@@ -997,7 +1048,7 @@ export function prepareProgressiveDocument(input: Record<string, unknown>, owner
   if (scoped && (area?.id !== scoped.id || remaining || command.action === 'plan' || command.action === 'frame')) {
     throw new StoreError('conflict', '请只更新选中的区域。')
   }
-  if (owner.draftRequirements === '按推荐补齐其余区域' && !remaining) throw new StoreError('conflict', '请保留已生成的区域。')
+  if (fillRemaining && !remaining) throw new StoreError('conflict', '请保留已生成的区域。')
   if (area && command.action === 'render' && area.question) {
     const answer = owner.confirmedDraftFocus ?? ''
     if (!answer || !area.options.some(option => answer.split(' · ').includes(option))) throw new StoreError('bad-request', '请先用原生选项确认「' + area.title + '」的口径。')
@@ -1036,7 +1087,10 @@ export function prepareProgressiveDocument(input: Record<string, unknown>, owner
   })
   const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining, Boolean(design.layoutId && command.action === 'render'))
   design.examples = Object.fromEntries(Object.entries(references).filter(([id]) => blocks.some(b => b.id === id)))
-  checkDraftConsistency(design.samples, examples, blocks.map(block => ({ block, chart: { example: references[block.id] } })), owner.draftRequirements)
+  const changedAreas = new Map([...changes].flatMap(([areaId, cards]) => cards.map(card => [card.id, areaId] as const)))
+  checkDraftConsistency(design.samples, examples, blocks.map(block => ({
+    block, chart: { example: references[block.id] }, areaId: changedAreas.get(block.id),
+  })), owner.draftRequirements)
   const title = input.title === undefined ? base?.name ?? design.goal : requiredText(input.title, '草稿标题')
   if (!title || blocks.length > 48) throw new StoreError('bad-request', '请核对标题和组件数量。')
   const page: Page = { id: activePage?.id ?? 'page-1', name: activePage?.name ?? '总览', filters: [], layout: 'grid',
@@ -1091,7 +1145,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   if (owner.galleryDraft && base && hasBusinessData(base)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
-  if (input.views !== undefined) {
+  if (input.views !== undefined && input.design === undefined && !activePage?.draftContext?.design) {
     if (kind !== 'draft' || !owner.galleryDraft) throw new StoreError('bad-request', '简洁表达只用于数图草稿。')
     definitions ??= await loadCatalog()
     input = normalizeDraftViews(input, definitions)

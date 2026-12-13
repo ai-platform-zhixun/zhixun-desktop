@@ -15,7 +15,7 @@ import { mountRoutes } from './host/routes'
 import { registerBundledSkills } from './host/skills'
 import { bundledTemplates, loadBundledTemplates, templateForDraftRequest } from './host/templates'
 import { SessionArtifactStore } from './host/session-artifacts'
-import { draftTargetChoices, executeVisualWorkbench, loadCatalog, type CatalogComponent } from './host/session-workbench'
+import { draftTargetChoices, executeVisualWorkbench, loadCatalog, progressiveTextReplacement, type CatalogComponent } from './host/session-workbench'
 import { registerVisualWorkbenchTools } from './host/session-tools'
 import { ProjectConversationStore } from './host/project-conversations'
 import { nativeGalleryConversations, nativeProjectConversations, registerProjectConversationScope } from './host/project-conversation-native'
@@ -63,6 +63,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
   registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions, catalog: loadCatalog,
     templateForRequest: templateForDraftRequest,
     choices: (request, page) => draftTargetChoices(request, page, draftCatalog),
+    replacement: (request, page) => progressiveTextReplacement(request, page, draftCatalog),
     run: (input, owner) => executeVisualWorkbench(sessions, input, owner) })
   const templates = (): WorkbenchDoc[] => bundledTemplates()
   ctx.inject(['skills'], (c) => {

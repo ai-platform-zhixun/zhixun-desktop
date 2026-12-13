@@ -510,6 +510,33 @@ test('retry replays the same structural operation and reviewed target after a tr
   assert.equal(gallery.draftStatus(sessionId).receipt.revisionId, 'recovered')
 })
 
+test('batch area repairs retain approved proposals and reject changes to their shared sample', async t => {
+  const { gallery, evaluateDraftTurn, DraftAreaError } = await fixture(t)
+  const signal = t.signal
+  const { activeSessionId: sessionId } = await gallery.open('补齐', signal)
+  const target = { artifactId: 'work', revisionId: 'base', pageId: 'page-1' }
+  const request = '按推荐补齐其余区域'
+  await gallery.setDraftTarget(sessionId, target)
+  gallery.beginDraftTurn(sessionId, 1, { ...evaluateDraftTurn([], request, true), draft: true })
+  const valid = { areaId: 'trend', componentId: 'chart.line', dataset: 'hours' }
+  const initial = { kind: 'draft', views: [valid, { areaId: 'risk', componentId: 'ui.table', dataset: 'hours' }],
+    draftExamples: [{ id: 'hours', rows: [{ 项目: '甲', 用时: 5 }] }] }
+  let saved
+  const operation = async input => {
+    if (input.views.some(view => view.componentId === 'ui.table')) throw new DraftAreaError('bad-request', 'risk', '需要 272 像素高')
+    saved = input
+    return { doc: {}, receipt: { ...target, revisionId: 'complete' } }
+  }
+  await assert.rejects(gallery.runDraft(sessionId, initial, signal, operation), /repairAreaId="risk"/u)
+  const repair = { kind: 'draft', repairAreaId: 'risk', views: [{ componentId: 'chart.bar', dataset: 'hours' }] }
+  assert.throws(() => gallery.runDraft(sessionId, { ...repair,
+    draftExamples: [{ id: 'hours', rows: [{ 项目: '甲', 用时: 50 }] }] }, signal, operation), /也被其他区域引用/u)
+  await gallery.runDraft(sessionId, repair, signal, operation)
+  assert.deepEqual(saved.views, [valid, { ...repair.views[0], areaId: 'risk' }])
+  assert.deepEqual(saved.draftExamples, initial.draftExamples)
+  assert.equal(saved.revisionId, 'base')
+})
+
 test('a refused project context and a context from a different project do not pollute the bound AI', async t => {
   const { store } = await fixture(t)
   const one = await store.open('one')
@@ -1016,14 +1043,14 @@ async function fixture(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'workbench-project-session-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const bundle = join(temporary, 'fixture.mjs')
-  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export { draftFallbackInput, readDraftEdit } from './src/host/gallery-draft-intent'; export { normalizeDraftDesignArguments } from './src/host/workbench-tool-schema'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
+  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export { draftFallbackInput, readDraftEdit } from './src/host/gallery-draft-intent'; export { normalizeDraftDesignArguments } from './src/host/workbench-tool-schema'; export { DraftAreaError } from './src/host/draft-view'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
     outfile: bundle, bundle: true, format: 'esm', platform: 'node', loader: { '.md': 'text' }, plugins: [{ name: 'tools-runtime', setup(build) {
     build.onResolve({ filter: /^@deepseek-ai\/dsh-llm$/ }, () => ({ path: pathToFileURL(llmPackage).href, external: true }))
     build.onResolve({ filter: /^@deepseek-ai\/dsh-tools(\/pipeline)?$/ }, ({ path }) => ({
         path: pathToFileURL(path.endsWith('/pipeline') ? pipelinePackage : toolsPackage).href, external: true,
       }))
     } }] })
-  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments } = await import(pathToFileURL(bundle))
+  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments, DraftAreaError } = await import(pathToFileURL(bundle))
   const storage = storageRootOf(join(temporary, 'profile'))
   const projects = new Map([
     ['one', { id: 'one', name: 'One', dataSources: [{ id: 'real-source', name: 'Private data', rows: [{ count: 9 }] }] }],
@@ -1050,7 +1077,7 @@ async function fixture(t) {
       return true
     },
   })
-  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments }
+  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments, DraftAreaError }
 }
 
 test('business decisions outlive styling questions and review never grants write access', async t => {

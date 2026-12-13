@@ -18,6 +18,8 @@ const SKILL_NAMES = [
   'visual-workbench-session',
   'visual-workbench-draft',
   'visual-workbench-layout',
+  'visual-workbench-selection',
+  'visual-workbench-completion',
   'visual-workbench-canvas',
 ] as const
 

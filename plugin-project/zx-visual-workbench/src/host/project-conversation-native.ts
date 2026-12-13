@@ -1,5 +1,5 @@
 import { runCanvasCommand } from '../shared/canvasOperations'
-import { areaPrompt, designRects } from '../shared/designFlow'
+import { areaPrompt, designRects, isDraftBatchFill } from '../shared/designFlow'
 import { DESIGN_LAYOUTS, DESIGN_LAYOUT_IDS } from '../shared/designLayouts'
 import { guidedTravel } from '../shared/draftRegions'
 import { populationChoice } from './draft-facts'
@@ -16,8 +16,8 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { NativeProjectConversations, ProjectConversationStore } from './project-conversations'
 import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryDraftTarget, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
 import { StoreError } from './projects'
-import { galleryDraftToolSchema, canvasToolSchema, compactAdvisorSchema, normalizeDraftDesignArguments, outlineDraftToolSchema } from './workbench-tool-schema'
-import { DRAFT_ADVISOR_TOOL, draftAdvisorEvidence } from './draft-advisor-evidence'
+import { batchDraftToolSchema, galleryDraftToolSchema, canvasToolSchema, compactAdvisorSchema, normalizeDraftDesignArguments, outlineDraftToolSchema } from './workbench-tool-schema'
+import { DRAFT_ADVISOR_TOOL, draftAdvisorEvidence, draftBatchEvidence } from './draft-advisor-evidence'
 import { supportsDraftView } from './draft-view'
 import type { CatalogComponent } from './session-workbench'
 import { DRAFT_PLANS, focusTravelDraftSlots, templateDraftPrompt } from '../shared/draftPlans'
@@ -30,6 +30,8 @@ import type { SessionArtifactStore } from './session-artifacts'
 import type { SessionInput } from './session-tables'
 import draftSkill from '../../skills/visual-workbench-draft/SKILL.md'
 import layoutSkill from '../../skills/visual-workbench-layout/SKILL.md'
+import selectionSkill from '../../skills/visual-workbench-selection/SKILL.md'
+import completionSkill from '../../skills/visual-workbench-completion/SKILL.md'
 import canvasSkill from '../../skills/visual-workbench-canvas/SKILL.md'
 
 export { evaluateDraftTurn } from './gallery-draft-intent'
@@ -217,6 +219,8 @@ const availableLayouts = DESIGN_LAYOUT_IDS.map(id => id + '＝' + DESIGN_LAYOUTS
 const skillBody = (skill: string) => skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
 const draftInstructions = `${commonGalleryRules}\n\n${skillBody(draftSkill)}\n\n可用构图方案\n${availablePlans}`
 const layoutInstructions = skillBody(layoutSkill) + '\n可用版式：' + availableLayouts
+const selectionInstructions = skillBody(selectionSkill)
+const completionInstructions = selectionInstructions + '\n\n' + skillBody(completionSkill)
 const focusedDraftInstructions = [
   '你是智询数图工作台的可视化助手。按当前阶段和已确认的口径，只完成这一步。使用本轮原话和已确认选项。',
   '只在决定目标、画幅或业务口径确实需要用户时，用 ask_user_question 给 2–4 个短选项。已经明确的选择直接推进。',
@@ -258,6 +262,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
     catalog?: () => Promise<readonly CatalogComponent[]>
     templateForRequest?: (request: string) => WorkbenchDoc | undefined
     choices?(request: string, page: Page): DraftChoice | undefined
+    replacement?(request: string, page: Page): Record<string, unknown> | undefined
     run(input: Record<string, unknown>, owner: SessionInput): ReturnType<Parameters<GalleryWorkspaceStore['prepareDraftFallback']>[2]>
   }): void {
   const attached = new WeakSet<Agent>()
@@ -393,7 +398,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       return { text: feedback }
     }
     return readDraftStream(signal, next, {
-      expectsAction: Boolean(turn.intent.force || turn.intent.outlineOnly || turn.intent.needsUserChoice || turn.confirmedFocus),
+      expectsAction: Boolean(turn.repair || turn.intent.force || turn.intent.outlineOnly || turn.intent.needsUserChoice || turn.confirmedFocus),
       recover,
       interrupted: (reason, index) => {
         if (draftRecovery.has(turn)) return streamLocalDraft(finishWithoutDraft(interruptionMessage[reason]), index)
@@ -473,12 +478,14 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       const draftPrompt = () => {
         const run = draftTurn()
         const intent = run?.intent
+        const design = draftPage(run?.target)?.draftContext?.design
+        if (design && isDraftBatchFill(intent?.latestRequirement)) return completionInstructions
         const planningLayout = intent?.fullDraft || intent?.outlineOnly || intent?.latestRequirement.startsWith('调整整体布局') ||
           intent?.draft && intent.semantic && !intent.local && !run?.target && !gallery?.creationTemplateFor(ownerId) &&
           !gallery?.creationFor(ownerId).length
         if (planningLayout) return focusedDraftInstructions + '\n\n' + layoutInstructions
-        if (draftPage(run?.target)?.draftContext?.design?.layoutId || compactDraft()) {
-          return focusedDraftInstructions
+        if (design?.areas.length || compactDraft()) {
+          return focusedDraftInstructions + '\n\n' + selectionInstructions
         }
         return quickGuide ? `${draftInstructions}\n\n以下常用组件可直接提交，无需查目录\n${quickGuide}` : draftInstructions
       }
@@ -532,8 +539,8 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             templateDraftPrompt(selectedTemplate.name, 'en')].includes(intent.latestRequirement.trim())
           if (templateRequest) Object.assign(intent, { mode: 'draft', local: true, force: true, draft: true, semantic: undefined,
             allowQuestion: false, question: undefined, questionOptions: undefined, needsUserChoice: undefined, selectionPlan: undefined })
-          const design = currentDraft && drafts.artifacts.get?.(sessionId, currentDraft.artifactId, currentDraft.revisionId)?.doc.pages
-            .find(page => page.id === currentDraft.pageId)?.draftContext?.design
+          const currentPage = draftPage(currentDraft)
+          const design = currentPage?.draftContext?.design
           const guided = !hasDraft && !hasSelection && !intent.developmentDiagram && !intent.choiceOnly &&
             /逐步设计|分步设计|一步步|一步一步|先定画幅|先确定画幅|先看分区|先画分区|step by step/iu.test(prompt) && !guidedTravel(prompt)
           const briefOnly = !hasDraft && !hasSelection && intent.draft && intent.allowQuestion && !intent.local &&
@@ -547,12 +554,14 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const planningContent = design && prompt === '选择页面内容，先看分区方案'
           const replacing = scopedArea && prompt === areaPrompt(scopedArea) + '，更换组件'
           const needsDesignChoice = design && intent.needsUserChoice
+          const batch = Boolean(design && isDraftBatchFill(prompt))
           if ((guided || briefOnly || resumeProgressive || design && !intent.newArtifact) && !intent.developmentDiagram && !intent.choiceOnly && intent.mode !== 'prompt') {
             Object.assign(intent, { draft: true, mode: 'draft', force: false, semantic: true, local: false,
               allowQuestion: true, question: undefined, questionOptions: undefined, needsUserChoice: undefined,
               selectionPlan: undefined, latestRequirement: prompt, constraints: prompt,
+              ...(batch && { force: true, allowQuestion: false }),
               ...(guided || briefOnly || resumeProgressive || planningContent ? { outlineOnly: true } : {}),
-              ...(briefOnly || planningContent || replacing || needsDesignChoice ? { needsUserChoice: true } : {}) })
+              ...(!batch && (briefOnly || planningContent || replacing || needsDesignChoice) ? { needsUserChoice: true } : {}) })
             gallery.beginDraftTurn(sessionId, turn, intent, scope.latest)
             if (resumeProgressive?.confirmedFocus) gallery.confirmModelDraftFocus(sessionId, turn, resumeProgressive.confirmedFocus)
             const apply = (patch: Record<string, unknown>) => {
@@ -564,7 +573,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const ask = (question: string, options: string[], accept: (label: string) => void) => {
               gallery.prepareDraftChoice(sessionId, { question, options: options.map(label => ({ label, requirement: label })) }, accept)
             }
-            if (design && prompt === '调整页面画幅') {
+            const replacement = currentPage && drafts.replacement?.(prompt, currentPage)
+            if (replacement) apply(replacement)
+            else if (design && prompt === '调整页面画幅') {
               const sizes = [{ width: 1920, height: 1080, scroll: false }, { width: 1080, height: 1920, scroll: false }, { width: 1440, height: 900, scroll: true }]
               const options = ['横屏 16∶9', '竖屏 9∶16', '电脑滚动页']
               ask('选择成品画幅', options, label => apply({ design: { action: 'frame', ...sizes[options.indexOf(label)] } }))
@@ -745,6 +756,11 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const run = draftTurn()
             const currentPage = draftPage(run?.target)
             const outline = currentPage?.draftContext?.design
+            const batch = outline && isDraftBatchFill(run?.intent.latestRequirement) && draftBatchEvidence(outline, registry, run?.repair?.areaId)
+            if (batch && run) return JSON.stringify({
+              待补齐: batch, 页面: run.target,
+              当前操作: run.repair ? `使用 repairAreaId=${run.repair.areaId} 只修该区。` : '一次提交待补齐区域的组件。程序锁定原有布局和已保存区域。',
+            })
             const advising = outline?.areas.length && run?.intent.needsUserChoice && !run.confirmedFocus && !run.intent.choiceOnly
             const advisingContext = advising && currentPage && run && draftAdvisorEvidence(currentPage, run.intent.latestRequirement, registry)
             const suggested = DRAFT_PLANS.find(plan => plan.id === run?.intent.selectionPlan)
@@ -793,7 +809,24 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           }
           // The Session records the exact advertised call. Normalize only the inputs that reach the tool.
           const raw = JSON.stringify(execution.arguments)
-          const args = normalizeDraftDesignArguments(raw, draftTurn()?.intent.outlineOnly)
+          const run = draftTurn()
+          const args = normalizeDraftDesignArguments(raw, run?.intent.outlineOnly)
+          if (run?.target && isDraftBatchFill(run.intent.latestRequirement)) {
+            const allowed = new Set(['kind', 'views', 'charts', 'draftExamples', 'repairAreaId'])
+            const argumentsForBatch = Object.fromEntries(Object.entries(JSON.parse(args)).filter(([key]) => allowed.has(key)))
+            if (run.repair && argumentsForBatch.repairAreaId === undefined) {
+              const format = run.repair.input.views === undefined ? 'charts' : 'views'
+              const proposals = argumentsForBatch[format]
+              if (Array.isArray(proposals)) {
+                const repair = proposals.filter(item => isRecord(item) &&
+                  (item.areaId === run.repair?.areaId || proposals.length === 1 && item.areaId === undefined))
+                if (repair.length) return super.prepare({ ...execution, arguments: {
+                  ...argumentsForBatch, repairAreaId: run.repair.areaId, [format]: repair,
+                } })
+              }
+            }
+            return super.prepare({ ...execution, arguments: argumentsForBatch })
+          }
           return super.prepare(args === raw ? execution : { ...execution, arguments: JSON.parse(args) })
         }
       }(scoped)
@@ -801,6 +834,9 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name) || !!editor() && name === DRAFT_QUESTION_TOOL
         const run = draftTurn()
         const intent = run?.intent
+        if (run?.target && isDraftBatchFill(intent?.latestRequirement)) {
+          return name === 'visual_workbench' || name === 'visual_workbench_catalog'
+        }
         const canAdvise = () => Boolean(run && intent?.draft && !intent.local && !intent.outlineOnly && !intent.choiceOnly &&
           !run.result && !run.choice && draftPage(run.target)?.draftContext?.design?.areas.length)
         if (name === DRAFT_ADVISOR_TOOL) return canAdvise()
@@ -814,12 +850,14 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
       scoped.tools.setExecutor({
         describe: definitions => {
           const galleryDraft = inCanvas() ? undefined : draftSchema
-          const outlineOnly = draftTurn()?.intent.outlineOnly === true
+          const run = draftTurn()
+          const outlineOnly = run?.intent.outlineOnly === true
           const compact = galleryDraft ? compactDraft() : undefined
           return { schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool => {
             if (tool.name === 'visual_workbench' && editor()) return canvasToolSchema()
             if (tool.name === DRAFT_ADVISOR_TOOL && compact) return compactAdvisorSchema(tool.name)
             if (tool.name === galleryDraft?.name && outlineOnly) return outlineDraftToolSchema()
+            if (tool.name === galleryDraft?.name && run?.target && isDraftBatchFill(run.intent.latestRequirement)) return batchDraftToolSchema(run.repair)
             if (tool.name === galleryDraft?.name) return compact?.componentIds
               ? galleryDraftToolSchema(compact.componentIds, true) : galleryDraft
             return projectToolSchema(tool, false)

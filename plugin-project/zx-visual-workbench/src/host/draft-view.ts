@@ -37,7 +37,11 @@ export function normalizeDraftViews(input: Record<string, unknown>, registry: re
     if (!isRecord(view)) throw new StoreError('bad-request', '区域表达应为对象。')
     const componentId = requiredText(view.componentId, '组件 ID')
     const component = registry.find(item => item.id === componentId && allowsWorkbenchComponent(item.id))
-    if (!component) throw new StoreError('unknown-component', `组件 ${componentId} 未注册。`)
+    if (!component) {
+      const message = `组件 ${componentId} 未注册。`
+      if (typeof view.areaId === 'string') throw new DraftAreaError('unknown-component', view.areaId, message)
+      throw new StoreError('unknown-component', message)
+    }
     const title = view.title === undefined ? component.name.zh : requiredText(view.title, '组件名称')
     const fail = (message: string): never => {
       if (typeof view.areaId === 'string') throw new DraftAreaError('invalid-draft-example', view.areaId, `「${title}」${message}`)

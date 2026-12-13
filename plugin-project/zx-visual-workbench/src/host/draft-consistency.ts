@@ -2,6 +2,7 @@
 import { isRecord } from '../shared/schema'
 import type { Block, DraftExample } from '../shared/types'
 import { StoreError } from './projects'
+import { DraftAreaError } from './draft-view'
 
 type Rows = DraftExample['rows']
 interface Source {
@@ -12,6 +13,8 @@ interface Source {
   detail: boolean
   independent: boolean
   leaders?: unknown
+  areas: Set<string>
+  retained: boolean
 }
 
 function invalid(message: string): never {
@@ -31,6 +34,17 @@ function sums(rows: Rows, field: string, dimension?: string) {
 
 function different(a: number, b: number) {
   return Math.abs(a - b) > Math.max(1, Math.abs(a), Math.abs(b)) * 1e-9
+}
+
+function attributeConsistencyError(sources: readonly Source[], check: () => void) {
+  try { check() }
+  catch (error) {
+    if (!(error instanceof StoreError)) throw error
+    const source = sources.find(item => !item.retained && item.areas.size === 1)
+    const areaId = source?.areas.values().next().value
+    if (!areaId) throw error
+    throw new DraftAreaError(error.code, areaId, error.message)
+  }
 }
 
 function checkPair(a: Source, b: Source, measure: string) {
@@ -83,7 +97,7 @@ function checkLeaders(source: Source) {
  * @param request Original requirements, used to preserve separately named measures.
  */
 export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<string, Rows>,
-  cards: readonly { chart: unknown; block: Block }[], request = ''): void {
+  cards: readonly { chart: unknown; block: Block; areaId?: string }[], request = ''): void {
   if (!Array.isArray(definitions)) return
   const sources = new Map<string, Source>()
   for (const definition of definitions) {
@@ -93,19 +107,24 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
     if (!records) invalid(`请检查示意记录「${definition.id}」的字段、数值和行数。`)
     const scope = typeof definition.scope === 'string' ? definition.scope.trim() : ''
     sources.set(definition.id, { rows: records, scope, dimensions: new Set(), measures: new Set(), detail: false,
-      independent: definition.independentMeasures === true, leaders: definition.differentLeaders })
+      independent: definition.independentMeasures === true, leaders: definition.differentLeaders,
+      areas: new Set(), retained: false })
   }
-  for (const { chart, block } of cards) {
+  for (const { chart, block, areaId } of cards) {
     if (!isRecord(chart) || !isRecord(chart.example) || typeof chart.example.dataset !== 'string') continue
     const source = sources.get(chart.example.dataset)
     if (!source) invalid(`「${block.title}」引用的示意数据不存在。`)
+    if (areaId) source.areas.add(areaId)
+    else source.retained = true
     const aggregate = chart.example.aggregate
     const mapping = block.draftExample?.mapping
     if (block.componentId === 'ui.table' && !aggregate) {
       source.detail = true
       if (/(?:各批|每批|逐批|批次)(?:次)?(?:的)?明细/u.test(request) && !Object.keys(source.rows[0] ?? {}).some(key =>
         /批次|批号|批编号|batch/iu.test(key) && source.rows.every(row => String(row[key] ?? '').trim()))) {
-        invalid('要求逐批明细，每行需提供批号或批次。')
+        const message = '要求逐批明细，每行需提供批号或批次。'
+        if (areaId) throw new DraftAreaError('invalid-draft-example', areaId, message)
+        invalid(message)
       }
     }
     if (isRecord(aggregate) && aggregate.method !== 'sum') continue
@@ -130,8 +149,10 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
   }
   const sharedMeasure = '不同维度分析同一指标时，请共用一张交叉表和一个数值列，分别按维度 sum。若确实是不同指标，声明 independentMeasures 为 true。'
   for (const [i, a] of used.entries()) {
-    checkLeaders(a)
-    if (!a.independent && a.dimensions.size > 1 && ambiguousMeasures(a.measures)) invalid(sharedMeasure)
+    attributeConsistencyError([a], () => {
+      checkLeaders(a)
+      if (!a.independent && a.dimensions.size > 1 && ambiguousMeasures(a.measures)) invalid(sharedMeasure)
+    })
     for (const b of used.slice(i + 1)) {
       if (a.scope !== b.scope) {
         // A label describing a grouping alone is not evidence for two different populations.
@@ -139,17 +160,19 @@ export function checkDraftConsistency(definitions: unknown, rows: ReadonlyMap<st
         const spatial = scopes.some(scope => /按(?:省份|区域|地区|城市|门店)汇总/u.test(scope))
         const temporal = scopes.some(scope => /按(?:月|周|日|季)汇总/u.test(scope))
         if (spatial && temporal && !a.independent && !b.independent && !/上年|去年|最近|截至|分别统计|不同期间/u.test(request)) {
-          for (const key of a.measures) if (b.measures.has(key)) checkPair(a, b, key)
+          for (const key of a.measures) if (b.measures.has(key)) attributeConsistencyError([b, a], () => checkPair(a, b, key))
         }
         continue
       }
       if (!a.independent && !b.independent && a.measures.size && b.measures.size &&
         new Set([...a.dimensions, ...b.dimensions]).size > 1 && ![...a.measures].some(key => b.measures.has(key))
         && ambiguousMeasures(new Set([...a.measures, ...b.measures]))) {
-        invalid(sharedMeasure)
+        attributeConsistencyError([b, a], () => invalid(sharedMeasure))
       }
       for (const key of new Set([...a.measures, ...b.measures])) {
-        if ((a.detail || a.measures.has(key)) && (b.detail || b.measures.has(key))) checkPair(a, b, key)
+        if ((a.detail || a.measures.has(key)) && (b.detail || b.measures.has(key))) {
+          attributeConsistencyError([b, a], () => checkPair(a, b, key))
+        }
       }
     }
   }

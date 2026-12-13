@@ -6,6 +6,7 @@ import { indexDraftExampleRows } from '../shared/draftExamples'
 import { isRecord } from '../shared/schema'
 import type { Block, Page } from '../shared/types'
 import { StoreError } from './projects'
+import { DraftAreaError } from './draft-view'
 
 function reject(message: string): never { throw new StoreError('bad-request', message) }
 
@@ -90,7 +91,8 @@ function fitArea(area: DesignArea, blocks: Block[], width: number) {
   const sizes = blocks.map(b => componentSizeLimits(b.componentId, b.props))
   const minWidth = Math.max(0, ...sizes.map(size => size.minWidth))
   const areaWidth = Math.max(130, minWidth)
-  if (width < areaWidth) reject(`「${area.title}」至少需要 ${areaWidth} 像素宽，当前为 ${width}。请调整该区宽度或组件。`)
+  if (width < areaWidth) throw new DraftAreaError('bad-request', area.id,
+    `「${area.title}」至少需要 ${areaWidth} 像素宽，当前为 ${width}。请选择能放进该区的组件。`)
   const columns = Math.max(1, Math.min(blocks.length, Math.floor((width + blockGap) / (minWidth + blockGap))))
   const rows = Math.ceil(blocks.length / columns)
   const minHeight = Math.max(90, rows * (Math.max(0, ...sizes.map(size => size.minHeight)) + blockGap) - blockGap)
@@ -102,7 +104,9 @@ export function assembleDesign(design: DesignFlow, previous: readonly Block[], c
   const original = designRects(design).rects
   const areas = design.areas.map((area, i) => {
     const next = changes.get(area.id)
-    if (remaining && !area.blockIds.length && !area.question && !area.deferred && !next) reject('请补齐「' + area.title + '」，或单独指定要生成的区域。')
+    if (remaining && !area.blockIds.length && !area.question && !area.deferred && !next) {
+      throw new DraftAreaError('bad-request', area.id, `还缺「${area.title}」的组件，请只补这一处。`)
+    }
     if (next) {
       if (area.deferred || area.question || remaining && area.blockIds.length) reject('请先确认或恢复该区，补齐时不得重绘已有内容。')
       area.blockIds = next.map(b => b.id)
@@ -113,11 +117,10 @@ export function assembleDesign(design: DesignFlow, previous: readonly Block[], c
   const deficient = design.areas.filter((_, i) => areas[i]!.minHeight > original[i]!.height)
   if (deficient.length) {
     if (lockRegions) {
-      const targets = deficient.map(area => {
-        const index = design.areas.indexOf(area)
-        return `「${area.title}」当前高 ${original[index]!.height} 像素，所选组合至少需要 ${areas[index]!.minHeight} 像素`
-      })
-      reject(targets.join('；') + '。请选能放进当前区域的表达，或先调整整页版式。')
+      const area = deficient.find(area => changes.has(area.id)) ?? deficient[0]!
+      const index = design.areas.indexOf(area)
+      throw new DraftAreaError('bad-request', area.id,
+        `「${area.title}」当前高 ${original[index]!.height} 像素，所选组合至少需要 ${areas[index]!.minHeight} 像素。请选择能放进该区的表达。`)
     }
     const { rows, height, gap } = designGrid(design)
     let offset = 0

@@ -31,14 +31,14 @@ try {
       export * from './src/host/draft-layout.ts'
       export { evaluateDraftTurn, draftFallbackInput } from './src/host/gallery-draft-intent.ts'
       export { SessionArtifactStore } from './src/host/session-artifacts.ts'
-      export { executeVisualWorkbench, prepareProgressiveDocument } from './src/host/session-workbench.ts'
+      export { executeVisualWorkbench, prepareProgressiveDocument, progressiveTextReplacement } from './src/host/session-workbench.ts'
       export { storageRootOf } from './src/host/storage.ts'
       export { draftPreviewDocument } from './src/client/app/draftPreview.ts'
       export { positionDraftPreview } from './src/client/app/draftPreviewLayout.ts'
       export { registry } from './src/client/registry/index.ts'
       export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
       export { readCatalogSelection } from './src/host/workbench-catalog-views.ts'
-      export { draftAdvisorEvidence } from './src/host/draft-advisor-evidence.ts'
+      export { draftAdvisorEvidence, draftBatchEvidence } from './src/host/draft-advisor-evidence.ts'
       export { designRects, validDesign } from './src/shared/designFlow.ts'
       export { assembleDesign, prepareDesign } from './src/host/progressive-design.ts'
     `, resolveDir: root },
@@ -162,6 +162,13 @@ test('region advice preflight rejects the invalid summary component and validate
     views: [{ ...trendInput.views[0], calculation: { method: 'sum', result: '交付量' } }],
   }, owner, catalog, saved.doc, saved.doc.pages[0])
   assert.deepEqual(trend.pages[0].blocks[0].draftExample.rows.map(row => row.交付量), [6, 3, 5])
+  const text = '设计区域「部门人数」，换成柱状图'
+  const replacement = source.progressiveTextReplacement(text, trend.pages[0], catalog)
+  assert.equal(replacement.charts[0].componentId, 'chart.bar')
+  assert.deepEqual(replacement.charts[0].example.aggregate, trend.pages[0].draftContext.design.examples['design-ranking-1'].aggregate)
+  const replaced = source.prepareProgressiveDocument({ kind: 'draft', ...replacement }, { ...owner, draftRequirements: text },
+    catalog, trend, trend.pages[0])
+  assert.deepEqual(replaced.pages[0].blocks[0].draftExample, trend.pages[0].blocks[0].draftExample)
   const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
   assert.equal(evidence.area.id, 'ranking')
   assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),
@@ -169,11 +176,18 @@ test('region advice preflight rejects the invalid summary component and validate
   assert.ok(evidence.candidates.length > 0 && evidence.candidates.length <= 6)
   assert.equal(JSON.stringify(evidence.samples).includes('研发'), false)
   const completed = source.prepareProgressiveDocument({
-    kind: 'draft', design: { action: 'render', remaining: true, areaId: 'types' },
+    kind: 'draft', design: { action: 'render', areaId: 'types' },
     charts: [{ ...ranking, areaId: 'ranking', variant: 'ignored-out-of-scope' },
       { ...ranking, areaId: 'types', componentId: 'chart.pie', props: {} }],
   }, { ...owner, draftRequirements: '按推荐补齐其余区域' }, catalog, result, result.pages[0])
   assert.deepEqual(completed.pages[0].blocks.slice(0, 2), result.pages[0].blocks)
+  const batchOwner = { ...owner, draftRequirements: '按推荐补齐其余区域' }
+  assert.throws(() => source.prepareProgressiveDocument({ kind: 'draft',
+    charts: [{ componentId: 'not-registered', areaId: 'types' }] }, batchOwner, catalog, result, result.pages[0]),
+  { areaId: 'types', code: 'unknown-component' })
+  const batch = source.draftBatchEvidence(result.pages[0].draftContext.design, catalog)
+  assert.deepEqual(batch.areas.map(item => item.area.id), ['types'])
+  assert.ok(batch.areas[0].candidates.every(item => item.minWidth <= batch.areas[0].area.width))
   const swapped = source.prepareProgressiveDocument({
     kind: 'draft', design: { action: 'render', areaId: 'ranking' },
     draftExamples: [{ id: 'headcount', rows: [{ 部门: '示意重复提交', 人数: 100 }] }],

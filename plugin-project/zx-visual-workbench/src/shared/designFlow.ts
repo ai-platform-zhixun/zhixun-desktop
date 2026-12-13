@@ -33,6 +33,14 @@ export interface DesignFlow {
   samples: unknown[]
 }
 
+export function pendingDesignAreas(design: DesignFlow) {
+  return design.areas.filter(area => !area.blockIds.length && !area.question && !area.deferred)
+}
+
+export function isDraftBatchFill(request: string | undefined) {
+  return /^(?:请)?(?:按推荐|按建议)?补齐(?:其余|剩余|未完成)(?:的)?区域[。！!]?$/u.test(request?.trim() ?? '')
+}
+
 export function describesAreaQuestion(area: Record<string, unknown>): boolean {
   return typeof area.question === 'string' && Boolean(area.question.trim()) &&
     (area.options === undefined || Array.isArray(area.options) && !area.options.length)
