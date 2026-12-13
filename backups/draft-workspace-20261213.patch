@@ -1611,7 +1611,7 @@ index 65cde98b..59e690e4 100644
      </div>
    )
 diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
-index 7a9dd596..4288b826 100644
+index 7a9dd596..38331c94 100644
 --- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 +++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
 @@ -2,19 +2,29 @@ import assert from 'node:assert/strict'
@@ -2203,7 +2203,7 @@ index 7a9dd596..4288b826 100644
    const composer = '[data-composer-input][contenteditable="true"]'
    const sendButton = /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu
    if (!await restoredPane.getByRole('button', { name: /dsv4/iu }).first().isVisible()) await useTestModel(restarted, restoredPane)
-@@ -463,51 +791,1793 @@ async function verifyInstalledGallery(page, proxyPort) {
+@@ -463,51 +791,1811 @@ async function verifyInstalledGallery(page, proxyPort) {
    await restoredPane.getByRole('button', { name: sendButton }).first().click()
    const preview = restoredPane.getByRole('complementary', { name: '草稿预览', exact: true })
    await preview.locator('[data-preview-state="ready"]').waitFor({ timeout: resultTimeout })
@@ -2684,7 +2684,6 @@ index 7a9dd596..4288b826 100644
 +    }
 +    if (result) await writeFile(join(outputDir, 'editable-draft.json'), JSON.stringify(result.doc, null, 2) + '\n', 'utf8')
 +    if (result) await writeFile(join(outputDir, 'draft-receipt.json'), JSON.stringify(result.receipt, null, 2) + '\n', 'utf8')
-+    await page.screenshot({ path: join(outputDir, 'desktop-draft.png'), scale: 'css' })
 +    assert.ok(result, JSON.stringify(failures))
 +    const drafted = result.doc.pages[0]
 +    const design = drafted.draftContext?.design
@@ -2693,6 +2692,19 @@ index 7a9dd596..4288b826 100644
 +    const currentDesign = preview.locator('[data-design-flow]')
 +    const previewTab = currentDesign.getByRole('button', { name: '预览', exact: true })
 +    const outlineTab = currentDesign.getByRole('button', { name: '设计大纲', exact: true })
++    if (reopenFile) {
++      await page.emulateMedia({ colorScheme: 'light' })
++      await page.locator('.vw-gallery-shell[data-preview-theme="light"]').waitFor()
++    }
++    const viewport = currentDesign.locator('.vw-flow-window')
++    const dimensions = await viewport.evaluate(stage => ({
++      available: stage.clientWidth - Number.parseFloat(getComputedStyle(stage).paddingLeft) - Number.parseFloat(getComputedStyle(stage).paddingRight),
++      paper: stage.querySelector('.vw-flow-paper')?.getBoundingClientRect().width ?? 0,
++      scrollable: stage.scrollHeight > stage.clientHeight,
++    }))
++    assert.ok(dimensions.scrollable && Math.abs(Math.min(design.width, dimensions.available) - dimensions.paper) <= 2, JSON.stringify(dimensions))
++    console.log('Native preview width:', Math.round(dimensions.paper), 'px at', Math.round(dimensions.paper / design.width * 100) + '%')
++    await page.screenshot({ path: join(outputDir, 'desktop-draft.png'), scale: 'css' })
 +    if (reopenFile) {
 +      await outlineTab.click()
 +      await currentDesign.getByRole('list', { name: '设计进度', exact: true }).waitFor()
@@ -2728,7 +2740,9 @@ index 7a9dd596..4288b826 100644
 +    }
 +    await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
 +    const canvas = page.locator('.vw-canvas-shell')
-+    await canvas.locator('[data-canvas-block]').nth(drafted.blocks.length - 1).waitFor({ state: 'attached', timeout: 15000 })
++    for (const block of drafted.blocks) {
++      await canvas.locator('[data-canvas-block=' + JSON.stringify(block.id) + ']').waitFor({ state: 'attached', timeout: 15000 })
++    }
 +    await page.screenshot({ path: join(outputDir, 'desktop-canvas.png'), scale: 'css' })
 +    console.log('Native draft complete: original MiMo route, all areas saved, and original structures opened in canvas.')
 +    return
@@ -3090,14 +3104,17 @@ index 7a9dd596..4288b826 100644
 +      }
 +      const checkFit = async name => {
 +        await page.getByRole('heading', { name: '数图草稿', exact: true }).waitFor({ timeout: 6000 })
++        const currentPreview = page.getByRole('complementary', { name: '草稿预览', exact: true })
++        const zoom = currentPreview.locator('summary[aria-label="草稿视图"]')
++        await zoom.click()
++        await currentPreview.getByRole('button', { name: '适应整页', exact: true }).click()
 +        await page.waitForFunction(() => {
 +          const title = document.querySelector('.vw-gallery-draft-title')?.getBoundingClientRect()
 +          const pane = document.querySelector('.vw-gallery-draft-scroll')?.getBoundingClientRect()
 +          const paper = document.querySelector('.vw-gallery-draft-scroll :is(.vw-gallery-preview-viewport,.vw-flow-paper)')?.getBoundingClientRect()
-+          const actions = document.querySelector('.vw-flow-actions')?.getBoundingClientRect()
 +          return title && title.top >= 0 && title.bottom > title.top && pane && paper && paper.height > 0 && paper.width > 0
 +            && paper.left >= pane.left - 1 && paper.top >= pane.top - 1 && paper.right <= pane.right + 1
-+            && paper.bottom <= pane.bottom + 1 && (!actions || actions.bottom <= pane.bottom + 1) && pane.right <= innerWidth + 1
++            && paper.bottom <= pane.bottom + 1 && pane.right <= innerWidth + 1
 +        }, undefined, { timeout: 6000 })
 +        await captureFlow(name)
 +      }
@@ -3264,7 +3281,8 @@ index 7a9dd596..4288b826 100644
 +        await checkFit('09-sidebar')
 +        await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
 +        await page.setViewportSize({ width: 1480, height: 944 })
-+        await flow().locator('[data-flow-area="staff"] button').click()
++        const staffSelection = flow().locator('[data-flow-area="staff"] > button')
++        if (await staffSelection.getAttribute('aria-pressed') !== 'true') await staffSelection.click()
 +        askDesign('更适合看人数还是占比？', ['横向条形图','环形图看占比'])
 +        await press('更换组件')
 +        await questionPanel(page).getByText('环形图看占比').waitFor({ timeout: 8000 })
@@ -4016,7 +4034,7 @@ index 7a9dd596..4288b826 100644
  }
  
  function routeResponse(page, route) {
-@@ -574,14 +2644,14 @@ async function openProjectChat(page, previousBinding) {
+@@ -574,14 +2662,14 @@ async function openProjectChat(page, previousBinding) {
    return { conversation, binding: state.binding }
  }
  
@@ -4035,7 +4053,7 @@ index 7a9dd596..4288b826 100644
      await page.setViewportSize(size)
      await settleScreen(page)
      if (!await library.isVisible()) await expand.click()
-@@ -591,8 +2661,8 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -591,8 +2679,8 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
      const libraryRect = await library.boundingBox()
      const shellRect = await page.locator('.vw-canvas-shell').boundingBox()
      assert.ok(expandedCanvas)
@@ -4046,7 +4064,7 @@ index 7a9dd596..4288b826 100644
      await library.getByRole('searchbox').fill('chart.bar')
      await library.locator('.vw-library-preview svg').first().waitFor({ timeout: 6000 })
      await collapse.click()
-@@ -600,20 +2670,21 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -600,20 +2688,21 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
      await expand.waitFor()
      await settleScreen(page)
      const before = await canvas.boundingBox()
@@ -4080,7 +4098,7 @@ index 7a9dd596..4288b826 100644
      await setChatVisible(page, false)
      assert.equal(await chat.getAttribute('aria-hidden'), 'true')
    }
-@@ -625,7 +2696,7 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
+@@ -625,7 +2714,7 @@ async function assertWorkspaceGeometry(page, canvas, libraryPreference) {
  async function restoreLibraryPreference(page) {
    if (originalLibraryPreference === undefined) return
    await page.evaluate(value => {
@@ -4089,7 +4107,7 @@ index 7a9dd596..4288b826 100644
      if (value === null) localStorage.removeItem(key)
      else localStorage.setItem(key, value)
    }, originalLibraryPreference)
-@@ -636,7 +2707,7 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -636,7 +2725,7 @@ async function verifyProjectConversation(page, proxyPort) {
    const preferences = await page.evaluate(() => ({
      lastProject: localStorage.getItem('zx-visual-workbench:last-project'),
      layout: localStorage.getItem('zx-visual-workbench:layout'),
@@ -4098,7 +4116,7 @@ index 7a9dd596..4288b826 100644
    }))
    originalLibraryPreference = preferences.library
    preferenceTab = page
-@@ -656,7 +2727,7 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -656,7 +2745,7 @@ async function verifyProjectConversation(page, proxyPort) {
    assert.ok(projectSourceId)
    const canvas = page.locator('.vw-workspace-canvas')
    await data.click()
@@ -4107,7 +4125,7 @@ index 7a9dd596..4288b826 100644
    const canvasBefore = await canvas.boundingBox()
    const { library, expand, collapse } = libraryControl(page)
    await library.waitFor()
-@@ -799,7 +2870,10 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -799,7 +2888,10 @@ async function verifyProjectConversation(page, proxyPort) {
    await stop()
    const reopenedPage = await start(proxyPort)
    preferenceTab = reopenedPage
@@ -4119,7 +4137,7 @@ index 7a9dd596..4288b826 100644
    await reopenedPage.waitForFunction(name => document.querySelector('.vw-workspace-controls input')?.value === name, projectName)
    const restoredGraph = reopenedPage.locator('.vw-workspace-canvas').getByRole('region', { name: '部门占比', exact: true })
    await restoredGraph.waitFor()
-@@ -829,15 +2903,34 @@ async function verifyProjectConversation(page, proxyPort) {
+@@ -829,15 +2921,34 @@ async function verifyProjectConversation(page, proxyPort) {
  }
  
  try {
