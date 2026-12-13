@@ -1321,6 +1321,11 @@ document.addEventListener('change', event => {
   if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
   if (event.target.id === 'group-link-source') editGroupLink(event.target.value)
   if (event.target.id === 'group-link-field') editGroupLink(linkDraft.source,event.target.value)
+  if (event.target.id === 'board-draft-orientation') {
+    state.boardDraft.orientation = event.target.value
+    render()
+    document.getElementById('board-draft-orientation')?.focus({preventScroll:true})
+  }
   if (event.target.classList.contains('board-section-balance')) {
     const section = state.boardDraft.sections.find(entry => entry.id === event.target.dataset.section)
     section.layout.balance = Number(event.target.value)

@@ -1,28 +1,29 @@
 'use strict'
 
 const boardTemplateKey = 'zx-design-board-templates-v1'
-const boardTemplateCategories = {all:'全部',overview:'概览',compare:'对比',trend:'趋势',report:'汇报'}
+const boardOrientations = {landscape:'横版',portrait:'纵版'}
 const boardPresets = [
-  {name:'业务总览', category:'overview', sections:[['核心指标','three-across'],['趋势与对比','wide-left'],['明细','full-width']]},
-  {name:'四图概览', category:'overview', sections:[['核心图表','four-grid']]},
-  {name:'指标快报', category:'overview', sections:[['关键指标','three-across'],['主要变化','full-width']]},
-  {name:'六图监测', category:'overview', sections:[['进度与状态','six-grid']]},
-  {name:'总览加专题', category:'overview', sections:[['整体概况','main-top'],['专题分析','main-left']]},
-  {name:'双区对照', category:'compare', sections:[['主题一','side-by-side'],['主题二','side-by-side']]},
-  {name:'两组数据对照', category:'compare', sections:[['整体差异','wide-left'],['分项明细','three-across']]},
-  {name:'多部门对比', category:'compare', sections:[['部门排名','full-width'],['部门明细','six-portrait']]},
-  {name:'结果与目标', category:'compare', sections:[['结果与目标','side-by-side'],['差异分析','main-top']]},
-  {name:'单项趋势', category:'trend', sections:[['趋势主图','full-width'],['相关指标','side-by-side']]},
-  {name:'趋势与细分', category:'trend', sections:[['走势及变化','main-left'],['分组趋势','three-across']]},
-  {name:'前后期变化', category:'trend', sections:[['变化趋势','stacked'],['前后对照','side-by-side']]},
-  {name:'趋势矩阵', category:'trend', sections:[['整体走势','wide-right'],['项目走势','six-grid']]},
-  {name:'重点分析', category:'report', sections:[['主要发现','main-left'],['补充说明','full-width']]},
-  {name:'月报', category:'report', sections:[['主要指标','three-across'],['月度变化','main-top'],['汇总明细','full-width']]},
-  {name:'项目进度汇报', category:'report', sections:[['项目概况','wide-left'],['任务与风险','one-three-side']]},
-  {name:'多主题周报', category:'report', sections:[['本周概况','two-three'],['下周关注','stacked']]},
-  {name:'专题与明细', category:'report', sections:[['专题发现','full-width'],['分项证据','four-grid'],['记录明细','full-width']]},
+  {name:'业务总览', orientation:'landscape', sections:[['核心指标','three-across'],['趋势与对比','wide-left'],['明细','full-width']]},
+  {name:'四图概览', orientation:'landscape', sections:[['核心图表','four-grid']]},
+  {name:'六图监测', orientation:'landscape', sections:[['进度与状态','six-grid']]},
+  {name:'双区对照', orientation:'landscape', sections:[['主题一','side-by-side'],['主题二','side-by-side']]},
+  {name:'多部门对比', orientation:'landscape', sections:[['部门排名','full-width'],['部门明细','six-grid']]},
+  {name:'趋势与细分', orientation:'landscape', sections:[['走势及变化','main-left'],['分组趋势','three-across']]},
+  {name:'趋势矩阵', orientation:'landscape', sections:[['整体走势','wide-right'],['项目走势','six-grid']]},
+  {name:'重点分析', orientation:'landscape', sections:[['主要发现','main-left'],['补充说明','full-width']]},
+  {name:'项目进度汇报', orientation:'landscape', sections:[['项目概况','wide-left'],['任务与风险','one-three-side']]},
+  {name:'指标快报', orientation:'portrait', sections:[['关键指标','side-by-side'],['主要变化','full-width']]},
+  {name:'总览加专题', orientation:'portrait', sections:[['整体概况','main-top'],['专题分析','stacked']]},
+  {name:'两组数据对照', orientation:'portrait', sections:[['整体差异','stacked'],['分项明细','side-by-side']]},
+  {name:'结果与目标', orientation:'portrait', sections:[['结果与目标','side-by-side'],['差异分析','stacked']]},
+  {name:'单项趋势', orientation:'portrait', sections:[['趋势主图','full-width'],['相关指标','stacked']]},
+  {name:'前后期变化', orientation:'portrait', sections:[['变化趋势','stacked'],['前后对照','full-width']]},
+  {name:'月报', orientation:'portrait', sections:[['主要指标','side-by-side'],['月度变化','main-top'],['汇总明细','full-width']]},
+  {name:'多主题周报', orientation:'portrait', sections:[['本周概况','four-grid'],['下周关注','full-width'],['补充追踪','stacked']]},
+  {name:'专题与明细', orientation:'portrait', sections:[['专题发现','full-width'],['分项证据','four-grid'],['记录明细','full-width']]},
 ]
-let boardCategory = 'all'
+let boardOrientation = 'landscape'
+const orientationOf = plan => plan?.orientation === 'portrait' ? 'portrait' : 'landscape'
 let savedBoardTemplates = []
 try {
   const stored = JSON.parse(localStorage.getItem(boardTemplateKey) ?? '[]')
@@ -62,25 +63,27 @@ function boardDiagram(layout) {
 
 function boardTemplateCard(template, index, action) {
   const count = template.sections.reduce((total,section) => total + layoutAreas(section.layout).length,0)
-  return `<button type="button" class="board-template-card" data-act="${action}" data-value="${index}">
-    <span class="board-template-preview">${template.sections.map(section => boardDiagram(section.layout)).join('')}</span>
+  return `<button type="button" class="board-template-card" data-act="${action}" data-value="${index}" data-orientation="${orientationOf(template)}">
+    <span class="board-template-preview"><span class="board-template-sheet">${template.sections.map(section => boardDiagram(section.layout)).join('')}</span></span>
     <strong>${escape(template.name)}</strong><small>${template.sections.length} 个区块 · ${count} 个位置</small></button>`
 }
 
 function boardTemplatePage() {
   const presets = boardPresets.map((template,index) => ({
-    index,category:template.category,name:template.name,sections:template.sections.map(([,id]) => ({layout:boardLayout(id)})),
-  })).filter(template => boardCategory === 'all' || template.category === boardCategory)
+    index,orientation:template.orientation,name:template.name,sections:template.sections.map(([,id]) => ({layout:boardLayout(id)})),
+  })).filter(template => template.orientation === boardOrientation)
+  const saved = savedBoardTemplates.map((template,index) => ({template,index}))
+    .filter(({template}) => orientationOf(template) === boardOrientation)
   return `<main class="collection board-editor">
     <header class="collection-head"><div><h1>制作看板</h1><p>先选一个模板，或用图组版式搭出自己的看板。</p></div>
       <div class="actions">
         ${button('用图组模板快速搭建','board-quick-templates',{glyph:'group'})}
         ${button('自定义看板','board-create-template',{style:'primary',glyph:'plus'})}</div></header>
-    ${savedBoardTemplates.length ? `<section class="board-template-section" aria-label="我的看板模板"><h2>我的模板</h2>
-      <div class="board-template-grid">${savedBoardTemplates.map((template,index)=>boardTemplateCard(template,index,'board-use-saved')).join('')}</div></section>` : ''}
-    <section class="board-template-section" aria-label="看板模板"><h2>内置模板</h2>
-      <div class="board-template-filters actions" role="group" aria-label="模板类别">${Object.entries(boardTemplateCategories).map(([id,label]) =>
-        button(label,'board-template-category',{value:id,pressed:boardCategory === id})).join('')}</div>
+    <div class="board-orientation-switch actions" role="group" aria-label="模板方向">${Object.entries(boardOrientations).map(([id,label]) =>
+      button(label,'board-template-orientation',{value:id,pressed:boardOrientation === id})).join('')}</div>
+    ${saved.length ? `<section class="board-template-section" aria-label="我的看板模板"><h2>我的模板</h2>
+      <div class="board-template-grid">${saved.map(({template,index})=>boardTemplateCard(template,index,'board-use-saved')).join('')}</div></section>` : ''}
+    <section class="board-template-section" aria-label="看板模板"><h2>${boardOrientations[boardOrientation]}模板</h2>
       <div class="board-template-grid">${presets.map(template=>boardTemplateCard(template,template.index,'board-use-preset')).join('')}</div></section></main>`
 }
 
@@ -90,8 +93,10 @@ function boardDraftPage() {
     <header class="collection-head"><div><h1>自定义看板</h1><p>用图组版式定义每个区块的区域布局。</p></div>
       <div class="actions">${button('返回','board-cancel-template')}${button('批量加入图组模板','board-quick-templates',{glyph:'group'})}
         ${button('添加区块','board-add-section',{style:'primary',glyph:'plus'})}</div></header>
-    <label class="group-name">模板名称<input id="board-template-name" maxlength="96" value="${escape(draft.name)}"></label>
-    ${draft.sections.length ? `<div class="board-structure">${draft.sections.map((section,index) =>
+    <div class="board-template-metadata"><label class="group-name">模板名称<input id="board-template-name" maxlength="96" value="${escape(draft.name)}"></label>
+      <label class="board-balance">版式方向<select id="board-draft-orientation">${Object.entries(boardOrientations).map(([id,label]) =>
+        `<option value="${id}" ${orientationOf(draft) === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
+    ${draft.sections.length ? `<div class="board-structure" data-orientation="${orientationOf(draft)}">${draft.sections.map((section,index) =>
       `<article class="board-structure-section"><header><div><label>区块 ${index + 1}
         <input class="board-section-name" data-section="${section.id}" maxlength="64" value="${escape(section.name)}"></label>
         <small>${escape(section.layout.name)}</small></div><div class="actions">
@@ -138,8 +143,9 @@ function boardContentPage() {
       ${partial ? '' : button(whole ? '更换整组' : '整块填入图组','board-pick-group',{style:'ghost',glyph:'group',value:boardSlot(section,'all')})}</div>
       </header>${content}</section>`
   }).join('')
-  return `<main class="collection board-editor">
-    <header class="collection-head"><div><h1>制作看板</h1><p>${escape(state.boardPlan.name)} · 已填 ${filled}/${targets.length} 个位置</p></div>
+  const orientation = orientationOf(state.boardPlan)
+  return `<main class="collection board-editor" data-orientation="${orientation}">
+    <header class="collection-head"><div><h1>制作看板</h1><p>${boardOrientations[orientation]} · ${escape(state.boardPlan.name)} · 已填 ${filled}/${targets.length} 个位置</p></div>
       <div class="actions board-ui">${button('调整模板','board-edit-template',{glyph:'group'})}
         ${button('打印或保存 PDF','print',{glyph:'export'})}
         <button type="button" class="btn primary" data-act="board-save" ${filled === targets.length ? '' : 'disabled'}>${icon('save')}保存看板</button></div></header>
@@ -151,7 +157,7 @@ function boardContentPage() {
       ${state.boardTarget.endsWith(':all') ? '<p>整块区域已使用图组。可更换图组，或移除后逐区填充。</p>'
         : componentCards(active?.kind === 'chart' ? active : undefined,'board-component')}
     </section>
-    <div class="board-stage">${sections}</div></main>`
+    <div class="board-stage" data-orientation="${orientation}">${sections}</div></main>`
 }
 
 function boardPage() {
@@ -166,7 +172,7 @@ function boardDialog(kind, value) {
       ${boardDiagram(layout)}<span>${escape(layout.name)}</span></label>`).join('')
     return {
       title:'用图组模板快速搭建',
-      content:`<form id="board-quick-layout-form"><p>每选一个图组模板，就添加一个独立区块。</p>
+      content:`<form id="board-quick-layout-form"><p>${boardOrientations[state.boardDraft ? orientationOf(state.boardDraft) : boardOrientation]} · 每选一个图组模板，就添加一个独立区块。</p>
         ${customTemplates.length ? `<h3 class="chart-style-heading">我的图组模板</h3><div class="board-layout-options">${choices(customTemplates)}</div>` : ''}
         <div class="board-layout-options">${choices(groupLayouts)}</div>
         <p class="chart-save-error" role="alert"></p><div class="actions board-template-actions">
@@ -241,7 +247,9 @@ function applyBoardPlan(plan, items = boardItemsForPlan(plan)) {
   if (!items) return false
   if (state.board.some(item => !items.includes(item))) groupSelections.clear()
   state.board = items
-  state.boardPlan = copy(plan)
+  const orientation = orientationOf(plan)
+  state.boardPlan = {...copy(plan),orientation}
+  boardOrientation = orientation
   state.boardDraft = null
   state.boardTitle ||= plan.name
   setBoardTarget()
@@ -280,7 +288,7 @@ function applyQuickBoardLayouts(form) {
     state.boardDraft.sections.push(...sections)
     closeDialog()
     render()
-  } else applyBoardPlan({name:'图组组合看板',sections})
+  } else applyBoardPlan({name:'图组组合看板',orientation:boardOrientation,sections})
 }
 
 function replaceBoardSectionLayout(value) {
@@ -316,13 +324,13 @@ function fillBoardSlot(slot, item) {
 
 function handleBoardAction(action,value) {
   switch (action) {
-    case 'board-template-category':
-      boardCategory = value
+    case 'board-template-orientation':
+      boardOrientation = value
       render()
-      document.querySelector('.board-template-filters [aria-pressed=true]')?.focus({preventScroll:true})
+      document.querySelector('.board-orientation-switch [aria-pressed=true]')?.focus({preventScroll:true})
       break
     case 'board-create-template':
-      state.boardDraft = {name:'自定义看板',sections:[]}
+      state.boardDraft = {name:'自定义看板',orientation:boardOrientation,sections:[]}
       render()
       break
     case 'board-edit-template':
@@ -335,7 +343,7 @@ function handleBoardAction(action,value) {
       break
     case 'board-use-preset': {
       const preset = boardPresets[Number(value)]
-      applyBoardPlan({name:preset.name,sections:preset.sections.map(([name,id]) => boardSection(name,boardLayout(id)))})
+      applyBoardPlan({name:preset.name,orientation:preset.orientation,sections:preset.sections.map(([name,id]) => boardSection(name,boardLayout(id)))})
       break
     }
     case 'board-use-saved':
