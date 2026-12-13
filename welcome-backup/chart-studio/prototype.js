@@ -18,6 +18,9 @@ const iconPaths = {
   export: 'M12 4v11m-4-4 4 4 4-4M5 17v3h14v-3',
   check: 'M4 12l5 5L20 6',
   assistant: 'M4 5h16v11H9l-4 4v-4H4zM8 10h1m3 0h1m3 0h1',
+  horizontal: 'M4 4v16h16M8 8h5m-5 4h11m-11 4h8',
+  stacked: 'M3 4v16h18M7 16V9h4v7m3 0V5h4v11M7 13h4m3-3h4',
+  metric: 'M4 5h16v14H4zM8 14l3-4v5m3-5h3l-2 5',
 }
 
 function icon(name, extra = '') {
@@ -28,9 +31,18 @@ const escape = value => String(value ?? '').replace(/[&<>"']/gu, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character])
 const copy = value => JSON.parse(JSON.stringify(value))
-const typeNames = { bar: '柱状图', pie: '环形图', line: '折线图', table: '表格' }
+const typeNames = { bar: '柱状图', horizontal: '横向条形图', pie: '环形图', line: '折线图', metric: '指标卡', stacked: '堆叠柱状图', table: '表格' }
 const themes = { blue: '默认配色', green: '青绿', neutral: '灰蓝' }
+const chartAppearances = {line:{plain:'普通折线',area:'填充面积'},pie:{plain:'显示占比',numbers:'只显示数值'}}
 const sources = window.HR_PROTOTYPE_SOURCES
+sources.roster.types.push('horizontal','metric')
+sources.monthly.types.push('horizontal','stacked')
+sources.hours.types.push('horizontal')
+const departmentStack = [...new Set(sources.monthly.details.map(row => row[2]))].map(name => ({
+  name, values: sources.monthly.summary.map(([month]) => new Set(sources.monthly.details
+    .filter(row => row[0] === month && row[2] === name).map(row => row[1])).size),
+}))
+const suggestedTitle = (source,type) => type === 'metric' ? '在职总人数' : type === 'stacked' ? '各部门月末在职人数' : source.title
 const direction = document.body.dataset.direction
 const directionNames = { native: '分析台', result: '预览室', source: '制图目录' }
 const query = new URLSearchParams(location.search)
@@ -56,9 +68,26 @@ const groupLayouts = [
   { id:'six-portrait', name:'两列六图', rows:['aaabbb','cccddd','eeefff'] },
 ]
 const layoutAreas = layout => [...new Set(layout.rows.flatMap(row => [...row]))]
-const layoutStyle = layout => '--group-areas:' + layout.rows.map(row => '&quot;' + [...row].join(' ') + '&quot;').join(' ')
+const layoutStyle = layout => {
+  const balance = Number(layout.balance) || 0
+  const columns = [1,1,1,-1,-1,-1].map(side => `minmax(0,${1 + side * balance / 5}fr)`).join(' ')
+  return '--group-areas:' + layout.rows.map(row => '&quot;' + [...row].join(' ') + '&quot;').join(' ')
+    + ';--group-columns:' + columns
+}
+const groupTemplateStorage = 'zx-design-group-templates-v1'
+let customTemplates = []
+try {
+  const saved = JSON.parse(localStorage.getItem(groupTemplateStorage) ?? '[]')
+  if (Array.isArray(saved)) customTemplates = saved.filter(layout => /^custom-\d+$/.test(layout?.id) && Array.isArray(layout.rows)
+    && layout.rows.every(row => typeof row === 'string' && /^[a-z]{6}$/.test(row)) && typeof layout.name === 'string')
+} catch { }
+let layoutDraft
+
 function findGroupLayout(id, count = 0) {
-  if (id !== 'legacy') return groupLayouts.find(layout => layout.id === id)
+  if (id !== 'legacy') {
+    if (state.groupCustomLayout && state.groupCustomLayout.id === id) return state.groupCustomLayout
+    return [...groupLayouts,...customTemplates].find(layout => layout.id === id)
+  }
   const rows = Array.from({length:Math.ceil(count/2)},(_,index) => {
     const left = 'slot' + index * 2
     const right = index * 2 + 1 < count ? 'slot' + (index * 2 + 1) : left
@@ -78,9 +107,9 @@ const dashboardExample = {
 }
 const state = {
   page: 'welcome', theme: initialTheme === 'dark' || initialTheme !== 'light' && direction === 'result' ? 'dark' : 'light', source: '',
-  type: 'bar', palette: 'blue', selectedView: '', views: [], editId: '', details: false, detailLabel: '',
+  type: 'bar', palette: 'blue', appearance: 'plain', selectedView: '', views: [], editId: '', details: false, detailLabel: '',
   prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
-  chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'',
+  chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'', groupCustomLayout:null,
 }
 const charts = new Map()
 let toastTimer = 0
@@ -197,11 +226,13 @@ function dataTable(source, details = false, group = '') {
 
 function componentCards({ source: sourceKey, type: selectedType, palette } = {}, action = 'type') {
   const source = sources[sourceKey]
-  const ordered = ['bar', 'pie', 'line', 'table']
+  const ordered = ['bar','horizontal','pie','line','metric','stacked','table']
   return `<div class="chart-tabs studio-components" role="group" aria-label="图型">${ordered.map(type => {
       const selected = Boolean(source && selectedType === type)
       const compatible = source?.types.includes(type)
-      const note = source && !compatible ? type === 'line' ? '需要时间字段' : '需要可比较的分类' : ''
+      const note = source && !compatible ? ({
+        line:'需要时间字段', pie:'需要可比较的分类', metric:'需要在职人数口径', stacked:'需要月份和部门分组',
+      })[type] : ''
       const thumbnail = !compatible ? icon(type) : type === 'table'
         ? `<span class="studio-table-mini">${source.summary.slice(0,2).map(([name,value]) => `<span>${escape(name)} <b>${escape(value)}</b></span>`).join('')}</span>`
         : `<span class="studio-chart-mini" data-chart="${sourceKey}" data-type="${type}" data-palette="${palette}" data-hero="component"></span>`
@@ -217,21 +248,22 @@ function componentLibrary() {
     ${componentCards(state)}</section>`
 }
 
-function renderChartBody(key, type, palette, extra = '') {
+function renderChartBody(key, type, palette, extra = '', appearance = 'plain') {
   return type === 'table' ? dataTable(sources[key])
-    : `<div class="chart" data-chart="${key}" data-type="${type}" data-palette="${palette}" ${extra}></div>`
+    : `<div class="chart" data-chart="${key}" data-type="${type}" data-palette="${palette}" data-appearance="${appearance}" ${extra}></div>`
 }
 
 function studioFigure(source) {
-  if (state.type !== 'pie') return renderChartBody(state.source,state.type,state.palette,'data-inspect="true"')
+  if (state.type !== 'pie') return renderChartBody(state.source,state.type,state.palette,'data-inspect="true"',state.appearance)
   const total = source.summary.reduce((sum, [, value]) => sum + value, 0)
   const colors = chartColors(getTheme(),state.palette)
+  const showShare = state.appearance !== 'numbers'
   const legend = source.summary.map(([name,value],index) =>
     `<button class="legend-row" data-act="detail-group" data-value="${escape(name)}" type="button">
       <span class="legend-swatch" style="background:${colors[index%colors.length]}"></span><span>${escape(name)}</span>
-      <strong>${value}</strong><small>${(100*value/total).toFixed(1)}%</small></button>`).join('')
-  return `<div class="studio-figure"><div class="studio-ring">
-      ${renderChartBody(state.source,state.type,state.palette,'data-inspect="true" data-external-legend="true"')}
+      <strong>${value}</strong>${showShare ? `<small>${(100*value/total).toFixed(1)}%</small>` : ''}</button>`).join('')
+  return `<div class="studio-figure" data-show-share="${showShare}"><div class="studio-ring">
+      ${renderChartBody(state.source,state.type,state.palette,'data-inspect="true" data-external-legend="true"',state.appearance)}
       <div class="ring-total"><strong>${total}</strong><span>${escape(source.value)}（${escape(source.unit)}）</span></div></div>
     <div class="figure-legend" role="group" aria-label="按部门查看数据依据">${legend}</div></div>`
 }
@@ -246,7 +278,7 @@ function studioPreview(source) {
   const proposal = state.proposal
   if (proposal) {
     const suggested = sources[proposal.source]
-    return `<header class="preview-heading"><div><h2>${escape(suggested.title)}</h2><p>AI 建议预览 · 应用后更新当前图</p></div></header>
+    return `<header class="preview-heading"><div><h2>${escape(suggestedTitle(suggested,proposal.type))}</h2><p>AI 建议预览 · 应用后更新当前图</p></div></header>
       <article class="preview-card studio-preview-card">${renderChartBody(proposal.source,proposal.type,state.palette)}</article>`
   }
   const empty = `<section class="preview-empty studio-empty"><div class="empty-chart-icon">${icon('bar')}</div><h2>选择数据开始制图</h2>
@@ -254,10 +286,10 @@ function studioPreview(source) {
     <div class="actions">${button('选择数据','data',{style:'primary',glyph:'source'})}
     ${button('试用人力样例','source',{style:'ghost',value:'roster'})}</div></section>`
   if (!source) return empty
-  const currentView = state.views.find(view => view.id === state.selectedView && view.type === state.type && view.palette === state.palette)
+  const currentView = state.views.find(view => view.id === state.selectedView && matchesCurrentView(view))
   const views = state.views.map(view => `<button type="button" aria-pressed="${currentView?.id === view.id}" class="view-link ${currentView?.id === view.id ? 'active' : ''}"
-    data-act="view" data-value="${view.id}">${typeNames[view.type]}${view.palette === 'blue' ? '' : ' · ' + themes[view.palette]}</button>`).join('')
-  return `<header class="preview-heading"><div><h2>${escape(state.chartTitle || source.title)}</h2><p>${source.scope}</p></div>
+    data-act="view" data-value="${view.id}">${typeNames[view.type]}${view.appearance && view.appearance !== 'plain' ? ' · ' + chartAppearances[view.type][view.appearance] : ''}${view.palette === 'blue' ? '' : ' · ' + themes[view.palette]}</button>`).join('')
+  return `<header class="preview-heading"><div><h2>${escape(state.chartTitle || suggestedTitle(source,state.type))}</h2><p>${source.scope}</p></div>
     <div class="actions">${button('保存到我的数图','save-chart',{style:'primary',glyph:'save'})}</div></header>
     <article class="preview-card studio-preview-card">
     <div class="chart-toolbar"><span class="studio-chart-label">${icon(state.type)}${typeNames[state.type]}</span><div class="actions">
@@ -277,16 +309,16 @@ function assetTile(asset, owner = '') {
     <div class="table-wrap"><table class="summary-table"><tbody>${asset.items.map(item => `<tr><td>${escape(item.title)}</td><td>${assetKinds[item.kind]}</td></tr>`).join('')}</tbody></table></div>
     <footer class="tile-foot">${button('打开看板','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
   if (asset.kind === 'group') {
-    const layout = findGroupLayout(asset.layoutId,asset.items.length)
+    const layout = asset.layoutSpec ?? findGroupLayout(asset.layoutId,asset.items.length)
     const content = owner === 'board'
-      ? `<div class="group-plots" ${layout ? `data-templated style="${layoutStyle(layout)}"` : ''}>${asset.items.map(item => `<section class="group-plot" ${layout ? `style="grid-area:${item.slot}"` : ''}><h3>${escape(item.title)}</h3>${renderChartBody(item.source,item.type,item.palette)}</section>`).join('')}</div>`
+      ? `<div class="group-plots" ${layout ? `data-templated style="${layoutStyle(layout)}"` : ''}>${asset.items.map(item => `<section class="group-plot" ${layout ? `style="grid-area:${item.slot}"` : ''}><h3>${escape(item.title)}</h3>${renderChartBody(item.source,item.type,item.palette,'',item.appearance)}</section>`).join('')}</div>`
       : `<div class="table-wrap"><table class="summary-table"><tbody>${asset.items.map(item => `<tr><td>${escape(item.title)}</td><td>${typeNames[item.type]}</td></tr>`).join('')}</tbody></table></div>`
     return `<article class="tile ${owner==='board' ? 'board-group' : ''}"><header class="tile-head"><div><h2>${escape(asset.title)}</h2><small>${layout ? escape(layout.name) + ' · ' : ''}${asset.items.length} 张图</small></div>${icon('group')}</header>
       ${content}${owner ? '' : assetDescription(asset)}
       <footer class="tile-foot">${owner ? button('移除','remove',{style:'ghost',value:asset.slot}) : button('打开图组','open-collection',{style:'ghost',value:asset.id})}</footer></article>`
   }
   return `<article class="tile"><header class="tile-head"><div><h2>${escape(asset.title)}</h2><small>${sources[asset.source].name}${asset.views?.length ? ' · ' + asset.views.length + ' 个视图' : ''}</small></div></header>
-    ${renderChartBody(asset.source,asset.type,asset.palette)}
+    ${renderChartBody(asset.source,asset.type,asset.palette,'',asset.appearance)}
     ${owner ? '' : assetDescription(asset)}
     <footer class="tile-foot">${owner ? `${asset.views?.length > 1 ? button('切换视图','slot-view',{style:'ghost',value:asset.slot}) : ''}
       ${button('移除','remove',{style:'ghost',value:asset.slot})}` : button('打开','open-chart',{style:'ghost',value:asset.id})}</footer></article>`
@@ -300,18 +332,24 @@ function assetDescription(asset) {
     ${asset.kind === 'chart' ? `<dt>数据口径</dt><dd>${escape(sources[asset.source].scope)}</dd>` : ''}</dl></details>`
 }
 
+function groupTemplateCard(option) {
+  return `<button type="button" class="group-template" data-act="group-template" data-value="${option.id}"
+    aria-pressed="${state.groupLayout === option.id}">
+    <span class="group-template-diagram" aria-hidden="true" style="${layoutStyle(option)}">
+      ${layoutAreas(option).map(area => `<i style="grid-area:${area}"></i>`).join('')}</span>
+    <strong>${escape(option.name)}</strong><small>${layoutAreas(option).length} 张图</small></button>`
+}
+
 function groupEditor() {
   const layout = findGroupLayout(state.groupLayout,state.groupLegacyCount)
   if (!layout || state.groupChoosing) {
-    const cards = groupLayouts.map(option => `<button type="button" class="group-template" data-act="group-template" data-value="${option.id}"
-      aria-pressed="${state.groupLayout === option.id}">
-      <span class="group-template-diagram" aria-hidden="true" style="${layoutStyle(option)}">
-        ${layoutAreas(option).map(area => `<i style="grid-area:${area}"></i>`).join('')}</span>
-      <strong>${option.name}</strong><small>${layoutAreas(option).length} 张图</small></button>`).join('')
     return `<main class="collection group-editor">
       <header class="collection-head"><div><h1>制作图组</h1><p>选择一个模板，再为每个区域添加图表。</p></div>
-        ${layout ? button('返回填图','group-layout-close') : ''}</header>
-      <section aria-label="图组模板库" class="group-template-library">${cards}</section></main>`
+        <div class="actions">${layout ? button('返回填图','group-layout-close') : ''}
+        ${button('自定义布局','custom-layout-start',{style:'primary',glyph:'group'})}</div></header>
+      ${customTemplates.length ? `<section class="my-group-templates" aria-label="我的模板"><h2>我的模板</h2>
+        <div class="group-template-library">${customTemplates.map(groupTemplateCard).join('')}</div></section>` : ''}
+      <section aria-label="图组模板库" class="group-template-library">${groupLayouts.map(groupTemplateCard).join('')}</section></main>`
   }
   const areas = layoutAreas(layout)
   const active = state.group.find(item => item.slot === state.groupTarget)
@@ -325,18 +363,19 @@ function groupEditor() {
         <h2>${escape(item.title)}</h2><small>${escape(sources[item.source].name)}</small></div>
         <div class="actions">${item.views?.length > 1 ? button('切换视图','slot-view',{style:'ghost',value:area}) : ''}
           ${button('清空','remove',{style:'ghost',value:area})}</div></header>
-        ${renderChartBody(item.source,item.type,item.palette)}`
+        ${renderChartBody(item.source,item.type,item.palette,'',item.appearance)}`
       : `${button(label,'select-group-slot',{glyph:'plus',value:area,pressed:selected})}<span>待填组件</span>`}</section>`
   }).join('')
   const complete = state.group.length === areas.length
   return `<main class="collection group-editor">
     <header class="collection-head"><div><h1>制作图组</h1><p>${layout.name} · 已填 ${state.group.length}/${areas.length} 个区域</p></div>
-      <div class="actions">${button('更换模板','group-layout-open')}
+      <div class="actions">${button('调整布局','custom-layout-start',{glyph:'group'})}${button('更换模板','group-layout-open')}
         <button type="button" data-act="save-group" class="btn primary" ${complete ? '' : 'disabled'}>${icon('save')}保存图组</button></div></header>
     <label class="group-name">图组名称<input id="group-title" maxlength="96" value="${escape(state.groupTitle)}" placeholder="${layout.name}"></label>
     <section class="studio-library group-library" aria-labelledby="group-library-title"><header>
       <div><h2 id="group-library-title">组件库</h2><p role="status">当前编辑 ${areaLabel}${active ? ' · ' + escape(sources[active.source].name) : ' · 选择一个组件'}</p></div>
-      <div class="actions">${active ? button('更换数据','group-component-data',{style:'ghost',glyph:'source',value:state.groupTarget + '|' + active.type}) : ''}
+      <div class="actions">${active ? `${button('样式','group-style',{style:'ghost',value:state.groupTarget})}
+      ${button('更换数据','group-component-data',{style:'ghost',glyph:'source',value:state.groupTarget + '|' + active.type})}` : ''}
       ${button('从我的数图选图','group-slot',{glyph:'library',value:state.groupTarget})}</div></header>
       ${componentCards(active,'group-component')}</section>
     <div class="group-stage" style="${layoutStyle(layout)}">${slots}</div></main>`
@@ -421,28 +460,43 @@ function drawCharts() {
     const dashboard = node.dataset.hero === 'dashboard'
     const compact = mini || dashboard || node.closest('.tile')
     const narrow = node.clientWidth < 500
+    const horizontal = type === 'horizontal'
+    const stacked = type === 'stacked'
     const base = { color:colors, animation:false,
       textStyle:{fontFamily:'Microsoft YaHei UI, Microsoft YaHei, sans-serif',color:theme.ink},
       tooltip:{show:!dashboard && !component,trigger:type==='pie' ? 'item' : 'axis', confine:true} }
-    const option = type === 'pie' ? { ...base, series:[{
+    const categoryAxis = {
+      type:'category',data:source.summary.map(([name])=>name),show:!mini,inverse:horizontal,
+      axisLine:{lineStyle:{color:theme.line}},axisTick:{show:false},
+      axisLabel:{color:theme.muted,fontSize:compact ? 10 : 12,hideOverlap:true,interval:0,rotate:!horizontal && narrow && !compact ? 28 : 0},
+    }
+    const valueAxis = {
+      type:'value',show:!mini,minInterval:1,...(trend ? {min:35,max:50,interval:5} : {}),
+      ...(dashboard && type === 'line' ? {min:210,max:250,interval:20} : {}),
+      splitNumber:dashboard ? 2 : compact ? 3 : 5,axisLabel:{color:theme.muted,fontSize:dashboard ? 9 : 11},splitLine:{lineStyle:{color:theme.line}},
+      ...(compact || horizontal ? {} : {name:source.unit,nameTextStyle:{color:theme.muted,padding:[0,22,0,0]}}),
+    }
+    const option = type === 'metric' ? { ...base, tooltip:{show:false}, graphic:[{
+      type:'group',left:'center',top:'center',children:[
+        {type:'text',style:{text:source.total + ' ' + source.unit,fill:color,fontSize:mini ? 19 : Math.min(68,node.clientWidth / 5),
+          fontWeight:700,textAlign:'center',y:mini ? 0 : -24}},
+        ...(!mini ? [{type:'text',style:{text:'在职总人数',fill:theme.muted,fontSize:14,textAlign:'center',y:54}}] : []),
+      ],
+    }] } : type === 'pie' ? { ...base, series:[{
       type:'pie', radius:compact ? ['37%','68%'] : ['40%','73%'], center:['50%','49%'],
-      label:{show:!compact && !node.dataset.externalLegend, formatter:narrow ? '{b}' : '{b}\n{c} 人 · {d}%',color:theme.ink,fontSize:12},
+      label:{show:!compact && !node.dataset.externalLegend, formatter:node.dataset.appearance === 'numbers' ? '{b}\n{c} 人' : narrow ? '{b}' : '{b}\n{c} 人 · {d}%',color:theme.ink,fontSize:12},
       data:source.summary.map(([name,value])=>({name,value})),
     }] } : { ...base,
-      grid:{left:mini ? 8 : dashboard ? 33 : compact ? 46 : 52,right:mini ? 8 : dashboard ? 10 : 24,
-        top:mini ? 7 : dashboard ? 12 : 31,bottom:mini ? 7 : dashboard ? 24 : narrow && !compact ? 51 : 35},
-      xAxis:{type:'category',data:source.summary.map(([name])=>name),
-        show:!mini,
-        axisLine:{lineStyle:{color:theme.line}},axisTick:{show:false},
-        axisLabel:{color:theme.muted,fontSize:compact ? 10 : 12,hideOverlap:true,interval:0,rotate:narrow && !compact ? 28 : 0}},
-      yAxis:{type:'value',show:!mini,minInterval:1,...(trend ? {min:35,max:50,interval:5} : {}),
-        ...(dashboard && type === 'line' ? {min:210,max:250,interval:20} : {}),
-        splitNumber:dashboard ? 2 : compact ? 3 : 5,axisLabel:{color:theme.muted,fontSize:dashboard ? 9 : 11},splitLine:{lineStyle:{color:theme.line}},
-        ...(compact ? {} : {name:source.unit,nameTextStyle:{color:theme.muted,padding:[0,22,0,0]}})},
-      series:[{type,data:source.summary.map(([,value])=>value), name:source.value,
-        ...(trend || dashboard && type === 'line' ? {areaStyle:{color,opacity:.10},lineStyle:{width:dashboard ? 2 : 3}} : {}),
+      grid:{left:mini ? 8 : horizontal ? 84 : dashboard ? 33 : compact ? 46 : 52,right:mini ? 8 : dashboard ? 10 : 30,
+        top:mini ? 7 : dashboard ? 12 : 31,bottom:mini ? 7 : stacked ? narrow ? 66 : 56 : dashboard ? 24 : narrow && !compact && !horizontal ? 51 : 35},
+      xAxis:horizontal ? valueAxis : categoryAxis,
+      yAxis:horizontal ? categoryAxis : valueAxis,
+      ...(stacked && !compact ? {legend:{type:'scroll',bottom:4,textStyle:{color:theme.ink},pageTextStyle:{color:theme.muted}}} : {}),
+      series:stacked ? departmentStack.map(dept => ({type:'bar',name:dept.name,data:dept.values,stack:'headcount',barMaxWidth:46}))
+        : [{type:horizontal ? 'bar' : type,data:source.summary.map(([,value])=>value), name:source.value,
+        ...(trend || type === 'line' && (dashboard || node.dataset.appearance === 'area') ? {areaStyle:{color,opacity:.14},lineStyle:{width:dashboard ? 2 : 3}} : {}),
         barMaxWidth:dashboard ? 19 : compact ? 42 : 52,itemStyle:{color,borderRadius:type==='bar' ? [3,3,0,0] : 0},symbol:'circle',symbolSize:dashboard ? 4 : 7,
-        label:{show:!compact,position:'top',color:theme.ink,fontSize:12}}],
+        label:{show:!compact,position:horizontal ? 'right' : 'top',color:theme.ink,fontSize:12}}],
     }
     const chart = echarts.init(node,null,{renderer:'svg'})
     chart.setOption(option)
@@ -474,17 +528,23 @@ function chooseSource(key, type = state.type) {
     state.details = false
     state.detailLabel = ''
   }
-  state.type = sources[key].types.includes(type) ? type : sources[key].types[0]
-  state.selectedView = state.views.find(view => view.type === state.type && view.palette === state.palette)?.id ?? ''
+  const nextType = sources[key].types.includes(type) ? type : sources[key].types[0]
+  if (state.type !== nextType) state.appearance = 'plain'
+  state.type = nextType
+  state.selectedView = state.views.find(matchesCurrentView)?.id ?? ''
   state.proposal = null
   state.messages.push({ side:'assistant',text:'已使用' + sources[key].name + '。' + sources[key].recordNote })
   closeDialog()
   render()
 }
 
+function matchesCurrentView(view) {
+  return view.type === state.type && view.palette === state.palette && (view.appearance ?? 'plain') === state.appearance
+}
+
 function saveView() {
-  const existing = state.views.find(view => view.type === state.type && view.palette === state.palette)
-  const entry = existing ?? {id:String(nextId++), type:state.type, palette:state.palette}
+  const existing = state.views.find(matchesCurrentView)
+  const entry = existing ?? {id:String(nextId++),type:state.type,palette:state.palette,appearance:state.appearance}
   if (!existing) state.views.push(entry)
   state.selectedView = entry.id
   return entry
@@ -500,7 +560,7 @@ function saveChart(form) {
   }
   const view = saveView()
   const id = state.editId || 'chart-' + nextId++
-  const chart = {id,kind:'chart',title,description,source:state.source,type:view.type,palette:view.palette,views:copy(state.views),selected:view.id}
+  const chart = {id,kind:'chart',title,description,source:state.source,type:view.type,palette:view.palette,appearance:view.appearance,views:copy(state.views),selected:view.id}
   if (!saveAsset(chart)) {
     form.querySelector('[role=alert]').textContent = '无法写入本地存储，成果尚未保存。'
     return
@@ -528,7 +588,8 @@ function saveCollection(form) {
   const data = form ? new FormData(form) : null
   const title = layout ? String(data.get('title')).trim() || layout.name : '人力看板'
   const description = layout ? {user:String(data.get('user')).trim(),ai:String(data.get('ai')).trim()} : undefined
-  if (!saveAsset({id,kind,title,items:copy(ordered),...(layout ? {layoutId:layout.id,description} : {})})) {
+  const layoutSpec = layout?.id.startsWith('custom-') ? copy(layout) : undefined
+  if (!saveAsset({id,kind,title,items:copy(ordered),...(layout ? {layoutId:layout.id,layoutSpec,description} : {})})) {
     if (form) form.querySelector('[role=alert]').textContent = '无法写入本地存储，成果尚未保存。'
     return
   }
@@ -543,14 +604,14 @@ function openChart(id) {
   const chart = state.assets.find(item => item.id === id && item.kind === 'chart')
   if (!chart) return
   Object.assign(state,{page:'single',editId:id,source:chart.source,type:chart.type,palette:chart.palette,views:copy(chart.views),
-    chartTitle:chart.title,description:chart.description ?? {},selectedView:chart.selected,details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
+    chartTitle:chart.title,description:chart.description ?? {},appearance:chart.appearance ?? 'plain',selectedView:chart.selected,details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
   render()
 }
 
 function newScreen(page) {
-  if (page === 'single') Object.assign(state,{source:'',type:'bar',palette:'blue',selectedView:'',views:[],editId:'',chartTitle:'',description:{},details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
+  if (page === 'single') Object.assign(state,{source:'',type:'bar',palette:'blue',appearance:'plain',selectedView:'',views:[],editId:'',chartTitle:'',description:{},details:false,detailLabel:'',messages:[],prompt:'',proposal:null})
   if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
-  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},groupLegacyCount:0,groupTarget:''})
+  if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},groupLegacyCount:0,groupTarget:'',groupCustomLayout:null})
   state.page = page
   render()
   window.scrollTo(0,0)
@@ -564,9 +625,35 @@ function openDialog(kind, value = '') {
   const node = document.getElementById('dialog')
   document.getElementById('toast').textContent = ''
   let title, content
-  if (kind === 'save-chart' || kind === 'save-group') {
+  if (kind === 'custom-layout') {
+    title = '自定义布局'
+    const areas = layoutAreas(layoutDraft)
+    content = `<div class="custom-layout">
+      <label>模板名称<input id="custom-layout-name" maxlength="64" value="${escape(layoutDraft.name)}"></label>
+      <div class="custom-layout-diagram" style="${layoutStyle(layoutDraft)}" aria-label="布局预览">
+        ${areas.map((area,index) => {
+          const current = state.group.find(item => item.slot === area)
+          return `<button type="button" style="grid-area:${area}" data-act="custom-layout-select" data-value="${area}"
+            aria-pressed="${layoutDraft.selected === area}">区域 ${index + 1}${current ? `<small>${escape(current.title)}</small>` : ''}</button>`
+        }).join('')}</div>
+      <div class="custom-layout-fields">
+        <label>左右宽度<select id="custom-layout-balance">${[[-2,'右侧更宽'],[-1,'右侧略宽'],[0,'版式原宽'],[1,'左侧略宽'],[2,'左侧更宽']]
+          .map(([number,label]) => `<option value="${number}" ${number === layoutDraft.balance ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>新增区域<select id="custom-layout-add">
+          <option value="">选择位置</option><option value="top|1">顶部加一格</option><option value="top|2">顶部加两格</option>
+          <option value="bottom|1">底部加一格</option><option value="bottom|2">底部加两格</option></select></label>
+        <label>交换当前区域<select id="custom-layout-swap">
+          <option value="">选择另一区域</option>${areas.map((area,index) => area === layoutDraft.selected ? '' : `<option value="${area}">区域 ${index + 1}</option>`).join('')}</select></label>
+      </div>
+      <div class="actions">${button('删除选中区域','custom-layout-remove',{style:'ghost'})}<span class="muted">${areas.length} 个区域</span></div>
+      <p class="chart-save-error" role="alert">${escape(layoutDraft.error)}</p>
+      <div class="actions custom-layout-actions">${button('取消','close',{style:'ghost'})}
+        ${button('另存为我的模板','custom-layout-apply',{value:'template'})}
+        ${button('应用布局','custom-layout-apply',{style:'primary'})}</div>
+    </div>`
+  } else if (kind === 'save-chart' || kind === 'save-group') {
     const group = kind === 'save-group'
-    const name = group ? state.groupTitle || findGroupLayout(state.groupLayout,state.groupLegacyCount).name : state.chartTitle || sources[state.source].title
+    const name = group ? state.groupTitle || findGroupLayout(state.groupLayout,state.groupLegacyCount).name : state.chartTitle || suggestedTitle(sources[state.source],state.type)
     const description = group ? state.groupDescription : state.description
     title = group ? '保存图组' : '保存数图'
     content = `<form id="${group ? 'group-save' : 'chart-save'}" class="chart-save-form">
@@ -585,14 +672,24 @@ function openDialog(kind, value = '') {
   } else if (kind === 'import') {
     title = '导入表格'
     content = '<p>正式版可在这里导入自己的表格。设计预览提供可交互的人力样例。</p>' + button('试用员工名册','source',{style:'primary',value:'roster'})
-  } else if (kind === 'style') {
-    title = '选择配色'
-    content = Object.entries(themes).map(([key,label])=>sourceRow(label,key===state.palette?'正在使用':'用于当前视图','palette',key,'bar')).join('')
+  } else if (kind === 'style' || kind === 'group-style') {
+    const group = kind === 'group-style'
+    const chart = group ? state.group.find(item => item.slot === value) : state
+    title = '图表样式'
+    const appearance = Object.entries(chartAppearances[chart.type] ?? {})
+    content = (appearance.length ? '<h3 class="chart-style-heading">显示方式</h3>' + appearance.map(([key,label]) =>
+      sourceRow(label,key === (chart.appearance ?? 'plain') ? '正在使用' : '用于当前视图',
+        'chart-appearance',value + '|' + key,chart.type)).join('') : '')
+      + '<h3 class="chart-style-heading">配色</h3>' + Object.entries(themes).map(([key,label]) =>
+        sourceRow(label,key === chart.palette ? '正在使用' : '用于当前视图','palette',value + '|' + key,'bar')).join('')
   } else if (kind === 'compatibility') {
-    title = value === 'line' ? '月末趋势需要月份字段' : '选择适合占比的数据'
+    title = ({line:'月末趋势需要月份字段',pie:'选择适合占比的数据',metric:'选择在职人数数据',
+      stacked:'堆叠柱状图需要月份和部门'})[value] ?? '选择适合的数据'
     content = value === 'line'
       ? '<p>选择「月末在职快照」，以月末人数绘制折线图。</p>' + sourceRow(sources.monthly.name,sources.monthly.grain,'source-for-type','monthly|line','line')
-      : '<p>可以用员工名册查看各部门在职人数占比。</p>' + sourceRow(sources.roster.name,sources.roster.grain,'source-for-type','roster|pie','pie')
+      : value === 'pie' ? '<p>可以用员工名册查看各部门在职人数占比。</p>' + sourceRow(sources.roster.name,sources.roster.grain,'source-for-type','roster|pie','pie')
+      : Object.entries(sources).filter(([,source]) => source.types.includes(value)).map(([key,source]) =>
+        sourceRow(source.name,source.grain,'source-for-type',key + '|' + value,value)).join('')
   } else if (kind === 'add') {
     title = '从我的数图添加'
     const candidates = state.assets.filter(asset => asset.kind === 'chart' || state.page === 'board' && asset.kind === 'group')
@@ -619,7 +716,9 @@ function openDialog(kind, value = '') {
   } else if (kind === 'slot-view') {
     title = '选择这个位置使用的视图'
     const item = state[state.page].find(entry => entry.slot === value)
-    content = item.views.map(view => sourceRow(typeNames[view.type],themes[view.palette],'apply-slot',value+'|'+view.id,view.type)).join('')
+    content = item.views.map(view => sourceRow(typeNames[view.type],
+      [chartAppearances[view.type]?.[view.appearance],themes[view.palette]].filter(Boolean).join(' · '),
+      'apply-slot',value+'|'+view.id,view.type)).join('')
   } else {
     title = '导出当前视图'
     content = button('打印或保存 PDF','print',{glyph:'export'})
@@ -635,8 +734,8 @@ function closeDialog() {
   if (node.open) node.close()
 }
 
-function changeGroupLayout(id) {
-  const layout = findGroupLayout(id)
+function changeGroupLayout(id, customLayout) {
+  const layout = customLayout ?? findGroupLayout(id)
   const slots = layoutAreas(layout)
   if (slots.length < state.group.length) {
     notify('这个模板只有 ' + slots.length + ' 个区域。请先返回填图页清空多余的区域。')
@@ -644,13 +743,99 @@ function changeGroupLayout(id) {
   }
   const previous = findGroupLayout(state.groupLayout,state.groupLegacyCount)
   if (previous && previous.id !== id) {
-    state.group = layoutAreas(previous).map(slot => state.group.find(item => item.slot === slot))
-      .filter(Boolean).map((item,index) => ({...item,slot:slots[index]}))
+    const ordered = layoutAreas(previous).map(slot => state.group.find(item => item.slot === slot)).filter(Boolean)
+    const preserved = customLayout ? ordered.filter(item => slots.includes(item.slot)) : []
+    const available = slots.filter(slot => !preserved.some(item => item.slot === slot))
+    state.group = [...preserved,...ordered.filter(item => !preserved.includes(item)).map((item,index) => ({...item,slot:available[index]}))]
   }
   state.groupLayout = id
+  state.groupCustomLayout = id.startsWith('custom-') ? layout : null
   state.groupChoosing = false
   state.groupTarget = slots.find(slot => !state.group.some(item => item.slot === slot)) ?? slots[0]
+  closeDialog()
   render()
+}
+
+function startCustomLayout() {
+  const from = findGroupLayout(state.groupLayout,state.groupLegacyCount) ?? groupLayouts[0]
+  const areas = layoutAreas(from)
+  if (areas.length > 8) { notify('自定义模板最多支持 8 个区域。'); return }
+  const aliases = areas.every(area => /^[a-z]$/.test(area)) ? areas : [...'abcdefgh'].slice(0,areas.length)
+  layoutDraft = {
+    name:from.id.startsWith('custom-') ? from.name : from.name + ' · 自定义',
+    rows:from.rows.map(row => [...row].map(area => aliases[areas.indexOf(area)]).join('')),
+    balance:from.balance ?? 0,selected:aliases[0],error:'',
+  }
+  openDialog('custom-layout')
+}
+
+function updateCustomLayout(rows, selected = layoutDraft.selected) {
+  layoutDraft.rows = rows
+  layoutDraft.selected = selected
+  layoutDraft.error = ''
+  openDialog('custom-layout')
+}
+
+function addCustomLayoutRow(value) {
+  const [side,count] = value.split('|')
+  const available = [...'abcdefgh'].filter(area => !layoutAreas(layoutDraft).includes(area))
+  if (available.length < Number(count)) {
+    layoutDraft.error = '最多可以添加 8 个区域。'
+    openDialog('custom-layout')
+    return
+  }
+  const row = count === '2' ? available[0].repeat(3) + available[1].repeat(3) : available[0].repeat(6)
+  const rows = side === 'top' ? [row,...layoutDraft.rows] : [...layoutDraft.rows,row]
+  updateCustomLayout(rows,available[0])
+}
+
+function removeCustomLayoutArea() {
+  const selected = layoutDraft.selected
+  const remaining = layoutAreas(layoutDraft).filter(area => area !== selected)
+  if (remaining.length < 2) {
+    layoutDraft.error = '图组至少需要两个区域。'
+    openDialog('custom-layout')
+    return
+  }
+  const rows = layoutDraft.rows.filter(row => row !== selected.repeat(6))
+  if (!rows.some(row => row.includes(selected))) {
+    updateCustomLayout(rows,remaining[0])
+    return
+  }
+  for (const adjacent of remaining) {
+    const next = rows.map(row => row.replaceAll(selected,adjacent))
+    const cells = next.flatMap((row,y) => [...row].flatMap((area,x) => area === adjacent ? [{x,y}] : []))
+    const xs = cells.map(cell => cell.x)
+    const ys = cells.map(cell => cell.y)
+    if ((Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1) === cells.length) {
+      updateCustomLayout(next,adjacent)
+      return
+    }
+  }
+  layoutDraft.error = '这个区域无法与单一相邻区域合并。可以先调整其他区域。'
+  openDialog('custom-layout')
+}
+
+function applyCustomLayout(saveTemplate) {
+  const name = layoutDraft.name.trim()
+  if (!name || layoutAreas(layoutDraft).length < state.group.length) {
+    layoutDraft.error = !name ? '请填写模板名称。' : '区域少于已填的图。请保留足够区域，或先返回画布清空多余的图。'
+    openDialog('custom-layout')
+    return
+  }
+  const layout = {id:'custom-' + nextId++,name,rows:layoutDraft.rows,balance:layoutDraft.balance}
+  if (saveTemplate) {
+    const templates = [layout,...customTemplates]
+    try { localStorage.setItem(groupTemplateStorage,JSON.stringify(templates)) }
+    catch {
+      layoutDraft.error = '无法写入本地模板库。可以先应用布局。'
+      openDialog('custom-layout')
+      return
+    }
+    customTemplates = templates
+  }
+  changeGroupLayout(layout.id,layout)
+  if (saveTemplate) notify('已加入我的模板')
 }
 
 function openCollection(id) {
@@ -659,11 +844,11 @@ function openCollection(id) {
   Object.assign(state,{page:asset.kind,[asset.kind]:copy(asset.items),collectionId:asset.id})
   if (asset.kind === 'group') {
     const legacy = groupLayouts.find(layout => layoutAreas(layout).length === Math.max(2,asset.items.length))?.id ?? 'legacy'
-    const layout = findGroupLayout(asset.layoutId || legacy,asset.items.length)
+    const layout = asset.layoutSpec ?? findGroupLayout(asset.layoutId || legacy,asset.items.length)
     const slots = layoutAreas(layout)
     state.group = state.group.map((item,index) => ({...item,slot:asset.layoutId ? item.slot : slots[index]}))
     Object.assign(state,{groupTitle:asset.title,groupDescription:asset.description ?? {},groupLayout:layout.id,groupChoosing:false,
-      groupLegacyCount:asset.items.length,groupTarget:slots[0]})
+      groupLegacyCount:asset.items.length,groupTarget:slots[0],groupCustomLayout:asset.layoutSpec ?? null})
   }
   render()
 }
@@ -703,7 +888,8 @@ function submitPrompt() {
   if (!prompt) return
   state.messages.push({side:'user',text:prompt})
   state.prompt = ''
-  const type = /饼|环|占比/u.test(prompt) ? 'pie' : /表格|明细/u.test(prompt) ? 'table' : /折线|趋势/u.test(prompt) ? 'line' : /柱状/u.test(prompt) ? 'bar' : ''
+  const type = /堆叠/u.test(prompt) ? 'stacked' : /横向|条形/u.test(prompt) ? 'horizontal' : /指标卡/u.test(prompt) ? 'metric'
+    : /饼|环|占比/u.test(prompt) ? 'pie' : /表格|明细/u.test(prompt) ? 'table' : /折线|趋势/u.test(prompt) ? 'line' : /柱状/u.test(prompt) ? 'bar' : ''
   const key = /加班|工时/u.test(prompt) ? 'hours' : /月末|趋势/u.test(prompt) ? 'monthly' : /部门|在职|员工/u.test(prompt) ? 'roster' : state.source
   state.proposal = null
   if (!key || !type && !/部门|在职|员工|加班|工时|月末/u.test(prompt)) {
@@ -755,7 +941,7 @@ document.addEventListener('click', event => {
     case 'go': newScreen(value); break
     case 'library-kind': state.library = value; state.assetQuery = ''; newScreen('library'); break
     case 'theme': state.theme = state.theme === 'light' ? 'dark' : 'light'; render(); break
-    case 'data': case 'style': case 'add': case 'group-slot': case 'group-component-data': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
+    case 'data': case 'style': case 'group-style': case 'add': case 'group-slot': case 'group-component-data': case 'slot-view': case 'export': case 'import': case 'save-chart': case 'save-group': openDialog(act,value); break
     case 'close': closeDialog(); break
     case 'source': chooseSource(value); break
     case 'source-for-type': {
@@ -767,13 +953,22 @@ document.addEventListener('click', event => {
       if (!state.source) { state.type = value; openDialog('data'); break }
       if (!sources[state.source].types.includes(value)) { openDialog('compatibility',value); break }
       state.proposal = null
+      if (state.type !== value) state.appearance = 'plain'
       state.type = value
-      state.selectedView = state.views.find(view => view.type === value && view.palette === state.palette)?.id ?? ''
+      state.selectedView = state.views.find(matchesCurrentView)?.id ?? ''
       render()
       document.querySelector('.studio-components [aria-pressed=true]')?.focus({preventScroll:true})
       break
     }
-    case 'palette': state.palette = value; closeDialog(); render(); break
+    case 'palette': case 'chart-appearance': {
+      const [slot,style] = value.split('|')
+      const target = slot ? state.group.find(item => item.slot === slot) : state
+      target[act === 'palette' ? 'palette' : 'appearance'] = style
+      if (!slot) state.selectedView = state.views.find(matchesCurrentView)?.id ?? ''
+      closeDialog()
+      render()
+      break
+    }
     case 'save-view': saveView(); render(); notify('已添加到备选视图'); break
     case 'generate-description': {
       const field = document.getElementById('chart-ai-description')
@@ -783,7 +978,7 @@ document.addEventListener('click', event => {
         field.value = `此图组采用「${layout.name}」版式，${names.length} 个区域依次展示${names.map(name => '「' + name + '」').join('、')}。`.slice(0,1200)
       } else {
         const source = sources[state.source]
-        field.value = `此图展示「${source.title}」，数据来自${source.name}（合成样例）。统计口径为${source.scope.replaceAll(' · ','，')}。`
+      field.value = `此图展示「${suggestedTitle(source,state.type)}」，数据来自${source.name}（合成样例）。统计口径为${source.scope.replaceAll(' · ','，')}。`
       }
       field.dispatchEvent(new Event('input',{bubbles:true}))
       field.focus()
@@ -793,7 +988,10 @@ document.addEventListener('click', event => {
     case 'detail-group': state.details = true; state.detailLabel = value; render(); break
     case 'view': {
       const view = state.views.find(entry => entry.id === value)
-      if (view) { state.type = view.type; state.palette = view.palette; state.selectedView = view.id; render() }
+      if (view) {
+        Object.assign(state,{type:view.type,palette:view.palette,appearance:view.appearance ?? 'plain',selectedView:view.id})
+        render()
+      }
       break
     }
     case 'open-chart': openChart(value); break
@@ -801,6 +999,10 @@ document.addEventListener('click', event => {
     case 'group-layout-open': state.groupChoosing = true; render(); break
     case 'group-layout-close': state.groupChoosing = false; render(); break
     case 'group-template': changeGroupLayout(value); break
+    case 'custom-layout-start': startCustomLayout(); break
+    case 'custom-layout-select': updateCustomLayout(layoutDraft.rows,value); break
+    case 'custom-layout-remove': removeCustomLayoutArea(); break
+    case 'custom-layout-apply': applyCustomLayout(value === 'template'); break
     case 'select-group-slot': selectGroupSlot(value); break
     case 'group-component': {
       const slot = state.groupTarget
@@ -808,7 +1010,9 @@ document.addEventListener('click', event => {
       if (!current || !sources[current.source].types.includes(value)) {
         openDialog('group-component-data',slot + '|' + value)
       } else if (current.type !== value) {
-        fillGroupSlot(slot,{...current,type:value})
+        const source = sources[current.source]
+        const title = current.title === suggestedTitle(source,current.type) ? suggestedTitle(source,value) : current.title
+        fillGroupSlot(slot,{...current,type:value,title,appearance:'plain'})
         document.querySelector('.group-library .chart-tab[aria-pressed=true]')?.focus({preventScroll:true})
       }
       break
@@ -829,7 +1033,7 @@ document.addEventListener('click', event => {
     }
     case 'fill-sample-chart': {
       const [slot,source,type] = value.split('|')
-      fillGroupSlot(slot,{kind:'chart',title:sources[source].title,source,type,palette:'blue',views:[]})
+      fillGroupSlot(slot,{kind:'chart',title:suggestedTitle(sources[source],type),source,type,palette:'blue',views:[]})
       break
     }
     case 'insert': {
@@ -847,7 +1051,7 @@ document.addEventListener('click', event => {
       const [slot, id] = value.split('|')
       const item = state[state.page].find(entry => entry.slot === slot)
       const view = item?.views.find(entry => entry.id === id)
-      if (view) { item.type = view.type; item.palette = view.palette }
+      if (view) Object.assign(item,{type:view.type,palette:view.palette,appearance:view.appearance ?? 'plain'})
       closeDialog(); render(); break
     }
     case 'save-collection': saveCollection(); break
@@ -870,11 +1074,23 @@ document.addEventListener('submit', event => {
 document.addEventListener('input', event => {
   if (event.target.id === 'prompt') state.prompt = event.target.value
   if (event.target.id === 'group-title') state.groupTitle = event.target.value
+  if (event.target.id === 'custom-layout-name') layoutDraft.name = event.target.value
   const error = event.target.form?.querySelector('.chart-save-error')
   if (error) error.textContent = ''
 })
 document.addEventListener('change', event => {
   if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
+  if (event.target.id === 'custom-layout-balance') {
+    layoutDraft.balance = Number(event.target.value)
+    updateCustomLayout(layoutDraft.rows)
+  }
+  if (event.target.id === 'custom-layout-add' && event.target.value) addCustomLayoutRow(event.target.value)
+  if (event.target.id === 'custom-layout-swap' && event.target.value) {
+    const first = layoutDraft.selected
+    const second = event.target.value
+    const rows = layoutDraft.rows.map(row => [...row].map(area => area === first ? second : area === second ? first : area).join(''))
+    updateCustomLayout(rows)
+  }
 })
 window.addEventListener('resize', () => {
   for (const chart of charts.values()) chart.resize()
