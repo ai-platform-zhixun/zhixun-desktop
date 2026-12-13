@@ -1,6 +1,6 @@
 import type { Block } from './types'
 import { isRecord } from './schema'
-import { DESIGN_AREA_ROLES, DESIGN_LAYOUT_IDS, layoutRowHeights, type DesignAreaRole, type DesignLayoutId } from './designLayouts'
+import { designContentWidth, DESIGN_AREA_ROLES, DESIGN_LAYOUT_IDS, layoutRowHeights, type DesignAreaRole, type DesignLayoutId } from './designLayouts'
 
 export interface DesignArea {
   id: string
@@ -76,13 +76,15 @@ export function designRects(flow: DesignFlow) {
   const { gap, rows, height, weights, sum } = designGrid(flow)
   const available = height - gap * (rows.length - 1)
   const patternedHeights = flow.layoutId && rows.length ? layoutRowHeights(rows, available) : undefined
+  const contentWidth = flow.layoutId ? designContentWidth(flow.width) : flow.width
+  const inset = Math.floor((flow.width - contentWidth) / 2)
   let y = 0
   const rects = rows.flatMap((row, i) => {
     const h = flow.rowHeights?.[i] ?? patternedHeights?.[i] ?? Math.floor(available * weights[i]! / sum)
     const columns = row.reduce((n, a) => n + a.columns, 0)
-    let x = 0
+    let x = inset
     const boxes = row.map(area => {
-      const w = Math.floor((flow.width - (row.length - 1) * gap) * area.columns / columns)
+      const w = Math.floor((contentWidth - (row.length - 1) * gap) * area.columns / columns)
       const box = { id: area.id, x, y, width: w, height: h }
       x += w + gap
       return box

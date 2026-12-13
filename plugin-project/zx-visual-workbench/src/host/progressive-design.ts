@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { componentSizeLimits } from '../shared/canvasGeometry'
 import { designGrid, designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
 import { composeDesignLayout, DESIGN_LAYOUT_IDS, recommendedDesignLayout, type DesignLayoutId } from '../shared/designLayouts'
@@ -45,7 +46,7 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
     for (const next of input.draftExamples) {
       if (!isRecord(next)) reject('无效的示意记录。')
       const saved = samples.find(table => isRecord(table) && table.id === next.id)
-      if (saved && JSON.stringify(saved) !== JSON.stringify(next)) reject('同一示意记录已有数据，请复用原 ID，独立口径使用另一 ID。')
+      if (saved && !isDeepStrictEqual(saved, next)) reject('同一示意记录已有数据，请复用原 ID，独立口径使用另一 ID。')
       if (!saved) samples.push(next)
     }
   }

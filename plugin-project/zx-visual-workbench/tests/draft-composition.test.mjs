@@ -76,7 +76,8 @@ test('general arrangements keep reading roles and geometry across save and reope
       .map(id => rects.find(rect => rect.id === id))
     assert.equal(design.layoutId, layoutId)
     assert.ok(source.validDesign(JSON.parse(JSON.stringify(design))))
-    assert.equal(detail.width, design.width)
+    assert.equal(detail.width, Math.min(1600, design.width))
+    assert.equal(2 * detail.x + detail.width, design.width)
     assert.equal(detail.y + detail.height, height)
     assert.ok(summary.height < lead.height)
     if (layoutId === 'focus') assert.ok(lead.y === context.y && lead.width > context.width)
@@ -137,6 +138,17 @@ test('region advice preflight rejects the invalid summary component and validate
     { name: '人数', types: ['number'], distinct: 2, missing: 0, min: 5, max: 8 })
   assert.ok(evidence.candidates.length > 0 && evidence.candidates.length <= 6)
   assert.equal(JSON.stringify(evidence.samples).includes('研发'), false)
+  const completed = source.prepareProgressiveDocument({
+    kind: 'draft', design: { action: 'render', remaining: true, areaId: 'types' },
+    charts: [{ ...ranking, areaId: 'types', componentId: 'chart.pie', props: {} }],
+  }, { ...owner, draftRequirements: '按推荐补齐其余区域' }, catalog, result, result.pages[0])
+  const swapped = source.prepareProgressiveDocument({
+    kind: 'draft', design: { action: 'render', areaId: 'ranking' },
+    draftExamples: [{ id: 'headcount', rows: [{ 部门: '示意重复提交', 人数: 100 }] }],
+    charts: [{ ...ranking, props: {} }],
+  }, { ...owner, draftRequirements: '设计区域「部门人数」，换成柱状图' }, catalog, completed, completed.pages[0])
+  assert.deepEqual(swapped.pages[0].blocks[0].draftExample.rows.map(row => row.人数), [8, 5])
+  assert.deepEqual(swapped.pages[0].blocks.at(-1), completed.pages[0].blocks.at(-1))
   assert.deepEqual(store.list(owner.sessionId), before)
 })
 

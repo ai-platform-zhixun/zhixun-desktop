@@ -13,6 +13,11 @@ export type DesignAreaRole = typeof DESIGN_AREA_ROLES[number]
 type Area = { columns: number; weight: number; role?: DesignAreaRole }
 const roleWeights: Record<DesignAreaRole, number> = { metric: 4, main: 10, comparison: 7, support: 7, detail: 8 }
 
+export function designContentWidth(frameWidth: number): number {
+  // Keep standard-width full rows aligned, including on larger projection frames.
+  return Math.min(1600, frameWidth)
+}
+
 export function recommendedDesignLayout(areas: readonly Area[], width: number, height: number, scroll: boolean): DesignLayoutId {
   if (scroll || width < height) return 'report'
   if (areas.filter(area => area.role === 'comparison').length >= 2 && !areas.some(area => area.role === 'main')) return 'comparison'
@@ -20,6 +25,7 @@ export function recommendedDesignLayout(areas: readonly Area[], width: number, h
 }
 
 export function composeDesignLayout<T extends Area>(layout: DesignLayoutId, areas: readonly T[], width: number): T[] {
+  width = designContentWidth(width)
   const metrics = areas.filter(area => area.role === 'metric')
   const details = areas.filter(area => area.role === 'detail')
   const charts = areas.filter(area => area.role !== 'metric' && area.role !== 'detail')

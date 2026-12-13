@@ -958,9 +958,22 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
 export function prepareProgressiveDocument(input: Record<string, unknown>, owner: SessionInput, registry: CatalogComponent[],
   base?: WorkbenchDoc, activePage?: Page, themeMode?: 'light' | 'dark'): WorkbenchDoc {
   input = normalizeDraftViews(input, registry)
+  const priorDesign = activePage?.draftContext?.design
+  const scoped = priorDesign?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
+  const areaRequest = scoped && owner.draftRequirements?.slice(areaPrompt(scoped).length).replace(/^[，,\s]+/u, '')
+  const edit = areaRequest ? readDraftEdit(areaRequest) : undefined
+  const visualReplacement = areaRequest === '更换组件' || edit?.kind === 'replace' && explicitDraftCharts(edit.component, registry, true).length > 0
+  if (visualReplacement && priorDesign && Array.isArray(input.draftExamples)) {
+    const previous = indexDraftExampleRows(priorDesign.samples)
+    input = { ...input, draftExamples: input.draftExamples.filter(sample => !isRecord(sample) ||
+      typeof sample.id !== 'string' || !previous.has(sample.id)) }
+  }
+  if (owner.draftRequirements === '按推荐补齐其余区域' && isRecord(input.design) && input.design.action === 'render' && input.design.remaining === true) {
+    const { areaId: _areaId, ...design } = input.design
+    input = { ...input, design }
+  }
   const { design, area, remaining } = prepareDesign(input, activePage)
   const command = isRecord(input.design) ? input.design : {}
-  const scoped = activePage?.draftContext?.design?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
   if (scoped && (area?.id !== scoped.id || remaining || command.action === 'plan' || command.action === 'frame')) {
     throw new StoreError('conflict', '请只更新选中的区域。')
   }
