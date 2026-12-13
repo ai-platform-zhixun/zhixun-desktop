@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { registerMiMoMedia } from './mimo-media.ts'
 
 /** Cordis plugin identity. */
 export const name = 'tool-workspace-dependencies'
@@ -346,4 +347,5 @@ export function apply(ctx: Context, config: Config): void {
     },
     presentCall: () => ({ card: 'generic', title: 'Load workspace dependencies', kind: 'read' }),
   }))
+  registerMiMoMedia(ctx)
 }
