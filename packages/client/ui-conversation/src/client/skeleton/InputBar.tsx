@@ -18,7 +18,8 @@ import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
 import clsx from 'clsx'
 import {
   focusWithoutRing, IconDataOutlineRegular, IconDeliverDocRegular, IconEditOutlineRegular, IconPlusOutlineMedium,
-  IconSearchOutlineRegular, IconTriangleRightFillRegular, IconUsersOutlineRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
+  IconSearchOutlineRegular, IconTriangleRightFillRegular, IconUploadOutlineRegular, IconUsersOutlineRegular,
+  IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 // Type-only: the `plan` projection key merge (the TodoDock posture — the
 // composer reads a host-computed value; the domain owns the key).
@@ -36,7 +37,7 @@ import {
   keepDraftFocus, revealDraftSelection,
 } from '../input/editor/view-binding.ts'
 import { resolveSubmitMode } from '../input/submission-policy.ts'
-import { OFFICE_SCENES, OFFICE_SCENE_PLACEHOLDERS, type OfficeScene } from '../input/office-scenes.ts'
+import { OFFICE_SCENES, OFFICE_SCENE_GUIDANCE, type OfficeScene } from '../input/office-scenes.ts'
 import { attachmentErrorText, imageSizeText } from '../image-labels.ts'
 import { isImageMediaType } from '../service.ts'
 import { ContextMeter } from './ContextMeter.tsx'
@@ -438,9 +439,18 @@ export const InputBar = memo(function InputBar({
     return translated !== hintKey ? translated : rawHint
   })()
 
-  const scenePlaceholder = showOfficeScenes && !locked && !promptDenied && input?.officeScene !== undefined
-    ? OFFICE_SCENE_PLACEHOLDERS[input.officeScene]
+  const sceneGuide = showOfficeScenes && !locked && !promptDenied && input?.officeScene !== undefined
+    ? OFFICE_SCENE_GUIDANCE[input.officeScene]
     : undefined
+  const scenePlaceholder = sceneGuide === undefined ? undefined : `${sceneGuide.materials}\n例如，${sceneGuide.example}`
+  const showSceneActions = sceneGuide !== undefined && editable && !claimActive
+  const canUploadSceneFile = canAcceptDrop && subagent === null
+  const fillSceneExample = (): void => {
+    if (!showSceneActions || draft !== '' || editor === null || editor.isComposing() || inputActions === undefined) return
+    if (inputActions.insertText(sceneGuide.example, inputActions.captureInsertion())) {
+      focusDraftEditor(editor, revealSelection)
+    }
+  }
   const placeholderText = scenePlaceholder ?? placeholder ?? (disabled
     ? t('placeholder.unavailable')
   // The steer hint deliberately outranks the plan placeholder:
@@ -478,7 +488,10 @@ export const InputBar = memo(function InputBar({
                 className={css.officeScene}
                 aria-pressed={pressed}
                 disabled={!editable || promptDenied}
-                onClick={() => inputActions?.selectOfficeScene?.(pressed ? undefined : scene)}
+                onClick={event => {
+                  inputActions?.selectOfficeScene?.(pressed ? undefined : scene)
+                  if (event.detail > 0 && editor !== null) focusDraftEditor(editor, revealSelection)
+                }}
               >
                 <Icon size={15} aria-hidden />
                 {scene}
@@ -562,6 +575,21 @@ export const InputBar = memo(function InputBar({
               hidden
               onChange={onPickFiles}
             />
+            {showSceneActions && (canUploadSceneFile || draft === '') && (
+              <div className={css.sceneActions}>
+                {canUploadSceneFile && (
+                  <button type="button" className={css.sceneAction} onClick={() => fileInputRef.current?.click()}>
+                    <IconUploadOutlineRegular size={14} aria-hidden />
+                    上传材料
+                  </button>
+                )}
+                {draft === '' && (
+                  <button type="button" className={css.sceneAction} onClick={fillSceneExample}>
+                    填入示例
+                  </button>
+                )}
+              </div>
+            )}
             <div className={css.modes}>
               {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
               {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}

@@ -72,8 +72,8 @@
 
 .officeScene[aria-pressed="true"] {
   color: var(--dsw-alias-label-primary);
-  border-color: currentColor;
-  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, var(--dsw-specific-input-major));
 }
 
 .officeScene:focus-visible {
@@ -423,6 +423,39 @@
 .add:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.sceneActions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.sceneAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sceneAction:hover,
+.sceneAction:focus-visible {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sceneAction:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Plan / Read-only / model — native <select>, chip-like closed chrome
