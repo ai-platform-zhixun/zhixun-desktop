@@ -450,11 +450,9 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
         </div>}
         {mode === 'quick' && <>
           <div className="zx-studio-library">
-            <div className="zx-studio-section-heading">
-              <h2>{t('组件库','Components')}{kind !== 'chart' && slot ? ` · ${t('区域','Region')} ${slots.indexOf(slot)+1}` : ''}</h2>
-              {button(t('全部组件','All components'),()=>setDialog({kind:'components'}))}
-            </div>
-            <StudioLibrary lang={lang} components={componentChoices} selected={activeComponent} preview={cardPreview} onSelect={selectComponent} />
+            <StudioLibrary lang={lang} components={catalog} favorites={componentChoices} selected={activeComponent} preview={cardPreview}
+              heading={`${t('组件库','Components')}${kind !== 'chart' && slot ? ` · ${t('区域','Region')} ${slots.indexOf(slot)+1}` : ''}`}
+              onBrowseAll={()=>setDialog({kind:'components'})} onSelect={selectComponent} />
           </div>
           {kind === 'chart' && <div className="zx-studio-chart-caption">
             <div><h2>{businessTitle ?? t('图表预览','Chart preview')}</h2>

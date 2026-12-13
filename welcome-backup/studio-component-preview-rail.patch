@@ -1,0 +1,25 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 07ddafe0e2ace62ac39ea99d36d61f35870e9e5e..0d0fa215fc081d3785aa47bfe99c53d87d3f4e37 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -26,7 +26,7 @@
+ 
+ 数图工作台的界面沿用 DeepSeek Harness 宿主风格。侧栏、输入框、按钮和菜单优先复用宿主控件、语义主题变量与共享图标。按 [客户端设计规范](.agents/skills/dsh-client-ui-ux/SKILL.md) 对照宿主界面核对深浅主题和窄窗布局。
+ 
+-制图、图组和看板编辑器参照洞察上下文使用宿主无衬线字体、中性表面和克制的图表配色。正式图表和组件缩略图均使用组件注册表的渲染器。单图确认数据后在右侧直接出图，换图保留已有统计口径，缺少所需字段时才进入字段配置。图组和看板的组件库支持同样的分类和搜索，新增区域内容先预览再确认。
++制图、图组和看板编辑器参照洞察上下文使用宿主无衬线字体、中性表面和克制的图表配色。组件工具条沿用原组件库的可绑定组件、分类和变体，支持横向浏览。正式图表和组件缩略图均使用组件注册表的渲染器。单图确认数据后在右侧直接出图，换图沿用已有统计口径，缺少所需字段时进入字段配置。图组和看板新增区域内容先预览再确认。
+ 
+ 数图欢迎页沿用墨绿样例。双栏时右侧示例整体约为左栏的 1.4 倍宽，两栏外框上下对齐；窄窗堆叠后左右边缘对齐。欢迎页的看板入口先进入独立制作页，在其中打开空白画布或模板库。
+ 
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+index 1913e70cb7a09f6893db722161fcc868fcc30219..16864ddc2798d5debcef0f54225e31b0e4408c56 100644
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.120",
++  "version": "1.8.121",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",

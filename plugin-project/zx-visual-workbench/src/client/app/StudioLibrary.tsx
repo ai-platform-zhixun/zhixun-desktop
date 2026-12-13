@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
-import type { ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { BoundData } from '../../shared/transforms'
 import { allowsWorkbenchComponent } from '../../shared/workbenchScope'
 import type { Lang } from '../i18n'
 import { registry } from '../registry'
 import { ComponentSample, componentSample } from './ComponentSample'
-import { galleryComponentCategories, galleryVariantPreview, type GalleryComponentEntry } from './galleryComponentCatalog'
+import { availableGalleryFacets, componentEntryKey, galleryChartFacets, galleryChartGroups, galleryLibraryResults,
+  type GalleryChartGroupId, type LibraryFacet } from './galleryChartLibrary'
+import { galleryVariantPreview, type GalleryComponentEntry } from './galleryComponentCatalog'
 import type { StudioComponent } from './StudioData'
 
 export const STUDIO_PALETTES = {
@@ -45,76 +47,161 @@ export function starterStudioComponents(lang: Lang): StudioComponent[] {
   })
 }
 
-const registered = registry.all().filter(definition=>allowsWorkbenchComponent(definition.id))
-const catalogGroups = galleryComponentCategories.map(group=>({ ...group,
-  components:group.components.filter(entry=>allowsWorkbenchComponent(entry.id)),
-})).filter(group=>group.components.length > 0)
-const covered = new Set(catalogGroups.flatMap(group=>group.components.map(entry=>entry.id)))
-const otherGroups = [
-  { id:'content',name:{zh:'表格与控件',en:'Tables and controls'},filter:(entry: typeof registered[number])=>entry.kind === 'ui' },
-  { id:'business',name:{zh:'业务与关系',en:'Business and relationships'},filter:(entry: typeof registered[number])=>entry.kind !== 'ui' },
-].map(group=>({id:group.id,name:group.name,components:registered.filter(entry=>!covered.has(entry.id) && group.filter(entry))
-  .map(definition=>({id:definition.id,definition,name:definition.name} satisfies GalleryComponentEntry))})).filter(group=>group.components.length)
-const groups = [...catalogGroups,...otherGroups]
+const originalLibrary = galleryLibraryResults(undefined,undefined,'').bindable.filter(entry=>allowsWorkbenchComponent(entry.id))
+const covered = new Set(originalLibrary.map(entry=>entry.id))
+const extraComponents = registry.all().filter(definition=>allowsWorkbenchComponent(definition.id) && !covered.has(definition.id))
+const groups = [
+  ...galleryChartGroups,
+  {id:'content',name:{zh:'表格与控件',en:'Tables and controls'}},
+  {id:'business',name:{zh:'业务与关系',en:'Business and relationships'}},
+] as const
+const featureCategories = availableGalleryFacets(undefined).map(id=>({id:`facet:${id}` as const,name:galleryChartFacets.get(id)!}))
+type StudioCategory = typeof groups[number]['id'] | `facet:${LibraryFacet}` | 'favorites' | ''
 
 export function studioCatalog(lang: Lang): StudioComponent[] {
-  const byType = groups.map(group=>group.components.map((entry: GalleryComponentEntry)=>
-    preparedComponent(`${group.id}:${entry.id}:${entry.variant ?? 'base'}`,entry,lang)))
-  return [...byType.flatMap(components=>components.slice(0,1)),...byType.flatMap(components=>components.slice(1))]
+  const sampleOfEachType = galleryChartGroups.flatMap(group=>galleryLibraryResults(group.id,undefined,'').bindable.slice(0,1))
+  const ordered = new Map<string,GalleryComponentEntry>()
+  for (const entry of [...sampleOfEachType,...originalLibrary]) {
+    if (allowsWorkbenchComponent(entry.id)) ordered.set(componentEntryKey(entry),entry)
+  }
+  return [...[...ordered].map(([key,entry])=>preparedComponent(key,entry,lang)),
+    ...extraComponents.map(definition=>preparedComponent(`extra:${definition.id}`,{id:definition.id,definition,name:definition.name},lang))]
 }
 
 export interface StudioCardPreview { data?: BoundData; note?: string }
 
-function LibraryCard({component,preview,selected,onSelect}: {
-  component:StudioComponent; preview?:StudioCardPreview; selected?:boolean; onSelect:()=>void
+function LibraryCard({component,preview,selected,onSelect,showPreview=true}: {
+  component:StudioComponent; preview?:(component:StudioComponent)=>StudioCardPreview; selected?:boolean;
+  onSelect:()=>void; showPreview?:boolean
 }): ReactElement {
   const definition = component.definition
-  const sample = preview?.data && {rows:preview.data.rows.slice(0,24),mapping:preview.data.mapping as Record<string,string>}
-  return <article className="zx-studio-component-card" data-selected={selected}>
+  const result = showPreview ? preview?.(component) : undefined
+  const sample = result?.data && {rows:result.data.rows.slice(0,24),mapping:result.data.mapping as Record<string,string>}
+  return <article className="zx-studio-component-card" data-component-key={component.key} data-selected={selected}>
     <div className="zx-studio-component-art" aria-hidden="true">
-      <div className="zx-studio-thumbnail"><ComponentSample definition={definition} width={220} height={104} previewConfig={component.props} previewStyle={component.style}
-        sample={sample} thumbnail /></div>
+      {showPreview && <div className="zx-studio-thumbnail" data-preview-source={sample ? 'data' : 'example'}>
+        <ComponentSample definition={definition} width={220} height={104} previewConfig={component.props} previewStyle={component.style}
+          sample={sample} thumbnail /></div>}
     </div>
     <strong>{component.name}</strong>
-    {preview?.note && <small>{preview.note}</small>}
-    <button className="zx-studio-card-choice" type="button" aria-label={component.name} aria-description={preview?.note}
+    {result?.note && <small>{result.note}</small>}
+    <button className="zx-studio-card-choice" type="button" aria-label={component.name} aria-description={result?.note}
       aria-pressed={Boolean(selected)} onClick={onSelect} />
   </article>
 }
 
-export function StudioLibrary({lang,components,selected,preview,onSelect,expanded=false}: {
-  lang:Lang; components:StudioComponent[]; selected?:StudioComponent; preview?:(component:StudioComponent)=>StudioCardPreview;
-  onSelect:(component:StudioComponent)=>void; expanded?:boolean
+function PreviewRail({lang,listKey,children}: {
+  lang:Lang; listKey:string; children:(visible: ReadonlySet<string>)=>ReactNode
 }): ReactElement {
   const zh = lang === 'zh'
-  const [category,setCategory] = useState('')
+  const rail = useRef<HTMLDivElement>(null)
+  const [edges,setEdges] = useState({left:false,right:false})
+  const [visible,setVisible] = useState<ReadonlySet<string>>(new Set())
+
+  useEffect(()=>{
+    const node = rail.current
+    if (!node) return
+    node.scrollLeft = 0
+    const updateEdges = () => {
+      const left = node.scrollLeft > 1
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 1
+      setEdges(current=>current.left === left && current.right === right ? current : {left,right})
+    }
+    const resize = new ResizeObserver(updateEdges)
+    resize.observe(node)
+    node.addEventListener('scroll',updateEdges,{passive:true})
+    updateEdges()
+    const observer = new IntersectionObserver(entries=>{
+      setVisible(current=>{
+        const keys = new Set(current)
+        for (const entry of entries) {
+          const key = (entry.target as HTMLElement).dataset.componentKey
+          if (key) {
+            if (entry.isIntersecting) keys.add(key)
+            else keys.delete(key)
+          }
+        }
+        return keys
+      })
+    },{root:node,rootMargin:'0px 160px'})
+    for (const item of node.children) observer.observe(item)
+    return ()=>{observer.disconnect();resize.disconnect();node.removeEventListener('scroll',updateEdges)}
+  },[listKey])
+
+  function scroll(direction: -1 | 1): void {
+    const node = rail.current
+    if (!node) return
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    node.scrollBy({left:direction * Math.max(104,node.clientWidth-104),behavior:smooth ? 'smooth' : 'auto'})
+  }
+
+  return <div className="zx-studio-preview-rail">
+    <button type="button" className="vw-gallery-button zx-studio-rail-arrow" onClick={()=>scroll(-1)} disabled={!edges.left}
+      aria-label={zh ? '向左滚动组件' : 'Scroll components left'}><span aria-hidden="true">‹</span></button>
+    <div ref={rail} className="zx-studio-component-grid zx-studio-rail-track" role="region" tabIndex={0}
+      aria-label={zh ? '组件预览工具条' : 'Component preview toolbar'} onKeyDown={event=>{
+        if (event.target !== event.currentTarget || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+        event.preventDefault();scroll(event.key === 'ArrowLeft' ? -1 : 1)
+      }}>{children(visible)}</div>
+    <button type="button" className="vw-gallery-button zx-studio-rail-arrow" onClick={()=>scroll(1)} disabled={!edges.right}
+      aria-label={zh ? '向右滚动组件' : 'Scroll components right'}><span aria-hidden="true">›</span></button>
+  </div>
+}
+
+export function StudioLibrary({lang,components,favorites,selected,preview,onSelect,heading,onBrowseAll,expanded=false}: {
+  lang:Lang; components:StudioComponent[]; selected?:StudioComponent; preview?:(component:StudioComponent)=>StudioCardPreview;
+  onSelect:(component:StudioComponent)=>void; favorites?:StudioComponent[]; expanded?:boolean
+  heading?:string; onBrowseAll?:()=>void
+}): ReactElement {
+  const zh = lang === 'zh'
+  const [category,setCategory] = useState<StudioCategory>(expanded ? '' : 'favorites')
   const [search,setSearch] = useState('')
   const [limit,setLimit] = useState(18)
   const visible = useMemo(()=>{
     const terms = search.normalize('NFKC').trim().toLowerCase().split(/\s+/u).filter(Boolean)
-    const relevant = expanded && category ? components.filter(component=>component.key.startsWith(category+':')) : components
-    return relevant.filter(component=>terms.every(term=>[
-      component.name,component.definition.name.zh,component.definition.name.en,component.definition.id,...component.definition.keywords,
-    ].some(value=>value.toLowerCase().includes(term))))
-  },[category,components,expanded,search])
+    if (category === 'favorites') {
+      const items = favorites ?? []
+      return selected && !items.some(item=>item.definition.id === selected.definition.id && item.name === selected.name)
+        ? [...items,{...selected,key:`active:${selected.key}`}] : items
+    }
+    const facet = category.startsWith('facet:') ? category.slice(6) as LibraryFacet : undefined
+    const originalCategory = galleryChartGroups.find(group=>group.id === category)?.id as GalleryChartGroupId | undefined
+    const relevant = new Set(galleryLibraryResults(originalCategory,facet,search).bindable.map(componentEntryKey))
+    return components.filter(component=>{
+      if (component.key.startsWith('extra:')) {
+        return (!category || (category === 'content' ? component.definition.kind === 'ui' : category === 'business' && component.definition.kind !== 'ui')) &&
+          terms.every(term=>[component.name,component.definition.name.zh,component.definition.name.en,component.definition.id,...component.definition.keywords]
+            .some(value=>value.toLowerCase().includes(term)))
+      }
+      return category !== 'content' && category !== 'business' && relevant.has(component.key)
+    })
+  },[category,components,favorites,search,selected])
+  const cards = (inView?: ReadonlySet<string>)=>visible.slice(0,expanded ? limit : undefined).map(component=>{
+    const isSelected = selected?.name === component.name && selected.definition.id === component.definition.id
+    const displayed = isSelected && selected ? {...component,props:selected.props,style:selected.style} : component
+    return <LibraryCard key={component.key} component={displayed} preview={preview} selected={isSelected}
+      showPreview={!inView || inView.has(component.key) || isSelected} onSelect={()=>{if (!isSelected || expanded) onSelect(component)}} />
+  })
   return <div className="zx-studio-library-content" data-expanded={expanded}>
-    {expanded && <>
+    {expanded &&
       <input type="search" placeholder={zh ? '搜索图型、组件或用途' : 'Search chart types and components'}
-        aria-label={zh ? '搜索组件' : 'Search components'} value={search} onChange={event=>{setSearch(event.target.value);setLimit(18)}} />
+        aria-label={zh ? '搜索组件' : 'Search components'} value={search} onChange={event=>{setSearch(event.target.value);setLimit(18)}} />}
       <div className="zx-studio-library-filters">
+        {heading && <h2>{heading}</h2>}
         <label>{zh ? '组件分类' : 'Component type'} <select aria-label={zh ? '组件分类' : 'Component type'} value={category}
-          onChange={event=>{setCategory(event.target.value);setLimit(18)}}>
+          onChange={event=>{setCategory(event.target.value as StudioCategory);setLimit(18)}}>
+          {!expanded && <option value="favorites">{zh ? '常用' : 'Popular'}</option>}
           <option value="">{zh ? '全部分类' : 'All types'}</option>
           {groups.map(group=><option key={group.id} value={group.id}>{group.name[lang]}</option>)}
+          {featureCategories.map(group=><option key={group.id} value={group.id}>{group.name[lang]}</option>)}
         </select></label>
-        <span>{visible.length} {zh ? '个选项' : 'options'}</span>
+        {expanded && <span>{visible.length} {zh ? '个选项' : 'options'}</span>}
+        {onBrowseAll && <button type="button" className="vw-gallery-button zx-studio-browse-all" onClick={onBrowseAll}>
+          {zh ? '全部组件' : 'All components'}</button>}
       </div>
-    </>}
-    <div className="zx-studio-component-grid">{visible.slice(0,expanded ? limit : undefined).map(component=>{
-      const isSelected = selected?.name === component.name && selected.definition.id === component.definition.id
-      return <LibraryCard key={component.key} component={component} preview={preview?.(component)} selected={isSelected} onSelect={()=>onSelect(component)} />
-    })}</div>
-    {expanded && !visible.length && <p role="status">{zh ? '没有找到匹配的组件。' : 'No matching components.'}</p>}
+    {visible.length > 0 && (expanded ? <div className="zx-studio-component-grid">{cards()}</div>
+      : <PreviewRail lang={lang} listKey={`${category}:${visible.map(component=>component.key).join('|')}`}>{cards}</PreviewRail>)}
+    {!visible.length && <p role="status">{zh ? '没有找到匹配的组件。' : 'No matching components.'}</p>}
     {expanded && visible.length > limit && <button type="button" className="vw-gallery-button" onClick={()=>setLimit(current=>current+18)}>
       {zh ? `显示更多组件（还有 ${visible.length-limit} 个）` : `Show more components (${visible.length-limit} remaining)`}</button>}
   </div>

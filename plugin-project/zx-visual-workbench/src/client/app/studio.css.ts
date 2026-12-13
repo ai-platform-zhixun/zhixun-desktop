@@ -36,14 +36,19 @@ export const STUDIO_CSS = `
 .zx-studio h2,.zx-studio-properties h2 { margin:0; font-size:15px; }
 .zx-studio-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; width:100%; }
 .zx-studio-library { display:grid; gap:8px; padding-bottom:16px; border-bottom:1px solid var(--wg-border); }
-.zx-studio-library-content { display:grid; gap:12px; }
+.zx-studio-library-content { display:grid; gap:10px; min-width:0; }
 .zx-studio-library-content[data-expanded=true] { padding:4px 0; }
 .zx-studio-library-content input[type=search] { border:1px solid var(--wg-border); border-radius:6px; background:var(--wg-panel); color:var(--wg-ink); padding:8px 12px; font:inherit; }
 .zx-studio-library-filters { display:flex; align-items:center; gap:12px; flex-wrap:wrap; color:var(--wg-muted); }
 .zx-studio-library-filters select { padding:4px 8px; border:1px solid var(--wg-border); border-radius:6px; color:var(--wg-ink); background:var(--wg-panel); }
+.zx-studio-browse-all { margin-inline-start:auto; }
 .zx-studio-component-grid,.zx-studio-template-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr)); gap:8px; }
-.zx-studio-library-content[data-expanded=false] .zx-studio-component-grid { grid-template-columns:none; grid-auto-flow:column;
-  grid-auto-columns:minmax(108px,1fr); overflow-x:auto; padding:2px 2px 6px; }
+.zx-studio-preview-rail { display:grid; grid-template-columns:28px minmax(0,1fr) 28px; gap:8px; align-items:start; min-width:0; }
+.zx-studio-rail-track { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:124px; overflow-x:auto;
+  padding:2px 2px 6px; scrollbar-width:thin; min-width:0; scroll-snap-type:x proximity; }
+.zx-studio-rail-track .zx-studio-component-card { grid-template-rows:52px minmax(18px,auto) minmax(16px,auto); scroll-snap-align:start; }
+.zx-studio-rail-arrow.vw-gallery-button { min-width:28px; width:28px; height:34px; padding:0; margin-top:30px; font-size:20px; line-height:1; }
+.zx-studio-rail-arrow.vw-gallery-button:disabled { opacity:.4; cursor:default; }
 .zx-studio-component-card { display:grid; gap:4px; align-content:start; min-width:0; min-height:84px; padding:8px; position:relative;
   color:var(--wg-ink); background:var(--wg-panel); border:1px solid var(--wg-border); border-radius:8px; }
 .zx-studio-component-card:hover,.zx-studio-component-card:focus-within,.zx-studio-component-card[data-selected=true] {
