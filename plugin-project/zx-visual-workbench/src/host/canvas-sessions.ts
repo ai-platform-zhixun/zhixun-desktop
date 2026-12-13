@@ -39,6 +39,7 @@ interface CanvasTurn {
   conflict?: boolean
   signal?: AbortSignal
   choice?: { id: string; options: NonNullable<CanvasResult['options']> }
+  local?: { callId: string; result?: CanvasResult }
   response?: string
   delegated?: boolean
 }
@@ -153,6 +154,16 @@ export class CanvasSessions {
     const { pageId, selectedIds, recentIds, protectedIds, filters } = turn.scope
     return { doc: this.current(turn).doc, pageId, selectedIds, recentIds, protectedIds, filters, focus: turn.scope.focus,
       components: components.filter(component => allowsWorkbenchComponent(component.id)) }
+  }
+
+  takeLocalResult(turn: CanvasTurn, callId?: string): CanvasResult | undefined {
+    const queued = turn.local
+    if (!queued || queued.callId !== callId) return
+    this.current(turn)
+    const result = queued.result
+    delete queued.result
+    if (!result) throw stale()
+    return result
   }
 
   deliver(turn: CanvasTurn, result: CanvasResult): string {

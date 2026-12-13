@@ -66,6 +66,7 @@ async function runtime() {
   await esbuild.build({
     stdin: { resolveDir: root, contents: `
       export * from './src/host/gallery-draft-intent'
+      export { CanvasSessions } from './src/host/canvas-sessions'
       export * from './src/host/draft-refinement'
       export * from './src/host/gallery-workspace'
       export * from './src/host/project-conversation-native'
@@ -133,7 +134,7 @@ try {
   const catalog = await loadCatalog()
   assert.ok(catalog.length >= 80)
   const componentIds = new Set(catalog.map(item => item.id))
-  const projects = { findBySession: async () => undefined }
+  const projects = { findBySession: async () => undefined, canvas: new source.CanvasSessions() }
   const sessions = new Map()
   const workspace = { id: 'matrix-workspace', name: '数图工作区', get sessionIds() { return [...sessions.keys()] } }
   const cwd = storage.resolve('gallery-workspace/workspace')

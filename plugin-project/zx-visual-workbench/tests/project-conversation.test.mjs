@@ -13,6 +13,35 @@ const toolsPackage = join(core, 'tools/lib/index.js')
 const pipelinePackage = join(core, 'tools/lib/pipeline.js')
 const llmPackage = resolve(root, '../../packages/llm/llm/lib/index.js')
 
+test('a complete progressive plan survives a provider quoting it with an extra array closer', async t => {
+  const { normalizeDraftDesignArguments } = await fixture(t)
+  const design = { action: 'plan', width: 1440, height: 1800, scroll: true,
+    areas: [{ id: 'staff', title: '人员结构', weight: 3 }, { id: 'changes', title: '人员变动', weight: 2 }] }
+  for (const serialized of [JSON.stringify(design), JSON.stringify(design) + ']']) {
+    const raw = JSON.stringify({ kind: 'draft', title: '人力看板', design: serialized })
+    assert.deepEqual(JSON.parse(normalizeDraftDesignArguments(raw)), { kind: 'draft', title: '人力看板', design })
+  }
+  for (const invalid of ['{"action":"plan","areas":[', '[{"action":"frame"}]', JSON.stringify(design) + ']]']) {
+    const raw = JSON.stringify({ kind: 'draft', design: invalid })
+    assert.equal(normalizeDraftDesignArguments(raw), raw)
+  }
+})
+
+test('progressive layout selections preserve the business goal and confirmed choices separately', async t => {
+  const { gallery, evaluateDraftTurn } = await fixture(t)
+  const sessionId = 'progressive-layout'
+  const request = '给管理层看部门差距'
+  const intent = evaluateDraftTurn([], request, false)
+  const goal = { ...intent.goal, focus: '比较部门人数' }
+  gallery.beginDraftTurn(sessionId, 1, { ...intent, goal, outlineOnly: true })
+  gallery.confirmModelDraftFocus(sessionId, 1, '组织与人员现状')
+  gallery.confirmModelDraftFocus(sessionId, 1, '管理长页 1440×2200')
+  const turn = gallery.draftTurnFor(sessionId)
+  assert.deepEqual(turn.intent.goal, goal)
+  assert.equal(turn.intent.constraints, intent.constraints)
+  assert.equal(turn.confirmedFocus, '组织与人员现状 · 管理长页 1440×2200')
+})
+
 test('gallery draft policy stops clarifying after two questions and retains the supplied answers', async t => {
   const { evaluateDraftTurn } = await fixture(t)
   const history = [
@@ -572,6 +601,22 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: initial, turn: 1 })
     await ctx.waterfall(galleryTarget, 'agent/pre-step', { agent: galleryAgent, turn: 1, step: 1, signal: turnSignal, messages: [initial], modelSelection }, async () => ({ kind: 'enter', messages: [initial] }))
     const request = { ...modelSelection, sessionId: galleryAgent.session.id, messages: [initial], tools: galleryAssembly.tools, signal: turnSignal }
+    const quickAgent = await makeAgent('native-gallery-quick-test', galleryPath)
+    const quickTarget = scopeTarget(quickAgent, quickAgent)
+    const quickSignal = new AbortController().signal
+    const quick = createUserMessage({ source: { kind: 'user' },
+      content: [{ type: 'text', text: '请使用「现状概览」方案（overview），直接生成一页数图草稿。' }] })
+    ctx.emit(quickTarget, 'agent/inbox/claimed', { agent: quickAgent, message: quick, turn: 1 })
+    await ctx.waterfall(quickTarget, 'agent/pre-step', {
+      agent: quickAgent, turn: 1, step: 1, signal: quickSignal, messages: [quick], modelSelection,
+    }, async () => ({ kind: 'enter', messages: [quick] }))
+    const quickResult = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({
+      ...request, sessionId: quickAgent.session.id, messages: [quick], signal: quickSignal,
+    })))
+    const quickCall = quickResult.find(chunk => chunk.type === 'block-end')?.block
+    assert.equal(quickCall?.name, 'visual_workbench')
+    assert.deepEqual(JSON.parse(quickCall.arguments), { kind: 'draft', planId: 'overview' })
+    assert.equal(quickResult.at(-1)?.reason.kind, 'tool-calls')
     const ordinary = await Array.fromAsync(ctx.llm.stream(request))
     assert.equal(ordinary.at(-1)?.reason.kind, 'error')
     const local = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(request)))
@@ -593,32 +638,82 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     await ctx.waterfall(creatingTarget, 'agent/pre-step', {
       agent: creatingGalleryAgent, turn: 1, step: 1, signal: slowSignal, messages: [supplier], modelSelection,
     }, async () => ({ kind: 'enter', messages: [supplier] }))
+    const id = creatingGalleryAgent.session.id
+    const draftTool = { type: 'tool-call', id: 'supplier-draft', name: 'visual_workbench', arguments: JSON.stringify({
+      kind: 'draft', charts: [{ componentId: 'chart.bar', title: '供应商缺陷率' }],
+    }) }
+    const paused = Promise.withResolvers()
+    const resume = Promise.withResolvers()
     const providerClosed = Promise.withResolvers()
     const stopSlowAdapter = ctx.on('llm/stream', async function* (options, next) {
       if (options.provider !== 'slow-fixture') return yield* next()
-      assert.equal(options.signal, slowSignal)
       try {
-        yield { type: 'block-start', index: 0, blockType: 'text' }
-        yield { type: 'text-delta', index: 0, text: 'unfinished draft' }
-        await new Promise(resolve => setTimeout(resolve, 70))
-        yield { type: 'text-delta', index: 0, text: 'late draft' }
-      } finally {
-        providerClosed.resolve()
-      }
+        yield { type: 'block-start', index: 0, blockType: 'reasoning' }
+        yield { type: 'reasoning-delta', index: 0, text: 'Visible provider explanation' }
+        paused.resolve()
+        await resume.promise
+        yield { type: 'block-end', index: 0, block: { type: 'reasoning', text: 'Visible provider explanation' } }
+        yield { type: 'block-start', index: 1, blockType: 'tool-call' }
+        yield { type: 'tool-call-delta', index: 1, id: draftTool.id, name: draftTool.name, argumentsDelta: draftTool.arguments }
+        yield { type: 'block-end', index: 1, block: draftTool }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+      } finally { providerClosed.resolve() }
     })
-    const timeout = AbortSignal.timeout
-    const shorterDeadline = t.mock.method(AbortSignal, 'timeout', duration => timeout(duration === 55_000 ? 30 : duration))
+    const nativeSetTimeout = globalThis.setTimeout
+    const forbiddenTimers = []
+    const deadlineProbe = t.mock.method(globalThis, 'setTimeout', (fn, delay, ...args) => {
+      if ([55_000, 70_000, 240_000].includes(delay)) forbiddenTimers.push(delay)
+      return nativeSetTimeout(fn, delay, ...args)
+    })
+    const stream = (sessionId, signal) => Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(Object.freeze({ ...request,
+      provider: 'slow-fixture', sessionId, messages: [supplier], signal }))))
+    const reading = stream(id, slowSignal)
     try {
-      const late = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest(Object.freeze({ ...request, provider: 'slow-fixture',
-        sessionId: creatingGalleryAgent.session.id, messages: [supplier], signal: slowSignal }))))
-      assert.match(late.find(chunk => chunk.type === 'block-end').block.text, /时限内提交草稿/u)
-      assert.equal(late.some(chunk => chunk.type === 'text-delta' && chunk.text === 'unfinished draft'), false)
+      await paused.promise
+      assert.deepEqual(forbiddenTimers, [], 'The workbench does not schedule a draft deadline')
+      assert.equal(gallery.draftStatus(id).state, 'running')
+      resume.resolve()
+      const completed = await reading
+      assert.equal(completed[1].text, 'Visible provider explanation')
+      assert.deepEqual(completed.find(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call')?.block, draftTool)
+      const receipt = { sessionId: id, artifactId: 'supplier-artifact', revisionId: 'supplier-revision' }
+      await gallery.runDraft(id, JSON.parse(draftTool.arguments), slowSignal, async () => ({ receipt }))
+      assert.deepEqual(gallery.draftStatus(id).receipt, receipt)
       await providerClosed.promise
-      assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).state, 'failed')
-      assert.equal(gallery.draftStatus(creatingGalleryAgent.session.id).receipt, undefined)
     } finally {
-      shorterDeadline.mock.restore()
+      resume.resolve()
+      deadlineProbe.mock.restore()
       stopSlowAdapter()
+    }
+    const cancelledAgent = await makeAgent('native-gallery-user-stop', galleryPath)
+    const cancelledTarget = scopeTarget(cancelledAgent, cancelledAgent)
+    const userStop = new AbortController()
+    ctx.emit(cancelledTarget, 'agent/inbox/claimed', { agent: cancelledAgent, message: supplier, turn: 1 })
+    await ctx.waterfall(cancelledTarget, 'agent/pre-step', { agent: cancelledAgent, turn: 1, step: 1,
+      signal: userStop.signal, messages: [supplier], modelSelection }, async () => ({ kind: 'enter', messages: [supplier] }))
+    const requested = Promise.withResolvers()
+    const completeLate = Promise.withResolvers()
+    const closedLate = Promise.withResolvers()
+    const stopCancelledAdapter = ctx.on('llm/stream', async function* (options, next) {
+      if (options.provider !== 'slow-fixture') return yield* next()
+      try {
+        requested.resolve()
+        await completeLate.promise
+        yield { type: 'block-end', index: 0, block: draftTool }
+        yield { type: 'finish', reason: { kind: 'tool-calls' } }
+      } finally { closedLate.resolve() }
+    })
+    try {
+      const cancelled = assert.rejects(stream(cancelledAgent.session.id, userStop.signal), { name: 'AbortError' })
+      await requested.promise
+      userStop.abort()
+      await cancelled
+      completeLate.resolve()
+      await closedLate.promise
+      assert.equal(gallery.draftStatus(cancelledAgent.session.id).receipt, undefined)
+    } finally {
+      completeLate.resolve()
+      stopCancelledAdapter()
     }
     ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: supplier, turn: 2 })
     const invalidQuestion = { role: 'assistant', content: [{ type: 'tool-call', id: 'incomplete-question',
@@ -633,7 +728,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     try {
       const repair = await Array.fromAsync(ctx.llm.stream(markAgentLoopRequest({ ...request, provider: 'question-repair-fixture',
         sessionId: creatingGalleryAgent.session.id, messages: [supplier, invalidQuestion, invalidAnswer], signal: new AbortController().signal })))
-      assert.deepEqual(repair, [{ type: 'finish', reason: { kind: 'stop' } }])
+      assert.equal(repair.at(-1)?.reason.failure?.code, 'VISUAL_DRAFT_RESTART')
     } finally {
       unregisterRepair()
     }
@@ -843,7 +938,16 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       const answer = { role: 'tool', toolCallId: question.id, isError: false, content: [{ type: 'text',
         text: JSON.stringify({ answers: [{ id: choice.id, selected: [choice.options[0].label] }] }) }] }
       const chunks = await stream([ask, { role: 'assistant', content: [question] }, answer])
-      assert.match(chunks.find(chunk => chunk.type === 'text-delta').text, /已调整/)
+      const edit = chunks.find(chunk => chunk.type === 'block-end').block
+      assert.equal(edit.name, 'visual_workbench')
+      const active = store.canvas.turn(ownerId)
+      assert.equal(store.canvas.takeLocalResult(active, 'unknown-call-id'), undefined)
+      const proposed = store.canvas.takeLocalResult(active, edit.id)
+      const message = store.canvas.deliver(active, proposed)
+      assert.match(message, /已调整/)
+      assert.throws(() => store.canvas.takeLocalResult(active, edit.id), /画布已更改/u)
+      const settled = await stream([ask, { role: 'assistant', content: [edit] }])
+      assert.equal(settled.find(chunk => chunk.type === 'text-delta').text, message)
       const result = await store.canvas.result(ownerId, clientId, token, undefined, AbortSignal.timeout(500))
       assert.equal(result.doc.pages[0].blocks[0].props.orientation, 'horizontal')
       assert.equal(result.doc.pages[0].blocks[0].height, 281)
@@ -856,7 +960,11 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       await ctx.waterfall(target, 'agent/pre-step', { agent, turn: turn + 1, step: 1, signal: turnSignal, messages: [review], modelSelection },
         async () => ({ kind: 'enter', messages: [review] }))
       const feedback = await stream([review])
-      assert.equal(feedback.find(chunk => chunk.type === 'block-end').block.type, 'text')
+      const audit = feedback.find(chunk => chunk.type === 'block-end').block
+      assert.equal(audit.name, 'visual_workbench')
+      const reviewTurn = store.canvas.turn(ownerId)
+      const inspected = store.canvas.takeLocalResult(reviewTurn, audit.id)
+      store.canvas.deliver(reviewTurn, inspected)
       const checked = await store.canvas.result(ownerId, clientId, reviewToken, undefined, AbortSignal.timeout(500))
       assert.equal(checked.kind, 'review')
       assert.deepEqual(checked.doc, doc)
@@ -874,14 +982,14 @@ async function fixture(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'workbench-project-session-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const bundle = join(temporary, 'fixture.mjs')
-  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export { draftFallbackInput, readDraftEdit } from './src/host/gallery-draft-intent'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
+  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/project-conversations'; export * from './src/host/project-conversation-native'; export { draftFallbackInput, readDraftEdit } from './src/host/gallery-draft-intent'; export { normalizeDraftDesignArguments } from './src/host/workbench-tool-schema'; export * from './src/host/gallery-workspace'; export * from './src/host/storage';` },
     outfile: bundle, bundle: true, format: 'esm', platform: 'node', loader: { '.md': 'text' }, plugins: [{ name: 'tools-runtime', setup(build) {
     build.onResolve({ filter: /^@deepseek-ai\/dsh-llm$/ }, () => ({ path: pathToFileURL(llmPackage).href, external: true }))
     build.onResolve({ filter: /^@deepseek-ai\/dsh-tools(\/pipeline)?$/ }, ({ path }) => ({
         path: pathToFileURL(path.endsWith('/pipeline') ? pipelinePackage : toolsPackage).href, external: true,
       }))
     } }] })
-  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit } = await import(pathToFileURL(bundle))
+  const { GalleryWorkspaceStore, ProjectConversationStore, storageRootOf, registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments } = await import(pathToFileURL(bundle))
   const storage = storageRootOf(join(temporary, 'profile'))
   const projects = new Map([
     ['one', { id: 'one', name: 'One', dataSources: [{ id: 'real-source', name: 'Private data', rows: [{ count: 9 }] }] }],
@@ -908,7 +1016,7 @@ async function fixture(t) {
       return true
     },
   })
-  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit }
+  return { store: reopen(), reopen, native, gallery, galleryPath, registerScope: registerProjectConversationScope, evaluateDraftTurn, draftFallbackInput, readDraftEdit, normalizeDraftDesignArguments }
 }
 
 test('business decisions outlive styling questions and review never grants write access', async t => {

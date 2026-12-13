@@ -49,7 +49,9 @@ export function readDocument(value: unknown): WorkbenchDoc {
       && (block.draftExample == null || validateDraftExample(block.draftExample) !== undefined)
       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'
-      && typeof filter.field === 'string' && Array.isArray(filter.options)))
+      && typeof filter.field === 'string' && Array.isArray(filter.options)
+      && (filter.required === undefined || filter.required === true &&
+        filter.options.length > 0 && filter.options.every(value => typeof value === 'string' && value.trim().length > 0))))
     && value.dataSources.every(source => isRecord(source) && typeof source.id === 'string' && typeof source.name === 'string'
       && Array.isArray(source.rows) && source.rows.every(isRecord))
     && value.interactions.every(interaction => isRecord(interaction) && typeof interaction.id === 'string'

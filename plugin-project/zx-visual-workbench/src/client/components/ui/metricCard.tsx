@@ -84,6 +84,8 @@ export const metricCard = defineComponent<MetricData>({
       ] },
       showTrend: { type: 'boolean', title: { zh: '显示短趋势', en: 'Show trend' }, default: false },
       showDelta: { type: 'boolean', title: { zh: '显示环比', en: 'Show delta' }, default: true },
+      lowerIsBetter: { type: 'boolean', title: { zh: '指标越低越好', en: 'Lower values are better' }, default: false },
+      showComparison: { type: 'boolean', title: { zh: '显示本期与上期条形', en: 'Show current and previous bars' }, default: false },
       deltaLabel: { type: 'string', title: { zh: '环比说明', en: 'Delta caption' }, default: '较上期' },
       clickable: { type: 'boolean', title: { zh: '允许点击下钻', en: 'Drilldown enabled' }, default: true },
     },
@@ -118,8 +120,12 @@ export const metricCard = defineComponent<MetricData>({
     const valueSize = typeof style['valueSize'] === 'number' ? style['valueSize'] : 30
     const align = style['align'] === 'center' ? 'center' : 'flex-start'
     const showDelta = config['showDelta'] !== false && data.delta !== undefined
+    const comparison = config.showComparison === true && data.previous !== undefined && data.previous >= 0 && data.value >= 0
+      ? [{ label: '本期', value: data.value, color: accent }, { label: '上期', value: data.previous, color: THEME.textDim }] : []
+    const comparisonMax = Math.max(1, ...comparison.map(item => item.value))
     const delta = data.delta ?? 0
-    const deltaColor = delta >= 0 ? THEME.ok : THEME.danger
+    const improved = config.lowerIsBetter === true ? delta < 0 : delta > 0
+    const deltaColor = config.lowerIsBetter === true && delta === 0 ? THEME.textDim : improved || delta === 0 ? THEME.ok : THEME.danger
     const target = typeof data.target === 'number' && data.target > 0 ? data.target : undefined
     const progress = target === undefined ? undefined : Math.min(1, Math.max(0, data.value / target))
     const trend = data.trend ?? []
@@ -137,7 +143,7 @@ export const metricCard = defineComponent<MetricData>({
           emit('drilldown', { label: data.label, value: data.value })
         }}
       >
-        <span style={{ color: THEME.text, fontSize: 12 }}>{data.label}</span>
+        {data.label && <span style={{ color: THEME.text, fontSize: 12 }}>{data.label}</span>}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
           <b style={{ color: THEME.title, fontSize: valueSize, lineHeight: 1.1, fontFamily: 'inherit' }}>{config.percent ? (data.value * 100).toFixed(2) + '%' : formatNumber(data.value)}</b>
           {!config.percent && data.unit !== '' && <span style={{ color: THEME.textDim, fontSize: 12 }}>{data.unit}</span>}
@@ -145,9 +151,20 @@ export const metricCard = defineComponent<MetricData>({
         {showDelta && (
           <span style={{ color: deltaColor, fontSize: 12 }}>
             {String(config['deltaLabel'] ?? '较上期')} {delta >= 0 ? '▲' : '▼'} {Math.abs(delta * 100).toFixed(1)}%
-            {data.previous === undefined ? '' : `（差额 ${formatNumber(data.value - data.previous)}）`}
+            {data.previous === undefined || comparison.length ? '' : `（差额 ${formatNumber(data.value - data.previous)}）`}
           </span>
         )}
+        {comparison.length > 0 && <div style={{ display: 'grid', width: '100%', gap: 4 }}>
+          {comparison.map(item => <div key={item.label} style={{ display: 'grid', gridTemplateColumns: '2.7em 1fr auto',
+            alignItems: 'center', gap: 8, fontSize: 11, color: THEME.textDim }}>
+            <span>{item.label}</span>
+            <span aria-hidden="true" style={{ display: 'block', height: 4, background: THEME.grid, borderRadius: 2 }}>
+              <span style={{ display: 'block', width: `${100 * item.value / comparisonMax}%`, height: '100%',
+                borderRadius: 2, background: item.color }} />
+            </span>
+            <span>{formatNumber(item.value)}</span>
+          </div>)}
+        </div>}
         {trend.length > 1 && <div role="img" aria-label={`近 ${trend.length} 期：${trend.map(value => formatNumber(value)).join('、')}`}
           style={{ display: 'flex', alignItems: 'end', gap: 3, width: '100%', height: 24, minHeight: 12 }}>
           {trend.map((value, index) => <span key={index} title={formatNumber(value)}

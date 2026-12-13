@@ -117,6 +117,9 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
     onEvent({ type, sourceId: block.id, payload })
   }
   const clearFilter = props.onClearFilter ?? (() => filterStore.clearBlock(block.id))
+  const scope = filterStore.scopeOf(block.id)
+  const visibleFilters = Object.keys(scope).length
+    ? Object.fromEntries(Object.entries(filter).filter(([field]) => !Object.hasOwn(scope, field))) : filter
   return (
     <div
       ref={ref}
@@ -136,7 +139,7 @@ export function BlockFrame(props: BlockFrameProps): ReactElement {
         : <EmptyData clearFilter={filterStore.selectionSources(block.id).length > 0 ? clearFilter : undefined} />
       )}
       {definition !== undefined && data.state === 'ready' && (
-        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={filter} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
+        <Measured definition={definition} data={data.value} config={config} style={style} width={size.width} height={size.height} emit={emit} filter={visibleFilters} activeFilters={activeFilters} selection={selection} clearFilter={clearFilter} />
       )}
       {(data.sample || data.warning) && <div role="status" style={{ position: 'absolute', top: 2, right: 4, pointerEvents: 'none',
         background: THEME.bg, color: data.warning ? THEME.warn : THEME.textDim, fontSize: 11, padding: '2px 4px' }}>

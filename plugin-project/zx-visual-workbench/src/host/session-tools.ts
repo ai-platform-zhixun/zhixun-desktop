@@ -9,11 +9,12 @@ import type { SessionArtifactStore } from './session-artifacts'
 import { DraftTargetChoiceError, editCanvasDocument, executeVisualWorkbench, loadCatalog } from './session-workbench'
 import { BUSINESS_TEMPLATES, employeeLayout } from './templates'
 import type { ProjectConversationStore } from './project-conversations'
-import { CANVAS_EDIT, DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, REVISION } from './workbench-tool-schema'
+import { CANVAS_EDIT, DRAFT_APPEARANCE, DRAFT_CHART, DRAFT_UPDATE, DRAFT_VIEWS, REVISION } from './workbench-tool-schema'
 import { DRAFT_PURPOSES } from '../shared/draftComponentGuidance'
 import { businessCandidates } from '../shared/draftBusinessCandidates'
 import { draftConstraintText, prohibitsDraftEdit } from './gallery-draft-intent'
 import { readCatalogSelection, summarizeCatalogChoice } from './workbench-catalog-views'
+import { registerDraftAdvisor } from './draft-advisor'
 import { allowsWorkbenchComponent, DEVELOPMENT_DIAGRAM_MESSAGE, isDevelopmentDiagramRequest } from '../shared/workbenchScope'
 
 const STRING = { type: 'string' } as const
@@ -38,6 +39,7 @@ const SOURCE = { type: 'object', additionalProperties: false, properties: {
 
 export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifactStore, projectConversations?: ProjectConversationStore,
   gallery?: import('./gallery-workspace').GalleryWorkspaceStore): void {
+  if (gallery) registerDraftAdvisor(ctx, store, gallery)
   ctx.tools.register(defineTool({
     name: 'visual_workbench',
     description: 'Build an editable chart, linked component group, or employee-profile workbench from authorized conversation data. Use visual_workbench_catalog for registered component IDs and roles.',
@@ -49,6 +51,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       title: STRING,
       ...REVISION,
       ...DRAFT_APPEARANCE,
+      views: DRAFT_VIEWS,
       source: { ...SOURCE, description: 'Required except for a data-free draft. Choose one authorized attachment, current-session artifact, saved workbench data source, or actual rows.' },
       ...DRAFT_UPDATE,
       ...CANVAS_EDIT,
@@ -104,6 +107,12 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
             || Object.keys(args).some(key => !['kind', 'artifactId', 'revisionId', 'pageId', 'actions', 'edits'].includes(key))) {
             throw new StoreError('conflict', '请只针对本轮画布页面提交 edit，核对作品、版本和页面。')
           }
+          const trusted = live.takeLocalResult(edit, exec.callId)
+          if (trusted) {
+            exec.signal.throwIfAborted()
+            const canvasMessage = live.deliver(edit, trusted)
+            return { sessionId: session.id, artifactId, revisionId, pageId, title: trusted.doc.name, canvasMessage }
+          }
           if (prohibitsDraftEdit(edit.text) || /先别改|先不要改|只(?:想)?(?:看|问|解释|讨论)|不要(?:修改|操作)|为什么/u.test(edit.text)) {
             throw new StoreError('bad-request', '本轮为只读咨询，请勿修改画布。')
           }
@@ -145,7 +154,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
       const template = !galleryDraft && args.kind === 'employee' ? employeeLayout : undefined
       const draftTurn = galleryDraft ? gallery?.draftTurnFor(session.id) : undefined
       const creationComponents = gallery?.creationFor(session.id)
-      const creationTemplate = gallery?.creationTemplateFor(session.id)
+      const creationTemplate = draftTurn?.namedTemplate ?? gallery?.creationTemplateFor(session.id)
       let pageId = args.pageId
       const execute = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => {
         const intent = draftTurn?.intent
@@ -162,6 +171,7 @@ export function registerVisualWorkbenchTools(ctx: Context, store: SessionArtifac
           sessionId: session.id, attachments: references, signal, ...(historicalDraft ? { historicalDraft: true } : {}),
           creationComponents, creationTemplate, canvas, galleryDraft,
           ...(draftTurn ? { draftRequirements: draftTurn.target ? draftConstraintText(draftTurn.intent.latestRequirement) : draftTurn.intent.constraints } : {}),
+          ...(draftTurn?.intent.quickPlanId ? { draftQuickPlan: draftTurn.intent.quickPlanId } : {}),
           ...(draftTurn?.intent.goal.subject ? { draftSubject: draftTurn.intent.goal.subject } : {}),
           ...(draftTurn?.intent.semantic ? { semanticDraft: true } : {}),
           ...(draftTurn?.choiceAnswered ? { confirmedDraftTarget: true } : {}),

@@ -13,7 +13,7 @@ import { storageRootOf, readJson } from './host/storage'
 import { ProjectStore } from './host/projects'
 import { mountRoutes } from './host/routes'
 import { registerBundledSkills } from './host/skills'
-import { bundledTemplates, loadBundledTemplates } from './host/templates'
+import { bundledTemplates, loadBundledTemplates, templateForDraftRequest } from './host/templates'
 import { SessionArtifactStore } from './host/session-artifacts'
 import { draftTargetChoices, executeVisualWorkbench, loadCatalog, type CatalogComponent } from './host/session-workbench'
 import { registerVisualWorkbenchTools } from './host/session-tools'
@@ -61,6 +61,7 @@ export async function apply(ctx: Context, config: PluginConfig): Promise<void> {
     return new Set(catalog.map(item => item.id))
   })
   registerProjectConversationScope(ctx, projectConversations, galleryWorkspace, componentIds, { artifacts: sessions, catalog: loadCatalog,
+    templateForRequest: templateForDraftRequest,
     choices: (request, page) => draftTargetChoices(request, page, draftCatalog),
     run: (input, owner) => executeVisualWorkbench(sessions, input, owner) })
   const templates = (): WorkbenchDoc[] => bundledTemplates()

@@ -93,7 +93,10 @@ export function insertComponent(
   const sampleId = `sample-${component.id}`
   const binding = { sourceId: sampleId, mapping: sample.mapping, transforms }
   const available = doc.dataSources.filter(source => source.classification !== 'sample' || source.id === sampleId)
-  const matched = matchingSource(available, inputFields(binding), preferredSourceId ?? sampleId)
+  const fields = inputFields(binding)
+  const preferred = doc.dataSources.find(source => source.id === preferredSourceId && source.dataset?.status === 'sample')
+  const matched = (preferred && matchingSource([preferred], fields, preferred.id)) ??
+    matchingSource(available, fields, preferredSourceId ?? sampleId)
   const sourceId = matched?.id ?? (doc.dataSources.some(source => source.id === sampleId) ? allocate('sample') : sampleId)
   const dataSources = matched ? doc.dataSources
     : [...doc.dataSources, { id: sourceId, name: sampleName, kind: 'inline' as const, rows: sample.rows, classification: 'sample' }]
@@ -229,7 +232,9 @@ export function applyTemplate(doc: WorkbenchDoc, template: WorkbenchDoc, scope: 
   }
   const sourceIds = new Map<string, string>()
   for (const source of template.dataSources) {
-    const match = matchingSource(doc.dataSources, bindings.get(source.id) ?? new Set(), source.id)
+    const snapshot = source.dataset
+    const match = snapshot ? dataSources.find(candidate => candidate.dataset?.datasetId === snapshot.datasetId &&
+      candidate.dataset.version === snapshot.version) : matchingSource(doc.dataSources, bindings.get(source.id) ?? new Set(), source.id)
     const id = match?.id ?? allocate('source')
     if (match === undefined) dataSources.push({ ...structuredClone(source), id })
     sourceIds.set(source.id, id)

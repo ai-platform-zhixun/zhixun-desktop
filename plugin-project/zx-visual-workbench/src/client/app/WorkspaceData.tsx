@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import type { Block, WorkbenchDoc } from '../../shared/types'
 import type { FilterStore } from '../runtime/eventBus'
 import { queryBlock } from '../../shared/datasetQuery'
+import { sampleDatasetCatalog } from '../../shared/sampleDatasets'
 import { stringify } from '../../shared/transforms'
 
 export interface EvidenceRequest {
@@ -11,15 +12,17 @@ export interface EvidenceRequest {
   requestId?: string
 }
 
-export function WorkspaceData({ doc, selected, filters, t, onImport, category }: {
+export function WorkspaceData({ doc, selected, filters, t, onImport, category, onAddSampleDataset }: {
   doc: WorkbenchDoc
   selected?: Block
   filters: FilterStore
   t: (key: string) => string
   onImport: (file: File) => Promise<void>
+  onAddSampleDataset?: (id: string) => string
   category?: string
 }): ReactElement {
   const [sourceId, setSourceId] = useState('')
+  const [sampleId, setSampleId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [limit, setLimit] = useState(50)
@@ -82,6 +85,23 @@ export function WorkspaceData({ doc, selected, filters, t, onImport, category }:
           }} />
         </label>
       </div>
+      {onAddSampleDataset && <div className="vw-dataset-tools">
+        <select className="vw-select" aria-label={t('workspace.sampleDatasets')} value={sampleId}
+          onChange={event => setSampleId(event.target.value)}>
+          <option value="">{t('workspace.sampleDatasets')}</option>
+          {sampleDatasetCatalog.map(item => <option key={item.id} value={item.id}>{item.name} · {item.grain}</option>)}
+        </select>
+        <button type="button" className="vw-btn vw-btn-ghost" disabled={!sampleId} onClick={() => {
+          try {
+            setSourceId(onAddSampleDataset(sampleId))
+            setGroup(undefined)
+            setOffset(0)
+            setError(undefined)
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : String(cause))
+          }
+        }}>{t('workspace.addSampleDataset')}</button>
+      </div>}
       {error && <div role="alert" className="vw-alert">{error}</div>}
       {result && snapshot ? <>
         <div className="vw-dataset-count" style={{ overflowWrap: 'anywhere' }}>

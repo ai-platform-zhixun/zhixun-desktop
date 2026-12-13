@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyTransforms, bindRows } from '../src/shared/transforms.ts'
+import { createDatasetTemplates } from '../src/shared/datasetTemplates.ts'
+import { sceneRects } from '../src/shared/canvasGeometry.ts'
+import { PROJECT_DELIVERY_TEMPLATE } from '../src/shared/galleryTemplates.ts'
+
+test('the project report preserves its three authored rows and reconciles filtered budget steps', () => {
+  const doc = createDatasetTemplates().find(template => template.id === PROJECT_DELIVERY_TEMPLATE.id)
+  const page = doc.pages[0]
+  const rects = sceneRects(page)
+  assert.deepEqual([...new Set(rects.map(rect => rect.y))].map(y => rects.filter(rect => rect.y === y).length), [4, 2, 3])
+  for (const [index, a] of rects.entries()) {
+    assert.ok(rects.slice(index + 1).every(b => a.x + a.width <= b.x || b.x + b.width <= a.x ||
+      a.y + a.height <= b.y || b.y + b.height <= a.y))
+  }
+  const kpis = doc.dataSources.find(source => source.id === 'example-project-kpis')
+  assert.deepEqual(['新立项', '延期', '已验收'].map(key => kpis.rows.reduce((sum, row) => sum + row[key], 0)), [22, 6, 17])
+  const budget = page.blocks.find(block => block.id === 'budget')
+  const source = doc.dataSources.find(source => source.id === budget.binding.sourceId)
+  const { rows } = bindRows(source.rows, budget.binding.mapping, budget.binding.transforms, { 项目组合: '平台建设' })
+  assert.deepEqual(rows.map(row => [row.步骤, row.金额]), [['期初', 240], ['追加', 34], ['执行支出', -85], ['预算回收', -28], ['期末', 0]])
+  validateDatasetDocument(doc)
+})
 
 test('person counts deduplicate employee identifiers within each department and omit blank identifiers', () => {
   const rows = [

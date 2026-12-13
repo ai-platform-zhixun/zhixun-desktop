@@ -2,8 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { StoreError } from './projects'
+import { DraftAreaError } from './draft-view'
 import { isRecord } from '../shared/schema'
 import { uniqueGallerySessionTitles } from '../shared/gallerySessionTitles'
+import { hasBusinessData } from '../shared/datasetSnapshot'
 import type { SessionCanvasContext } from '../shared/project-conversation'
 import type { CreationComponent, SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
 import { readJson, writeJson, type StorageRoot } from './storage'
@@ -38,7 +40,7 @@ export interface GalleryTurnScope {
 export function latestGalleryDraft(store: SessionArtifactStore, sessionId: string) {
   for (const receipt of store.list(sessionId)) {
     const { doc } = store.get(sessionId, receipt.artifactId, receipt.revisionId)
-    if (doc.pages[0] && doc.dataSources.every(source => source.rows.length === 0)) {
+    if (doc.pages[0] && !hasBusinessData(doc)) {
       return { receipt, pageId: doc.pages[0].id }
     }
   }
@@ -49,6 +51,7 @@ interface GalleryDraftTurn {
   id: number
   intent: DraftTurnIntent
   target?: GalleryDraftTarget
+  namedTemplate?: WorkbenchDoc
   reviewed: boolean
   fingerprint: string
   abort: AbortController
@@ -59,6 +62,7 @@ interface GalleryDraftTurn {
   state: 'running' | 'failed' | 'cancelled' | 'done'
   fallback?: { input: Record<string, unknown>; operation: DraftOperation }
   attempted?: { input: Record<string, unknown>; operation: DraftOperation }
+  repair?: { input: Record<string, unknown>; areaId: string }
   local?: { signal: AbortSignal; dispatched: boolean }
   choice?: DraftChoice & { callId?: string; accept: (requirement: string) => void }
   choiceAnswered?: true
@@ -69,10 +73,40 @@ interface GalleryDraftTurn {
 
 export interface DraftChoice {
   question: string
-  options: readonly { label: string; requirement: string }[]
+  options: readonly { label: string; description?: string; requirement: string }[]
 }
 
 type DraftOperation = (input: Record<string, unknown>, historicalDraft: boolean, signal: AbortSignal) => Promise<{ receipt: SessionArtifactReceipt; doc: WorkbenchDoc }>
+
+function repairDraftArea(input: Record<string, unknown>, repair: GalleryDraftTurn['repair']) {
+  if (input.repairAreaId === undefined) return input
+  if (!repair || input.repairAreaId !== repair.areaId) throw new StoreError('bad-request', '本轮没有这个可修复的区域。')
+  const { areaId, input: previous } = repair
+  const format = previous.views !== undefined ? 'views' : 'charts'
+  const original = previous[format]
+  const replacement = input[format]
+  const keys = new Set(['kind', 'repairAreaId', format, 'draftExamples'])
+  if (Object.entries(input).some(([key, value]) => value !== undefined && !keys.has(key)) ||
+    !Array.isArray(original) || !Array.isArray(replacement) || !replacement.length ||
+    replacement.some(card => !isRecord(card) || card.areaId !== undefined && card.areaId !== areaId)) {
+    throw new StoreError('bad-request', '局部修复只需同样格式的组件和该区要用的示意记录。')
+  }
+  const keep = original.filter(card => isRecord(card) && card.areaId !== areaId)
+  const samples = Array.isArray(previous.draftExamples) ? previous.draftExamples : []
+  const added = input.draftExamples ?? []
+  if (!Array.isArray(added)) throw new StoreError('bad-request', '请提供有效的示意记录。')
+  const otherSources = new Set(keep.map(card => card.dataset ?? (isRecord(card.example) ? card.example.dataset : undefined)))
+  const data = new Map(samples.filter(isRecord).map(sample => [sample.id, sample]))
+  for (const sample of added) {
+    if (!isRecord(sample) || typeof sample.id !== 'string') throw new StoreError('bad-request', '请提供示意记录 ID。')
+    if (otherSources.has(sample.id) && JSON.stringify(data.get(sample.id)) !== JSON.stringify(sample)) {
+      throw new StoreError('bad-request', '该示意表也被其他区域引用。若此区使用不同口径，请给它新的示意表 ID。')
+    }
+    data.set(sample.id, sample)
+  }
+  return { ...previous, [format]: [...keep, ...replacement.map(card => ({ ...card, areaId }))],
+    ...(data.size && { draftExamples: [...data.values()] }) }
+}
 
 export interface NativeGalleryWorkspace {
   readonly id: string
@@ -255,19 +289,19 @@ export class GalleryWorkspaceStore {
       previous.target?.pageId === current.pageId ? previous.intent.latestRequirement : undefined
   }
 
-  beginDraftTurn(sessionId: string, id: number, intent: DraftTurnIntent, latest?: GalleryDraftTarget): void {
+  beginDraftTurn(sessionId: string, id: number, intent: DraftTurnIntent, latest?: GalleryDraftTarget, namedTemplate?: WorkbenchDoc): void {
     const existing = this.draftTurns.get(sessionId)
     if (existing?.id === id) return
     existing?.abort.abort()
     const scope = this.turnScopes.get(sessionId)
     const reviewed = scope?.id === id ? scope.scope.reviewed : this.draftTargetFor(sessionId)
-    this.draftTurns.set(sessionId, { id, intent, abort: new AbortController(), reviewed: reviewed !== undefined && !intent.newArtifact,
+    this.draftTurns.set(sessionId, { id, intent, namedTemplate, abort: new AbortController(), reviewed: reviewed !== undefined && !intent.newArtifact,
       target: intent.newArtifact ? undefined : reviewed ?? latest, state: 'running',
       fingerprint: JSON.stringify([intent.latestRequirement.normalize('NFKC').replace(/\s+/gu, ' ').trim(),
-        this.creationFor(sessionId), this.creationTemplateFor(sessionId)?.id]) })
+        this.creationFor(sessionId), (namedTemplate ?? this.creationTemplateFor(sessionId))?.id]) })
   }
 
-  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'result' | 'state' | 'choice' | 'choiceAnswered' | 'confirmedFocus' | 'local'> | undefined {
+  draftTurnFor(sessionId: string): Pick<GalleryDraftTurn, 'id' | 'intent' | 'target' | 'namedTemplate' | 'result' | 'state' | 'choice' | 'choiceAnswered' | 'confirmedFocus' | 'local'> | undefined {
     return this.draftTurns.get(sessionId)
   }
 
@@ -323,8 +357,18 @@ export class GalleryWorkspaceStore {
     signal.throwIfAborted()
     const turn = this.draftTurns.get(sessionId)
     if (!turn || !turn.intent.draft && !turn.intent.semantic || this.canvas.has(sessionId)) throw new StoreError('bad-request', '当前请求未要求在主页生成草稿。')
-    if (turn.intent.outlineOnly && (!isRecord(input.design) || !['frame','plan'].includes(String(input.design.action)) || input.charts !== undefined)) {
+    input = repairDraftArea(input, turn.repair)
+    if (turn.intent.outlineOnly && (!isRecord(input.design) || !['frame','plan'].includes(String(input.design.action)) || input.charts !== undefined || input.views !== undefined)) {
       throw new StoreError('draft-choice-required', '用户希望逐步设计，请先保存画幅或大纲，不要生成组件。')
+    }
+    if (turn.intent.fullDraft && !turn.intent.outlineOnly && isRecord(input.design)) {
+      const design = input.design
+      const charts = input.views ?? input.charts
+      if (design.action !== 'plan' || !Array.isArray(design.areas) || !design.areas.length || !Array.isArray(charts) ||
+        !design.areas.every(area => isRecord(area) && typeof area.id === 'string' && !area.question &&
+          charts.some(chart => isRecord(chart) && chart.areaId === area.id))) {
+        throw new StoreError('draft-incomplete', '用户要求直接出稿。本轮提交全部 charts 或 views 和配套示意记录。使用 design 时，请同一次 plan 提交所有区域和各区组件。')
+      }
     }
     if (turn.intent.choiceOnly) throw new StoreError('draft-choice-required', '本轮只讨论选项，不生成或修改草稿。')
     if (turn.choice || turn.intent.question) throw new StoreError('bad-request', turn.choice?.question ?? turn.intent.question!)
@@ -343,7 +387,7 @@ export class GalleryWorkspaceStore {
     }
     const { artifactId: _artifactId, revisionId: _revisionId, pageId: _pageId, ...requested } = input
     const target = turn.target
-    const scopedInput = target ? { ...requested, ...target } : requested
+    const scopedInput: Record<string, unknown> = target ? { ...requested, ...target } : requested
     const operationSignal = AbortSignal.any([signal, turn.abort.signal])
     const pending = Promise.resolve().then(() => {
       operationSignal.throwIfAborted()
@@ -359,9 +403,17 @@ export class GalleryWorkspaceStore {
       turn.state = 'done'
       turn.error = undefined
       turn.exampleValidationFailed = undefined
+      turn.repair = undefined
       this.completedDrafts.set(sessionId, turn)
       return result
     }).catch(error => {
+      const submissions = scopedInput.views ?? scopedInput.charts
+      if (!operationSignal.aborted && error instanceof DraftAreaError && isRecord(scopedInput.design) && scopedInput.design.action === 'plan' &&
+        Array.isArray(submissions) && submissions.some(card => isRecord(card) && card.areaId === error.areaId)) {
+        turn.repair = { input: requested, areaId: error.areaId }
+        const format = scopedInput.views === undefined ? 'charts' : 'views'
+        error = new StoreError(error.code, `${error.message} 已保留其余区域的输入。本轮可用 repairAreaId="${error.areaId}" 和 ${format} 只修这一处。`)
+      } else if (!operationSignal.aborted) turn.repair = undefined
       const invalidExample = error instanceof StoreError && ['invalid-draft-relation', 'invalid-draft-example'].includes(error.code)
       const validation = invalidExample || error instanceof StoreError && ['bad-request', 'invalid-fields', 'unknown-component', 'not-found', 'revision-conflict', 'conflict'].includes(error.code)
       if (invalidExample) turn.exampleValidationFailed = true
@@ -428,8 +480,8 @@ export class GalleryWorkspaceStore {
     if (turn?.id !== id || turn.state !== 'running' || this.turnScopeConflict(sessionId)) return
     const { constraints, goal } = turn.intent
     turn.confirmedFocus = [turn.confirmedFocus, focus.slice(0, 200)].filter(Boolean).join(' · ').slice(-2400)
-    turn.intent = { ...turn.intent, goal: { ...goal, focus }, confirmedFocus: focus,
-      selectionPlan: undefined, constraints: `${constraints}\n重点展示${focus}。` }
+    turn.intent = { ...turn.intent, confirmedFocus: focus, selectionPlan: undefined,
+      ...(!turn.intent.outlineOnly ? { goal: { ...goal, focus }, constraints: `${constraints}\n重点展示${focus}。` } : {}) }
     // A preset prepared before the question cannot represent the confirmed scope.
     turn.fallback = undefined
   }

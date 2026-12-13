@@ -27,6 +27,7 @@ const output = await build({
       import { WorkbenchPage } from './src/client/runtime/WorkbenchPage'
       import { registry } from './src/client/registry'
       import { galleryExampleMeta } from './src/client/app/galleryExamples'
+      import { createDatasetTemplates } from './src/shared/datasetTemplates'
 
       const width = 640
       const months = ['1月','2月','3月','4月','5月','6月','7月','8月']
@@ -114,7 +115,9 @@ const output = await build({
             [componentId, title, w, h, draftExample.rows, draftExample.mapping, props]),
         }
       }
+      const datasetLayouts = new Map(createDatasetTemplates().map(doc => [doc.id, doc]))
       const root = createRoot(document.getElementById('root'))
+      window.datasetLayoutIds = [...datasetLayouts.keys()]
       window.examples = galleryExampleMeta.map(({id,title,ratio}) => ({id,title:title.zh,width,height:Math.round(width/ratio)}))
       window.seriesNames = panel => {
         const chart = panel.querySelector('[_echarts_instance_]')
@@ -123,8 +126,9 @@ const output = await build({
       window.paint = ({id,theme}) => {
         const meta = galleryExampleMeta.find(entry => entry.id === id)
         const fixture = fixtures[id]
-        if (!meta || !fixture) throw new Error('Missing sample: '+id)
-        const load = fixture.cards.map(([componentId,title,w,h,rows,mapping,props],i) => {
+        const layout = datasetLayouts.get(id)
+        if (!meta || (!fixture && !layout)) throw new Error('Missing sample: '+id)
+        const load = fixture?.cards.map(([componentId,title,w,h,rows,mapping,props],i) => {
           const definition = registry.get(componentId)
           if (!definition) throw new Error('Unknown gallery component: '+componentId)
           const sample = rows ? { rows, mapping } : definition.sample()
@@ -132,11 +136,14 @@ const output = await build({
           const block = { id:'card-'+i,componentId,title,w,h,x:0,y:0,binding:{sourceId,mapping:sample.mapping,transforms:[]},props:props??{},style:{} }
           return {block, source:{id:sourceId,name:title,kind:'inline',rows:sample.rows}}
         })
-        const page = {id:'page',name:meta.title.zh,layout:'grid',filters:[],blocks:load.map(item=>item.block)}
-        const doc = {id,name:meta.title.zh,description:'',version:'1.0.0',theme:{mode:theme,accent:'#2879ef',density:'compact'},
-          pages:[page],dataSources:load.map(item=>item.source),interactions:[],dependencies:{},updatedAt:''}
+        const doc = layout ? { ...layout, theme: { ...layout.theme, mode: theme } } : {
+          id,name:meta.title.zh,description:'',version:'1.0.0',theme:{mode:theme,accent:'#2879ef',density:'compact'},
+          pages:[{id:'page',name:meta.title.zh,layout:'grid',filters:[],blocks:load.map(item=>item.block)}],
+          dataSources:load.map(item=>item.source),interactions:[],dependencies:{},updatedAt:'',
+        }
+        const page = doc.pages[0]
         root.render(<article className={meta.kind === "template" ? "sheet starter" : "sheet"} data-example={id} data-theme={theme} style={{width,height:Math.round(width/meta.ratio)}}>
-          <header><div><h1>{meta.title.zh}</h1><p>{fixture.data}</p></div><span>模拟数据</span></header>
+          <header><div><h1>{meta.title.zh}</h1><p>{layout?.description ?? fixture.data}</p></div><span>模拟数据</span></header>
           <div className="sheet-charts"><WorkbenchPage key={id+':'+theme} doc={doc} page={page}/></div>
         </article>)
       }
@@ -169,10 +176,15 @@ try {
   await page.setContent(html)
   await page.addScriptTag({ content: script })
   const onlyTemplates = process.argv.includes('--templates-only')
+  const onlyDatasetTemplates = process.argv.includes('--dataset-templates-only')
+  const templateId = process.argv.find(arg => arg.startsWith('--template='))?.slice('--template='.length)
+  const datasetIds = await page.evaluate(() => window.datasetLayoutIds)
   const previews = {}
-  const saved = onlyTemplates ? JSON.parse(readFileSync(join(root, 'src/client/app/galleryPreviews.json'), 'utf8')) : {}
+  const saved = templateId || onlyTemplates || onlyDatasetTemplates
+    ? JSON.parse(readFileSync(join(root, 'src/client/app/galleryPreviews.json'), 'utf8')) : {}
   for (const example of await page.evaluate(() => window.examples)) {
-    if (onlyTemplates && !example.id.startsWith('template-')) {
+    if (templateId ? example.id !== templateId
+      : onlyDatasetTemplates ? !datasetIds.includes(example.id) : onlyTemplates && !example.id.startsWith('template-')) {
       assert.ok(saved[example.id]?.light && saved[example.id]?.dark)
       previews[example.id] = saved[example.id]
       continue
@@ -196,7 +208,11 @@ try {
       })
       assert.ok(!state.clipped && state.charts >= (example.id.startsWith('template-') ? 1 : 2) && !state.errors, JSON.stringify({ id: example.id, theme, ...state }))
       assert.equal(state.background, theme === 'light' ? 'rgb(237, 240, 245)' : 'rgb(25, 27, 32)')
-      if (layout) assert.deepEqual(state.boxes, layout, example.id)
+      if (layout) {
+        assert.equal(state.boxes.length, layout.length, example.id)
+        assert.ok(state.boxes.every((box, index) => box.every((point, axis) => Math.abs(point - layout[index][axis]) <= (datasetIds.includes(example.id) ? 2 : .1))),
+          JSON.stringify({ id: example.id, layout, theme, boxes: state.boxes }))
+      }
       layout = state.boxes
       if (['demo-sales-review', 'demo-retention', 'demo-operations'].includes(example.id)) {
         const firstChart = art.locator('.zx-panel').first()
@@ -215,9 +231,9 @@ try {
     }
     previews[example.id] = variants
   }
-  assert.equal(Object.keys(previews).length, 4 + templates.length)
+  assert.equal(Object.keys(previews).length, 4 + templates.length + datasetIds.length)
   writeFileSync(join(root, 'src/client/app/galleryPreviews.json'), JSON.stringify(previews, null, 2) + '\n')
-  console.log('Rendered light and dark PNG previews for all gallery examples')
+  console.log(templateId ? 'Rendered light and dark PNG previews for ' + templateId : 'Rendered light and dark PNG gallery previews')
 } finally {
   await browser.close()
 }

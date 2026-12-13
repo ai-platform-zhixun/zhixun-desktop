@@ -1,4 +1,4 @@
-import { starterCategories, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
+import { PROJECT_DELIVERY_TEMPLATE, starterCategories, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
 import previews from './galleryPreviews.json'
 
 type Localized = { zh: string; en: string }
@@ -46,6 +46,11 @@ export const galleryExampleMeta = [
     description: { zh: '逐步查看参与人数和流失，明确转化率的分母。', en: 'Compare participation, losses and conversion between stages.' },
   },
   {
+    id: PROJECT_DELIVERY_TEMPLATE.id, kind: 'template', category: starterCategories[PROJECT_DELIVERY_TEMPLATE.id], ratio: 640 / 416,
+    title: { zh: PROJECT_DELIVERY_TEMPLATE.zh, en: PROJECT_DELIVERY_TEMPLATE.en },
+    description: { zh: '同屏查看立项、延期、验收、里程碑和预算变动。', en: 'Review new, delayed and accepted projects, milestone progress and budget changes on one screen.' },
+  },
+  {
     id: 'template-schedule', kind: 'template', category: starterCategories['template-schedule'], ratio: 640 / 474,
     title: { zh: '项目进度跟踪', en: 'Project tracking' },
     description: { zh: '按时间查看阶段安排，核对任务状态和交付物。', en: 'Review the timeline, status and deliverables.' },
@@ -54,6 +59,26 @@ export const galleryExampleMeta = [
     id: 'template-workflow', kind: 'template', category: starterCategories['template-workflow'], ratio: 640 / 474,
     title: { zh: '审批流程说明', en: 'Approval workflow' },
     description: { zh: '画出办理路径和退回分支，说明各环节责任。', en: 'Map the approval path, exceptions and responsibilities.' },
+  },
+  {
+    id: 'template-employee-portrait', kind: 'template', category: starterCategories['template-employee-portrait'], ratio: 640 / 502,
+    title: { zh: '员工画像', en: 'Employee profile' },
+    description: { zh: '按员工编号浏览资料、季度绩效、任职经历与项目成果。', en: 'Review an employee’s profile, performance, career and work by employee ID.' },
+  },
+  {
+    id: 'template-staffing-overview', kind: 'template', category: starterCategories['template-staffing-overview'], ratio: 640 / 443,
+    title: { zh: '组织人员概览', en: 'Workforce overview' },
+    description: { zh: '核对在职人数、部门分布、任职阶段和员工花名册。', en: 'Explore headcount, departments, tenure stages and the employee roster.' },
+  },
+  {
+    id: 'template-team-hours', kind: 'template', category: starterCategories['template-team-hours'], ratio: 640 / 500,
+    title: { zh: '团队工时周报', en: 'Weekly team hours' },
+    description: { zh: '对账实际工时、常规工时、核定加班与待核实记录。', en: 'Reconcile regular hours, approved overtime and records awaiting review.' },
+  },
+  {
+    id: 'template-region-attainment', kind: 'template', category: starterCategories['template-region-attainment'], ratio: 640 / 416,
+    title: { zh: '区域经营达成', en: 'Regional target attainment' },
+    description: { zh: '对比月度收入目标、实际和区域差额，查看历月趋势。', en: 'Compare monthly targets, actual revenue and regional gaps, then review history.' },
   },
   {
     id: 'demo-sales-review', kind: 'own', category: 'business', sessionId: 'business-session', ratio: 640 / 795,

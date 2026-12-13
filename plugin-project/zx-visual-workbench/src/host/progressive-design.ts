@@ -1,5 +1,5 @@
 import { componentSizeLimits } from '../shared/canvasGeometry'
-import { designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
+import { designGrid, designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
 import { indexDraftExampleRows } from '../shared/draftExamples'
 import { isRecord } from '../shared/schema'
 import type { Block, Page } from '../shared/types'
@@ -20,7 +20,8 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
   const areas = change.areas
   if (change.action === 'plan' && !Array.isArray(areas)) reject('请提交完整的区域清单。')
   if (change.action !== 'render' && change.remaining) reject('只有生成操作可以补齐其余区域。')
-  if (change.action === 'plan' && old && input.charts !== undefined) reject('请先更新布局，再逐区生成。')
+  const charts = input.charts
+  if (change.action === 'plan' && old && charts !== undefined) reject('请先更新布局，再逐区生成。')
   if (areas !== undefined && (!Array.isArray(areas) || !areas.length || areas.length > 24)) reject('页面需要一至二十四个分区。')
   const sections = Array.isArray(areas) ? areas.map((a, i) => {
     if (!isRecord(a)) reject('请提供分区名称和布局。')
@@ -50,7 +51,8 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
     width: change.width ?? old?.width ?? 1920, height: change.height ?? old?.height ?? 1080,
     scroll: change.scroll ?? old?.scroll ?? false, areas: sections, samples,
     layoutConfirmed: change.action === 'plan' ? change.layoutConfirmed === true : change.action === 'render' || old?.layoutConfirmed === true,
-    checked: change.action === 'review', focus: change.areaId ?? (sections.some(a => a.id === draft.focus) ? draft.focus : '') }
+    checked: change.action === 'review', focus: change.areaId ?? (sections.some(a => a.id === draft.focus) ? draft.focus : ''),
+    ...(!layout && old?.rowHeights && { rowHeights: old.rowHeights }) }
   if (!validDesign(design) || indexDraftExampleRows(samples).size !== samples.length) reject('请核对画幅尺寸、示意数据、区域 ID 和待确认选项。')
   const area = design.areas.find(item => item.id === change.areaId)
   if (change.action === 'defer' || change.action === 'resume') {
@@ -60,29 +62,28 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
   if (design.checked && (!design.areas.length || design.areas.some(item => !item.blockIds.length || item.question))) reject('仍有未完成或待确认的区域。')
   if (change.action === 'render' && !area && change.remaining !== true) reject('生成时请指定 areaId 或 remaining。')
   if (change.remaining && area) reject('一次请选择一个区域或补齐其余区域。')
-  if (change.action === 'render' && (!Array.isArray(input.charts) || !input.charts.length)) reject('请为本次区域提供组件。')
-  if (change.action !== 'render' && change.action !== 'plan' && input.charts !== undefined) reject('当前操作不生成图表。')
+  if (change.action === 'render' && (!Array.isArray(charts) || !charts.length)) reject('请为本次区域提供组件。')
+  if (change.action !== 'render' && change.action !== 'plan' && charts !== undefined) reject('当前操作不生成图表。')
   return { design, area, remaining: change.remaining === true }
 }
 
-function place(area: DesignArea, blocks: Block[], box: ReturnType<typeof designRects>['rects'][number]): Block[] {
-  if (box.width < 130 || box.height < 90) reject('分区过密，请减少内容或改为滚动阅读。')
-  if (!blocks.length) return []
+const blockGap = 8
+
+function fitArea(area: DesignArea, blocks: Block[], width: number) {
   const sizes = blocks.map(b => componentSizeLimits(b.componentId, b.props))
-  for (let count = blocks.length; count > 0; count--) {
-    const width = Math.floor((box.width + 8) / count) - 8
-    const height = Math.floor((box.height + 8) / Math.ceil(blocks.length / count)) - 8
-    if (sizes.some(size => width < size.minWidth || height < size.minHeight)) continue
-    return blocks.map((block, i) => ({ ...block, x: box.x + i % count * (width + 8), y: box.y + Math.floor(i / count) * (height + 8),
-      width: Math.min(width, sizes[i]!.maxWidth), height: Math.min(height, sizes[i]!.maxHeight) }))
-  }
-  return reject('「' + area.title + '」放不下这些组件。请扩大区域、调整组合或改为滚动阅读。')
+  const minWidth = Math.max(0, ...sizes.map(size => size.minWidth))
+  const areaWidth = Math.max(130, minWidth)
+  if (width < areaWidth) reject(`「${area.title}」至少需要 ${areaWidth} 像素宽，当前为 ${width}。请调整该区宽度或组件。`)
+  const columns = Math.max(1, Math.min(blocks.length, Math.floor((width + blockGap) / (minWidth + blockGap))))
+  const rows = Math.ceil(blocks.length / columns)
+  const minHeight = Math.max(90, rows * (Math.max(0, ...sizes.map(size => size.minHeight)) + blockGap) - blockGap)
+  return { minHeight, columns, rows, sizes }
 }
 
 export function assembleDesign(design: DesignFlow, previous: readonly Block[], changes: Map<string, Block[]>, remaining: boolean) {
   const existing = new Map(previous.map(block => [block.id, block]))
-  const { rects } = designRects(design)
-  return design.areas.flatMap((area, i) => {
+  const original = designRects(design).rects
+  const areas = design.areas.map((area, i) => {
     const next = changes.get(area.id)
     if (remaining && !area.blockIds.length && !area.question && !area.deferred && !next) reject('请补齐「' + area.title + '」，或单独指定要生成的区域。')
     if (next) {
@@ -90,6 +91,44 @@ export function assembleDesign(design: DesignFlow, previous: readonly Block[], c
       area.blockIds = next.map(b => b.id)
     }
     const blocks = next ?? area.blockIds.map(id => existing.get(id) ?? reject('区域引用的组件已变更，请刷新重试。'))
-    return place(area, blocks, rects[i]!)
+    return { blocks, ...fitArea(area, blocks, original[i]!.width) }
+  })
+  const deficient = design.areas.filter((_, i) => areas[i]!.minHeight > original[i]!.height)
+  if (deficient.length) {
+    const { rows, height, gap } = designGrid(design)
+    let offset = 0
+    const heights = rows.map(row => {
+      const min = Math.max(...areas.slice(offset, offset + row.length).map(area => area.minHeight))
+      const current = original[offset]!.height
+      offset += row.length
+      return { min, slack: Math.max(0, current - min) }
+    })
+    const available = height - gap * (rows.length - 1)
+    const reserve = heights.reduce((sum, row) => sum + row.min, 0)
+    if (reserve > available) {
+      const names = deficient.map(area => `「${area.title}」[${area.id}]`).join('、')
+      reject(`${names}当前组合需要更多空间，整页至少需要 ${reserve + gap * (rows.length - 1)} 像素高。请调整这些区域或明确扩大画幅。`)
+    }
+    const totalSlack = heights.reduce((sum, row) => sum + row.slack, 0)
+    let cumulative = 0
+    let allocated = 0
+    design.rowHeights = heights.map(({ min, slack }, i) => {
+      cumulative += totalSlack ? slack : 1
+      const share = i === heights.length - 1 ? available - reserve
+        : Math.floor((available - reserve) * cumulative / (totalSlack || heights.length))
+      const result = min + share - allocated
+      allocated = share
+      return result
+    })
+  }
+  const rects = deficient.length ? designRects(design).rects : original
+  return areas.flatMap(({ blocks, columns, rows, sizes }, i) => {
+    if (!rows) return []
+    const box = rects[i]!
+    const width = Math.floor((box.width + blockGap) / columns) - blockGap
+    const height = Math.floor((box.height + blockGap) / rows) - blockGap
+    return blocks.map((block, j) => ({ ...block, x: box.x + j % columns * (width + blockGap),
+      y: box.y + Math.floor(j / columns) * (height + blockGap),
+      width: Math.min(width, sizes[j]!.maxWidth), height: Math.min(height, sizes[j]!.maxHeight) }))
   })
 }

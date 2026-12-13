@@ -31,13 +31,15 @@ try {
       export * from './src/host/draft-layout.ts'
       export { evaluateDraftTurn, draftFallbackInput } from './src/host/gallery-draft-intent.ts'
       export { SessionArtifactStore } from './src/host/session-artifacts.ts'
-      export { executeVisualWorkbench } from './src/host/session-workbench.ts'
+      export { executeVisualWorkbench, prepareProgressiveDocument } from './src/host/session-workbench.ts'
       export { storageRootOf } from './src/host/storage.ts'
       export { draftPreviewDocument } from './src/client/app/draftPreview.ts'
       export { positionDraftPreview } from './src/client/app/draftPreviewLayout.ts'
       export { registry } from './src/client/registry/index.ts'
       export { draftComponentVariants, filterGalleryComponents } from './src/client/app/galleryComponentCatalog.ts'
       export { readCatalogSelection } from './src/host/workbench-catalog-views.ts'
+      export { draftAdvisorEvidence } from './src/host/draft-advisor-evidence.ts'
+      export { designRects, validDesign } from './src/shared/designFlow.ts'
     `, resolveDir: root },
     outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
@@ -56,6 +58,109 @@ try {
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
   draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('region advice preflight rejects the invalid summary component and validates a shared-total alternative without a write', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-advisor-preflight-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 8 })
+  const catalog = registry.all()
+  const owner = { sessionId: 'advisor', attachments: [], galleryDraft: true, signal: t.signal }
+  const saved = await executeVisualWorkbench(store, { kind: 'draft', title: '人员规模', design: {
+    action: 'plan', width: 1440, height: 1800, scroll: true, areas: [
+      { id: 'ranking', title: '部门人数', intent: '比较各部门人数并排名', columns: 12 }, { id: 'types', title: '人员构成', columns: 12 },
+    ],
+  } }, owner, undefined, catalog)
+  const input = { kind: 'draft', design: { action: 'render', areaId: 'ranking' },
+    draftExamples: [{ id: 'headcount', rows: [{ 部门: '研发', 人数: 8 }, { 部门: '运营', 人数: 5 }] }] }
+  const summary = { componentId: 'ui.summary-card', title: '当前员工总数（人）', props: { label: '当前员工总数', unit: '人' },
+    example: { dataset: 'headcount', aggregate: { method: 'total', value: '人数', output: '总人数' }, mapping: { value: '总人数' } } }
+  const ranking = { componentId: 'chart.bar', props: { orientation: 'horizontal' }, title: '各部门人数（人）',
+    example: { dataset: 'headcount', mapping: { category: '部门', value: '人数' } } }
+  const check = charts => source.prepareProgressiveDocument({ ...input, charts }, owner, catalog, saved.doc, saved.doc.pages[0])
+  assert.throws(() => check([summary, ranking]), /组件属性.*label/u)
+  assert.throws(() => check([{ ...summary, props: undefined }, ranking]), /total.*ui\.metric-card/u)
+  const before = store.list(owner.sessionId)
+  assert.deepEqual(check([ranking]).pages[0].blocks.map(block => block.componentId), ['chart.bar'])
+  const result = check([{ ...summary, componentId: 'ui.metric-card' }, ranking])
+  assert.deepEqual(result.pages[0].draftContext.design.areas.map(area => area.blockIds.length), [2, 0])
+  assert.equal(result.pages[0].blocks[0].draftExample.rows[0].总人数, 13)
+  const evidence = source.draftAdvisorEvidence(result.pages[0], '部门人数用什么图', catalog)
+  assert.equal(evidence.area.id, 'ranking')
+  assert.deepEqual(evidence.samples[0].fields.find(field => field.name === '人数'),
+    { name: '人数', types: ['number'], distinct: 2, missing: 0, min: 5, max: 8 })
+  assert.ok(evidence.candidates.length > 0 && evidence.candidates.length <= 6)
+  assert.equal(JSON.stringify(evidence.samples).includes('研发'), false)
+  assert.deepEqual(store.list(owner.sessionId), before)
+})
+
+test('semantic views compile metric bindings, preserve shared data and fit a short table row before saving', () => {
+  const areas = ['overview', 'departments', 'changes', 'performance', 'hours', 'achievements', 'experience', 'additional']
+    .map((id, index) => ({ id, title: id === 'additional' ? '其他' : id, columns: 12, weight: index === 7 ? 2 : index === 0 ? 4 : 3 }))
+  const tableView = { componentId: 'ui.table', dataset: 'counts' }
+  const input = { kind: 'draft', title: '组织与人员画像', design: {
+    action: 'plan', width: 1080, height: 3200, scroll: true, layoutConfirmed: true, areas,
+  }, draftExamples: [{ id: 'counts', rows: [{ 部门: '研发', 人数: 8 }, { 部门: '运营', 人数: 5 }] }],
+  views: [
+    { areaId: 'overview', componentId: 'ui.metric-card', title: '总人数', dataset: 'counts', measure: '人数',
+      unit: '人', calculation: { method: 'total' } },
+    { areaId: 'overview', componentId: 'chart.pie', title: '人员构成', dataset: 'counts', dimension: '部门', measure: '人数' },
+    ...areas.slice(1).map(area => ({ ...tableView, areaId: area.id })),
+  ] }
+  const catalog = registry.all()
+  const owner = { sessionId: 'fit', attachments: [], galleryDraft: true, signal: new AbortController().signal }
+  const page = source.prepareProgressiveDocument(input, owner, catalog).pages[0]
+  const design = page.draftContext.design
+  const before = source.designRects({ ...design, rowHeights: undefined })
+  const after = source.designRects(design)
+  assert.equal(before.rects.at(-1).height, 259)
+  assert.equal(after.height, 3200)
+  assert.ok(after.rects.at(-1).height >= 272)
+  assert.ok(source.validDesign(design))
+  assert.deepEqual(source.designRects(JSON.parse(JSON.stringify(design))), after)
+  assert.deepEqual(page.blocks[0].draftExample.mapping, { value: '总人数' })
+  assert.equal(page.blocks[0].draftExample.rows[0].总人数, 13)
+  assert.equal(page.blocks[0].props.value, undefined)
+  assert.equal(page.blocks[0].props.unit, '人')
+  assert.deepEqual(page.blocks[1].draftExample.mapping, { category: '部门', value: '人数' })
+  assert.deepEqual(page.blocks.at(-1).draftExample.mapping, {})
+  assert.equal(page.blocks.at(-1).height, after.rects.at(-1).height)
+  const invalid = { ...input, views: [{ ...input.views[1], areaId: 'additional', calculation: { method: 'ratio' } }] }
+  assert.throws(() => source.prepareProgressiveDocument(invalid, owner, catalog), /\[additional\].*分母/u)
+  const tiny = { ...input, design: { ...input.design, height: 320, scroll: false, areas: areas.slice(-2) },
+    views: areas.slice(-2).map(area => ({ ...tableView, areaId: area.id })) }
+  assert.throws(() => source.prepareProgressiveDocument(tiny, owner, catalog), /\[additional\].*至少需要 556 像素/u)
+})
+
+test('each built-in quick draft creates its registered layout and illustrative data locally', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-quick-plans-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  for (const plan of source.QUICK_DRAFT_PLANS) {
+    for (const lang of ['zh', 'en']) {
+      const prompt = source.quickDraftPrompt(plan, lang)
+      const intent = evaluateDraftTurn([], prompt, false)
+      assert.equal(intent.local, true, prompt)
+      assert.equal(intent.allowQuestion, false, prompt)
+      assert.equal(intent.semantic, undefined, prompt)
+      const input = draftFallbackInput(intent, false)
+      assert.deepEqual(input, { kind: 'draft', planId: plan.id })
+      const saved = await executeVisualWorkbench(store, input, { sessionId: 'quick-' + plan.id + '-' + lang,
+        attachments: [], galleryDraft: true, draftQuickPlan: intent.quickPlanId, draftRequirements: prompt, signal: t.signal,
+      }, undefined, registry.all())
+      assert.deepEqual(saved.doc.pages[0].blocks.map(block => block.componentId), plan.slots.map(slot => slot.componentId), prompt)
+      assert.ok(saved.doc.pages[0].blocks.every(block => block.draftExample?.rows.length || block.previewSample === 'component'), prompt)
+      assert.ok(saved.doc.dataSources.every(source => source.rows.length === 0), prompt)
+      assert.equal(draftPreviewDocument(saved.doc, 0, lang).illustrative, true, prompt)
+      const retry = evaluateDraftTurn([{ role: 'user', text: prompt }], '重试', false)
+      assert.deepEqual(draftFallbackInput(retry, false), input, prompt)
+      assert.equal(retry.local, true)
+      assert.equal(evaluateDraftTurn([], prompt, false, true).quickPlanId, undefined, prompt)
+      assert.equal(evaluateDraftTurn([], prompt, true).quickPlanId, undefined, prompt)
+    }
+  }
+  const prompt = source.quickDraftPrompt(source.QUICK_DRAFT_PLANS[0], 'zh') + '重点比较各港口集装箱的周转时长。'
+  assert.equal(evaluateDraftTurn([], prompt, false).quickPlanId, undefined)
+})
 
 test('business terms return usable variants and relationship components within the default menu', () => {
   const catalog = registry.all().filter(c => allowsWorkbenchComponent(c.id)).map(c => ({
@@ -414,7 +519,9 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
   const input = { kind: 'draft', title: '窑炉燃料消耗', purpose: '比较各炉单位耗油',
     assumptions: ['按单位耗油降序'], draftExamples: [{ id: 'kilns', rows }],
     charts: [{ componentId: 'chart.bar', role: 'main', title: '各炉单位耗油', example },
-      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } }] }
+      { componentId: 'ui.table', role: 'detail', title: '窑炉工单记录', example: { dataset: 'kilns', mapping: {} } },
+      { componentId: 'chart.scatter', title: '各工单重量与单位耗油',
+        example: { dataset: 'kilns', mapping: { x: '产品公斤', y: '单位耗油（升/公斤）' } } }] }
   await assert.rejects(executeVisualWorkbench(artifacts, { ...input,
     draftExamples: [{ id: 'kilns', rows: rows.map(row => ({ ...row, 产品公斤: 0 })) }] }, owner, undefined, registry.all()), /无法从示意明细计算/u)
   const { receipt, doc } = await executeVisualWorkbench(artifacts, input, owner, undefined, registry.all())
@@ -426,6 +533,9 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
     { 炉号: '乙炉', '单位耗油（升/公斤）': 3 }, { 炉号: '甲炉', '单位耗油（升/公斤）': 2 },
   ])
   assert.deepEqual(page.blocks[1].draftExample.rows, rows)
+  assert.deepEqual(page.blocks[2].draftExample.rows, rows.map(row => ({
+    ...row, '单位耗油（升/公斤）': row.燃料升数 / row.产品公斤,
+  })))
   assert.ok(doc.dataSources.every(source => source.rows.length === 0))
   const revised = await executeVisualWorkbench(artifacts, {
     kind: 'draft', artifactId: receipt.artifactId, revisionId: receipt.revisionId, themeMode: 'light',
@@ -433,6 +543,54 @@ test('drafts compute a grouped ratio from the same illustrative rows as the deta
   assert.equal(revised.receipt.artifactId, receipt.artifactId)
   assert.deepEqual(revised.doc.pages[0].draftContext, page.draftContext)
   assert.deepEqual(revised.doc.pages[0].blocks[0].draftExample, page.blocks[0].draftExample)
+})
+
+test('schedule examples require dates for every task and keep dependency rows', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-schedule-dates-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'schedule', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '用甘特图展示设备验收排期', signal: t.signal }
+  const rows = [
+    { type: 'node', 编号: 'a', 任务: '备料', 开始: '2026-12-13', 结束: '2026-12-14', 团队: '采购' },
+    { type: 'node', 编号: 'b', 任务: '验收', 开始: '2026-12-15', 结束: '2026-12-16', 团队: '设备' },
+    { type: 'link', 编号: 'a', 前置到: 'b' },
+  ]
+  const save = detail => executeVisualWorkbench(artifacts, { kind: 'draft', title: '设备验收排期', draftExamples: [{ id: 'schedule', rows }],
+    charts: [{ componentId: 'process.gantt', title: '设备任务排期', example: {
+      dataset: 'schedule', mapping: { label: '任务', time: '开始', detail, node: '编号', relation: '前置到' },
+    } }] }, owner, undefined, registry.all())
+  await assert.rejects(save('团队'), /需要任务名、开始日期和结束日期/u)
+  const { doc } = await save('结束')
+  assert.deepEqual(doc.pages[0].blocks[0].draftExample.rows, rows)
+})
+
+test('additive metrics keep their named output and reconcile with detail rows', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zx-draft-total-output-'))
+  const artifacts = new SessionArtifactStore(storageRootOf(directory), { maxDocumentBytes: 1024 ** 2, maxRevisions: 4 })
+  t.after(async () => { await rm(directory, { recursive: true, force: true }) })
+  const owner = { sessionId: 'warehouse', attachments: [], galleryDraft: true, semanticDraft: true,
+    draftRequirements: '展示订单总量和待处理总量的指标卡，以及各仓订单明细', draftSubject: '仓库订单', signal: t.signal }
+  const rows = [{ 仓库: '甲仓', 单量: 8, 待处理: 4 }, { 仓库: '乙仓', 单量: 15, 待处理: 3 }]
+  for (const aggregation of [{ method: 'total' }, { method: 'sum', groupBy: '仓库' }]) {
+    const { doc } = await executeVisualWorkbench(artifacts, { kind: 'draft', title: '仓库订单',
+      draftExamples: [{ id: 'orders', rows }],
+      charts: [
+        { componentId: 'ui.metric-card', title: '订单总量', example: {
+          dataset: 'orders', mapping: { value: '总订单' },
+          aggregate: { ...aggregation, value: '单量', output: '总订单' },
+        } },
+        { componentId: 'ui.metric-card', title: '待处理总量', example: {
+          dataset: 'orders', mapping: { value: '总待处理' },
+          aggregate: { method: 'total', value: '待处理', output: '总待处理' },
+        } },
+        { componentId: 'ui.table', title: '各仓订单明细', example: { dataset: 'orders', mapping: {} } },
+      ] }, owner, undefined, registry.all())
+    const [metric, backlogged, detail] = doc.pages[0].blocks
+    assert.deepEqual(metric.draftExample.rows, [{ 总订单: 23 }])
+    assert.deepEqual(backlogged.draftExample.rows, [{ 总待处理: 7 }])
+    assert.deepEqual(detail.draftExample.rows, rows)
+  }
 })
 
 test('choice before generation keeps ordinary alternatives and blocks the first write', () => {

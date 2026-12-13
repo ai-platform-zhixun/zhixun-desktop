@@ -6,6 +6,7 @@ import type { Page, WorkbenchDoc } from '../../shared/types'
 import { api } from '../api'
 import { makeT, type Lang } from '../i18n'
 import { registry } from '../registry'
+import { DraftZoom } from './DraftControls'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
 import { loadSessionWorkbench, type WorkbenchReceipt } from '../sessionNavigation'
 import { draftPreviewDocument, type DraftPresentation } from './draftPreview'
@@ -186,7 +187,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   const viewportHeader = useRef<HTMLDivElement>(null)
   const [available, setAvailable] = useState(0)
   const [availableHeight, setAvailableHeight] = useState(0)
-  const [view, setView] = useState<'width' | 'page' | number>('width')
+  const [view, setView] = useState<'auto' | 'width' | 'page' | number>('auto')
   const [stageHeight, setStageHeight] = useState(0)
   const [repair, setRepair] = useState<0 | 1 | 2>(0)
   const [paneWidth, setPaneWidth] = useState(0)
@@ -208,7 +209,11 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
       setAvailableHeight(Math.max(1, pane.clientHeight - start - padding - (viewportHeader.current?.offsetHeight ?? 0)))
     })
     resize.observe(element)
-    if (pane) resize.observe(pane)
+    if (pane) {
+      resize.observe(pane)
+      // Outline and brief expansion move the preview without resizing the pane.
+      for (const child of pane.children) if (child !== element) resize.observe(child)
+    }
     if (viewportHeader.current) resize.observe(viewportHeader.current)
     return () => resize.disconnect()
   }, [])
@@ -222,14 +227,16 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
   }, [paneWidth, page])
 
   const originWidth = useMemo(() => canvasBounds(sceneRects(page)).width + 16, [page])
-  const narrow = available / originWidth < 0.67
-  const columns = repair === 2 ? 1 : narrow || repair === 1 ? available < 410 ? 1 : 2 : 0
+  const fixedTemplate = Boolean(doc.templateId && page.positioning === 'freeform')
+  const narrow = !doc.templateId && available / originWidth < 0.67
+  const columns = fixedTemplate ? 0 : repair === 2 ? 1 : narrow || repair === 1 ? available < 410 ? 1 : 2 : 0
   const width = columns === 0 ? Math.max(340, originWidth) : Math.max(340, available, minTableWidth)
   const pageForPreview = useMemo(() => positionDraftPreview(page, width, columns, requiredHeights), [columns, page, requiredHeights, width])
   const height = useMemo(() => canvasBounds(sceneRects(pageForPreview)).height + 16, [pageForPreview])
   const contentHeight = Math.max(height, stageHeight)
   const widthScale = Math.min(1, available / width)
-  const scale = typeof view === 'number' ? view : view === 'page' && available && availableHeight
+  const activeView = view === 'auto' ? height > width * 1.25 ? 'width' : 'page' : view
+  const scale = typeof activeView === 'number' ? activeView : activeView === 'page' && available && availableHeight
     ? fitCanvas([{ x: 0, y: 0, width, height: contentHeight }], { width: available, height: availableHeight }, 0).scale : widthScale
   const setFit = (next: 'width' | 'page' | 1) => {
     setView(next)
@@ -247,7 +254,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
       pending = requestAnimationFrame(() => {
         pending = requestAnimationFrame(() => {
           const audit = inspectDraftRender(root, pageForPreview.blocks.length)
-          if (audit.defect && repair < 2) {
+          if (audit.defect && !fixedTemplate && repair < 2) {
             if (audit.minTableWidth && audit.minTableWidth <= originWidth) {
               setMinTableWidth(previous => Math.max(previous, audit.minTableWidth))
             }
@@ -256,7 +263,7 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
             setChecked(false)
           } else {
             setChecked(true)
-            setLimitedWidth(audit.defect || substituted ? paneWidth : 0)
+            setLimitedWidth(substituted || audit.defect && !fixedTemplate ? paneWidth : 0)
           }
         })
       })
@@ -274,27 +281,18 @@ function DraftRender({ presentation, pageIndex, lang }: { presentation: DraftPre
       resize.disconnect()
       mutation.disconnect()
     }
-  }, [available, limited, originWidth, pageForPreview, paneWidth, repair, substituted])
+  }, [available, fixedTemplate, limited, originWidth, pageForPreview, paneWidth, repair, substituted])
   const status = limited ? 'outline' : !checked ? 'checking' : repair === 2 ? 'fallback' : columns ? 'reflowed' : 'checked'
   const label = [page.name, ...page.blocks.map(block => block.title || registry.get(block.componentId)?.name[lang] || block.componentId)].join(' · ')
   return <div ref={frame} className="vw-gallery-live-preview" data-expanded="true" data-draft="true"
+    data-preview-layout={fixedTemplate ? 'fixed' : undefined}
     data-preview-state={available > 0 ? 'ready' : 'loading'} data-preview-review={status} data-preview-repair={repair}>
     <div ref={viewportHeader} className="vw-gallery-draft-viewport-header">
       <div className="vw-gallery-draft-toolbar" role="toolbar" aria-label={t('draft.viewTools')}>
-        <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale <= .16}
-          aria-label={t('draft.zoomOut')} title={t('draft.zoomOut')} onClick={() => zoom(0.8)}>−</button>
-        <output aria-label={t('draft.zoomLevel')}>{scale > 0 ? `${Math.round(scale * 100)}%` : '—'}</output>
-        <button className="vw-gallery-button" type="button" disabled={limited || !scale || scale >= 3}
-          aria-label={t('draft.zoomIn')} title={t('draft.zoomIn')} onClick={() => zoom(1.25)}>+</button>
-        <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'width'}
-          onClick={() => setFit('width')}>{t('draft.fitWidth')}</button>
-        <button className="vw-gallery-button" type="button" disabled={limited} aria-pressed={view === 'page'}
-          onClick={() => setFit('page')}>{t('draft.fitPage')}</button>
-        <button className="vw-gallery-button" type="button" disabled={limited} aria-label={t('draft.resetZoom')}
-          title={t('draft.resetZoom')} onClick={() => setFit(1)}>100%</button>
+        <DraftZoom lang={lang} scale={scale} view={activeView} disabled={limited} onFit={setFit} onZoom={zoom} />
       </div>
-      {checked && status !== 'checked' && <p className="vw-gallery-draft-review-status" role="status">
-        {t(limited ? 'draft.reviewFailed' : repair === 2 ? 'draft.compactLayout' : 'draft.readableLayout')}
+      {checked && (limited || repair === 2) && <p className="vw-gallery-draft-review-status" role="status">
+        {t(limited ? 'draft.reviewFailed' : 'draft.compactLayout')}
       </p>}
     </div>
     {limited ? <DraftOutline page={presentation.sourcePage ?? page} lang={lang} /> : available > 0 && <div className="vw-gallery-preview-viewport" style={{ width: width * scale, height: contentHeight * scale }}

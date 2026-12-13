@@ -1,5 +1,6 @@
 import { areaPrompt } from '../shared/designFlow'
 import { assembleDesign, prepareDesign } from './progressive-design'
+import { normalizeDraftViews, DraftAreaError } from './draft-view'
 import { readStoryboard } from '../shared/draftStoryboard'
 import { guidedTravel } from '../shared/draftRegions'
 import { summarizeTravel, travelFacts, populationChoice } from './draft-facts'
@@ -11,6 +12,7 @@ import { componentSizeLimits, constrainComponentSize, sceneRects } from '../shar
 import { DRAFT_PLANS, focusTravelDraftSlots, inferDraftPlanId, type DraftPlanId } from '../shared/draftPlans'
 import { draftCardTitles, draftWorkTitle } from '../shared/draftTitles'
 import { indexDraftExampleRows, validateDraftExample } from '../shared/draftExamples'
+import { hasBusinessData } from '../shared/datasetSnapshot'
 import { isDraftRelation } from '../shared/draftRelations'
 import { distinctValues } from '../shared/transforms'
 import type { Block, DataSource, Page, TransformOp, WorkbenchDoc } from '../shared/types'
@@ -155,7 +157,7 @@ function draftProps(component: CatalogComponent, props: unknown): Record<string,
 }
 
 const EXACT_CHARTS = /(?:只(?:做|要|用|需|放|放入|包含|保留)|仅(?:做|用|放|需|保留|包含)|单(?:图|张)|(?:一|1)张[^。\n]{0,16}(?:图|图表)数图|\b(?:only|single)\b|\b(?:one|two|three)\b[^.!?]{0,24}\b(?:chart|plot)\b)/iu
-const SINGLE_DRAFT_VIEW = /(?:^|[，,。；;！？?!\n])\s*(?:我)?(?:只|仅|就)(?:看|要|放|留|画|做|展示)?(?:这|那)?(?:一|1)张\s*(?=$|[，,。；;！？?!\n])/u
+const SINGLE_DRAFT_VIEW = /(?:^|[，,。；;！？?!\n])\s*(?:我)?(?:只|仅|就)(?:看|要|放|留|画|做|展示)?(?:这|那)?(?:一|1)张\s*(?:图表|图|表格|表)?\s*(?=$|[，,。；;！？?!\n])/u
 const OPTIONAL_CHART = /(?:不要|先别|无需|不需|不(?:用|放|选|加|包含|保留)|排除|可选|可考虑|\b(?:not|without|avoid|exclude|optional|maybe)\b)/iu
 const draftText = (value: string) => value.normalize('NFKC').toLowerCase().trim()
 
@@ -208,17 +210,32 @@ function completeDraftCharts(charts: readonly unknown[], required: ReturnType<ty
       ...(!pick.variant && isRecord(existing) && existing.variant ? { variant: existing.variant } : {}) }
   })
   if (exact) return locked
+  const bindingKey = (example: unknown): string | undefined => {
+    if (!isRecord(example) || typeof example.dataset !== 'string' || !isRecord(example.mapping)) return
+    const { aggregate, mapping } = example
+    const fieldRoles = Object.entries(mapping).sort(([left], [right]) => left.localeCompare(right))
+    const measure = isRecord(aggregate)
+      ? [aggregate.groupBy, aggregate.value, aggregate.denominator, aggregate.method, aggregate.percentage]
+      : fieldRoles
+    return JSON.stringify([example.dataset, measure])
+  }
+  const used = new Map<string, Set<string>>()
+  for (const layer of locked) {
+    if (!('example' in layer)) continue
+    const key = bindingKey(layer.example)
+    if (key === undefined) continue
+    const keys = used.get(layer.componentId) ?? new Set()
+    keys.add(key)
+    used.set(layer.componentId, keys)
+  }
   const extra = available.filter(layer => {
-    if (!isRecord(layer) || !required.some(pick => pick.componentId === layer.componentId)) return true
-    if (!isRecord(layer.example)) return false
-    const example = layer.example
-    const dimension = isRecord(example.aggregate) ? example.aggregate.groupBy : isRecord(example.mapping) ? example.mapping.category : undefined
-    return typeof dimension === 'string' && locked.some(other => {
-      if (other.componentId !== layer.componentId || !('example' in other) || !isRecord(other.example)) return false
-      const original = other.example
-      const key = isRecord(original.aggregate) ? original.aggregate.groupBy : isRecord(original.mapping) ? original.mapping.category : undefined
-      return typeof key === 'string' && key !== dimension
-    })
+    if (!isRecord(layer) || typeof layer.componentId !== 'string' ||
+        !required.some(pick => pick.componentId === layer.componentId)) return true
+    const key = bindingKey(layer.example)
+    const keys = used.get(layer.componentId)
+    if (!keys || key === undefined || keys.has(key)) return false
+    keys.add(key)
+    return true
   })
   return [...locked, ...extra].slice(0, 12)
 }
@@ -308,16 +325,22 @@ function makeBlock(value: unknown, index: number, count: number, table: SourceTa
       rows: aggregateDraftRows(examples?.get(value.example.dataset), value.example.aggregate, title),
       mapping: value.example.mapping,
     }, component.fields, componentId) : undefined
+  if (pending && componentId === 'process.gantt' && value.example !== undefined && !example) {
+    throw new StoreError('invalid-draft-example', `「${title}」甘特图需要任务名、开始日期和结束日期三列。请将日期拆为两列，使用 YYYY-MM-DD，分别映射到 time 和 detail，并确保结束日期不早于开始日期。`)
+  }
   if (pending && isRecord(value.example) && isRecord(value.example.aggregate)) {
     const { method } = value.example.aggregate
     if ((componentId === 'chart.pie' || componentId === 'dsh-context.donut') && (method === 'ratio' || method === 'average')) {
       throw new StoreError('invalid-draft-example', `「${title}」各组分别计算的比率或均值不能直接相加。请保留原指标，改用比较图或表格。`)
     }
     if (componentId === 'chart.scatter' && !example) {
-      throw new StoreError('invalid-draft-example', `「${title}」散点图需同一条记录的 x 和 y。若每行已是一次观察，请去掉 aggregate，直接映射两个数值列。`)
+      throw new StoreError('invalid-draft-example', `「${title}」散点图需同一条记录的 x 和 y。已有数值列时直接映射。要用同一行计算比值时使用 row-ratio，并把 y 映射到 output。`)
     }
   }
   if (pending && isRecord(value.example) && value.example.aggregate !== undefined && !example) {
+    if (isRecord(value.example.aggregate) && value.example.aggregate.method === 'total') {
+      throw new StoreError('invalid-draft-example', `「${title}」的 total 只返回一个数值字段。请选择只要求 value 的单指标组件（如 ui.metric-card），并将 value 映射到 aggregate.output。`)
+    }
     throw new StoreError('invalid-draft-example', `「${title}」请把组件字段映射到 aggregate.groupBy 和 aggregate.output，并选择合适的组件角色。`)
   }
   return { component, block: {
@@ -931,9 +954,71 @@ function applyScopedDraftEdit(base: WorkbenchDoc, page: WorkbenchDoc['pages'][nu
   }
 }
 
+/** Build and validate a progressive draft without creating or writing an artifact. */
+export function prepareProgressiveDocument(input: Record<string, unknown>, owner: SessionInput, registry: CatalogComponent[],
+  base?: WorkbenchDoc, activePage?: Page, themeMode?: 'light' | 'dark'): WorkbenchDoc {
+  input = normalizeDraftViews(input, registry)
+  const { design, area, remaining } = prepareDesign(input, activePage)
+  const command = isRecord(input.design) ? input.design : {}
+  const scoped = activePage?.draftContext?.design?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
+  if (scoped && (area?.id !== scoped.id || remaining || command.action === 'plan' || command.action === 'frame')) {
+    throw new StoreError('conflict', '请只更新选中的区域。')
+  }
+  if (owner.draftRequirements === '按推荐补齐其余区域' && !remaining) throw new StoreError('conflict', '请保留已生成的区域。')
+  if (area && command.action === 'render' && area.question) {
+    const answer = owner.confirmedDraftFocus ?? ''
+    if (!answer || !area.options.some(option => answer.split(' · ').includes(option))) throw new StoreError('bad-request', '请先用原生选项确认「' + area.title + '」的口径。')
+    area.answer = answer
+    area.question = ''
+    area.options = []
+  }
+  const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
+  const charts = input.charts ?? []
+  if (!Array.isArray(charts) || charts.length > 24) throw new StoreError('bad-request', '请核对区域组件数量。')
+  const changes = new Map<string, Block[]>()
+  const examples = indexDraftExampleRows(design.samples)
+  const proposals = resolveDraftAggregations(charts, examples, owner.draftRequirements)
+  const references = { ...activePage?.draftContext?.design?.examples }
+  proposals.forEach((chart, i) => {
+    const target = isRecord(chart) && typeof chart.areaId === 'string' ? chart.areaId : area?.id
+    if (!target || area && target !== area.id || !design.areas.some(a => a.id === target)) throw new StoreError('bad-request', '每个组件必须指向本次设计的区域 ID。')
+    let result: ReturnType<typeof makeBlock>
+    try { result = makeBlock(chart, i, charts.length, table, registry, true, examples) }
+    catch (error) {
+      if (!(error instanceof StoreError)) throw error
+      throw new DraftAreaError(error.code, target, error.message)
+    }
+    const { component, block } = result
+    if (!block.draftExample && (component.fields.some(f => f.required) || component.kind === 'chart' || component.kind === 'process' || component.id === 'ui.table')) {
+      throw new DraftAreaError('invalid-draft-example', target, '「' + block.title + '」需要匹配业务的示意记录与映射。')
+    }
+    const list = changes.get(target) ?? []
+    const id = design.areas.find(a => a.id === target)?.blockIds[list.length] ?? 'design-' + target + '-' + (list.length + 1)
+    list.push({ ...block, id })
+    changes.set(target, list)
+    delete references[id]
+    if (isRecord(chart) && isRecord(chart.example) && typeof chart.example.dataset === 'string') {
+      references[id] = { dataset: chart.example.dataset, ...(chart.example.aggregate ? { aggregate: chart.example.aggregate } : {}) }
+    }
+  })
+  const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining)
+  design.examples = Object.fromEntries(Object.entries(references).filter(([id]) => blocks.some(b => b.id === id)))
+  checkDraftConsistency(design.samples, examples, blocks.map(block => ({ block, chart: { example: references[block.id] } })), owner.draftRequirements)
+  const title = input.title === undefined ? base?.name ?? design.goal : requiredText(input.title, '草稿标题')
+  if (!title || blocks.length > 48) throw new StoreError('bad-request', '请核对标题和组件数量。')
+  const page: Page = { id: activePage?.id ?? 'page-1', name: activePage?.name ?? '总览', filters: [], layout: 'grid',
+    positioning: 'freeform', blocks, draftContext: { ...activePage?.draftContext, design, goal: design.goal } }
+  const doc: WorkbenchDoc = { id: base?.id ?? 'session-artifact', name: title, description: '', version: '1.0.0', updatedAt: '',
+    pages: [page], theme: { accent: '#3478eb', density: 'compact', ...base?.theme, mode: themeMode ?? base?.theme.mode ?? 'light' },
+    dataSources: [{ ...tableSource('session-source', '待绑定数据', table), classification: 'pending' }], interactions: [],
+    dependencies: Object.fromEntries(blocks.map(b => [b.componentId, registry.find(c => c.id === b.componentId)!.version])) }
+  return doc
+}
+
 export async function executeVisualWorkbench(store: SessionArtifactStore, input: Record<string, unknown>, owner: SessionInput, employeeTemplate?: WorkbenchDoc, definitions?: CatalogComponent[]) {
   if (owner.sessionId.trim() === '') throw new StoreError('session-required', '请在智询会话中运行此工具。')
-  const requested = [input.charts, input.addBlocks, input.replaceBlocks, input.edits, owner.creationComponents]
+  if (input.repairAreaId !== undefined) throw new StoreError('bad-request', '请在提交该分区设计的会话轮次内修复。')
+  const requested = [input.views, input.charts, input.addBlocks, input.replaceBlocks, input.edits, owner.creationComponents]
     .flatMap(items => Array.isArray(items) ? items : [])
   if ([owner.draftRequirements, input.title, input.purpose].some(text => typeof text === 'string' && isDevelopmentDiagramRequest(text))
     || requested.some(item => isRecord(item) && typeof (item.componentId ?? item.id) === 'string'
@@ -970,63 +1055,22 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const pageId = kind === 'draft' && input.pageId !== undefined ? requiredText(input.pageId, '页面 ID') : undefined
   const activePage = base?.pages.find(page => page.id === (pageId ?? base.pages[0]?.id))
   if (pageId && !activePage) throw new StoreError('bad-request', '该版本中没有指定的草稿页面。')
-  if (owner.galleryDraft && base?.dataSources.some(source => source.rows.length > 0)) {
+  if (owner.galleryDraft && base && hasBusinessData(base)) {
     throw new StoreError('bad-request', '这份作品已绑定数据。请点击「进入画布编辑」继续修改。')
   }
+  if (input.views !== undefined) {
+    if (kind !== 'draft' || !owner.galleryDraft) throw new StoreError('bad-request', '简洁表达只用于数图草稿。')
+    definitions ??= await loadCatalog()
+    input = normalizeDraftViews(input, definitions)
+  }
+  const quickPlan = plan && plan.id === owner.draftQuickPlan && owner.galleryDraft && !base &&
+    !owner.creationTemplate && !owner.creationComponents?.length && input.charts === undefined ? plan : undefined
   if (input.design !== undefined || activePage?.draftContext?.design) {
     if (!owner.galleryDraft || kind !== 'draft' || owner.creationTemplate || owner.creationComponents?.length && !base ||
       [input.planId, input.addBlocks, input.replaceBlocks, input.removeBlockIds, input.updateBlocks, input.moveBlock, input.nextRegion].some(x => x !== undefined)) {
       throw new StoreError('bad-request', '分区设计请使用 design 操作，保留所选模板和组件。')
     }
-    const { design, area, remaining } = prepareDesign(input, activePage)
-    const command = isRecord(input.design) ? input.design : {}
-    const scoped = activePage?.draftContext?.design?.areas.find(a => owner.draftRequirements?.startsWith(areaPrompt(a)))
-    if (scoped && (area?.id !== scoped.id || remaining || command.action === 'plan' || command.action === 'frame')) {
-      throw new StoreError('conflict', '请只更新选中的区域。')
-    }
-    if (owner.draftRequirements === '按推荐补齐其余区域' && !remaining) throw new StoreError('conflict', '请保留已生成的区域。')
-    if (area && command.action === 'render' && area.question) {
-      const answer = owner.confirmedDraftFocus ?? ''
-      if (!answer || !area.options.some(option => answer.split(' · ').includes(option))) throw new StoreError('bad-request', '请先用原生选项确认「' + area.title + '」的口径。')
-      area.answer = answer
-      area.question = ''
-      area.options = []
-    }
-    const registry = definitions ?? await loadCatalog()
-    const table: SourceTable = { rows: [], fields: [], provenance: { kind: 'session-input', name: '待绑定数据' } }
-    const charts = input.charts ?? []
-    if (!Array.isArray(charts) || charts.length > 24) throw new StoreError('bad-request', '请核对区域组件数量。')
-    const changes = new Map<string, Block[]>()
-    const examples = indexDraftExampleRows(design.samples)
-    const proposals = resolveDraftAggregations(charts, examples, owner.draftRequirements)
-    const references = { ...activePage?.draftContext?.design?.examples }
-    proposals.forEach((chart, i) => {
-      const target = isRecord(chart) && typeof chart.areaId === 'string' ? chart.areaId : area?.id
-      if (!target || area && target !== area.id || !design.areas.some(a => a.id === target)) throw new StoreError('bad-request', '每个组件必须指向本次设计的区域 ID。')
-      const { component, block } = makeBlock(chart, i, charts.length, table, registry, true, examples)
-      if (!block.draftExample && (component.fields.some(f => f.required) || component.kind === 'chart' || component.kind === 'process' || component.id === 'ui.table')) {
-        throw new StoreError('invalid-draft-example', '「' + block.title + '」需要匹配业务的示意记录与映射。')
-      }
-      const list = changes.get(target) ?? []
-      const id = design.areas.find(a => a.id === target)?.blockIds[list.length] ?? 'design-' + target + '-' + (list.length + 1)
-      list.push({ ...block, id })
-      changes.set(target, list)
-      delete references[id]
-      if (isRecord(chart) && isRecord(chart.example) && typeof chart.example.dataset === 'string') {
-        references[id] = { dataset: chart.example.dataset, ...(chart.example.aggregate ? { aggregate: chart.example.aggregate } : {}) }
-      }
-    })
-    const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining)
-    design.examples = Object.fromEntries(Object.entries(references).filter(([id]) => blocks.some(b => b.id === id)))
-    checkDraftConsistency(design.samples, examples, blocks.map(block => ({ block, chart: { example: references[block.id] } })), owner.draftRequirements)
-    const title = input.title === undefined ? base?.name ?? design.goal : requiredText(input.title, '草稿标题')
-    if (!title || blocks.length > 48) throw new StoreError('bad-request', '请核对标题和组件数量。')
-    const page: Page = { id: activePage?.id ?? 'page-1', name: activePage?.name ?? '总览', filters: [], layout: 'grid',
-      positioning: 'freeform', blocks, draftContext: { ...activePage?.draftContext, design, goal: design.goal } }
-    const doc: WorkbenchDoc = { id: base?.id ?? 'session-artifact', name: title, description: '', version: '1.0.0', updatedAt: '',
-      pages: [page], theme: { accent: '#3478eb', density: 'compact', ...base?.theme, mode: themeMode ?? base?.theme.mode ?? 'light' },
-      dataSources: [{ ...tableSource('session-source', '待绑定数据', table), classification: 'pending' }], interactions: [],
-      dependencies: Object.fromEntries(blocks.map(b => [b.componentId, registry.find(c => c.id === b.componentId)!.version])) }
+    const doc = prepareProgressiveDocument(input, owner, definitions ?? await loadCatalog(), base, activePage, themeMode)
     owner.signal.throwIfAborted()
     return artifactId ? store.save(owner.sessionId, artifactId, revisionId, doc, owner.signal) : store.create(owner.sessionId, doc, owner.signal)
   }
@@ -1061,6 +1105,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
       doc = prepareDraftExamples(doc, catalog, {
         brief,
         layoutOnly,
+        ...(quickPlan && { preset: quickPlan.id }),
         hasSubject: Boolean(owner.draftSubject?.trim()),
         hasModelExamples: input.draftExamples !== undefined,
         requiredRelations,
@@ -1220,7 +1265,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
     && activePage.blocks.every((block, index) => block.componentId === locked[index].id
       && Object.entries(locked[index].props ?? {}).every(([key, value]) => block.props[key] === value))
   if (base && pending && matchesSelection && input.charts === undefined && plan === undefined && layout === undefined
-    && base.dataSources.every(source => source.rows.length === 0)) {
+    && !hasBusinessData(base)) {
     return persist({ ...base, name: input.title === undefined ? base.name : requiredText(input.title, '成果名称'),
       theme: { ...theme, mode: themeMode ?? theme.mode } })
   }
@@ -1242,14 +1287,14 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   // its labels again would move explicitly named cards (notably tables) to the front.
   const orderedBrief = pending && owner.galleryDraft && !base && !owner.semanticDraft && Array.isArray(input.charts)
     && input.draftExamples !== undefined && readStoryboard(evidence)
-  const required = !orderedBrief && owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
+  const required = !quickPlan && !orderedBrief && owner.galleryDraft && pending && !locked?.length && (!base || replacesDraftComposition(evidence))
     && (owner.draftRequirements !== undefined || exact) ? explicitDraftCharts(chartEvidence, registry) : []
   if (required.length > 12) throw new StoreError('bad-request', '草稿最多支持 12 个指定组件。')
-  const recommended = owner.galleryDraft && !base && !locked?.length
+  const recommended = !quickPlan && owner.galleryDraft && !base && !locked?.length
     ? DRAFT_PLANS.find(entry => entry.id === inferDraftPlanId(evidence || purpose || (typeof input.title === 'string' ? input.title : '')))
     : undefined
   const hasFocus = owner.draftRequirements !== undefined && inferDraftPurpose(evidence) !== undefined && recommended?.id !== 'overview'
-  const composition = owner.semanticDraft && plan ? plan : !required.length && hasFocus ? recommended : plan ?? recommended
+  const composition = quickPlan ?? (owner.semanticDraft && plan ? plan : !required.length && hasFocus ? recommended : plan ?? recommended)
   const slots = composition && (composition.id === 'travel' || composition.id === 'travel-count')
     ? focusTravelDraftSlots(composition.slots, evidence, composition.id === 'travel-count') : composition?.slots
   let charts = input.charts ?? (pending && locked?.length ? locked.map(item => ({ componentId: item.id }))
@@ -1288,7 +1333,7 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
       }
     }
   }
-  if (owner.galleryDraft && owner.draftRequirements !== undefined && !base && !locked?.length && Array.isArray(charts)) {
+  if (!quickPlan && owner.galleryDraft && owner.draftRequirements !== undefined && !base && !locked?.length && Array.isArray(charts)) {
     const filtered = simplifyDraftCharts(charts, required.length, registry, owner.semanticDraft)
     if (filtered.length) charts = filtered
   }
@@ -1311,12 +1356,12 @@ export async function executeVisualWorkbench(store: SessionArtifactStore, input:
   const requestedTitle = input.title === undefined ? undefined : requiredText(input.title, '成果名称')
   const titleContext = [evidence, purpose, base?.name, requestedTitle].filter(Boolean).join('\n')
   const inferredPlan = inferDraftPlanId(titleContext)
-  const titlePlan = inferredPlan === 'travel' || inferredPlan === 'travel-count' ? inferredPlan : recommended?.id ?? plan?.id ?? inferredPlan
+  const titlePlan = quickPlan?.id ?? (inferredPlan === 'travel' || inferredPlan === 'travel-count' ? inferredPlan : recommended?.id ?? plan?.id ?? inferredPlan)
   const subject = owner.draftSubject?.trim()
   const compositionName = composition?.id === 'overview' && subject ? subject : composition?.name.zh
   const name = pending && owner.galleryDraft ? draftWorkTitle(requestedTitle ?? base?.name ?? compositionName ?? subject, titleContext, 'zh')
     : requestedTitle ?? base?.name ?? composition?.name.zh ?? (kind === 'chart' ? components[0]?.block.title ?? '会话图表' : pending ? '数图草稿' : '会话组件组')
-  const built = pending && owner.galleryDraft
+  const built = pending && owner.galleryDraft && !quickPlan
     ? nameDraftCards(components, titlePlan, subject ?? requestedTitle ?? base?.name)
     : components.map(({ block }) => block)
   const blocks = layoutDraftBlocks(built, pending ? components.map(({ chart }) => chart) : built.map(block => ({ columns: block.w, rows: block.h })), pageLayout)

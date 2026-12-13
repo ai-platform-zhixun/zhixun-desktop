@@ -333,7 +333,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
       await page.setViewportSize({ width, height: viewport.height })
       await page.emulateMedia({ colorScheme })
       await page.locator(`.vw-gallery-shell[data-preview-theme="${colorScheme}"]`).waitFor()
-      await entry.getByRole('button', { name: '分步设计' }).waitFor()
+      assert.equal(await entry.getByRole('button', { name: '分步设计', exact: true }).count(), 0)
       assert.ok(await entry.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
       if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'entry-' + width + '-' + colorScheme + '.png') })
     }
@@ -361,63 +361,8 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     const input = starter.getByRole('textbox', { name: '消息内容' })
     const demand = '会议投屏，比较各车间返修费用和月度变化，下面放明细'
     await input.fill(demand)
-    const planButton = starter.getByRole('button', { name: '分步设计', exact: true })
-    await planButton.click()
-    const plan = page.getByRole('dialog', { name: '分步设计', exact: true })
-    await plan.locator('[data-preview-state="ready"]').waitFor()
-    assert.equal(await plan.getByLabel('比较对象').inputValue(), '车间')
-    assert.equal(await plan.getByLabel('汇总指标').inputValue(), '返修费用')
-    const nextStep = plan.getByRole('button', { name: '下一步' })
-    const measureField = plan.getByRole('textbox', { name: '汇总指标' })
-    await measureField.fill('人均费用')
-    assert.ok(await nextStep.isDisabled())
-    await measureField.fill('返修费用')
-    await plan.getByRole('button', { name: '纵向阅读' }).click()
-    await page.setViewportSize({ width: 620, height: 800 })
-    await plan.locator('.zx-infinite-card').nth(2).waitFor()
-    await plan.locator('[data-preview-review="reflowed"], [data-preview-review="fallback"]').waitFor({ timeout: 6000 })
-    const tableBounds = await plan.locator('table').evaluate(async table => {
-      const parent = table.parentElement
-      for (let i = 0; i < 60; i++) {
-        await new Promise(resolve => requestAnimationFrame(resolve))
-        if (parent.clientWidth > 0 && parent.scrollWidth <= parent.clientWidth + 2) break
-      }
-      return { width: parent.clientWidth, content: parent.scrollWidth, labels: Array.from(table.querySelectorAll('th'), th => th.textContent) }
-    })
-    assert.ok(tableBounds.width > 0 && tableBounds.content <= tableBounds.width + 2, JSON.stringify(tableBounds))
-    assert.ok(await plan.evaluate(element => element.scrollWidth <= element.clientWidth + 1))
-    assert.ok(await nextStep.isVisible())
-    await page.setViewportSize(viewport)
-    await plan.getByRole('button', { name: '会议投屏' }).click()
-    await nextStep.click()
-    await plan.getByRole('button', { name: '添加区域' }).click()
-    assert.ok(await nextStep.isDisabled(), 'Four sections need the scrolling format')
-    await plan.getByRole('button', { name: '移除构成占比' }).click()
-    await plan.getByLabel('区域 1').selectOption('bars')
-    await plan.getByRole('button', { name: '移除月度趋势' }).click()
-    await plan.getByRole('button', { name: '添加区域' }).click()
-    await plan.getByRole('button', { name: '上移月度趋势' }).click()
-    await plan.getByLabel('区域 1').selectOption('rank')
-    await plan.locator('.zx-infinite-card').nth(2).waitFor()
-    if (screenshotDir) {
-      await page.waitForTimeout(400)
-      await page.screenshot({ path: join(screenshotDir, 'story-light.png') })
-      await page.emulateMedia({ colorScheme: 'dark' })
-      await page.waitForTimeout(400)
-      await page.screenshot({ path: join(screenshotDir, 'story-dark.png') })
-      await page.emulateMedia({ colorScheme: 'light' })
-    }
-    await nextStep.click()
-    await plan.getByRole('button', { name: '上一步' }).click()
-    await page.keyboard.press('Escape')
-    assert.equal(await input.textContent(), demand)
-    await planButton.click()
-    await nextStep.click()
-    await nextStep.click()
-    await plan.getByRole('button', { name: '生成这份草稿' }).click()
-    await plan.waitFor({ state: 'hidden' })
-    const sentBrief = await page.evaluate(() => window.quickSubmissions.at(-1))
-    assert.match(sentBrief, /按设计大纲生成数图草稿.*车间.*返修费用.*横条排名、月度趋势、明细表/su)
+    assert.equal(await starter.getByRole('button', { name: '分步设计', exact: true }).count(), 0)
+    assert.equal(await input.textContent(), demand, 'The native composer retains the design brief')
     await input.fill('这些是稍后要发送的独立要求')
     await starter.getByRole('button', { name: '招聘漏斗', exact: true }).click()
     const presetPrompt = await page.evaluate(() => window.quickSubmissions.at(-1))
@@ -660,7 +605,67 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await deliver(recorded, 1, true)
     await creation.getByRole('button', { name: '查看草稿', exact: true }).waitFor()
     assert.equal(await preview.count(), 0, 'Historical results wait for the user to open their preview')
-    await deliver(latestDraft, 2)
+    const draftTitle = page.getByRole('heading', { name: '数图草稿', exact: true })
+    async function checkPageFits(selector) {
+      await draftTitle.waitFor()
+      await page.waitForFunction(selector => {
+        const title = document.querySelector('.vw-gallery-draft-title')
+        const frame = document.querySelector('.vw-gallery-draft-scroll')
+        const paper = frame?.querySelector(selector)
+        if (!title || !frame || !paper) return false
+        const t = title.getBoundingClientRect()
+        const p = paper.getBoundingClientRect()
+        const f = frame.getBoundingClientRect()
+        return t.top >= 0 && t.bottom <= f.top && t.width > 40 && p.width > 0 && p.height > 0
+          && p.top >= f.top - 1 && p.left >= f.left - 1 && p.bottom <= f.bottom + 1 && p.right <= f.right + 1
+      }, selector, { timeout: 5000 })
+    }
+    const long = { ...recorded, title: '项目安排与执行情况', revisionId: 'long-design',
+      doc: { ...recorded.doc, pages: [{ ...recorded.doc.pages[0], blocks: [], draftContext: {
+        design: { version: 1, width: 1080, height: 1920, scroll: true, goal: '项目安排', focus: '', checked: false, samples: [],
+          areas: Array.from({ length: 4 }, (_, i) => ({ id: 'part-' + i, title: '工作区 ' + (i + 1), intent: '查看工作安排',
+            suggestion: '', question: '', options: [], answer: '', deferred: false, columns: 12, weight: 14, blockIds: [] })) },
+      } }] } }
+    recordedRevisions.set(long.revisionId, long)
+    await deliver(long, 2)
+    const flow = preview.locator('[data-design-flow]')
+    await flow.waitFor()
+    const chooseZoom = async (surface, name) => {
+      await surface.locator('summary[aria-label="草稿视图"]').click()
+      await surface.getByRole('button', { name, exact: true }).click()
+    }
+    await page.waitForFunction(() => {
+      const stage = document.querySelector('.vw-flow-window')
+      return stage?.clientHeight && stage.scrollHeight > stage.clientHeight
+    })
+    await flow.getByRole('button', { name: '设计大纲', exact: true }).click()
+    const track = flow.getByRole('list', { name: '设计进度', exact: true })
+    assert.equal(await track.getByRole('listitem').count(), 7)
+    assert.equal(await track.getByRole('button').count(), 0)
+    assert.equal(await flow.locator('.vw-flow-areas > li').count(), 4)
+    if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'draft-outline.png') })
+    await flow.getByRole('button', { name: '预览', exact: true }).click()
+    for (const [width, height, colorScheme] of [[1366, 720, 'light'], [1024, 620, 'dark'], [720, 560, 'light']]) {
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ colorScheme })
+      await chooseZoom(flow, '适应整页')
+      await page.waitForTimeout(320)
+      if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'tall-' + width + '.png') })
+      await checkPageFits('.vw-flow-paper')
+      assert.ok(await flow.evaluate(node => {
+        const box = node.querySelector('.vw-flow-window')
+        return [...node.querySelectorAll('.vw-flow-box > button')].every(button =>
+          button.scrollHeight <= button.clientHeight + 1 && button.scrollWidth <= button.clientWidth + 1)
+          && box.scrollWidth <= box.clientWidth + 1 && box.scrollHeight <= box.clientHeight + 1
+          && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
+      }))
+    }
+    await chooseZoom(flow, '适应宽度')
+    await flow.locator('.vw-flow-window').evaluate(el => { el.scrollTop = el.scrollHeight })
+    await chooseZoom(flow, '适应整页')
+    await checkPageFits('.vw-flow-paper')
+    await page.setViewportSize({ width: 1200, height: 860 })
+    await deliver(latestDraft, 3)
     await preview.getByText('预览暂时不可用', { exact: true }).waitFor()
     assert.equal(await preview.getByRole('button', { name: '进入画布编辑', exact: true }).isEnabled(), false)
     await preview.getByRole('button', { name: '重试', exact: true }).click()
@@ -670,21 +675,22 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await preview.getByText('效果示意', { exact: true }).waitFor()
     await preview.locator('[data-chart-engine] svg path[fill]:not([fill="none"])').first().waitFor({ state: 'attached' })
     const view = preview.getByRole('toolbar', { name: '草稿视图' })
-    const zoom = view.getByLabel('草稿缩放比例')
+    const zoom = view.locator('summary[aria-label="草稿视图"] span').first()
+    await chooseZoom(view, '适应整页')
+    await checkPageFits('.vw-gallery-preview-viewport')
     const initialZoom = Number.parseInt(await zoom.textContent(), 10)
-    await view.getByRole('button', { name: '放大草稿' }).click()
+    await chooseZoom(view, '放大草稿')
     assert.ok(Number.parseInt(await zoom.textContent(), 10) > initialZoom)
-    await view.getByRole('button', { name: '适应整页' }).click()
-    await view.getByRole('button', { name: '适应整页', pressed: true }).waitFor()
+    await chooseZoom(view, '适应整页')
     const fit = await preview.locator('.vw-gallery-preview-viewport').evaluate(node => {
       const bounds = node.getBoundingClientRect()
       const pane = node.closest('.vw-gallery-draft-scroll').getBoundingClientRect()
       return { right: bounds.right - pane.right, bottom: bounds.bottom - pane.bottom }
     })
     assert.ok(fit.right <= 1 && fit.bottom <= 1, JSON.stringify(fit))
-    await view.getByRole('button', { name: '恢复原始大小' }).click()
+    await chooseZoom(view, '恢复原始大小')
     assert.equal(await zoom.textContent(), '100%')
-    await view.getByRole('button', { name: '适应宽度' }).click()
+    await chooseZoom(view, '适应宽度')
     assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
     const renderedDraft = preview.locator('.vw-gallery-preview-stage > .zx-compact')
     const palette = async theme => {
@@ -704,7 +710,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.equal(await preview.getAttribute('data-draft-revision'), latestDraft.revisionId)
     assert.deepEqual(await palette('light'), lightDraft)
     assert.equal(await preview.getByText('待绑定数据', { exact: true }).count(), 0)
-    assert.match(await creation.locator('.vw-gallery-draft-guide').textContent(), /进入画布编辑/u)
+    await preview.getByRole('button', { name: '进入画布编辑', exact: true }).waitFor()
     await expectDraftLayout(true)
     if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'review.png') })
     await composer.fill('')
@@ -728,7 +734,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     assert.equal(await composer.getAttribute('data-preserved-composer'), 'true', 'Opening a preview keeps the native composer mounted')
     const businessTitle = preview.getByRole('heading', { name: latestDraft.title, exact: true })
     const fontSize = element => element.evaluate(node => parseFloat(getComputedStyle(node).fontSize))
-    assert.ok(await fontSize(businessTitle) > await fontSize(preview.getByText('草稿预览', { exact: true })),
+    assert.ok(await fontSize(businessTitle) > await fontSize(draftTitle),
       'The business title has higher visual priority than the preview label')
     await page.setViewportSize({ width: 620, height: 860 })
     await expectDraftLayout(true)
@@ -832,7 +838,7 @@ test('the default workbench gallery manages native chats, drafts and responsive 
     await page.setViewportSize({ width: 1200, height: 860 })
     await palette('dark')
     await preview.getByRole('button', { name: '进入画布编辑', exact: true }).click()
-    await page.getByText('会话成果版本 first-revision', { exact: true }).waitFor()
+    await page.getByTitle('first-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
     await page.locator('.vw-gallery-shell').waitFor({ state: 'hidden' })
     await page.locator('.vw-workspace-canvas').getByRole('region', { name: '招聘转化', exact: true })
       .getByText('效果示意', { exact: true }).waitFor()

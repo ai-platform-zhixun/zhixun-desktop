@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-import { fixture } from './canvas-fixture.mjs'
+import { buttonContrast, fixture } from './canvas-fixture.mjs'
 import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -20,6 +20,7 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
     contents:`
       import {createRoot} from 'react-dom/client'
       import {App} from './src/client/app/App'
+      import {CanvasTarget} from './src/client/CanvasConversation'
       import {VW_CSS} from './src/client/app/vw.css'
       import {makeT} from './src/client/i18n'
       import {publishWorkbenchOpen} from './src/client/sessionNavigation'
@@ -50,7 +51,11 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
         return {kind:result.kind,message:result.message,preview:result.preview}
       }
       root.render(<App lang="zh" makeT={makeT} sessionContextKnown currentSessionId="s"
-        renderGalleryConversation={(_,input)=>{window.current=input;return <div>会话测试</div>}} />)
+        renderGalleryConversation={(_,input)=>{
+          window.current=input
+          return <CanvasTarget lang="zh" ids={input.selectedBlockIds} doc={input.doc}
+            pageId={input.pageId} onSelect={input.canvas.onSelect} />
+        }} />)
     `,loader:'tsx',resolveDir:plugin},bundle:true,jsx:'automatic',write:false,
     nodePaths:[join(modules,'react@18.3.1/node_modules'),join(modules,'react-dom@18.3.1_react@18.3.1/node_modules')],
     define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
@@ -161,9 +166,24 @@ test('D2 E1 E5 I1 Q1 V1 · editable copy, live ranking, evidence, linked detail,
         assert.equal(await page.locator('.vw-workspace-header').evaluate(el=>getComputedStyle(el).backgroundColor),
           scheme==='light'?'rgb(251, 251, 253)':'rgb(25, 25, 26)')
         assert.ok(await page.locator('.vw-canvas-shell').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+        const scene = await page.locator('.vw-workspace-canvas').boundingBox()
+        const metric = await block('metric').boundingBox()
+        const chart = await block('bar').boundingBox()
+        const toolbar = await page.locator('.vw-library-dock').boundingBox()
+        assert.ok(toolbar.y + toolbar.height <= scene.y + 1)
+        assert.ok(chart.x >= scene.x - 1 && chart.x + chart.width <= metric.x + 1)
+        assert.ok(metric.x + metric.width <= scene.x + scene.width + 1, 'Resizing must keep the adjacent metric in view')
+        assert.ok(await page.locator('.vw-chat-overlay').getByRole('button',{name:'清除',exact:true}).evaluate(buttonContrast) >= 4.5)
         if(capture) await page.locator('.vw-canvas-shell').screenshot({path:join(capture,'canvas-'+width+'-'+scheme+'.png')})
       }
     }
+    // Some desktop themes supply the surface and ink without the fill aliases.
+    await page.evaluate(() => {
+      for(const level of ['l1','l2']) document.body.style.removeProperty('--dsw-alias-fill-'+level)
+    })
+    const probe = page.locator('.vw-chat-overlay').getByRole('button',{name:'清除',exact:true})
+    await probe.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)))
+    assert.ok(await probe.evaluate(buttonContrast) >= 4.5)
     await page.setViewportSize({width:1440,height:900})
     await block('detail').getByTitle('清除联动筛选').click()
     await records.nth(7).waitFor()

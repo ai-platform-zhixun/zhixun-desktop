@@ -44,6 +44,7 @@ export interface BuilderPageProps {
   onOpenLibrary: () => void
   insertBar?: ReactElement
   onImport: (file: File) => Promise<void>
+  onAddSampleDataset?: (id: string) => string
   chatOpen?: boolean
   onChatOpen?: (open: boolean) => void
   generation?: { doc: WorkbenchDoc; pageId?: string; message?: string; canApply: boolean; onApply: () => void; onDismiss: () => void }
@@ -296,13 +297,16 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
         {props.receipt && (
           <div className="vw-toolbar vw-revision-tools">
             {props.onReturnToSession && <SmallButton onClick={props.onReturnToSession}>{t('builder.backToSession')}</SmallButton>}
-            <span className="vw-faint" title={props.receipt.revisionId}>{t('builder.sessionRevision')} {props.receipt.revisionId}</span>
+            <span className="vw-source-revision" title={props.receipt.revisionId}>{t('builder.sessionRevision')}</span>
           </div>
         )}
         <div className="vw-toolbar vw-document-tools">
-          <input className="vw-input vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
-            onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
-          <div className="vw-seg">
+          <div className="vw-workspace-identity">
+            <h1>{t('workspace.canvas')}</h1>
+            <input className="vw-input vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
+              title={doc.name} onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
+          </div>
+          <div className="vw-seg" role="group" aria-label={t('workspace.view')}>
             <button className="vw-seg-item" type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>{t('builder.edit')}</button>
             <button className="vw-seg-item" type="button" aria-pressed={preview} onClick={() => setPreview(true)}>{t('builder.preview')}</button>
           </div>
@@ -452,7 +456,8 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
           {dockPane === 'properties' && properties}
           {dockPane === 'data' && <WorkspaceData key={evidence?.requestId ?? selectedBlockId ?? pageId}
             doc={display} t={t} selected={displayPage?.blocks.find(item => item.id === (evidence?.blockId ?? selectedBlockId))}
-            filters={props.filterStore} category={evidence?.category} onImport={props.onImport} />}
+            filters={props.filterStore} category={evidence?.category} onImport={props.onImport}
+            onAddSampleDataset={props.onAddSampleDataset} />}
         </>} />
     </div>
   )

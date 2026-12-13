@@ -95,6 +95,26 @@ export const DRAFT_PLANS = [
 export const DRAFT_PLAN_IDS = DRAFT_PLANS.map(plan => plan.id)
 export type DraftPlanId = typeof DRAFT_PLANS[number]['id']
 
+export const QUICK_DRAFT_PLANS = DRAFT_PLANS.filter(plan =>
+  ['overview', 'trends', 'comparison', 'hiring', 'organization', 'project'].includes(plan.id))
+
+export function quickDraftPrompt(plan: DraftPlan, lang: keyof LocalText): string {
+  return lang === 'zh'
+    ? `请使用「${plan.name.zh}」方案（${plan.id}），直接生成一页数图草稿。`
+    : `Create a visual draft now using the “${plan.name.en}” plan (${plan.id}).`
+}
+
+export function templateDraftPrompt(title: string, lang: keyof LocalText): string {
+  return lang === 'zh'
+    ? `请基于「${title}」生成样式草稿，沿用模板的布局和组件。完成后让我预览，进入画布后再绑定数据。`
+    : `Create a visual draft from “${title}” using its layout and components. Show the draft for review so I can bind data in the canvas.`
+}
+
+export function readQuickDraftPlan(prompt: string): DraftPlanId | undefined {
+  const text = prompt.trim()
+  return DRAFT_PLANS.find(plan => text === quickDraftPrompt(plan, 'zh') || text === quickDraftPrompt(plan, 'en'))?.id
+}
+
 export const contextualExamplePlans: ReadonlySet<DraftPlanId> = new Set([
   'attendance', 'hiring', 'hiring-backlog', 'hiring-details', 'hiring-trends', 'sales-trend',
   'travel', 'travel-count', 'personnel', 'employee-basic', 'organization', 'meeting', 'project', 'exceptions',

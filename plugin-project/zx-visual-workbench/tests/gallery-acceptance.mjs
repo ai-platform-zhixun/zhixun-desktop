@@ -126,9 +126,10 @@ export async function verifyGalleryEntry(page, capture) {
   assert.ok((await chat.boundingBox()).width >= before.width - 1, 'Conversation fills the workbench')
   assert.equal(await sidebar.getByRole('button', { name: '历史会话', exact: true }).getAttribute('aria-expanded'), 'true')
   await sidebar.locator('[data-gallery-session-id="' + id + '"][aria-pressed=true]').waitFor()
-  for (const name of ['分步设计', '从模板创建', '自选组件', '空白画布']) {
+  for (const name of ['从模板创建', '自选组件', '空白画布']) {
     await chat.getByRole('button', { name, exact: true }).waitFor()
   }
+  assert.equal(await chat.getByRole('button', { name: '分步设计', exact: true }).count(), 0)
   if (capture) await capture('entry', shell)
   await shell.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await sidebar.waitFor({ state: 'hidden' })

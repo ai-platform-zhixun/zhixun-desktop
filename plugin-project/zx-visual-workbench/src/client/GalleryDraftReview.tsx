@@ -14,6 +14,13 @@ import { loadSessionWorkbench, openWorkbenchPreviewPage, type WorkbenchOpen, typ
 type ResultEvent = { time: number; seq: number }
 type DraftLocation = { artifactId: string; revisionId: string; pageId: string; pending: boolean }
 
+function DraftPanelTitle({ lang, title }: { lang: Lang; title: string | undefined }) {
+  return <div className="vw-gallery-draft-heading">
+    <h1 className="vw-gallery-draft-title">{lang === 'zh' ? '数图草稿' : 'Visual draft'}</h1>
+    {title && <h3>{title}</h3>}
+  </div>
+}
+
 export interface GalleryDraftReviewOptions {
   theme: 'light' | 'dark'
   onOpenCanvas: (open: WorkbenchOpen) => void
@@ -99,11 +106,11 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
     <div className="vw-gallery-draft-review" data-has-draft={Boolean(receipt)} data-draft-open={Boolean(receipt && open || planning)}>
       {planning && <aside className="vw-gallery-draft-preview" data-draft-planning="true" aria-label={t('draft.planning')}>
         <header>
-          <div className="vw-gallery-draft-meta"><span>{t('draft.planning')}</span></div>
-          {planning.subject && <h3>{planning.subject}</h3>}
+          <DraftPanelTitle lang={lang} title={planning.subject} />
+          <div className="vw-gallery-draft-tools"><span>{t('draft.planning')}</span></div>
         </header>
         <div className="vw-gallery-draft-scroll">
-          {planning.progressive ? <DesignProgress lang={lang} focus={planning.focus} subject={planning.subject} />
+          {planning.progressive ? <DesignProgress lang={lang} focus={planning.focus} />
             : <div className="vw-gallery-draft-planning-layout">
             <section><h4>{t('draft.mainRegion')}</h4><p>{planning.focus || planning.subject || t('draft.waitingForGoal')}</p></section>
             {planning.supporting && <section><h4>{t('draft.supportRegion')}</h4><p>{planning.supporting}</p></section>}
@@ -118,10 +125,8 @@ export function GalleryDraftReview({ lang, sessionId, options, stageReady, progr
         onView={onView} onOpenCanvas={options.onOpenCanvas} onClose={() => setOpen(false)} progress={progress} />}
       <div className="vw-gallery-draft-chat">
         {children(ready)}
-        {options.composerActions}
-        {receipt && <div className="vw-gallery-draft-guide">
-          <p>{t(target?.artifactId === receipt.artifactId && target.revisionId === receipt.revisionId && !target.pending
-            ? 'draft.boundGuide' : 'draft.guide')}</p>
+        {!receipt && !planning && options.composerActions}
+        {receipt && (!open || !draftReady || current?.failed) && <div className="vw-gallery-draft-guide">
           {!open && <button type="button" className="vw-gallery-button" onClick={() => setOpen(true)}>
             {t('draft.show')}
           </button>}
@@ -172,14 +177,16 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
   }, [onView, pending, receipt.artifactId, receipt.revisionId, viewedPageId])
   return <aside className="vw-gallery-draft-preview" aria-labelledby={labelId} data-draft-revision={receipt.revisionId}>
     <header>
-      <div className="vw-gallery-draft-meta">
-        <span id={labelId}>{t('draft.heading')}</span>
-        <div className="vw-gallery-draft-tools">
+      <span className="vw-gallery-draft-accessible-label" id={labelId}>{t('draft.heading')}</span>
+      <DraftPanelTitle lang={lang} title={title} />
+      <div className="vw-gallery-draft-tools">
           {presentation?.illustrative ? <span>{t('draft.sample')}</span> : pending && !context?.design && <span>{t('draft.awaitingData')}</span>}
-          <button type="button" className="vw-gallery-button" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>×</button>
-        </div>
+          <button type="button" className="vw-gallery-button vw-gallery-draft-close" aria-label={t('draft.hide')} title={t('draft.hide')} onClick={onClose}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <rect x="1.5" y="2" width="13" height="12" rx="2" /><path d="M10.5 2v12M5 5.5 7.5 8 5 10.5" />
+            </svg>
+          </button>
       </div>
-      <h3>{title}</h3>
     </header>
     <div className="vw-gallery-draft-scroll">
       {loaded && loaded.doc.pages.length > 1 && <select className="vw-gallery-select"
@@ -205,7 +212,6 @@ function DraftPreview({ receipt, lang, theme, initialPageId, onView, onOpenCanva
         failure={error ? { message: error, retry: () => setAttempt(value => value + 1) } : undefined} />}
     </div>
     <footer>
-      {loaded && <span>{presentation?.illustrative ? (lang === 'zh' ? '示意数据仅供预览' : 'Illustrative data only') : title}</span>}
       <button type="button" className="vw-gallery-button" disabled={!loaded || !viewedPageId || Boolean(context?.design && !page?.blocks.length)} onClick={() => {
         if (!loaded || !viewedPageId) return
         const request = openWorkbenchPreviewPage(loaded, viewedPageId)

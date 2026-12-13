@@ -1,8 +1,24 @@
 # 智询数图模板调研与首批设计建议
 
-2026-12-12 · 以不接业务数据、能在草稿看到完整效果为边界。下文的页面是设计建议，尚未加入可选模板库。
+首轮调研于 2026-12-12 完成。2026-12-13 新增四套使用可复用示例数据集的模板，并保留此前的场景目录。
 
 **先让用户从要解决的问题进入。** “员工基本信息”可能是一个人的资料卡，也可能是全员花名册。“工时”可能是实际出勤，也可能是填报到各项目的投入。首屏只在这类选择确实会改变页面结构时追问。每个答案直接落到一种可浏览、可修改的页面。
+
+## 2026-12-13 实现
+
+| 模板 | 公开参考 | 智询实现 |
+| --- | --- | --- |
+| 员工画像 | [用友 BIP 人才画像](https://www.yonyou.com/subject/xcgx-rl/news/4078)把人员基础、任职、绩效和培训放在同一名员工的档案内。 | 按员工编号联动资料、季度绩效、任职与成长经历、成果明细。测试数据故意包含两位同名员工。 |
+| 组织人员概览 | [Tableau People Overview](https://exchange.tableau.com/ipg/products/690)和 [Power BI Employee Hiring and History](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-employee-hiring-history)将人员规模、人员结构和时间变化做成独立问题。 | 先做当前人员快照，提供在职人数、部门与阶段分布、按部门筛选的花名册。变动趋势需有历史状态记录。 |
+| 团队工时周报 | [Mokkup 工时与考勤模板](https://www.mokkup.ai/templates/hr-time-attendance-management-dashboard-workforce-insights/)包含时间趋势、部门比较和加班分布。 | 同一份人日数据计算常规工时与核定加班。请假和待核实时间作为单独状态，明细可逐行核对。 |
+| 区域经营达成 | [Tableau Sales vs Quota](https://exchange.tableau.com/en-us/products/570)和 [Power BI Retail Analysis](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-retail-analysis)展示目标对照、时间变化和明细。 | 月度实际值、目标、总额相除的达成率和有正有负的区域差额同口径。历月趋势独立成页。 |
+| 项目交付总览 | [Mokkup 项目管理报告](https://www.mokkup.ai/templates/project-management-detailed-report-dashboard-template/)展示先看项目指标、再对照趋势和项目资源的单屏结构。 | 按 4／2／3 排列原生组件，最大区域用于趋势。新立项、延期、验收显示六月与五月，按项目组合筛选时图表和预算余额一起复算。固定版式在预览中整体缩放，画布沿用同一组位置。 |
+
+这些模板采用智询现有组件和自行定义的虚构记录。每套示例数据集有稳定标识、版本、记录粒度、字段和键。画布的「数据」可以向任意作品添加一份，再次选择同一版本时读取现有快照。保存项目或会话版本时一起保存绑定，保存为个人模板时移除原始记录。
+
+模板缩略图由页面实际渲染生成。使用本机 Chromium 运行 `node scripts/render-gallery-previews.mjs --dataset-templates-only` 更新数据集模板的深浅色缩略图。指定 `--template=template-project-delivery` 可只更新项目交付总览。桌面可在新会话输入「生成项目交付总览」，或从模板库的「项目流程」创建。
+
+通用模板目录还覆盖同期对比、预算构成、阶段转化、项目排期和审批流程。后续补齐招聘、人员流动、客服工单或库存时，先建立能回答业务问题的粒度、样例和复算用例，再登记模板。
 
 ## 哪些做法可以引入
 
@@ -15,7 +31,7 @@
 | Power BI 的[人力资源样例](https://learn.microsoft.com/en-us/power-bi/create-reports/sample-human-resources) | 同一模型上分开看新增、在岗和离开，支持从汇总追到具体群体 | 从人员月报到流动明细时沿用部门与月份。期末人数按截止日取快照，新增与离职按期间累计 |
 | [Superset 交互筛选](https://superset.apache.org/user-docs/using-superset/creating-your-first-dashboard/)、Mokkup 的[销售概览](https://www.mokkup.ai/blogs/power-bi-sales-dashboard-examples/)及[财务分析](https://www.mokkup.ai/templates/financial-summary-analysis-dashboard-template/) | 经营主题将目标、差距、周期变化、部门贡献放在同一阅读路径，筛选值有作用范围 | 顶部统一期间、组织与单位，主图区解释指标，底表核数。若草稿只读，展示已选期间和部门，避免画出无响应的下拉框 |
 
-## 现有能力和真实缺口
+## 首轮调研时的覆盖
 
 按 [模板注册表](../src/shared/galleryTemplates.ts) 和 [模板文件](../src/assets/templates) 核对，内置 **8 套、9 页、31 个区块**。月度经营概览有概览和区域明细两页，其余七套各一页。目标达成对比仅两张柱图，周报主要由指标和条形图组成。库中分类按分析方式和汇报形式划分，没有人力专题。个人自存模板另计。
 

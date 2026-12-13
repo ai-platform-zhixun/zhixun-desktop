@@ -65,19 +65,40 @@ export function resolveDraftAggregations(charts: readonly unknown[], rows: Reado
     const { dataset, mapping, aggregate } = item.example
     if (typeof dataset !== 'string') return item
     const records = rows.get(dataset)
+    if (item.componentId === 'chart.scatter' && typeof mapping.x === 'string' && typeof mapping.y === 'string') {
+      const y = mapping.y
+      if (isRecord(aggregate) && aggregate.method === 'ratio' && aggregate.output === y && aggregate.groupBy !== mapping.x) {
+        const { value, denominator, percentage } = aggregate
+        return { ...item, example: { ...item.example, aggregate: { method: 'row-ratio', value, denominator, percentage, output: y } } }
+      }
+      if (aggregate === undefined && records?.length && records.every(row => !Object.hasOwn(row, y))) {
+        const ratios = new Map<string, Record<string, unknown>>()
+        for (const candidate of normalized) {
+          if (!isRecord(candidate) || !isRecord(candidate.example) || candidate.example.dataset !== dataset) continue
+          const calculation = candidate.example.aggregate
+          if (!isRecord(calculation) || calculation.method !== 'ratio' || calculation.output !== y) continue
+          const { value, denominator, percentage } = calculation
+          ratios.set(JSON.stringify([value, denominator, percentage === true]), { method: 'row-ratio', value, denominator, percentage, output: y })
+        }
+        if (ratios.size === 1) return { ...item, example: { ...item.example, aggregate: ratios.values().next().value } }
+      }
+    }
     if (records?.length && item.componentId === 'chart.histogram'
       && Object.keys(records[0] ?? {}).some(key => /区间|分箱|组距|bin.?range/iu.test(key))) {
       throw new StoreError('invalid-draft-example', '直方图需要逐条原始观测值，不能将分箱后的频数再次分箱。')
     }
-    if (records && records.length > 1 && item.componentId === 'ui.metric-card' && (aggregate === undefined ||
-        isRecord(aggregate) && aggregate.method === 'sum' && aggregate.value === mapping.value) &&
+    const additiveMetric = isRecord(aggregate) && aggregate.method === 'sum' &&
+      (aggregate.value === mapping.value || aggregate.output === mapping.value)
+    if (records && records.length > 1 && item.componentId === 'ui.metric-card' &&
+        (aggregate === undefined || additiveMetric) &&
         typeof item.title === 'string' && /总|合计|累计|total/iu.test(item.title)) {
-      const field = mapping.value
+      const field = additiveMetric ? aggregate.value : mapping.value
       if (typeof field !== 'string' || /率|比例|平均|均值|去重|占比|人数|单价|%|％/u.test(item.title + field)
         || records.some(row => typeof row[field] !== 'number')) {
         throw new StoreError('invalid-draft-example', '总数卡需要一行可核对的总数或可相加的明细列。')
       }
-      return { ...item, example: { ...item.example, aggregate: { method: 'total', value: field } } }
+      const output = typeof mapping.value === 'string' ? mapping.value : field
+      return { ...item, example: { ...item.example, aggregate: { method: 'total', value: field, output } } }
     }
     // Tables already show every column. A model may repeat physical column names as roles.
     if (item.componentId === 'ui.table' && !aggregate && Object.keys(mapping).length &&
@@ -106,6 +127,20 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
   }
   if (!rows?.length || !isRecord(spec)) return invalid()
   const { groupBy, value, output, method, denominator, percentage, order } = spec
+  if (method === 'row-ratio') {
+    if (typeof value !== 'string' || typeof denominator !== 'string' || typeof output !== 'string' ||
+        !output.trim() || output.length > 48 || ['__proto__', 'constructor', 'prototype'].includes(output) ||
+        output === value || output === denominator || groupBy !== undefined || order !== undefined ||
+        percentage !== undefined && typeof percentage !== 'boolean') return invalid()
+    return rows.map(row => {
+      const numerator = row[value]
+      const base = row[denominator]
+      if (typeof numerator !== 'number' || typeof base !== 'number' || base <= 0) return invalid()
+      const result = numerator / base * (percentage ? 100 : 1)
+      if (!Number.isFinite(result)) return invalid()
+      return { ...row, [output]: result }
+    })
+  }
   // Grouping across funnel stages would count the same person repeatedly.
   const stage = Object.keys(rows[0] ?? {}).find(key => /^(?:阶段|环节|步骤|stage)$/iu.test(key) && key !== groupBy)
   if (stage && (method === 'sum' || method === 'total') && typeof value === 'string') {
@@ -119,7 +154,9 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
   if (method === 'total' && typeof value === 'string' && rows.every(r => typeof r[value] === 'number')) {
     const sum = rows.reduce((n, row) => n + Number(row[value]), 0)
     if (!Number.isFinite(sum)) return invalid()
-    return [{ [value]: sum }]
+    const resultField = typeof output === 'string' ? output : value
+    if (!resultField.trim() || resultField.length > 48 || ['__proto__', 'constructor', 'prototype'].includes(resultField)) return invalid()
+    return [{ [resultField]: sum }]
   }
   if (typeof groupBy !== 'string' || typeof value !== 'string' || typeof output !== 'string' ||
     !output.trim() || output.length > 48 || output === groupBy || ['__proto__', 'constructor', 'prototype'].includes(output) ||

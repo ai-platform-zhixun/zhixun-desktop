@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } fro
 import type { ReactElement } from 'react'
 import type { DataSource, WorkbenchDoc } from '../../shared/types'
 import { applyTemplate, insertComponent } from '../../shared/editing'
+import { createSampleDataset } from '../../shared/sampleDatasets'
 import type { TemplateScope } from '../../shared/editing'
 import type { Lang } from '../i18n'
 import { api } from '../api'
@@ -340,6 +341,19 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
       savedDoc: !latest.receipt && persisted ? doc : latest.savedDoc,
     })
   }
+  const addSampleDataset = (id: string): string => {
+    const active = getDraft()
+    if (!active || active.saving) throw new Error(t('builder.waitForSave'))
+    const source = createSampleDataset(id)
+    if (!source?.dataset) throw new Error(t('workspace.sampleUnavailable'))
+    const version = source.dataset
+    const existing = active.doc.dataSources.find(item => item.dataset?.datasetId === version.datasetId && item.dataset.version === version.version)
+    if (existing) return existing.id
+    if (active.doc.dataSources.some(item => item.id === source.id)) source.id = `source-${crypto.randomUUID()}`
+    const doc = { ...active.doc, dataSources: [...active.doc.dataSources, source] }
+    setDraft(changeCanvas(active, doc))
+    return source.id
+  }
   const activeCandidate = candidate && (candidate.projectId === draft?.doc.id && candidate.projectId !== undefined
     || candidate.baseRevisionId !== undefined && candidate.artifactId === draft?.receipt?.artifactId) ? candidate : undefined
   const canApplyCandidate = !activeCandidate?.baseRevisionId
@@ -470,11 +484,13 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
                 pageId: active.pageId, revision: active.revision }, lang === 'zh')
             })}>{option.label}</button>)}
         </>}
-        <button type="button" className="vw-btn vw-btn-ghost vw-canvas-nav" aria-current={page === 'builder' ? 'page' : undefined}
-          onClick={() => navigate('builder')}>{t('nav.builder')}</button>
-        <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'projects' ? 'page' : undefined}
-          onClick={() => navigate('projects')}>{t('nav.projects')}</button>
-        {onOpenGallery && <button type="button" className="vw-btn vw-btn-ghost" onClick={onOpenGallery}>{t('workspace.backToGallery')}</button>}
+        <div className="vw-canvas-nav">
+          <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'builder' ? 'page' : undefined}
+            onClick={() => navigate('builder')}>{t('nav.builder')}</button>
+          <button type="button" className="vw-btn vw-btn-ghost" aria-current={page === 'projects' ? 'page' : undefined}
+            onClick={() => navigate('projects')}>{t('nav.projects')}</button>
+          {onOpenGallery && <button type="button" className="vw-btn vw-btn-ghost" onClick={onOpenGallery}>{t('workspace.backToGallery')}</button>}
+        </div>
       </nav>
       <main className="vw-main vw-workspace-main" data-page={page}>
         {draft !== undefined && (
@@ -515,7 +531,7 @@ export function App({ lang, makeT, onReturnToSession, onOpenGallery, currentSess
               </div>}
               receipt={draft.receipt} saving={draft.saving} filterStore={draft.filterStore}
               onReturnToSession={onReturnToSession} onSave={saveDraft} onOpenLatest={openLatest} onAddComponent={addToCanvas}
-              onOpenLibrary={showLibrary} onImport={importData} chatOpen={chatOpen} onChatOpen={open => {
+              onOpenLibrary={showLibrary} onImport={importData} onAddSampleDataset={addSampleDataset} chatOpen={chatOpen} onChatOpen={open => {
                 if (open && chat) chooseSide('chat')
                 else if (chatOpen) chooseSide('closed')
               }}

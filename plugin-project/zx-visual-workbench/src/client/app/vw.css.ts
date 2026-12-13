@@ -12,12 +12,12 @@ export const VW_CSS = `
   --vw-canvas: var(--dsw-alias-bg-base, #19191a);
   --vw-workarea: color-mix(in srgb, var(--vw-canvas) 97%, var(--vw-ink));
   --vw-surface: var(--dsw-alias-bg-base, #19191a);
-  --vw-tile: var(--dsw-alias-fill-l1, #262628);
-  --vw-border: var(--dsw-alias-border-l2, #414144);
-  --vw-hairline: var(--dsw-alias-border-l1, #333338);
-  --vw-track: var(--dsw-alias-fill-l2, #404043);
+  --vw-tile: var(--dsw-alias-fill-l1, color-mix(in srgb, var(--vw-surface) 94%, var(--vw-ink)));
+  --vw-border: var(--dsw-alias-border-l2, color-mix(in srgb, var(--vw-surface) 82%, var(--vw-ink)));
+  --vw-hairline: var(--dsw-alias-border-l1, color-mix(in srgb, var(--vw-surface) 89%, var(--vw-ink)));
+  --vw-track: var(--dsw-alias-fill-l2, color-mix(in srgb, var(--vw-surface) 84%, var(--vw-ink)));
   --vw-ink: var(--dsw-alias-label-primary, #f4f4f5);
-  --vw-muted: var(--dsw-alias-label-secondary, #cecfd3);
+  --vw-muted: var(--dsw-alias-label-secondary, color-mix(in srgb, var(--vw-ink) 72%, var(--vw-surface)));
   --vw-green: #00c653;
   --vw-blue: var(--dsw-alias-state-accent-primary, #4f8ef7);
   --vw-amber: #ff9d00;
@@ -83,7 +83,8 @@ export const VW_CSS = `
 }
 .vw-edit-feedback { flex: 1 1 80px; min-width: 0; color: var(--vw-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-root .vw-workspace-header button:disabled { opacity: .46; cursor: default; }
-.vw-canvas-nav { margin-inline-start: auto; }
+.vw-canvas-nav { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.vw-canvas-nav button { white-space: nowrap; }
 .vw-main.vw-workspace-main { min-width: 0; min-height: 0; flex: 1; overflow: hidden; padding: 0; }
 .vw-main.vw-workspace-main[data-page="projects"] { overflow: auto; padding: 8px; }
 .vw-workspace-view, .vw-workspace { height: 100%; min-height: 0; min-width: 0; }
@@ -98,7 +99,8 @@ export const VW_CSS = `
 }
 .vw-library-dock:not([hidden]) {
   display: flex; align-items: center; position: relative; gap: 6px; flex: 0 0 calc(100% + 16px); min-width: 0;
-  margin-inline: -8px; padding: 4px 10px; border-top: 1px solid var(--vw-hairline); box-sizing: border-box;
+  margin-inline: -12px; padding: 4px 12px; flex-basis: calc(100% + 24px);
+  border-top: 1px solid var(--vw-hairline); box-sizing: border-box;
 }
 .vw-insert-list { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; border-left: 1px solid var(--vw-hairline); padding-left: 6px; }
 .vw-root .vw-library-dock :is(.vw-insert-list button,.vw-all-components,.vw-insert-fold) {
@@ -145,7 +147,12 @@ export const VW_CSS = `
 .vw-root :is(.vw-workspace-header, .vw-workspace-controls, .vw-dock-heading) .vw-btn-ghost:not([aria-pressed="true"]):not([aria-current="page"]) {
   border-color: transparent;
 }
-.vw-root .vw-document-tools input { width: clamp(96px, 19cqw, 182px); font-size: 12px; font-weight: 600; padding: 2px 6px; }
+.vw-workspace-identity { display: grid; min-width: 0; gap: 2px; }
+.vw-workspace-identity h1 { margin: 0; padding-inline: 4px; color: var(--vw-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
+.vw-root .vw-document-tools input {
+  width: clamp(120px, 22cqw, 286px); min-width: 0; padding: 0 4px;
+  font-size: 18px; font-weight: 500; line-height: 24px; text-overflow: ellipsis;
+}
 .vw-action-menu { position: relative; }
 .vw-action-menu > summary { list-style: none; cursor: pointer; }
 .vw-action-menu > summary::-webkit-details-marker { display: none; }
@@ -195,14 +202,18 @@ export const VW_CSS = `
 .vw-chat-overlay:not([hidden]) { display: flex; flex-direction: column; }
 .vw-chat-overlay[hidden] { display: none; }
 .vw-chat-mount { flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
-.vw-root .vw-workspace-controls { padding: 4px 8px 0; gap: 3px 6px; }
-.vw-workspace-controls .vw-document-tools { order: -1; }
-.vw-root .vw-workspace-controls .vw-revision-tools { max-width: 146px; min-width: 0; }
-.vw-revision-tools .vw-faint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.vw-root .vw-document-tools input.vw-project-name { background: transparent; border-color: transparent; color: var(--vw-ink); font-size: 14px; }
+.vw-root .vw-workspace-controls { padding: 8px 12px 0; gap: 4px 8px; background: var(--vw-surface); }
+.vw-workspace-controls .vw-document-tools { order: -1; align-items: center; gap: 8px; max-width: 100%; }
+.vw-workspace-controls .vw-revision-tools { min-width: 0; gap: 8px; }
+.vw-source-revision { color: var(--vw-muted); font-size: 12px; white-space: nowrap; }
+.vw-root .vw-document-tools input.vw-project-name { background: transparent; border-color: transparent; color: var(--vw-ink); }
 .vw-root .vw-document-tools input.vw-project-name:is(:hover,:focus) { border-color: var(--vw-border); }
-.vw-root .vw-workspace-controls .vw-page-strip { margin-inline: -8px; padding: 3px 10px; flex-basis: calc(100% + 16px); background: var(--vw-surface); }
-.vw-root .vw-workspace-controls .vw-page-strip button { border-radius: 5px; }
+.vw-root .vw-workspace-controls .vw-page-strip {
+  margin-inline: -12px; padding: 4px 12px; flex-basis: calc(100% + 24px);
+  background: var(--vw-surface); scrollbar-width: thin;
+}
+.vw-root .vw-workspace-controls .vw-page-strip button { border-radius: 5px; min-height: 27px; }
+.vw-root .vw-page-strip > [aria-pressed="true"] { background: var(--vw-tile); }
 .vw-root .vw-workspace-tools > .vw-btn, .vw-root .vw-document-tools > .vw-btn { padding: 4px 10px; font-size: 12px; min-height: 29px; }
 .vw-workspace-stage .vw-dock-heading { min-height: 34px; padding-inline: 12px; font-size: 12px; }
 @container (max-width: 820px) {
@@ -215,7 +226,14 @@ export const VW_CSS = `
   .vw-left-switch { padding-inline: 4px; margin-right: 0; }
   .vw-root .vw-left-switch button.vw-btn { padding-inline: 6px; gap: 4px; }
   .vw-workspace-header { gap: 2px; padding-right: 4px; }
-  .vw-root .vw-workspace-controls .vw-revision-tools { max-width: 88px; }
+  .vw-source-revision { display: none; }
+  .vw-root .vw-document-tools input { font-size: 16px; }
+}
+@container (max-width: 460px) {
+  .vw-workspace-controls .vw-document-tools { flex-wrap: wrap; }
+  .vw-workspace-identity { flex-basis: 100%; }
+  .vw-root .vw-document-tools input.vw-project-name { width: 100%; }
+  .vw-workspace-controls .vw-workspace-tools { margin-inline-start: 0; }
 }
 .vw-project-conversation {
   display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: hidden;

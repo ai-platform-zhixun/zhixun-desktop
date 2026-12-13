@@ -4,7 +4,7 @@
  * filter bar. Used both in preview and on the builder canvas.
  */
 
-import { useCallback, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import type { Block, Page, WorkbenchDoc } from '../../shared/types'
 import type { VizEvent, VizEventType } from '../../shared/events'
@@ -41,6 +41,24 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactElement {
   const storeRef = useRef<FilterStore | undefined>(undefined)
   if (storeRef.current === undefined) storeRef.current = new FilterStore()
   const filterStore = props.filterStore ?? storeRef.current
+  const initializedFilters = useRef(new WeakMap<FilterStore, Set<string>>())
+  useLayoutEffect(() => {
+    const pageTarget = `page:${page.id}`
+    const initialized = initializedFilters.current.get(filterStore) ?? new Set<string>()
+    initializedFilters.current.set(filterStore, initialized)
+    const values = filterStore.of(pageTarget)
+    const defaults = Object.fromEntries(page.filters.flatMap(filter => {
+      const current = values[filter.field]
+      const key = pageTarget + ':' + filter.id
+      const useDefault = filter.required || !initialized.has(key)
+      initialized.add(key)
+      const fallback = useDefault && filter.defaultValue && filter.options.includes(filter.defaultValue)
+        ? filter.defaultValue : filter.required ? filter.options[0] : undefined
+      const value = typeof current === 'string' && filter.options.includes(current) ? current : fallback
+      return value ? [[filter.field, value]] : []
+    }))
+    applyPageFilters(page, filterStore, defaults)
+  }, [page, filterStore])
   const onNavigatePage = props.onNavigatePage
   const onEvent = useCallback((event: VizEvent) => {
     const result = routeEvent(event, doc.interactions)
@@ -179,6 +197,21 @@ function PanelIcon({ kind, donut }: { kind: string; donut: boolean }): ReactElem
   )
 }
 
+function applyPageFilters(page: Page, filterStore: FilterStore, values: Record<string, string>): void {
+  const pageTarget = `page:${page.id}`
+  const targets = [pageTarget, ...page.blocks.map(block => block.id)]
+  const required = new Set(page.filters.filter(filter => filter.required).map(filter => filter.field))
+  const scope = Object.fromEntries([...required].flatMap(field => {
+    const value = values[field] ?? filterStore.scopeOf(pageTarget)[field]
+    return typeof value === 'string' && value ? [[field, value]] : []
+  }))
+  for (const id of targets) filterStore.setScope(id, scope)
+  const ordinary = Object.fromEntries(Object.entries(values).filter(([field]) => !required.has(field)))
+  if (Object.keys(ordinary).length) {
+    filterStore.apply({ filters: Object.fromEntries(targets.map(id => [id, ordinary])), refresh: [], drilldowns: {} })
+  }
+}
+
 function PageFilterBar({ page, filterStore }: { page: Page; filterStore: FilterStore }): ReactElement {
   const pageFilterId = `page:${page.id}`
   const values = useSyncExternalStore(
@@ -191,11 +224,9 @@ function PageFilterBar({ page, filterStore }: { page: Page; filterStore: FilterS
       {page.filters.map(filter => (
         <label key={filter.id} style={{ display: 'flex', gap: 6, alignItems: 'center', color: THEME.text, fontSize: 12 }}>
           {filter.label}
-          <select className="zx-compact-control" value={String(values[filter.field] ?? '')} onChange={event => {
-            const patch = { [filter.field]: event.target.value }
-            filterStore.apply({ filters: Object.fromEntries([pageFilterId, ...page.blocks.map(block => block.id)].map(id => [id, patch])), refresh: [], drilldowns: {} })
-          }}>
-            <option value="">全部</option>
+          <select className="zx-compact-control" style={{ height: 28, boxSizing: 'border-box' }}
+            value={String(values[filter.field] ?? '')} onChange={event => applyPageFilters(page, filterStore, { [filter.field]: event.target.value })}>
+            {!filter.required && <option value="">全部</option>}
             {filter.options.map(option => <option key={option} value={option}>{option}</option>)}
           </select>
         </label>

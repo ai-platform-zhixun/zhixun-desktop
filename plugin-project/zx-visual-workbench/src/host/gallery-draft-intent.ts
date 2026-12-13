@@ -1,6 +1,6 @@
 import { readStoryboard, storyInput } from '../shared/draftStoryboard'
 import { guidedTravel } from '../shared/draftRegions'
-import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
+import { contextualExamplePlans, DRAFT_PLAN_IDS, employeeBasicScope, inferDraftPlanId, readQuickDraftPlan, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { inferDraftPurpose } from '../shared/draftComponentGuidance'
 import { namedDraftRelationComponent } from '../shared/draftRelations'
 import { isDevelopmentDiagramRequest } from '../shared/workbenchScope'
@@ -252,6 +252,7 @@ export interface DraftDesignGoal {
 
 export interface DraftTurnIntent {
   outlineOnly?: true
+  fullDraft?: true
   draft: boolean
   force: boolean
   local: boolean
@@ -264,6 +265,7 @@ export interface DraftTurnIntent {
   confirmedFocus?: string
   selectionPlan?: DraftPlanId
   requestedPlanId?: DraftPlanId
+  quickPlanId?: DraftPlanId
   profilePlan?: 'employee-basic' | 'organization'
   developmentDiagram?: true
   namedRelation?: string
@@ -406,6 +408,12 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
     ? thread.findLast(line => line.role === 'user' && !RETRY_DRAFT.test(line.text.trim()))
     : undefined
   const retryOf = previousRequest && contentOf(previousRequest.text)
+  const quickPlanId = !hasDraft && !hasSelection && readQuickDraftPlan(retryOf ?? current)
+  if (quickPlanId) {
+    const brief = retryOf ?? current
+    return { draft: true, force: true, local: true, allowQuestion: false, mode: 'draft', quickPlanId,
+      goal: {}, remainingQuestions: 0, newArtifact: false, requirements: brief, constraints: brief, latestRequirement: brief }
+  }
   const retryConstraint = retryOf && draftConstraintText(retryOf)
   const rawRequirement = retryOf && retryConstraint && !textRequest(retryConstraint) && (hasDraft
     ? isDirectDraftEdit(retryConstraint)
@@ -521,7 +529,8 @@ export function evaluateDraftTurn(history: readonly DraftTranscriptLine[], curre
   const selectionPlan = usesRegisteredPlan && !local ? planId : undefined
   const semantic = Boolean(request.trim()) && !developmentDiagram && !local && ((!draft || force) && !textRequest(request) || needsUserChoice && !userQuestion)
     && !(hasDraft && prohibitsDraftEdit(request))
-  return { draft, force, mode, goal, allowQuestion, ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
+  const fullDraft = draft && !hasDraft && !hasSelection && !previewFirst && !allowQuestion && DIRECT.test(request)
+  return { draft, force, mode, goal, allowQuestion, ...(fullDraft ? { fullDraft: true as const } : {}), ...(needsUserChoice ? { needsUserChoice: true as const } : {}),
     ...(choiceOnly ? { choiceOnly: true as const } : {}),
     ...(attritionMetric ? { attritionMetric } : {}), ...(profilePlan ? { profilePlan } : {}),
     ...(userQuestion ? { questionKind: 'user-options' as const } : populationQuestion ? { questionKind: 'population' as const } : metricQuestion ? { questionKind: 'attrition-metric' as const } : staffQuestion ? { questionKind: 'staff-scope' as const }
@@ -559,6 +568,7 @@ export function draftFallbackInput(intent: DraftTurnIntent, preserveComposition:
     charts: [{ componentId: 'chart.map', title: '各省出差人次', role: 'main' }],
     nextRegion: { title: '部门人均出差次数', question: '人均出差次数按哪些人算？', options: ['部门全员', '实际出差员工'] },
   }
+  if (intent.quickPlanId && !preserveComposition) return { kind: 'draft', planId: intent.quickPlanId }
   const textBox = !preserveComposition && readTextBox(draftConstraintText(intent.latestRequirement), CREATE_TEXT_BOX)
   if (textBox) return { kind: 'draft', title: textBox.title,
     charts: [{ componentId: 'ui.text-block', title: textBox.title, props: { text: textBox.text } }] }

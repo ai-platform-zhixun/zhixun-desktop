@@ -24,6 +24,7 @@ export interface DesignFlow {
   areas: DesignArea[]
   focus: string
   layoutConfirmed?: boolean
+  rowHeights?: number[]
   examples?: Record<string, { dataset: string; aggregate?: unknown }>
   checked: boolean
   samples: unknown[]
@@ -39,15 +40,20 @@ export function validDesign(v: unknown): v is DesignFlow {
   if (v.layoutConfirmed !== undefined && typeof v.layoutConfirmed !== 'boolean') return false
   if (v.examples !== undefined && (!isRecord(v.examples) || Object.values(v.examples).some(item =>
     !isRecord(item) || !label(item.dataset)))) return false
-  return v.areas.every(a => isRecord(a) && label(a.id) && /^[a-z0-9_-]{1,64}$/i.test(a.id)
+  if (!(v.areas.every(a => isRecord(a) && label(a.id) && /^[a-z0-9_-]{1,64}$/i.test(a.id)
     && label(a.title) && a.title.trim() && label(a.intent) && label(a.suggestion) && label(a.question)
     && label(a.answer) && list(a.options) && (a.question ? a.options.length >= 2 && a.options.length <= 4 : !a.options.length)
     && typeof a.deferred === 'boolean' && dim(a.columns, 1, 12) && dim(a.weight, 1, 24) && list(a.blockIds))
     && list(v.areas.map(a => a.title.trim())) && list(v.areas.map(a => a.id)) && list(v.areas.flatMap(a => a.blockIds))
-    && (!v.focus || v.areas.some(a => a.id === v.focus))
+    && (!v.focus || v.areas.some(a => a.id === v.focus)))) return false
+  if (v.rowHeights === undefined) return true
+  const { rows, height, gap } = designGrid(v as unknown as DesignFlow)
+  return Array.isArray(v.rowHeights) && v.rowHeights.length === rows.length && rows.length > 0
+    && v.rowHeights.every(h => dim(h, 90, height))
+    && v.rowHeights.reduce((sum, h) => sum + h, 0) + gap * (rows.length - 1) === height
 }
 
-export function designRects(flow: DesignFlow) {
+export function designGrid(flow: DesignFlow) {
   const gap = 12
   const rows: DesignArea[][] = []
   for (const area of flow.areas) {
@@ -58,9 +64,14 @@ export function designRects(flow: DesignFlow) {
   const weights = rows.map(row => Math.max(...row.map(a => a.weight)))
   const sum = weights.reduce((n, w) => n + w, 0)
   const height = flow.scroll ? Math.max(flow.height, sum * 42 + gap * (rows.length - 1)) : flow.height
+  return { gap, rows, height, weights, sum }
+}
+
+export function designRects(flow: DesignFlow) {
+  const { gap, rows, height, weights, sum } = designGrid(flow)
   let y = 0
   const rects = rows.flatMap((row, i) => {
-    const h = Math.floor((height - gap * (rows.length - 1)) * weights[i]! / sum)
+    const h = flow.rowHeights?.[i] ?? Math.floor((height - gap * (rows.length - 1)) * weights[i]! / sum)
     const columns = row.reduce((n, a) => n + a.columns, 0)
     let x = 0
     const boxes = row.map(area => {

@@ -1,5 +1,23 @@
 import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import { DRAFT_PLAN_IDS } from '../shared/draftPlans'
+import { isRecord } from '../shared/schema'
+
+export function normalizeDraftDesignArguments(raw: string): string {
+  try {
+    const args: unknown = JSON.parse(raw)
+    if (!isRecord(args) || args.kind !== 'draft' || typeof args.design !== 'string') return raw
+    const value = args.design.trim()
+    if (!value.startsWith('{')) return raw
+    let design: unknown
+    try { design = JSON.parse(value) }
+    catch {
+      // Some providers copy the closing bracket of the surrounding tool array into the JSON string.
+      if (!value.endsWith('}]')) return raw
+      design = JSON.parse(value.slice(0, -1))
+    }
+    return isRecord(design) ? JSON.stringify({ ...args, design }) : raw
+  } catch { return raw }
+}
 
 const STRING = { type: 'string' } as const
 const REQUIRED_STRING = { ...STRING, required: true } as const
@@ -7,11 +25,12 @@ const DRAFT_TITLE = { ...STRING, description: 'Business title identifying the su
 const OPEN_OBJECT = { type: 'object', additionalProperties: true } as const
 const DRAFT_AGGREGATE = {
   type: 'object', additionalProperties: false,
-  description: 'Compute chart rows from the same detailed draftExamples rows as the table. For per-unit comparisons use ratio of summed numerator to summed denominator. Scale only when the ratio is expressed in percent.',
+  description: 'Compute from the same draftExamples rows as the table. Use total for a single additive value. Use groupBy for sum, average and ratio. Ratio divides the summed numerator by the summed denominator. Row-ratio divides each individual row and keeps its other columns for paired scatter plots.',
   properties: {
-    groupBy: REQUIRED_STRING, value: REQUIRED_STRING, output: REQUIRED_STRING,
-    method: { ...REQUIRED_STRING, enum: ['sum', 'average', 'ratio'] },
-    denominator: { ...STRING, description: 'Numeric denominator column, required for ratio.' },
+    groupBy: { ...STRING, description: 'Required for grouped calculations. Omit for total and row-ratio.' },
+    value: REQUIRED_STRING, output: REQUIRED_STRING,
+    method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio', 'row-ratio'] },
+    denominator: { ...STRING, description: 'Numeric denominator column, required for ratio and row-ratio.' },
     percentage: { type: 'boolean', description: 'Multiply a ratio by 100.' },
     order: { ...STRING, enum: ['asc', 'desc'], description: 'Order groups by computed output value.' },
   },
@@ -22,16 +41,36 @@ export const DRAFT_CHART = {
   componentId: REQUIRED_STRING, title: { ...STRING, description: 'Name the business measure or question this card displays, e.g. Open applications by role.' },
   variant: { ...STRING, description: 'Exact variant ID returned by visual_workbench_catalog. For example chart.bar supports horizontal, vertical, grouped and stacked. Prefer this over guessing props.' },
   props: { ...OPEN_OBJECT, description: 'Properties validated against the selected component schema. Omit unless known. A horizontal bar uses orientation: horizontal, never mode: horizontal.' }, style: OPEN_OBJECT,
-  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns on the original rows and omit aggregate. For ui.table, mapping can be {} to show all columns.',
+  example: { type: 'object', additionalProperties: false, description: 'Bind synthetic draft rows to this component. Reuse one dataset across related charts and tables. For scatter, bind x and y to paired numeric columns. Use row-ratio and map y to output when y is computed from the counts on each row. For process.gantt, use separate ISO start and end date columns mapped to time and detail. For ui.table, mapping can be {} to show all columns.',
     properties: { dataset: REQUIRED_STRING, aggregate: DRAFT_AGGREGATE,
-      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. If aggregate is set, use groupBy and output as column names.' } } },
+      mapping: { ...OPEN_OBJECT, required: true, description: 'Component role to column name. For grouped charts, map value to output and category to groupBy. For scatter with row-ratio, map y to output and x to the corresponding physical column.' } } },
   columns: { type: 'integer', description: 'Requested width from 1 to 12 on the draft grid.' },
   rows: { type: 'integer', description: 'Requested height from 3 to 24. The canvas reserves the minimum size for the component.' },
   role: { ...STRING, enum: ['main', 'metric', 'comparison', 'detail', 'annotation', 'process', 'filter', 'support'],
     description: 'One main view answers the leading question. Assign other cards supporting roles.' },
 } as const
+export const DRAFT_VIEW = {
+  areaId: DRAFT_CHART.areaId, componentId: REQUIRED_STRING, title: DRAFT_CHART.title, variant: DRAFT_CHART.variant,
+  dataset: { ...REQUIRED_STRING, description: 'ID of this view’s draftExamples dataset. Reuse the same records across views of the same measure.' },
+  dimension: { ...STRING, description: 'Physical category, date or label column.' },
+  measure: { ...STRING, description: 'Physical numeric column. A table may omit dimension and measure.' },
+  series: { ...STRING, description: 'Optional physical column separating series without aggregation.' },
+  unit: { ...STRING, description: 'Business unit, e.g. 人, 小时 or %.' },
+  calculation: { type: 'object', additionalProperties: false,
+    properties: { method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio'] }, denominator: STRING, percentage: { type: 'boolean' },
+      result: { ...STRING, description: 'Business name of computed measure, if different from this view’s title.' },
+      order: { ...STRING, enum: ['asc', 'desc'] } } },
+  columns: DRAFT_CHART.columns, rows: DRAFT_CHART.rows, role: DRAFT_CHART.role,
+} as const
+export const DRAFT_VIEWS = {
+  type: 'array',
+  description: 'Compact semantic views for metrics, general charts and tables. The program builds component config. Provide views OR charts. Use charts for special models such as scatter, organization relationships and schedules.',
+  items: { type: 'object', additionalProperties: false, properties: DRAFT_VIEW },
+} as const
+
 export const DRAFT_APPEARANCE = {
-  design: { type: 'object', additionalProperties: false, description: 'Progressive design. frame saves page bounds only. plan saves ordered areas without drawing unless charts are explicitly requested. render changes one areaId or remaining unblocked areas. Reuse stored sample IDs.',
+  repairAreaId: { ...STRING, description: 'Only after a whole-page submission identifies a repairable area in this turn. Send just that area in the same views or charts format. Omit design and unchanged datasets.' },
+  design: { type: 'object', additionalProperties: false, description: 'A JSON object, never a quoted JSON string. frame saves page bounds only. plan saves ordered areas without drawing unless charts are explicitly requested. render changes one areaId or remaining unblocked areas. Reuse stored sample IDs.',
     properties: {
       action: { ...REQUIRED_STRING, enum: ['frame','plan','render','defer','resume','review'] },
       width: { type: 'integer' }, height: { type: 'integer' }, scroll: { type: 'boolean' }, areaId: STRING, remaining: { type: 'boolean' },
@@ -87,15 +126,44 @@ export const REVISION = {
   revisionId: { ...STRING, description: 'Base revision of the artifact being updated.' },
 } as const
 
-export function galleryDraftToolSchema(componentIds: readonly string[] = []) {
+export function galleryDraftToolSchema(componentIds: readonly string[] = [], compact = false) {
   const properties = componentIds.length ? { ...DRAFT_CHART, componentId: { ...REQUIRED_STRING, enum: componentIds } } : DRAFT_CHART
+  const view = componentIds.length ? { ...DRAFT_VIEW, componentId: { ...REQUIRED_STRING, enum: componentIds } } : DRAFT_VIEW
   return {
     name: 'visual_workbench',
     description: 'Create or revise a visual draft with registered components, layout and styles. Data binding takes place in the canvas.',
     parameters: {
       ...parameterSchemaSpecToJsonSchema({
-        kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE, ...DRAFT_UPDATE,
-        charts: { type: 'array', description: 'For a first layout, send components, variants, business titles and sizes. Omit both draftExamples and every chart.example to preview with local samples. Supply synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } },
+        kind: { ...REQUIRED_STRING, enum: ['draft'] }, title: DRAFT_TITLE, ...REVISION, ...DRAFT_APPEARANCE,
+        ...(compact ? { views: { ...DRAFT_VIEWS, description: 'Semantic expressions compiled into registered components. Include all requested areas and their views.',
+          items: { ...DRAFT_VIEWS.items, properties: view } } } : { ...DRAFT_UPDATE, views: DRAFT_VIEWS,
+          charts: { type: 'array', description: 'Send components, variants, business titles and sizes. Omit draftExamples and every chart.example to preview with local samples. Send synthetic rows for specific business labels, calculations or relationships.', items: { type: 'object', additionalProperties: false, properties } } }),
+      }),
+      additionalProperties: false,
+    },
+  }
+}
+
+export const DRAFT_ADVISOR_PARAMETERS = {
+  areaId: { ...REQUIRED_STRING, description: 'Stable ID of the area the user wants to design.' },
+  question: { ...REQUIRED_STRING, description: 'A short business-facing question.' },
+  draftExamples: DRAFT_APPEARANCE.draftExamples,
+  options: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
+    label: REQUIRED_STRING, reason: REQUIRED_STRING, views: DRAFT_VIEWS,
+    charts: { type: 'array', items: { type: 'object', additionalProperties: false, properties: DRAFT_CHART } },
+  } } },
+} as const
+
+export function compactAdvisorSchema(name: string) {
+  const { options } = DRAFT_ADVISOR_PARAMETERS
+  const { charts: _charts, ...properties } = options.items.properties
+  return {
+    name,
+    description: 'Prepare two to four executable expressions for this area and present a native choice. The program compiles each view and checks shared samples before presenting the choices.',
+    parameters: {
+      ...parameterSchemaSpecToJsonSchema({
+        ...DRAFT_ADVISOR_PARAMETERS,
+        options: { ...options, items: { ...options.items, properties: { ...properties, views: { ...properties.views, required: true } } } },
       }),
       additionalProperties: false,
     },

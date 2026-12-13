@@ -22,6 +22,30 @@ test('entry restores a blank selection without allowing cross-workspace reads', 
   assert.equal((await next.post('gallery-creation-summary', { sessionId: 'foreign' })).ok, false)
 })
 
+test('the template route keeps bundled example datasets and strips business records', async t => {
+  const { post, reload, templates } = await fixture(t)
+  const profile = templates.find(doc => doc.id === 'template-employee-portrait')
+  const business = structuredClone(profile)
+  business.id = 'custom-fixture'
+  business.dataSources[0].classification = 'internal'
+  business.dataSources[0].dataset.status = 'ready'
+  templates.push(business)
+  await post('gallery-workspace-open')
+  const { activeSessionId: sessionId } = await post('gallery-session-create')
+  assert.deepEqual(await post('gallery-creation-context', { sessionId, components: [], templateId: profile.id }), { ok: true })
+  const next = reload()
+  await next.gallery.loadCreation(sessionId)
+  assert.deepEqual(next.gallery.creationTemplateFor(sessionId), profile)
+
+  assert.deepEqual(await post('gallery-creation-context', { sessionId, components: [], templateId: business.id }), { ok: true })
+  const updated = reload()
+  await updated.gallery.loadCreation(sessionId)
+  const scrubbed = updated.gallery.creationTemplateFor(sessionId)
+  assert.ok(scrubbed.dataSources.every(source => source.rows.length === 0 && source.classification === 'pending'))
+  assert.ok(scrubbed.pages[0].blocks.every(block => !block.binding.datasetId && !block.binding.version))
+  assert.deepEqual(scrubbed.pages[0].filters[0].options, [])
+})
+
 test('provisioning is idempotent and creating an untitled chat leaves the native title unpinned', async t => {
   const { post, native, reload } = await fixture(t)
   const [opened, repeated] = await Promise.all([post('gallery-workspace-open'), post('gallery-workspace-open')])
@@ -117,13 +141,51 @@ test('numbering a long duplicate retains the suffix within the native title byte
   assert.ok(Buffer.byteLength(renamed, 'utf8') <= 80)
 })
 
+test('a direct draft cannot save an empty frame or leave part of the requested layout unresolved', async t => {
+  const { gallery, post } = await fixture(t)
+  await post('gallery-workspace-open')
+  const { activeSessionId: sessionId } = await post('gallery-session-create')
+  const signal = t.signal
+  gallery.beginDraftTurn(sessionId, 1, { fullDraft: true, draft: true, force: true, local: false, allowQuestion: false,
+    goal: {}, mode: 'draft', remainingQuestions: 0, requirements: '直接出稿', constraints: '直接出稿', latestRequirement: '直接出稿', newArtifact: false })
+  const write = () => assert.fail('An incomplete draft must fail before writing')
+  assert.throws(() => gallery.runDraft(sessionId, { kind: 'draft', design: { action: 'frame' } }, signal, write), /直接出稿/u)
+  assert.throws(() => gallery.runDraft(sessionId, { kind: 'draft', design: { action: 'plan',
+    areas: [{ id: 'trend' }, { id: 'detail' }] }, charts: [{ areaId: 'trend', componentId: 'chart.line' }] }, signal, write), /全部 charts/u)
+})
+
+test('a failed full draft can retry just the reported area while preserving shared rows', async t => {
+  const { gallery, post, DraftAreaError } = await fixture(t)
+  await post('gallery-workspace-open')
+  const { activeSessionId: sessionId } = await post('gallery-session-create')
+  gallery.beginDraftTurn(sessionId, 1, { fullDraft: true, draft: true, force: true, local: false, allowQuestion: false,
+    goal: {}, mode: 'draft', remainingQuestions: 0, requirements: '直接出稿', constraints: '直接出稿', latestRequirement: '直接出稿', newArtifact: false })
+  const trend = { areaId: 'trend', componentId: 'chart.line', dataset: 'shared' }
+  const shared = { id: 'shared', rows: [{ 人数: 1 }] }
+  const design = { action: 'plan', areas: [{ id: 'trend' }, { id: 'detail' }] }
+  await assert.rejects(gallery.runDraft(sessionId, { kind: 'draft', design, views: [
+    trend, { areaId: 'detail', componentId: 'chart.pie', dataset: 'shared' },
+  ], draftExamples: [shared] }, t.signal, async () => { throw new DraftAreaError('invalid-draft-example', 'detail', '需要分组。') }), /repairAreaId="detail"/u)
+  const repair = { kind: 'draft', repairAreaId: 'detail', views: [{ componentId: 'ui.table', dataset: 'shared' }] }
+  const expected = { receipt: {}, doc: {} }
+  assert.throws(() => gallery.runDraft(sessionId, { ...repair, draftExamples: [{ ...shared, rows: [{ 人数: 2 }] }] }, t.signal,
+    async () => assert.fail('Shared rows must be protected')), /其他区域引用/u)
+  assert.equal(await gallery.runDraft(sessionId, repair, t.signal, async input => {
+    assert.deepEqual(input.design, design)
+    assert.deepEqual(input.views, [trend, { ...repair.views[0], areaId: 'detail' }])
+    assert.deepEqual(input.draftExamples, [shared])
+    return expected
+  }), expected)
+})
+
 async function fixture(t) {
   const temporary = await mkdtemp(join(tmpdir(), 'workbench-gallery-test-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const bundle = join(temporary, 'fixture.mjs')
-  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/gallery-workspace'; export * from './src/host/routes'; export * from './src/host/storage';` },
+  await esbuild.build({ stdin: { resolveDir: root, contents: `export * from './src/host/gallery-workspace'; export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/shared/datasetTemplates'; export { DraftAreaError } from './src/host/draft-view';` },
     outfile: bundle, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs } })
-  const { GalleryWorkspaceStore, storageRootOf, mountRoutes } = await import(pathToFileURL(bundle))
+  const { GalleryWorkspaceStore, storageRootOf, mountRoutes, createDatasetTemplates, DraftAreaError } = await import(pathToFileURL(bundle))
+  const templates = createDatasetTemplates()
   const storage = storageRootOf(join(temporary, 'profile'))
   const native = {
     workspaces: new Map(), sessions: new Map([['foreign-session', { id: 'foreign-session', name: 'Other workspace' }]]), created: [],
@@ -166,12 +228,12 @@ async function fixture(t) {
     assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) {
       routes.set(route.path, route.fetch)
       return () => routes.delete(route.path)
-    } } }, { storage, templates: () => [], galleryWorkspace }), true)
+    } } }, { storage, templates: () => templates, galleryWorkspace }), true)
     return { gallery: galleryWorkspace, async post(route, data = {}) {
       const path = `/api/zx-visual-workbench/${route}`
       assert.ok(routes.has(path), 'missing gallery route ' + path)
       return (await routes.get(path)(new Request(`http://localhost${path}`, { method: 'POST', body: JSON.stringify(data) }))).json()
     } }
   }
-  return { ...reload(), native, reload }
+  return { ...reload(), native, reload, templates, DraftAreaError }
 }

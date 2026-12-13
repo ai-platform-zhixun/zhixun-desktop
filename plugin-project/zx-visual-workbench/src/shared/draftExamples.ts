@@ -91,6 +91,18 @@ export function validateDraftExample(value: unknown, fields?: readonly ExampleFi
   if (componentId === 'chart.map' && !rows.some(row => row.type === 'city' && mapping.label && typeof row[mapping.label] === 'string'
     || row.type === 'route' && typeof row.source === 'string' && typeof row.target === 'string'
     || mapping.category && chinaProvince.test(String(row[mapping.category] ?? '').trim()))) return undefined
+  if (componentId === 'process.gantt') {
+    const tasks = rows.filter(row => {
+      const type = String(row.type ?? '').trim().toLowerCase()
+      return type !== 'link' && type !== 'edge' && (type === 'node' || row.target === undefined || row.source !== undefined)
+    })
+    const { label, time, detail } = mapping
+    if (!label || !time || !detail || !tasks.length || tasks.some(row => {
+      const start = Date.parse(String(row[time] ?? ''))
+      const finish = Date.parse(String(row[detail] ?? ''))
+      return !String(row[label] ?? '').trim() || !Number.isFinite(start) || !Number.isFinite(finish) || finish < start
+    })) return undefined
+  }
   const example = { rows, mapping }
   return componentId ? normalizeDraftRelation(example, componentId) : example
 }

@@ -3,6 +3,14 @@ import { isRecord } from './schema.ts'
 
 export type { DatasetSnapshot } from './types'
 
+export function isSampleDataset(source: DataSource): boolean {
+  return source.classification === 'sample' || source.dataset?.status === 'sample'
+}
+
+export function hasBusinessData(doc: WorkbenchDoc): boolean {
+  return doc.dataSources.some(source => source.rows.length > 0 && !isSampleDataset(source))
+}
+
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const aggregations = ['sum', 'count', 'countDistinct', 'avg', 'min', 'max']
 const periods = ['day', 'month', 'quarter', 'year']

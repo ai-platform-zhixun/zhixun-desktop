@@ -1,6 +1,6 @@
 import { validateDraftExample } from '../shared/draftExamples'
 import { namedDraftRelation } from '../shared/draftRelations'
-import { contextualExamplePlans, inferDraftPlanId, requiresCustomTravelExample } from '../shared/draftPlans'
+import { contextualExamplePlans, inferDraftPlanId, requiresCustomTravelExample, type DraftPlanId } from '../shared/draftPlans'
 import { findDraftExampleScene, sceneDraftExample } from '../shared/draftSceneExamples'
 import { travelDraftExample, travelExampleMatchesGoal } from '../shared/draftTravelExample'
 import type { DraftExample, WorkbenchDoc } from '../shared/types'
@@ -8,19 +8,19 @@ import type { CatalogComponent } from './session-workbench'
 
 /** Persist the example with the version while leaving the business binding pending. */
 export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly CatalogComponent[],
-  { brief, hasSubject, hasModelExamples, requiredRelations, pageId, layoutOnly }: { brief: string; hasSubject: boolean; hasModelExamples: boolean; layoutOnly?: boolean;
+  { brief, hasSubject, hasModelExamples, requiredRelations, pageId, layoutOnly, preset }: { brief: string; hasSubject: boolean; hasModelExamples: boolean; layoutOnly?: boolean; preset?: DraftPlanId;
     requiredRelations?: ReadonlySet<string>; pageId?: string }): WorkbenchDoc {
   const definitions = new Map(catalog.map(component => [component.id, component]))
   const lang = /[\p{Script=Han}]/u.test(brief || doc.name) ? 'zh' : 'en'
   return { ...doc, pages: doc.pages.map(page => {
     if (pageId !== undefined && page.id !== pageId) return page
     const context = [brief, doc.name, page.name, ...page.blocks.map(block => block.title ?? '')].join('\n')
-    const plan = inferDraftPlanId(context)
+    const plan = preset ?? inferDraftPlanId(context)
     const countOnly = plan === 'travel-count'
     const travel = plan === 'travel' || countOnly
     const customTravel = travel && requiresCustomTravelExample(context)
     const scene = findDraftExampleScene(doc, page)
-    const contextual = contextualExamplePlans.has(plan) || scene.id === 'attrition' || Boolean(doc.templateId)
+    const contextual = preset !== undefined || contextualExamplePlans.has(plan) || scene.id === 'attrition' || Boolean(doc.templateId)
     const requiresExample = customTravel || !travel && (hasModelExamples || hasSubject && !contextual)
     const blocks = page.blocks.map((block, index) => {
       const component = definitions.get(block.componentId)
@@ -41,13 +41,13 @@ export function prepareDraftExamples(doc: WorkbenchDoc, catalog: readonly Catalo
           : { name: 'Sample employee', title: 'Data analyst', department: 'Operations', details: 'Education:Bachelor’s|Tenure:3 years|Level:P5|Location:Hangzhou' }],
         mapping: { label: 'name', category: 'title', group: 'department', detail: 'details' },
       } : travel ? travelDraftExample(block, lang, countOnly) : sceneDraftExample(block, component, scene, lang, index)
-      if (!sample) return block
+      if (!sample) return preset ? { ...block, previewSample: 'component' as const } : block
       const mapping = Object.fromEntries(component.fields.flatMap(field => {
         const column = sample.mapping[field.key]
         return column === undefined ? [] : [[field.key, column]]
       }))
       const draftExample = validateDraftExample({ rows: sample.rows, mapping }, component.fields, component.id)
-      return draftExample ? { ...block, draftExample } : block
+      return draftExample ? { ...block, draftExample } : preset ? { ...block, previewSample: 'component' as const } : block
     })
     return { ...page, blocks }
   }) }

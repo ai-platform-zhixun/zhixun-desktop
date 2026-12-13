@@ -2,6 +2,7 @@ import type { Block, DataSource, Page, WorkbenchDoc } from '../../shared/types'
 import { inferDraftPlanId, requiresCustomTravelExample } from '../../shared/draftPlans'
 import { draftCardTitles } from '../../shared/draftTitles'
 import { validateDraftExample } from '../../shared/draftExamples'
+import { isSampleDataset } from '../../shared/datasetSnapshot'
 import { makeT, type Lang } from '../i18n'
 import { registry } from '../registry'
 import { componentSample } from './ComponentSample'
@@ -74,7 +75,10 @@ export function draftPreviewDocument(doc: WorkbenchDoc, pageIndex: number, lang:
         props: { text: `${t('draft.unavailableComponent')} (${block.componentId})` }, style: {} }
     }
     const source = sources.get(block.binding.sourceId)
-    if (source && source.classification !== 'pending' && !block.binding.pending) return block
+    if (source && source.classification !== 'pending' && !block.binding.pending) {
+      illustrative ||= isSampleDataset(source)
+      return block
+    }
     if (source?.dataset?.status === 'unreadable' || block.binding.version || block.binding.datasetId) return block
     const proposed = validateDraftExample(block.draftExample, component.fields, component.id)
     const example = proposed && (!travel || customTravel || travelExampleMatchesGoal(proposed, block.title ?? '', countOnly)) ? proposed : undefined

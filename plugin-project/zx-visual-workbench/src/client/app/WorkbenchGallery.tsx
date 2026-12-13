@@ -1,5 +1,3 @@
-import { suggestedStoryboard } from '../../shared/draftStoryboard'
-import { DraftPlanner } from './DraftPlanner'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import type { WorkspaceHistory } from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -7,7 +5,7 @@ import { api, type GalleryWorkspaceState, type TemplateMeta } from '../api'
 import { GALLERY_TEMPLATE_CATEGORIES, galleryTemplateCategory, type GalleryTemplateCategory } from '../../shared/galleryTemplates'
 import { insertComponent } from '../../shared/editing'
 import type { OfficialExample } from '../../shared/officialExamples'
-import { DRAFT_PLANS, inferDraftPlanId } from '../../shared/draftPlans'
+import { DRAFT_PLANS, inferDraftPlanId, QUICK_DRAFT_PLANS, quickDraftPrompt, templateDraftPrompt } from '../../shared/draftPlans'
 import { splitGallerySessionTitle, uniqueGallerySessionTitles } from '../../shared/gallerySessionTitles'
 import type { CreationComponent, ProjectMeta, WorkbenchDoc } from '../../shared/types'
 import { loadSessionWorkbench, publishWorkbenchOpen, type WorkbenchReceipt } from '../sessionNavigation'
@@ -64,7 +62,7 @@ const COPY = {
     exampleItems: '个样例', libraryKinds: { all: '全部', bindable: '可绑定数据', sample: '内置样例' },
     libraryKindLabel: '显示内容', chartType: '图形与功能', allChartTypes: '全部图形',
     originalData: '内置样例数据', addToCanvas: '添加到画布',
-    overview: '概览汇报', compare: '趋势对比', mix: '构成转化', delivery: '项目流程', personal: '我的模板', history: '历史会话', current: '当前会话',
+    overview: '概览汇报', compare: '趋势对比', mix: '构成转化', delivery: '项目流程', workforce: '人力资源', personal: '我的模板', history: '历史会话', current: '当前会话',
     title: '数图工作台', gallery: '作品', search: '搜索作品', searchTemplates: '搜索模板名称或用途', templateCount: '套模板', noTemplates: '没有符合条件的模板', myTemplatesEmpty: '在画布中将作品保存为工作台模板后，就能在这里使用。', masonry: '瀑布流', grid: '整齐网格', layout: '展示方式',
     details: '查看详情', closeDetails: '关闭详情', noWorks: '没有符合条件的作品', preview: '预览', items: '件作品',
     create: '新建数图', creationGuide: '描述你关心的问题，先用示意数据看效果。', promptHeading: '快速出草稿', useRecommendation: '按推荐生成',
@@ -89,7 +87,7 @@ const COPY = {
     exampleItems: 'samples', libraryKinds: { all: 'All', bindable: 'Data-bindable', sample: 'Built-in samples' },
     libraryKindLabel: 'Show', chartType: 'Chart type and features', allChartTypes: 'All chart types',
     originalData: 'Built-in sample data', addToCanvas: 'Add to canvas',
-    overview: 'Reports', compare: 'Trends and comparisons', mix: 'Breakdown and conversion', delivery: 'Projects and processes', personal: 'My templates', history: 'Recent chats', current: 'Current chat',
+    overview: 'Reports', compare: 'Trends and comparisons', mix: 'Breakdown and conversion', delivery: 'Projects and processes', workforce: 'Human resources', personal: 'My templates', history: 'Recent chats', current: 'Current chat',
     title: '数图工作台', gallery: 'Work gallery', search: 'Search work', searchTemplates: 'Search templates by name or purpose', templateCount: 'templates', noTemplates: 'No matching templates', myTemplatesEmpty: 'Save a workbench as a template in the canvas to use it here.', masonry: 'Masonry', grid: 'Even grid', layout: 'Gallery layout',
     details: 'View details', closeDetails: 'Close details', noWorks: 'No matching work', preview: ' preview', items: 'items',
     create: 'New work', creationGuide: 'Describe your goal to preview a draft with sample data.', promptHeading: 'Create a quick draft', useRecommendation: 'Use recommended layout',
@@ -106,7 +104,6 @@ const COPY = {
   },
 }
 
-const QUICK_PLANS = DRAFT_PLANS.filter(plan => ['overview', 'trends', 'comparison', 'hiring', 'organization', 'project'].includes(plan.id))
 interface RefinedDraft {
   sessionId: string
   original: string
@@ -205,7 +202,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const sidebarOpen = reviewing ? reviewSidebar : browseSidebar
   const setSidebarOpen = reviewing ? setReviewSidebar : setBrowseSidebar
   const [pickCount, setPickCount] = useState(0)
-  const [planner, setPlanner] = useState<{ id: string; goal: string; rev: number }>()
   const [historyOpen, setHistoryOpen] = useState(true)
   const [projects, setProjects] = useState<ProjectMeta[]>()
   const [sessionWorks, setSessionWorks] = useState<WorkbenchReceipt[]>()
@@ -279,7 +275,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
   const creationChat = Boolean(visibleChat && creationId === visibleChat.id)
   useEffect(() => {
     const node = composerRegion.current
-    setPlanner(undefined)
     setReviewSidebar(false)
     if (!node) { setReviewing(false); return }
     const sync = () => {
@@ -604,9 +599,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
       setPickCount(picked.length)
       showChat(id, true, template?.name)
       if (template && onPrepareTemplatePrompt) {
-        const instruction = lang === 'zh'
-          ? `请基于「${template.name}」生成样式草稿，沿用模板的布局和组件。完成后让我预览，进入画布后再绑定数据。`
-          : `Create a visual draft from “${template.name}” using its layout and components. Show the draft for review so I can bind data in the canvas.`
+        const instruction = templateDraftPrompt(template.name, lang)
         if (!await onPrepareTemplatePrompt(id, instruction) && mounted.current) setError(copy.promptUnavailable)
       }
     } catch (failure) {
@@ -851,7 +844,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
         </div>}
         {visibleChat && <aside className="vw-gallery-chat" aria-label={copy.chat} data-open={chatOpen} aria-hidden={!chatOpen}>
           <header>
-            <h2 title={chatName(visibleChat)}>{reviewing ? (lang === 'zh' ? '数图会话' : 'Conversation') : creationChat && visibleChat.blank ? copy.create : chatName(visibleChat)}</h2>
+            {!reviewing && <h2 title={chatName(visibleChat)}>{creationChat && visibleChat.blank ? copy.create : chatName(visibleChat)}</h2>}
             <button type="button" className="vw-gallery-button" aria-label={copy.closeChat} title={copy.closeChat}
               onClick={() => {
                 if (entry) navigateTo({ kind: 'all' })
@@ -875,19 +868,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           {creationChat && visibleChat.blank && !activeTemplate && <div className="vw-gallery-start">
             <section className="vw-gallery-start-capabilities" aria-label={copy.create}>
               <div className="vw-gallery-start-methods">
-                {lang === 'zh' && !pickCount && <button type="button" className="vw-gallery-button" aria-label="分步设计" title="通过对话确定画幅和内容，逐区出图" onClick={() => {
-                  const input = onReadPrompt?.(visibleChat.id)
-                  if (!input || input.attachmentIds?.length || input.occurrences?.length) { setError(copy.refineError); return }
-                  setError('')
-                  const goal = input.draft.trim()
-                  const { dimension, measure, sections } = suggestedStoryboard(goal)
-                  if (!goal.includes(dimension) || !goal.includes(measure) || sections.length < 2) {
-                    const guided = [goal, '请逐步设计，用选项确认未明确的目标和画幅，先看分区。'].filter(Boolean).join('\n')
-                    if (!onSubmitPrompt?.(visibleChat.id, guided, input.draftRev)) setError(copy.refineError)
-                    return
-                  }
-                  setPlanner({ id: visibleChat.id, goal: input.draft, rev: input.draftRev })
-                }}><strong>分步设计</strong><span>确定画幅、页面内容和各区表达</span><span aria-hidden="true">›</span></button>}
                 <button type="button" className="vw-gallery-button" aria-label={copy.fromTemplate} title={copy.templateDescription} onClick={showTemplates}>
                   <strong>{copy.fromTemplate}</strong><span>{copy.templateDescription}</span><span aria-hidden="true">›</span></button>
                 <button type="button" className="vw-gallery-button" aria-label={copy.chooseComponents} title={copy.componentDescription} onClick={() => {
@@ -900,10 +880,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
             </section>
             <section className="vw-gallery-start-prompts" aria-label={copy.promptHeading}>
               <h3>{copy.promptHeading}</h3>
-              <div>{QUICK_PLANS.map(plan => <button type="button" className="vw-gallery-button" key={plan.id} disabled={draftTargetPending}
-                onClick={() => sendPrompt(visibleChat.id, lang === 'zh'
-                  ? `请使用「${plan.name.zh}」方案（${plan.id}），直接生成一页数图草稿。`
-                  : `Create a visual draft now using the “${plan.name.en}” plan (${plan.id}).`)}>{plan.name[lang]}</button>)}</div>
+              <div>{QUICK_DRAFT_PLANS.map(plan => <button type="button" className="vw-gallery-button" key={plan.id} disabled={draftTargetPending}
+                onClick={() => sendPrompt(visibleChat.id, quickDraftPrompt(plan, lang))}>{plan.name[lang]}</button>)}</div>
               <div>
                 <button type="button" className="vw-gallery-button" disabled={draftTargetPending} onClick={() => generateRecommendation(visibleChat.id)}>{copy.useRecommendation}</button>
               </div>
@@ -911,12 +889,6 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
           </div>}
         </aside>}
       </section>
-      {planner && planner.id === visibleChat?.id && <DraftPlanner key={planner.id} goal={planner.goal} theme={theme}
-        close={() => setPlanner(undefined)} submit={prompt => {
-          if (draftTargetPending || !onSubmitPrompt?.(planner.id, prompt, planner.rev)) return false
-          setPlanner(undefined)
-          return true
-        }} />}
       {refined && visibleChat?.id === refined.sessionId && <GalleryDetails title={copy.refine} description="" closeLabel={copy.cancel}
         onClose={closeRefinement}>
         <form className="vw-gallery-refine" onSubmit={event => { event.preventDefault(); generateRefined(refined) }}>

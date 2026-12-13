@@ -153,6 +153,7 @@ export interface PageFilter {
   field: string
   options: string[]
   defaultValue?: string
+  required?: true
 }
 
 /** Business context retained with the exact page revision it produced. */

@@ -119,9 +119,16 @@ export function assertPendingSources(doc) {
 
 export function assertDraftLayout(doc) {
   for (const page of doc.pages) {
-    const boxes = page.blocks.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))
+    const design = page.draftContext?.design
+    const freeform = page.positioning === 'freeform'
+    const maxWidth = freeform ? design?.width ?? Infinity : 12
+    const maxHeight = freeform && design && !design.scroll ? design.height : Infinity
+    const boxes = page.blocks.map(({ id, x, y, w, h, width, height }) => ({
+      id, x, y, w: freeform ? width : w, h: freeform ? height : h,
+    }))
     for (const [index, box] of boxes.entries()) {
-      assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 && box.x + box.w <= 12, box.id)
+      assert.ok(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 &&
+        box.x + box.w <= maxWidth && box.y + box.h <= maxHeight, box.id)
       for (const other of boxes.slice(0, index)) {
         const overlap = box.x < other.x + other.w && other.x < box.x + box.w &&
           box.y < other.y + other.h && other.y < box.y + box.h

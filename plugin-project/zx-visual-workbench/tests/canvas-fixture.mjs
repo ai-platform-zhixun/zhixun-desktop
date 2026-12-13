@@ -18,3 +18,24 @@ export async function fixture() {
         binding:{sourceId:'input',mapping:{},transforms:[]}},
     ]}] }
 }
+
+// Run in Chromium, where the computed color may use the CSS color() function.
+export function buttonContrast(button) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const context = canvas.getContext('2d', { willReadFrequently:true })
+  function paint(color) {
+    context.fillStyle = color
+    context.fillRect(0,0,1,1)
+    const [r,g,b] = Array.from(context.getImageData(0,0,1,1).data.slice(0,3), channel => {
+      const v = channel / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const layers = []
+  for (let el = button; el; el = el.parentElement) layers.unshift(getComputedStyle(el).backgroundColor)
+  const bg = layers.map(paint).at(-1)
+  const fg = paint(getComputedStyle(button).color)
+  return (Math.max(bg,fg) + 0.05) / (Math.min(bg,fg) + 0.05)
+}

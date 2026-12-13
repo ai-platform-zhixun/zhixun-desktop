@@ -92,6 +92,7 @@ export type BlockFilterListener = (blockId: string, filter: FilterState) => void
 export class FilterStore {
   private revision = 0
   private readonly states = new Map<string, FilterState>()
+  private readonly scopes = new Map<string, FilterState>()
   private readonly transient = new Map<string, FilterState>()
   private readonly snapshots = new Map<string, FilterState>()
   private readonly listeners = new Set<BlockFilterListener>()
@@ -128,10 +129,24 @@ export class FilterStore {
     for (const id of changed) this.notify(id)
   }
 
+  scopeOf(blockId: string): FilterState {
+    return this.scopes.get(blockId) ?? EMPTY_FILTER
+  }
+
+  setScope(blockId: string, scope: FilterState): void {
+    const current = this.scopeOf(blockId)
+    const entries = Object.entries(scope)
+    if (entries.length === Object.keys(current).length && entries.every(([field, value]) => current[field] === value)) return
+    if (entries.length) this.scopes.set(blockId, scope)
+    else this.scopes.delete(blockId)
+    this.notify(blockId)
+  }
+
   of(blockId: string): FilterState {
     const cached = this.snapshots.get(blockId)
     if (cached !== undefined) return cached
-    const merged = { ...this.states.get('*'), ...this.states.get(blockId), ...this.transient.get('*'), ...this.transient.get(blockId) }
+    const merged = { ...this.states.get('*'), ...this.states.get(blockId), ...this.transient.get('*'), ...this.transient.get(blockId),
+      ...this.scopeOf(blockId) }
     const snapshot = Object.keys(merged).length === 0 ? EMPTY_FILTER : merged
     this.snapshots.set(blockId, snapshot)
     return snapshot

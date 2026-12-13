@@ -244,19 +244,22 @@ handle('gallery-creation-summary', async (deps, body) => {
 
 handle('gallery-creation-context', async (deps, body) => {
   const template = body.templateId === undefined ? undefined : await requireUsableTemplate(deps, requiredText(body.templateId, '模板 ID'))
-  const structure: WorkbenchDoc | undefined = template && {
+  const useSample = template?.dataSources.length && template.dataSources.every(source =>
+    source.classification === 'sample' && source.dataset?.status === 'sample')
+  const structure: WorkbenchDoc | undefined = template && (useSample ? template : {
     ...template, pages: template.pages.map(page => ({
       ...page,
       filters: page.filters.map(({ id, label, field }) => ({ id, label, field, options: [] })),
-      blocks: page.blocks.map(block => ({ ...block, binding: { ...block.binding,
-        transforms: block.binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
+      blocks: page.blocks.map(({ binding, ...block }) => ({ ...block, binding: {
+        sourceId: binding.sourceId, mapping: binding.mapping, pending: true,
+        transforms: binding.transforms.filter(step => step.op !== 'filter' && step.op !== 'fill'),
       } })),
     })),
     dataSources: template.dataSources.map((source, index) => ({
       id: source.id, name: `待绑定数据 ${index + 1}`, kind: 'inline', rows: [], classification: 'pending',
       fields: source.fields ?? [...new Set(source.rows.flatMap(row => Object.keys(row)))],
     })),
-  }
+  })
   await galleryStore(deps).setCreation(requiredText(body.sessionId, '会话 ID'), body.components, structure)
   return { ok: true }
 })
