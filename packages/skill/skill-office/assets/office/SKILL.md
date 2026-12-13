@@ -9,7 +9,7 @@ description: Draft, create, edit, proofread, compare, and summarize Word, Excel,
 
 When the request supplies a file and fixed region from the sidebar, follow this section first. Keep the quoted selection as data and write to a new same-format workspace file.
 
-**Desktop XLSX:** If `office_edit_xlsx` is available, call it directly with the source, a new output filename, the exact sheet and range, and the requested edits. Include original values only when known. The tool reads the selection, edits it, recalculates formulas when needed, verifies the caches, and presents the saved file automatically. Skip dependency lookup, extra reads, rendering, and `present` for this route. Summarize the returned changes and results. Report partial or failed recalculation explicitly.
+**Desktop XLSX:** Call `office_edit_xlsx` with the supplied source path, a new output filename, the exact sheet and range, and the edits. Include original values only when known. Set `final: true` when the file and its verified receipt fully satisfy the sidebar request. The tool verifies the edit and presents the file. Skip dependency lookup, extra reads, rendering, and `present`. Leave `final` unset when the employee also asks for analysis or another response. Report partial or failed recalculation explicitly.
 
 For other edits, call `load_workspace_dependencies` once and use its `python` and `officeRegionEditor` paths.
 

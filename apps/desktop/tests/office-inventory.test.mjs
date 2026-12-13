@@ -72,7 +72,7 @@ test('the base-office manifest distributes only the unified Office Skill', async
   await createBasicOfficeManifest(input, output)
   const manifest = JSON.parse(await readFile(output, 'utf8'))
   assert.deepEqual(manifest.plugins, plugins)
-  assert.deepEqual(manifest.skills.map(({ name, version }) => ({ name, version })), [{ name: 'office', version: '0.1.8' }])
+  assert.deepEqual(manifest.skills.map(({ name, version }) => ({ name, version })), [{ name: 'office', version: '0.1.9' }])
   const skill = Buffer.from(manifest.skills[0].content, 'base64')
   assert.equal(createHash('sha256').update(skill).digest('hex'), manifest.skills[0].sha256)
   assert.match(skill.toString('utf8'), /office_edit_xlsx/u)

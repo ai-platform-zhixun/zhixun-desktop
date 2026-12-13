@@ -5,9 +5,12 @@ import { link, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import { FsError } from '@deepseek-ai/dsh-fs'
+import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { OfficeKitError, OfficeSourceKey } from '@deepseek-ai/dsh-office-kit'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
+import { isModelInvocable, renderSkillContent } from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tool-present/types'
 import { defineTool, type ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -35,6 +38,11 @@ const parameters = {
     },
   },
   recalculate: { type: 'boolean', description: 'Enable when the user asks to refresh calculated results. Formula edits always recalculate automatically.' },
+  final: {
+    type: 'boolean',
+    description: 'For a single fixed sidebar edit, set true when the revised file and its verification receipt fully satisfy the request. '
+      + 'Leave unset when the user also wants analysis, other tasks, or a separate written response.',
+  },
 } as const
 
 interface EditRequest {
@@ -44,6 +52,13 @@ interface EditRequest {
   range: string
   edits: readonly { cell: string; before?: CellValue; after: CellValue }[]
   recalculate?: boolean
+  final?: boolean
+}
+
+interface SidebarSelection {
+  file: string
+  sheet: string
+  range: string
 }
 
 interface EditReceipt {
@@ -63,19 +78,69 @@ interface EditResult extends EditReceipt {
   calculations?: CalculationReceipt
 }
 
+function sidebarSelection(message: UserMessage | undefined): SidebarSelection | undefined {
+  if (message?.content.length !== 1 || message.content[0]?.type !== 'text') return
+  const [heading, location, instruction] = message.content[0].text.split('\n', 3)
+  const prefix = '指定位置（JSON）：'
+  if (!heading?.startsWith('使用随包 Office 指定位置修订工具。')
+    || !location?.startsWith(prefix) || !instruction?.startsWith('修改要求：')) return
+  try {
+    const target = JSON.parse(location.slice(prefix.length))
+    const { sheet, range } = target?.region ?? {}
+    if (target?.kind !== 'xlsx' || typeof target.file !== 'string' || extensionOf(target.file) !== 'xlsx'
+      || typeof sheet !== 'string' || typeof range !== 'string') return
+    return { file: target.file, sheet, range }
+  } catch {
+    return undefined
+  }
+}
+
+function deliveryDescription(result: EditResult): string {
+  const cells = result.changes.slice(0, 3).map(({ cell, after }) => {
+    const calculation = result.calculations?.selectedResults.find(item => item.cell === cell && item.status === 'verified')
+    const value = calculation?.value === undefined ? '' : `，计算结果 ${calculation.value.slice(0, 80)}`
+    return `${cell} 改为 ${String(after ?? '空白').slice(0, 80)}${value}`
+  })
+  if (result.changes.length > cells.length) cells.push(`共修改 ${result.changes.length} 个单元格`)
+  if (result.recalculation === 'failed' || result.recalculation === 'partial') cells.push('部分公式结果待核对')
+  return cells.join('；')
+}
+
 /** Use the same Session delivery event as `present`, after the edited file has been committed. */
 export function registerXlsxEdit(ctx: Context, runtime: string): void {
   const prompt = ctx.get('systemPrompt')
   prompt?.section({
     name: 'office:xlsx-edit-delivery',
     order: prompt.getSectionOrder('DELIVERABLE_FILE_REFERENCES') + 1,
-    text: 'For a fixed Excel sidebar selection, use office_edit_xlsx directly. The result verifies the edit, '
-      + 'saves the workbook and publishes its file card. After success, reply with the change and any calculated '
-      + 'value or error from the receipt. Do not load a skill, re-open the saved file, invoke the shell or call '
-      + 'present solely for this completed Excel edit, even when the user requests a deliverable.',
+    text: 'For a fixed Excel sidebar selection, Office instructions are loaded in the current step. Call office_edit_xlsx '
+      + 'directly. Use final:true when the file and verified receipt complete the whole request. The tool publishes '
+      + 'the file card and can end such a turn. Additional user requests still need a response. Do not re-open the '
+      + 'saved file, invoke the shell, or call present solely to verify or deliver a successful edit.',
+  })
+  const selections = new WeakMap<Agent, { turn: number; selection: SidebarSelection }>()
+  ctx.on('agent/pre-step', async ({ agent, messages, turn, signal }, next) => {
+    const userMessages = messages.filter(message => message.source.kind === 'user')
+    const decision = await next()
+    if (decision.kind === 'reject') return decision
+    if (userMessages.length === 0) return decision
+    selections.delete(agent)
+    const selection = sidebarSelection(userMessages.length === 1 ? userMessages[0] : undefined)
+    if (selection === undefined || ctx.tools.get('office_edit_xlsx', agent) !== tool) return decision
+    const cwd = await ctx.workingDirectory.ensure(agent, signal)
+    const skill = await ctx.get('skills')?.get('office', { cwd, signal, scope: agent })
+    signal.throwIfAborted()
+    if (skill === undefined || !isModelInvocable(skill)) return decision
+    selections.set(agent, { turn, selection })
+    return {
+      ...decision,
+      messages: [...decision.messages, createUserMessage({
+        source: { kind: 'skill-invocation', name: 'office', form: 'instructions' },
+        content: [{ type: 'text', text: renderSkillContent(skill) }],
+      })],
+    }
   })
   const pending = new WeakMap<ToolExecution, EditResult>()
-  ctx.tools.register(defineTool({
+  const tool = defineTool({
     name: 'office_edit_xlsx',
     description: 'Edit and deliver an XLSX selection in one call. Use the supplied sheet, range and changes directly. '
       + 'Reads missing original cell values itself. Recalculates formula edits and saves verified values for the sidebar. '
@@ -123,10 +188,19 @@ export function registerXlsxEdit(ctx: Context, runtime: string): void {
     async execute(args, exec): Promise<EditResult> {
       const result = await editXlsx(ctx, runtime, args, exec)
       pending.set(exec, result)
+      const agent = exec.agent
+      const current = agent === undefined ? undefined : selections.get(agent)
+      if (args.final === true && agent !== undefined && current !== undefined
+        && ctx.agents.turnBoundaryOf(agent.session).lastTurn === current.turn
+        && args.input === current.selection.file && args.sheet === current.selection.sheet && args.range === current.selection.range
+        && (result.recalculation === 'complete' || result.recalculation === 'skipped')) {
+        exec.concludeTurn()
+      }
       return result
     },
     presentCall: args => ({ card: 'generic', title: `Edit ${args.sheet} · ${args.range}`, kind: 'other', locations: [{ path: args.input }] }),
-  }))
+  })
+  ctx.tools.register(tool)
   ctx.on('tools/result', (exec, result) => {
     const delivery = pending.get(exec)
     pending.delete(exec)
@@ -135,7 +209,8 @@ export function registerXlsxEdit(ctx: Context, runtime: string): void {
     const boundary = ctx.agents.turnBoundaryOf(session)
     if (boundary.openTurnStartSeq === null) return
     session.append('deliverables/presented', {
-      turn: boundary.lastTurn, callId: exec.callId, files: [{ path: delivery.file }],
+      turn: boundary.lastTurn, callId: exec.callId,
+      files: [{ path: delivery.file, description: deliveryDescription(delivery) }],
     })
   })
 }
@@ -237,7 +312,7 @@ async function editXlsx(ctx: Context, runtime: string, args: EditRequest, exec: 
     signal.throwIfAborted()
     // Publish a complete file atomically without replacing an existing destination.
     await link(revised, destination)
-    return result
+  return result
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(error => {
       ctx.logger.warn('office_edit_xlsx: temporary files could not be removed: %s', String(error))
