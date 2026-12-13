@@ -158,7 +158,8 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     if (!resultField.trim() || resultField.length > 48 || ['__proto__', 'constructor', 'prototype'].includes(resultField)) return invalid()
     return [{ [resultField]: sum }]
   }
-  if (typeof groupBy !== 'string' || typeof value !== 'string' || typeof output !== 'string' ||
+  const grouped = typeof groupBy === 'string'
+  if ((!grouped && (groupBy !== undefined || method !== 'ratio')) || typeof value !== 'string' || typeof output !== 'string' ||
     !output.trim() || output.length > 48 || output === groupBy || ['__proto__', 'constructor', 'prototype'].includes(output) ||
     !['sum', 'average', 'ratio'].includes(String(method)) || method === 'ratio' && typeof denominator !== 'string' ||
     order !== undefined && order !== 'asc' && order !== 'desc' ||
@@ -166,7 +167,7 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
 
   const groups = new Map<string | number, { sum: number; count: number; denominator: number }>()
   for (const row of rows) {
-    const group = row[groupBy]
+    const group = grouped ? row[groupBy] : 0
     const measure = row[value]
     const weight = method === 'ratio' && typeof denominator === 'string' ? row[denominator] : 0
     if (group === '' || typeof group !== 'number' && typeof group !== 'string' || typeof measure !== 'number' ||
@@ -189,5 +190,5 @@ export function aggregateDraftRows(rows: Rows | undefined, spec: unknown, title:
     totals.sort((a, b) => b.measure - a.measure)
     totals.splice(limit)
   } else if (order) totals.sort((left, right) => order === 'desc' ? right.measure - left.measure : left.measure - right.measure)
-  return totals.map(({ group, measure }) => ({ [groupBy]: group, [output]: measure }))
+  return totals.map(({ group, measure }) => ({ ...(grouped && { [groupBy]: group }), [output]: measure }))
 }

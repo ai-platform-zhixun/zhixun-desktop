@@ -45,7 +45,7 @@ const DRAFT_AGGREGATE = {
   type: 'object', additionalProperties: false,
   description: 'Compute from the same draftExamples rows as the table. Use total for a single additive value. Use groupBy for sum, average and ratio. Ratio divides the summed numerator by the summed denominator. Row-ratio divides each individual row and keeps its other columns for paired scatter plots.',
   properties: {
-    groupBy: { ...STRING, description: 'Required for grouped calculations. Omit for total and row-ratio.' },
+    groupBy: { ...STRING, description: 'Required for grouped calculations. Omit for total, an overall ratio, and row-ratio.' },
     value: REQUIRED_STRING, output: REQUIRED_STRING,
     method: { ...REQUIRED_STRING, enum: ['total', 'sum', 'average', 'ratio', 'row-ratio'] },
     denominator: { ...STRING, description: 'Numeric denominator column, required for ratio and row-ratio.' },

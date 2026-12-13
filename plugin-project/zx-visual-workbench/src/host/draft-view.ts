@@ -62,14 +62,14 @@ export function normalizeDraftViews(input: Record<string, unknown>, registry: re
       }
       const { method, denominator, percentage, order } = calculation
       const total = method === 'total'
-      if (series || (total ? dimension : !dimension)) return fail('汇总需明确唯一的分组列。总计省略分组。多维汇总请提交完整组件配置。')
+      if (series || (total ? dimension : !dimension && method !== 'ratio')) return fail('汇总需明确唯一的分组列。总计和整页单指标比率可省略分组。')
       if (method === 'ratio' && (typeof denominator !== 'string' || denominator === measure || !denominator.trim())) {
         return fail('请明确与分子不同的分母列。')
       }
       if (method !== 'ratio' && (denominator !== undefined || percentage !== undefined)) return fail('仅比率计算可以指定分母或百分比。')
       output = calculation.result === undefined ? title : requiredText(calculation.result, '指标名称')
       if (output === dimension) output = `${output}数值`
-      aggregate = { method, value: measure, output, ...(!total && { groupBy: dimension }), ...(method === 'ratio' && { denominator, percentage }), ...(order && { order }) }
+      aggregate = { method, value: measure, output, ...(dimension && { groupBy: dimension }), ...(method === 'ratio' && { denominator, percentage }), ...(order && { order }) }
     }
     const mapping: Record<string, string> = {}
     const values = fields.filter(field => field.role === 'value' && field.required)
