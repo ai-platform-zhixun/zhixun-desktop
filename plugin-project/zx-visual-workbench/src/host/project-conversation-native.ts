@@ -10,7 +10,7 @@ import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
 import { ToolCallId, isAgentLoopRequest, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
-import { projectToolSchema } from '@deepseek-ai/dsh-tools'
+import { projectToolSchema, type ToolExecutionInput } from '@deepseek-ai/dsh-tools'
 import { executeToolBatch, ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { NativeProjectConversations, ProjectConversationStore } from './project-conversations'
@@ -786,7 +786,17 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             })
           } })
       }
-      const pipeline = new ToolExecutionPipeline(scoped)
+      const pipeline = new class extends ToolExecutionPipeline {
+        override prepare(execution: ToolExecutionInput) {
+          if (project !== undefined || inCanvas() || execution.name !== 'visual_workbench' || !isRecord(execution.arguments)) {
+            return super.prepare(execution)
+          }
+          // The Session records the exact advertised call. Normalize only the inputs that reach the tool.
+          const raw = JSON.stringify(execution.arguments)
+          const args = normalizeDraftDesignArguments(raw, draftTurn()?.intent.outlineOnly)
+          return super.prepare(args === raw ? execution : { ...execution, arguments: JSON.parse(args) })
+        }
+      }(scoped)
       const allowsTool = (name: string) => {
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name) || !!editor() && name === DRAFT_QUESTION_TOOL
         const run = draftTurn()
@@ -820,12 +830,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           const blocked = advising || input.calls.some(call => call.name === DRAFT_QUESTION_TOOL)
             ? input.calls.filter(call => call.name === 'visual_workbench' || advising && call.name === DRAFT_QUESTION_TOOL) : []
           for (const call of blocked) pendingConfirmation.add(call.id)
-          const calls = project === undefined && !inCanvas() ? input.calls.map(call => {
-            if (call.name !== 'visual_workbench') return call
-            const args = normalizeDraftDesignArguments(call.arguments, draftTurn()?.intent.outlineOnly)
-            return args === call.arguments ? call : { ...call, arguments: args }
-          }) : input.calls
-          try { return await executeToolBatch({ ...input, calls }, pipeline, () => 1) }
+          try { return await executeToolBatch(input, pipeline, () => 1) }
           finally { for (const call of blocked) pendingConfirmation.delete(call.id) }
         },
       })

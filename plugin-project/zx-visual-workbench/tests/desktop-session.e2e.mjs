@@ -1125,10 +1125,18 @@ async function collectNativeDraftSteps(sessionId) {
           let args
           try { args = JSON.parse(requested?.data.arguments ?? '{}') }
           catch { args = {} }
+          let design = args?.design
+          if (typeof design === 'string') {
+            try { design = JSON.parse(design) }
+            catch { design = undefined }
+          }
+          const drawings = args?.views ?? args?.charts ?? design?.views ?? design?.charts
           return { ...call, turnStartEpochMs: start, requestMs: start === undefined ? undefined : (requested?.time ?? time) - start,
             resultMs: start === undefined || !outcome ? undefined : outcome.time - start,
             executionMs: requested && outcome ? outcome.time - requested.time : undefined,
             compactViews: args?.views?.length ?? args?.options?.filter(option => option?.views)?.length,
+            planAction: design?.action, plannedAreas: Array.isArray(design?.areas) ? design.areas.map(area => area?.id) : undefined,
+            drawingAreas: Array.isArray(drawings) ? drawings.map(item => item?.areaId) : undefined,
             error: outcome?.data.message.isError, errorCode: outcome?.data.error?.code, reason: outcome?.data.error?.reason?.slice(0, 240) }
         }),
         systemPromptChars: events.filter(event => event.type === 'system/message').map(event => ({

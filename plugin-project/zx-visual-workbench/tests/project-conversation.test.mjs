@@ -610,6 +610,24 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.equal(ctx.tools.checkGuards({ name: 'visual_workbench', agent: project }), undefined)
     assert.equal(ctx.tools.checkGuards({ name: 'local_terminal', agent: normal }), undefined)
 
+    const savedEvents = []
+    galleryAgent.session.append = (type, data) => {
+      savedEvents.push({ type, data })
+      return { seq: savedEvents.length }
+    }
+    const design = { action: 'plan', areas: [{ id: 'staff', title: '部门人员' }] }
+    const raw = JSON.stringify({ kind: 'draft', design: JSON.stringify(design) })
+    let received
+    const stopWatching = galleryAgent.ctx.tools.guard(execution => {
+      if (execution.name === 'visual_workbench') received = execution.arguments
+    })
+    try {
+      await ctx.tools.execute({ calls: [{ type: 'tool-call', id: 'serialized-design', name: 'visual_workbench', arguments: raw }],
+        agent: galleryAgent, toolSet: galleryToolSet, signal, log: { turn: 1, step: 1 } })
+      assert.equal(savedEvents.find(event => event.type === 'tool/call')?.data.arguments, raw)
+      assert.deepEqual(received, { kind: 'draft', design })
+    } finally { stopWatching() }
+
     const initial = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我想制作一个员工出勤情况的图' }] })
     const modelSelection = { provider: 'nobody', model: 'nobody' }
     const turnSignal = new AbortController().signal
