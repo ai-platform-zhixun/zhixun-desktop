@@ -4,31 +4,25 @@ import { BOARD_LAYOUTS, GROUP_LAYOUTS, compactStudioData, composeStudioPlans, em
 import type { Block, DataSource, ProjectMeta, StudioKind, StudioPlan, WorkbenchDoc } from '../../shared/types'
 import type { BlockPosition } from '../../shared/canvasGeometry'
 import { queryBlock } from '../../shared/datasetQuery'
-import { allowsWorkbenchComponent } from '../../shared/workbenchScope'
 import { api } from '../api'
 import { makeT, type Lang } from '../i18n'
 import { registry } from '../registry/index'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
-import { componentSample } from './ComponentSample'
-import { recommendComponentBinding } from './componentRecommendations'
 import { GalleryDetails } from './GalleryDetails'
-import { studioBindingBlock, StudioData, type StudioComponent } from './StudioData'
+import { studioBindingBlock, sourceColumns, StudioData, suggestedStudioMapping, type StudioComponent } from './StudioData'
+import { StudioAssistant } from './StudioAssistant'
+import { STUDIO_PALETTES, starterStudioComponents, StudioLibrary, studioCatalog, type StudioCardPreview } from './StudioLibrary'
+import { SchemaForm } from './SchemaForm'
 import { StudioStage } from './StudioStage'
 import { blankWorkbench } from './workbenchDocument'
 import { STUDIO_CSS } from './studio.css'
 
-const STUDIO_COMPONENTS = [
-  ['bar','chart.bar','柱状图','Column chart',{}], ['horizontal','chart.bar','横向条形图','Horizontal bar',{orientation:'horizontal'}],
-  ['pie','chart.pie','环形图','Donut',{mode:'donut'}], ['line','chart.line','折线图','Line chart',{}],
-  ['metric','ui.metric-card','指标卡','Metric card',{}], ['stacked','chart.bar','堆叠柱状图','Stacked column',{mode:'stacked'}],
-  ['table','ui.table','表格','Table',{}],
-] as const
 const LABELS = {
   zh:{chart:'制图',group:'制作图组',board:'制作看板'},en:{chart:'Chart Studio',group:'Chart group',board:'Dashboard'},
 }
 const AREA = 'aaaaaa'
 const MAX_SLOTS = 32
-type Dialog = {kind:'data';component:StudioComponent} | {kind:'asset'|'preview'|'save'|'size'|'link'|'compose'|'components'|'saveTemplate'}
+type Dialog = {kind:'data';component:StudioComponent} | {kind:'asset'|'preview'|'save'|'size'|'link'|'compose'|'components'|'saveTemplate'|'style'|'evidence'}
 
 const occupied = (doc: WorkbenchDoc, id: string) => doc.pages[0].blocks.some(block => block.studioSlot === id)
 const sample = (source: DataSource) => source.classification === 'sample' || source.dataset?.status === 'sample'
@@ -45,10 +39,11 @@ function rescale(doc: WorkbenchDoc, plan: StudioPlan, width: number, height: num
   return {...setStudioBlocks(doc,blocks),studio:{...plan,width,height,slots:plan.slots.map(slot => ({...slot,...map(slot)}))}}
 }
 
-export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, onAssistant, onDescribe, onLegacy }: {
+export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, onAssistant, onDescribe, onSuggest, onLegacy }: {
   kind: StudioKind; initial?: WorkbenchDoc; lang: Lang; theme: 'light'|'dark'
   onChange(doc: WorkbenchDoc): void; onDone(): void; onAssistant?: () => void
   onDescribe?: (description: string) => Promise<string>
+  onSuggest?: (brief: string) => Promise<string>
   onLegacy?: { label:string; run():void }[]
 }): ReactElement {
   const zh = lang === 'zh'
@@ -68,13 +63,13 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   const [projects,setProjects] = useState<ProjectMeta[]>([])
   const [libraryError,setLibraryError] = useState('')
   const [assetSearch,setAssetSearch] = useState('')
-  const [componentSearch,setComponentSearch] = useState('')
   const [patterns,setPatterns] = useState<number[]>([])
   const [customPatterns,setCustomPatterns] = useState<string[]>([])
   const [error,setError] = useState('')
   const [notice,setNotice] = useState('')
   const [loading,setLoading] = useState(false)
   const [summaryBusy,setSummaryBusy] = useState(false)
+  const [styleProps,setStyleProps] = useState<Block['props']>()
   const request = useRef(false)
   const alive = useRef(true)
   const undo = useRef<WorkbenchDoc[]>([])
@@ -83,16 +78,24 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   const slots = plan?.slots ?? []
   const slot = slots.find(item => item.id === slotId) ?? slots[0]
   const blocks = doc.pages[0].blocks
-  const active = blocks.find(block => block.studioSlot === slot?.id)
+  const regionBlocks = blocks.filter(block => block.studioSlot === slot?.id)
+  const active = regionBlocks.find(block=>block.id === selectedBlock) ?? regionBlocks[0]
   const currentBlock = blocks.find(block => block.id === selectedBlock) ?? active
   const source = doc.dataSources.find(item => item.id === active?.binding.sourceId)
   const filled = slots.filter(item => occupied(doc,item.id)).length
-  const componentChoices = useMemo(() => STUDIO_COMPONENTS.flatMap(([key,id,cn,en,props]) => {
-    const definition = registry.get(id)
-    if (!definition) return []
-    const defaults = componentSample(definition,{previewConfig:props})
-    return [{key,definition,name:zh ? cn : en,props:defaults.config,style:defaults.style}]
-  }), [zh])
+  const componentChoices = useMemo(()=>starterStudioComponents(lang),[lang])
+  const catalog = useMemo(()=>studioCatalog(lang),[lang])
+  const definition = active && registry.get(active.componentId)
+  const activeComponent: StudioComponent | undefined = active && definition ? {
+    key:active.componentId,definition,name:active.title ?? definition.name[lang],props:active.props,style:active.style,
+  } : undefined
+  const query = useMemo(()=>active ? queryBlock(doc,active,{}, {limit:30}) : undefined,[doc,active])
+  const fields = useMemo(()=>sourceColumns(source),[source])
+  const metric = source?.dataset?.metrics?.find(item=>item.metricId === active?.binding.mapping.value)
+  const dimension = active?.binding.mapping.category ?? active?.binding.mapping.time
+  const measure = metric?.label ?? active?.binding.transforms.find(step=>step.op === 'aggregate')?.valueField ?? active?.binding.mapping.value
+  const businessTitle = doc.name !== title ? doc.name : dimension && measure ? t(`按${dimension}查看${measure}`,`${measure} by ${dimension}`) : source?.name
+  const openStyle = () => {setStyleProps(active?.props);setDialog({kind:'style'})}
 
   useEffect(() => {
     alive.current = true
@@ -144,21 +147,24 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
     setSlot(newSlot.id)
   }
 
-  function withComponent(original: DataSource, block: Block): WorkbenchDoc {
+  function withComponent(original: DataSource | undefined, block: Block): WorkbenchDoc {
     const selected = slot!
-    const cleared = emptyStudioSlot(doc,selected.id)
-    const data = mergeStudioSource(cleared.dataSources,original)
-    // Changing a compatible display preserves the existing linkage endpoints.
-    const sameData = active && active.binding.sourceId === data.id &&
-      JSON.stringify(active.binding.mapping) === JSON.stringify(block.binding.mapping)
-    const previous = sameData && blocks.filter(item => item.studioSlot === selected.id).length === 1 ? active : undefined
-    const staged: Block = {...block,id:previous?.id ?? block.id,studioSlot:selected.id,binding:{...block.binding,sourceId:data.id},
-      x:previous?.x ?? selected.x,y:previous?.y ?? selected.y,width:previous?.width ?? selected.width,height:previous?.height ?? selected.height}
+    const data = original && mergeStudioSource(doc.dataSources,original)
+    const staged: Block = {...block,id:active?.id ?? block.id,studioSlot:selected.id,binding:{...block.binding,sourceId:data?.id ?? ''},
+      x:active?.x ?? selected.x,y:active?.y ?? selected.y,width:active?.width ?? selected.width,height:active?.height ?? selected.height,
+      groupId:active?.groupId,studioLocked:active?.studioLocked,studioViews:active?.studioViews}
+    const canEmitClick = registry.get(block.componentId)?.events.some(event=>event.type === 'click')
+    const nextFields = sourceColumns(data)
+    const interactions = doc.interactions.filter(link=>{
+      if (!active) return true
+      if (link.source === active.id && (!canEmitClick || staged.binding.mapping.category !== active.binding.mapping.category)) return false
+      return link.target !== active.id || link.action.kind !== 'filter' || nextFields.includes(link.action.field)
+    })
     return {
-      ...setStudioBlocks(cleared,[...cleared.pages[0].blocks,staged]),
-      dataSources:[...cleared.dataSources.filter(item => item.id !== data.id),data],
+      ...setStudioBlocks(doc,active ? blocks.map(item=>item.id === active.id ? staged : item) : [...blocks,staged]),
+      dataSources:data ? [...doc.dataSources.filter(item => item.id !== data.id),data] : doc.dataSources,
       dependencies:{...doc.dependencies,[block.componentId]:registry.get(block.componentId)?.version ?? '1.0.0'},
-      interactions:previous ? doc.interactions : cleared.interactions,
+      interactions,
     }
   }
 
@@ -167,21 +173,49 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
     setDialog({kind:'preview'})
   }
 
+  function compatibleComponent(component: StudioComponent): Block | undefined {
+    const { definition } = component
+    if (definition.dataOptional) return studioBindingBlock(component,undefined,{})
+    if (!source || !active || !query || query.status !== 'ok') return
+    const required = definition.fields.filter(field=>field.required || definition.id === 'chart.bar' && field.key === 'series' &&
+      ['stacked','percent-stacked','grouped'].includes(String(component.props.mode)))
+    const mapping = active.binding.mapping
+    const recommended = suggestedStudioMapping(component,source)
+    const temporal = definition.id === 'chart.line' || definition.id === 'dsh-context.timeline'
+    const axis = mapping.time ?? mapping.category
+    const isTemporal = (field: string | undefined, rows: DataSource['rows']) => field &&
+      (source.dataset?.fields?.some(item=>item.fieldId === field && item.role === 'time') || rows.slice(0,16).some(row=>/^\d{4}[-/年Q]/u.test(String(row[field]))))
+    const isNumeric = (value:unknown) => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isFinite(Number(value))
+    const preserved = (!temporal || isTemporal(axis,query.rows)) && required.every(field=>mapping[field.key] &&
+      (!['value','size','weight'].includes(field.role) || query.rows.some(row=>isNumeric(row[mapping[field.key]!]))))
+    const rebound = !active.binding.transforms.length && !metric && (!temporal || isTemporal(recommended.time ?? recommended.category,source.rows)) &&
+      required.every(field=>recommended[field.key])
+    const metricWithoutGrouping = definition.id === 'ui.metric-card' && metric && !active.binding.transforms.some(step=>step.op === 'aggregate')
+    const next = preserved ? studioBindingBlock(component,source,metricWithoutGrouping ? {...mapping,category:undefined} : mapping,active.binding.transforms)
+      : rebound ? studioBindingBlock(component,source,recommended) : undefined
+    if (!next) return
+    if ((definition.id === 'chart.pie' || definition.id === 'dsh-context.donut') &&
+      (preserved ? query.rows : source.rows).some(row=>Number(row[next.binding.mapping.value!]) < 0)) return
+    return next
+  }
+
+  function cardPreview(component: StudioComponent): StudioCardPreview {
+    if (!source || component.definition.dataOptional) return {}
+    const block = compatibleComponent(component)
+    if (block && active && query && JSON.stringify(block.binding.mapping) === JSON.stringify(active.binding.mapping)) return {data:query}
+    if (block) return {}
+    return {note:component.definition.id === 'chart.line' || component.definition.id === 'dsh-context.timeline'
+      ? t('需要时间字段','Needs a time field') : t('需配置字段','Needs field mapping')}
+  }
+
   function selectComponent(component: StudioComponent): void {
     if (!slot) return
-    if (source && active) {
-      const mapped = recommendComponentBinding(component.definition,[source],source.id)?.mapping
-      const preserved = component.definition.fields.every(field => !field.required || active.binding.mapping[field.key])
-      const compatible = preserved ? active.binding.mapping : mapped
-      if (compatible) {
-        const block = studioBindingBlock(component,source,compatible,preserved ? active.binding.transforms : [])
-        if (queryBlock(doc,block).status === 'ok') {
-          const next = withComponent(source,block)
-          if (kind === 'chart') commit(next)
-          else stage(next)
-          return
-        }
-      }
+    const block = compatibleComponent(component)
+    if (block && (component.definition.dataOptional || queryBlock(doc,block,{}, {limit:0}).status === 'ok')) {
+      const next = withComponent(component.definition.dataOptional ? undefined : source,block)
+      if (kind === 'chart' || active) { commit(next);setDialog(undefined) }
+      else stage(next)
+      return
     }
     setDialog({kind:'data',component})
   }
@@ -349,7 +383,7 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
       <div className="zx-studio-template-grid" aria-label={t('内置模板','Built-in templates')}>
         {kind === 'board' ? BOARD_LAYOUTS.filter(item => item[2] === orientation).map(([cn,en,_,ids]) =>
           <button key={cn} type="button" className="zx-studio-template" onClick={()=>choosePattern([...ids])}>
-            <StudioLayoutThumb plan={layoutPlan(kind,orientation,ids.map(index => GROUP_LAYOUTS[index]?.[2] ?? AREA))} />
+            <StudioLayoutThumb plan={layoutPlan(kind,orientation,ids.map((index:number) => GROUP_LAYOUTS[index]?.[2] ?? AREA))} />
             {t(cn,en)}
           </button>)
           : GROUP_LAYOUTS.map(([cn,en,pattern],index) => <button key={cn} type="button" className="zx-studio-template" onClick={()=>choosePattern([index])}>
@@ -364,32 +398,33 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
         <h2>{t('数据','Data')}</h2>
         {source && <p>{source.name}{sample(source) && t(' · 示例数据',' · Sample')}</p>}
         {button(source ? t('更换数据','Change data') : t('选择数据','Choose data'),()=>{
-          const definition = active && registry.get(active.componentId)
-          const component = definition && active ? {key:active.componentId,definition,name:active.title ?? definition.name[lang],props:active.props,style:active.style} : componentChoices[0]
+          const component = activeComponent && !activeComponent.definition.dataOptional ? activeComponent : componentChoices[0]
           if (component) setDialog({kind:'data',component})
         })}
-        <div className="zx-studio-assistant"><h2>{t('AI 制图助手','Chart assistant')}</h2>
-          <p>{onAssistant ? t('可以请助手建议图型、统计口径和布局。','Ask for chart types, measures, or layout ideas.')
-            : t('连接智询会话后可使用助手。','Connect a Zhixun conversation to use the assistant.')}</p>
-          {onAssistant && button(t('打开 AI 制图会话','Open AI chart conversation'),onAssistant)}
-        </div>
+        {active && source && <dl className="zx-studio-source-meta">
+          {dimension && <><dt>{t('分组字段','Group by')}</dt><dd>{dimension}</dd></>}
+          {measure && <><dt>{t('指标','Measure')}</dt><dd>{measure}</dd></>}
+        </dl>}
+        <StudioAssistant lang={lang} choices={componentChoices} fields={fields} onUse={selectComponent} onConversation={onAssistant} onSuggest={onSuggest} />
       </aside>}
       <div className="zx-studio-work">
-        <div className="zx-studio-actions">
-          {kind !== 'chart' && <>
+        {kind !== 'chart' && <div className="zx-studio-actions zx-studio-region-tools">
             {button(t('从我的数图选图或图组','Reuse a chart or group'),()=>{setAssetSearch('');setDialog({kind:'asset'})})}
             {button(t('添加区域','Add region'),addArea,slots.length >= MAX_SLOTS)}
             {button(t('调整版式','Change layout'),openComposition)}
             {button(t('数据联动','Data links'),()=>setDialog({kind:'link'}),blocks.length < 2)}
             {button(t('另存为我的模板','Save as my template'),()=>setDialog({kind:'saveTemplate'}))}
-          </>}
           {button(t('尺寸','Dimensions'),()=>setDialog({kind:'size'}))}
-          {active && kind !== 'chart' && button(t('更换数据','Change data'),()=>{
-            const definition = registry.get(active.componentId)
-            if (definition) setDialog({kind:'data',component:{key:active.componentId,definition,name:active.title ?? definition.name[lang],props:active.props,style:active.style}})
+          {activeComponent && button(t('组件设置','Component settings'),openStyle)}
+          {regionBlocks.length > 1 && <label>{t('当前组件','Active component')}
+            <select value={active?.id} onChange={event=>setSelectedBlock(event.target.value)}>
+              {regionBlocks.map((block,index)=><option key={block.id} value={block.id}>{index+1}. {block.title ?? block.componentId}</option>)}
+            </select></label>}
+          {activeComponent && !activeComponent.definition.dataOptional && button(t('更换数据','Change data'),()=>{
+            setDialog({kind:'data',component:activeComponent})
           })}
-          {active && kind !== 'chart' && button(t('清空当前区域','Clear region'),()=>commit(emptyStudioSlot(doc,slot!.id)))}
-          {active?.studioViews?.length && kind !== 'chart' ? <label>{t('切换视图','Switch view')}
+          {active && button(t('清空当前区域','Clear region'),()=>commit(emptyStudioSlot(doc,slot!.id)))}
+          {active?.studioViews?.length ? <label>{t('切换视图','Switch view')}
             <select value="" onChange={event=>{
               if (event.target.value === '') return
               const view = active.studioViews?.[Number(event.target.value)]
@@ -409,19 +444,27 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
               <option value="">{t('选择已保存的视图','Choose a saved view')}</option>
               {active.studioViews.map((view,index)=><option key={index} value={index}>{view.title}</option>)}
             </select></label> : null}
-        </div>
+        </div>}
         {mode === 'quick' && <>
           <div className="zx-studio-library">
-            <h2>{t('组件库','Components')}</h2>
-            <div className="zx-studio-component-grid">{componentChoices.map(component =>
-              <button type="button" key={component.key} className="vw-gallery-button" onClick={()=>selectComponent(component)} disabled={loading}
-                aria-pressed={active?.componentId === component.definition.id &&
-                  active.props['orientation'] === component.props['orientation'] &&
-                  active.props['mode'] === component.props['mode']}>{component.name}</button>)}
-              {button(t('更多组件','More components'),()=>{setComponentSearch('');setDialog({kind:'components'})})}
+            <div className="zx-studio-section-heading">
+              <h2>{t('组件库','Components')}{kind !== 'chart' && slot ? ` · ${t('区域','Region')} ${slots.indexOf(slot)+1}` : ''}</h2>
+              {button(t('全部组件','All components'),()=>setDialog({kind:'components'}))}
             </div>
+            <StudioLibrary lang={lang} components={componentChoices} selected={activeComponent} preview={cardPreview} onSelect={selectComponent} />
           </div>
-          <StudioStage doc={previewDoc} plan={plan} selected={slot?.id} lang={lang} onSlot={kind === 'chart' ? undefined : setSlot} />
+          {kind === 'chart' && <div className="zx-studio-chart-caption">
+            <div><h2>{businessTitle ?? t('图表预览','Chart preview')}</h2>
+              {metric && <p>{metric.label} · {metric.filters?.map(filter=>`${filter.field} = ${filter.equals}`).join(' · ')}
+                {metric.operation === 'countDistinct' && ` · ${t('按','Distinct ')}${metric.field}${t('去重','')}`}</p>}</div>
+            <div className="zx-studio-actions">
+              {button(t('尺寸','Dimensions'),()=>setDialog({kind:'size'}))}
+              {active && button(t('样式','Style'),openStyle)}
+              {active && button(t('导出','Export'),()=>setDialog({kind:'preview'}))}
+            </div>
+          </div>}
+          <StudioStage doc={previewDoc} plan={plan} selected={slot?.id} lang={lang} fitChart={kind === 'chart'} onSlot={kind === 'chart' ? undefined : setSlot}
+            onReuse={kind === 'chart' ? undefined : id=>{setSlot(id);setAssetSearch('');setDialog({kind:'asset'})}} />
         </>}
         {mode === 'layout' && <div className="zx-studio-layout">
           <div className="zx-studio-infinite"><WorkbenchPage doc={previewDoc} page={previewDoc.pages[0]} lang={lang} infinite editing
@@ -446,8 +489,8 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
                 applyPositions([{id:currentBlock.id,x:Number(fields.get('x')),y:Number(fields.get('y')),
                   width:Number(fields.get('width')),height:Number(fields.get('height'))}])
               }}>
-              {[['x',t('横向位置','X'),currentBlock.x],['y',t('纵向位置','Y'),currentBlock.y],
-                ['width',t('宽度','Width'),currentBlock.width ?? 360],['height',t('高度','Height'),currentBlock.height ?? 200]].map(([key,label,value]) =>
+              {([['x',t('横向位置','X'),currentBlock.x],['y',t('纵向位置','Y'),currentBlock.y],
+                ['width',t('宽度','Width'),currentBlock.width ?? 360],['height',t('高度','Height'),currentBlock.height ?? 200]] as const).map(([key,label,value]) =>
                 <label key={key}>{label}<input type="number" name={key} defaultValue={value} required disabled={currentBlock.studioLocked} min={key === 'width' ? 84 : key === 'height' ? 70 : -10000} max={10000} /></label>)}
               <button type="submit" className="vw-gallery-button" disabled={currentBlock.studioLocked}>{t('应用尺寸','Apply dimensions')}</button>
             </form> : <p>{t('先在快速添加中填入组件。','Add components in Quick add first.')}</p>}
@@ -457,16 +500,14 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
             },undo.current.length === 0)}
           </aside>
         </div>}
-        {kind === 'chart' && active && <div className="zx-studio-actions">
+        {kind === 'chart' && active && <div className="zx-studio-actions zx-studio-view-actions">
           <strong>{t('备选视图','Saved views')}</strong>
           {button(t('保存当前视图','Save current view'),saveView)}
           {plan.views?.map((view,index) => <button className="vw-gallery-button" type="button" key={index} onClick={()=>{
             commit(setStudioBlocks(doc,[{...structuredClone(view.block),studioSlot:slot!.id}]))
           }}>{view.title}</button>)}
-          {button(t('查看数据依据','Inspect source data'),()=>{
-            const result = queryBlock(doc,active)
-            setNotice(`${result.snapshot.name} · ${result.total} ${t('条参与记录','source records')} · ${Object.values(active.binding.mapping).filter(Boolean).join('、')}`)
-          })}
+          {source && <span className="zx-studio-data-origin">{source.name}{sample(source) && t(' · 示例数据',' · Sample')}</span>}
+          {source && button(t('查看数据依据','Inspect source data'),()=>setDialog({kind:'evidence'}))}
         </div>}
       </div>
     </div>}
@@ -474,13 +515,18 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
       dialog.kind === 'asset' ? t('我的数图','My Work') : dialog.kind === 'preview' ? t('整体预览','Whole preview') :
       dialog.kind === 'save' ? t('保存数图','Save work') : dialog.kind === 'size' ? t('尺寸','Dimensions') :
       dialog.kind === 'link' ? t('数据联动','Data links') : dialog.kind === 'components' ? t('组件库','Components') :
+      dialog.kind === 'style' ? t('图表样式','Chart style') : dialog.kind === 'evidence' ? t('数据依据','Data evidence') :
       dialog.kind === 'saveTemplate' ? t('另存为我的模板','Save as my template') : t('组合图组版式','Compose group layouts')}
       description="" closeDisabled={loading || summaryBusy} closeLabel={t('关闭','Close')}
       onClose={()=>{setDialog(undefined);setPending(undefined);setError('')}}>
       {dialog.kind === 'data' && <StudioData doc={doc} component={dialog.component} projectList={projects}
-        initial={active?.componentId === dialog.component.definition.id ? active : undefined} lang={lang}
+        initial={active} lang={lang} single={kind === 'chart'}
         onApply={(data,block)=>{
-          try { stage(withComponent(data,block)) }
+          try {
+            const next = withComponent(data,block)
+            if (kind === 'chart') {commit(next);setDialog(undefined)}
+            else stage(next)
+          }
           catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)) }
         }} />}
       {dialog.kind === 'asset' && <>
@@ -492,15 +538,37 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
         {libraryError && <p role="alert">{libraryError}</p>}
         {!projects.length && !libraryError && <p>{t('保存图或图组后，就能在这里选用。','Saved charts and groups will appear here.')}</p>}
       </>}
-      {dialog.kind === 'components' && <>
-        <input type="search" aria-label={t('搜索组件','Search components')} value={componentSearch}
-          onChange={event=>setComponentSearch(event.target.value)} />
-        <div className="zx-studio-asset-list">{registry.all().filter(definition => allowsWorkbenchComponent(definition.id) && definition.fields.length > 0 && !definition.dataOptional &&
-          `${definition.name[lang]} ${definition.keywords.join(' ')}`.toLowerCase().includes(componentSearch.trim().toLowerCase()))
-          .map(definition => <button className="vw-gallery-button" type="button" key={definition.id} onClick={()=>{
-            const defaults = componentSample(definition,{})
-            selectComponent({key:definition.id,definition,name:definition.name[lang],props:defaults.config,style:defaults.style})
-          }}>{definition.name[lang]}</button>)}</div>
+      {dialog.kind === 'components' && <StudioLibrary lang={lang} components={catalog} selected={activeComponent} preview={cardPreview}
+        onSelect={selectComponent} expanded />}
+      {dialog.kind === 'style' && active && <form className="zx-studio-form" onSubmit={event=>{
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        const palette = STUDIO_PALETTES[String(form.get('palette')) as keyof typeof STUDIO_PALETTES] ?? STUDIO_PALETTES.insight
+        const props = {...(styleProps ?? active.props)}
+        if (active.componentId === 'chart.line') props.area = form.has('area')
+        if (active.componentId === 'chart.pie') props.showPercent = form.has('percentage')
+        commit(setStudioBlocks(doc,blocks.map(block=>block.id === active.id
+          ? {...block,props,style:{...block.style,palette,accent:palette[0]}} : block)))
+        setDialog(undefined)
+      }}>
+        <label>{t('配色','Palette')}<select name="palette" defaultValue={Object.keys(STUDIO_PALETTES).find(key=>
+          JSON.stringify(STUDIO_PALETTES[key as keyof typeof STUDIO_PALETTES]) === JSON.stringify(active.style.palette)) ?? 'insight'}>
+          <option value="insight">{t('洞察蓝','Insight blue')}</option><option value="jade">{t('青绿','Jade')}</option><option value="gray">{t('中性灰','Slate')}</option>
+        </select></label>
+        {active.componentId === 'chart.line' && <label><input type="checkbox" name="area" defaultChecked={active.props.area===true} />{t('填充折线下方','Fill beneath line')}</label>}
+        {active.componentId === 'chart.pie' && <label><input type="checkbox" name="percentage" defaultChecked={active.props.showPercent!==false} />{t('显示百分比','Show percentages')}</label>}
+        {definition && <details open={definition.dataOptional} className="zx-studio-config">
+          <summary>{t('组件属性','Component properties')}</summary>
+          <SchemaForm schema={definition.propsSchema} value={styleProps ?? active.props} lang={lang} onChange={setStyleProps} />
+        </details>}
+        <button type="submit" className="vw-gallery-button zx-studio-primary">{t('应用样式','Apply style')}</button>
+      </form>}
+      {dialog.kind === 'evidence' && query && <>
+        <p>{query.snapshot.name} · {query.total} {t('条参与记录','source records')}</p>
+        <p>{Object.values(active?.binding.mapping ?? {}).filter(Boolean).join('、')}</p>
+        {query.snapshot.transforms.map((step,index)=>step.op === 'filter' ? <p key={index}>{step.field} = {step.equals}</p> : null)}
+        {query.details.length > 0 && <table className="zx-studio-evidence-table"><thead><tr>{fields.map(field=><th key={field}>{field}</th>)}</tr></thead>
+          <tbody>{query.details.map((row,index)=><tr key={index}>{fields.map(field=><td key={field}>{String(row[field] ?? '')}</td>)}</tr>)}</tbody></table>}
       </>}
       {dialog.kind === 'preview' && plan && <>
         <StudioStage doc={pending ? withPreviewTheme(pending,theme) : previewDoc} plan={plan} lang={lang} />

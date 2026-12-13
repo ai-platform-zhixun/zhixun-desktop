@@ -16,35 +16,58 @@ export interface StudioComponent {
   style: Record<string, unknown>
 }
 
-export function studioBindingBlock(component: StudioComponent, source: DataSource, mapping: FieldMapping, transforms: TransformOp[] = []): Block {
+export function studioBindingBlock(component: StudioComponent, source: DataSource | undefined, mapping: FieldMapping, transforms: TransformOp[] = []): Block {
   return {
     id:'block-' + crypto.randomUUID(), componentId:component.definition.id, title:component.name,
     x:0,y:0,w:8,h:8, props:component.props,style:component.style,
-    binding:{ sourceId:source.id,mapping,transforms,...(source.dataset ? {datasetId:source.dataset.datasetId,version:source.dataset.version} : {}) },
+    binding:{ sourceId:source?.id ?? '',mapping,transforms,...(source?.dataset ? {datasetId:source.dataset.datasetId,version:source.dataset.version} : {}) },
   }
 }
 
-function sourceColumns(source: DataSource | undefined): string[] {
-  return source ? [...new Set([...(source.fields ?? []),...source.rows.flatMap(row => Object.keys(row))])] : []
+export function sourceColumns(source: DataSource | undefined): string[] {
+  if (!source) return []
+  if (source.fields?.length) return [...new Set(source.fields)]
+  const columns = new Set<string>()
+  for (const row of source.rows) for (const field of Object.keys(row)) columns.add(field)
+  return [...columns]
 }
 
-export function StudioData({ doc, component, projectList, lang, initial, onApply }: {
-  doc: WorkbenchDoc; component: StudioComponent; projectList: ProjectMeta[]; lang: Lang; initial?: Block
+export function suggestedStudioMapping(component: StudioComponent, source: DataSource): FieldMapping {
+  const { definition } = component
+  const fields = recommendComponentBinding(definition,[source],source.id)?.mapping ?? {}
+  if (source.dataset?.datasetId === 'example-employees' && ['chart.bar','chart.pie','dsh-context.donut','ui.metric-card'].includes(definition.id) &&
+    !['stacked','grouped','percent-stacked'].includes(String(component.props.mode))) {
+    return { ...(definition.fields.some(field=>field.key === 'category') ? {category:'部门'} : {}),value:'在职人数' }
+  }
+  return fields
+}
+
+export function StudioData({ doc, component, projectList, lang, initial, single, onApply }: {
+  doc: WorkbenchDoc; component: StudioComponent; projectList: ProjectMeta[]; lang: Lang; initial?: Block; single?: boolean
   onApply: (source: DataSource, block: Block) => void
 }): ReactElement {
   const zh = lang === 'zh'
   const [origin,setOrigin] = useState('')
   const [projectSources,setProjectSources] = useState<DataSource[]>([])
   const [localSources,setLocalSources] = useState<DataSource[]>([])
-  const [source,setSource] = useState(() => doc.dataSources.find(item => item.id === initial?.binding.sourceId))
-  const [mapping,setMapping] = useState<FieldMapping>(() => initial?.binding.mapping ?? {})
-  const [aggregation,setAggregation] = useState<'sum'|'countDistinct'|''>('')
-  const [condition,setCondition] = useState({field:'',value:''})
+  const savedSource = doc.dataSources.find(item => item.id === initial?.binding.sourceId)
+  const sameType = initial?.componentId === component.definition.id
+  const aggregationRule = sameType ? initial?.binding.transforms.find(step=>step.op === 'aggregate' && step.as === '__studio_metric') : undefined
+  const savedFilter = sameType ? initial?.binding.transforms.find(step=>step.op === 'filter') : undefined
+  const [source,setSource] = useState(savedSource)
+  const [mapping,setMapping] = useState<FieldMapping>(() => {
+    if (!savedSource) return {}
+    if (!sameType) return suggestedStudioMapping(component,savedSource)
+    return {...initial?.binding.mapping,...(aggregationRule?.op === 'aggregate' ? {value:aggregationRule.valueField} : {})}
+  })
+  const [aggregation,setAggregation] = useState<'sum'|'countDistinct'|''>(aggregationRule?.op === 'aggregate' && ['sum','countDistinct'].includes(aggregationRule.fn) ? aggregationRule.fn as 'sum'|'countDistinct' : '')
+  const [condition,setCondition] = useState(savedFilter?.op === 'filter' ? {field:savedFilter.field,value:savedFilter.equals} : {field:'',value:''})
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const definition = component.definition
   const columns = sourceColumns(source)
-  const isTable = definition.id === 'ui.table'
+  const isTable = ['ui.table','ui.sortable-table','ui.filterable-table'].includes(definition.id)
+  const metrics = source?.dataset?.metrics ?? []
   const pendingFilter = condition.field && condition.value.trim()
 
   useEffect(() => {
@@ -58,7 +81,7 @@ export function StudioData({ doc, component, projectList, lang, initial, onApply
 
   function choose(next: DataSource): void {
     setSource(next)
-    setMapping(recommendComponentBinding(definition,[next],next.id)?.mapping ?? {})
+    setMapping(suggestedStudioMapping(component,next))
     setAggregation('')
     setCondition({field:'',value:''})
     setError('')
@@ -83,17 +106,21 @@ export function StudioData({ doc, component, projectList, lang, initial, onApply
 
   function apply(): void {
     if (!source || busy) return
-    const stacked = component.props.mode === 'stacked'
+    const stacked = definition.id === 'chart.bar' && ['stacked','grouped','percent-stacked'].includes(String(component.props.mode))
     const missing = definition.fields.find(field => (field.required || stacked && field.key === 'series') && !mapping[field.key])
     if (missing) { setError((zh ? '请选择字段 · ' : 'Choose a field · ') + missing.label[lang]); return }
     if (condition.field && !pendingFilter) { setError(zh ? '请填写筛选值。' : 'Enter a filter value.'); return }
     const invalid = definition.fields.find(field => {
-      if (!['value','size','weight'].includes(field.role) || field.key === 'value' && aggregation === 'countDistinct') return false
+      if (!['value','size','weight'].includes(field.role) || field.key === 'value' &&
+        (aggregation === 'countDistinct' || metrics.some(metric=>metric.metricId === mapping.value))) return false
       const key = mapping[field.key]
       return key && !source.rows.some(row => row[key] != null && String(row[key]).trim() !== '' && Number.isFinite(Number(row[key])))
     })
     if (invalid) { setError(tNumeric(zh) + invalid.label[lang]); return }
-    const transforms: TransformOp[] = []
+    const sameMapping = initial && Object.entries(mapping).every(([key,value])=>
+      key === 'value' && aggregationRule?.op === 'aggregate' ? value === aggregationRule.valueField : value === initial.binding.mapping[key])
+    const transforms: TransformOp[] = sameType && savedSource?.id === source.id && sameMapping
+      ? initial.binding.transforms.filter(step=>step !== savedFilter && step !== aggregationRule) : []
     if (pendingFilter) transforms.push({ op:'filter',field:condition.field,equals:condition.value.trim() })
     if (aggregation && mapping.value) {
       // Preserve the source itself; the component consumes only this query result.
@@ -179,9 +206,10 @@ export function StudioData({ doc, component, projectList, lang, initial, onApply
             <select value={mapping[field.key] ?? ''} onChange={event => setMapping(current => ({...current,[field.key]:event.target.value || undefined}))}>
               <option value="">{zh ? '选择字段' : 'Select field'}</option>
               {columns.map(name => <option key={name} value={name}>{name}</option>)}
+              {field.key === 'value' && metrics.map(metric=><option key={metric.metricId} value={metric.metricId}>{metric.label} · {zh ? '统计指标' : 'Metric'}</option>)}
             </select>
           </label>)}
-        {!isTable && definition.fields.some(field => field.key === 'value') && <label>{zh ? '统计方式' : 'Aggregation'}
+        {!isTable && definition.fields.some(field => field.key === 'value') && !metrics.some(metric=>metric.metricId === mapping.value) && <label>{zh ? '统计方式' : 'Aggregation'}
           <select value={aggregation} onChange={event => setAggregation(event.target.value as typeof aggregation)}>
             <option value="">{zh ? '逐条记录' : 'Individual records'}</option>
             <option value="sum">{zh ? '求和' : 'Sum'}</option>
@@ -200,7 +228,7 @@ export function StudioData({ doc, component, projectList, lang, initial, onApply
     {error && <p className="vw-gallery-error" role="alert">{error}</p>}
     <div className="zx-studio-actions">
       <button type="button" className="vw-gallery-button zx-studio-primary" onClick={apply} disabled={!source || busy}>
-        {zh ? '试算并预览' : 'Calculate and preview'}
+        {single ? (zh ? '应用到图表' : 'Apply to chart') : (zh ? '试算并预览' : 'Calculate and preview')}
       </button>
     </div>
   </div>
