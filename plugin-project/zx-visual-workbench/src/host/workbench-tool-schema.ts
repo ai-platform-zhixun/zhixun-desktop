@@ -1,5 +1,6 @@
 import { parameterSchemaSpecToJsonSchema } from '@deepseek-ai/dsh-tools'
 import { DRAFT_PLAN_IDS } from '../shared/draftPlans'
+import { DESIGN_AREA_ROLES, DESIGN_LAYOUT_IDS } from '../shared/designLayouts'
 import { isRecord } from '../shared/schema'
 
 export function normalizeDraftDesignArguments(raw: string): string {
@@ -74,11 +75,13 @@ export const DRAFT_APPEARANCE = {
     properties: {
       action: { ...REQUIRED_STRING, enum: ['frame','plan','render','defer','resume','review'] },
       width: { type: 'integer' }, height: { type: 'integer' }, scroll: { type: 'boolean' }, areaId: STRING, remaining: { type: 'boolean' },
+      layoutId: { ...STRING, enum: DESIGN_LAYOUT_IDS, description: 'Registered page arrangement. Use overview, focus, comparison or report. The program sets widths and heights.' },
       layoutConfirmed: { type: 'boolean', description: 'True when the user supplied or accepted the proposed layout.' },
       remove: { type: 'array', items: STRING },
-      areas: { type: 'array', description: 'Full ordered outline on plan. Retain previous IDs. columns use a 12-column grid. Weight controls row height.',
+      areas: { type: 'array', description: 'Full ordered outline on plan. Retain previous IDs. Assign a reading role. With layoutId, omit columns and weight.',
         items: { type: 'object', additionalProperties: false, properties: {
           id: REQUIRED_STRING, title: REQUIRED_STRING, intent: STRING, suggestion: STRING, question: STRING,
+          role: { ...STRING, enum: DESIGN_AREA_ROLES, description: 'Metric band, primary question, equal comparison, supporting view, or details.' },
           options: { type: 'array', items: STRING }, columns: { type: 'integer' }, weight: { type: 'integer' },
         } } },
     } },

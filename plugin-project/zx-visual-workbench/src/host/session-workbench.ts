@@ -1001,7 +1001,7 @@ export function prepareProgressiveDocument(input: Record<string, unknown>, owner
       references[id] = { dataset: chart.example.dataset, ...(chart.example.aggregate ? { aggregate: chart.example.aggregate } : {}) }
     }
   })
-  const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining)
+  const blocks = assembleDesign(design, activePage?.blocks ?? [], changes, remaining, Boolean(design.layoutId && command.action === 'render'))
   design.examples = Object.fromEntries(Object.entries(references).filter(([id]) => blocks.some(b => b.id === id)))
   checkDraftConsistency(design.samples, examples, blocks.map(block => ({ block, chart: { example: references[block.id] } })), owner.draftRequirements)
   const title = input.title === undefined ? base?.name ?? design.goal : requiredText(input.title, '草稿标题')

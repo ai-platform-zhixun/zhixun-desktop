@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Lang } from '../i18n'
 import { areaPrompt, designIssue, designRects, type DesignFlow } from '../../shared/designFlow'
+import { DESIGN_LAYOUTS } from '../../shared/designLayouts'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
 import type { DraftPresentation } from './draftPreview'
 import { DraftActions, DraftZoom } from './DraftControls'
@@ -145,7 +146,7 @@ export function DesignFlowPreview({ design, presentation, pageIndex, lang, run }
       execute: () => submit(areaPrompt(picked) + (picked.blockIds.length && !picked.question && !picked.deferred ? '，更换组件' : '')) },
     { label: t.modify, execute: () => submit(areaPrompt(picked) + '，', false) },
   ] : []
-  return <div className="vw-flow" data-design-flow="" data-preview-state="ready">
+  return <div className="vw-flow" data-design-flow="" data-layout-id={design.layoutId} data-preview-state="ready">
     <div className="vw-flow-bar">
       <div className="vw-flow-tabs" role="group" aria-label={t.work}>
         <button ref={previewTab} type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>{t.preview}</button>
@@ -160,7 +161,7 @@ export function DesignFlowPreview({ design, presentation, pageIndex, lang, run }
       </div>
     </div>
     <div className="vw-flow-meta">
-      <span>{design.width} × {height} · {design.scroll ? t.scroll : t.fixed}</span>
+      <span>{design.width} × {height} · {design.scroll ? t.scroll : t.fixed}{design.layoutId && ' · ' + DESIGN_LAYOUTS[design.layoutId][lang]}</span>
       {design.areas.length > 0 && <span>{t.areaCount(done, design.areas.length)}</span>}
     </div>
     <div ref={viewport} className="vw-flow-window" hidden={mode !== 'preview'}>

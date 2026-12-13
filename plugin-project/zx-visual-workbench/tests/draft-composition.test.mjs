@@ -40,6 +40,7 @@ try {
       export { readCatalogSelection } from './src/host/workbench-catalog-views.ts'
       export { draftAdvisorEvidence } from './src/host/draft-advisor-evidence.ts'
       export { designRects, validDesign } from './src/shared/designFlow.ts'
+      export { assembleDesign, prepareDesign } from './src/host/progressive-design.ts'
     `, resolveDir: root },
     outfile: bundle, platform: 'node', format: 'esm', bundle: true, jsx: 'automatic',
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
@@ -58,6 +59,52 @@ try {
 const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTravelDraftSlots, getDraftComponentGuidance, hasDraftComponentGuidance, inferDraftPlanId,
   layoutDraftBlocks, rankDraftComponentChoices, registry, evaluateDraftTurn, SessionArtifactStore, executeVisualWorkbench, storageRootOf,
   draftPreviewDocument, positionDraftPreview, allowsWorkbenchComponent, schemaMerge, validateDraftExample, draftFallbackInput } = source
+
+test('general arrangements keep reading roles and geometry across save and reopen', () => {
+  const areas = [
+    { id: 'summary', title: '本期总计', role: 'metric' },
+    { id: 'lead', title: '核心问题', role: 'main' },
+    { id: 'context', title: '补充说明', role: 'support' },
+    { id: 'comparison', title: '同类对照', role: 'comparison' },
+    { id: 'detail', title: '明细记录', role: 'detail' },
+  ]
+  for (const layoutId of ['overview', 'focus', 'comparison', 'report']) {
+    const { design } = source.prepareDesign({ title: '数图', design: { action: 'plan', layoutId, areas,
+      scroll: layoutId === 'report', width: layoutId === 'report' ? 1080 : 1920, height: 1080 } })
+    const { rects, height } = source.designRects(design)
+    const [summary, lead, context, comparison, detail] = ['summary', 'lead', 'context', 'comparison', 'detail']
+      .map(id => rects.find(rect => rect.id === id))
+    assert.equal(design.layoutId, layoutId)
+    assert.ok(source.validDesign(JSON.parse(JSON.stringify(design))))
+    assert.equal(detail.width, design.width)
+    assert.equal(detail.y + detail.height, height)
+    assert.ok(summary.height < lead.height)
+    if (layoutId === 'focus') assert.ok(lead.y === context.y && lead.width > context.width)
+    if (layoutId === 'overview') assert.ok(lead.width > context.width && context.y === comparison.y)
+    if (layoutId === 'comparison') assert.ok(lead.y === context.y && Math.abs(lead.width - context.width) <= 1)
+    if (layoutId === 'report') assert.ok(lead.width === context.width && lead.y < context.y && context.y < comparison.y)
+  }
+})
+
+test('rendering and replacing a patterned area keep other blocks and unfilled areas in place', () => {
+  const { design } = source.prepareDesign({ title: '工作概览', design: { action: 'plan', layoutId: 'overview', areas: [
+    { id: 'summary', title: '本期总计', role: 'metric' },
+    { id: 'lead', title: '核心趋势', role: 'main' },
+    { id: 'detail', title: '核对明细', role: 'detail' },
+  ] } })
+  const block = (id, componentId) => ({ id, componentId, props: {}, title: id })
+  const initialRects = source.designRects(design)
+  const initial = source.assembleDesign(design, [], new Map([
+    ['summary', [block('total', 'ui.metric-card')]], ['lead', [block('trend', 'chart.line')]],
+  ]), false, true)
+  const edited = source.assembleDesign(design, initial, new Map([
+    ['lead', [block('trend', 'chart.bar')]],
+  ]), false, true)
+  assert.deepEqual(initial[0], edited[0])
+  assert.equal(edited[1].componentId, 'chart.bar')
+  assert.deepEqual(source.designRects(design), initialRects)
+  assert.deepEqual(design.areas.find(area => area.id === 'detail').blockIds, [])
+})
 
 test('region advice preflight rejects the invalid summary component and validates a shared-total alternative without a write', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zx-advisor-preflight-'))

@@ -1,5 +1,6 @@
 import type { Block } from './types'
 import { isRecord } from './schema'
+import { DESIGN_AREA_ROLES, DESIGN_LAYOUT_IDS, layoutRowHeights, type DesignAreaRole, type DesignLayoutId } from './designLayouts'
 
 export interface DesignArea {
   id: string
@@ -10,6 +11,7 @@ export interface DesignArea {
   options: string[]
   answer: string
   deferred: boolean
+  role?: DesignAreaRole
   columns: number
   weight: number
   blockIds: string[]
@@ -23,6 +25,7 @@ export interface DesignFlow {
   scroll: boolean
   areas: DesignArea[]
   focus: string
+  layoutId?: DesignLayoutId
   layoutConfirmed?: boolean
   rowHeights?: number[]
   examples?: Record<string, { dataset: string; aggregate?: unknown }>
@@ -38,12 +41,14 @@ export function validDesign(v: unknown): v is DesignFlow {
     !dim(v.height, 320, 4000) || typeof v.scroll !== 'boolean' || typeof v.checked !== 'boolean' ||
     !Array.isArray(v.samples) || v.samples.length > 6 || !Array.isArray(v.areas) || v.areas.length > 24) return false
   if (v.layoutConfirmed !== undefined && typeof v.layoutConfirmed !== 'boolean') return false
+  if (v.layoutId !== undefined && !DESIGN_LAYOUT_IDS.includes(v.layoutId as DesignLayoutId)) return false
   if (v.examples !== undefined && (!isRecord(v.examples) || Object.values(v.examples).some(item =>
     !isRecord(item) || !label(item.dataset)))) return false
   if (!(v.areas.every(a => isRecord(a) && label(a.id) && /^[a-z0-9_-]{1,64}$/i.test(a.id)
     && label(a.title) && a.title.trim() && label(a.intent) && label(a.suggestion) && label(a.question)
     && label(a.answer) && list(a.options) && (a.question ? a.options.length >= 2 && a.options.length <= 4 : !a.options.length)
-    && typeof a.deferred === 'boolean' && dim(a.columns, 1, 12) && dim(a.weight, 1, 24) && list(a.blockIds))
+    && typeof a.deferred === 'boolean' && (a.role === undefined || DESIGN_AREA_ROLES.includes(a.role as DesignAreaRole))
+    && dim(a.columns, 1, 12) && dim(a.weight, 1, 24) && list(a.blockIds))
     && list(v.areas.map(a => a.title.trim())) && list(v.areas.map(a => a.id)) && list(v.areas.flatMap(a => a.blockIds))
     && (!v.focus || v.areas.some(a => a.id === v.focus)))) return false
   if (v.rowHeights === undefined) return true
@@ -63,15 +68,17 @@ export function designGrid(flow: DesignFlow) {
   }
   const weights = rows.map(row => Math.max(...row.map(a => a.weight)))
   const sum = weights.reduce((n, w) => n + w, 0)
-  const height = flow.scroll ? Math.max(flow.height, sum * 42 + gap * (rows.length - 1)) : flow.height
+  const height = flow.scroll ? Math.max(flow.height, sum * (flow.layoutId ? 35 : 42) + gap * (rows.length - 1)) : flow.height
   return { gap, rows, height, weights, sum }
 }
 
 export function designRects(flow: DesignFlow) {
   const { gap, rows, height, weights, sum } = designGrid(flow)
+  const available = height - gap * (rows.length - 1)
+  const patternedHeights = flow.layoutId && rows.length ? layoutRowHeights(rows, available) : undefined
   let y = 0
   const rects = rows.flatMap((row, i) => {
-    const h = flow.rowHeights?.[i] ?? Math.floor((height - gap * (rows.length - 1)) * weights[i]! / sum)
+    const h = flow.rowHeights?.[i] ?? patternedHeights?.[i] ?? Math.floor(available * weights[i]! / sum)
     const columns = row.reduce((n, a) => n + a.columns, 0)
     let x = 0
     const boxes = row.map(area => {

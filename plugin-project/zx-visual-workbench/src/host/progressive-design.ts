@@ -1,5 +1,6 @@
 import { componentSizeLimits } from '../shared/canvasGeometry'
 import { designGrid, designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
+import { composeDesignLayout, DESIGN_LAYOUT_IDS, recommendedDesignLayout, type DesignLayoutId } from '../shared/designLayouts'
 import { indexDraftExampleRows } from '../shared/draftExamples'
 import { isRecord } from '../shared/schema'
 import type { Block, Page } from '../shared/types'
@@ -14,8 +15,9 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
   if (page && !old) reject('请在当前作品上使用原有的局部编辑。')
   const layout = change.action === 'frame' || change.action === 'plan'
   if (!layout && !old) reject('请先确定画幅与分区。')
-  if (!layout && [change.width, change.height, change.scroll, change.areas].some(x => x !== undefined)) reject('调整分区与生成区域请分开提交。')
-  if (change.action === 'frame' && change.areas !== undefined) reject('画幅操作不能改动分区。')
+  if (!layout && [change.width, change.height, change.scroll, change.areas, change.layoutId].some(x => x !== undefined)) reject('调整分区与生成区域请分开提交。')
+  if (change.action === 'frame' && (change.areas !== undefined || change.layoutId !== undefined)) reject('画幅操作不能改动分区。')
+  if (change.layoutId !== undefined && !DESIGN_LAYOUT_IDS.includes(change.layoutId as DesignLayoutId)) reject('请选择已登记的整页版式。')
   const draft = structuredClone(old ?? { version: 1, focus: '', samples: [], areas: [] })
   const areas = change.areas
   if (change.action === 'plan' && !Array.isArray(areas)) reject('请提交完整的区域清单。')
@@ -30,7 +32,7 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
     return { id, title: a.title ?? prior?.title, intent: a.intent ?? prior?.intent ?? '',
       suggestion: a.suggestion ?? prior?.suggestion ?? '', question: a.question ?? prior?.question ?? '',
       options: a.options ?? prior?.options ?? [], answer: prior?.answer ?? '', deferred: prior?.deferred ?? false,
-      columns: a.columns ?? prior?.columns ?? 12, weight: a.weight ?? prior?.weight ?? 7, blockIds: prior?.blockIds ?? [] }
+      role: a.role ?? prior?.role, columns: a.columns ?? prior?.columns ?? 12, weight: a.weight ?? prior?.weight ?? 7, blockIds: prior?.blockIds ?? [] }
   }) : draft.areas
   for (const a of draft.areas) {
     if (!sections.some(item => item.id === a.id) && (!Array.isArray(change.remove) || !change.remove.includes(a.id))) {
@@ -47,13 +49,23 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
       if (!saved) samples.push(next)
     }
   }
+  const hasCustomGeometry = Array.isArray(areas) && areas.some(a => isRecord(a) &&
+    (a.columns !== undefined || a.weight !== undefined))
   const design: unknown = { version: 1, goal: input.purpose ?? old?.goal ?? input.title ?? '',
     width: change.width ?? old?.width ?? 1920, height: change.height ?? old?.height ?? 1080,
     scroll: change.scroll ?? old?.scroll ?? false, areas: sections, samples,
+    layoutId: change.layoutId ?? (hasCustomGeometry ? undefined : old?.layoutId),
     layoutConfirmed: change.action === 'plan' ? change.layoutConfirmed === true : change.action === 'render' || old?.layoutConfirmed === true,
     checked: change.action === 'review', focus: change.areaId ?? (sections.some(a => a.id === draft.focus) ? draft.focus : ''),
     ...(!layout && old?.rowHeights && { rowHeights: old.rowHeights }) }
   if (!validDesign(design) || indexDraftExampleRows(samples).size !== samples.length) reject('请核对画幅尺寸、示意数据、区域 ID 和待确认选项。')
+  if (change.action === 'plan' && !hasCustomGeometry) {
+    design.layoutId ??= recommendedDesignLayout(design.areas, design.width, design.height, design.scroll)
+  }
+  if (layout && design.layoutId) {
+    design.areas = composeDesignLayout(design.layoutId, design.areas, design.width)
+    if (designRects(design).rects.some(rect => rect.height < 90)) reject('当前画幅容纳不了这么多区域。请精简内容或改用滚动长页。')
+  }
   const area = design.areas.find(item => item.id === change.areaId)
   if (change.action === 'defer' || change.action === 'resume') {
     if (!area) reject('请选择要暂缓或继续的区域。')
@@ -80,7 +92,7 @@ function fitArea(area: DesignArea, blocks: Block[], width: number) {
   return { minHeight, columns, rows, sizes }
 }
 
-export function assembleDesign(design: DesignFlow, previous: readonly Block[], changes: Map<string, Block[]>, remaining: boolean) {
+export function assembleDesign(design: DesignFlow, previous: readonly Block[], changes: Map<string, Block[]>, remaining: boolean, lockRegions = false) {
   const existing = new Map(previous.map(block => [block.id, block]))
   const original = designRects(design).rects
   const areas = design.areas.map((area, i) => {
@@ -95,6 +107,13 @@ export function assembleDesign(design: DesignFlow, previous: readonly Block[], c
   })
   const deficient = design.areas.filter((_, i) => areas[i]!.minHeight > original[i]!.height)
   if (deficient.length) {
+    if (lockRegions) {
+      const targets = deficient.map(area => {
+        const index = design.areas.indexOf(area)
+        return `「${area.title}」当前高 ${original[index]!.height} 像素，所选组合至少需要 ${areas[index]!.minHeight} 像素`
+      })
+      reject(targets.join('；') + '。请选能放进当前区域的表达，或先调整整页版式。')
+    }
     const { rows, height, gap } = designGrid(design)
     let offset = 0
     const heights = rows.map(row => {

@@ -1151,7 +1151,8 @@ async function observeNativeProgressive(page, restart) {
   const composer = () => pane().locator('[data-composer-input][contenteditable="true"]').first()
   const modelPicker = pane().getByRole('button', { name: nativeDraftModel }).first()
   if (!await modelPicker.isVisible()) await useTestModel(page, pane(), nativeDraftModel)
-  const sessionId = await pane().locator('[data-gallery-conversation]').getAttribute('data-gallery-conversation')
+  const session = () => pane().locator('[data-gallery-conversation]')
+  let sessionId = await session().getAttribute('data-gallery-conversation')
   const evidence = []
   let lastRevision
 
@@ -1159,7 +1160,8 @@ async function observeNativeProgressive(page, restart) {
     const panel = questionPanel(page)
     const question = await panel.isVisible() ? {
       text: (await panel.innerText()).trim(),
-      options: await panel.getByRole('radio').or(panel.getByRole('checkbox')).allTextContents(),
+      options: await panel.getByRole('radio').or(panel.getByRole('checkbox')).evaluateAll(items => items.map(item =>
+        item.getAttribute('aria-label') || item.querySelector('[data-question-label]')?.textContent || item.textContent.trim())),
     } : undefined
     const state = await page.evaluate(async sessionId => (await fetch('api/zx-visual-workbench/gallery-draft-state', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId }),
@@ -1175,11 +1177,11 @@ async function observeNativeProgressive(page, restart) {
         const { blocks, draftContext } = result.doc.pages[0]
         const outline = draftContext?.design
         design = outline && { title: result.doc.name, width: outline.width, height: outline.height,
-          scroll: outline.scroll, layoutConfirmed: outline.layoutConfirmed, checked: outline.checked,
+          scroll: outline.scroll, layoutId: outline.layoutId, layoutConfirmed: outline.layoutConfirmed, checked: outline.checked,
           areas: outline.areas.map(area => ({ id: area.id, title: area.title, intent: area.intent,
             suggestion: area.suggestion, question: area.question, options: area.options, deferred: area.deferred,
             blocks: blocks.filter(block => area.blockIds.includes(block.id))
-              .map(({ id, title, componentId }) => ({ id, title, componentId })) })) }
+              .map(({ id, title, componentId, x, y, width, height }) => ({ id, title, componentId, x, y, width, height })) })) }
         if (lastRevision !== receipt.revisionId) {
           lastRevision = receipt.revisionId
           await writeFile(join(output, `draft-${lastRevision}.json`), JSON.stringify(result, null, 2) + '\n')
@@ -1187,7 +1189,8 @@ async function observeNativeProgressive(page, restart) {
       }
     }
     const recent = (await pane().innerText()).slice(-1600)
-    return { request: state.request && { state: state.request.state, error: state.request.error, revision: receipt?.revisionId }, question, design, recent }
+    const busy = await pane().getByRole('button', { name: /^(停止生成|Stop generating)$/iu }).isVisible()
+    return { request: state.request && { state: state.request.state, error: state.request.error, revision: receipt?.revisionId }, question, design, busy, recent }
   }
 
   console.log('Live progressive session ready', JSON.stringify({ sessionId, model: await modelPicker.innerText() }))
@@ -1203,14 +1206,34 @@ async function observeNativeProgressive(page, restart) {
     }
     let outcome
     try {
-      if (command.action === 'send') {
+      if (command.action === 'new') {
+        const questions = questionPanel(page)
+        if (await questions.isVisible()) await questions.getByRole('button', { name: /^(跳过|Skip)$/u }).click()
+        const stopTurn = pane().getByRole('button', { name: /^(停止生成|Stop generating)$/iu })
+        if (await stopTurn.isVisible()) await stopTurn.click()
+        const trace = await collectNativeDraftSteps(sessionId)
+        if (trace) await writeFile(join(output, 'native-tools-' + sessionId + '.json'), JSON.stringify(trace, null, 2) + '\n')
+        await startGalleryCreation(page)
+        await page.waitForFunction(previous => {
+          const current = document.querySelector('.vw-gallery-chat [data-gallery-conversation]')?.getAttribute('data-gallery-conversation')
+          return current && current !== previous
+        }, sessionId)
+        sessionId = await session().getAttribute('data-gallery-conversation')
+        lastRevision = undefined
+        if (!await pane().getByRole('button', { name: nativeDraftModel }).first().isVisible()) {
+          await useTestModel(page, pane(), nativeDraftModel)
+        }
+        outcome = { sessionId }
+      } else if (command.action === 'send') {
         assert.ok(typeof command.text === 'string' && command.text.trim() && command.text.length <= 44, 'Enter a short user message')
         await composer().fill(command.text)
         await pane().getByRole('button', { name: /^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu }).first().click({ timeout: 7000 })
       } else if (command.action === 'choose') {
         const panel = questionPanel(page)
         for (const name of command.options) {
-          await panel.getByRole('radio', { name, exact: true }).or(panel.getByRole('checkbox', { name, exact: true })).click({ timeout: 5000 })
+          const choice = panel.getByRole('radio', { name, exact: true }).or(panel.getByRole('checkbox', { name, exact: true }))
+          if (await choice.count() === 1) await choice.click({ timeout: 5000 })
+          else await panel.getByRole('radio').or(panel.getByRole('checkbox')).filter({ hasText: name }).click({ timeout: 5000 })
         }
         await panel.locator('footer').getByRole('button').last().click({ timeout: 5000 })
       } else if (command.action === 'capture') {
@@ -2009,8 +2032,8 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
         await captureFlow('03-frame')
         askDesign('要在会上核对哪些内容？', ['部门配置','核对明细','招聘安排'], true)
         saveDesign({ action: 'plan', areas: [
-          { id: 'staff', title: '部门配置', columns: 7, intent: '哪个部门在岗人数最多？', suggestion: '条形图便于比较各部门人数', question: '部门配置先看什么？', options: ['在岗人数','编制人数'] },
-          { id: 'detail', title: '核对明细', columns: 5, intent: '各部门人数是多少？', suggestion: '表格方便逐项核对' },
+          { id: 'staff', title: '部门配置', role: 'main', columns: 7, intent: '哪个部门在岗人数最多？', suggestion: '条形图便于比较各部门人数', question: '部门配置先看什么？', options: ['在岗人数','编制人数'] },
+          { id: 'detail', title: '核对明细', role: 'detail', columns: 5, intent: '各部门人数是多少？', suggestion: '表格方便逐项核对' },
         ] })
         await press('规划内容')
         const panel = questionPanel(page)
@@ -2020,10 +2043,11 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
         await flow().getByRole('button', { name: '设计大纲', exact: true }).click()
         await captureFlow('05-outline')
         await press('选择整体布局')
-        await questionPanel(page).getByText('采用当前布局').waitFor({ timeout: 8000 })
+        await questionPanel(page).getByText('概览汇报').waitFor({ timeout: 8000 })
         await captureFlow('05-layout')
-        const fit = await saved(() => answerQuestion(page, '采用当前布局'))
+        const fit = await saved(() => answerQuestion(page, '概览汇报'))
         assert.ok(fit.draftContext.design.layoutConfirmed)
+        assert.equal(fit.draftContext.design.layoutId, 'overview')
         assert.equal(fit.blocks.length, 0)
         await press('选择表达')
         await panel.waitFor({ timeout: 8000 })

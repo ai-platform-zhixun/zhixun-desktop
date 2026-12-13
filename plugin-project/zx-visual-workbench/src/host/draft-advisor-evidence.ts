@@ -26,7 +26,11 @@ export function draftAdvisorEvidence(page: Page, query: string, registry: readon
   return {
     ...(area && { area: { id: area.id, title: area.title, intent: area.intent, width: box?.width, height: box?.height } }),
     samples,
-    candidates: choices.filter(({ componentId }) => !box || componentSizeLimits(componentId).minWidth <= box.width)
+    candidates: choices.filter(({ componentId }) => {
+      if (!box) return true
+      const { minWidth, minHeight } = componentSizeLimits(componentId)
+      return minWidth <= box.width && (!design.layoutId || minHeight <= box.height)
+    })
       .slice(0, 4).map(({ componentId, variant, name, fields, guidance }) => ({
       componentId, variant, name, question: guidance.question.zh, conditions: guidance.conditions.zh, limits: guidance.limits.zh,
       required: fields.filter(field => !guidance.usage?.hiddenFields?.includes(field.key) &&

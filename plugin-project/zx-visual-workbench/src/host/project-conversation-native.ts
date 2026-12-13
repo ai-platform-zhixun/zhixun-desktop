@@ -1,5 +1,6 @@
 import { runCanvasCommand } from '../shared/canvasOperations'
 import { areaPrompt } from '../shared/designFlow'
+import { DESIGN_LAYOUTS, DESIGN_LAYOUT_IDS } from '../shared/designLayouts'
 import { guidedTravel } from '../shared/draftRegions'
 import { populationChoice } from './draft-facts'
 import { randomUUID } from 'node:crypto'
@@ -211,12 +212,14 @@ const draftQuickComponents: Record<string, string> = {
   'ui.text-block': '文字说明，props.text 放原文',
 }
 const availablePlans = DRAFT_PLANS.map(plan => `- ${plan.id} · ${plan.name.zh}，${plan.purpose.zh}`).join('\n')
+const availableLayouts = DESIGN_LAYOUT_IDS.map(id => id + '＝' + DESIGN_LAYOUTS[id].use).join('，')
 const skillBody = (skill: string) => skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
 const draftInstructions = `${commonGalleryRules}\n\n${skillBody(draftSkill)}\n\n可用构图方案\n${availablePlans}`
 const focusedDraftInstructions = [
   '你是智询数图工作台的可视化助手。按当前阶段和已确认的口径，只完成这一步。使用本轮原话和已确认选项。',
   '只在决定目标、画幅或业务口径确实需要用户时，用 ask_user_question 给 2–4 个短选项。已经明确的选择直接推进。',
   '画幅用 design.action=frame。分区用 plan。已确认区域用 render。区域比较用 visual_workbench_advise 提交可绘制的单图或互补组合，每个选项说明用途。',
+  '分区时选择 layoutId（' + availableLayouts + '），每区声明 role，程序负责计算尺寸。除非用户指定精确分区，不提供 columns 或 weight。',
   '指标卡、柱图、折线、饼图、表格优先用 views。每个 view 给组件、标题、示意表 ID、维度列和度量列。模型确定表达和计算口径，程序绑定字段、应用默认配置并计算布局。',
   '同一总体使用同一份少量示意明细。发送总计用 calculation.method=total，分类合计用 sum，计算比率须给分母。明细表只需要 dataset。单条已计算的指标可直接使用其数值列。',
   '整页直接出稿时，一个工具提交所有区域和 views。用户已给出的组件 ID 可直接用。工具指出区域有业务问题时，保留其它区域的选择和数据，只改该区。遇到特殊字段角色，用 charts；必要时查组件目录。',
@@ -522,10 +525,10 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             /逐步设计|分步设计|一步步|一步一步|先定画幅|先确定画幅|先看分区|先画分区|step by step/iu.test(prompt) && !guidedTravel(prompt)
           const briefOnly = !hasDraft && !hasSelection && intent.draft && intent.allowQuestion && !intent.local &&
             !intent.questionKind && !intent.needsUserChoice && !intent.goal.focus && !intent.goal.supporting && !intent.goal.components &&
-            /(?:看板|大屏|仪表盘|dashboard)[。.!！]?$/iu.test(prompt.trim()) && !/[，,；;\n]/u.test(prompt)
+            /(?:看板|大屏|仪表盘|长图|报告|dashboard)[。.!！]?$/iu.test(prompt.trim()) && !/[，,；;\n]/u.test(prompt)
           const previous = gallery.draftTurnFor(sessionId)
           const resumeProgressive = !hasDraft && !hasSelection && intent.draft && !intent.fullDraft &&
-            previous?.id === turn - 1 && previous.state === 'failed' && previous.intent.outlineOnly ? previous.confirmedFocus : undefined
+            previous?.id === turn - 1 && previous.intent.outlineOnly && previous.state !== 'cancelled' ? previous : undefined
           const scopedArea = design?.areas.find(a => prompt.startsWith(areaPrompt(a)))
           const planningContent = design && prompt === '选择页面内容，先看分区方案'
           const replacing = scopedArea && prompt === areaPrompt(scopedArea) + '，更换组件'
@@ -537,7 +540,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               ...(guided || briefOnly || resumeProgressive || planningContent ? { outlineOnly: true } : {}),
               ...(briefOnly || planningContent || replacing || needsDesignChoice ? { needsUserChoice: true } : {}) })
             gallery.beginDraftTurn(sessionId, turn, intent, scope.latest)
-            if (resumeProgressive) gallery.confirmModelDraftFocus(sessionId, turn, resumeProgressive)
+            if (resumeProgressive?.confirmedFocus) gallery.confirmModelDraftFocus(sessionId, turn, resumeProgressive.confirmedFocus)
             const apply = (patch: Record<string, unknown>) => {
               const { semantic: _semantic, ...localIntent } = intent
               gallery.resumeDraftTurn(sessionId, turn, { ...localIntent, force: true, allowQuestion: false })
@@ -552,11 +555,10 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               const options = ['横屏 16∶9', '竖屏 9∶16', '电脑滚动页']
               ask('选择成品画幅', options, label => apply({ design: { action: 'frame', ...sizes[options.indexOf(label)] } }))
             } else if (design && prompt === '选择整体布局' && design.areas.length) {
-              ask('选择阅读顺序和区域占比', ['采用当前布局', '首区通栏', '两列等宽', '纵向排列'], label => {
-                const areas = design.areas.map(({ id, title, columns }, index) => ({
-                  id, title, columns: label === '采用当前布局' ? columns : label === '纵向排列' || label === '首区通栏' && !index ? 12 : 6,
-                }))
-                apply({ design: { action: 'plan', layoutConfirmed: true, areas } })
+              ask('这页按哪种版式阅读？', DESIGN_LAYOUT_IDS.map(id => DESIGN_LAYOUTS[id].zh), label => {
+                const layoutId = DESIGN_LAYOUT_IDS.find(id => DESIGN_LAYOUTS[id].zh === label)
+                apply({ design: { action: 'plan', layoutId, layoutConfirmed: true, areas: design.areas.map(({ id, title, role }) => ({ id, title, role })),
+                  ...(layoutId === 'report' ? { scroll: true } : {}) } })
               })
             } else if (design && prompt === '检查整页设计') apply({ design: { action: 'review' } })
             else if (design && prompt === '调整草稿主题') {
@@ -725,6 +727,7 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             const activeEditor = editor()
             if (canvas && activeEditor) return activeEditor.summary
             const template = gallery.creationTemplateFor(agent.session.id)
+            const components = gallery.creationFor(agent.session.id)
             const run = draftTurn()
             const currentPage = draftPage(run?.target)
             const advising = currentPage?.draftContext?.design?.areas.length && run?.intent.needsUserChoice && !run.confirmedFocus && !run.intent.choiceOnly
@@ -735,17 +738,19 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
               : suggested.slots)
             return JSON.stringify(canvas ? { 阶段: '画布', ...canvas } : {
               ...(currentPage?.draftContext?.design || run?.intent.outlineOnly ? { 设计操作: run?.intent.outlineOnly
-                ? currentPage?.draftContext?.design ? '只询问内容，用原生多选 multi_select:true 确认要回答的业务问题，保留已有区域并提交 design.action=plan，不绘制组件。'
-                  : '先用 ask_user_question 明确未决目标、画幅与业务方向。每次只问一个关键问题。刚确认画幅时用 design.action=frame 立即保存，purpose 记录已有选择。仅在用户明确要求分区时提交 plan。不要画图。'
+                ? currentPage?.draftContext?.design ? '确认还未确定的内容，再保存 design.action=plan。保留已有区域 ID。根据业务问题选择 layoutId 和各区 role。仅保存分区。'
+                  : '用原生选项确认真正未决的目标或画幅，每次只问一个关键问题。已知内容时用 design.action=plan 一次保存画幅、layoutId 和全部空区域。只知道画幅时用 frame。仅保存分区。'
                 : '当前是分区草稿，必须提交 design。点击区域后严格使用指定 areaId。需要选择单图、互补组合或更换组件时用 visual_workbench_advise 先核对方案，原生点选后程序绘制已核对的方案。业务口径待定时先问口径。' } : {}),
               ...(advisingContext && { 选型依据: advisingContext, 选型顺序: '先明确目标与用户固定选择，再看字段、粒度、时间、空值、负值及区域尺寸。数值型编号不当度量。用有共同分母的非负部分画构成，用有序时间画趋势，跨图复用同一底表。区域无数据时只准备当前目标需要的少量示意行。用已注册组件和变体。' }),
-              阶段: '主页', 用户所选组件: gallery.creationFor(agent.session.id),
+              阶段: '主页', 用户所选组件: components,
               ...(run && draftRecovery.has(run) ? { 续跑要求: '沿用本轮原要求和已确认选项。已查到的组件无需重复查询。用更紧凑的工具参数提交下一步，保留必要的业务口径、区域和示意记录；确需用户选择时用原生单选或多选。' } : {}),
               ...(run ? { 交付形式: run.intent.semantic ? '判断本轮是咨询、新建草稿、调整当前草稿或需要确认' : run.intent.mode, 设计目标: run.intent.goal } : {}),
               ...(run?.intent.semantic && !run.intent.outlineOnly && !run.intent.local && !run.target && !template
-                ? { 新建草稿: '首稿先展示样式。每个业务区域选好组件、变体、业务标题和相对位置，保留用户手选项。仅看布局和样式时提交 charts，省略 draftExamples 和所有 example，工作台用本地样例预览。样例仅供看效果，不据此下结论。不要为数据、配色和尺寸追问。明确指定关系、具体标签、数值或要求可复算时，提供对应示意记录。跨图同一指标用同源记录，交叉表可用 draftExamples.unpivot 转成长表。' } : {}),
-              ...(run?.intent.fullDraft && !run.intent.outlineOnly ? { 直接出稿: '直接调用 visual_workbench 提交全部组件和可复算的示意数据。简单字段用 views，特殊字段用 charts。普通需求省略 design。自定义分区一次提交 plan、全部区域和对应组件。只有空画幅或大纲时不算完成。' } : {}),
-              ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.intent.outlineOnly ? '记录已有选择。刚选完画幅时提交 frame。已有画幅并明确要规划内容时提交 plan。design 直接传对象。禁止生成组件。' : run.target
+                ? { 新建草稿: components.length
+                  ? '保留用户手选的组件与顺序，提交业务标题和可复算的示意记录。'
+                  : '目标、画幅或业务方向仍未决时用原生选项，内容足够时一次提交 design.action=plan 和所有区域的 views 或 charts。每个组件绑定业务示意记录。布局用 layoutId，各区用 role。版式选项：' + availableLayouts } : {}),
+              ...(run?.intent.fullDraft && !run.intent.outlineOnly ? { 直接出稿: '一次提交 design.action=plan、layoutId、所有区域及对应 views 或 charts 和可复算的示意记录。简单字段用 views，特殊字段用 charts。每区有业务标题、role 和组件。' } : {}),
+              ...(run?.intent.confirmedFocus ? { 用户已点选: run.confirmedFocus, 交付要求: run.intent.outlineOnly ? '沿用选项。画幅与内容足够就提交空分区 plan，只明确画幅时保存 frame。design 使用对象。' : run.target
                 ? '按已确认选项调整当前页。' : '保留所有已确认的业务选择。仅在另一个独立问题会改变业务结果时继续询问，否则提交 charts。主图标题、示意字段和单位体现已确认的口径。' } : {}),
               ...(reference ? { 预置参考: { 方案: suggested?.id, 组件: reference.map(slot => ({
                 id: slot.componentId, 用途: slot.title.zh, 位置: slot.role,
