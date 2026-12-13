@@ -1,0 +1,82 @@
+export const GALLERY_WELCOME_CSS = `
+.vw-gallery-main[data-welcome] { --welcome-blue: var(--wg-accent); --welcome-muted: var(--wg-muted); }
+.vw-gallery-shell[data-preview-theme=light] .vw-gallery-main[data-welcome] {
+  --welcome-preview: color-mix(in srgb, var(--wg-accent) 8%, var(--wg-base));
+  --welcome-action: color-mix(in srgb, var(--wg-accent) 88%, #123778);
+  --welcome-on-action: #fff;
+}
+.vw-gallery-shell[data-preview-theme=dark] .vw-gallery-main[data-welcome] {
+  --welcome-muted: color-mix(in srgb, var(--wg-muted) 65%, var(--wg-ink));
+  --welcome-blue: color-mix(in srgb, var(--wg-accent) 72%, var(--wg-ink));
+  --welcome-preview: color-mix(in srgb, var(--wg-accent) 11%, var(--wg-panel));
+  --welcome-action: color-mix(in srgb, var(--wg-accent) 64%, #e1ecff);
+  --welcome-on-action: #101d34;
+}
+.vw-gallery-welcome {
+  display: grid; grid-template-columns: minmax(235px,.83fr) minmax(290px,1.17fr); align-items: center;
+  gap: clamp(23px,4.8cqw,64px); max-width: 1260px; min-height: min(680px,100%);
+  margin-inline: auto; padding: clamp(24px,5.6cqw,70px) clamp(10px,4.1cqw,57px);
+}
+.vw-welcome-intro,.vw-welcome-dashboard { min-width: 0; }
+.vw-welcome-intro h1 {
+  color: var(--wg-ink); font: 650 clamp(37px,6.6cqw,81px)/1.14 "Noto Serif SC", "Songti SC", SimSun, serif;
+  letter-spacing: -.065em; text-wrap: balance; margin: 0;
+}
+.vw-welcome-intro > p { color: var(--welcome-muted); margin: 12px 0 26px; font-size: 14px; line-height: 1.6; }
+.vw-welcome-actions { display: grid; gap: 10px; }
+.vw-welcome-action {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px;
+  min-height: 72px; padding: 11px 13px; border: 1px solid var(--wg-border); border-radius: 9px;
+  background: var(--wg-panel); color: var(--wg-ink); text-align: start; cursor: pointer; font: inherit;
+}
+.vw-welcome-action strong,.vw-welcome-action small { display: block; }
+.vw-welcome-action strong { font-size: 16px; line-height: 1.4; }
+.vw-welcome-action small { color: var(--welcome-muted); font-size: 12px; margin-top: 3px; }
+.vw-welcome-action:hover { border-color: var(--welcome-blue); background: var(--wg-hover); }
+.vw-welcome-action:focus-visible { outline: 2px solid var(--welcome-blue); outline-offset: 3px; }
+.vw-welcome-action:disabled { opacity: .65; cursor: default; }
+.vw-welcome-action[data-creation=single] {
+  color: var(--welcome-on-action); background: var(--welcome-action); border-color: var(--welcome-action);
+}
+.vw-welcome-action[data-creation=single]:hover:not(:disabled) { filter: brightness(.94); }
+.vw-welcome-action[data-creation=single] :is(small,.vw-welcome-arrow,.vw-welcome-action-icon) { color: inherit; }
+.vw-welcome-action[data-creation=single] .vw-welcome-action-icon { border-color: color-mix(in srgb,currentColor 55%,transparent); }
+.vw-welcome-action-icon {
+  display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid var(--wg-border);
+  border-radius: 50%; color: var(--welcome-blue);
+}
+.vw-welcome-action svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.vw-welcome-arrow { color: var(--welcome-blue); }
+.vw-welcome-dashboard {
+  padding: clamp(12px,2.3cqw,26px); background: var(--welcome-preview); color: var(--wg-ink);
+  border: 1px solid var(--wg-border); border-radius: 15px;
+}
+.vw-welcome-dashboard > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.vw-welcome-dashboard h2 { font-size: clamp(17px,2.15cqw,24px); margin: 0; }
+.vw-welcome-dashboard > header span { flex: none; color: var(--welcome-muted); border: 1px solid var(--wg-border); border-radius: 4px; padding: 2px 7px; font-size: 11px; }
+.vw-welcome-metrics,.vw-welcome-panels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.vw-welcome-metrics > div,.vw-welcome-panels > section { background: var(--wg-panel); border: 1px solid var(--wg-border); border-radius: 7px; min-width: 0; padding: 10px; }
+.vw-welcome-metrics > div > span { color: var(--welcome-muted); font-size: 11px; }
+.vw-welcome-metrics p { display: flex; align-items: baseline; gap: 3px; color: var(--wg-ink); margin: 3px 0 0; }
+.vw-welcome-metrics strong { font: 650 clamp(22px,3.45cqw,39px)/1.05 "Segoe UI", sans-serif; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.vw-welcome-metrics small { color: var(--welcome-muted); font-size: 11px; }
+.vw-welcome-panels { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); margin-top: 8px; }
+.vw-welcome-panels h3 { font-size: 12px; margin: 0 0 5px; }
+.vw-welcome-plot { display: block; width: 100%; color: var(--welcome-muted); font-size: 9px; }
+.vw-welcome-plot text { fill: currentColor; }
+.vw-welcome-plot-grid { fill: none; stroke: var(--wg-border); stroke-width: 1; }
+.vw-welcome-plot-area { fill: var(--welcome-blue); fill-opacity: .13; }
+.vw-welcome-plot-line { fill: none; stroke: var(--welcome-blue); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.vw-welcome-plot-bar { fill: var(--welcome-blue); }
+.vw-welcome-board-dialog { display: grid; gap: 8px; }
+@container gallery-scroll (max-width: 690px) {
+  .vw-gallery-welcome { grid-template-columns: minmax(0,1fr); min-height: auto; padding-block: 22px; }
+  .vw-welcome-intro h1 { font-size: clamp(34px,8cqw,52px); }
+  .vw-welcome-action { min-height: 62px; }
+}
+@container gallery-scroll (max-width: 460px) {
+  .vw-welcome-metrics { gap: 5px; }
+  .vw-welcome-metrics > div { padding: 7px 6px; }
+  .vw-welcome-panels { grid-template-columns: minmax(0,1fr); }
+}
+`

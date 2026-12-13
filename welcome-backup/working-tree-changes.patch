@@ -1,0 +1,539 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 68395f4d..0a5881e8 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -22,13 +22,13 @@
+ 
+ 工作台抽屉与个人工作台在 `plugin-project/dsh-worktable/01_content/` 开发，由默认 Windows 预装清单装配到智询安装包。左下角抽屉列出个人工作台和已启用的工作台。进入数图工作台时宿主左栏临时收起，离开后恢复。工作台只使用宿主与本机资源。
+ 
+-数图工作台在 `plugin-project/zx-visual-workbench/` 开发，由员工从市场选装。安装启用后可从左下角工作台抽屉打开。左栏依次为全部作品、模板库、组件库、我的数图，历史会话默认展开。「新建数图」打开原生对话，支持从模板、组件或空白画布开始。主页只讨论样式、布局和组件。需求足以确定展示对象和内容时，首轮生成带有业务标题的草稿。草稿阶段左侧保留智询原生对话，右侧大幅预览同一作品。可点击卡片将作用范围填入空输入框，画布中的原生对话延续在左侧，顶部组件栏可收起，属性按需在右侧展开，核数在画布下方。「进入画布编辑」打开正在看的版本，绑定数据或精调。瀑布流按预览原始比例分配高度，两张图片并排时可根据比例分配列宽。作品库自动绑定「数图工作区」。构建与实机核对见 [数图交付验收](plugin-project/zx-visual-workbench/skills/visual-workbench-acceptance/SKILL.md)。
++数图工作台在 `plugin-project/zx-visual-workbench/` 开发，由员工从市场选装。安装启用后可从左下角工作台抽屉打开。首次进入显示欢迎页，左栏提供欢迎页和我的数图。进入制作流程后可从作品、模板、组件和历史会话继续。原生制图会话支持讨论样式、布局和组件。需求足以确定展示对象和内容时，首轮生成带有业务标题的草稿。草稿阶段左侧保留智询原生对话，右侧大幅预览同一作品。可点击卡片将作用范围填入空输入框，画布中的原生对话延续在左侧，顶部组件栏可收起，属性按需在右侧展开，核数在画布下方。「进入画布编辑」打开正在看的版本，绑定数据或精调。瀑布流按预览原始比例分配高度，两张图片并排时可根据比例分配列宽。作品库自动绑定「数图工作区」。构建与实机核对见 [数图交付验收](plugin-project/zx-visual-workbench/skills/visual-workbench-acceptance/SKILL.md)。
+ 
+ 数图工作台的界面沿用 DeepSeek Harness 宿主风格。侧栏、输入框、按钮和菜单优先复用宿主控件、语义主题变量与共享图标。按 [客户端设计规范](.agents/skills/dsh-client-ui-ux/SKILL.md) 对照宿主界面核对深浅主题和窄窗布局。
+ 
+ 数图画布以原生对话连续编辑同一作品为优先目标。画布所需数据统一来自已有业务数据集，当前范围不含数据库接入或物理表映射。按[画布开发计划](plugin-project/zx-visual-workbench/docs/CANVAS-PLAN.md)从草稿进入画布，连续发出局部修改、追问和纠正，核对统计口径、选区外内容与用户手动调整。
+ 
+-进入数图工作台和点击工作台标志时，直接打开「新建数图」的原生对话。自动进入仅读取空会话已选的组件或模板，保留未发送输入，不创建空作品。左侧历史与智询主页面共用「数图工作区」原生会话。顶部可收起或展开整个左侧栏。左侧导航的二级菜单默认收起，同一时间最多展开一组，再次点击已展开的栏目可收起。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。展开作品导航或收起草稿均不重建会话。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对会话、未发送输入和重开，换用 `--gallery-design` 验收分步设计、直接出稿、区域选择、主题和画布交接。
++进入数图工作台、点击工作台标志或「新建数图」时显示「用图看数据」欢迎页。欢迎页有「制作一张图」「制作一组图」「制作一个看板」三个入口，使用宿主主题和静态示例看板。单图打开原生制图会话，图组进入组件多选，看板可选模板或空白画布。打开欢迎页不创建会话或作品。进入制图会话可复用空会话及其未发送输入。左侧历史与智询主页面共用「数图工作区」原生会话。打开草稿时默认收起作品导航，草稿铺满对话右侧的可用空间。运行 `node tests/desktop-session.e2e.mjs --gallery` 核对欢迎页、会话、未发送输入和重开。
+ 
+ 数图通用示例数据集按记录粒度、主键、字段与版本登记，模板使用同一数据快照驱动指标和明细。按工号核对画像的所有区域，添加同一数据集版本时复用已有快照。用 `node tests/desktop-session.e2e.mjs --dataset-templates` 验收模板直出、筛选、画布保存与退出重开。
+ 
+@@ -48,7 +48,7 @@
+ 
+ 数图草稿的工具栏提供缩小、放大、适应宽度、适应整页和恢复原始大小，视图操作不创建新版本。预览重新排版时，根据实际卡片边界计算邻接位置，并继续遵守组件尺寸上限。数图工作台服务业务统计、组织关系、业务流程及项目排期。系统架构、部署拓扑、UML 和技术数据血缘由独立技术制图工具处理。
+ 
+-数图主页的「组件库」侧栏按图型导航，常用图型直接展示，其余图型从「更多图型」展开。「全部组件」可按图型、变体和样例名称检索。同一图型在同页展示可绑定数据的组件和内置样例，三维及高性能变体归入对应图型。页面素材、数据集和缩放与联动从「全部组件」筛选。用图形和功能标签保留 39 类图形的检索范围，全部列表按卡片标识去重。分组与筛选维护在 `plugin-project/zx-visual-workbench/src/client/app/galleryChartLibrary.ts`。常见变体共用组件 ID，例如阶梯、堆叠、面积和平滑折线都使用 `chart.line`。在「缩放与联动」筛选中可打开联动预览。散点图样例可拖框筛选另一张图，普通画布可将同一筛选事件关联到接收对象标签的图表。ECharts GL 负责 3D 和 WebGL 图表。旧作品的组件 ID 和画布的数据绑定兼容当前版本。
++数图「组件库」按图型导航，欢迎页从「制作一组图」进入组件多选。常用图型直接展示，其余图型从「更多图型」展开。「全部组件」可按图型、变体和样例名称检索。同一图型在同页展示可绑定数据的组件和内置样例，三维及高性能变体归入对应图型。页面素材、数据集和缩放与联动从「全部组件」筛选。用图形和功能标签保留 39 类图形的检索范围，全部列表按卡片标识去重。分组与筛选维护在 `plugin-project/zx-visual-workbench/src/client/app/galleryChartLibrary.ts`。常见变体共用组件 ID，例如阶梯、堆叠、面积和平滑折线都使用 `chart.line`。在「缩放与联动」筛选中可打开联动预览。散点图样例可拖框筛选另一张图，普通画布可将同一筛选事件关联到接收对象标签的图表。ECharts GL 负责 3D 和 WebGL 图表。旧作品的组件 ID 和画布的数据绑定兼容当前版本。
+ 
+ 左侧「全部组件」及每个图型显示其完整目录的卡片总数，包含可绑定组件和内置样例。验收时核对左侧数量与未筛选的分类结果。
+ 
+diff --git a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+index 59e690e4..2aa0df71 100644
+--- a/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
++++ b/plugin-project/zx-visual-workbench/src/client/app/WorkbenchGallery.tsx
+@@ -28,6 +28,8 @@ import { galleryVariantPreview, type GalleryComponentEntry } from './galleryComp
+ import { galleryExamples } from './galleryExamples'
+ import { GalleryCardContent } from './GalleryCardContent'
+ import { GalleryWorkPreview, type GalleryWork } from './GalleryWorkPreview'
++import { GalleryWelcome, galleryWelcomeCopy } from './GalleryWelcome'
++import { GALLERY_WELCOME_CSS } from './galleryWelcome.css'
+ import { GALLERY_CSS } from './workbenchGallery.css'
+ 
+ const WORKSPACE_NAME = '数图工作区'
+@@ -38,11 +40,11 @@ const libraryKinds = ['all', 'bindable', 'sample'] as const
+ 
+ type Layout = 'masonry' | 'grid'
+ type GalleryMenu = 'template' | 'component'
+-type Scope = { kind: 'compose' | 'all' | 'own' } | { kind: 'template'; category?: GalleryTemplateCategory }
++type Scope = { kind: 'welcome' | 'compose' | 'all' | 'own' } | { kind: 'template'; category?: GalleryTemplateCategory }
+   | { kind: 'component'; category?: GalleryChartGroupId; facet?: LibraryFacet } | { kind: 'linkage' }
+ type GalleryExample = typeof galleryExamples[number]
+ type Details = SavedDetails | { kind: 'work'; work: GalleryExample } | { kind: 'component'; entry: GalleryComponentEntry }
+-  | { kind: 'official-example'; example: OfficialExample }
++  | { kind: 'official-example'; example: OfficialExample } | { kind: 'board-start' }
+ 
+ type SavedDetails = { kind: 'saved'; work: GalleryWork; title: string; description?: string }
+ 
+@@ -57,7 +59,7 @@ const COPY = {
+     components: '组件库', componentDirectory: '组件目录', searchComponents: '搜索组件', typeSearch: '按图型搜索', allComponents: '全部组件',
+     moreChartTypes: '更多图型', fewerChartTypes: '收起图型',
+     linkage: '联动预览',
+-    home: '返回新建数图', picks: '已选组件', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏',
++    welcome: '欢迎页', home: '返回欢迎页', picks: '已选组件', collapseSidebar: '收起侧栏', expandSidebar: '展开侧栏',
+     noComponents: '没有符合条件的组件', componentItems: '个组件',
+     exampleItems: '个样例', libraryKinds: { all: '全部', bindable: '可绑定数据', sample: '内置样例' },
+     libraryKindLabel: '显示内容', chartType: '图形与功能', allChartTypes: '全部图形',
+@@ -82,7 +84,7 @@ const COPY = {
+     components: 'Component library', componentDirectory: 'Component catalog', searchComponents: 'Search components', typeSearch: 'Search by chart type', allComponents: 'All components',
+     moreChartTypes: 'More chart types', fewerChartTypes: 'Fewer chart types',
+     linkage: 'Linked charts',
+-    home: 'Back to new work', picks: 'Selected components', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar',
++    welcome: 'Welcome', home: 'Back to welcome', picks: 'Selected components', collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar',
+     noComponents: 'No matching components', componentItems: 'components',
+     exampleItems: 'samples', libraryKinds: { all: 'All', bindable: 'Data-bindable', sample: 'Built-in samples' },
+     libraryKindLabel: 'Show', chartType: 'Chart type and features', allChartTypes: 'All chart types',
+@@ -191,6 +193,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const [attempt, setAttempt] = useState(0)
+   const [busy, setBusy] = useState(false)
+   const action = useRef(false)
++  const resetNextCreation = useRef(false)
+   const [error, setError] = useState('')
+   const [refined, setRefined] = useState<RefinedDraft>()
+   const refinementRequest = useRef<AbortController>()
+@@ -207,13 +210,14 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const [sessionWorks, setSessionWorks] = useState<WorkbenchReceipt[]>()
+   const [templates, setTemplates] = useState<TemplateMeta[]>()
+   const [selecting, setSelecting] = useState(false)
++  const [groupCreation, setGroupCreation] = useState(false)
+   const [picks, setPicks] = useState<GalleryComponentEntry[]>([])
+   const [chatOpen, setChatOpen] = useState(false)
+   const mounted = useRef(false)
+   const [details, setDetails] = useState<Details>()
+   const sampleUsage = details?.kind === 'official-example' ? findGallerySampleUsage(details.example.id) : undefined
+   const sampleReference = details?.kind === 'official-example' ? getGallerySampleReference(details.example) : undefined
+-  const [scope, setScope] = useState<Scope>({ kind: 'compose' })
++  const [scope, setScope] = useState<Scope>({ kind: 'welcome' })
+   const [expandedMenu, setExpandedMenu] = useState<GalleryMenu>()
+   const [layout, setLayout] = useState<Layout>('masonry')
+   const [search, setSearch] = useState('')
+@@ -295,10 +299,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   const canConnect = Boolean(nativeHistory?.ready && navigation && renderConversation)
+   const blocked = !canConnect || busy
+   const entry = scope.kind === 'compose'
++  const welcome = scope.kind === 'welcome' && !chatOpen
+   const inChat = entry || chatOpen
+   const missingChat = chatOpen && nativeHistory?.ready && !activeChat
+   const opening = entry && !chatOpen && !error && !loadError
+-  // Only an explicit New action resets the component or template selection on a reused blank.
++  // A user can reopen the native blank without replacing its draft or selections.
+   useEffect(() => {
+     if (!opening || !canConnect || !workspaceId || !navigation) return
+     const controller = new AbortController()
+@@ -519,6 +524,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+ 
+   function endPicking(): void {
+     setSelecting(false)
++    setGroupCreation(false)
+     setPicks([])
+   }
+ 
+@@ -556,10 +562,33 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+   }
+ 
+   function showEntry(): void {
+-    setExpandedMenu(undefined)
++    resetNextCreation.current = false
++    navigateTo({ kind: 'welcome' })
++  }
++
++  function showNewEntry(): void {
++    showEntry()
++    resetNextCreation.current = true
++  }
++
++  function showComposer(): void {
+     navigateTo({ kind: 'compose' })
+   }
+ 
++  function startWelcomeCreation(type: 'single' | 'group' | 'board'): void {
++    const reset = resetNextCreation.current
++    resetNextCreation.current = false
++    if (type === 'single') {
++      if (reset) void newSession()
++      else showComposer()
++    } else if (type === 'group') {
++      endPicking()
++      showComponents()
++      setGroupCreation(true)
++      setSelecting(true)
++    } else setDetails({ kind: 'board-start' })
++  }
++
+   function showTemplates(): void {
+     setSearch('')
+     setExpandedMenu('template')
+@@ -652,7 +681,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+ 
+   return (
+     <div className="vw-gallery-shell" data-preview-theme={theme} data-sidebar-open={sidebarOpen} data-reviewing={reviewing}>
+-      <style>{GALLERY_CSS}</style>
++      <style>{GALLERY_CSS + GALLERY_WELCOME_CSS}</style>
+       <aside className="vw-gallery-sidebar" id={sidebar} hidden={!sidebarOpen} data-history-open={historyOpen}>
+         <header className="vw-gallery-workspace">
+           <button className="vw-gallery-home" type="button" aria-label={copy.title}
+@@ -662,6 +691,8 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </button>
+         </header>
+         <nav className="vw-gallery-side-nav" aria-label={copy.navigation}>
++          {welcome ? <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-current="page"
++            aria-pressed="true" onClick={showEntry}>{copy.welcome}</button> : <>
+           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'all'}
+             onClick={() => navigateTo({ kind: 'all' })}>{copy.all}</button>
+           <GallerySection name={copy.templates} open={expandedMenu === 'template'} onToggle={() => toggleMenu('template')}>
+@@ -690,10 +721,11 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               {galleryChartGroups.slice(frequentlyUsedChartTypes).map(renderChartType)}
+             </div>
+           </GallerySection>
++          </>}
+           <button className="vw-gallery-side-button vw-gallery-primary" type="button" aria-pressed={scope.kind === 'own'}
+             onClick={() => navigateTo({ kind: 'own' })}>{copy.own}</button>
+         </nav>
+-        <section className="vw-gallery-history" aria-labelledby={history}>
++        {!welcome && <section className="vw-gallery-history" aria-labelledby={history}>
+           <h2><button id={history} className="vw-gallery-section-toggle" type="button" aria-expanded={historyOpen}
+             aria-controls={historyList} onClick={() => setHistoryOpen(!historyOpen)}>
+             <span>{copy.history}</span><span className="vw-gallery-section-chevron" aria-hidden="true">›</span>
+@@ -709,7 +741,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+                 onClick={() => {
+                   setError('')
+                   if (chat.id === visibleChat?.id) return
+-                  if (chat.blank) showEntry()
++                  if (chat.blank) showComposer()
+                   else showChat(chat.id)
+                 }}>
+                 <span className="vw-gallery-chat-label">
+@@ -721,17 +753,18 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               )
+             })}
+           </div>
+-        </section>
++        </section>}
+       </aside>
+       <section aria-label={inComponents ? copy.componentDirectory : inLinkage ? copy.linkage : copy.gallery}
+-        className="vw-gallery-main" data-chart-library={!inChat && inComponents || undefined} data-conversation={inChat}>
++        className="vw-gallery-main" data-chart-library={!inChat && inComponents || undefined} data-conversation={inChat}
++        data-welcome={welcome || undefined}>
+         <header className="vw-gallery-top">
+           <button className="vw-gallery-button vw-gallery-sidebar-toggle" type="button" aria-controls={sidebar} aria-expanded={sidebarOpen}
+             onClick={() => setSidebarOpen(open => !open)}>
+             <span aria-hidden="true" />{sidebarOpen ? copy.collapseSidebar : copy.expandSidebar}
+           </button>
+-          {!sidebarOpen && !inChat && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
+-          {!inChat && <div className="vw-gallery-heading">
++          {!sidebarOpen && !inChat && !welcome && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
++          {!inChat && !welcome && <div className="vw-gallery-heading">
+             <h1 id={works}>{heading}</h1>
+             {!inLinkage && <span>{inComponents ? [
+               activeLibraryKind !== 'sample' && `${componentEntries.length} ${copy.componentItems}`,
+@@ -744,7 +777,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               onClick={() => showComponents()}>{copy.allComponents}</button>}
+             {!inChat && (inLinkage || componentFacet === 'dataZoom') && <button className="vw-gallery-button" type="button"
+               aria-pressed={inLinkage} onClick={() => inLinkage ? showComponents(undefined, 'dataZoom') : navigateTo({ kind: 'linkage' })}>{copy.linkage}</button>}
+-            {!inChat && !inLinkage && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
++            {!inChat && !inLinkage && !welcome && <input className="vw-gallery-search" aria-label={inComponents ? copy.searchComponents : scope.kind === 'template' ? copy.searchTemplates : copy.search}
+               placeholder={inComponents ? copy.typeSearch : scope.kind === 'template' ? copy.searchTemplates : copy.search} type="search"
+               value={inComponents ? componentSearch : search}
+               onChange={event => (inComponents ? setComponentSearch : setSearch)(event.target.value)} />}
+@@ -753,15 +786,15 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               if (selecting) endPicking()
+               else setSelecting(true)
+             }}>{copy.selectComponents}</button>}
+-            {!inComponents && !inLinkage && !inChat && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
++            {!inComponents && !inLinkage && !inChat && !welcome && <div className="vw-gallery-segment" role="group" aria-label={copy.layout}>
+               {(['masonry', 'grid'] as const).map(value => (
+                 <button type="button" key={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>
+                   {copy[value]}
+                 </button>
+               ))}
+             </div>}
+-            <button type="button" className="vw-gallery-button vw-gallery-create" disabled={blocked || opening}
+-              aria-expanded={!!visibleChat && creationChat} onClick={() => void newSession()}><span aria-hidden="true">＋ </span>{copy.create}</button>
++            {!welcome && <button type="button" className="vw-gallery-button vw-gallery-create"
++              onClick={showNewEntry}><span aria-hidden="true">＋ </span>{copy.create}</button>}
+           </div>
+         </header>
+         {!inChat && inComponents && <div className="vw-gallery-library-filters">
+@@ -786,11 +819,12 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </div>}
+           {!state && !loadError && <p className="vw-gallery-empty" role="status">{copy.loading}</p>}
+           {error && !chatOpen && <p role="alert" className="vw-gallery-error">{error}</p>}
+-          {inChat ? <>{!visibleChat && !missingChat && state && !error && <p className="vw-gallery-empty" role="status">
++          {welcome ? <GalleryWelcome lang={lang} singleDisabled={blocked} onStart={startWelcomeCreation} />
++            : inChat ? <>{!visibleChat && !missingChat && state && !error && <p className="vw-gallery-empty" role="status">
+             {!navigation || !renderConversation ? copy.unavailable : copy.loading}
+           </p>}
+             {missingChat && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.home}</button>}
+-            {error && !chatOpen && <button type="button" className="vw-gallery-button" onClick={showEntry}>{copy.retry}</button>}
++            {error && !chatOpen && <button type="button" className="vw-gallery-button" onClick={showComposer}>{copy.retry}</button>}
+           </> : inLinkage ? <EChartsLinkagePreview lang={lang} theme={theme} /> : inComponents
+             ? componentEntries.length + sampleEntries.length === 0 ? <p className="vw-gallery-empty" role="status">{copy.noComponents}</p>
+               : <div className="vw-gallery-component-groups">
+@@ -839,7 +873,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+               {entry.name[lang]} <span aria-hidden="true">×</span>
+             </button>)}
+           </div>
+-          <button type="button" className="vw-gallery-button" disabled={blocked || picks.length === 0}
++          <button type="button" className="vw-gallery-button" disabled={blocked || picks.length < (groupCreation ? 2 : 1)}
+             onClick={() => void newSession(picks)}>{copy.arrange}</button>
+         </div>}
+         {visibleChat && <aside className="vw-gallery-chat" aria-label={copy.chat} data-open={chatOpen} aria-hidden={!chatOpen}>
+@@ -847,7 +881,7 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+             {!reviewing && <h2 title={chatName(visibleChat)}>{creationChat && visibleChat.blank ? copy.create : chatName(visibleChat)}</h2>}
+             <button type="button" className="vw-gallery-button" aria-label={copy.closeChat} title={copy.closeChat}
+               onClick={() => {
+-                if (entry) navigateTo({ kind: 'all' })
++                if (entry) showEntry()
+                 else { setChatOpen(false); setError('') }
+               }}>×</button>
+           </header>
+@@ -889,6 +923,13 @@ export function WorkbenchGallery({ lang, onOpenCanvas, onInsertPrompt, onSubmitP
+           </div>}
+         </aside>}
+       </section>
++      {details?.kind === 'board-start' && <GalleryDetails title={galleryWelcomeCopy[lang].board} description=""
++        closeLabel={copy.closeDetails} onClose={() => setDetails(undefined)}>
++        <div className="vw-welcome-board-dialog">
++          <button type="button" className="vw-gallery-button" onClick={() => { setDetails(undefined); showTemplates() }}>{copy.fromTemplate}</button>
++          <button type="button" className="vw-gallery-button" onClick={() => { setDetails(undefined); onOpenCanvas() }}>{copy.emptyCanvas}</button>
++        </div>
++      </GalleryDetails>}
+       {refined && visibleChat?.id === refined.sessionId && <GalleryDetails title={copy.refine} description="" closeLabel={copy.cancel}
+         onClose={closeRefinement}>
+         <form className="vw-gallery-refine" onSubmit={event => { event.preventDefault(); generateRefined(refined) }}>
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs b/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
+index f91c4fe2..9919e0fe 100644
+--- a/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-acceptance.mjs
+@@ -3,12 +3,19 @@ import assert from 'node:assert/strict'
+ export const galleryInstruction = '请设计一张按部门统计人数的环形图。'
+ 
+ export async function waitForGalleryBinding(page) {
+-  await page.locator('.vw-gallery-create:enabled').waitFor({ timeout: 15000 })
++  await page.locator('.vw-welcome-action[data-creation=single]:enabled, .vw-gallery-create:enabled').waitFor({ timeout: 15000 })
+   return galleryState(page)
+ }
+ 
+ export async function startGalleryCreation(page, name = 'AI 创建') {
+-  await page.getByRole('button', { name: '新建数图', exact: true }).click({ timeout: 8000 })
++  const single = page.getByRole('button', { name: '制作一张图', exact: true })
++  if (!await single.isVisible()) await page.getByRole('button', { name: '新建数图', exact: true }).click({ timeout: 8000 })
++  if (name === '空白画布' || name === '从模板创建') {
++    await page.getByRole('button', { name: '制作一个看板', exact: true }).click()
++    await page.getByRole('dialog', { name: '制作一个看板', exact: true }).getByRole('button', { name, exact: true }).click()
++    return
++  }
++  await single.click({ timeout: 15000 })
+   const chat = page.getByRole('complementary', { name: '会话', exact: true })
+   await chat.getByRole('heading', { name: '新建数图', exact: true }).waitFor()
+   if (name !== 'AI 创建') await chat.getByRole('button', { name, exact: true }).click()
+@@ -114,6 +121,23 @@ async function assertComponentCardLayout(componentCards) {
+ 
+ export async function verifyGalleryEntry(page, capture) {
+   const shell = page.locator('.vw-gallery-shell')
++  const welcome = shell.locator('.vw-gallery-welcome')
++  if (!await welcome.isVisible()) await shell.getByRole('button', { name: '新建数图', exact: true }).click()
++  await welcome.getByRole('heading', { name: '用图看数据', exact: true }).waitFor()
++  assert.equal(await welcome.getByRole('button').count(), 3)
++  assert.equal(await welcome.getByRole('region', { name: '人力资源看板 · 示例' }).locator('svg').count(), 2)
++  assert.equal(await shell.getByRole('button', { name: '组件库', exact: true }).count(), 0)
++  if (capture) await capture('welcome', shell)
++  await welcome.getByRole('button', { name: '制作一个看板', exact: true }).click()
++  const board = page.getByRole('dialog', { name: '制作一个看板', exact: true })
++  await board.getByRole('button', { name: '空白画布', exact: true }).waitFor()
++  await board.getByRole('button', { name: '从模板创建', exact: true }).click()
++  await shell.getByRole('heading', { name: '全部模板', exact: true }).waitFor()
++  await shell.getByRole('button', { name: '新建数图', exact: true }).click()
++  await welcome.getByRole('button', { name: '制作一组图', exact: true }).click()
++  await shell.getByRole('heading', { name: '组件库', level: 1, exact: true }).waitFor()
++  assert.equal(await shell.getByRole('button', { name: '选组件', exact: true }).getAttribute('aria-pressed'), 'true')
++  await startGalleryCreation(page)
+   const chat = shell.getByRole('complementary', { name: '会话', exact: true })
+   const input = chat.locator('[data-composer-input][contenteditable=true]')
+   await input.waitFor({ timeout: 15000 })
+@@ -138,7 +162,8 @@ export async function verifyGalleryEntry(page, capture) {
+   assert.ok(Math.abs(expanded.x - (await shell.boundingBox()).x) <= 1)
+   await chat.getByRole('button', { name: '从模板创建', exact: true }).click()
+   await shell.getByRole('heading', { name: '全部模板', exact: true }).waitFor()
+-  await shell.getByRole('button', { name: '返回新建数图', exact: true }).click()
++  await shell.getByRole('button', { name: '返回欢迎页', exact: true }).click()
++  await startGalleryCreation(page)
+   await input.waitFor({ timeout: 15000 })
+   assert.equal(await chat.locator('[data-gallery-conversation]').getAttribute('data-gallery-conversation'), id)
+   await shell.getByRole('button', { name: '展开侧栏', exact: true }).click()
+@@ -176,7 +201,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
+     await switchTheme('light')
+   }
+   assert.equal(initial.workspace?.name, '数图工作区')
+-  assert.equal(initial.sessions.length, 1, 'Opening the native composer provisions a single blank')
++  assert.ok(initial.sessions.length <= 1, 'Opening the welcome screen never provisions a second blank')
+   const header = shell.locator('.vw-gallery-workspace')
+   assert.equal(await header.locator('strong').textContent(), '数图工作台')
+   assert.deepEqual(await header.locator('svg rect[fill]').evaluateAll(rects => rects.map(rect => rect.getAttribute('fill'))),
+@@ -191,7 +216,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
+   assert.deepEqual(created.sessions.map(session => session.name), [''])
+   assert.equal(await page.getByRole('dialog').count(), 0, 'Creating a chat opens its native composer directly')
+   const [firstSession] = created.sessions
+-  assert.equal(firstSession.id, initial.sessions[0].id)
++  if (initial.sessions[0]) assert.equal(firstSession.id, initial.sessions[0].id)
+   const selectedHistoryRow = id => shell.locator(`[data-gallery-session-id=${JSON.stringify(id)}][aria-pressed="true"]`)
+   await selectedHistoryRow(firstSession.id).waitFor()
+   await newChat()
+@@ -201,6 +226,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
+     'Repeated New Session reopens the native blank instead of creating more history')
+   await reopen()
+   await shell.waitFor({ timeout: 10000 })
++  await startGalleryCreation(page)
+   await entry.waitFor({ timeout: 15000 })
+   const restored = await waitForGalleryBinding(page)
+   assert.equal(await shell.getByRole('button', { name: '历史会话', exact: true }).getAttribute('aria-expanded'), 'true')
+@@ -629,6 +655,7 @@ export async function verifyGallery(page, { reopen, switchTheme, capture } = {})
+   const cards = collection.locator('article.vw-gallery-card')
+   const search = works.getByRole('searchbox', { name: '搜索作品' })
+   const allWorks = sidebarNavigation.getByRole('button', { name: '全部作品', exact: true })
++  await startGalleryCreation(page)
+   await entry.waitFor()
+   await allWorks.click()
+   await cards.first().waitFor()
+@@ -795,6 +822,7 @@ export async function verifyHomeTransitions(page, sessionId, capture) {
+   const lookup = home.getByRole('searchbox')
+   const closeChat = () => home.getByRole('button', { name: '关闭会话', exact: true }).click()
+   const transitions = {}
++  if (await home.locator('.vw-gallery-welcome').isVisible()) await startGalleryCreation(page)
+   await go('全部作品')
+   await lookup.fill('未命中测试关键词')
+   await go('我的数图')
+@@ -831,10 +859,10 @@ export async function verifyHomeTransitions(page, sessionId, capture) {
+   await closeChat()
+   transitions.closedAfterUse = !await chooser.isVisible()
+   await home.locator('.vw-gallery-home').click()
+-  await home.locator('.vw-gallery-chat [data-composer-input]').waitFor()
++  await startGalleryCreation(page)
+   await go('组件库')
+   transitions.cleanBrowse = !await chooser.isVisible()
+   assert.deepEqual(transitions, { personalQuery: '', categoryQuery: '', selectionCount: true, closedAfterUse: true, cleanBrowse: true })
+   await home.locator('.vw-gallery-home').click()
+-  await home.locator('.vw-gallery-chat [data-composer-input]').waitFor()
++  await startGalleryCreation(page)
+ }
+diff --git a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+index 46930f82..97fcc3d8 100644
+--- a/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
++++ b/plugin-project/zx-visual-workbench/tests/gallery-browser.test.mjs
+@@ -316,10 +316,22 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     await mount()
+     const offlineWarning = page.getByRole('alert').filter({ hasText: '工作区暂时不可用' })
+     await offlineWarning.waitFor({ timeout: 5000 })
+-    assert.ok(await page.getByRole('button', { name: '新建数图', exact: true }).isDisabled())
++    assert.ok(await page.getByRole('button', { name: '制作一张图', exact: true }).isDisabled())
+     offline = false
+     await offlineWarning.getByRole('button', { name: '重试', exact: true }).click()
+     await offlineWarning.waitFor({ state: 'hidden' })
++    assert.deepEqual(nativeConnections, [], 'The welcome screen waits for a creation choice')
++    const viewport = page.viewportSize()
++    const welcome = page.locator('.vw-gallery-welcome')
++    for (const [width, colorScheme] of [[520, 'dark'], [1200, 'dark'], [1200, 'light']]) {
++      await page.setViewportSize({ width, height: viewport.height })
++      await page.emulateMedia({ colorScheme })
++      await page.locator(`.vw-gallery-shell[data-preview-theme="${colorScheme}"]`).waitFor()
++      assert.ok(await welcome.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
++      assert.equal(await welcome.getByRole('button').count(), 3)
++      if (screenshotDir) await page.screenshot({ path: join(screenshotDir, 'welcome-' + width + '-' + colorScheme + '.png') })
++    }
++    await page.getByRole('button', { name: '制作一张图', exact: true }).click()
+     await page.getByRole('alert').filter({ hasText: '暂时无法恢复会话' }).waitFor()
+     assert.deepEqual(nativeConnections, [workspace.id])
+     await page.getByRole('button', { name: '重试', exact: true }).click()
+@@ -328,7 +340,6 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.deepEqual(nativeConnections, [workspace.id, workspace.id])
+     assert.equal(sessions.length, 1)
+     assert.equal(contexts.size, 0, 'Entering never resets the existing creation context')
+-    const viewport = page.viewportSize()
+     for (const [width, colorScheme] of [[520, 'dark'], [760, 'light'], [1200, 'dark']]) {
+       await page.setViewportSize({ width, height: viewport.height })
+       await page.emulateMedia({ colorScheme })
+@@ -344,6 +355,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     pauseSummary = paused.promise
+     const pending = page.waitForRequest(request => request.url().endsWith('/gallery-creation-summary'))
+     await reopen()
++    await page.getByRole('button', { name: '制作一张图', exact: true }).click()
+     await pending
+     await page.getByRole('button', { name: '我的数图', exact: true }).click()
+     paused.resolve()
+@@ -513,6 +525,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.ok(hostActions.some(entry => entry.action === 'gallery-creation-context' && entry.body.templateId === monthly.id))
+     draftEvidence('browser', draftCases.components, { templateId: monthly.id, templatePrompt, templatePages: monthly.pages.map(item => item.id) })
+     await reopen()
++    await startGalleryCreation(page)
+     await fromTemplateChat.getByText(`模板 · ${monthly.name}`, { exact: true }).waitFor()
+     assert.equal(contexts.get(firstSession.id).templateId, monthly.id)
+     await fromTemplateChat.getByRole('button', { name: '关闭会话', exact: true }).click()
+@@ -521,9 +534,11 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     await page.locator('.vw-canvas-shell').waitFor()
+     await reopen()
+     await page.locator('.vw-gallery-shell').waitFor()
+-    await entry.getByRole('button', { name: '空白画布', exact: true }).click()
++    await page.getByRole('button', { name: '制作一个看板', exact: true }).click()
++    await page.getByRole('dialog').getByRole('button', { name: '空白画布', exact: true }).click()
+     await page.locator('.vw-canvas-shell').waitFor()
+     await reopen()
++    await startGalleryCreation(page)
+     await entry.locator('[data-composer-input]').waitFor()
+     const recorded = {
+       sessionId: firstSession.id, artifactId: 'recorded-artifact', revisionId: 'first-revision', title: '未命名数图', gallerySession: true,
+@@ -916,6 +931,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+       workspaceName: '数图工作区', sessionName: name, sessionId: id,
+     })), { key: oldKey, name: migratedName, id: mockId })
+     await reopen()
++    await startGalleryCreation(page)
+     const history = page.getByRole('region', { name: '历史会话', exact: true })
+     await history.getByRole('button', { name: '历史会话', exact: true }).waitFor()
+     await page.waitForFunction(key => localStorage.getItem(key) === null, oldKey)
+@@ -923,7 +939,7 @@ test('the default workbench gallery manages native chats, drafts and responsive
+     assert.deepEqual(upgraded.sessions.map(session => session.name), [migratedName])
+     assert.notEqual(upgraded.sessions[0].id, mockId, 'The legacy preview name attaches to a real host-issued session ID')
+     await reopen()
+-    await page.waitForSelector('.vw-gallery-create:enabled')
++    await startGalleryCreation(page)
+     assert.equal(countOpens(), opensBeforeUpgrade + 1, 'Reload does not migrate the preview binding again')
+ 
+     sessions.push(...Array.from({ length: 24 }, (_, index) => ({ id: `older-${index}`, name: `历史会话 ${index + 1}` })))
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+index e9aa5909..1ece0996 100644
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -750,6 +750,7 @@ async function verifyInstalledGallery(page, proxyPort) {
+   await page.waitForFunction(text => document.querySelector('[data-composer-input][contenteditable="true"]')?.textContent.includes(text), fromMain)
+   await openWorkbenchPanel(page)
+   await waitForGalleryBinding(page)
++  await startGalleryCreation(page)
+   const history = page.getByRole('region', { name: '历史会话', exact: true })
+   const historyToggle = history.getByRole('button', { name: '历史会话', exact: true })
+   assert.equal(await historyToggle.getAttribute('aria-expanded'), 'true')
+@@ -777,6 +778,7 @@ async function verifyInstalledGallery(page, proxyPort) {
+   assert.equal(await restarted.getByRole('dialog').count(), 0)
+   const selected = persisted.sessions.find(session => session.id === sessions.firstSession.id)
+   assert.equal(selected?.name, generatedTitle)
++  await startGalleryCreation(restarted)
+   const restoredHistory = restarted.getByRole('region', { name: '历史会话', exact: true })
+   const restoredToggle = restoredHistory.getByRole('button', { name: '历史会话', exact: true })
+   if (await restoredToggle.getAttribute('aria-expanded') !== 'true') await restoredToggle.click()
+@@ -3199,7 +3201,7 @@ try {
+     await waitForGalleryBinding(page)
+     await verifyGalleryEntry(page, process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
+       ? (name, element) => element.screenshot({ path: join(dirname(installer), `${name}.png`), scale: 'css' }) : undefined)
+-    console.log('Final desktop: the native composer and shared history opened directly.')
++    console.log('Final desktop: the welcome routes opened the native composer, the component picker and the board choices.')
+     await verifyDesktopDraftMatrix(page, undefined, undefined, async () => {
+       await stop()
+       return start(proxyPort)
+diff --git a/plugin-project/zx-visual-workbench/README.md b/plugin-project/zx-visual-workbench/README.md
+index d652d611..1676c6bd 100644
+--- a/plugin-project/zx-visual-workbench/README.md
++++ b/plugin-project/zx-visual-workbench/README.md
+@@ -1,6 +1,6 @@
+ # zx-visual-workbench
+ 
+-数图工作台用于设计业务看板。进入工作台直接描述目标，先用业务示意数据检查草稿，再进入画布精调和连接真实数据。
++数图工作台用于制作单图、图组和业务看板。欢迎页「用图看数据」提供三个制作入口，右侧显示人力资源看板示例。单图打开原生制图会话，图组进入组件多选，看板可从模板或空白画布开始。
+ 
+ 一条需求可以包含多个判断。例如「每周报修量怎么变，哪类故障最多」需要趋势和排名。两张图从同一份示意明细分组计算，数据随草稿版本保留。若用户要求先选统计口径，就在会话里展示可点击的选项。只讨论方向时保留原稿。
+ 
+@@ -8,7 +8,7 @@
+ 
+ ## 在画布里工作
+ 
+-从智询左下角「工作台」抽屉进入数图工作台。首次进入时自动创建「数图工作区」。每次进入直接打开「新建数图」对话，优先复用原生空会话，保留未发送需求及已选模板或组件。顶部按钮可收起或展开整个左侧栏，点击工作台标志可返回新建对话。左侧依次是「全部作品」「模板库」「组件库」「我的数图」。模板库和组件库可展开二级分类，组件库展开后默认显示「全部组件」，可跨分类搜索并查看示例预览。「历史会话」默认展开，与智询主页面的「数图工作区」共用同一条会话和原生排序。可以从这里重新打开以前的讨论。右上角「新建数图」会重置模板和组件选择，未发送的文字保留。组件库可多选后点击「让 AI 构图」。我的数图列出保存作品和 AI 会话成果，支持和模板库相同的瀑布流及网格，预览下方可以继续编辑。模板库按概览汇报、趋势对比、构成转化、项目流程分类，另列我的模板。
++从智询左下角「工作台」抽屉进入数图工作台。首次进入时自动创建「数图工作区」。进入工作台、点击工作台标志或「新建数图」时显示欢迎页。选择「制作一张图」进入制图会话，并可继续原生空会话中尚未发送的需求。欢迎页可直接打开「我的数图」。进入制作流程后，可使用「全部作品」「模板库」「组件库」「我的数图」和历史会话。组件库可跨分类搜索并查看示例预览，选择多张图后点击「让 AI 构图」。历史会话与智询主页面的「数图工作区」共用数据和原生排序。我的数图列出保存作品和会话成果，从预览可继续编辑。顶部按钮可收起或展开左侧栏。
+ 
+ 作品库的示例预览跟随智询的深浅主题。瀑布流按作品原始比例显示，左侧列优先展示较长的作品。仅有两张预览时，列宽随图片比例分配。整齐网格使用等高缩略图。作品和组件卡片左上方显示名称，右上方的「查看详情」打开完整作品或组件说明。
+ 
