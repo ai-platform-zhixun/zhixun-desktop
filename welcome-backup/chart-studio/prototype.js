@@ -114,6 +114,7 @@ const state = {
   prompt: '', messages: [], proposal: null, assets: load(), library: 'chart', group: [], board: [], collectionId: '',
   chartTitle:'', description:{}, assetQuery:'', groupLayout:'', groupChoosing:false, groupTitle:'', groupDescription:{}, groupLegacyCount:0, groupTarget:'', groupCustomLayout:null,
   groupLinks:[],
+  boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false,
 }
 const charts = new Map()
 const renderedGroups = new Map()
@@ -531,7 +532,8 @@ function render() {
       <div class="top-end"><button type="button" class="btn icon-only ghost mobile-only" aria-label="我的数图" data-act="go" data-value="library">${icon('library')}</button>
         <select id="direction" aria-label="设计方案">${Object.entries(directionNames).map(([key,label]) => `<option value="${key}" ${key===direction ? 'selected' : ''}>${label}</option>`).join('')}</select>
         <button type="button" class="btn icon-only" aria-label="切换深浅主题" data-act="theme" aria-pressed="${state.theme==='dark'}">${icon('moon')}</button>
-      </div></header>${state.page === 'welcome' ? welcome() : state.page === 'single' ? studio() : state.page === 'group' ? groupEditor() : collection()}
+      </div></header>${state.page === 'welcome' ? welcome() : state.page === 'single' ? studio() : state.page === 'group' ? groupEditor()
+    : state.page === 'board' && !state.boardLegacy ? boardPage() : collection()}
     </div></div>`
   const log = document.querySelector('.studio-ai .chat-log')
   if (log) log.scrollTop = log.scrollHeight
@@ -726,6 +728,7 @@ function newScreen(page) {
   if (page === 'group' || page === 'board') Object.assign(state,{[page]:[],collectionId:''})
   if (page === 'group') Object.assign(state,{groupLayout:'',groupChoosing:false,groupTitle:'',groupDescription:{},
     groupLegacyCount:0,groupTarget:'',groupCustomLayout:null,groupLinks:[]})
+  if (page === 'board') Object.assign(state,{boardPlan:null,boardDraft:null,boardTarget:'',boardTitle:'',boardLegacy:false})
   state.page = page
   render()
   window.scrollTo(0,0)
@@ -739,7 +742,9 @@ function openDialog(kind, value = '') {
   const node = document.getElementById('dialog')
   document.getElementById('toast').textContent = ''
   let title, content
-  if (kind === 'custom-layout') {
+  if (kind.startsWith('board-')) {
+    ({title,content} = boardDialog(kind,value))
+  } else if (kind === 'custom-layout') {
     title = '自定义布局'
     const areas = layoutAreas(layoutDraft)
     content = `<div class="custom-layout">
@@ -1038,6 +1043,10 @@ function openCollection(id) {
     Object.assign(state,{groupTitle:asset.title,groupDescription:asset.description ?? {},groupLayout:layout.id,groupChoosing:false,
       groupLegacyCount:asset.items.length,groupTarget:slots[0],groupCustomLayout:asset.layoutSpec ?? null,
       groupLinks:compatibleGroupLinks(state.group,asset.links ?? [])})
+  } else {
+    Object.assign(state,{boardPlan:asset.plan ? copy(asset.plan) : null,boardDraft:null,boardTitle:asset.title,
+      boardTarget:'',boardLegacy:!asset.plan})
+    if (state.boardPlan) setBoardTarget()
   }
   render()
 }
@@ -1128,6 +1137,7 @@ document.addEventListener('click', event => {
     return
   }
   const { act, value } = target.dataset
+  if (act.startsWith('board-')) { handleBoardAction(act,value); return }
   switch (act) {
     case 'go': newScreen(value); break
     case 'library-kind': state.library = value; state.assetQuery = ''; newScreen('library'); break
@@ -1247,7 +1257,10 @@ document.addEventListener('click', event => {
       state[state.page] = state[state.page].filter(item => item.slot !== value)
       const editingGroup = state.page === 'group'
       if (editingGroup) state.groupTarget = value
-      else groupSelections.delete('board-' + value)
+      else {
+        groupSelections.delete('board-' + value)
+        if (state.boardPlan && state.boardTarget === value) setBoardTarget()
+      }
       const invalidated = editingGroup && refreshGroupLinks()
       render()
       if (invalidated) notify('已移除这个区域对应的联动。')
@@ -1284,6 +1297,11 @@ document.addEventListener('submit', event => {
 document.addEventListener('input', event => {
   if (event.target.id === 'prompt') state.prompt = event.target.value
   if (event.target.id === 'group-title') state.groupTitle = event.target.value
+  if (event.target.id === 'board-title') state.boardTitle = event.target.value
+  if (event.target.id === 'board-template-name') state.boardDraft.name = event.target.value
+  if (event.target.classList.contains('board-section-name')) {
+    state.boardDraft.sections.find(section => section.id === event.target.dataset.section).name = event.target.value
+  }
   if (event.target.id === 'custom-layout-name') layoutDraft.name = event.target.value
   if (event.target.id === 'group-chart-search') {
     const query = event.target.value.trim().toLowerCase()
@@ -1319,4 +1337,5 @@ if ((query.get('screen') ?? document.body.dataset.entry) === 'single') {
   newScreen('single')
   if (Object.hasOwn(sources,sample)) chooseSource(sample)
 } else if ((query.get('screen') ?? document.body.dataset.entry) === 'group') newScreen('group')
+else if ((query.get('screen') ?? document.body.dataset.entry) === 'board') newScreen('board')
 else render()
