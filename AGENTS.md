@@ -233,3 +233,5 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 ## Vendoring policy
 
 `vendor/` packages are pinned source copies (manifest with upstream SHAs in [vendor/README.md](vendor/README.md)). Update via the sync procedure there; re-apply or retire the logged local modifications; rerun `pnpm run test && pnpm run build`.
+
+数图先用合成业务数据验收单个 ECharts 图的字段绑定、口径和换数，再组合页面。人力单图使用 [visual-echarts-data](plugin-project/zx-visual-workbench/skills/visual-echarts-data/SKILL.md)。在数图插件目录运行 `node scripts/render-hr-charts.mjs`，核对人数、工时、ECharts 实际渲染和异常输入。

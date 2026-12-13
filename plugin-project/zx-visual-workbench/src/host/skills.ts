@@ -12,6 +12,7 @@ import { BUNDLED_SKILL_RANK } from '@deepseek-ai/dsh-skill'
 
 const SKILL_NAMES = [
   'visual-chart-builder',
+  'visual-echarts-data',
   'visual-ui-builder',
   'visual-widget-builder',
   'visual-workbench-builder',
