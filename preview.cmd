@@ -21,7 +21,14 @@ set "ZHIXUN_MARKET_TOKEN=zhixun-dev-finance-only"
 set "ZHIXUN_MARKET_ORGANIZATION_ID=zhixun-test"
 
 :launch
+if /I "%~1"=="--menu" goto menu
+call "%~dp0apps\desktop\preview-pilot.cmd" --installer "%installer%"
+goto finish
+
+:menu
 call "%~dp0apps\desktop\preview-pilot.cmd" --menu --installer "%installer%"
+
+:finish
 set "preview_result=%ERRORLEVEL%"
 if not "%preview_result%"=="0" pause
 exit /b %preview_result%

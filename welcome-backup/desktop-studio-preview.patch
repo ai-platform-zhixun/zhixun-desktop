@@ -1,0 +1,119 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 41e088bc2e64e0de83cc22f3d92b170789ab3568..c1be9a32822927f96c761f626400544a34663df4 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -58,7 +58,7 @@
+ 
+ 组件库的内置样例按固定快照离线打包，可交互并添加到画布。样例继承数图主题，具有语义的配色和动画随样例选项保留。发布包使用本机 Chromium 生成浅色与深色缩略图。业务字段继续通过数图组件绑定。界面使用产品内名称，样例页面和图形不展示引擎品牌或外部跳转。来源、许可证和资源指纹保留在 [样例维护资料](plugin-project/zx-visual-workbench/vendor/echarts-examples/README.md) 及随包许可文件。更新清单后用本机 Chromium 逐项核对样例绘制、目录覆盖、搜索和画布添加。
+ 
+-数图工作台的安装、升级和验收使用智询预装清单及智询专用预览目录。原版 DeepSeek Harness 的桌面 profile 独立使用既有工作台，变更该 profile 须由用户单独授权。
++数图工作台的安装、升级和验收使用智询的预览清单及专用预览目录。仅更新本地预览时，可通过 `DSH_DESKTOP_PLUGINS_MANIFEST` 追加数图插件及其离线依赖，不改正式预装清单。用 `node tests/desktop-session.e2e.mjs --studio` 从插件目录验收真实客户端的制图、图组、看板及完整重启后的重开。桌面快捷方式直接启动预览，`preview.cmd --menu` 可打开预览菜单。原版 DeepSeek Harness 的桌面 profile 独立使用既有工作台，变更该 profile 须由用户单独授权。
+ 
+ 数图工作台的历史会话实时展示智询原生「数图工作区」的会话，沿用原生选中状态、排序和可见规则。从「新建数图」进入时复用原生工作区的空会话及未发送草稿。发送一轮消息后，下次 AI 创建使用新会话。进入同一 AI 作品的画布时续接原会话。
+ 
+diff --git a/README.zhixun.md b/README.zhixun.md
+index 484aa278c3995e2aa07e9b4514ce5ea38f631da9..eb0facac02efe6e81d20d9f1b6ce65ed7bb53832 100644
+--- a/README.zhixun.md
++++ b/README.zhixun.md
+@@ -131,7 +131,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
+ 
+ 也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的预装插件、品牌和模型装配，启动同一份产品预览。
+ 
+-Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后选择 `1 启动`，预览本工作区生成的安装包。
++Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后直接预览本工作区生成的安装包。需要打开预览菜单时，运行 `preview.cmd --menu`。
+ 
+ ```powershell
+ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Preview
+diff --git a/plugin-project/zx-visual-workbench/package.json b/plugin-project/zx-visual-workbench/package.json
+index 967634d448bc3c19e6afb36a0f879248a86c9299..08a122796462b5e9f7ca538f2b688eb988a75fad 100644
+--- a/plugin-project/zx-visual-workbench/package.json
++++ b/plugin-project/zx-visual-workbench/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "zx-visual-workbench",
+-  "version": "1.8.116",
++  "version": "1.8.117",
+   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
+   "icon": "./dist/assets/icon.svg",
+   "type": "module",
+diff --git a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+index 1ece099605c4ce10523703d4b3c09c723639c728..be83a139c42e90d0c5ca04776fee19dd83636803 100644
+--- a/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
++++ b/plugin-project/zx-visual-workbench/tests/desktop-session.e2e.mjs
+@@ -14,6 +14,7 @@ import { assertDraftLayout, assertPendingSources, createMiMoAcceptanceClient, dr
+ import { galleryState, startGalleryCreation, waitForGalleryBinding, verifyGallery, verifyGalleryEntry, verifyHomeTransitions } from './gallery-acceptance.mjs'
+ import { runThreeTurnSuite } from './draft-three-turn.mjs'
+ import { buttonContrast, fixture as kilnFixture } from './canvas-fixture.mjs'
++import { verifyStudioFlow } from './studio-acceptance.mjs'
+ 
+ const root = resolve(import.meta.dirname, '../../..')
+ const installer = resolve(process.env.ZX_VISUAL_DESKTOP_INSTALLER ?? join(root, 'dist/dce-super-harness/DCE SUPER HARNESS.exe'))
+@@ -69,7 +70,8 @@ const designMode = nativeDraftMode || recoveryMode || complexMode || progressive
+ const componentGalleryMode = mode === '--gallery-components'
+ const materialsMode = mode === '--gallery-materials'
+ const startupPreferenceMode = mode === '--startup-preference'
+-const galleryMode = designMode || mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
++const studioMode = mode === '--studio'
++const galleryMode = designMode || mode === '--gallery' || componentGalleryMode || materialsMode || startupPreferenceMode || studioMode || draftSaveMode || resizeMode || usageMode || threeTurnMode || historyTitlesMode
+ const threeTurnModel = threeTurnMode ? process.env.ZX_DRAFT_MIMO_MODEL ?? 'mimo-v2.6-flash' : undefined
+ const usageLiveModel = complexMode || (usageMode && process.argv.includes('--mimo')) || threeTurnMode
+ const relayMiMo = usageLiveModel ? await createMiMoAcceptanceClient(threeTurnModel ?? (complexMode ? 'mimo-v2.6-flash' : undefined)) : undefined
+@@ -671,6 +673,49 @@ async function verifyStartupPreference(proxyPort, page) {
+   console.log('Installed preview: both startup pages worked after a full restart.')
+ }
+ 
++async function verifyInstalledStudio(page, proxyPort) {
++  await openWorkbenchPanel(page)
++  await waitForGalleryBinding(page)
++  const readWork = async name => page.evaluate(async title => {
++    const request = async (action, body) => {
++      const response = await fetch('api/zx-visual-workbench/' + action, {
++        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
++      })
++      const result = await response.json()
++      if (!response.ok || !result.ok) throw new Error('Workbench request failed: ' + action)
++      return result
++    }
++    const { projects } = await request('projects-list', {})
++    const project = projects.find(item => item.name === title)
++    if (!project) throw new Error('Saved project is missing: ' + title)
++    return (await request('project-get', { id: project.id })).doc
++  }, name)
++  const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT_DIR
++  const works = await verifyStudioFlow(page, { readWork, capture })
++  console.log('Installed desktop: CSV produced two chart views, the chart was reused in a linked group, and board positioning was saved.')
++  await stop()
++  page = await start(proxyPort)
++  await openWorkbenchPanel(page)
++  await waitForGalleryBinding(page)
++  for (const [category, work] of [['图', works.chart], ['图组', works.group], ['看板', works.board]]) {
++    const nav = page.locator('.vw-gallery-side-nav')
++    await nav.getByRole('button', { name: category, exact: true }).click()
++    const card = page.locator(`[data-project-id="${work.id}"]`)
++    await card.getByRole('heading', { name: work.name, exact: true }).waitFor()
++    await card.getByRole('button', { name: '继续编辑', exact: true }).click()
++    await page.getByRole('button', { name: '整体预览', exact: true }).click()
++    const preview = page.getByRole('dialog', { name: '整体预览' })
++    const panels = preview.locator('.zx-panel')
++    await panels.nth(work.pages[0].blocks.length - 1).waitFor()
++    assert.equal(await panels.count(), work.pages[0].blocks.length)
++    assert.deepEqual(await readWork(work.name), work)
++    await page.keyboard.press('Escape')
++    if (capture) await page.locator('.zx-studio').screenshot({ path: join(capture, `reopened-${work.studio.kind}.png`) })
++    await page.locator('.vw-gallery-home').click()
++  }
++  console.log('Installed desktop: all three saved works reopened from their respective categories after a full client restart.')
++}
++
+ async function verifyInstalledGallery(page, proxyPort) {
+   const capture = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1'
+     ? (name, element) => element.screenshot({
+@@ -3196,6 +3241,8 @@ try {
+     await verifyInstalledMaterials(page)
+   } else if (startupPreferenceMode) {
+     await verifyStartupPreference(proxyPort, page)
++  } else if (studioMode) {
++    await verifyInstalledStudio(page, proxyPort)
+   } else if (designMode || draftSaveMode || usageMode || resizeMode || threeTurnMode || historyTitlesMode) {
+     await openWorkbenchPanel(page)
+     await waitForGalleryBinding(page)
