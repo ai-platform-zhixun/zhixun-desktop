@@ -1465,10 +1465,10 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
   if (datasetTemplateMode) {
     assert.ok(restart, 'Installed template acceptance requires the real restart path')
     await page.setViewportSize({ width: 1480, height: 900 })
+    const imageDirectory = process.env.ZX_VISUAL_DESKTOP_SCREENSHOT_DIR ??
+      (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1' ? dirname(installer) : undefined)
     const saveImage = async (name, target = page) => {
-      if (process.env.ZX_VISUAL_DESKTOP_SCREENSHOT === '1') {
-        await target.screenshot({ path: join(dirname(installer), name + '.png'), scale: 'css' })
-      }
+      if (imageDirectory) await target.screenshot({ path: join(imageDirectory, name + '.png'), scale: 'css' })
     }
     const useTemplate = async (category, title, id) => {
       await startGalleryCreation(page, '从模板创建')
@@ -1537,6 +1537,7 @@ async function verifyDesktopDraftMatrix(page, capture, recommendation, restart) 
 
     await openNew()
     await useTemplate('人力资源', '组织人员概览', 'template-staffing-overview')
+    await saveImage('template-staffing-draft', preview)
     const staffing = await openCanvas()
     await panel(staffing, '在职人数').getByText('4', { exact: true }).waitFor()
     await staffing.getByRole('combobox', { name: '部门', exact: true }).selectOption('交付支持')
