@@ -151,16 +151,14 @@ describe('desktop welcome window', () => {
     expect(electron.handlers.size).toBe(0)
   })
 
-  it('allows the packaged employee welcome to skip without saving a key', async () => {
+  it('does not register the skip channel for the packaged employee welcome', async () => {
     const window = createWindow()
     electron.create.mockReturnValue(window)
     const skip = vi.fn(operations.skip)
     const saveApiKey = vi.fn(operations.saveApiKey)
     await openWelcomeWindow(resolveDesktopLocale('zh-CN'), { ...operations, skip, saveApiKey }, { employeeKey: true })
-    const own = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
-    await expect(electron.handlers.get(WELCOME_IPC.skip)!({ ...own, senderFrame: {} })).rejects.toThrow('unowned frame')
-    await electron.handlers.get(WELCOME_IPC.skip)!(own)
-    expect(skip).toHaveBeenCalledOnce()
+    expect(electron.handlers.has(WELCOME_IPC.skip)).toBe(false)
+    expect(skip).not.toHaveBeenCalled()
     expect(saveApiKey).not.toHaveBeenCalled()
     window.once.mock.calls[0]![1]()
   })

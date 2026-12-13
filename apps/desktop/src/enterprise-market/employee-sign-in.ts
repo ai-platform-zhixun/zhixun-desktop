@@ -4,6 +4,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { isMarketEmployeeToken } from './deployment.ts'
 import type { EmployeeIdentityStatus } from '../ipc.ts'
+import type { WelcomeSaveResult } from '../welcome-api.ts'
 
 interface Member { id: string; name: string }
 interface SavedIdentity { origin: string; fingerprint: string; member: Member }
@@ -56,11 +57,25 @@ export class EmployeeSignIn {
       }
       return { status: 'rejected' }
     }
-    if (saved?.member.id !== verified.id || saved.member.name !== verified.name) {
-      this.current = { origin: this.origin, fingerprint, member: verified }
-      await this.save(this.current).catch(() => undefined)
-    }
+    await this.remember(this.origin, fingerprint, verified)
     return { status: 'signed-in', name: verified.name }
+  }
+
+  /** Verify a submitted key online before replacing the stored credential or identity. */
+  async signIn(key: string, store: () => Promise<boolean>): Promise<WelcomeSaveResult> {
+    if (!this.origin) return { ok: false, reason: 'unconfigured' }
+    if (!isMarketEmployeeToken(key)) return { ok: false, reason: 'rejected' }
+    const verified = await this.lookup(this.origin, key)
+    if (typeof verified === 'string') return { ok: false, reason: verified }
+    if (!await store()) return { ok: false }
+    await this.remember(this.origin, createHash('sha256').update(key).digest('hex'), verified)
+    return { ok: true }
+  }
+
+  private async remember(origin: string, fingerprint: string, member: Member): Promise<void> {
+    if (this.current?.fingerprint === fingerprint && this.current.member.id === member.id && this.current.member.name === member.name) return
+    this.current = { origin, fingerprint, member }
+    await this.save(this.current).catch(() => undefined)
   }
 
   private async save(value: SavedIdentity): Promise<void> {

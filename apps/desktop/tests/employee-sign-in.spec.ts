@@ -56,3 +56,38 @@ it('uses only the configured Account Key and keeps a matching verified name avai
     await rm(path, { recursive: true, force: true })
   }
 })
+
+it('writes a new key only after online verification and keeps the previous offline identity if storage fails', async () => {
+  const root = await realpath(tmpdir())
+  const directory = await mkdtemp(join(root, 'dsh-employee-admission-'))
+  const file = join(directory, 'identity.enc')
+  const known = 'employee-key-fixture'
+  const replacement = 'employee-key-replacement'
+  let offline = false
+  const request: typeof fetch = async (_url, init) => {
+    if (offline) throw new Error('network unavailable')
+    const authorization = new Headers(init?.headers).get('authorization')
+    return authorization === 'Bearer '+known || authorization === 'Bearer '+replacement
+      ? Response.json({ id: 'fixture-employee', name: '智询测试' })
+      : new Response(null, { status: 401 })
+  }
+  try {
+    const gate = new EmployeeSignIn('http://127.0.0.1:4318', file, storage, request)
+    const writes: string[] = []
+    const persist = (key: string, success = true) => async () => { writes.push(key); return success }
+    expect(await gate.signIn('invalid-fixture', persist('invalid-fixture'))).toEqual({ ok: false, reason: 'rejected' })
+    expect(writes).toEqual([])
+    expect(await gate.signIn(known, persist(known))).toEqual({ ok: true })
+    const firstIdentity = await readFile(file)
+    expect(await gate.signIn(replacement, persist(replacement, false))).toEqual({ ok: false })
+    expect(await readFile(file)).toEqual(firstIdentity)
+    offline = true
+    expect(await gate.signIn(known, persist(known))).toEqual({ ok: false, reason: 'unavailable' })
+    expect(writes).toEqual([known, replacement])
+    expect(await gate.status(known)).toEqual({ status: 'offline', name: '智询测试' })
+  } finally {
+    const path = await realpath(directory)
+    expect(dirname(path)).toBe(root)
+    await rm(path, { recursive: true, force: true })
+  }
+})

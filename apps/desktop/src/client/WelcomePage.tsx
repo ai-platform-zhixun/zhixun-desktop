@@ -5,7 +5,7 @@ import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/src/Toast.tsx'
 import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/src/StateDot.tsx'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { WelcomeApi } from '../welcome-api.ts'
-import { employeeWelcomeBrand, employeeWelcomeLocale, workspaceLoadingLabel } from '../locale.ts'
+import { employeeVerificationMessage, employeeWelcomeBrand, employeeWelcomeLocale, workspaceLoadingLabel } from '../locale.ts'
 
 type Page = 'entry' | 'key' | 'account'
 
@@ -19,9 +19,10 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const { employeeKey } = api
   const { messages: m } = employeeKey ? employeeWelcomeLocale(api) : api
   const [expiryNotice, setExpiryNotice] = useState(false)
-  const [page, setPage] = useState<Page>('entry')
-  const pageRef = useRef<Page>('entry')
-  const visiblePage = useRef<Page>('entry')
+  const initialPage = employeeKey ? 'key' : 'entry'
+  const [page, setPage] = useState<Page>(initialPage)
+  const pageRef = useRef<Page>(initialPage)
+  const visiblePage = useRef<Page>(initialPage)
   const [attempt, setAttempt] = useState<AccountView['attempt']>(null)
   const attemptRef = useRef<AccountView['attempt']>(null)
   const [starting, setStarting] = useState(false)
@@ -31,7 +32,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const workspaceLoading = api.initialWorkspaceLoading === true || (employeeKey === true && busy)
+  const workspaceLoading = api.initialWorkspaceLoading === true
   const busyRef = useRef(false)
   const mounted = useRef(true)
   const revision = useRef(0)
@@ -59,7 +60,9 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     if (api.initialWorkspaceLoading) return
     const takeNotice = (): void => {
       void api.takeNotice().then((notice) => {
-        if (mounted.current && notice === 'session-expired') setExpiryNotice(true)
+        if (!mounted.current || notice === undefined) return
+        if (notice === 'session-expired') setExpiryNotice(true)
+        else if (employeeKey) setError(employeeVerificationMessage(api, notice))
       }).catch((_closedChannel: unknown) => {
         // A closed Welcome IPC channel must not interrupt the sign-in page.
       })
@@ -108,7 +111,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       const result = await api.saveApiKey(value)
       if (!mounted.current) return
       if (result.ok) setDraft('')
-      else setError(m.welcomeKeyFailed)
+      else setError(result.reason === undefined ? m.welcomeKeyFailed : employeeVerificationMessage(api, result.reason))
     } catch {
       if (mounted.current) setError(m.welcomeKeyFailed)
     } finally {
@@ -117,7 +120,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     }
   }
   async function skip() {
-    if (busyRef.current) return
+    if (employeeKey || busyRef.current) return
     busyRef.current = true
     setBusy(true)
     setError('')
@@ -226,15 +229,18 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       <div id="entry-actions" className="actions" hidden={workspaceLoading || page !== 'entry'}>
         {!employeeKey && <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>}
         <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
-        {employeeKey && <button id="preview-skip" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>}
       </div>
       <div id="key-actions" className="actions" hidden={workspaceLoading || page !== 'key'}>
-        <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>{m.welcomeKeySave}</button>
-        <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>
-        <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
-          if (busyRef.current) return
-          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')
-        }}>{m.welcomeKeyBack}</button>
+        <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>
+          {employeeKey && busy ? (api.id === 'zh-CN' ? '正在验证员工 Key' : 'Verifying employee key') : m.welcomeKeySave}
+        </button>
+        {!employeeKey && <>
+          <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>
+          <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
+            if (busyRef.current) return
+            setDraft(''); setError(''); focusEntry.current = true; navigate('entry')
+          }}>{m.welcomeKeyBack}</button>
+        </>}
       </div>
     </main>
   </>
