@@ -24,4 +24,6 @@ description: 将已有数据集的明细或统计结果按字段绑定为独立 
 
 真实数据沿用授权的数据集或附件。需要智询会话里可编辑的图时，调用 `visual_workbench` 的 `kind: chart`，通过现有来源、组件字段和计算步骤出图。SVG 用于预览和分享。
 
-人力样例均为合成数据。插件源码目录可运行 `node scripts/render-hr-charts.mjs` 复算 [花名册和工时样本](assets/hr-fixture.json)，或加 `--out 目录` 保存验证用单图。先逐张确认图上的值和明细，再进入组合和联动。
+人力样例均为合成数据。运行 `node scripts/generate-hr-data.mjs <新输出目录>` 可生成组织、员工、月末快照、异动、考勤、绩效、招聘和编制八份 CSV，口径见 [合成人力数据说明](references/hr-data.md)。
+
+在插件源码目录运行 `node scripts/verify-hr-data.mjs` 验证八张表的关系和月末人数、编制、招聘与加班出图，可加 `--out <新目录>` 导出单图。小型测试仍可用 `node scripts/render-hr-charts.mjs` 复算 [花名册和工时样本](assets/hr-fixture.json)。先逐张确认图上的值和明细，再组合页面。
