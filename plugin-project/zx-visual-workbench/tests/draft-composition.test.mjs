@@ -62,7 +62,7 @@ const { DRAFT_PLANS, draftComponentVariants, filterGalleryComponents, focusTrave
 
 test('general arrangements keep reading roles and geometry across save and reopen', () => {
   const areas = [
-    { id: 'summary', title: '本期总计', role: 'metric' },
+    { id: 'summary', title: '本期总计', role: 'metric', question: '本期总量是多少？' },
     { id: 'lead', title: '核心问题', role: 'main' },
     { id: 'context', title: '补充说明', role: 'support' },
     { id: 'comparison', title: '同类对照', role: 'comparison' },
@@ -75,6 +75,8 @@ test('general arrangements keep reading roles and geometry across save and reope
     const [summary, lead, context, comparison, detail] = ['summary', 'lead', 'context', 'comparison', 'detail']
       .map(id => rects.find(rect => rect.id === id))
     assert.equal(design.layoutId, layoutId)
+    assert.equal(design.areas[0].intent, '本期总量是多少？')
+    assert.equal(design.areas[0].question, '')
     assert.ok(source.validDesign(JSON.parse(JSON.stringify(design))))
     assert.equal(detail.width, Math.min(1600, design.width))
     assert.equal(2 * detail.x + detail.width, design.width)

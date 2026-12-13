@@ -33,6 +33,11 @@ export interface DesignFlow {
   samples: unknown[]
 }
 
+export function describesAreaQuestion(area: Record<string, unknown>): boolean {
+  return typeof area.question === 'string' && Boolean(area.question.trim()) &&
+    (area.options === undefined || Array.isArray(area.options) && !area.options.length)
+}
+
 const label = (v: unknown): v is string => typeof v === 'string' && v.length <= 500
 const dim = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
 const list = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => label(x) && x.trim()) && new Set(v).size === v.length

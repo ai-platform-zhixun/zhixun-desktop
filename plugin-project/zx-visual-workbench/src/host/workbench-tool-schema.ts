@@ -80,7 +80,9 @@ export const DRAFT_APPEARANCE = {
       remove: { type: 'array', items: STRING },
       areas: { type: 'array', description: 'Full ordered outline on plan. Retain previous IDs. Assign a reading role. With layoutId, omit columns and weight.',
         items: { type: 'object', additionalProperties: false, properties: {
-          id: REQUIRED_STRING, title: REQUIRED_STRING, intent: STRING, suggestion: STRING, question: STRING,
+          id: REQUIRED_STRING, title: REQUIRED_STRING,
+          intent: { ...STRING, description: 'The business question this region answers, even when its wording is interrogative.' },
+          suggestion: STRING, question: { ...STRING, description: 'Optional unresolved question for the user. Only supply it together with two to four options.' },
           role: { ...STRING, enum: DESIGN_AREA_ROLES, description: 'Metric band, primary question, equal comparison, supporting view, or details.' },
           options: { type: 'array', items: STRING }, columns: { type: 'integer' }, weight: { type: 'integer' },
         } } },

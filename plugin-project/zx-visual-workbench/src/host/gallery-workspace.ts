@@ -6,6 +6,7 @@ import { DraftAreaError } from './draft-view'
 import { isRecord } from '../shared/schema'
 import { uniqueGallerySessionTitles } from '../shared/gallerySessionTitles'
 import { hasBusinessData } from '../shared/datasetSnapshot'
+import { describesAreaQuestion } from '../shared/designFlow'
 import type { SessionCanvasContext } from '../shared/project-conversation'
 import type { CreationComponent, SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
 import { readJson, writeJson, type StorageRoot } from './storage'
@@ -365,7 +366,7 @@ export class GalleryWorkspaceStore {
       const design = input.design
       const charts = input.views ?? input.charts
       if (design.action !== 'plan' || !Array.isArray(design.areas) || !design.areas.length || !Array.isArray(charts) ||
-        !design.areas.every(area => isRecord(area) && typeof area.id === 'string' && !area.question &&
+        !design.areas.every(area => isRecord(area) && typeof area.id === 'string' && (!area.question || describesAreaQuestion(area)) &&
           charts.some(chart => isRecord(chart) && chart.areaId === area.id))) {
         throw new StoreError('draft-incomplete', '用户要求直接出稿。本轮提交全部 charts 或 views 和配套示意记录。使用 design 时，请同一次 plan 提交所有区域和各区组件。')
       }

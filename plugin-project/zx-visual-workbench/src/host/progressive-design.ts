@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { componentSizeLimits } from '../shared/canvasGeometry'
-import { designGrid, designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
+import { describesAreaQuestion, designGrid, designRects, validDesign, type DesignArea, type DesignFlow } from '../shared/designFlow'
 import { composeDesignLayout, DESIGN_LAYOUT_IDS, recommendedDesignLayout, type DesignLayoutId } from '../shared/designLayouts'
 import { indexDraftExampleRows } from '../shared/draftExamples'
 import { isRecord } from '../shared/schema'
@@ -30,9 +30,13 @@ export function prepareDesign(input: Record<string, unknown>, page?: Page) {
     if (!isRecord(a)) reject('请提供分区名称和布局。')
     const id = a.id ?? (old?.areas.length ? undefined : 'area-' + (i + 1))
     const prior = draft.areas.find(item => item.id === id)
-    return { id, title: a.title ?? prior?.title, intent: a.intent ?? prior?.intent ?? '',
-      suggestion: a.suggestion ?? prior?.suggestion ?? '', question: a.question ?? prior?.question ?? '',
-      options: a.options ?? prior?.options ?? [], answer: prior?.answer ?? '', deferred: prior?.deferred ?? false,
+    // A business question without choices describes the area; it cannot open a native picker.
+    const describesArea = describesAreaQuestion(a)
+    return { id, title: a.title ?? prior?.title, intent: a.intent ?? (describesArea ? a.question : prior?.intent) ?? '',
+      suggestion: a.suggestion ?? prior?.suggestion ?? '',
+      question: describesArea ? prior?.question ?? '' : a.question ?? prior?.question ?? '',
+      options: describesArea ? prior?.options ?? [] : a.options ?? prior?.options ?? [],
+      answer: prior?.answer ?? '', deferred: prior?.deferred ?? false,
       role: a.role ?? prior?.role, columns: a.columns ?? prior?.columns ?? 12, weight: a.weight ?? prior?.weight ?? 7, blockIds: prior?.blockIds ?? [] }
   }) : draft.areas
   for (const a of draft.areas) {
