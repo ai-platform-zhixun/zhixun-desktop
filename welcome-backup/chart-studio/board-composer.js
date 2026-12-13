@@ -1,12 +1,28 @@
 'use strict'
 
 const boardTemplateKey = 'zx-design-board-templates-v1'
+const boardTemplateCategories = {all:'全部',overview:'概览',compare:'对比',trend:'趋势',report:'汇报'}
 const boardPresets = [
-  {name:'业务总览', sections:[['核心指标','three-across'],['趋势与对比','wide-left'],['明细','full-width']]},
-  {name:'双区对照', sections:[['主题一','side-by-side'],['主题二','side-by-side']]},
-  {name:'重点分析', sections:[['主要发现','main-left'],['补充说明','full-width']]},
-  {name:'四图概览', sections:[['核心图表','four-grid']]},
+  {name:'业务总览', category:'overview', sections:[['核心指标','three-across'],['趋势与对比','wide-left'],['明细','full-width']]},
+  {name:'四图概览', category:'overview', sections:[['核心图表','four-grid']]},
+  {name:'指标快报', category:'overview', sections:[['关键指标','three-across'],['主要变化','full-width']]},
+  {name:'六图监测', category:'overview', sections:[['进度与状态','six-grid']]},
+  {name:'总览加专题', category:'overview', sections:[['整体概况','main-top'],['专题分析','main-left']]},
+  {name:'双区对照', category:'compare', sections:[['主题一','side-by-side'],['主题二','side-by-side']]},
+  {name:'两组数据对照', category:'compare', sections:[['整体差异','wide-left'],['分项明细','three-across']]},
+  {name:'多部门对比', category:'compare', sections:[['部门排名','full-width'],['部门明细','six-portrait']]},
+  {name:'结果与目标', category:'compare', sections:[['结果与目标','side-by-side'],['差异分析','main-top']]},
+  {name:'单项趋势', category:'trend', sections:[['趋势主图','full-width'],['相关指标','side-by-side']]},
+  {name:'趋势与细分', category:'trend', sections:[['走势及变化','main-left'],['分组趋势','three-across']]},
+  {name:'前后期变化', category:'trend', sections:[['变化趋势','stacked'],['前后对照','side-by-side']]},
+  {name:'趋势矩阵', category:'trend', sections:[['整体走势','wide-right'],['项目走势','six-grid']]},
+  {name:'重点分析', category:'report', sections:[['主要发现','main-left'],['补充说明','full-width']]},
+  {name:'月报', category:'report', sections:[['主要指标','three-across'],['月度变化','main-top'],['汇总明细','full-width']]},
+  {name:'项目进度汇报', category:'report', sections:[['项目概况','wide-left'],['任务与风险','one-three-side']]},
+  {name:'多主题周报', category:'report', sections:[['本周概况','two-three'],['下周关注','stacked']]},
+  {name:'专题与明细', category:'report', sections:[['专题发现','full-width'],['分项证据','four-grid'],['记录明细','full-width']]},
 ]
+let boardCategory = 'all'
 let savedBoardTemplates = []
 try {
   const stored = JSON.parse(localStorage.getItem(boardTemplateKey) ?? '[]')
@@ -45,34 +61,44 @@ function boardDiagram(layout) {
 }
 
 function boardTemplateCard(template, index, action) {
+  const count = template.sections.reduce((total,section) => total + layoutAreas(section.layout).length,0)
   return `<button type="button" class="board-template-card" data-act="${action}" data-value="${index}">
     <span class="board-template-preview">${template.sections.map(section => boardDiagram(section.layout)).join('')}</span>
-    <strong>${escape(template.name)}</strong><small>${template.sections.length} 个区块</small></button>`
+    <strong>${escape(template.name)}</strong><small>${template.sections.length} 个区块 · ${count} 个位置</small></button>`
 }
 
 function boardTemplatePage() {
-  const presets = boardPresets.map(template => ({
-    name:template.name, sections:template.sections.map(([,id]) => ({layout:boardLayout(id)})),
-  }))
+  const presets = boardPresets.map((template,index) => ({
+    index,category:template.category,name:template.name,sections:template.sections.map(([,id]) => ({layout:boardLayout(id)})),
+  })).filter(template => boardCategory === 'all' || template.category === boardCategory)
   return `<main class="collection board-editor">
     <header class="collection-head"><div><h1>制作看板</h1><p>先选一个模板，或用图组版式搭出自己的看板。</p></div>
-      ${button('组合看板模板','board-create-template',{style:'primary',glyph:'group'})}</header>
+      <div class="actions">
+        ${button('用图组模板快速搭建','board-quick-templates',{glyph:'group'})}
+        ${button('自定义看板','board-create-template',{style:'primary',glyph:'plus'})}</div></header>
     ${savedBoardTemplates.length ? `<section class="board-template-section" aria-label="我的看板模板"><h2>我的模板</h2>
       <div class="board-template-grid">${savedBoardTemplates.map((template,index)=>boardTemplateCard(template,index,'board-use-saved')).join('')}</div></section>` : ''}
     <section class="board-template-section" aria-label="看板模板"><h2>内置模板</h2>
-      <div class="board-template-grid">${presets.map((template,index)=>boardTemplateCard(template,index,'board-use-preset')).join('')}</div></section></main>`
+      <div class="board-template-filters actions" role="group" aria-label="模板类别">${Object.entries(boardTemplateCategories).map(([id,label]) =>
+        button(label,'board-template-category',{value:id,pressed:boardCategory === id})).join('')}</div>
+      <div class="board-template-grid">${presets.map(template=>boardTemplateCard(template,template.index,'board-use-preset')).join('')}</div></section></main>`
 }
 
 function boardDraftPage() {
   const draft = state.boardDraft
   return `<main class="collection board-editor">
-    <header class="collection-head"><div><h1>组合看板模板</h1><p>用图组版式定义每个区块的区域布局。</p></div>
-      <div class="actions">${button('返回','board-cancel-template')}${button('添加区块','board-add-section',{style:'primary',glyph:'plus'})}</div></header>
+    <header class="collection-head"><div><h1>自定义看板</h1><p>用图组版式定义每个区块的区域布局。</p></div>
+      <div class="actions">${button('返回','board-cancel-template')}${button('批量加入图组模板','board-quick-templates',{glyph:'group'})}
+        ${button('添加区块','board-add-section',{style:'primary',glyph:'plus'})}</div></header>
     <label class="group-name">模板名称<input id="board-template-name" maxlength="96" value="${escape(draft.name)}"></label>
     ${draft.sections.length ? `<div class="board-structure">${draft.sections.map((section,index) =>
       `<article class="board-structure-section"><header><div><label>区块 ${index + 1}
         <input class="board-section-name" data-section="${section.id}" maxlength="64" value="${escape(section.name)}"></label>
         <small>${escape(section.layout.name)}</small></div><div class="actions">
+        ${button('更换版式','board-use-section-template',{style:'ghost',value:section.id})}
+        <label class="board-balance">左右宽度
+          <select class="board-section-balance" data-section="${section.id}">${[[-2,'右侧更宽'],[-1,'右侧略宽'],[0,'版式原宽'],[1,'左侧略宽'],[2,'左侧更宽']]
+            .map(([value,label]) => `<option value="${value}" ${(section.layout.balance ?? 0) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
         <button type="button" class="btn ghost" data-act="board-section-up" data-value="${index}" ${index === 0 ? 'disabled' : ''}>上移</button>
         <button type="button" class="btn ghost" data-act="board-section-down" data-value="${index}" ${index === draft.sections.length - 1 ? 'disabled' : ''}>下移</button>
         ${button('移除','board-section-remove',{style:'ghost',value:section.id})}</div></header>${boardDiagram(section.layout)}</article>`
@@ -108,7 +134,8 @@ function boardContentPage() {
         }).join('')}</div>`
     return `<section class="board-section" aria-label="${escape(section.name)}"><header>
       <div><h2>${escape(section.name)}</h2><p>${escape(section.layout.name)}</p></div>
-      ${partial ? '' : button(whole ? '更换整组' : '整块填入图组','board-pick-group',{style:'ghost board-ui',glyph:'group',value:boardSlot(section,'all')})}
+      <div class="actions board-ui">${whole ? '' : button('套用图组模板','board-use-section-template',{style:'ghost',value:section.id})}
+      ${partial ? '' : button(whole ? '更换整组' : '整块填入图组','board-pick-group',{style:'ghost',glyph:'group',value:boardSlot(section,'all')})}</div>
       </header>${content}</section>`
   }).join('')
   return `<main class="collection board-editor">
@@ -133,6 +160,34 @@ function boardPage() {
 }
 
 function boardDialog(kind, value) {
+  if (kind === 'board-quick-templates') {
+    const choices = layouts => layouts.map(layout => `<label class="board-layout-check">
+      <input type="checkbox" name="layout" value="${layout.id}">
+      ${boardDiagram(layout)}<span>${escape(layout.name)}</span></label>`).join('')
+    return {
+      title:'用图组模板快速搭建',
+      content:`<form id="board-quick-layout-form"><p>每选一个图组模板，就添加一个独立区块。</p>
+        ${customTemplates.length ? `<h3 class="chart-style-heading">我的图组模板</h3><div class="board-layout-options">${choices(customTemplates)}</div>` : ''}
+        <div class="board-layout-options">${choices(groupLayouts)}</div>
+        <p class="chart-save-error" role="alert"></p><div class="actions board-template-actions">
+          <span class="board-quick-count" id="board-quick-count" role="status">已选 0 个区块</span>
+          ${button('取消','close',{style:'ghost'})}
+          <button type="submit" class="btn primary">${state.boardDraft ? '加入看板模板' : '开始填充'}</button></div></form>`,
+    }
+  }
+  if (kind === 'board-use-section-template') {
+    const plan = state.boardDraft ?? state.boardPlan
+    const section = plan.sections.find(entry => entry.id === value)
+    const layouts = [boardLayout('full-width'),...groupLayouts,...customTemplates]
+    return {
+      title:'为区块套用图组模板',
+      content:`<p>${escape(section.name)} · ${escape(section.layout.name)}</p><div class="board-layout-options">
+        ${layouts.map(layout => `<button type="button" class="group-template" data-act="board-replace-section-layout"
+          data-value="${section.id}|${layout.id}" aria-pressed="${section.layout.id === layout.id}">
+          ${boardDiagram(layout)}<strong>${escape(layout.name)}</strong></button>`).join('')}</div>
+        <p class="chart-save-error" role="alert"></p>`,
+    }
+  }
   if (kind === 'board-add-section') {
     const layouts = [boardLayout('full-width'),...groupLayouts,...customTemplates]
     const groups = state.assets.filter(asset => asset.kind === 'group')
@@ -163,13 +218,36 @@ function setBoardTarget(slot = boardTargets().find(target => !state.board.some(i
   state.boardTarget = slot
 }
 
-function applyBoardPlan(plan) {
+function boardItemsForPlan(plan) {
+  if (!state.boardPlan) return state.board
+  const result = []
+  for (const next of plan.sections) {
+    const previous = state.boardPlan.sections.find(section => section.id === next.id)
+    const items = state.board.filter(item => item.sectionId === next.id)
+    const previousAreas = previous ? layoutAreas(previous.layout) : []
+    const newAreas = layoutAreas(next.layout)
+    if (previousAreas.join('|') === newAreas.join('|') || items.some(item => item.area === 'all')) {
+      result.push(...items)
+      continue
+    }
+    if (items.length > newAreas.length) return null
+    const ordered = previousAreas.map(area => items.find(item => item.area === area)).filter(Boolean)
+    result.push(...ordered.map((item,index) => ({...item,area:newAreas[index],slot:boardSlot(next,newAreas[index])})))
+  }
+  return result.length === state.board.length ? result : null
+}
+
+function applyBoardPlan(plan, items = boardItemsForPlan(plan)) {
+  if (!items) return false
+  if (state.board.some(item => !items.includes(item))) groupSelections.clear()
+  state.board = items
   state.boardPlan = copy(plan)
   state.boardDraft = null
   state.boardTitle ||= plan.name
   setBoardTarget()
   closeDialog()
   render()
+  return true
 }
 
 function applyBoardDraft(saveTemplate) {
@@ -179,14 +257,46 @@ function applyBoardDraft(saveTemplate) {
     return
   }
   plan.name = plan.name.trim()
+  const items = boardItemsForPlan(plan)
+  if (!items) { notify('版式的位置少于已填内容。请保留足够的区域。'); return }
   if (saveTemplate) {
     const next = [copy(plan),...savedBoardTemplates]
     try { localStorage.setItem(boardTemplateKey,JSON.stringify(next)) }
     catch { notify('无法写入模板库，可以先使用这个模板。'); return }
     savedBoardTemplates = next
   }
-  applyBoardPlan(plan)
+  applyBoardPlan(plan,items)
   if (saveTemplate) notify('已加入我的看板模板')
+}
+
+function applyQuickBoardLayouts(form) {
+  const layouts = new FormData(form).getAll('layout').map(boardLayout).filter(Boolean)
+  if (!layouts.length) {
+    form.querySelector('[role=alert]').textContent = '请选择至少一个图组模板。'
+    return
+  }
+  const sections = layouts.map(layout => boardSection(layout.name,layout))
+  if (state.boardDraft) {
+    state.boardDraft.sections.push(...sections)
+    closeDialog()
+    render()
+  } else applyBoardPlan({name:'图组组合看板',sections})
+}
+
+function replaceBoardSectionLayout(value) {
+  const [sectionId,layoutId] = value.split('|')
+  const plan = copy(state.boardDraft ?? state.boardPlan)
+  const section = plan.sections.find(entry => entry.id === sectionId)
+  section.layout = copy(boardLayout(layoutId))
+  if (!boardItemsForPlan(plan)) {
+    document.querySelector('#dialog [role=alert]').textContent = '这个版式的区域不足。请改选区域更多的模板，或先移除部分内容。'
+    return
+  }
+  if (state.boardDraft) {
+    state.boardDraft = plan
+    closeDialog()
+    render()
+  } else applyBoardPlan(plan)
 }
 
 function fillBoardSlot(slot, item) {
@@ -206,6 +316,11 @@ function fillBoardSlot(slot, item) {
 
 function handleBoardAction(action,value) {
   switch (action) {
+    case 'board-template-category':
+      boardCategory = value
+      render()
+      document.querySelector('.board-template-filters [aria-pressed=true]')?.focus({preventScroll:true})
+      break
     case 'board-create-template':
       state.boardDraft = {name:'自定义看板',sections:[]}
       render()
@@ -227,7 +342,11 @@ function handleBoardAction(action,value) {
       applyBoardPlan(savedBoardTemplates[Number(value)])
       break
     case 'board-add-section': case 'board-pick-chart': case 'board-pick-group':
+    case 'board-quick-templates': case 'board-use-section-template':
       openDialog(action,value)
+      break
+    case 'board-replace-section-layout':
+      replaceBoardSectionLayout(value)
       break
     case 'board-add-layout': case 'board-add-group-layout': {
       const group = action === 'board-add-group-layout' ? state.assets.find(asset => asset.id === value) : null

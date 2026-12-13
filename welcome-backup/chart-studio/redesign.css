@@ -353,7 +353,9 @@ body[data-direction="source"][data-theme="dark"] {
 .board-editor :is(.btn,.group-template):disabled { opacity: .55; cursor: default; }
 .board-template-section + .board-template-section { margin-top: 26px; }
 .board-template-section h2,.board-section h2 { font: 700 16px/1.5 var(--sans); margin: 0 0 8px; }
-.board-template-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 12px; }
+.board-template-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,185px),1fr)); gap: 11px; }
+.board-template-filters { margin-bottom: 14px; }
+.board-template-filters [aria-pressed=true] { background: var(--tint); color: var(--accent); border-color: var(--accent); }
 .board-template-card {
   display: grid; gap: 4px; text-align: start; padding: 12px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--surface); color: var(--ink); font: inherit; cursor: pointer;
@@ -380,7 +382,20 @@ body[data-direction="source"][data-theme="dark"] {
 .board-layout-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-bottom: 10px; }
 .board-layout-options .group-template { display: flex; flex-direction: column; gap: 5px; }
 .board-layout-options .board-diagram { width: 100%; }
+.board-layout-check {
+  position: relative; display: grid; gap: 5px; align-content: start; padding: 8px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; cursor: pointer;
+}
+.board-layout-check input { position: absolute; top: 8px; right: 8px; accent-color: var(--accent); }
+.board-layout-check .board-diagram { min-height: 37px; width: auto; margin-right: 23px; }
+.board-layout-check:has(:checked),.board-layout-check:focus-within { background: var(--tint); border-color: var(--accent); color: var(--accent); }
+.board-editor .board-balance { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.board-balance select {
+  min-height: 34px; max-width: 100%; padding-inline: 5px; color: var(--ink);
+  background: var(--base); border: 1px solid var(--line); border-radius: 6px; font: inherit;
+}
 .board-template-actions { justify-content: flex-end; margin-top: 12px; }
+.board-quick-count { color: var(--muted); font-size: 13px; margin-inline-end: auto; }
 .board-section > header h2 { margin-bottom: 2px; }
 .board-section-grid { grid-auto-rows: minmax(135px,auto); gap: 8px; }
 .board-area { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; }

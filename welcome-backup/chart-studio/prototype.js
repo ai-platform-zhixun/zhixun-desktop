@@ -1287,6 +1287,7 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'chart-save') { event.preventDefault(); saveChart(event.target) }
   if (event.target.id === 'group-save') { event.preventDefault(); saveCollection(event.target) }
   if (event.target.id === 'group-link-form') { event.preventDefault(); saveGroupLink(event.target) }
+  if (event.target.id === 'board-quick-layout-form') { event.preventDefault(); applyQuickBoardLayouts(event.target) }
   if (event.target.id === 'asset-search') {
     event.preventDefault()
     state.assetQuery = String(new FormData(event.target).get('query'))
@@ -1299,6 +1300,10 @@ document.addEventListener('input', event => {
   if (event.target.id === 'group-title') state.groupTitle = event.target.value
   if (event.target.id === 'board-title') state.boardTitle = event.target.value
   if (event.target.id === 'board-template-name') state.boardDraft.name = event.target.value
+  if (event.target.form?.id === 'board-quick-layout-form' && event.target.name === 'layout') {
+    const count = new FormData(event.target.form).getAll('layout').length
+    document.getElementById('board-quick-count').textContent = '已选 ' + count + ' 个区块'
+  }
   if (event.target.classList.contains('board-section-name')) {
     state.boardDraft.sections.find(section => section.id === event.target.dataset.section).name = event.target.value
   }
@@ -1316,6 +1321,12 @@ document.addEventListener('change', event => {
   if (event.target.id === 'direction' && directionNames[event.target.value]) location.href = event.target.value + '.html'
   if (event.target.id === 'group-link-source') editGroupLink(event.target.value)
   if (event.target.id === 'group-link-field') editGroupLink(linkDraft.source,event.target.value)
+  if (event.target.classList.contains('board-section-balance')) {
+    const section = state.boardDraft.sections.find(entry => entry.id === event.target.dataset.section)
+    section.layout.balance = Number(event.target.value)
+    render()
+    document.querySelector(`.board-section-balance[data-section="${section.id}"]`)?.focus({preventScroll:true})
+  }
   if (event.target.id === 'custom-layout-balance') {
     layoutDraft.balance = Number(event.target.value)
     updateCustomLayout(layoutDraft.rows)
