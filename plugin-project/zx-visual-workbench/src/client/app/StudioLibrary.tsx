@@ -12,7 +12,7 @@ import type { StudioComponent } from './StudioData'
 
 export const STUDIO_PALETTES = {
   insight: ['#5683d5','#559f9c','#ad87c5','#c08b50','#7890af','#c38391'],
-  jade: ['#28856a','#4f9098','#8499c6','#ac7c4c','#7f93a0','#98839b'],
+  jade: ['#28856a','#71b89d','#185943','#a6cda5','#518f7e','#b0d6c8'],
   gray: ['#526479','#78889c','#9da8b6','#59667a','#8993a2','#afb6c0'],
 }
 
@@ -37,7 +37,7 @@ function preparedComponent(key: string, entry: GalleryComponentEntry, lang: Lang
   }
   if (entry.id === 'ui.metric-card') props.aggregation = 'sum'
   return {key,definition:entry.definition,name:entry.name[lang],props,
-    style:{...style,accent:STUDIO_PALETTES.insight[0],palette:STUDIO_PALETTES.insight}}
+    style:{...style,accent:STUDIO_PALETTES.jade[0],palette:STUDIO_PALETTES.jade}}
 }
 
 export function starterStudioComponents(lang: Lang): StudioComponent[] {
@@ -70,7 +70,7 @@ export function studioCatalog(lang: Lang): StudioComponent[] {
 
 export interface StudioCardPreview { data?: BoundData; note?: string }
 
-function LibraryCard({component,preview,selected,onSelect,showPreview=true}: {
+export function LibraryCard({component,preview,selected,onSelect,showPreview=true}: {
   component:StudioComponent; preview?:(component:StudioComponent)=>StudioCardPreview; selected?:boolean;
   onSelect:()=>void; showPreview?:boolean
 }): ReactElement {

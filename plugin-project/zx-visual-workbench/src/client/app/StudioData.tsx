@@ -6,7 +6,7 @@ import type { ComponentDefinition } from '../registry/types'
 import { createSampleDataset, sampleDatasetCatalog } from '../../shared/sampleDatasets'
 import { queryBlock } from '../../shared/datasetQuery'
 import type { TableSummary } from '../../shared/dataCenter'
-import type { Block, DataSource, FieldMapping, ProjectMeta, TransformOp, WorkbenchDoc } from '../../shared/types'
+import type { Aggregation, Block, DataSource, FieldMapping, ProjectMeta, TransformOp, WorkbenchDoc } from '../../shared/types'
 import { recommendComponentBinding } from './componentRecommendations'
 
 export interface StudioComponent {
@@ -43,8 +43,10 @@ export function suggestedStudioMapping(component: StudioComponent, source: DataS
   return fields
 }
 
-export function StudioData({ doc, component, projectList, lang, initial, single, onApply }: {
+export function StudioData({ doc, component, projectList, lang, initial, single, onApply, onPicked, fieldsOnly }: {
   doc: WorkbenchDoc; component: StudioComponent; projectList: ProjectMeta[]; lang: Lang; initial?: Block; single?: boolean
+  onPicked?: (source:DataSource)=>void
+  fieldsOnly?: boolean
   onApply: (source: DataSource, block: Block) => void
 }): ReactElement {
   const zh = lang === 'zh'
@@ -55,7 +57,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   const [removing,setRemoving] = useState<string>()
   const [notice,setNotice] = useState('')
   const [showOther,setShowOther] = useState(false)
-  const savedSource = doc.dataSources.find(item => item.id === initial?.binding.sourceId)
+  const savedSource = doc.dataSources.find(item => item.id === initial?.binding.sourceId) ?? (fieldsOnly ? doc.dataSources[0] : undefined)
   const sameType = initial?.componentId === component.definition.id
   const aggregationRule = sameType ? initial?.binding.transforms.find(step=>step.op === 'aggregate' && step.as === '__studio_metric') : undefined
   const savedFilter = sameType ? initial?.binding.transforms.find(step=>step.op === 'filter') : undefined
@@ -65,7 +67,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
     if (!sameType) return suggestedStudioMapping(component,savedSource)
     return {...initial?.binding.mapping,...(aggregationRule?.op === 'aggregate' ? {value:aggregationRule.valueField} : {})}
   })
-  const [aggregation,setAggregation] = useState<'sum'|'countDistinct'|''>(aggregationRule?.op === 'aggregate' && ['sum','countDistinct'].includes(aggregationRule.fn) ? aggregationRule.fn as 'sum'|'countDistinct' : '')
+  const [aggregation,setAggregation] = useState<Aggregation|''>(aggregationRule?.op === 'aggregate' ? aggregationRule.fn : '')
   const [condition,setCondition] = useState(savedFilter?.op === 'filter' ? {field:savedFilter.field,value:savedFilter.equals} : {field:'',value:''})
   const [multiFields,setMultiFields] = useState(()=>new Set(Object.entries(mapping).filter(([,value])=>value?.includes(',')).map(([key])=>key)))
   const [busy,setBusy] = useState(false)
@@ -86,6 +88,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   }, [origin])
 
   function choose(next: DataSource): void {
+    onPicked?.(next)
     setShowOther(false)
     setNotice('')
     setCatalog(undefined)
@@ -155,15 +158,17 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
     if (condition.field && !pendingFilter) { setError(zh ? '请填写筛选值。' : 'Enter a filter value.'); return }
     const invalid = definition.fields.find(field => {
       if (!['value','size','weight'].includes(field.role) || field.key === 'value' &&
-        (aggregation === 'countDistinct' || metrics.some(metric=>metric.metricId === mapping.value))) return false
+        (aggregation === 'countDistinct' || aggregation === 'count' || metrics.some(metric=>metric.metricId === mapping.value))) return false
       const names = mapping[field.key]?.split(',') ?? []
       return names.some(key=>!source.rows.some(row=>row[key] != null && String(row[key]).trim() !== '' && Number.isFinite(Number(row[key]))))
     })
     if (invalid) { setError(tNumeric(zh) + invalid.label[lang]); return }
     const sameMapping = initial && Object.entries(mapping).every(([key,value])=>
       key === 'value' && aggregationRule?.op === 'aggregate' ? value === aggregationRule.valueField : value === initial.binding.mapping[key])
-    const transforms: TransformOp[] = sameType && savedSource?.id === source.id && sameMapping
+    const retained = sameType && savedSource?.id === source.id && sameMapping
       ? initial.binding.transforms.filter(step=>step !== savedFilter && step !== aggregationRule) : []
+    const transforms: TransformOp[] = retained.filter(step=>step.op==='filter')
+    const after = retained.filter(step=>step.op!=='filter')
     if (pendingFilter) transforms.push({ op:'filter',field:condition.field,equals:condition.value.trim() })
     if (aggregation && mapping.value) {
       if (mapping.value.includes(',')) {setError(zh ? '先选一个数值字段，再设置汇总方式。' : 'Choose one value field to apply an aggregation.');return}
@@ -175,10 +180,10 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
         setError(zh ? '按分类汇总时，请先清除系列字段。' : 'Clear the series field before aggregating by category.')
         return
       }
-      validate(source,result,transforms)
+      validate(source,result,[...transforms,...after])
       return
     }
-    validate(source,mapping,transforms)
+    validate(source,mapping,[...transforms,...after.filter(step=>step.op!=='sort'||step.field!=='__studio_metric')])
   }
 
   function validate(selected: DataSource, fields: FieldMapping, steps: TransformOp[]): void {
@@ -202,7 +207,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
       }} />
   </label>
   return <div className="zx-studio-data-form">
-    <fieldset className="zx-studio-data-tabs" disabled={busy} aria-busy={busy}>
+    {!fieldsOnly && <fieldset className="zx-studio-data-tabs" disabled={busy} aria-busy={busy}>
       {single ? <div className="zx-table-tools">
         {uploadControl}
         <button type="button" className="vw-gallery-button" aria-expanded={Boolean(catalog)} onClick={()=>{
@@ -270,10 +275,10 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
         </select>
       </label>
       </>}
-    </fieldset>
+    </fieldset>}
     {single && busy && <span role="status">{zh ? '正在处理表格' : 'Working on table'}</span>}
     {notice && <span role="status">{notice}</span>}
-    {source && <>
+    {source && !onPicked && <>
       <p className="zx-studio-data-source"><strong>{source.name}</strong> · {source.rows.length} {zh ? '条记录' : 'rows'}
         {source.dataset?.grain && ` · ${source.dataset.grain}`}{source.classification === 'sample' && (zh ? ' · 示例数据' : ' · Sample')}</p>
       {single && !source.dataset && source.kind === 'inline' && source.classification === 'internal' && !source.provenance && <button type="button" disabled={busy}
@@ -311,6 +316,10 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
           <select value={aggregation} onChange={event => setAggregation(event.target.value as typeof aggregation)}>
             <option value="">{zh ? '逐条记录' : 'Individual records'}</option>
             <option value="sum">{zh ? '求和' : 'Sum'}</option>
+            <option value="avg">{zh ? '平均值' : 'Average'}</option>
+            <option value="max">{zh ? '最大值' : 'Maximum'}</option>
+            <option value="min">{zh ? '最小值' : 'Minimum'}</option>
+            <option value="count">{zh ? '计数' : 'Count'}</option>
             <option value="countDistinct">{zh ? '去重计数' : 'Distinct count'}</option>
           </select></label>}
         <label>{zh ? '筛选字段' : 'Filter field'}
@@ -323,9 +332,9 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
         </label>}
       </div>
     </>}
-    {(!single || source || error) && <div className="zx-studio-actions">
+    {(!single || source && !onPicked || error) && <div className="zx-studio-actions">
       {error && <p className="vw-gallery-error" role="alert">{error}</p>}
-      {(!single || source) &&
+      {(!single || source && !onPicked) &&
       <button type="button" className="vw-gallery-button zx-studio-primary" onClick={apply} disabled={!source || busy}>
         {single ? (zh ? '应用到图表' : 'Apply to chart') : (zh ? '试算并预览' : 'Calculate and preview')}
       </button>}

@@ -416,6 +416,49 @@ test('canvas edit proposals preserve the original version and enforce the select
   await assert.rejects(execute(store, input, { ...owner, canvas }), error => error.code === 'revision-conflict')
 })
 
+test('AI single chart binds only the current HR data and computes analysis from the saved query', async t=>{
+  const {singleChartTurn,makeSingleChart,describeChart,storage,post}=await harness(t)
+  const {roster}=JSON.parse(await readFile(new URL('../skills/visual-echarts-data/assets/hr-fixture.json',import.meta.url),'utf8'))
+  const rows=[...roster,roster[0]]
+  const source={id:'roster',kind:'inline',name:'员工名册.csv',fields:Object.keys(rows[0]),rows}
+  const slot={id:'main',x:12,y:12,width:876,height:386}
+  const doc={id:'wb-'+crypto.randomUUID(),name:'制图',description:'',version:'1.0.0',updatedAt:'',
+    theme:{mode:'light',density:'compact',accent:'#146048'},pages:[{id:'p',name:'A',layout:'grid',blocks:[],filters:[]}],
+    studio:{kind:'chart',orientation:'landscape',width:900,height:410,slots:[slot]},
+    dataSources:[source],interactions:[],dependencies:{}}
+  const prompt='按部门统计在职人数，分析分布。'
+  const plan={kind:'horizontal',title:'各部门在职人数',category:'部门',value:'工号',aggregate:'count',order:'desc'}
+  const version=()=> '1.0.0'
+  const result=makeSingleChart(doc,source,prompt,plan,version)
+  assert.match(result.message,/合计 6 人.*销售部.*3 人.*50[.]0%/)
+  assert.equal(doc.pages[0].blocks.length,0)
+  assert.equal(result.block.props.orientation,'horizontal')
+  assert.equal(result.block.binding.transforms[1].fn,'countDistinct')
+  const work=result.doc
+  assert.match(describeChart(work,result.block,'minimum').summary,/财务部最低，为 1 人.*销售部最高/)
+  const trend=makeSingleChart(doc,{...source,fields:['月份','人数'],rows:[{月份:'02',人数:20},{月份:'01',人数:13}]},
+    '展示趋势',{kind:'line',category:'月份',value:'人数',order:'asc',aggregate:'none',focus:'trend'},version)
+  assert.match(trend.message,/01为 13，02为 20，增加 7/)
+  const receipt=await post('project-save',{doc:work,reason:'single-chart'})
+  assert.equal(receipt.ok,true,JSON.stringify(receipt.error))
+  const saved=(await post('project-get',{id:work.id})).doc
+  assert.equal(saved.studio.assistantNote,work.studio.assistantNote)
+  assert.deepEqual(describeChart(saved,saved.pages[0].blocks[0]).q.rows.map(row=>row.__studio_metric),[3,2,1])
+  const context={doc,pageId:'p',components:[{id:'chart.bar',version:'1.0.0'}]}
+  const fallback=await singleChartTurn({get:()=>undefined},context,'test',prompt,[],storage,new AbortController().signal)
+  assert.match(fallback.message,/本机人数统计规则.*\n\n.*\n\n.*合计 6 人/)
+  assert.throws(()=>makeSingleChart(doc,source,prompt,{...plan,category:'错列'},version),/字段/)
+  assert.throws(()=>makeSingleChart(doc,source,prompt,{...plan,kind:'sql'},version),/字段/)
+  assert.throws(()=>makeSingleChart(doc,{...source,rows:[{部门:'测试',工号:'',任职状态:'在职'}]},prompt,plan,version),/空值/)
+  const csv=Buffer.from('部门,工号,任职状态\n产品,01,在职\n产品,01,在职\n财务,02,离职')
+  const ref={attachmentId:'current',name:'第二份人员表.csv',bytes:csv.length}
+  const ctx={get:key=>key==='attachments'?{async *readFileStream(attachment){assert.equal(attachment,ref);yield csv}}:undefined}
+  const replacement=await singleChartTurn(ctx,context,'test',prompt,[ref],storage,new AbortController().signal)
+  assert.match(replacement.message,/合计 1 人/)
+  assert.equal(replacement.doc.dataSources[0].name,ref.name)
+  assert.equal((await singleChartTurn(ctx,context,'test',prompt,[ref,ref],storage,new AbortController().signal)).kind,'explain')
+})
+
 test('local tables are opt-in, immutable, scoped to storage and independent of enterprise reads', async t => {
   const {post} = await harness(t)
   const local = {origin:'local'}
@@ -820,7 +863,7 @@ async function harness(t, definitions = [donut, details]) {
     ...component,
   }))))
   await esbuild.build({ stdin: {
-    contents: `export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/host/projects'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/session-tools'; export * from './src/host/canvas-sessions';`,
+    contents: `export * from './src/host/routes'; export * from './src/host/storage'; export * from './src/host/projects'; export * from './src/host/session-artifacts'; export * from './src/host/session-workbench'; export * from './src/host/session-tools'; export * from './src/host/canvas-sessions'; export * from './src/shared/singleChart'; export * from './src/host/singleChartAgent';`,
     resolveDir: root,
   }, outfile: bundle, bundle: true, format: 'esm', platform: 'node', alias: { xlsx: sheetjs }, plugins: [{
     name: 'workspace-tools',
@@ -849,7 +892,7 @@ async function harness(t, definitions = [donut, details]) {
   assert.equal(mountRoutes({ effect: effect => effect() }, { fetch: { register(route) { routes.set(route.path, route.fetch); return () => {} } } }, { store: new ProjectStore(storage, limits), sessions, storage, projectConversations, galleryWorkspace, templates: () => [employeeTemplate], componentIds: async () => new Set([donut.id, details.id]) }), true)
   const execute = (store, input, owner, employee) => executeVisualWorkbench(store, input, owner, employee, definitions)
   return {
-    storageRoot: storage.root, canvas, scopes,
+    ...await import(pathToFileURL(bundle)), storage:sessions, storageRoot: storage.root, canvas, scopes,
     createStore: () => new SessionArtifactStore(storage, limits),
     store: { storage: sessions, execute },
     execute: (store, ...args) => execute(store.storage, ...args),

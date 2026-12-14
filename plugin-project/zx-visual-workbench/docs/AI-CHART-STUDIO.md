@@ -139,5 +139,15 @@ AI 首稿、手工制图、推荐缩略图和导出统一采用[智询紧凑图�
 
 - 通用办公已有[数据汇总与图表](../../dsh-skills-manager-original/src/assets/library/general/data-summary-charts/SKILL.md)的口径确认、汇总、复算及可编辑交付流程。数图复用这套步骤，交付载体为可编辑图表。
 - 数图已有[会话工具说明](../skills/visual-workbench-session/references/tool.md)、[组件目录](../src/host/workbench-catalog-views.ts)和[数据绑定脚本](../skills/visual-echarts-data/SKILL.md)。采用共享制图 Skill 和逐组件能力说明。复杂组件按需补充专用规则与脚本。现有说明覆盖不等于所有组件均已验证真实数据绑定。
-- 现有[作品结构](../src/shared/types.ts)支持多份数据，单个组件以一个来源为入口。还需打通从空白会话直接出首图、手工与对话共享修改记录、多表组合和分析版本同步。
+- [作品结构](../src/shared/types.ts)支持多份数据，当前制图页一次分析一张表。多表组合、企业数据源和历史对话中分析版本的标记仍待接入。
 - [样例字段说明](../skills/visual-echarts-data/references/hr-data.md)与[本地复算脚本](../scripts/verify-hr-data.mjs)可用于回归。在插件目录使用 Node.js 24 运行 `node scripts/verify-hr-data.mjs` 核对八张合成表和四张单图。页面交互和实际模型效果需要另做客户端验收。
+
+## 1.8.123 单图流程
+
+1. 在「制作一张图」选择本地 CSV、Excel、「我的数据」或「试用人力样例」。需要跨作品复用时点「保留到本机」。作品保存时自带所用数据快照，原表变更不会自动改写作品。
+2. 在左侧输入「按部门统计在职人数，按工号去重，从高到低展示，分析哪个部门人数最多」，也可发送页面推荐问题。可以从「手工制图」直接选字段。
+3. [单图助手](../src/host/singleChartAgent.ts)向会话模型提交问题、字段、行数和已有查询配置，首图规划请求不附原始行。模型选择图型、筛选、汇总、排序和分析重点。[本地查询](../src/shared/singleChart.ts)核对列名、在职口径和去重，按绘图结果计算差值、占比等。模型不可用时，仅对可识别的部门在职人数问题提供明确标注的本地计算。图型首批覆盖柱状图、横向条形图、环形图和折线图。
+4. 右侧展开「核对结果」复核明细，直接切换图型、尺寸、颜色，或用「修改字段」调整筛选和统计。切换样式后可保留多个视图。数据口径改变时请重新检查标题和说明，旧消息保留当时的解读。
+5. 在「保存到我的数图」核对名称、我的说明和 AI 说明。重新打开「我的数图 → 图 → 继续编辑」可继续处理。
+
+验收时在插件目录设置 `ZX_VISUAL_DESKTOP_INSTALLER` 和对应的 `ZX_VISUAL_DESKTOP_EXPECTED_SHA256`。使用已配置模型的独立预览运行 `node tests/desktop-session.e2e.mjs --studio-ai`。样本含 9 行、1 个重复工号及 2 名离职人员，应得到销售部 3 人、研发部 2 人、财务部 1 人。再用 `node tests/desktop-session.e2e.mjs --studio` 验证全手工路径和图组、看板复用。

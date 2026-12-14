@@ -10,12 +10,18 @@ import { registry } from '../registry/index'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
 import { GalleryDetails } from './GalleryDetails'
 import { studioBindingBlock, sourceColumns, StudioData, suggestedStudioMapping, type StudioComponent } from './StudioData'
-import { StudioAssistant } from './StudioAssistant'
+import { ChartStart, ResultNotes } from './ChartStart'
+import { describeChart } from '../../shared/singleChart'
+import { CHART_PAGE_CSS } from './chartPage.css'
 import { STUDIO_PALETTES, starterStudioComponents, StudioLibrary, studioCatalog, type StudioCardPreview } from './StudioLibrary'
 import { SchemaForm } from './SchemaForm'
 import { StudioStage } from './StudioStage'
 import { blankWorkbench } from './workbenchDocument'
 import { STUDIO_CSS } from './studio.css'
+import { CHART_STUDIO_CSS } from './chartStudio.css'
+import { ChartStudioOptions } from './ChartStudioOptions'
+import type { ProjectConversationInput } from '../ProjectConversation'
+import type { CanvasResponse } from '../../shared/canvasResponse'
 
 const LABELS = {
   zh:{chart:'制图',group:'制作图组',board:'制作看板'},en:{chart:'Chart Studio',group:'Chart group',board:'Dashboard'},
@@ -41,12 +47,12 @@ function rescale(doc: WorkbenchDoc, plan: StudioPlan, width: number, height: num
   return {...setStudioBlocks(doc,blocks),studio:{...plan,width,height,slots:plan.slots.map(slot => ({...slot,...map(slot)}))}}
 }
 
-export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, onAssistant, onDescribe, onSuggest, onLegacy }: {
+export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, onDescribe, renderConversation,onChartPrompt }: {
   kind: StudioKind; initial?: WorkbenchDoc; lang: Lang; theme: 'light'|'dark'
-  onChange(doc: WorkbenchDoc): void; onDone(): void; onAssistant?: () => void
+  onChange(doc: WorkbenchDoc): void; onDone(): void
   onDescribe?: (description: string) => Promise<string>
-  onSuggest?: (brief: string) => Promise<string>
-  onLegacy?: { label:string; run():void }[]
+  onChartPrompt?: (id:string,prompt:string)=>boolean
+  renderConversation?: (project: ProjectConversationInput) => ReactElement
 }): ReactElement {
   const zh = lang === 'zh'
   const title = LABELS[lang][kind]
@@ -61,6 +67,13 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   const [selectedBlock,setSelectedBlock] = useState('')
   const [selectedMany,setSelectedMany] = useState<readonly string[]>([])
   const [dialog,setDialog] = useState<Dialog>()
+  const [dataEditor,setDataEditor] = useState<StudioComponent>()
+  const [componentTray,setComponentTray] = useState<'closed'|'popular'|'all'>('closed')
+  const [inspect,setInspect] = useState(false)
+  const [chatId,setChatId] = useState<string>()
+  const [picker,setPicker] = useState(false)
+  const redo = useRef<WorkbenchDoc[]>([])
+  const [conversationRevision,setConversationRevision] = useState(0)
   const [pending,setPending] = useState<WorkbenchDoc>()
   const [projects,setProjects] = useState<ProjectMeta[]>([])
   const [libraryError,setLibraryError] = useState('')
@@ -83,7 +96,7 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   const regionBlocks = blocks.filter(block => block.studioSlot === slot?.id)
   const active = regionBlocks.find(block=>block.id === selectedBlock) ?? regionBlocks[0]
   const currentBlock = blocks.find(block => block.id === selectedBlock) ?? active
-  const source = doc.dataSources.find(item => item.id === active?.binding.sourceId)
+  const source = doc.dataSources.find(item => item.id === active?.binding.sourceId) ?? (kind === 'chart' ? doc.dataSources[0] : undefined)
   const filled = slots.filter(item => occupied(doc,item.id)).length
   const componentChoices = useMemo(()=>starterStudioComponents(lang),[lang])
   const catalog = useMemo(()=>studioCatalog(lang),[lang])
@@ -113,10 +126,33 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   useEffect(() => { onChange(doc) }, [doc])
 
   function commit(next: WorkbenchDoc): void {
+    redo.current = []
     undo.current = [...undo.current.slice(-23),doc]
     setDoc(next)
+    setConversationRevision(value=>value+1)
     setError('')
     setNotice('')
+  }
+
+  function travel(direction:'undo'|'redo'):void {
+    const [from,to]=direction==='undo' ? [undo,redo] : [redo,undo]
+    const next=from.current.pop()
+    if (!next) return
+    to.current.push(doc)
+    setDoc(next)
+    setNotice('')
+    setError('')
+    setDataEditor(undefined)
+    setPicker(false)
+    setConversationRevision(v=>v+1)
+  }
+
+  function pickTable(next:DataSource):void {
+    if (!plan) return
+    if (source?.id!==next.id) commit(setStudioBlocks({...doc,name:title,description:'',dataSources:[next],interactions:[],
+      studio:{...plan,views:[],assistantNote:undefined}},[]))
+    setPicker(false)
+    setInspect(false)
   }
 
   function choosePlan(next: StudioPlan): void {
@@ -215,12 +251,40 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
     if (!slot) return
     const block = compatibleComponent(component)
     if (block && (component.definition.dataOptional || queryBlock(doc,block,{}, {limit:0}).status === 'ok')) {
+      if (kind === 'chart' && active) {
+        block.style = {...block.style,...active.style}
+        if (active.title === doc.name) block.title = active.title
+      }
       const next = withComponent(component.definition.dataOptional ? undefined : source,block)
-      if (kind === 'chart' || active) { commit(next);setDialog(undefined) }
+      if (kind === 'chart' || active) { commit(next);setDialog(undefined);setDataEditor(undefined) }
       else stage(next)
       return
     }
-    setDialog({kind:'data',component})
+    if (kind === 'chart') { setComponentTray('closed'); setDataEditor(component); if (!source) setPicker(true) }
+    else setDialog({kind:'data',component})
+  }
+
+  function applyAssistant(response: CanvasResponse): void {
+    if (response.kind === 'undo' || response.kind === 'redo') return travel(response.kind)
+    if (response.kind==='error') {setError(response.message);return}
+    if (response.kind !== 'edit' || !slot) return
+    const page = response.doc.pages.find(item=>item.id === response.pageId)
+    if (!page || page.blocks.length > 1) return
+    const [result] = page.blocks
+    if (!result) {commit(response.doc);return}
+    setDataEditor(undefined)
+    setPicker(false)
+    setInspect(false)
+    const geometry = active ? {} : {x:slot.x,y:slot.y,width:slot.width,height:slot.height}
+    const style = result.style.accent || result.style.palette ? result.style
+      : {...result.style,accent:STUDIO_PALETTES.jade[0],palette:STUDIO_PALETTES.jade}
+    commit(setStudioBlocks(response.doc,[{...result,...geometry,style,studioSlot:slot.id}]))
+  }
+
+  function applyChartSize(width: number,height: number): void {
+    if (!plan || width === plan.width && height === plan.height) return
+    const next = rescale(doc,plan,width,height)
+    if (next.studio) commit({...next,studio:{...next.studio,orientation:height > width ? 'portrait' : 'landscape'}})
   }
 
   async function run<T,>(operation: () => Promise<T>, onSuccess: (value:T) => void): Promise<void> {
@@ -291,11 +355,14 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
     const options = plan.views ?? []
     if (options.some(view => view.block.componentId === active.componentId &&
       JSON.stringify(view.block.props) === JSON.stringify(active.props) &&
+      JSON.stringify(view.block.style) === JSON.stringify(active.style) &&
       JSON.stringify(view.block.binding) === JSON.stringify(active.binding))) {
       setNotice(t('这个视图已保存。','This view is already saved.'))
       return
     }
-    commit({...doc,studio:{...plan,views:[...options,{title:active.title ?? title,block:structuredClone(active)}]}})
+    const name = kind === 'chart' ? definition?.name[lang] ?? title : active.title ?? title
+    const duplicates = options.filter(view=>view.title === name || view.title.startsWith(name+' · ')).length
+    commit({...doc,studio:{...plan,views:[...options,{title:duplicates ? `${name} · ${duplicates+1}` : name,block:structuredClone(active)}]}})
   }
 
   function applyPositions(positions: readonly BlockPosition[]): void {
@@ -352,7 +419,112 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
   }
 
   return <section className="zx-studio" data-kind={kind} aria-label={title}>
-    <style>{STUDIO_CSS}</style>
+    <style>{STUDIO_CSS + CHART_STUDIO_CSS + CHART_PAGE_CSS}</style>
+    {kind === 'chart' && plan ? <>
+      <header className="zx-studio-heading">
+        <div className="zx-author-name"><h1>{title}</h1>{active && <span>{businessTitle}</span>}</div>
+        <div className="zx-studio-actions">
+          {button(t('撤销','Undo'),()=>travel('undo'),!undo.current.length)}
+          {button(t('重做','Redo'),()=>travel('redo'),!redo.current.length)}
+          {active && button(t('整体预览','Preview'),()=>setDialog({kind:'preview'}))}
+          {button(t('我的数图','My Work'),onDone)}
+          {button(t('保存到我的数图','Save to My Work'),()=>{setError('');setDialog({kind:'save'})},!active || query?.status!=='ok',true)}
+        </div>
+      </header>
+      {error && !dialog && <p className="vw-gallery-error" role="alert">{error}</p>}
+      {notice && <p role="status" className="zx-studio-notice">{notice}</p>}
+      <div className="zx-author">
+        <aside className="zx-author-left">
+          <section className="zx-chart-data" aria-label={t('数据','Data')}>
+            <div className="zx-author-source">
+              <strong title={source?.name}>{source?.name ?? t('制图数据','Chart data')}</strong>
+              {source && <small>{source.rows.length} {t('行','rows')}{sample(source) && t(' · 样例',' · Sample')}</small>}
+              {source && button(picker ? t('收起','Close') : t('更换数据','Change data'),()=>setPicker(!picker))}
+            </div>
+            {(!source || picker) && <>
+              {active && <small>{t('选新表会重新制图，可撤销。','A new table starts a new chart. You can undo.')}</small>}
+              <StudioData key={source?.id ?? 'new'} single doc={doc} projectList={projects} lang={lang}
+                component={componentChoices[0]!} onPicked={pickTable} onApply={pickTable}/>
+            </>}
+            {source && !picker && <div className="zx-author-link">
+              <button type="button" className="zx-studio-text-action" onClick={()=>setInspect(!inspect)}>
+                {inspect ? t('收起数据','Hide rows') : t('查看数据','View rows')}</button>
+              {source.kind==='inline' && !source.dataset && source.classification==='internal' && !source.provenance &&
+                button(t('保留到本机','Keep locally'),()=>void run(()=>api.keepLocalTable(source.name,source.rows),entry=>{
+                  const dataset={datasetId:entry.datasetId,version:entry.version}
+                  const patch=(block:Block)=>block.binding.sourceId===source.id ? {...block,binding:{...block.binding,...dataset}} : block
+                  commit(setStudioBlocks({...doc,studio:{...plan,views:plan.views?.map(view=>({...view,block:patch(view.block)}))},
+                    dataSources:doc.dataSources.map(item=>item.id===source.id ? {...item,dataset} : item)},blocks.map(patch)))
+                  setNotice(t('已保留到「我的数据」，仅限本机。','Saved locally.'))
+                }))}
+            </div>}
+          </section>
+          <section className="zx-chart-chat" aria-label={t('AI 制图助手','Chart assistant')}>
+            <h2>{t('AI 制图助手','Chart assistant')}</h2>
+            {renderConversation ? renderConversation({id:doc.id,name:doc.name,doc,pageId:doc.pages[0].id,studioDraft:true,
+              selectedBlockId:active?.id,onReady:setChatId,canvas:{revision:conversationRevision,onResult:applyAssistant}})
+              : <p>{t('当前预览未连接智询会话，仍可手工制图。','Chat is offline. You can still build a chart manually.')}</p>}
+          </section>
+        </aside>
+        <div className="zx-author-paper">
+          <div className="zx-author-tools">
+            <button type="button" className="vw-gallery-button" aria-expanded={!!dataEditor} onClick={()=>{
+              if (dataEditor) setDataEditor(undefined)
+              else {setDataEditor(activeComponent ?? componentChoices[0]); setComponentTray('closed')}
+            }}>{dataEditor?t('收起字段','Close fields'):active?t('修改字段','Edit fields'):t('手工制图','Build manually')}</button>
+          <section className="zx-studio-library zx-chart-tray" aria-label={t('组件库','Components')}>
+            <div className="zx-chart-tray-heading">
+              <button type="button" className="zx-chart-tray-toggle" aria-expanded={componentTray !== 'closed'}
+                onClick={()=>setComponentTray(componentTray === 'closed' ? 'popular' : 'closed')}>
+                <span aria-hidden="true">{componentTray === 'closed' ? '›' : '⌄'}</span>{t('组件库','Components')}
+              </button>
+              {componentTray === 'closed' && activeComponent && <span className="zx-chart-tray-current">{
+                activeComponent.definition.id==='chart.bar' && activeComponent.props.orientation==='horizontal'
+                  ? t('横向条形图','Horizontal bar') : activeComponent.definition.name[lang]}</span>}
+              <button type="button" className="vw-gallery-button" aria-pressed={componentTray === 'all'}
+                onClick={()=>setComponentTray(componentTray === 'all' ? 'closed' : 'all')}>{t('全部组件','All components')}</button>
+            </div>
+            {componentTray !== 'closed' && <StudioLibrary key={componentTray} lang={lang} components={catalog}
+              favorites={componentChoices} selected={activeComponent} preview={cardPreview} expanded={componentTray === 'all'}
+              onSelect={selectComponent} />}
+          </section>
+
+          </div>
+          {source && inspect && <ResultNotes lang={lang} source={source}/>}
+          {dataEditor && <section className="zx-author-fields" aria-label={t('字段配置','Field mapping')}>
+            <h3>{dataEditor.name}</h3>
+            {source ? <StudioData single fieldsOnly key={dataEditor.key+source.id} doc={doc} projectList={projects}
+              component={dataEditor} initial={active} lang={lang} onApply={(data,block)=>{
+                try {
+                  const changed = withComponent(data,{...block,style:active?.style ?? block.style})
+                  const label = describeChart(changed,block).method
+                  commit({...changed,name:doc.name===title ? label.slice(0,80) || block.title || title : doc.name,
+                    studio:{...plan,views:[],assistantNote:label}})
+                  setDataEditor(undefined)
+                  setInspect(false)
+                } catch(failure) {setError(failure instanceof Error ? failure.message : String(failure))}
+              }}/> : <p>{t('先上传或选择一张表，再设置字段。','Choose a table to configure fields.')}</p>}
+          </section>}
+          {active && source ? <div className="zx-chart-preview-grid">
+            <section className="zx-chart-preview" aria-label={t('图表预览','Chart preview')}>
+              <StudioStage doc={previewDoc} plan={plan} lang={lang} fitChart />
+              <ResultNotes lang={lang} source={source} chart={{doc,block:active}}/>
+            </section>
+            <ChartStudioOptions lang={lang} chart={activeComponent} choices={componentChoices} plan={plan}
+              preview={cardPreview} onChoose={selectComponent} onSaveView={saveView} onResize={applyChartSize}
+              onView={block=>commit(setStudioBlocks(doc,[{...structuredClone(block),studioSlot:slot!.id,
+                x:slot!.x,y:slot!.y,width:slot!.width,height:slot!.height}]))}
+              onStyle={(props,style)=>commit(setStudioBlocks(doc,blocks.map(block=>block.id === active?.id ? {...block,props,style} : block)))} />
+
+          </div> : <ChartStart key={source?.id} source={source} lang={lang} onPick={pickTable}
+              onSubmit={chatId && onChartPrompt ? prompt=>{
+                if (!onChartPrompt(chatId,prompt)) setError(t('对话里有未发送的内容，请在左侧确认后发送。','Check the message in the composer first.'))
+              }:undefined}
+              onManual={()=>setDataEditor(componentChoices[0])}/>}
+        </div>
+      </div>
+    </> : <>
+
     <header className="zx-studio-heading">
       <div><h1>{title}</h1>{plan && (kind === 'chart'
         ? doc.name !== title && <p>{doc.name}</p>
@@ -381,7 +553,6 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
           {button(t('直接进入布局编辑器','Open layout editor'),()=>{choosePattern([-1]);setMode('layout')})}
         </>}
         {button(t('自定义','Custom layout'),openComposition,false,true)}
-        {onLegacy?.map(item => <button className="vw-gallery-button" type="button" key={item.label} onClick={item.run}>{item.label}</button>)}
       </div>
       <div className="zx-studio-template-grid" aria-label={t('内置模板','Built-in templates')}>
         {kind === 'board' ? BOARD_LAYOUTS.filter(item => item[2] === orientation).map(([cn,en,_,ids]) =>
@@ -397,21 +568,8 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
         {templates.map(item => <button className="vw-gallery-button" type="button" key={item.id} disabled={loading}
           onClick={()=>loadWork(item.id,true)}>{item.name}</button>)}</div>}
     </div> : <div className={`zx-studio-body ${kind === 'chart' ? 'zx-studio-single' : ''}`}>
-      {kind === 'chart' && <aside className="zx-studio-left">
-        <h2>{t('数据','Data')}</h2>
-        {source && <p>{source.name}{sample(source) && t(' · 示例数据',' · Sample')}</p>}
-        {button(source ? t('更换数据','Change data') : t('选择数据','Choose data'),()=>{
-          const component = activeComponent && !activeComponent.definition.dataOptional ? activeComponent : componentChoices[0]
-          if (component) setDialog({kind:'data',component})
-        })}
-        {active && source && <dl className="zx-studio-source-meta">
-          {dimension && <><dt>{t('分组字段','Group by')}</dt><dd>{dimension}</dd></>}
-          {measure && <><dt>{t('指标','Measure')}</dt><dd>{measure}</dd></>}
-        </dl>}
-        <StudioAssistant lang={lang} choices={componentChoices} fields={fields} onUse={selectComponent} onConversation={onAssistant} onSuggest={onSuggest} />
-      </aside>}
       <div className="zx-studio-work">
-        {kind !== 'chart' && <div className="zx-studio-actions zx-studio-region-tools">
+        {<div className="zx-studio-actions zx-studio-region-tools">
             {button(t('从我的数图选图或图组','Reuse a chart or group'),()=>{setAssetSearch('');setDialog({kind:'asset'})})}
             {button(t('添加区域','Add region'),addArea,slots.length >= MAX_SLOTS)}
             {button(t('调整版式','Change layout'),openComposition)}
@@ -451,21 +609,11 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
         {mode === 'quick' && <>
           <div className="zx-studio-library">
             <StudioLibrary lang={lang} components={catalog} favorites={componentChoices} selected={activeComponent} preview={cardPreview}
-              heading={`${t('组件库','Components')}${kind !== 'chart' && slot ? ` · ${t('区域','Region')} ${slots.indexOf(slot)+1}` : ''}`}
+              heading={`${t('组件库','Components')}${slot ? ` · ${t('区域','Region')} ${slots.indexOf(slot)+1}` : ''}`}
               onBrowseAll={()=>setDialog({kind:'components'})} onSelect={selectComponent} />
           </div>
-          {kind === 'chart' && <div className="zx-studio-chart-caption">
-            <div><h2>{businessTitle ?? t('图表预览','Chart preview')}</h2>
-              {metric && <p>{metric.label} · {metric.filters?.map(filter=>`${filter.field} = ${filter.equals}`).join(' · ')}
-                {metric.operation === 'countDistinct' && ` · ${t('按','Distinct ')}${metric.field}${t('去重','')}`}</p>}</div>
-            <div className="zx-studio-actions">
-              {button(t('尺寸','Dimensions'),()=>setDialog({kind:'size'}))}
-              {active && button(t('样式','Style'),openStyle)}
-              {active && button(t('导出','Export'),()=>setDialog({kind:'preview'}))}
-            </div>
-          </div>}
-          <StudioStage doc={previewDoc} plan={plan} selected={slot?.id} lang={lang} fitChart={kind === 'chart'} onSlot={kind === 'chart' ? undefined : setSlot}
-            onReuse={kind === 'chart' ? undefined : id=>{setSlot(id);setAssetSearch('');setDialog({kind:'asset'})}} />
+          <StudioStage doc={previewDoc} plan={plan} selected={slot?.id} lang={lang} onSlot={setSlot}
+            onReuse={id=>{setSlot(id);setAssetSearch('');setDialog({kind:'asset'})}} />
         </>}
         {mode === 'layout' && <div className="zx-studio-layout">
           <div className="zx-studio-infinite"><WorkbenchPage doc={previewDoc} page={previewDoc.pages[0]} lang={lang} infinite editing
@@ -501,17 +649,9 @@ export function CreationStudio({ kind, initial, lang, theme, onChange, onDone, o
             },undo.current.length === 0)}
           </aside>
         </div>}
-        {kind === 'chart' && active && <div className="zx-studio-actions zx-studio-view-actions">
-          <strong>{t('备选视图','Saved views')}</strong>
-          {button(t('保存当前视图','Save current view'),saveView)}
-          {plan.views?.map((view,index) => <button className="vw-gallery-button" type="button" key={index} onClick={()=>{
-            commit(setStudioBlocks(doc,[{...structuredClone(view.block),studioSlot:slot!.id}]))
-          }}>{view.title}</button>)}
-          {source && <span className="zx-studio-data-origin">{source.name}{sample(source) && t(' · 示例数据',' · Sample')}</span>}
-          {source && button(t('查看数据依据','Inspect source data'),()=>setDialog({kind:'evidence'}))}
-        </div>}
       </div>
     </div>}
+    </>}
     {dialog && <GalleryDetails key={dialog.kind} title={dialog.kind === 'data' ? t('选择数据','Choose data') :
       dialog.kind === 'asset' ? t('我的数图','My Work') : dialog.kind === 'preview' ? t('整体预览','Whole preview') :
       dialog.kind === 'save' ? t('保存数图','Save work') : dialog.kind === 'size' ? t('尺寸','Dimensions') :
