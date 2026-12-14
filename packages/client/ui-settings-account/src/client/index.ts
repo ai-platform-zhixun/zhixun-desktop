@@ -263,8 +263,11 @@ export function apply(ctx: Context): void {
     },
   }
   const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
-  const launcherOperations = { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
-    ...(dshDesktop?.employeeIdentity === undefined ? {} : { employeeIdentity: dshDesktop.employeeIdentity }) }
+  const employeeIdentity = dshDesktop?.employeeIdentity
+  const launcherOperations = launcherName === undefined && employeeIdentity === undefined
+    ? operations
+    : { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
+        ...(employeeIdentity === undefined ? {} : { employeeIdentity }) }
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
     children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },
