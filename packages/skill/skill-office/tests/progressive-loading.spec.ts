@@ -67,7 +67,7 @@ it.each(['native', 'ptc'] as const)('loads the router and authoring body in %s; 
   await send(agent, 'Edit the Word document text.')
   expect(adapter.requests).toHaveLength(3)
   const requests = adapter.requests.map(request => JSON.stringify(request))
-  expect(requests[0]).toContain('Draft, proofread, compare, summarize')
+  expect(requests[0]).toContain('Word, Excel, PowerPoint and PDF files')
   expect(requests[0]).not.toContain('absolute `officeGuide` path')
   expect(requests[0]).toContain('office-docx')
   expect(requests[1]).toContain('absolute `officeGuide` path')
