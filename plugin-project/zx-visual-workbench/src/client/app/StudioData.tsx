@@ -5,6 +5,7 @@ import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { createSampleDataset, sampleDatasetCatalog } from '../../shared/sampleDatasets'
 import { queryBlock } from '../../shared/datasetQuery'
+import type { TableSummary } from '../../shared/dataCenter'
 import type { Block, DataSource, FieldMapping, ProjectMeta, TransformOp, WorkbenchDoc } from '../../shared/types'
 import { recommendComponentBinding } from './componentRecommendations'
 
@@ -50,6 +51,10 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   const [origin,setOrigin] = useState('')
   const [projectSources,setProjectSources] = useState<DataSource[]>([])
   const [localSources,setLocalSources] = useState<DataSource[]>([])
+  const [catalog,setCatalog] = useState<TableSummary[]>()
+  const [removing,setRemoving] = useState<string>()
+  const [notice,setNotice] = useState('')
+  const [showOther,setShowOther] = useState(false)
   const savedSource = doc.dataSources.find(item => item.id === initial?.binding.sourceId)
   const sameType = initial?.componentId === component.definition.id
   const aggregationRule = sameType ? initial?.binding.transforms.find(step=>step.op === 'aggregate' && step.as === '__studio_metric') : undefined
@@ -81,6 +86,10 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   }, [origin])
 
   function choose(next: DataSource): void {
+    setShowOther(false)
+    setNotice('')
+    setCatalog(undefined)
+    setRemoving(undefined)
     setSource(next)
     setMapping(suggestedStudioMapping(component,next))
     setMultiFields(new Set())
@@ -89,21 +98,53 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
     setError('')
   }
 
-  async function upload(file: File): Promise<void> {
+  async function runTableAction(task: () => Promise<void>): Promise<void> {
     setBusy(true)
     setError('')
-    try {
-      const table = await api.importData(file)
-      if (!table.rows.length) {
+    setNotice('')
+    try { await task() }
+    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
+    finally { setBusy(false) }
+  }
+
+  function upload(file: File): Promise<void> {
+    return runTableAction(async () => {
+      const {rows,fields} = await api.importData(file)
+      if (!rows.length) {
         setError(zh ? '文件里没有可绘制的记录。' : 'This file has no rows to visualize.')
         return
       }
-      const next: DataSource = {id:'data-' + crypto.randomUUID(),name:file.name,kind:'inline',classification:'internal',...table}
+      const next: DataSource = {id:'data-' + crypto.randomUUID(),name:file.name,kind:'inline',classification:'internal',rows,fields}
       setLocalSources(previous => [...previous,next])
       choose(next)
-    } catch (reason) {
-      setError(String(reason instanceof Error ? reason.message : reason))
-    } finally { setBusy(false) }
+    })
+  }
+
+  function keep(uploaded: DataSource): void {
+    void runTableAction(async () => {
+      const {datasetId,version} = await api.keepLocalTable(uploaded.name,uploaded.rows)
+      const next: DataSource = {...uploaded,dataset:{datasetId,version,status:'ready'}}
+      setSource(next)
+      setLocalSources(previous=>previous.map(item=>item.id === next.id ? next : item))
+      setNotice(zh ? '已保留到「我的数据」，仅限本机。' : 'Saved in My data on this device.')
+    })
+  }
+
+  function selectTable(entry: TableSummary): void {
+    void runTableAction(async () => {
+      const {name,rows,fields,datasetId,version} = await api.localTable(entry)
+      choose({id:'data-' + crypto.randomUUID(),name,kind:'inline',classification:'internal',
+        rows,fields,dataset:{datasetId,version,status:'ready'}})
+    })
+  }
+
+  function remove(entry: TableSummary): void {
+    void runTableAction(async () => {
+      await api.removeLocalTable(entry)
+      setCatalog(items=>items?.filter(item=>item.datasetId !== entry.datasetId))
+      setRemoving(undefined)
+      setNotice(zh ? '已从本机目录移除，图中的副本保留。' : 'Removed locally. Chart copies are unchanged.')
+    })
   }
 
   function apply(): void {
@@ -151,18 +192,47 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
   }
 
   const local = [...doc.dataSources,...localSources]
+  const uploadControl = <label className={single ? 'vw-gallery-button' : 'zx-studio-upload'}>
+    <span>{zh ? '上传表格' : 'Upload table'}</span>
+    <input className={single ? 'zx-table-input' : undefined} type="file" accept=".csv,.xlsx,.json"
+      aria-label={zh ? '上传表格' : 'Upload table'} onChange={event=>{
+        const file = event.currentTarget.files?.[0]
+        event.currentTarget.value = ''
+        if (file) void upload(file)
+      }} />
+  </label>
   return <div className="zx-studio-data-form">
-    <div className="zx-studio-data-tabs">
-      <label className="zx-studio-upload">
-        <span>{busy ? zh ? '正在导入' : 'Importing' : zh ? '上传表格' : 'Upload table'}</span>
-        <input type="file" accept=".csv,.xlsx,.json" aria-label={zh ? '上传表格' : 'Upload table'} disabled={busy}
-          onChange={event => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (file) void upload(file)
-          }} />
-      </label>
-      <label>{zh ? '工作中已有数据' : 'Current datasets'}
+    <fieldset className="zx-studio-data-tabs" disabled={busy} aria-busy={busy}>
+      {single ? <div className="zx-table-tools">
+        {uploadControl}
+        <button type="button" className="vw-gallery-button" aria-expanded={Boolean(catalog)} onClick={()=>{
+          setRemoving(undefined)
+          setShowOther(false)
+          if (catalog) setCatalog(undefined)
+          else void runTableAction(async()=>setCatalog(await api.localTables()))
+        }}>{zh ? '我的数据' : 'My data'}</button>
+        <button type="button" className="zx-studio-text-action" aria-expanded={showOther} onClick={()=>{
+          setCatalog(undefined)
+          setShowOther(!showOther)
+        }}>{zh ? '其他来源' : 'More sources'}</button>
+      </div> : uploadControl}
+      {catalog && <div className="zx-table-list">
+        {!catalog.length && <p>{zh ? '本机还没有保留的表格。上传后可选择「保留到本机」。' : 'No tables yet. Upload a file and select Keep locally.'}</p>}
+        {catalog.map(entry=><div key={entry.datasetId} className="zx-table-row">
+          <button type="button" onClick={()=>selectTable(entry)} disabled={Boolean(removing)}>
+            {entry.name}
+            <small>{entry.rowCount} {zh ? '行' : 'rows'} · {new Date(entry.savedAt).toLocaleString(zh ? 'zh-CN' : 'en')} · {entry.version.slice(0,6)}</small>
+          </button>
+          <button type="button" className="zx-studio-text-action" onClick={()=>setRemoving(removing===entry.datasetId ? undefined : entry.datasetId)}>
+            {removing===entry.datasetId ? (zh ? '取消' : 'Cancel') : (zh ? '移除' : 'Remove')}
+          </button>
+          {removing===entry.datasetId && <div>{zh ? '仅移除本机目录中的表格，图中的副本保留。' : 'Chart copies will be kept. '}
+            <button type="button" className="zx-studio-text-action" onClick={()=>remove(entry)}>{zh ? '确认移除' : 'Confirm removal'}</button>
+          </div>}
+        </div>)}
+      </div>}
+      {(!single || showOther) && <>
+      {(!single || local.some(item=>item.id !== source?.id)) && <label>{zh ? '工作中已有数据' : 'Current datasets'}
         <select value={local.some(item => item.id === source?.id) ? source?.id : ''} onChange={event => {
           const next = local.find(item => item.id === event.target.value)
           if (next) choose(next)
@@ -170,8 +240,8 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
           <option value="">{zh ? '选择数据集' : 'Select dataset'}</option>
           {local.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-      </label>
-      <label>{zh ? '从已有作品取数据' : 'Use data from a saved work'}
+      </label>}
+      {(!single || projectList.some(item=>item.id !== doc.id && !item.studioTemplate)) && <label>{zh ? '从已有作品取数据' : 'Use data from a saved work'}
         <select value={origin} onChange={event => {
           setProjectSources([])
           setError('')
@@ -180,7 +250,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
           <option value="">{zh ? '选择作品' : 'Select work'}</option>
           {projectList.filter(item => item.id !== doc.id && !item.studioTemplate).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
-      </label>
+      </label>}
       {origin && <label>{zh ? '作品的数据集' : 'Datasets in selected work'}
         <select defaultValue="" key={origin} onChange={event => {
           const next = projectSources.find(item => item.id === event.target.value)
@@ -191,7 +261,7 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
         </select>
       </label>}
       <label>{zh ? '通用样例' : 'Sample datasets'}
-        <select defaultValue="" onChange={event => {
+        <select value={source?.classification === 'sample' ? source.dataset?.datasetId ?? '' : ''} onChange={event => {
           const next = createSampleDataset(event.target.value)
           if (next) choose(next)
         }}>
@@ -199,10 +269,15 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
           {sampleDatasetCatalog.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
-    </div>
+      </>}
+    </fieldset>
+    {single && busy && <span role="status">{zh ? '正在处理表格' : 'Working on table'}</span>}
+    {notice && <span role="status">{notice}</span>}
     {source && <>
       <p className="zx-studio-data-source"><strong>{source.name}</strong> · {source.rows.length} {zh ? '条记录' : 'rows'}
         {source.dataset?.grain && ` · ${source.dataset.grain}`}{source.classification === 'sample' && (zh ? ' · 示例数据' : ' · Sample')}</p>
+      {single && !source.dataset && source.kind === 'inline' && source.classification === 'internal' && !source.provenance && <button type="button" disabled={busy}
+        className="zx-studio-text-action zx-table-keep" onClick={()=>keep(source)}>{zh ? '保留到本机' : 'Keep locally'}</button>}
       <div className="zx-studio-data-grid">
         {(isTable ? definition.fields.filter(field => field.required || field.multiple) : definition.fields).map(field => {
           const multiple = Boolean(field.multiple && multiFields.has(field.key))
@@ -248,12 +323,13 @@ export function StudioData({ doc, component, projectList, lang, initial, single,
         </label>}
       </div>
     </>}
-    {error && <p className="vw-gallery-error" role="alert">{error}</p>}
-    <div className="zx-studio-actions">
+    {(!single || source || error) && <div className="zx-studio-actions">
+      {error && <p className="vw-gallery-error" role="alert">{error}</p>}
+      {(!single || source) &&
       <button type="button" className="vw-gallery-button zx-studio-primary" onClick={apply} disabled={!source || busy}>
         {single ? (zh ? '应用到图表' : 'Apply to chart') : (zh ? '试算并预览' : 'Calculate and preview')}
-      </button>
-    </div>
+      </button>}
+    </div>}
   </div>
 }
 

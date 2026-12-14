@@ -1,8 +1,10 @@
+import type { CanvasResponse } from '../shared/canvasResponse'
+import type { TableRef, TableSnapshot, TableSummary } from '../shared/dataCenter'
 /**
  * Client API: typed calls to the host persistence routes over plain fetch.
  */
 
-import type { ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
+import type { DraftProgress, ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
 import type { TemplateScope } from '../shared/editing'
 import { readWorkbenchReceipt, type WorkbenchReceipt } from './sessionNavigation'
 
@@ -16,7 +18,7 @@ async function call<T>(name: string, body: Record<string, unknown>, signal?: Abo
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      signal,
+      ...(signal ? {signal} : {}),
     })
     return await response.json() as Envelope<T>
   } catch (error) {
@@ -49,17 +51,56 @@ export interface GalleryWorkspaceState {
   activeSessionId?: string
 }
 
+export interface GalleryDraftState {
+  latest?: WorkbenchReceipt
+  progress?: DraftProgress
+  request?: { state: 'running' | 'failed' | 'cancelled' | 'done'; requestId: number; receipt?: WorkbenchReceipt; error?: string; retry?: boolean }
+}
+
 function unwrap<T>(envelope: Envelope<T>): T {
   if (!envelope.ok) throw new ApiError(envelope.error.code, envelope.error.message)
   return envelope
 }
 
 export const api = {
+  async localTables(signal?: AbortSignal) {
+    return unwrap(await call<{ tables: TableSummary[] }>('tables-list', { origin: 'local' }, signal)).tables
+  },
+  async localTable({datasetId, version}: TableRef, signal?: AbortSignal) {
+    return unwrap(await call<{ table: TableSnapshot }>('tables-read', { origin: 'local', datasetId, version }, signal)).table
+  },
+  async keepLocalTable(name: string, rows: Record<string, unknown>[]) {
+    return unwrap(await call<{ table: TableSummary }>('local-table-keep', {name, rows})).table
+  },
+  async removeLocalTable({datasetId, version}: TableRef) {
+    unwrap(await call('local-table-remove', {datasetId, version}))
+  },
+  async galleryCreationSummary(sessionId: string, signal: AbortSignal) {
+    return unwrap(await call<{ componentCount: number; templateName?: string }>('gallery-creation-summary', { sessionId }, signal))
+  },
   async setGalleryCreation(sessionId: string, components: readonly import('../shared/types').CreationComponent[], templateId?: string): Promise<void> {
     unwrap(await call('gallery-creation-context', { sessionId, components, templateId }))
   },
-  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<void> {
-    unwrap(await call('gallery-canvas-context', { sessionId, ...canvas }, signal))
+  async setGalleryCanvas(sessionId: string, canvas: object | undefined, signal: AbortSignal): Promise<string | undefined> {
+    return unwrap(await call<{ token?: string }>('gallery-canvas-context', { sessionId, ...canvas }, signal)).token
+  },
+  async canvasResult(sessionId: string, clientId: string, token: string, after: string | undefined, signal: AbortSignal) {
+    return unwrap(await call<{ result?: CanvasResponse }>('canvas-result', { sessionId, clientId, token, after }, signal)).result
+  },
+  async releaseCanvas(sessionId: string, clientId: string) {
+    unwrap(await call('canvas-release', { sessionId, clientId }, AbortSignal.timeout(5_000)))
+  },
+  async setGalleryDraftTarget(sessionId: string, target: { artifactId: string; revisionId: string; pageId: string } | undefined, signal: AbortSignal): Promise<void> {
+    unwrap(await call('gallery-draft-target', { sessionId, ...target }, signal))
+  },
+  async galleryDraftState(sessionId: string, signal: AbortSignal): Promise<GalleryDraftState> {
+    return unwrap(await call<GalleryDraftState>('gallery-draft-state', { sessionId }, signal))
+  },
+  async refineGalleryDraft(sessionId: string, text: string, lang: 'zh' | 'en', signal: AbortSignal, purpose?: 'description' | 'studio'): Promise<string> {
+    return unwrap(await call<{ suggestion: string }>('gallery-draft-refine', { sessionId, text, lang, purpose }, signal)).suggestion
+  },
+  async retryGalleryDraft(sessionId: string, requestId: number, signal: AbortSignal): Promise<GalleryDraftState> {
+    return unwrap(await call<GalleryDraftState>('gallery-draft-retry', { sessionId, requestId }, signal))
   },
   async listGalleryWorkbenches(signal: AbortSignal): Promise<WorkbenchReceipt[]> {
     const { artifacts } = unwrap(await call<{ artifacts: unknown }>('gallery-workbenches-list', {}, signal))
