@@ -19,7 +19,8 @@ export const CHART_PAGE_CSS = `
 .zx-author .zx-chart-chat h2 { padding:16px 16px 4px; font-size:15px; font-weight:500; margin:0; }
 .zx-author .zx-chart-chat > p { padding:16px; font-size:14px; }
 .zx-author .vw-project-conversation { display:flex; flex-direction:column; height:100%; min-height:0; flex:1; }
-.zx-author-paper { min-width:0; display:flex; flex-direction:column; padding:0 16px 16px; overflow:auto; scrollbar-width:thin; }
+/* Keep the preview width constant when scaling a square plot crosses the scroll threshold. */
+.zx-author-paper { min-width:0; display:flex; flex-direction:column; padding:0 16px 16px; overflow:auto; scrollbar-width:thin; scrollbar-gutter:stable; }
 .zx-author-tools { display:flex; gap:8px; align-items:start; padding:12px 0; position:relative; }
 .zx-author-tools > button { flex:none; position:absolute; top:16px; right:0; z-index:1; }
 .zx-author .zx-chart-tray { flex:1; min-width:0; border:0; padding:0; border-radius:0; }

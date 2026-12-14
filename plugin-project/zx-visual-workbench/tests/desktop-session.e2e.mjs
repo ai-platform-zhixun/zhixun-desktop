@@ -726,6 +726,16 @@ async function verifyInstalledStudio(page, proxyPort) {
       const options=page.getByRole('complementary',{name:'图表设置'})
       await action('环形图',options).click()
       await action('方形',options).click()
+      const widths=await page.locator('.zx-author-paper').evaluate(async paper=>{
+        const values=[]
+        for(let index=0;index<20;index++){
+          await new Promise(resolve=>requestAnimationFrame(resolve))
+          values.push(paper.clientWidth)
+        }
+        return values
+      })
+      console.log('Chart panel widths after resize:',widths.join(','))
+      assert.equal(new Set(widths.slice(-6)).size,1,'Chart layout must settle after resize')
       await action('中性灰',options).click()
       await action('保存当前视图').click()
       await action('保存到我的数图').click()
@@ -737,6 +747,7 @@ async function verifyInstalledStudio(page, proxyPort) {
       await page.getByRole('status').filter({hasText:'已保存到'}).waitFor()
       const doc=await readWork('合成人力月报')
       assert.equal(doc.pages[0].blocks[0].componentId,'chart.pie')
+      assert.equal(doc.pages[0].blocks[0].style.accent,'#526479')
       assert.equal(doc.studio.width,720)
       assert.equal(doc.studio.views.length,1)
       assert.equal(doc.description,'按工号去重，核实部门人数')
