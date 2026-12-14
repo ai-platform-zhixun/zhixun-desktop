@@ -19,7 +19,7 @@ import { authorizeUrlWithTheme } from './authorize-url.ts'
 import { BrowserLogin } from './browser-login.ts'
 import { AccountOnboarding } from './AccountOnboarding.tsx'
 import { AccountPlatformHost, type AccountPlatformHostInjected } from './AccountPlatformHost.tsx'
-import { AccountMenu } from './AccountMenu.tsx'
+import { AccountMenu, type EmployeeIdentityBridge } from './AccountMenu.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
 import { EmployeeKeySection, type EmployeeKeyBridge } from './EmployeeKeySection.tsx'
@@ -47,7 +47,7 @@ export const inject = ['slots', 'locale', 'remote', 'remote.account', 'remote.se
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
-  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge } }
+  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
   const employeeKey = dshDesktop?.employeeKey
   const showDesktopOnboarding = desktop && employeeKey === undefined
   const localUserName = desktop && typeof document !== 'undefined'
@@ -263,7 +263,11 @@ export function apply(ctx: Context): void {
     },
   }
   const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
-  const launcherOperations = launcherName === undefined ? operations : { ...operations, localUserName: launcherName }
+  const employeeIdentity = dshDesktop?.employeeIdentity
+  const launcherOperations = launcherName === undefined && employeeIdentity === undefined
+    ? operations
+    : { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
+        ...(employeeIdentity === undefined ? {} : { employeeIdentity }) }
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
     children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },

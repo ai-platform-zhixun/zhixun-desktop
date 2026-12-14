@@ -17,11 +17,13 @@ export const WELCOME_IPC = {
   takeNotice: 'dsh-welcome:take-notice',
 } as const
 
+export type EmployeeVerificationFailure = 'rejected' | 'unavailable' | 'unconfigured'
+
 /** Credential writes return a safe outcome without exposing Host diagnostics. */
-export type WelcomeSaveResult = { readonly ok: true } | { readonly ok: false }
+export type WelcomeSaveResult = { readonly ok: true } | { readonly ok: false; readonly reason?: EmployeeVerificationFailure }
 
 /** One-time notification retained by the main process until Welcome receives it. */
-export type WelcomeNotice = 'session-expired'
+export type WelcomeNotice = 'session-expired' | EmployeeVerificationFailure
 
 type WelcomeEventName = 'auth_page_view' | 'auth_page_click' | 'api_key_save_click'
 
@@ -57,7 +59,6 @@ export interface WelcomeOperations {
 export type WelcomeApi = DesktopLocale & WelcomeOperations & {
   /** Shows the employee gateway as the sole way to enter the workspace. */
   readonly employeeKey?: boolean
-  /** Allows the local employee preview to open the workspace before a key is configured. */
   /** Starts on the loading page when the shell can enter the workspace without new credentials. */
   readonly initialWorkspaceLoading?: boolean
   /** Uses the existing workspace window as the native host. */

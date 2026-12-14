@@ -91,12 +91,13 @@ async function startBrowser(executable, profile, origin, token, publicKeyPath, i
   const environment = {
     ...process.env, DSH_DESKTOP_RELEASE_PREVIEW: '1', DSH_DESKTOP_PREVIEW_ROOT: profile,
     DSH_TELEMETRY_DISABLED: '1', USERPROFILE: profile, ZHIXUN_MARKET_URL: origin,
-    ZHIXUN_MARKET_TOKEN: token, ZHIXUN_MARKET_ORGANIZATION_ID: 'zhixun-test',
+    DCE_LITELLM_API_KEY: token, ZHIXUN_MARKET_ORGANIZATION_ID: 'zhixun-test',
     ZHIXUN_MARKET_PUBLIC_KEY_FILE: publicKeyPath, ZHIXUN_TEST_MARKET_MARKER: join(profile, tickFile),
     ZHIXUN_TEST_MARKET_BLOCK_DISPOSAL: blockDisposal ? '1' : '0',
     ZHIXUN_TEST_MARKET_CHILD: blockDisposal && childProbe ? '1' : '0',
   }
   delete environment.ELECTRON_RUN_AS_NODE
+  delete environment.ZHIXUN_MARKET_TOKEN
   const child = spawn(executable, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
     cwd: dirname(executable), env: environment, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   })
@@ -208,6 +209,8 @@ async function verifyResources(page, template) {
 
 async function verifyResourceActions({ page, profile }, template) {
   const section = page.locator('.dsh_market_section')
+  const connections = section.getByRole('button', { name: /^(连接服务|Connections)$/i })
+  if (await connections.getAttribute('aria-pressed') !== 'true') await connections.click()
   const screenshot = process.env.ZHIXUN_MARKET_PRO_SCREENSHOT
   const saveTab = async suffix => {
     if (screenshot) await page.screenshot({ path: join(dirname(screenshot), `${basename(screenshot, '.png')}-${suffix}.png`) })
@@ -295,6 +298,7 @@ async function verifyConfigurationConfirmation(instance) {
 
 async function installProbe(instance) {
   const page = instance.page
+  await page.getByRole('button', { name: 'test-finance', exact: true }).waitFor({ timeout: 45_000 })
   await openMarket(page)
   const section = page.locator('.dsh_market_section')
   await section.getByRole('tab', { name: /^(插件|Plugins)$/i }).click()
@@ -439,7 +443,8 @@ try {
   assert.equal(listing.status, 200)
   const employee = randomUUID()
   const operations = randomUUID()
-  const actor = (subjectId, role, departmentIds) => ({ schemaVersion: 1, organizationId: 'zhixun-test', subjectId, role, departmentIds })
+  const actor = (subjectId, role, departmentIds) => ({ schemaVersion: 1, organizationId: 'zhixun-test', subjectId, role, departmentIds,
+    ...(role === 'employee' ? { member: { id: subjectId, name: subjectId } } : {}) })
   const identities = new Map([[admin, actor('test-admin', 'administrator', [])], [employee, actor('test-finance', 'employee', ['finance'])],
     [operations, actor('test-operations', 'employee', ['operations'])]])
   templateTarget = await startHttpMcpFixture()
@@ -593,6 +598,28 @@ try {
   }, 30_000, 'two packaged terminals reporting their versions')
   assert.ok(monitored.every(item => item.departmentIds.includes('finance')))
   console.log('The administration API shows both packaged terminals, their client and runtime versions, and their heartbeat status.')
+  await openMarket(b.page)
+  const offlineMarket = b.page.locator('.dsh_market_section')
+  await offlineMarket.getByRole('tab', { name: /^(插件|Plugins)$/i }).click()
+  const offlineProbe = offlineMarket.locator('.dsh_market_catalogCard').filter({ hasText: 'Windows Stage One Probe' })
+  const offlineInstall = offlineProbe.getByRole('button', { name: /^(安装|Install)$/i })
+  await offlineInstall.click()
+  const offlineConfirm = b.page.getByRole('dialog').getByRole('button', { name: /^(安装|确认安装|Install|Confirm install)$/i })
+  await offlineConfirm.waitFor()
+  connection = 'offline'
+  const offlineNotice = offlineMarket.locator('[data-market-connection="unavailable"]')
+  await offlineNotice.waitFor({ timeout: 45_000 })
+  await poll(() => offlineConfirm.isDisabled(), 5_000, 'the offline installation confirmation to be disabled')
+  await b.page.keyboard.press('Escape')
+  assert.equal(await offlineInstall.isDisabled(), true)
+  await offlineMarket.getByRole('tab', { name: /^(技能|Skills)$/i }).click()
+  await offlineMarket.locator('.zx-skill-grid').getByText(/会议纪要|Meeting Notes/i).first().waitFor()
+  connection = 'online'
+  await offlineNotice.getByRole('button', { name: /^(重试|Retry)$/i }).click()
+  await offlineNotice.waitFor({ state: 'hidden' })
+  await offlineMarket.getByRole('tab', { name: /^(插件|Plugins)$/i }).click()
+  await poll(() => offlineInstall.isEnabled(), 5_000, 'installation to be available after retry')
+  console.log('Packaged market preserves local Skills offline, disables an open enterprise installation, and restores it on retry.')
   await verifyResources(a.page, template)
   assert.equal(templateTarget.authorization.length, 0, 'Displaying a template must not contact its endpoint')
   await verifyResourceActions(a, template)

@@ -465,6 +465,43 @@ describe('composer focus handoff', () => {
   })
 })
 
+describe('office scene examples', () => {
+  it('keeps the selected example available after upload, through switching and until the employee types', () => {
+    const brand = document.createElement('meta')
+    brand.name = 'dsh-desktop-product-local-name'
+    brand.content = '智询'
+    document.head.appendChild(brand)
+    onTestFinished(() => { brand.remove() })
+    const file = { kind: 'file' as const, id: 'receipt-draft' as DraftAttachmentId, file: new File(['note'], 'minutes.txt') }
+    const { view, shell, textarea } = bench({ variant: 'hero', placeholder: '首页默认提示', attachments: [file] })
+    const visibleHint = () => view.container.querySelector('[data-composer-placeholder]')?.textContent
+    expect(visibleHint()).toBeUndefined()
+    fireEvent.click(view.getByRole('button', { name: '整理会议' }))
+    expect(visibleHint()).toContain('负责人和截止日期')
+    fireEvent.click(view.getByRole('button', { name: '分析数据' }))
+    expect(visibleHint()).toContain('Excel 或 CSV')
+    writeDraft(shell, '请按部门汇总')
+    expect(visibleHint()).toBeUndefined()
+    expect(textarea.textContent).toContain('请按部门汇总')
+    writeDraft(shell, '')
+    expect(visibleHint()).toContain('超预算最多的部门')
+    const browserFilePicker = view.container.querySelector<HTMLInputElement>('input[type="file"]')!
+    const openPicker = vi.spyOn(browserFilePicker, 'click').mockImplementation(() => {})
+    fireEvent.click(view.getByRole('button', { name: '上传材料' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    fireEvent.click(view.getByRole('button', { name: '填入示例' }))
+    expect(textarea.textContent).toContain('按部门汇总上月费用')
+    expect(view.queryByRole('button', { name: '填入示例' })).toBeNull()
+    expect(shell.snapshot.attachmentIds).toEqual([file.id])
+    fireEvent.click(view.getByRole('button', { name: '研读资料' }))
+    expect(textarea.textContent).toContain('按部门汇总上月费用')
+    writeDraft(shell, '')
+    fireEvent.click(view.getByRole('button', { name: '研读资料' }))
+    expect(textarea.getAttribute('data-placeholder')).toBe('首页默认提示')
+    expect(visibleHint()).toBeUndefined()
+  })
+})
+
 describe('composer placeholder visibility', () => {
   it.each([' ', '   ', '\t', '\n'])('hides for whitespace %j and returns after deletion', async (draft) => {
     const { view, shell, textarea, button, sink, props } = bench()

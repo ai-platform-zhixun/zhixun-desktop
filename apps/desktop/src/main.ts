@@ -23,20 +23,22 @@ import {
   nativeImage,
   nativeTheme,
   protocol,
+  safeStorage,
   session,
   shell,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
-import { DesktopProjectManager } from './project-manager.ts'
+import { DesktopProjectManager, readDesktopProductBundles } from './project-manager.ts'
+import { readOfficeInventory } from './office-inventory.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
-import { DESKTOP_IPC, EMPLOYEE_KEY_ARGUMENT, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
+import { DESKTOP_IPC, EMPLOYEE_KEY_ARGUMENT, SCHEME, assertDesktopSender, type DesktopUpdateState, type EmployeeIdentityStatus } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, employeeAboutMessages, employeeCloseMessages, employeeDesktopVersion, employeeWelcomeBrand, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
@@ -51,7 +53,7 @@ import { pruneCrashReports, RendererConsoleTail, writeCrashReport, type CrashRep
 import { OperationJournal } from './operation-journal.ts'
 import { runOperationReportJob, type OperationReportJobResult } from './operation-report-job.ts'
 import { openWelcomeWindow, openWorkspaceLoading } from './welcome-window.ts'
-import { WELCOME_IPC, needsWelcome, type WelcomeNotice } from './welcome-api.ts'
+import { WELCOME_IPC, needsWelcome, type WelcomeNotice, type WelcomeSaveResult } from './welcome-api.ts'
 import { connectDesktopWelcome, type DesktopWelcomeBackend } from './welcome-backend.ts'
 import { DesktopUpdateJournal } from './update-journal.ts'
 import { DesktopUpdatePreparationError } from './update-error.ts'
@@ -76,7 +78,8 @@ import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 import { configureDesktopPilot } from './desktop-pilot.ts'
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
-import { prepareDesktopMarket } from './enterprise-market/startup.ts'
+import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
+import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
 
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -450,16 +453,37 @@ async function main(): Promise<void> {
     ? developmentPrimaryRuntime()
     : join(process.resourcesPath, 'runtime', 'primary-runtime')
   const activeProject = paths.profile
-  const { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await prepareDesktopMarket({
+  const deploymentDigest = typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
+    ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined
+  const identityOrigin = desktopPilot
+    ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
+  const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
+  await identity.restore()
+  let employeeWorkspaceAdmitted = false
+  const openMarket = (credential: string | undefined) => prepareDesktopMarket({
     resources: process.resourcesPath,
-    deploymentDigest: typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
-      ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined,
+    deploymentDigest,
     directory: join(app.getPath('userData'), 'enterprise-market'),
-    environment: process.env,
+    environment: desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
     onError: error => { console.warn('enterprise market configuration unavailable', error) },
   })
-  enterpriseMarket?.setVersions({ clientVersion: app.getVersion(),
-    runtimeVersion: app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion() })
+  let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(undefined)
+  const setMarketVersions = () => {
+    if (enterpriseMarket === undefined) return
+    const runtime = app.isPackaged ? readDesktopRuntime(resources.dsh) : undefined
+    let bundledPlugins
+    let bundledSkills
+    if (runtime !== undefined) {
+      try {
+        bundledPlugins = readDesktopProductBundles(resources.dsh, runtime)
+      } catch { console.warn('enterprise market: bundled plugin inventory is unavailable') }
+      try { bundledSkills = readOfficeInventory(resources.dsh) }
+      catch { console.warn('enterprise market: bundled Skill inventory is unavailable') }
+    }
+    enterpriseMarket.setVersions({ clientVersion: app.getVersion(), runtimeVersion: runtime?.release.version ?? app.getVersion(),
+      ...(bundledPlugins === undefined ? {} : { bundledPlugins }), ...(bundledSkills === undefined ? {} : { bundledSkills }) })
+  }
+  setMarketVersions()
   let marketPoll: NodeJS.Timeout | undefined
   const stopMarketPolicy = (): void => {
     clearInterval(marketPoll)
@@ -509,6 +533,7 @@ async function main(): Promise<void> {
   // NSIS passes --updated when it launches the application after installation.
   let raiseAfterUpdate = process.platform === 'win32' && process.argv.includes('--updated')
   let shellInstallerOwnsQuit = false
+  let preparingNormalExit = false
   let requireCleanStop = false
   let updateStoppedHost = false
   let updateStopFailure: DesktopHostUncleanExitError | undefined
@@ -598,7 +623,7 @@ async function main(): Promise<void> {
   let navigation: { window: BrowserWindow; url: string; promise: Promise<void> } | undefined
   const navigateMain = (url: string): Promise<void> => {
     const window = mainWindow
-    if (quitting || window === undefined || window.isDestroyed()) return Promise.resolve()
+    if (quitting || (desktopPilot && !employeeWorkspaceAdmitted) || window === undefined || window.isDestroyed()) return Promise.resolve()
     if (navigation?.window === window && navigation.url === url) return navigation.promise
     const next = { window, url, promise: Promise.resolve() }
     next.promise = window.loadURL(url).catch((error: unknown) => {
@@ -739,6 +764,64 @@ async function main(): Promise<void> {
     })
   }
 
+  const startMarketPolicy = (): void => {
+    if (enterpriseMarket === undefined || shuttingDown) return
+    enterpriseMarket.setLeaseDeadlineHandler(pollMarketPolicy)
+    powerMonitor.on('resume', refreshMarketAfterResume)
+    pollMarketPolicy()
+    marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
+    marketPoll.unref()
+  }
+
+  let savingEmployeeKey = false
+  let checkingEmployeeIdentity: Promise<EmployeeIdentityStatus> | undefined
+  const marketHostCanSwitch = () => !savingEmployeeKey && !quitting && !shuttingDown
+    && updateState.phase !== 'installing' && workspaceRecovery === undefined
+  const refreshEmployeeIdentity = (): Promise<EmployeeIdentityStatus> => {
+    if (savingEmployeeKey) return Promise.resolve({ status: 'unavailable' })
+    checkingEmployeeIdentity ??= (async (): Promise<EmployeeIdentityStatus> => {
+      const host = backend.host
+      if (identityOrigin === undefined) return { status: 'unconfigured' }
+      if (host === undefined) return { status: 'unavailable' }
+      const key = await host.revealEmployeeKey()
+      const state = await identity.status(key)
+      const credential = 'name' in state ? key ?? undefined : undefined
+      if (!marketHostCanSwitch() || credential === marketEnvironment.ZHIXUN_MARKET_TOKEN || backend.host !== host) return state
+      const next = await openMarket(credential)
+      if (next.hostEnvironment.ZHIXUN_MARKET_TOKEN === marketEnvironment.ZHIXUN_MARKET_TOKEN) return state
+      const activity = await host.inspectQuit().catch(() => undefined)
+      if (!activity || activity.activeTasks || activity.scheduledTasks || !marketHostCanSwitch() || backend.host !== host) {
+        next.synchronizer?.dispose()
+        return state
+      }
+      stopMarketPolicy()
+      enterpriseMarket = next.synchronizer
+      marketEnvironment = next.hostEnvironment
+      setMarketVersions()
+      await restartMarketHost()
+      startMarketPolicy()
+      return state
+    })().catch((): EmployeeIdentityStatus => ({ status: 'unavailable' }))
+      .finally(() => { checkingEmployeeIdentity = undefined })
+    return checkingEmployeeIdentity
+  }
+  const saveEmployeeKey = async (key: string): Promise<WelcomeSaveResult> => {
+    if (welcomeBackend === undefined || savingEmployeeKey) return { ok: false }
+    savingEmployeeKey = true
+    try {
+      await checkingEmployeeIdentity
+      const host = welcomeBackend
+      if (host === undefined || quitting || shuttingDown) return { ok: false }
+      return await identity.signIn(key, async () => welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
+    } finally {
+      savingEmployeeKey = false
+    }
+  }
+  const refreshAfterSavingEmployeeKey = async (): Promise<void> => {
+    await checkingEmployeeIdentity
+    await refreshEmployeeIdentity()
+  }
+
   const updateErrors = new WeakMap<DesktopUpdateState, Promise<void>>()
   const showUpdateFailure = (state: DesktopUpdateState): Promise<void> => {
     if (state.phase !== 'error') return Promise.resolve()
@@ -752,7 +835,7 @@ async function main(): Promise<void> {
     }
     return shown
   }
-  const publishUpdate = (state: DesktopUpdateState): DesktopUpdateState => {
+  const publishUpdate = (state: DesktopUpdateState, background = false): DesktopUpdateState => {
     updateJournal?.state(state)
     updateState = state
     mandatoryUI?.sync()
@@ -760,6 +843,13 @@ async function main(): Promise<void> {
       window.webContents.send(DESKTOP_IPC.updatesPresentation, updatePresentation(state))
     }
     if (state.phase === 'error' && state.failedOperation !== 'check' && state.failedOperation !== 'configuration') {
+      if (background && state.failedOperation === 'download') return state
+      if (preparingNormalExit && state.failedOperation === 'install') {
+        // The employee already confirmed quit. A failed handoff must not revive the workspace.
+        shellInstallerOwnsQuit = false
+        queueMicrotask(() => { if (!quitting) finishQuit() })
+        return state
+      }
       if (state.failedOperation === 'install' && fileDragStopped && !quitting) {
         fileDragCleanups.add(installFileDrag())
         fileDragStopped = false
@@ -814,7 +904,6 @@ async function main(): Promise<void> {
     })()
     startup = hostStartup.then(async () => {
       if (backend.host !== undefined) await openInitialWindow()
-      if (backend.host !== undefined) updateJournal?.action('workspace-ready')
     }).catch((error: unknown) => {
       updateJournal?.action('workspace-failed')
       reportFatal(error, 'main')
@@ -832,43 +921,53 @@ async function main(): Promise<void> {
   const policyConfig = resolveDesktopPolicyConfig(policyInput, !app.isPackaged)
   const appPreloadArguments = process.platform === 'win32' && policyConfig !== undefined ? [MANDATORY_OVERLAY_ARGUMENT] : []
   if (desktopPilot) appPreloadArguments.push(EMPLOYEE_KEY_ARGUMENT)
-  const packagedChannel = desktopUpdateChannel(manifest)
+  const lockEnterpriseChannel = app.isPackaged && typeof deploymentDigest === 'string'
+  const packagedChannel = lockEnterpriseChannel ? 'stable' : desktopUpdateChannel(manifest)
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), packagedChannel)
-  const initialChannel = await channelSettings.load()
+  const initialChannel = lockEnterpriseChannel ? { kind: 'ready' as const, channel: packagedChannel } : await channelSettings.load()
   channelState = { channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
     packagedChannel, changing: false,
+    ...(lockEnterpriseChannel ? { locked: true } : {}),
     ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}) }
   const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : packagedChannel
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
-    async () => {
+    async (onExit) => {
       await commandManager.idle()
       await workspaceRecovery
       await startup?.catch(() => undefined)
       const host = backend.host
       if (host === undefined) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       const active = await host.updateTasks('inspect')
-      const parent = currentDialogWindow()
-      if (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout)) return false
-      const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
-      const confirmation: Electron.MessageBoxOptions = {
-        type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
-        message: active ? locale.messages.updateActiveTasks : ready.message,
-        detail: active ? locale.messages.updateActiveTasksDetail : ready.detail,
-        buttons: active ? [locale.messages.updateStopTasks, locale.messages.updateLater] : [locale.messages.installAndRestart],
-        defaultId: 1, cancelId: 1,
-      }
-      if (isMandatory()) {
-        if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
+      if (onExit) {
+        if (active || isMandatory() || sessionEnding || shuttingDown || quitting) return false
       } else {
-        const result = await updateDialog.show(parent, confirmation)
-        if (result.response !== 0 || isMandatory()) return false
+        const parent = currentDialogWindow()
+        if (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout)) return false
+        const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
+        const confirmation: Electron.MessageBoxOptions = {
+          type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
+          message: active ? locale.messages.updateActiveTasks : ready.message,
+          detail: active ? locale.messages.updateActiveTasksDetail : ready.detail,
+          buttons: active ? [locale.messages.updateStopTasks, locale.messages.updateLater] : [locale.messages.installAndRestart],
+          defaultId: 1, cancelId: 1,
+        }
+        if (isMandatory()) {
+          if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
+        } else {
+          const result = await updateDialog.show(parent, confirmation)
+          if (result.response !== 0 || isMandatory()) return false
+        }
+        // The update lock rejects new HTTP requests, including analytics intake.
+        await track('desktop_upgrade_install_restart_click', {})
       }
-      // The update lock rejects new HTTP requests, including analytics intake.
-      await track('desktop_upgrade_install_restart_click', {})
       if (backend.host !== host) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       try {
         const stillActive = await host.updateTasks('lock')
+        if (onExit && (isMandatory() || sessionEnding || shuttingDown || quitting)) {
+          await host.updateTasks('unlock')
+          return false
+        }
         if (stillActive && !active) throw new DesktopUpdatePreparationError('tasks-changed', locale.messages.updateTasksChanged)
         mandatoryUI?.preparingRestart(stillActive)
         // The embedded Platform document holds credentials issued by the Host that is about to stop.
@@ -896,7 +995,8 @@ async function main(): Promise<void> {
     },
     undefined, undefined, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
-    updateChannel,
+    updateChannel, undefined,
+    () => process.platform === 'win32' && lockEnterpriseChannel && !isMandatory() && !sessionEnding && !shuttingDown && !quitting,
   )
 
   if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
@@ -937,6 +1037,7 @@ async function main(): Promise<void> {
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
       url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
     if (url.hostname === 'app') {
+      if (desktopPilot && !employeeWorkspaceAdmitted) return Promise.resolve(new Response(null, { status: 403 }))
       if (desktopPilot && (url.pathname === '/icon.png' || url.pathname === '/mark.gif')) {
         return serveWebDocument(request, process.resourcesPath)
       }
@@ -960,6 +1061,7 @@ async function main(): Promise<void> {
 
   ipcMain.handle(DESKTOP_IPC.boot, async (event) => {
     assertDesktopSender(event, ['app'])
+    if (desktopPilot && !employeeWorkspaceAdmitted) throw new Error('desktop: employee sign-in is required')
     // The DCE window waits for client paint. The client only needs the Host to start drawing.
     await (desktopPilot ? hostStartup ?? startup : startup)
     if (backend.host === undefined || hostUrl === undefined) throw new Error('Desktop Host is unavailable')
@@ -1055,6 +1157,7 @@ async function main(): Promise<void> {
     assertProductSender(event)
     if (!isDesktopUpdateChannel(channel)) throw new Error('desktop update: unsupported channel')
     if (channelState === undefined) throw new Error('desktop update: settings are not initialized')
+    if (lockEnterpriseChannel) return { kind: 'unchanged', state: channelState }
     channelRequests++
     publishChannel({ ...channelState, changing: true })
     try {
@@ -1089,7 +1192,10 @@ async function main(): Promise<void> {
     return (await readWelcomeState()).hasApiKey
   })
   if (desktopPilot) {
-    let savingEmployeeKey = false
+    ipcMain.handle(DESKTOP_IPC.employeeIdentityRead, (event) => {
+      assertProductSender(event)
+      return refreshEmployeeIdentity()
+    })
     ipcMain.handle(DESKTOP_IPC.employeeKeyRead, (event) => {
       assertProductSender(event)
       if (welcomeBackend === undefined) throw new Error('desktop: employee credential settings unavailable')
@@ -1101,10 +1207,10 @@ async function main(): Promise<void> {
     })
     ipcMain.handle(DESKTOP_IPC.employeeKeySave, async (event, value: unknown) => {
       assertProductSender(event)
-      if (welcomeBackend === undefined || typeof value !== 'string' || savingEmployeeKey) return { ok: false }
-      savingEmployeeKey = true
-      try { return await welcomeBackend.save(value) }
-      finally { savingEmployeeKey = false }
+      if (typeof value !== 'string') return { ok: false }
+      const result = await saveEmployeeKey(value)
+      if (result.ok) void refreshAfterSavingEmployeeKey()
+      return result
     })
   }
   ipcMain.on(DESKTOP_IPC.onboardingActive, (event, active: unknown) => {
@@ -1548,7 +1654,7 @@ async function main(): Promise<void> {
     return window
   }
   const enterWorkspace = async ({ activate = true }: { activate?: boolean } = {}): Promise<void> => {
-    if (quitting) return
+    if (quitting || (desktopPilot && !employeeWorkspaceAdmitted)) return
     const window = mainWindow ?? createMainWindow()
     await navigateMain(applicationUrl)
     const canEnter = (): boolean => !isQuitting() && !recovery.active && !window.isDestroyed() && mainWindow === window
@@ -1571,6 +1677,7 @@ async function main(): Promise<void> {
         if (!canEnter()) return
       }
       enteredWorkspace = true
+      updateJournal?.action('workspace-ready')
       if (welcomeWindow !== undefined) {
         welcomeWindow.close()
         if (loading === undefined) notifyWorkspace()
@@ -1630,9 +1737,11 @@ async function main(): Promise<void> {
         },
         saveApiKey: async (apiKey) => {
           if (backend.host === undefined || welcomeBackend === undefined) return { ok: false }
-          const saved = await welcomeBackend.save(apiKey)
+          const saved = desktopPilot ? await saveEmployeeKey(apiKey) : await welcomeBackend.save(apiKey)
           if (!saved.ok) return saved
+          if (desktopPilot) employeeWorkspaceAdmitted = true
           await enterWorkspace()
+          if (desktopPilot) void refreshAfterSavingEmployeeKey()
           return { ok: true }
         },
         skip: enterWorkspace,
@@ -1667,12 +1776,25 @@ async function main(): Promise<void> {
     writeDesktopLocaleCache(app.getPath('userData'), locale.id)
     windowsLanguage = locale.id
     refreshApplicationMenu()
-    if (!enteredWorkspace && needsWelcome(state)) {
+    if (desktopPilot && !employeeWorkspaceAdmitted) {
+      const host = backend.host
+      const verified = await (async (): Promise<EmployeeIdentityStatus> =>
+        identity.status(await host?.revealEmployeeKey() ?? null))()
+        .catch((): EmployeeIdentityStatus => ({ status: 'unavailable' }))
+      if (isQuitting() || backend.host !== host) return
+      employeeWorkspaceAdmitted = verified.status === 'signed-in' || verified.status === 'offline'
+      if (verified.status === 'rejected' || verified.status === 'unavailable' || verified.status === 'unconfigured') {
+        pendingWelcomeNotice = verified.status
+      }
+    }
+    const needsSignIn = desktopPilot ? !employeeWorkspaceAdmitted : needsWelcome(state)
+    if (!enteredWorkspace && needsSignIn) {
       // A later login must retain its own activation policy instead of replaying startup focus.
       raiseAfterUpdate = false
       await showWelcome()
     } else {
       await enterWorkspace()
+      if (desktopPilot) void refreshEmployeeIdentity()
     }
   }
   focusPrimaryWindow = () => {
@@ -1745,9 +1867,16 @@ async function main(): Promise<void> {
     if (quitting) return
     event.preventDefault()
     if (skipQuitConfirmation || sessionEnding) { finishQuit(); return }
-    void quitConfirmation.confirm().then((approved) => {
+    if (preparingNormalExit) return
+    void quitConfirmation.confirm().then(async (approved) => {
       if (quitting || shellInstallerOwnsQuit) return
-      if (approved) { finishQuit(); return }
+      if (preparingNormalExit) return
+      if (approved) {
+        preparingNormalExit = true
+        if (lockEnterpriseChannel && await updates.installOnQuit()) return
+        if (!quitting && !shellInstallerOwnsQuit) finishQuit()
+        return
+      }
       // A quit that started from closing the welcome window destroyed it; a cancelled quit needs it back.
       if (!enteredWorkspace && !recovery.active) void showWelcome().catch((error: unknown) => { reportFatal(error, 'main') })
     }).catch((error: unknown) => { console.error(error); if (!quitting && !shellInstallerOwnsQuit) finishQuit() })
@@ -1796,13 +1925,7 @@ async function main(): Promise<void> {
   await reconcileBackend().catch(() => undefined)
   // Window lifecycle callbacks run while backend startup is pending.
   if (isQuitting()) return
-  if (enterpriseMarket !== undefined && !shuttingDown) {
-    enterpriseMarket.setLeaseDeadlineHandler(pollMarketPolicy)
-    powerMonitor.on('resume', refreshMarketAfterResume)
-    pollMarketPolicy()
-    marketPoll = setInterval(pollMarketPolicy, MARKET_POLICY_POLL_MS)
-    marketPoll.unref()
-  }
+  startMarketPolicy()
   const window = currentMainWindow()
   if (window !== undefined && development && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
     window.webContents.openDevTools({ mode: 'detach' })

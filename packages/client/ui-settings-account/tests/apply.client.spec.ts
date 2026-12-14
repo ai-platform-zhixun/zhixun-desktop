@@ -88,6 +88,20 @@ withoutAccountAccess('lists the pilot key above General in the native account se
   expect(sections.indexOf(keys[0]!)).toBeLessThan(sections.findIndex(entry => entry.options.id === 'general'))
 }, 60_000)
 
+it('uses the original Account Key as the only credential entry when employee identity is available', async ({ start }) => {
+  const employeeKey = { read: vi.fn(), save: vi.fn() }
+  const employeeIdentity = { status: vi.fn() }
+  vi.stubGlobal('dshDesktop', { employeeKey, employeeIdentity })
+  const c = await start()
+  const sections = c.ctx.slots.entries('settings.section')
+  const accountKeySection = sections.find(entry => entry.options.id === 'account')!
+
+  expect(resolveSlotLabel(accountKeySection.options.label)).toBe('Account Key')
+  expect(injectedOf(accountKeySection)).toEqual({ employeeKey })
+  expect(sections.some(entry => entry.options.id === 'employee-model-key' || entry.options.id === 'enterprise-sign-in')).toBe(false)
+  expect(c.ctx.slots.entries('settings.launcher')[0]!.inject!()).toMatchObject({ employeeIdentity })
+}, 60_000)
+
 it('keeps the employee key and launcher free of official account onboarding and quota screens', async ({ start }) => {
   vi.stubGlobal('dshDesktop', { employeeKey: { read: vi.fn(), save: vi.fn() } })
   const c = await start()

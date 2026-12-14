@@ -17,7 +17,7 @@ node scripts/build.mjs
 node --test test/*.test.mjs
 ```
 
-根 `package.json` 声明 `dsh-mnemon@0.5.44+zx.7` 的宿主、客户端和配置入口。`src/index.js` 和 `src/client.js` 保存智询版宿主和客户端源码，`src/assets/` 保存核心运行资源。构建把两端入口及核心资源写入 `dist/`，在 `release/` 生成主包和三个配套包的 `.tgz`。Runtime 和 Documents 的界面资源随各自归档的 `package/dist/assets/` 发布。
+根 `package.json` 声明智询记忆的版本、宿主、客户端和配置入口。`src/index.js` 和 `src/client.js` 保存智询版宿主和客户端源码，`src/assets/` 保存核心运行资源。构建把两端入口及核心资源写入 `dist/`，在 `release/` 生成主包和三个配套包的 `.tgz`。Runtime 和 Documents 的界面资源随各自归档的 `package/dist/assets/` 发布。
 
 可用 `node scripts/build.mjs --out <新目录>` 在独立位置生成 `dist/` 和 `release/`。将 `ZX_MNEMON_OUTPUT_ROOT` 设为该目录后，可用同一测试命令检查独立产物。
 

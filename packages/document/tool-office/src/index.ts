@@ -8,7 +8,7 @@
  * @module @deepseek-ai/dsh-tool-office
  */
 
-import { basename } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -27,6 +27,8 @@ import { checkParameterNames, checkRenderArguments, checkConversionArguments, ex
   type OfficeToolName } from './formats.ts'
 import { renderFileContent, renderImagesContent, type OfficeFileFormats, type OfficeFileValue,
   type OfficeRenderValue } from './content.ts'
+import { registerXlsxEdit } from './edit-xlsx.ts'
+import { registerLargeOfficeReads } from './read-large.ts'
 
 /** Cordis plugin name used by Loader diagnostics. */
 export const name = 'tool-office'
@@ -81,7 +83,7 @@ const IMAGE_SCHEMA = {
 } as const
 
 const MISSING_FONTS_SCHEMA = { type: 'array', required: true, items: { type: 'string' } } as const
-const OFFICE_TOOL_NAMES: readonly string[] = ['office_render', 'office_convert', 'office_recalculate']
+const OFFICE_TOOL_NAMES: readonly string[] = ['office_render', 'office_convert', 'office_recalculate', 'office_workbook_query', 'office_pdf_read']
 
 const RENDER_PARAMETERS = {
   input: { type: 'string', required: true, description: 'Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified.' },
@@ -140,6 +142,10 @@ function fileOutput<const Operation extends 'convert' | 'recalculate', const For
  * @param config - validated activation skills and render bounds.
  */
 export function apply(ctx: Context, config: Config): void {
+  const runtime = process.env.DSH_PRIMARY_RUNTIME
+  if (process.env.DSH_ZHIXUN_SKILL_LIBRARY === '1' && runtime !== undefined && isAbsolute(runtime)) {
+    registerXlsxEdit(ctx, runtime)
+  }
   const skills = new Set(config.activationSkills)
   const marked = new WeakSet<Agent>()
   ctx.on('tools/result', (exec, result) => {
@@ -159,6 +165,9 @@ export function apply(ctx: Context, config: Config): void {
   // after losing the in-memory mark, a PTC agent must load an Office skill again.
   const when = ({ agent }: ToolActivationContext): boolean => marked.has(agent)
     || agent.session.requestHeader()?.tools?.some(tool => OFFICE_TOOL_NAMES.includes(tool.name)) === true
+  if (process.env.DSH_ZHIXUN_SKILL_LIBRARY === '1' && runtime !== undefined && isAbsolute(runtime)) {
+    registerLargeOfficeReads(ctx, runtime, when)
+  }
   ctx.tools.register(defineTool({
     name: 'office_render',
     description: 'Render document pages, slides, or worksheet areas as images you can view.',

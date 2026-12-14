@@ -26,6 +26,7 @@ import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDi
 import { createNativeSurface } from './native/surface.ts'
 import { registerImeGuard } from './ime-guard.ts'
 import { registerQuoteSource } from './selection-quote.ts'
+import { registerOfficeRegionEdit } from './OfficeRegionAction.tsx'
 import { IconSideCardNav } from './icons.tsx'
 import { registerChatMarkdownMentions } from './chat-mentions.ts'
 import type { SettingsSectionIconOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -239,6 +240,7 @@ export function apply(ctx: Context): void {
     () => registerQuoteSource(ctx),
     'dsh-better-sidebar: quote-chip input-trigger source',
   )
+  ctx.effect(() => registerOfficeRegionEdit(ctx), 'dsh-better-sidebar: office region edit')
   try {
     // rc.8+ exposes the client module system as the `ctx.modules` service;
     // the chunk loader needs it to resolve its externals, so inject it

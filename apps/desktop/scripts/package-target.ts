@@ -340,6 +340,9 @@ async function resolveRequestedBuildVersion(
   environment: NodeJS.ProcessEnv,
 ): Promise<string> {
   const requested = invocation.requestedBuildVersion
+  if (invocation.enterpriseUpdate) {
+    return resolveDesktopBuildVersion({ ...environment, [DESKTOP_BUILD_VERSION_ENV]: requested }, productVersion)
+  }
   if (requested === undefined) return productVersion
   if (requested !== AUTOMATIC_BUILD_VERSION) return validateDesktopBuildVersion(requested, productVersion)
   const paths = desktopTargetBuildPaths(invocation.target.name, environment)

@@ -1,13 +1,14 @@
 // 从 src 生成 dist 中的运行文件，保留仍由旧桌面打包任务使用的归档。
 
-import { cp, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const projectDirectory = fileURLToPath(new URL("../", import.meta.url));
-const outputDirectory = join(projectDirectory, "dist");
+const officeBaseline = process.argv.includes("--office-baseline");
+const outputDirectory = officeBaseline ? join(projectDirectory, "release", "office-baseline", "dist") : join(projectDirectory, "dist");
 const stagingDirectory = join(projectDirectory, `.dsh-skills-manager-build-${randomUUID()}`);
 const backupDirectory = join(projectDirectory, `.dsh-skills-manager-build-backup-${randomUUID()}`);
 const publishLock = join(projectDirectory, ".dsh-skills-manager-build-lock");
@@ -22,6 +23,7 @@ try {
     format: "esm",
     platform: "node",
     target: "node20",
+    define: { __ZHIXUN_OFFICE_BASELINE__: JSON.stringify(officeBaseline) },
   });
 
   await build({
@@ -41,7 +43,14 @@ try {
     footer: { js: "return module.exports;\n} });" },
   });
 
-  await cp(join(projectDirectory, "src", "assets"), join(stagingDirectory, "assets"), { recursive: true });
+  const assets = join(projectDirectory, "src", "assets");
+  const general = join(assets, "library", "general");
+  const scenePaths = new Set(JSON.parse(await readFile(join(assets, "office-scene-skills.json"), "utf8"))
+    .flatMap(name => [join(general, name), join(general, name, "SKILL.md")]));
+  await cp(assets, join(stagingDirectory, "assets"), {
+    recursive: true,
+    filter: source => !officeBaseline || !source.startsWith(general + sep) || scenePaths.has(source),
+  });
 
   if (process.env.DSH_SKILLS_MANAGER_TEST_FAIL_BEFORE_PUBLISH === "1") {
     throw new Error("测试：在发布构建产物前中断");

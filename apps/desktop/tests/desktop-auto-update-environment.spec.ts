@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseDesktopPackageInvocation } from '../scripts/package-target.ts'
 import { resolveDesktopPilotPackage } from '../scripts/desktop-pilot.mjs'
+import { resolveDesktopBuildVersion } from '../scripts/desktop-build-version.mjs'
 import {
   desktopBuildRecordFilename,
   desktopWebsiteInstallerUrl,
@@ -24,10 +25,13 @@ describe('desktop auto-update environment', () => {
   it('uses the independent HTTPS enterprise feed only for its Windows target', () => {
     const environment = { DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN: 'https://zhixun.example.com' }
     expect(resolveEnterpriseDesktopUpdateFeed(environment, 'win32', 'x64')).toEqual({
-      channel: 'nightly', origin: 'https://zhixun.example.com', publicUrl: 'https://zhixun.example.com/desktop-updates/win-x64/',
+      channel: 'stable', origin: 'https://zhixun.example.com', publicUrl: 'https://zhixun.example.com/desktop-updates/win-x64/',
     })
     expect(() => resolveEnterpriseDesktopUpdateFeed(environment, 'darwin', 'x64')).toThrow(/Windows x64/u)
     expect(() => resolveEnterpriseDesktopUpdateFeed({ DSH_DESKTOP_ENTERPRISE_UPDATE_ORIGIN: 'http://zhixun.example.com' }, 'win32', 'x64')).toThrow(/HTTPS/u)
+    expect(() => resolveEnterpriseDesktopUpdateFeed({ ...environment, DSH_DESKTOP_UPDATE_CHANNEL: 'nightly' }, 'win32', 'x64')).toThrow(/only the production/u)
+    expect(resolveDesktopBuildVersion({ DSH_DESKTOP_ENTERPRISE_UPDATE: '1', DSH_DESKTOP_BUILD_VERSION: '1.2.4' }, '0.2.2-rc.5')).toBe('1.2.4')
+    expect(() => resolveDesktopBuildVersion({ DSH_DESKTOP_ENTERPRISE_UPDATE: '1', DSH_DESKTOP_BUILD_VERSION: '1.2.4-rc.1' }, '0.2.2-rc.5')).toThrow(/X.Y.Z/u)
   })
   it.each([undefined, 'test'])('requires a release ID for deployment %s', (deployment) => {
     const environment = { DSH_DESKTOP_AUTO_UPDATE_ENV: deployment, DOWNLOAD_TEST_ORIGIN: 'https://updates.example.com',

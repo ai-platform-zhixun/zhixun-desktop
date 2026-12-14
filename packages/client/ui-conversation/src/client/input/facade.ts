@@ -25,6 +25,7 @@ import type {
 } from '../contract/draft-editor.ts'
 import type { InputSubmitMode, MessageSubmission, MessageSubmissionState } from '../contract/composer-submission.ts'
 import { serializeDraftPrompt } from './prompt.ts'
+import { type OfficeScene, withOfficeScene } from './office-scenes.ts'
 import { SubmitMachine } from './machine.ts'
 import { resolveDraftInput, snapshotDraft } from '../draft.ts'
 import { DraftEditorRuntime } from './editor/runtime.ts'
@@ -146,6 +147,11 @@ export class SessionInputShell implements SessionInput {
   }
   /** The public provide-channel action face (one stable identity per session). */
   readonly actions: InputActions = {
+    selectOfficeScene: (scene) => {
+      if (this.disposed || frozen(this.snapshot.phase)) return
+      this.officeScene = scene
+      this.publish()
+    },
     insertQuote: (text, summary) => this.insertQuote(text, summary),
     captureInsertion: () => ({ ...this.caretSpan(), draftRev: this.rev }),
     insertText: (text, span) => {
@@ -167,6 +173,7 @@ export class SessionInputShell implements SessionInput {
     return this.draftEditor.projection
   }
   private rev = 0
+  private officeScene: OfficeScene | undefined
   private readonly unregister: () => void
   private noticeSeq = 0
   private lastPublishedDraft: DraftSnapshot | undefined
@@ -742,7 +749,8 @@ export class SessionInputShell implements SessionInput {
         this.settleSink(attempt, Promise.resolve({ kind: 'success' }))
         return
       }
-      this.settleSink(attempt, this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, () => { this.acceptSink(attempt) }))
+      const promptText = this.officeScene === undefined ? text : withOfficeScene(text, this.officeScene)
+      this.settleSink(attempt, this.deps.defaultSink(promptText, attachmentIds, mode, attempt.signal, () => { this.acceptSink(attempt) }))
     }
     if (!(prompt instanceof Promise)) { send(prompt); return }
     void prompt.then(send, (error: unknown) => { this.failSink(attempt, error) })
@@ -777,6 +785,7 @@ export class SessionInputShell implements SessionInput {
 
   private applySinkOutcome(attempt: SubmitAttempt, outcome: SubmitOutcome): void {
     const accepted = outcome.kind === 'success'
+    if (accepted) this.officeScene = undefined
     if (accepted && attempt.attachmentIds.length > 0) {
       const sent = new Set(attempt.attachmentIds)
       this.attachmentIds = this.attachmentIds.filter(id => !sent.has(id))
@@ -862,6 +871,7 @@ export class SessionInputShell implements SessionInput {
     const core = this.core.state
     return {
       draft: this.projection.clipboardText,
+      ...(this.officeScene === undefined ? {} : { officeScene: this.officeScene }),
       attachmentIds: this.attachmentIds,
       draftRev: this.rev,
       phase: core.phase,

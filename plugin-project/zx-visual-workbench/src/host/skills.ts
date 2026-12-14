@@ -92,7 +92,8 @@ export function registerBundledSkills(ctx: Context, assetRoot?: string): void {
         candidates.push({
           name: skillName,
           description: read.description,
-          invocation: { modelInvocable: true, userInvocable: true },
+          // The workbench owns these instructions. Keep them available to the model only.
+          invocation: { modelInvocable: true, userInvocable: false },
           provider: PROVIDER,
           source: 'bundled',
           rank: BUNDLED_SKILL_RANK,

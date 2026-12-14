@@ -67,9 +67,10 @@ it.each(['native', 'ptc'] as const)('loads the router and authoring body in %s; 
   await send(agent, 'Edit the Word document text.')
   expect(adapter.requests).toHaveLength(3)
   const requests = adapter.requests.map(request => JSON.stringify(request))
-  expect(requests[0]).toContain('Create or edit Office files; inspect Office files and PDFs.')
+  expect(requests[0]).toContain('Word, Excel, PowerPoint and PDF files')
+  expect(requests[0]).not.toContain('absolute `officeGuide` path')
   expect(requests[0]).toContain('office-docx')
-  expect(requests[1]).toContain('Office task routing')
+  expect(requests[1]).toContain('absolute `officeGuide` path')
   expect(requests[1]).not.toContain('python-docx')
   expect(requests[2]).toContain('python-docx')
   if (mode === 'ptc') {
@@ -101,7 +102,7 @@ it('routes standalone operations to dedicated Office tools without authoring bod
   const { agent, adapter } = await setup('native', ['office'])
   await send(agent)
   const loaded = JSON.stringify(adapter.requests.at(-1))
-  expect(loaded).toContain('Office task routing')
+  expect(loaded).toContain('absolute `officeGuide` path')
   for (const name of ['office_render', 'office_recalculate', 'office_convert']) expect(loaded).toContain(`\`${name}\``)
   expect(loaded).not.toContain('operation:')
   expect(loaded).not.toMatch(/# Word documents|# Excel workbooks|python-docx/)
@@ -113,7 +114,7 @@ it('loads an explicitly invoked authoring skill without the router', async () =>
   expect(adapter.requests).toHaveLength(1)
   const text = JSON.stringify(adapter.requests[0])
   expect(text).toContain('# Excel workbooks')
-  expect(text).not.toMatch(/Office task routing|dsoffice/)
+  expect(text).not.toMatch(/absolute `officeGuide` path|dsoffice/)
 })
 
 it.each(['native', 'ptc'] as const)('accepts loaded format skills without a render call as a non-rendering context in %s', async (mode) => {

@@ -131,10 +131,12 @@ export async function openWelcomeWindow(locale: DesktopLocale, operations: Welco
     if (typeof value !== 'string' || !/^[\x21-\x7e]+$/.test(value)) return { ok: false }
     return operations.saveApiKey(value)
   })
-  ipcMain.handle(WELCOME_IPC.skip, async (event) => {
-    assertSender(event)
-    await operations.skip()
-  })
+  if (!mode.employeeKey) {
+    ipcMain.handle(WELCOME_IPC.skip, async (event) => {
+      assertSender(event)
+      await operations.skip()
+    })
+  }
   ipcMain.handle(WELCOME_IPC.start, async (event) => {
     assertSender(event)
     if (mode.employeeKey) throw new Error('desktop welcome: account sign-in is unavailable')

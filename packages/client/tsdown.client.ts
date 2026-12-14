@@ -863,6 +863,22 @@ function clientConfig(
           + '(type-only imports are erased and never reach this gate)',
         )
       },
+    }, {
+      name: 'dsh-client-bundle-externals',
+      generateBundle(_options, bundle) {
+        for (const output of Object.values(bundle)) {
+          if (output.type !== 'chunk') continue
+          for (const specifier of [...output.imports, ...output.dynamicImports]) {
+            if (Object.hasOwn(bundle, specifier) || isRequested(specifier)) continue
+            // Rolldown can leave unresolved imports as external requires. The
+            // application module table cannot load an undeclared dependency.
+            throw new Error(
+              `client bundle (${id}): unresolved or undeclared external "${specifier}" in ${output.fileName}. `
+              + 'Build the dependency or declare a valid client module-table import before using this bundle.',
+            )
+          }
+        }
+      },
     }, tscSourceMapPlugin(), asyncChunkRequirePlugin(), isolation.plugin, {
       name: 'dsh-css-modules-inline',
       resolveId(source: string, importer: string | undefined) {

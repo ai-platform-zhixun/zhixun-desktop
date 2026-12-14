@@ -1,13 +1,13 @@
 import { apply as applyOffice } from "@deepseek-ai/dsh-skill-office";
-import type { SkillRegistry } from "@deepseek-ai/dsh-skill";
+import type { SkillCandidate, SkillRegistry } from "@deepseek-ai/dsh-skill";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  GENERAL_LIBRARY, PERSONAL_LIBRARY, OFFICIAL_OFFICE_SKILL_NAMES, KEBAB_RE,
-  createSkill, getProviderSkill, importSkill, libraryRoots, listProviderCandidates,
+  GENERAL_LIBRARY, PERSONAL_LIBRARY, OFFICIAL_OFFICE_SKILL_NAMES, KEBAB_RE, officeBaseline, isManagedOfficeSkill,
+  createSkill, getProviderSkill, importSkill, libraryRoots, listProviderCandidates, OFFICE_SCENE_SKILL_NAMES, parseSkillDoc,
   managerHomePath, readManagerState, readSkillDetail, scanEntries, setSkillEnabled, skillDetail, toKebab, userRoots,
   validateImportSourceTree,
 } from "./core.js";
@@ -17,6 +17,8 @@ import { canReadDesktopSkillPath } from "./readonly-discovery.js";
 
 const require = createRequire(import.meta.url);
 const packagedSkills = fileURLToPath(new URL("./assets/library/general/", import.meta.url));
+const managedOfficeRank = 50;
+const officeSceneProvider = "zhixun-office-scenes";
 const officeNames: ReadonlySet<string> = new Set(OFFICIAL_OFFICE_SKILL_NAMES);
 // Default SKILL.md shipped in 1.5.7+zx.11, normalized to LF for Windows.
 const retiredCreatorHash = "ce57ce90d697f2636e28cb824dfbe960c27a06c5fc0f5c640987341bc4b24dc3";
@@ -151,6 +153,11 @@ const isOffice = (candidate: Awaited<ReturnType<typeof listProviderCandidates>>[
 export function createDesktopLibrary(log: Log) {
   const [general, personal] = libraryRoots();
   const library = dirname(general.path);
+  // Keep files needed by the Office tools accessible outside ASAR and separate from employee-managed skills.
+  // The signed package is the only source of managed workflows, even on an in-place update.
+  const officeRoot = officeBaseline
+    ? join(dirname(require.resolve("@deepseek-ai/dsh-skill-office/package.json")), "assets")
+    : general.path;
   let preparing: Promise<void> | undefined;
 
   async function namesIn(root: SkillRoot) {
@@ -198,7 +205,7 @@ export function createDesktopLibrary(log: Log) {
   async function copy(entry: SkillEntry) {
     if (!canCopy(entry)) return issue("技能文件或调用配置存在异常，无法复制。");
     const existing = new Set([...await namesIn(general), ...await namesIn(personal)]);
-    if (skillNames(entry).some(name => existing.has(name))) {
+    if (skillNames(entry).some(name => isManagedOfficeSkill(name) || existing.has(name))) {
       return issue("智询技能库中已有同名技能。");
     }
     const validation = await validateEntry(entry);
@@ -243,12 +250,12 @@ export function createDesktopLibrary(log: Log) {
     await ensureDirectory(personal.path);
     await retireBundledCreator(library, general.path);
     const officeAssets = join(dirname(require.resolve("@deepseek-ai/dsh-skill-office/package.json")), "assets");
-    const distributedSkills = (await readdir(packagedSkills, { withFileTypes: true }))
+    const distributedSkills = officeBaseline ? [] : (await readdir(packagedSkills, { withFileTypes: true }))
       .filter(entry => entry.isDirectory() && KEBAB_RE.test(entry.name) && !officeNames.has(entry.name))
       .map(entry => entry.name);
     await Promise.all([
       ...distributedSkills.map(name => seedSkill(packagedSkills, general.path, name)),
-      ...OFFICIAL_OFFICE_SKILL_NAMES.map(name => seedSkill(officeAssets, general.path, name)),
+      ...officeBaseline ? [] : OFFICIAL_OFFICE_SKILL_NAMES.map(name => seedSkill(officeAssets, officeRoot, name)),
     ]);
     await migrateOwnSkills();
   }
@@ -342,7 +349,7 @@ export function createDesktopLibrary(log: Log) {
 
   async function create(input: CreateInput) {
     const name = toKebab(String(input.name ?? ""));
-    if ((await namesIn(general)).has(name) || (await namesIn(personal)).has(name)) {
+    if (isManagedOfficeSkill(name) || (await namesIn(general)).has(name) || (await namesIn(personal)).has(name)) {
       return issue("智询技能库中已有同名技能。");
     }
     return createSkill(input, log, { root: PERSONAL_LIBRARY });
@@ -355,7 +362,8 @@ export function createDesktopLibrary(log: Log) {
         name: "dsh-skills-manager-external",
         async list(options) {
           await ready();
-          return (await listProviderCandidates({ ...options, library: true })).filter(candidate => !isOffice(candidate));
+          return (await listProviderCandidates({ ...options, library: true }))
+            .filter(candidate => !isOffice(candidate) && !isManagedOfficeSkill(candidate.name));
         },
         async get(candidate, options) {
           await ready();
@@ -365,6 +373,30 @@ export function createDesktopLibrary(log: Log) {
     }), "skills-manager desktop library provider");
 
     const registerOffice = ctx.skills.registerProvider.bind(ctx.skills) as unknown as SkillRegistry["registerProvider"];
+    if (officeBaseline) {
+      ctx.effect(() => registerOffice(() => ({
+        name: officeSceneProvider,
+        async list({ signal }) {
+          return Promise.all(OFFICE_SCENE_SKILL_NAMES.map(async name => {
+            const path = join(packagedSkills, name, "SKILL.md");
+            const doc = parseSkillDoc(await readFile(path, { encoding: "utf8", signal }));
+            if (doc.map.name !== name || !doc.map.description || !doc.body.trim()) {
+              throw new Error(`Invalid bundled office workflow: ${name}`);
+            }
+            return {
+              name, description: doc.map.description, path,
+              source: "bundled", provider: officeSceneProvider, rank: managedOfficeRank,
+              invocation: { modelInvocable: false, userInvocable: false },
+              locator: doc.body.trim(),
+            } satisfies SkillCandidate;
+          }));
+        },
+        async get(candidate) {
+          const { rank: _rank, locator, ...summary } = candidate;
+          return typeof locator === "string" ? { ...summary, content: locator } : undefined;
+        },
+      })), "skills-manager built-in Office scenes");
+    }
     const officeContext = {
       logger: ctx.logger,
       skills: {
@@ -376,9 +408,14 @@ export function createDesktopLibrary(log: Log) {
               name: provider.name,
               async list(options) {
                 await ready();
-                const active = (await listProviderCandidates({ ...options, library: true })).filter(isOffice);
                 const listing = await provider.list(options);
                 const observation = "candidates" in listing ? listing : { candidates: listing, complete: true };
+                if (officeBaseline) {
+                  return { ...observation, candidates: observation.candidates.map(entry => ({
+                    ...entry, rank: managedOfficeRank, invocation: { modelInvocable: true, userInvocable: false },
+                  })) };
+                }
+                const active = (await listProviderCandidates({ ...options, library: true })).filter(isOffice);
                 const candidates = active.flatMap(local => {
                   const entry = observation.candidates.find(item => item.name === local.name);
                   return entry ? [{ ...entry, path: local.path, invocation: local.invocation }] : [];
@@ -387,6 +424,10 @@ export function createDesktopLibrary(log: Log) {
               },
               async get(candidate, options) {
                 await ready();
+                if (officeBaseline) {
+                  if (!officeNames.has(candidate.name)) return undefined;
+                  return provider.get({ ...candidate, invocation: { modelInvocable: true, userInvocable: false } }, options);
+                }
                 if (!(await listProviderCandidates({ ...options, library: true })).some(
                   local => isOffice(local) && local.name === candidate.name,
                 )) return undefined;
@@ -399,7 +440,7 @@ export function createDesktopLibrary(log: Log) {
       },
     } as unknown as Parameters<typeof applyOffice>[0];
     ctx.effect(() => applyOffice(officeContext, {
-      assetRoot: general.path,
+      assetRoot: officeRoot,
       pythonEnvironment: process.env.DSH_PRIMARY_RUNTIME ? "workspace-dependencies" : "user",
     }), "skills-manager desktop Office provider");
   }

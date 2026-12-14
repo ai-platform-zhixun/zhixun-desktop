@@ -161,7 +161,7 @@ const harness = await vi.hoisted(async () => {
   class FakeHost {
     readonly updateTasks = vi.fn(async (_action: 'inspect' | 'lock' | 'unlock') => false)
     readonly inspectQuit = vi.fn(async () => ({ activeTasks: false, scheduledTasks: false }))
-    readonly revealEmployeeKey = vi.fn(async () => 'employee-key-fixture')
+    readonly revealEmployeeKey = vi.fn(async (): Promise<string | null> => 'employee-key-fixture')
     url = 'http://127.0.0.1:3080/?token=test'
     fetch = vi.fn(async () => Response.json({ hasApiKey: true, writable: true, localePreference: null, themePreference: 'system' }))
     readonly ready = deferred()
@@ -336,6 +336,7 @@ vi.mock('electron', () => ({
     removeHandler: (channel: string) => { harness.handlers.delete(channel) },
   },
   Menu: { setApplicationMenu: harness.menu.setApplicationMenu, buildFromTemplate: harness.menu },
+  safeStorage: { isEncryptionAvailable: () => false, encryptString: vi.fn(), decryptString: vi.fn() },
   session: { defaultSession: {
     on: vi.fn(), cookies: harness.hostCookies,
     setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), webRequest: { onBeforeSendHeaders: harness.socketHeaders },
@@ -354,7 +355,8 @@ vi.mock('../src/desktop-pilot.ts', () => ({ configureDesktopPilot: () => harness
 
 function testManifestJson(): string {
   return JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
-    dshDesktopPilotPreview: harness.pilot.preview })
+    dshDesktopPilotPreview: harness.pilot.preview,
+    ...(process.env.DSH_TEST_ENTERPRISE_MANIFEST === '1' ? { dshEnterpriseMarketDeploymentDigest: 'fixture' } : {}) })
 }
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -438,6 +440,17 @@ vi.mock('../src/platform-view.ts', async importOriginal => ({
     close() {}
     closeAndWait(): Promise<void> { return harness.platformCloseAndWait() }
     dispose(): Promise<void> { return harness.platformDispose() }
+  },
+}))
+vi.mock('../src/enterprise-market/employee-sign-in.ts', () => ({
+  EmployeeSignIn: class {
+    async restore() {}
+    async status(key: string | null) {
+      return key === null ? { status: 'signed-out' } : { status: 'signed-in', name: 'Verified fixture' }
+    }
+    async signIn(key: string, save: () => Promise<boolean>) {
+      return key === 'employee-key-fixture' ? { ok: await save() } : { ok: false, reason: 'rejected' }
+    }
   },
 }))
 vi.mock('../src/welcome-backend.ts', () => ({
@@ -555,6 +568,17 @@ describe('desktop main startup', () => {
       { channel: 'stable', packagedChannel: 'nightly', changing: false })
     await expect(invoke(DESKTOP_IPC.updatesChannelSet, 'app', 'alpha')).rejects.toThrow('unsupported channel')
     expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable' })
+  })
+
+  it('keeps an enterprise desktop on the production channel despite a saved development choice', async () => {
+    harness.app.isPackaged = true
+    vi.stubEnv('DSH_TEST_ENTERPRISE_MANIFEST', '1')
+    const directory = join(harness.app.getPath('userData'), 'desktop')
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'settings.json'), JSON.stringify({ updates: { channel: 'nightly' } }))
+    await readyForUpdate()
+    expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable', locked: true })
+    expect(await invoke(DESKTOP_IPC.updatesChannelSet, 'app', 'nightly')).toMatchObject({ kind: 'unchanged', state: { channel: 'stable', locked: true } })
   })
 
   it('reports a corrupt document without replacing it or pretending a UI save succeeded', async () => {
@@ -1572,9 +1596,10 @@ describe('desktop main startup', () => {
     await readyForUpdate()
     const sender = harness.windows[0]!.webContents
     const handler = harness.handlers.get(DESKTOP_IPC.employeeKeyReveal)!
+    const read = harness.hosts.at(-1)!.revealEmployeeKey
+    read.mockClear()
     await expect(handler({ sender, senderFrame: { url: sender.mainFrame.url } })).rejects.toThrow('unowned renderer')
     await expect(handler({ sender: {}, senderFrame: sender.mainFrame })).rejects.toThrow('unowned renderer')
-    const read = harness.hosts.at(-1)!.revealEmployeeKey
     expect(read).not.toHaveBeenCalled()
     await expect(handler({ sender, senderFrame: sender.mainFrame })).resolves.toBe('employee-key-fixture')
     expect(read).toHaveBeenCalledExactlyOnceWith()
@@ -1688,12 +1713,13 @@ describe('desktop main startup', () => {
     harness.prepared.resolve()
     await harness.hostStarted.promise
     if (!hasApiKey) {
+      if (harness.pilot.active) harness.hosts[0]!.revealEmployeeKey.mockResolvedValue(null)
       harness.hosts[0]!.fetch.mockImplementation(async () => Response.json({
         hasApiKey: false, writable: true, localePreference: null, themePreference: 'system',
       }))
     }
     harness.hosts[0]!.ready.resolve()
-    await harness.navigated.promise
+    if (!harness.pilot.active || hasApiKey) await harness.navigated.promise
     return harness.hosts[0]!
   }
 
@@ -1804,6 +1830,7 @@ describe('desktop main startup', () => {
     harness.prepared.resolve()
     await harness.hostStarted.promise
     harness.hosts[0]!.ready.resolve()
+    await harness.navigated.promise
     await expect(Promise.resolve(invoke(DESKTOP_IPC.boot))).resolves.toMatchObject({ streamBaseUrl: 'http://127.0.0.1:3080' })
     await vi.waitFor(() => expect(window.webContents.executeJavaScript).toHaveBeenCalledOnce())
     expect(harness.windows).toHaveLength(1)
@@ -1832,10 +1859,16 @@ describe('desktop main startup', () => {
     const [workspace, welcome] = harness.windows
     expect(welcome!.options).toMatchObject({ width: 600, height: 700, resizable: false })
     expect(workspace!.show).not.toHaveBeenCalled()
+    expect(workspace!.urls).not.toContain('dsh-app://app/')
     expect(workspace!.contentView.addChildView).not.toHaveBeenCalled()
+    expect(harness.handlers.has(WELCOME_IPC.skip)).toBe(false)
+    const save = harness.handlers.get(WELCOME_IPC.saveApiKey)!
+    const event = { sender: welcome!.webContents, senderFrame: welcome!.webContents.mainFrame }
+    await expect(save(event, 'incorrect-key')).resolves.toEqual({ ok: false, reason: 'rejected' })
+    expect(workspace!.show).not.toHaveBeenCalled()
     const painted = Promise.withResolvers<void>()
     workspace!.webContents.executeJavaScript.mockReturnValueOnce(painted.promise)
-    const enter = Promise.resolve(harness.handlers.get(WELCOME_IPC.skip)!({ sender: welcome!.webContents, senderFrame: welcome!.webContents.mainFrame }))
+    const enter = Promise.resolve(save(event, 'employee-key-fixture'))
     await vi.waitFor(() => expect(workspace!.webContents.executeJavaScript).toHaveBeenCalledOnce())
     expect(workspace!.contentView.addChildView).toHaveBeenCalledWith(harness.views[0])
     expect(workspace!.show).toHaveBeenCalledOnce()
@@ -1860,7 +1893,7 @@ describe('desktop main startup', () => {
     }
     harness.publishAccount(state)
     expect(harness.openExternal).not.toHaveBeenCalled()
-    await Promise.resolve(harness.handlers.get(WELCOME_IPC.skip)!({ sender: welcome.webContents, senderFrame: welcome.webContents.mainFrame }))
+    await Promise.resolve(harness.handlers.get(WELCOME_IPC.saveApiKey)!({ sender: welcome.webContents, senderFrame: welcome.webContents.mainFrame }, 'employee-key-fixture'))
     harness.publishAccount(state)
     harness.publishAccount(state)
     expect(harness.openExternal).toHaveBeenCalledExactlyOnceWith(`${authorizeUrl}&theme=light`)
@@ -2530,7 +2563,7 @@ describe('desktop main startup', () => {
     expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
       message: 'Tasks are still in progress', buttons: ['Stop tasks and update', 'Update later'],
     }))
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })
@@ -2632,7 +2665,7 @@ describe('desktop main startup', () => {
     expect(host.stop).not.toHaveBeenCalled()
     cleanup.resolve()
     await host.stopping.promise
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })

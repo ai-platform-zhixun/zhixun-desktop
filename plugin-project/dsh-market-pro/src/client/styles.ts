@@ -451,6 +451,17 @@ export const cssText = `
   color: var(--dsw-alias-label-primary);
 }
 .dsh_market_section > :not(.dsh_market_scroll) { flex-shrink: 0; }
+.dsh_market_connection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsh_market_connection p { margin: 3px 0 0; color: var(--dsw-alias-label-secondary); }
 /* Only the selected panel scrolls; the shared heading and tabs stay visible. */
 .dsh_market_scroll {
   flex: 1;

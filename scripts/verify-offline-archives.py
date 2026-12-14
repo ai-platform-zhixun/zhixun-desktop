@@ -4,6 +4,7 @@ import argparse
 from fnmatch import fnmatchcase
 import hashlib
 import json
+import re
 import sys
 import tarfile
 from pathlib import Path
@@ -142,6 +143,8 @@ def verify_desktop_manifest(require_layout=False):
     for plugin in selection["plugins"]:
         if plugin["name"] in selected_names:
             raise ValueError(f"duplicate preinstalled package: {plugin['name']}")
+        if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", plugin["version"]):
+            raise ValueError(f"{plugin['name']} must use an X.Y.Z release version")
         source = PLUGIN_PROJECTS / plugin["directory"]
         runtime_dir = verify_development_project(source, plugin) if require_layout else "dist"
         if require_layout and Path(plugin["artifact"]).parts[0] != "release":

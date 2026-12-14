@@ -50,39 +50,31 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
-  it('uses the DCE brand and opens the masked employee-key form', () => {
-    const view = mount('zh-CN', undefined, true)
-    expect(screen.getByRole('img', { name: '智询 DCE SUPER HARNESS' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: /欢迎使用\s*智询/u })).toBeTruthy()
-    expect(screen.getByText('拥抱智能时代，创造无限可能')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
-    expect(screen.getByRole('button', { name: '跳过' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '添加员工Key' }))
-    expect(view.document.activeElement).toBe(view.input)
-    expect(view.input.type).toBe('password')
-    expect(view.input.placeholder).toBe('输入员工Key')
-    expect(screen.queryByRole('button', { name: '稍后配置' })).toBeNull()
-  })
-
-  it('shows the DCE icon and lets the packaged employee app open the workspace without submitting a key', async () => {
+  it('starts on the masked employee login form with no skip or back action', () => {
     const view = mount('zh-CN', undefined, true)
     const brand = screen.getByRole('img', { name: '智询 DCE SUPER HARNESS' })
     expect(brand.querySelector('img')?.getAttribute('src')).toBe('../../icon.png')
-    fireEvent.click(screen.getByRole('button', { name: '跳过' }))
-    await vi.waitFor(() => expect(view.api.skip).toHaveBeenCalledOnce())
+    expect(screen.getByRole('heading', { name: '员工登录' })).toBeTruthy()
+    expect(view.document.activeElement).toBe(view.input)
+    expect(view.input.type).toBe('password')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '验证并进入' }).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: /跳过|稍后|返回/u })).toBeNull()
+    view.submit()
     expect(view.api.saveApiKey).not.toHaveBeenCalled()
   })
 
-  it('shows workspace loading during the DCE handoff and restores the entry with feedback on failure', async () => {
+  it('keeps the employee form in place while verifying and returns safe feedback for an invalid key', async () => {
     const view = mount('zh-CN', undefined, true)
-    const pending = Promise.withResolvers<void>()
-    view.api.skip.mockReturnValueOnce(pending.promise)
-    fireEvent.click(screen.getByRole('button', { name: '跳过' }))
-    expect(screen.getByRole('status').textContent).toContain('正在准备工作区')
-    expect(screen.queryByRole('button', { name: '添加员工Key' })).toBeNull()
-    await act(async () => { pending.reject(new Error('workspace timeout')) })
-    expect(screen.getByRole('button', { name: '跳过' })).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('无法打开工作区，请重试。')
+    const pending = Promise.withResolvers<WelcomeSaveResult>()
+    view.api.saveApiKey.mockReturnValueOnce(pending.promise)
+    view.enterKey('employee-test-key')
+    view.submit()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '正在验证员工 Key' }).disabled).toBe(true)
+    expect(screen.getByRole('heading', { name: '员工登录' })).toBeTruthy()
+    await act(async () => { pending.resolve({ ok: false, reason: 'rejected' }) })
+    expect(screen.getByRole('alert').textContent).toContain('员工 Key 无效')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '验证并进入' }).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: /跳过|稍后/u })).toBeNull()
   })
 
   it('starts directly on the DCE loading page when the key is already configured', () => {

@@ -125,6 +125,7 @@ export function SkillsView({
   listSkills,
   skillsSession,
   installFeaturedSkill,
+  installDisabled = false,
   deleteInstalledSkill,
   pickProjectDir,
   canOpenFolder,
@@ -143,6 +144,7 @@ export function SkillsView({
   featuredSkills?: readonly FeaturedSkill[]
   pluginVersion?: string
   installFeaturedSkill?: (request: InstallFeaturedSkillRequest, signal?: AbortSignal) => Promise<InstallFeaturedSkillResult>
+  installDisabled?: boolean
   pickProjectDir?: () => Promise<string | null>
   onRegisterRefresh?: (action: HeaderRefreshAction | null) => void
   onAskAiInstall?: (
@@ -225,6 +227,15 @@ export function SkillsView({
     () => new Map(featuredSkills.map(item => [item.id, findInstalledFeaturedSkill(item, installedSkills)])),
     [featuredSkills, installedSkills],
   )
+  const installedMarketVersions = useMemo(() => {
+    const versions = new Map<string, string>()
+    for (const skill of installedSkills) {
+      const identity = skill.featuredId
+      const divider = identity?.indexOf('@') ?? -1
+      if (identity && divider > 0) versions.set(identity.slice(0, divider), identity.slice(divider + 1))
+    }
+    return versions
+  }, [installedSkills])
   const featuredItems = useMemo(
     () => featuredSkills.filter(item => matchesFeaturedSkill(item, featuredQuery, featuredCategory, featuredOrigin)),
     [featuredSkills, featuredQuery, featuredCategory, featuredOrigin],
@@ -561,6 +572,7 @@ export function SkillsView({
           t={t}
           item={selectedFeatured}
           installed={featuredMatches.get(selectedFeatured.id) ?? null}
+          installedMarketVersion={installedMarketVersions.get(selectedFeatured.skillId)}
           defaultProjectDir={readyResult?.cwd ?? ''}
           folderAvailable={folderAvailable}
           aiInstallBusy={aiInstallBusy}
@@ -570,6 +582,7 @@ export function SkillsView({
           onInstalled={retry}
           onOpenFolder={openSkillFolder}
           onDirectInstall={selectedFeatured.approvedVersion || onAskAiInstall ? installFeaturedSkill : undefined}
+          installDisabled={installDisabled}
           onPickProjectDir={pickProjectDir}
           onAskAiInstall={onAskAiInstall}
         />
@@ -854,6 +867,7 @@ export function FeaturedSkillModal({
   t,
   item,
   installed,
+  installedMarketVersion,
   defaultProjectDir,
   folderAvailable,
   aiInstallBusy,
@@ -863,12 +877,14 @@ export function FeaturedSkillModal({
   onInstalled,
   onOpenFolder,
   onDirectInstall,
+  installDisabled = false,
   onPickProjectDir,
   onAskAiInstall,
 }: {
   t: MarketLocale
   item: FeaturedSkill
   installed: MarketSkill | null
+  installedMarketVersion?: string
   defaultProjectDir: string
   folderAvailable: boolean
   aiInstallBusy: boolean
@@ -878,6 +894,7 @@ export function FeaturedSkillModal({
   onInstalled: () => void
   onOpenFolder: (path: string) => Promise<void>
   onDirectInstall?: (request: InstallFeaturedSkillRequest, signal?: AbortSignal) => Promise<InstallFeaturedSkillResult>
+  installDisabled?: boolean
   onPickProjectDir?: () => Promise<string | null>
   onAskAiInstall?: (
     item: FeaturedSkill,
@@ -942,7 +959,7 @@ export function FeaturedSkillModal({
   }
 
   const runDirectInstall = async (overwrite: boolean) => {
-    if (!onDirectInstall || busy || abortRef.current !== null) return
+    if (!onDirectInstall || busy || installDisabled || abortRef.current !== null) return
     if (scope === 'project-dsh' && projectDir.trim() === '') {
       setInstallState({ status: 'error', message: t('skills.featured.projectDirRequired') })
       return
@@ -998,6 +1015,8 @@ export function FeaturedSkillModal({
   }
 
   const canDirectInstall = onDirectInstall !== undefined
+  const update = installedMarketVersion && item.approvedVersion && installedMarketVersion !== item.approvedVersion
+    ? { current: installedMarketVersion, latest: item.approvedVersion } : undefined
   const scopeOptions: readonly {
     readonly value: FeaturedSkillInstallScope
     readonly title: string
@@ -1029,6 +1048,7 @@ export function FeaturedSkillModal({
             <h3>{item.name}</h3>
             <small>
               {item.source}
+              {item.approvedVersion ? ` · ${item.approvedVersion}` : ''}
               {item.official ? ` · ${t('skills.featured.officialBadge')}` : ''}
               {installsCompact !== '' ? ` · ${installsCompact}` : ''}
             </small>
@@ -1043,6 +1063,7 @@ export function FeaturedSkillModal({
             <IconCloseOutlineRegular size={16} />
           </button>
         </div>
+        {update && <p className="dsh_market_meta">{t('local.resourceVersions', update)}</p>}
 
         <p className="dsh_market_installSummary">{isZh ? item.descriptionZh : item.descriptionEn}</p>
 
@@ -1206,17 +1227,18 @@ export function FeaturedSkillModal({
                 <MarketButton size="md" intent="secondary" disabled={busy} onClick={handleClose}>{t('skills.featured.close')}</MarketButton>
                 {canDirectInstall ? (
                   installState.status === 'exists' ? (
-                    <MarketButton size="md" intent="primary" disabled={busy} onClick={() => { void runDirectInstall(true) }}>
+                    <MarketButton size="md" intent="primary" disabled={busy || installDisabled} title={installDisabled ? t('local.marketOfflineTitle') : undefined} onClick={() => { void runDirectInstall(true) }}>
                       {t('skills.featured.overwriteInstall')}
                     </MarketButton>
                   ) : (
                     <MarketButton
                       size="md"
                       intent="primary"
-                      disabled={busy || (scope === 'project-dsh' && projectDir.trim() === '')}
+                      disabled={busy || installDisabled || (scope === 'project-dsh' && projectDir.trim() === '')}
+                      title={installDisabled ? t('local.marketOfflineTitle') : undefined}
                       onClick={() => { void runDirectInstall(false) }}
                     >
-                      {t('skills.featured.installNow')}
+                      {update ? t('local.resourceUpgrade', { version: update.latest }) : t('skills.featured.installNow')}
                     </MarketButton>
                   )
                 ) : installed !== null && (

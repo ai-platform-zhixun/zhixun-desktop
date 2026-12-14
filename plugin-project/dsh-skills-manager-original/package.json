@@ -1,6 +1,6 @@
 {
   "name": "@michengai/dsh-skills-manager",
-  "version": "1.5.7+zx.22",
+  "version": "0.1.0",
   "description": "智询本地技能管理",
   "license": "Apache-2.0",
   "author": {
@@ -39,6 +39,7 @@
     }
   },
   "scripts": {
+    "build:office": "node scripts/build-office-baseline.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test test/zhixun-offline.test.mjs test/api-base.test.mjs test/core-test.mjs test/route-lifecycle.test.mjs test/zhixun-library.test.mjs",
     "verify": "npm run build && npm test && node test/build-test.mjs && node test/pack-test.mjs",

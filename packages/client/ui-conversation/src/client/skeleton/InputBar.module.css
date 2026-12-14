@@ -39,6 +39,53 @@
   padding: 0 var(--dsh-composer-side-clearance);
 }
 
+.officeScenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width);
+  margin-bottom: 10px;
+}
+
+.officeScene {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 20px;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.officeScene:hover:enabled {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.officeScene[aria-pressed="true"] {
+  color: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, var(--dsw-specific-input-major));
+}
+
+.officeScene:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.officeScene:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .notice {
   width: 100%;
   max-width: var(--dsh-composer-card-max-width);
@@ -268,6 +315,26 @@
   line-clamp: 2;
 }
 
+/* The two-line scene example can take extra space when the chat column narrows. */
+.cardOfficeScene .grow {
+  display: grid;
+}
+
+.cardOfficeScene .input,
+.cardOfficeScene .placeholder {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.hero .cardOfficeScene .placeholder {
+  position: static;
+  display: block;
+  padding: 4px 8px 0 14px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Toolbar: attach + Plan + Read-only on the left; model + send on the right
    (figma Input_Bottom chrome). */
 .row {
@@ -356,6 +423,39 @@
 .add:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.sceneActions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.sceneAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sceneAction:hover,
+.sceneAction:focus-visible {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sceneAction:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Plan / Read-only / model — native <select>, chip-like closed chrome

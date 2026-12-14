@@ -350,7 +350,7 @@ type EditorStatus =
 export type ApprovedMcpControl = (item: FeaturedMcpServer, action: ApprovedMcpAction['action']) => Promise<ApprovedMcpOutcome>
 
 /** The MCP page. */
-export function McpView({ t, controller, featuredMcps, pluginVersion, onBrowsePlugins, onRegisterRefresh, onRegisterToolbarActions, manageApprovedMcp }: {
+export function McpView({ t, controller, featuredMcps, pluginVersion, onBrowsePlugins, onRegisterRefresh, onRegisterToolbarActions, manageApprovedMcp, marketUnavailable = false }: {
   t: MarketLocale
   controller: McpController
   featuredMcps: readonly FeaturedMcpServer[]
@@ -359,6 +359,7 @@ export function McpView({ t, controller, featuredMcps, pluginVersion, onBrowsePl
   onRegisterRefresh?: (action: HeaderRefreshAction | null) => void
   onRegisterToolbarActions?: (actions: McpToolbarActions | null) => void
   manageApprovedMcp?: ApprovedMcpControl
+  marketUnavailable?: boolean
 }): ReactElement {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot)
   useEffect(() => controller.attach(), [controller])
@@ -769,7 +770,7 @@ export function McpView({ t, controller, featuredMcps, pluginVersion, onBrowsePl
       </div>
       {modal.kind === 'featured' && modal.item.managedTemplate && (
         <ApprovedTemplateDialog key={`${modal.item.id}@${modal.item.approvedVersion ?? ''}`} item={modal.item} t={t}
-          control={manageApprovedMcp} close={() => setModal({ kind: 'closed' })} />
+          control={manageApprovedMcp} marketUnavailable={marketUnavailable} close={() => setModal({ kind: 'closed' })} />
       )}
       {modal.kind === 'featured' && !modal.item.managedTemplate && (
         <FeaturedMcpModal
@@ -814,15 +815,23 @@ export function McpView({ t, controller, featuredMcps, pluginVersion, onBrowsePl
   )
 }
 
-function ApprovedTemplateDialog({ item, t, control, close }: {
-  item: FeaturedMcpServer; t: MarketLocale; control?: ApprovedMcpControl; close: () => void
+function ApprovedTemplateDialog({ item, t, control, close, marketUnavailable }: {
+  item: FeaturedMcpServer; t: MarketLocale; control?: ApprovedMcpControl; close: () => void; marketUnavailable: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ApprovedMcpOutcome | null>(null)
+  const [connectedVersion, setConnectedVersion] = useState(item.connectedVersion)
+  const update = connectedVersion && item.approvedVersion && connectedVersion !== item.approvedVersion
+    ? { current: connectedVersion, latest: item.approvedVersion } : undefined
   const run = async (action: ApprovedMcpAction['action']) => {
-    if (!control || busy) return
+    if (!control || busy || (marketUnavailable && action !== 'disconnect')) return
     setBusy(true)
-    try { setResult(await control(item, action)) }
+    try {
+      const outcome = await control(item, action)
+      setResult(outcome)
+      if (outcome.status === 'connected') setConnectedVersion(item.approvedVersion)
+      if (outcome.status === 'disconnected') setConnectedVersion(undefined)
+    }
     catch { setResult({ status: 'failed', reason: 'unavailable' }) }
     finally { setBusy(false) }
   }
@@ -830,10 +839,12 @@ function ApprovedTemplateDialog({ item, t, control, close }: {
     <div className="dsh_market_directPanel">
       <div className="dsh_market_installHeading">
         <h3>{item.title}</h3>
-        <small>{featuredRuntimeBadge(item)}</small>
+        <small>{featuredRuntimeBadge(item)}{item.approvedVersion ? ` · ${item.approvedVersion}` : ''}</small>
       </div>
       <MarketDescription text={t('lang') === 'zh' ? item.descriptionZh : item.descriptionEn} />
       <pre className="dsh_market_directMessage">{item.url}</pre>
+      {update && <p className="dsh_market_meta">{t('local.resourceVersions', update)}</p>}
+      {marketUnavailable && <p role="status">{t('local.marketOfflineTitle')}</p>}
       {result && <p role="status" className="dsh_market_installSummary">
         {result.status === 'failed' ? t(`local.mcpError.${result.reason}`)
           : result.status === 'disconnected' ? t('local.mcpDisconnected')
@@ -842,9 +853,11 @@ function ApprovedTemplateDialog({ item, t, control, close }: {
       <div className="dsh_market_installFooter">
         <MarketButton intent="secondary" disabled={busy} onClick={close}>{t('direct.close')}</MarketButton>
         {item.approvedVersion && control && <>
-          <MarketButton intent="secondary" disabled={busy} onClick={() => { void run('probe') }}>{t('local.mcpProbe')}</MarketButton>
+          <MarketButton intent="secondary" disabled={busy || marketUnavailable} onClick={() => { void run('probe') }}>{t('local.mcpProbe')}</MarketButton>
           <MarketButton intent="secondary" disabled={busy} onClick={() => { void run('disconnect') }}>{t('local.mcpDisconnect')}</MarketButton>
-          <MarketButton intent="primary" disabled={busy} onClick={() => { void run('connect') }}>{t('local.mcpConnect')}</MarketButton>
+          <MarketButton intent="primary" disabled={busy || marketUnavailable} onClick={() => { void run('connect') }}>
+            {update ? t('local.resourceUpgrade', { version: update.latest }) : t('local.mcpConnect')}
+          </MarketButton>
         </>}
       </div>
     </div>
