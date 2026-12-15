@@ -14,6 +14,13 @@
 .zx-host{flex:1;min-height:0;display:grid;place-items:center}
 .zx-office-frame{position:fixed;border:0;z-index:2;background:white}
 .zx-office-frame[hidden]{display:none!important}
+.zx-book-title{display:flex;align-items:center;gap:9px;padding-inline:8px;min-width:0}
+.zx-grid-icon{display:grid;place-items:center;width:20px;height:22px;border-radius:4px;background:#148456;color:white;font:bold 14px system-ui}
+.zx-office .zx-books{width:min(92vw,540px);max-height:76vh;border:1px solid var(--border);padding:0;margin:auto;background:var(--paper);color:inherit;border-radius:12px;box-shadow:0 12px 50px #0003}
+.zx-books::backdrop{background:rgba(10,17,32,.34)}
+.zx-books .zx-docs{margin:0 10px 12px}
+.zx-books .zx-docs .zx-empty{padding:26px 14px;height:auto;min-height:0}
+.zx-books .zx-docs button.zx-file{width:100%}
 .zx-start{display:flex;flex:1;min-height:0}
 .zx-start aside{display:flex;flex-direction:column;flex:0 0 232px;min-width:0;padding:18px 12px;overflow:auto;background:var(--paper);border-right:1px solid var(--border)}
 .zx-start aside strong{display:flex;align-items:center;gap:10px;margin:0 8px 20px;font-size:20px}

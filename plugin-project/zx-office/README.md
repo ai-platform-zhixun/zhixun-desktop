@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机候选预览 v0.2.5。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
+Windows 本机候选预览 v0.3.0。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
 
 工具栏放不下时，点右侧箭头查看后面的命令，点左侧箭头返回。工具栏完整显示或折叠时，箭头自动隐藏。
 
@@ -21,6 +21,12 @@ Windows 本机候选预览 v0.2.5。用桌面快捷方式进入「工作台 → 
 - 记录在工作台本机配置目录的 zx-versions.sqlite。DOCX 与预览用 AES-256-GCM 加密，随机密钥由 Electron safeStorage 保护。文件名、时间与路径等索引信息未加密。仅适合当前 Windows 用户。单份 DOCX 上限 32 MB，记录负载总计上限 256 MB。每次编辑保留一份自动草稿，每个文档保留最近 20 份其他版本。达到上限时请删除无用版本。密码文档沿用原生恢复机制，不进入历史，需手动保存。
 - scripts/history.mjs 对接原生读写、另存和 AI 工具。src/history-store.ts、history-main.ts 与 history-editor.ts 分别负责本地存储、主进程通信和编辑器快照，write-guard.ts 保护 AI 写入，history.tsx 提供版本界面。构建时只改变候选版运行时。
 
+## Excel 工作台
+
+桌面「工作台 → Excel 工作台」使用绿色表格图标，直接进入 KnowWork 原生 Sheets。新建、打开、最近、保存、另存为在顶部。选中连续单元格后核对标题栏显示的范围，再向智询描述要修改的订单号和字段。工作簿和 Word 各有自己的编辑器及会话。生成期间手动改表会拦截后续自动写入，已完成的修改请核对后再保存。处理重要原件先另存一份。最近列表仅记录本地 XLSX 路径，未命名工作簿的恢复依赖原生恢复副本写入完成。
+
+src/sheets.tsx 管理工作台标题栏和最近列表。scripts/sheets.mjs 将 src/sheets-editor.ts、src/sheets-main.ts 接入原生选区、编辑日志、文件选择和保存流程。scripts/sheets-engine.ps1 在本机用 stable MSVC Rust、Visual Studio C++ Build Tools 和两个 Cargo.lock 构建 XLSX 引擎及 Windows 剪贴板助手。默认离线使用 runtime/sheets-vendor 或本机 Cargo 缓存。先运行 npm.cmd run native:sheets 再打包。源码备份不包含原版工程、运行时和编译缓存。
+
 ## 开发和测试
 
 Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、桌面打包缓存 zx-code-workbench-candidate-011 与 visual-studio-1.8.123 的预览清单。保留本机目录，安装包引用这里的运行时。无需重新安装依赖。
@@ -28,6 +34,7 @@ Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 
 ```powershell
 $env:npm_config_offline='true'
 $env:COREPACK_ENABLE_NETWORK='0'
+npm.cmd run native:sheets
 npm.cmd run engine
 npm.cmd run build
 npm.cmd test
@@ -36,6 +43,7 @@ node scripts/native-test.mjs
 node scripts/native-test.mjs --recovery
 node scripts/native-test.mjs --history
 node scripts/native-test.mjs --ribbon
+node scripts/native-test.mjs --sheets
 npm.cmd run dev
 pwsh -NoProfile -File scripts/package.ps1
 node scripts/desktop-test.mjs --ribbon
@@ -43,7 +51,7 @@ node scripts/desktop-test.mjs --ribbon
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头和横向滚动。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写 runtime/native-brand-0.2.5，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.2.5/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写 runtime/native-brand-0.3.0，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--history 在合成样本上中断独立编辑器，验证重连、恢复副本、外部变更拦截和人工内容保留。以下命令会消耗真实模型用量，按验收需要运行。
 
@@ -53,12 +61,13 @@ node scripts/native-test.mjs --live --blank
 node scripts/native-test.mjs --live --presets
 node scripts/native-test.mjs --live --overlap
 node scripts/native-test.mjs --live --batch
-node scripts/desktop-test.mjs --live --ribbon
+node scripts/native-test.mjs --sheets --live
+node scripts/desktop-test.mjs --live --ribbon --drawer --sheets
 ```
 
 scripts/inspect.mjs 和 scripts/dialog.ps1 仅用于独立验收桌面实例，edit 步骤会调用真实模型。对照原版.cmd 启动独立原版进行对照。scripts/reference.mjs --upstream --home 记录原版首页。
 
-此预览尚未接入聊天附件直达、主会话同步、企业知识库和其他办公类型。关闭客户端前请保存。
+此预览尚未接入聊天附件直达、主会话同步、企业知识库和 PPT 编辑。关闭客户端前请保存。
 
 ## v0.2.1 历史基线
 

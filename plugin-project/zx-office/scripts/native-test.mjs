@@ -23,6 +23,8 @@ try {
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
   app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
   const page=await app.firstWindow()
+  const sheets=process.argv.includes('--sheets')
+  if(sheets)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
@@ -37,11 +39,15 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:(_n,C)=>{root.render(createElement(C))}}})
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='${sheets?'zx-sheets':'zx-office'}')root.render(createElement(C))}}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
+  if(sheets){
+    const {verifySheets}=await import('./sheets-test.mjs')
+    await verifySheets({page,app,out,click,service,origin,live:process.argv.includes('--live')})
+  }else{
   const recent=page.locator('.zx-docs button').first()
   await page.locator('img.zx-brand').evaluate(img=>img.decode())
   assert.equal(await page.locator('strong:has(img.zx-brand)').innerText(),'智询')
@@ -204,6 +210,7 @@ try {
     }
   }
   console.log('PASS native',live)
+  }
 } finally {
   await app?.close()
   service.close()

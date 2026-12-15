@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
+import { nativePicker } from './history-test.mjs'
 
 const root = resolve(import.meta.dirname,'../../..')
 const lab = resolve(root,'../KnowWork-research')
@@ -103,11 +104,84 @@ try {
     await entry.waitFor()
     console.log('PASS expanded document icon, light and dark')
   }
+  if(process.argv.includes('--sheets')){
+    await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+    const excel=drawer.getByRole('button',{name:/Excel 工作台|Excel workbench/})
+    await excel.locator('svg rect[fill="#148456"]').waitFor()
+    const show=async()=>{
+      if(!await excel.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+      await excel.click()
+      await page.locator('.zx-book-title').filter({hasText:/xlsx/i}).waitFor({timeout:35000})
+    }
+    await show()
+    const sheet=page.frameLocator('.zx-sheets-frame')
+    const grid=sheet.locator('#univer-container')
+    const action=name=>page.locator('.zx-sheets').getByRole('button',{name,exact:true}).click()
+    assert.match(await sheet.locator('.ai-panel-title').innerText(),/智询/)
+    const name='desktop-'+Date.now()+'.xlsx'
+    const target=resolve(import.meta.dirname,'../.evidence',name)
+    await grid.evaluate(()=>{
+      const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+      ws.getRange('A1:C2').setValues([['编号','数量','金额'],['ZX-DESK',4,'=B2*20']])
+      ws.getRange('A2:B2').activate()
+    })
+    await page.locator('.zx-book-title').getByText('A2:B2').waitFor()
+    await action('返回智询')
+    await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
+    await show()
+    await page.locator('.zx-book-title').getByText('未保存').waitFor()
+    await Promise.all([action('另存为'),nativePicker(target)])
+    const saved=page.locator('.zx-book-title').filter({hasText:name})
+    await saved.waitFor()
+    await action('新建')
+    await saved.waitFor({state:'hidden'})
+    await Promise.all([action('打开'),nativePicker(target)])
+    await saved.waitFor()
+    await grid.evaluate(async()=>{
+      const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+      for(let i=0;i<60;i++){
+        if(ws.getRange('A2').getValue()==='ZX-DESK'&&ws.getRange('C2').getFormula()==='=B2*20'&&Number(ws.getRange('C2').getValue())===80)return
+        await new Promise(resolve=>setTimeout(resolve,150))
+      }
+      throw Error('Desktop workbook did not recalculate')
+    })
+    if(live){
+      await grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A2:B2').activate()&&true)
+      await page.locator('.zx-book-title').getByText('A2:B2').waitFor()
+      const composer=sheet.locator('.ai-composer textarea:visible').first()
+      await composer.fill('只在当前选区内将编号 ZX-DESK 的数量改为数字 6，调用 propose_operations，仅修改 B2，保留金额公式。')
+      await composer.press('Enter')
+      const busy=page.locator('.zx-book-title').getByText('智询处理中')
+      await busy.waitFor()
+      await busy.waitFor({state:'hidden',timeout:160000})
+      const read=()=>grid.evaluate(()=>{
+        const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+        return [ws.getRange('A2').getValue(),Number(ws.getRange('B2').getValue()),ws.getRange('C2').getFormula(),Number(ws.getRange('C2').getValue())]
+      })
+      for(let i=0;i<25&&(await read())[3]!==120;i++)await wait(200)
+      assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
+      await action('保存')
+      await page.locator('.zx-book-title').getByText('未保存').waitFor({state:'hidden'})
+      await action('新建')
+      await saved.waitFor({state:'hidden'})
+      await action('最近工作簿')
+      await page.locator('.zx-books .zx-file').filter({hasText:name}).click()
+      await saved.waitFor()
+      await sheet.locator('.copilot').getByText(/仅修改 B2/).first().waitFor()
+      for(let i=0;i<45&&(await read())[3]!==120;i++)await wait(200)
+      assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
+      console.log('PASS installed Excel live edit, recalc 120, history and recent reopen')
+    }
+    await action('返回智询')
+    await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
+    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
+  }
   await entry.click()
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
-  const frame=page.frameLocator('iframe.zx-office-frame')
+  const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame)')
   const editor=frame.locator('.ProseMirror').first()
   await editor.getByText(/30 天内付款/).first().waitFor()
   const panel=frame.locator('.ai-dock')

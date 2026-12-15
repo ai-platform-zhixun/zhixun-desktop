@@ -3,6 +3,7 @@ import { Home, Icon, type Recent } from './home'
 import styles from './office.css'
 import {VersionHistory} from './history'
 import historyStyles from './history.css'
+import { SheetsPanel } from './sheets'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout']
@@ -14,12 +15,12 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string }
+type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string;hasFile?:boolean;scope?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing
 // the iframe on unmount would silently lose edits in the renderer.
-class WordView {
+export class OfficeView {
   readonly frame = document.createElement('iframe')
   readonly pending = new Map<string, Answer>()
   state: State = { name:'文档工作台', dirty:false, ready:false }
@@ -28,9 +29,9 @@ class WordView {
   problem = ''
   active?: HTMLElement
   onChange?: () => void
-  constructor() {
-    this.frame.title = 'Word 文档编辑器'
-    this.frame.className = 'zx-office-frame'
+  constructor(readonly kind:'docs'|'sheets'='docs') {
+    this.frame.title = kind==='docs'?'Word 文档编辑器':'Excel 表格编辑器'
+    this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-sheets-frame'
     this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
     this.frame.referrerPolicy = 'no-referrer'
     this.frame.hidden = true
@@ -40,7 +41,7 @@ class WordView {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
     if (data?.type === 'genoffice:disconnected') {
-      this.problem = '编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。'
+      this.problem = this.kind==='docs'?'编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
       this.onChange?.()
@@ -66,6 +67,7 @@ class WordView {
       if (!response.ok) throw Error(result.error)
       const url = new URL(result.url)
       if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/docs/') throw Error('编辑器地址无效')
+      url.pathname='/'+this.kind+'/'
       this.url = url.href
       this.state.ready = false
       this.frame.src = this.url
@@ -87,7 +89,7 @@ class WordView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, ['save','open','new','recent','restore-version','checkpoint'].includes(op) ? 300000 : 15000)
+      }, ['save','save-as','open','new','recent','restore-version','checkpoint'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -100,13 +102,14 @@ class WordView {
   }
 }
 export function apply(ctx: Context) {
-  const view = new WordView()
+  const view = new OfficeView()
+  const sheets = new OfficeView('sheets')
   const request:typeof view.request=view.request.bind(view)
   ctx.effect(() => {
     const style = document.createElement('style')
     style.textContent = styles + historyStyles
     document.head.append(style)
-    return () => { view.close(); style.remove() }
+    return () => { view.close(); sheets.close(); style.remove() }
   },'文档工作台编辑器')
   let current=false
   let showHome=true
@@ -208,5 +211,7 @@ export function apply(ctx: Context) {
       </>}
     </section>
   }
+  function Excel(){return <SheetsPanel view={sheets} back={()=>ctx.layout.selectPanel(null)}/>}
+  ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'zx-sheets'},Excel)),'表格工作台主面板')
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
 }

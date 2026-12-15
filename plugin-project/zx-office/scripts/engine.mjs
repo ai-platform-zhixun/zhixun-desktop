@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
+import { withSheets } from './sheets.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
@@ -39,6 +40,18 @@ const adapter = {
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
+    source = withSheets(file,source,replace,brand)
+    if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
+      const hook='      </header>\n\n      {/* AI panel docks on the left'
+      return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+replace(source,hook,'        <RibbonEdgeScroll />\n'+hook)
+    }
+    if (file.endsWith('/apps/sheets/src/renderer/styles.css')) {
+      return [source,ribbonStyles,`
+        .ribbon[data-ribbon-body]{anchor-name:--ribbon-body;padding-bottom:6px}
+        .ribbon[data-ribbon-body]::-webkit-scrollbar{display:none}
+        .ribbon-edge{--toolbar-ink:var(--text-primary);--toolbar-field-border:var(--border-strong);--ribbon-edge-bg:var(--surface)}
+      `].join('\n')
+    }
     source = withHistory(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
     if (protectedSource !== undefined) {
@@ -140,7 +153,7 @@ const adapter = {
   }
 }
 await mkdir(runtime, { recursive: true })
-for (const app of ['docs','shell']) {
+for (const app of ['docs','sheets','shell']) {
   if (process.argv[2] && process.argv[2] !== app) continue
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
@@ -150,10 +163,23 @@ for (const app of ['docs','shell']) {
   await cp(join(root,'package.json'),join(destination,'package.json'))
   if (app === 'shell') {
     await mkdir(join(destination,'web-preloads'),{recursive:true})
-    for (const file of ['client.js','preload-docs.js']) {
+    for (const file of ['client.js','preload-docs.js','preload-sheets.js']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
       if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")'))
+      else if(file==='preload-sheets.js'){
+        let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
+    async selectWorkbook(choice) {`)
+        code=replace(code,'ipcRenderer.invoke(IPC_CHANNELS.selectWorkbook);','ipcRenderer.invoke(IPC_CHANNELS.selectWorkbook, choice);')
+        // The pinned preload omits fields from the WorkbookFile schema. Without
+        // unsavedNew, recovery treats a new workbook as a converted import.
+        const recovery='      ...restoredFromRecovery === void 0 ? {} : { restoredFromRecovery },'
+        code=replace(code,recovery,recovery+`
+      ...typeof input.unsavedNew === "boolean" ? { unsavedNew:input.unsavedNew } : {},
+      ...typeof input.automaticRecoveryDisabled === "boolean" ? { automaticRecoveryDisabled:input.automaticRecoveryDisabled } : {},
+      ...typeof input.passwordProtected === "boolean" ? { passwordProtected:input.passwordProtected } : {},`)
+        await writeFile(output,code)
+      }
       else {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
         await writeFile(output,replace(await readFile(input,'utf8'),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
