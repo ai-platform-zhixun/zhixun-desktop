@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
+import { wordVerificationMs } from './writing.mjs'
 import { tmpdir } from 'node:os'
 const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
@@ -176,7 +177,7 @@ try {
       const writing=frame.locator('html[data-zx-writing]')
       await writing.waitFor({state:'attached'})
       const started=Date.now()
-      for(let i=0;Date.now()-started<165000&&await writing.count();i++){
+      for(let i=0;Date.now()-started<wordVerificationMs&&await writing.count();i++){
         const body=await editor.innerText()
         if(/交付验收细则[\s\S]{10}/.test(body))break
         if(i%120===0)console.log('progress',Date.now()-started,body.length,(await frame.locator('.ai-dock').innerText()).slice(-85))
@@ -195,7 +196,7 @@ try {
       assert.match(during,/HUMAN-30 天内付款/)
       assert.doesNotMatch(during,/细则完毕/)
       await shot('overlap-writing')
-      await writing.waitFor({state:'detached',timeout:140000})
+      await writing.waitFor({state:'detached',timeout:wordVerificationMs})
       await page.waitForTimeout(500)
       const after=await editor.innerText()
       console.log('Completed',Date.now()-started,after.length,after.slice(0,42),after.slice(-15))
@@ -218,9 +219,11 @@ try {
       assert.match(reopened,/HUMAN-30 天内付款/)
       assert.match(reopened,/交付验收细则/)
       assert.match(reopened,/细则完毕/)
+      const prefix=reopened.slice(0,reopened.indexOf('交付验收细则'))
+      assert.equal(prefix.replace(/\s+/g,''),'HUMAN-30天内付款。交付地点：上海签约编号KW-001')
       if(long){
-        const count=(reopened.match(/[\u4e00-\u9fff]/g)??[]).length
-        console.log('Long document CJK count',count)
+        const count=(reopened.slice(prefix.length).match(/[\u4e00-\u9fff]/g)??[]).length
+        console.log('Continuation CJK count',count)
         assert.ok(count>=900)
       }
       await shot('overlap-reopen')
@@ -252,7 +255,7 @@ try {
       await composer.fill('直接在当前空白文档起草一则简短的会议通知，标题为“周五例会通知”，正文写周五下午两点在三楼会议室开会。请实际调用工具写入文档。')
       await composer.press('Enter')
       await page.waitForTimeout(1500)
-      await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:110000})
+      await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:wordVerificationMs})
       await shot('native-blank')
       const generated=await editor.innerText()
       console.log('generated',generated.slice(0,230))
@@ -272,7 +275,7 @@ try {
     await composer.fill('请直接修改文档。将选中的付款期限中的“天”改成“个自然日”，数字必须保留当前文档中的数字。不要修改其他内容。请调用编辑工具执行。')
     await composer.press('Enter')
     await page.waitForTimeout(900)
-    await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:110000})
+    await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:wordVerificationMs})
     await shot('native-live')
     console.log('result', (await frame.locator('.ai-dock').innerText()).slice(-430).replace(/sk-[\w-]+/g,'hidden'))
     const text=await editor.innerText()

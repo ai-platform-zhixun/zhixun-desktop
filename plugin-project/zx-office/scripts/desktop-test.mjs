@@ -9,6 +9,7 @@ import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
+import { wordVerificationMs } from './writing.mjs'
 import { version } from './version.mjs'
 import { nativePicker } from './history-test.mjs'
 
@@ -302,15 +303,15 @@ try {
     await composer.press('Enter')
     const busy=frame.locator('html[data-zx-writing]')
     await busy.waitFor({state:'attached'})
-    await frame.locator('html').evaluate(async html=>{
+    await frame.locator('html').evaluate(async (html,limit)=>{
       const start=performance.now()
-      while(html.hasAttribute('data-zx-writing') && performance.now()-start<140000){
+      while(html.hasAttribute('data-zx-writing') && performance.now()-start<limit){
         if(document.querySelector('.ProseMirror')?.textContent.includes('交付验收细则'))return
         await new Promise(resolve=>setTimeout(resolve,80))
       }
       const reason=document.querySelector('.ai-dock')?.innerText.slice(-120)
       throw Error('未进入续写状态，耗时 '+Math.round((performance.now()-start)/1000)+' 秒。'+reason+JSON.stringify(window.zxWriterMetrics))
-    })
+    },wordVerificationMs)
     await editor.focus()
     await page.keyboard.press('Control+End')
     await page.keyboard.type('-HUMAN')

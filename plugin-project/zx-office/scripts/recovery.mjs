@@ -71,6 +71,11 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
           send({type:'done'})
           return
         }
+        if(mock.mode==='location'){
+          const lines=Array.from(document.querySelector('.ProseMirror').children,node=>node.textContent.trim()).filter(Boolean)
+          mock.echoed=lines.length
+          for(const line of lines)send({type:'delta',text:'<p>'+line+'</p>'})
+        }
         send({type:'delta', text:'<p>' + mock.mode + '草稿</p>'})
         if (mock.mode === 'retry'||mock.mode==='location') send({type:'done'})
         if (mock.mode === 'discard' || mock.mode === 'pending') {
@@ -83,7 +88,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   const send = async mode => {
     await html.evaluate((_,mode) => Object.assign(window.writerTest, {mode, attempts:0, locations:0}) && true, mode)
     const count = await frame.locator('.ai-msg-user').count()
-    await composer.fill('文档验收 ' + mode)
+    await composer.fill(mode==='location'?'请在文末续写一段':'文档验收 ' + mode)
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').nth(count).waitFor()
   }
@@ -185,12 +190,14 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   await done()
   assert.equal(await attempts(),2)
   assert.equal((await editor.innerText()).split('retry草稿').length,2)
+  const beforeAppend=await editor.innerText()
   await send('location')
   await done()
   assert.equal(await html.evaluate(()=>window.writerTest.locations),2)
   assert.equal(await attempts(),1)
-  assert.ok((await editor.innerText()).trimEnd().endsWith('location草稿'))
-  console.log('PASS invalid position bounded, corrected end append writes once')
+  assert.ok(await html.evaluate(()=>window.writerTest.echoed>=3))
+  assert.equal((await editor.innerText()).replace(/\s+/g,''),beforeAppend.replace(/\s+/g,'')+'location草稿')
+  console.log('PASS invalid position bounded, corrected end append writes once without echoing source')
   await type('Control+Home','SAFE-')
   assert.equal(await panel.getByText('回滚',{exact:true}).count(),0)
   console.log('PASS manual stop, adopt once, retry once, stale rollback hidden')

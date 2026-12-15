@@ -9,11 +9,16 @@ export function hasProtocol(text: string): boolean {
 }
 
 /** @param raw Cumulative writer deltas. @returns Safe prefix and a forced partial flag for an unfinished tail. */
-export function writerFragment(raw: string): { text: string; complete?: false } {
+export function writerFragment(raw: string, original: readonly string[] = []): { text: string; complete?: false } {
   const html = raw.trim().replace(/^\x60\x60\x60(?:html)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '')
   const stack: string[] = []
   let end = 0
   let cursor = 0
+  // Hold a matching prefix until it diverges. Drop only an exact echo of the
+  // entire multi-paragraph source at the beginning of a new continuation.
+  let matching = original.length >= 2
+  let matched = 0
+  let start = 0
   for (const match of html.matchAll(/<([^<>]*)>/g)) {
     const gap = html.slice(cursor, match.index)
     if ((!stack.length && gap.trim()) || gap.includes('<')) break
@@ -30,10 +35,19 @@ export function writerFragment(raw: string): { text: string; complete?: false } 
     if (stack.length === 0) {
       const part = html.slice(end, cursor)
       if (hasProtocol(part)) break
+      if (matching) {
+        const paragraph = /^\s*<(p|h[1-6])>([^<>]+)<\/\1>$/i.exec(part)
+        if (!paragraph || paragraph[2] !== original[matched]) matching = false
+        else if (++matched === original.length) {
+          start = cursor
+          matching = false
+        }
+      }
       if (part.replace(/<[^>]*>/g, '').trim() || /<img\s/i.test(part)) end = cursor
     }
   }
-  const text = html.slice(0, end)
+  if (matching || start >= end) return { text: '', complete: false }
+  const text = html.slice(start, end).trimStart()
   // Do not return complete:true. The transport may still report a token limit.
   return end && end === html.length ? { text } : { text, complete: false }
 }

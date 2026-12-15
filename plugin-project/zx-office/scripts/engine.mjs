@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { withRevisionDetails } from './revision-details.mjs'
 import { withHistory } from './history.mjs'
-import { protectWriting } from './writing.mjs'
+import { protectWriting, wordStream, writingRequest } from './writing.mjs'
 import { withSlides } from './slides.mjs'
 import { withSheets } from './sheets.mjs'
 
@@ -75,12 +75,13 @@ const adapter = {
       // The shell shares this handler with Sheets and Slides. Leave Excel requests unchanged.
       code=replace(code,'    const tools = request.tools ?? []',`    const tools = request.tools ?? []
     const editorPath = new URL(event.sender.getURL(), 'http://localhost').pathname
-    if (editorPath === '/slides/' || (editorPath === '/docs/' &&
-        (tools.some(tool=>tool.name==='write_document') || system?.startsWith('You are the document writer')))) {
+    const wordWriting = editorPath === '/docs/' && ${writingRequest('tools','system')}
+    if (editorPath === '/slides/' || wordWriting) {
       const model = settings.providers.mimo.model
       settings.providers.mimo.thinking = { [model]: 'none' }
     }`)
-      return code
+      return replace(code, '        signal: controller.signal,', `        signal: controller.signal,
+        ...(wordWriting ? {connectTimeoutMs: ${wordStream.first}} : {}),`)
     }
     if (file.endsWith('/packages/ai-provider/src/model-heuristics.ts')) {
       return replace(source, 'minimax-m|deep-?seek-(v4|flash)', 'mimo-v2\\.6-|minimax-m|deep-?seek-(v4|flash)')

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { wordVerificationMs } from './writing.mjs'
 import {readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
@@ -20,7 +21,7 @@ export async function showCoauthoring({page,frame,editor,panel,file}){
   await busy.waitFor({state:'attached'})
   const start=Date.now()
   const content=()=>editor.evaluate(el=>el.textContent)
-  while(Date.now()-start<150000&&await busy.count()&&!/交付验收细则/.test(await content()))await page.waitForTimeout(90)
+  while(Date.now()-start<wordVerificationMs&&await busy.count()&&!/交付验收细则/.test(await content()))await page.waitForTimeout(90)
   const draft=await content()
   if(!draft.includes('交付验收细则'))throw Error('未出现续写标题 '+(await panel.innerText()).slice(-155))
   assert.ok(await busy.count()&&!draft.includes('归档完毕'))
@@ -40,13 +41,14 @@ export async function showCoauthoring({page,frame,editor,panel,file}){
   }
   assert.ok(during.includes(manual)&&await busy.count(),'人工输入时正文应仍在生成')
   await capture('共同写作')
-  await busy.waitFor({state:'detached',timeout:195000})
+  await busy.waitFor({state:'detached',timeout:wordVerificationMs})
   await page.waitForTimeout(700)
   const final=await content()
   const revisions=await editor.locator('.doc-ins').evaluateAll(nodes=>nodes.map(n=>({author:n.dataset.insAuthor,text:n.textContent})))
   const ai=revisions.filter(r=>r.author==='智询').map(r=>r.text).join('')
   const human=revisions.filter(r=>r.author!=='智询').map(r=>r.text).join('')
   console.log('Completed',Date.now()-start,final.length,'AI CJK',(ai.match(/[一-龥]/g)||[]).length,'human',human.length,'authors',[...new Set(revisions.map(r=>r.author))])
+  assert.equal(final.slice(0,final.indexOf('交付验收细则')).replace(/\s+/g,''),'30天内付款。'+manual+'交付地点：上海签约编号KW-001')
   assert.ok(final.includes(manual)&&final.includes('归档完毕')&&final.length>during.length)
   assert.ok((ai.match(/[一-龥]/g)||[]).length>=450,'续写不足约 500 字')
   assert.ok(human.includes(manual)&&ai.includes('交付验收细则')&&ai.includes('归档完毕')&&!ai.includes(manual))

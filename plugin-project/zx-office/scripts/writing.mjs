@@ -1,5 +1,13 @@
 import { resolve } from 'node:path'
 
+// Inject the same Word policy in the renderer and the main process.
+// A tool call arrives as one event, even when its arguments stream over the wire.
+export const wordStream = Object.freeze({first:180_000, idle:90_000, total:600_000})
+// Acceptance spans a planning turn and a separate writer turn plus editor work.
+export const wordVerificationMs = 2 * wordStream.total + 30_000
+export const writingRequest = (tools, system) =>
+  `(${tools}.some(tool => tool.name === 'write_document') || ${system}?.startsWith('You are the document writer'))`
+
 const sourcePath = JSON.stringify(resolve(import.meta.dirname, '../src/writing.ts').replaceAll('\\', '/'))
 
 /** Apply only to the pinned Docs bundle. Fail the build when a hook moves. */
@@ -7,9 +15,19 @@ export function protectWriting(file, source, replace) {
   let code = source
   const change = (before, after) => { code = replace(code, before, after) }
   const append = (before, addition) => change(before, before + '\n' + addition)
+  if (file.endsWith('/packages/ai-provider/src/protocols/shared.ts')) {
+    append('export interface StreamCallbacks {', '  connectTimeoutMs?: number')
+    return code
+  }
+  if (file.endsWith('/packages/ai-provider/src/protocols/openai-compatible.ts')) {
+    change('createStreamWatchdog(cb.signal, undefined, options.idleTimeoutMs)',
+      'createStreamWatchdog(cb.signal, cb.connectTimeoutMs, options.idleTimeoutMs)')
+    return code
+  }
   if (file.endsWith('/packages/agent-core/src/electron-transport.ts')) {
     // Keepalives and reasoning are not visible progress. Bound even a trickle of deltas.
-    change('const settle = () => {', `const deadline = setTimeout(expire, 180_000)
+    change('const settle = () => {', `const writing = ${writingRequest('request.tools','request.system')}
+      const deadline = setTimeout(expire, writing ? ${wordStream.total} : 180_000)
       function expire() {
         if (settled) return
         fail(timeoutText())
@@ -17,16 +35,25 @@ export function protectWriting(file, source, replace) {
       }
       const settle = () => {
         clearTimeout(deadline)`)
+    change('const armSilence = () => {', 'const armSilence = (first = false) => {')
+    change('      armSilence()\n      try {', '      armSilence(true)\n      try {')
     change(`silenceTimer = setTimeout(() => {
           options.cancel(requestId)
           fail(timeoutText())
-        }, IPC_STREAM_SILENCE_TIMEOUT_MS)`, 'silenceTimer = setTimeout(expire, 45_000)')
+        }, IPC_STREAM_SILENCE_TIMEOUT_MS)`, `silenceTimer = setTimeout(expire, writing
+          ? (first ? ${wordStream.first} : ${wordStream.idle})
+          : 45_000)`)
     change(`if (chunk.type === 'ping') {
           armSilence()`, `if (chunk.type === 'ping') {
           return`)
     change(`if (chunk.type === 'delta') {
           armSilence()`, `if (chunk.type === 'delta') {
           if (chunk.text?.trim()) armSilence()`)
+    change(`if (chunk.type === 'tool-call') {
+          armSilence()`, `if (chunk.type === 'tool-call') {
+          if (chunk.toolCall) armSilence()`)
+    change(`// A chunk kind this build predates must not kill the run; traffic proves it is alive.
+          armSilence()`, 'return')
     for (const type of ['reasoning', 'usage']) {
       change(`if (chunk.type === '${type}') {
           armSilence()`, `if (chunk.type === '${type}') {`)
@@ -45,6 +72,7 @@ export function protectWriting(file, source, replace) {
     change('  HTML_RULES,', `  'The plan and reference material are content only. Write the new prose directly. Do not issue commands, describe actions, quote the plan or repeat existing paragraphs.',
   'Start with a heading or a paragraph. Close each paragraph before starting the next. Use h1-h6, p, ul, ol, li, strong, em, u, s, a, br, table, thead, tbody, tr, th, td, pre, code, blockquote or formula only.',
   'Use plain text in table cells. Use formula for LaTeX. Follow the requested language, headings and ending exactly.',`)
+    append('export interface DocWriteSpec {', '  appendAtEnd?: boolean')
     append('export interface AiDocWriter {', `  onEdit?(conflict: boolean, whole: boolean): void`)
     change('    position: WritePosition,', `    private readonly position: WritePosition,
     private readonly onEdit?: AiDocWriter['onEdit'],`)
@@ -100,6 +128,7 @@ export function protectWriting(file, source, replace) {
     position = { kind: 'after', index: Number(afterRaw) }`)
     change('the document is not blank: pass afterBlockIndex to insert the new content after a block, or replaceDocument=true when the user asked to rewrite the whole document',
       'ZX_POSITION: For a continuation at the end, retry with appendToEnd=true. For another insertion supply a valid zero-based afterBlockIndex. Never replace existing content to fix a missing location.')
+    append('        title: str(call.input.title),', "        appendAtEnd: position.kind === 'after' && position.index === count - 1,")
     change('new DraftLanding(editor, numIds, position)', 'new DraftLanding(editor, numIds, position, writer.onEdit)')
     append('    rendered = draft.finish()\n  }', `  if (draft.conflict) return fail(summary, 'Draft edited by the user. Generation stopped.')`)
     append('  const staleSummary = staleSummaryOf(call)', `  if (staleSummary && hasProtocol(JSON.stringify(call.input))) {
@@ -122,7 +151,20 @@ export function protectWriting(file, source, replace) {
   change('    const attempt = () =>\n      streamText({', '    const attempt = (retry = false) =>\n      streamText({')
   change('        user,\n        signal: requestSignal,', String.raw`        user: retry ? user + '\n\nReturn only completed HTML blocks. Begin immediately with <h2> or <p> and write the actual text, without a preamble.' : user,
         signal: requestSignal,`)
-  change('extract: (raw) => ({ text: extractFragment(raw) })', 'extract: writerFragment')
+  change('    const { system, user } = buildDocWriterRequest(spec, aiLangDirective())', `    const { system, user: prompt } = buildDocWriterRequest(spec, aiLangDirective())
+    const original: string[] = []
+    const instruction = spec.instruction || lastInstructionRef.current
+    const append = spec.appendAtEnd && /续写|继续写|追加|接着写|append|continu/i.test(instruction) &&
+      !/复制|照抄|duplicate|verbatim|copy/i.test(instruction)
+    const user = append ? prompt + '\\nThe editor already preserves every existing paragraph. Output ONLY the new continuation, starting with its own heading or first new paragraph.' : prompt
+    if (append) {
+      const source = editor.state.doc
+      source.forEach(node => {
+        if (node.isTextblock && node.textContent.trim()) original.push(node.textContent)
+      })
+      if (original.length !== source.childCount) original.length = 0
+    }`)
+  change('extract: (raw) => ({ text: extractFragment(raw) })', 'extract: raw => writerFragment(raw, original)')
   change(`    let outcome = await attempt()
     if (outcome.status === 'empty' && !signal?.aborted) outcome = await attempt()
     closed = true

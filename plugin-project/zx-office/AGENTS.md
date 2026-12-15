@@ -14,3 +14,4 @@
 - 新建备注母版必须使用独立主题部件。修改 PPTX 写入时重建 shell，按 README 用 scripts/powerpoint-test.ps1 在本机 PowerPoint 验证能打开、可编辑、文件哈希不变。工作台内重开不能代替此项。
 - Word 页边修订适配在 scripts/revision-details.mjs 与 src/revision-details.css。使用原生插入范围和作者筛选，避免将气泡写成 DOCX 批注。执行 node scripts/native-test.mjs --review 和追加 --fixture，核对三种宽度、深浅主题、切换标记、定位、接受和拒绝后的同步刷新。完整候选用 node scripts/desktop-test.mjs --review。使用 --show 只展示副本，不自动处理修订。桌面预览互斥时保留已打开的用户窗口。
 - 区分 node scripts/desktop-test.mjs --demo 的异段同写与 --live 的同段冲突。前者明确使用长文工具，检查实际汉字数、生成期间的人工输入、保存后按作者分开的修订。后者停止生成属于预期，不能当作完成长文的证据。
+- 调整 Word 超时先检查 scripts/writing.mjs 中的 wordStream、主进程响应头等待和验收脚本计时。分别构建 docs 和 shell，再运行 npm.cmd run build、npm.cmd test 和 node scripts/native-test.mjs --recovery。保留非写作调用原有时限。真实模型用 --live --overlap --timing --long 区分规划与写作阶段，模拟延迟不计为目标模型实测。
