@@ -121,6 +121,19 @@ try {
   }
   const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
   await page.getByText('未保存',{exact:true}).waitFor()
+  await page.locator('.zx-snapshot').waitFor()
+  await click('版本历史')
+  const history=page.locator('dialog.zx-history')
+  if (live) {
+    await history.locator('nav button').filter({hasText:'智询修改前'}).last().click()
+    await history.locator('article mark').first().waitFor()
+    assert.doesNotMatch(await history.locator('article p').first().innerText(),/HUMAN/)
+    assert.match(await history.locator('article p').last().innerText(),/HUMAN/)
+  }
+  await click('保留当前版本')
+  await history.locator('article p').filter({hasText:'HUMAN'}).first().waitFor()
+  await click('关闭版本历史')
+  console.log('PASS installed history and manual snapshot')
   await click('保存')
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   await click('新建')
@@ -131,6 +144,10 @@ try {
   await editor.getByText(/HUMAN/).first().waitFor({state:'attached'})
   assert.match(await editor.innerText(),/KW-001/)
   if (live) await panel.getByText(/智询已停写/).first().waitFor()
+  await click('版本历史')
+  await history.locator('nav button').filter({hasText:'手动保留'}).first().waitFor()
+  assert.equal(await history.locator('nav button').filter({hasText:'恢复草稿'}).count(),0)
+  await click('关闭版本历史')
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
 } finally {

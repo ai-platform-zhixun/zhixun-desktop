@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Home, Icon, type Recent } from './home'
 import styles from './office.css'
+import {VersionHistory} from './history'
+import historyStyles from './history.css'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout']
@@ -12,7 +14,7 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean }
+type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing
@@ -38,7 +40,9 @@ class WordView {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
     if (data?.type === 'genoffice:disconnected') {
-      this.problem = '编辑器连接已中断。重新连接会打开空白文档，请先保留尚未保存的文字。'
+      this.problem = '编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。'
+      for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
+      this.pending.clear()
       this.onChange?.()
     }
     if (data?.type !== 'zx-office') return
@@ -83,7 +87,7 @@ class WordView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, ['save','open','new','recent'].includes(op) ? 300000 : 15000)
+      }, ['save','open','new','recent','restore-version','checkpoint'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -97,15 +101,17 @@ class WordView {
 }
 export function apply(ctx: Context) {
   const view = new WordView()
+  const request:typeof view.request=view.request.bind(view)
   ctx.effect(() => {
     const style = document.createElement('style')
-    style.textContent = styles
+    style.textContent = styles + historyStyles
     document.head.append(style)
     return () => { view.close(); style.remove() }
   },'文档工作台编辑器')
   let current=false
   let showHome=true
   function Panel() {
+    const [historyOpen,setHistoryOpen]=useState(false)
     const [home,setHome]=useState(showHome)
     const [files,setFiles]=useState<Recent[]>([])
     const [issue,setIssue]=useState('')
@@ -135,7 +141,13 @@ export function apply(ctx: Context) {
     }
     useEffect(() => {
       view.active = home?undefined:ref.current!
-      view.onChange = () => { setNotice(''); render(n=>n+1) }
+      let wasDirty=view.state.dirty
+      view.onChange = () => {
+        if(view.state.dirty&&!wasDirty)setNotice(old=>old==='已保存'?'':old)
+        if(view.problem)setHistoryOpen(false)
+        wasDirty=view.state.dirty
+        render(n=>n+1)
+      }
       const observer = new ResizeObserver(view.place)
       const afterTransition = () => requestAnimationFrame(view.place)
       document.addEventListener('transitionend',afterTransition)
@@ -161,7 +173,7 @@ export function apply(ctx: Context) {
     function save(as: boolean) {
       void perform(async () => {
         const saved = await view.request<boolean>('save',{as})
-        setNotice(saved ? '已保存' : '未保存')
+        setNotice(saved ? '已保存' : '未保存，请查看编辑器提示。')
       })
     }
     return <section className="zx-office" aria-label="文档工作台">
@@ -173,12 +185,20 @@ export function apply(ctx: Context) {
         </button>}
         <button disabled={busy||!view.state.ready||!!view.problem} onClick={()=>enter('new')} aria-label="新建" title="新建 Word 文档">＋</button>
         <div className="zx-gap"/>
+        {!home && !!view.state.protectedAt&&<small className="zx-snapshot" title={new Date(view.state.protectedAt).toLocaleTimeString()}>草稿已保留</small>}
+        <button aria-label="版本历史" disabled={busy||!view.state.ready||!!view.problem} onClick={()=>setHistoryOpen(true)}>
+          版本历史{view.state.hasRecovery&&<span className="zx-draft">有待恢复草稿</span>}
+        </button>
         {!home&&<fieldset disabled={busy||!view.state.ready||!!view.problem}>
           <button onClick={()=>enter('open')}>打开</button>
           <button onClick={()=>save(false)}>保存</button>
           <button onClick={()=>save(true)}>另存为</button>
         </fieldset>}
       </header>
+      {historyOpen&&!view.problem&&<VersionHistory request={request} current={current} dirty={view.state.dirty}
+        writing={!!view.state.writing} close={()=>setHistoryOpen(false)}
+        open={()=>{current=true;switchPage(false);setHistoryOpen(false)}}/>}
+      {view.state.historyError&&<div role="alert">{view.state.historyError}</div>}
       {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
         current={current?view.state:undefined} enter={enter} error={view.problem||issue||notice}
         reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>

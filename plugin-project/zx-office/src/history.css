@@ -1,0 +1,25 @@
+.zx-office .zx-snapshot,.zx-history small{font-size:12px;color:var(--muted)}
+.zx-office .zx-draft{font-size:12px;color:light-dark(#974410,#ffbf86)}
+.zx-office .zx-history{border:1px solid var(--border);border-radius:14px;margin:auto;padding:0;background:var(--paper);color:inherit;width:min(90vw,830px);height:min(82vh,580px);box-shadow:0 16px 64px #0003;overflow:hidden}
+.zx-history[open]{display:flex;flex-direction:column}
+.zx-history::backdrop{background:rgba(10,17,32,.35)}
+.zx-history-title,.zx-version-actions{display:flex;align-items:center;padding:13px 16px;gap:5px;flex-wrap:wrap}
+.zx-history-title{border-bottom:1px solid var(--border)}
+.zx-history-title strong{font-size:16px;margin-left:4px}
+.zx-version-body{flex:1;display:grid;grid-template-columns:29% 1fr;min-height:0}
+.zx-history nav,.zx-history article{min-width:0;overflow:auto;overscroll-behavior:contain}
+.zx-history nav{padding:9px;background:var(--bg);border-right:1px solid var(--border)}
+.zx-history nav button{width:100%;align-items:start;gap:4px;padding:12px;flex-direction:column;text-align:left;white-space:normal}
+.zx-history nav button[aria-pressed=true]{background:light-dark(#e1ebfa,#253d5e)}
+.zx-history nav b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.zx-history article{padding:24px 28px;overflow-wrap:anywhere;line-height:1.8;font-size:14px}
+.zx-history article small{display:block;margin:4px 0 12px}
+.zx-history article h4{margin:12px 0 4px;font-size:13px}
+.zx-history article p{white-space:pre-wrap;margin:0 0 20px}
+.zx-history mark{background:light-dark(#ffe8c7,#694624);color:inherit}
+.zx-history mark.zx-after{background:light-dark(#d6f4e6,#1a513e)}
+.zx-version-actions{border-top:1px solid var(--border)}
+.zx-version-actions .zx-restore{background:#235eba;color:white;padding:8px 16px}
+.zx-version-actions .zx-restore:enabled:hover{background:#194e9f}
+.zx-version-actions .zx-remove,.zx-history [role=alert]{color:light-dark(#b42318,#ffb2aa)}
+@media(max-width:700px){.zx-version-body{grid-template-columns:1fr;grid-template-rows:34% 1fr}.zx-history nav{border-right:none;border-bottom:1px solid var(--border)}.zx-history article{padding:14px}.zx-history-title,.zx-version-actions{padding:8px}.zx-office .zx-snapshot{display:none}}

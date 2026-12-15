@@ -186,5 +186,8 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     assert.equal(reopened.split(marker).length,2,marker)
   assert.doesNotMatch(reopened,/异常指令|坏尾部|迟到|discard草稿/)
   await panel.getByText(/文档验收 retry/).first().waitFor()
+  await click('版本历史')
+  await page.locator('.zx-history nav button').filter({hasText:'智询修改前'}).first().waitFor()
+  await click('关闭版本历史')
   console.log('PASS recovery saved, reopened and restored history')
 }

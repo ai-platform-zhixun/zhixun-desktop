@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
+import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -37,6 +38,8 @@ const adapter = {
   config() { return { resolve: { dedupe: ['react','react-dom'] } } },
   transform(source, id) {
     const file = id.replaceAll('\\','/')
+    const initialSource = source
+    source = withHistory(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
     if (protectedSource !== undefined) {
       if (!file.endsWith('/AiPanel.tsx')) return protectedSource
@@ -133,6 +136,7 @@ const adapter = {
         '\nconst ownerPid = Number(process.env.ZX_OWNER_PID)\n' +
         'if (ownerPid > 0) setInterval(() => { try { process.kill(ownerPid, 0) } catch { app.exit(0) } }, 2500).unref()\n'
     }
+    if (source !== initialSource) return source
   }
 }
 await mkdir(runtime, { recursive: true })
@@ -150,7 +154,10 @@ for (const app of ['docs','shell']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
       if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")'))
-      else await cp(input,output)
+      else {
+        const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
+        await writeFile(output,replace(await readFile(input,'utf8'),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
+      }
     }
   }
   console.log('Built',app)

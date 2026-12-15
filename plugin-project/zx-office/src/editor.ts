@@ -5,6 +5,8 @@ import { selectionForHost } from './host-bridge'
 export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
   if (!origin || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) || parent === window) return () => {}
+  const history = zxInstallHistory(deps)
+  const handled = new Set<string>()
   let paths = new Map<string, string>()
   let previous = ''
   let chain = Promise.resolve()
@@ -16,7 +18,7 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
   function status() {
     const ctx = deps.getCtx()
     if (!ctx.editor || !ctx.doc) return
-    const state = { writing: document.documentElement.hasAttribute('data-zx-writing'), name: ctx.doc.fileName, dirty: zxDirty(ctx), ready: true }
+    const state = { ...history.tick(), writing: document.documentElement.hasAttribute('data-zx-writing'), name: ctx.doc.fileName, dirty: zxDirty(ctx), ready: true }
     const next = JSON.stringify(state)
     if (next !== previous) { previous = next; publish({ state }) }
   }
@@ -29,6 +31,15 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
       return withCommandAuthor(payload, () => runAgentCommand('run_tool', payload, editor, numIdsFor(ctx), deps.getAccess?.() ?? null))
     }
     switch (data.op) {
+      case 'history':
+      case 'checkpoint':
+      case 'preview-version':
+      case 'remove-version':
+      case 'restore-version': {
+        if (data.op !== 'history' && data.op !== 'preview-version' && document.documentElement.hasAttribute('data-zx-writing'))
+          throw Error('请等待智询写作完成，或先停止生成。')
+        return history.command(data.op,data.key)
+      }
       case 'ask': deps.ask(); return true
       case 'list': {
         const list = (await window.desktop.getRecentFiles()).filter(path => /\.docx$/i.test(path))
@@ -75,6 +86,8 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
             find.length > 4000 || replace.length > 8000 || text.split(find).length !== 2) {
           throw Error('请在同一段中选择唯一的原文，并输入不同的替换内容')
         }
+        await history.capture('before')
+        if (editor.state.doc !== prior.doc) throw Error('文档已变化，请重新选取后再修订')
         return invoke('apply_ops', { ops: [{ op: 'findReplace', find, replace, matchCase: true,
           target: { blockIndexes: [prior.index] } }] }, true)
       }
@@ -85,6 +98,9 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
   }
   const receive = (e: MessageEvent) => {
     if (e.origin !== origin || e.source !== parent || e.data?.type !== 'zx-office:request' || typeof e.data.id !== 'string') return
+    if (handled.has(e.data.id)) return
+    handled.add(e.data.id)
+    if (handled.size > 256) handled.delete(handled.values().next().value!)
     chain = chain.then(async () => {
       try { publish({ id: e.data.id, value: await command(e.data) }) }
       catch (err) { publish({ id: e.data.id, error: err instanceof Error ? err.message : '编辑失败' }) }
@@ -93,5 +109,5 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
   }
   const timer = setInterval(status, 250)
   window.addEventListener('message', receive)
-  return () => { disposed = true; clearInterval(timer); window.removeEventListener('message', receive) }
+  return () => { disposed = true; history.close(); clearInterval(timer); window.removeEventListener('message', receive) }
 }
