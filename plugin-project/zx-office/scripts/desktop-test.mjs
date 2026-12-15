@@ -14,7 +14,8 @@ import { version } from './version.mjs'
 const root = resolve(import.meta.dirname,'../../..')
 const lab = resolve(root,'../KnowWork-research')
 const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwright')
-const dir = await realpath(join(root,'apps/desktop/.desktop-build/zx-office-'+version,'unsigned-artifacts'))
+const dir = await realpath(process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
+  join(root,'apps/desktop/.desktop-build/zx-office-'+version,'unsigned-artifacts'))
 const installer = join(dir,'DCE SUPER HARNESS.exe')
 const live = process.argv.includes('--live')
 if (live) assert.ok(process.env.MIMO_API_KEY,'No MiMo credential')
@@ -68,8 +69,43 @@ try {
   const drawer=page.locator('.dsh-wt_publishedDrawer')
   const entry=drawer.getByRole('button',{name:/文档工作台|Document workbench/})
   if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+  const icon=entry.locator('.dsh-wt_publishedIcon')
+  const captureIcon=async (label,locator)=>{
+    await icon.locator('svg').waitFor()
+    assert.equal(await icon.locator('img').count(),0)
+    const dimensions=await icon.evaluate(el=>{
+      const svg=el.querySelector('svg')
+      const outer=el.getBoundingClientRect()
+      const inner=svg.getBoundingClientRect()
+      return {width:inner.width,height:inner.height,fits:inner.width<=outer.width&&inner.height<=outer.height,
+        lines:svg.querySelectorAll('path[stroke]').length}
+    })
+    assert.deepEqual(dimensions,{width:20,height:20,fits:true,lines:1})
+    await locator.screenshot({path:join(import.meta.dirname,'../.evidence/drawer-'+version+'-'+label+'.png')})
+  }
+  await entry.waitFor()
+  if(process.argv.includes('--drawer')){
+    for(const colorScheme of ['light','dark']){
+      await page.emulateMedia({colorScheme})
+      await page.waitForTimeout(450)
+      await captureIcon(colorScheme,drawer)
+    }
+    await page.emulateMedia({colorScheme:'light'})
+    const toggle=page.getByRole('button',{name:/^(收起侧边栏|收起侧栏|Collapse sidebar)$/i}).first()
+    await toggle.click()
+    await page.waitForTimeout(550)
+    if(await entry.isVisible()){
+      await captureIcon('rail',entry)
+      console.log('PASS collapsed document icon')
+    }else console.log('Sidebar hidden by desktop shell')
+    await page.getByRole('button',{name:/^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i}).first().click()
+    await page.waitForTimeout(550)
+    await entry.waitFor()
+    console.log('PASS expanded document icon, light and dark')
+  }
   await entry.click()
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
+  await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
   const frame=page.frameLocator('iframe.zx-office-frame')
   const editor=frame.locator('.ProseMirror').first()
@@ -85,8 +121,21 @@ try {
       const right=frame.locator('.ribbon-edge-end')
       const left=frame.locator('.ribbon-edge-start')
       await right.waitFor()
+      // The fixed editor frame follows the host on the next ResizeObserver callback.
+      await page.waitForFunction(()=>window.innerWidth===1024)
+      await band.evaluate(el=>new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>{observer.disconnect();reject(Error('Ribbon width after resize: '+el.clientWidth))},8000)
+        const observer=new ResizeObserver(()=>{
+          if(el.clientWidth>0&&el.clientWidth<=1024){
+            clearTimeout(timer)
+            observer.disconnect()
+            resolve()
+          }
+        })
+        observer.observe(el)
+      }))
       const width=await band.evaluate(el=>el.clientWidth)
-      assert.ok(width<=1024)
+      assert.ok(width>0 && width<=1024)
       await right.click()
       await left.waitFor()
       await page.waitForTimeout(650)
@@ -140,6 +189,7 @@ try {
   await editor.getByText(/HUMAN/).first().waitFor({state:'detached'})
   assert.equal(await panel.locator('.ai-msg-user').count(),0)
   await click('文档首页')
+  await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
   await editor.getByText(/HUMAN/).first().waitFor({state:'attached'})
   assert.match(await editor.innerText(),/KW-001/)

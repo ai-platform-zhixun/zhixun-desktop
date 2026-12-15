@@ -1,6 +1,6 @@
 {
   "name": "zx-office",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "文档工作台 · Word 预览版",
   "type": "module",
   "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0" },

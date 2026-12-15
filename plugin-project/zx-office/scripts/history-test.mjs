@@ -29,11 +29,16 @@ export async function verifyHistory({service,origin,app,page,frame,editor,file,c
     await dialog.screenshot({path:join(out,'versions-'+scheme+'.png')})
   }
   const type=async value=>{
+    const prior=await page.locator('.zx-snapshot').getAttribute('title',{timeout:350}).catch(()=>null)
     await editor.focus()
     await page.keyboard.press('Control+End')
     await page.keyboard.type(value)
-    await page.waitForTimeout(420)
-    try{await saved.waitFor({timeout:6000})}
+    assert.ok((await editor.innerText()).includes(value))
+    try{
+      if(prior)await page.waitForFunction(old=>document.querySelector('.zx-snapshot')?.title!==old,prior,{timeout:8000})
+      await saved.waitFor({timeout:10000})
+      console.log('Fresh snapshot',value,prior,await saved.getAttribute('title'))
+    }
     catch(e){console.log((await page.locator('.zx-office').innerText()).slice(0,165));throw e}
   }
   await type('-RECOVER')
@@ -43,6 +48,10 @@ export async function verifyHistory({service,origin,app,page,frame,editor,file,c
   await click('关闭版本历史')
   await type('-HUMAN')
   await click('版本历史')
+  await dialog.locator('nav button').filter({hasText:'恢复草稿'}).first().click()
+  await preview.getByText(/预览范围内正文一致/).waitFor()
+  assert.match(await preview.locator('p').first().innerText(),/RECOVER-HUMAN/)
+  console.log('PASS latest draft text before forced shutdown')
   await dialog.locator('nav button').filter({hasText:'手动保留'}).first().click()
   await preview.getByText('当前文档',{exact:true}).waitFor()
   assert.match(await preview.innerText(),/HUMAN/)
@@ -62,7 +71,8 @@ export async function verifyHistory({service,origin,app,page,frame,editor,file,c
   await page.getByText('有待恢复草稿').waitFor()
   await click('文档首页')
   await click('版本历史')
-  await preview.getByText(/RECOVER-HUMAN/).first().waitFor()
+  try{await preview.getByText(/RECOVER-HUMAN/).first().waitFor()}
+  catch(e){console.log('After reconnect',(await dialog.innerText()).slice(-350));throw e}
   await click('打开为副本')
   try{await editor.getByText(/RECOVER-HUMAN/).first().waitFor()}
   catch(e){console.log((await page.locator('.zx-office').innerText()).slice(-260));throw e}
