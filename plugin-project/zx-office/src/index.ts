@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdir, access, writeFile, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -84,6 +84,21 @@ export class OfficeService {
     }
     throw Error('Word 启动超时。' + error)
   }
+  // Read only the editors' existing indexes. Opening still requires the selected
+  // editor to issue a fresh capability, never a path supplied by the renderer.
+  async catalog(){
+    const read=async(kind:'sheets'|'slides',file:string,extension:RegExp)=>{
+      const raw=await readFile(join(this.profile,file),'utf8').catch(error=>{
+        if(error.code==='ENOENT')return '[]'
+        throw error
+      })
+      const paths:unknown=JSON.parse(raw)
+      if(!Array.isArray(paths))throw Error('最近文件列表格式异常')
+      return paths.filter((path):path is string=>typeof path==='string'&&isAbsolute(path)&&extension.test(path))
+        .slice(0,50).map(path=>({kind,name:basename(path),folder:dirname(path)}))
+    }
+    return (await Promise.all([read('sheets','zx-sheets-recent.json',/\.xlsx$/i),read('slides','slides-recent.json',/\.pptx$/i)])).flat()
+  }
   close() { this.closed = true; this.child?.kill() }
 }
 export function apply(ctx: Host) {
@@ -95,10 +110,12 @@ export function apply(ctx: Host) {
         const reply = (body: object, status = 200) => Response.json(body, { status, headers: { 'cache-control':'no-store' } })
         if (request.headers.get('content-type') !== 'application/json') return reply({ error:'格式错误' },415)
         try {
-          const { origin } = await request.json()
+          const { origin, action } = await request.json()
           const source = request.headers.get('origin')
           if (typeof origin !== 'string' || (source && source !== origin)) return reply({ error:'请从智询预览打开' },403)
-          return reply({ url: await service.start(origin) })
+          const url=await service.start(origin)
+          if(action==='catalog')return reply({files:await service.catalog()})
+          return reply({url})
         } catch (err) {
           ctx.logger.warn(err instanceof Error ? err.message : 'Word 启动失败')
           return reply({ error:'文档编辑器未能启动，请确认本机预览运行环境完整。' },503)

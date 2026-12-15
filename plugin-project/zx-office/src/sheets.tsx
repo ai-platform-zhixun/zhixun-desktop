@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import type {OfficeView} from './client'
-import {Icon} from './home'
+import {identity,type Recent} from './home'
+
+export type Launch={kind:'sheets'|'slides';action:'new'|'open'|'recent';file?:Recent;initial:boolean}
 
 type Book={key:string;name:string;folder:string;recovery:boolean}
 function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close():void;pick(key:string):void}){
@@ -28,7 +30,9 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-export function FilePanel({view,back}:{view:OfficeView;back():void}){
+export function FilePanel({view,navigation,launch,consume}:{
+  view:OfficeView;navigation:(locked:boolean)=>React.ReactNode;launch?:Launch;consume:()=>void
+}){
   const slides=view.kind==='slides'
   const product=slides?'PPT':'Excel'
   const label=slides?'演示文稿':'工作簿'
@@ -39,9 +43,9 @@ export function FilePanel({view,back}:{view:OfficeView;back():void}){
   const [books,setBooks]=useState<Book[]>()
   const [recoverable,setRecoverable]=useState(false)
   const started=useRef('')
-  const {dirty,writing,ready,hasFile,scope,sheet,name}=view.state
+  const {dirty,writing,ready,hasFile}=view.state
   const disabled=!ready||!!view.problem||busy||writing
-  async function run(op:string,key?:string){
+  async function run(op:string,key?:string,file?:Recent){
     setNotice('')
     setBusy(true)
     try{
@@ -50,6 +54,11 @@ export function FilePanel({view,back}:{view:OfficeView;back():void}){
         return
       }
       setBooks(undefined)
+      if(file){
+        const rows=await view.request<Book[]>('list')
+        key=rows.find(row=>!row.recovery&&identity({...row,current:false})===identity(file))?.key
+        if(!key)throw Error('最近文件已变更，请重新打开。')
+      }
       const ok=await view.request<boolean>(op,{key})
       if(!ok)setNotice(slides?(op.startsWith('save')?'未保存演示文稿。':'未切换演示文稿。'):op.startsWith('save')?'未保存，请查看表格底部的提示。':'未切换工作簿，请查看表格底部的提示。')
       else{
@@ -81,22 +90,20 @@ export function FilePanel({view,back}:{view:OfficeView;back():void}){
   useEffect(()=>{
     if(!ready||view.problem||started.current===view.url)return
     started.current=view.url
+    if(launch){
+      consume()
+      if(!slides||launch.action!=='new'||!launch.initial||view.state.dirty||view.state.name!=='未命名演示文稿')
+        void run(launch.action,undefined,launch.file)
+      return
+    }
     if(slides)return
     if(!hasFile)void run('new')
     else void view.request<Book[]>('list').then(rows=>setRecoverable(rows.some(row=>row.recovery)),()=>{})
   },[ready,view.url,view.problem])
   useEffect(()=>{if(dirty)setNotice(value=>value==='已保存'?'':value)},[dirty])
-  return <section className={'zx-office zx-'+view.kind} aria-label={product+' 工作台'}>
+  return <section className={'zx-office zx-'+view.kind} aria-label="文档工作台">
     <header>
-      <button onClick={back} aria-label="返回智询" title={'返回智询，保留当前'+label}><Icon id="back" size={17}/></button>
-      <div className="zx-current zx-book-title">
-        <i className="zx-grid-icon" aria-hidden="true">{slides?'P':'X'}</i>
-        <strong title={name}>{hasFile?name:product+' 工作台'}</strong>
-        {dirty&&<span>未保存</span>}{writing&&<span>智询处理中</span>}
-        {scope&&<span className="zx-range" title={slides?'当前页 / 总页数':(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
-          <bdi>{sheet}</bdi><span>{scope}</span>
-        </span>}
-      </div>
+      {navigation(busy||!!launch&&!ready&&!view.problem)}
       <div className="zx-gap"/>
       <fieldset disabled={disabled}>
         <button onClick={()=>run('new')}>新建</button>

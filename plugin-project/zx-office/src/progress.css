@@ -1,0 +1,12 @@
+.zx-progress{font:inherit;font-size:13px;line-height:1.55;min-width:0;color:inherit}
+.zx-progress>summary{display:flex;align-items:center;cursor:pointer;gap:7px;list-style:none;padding:4px 0}
+.zx-progress>summary:before{content:"";width:6px;height:6px;border-inline-end:1.5px solid currentColor;border-block-end:1.5px solid currentColor;transform:rotate(-45deg);flex:none}
+.zx-progress[open]>summary:before{transform:rotate(45deg) translateY(-2px)}
+.zx-progress>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.zx-progress time{font-variant-numeric:tabular-nums;font-size:12px;opacity:.72;white-space:nowrap}
+.zx-progress ol{margin:4px 0 6px 4px;padding:0 0 0 12px;list-style:none;border-inline-start:2px solid color-mix(in srgb,currentColor 18%,transparent)}
+.zx-progress li{padding:2px 0;overflow-wrap:anywhere}
+.zx-progress small{opacity:.78}
+.ai-send-btn.zx-send{padding:0;box-shadow:none;margin-left:auto;min-width:34px;min-height:34px}
+.ai-send-btn.zx-send:active:not(:disabled){transform:translateY(-2px)}
+.ai-send-btn.zx-send svg{width:16px;height:16px;display:block}

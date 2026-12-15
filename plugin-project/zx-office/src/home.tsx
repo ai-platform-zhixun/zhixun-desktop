@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
-export type Recent = { key:string; name:string; folder:string; current:boolean }
+export type Kind='docs'|'sheets'|'slides'
+export type Recent = {kind?:Kind; key:string; name:string; folder:string; current:boolean }
 export type HomeProps = {
   recent:Recent[]; ready:boolean; busy:boolean; error:string
   current?:{name:string;dirty:boolean}
   enter:(action:'new'|'open'|'resume'|'recent'|'ask', key?:string)=>void
+  launch:(kind:Kind,action:'new'|'open'|'recent',file?:Recent)=>void
   reload:()=>void
 }
 
@@ -26,11 +28,12 @@ function Doc(){
   return <svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><path fill="#4386da" d="M4 1h14l8 8v20q0 2-2 2H4q-2 0-2-2V3q0-2 2-2"/><path fill="#9acaff" d="M18 1v6q0 2 2 2h6"/><path fill="none" stroke="white" strokeWidth="2.2" strokeLinejoin="round" d="m7 13 3.5 11L14 14l3.5 10L21 13"/></svg>
 }
 const starKey='zx-office.stars.v1'
-function identity(f:Recent){return (f.folder+'/'+f.name).toLowerCase()}
+export function identity(f:Recent){return (f.folder.replace(/[\\/]+$/,'')+'/'+f.name).toLowerCase()}
 function loadStars():string[]{
   try{const a=JSON.parse(localStorage.getItem(starKey)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}
 }
 export function Home(p:HomeProps){
+  const [opening,setOpening]=useState(false)
   const [filter,setFilter]=useState('')
   const [section,setSection]=useState('recent')
   const [stars,setStars]=useState(loadStars)
@@ -40,7 +43,7 @@ export function Home(p:HomeProps){
   const flagged=(f:Recent)=>stars.includes(identity(f))
   const query=filter.trim().toLowerCase()
   const files=p.recent.filter(f=>(section==='recent'||(section==='stars'?flagged(f):f.folder===section))&&identity(f).includes(query))
-  const folders=Array.from(new Set(p.recent.map(f=>f.folder)))
+  const folders=Array.from(new Set(p.recent.map(f=>f.folder).filter(Boolean)))
   function toggle(f:Recent){
     const key=identity(f)
     const next=flagged(f)?stars.filter(x=>x!==key):[key,...stars]
@@ -48,39 +51,47 @@ export function Home(p:HomeProps){
     catch{setFail('无法保存收藏，请检查本地存储。')}
   }
   const blocked=p.busy||!p.ready
+  const formats=[['docs','Word 文档','W'],['sheets','Excel 工作簿','X'],['slides','PPT 演示文稿','P']] as const
   return <div className="zx-start">
     <aside aria-label="文档导航">
       <strong><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</strong>
       <button aria-pressed={section==='recent'} onClick={()=>setSection('recent')}><Icon id="clock" size={16}/>最近<small>{p.recent.length}</small></button>
       <button aria-pressed={section==='stars'} onClick={()=>setSection('stars')}><Icon id="star" size={16}/>收藏<small>{p.recent.filter(flagged).length}</small></button>
-      <button disabled={blocked} onClick={()=>p.enter('ask')}><Icon id="chat" size={16}/>AI 问答</button>
+      <button disabled={blocked} onClick={()=>p.enter('ask')}><Icon id="chat" size={16}/>Word 问答</button>
       <h3>文件夹</h3>
-      {folders.length===0?<button disabled={blocked} onClick={()=>p.enter('open')}><Icon id="folder" size={16}/>打开文件</button>:
+      {folders.length===0?<button disabled={blocked} onClick={()=>setOpening(true)}><Icon id="folder" size={16}/>打开文件</button>:
         folders.map(path=><button key={path} title={path} aria-pressed={section===path} onClick={()=>setSection(path)}>
           <Icon id="folder" size={16}/><span>{path.split('\\').pop()||path}</span></button>)}
     </aside>
     <div className="zx-scroll"><main>
       <h1><b>{greeting}。</b>今天从哪里开始？</h1>
       <div className="zx-actions">
-        <button disabled={blocked} title="新建 Word 文档" aria-label="新建 Word 文档" onClick={()=>p.enter('new')}><span>W</span>AI 文档</button>
-        <button disabled={blocked} onClick={()=>p.enter('open')}><Icon id="folder" size={26}/>打开本地文件</button>
+        {formats.map(([kind,label,letter])=><button key={kind} disabled={blocked} title={'新建 '+label} aria-label={'新建 '+label}
+          onClick={()=>p.launch(kind,'new')}><span data-kind={kind}>{letter}</span>{label}</button>)}
+        <button disabled={blocked} onClick={()=>setOpening(true)}><Icon id="folder" size={26}/>打开本地文件</button>
+        {opening&&<dialog ref={node=>{if(node&&!node.open)node.showModal()}} className="zx-open" aria-label="打开本地文件" onCancel={()=>setOpening(false)}>
+          <strong>选择要打开的文件类型</strong>
+          {formats.map(([kind,label,letter])=><button key={kind} onClick={()=>{setOpening(false);p.launch(kind,'open')}}>
+            <span data-kind={kind}>{letter}</span>{label}<Icon id="next" size={15}/></button>)}
+          <button onClick={()=>setOpening(false)}>取消</button>
+        </dialog>}
         {p.current&&<button className="zx-resume" disabled={blocked} onClick={()=>p.enter('resume')} title={p.current.name}><Doc/>继续编辑</button>}
       </div>
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}
         <button onClick={()=>{setFail('');p.reload()}}>关闭</button></div>}
       <div className="zx-list-head">
-        <b>{section==='recent'?'全部文档':section==='stars'?'收藏':section.split('\\').pop()}</b>
+        <b>{section==='recent'?'最近文件':section==='stars'?'收藏':section.split('\\').pop()}</b>
         <label><Icon id="search" size={16}/><input type="search" placeholder="搜索文件名和路径" aria-label="搜索文档" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
       </div>
       <div className="zx-docs">
         {files.map(f=><div key={f.key}>
-          <button className="zx-file" disabled={blocked} onClick={()=>p.enter('recent',f.key)} title={f.folder+'\\'+f.name}>
-            <Doc/><span><b>{f.name}</b><small>{f.folder}</small></span>{f.current&&<small>正在编辑</small>}
+          <button className="zx-file" disabled={blocked} onClick={()=>p.launch(f.kind??'docs','recent',f)} title={f.folder+'\\'+f.name}>
+            <i className="zx-file-type" data-kind={f.kind??'docs'}>{f.kind==='sheets'?'X':f.kind==='slides'?'P':'W'}</i><span><b>{f.name}</b><small>{f.folder}</small></span>{f.current&&<small>正在编辑</small>}
           </button>
           <button className="zx-star" aria-label={(flagged(f)?'取消收藏 ':'收藏 ')+f.name} aria-pressed={flagged(f)} onClick={()=>toggle(f)}><Icon id="star"/></button>
         </div>)}
         {!files.length&&<div className="zx-empty"><Icon id="page" size={38}/>
-          {query?'没有匹配的文档':!p.ready?'正在读取最近文档':section==='stars'?'点击文档旁的星标即可收藏':'暂无最近文件 — 新建或打开一个文件开始使用。'}</div>}
+          {query?'没有匹配的文档':!p.ready?'正在读取最近文档':section==='stars'?'点击文档旁的星标即可收藏':'暂无最近文件，试试新建或打开文件。'}</div>}
       </div>
     </main></div>
   </div>

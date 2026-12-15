@@ -1,4 +1,6 @@
 import { OfficeService } from '../dist/index.js'
+import { execFileSync } from 'node:child_process'
+import { version } from './version.mjs'
 import { createRequire } from 'node:module'
 import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
@@ -14,6 +16,7 @@ let app
 try {
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
+  const integrated=process.argv.includes('--integrated')
   const review=process.argv.includes('--review')
   const showReview=review&&process.argv.includes('--show')
   const file=showReview?join(out,'修订详情-'+Date.now()+'.docx'):join(temp,'contract.docx')
@@ -24,6 +27,10 @@ try {
   await mkdir(join(temp,'engine'))
   if(review)await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑',mcpEnabled:false,mcpBackground:false}))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
+  if(integrated){
+    const {seedOffice}=await import('./integrated-test.mjs')
+    await seedOffice(out,temp)
+  }
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
@@ -37,22 +44,43 @@ try {
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
   const { build }=require('esbuild')
+  const fromBundle=process.argv.includes('--bundle')
+  const client=fromBundle?execFileSync('tar',['-xOf',resolve(import.meta.dirname,'../release/zx-office-'+version+'.tgz'),'package/dist/client.js'],{encoding:'utf8'}):''
   const fixture=await build({stdin:{ contents:`
     import {createRoot} from 'react-dom/client'
     import {createElement} from 'react'
-    import {apply} from './src/client'
+    ${fromBundle?`
+    import * as react from 'react'
+    import * as runtime from 'react/jsx-runtime'
+    let apply
+    window.__ModuleLoader__={load:({id,factory})=>{
+      if(id!=='zx-office')throw Error('Unexpected bundle')
+      apply=factory(key=>({'react':react,'react/jsx-runtime':runtime})[key]).apply
+    }}
+    ${client}
+    `:"import {apply} from './src/client'"}
     const container=document.createElement('div')
     document.body.style='margin:0;color-scheme:light dark'
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
+    const mounted=[]
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='${slides?'zx-slides':sheets?'zx-sheets':'zx-office'}')root.render(createElement(C))}}})
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{mounted.push(key);if(key==='zx-office')root.render(createElement(C))}}})
+    if(mounted.join(',')!=='zx-office')throw Error('Expected only one document panel')
+    window.officePanels=mounted
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
-  await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  await page.exposeFunction('officeCatalog',()=>service.catalog())
+  await page.evaluate(url=>{window.fetch=async(_,options)=>Response.json(JSON.parse(options.body).action==='catalog'?{files:await window.officeCatalog()}:{url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
+  assert.deepEqual(await page.evaluate(()=>window.officePanels),['zx-office'])
+  console.log('PASS single panel zx-office',fromBundle?'from packed client':'from source')
   const click=name=>page.getByRole('button',{name,exact:true}).click()
-  if(slides){
+  if(slides||sheets)await click(slides?'新建 PPT 演示文稿':'新建 Excel 工作簿')
+  if(integrated){
+    const {verifyIntegrated}=await import('./integrated-test.mjs')
+    await verifyIntegrated({app,page,click,out})
+  }else if(slides){
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,app,out,live:process.argv.includes('--live')})
   }else if(sheets){

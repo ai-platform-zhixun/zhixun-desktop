@@ -8,6 +8,7 @@ import { withRevisionDetails } from './revision-details.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting, wordStream, writingRequest } from './writing.mjs'
 import { withSlides } from './slides.mjs'
+import { withAssistant } from './assistant.mjs'
 import { withSheets } from './sheets.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -46,6 +47,7 @@ const adapter = {
     source = withRevisionDetails(file,source,replace)
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
+    source = withAssistant(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
       const hook='      </header>\n\n      {/* AI panel docks on the left'
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+replace(source,hook,'        <RibbonEdgeScroll />\n'+hook)
@@ -80,6 +82,8 @@ const adapter = {
       const model = settings.providers.mimo.model
       settings.providers.mimo.thinking = { [model]: 'none' }
     }`)
+      code=replace(code,'await streamForProvider(provider, config, system, messages, tools, maxTokens, {',`const systemForChat = tools.length ? system + '\\n\\nYour name is 智询. You are the built-in assistant of 文档工作台. Use this name when asked about your identity. Keep the model identifier separate from the assistant name.' : system
+      await streamForProvider(provider, config, systemForChat, messages, tools, maxTokens, {`)
       return replace(code, '        signal: controller.signal,', `        signal: controller.signal,
         ...(wordWriting ? {connectTimeoutMs: ${wordStream.first}} : {}),`)
     }

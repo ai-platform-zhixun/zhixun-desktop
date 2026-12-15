@@ -117,17 +117,22 @@ try {
     await entry.waitFor()
     console.log('PASS expanded document icon, light and dark')
   }
+  assert.equal(await drawer.getByRole('button',{name:/^(Excel|PPT) (工作台|workbench)$/}).count(),0)
+  const home=async()=>{
+    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await entry.click()
+    await page.getByRole('button',{name:'文档首页',exact:true}).click()
+  }
   if(process.argv.includes('--slides')){
-    const slides=drawer.getByRole('button',{name:/PPT 工作台|PPT workbench/})
-    await slides.locator('svg rect[fill="#C44B25"]').waitFor()
-    await slides.click()
+    await home()
+    await page.getByRole('button',{name:'新建 PPT 演示文稿'}).click()
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
     const back=page.locator('.zx-slides').getByRole('button',{name:'返回智询'})
     await back.click()
     await page.locator('.zx-slides-frame').waitFor({state:'hidden'})
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-    await slides.click()
+    await entry.click()
     await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
     await back.click()
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -135,11 +140,16 @@ try {
   }
   if(process.argv.includes('--sheets')){
     await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
-    const excel=drawer.getByRole('button',{name:/Excel 工作台|Excel workbench/})
-    await excel.locator('svg rect[fill="#148456"]').waitFor()
+    let created=false
     const show=async()=>{
-      if(!await excel.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-      await excel.click()
+      if(created){
+        if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+        await entry.click()
+      }else{
+        await home()
+        await page.getByRole('button',{name:'新建 Excel 工作簿'}).click()
+        created=true
+      }
       await page.locator('.zx-book-title').filter({hasText:/xlsx/i}).waitFor({timeout:35000})
     }
     await show()
@@ -215,7 +225,7 @@ try {
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
-  await entry.click()
+  await home()
   const recent=page.locator('.zx-docs button').filter({hasText:demo?'同写演示-':showReview?'修订详情-':'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
