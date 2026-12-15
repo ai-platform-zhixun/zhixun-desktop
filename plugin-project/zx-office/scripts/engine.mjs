@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
+import { withSlides } from './slides.mjs'
 import { withSheets } from './sheets.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -40,6 +41,7 @@ const adapter = {
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
+    source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
       const hook='      </header>\n\n      {/* AI panel docks on the left'
@@ -67,6 +69,14 @@ const adapter = {
       assert.equal(code.split('const settings = sanitizeAiSettings(request.settings)').length,3)
       code=code.replaceAll('const settings = sanitizeAiSettings(request.settings)', 'const settings = officeSettings(sanitizeAiSettings(request.settings), true)')
       code=replace(code, 'const sanitized = sanitizeAiSettings(settings)', 'const sanitized = officeSettings(sanitizeAiSettings(settings), false)')
+      // The shell shares this handler with Sheets and Slides. Leave Excel requests unchanged.
+      code=replace(code,'    const tools = request.tools ?? []',`    const tools = request.tools ?? []
+    const editorPath = new URL(event.sender.getURL(), 'http://localhost').pathname
+    if (editorPath === '/slides/' || (editorPath === '/docs/' &&
+        (tools.some(tool=>tool.name==='write_document') || system?.startsWith('You are the document writer')))) {
+      const model = settings.providers.mimo.model
+      settings.providers.mimo.thinking = { [model]: 'none' }
+    }`)
       return code
     }
     if (file.endsWith('/packages/ai-provider/src/model-heuristics.ts')) {
@@ -153,7 +163,7 @@ const adapter = {
   }
 }
 await mkdir(runtime, { recursive: true })
-for (const app of ['docs','sheets','shell']) {
+for (const app of ['docs','sheets','slides','shell']) {
   if (process.argv[2] && process.argv[2] !== app) continue
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
@@ -163,10 +173,11 @@ for (const app of ['docs','sheets','shell']) {
   await cp(join(root,'package.json'),join(destination,'package.json'))
   if (app === 'shell') {
     await mkdir(join(destination,'web-preloads'),{recursive:true})
-    for (const file of ['client.js','preload-docs.js','preload-sheets.js']) {
+    for (const file of ['client.js','preload-docs.js','preload-sheets.js','preload-slides.js']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
       if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")'))
+      else if(file==='preload-slides.js')await cp(input,output)
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
     async selectWorkbook(choice) {`)

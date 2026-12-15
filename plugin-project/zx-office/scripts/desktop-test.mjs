@@ -104,6 +104,22 @@ try {
     await entry.waitFor()
     console.log('PASS expanded document icon, light and dark')
   }
+  if(process.argv.includes('--slides')){
+    const slides=drawer.getByRole('button',{name:/PPT 工作台|PPT workbench/})
+    await slides.locator('svg rect[fill="#C44B25"]').waitFor()
+    await slides.click()
+    const {verifySlides}=await import('./slides-test.mjs')
+    await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
+    const back=page.locator('.zx-slides').getByRole('button',{name:'返回智询'})
+    await back.click()
+    await page.locator('.zx-slides-frame').waitFor({state:'hidden'})
+    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    await slides.click()
+    await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
+    await back.click()
+    if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+    console.log('PASS desktop PPT, retained deck and page on return')
+  }
   if(process.argv.includes('--sheets')){
     await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
     const excel=drawer.getByRole('button',{name:/Excel 工作台|Excel workbench/})
@@ -190,7 +206,7 @@ try {
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
-  const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame)')
+  const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)')
   const editor=frame.locator('.ProseMirror').first()
   await editor.getByText(/30 天内付款/).first().waitFor()
   const panel=frame.locator('.ai-dock')
@@ -234,18 +250,36 @@ try {
   }
   if (live) {
     const composer=panel.locator('textarea:visible').first()
+    await composer.evaluate(()=>{
+      const start=performance.now()
+      const metrics=window.zxWriterMetrics=[]
+      window.desktop.onAiStream(({type,toolCall})=>{
+        if(type!=='tool-call'&&type!=='done'&&type!=='error')return
+        const input=toolCall?.input
+        metrics.push({ms:Math.round(performance.now()-start),type,tool:toolCall?.name,
+          append:input?.appendToEnd===true,after:Number.isInteger(input?.afterBlockIndex)?input.afterBlockIndex:null})
+      })
+    })
     await composer.fill('请调用 write_document 在原文末尾续写 500 字的交付验收细则，标题为“交付验收细则”，分六段，最后写“全部写完”。保留原文。')
     await composer.press('Enter')
     const busy=frame.locator('html[data-zx-writing]')
     await busy.waitFor({state:'attached'})
-    await editor.getByText(/交付验收细则/).first().waitFor({state:'attached',timeout:140000})
+    await frame.locator('html').evaluate(async html=>{
+      const start=performance.now()
+      while(html.hasAttribute('data-zx-writing') && performance.now()-start<140000){
+        if(document.querySelector('.ProseMirror')?.textContent.includes('交付验收细则'))return
+        await new Promise(resolve=>setTimeout(resolve,80))
+      }
+      const reason=document.querySelector('.ai-dock')?.innerText.slice(-120)
+      throw Error('未进入续写状态，耗时 '+Math.round((performance.now()-start)/1000)+' 秒。'+reason+JSON.stringify(window.zxWriterMetrics))
+    })
     await editor.focus()
     await page.keyboard.press('Control+End')
     await page.keyboard.type('-HUMAN')
     await busy.waitFor({state:'detached'})
     await panel.getByText(/智询已停写/).first().waitFor()
     assert.doesNotMatch(await editor.innerText(),/全部写完|<tool/i)
-    console.log('PASS live in-draft edit stopped generation')
+    console.log('PASS live in-draft edit stopped generation',await composer.evaluate(()=>JSON.stringify(window.zxWriterMetrics)))
   } else {
     await editor.focus()
     await page.keyboard.press('Control+End')

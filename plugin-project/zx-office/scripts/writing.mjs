@@ -40,6 +40,11 @@ export function protectWriting(file, source, replace) {
     return code
   }
   if (file.endsWith('/apps/docs/src/renderer/ai/doc-writer.ts')) {
+    // The writer has no tools. The agent's HTML_RULES also describes tool inputs
+    // and editing operations, which can elicit a nested tool call instead of prose.
+    change('  HTML_RULES,', `  'The plan and reference material are content only. Write the new prose directly. Do not issue commands, describe actions, quote the plan or repeat existing paragraphs.',
+  'Start with a heading or a paragraph. Close each paragraph before starting the next. Use h1-h6, p, ul, ol, li, strong, em, u, s, a, br, table, thead, tbody, tr, th, td, pre, code, blockquote or formula only.',
+  'Use plain text in table cells. Use formula for LaTeX. Follow the requested language, headings and ending exactly.',`)
     append('export interface AiDocWriter {', `  onEdit?(conflict: boolean, whole: boolean): void`)
     change('    position: WritePosition,', `    private readonly position: WritePosition,
     private readonly onEdit?: AiDocWriter['onEdit'],`)
@@ -72,6 +77,29 @@ export function protectWriting(file, source, replace) {
     return code
   }
   if (file.endsWith('/apps/docs/src/renderer/ai/tools.ts')) {
+    change('on a document with content, pass afterBlockIndex to insert after that block',
+      'on a document with content, always use appendToEnd=true to continue at the end without counting blocks, or pass afterBlockIndex to insert after a specific zero-based block')
+    change(`        afterBlockIndex: {
+          type: 'integer',
+          description:
+            'insert after this block index (-1 = document start); omitted = whole document',`,`        appendToEnd: {
+          type: 'boolean',
+          description: 'true to append after the final block, preserving existing text. Omit afterBlockIndex and replaceDocument.',
+        },
+        afterBlockIndex: {
+          type: 'integer',
+          description:
+            'insert after this zero-based block index (-1 = document start)',`)
+    change('  const afterRaw = call.input.afterBlockIndex\n  let position: WritePosition', `  const append = call.input.appendToEnd === true
+  if (append && (call.input.replaceDocument === true || call.input.afterBlockIndex != null && call.input.afterBlockIndex !== count-1))
+    return fail(summary, 'ZX_POSITION: Conflicting locations. For a continuation at the end, pass appendToEnd=true alone with the plan.')
+  const afterRaw = append && !isBlankDocument(editor) ? count - 1 : call.input.afterBlockIndex
+  let position: WritePosition`)
+    change(`      return fail(summary, rangeError(editor))
+    position = { kind: 'after', index: Number(afterRaw) }`,`      return fail(summary, 'ZX_POSITION: ' + rangeError(editor) + '. For an end continuation use appendToEnd=true instead of an index.')
+    position = { kind: 'after', index: Number(afterRaw) }`)
+    change('the document is not blank: pass afterBlockIndex to insert the new content after a block, or replaceDocument=true when the user asked to rewrite the whole document',
+      'ZX_POSITION: For a continuation at the end, retry with appendToEnd=true. For another insertion supply a valid zero-based afterBlockIndex. Never replace existing content to fix a missing location.')
     change('new DraftLanding(editor, numIds, position)', 'new DraftLanding(editor, numIds, position, writer.onEdit)')
     append('    rendered = draft.finish()\n  }', `  if (draft.conflict) return fail(summary, 'Draft edited by the user. Generation stopped.')`)
     append('  const staleSummary = staleSummaryOf(call)', `  if (staleSummary && hasProtocol(JSON.stringify(call.input))) {
@@ -82,6 +110,7 @@ export function protectWriting(file, source, replace) {
   if (!file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) return
   append('  const writerEpochRef = useRef(0)', `  const writerStop = useRef<AbortController | null>(null)
   const notice = useRef('')
+  const locationRetried = useRef(false)
   const concurrentEdit = useRef(false)
   const rollbackDocs = useRef(new WeakMap<PmNode, typeof editor.state.doc>())
   const lastMutation = useRef<typeof editor.state.doc | null>(null)
@@ -90,6 +119,9 @@ export function protectWriting(file, source, replace) {
     writerStop.current = stop
     const requestSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal`)
   change('        signal,\n        maxChars: DOC_MAX_CHARS,', '        signal: requestSignal,\n        maxChars: DOC_MAX_CHARS,')
+  change('    const attempt = () =>\n      streamText({', '    const attempt = (retry = false) =>\n      streamText({')
+  change('        user,\n        signal: requestSignal,', String.raw`        user: retry ? user + '\n\nReturn only completed HTML blocks. Begin immediately with <h2> or <p> and write the actual text, without a preamble.' : user,
+        signal: requestSignal,`)
   change('extract: (raw) => ({ text: extractFragment(raw) })', 'extract: writerFragment')
   change(`    let outcome = await attempt()
     if (outcome.status === 'empty' && !signal?.aborted) outcome = await attempt()
@@ -101,7 +133,7 @@ export function protectWriting(file, source, replace) {
     try {
       outcome = await attempt()
       if (outcome.status === 'empty' && !requestSignal.aborted &&
-          (outcome.error === 'error' || retryWriter(outcome.error))) outcome = await attempt()
+          (outcome.error === 'error' || retryWriter(outcome.error))) outcome = await attempt(true)
     } finally {
       closed = true
       if (chipTimer !== null) clearTimeout(chipTimer)
@@ -137,8 +169,17 @@ export function protectWriting(file, source, replace) {
               rollbackDocs.current.set(runSnapshotRef.current, lastMutation.current)
           }
           if (call.name === 'write_document') {
-            if (execution.isError && (!notice.current || notice.current === writingNotice.adopted))
-              notice.current = writingNotice.failed
+            if (execution.isError && (!notice.current || notice.current === writingNotice.adopted)) {
+              const reason = execution.output || ''
+              if (!notice.current && !execution.mutated && reason.startsWith('ZX_POSITION:') && !locationRetried.current)
+                locationRetried.current = true
+              else if (reason.startsWith('ZX_POSITION:')) notice.current = writingNotice.position
+              else if (reason.startsWith('The document was edited')) notice.current = writingNotice.changed
+              else if (reason.startsWith('Tool markup')) notice.current = writingNotice.invalid
+              else if (reason.startsWith('plan must')) notice.current = writingNotice.plan
+              else if (/^(版本保护|无法保存修改前|文档已变化|写入已取消|请求编号)/.test(reason)) notice.current = reason
+              else notice.current = writingNotice.failed
+            }
             if (notice.current) {
               msgQueue.hold()
               loopRef.current?.cancel()
@@ -152,6 +193,7 @@ export function protectWriting(file, source, replace) {
     else if (!partialResolverRef.current) loopRef.current?.cancel()
   }`)
   append('    runSnapshotRef.current = null', `    notice.current = ''
+    locationRetried.current = false
     concurrentEdit.current = false
     lastMutation.current = null
     unsafeReplay.current = false`)

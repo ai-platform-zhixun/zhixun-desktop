@@ -42,11 +42,18 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
         return () => listeners.delete(listener)
       },
       async aiStreamCancel() { mock.cancelled++ },
-      async aiStream({requestId, messages, tools}) {
+      async aiStream({requestId, messages, tools, system}) {
         mock.requestId = requestId
         const send = chunk => mock.send(chunk, requestId)
         if (tools.length) {
-          if (messages.at(-1).role === 'tool') {
+          if (mock.mode==='location' || mock.mode==='bad-index'){
+            if(mock.attempts)send({type:'delta',text:'已续写。'})
+            else{
+              mock.locations++
+              const position=mock.locations===1||mock.mode==='bad-index'?{afterBlockIndex:9999}:{appendToEnd:true}
+              send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'write_document',input:{plan:'继续在文末写',...position}}})
+            }
+          } else if (messages.at(-1).role === 'tool') {
             send({type:'delta', text:'已续写。'})
           } else {
             const target = mock.mode === 'whole' ? {replaceDocument:true} : {afterBlockIndex:mock.mode === 'pending' ? 4 : 2}
@@ -56,6 +63,8 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
           return
         }
         mock.attempts++
+        mock.cleanWriter=!system.includes('The html tool input')&&system.includes('Write the new prose directly')
+        mock.formatHint=JSON.stringify(messages).includes('Return only completed HTML blocks')
         if (mock.mode === 'invalid' || (mock.mode === 'retry' && mock.attempts === 1)) {
           send({type:'delta', text:'<tool ca'})
           send({type:'delta', text:'ll><p>异常指令</p></tool call>'})
@@ -63,7 +72,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
           return
         }
         send({type:'delta', text:'<p>' + mock.mode + '草稿</p>'})
-        if (mock.mode === 'retry') send({type:'done'})
+        if (mock.mode === 'retry'||mock.mode==='location') send({type:'done'})
         if (mock.mode === 'discard' || mock.mode === 'pending') {
           send({type:'delta', text:'<p>坏尾部<tool_call>异常指令</tool_call></p>'})
           send({type:'error',errorCode:'network'})
@@ -72,7 +81,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     })
   })
   const send = async mode => {
-    await html.evaluate((_,mode) => Object.assign(window.writerTest, {mode, attempts:0}) && true, mode)
+    await html.evaluate((_,mode) => Object.assign(window.writerTest, {mode, attempts:0, locations:0}) && true, mode)
     const count = await frame.locator('.ai-msg-user').count()
     await composer.fill('文档验收 ' + mode)
     await composer.press('Enter')
@@ -90,9 +99,16 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   const attempts = () => html.evaluate(() => window.writerTest.attempts)
   const last = frame.locator('.ai-msg-assistant').last()
   const initial = await editor.innerText()
+  await send('bad-index')
+  await done()
+  assert.equal(await html.evaluate(()=>window.writerTest.locations),2)
+  assert.equal(await attempts(),0)
+  assert.match(await last.innerText(),/确认插入位置/)
+  assert.equal(await editor.innerText(),initial)
   await send('invalid')
   await done()
   assert.equal(await attempts(),2)
+  assert.ok(await html.evaluate(()=>window.writerTest.cleanWriter&&window.writerTest.formatHint))
   assert.equal(await editor.innerText(),initial)
   assert.match(await last.innerText(), /异常格式/)
   await panel.getByRole('button',{name:'重新生成',exact:true}).waitFor()
@@ -169,6 +185,12 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   await done()
   assert.equal(await attempts(),2)
   assert.equal((await editor.innerText()).split('retry草稿').length,2)
+  await send('location')
+  await done()
+  assert.equal(await html.evaluate(()=>window.writerTest.locations),2)
+  assert.equal(await attempts(),1)
+  assert.ok((await editor.innerText()).trimEnd().endsWith('location草稿'))
+  console.log('PASS invalid position bounded, corrected end append writes once')
   await type('Control+Home','SAFE-')
   assert.equal(await panel.getByText('回滚',{exact:true}).count(),0)
   console.log('PASS manual stop, adopt once, retry once, stale rollback hidden')

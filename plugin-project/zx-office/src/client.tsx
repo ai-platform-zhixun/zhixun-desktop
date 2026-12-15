@@ -3,7 +3,7 @@ import { Home, Icon, type Recent } from './home'
 import styles from './office.css'
 import {VersionHistory} from './history'
 import historyStyles from './history.css'
-import { SheetsPanel } from './sheets'
+import { FilePanel } from './sheets'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout']
@@ -29,9 +29,9 @@ export class OfficeView {
   problem = ''
   active?: HTMLElement
   onChange?: () => void
-  constructor(readonly kind:'docs'|'sheets'='docs') {
-    this.frame.title = kind==='docs'?'Word 文档编辑器':'Excel 表格编辑器'
-    this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-sheets-frame'
+  constructor(readonly kind:'docs'|'sheets'|'slides'='docs') {
+    this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
+    this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-'+kind+'-frame'
     this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
     this.frame.referrerPolicy = 'no-referrer'
     this.frame.hidden = true
@@ -41,7 +41,7 @@ export class OfficeView {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
     if (data?.type === 'genoffice:disconnected') {
-      this.problem = this.kind==='docs'?'编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
+      this.problem = this.kind==='docs'?'编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
       this.onChange?.()
@@ -104,12 +104,13 @@ export class OfficeView {
 export function apply(ctx: Context) {
   const view = new OfficeView()
   const sheets = new OfficeView('sheets')
+  const slides = new OfficeView('slides')
   const request:typeof view.request=view.request.bind(view)
   ctx.effect(() => {
     const style = document.createElement('style')
     style.textContent = styles + historyStyles
     document.head.append(style)
-    return () => { view.close(); sheets.close(); style.remove() }
+    return () => { view.close(); sheets.close(); slides.close(); style.remove() }
   },'文档工作台编辑器')
   let current=false
   let showHome=true
@@ -211,7 +212,9 @@ export function apply(ctx: Context) {
       </>}
     </section>
   }
-  function Excel(){return <SheetsPanel view={sheets} back={()=>ctx.layout.selectPanel(null)}/>}
+  function Slides(){return <FilePanel view={slides} back={()=>ctx.layout.selectPanel(null)}/>}
+  ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'zx-slides'},Slides)),'PPT 工作台主面板')
+  function Excel(){return <FilePanel view={sheets} back={()=>ctx.layout.selectPanel(null)}/>}
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'zx-sheets'},Excel)),'表格工作台主面板')
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {join,resolve} from 'node:path'
+import {basename,join,resolve} from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {nativePicker} from './history-test.mjs'
 import {createRequire} from 'node:module'
@@ -100,7 +100,9 @@ export async function verifyAnalysis({page,frame,grid,title,click,out,live}){
     await click('新建')
     await saved.waitFor({state:'hidden'})
     await click('最近工作簿')
-    await page.locator('dialog .zx-file').filter({hasText:'analysis-'}).first().click()
+    const dialog=page.getByRole('dialog',{name:'最近工作簿'})
+    await dialog.locator('.zx-file').filter({hasText:basename(target)}).click()
+    await dialog.waitFor({state:'hidden'})
     await saved.waitFor()
     await until(read,s=>s.tabs?.includes('销售 明细'),'Source tab')
     await title.locator('strong').filter({hasText:'analysis-'}).waitFor()

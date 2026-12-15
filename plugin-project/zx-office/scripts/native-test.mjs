@@ -23,6 +23,7 @@ try {
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
   app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
   const page=await app.firstWindow()
+  const slides=process.argv.includes('--slides')
   const sheets=process.argv.includes('--sheets')
   if(sheets)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
@@ -39,12 +40,15 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='${sheets?'zx-sheets':'zx-office'}')root.render(createElement(C))}}})
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='${slides?'zx-slides':sheets?'zx-sheets':'zx-office'}')root.render(createElement(C))}}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
-  if(sheets){
+  if(slides){
+    const {verifySlides}=await import('./slides-test.mjs')
+    await verifySlides({page,app,out,live:process.argv.includes('--live')})
+  }else if(sheets){
     const {verifySheets}=await import('./sheets-test.mjs')
     await verifySheets({page,app,out,click,service,origin,live:process.argv.includes('--live')})
   }else{
@@ -93,7 +97,47 @@ try {
   } else if (live) {
     if(!process.env.MIMO_API_KEY)throw Error('No MiMo credential')
     if(process.argv.includes('--overlap')){
-      await composer.fill('请用 write_document 在原文末尾追加 350 字的交付验收细则，使用中文，标题为“交付验收细则”，结尾写“细则完毕”。保留前面三段不变。')
+      if(process.argv.includes('--timing')){
+        page.on('console',m=>{ if(m.text().startsWith('WordIPC '))console.log(m.text()) })
+        await frame.locator('html').evaluate(()=>{
+          const bridge=window.desktop
+          const {aiStream,aiStreamCancel}=bridge
+          const jobs=new Map()
+          const report=(job,type)=>console.info('WordIPC',job.stage,type,Math.round(performance.now()-job.start),job.delta,job.reasoning,job.ping)
+          bridge.onAiStream(({requestId,type,text})=>{
+            const job=jobs.get(requestId)
+            if(!job)return
+            if(type==='delta'||type==='reasoning'||type==='ping'){
+              if(type==='delta'&&job.stage==='writer')job.output+=text
+              const first=!job[type]
+              job[type]+=text?.length||1
+              if(!first)return
+            }
+            report(job,type)
+            if(type==='error'||type==='done'){
+              if(job.stage==='writer'){
+                const raw=job.output.trim()
+                console.info('WordIPC format',/^<(p|h[1-6]|ul|ol|table)\b/i.test(raw),/tool|write_document|function|invoke/i.test(raw),raw.includes('交付验收细则'))
+              }
+              jobs.delete(requestId)
+            }
+          })
+          bridge.aiStream=req=>{
+            const job={start:performance.now(),output:'',stage:req.tools.length?'agent':'writer',delta:0,reasoning:0,ping:0}
+            jobs.set(req.requestId,job)
+            report(job,'start')
+            return aiStream(req)
+          }
+          bridge.aiStreamCancel=id=>{
+            const job=jobs.get(id)
+            if(job)report(job,'cancel')
+            return aiStreamCancel(id)
+          }
+        })
+      }
+      const long=process.argv.includes('--long')
+      const length=long?'约 1200':'350'
+      await composer.fill('请用 write_document 在原文末尾追加 '+length+' 字的交付验收细则，'+(long?'分为材料核对、现场核验、问题复核、验收记录四节，每节写三段，每段约一百字。':'')+'使用中文，标题为“交付验收细则”，结尾写“细则完毕”。保留前面三段不变。')
       await composer.press('Enter')
       const writing=frame.locator('html[data-zx-writing]')
       await writing.waitFor({state:'attached'})
@@ -106,6 +150,7 @@ try {
       }
       const before=await editor.innerText()
       console.log('Before typing',Date.now()-started,before.length,'writing',await writing.count())
+      if(!/交付验收细则/.test(before))console.log('Word terminal state',(await frame.locator('.ai-dock').innerText()).slice(-110))
       assert.match(before,/交付验收细则/)
       assert.doesNotMatch(before,/细则完毕/)
       await editor.focus()
@@ -127,7 +172,9 @@ try {
       assert.ok(after.length>during.length)
       await click('保存')
       await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
-      await copyFile(file,join(out,'overlap.docx'))
+      const sample=long?'overlap-long-'+Date.now()+'.docx':'overlap.docx'
+      await copyFile(file,join(out,sample))
+      console.log('Saved sample',sample)
       await click('新建')
       await page.waitForTimeout(500)
       await click('文档首页')
@@ -137,6 +184,11 @@ try {
       assert.match(reopened,/HUMAN-30 天内付款/)
       assert.match(reopened,/交付验收细则/)
       assert.match(reopened,/细则完毕/)
+      if(long){
+        const count=(reopened.match(/[\u4e00-\u9fff]/g)??[]).length
+        console.log('Long document CJK count',count)
+        assert.ok(count>=900)
+      }
       await shot('overlap-reopen')
       console.log('PASS overlap and reopen',reopened.length)
     }else if(process.argv.includes('--presets')){

@@ -60,3 +60,4 @@
 .zx-empty svg{opacity:.65}
 @media(max-width:840px){.zx-start aside{flex-basis:172px}.zx-scroll{padding:36px 19px}.zx-actions button{width:108px}.zx-start h1{font-size:24px}}
 @media(max-width:640px){.zx-start{flex-direction:column}.zx-start aside{flex-flow:row nowrap;flex-basis:auto;padding:6px;flex-shrink:0}.zx-start aside strong,.zx-start aside h3,.zx-start aside h3~button{display:none}.zx-scroll{padding:24px 12px}.zx-actions{margin-bottom:22px}.zx-actions button{width:100px}.zx-office header button{padding:6px}.zx-office .zx-tab{padding:5px}.zx-docs .zx-empty{height:180px}}
+.zx-slides .zx-grid-icon{background:#c44b25}.zx-slides .zx-range{white-space:nowrap}
