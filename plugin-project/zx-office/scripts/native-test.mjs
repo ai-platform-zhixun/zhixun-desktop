@@ -20,7 +20,7 @@ try {
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
-  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false});win.loadURL('dsh-app://app/')})")
+  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
   app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
   const page=await app.firstWindow()
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
@@ -71,7 +71,10 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (live) {
+  if (process.argv.includes('--recovery')) {
+    const { verifyRecovery } = await import('./recovery.mjs')
+    await verifyRecovery({app, page, frame, editor, composer, click, recent, out})
+  } else if (live) {
     if(!process.env.MIMO_API_KEY)throw Error('No MiMo credential')
     if(process.argv.includes('--overlap')){
       await composer.fill('请用 write_document 在原文末尾追加 350 字的交付验收细则，使用中文，标题为“交付验收细则”，结尾写“细则完毕”。保留前面三段不变。')

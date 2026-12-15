@@ -7,7 +7,8 @@ if ([IO.Path]::GetDirectoryName($target) -ne $lab -or [IO.Path]::GetExtension($t
 }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
-$runtime = (Resolve-Path (Join-Path $PSScriptRoot '..\runtime\native-brand\shell')).Path
+$version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
+$runtime = (Resolve-Path (Join-Path $PSScriptRoot "..\runtime\native-brand-$version\shell")).Path
 $processes = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object {
   $_.CommandLine -and $_.CommandLine.Contains($runtime) -and $_.CommandLine.Contains('--web-only') -and !$_.CommandLine.Contains('--type=')
 })

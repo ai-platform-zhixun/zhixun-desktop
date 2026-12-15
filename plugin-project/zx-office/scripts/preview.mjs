@@ -3,11 +3,12 @@ import { mkdir, readFile, writeFile, mkdtemp, rm, cp } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { version } from './version.mjs'
 const root = resolve(import.meta.dirname,'..')
 const desktop = resolve(root,'../../apps/desktop')
 const cache = join(desktop,'.desktop-build')
 const candidate = join(cache,'zx-code-workbench-candidate-011')
-const target = join(cache,'zx-office-local')
+const target = join(cache,'zx-office-'+version)
 const drawer = resolve(root,'../dsh-worktable/01_content')
 const release = join(root,'release')
 const read = file => readFile(file,'utf8')
@@ -22,30 +23,35 @@ await mkdir(target,{recursive:true})
 for (const folder of ['runtime','electron']) {
   if (!existsSync(join(target,folder))) await cp(join(candidate,folder),join(target,folder),{recursive:true})
 }
-const temp = await mkdtemp(join(target,'drawer-'))
-try {
-  for (const file of ['package.json','dsh.plugin.json','cordis.patch.yml','LICENSE','README.md']) {
-    const data = await read(join(drawer,file))
-    await writeFile(join(temp,file),file.endsWith('.json') ? data.replace('"version": "0.1.1"','"version": "0.1.3"') : data)
-  }
-  await cp(join(drawer,'src'),join(temp,'src'),{recursive:true})
-  await cp(join(drawer,'template'),join(temp,'template'),{recursive:true})
-  const entries = join(temp,'src/client/published.tsx')
-  const key = 'export const publishedWorktables: readonly PublishedWorktable[] = ['
-  const roster = await read(entries)
-  assert.equal(roster.split(key).length,2)
-  await writeFile(entries,roster.replace(key,key+'\n  { id: "zx-office", name: "published.office.name", collapseSidebar: true, icon: <img src="/icon.png" width="22" height="22" alt="" draggable={false}/> },'))
-  const locale = join(temp,'src/client/locales.ts')
-  const localized = (await read(locale)).replace("'published.code.name': '代码知识工作台'", "'published.office.name': '文档工作台',\n  'published.code.name': '代码知识工作台'")
-    .replace("'published.code.name': 'Code knowledge workbench'", "'published.office.name': 'Document workbench',\n  'published.code.name': 'Code knowledge workbench'")
-  assert.equal(localized.split('published.office.name').length,3)
-  await writeFile(locale,localized)
-  const builder = (await read(join(drawer,'build.mjs'))).replace("from 'esbuild'", "from '"+new URL('file:///'+join(drawer,'node_modules/esbuild/lib/main.js').replaceAll('\\','/')).href+"'")
-    .replaceAll('  bundle: true,','  bundle: true, nodePaths: ['+JSON.stringify(join(drawer,'node_modules'))+'],')
-  await writeFile(join(temp,'build.mjs'),builder)
-  run(['build.mjs'],temp)
-  pack(temp)
-} finally { await rm(temp,{recursive:true,force:true,maxRetries:4}) }
+// The previous installed preview pins this drawer archive. Reuse the locked
+// package, generating it only when bootstrapping a new local workspace.
+async function buildDrawer() {
+  const temp = await mkdtemp(join(target,'drawer-'))
+  try {
+    for (const file of ['package.json','dsh.plugin.json','cordis.patch.yml','LICENSE','README.md']) {
+      const data = await read(join(drawer,file))
+      await writeFile(join(temp,file),file.endsWith('.json') ? data.replace('"version": "0.1.1"','"version": "0.1.3"') : data)
+    }
+    await cp(join(drawer,'src'),join(temp,'src'),{recursive:true})
+    await cp(join(drawer,'template'),join(temp,'template'),{recursive:true})
+    const entries = join(temp,'src/client/published.tsx')
+    const key = 'export const publishedWorktables: readonly PublishedWorktable[] = ['
+    const roster = await read(entries)
+    assert.equal(roster.split(key).length,2)
+    await writeFile(entries,roster.replace(key,key+'\n  { id: "zx-office", name: "published.office.name", collapseSidebar: true, icon: <img src="/icon.png" width="22" height="22" alt="" draggable={false}/> },'))
+    const locale = join(temp,'src/client/locales.ts')
+    const localized = (await read(locale)).replace("'published.code.name': '代码知识工作台'", "'published.office.name': '文档工作台',\n  'published.code.name': '代码知识工作台'")
+      .replace("'published.code.name': 'Code knowledge workbench'", "'published.office.name': 'Document workbench',\n  'published.code.name': 'Code knowledge workbench'")
+    assert.equal(localized.split('published.office.name').length,3)
+    await writeFile(locale,localized)
+    const builder = (await read(join(drawer,'build.mjs'))).replace("from 'esbuild'", "from '"+new URL('file:///'+join(drawer,'node_modules/esbuild/lib/main.js').replaceAll('\\','/')).href+"'")
+      .replaceAll('  bundle: true,','  bundle: true, nodePaths: ['+JSON.stringify(join(drawer,'node_modules'))+'],')
+    await writeFile(join(temp,'build.mjs'),builder)
+    run(['build.mjs'],temp)
+    pack(temp)
+  } finally { await rm(temp,{recursive:true,force:true,maxRetries:4}) }
+}
+if (!existsSync(join(release,'dsh-worktable-0.1.3.tgz'))) await buildDrawer()
 const manifest = JSON.parse(await read(join(cache,'visual-studio-1.8.123','preview-plugins.json')))
 assert.ok(manifest.plugins.some(p=>p.name==='zx-visual-workbench' && p.version==='1.8.123'))
 const slot = manifest.plugins.find(item=>item.name==='dsh-worktable')
@@ -53,7 +59,7 @@ slot.version='0.1.3'
 slot.directory='zx-office'
 slot.artifact='release/dsh-worktable-0.1.3.tgz'
 delete slot.artifactOverride
-manifest.plugins.push({name:'zx-office',version:'0.2.1',directory:'zx-office',artifact:'release/zx-office-0.2.1.tgz',
+manifest.plugins.push({name:'zx-office',version,directory:'zx-office',artifact:'release/zx-office-'+version+'.tgz',
   patch:'cordis.patch.yml',files:['dist/index.js','dist/client.js','dist/LICENSE','dist/NOTICE']})
 process.env.DSH_DESKTOP_PLUGINS_MANIFEST = join(target,'preview-plugins.json')
 await writeFile(process.env.DSH_DESKTOP_PLUGINS_MANIFEST, JSON.stringify(manifest,null,2))

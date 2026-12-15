@@ -3,10 +3,12 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
+import { version } from './version.mjs'
+import { protectWriting } from './writing.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
-const runtime = join(plugin, 'runtime','native-brand')
+const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
@@ -24,6 +26,11 @@ const adapter = {
   name: 'zx-office-preview', enforce: 'pre',
   transform(source, id) {
     const file = id.replaceAll('\\','/')
+    const protectedSource = protectWriting(file, source, replace)
+    if (protectedSource !== undefined) {
+      if (!file.endsWith('/AiPanel.tsx')) return protectedSource
+      source = protectedSource
+    }
     if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
       // The renderer can choose a supported model but never sees a credential
       // or controls the destination of an authenticated request.
@@ -46,6 +53,7 @@ const adapter = {
     if (/\/apps\/docs\/src\/renderer\/i18n\/ai\/[^/]+\.ts$/.test(file)&&!file.endsWith('/zh.ts'))return source.replace(/(aiPanelTitle:\s*)['"]Genspark['"]/, "$1'智询'")
     if (file.endsWith('/apps/docs/src/renderer/i18n/ai/zh.ts')) {
       return source.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询'")
+        .replace("aiWorkedSteps: '已完成 · {n} 个步骤'", "aiWorkedSteps: '操作记录 · {n} 个步骤'")
         .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询'")
         .replace(/aiCreditsExhausted: '[^']*'/, "aiCreditsExhausted: '模型额度不足，请检查智询的模型配置'")
     }
