@@ -35,7 +35,7 @@ export function SheetsPanel({view,back}:{view:OfficeView;back():void}){
   const [books,setBooks]=useState<Book[]>()
   const [recoverable,setRecoverable]=useState(false)
   const started=useRef('')
-  const {dirty,writing,ready,hasFile,scope,name}=view.state
+  const {dirty,writing,ready,hasFile,scope,sheet,name}=view.state
   const disabled=!ready||!!view.problem||busy||writing
   async function run(op:string,key?:string){
     setNotice('')
@@ -88,7 +88,9 @@ export function SheetsPanel({view,back}:{view:OfficeView;back():void}){
         <i className="zx-grid-icon" aria-hidden="true">X</i>
         <strong title={name}>{hasFile?name:'Excel 工作台'}</strong>
         {dirty&&<span>未保存</span>}{writing&&<span>智询处理中</span>}
-        {scope&&<span title="当前选区">{scope}</span>}
+        {scope&&<span className="zx-range" title={(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
+          <bdi>{sheet}</bdi><span>{scope}</span>
+        </span>}
       </div>
       <div className="zx-gap"/>
       <fieldset disabled={disabled}>

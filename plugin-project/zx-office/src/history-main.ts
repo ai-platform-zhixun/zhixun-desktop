@@ -6,7 +6,7 @@ import { isDiskEncrypted as zxEncrypted } from './docx-encryption'
 let zxStore: WordHistory | undefined
 function zxHistory() {
   if (!zxStore) {
-    zxStore = new WordHistory(userDataPath('zx-versions.sqlite'),zxProtection)
+    zxStore = new WordHistory(userDataPath('zx-versions.sqlite'),historyProtection(zxProtection,zxDesktopManifest))
     app.once('will-quit',()=>{ zxStore?.close(); zxStore = undefined })
   }
   return zxStore

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { once } from 'node:events'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { readFile, writeFile, stat, utimes } from 'node:fs/promises'
+import { readFile, writeFile, stat, utimes, readdir, mkdir, copyFile } from 'node:fs/promises'
 
 export async function nativePicker(path){
   await promisify(execFile)('pwsh',['-NoProfile','-File',join(import.meta.dirname,'dialog.ps1'),'-Path',path],{windowsHide:true,timeout:18000})
@@ -60,17 +60,32 @@ export async function verifyHistory({service,origin,app,page,frame,editor,file,c
   await click('关闭版本历史')
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1280,820))
   assert.deepEqual(await readFile(file),original)
+  const storageState=async()=>{
+    const files=await readdir(service.profile)
+    console.log('Local state present',files.includes('Local State'), 'size', await stat(join(service.profile,'Local State')).then(s=>s.size,()=>0))
+  }
+  await storageState()
   const child=service.child
   const exit=once(child,'exit')
   child.kill()
   await exit
   await page.getByRole('button',{name:'重新连接'}).waitFor()
+  if(process.argv.includes('--fresh-profile')){
+    // Restart this synthetic fixture with the same Windows account but no Chromium profile keys.
+    const fresh=join(service.profile,'empty-profile')
+    await mkdir(fresh)
+    await copyFile(join(service.profile,'zx-versions.sqlite'),join(fresh,'zx-versions.sqlite'))
+    service.profile=fresh
+    assert.deepEqual(await readdir(fresh),['zx-versions.sqlite'])
+    console.log('PASS isolated restart with only the saved version database')
+  }
   const url=await service.start(origin)
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await click('重新连接')
   await page.getByText('有待恢复草稿').waitFor()
   await click('文档首页')
   await click('版本历史')
+  await storageState()
   try{await preview.getByText(/RECOVER-HUMAN/).first().waitFor()}
   catch(e){console.log('After reconnect',(await dialog.innerText()).slice(-350));throw e}
   await click('打开为副本')

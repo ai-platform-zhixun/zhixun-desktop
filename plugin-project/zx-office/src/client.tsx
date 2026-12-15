@@ -15,7 +15,7 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string;hasFile?:boolean;scope?:string }
+type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string;hasFile?:boolean;scope?:string;sheet?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing

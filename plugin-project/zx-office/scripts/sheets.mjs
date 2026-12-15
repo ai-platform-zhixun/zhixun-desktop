@@ -31,11 +31,79 @@ export function withSheets(file,code,replace,brand){
     change('cellRange.setValues([[{ s: fromNeutralStyle(entry.style) as IStyleData }]])','cellRange.setValues([[{ ...keepFormula, s: fromNeutralStyle(entry.style) as IStyleData }]])')
     change('cellRange.setValues([[{ custom: { ...existing, ...flags } }]])','cellRange.setValues([[{ ...keepFormula, custom: { ...existing, ...flags } }]])')
   }
+  if(file.endsWith('/apps/sheets/src/renderer/ai/tools.ts')){
+    change('  if (raw === undefined || raw === null) return { sheetId: undefined }',
+      '  if (raw === undefined || raw === null) return { sheetId: info.selectionFrozen ? info.sheetId : undefined }')
+    change('  proposeOperations(\n    operations:', '  zxCanRead?:()=>boolean\n  proposeOperations(\n    operations:')
+    // A formula hold during import can outlast the upstream fixed 300 ms delay.
+    // Wait for actual results across all affected sheets, sharing one deadline.
+    change('          const lines: string[] = []\n          const redactions = deps.redactions?.() ?? NO_REDACTIONS',`          const deadline=performance.now()+5000
+          while(performance.now()<deadline){
+            if(deps.zxCanRead&&!deps.zxCanRead())return {output:base,mutated:true,summary}
+            const pending=[...bySheet].some(([id,addresses])=>{
+              const cells=deps.readCells(addresses,id)
+              return addresses.some(addr=>cells[addr]?.formula && cells[addr].value==null)
+            })
+            if(!pending)break
+            await new Promise(resolve=>setTimeout(resolve,100))
+          }
+          const lines: string[] = []
+          const redactions = deps.redactions?.() ?? NO_REDACTIONS`)
+    change("      'charts(add_chart/edit_chart/delete_visual/add_sparkline/add_shape/edit_shape/add_image) | ' +",
+      "      'charts(add_chart/edit_chart/delete_visual/add_sparkline/add_shape/edit_shape/add_image). Create sheets first, refresh sheet IDs, then write the data. Check formula results and send add_chart in a separate batch after the source is ready. ' +")
+  }
+  if(file.endsWith('/apps/sheets/src/renderer/visual-edit-sync.ts')){
+    change('async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {',`const zxSyncJobs=new WeakMap<object,Promise<void>>()
+export async function zxFlushCharts(ctx: VisualSyncContext):Promise<void>{
+  const queue=ctx.chartSyncRef.current
+  if(queue.timer){clearTimeout(queue.timer);queue.timer=null}
+  await runChartDataSync(ctx)
+}
+function runChartDataSync(ctx:VisualSyncContext):Promise<void>{
+  const key=ctx.chartSyncRef.current
+  const next=(zxSyncJobs.get(key)??Promise.resolve()).catch(()=>{}).then(()=>zxSyncNow(ctx))
+  zxSyncJobs.set(key,next)
+  return next
+}
+async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
+    change('    void runChartDataSync(ctx)','    void runChartDataSync(ctx).catch(()=>ctx.setMessage("图表数据刷新失败，请核对来源后重试。"))')
+  }
+  if(file.endsWith('/apps/sheets/src/renderer/ai/workbook-readers.ts')){
+    // Default reads and the context's sheetId must agree with the frozen selection.
+    change("  if (state) {\n    const worksheet = workbook?.getActiveSheet()\n    if (!workbook || !worksheet)",`  if (state) {
+    const worksheet = frozen ? workbook?.getSheetBySheetId(frozen.sheetId) : workbook?.getActiveSheet()
+    if (!workbook || !worksheet)`)
+  }
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
     const start=code.indexOf('  useEffect(() => {\n    const handlers = mcpSheetHandlersRef')
     const end=code.indexOf('  /// Re-renders the floating visuals',start)
     if(start<0||end<start||!code.slice(start,end).includes('installSheetsMcpBridge'))throw Error('Unknown Sheets bridge')
     change(code.slice(start,end),editor+'\n')
+    change('  resetCalculationMode,','  isManualCalculation,\n  resetCalculationMode,')
+    change('  flushPendingChartDataSync,','  zxFlushCharts,\n  flushPendingChartDataSync,')
+    change('      proposeOperations,\n      createDocument:', '      zxCanRead:()=>zxRun.current.active&&!zxRun.current.changed,\n      proposeOperations,\n      createDocument:')
+    // Calculated values can feed a chart on a different sheet from the manual edit.
+    // Keep them out of the user-edit journal while notifying the native chart sync.
+    change('        if (options?.fromFormula) return\n        // The copy finished',`        if(options?.fromFormula){
+          const state=lazyWorkbookRef.current
+          if(event.id===SET_RANGE_VALUES_MUTATION&&state&&
+            (state.file.visuals.length||state.editJournal.visualAdds.length)&&journalSize(state.editJournal)>0){
+            const params=event.params as {subUnitId?:string;cellValue?:unknown}|undefined
+            const bounds=cellValueBounds(params?.cellValue)
+            if(bounds&&params?.subUnitId)queueChartDataSync(params.subUnitId,bounds)
+          }
+          return
+        }
+        // The copy finished`)
+    change('    if (!instruction || aiBusy) return',`    if (!instruction || aiBusy) return
+    const target=aiScopeDismissed?null:aiScope
+    const zxScopeKey=JSON.stringify([target?.sheetId??univerRef.current?.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetId(),target?.a1??null])
+    if(retryIndex!==undefined&&chat[retryIndex]?.zxScopeKey!==zxScopeKey){
+      setMessage('选区已变化，请回到原工作表和选区重试，或重新发送指令。')
+      return
+    }`)
+    change('      text: instruction,\n      tools: [],\n      persisted,','      text: instruction,\n      tools: [],\n      zxScopeKey,\n      persisted,')
+    change('{ label: scopeLabel(aiScope.a1, aiScope.columns ?? null, t) }','zxQuotedScope(aiScope)')
     change('async function handleInspectWorkbook(): Promise<void> {',`async function handleInspectWorkbook(choice?:string): Promise<void> {
     if(lazyWorkbookRef.current && (!await commitActiveEditor()||zxDirtySheet()||agentLoopRef.current?.busy)){
       setMessage('请先停止生成并保存当前工作簿。')
@@ -46,6 +114,7 @@ export function withSheets(file,code,replace,brand){
   const zxRun=useRef({active:false,changed:false,applying:false})
   // The inline undo button targets the current top of Univer's shared undo stack.
   // Once another command intervenes, the old batch no longer owns those steps.
+  const zxEditVersion=useRef(0)
   const zxUndo=useRef(false)
   function zxExpireUndo(){
     if(!zxUndo.current)return
@@ -62,7 +131,8 @@ export function withSheets(file,code,replace,brand){
     change('          const finalText = truncated','          const finalText = zxRun.current.changed ? zxConflict : truncated')
     change('  function handleNewChat(): void {',`  function handleNewChat(): void {
     if(zxRun.current.active){setMessage('请先停止生成。');return}`)
-    change('        if (SHEET_LIFECYCLE_MUTATIONS.has(event.id)) {',`        if(!zxRun.current.applying)zxExpireUndo()
+    change('        if (SHEET_LIFECYCLE_MUTATIONS.has(event.id)) {',`        zxEditVersion.current++
+        if(!zxRun.current.applying)zxExpireUndo()
         if(zxRun.current.active&&!zxRun.current.applying&&event.id!==SET_ZOOM_OPERATION&&event.id!==SET_ZOOM_COMMAND){
           zxRun.current.changed=true
           setMessage(zxConflict)
@@ -84,7 +154,27 @@ export function withSheets(file,code,replace,brand){
       if(!zxUndo.current||editingCellRef.current||zxRun.current.active||saveGateRef.current.busy)return
       zxExpireUndo()
     }`)
-    change('      return handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',`      const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)
+    change('      return handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',`      const state=lazyWorkbookRef.current
+      const runtime=univerRef.current
+      if(state&&runtime&&journalSize(state.editJournal)>0&&
+        (state.file.visuals.some(v=>v.kind==='chart')||state.editJournal.visualAdds.some(v=>v.kind==='chart'))){
+        const revision=zxEditVersion.current
+        try{
+          // The input mutation can precede the formula engine's first calculation by a debounce.
+          if(state.formulaMode&&!isManualCalculation(runtime)){
+            await runtime.univerAPI.getFormula().onCalculationResultApplied(8000)
+          }
+          await zxFlushCharts(visualSyncContext())
+          if(state!==lazyWorkbookRef.current||revision!==zxEditVersion.current||editingCellRef.current){
+            if(mode!=='recovery')setMessage('刷新图表时工作簿有新修改，请再次保存。')
+            return {ok:false}
+          }
+        }catch{
+          if(mode!=='recovery')setMessage('图表计算尚未完成，请核对来源后重试。')
+          return {ok:false}
+        }
+      }
+      const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)
       if(mode!=='recovery'&&result.ok)zxExpireUndo()
       return result`)
     change('          if (stillMatches) return null','          if (stillMatches) {zxRun.current.applying=true;return null}')
@@ -101,7 +191,10 @@ export function withSheets(file,code,replace,brand){
     return code.slice(0,start)+'export function GensparkMark({size=18}:{size?:number}){return <img width={size} height={size} src="'+brand+'" alt="" draggable={false} />}'+code.slice(end+2)
   }
   if(file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx'))change('<strong>Genspark AI</strong>','<strong>智询</strong>')
-  if(file.endsWith('/apps/sheets/src/renderer/ai/AiChatPanel.tsx'))change('          Genspark\n','          智询\n')
+  if(file.endsWith('/apps/sheets/src/renderer/ai/AiChatPanel.tsx')){
+    change('          Genspark\n','          智询\n')
+    change('  readonly scope?: AiScopeQuoteData | undefined','  readonly zxScopeKey?: string\n  readonly scope?: AiScopeQuoteData | undefined')
+  }
   if(file.endsWith('/apps/sheets/src/renderer/i18n/ai/zh.ts'))code=code.replaceAll('Genspark 账号','智询账号').replaceAll('登录 Genspark','登录智询')
   return code
 }

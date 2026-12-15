@@ -15,6 +15,9 @@
 .zx-office-frame{position:fixed;border:0;z-index:2;background:white}
 .zx-office-frame[hidden]{display:none!important}
 .zx-book-title{display:flex;align-items:center;gap:9px;padding-inline:8px;min-width:0}
+.zx-book-title .zx-range{display:flex;align-items:center;gap:5px;min-width:0;font-variant-numeric:tabular-nums;color:inherit}
+.zx-range bdi{max-width:min(16vw,180px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.zx-book-title .zx-range span{color:inherit;white-space:nowrap}
 .zx-grid-icon{display:grid;place-items:center;width:20px;height:22px;border-radius:4px;background:#148456;color:white;font:bold 14px system-ui}
 .zx-office .zx-books{width:min(92vw,540px);max-height:76vh;border:1px solid var(--border);padding:0;margin:auto;background:var(--paper);color:inherit;border-radius:12px;box-shadow:0 12px 50px #0003}
 .zx-books::backdrop{background:rgba(10,17,32,.34)}

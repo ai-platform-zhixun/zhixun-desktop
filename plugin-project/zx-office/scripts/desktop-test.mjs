@@ -172,6 +172,15 @@ try {
       assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
       console.log('PASS installed Excel live edit, recalc 120, history and recent reopen')
     }
+    if(process.argv.includes('--analysis')){
+      const {verifyAnalysis}=await import('./sheets-analysis.mjs')
+      await action('新建')
+      await saved.waitFor({state:'hidden'})
+      await page.locator('.zx-sheets fieldset:not([disabled])').waitFor()
+      await verifyAnalysis({page,frame:sheet,grid,title:page.locator('.zx-book-title'),click:action,
+        out:resolve(import.meta.dirname,'../.evidence'),live})
+      console.log('PASS installed multi-sheet analysis')
+    }
     await action('返回智询')
     await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()

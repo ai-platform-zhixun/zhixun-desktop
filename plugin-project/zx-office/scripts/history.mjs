@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 const source = file => resolve(import.meta.dirname,'../src',file).replaceAll('\\','/')
 const guard = JSON.stringify(source('write-guard.ts'))
 const store = JSON.stringify(source('history-store.ts'))
+const protection = JSON.stringify(source('history-protection.ts'))
+const hostManifest = JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/package.json'))
 const main = readFileSync(source('history-main.ts'),'utf8')
 const renderer = readFileSync(source('history-editor.ts'),'utf8')
 
@@ -35,7 +37,9 @@ export function withHistory(file,code,replace) {
     change('        const savedPath = notifyFileSaved(event.sender, result.filePath)',`        const savedPath = notifyFileSaved(event.sender, result.filePath)
         try { zxForkChat(event.sender.id,sourcePath,savedPath) }
         catch { console.warn('Word conversation was not copied to the new file') }`)
-    return code+'\nimport { WordHistory } from '+store+'\n'+main
+    return code+'\nimport { WordHistory } from '+store+
+      '\nimport { historyProtection } from '+protection+
+      '\nconst zxDesktopManifest='+hostManifest+'\n'+main
   }
   if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts'))
     return code+'\nimport { bindHistory } from '+guard+'\n'+renderer

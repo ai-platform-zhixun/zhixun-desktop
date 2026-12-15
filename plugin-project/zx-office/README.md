@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机候选预览 v0.3.0。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
+Windows 本机候选预览 v0.3.1。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
 
 工具栏放不下时，点右侧箭头查看后面的命令，点左侧箭头返回。工具栏完整显示或折叠时，箭头自动隐藏。
 
@@ -18,12 +18,14 @@ Windows 本机候选预览 v0.3.0。用桌面快捷方式进入「工作台 → 
 - 选中文字，点浮动的 AI 入口，写明修改要求并选择「加入队列」。重复选取其他段落，核对后在左侧一次发送。第一次调用写入工具前保留「智询修改前」版本，保护失败时拒绝该次写入。可以手动「保留当前版本」。
 - 未保存正文停止输入约 1.2 秒、持续输入约 8 秒时尝试更新草稿。输入法组字、加载、保存、智询写作期间暂缓。以「草稿已保留」提示为准，中断前未落盘的编辑仍可能丢失。确认保存后移除本次编辑的自动草稿。默认不把新建文档静默写到磁盘文件。
 - 中断后重新连接或重启，从首页或编辑页打开「版本历史」。同一文档展示正文首末差异范围，预览最多 10 万字符。点「打开为副本」前会先保留当前未保存版本。核对副本后另存为新文件，确认无误再手动删除旧草稿。原件在磁盘被改写、移动或删除时，普通保存会被阻止，请另存为新文件。
-- 记录在工作台本机配置目录的 zx-versions.sqlite。DOCX 与预览用 AES-256-GCM 加密，随机密钥由 Electron safeStorage 保护。文件名、时间与路径等索引信息未加密。仅适合当前 Windows 用户。单份 DOCX 上限 32 MB，记录负载总计上限 256 MB。每次编辑保留一份自动草稿，每个文档保留最近 20 份其他版本。达到上限时请删除无用版本。密码文档沿用原生恢复机制，不进入历史，需手动保存。
+- 记录在工作台本机配置目录的 zx-versions.sqlite。DOCX 与预览用 AES-256-GCM 加密，从 v0.3.1 起在 Windows 用当前用户的 DPAPI 直接保护每份随机密钥，沿用桌面工程锁定的 koffi 3.1.1。旧记录仍通过 Electron safeStorage 读取。旧版客户端无法读取新版生成的加密快照，回退前请先保存文档。文件名、时间与路径等索引信息未加密。仅适合当前 Windows 用户。单份 DOCX 上限 32 MB，记录负载总计上限 256 MB。每次编辑保留一份自动草稿，每个文档保留最近 20 份其他版本。达到上限时请删除无用版本。密码文档沿用原生恢复机制，不进入历史，需手动保存。
 - scripts/history.mjs 对接原生读写、另存和 AI 工具。src/history-store.ts、history-main.ts 与 history-editor.ts 分别负责本地存储、主进程通信和编辑器快照，write-guard.ts 保护 AI 写入，history.tsx 提供版本界面。构建时只改变候选版运行时。
 
 ## Excel 工作台
 
 桌面「工作台 → Excel 工作台」使用绿色表格图标，直接进入 KnowWork 原生 Sheets。新建、打开、最近、保存、另存为在顶部。选中连续单元格后核对标题栏显示的范围，再向智询描述要修改的订单号和字段。工作簿和 Word 各有自己的编辑器及会话。生成期间手动改表会拦截后续自动写入，已完成的修改请核对后再保存。处理重要原件先另存一份。最近列表仅记录本地 XLSX 路径，未命名工作簿的恢复依赖原生恢复副本写入完成。
+
+v0.3.1 可用框选的销售明细生成跨表汇总和原生图表。选中含表头的数据，给智询发送「在新表按区域用 SUMIFS 汇总已完成的销售额，再用汇总结果做柱形图」。工具读取数据时优先使用发送时选中的工作表。选区旁显示表名，生成中切换标签仍显示本轮操作的来源。重试失败请求需保留当时的工作表和框选范围。生成的新工作表和图表在原工作簿内，切到新表即可查看。保存前核对金额和公式。图表源范围遵循原版最多 2000 个单元格的限制，建议先汇总大表。
 
 src/sheets.tsx 管理工作台标题栏和最近列表。scripts/sheets.mjs 将 src/sheets-editor.ts、src/sheets-main.ts 接入原生选区、编辑日志、文件选择和保存流程。scripts/sheets-engine.ps1 在本机用 stable MSVC Rust、Visual Studio C++ Build Tools 和两个 Cargo.lock 构建 XLSX 引擎及 Windows 剪贴板助手。默认离线使用 runtime/sheets-vendor 或本机 Cargo 缓存。先运行 npm.cmd run native:sheets 再打包。源码备份不包含原版工程、运行时和编译缓存。
 
@@ -42,8 +44,12 @@ node scripts/home-test.mjs
 node scripts/native-test.mjs
 node scripts/native-test.mjs --recovery
 node scripts/native-test.mjs --history
+node scripts/native-test.mjs --history --fresh-profile
 node scripts/native-test.mjs --ribbon
-node scripts/native-test.mjs --sheets
+node scripts/native-test.mjs --sheets --rapid --conflict
+node scripts/native-test.mjs --sheets --analysis
+node scripts/native-test.mjs --sheets --analysis --immediate
+node scripts/native-test.mjs --sheets --recover-book
 npm.cmd run dev
 pwsh -NoProfile -File scripts/package.ps1
 node scripts/desktop-test.mjs --ribbon
@@ -51,7 +57,7 @@ node scripts/desktop-test.mjs --ribbon
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头和横向滚动。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写 runtime/native-brand-0.3.0，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写 runtime/native-brand-0.3.1，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--history 在合成样本上中断独立编辑器，验证重连、恢复副本、外部变更拦截和人工内容保留。以下命令会消耗真实模型用量，按验收需要运行。
 
@@ -62,8 +68,11 @@ node scripts/native-test.mjs --live --presets
 node scripts/native-test.mjs --live --overlap
 node scripts/native-test.mjs --live --batch
 node scripts/native-test.mjs --sheets --live
-node scripts/desktop-test.mjs --live --ribbon --drawer --sheets
+node scripts/native-test.mjs --sheets --analysis --live
+node scripts/desktop-test.mjs --live --ribbon --drawer --sheets --analysis
 ```
+
+--analysis 在独立配置中创建合成工作簿，核对工作表、SUMIFS 结果和图表缓存，--immediate 会在改完明细后立刻保存。--history --fresh-profile 只将隔离测试的版本数据库复制到新配置再启动，验证旧会话无须原浏览器配置即可解密新草稿。
 
 scripts/inspect.mjs 和 scripts/dialog.ps1 仅用于独立验收桌面实例，edit 步骤会调用真实模型。对照原版.cmd 启动独立原版进行对照。scripts/reference.mjs --upstream --home 记录原版首页。
 

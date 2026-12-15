@@ -7,12 +7,22 @@
     const state=lazyWorkbookRef.current
     return !!state && (journalSize(state.editJournal)>0 || redactionsPendingSave() || slicersDirtyRef.current)
   }
+  function zxScopeName(scope:FrozenSelection|null|undefined){
+    if(!scope)return ''
+    return univerRef.current?.univerAPI.getActiveWorkbook()?.getSheetBySheetId(scope.sheetId)?.getSheetName()??''
+  }
+  function zxQuotedScope(scope:FrozenSelection|null){
+    if(!scope)return undefined
+    const label=scopeLabel(scope.a1,scope.columns??null,t)
+    return {label:zxScopeName(scope)+' · '+label}
+  }
+  const zxTarget=aiRunScope===undefined?(aiScopeDismissed?null:aiScope):aiRunScope
   zxHandlers.current={
     status:()=>({
       name:workbookFile?.name??'Excel 工作台', dirty:zxDirtySheet(), writing:aiBusy,
       ready:!!univerRef.current&&!workbookOpeningRef.current,
       hasFile:!!lazyWorkbookRef.current,
-      scope:aiScopeDismissed?'':aiScope?.a1??'',
+      scope:zxTarget?.a1??'',sheet:zxScopeName(zxTarget),
     }),
     request:async(op,key)=>{
       if(op==='list')return window.desktopApi.zxList()

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { historyProtection } from '../src/history-protection.ts'
 import { WordHistory } from '../src/history-store.ts'
 import { bindHistory, guardDocumentTool } from '../src/write-guard.ts'
 
@@ -12,6 +13,19 @@ const protection={encryptString:key=>Buffer.from(key),decryptString:bytes=>bytes
 const bytes=Buffer.from('PK\x03\x04private-docx-data')
 const session=randomUUID()
 const version={session,file:'invoice.docx',name:'invoice.docx',kind:'draft',text:'private-preview',bytes}
+
+test('Windows snapshots survive a fresh session, legacy reads and tamper detection',{skip:process.platform!=='win32'},()=>{
+  const manifest=join(import.meta.dirname,'../../../apps/desktop/package.json')
+  const create=()=>historyProtection(protection,manifest)
+  const plaintext=randomUUID()
+  const sealed=create().encryptString(plaintext)
+  assert.ok(!sealed.includes(plaintext))
+  assert.equal(create().decryptString(sealed),plaintext)
+  assert.equal(create().decryptString(protection.encryptString(plaintext)),plaintext)
+  const corrupt=Buffer.from(sealed)
+  corrupt[corrupt.length-1]^=1
+  assert.throws(()=>create().decryptString(corrupt))
+})
 
 test('rolling drafts are per session and version retention is per document',()=>{
   const store=new WordHistory(':memory:',protection)
