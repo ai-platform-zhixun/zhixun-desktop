@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
+import { withRevisionDetails } from './revision-details.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withSlides } from './slides.mjs'
@@ -22,6 +23,7 @@ const ribbonFiles = ['ribbon-edge-scroll.tsx','ribbon-fit-motion.ts','ribbon-edg
 execFileSync('git',['diff','--quiet',ribbonRevision,'--',...ribbonFiles],{cwd:ui})
 const ribbonEntry = JSON.stringify(join(ui,ribbonFiles[0]).replaceAll('\\','/'))
 const ribbonStyles = await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8')
+const revisionStyles = await readFile(join(plugin,'src/revision-details.css'),'utf8')
 const bandStyles = await readFile(join(plugin,'src/ribbon.css'),'utf8')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
 // The editor is on a separate loopback origin. Embed the same local desktop
@@ -41,6 +43,7 @@ const adapter = {
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
+    source = withRevisionDetails(file,source,replace)
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
@@ -108,7 +111,7 @@ const adapter = {
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+ribbon.replaceAll('Genspark AI','智询')
     }
     if (file.endsWith('/apps/docs/src/renderer/styles.css')) {
-      return [source,ribbonStyles,bandStyles].join('\n')
+      return [source,ribbonStyles,bandStyles,revisionStyles].join('\n')
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       const busy = 'const [busy, setBusy] = useState(false)'

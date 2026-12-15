@@ -12,3 +12,5 @@
 - Word 长文故障用 node scripts/native-test.mjs --live --overlap --timing 区分规划、正文和收尾。仅记录合成文档和流式长度、事件、耗时，不保存模型思考内容。遇到空流、工具标记和未闭合 HTML 不得放宽写入校验。
 - PPT 独立入口 zx-slides 使用 KnowWork 原生 Slides，MCP 关闭。渲染变更运行 npm.cmd run engine -- slides，主进程变更同步构建 shell。验证 node scripts/native-test.mjs --slides 和追加 --live，桌面候选运行 node scripts/desktop-test.mjs --slides --drawer --ribbon --live。核对备注、未保存拦截、原件保护、生成页可编辑、版式检查不重复加页、重开和会话隔离。系统对话框测试串行运行，仅对 .evidence 下的合成文件操作。
 - 新建备注母版必须使用独立主题部件。修改 PPTX 写入时重建 shell，按 README 用 scripts/powerpoint-test.ps1 在本机 PowerPoint 验证能打开、可编辑、文件哈希不变。工作台内重开不能代替此项。
+- Word 页边修订适配在 scripts/revision-details.mjs 与 src/revision-details.css。使用原生插入范围和作者筛选，避免将气泡写成 DOCX 批注。执行 node scripts/native-test.mjs --review 和追加 --fixture，核对三种宽度、深浅主题、切换标记、定位、接受和拒绝后的同步刷新。完整候选用 node scripts/desktop-test.mjs --review。使用 --show 只展示副本，不自动处理修订。桌面预览互斥时保留已打开的用户窗口。
+- 区分 node scripts/desktop-test.mjs --demo 的异段同写与 --live 的同段冲突。前者明确使用长文工具，检查实际汉字数、生成期间的人工输入、保存后按作者分开的修订。后者停止生成属于预期，不能当作完成长文的证据。

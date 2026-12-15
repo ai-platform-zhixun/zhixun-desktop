@@ -1,0 +1,26 @@
+/* Match the document's author colour. A short excerpt keeps adjacent edits aligned. */
+.page-margin-annotations .rev-bubble {
+  color: var(--docs-paper-ink-dim);
+}
+.rev-bubble.rev-bubble-ins {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.25;
+  border-left-color: var(--insertion-ink, var(--docs-paper-rev-ink));
+}
+.rev-bubble-ins:hover {
+  background: color-mix(in srgb, var(--insertion-ink, var(--docs-paper-rev-ink)) 8%, transparent);
+}
+.rev-bubble-ins .rev-bubble-author {
+  color: var(--insertion-ink, var(--docs-paper-rev-ink));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rev-bubble-ins > :last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

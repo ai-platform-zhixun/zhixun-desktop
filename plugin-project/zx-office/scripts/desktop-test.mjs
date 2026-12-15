@@ -18,7 +18,12 @@ const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwri
 const dir = await realpath(process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
   join(root,'apps/desktop/.desktop-build/zx-office-'+version,'unsigned-artifacts'))
 const installer = join(dir,'DCE SUPER HARNESS.exe')
-const live = process.argv.includes('--live')
+const demo=process.argv.includes('--demo')
+const review=process.argv.includes('--review')
+const showReview=review&&process.argv.includes('--show')
+const evidence=resolve(import.meta.dirname,'../.evidence')
+assert.ok(!(review&&demo),'Select either a saved review or a new live demo')
+const live = demo || process.argv.includes('--live')
 if (live) assert.ok(process.env.MIMO_API_KEY,'No MiMo credential')
 async function digest() {
   const hash = createHash('sha256')
@@ -53,9 +58,16 @@ try {
   console.log('Installer SHA256',expected)
   browser = await chromium.connectOverCDP(endpoint)
   const engine = join(profile,'local-data/profile/zx-office/word-preview')
-  const file = join(profile,'contract.docx')
+  const file = demo||showReview ? join(evidence,(demo?'同写演示-':'修订详情-')+Date.now()+'.docx') : join(profile,'contract.docx')
   await mkdir(engine,{recursive:true})
-  await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  if(demo||review){
+    await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑',mcpEnabled:false,mcpBackground:false}))
+    console.log('Demo',port,file)
+  }
+  if(review){
+    const {copyReviewSample}=await import('./review-test.mjs')
+    await copyReviewSample(evidence,file)
+  }else await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await writeFile(join(engine,'recent.json'),JSON.stringify([file]))
   for (let i=0;i<100&&!page;i++) {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
@@ -203,7 +215,7 @@ try {
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
   await entry.click()
-  const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
+  const recent=page.locator('.zx-docs button').filter({hasText:demo?'同写演示-':showReview?'修订详情-':'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
   const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)')
@@ -212,6 +224,32 @@ try {
   const panel=frame.locator('.ai-dock')
   assert.equal(await panel.locator('.ai-msg-user').count(),0)
   console.log('PASS drawer, home, synthetic DOCX and independent conversation')
+  if(review){
+    const {verifyReview}=await import('./review-test.mjs')
+    if(showReview){
+      const cdp=await page.context().newCDPSession(page)
+      try{
+        const {windowId}=await cdp.send('Browser.getWindowForTarget')
+        await cdp.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'maximized'}})
+      }finally{await cdp.detach()}
+      await page.bringToFront()
+    }
+    await verifyReview({page,frame,editor,out:evidence,select:!showReview})
+    if(showReview){
+      console.log('Window remains open until closed by the viewer.')
+      await exited
+    }
+  }else if(demo){
+    try{
+      const {showCoauthoring}=await import('./word-demo.mjs')
+      await showCoauthoring({page,frame,editor,panel,file})
+    }catch(error){
+      console.error('Demo issue',error.message.slice(0,450))
+      process.exitCode=1
+    }
+    console.log('Window remains open until closed by the viewer.')
+    await exited
+  }else{
   if (process.argv.includes('--ribbon')) {
     const cdp=await page.context().newCDPSession(page)
     try {
@@ -317,6 +355,7 @@ try {
   await click('关闭版本历史')
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
+  }
 } finally {
   if (runner && runner.exitCode === null) {
     const pid=Number(/started with Electron PID (\d+)/.exec(output)?.[1])

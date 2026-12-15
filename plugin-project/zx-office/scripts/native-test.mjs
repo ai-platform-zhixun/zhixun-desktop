@@ -13,9 +13,15 @@ let app
 try {
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
-  const file=join(temp,'contract.docx')
-  await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  const review=process.argv.includes('--review')
+  const showReview=review&&process.argv.includes('--show')
+  const file=showReview?join(out,'修订详情-'+Date.now()+'.docx'):join(temp,'contract.docx')
+  if(review){
+    const {copyReviewSample}=await import('./review-test.mjs')
+    await copyReviewSample(out,file)
+  }else await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await mkdir(join(temp,'engine'))
+  if(review)await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑',mcpEnabled:false,mcpBackground:false}))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   const url=await service.start(origin)
@@ -60,7 +66,7 @@ try {
   else await recent.click()
   const frame=page.frameLocator('iframe')
   const editor=frame.locator('.ProseMirror').first()
-  if(!process.argv.includes('--blank'))await editor.getByText('30 天内付款。',{exact:true}).first().waitFor()
+  if(!process.argv.includes('--blank'))await editor.getByText(/30 天内付款。/).first().waitFor()
   await page.waitForTimeout(800)
   const shot=async name=>{
     const data=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:1170}).toPNG().toString('base64'))
@@ -81,7 +87,35 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--history')) {
+  if(review){
+    const {verifyReview}=await import('./review-test.mjs')
+    if(showReview){
+      await app.evaluate(({BrowserWindow})=>{
+        const win=BrowserWindow.getAllWindows()[0]
+        win.setOpacity(0)
+        win.showInactive()
+      })
+      await verifyReview({page,frame,editor,out,select:false})
+      const closed=app.waitForEvent('close',{timeout:0})
+      await app.evaluate(({BrowserWindow,dialog})=>{
+        const win=BrowserWindow.getAllWindows()[0]
+        win.setTitle('智询文档 · 修订详情预览')
+        win.setMenuBarVisibility(false)
+        win.on('close',event=>{
+          const choice=dialog.showMessageBoxSync(win,{type:'question',buttons:['返回文档','关闭预览'],
+            defaultId:0,cancelId:0,message:'关闭修订预览？',detail:'未保存的更改将丢失。如需保留，请返回文档并点击保存。'})
+          if(choice!==1)event.preventDefault()
+        })
+        win.setOpacity(1)
+        win.maximize()
+        win.show()
+        win.focus()
+      })
+      console.log('Showing isolated editable copy',file)
+      await closed
+      app=undefined
+    }else await verifyReview({app,page,frame,editor,out})
+  } else if (process.argv.includes('--history')) {
     const { verifyHistory }=await import('./history-test.mjs')
     await verifyHistory({service,origin,app,page,frame,editor,file,click,out})
   } else if (process.argv.includes('--batch')) {
