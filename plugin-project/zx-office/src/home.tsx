@@ -50,7 +50,7 @@ export function Home(p:HomeProps){
   const blocked=p.busy||!p.ready
   return <div className="zx-start">
     <aside aria-label="文档导航">
-      <strong><span className="zx-brand">智</span>智询文档</strong>
+      <strong><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</strong>
       <button aria-pressed={section==='recent'} onClick={()=>setSection('recent')}><Icon id="clock" size={16}/>最近<small>{p.recent.length}</small></button>
       <button aria-pressed={section==='stars'} onClick={()=>setSection('stars')}><Icon id="star" size={16}/>收藏<small>{p.recent.filter(flagged).length}</small></button>
       <button disabled={blocked} onClick={()=>p.enter('ask')}><Icon id="chat" size={16}/>AI 问答</button>

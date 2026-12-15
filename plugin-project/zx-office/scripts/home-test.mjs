@@ -19,7 +19,7 @@ try {
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
-  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',()=>new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1150,height:840,show:false});win.loadURL('dsh-app://app/')})")
+  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1150,height:840,show:false});win.loadURL('dsh-app://app/')})")
   app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
   const page=await app.firstWindow()
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
@@ -42,6 +42,8 @@ try {
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   const recent=page.locator('.zx-docs button').first()
+  await page.locator('img.zx-brand').evaluate(img=>img.decode())
+  assert.equal(await page.locator('strong:has(img.zx-brand)').innerText(),'智询')
   try{ await recent.waitFor() }catch(err){console.log((await page.locator('body').innerText()).slice(0,195));throw err}
   const shot=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:980}).toPNG().toString('base64'))
   await writeFile(join(out,'home-test.png'),Buffer.from(shot,'base64'))

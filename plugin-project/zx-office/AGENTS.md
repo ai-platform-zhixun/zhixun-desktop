@@ -1,6 +1,6 @@
 # zx-office 本机预览
 
-- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。使用智询界面标识，保留许可证与 NOTICE。保持原始基线不变。首页 AI 问答直接进入文档自己的会话。
+- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。入口、首页、Word 功能区和侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页 AI 问答直接进入文档自己的会话。
 - 保留人工未保存内容，避免打开新文件后重复执行上一份文档的快捷指令。密钥只在主进程使用，不随源码、日志、截图或配置备份。MCP 预留并默认关闭。
-- 仅修改本插件。构建生成 runtime/native、dist、release 和独立预览清单。保护正式清单、用户配置、日常预览和可回滚版本的运行时。
+- 仅修改本插件。构建生成 runtime/native-brand、dist、release 和独立预览清单。保护正式清单、用户配置、日常预览和可回滚版本的运行时。
 - 使用本地锁定依赖。按 README 运行 npm.cmd run engine、npm.cmd run build、npm.cmd test、node scripts/home-test.mjs 和 node scripts/native-test.mjs。打包运行 npm.cmd run dev 和 pwsh -NoProfile -File scripts/package.ps1。按仓库规则核对两种启动页、完整桌面预览与发布哈希。真实模型使用合成样本，在编辑器内输入指令，验证右侧正文、修订、人工修改、保存重开和历史会话。

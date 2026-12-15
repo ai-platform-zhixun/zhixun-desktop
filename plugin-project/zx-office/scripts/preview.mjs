@@ -26,7 +26,7 @@ const temp = await mkdtemp(join(target,'drawer-'))
 try {
   for (const file of ['package.json','dsh.plugin.json','cordis.patch.yml','LICENSE','README.md']) {
     const data = await read(join(drawer,file))
-    await writeFile(join(temp,file),file.endsWith('.json') ? data.replace('"version": "0.1.1"','"version": "0.1.2"') : data)
+    await writeFile(join(temp,file),file.endsWith('.json') ? data.replace('"version": "0.1.1"','"version": "0.1.3"') : data)
   }
   await cp(join(drawer,'src'),join(temp,'src'),{recursive:true})
   await cp(join(drawer,'template'),join(temp,'template'),{recursive:true})
@@ -34,7 +34,7 @@ try {
   const key = 'export const publishedWorktables: readonly PublishedWorktable[] = ['
   const roster = await read(entries)
   assert.equal(roster.split(key).length,2)
-  await writeFile(entries,roster.replace(key,key+'\n  { id: "zx-office", name: "published.office.name", collapseSidebar: true, icon: <svg width="1em" height="1em" viewBox="0 0 24 24"><path fill="#2767ba" d="M4 2h11l5 5v15H4z"/><path fill="none" stroke="white" strokeWidth="1.7" d="M7 10l2.4 8 2.6-6 2.6 6 2.4-8M14 3v5h5"/></svg> },'))
+  await writeFile(entries,roster.replace(key,key+'\n  { id: "zx-office", name: "published.office.name", collapseSidebar: true, icon: <img src="/icon.png" width="22" height="22" alt="" draggable={false}/> },'))
   const locale = join(temp,'src/client/locales.ts')
   const localized = (await read(locale)).replace("'published.code.name': '代码知识工作台'", "'published.office.name': '文档工作台',\n  'published.code.name': '代码知识工作台'")
     .replace("'published.code.name': 'Code knowledge workbench'", "'published.office.name': 'Document workbench',\n  'published.code.name': 'Code knowledge workbench'")
@@ -49,11 +49,11 @@ try {
 const manifest = JSON.parse(await read(join(cache,'visual-studio-1.8.123','preview-plugins.json')))
 assert.ok(manifest.plugins.some(p=>p.name==='zx-visual-workbench' && p.version==='1.8.123'))
 const slot = manifest.plugins.find(item=>item.name==='dsh-worktable')
-slot.version='0.1.2'
+slot.version='0.1.3'
 slot.directory='zx-office'
-slot.artifact='release/dsh-worktable-0.1.2.tgz'
+slot.artifact='release/dsh-worktable-0.1.3.tgz'
 delete slot.artifactOverride
-manifest.plugins.push({name:'zx-office',version:'0.2.0',directory:'zx-office',artifact:'release/zx-office-0.2.0.tgz',
+manifest.plugins.push({name:'zx-office',version:'0.2.1',directory:'zx-office',artifact:'release/zx-office-0.2.1.tgz',
   patch:'cordis.patch.yml',files:['dist/index.js','dist/client.js','dist/LICENSE','dist/NOTICE']})
 process.env.DSH_DESKTOP_PLUGINS_MANIFEST = join(target,'preview-plugins.json')
 await writeFile(process.env.DSH_DESKTOP_PLUGINS_MANIFEST, JSON.stringify(manifest,null,2))

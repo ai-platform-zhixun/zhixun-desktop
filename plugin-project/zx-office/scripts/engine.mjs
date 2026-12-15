@@ -6,10 +6,13 @@ import assert from 'node:assert/strict'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
-const runtime = join(plugin, 'runtime','native')
+const runtime = join(plugin, 'runtime','native-brand')
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
+// The editor is on a separate loopback origin. Embed the same local desktop
+// resource there so the browser never needs access to the parent scheme.
+const brand = 'data:image/png;base64,' + (await readFile(resolve(plugin,'../../apps/desktop/resources/dce-harness/icon.png'))).toString('base64')
 const provider = await readFile(join(plugin,'src/provider.ts'),'utf8')
 const bridge = await readFile(join(plugin,'src/editor.ts'), 'utf8')
 function replace(text, original, substitution) {
@@ -40,9 +43,10 @@ const adapter = {
     if (file.endsWith('/apps/docs/src/renderer/ai/revision-author.ts')) {
       return replace(source, 'return override ?? authorName()', "return override ?? '智询'")
     }
+    if (/\/apps\/docs\/src\/renderer\/i18n\/ai\/[^/]+\.ts$/.test(file)&&!file.endsWith('/zh.ts'))return source.replace(/(aiPanelTitle:\s*)['"]Genspark['"]/, "$1'智询'")
     if (file.endsWith('/apps/docs/src/renderer/i18n/ai/zh.ts')) {
-      return source.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询 AI'")
-        .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询 AI'")
+      return source.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询'")
+        .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询'")
         .replace(/aiCreditsExhausted: '[^']*'/, "aiCreditsExhausted: '模型额度不足，请检查智询的模型配置'")
     }
     if (file.endsWith('/apps/docs/src/renderer/components/icons.tsx')) {
@@ -50,13 +54,10 @@ const adapter = {
       const end=source.indexOf('\n}',at)
       assert.ok(at>=0&&end>at)
       return source.slice(0,at) + `export function GensparkMark({size=30}:{size?:number}){
-        return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#245ec4"/>
-          <path fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d="M8 9h15L9 23h15M8 16h5m6 0h5"/>
-        </svg>
+        return <img src="${brand}" width={size} height={size} style={{display:'block',objectFit:'contain'}} alt="" aria-hidden="true" draggable={false}/>
       }` + source.slice(end+2)
     }
-    if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) return source.replaceAll('Genspark AI','智询 AI')
+    if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) return source.replaceAll('Genspark AI','智询')
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       const busy = 'const [busy, setBusy] = useState(false)'
       const local=replace(source,'  openModelSettings: () => window.desktop.openAiModelSettings().catch(() => {}),','')

@@ -17,7 +17,8 @@
 .zx-start{display:flex;flex:1;min-height:0}
 .zx-start aside{display:flex;flex-direction:column;flex:0 0 232px;min-width:0;padding:18px 12px;overflow:auto;background:var(--paper);border-right:1px solid var(--border)}
 .zx-start aside strong{display:flex;align-items:center;gap:10px;margin:0 8px 20px;font-size:20px}
-.zx-brand,.zx-actions span{display:grid;place-items:center;width:29px;height:29px;border-radius:6px;color:white;background:#245ec4;font-weight:650;font-size:17px}
+.zx-brand{width:31px;height:31px;object-fit:contain}
+.zx-actions span{display:grid;place-items:center;width:29px;height:29px;border-radius:6px;color:white;background:#245ec4;font-weight:650;font-size:17px}
 .zx-start aside button{justify-content:start;text-align:left;gap:8px;padding:9px 11px;font-size:14px}
 .zx-start aside button span,.zx-docs b,.zx-docs small,.zx-list-head b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .zx-start aside small{margin-left:auto;color:var(--muted)}

@@ -167,7 +167,7 @@ export function apply(ctx: Context) {
     return <section className="zx-office" aria-label="文档工作台">
       <header>
         <button onClick={()=>ctx.layout.selectPanel(null)} title="返回智询，保留当前文档" aria-label="返回智询"><Icon id="back" size={17}/></button>
-        <button disabled={busy} className="zx-tab" aria-label="文档首页" aria-pressed={home} onClick={()=>switchPage(true)}><Icon id="home" size={15}/>智询文档</button>
+        <button disabled={busy} className="zx-tab" aria-label="文档首页" aria-pressed={home} onClick={()=>switchPage(true)}><img src="/icon.png" width="18" height="18" alt="" draggable={false}/>智询</button>
         {current&&<button className="zx-tab zx-current" aria-pressed={!home} disabled={busy} onClick={()=>switchPage(false)} title={view.state.name}>
           <strong>{view.state.name}</strong>{view.state.dirty&&<span>未保存</span>}{view.state.writing&&<span>写作中</span>}
         </button>}
