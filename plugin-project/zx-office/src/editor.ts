@@ -2,9 +2,10 @@
 import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
 
-export function installZxOffice(deps: McpBridgeDeps): () => void {
+export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('host')
   if (!origin || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) || parent === window) return () => {}
+  let paths = new Map<string, string>()
   let previous = ''
   let chain = Promise.resolve()
   let disposed = false
@@ -28,10 +29,25 @@ export function installZxOffice(deps: McpBridgeDeps): () => void {
       return withCommandAuthor(payload, () => runAgentCommand('run_tool', payload, editor, numIdsFor(ctx), deps.getAccess?.() ?? null))
     }
     switch (data.op) {
+      case 'list': {
+        const list = (await window.desktop.getRecentFiles()).filter(path => /\.docx$/i.test(path))
+        paths = new Map(list.slice(0,100).map(path => [crypto.randomUUID(),path]))
+        return Array.from(paths, ([key,path]) => {
+          const parts = path.split(/[\\/]/)
+          return { key, name: parts.pop(), folder: parts.join('\\'), current: path === ctx.doc?.filePath }
+        })
+      }
+      case 'recent':
       case 'open':
       case 'new': {
-        const win = window as Window & { __genofficeWebDispatch?: (name: string,args: string[]) => void }
-        win.__genofficeWebDispatch?.('menu:command',[data.op])
+        const path = paths.get(String(data.key))
+        if (data.op === 'recent' && !path) throw Error('最近文档列表已更新，请重新选择。')
+        if (path && path === ctx.doc.filePath) return true
+        if (zxDirty(ctx)) throw Error('当前文档尚未保存，请先继续编辑并保存，再切换文件。')
+        snapshot = undefined
+        if (data.op === 'new') return deps.create()
+        if (data.op === 'open') return deps.open()
+        if (!await deps.recent(path!)) throw Error('未能打开文档，请检查文件位置或重新选择。')
         return true
       }
       case 'read': {

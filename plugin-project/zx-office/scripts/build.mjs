@@ -7,7 +7,7 @@ const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
 await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', platform:'node', format:'esm',
-  target:'node24', define:{ RUNTIME: JSON.stringify(join(root,'runtime')), ELECTRON:JSON.stringify(require('electron')) } })
+  target:'node24', define:{ RUNTIME: JSON.stringify(join(root,'runtime','home')), ELECTRON:JSON.stringify(require('electron')) } })
 if (!process.argv.includes('--host')) {
   await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',
     target:'es2022', jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text' },

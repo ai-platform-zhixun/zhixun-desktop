@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { Home, type Recent } from './home'
 import styles from './office.css'
 
 export const name = 'zx-office'
-export const inject = ['slots','layout']
+export const inject = ['slots','layout','sessions']
+type PanelProps = {
+  useSessions: (select:(state:{byId:Record<string,{id:string;retainedBy:{mainView?:number}}>})=>string|undefined)=>string|undefined
+}
 type Context = {
+  sessions:{binding(id:string):unknown}
+  get(key:'conversation'):{input?:{requestDraftInitialization:(binding:unknown,options:{prompt:string;whenDraftExists:'keep'})=>string}}|undefined
   layout: { selectPanel(panel: string | null): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
-    register(options: { name: string; key: string }, panel: () => React.JSX.Element): () => void
+    register(options: { name: string; key: string }, panel: (props:PanelProps) => React.JSX.Element): () => void
   }
   effect(effect: () => () => void, label: string): void
 }
@@ -88,7 +94,7 @@ class WordView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, op === 'save' ? 300000 : 15000)
+      }, ['save','open','new','recent'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -108,7 +114,40 @@ export function apply(ctx: Context) {
     document.head.append(style)
     return () => { view.close(); style.remove() }
   },'文档工作台编辑器')
-  function Panel() {
+  let current=false
+  let showHome=true
+  let writing=''
+  function Panel({useSessions}:PanelProps) {
+    const session=useSessions(state=>Object.values(state.byId).find(item=>item.retainedBy.mainView)?.id)
+    const [home,setHome]=useState(showHome)
+    const [draft,setDraft]=useState(writing)
+    const [files,setFiles]=useState<Recent[]>([])
+    const [issue,setIssue]=useState('')
+    const [attempt,refresh]=useState(0)
+    function update(text:string){writing=text;setDraft(text)}
+    function startDraft(text:string){
+      const prompt=text.trim()
+      if(!prompt)return
+      try {
+        const binding=session&&ctx.sessions.binding(session)
+        if(!binding)throw Error('会话尚未就绪。请打开智询对话后再试。')
+        const result=ctx.get('conversation')?.input?.requestDraftInitialization(binding,{prompt,whenDraftExists:'keep'})
+        if(result!=='applied')throw Error(result==='preserved'?'主对话里已有草稿。请先处理原草稿，这里的写作要求会保留。':'当前对话暂时无法接收草稿，请稍后重试。')
+        update('')
+        ctx.layout.selectPanel(null)
+      }catch(err){setIssue(err instanceof Error?err.message:'无法打开主对话')}
+    }
+    function switchPage(next:boolean){showHome=next;setHome(next);setNotice('');setIssue('');setEdit(undefined)}
+    function enter(action:'new'|'open'|'resume'|'recent',key?:string){
+      void perform(async()=>{
+        if(action!=='resume'){
+          const ok=await view.request<boolean>(action,{key})
+          if(!ok)return
+        }
+        current=true
+        switchPage(false)
+      })
+    }
     const ref = useRef<HTMLDivElement>(null)
     const [,render] = useState(0)
     const [edit,setEdit] = useState<Edit>()
@@ -131,15 +170,15 @@ export function apply(ctx: Context) {
       })
     }
     useEffect(() => {
-      view.active = ref.current!
+      view.active = home?undefined:ref.current!
       view.onChange = () => { setNotice(''); render(n=>n+1) }
       view.onQuote = select
       const observer = new ResizeObserver(view.place)
       const afterTransition = () => requestAnimationFrame(view.place)
       document.addEventListener('transitionend',afterTransition)
-      observer.observe(view.active)
+      if(view.active)observer.observe(view.active)
       window.addEventListener('resize',view.place)
-      if (!view.url) void view.start()
+      if (!view.url&&!view.problem) void view.start()
       view.place()
       return () => {
         observer.disconnect()
@@ -149,7 +188,13 @@ export function apply(ctx: Context) {
         view.onChange = view.onQuote = undefined
         view.frame.hidden = true
       }
-    },[])
+    },[home])
+    useEffect(()=>{
+      if(!home||!view.state.ready||view.problem)return
+      let live=true
+      void view.request<Recent[]>('list').then(items=>{if(live)setFiles(items)},()=>{if(live)setIssue('读取最近文档失败')})
+      return ()=>{live=false}
+    },[home,view.state.ready,attempt])
     function save(as: boolean) {
       void perform(async () => {
         const saved = await view.request<boolean>('save',{as})
@@ -157,8 +202,13 @@ export function apply(ctx: Context) {
       })
     }
     return <section className="zx-office" aria-label="文档工作台">
+      {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
+        current={current?view.state:undefined} draft={draft} update={update} start={startDraft}
+        enter={enter} back={()=>ctx.layout.selectPanel(null)} error={view.problem||issue||notice}
+        reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>
       <header>
         <button onClick={()=>ctx.layout.selectPanel(null)} title="回到智询，保留当前文档">← 返回</button>
+        <button disabled={busy} onClick={()=>switchPage(true)}>文档首页</button>
         <strong title={view.state.name}>{view.state.name}</strong>
         {view.state.dirty && <span>未保存</span>}
         <div className="zx-gap" />
@@ -185,6 +235,7 @@ export function apply(ctx: Context) {
       {notice && <div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
       {view.problem && <div role="alert">{view.problem}<button onClick={()=>void view.start()}>重新连接</button></div>}
       <div className="zx-host" ref={ref}>{!view.state.ready && !view.problem && '正在打开 Word…'}</div>
+      </>}
     </section>
   }
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')

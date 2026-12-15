@@ -1,6 +1,6 @@
 {
   "name": "zx-office",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "文档工作台 · Word 预览版",
   "type": "module",
   "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
@@ -9,7 +9,7 @@
   "files": ["dist", "cordis.patch.yml", "README.md"],
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
-    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-conversation"] }
+    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-session"] }
   },
   "peerDependencies": { "react": "18.3.1", "@deepseek-ai/cordis": "*" },
   "scripts": {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
-const runtime = join(plugin, 'runtime')
+const runtime = join(plugin, 'runtime','home')
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
@@ -24,7 +24,7 @@ const adapter = {
       return replace(source, '已新建空白文档,可在左侧 AI 面板直接描述要生成的内容', '已新建空白文档。选中文字后可使用「修订替换」。')
     }
     if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
-      return replace(source, 'return installMcpBridge({', 'return installZxOffice({') +
+      return replace(source, 'return installMcpBridge({', 'return installZxOffice({ open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),') +
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
     if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts')) return source + '\n' + bridge

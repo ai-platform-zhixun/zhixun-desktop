@@ -53,7 +53,7 @@ slot.version='0.1.2'
 slot.directory='zx-office'
 slot.artifact='release/dsh-worktable-0.1.2.tgz'
 delete slot.artifactOverride
-manifest.plugins.push({name:'zx-office',version:'0.1.0',directory:'zx-office',artifact:'release/zx-office-0.1.0.tgz',
+manifest.plugins.push({name:'zx-office',version:'0.1.1',directory:'zx-office',artifact:'release/zx-office-0.1.1.tgz',
   patch:'cordis.patch.yml',files:['dist/index.js','dist/client.js','dist/LICENSE','dist/NOTICE']})
 process.env.DSH_DESKTOP_PLUGINS_MANIFEST = join(target,'preview-plugins.json')
 await writeFile(process.env.DSH_DESKTOP_PLUGINS_MANIFEST, JSON.stringify(manifest,null,2))

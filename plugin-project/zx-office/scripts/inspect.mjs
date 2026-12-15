@@ -44,11 +44,42 @@ try {
     await sleep(mode==='start'?4500:100)
     console.log('bar',(await office.innerText()).slice(0,180))
     if(await page.locator('.zx-office-frame').count()) console.log('frame',await frame.locator('body').innerText({ timeout:12000 }).then(t=>t.slice(0,165)))
-    if(mode==='start') await editor.waitFor({timeout:15000})
+    if(mode==='start') {
+      await office.locator('.zx-start').waitFor({timeout:15000})
+      await page.waitForFunction(()=>document.querySelector('.zx-actions button:enabled'),undefined,{timeout:18000})
+      await office.screenshot({path:join(out,'homepage.png'),scale:'css'})
+    }
   }
   const button=name=>office.getByRole('button',{name,exact:true})
-  if(mode==='open') await button('打开').click()
-  if(mode==='new') await button('新建').click()
+  if(mode==='open') await button(await office.locator('.zx-start').isVisible()?'打开本地文件':'打开').click()
+  if(mode==='new') await button(await office.locator('.zx-start').isVisible()?'新建 Word 文档':'新建').click()
+  if(mode==='home') await button('文档首页').click()
+  if(mode==='recent'){
+    await office.getByLabel('搜索文档').fill('contract.docx')
+    await office.locator('.zx-docs button').filter({hasText:'contract.docx'}).first().click()
+    await editor.getByText('30 天内付款。',{exact:true}).first().waitFor()
+    console.log('PASS: reopened recent document')
+  }
+  if(mode==='handoff'){
+    const assert=(await import('node:assert/strict')).default
+    const draft='请帮我起草一份项目方案。'
+    await office.getByLabel('写作要求').fill(draft)
+    await button('带到智询').click()
+    const input=page.locator('[data-composer-input][contenteditable="true"]').first()
+    await input.waitFor()
+    assert.equal((await input.innerText()).trim(),draft)
+    await enter()
+    await button('会议纪要').click()
+    await button('带到智询').click()
+    await office.getByText(/主对话里已有草稿/).waitFor()
+    await button('返回智询').click()
+    assert.equal((await input.innerText()).trim(),draft)
+    await input.fill('')
+    await enter()
+    assert.match(await office.getByLabel('写作要求').inputValue(),/会议纪要/)
+    await office.getByLabel('写作要求').fill('')
+    console.log('PASS: native draft handoff and both unsent drafts preserved')
+  }
   if(mode==='save') await button('保存').click()
   if(mode==='saveas') await button('另存为').click()
   if(mode==='capture'||mode==='reopen'||mode==='small') {
