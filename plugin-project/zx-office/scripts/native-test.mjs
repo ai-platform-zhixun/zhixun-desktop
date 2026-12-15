@@ -13,9 +13,11 @@ let app
 try {
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
-  const file=join(temp,'contract.docx')
+  const demo=process.argv.includes('--turn') && process.argv.includes('--show')
+  const file=demo ? join(out,'合同修订演示-'+Date.now()+'.docx') : join(temp,'contract.docx')
   await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await mkdir(join(temp,'engine'))
+  if(process.argv.includes('--turn'))await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
   const url=await service.start(origin)
@@ -77,7 +79,10 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--history')) {
+  if (process.argv.includes('--turn')) {
+    const { verifyTurn }=await import('./turn-test.mjs')
+    await verifyTurn({app,page,frame,editor,composer,click,recent,out,file,live})
+  } else if (process.argv.includes('--history')) {
     const { verifyHistory }=await import('./history-test.mjs')
     await verifyHistory({service,origin,app,page,frame,editor,file,click,out})
   } else if (process.argv.includes('--batch')) {

@@ -55,6 +55,7 @@ try {
   const engine = join(profile,'local-data/profile/zx-office/word-preview')
   const file = join(profile,'contract.docx')
   await mkdir(engine,{recursive:true})
+  if(process.argv.includes('--turn'))await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await writeFile(join(engine,'recent.json'),JSON.stringify([file]))
   for (let i=0;i<100&&!page;i++) {
@@ -232,6 +233,13 @@ try {
       await cdp.detach()
     }
   }
+  if (process.argv.includes('--turn')) {
+    const {verifyTurn}=await import('./turn-test.mjs')
+    const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
+    await verifyTurn({page,frame,editor,composer:panel.locator('textarea:visible').first(),click,recent,
+      out:resolve(import.meta.dirname,'../.evidence'),file,live})
+    assert.equal(await digest(),expected)
+  } else {
   if (live) {
     const composer=panel.locator('textarea:visible').first()
     await composer.fill('请调用 write_document 在原文末尾续写 500 字的交付验收细则，标题为“交付验收细则”，分六段，最后写“全部写完”。保留原文。')
@@ -283,6 +291,7 @@ try {
   await click('关闭版本历史')
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
+  }
 } finally {
   if (runner && runner.exitCode === null) {
     const pid=Number(/started with Electron PID (\d+)/.exec(output)?.[1])

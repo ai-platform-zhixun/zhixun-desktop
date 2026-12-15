@@ -7,6 +7,7 @@ import { version } from './version.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withSheets } from './sheets.mjs'
+import { withTurnReview } from './turn-review.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
@@ -58,6 +59,7 @@ const adapter = {
       if (!file.endsWith('/AiPanel.tsx')) return protectedSource
       source = protectedSource
     }
+    source = withTurnReview(file, source, replace)
     if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
       // The renderer can choose a supported model but never sees a credential
       // or controls the destination of an authenticated request.

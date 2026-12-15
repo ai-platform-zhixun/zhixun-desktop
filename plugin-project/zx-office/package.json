@@ -1,6 +1,6 @@
 {
   "name": "zx-office",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "智询 Word 文档和 Excel 表格工作台",
   "type": "module",
   "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0" },

@@ -1,0 +1,38 @@
+.zx-turn {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.zx-turn-toggle, .zx-turn-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  text-align: start;
+  font: inherit;
+}
+.zx-turn-toggle span:first-child {
+  font-weight: 600;
+  color: var(--color-text-primary);
+  flex-shrink: 0;
+}
+.zx-turn-toggle i { margin: 0 4px 0 auto; flex-shrink: 0 }
+.zx-turn-toggle[aria-expanded=true] i { transform: translateY(2px) rotate(225deg) }
+.zx-turn-list { max-height: 24vh; overflow: auto; margin-top: 8px }
+.zx-turn-list button { padding: 6px 0; border-top: 1px solid var(--border); align-items: baseline }
+.zx-turn-list button span:first-child { flex-shrink: 0; color: var(--accent) }
+.zx-turn-list button span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.zx-turn-list button:hover, .zx-turn-toggle:hover span { color: var(--accent) }
+.zx-turn-actions { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; flex-wrap: wrap }
+.zx-turn-actions button { margin: 0; font-size: 12px; padding: 5px 12px }
+.zx-turn-result { margin-top: 8px; font-size: 12px; color: var(--color-text-secondary) }
