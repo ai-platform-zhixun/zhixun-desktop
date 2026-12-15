@@ -1,25 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { Home, type Recent } from './home'
+import { Home, Icon, type Recent } from './home'
 import styles from './office.css'
 
 export const name = 'zx-office'
-export const inject = ['slots','layout','sessions']
-type PanelProps = {
-  useSessions: (select:(state:{byId:Record<string,{id:string;retainedBy:{mainView?:number}}>})=>string|undefined)=>string|undefined
-}
+export const inject = ['slots','layout']
 type Context = {
-  sessions:{binding(id:string):unknown}
-  get(key:'conversation'):{input?:{requestDraftInitialization:(binding:unknown,options:{prompt:string;whenDraftExists:'keep'})=>string}}|undefined
   layout: { selectPanel(panel: string | null): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
-    register(options: { name: string; key: string }, panel: (props:PanelProps) => React.JSX.Element): () => void
+    register(options: { name: string; key: string }, panel: () => React.JSX.Element): () => void
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { name: string; dirty: boolean; ready: boolean }
-type Read = { key: string; text: string; selection: { text:string; startBlockIndex:number; endBlockIndex:number } }
-type Edit = { key:string; find:string; replace:string }
+type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing
@@ -33,7 +26,6 @@ class WordView {
   problem = ''
   active?: HTMLElement
   onChange?: () => void
-  onQuote?: (quote: string, index:number) => void
   constructor() {
     this.frame.title = 'Word 文档编辑器'
     this.frame.className = 'zx-office-frame'
@@ -48,9 +40,6 @@ class WordView {
     if (data?.type === 'genoffice:disconnected') {
       this.problem = '编辑器连接已中断。重新连接会打开空白文档，请先保留尚未保存的文字。'
       this.onChange?.()
-    }
-    if (data?.type === 'genoffice:ai-edit' && data.selection) {
-      this.onQuote?.(data.selection.text, data.selection.startBlockIndex)
     }
     if (data?.type !== 'zx-office') return
     if (data.state) { this.state = data.state; this.onChange?.() }
@@ -116,31 +105,16 @@ export function apply(ctx: Context) {
   },'文档工作台编辑器')
   let current=false
   let showHome=true
-  let writing=''
-  function Panel({useSessions}:PanelProps) {
-    const session=useSessions(state=>Object.values(state.byId).find(item=>item.retainedBy.mainView)?.id)
+  function Panel() {
     const [home,setHome]=useState(showHome)
-    const [draft,setDraft]=useState(writing)
     const [files,setFiles]=useState<Recent[]>([])
     const [issue,setIssue]=useState('')
     const [attempt,refresh]=useState(0)
-    function update(text:string){writing=text;setDraft(text)}
-    function startDraft(text:string){
-      const prompt=text.trim()
-      if(!prompt)return
-      try {
-        const binding=session&&ctx.sessions.binding(session)
-        if(!binding)throw Error('会话尚未就绪。请打开智询对话后再试。')
-        const result=ctx.get('conversation')?.input?.requestDraftInitialization(binding,{prompt,whenDraftExists:'keep'})
-        if(result!=='applied')throw Error(result==='preserved'?'主对话里已有草稿。请先处理原草稿，这里的写作要求会保留。':'当前对话暂时无法接收草稿，请稍后重试。')
-        update('')
-        ctx.layout.selectPanel(null)
-      }catch(err){setIssue(err instanceof Error?err.message:'无法打开主对话')}
-    }
-    function switchPage(next:boolean){showHome=next;setHome(next);setNotice('');setIssue('');setEdit(undefined)}
-    function enter(action:'new'|'open'|'resume'|'recent',key?:string){
+    function switchPage(next:boolean){showHome=next;setHome(next);setNotice('');setIssue('')}
+    function enter(action:'new'|'open'|'resume'|'recent'|'ask',key?:string){
       void perform(async()=>{
-        if(action!=='resume'){
+        if(action==='ask')await view.request('ask')
+        else if(action!=='resume'){
           const ok=await view.request<boolean>(action,{key})
           if(!ok)return
         }
@@ -150,7 +124,6 @@ export function apply(ctx: Context) {
     }
     const ref = useRef<HTMLDivElement>(null)
     const [,render] = useState(0)
-    const [edit,setEdit] = useState<Edit>()
     const [notice,setNotice] = useState('')
     const [busy,setBusy] = useState(false)
     async function perform(run: () => Promise<void>) {
@@ -160,19 +133,9 @@ export function apply(ctx: Context) {
       catch (e) { setNotice(e instanceof Error ? e.message : '操作失败') }
       finally { setBusy(false) }
     }
-    function select(quote?:string,index?:number) {
-      void perform(async () => {
-        const read = await view.request<Read>('read',{index})
-        const find = quote || read.selection.text
-        if (!find || read.selection.startBlockIndex !== read.selection.endBlockIndex || read.text.split(find).length !== 2)
-          throw Error('请在同一段内选中一处唯一的文字，再点「修订替换」。')
-        setEdit({key:read.key,find,replace:find})
-      })
-    }
     useEffect(() => {
       view.active = home?undefined:ref.current!
       view.onChange = () => { setNotice(''); render(n=>n+1) }
-      view.onQuote = select
       const observer = new ResizeObserver(view.place)
       const afterTransition = () => requestAnimationFrame(view.place)
       document.addEventListener('transitionend',afterTransition)
@@ -185,7 +148,7 @@ export function apply(ctx: Context) {
         document.removeEventListener('transitionend',afterTransition)
         window.removeEventListener('resize',view.place)
         view.active = undefined
-        view.onChange = view.onQuote = undefined
+        view.onChange = undefined
         view.frame.hidden = true
       }
     },[home])
@@ -202,36 +165,23 @@ export function apply(ctx: Context) {
       })
     }
     return <section className="zx-office" aria-label="文档工作台">
-      {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
-        current={current?view.state:undefined} draft={draft} update={update} start={startDraft}
-        enter={enter} back={()=>ctx.layout.selectPanel(null)} error={view.problem||issue||notice}
-        reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>
       <header>
-        <button onClick={()=>ctx.layout.selectPanel(null)} title="回到智询，保留当前文档">← 返回</button>
-        <button disabled={busy} onClick={()=>switchPage(true)}>文档首页</button>
-        <strong title={view.state.name}>{view.state.name}</strong>
-        {view.state.dirty && <span>未保存</span>}
-        <div className="zx-gap" />
-        <fieldset disabled={busy || !view.state.ready || !!view.problem}>
-          <button onClick={()=>void perform(async()=>{ await view.request('new') })}>新建</button>
-          <button onClick={()=>void perform(async()=>{ await view.request('open') })}>打开</button>
+        <button onClick={()=>ctx.layout.selectPanel(null)} title="返回智询，保留当前文档" aria-label="返回智询"><Icon id="back" size={17}/></button>
+        <button disabled={busy} className="zx-tab" aria-label="文档首页" aria-pressed={home} onClick={()=>switchPage(true)}><Icon id="home" size={15}/>智询文档</button>
+        {current&&<button className="zx-tab zx-current" aria-pressed={!home} disabled={busy} onClick={()=>switchPage(false)} title={view.state.name}>
+          <strong>{view.state.name}</strong>{view.state.dirty&&<span>未保存</span>}{view.state.writing&&<span>写作中</span>}
+        </button>}
+        <button disabled={busy||!view.state.ready||!!view.problem} onClick={()=>enter('new')} aria-label="新建" title="新建 Word 文档">＋</button>
+        <div className="zx-gap"/>
+        {!home&&<fieldset disabled={busy||!view.state.ready||!!view.problem}>
+          <button onClick={()=>enter('open')}>打开</button>
           <button onClick={()=>save(false)}>保存</button>
           <button onClick={()=>save(true)}>另存为</button>
-          <button className="zx-revise" onClick={()=>select()}>修订替换</button>
-        </fieldset>
+        </fieldset>}
       </header>
-      {edit && <form onSubmit={e=>{e.preventDefault(); void perform(async()=>{
-        const result = await view.request<{mutated:boolean}>('revise',edit)
-        if (!result.mutated) throw Error('没有找到匹配的文字，请重新选取。')
-        setEdit(undefined);setNotice('已添加修订，可在「审阅」中接受或拒绝。')
-      })}}>
-        <span title={edit.find}>{edit.find}</span>
-        <label htmlFor="zx-replace">改为</label>
-        <input id="zx-replace" autoFocus value={edit.replace} maxLength={8000}
-          onChange={e=>setEdit({...edit,replace:e.target.value})}/>
-        <button disabled={busy || edit.replace === edit.find}>应用修订</button>
-        <button type="button" onClick={()=>setEdit(undefined)}>取消</button>
-      </form>}
+      {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
+        current={current?view.state:undefined} enter={enter} error={view.problem||issue||notice}
+        reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>
       {notice && <div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
       {view.problem && <div role="alert">{view.problem}<button onClick={()=>void view.start()}>重新连接</button></div>}
       <div className="zx-host" ref={ref}>{!view.state.ready && !view.problem && '正在打开 Word…'}</div>

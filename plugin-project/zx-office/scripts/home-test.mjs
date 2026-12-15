@@ -35,13 +35,8 @@ try {
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
-    const props={useSessions:select=>select({byId:{test:{id:'test',retainedBy:{mainView:1}}}})}
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      sessions:{binding:()=>({})},get:()=>({input:{requestDraftInitialization:(_binding,o)=>{
-        if(window.promptDraft)return 'preserved'
-        window.promptDraft=o.prompt
-        return 'applied'
-      }}}),slots:{inject:(_n,f)=>f(),register:(_n,C)=>{root.render(createElement(C,props))}}})
+      slots:{inject:(_n,f)=>f(),register:(_n,C)=>{root.render(createElement(C))}}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
@@ -59,12 +54,12 @@ try {
     const view=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:Math.min(920,BrowserWindow.getAllWindows()[0].getContentSize()[0])}).toPNG().toString('base64'))
     await writeFile(join(out,'home-'+width+'.png'),Buffer.from(view,'base64'))
   }
-  await click('会议纪要')
-  await click('带到智询')
-  assert.ok(await page.evaluate(()=>window.promptDraft.includes('会议纪要')&&window.returned))
-  await click('项目方案')
-  await click('带到智询')
-  await page.getByText(/已有草稿/).waitFor()
+  await click('收藏 contract.docx')
+  await page.locator('aside button').filter({hasText:'收藏'}).click()
+  assert.equal(await recent.count(),1)
+  await click('取消收藏 contract.docx')
+  assert.equal(await recent.count(),0)
+  await page.locator('aside button').filter({hasText:'最近'}).first().click()
   await page.getByLabel('搜索文档').fill('zz-q')
   await page.getByText('没有匹配的文档').waitFor()
   await page.getByLabel('搜索文档').fill('')
@@ -83,7 +78,7 @@ try {
   await page.getByText(/当前文档尚未保存/).waitFor()
   await page.locator('.zx-resume').click()
   assert.match(await editor.innerText(),/handwritten/)
-  console.log('PASS: draft handoff, preserve draft, search, open recent, dirty guard, resume')
+  console.log('PASS: favorite, filter, search, open recent, dirty guard, resume')
 } finally {
   await app?.close()
   service.close()

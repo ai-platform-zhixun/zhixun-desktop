@@ -1,0 +1,146 @@
+import { OfficeService } from '../dist/index.js'
+import { createRequire } from 'node:module'
+import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
+const { _electron } = require('playwright')
+const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
+const service = new OfficeService(join(temp,'engine'))
+const origin = 'dsh-app://app'
+let app
+try {
+  const out=resolve(import.meta.dirname,'../.evidence')
+  await mkdir(out,{recursive:true})
+  const file=join(temp,'contract.docx')
+  await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  await mkdir(join(temp,'engine'))
+  await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
+  if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
+  const url=await service.start(origin)
+  const entry=join(temp,'parent.cjs')
+  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',()=>new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false});win.loadURL('dsh-app://app/')})")
+  app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  const page=await app.firstWindow()
+  page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
+  page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
+  page.setDefaultTimeout(14000)
+  const { build }=require('esbuild')
+  const fixture=await build({stdin:{ contents:`
+    import {createRoot} from 'react-dom/client'
+    import {createElement} from 'react'
+    import {apply} from './src/client'
+    const container=document.createElement('div')
+    document.body.style='margin:0;color-scheme:light dark'
+    container.style='height:100vh'
+    document.body.append(container)
+    const root=createRoot(container)
+    apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+      slots:{inject:(_n,f)=>f(),register:(_n,C)=>{root.render(createElement(C))}}})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
+  await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  await page.addScriptTag({content:fixture.outputFiles[0].text})
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  const recent=page.locator('.zx-docs button').first()
+  try{ await recent.waitFor() }catch(err){console.log((await page.locator('body').innerText()).slice(0,195));throw err}
+  if(process.argv.includes('--blank'))await click('新建 Word 文档')
+  else await recent.click()
+  const frame=page.frameLocator('iframe')
+  const editor=frame.locator('.ProseMirror').first()
+  if(!process.argv.includes('--blank'))await editor.getByText('30 天内付款。',{exact:true}).first().waitFor()
+  await page.waitForTimeout(800)
+  const shot=async name=>{
+    const data=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:1170}).toPNG().toString('base64'))
+    await writeFile(join(out,name+'.png'),Buffer.from(data,'base64'))
+  }
+  const geometry=()=>editor.evaluate(el=>{
+    const rows=[]
+    for(let x=el.firstElementChild;x;x=x.parentElement)rows.push([x.className.slice?.(0,26),Math.round(x.getBoundingClientRect().top),x.scrollTop,x.clientHeight])
+    return rows
+  })
+  const scroller=(await geometry()).find(row=>row[0]==='editor-scroll')
+  assert.ok(scroller && scroller[2]<80,'Document opened away from the first paragraph')
+  await shot('native')
+  console.log('ribbon', (await frame.locator('body').innerText()).slice(0,330))
+  const composer=frame.locator('.ai-dock textarea:visible').first()
+  await composer.waitFor()
+  const live=process.argv.includes('--live')
+  if (live) {
+    if(!process.env.MIMO_API_KEY)throw Error('No MiMo credential')
+    if(process.argv.includes('--presets')){
+      const requested=process.argv.filter(arg=>arg.startsWith('AI '))
+      for(const title of requested.length?requested:['AI 总结','AI 思维导图','AI 排版','AI 润色']){
+        const before=await editor.innerText()
+        const markup=await editor.innerHTML()
+        const users=await frame.locator('.ai-msg-user').count()
+        await frame.locator('.ai-entry').filter({hasText:title}).first().click()
+        await frame.locator('.ai-msg-user').nth(users).waitFor()
+        await page.waitForTimeout(1200)
+        for(let tick=0;tick<24&&await frame.locator('html[data-zx-writing]').count();tick++){
+          await page.waitForTimeout(5000)
+          if(tick%3===0)console.log('progress',title,(await frame.locator('.ai-dock').innerText()).slice(-180))
+        }
+        await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:15000})
+        await page.waitForTimeout(500)
+        const after=await editor.innerText()
+        const answer=(await frame.locator('.ai-msg-assistant').last().innerText()).slice(-135)
+        console.log(title,'answer',answer,'text changed',before!==after,'markup changed',markup!==await editor.innerHTML())
+        await shot('preset-'+title)
+        assert.equal(await frame.locator('.ai-msg-error').count(),0)
+        if(title==='AI 思维导图')assert.ok(await frame.locator('.ai-mindmap').count())
+        if(title==='AI 总结'||title==='AI 排版')assert.equal(before.trim(),after.trim())
+      }
+    }else if(process.argv.includes('--blank')){
+      await composer.fill('直接在当前空白文档起草一则简短的会议通知，标题为“周五例会通知”，正文写周五下午两点在三楼会议室开会。请实际调用工具写入文档。')
+      await composer.press('Enter')
+      await page.waitForTimeout(1500)
+      await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:110000})
+      await shot('native-blank')
+      const generated=await editor.innerText()
+      console.log('generated',generated.slice(0,230))
+      assert.match(generated,/例会通知/)
+      assert.match(generated,/三楼/)
+    }else{
+    await editor.click()
+    await page.keyboard.press('Control+Home')
+    for(let i=0;i<2;i++)await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.type('45')
+    await page.keyboard.press('Control+End')
+    await page.keyboard.type('-OK')
+    await page.keyboard.press('Control+Home')
+    for(let i=0;i<4;i++)await page.keyboard.press('Shift+ArrowRight')
+    const track=frame.locator('.ai-track-btn')
+    if(await track.getAttribute('aria-pressed')!=='true')await track.click()
+    await composer.fill('请直接修改文档。将选中的付款期限中的“天”改成“个自然日”，数字必须保留当前文档中的数字。不要修改其他内容。请调用编辑工具执行。')
+    await composer.press('Enter')
+    await page.waitForTimeout(900)
+    await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:110000})
+    await shot('native-live')
+    console.log('result', (await frame.locator('.ai-dock').innerText()).slice(-430).replace(/sk-[\w-]+/g,'hidden'))
+    const text=await editor.innerText()
+    console.log('document',text)
+    assert.match(text,/45 个自然日/)
+    assert.match(text,/KW-001-OK/)
+    assert.ok(await editor.locator('.doc-ins').count())
+    await click('保存')
+    await page.waitForTimeout(850)
+    console.log('saved?', (await page.locator('.zx-office').innerText()).slice(0,160))
+    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    await click('新建')
+    await page.waitForTimeout(500)
+    assert.equal(await frame.locator('.ai-msg-user').count(),0)
+    await click('文档首页')
+    await recent.click()
+    await editor.locator('.doc-ins').first().waitFor()
+    console.log('reopened', (await editor.innerText()).slice(0,120))
+    await frame.locator('.ai-dock').getByText(/数字必须保留/).first().waitFor()
+    console.log('PASS history reload')
+    }
+  }
+  console.log('PASS native',live)
+} finally {
+  await app?.close()
+  service.close()
+  await rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:400})
+}

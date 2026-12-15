@@ -55,7 +55,7 @@ export class OfficeService {
     const port = await freePort()
     const token = randomBytes(32).toString('hex')
     const url = new URL('http://127.0.0.1:' + port + '/docs/')
-    url.searchParams.set('host', origin)
+    url.searchParams.set('zxHost', origin)
     url.searchParams.set('new','1')
     url.searchParams.set('token',token)
     const env: NodeJS.ProcessEnv = {}
@@ -64,7 +64,7 @@ export class OfficeService {
     }
     Object.assign(env, { GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
-      ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0' })
+      ZX_OFFICE_MIMO_KEY: process.env.MIMO_API_KEY ?? '', ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0' })
     if (this.closed) throw Error('预览已退出')
     const child = this.child = spawn(ELECTRON, [join(RUNTIME,'shell'), '--web-server','--web-only',
       '--web-host','127.0.0.1','--web-port',String(port)], { env, cwd: RUNTIME, windowsHide: true, stdio: ['ignore','pipe','pipe'] })

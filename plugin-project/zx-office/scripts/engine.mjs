@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
-const runtime = join(plugin, 'runtime','home')
+const runtime = join(plugin, 'runtime','native')
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
+const provider = await readFile(join(plugin,'src/provider.ts'),'utf8')
 const bridge = await readFile(join(plugin,'src/editor.ts'), 'utf8')
 function replace(text, original, substitution) {
   assert.equal(text.split(original).length, 2, 'GenOffice hook changed: ' + original)
@@ -20,11 +21,69 @@ const adapter = {
   name: 'zx-office-preview', enforce: 'pre',
   transform(source, id) {
     const file = id.replaceAll('\\','/')
-    if (file.endsWith('/apps/docs/src/renderer/i18n/app/zh.ts')) {
-      return replace(source, '已新建空白文档,可在左侧 AI 面板直接描述要生成的内容', '已新建空白文档。选中文字后可使用「修订替换」。')
+    if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
+      // The renderer can choose a supported model but never sees a credential
+      // or controls the destination of an authenticated request.
+      const insert = "const SETTINGS_PATH = () => userDataPath('ai-settings.json')"
+      let code = replace(source, insert, insert + '\n' + provider)
+      code = replace(code, 'const settings = resolveAiSettings(stored, defaultAiSettings())','const settings = officeSettings(stored, false)')
+      assert.equal(code.split('const settings = sanitizeAiSettings(request.settings)').length,3)
+      code=code.replaceAll('const settings = sanitizeAiSettings(request.settings)', 'const settings = officeSettings(sanitizeAiSettings(request.settings), true)')
+      code=replace(code, 'const sanitized = sanitizeAiSettings(settings)', 'const sanitized = officeSettings(sanitizeAiSettings(settings), false)')
+      return code
+    }
+    if (file.endsWith('/packages/ai-provider/src/model-heuristics.ts')) {
+      return replace(source, 'minimax-m|deep-?seek-(v4|flash)', 'mimo-v2\\.6-|minimax-m|deep-?seek-(v4|flash)')
+    }
+    if (file.endsWith('/apps/docs/src/renderer/components/ribbon-tabs.tsx'))return source.replaceAll('GenOffice Docs','智询文档')
+    if (file.endsWith('/apps/docs/src/renderer/i18n/app/zh.ts'))return source.replaceAll('Genspark 账号','智询账号').replaceAll('登录 Genspark','登录智询')
+    if (file.endsWith('/apps/docs/src/renderer/ai/revision-author.ts')) {
+      return replace(source, 'return override ?? authorName()', "return override ?? '智询'")
+    }
+    if (file.endsWith('/apps/docs/src/renderer/i18n/ai/zh.ts')) {
+      return source.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询 AI'")
+        .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询 AI'")
+        .replace(/aiCreditsExhausted: '[^']*'/, "aiCreditsExhausted: '模型额度不足，请检查智询的模型配置'")
+    }
+    if (file.endsWith('/apps/docs/src/renderer/components/icons.tsx')) {
+      const at=source.indexOf('export function GensparkMark(')
+      const end=source.indexOf('\n}',at)
+      assert.ok(at>=0&&end>at)
+      return source.slice(0,at) + `export function GensparkMark({size=30}:{size?:number}){
+        return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#245ec4"/>
+          <path fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d="M8 9h15L9 23h15M8 16h5m6 0h5"/>
+        </svg>
+      }` + source.slice(end+2)
+    }
+    if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) return source.replaceAll('Genspark AI','智询 AI')
+    if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
+      const busy = 'const [busy, setBusy] = useState(false)'
+      const local=replace(source,'  openModelSettings: () => window.desktop.openAiModelSettings().catch(() => {}),','')
+      return replace(local,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }
     if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
-      return replace(source, 'return installMcpBridge({', 'return installZxOffice({ open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),') +
+      // Hidden iframes start at 0 or the browser default 300 × 150. Measuring
+      // them would anchor the first real zoom far below the beginning of page 1.
+      const measured=replace(source,"if (!scroller) return null\n    return ((scroller.clientWidth - 48)",
+        "if (!scroller || scroller.clientWidth < 200 || window.innerHeight <= 150) return null\n    return ((scroller.clientWidth - 48)")
+      const anchored=replace(measured,"const vy = anchor ? anchor.vy : container.clientHeight / 2",
+        "const vy = anchor ? anchor.vy : scrollPosRef.current.top === 0 ? 0 : container.clientHeight / 2")
+      // Document switches reuse the scroller. Reset on the document identity
+      // change, never on focus, edits, save, or a round trip to the home tab.
+      const scroll = 'const scrollPosRef = useRef({ left: 0, top: 0 })'
+      const top=replace(anchored,scroll,scroll+`
+        useLayoutEffect(()=>{
+          const element=scrollContainerRef.current
+          if(!element)return
+          scrollPosRef.current={left:0,top:0}
+          element.scrollTo(0,0)
+          const frame=requestAnimationFrame(()=>{element.scrollTo(0,0);scrollPosRef.current={left:0,top:0}})
+          return ()=>cancelAnimationFrame(frame)
+        },[aiPanelKey])
+      `)
+      const withReset=replace(top,'    setAiPanelKey,','    setAiPanelKey: (next) => { setAiPresetRaw(null); setAiPanelKey(next) },')
+      return replace(withReset, 'return installMcpBridge({', 'return installZxOffice({ ask: () => setShowAi(true), open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),') +
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
     if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts')) return source + '\n' + bridge
@@ -55,12 +114,16 @@ for (const app of ['docs','shell']) {
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
   process.chdir(root)
-  await build({ root, plugins: [adapter], logLevel: 'error',
+  if(!process.argv.includes('--assets-only'))await build({ root, plugins: [adapter], logLevel: 'error',
     build: { outDir: join(destination,'out'), emptyOutDir: true, ...(app === 'shell' ? { externalizeDeps:false } : {}) } })
   await cp(join(root,'package.json'),join(destination,'package.json'))
   if (app === 'shell') {
+    await mkdir(join(destination,'web-preloads'),{recursive:true})
     for (const file of ['client.js','preload-docs.js']) {
-      await cp(join(root,'web-preloads',file),join(destination,'web-preloads',file))
+      const input=join(root,'web-preloads',file)
+      const output=join(destination,'web-preloads',file)
+      if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")'))
+      else await cp(input,output)
     }
   }
   console.log('Built',app)
