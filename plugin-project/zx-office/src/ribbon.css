@@ -1,0 +1,16 @@
+/* Map the newer GenOffice edge controls to the KW toolbar theme. */
+.ribbon .ribbon-edge {
+  --toolbar-ink: var(--text-secondary);
+  --toolbar-field-border: var(--border-strong);
+  --ribbon-edge-bg: var(--chrome-bg);
+}
+
+/* Preserve the row height when replacing the 5px scrollbar with the arrows. */
+.ribbon-body::-webkit-scrollbar {
+  display: none;
+}
+
+.ribbon-body,
+.ribbon-compact .ribbon-body {
+  padding-bottom: 6px;
+}

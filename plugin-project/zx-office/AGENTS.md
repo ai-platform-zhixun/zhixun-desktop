@@ -3,4 +3,4 @@
 - 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。入口、首页、Word 功能区和侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页 AI 问答直接进入文档自己的会话。
 - 保留人工未保存内容，避免打开新文件后重复执行上一份文档的快捷指令。密钥只在主进程使用，不随源码、日志、截图或配置备份。MCP 预留并默认关闭。
 - 仅修改本插件。运行时与独立预览目录按 package.json 版本区分。旧版 runtime/native-brand 仍由 v0.2.1 使用。发布新版本前先递增版本，禁止覆盖已安装版本所引用的运行时。保护正式清单、用户配置、日常预览和可回滚版本的运行时。
-- 使用本地锁定依赖。按 README 运行 npm.cmd run engine、npm.cmd run build、npm.cmd test、node scripts/home-test.mjs、node scripts/native-test.mjs 和 node scripts/native-test.mjs --recovery。打包运行 npm.cmd run dev 和 pwsh -NoProfile -File scripts/package.ps1。候选包运行 node scripts/desktop-test.mjs --live 验证同段冲突与保存重开，按仓库规则核对两种启动页、完整桌面预览与发布哈希。真实模型使用合成样本，在编辑器内输入指令，验证右侧正文、修订、人工修改、保存重开和历史会话。
+- 使用本地锁定依赖。按 README 运行 npm.cmd run engine、npm.cmd run build、npm.cmd test、node scripts/home-test.mjs、node scripts/native-test.mjs、node scripts/native-test.mjs --recovery。工具栏改动还要用 node scripts/native-test.mjs --ribbon 和 node scripts/desktop-test.mjs --ribbon 验证。打包运行 npm.cmd run dev 和 pwsh -NoProfile -File scripts/package.ps1。候选包运行 node scripts/desktop-test.mjs --live 验证同段冲突与保存重开，按仓库规则核对两种启动页、完整桌面预览与发布哈希。真实模型使用合成样本，在编辑器内输入指令，验证右侧正文、修订、人工修改、保存重开和历史会话。

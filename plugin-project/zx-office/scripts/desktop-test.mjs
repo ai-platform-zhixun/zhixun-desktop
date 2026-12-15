@@ -77,6 +77,29 @@ try {
   const panel=frame.locator('.ai-dock')
   assert.equal(await panel.locator('.ai-msg-user').count(),0)
   console.log('PASS drawer, home, synthetic DOCX and independent conversation')
+  if (process.argv.includes('--ribbon')) {
+    const cdp=await page.context().newCDPSession(page)
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride',{width:1024,height:800,deviceScaleFactor:1,mobile:false})
+      const band=frame.locator('[data-ribbon-body]')
+      const right=frame.locator('.ribbon-edge-end')
+      const left=frame.locator('.ribbon-edge-start')
+      await right.waitFor()
+      const width=await band.evaluate(el=>el.clientWidth)
+      assert.ok(width<=1024)
+      await right.click()
+      await left.waitFor()
+      await page.waitForTimeout(650)
+      assert.ok(await band.evaluate(el=>el.scrollLeft>1))
+      await left.click()
+      await left.waitFor({state:'hidden'})
+      assert.ok(await band.evaluate(el=>el.scrollLeft<=1))
+      console.log('PASS installed ribbon scroll in both directions',width)
+    } finally {
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    }
+  }
   if (live) {
     const composer=panel.locator('textarea:visible').first()
     await composer.fill('请调用 write_document 在原文末尾续写 500 字的交付验收细则，标题为“交付验收细则”，分六段，最后写“全部写完”。保留原文。')

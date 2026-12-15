@@ -71,7 +71,10 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--recovery')) {
+  if (process.argv.includes('--ribbon')) {
+    const { verifyRibbon } = await import('./ribbon-test.mjs')
+    await verifyRibbon({app, page, frame, editor, out})
+  } else if (process.argv.includes('--recovery')) {
     const { verifyRecovery } = await import('./recovery.mjs')
     await verifyRecovery({app, page, frame, editor, composer, click, recent, out})
   } else if (live) {

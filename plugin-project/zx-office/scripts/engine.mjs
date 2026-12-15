@@ -11,6 +11,15 @@ const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
 const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
+// Only the upstream ribbon controls are needed. Keep the editor on the KW baseline.
+const upstream = resolve(kw,'../GenOffice')
+const ribbonRevision = 'fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f'
+const ui = join(upstream,'packages/ui/src')
+const ribbonFiles = ['ribbon-edge-scroll.tsx','ribbon-fit-motion.ts','ribbon-edge-scroll.css']
+execFileSync('git',['diff','--quiet',ribbonRevision,'--',...ribbonFiles],{cwd:ui})
+const ribbonEntry = JSON.stringify(join(ui,ribbonFiles[0]).replaceAll('\\','/'))
+const ribbonStyles = await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8')
+const bandStyles = await readFile(join(plugin,'src/ribbon.css'),'utf8')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
 // The editor is on a separate loopback origin. Embed the same local desktop
 // resource there so the browser never needs access to the parent scheme.
@@ -24,6 +33,8 @@ function replace(text, original, substitution) {
 // Transform only our local preview build. Never edit the reference checkout.
 const adapter = {
   name: 'zx-office-preview', enforce: 'pre',
+  // The two local checkouts have distinct React installations. Hooks must use the editor's React.
+  config() { return { resolve: { dedupe: ['react','react-dom'] } } },
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const protectedSource = protectWriting(file, source, replace)
@@ -65,7 +76,14 @@ const adapter = {
         return <img src="${brand}" width={size} height={size} style={{display:'block',objectFit:'contain'}} alt="" aria-hidden="true" draggable={false}/>
       }` + source.slice(end+2)
     }
-    if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) return source.replaceAll('Genspark AI','智询')
+    if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) {
+      const cutout = "      {pictureDialog === 'cutout' && imageDataUrl && ("
+      const ribbon = replace(source,cutout,'      <RibbonEdgeScroll />\n'+cutout)
+      return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+ribbon.replaceAll('Genspark AI','智询')
+    }
+    if (file.endsWith('/apps/docs/src/renderer/styles.css')) {
+      return [source,ribbonStyles,bandStyles].join('\n')
+    }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       const busy = 'const [busy, setBusy] = useState(false)'
       const local=replace(source,'  openModelSettings: () => window.desktop.openAiModelSettings().catch(() => {}),','')
@@ -138,4 +156,5 @@ for (const app of ['docs','shell']) {
   console.log('Built',app)
 }
 await writeFile(join(runtime,'baseline.txt'),commit+'\n')
+await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
 for (const file of ['LICENSE','NOTICE','LICENSE-UNICODE.txt']) await cp(join(kw,file),join(runtime,file))
