@@ -13,3 +13,4 @@
 - 只调整本机桌面预览版页面时，Word 用 npm.cmd run preview:docs，Excel 用 npm.cmd run preview:sheets。单独编译，保留旧入口和资源，切换页面入口，无需打包安装。不要强退正在使用的客户端。审阅改动运行 node scripts/native-test.mjs --turn --review-focus，检查原文高亮、跨屏定位、气泡按钮和右键处理替换及保存重开。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --turn --review-focus。
 - 修订气泡底色依据正文实际纸张边界绘制，气泡排布保留正文内容区范围。时间与审批按钮在同一行切换。只允许同一轮内唯一、相邻且无冲突的删除与插入在气泡中一起处理，使用当前文档的修订对象。审阅窗格保留逐条和整轮处理。涉及修订区分页时，运行 node scripts/native-test.mjs --markup-pages，用三页样本检查段间、段内分页，核对深浅页面和 70%、100%、150% 缩放下的边缘偏差不超过 1 像素。
 - Word 与 Excel 工作台不提供模型切换。scripts/composer.mjs 从桌面 InputBar 和设计系统引入发送、停止图标与样式，不改变服务配置。运行 node scripts/native-test.mjs --composer 及追加 --sheets 的版本，检查深浅主题、禁用、发送、停止和文档历史。每次递增版本先核对该版本的 XLSX 引擎与剪贴板助手，缺失时按 README 离线准备。
+- Word 正文和修订气泡在确认编辑器接管右键后才阻止桌面原生菜单，保留聊天输入框的系统菜单。运行 node scripts/native-test.mjs --context-menu 检查选区、连续右键、取消和输入框，运行 node scripts/native-test.mjs --markup-pages 检查气泡。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --context-menu，用独立测试目录验证两种主题下的单行和跨行选区。

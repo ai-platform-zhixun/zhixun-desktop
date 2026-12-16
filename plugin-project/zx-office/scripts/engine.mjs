@@ -108,7 +108,33 @@ const adapter = {
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }
+    if (file.endsWith('/apps/docs/src/renderer/components/ContextMenu.tsx')) {
+      // Measure before the first paint, including when the selection spans several lines.
+      const measure='  useEffect(() => {\n    const el = ref.current\n    if (!el) return\n    const rect = el.getBoundingClientRect()\n    let left = menu.x'
+      const positioned=replace(source,measure,measure.replace('useEffect','useLayoutEffect'))
+      return replace(positioned, '    setPos({ left, top })\n  }, [menu])', `    if (hasSelection && !menu.balloon && editor.state.selection instanceof TextSelection &&
+        menu.pos != null && menu.pos >= from && menu.pos <= to) {
+      const selection = window.getSelection()
+      const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : null
+      const area = range && editor.view.dom.contains(range.commonAncestorContainer)
+        ? range.getBoundingClientRect() : editor.view.coordsAtPos(menu.pos)
+      // Keep the original viewport clamp when the selection fills the whole page.
+      if (area.bottom + 6 + rect.height <= window.innerHeight - 8) top = area.bottom + 6
+      else if (area.top - 6 - rect.height >= 8) top = area.top - 6 - rect.height
+      else if (area.right + 6 + rect.width <= window.innerWidth - 8) left = area.right + 6
+      else if (area.left - 6 - rect.width >= 8) left = area.left - 6 - rect.width
+    }
+    setPos({ left, top })
+  }, [menu, editor, hasSelection, from, to])`)
+    }
     if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
+      // The embedded frame has no native GenOffice menu interceptor. Only
+      // consume requests that passed the editor's own target and access checks.
+      source=replace(source,`      // no preventDefault: Blink must still request a context menu so the main
+      // process receives the misspelling data it relays to this menu
+      const seq = ++ctxSeq.current`, `      e.preventDefault()
+      const seq = ++ctxSeq.current`)
+      source=replace(source,'      window.desktop.claimContextMenu?.(seq)\n','')
       // Hidden iframes start at 0 or the browser default 300 × 150. Measuring
       // them would anchor the first real zoom far below the beginning of page 1.
       const measured=replace(source,"if (!scroller) return null\n    return ((scroller.clientWidth - 48)",

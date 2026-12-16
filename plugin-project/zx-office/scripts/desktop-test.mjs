@@ -233,7 +233,19 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--turn')) {
+  if (process.argv.includes('--context-menu')) {
+    const {verifyContextMenu}=await import('./context-menu-test.mjs')
+    // A real blur dismisses menus. Keep the isolated test focused without
+    // activating the window or taking focus away from the user's applications.
+    const session=await page.context().newCDPSession(page)
+    try {
+      await session.send('Emulation.setFocusEmulationEnabled',{enabled:true})
+      await verifyContextMenu({page,frame,editor,out:resolve(import.meta.dirname,'../.evidence')})
+    } finally {
+      await session.detach()
+    }
+    assert.equal(await digest(),expected)
+  } else if (process.argv.includes('--turn')) {
     const {verifyTurn}=await import('./turn-test.mjs')
     const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
     await verifyTurn({page,frame,editor,composer:panel.locator('textarea:visible').first(),click,recent,

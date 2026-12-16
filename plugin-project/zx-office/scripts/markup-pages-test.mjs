@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { observeDesktopMenus } from './context-menu-test.mjs'
 
 // Only the disposable copy made by native-test is edited.
 export async function prepareMarkupPages(file, JSZip) {
@@ -78,18 +79,36 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
   console.log('PASS markup paper at block and inline breaks')
   // Keep the Electron compositor and cross-origin frame hit testing active
   // after a resize without taking focus away from the user's desktop.
-  await app.evaluate(({BrowserWindow})=>{
-    const win=BrowserWindow.getAllWindows()[0]
-    win.setSkipTaskbar(true)
-    win.setOpacity(0)
-    win.showInactive()
-  })
+  const countMenus=await observeDesktopMenus(app)
   await page.waitForTimeout(650)
   const del=frame.locator('.rev-bubble-del').first()
   const fmt=frame.locator('.rev-bubble-fmt').first()
   for(const [bubble,label] of [[del,'删除'],[fmt,'格式修订']]){
     await bubble.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}))
     await page.waitForTimeout(500)
+    const before=await countMenus()
+    const target=bubble.locator('.rev-bubble-text')
+    const hit=await target.evaluateHandle(el=>{
+      const result={received:false,consumed:false}
+      el.addEventListener('contextmenu',event=>{
+        result.received=true
+        setTimeout(()=>{result.consumed=event.defaultPrevented},0)
+      },{once:true})
+      return result
+    })
+    await target.click({button:'right'})
+    const menu=frame.locator('.ctx-menu')
+    await page.waitForTimeout(300)
+    const event=await hit.jsonValue()
+    await hit.dispose()
+    console.log('Balloon',label,event,'menus',await menu.count(),'native',(await countMenus())-before)
+    assert.deepEqual(event,{received:true,consumed:true})
+    await menu.getByText('接受修订',{exact:true}).waitFor()
+    assert.equal(await menu.count(),1)
+    assert.equal(await countMenus(),before)
+    await page.keyboard.press('Escape')
+    await menu.waitFor({state:'detached'})
+    console.log('PASS single menu for',label)
     await bubble.focus()
     await page.keyboard.press('Tab')
     await bubble.getByRole('button',{name:'接受'+label}).waitFor({timeout:4000})

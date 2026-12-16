@@ -169,3 +169,6 @@
     .zx-balloon-controls .zx-balloon-caption { display: none }
   }
 }
+
+/* Keep the selection and its AI shortcut alive while the document menu owns the pointer. */
+.app:has(.ctx-menu) .ai-ask-trigger { display: none }
