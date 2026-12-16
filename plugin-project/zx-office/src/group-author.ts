@@ -82,7 +82,10 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
             done++
           }catch(e){failed.push(i);errors.push('第'+(i+1)+'页'+errorText(e))}
         })
-        if(!failed.length)return
+        if(!failed.length){
+          if(total)update('内容与事实校验 · 已通过 '+done+' / '+total+' 页',done,total)
+          return
+        }
         if(total)pending=failed
         else{done=0;marked=0;warnings.length=0;pages.length=0}
         throw Error(errors.join('；'))

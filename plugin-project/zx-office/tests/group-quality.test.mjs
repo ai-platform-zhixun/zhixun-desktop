@@ -28,6 +28,11 @@ test('new actions are distinguished from confirmed obligations',()=>{
   assert.equal(review(page).marked,1)
   assert.equal(page.text[4],'行动建议')
 })
+test('explicit original-only briefs reject computed figures even if the arithmetic is true',()=>{
+  const audit=sourceFacts('不要自行计算新数值。\n预约取书：预约89单，已取77单。')
+  assert.throws(()=>audit(pair('已取77单；89−77=12单未取','预约取书分析')),/仅引用原值/)
+  assert.doesNotThrow(()=>audit(pair('预约89单，已取77单','预约取书分析')))
+})
 const titles=['试运行汇报','首期反馈','问卷回访','问题登记','改进计划','范围确认','实施安排','交付标准','培训计划','建议事项']
 test('long decks retain correct pages, repair only the invalid one, and preserve order',async()=>{
   let bad=true,active=0,peak=0
@@ -46,7 +51,10 @@ test('long decks retain correct pages, repair only the invalid one, and preserve
     })
     return {ok:true,text:JSON.stringify({pages})}
   }
-  const result=await planReport(source,model,new AbortController().signal,()=>{})
+  const progress=[]
+  const result=await planReport(source,model,new AbortController().signal,(_,done)=>progress.push(done))
+  assert.ok(progress.includes(9),'The last finished batch must refresh progress while another page is pending')
+  assert.equal(progress.at(-1),10)
   assert.equal(peak,2)
   assert.deepEqual(requests.at(-1),[3])
   assert.deepEqual(result.pages.map(p=>p.text[0]),titles)

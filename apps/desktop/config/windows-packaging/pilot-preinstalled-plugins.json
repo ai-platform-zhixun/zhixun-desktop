@@ -43,9 +43,9 @@
     },
     {
       "name": "zx-office",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "directory": "zx-office",
-      "artifact": "release/zx-office-0.17.0.tgz",
+      "artifact": "release/zx-office-0.17.1.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "dist/index.js", "dist/client.js", "dist/LICENSE", "dist/NOTICE",

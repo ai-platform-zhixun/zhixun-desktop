@@ -1,7 +1,7 @@
 import type {GroupPage} from './group-plan.ts'
 
 const norm=(s:string)=>s.normalize('NFKC').replace(/\s+/g,'').replace(/(\d),(?=\d{3}(?:\D|$))/g,'$1')
-const unit='个百分点|万元|亿元|万人|万册|小时|分钟|人次|千克|公斤|台|名|家|件|项|册|万|元|人|次|单|笔|天|日|月|年|场|份|本|个|张|%|倍|吨'
+const unit='个百分点|万元|亿元|万人|万册|小时|分钟|人次|千克|公斤|台|名|家|件|项|册|万|元|人|次|单|笔|天|日|月|年|场|份|本|个|张|条|%|倍|吨'
 const quantity=new RegExp('([+−-]?\\d+(?:\\.\\d+)?)('+unit+')?','gu')
 const stripPlan=(s:string)=>norm(s).replace(/\d+(?:页|张幻灯片|slides?\b)/gi,'')
 const values=(s:string)=>Array.from(s.matchAll(quantity),m=>{
@@ -35,6 +35,7 @@ const label=(s:string)=>s.replace(/人数|数量|人次|总数|订单数|数$/g,
 
 export function sourceFacts(query:string){
   const source=stripPlan(query)
+  const originalOnly=/(?:不|勿|禁止|无需)(?:要|得|再|自行|额外|另行|主动|允许|擅自){0,3}(?:计算|推算|换算|衍生)|只(?:用|使用|保留)原始数/.test(source)
   const rows=new Map<string,string>()
   for(const line of query.split(/[\n；;]+/)){
     const match=norm(line).match(/^([^:。！？,]{2,16}):(.+)$/u)
@@ -53,6 +54,8 @@ export function sourceFacts(query:string){
       if(page.layout==='agenda'&&i===0)continue
       const s=norm(field)
       for(const value of values(s)){
+        if(originalOnly&&!source.includes(s)&&(!matches(value,pool)||/[+−×÷/\-]\d+[^\d=]{0,4}=$/.test(value.before)))
+          throw Error('用户要求仅引用原值，请删除算式和派生数值')
         if(!matches(value,pool)&&!calculated(value,pool))
           throw Error(value.token+'缺少同口径依据，请使用材料原值和单位')
         // Compare the nearest metric when the source explicitly names it.
