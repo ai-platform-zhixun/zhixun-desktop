@@ -226,7 +226,7 @@ const harness = await vi.hoisted(async () => {
   }
   const backgroundNotice = { close: vi.fn((hide: () => void) => { hide() }), dispose: vi.fn(), markerPath: undefined as string | undefined }
   const shellDialog = { isOpen: false, focus: vi.fn() }
-  const pilot = { active: false, preview: false }
+  const pilot = { active: false, preview: false, localPreview: false }
   return {
     failWindow(error: Error) { windowFailure = error },
     windows, views, hosts, handlers, app, FakeWindow, FakeView, FakeHost, powerMonitor, nativeTheme, analytics,
@@ -285,6 +285,7 @@ const harness = await vi.hoisted(async () => {
       shellDialog.isOpen = false
       pilot.active = false
       pilot.preview = false
+      pilot.localPreview = false
       powerMonitor.removeAllListeners()
       app.isPackaged = true
       windowFailure = undefined
@@ -351,7 +352,10 @@ vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
   readonly close = harness.backgroundNotice.close
   readonly dispose = harness.backgroundNotice.dispose
 } }))
-vi.mock('../src/desktop-pilot.ts', () => ({ configureDesktopPilot: () => harness.pilot.active ? 'DCE SUPER HARNESS' : undefined }))
+vi.mock('../src/desktop-pilot.ts', () => ({
+  configureDesktopPilot: () => harness.pilot.active ? 'DCE SUPER HARNESS' : undefined,
+  isDesktopPilotPreview: () => harness.pilot.localPreview,
+}))
 
 function testManifestJson(): string {
   return JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
@@ -1850,6 +1854,33 @@ describe('desktop main startup', () => {
     await readyForUpdate()
     await vi.waitFor(() => expect(harness.windows[0]!.show).toHaveBeenCalledOnce())
     expect(harness.windows).toHaveLength(1)
+  })
+
+  it('admits the local preview without promoting the user to a signed-in employee', async () => {
+    vi.stubEnv('ZHIXUN_MARKET_URL', 'http://127.0.0.1:4318')
+    harness.pilot.active = true
+    harness.pilot.localPreview = true
+    const host = await readyForUpdate(false)
+    await vi.waitFor(() => { expect(harness.handlers.has(WELCOME_IPC.skip)).toBe(true) })
+    const [workspace, welcome] = harness.windows
+    const skip = harness.handlers.get(WELCOME_IPC.skip)!
+    const sender = welcome!.webContents
+    await expect(skip({ sender, senderFrame: { url: sender.mainFrame.url } })).rejects.toThrow('unowned frame')
+    expect(workspace!.show).not.toHaveBeenCalled()
+    host.revealEmployeeKey.mockClear()
+    await skip({ sender, senderFrame: sender.mainFrame })
+    expect(workspace!.show).toHaveBeenCalledOnce()
+    expect(welcome!.isDestroyed()).toBe(true)
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toEqual({ status: 'signed-out' })
+    expect(host.revealEmployeeKey).not.toHaveBeenCalled()
+    expect(await invoke(DESKTOP_IPC.boot)).toMatchObject({ streamBaseUrl: 'http://127.0.0.1:3080' })
+    expect(await invoke(DESKTOP_IPC.employeeKeySave, 'app', 'incorrect-key')).toMatchObject({ ok: false })
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toEqual({ status: 'signed-out' })
+    // A local task keeps the same Host alive while the employee signs in from settings.
+    host.inspectQuit.mockResolvedValueOnce({ activeTasks: true, scheduledTasks: false })
+    host.revealEmployeeKey.mockResolvedValue('employee-key-fixture')
+    expect(await invoke(DESKTOP_IPC.employeeKeySave, 'app', 'employee-key-fixture')).toEqual({ ok: true })
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toMatchObject({ status: 'signed-in' })
   })
 
   it('opens the standalone DCE welcome before attaching the loading page to the workspace window', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +8,7 @@ import { load } from 'js-yaml'
 import { resolveDesktopPilotPackage } from '../scripts/desktop-pilot.mjs'
 import { readInstallerLocales, renderInstallerStrings } from '../scripts/installer-locales.mjs'
 import { desktopPilotDeliveryInstaller, desktopPilotInstallerHash, desktopPilotPreviewArchiver, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from '../scripts/pilot-delivery.ts'
-import { configureDesktopPilot } from '../src/desktop-pilot.ts'
+import { configureDesktopPilot, isDesktopPilotPreview } from '../src/desktop-pilot.ts'
 import { serveWebDocument } from '../src/web-document.ts'
 import { makeDesktopPilotTemp } from './fixtures/desktop-pilot-temp.mjs'
 
@@ -116,6 +116,33 @@ test('pilot runtime isolates Electron, session and Harness paths while the offic
     }
     assert.equal(environment.DSH_PERMISSION_MODE, 'workspace-write')
     assert.equal(environment.DSH_TELEMETRY_DISABLED, '1')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('local entry requires a preview executable owned by the current launcher', () => {
+  const root = makeDesktopPilotTemp('desktop-key-entry-')
+  try {
+    const pilot = resolveDesktopPilotPackage({ DSH_DESKTOP_PILOT: '1' }, 'win32', true)
+    const folder = realpathSync(mkdtempSync(join(root, 'DCE-Preview-')))
+    const environment = { DSH_DESKTOP_RELEASE_PREVIEW: '1', DSH_DESKTOP_PREVIEW_ROOT: join(root, 'preview') }
+    const app = { getPath: () => join(folder, 'DCE SUPER HARNESS.exe') }
+    writeFileSync(app.getPath(), '')
+    const check = () => isDesktopPilotPreview(pilot.metadata, app, environment)
+    assert.equal(check(), false)
+    const info = lstatSync(folder, { bigint: true })
+    const identity = [info.dev, info.ino, info.birthtimeNs].join('/')
+    const receipt = pid => writeFileSync(join(folder, '.zhixun-pilot-owner.json'), JSON.stringify({ path: folder, pid, identity }))
+    receipt(process.pid)
+    assert.equal(check(), false)
+    receipt(process.ppid)
+    assert.equal(check(), true)
+    assert.equal(isDesktopPilotPreview(pilot.metadata, app, {}), false)
+    assert.equal(isDesktopPilotPreview({ dshDesktopPilotPreview: true }, app, environment), false)
+    const installed = join(root, 'DCE SUPER HARNESS.exe')
+    writeFileSync(installed, '')
+    assert.equal(isDesktopPilotPreview(pilot.metadata, { getPath: () => installed }, environment), false)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

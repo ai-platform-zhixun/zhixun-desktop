@@ -32,6 +32,8 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [skipping, setSkipping] = useState(false)
+  const canSkip = !employeeKey || api.previewSkip === true
   const workspaceLoading = api.initialWorkspaceLoading === true
   const busyRef = useRef(false)
   const mounted = useRef(true)
@@ -120,8 +122,9 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     }
   }
   async function skip() {
-    if (employeeKey || busyRef.current) return
+    if (!canSkip || busyRef.current) return
     busyRef.current = true
+    setSkipping(true)
     setBusy(true)
     setError('')
     try {
@@ -131,7 +134,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       if (mounted.current) setError(m.welcomeContinueFailed)
     } finally {
       busyRef.current = false
-      if (mounted.current) setBusy(false)
+      if (mounted.current) { setBusy(false); setSkipping(false) }
     }
   }
   async function start() {
@@ -232,15 +235,17 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       </div>
       <div id="key-actions" className="actions" hidden={workspaceLoading || page !== 'key'}>
         <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>
-          {employeeKey && busy ? (api.id === 'zh-CN' ? '正在验证员工 Key' : 'Verifying employee key') : m.welcomeKeySave}
+          {employeeKey && busy && !skipping ? (api.id === 'zh-CN' ? '正在验证员工 Key' : 'Verifying employee key') : m.welcomeKeySave}
         </button>
-        {!employeeKey && <>
-          <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>
+        {canSkip && <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>
+          {employeeKey && skipping ? (api.id === 'zh-CN' ? '正在进入本地预览' : 'Opening local preview') : m.welcomeKeyLater}
+        </button>}
+        {!employeeKey &&
           <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
             if (busyRef.current) return
             setDraft(''); setError(''); focusEntry.current = true; navigate('entry')
           }}>{m.welcomeKeyBack}</button>
-        </>}
+        }
       </div>
     </main>
   </>

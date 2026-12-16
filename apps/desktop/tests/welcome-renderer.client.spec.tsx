@@ -11,7 +11,8 @@ import type { WelcomeSaveResult, WelcomeNotice } from '../src/welcome-api.ts'
 const html = readFileSync(join(import.meta.dirname, '../renderer/welcome.html'), 'utf8')
 afterEach(cleanup)
 
-function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValue(undefined), employeeKey = false, initialWorkspaceLoading = false) {
+function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValue(undefined),
+  employeeKey = false, initialWorkspaceLoading = false, previewSkip = false) {
   cleanup()
   const stopAccount = vi.fn()
   const api = {
@@ -24,6 +25,7 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
     copySignInLink: vi.fn(async () => undefined),
     ...resolveDesktopLocale(language),
     employeeKey,
+    previewSkip,
     initialWorkspaceLoading,
     saveApiKey: vi.fn<(value: string) => Promise<WelcomeSaveResult>>().mockResolvedValue({ ok: true }),
     skip: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -50,6 +52,22 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
+  it('offers local preview on a blank key and after verification fails, without saving the draft', async () => {
+    const view = mount('zh-CN', undefined, true, false, true)
+    const skip = screen.getByRole<HTMLButtonElement>('button', { name: '跳过 Key，进入本地预览' })
+    expect(skip.disabled).toBe(false)
+    view.api.saveApiKey.mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
+    view.enterKey('fixture')
+    await act(async () => { view.submit() })
+    expect(screen.getByRole('alert').textContent).toContain('暂时无法连接')
+    await act(async () => { fireEvent.click(skip) })
+    expect(view.api.skip).toHaveBeenCalledOnce()
+    expect(view.api.saveApiKey).toHaveBeenCalledOnce()
+    expect(view.input.value).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: '返回' })).toBeNull()
+  })
+
   it('starts on the masked employee login form with no skip or back action', () => {
     const view = mount('zh-CN', undefined, true)
     const brand = screen.getByRole('img', { name: '智询 DCE SUPER HARNESS' })

@@ -135,6 +135,8 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 
 Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后显示预览菜单，按回车或输入 `1` 启动，输入 `2` 进入清空预览数据的确认步骤，输入 `0` 取消。只有输入 `RESET` 确认后才会移走预览数据并保留本机备份。运行 `preview.cmd --menu` 也可打开菜单，运行 `preview.cmd --direct` 可跳过菜单直接启动。
 
+预览欢迎页可点「跳过 Key，进入本地预览」。无需连接员工验证服务即可使用本地工作区。跳过只对本次运行生效，不会保存输入框内的 Key。需要企业服务时，从左下角「登录」验证员工 Key。正式安装版保持原有登录要求。
+
 ```powershell
 pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Preview
 ```

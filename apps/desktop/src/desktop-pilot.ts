@@ -1,7 +1,7 @@
 /** Apply the pilot's packaged identity before Electron acquires its instance lock. */
 
-import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 
 interface DesktopPilotApp {
   getPath(name: 'exe'): string
@@ -28,6 +28,26 @@ function localDirectory(path: string, parent: string) {
   mkdirSync(path, { recursive: true })
   if (lstatSync(path).isSymbolicLink() || relative(parent, realpathSync(path)) !== relative(parent, path)) {
     throw new Error('智询数据目录必须是程序目录中的实际文件夹。' + path)
+  }
+}
+
+/** Only the temporary executable launched by preview-pilot may offer local entry. */
+export function isDesktopPilotPreview(manifest: unknown, application: DesktopPilotApp, environment: NodeJS.ProcessEnv): boolean {
+  if (environment.DSH_DESKTOP_RELEASE_PREVIEW !== '1' || !environment.DSH_DESKTOP_PREVIEW_ROOT ||
+    !isAbsolute(environment.DSH_DESKTOP_PREVIEW_ROOT) || !manifest || typeof manifest !== 'object' ||
+    !('dshDesktopReleasePreviewData' in manifest) || manifest.dshDesktopReleasePreviewData !== true) return false
+  try {
+    const directory = dirname(realpathSync(application.getPath('exe')))
+    if (!/^DCE-Preview-[a-zA-Z0-9]{6}$/u.test(basename(directory))) return false
+    const receipt = join(directory, '.zhixun-pilot-owner.json')
+    const file = lstatSync(receipt)
+    if (!file.isFile() || file.size > 4096) return false
+    const owner = JSON.parse(readFileSync(receipt, 'utf8')) as { path?: unknown; pid?: unknown; identity?: unknown }
+    const entry = lstatSync(directory, { bigint: true })
+    return owner.path === directory && owner.pid === process.ppid &&
+      owner.identity === [entry.dev, entry.ino, entry.birthtimeNs].join('/')
+  } catch {
+    return false
   }
 }
 

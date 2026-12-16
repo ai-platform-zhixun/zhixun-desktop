@@ -12,6 +12,7 @@ const welcomePreload = fileURLToPath(new URL('./preload-welcome.cjs', import.met
 
 interface WelcomeWindowMode {
   readonly employeeKey?: boolean
+  readonly previewSkip?: boolean
   readonly icon?: string | undefined
 }
 
@@ -71,7 +72,11 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
     } as const : {}),
     webPreferences: {
       preload: welcomePreload,
-      additionalArguments: [`--dsh-welcome-locale=${locale.id}`, ...mode.employeeKey ? ['--dsh-welcome-employee-key'] : []],
+      additionalArguments: [
+        `--dsh-welcome-locale=${locale.id}`,
+        ...mode.employeeKey ? ['--dsh-welcome-employee-key'] : [],
+        ...mode.employeeKey && mode.previewSkip ? ['--dsh-welcome-preview-skip'] : [],
+      ],
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -131,7 +136,7 @@ export async function openWelcomeWindow(locale: DesktopLocale, operations: Welco
     if (typeof value !== 'string' || !/^[\x21-\x7e]+$/.test(value)) return { ok: false }
     return operations.saveApiKey(value)
   })
-  if (!mode.employeeKey) {
+  if (!mode.employeeKey || mode.previewSkip) {
     ipcMain.handle(WELCOME_IPC.skip, async (event) => {
       assertSender(event)
       await operations.skip()

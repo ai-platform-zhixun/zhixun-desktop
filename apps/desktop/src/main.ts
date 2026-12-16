@@ -76,7 +76,7 @@ import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
-import { configureDesktopPilot } from './desktop-pilot.ts'
+import { configureDesktopPilot, isDesktopPilotPreview } from './desktop-pilot.ts'
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
 import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
 import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
@@ -84,6 +84,8 @@ import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
   : undefined
+// Read the launch context before pilot setup consumes the preview environment.
+const previewSkip = isDesktopPilotPreview(packagedManifest, app, process.env)
 const desktopProductName = configureDesktopPilot(packagedManifest, app, process.env)
 const desktopPilot = desktopProductName !== undefined
 const desktopBrand = desktopProductName === undefined ? undefined : {
@@ -459,7 +461,7 @@ async function main(): Promise<void> {
     ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
   const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
   await identity.restore()
-  let employeeWorkspaceAdmitted = false
+  let workspaceAdmission: 'required' | 'verified' | 'preview' = desktopPilot ? 'required' : 'verified'
   const openMarket = (credential: string | undefined) => prepareDesktopMarket({
     resources: process.resourcesPath,
     deploymentDigest,
@@ -623,7 +625,7 @@ async function main(): Promise<void> {
   let navigation: { window: BrowserWindow; url: string; promise: Promise<void> } | undefined
   const navigateMain = (url: string): Promise<void> => {
     const window = mainWindow
-    if (quitting || (desktopPilot && !employeeWorkspaceAdmitted) || window === undefined || window.isDestroyed()) return Promise.resolve()
+    if (quitting || workspaceAdmission === 'required' || window === undefined || window.isDestroyed()) return Promise.resolve()
     if (navigation?.window === window && navigation.url === url) return navigation.promise
     const next = { window, url, promise: Promise.resolve() }
     next.promise = window.loadURL(url).catch((error: unknown) => {
@@ -779,6 +781,7 @@ async function main(): Promise<void> {
   const marketHostCanSwitch = () => !savingEmployeeKey && !quitting && !shuttingDown
     && updateState.phase !== 'installing' && workspaceRecovery === undefined
   const refreshEmployeeIdentity = (): Promise<EmployeeIdentityStatus> => {
+    if (workspaceAdmission === 'preview') return Promise.resolve({ status: 'signed-out' })
     if (savingEmployeeKey) return Promise.resolve({ status: 'unavailable' })
     checkingEmployeeIdentity ??= (async (): Promise<EmployeeIdentityStatus> => {
       const host = backend.host
@@ -813,7 +816,10 @@ async function main(): Promise<void> {
       await checkingEmployeeIdentity
       const host = welcomeBackend
       if (host === undefined || quitting || shuttingDown) return { ok: false }
-      return await identity.signIn(key, async () => welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
+      const saved = await identity.signIn(key, async () =>
+        welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
+      if (saved.ok) workspaceAdmission = 'verified'
+      return saved
     } finally {
       savingEmployeeKey = false
     }
@@ -1038,7 +1044,7 @@ async function main(): Promise<void> {
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
       url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
     if (url.hostname === 'app') {
-      if (desktopPilot && !employeeWorkspaceAdmitted) return Promise.resolve(new Response(null, { status: 403 }))
+      if (workspaceAdmission === 'required') return Promise.resolve(new Response(null, { status: 403 }))
       if (desktopPilot && (url.pathname === '/icon.png' || url.pathname === '/mark.gif')) {
         return serveWebDocument(request, process.resourcesPath)
       }
@@ -1062,7 +1068,7 @@ async function main(): Promise<void> {
 
   ipcMain.handle(DESKTOP_IPC.boot, async (event) => {
     assertDesktopSender(event, ['app'])
-    if (desktopPilot && !employeeWorkspaceAdmitted) throw new Error('desktop: employee sign-in is required')
+    if (workspaceAdmission === 'required') throw new Error('desktop: employee sign-in is required')
     // The DCE window waits for client paint. The client only needs the Host to start drawing.
     await (desktopPilot ? hostStartup ?? startup : startup)
     if (backend.host === undefined || hostUrl === undefined) throw new Error('Desktop Host is unavailable')
@@ -1655,7 +1661,7 @@ async function main(): Promise<void> {
     return window
   }
   const enterWorkspace = async ({ activate = true }: { activate?: boolean } = {}): Promise<void> => {
-    if (quitting || (desktopPilot && !employeeWorkspaceAdmitted)) return
+    if (quitting || workspaceAdmission === 'required') return
     const window = mainWindow ?? createMainWindow()
     await navigateMain(applicationUrl)
     const canEnter = (): boolean => !isQuitting() && !recovery.active && !window.isDestroyed() && mainWindow === window
@@ -1740,13 +1746,24 @@ async function main(): Promise<void> {
           if (backend.host === undefined || welcomeBackend === undefined) return { ok: false }
           const saved = desktopPilot ? await saveEmployeeKey(apiKey) : await welcomeBackend.save(apiKey)
           if (!saved.ok) return saved
-          if (desktopPilot) employeeWorkspaceAdmitted = true
           await enterWorkspace()
           if (desktopPilot) void refreshAfterSavingEmployeeKey()
           return { ok: true }
         },
-        skip: enterWorkspace,
-      }, { employeeKey: desktopPilot, icon: windowIconPath })
+        skip: async () => {
+          if (desktopPilot) {
+            if (!previewSkip || savingEmployeeKey || workspaceAdmission !== 'required') {
+              throw new Error('desktop: local preview unavailable')
+            }
+            workspaceAdmission = 'preview'
+          }
+          try {
+            await enterWorkspace()
+          } finally {
+            if (!enteredWorkspace && workspaceAdmission === 'preview') workspaceAdmission = 'required'
+          }
+        },
+      }, { employeeKey: desktopPilot, previewSkip, icon: windowIconPath })
       const window = welcomeWindow
       window.once('closed', () => {
         if (desktopPilot) return
@@ -1777,18 +1794,18 @@ async function main(): Promise<void> {
     writeDesktopLocaleCache(app.getPath('userData'), locale.id)
     windowsLanguage = locale.id
     refreshApplicationMenu()
-    if (desktopPilot && !employeeWorkspaceAdmitted) {
+    if (workspaceAdmission === 'required') {
       const host = backend.host
       const verified = await (async (): Promise<EmployeeIdentityStatus> =>
         identity.status(await host?.revealEmployeeKey() ?? null))()
         .catch((): EmployeeIdentityStatus => ({ status: 'unavailable' }))
       if (isQuitting() || backend.host !== host) return
-      employeeWorkspaceAdmitted = verified.status === 'signed-in' || verified.status === 'offline'
+      if (verified.status === 'signed-in' || verified.status === 'offline') workspaceAdmission = 'verified'
       if (verified.status === 'rejected' || verified.status === 'unavailable' || verified.status === 'unconfigured') {
         pendingWelcomeNotice = verified.status
       }
     }
-    const needsSignIn = desktopPilot ? !employeeWorkspaceAdmitted : needsWelcome(state)
+    const needsSignIn = desktopPilot ? workspaceAdmission === 'required' : needsWelcome(state)
     if (!enteredWorkspace && needsSignIn) {
       // A later login must retain its own activation policy instead of replaying startup focus.
       raiseAfterUpdate = false

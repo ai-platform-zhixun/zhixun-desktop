@@ -57,8 +57,10 @@ export interface WelcomeOperations {
 
 /** The renderer receives localized copy, login operations, and safe account snapshots. */
 export type WelcomeApi = DesktopLocale & WelcomeOperations & {
-  /** Shows the employee gateway as the sole way to enter the workspace. */
+  /** Show the employee gateway instead of account onboarding. */
   readonly employeeKey?: boolean
+  /** Local workspace only, for this preview launch. */
+  readonly previewSkip?: boolean
   /** Starts on the loading page when the shell can enter the workspace without new credentials. */
   readonly initialWorkspaceLoading?: boolean
   /** Uses the existing workspace window as the native host. */

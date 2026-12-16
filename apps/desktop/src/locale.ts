@@ -1602,6 +1602,7 @@ export function employeeWelcomeLocale(locale: DesktopLocale): DesktopLocale {
     welcomeKeyDescription: chinese ? '使用集团发放的员工 Key 登录智询工作区。' : 'Use the employee key issued by your organization to enter Zhixun.',
     welcomeKeyPlaceholder: chinese ? '输入员工 Key' : 'Enter employee key',
     welcomeKeySave: chinese ? '验证并进入' : 'Verify and continue',
+    welcomeKeyLater: chinese ? '跳过 Key，进入本地预览' : 'Skip key and preview locally',
     welcomeKeyBack: chinese ? '返回' : 'Back',
     welcomeKeyBlank: chinese ? '请输入员工Key' : 'Enter your employee key.',
     welcomeKeyInvalid: chinese ? '请输入员工Key本身，无需引号、空格或变量名' : 'Enter the key without quotes, spaces, or a variable name.',

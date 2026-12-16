@@ -24,6 +24,8 @@ const dir = await realpath(integrated && process.env.ZX_OFFICE_TEST_DIR ? proces
   join(root,'apps/desktop/.desktop-build/zx-office-'+version,'unsigned-artifacts'))
 const installer = join(dir,'DCE SUPER HARNESS.exe')
 const live = process.argv.includes('--live')
+const skipKey = process.argv.includes('--skip-key')
+assert.ok(!skipKey || !live, 'Local preview acceptance must not use a live model')
 if (live) assert.ok(process.env.MIMO_API_KEY,'No MiMo credential')
 async function digest() {
   const hash = createHash('sha256')
@@ -45,7 +47,11 @@ try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
-  if (integrated || process.argv.includes('--sessions')) {
+  if (skipKey) {
+    env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
+    // This profile has no credentials, identity server or model service.
+    env.ZHIXUN_MARKET_URL='http://127.0.0.1:1'
+  } else if (integrated || process.argv.includes('--sessions')) {
     env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // Use a random, single-test identity in this disposable profile only.
     const fixture = randomUUID()
@@ -74,10 +80,11 @@ try {
   }
   assert.ok(output.toLowerCase().includes(expected))
   console.log('Installer SHA256',expected)
-  if(integrated){
+  if(integrated||skipKey){
     for(let i=0;i<120;i++){
       const tabs=await fetch(endpoint+'/json/list',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>[])
-      if(tabs.some(tab=>tab.type==='page'&&tab.url&&tab.url!=='about:blank'&&!tab.url.includes('/welcome.'))) break
+      if(tabs.some(tab=>tab.type==='page'&&tab.url&&tab.url!=='about:blank'&&
+        (skipKey?tab.url.includes('/welcome.'):!tab.url.includes('/welcome.')))) break
       if(runner.exitCode!==null) throw Error('Preview closed before the workspace was ready')
       await wait(500)
     }
@@ -89,15 +96,38 @@ try {
   if(process.argv.includes('--turn'))await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await writeFile(join(engine,'recent.json'),JSON.stringify([file]))
+  let skipped=false
   for (let i=0;i<100&&!page;i++) {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
       const skip=p.locator('#preview-skip,#skip-key').first()
-      if (await skip.isVisible().catch(()=>false)) await skip.click().catch(()=>{})
+      if (await skip.isVisible().catch(()=>false)) {
+        if(skipKey&&!skipped){
+          assert.equal(await p.locator('#key-input').inputValue(),'')
+          assert.ok(await p.locator('#save-key').isDisabled())
+          assert.match(await skip.innerText(),/跳过 Key|Skip key/u)
+          for(const colorScheme of ['light','dark']){
+            await p.emulateMedia({colorScheme})
+            await p.waitForTimeout(350)
+            await p.screenshot({path:resolve(import.meta.dirname,'../.evidence/welcome-local-'+colorScheme+'.png')})
+          }
+          await skip.click()
+          skipped=true
+        }else if(!skipKey)await skip.click().catch(()=>{})
+      }
       if (await p.locator('.dsh-wt_publishedDrawer').count().catch(()=>0)) page=p
     }
     if (!page) await wait(400)
   }
   assert.ok(page,'Missing worktable')
+  if(skipKey){
+    assert.ok(skipped,'Missing local preview entry')
+    const state=await page.evaluate(async()=>({
+      configured:(await window.dshDesktop.employeeKey.read()).configured,
+      status:(await window.dshDesktop.employeeIdentity.status()).status
+    }))
+    assert.deepEqual(state,{configured:false,status:'signed-out'})
+    console.log('PASS preview entered with blank key, no backend and no stored credential')
+  }
   page.setDefaultTimeout(20000)
   let memoryCode
   if(process.argv.includes('--memory')){
