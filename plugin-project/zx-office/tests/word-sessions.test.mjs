@@ -10,7 +10,7 @@ import { delivery } from '../src/word-delivery.ts'
 import { modelEvents } from '../src/model.ts'
 import { editorHistory, personalPreferences } from '../src/word-context.ts'
 
-function fixture(){
+function fixture(path=':memory:'){
   const hooks={}, groups={finance:{sessionIds:[]},sales:{sessionIds:[]}}
   const agents=new Map(),titles=new Map()
   const services={
@@ -44,10 +44,11 @@ function fixture(){
       async list(){return {items:[...agents.keys()].map(sessionId=>({sessionId,projections:{values:{title:titles.get(sessionId)}}}))}}
     }
   }
-  const words=new WordSessions({get:id=>services[id],on:(name,fn)=>{hooks[name]=fn}},':memory:')
+  const reopen=()=>new WordSessions({get:id=>services[id],on:(name,fn)=>{hooks[name]=fn}},path)
+  const words=reopen()
   const doc=randomUUID()
   const send=(op,data={})=>words.request({workspace:'finance',doc,op,name:'月报.docx',text:'复核',...data},AbortSignal.timeout(2000))
-  return {words,send,agents,groups,doc,hooks,services}
+  return {words,send,agents,groups,doc,hooks,services,reopen}
 }
 test('open is lazy, first send binds, switching by file and workspace isolates the single host log',async t=>{
   const {words,send,agents,doc,hooks}=fixture()
@@ -88,11 +89,59 @@ test('a document can retain its original conversation and continue in another wo
   assert.deepEqual(await list(randomUUID()),[])
   assert.deepEqual(new Map((await list(doc)).map(row=>[row.id,row.workspace])),
     new Map([[first.session,'finance'],[second.session,'sales']]))
+  const selected=async()=> (await list(doc)).filter(row=>row.lastUsed).map(row=>row.id)
+  assert.deepEqual(await selected(),[second.session])
+  await send('page',{session:first.session})
+  assert.deepEqual(await selected(),[first.session])
+  await send('page',{workspace:'sales',session:second.session,before:1})
+  assert.deepEqual(await selected(),[first.session])
   services.workspaceRegistry.archivedSessionIds.push(first.session)
+  assert.deepEqual(await selected(),[])
   assert.deepEqual((await list(doc)).map(row=>row.id),[second.session])
   const fetch=services.sessionController.list
   services.sessionController.list=async()=>{const result=await fetch();groups.sales.sessionIds=[];return result}
   assert.deepEqual(await list(doc),[])
+})
+test('first save preserves the last viewed conversation and independent files keep separate choices',async t=>{
+  const {words,send,doc}=fixture()
+  t.after(()=>words.close())
+  const selected=async id=>(await words.forDocument(id,AbortSignal.timeout(2000))).filter(row=>row.lastUsed).map(row=>row.id)
+  const first=await send('start')
+  await send('finish',{...first,text:'初稿'})
+  const second=await send('start')
+  await send('finish',{...second,text:'审核'})
+  await send('page',{session:first.session})
+  const file=randomUUID()
+  await send('bind',{previous:doc,doc:file,session:first.session,firstSave:true})
+  assert.deepEqual(await selected(file),[first.session])
+  const other=randomUUID()
+  await send('bind',{previous:file,doc:other,session:second.session})
+  assert.deepEqual(await selected(other),[])
+  await send('page',{doc:other,session:second.session})
+  assert.deepEqual(await selected(other),[second.session])
+  assert.deepEqual(await selected(file),[first.session])
+})
+test('the last read survives closing the plugin and ignores a later background save',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'zx-word-selection-'))
+  try{
+    const {words,send,doc,reopen}=fixture(join(dir,'word-links.sqlite'))
+    let viewed
+    try{
+      const first=await send('start')
+      await send('finish',{...first,text:'第一条'})
+      const recent=await send('start')
+      await send('finish',{...recent,text:'第二条',mutated:true})
+      await send('page',{session:first.session})
+      viewed=first.session
+      await send('saved',recent)
+    }finally{words.close()}
+    const restored=reopen()
+    try{
+      const rows=await restored.forDocument(doc,AbortSignal.timeout(2000))
+      assert.equal(rows.length,2)
+      assert.deepEqual(rows.filter(row=>row.lastUsed).map(row=>row.id),[viewed])
+    }finally{restored.close()}
+  }finally{await rm(dir,{recursive:true,force:true,maxRetries:5})}
 })
 test('older messages page back without gaps and each page checks ownership',async t=>{
   const {words,send,agents,services}=fixture()

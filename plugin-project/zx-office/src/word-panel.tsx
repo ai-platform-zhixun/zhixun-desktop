@@ -1,5 +1,5 @@
 // Inserted inside the pinned Word AiPanel. Mutable run state also serves the native loop's callbacks.
-  type ZxRow={id:string;workspace:string;title:string;updated?:number}
+  type ZxRow={id:string;workspace:string;title:string;updated?:number;lastUsed?:boolean}
   type ZxSpace={workspace:string}
   type ZxBinding={workspace:string;doc:string;path:string;session:string}
   type ZxRun=ZxBinding&{run:string;generation:number;stop:()=>void}
@@ -21,6 +21,34 @@
   }
   const [zxSpace,zxSetSpace]=useState<ZxSpace>()
   const [zxRows,zxSetRows]=useState<ZxRow[]>([])
+  const [zxOpen,zxShowHistory]=useState(false)
+  const zxTrigger=useRef<HTMLButtonElement>(null)
+  const zxMenu=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(!zxOpen)return
+    const outside=(event:Event)=>{
+      if(event.target instanceof Node&&!zxMenu.current?.contains(event.target)&&!zxTrigger.current?.contains(event.target))zxShowHistory(false)
+    }
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape')return
+      event.preventDefault()
+      event.stopPropagation()
+      zxShowHistory(false)
+      zxTrigger.current?.focus()
+    }
+    const current=zxMenu.current?.querySelector<HTMLButtonElement>('button[aria-current="true"]')
+    const focus=current??zxMenu.current?.querySelector<HTMLButtonElement>('button')??zxMenu.current
+    focus?.focus({preventScroll:true})
+    current?.scrollIntoView({block:'nearest'})
+    document.addEventListener('pointerdown',outside,true)
+    document.addEventListener('focusin',outside,true)
+    document.addEventListener('keydown',escape,true)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside,true)
+      document.removeEventListener('focusin',outside,true)
+      document.removeEventListener('keydown',escape,true)
+    }
+  },[zxOpen])
   const [zxId,zxSelect]=useState('')
   const [zxReview,zxSetReview]=useState<'continue'|'note'|''>('')
   const [zxSummary,zxSetSummary]=useState('')
@@ -125,6 +153,7 @@
     finally{if(seq===zxSeq.current)zxLoadingChange(false)}
   }
   async function zxLoad(pick?:string){
+    zxShowHistory(false)
     const seq=++zxSeq.current
     const prior=zxBound.current
     zxTransfer.current=undefined
@@ -162,9 +191,8 @@
       const {rows,source}=await zxCall<{rows:ZxRow[];source?:string}>({...scope,op:'list'})
       if(seq!==zxSeq.current)return
       zxSetRows(rows)
-      const selected=source??pick??(first?prior.session:rows.length===1?rows[0].id:rows.length?'?':'')
+      const selected=source??pick??(first?prior.session:rows.find(row=>row.lastUsed)?.id??rows[0]?.id??'')
       zxSelect(selected)
-      if(selected==='?')return
       if(selected==='old'){
         zxSetLegacy(true)
         if(!path)throw Error('暂无可读取的旧记录。')
@@ -217,6 +245,8 @@
     }
   },[filePath])
   const zxHistoryChoice=async(id:string)=>{
+    zxShowHistory(false)
+    if(id===zxId){zxTrigger.current?.focus();return}
     const bound=zxBound.current
     if(id!=='continue'&&id!=='note')return zxLoad(id)
     if(!bound?.session)return
@@ -247,19 +277,32 @@
     zxSetReview('')
     zxReport('')
   }
-  const zxControls=()=> <div className="zx-word-sessions" aria-label="本文会话">
-    <div>
-      <select aria-label="本文历史" title="本文会话" disabled={busy||zxLoadingList||!zxSpace?.workspace} value={zxId}
-        onChange={e=>void zxHistoryChoice(e.target.value)}>
-        <option value="">{zxLoadingList?'正在加载会话':'本文会话'}</option>
-        {zxId==='?'&&<option disabled value="?">选择本文会话</option>}
-        {zxRows.map(row=><option key={row.id} value={row.id}>{row.title}{row.updated?' · '+new Date(row.updated).toLocaleDateString():''}</option>)}
-        {zxReady&&zxId&&<option value="continue">接续对话</option>}
-        {zxReady&&zxId&&<option value="note">确认任务摘要</option>}
-        {filePath&&<option value="old">旧版记录 · 按路径查看（只读）</option>}
-      </select>
-      <button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxLoad('')}>新对话</button>
-    </div>
+  const zxHistoryButton=()=> <button type="button" className="ai-header-btn" ref={zxTrigger}
+    aria-label="历史会话" data-tip="历史会话" aria-expanded={zxOpen} aria-haspopup="dialog"
+    disabled={busy||zxLoadingList||!zxSpace?.workspace} onClick={()=>zxShowHistory(open=>!open)}>
+    <IconClock size={17}/>
+  </button>
+  const zxControls=()=> <>
+    {zxOpen&&<div ref={zxMenu} role="dialog" aria-label="本文历史" tabIndex={-1} className="zx-word-history">
+      <strong>本文历史</strong>
+      <div className="zx-word-list">
+        {!zxRows.length&&<p>暂无会话</p>}
+        {zxRows.map(row=><button type="button" key={row.id} data-session={row.id} title={row.title}
+          aria-current={row.id===zxId} onClick={()=>void zxHistoryChoice(row.id)}>
+          <span>{row.title}</span>
+          {row.updated!=null&&<time>{new Date(row.updated).toLocaleDateString()}</time>}
+          <span className="zx-check" aria-hidden="true">{row.id===zxId?'✓':''}</span>
+        </button>)}
+      </div>
+      {(filePath||zxReady&&zxId)&&<div className="zx-word-actions">
+        {zxReady&&zxId&&<>
+          <button type="button" onClick={()=>void zxHistoryChoice('continue')}>接续对话</button>
+          <button type="button" onClick={()=>void zxHistoryChoice('note')}>确认任务摘要</button>
+        </>}
+        {filePath&&<button type="button" aria-current={zxLegacy} onClick={()=>void zxHistoryChoice('old')}>旧版记录（只读）</button>}
+      </div>}
+    </div>}
+    <div className="zx-word-sessions" aria-label="本文会话">
     {zxEarlier>0&&<button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxOlder()}>查看更早消息</button>}
     {zxReview&&<section>
       <label>{zxReview==='continue'?'接续对话':'确认任务摘要'} · 核对后随下次提问保存
@@ -277,4 +320,5 @@
       <button type="button" onClick={()=>{zxTransfer.current=undefined;zxSetSummary('')}}>移除</button></small>}
     {zxLegacy&&<small>旧记录仅供查看，继续提问请切换会话。</small>}
     {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
-  </div>
+    </div>
+  </>

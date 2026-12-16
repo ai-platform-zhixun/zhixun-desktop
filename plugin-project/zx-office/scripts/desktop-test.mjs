@@ -44,11 +44,20 @@ async function enterLocalPreview(address){
     for(const value of ['light','dark']){
       await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]})
       await wait(350)
+      const palette=await evaluate(`[
+        document.body.hasAttribute('data-ds-dark-theme'),
+        getComputedStyle(document.querySelector('#skip-key')).color,
+        getComputedStyle(document.querySelector('#skip-key')).backgroundColor,
+        getComputedStyle(document.querySelector('#save-key')).backgroundColor
+      ]`)
+      assert.deepEqual(palette,value==='dark'
+        ?[true,'rgb(249, 250, 251)','rgb(67, 69, 74)','rgb(249, 250, 251)']
+        :[false,'rgb(15, 17, 21)','rgb(255, 255, 255)','rgb(15, 17, 21)'])
       const {data}=await call('Page.captureScreenshot',{format:'png'})
       await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+value+'.png'),Buffer.from(data,'base64'))
     }
     await evaluate("document.querySelector('#skip-key').click()")
-    console.log('PASS clicked Skip on the standalone employee welcome page')
+    console.log('PASS native welcome light/dark palettes and Skip on the standalone employee welcome page')
   }finally{socket.close()}
 }
 const integrated = process.argv.includes('--integrated')
@@ -503,21 +512,31 @@ try {
         assert.deepEqual(rows.map(row=>row.workspace),[workspace,workspace])
       } finally {db.close()}
       const click=fileAction(page)
-      await click('新建')
-      await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
-      await click('文档首页')
-      await recent.click()
-      await editor.getByText(/30 天内付款/).first().waitFor()
-      const history=frame.getByLabel('本文历史')
-      await history.locator('option[value="?"]').waitFor({state:'attached'})
-      assert.equal(await history.inputValue(),'?')
-      for(const label of ['查看付款条款','核对签约编号']){
-        await history.selectOption(await history.locator('option').filter({hasText:label}).getAttribute('value'))
+      const reopen=async label=>{
+        await click('新建')
+        await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
+        await click('文档首页')
+        await recent.click()
+        await editor.getByText(/30 天内付款/).first().waitFor()
         await frame.locator('.ai-msg-historic').filter({hasText:'已记录'+label}).first().waitFor()
-        assert.ok(await editor.isVisible())
       }
-      await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0130-desktop-switch.png')})
-      console.log('PASS two synthetic replies stored in the document workspace, reopened and switched in Word')
+      await reopen('核对签约编号')
+      const history=frame.getByRole('button',{name:'历史会话'})
+      const list=frame.getByRole('dialog',{name:'本文历史'})
+      await history.click()
+      await list.waitFor()
+      assert.equal(await list.locator('[data-session]').count(),2)
+      for(const theme of ['dark','light']){
+        await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
+        await page.emulateMedia({colorScheme:theme})
+        await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0140-desktop-history-'+theme+'.png')})
+      }
+      await list.getByRole('button',{name:/查看付款条款/}).click()
+      await frame.locator('.ai-msg-historic').filter({hasText:'已记录查看付款条款'}).first().waitFor()
+      assert.ok(await editor.isVisible())
+      await reopen('查看付款条款')
+      await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0140-desktop-switch.png')})
+      console.log('PASS Word restored the last viewed conversation even without sending another message')
     }
   } else if (process.argv.includes('--offline')) {
     const {verifyOffline}=await import('./offline-test.mjs')

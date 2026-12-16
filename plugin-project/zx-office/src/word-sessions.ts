@@ -98,6 +98,9 @@ export class WordSessions {
     this.db=new DatabaseSync(path)
     this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS links (workspace TEXT, doc TEXT, session TEXT, PRIMARY KEY(workspace,doc,session))')
     this.db.exec('CREATE INDEX IF NOT EXISTS links_by_doc ON links(doc)')
+    this.db.exec(`CREATE TABLE IF NOT EXISTS word_selection (
+      doc TEXT PRIMARY KEY, workspace TEXT NOT NULL, session TEXT NOT NULL
+    )`)
     this.db.exec(`CREATE TABLE IF NOT EXISTS word_turns (
       workspace TEXT NOT NULL, doc TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
       seq INTEGER NOT NULL, note INTEGER NOT NULL, PRIMARY KEY(workspace,session,message)
@@ -166,6 +169,10 @@ export class WordSessions {
     if(!uuid.test(doc))throw Error('无法识别当前文档。')
     this.db.prepare('INSERT OR IGNORE INTO links VALUES(?,?,?)').run(workspace,doc,session)
   }
+  private remember({doc,workspace,session}:Scope){
+    this.db.prepare(`INSERT INTO word_selection(doc,workspace,session) VALUES(?,?,?)
+      ON CONFLICT(doc) DO UPDATE SET workspace=excluded.workspace,session=excluded.session`).run(doc,workspace,session)
+  }
   /** Find only exact file links, including authorized links made before the dedicated workspace. */
   async forDocument(doc:unknown,signal:AbortSignal){
     if(typeof doc!=='string'||!uuid.test(doc))throw Error('无法识别当前文档。')
@@ -183,9 +190,11 @@ export class WordSessions {
     if(!eligible().size)return []
     const {items}=await this.host.get('sessionController').list({},signal)
     const current=eligible()
+    const selected=this.db.prepare('SELECT workspace,session FROM word_selection WHERE doc=?').get(doc)
     return items.flatMap(item=>{
       const workspace=current.get(item.sessionId)
-      return workspace?[{id:item.sessionId,workspace,title:item.projections?.values.title||'未命名会话',updated:item.updatedAt}]:[]
+      return workspace?[{id:item.sessionId,workspace,title:item.projections?.values.title||'未命名会话',updated:item.updatedAt,
+        lastUsed:selected?.workspace===workspace&&selected.session===item.sessionId}]:[]
     }).sort((a,b)=>(b.updated??0)-(a.updated??0))
   }
   private async agent(scope:Scope){
@@ -280,6 +289,8 @@ export class WordSessions {
       const {lines,note}=await this.history(scope,agent,signal,op!=='summary')
       this.linked(scope)
       if(op==='page'){
+        // Older pages and background save receipts must not change the selected conversation.
+        if(value.before===undefined&&!signal.aborted)this.remember(scope)
         const end=typeof value.before==='number'&&Number.isSafeInteger(value.before)
           ?Math.max(0,Math.min(value.before,lines.length)):lines.length
         const earlier=Math.max(0,end-200)
@@ -295,6 +306,12 @@ export class WordSessions {
           if(typeof row.session==='string'&&active.has(row.session))this.link(workspace,doc,row.session)
         }
         this.db.prepare('UPDATE word_turns SET doc=? WHERE workspace=? AND doc=?').run(doc,workspace,previous)
+        const selected=this.db.prepare('SELECT session FROM word_selection WHERE doc=? AND workspace=?').get(previous,workspace)
+        if(typeof selected?.session==='string'&&active.has(selected.session)){
+          this.db.prepare(`UPDATE OR REPLACE word_selection SET doc=? WHERE doc=? AND workspace=?
+            AND EXISTS(SELECT 1 FROM links WHERE workspace=? AND doc=? AND session=?)`)
+            .run(doc,previous,workspace,workspace,doc,selected.session)
+        }
         return true
       }
       const previous=value.previous
@@ -307,7 +324,9 @@ export class WordSessions {
       const {note='',previous='',previousWorkspace=workspace}=value
       if(typeof previousWorkspace!=='string')throw Error('来源会话不可用。')
       if(typeof note!=='string'||note.length>1600||typeof previous!=='string')throw Error('任务摘要无效。')
-      return this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous,previousWorkspace)
+      const job=await this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous,previousWorkspace)
+      this.remember({...scope,session:job.session})
+      return job
     }
     if(op==='saved'&&typeof run==='string'&&typeof name==='string'&&name.length<=256){
       const edit=this.edits.get(run)
