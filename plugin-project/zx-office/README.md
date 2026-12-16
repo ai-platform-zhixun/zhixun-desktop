@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机桌面预览 v0.8.1。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用其独立的「智询」对话。
+Windows 本机桌面预览 v0.9.0。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用「智询」助手。
 
 编辑器工具栏左侧箭头回到文档首页，首页左侧箭头返回智询。文件名、未保存标记、保存和另存为都在底部状态栏，点击文件名可使用本类型的文件操作。切换时保留各自的编辑器和会话。已打开的文件可从最近列表继续编辑，未命名文件显示在「继续编辑」。退出客户端前请分别保存。
 
@@ -18,7 +18,7 @@ Windows 本机桌面预览 v0.8.1。从桌面快捷方式进入「工作台 → 
 - 「简单标记」精简正文标记，点击正文页边红线返回「所有标记」。关闭修订追踪后，已有修订仍待处理。轮次信息只保留在本机，未加密文档保存后按路径和文件摘要找回分组。外部修改、其他设备或无轮次记录的旧文档按原生修订范围显示。
 - 分段同写时，可让智询在文末续写，自己修改前面的原文。长文写作按完整内容块显示。修改正在生成的草稿时，本轮停写并保留当前正文。整篇改写期间编辑原文也会停写，未经手改的临时草稿会撤掉。检查正文后手动保存，继续时请指定起点。发生并发修改时不提供整篇回滚或一键重放。
 - 单次模型请求连续 45 秒无正文或工具进展，或总计达到 180 秒时中止。长文写作遇到空结果、网络中断或格式异常且没有有效内容块时，最多自动重试一次。已有完整内容块时，停止或断流可选「采用」或「放弃」。尚未闭合的末段和识别出的工具标记不会写入。采用后检查末段再续写。不会自动合并冲突内容。
-- 使用功能区左侧的返回箭头回到统一首页。回主界面时保留同一编辑器。每种类型各保留一份活动文件，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
+- 使用功能区左侧的返回箭头回到统一首页。回主界面时保留同一编辑器。每种类型各保留一份活动文件，换文件或退出前先保存。Word 区分同名文件、另存的副本和原文件。外部程序替换文件或改写内容导致身份无法确认时，仍可从智询主聊查找原会话。
 - 工作台的会话由编辑器本地保存，与智询主界面会话分开。Word、Excel 和 PPT 按每次请求时的智询默认模型调用宿主服务。消息会包含指令、必要的上下文和历史。仅用有权限处理的材料。编辑器不接收服务密钥，不提供模型切换。MCP 保持关闭。
 
 ## 单文档和保存
@@ -49,11 +49,11 @@ src/sheets.tsx 管理工作台底部状态栏和文件操作。scripts/sheets.mj
 
 ## 工作台聊天记录
 
-Word、Excel 和 PPT 共用智询当前的默认模型配置。文档对话使用插件本机的 `default` 项目，不继承主页面的工作区、会话 ID 或聊天上下文。切换主页面的工作区不会切换文档对话。模型请求会包含编辑器提供的消息及相关内容，MCP 保持关闭。
+Word 助手使用智询现有工作区。在主聊成果卡点「用 Word 打开」会沿用来源会话并编辑工作副本。原有文件预览仍然可用。直接打开文件不会创建聊天。本文历史只有一条时自动续接，多条时请先选一条。「新对话」保留历史，首次发送才创建。点击「完整会话」回主聊。归档或移除的会话不再供 Word 选择。
 
-桌面预览在 `dist/dce-super-harness/preview/local-data/profile/zx-office/word-preview/projects/` 下保存文件映射和聊天记录。目录名沿用早期的 Word 预览。三种文件通过 `index.json` 将文件路径关联到会话，记录保存在 `default/chats/<会话 ID>.jsonl`。主页面单独使用 `profile/sessions/`。直接发送办公文件不会附带这些本机日志。日志可能包含用户输入、文档片段和工具结果，请保护本机配置目录。
+Word 使用卷、文件标识、创建时间和文件摘要识别文件。原生保存确认成功后延续身份。未命名文档使用临时标识，首次保存时绑定。另存到不同位置后独立使用。桌面配置目录内的 `zx-office/word-preview/word-links.sqlite` 仅索引工作区、文件与会话。对话由智询保存。侧栏最多恢复 200 条可见文本消息，完整记录从主聊回访。模型每轮恢复最近至多 24 条、总计不超过 12000 个字符的历史文本。超过预算时舍弃较早的完整问答。文档、技能和本轮指令另计。MCP 保持关闭。
 
-首个问题通常在助手回复时一起写入，无需手动保存聊天。未命名文件先使用临时会话，首次保存时绑定文件。重开时加载最近 200 条消息。Word 的「新对话」清空当前面板和模型上下文，保留磁盘历史。Excel 切换工作簿会重置当前对话和附件，普通保存后继续原会话。
+旧版本记录仍在 `zx-office/word-preview/projects/` 下，按原路径从「旧版记录」只读查看最近 200 条文本。旧记录可能包含敏感内容，不自动导入、不作为模型上下文。Excel 和 PPT 暂时沿用本地记录。独立引擎测试用模拟宿主或独立测试配置，不能代替 Windows 客户端验收。
 
 ## 开发和测试
 
@@ -70,6 +70,7 @@ npm.cmd run native:sheets
 npm.cmd run engine
 npm.cmd run build
 npm.cmd test
+node scripts/native-test.mjs --sessions
 node scripts/home-test.mjs
 node scripts/native-test.mjs
 node scripts/native-test.mjs --recovery
@@ -90,12 +91,13 @@ node scripts/native-test.mjs --sheets --analysis --immediate
 node scripts/native-test.mjs --sheets --recover-book
 npm.cmd run dev
 pwsh -NoProfile -File scripts/package.ps1
+node scripts/desktop-test.mjs --sessions --live
 node scripts/desktop-test.mjs --ribbon --offline
 ```
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.8.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.9.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
 

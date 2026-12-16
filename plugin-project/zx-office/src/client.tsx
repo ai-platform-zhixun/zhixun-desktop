@@ -1,3 +1,4 @@
+import { wordClient, type WordClient } from './word-client'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
@@ -5,11 +6,12 @@ import historyStyles from './history.css'
 import { FilePanel } from './sheets'
 
 export const name = 'zx-office'
-export const inject = ['slots','layout']
-type Context = {
+export const inject = ['slots','layout','sessions','workspaces','uiWorkspace']
+type Context = WordClient & {
   layout: { selectPanel(panel: string | null): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
+    register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
     register(options: { name: string; key: string }, panel: () => React.JSX.Element): () => void
   }
   effect(effect: () => () => void, label: string): void
@@ -26,9 +28,9 @@ export class OfficeView {
   url = ''
   loading = false
   problem = ''
-  active?: HTMLElement
-  onChange?: () => void
-  onHome?: () => void
+  active: HTMLElement | undefined
+  onChange: (() => void) | undefined
+  onHome: (() => void) | undefined
   readonly changes=new EventTarget()
   hasSession=false
   async ensure(){
@@ -59,9 +61,18 @@ export class OfficeView {
     this.frame.hidden = true
     window.addEventListener('message', this.receive)
   }
+  word?:(input:Record<string,unknown>)=>Promise<unknown>
+  notifyWord(){
+    if(this.url)this.frame.contentWindow?.postMessage({type:'zx-word:refresh'},new URL(this.url).origin)
+  }
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
+    if(data?.type==='zx-word:request'&&this.word&&typeof data.id==='string'){
+      const reply=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,...fields},e.origin)
+      void this.word(data.input).then(value=>reply({value}),err=>reply({error:err.message}))
+      return
+    }
     if (data?.type === 'genoffice:disconnected') {
       this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
@@ -149,6 +160,17 @@ export function apply(ctx: Context) {
   let selected:Kind|null=null
   let running=false
   const navigation=new EventTarget()
+  if(typeof ctx.get==='function')ctx.effect(()=>{
+    const words=wordClient(ctx,views.docs,id=>{
+      if(!id){
+        selected='docs'
+        navigation.dispatchEvent(new Event('change'))
+      }
+      ctx.layout.selectPanel(id?null:name)
+    })
+    const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
+    return ()=>{remove();words.close()}
+  },'Word 会话与成果')
   function Panel(){
     const [,update]=useState(0)
     const kind=selected

@@ -1,6 +1,9 @@
+import { WordSessions, type WordHost } from './word-sessions.ts'
+import { delivery, type DeliveryHost } from './word-delivery.ts'
 import { startModelBridge, type ModelHost } from './model.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
 import { mkdir, access, writeFile, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +15,7 @@ declare const RUNTIME: string
 declare const ELECTRON: string
 export const name = 'zx-office'
 export const inject = ['connection']
-type Host = ModelHost & {
+type Host = ModelHost & WordHost & DeliveryHost & {
   get(service: 'connection'): { fetch: { register(route: {
     path: string; methods: ['POST']; requestBody: 'buffered'; fetch(request: Request): Promise<Response>
   }): () => Promise<void> } }
@@ -28,8 +31,8 @@ async function freePort() {
   return address.port
 }
 export class OfficeService {
-  private child?: ChildProcess
-  private pending?: Promise<string>
+  private child: ChildProcess | undefined
+  private pending: Promise<string> | undefined
   private closed = false
   private origin?: string
   constructor(private readonly profile: string, private readonly host?:ModelHost) {}
@@ -58,6 +61,7 @@ export class OfficeService {
     const url = new URL('http://127.0.0.1:' + port + '/docs/')
     url.searchParams.set('zxHost', origin)
     url.searchParams.set('new','1')
+    if(this.host)url.searchParams.set('zxSessions','1')
     url.searchParams.set('token',token)
     const env: NodeJS.ProcessEnv = {}
     for (const [key,value] of Object.entries(process.env)) {
@@ -67,7 +71,7 @@ export class OfficeService {
     if(this.closed){bridge.close();throw Error('预览已退出')}
     Object.assign(env, { GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
-      ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0' })
+      ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0', ZX_UNIFIED_WORD:this.host?'1':'0' })
     let child: ChildProcess
     try { child = this.child = spawn(ELECTRON, [join(RUNTIME,'shell'), '--web-server','--web-only',
       '--web-host','127.0.0.1','--web-port',String(port)], { env, cwd: RUNTIME, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
@@ -92,7 +96,23 @@ export class OfficeService {
   close() { this.closed = true; this.child?.kill() }
 }
 export function apply(ctx: Host) {
-  const service = new OfficeService(join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview'),ctx)
+  const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')
+  const service=new OfficeService(profile,ctx)
+  mkdirSync(profile,{recursive:true})
+  const words=new WordSessions(ctx,join(profile,'word-links.sqlite'))
+  const lifetime=new AbortController()
+  const captures=new Set<Promise<unknown>>()
+  ctx.on('session/event',(session,event)=>{
+    if(event.type!=='deliverables/presented')return
+    const record=event as unknown as {seq:number;data:{files:{path:string}[]}}
+    record.data.files.forEach((file,index)=>{
+      if(!/\.docx$/i.test(file.path))return
+      const task=delivery(ctx,profile,{op:'capture',session:session.id,seq:record.seq,index},lifetime.signal)
+        .catch(()=>ctx.logger.warn('未能保留 Word 交付版。'))
+      captures.add(task)
+      void task.finally(()=>captures.delete(task))
+    })
+  })
   ctx.effect(() => {
     const unregister = ctx.get('connection').fetch.register({
       path: '/api/zx-office', methods: ['POST'], requestBody: 'buffered',
@@ -100,9 +120,36 @@ export function apply(ctx: Host) {
         const reply = (body: object, status = 200) => Response.json(body, { status, headers: { 'cache-control':'no-store' } })
         if (request.headers.get('content-type') !== 'application/json') return reply({ error:'格式错误' },415)
         try {
-          const { origin } = await request.json()
+          const input = await request.json()
+          const { origin,op } = input
           const source = request.headers.get('origin')
           if (typeof origin !== 'string' || (source && source !== origin)) return reply({ error:'请从智询预览打开' },403)
+          if(op){
+            // Desktop validates Origin, removes it and supplies the authenticated host cookie.
+            const desktop=origin==='dsh-app://app'&&request.headers.has('cookie')
+            const local=source===origin&&/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)
+            if(!desktop&&!local)return reply({error:'来源不可用。'},403)
+            const signal=AbortSignal.any([request.signal,lifetime.signal])
+            try{
+              if(['inspect','delivery','original'].includes(op)){
+                words.assertMember(input.workspace,input.session)
+                const value=await delivery(ctx,profile,input,signal)
+                words.assertMember(input.workspace,input.session)
+                return reply({value})
+              }
+              if(op==='source'){
+                words.assertMember(input.workspace,input.session)
+                const file=await delivery(ctx,profile,input,signal)
+                if(!file||typeof file!=='object'||!('path' in file)||file.path!==input.path)return reply({error:'工作副本已变化。'},409)
+                words.link(input.workspace,input.doc,input.session)
+                return reply({value:true})
+              }
+              return reply({value:await words.request(input,signal)})
+            }catch(error){
+              const message=error instanceof Error && /^[\u4e00-\u9fa5]/u.test(error.message)?error.message:'智询会话暂不可用，请重试。'
+              return reply({error:message},409)
+            }
+          }
           return reply({ url: await service.start(origin) })
         } catch (err) {
           ctx.logger.warn(err instanceof Error ? err.message : 'Word 启动失败')
@@ -110,6 +157,6 @@ export function apply(ctx: Host) {
         }
       }
     })
-    return async () => { service.close(); await unregister() }
+    return async () => { lifetime.abort(); service.close(); words.close(); await unregister(); await Promise.allSettled(captures) }
   }, '文档工作台')
 }

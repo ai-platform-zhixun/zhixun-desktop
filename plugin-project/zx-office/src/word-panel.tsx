@@ -1,0 +1,210 @@
+// Inserted inside the pinned Word AiPanel. Mutable run state also serves the native loop's callbacks.
+  type ZxRow={id:string;title:string;updated?:number}
+  type ZxSpace={workspace:string;title:string;choices:ZxRow[]}
+  type ZxBinding={workspace:string;doc:string;path:string;session:string}
+  type ZxRun=ZxBinding&{run:string;generation:number;stop:()=>void}
+  const zxHost=new URL(location.href).searchParams.get('zxHost')
+  const zxUnified=!!zxHost&&new URL(location.href).searchParams.get('zxSessions')==='1'
+  const [zxDraft]=useState(()=>crypto.randomUUID())
+  const zxBound=useRef<ZxBinding|null>(null)
+  const zxJob=useRef<ZxRun|null>(null)
+  const zxSeq=useRef(0)
+  const zxSaving=useRef(Promise.resolve())
+  const zxEdits=useRef(new Map<string,ZxBinding&{run:string}>())
+  const zxProgress=useRef(0)
+  const zxStream=(text:string)=>{
+    const job=zxJob.current
+    if(!job||performance.now()-zxProgress.current<150)return
+    zxProgress.current=performance.now()
+    const {session,workspace,doc,run}=job
+    void zxCall({op:'progress',session,workspace,doc,run,text}).catch(()=>{})
+  }
+  const [zxSpace,zxSetSpace]=useState<ZxSpace>()
+  const [zxRows,zxSetRows]=useState<ZxRow[]>([])
+  const [zxId,zxSelect]=useState('')
+  const [zxReady,zxEnable]=useState(false)
+  const [zxIssue,zxReport]=useState('')
+  const [zxLegacy,zxSetLegacy]=useState(false)
+  const [zxLoadingList,zxLoadingChange]=useState(false)
+  const zxError=(e:unknown)=>zxReport(e instanceof Error?e.message:'无法连接智询，请重试。')
+  function zxCall<T>(input:object){
+    return new Promise<T>((resolve,reject)=>{
+      const id=crypto.randomUUID()
+      const clear=()=>{window.removeEventListener('message',receive);clearTimeout(timer)}
+      const receive=(e:MessageEvent)=>{
+        if(e.source!==parent||e.origin!==zxHost||e.data?.type!=='zx-word:reply'||e.data.id!==id)return
+        clear()
+        if(e.data.error)reject(Error(e.data.error))
+        else resolve(e.data.value)
+      }
+      const timer=setTimeout(()=>{clear();reject(Error('智询未响应，请重新加载会话。'))},36000)
+      window.addEventListener('message',receive)
+      parent.postMessage({type:'zx-word:request',id,input},zxHost!)
+    })
+  }
+  const zxEnd=(text:string,abort=false)=>{
+    const job=zxJob.current
+    if(!job)return
+    job.stop()
+    zxJob.current=null
+    const {workspace,session,run,doc}=job
+    const mutated=!!lastMutation.current&&!abort
+    if(mutated)zxEdits.current.set(session,{workspace,session,run,doc,path:job.path})
+    zxSaving.current=zxCall({op:abort?'cancel':'finish',workspace,session,run,doc,text,mutated})
+      .then(()=>{}).catch(e=>{if(!abort)zxError(e)})
+  }
+  async function zxBegin(instruction:string,pending:{aborted:boolean},generation:number,original:typeof editor.state.doc,range:typeof editor.state.selection){
+    const bound=zxBound.current
+    if(!bound)throw Error('请先选择会话。')
+    await zxSaving.current
+    if(pending.aborted||generation!==currentDocGeneration()||bound!==zxBound.current)return
+    const name=bound.path.split(/[\\/]/).pop()||'未命名文档'
+    const result=await zxCall<{run:string;session:string;context:{role:'user'|'assistant';text:string}[]}>({
+      op:'start',...bound,name,text:instruction
+    })
+    const {session,run}=result
+    const scope={...bound,session,run}
+    if(pending.aborted||pendingSendRef.current!==pending||generation!==currentDocGeneration()||bound!==zxBound.current){
+      await zxCall({...scope,op:'cancel'})
+      return
+    }
+    if(!bound.session){
+      zxSetRows(prev=>[{id:session,title:instruction.slice(0,48)},...prev])
+      zxSelect(session)
+      bound.session=session
+    }
+    loopRef.current?.reset()
+    loopRef.current?.restore(result.context)
+    const check=async()=>{
+      if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('当前文档已切换。')
+      await zxCall({...scope,op:'check'})
+      const current=editorRef.current.state
+      if(current.doc!==(lastMutation.current??original)||(!lastMutation.current&&!range.eq(current.selection))){
+        throw Error('正文或选区已变化，本轮暂停写入。')
+      }
+      if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('本轮已停止。')
+    }
+    let checking=false
+    const timer=setInterval(()=>{
+      if(checking)return
+      checking=true
+      void check().catch(e=>{
+        if(zxJob.current?.run!==run)return
+        zxError(e)
+        zxEnd('',true)
+        cancel()
+      }).finally(()=>{checking=false})
+    },2000)
+    window.zxCheckTurn=check
+    zxJob.current={...scope,generation,stop:()=>{
+      clearInterval(timer)
+      if(window.zxCheckTurn===check)delete window.zxCheckTurn
+    }}
+  }
+  async function zxLoad(pick?:string,choose?:string){
+    const seq=++zxSeq.current
+    const prior=zxBound.current
+    zxBound.current=null
+    zxEnable(false)
+    zxReport('')
+    zxLoadingChange(true)
+    zxSetLegacy(false)
+    zxSelect('')
+    zxSetRows([])
+    newChat()
+    setInput('')
+    lastAttachmentsRef.current=[]
+    lastScopeRef.current=null
+    lastInstructionRef.current=''
+    try{
+      await zxSaving.current
+      if(seq!==zxSeq.current)return
+      const space=await zxCall<ZxSpace>({op:'workspace',choose})
+      if(seq!==zxSeq.current)return
+      zxSetSpace(space)
+      if(!space.workspace&&!space.choices.length)zxReport('请先在智询中打开工作区。')
+      const {workspace}=space
+      if(!workspace)return
+      const path=filePath||''
+      const doc=path?await window.desktop.zxHistory({op:'document',file:path}):zxDraft
+      if(seq!==zxSeq.current)return
+      const scope={workspace,doc,path,session:''}
+      const first=prior&&!prior.path&&path&&prior.workspace===workspace
+      if(first){
+        await zxCall({...scope,op:'bind',previous:prior.doc,session:prior.session,firstSave:true})
+      }
+      const {rows,source}=await zxCall<{rows:ZxRow[];source?:string}>({...scope,op:'list'})
+      if(seq!==zxSeq.current)return
+      zxSetRows(rows)
+      const selected=source??pick??(first?prior.session:rows.length===1?rows[0].id:rows.length?'?':'')
+      zxSelect(selected)
+      if(selected==='?')return
+      if(selected==='old'){
+        zxSetLegacy(true)
+        if(!path)throw Error('暂无可读取的旧记录。')
+        const items=await window.desktop.zxHistory({op:'legacy',file:path})
+        if(seq!==zxSeq.current)return
+        setHistoricChat(items)
+        if(!items.length)zxReport('此路径没有旧版记录。')
+        return
+      }
+      scope.session=selected
+      if(selected){
+        const messages=await zxCall<ChatEntry[]>({...scope,op:'read'})
+        if(seq!==zxSeq.current)return
+        setHistoricChat(messages)
+      }
+      zxBound.current=scope
+      zxEnable(true)
+    }catch(e){if(seq===zxSeq.current)zxError(e)}
+    finally{if(seq===zxSeq.current)zxLoadingChange(false)}
+  }
+  useEffect(()=>{
+    if(!zxUnified)return
+    const refresh=(e:MessageEvent)=>{
+      if(e.origin!==zxHost||e.source!==parent||e.data?.type!=='zx-word:refresh')return
+      zxEnd('',true)
+      void zxLoad()
+    }
+    const saved=(e:Event)=>{
+      const path=(e as CustomEvent<string>).detail
+      if(!path)return
+      const name=path.split(/[\\/]/).pop()
+      for(const [session,edit] of zxEdits.current){
+        if(edit.path&&edit.path!==path)continue
+        zxEdits.current.delete(session)
+        zxSaving.current=zxSaving.current.then(async()=>{
+          await zxCall({...edit,op:'saved',name})
+        }).catch(()=>zxReport('文档已保存，会话回执未同步。'))
+      }
+    }
+    window.addEventListener('zx-word:saved',saved)
+    window.addEventListener('message',refresh)
+    void zxLoad()
+    return ()=>{
+      zxSeq.current++
+      zxEnd('',true)
+      window.removeEventListener('message',refresh)
+      window.removeEventListener('zx-word:saved',saved)
+    }
+  },[filePath])
+  const zxControls=()=> <div className="zx-word-sessions" aria-label="本文会话">
+    <div>
+      {zxSpace?.workspace?<span title={zxSpace.title}>{zxSpace.title||'默认工作区'}</span>:
+        <select aria-label="选择工作区" value="" onChange={e=>void zxLoad(undefined,e.target.value)}>
+          <option value="">选择工作区</option>
+          {zxSpace?.choices.map(w=><option key={w.id} value={w.id}>{w.title}</option>)}
+        </select>}
+      {zxReady&&zxId&&<button type="button" onClick={()=>void zxCall({...zxBound.current,op:'open'}).catch(zxError)}>完整会话</button>}
+      <button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxLoad('')}>新对话</button>
+    </div>
+    <select aria-label="本文历史" disabled={busy||zxLoadingList||!zxSpace?.workspace} value={zxId}
+      onChange={e=>void zxLoad(e.target.value)}>
+      <option value="">{zxLoadingList?'正在加载会话':'新对话 · 发送后创建'}</option>
+      {zxId==='?'&&<option disabled value="?">选择本文会话，或开启新对话</option>}
+      {zxRows.map(row=><option key={row.id} value={row.id}>{row.title}{row.updated?' · '+new Date(row.updated).toLocaleDateString():''}</option>)}
+      {filePath&&<option value="old">旧版记录 · 按路径查看（只读）</option>}
+    </select>
+    {zxLegacy&&<small>旧记录仅供查看，继续提问请切换会话。</small>}
+    {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
+  </div>

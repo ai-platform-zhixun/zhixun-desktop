@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { singleDocument, singleDocumentPreload } from './single-document.mjs'
+import { withWordSessions } from './word-sessions.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withComposer } from './composer.mjs'
@@ -118,6 +119,7 @@ const adapter = {
       return [source,ribbonStyles,bandStyles].join('\n')
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
+      source=withWordSessions(source,replace)
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }

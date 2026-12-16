@@ -110,8 +110,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   }
   const save=async()=>{
     await click('保存')
-    await page.locator('.zx-office > [role=status]').filter({hasText:'已保存'}).waitFor()
-    await page.getByRole('button',{name:'关闭提示',exact:true}).click()
+    await page.locator('.zx-status [role=status]').filter({hasText:'已保存'}).waitFor()
     await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
     return xml(file)
   }

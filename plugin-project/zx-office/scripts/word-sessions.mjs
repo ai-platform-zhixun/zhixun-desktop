@@ -1,0 +1,49 @@
+import {readFileSync} from 'node:fs'
+const panel=readFileSync(new URL('../src/word-panel.tsx',import.meta.url),'utf8')
+
+/** Keep the native runner, selection, revision handling and undo. Bind its lifetime to one host turn. */
+export function withWordSessions(source,replace){
+  const change=(from,to)=>{source=replace(source,from,to)}
+  const after=(needle,body)=>change(needle,needle+'\n'+body)
+  const persistence='  // ── Chat-history persistence'
+  change(persistence,panel+'\n'+persistence)
+  change('    const tempChatId = ', '    if(zxUnified)return\n    const tempChatId = ')
+  change('    if (!api || !ids || !filePath) return','    if (zxUnified || !api || !ids || !filePath) return')
+  change('    if (!ids || !api) return','    if (zxUnified || !ids || !api) return')
+  change("    if (!instruction || !loop || loop.busy || pendingSendRef.current) return",`    if (!instruction || !loop || loop.busy || pendingSendRef.current) return
+    if(zxUnified&&!zxBound.current){
+      zxReport('请先选择本文会话或新对话。')
+      return
+    }`)
+  after('    const pending = { aborted: false }','    const zxOriginal=editorRef.current.state')
+  after('        await Promise.all([waitForFullContent(), refreshKbFiles()])',`        if(zxUnified&&pendingSendRef.current===pending&&!pending.aborted){
+          try{await zxBegin(displayInstruction,pending,generation,zxOriginal.doc,zxOriginal.selection)}
+          catch(e){
+            if(pendingSendRef.current!==pending)return
+            pendingSendRef.current=null
+            setBusy(false)
+            setChat(prev=>prev.slice(0,-2))
+            setInput(displayInstruction)
+            zxError(e)
+            return
+          }
+        }`)
+  change('        return loop.run(await withSkillBodies(instruction, sentSkills), images)',`        const prompt=await withSkillBodies(instruction,sentSkills)
+        if(zxUnified&&(!zxJob.current||generation!==currentDocGeneration())){
+          zxEnd('',true)
+          setBusy(false)
+          return
+        }
+        return loop.run(prompt, images)`)
+  after("          if (!cancelled) window.dispatchEvent(new Event('ai-docs-run-done'))",`          if(zxUnified){
+            const receipt=lastMutation.current?'已应用，未保存。':''
+            const failed=runToolsRef.current.some(tool=>tool.isError)?'部分操作未完成，请核对文档。':''
+            zxEnd([finalText,failed,receipt].filter(Boolean).join('\\n\\n'),cancelled&&!notice.current&&!receipt)
+          }`)
+  change('        onText: (text) => patchLastAssistant({ text }),',
+    '        onText: (text) => { patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
+  after('        onError: (error) => {',`          if(zxUnified)zxEnd(lastMutation.current?'生成失败，已有修改未保存。':'生成失败，请重试。')`)
+  change('          {(chat.length > 0 || historicChat.length > 0) && (','          {!zxUnified && (chat.length > 0 || historicChat.length > 0) && (')
+  change('      <div ref={logRef} className="ai-chat"', '      {zxUnified&&zxControls()}\n      <div ref={logRef} className="ai-chat"')
+  return source
+}

@@ -45,7 +45,7 @@ try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
-  if (integrated) {
+  if (integrated || process.argv.includes('--sessions')) {
     env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // Use a random, single-test identity in this disposable profile only.
     const fixture = randomUUID()
@@ -64,9 +64,10 @@ try {
     stdio:['ignore','pipe','pipe'],env:{...env,DSH_TELEMETRY_DISABLED:'1',DSH_PREVIEW_DEBUG_PORT:String(port)}})
   exited = once(runner,'close')
   runner.stdout.on('data',data=>{output += data})
-  runner.stderr.resume()
+  let previewBusy=false
+  runner.stderr.on('data',data=>{if(String(data).includes('已有预览在运行'))previewBusy=true})
   for (let i=0;i<150;i++) {
-    if (runner.exitCode !== null) throw Error('Preview launch failed, exit '+runner.exitCode)
+    if (runner.exitCode !== null) throw Error(previewBusy?'已有预览在运行，请保存并退出后再验收。':'Preview launch failed, exit '+runner.exitCode)
     if (await fetch(endpoint+'/json/version',{signal:AbortSignal.timeout(800)}).then(r=>r.ok,()=>false)) break
     await wait(400)
   }
@@ -330,7 +331,7 @@ try {
   await editor.getByText(/30 天内付款/).first().waitFor()
   const panel=frame.locator('.ai-dock')
   assert.equal(await panel.locator('.ai-msg-user').count(),0)
-  console.log('PASS drawer, home, synthetic DOCX and independent conversation')
+  console.log('PASS drawer, home, synthetic DOCX and empty Word panel')
   if (process.argv.includes('--ribbon')) {
     const cdp=await page.context().newCDPSession(page)
     try {
@@ -382,7 +383,10 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--offline')) {
+  if (process.argv.includes('--sessions')) {
+    const {verifyWordSessions}=await import('./word-session-test.mjs')
+    await verifyWordSessions({page,frame,editor,click:fileAction(page),recent,live,out:resolve(import.meta.dirname,'../.evidence')})
+  } else if (process.argv.includes('--offline')) {
     const {verifyOffline}=await import('./offline-test.mjs')
     await verifyOffline({page,frame,editor,file})
   } else if (process.argv.includes('--single')) {
@@ -449,7 +453,7 @@ try {
     const projects=join(engine,'projects')
     const index=JSON.parse(await readFile(join(projects,'index.json'),'utf8'))
     const checks=[
-      [/[/\\]contract\.docx$/i,'交付验收细则'],
+
       [/[/\\]desktop-\d+\.xlsx$/i,'ZX-DESK'],
       [/[/\\]slides-\d+\.pptx$/i,'交付复盘'],
     ]
@@ -465,8 +469,9 @@ try {
       for(const [,text] of checks)
         assert.equal(prompts.some(row=>row.text.includes(text)),marker===text,String(pattern))
     }
-    assert.equal(ids.size,3)
-    console.log('PASS three distinct file conversations in the local default project, no mixed prompts')
+    assert.equal(ids.size,2)
+    assert.ok(!Object.keys(index.chatIdByPath).some(path=>/[/\\]contract\.docx$/i.test(path)))
+    console.log('PASS Word uses the host, Excel and PPT retain their independent histories')
   }
   }
 } finally {

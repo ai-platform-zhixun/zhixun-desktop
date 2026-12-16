@@ -10,7 +10,7 @@ const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
 let service = new OfficeService(join(temp,'engine'))
 const origin = 'dsh-app://app'
-let app
+let app,wordFixture
 try {
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
@@ -26,6 +26,11 @@ try {
   if(process.argv.includes('--turn'))await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
   if(!process.argv.includes("--live"))delete process.env.MIMO_API_KEY
+  if(process.argv.includes('--sessions')){
+    const {tsImport}=await import('tsx/esm/api')
+    const {mountWordFixture}=await tsImport('./word-host-fixture.mts',import.meta.url)
+    wordFixture=await mountWordFixture(file,join(temp,'engine'))
+  }
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
@@ -49,10 +54,24 @@ try {
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
-    apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='zx-office')root.render(createElement(C))}}})
+    apply({...window.zxMock,layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+      slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
+        if(key==='zx-office')root.render(createElement(C))
+        if(window.zxMock&&id==='zx-office'){
+          const card=document.createElement('div')
+          card.style='position:fixed;top:2px;right:30%;z-index:99999'
+          document.body.appendChild(card)
+          createRoot(card).render(createElement(C,{actionUrl:'api/present.open?sessionId='+window.zxSource+'&seq=1&index=0',available:true}))
+        }
+      }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  if(process.argv.includes('--sessions')){
+    const {mockWordHost}=await import('./word-session-test.mjs')
+    await page.exposeFunction('zxWordRequest',wordFixture.call)
+    await page.evaluate(({url,source})=>{window.zxTestUrl=url+'&zxSessions=1';window.zxSource=source},{url,source:wordFixture.source})
+    await page.evaluate(mockWordHost)
+  }
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   if(slides||sheets)await createFile(page,slides?'slides':'sheets')
@@ -113,7 +132,26 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--offline')) {
+  if(process.argv.includes('--sessions')){
+    const {verifyWordSessions}=await import('./word-session-test.mjs')
+    await app.evaluate(({BrowserWindow})=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      win.setSkipTaskbar(true)
+      win.setOpacity(0)
+      win.showInactive()
+    })
+    await composer.evaluate(()=>{
+      const listeners=new Set()
+      Object.assign(window.desktop,{
+        onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+        async aiStream({requestId}){
+          for(const fn of listeners){fn({requestId,type:'delta',text:'收到'});fn({requestId,type:'done'})}
+        }
+      })
+    })
+    await verifyWordSessions({page,frame,editor,click,recent,live:true,out,fixture:wordFixture})
+    await wordFixture.verify()
+  } else if (process.argv.includes('--offline')) {
     // Allow Playwright to wait for painted frames when capturing comparison panes.
     await app.evaluate(({BrowserWindow})=>{
       const win=BrowserWindow.getAllWindows()[0]
@@ -270,6 +308,7 @@ try {
   }
 } finally {
   await app?.close()
+  await wordFixture?.close()
   service.close()
   await rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:400})
 }

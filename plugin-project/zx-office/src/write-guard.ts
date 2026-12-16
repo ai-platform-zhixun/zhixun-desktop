@@ -3,7 +3,6 @@ type DocumentEditor = { state: { doc: object }; isDestroyed: boolean }
 type Call = { name:string; id:string; input:Record<string,unknown> }
 type Result = { summary:string; output:string; mutated?:boolean; isError?:boolean }
 type Run = {
-  baseline?: Promise<void>
   requests: Map<string,{signature:string; result:Promise<Result>}>
   mutations: Map<string,Promise<Result>>
 }
@@ -39,27 +38,27 @@ export async function guardDocumentTool(editor:DocumentEditor,call:Call,signal:A
     const first = await previous.result
     return {...first,mutated:false}
   }
+  const inFlight = run.mutations.get(signature)
+  if (inFlight) {
+    const first = await inFlight
+    return {...first,mutated:false}
+  }
   const before = editor.state.doc
   const result = (async () => {
     try {
-      await (run.baseline ??= guard())
+      await guard()
     } catch {
       return refused('当前文档尚未就绪，本次未写入。请稍后重试。')
     }
     if (signal?.aborted || editor.isDestroyed || guards.get(editor)!==guard || editor.state.doc!==before)
       return refused('文档已变化，请重新读取后再修改。')
-    const inFlight = run.mutations.get(signature)
-    if (inFlight) {
-      const first = await inFlight
-      return {...first,mutated:false}
-    }
-    const operation = Promise.resolve(execute())
-    run.mutations.set(signature,operation)
-    // A rejected call may have written a partial result. Keep it to prevent a replay.
-    const response = await operation
-    if (!response.mutated) run.mutations.delete(signature)
-    return response
+    return execute()
   })()
+  // Reserve before the asynchronous permission check. A failed write can have partial effects.
+  run.mutations.set(signature,result)
+  void result.then(response=>{
+    if(!response.mutated)run.mutations.delete(signature)
+  },()=>{})
   run.requests.set(call.id,{signature,result})
   return result
 }

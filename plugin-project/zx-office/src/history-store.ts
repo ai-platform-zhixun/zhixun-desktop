@@ -34,6 +34,7 @@ export class WordHistory {
       'CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, session TEXT, doc TEXT, kind TEXT, name TEXT, created INTEGER, payload BLOB);' +
       'CREATE INDEX IF NOT EXISTS by_doc ON versions(doc,kind,created);' +
       "CREATE UNIQUE INDEX IF NOT EXISTS current_draft ON versions(session) WHERE kind='draft';" +
+      'CREATE TABLE IF NOT EXISTS documents (identity TEXT PRIMARY KEY, hash TEXT NOT NULL, id TEXT NOT NULL);' +
       'CREATE TABLE IF NOT EXISTS identities (identity TEXT PRIMARY KEY, path TEXT, hash TEXT);' +
       'CREATE TABLE IF NOT EXISTS review_turns (doc TEXT PRIMARY KEY, hash TEXT NOT NULL, spans TEXT NOT NULL);'
     )
@@ -103,6 +104,14 @@ export class WordHistory {
   /** @param id One explicitly confirmed record. */
   remove(id: string) {
     this.db.prepare('DELETE FROM versions WHERE id=?').run(id)
+  }
+
+  /** Only a confirmed editor save may transfer identity across an atomic replacement. */
+  document(identity:string,hash:string,saved?:string){
+    const row=this.db.prepare('SELECT id FROM documents WHERE identity=? AND hash=?').get(identity,hash)
+    const id=saved??(typeof row?.id==='string'?row.id:randomUUID())
+    this.db.prepare('INSERT OR REPLACE INTO documents VALUES(?,?,?)').run(identity,hash,id)
+    return id
   }
 
   /** @param identity Stable volume and file index. @returns Last known location and hash. */

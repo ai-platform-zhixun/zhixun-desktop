@@ -1,6 +1,6 @@
 # zx-office 本机预览
 
-- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页不提供 AI 问答。Word、Excel、PPT 的独立对话从各自编辑器进入，保持与智询主页面的会话隔离。
+- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页不提供 AI 问答。Word 从编辑器进入智询会话，Excel、PPT 暂时保留各自的独立对话。
 - 保留人工未保存内容，避免打开新文件后重复执行上一份文档的快捷指令。密钥只在主进程使用，不随源码、日志、截图或配置备份。MCP 预留并默认关闭。
 - 仅修改本插件。运行时与独立预览目录按 package.json 版本区分。旧版 runtime/native-brand 仍由 v0.2.1 使用。发布新版本前先递增版本，除下述本机工作台页面更新外，禁止覆盖已安装版本所引用的运行时。保护正式清单、用户配置、日常预览和可回滚版本的运行时。
 - 使用本地锁定依赖。按 README 运行 npm.cmd run engine、npm.cmd run build、npm.cmd test、node scripts/home-test.mjs、node scripts/native-test.mjs、node scripts/native-test.mjs --recovery。单文档用 node scripts/native-test.mjs --single 验证未保存保护和保存重开，在桌面版使用智询默认模型验证框选批改和改名会话。系统对话框验收单独运行，同一版本只留一个测试编辑器。工具栏改动还要用 node scripts/native-test.mjs --ribbon 和 node scripts/desktop-test.mjs --ribbon 验证。打包运行 npm.cmd run dev 和 pwsh -NoProfile -File scripts/package.ps1。候选包运行 node scripts/desktop-test.mjs --live 验证同段冲突与保存重开，按仓库规则核对两种启动页、完整桌面预览与发布哈希。真实模型使用合成样本，在编辑器内输入指令，验证右侧正文、修订、人工修改、保存重开和历史会话。
@@ -14,13 +14,14 @@
 - 修订气泡底色依据正文实际纸张边界绘制，气泡排布保留正文内容区范围。时间与审批按钮在同一行切换。只允许同一轮内唯一、相邻且无冲突的删除与插入在气泡中一起处理，使用当前文档的修订对象。审阅窗格保留逐条和整轮处理。涉及修订区分页时，运行 node scripts/native-test.mjs --markup-pages，用三页样本检查段间、段内分页，核对深浅页面和 70%、100%、150% 缩放下的边缘偏差不超过 1 像素。
 - Word、Excel 和 PPT 工作台不提供模型切换。scripts/composer.mjs 从桌面 InputBar 和设计系统引入发送、停止图标与样式，不改变服务配置。运行 node scripts/native-test.mjs --composer 及追加 --sheets 的版本，检查深浅主题、禁用、发送、停止和文档历史。每次递增版本先核对该版本的 XLSX 引擎与剪贴板助手，缺失时按 README 离线准备。
 - Word 正文和修订气泡在确认编辑器接管右键后才阻止桌面原生菜单，保留聊天输入框的系统菜单。运行 node scripts/native-test.mjs --context-menu 检查选区、连续右键、取消和输入框，运行 node scripts/native-test.mjs --markup-pages 检查气泡。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --context-menu，用独立测试目录验证两种主题下的单行和跨行选区。
-- 从 v0.3.5 开始，Word 仅允许一份活动文档，保留同一文档内拆分。停用版本历史和邮件合并，保留旧数据、原生异常恢复、独立对话与审阅分组。覆盖工具栏、快捷键、预加载接口和 AI 工具。运行 node scripts/desktop-test.mjs --published --single --ribbon 检查桌面版，--markup-pages 检查标尺和正文两端偏差均不超过 1 像素。
+- 从 v0.3.5 开始，Word 仅允许一份活动文档，保留同一文档内拆分。停用版本历史和邮件合并，保留旧数据、原生异常恢复、旧对话与审阅分组。覆盖工具栏、快捷键、预加载接口和 AI 工具。运行 node scripts/desktop-test.mjs --published --single --ribbon 检查桌面版，--markup-pages 检查标尺和正文两端偏差均不超过 1 像素。
 - MCP 关闭也包括搜索库内部匿名 Parallel MCP 备用调用。引擎构建后检查 Word、Sheets、shell 主程序均不含 search.parallel.ai/mcp 或 parallelMcpSearch。网络检查区分渲染页、主进程和外部程序。
 
-- v0.3.6 起，Word 和 Excel 使用智询宿主 agentDefaultModel.currentSelection() 与 llm.stream，保持独立历史。禁止在工作台内读取或传递模型密钥、指定远程端点或回退到其他提供商。保留本机模型桥鉴权、MCP 关闭、主进程网络限制和页面 CSP。禁止恢复 Genspark、搜索、云媒体、Zotero、外链或远程图片下载。
+- v0.3.6 起，Word 和 Excel 使用智询宿主 agentDefaultModel.currentSelection() 与 llm.stream。禁止在工作台内读取或传递模型密钥、指定远程端点或回退到其他提供商。保留本机模型桥鉴权、MCP 关闭、主进程网络限制和页面 CSP。禁止恢复 Genspark、搜索、云媒体、Zotero、外链或远程图片下载。
 - 比较仅从可见编辑器只读选择 DOCX，不复用打开文档、授权写入和最近列表逻辑。运行 npm.cmd test、node scripts/native-test.mjs --offline、node scripts/desktop-test.mjs --published --offline --ribbon。Word 和 Excel 真实模型从桌面用 node scripts/desktop-test.mjs --live --sheets --drawer 验收，已发布安装包追加 --published。
 - PPT 从文档工作台内的橙色 P 入口打开，按演示文稿隔离聊天。沿用智询宿主模型、本机网络限制、页面 CSP 和 MCP 关闭设置。用 node scripts/native-test.mjs --slides 检查备注、另存、追加页面和打开。候选运行 node scripts/desktop-test.mjs --slides --live --ribbon，发布后运行 node scripts/desktop-test.mjs --published --slides --offline --ribbon。关闭测试用的 PowerPoint 后再对合成样本运行 pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名，检查文字可编辑且原件哈希不变。
 - Word 功能区沿用原生折叠状态和快捷键。显示菜单在窄窗口保持可见，仅对可滚动方向应用渐变模糊，深浅主题都要验证。运行 node scripts/native-test.mjs --ribbon 检查 760、1024 和 1600 像素宽度。
 - v0.7.0 起只在抽屉和 main 插槽注册 zx-office「文档工作台」，保留蓝色折角图标。Word、Excel、PPT 复用各自的编辑器、文件和会话。隐藏编辑器时不能销毁 iframe。菜单共用 src/ribbon-menu.tsx 和 src/ribbon-menu.css，三种布局按编辑器类型记在桌面本地配置中。运行 node scripts/native-test.mjs --unified 检查跨类型未保存保护和完整重启。桌面候选运行 node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live，发布后用 --published --slides --sheets --drawer --ribbon --offline 再验收。改变抽屉结构时递增 scripts/preview.mjs 的 drawerVersion，禁止覆盖旧抽屉归档。
+- Word 从 v0.9.0 起在现有工作区按文件关联多条智询会话。仅首次发送才创建，成果沿用来源，本地单条默认续接、多条主动选择。另存不复制历史，首次保存保留未命名文件的关联。旧记录只读，禁止自动导入模型。工作区或会话失效后拒绝写入。MCP 保持关闭。运行 npm.cmd test、node scripts/native-test.mjs --sessions 和 node scripts/desktop-test.mjs --sessions --live。分别记录模拟宿主与真实客户端结果。
 - v0.8.0 起，三种文件共用首页，不再显示顶部类型标签。首页只放一个新建按钮，选择类型后创建，文件选择器及最近列表自动分流。编辑器左侧返回首页，首页返回智询。文件名和保存操作在底部状态栏。保留后台编辑器的尺寸，防止表格隐藏后发生零宽度重排。src/catalog.ts 合并三种最近记录，只接受本地允许列表和系统文件选择器签发的一次性标识。原有跨类型顺序未知，保留各自相对顺序并交错显示。新记录只额外保存路径摘要顺序。
 - 运行 node scripts/native-test.mjs --slides 和 node scripts/native-test.mjs --sheets 后，使用本轮通过验收的合成文件名运行 node scripts/home-test.mjs --mixed 演示文件名 工作簿文件名。核对三种文件首次进入、搜索、收藏、同名文件、未保存保护和返回。新建由首页发起，不根据工作簿状态回执是否到达自动新建。用 node scripts/native-test.mjs --sheets --recover-book --home-recovery 验证从统一首页恢复未保存工作簿。运行 node scripts/native-test.mjs --unified 检查返回、切换、布局和重启。桌面验收沿用上面的命令。

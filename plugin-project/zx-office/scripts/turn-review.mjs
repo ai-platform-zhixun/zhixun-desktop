@@ -23,6 +23,7 @@ export function withTurnReview(file, code, replace) {
       ? await zxLoadTurns(ctx.editor, incoming, result.path, result.hash) : incoming
     if (generation !== openGeneration) return 'superseded'
     setContentPhased(phasedHostFor(ctx), withTurns)`)
+    after("    if (!auto) showToast(t('appSaved'))","    if(savedPath)window.dispatchEvent(new CustomEvent('zx-word:saved',{detail:savedPath}))")
     change('    ctx.setDocCss(docStyleCss(reparsed))', `    if (savedPath && !doc.encrypted) zxRememberTurns(savedPath, editor.state.doc)
     ctx.setDocCss(docStyleCss(reparsed))`)
     return code + '\n' + readFileSync(new URL('../src/turn-save.ts', import.meta.url), 'utf8')

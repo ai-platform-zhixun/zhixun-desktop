@@ -13,7 +13,9 @@ export function withHistory(file,code,replace) {
   const change = (from,to) => {code=replace(code,from,to)}
   if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
     change('export function registerDocsIpc(): void {','export function registerDocsIpc(): void {\n  zxRegisterHistory()')
-    change('    docDiskStates.set(wcId, states)','    docDiskStates.set(wcId, states)\n    await zxTrackFile(filePath,hash)')
+    change('async function rememberDiskState(wcId: number, filePath: string, hash: string)', 'async function rememberDiskState(wcId: number, filePath: string, hash: string, opening=false)')
+    change('await rememberDiskState(wcId, filePath, hash)','await rememberDiskState(wcId, filePath, hash,true)')
+    change('    docDiskStates.set(wcId, states)','    docDiskStates.set(wcId, states)\n    await zxTrackFile(filePath,hash,wcId,!opening)')
     // A same-size rewrite can preserve mtime. Check the original digest again after serialization.
     const start=code.indexOf('  let current:',code.indexOf('async function diskChangedExternally('))
     const end=code.indexOf('\n}',start)

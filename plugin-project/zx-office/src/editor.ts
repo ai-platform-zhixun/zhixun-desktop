@@ -10,6 +10,8 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   const currentEditor = deps.getCtx().editor!
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
+    if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
+    await window.zxCheckTurn?.()
     if (ctx.editor !== currentEditor || !ctx.doc || ctx.saveInFlightRef.current ||
         currentEditor.view.composing || zxLoading()) throw Error('当前文档尚未就绪')
   })
@@ -48,11 +50,13 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
           return { key, name: parts.pop(), folder: parts.join('\\'), current: path === ctx.doc?.filePath }
         })
       }
+      case 'delivery':
       case 'catalog-open':
       case 'recent':
       case 'open':
       case 'new': {
-        const path = data.op==='catalog-open'?await window.desktop.zxResolve(data.key):paths.get(String(data.key))
+        const path = data.op==='delivery'?String(data.path):data.op==='catalog-open'?await window.desktop.zxResolve(data.key):paths.get(String(data.key))
+        if(data.op==='delivery'&&!/[/\\\\]deliveries[/\\\\][a-f0-9]{64}[/\\\\][^/\\\\]+\.docx$/i.test(path!))throw Error('无效的工作副本。')
         if (data.op === 'recent' && !path) throw Error('最近文档列表已更新，请重新选择。')
         if (path && path === ctx.doc.filePath) return true
         if (document.documentElement.hasAttribute('data-zx-writing')) throw Error('请等待智询写作完成，或先停止生成。')
