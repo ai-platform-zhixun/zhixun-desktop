@@ -89,3 +89,21 @@
     color: inherit;
   }
 }
+
+/* Carry the page gutter across the strip, covering the old side shadow. */
+@media screen {
+  .page-margin-annotations > .markup-strip + .markup-strip::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: -1px;
+    right: 0;
+    height: var(--zx-strip-gap, 0px);
+    background: var(--canvas);
+    box-shadow: var(--docs-gap-inset);
+  }
+  .markup-left .page-margin-annotations > .markup-strip + .markup-strip::before {
+    left: 0;
+    right: -1px;
+  }
+}

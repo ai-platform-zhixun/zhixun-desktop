@@ -11,3 +11,4 @@
 - Windows Word 恢复记录用系统 DPAPI 在当前用户范围保护版本密钥，兼容读取未带 ZXDP1 标记的旧 safeStorage 记录。使用 apps/desktop 已锁定的 koffi 3.1.1，禁止在 Electron 中使用外部缓冲区视图。修改此处后需重建 shell，并以全新隔离配置运行 --history，验证首次启动即中断、重连、预览和恢复另存。回退到 v0.3.0 前先另存工作文档。
 - Word 沿用原生正文标记和删除、格式气球。审阅窗格提供按轮折叠和逐条、整轮处理，左侧只保留对话。智询文字按本轮标识分组，不按作者、时间或快照猜测。文件路径与摘要都匹配时才恢复本机分组。用 node scripts/native-test.mjs --turn 回放 .evidence/人机同写-保留修订.docx 的合成正文，检查人工修订、单条处理后整轮操作、两轮隔离、拒绝、撤销、接受、保存重开。追加 --show 打开独立演示。桌面验收用 node scripts/desktop-test.mjs --turn --live，保持 MCP 关闭。
 - 只调整本机桌面预览版 Word 页面时，直接运行 npm.cmd run preview:docs。单独编译，保留旧入口和资源，切换页面入口，无需打包安装。不要强退正在使用的客户端。审阅改动运行 node scripts/native-test.mjs --turn --review-focus，检查原文高亮、跨屏定位、气泡右键单条处理及保存重开。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --turn --review-focus。
+- 修订气泡底色依据正文实际纸张边界绘制，气泡排布保留正文内容区范围。涉及修订区分页时，运行 node scripts/native-test.mjs --markup-pages，用三页样本检查段间、段内分页，核对深浅页面和 70%、100%、150% 缩放下的边缘偏差不超过 1 像素。

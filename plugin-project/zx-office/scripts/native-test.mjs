@@ -16,6 +16,11 @@ try {
   const demo=process.argv.includes('--turn') && process.argv.includes('--show')
   const file=demo ? join(out,'合同修订演示-'+Date.now()+'.docx') : join(temp,'contract.docx')
   await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  const markupPages=process.argv.includes('--markup-pages') ? await import('./markup-pages-test.mjs') : null
+  if(markupPages) {
+    assert.ok(!demo && !process.argv.includes('--live'))
+    await markupPages.prepareMarkupPages(file,require('jszip'))
+  }
   await mkdir(join(temp,'engine'))
   if(process.argv.includes('--turn'))await writeFile(join(temp,'engine/app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
@@ -79,7 +84,9 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--turn')) {
+  if (markupPages) {
+    await markupPages.verifyMarkupPages({app,page,frame,editor,out})
+  } else if (process.argv.includes('--turn')) {
     const { verifyTurn }=await import('./turn-test.mjs')
     await verifyTurn({app,page,frame,editor,composer,click,recent,out,file,live})
   } else if (process.argv.includes('--history')) {

@@ -114,6 +114,34 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     change('track?: { author: string } | null', 'track?: { author: string; zxTurn?: string } | null')
     after('      storage.author = ctx.track.author', "      if (ctx.track.zxTurn) tr.setMeta('zxTurn', ctx.track.zxTurn)")
   }
+  if (file.endsWith('/editor/margin-annotations.ts')) {
+    // Stack balloons inside the text area, but paint their background across
+    // the whole paper, including margins and pages split within a paragraph.
+    change("import { PAGE_TURN_SEL } from './pagination-gaps'",
+      "import { PAGE_TURN_SEL, pageFramesFromGaps } from './pagination-gaps'")
+    change(`  if (revColumn) {
+    for (const b of bands) {`, `  if (revColumn) {
+    for (const b of pageFramesFromGaps(wrap, f, undefined, cuts)) {`)
+    // The selection-only refresh runs outside the pagination pass.
+    after("      layer.appendChild(strip)\n    }", "    if (!cuts) zxAlignMarkupPaper(wrap, f)")
+    code += `
+export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
+  const strips = wrap.querySelectorAll<HTMLElement>(':scope > .page-margin-annotations > .markup-strip')
+  if (!strips.length) return
+  // The engine paginates at 100%. Read the painted gaps only after it restores
+  // display zoom: Blink can wrap a line differently at fractional font sizes.
+  const frames = pageFramesFromGaps(wrap, zoom)
+  if (frames.length !== strips.length) return
+  strips.forEach((strip, i) => {
+    const { top, bottom } = frames[i]
+    strip.style.top = top + 'px'
+    strip.style.height = Math.max(0, bottom - top) + 'px'
+    strip.style.setProperty('--zx-strip-gap', (i ? Math.max(0, top - frames[i - 1].bottom) : 0) + 'px')
+  })
+}
+`
+    return code
+  }
   if (file.endsWith('/editor/revisions.ts')) {
     // apply_ops uses the editor's own TrackChanges transaction. A simultaneous
     // keyboard transaction has no token even if the author names coincide.
@@ -149,6 +177,10 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     return code + '\n' + paneExtension
   }
   if (file.endsWith('/App.tsx')) {
+    after('  syncMarginAnnotations,', '  zxAlignMarkupPaper,')
+    change('        locate()', `        const paperWrap = pmEl()?.closest<HTMLElement>('.page-wrap.has-markup-area')
+        if (paperWrap) zxAlignMarkupPaper(paperWrap, liveZoom)
+        locate()`)
     change('  const showRevision = useCallback(', `  const zxFocus = useZxReviewFocus(editor, aiPanelKey, showReviewPane)
   const showRevision = useCallback(`)
     change('            selectRevision(editor, target)', `            if (editor.isDestroyed || target.from < 0 || target.to > editor.state.doc.content.size) return
