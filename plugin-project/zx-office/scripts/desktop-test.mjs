@@ -114,6 +114,11 @@ const profile = await mkdtemp(join(dir,'dce-preview-acceptance-office-'))
 let runner, browser, page, exited, identityServer
 let output = ''
 try {
+  if(process.argv.includes('--skills')){
+    const folder=join(profile,'local-data/profile/skills/office-test-sample')
+    await mkdir(folder,{recursive:true})
+    await writeFile(join(folder,'SKILL.md'),'---\nname: office-test-sample\ndescription: 合成数据验收\n---\n核对单位和字段。')
+  }
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
@@ -323,6 +328,10 @@ try {
   if(process.argv.includes('--deck')){
     assert.ok(live,'The blank-deck acceptance requires an authorized real model')
     await select('PPT')
+    if(process.argv.includes('--skills')){
+      const {verifyOfficeSkills}=await import('./office-skills-test.mjs')
+      await verifyOfficeSkills({page,out:resolve(import.meta.dirname,'../.evidence'),kind:'slides',shared:true,attach:true})
+    }
     const {verifyCompleteDeck}=await import('./slides-deck-test.mjs')
     await verifyCompleteDeck({page,out:resolve(import.meta.dirname,'../.evidence')})
     await verifyLayout(page.frameLocator('.zx-slides-frame'))

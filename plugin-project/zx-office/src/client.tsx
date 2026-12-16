@@ -68,6 +68,25 @@ export class OfficeView {
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
+    if(data?.type==='zx-skills'&&typeof data.id==='string'){
+      const respond=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-skills-result',id:data.id,...fields},e.origin)
+      const key='zx-office.skills.'+this.kind
+      void (async()=>{
+        const hidden:string[]=JSON.parse(localStorage.getItem(key)||'[]')
+        if(typeof data.toggle==='string'){
+          const next=hidden.includes(data.toggle)?hidden.filter(n=>n!==data.toggle):hidden.concat(data.toggle)
+          localStorage.setItem(key,JSON.stringify(next))
+          return next
+        }
+        if(data.name!==undefined&&(typeof data.name!=='string'||hidden.includes(data.name)))throw Error('技能已停用')
+        const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({origin:location.origin,op:'officeSkills',kind:this.kind,name:data.name}),signal:AbortSignal.timeout(8000)})
+        const {value,error}=await response.json()
+        if(!response.ok||!value)throw Error(error||'技能库暂不可用')
+        return data.name===undefined?{...value,hidden}:value
+      })().then(value=>respond({value}),()=>respond({error:'技能不可用，请刷新列表后重试。'}))
+      return
+    }
     if(data?.type==='zx-word:request'&&this.word&&typeof data.id==='string'){
       const reply=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-word:reply',id:data.id,...fields},e.origin)
       void this.word(data.input).then(value=>reply({value}),err=>reply({error:err.message}))

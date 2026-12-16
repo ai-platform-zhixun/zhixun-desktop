@@ -1,12 +1,13 @@
 import {fillSlots,parseReport,planningPrompt,readPages,requestedCount,type GroupPage} from './group-plan.ts'
+import {assign,briefFor,compose,outlineTypes,topics} from './group-sequence.ts'
 import {sourceFacts} from './group-review.ts'
 
 type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string}>
 type Update=(phase:string,done:number,total:number)=>void
 
 function outlinePrompt(n:number){
-  return '你是汇报编辑。仅输出一个 JSON 对象 {"titles":["封面主题","第二页标题"]}。共'+n+
-    '个不重复的标题，严格符合页数。每项不超过16个汉字。首项是封面主题，其余标题写明具体分析对象。不要页码、编号、解释或占位符。按用户要求覆盖全部材料，合理安排首尾。未要求目录时不用目录。'
+  return '你是汇报编辑。仅输出一个 JSON 对象 {"titles":["封面主题","第二页标题"],"layouts":["cover","overview"]}。共'+n+
+    '个不重复的标题，严格符合页数。每项不超过16个汉字。首项是封面主题，其余标题写明具体分析对象。不要页码、编号、解释或占位符。按用户要求覆盖全部材料，合理安排首尾。未要求目录时不用目录。layouts 与 titles 一一对应。各专题应按用户顺序逐项保留原名。结合数据关系统筹版式，避免连续重复和双项或四项过度集中，相同系列可以例外。可选 '+outlineTypes
 }
 function readOutline(text:string,n:number):string[]{
   const match=text.match(/\{[\s\S]*\}/)
@@ -16,7 +17,7 @@ function readOutline(text:string,n:number):string[]{
   if(titles.some(t=>typeof t!=='string'||!t.trim()||t.length>22||/[\r\n]/.test(t)))throw Error('标题为空或过长')
   const clean=titles.map(t=>t.trim())
   if(new Set(clean).size!==n)throw Error('标题重复，请为各页提供不同主题')
-  return clean
+  return {titles:clean,layouts:JSON.parse(match![0]).layouts}
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
 const batchRules=planningPrompt.split('\n').filter(line=>!line.startsWith('遵守用户总页数')).join('\n')
@@ -39,12 +40,19 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
     return result.text||''
   }
   let titles:string[]=[]
+  const subjects=topics(query)
+  let assignments:ReturnType<typeof assign>=[]
   if(n&&n>=9){
     let reason=''
     for(let attempt=0;attempt<2;attempt++){
       update(attempt?'重新校验大纲':'规划整份文稿',0,n)
       const data=await ask(outlinePrompt(n)+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
-      try{titles=readOutline(data,n);break}
+      try{
+        const outline=readOutline(data,n)
+        titles=outline.titles
+        assignments=assign(titles,subjects,outline.layouts,query)
+        break
+      }
       catch(e){if(attempt)throw e;reason='\n上次校验问题：'+errorText(e)}
     }
   }
@@ -60,7 +68,9 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
       const instructions=total?batchRules+'\n全稿标题按页序为 '+JSON.stringify(titles)+
         '\n本次仅生成'+tag+'，严格返回 '+pending.length+' 个 pages 对象，按指定次序，不生成其他页。'+
         '仅全稿第1页用cover，其他页禁止封面，未要求目录时不用agenda。按标题选择合适版式。除agenda和end，text第一项使用对应标题。标题为 '+
-        JSON.stringify(pending.map(i=>titles[i])):planningPrompt
+        JSON.stringify(pending.map(i=>titles[i]))+
+        '\n本批版式规划：'+pending.map(i=>briefFor(assignments[i],titles[i])).join('；')+
+        (pending.some(i=>assignments[i].topic)?'\n专页只返回 {"layout":"note","text":["对应标题","核心发现","每个指标一个关注短语","核查依据","具体建议"]}。每个指标单独一项，顺序同原文。数字单位由本地自动排版，专页除标题外不写任何数字。核心发现不超过24字，关注短语各不超过8字，核查依据不超过10字，建议不超过16字。用具体业务语言，勿复述字段名或推断原因。其他页按通用规则。':''):planningPrompt
       const input=await ask(instructions+reason,label,!!attempt)
       try{
         const batch=total?readPages(input,pending.length):parseReport(input,n)
@@ -74,6 +84,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
               if(page.layout!=='agenda'&&page.layout!=='end'&&page.text[0]!==titles[i])
                 throw Error('标题必须为'+titles[i])
             }
+            page=compose(assignments[i],page)
             fillSlots(page)
             const report=review(page)
             if(report.review)warnings.push(i+1)

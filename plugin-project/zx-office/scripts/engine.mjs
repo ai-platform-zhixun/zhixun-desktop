@@ -9,6 +9,7 @@ import { withMindMap } from './mind-map.mjs'
 import { withWordSessions } from './word-sessions.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
+import { withOfficeSkills } from './office-skills.mjs'
 import { withComposer } from './composer.mjs'
 import { withCatalog } from './catalog.mjs'
 import { withSlides } from './slides.mjs'
@@ -85,6 +86,7 @@ const adapter = {
     source = singleDocument(file,source,replace)
     source = withHistory(file,source,replace)
     source = localOnly(file,source,replace)
+    if(!file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx'))source=withOfficeSkills(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
     if (protectedSource !== undefined) {
       if (!file.endsWith('/AiPanel.tsx')) return protectedSource
@@ -120,7 +122,7 @@ const adapter = {
       return [source,ribbonStyles,bandStyles].join('\n')
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
-      source=withWordSessions(withMindMap(source,replace),replace)
+      source=withOfficeSkills(file,withWordSessions(withMindMap(source,replace),replace),replace)
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }

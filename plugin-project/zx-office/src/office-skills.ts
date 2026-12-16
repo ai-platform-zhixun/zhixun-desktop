@@ -1,0 +1,50 @@
+export type Editor='docs'|'sheets'|'slides'
+type Rule={bundled?:string[],shared?:string[]}
+export type OfficeConfig={skills?:Partial<Record<Editor,Rule>>}
+type Entry={name:string,description:string,invocation:{userInvocable:boolean}}
+export type SkillRegistry={list():Promise<Entry[]>;get(name:string):Promise<(Entry&{content:string})|undefined>}
+
+// Plugin-local instructions are part of the offline package, never copied into the employee's library.
+const bundled={
+  docs:[
+    ['公文校核','核对行文、主体和依据','核对文种、主送对象、行文主体、时态和依据。保持事实、文号和日期不变。缺失项单列说明，不虚构审批或承诺。'],
+    ['审阅修改','保留原意并标明变更','优先修正逻辑断点与歧义，保留专业术语和原文数字。涉及实质变化的内容列出理由供核对。']
+  ],
+  sheets:[
+    ['数据核对','检查重复、空值与统计口径','先识别表头、范围和主键。检查空值、重复记录、日期格式、单位和汇总范围。列出可定位的异常位置，保留原始数据。'],
+    ['公式审查','核对引用与计算结果','检查相对与绝对引用、跨表范围、空值和除零。指出公式位置与影响，未要求修改时只反馈结论。']
+  ],
+  slides:[
+    ['集团汇报选版','按整稿内容分配版式并复核重复','按页判断要回答的问题和证据，先做全稿版式规划。排名用横向条形，整体与部分有依据才用占比，可比系列保留相同尺度。检查连续重复结构，不用换色代替结构变化。使用可编辑图形与表格。'],
+    ['经营复盘','区分经营事实、风险与建议','先交代统计范围，按经营主题组织数据与问题，最后列出建议。区分人数、人次、册数和笔数，未经核验的原因不得写成事实。']
+  ]
+} as const
+
+function allowed(rule:string[]|undefined,name:string){
+  return rule===undefined||Array.isArray(rule)&&rule.includes(name)
+}
+
+export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|undefined,kind:unknown,name?:unknown){
+  if(kind!=='docs'&&kind!=='sheets'&&kind!=='slides')throw Error('未知的文档助手。')
+  const rule=config.skills?.[kind]
+  const local=bundled[kind].filter(([id])=>allowed(rule?.bundled,id))
+  const own=local.find(([id])=>id===name)
+  if(own)return own[2]
+  const list=local.map(([name,description])=>({name,description:'内置 · '+description}))
+  const reserved=new Set(Object.values(bundled).flat().map(([id])=>String(id)))
+  const permitted=(s:Entry)=>s.invocation?.userInvocable===true&&!reserved.has(s.name)&&allowed(rule?.shared,s.name)
+  let shared:Entry[]=[]
+  let unavailable=false
+  if(rule?.shared?.length!==0){
+    try{
+      if(!registry)unavailable=true
+      else shared=(await registry.list()).filter(permitted)
+    }catch{unavailable=true}
+  }
+  if(name===undefined)return {entries:[...list,...shared.map(({name,description})=>({name,description:'技能库 · '+description}))],unavailable}
+  if(!registry||typeof name!=='string'||!shared.some(s=>s.name===name))throw Error('技能未启用或已移除。')
+  const skill=await registry.get(name)
+  if(!skill||!permitted(skill)||skill.name!==name||!skill.content?.trim())throw Error('技能已失效，请重新选择。')
+  if(skill.content.length>32000)throw Error('技能正文过长，请精简后使用。')
+  return skill.content
+}

@@ -79,9 +79,27 @@ v0.16.0 起，指定 9 至 60 页时，先由模型规划全稿标题，每批�
 
 本地按文本框大小、边距、字号和估计字宽调整断行及字号，超出可读范围时停止写入。用 `node --test tests/group-quality.test.mjs` 核对数据、换行、并发、部分修正和取消。离线构建沿用下方流程。已获准使用真实模型时，在独立 Windows 验收环境用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon --pages=10` 验收合成样本，页数可换为 20 或 35。
 
+### 文档助手技能和集团汇报
+
+0.18.0 起，Word、Excel、PPT 助手的加号可以选择随插件提供的专用技能，也可以选择当前用户技能库中已启用、允许手动调用的技能。点「配置此助手的技能」可分别显示或隐藏，勾选状态保存在本机当前用户的助手设置。关闭显示不会卸载技能。仅在发送时读取被选中的正文，失效后请重新选择。技能按文字指令使用，不会自动执行附件脚本。
+
+插件开发者在 `src/office-skills.ts` 的 bundled 中定义随包技能，由版本化的办公插件负责交付和移除。插件配置的 skills 可为 docs、sheets、slides 各自提供 bundled 和 shared 名称白名单。省略时允许该助手的所有内置技能和用户可手动调用的共享技能。空数组关闭相应来源。下面的配置只修改 PPT 助手，允许一项内置规则和一项已经独立安装的共享规则。
+
+```yaml
+config:
+  skills:
+    slides:
+      bundled: [集团汇报选版]
+      shared: [zx-report-layout]
+```
+
+27 种版式含 12 种基础版式、15 种扩展版式。长稿先整体规划再分批撰写。要求按行逐项制作的结构化资料可在本地绑定原始数据，模型输出解读。明确使用自由设计或编辑已有文稿时沿用原助手。生成图表时同时重建图表缓存和独立工作簿。图外结论为独立文本框，人工改数后需复核。
+
+在本地依赖与运行时就绪后运行 `npm.cmd test`，再分别执行 `node scripts/native-test.mjs --skills`、追加 `--slides` 和追加 `--sheets`。候选包尚未进入正式预装清单时，在 `npm.cmd run pack:offline` 后运行 `node scripts/candidate.mjs` 再执行 package.ps1。安装包用 `node scripts/desktop-test.mjs --live --deck --group --pages=10` 验收，另两组页数为 20 和 35。追加 `--skills` 在隔离配置检查技能库条目并附加插件内置选版规则。仅限获准的开发验收环境。
+
 v0.15.0 起，在空白文稿直接输入整份 PPT 的制作要求时，默认使用集团汇报模板。模型选择逐页版式并返回结构化内容，本地一次写入整份可编辑文稿。目录支持 1 至 5 个章节。一次规划最多 60 页。已有文件、附件、选区、自由设计、追加编辑等场景继续使用原有助手。
 
-构建从工作区 `智询设计/集团PPT模板/集团汇报版式库.potx` 读取审核过的离线资源，也可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定相同哈希的文件。模板不进入 Git，归档和客户端在本地包含它。运行时无需 Python、Office 或外部模板服务。模型请求中只含通用字段说明和用户需求，省略模板文件、标识和素材。
+构建从工作区 `智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx` 读取审核过的离线资源，也可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定相同哈希的文件。模板不进入 Git，归档和客户端在本地包含它。运行时无需 Python、Office 或外部模板服务。模型请求中只含通用字段说明和用户需求，省略模板文件、标识和素材。
 
 在 Node 24.22.2 和已有离线依赖下，依次运行 `npm.cmd run native:sheets`、`npm.cmd run engine`、`npm.cmd run build`、`npm.cmd test`、`node scripts/native-test.mjs --slides --group` 验证模板、停止和保存。整合包实测需获准使用指定模型，使用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon`，另用 PowerPoint 打开留存的合成样本。显式自由设计的验收可省略 `--group`。
 

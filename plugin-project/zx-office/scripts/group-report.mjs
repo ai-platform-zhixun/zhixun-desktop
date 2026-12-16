@@ -10,9 +10,9 @@ const dep=name=>JSON.stringify(kw.resolve(name).replaceAll('\\','/'))
 
 // The approved artwork stays outside Git. Bundle it locally, never fetch or read a user's deck at runtime.
 export function groupAsset(){
-  const path=process.env.ZX_OFFICE_GROUP_TEMPLATE||new URL('../../../../智询设计/集团PPT模板/集团汇报版式库.potx',import.meta.url)
+  const path=process.env.ZX_OFFICE_GROUP_TEMPLATE||new URL('../../../../智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx',import.meta.url)
   const asset=readFileSync(path)
-  if(createHash('sha256').update(asset).digest('hex')!=='10b2d03e1fcd22d2b85a54f40e7e36ee8d56b9ccbe880afdd9e516bac3de23a1')
+  if(createHash('sha256').update(asset).digest('hex')!=='963fcde24d5ace35498dc627b10a2446d68872d96ce8db7a6d55191b2868e4f8')
     throw Error('集团汇报模板与已验收的版式字段不匹配')
   return asset
 }
@@ -52,7 +52,7 @@ export function groupPanel(code,replace){
   change('    const access: DeckAccess = {',`    zxReportModel.current=(prompt,query,signal,label)=>
       runLlmOnce(prompt,query,undefined,false,signal,16384,label)
     const access: DeckAccess = {`)
-  change('    void collectImageAttachments(sentAtts)',`    const zxUseReport=!currentFilePath && !scope && !sentAtts.length && !sentSkills.length &&
+  change('    void collectImageAttachments(sentAtts)',`    const zxUseReport=!currentFilePath && !scope && !sentAtts.length &&
       !opts?.slideShot && !historicChat.length && (chat.length===0||opts?.retry||chat.at(-1)?.error) &&
       slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
       isReportRequest(instruction) && (requestedCount(instruction)??1)<=60
@@ -66,7 +66,7 @@ export function groupPanel(code,replace){
         const clean=zxController && !await window.slidesApi.isDirty()
         if (await window.slidesApi.beginHistoryBatch()) historyBatchActiveRef.current = true
         if(zxController && (clean||zxController.signal.aborted)){
-          await zxRunReport(modelInstruction,loop,zxController)
+          await zxRunReport(instruction,loop,zxController,modelInstruction)
           return
         }
         zxReportAbort.current=null

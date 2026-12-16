@@ -1,3 +1,4 @@
+import {officeSkills,type OfficeConfig,type SkillRegistry} from './office-skills.ts'
 import { WordSessions, type WordHost } from './word-sessions.ts'
 import { delivery, type DeliveryHost } from './word-delivery.ts'
 import { startModelBridge, type ModelHost } from './model.ts'
@@ -16,6 +17,7 @@ declare const OFFICE_VERSION: string
 export const name = 'zx-office'
 export const inject = ['connection']
 type Host = ModelHost & WordHost & DeliveryHost & {
+  get(service:'skills'):SkillRegistry|undefined
   get(service: 'connection'): { fetch: { register(route: {
     path: string; methods: ['POST']; requestBody: 'buffered'; fetch(request: Request): Promise<Response>
   }): () => Promise<void> } }
@@ -100,7 +102,7 @@ export class OfficeService {
   }
   close() { this.closed = true; this.child?.kill() }
 }
-export function apply(ctx: Host) {
+export function apply(ctx: Host,config:OfficeConfig={}) {
   const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')
   mkdirSync(profile,{recursive:true})
   const words=new WordSessions(ctx,join(profile,'word-links.sqlite'))
@@ -137,6 +139,7 @@ export function apply(ctx: Host) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
+              if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
               if(op==='documentWorkspace'){
                 await mkdir(documents,{recursive:true})
                 const space=await ctx.get('workspaceRegistry').create(documents,'文档工作区')

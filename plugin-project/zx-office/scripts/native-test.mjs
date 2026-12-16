@@ -1,7 +1,7 @@
 import {createFile,fileAction} from './office-actions.mjs'
 import { OfficeService } from '../dist/index.js'
 import { createRequire } from 'node:module'
-import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { readFile, mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
@@ -45,10 +45,17 @@ try {
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
   const { build }=require('esbuild')
+  const plugin=process.argv.includes('--skills')?
+    `import * as react from 'react'
+     import * as jsx from 'react/jsx-runtime'
+     window.__ModuleLoader__={load({factory}){window.__officePlugin=factory(name=>name==='react'?react:jsx)}}
+     ${await readFile(resolve(import.meta.dirname,'../dist/client.js'),'utf8')}
+     const {apply}=window.__officePlugin`:
+    "import {apply} from './src/client'"
   const fixture=await build({stdin:{ contents:`
     import {createRoot} from 'react-dom/client'
     import {createElement} from 'react'
-    import {apply} from './src/client'
+    ${plugin}
     const container=document.createElement('div')
     document.body.style='margin:0;color-scheme:light dark'
     container.style='height:100vh'
@@ -75,7 +82,22 @@ try {
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   if(slides||sheets)await createFile(page,slides?'slides':'sheets')
-  if(unified){
+  if(process.argv.includes('--skills')){
+    if(!slides&&!sheets)await createFile(page,'docs')
+    const {officeSkills}=await import('../src/office-skills.ts')
+    const demo={name:'office-test-sample',description:'测试技能',content:'合成规则',invocation:{userInvocable:true}}
+    await page.exposeFunction('lookupSkill',input=>officeSkills({},{list:async()=>[demo],get:async()=>demo},input.kind,input.name))
+    await page.evaluate(()=>{
+      const old=window.fetch
+      window.fetch=async (url,init)=>{
+        const input=JSON.parse(init?.body||'{}')
+        if(input.op!=='officeSkills')return old(url,init)
+        return Response.json({value:await window.lookupSkill(input)})
+      }
+    })
+    const {verifyOfficeSkills}=await import('./office-skills-test.mjs')
+    await verifyOfficeSkills({page,app,out,kind:slides?'slides':sheets?'sheets':'docs',shared:true})
+  }else if(unified){
     const {verifyUnified}=await import('./unified-test.mjs')
     await verifyUnified({app,page,out})
     await app.close()
