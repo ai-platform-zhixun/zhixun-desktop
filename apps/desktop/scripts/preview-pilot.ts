@@ -2,14 +2,15 @@
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { access, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
+import { access, mkdir, realpath } from 'node:fs/promises'
+import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs, promisify } from 'node:util'
 import { readAsar } from 'app-builder-lib/out/asar/asar.js'
 import koffi from 'koffi'
 import { desktopTargetBuildPaths, WINDOWS_PILOT_PREVIEW_TOOLS } from './desktop-build-paths.mjs'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { createPilotWorkspace } from './pilot-cleanup.ts'
 import { desktopPilotDeliveryInstaller, desktopPilotInstallerHash, desktopPilotPreviewArchiver } from './pilot-delivery.ts'
 import { archivePreviewData, isolatedAcceptancePreviewRoot } from './preview-pilot-data.ts'
 import { assertDesktopPilotDrive } from '../src/desktop-pilot.ts'
@@ -120,9 +121,10 @@ async function launchPreview(): Promise<void> {
   assertDesktopPilotDrive(await realpath(previewRoot))
   if (await windowsPreviewActive()) throw new Error('已有预览在运行，请退出后再启动。')
   const releaseLock = acquirePreviewLock(previewRoot)
-  let staging: string | undefined
+  let workspace: Awaited<ReturnType<typeof createPilotWorkspace>> | undefined
   try {
-    staging = await mkdtemp(join(drive, 'DCE-Preview-'))
+    workspace = await createPilotWorkspace(drive, 'DCE-Preview-')
+    const staging = workspace.path
     await extractInstaller(archiver, installer, staging)
     if (await desktopPilotInstallerHash(installer) !== hash) {
       throw new Error('The installer changed during extraction. Wait for packaging to finish and launch the preview again.')
@@ -176,13 +178,7 @@ async function launchPreview(): Promise<void> {
     process.exitCode = status ?? 1
   } finally {
     try {
-      if (staging !== undefined) {
-        const actual = await realpath(staging)
-        if (dirname(actual) !== drive || !basename(actual).startsWith('DCE-Preview-')) {
-          throw new Error('Unexpected installer preview staging path: ' + actual)
-        }
-        await rm(actual, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 })
-      }
+      await workspace?.dispose()
     } finally {
       releaseLock()
     }

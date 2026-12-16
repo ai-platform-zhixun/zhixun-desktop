@@ -26,6 +26,7 @@ import { desktopBuildCommitEnvironment, readDesktopBuildCommit, resolveDesktopBu
 import { requireDesktopToolchain } from './desktop-toolchain-preflight.ts'
 import { withMacOSNotarizationProxy } from './macos-notarization-proxy.ts'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { withPilotWorkspace } from './pilot-cleanup.ts'
 import { desktopPilotDeliveryInstaller, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from './pilot-delivery.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
@@ -439,6 +440,23 @@ export async function packageTarget(
   environment: NodeJS.ProcessEnv,
   run: ReturnType<typeof createPackagingRun> | undefined,
 ): Promise<void> {
+  if (invocation.pilot && !invocation.directory && !invocation.prepareOnly) {
+    const paths = desktopTargetBuildPaths(invocation.target.name, environment)
+    // The fallback delivery must remain outside the private staging directory.
+    return withPilotWorkspace(paths.root, workspace => buildTarget(invocation, {
+      ...environment,
+      DSH_DESKTOP_TARGET_BUILD_DIR: workspace,
+    }, run, paths.unsignedArtifacts))
+  }
+  return buildTarget(invocation, environment, run)
+}
+
+async function buildTarget(
+  invocation: DesktopPackageInvocation,
+  environment: NodeJS.ProcessEnv,
+  run: ReturnType<typeof createPackagingRun> | undefined,
+  pilotDeliveryRoot?: string,
+): Promise<void> {
   const { target } = invocation
   const execute = (args: readonly string[], env: NodeJS.ProcessEnv, cwd: string = APP_ROOT) => runPnpm(args, env, cwd, run)
   const journal = target.platform === 'darwin' ? process.env.DSH_DESKTOP_PACKAGING_RUN_DIR : undefined
@@ -587,7 +605,7 @@ export async function packageTarget(
   if (invocation.pilot && !invocation.directory) {
     const pilot = resolveDesktopPilotPackage(targetEnv, target.platform, invocation.unsigned)
     if (pilot === undefined) throw new Error('desktop package: Windows pilot metadata is missing')
-    const destination = desktopPilotDeliveryInstaller(REPOSITORY_ROOT, artifactsRoot, pilot.installerName, targetEnv)
+    const destination = desktopPilotDeliveryInstaller(REPOSITORY_ROOT, pilotDeliveryRoot ?? artifactsRoot, pilot.installerName, targetEnv)
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'pilot:delivery', async () => {
       await publishDesktopPilotPreviewArchiver(join(artifactsRoot, '.nsis-directory-installer', '7za.exe'), WINDOWS_PILOT_PREVIEW_TOOLS)
       const hash = await publishDesktopPilotInstaller(join(artifactsRoot, pilot.installerName), destination)
