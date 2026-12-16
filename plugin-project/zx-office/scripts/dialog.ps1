@@ -2,8 +2,8 @@ param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0)
 $ErrorActionPreference='Stop'
 $lab = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\.evidence')).Path
 $target = [IO.Path]::GetFullPath($Path)
-if ([IO.Path]::GetDirectoryName($target) -ne $lab -or [IO.Path]::GetExtension($target) -notin @('.docx','.xlsx','.pptx')) {
-  throw 'Only synthetic Word, Excel and PPT samples under .evidence are supported'
+if ([IO.Path]::GetDirectoryName($target) -ne $lab -or [IO.Path]::GetExtension($target) -notin @('.docx','.xlsx','.pptx','.mm','.xmind','.png','.svg')) {
+  throw 'Only synthetic office and mind map samples under .evidence are supported'
 }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes

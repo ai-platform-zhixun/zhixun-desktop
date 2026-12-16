@@ -12,7 +12,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await history.click()
     await menu.waitFor()
     assert.equal(await menu.getByText(/接续对话|确认任务摘要/).count(),0)
-    if(!fixture)assert.equal(await menu.getByText(/旧版记录/).count(),0)
+    assert.equal(await menu.getByText(/旧版记录/).count(),0)
   }
   const current=async()=>{
     await open()
@@ -23,9 +23,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   }
   const choose=async id=>{
     await open()
-    const name=id==='old'?'旧版记录（只读）':''
-    if(name)await menu.getByRole('button',{name,exact:true}).click()
-    else await menu.locator('[data-session="'+id+'"]').click()
+    await menu.locator('[data-session="'+id+'"]').click()
     await menu.waitFor({state:'hidden'})
   }
   const prompt=frame.locator('.ai-dock textarea:visible').first()
@@ -71,15 +69,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     console.log('PASS real model recalled the random personal preference in Word')
   }
   if(fixture){
-    await choose('old')
-    await frame.getByText('只读旧记录',{exact:true}).waitFor({timeout:2500}).catch(async()=>{
-      console.log('Legacy status',await bar.innerText(),await frame.locator('.ai-msg-historic').allInnerTexts())
-      throw Error('旧记录未显示')
-    })
-    await fresh.click()
-    await waitReady()
+    await current()
     assert.equal(await frame.getByText('只读旧记录',{exact:true}).count(),0)
-    console.log('PASS old transcript displayed separately')
   }
   const one='第一项复核。付款期限按 45 天复核。请只回答“收到”，不要修改文件。'
   const two='第二项汇报。请只回答“收到”，不要修改文件。'

@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { singleDocument, singleDocumentPreload } from './single-document.mjs'
+import { withMindMap } from './mind-map.mjs'
 import { withWordSessions } from './word-sessions.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
@@ -119,7 +120,7 @@ const adapter = {
       return [source,ribbonStyles,bandStyles].join('\n')
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
-      source=withWordSessions(source,replace)
+      source=withWordSessions(withMindMap(source,replace),replace)
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }
@@ -248,6 +249,7 @@ for (const app of ['docs','sheets','slides','shell']) {
     zxCatalog: () => ipcRenderer.invoke("docs:zx-catalog"),
     zxPick: () => ipcRenderer.invoke("docs:zx-pick"),
     zxResolve: key => ipcRenderer.invoke("docs:zx-resolve",key),
+    zxSaveMap: request => ipcRenderer.invoke("docs:zx-save-map", request),
     zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),`))
       }
     }

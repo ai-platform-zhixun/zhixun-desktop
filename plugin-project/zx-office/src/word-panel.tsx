@@ -52,18 +52,6 @@
   const [zxId,zxSelect]=useState('')
   const [zxEarlier,zxSetEarlier]=useState(0)
   const [zxIssue,zxReport]=useState('')
-  const [zxLegacy,zxSetLegacy]=useState(false)
-  const [zxLegacyPath,zxSetLegacyPath]=useState('')
-  useEffect(()=>{
-    zxSetLegacyPath('')
-    if(!zxUnified||!filePath)return
-    let active=true
-    // Ask for availability only. Opening a file must never import its old chat.
-    void window.desktop.zxHistory({op:'has-legacy',file:filePath}).then((found:unknown)=>{
-      if(active&&found===true)zxSetLegacyPath(filePath)
-    }).catch(()=>{ /* Legacy records are optional and cannot block normal sessions. */ })
-    return ()=>{active=false}
-  },[zxUnified,filePath])
   const [zxLoadingList,zxLoadingChange]=useState(false)
   const zxError=(e:unknown)=>zxReport(e instanceof Error?e.message:'无法连接智询，请重试。')
   function zxCall<T>(input:object){
@@ -164,7 +152,6 @@
     zxReport('')
     zxLoadingChange(true)
     zxSetEarlier(0)
-    zxSetLegacy(false)
     zxSelect('')
     zxSetRows([])
     newChat()
@@ -193,15 +180,6 @@
       zxSetRows(rows)
       const selected=source??pick??(first?prior.session:rows.find(row=>row.lastUsed)?.id??rows[0]?.id??'')
       zxSelect(selected)
-      if(selected==='old'){
-        zxSetLegacy(true)
-        if(!path)throw Error('暂无可读取的旧记录。')
-        const items=await window.desktop.zxHistory({op:'legacy',file:path})
-        if(seq!==zxSeq.current)return
-        setHistoricChat(items)
-        if(!items.length)zxReport('此路径没有旧版记录。')
-        return
-      }
       scope.session=selected
       if(selected){
         const row=rows.find(item=>item.id===selected)
@@ -258,7 +236,7 @@
     {zxOpen&&<div ref={zxMenu} role="dialog" aria-label="本文历史" tabIndex={-1} className="zx-word-history">
       <strong>本文历史</strong>
       <div className="zx-word-list">
-        {!zxRows.length&&!(filePath&&filePath===zxLegacyPath)&&<p>暂无会话</p>}
+        {!zxRows.length&&<p>暂无会话</p>}
         {zxRows.map(row=><button type="button" key={row.id} data-session={row.id} title={row.title}
           aria-current={row.id===zxId} onClick={()=>zxHistoryChoice(row.id)}>
           <span>{row.title}</span>
@@ -266,13 +244,9 @@
           <span className="zx-check" aria-hidden="true">{row.id===zxId?'✓':''}</span>
         </button>)}
       </div>
-      {filePath&&filePath===zxLegacyPath&&<div className="zx-word-actions">
-        <button type="button" aria-current={zxLegacy} onClick={()=>zxHistoryChoice('old')}>旧版记录（只读）</button>
-      </div>}
     </div>}
     <div className="zx-word-sessions" aria-label="本文会话">
     {zxEarlier>0&&<button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxOlder()}>查看更早消息</button>}
-    {zxLegacy&&<small>旧记录仅供查看，继续提问请切换会话。</small>}
     {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
     </div>
   </>

@@ -138,14 +138,19 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if(process.argv.includes('--sessions')){
-    const {verifyWordSessions}=await import('./word-session-test.mjs')
+  if(process.argv.includes('--sessions')||process.argv.includes('--mindmap')){
     await app.evaluate(({BrowserWindow})=>{
       const win=BrowserWindow.getAllWindows()[0]
       win.setSkipTaskbar(true)
       win.setOpacity(0)
       win.showInactive()
     })
+  }
+  if(process.argv.includes('--mindmap')){
+    const {verifyMindMap}=await import('./mind-map-test.mjs')
+    await verifyMindMap({page,frame,editor,click,file,out,recent})
+  }else if(process.argv.includes('--sessions')){
+    const {verifyWordSessions}=await import('./word-session-test.mjs')
     await composer.evaluate(()=>{
       const listeners=new Set()
       Object.assign(window.desktop,{

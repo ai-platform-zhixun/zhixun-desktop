@@ -50,19 +50,21 @@ function zxForkChat(wcId: number, file: unknown, target: string) {
 }
 
 function zxRegisterHistory() {
+  ipcMain.handle('docs:zx-save-map', async (event,request) => {
+    if(tornDownWcIds.has(event.sender.id)||!request)throw Error('文档已关闭。')
+    const {name,bytes,format,filename}=await zxMapFile(request,()=>new ZxMapZip())
+    const picked=await saveDialog(event,{title:'保存思维导图',defaultPath:filename,filters:[{name,extensions:[format]}]})
+    if(picked.canceled||!picked.filePath)return false
+    if(!picked.filePath.toLowerCase().endsWith('.'+format))throw Error('文件后缀应为 .'+format)
+    await atomicWriteFile(picked.filePath,bytes)
+    return true
+  })
   ipcMain.handle('docs:zx-history', async (event, request) => {
     const wc = event.sender.id
     if (tornDownWcIds.has(wc) || !request) throw Error('文档已关闭。')
     const {op,file} = request
     if (file !== null && (typeof file !== 'string' || !canDocWrite(wc,file))) throw Error('文档已切换。')
     const history = zxHistory()
-    if((op==='legacy'||op==='has-legacy')&&typeof file==='string'){
-      const store=getProjectStore()
-      const items=store.loadChat('default',store.chatIdForPath(file,'default'),200)
-        .filter(({text})=>typeof text==='string'&&text.trim())
-      if(op==='has-legacy')return items.length>0
-      return items.map(({role,text})=>({role,text}))
-    }
     if(op==='document'){
       const current=zxDocs.get(wc)
       if(!current||current.file!==file||current.hash!==docDiskStates.get(wc)?.get(file)?.hash)throw Error('请重新打开文档。')

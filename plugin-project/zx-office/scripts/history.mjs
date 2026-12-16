@@ -37,7 +37,8 @@ export function withHistory(file,code,replace) {
     change('        const savedPath = notifyFileSaved(event.sender, result.filePath)',`        const savedPath = notifyFileSaved(event.sender, result.filePath)
         try { zxForkChat(event.sender.id,sourcePath,savedPath) }
         catch { console.warn('Word conversation was not copied to the new file') }`)
-    return code+'\nimport { WordHistory } from '+store+
+    return code+"\nimport ZxMapZip from 'jszip'\nimport {mapFile as zxMapFile} from "+JSON.stringify(source('mind-map-file.ts'))+
+      '\nimport { WordHistory } from '+store+
       '\nimport { historyProtection } from '+protection+
       "\nimport { app as zxApp } from 'electron'\n" +
       "const zxDesktopManifest=zxApp.isPackaged ? zxApp.getAppPath()+'/dsh/package.json' : process.env.ZX_TEST_DESKTOP_MANIFEST\n"+main

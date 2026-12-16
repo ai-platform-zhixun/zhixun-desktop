@@ -519,7 +519,10 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--sessions')) {
+  if (process.argv.includes('--mindmap')) {
+    const {verifyMindMap}=await import('./mind-map-test.mjs')
+    await verifyMindMap({page,frame,editor,click:fileAction(page),file,recent,out:resolve(import.meta.dirname,'../.evidence')})
+  } else if (process.argv.includes('--sessions')) {
     const {verifyWordSessions}=await import('./word-session-test.mjs')
     await verifyWordSessions({page,frame,editor,click:fileAction(page),recent,live,memoryCode,out:resolve(import.meta.dirname,'../.evidence')})
     if(process.argv.includes('--host-roundtrip')){
