@@ -320,6 +320,14 @@ try {
     }
     console.log('PASS three ribbon modes',await page.locator('.zx-office').getAttribute('class'))
   }
+  if(process.argv.includes('--deck')){
+    assert.ok(live,'The blank-deck acceptance requires an authorized real model')
+    await select('PPT')
+    const {verifyCompleteDeck}=await import('./slides-deck-test.mjs')
+    await verifyCompleteDeck({page,out:resolve(import.meta.dirname,'../.evidence')})
+    await verifyLayout(page.frameLocator('.zx-slides-frame'))
+    assert.equal(await digest(),expected,'Installer changed during the live run')
+  }else{
   if(process.argv.includes('--slides')){
     await select('PPT')
     const {verifySlides}=await import('./slides-test.mjs')
@@ -651,6 +659,7 @@ try {
     assert.equal(ids.size,2)
     assert.ok(!Object.keys(index.chatIdByPath).some(path=>/[/\\]contract\.docx$/i.test(path)))
     console.log('PASS Word uses the host, Excel and PPT retain their independent histories')
+  }
   }
   }
   assert.equal(externalRequests,0,'Editor frame attempted a non-loopback HTTP(S) request')

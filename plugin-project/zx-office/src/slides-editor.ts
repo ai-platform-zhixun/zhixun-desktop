@@ -1,5 +1,5 @@
   // Injected inside Slides App so file switches run the original applyOpen reset.
-  const zxRunning = useRef(() => false)
+  const zxRunning = useRef(() => false) as {current:()=>boolean; label?:()=>string}
   const zxChanging = useRef(false)
   const zxPaths = useRef(new Map<string,string>())
   const zxAction = useRef<(op:string,key?:string)=>Promise<unknown>>(async()=>false)
@@ -36,7 +36,7 @@
   const zxStatus=useRef<()=>object>(()=>({}))
   zxStatus.current=()=>({
     path:path||'',name:path?baseName(path):'未命名演示文稿',dirty:dirty||!!notesDraftRef.current,
-    writing:zxRunning.current(),ready:path!==null,hasFile:path!==null,
+    writing:zxRunning.current(),progress:zxRunning.current()?zxRunning.label?.():undefined,ready:path!==null,hasFile:path!==null,
     scope:slides.length ? (current+1)+' / '+slides.length : '',
   })
   useEffect(()=>{

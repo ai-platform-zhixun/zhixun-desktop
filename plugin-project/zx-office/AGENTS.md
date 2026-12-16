@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- PPT 生成改动运行 `node --test tests/slides-progress.test.mjs` 和 `node scripts/native-test.mjs --slides --progress`，核对慢响应、断流、停止及大纲失败后的请求数。完整生成需在获准的模型环境用独立桌面预览从空白文稿输入合成要求，核对进度、逐页可编辑内容、另存、重开与历史。使用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查四页合成样本。追加一页和完整生成分别记录。
+
 - v0.11.0 起，正式预装与集成预览使用同一份独立归档。引擎和两个原生程序随包交付，兼容的智询桌面版提供 Electron 和版本加密依赖。开发页面快速预览仅更新开发运行时。独立包执行 `npm.cmd run pack:offline`、`node scripts/portable-test.mjs`。
 
 - 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页不提供 AI 问答。Word 从编辑器进入智询会话，Excel、PPT 暂时保留各自的独立对话。

@@ -9,8 +9,10 @@ export function protectWriting(file, source, replace) {
   const append = (before, addition) => change(before, before + '\n' + addition)
   if (file.endsWith('/packages/agent-core/src/electron-transport.ts')) {
     append('          options.start({', '            zxRun: globalThis.zxWordRun,')
-    // Keepalives and reasoning are not visible progress. Bound even a trickle of deltas.
-    change('const settle = () => {', `const deadline = setTimeout(expire, 180_000)
+    // Slides has a request-scoped idle watchdog in the model bridge. Keep the
+    // longer IPC watchdog for lost events, without imposing a total deadline.
+    change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')
+    change('const settle = () => {', `const deadline = options.zxSlides ? undefined : setTimeout(expire, 180_000)
       function expire() {
         if (settled) return
         fail(timeoutText())
@@ -21,17 +23,17 @@ export function protectWriting(file, source, replace) {
     change(`silenceTimer = setTimeout(() => {
           options.cancel(requestId)
           fail(timeoutText())
-        }, IPC_STREAM_SILENCE_TIMEOUT_MS)`, 'silenceTimer = setTimeout(expire, 45_000)')
+        }, IPC_STREAM_SILENCE_TIMEOUT_MS)`, 'silenceTimer = setTimeout(expire, options.zxSlides ? IPC_STREAM_SILENCE_TIMEOUT_MS : 45_000)')
     change(`if (chunk.type === 'ping') {
           armSilence()`, `if (chunk.type === 'ping') {
+          if (options.zxSlides && 'zxActivity' in chunk && chunk.zxActivity === 'arguments') armSilence()
           return`)
     change(`if (chunk.type === 'delta') {
           armSilence()`, `if (chunk.type === 'delta') {
           if (chunk.text?.trim()) armSilence()`)
-    for (const type of ['reasoning', 'usage']) {
-      change(`if (chunk.type === '${type}') {
-          armSilence()`, `if (chunk.type === '${type}') {`)
-    }
+    change("if (chunk.type === 'reasoning') {\n          armSilence()",`if (chunk.type === 'reasoning') {
+          if (options.zxSlides && chunk.text?.trim()) armSilence()`)
+    change("if (chunk.type === 'usage') {\n          armSilence()", "if (chunk.type === 'usage') {")
     change('return { cancel: () => options.cancel(requestId) }', `return { cancel: () => {
         if (settled) return
         settle()

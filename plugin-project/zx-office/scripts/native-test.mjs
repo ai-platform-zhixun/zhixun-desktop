@@ -91,6 +91,9 @@ try {
     await second.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
     await second.addScriptTag({content:fixture.outputFiles[0].text})
     await verifyUnified({app,page:second,out,restarted:true})
+  }else if(slides&&process.argv.includes('--progress')){
+    const {verifySlideProgress}=await import('./slides-progress-test.mjs')
+    await verifySlideProgress({page,app,out})
   }else if(slides){
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,app,out,live:false})

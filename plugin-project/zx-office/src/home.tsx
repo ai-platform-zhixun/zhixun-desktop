@@ -7,7 +7,7 @@ export function pathId(file:Recent|string|undefined){
   const path=typeof file==='string'?file:file?file.folder.replace(/[\\/]+$/,'')+'\\'+file.name:''
   return path.replaceAll('/','\\').toLowerCase()
 }
-type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string}
+type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;progress?:string}
 type HomeProps={
   recent:Recent[]; ready:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent)=>void
@@ -104,7 +104,7 @@ export function Home(p:HomeProps){
       {!!sessions.length&&<section className="zx-sessions" aria-label="继续编辑">
         <h2>继续编辑</h2>
         {sessions.map(item=><button className="zx-resume" key={item.kind} data-kind={item.kind} disabled={p.busy} onClick={()=>p.enter('resume',item.kind)}>
-          <Doc kind={item.kind}/><b>{item.name}</b><small>{item.writing?'智询处理中':item.dirty?'未保存':labels[item.kind]}</small>
+          <Doc kind={item.kind}/><b>{item.name}</b><small>{item.writing?item.progress||'智询处理中':item.dirty?'未保存':labels[item.kind]}</small>
         </button>)}
       </section>}
       <div className="zx-list-head">

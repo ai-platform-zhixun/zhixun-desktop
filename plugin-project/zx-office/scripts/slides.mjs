@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { slideGeneration } from './slides-generation.mjs'
 
 const editor = readFileSync(new URL('../src/slides-editor.ts', import.meta.url), 'utf8')
 
@@ -136,5 +137,5 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
   if(file.includes('/i18n/ai/')) code=code.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询'")
     .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询'")
     .replace(/aiCreditsExhausted: '[^']*'/, "aiCreditsExhausted: '模型额度不足，请检查智询的模型配置'")
-  return code
+  return slideGeneration(file,code,replace)
 }

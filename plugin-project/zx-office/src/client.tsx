@@ -16,7 +16,7 @@ type Context = WordClient & {
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { path?:string; name: string; dirty: boolean; ready: boolean; writing?: boolean; hasFile?:boolean;scope?:string;sheet?:string }
+type State = { path?:string; name: string; dirty: boolean; ready: boolean; writing?: boolean; progress?:string; hasFile?:boolean;scope?:string;sheet?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing

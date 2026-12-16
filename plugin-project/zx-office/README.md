@@ -67,6 +67,14 @@ Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 
 
 运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。预装清单与集成预览使用同一份归档。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
 
+### PPT 从空白文稿生成
+
+v0.14.1 起，演示文稿助手在输入框上方显示当前阶段、累计用时、逐页请求和最近有效活动。进度卡默认展开，写入数量以编辑器确认结果为准。等待问卷回答时暂停累计计时。大纲失败保留原因，已完成的页面由用户另存。
+
+PPT 模型桥逐请求检测 180 秒的静默期，收到有效的正文、推理增量或工具参数时重新计时。编辑器另有 240 秒静默保护。连接心跳不延长等待，其他页面的输出不会刷新本页计时。服务端中止和上游限制仍然有效。
+
+在插件目录运行 `node --test tests/slides-progress.test.mjs tests/writing.test.mjs` 检查计时和取消，运行 `node scripts/native-test.mjs --slides` 检查追加与保存。通过授权的真实模型验收使用独立预览环境，按整合预览规则设置安装包目录与 SHA256 后运行 `node scripts/desktop-test.mjs --integrated --deck --live --ribbon`。该命令使用桌面验收脚本配置的 MiMo，仅限获得该模型访问许可的测试环境。四页合成样本从空白文稿发起，核对内容、原生另存、最近文件重开与历史。验收记录和样本存放在本地 `.evidence`。
+
 完整开发与打包流程使用下列命令。
 
 ```powershell

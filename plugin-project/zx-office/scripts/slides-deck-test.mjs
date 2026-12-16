@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import {readFile,mkdir} from 'node:fs/promises'
+import {createRequire} from 'node:module'
+import {join,resolve} from 'node:path'
+import {nativePicker} from './history-test.mjs'
+import {fileAction,goHome} from './office-actions.mjs'
+
+const zip=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const brief='请从空白文稿直接制作一份完整的 4 页中文 PPT《青禾书店会员日复盘》，给店长开会用。以下是虚构的测试数据。到店 320 人，购买 128 人，购买转化率 40%，新会员 36 人。下月由店长负责试行预约取书。请自行规划大纲，包含封面、数据、发现与下一步行动。只使用上述事实和可编辑文字、图形。白底墨绿，重点数字醒目。不联网、不用图片，不需要提问或确认。'
+
+/** Runs against the packaged editor and the host model. Only UI actions drive generation. */
+export async function verifyCompleteDeck({page,out}){
+  await mkdir(out,{recursive:true})
+  const frame=page.frameLocator('.zx-slides-frame')
+  const bar=page.locator('.zx-slides')
+  const title=bar.locator('.zx-book-title')
+  const status=frame.locator('.zx-slide-activity')
+  const cards=frame.locator('.deck-progress-card')
+  const click=fileAction(page)
+  const name='slides-'+Date.now()+'.pptx'
+  const target=join(out,name)
+  const capture=async (locator,step)=>{
+    const clip=await locator.boundingBox({timeout:2500})
+    if(clip)await page.screenshot({clip,path:join(out,name+'-'+step+'.png'),scale:'css',timeout:5000})
+  }
+  await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
+  assert.equal(await frame.locator('.ai-msg-user').count(),0)
+  const composer=frame.locator('.ai-dock textarea:visible').first()
+  await composer.fill(brief)
+  const start=Date.now()
+  const seconds=()=>Math.round((Date.now()-start)/1000)
+  await composer.press('Enter')
+  await status.waitFor()
+  console.log('Started real model in blank PPT',name)
+  const screenshots=new Set()
+  let previous='',printed=-20
+  while(await status.isVisible()||await title.locator('[data-zx-writing]').isVisible()){
+    assert.ok(seconds()<1800,'Acceptance exceeded 30 minutes')
+    if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
+    const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
+    const phase=(await status.locator('strong').allInnerTexts()).join(' ')
+    if(current&&(previous!==phase||seconds()-printed>=20)){
+      console.log(seconds()+'s',current)
+      previous=phase
+      printed=seconds()
+    }
+    const step=phase.includes('大纲')?'outline':phase.includes('制作幻灯片')?'pages':phase.includes('风格')?'style':''
+    if(step&&!screenshots.has(step)){
+      screenshots.add(step)
+      await capture(status,step)
+    }
+    await page.waitForTimeout(550)
+  }
+  await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
+  const deck=(await cards.allInnerTexts()).join(' ')
+  console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
+  assert.equal(await frame.locator('.ai-msg-error').count(),0)
+  assert.ok(await cards.count()>0,'No generation card')
+  await title.filter({hasText:/\d+ \/ 4/}).waitFor({timeout:5000})
+  await title.getByText('未保存').waitFor()
+  await capture(cards.last(),'result')
+  await Promise.all([click('另存为'),nativePicker(target)])
+  await bar.getByRole('status').filter({hasText:'已保存'}).waitFor()
+  await title.filter({hasText:name}).waitFor()
+  console.log('PASS native save as',target)
+  const original=await readFile(target)
+  const archive=await zip.loadAsync(original)
+  const pages=archive.file(/^ppt\/slides\/slide\d+\.xml$/)
+  assert.equal(pages.length,4)
+  const texts=[]
+  for(const file of pages){
+    const xml=await file.async('string')
+    const text=Array.from(xml.matchAll(/<a:t(?:\s[^>]*)?>([^<]+)<\/a:t>/g),m=>m[1]).join(' ')
+    assert.ok(text.trim().length>4,file.name+' missing editable content')
+    texts.push(text)
+    console.log(file.name,text.slice(0,240))
+  }
+  const all=texts.join('').replace(/\s/g,'').replaceAll('％','%')
+  for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
+  await click('新建')
+  await title.filter({hasText:'1 / 1'}).waitFor()
+  await goHome(page)
+  await page.locator('.zx-docs .zx-file').filter({hasText:name}).click()
+  await title.filter({hasText:'1 / 4'}).waitFor()
+  await frame.locator('.ai-msg-user').filter({hasText:'青禾书店'}).first().waitFor()
+  assert.deepEqual(await readFile(target),original)
+  console.log('PASS full deck, four editable pages, content, recent reopen and conversation')
+}

@@ -78,7 +78,7 @@ export async function verifySlides({page,app,out,live}){
     await frame.locator('.ai-msg-user').last().waitFor()
     assert.doesNotMatch(await frame.locator('body').innerText(),/Genspark AI/)
     await title.filter({hasText:'3 / 3'}).waitFor({timeout:live?180000:18000})
-    await title.getByText('智询处理中').waitFor({state:'hidden',timeout:100000})
+    await title.locator('[data-zx-writing]').waitFor({state:'hidden',timeout:100000})
     if(!live)assert.ok(await composer.evaluate(()=>window.zxReviewProbe))
     await title.getByText('未保存').waitFor()
     assert.deepEqual(await readFile(target),original)

@@ -18,7 +18,7 @@ type Call = { id:string; name:string; input:Record<string,unknown> }
 type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
-type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string}
+type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean}
 type WordLookup=Pick<WordSessions,'modelContext'>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
@@ -40,6 +40,19 @@ function history(messages:Turn[],target:Target) {
     } else throw Error('message')
   }
   return result as unknown as GenerateOptions['messages']
+}
+
+// Provider messages may contain request content. Only expose classified failures and HTTP status.
+function slideFailure(code:string,status?:number) {
+  const reason=status===401||status===403?'模型访问被拒绝，请检查账号权限。':
+    status===429?'模型请求受限，请稍后重试。':
+    status && status>=500?'模型服务暂时不可用。':
+    /context|length/i.test(code)?'内容超过模型上限，请精简材料或减少页数。':
+    /timeout|timed_out/i.test(code)?'模型服务响应超时。':
+    /abort/i.test(code)?'模型服务中止了本次请求。':
+    /network|connect|fetch/i.test(code)?'模型连接中断，请检查连接。':'模型未能完成本次请求。'
+  return {type:'error',error:reason+(status?' (HTTP '+status+')':''),
+    retryable:status===429||!!(status&&status>=500)||/timeout|network|connect/i.test(code)}
 }
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
@@ -87,6 +100,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
     } else if(chunk.type==='tool-call-delta') {
+      if(input.zxSlides && chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
       const old=calls.get(chunk.index)
       calls.set(chunk.index,{name:chunk.name||old?.name||'',id:chunk.id||old?.id||'',arguments:(old?.arguments??'')+chunk.argumentsDelta})
     } else if(chunk.type==='block-end') {
@@ -96,12 +110,21 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       completed.add(chunk.index)
     } else if(chunk.type==='usage') yield {type:'usage',usage:chunk.usage}
     else if(chunk.type==='finish') {
-      if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted') throw Error('model failed')
+      if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
+        if(!input.zxSlides)throw Error('model failed')
+        const failure=chunk.reason.failure
+        yield slideFailure(chunk.reason.kind==='aborted'?'aborted':failure.code,failure.status)
+        return
+      }
       stopReason=chunk.reason.kind.replaceAll('-','_')
       finished=true
     }
   }
-  if(!finished) throw Error('incomplete')
+  if(!finished) {
+    if(!input.zxSlides) throw Error('incomplete')
+    yield {type:'error',error:'模型响应提前中断，未收到结束标记。',retryable:true}
+    return
+  }
   for(const [index,call] of calls) {
     if(!tools.some(t=>t.name===call.name)||!call.id) throw Error('unexpected tool')
     if(!completed.has(index) && stopReason==='max_tokens') continue
@@ -121,7 +144,14 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
     }
     const controller=new AbortController()
     res.on('close',()=>controller.abort())
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(180000)])
+    const signal=controller.signal
+    let slides=false
+    const deadline=setTimeout(()=>{
+      if(slides&&!res.destroyed&&res.headersSent&&!res.writableEnded)
+        res.end(JSON.stringify({type:'error',error:'连续 3 分钟未收到模型进展，请重试。',retryable:false})+'\n')
+      controller.abort()
+    },180_000)
+    deadline.unref()
     try {
       const parts:Buffer[]=[]
       let size=0
@@ -130,13 +160,24 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
         parts.push(part)
       }
       const input=JSON.parse(Buffer.concat(parts).toString())
+      slides=input.zxSlides===true
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
+      res.flushHeaders()
       for await (const event of modelEvents(host,input,signal,words)) {
+        signal.throwIfAborted()
+        if(slides && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
+          ('text' in event && event.text?.trim()))) deadline.refresh()
         if(!res.write(JSON.stringify(event)+'\n')) await once(res,'drain',{signal})
       }
-    } catch {
-      if(!res.destroyed)res.write(JSON.stringify({type:'error',error:'智询模型调用失败，请检查默认模型及连接。'})+'\n')
-    } finally { res.end() }
+    } catch (error) {
+      if(!res.destroyed&&!res.writableEnded) {
+        const failure=slides ? error instanceof SyntaxError ?
+          {type:'error',error:'模型返回的工具参数格式不完整。'} :
+          slideFailure(error instanceof Error?error.name:'unknown') :
+          {type:'error',error:'智询模型调用失败，请检查默认模型及连接。'}
+        res.write(JSON.stringify(failure)+'\n')
+      }
+    } finally { clearTimeout(deadline);res.end() }
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
