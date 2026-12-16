@@ -82,7 +82,10 @@ export async function verifyMindMap({page,frame,editor,click,file,out,recent}){
       }
     }
     await button('插入文档').click()
-    await dialog.waitFor({state:'hidden',timeout:6000})
+    // In the packaged Chromium build PNG encoding can span several idle periods.
+    // Stop immediately on a completed failure, without racing a long export.
+    await dialog.locator('button:disabled').filter({hasText:'插入文档'}).waitFor({state:'hidden',timeout:45000})
+    assert.equal(await dialog.isVisible(),false,await card.locator('[role=status]').first().innerText())
     await page.getByText('未保存',{exact:true}).waitFor()
     await click('保存')
     await page.getByText('已保存',{exact:true}).first().waitFor()
