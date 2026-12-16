@@ -56,10 +56,12 @@ function zxRegisterHistory() {
     const {op,file} = request
     if (file !== null && (typeof file !== 'string' || !canDocWrite(wc,file))) throw Error('文档已切换。')
     const history = zxHistory()
-    if(op==='legacy'&&typeof file==='string'){
+    if((op==='legacy'||op==='has-legacy')&&typeof file==='string'){
       const store=getProjectStore()
-      return store.loadChat('default',store.chatIdForPath(file,'default'),200)
-        .map(({role,text})=>({role,text}))
+      const items=store.loadChat('default',store.chatIdForPath(file,'default'),200)
+        .filter(({text})=>typeof text==='string'&&text.trim())
+      if(op==='has-legacy')return items.length>0
+      return items.map(({role,text})=>({role,text}))
     }
     if(op==='document'){
       const current=zxDocs.get(wc)

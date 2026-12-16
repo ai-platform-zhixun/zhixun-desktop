@@ -295,6 +295,61 @@ test('Word model sees only the active personal snapshot and actual run, never pr
   await assert.rejects(model(),/已结束/)
 })
 
+test('the entire history is kept when it fits without reserving a needless excerpt',()=>{
+  const lines=[{role:'user',text:'a'.repeat(310)},{role:'assistant',text:'b'.repeat(300)}]
+  assert.deepEqual(editorHistory({lines,note:'',preferences:''},2400,1200,{}),lines)
+})
+
+test('long Word conversations carry requirements across turns without a new session or synthetic transcript entries',async t=>{
+  const {words,send,agents}=fixture()
+  t.after(()=>words.close())
+  let session
+  for(let i=0;i<22;i++){
+    const text=i===0?'检查合同原件':i===4?'必须保留附表中的复核代号松柏':i===8?'交付期改为四十五天':'请继续检查措辞'
+    const run=await send('start',{session:session??'',text})
+    session=run.session
+    await send('finish',{...run,text:'核对段落'.repeat(110)})
+  }
+  const before=await send('read',{session})
+  const job=await send('start',{session,text:'接着处理'})
+  const requests=[]
+  const host={get:name=>name==='llm'?{
+    resolveModelInfo:async()=>({context:{contextWindow:16000}}),
+    async *stream(input){requests.push(input);yield {type:'finish',reason:{kind:'stop'}}}
+  }:{currentSelection:()=>({provider:'test',model:'local'})}}
+  await Array.fromAsync(modelEvents(host,{system:'编辑',zxRun:job.run,messages:[{role:'user',text:'接着处理'}]},AbortSignal.timeout(2000),words))
+  assert.equal(requests.length,1)
+  const messages=requests[0].messages
+  assert.equal(requests[0].sessionId,session)
+  assert.equal(agents.size,1)
+  const brief=messages[0].content[0].text
+  assert.match(brief,/早期对话自动摘录/)
+  assert.match(brief,/检查合同原件[\s\S]*松柏[\s\S]*四十五天/)
+  assert.doesNotMatch(brief,/员工已确认/)
+  assert.equal(messages.at(-2).role,'assistant')
+  assert.equal(messages.at(-1).content[0].text,'接着处理')
+  await send('finish',{...job,text:'收到'})
+  const after=await send('read',{session})
+  assert.deepEqual(after.slice(0,-2),before)
+  assert.equal(after.length,46)
+  assert.doesNotMatch(JSON.stringify(after),/早期对话自动摘录/)
+  const fresh=await send('start')
+  assert.deepEqual(words.modelContext(fresh.run).lines,[])
+  await send('cancel',fresh)
+})
+
+test('oversized exchanges stay within the byte allowance and keep assistant text unconfirmed',()=>{
+  const lines=[{role:'user',text:'Word · 文档.docx\n保留开头'+'📄'.repeat(1500)+'保留末尾'},
+    {role:'assistant',text:'仅为建议'+'例'.repeat(3000)}]
+  const context={lines,note:'',preferences:''}
+  const [brief]=editorHistory(context,6000,3000,{})
+  assert.match(brief.text,/保留开头.*保留末尾/)
+  assert.match(brief.text,/助手回复节选（待核对）.*仅为建议/)
+  assert.equal(brief.text.isWellFormed(),true)
+  assert.ok(Buffer.byteLength(brief.text)+128<=2098)
+  assert.deepEqual(editorHistory(context,6000,3000,{document:'文'.repeat(1500)}),[])
+})
+
 test('larger model retains more complete exchanges and early instructions stay visible',()=>{
   const lines=Array.from({length:180},(_,n)=>({role:n%2?'assistant':'user',text:n===0?'原件不动':'条款'.repeat(60)}))
   const state={lines,note:'本轮范围',preferences:''}
@@ -304,7 +359,7 @@ test('larger model retains more complete exchanges and early instructions stay v
   assert.match(small[0].text,/原件不动/)
   assert.match(small[0].text,/本轮范围/)
   assert.equal(small[1].role,'user')
-  assert.throws(()=>editorHistory(state,4096,4096,{}),/精简摘要/)
+  assert.throws(()=>editorHistory(state,4096,4096,{}),/缩小选区/)
 })
 
 test('file replacement, Save As and a changed hash are not proof of identity',()=>{

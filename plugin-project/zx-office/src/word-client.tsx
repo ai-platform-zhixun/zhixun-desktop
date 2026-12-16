@@ -58,8 +58,8 @@ export function wordClient(ctx:WordClient,view:OfficeView,show:()=>void){
       if(source===origin)source=undefined
       return {rows,source:origin?.session}
     }
-    if(!['summary','check','finish','cancel','start','page','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
-    if(op==='start'||op==='page'||op==='summary'){
+    if(!['check','finish','cancel','start','page','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
+    if(op==='start'||op==='page'){
       const expected=typeof session==='string'&&session?permitted.get(session):primary
       if(!expected||expected!==input.workspace)throw Error('会话已变化，请重新选择。')
     }

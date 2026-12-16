@@ -562,16 +562,18 @@ try {
       await history.click()
       await list.waitFor()
       assert.equal(await list.locator('[data-session]').count(),2)
+      assert.equal(await list.getByRole('button').count(),2)
+      assert.equal(await list.getByText(/旧版记录|确认任务摘要|接续对话/).count(),0)
       for(const theme of ['dark','light']){
         await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
         await page.emulateMedia({colorScheme:theme})
-        await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0140-desktop-history-'+theme+'.png')})
+        await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/auto-desktop-history-'+theme+'.png')})
       }
       await list.getByRole('button',{name:/查看付款条款/}).click()
       await frame.locator('.ai-msg-historic').filter({hasText:'已记录查看付款条款'}).first().waitFor()
       assert.ok(await editor.isVisible())
       await reopen('查看付款条款')
-      await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0140-desktop-switch.png')})
+      await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/auto-desktop-switch.png')})
       console.log('PASS Word restored the last viewed conversation even without sending another message')
     }
   } else if (process.argv.includes('--offline')) {

@@ -50,13 +50,20 @@
     }
   },[zxOpen])
   const [zxId,zxSelect]=useState('')
-  const [zxReview,zxSetReview]=useState<'continue'|'note'|''>('')
-  const [zxSummary,zxSetSummary]=useState('')
-  const zxTransfer=useRef<{previous:string;previousWorkspace:string;note:string}|undefined>(undefined)
   const [zxEarlier,zxSetEarlier]=useState(0)
-  const [zxReady,zxEnable]=useState(false)
   const [zxIssue,zxReport]=useState('')
   const [zxLegacy,zxSetLegacy]=useState(false)
+  const [zxLegacyPath,zxSetLegacyPath]=useState('')
+  useEffect(()=>{
+    zxSetLegacyPath('')
+    if(!zxUnified||!filePath)return
+    let active=true
+    // Ask for availability only. Opening a file must never import its old chat.
+    void window.desktop.zxHistory({op:'has-legacy',file:filePath}).then((found:unknown)=>{
+      if(active&&found===true)zxSetLegacyPath(filePath)
+    }).catch(()=>{ /* Legacy records are optional and cannot block normal sessions. */ })
+    return ()=>{active=false}
+  },[zxUnified,filePath])
   const [zxLoadingList,zxLoadingChange]=useState(false)
   const zxError=(e:unknown)=>zxReport(e instanceof Error?e.message:'无法连接智询，请重试。')
   function zxCall<T>(input:object){
@@ -87,13 +94,12 @@
   }
   async function zxBegin(instruction:string,pending:{aborted:boolean},generation:number,original:typeof editor.state.doc,range:typeof editor.state.selection){
     const bound=zxBound.current
-    if(zxReview)throw Error('请先确认或取消任务摘要。')
     if(!bound)throw Error('请先选择会话。')
     await zxSaving.current
     if(pending.aborted||generation!==currentDocGeneration()||bound!==zxBound.current)return
     const name=bound.path.split(/[\\/]/).pop()||'未命名文档'
     const result=await zxCall<{run:string;session:string}>({
-      op:'start',...bound,...zxTransfer.current,name,text:instruction
+      op:'start',...bound,name,text:instruction
     })
     const {session,run}=result
     const scope={...bound,session,run}
@@ -107,8 +113,6 @@
       bound.session=session
     }
     loopRef.current?.reset()
-    zxTransfer.current=undefined
-    zxSetSummary('')
     window.zxWordRun=run
     const check=async()=>{
       if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('当前文档已切换。')
@@ -156,11 +160,7 @@
     zxShowHistory(false)
     const seq=++zxSeq.current
     const prior=zxBound.current
-    zxTransfer.current=undefined
-    zxSetReview('')
-    zxSetSummary('')
     zxBound.current=null
-    zxEnable(false)
     zxReport('')
     zxLoadingChange(true)
     zxSetEarlier(0)
@@ -211,7 +211,6 @@
         if(seq!==zxSeq.current)return
       }
       zxBound.current=scope
-      zxEnable(true)
     }catch(e){if(seq===zxSeq.current)zxError(e)}
     finally{if(seq===zxSeq.current)zxLoadingChange(false)}
   }
@@ -244,38 +243,11 @@
       window.removeEventListener('zx-word:saved',saved)
     }
   },[filePath])
-  const zxHistoryChoice=async(id:string)=>{
-    zxShowHistory(false)
-    if(id===zxId){zxTrigger.current?.focus();return}
-    const bound=zxBound.current
-    if(id!=='continue'&&id!=='note')return zxLoad(id)
-    if(!bound?.session)return
-    zxLoadingChange(true)
-    const seq=zxSeq.current
-    try{
-      await zxSaving.current
-      const note=await zxCall<string>({...bound,op:'summary'})
-      if(seq!==zxSeq.current)return
-      zxSetSummary(note)
-      zxSetReview(id)
-      zxReport('')
-    }catch(e){if(seq===zxSeq.current)zxError(e)}
-    finally{if(seq===zxSeq.current)zxLoadingChange(false)}
-  }
-  const zxConfirm=async()=>{
-    const previous=zxBound.current?.session
-    const previousWorkspace=zxBound.current?.workspace
-    if(!previous||!previousWorkspace||!zxSummary.trim())return
-    const note=zxSummary.trim()
-    if(zxReview==='continue'){
-      const seq=zxSeq.current+1
-      await zxLoad('')
-      if(seq!==zxSeq.current||!zxBound.current||zxBound.current.session)return
-    }
-    zxTransfer.current={previous,previousWorkspace,note}
-    zxSetSummary(note)
-    zxSetReview('')
-    zxReport('')
+  const zxHistoryChoice=(id:string)=>{
+    if(id===zxId){
+      zxShowHistory(false)
+      zxTrigger.current?.focus()
+    }else void zxLoad(id)
   }
   const zxHistoryButton=()=> <button type="button" className="ai-header-btn" ref={zxTrigger}
     aria-label="历史会话" data-tip="历史会话" aria-expanded={zxOpen} aria-haspopup="dialog"
@@ -286,38 +258,20 @@
     {zxOpen&&<div ref={zxMenu} role="dialog" aria-label="本文历史" tabIndex={-1} className="zx-word-history">
       <strong>本文历史</strong>
       <div className="zx-word-list">
-        {!zxRows.length&&<p>暂无会话</p>}
+        {!zxRows.length&&!(filePath&&filePath===zxLegacyPath)&&<p>暂无会话</p>}
         {zxRows.map(row=><button type="button" key={row.id} data-session={row.id} title={row.title}
-          aria-current={row.id===zxId} onClick={()=>void zxHistoryChoice(row.id)}>
+          aria-current={row.id===zxId} onClick={()=>zxHistoryChoice(row.id)}>
           <span>{row.title}</span>
           {row.updated!=null&&<time>{new Date(row.updated).toLocaleDateString()}</time>}
           <span className="zx-check" aria-hidden="true">{row.id===zxId?'✓':''}</span>
         </button>)}
       </div>
-      {(filePath||zxReady&&zxId)&&<div className="zx-word-actions">
-        {zxReady&&zxId&&<>
-          <button type="button" onClick={()=>void zxHistoryChoice('continue')}>接续对话</button>
-          <button type="button" onClick={()=>void zxHistoryChoice('note')}>确认任务摘要</button>
-        </>}
-        {filePath&&<button type="button" aria-current={zxLegacy} onClick={()=>void zxHistoryChoice('old')}>旧版记录（只读）</button>}
+      {filePath&&filePath===zxLegacyPath&&<div className="zx-word-actions">
+        <button type="button" aria-current={zxLegacy} onClick={()=>zxHistoryChoice('old')}>旧版记录（只读）</button>
       </div>}
     </div>}
     <div className="zx-word-sessions" aria-label="本文会话">
     {zxEarlier>0&&<button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxOlder()}>查看更早消息</button>}
-    {zxReview&&<section>
-      <label>{zxReview==='continue'?'接续对话':'确认任务摘要'} · 核对后随下次提问保存
-        <textarea aria-label="任务摘要" maxLength={1600} rows={5} value={zxSummary}
-          onChange={e=>zxSetSummary(e.target.value)} onKeyDown={e=>e.stopPropagation()}/>
-      </label>
-      <div>
-        <button type="button" onClick={()=>{zxSetReview('');zxSetSummary('');zxTransfer.current=undefined;zxReport('')}}>取消</button>
-        <button type="button" disabled={!zxSummary.trim()||busy} onClick={()=>void zxConfirm()}>
-          {zxReview==='continue'?'带入新对话':'使用摘要'}
-        </button>
-      </div>
-    </section>}
-    {!zxReview&&zxTransfer.current&&<small>下次提问将附上已确认的摘要
-      <button type="button" onClick={()=>{zxTransfer.current=undefined;zxSetSummary('')}}>移除</button></small>}
     {zxLegacy&&<small>旧记录仅供查看，继续提问请切换会话。</small>}
     {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
     </div>

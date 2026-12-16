@@ -11,8 +11,8 @@ export function withWordSessions(source,replace){
   change('    if (!api || !ids || !filePath) return','    if (zxUnified || !api || !ids || !filePath) return')
   change('    if (!ids || !api) return','    if (zxUnified || !ids || !api) return')
   change("    if (!instruction || !loop || loop.busy || pendingSendRef.current) return",`    if (!instruction || !loop || loop.busy || pendingSendRef.current) return
-    if(zxUnified&&(zxReview||zxLoadingList||!zxBound.current)){
-      zxReport(zxReview?'请先确认或取消任务摘要。':'请先选择本文会话或新对话。')
+    if(zxUnified&&(zxLoadingList||!zxBound.current)){
+      zxReport('请先选择本文会话或新对话。')
       return
     }`)
   after('    const pending = { aborted: false }','    const zxOriginal=editorRef.current.state')

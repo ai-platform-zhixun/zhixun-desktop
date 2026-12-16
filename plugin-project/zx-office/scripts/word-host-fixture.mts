@@ -96,7 +96,7 @@ export async function mountWordFixture(file:string,profile:string){
     },
     async verify(){
       assert.equal(adapter.requests.length,1)
-      assert.equal(agents.size,4)
+      assert.equal(agents.size,3)
       assert.equal(await readFile(log,'utf8'),old)
       assert.equal(await readFile(index,'utf8'),mapping)
     },

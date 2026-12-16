@@ -149,7 +149,7 @@ try {
         onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
         async aiStream({requestId,zxRun,messages}){
           if(!zxRun||zxRun!==window.zxWordRun)throw Error('缺少 Word 轮次绑定')
-          if(JSON.stringify(messages).includes('付款期限按 45 天复核'))throw Error('编辑器不应再次注入任务摘要')
+          if(JSON.stringify(messages).includes('只读旧记录'))throw Error('旧记录不应进入模型请求')
           for(const fn of listeners){fn({requestId,type:'delta',text:'收到'});fn({requestId,type:'done'})}
         }
       })

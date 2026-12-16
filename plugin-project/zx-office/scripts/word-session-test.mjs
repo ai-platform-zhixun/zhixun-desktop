@@ -11,6 +11,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   const open=async()=>{
     await history.click()
     await menu.waitFor()
+    assert.equal(await menu.getByText(/接续对话|确认任务摘要/).count(),0)
+    if(!fixture)assert.equal(await menu.getByText(/旧版记录/).count(),0)
   }
   const current=async()=>{
     await open()
@@ -21,7 +23,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   }
   const choose=async id=>{
     await open()
-    const name={old:'旧版记录（只读）',continue:'接续对话',note:'确认任务摘要'}[id]
+    const name=id==='old'?'旧版记录（只读）':''
     if(name)await menu.getByRole('button',{name,exact:true}).click()
     else await menu.locator('[data-session="'+id+'"]').click()
     await menu.waitFor({state:'hidden'})
@@ -52,7 +54,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false})
       await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
       await page.emulateMedia({colorScheme:theme})
-      await header.screenshot({path:join(out,'0140-session-'+theme+'.png'),timeout:5000})
+      await header.screenshot({path:join(out,'auto-session-'+theme+'.png'),timeout:5000})
       assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
@@ -79,36 +81,26 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     assert.equal(await frame.getByText('只读旧记录',{exact:true}).count(),0)
     console.log('PASS old transcript displayed separately')
   }
-  const one='第一项复核。请只回答“收到”，不要修改文件。'
+  const one='第一项复核。付款期限按 45 天复核。请只回答“收到”，不要修改文件。'
   const two='第二项汇报。请只回答“收到”，不要修改文件。'
   await submit(one)
   const id=await current()
   assert.ok(id)
-  await choose('continue')
-  const note=bar.getByLabel('任务摘要',{exact:true})
-  await note.waitFor()
-  assert.ok((await note.inputValue()).includes(one))
+  await open()
+  assert.equal(await menu.locator('[data-session]').count(),1)
   for(const theme of ['dark','light']){
     await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await page.emulateMedia({colorScheme:theme})
-    await page.screenshot({path:join(out,'0140-word-'+theme+'.png')})
-    await bar.screenshot({path:join(out,'0140-continuation-'+theme+'.png')})
-    assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    await menu.screenshot({path:join(out,'auto-history-'+theme+'.png')})
+    assert.ok(await menu.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   }
-  await note.fill('付款期限按 45 天复核。')
-  await bar.getByRole('button',{name:'带入新对话'}).click()
+  await page.keyboard.press('Escape')
+  await menu.waitFor({state:'hidden'})
+  await submit(fixture?'请继续核对。只回答“收到”，不要修改文件。':'上次我要求按几天复核？只回复数字，不要修改文件。',fixture?/收到/:/45/)
   await waitReady()
-  assert.equal(await current(),'')
-  await bar.getByText('下次提问将附上已确认的摘要',{exact:false}).first().waitFor()
-  const continuation=memoryCode?'根据已确认的任务摘要，付款期限为几天？只回复数字，不要修改文件。':'请继续核对。只回答“收到”，不要修改文件。'
-  await submit(continuation,memoryCode?/45/:/收到/)
-  const branch=await current()
-  assert.ok(branch&&branch!==id)
-  await choose('note')
-  await note.waitFor()
-  assert.match(await note.inputValue(),/付款期限按 45 天复核/)
-  await bar.getByRole('button',{name:'取消'}).click()
-  console.log('PASS reviewed continuation, new host conversation, original retained')
+  assert.equal(await current(),id)
+  assert.equal(await bar.locator('textarea').count(),0)
+  console.log('PASS follow-up stayed in the same conversation without manual summary')
   await fresh.click()
   await waitReady()
   await submit(two)
