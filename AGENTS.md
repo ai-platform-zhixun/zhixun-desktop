@@ -316,11 +316,13 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 ## 工作台插件
 
+全部工作台插件强制零互联网依赖。预装、选装、独立交付及更新都必须随离线介质备齐专用资源、兼容宿主和锁定的配套依赖。禁止公网和运行时下载。仅允许本机必要通信及企业内网身份验证与模型服务。清洁环境断公网验收覆盖主进程、渲染页和子进程。MCP 保持关闭。
+
 遵循[工作台接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。抽屉目录按已注册的 main 插槽显示独立工作台，停用时移除入口，保留员工数据。文档工作台运行时随独立包交付，禁止依赖开发机绝对路径。验证归档时在 plugin-project/zx-office 运行 `npm.cmd run pack:offline` 和 `node scripts/portable-test.mjs --packaged`，在仓库根目录运行 `node scripts/verify-workbench-lifecycle.mjs` 和 `node --test plugin-project/dsh-worktable/04_test/published-lifecycle.test.mjs`。
 
 ## 智询本机整合预览
 
-使用当前主线源码及本地插件构建客户端。办公场景位于智询主页面。验收覆盖创作文档、研读资料、分析数据、制作 PPT 和整理会议的点选、示例和取消操作，以及上传材料入口。文档工作台首页保持无 AI 问答，三个编辑器各自保留助手入口。Word 本地文件优先使用宿主登记的个人默认工作区，在现有工作区内按文件归组智询会话。从成果卡续接来源，本地文件仅一条时续接，多条时由员工选择。保留新对话，首次发送再创建。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
+使用当前主线源码及本地插件构建客户端。办公场景位于智询主页面。验收覆盖创作文档、研读资料、分析数据、制作 PPT 和整理会议的点选、示例和取消操作，以及上传材料入口。文档工作台首页保持无 AI 问答，三个编辑器各自保留助手入口。Word 新会话绑定每个员工配置下固定的文档工作区。旧会话与成果保持原归属。仅在编辑器会话区按当前文件回看、切换和接续，不展示工作区选择，不跳回主聊。从成果卡续接来源，本地文件仅一条时续接，多条时由员工选择。保留新对话，首次发送再创建。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
 
 先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从六个内置插件、四份办公工作流和场景技能开始，加入代码知识和数图工作台。文档工作台与抽屉沿用正式清单的同一归档。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
 

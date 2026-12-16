@@ -96,7 +96,7 @@ function runPnpm(args: readonly string[]): Promise<void> {
       '--config.enable-global-virtual-store=false',
       `--config.userconfig=${userConfig}`,
       command,
-      ...(process.env.DSH_DESKTOP_OFFLINE === '1' ? ['--offline'] : []),
+      ...(process.env.DSH_DESKTOP_OFFLINE === '1' || process.env.DSH_DESKTOP_PILOT === '1' ? ['--offline'] : []),
       ...commandArgs,
     ], {
       cwd: BUILD_ROOT,

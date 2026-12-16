@@ -191,6 +191,13 @@ try {
     console.log('PASS expanded document icon, light and dark')
   }
   assert.equal(await drawer.getByRole('button',{name:/Excel 工作台|Excel workbench|PPT 工作台|PPT workbench/}).count(),0)
+  // Keep tokens, paths and prompt text out of the acceptance log.
+  let externalRequests=0
+  page.on('request',request=>{
+    const target=new URL(request.url())
+    if(!['http:','https:'].includes(target.protocol)||['127.0.0.1','localhost','[::1]'].includes(target.hostname))return
+    if(!request.serviceWorker()&&request.frame().url().startsWith('http://127.0.0.1:'))externalRequests++
+  })
   const select=async product=>{
     if(!await page.locator('.zx-office').isVisible()){
       if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -349,14 +356,6 @@ try {
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
-  // Count only requests originating from the Word frame. Never log URLs,
-  // which can contain document paths, search parameters or the session token.
-  let externalRequests=0
-  if (process.argv.includes('--single')) page.on('request',request=>{
-    const target=new URL(request.url())
-    if(!['http:','https:'].includes(target.protocol) || ['127.0.0.1','localhost'].includes(target.hostname))return
-    if(request.frame().url().startsWith('http://127.0.0.1:'))externalRequests++
-  })
   await select('Word')
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
@@ -422,13 +421,54 @@ try {
   if (process.argv.includes('--sessions')) {
     const {verifyWordSessions}=await import('./word-session-test.mjs')
     await verifyWordSessions({page,frame,editor,click:fileAction(page),recent,live,memoryCode,out:resolve(import.meta.dirname,'../.evidence')})
+    if(process.argv.includes('--host-roundtrip')){
+      const documentId=await editor.evaluate((_,file)=>window.desktop.zxHistory({op:'document',file}),file)
+      assert.ok(documentId)
+      const workspace=await page.evaluate(async doc=>{
+        const invoke=async input=>{
+          const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+            body:JSON.stringify({...input,origin:location.origin}),signal:AbortSignal.timeout(35000)})
+          const {value,error}=await response.json()
+          if(!response.ok)throw Error(error)
+          return value
+        }
+        const workspace=await invoke({op:'documentWorkspace'})
+        const scope={workspace,doc,name:'contract.docx'}
+        for(const text of ['查看付款条款','核对签约编号']){
+          const job=await invoke({...scope,op:'start',text})
+          await invoke({...scope,...job,op:'finish',text:'已记录'+text})
+        }
+        return workspace
+      },documentId)
+      const {DatabaseSync}=await import('node:sqlite')
+      const db=new DatabaseSync(join(engine,'word-links.sqlite'),{readOnly:true})
+      try {
+        const rows=db.prepare('SELECT workspace FROM links WHERE doc=?').all(documentId)
+        assert.deepEqual(rows.map(row=>row.workspace),[workspace,workspace])
+      } finally {db.close()}
+      const click=fileAction(page)
+      await click('新建')
+      await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
+      await click('文档首页')
+      await recent.click()
+      await editor.getByText(/30 天内付款/).first().waitFor()
+      const history=frame.getByLabel('本文历史')
+      await history.locator('option[value="?"]').waitFor({state:'attached'})
+      assert.equal(await history.inputValue(),'?')
+      for(const label of ['查看付款条款','核对签约编号']){
+        await history.selectOption(await history.locator('option').filter({hasText:label}).getAttribute('value'))
+        await frame.locator('.ai-msg-historic').filter({hasText:'已记录'+label}).first().waitFor()
+        assert.ok(await editor.isVisible())
+      }
+      await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/0130-desktop-switch.png')})
+      console.log('PASS two synthetic replies stored in the document workspace, reopened and switched in Word')
+    }
   } else if (process.argv.includes('--offline')) {
     const {verifyOffline}=await import('./offline-test.mjs')
     await verifyOffline({page,frame,editor,file})
   } else if (process.argv.includes('--single')) {
     const {verifySingleDocument}=await import('./single-document-test.mjs')
     await verifySingleDocument({page,frame,editor,profile:engine,out:resolve(import.meta.dirname,'../.evidence')})
-    console.log('Word frame external HTTP(S) requests in local editing test',externalRequests)
     assert.equal(await digest(),expected)
   } else if (process.argv.includes('--context-menu')) {
     const {verifyContextMenu}=await import('./context-menu-test.mjs')
@@ -510,6 +550,8 @@ try {
     console.log('PASS Word uses the host, Excel and PPT retain their independent histories')
   }
   }
+  assert.equal(externalRequests,0,'Editor frame attempted a non-loopback HTTP(S) request')
+  console.log('PASS no non-loopback HTTP(S) requests from tested editor frames')
 } finally {
   if (runner && runner.exitCode === null) {
     const pid=Number(/started with Electron PID (\d+)/.exec(output)?.[1])

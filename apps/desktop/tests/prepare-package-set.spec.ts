@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { DESKTOP_HOST_RUNTIME_FILES, DESKTOP_PACKAGES_DIR } from '../src/core-package-set.ts'
 import {
   assertDesktopHostPackageFiles,
+  assertOfflinePlugin,
   prepareDesktopPackageSet,
   selectDesktopPackageClosure,
   type PackedDesktopPackage,
@@ -14,6 +15,21 @@ import {
 function packed(name: string, manifest: Record<string, unknown> = {}): PackedDesktopPackage {
   return { tarball: `${name}.tgz`, manifest: { name, version: '1.0.0', ...manifest } }
 }
+
+describe('offline plugin delivery', () => {
+  it('rejects runtime package locators and installation hooks on plugins and companion archives', () => {
+    for (const hook of ['install', 'preinstall', 'postinstall', 'prepare']) {
+      expect(() => assertOfflinePlugin({ scripts: { [hook]: 'node setup.js' } })).toThrow(/installation hook/)
+    }
+    for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      for (const locator of ['https://cdn.invalid/editor.tgz', 'file:../local', 'git+https://example.invalid/lib', 'latest']) {
+        expect(() => assertOfflinePlugin({ [section]: { editor: locator } })).toThrow(/local version/)
+      }
+    }
+    expect(() => assertOfflinePlugin({ scripts: { build: 'node build.mjs' },
+      dependencies: { editor: '1.0.0+zx.1' }, peerDependencies: { react: '18.3.1', host: '*' } })).not.toThrow()
+  })
+})
 
 describe('desktop package-set selection', () => {
   afterEach(() => {

@@ -49,6 +49,8 @@ try {
   const doc = randomUUID()
   const session = randomUUID()
   const workspace = 'personal'
+  const documents = join(process.env.DSH_HOME, 'zx-office/workspace')
+  const registered = { id:'documents', sessionIds:[] }
   let route, dispose
   const services = {
     connection:{fetch:{register(input) {
@@ -56,7 +58,16 @@ try {
       route = input.fetch
       return async () => { route = undefined }
     }}},
-    workspaceRegistry:{ get:id => id === workspace ? {sessionIds:[session]} : undefined, archivedSessionIds:[] },
+    workspaceRegistry:{
+      create(path, title) {
+        assert.equal(path, documents)
+        assert.equal(title, '文档工作区')
+        return registered
+      },
+      resolveByPath:path => path === documents ? registered : undefined,
+      get:id => id === workspace ? {sessionIds:[session]} : id === registered.id ? registered : undefined,
+      archivedSessionIds:[],
+    },
     sessionController:{ list:async () => ({items:[{sessionId:session}]}) },
   }
   const ctx = { get:key=>services[key], on() {}, effect(start) { dispose = start() }, logger:{warn:assert.fail} }
@@ -65,14 +76,18 @@ try {
     const plugin = await import(pathToFileURL(require.resolve('zx-office')).href + '?cycle=' + pass)
     plugin.apply(ctx)
     try {
-      const list = async id => {
+      const invoke = async (input, status=200) => {
         const response = await route(new Request('http://127.0.0.1/api/zx-office', {
           method:'POST', headers:{'content-type':'application/json', cookie:'fixture=1'},
-          body:JSON.stringify({origin:'dsh-app://app', op:'list', doc:id, workspace}),
+          body:JSON.stringify({origin:'dsh-app://app', ...input}),
         }))
-        assert.equal(response.status, 200)
-        return (await response.json()).value.map(item => item.id)
+        assert.equal(response.status, status)
+        return response.json()
       }
+      const list = async id => (await invoke({op:'documentSessions',doc:id})).value.map(item=>item.id)
+      assert.equal((await invoke({op:'documentWorkspace'})).value, registered.id)
+      const denied = await invoke({op:'start',doc,workspace,name:'测试.docx',text:'新建'},409)
+      assert.match(denied.error,/归属已变化/)
       assert.deepEqual(await list(randomUUID()), [])
       if (!pass) {
         assert.deepEqual(await list(doc), [])
@@ -81,6 +96,7 @@ try {
         finally { db.close() }
       }
       assert.deepEqual(await list(doc), [session])
+      assert.equal((await invoke({op:'documentSessions',doc})).value[0].workspace, workspace)
       services.workspaceRegistry.archivedSessionIds = [session]
       assert.deepEqual(await list(doc), [])
       services.workspaceRegistry.archivedSessionIds = []

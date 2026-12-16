@@ -15,6 +15,7 @@ import {
 } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { validRange } from 'semver'
 import * as yaml from 'js-yaml'
 import {
   DESKTOP_HOST_PACKAGE,
@@ -114,6 +115,24 @@ export function selectDesktopPackageClosure(
   return [...selected.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, packed]) => packed)
 }
 
+/** Plugin installation is file-only. Never hand plugin hooks or remote locators to pnpm. */
+export function assertOfflinePlugin(manifest: Readonly<Record<string, unknown>>): void {
+  const scripts = manifest.scripts
+  for (const hook of ['preinstall', 'install', 'postinstall', 'prepare', 'preprepare', 'postprepare']) {
+    if (scripts && typeof scripts === 'object' && Object.hasOwn(scripts, hook)) {
+      throw new Error(`desktop package set: ${String(manifest.name)} has forbidden installation hook ${hook}`)
+    }
+  }
+  for (const section of [...REQUIRED_DEPENDENCY_SECTIONS, OPTIONAL_DEPENDENCY_SECTION]) {
+    for (const name of dependencyNames(manifest, section)) {
+      const range = (manifest[section] as Record<string, unknown>)[name]
+      if (typeof range !== 'string' || !range.trim() || !validRange(range)) {
+        throw new Error(`desktop package set: ${String(manifest.name)} requires a local version of ${name}`)
+      }
+    }
+  }
+}
+
 function packedManifest(tarball: string): Record<string, unknown> {
   const value: unknown = JSON.parse(capture('tar', ['-xOzf', tarball, 'package/package.json']))
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -171,6 +190,7 @@ export function prepareDesktopPackageSet(
       throw new Error(`desktop package set: ${plugin.name} requires an existing absolute local .tgz: ${plugin.tarball}`)
     }
     const manifest = packedManifest(plugin.tarball)
+    assertOfflinePlugin(manifest)
     assertDesktopPilotPluginIdentity(plugin, manifest, available.get(DSH_PACKAGE)?.manifest.version)
     if (available.has(plugin.name)) {
       throw new Error(`desktop package set: duplicate packed package ${plugin.name}`)
@@ -185,6 +205,7 @@ export function prepareDesktopPackageSet(
         throw new Error(`desktop package set: ${plugin.name} dependency artifact is missing: ${tarball}`)
       }
       const dependency = packedManifest(tarball)
+      assertOfflinePlugin(dependency)
       const name = dependency.name
       const requirements = manifest.dependencies as Record<string, unknown> | undefined
       if (typeof name !== 'string' || typeof dependency.version !== 'string'
@@ -232,9 +253,22 @@ function main(): void {
     buildPaths.packedLandlock,
   ]
   const { values } = parseArgs({
-    options: { from: { type: 'string', multiple: true }, out: { type: 'string' } },
+    options: {
+      from: { type: 'string', multiple: true },
+      out: { type: 'string' },
+      'check-plugin': { type: 'string', multiple: true },
+    },
     allowPositionals: false,
   })
+  if (values['check-plugin']) {
+    if (values.from || values.out) throw new Error('check-plugin cannot be combined with package assembly')
+    for (const file of values['check-plugin']) {
+      const manifest = packedManifest(resolve(file))
+      assertOfflinePlugin(manifest)
+      console.log(`PASS offline dependency declarations: ${String(manifest.name)}@${String(manifest.version)}`)
+    }
+    return
+  }
   const inputs = (values.from ?? defaultInputs).map(path => resolve(REPOSITORY_ROOT, path))
   const output = values.out === undefined ? buildPaths.packageSet : resolve(REPOSITORY_ROOT, values.out)
   const pilot = process.env.DSH_DESKTOP_PILOT === '1'

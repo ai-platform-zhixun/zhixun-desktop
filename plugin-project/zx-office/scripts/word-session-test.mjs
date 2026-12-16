@@ -16,7 +16,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await prompt.fill(text)
     await prompt.press('Enter')
     try{
-      await bar.getByText('完整会话').or(bar.getByRole('alert')).first().waitFor({timeout:40000})
+      await bar.locator('option[value=continue]').or(bar.getByRole('alert')).first().waitFor({state:'attached',timeout:40000})
       await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:120000})
       if(await bar.getByRole('alert').count())throw Error(await bar.innerText())
       await frame.locator('.ai-msg-assistant').last().waitFor()
@@ -24,14 +24,15 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     }catch(err){console.log('Word session state',await bar.innerText());throw err}
   }
   await waitReady()
-  if(fixture)assert.equal(await bar.getByLabel('选择工作区').inputValue(),'a')
+  assert.equal(await bar.getByLabel('选择工作区').count(),0)
+  assert.equal(await bar.getByText(/个人工作区|完整会话|文档工作区/).count(),0)
   const cdp=await page.context().newCDPSession(page)
   try{
     for(const [width,theme] of [[1024,'dark'],[1440,'light']]){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false})
       await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
       await page.emulateMedia({colorScheme:theme})
-      await bar.screenshot({path:join(out,'0110-session-'+theme+'.png'),timeout:5000})
+      await bar.screenshot({path:join(out,'0130-session-'+theme+'.png'),timeout:5000})
       assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
@@ -70,8 +71,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   for(const theme of ['dark','light']){
     await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await page.emulateMedia({colorScheme:theme})
-    await page.screenshot({path:join(out,'0110-word-'+theme+'.png')})
-    await bar.screenshot({path:join(out,'0110-continuation-'+theme+'.png')})
+    await page.screenshot({path:join(out,'0130-word-'+theme+'.png')})
+    await bar.screenshot({path:join(out,'0130-continuation-'+theme+'.png')})
     assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   }
   await note.fill('付款期限按 45 天复核。')
@@ -100,7 +101,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await editor.getByText(/30 天内付款/).first().waitFor()
   await waitReady()
   assert.equal(await history.inputValue(),'?')
-  await page.screenshot({path:join(out,'0110-choose-session.png')})
+  await page.screenshot({path:join(out,'0130-choose-session.png')})
   await history.selectOption(id)
   await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:two}).count(),0)
@@ -109,16 +110,15 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:one}).count(),0)
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:'付款期限按 45 天复核'}).count(),0)
   console.log('PASS distinct host conversations, explicit choice on reopen, no mixed history')
-  await bar.getByText('完整会话').click()
-  await page.locator('iframe.zx-office-frame').first().waitFor({state:'hidden'}).catch(async()=>{throw Error('无法返回主聊 '+await bar.innerText())})
-  await page.getByText(two,{exact:false}).first().waitFor()
-  console.log('PASS selected Word conversation visible in main chat')
+  assert.ok(await editor.isVisible())
+  assert.equal(await bar.locator('select').count(),1)
+  await bar.screenshot({path:join(out,'0130-switched.png')})
+  console.log('PASS selected conversation displayed in Word without leaving the editor')
   if(fixture){
     await page.locator('.zx-word-open').click()
     await frame.locator('.ai-msg-historic').filter({hasText:'请保留环比口径。'}).first().waitFor({state:'attached'})
     assert.equal(await history.inputValue(),fixture.source)
     console.log('PASS delivered DOCX opens a copy with the original host conversation')
-    await page.locator('iframe.zx-office-frame').evaluate(el=>el.style.removeProperty('display'))
     await prompt.evaluate(()=>{
       const listeners=new Set()
       Object.assign(window.desktop,{
@@ -176,12 +176,6 @@ export function mockWordHost(){
       ?{byId:{project:{id:'project',retainedBy:{mainView:1}}}}
       :{items:[{workspaceId:'b',title:'财务部',sessionIds:['project']},
         {workspaceId:'a',title:'默认',sessionIds:[window.zxSource]}],archivedSessionIds:[]},subscribe:()=>()=>{}}}),
-    uiWorkspace:{async openSession(id){
-      document.querySelector('iframe').style.display='none'
-      const p=document.createElement('p')
-      const rows=(await window.zxWordRequest({op:'list',doc:window.zxDoc,workspace:'a'})).body.value
-      p.innerText=rows.find(row=>row.id===id).title
-      document.body.appendChild(p)
-    }}
+    uiWorkspace:{openSession(){throw Error('Unexpected main chat navigation')}}
   }
 }

@@ -1,6 +1,6 @@
 // Inserted inside the pinned Word AiPanel. Mutable run state also serves the native loop's callbacks.
-  type ZxRow={id:string;title:string;updated?:number}
-  type ZxSpace={workspace:string;title:string;choices:ZxRow[]}
+  type ZxRow={id:string;workspace:string;title:string;updated?:number}
+  type ZxSpace={workspace:string}
   type ZxBinding={workspace:string;doc:string;path:string;session:string}
   type ZxRun=ZxBinding&{run:string;generation:number;stop:()=>void}
   const zxHost=new URL(location.href).searchParams.get('zxHost')
@@ -24,7 +24,8 @@
   const [zxId,zxSelect]=useState('')
   const [zxReview,zxSetReview]=useState<'continue'|'note'|''>('')
   const [zxSummary,zxSetSummary]=useState('')
-  const zxTransfer=useRef<{previous:string;note:string}|undefined>(undefined)
+  const zxTransfer=useRef<{previous:string;previousWorkspace:string;note:string}|undefined>(undefined)
+  const [zxEarlier,zxSetEarlier]=useState(0)
   const [zxReady,zxEnable]=useState(false)
   const [zxIssue,zxReport]=useState('')
   const [zxLegacy,zxSetLegacy]=useState(false)
@@ -73,7 +74,7 @@
       return
     }
     if(!bound.session){
-      zxSetRows(prev=>[{id:session,title:instruction.slice(0,48)},...prev])
+      zxSetRows(prev=>[{id:session,workspace:bound.workspace,title:instruction.slice(0,48)},...prev])
       zxSelect(session)
       bound.session=session
     }
@@ -108,7 +109,22 @@
       if(window.zxCheckTurn===check)delete window.zxCheckTurn
     }}
   }
-  async function zxLoad(pick?:string,choose?:string){
+  async function zxRead(scope:ZxBinding,seq:number,before?:number){
+    const page=await zxCall<{items:ChatEntry[];earlier:number}>({...scope,op:'page',before})
+    if(seq!==zxSeq.current)return
+    zxSetEarlier(page.earlier)
+    setHistoricChat(previous=>before?[...page.items,...previous]:page.items)
+  }
+  async function zxOlder(){
+    const bound=zxBound.current
+    if(!bound?.session||!zxEarlier||zxLoadingList)return
+    const seq=zxSeq.current
+    zxLoadingChange(true)
+    try{await zxRead(bound,seq,zxEarlier)}
+    catch(e){if(seq===zxSeq.current)zxError(e)}
+    finally{if(seq===zxSeq.current)zxLoadingChange(false)}
+  }
+  async function zxLoad(pick?:string){
     const seq=++zxSeq.current
     const prior=zxBound.current
     zxTransfer.current=undefined
@@ -118,6 +134,7 @@
     zxEnable(false)
     zxReport('')
     zxLoadingChange(true)
+    zxSetEarlier(0)
     zxSetLegacy(false)
     zxSelect('')
     zxSetRows([])
@@ -129,10 +146,9 @@
     try{
       await zxSaving.current
       if(seq!==zxSeq.current)return
-      const space=await zxCall<ZxSpace>({op:'workspace',choose,path:filePath||'',firstSave:!!prior&&!prior.path&&!!filePath})
+      const space=await zxCall<ZxSpace>({op:'workspace'})
       if(seq!==zxSeq.current)return
       zxSetSpace(space)
-      if(!space.workspace&&!space.choices.length)zxReport('请先在智询中打开工作区。')
       const {workspace}=space
       if(!workspace)return
       const path=filePath||''
@@ -160,9 +176,11 @@
       }
       scope.session=selected
       if(selected){
-        const messages=await zxCall<ChatEntry[]>({...scope,op:'read'})
+        const row=rows.find(item=>item.id===selected)
+        if(!row)throw Error('这条会话已不可用，请重新选择。')
+        scope.workspace=row.workspace
+        await zxRead(scope,seq)
         if(seq!==zxSeq.current)return
-        setHistoricChat(messages)
       }
       zxBound.current=scope
       zxEnable(true)
@@ -216,38 +234,33 @@
   }
   const zxConfirm=async()=>{
     const previous=zxBound.current?.session
-    if(!previous||!zxSummary.trim())return
+    const previousWorkspace=zxBound.current?.workspace
+    if(!previous||!previousWorkspace||!zxSummary.trim())return
     const note=zxSummary.trim()
     if(zxReview==='continue'){
       const seq=zxSeq.current+1
       await zxLoad('')
       if(seq!==zxSeq.current||!zxBound.current||zxBound.current.session)return
     }
-    zxTransfer.current={previous,note}
+    zxTransfer.current={previous,previousWorkspace,note}
     zxSetSummary(note)
     zxSetReview('')
     zxReport('')
   }
   const zxControls=()=> <div className="zx-word-sessions" aria-label="本文会话">
     <div>
-      {zxSpace?.workspace&&zxSpace.choices.length===1?<span title={zxSpace.title}>{zxSpace.title}</span>:
-        <select aria-label="选择工作区" value={zxSpace?.workspace||''} disabled={busy||zxLoadingList}
-          onChange={e=>void zxLoad(undefined,e.target.value)}>
-          {!zxSpace?.workspace&&<option value="">选择工作区</option>}
-          {zxSpace?.choices.map(w=><option key={w.id} value={w.id}>{w.title}</option>)}
-        </select>}
-      {zxReady&&zxId&&<button type="button" onClick={()=>void zxCall({...zxBound.current,op:'open'}).catch(zxError)}>完整会话</button>}
+      <select aria-label="本文历史" title="本文会话" disabled={busy||zxLoadingList||!zxSpace?.workspace} value={zxId}
+        onChange={e=>void zxHistoryChoice(e.target.value)}>
+        <option value="">{zxLoadingList?'正在加载会话':'本文会话'}</option>
+        {zxId==='?'&&<option disabled value="?">选择本文会话</option>}
+        {zxRows.map(row=><option key={row.id} value={row.id}>{row.title}{row.updated?' · '+new Date(row.updated).toLocaleDateString():''}</option>)}
+        {zxReady&&zxId&&<option value="continue">接续对话</option>}
+        {zxReady&&zxId&&<option value="note">确认任务摘要</option>}
+        {filePath&&<option value="old">旧版记录 · 按路径查看（只读）</option>}
+      </select>
       <button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxLoad('')}>新对话</button>
     </div>
-    <select aria-label="本文历史" disabled={busy||zxLoadingList||!zxSpace?.workspace} value={zxId}
-      onChange={e=>void zxHistoryChoice(e.target.value)}>
-      <option value="">{zxLoadingList?'正在加载会话':'新对话 · 发送后创建'}</option>
-      {zxId==='?'&&<option disabled value="?">选择本文会话，或开启新对话</option>}
-      {zxRows.map(row=><option key={row.id} value={row.id}>{row.title}{row.updated?' · '+new Date(row.updated).toLocaleDateString():''}</option>)}
-      {zxReady&&zxId&&<option value="continue">接续对话</option>}
-      {zxReady&&zxId&&<option value="note">确认任务摘要</option>}
-      {filePath&&<option value="old">旧版记录 · 按路径查看（只读）</option>}
-    </select>
+    {zxEarlier>0&&<button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxOlder()}>查看更早消息</button>}
     {zxReview&&<section>
       <label>{zxReview==='continue'?'接续对话':'确认任务摘要'} · 核对后随下次提问保存
         <textarea aria-label="任务摘要" maxLength={1600} rows={5} value={zxSummary}

@@ -74,6 +74,44 @@ test('open is lazy, first send binds, switching by file and workspace isolates t
   await send('cancel',next)
   await assert.rejects(send('check',next))
 })
+test('a document can retain its original conversation and continue in another workspace',async t=>{
+  const {words,send,doc,services,groups}=fixture()
+  t.after(()=>words.close())
+  const list=id=>words.forDocument(id,AbortSignal.timeout(2000))
+  const first=await send('start')
+  await send('finish',{...first,text:'保留原会话'})
+  const continuation={workspace:'sales',previous:first.session,previousWorkspace:'finance',note:'已确认任务'}
+  await assert.rejects(send('start',{...continuation,doc:randomUUID()}))
+  await assert.rejects(send('start',{...continuation,previousWorkspace:'sales'}))
+  const second=await send('start',continuation)
+  await send('finish',{...second,workspace:'sales',text:'新会话'})
+  assert.deepEqual(await list(randomUUID()),[])
+  assert.deepEqual(new Map((await list(doc)).map(row=>[row.id,row.workspace])),
+    new Map([[first.session,'finance'],[second.session,'sales']]))
+  services.workspaceRegistry.archivedSessionIds.push(first.session)
+  assert.deepEqual((await list(doc)).map(row=>row.id),[second.session])
+  const fetch=services.sessionController.list
+  services.sessionController.list=async()=>{const result=await fetch();groups.sales.sessionIds=[];return result}
+  assert.deepEqual(await list(doc),[])
+})
+test('older messages page back without gaps and each page checks ownership',async t=>{
+  const {words,send,agents,services}=fixture()
+  t.after(()=>words.close())
+  const first=await send('start')
+  await send('finish',{...first,text:'保留'})
+  const {session}=first
+  const log=agents.get(session).session.deriveMessages()
+  for(let i=0;i<203;i++)log.push({role:'assistant',content:[{type:'text',text:String(i)}]})
+  const page=await send('page',{session})
+  assert.equal(page.items.length,200)
+  assert.equal(page.earlier,5)
+  const before=await send('page',{session,before:page.earlier})
+  assert.equal(before.earlier,0)
+  assert.deepEqual([...before.items,...page.items].map(line=>line.text),
+    ['Word · 月报.docx\n复核','保留',...Array.from({length:203},(_,i)=>String(i))])
+  services.workspaceRegistry.archivedSessionIds.push(session)
+  await assert.rejects(send('page',{session,before:page.earlier}))
+})
 test('archive or removal revokes active write checks and history without touching files',async t=>{
   const {send,words,services}=fixture()
   t.after(()=>words.close())

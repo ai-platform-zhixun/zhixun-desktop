@@ -17,7 +17,8 @@ export type WordHost = {
   get(name:'mnemonMemory'):unknown
   get(name:'sessionQuery'):{readEvent(input:object,signal:AbortSignal):Promise<{target:{type:string;data:Message}}>}
   get(name:'workspaceRegistry'):{
-    defaultWorkspaceId?:string
+    create(path:string,title:string):Promise<{id:string}>
+    resolveByPath(path:string):Promise<{id:string}|undefined>
     get(id:string):{sessionIds:readonly string[];title:string}|undefined
     archivedSessionIds:readonly string[]
   }
@@ -96,6 +97,7 @@ export class WordSessions {
     this.host=host
     this.db=new DatabaseSync(path)
     this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS links (workspace TEXT, doc TEXT, session TEXT, PRIMARY KEY(workspace,doc,session))')
+    this.db.exec('CREATE INDEX IF NOT EXISTS links_by_doc ON links(doc)')
     this.db.exec(`CREATE TABLE IF NOT EXISTS word_turns (
       workspace TEXT NOT NULL, doc TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
       seq INTEGER NOT NULL, note INTEGER NOT NULL, PRIMARY KEY(workspace,session,message)
@@ -148,7 +150,7 @@ export class WordSessions {
   private members(workspace:string){
     const registry=this.host.get('workspaceRegistry')
     const group=registry.get(workspace)
-    if(!group)throw Error('请选择可用的智询工作区。')
+    if(!group)throw Error('会话归属已失效，请重新加载。')
     const archived=new Set(registry.archivedSessionIds)
     return new Set(group.sessionIds.filter(id=>!archived.has(id)))
   }
@@ -163,6 +165,28 @@ export class WordSessions {
     this.assertMember(workspace,session)
     if(!uuid.test(doc))throw Error('无法识别当前文档。')
     this.db.prepare('INSERT OR IGNORE INTO links VALUES(?,?,?)').run(workspace,doc,session)
+  }
+  /** Find only exact file links, including authorized links made before the dedicated workspace. */
+  async forDocument(doc:unknown,signal:AbortSignal){
+    if(typeof doc!=='string'||!uuid.test(doc))throw Error('无法识别当前文档。')
+    const links=this.db.prepare('SELECT workspace,session FROM links WHERE doc=?').all(doc)
+    const registry=this.host.get('workspaceRegistry')
+    const eligible=()=>{
+      const archived=new Set(registry.archivedSessionIds)
+      const owners=new Map<string,string>()
+      for(const {workspace,session} of links){
+        if(typeof workspace==='string'&&typeof session==='string'&&!archived.has(session)
+          &&registry.get(workspace)?.sessionIds.includes(session))owners.set(session,workspace)
+      }
+      return owners
+    }
+    if(!eligible().size)return []
+    const {items}=await this.host.get('sessionController').list({},signal)
+    const current=eligible()
+    return items.flatMap(item=>{
+      const workspace=current.get(item.sessionId)
+      return workspace?[{id:item.sessionId,workspace,title:item.projections?.values.title||'未命名会话',updated:item.updatedAt}]:[]
+    }).sort((a,b)=>(b.updated??0)-(a.updated??0))
   }
   private async agent(scope:Scope){
     this.linked(scope)
@@ -198,13 +222,13 @@ export class WordSessions {
     const preferences=this.host.get('mnemonMemory')?personalPreferences(job.agent.session.deriveMessages()):''
     return {lines:job.lines,session:job.session,note:job.note,preferences}
   }
-  private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous=''){
+  private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous='',previousWorkspace=scope.workspace){
     const {workspace,doc}=scope
     const controller=this.host.get('sessionController')
     let {session}=scope
     if(note){
-      if(!previous||session&&previous!==session)throw Error('请选择当前文档的来源会话。')
-      this.linked({...scope,session:previous})
+      if(!previous||session&&(previous!==session||previousWorkspace!==workspace))throw Error('请选择当前文档的来源会话。')
+      this.linked({workspace:previousWorkspace,doc,session:previous})
     }
     if(!session){
       this.members(workspace)
@@ -219,7 +243,7 @@ export class WordSessions {
     const old=await this.history({workspace,doc,session},agent,signal)
     signal.throwIfAborted()
     this.linked({workspace,doc,session})
-    if(note)this.linked({...scope,session:previous})
+    if(note)this.linked({workspace:previousWorkspace,doc,session:previous})
     if(agent.status!=='idle'||this.jobs.has(session))throw Error('这条会话正在回复，请稍后再发。')
     const job:Job={workspace,doc,session,agent,lines:old.lines,note:note||old.note,noteLength:note.length,id:randomUUID(),streaming:false,settling:false,
       update:Promise.withResolvers(),preview:'',start:Promise.withResolvers(),end:Promise.withResolvers(),reply:Promise.withResolvers(),
@@ -237,7 +261,7 @@ export class WordSessions {
   }
   async request(value:Record<string,unknown>,signal:AbortSignal):Promise<unknown>{
     const {op,workspace,doc,session='',run,text,name}=value
-    if(typeof workspace!=='string'||!workspace||typeof doc!=='string'||!uuid.test(doc)||typeof session!=='string')throw Error('请重新打开文档并选择工作区。')
+    if(typeof workspace!=='string'||!workspace||typeof doc!=='string'||!uuid.test(doc)||typeof session!=='string')throw Error('请重新打开文档并选择会话。')
     const scope={workspace,doc,session}
     const controller=this.host.get('sessionController')
     if(op==='list'){
@@ -251,10 +275,16 @@ export class WordSessions {
         .sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0))
         .map(item=>({id:item.sessionId,title:item.projections?.values.title||'未命名会话',updated:item.updatedAt}))
     }
-    if(op==='read'||op==='summary'){
+    if(op==='read'||op==='summary'||op==='page'){
       const agent=await this.agent(scope)
-      const {lines,note}=await this.history(scope,agent,signal,op==='read')
+      const {lines,note}=await this.history(scope,agent,signal,op!=='summary')
       this.linked(scope)
+      if(op==='page'){
+        const end=typeof value.before==='number'&&Number.isSafeInteger(value.before)
+          ?Math.max(0,Math.min(value.before,lines.length)):lines.length
+        const earlier=Math.max(0,end-200)
+        return {items:lines.slice(earlier,end),earlier}
+      }
       return op==='summary'?taskBrief(lines,note):lines.slice(-200)
     }
     if(op==='bind'){
@@ -274,9 +304,10 @@ export class WordSessions {
       return true
     }
     if(op==='start'&&typeof text==='string'&&text.trim()&&text.length<=100000&&typeof name==='string'&&name.length<=256){
-      const {note='',previous=''}=value
+      const {note='',previous='',previousWorkspace=workspace}=value
+      if(typeof previousWorkspace!=='string')throw Error('来源会话不可用。')
       if(typeof note!=='string'||note.length>1600||typeof previous!=='string')throw Error('任务摘要无效。')
-      return this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous)
+      return this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous,previousWorkspace)
     }
     if(op==='saved'&&typeof run==='string'&&typeof name==='string'&&name.length<=256){
       const edit=this.edits.get(run)

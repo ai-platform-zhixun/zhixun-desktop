@@ -45,8 +45,7 @@
 
 .zx-word-sessions{display:grid;gap:5px;padding:4px 12px 10px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.5;min-width:0;color:var(--text-primary);flex:none}
 .zx-word-sessions>div{display:flex;align-items:center;gap:4px;min-width:0}
-.zx-word-sessions span,.zx-word-sessions select{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zx-word-sessions span{opacity:.8}
+.zx-word-sessions>div>select{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zx-word-sessions button{font:inherit;color:inherit;border:0;background:none;border-radius:5px;padding:3px 5px;cursor:pointer;white-space:nowrap}
 .zx-word-sessions button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .zx-word-sessions button:disabled{opacity:.5;cursor:default}

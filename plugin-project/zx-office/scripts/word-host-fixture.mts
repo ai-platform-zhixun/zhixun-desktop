@@ -20,7 +20,7 @@ export async function mountWordFixture(file:string,profile:string){
   const agents=new Map()
   const titles=new Map()
   const create=async({sessionId,workspaceId}:{sessionId:string;workspaceId?:string})=>{
-    if(workspaceId!==undefined)assert.equal(workspaceId,'a')
+    if(workspaceId!==undefined)assert.equal(workspaceId,'documents')
     agents.set(sessionId,await host.agentLoop.create(SessionId(sessionId),{provider:'mock',model:'mock'}))
     return {sessionId}
   }
@@ -54,7 +54,17 @@ export async function mountWordFixture(file:string,profile:string){
     }}},
     sessionQuery:{readEvent:async()=>({target:{type:'deliverables/presented',data:{files:[{path:'contract.docx'}]}},session:{cwd:dirname(file)}})},
     workspaceFiles:{stat:async()=>({absolutePath:file})},
-    workspaceRegistry:{defaultWorkspaceId:'a',get:(id:string)=>id==='a'?{sessionIds:[...agents.keys()]}:undefined,archivedSessionIds:[]},
+    workspaceRegistry:{
+      defaultWorkspaceId:'a',archivedSessionIds:[],
+      create:async (path:string,title:string)=>{
+        assert.equal(path,join(dirname(profile),'zx-office/workspace'))
+        assert.equal(title,'文档工作区')
+        return {id:'documents'}
+      },
+      resolveByPath:async()=>({id:'documents'}),
+      get:(id:string)=>id==='a'?{sessionIds:[source]}:id==='documents'
+        ?{sessionIds:[...agents.keys()].filter(key=>key!==source)}:undefined
+    },
     sessions:{flush:async()=>true},
     sessionController:{create,resolveAgent:async(id:string)=>({agent:agents.get(id)}),
       rename:async({sessionId,title}:{sessionId:string;title:string})=>titles.set(sessionId,title),

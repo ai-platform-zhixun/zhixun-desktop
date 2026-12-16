@@ -104,6 +104,7 @@ export function apply(ctx: Host) {
   const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')
   mkdirSync(profile,{recursive:true})
   const words=new WordSessions(ctx,join(profile,'word-links.sqlite'))
+  const documents=join(profile,'..','workspace')
   const service=new OfficeService(profile,ctx,words)
   const lifetime=new AbortController()
   const captures=new Set<Promise<unknown>>()
@@ -136,7 +137,16 @@ export function apply(ctx: Host) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
-              if(op==='personal')return reply({value:ctx.get('workspaceRegistry').defaultWorkspaceId??null})
+              if(op==='documentWorkspace'){
+                await mkdir(documents,{recursive:true})
+                const space=await ctx.get('workspaceRegistry').create(documents,'文档工作区')
+                return reply({value:space.id})
+              }
+              if(op==='documentSessions')return reply({value:await words.forDocument(input.doc,signal)})
+              if(op==='start'&&!input.session){
+                const owner=await ctx.get('workspaceRegistry').resolveByPath(documents)
+                if(!owner||owner.id!==input.workspace)throw Error('文档会话归属已变化，请重新加载。')
+              }
               if(['inspect','delivery','original'].includes(op)){
                 words.assertMember(input.workspace,input.session)
                 const value=await delivery(ctx,profile,input,signal)

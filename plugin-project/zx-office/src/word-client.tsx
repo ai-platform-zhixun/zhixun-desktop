@@ -6,7 +6,6 @@ type Store<T>={list:{getSnapshot():T;subscribe(fn:()=>void):()=>void}}
 type Workspace={workspaceId:string;title:string;sessionIds:string[]}
 export type WordClient = {
   get(service:'workspaces'):Store<{items:Workspace[];archivedSessionIds:string[]}>
-  uiWorkspace:{openSession(id:string):void}
 }
 type Coordinates={workspace:string;session:string;seq:number;index:number}
 type Action={actionUrl:string;pending:boolean;available:boolean}
@@ -19,71 +18,56 @@ async function send<T>(input:object){
   return body.value as T
 }
 
-/** File entry uses the automatic workspace. Deliveries explicitly carry their own scope. */
-export function wordClient(ctx:WordClient,view:OfficeView,show:(id?:string)=>void){
+/** The host owns session routing. A delivery retains its original session. */
+export function wordClient(ctx:WordClient,view:OfficeView,show:()=>void){
   const groups=ctx.get('workspaces').list
   let source:(Coordinates&{path:string})|undefined
-  let chosen=''
-  let personal=''
-  let boundPath:string|undefined
+  let primary=''
   let opening=false
   let generation=0
-  const state=()=>{
-    const {items}=groups.getSnapshot()
-    const item=items.find(row=>row.workspaceId===chosen)
-    const title=(row:Workspace)=>row.workspaceId===personal?'个人工作区':row.title||'默认工作区'
-    return {workspace:item?.workspaceId??'',title:item?title(item):'',
-      choices:items.map(row=>({id:row.workspaceId,title:title(row)}))}
-  }
-  // Only an explicit source card or a conscious choice overrides the profile default.
-  // Never move an open document to the workspace of an unrelated foreground chat.
-  const refresh=()=>{
-    const {items,archivedSessionIds}=groups.getSnapshot()
+  let permitted=new Map<string,string>()
+  const off=groups.subscribe(()=>{
     const pending=source
-    if((chosen&&!items.some(item=>item.workspaceId===chosen))||
-      (pending&&(archivedSessionIds?.includes(pending.session)||!items.some(item=>item.sessionIds.includes(pending.session))))){
+    const {items,archivedSessionIds}=groups.getSnapshot()
+    // A newly registered workspace may not have reached the client snapshot yet.
+    // The host checks live membership on every operation.
+    if([...permitted.keys()].some(id=>archivedSessionIds?.includes(id))||
+       pending&&!items.some(row=>row.workspaceId===pending.workspace&&row.sessionIds.includes(pending.session))){
       generation++
-      chosen=''
       source=undefined
+      permitted.clear()
       view.notifyWord()
     }
-  }
-  const off=[groups.subscribe(refresh)]
+  })
   view.word=async input=>{
     const {op,session,doc,path}=input
     if(op==='workspace'){
       const ticket=++generation
-      const id=await send<string|null>({op:'personal'})
+      const workspace=await send<string>({op:'documentWorkspace'})
       if(ticket!==generation)throw Error('当前文档已切换。')
-      const {items}=groups.getSnapshot()
-      personal=id??''
-      const same=path===boundPath||input.firstSave===true
-      if(source&&path===source.path)chosen=source.workspace
-      else if(typeof input.choose==='string')chosen=input.choose
-      else if(!same||!chosen)chosen=items.some(row=>row.workspaceId===personal)?personal:(items.length===1?items[0]!.workspaceId:'')
-      boundPath=typeof path==='string'?path:undefined
-      return state()
-    }
-    const current=state().workspace
-    if(op!=='cancel'&&(!current||current!==input.workspace))throw Error('工作区已变化，请重新选择。')
-    if(op==='open'&&typeof session==='string'){
-      await send({...input,op:'read'})
-      if(state().workspace!==current)throw Error('工作区已切换。')
-      ctx.uiWorkspace.openSession(session)
-      show(session)
-      return true
+      primary=workspace
+      return {workspace}
     }
     if(op==='list'){
-      const origin=source
-      if(origin&&origin.workspace===current&&origin.path===path){
-        await send({...origin,doc,op:'source'})
-        const rows=await send(input)
-        if(source===origin)source=undefined
-        return {rows,source:origin.session}
-      }
-      return {rows:await send(input)}
+      const ticket=generation
+      const origin=source?.path===path?source:undefined
+      if(origin)await send({...origin,doc,op:'source'})
+      const rows=await send<{id:string;workspace:string}[]>({op:'documentSessions',doc})
+      if(ticket!==generation)throw Error('当前文档已切换。')
+      permitted=new Map(rows.map(row=>[row.id,row.workspace]))
+      if(source===origin)source=undefined
+      return {rows,source:origin?.session}
     }
-    if(!['summary','check','finish','cancel','start','read','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
+    if(!['summary','check','finish','cancel','start','page','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
+    if(op==='start'||op==='page'||op==='summary'){
+      const expected=typeof session==='string'&&session?permitted.get(session):primary
+      if(!expected||expected!==input.workspace)throw Error('会话已变化，请重新选择。')
+    }
+    if(op==='start'){
+      const result=await send<{session:string;run:string}>(input)
+      permitted.set(result.session,String(input.workspace))
+      return result
+    }
     return send(input)
   }
   function Action({actionUrl,pending,available}:Action){
@@ -130,5 +114,5 @@ export function wordClient(ctx:WordClient,view:OfficeView,show:(id?:string)=>voi
     return <><button className="zx-word-open" title="在 Word 中编辑工作副本" disabled={!available||pending||busy} onClick={()=>void open()}>
       {busy?'打开中':'用 Word 打开'}</button>{error&&<span role="alert">{error}</span>}</>
   }
-  return {Action,close(){off.forEach(fn=>fn());delete view.word}}
+  return {Action,close(){off();delete view.word}}
 }

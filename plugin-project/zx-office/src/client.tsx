@@ -6,7 +6,7 @@ import historyStyles from './history.css'
 import { FilePanel } from './sheets'
 
 export const name = 'zx-office'
-export const inject = ['slots','layout','sessions','workspaces','uiWorkspace']
+export const inject = ['slots','layout','workspaces']
 type Context = WordClient & {
   layout: { selectPanel(panel: string | null): void }
   slots: {
@@ -161,12 +161,10 @@ export function apply(ctx: Context) {
   let running=false
   const navigation=new EventTarget()
   if(typeof ctx.get==='function')ctx.effect(()=>{
-    const words=wordClient(ctx,views.docs,id=>{
-      if(!id){
-        selected='docs'
-        navigation.dispatchEvent(new Event('change'))
-      }
-      ctx.layout.selectPanel(id?null:name)
+    const words=wordClient(ctx,views.docs,()=>{
+      selected='docs'
+      navigation.dispatchEvent(new Event('change'))
+      ctx.layout.selectPanel(name)
     })
     const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
     return ()=>{remove();words.close()}

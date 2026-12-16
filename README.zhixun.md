@@ -37,7 +37,7 @@ zhixun-desktop/
 
 ## 插件目录
 
-工作台开发遵循[统一接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。文档工作台作为独立插件随客户端预装，[构建说明](plugin-project/zx-office/README.md)列出所需的离线引擎源码、Rust 工具和桌面依赖。
+所有工作台插件强制零互联网依赖，禁止公网访问和运行时下载。员工认证及模型服务仅允许企业内网。工作台开发遵循[统一接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。文档工作台作为独立插件随客户端预装，[构建说明](plugin-project/zx-office/README.md)列出所需的离线引擎源码、Rust 工具和桌面依赖。
 
 每个插件子目录都是一个独立工程，按约束文档维护以下结构。TypeScript 工程使用 `index.ts` 和 `client.ts`，发布统一使用 JavaScript。后续开发的插件也放在 `plugin-project/` 下，只有列入 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) 的版本会装进安装器。
 
