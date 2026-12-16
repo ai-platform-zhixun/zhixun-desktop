@@ -1,19 +1,18 @@
 .zx-office{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0;font:13px var(--dsw-font-family,system-ui);--bg:light-dark(#f9f9fa,#18191c);--paper:light-dark(white,#232428);--bar:light-dark(#ebebec,#2b2c30);--soft:color-mix(in srgb,currentColor 5%,transparent);--border:color-mix(in srgb,currentColor 9%,transparent);--muted:color-mix(in srgb,currentColor 60%,transparent);background:var(--bg);color:light-dark(#151619,#eee)}
 .zx-office *{box-sizing:border-box}
-.zx-office button,.zx-office header,.zx-office fieldset,.zx-office [role=status],.zx-office [role=alert]{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}
+.zx-office button,.zx-office fieldset,.zx-office [role=status],.zx-office [role=alert]{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}
 .zx-office button{font:inherit;color:inherit;border-radius:7px;padding:6px 10px;cursor:pointer;background:transparent;white-space:nowrap}
 .zx-office button:hover,.zx-start aside [aria-pressed=true]{background:var(--soft)}
 .zx-office button:disabled{opacity:.46;cursor:default}
-.zx-office header,.zx-office [role=status],.zx-office [role=alert]{min-height:40px;padding:4px 8px;gap:3px;background:var(--bar);border-bottom:1px solid var(--border)}
-.zx-office header{flex-shrink:0;container-type:inline-size}
-.zx-office .zx-tab{padding:6px 13px;font-weight:500}
-.zx-office .zx-tab[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 3px #0002}
+.zx-office [role=status],.zx-office [role=alert]{min-height:40px;padding:4px 8px;gap:3px;background:var(--bar);border-bottom:1px solid var(--border)}
 .zx-current strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:28vw;font-weight:500}
 .zx-current span{font-size:12px;color:var(--muted)}
 .zx-gap{flex:1}
 .zx-host{flex:1;min-height:0;display:grid;place-items:center}
 .zx-office-frame{position:fixed;border:0;z-index:2;background:white}
-.zx-office-frame[hidden]{display:none!important}
+/* Keep the editor viewport measurable while the home screen is visible.
+   A zero width makes Univer rebuild columns on return and moves hit targets. */
+.zx-office-frame[hidden]{display:block!important;visibility:hidden!important;pointer-events:none;width:100%;height:100%;inset:0}
 .zx-book-title{display:flex;align-items:center;gap:9px;padding-inline:8px;min-width:0}
 .zx-book-title .zx-range{display:flex;align-items:center;gap:5px;min-width:0;font-variant-numeric:tabular-nums;color:inherit}
 .zx-range bdi{max-width:min(16vw,180px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -28,25 +27,16 @@
 .zx-start aside{display:flex;flex-direction:column;flex:0 0 232px;min-width:0;padding:18px 12px;overflow:auto;background:var(--paper);border-right:1px solid var(--border)}
 .zx-start aside strong{display:flex;align-items:center;gap:10px;margin:0 8px 20px;font-size:20px}
 .zx-brand{width:31px;height:31px;object-fit:contain}
-.zx-actions span{display:grid;place-items:center;width:29px;height:29px;border-radius:6px;color:white;background:#245ec4;font-weight:650;font-size:17px}
 .zx-start aside button{justify-content:start;text-align:left;gap:8px;padding:9px 11px;font-size:14px}
 .zx-start aside button span,.zx-docs b,.zx-docs small,.zx-list-head b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .zx-start aside small{margin-left:auto;color:var(--muted)}
 .zx-start svg{flex-shrink:0}
 .zx-start h3{font-size:12px;padding:15px 10px 2px;margin:12px 0 2px;color:var(--muted);border-top:1px solid var(--border)}
-.zx-scroll{flex:1;overflow:auto;min-width:0;padding:54px 36px 30px}
-.zx-scroll main{margin:0 auto;max-width:1260px}
-.zx-start h1{font:400 28px/1.28 var(--dsw-font-family,system-ui);letter-spacing:-.03em;margin:0 0 21px}
-.zx-start h1 b{display:block;font-weight:650}
+.zx-scroll{flex:1;overflow:auto;min-width:0;padding:38px 40px 30px}
+.zx-scroll main{margin:0 auto;max-width:1050px}
 .zx-actions,.zx-list-head,.zx-list-head label,.zx-docs>div,.zx-warning{display:flex;align-items:center;gap:10px}
-.zx-actions{margin-bottom:42px;flex-wrap:wrap}
-.zx-actions button{flex-direction:column;justify-content:center;gap:12px;width:124px;height:96px;background:var(--paper);border:1px solid var(--border);border-radius:12px;font-weight:550}
-.zx-actions button:hover{border-color:#5a92dc;background:var(--paper)}
-.zx-actions span{background:#3277d9;font:bold 17px Arial}
-.zx-actions button>svg:not([width="28"]){height:30px;padding:5px;width:30px;border-radius:7px;border:1px solid var(--border)}
 .zx-warning{margin:0 0 16px;color:light-dark(#943701,#ffc59f)}
 .zx-list-head{justify-content:space-between;margin-bottom:18px}
-.zx-list-head b{background:var(--soft);padding:6px 12px;border-radius:8px;font-weight:550}
 .zx-list-head label{gap:7px;padding:8px 12px;background:var(--paper);color:var(--muted);border-radius:9px;border:1px solid var(--border)}
 .zx-list-head label:focus-within{border-color:#508ada}
 .zx-list-head input{width:min(24vw,275px);min-width:0;font:inherit;color:inherit;background:none;outline:none;border:none;padding:0}
@@ -58,35 +48,66 @@
 .zx-star[aria-pressed=true] svg{fill:#ecb335;color:#ca8f14}
 .zx-docs .zx-empty{justify-content:center;flex-direction:column;gap:17px;min-height:190px;height:clamp(190px,42vh,435px)}
 .zx-empty svg{opacity:.65}
-@media(max-width:840px){.zx-start aside{flex-basis:172px}.zx-scroll{padding:36px 19px}.zx-actions button{width:108px}.zx-start h1{font-size:24px}}
-@media(max-width:640px){.zx-start{flex-direction:column}.zx-start aside{flex-flow:row nowrap;flex-basis:auto;padding:6px;flex-shrink:0}.zx-start aside strong,.zx-start aside h3,.zx-start aside h3~button{display:none}.zx-scroll{padding:24px 12px}.zx-actions{margin-bottom:22px}.zx-actions button{width:100px}.zx-office header button{padding:6px}.zx-office .zx-tab{padding:5px}.zx-docs .zx-empty{height:180px}}
 
 .zx-slides .zx-grid-icon{background:#c44b25}.zx-slides .zx-range{white-space:nowrap}
 
-.zx-office .zx-products{display:flex;align-items:center;gap:2px;border-inline-end:1px solid var(--border);padding-inline-end:9px;margin-inline-end:5px}
-.zx-products button{position:relative;font-weight:500;padding:5px 10px;color:var(--muted)}
-.zx-office .zx-products [aria-pressed=true]{color:inherit;background:var(--paper);box-shadow:0 1px 3px #0002}
-.zx-products button>span{display:grid;place-items:center;font:700 12px/1 system-ui;background:#276acc;color:#fff;width:17px;height:19px;border-radius:3px}
-.zx-products [data-kind=sheets] span{background:#148456}
-.zx-products [data-kind=slides] span{background:#c44b25}
-.zx-products i{position:absolute;inset:3px 1px auto auto;width:6px;height:6px;border-radius:50%;background:light-dark(#c15c11,#ffba70)}
-.zx-office header .zx-products:last-child{border:0}
-.zx-office header .zx-current{min-width:0;white-space:nowrap;flex-shrink:1}
-.zx-office header fieldset{min-width:max-content}
-.zx-office header .zx-current :is(span,bdi){white-space:nowrap}
-.zx-office header .zx-current .zx-range{min-width:max-content}
-@container (max-width:920px){
-  .zx-office header button,.zx-office header .zx-tab{padding:5px 7px}
-  .zx-office header .zx-range bdi{max-width:9vw}
-  .zx-office header .zx-products{padding-inline-end:5px;margin-inline-end:0}
+
+.zx-start .zx-brand-row{display:flex;align-items:center;gap:8px;margin:0 0 22px}
+.zx-start .zx-brand-row strong{margin:0;gap:7px;font-size:18px}
+.zx-start .zx-brand-row button{padding:7px}
+.zx-start .zx-brand-row img{width:27px;height:27px}
+.zx-actions{margin-bottom:32px;flex-wrap:wrap;gap:9px}
+.zx-actions h1{margin:0 auto 0 0;font-size:24px;font-weight:650;letter-spacing:-.02em}
+.zx-start h2{font-size:15px;font-weight:600;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0}
+.zx-actions>button{padding:8px 15px;min-height:36px;font-size:14px;font-weight:500;border:1px solid var(--border);background:var(--paper)}
+.zx-actions .zx-create{background:#2163ce;color:white;border-color:transparent}
+.zx-actions .zx-create:hover{background:#1855b7}
+.zx-actions .zx-open:hover{background:var(--soft)}
+.zx-commands{position:fixed;inset:auto;margin:0;padding:5px;min-width:148px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:inherit;box-shadow:0 4px 22px #0002}
+.zx-commands button{width:100%;padding:9px 12px;gap:11px;font-size:14px;text-align:start}
+.zx-commands button:focus-visible{outline:2px solid #578ce6;outline-offset:-2px}
+.zx-commands.zx-create-menu{width:194px}
+.zx-commands .zx-doc-icon{width:21px;height:24px}
+.zx-doc-icon.docs{color:#3575d8}
+.zx-doc-icon.sheets{color:#148456}
+.zx-doc-icon.slides{color:#cb512c}
+.zx-sessions{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:25px}
+.zx-sessions h2{width:100%;margin-bottom:4px}
+.zx-sessions .zx-resume{display:flex;gap:10px;border:1px solid var(--border);background:var(--paper);padding:11px 12px;max-width:100%}
+.zx-sessions .zx-resume:hover{border-color:#578ce6}
+.zx-sessions .zx-resume b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+.zx-sessions .zx-resume small{font-size:12px;color:var(--muted);margin-left:auto}
+.zx-sessions .zx-doc-icon{width:22px;height:25px}
+.zx-list-head{margin-bottom:8px}
+.zx-list-head label{border:1px solid var(--border);background:var(--paper)}
+.zx-list-head input{width:clamp(105px,22vw,250px)}
+.zx-status{display:flex;align-items:center;gap:5px;background:var(--bar);padding:2px 8px;border-top:1px solid var(--border);min-height:33px;flex-shrink:0}
+.zx-status fieldset{min-width:max-content;gap:1px}
+.zx-status button{padding:4px 9px;font-size:12px}
+.zx-status .zx-current{padding:0;white-space:nowrap}
+.zx-status .zx-filename{min-width:0;padding-inline:4px}
+.zx-status .zx-filename strong{max-width:44vw;font-size:12px}
+.zx-status .zx-type{display:grid;place-items:center;flex:none;width:16px;height:18px;color:#fff;border-radius:3px;background:#276acc;font:bold 11px Arial}
+.zx-status .sheets{background:#148456}
+.zx-status .slides{background:#c44b25}
+.zx-status .zx-range{min-width:max-content}
+.zx-status .zx-range bdi{max-width:13vw}
+.zx-office .zx-warning[role=alert]{background:transparent;display:flex;gap:15px;min-height:36px;margin-bottom:14px}
+@media(max-width:900px){
+  .zx-start aside{flex-basis:176px}
+  .zx-scroll{padding:28px 22px}
+  .zx-actions h1{font-size:21px}
+  .zx-actions>button{padding:7px 10px}
 }
-@container (max-width:740px){
-  .zx-products button>span,.zx-office header .zx-range bdi{display:none}
-  .zx-office header .zx-book-title{gap:4px;padding-inline:2px}
-  .zx-office header button,.zx-office header .zx-tab{padding-inline:5px}
-  .zx-office header fieldset{gap:0}
+@media(max-width:660px){
+  .zx-start{flex-direction:column}
+  .zx-start aside{flex-flow:row nowrap;align-items:center;flex-basis:auto;padding:6px;flex-shrink:0;border-bottom:1px solid var(--border)}
+  .zx-start .zx-brand-row{margin:0 6px 0 0}
+  .zx-start .zx-brand-row strong,.zx-start aside h3,.zx-start aside h3~button{display:none}
+  .zx-scroll{padding:22px 14px}
+  .zx-actions{margin-bottom:22px}
+  .zx-docs .zx-empty{height:180px}
+  .zx-status .zx-range bdi{display:none}
 }
-@media(max-width:640px){
-  .zx-office header{flex-wrap:wrap}
-  .zx-office header fieldset{margin-inline-start:auto}
-}
+
+.zx-office .zx-status [role=status]{min-height:0;padding:0;background:none;border:0}

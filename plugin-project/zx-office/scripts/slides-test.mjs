@@ -1,3 +1,4 @@
+import {goHome,fileAction} from './office-actions.mjs'
 import assert from 'node:assert/strict'
 import {join,resolve} from 'node:path'
 import {readFile} from 'node:fs/promises'
@@ -10,7 +11,7 @@ export async function verifySlides({page,app,out,live}){
   const frame=page.frameLocator('.zx-slides-frame')
   const bar=page.locator('.zx-slides')
   const title=bar.locator('.zx-book-title')
-  const click=name=>bar.getByRole('button',{name,exact:true}).click()
+  const click=fileAction(page)
   const name='slides-'+Date.now()+'.pptx'
   const target=join(out,name)
   if(app)await app.evaluate(({BrowserWindow})=>{
@@ -29,7 +30,7 @@ export async function verifySlides({page,app,out,live}){
       await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,810),width)
       await page.emulateMedia({colorScheme:scheme})
       await page.waitForTimeout(450)
-      assert.ok(await bar.locator('header').evaluate(el=>el.scrollWidth<=el.clientWidth))
+      assert.ok(await bar.locator('footer').evaluate(el=>el.scrollWidth<=el.clientWidth))
       await page.screenshot({path:join(out,'slides-'+scheme+'.png'),clip:{x:0,y:0,width:Math.min(width,1080),height:410},scale:'css'})
     }
     await notes.fill('ZX-MANUAL-01')
@@ -100,15 +101,16 @@ export async function verifySlides({page,app,out,live}){
     await click('新建')
     await title.filter({hasText:'1 / 1'}).waitFor()
     assert.equal(await frame.locator('.ai-msg-user').count(),0)
-    await click('最近演示文稿')
-    await bar.getByText(name,{exact:true}).click()
+    await goHome(page)
+    await page.locator('.zx-docs .zx-file').filter({hasText:name}).click()
     await title.filter({hasText:'1 / 3'}).waitFor()
     await frame.locator('.ai-msg-user').filter({hasText:'交付复盘'}).first().waitFor()
     assert.equal(await notes.inputValue(),'ZX-MANUAL-01')
     const finalBytes=await readFile(target)
     await click('新建')
     await title.filter({hasText:'1 / 1'}).waitFor()
-    await Promise.all([click('打开'),nativePicker(target)])
+    await goHome(page)
+    await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(target)])
     await title.filter({hasText:'1 / 3'}).waitFor()
     await frame.locator('.ai-msg-user').filter({hasText:'交付复盘'}).first().waitFor()
     assert.deepEqual(await readFile(target),finalBytes)

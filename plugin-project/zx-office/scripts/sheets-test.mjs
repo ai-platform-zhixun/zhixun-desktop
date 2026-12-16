@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {nativePicker} from './history-test.mjs'
 
-export async function verifySheets({page,app,out,click,service,origin,live}){
+export async function verifySheets({page,app,out,click,service,origin,restartHome,live}){
   const frame=page.frameLocator('.zx-sheets-frame')
   const title=page.locator('.zx-book-title')
   const grid=frame.locator('#univer-container')
@@ -68,11 +68,17 @@ export async function verifySheets({page,app,out,click,service,origin,live}){
       await done
       await page.getByRole('button',{name:'重新连接'}).waitFor()
       const url=await service.start(origin)
-      await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
-      await click('重新连接')
-      await page.locator('.zx-sheets .zx-draft').waitFor({timeout:25000})
-      await click('最近工作簿')
-      await page.locator('dialog .zx-file').filter({hasText:'可恢复'}).first().click()
+      if(process.argv.includes('--home-recovery')){
+        await restartHome(url)
+        await page.locator('.zx-docs .zx-file').filter({hasText:'可恢复'}).first().click()
+        await page.locator('.zx-sheets footer').waitFor()
+      }else{
+        await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+        await click('重新连接')
+        await page.locator('.zx-sheets .zx-draft').waitFor({timeout:25000})
+        await click('最近工作簿')
+        await page.locator('dialog .zx-file').filter({hasText:'可恢复'}).first().click()
+      }
       await frame.locator('.recovery-dialog button.primary-action').click()
       for(let i=0;i<60;i++){
         if(await sheet(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getRange('A1').getValue()==='ZX-RECOVER'))break

@@ -1,3 +1,4 @@
+import {createFile,fileAction} from './office-actions.mjs'
 import { OfficeService } from '../dist/index.js'
 import { createRequire } from 'node:module'
 import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
@@ -53,8 +54,8 @@ try {
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
-  const click=name=>page.getByRole('button',{name,exact:true}).click()
-  if(slides||sheets)await click(slides?'PPT':'Excel')
+  const click=fileAction(page)
+  if(slides||sheets)await createFile(page,slides?'slides':'sheets')
   if(unified){
     const {verifyUnified}=await import('./unified-test.mjs')
     await verifyUnified({app,page,out})
@@ -76,7 +77,12 @@ try {
     await verifySlides({page,app,out,live:false})
   }else if(sheets){
     const {verifySheets}=await import('./sheets-test.mjs')
-    await verifySheets({page,app,out,click,service,origin,live:process.argv.includes('--live')})
+    const restartHome=async next=>{
+      await page.reload()
+      await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
+      await page.addScriptTag({content:fixture.outputFiles[0].text})
+    }
+    await verifySheets({page,app,out,click,service,origin,restartHome,live:process.argv.includes('--live')})
   }else{
   const recent=page.locator('.zx-docs button').first()
   await page.locator('img.zx-brand').evaluate(img=>img.decode())

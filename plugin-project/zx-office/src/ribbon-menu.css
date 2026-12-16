@@ -72,3 +72,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .zx-ribbon-toggle svg { transition: transform 150ms ease; }
 }
+
+.ribbon-tabs .zx-back { display:flex;flex:none;margin-inline-end:4px;-webkit-app-region:no-drag }
+.ribbon-tabs .zx-back button {
+  display:grid;place-items:center;border:0;background:transparent;color:inherit;
+  border-radius:6px;width:29px;height:29px;cursor:pointer;padding:0;
+}
+.ribbon-tabs .zx-back button:hover {background:color-mix(in srgb,currentColor 8%,transparent)}
+@media(max-width:800px){
+  .ribbon-collapsible .ribbon-tabs .ribbon-tab:not(.ribbon-tab-file){padding-inline:3px}
+  .ribbon-tabs .zx-back{margin-inline-end:1px}
+}

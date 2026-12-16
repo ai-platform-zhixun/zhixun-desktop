@@ -23,6 +23,17 @@ if (storage && initial && modes.some(([value])=>value===initial)) {
   try { localStorage.setItem(storage,initial) } catch { /* Session-only storage. */ }
 }
 
+export function ZxBack(){
+  return <span className="zx-back" onDoubleClick={e=>e.stopPropagation()}>
+    <button type="button" title="返回文档首页" aria-label="返回文档首页"
+      onClick={()=>{if(origin)window.parent.postMessage({type:'zx-office:home'},origin)}}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20 12H4m7-7-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </button>
+  </span>
+}
+
 export function ZxRibbonMenu({ribbon}:{ribbon:Ribbon}) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)

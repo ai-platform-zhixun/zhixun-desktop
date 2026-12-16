@@ -1,3 +1,4 @@
+import {createFile,fileAction,goHome} from './office-actions.mjs'
 import { createRequire } from 'node:module'
 import { resolve,join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -51,9 +52,13 @@ try {
     }
   }
   const button=name=>office.getByRole('button',{name,exact:true})
-  if(mode==='open') await button(await office.locator('.zx-start').isVisible()?'打开 Word 文档':'打开').click()
-  if(mode==='new') await button(await office.locator('.zx-start').isVisible()?'新建 Word 文档':'新建').click()
-  if(mode==='home') await button('文档首页').click()
+  if(mode==='open'||mode==='new'){
+    if(await office.locator('.zx-start').isVisible()){
+      if(mode==='open')await button('打开本地文件').click()
+      else await createFile(page,'docs')
+    }else await fileAction(page)(mode==='open'?'打开':'新建')
+  }
+  if(mode==='home')await goHome(page)
   if(mode==='recent'){
     await office.getByLabel('搜索文档').fill('contract.docx')
     await office.locator('.zx-docs button').filter({hasText:'contract.docx'}).first().click()
@@ -64,7 +69,7 @@ try {
   if(mode==='saveas') await button('另存为').click()
   if(mode==='capture'||mode==='reopen'||mode==='small') {
     await editor.waitFor()
-    const b=await page.locator('.zx-office-frame').boundingBox()
+    const b=await page.locator('.zx-office-frame:visible').boundingBox()
     console.log('size',b,'text',(await editor.innerText()).slice(0,100))
     await page.screenshot({path:join(out,mode+'.png'),clip:{x:b.x,y:b.y,width:b.width,height:Math.min(440,b.height)},scale:'css'})
   }
@@ -89,7 +94,7 @@ try {
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:100000})
     await page.waitForTimeout(400)
     await office.screenshot({path:join(out,'native-toolbar.png'),scale:'css'})
-    const b=await page.locator('.zx-office-frame').boundingBox()
+    const b=await page.locator('.zx-office-frame:visible').boundingBox()
     await page.screenshot({path:join(out,'native-dual.png'),clip:b,scale:'css'})
     console.log('doc', (await editor.innerText()).slice(0,120))
     await editor.locator('.doc-ins').first().waitFor()

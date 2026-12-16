@@ -7,7 +7,7 @@ import { readFile, writeFile, stat, utimes, readdir, mkdir, copyFile } from 'nod
 
 export async function nativePicker(path){
   // Only the isolated native test owns its editor directly. Never drive a daily preview's picker.
-  const owner = process.argv[1] === join(import.meta.dirname,'native-test.mjs') ? ['-OwnerPid',String(process.pid)] : []
+  const owner = ['native-test.mjs','home-test.mjs'].some(file=>process.argv[1]===join(import.meta.dirname,file)) ? ['-OwnerPid',String(process.pid)] : []
   await promisify(execFile)('pwsh',['-NoProfile','-File',join(import.meta.dirname,'dialog.ps1'),'-Path',path,...owner],{windowsHide:true,timeout:18000})
 }
 

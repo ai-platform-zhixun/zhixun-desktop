@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Home, Icon, type Recent } from './home'
+import { useEffect, useState } from 'react'
+import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
 import historyStyles from './history.css'
 import { FilePanel } from './sheets'
@@ -14,9 +14,7 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
-const products = {docs:'Word',sheets:'Excel',slides:'PPT'} as const
-type Kind = keyof typeof products
-type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; hasFile?:boolean;scope?:string;sheet?:string }
+type State = { path?:string; name: string; dirty: boolean; ready: boolean; writing?: boolean; hasFile?:boolean;scope?:string;sheet?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing
@@ -30,7 +28,28 @@ export class OfficeView {
   problem = ''
   active?: HTMLElement
   onChange?: () => void
-  onDirtyChange?: () => void
+  onHome?: () => void
+  readonly changes=new EventTarget()
+  hasSession=false
+  async ensure(){
+    if(!this.url&&!this.problem)await this.start()
+    if(this.problem)throw Error(this.problem)
+    if(this.state.ready)return
+    await new Promise<void>((resolve,reject)=>{
+      const finish=(error?:string)=>{
+        clearTimeout(timer)
+        this.changes.removeEventListener('state',check)
+        if(error)reject(Error(error))
+        else resolve()
+      }
+      const timer=window.setTimeout(()=>finish('编辑器启动超时，请重试。'),35000)
+      const check=()=>{
+        if(this.problem)finish(this.problem)
+        else if(this.state.ready)finish()
+      }
+      this.changes.addEventListener('state',check)
+    })
+  }
   private get layoutKey(){ return 'zx-office.ribbon.'+this.kind }
   constructor(readonly kind:Kind='docs') {
     this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
@@ -47,18 +66,19 @@ export class OfficeView {
       this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
+      this.changes.dispatchEvent(new Event('state'))
       this.onChange?.()
     }
+    if (data?.type==='zx-office:home' && this.active && !this.frame.hidden) this.onHome?.()
     if (data?.type==='zx-office:density' && ['full','compact','collapsed'].includes(data.density)) {
       try { localStorage.setItem(this.layoutKey,data.density) } catch { /* Editor still works without preferences. */ }
       return
     }
     if (data?.type !== 'zx-office') return
     if (data.state) {
-      const changed = this.state.dirty!==data.state.dirty
       this.state = data.state
       this.onChange?.()
-      if(changed)this.onDirtyChange?.()
+      this.changes.dispatchEvent(new Event('state'))
     }
     const request = this.pending.get(data.id)
     if (!request) return
@@ -90,7 +110,7 @@ export class OfficeView {
       if (!this.frame.isConnected) document.body.appendChild(this.frame)
       if (this.active) this.place()
     } catch (e) { this.problem = e instanceof Error ? e.message : '无法启动文档编辑器' }
-    finally { this.loading = false; this.onChange?.() }
+    finally { this.loading = false; this.changes.dispatchEvent(new Event('state')); this.onChange?.() }
   }
   place = () => {
     const bounds = this.active?.getBoundingClientRect()
@@ -105,7 +125,7 @@ export class OfficeView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, ['save','save-as','open','new','recent'].includes(op) ? 300000 : 15000)
+      }, ['save','save-as','open','new','recent','catalog-open','pick'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -118,131 +138,92 @@ export class OfficeView {
   }
 }
 export function apply(ctx: Context) {
-  const view = new OfficeView()
-  const sheets = new OfficeView('sheets')
-  const slides = new OfficeView('slides')
-  ctx.effect(() => {
-    const style = document.createElement('style')
-    style.textContent = styles + historyStyles
+  const views={docs:new OfficeView(),sheets:new OfficeView('sheets'),slides:new OfficeView('slides')}
+  const all=Object.values(views)
+  ctx.effect(()=>{
+    const style=document.createElement('style')
+    style.textContent=styles+historyStyles
     document.head.append(style)
-    return () => { view.close(); sheets.close(); slides.close(); style.remove() }
+    return ()=>{for(const view of all)view.close();style.remove()}
   },'文档工作台编辑器')
-  let current=false
-  let showHome=true
-  const views = [view,sheets,slides]
-  let selected:Kind='docs'
-  function Panel() {
-    const [kind,setKind]=useState<Kind>(selected)
+  let selected:Kind|null=null
+  let running=false
+  const navigation=new EventTarget()
+  function Panel(){
     const [,update]=useState(0)
-    useEffect(()=>{
-      for(const item of views)item.onDirtyChange=()=>update(n=>n+1)
-      return ()=>{for(const item of views)item.onDirtyChange=undefined}
-    },[])
-    const navigation=<><button onClick={()=>ctx.layout.selectPanel(null)} title="返回智询，保留当前文件" aria-label="返回智询"><Icon id="back" size={17}/></button>
-      <nav className="zx-products" aria-label="文档类型">
-        {views.map(item=>{
-          const product=products[item.kind]
-          const dirty=item.state.dirty
-          return <button type="button" key={item.kind} data-kind={item.kind} aria-pressed={kind===item.kind}
-            aria-label={product} aria-description={dirty?'有未保存的修改':undefined}
-            title={item.state.ready?item.state.name+(dirty?' · 未保存':''):product}
-            onClick={()=>{selected=item.kind;setKind(item.kind)}}>
-            <span aria-hidden="true">{item.kind==='sheets'?'X':product[0]}</span>{product}
-            {dirty&&kind!==item.kind&&<i aria-hidden="true"/>}
-          </button>
-        })}
-      </nav>
-    </>
-    return kind==='docs'?<Word navigation={navigation}/>:
-      <FilePanel key={kind} view={kind==='slides'?slides:sheets} navigation={navigation}/>
-  }
-  function Word({navigation}:{navigation:React.ReactNode}) {
-    const [home,setHome]=useState(showHome)
+    const kind=selected
     const [files,setFiles]=useState<Recent[]>([])
     const [issue,setIssue]=useState('')
-    const [attempt,refresh]=useState(0)
-    function switchPage(next:boolean){showHome=next;setHome(next);setNotice('');setIssue('')}
-    function enter(action:'new'|'open'|'resume'|'recent'|'ask',key?:string){
-      void perform(async()=>{
-        if(action==='ask')await view.request('ask')
-        else if(action!=='resume'){
-          const ok=await view.request<boolean>(action,{key})
-          if(!ok)return
-        }
-        current=true
-        switchPage(false)
-      })
-    }
-    const ref = useRef<HTMLDivElement>(null)
-    const [,render] = useState(0)
-    const [notice,setNotice] = useState('')
-    const [busy,setBusy] = useState(false)
-    async function perform(run: () => Promise<void>) {
-      setBusy(true)
-      setNotice('')
-      try { await run() }
-      catch (e) { setNotice(e instanceof Error ? e.message : '操作失败') }
-      finally { setBusy(false) }
-    }
-    useEffect(() => {
-      view.active = home?undefined:ref.current!
-      let wasDirty=view.state.dirty
-      view.onChange = () => {
-        if(view.state.dirty&&!wasDirty)setNotice(old=>old==='已保存'?'':old)
-        wasDirty=view.state.dirty
-        render(n=>n+1)
-      }
-      const observer = new ResizeObserver(view.place)
-      const afterTransition = () => requestAnimationFrame(view.place)
-      document.addEventListener('transitionend',afterTransition)
-      if(view.active)observer.observe(view.active)
-      window.addEventListener('resize',view.place)
-      if (!view.url&&!view.problem) void view.start()
-      view.place()
-      return () => {
-        observer.disconnect()
-        document.removeEventListener('transitionend',afterTransition)
-        window.removeEventListener('resize',view.place)
-        view.active = undefined
-        view.onChange = undefined
-        view.frame.hidden = true
-      }
-    },[home])
+    const busy=running
     useEffect(()=>{
-      if(!home||!view.state.ready||view.problem)return
-      let live=true
-      void view.request<Recent[]>('list').then(items=>{if(live)setFiles(items)},()=>{if(live)setIssue('读取最近文档失败')})
-      return ()=>{live=false}
-    },[home,view.state.ready,attempt])
-    function save(as: boolean) {
-      void perform(async () => {
-        const saved = await view.request<boolean>('save',{as})
-        setNotice(saved ? '已保存' : '未保存，请查看编辑器提示。')
-      })
+      const notify=()=>update(n=>n+1)
+      navigation.addEventListener('change',notify)
+      return ()=>navigation.removeEventListener('change',notify)
+    },[])
+    const [ready,setReady]=useState(false)
+    const [reload,refresh]=useState(0)
+    const [,render]=useState(0)
+    const view=kind?views[kind]:null
+    function show(next:Kind|null){
+      selected=next
+      navigation.dispatchEvent(new Event('change'))
+      setIssue('')
+      setReady(false)
     }
-    return <section className="zx-office" aria-label="文档工作台">
-      <header>
-        {navigation}
-        {current&&<button disabled={busy} className="zx-tab" aria-label="文档首页" title="Word 首页" aria-pressed={home} onClick={()=>switchPage(true)}><img src="/icon.png" width="18" height="18" alt="" draggable={false}/>首页</button>}
-        {current&&<button className="zx-tab zx-current" aria-pressed={!home} disabled={busy} onClick={()=>switchPage(false)} title={view.state.name}>
-          <strong>{view.state.name}</strong>{view.state.dirty&&<span>未保存</span>}{view.state.writing&&<span>写作中</span>}
-        </button>}
-        <div className="zx-gap"/>
-        {!home&&<fieldset disabled={busy||!view.state.ready||!!view.problem||view.state.writing}>
-          <button onClick={()=>enter('new')} title="用空白文档替换当前文档">新建</button>
-          <button onClick={()=>enter('open')}>打开</button>
-          <button onClick={()=>save(false)}>保存</button>
-          <button onClick={()=>save(true)}>另存为</button>
-        </fieldset>}
-      </header>
-      {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
-        current={current?view.state:undefined} enter={enter} error={view.problem||issue||notice}
-        reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>
-      {notice && <div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
-      {view.problem && <div role="alert">{view.problem}<button onClick={()=>void view.start()}>重新连接</button></div>}
-      <div className="zx-host" ref={ref}>{!view.state.ready && !view.problem && '正在打开 Word…'}</div>
-      </>}
-    </section>
+    useEffect(()=>{
+      if(view)return
+      let live=true
+      const notify=()=>{if(live)render(n=>n+1)}
+      for(const editor of all)editor.changes.addEventListener('state',notify)
+      void (async()=>{
+        try{
+          await views.docs.ensure()
+          if(!live)return
+          const rows=await views.docs.request<Recent[]>('catalog')
+          if(live)setFiles(rows)
+        }catch(err){
+          if(live)setIssue(err instanceof Error?err.message:'读取最近文件失败')
+        }finally{if(live)setReady(true)}
+      })()
+      return ()=>{
+        live=false
+        for(const editor of all)editor.changes.removeEventListener('state',notify)
+      }
+    },[view,reload])
+    async function enter(action:'new'|'open'|'recent'|'resume'|'ask',target:Kind='docs',file?:Recent){
+      if(running)return
+      running=true
+      navigation.dispatchEvent(new Event('change'))
+      setIssue('')
+      try{
+        if(action==='open'){
+          const picked=await views.docs.request<Recent|null>('pick')
+          if(!picked)return
+          file=picked
+        }
+        const editor=views[file?.kind??target]
+        const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        if(action!=='resume'&&!same){
+          await editor.ensure()
+          if(action==='ask')await editor.request('ask')
+          else{
+            const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
+            const ok=await editor.request<boolean>(op,{key:file?.key})
+            if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
+          }
+        }
+        editor.hasSession=true
+        show(editor.kind)
+      }catch(err){setIssue(err instanceof Error?err.message:'操作失败')}
+      finally{running=false;navigation.dispatchEvent(new Event('change'))}
+    }
+    return view?<FilePanel key={view.kind} view={view} home={()=>show(null)}/>:
+      <section className="zx-office" aria-label="文档工作台">
+        <Home ready={ready} busy={busy} error={issue} back={()=>ctx.layout.selectPanel(null)}
+          recent={files.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
+          sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
+          enter={enter} reload={()=>{setIssue('');if(views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
+      </section>
   }
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
 }

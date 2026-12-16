@@ -1,3 +1,4 @@
+import {createFile,goHome} from './office-actions.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 
@@ -9,11 +10,13 @@ export async function verifyUnified({app,page,out,restarted=false}){
     win.setContentSize(760,810)
     win.showInactive()
   })
-  const nav=page.locator('.zx-products')
   const pick=async product=>{
-    const button=nav.getByRole('button',{name:product,exact:true})
-    await button.click()
-    await nav.getByRole('button',{name:product,pressed:true}).waitFor()
+    await goHome(page)
+    const kind={Word:'docs',Excel:'sheets',PPT:'slides'}[product]
+    const resume=page.locator('.zx-resume[data-kind='+kind+']')
+    if(await resume.count())await resume.first().click()
+    else await createFile(page,kind)
+    await page.locator('.zx-office.zx-'+(kind==='docs'?'docs-editor':kind)+' footer').waitFor()
   }
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
   const toggle=frame.getByRole('button',{name:'工具栏显示方式'})
@@ -34,7 +37,7 @@ export async function verifyUnified({app,page,out,restarted=false}){
       await menu.waitFor()
       const bounds=await menu.boundingBox()
       assert.ok(bounds.x>=0&&bounds.x+bounds.width<=761)
-      await page.screenshot({path:join(out,'070-'+kind+'-menu.png'),clip:{x:0,y:0,width:760,height:238},scale:'css'})
+      await page.screenshot({path:join(out,'080-'+kind+'-menu.png'),clip:{x:0,y:0,width:760,height:238},scale:'css'})
       await menu.getByRole('menuitemradio',{name:label}).click()
       await page.waitForFunction(([key,value])=>localStorage.getItem('zx-office.ribbon.'+key)===value,[kind,mode])
     }
@@ -43,7 +46,8 @@ export async function verifyUnified({app,page,out,restarted=false}){
     await frame.getByRole('menuitemradio',{name:label,checked:true}).waitFor()
     await page.keyboard.press('Escape')
     await frame.locator('.zx-ribbon-menu').waitFor({state:'hidden'})
-    const header=page.locator('.zx-office>header')
+    const header=page.locator('.zx-office>footer')
+    await header.screenshot({path:join(out,'080-'+kind+'-bottom.png')})
     assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth),'Host overflow '+product)
     assert.ok(await toggle.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),'Ribbon overflow '+product)
     console.log('PASS',product,label,restarted?'after full restart':'by click')
@@ -75,7 +79,7 @@ export async function verifyUnified({app,page,out,restarted=false}){
   await notes.fill('ZX-PPT')
   await notes.blur()
   await dirty.waitFor()
-  await page.locator('.zx-products i').nth(1).waitFor()
+  assert.equal(await page.locator('.zx-products,.zx-office>header').count(),0)
   await pick('Word')
   await editor.getByText(/ZX-WORD/).first().waitFor()
   await dirty.waitFor()

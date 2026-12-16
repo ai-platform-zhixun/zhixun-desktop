@@ -27,10 +27,12 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.ReactNode}){
+export function FilePanel({view,home}:{view:OfficeView;home():void}){
   const slides=view.kind==='slides'
-  const product=slides?'PPT':'Excel'
-  const label=slides?'演示文稿':'工作簿'
+  const docs=view.kind==='docs'
+  const product=docs?'Word':slides?'PPT':'Excel'
+  const commands=useRef<HTMLDivElement>(null)
+  const label=docs?'文档':slides?'演示文稿':'工作簿'
   const host=useRef<HTMLDivElement>(null)
   const [,render]=useState(0)
   const [busy,setBusy]=useState(false)
@@ -41,6 +43,7 @@ export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.Re
   const {dirty,writing,ready,hasFile,scope,sheet,name}=view.state
   const disabled=!ready||!!view.problem||busy||writing
   async function run(op:string,key?:string){
+    commands.current?.hidePopover()
     setNotice('')
     setBusy(true)
     try{
@@ -49,7 +52,11 @@ export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.Re
         return
       }
       setBooks(undefined)
-      const ok=await view.request<boolean>(op,{key})
+      const ok=docs&&op==='save-as'?await view.request<boolean>('save',{as:true}):await view.request<boolean>(op,{key})
+      if(docs){
+        if(op.startsWith('save'))setNotice(ok?'已保存':'未保存，请查看编辑器提示。')
+        return
+      }
       if(!ok)setNotice(slides?(op.startsWith('save')?'未保存演示文稿。':'未切换演示文稿。'):op.startsWith('save')?'未保存，请查看表格底部的提示。':'未切换工作簿，请查看表格底部的提示。')
       else{
         if(op.startsWith('save'))setNotice('已保存')
@@ -59,6 +66,10 @@ export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.Re
     }catch(error){setNotice(error instanceof Error?error.message:label+'操作失败。')}
     finally{setBusy(false)}
   }
+  useEffect(()=>{
+    view.onHome=()=>{if(!busy)home()}
+    return ()=>{view.onHome=undefined}
+  },[view,busy,home])
   useEffect(()=>{
     view.active=host.current!
     view.onChange=()=>render(n=>n+1)
@@ -80,33 +91,48 @@ export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.Re
   useEffect(()=>{
     if(!ready||view.problem||started.current===view.url)return
     started.current=view.url
-    if(slides)return
-    if(!hasFile)void run('new')
-    else void view.request<Book[]>('list').then(rows=>setRecoverable(rows.some(row=>row.recovery)),()=>{})
+    if(slides||docs)return
+    // Home owns creation and opening. The command reply can precede the
+    // editor's next state event, so a missing hasFile must never create a book.
+    void view.request<Book[]>('list').then(rows=>setRecoverable(rows.some(row=>row.recovery)),()=>{})
   },[ready,view.url,view.problem])
   useEffect(()=>{if(dirty)setNotice(value=>value==='已保存'?'':value)},[dirty])
-  return <section className={'zx-office zx-'+view.kind} aria-label="文档工作台">
-    <header>
-      {navigation}
+  return <section className={'zx-office zx-'+(docs?'docs-editor':view.kind)} aria-label="文档工作台">
+    {books&&<BookList slides={slides} items={books} close={()=>setBooks(undefined)} pick={key=>run('recent',key)}/>}
+    <div className="zx-host" ref={host}>{!ready&&!view.problem&&'正在打开 '+product+'…'}</div>
+    {view.problem?<div role="alert">{view.problem}<button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
+      notice&&notice!=='已保存'&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
+    <footer className="zx-status">
+      {view.problem&&<button onClick={home}>返回首页</button>}
       <div className="zx-current zx-book-title">
-        <strong title={name}>{hasFile?name:label}</strong>
-        {dirty&&<span>未保存</span>}{writing&&<span>智询处理中</span>}
+        <button aria-label="文件操作" className="zx-filename" title={name} disabled={disabled}
+          onClick={e=>{
+            const rect=e.currentTarget.getBoundingClientRect()
+            const pop=commands.current!
+            pop.style.left=rect.left+'px'
+            pop.style.bottom=(innerHeight-rect.top+4)+'px'
+            pop.togglePopover()
+          }}>
+          <i className={'zx-type '+view.kind} aria-hidden="true">{docs?'W':slides?'P':'X'}</i>
+          <strong>{name||label}</strong><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 8 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
+        </button>
+        {!dirty&&notice==='已保存'&&<span role="status">已保存</span>}
+        {dirty&&<span>未保存</span>}{writing&&<span>{docs?'写作中':'智询处理中'}</span>}
         {scope&&<span className="zx-range" title={slides?'当前页 / 总页数':(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
           <bdi>{sheet}</bdi><span>{scope}</span>
         </span>}
       </div>
+      <div className="zx-commands" ref={commands} popover="auto">
+        <button disabled={disabled} onClick={()=>run('new')}>新建</button>
+        <button disabled={disabled} onClick={()=>run('open')}>打开</button>
+        {!docs&&<button disabled={disabled} onClick={()=>run('list')} aria-label={'最近'+label}>最近{label}</button>}
+      </div>
+      {recoverable&&<button className="zx-draft" onClick={()=>run('list')}>可恢复</button>}
       <div className="zx-gap"/>
-      <fieldset disabled={disabled}>
-        <button onClick={()=>run('new')}>新建</button>
-        <button onClick={()=>run('open')}>打开</button>
-        <button onClick={()=>run('list')} aria-label={'最近'+label}>最近{recoverable&&<span className="zx-draft">可恢复</span>}</button>
-        <button onClick={()=>run('save')} disabled={!hasFile}>保存</button>
-        <button onClick={()=>run('save-as')} disabled={!hasFile}>另存为</button>
+      <fieldset disabled={disabled||(!docs&&!hasFile)}>
+        <button onClick={()=>run('save')}>保存</button>
+        <button onClick={()=>run('save-as')}>另存为</button>
       </fieldset>
-    </header>
-    {books&&<BookList slides={slides} items={books} close={()=>setBooks(undefined)} pick={key=>run('recent',key)}/>}
-    {view.problem?<div role="alert">{view.problem}<button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
-      notice&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
-    <div className="zx-host" ref={host}>{!ready&&!view.problem&&'正在打开 '+product+'…'}</div>
+    </footer>
   </section>
 }

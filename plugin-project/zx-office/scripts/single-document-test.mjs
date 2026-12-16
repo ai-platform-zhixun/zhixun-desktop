@@ -1,3 +1,4 @@
+import {fileAction} from './office-actions.mjs'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
@@ -5,9 +6,10 @@ import { writeFile } from 'node:fs/promises'
 
 export async function verifySingleDocument({page,frame,editor,profile,out}) {
   const host=page.locator('.zx-office')
-  const action=name=>host.getByRole('button',{name,exact:true}).click()
+  const action=fileAction(page)
   const one=async()=>{
     assert.equal(await page.locator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)').count(),1)
+    await host.locator('.zx-current').waitFor()
     assert.equal(await host.locator('.zx-current').count(),1)
     assert.equal(await host.getByRole('button',{name:'版本历史'}).count(),0)
     assert.equal(await host.locator('.zx-snapshot, .zx-history').count(),0)
@@ -25,7 +27,7 @@ export async function verifySingleDocument({page,frame,editor,profile,out}) {
   })
   assert.deepEqual(removed,{exposed:[],blocked:true})
   if (out) {
-    const box=await host.locator('header').first().boundingBox()
+    const box=await host.locator('.zx-host').first().boundingBox()
     const clip={x:Math.floor(box.x),y:Math.floor(box.y),width:Math.floor(box.width),height:205}
     await writeFile(join(out,'single-document.png'),await page.screenshot({clip}))
   }

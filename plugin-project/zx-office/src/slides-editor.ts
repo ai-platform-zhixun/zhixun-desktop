@@ -24,10 +24,10 @@
       if(dirty || editingActiveRef.current || notesDraftRef.current || await window.slidesApi.isDirty())
         throw Error('当前演示文稿尚未保存，请先保存再切换。')
       if(op==='new')return !!await newBlank()
-      if(op!=='recent'&&op!=='open')throw Error('未知演示文稿操作。')
-      const file=key&&zxPaths.current.get(key)
+      if(op!=='catalog-open'&&op!=='recent'&&op!=='open')throw Error('未知演示文稿操作。')
+      const file=op==='catalog-open'?await window.slidesApi.zxResolve(key):key&&zxPaths.current.get(key)
       if(op==='recent'&&!file)throw Error('请重新选择演示文稿。')
-      const result=op==='recent' ? await window.slidesApi.openPptxPath(file!,FIT_WIDTH) : await window.slidesApi.openPptx(FIT_WIDTH)
+      const result=op!=='open' ? await window.slidesApi.openPptxPath(file!,FIT_WIDTH) : await window.slidesApi.openPptx(FIT_WIDTH)
       if (!result) return false
       applyOpen(result)
       return true
@@ -35,7 +35,7 @@
   }
   const zxStatus=useRef<()=>object>(()=>({}))
   zxStatus.current=()=>({
-    name:path?baseName(path):'未命名演示文稿',dirty:dirty||!!notesDraftRef.current,
+    path:path||'',name:path?baseName(path):'未命名演示文稿',dirty:dirty||!!notesDraftRef.current,
     writing:zxRunning.current(),ready:path!==null,hasFile:path!==null,
     scope:slides.length ? (current+1)+' / '+slides.length : '',
   })

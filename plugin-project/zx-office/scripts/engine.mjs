@@ -8,6 +8,7 @@ import { singleDocument, singleDocumentPreload } from './single-document.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withComposer } from './composer.mjs'
+import { withCatalog } from './catalog.mjs'
 import { withSlides } from './slides.mjs'
 import { withSheets } from './sheets.mjs'
 import { withTurnReview } from './turn-review.mjs'
@@ -49,10 +50,17 @@ const adapter = {
     const menuHook = file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx') ? '        {trailingActions}' :
       file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx') ? '            {statusMessage}\n          </span>' :
       file.endsWith('/apps/slides/src/renderer/components/Ribbon.tsx') ? '        <span className="ribbon-tabs-spacer" />' : ''
-    if (menuHook) source = 'import { ZxRibbonMenu } from '+menuEntry+'\n'+
-      replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
+    if (menuHook) {
+      const start='onDoubleClick={collapse.onTabsDoubleClick}'
+      const end=source.indexOf('>',source.indexOf(start)+start.length)
+      assert.equal(source.split(start).length,2)
+      source=source.slice(0,end+1)+'\n        <ZxBack />'+source.slice(end+1)
+      source='import { ZxBack,ZxRibbonMenu } from '+menuEntry+'\n'+
+        replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
+    }
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
+    source = withCatalog(file,source,replace)
     source = withComposer(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
       const hook='      </header>\n\n      {/* AI panel docks on the left'
@@ -217,7 +225,8 @@ for (const app of ['docs','sheets','slides','shell']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
       if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;'))
-      else if(file==='preload-slides.js')await writeFile(output,localPreload(await readFile(input,'utf8'),'slides'))
+      else if(file==='preload-slides.js')await writeFile(output,replace(localPreload(await readFile(input,'utf8'),'slides'),
+        '    openPptxPath:', '    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
     async selectWorkbook(choice) {`)
@@ -233,7 +242,11 @@ for (const app of ['docs','sheets','slides','shell']) {
       }
       else {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
-        await writeFile(output,replace(localPreload(singleDocumentPreload(await readFile(input,'utf8'),replace),'docs'),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
+        await writeFile(output,replace(localPreload(singleDocumentPreload(await readFile(input,'utf8'),replace),'docs'),hook,hook+`
+    zxCatalog: () => ipcRenderer.invoke("docs:zx-catalog"),
+    zxPick: () => ipcRenderer.invoke("docs:zx-pick"),
+    zxResolve: key => ipcRenderer.invoke("docs:zx-resolve",key),
+    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),`))
       }
     }
   }

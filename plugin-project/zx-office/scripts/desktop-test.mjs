@@ -1,3 +1,4 @@
+import {createFile,goHome,fileAction} from './office-actions.mjs'
 /** Isolated Windows acceptance of the versioned installer, using only a synthetic contract. */
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -109,13 +110,20 @@ try {
   }
   assert.equal(await drawer.getByRole('button',{name:/Excel 工作台|Excel workbench|PPT 工作台|PPT workbench/}).count(),0)
   const select=async product=>{
-    if(!await page.locator('.zx-products').isVisible()){
+    if(!await page.locator('.zx-office').isVisible()){
       if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
       await entry.click()
+      await page.locator('.zx-office').waitFor()
     }
-    const nav=page.locator('.zx-products')
-    await nav.getByRole('button',{name:product,exact:true}).click()
-    assert.equal(await nav.getByRole('button',{pressed:true}).count(),1)
+    if(await page.locator('.zx-status').isVisible())await goHome(page)
+    await page.locator('.zx-create:enabled').waitFor()
+    assert.equal(await page.locator('.zx-products,.zx-office>header').count(),0)
+    if(product==='Word')return
+    const kind=product==='PPT'?'slides':'sheets'
+    const resume=page.locator('.zx-resume[data-kind='+kind+']')
+    if(await resume.count())await resume.first().click()
+    else await createFile(page,kind)
+    await page.locator('.zx-'+kind+' footer').waitFor({timeout:35000})
   }
   const verifyLayout=async frame=>{
     if(!process.argv.includes('--ribbon'))return
@@ -127,19 +135,21 @@ try {
       await band.waitFor({state:mode==='collapsed'?'hidden':'visible'})
       await frame.locator('.ribbon-compact').waitFor({state:mode==='compact'?'visible':'detached'})
     }
-    console.log('PASS three ribbon modes',await page.locator('.zx-products [aria-pressed=true]').getAttribute('aria-label'))
+    console.log('PASS three ribbon modes',await page.locator('.zx-office').getAttribute('class'))
   }
   if(process.argv.includes('--slides')){
     await select('PPT')
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
     await verifyLayout(page.frameLocator('.zx-slides-frame'))
-    const back=page.locator('.zx-slides').getByRole('button',{name:'返回智询'})
+    await goHome(page)
+    const back=page.getByRole('button',{name:'返回智询',exact:true})
     await back.click()
     await page.locator('.zx-slides-frame').waitFor({state:'hidden'})
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-    await entry.click()
+    await select('PPT')
     await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
+    await goHome(page)
     await back.click()
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     console.log('PASS desktop PPT, retained deck and page on return')
@@ -154,7 +164,7 @@ try {
     const sheet=page.frameLocator('.zx-sheets-frame')
     await verifyLayout(sheet)
     const grid=sheet.locator('#univer-container')
-    const action=name=>page.locator('.zx-sheets').getByRole('button',{name,exact:true}).click()
+    const action=fileAction(page)
     assert.match(await sheet.locator('.ai-panel-title').innerText(),/智询/)
     const name='desktop-'+Date.now()+'.xlsx'
     const target=resolve(import.meta.dirname,'../.evidence',name)
@@ -168,8 +178,8 @@ try {
     if(process.argv.includes('--slides')){
       await select('PPT')
       await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
-      await page.locator('.zx-products [data-kind=sheets] i').waitFor()
       await select('Word')
+      await page.locator('.zx-resume[data-kind=sheets]').filter({hasText:'未保存'}).waitFor()
       await page.locator('.zx-start').waitFor()
       await select('Excel')
       await page.locator('.zx-book-title').getByText('未保存').waitFor()
@@ -177,6 +187,7 @@ try {
       assert.equal(await page.locator('iframe.zx-office-frame:visible').count(),1)
       console.log('PASS Excel to PPT to Word and back retained pending changes, selection and slide')
     }
+    await goHome(page)
     await action('返回智询')
     await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
     await show()
@@ -186,7 +197,24 @@ try {
     await saved.waitFor()
     await action('新建')
     await saved.waitFor({state:'hidden'})
-    await Promise.all([action('打开'),nativePicker(target)])
+    await goHome(page)
+    const mixed=page.locator('.zx-start .zx-docs .zx-file')
+    await mixed.filter({hasText:name}).waitFor()
+    assert.equal(await mixed.first().getAttribute('data-kind'),'sheets')
+    if(process.argv.includes('--slides')){
+      await mixed.filter({hasText:/slides-.*pptx/}).waitFor()
+      assert.deepEqual(await mixed.evaluateAll(els=>els.slice(0,3).map(el=>el.dataset.kind)),['sheets','slides','docs'])
+      const area=await page.locator('.zx-start').boundingBox()
+      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/080-desktop-home.png'),
+        clip:{x:area.x,y:area.y,width:Math.min(1280,area.width),height:Math.min(520,area.height)},scale:'css'})
+      console.log('PASS mixed XLSX, PPTX and DOCX in one recent list')
+    }
+    await mixed.filter({hasText:name}).click()
+    await saved.waitFor()
+    await action('新建')
+    await saved.waitFor({state:'hidden'})
+    await goHome(page)
+    await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(target)])
     await saved.waitFor()
     await grid.evaluate(async()=>{
       const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
@@ -232,6 +260,7 @@ try {
         out:resolve(import.meta.dirname,'../.evidence'),live})
       console.log('PASS installed multi-sheet analysis')
     }
+    await goHome(page)
     await action('返回智询')
     await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -328,7 +357,7 @@ try {
     assert.equal(await digest(),expected)
   } else if (process.argv.includes('--turn')) {
     const {verifyTurn}=await import('./turn-test.mjs')
-    const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
+    const click=fileAction(page)
     await verifyTurn({page,frame,editor,composer:panel.locator('textarea:visible').first(),click,recent,
       out:resolve(import.meta.dirname,'../.evidence'),file,live})
     assert.equal(await digest(),expected)
@@ -352,7 +381,7 @@ try {
     await page.keyboard.press('Control+End')
     await page.keyboard.type('-HUMAN')
   }
-  const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
+  const click=fileAction(page)
   await page.getByText('未保存',{exact:true}).waitFor()
   assert.equal(await page.locator('.zx-office [aria-label="版本历史"]').count(),0)
   await click('保存')

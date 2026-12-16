@@ -11,6 +11,7 @@ function zxNoteBook(path:string) {
   try {
     const next=[path,...zxRecentBooks().filter(other=>other.toLowerCase()!==path.toLowerCase())]
     writeFileSync(zxRecentFile(),JSON.stringify(next.slice(0,50)))
+    zxNote(app.getPath('userData'),path)
   } catch { console.warn('Spreadsheet recent list unavailable') }
 }
 function zxBooks(){
@@ -23,7 +24,7 @@ function zxBooks(){
 async function zxSelectBook(choice:unknown) {
   if(!choice)return undefined
   const item=choice==='new'?null:zxBooks().find(row=>row.key===choice)
-  if(choice!=='new'&&!item)throw Error('列表已更新，请重新选择工作簿。')
+  if(choice!=='new'&&!item)return zxResolve(app.getPath('userData'),'sheets',String(choice))
   if(item&&!item.recovery)return item.path
   const docs=app.getPath('documents')
   let suggestion=item?.path??join(docs,'工作簿.xlsx')
