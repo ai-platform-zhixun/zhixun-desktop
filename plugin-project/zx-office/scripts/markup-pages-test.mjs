@@ -22,6 +22,15 @@ export async function prepareMarkupPages(file, JSZip) {
 }
 
 export async function verifyMarkupPages({app,page,frame,editor,out}) {
+  await frame.getByText('视图',{exact:true}).first().click()
+  await frame.locator('button[data-tip*="标尺"]').first().click()
+  await frame.locator('.ruler').waitFor()
+  const checkRuler=()=>editor.evaluate(el=>{
+    const ruler=el.closest('.doc-live').querySelector('.ruler').getBoundingClientRect()
+    const paper=el.getBoundingClientRect()
+    return Math.max(Math.abs(ruler.left-paper.left),Math.abs(ruler.right-paper.right))
+  })
+  assert.ok(await checkRuler()<=1,'ruler aligned before enabling balloons')
   await frame.getByText('审阅',{exact:true}).first().click()
   await frame.locator('button.rb-big').filter({hasText:/^显示标记$/}).first().click()
   await frame.getByText('在批注框中显示修订',{exact:true}).click()
@@ -39,6 +48,18 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
     },zoom)
     await page.waitForTimeout(700)
     assert.equal(await frame.locator('button.zoom-value').innerText(),zoom+'%')
+    if(zoom===100) {
+      await editor.evaluate(el=>el.closest('.editor-scroll').scrollTo({top:0,left:0,behavior:'instant'}))
+      await page.waitForTimeout(400)
+      const ruler=await frame.locator('.ruler').boundingBox()
+      const image=await app.evaluate(async({BrowserWindow},box)=>{
+        const win=BrowserWindow.getAllWindows()[0]
+        await win.webContents.capturePage()
+        const clip={x:Math.max(0,Math.floor(box.x)-8),y:Math.floor(box.y)-5,width:Math.ceil(box.width)+210,height:355}
+        return (await win.webContents.capturePage(clip)).resize({width:1050}).toPNG().toString('base64')
+      },ruler)
+      await writeFile(join(out,'ruler-balloons.png'),Buffer.from(image,'base64'))
+    }
     const result=await editor.evaluate((pm,scale)=>{
       const wrap=pm.closest('.page-wrap')
       const scroller=wrap.closest('.editor-scroll')
@@ -54,10 +75,13 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
         strips[i] ? Math.round((strips[i].bottom-gap.top)*100)/100 : null,
         strips[i+1] ? Math.round((strips[i+1].top-gap.bottom)*100)/100 : null])
       const rect=wrap.getBoundingClientRect()
+      const scaleBar=wrap.parentElement.querySelector('.ruler').getBoundingClientRect()
+      const paper=pm.getBoundingClientRect()
+      const ruler=[scaleBar.left-paper.left,scaleBar.right-paper.right]
       const box=scroller.getBoundingClientRect()
       scroller.scrollLeft=scroller.scrollWidth
       scroller.scrollTop+=(gaps[0].top+gaps[0].bottom-box.top-box.bottom)/2
-      return {dark:!!pm.closest('.page-dark'),edges, pages:strips.length, first:strips[0].top-rect.top,last:strips.at(-1).bottom-rect.bottom}
+      return {ruler,dark:!!pm.closest('.page-dark'),edges, pages:strips.length, first:strips[0].top-rect.top,last:strips.at(-1).bottom-rect.bottom}
     },zoom/100)
     console.log(theme,width,zoom,JSON.stringify(result))
     await page.waitForTimeout(350)
@@ -71,11 +95,11 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
     await writeFile(join(out,'markup-pages-'+theme+'-'+zoom+'.png'),Buffer.from(image,'base64'))
     const {edges,pages,first,last}=result
     assert.equal(result.dark,theme==='dark')
-    if(pages!==edges.length+1 || Math.max(Math.abs(first),Math.abs(last))>1 ||
+    if(result.ruler.some(n=>Math.abs(n)>1) || pages!==edges.length+1 || Math.max(Math.abs(first),Math.abs(last))>1 ||
       !['inline','block'].every(kind=>edges.some(([type])=>type===kind)) ||
       !edges.every(([,a,b])=>Math.abs(a)<=1 && Math.abs(b)<=1)) failures.push(result)
   }
-  assert.equal(failures.length,0,'Expected every markup strip to match both paper edges within 1px')
+  assert.equal(failures.length,0,'Expected ruler and markup strips to match paper edges within 1px')
   console.log('PASS markup paper at block and inline breaks')
   // Keep the Electron compositor and cross-origin frame hit testing active
   // after a resize without taking focus away from the user's desktop.

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
+import { singleDocument, singleDocumentPreload } from './single-document.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withComposer } from './composer.mjs'
@@ -55,6 +56,12 @@ const adapter = {
         .ribbon-edge{--toolbar-ink:var(--text-primary);--toolbar-field-border:var(--border-strong);--ribbon-edge-bg:var(--surface)}
       `].join('\n')
     }
+    if (file.endsWith('/packages/ai-search/src/index.ts')) {
+      // No implicit remote MCP when the search provider has no API key.
+      const offlineMcp = replace(source, "import { parallelMcpSearch } from './parallel-mcp'\n", '')
+      return replace(offlineMcp,'data = asRecord(await parallelMcpSearch(query))','return null')
+    }
+    source = singleDocument(file,source,replace)
     source = withHistory(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
     if (protectedSource !== undefined) {
@@ -223,7 +230,7 @@ for (const app of ['docs','sheets','shell']) {
       }
       else {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
-        await writeFile(output,replace(await readFile(input,'utf8'),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
+        await writeFile(output,replace(singleDocumentPreload(await readFile(input,'utf8'),replace),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
       }
     }
   }

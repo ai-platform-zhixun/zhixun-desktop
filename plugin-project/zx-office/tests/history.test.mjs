@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { historyProtection } from '../src/history-protection.ts'
 import { WordHistory } from '../src/history-store.ts'
-import { bindHistory, guardDocumentTool } from '../src/write-guard.ts'
+import { bindWriteCheck, guardDocumentTool } from '../src/write-guard.ts'
 
 const protection={encryptString:key=>Buffer.from(key),decryptString:bytes=>bytes.toString()}
 const bytes=Buffer.from('PK\x03\x04private-docx-data')
@@ -73,7 +73,7 @@ test('two duplicate requests and repeated tool ids share only one actual write',
   const editor={state:{doc:{}},isDestroyed:false}
   const signal=new AbortController().signal
   let saved=0,writes=0
-  const unbind=bindHistory(editor,async()=>{saved++})
+  const unbind=bindWriteCheck(editor,async()=>{saved++})
   const call={id:'a',name:'replace_selection',input:{text:'one'}}
   const write=async()=>{writes++;await new Promise(resolve=>setTimeout(resolve,25));return {summary:'ok',output:'ok',mutated:true}}
   const send=change=>guardDocumentTool(editor,{...call,...change},signal,write)
@@ -91,12 +91,12 @@ test('stale, cancelled, or unprotected writes never reach the native tool',async
   const execute=()=>assert.fail('unexpected write')
   const run=controller=>guardDocumentTool(editor,call,controller.signal,execute)
   assert.ok((await run(new AbortController())).isError)
-  bindHistory(editor,async()=>{throw Error('disk full')})
+  bindWriteCheck(editor,async()=>{throw Error('disk full')})
   assert.ok((await run(new AbortController())).isError)
-  bindHistory(editor,async()=>{editor.state.doc={}})
+  bindWriteCheck(editor,async()=>{editor.state.doc={}})
   assert.ok((await run(new AbortController())).isError)
   const controller=new AbortController()
-  bindHistory(editor,async()=>controller.abort())
+  bindWriteCheck(editor,async()=>controller.abort())
   assert.ok((await run(controller)).isError)
 })
 

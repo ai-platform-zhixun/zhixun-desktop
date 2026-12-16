@@ -187,6 +187,14 @@ try {
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
+  // Count only requests originating from the Word frame. Never log URLs,
+  // which can contain document paths, search parameters or the session token.
+  let externalRequests=0
+  if (process.argv.includes('--single')) page.on('request',request=>{
+    const target=new URL(request.url())
+    if(!['http:','https:'].includes(target.protocol) || ['127.0.0.1','localhost'].includes(target.hostname))return
+    if(request.frame().url().startsWith('http://127.0.0.1:'))externalRequests++
+  })
   await entry.click()
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
@@ -233,7 +241,12 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--context-menu')) {
+  if (process.argv.includes('--single')) {
+    const {verifySingleDocument}=await import('./single-document-test.mjs')
+    await verifySingleDocument({page,frame,editor,profile:engine,out:resolve(import.meta.dirname,'../.evidence')})
+    console.log('Word frame external HTTP(S) requests in local editing test',externalRequests)
+    assert.equal(await digest(),expected)
+  } else if (process.argv.includes('--context-menu')) {
     const {verifyContextMenu}=await import('./context-menu-test.mjs')
     // A real blur dismisses menus. Keep the isolated test focused without
     // activating the window or taking focus away from the user's applications.
@@ -273,19 +286,7 @@ try {
   }
   const click=name=>page.locator('.zx-office').getByRole('button',{name,exact:true}).click()
   await page.getByText('未保存',{exact:true}).waitFor()
-  await page.locator('.zx-snapshot').waitFor()
-  await click('版本历史')
-  const history=page.locator('dialog.zx-history')
-  if (live) {
-    await history.locator('nav button').filter({hasText:'智询修改前'}).last().click()
-    await history.locator('article mark').first().waitFor()
-    assert.doesNotMatch(await history.locator('article p').first().innerText(),/HUMAN/)
-    assert.match(await history.locator('article p').last().innerText(),/HUMAN/)
-  }
-  await click('保留当前版本')
-  await history.locator('article p').filter({hasText:'HUMAN'}).first().waitFor()
-  await click('关闭版本历史')
-  console.log('PASS installed history and manual snapshot')
+  assert.equal(await page.locator('.zx-office [aria-label="版本历史"]').count(),0)
   await click('保存')
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   await click('新建')
@@ -297,10 +298,7 @@ try {
   await editor.getByText(/HUMAN/).first().waitFor({state:'attached'})
   assert.match(await editor.innerText(),/KW-001/)
   if (live) await panel.getByText(/智询已停写/).first().waitFor()
-  await click('版本历史')
-  await history.locator('nav button').filter({hasText:'手动保留'}).first().waitFor()
-  assert.equal(await history.locator('nav button').filter({hasText:'恢复草稿'}).count(),0)
-  await click('关闭版本历史')
+  assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
   }

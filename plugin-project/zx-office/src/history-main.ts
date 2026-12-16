@@ -1,7 +1,6 @@
 // Appended to the pinned Docs main module. Only the editor IPC sees DOCX bytes.
 import { safeStorage as zxProtection } from 'electron'
 import { stat as zxStat } from 'node:fs/promises'
-import { isDiskEncrypted as zxEncrypted } from './docx-encryption'
 
 let zxStore: WordHistory | undefined
 function zxHistory() {
@@ -47,7 +46,7 @@ function zxRegisterHistory() {
   ipcMain.handle('docs:zx-history', async (event, request) => {
     const wc = event.sender.id
     if (tornDownWcIds.has(wc) || !request) throw Error('文档已关闭。')
-    const {op,session,id,file,kind} = request
+    const {op,file} = request
     if (file !== null && (typeof file !== 'string' || !canDocWrite(wc,file))) throw Error('文档已切换。')
     const history = zxHistory()
     if (op === 'review-turns') {
@@ -55,22 +54,6 @@ function zxRegisterHistory() {
       if (!hash || (request.hash && request.hash !== hash)) return []
       return history.reviewTurns(file, hash, request.spans)
     }
-    if (op === 'list') return history.list(file,session)
-    if (op === 'saved') { history.saved(session); return true }
-    if (op === 'remove') { history.remove(id); return true }
-    if (op === 'preview' || op === 'restore') {
-      const item = history.read(id)
-      if (op === 'preview') return item.text
-      return { path:null, name:item.name.replace(/\.docx$/i,'')+'（恢复副本）.docx',
-        dataUrl:handOffBytes(item.bytes),hash:sha256Hex(item.bytes),recovered:true,encrypted:false }
-    }
-    if (op !== 'put' || !(request.data instanceof Uint8Array || request.data instanceof ArrayBuffer) || typeof request.text !== 'string')
-      throw Error('无法建立文档版本。')
-    const protectedDoc = () => (file && zxEncrypted(wc,file)) || snapshotDocPassword(wc,file).password
-    if (protectedDoc()) throw Error('密码文档不写入版本历史，请手动保存。')
-    const {bytes} = await materializeLazyDocx(Buffer.from(request.data))
-    if (tornDownWcIds.has(wc) || protectedDoc()) throw Error('文档状态变化，请重试。')
-    return history.put({session,file,kind,name:file ? basename(file) : String(request.name || '未命名.docx'),
-      text:request.text,bytes})
+    throw Error('不支持的文档请求。')
   })
 }

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Home, Icon, type Recent } from './home'
 import styles from './office.css'
-import {VersionHistory} from './history'
 import historyStyles from './history.css'
 import { SheetsPanel } from './sheets'
 
@@ -15,7 +14,7 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
-type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; protectedAt?:number; hasRecovery?:boolean; historyError?:string;hasFile?:boolean;scope?:string;sheet?:string }
+type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; hasFile?:boolean;scope?:string;sheet?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
 // Keep one live browsing context across workbench switches. Moving or removing
@@ -41,7 +40,7 @@ export class OfficeView {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
     if (data?.type === 'genoffice:disconnected') {
-      this.problem = this.kind==='docs'?'编辑器已断开。先复制尚未备份的文字，重连后可在版本历史找回草稿。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
+      this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
       this.onChange?.()
@@ -89,7 +88,7 @@ export class OfficeView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, ['save','save-as','open','new','recent','restore-version','checkpoint'].includes(op) ? 300000 : 15000)
+      }, ['save','save-as','open','new','recent'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -104,7 +103,6 @@ export class OfficeView {
 export function apply(ctx: Context) {
   const view = new OfficeView()
   const sheets = new OfficeView('sheets')
-  const request:typeof view.request=view.request.bind(view)
   ctx.effect(() => {
     const style = document.createElement('style')
     style.textContent = styles + historyStyles
@@ -114,7 +112,6 @@ export function apply(ctx: Context) {
   let current=false
   let showHome=true
   function Panel() {
-    const [historyOpen,setHistoryOpen]=useState(false)
     const [home,setHome]=useState(showHome)
     const [files,setFiles]=useState<Recent[]>([])
     const [issue,setIssue]=useState('')
@@ -147,7 +144,6 @@ export function apply(ctx: Context) {
       let wasDirty=view.state.dirty
       view.onChange = () => {
         if(view.state.dirty&&!wasDirty)setNotice(old=>old==='已保存'?'':old)
-        if(view.problem)setHistoryOpen(false)
         wasDirty=view.state.dirty
         render(n=>n+1)
       }
@@ -186,22 +182,14 @@ export function apply(ctx: Context) {
         {current&&<button className="zx-tab zx-current" aria-pressed={!home} disabled={busy} onClick={()=>switchPage(false)} title={view.state.name}>
           <strong>{view.state.name}</strong>{view.state.dirty&&<span>未保存</span>}{view.state.writing&&<span>写作中</span>}
         </button>}
-        <button disabled={busy||!view.state.ready||!!view.problem} onClick={()=>enter('new')} aria-label="新建" title="新建 Word 文档">＋</button>
         <div className="zx-gap"/>
-        {!home && !!view.state.protectedAt&&<small className="zx-snapshot" title={new Date(view.state.protectedAt).toLocaleTimeString()}>草稿已保留</small>}
-        <button aria-label="版本历史" disabled={busy||!view.state.ready||!!view.problem} onClick={()=>setHistoryOpen(true)}>
-          版本历史{view.state.hasRecovery&&<span className="zx-draft">有待恢复草稿</span>}
-        </button>
-        {!home&&<fieldset disabled={busy||!view.state.ready||!!view.problem}>
+        {!home&&<fieldset disabled={busy||!view.state.ready||!!view.problem||view.state.writing}>
+          <button onClick={()=>enter('new')} title="用空白文档替换当前文档">新建</button>
           <button onClick={()=>enter('open')}>打开</button>
           <button onClick={()=>save(false)}>保存</button>
           <button onClick={()=>save(true)}>另存为</button>
         </fieldset>}
       </header>
-      {historyOpen&&!view.problem&&<VersionHistory request={request} current={current} dirty={view.state.dirty}
-        writing={!!view.state.writing} close={()=>setHistoryOpen(false)}
-        open={()=>{current=true;switchPage(false);setHistoryOpen(false)}}/>}
-      {view.state.historyError&&<div role="alert">{view.state.historyError}</div>}
       {home?<Home recent={files} ready={view.state.ready&&!view.problem} busy={busy}
         current={current?view.state:undefined} enter={enter} error={view.problem||issue||notice}
         reload={()=>{setNotice('');setIssue('');if(view.problem)void view.start();else refresh(v=>v+1)}}/>:<>

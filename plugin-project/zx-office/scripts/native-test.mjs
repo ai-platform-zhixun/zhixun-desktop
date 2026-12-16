@@ -95,9 +95,9 @@ try {
   } else if (process.argv.includes('--turn')) {
     const { verifyTurn }=await import('./turn-test.mjs')
     await verifyTurn({app,page,frame,editor,composer,click,recent,out,file,live})
-  } else if (process.argv.includes('--history')) {
-    const { verifyHistory }=await import('./history-test.mjs')
-    await verifyHistory({service,origin,app,page,frame,editor,file,click,out})
+  } else if (process.argv.includes('--single')) {
+    const {verifySingleDocument}=await import('./single-document-test.mjs')
+    await verifySingleDocument({page,frame,editor,profile:join(temp,'engine')})
   } else if (process.argv.includes('--batch')) {
     if(!live||!process.env.MIMO_API_KEY)throw Error('Batch verification needs --live and a credential')
     const { verifyBatch }=await import('./batch-test.mjs')

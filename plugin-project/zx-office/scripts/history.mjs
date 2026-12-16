@@ -7,7 +7,6 @@ const store = JSON.stringify(source('history-store.ts'))
 const protection = JSON.stringify(source('history-protection.ts'))
 const hostManifest = JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/package.json'))
 const main = readFileSync(source('history-main.ts'),'utf8')
-const renderer = readFileSync(source('history-editor.ts'),'utf8')
 
 /** Connect the local version store and protect the native editor's own save commands. */
 export function withHistory(file,code,replace) {
@@ -42,15 +41,15 @@ export function withHistory(file,code,replace) {
       '\nconst zxDesktopManifest='+hostManifest+'\n'+main
   }
   if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts'))
-    return code+'\nimport { bindHistory } from '+guard+'\n'+renderer
+    return code+'\nimport { bindWriteCheck } from '+guard+"\nimport { isPhasedContentPending as zxLoading } from './phased-content'\n"
   if (file.endsWith('/apps/docs/src/renderer/ai/docs-skill.ts')) {
     change('executeTool: (call, signal) =>\n      executeTool(', 'executeTool: (call, signal) =>\n      guardDocumentTool(getEditor(),call,signal,()=>executeTool(')
     change('        getNotes?.(),\n      ),','        getNotes?.(),\n      )),')
     return code+'\nimport { guardDocumentTool } from '+guard+'\n'
   }
   if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
-    change('      void writeRecoveryCopyImpl(fileCtxRef.current)',`      if (fileCtxRef.current.doc?.encrypted) void writeRecoveryCopyImpl(fileCtxRef.current)`)
-    // An untitled document stays in the local recovery store until the user saves it.
+    change('      void writeRecoveryCopyImpl(fileCtxRef.current)',`      if (fileCtxRef.current.doc?.filePath) void writeRecoveryCopyImpl(fileCtxRef.current)`)
+    // An untitled draft must not silently acquire a path or overwrite an existing file.
     change("    window.addEventListener('ai-docs-run-done', handler)", "    if (autoSave) window.addEventListener('ai-docs-run-done', handler)")
     change('  }, [editor, save])\n\n  // Save runs ahead','  }, [editor, save, autoSave])\n\n  // Save runs ahead')
   }

@@ -14,3 +14,9 @@
 .ribbon-compact .ribbon-body {
   padding-bottom: 6px;
 }
+
+/* Auto margins center on the combined paper and markup. Keep the ruler's
+   hit targets in paper coordinates, including when it is toggled on later. */
+.doc-live > .ruler:has(+ .page-wrap.has-markup-area) {
+  translate: var(--zx-ruler-offset, 0px) 0;
+}
