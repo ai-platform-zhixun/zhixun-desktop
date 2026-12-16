@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
+import { withComposer } from './composer.mjs'
 import { withSheets } from './sheets.mjs'
 import { withTurnReview } from './turn-review.mjs'
 
@@ -42,6 +43,7 @@ const adapter = {
     const file = id.replaceAll('\\','/')
     const initialSource = source
     source = withSheets(file,source,replace,brand)
+    source = withComposer(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
       const hook='      </header>\n\n      {/* AI panel docks on the left'
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+replace(source,hook,'        <RibbonEdgeScroll />\n'+hook)
@@ -61,7 +63,7 @@ const adapter = {
     }
     source = withTurnReview(file, source, replace)
     if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
-      // The renderer can choose a supported model but never sees a credential
+      // The renderer receives the configured model but never sees a credential
       // or controls the destination of an authenticated request.
       const insert = "const SETTINGS_PATH = () => userDataPath('ai-settings.json')"
       let code = replace(source, insert, insert + '\n' + provider)
@@ -104,8 +106,7 @@ const adapter = {
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       const busy = 'const [busy, setBusy] = useState(false)'
-      const local=replace(source,'  openModelSettings: () => window.desktop.openAiModelSettings().catch(() => {}),','')
-      return replace(local,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
+      return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }
     if (file.endsWith('/apps/docs/src/renderer/App.tsx')) {
       // Hidden iframes start at 0 or the browser default 300 × 150. Measuring
@@ -154,11 +155,11 @@ const adapter = {
     if (source !== initialSource) return source
   }
 }
-if (process.argv.includes('--preview-docs')) {
-  assert.equal(process.argv[2], 'docs')
-  const { refreshDocs } = await import('./preview-docs.mjs')
-  await refreshDocs(runtime, async stage => {
-    const root = join(kw,'apps/docs')
+if (process.argv.includes('--preview-page')) {
+  const app = process.argv[2]
+  const { refreshPage } = await import('./preview-docs.mjs')
+  await refreshPage(runtime, app, async stage => {
+    const root = join(kw,'apps',app)
     process.chdir(root)
     await build({ root, plugins:[adapter], logLevel:'error',
       build:{outDir:join(stage,'out'),emptyOutDir:true} })

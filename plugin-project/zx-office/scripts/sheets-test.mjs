@@ -21,6 +21,10 @@ export async function verifySheets({page,app,out,click,service,origin,live}){
     await page.waitForTimeout(1200)
     console.log('Opened',await title.innerText(),(await frame.locator('body').innerText()).slice(0,200))
     assert.match(await frame.locator('.ai-panel-title').innerText(),/智询/)
+    if(process.argv.includes('--composer')){
+      const {verifyComposer}=await import('./composer-test.mjs')
+      return await verifyComposer({app,page,frame,out,sheets:true})
+    }
     if(process.argv.includes('--analysis')){
       const {verifyAnalysis}=await import('./sheets-analysis.mjs')
       return await verifyAnalysis({page,frame,grid,title,click,out,live})

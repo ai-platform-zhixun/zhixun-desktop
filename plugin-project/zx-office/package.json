@@ -14,7 +14,8 @@
   "peerDependencies": { "react": "18.3.1", "@deepseek-ai/cordis": "*" },
   "scripts": {
     "engine": "node --max-old-space-size=8192 scripts/engine.mjs",
-    "preview:docs": "node --max-old-space-size=8192 scripts/engine.mjs docs --preview-docs",
+    "preview:docs": "node --max-old-space-size=8192 scripts/engine.mjs docs --preview-page",
+    "preview:sheets": "node --max-old-space-size=8192 scripts/engine.mjs sheets --preview-page",
     "native:sheets": "pwsh -NoProfile -File scripts/sheets-engine.ps1",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/preview.mjs",

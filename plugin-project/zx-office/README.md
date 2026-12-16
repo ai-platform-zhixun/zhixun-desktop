@@ -14,7 +14,7 @@ Windows 本机候选预览 v0.3.4。用桌面快捷方式进入「工作台 → 
 - 分段同写时，可让智询在文末续写，自己修改前面的原文。长文写作按完整内容块显示。修改正在生成的草稿时，本轮停写并保留当前正文。整篇改写期间编辑原文也会停写，未经手改的临时草稿会撤掉。检查正文后手动保存，继续时请指定起点。发生并发修改时不提供整篇回滚或一键重放。
 - 单次模型请求连续 45 秒无正文或工具进展，或总计达到 180 秒时中止。长文写作遇到空结果、网络中断或格式异常且没有有效内容块时，最多自动重试一次。已有完整内容块时，停止或断流可选「采用」或「放弃」。尚未闭合的末段和识别出的工具标记不会写入。采用后检查末段再续写。不会自动合并冲突内容。
 - 顶部「智询」回首页，文档标签返回编辑。回主界面时保留同一编辑器。工作台当前为单文档，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话和版本。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
-- 工作台的会话由编辑器本地保存，与智询主界面会话分开。选择 AI 命令或发送消息时，会向 MiMo Token Plan 中国区接口发送指令、文档上下文和必要的历史。仅用有权限处理的材料。默认 mimo-v2.6-flash，可切换 mimo-v2.6-pro。凭据来自启动进程的 MIMO_API_KEY，模型地址固定，不将密钥写入设置或交给网页。MCP 保留且关闭。
+- 工作台的会话由编辑器本地保存，与智询主界面会话分开。选择 AI 命令或发送消息时，会向 MiMo Token Plan 中国区接口发送指令、文档上下文和必要的历史。仅用有权限处理的材料。当前沿用本机已配置的模型，未配置时默认 mimo-v2.6-flash。Word 和 Excel 输入区均不提供模型选择。凭据来自启动进程的 MIMO_API_KEY，模型地址固定，不将密钥写入设置或交给网页。MCP 保留且关闭。
 
 ## 版本历史与恢复
 
@@ -32,11 +32,15 @@ v0.3.1 可用框选的销售明细生成跨表汇总和原生图表。选中含�
 
 src/sheets.tsx 管理工作台标题栏和最近列表。scripts/sheets.mjs 将 src/sheets-editor.ts、src/sheets-main.ts 接入原生选区、编辑日志、文件选择和保存流程。scripts/sheets-engine.ps1 在本机用 stable MSVC Rust、Visual Studio C++ Build Tools 和两个 Cargo.lock 构建 XLSX 引擎及 Windows 剪贴板助手。默认离线使用 runtime/sheets-vendor 或本机 Cargo 缓存。先运行 npm.cmd run native:sheets 再打包。源码备份不包含原版工程、运行时和编译缓存。
 
+## 工作台聊天记录
+
+本机桌面预览的默认会话目录为 `dist/dce-super-harness/preview/local-data/profile/zx-office/word-preview/projects/default/chats/`（相对桌面仓库根目录）。Word 和 Excel 共用该存储服务，工作簿会话按工作簿路径解析。项目索引 `projects/index.json` 记录路径映射。每个会话记录为本地 JSONL，重开文件读取最近 200 条消息。未命名文件先使用临时会话，首次保存后再绑定文件。首个问题通常在助手回复时一起写入。Word 的「新对话」会重置屏幕和当前对话上下文，保留磁盘历史，重开原文件仍可见。发送文档本身不会带上本机聊天记录。主页面的 `profile/sessions/` 独立管理，不同步工作台聊天。保护本机配置目录，日志可能包含输入内容和文档片段。
+
 ## 开发和测试
 
 Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、桌面打包缓存 zx-code-workbench-candidate-011 与 visual-studio-1.8.123 的预览清单。保留本机目录，安装包引用这里的运行时。无需重新安装依赖。
 
-仅更新桌面预览版的 Word 页面时，运行 `npm.cmd run preview:docs`。脚本单独构建页面，校验并写入新资源，最后切换入口。旧入口保留在 `.evidence`，已打开的文档仍使用原资源。保存后退出并重开桌面预览即可生效，无需重新打包安装。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写和修订定位。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
+更新本机桌面预览的 Word 或 Excel 页面时，分别运行 `npm.cmd run preview:docs` 或 `npm.cmd run preview:sheets`。脚本单独构建页面，校验并写入新资源，最后切换入口。旧入口保留在 `.evidence`，已打开的文档仍使用原资源。保存后退出并重开桌面预览即可生效，无需重新打包安装。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写和修订定位。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
 
 完整开发与打包流程使用下列命令。
 
@@ -50,6 +54,8 @@ npm.cmd test
 node scripts/home-test.mjs
 node scripts/native-test.mjs
 node scripts/native-test.mjs --recovery
+node scripts/native-test.mjs --composer
+node scripts/native-test.mjs --sheets --composer
 node scripts/native-test.mjs --turn
 node scripts/native-test.mjs --turn --live
 node scripts/native-test.mjs --history
@@ -66,7 +72,7 @@ node scripts/desktop-test.mjs --ribbon
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头和横向滚动。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写 runtime/native-brand-0.3.1，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--history 在合成样本上中断独立编辑器，验证重连、恢复副本、外部变更拦截和人工内容保留。以下命令会消耗真实模型用量，按验收需要运行。
 

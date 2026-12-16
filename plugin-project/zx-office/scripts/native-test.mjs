@@ -84,7 +84,10 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (markupPages) {
+  if (process.argv.includes('--composer')) {
+    const {verifyComposer}=await import('./composer-test.mjs')
+    await verifyComposer({app,page,frame,out,click,recent,profile:join(temp,'engine')})
+  } else if (markupPages) {
     await markupPages.verifyMarkupPages({app,page,frame,editor,out})
   } else if (process.argv.includes('--turn')) {
     const { verifyTurn }=await import('./turn-test.mjs')

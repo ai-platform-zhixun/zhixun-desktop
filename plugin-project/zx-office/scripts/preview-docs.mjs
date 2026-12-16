@@ -7,16 +7,18 @@ import { basename, dirname, join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
-export async function refreshDocs(runtime, buildPage) {
+export async function refreshPage(runtime, app, buildPage) {
+  assert.ok(app === 'docs' || app === 'sheets')
+  const label = app === 'docs' ? 'word' : 'excel'
   const plugin = resolve(import.meta.dirname, '..')
   const base = join(plugin,'runtime')
   assert.equal(dirname(runtime),base)
   assert.match(basename(runtime),/^native-brand-\d+\.\d+\.\d+$/)
-  const live = join(runtime,'docs/out/renderer')
+  const live = join(runtime,app,'out/renderer')
   const entry = join(live,'index.html')
   for (const path of [entry,join(live,'assets')]) assert.equal(await realpath(path),path)
   const original = await readFile(entry)
-  const stage = await mkdtemp(join(base,'zx-docs-'))
+  const stage = await mkdtemp(join(base,'zx-'+app+'-'))
   const previous = process.cwd()
   try {
     await buildPage(stage)
@@ -39,12 +41,12 @@ export async function refreshDocs(runtime, buildPage) {
     const evidence = join(plugin,'.evidence')
     await mkdir(evidence,{recursive:true})
     assert.equal(await realpath(evidence),evidence)
-    await writeFile(join(evidence,'word-preview-'+digest(original)+'.html'),original)
+    await writeFile(join(evidence,label+'-preview-'+digest(original)+'.html'),original)
     for (const {source,dest} of fresh) await copyFile(source,dest,constants.COPYFILE_EXCL)
     assert.equal(digest(await readFile(entry)),digest(original),'Preview changed while building')
     if (!html.equals(original)) await rename(join(page,'index.html'),entry)
     assert.equal(digest(await readFile(entry)),digest(html))
-    console.log('Word preview',digest(original),'->',digest(html),fresh.length,'new assets')
+    console.log(label+' preview',digest(original),'->',digest(html),fresh.length,'new assets')
   } finally {
     process.chdir(previous)
     assert.equal(await realpath(stage),stage)

@@ -6,7 +6,9 @@ import { promisify } from 'node:util'
 import { readFile, writeFile, stat, utimes, readdir, mkdir, copyFile } from 'node:fs/promises'
 
 export async function nativePicker(path){
-  await promisify(execFile)('pwsh',['-NoProfile','-File',join(import.meta.dirname,'dialog.ps1'),'-Path',path],{windowsHide:true,timeout:18000})
+  // Only the isolated native test owns its editor directly. Never drive a daily preview's picker.
+  const owner = process.argv[1] === join(import.meta.dirname,'native-test.mjs') ? ['-OwnerPid',String(process.pid)] : []
+  await promisify(execFile)('pwsh',['-NoProfile','-File',join(import.meta.dirname,'dialog.ps1'),'-Path',path,...owner],{windowsHide:true,timeout:18000})
 }
 
 export async function verifyHistory({service,origin,app,page,frame,editor,file,click,out}) {
