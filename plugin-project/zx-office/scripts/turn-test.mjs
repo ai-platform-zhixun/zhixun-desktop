@@ -20,14 +20,18 @@ async function replay(frame,out) {
   assert.equal(paragraphs.join('').match(/\p{Script=Han}/gu).length,506)
   await frame.locator('html').evaluate((_,parts)=>{
     const listeners = new Set()
-    let round=0
+    let round=0, revised=false
     Object.assign(window.desktop,{
       onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
       async aiStreamCancel(){},
       async aiStream({requestId,tools,messages}){
         const send=chunk=>listeners.forEach(fn=>fn({requestId,...chunk}))
         if(tools.length){
-          if(messages.at(-1).role==='tool'){
+          if(messages.at(-1).role==='tool' && round===1 && !revised){
+            revised=true
+            send({type:'tool-call',toolCall:{name:'replace_blocks',id:crypto.randomUUID(),
+              input:{startBlockIndex:4,endBlockIndex:9,html:parts.slice(1,7).map(t=>'<p>'+t+'</p>').join('')}}})
+          }else if(messages.at(-1).role==='tool'){
             send({type:'delta',text:['已在合同末尾补充交付验收细则，原有三段保持不变。','已追加复核要求。','已修改交付地点。'][round-1]})
           }else{
             round++
@@ -37,7 +41,7 @@ async function replay(frame,out) {
               input:{plan:round===1?'交付验收细则':'复核要求',afterBlockIndex:round===1?2:10}}})
           }
         }else{
-          const rows=round===1?parts:['双方另行复核。']
+          const rows=round===1?parts.map((p,i)=>i>0&&i<7?'过程草稿'+i:p):['双方另行复核。']
           send({type:'delta',text:rows.map(t=>'<p>'+t+'</p>').join('')})
         }
         send({type:'done'})
@@ -101,6 +105,8 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await frame.locator('.rev-bubble').count(),0)
   const before=await editor.innerText()
   assert.ok(before.includes(human)&&before.includes('验收'))
+  assert.doesNotMatch(before,/过程草稿/)
+  assert.equal(await first.locator('.zx-overlap').count(),0)
   const checkMargin=async()=>{
     const bounds=await margin.evaluate(el=>{
       const cards=Array.from(el.querySelectorAll('.zx-turn'),node=>node.getBoundingClientRect())

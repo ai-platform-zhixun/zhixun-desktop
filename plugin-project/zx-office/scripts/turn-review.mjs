@@ -40,6 +40,37 @@ export function withTurnReview(file, code, replace) {
     const mark = '.create({ author: track.author, date })'
     if (code.split(mark).length !== 7) throw Error('Tracked AI text hooks changed')
     code = code.replaceAll(mark, '.create({ author: track.author, date, zxTurn: track.zxTurn ?? null })')
+    // A model can rewrite its own draft several times within one reply.
+    // Keep only the final insertion, never consume another turn or reviewer.
+    change("if (editor.state.doc.textBetween(from, to, '\\n').trim() === '') {",
+      "if (zxOwnDraft(editor.state.doc, from, to, track) || editor.state.doc.textBetween(from, to, '\\n').trim() === '') {")
+    change(`    tr.insert(to, nodes)
+    if (inserted > 0) tr.addMark(to, to + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.setSelection(TextSelection.create(tr.doc, to, to + inserted))`, `    const own = zxOwnDraft(tr.doc, from, to, track)
+    const at = own ? from : to
+    tr.replaceWith(at, to, nodes)
+    if (inserted > 0) tr.addMark(at, at + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    if (!own) tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.setSelection(TextSelection.create(tr.doc, at, at + inserted))`)
+    return code + `
+function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTrack) {
+  if (!track.zxTurn || to <= from) return false
+  let valid = true, found = false
+  doc.nodesBetween(from, to, node => {
+    if (!valid) return false
+    if (node.isText) {
+      found = true
+      valid = node.marks.some(m => m.type.name === 'ins' && m.attrs.zxTurn === track.zxTurn &&
+        m.attrs.author === track.author) &&
+        !node.marks.some(m => ['del', 'comment', 'rprChange'].includes(m.type.name))
+    } else if (!TRACKABLE_TYPES.has(node.type.name) || !node.content.size ||
+        node.attrs.blockRevision || node.attrs.pPrChange || node.attrs.paraMarkDel ||
+        node.attrs.numberingChange || node.attrs.sectPrChange) valid = false
+    return valid
+  })
+  return valid && found
+}`
   }
   if (file.endsWith('/ai/ops.ts')) {
     change('track?: { author: string } | null', 'track?: { author: string; zxTurn?: string } | null')
@@ -52,6 +83,8 @@ export function withTurnReview(file, code, replace) {
       `const zxTurn = tracked.find(t => t.getMeta('zxTurn'))?.getMeta('zxTurn') ?? null
           const insMark = insType.create({ author, date: now, move: moveId, zxTurn })`)
     after('          const delMark = delType.create({', '            zxTurn,')
+    code = code.replaceAll('m.type === insType && m.attrs.author === author',
+      'm.type === insType && m.attrs.author === author && (m.attrs.zxTurn ?? null) === zxTurn')
     after('export interface RevisionRange {', '  zxTurn?: string')
     change('export function collectRevisions(doc: PmNode)', 'export function collectRevisions(doc: PmNode, byTurn = false)')
     after("      const author = String(src.attrs.author ?? '')", '      const zxTurn = byTurn ? src.attrs.zxTurn ?? undefined : undefined')
