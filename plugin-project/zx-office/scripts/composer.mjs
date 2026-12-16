@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+// The workbenches are isolated frames. Bring in just the desktop action's SVGs,
+// rules and resolved colors at build time, without loading the host UI runtime.
+const client = new URL('../../../packages/client/', import.meta.url)
+const bar = 'ui-conversation/src/client/skeleton/InputBar'
+const load = path => readFileSync(new URL(path, client), 'utf8').replaceAll('\r\n', '\n')
+const source = load(bar + '.tsx')
+const styles = load(bar + '.module.css')
+const theme = load('ui-theme/src/styles/design-platform.css')
+
+function required(text, pattern) {
+  const match = text.match(pattern)
+  assert.ok(match, 'Desktop composer source changed: ' + pattern)
+  return match[1]
+}
+const stop = required(source, /{primaryStops \? \(\s*(<svg\b[^]*?<\/svg>)/)
+const send = required(source, /<IconTriangleRightFillRegular [^]*?\) : \(\s*(<svg\b[^]*?<\/svg>)/)
+assert.match(stop, /<rect /)
+assert.match(send, /<path /)
+function palette(scope) {
+  const rules = [...theme.matchAll(/^([^{\n]+) \{([^}]+)\}/gm)]
+    .filter(([, selector]) => selector === scope).map(([, , body]) => body).join('\n')
+  return ['button-info-fill', 'button-info-hover', 'label-on-color'].map(name => {
+    const key = '--dsw-alias-' + name
+    const token = required(rules, new RegExp(key + ': var\\((--[\\w-]+)\\)'))
+    const value = required(rules, new RegExp(token + ': ([^;]+);'))
+    return key + ': ' + value + ';'
+  }).join('\n')
+}
+const light = palette('body')
+const dark = palette('body[data-ds-dark-theme]')
+const selector = '.ai-input-footer .ai-send-btn'
+const css = `
+${selector} {
+  ${light}
+  ${required(styles, /^\.primary \{([^}]+)\}/m)}
+  box-sizing: border-box;
+  padding: 0;
+  margin-left: auto;
+}
+[data-theme='dark'] ${selector} { ${dark} }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) ${selector} { ${dark} }
+}
+@media (hover: hover) {
+  ${selector}:hover:not(:disabled) { ${required(styles, /\.primary:hover:not\(:disabled\) \{([^}]+)\}/)} }
+}
+${selector}:disabled { ${required(styles, /^\.primary:disabled \{([^}]+)\}/m)} }
+`
+
+export function withComposer(file, code, replace) {
+  if (!/\/apps\/(docs|sheets|slides)\/src\/renderer\//.test(file)) return code
+  if (file.endsWith('/renderer/main.tsx')) {
+    return replace(code, "import '@genoffice/ui/ai-model-picker.css'\n", '')
+  }
+  if (file.endsWith('/renderer/styles.css')) {
+    const old = required(code, /(\/\* icon-only enter key:[^]*?\.ai-send-btn\.ai-stop-btn:hover \{[^}]*\})/)
+    return replace(code, old, css)
+  }
+  if (!/\/ai\/Ai(Chat)?Panel\.tsx$/.test(file)) return code
+  const change = (from, to = '') => { code = replace(code, from, to) }
+  change('  AiModelPicker,\n  type AiModelPickerBridge,\n')
+  change(required(code, /(const MODEL_BRIDGE: AiModelPickerBridge = \{[^]*?\n\}\n\n)/))
+  change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n')
+  change(required(code, /(import sendEnterOn [^\n]+\nimport sendEnterOff [^\n]+\nimport sendStop [^\n]+\n)/))
+  if(file.includes('/apps/slides/')){
+    change('<img src={sendStop} alt="" aria-hidden />',stop)
+    change('<img src={input.trim() ? sendEnterOn : sendEnterOff} alt="" aria-hidden />',send)
+    return code
+  }
+  change(required(code, /(          sendIconEnabled=\{<img [^\n]+\n          sendIconDisabled=\{<img [^\n]+\n          stopIcon=\{<img [^\n]+)/),
+    '          sendIconEnabled={' + send + '}\n          stopIcon={' + stop + '}')
+  return code
+}

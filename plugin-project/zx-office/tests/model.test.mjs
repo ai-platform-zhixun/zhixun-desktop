@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { modelEvents, startModelBridge } from '../src/model.ts'
+import { readFile } from 'node:fs/promises'
+import { version } from '../scripts/version.mjs'
+
+test('host resolves each selection, maps editor tools, does not share a session or provider credentials',async()=>{
+  let model='first'
+  const requests=[]
+  const host={ get(name){
+    if(name==='agentDefaultModel')return {currentSelection:()=>({provider:'host',model})}
+    if(name==='llm')return {async *stream(req){
+      requests.push(req)
+      yield {type:'text-delta',text:'ok',index:0}
+      yield {type:'block-end',index:0,block:{type:'text',text:'ok'}}
+      yield {type:'block-end',index:1,block:{type:'tool-call',id:'call',name:'read_blocks',arguments:'{"start":1}'}}
+      yield {type:'finish',reason:{kind:'tool-calls'}}
+    }}
+  }}
+  const input={settings:{apiKey:'ignored'},sessionId:'ignored',system:'text',messages:[
+    {role:'user',text:'test'},
+    {role:'assistant',text:'',toolCalls:[{name:'read_blocks',id:'1',input:{}}]},
+    {role:'tool',results:[{id:'1',output:'abc'}]}],
+    tools:['web_search','generate_image','analyze_media','image_search','insert_image','read_blocks']
+      .map(name=>({name,description:name,inputSchema:{type:'object'}}))}
+  for(model of ['first','second']){
+    const result=await Array.fromAsync(modelEvents(host,input,new AbortController().signal))
+    assert.deepEqual(result.map(e=>e.type),['delta','tool-call','done'])
+    assert.deepEqual(result[1].toolCall.input,{start:1})
+    const req=requests.at(-1)
+    assert.equal(req.model,model)
+    assert.equal(req.provider,'host')
+    assert.equal(req.sessionId,undefined)
+    assert.equal(req.settings,undefined)
+    assert.equal(req.messages[2].toolCallId,'1')
+    assert.deepEqual(req.tools.map(t=>t.name),['read_blocks'])
+  }
+})
+test('model relay rejects anonymous and browser requests, fails closed without host', async()=>{
+  const bridge=await startModelBridge()
+  try{
+    const post=headers=>fetch('http://127.0.0.1:'+bridge.port+'/model',{method:'POST',headers,body:'{}'})
+    assert.equal((await post({})).status,403)
+    const auth={authorization:'Bearer '+bridge.secret}
+    assert.equal((await post({...auth,origin:'http://127.0.0.1'})).status,403)
+    assert.equal((await (await post(auth)).json()).type,'error')
+  }finally{bridge.close()}
+})
+test('shared engine has no independent web search, cloud authentication or Zotero handlers',async()=>{
+  const root=new URL('../runtime/native-brand-'+version+'/',import.meta.url)
+  const manifest=JSON.parse(await readFile(new URL('shell/package.json',root),'utf8'))
+  assert.equal(manifest.main,'out/main/local-only.cjs')
+  for(const app of ['docs','sheets','slides','shell']){
+    const code=await readFile(new URL(app+'/out/main/index.js',root),'utf8')
+    const forbidden=code.match(/search\.parallel\.ai\/mcp|parallelMcpSearch|duckduckgo\.com|api\/office_addin_auth|ai:gsk-login|ai:web-search|ai:image-search|ai:fetch-image|ai:generate-image|ai:analyze-media|zotero:command|resolveProxy\("https:\/\/www\.genspark\.ai/)
+    assert.equal(forbidden?.[0],undefined,app+' contains '+forbidden?.[0])
+  }
+})

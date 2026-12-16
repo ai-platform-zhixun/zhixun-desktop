@@ -1,0 +1,44 @@
+/* Map the newer GenOffice edge controls to the KW toolbar theme. */
+.ribbon .ribbon-edge {
+  --toolbar-ink: var(--text-secondary);
+  --toolbar-field-border: var(--border-strong);
+  --ribbon-edge-bg: var(--chrome-bg);
+}
+
+/* Preserve the row height when replacing the 5px scrollbar with the arrows. */
+.ribbon-body::-webkit-scrollbar {
+  display: none;
+}
+
+.ribbon-body,
+.ribbon-compact .ribbon-body {
+  padding-bottom: 6px;
+}
+
+/* Auto margins center on the combined paper and markup. Keep the ruler's
+   hit targets in paper coordinates, including when it is toggled on later. */
+.doc-live > .ruler:has(+ .page-wrap.has-markup-area) {
+  translate: var(--zx-ruler-offset, 0px) 0;
+}
+
+/* Only the overflowing edge fades. The chevron stays sharp and the extra
+   pixels of the fade don't intercept a partially visible command. */
+.ribbon .ribbon-edge {
+  --fade-toward: right;
+  background: transparent;
+}
+.ribbon .ribbon-edge-start:dir(ltr),
+.ribbon .ribbon-edge-end:dir(rtl) { --fade-toward: left; }
+.ribbon .ribbon-edge::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset-block: 0;
+  width: 62px;
+  background: linear-gradient(to var(--fade-toward), transparent, var(--ribbon-edge-bg) 84%);
+  backdrop-filter: blur(5px);
+  mask-image: linear-gradient(to var(--fade-toward), transparent, black 65%);
+}
+.ribbon .ribbon-edge-end::before { inset-inline-end: 0; }
+.ribbon .ribbon-edge-start::before { inset-inline-start: 0; }
+.ribbon .ribbon-edge svg { position: relative; }

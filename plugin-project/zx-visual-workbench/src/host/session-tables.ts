@@ -19,9 +19,17 @@ export interface SessionInput {
   attachments: readonly FileAttachmentRef[]
   read?: (ref: FileAttachmentRef, signal: AbortSignal) => AsyncIterable<Uint8Array>
   projectSource?: (sourceId: string) => Promise<{ projectId: string; rows: Record<string, unknown>[] }>
-  creationComponents?: readonly import('../shared/types').CreationComponent[]
-  creationTemplate?: WorkbenchDoc
-  canvas?: import('../shared/project-conversation').SessionCanvasContext
+  creationComponents?: readonly import('../shared/types').CreationComponent[] | undefined
+  creationTemplate?: WorkbenchDoc | undefined
+  galleryDraft?: boolean | undefined
+  draftRequirements?: string | undefined
+  draftSubject?: string | undefined
+  draftQuickPlan?: import('../shared/draftPlans').DraftPlanId
+  semanticDraft?: true
+  confirmedDraftTarget?: true
+  confirmedDraftFocus?: string | undefined
+  historicalDraft?: true
+  canvas?: import('../shared/project-conversation').SessionCanvasContext | undefined
   signal: AbortSignal
 }
 

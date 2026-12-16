@@ -1,0 +1,89 @@
+  // Within the pinned Sheets App. Reuse its active editor, journal and save gate.
+  const zxHandlers=useRef<{
+    status:()=>object
+    request:(op:string,key?:string)=>Promise<unknown>
+  }|null>(null)
+  function zxDirtySheet(){
+    const state=lazyWorkbookRef.current
+    return !!state && (journalSize(state.editJournal)>0 || redactionsPendingSave() || slicersDirtyRef.current)
+  }
+  function zxScopeName(scope:FrozenSelection|null|undefined){
+    if(!scope)return ''
+    return univerRef.current?.univerAPI.getActiveWorkbook()?.getSheetBySheetId(scope.sheetId)?.getSheetName()??''
+  }
+  function zxQuotedScope(scope:FrozenSelection|null){
+    if(!scope)return undefined
+    const label=scopeLabel(scope.a1,scope.columns??null,t)
+    return {label:zxScopeName(scope)+' · '+label}
+  }
+  // A recovery or password prompt needs the editor in front before the
+  // workbook can finish opening. Keep the native loading/save guard active.
+  const zxPrompt=useRef<(()=>void)|null>(null)
+  useEffect(()=>{
+    if(recoveryPrompt||encryptedPasswordPrompt)zxPrompt.current?.()
+  },[recoveryPrompt,encryptedPasswordPrompt])
+  const zxTarget=aiRunScope===undefined?(aiScopeDismissed?null:aiScope):aiRunScope
+  zxHandlers.current={
+    status:()=>({
+      name:workbookFile?.name??'Excel 工作台', dirty:zxDirtySheet(), writing:aiBusy,
+      ready:!!univerRef.current&&!workbookOpeningRef.current,
+      hasFile:!!lazyWorkbookRef.current,
+      path:workbookFile&&!workbookFile.needsSaveAs?workbookFile.path:'',
+      scope:zxTarget?.a1??'',sheet:zxScopeName(zxTarget),
+    }),
+    request:async(op,key)=>{
+      if(op==='list')return window.desktopApi.zxList()
+      if(aiBusy||runStartingRef.current||agentLoopRef.current?.busy)throw Error('请等待智询完成，或先停止生成。')
+      if(workbookOpeningRef.current||saveGateRef.current.busy)throw Error('正在打开或保存工作簿，请稍后再试。')
+      if(op==='new'||op==='recent'||op==='open'){
+        if(op==='recent'&&(!key||!/^[0-9a-f]{64}$/.test(key)))throw Error('请重新选择工作簿。')
+        if(!await commitActiveEditor()||zxDirtySheet())throw Error('当前工作簿尚未保存，请先保存再切换。')
+        const previous=lazyWorkbookRef.current
+        const opening=handleInspectWorkbook(op==='new'?'new':op==='recent'?key:undefined)
+        if(op!=='recent'){
+          await opening
+          return previous!==lazyWorkbookRef.current
+        }
+        const prompt=new Promise<'prompt'>(resolve=>{zxPrompt.current=()=>resolve('prompt')})
+        try{
+          return await Promise.race([opening.then(()=>previous!==lazyWorkbookRef.current),prompt])
+        }finally{zxPrompt.current=null}
+      }
+      if(op==='save'||op==='save-as'){
+        if(!lazyWorkbookRef.current)throw Error('请先打开工作簿。')
+        const result=await handleSave(op)
+        return result.ok
+      }
+      throw Error('未知表格操作。')
+    },
+  }
+  useEffect(()=>{
+    const origin=new URL(location.href).searchParams.get('zxHost')
+    if(!origin||parent===window||!(origin==='dsh-app://app'||/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)))return
+    let previous=''
+    let disposed=false
+    const handled=new Set<string>()
+    const send=(payload:object)=>{if(!disposed)parent.postMessage({type:'zx-office',...payload},origin)}
+    const publish=()=>{
+      const state=zxHandlers.current?.status()
+      const next=JSON.stringify(state)
+      if(next!==previous){previous=next;send({state})}
+    }
+    const receive=async(e:MessageEvent)=>{
+      if(e.origin!==origin||e.source!==parent||e.data?.type!=='zx-office:request')return
+      const {id,op,key}=e.data
+      if(typeof id!=='string'||handled.has(id))return
+      handled.add(id)
+      if(handled.size>256)handled.delete(handled.values().next().value!)
+      try{
+        const value=await zxHandlers.current!.request(op,key)
+        publish()
+        send({id,value})
+      }
+      catch(error){send({id,error:error instanceof Error?error.message:'表格操作失败'})}
+      publish()
+    }
+    window.addEventListener('message',receive)
+    const interval=setInterval(publish,220)
+    return ()=>{disposed=true;clearInterval(interval);window.removeEventListener('message',receive)}
+  },[])

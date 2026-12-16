@@ -1,28 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactElement, ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { ReactElement } from 'react'
 import type { Lang } from '../i18n'
 import { registry } from '../registry'
 import { WorkbenchPage } from '../runtime/WorkbenchPage'
-import { VW, kindColor } from '../runtime/BlockFrame'
+import { VW, kindColor, InspectDataset } from '../runtime/BlockFrame'
 import { FilterStore } from '../runtime/eventBus'
 import { SchemaForm, text } from './SchemaForm'
 import type { Page, WorkbenchDoc } from '../../shared/types'
-import { duplicateBlock, moveBlock, pageTemplate, removeBlock, replaceSourceRows } from '../../shared/editing'
+import { duplicateBlock, moveBlock, pageTemplate, removeBlock } from '../../shared/editing'
 import type { TemplateScope } from '../../shared/editing'
 import { api, ApiError } from '../api'
 import type { WorkbenchReceipt } from '../sessionNavigation'
 import { WorkspaceStage } from './WorkspaceStage'
-import { WorkspaceData } from './WorkspaceData'
+import { WorkspaceData, type EvidenceRequest } from './WorkspaceData'
+import { datasetPresentation } from './datasetPresentation'
 import { normalizeLayout, PRESET_PANES, WORKSPACE_PRESETS } from './workspaceLayout'
 import type { DockPane, WorkspaceLayout, WorkspacePreset } from './workspaceLayout'
 import { componentsForCategory } from './componentCategories'
-import { recommendComponentBinding } from './componentRecommendations'
 import {
   BlockPropsPanel, DataBindingPanel, InteractionsPanel, PageSettingsPanel,
-  SmallButton, Segmented, TextField,
+  SmallButton, TextField,
 } from './BuilderPanels'
 
 export interface BuilderPageProps {
+  evidence?: EvidenceRequest
   lang: Lang
   t: (key: string) => string
   doc: WorkbenchDoc
@@ -41,10 +42,12 @@ export interface BuilderPageProps {
   onSave: (fork?: boolean) => Promise<void>
   onOpenLatest: () => Promise<void>
   onOpenLibrary: () => void
+  insertBar?: ReactElement
   onImport: (file: File) => Promise<void>
-  chat?: ReactNode
-  initialChatOpen?: boolean
-  generation?: { doc: WorkbenchDoc; pageId?: string; canApply: boolean; onApply: () => void; onDismiss: () => void }
+  onAddSampleDataset?: (id: string) => string
+  chatOpen?: boolean
+  onChatOpen?: (open: boolean) => void
+  generation?: { doc: WorkbenchDoc; pageId?: string; message?: string; canApply: boolean; onApply: () => void; onDismiss: () => void }
   onUndoGeneration?: () => void
 }
 
@@ -88,9 +91,10 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
     const pane = PRESET_PANES[layout.preset]
     return pane === 'chat' ? undefined : pane
   })
-  const [chatOpen, setChatOpen] = useState(props.initialChatOpen === true)
-  const chatUsed = useRef(false)
-  if (chatOpen) chatUsed.current = true
+  const openDock = (pane: 'data' | 'properties') => {
+    setDockPane(pane)
+    setLayout(current => ({ ...current, position: pane === 'data' ? 'bottom' : 'right' }))
+  }
   const updateLayout = (value: WorkspaceLayout) => {
     setLayout(value)
     try { localStorage.setItem('zx-visual-workbench:layout', JSON.stringify(value)) } catch {}
@@ -98,7 +102,7 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
   const changePreset = (preset: WorkspacePreset) => {
     updateLayout({ ...layout, preset, position: preset === 'audit' ? 'bottom' : 'right' })
     const pane = PRESET_PANES[preset]
-    setChatOpen(pane === 'chat' && props.chat !== undefined)
+    props.onChatOpen?.(pane === 'chat')
     setDockPane(pane === 'chat' ? undefined : pane)
     setPreview(preset === 'present')
   }
@@ -111,9 +115,20 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
   const [dataStatus, setDataStatus] = useState<{ text: string; error: boolean }>()
   const layoutComponents = useMemo(() => componentsForCategory(registry.all(), 'layout'), [])
   const page = doc.pages.find(entry => entry.id === pageId)
+  const display = useMemo(() => datasetPresentation(doc, pageId, lang), [doc, pageId, lang])
+  const displayPage = display.pages.find(item => item.id === pageId)
+  const [evidence, setEvidence] = useState<EvidenceRequest>()
+  useEffect(() => {
+    setEvidence(props.evidence)
+    if (props.evidence) {
+      setDockPane('data')
+      setLayout(current => ({ ...current, position: 'bottom' }))
+    }
+  }, [props.evidence, pageId])
   const selectedIndex = page?.blocks.findIndex(block => block.id === selectedBlockId) ?? -1
   const selected = page?.blocks[selectedIndex]
   const chosen = new Set(props.selectedBlockIds ?? (selectedBlockId ? [selectedBlockId] : []))
+  const bindingTarget = selected ?? page?.blocks.find(item => chosen.has(item.id) && !registry.get(item.componentId)?.dataOptional)
   const grouped = selected?.groupId
   useEffect(() => {
     if (selectedBlockId !== undefined) setPreview(false)
@@ -126,16 +141,8 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
   const changeGroup = (groupId?: string) => updatePage(entry => ({ ...entry,
     blocks: entry.blocks.map(block => chosen.has(block.id) ? { ...block, groupId } : block) }))
   const bindSelection = () => {
-    const available = doc.dataSources.find(source => source.id === bulkSource)
-    if (!available) return
-    updatePage(entry => ({ ...entry, blocks: entry.blocks.map(block => {
-      if (!chosen.has(block.id) || block.binding.sourceId === available.id && !block.binding.pending) return block
-      const definition = registry.get(block.componentId)
-      if (!definition) return block
-      const recommendation = recommendComponentBinding(definition, [available], available.id)
-      return { ...block, binding: { sourceId: available.id, mapping: recommendation?.mapping ?? {}, transforms: [],
-        ...(recommendation || definition.dataOptional ? {} : { pending: true as const }) } }
-    }) }))
+    setRightPanel('data')
+    openDock('properties')
   }
   const addComponent = (id: string) => {
     props.onAddComponent(id)
@@ -176,7 +183,7 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
           ))}
         </div>
         <div style={{ padding: '8px 10px', minHeight: 0, overflowY: 'auto' }}>
-          {selected === undefined && rightPanel !== 'page' && rightPanel !== 'events' && (
+          {selected === undefined && !(bindingTarget && rightPanel === 'data') && rightPanel !== 'page' && rightPanel !== 'events' && (
             <div style={{ color: VW.muted, fontSize: 11.5, lineHeight: 1.8, border: `1px dashed ${VW.border}`, borderRadius: 8, padding: '7px 8px', background: VW.tile }}>
               {t('builder.selectBlock')}
             </div>
@@ -225,37 +232,29 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
               />
             </div>
           )}
-          {selected !== undefined && rightPanel === 'data' && (
+          {bindingTarget !== undefined && rightPanel === 'data' && (
             <div className="vw-col">
-            <DataBindingPanel
-              t={t}
-              lang={lang}
-              block={selected}
-              sources={doc.dataSources}
-              onUpdate={binding => updatePage(entry => ({ ...entry, blocks: entry.blocks.map(b => (b.id === selected.id ? {
-                ...b, binding: { ...binding, pending: registry.get(b.componentId)?.fields.some(field => field.required && !binding.mapping[field.key]) ? true : undefined },
-              } : b)) }))}
-            />
-            {doc.dataSources.some(source => source.id === selected.binding.sourceId && source.kind === 'inline') && (
-              <label className="vw-col">
-                <span>{t('builder.loadData')}</span>
-                <TextField type="file" accept=".json,application/json"
-                  onChange={event => {
-                    const file = event.currentTarget.files?.[0]
-                    event.currentTarget.value = ''
-                    if (file === undefined) return
-                    void (async () => {
-                      try {
-                        const json = await file.text()
-                        update(draft => replaceSourceRows(draft, selected.binding.sourceId, json))
-                        setDataStatus({ text: t('builder.dataLoaded'), error: false })
-                      } catch {
-                        setDataStatus({ text: t('builder.invalidData'), error: true })
-                      }
-                    })()
-                  }} />
-              </label>
-            )}
+            {page && <DataBindingPanel key={JSON.stringify([pageId, bindingTarget.id, ...chosen, bulkSource])}
+              doc={doc} page={page} lang={lang} block={bindingTarget} selected={chosen} initialSource={bulkSource}
+              filters={props.filterStore}
+              onInspect={() => { setEvidence({ blockId: bindingTarget.id }); openDock('data') }}
+              onApply={bindings => {
+                updatePage(entry => ({ ...entry, blocks: entry.blocks.map(block => {
+                  const binding = bindings.get(block.id)
+                  return binding ? { ...block, binding } : block
+                }) }))
+                setBulkSource('')
+              }} />}
+            <label className="vw-btn vw-btn-ghost vw-dataset-import">
+              {t('workspace.import')}
+              <input type="file" accept=".csv,.xlsx,.json" aria-label={t('workspace.import')} onChange={event => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (!file) return
+                void props.onImport(file).then(() => setDataStatus({ error: false, text: t('builder.dataLoaded') }),
+                  cause => setDataStatus({ error: true, text: cause instanceof Error ? cause.message : t('builder.invalidData') }))
+              }} />
+            </label>
             {dataStatus && <div role={dataStatus.error ? 'alert' : 'status'}>{dataStatus.text}</div>}
             </div>
           )}
@@ -296,17 +295,22 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
     <div className="vw-workspace">
       <div className="vw-workspace-controls">
         {props.receipt && (
-          <div className="vw-toolbar">
+          <div className="vw-toolbar vw-revision-tools">
             {props.onReturnToSession && <SmallButton onClick={props.onReturnToSession}>{t('builder.backToSession')}</SmallButton>}
-            <span className="vw-faint" title={props.receipt.revisionId}>{t('builder.sessionRevision')} {props.receipt.revisionId}</span>
+            <span className="vw-source-revision" title={props.receipt.revisionId}>{t('builder.sessionRevision')}</span>
           </div>
         )}
         <div className="vw-toolbar vw-document-tools">
-          <TextField className="vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
-            onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
-          <Segmented options={[{ value: 'edit', label: t('builder.edit') }, { value: 'preview', label: t('builder.preview') }]}
-            value={preview ? 'preview' : 'edit'} onChange={value => setPreview(value === 'preview')} />
-          <button type="button" disabled={props.saving} className="vw-btn vw-btn-primary" onClick={() => void save()}>
+          <div className="vw-workspace-identity">
+            <h1>{t('workspace.canvas')}</h1>
+            <input className="vw-input vw-project-name" value={doc.name} aria-label={t('builder.workbenchName')}
+              title={doc.name} onChange={event => { const name = event.target.value; update(draft => ({ ...draft, name })) }} />
+          </div>
+          <div className="vw-seg" role="group" aria-label={t('workspace.view')}>
+            <button className="vw-seg-item" type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>{t('builder.edit')}</button>
+            <button className="vw-seg-item" type="button" aria-pressed={preview} onClick={() => setPreview(true)}>{t('builder.preview')}</button>
+          </div>
+          <button type="button" disabled={props.saving || !!props.generation} className="vw-btn vw-btn-primary" onClick={() => void save()}>
             {t(props.receipt ? 'builder.saveRevision' : 'builder.save')}
           </button>
         </div>
@@ -379,19 +383,17 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
             onChange={event => changePreset(event.target.value as WorkspacePreset)}>
             {WORKSPACE_PRESETS.map(preset => <option value={preset} key={preset}>{t(`workspace.${preset}`)}</option>)}
           </select>
-          {(['chat', 'properties', 'data'] as const).filter(pane => pane !== 'chat' || props.chat).map(pane => (
-            <button type="button" className="vw-btn vw-btn-ghost" key={pane} aria-pressed={pane === 'chat' ? chatOpen : dockPane === pane}
+          {(['properties', 'data'] as const).map(pane => (
+            <button type="button" className="vw-btn vw-btn-ghost" key={pane} aria-pressed={dockPane === pane}
               onClick={() => {
-                if (pane === 'chat') {
-                  setChatOpen(!chatOpen)
-                  return
-                }
-                setChatOpen(false)
-                setDockPane(dockPane === pane ? undefined : pane)
-                if (pane === 'properties') setPreview(false)
+                if (dockPane === pane) setDockPane(undefined)
+                else openDock(pane)
+                if (pane === 'properties') { setPreview(false); setBulkSource('') }
+                if (pane === 'data') setEvidence(undefined)
               }}>{t(`workspace.${pane}`)}</button>
           ))}
         </div>
+        {!preview && !props.generation && props.insertBar}
         {pages}
         {!preview && (chosen.size > 1 || grouped) && <div className="vw-workspace-tools" role="group" aria-label={lang === 'zh' ? '当前选择' : 'Current selection'}>
           <span className="vw-faint">{lang === 'zh' ? `已选 ${chosen.size} 个组件` : `${chosen.size} selected`}</span>
@@ -407,7 +409,7 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
           <button type="button" className="vw-btn vw-btn-ghost" disabled={!bulkSource} onClick={bindSelection}>{lang === 'zh' ? '绑定选择' : 'Bind selection'}</button>
         </div>}
         {props.generation && <div className="vw-generation-strip" role="status">
-          <strong>{t('workspace.generationReady')}</strong>
+          <strong>{props.generation.message || t('workspace.generationReady')}</strong>
           {!props.generation.canApply && <span>{lang === 'zh' ? '基准版本已经变化。请取消预览后重新发起修改。' : 'The base version has changed. Dismiss this preview and request the edit again.'}</span>}
           <button type="button" className="vw-btn vw-btn-primary" disabled={!props.generation.canApply} onClick={props.generation.onApply}>{t('workspace.applyGeneration')}</button>
           <button type="button" className="vw-btn vw-btn-ghost" onClick={props.generation.onDismiss}>{t('common.cancel')}</button>
@@ -418,11 +420,15 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
       </div>
       <WorkspaceStage t={t} label={dockPane ? t(`workspace.${dockPane}`) : ''} layout={layout}
         onLayout={updateLayout} dockVisible={dockPane !== undefined} onClose={() => setDockPane(undefined)}
-        chatOpen={chatOpen} onCloseChat={() => setChatOpen(false)} chat={chatUsed.current ? props.chat : undefined}
+        chatOpen={!!props.chatOpen}
         canvas={candidatePage && props.generation
           ? <WorkbenchPage infinite lang={lang} doc={props.generation.doc} page={candidatePage} filterStore={candidateStore} />
-          : page && <>
-              <WorkbenchPage infinite lang={lang} doc={doc} page={page} editing={!preview} selectedBlockId={selectedBlockId}
+          : page && <InspectDataset.Provider value={(blockId, category) => {
+              setEvidence({ blockId, category, requestId: crypto.randomUUID() })
+              setLayout(current => ({ ...current, position: 'bottom' }))
+              setDockPane('data')
+            }}>
+              <WorkbenchPage infinite lang={lang} doc={display} page={displayPage ?? page} editing={!preview} selectedBlockId={selectedBlockId}
                 selectedBlockIds={props.selectedBlockIds} onSelectBlocks={!preview ? props.onBlocksChange : undefined} filterStore={props.filterStore}
                 onNavigatePage={id => { if (doc.pages.some(entry => entry.id === id)) onPageChange(id) }}
                 onSelectBlock={preview ? undefined : onBlockChange}
@@ -442,13 +448,16 @@ export function BuilderPage(props: BuilderPageProps): ReactElement {
                 <strong>{t('workspace.blank')}</strong>
                 <div className="vw-workspace-tools">
                   <button type="button" className="vw-btn vw-btn-primary" onClick={props.onOpenLibrary}>{t('workspace.library')}</button>
-                  <button type="button" className="vw-btn vw-btn-ghost" onClick={() => setDockPane('data')}>{t('workspace.data')}</button>
+                  <button type="button" className="vw-btn vw-btn-ghost" onClick={() => openDock('data')}>{t('workspace.data')}</button>
                 </div>
               </div>}
-            </>}
+            </InspectDataset.Provider>}
         dock={<>
           {dockPane === 'properties' && properties}
-          {dockPane === 'data' && <WorkspaceData t={t} sources={doc.dataSources} selected={selected} filters={props.filterStore} onImport={props.onImport} />}
+          {dockPane === 'data' && <WorkspaceData key={evidence?.requestId ?? selectedBlockId ?? pageId}
+            doc={display} t={t} selected={displayPage?.blocks.find(item => item.id === (evidence?.blockId ?? selectedBlockId))}
+            filters={props.filterStore} category={evidence?.category} onImport={props.onImport}
+            onAddSampleDataset={props.onAddSampleDataset} />}
         </>} />
     </div>
   )

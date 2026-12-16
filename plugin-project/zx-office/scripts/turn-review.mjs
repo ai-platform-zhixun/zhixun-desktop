@@ -1,0 +1,245 @@
+import { readFileSync } from 'node:fs'
+
+const paneExtension = readFileSync(new URL('../src/turn-review.tsx', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../src/turn-review.css', import.meta.url), 'utf8')
+
+// The token is local to this editor. It never goes into an author name, HTML or DOCX.
+export function withTurnReview(file, code, replace) {
+  if (!file.includes('/apps/docs/src/renderer/')) return code
+  const change = (from, to) => { code = replace(code, from, to) }
+  const after = (from, extra) => change(from, from + '\n' + extra)
+  if (file.endsWith('/file-actions.ts')) {
+    // Creating a blank file must never record the old document as a deletion.
+    change(`    ctx.editor.commands.setContent(
+      blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)) as never,
+    )`, `    ctx.editor.chain().setMeta(TRACK_IGNORE, true).setMeta('addToHistory', false)
+      .setContent(blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)) as never).run()`)
+    change('    const rebasedPm = blocksToPmDoc(', '    let rebasedPm = blocksToPmDoc(')
+    change('      unchanged = editor.state.doc.eq(editor.schema.nodeFromJSON(rebasedPm))', `      const restored = zxRebaseTurns(docSnapshot, editor.schema.nodeFromJSON(rebasedPm))
+      unchanged = editor.state.doc.eq(restored)
+      if (!unchanged) rebasedPm = restored.toJSON()`)
+    change('    setContentPhased(\n      phasedHostFor(ctx),\n      blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)),\n    )', `    const incoming = blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed))
+    const withTurns = result.path && !result.encrypted
+      ? await zxLoadTurns(ctx.editor, incoming, result.path, result.hash) : incoming
+    if (generation !== openGeneration) return 'superseded'
+    setContentPhased(phasedHostFor(ctx), withTurns)`)
+    change('    ctx.setDocCss(docStyleCss(reparsed))', `    if (savedPath && !doc.encrypted) zxRememberTurns(savedPath, editor.state.doc)
+    ctx.setDocCss(docStyleCss(reparsed))`)
+    return code + '\n' + readFileSync(new URL('../src/turn-save.ts', import.meta.url), 'utf8')
+  }
+  if (file.endsWith('/editor/marks.ts')) {
+    for (const name of ['ins','del']) {
+      after(`  name: '${name}',
+  inclusive: false,
+  addAttributes() {
+    return {`, '      zxTurn: { default: null, rendered: false, parseHTML: () => null },')
+    }
+  }
+  if (file.endsWith('/ai/protocol.ts')) {
+    after('export interface AiTrack {', '  zxTurn?: string')
+    const mark = '.create({ author: track.author, date })'
+    if (code.split(mark).length !== 7) throw Error('Tracked AI text hooks changed')
+    code = code.replaceAll(mark, '.create({ author: track.author, date, zxTurn: track.zxTurn ?? null })')
+    // Preserve the native structural rewrite for mixed formatting and embedded objects.
+    after('    const inserted = tracked.reduce((size, n) => size + n.nodeSize, 0)',
+      '    if (zxInlineEdits(editor, from, to, tracked, track, date, false)) return true')
+    // A model can rewrite its own draft several times within one reply.
+    // Keep only the final insertion, never consume another turn or reviewer.
+    change("if (editor.state.doc.textBetween(from, to, '\\n').trim() === '') {",
+      "if (zxOwnDraft(editor.state.doc, from, to, track) || editor.state.doc.textBetween(from, to, '\\n').trim() === '') {")
+    change(`    tr.insert(to, nodes)
+    if (inserted > 0) tr.addMark(to, to + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.setSelection(TextSelection.create(tr.doc, to, to + inserted))`, `    if (zxInlineEdits(editor, from, to, nodes, track, date, true)) return
+    const own = zxOwnDraft(tr.doc, from, to, track)
+    const at = own ? from : to
+    tr.replaceWith(at, to, nodes)
+    if (inserted > 0) tr.addMark(at, at + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    if (!own) tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
+    tr.setSelection(TextSelection.create(tr.doc, at, at + inserted))`)
+    return code + '\n' + readFileSync(new URL('../src/turn-diff.ts', import.meta.url), 'utf8') + `
+function zxInlineEdits(editor: Editor, from: number, to: number, nodes: ProseMirrorNode[],
+  track: AiTrack, date: string, inline: boolean) {
+  if (!track.zxTurn || from >= to || !nodes.length) return false
+  const old = editor.state.doc.slice(from, to).content
+  if (old.childCount !== nodes.length || (inline && nodes.length !== 1)) return false
+  const tr = editor.state.tr
+  const attrs = {author:track.author, date, zxTurn:track.zxTurn}
+  const insertion = editor.schema.marks.ins.create(attrs)
+  const deletion = editor.schema.marks.del.create(attrs)
+  let pos = to
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const prev = old.child(i), next = nodes[i]
+    pos -= prev.nodeSize
+    if (!inline && (prev.type !== next.type || prev.type.name !== 'docParagraph' ||
+        prev.childCount !== 1 || next.childCount !== 1 || prev.attrs.blockRevision ||
+        prev.attrs.pPrChange || prev.attrs.paraMarkDel || prev.attrs.paraMarkIns)) return false
+    const a = inline ? prev : prev.child(0)
+    const b = inline ? next : next.child(0)
+    if (!a.isText || !b.isText || !a.text || !b.text ||
+        a.marks.some(m => m.type.name !== 'docTextStyle') ||
+        b.marks.some(m => m.type.name !== 'docTextStyle')) return false
+    const base = inline ? pos : pos + 1
+    for (const edit of zxTextEdits(a.text,b.text).reverse()) {
+      const start = base + edit.from, end = base + edit.to
+      if (end > start) tr.addMark(start,end,deletion)
+      if (edit.text) tr.insert(end,editor.schema.text(edit.text,[...a.marks,insertion]))
+    }
+  }
+  if (!tr.docChanged) return true
+  if (inline) tr.setSelection(TextSelection.create(tr.doc,from,tr.mapping.map(to,1)))
+  editor.view.dispatch(tr.setMeta(TRACK_IGNORE,true))
+  return true
+}
+
+function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTrack) {
+  if (!track.zxTurn || to <= from) return false
+  let valid = true, found = false
+  doc.nodesBetween(from, to, node => {
+    if (!valid) return false
+    if (node.isText) {
+      found = true
+      valid = node.marks.some(m => m.type.name === 'ins' && m.attrs.zxTurn === track.zxTurn &&
+        m.attrs.author === track.author) &&
+        !node.marks.some(m => ['del', 'comment', 'rprChange'].includes(m.type.name))
+    } else if (!TRACKABLE_TYPES.has(node.type.name) || !node.content.size ||
+        node.attrs.blockRevision || node.attrs.pPrChange || node.attrs.paraMarkDel ||
+        node.attrs.numberingChange || node.attrs.sectPrChange) valid = false
+    return valid
+  })
+  return valid && found
+}`
+  }
+  if (file.endsWith('/ai/ops.ts')) {
+    change('track?: { author: string } | null', 'track?: { author: string; zxTurn?: string } | null')
+    after('      storage.author = ctx.track.author', "      if (ctx.track.zxTurn) tr.setMeta('zxTurn', ctx.track.zxTurn)")
+  }
+  if (file.endsWith('/editor/margin-annotations.ts')) {
+    after('export interface MarginHandlers {', '  zxDecorate?: (bubble: HTMLElement, item: RevItem, doc: PmNode) => void')
+    change('        make: () => makeRevBubble(g),', `        make: () => {
+          const bubble = makeRevBubble(g)
+          handlers?.zxDecorate?.(bubble, g, view.state.doc)
+          return bubble
+        },`)
+    // Don't conflate two contiguous deletions from different AI turns.
+    after('export type RevItem = {', '  zxTurn?: string')
+    after('        ...revMeta(del.attrs),', '        zxTurn: del.attrs.zxTurn ?? undefined,')
+    after('      last.kind === it.kind &&', '      last.zxTurn === it.zxTurn &&')
+    // Stack balloons inside the text area, but paint their background across
+    // the whole paper, including margins and pages split within a paragraph.
+    change("import { PAGE_TURN_SEL } from './pagination-gaps'",
+      "import { PAGE_TURN_SEL, pageFramesFromGaps } from './pagination-gaps'")
+    change(`  if (revColumn) {
+    for (const b of bands) {`, `  if (revColumn) {
+    for (const b of pageFramesFromGaps(wrap, f, undefined, cuts)) {`)
+    // The selection-only refresh runs outside the pagination pass.
+    after("      layer.appendChild(strip)\n    }", "    if (!cuts) zxAlignMarkupPaper(wrap, f)")
+    code += `
+export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
+  const strips = wrap.querySelectorAll<HTMLElement>(':scope > .page-margin-annotations > .markup-strip')
+  if (!strips.length) return
+  // The engine paginates at 100%. Read the painted gaps only after it restores
+  // display zoom: Blink can wrap a line differently at fractional font sizes.
+  const frames = pageFramesFromGaps(wrap, zoom)
+  if (frames.length !== strips.length) return
+  strips.forEach((strip, i) => {
+    const { top, bottom } = frames[i]
+    strip.style.top = top + 'px'
+    strip.style.height = Math.max(0, bottom - top) + 'px'
+    strip.style.setProperty('--zx-strip-gap', (i ? Math.max(0, top - frames[i - 1].bottom) : 0) + 'px')
+  })
+}
+`
+    return code
+  }
+  if (file.endsWith('/editor/revisions.ts')) {
+    // apply_ops uses the editor's own TrackChanges transaction. A simultaneous
+    // keyboard transaction has no token even if the author names coincide.
+    change('const insMark = insType.create({ author, date: now, move: moveId })',
+      `const zxTurn = tracked.find(t => t.getMeta('zxTurn'))?.getMeta('zxTurn') ?? null
+          const insMark = insType.create({ author, date: now, move: moveId, zxTurn })`)
+    after('          const delMark = delType.create({', '            zxTurn,')
+    code = code.replaceAll('m.type === insType && m.attrs.author === author',
+      'm.type === insType && m.attrs.author === author && (m.attrs.zxTurn ?? null) === zxTurn')
+    after('export interface RevisionRange {', '  zxTurn?: string')
+    after("      const author = String(src.attrs.author ?? '')", '      const zxTurn = src.attrs.zxTurn ?? undefined')
+    after('            r.kind === kind &&', '            r.zxTurn === zxTurn &&')
+    after('          ...(src.attrs.date ? { date: String(src.attrs.date) } : {}),','          ...(zxTurn ? { zxTurn } : {}),')
+  }
+  if (file.endsWith('/styles.css')) return code + '\n' + css
+  if (file.endsWith('/ai/AiPanel.tsx')) {
+    after("  const instructionRef = useRef('')", "  const zxTurn = useRef('')")
+    after('    runToolsRef.current = []', '    zxTurn.current = crypto.randomUUID()')
+    change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
+      'trackChangesRef.current ? { author: aiRevisionAuthor(), zxTurn: zxTurn.current } : undefined')
+  }
+  if (file.endsWith('/components/ReviewingPane.tsx')) {
+    // Keep the upstream summary, author legend, ReviewRow and keyboard controls.
+    after('export function ReviewingPane({', '  zxDoc, onZxReview,')
+    after('  entries: ReviewEntry[]', '  zxDoc: ZxDoc | null\n  onZxReview: ZxReview')
+    after('  const listRef = useRef<HTMLDivElement>(null)', '  const writing = useZxWriting()')
+    change('        {entries.map((e) => (', `        <ZxReviewList entries={entries} activeIndex={activeIndex} doc={zxDoc}
+          disabled={!canEdit || writing} decide={onZxReview} select={onSelect} row={e => (`)
+    change('            canEdit={canEdit}', '            canEdit={canEdit && !writing && (!e.rev.zxTurn || !!zxDoc)}')
+    change('            onAccept={onAccept}', "            onAccept={e.rev.zxTurn ? r => onZxReview([r], 'accept') : onAccept}")
+    change('            onReject={onReject}', "            onReject={e.rev.zxTurn ? r => onZxReview([r], 'reject') : onReject}")
+    change('        ))}\n      </div>\n    </aside>', '        )} />\n      </div>\n    </aside>')
+    return code + '\n' + paneExtension
+  }
+  if (file.endsWith('/App.tsx')) {
+    after('  syncMarginAnnotations,', '  zxAlignMarkupPaper,')
+    change('        locate()', `        const zxPm = pmEl()
+        const paperWrap = zxPm?.closest<HTMLElement>('.page-wrap.has-markup-area')
+        if (paperWrap) {
+          // A one-line edit can keep pagination while changing revision marks.
+          // Refresh those balloons even when the engine reuses page slices.
+          if (fast && editor && doc && zxPm && paperWrap.querySelector('.rev-bubble'))
+            syncMarginAnnotations(paperWrap, zxPm, comments, liveZoom, doc.parsed.blocks, editor.view, marginHandlersRef.current)
+          else zxAlignMarkupPaper(paperWrap, liveZoom)
+        }
+        locate()`)
+    change('  const showRevision = useCallback(', `  const zxFocus = useZxReviewFocus(editor, aiPanelKey, showReviewPane)
+  const showRevision = useCallback(`)
+    change('            selectRevision(editor, target)', `            if (editor.isDestroyed || target.from < 0 || target.to > editor.state.doc.content.size) return
+            selectRevision(editor, target)
+            zxFocus(target)`)
+    change('    [editor],\n  )\n  /** the change outside the body', '    [editor, zxFocus],\n  )\n  /** the change outside the body')
+    change('              revisionCount={revisionCount}', '              revisionCount={0}')
+    after('  const ctxSeq = useRef(0)', '  const zxMenu = useRef<{seq:number; action:ZxAction} | null>(null)')
+    after('      const seq = ++ctxSeq.current', `      const zxAction = bubble && zxBalloonActions.get(bubble)
+      zxMenu.current = zxAction ? {seq, action:zxAction} : null`)
+    change('                  onRange: handleRevisionRange,', `                  onRange: (mode, rev) => {
+                    const current = zxMenu.current
+                    if (current && current.seq === ctxMenu.seq) current.action(mode)
+                    else handleRevisionRange(mode, rev)
+                  },`)
+    change('  marginHandlersRef.current = {', `  const zxDecide = (ranges: RevisionRange[], action: ZxDecision) => {
+    if (!editor || editor.isDestroyed || !editor.isEditable || isProtected || trackChangesForced ||
+        readMode || document.documentElement.hasAttribute('data-zx-writing')) return
+    const live = revisionsOfDoc(editor.state.doc)
+    if (!ranges.length || ranges.some(r => !live.includes(r))) return
+    editor.view.dispatch(zxCloseHistory(editor.state.tr))
+    zxApply(editor, ranges, action)
+    editor.view.dispatch(zxCloseHistory(editor.state.tr))
+    dirtyRef.current = true
+    setRevisionRanges(revisionsOfDoc(editor.state.doc))
+  }
+  const zxHandlers = useRef({showRevision, zxDecide})
+  zxHandlers.current = {showRevision, zxDecide}
+  marginHandlersRef.current = {
+    zxDecorate: (bubble, item, snapshot) => {
+      zxDecorateBalloon(bubble, item, snapshot, target => {
+        if (editor && !editor.isDestroyed && editor.state.doc === snapshot)
+          zxHandlers.current.showRevision(target)
+      }, (ranges,mode) => zxHandlers.current.zxDecide(ranges,mode))
+    },`)
+    after('      data-balloons={balloonsActive ? balloonMode : undefined}', `      data-zx-review-locked={isProtected || trackChangesForced || readMode || !editor?.isEditable ? '' : undefined}`)
+    after('              <ReviewingPane', `                key={aiPanelKey}
+                zxDoc={editor && revisionsOfDoc(editor.state.doc) === revisionRanges ? editor.state.doc : null}
+                onZxReview={zxDecide}`)
+    code += '\n' + readFileSync(new URL('../src/balloon-targets.ts',import.meta.url),'utf8')
+    code += '\n' + readFileSync(new URL('../src/balloon-review.ts',import.meta.url),'utf8')
+    return code + '\n' + readFileSync(new URL('../src/review-focus.ts', import.meta.url),'utf8') + "\nimport { applyRevisions as zxApply } from './editor/revisions'\nimport { closeHistory as zxCloseHistory } from '@tiptap/pm/history'\n"
+  }
+  return code
+}

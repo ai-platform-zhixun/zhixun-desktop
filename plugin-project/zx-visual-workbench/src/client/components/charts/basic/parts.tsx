@@ -5,7 +5,8 @@
  */
 
 import type { ReactElement } from 'react'
-import { THEME, formatNumber, textWidth, truncateToWidth } from '../../../registry/toolkit'
+import { FONT_STACK, THEME, formatNumber, textWidth, truncateToWidth } from '../../../registry/toolkit'
+import { LEGEND_FONT_SIZE, LEGEND_MARK_SIZE } from '../legendStyle'
 export { GRID_DASH } from '../../../registry/toolkit'
 
 /** Hover dim, legend highlight, and tabular-numeric rules embedded into chart SVGs. */
@@ -131,68 +132,39 @@ export function LegendRow(props: LegendProps): ReactElement {
   )
 }
 
-/** Two-line rows need at least 23px pitch; single lines compress to fit the height. */
-export function legendPitch(twoLine: boolean, count: number, height: number): number {
-  return twoLine
-    ? Math.min(30, Math.max(23, (height - 10) / Math.max(1, count)))
-    : Math.min(16, Math.max(10, (height - 8) / Math.max(1, count)))
-}
-
-/** Vertical span of one legend row including text ascenders and descenders. */
-export function legendSpan(twoLine: boolean): number {
-  return twoLine ? 24 : 11
-}
-
-/** Vertical legend list beside a pie: dot, name, right-aligned share and quantity. */
-export function LegendColumn(props: LegendProps & { height: number }): ReactElement {
-  const pitch = legendPitch(props.twoLine, props.entries.length, props.height)
+/** Keep the pie's labels and measures readable as the category list grows. */
+export function LegendColumn({ x, y, width, height, entries, hoverKey, selectedKey, offOf, onHover, onSelect }:
+  Omit<LegendProps, 'twoLine'> & { height: number; selectedKey?: string | null }): ReactElement {
   return (
-    <g>
-      {props.entries.map((entry, i) => {
-        const rowY = props.y + i * pitch
-        const pctW = textWidth(entry.pct, 10)
-        const valueW = textWidth(entry.value, 10)
-        const nameW = Math.max(4, props.width - 13 - pctW - 7)
-        return (
-          <g
-            key={entry.key}
-            data-zx-key={entry.key}
-            className={legendParts(props.hoverKey === entry.key, props.offOf(entry.key))}
-            onMouseEnter={() => props.onHover(entry.key)}
-            onMouseLeave={() => props.onHover(null)}
-            onClick={props.onSelect === undefined ? undefined : () => props.onSelect?.(entry.key)}
-          >
-            <title>{`${entry.label} · ${entry.value} · ${entry.pct}`}</title>
-            <rect className="zx-dot" x={props.x} y={rowY} width={8} height={8} rx={2} fill={entry.color} />
-            <text className="zx-name" x={props.x + 13} y={rowY + 7} fontSize={10} fontWeight={600} fill={THEME.text}>
-              {truncateToWidth(entry.label, nameW, 10)}
-            </text>
-            <text
-              className="zx-num"
-              x={Math.max(props.x + pctW + 1, props.x + props.width)}
-              y={rowY + 7}
-              fontSize={10}
-              textAnchor="end"
-              fill={THEME.textDim}
-            >
-              {entry.pct}
-            </text>
-            {props.twoLine && (
-              <text
-                className="zx-num"
-                x={Math.max(props.x + valueW + 1, props.x + props.width)}
-                y={rowY + 20}
-                fontSize={10}
-                textAnchor="end"
-                fill={THEME.textDim}
-              >
-                {entry.value}
-              </text>
-            )}
-          </g>
-        )
-      })}
-    </g>
+    <div data-chart-legend="" role="group" aria-label="图例" style={{
+      position: 'absolute', left: x, top: y, width, height, overflowY: 'auto', scrollbarWidth: 'thin',
+      boxSizing: 'border-box', padding: '4px 3px', display: 'flex', flexDirection: 'column', gap: 2,
+    }}>
+      {entries.map(entry => (
+        <button type="button" key={entry.key} data-zx-key={entry.key}
+          aria-pressed={selectedKey === entry.key} title={`${entry.label} · ${entry.value} · ${entry.pct}`}
+          onMouseEnter={() => onHover(entry.key)} onMouseLeave={() => onHover(null)}
+          onFocus={() => onHover(entry.key)} onBlur={() => onHover(null)}
+          onClick={() => onSelect?.(entry.key)}
+          style={{
+            display: 'grid', gridTemplateColumns: `${LEGEND_MARK_SIZE}px minmax(0, 1fr) auto`,
+            alignItems: 'start', flex: 'none', gap: 7, minHeight: 34, padding: '2px 5px', border: 0, borderRadius: 4,
+            textAlign: 'start', font: `500 ${LEGEND_FONT_SIZE}px/1.35 ${FONT_STACK}`, cursor: 'pointer',
+            color: offOf(entry.key) ? THEME.textDim : THEME.title,
+            background: hoverKey === entry.key || selectedKey === entry.key ? THEME.tile : 'transparent',
+          }}
+        >
+          <span aria-hidden="true" style={{ width: LEGEND_MARK_SIZE, height: LEGEND_MARK_SIZE, marginTop: 4,
+            borderRadius: 2, background: entry.color }} />
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.label}</span>
+          <span style={{ maxWidth: '9ch', minWidth: 0, textAlign: 'end', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ display: 'block', fontSize: 12, lineHeight: '16px' }}>{entry.pct}</span>
+            <span style={{ display: 'block', color: THEME.textDim, fontSize: 11, lineHeight: '14px', overflow: 'hidden',
+              whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{entry.value}</span>
+          </span>
+        </button>
+      ))}
+    </div>
   )
 }
 

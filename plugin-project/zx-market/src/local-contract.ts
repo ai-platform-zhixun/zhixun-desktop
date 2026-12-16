@@ -31,6 +31,7 @@ export const manifestSchema = z.strictObject({ ...header, resources: z.array(res
 export const catalogSchema = z.strictObject({ ...header, managedInstall: z.boolean().optional(), resources: z.array(z.strictObject({ ...fields,
   available: z.boolean(), templateUrl: z.string().url().optional(), listingOnly: z.literal(true).optional(),
   approvedResource: z.literal(true).optional(), reviewedAt: z.string().optional(),
+  connectedVersion: version.optional(),
   featured: z.boolean().optional(), homepage: z.string().optional(), categoryEn: z.string().optional(),
 })),
   installed: installedSchema })

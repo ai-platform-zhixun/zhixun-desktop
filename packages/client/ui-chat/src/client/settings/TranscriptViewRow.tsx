@@ -5,7 +5,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import { TRANSCRIPT_VIEW_MODES, type TranscriptViewMode } from '../../chat-settings.ts'
 import type { ChatKey } from '../locale.ts'
 import { COLLAPSE_TIMINGS, FOLDED_REPLIES, type CollapseTiming, type FoldedReplies } from '../presentation-policy.ts'
-import { PreferenceRow } from './PreferenceRow.tsx'
+import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives'
 
 /** Registration-side work-details preference face. */
 export interface TranscriptViewRowInjected {

@@ -4,16 +4,15 @@ import type { Lang } from '../i18n'
 import type { ComponentDefinition } from '../registry/types'
 import { COMPACT_CSS, compactClass } from '../runtime/compactStyle'
 import { useElementSize } from '../runtime/useElementSize'
-import { ComponentSample } from './ComponentSample'
+import { ComponentSample, type SamplePreviewOptions } from './ComponentSample'
 import { GalleryCardContent } from './GalleryCardContent'
-import { ProcessThumbnail } from './ProcessThumbnail'
 import { galleryVariantPreview, type GalleryComponentEntry, type GalleryComponentGroup } from './galleryComponentCatalog'
 
 type Theme = 'light' | 'dark'
 
 const detailMinWidth = new Set(['chart.sunburst', 'chart.graph', 'chart.scatter', 'process.gantt', 'process.dependency-graph'])
 
-export function GalleryComponentPreview({ definition, theme, thumbnail = false, previewConfig, includeSampleGroup }: {
+export function GalleryComponentPreview({ definition, theme, thumbnail = false, previewConfig, includeSampleGroup, sample, interaction }: SamplePreviewOptions & {
   definition: ComponentDefinition<unknown>
   theme: Theme
   thumbnail?: boolean
@@ -22,6 +21,7 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
 }): ReactElement {
   const [ref, size] = useElementSize()
   const [visible, setVisible] = useState(!thumbnail || typeof IntersectionObserver === 'undefined')
+  const useDetailWidth = !thumbnail && detailMinWidth.has(definition.id) && previewConfig?.['brush'] !== true
   useEffect(() => {
     const node = ref.current
     if (!thumbnail || !node || typeof IntersectionObserver === 'undefined') return
@@ -33,12 +33,11 @@ export function GalleryComponentPreview({ definition, theme, thumbnail = false, 
     <div className={thumbnail ? 'vw-gallery-component-thumbnail' : 'vw-gallery-component-preview'}
       {...(thumbnail ? { inert: '', 'aria-hidden': true } : {})}>
       <div ref={ref} className={`vw-gallery-component-render ${compactClass(theme)}`}
-        style={!thumbnail && detailMinWidth.has(definition.id) ? { minWidth: 320 } : undefined}>
+        style={useDetailWidth ? { minWidth: 320 } : undefined}>
         {visible && size.width > 0 && size.height > 0 && (
-          thumbnail && definition.kind === 'process'
-            ? <ProcessThumbnail id={definition.id} />
-            : <ComponentSample definition={definition} width={size.width} height={size.height}
-              thumbnail={thumbnail && definition.kind === 'chart'} previewConfig={previewConfig} includeSampleGroup={includeSampleGroup} />
+          <ComponentSample definition={definition} width={size.width} height={size.height}
+            thumbnail={thumbnail && (definition.kind === 'chart' || definition.kind === 'process')}
+            previewConfig={previewConfig} includeSampleGroup={includeSampleGroup} sample={sample} interaction={interaction} />
         )}
       </div>
     </div>

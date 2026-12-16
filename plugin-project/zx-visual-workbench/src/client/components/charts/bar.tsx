@@ -1,4 +1,5 @@
 import { ReferenceGuides, referenceGuides, referenceGuideProperties } from './referenceGuides'
+import { rankedColors } from './rankedColors'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { defineComponent } from '../../registry/types'
@@ -18,11 +19,48 @@ interface BarData {
   categories: string[]
   series: BarSeries[]
   total: number
+  ranking?: { period: string; values: (number | null)[] }[]
+}
+
+function prepareRanking(bound: BoundData): BarData {
+  const { category, value, time } = bound.mapping
+  const categories = new Set<string>()
+  const periods = new Map<string, Map<string, number>>()
+  if (category && value && time) for (const row of bound.rows) {
+    const name = String(row[category] ?? '').trim()
+    const period = String(row[time] ?? '').trim()
+    const raw = row[value]
+    const number = raw == null || String(raw).trim() === '' ? NaN : Number(raw)
+    if (!name || !period || !Number.isFinite(number)) continue
+    const values = periods.get(period) ?? new Map<string, number>()
+    values.set(name, (values.get(name) ?? 0) + number)
+    periods.set(period, values)
+    categories.add(name)
+  }
+  const names = [...categories]
+  const order = new Intl.Collator(undefined, { numeric: true })
+  const ranking = [...periods.entries()].sort(([left], [right]) => order.compare(left, right))
+    .map(([period, values]) => ({ period, values: names.map(name => values.get(name) ?? null) }))
+  return { categories: names, series: [], total: 0, ranking }
+}
+
+export function barRankingSample() {
+  const teams = ['华东', '华南', '华北', '西部']
+  const periods = [[82, 70, 51, 40], [85, 91, 57, 49], [91, 83, 96, 58], [103, 92, 78, 125]]
+  return {
+    rows: periods.flatMap((values, index) => teams.map((team, i) => ({ 团队: team, 月份: `${index + 1}月`, 完成量: values[i] }))),
+    mapping: { category: '团队', time: '月份', value: '完成量' },
+  }
 }
 
 function prepareBar(bound: BoundData, config: Record<string, unknown>): BarData {
+  if (config['mode'] === 'ranking') return prepareRanking(bound)
   const categoryField = bound.mapping.category
-  const seriesFields = [bound.mapping.value, bound.mapping.series].filter((f): f is string => typeof f === 'string')
+  // Multi-column draft bindings use comma-separated names. A physical column
+  // with that exact name takes precedence, as it does during validation.
+  const valueField = bound.mapping.value
+  const seriesFields = !valueField ? [] : bound.rows.some(entry => Object.hasOwn(entry, valueField))
+    ? [valueField] : valueField.split(/[,，、;；]/u).map(name => name.trim()).filter(Boolean)
   const useSeriesField = typeof bound.mapping.series === 'string' && typeof bound.mapping.value === 'string'
   const categories: string[] = []
   const index = new Map<string, number>()
@@ -109,6 +147,7 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
   const showValues = config['showValues'] === true
   const showGrid = config['showGrid'] !== false
   const radius = typeof config['barRadius'] === 'number' ? config['barRadius'] : 3
+  const maxBarWidth = typeof config['maxBarWidth'] === 'number' && config['maxBarWidth'] > 0 ? config['maxBarWidth'] : Infinity
   const maxBars = typeof config['maxBars'] === 'number' ? config['maxBars'] : 30
   const accent = typeof style['accent'] === 'string' ? (style['accent'] as string) : THEME.accent
   if (data.categories.length === 0 || data.series.length === 0) {
@@ -141,10 +180,13 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
     min = min < 0 ? -100 : 0
     max = max > 0 || min === 0 ? 100 : 0
   } else if (min === 0) max = Math.max(1, max)
-  const format = (value: number): string => style['valueFormat'] === 'plain' ? String(value) : formatNumber(value)
+  const format = (value: number): string => config.percent === true && !percent ? `${(value * 100).toFixed(2)}%` : style['valueFormat'] === 'plain' ? String(value) : formatNumber(value)
   const formatPercent = (value: number) => `${Number(value.toFixed(1))}%`
-  const share = (value: number): string => percent || min < 0 ? '' : pctText(value, data.total)
+  const share = (value: number): string => percent || min < 0 || config.percent === true ? '' : pctText(value, data.total)
+  const highlights = single ? rankedColors(categories, series[0].values, config) : undefined
   const barColor = (ci: number, si: number): string => {
+    const highlight = highlights?.get(ci)
+    if (highlight) return highlight
     if (single && colorMode === 'category') return colorAt(ci, style)
     if (single && colorMode === 'accent') return accent
     return colorAt(si, style)
@@ -168,10 +210,10 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
       value: format(seriesTotals[si] ?? 0),
       pct: share(seriesTotals[si] ?? 0),
     }))
-  const showLegend = legendEntries.length > 0 && height >= 64
+  const showLegend = config['showLegend'] !== false && legendEntries.length > 0 && height >= 64
   const legendWidth = legendEntries.reduce((sum, entry) => sum + 26 + textWidth(entry.label, 11) + textWidth(entry.pct, 11), 0)
   const legendH = showLegend ? Math.min(Math.max(20, Math.floor(height * 0.3)), Math.ceil(legendWidth / Math.max(width - 12, 1)) * 22) : 0
-  const padT = legendH + Math.min(7, Math.round(height * 0.06))
+  const padT = legendH + (showValues ? 19 : Math.min(7, Math.round(height * 0.06)))
   const padB = Math.max(18, Math.min(24, Math.round(height * 0.3)))
   const guides = referenceGuides(config)
   if (!percent) {
@@ -304,7 +346,7 @@ function BarSvg({ data, config, style, width, height, emit }: ComponentRenderPro
               const start = valueScale(startValue)
               const end = valueScale(endValue)
               const size = Math.abs(end - start)
-              const barW = stacked ? band * 0.62 : each * 0.72
+              const barW = Math.min(maxBarWidth,stacked ? band * 0.62 : each * 0.72)
               const at = slotStart + (stacked ? (band - barW) / 2 : si * each + (each - barW) / 2)
               const rect = orientation === 'horizontal'
                 ? { x: gx0 + Math.min(start, end), y: at, w: size, h: barW }
@@ -423,6 +465,7 @@ export const barChart = defineComponent<BarData>({
     { key: 'category', label: { zh: '分类字段', en: 'Category field' }, role: 'category', required: true },
     { key: 'value', label: { zh: '数值字段', en: 'Value field' }, role: 'value', required: true, multiple: true },
     { key: 'series', label: { zh: '系列字段', en: 'Series field' }, role: 'series', required: false },
+    { key: 'time', label: { zh: '排名期次', en: 'Ranking period' }, role: 'time', required: false },
   ],
   propsSchema: {
     type: 'object',
@@ -446,6 +489,7 @@ export const barChart = defineComponent<BarData>({
           { value: 'grouped', label: { zh: '分组', en: 'Grouped' } },
           { value: 'stacked', label: { zh: '堆叠', en: 'Stacked' } },
           { value: 'percent-stacked', label: { zh: '100% 堆叠', en: '100% stacked' } },
+          { value: 'ranking', label: { zh: '动态排名', en: 'Dynamic ranking' } },
         ],
       },
       colorMode: {
@@ -465,7 +509,11 @@ export const barChart = defineComponent<BarData>({
       showValues: { type: 'boolean', title: { zh: '显示数值', en: 'Show values' }, default: false },
       showGrid: { type: 'boolean', title: { zh: '显示网格线', en: 'Show grid' }, default: true },
       barRadius: { type: 'number', title: { zh: '圆角', en: 'Corner radius' }, default: 3, min: 0, max: 12 },
+      maxBarWidth: { type: 'number', title: { zh: '柱宽上限', en: 'Maximum bar width' }, default: 0, min: 0, max: 200 },
+      showLegend: { type: 'boolean', title: { zh: '显示图例', en: 'Show legend' }, default: true },
       maxBars: { type: 'number', title: { zh: '最大柱数', en: 'Max bars' }, default: 30, min: 2, max: 200 },
+      highlightTop: { type: 'number', title: { zh: '单系列高亮前几名', en: 'Highlight top bars' }, default: 0, min: 0, max: 200 },
+      highlightColor: { type: 'color', title: { zh: '高亮颜色', en: 'Highlight color' }, default: '#dc2626' },
     },
   },
   styleSchema: {

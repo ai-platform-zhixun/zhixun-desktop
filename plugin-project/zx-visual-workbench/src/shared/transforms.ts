@@ -25,7 +25,12 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
     case 'filter':
       return rows.filter(row => stringify(row[step.field]) === step.equals)
     case 'sort':
-      return [...rows].sort((left, right) => compareValues(left[step.field], right[step.field]) * (step.order === 'desc' ? -1 : 1))
+      return [...rows].sort((left, right) => {
+        const a = left[step.field]
+        const b = right[step.field]
+        if (a == null || b == null) return Number(a == null) - Number(b == null)
+        return compareValues(a, b) * (step.order === 'desc' ? -1 : 1)
+      })
     case 'aggregate': {
       const groups = new Map<string, unknown[]>()
       for (const row of rows) {
@@ -35,8 +40,8 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
         groups.set(key, values)
       }
       return [...groups].map(([key, values]) => ({
-        [step.groupField]: key,
-        [step.valueField]: aggregateValues(values, step.fn),
+        ...(step.groupField ? { [step.groupField]: key } : {}),
+        [step.as ?? step.valueField]: aggregateValues(values, step.fn),
       }))
     }
     case 'dateBucket':
@@ -49,6 +54,10 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
         if (step.to !== undefined && step.to !== '' && stamp > Date.parse(step.to)) return false
         return true
       })
+    case 'ratioOfSums':
+      return ratioGroups(rows, step).map(item => ({
+        ...(step.groupField ? { [step.groupField]: item.category } : {}), [step.as]: item.value,
+      }))
     case 'ratio': {
       let total = 0
       for (const row of rows) {
@@ -68,7 +77,47 @@ function applyTransform(rows: Record<string, unknown>[], step: TransformOp): Rec
         : row))
     case 'limit':
       return rows.slice(0, Math.max(0, Math.trunc(step.count)))
+    default:
+      throw new Error('无法识别的数据处理步骤，请升级数图工作台')
   }
+}
+
+export interface MetricEvidence {
+  category?: string
+  metric: string
+  numerator: number | null
+  denominator: number | null
+  value: number | null
+  count: number
+  issue?: string
+}
+
+/** Preserve the two sums independently so that a missing denominator never becomes zero. */
+export function ratioGroups(rows: Record<string, unknown>[], step: Extract<TransformOp, { op: 'ratioOfSums' }>): MetricEvidence[] {
+  const groups = new Map<string | undefined, MetricEvidence>()
+  for (const row of rows) {
+    const category = step.groupField ? stringify(row[step.groupField]) : undefined
+    let group = groups.get(category)
+    if (!group) {
+      group = { category, metric: step.as, numerator: 0, denominator: 0, value: null, count: 0 }
+      groups.set(category, group)
+    }
+    group.count++
+    for (const part of ['numerator', 'denominator'] as const) {
+      const raw = row[step[part]]
+      const value = typeof raw === 'number' || typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
+      const total = (group[part] ?? NaN) + value
+      group[part] = Number.isFinite(total) ? total : null
+    }
+  }
+  for (const group of groups.values()) {
+    if (group.numerator === null) group.issue = '分子缺失或无效'
+    else if (group.denominator === null) group.issue = '分母缺失或无效'
+    else if (group.denominator === 0) group.issue = '分母合计为零'
+    else if (!Number.isFinite(group.numerator / group.denominator)) group.issue = '比率超出数值范围'
+    else group.value = group.numerator / group.denominator
+  }
+  return [...groups.values()]
 }
 
 /** Computes a measure over source cells; distinct counts omit missing and blank identifiers. */
@@ -136,14 +185,22 @@ export function bindRows(
   mapping: FieldMapping,
   transforms: TransformOp[],
   filters: Record<string, unknown> = {},
+  beforeStep?: (step: TransformOp, input: BoundData['rows']) => BoundData['rows'] | undefined,
 ): BoundData {
-  const derived = new Set(transforms.flatMap(step => 'as' in step ? [step.as] : []))
+  const derived = new Set(transforms.flatMap(step => 'as' in step && step.as ? [step.as] : []))
   const predicates = Object.entries(filters)
   let out = filterRows(rows, predicates.filter(([field]) => !derived.has(field)))
   const pending = new Map(predicates.filter(([field]) => derived.has(field)))
+  let sorted = false
   for (const step of transforms) {
+    out = beforeStep?.(step, out) ?? out
+    if (step.op === 'sort' && !sorted && mapping.category) {
+      const field = mapping.category
+      out = [...out].sort((left, right) => compareValues(left[field], right[field]))
+      sorted = true
+    }
     out = applyTransforms(out, [step])
-    if ('as' in step && pending.has(step.as)) {
+    if ('as' in step && step.as && pending.has(step.as)) {
       out = filterRows(out, [[step.as, pending.get(step.as)]])
       pending.delete(step.as)
     }

@@ -111,9 +111,13 @@ async function startBrowser(executable, profile, origin, token, publicKeyPath, i
   const contextDirectory = join(profile, 'local-data', 'electron')
   const address = await poll(async () => {
     if (child.exitCode !== null) throw new Error(`Packaged Desktop exited ${child.exitCode}: ${output.replaceAll(/([?&]token=)[^\s]+/g, '$1[redacted]')}`)
-    const assigned = await readIfPresent(join(contextDirectory, 'DevToolsActivePort'))
     const stdoutPort = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1]
-    const port = assigned?.split(/\r?\n/)[0] || stdoutPort
+    const assigned = stdoutPort ? undefined : await readIfPresent(join(contextDirectory, 'DevToolsActivePort')).catch(error => {
+      // Chromium can still be writing the port file when Windows first publishes its name.
+      if (error?.code === 'EBUSY') return undefined
+      throw error
+    })
+    const port = stdoutPort || assigned?.split(/\r?\n/)[0]
     if (port && await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(600) }).then(result => result.ok, () => false)) {
       return `http://127.0.0.1:${port}`
     }
@@ -287,7 +291,12 @@ async function verifyConfigurationConfirmation(instance) {
   assert.equal(await readIfPresent(installed), undefined)
   await page.keyboard.press('Escape')
   dialog = await configurationDialog(page)
-  await dialog.getByRole('button', { name: /^(确认应用|Apply changes)$/i }).click()
+  const [application] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/zhixunMarket/confirmConfiguration')),
+    dialog.getByRole('button', { name: /^(确认应用|Apply changes)$/i }).click(),
+  ])
+  const { result } = await application.json()
+  assert.equal(result?.value?.status, 'applied', `Configuration outcome: ${JSON.stringify(result)}. ${instance.diagnostics()}`)
   await dialog.getByText(/企业配置已应用|The enterprise configuration was applied/i).waitFor()
   assert.match(await readFile(installed, 'utf8'), /Approved Market Pro Skill/)
   await page.keyboard.press('Escape')
@@ -429,9 +438,10 @@ try {
   const keyFile = join(directory, 'key.pem')
   await writeFile(keyFile, key.publicKey.export({ format: 'pem', type: 'spki' }))
   const admin = randomUUID()
-  desktopPro = await startDesktopPro(0, join(directory, 'desktop-pro'), admin)
+  desktopPro = await startDesktopPro(0, join(directory, 'desktop-pro'))
   const nativeLogin = await fetch(`${desktopPro.url}/admin/api/session`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: admin }),
+    method: 'POST', headers: { 'content-type': 'application/json', origin: desktopPro.url },
+    body: JSON.stringify({ username: 'admin', password: 'admin123' }),
   })
   assert.equal(nativeLogin.status, 200)
   const cookie = nativeLogin.headers.get('set-cookie')?.split(';', 1)[0]
@@ -562,7 +572,7 @@ try {
         }
         const headers = new Headers({ authorization: request.headers.authorization ?? '' })
         for (const name of ['if-none-match', 'x-zhixun-instance-id', 'x-zhixun-applied-policy-sequence',
-          'x-zhixun-client-version', 'x-zhixun-runtime-version', runtimeLeaseCapabilityHeader, runtimeLeaseRequestHeader, 'content-type']) {
+          'x-zhixun-client-version', 'x-zhixun-runtime-version', 'x-zhixun-bundled-plugins', runtimeLeaseCapabilityHeader, runtimeLeaseRequestHeader, 'content-type']) {
           const value = request.headers[name]
           if (typeof value === 'string') headers.set(name, value)
         }
@@ -597,6 +607,7 @@ try {
     return terminals.filter(item => item.status === 'online' && item.versions?.clientVersion && item.versions?.runtimeVersion).length === 2 && terminals
   }, 30_000, 'two packaged terminals reporting their versions')
   assert.ok(monitored.every(item => item.departmentIds.includes('finance')))
+  assert.ok(monitored.every(item => item.versions.bundledPlugins?.some(plugin => plugin.packageName === '@michengai/dsh-skills-manager')))
   console.log('The administration API shows both packaged terminals, their client and runtime versions, and their heartbeat status.')
   await openMarket(b.page)
   const offlineMarket = b.page.locator('.dsh_market_section')
@@ -621,6 +632,14 @@ try {
   await poll(() => offlineInstall.isEnabled(), 5_000, 'installation to be available after retry')
   console.log('Packaged market preserves local Skills offline, disables an open enterprise installation, and restores it on retry.')
   await verifyResources(a.page, template)
+  const marketPlugins = a.page.locator('.dsh_market_section')
+  await marketPlugins.getByRole('tab', { name: /^(插件|Plugins)$/i }).click()
+  const pluginScopes = marketPlugins.locator('.dsh_market_scope')
+  await pluginScopes.getByRole('button', { name: /^(已安装|Installed)\s/i }).click()
+  await marketPlugins.getByText(/还没有已安装的插件|No plugins installed/i).first().waitFor()
+  assert.equal(await marketPlugins.locator('.dsh_market_installedCard').count(), 0)
+  await pluginScopes.getByRole('button', { name: /^(精选|Featured)(?:\s|$)/i }).click()
+  console.log('The packaged employee view hides built-in plugins, while the administrators receive their package names and versions.')
   assert.equal(templateTarget.authorization.length, 0, 'Displaying a template must not contact its endpoint')
   await verifyResourceActions(a, template)
   await verifyConfigurationConfirmation(a)

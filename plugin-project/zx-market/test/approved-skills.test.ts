@@ -48,6 +48,33 @@ test('a verified Skill is installed once and removed only at the recorded versio
   assert.deepEqual(await installed.list(), [])
 })
 
+test('a signed required upgrade suspends the old Skill across restart and retries its replacement', async t => {
+  const { skillsRoot } = await fixture(t)
+  const next = { id, version: '1.3.0' }
+  const replacement = { ...approval(), resource: { ...approval().resource, version: next.version,
+    artifact: { ...approval().resource.artifact, downloadPath: approvedResourceRoutes.artifact('skill', id, next.version) } } }
+  const sha256 = replacement.resource.artifact.sha256
+  let online = false
+  const options = { skillsRoot, async download(_id: string, wanted: string) {
+    if (wanted === version) return approval()
+    if (!online) throw new Error('artifact unavailable')
+    return replacement
+  } }
+  const installed = new ApprovedSkillInstaller(options)
+  await installed.install(identity)
+  await assert.rejects(installed.install(next), /artifact unavailable/)
+  assert.equal((await installed.list())[0]?.version, version)
+  await assert.rejects(installed.applyRequiredUpgrade(next, sha256, () => {}), /artifact unavailable/)
+  assert.deepEqual(await installed.list(), [])
+  const restarted = new ApprovedSkillInstaller(options)
+  online = true
+  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'applied')
+  assert.equal((await restarted.list())[0]?.version, next.version)
+  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'current')
+  assert.equal(await restarted.uninstall(next), true)
+  assert.equal(await restarted.applyRequiredUpgrade(next, sha256, () => {}), 'absent')
+})
+
 test('unapproved bytes and existing personal or linked folders remain untouched', async t => {
   const { home, skillsRoot } = await fixture(t)
   const approvalInfo = approval()

@@ -2,7 +2,7 @@
 
 English | [中文](baseline.zh.md)
 
-The existing DCE SUPER HARNESS Windows client uses DSH 0.2.2-rc.5. The local preview baseline uses Node 24.22.2 and pnpm 11.28.5. Employee market source lives in `plugin-project/zx-market/`.
+This page records the initial local preview. The DCE SUPER HARNESS Windows client used DSH 0.2.2-rc.5, the preview used Node 24.22.2 and pnpm 11.28.5, and the employee market lived in `plugin-project/zx-market/`. See the [enterprise implementation plan](../implementation-plan.md) for current ownership and delivery status.
 
 | Capability | Existing implementation |
 | --- | --- |

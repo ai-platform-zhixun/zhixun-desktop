@@ -2,7 +2,7 @@
 
 [English](market-source-audit.md) | 中文
 
-本地预览复用 MIT 许可的 DSH Market Pro 1.22.4。下表记录预览入口使用的上游能力及企业化适配范围。 [原版项目](https://github.com/bruc3van/dsh-market-pro)
+初版本地预览复用 MIT 许可的 DSH Market Pro 1.22.4。下表保留当时的复用和适配范围。 [原版项目](https://github.com/bruc3van/dsh-market-pro) · [当前接入状态](../implementation-plan.zh.md)
 
 | 处置 | 复用和替换内容 |
 | --- | --- |

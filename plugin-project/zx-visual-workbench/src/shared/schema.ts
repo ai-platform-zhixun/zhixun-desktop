@@ -11,7 +11,7 @@ export type SchemaNode =
   | { type: 'object'; title?: LocalText; description?: LocalText; properties: Record<string, SchemaNode>; required?: string[] }
   | { type: 'string'; title: LocalText; description?: LocalText; default?: string; maxLength?: number; placeholder?: LocalText; multiline?: boolean }
   | { type: 'number'; title: LocalText; description?: LocalText; default?: number; min?: number; max?: number; step?: number; unit?: string }
-  | { type: 'boolean'; title: LocalText; description?: LocalText; default?: boolean }
+  | { type: 'boolean'; title: LocalText; description?: LocalText; default?: boolean; labels?: { false: LocalText; true: LocalText } }
   | { type: 'enum'; title: LocalText; description?: LocalText; default?: string; options: { value: string; label: LocalText }[] }
   | { type: 'color'; title: LocalText; description?: LocalText; default?: string }
   | { type: 'colors'; title: LocalText; description?: LocalText; default?: string[] }

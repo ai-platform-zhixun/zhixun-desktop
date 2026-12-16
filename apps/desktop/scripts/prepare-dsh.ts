@@ -2,6 +2,7 @@
 
 import { resolveMacOSSignatureCacheDirectory } from './macos-signature-cache-directory.mjs'
 import { packagingStep } from './packaging-step.mjs'
+import { createPilotWorkspace } from './pilot-cleanup.ts'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -41,7 +42,9 @@ import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
 const DSH_OUTPUT_ROOT = BUILD_PATHS.dsh
-const BUILD_ROOT = mkdtempSync(join(tmpdir(), 'dsh-desktop-runtime-'))
+const pilotRuntime = process.platform === 'win32' && process.env.DSH_DESKTOP_PILOT === '1'
+  ? await createPilotWorkspace(tmpdir(), 'dsh-desktop-runtime-') : undefined
+const BUILD_ROOT = pilotRuntime?.path ?? mkdtempSync(join(tmpdir(), 'dsh-desktop-runtime-'))
 const STORE_ROOT = BUILD_PATHS.pnpmStore
 const RUNTIME_ROOT = BUILD_PATHS.runtime
 const PNPM_BUILD_STATE = BUILD_PATHS.dshPnpm
@@ -197,13 +200,15 @@ async function main(): Promise<void> {
     throw error
   } finally {
     let cleaned = false
-    const cleanup = (): void => {
-      try { rmSync(BUILD_ROOT, { recursive: true, force: true }) }
-      finally { rmSync(PNPM_BUILD_STATE, { recursive: true, force: true }) }
+    const cleanup = async (): Promise<void> => {
+      try {
+        if (pilotRuntime) await pilotRuntime.dispose()
+        else rmSync(BUILD_ROOT, { recursive: true, force: true })
+      } finally { rmSync(PNPM_BUILD_STATE, { recursive: true, force: true }) }
       cleaned = true
     }
-    try { await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cleanup', async () => cleanup()) }
-    finally { if (!cleaned) cleanup() }
+    try { await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cleanup', cleanup) }
+    finally { if (!cleaned) await cleanup() }
   }
 }
 

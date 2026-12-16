@@ -397,9 +397,27 @@ function testPublishedDrawer() {
   click(byClass(hooks.render(sample.type, sample.props), 'dsh-wt_publishedBack')[0])
   assert(activePanelId === null, 'published sample back button must return to the conversation')
   assert(services.get('worktableDrawer')?.hasPanel(workbenchId) === true, 'sidebar has no native workbench drawer capability')
+  const codeId = 'zx-code-workbench'
+  assert(services.get('worktableDrawer')?.hasPanel(codeId) === true, 'sidebar does not advertise code workbench support')
+  assert(buttons(true).length === 2, 'code launcher appeared while only the visual plugin was enabled')
+  panels.set(codeId, () => null)
+  publish()
+  assert(buttons(true).length === 3, 'both worktables must share the drawer')
   panels.delete(workbenchId)
   publish()
-  assert(buttons(true).length === 1, 'removed visual panel left a dead drawer entry')
+  for (const wide of [true, false]) {
+    const registered = buttons(wide)
+    assert(registered.length === 2, 'only the personal and code worktables should appear')
+    const [launcher] = registered.filter(button => button.props.title === 'published.code.name')
+    assert(launcher !== undefined, 'the code launcher depends on the visual workbench')
+    click(launcher)
+    assert(activePanelId === codeId, 'code workbench did not open its host panel')
+    click(buttons(wide).find(button => button.props.title === 'published.code.name'))
+    assert(activePanelId === null, 'the code launcher did not restore the conversation')
+  }
+  panels.delete(codeId)
+  publish()
+  assert(buttons(true).length === 1, 'removed workbench left a dead drawer entry')
   assert(values.get(projectsKey) === storedProjects, 'published drawer rewrote existing projects')
   console.log('published drawer passed: fixed catalog, panel navigation and persistent folding')
 }

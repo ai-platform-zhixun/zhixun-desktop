@@ -83,8 +83,11 @@ export function createElectronBuilderConfig(
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
-  const basicOffice = pilot !== undefined && resolvedPlatform === 'win32' && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
-    && JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition === 'basic-office'
+  const edition = pilot !== undefined && resolvedPlatform === 'win32' && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
+    ? JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition : undefined
+  const basicOffice = edition === 'basic-office'
+  // The local preview uses the same readers but keeps the host's configured models.
+  const previewReaders = edition === 'integrated-preview' && env.DSH_DESKTOP_UNSIGNED === '1'
   const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
   const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
@@ -192,7 +195,7 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
-      ...(basicOffice ? officeReaderResources() : []),
+      ...(basicOffice || previewReaders ? officeReaderResources() : []),
       ...(pilot === undefined ? [] : [{
         from: selectedPilotOverlay,
         to: 'desktop-pilot.patch.yml',

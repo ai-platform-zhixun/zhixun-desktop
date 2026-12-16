@@ -1,0 +1,116 @@
+# zx-office 文档工作台
+
+Windows 本机桌面预览 v0.8.1。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用其独立的「智询」对话。
+
+编辑器工具栏左侧箭头回到文档首页，首页左侧箭头返回智询。文件名、未保存标记、保存和另存为都在底部状态栏，点击文件名可使用本类型的文件操作。切换时保留各自的编辑器和会话。已打开的文件可从最近列表继续编辑，未命名文件显示在「继续编辑」。退出客户端前请分别保存。
+
+首页读取三份本地历史，最多列出 100 份 DOCX、50 份 XLSX 和 10 份 PPTX，另列出可恢复的工作簿。原有记录没有跨类型时间信息，按各自顺序交错显示。新打开或保存的文件置顶，zx-office-order.json 只保存路径摘要的顺序。按完整路径去重，搜索和文件夹筛选都不扫描硬盘。收藏在当前桌面配置中保留。
+
+在 Word、Excel 或 PPT 编辑器中，点击选项卡最右侧的下拉箭头，选择「标准工具栏」「紧凑工具栏」或「折叠工具栏」。每种编辑器分别记住偏好。Ctrl+F1 或点击当前选项卡可收起或恢复标准布局，Ctrl+Alt+K 切换紧凑布局。工具栏放不下时，可滚动的一侧出现渐变模糊。点右箭头查看后面的命令，点左箭头返回。工具栏完整显示或折叠时，左右箭头和模糊效果自动隐藏。
+
+## 同一份文档内协作
+
+- 点「新建 → Word 文档」打开空白 Word。直接在左侧「智询」会话输入“在当前文档起草一则周五例会通知，写明下午两点在三楼会议室开会”。确认内容在右侧正文出现，编辑后保存。
+- 用合成合同手改 30 天为 45 天，先不要保存。选中 45 天，打开左下角「修订追踪」，输入“把选中的付款期限改为按自然日表述，保留原数字，请直接修改文档”。在审阅中接受或拒绝。默认是否追踪修订沿用文件与编辑器设置，关闭时 AI 直接写入。
+- 选中文字后右键打开文档菜单。菜单打开期间暂时隐藏选区旁的 AI 快捷入口，按 Esc 关闭菜单并保留选区。聊天输入框仍使用系统右键菜单。
+- 开启修订后，正文保留原生插入下划线、删除线和作者提示。用「审阅 → 显示标记 → 在批注框中显示修订」查看删除和格式气球。悬停、点击或用 Tab 聚焦可操作的气泡，时间位置显示「接受」「拒绝」，较窄时只显示勾、叉。气泡中标为「替换」的智询改动按“原文 → 新文”展示，气泡按钮和该气泡的右键菜单都一次处理这一对，Ctrl+Z 可一起撤销。没有可靠配对时按单条处理。点击气泡可定位正文，点击正文删除标记或已配对的新文字可联动气泡。遇到多个修订共用一个位置等无法唯一定位的情况，请在审阅窗格逐条核对。纯插入不生成气球。用「审阅 → 审阅窗格」查看逐条修订、分类统计和作者图例。左侧保留独立对话。
+- 审阅窗格里，同一轮智询的正文插入和删除可折叠。展开一轮可定位首处修改，点击单条可滚动至原文并临时高亮。气球模式下，删除标记和对应气球一同高亮。按 Esc 清除高亮。悬停或通过键盘聚焦后可单独接受或拒绝。「接受本轮」「拒绝本轮」只处理该轮仍待审的文字。重叠修订或带批注的内容逐条核对。工具栏仍可按作者、选区、显示范围或全文处理。
+- 「简单标记」精简正文标记，点击正文页边红线返回「所有标记」。关闭修订追踪后，已有修订仍待处理。轮次信息只保留在本机，未加密文档保存后按路径和文件摘要找回分组。外部修改、其他设备或无轮次记录的旧文档按原生修订范围显示。
+- 分段同写时，可让智询在文末续写，自己修改前面的原文。长文写作按完整内容块显示。修改正在生成的草稿时，本轮停写并保留当前正文。整篇改写期间编辑原文也会停写，未经手改的临时草稿会撤掉。检查正文后手动保存，继续时请指定起点。发生并发修改时不提供整篇回滚或一键重放。
+- 单次模型请求连续 45 秒无正文或工具进展，或总计达到 180 秒时中止。长文写作遇到空结果、网络中断或格式异常且没有有效内容块时，最多自动重试一次。已有完整内容块时，停止或断流可选「采用」或「放弃」。尚未闭合的末段和识别出的工具标记不会写入。采用后检查末段再续写。不会自动合并冲突内容。
+- 使用功能区左侧的返回箭头回到统一首页。回主界面时保留同一编辑器。每种类型各保留一份活动文件，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
+- 工作台的会话由编辑器本地保存，与智询主界面会话分开。Word、Excel 和 PPT 按每次请求时的智询默认模型调用宿主服务。消息会包含指令、必要的上下文和历史。仅用有权限处理的材料。编辑器不接收服务密钥，不提供模型切换。MCP 保持关闭。
+
+## 单文档和保存
+
+- Word 工作台只保留一份当前文档。新建、打开和最近文件都复用同一编辑器。文档未保存时先保存或另存为。返回首页和主会话会保留编辑器。视图中的「拆分」只查看同一份文档的不同位置。已移除新建标签、切换标签、邮件合并和 AI 在另一个标签中创建文件的工具。
+- v0.3.5 停用版本历史、自动历史草稿、AI 修改前快照和手动版本。旧记录保留在原配置目录，没有清空。修订分组和改名会话仍用 zx-versions.sqlite 中的独立表。支持撤销。已命名文件继续使用编辑器的原生异常恢复机制，新建未命名文档请及时保存。磁盘原件被其他程序修改、移动或删除时，另存为新文件。
+- 「视图 → 标尺」跟随正文纸张。修订和批注并列时按实际合计栏宽校正，关闭气泡时取消偏移。
+
+## 本机通信与比较
+
+v0.3.6 使用独立主进程和本机模型桥。模型由智询宿主选择，模型配置缺失时直接报错。Word 和 Excel 关闭独立搜索、云媒体、账号和外部链接。文档内书签、交叉引用、本地图片和剪贴板位图仍可使用。引用菜单移除 Zotero 集成，既有文档中的引用数据保留。旧配置和聊天数据不清空。网络约束覆盖工作台页面、共享 Electron 中的 Chromium 请求及 Node 常规请求。宿主模型流量按智询配置执行，系统或原生程序不在此约束范围内。
+
+在「审阅 → 比较」选择一份未加密 DOCX。以当前正文为左侧基准，所选文件为对照，按段落列出文字差异。比较包含未保存的正文，不对比样式，不替换当前文件，不授予对照文件写权限。结果为比较时的快照。
+
+## PPT
+
+在首页「新建」中选择 PPT 演示文稿，使用橙色 P 图标。切换文件前先保存正文和备注，返回智询后再进入保留当前页。智询使用宿主默认模型，按文件保存对话。生成页面优先使用原生文字与形状，关闭独立搜索、外部下载和云媒体。重要原件先另存为，确认新增页面后再保存。
+
+从插件目录运行 `node scripts/native-test.mjs --slides` 检查模拟追加、备注、另存和重开。桌面使用 `node scripts/desktop-test.mjs --slides --live` 验证真实模型，发布后增加 `--published`。退出 PowerPoint 后，用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample $sample` 检查兼容性，变量 `$sample` 为验收日志输出的合成 PPTX 文件名。
+
+## Excel
+
+在首页「新建」中选择 Excel 工作簿，使用绿色 X 图标，直接进入 KnowWork 原生 Sheets。选中连续单元格后核对底部状态栏显示的范围，再向智询描述要修改的订单号和字段。工作簿和 Word 各有自己的编辑器及会话。生成期间手动改表会拦截后续自动写入，已完成的修改请核对后再保存。处理重要原件先另存一份。最近列表仅记录本地 XLSX 路径，未命名工作簿的恢复依赖原生恢复副本写入完成。
+
+v0.3.1 可用框选的销售明细生成跨表汇总和原生图表。选中含表头的数据，给智询发送「在新表按区域用 SUMIFS 汇总已完成的销售额，再用汇总结果做柱形图」。工具读取数据时优先使用发送时选中的工作表。选区旁显示表名，生成中切换标签仍显示本轮操作的来源。重试失败请求需保留当时的工作表和框选范围。生成的新工作表和图表在原工作簿内，切到新表即可查看。保存前核对金额和公式。图表源范围遵循原版最多 2000 个单元格的限制，建议先汇总大表。
+
+src/sheets.tsx 管理工作台底部状态栏和文件操作。scripts/sheets.mjs 将 src/sheets-editor.ts、src/sheets-main.ts 接入原生选区、编辑日志、文件选择和保存流程。scripts/sheets-engine.ps1 在本机用 stable MSVC Rust、Visual Studio C++ Build Tools 和两个 Cargo.lock 构建 XLSX 引擎及 Windows 剪贴板助手。默认离线使用 runtime/sheets-vendor 或本机 Cargo 缓存。先运行 npm.cmd run native:sheets 再打包。源码备份不包含原版工程、运行时和编译缓存。
+
+## 工作台聊天记录
+
+Word、Excel 和 PPT 共用智询当前的默认模型配置。文档对话使用插件本机的 `default` 项目，不继承主页面的工作区、会话 ID 或聊天上下文。切换主页面的工作区不会切换文档对话。模型请求会包含编辑器提供的消息及相关内容，MCP 保持关闭。
+
+桌面预览在 `dist/dce-super-harness/preview/local-data/profile/zx-office/word-preview/projects/` 下保存文件映射和聊天记录。目录名沿用早期的 Word 预览。三种文件通过 `index.json` 将文件路径关联到会话，记录保存在 `default/chats/<会话 ID>.jsonl`。主页面单独使用 `profile/sessions/`。直接发送办公文件不会附带这些本机日志。日志可能包含用户输入、文档片段和工具结果，请保护本机配置目录。
+
+首个问题通常在助手回复时一起写入，无需手动保存聊天。未命名文件先使用临时会话，首次保存时绑定文件。重开时加载最近 200 条消息。Word 的「新对话」清空当前面板和模型上下文，保留磁盘历史。Excel 切换工作簿会重置当前对话和附件，普通保存后继续原会话。
+
+## 开发和测试
+
+Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。保留本机目录，安装包引用这里的运行时。无需重新安装依赖。
+
+更新本机桌面预览的 Word 或 Excel 页面时，分别运行 `npm.cmd run preview:docs` 或 `npm.cmd run preview:sheets`。脚本单独构建页面，校验并写入新资源，最后切换入口。旧入口保留在 `.evidence`，已打开的文档仍使用原资源。保存后退出并重开桌面预览即可生效，无需重新打包安装。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
+
+完整开发与打包流程使用下列命令。
+
+```powershell
+$env:npm_config_offline='true'
+$env:COREPACK_ENABLE_NETWORK='0'
+npm.cmd run native:sheets
+npm.cmd run engine
+npm.cmd run build
+npm.cmd test
+node scripts/home-test.mjs
+node scripts/native-test.mjs
+node scripts/native-test.mjs --recovery
+node scripts/native-test.mjs --context-menu
+node scripts/desktop-test.mjs --published --context-menu
+node scripts/native-test.mjs --composer
+node scripts/native-test.mjs --sheets --composer
+node scripts/native-test.mjs --turn
+node scripts/native-test.mjs --offline
+node scripts/native-test.mjs --single
+node scripts/desktop-test.mjs --published --single --ribbon
+node scripts/native-test.mjs --ribbon
+node scripts/native-test.mjs --unified
+node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live
+node scripts/native-test.mjs --sheets --rapid --conflict
+node scripts/native-test.mjs --sheets --analysis
+node scripts/native-test.mjs --sheets --analysis --immediate
+node scripts/native-test.mjs --sheets --recover-book
+npm.cmd run dev
+pwsh -NoProfile -File scripts/package.ps1
+node scripts/desktop-test.mjs --ribbon --offline
+```
+
+工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
+
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.8.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+
+tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
+
+```powershell
+node scripts/desktop-test.mjs --published --live --ribbon
+node scripts/desktop-test.mjs --published --turn --live
+node scripts/desktop-test.mjs --live --ribbon --drawer --sheets --analysis
+```
+
+--analysis 在独立配置中创建合成工作簿，核对工作表、SUMIFS 结果和图表缓存，--immediate 会在改完明细后立刻保存。
+
+scripts/inspect.mjs 和 scripts/dialog.ps1 仅用于独立验收桌面实例，edit 步骤会调用真实模型。对照原版.cmd 启动独立原版进行对照。scripts/reference.mjs --upstream --home 记录原版首页。
+
+此预览尚未接入聊天附件直达、主会话同步和企业知识库。关闭客户端前请保存。
+
+## v0.2.1 历史基线
+
+2026-12-15 在隔离的 Word 编辑器中，使用真实 MiMo 做分段同写测试。第 26 秒正文已出现验收细则，键盘在第一段输入 HUMAN-，第 47 秒写作结束。保存后通过桌面安装版重新打开 overlap.docx，核对首段、合同编号、续写标题和末行。另有一次草稿出现工具调用文字、一次等待 110 秒未写入，均未保存。尚未验证同一草稿内的并发合并。

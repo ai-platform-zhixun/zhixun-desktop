@@ -1,6 +1,6 @@
 import { defineComponent } from '../../registry/types'
 import type { BoundData } from '../../../shared/transforms'
-import { THEME, colorAt } from '../../registry/toolkit'
+import { CODE_FONT_STACK, THEME, colorAt } from '../../registry/toolkit'
 
 interface TimelineEntry {
   time: string
@@ -134,7 +134,7 @@ export const timelineChart = defineComponent<TimelineData>({
               </div>
               <div style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ color: THEME.textDim, fontSize: 11, fontFamily: 'monospace' }}>{entry.time}</span>
+                  <span style={{ color: THEME.textDim, fontSize: 11, fontFamily: CODE_FONT_STACK }}>{entry.time}</span>
                   <span style={{ color: THEME.title, fontSize: 13, fontWeight: 600 }}>{entry.title}</span>
                 </div>
                 {showDetail && entry.detail !== '' && (

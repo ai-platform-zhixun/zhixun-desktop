@@ -1,21 +1,18 @@
 /**
  * dsh-context donut chart, ported from the zx-context implementation
- * (dsh-context/src/client/components/donut.tsx + sliceList.tsx): SVG ring in a
- * 42 viewBox with 0.5% segment gaps, center total with unit, and a two-line
+ * (dsh-context/src/client/components/donut.tsx + sliceList.tsx): ECharts ring,
+ * center total with unit, and a two-line
  * legend (color dot + name + right-aligned percent, absolute value on the
  * second line) linked to arc hover.
  */
 
 import { useState } from 'react'
-import type { ReactElement } from 'react'
 import { defineComponent } from '../../registry/types'
 import type { BoundData } from '../../../shared/transforms'
 import { FONT_STACK, THEME, colorAt, formatNumber } from '../../registry/toolkit'
 import { hasActiveFilter, matchesFilter } from '../charts/hierarchy/common'
-
-const SEG_GAP = 0.5
-const RING_R = 15.9155
-const RING_W = 4
+import { EChartsPieLayer } from '../charts/basic/echartsPie'
+import { LEGEND_FONT_SIZE, LEGEND_MARK_SIZE } from '../charts/legendStyle'
 
 interface DonutSlice {
   key: string
@@ -27,13 +24,6 @@ interface DonutSlice {
 interface DonutData {
   slices: DonutSlice[]
   total: number
-}
-
-interface DonutArc {
-  key: string
-  index: number
-  len: number
-  offset: number
 }
 
 function prepareDonut(bound: BoundData, _config: Record<string, unknown>): DonutData {
@@ -54,29 +44,6 @@ function prepareDonut(bound: BoundData, _config: Record<string, unknown>): Donut
     return { key: label, label, value, pct: total > 0 ? (value / total) * 100 : 0 }
   })
   return { slices, total }
-}
-
-/** Dash geometry of the zx-context donut: share lengths, start at 12 o'clock, 0.5% gaps. */
-function arcGeometry(slices: DonutSlice[]): DonutArc[] {
-  const total = slices.reduce((acc, slice) => acc + (slice.value > 0 ? slice.value : 0), 0)
-  const arcs: DonutArc[] = []
-  let acc = 0
-  if (total > 0) {
-    slices.forEach((slice, index) => {
-      if (!(slice.value > 0)) return
-      const pct = (slice.value / total) * 100
-      arcs.push({ key: slice.key, index, len: pct, offset: 100 - acc + 25 })
-      acc += pct
-    })
-  }
-  if (arcs.length > 1) {
-    for (const arc of arcs) {
-      const cut = Math.min(SEG_GAP / 2, arc.len / 4)
-      arc.len -= cut * 2
-      arc.offset -= cut
-    }
-  }
-  return arcs
 }
 
 function percentText(pct: number): string {
@@ -209,38 +176,13 @@ export const dshContextDonut = defineComponent<DonutData>({
       >
         <div style={{ width: size, flex: 'none', marginInline: showLegend ? undefined : 'auto' }}>
           <div style={{ position: 'relative', width: size, height: size }}>
-            <svg viewBox="0 0 42 42" width={size} height={size} style={{ display: 'block' }} aria-hidden={showLegend || !interactive ? true : undefined}>
-              {arcGeometry(data.slices).map(arc => {
-                const slice = data.slices[arc.index]
-                if (slice === undefined) return null
-                const operableArc = interactive && !showLegend
-                return (
-                  <circle
-                    key={arc.key}
-                    className="zx-donut-mark"
-                    data-category={slice.label}
-                    cx="21" cy="21" r={RING_R} fill="none"
-                    stroke={colorAt(arc.index, style)} strokeWidth={RING_W}
-                    strokeDasharray={`${arc.len} ${100 - arc.len}`} strokeDashoffset={arc.offset}
-                    opacity={opacity(slice)} pointerEvents="stroke"
-                    role={operableArc ? 'button' : undefined}
-                    tabIndex={operableArc ? 0 : undefined}
-                    aria-label={operableArc ? `${slice.label} ${percentText(slice.pct)}` : undefined}
-                    aria-pressed={operableArc ? selected === slice.key : undefined}
-                    style={{ cursor: interactive ? 'pointer' : undefined }}
-                    {...handlers(slice)}
-                    onKeyDown={operableArc ? event => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        pick(slice)
-                      }
-                    } : undefined}
-                  >
-                    <title>{`${slice.label} · ${formatNumber(slice.value)}${unit} · ${percentText(slice.pct)}`}</title>
-                  </circle>
-                )
-              })}
-            </svg>
+            <EChartsPieLayer width={size} height={size} center={[size / 2, size / 2]} half={false} rounded={false} rose={false}
+              rings={[{ inner: size * 0.33, outer: size * 0.43, slices: data.slices.flatMap((slice, index) => slice.value > 0 ? [{
+                name: slice.key, value: slice.value, color: colorAt(index, style), opacity: opacity(slice),
+              }] : []) }]}
+              onHover={name => { if (interactive) move(name) }} onLeave={() => { if (interactive) move(null) }}
+              onClick={name => { if (interactive) pick(data.slices.find(slice => slice.key === name) ?? null) }}
+              onDrilldown={() => {}} />
             {!thumbnail && <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', textAlign: 'center', paddingInline: size * 0.19 }}>
               <span title={`${data.total}${unit}`} style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', color: THEME.title, fontSize: 13, fontWeight: 500, lineHeight: 1.15 }}>
                 {formatNumber(data.total)}
@@ -262,21 +204,26 @@ export const dshContextDonut = defineComponent<DonutData>({
               }
               const content = <>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: colorAt(index, style), flex: 'none', alignSelf: 'center' }} />
-                  <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: THEME.title, fontSize: 12 }}>{slice.label}</span>
+                  <span aria-hidden="true" style={{ width: LEGEND_MARK_SIZE, height: LEGEND_MARK_SIZE, borderRadius: 2, background: colorAt(index, style), flex: 'none', alignSelf: 'center' }} />
+                  <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: THEME.title, fontSize: LEGEND_FONT_SIZE }}>{slice.label}</span>
                   {showLabels && <span style={{ color: THEME.title, fontSize: 12 }}>{percentText(slice.pct)}</span>}
                 </span>
-                {showLabels && <span style={{ display: 'block', marginLeft: 14, color: THEME.textDim, fontSize: 11 }}>{formatNumber(slice.value)}{unit}</span>}
+                {showLabels && <span style={{ display: 'block', marginLeft: LEGEND_MARK_SIZE + 6, color: THEME.textDim, fontSize: 11 }}>{formatNumber(slice.value)}{unit}</span>}
               </>
               const title = `${slice.label} ${formatNumber(slice.value)}${unit} ${percentText(slice.pct)}`
               return interactive ? (
-                <button key={slice.key} type="button" className="zx-donut-row" aria-pressed={selected === slice.key} title={title} style={{ ...rowStyle, cursor: 'pointer' }} {...handlers(slice)}>
+                <button key={slice.key} type="button" className="zx-donut-row" data-category={slice.label} aria-pressed={selected === slice.key} title={title} style={{ ...rowStyle, cursor: 'pointer' }} {...handlers(slice)}>
                   {content}
                 </button>
               ) : <div key={slice.key} title={title} style={rowStyle}>{content}</div>
             })}
           </div>
         )}
+        {!showLegend && interactive && !thumbnail && <div style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
+          {data.slices.map(slice => <button key={slice.key} type="button" aria-pressed={selected === slice.key} {...handlers(slice)}>
+            {`${slice.label} ${percentText(slice.pct)}`}
+          </button>)}
+        </div>}
       </div>
     )
   },

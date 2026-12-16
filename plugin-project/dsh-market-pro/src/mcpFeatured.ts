@@ -70,6 +70,7 @@ export interface FeaturedMcpInput {
 /** One curated MCP server entry shipped with the plugin. */
 export interface FeaturedMcpServer {
   readonly approvedVersion?: string
+  readonly connectedVersion?: string
   readonly id: string
   readonly title: string
   readonly publisher: string

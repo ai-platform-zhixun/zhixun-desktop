@@ -1,3 +1,6 @@
+import type { CanvasBridge } from '../shared/canvasResponse'
+import { CanvasTarget, useCanvasSnapshot, useCanvasReplies } from './CanvasConversation'
+import { queueGalleryScopeWrite } from './GalleryDraftReview'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { ProjectCanvasContext, ProjectConversationBinding } from '../shared/project-conversation'
@@ -10,7 +13,10 @@ export interface ProjectConversationInput {
   id: string
   name: string
   doc: WorkbenchDoc
+  canvas?: CanvasBridge
   pageId: string
+  studioDraft?: boolean
+  onReady?: (id:string|undefined)=>void
   selectedBlockId?: string | undefined
   selectedBlockIds?: readonly string[] | undefined
 }
@@ -77,8 +83,13 @@ export function ProjectConversation({ project, lang, sessions, SessionProvider, 
   const context = useMemo(() => canvasContext(project), [project.doc, project.pageId, project.selectedBlockId, project.selectedBlockIds])
   const latest = useRef({ context, onBound })
   latest.current = { context, onBound }
-  const lastPublished = useRef('')
+  const snapshot = useCanvasSnapshot(project.doc, project.canvas)
   const contextKey = JSON.stringify(context)
+  const scope = useMemo(() => ({ contextKey, snapshot }), [contextKey, snapshot])
+  const [publication, setPublication] = useState<{ key: typeof scope; token?: string; error?: string }>()
+  const [retry, setRetry] = useState(0)
+  const published = publication?.key === scope ? publication : undefined
+  const replyError = useCanvasReplies(reference?.sessionId, snapshot, project.pageId, published?.token, project.canvas)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,13 +100,13 @@ export function ProjectConversation({ project, lang, sessions, SessionProvider, 
     void (async () => {
       try {
         const initial = latest.current.context
-        const result = await hostRequest('open', { projectId: project.id, context: initial }, controller.signal)
+        const result = await hostRequest('open', { projectId: project.id, context: initial,
+          ...(project.studioDraft ? { studioDraft: true } : {}) }, controller.signal)
         const binding = result['binding'] as ProjectConversationBinding | undefined
         if (binding?.projectId !== project.id || typeof binding.sessionId !== 'string' || binding.sessionId === '') {
           throw new Error('工作台对话与项目绑定不一致')
         }
         if (controller.signal.aborted) return
-        lastPublished.current = JSON.stringify(initial)
         owned = sessions.retain(binding.sessionId, { source: 'workbenchProject', signal: controller.signal })
         await owned.ready
         if (controller.signal.aborted) return
@@ -118,23 +129,41 @@ export function ProjectConversation({ project, lang, sessions, SessionProvider, 
   }, [project.id, sessions, attempt])
 
   useEffect(() => {
-    if (reference === undefined || contextKey === lastPublished.current) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      void hostRequest('context', { projectId: project.id, sessionId: reference.sessionId, context: JSON.parse(contextKey) }, controller.signal)
-        .then(() => { lastPublished.current = contextKey }, failure => {
-          if (!controller.signal.aborted) console.warn('Workbench conversation context was not updated.', failure)
-        })
-    }, 120)
-    return () => { window.clearTimeout(timer); controller.abort() }
-  }, [contextKey, project.id, reference])
+    if (!reference) return
+    let cancelled = false
+    queueGalleryScopeWrite(`canvas:${reference.sessionId}`, async () => {
+      if (cancelled) return
+      try {
+        const result = await hostRequest('context', { projectId: project.id, sessionId: reference.sessionId,
+          context: JSON.parse(scope.contextKey), snapshot: scope.snapshot }, AbortSignal.timeout(10_000))
+        if (!cancelled) setPublication({ key: scope, token: typeof result.token === 'string' ? result.token : undefined })
+      } catch (failure) {
+        if (!cancelled) setPublication({ key: scope, error: failure instanceof Error ? failure.message : String(failure) })
+      }
+    })
+    return () => { cancelled = true }
+  }, [scope, project.id, reference, retry])
 
+  useEffect(()=>{
+    project.onReady?.(published?.token && !replyError ? reference?.sessionId : undefined)
+  },[project.onReady,published?.token,replyError,reference])
   if (error) return <div className="vw-chat-status" role="alert">
     <span>{error}</span><button type="button" onClick={() => setAttempt(value => value + 1)}>{lang === 'zh' ? '重试' : 'Retry'}</button>
   </div>
   if (!reference) return <div className="vw-chat-status" role="status">{lang === 'zh' ? '正在连接项目对话' : 'Opening project conversation'}</div>
+  const failure = published?.error || replyError
+  const blocked = !!failure || !published
   return <div className="vw-project-conversation" data-project-conversation={project.id}>
-    <SessionProvider session={reference}>{renderSlot(PROJECT_CONVERSATION_SLOT, {})}</SessionProvider>
+    {failure ? <div className="vw-chat-status" role="alert">
+      <span>{failure}</span>
+      <button type="button" className="vw-btn" onClick={() => { setPublication(undefined); setRetry(value => value + 1) }}>
+        {lang === 'zh' ? '重试' : 'Retry'}
+      </button>
+    </div> : <CanvasTarget lang={lang} ids={context.selectedBlockIds ?? []} doc={project.doc}
+      pageId={project.pageId} onSelect={project.canvas?.onSelect} />}
+    <div ref={element => { if (element) element.inert = blocked }} style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0 }}>
+      <SessionProvider session={reference}>{renderSlot(PROJECT_CONVERSATION_SLOT, {})}</SessionProvider>
+    </div>
   </div>
 }
 

@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LocalText } from '../../shared/schema'
+import { getDraftComponentGuidance } from '../../shared/draftComponentGuidance'
 import { comboPreviewKinds, comboPreviewMeasures, defaultComboPreviewSeries, type ComboPreviewSeries } from '../components/charts/basic/combo'
 import type { Lang } from '../i18n'
+import { registry } from '../registry'
 import type { ComponentDefinition } from '../registry/types'
 import { GalleryChartKey } from './GalleryChartKey'
 import { GalleryComponentPreview } from './GalleryComponentDirectory'
+import { activePresetSettings, GalleryComponentReference } from './GalleryComponentReference'
+import { GalleryDetails } from './GalleryDetails'
+import { ScatterBrushPreview } from './ScatterBrushPreview'
 import { galleryVariantPreview, type GalleryVariantValues } from './galleryComponentCatalog'
 
 type VariantValue = GalleryVariantValues[string]
@@ -16,7 +21,7 @@ interface VariantGroup {
   options: { value: VariantValue; label: LocalText }[]
 }
 
-const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon'])
+const variantKeys = new Set(['orientation', 'mode', 'direction', 'layout', 'level', 'nodeStyle', 'nodeShape', 'chartType', 'sort', 'icon', 'step'])
 const comboKinds: Record<ComboPreviewSeries['kind'] | 'off', LocalText> = {
   bar: { zh: '柱形', en: 'Bar' },
   line: { zh: '折线', en: 'Line' },
@@ -31,7 +36,7 @@ const comboAxes = {
 type ComboSetting = { kind: ComboPreviewSeries['kind'] | 'off'; axis: ComboPreviewSeries['axis'] }
 const initialComboSettings: ComboSetting[] = defaultComboPreviewSeries.map(({ kind, axis }) => ({ kind, axis }))
 const booleanVariants: Record<string, readonly string[]> = {
-  'chart.line': ['smooth'],
+  'chart.line': ['smooth', 'rangeZoom'],
   'chart.scatter': ['showTrend'],
   'chart.boxplot': ['showMean', 'showOutliers'],
   'chart.radar': ['showArea', 'showDots'],
@@ -56,6 +61,7 @@ const booleanOptions: VariantGroup['options'] = [
 ]
 const booleanForms: Record<string, { label: LocalText; names: [LocalText, LocalText] }> = {
   normalize: { label: { zh: '刻度', en: 'Scale' }, names: [{ zh: '统一刻度', en: 'Shared scale' }, { zh: '归一化', en: 'Normalized' }] },
+  'chart.line:smooth': { label: { zh: '线条', en: 'Line' }, names: [{ zh: '直线连接', en: 'Straight' }, { zh: '平滑曲线', en: 'Smooth' }] },
   smooth: { label: displayForm, names: [{ zh: '折线流带', en: 'Linear bands' }, { zh: '平滑流带', en: 'Smooth bands' }] },
   showMA: { label: displayForm, names: [{ zh: '纯 K 线', en: 'Candlesticks' }, { zh: 'K 线 + 均线', en: 'Candlesticks + MA' }] },
   compact: { label: displayForm, names: [{ zh: '网格泳道', en: 'Grid swimlanes' }, { zh: '紧凑泳道', en: 'Compact swimlanes' }] },
@@ -69,8 +75,13 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
     if (field.type === 'enum' && field.options.length > 1 && variantKeys.has(key)) {
       controls.push({ key, label: field.title, initial: field.default ?? field.options[0].value, options: field.options })
     }
-    if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
-      const form = booleanForms[key]
+    if (field.type === 'boolean' && field.labels !== undefined) {
+      controls.push({ key, label: field.title, initial: field.default ?? false, options: [
+        { value: false, label: field.labels.false },
+        { value: true, label: field.labels.true },
+      ] })
+    } else if (field.type === 'boolean' && booleanVariants[definition.id]?.includes(key)) {
+      const form = booleanForms[`${definition.id}:${key}`] ?? booleanForms[key]
       controls.push({ key, label: form?.label ?? field.title, initial: field.default ?? false,
         options: form ? form.names.map((label, index) => ({ value: index === 1, label })) : booleanOptions })
     }
@@ -105,11 +116,17 @@ function variantGroups(definition: ComponentDefinition<unknown>): VariantGroup[]
   return controls
 }
 
-export function GalleryComponentDetails({ definition, theme, lang, initialValues }: {
+export function GalleryComponentDetails({ definition, theme, lang, initialValues, title, description, closeLabel, onClose, onUse, onPick }: {
   definition: ComponentDefinition<unknown>
   theme: 'light' | 'dark'
   lang: Lang
   initialValues?: GalleryVariantValues
+  title: string
+  description: string
+  closeLabel: string
+  onClose: () => void
+  onPick?: ((values: GalleryVariantValues) => void) | undefined
+  onUse: (sample: ReturnType<typeof galleryVariantPreview>) => void
 }): ReactElement {
   const [values, setValues] = useState<GalleryVariantValues>(initialValues ?? {})
   const [comboSettings, setComboSettings] = useState(initialComboSettings)
@@ -118,6 +135,20 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
   const groups = variantGroups(definition).filter(group =>
     !(combo && group.key === 'mode' && (custom || values['composition'] === 'pareto')))
   const preview = galleryVariantPreview(definition, values)
+  const guidance = getDraftComponentGuidance(definition.id, values)
+  const usage = guidance.usage
+  const fields = definition.fields.filter(field => !usage?.hiddenFields?.includes(field.key))
+  const isRequired = (field: typeof fields[number]) => field.required || usage?.requiredForVariant?.includes(field.key)
+  const separator = lang === 'zh' ? '、' : ', '
+  const fieldName = (field: typeof fields[number]) => field.label[lang] + (field.multiple ? (lang === 'zh' ? '（可多选）' : ' (multiple)') : '')
+  const required = fields.filter(isRequired).map(fieldName).join(separator)
+  const optional = fields.filter(field => !isRequired(field)).map(fieldName).join(separator)
+  const alternatives = guidance.alternatives.flatMap(id => {
+    const alternative = registry.get(id)
+    return alternative ? [alternative.name[lang]] : []
+  }).join(separator)
+  const presets = activePresetSettings(definition, preview.previewConfig, lang)
+  const interactions = definition.events.map(event => event.label[lang]).join(separator)
   const visibleSeries = comboSettings.filter(setting => setting.kind !== 'off').length
   const updateCombo = (index: number, change: Partial<ComboSetting>) =>
     setComboSettings(previous => previous.map((setting, position) => position === index ? { ...setting, ...change } : setting))
@@ -126,7 +157,12 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
       setting.kind === 'off' ? [] : [{ ...setting, kind: setting.kind, name: comboPreviewMeasures[index] }]),
   } } : preview
   return (
-    <>
+    <GalleryDetails title={title} description={description} closeLabel={closeLabel} onClose={onClose}
+      actions={
+        <button type="button" className="vw-gallery-button vw-gallery-primary-action" onClick={() => onPick ? onPick(values) : onUse(customPreview)}>
+          {onPick ? (lang === 'zh' ? '选择此组件' : 'Select component') : (lang === 'zh' ? '添加到画布' : 'Add to canvas')}
+        </button>
+      }>
       {groups.length > 0 && <div className="vw-gallery-variants">
         {groups.map(group => (
           <div className="vw-gallery-variant-row" key={group.key} role="group" aria-label={group.label[lang]}>
@@ -174,7 +210,34 @@ export function GalleryComponentDetails({ definition, theme, lang, initialValues
         })}
       </div>}
       <GalleryChartKey id={definition.id} values={values} lang={lang} theme={theme} />
-      <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />
-    </>
+      {definition.id === 'chart.scatter' && values['brush'] === true
+        ? <ScatterBrushPreview definition={definition} theme={theme} lang={lang} previewConfig={preview.previewConfig} />
+        : <GalleryComponentPreview definition={definition} theme={theme} {...customPreview} />}
+      <details className="vw-gallery-preview-guide">
+        <summary>{lang === 'zh' ? '使用说明' : 'Usage guide'}</summary>
+        <dl className="vw-gallery-component-usage">
+          <div><dt>{lang === 'zh' ? '回答的问题' : 'Question it answers'}</dt><dd>{guidance.question[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '适用条件' : 'Use when'}</dt><dd>{guidance.conditions[lang]}</dd></div>
+          {(usage || required || optional) && (
+            <div><dt>{lang === 'zh' ? '数据绑定' : 'Data binding'}</dt>
+              <dd className="vw-gallery-binding-summary">
+                {required && <div><strong>{lang === 'zh' ? '必填' : 'Required'}</strong> {required}</div>}
+                {optional && <div><strong>{lang === 'zh' ? '可选' : 'Optional'}</strong> {optional}</div>}
+                {usage && <div>{usage.bindingNote[lang]}</div>}
+              </dd>
+            </div>
+          )}
+          {(usage?.operation || interactions) && <div>
+            <dt>{usage?.operation ? (lang === 'zh' ? '怎么操作' : 'How to use') : (lang === 'zh' ? '可用交互' : 'Interactions')}</dt>
+            <dd>{usage?.operation?.[lang] ?? interactions}</dd>
+          </div>}
+          {presets.length > 0 && <div><dt>{lang === 'zh' ? '预设设置' : 'Preset settings'}</dt><dd>{presets.join(separator)}</dd></div>}
+          <div><dt>{lang === 'zh' ? '业务示例' : 'Example'}</dt><dd>{guidance.example[lang]}</dd></div>
+          <div><dt>{lang === 'zh' ? '使用限制' : 'Limits'}</dt><dd>{guidance.limits[lang]}</dd></div>
+          {alternatives && <div><dt>{lang === 'zh' ? '备选组件' : 'Alternatives'}</dt><dd>{alternatives}</dd></div>}
+        </dl>
+        <GalleryComponentReference definition={definition} props={preview.previewConfig} geometry={guidance.geometry} lang={lang} />
+      </details>
+    </GalleryDetails>
   )
 }

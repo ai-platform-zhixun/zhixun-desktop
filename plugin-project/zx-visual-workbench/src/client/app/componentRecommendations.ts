@@ -105,15 +105,19 @@ function matchingBinding(
 export function recommendComponentBinding(
   definition: RecommendationInput, sources: readonly DataSource[], preferredSourceId?: string,
 ): ComponentBindingRecommendation | undefined {
-  const usable = sources.filter(source => source.classification !== 'sample' && source.rows.length > 0)
+  const usable = sources.filter(source => source.rows.length > 0 &&
+    (source.classification !== 'sample' || source.dataset?.status === 'sample'))
   if (usable.length === 0) return undefined
   const sampleMapping = definition.sample().mapping
-  let best: { sourceId: string; mapping: FieldMapping; score: number } | undefined
+  let best: { sourceId: string; mapping: FieldMapping; score: number; sample: boolean } | undefined
   for (const source of usable) {
     const match = matchingBinding(definition, profile(source), sampleMapping)
     if (!match) continue
     if (source.id === preferredSourceId) return { sourceId: source.id, mapping: match.mapping }
-    if (!best || match.score > best.score) best = { sourceId: source.id, ...match }
+    const sample = source.classification === 'sample'
+    if (!best || best.sample && !sample || sample === best.sample && match.score > best.score) {
+      best = { sourceId: source.id, ...match, sample }
+    }
   }
   return best && { sourceId: best.sourceId, mapping: best.mapping }
 }

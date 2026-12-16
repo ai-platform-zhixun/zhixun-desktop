@@ -1,0 +1,932 @@
+{
+  "bar-histogram": [
+    "tooltip"
+  ],
+  "bar-simple": [],
+  "bar-tick-align": [
+    "tooltip"
+  ],
+  "calendar-simple": [],
+  "candlestick-simple": [],
+  "chord-simple": [
+    "tooltip",
+    "legend"
+  ],
+  "data-transform-sort-bar": [],
+  "heatmap-cartesian": [
+    "tooltip"
+  ],
+  "line-simple": [],
+  "line-smooth": [],
+  "pie-simple": [
+    "tooltip",
+    "legend"
+  ],
+  "radar": [
+    "legend"
+  ],
+  "sankey-simple": [],
+  "scatter-simple": [],
+  "area-basic": [],
+  "bar-background": [],
+  "bar-data-color": [],
+  "bar-waterfall": [
+    "tooltip"
+  ],
+  "calendar-heatmap": [
+    "tooltip"
+  ],
+  "calendar-vertical": [
+    "tooltip"
+  ],
+  "chord-minAngle": [
+    "tooltip",
+    "legend"
+  ],
+  "custom-ohlc": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "custom-profit": [
+    "tooltip"
+  ],
+  "dataset-encode0": [],
+  "gauge": [
+    "tooltip"
+  ],
+  "gauge-simple": [
+    "tooltip"
+  ],
+  "graph-force2": [],
+  "line-stack": [
+    "tooltip",
+    "legend"
+  ],
+  "matrix-simple": [],
+  "parallel-simple": [],
+  "pie-borderRadius": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-doughnut": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-half-donut": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-padAngle": [
+    "tooltip",
+    "legend"
+  ],
+  "radar-aqi": [
+    "legend"
+  ],
+  "sankey-vertical": [
+    "tooltip"
+  ],
+  "scatter-anscombe-quartet": [
+    "tooltip"
+  ],
+  "scatter-clustering": [
+    "tooltip"
+  ],
+  "scatter-clustering-process": [
+    "tooltip",
+    "timeline"
+  ],
+  "scatter-exponential-regression": [
+    "tooltip"
+  ],
+  "sunburst-simple": [],
+  "area-stack": [
+    "tooltip",
+    "legend"
+  ],
+  "area-stack-gradient": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-negative2": [
+    "tooltip"
+  ],
+  "bar-polar-label-radial": [
+    "tooltip"
+  ],
+  "bar-polar-label-tangential": [
+    "tooltip"
+  ],
+  "bar-y-category": [
+    "tooltip",
+    "legend"
+  ],
+  "bump-chart": [
+    "tooltip"
+  ],
+  "calendar-horizontal": [
+    "tooltip"
+  ],
+  "candlestick-sh": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "custom-error-scatter": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "gauge-speed": [],
+  "graph-grid": [
+    "tooltip"
+  ],
+  "graph-simple": [
+    "tooltip"
+  ],
+  "heatmap-large": [
+    "tooltip"
+  ],
+  "heatmap-large-piecewise": [
+    "tooltip"
+  ],
+  "line-marker": [
+    "tooltip",
+    "legend"
+  ],
+  "matrix-correlation-heatmap": [],
+  "matrix-correlation-scatter": [],
+  "matrix-covariance": [
+    "tooltip"
+  ],
+  "matrix-graph": [],
+  "matrix-pie": [
+    "tooltip",
+    "legend"
+  ],
+  "parallel-aqi": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-custom": [
+    "tooltip"
+  ],
+  "pie-pattern": [
+    "tooltip"
+  ],
+  "pie-roseType": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-roseType-simple": [
+    "legend"
+  ],
+  "polar-endAngle": [
+    "tooltip"
+  ],
+  "radar-custom": [
+    "legend"
+  ],
+  "sankey-itemstyle": [
+    "tooltip"
+  ],
+  "sankey-levels": [
+    "tooltip"
+  ],
+  "scatter-effect": [],
+  "scatter-linear-regression": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-polynomial-regression": [
+    "tooltip"
+  ],
+  "sunburst-borderRadius": [],
+  "sunburst-label-rotate": [],
+  "area-pieces": [],
+  "bar-breaks-simple": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-gradient": [
+    "insideZoom"
+  ],
+  "bar-label-rotation": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-stack": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-stack-borderRadius": [],
+  "bar-stack-normalization": [],
+  "bar-stack-normalization-and-variation": [],
+  "bar-waterfall2": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-y-category-stack": [
+    "tooltip",
+    "legend"
+  ],
+  "candlestick-large": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "chord-lineStyle-color": [
+    "tooltip",
+    "legend"
+  ],
+  "custom-bar-trend": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "custom-cartesian-polygon": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "custom-error-bar": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "custom-profile": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "cycle-plot": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "data-transform-filter": [
+    "tooltip"
+  ],
+  "data-transform-multiple-pie": [],
+  "dataset-default": [
+    "tooltip",
+    "legend"
+  ],
+  "dataset-encode1": [
+    "tooltip",
+    "legend"
+  ],
+  "gauge-progress": [],
+  "gauge-stage": [],
+  "geo-graph": [
+    "tooltip"
+  ],
+  "graph-force": [
+    "tooltip",
+    "legend"
+  ],
+  "graph-label-overlap": [
+    "tooltip",
+    "legend"
+  ],
+  "line-gradient": [
+    "tooltip"
+  ],
+  "line-sections": [
+    "tooltip"
+  ],
+  "matrix-confusion": [],
+  "matrix-grid-layout": [
+    "tooltip"
+  ],
+  "matrix-stock": [],
+  "pie-alignTo": [],
+  "pie-labelLine-adjust": [],
+  "radar2": [
+    "tooltip",
+    "legend"
+  ],
+  "sankey-energy": [
+    "tooltip"
+  ],
+  "sankey-nodeAlign-left": [
+    "tooltip"
+  ],
+  "sankey-nodeAlign-right": [
+    "tooltip"
+  ],
+  "scatter-jitter": [],
+  "scatter-punchCard": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-single-axis": [
+    "tooltip"
+  ],
+  "scatter-weight": [
+    "tooltip",
+    "legend"
+  ],
+  "sunburst-monochrome": [],
+  "area-simple": [
+    "tooltip",
+    "insideZoom"
+  ],
+  "bar-brush": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-negative": [
+    "tooltip",
+    "legend"
+  ],
+  "bar1": [
+    "tooltip",
+    "legend"
+  ],
+  "calendar-graph": [
+    "tooltip"
+  ],
+  "calendar-lunar": [
+    "tooltip"
+  ],
+  "candlestick-touch": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "confidence-band": [
+    "tooltip"
+  ],
+  "custom-gantt-flight": [
+    "tooltip",
+    "slider"
+  ],
+  "custom-polar-heatmap": [
+    "tooltip",
+    "legend"
+  ],
+  "data-transform-aggregate": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "flame-graph": [
+    "tooltip"
+  ],
+  "gauge-grade": [],
+  "gauge-multi-title": [],
+  "gauge-temperature": [],
+  "graph": [
+    "tooltip",
+    "legend"
+  ],
+  "grid-multiple": [
+    "tooltip",
+    "legend",
+    "insideZoom"
+  ],
+  "intraday-breaks-1": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "intraday-breaks-2": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "line-aqi": [
+    "tooltip",
+    "insideZoom"
+  ],
+  "mix-line-bar": [
+    "tooltip",
+    "legend"
+  ],
+  "mix-zoom-on-value": [
+    "tooltip",
+    "legend",
+    "insideZoom"
+  ],
+  "multiple-x-axis": [
+    "legend"
+  ],
+  "multiple-y-axis": [
+    "tooltip",
+    "legend"
+  ],
+  "parallel-nutrients": [
+    "tooltip"
+  ],
+  "pictorialBar-bar-transition": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-legend": [
+    "tooltip",
+    "legend"
+  ],
+  "pie-rich-text": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-aggregate-bar": [],
+  "scatter-label-align-right": [],
+  "scatter-label-align-top": [],
+  "scatter-symbol-morph": [],
+  "sunburst-visualMap": [],
+  "treemap-sunburst-transition": [],
+  "area-rainfall": [
+    "tooltip",
+    "legend",
+    "insideZoom"
+  ],
+  "area-time-axis": [
+    "tooltip",
+    "insideZoom"
+  ],
+  "bar-animation-delay": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-drilldown": [],
+  "bar-large": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-race": [
+    "legend"
+  ],
+  "dataset-link": [
+    "tooltip",
+    "legend"
+  ],
+  "dataset-series-layout-by": [
+    "tooltip",
+    "legend"
+  ],
+  "dataset-simple0": [
+    "tooltip",
+    "legend"
+  ],
+  "dataset-simple1": [
+    "tooltip",
+    "legend"
+  ],
+  "dynamic-data2": [
+    "tooltip"
+  ],
+  "gauge-ring": [],
+  "geo-choropleth-scatter": [
+    "tooltip"
+  ],
+  "graph-circular-layout": [
+    "tooltip",
+    "legend"
+  ],
+  "graphic-stroke-animation": [],
+  "line-function": [
+    "insideZoom"
+  ],
+  "line-race": [
+    "tooltip"
+  ],
+  "map-iceland-pie": [
+    "tooltip",
+    "legend"
+  ],
+  "matrix-sparkline": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "pie-nest": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-large": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "scatter-nebula": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "scatter-stream-visual": [
+    "tooltip"
+  ],
+  "sunburst-drink": [],
+  "wind-barb": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "bar-multi-drilldown": [],
+  "bar-race-country": [],
+  "bar-rich-text": [
+    "tooltip",
+    "legend"
+  ],
+  "bubble-gradient": [
+    "legend"
+  ],
+  "calendar-pie": [
+    "tooltip",
+    "legend"
+  ],
+  "custom-hexbin": [
+    "tooltip",
+    "legend"
+  ],
+  "dynamic-data": [
+    "tooltip",
+    "legend"
+  ],
+  "gauge-barometer": [],
+  "graph-force-dynamic": [],
+  "graphic-loading": [],
+  "line-markline": [],
+  "line-style": [],
+  "matrix-mini-bar-geo": [
+    "tooltip",
+    "legend"
+  ],
+  "mix-timeline-finance": [
+    "tooltip",
+    "legend",
+    "timeline"
+  ],
+  "sunburst-book": [],
+  "watermark": [
+    "tooltip"
+  ],
+  "bar-polar-real-estate": [
+    "tooltip",
+    "legend"
+  ],
+  "bar-polar-stack": [
+    "legend"
+  ],
+  "bar-polar-stack-radial": [
+    "legend"
+  ],
+  "custom-calendar-icon": [
+    "tooltip"
+  ],
+  "custom-wind": [],
+  "gauge-clock": [],
+  "graph-life-expectancy": [
+    "legend",
+    "insideZoom"
+  ],
+  "line-in-cartesian-coordinate-system": [],
+  "line-log": [
+    "tooltip",
+    "legend"
+  ],
+  "line-step": [
+    "tooltip",
+    "legend"
+  ],
+  "polar-roundCap": [
+    "legend"
+  ],
+  "scatter-aqi-color": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-nutrients": [],
+  "scatter-nutrients-matrix": [
+    "slider"
+  ],
+  "bar-breaks-brush": [
+    "tooltip",
+    "legend"
+  ],
+  "gauge-car": [
+    "tooltip"
+  ],
+  "graph-webkit-dep": [
+    "legend"
+  ],
+  "line-easing": [],
+  "line-fisheye-lens": [
+    "tooltip",
+    "legend"
+  ],
+  "line-y-category": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-polar-punchCard": [
+    "tooltip",
+    "legend"
+  ],
+  "custom-gauge": [
+    "tooltip"
+  ],
+  "graph-npm": [],
+  "line-graphic": [
+    "tooltip",
+    "legend"
+  ],
+  "line-pen": [
+    "tooltip"
+  ],
+  "scatter-life-expectancy-timeline": [
+    "tooltip",
+    "timeline"
+  ],
+  "scatter-painter-choice": [],
+  "boxplot-light-velocity": [
+    "tooltip"
+  ],
+  "boxplot-light-velocity2": [
+    "tooltip"
+  ],
+  "boxplot-multi": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "candlestick-brush": [
+    "tooltip",
+    "legend",
+    "slider",
+    "insideZoom"
+  ],
+  "candlestick-sh-2015": [
+    "tooltip",
+    "legend",
+    "insideZoom"
+  ],
+  "chord-style": [
+    "tooltip",
+    "legend"
+  ],
+  "funnel": [
+    "tooltip",
+    "legend"
+  ],
+  "funnel-align": [
+    "tooltip",
+    "legend"
+  ],
+  "funnel-customize": [
+    "tooltip",
+    "legend"
+  ],
+  "funnel-mutiple": [
+    "tooltip",
+    "legend"
+  ],
+  "geo-beef-cuts": [
+    "tooltip"
+  ],
+  "geo-organ": [
+    "tooltip"
+  ],
+  "geo-seatmap-flight": [
+    "tooltip"
+  ],
+  "geo-svg-custom-effect": [
+    "tooltip"
+  ],
+  "geo-svg-lines": [
+    "tooltip"
+  ],
+  "geo-svg-map": [
+    "tooltip"
+  ],
+  "geo-svg-scatter-simple": [
+    "tooltip"
+  ],
+  "geo-svg-traffic": [
+    "tooltip"
+  ],
+  "graphic-wave-animation": [],
+  "line-polar": [
+    "tooltip",
+    "legend"
+  ],
+  "line-polar2": [
+    "tooltip",
+    "legend"
+  ],
+  "line-tooltip-touch": [
+    "tooltip",
+    "legend",
+    "insideZoom"
+  ],
+  "lines-ny": [],
+  "map-bar-morph": [],
+  "map-HK": [
+    "tooltip"
+  ],
+  "map-usa": [
+    "tooltip"
+  ],
+  "map-usa-projection": [
+    "tooltip"
+  ],
+  "matrix-periodic-table": [],
+  "pictorialBar-body-fill": [
+    "tooltip",
+    "legend"
+  ],
+  "pictorialBar-dotted": [
+    "tooltip",
+    "legend"
+  ],
+  "pictorialBar-forest": [],
+  "pictorialBar-hill": [
+    "tooltip",
+    "legend"
+  ],
+  "pictorialBar-spirit": [
+    "tooltip"
+  ],
+  "pictorialBar-vehicle": [
+    "tooltip",
+    "legend"
+  ],
+  "pictorialBar-velocity": [
+    "tooltip"
+  ],
+  "pie-parliament-transition": [],
+  "radar-multiple": [
+    "tooltip",
+    "legend"
+  ],
+  "scatter-matrix": [
+    "tooltip"
+  ],
+  "themeRiver-basic": [
+    "tooltip",
+    "legend"
+  ],
+  "themeRiver-lastfm": [],
+  "tree-basic": [
+    "tooltip"
+  ],
+  "tree-legend": [
+    "tooltip",
+    "legend"
+  ],
+  "tree-orient-bottom-top": [
+    "tooltip"
+  ],
+  "tree-orient-right-left": [
+    "tooltip"
+  ],
+  "tree-polyline": [
+    "tooltip"
+  ],
+  "tree-radial": [
+    "tooltip"
+  ],
+  "tree-vertical": [
+    "tooltip"
+  ],
+  "treemap-disk": [
+    "tooltip"
+  ],
+  "treemap-drill-down": [
+    "tooltip"
+  ],
+  "treemap-obama": [
+    "tooltip",
+    "legend"
+  ],
+  "treemap-show-parent": [
+    "tooltip"
+  ],
+  "treemap-simple": [],
+  "treemap-visual": [
+    "tooltip"
+  ],
+  "calendar-charts": [
+    "tooltip"
+  ],
+  "circle-packing-with-d3": [
+    "tooltip"
+  ],
+  "custom-spiral-race": [
+    "tooltip"
+  ],
+  "matrix-mbti": [
+    "tooltip"
+  ],
+  "line-draggable": [
+    "tooltip",
+    "slider",
+    "insideZoom"
+  ],
+  "scatter-logarithmic-regression": [
+    "tooltip",
+    "legend"
+  ],
+  "globe-echarts-gl-hello-world": [],
+  "globe-atmosphere": [],
+  "globe-layers": [],
+  "animating-contour-on-globe": [],
+  "bar3d-dataset": [
+    "tooltip"
+  ],
+  "bar3d-global-population": [],
+  "bar3d-myth": [
+    "tooltip"
+  ],
+  "bar3d-noise-modified-from-marpi-demo": [
+    "tooltip"
+  ],
+  "bar3d-punch-card": [
+    "tooltip"
+  ],
+  "bar3d-simplex-noise": [],
+  "bar3d-voxelize-image": [
+    "tooltip"
+  ],
+  "flowGL-noise": [],
+  "global-population-bar3d-on-globe": [],
+  "globe-contour-paint": [],
+  "globe-displacement": [],
+  "globe-moon": [],
+  "graphgl-gpu-layout": [],
+  "graphgl-large-internet": [],
+  "graphgl-npm-dep": [],
+  "image-surface-sushuang": [
+    "tooltip"
+  ],
+  "image-to-bar3d": [
+    "tooltip"
+  ],
+  "iron-globe": [],
+  "line3d-orthographic": [
+    "tooltip"
+  ],
+  "lines3d-airline-on-globe": [],
+  "lines3d-flights": [
+    "legend"
+  ],
+  "lines3d-flights-gl": [],
+  "lines3d-flights-on-geo3d": [],
+  "linesGL-ny": [],
+  "map3d-buildings": [],
+  "map3d-wood-city": [],
+  "metal-bar3d": [
+    "tooltip"
+  ],
+  "metal-surface": [
+    "tooltip"
+  ],
+  "parametric-surface-rose": [],
+  "scatter3d": [
+    "tooltip"
+  ],
+  "scatter3D-dataset": [],
+  "scatter3d-globe-population": [],
+  "scatter3d-orthographic": [],
+  "scatter3d-scatter": [
+    "tooltip"
+  ],
+  "scatter3d-simplex-noise": [],
+  "scatterGL-gps": [],
+  "simple-surface": [
+    "tooltip"
+  ],
+  "sphere-parametric-surface": [
+    "tooltip"
+  ],
+  "stacked-bar3d": [],
+  "surface-breather": [
+    "tooltip"
+  ],
+  "surface-golden-rose": [],
+  "surface-leather": [],
+  "surface-mollusc-shell": [
+    "tooltip"
+  ],
+  "surface-theme-roses": [],
+  "surface-wave": [
+    "tooltip"
+  ],
+  "transparent-bar3d": [
+    "tooltip"
+  ]
+}

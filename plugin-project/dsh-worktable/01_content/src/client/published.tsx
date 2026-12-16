@@ -22,6 +22,7 @@ type PublishedEntry = {
 
 type PublishedWorktable = PublishedEntry & {
   Panel?: (props: PanelProps & { onBack: () => void }) => React.JSX.Element
+  collapseSidebar?: boolean
 }
 
 type MainPanelRoster = {
@@ -30,6 +31,7 @@ type MainPanelRoster = {
 }
 
 const visualWorkbenchId = 'zx-visual-workbench'
+const codeWorkbenchId = 'zx-code-workbench'
 const collapsedPreference = 'dsh.worktable.publishedDrawer.collapsed.v1'
 
 const milestones = [
@@ -83,6 +85,7 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
   {
     id: visualWorkbenchId,
     name: 'published.visual.name',
+    collapseSidebar: true,
     icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
       <rect x="3" y="3" width="8" height="8" rx="2" fill="#2879ef" />
       <rect x="13" y="3" width="8" height="5" rx="2" fill="#00b6a5" />
@@ -90,21 +93,26 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
       <rect x="3" y="13" width="8" height="8" rx="2" fill="#ff9d00" />
     </svg>,
   },
+  {
+    id: codeWorkbenchId,
+    name: 'published.code.name',
+    icon: <span style={{ fontFamily: 'monospace', fontSize: '0.75em' }}>&lt;/&gt;</span>,
+  },
 ]
 
 /** Bind the sidebar and sample panels to the host's main-panel selection. */
 export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRoster) {
-  const visualAvailable = () => slots.entries('main').some(entry => entry.options.key === visualWorkbenchId)
+  const availablePanels = () => new Set(slots.entries('main').map(entry => entry.options.key))
 
   function useAvailableWorktables() {
-    const [available, setAvailable] = useState(visualAvailable)
+    const [available, setAvailable] = useState(availablePanels)
     useEffect(() => {
-      const sync = () => setAvailable(visualAvailable())
+      const sync = () => setAvailable(availablePanels())
       const stop = slots.subscribe('main', sync)
       sync()
       return stop
     }, [])
-    return publishedWorktables.filter(item => item.Panel !== undefined || available)
+    return publishedWorktables.filter(item => item.Panel !== undefined || available.has(item.id))
   }
 
   function Drawer({ wide, t = translateChinese }: PanelProps & { wide: boolean }) {
@@ -126,7 +134,8 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
     }, [])
     const toggle = (id: string) => {
       const next = layout.panelInfo.getSnapshot().activePanelId === id ? null : id
-      layout.selectPanel(next, next === visualWorkbenchId ? { collapseSidebar: true } : undefined)
+      const collapse = publishedWorktables.find(item => item.id === next)?.collapseSidebar
+      layout.selectPanel(next, collapse ? { collapseSidebar: true } : undefined)
     }
     const toggleExpanded = () => {
       const next = !expanded
@@ -182,5 +191,5 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
     id,
     render: (props: PanelProps) => <Panel {...props} onBack={() => layout.selectPanel(null)} />,
   }])
-  return { Drawer, panels, hasPanel: (id: string) => id === visualWorkbenchId }
+  return { Drawer, panels, hasPanel: (id: string) => publishedWorktables.some(item => item.id === id && !item.Panel) }
 }

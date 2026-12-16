@@ -1,6 +1,6 @@
 {
   "name": "zx-visual-workbench",
-  "version": "1.8.29",
+  "version": "1.8.124",
   "description": "数图工作台 · Session-linked charts, tables, interactive canvases, and reusable templates for 智询.",
   "icon": "./dist/assets/icon.svg",
   "type": "module",
@@ -17,6 +17,7 @@
   },
   "files": [
     "dist",
+    "!dist/assets/echarts-examples/data/asset/data/gps",
     "skills",
     "cordis.patch.yml",
     "README.md",
@@ -25,7 +26,10 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/test.mjs && node --test tests/*.test.mjs",
+    "sync:echarts-examples": "node scripts/sync-official-examples.mjs",
+    "render:chart-thumbnails": "node scripts/render-official-thumbnails.mjs",
+    "index:sample-usage": "node scripts/build.mjs --prepare-sample-usage && node scripts/index-sample-usage.mjs",
+    "test": "node scripts/test.mjs && node --test --test-concurrency=3 tests/*.test.mjs",
     "pack:release": "node scripts/build.mjs --pack",
     "pack:skills": "node scripts/pack-skills.mjs"
   },
@@ -37,7 +41,13 @@
     "react-dom": "18.3.1"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/schemastery": "3.19.0",
+    "zx-visual-workbench-echarts-samples": "1.0.0"
+  },
+  "devDependencies": {
+    "claygl": "1.3.0",
+    "echarts": "6.1.0",
+    "echarts-gl": "2.1.0"
   },
   "bundleDependencies": [
     "@deepseek-ai/schemastery"

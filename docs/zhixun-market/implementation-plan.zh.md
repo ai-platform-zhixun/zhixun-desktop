@@ -4,7 +4,7 @@
 
 ## 目标与范围
 
-在现有 DCE SUPER HARNESS Windows 客户端内交付企业资源市场。员工使用基于 Market Pro 的市场界面，管理员通过智询管理插件发布资源和策略。独立部署的 `zhixun-server` 提供企业目录、制品、配置、发布、状态和审计。首期使用 DCE SUPER HARNESS Windows 安装包验证一个真实的插件闭环，从批准发布、员工安装到按版本紧急下线。
+在现有 DCE SUPER HARNESS Windows 客户端内交付企业资源市场。员工使用基于 Market Pro 的市场界面，管理员通过管理台及智询管理接口发布资源和策略。独立部署的 `zhixun-server` 提供企业目录、制品、配置、发布、状态和审计。本机 Windows 安装包已验证插件从批准发布、员工安装到按版本紧急下线。 [运维与排障](operations.zh.md)
 
 Windows 预装从原版 Market Pro 1.22.4 源码构建的 `dsh-market-pro`。员工端读取 Desktop Pro 已上架的目录，以及按部门提供的已签名制品、Skill 和无密钥 MCP 模板。目录记录支持查看详情，安装使用 Server 签发的精确版本批准和经过校验的制品。 [当前预装清单](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) · [市场 Windows 验收](../../apps/desktop/tests/enterprise-market-windows-smoke.mjs) · [Host 准入](../../apps/desktop-host/src/managed-settings.ts)
 
@@ -14,15 +14,15 @@ Windows 预装从原版 Market Pro 1.22.4 源码构建的 `dsh-market-pro`。员
 | --- | --- |
 | `zhixun-desktop/plugin-project/dsh-market-pro/` | 原版 Market Pro 源码及企业客户端入口，提供市场导航、列表、搜索和安装弹窗。 |
 | `zhixun-desktop/plugin-project/zx-market/` | 企业 Host 目录、签名制品校验、普通配置确认和停用服务，编入 `dsh-market-pro` 预装归档。 |
-| `zhixun-server/vendor/desktop-pro/` | 从 `/admin` 打开原版 Desktop Pro 控制台。管理台使用 `desktop-pro-state.json` 保存记录。客户端使用智询市场 API，归档审核、按部门上架、精确版本下线和回执进入后续页面适配。 |
+| `zhixun-server/vendor/desktop-pro/` | 从 `/admin` 打开 Desktop Pro 控制台。管理台使用 `desktop-pro-state.json` 保存记录。归档审核使用智询管理命令，部门发布和精确版本下线也可由管理 MCP 发起并在管理台确认。 |
 | `zhixun-desktop/apps/desktop/src/` | 控制紧急策略获取、验签和持久化，监督 Host 停止与重启。继续承载现有 Windows 软件升级流程。 |
 | `zhixun-desktop/apps/desktop-host/src/enterprise-market/` | 接收 Desktop 发来的紧急策略应用请求，由市场插件执行签名校验、安装准入、热停用与启动加载过滤。 |
-| 同级工程 `zhixun-server/src/` | 独立部署。首版使用单实例和文件存储，由统一业务服务负责目录、授权、制品、配置、发布、监控和审计。HTTP 和后续 MCP 使用同一业务服务。部署配置、私钥、运行数据及制品存放在部署目录。 |
+| 同级工程 `zhixun-server/src/` | 独立部署。使用单实例和文件存储，负责目录、授权、制品、配置、发布、监控和审计。HTTP 与管理 MCP 共用业务服务。部署配置、私钥、运行数据及制品存放在部署目录。 |
 | `zhixun-server/packages/protocol/` | 由服务端维护版本化共享协议。桌面和插件消费同一版本，使用相同契约样例。首期定义目录、制品引用、签名禁用策略和执行回执。 |
 
 Market Pro 提供员工界面及本机热停用的参考。Desktop Pro 提供 Ed25519 签名、规范化 JSON、配置版本同步和回执的参考。移植前固定上游提交并登记许可证。Desktop Pro 的同步实现操作自己的 `web` Profile。DCE SUPER HARNESS 的停用和加载准入接入当前托管的 `desktop` Profile。设备注册和模型网关保持各自既有归属，LiteLLM 继续提供模型访问。 [Market Pro 停用源码](https://github.com/bruc3van/dsh-market-pro/blob/master/src/installed.ts) · [Desktop Pro 签名源码](https://github.com/bruc3van/dsh-desktop-pro/blob/main/packages/protocol/src/signing.ts) · [Desktop Pro 插件同步源码](https://github.com/bruc3van/dsh-desktop-pro/blob/main/src/main/enterprise/plugin-sync.ts) · [DCE SUPER HARNESS Host 启动入口](../../apps/desktop-host/src/index.ts)
 
-开发阶段在本地运行。服务端注入固定测试员工、部门和管理员，业务只接收服务端解析的授权上下文。试点用两个样例部门验证服务端隔离。企业身份由后续统一接入的适配器提供。当前仓库保留本地 Git 历史，远程由项目负责人后续配置。
+开发阶段在本地运行。服务端注入固定测试员工、部门和管理员，业务接收服务端解析的授权上下文。用两个样例部门验证服务端隔离。企业身份由后续统一接入的适配器提供。
 
 ## Server 技术栈和 Linux 部署
 
@@ -33,10 +33,12 @@ Market Pro 提供员工界面及本机热停用的参考。Desktop Pro 提供 Ed
 | 语言与运行时 | TypeScript 和 Node.js 24。按实际部署机型验证 Linux 系统版本和 CPU 架构。 [Node.js 24 平台要求](https://github.com/nodejs/node/blob/v24.x/BUILDING.md#platform-list) |
 | HTTP | 用 `node:http` 承载管理、员工目录和客户端回执接口。参考 Desktop Pro 的轻量路由，统一处理请求体大小限制、超时、鉴权入口和错误响应。 [Desktop Pro HTTP 源码](https://github.com/bruc3van/dsh-desktop-pro/blob/main/apps/server/src/http.ts) |
 | JSON 与校验 | 在 `packages/protocol` 维护 TypeScript 类型、运行时校验函数和请求、响应样例。Server 和 Desktop 共用规则，用契约测试验证字段、版本与签名处理。 [Desktop Pro 校验源码](https://github.com/bruc3van/dsh-desktop-pro/blob/main/packages/protocol/src/validation.ts) |
-| 存储与签名 | 单实例使用 JSON、制品目录与 JSONL。以原子写入发布状态。使用 Node.js `crypto` 实现 Ed25519 与 SHA-256，用同一份样例验证 Server 签发和桌面验签。 |
-| 后续 MCP | 阶段 4 评估官方 TypeScript MCP SDK 的 Streamable HTTP，对接现有管理服务并验证兼容性。 [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) |
+| 存储与签名 | 单实例使用 JSON 快照和制品目录，以原子替换保存市场状态和审计。使用 Node.js `crypto` 实现 Ed25519 与 SHA-256，用同一份样例验证 Server 签发和桌面验签。 |
+| 管理 MCP | 使用 TypeScript MCP SDK 的 Streamable HTTP 接入管理服务，支持查询、登记草稿和提交待管理员确认的操作。 [管理 MCP](../../../zhixun-server/README.md#本机管理-mcp) |
 
 按 Linux 目标机准备应用包、锁定的运行依赖和开源许可清单，验证断开公网仍可启动、安装和管理资源。第三方组件的下载或环境安装沿用本地开发约定。
+
+<a id="emergency-withdrawal-and-ordinary-configuration"></a>
 
 ## 紧急下线与普通配置
 
@@ -73,7 +75,7 @@ Desktop 主进程验签并持久化策略后通知 Host。Host 在安装、加�
 
 ### 阶段 2 · 普通企业配置闭环
 
-管理员在「场景包 → 员工配置」选择全员或指定部门，再选择该范围已批准的插件或 Skill 版本。员工在「插件 · 技能 → 企业配置」核对变更和版本后确认应用。Server 将配置和回执保存在 `market-state.json`，Host 按紧急策略和制品批准执行安装准入。
+管理员在「场景设置」选择全员或指定部门，从场景包模板或已批准资源生成发布清单。员工在「插件 · 技能 → 企业配置」核对变更和版本后确认应用。Server 将模板、发布记录和回执保存在 `market-state.json`，Host 按紧急策略和制品批准执行安装准入。
 
 - [x] 增加全员和部门 Profile、差异预览、冲突拒绝、签名 DesiredState 和配置处理回执。员工确认后下载制品并执行幂等应用。紧急策略优先于普通配置。
 - [x] 验收员工取消时本地状态保持原状，重复应用同版本时安装只执行一次，部分失败时最后成功 Revision 保持原值，普通配置无法恢复紧急禁用资源。
@@ -106,7 +108,10 @@ Desktop 主进程验签并持久化策略后通知 Host。Host 在安装、加�
 
 阶段 5 的结项范围为本机整体验收。正式发布时，企业市场、模型网关和客户端软件更新分别配置和检查。市场与软件更新可由同一个 `zhixun-server` 提供，通过各自的接口访问。模型访问权限在网关侧执行。
 
+本机 Windows 安装包 `724ab4bec948f7f5522408a8c43142fd9f6ceb7c31f8dbe606dd0c95d7eac0b3` 验证了非法市场地址与 Host 项目 `.env` 同时存在时，工作区仍可打开，「插件 · 技能」显示配置错误。企业签名发布包的端到端验收见下列待办。 [Windows 实包验收](../../apps/desktop/tests/enterprise-market-windows-smoke.mjs)
+
 - [x] 企业签名包的打包流程将固定内网 IP 和端口、组织 ID 与验签公钥写入 `resources/enterprise-market.json`。Desktop 用该资源的配置同步策略和连接 Host 市场，启动环境中的旧市场地址无法覆盖它。安装器目录测试验证升级替换资源、回退恢复其对应版本，以及保留 `local-data`。统一身份接入前，员工凭据通过启动环境单独提供。 [客户端配置](../../apps/desktop/README.zh.md#enterprise-market-policy)
 - [x] 将市场配置错误限制在「插件 · 技能」内。市场不可达时允许打开工作区，聊天按网关状态运行。市场界面说明连接或配置问题，暂停需要服务端确认的资源变更。已验签的禁用和受控插件的运行授权继续生效。Host 替换可能中断正在执行的任务，要求任务不中断时需进一步隔离受控插件进程。
 - [ ] 在正式签名 Windows 包中配置固定内网 IP 和端口的 HTTPS 更新源。用两个签名版本验收检查、下载、发布者校验、安装确认、失败恢复与 `local-data` 保留。更新源暂不可达时显示「暂时无法检查更新」，在未收到强制更新要求时继续使用当前版本并重试。当前本机验收包通过手工替换安装包更新。 [软件更新发布与 IP 迁移](../../../zhixun-server/README.md#终端监控与软件发布源)
 - [ ] 在本地保存已确认的最低客户端版本要求。当前版本低于该要求时，断网或重启后仍显示升级界面并限制工作区。验收已确认要求后断网及重启，以及联网下载并安装合规版本。当前强制更新状态保留在本次客户端进程内。 [强制更新策略](../../apps/desktop/README.zh.md#mandatory-update-policy)
+- [ ] 接入统一身份，并由发布管理员在实际 HTTPS 入口复验员工部门隔离、管理员授权及客户端更新。当前开发入口使用回环地址和测试身份。 [正式接入与排障](operations.zh.md#connections)

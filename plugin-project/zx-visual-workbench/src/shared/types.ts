@@ -21,6 +21,7 @@ export type DataProvenance =
   | { kind: 'derived'; sourceId: string }
 
 export interface DataSource {
+  dataset?: DatasetMetadata
   id: string
   name: string
   kind: DataSourceKind
@@ -55,16 +56,60 @@ export interface FieldMapping {
 export type Aggregation = 'sum' | 'avg' | 'count' | 'countDistinct' | 'min' | 'max'
 export type DateBucketUnit = 'day' | 'month' | 'quarter' | 'year'
 
+export interface DatasetField {
+  fieldId: string
+  label: string
+  type: 'number' | 'text' | 'boolean' | 'date'
+  role: 'dimension' | 'measure' | 'time' | 'key'
+  nullable: boolean
+  unit?: string
+  timeZone?: string
+  period?: DateBucketUnit
+}
+
+export type MetricDefinition = {
+  metricId: string
+  label: string
+  unit?: string
+  filters?: { field: string; equals: string }[]
+  nulls?: 'exclude' | 'reject'
+  zeroDenominator?: 'reject'
+} & ({ operation: Aggregation | 'ratio'; field: string } | { operation: 'ratioOfSums'; numerator: string; denominator: string })
+
+export interface DatasetMetadata {
+  datasetId: string
+  version: string
+  status?: 'sample' | 'ready' | 'pending' | 'unreadable'
+  grain?: string
+  keyFields?: string[]
+  fields?: DatasetField[]
+  metrics?: MetricDefinition[]
+}
+
+export interface DatasetSnapshot extends Required<DatasetMetadata> {
+  name: string
+  rows: DataSource['rows']
+  mapping: FieldMapping
+  transforms: TransformOp[]
+}
+
 export type TransformOp =
   | { op: 'filter'; field: string; equals: string }
   | { op: 'sort'; field: string; order: 'asc' | 'desc' }
-  | { op: 'aggregate'; groupField: string; valueField: string; fn: Aggregation }
+  | { op: 'aggregate'; groupField: string; valueField: string; fn: Aggregation; as?: string }
   | { op: 'dateBucket'; field: string; as: string; unit: DateBucketUnit }
   | { op: 'timeRange'; field: string; from?: string; to?: string }
   | { op: 'ratio'; field: string; as: string }
+  | { op: 'ratioOfSums'; groupField?: string; numerator: string; denominator: string; as: string }
   | { op: 'format'; field: string; as: string; pattern: 'number' | 'percent' | 'date' }
   | { op: 'fill'; field: string; value: string }
   | { op: 'limit'; count: number }
+
+/** Illustrative rows and field roles for draft review, independent of the business binding. */
+export interface DraftExample {
+  rows: Record<string, string | number | boolean | null>[]
+  mapping: FieldMapping
+}
 
 export interface Block {
   id: string
@@ -81,14 +126,24 @@ export interface Block {
   height?: number
   /** Visual group identifier within a single page. */
   groupId?: string
+  /** Placement in the focused chart, group or dashboard editor. */
+  studioSlot?: string
+  studioLocked?: true
+  studioViews?: { title: string; componentId: string; props: Block['props']; style: Block['style']; binding: DataBinding }[]
   props: Record<string, unknown>
   style: Record<string, unknown>
   binding: DataBinding
+  /** Null keeps a goal-specific card empty when no suitable example is available. */
+  draftExample?: DraftExample | null
+  /** A first layout may request a local sample without persisting any sample rows. */
+  previewSample?: 'component'
   /** Event types this block subscribes to from the interaction table. */
   listens?: VizEventType[]
 }
 
 export interface DataBinding {
+  datasetId?: string
+  version?: string
   sourceId: string
   mapping: FieldMapping
   transforms: TransformOp[]
@@ -102,6 +157,25 @@ export interface PageFilter {
   field: string
   options: string[]
   defaultValue?: string
+  required?: true
+}
+
+/** Business context retained with the exact page revision it produced. */
+export interface DraftPageContext {
+  design?: import('./designFlow').DesignFlow
+  travel?: { facts: import('./draftRegions').TravelFacts; mapId: string; rankingId?: string; population?: 'all' | 'active' }
+  regions?: import('./draftRegions').DraftRegion[]
+  goal?: string
+  confirmedFocus?: string
+  assumptions?: string[]
+}
+
+export interface DraftProgress {
+  progressive?: boolean
+  subject?: string
+  focus?: string
+  supporting?: string
+  question?: string
 }
 
 export interface Page {
@@ -111,6 +185,7 @@ export interface Page {
   positioning?: 'freeform'
   blocks: Block[]
   filters: PageFilter[]
+  draftContext?: DraftPageContext
 }
 
 export interface WorkbenchTheme {
@@ -133,6 +208,22 @@ export interface WorkbenchDoc {
   updatedAt: string
   /** Template identity when the project was seeded from a bundled case. */
   templateId?: string
+  studio?: StudioPlan
+}
+
+export type StudioKind = 'chart' | 'group' | 'board'
+export interface StudioSlot { id: string; x: number; y: number; width: number; height: number }
+export interface StudioPlan {
+  kind: StudioKind
+  orientation: 'landscape' | 'portrait'
+  width: number
+  height: number
+  heightMode?: 'auto' | 'fixed'
+  slots: StudioSlot[]
+  /** Display options for one chart without duplicating its dataset. */
+  views?: { title: string; block: Block }[]
+  assistantNote?: string
+  template?: true
 }
 
 export interface ProjectRevision {
@@ -150,6 +241,9 @@ export interface ProjectMeta {
   version: string
   updatedAt: string
   templateId?: string
+  studioKind?: StudioKind
+  studioTemplate?: true
+  assistantNote?: string
   revisionCount: number
 }
 

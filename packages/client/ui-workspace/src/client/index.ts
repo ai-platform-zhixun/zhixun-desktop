@@ -48,6 +48,8 @@ import {
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
 import { UiWorkspaceService } from './navigation.ts'
+import { createStartupSessionStore, defaultStartupSession } from './settings/startup-session.ts'
+import { StartupSessionRow, type StartupSessionRowInjected } from './settings/StartupSessionRow.tsx'
 import { createWorkspaceViewStore } from './stores.ts'
 import { workspaceHistorySources, type WorkspaceHistory } from './history.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
@@ -159,8 +161,13 @@ export function apply(ctx: Context): void {
   const rowToast = createSnapshotStore<RowToastState | null>(null)
   let toastSeq = 0
   const notify = (toast: RowToast): void => { rowToast.set({ ...toast, seq: ++toastSeq }) }
+  // The branded Desktop document marker supplies this client's startup default:
+  // every launch shows the welcome page until the user elects another page.
+  const pilot = typeof document !== 'undefined' && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
+  const startupSession = createStartupSessionStore(defaultStartupSession(pilot))
   const uiWorkspace = new UiWorkspaceService(
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify,
+    () => startupSession.getSnapshot(),
   )
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
@@ -172,6 +179,13 @@ export function apply(ctx: Context): void {
     },
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-workspace: dictionaries')
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item', id: 'startup-session', order: 18, locale: NS,
+    inject: (): StartupSessionRowInjected => ({
+      hooks: { startupSession },
+      setStartupSession: (session) => { startupSession.set(session) },
+    }),
+  }, StartupSessionRow))
   const shortcutControls = createWorkspaceShortcutControls()
 
   const searchSessions: WorkspaceBrowserInjected['searchSessions'] = async (query, signal) => {
@@ -206,7 +220,6 @@ export function apply(ctx: Context): void {
   const renameRequest = derive(shortcutControls.state, state => state.renameTarget)
   const archiveRequest = createSnapshotStore<SessionArchiveConfirmRequest | null>(null)
   const deleteTarget = createSnapshotStore<SessionDeleteTarget | null>(null)
-  const pilot = typeof document !== 'undefined' && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
   const requestSessionRename = shortcutControls.rename
   const unarchiveSession = (sessionId: SessionId): void => {
     uiWorkspace.unarchiveSession(sessionId).catch((reason: unknown) => {

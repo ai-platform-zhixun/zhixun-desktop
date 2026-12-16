@@ -581,6 +581,36 @@ describe('LlmRuntime', () => {
     })
   })
 
+  it('cancels a frozen middleware request at the adapter without cancelling its turn', async () => {
+    const turn = new AbortController()
+    const attempt = new AbortController()
+    const started = Promise.withResolvers<AbortSignal>()
+    const adapter = new class extends LlmAdapter {
+      async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+        const signal = options.signal!
+        started.resolve(signal)
+        await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+        signal.throwIfAborted()
+      }
+    }()
+    const ctx = new Context()
+    await ctx.plugin(LlmRuntime)
+    ctx.llm.registerAdapter(['test'], adapter)
+    const request = Object.freeze({ provider: 'test', model: 'test', messages: [], signal: turn.signal })
+    ctx.on('llm/stream', function (options, next) {
+      expect(options).toBe(request)
+      this.setAdapterStreamSignal(options, attempt.signal)
+      return next()
+    })
+    const response = collect(ctx.llm.stream(request))
+    const providerSignal = await started.promise
+    expect(providerSignal).not.toBe(turn.signal)
+    attempt.abort(new Error('stalled stream'))
+    expect(await response).toMatchObject([{ type: 'finish', reason: { kind: 'aborted' } }])
+    expect(providerSignal.aborted).toBe(true)
+    expect(request.signal.aborted).toBe(false)
+  })
+
   it('leaves middleware and consumer failures thrown', async () => {
     const middlewareFailure = new Error('middleware failed')
     const middlewareCtx = new Context()

@@ -20,10 +20,13 @@ import { ConfigurationRuntime, type ConfigurationDiff } from './configuration-ru
 import type { ConfigurationSelection } from '../../../../zhixun-server/packages/protocol/src/configuration.ts'
 import { identifier } from '../../../../zhixun-server/packages/protocol/src/validation.ts'
 import type { ConfigurationRequest } from './local-contract.ts'
+import { ResourceUpgradeRuntime } from './resource-upgrade-runtime.ts'
+import type { ResourceUpgradeTarget } from './resource-upgrade-policy.ts'
 
 declare const MARKET_DIGEST: string
 declare const MARKET_PACKAGE_VERSION: string
 const resourcesDirectory = fileURLToPath(new URL('./resources', import.meta.url))
+const resourceUpgradePollMs = 30_000
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     'zhixun-market/unavailable': Record<string, never>
@@ -38,10 +41,11 @@ class CatalogService extends TypertRemoteService {
     process.env, resourcesDirectory, MARKET_DIGEST, MARKET_PACKAGE_VERSION,
   )
 
-  private managed?: ManagedMarketRuntime
-  private approvedSkills?: ApprovedSkillInstaller
-  private approvedMcp?: ApprovedMcpRuntime
-  private configuration?: ConfigurationRuntime
+  private managed: ManagedMarketRuntime | undefined
+  private approvedSkills: ApprovedSkillInstaller | undefined
+  private approvedMcp: ApprovedMcpRuntime | undefined
+  private configuration: ConfigurationRuntime | undefined
+  private resourceUpgrades: ResourceUpgradeRuntime | undefined
   private readonly bundled = new LocalProvider(resourcesDirectory, MARKET_DIGEST)
 
   constructor(ctx: Context) { super(ctx, marketNamespace) }
@@ -72,8 +76,28 @@ class CatalogService extends TypertRemoteService {
       onError: error => this.ctx.logger.warn('zhixun enterprise configuration: %s', error),
     })
     this.configuration = configuration
+    const reportUpgradeError = (error: unknown) => this.ctx.logger.warn('zhixun resource upgrades: %s', error)
+    const upgrades = new ResourceUpgradeRuntime(directory, provider.credentialHash, instanceId, {
+      fetch: signal => provider.resourceUpgradePolicy(publicKey, organization, signal),
+      verify: value => provider.verifyResourceUpgradePolicy(value, publicKey, organization),
+      apply: async (target, signal) => {
+        if (target.kind === 'mcp') return mcp.applyRequiredUpgrade(target.id, target.version, target.sha256, signal)
+        const personal = await this.openPersonalLibrary()
+        if (!personal) return 'absent'
+        return personal.installer.applyRequiredUpgrade(target, target.sha256, () => personal.library.refresh(), AbortSignal.any([signal, AbortSignal.timeout(90_000)]))
+      },
+      report: (receipt, signal) => provider.reportResourceUpgrade(receipt, signal), onError: reportUpgradeError,
+    })
+    this.resourceUpgrades = upgrades
+    const synchronize = () => { void upgrades.sync().catch(reportUpgradeError) }
+    const resourceUpgradeTimer = setInterval(synchronize, resourceUpgradePollMs)
+    resourceUpgradeTimer.unref()
+    synchronize()
     const release = this.ctx.reflect.provide('zhixunMarketRuntime', managed)
     return async () => {
+      clearInterval(resourceUpgradeTimer)
+      await upgrades.close()
+      this.resourceUpgrades = undefined
       this.configuration = undefined
       await configuration.close()
       this.managed = undefined
@@ -112,7 +136,7 @@ class CatalogService extends TypertRemoteService {
     const local = (await personal.installer.list()).find(item => item.id === change.id)
     const currentVersion = local?.version ?? null
     if (change.action === 'remove') return { currentVersion, operation: local?.version === change.version ? 'remove' : 'none' }
-    return { currentVersion, operation: local?.version === change.version ? 'none' : local ? 'blocked' : 'install' }
+    return { currentVersion, operation: local?.version === change.version ? 'none' : 'install' }
   }
 
   private async applyConfigurationChange(managed: ManagedMarketRuntime, change: ConfigurationSelection): Promise<void> {
@@ -199,42 +223,64 @@ class CatalogService extends TypertRemoteService {
 
   async installSkill(request: ManagedInstallRequest, signal: AbortSignal, expectedHash?: string): Promise<ManagedSkillInstallation> {
     try {
-      const personal = await this.openPersonalLibrary()
-      if (!personal) throw new Error('The Desktop personal Skill library is unavailable.')
-      const { library, installer } = personal
-      const observation = await this.ctx.skills.snapshot({ signal })
-      if (observation.skills.some(entry => entry.name === request.id && (entry.resourceBase?.kind !== 'directory'
-        || relative(join(library.directory, request.id), entry.resourceBase.path) !== ''))) {
-        throw new Error('A Skill with this name is already supplied by another provider.')
-      }
-      const result = await installer.install(request, signal, expectedHash)
-      library.refresh()
-      return result
+      return await this.withResourceUpgrades(async () => {
+        const hash = this.resourceHash('skill', request)
+        if (hash !== undefined && expectedHash !== undefined && hash !== expectedHash) throw new Error('The approved Skill hash changed.')
+        return this.installPersonalSkill(request, signal, hash ?? expectedHash)
+      })
     } catch (error) {
       throw new RemoteError('zhixun-market/install-failed', error instanceof Error ? error.message : 'Skill installation failed.', {})
     }
   }
 
+  private async installPersonalSkill(request: ManagedInstallRequest, signal: AbortSignal, expectedHash?: string): Promise<ManagedSkillInstallation> {
+    const personal = await this.openPersonalLibrary()
+    if (!personal) throw new Error('The Desktop personal Skill library is unavailable.')
+    const { library, installer } = personal
+    const observation = await this.ctx.skills.snapshot({ signal })
+    if (observation.skills.some(entry => entry.name === request.id && (entry.resourceBase?.kind !== 'directory'
+      || relative(join(library.directory, request.id), entry.resourceBase.path) !== ''))) {
+      throw new Error('A Skill with this name is already supplied by another provider.')
+    }
+    const result = await installer.install(request, signal, expectedHash)
+    library.refresh()
+    return result
+  }
+
   async uninstallSkill(request: ManagedInstallRequest): Promise<boolean> {
     try {
-      const personal = await this.openPersonalLibrary()
-      if (!personal) throw new Error('The Desktop personal Skill library is unavailable.')
-      const { library, installer } = personal
-      const removed = await installer.uninstall(request)
-      if (removed) library.refresh()
-      return removed
+      return await this.withResourceUpgrades(async () => {
+        const personal = await this.openPersonalLibrary()
+        if (!personal) throw new Error('The Desktop personal Skill library is unavailable.')
+        const { library, installer } = personal
+        const removed = await installer.uninstall(request)
+        if (removed) library.refresh()
+        return removed
+      })
     } catch (error) {
       throw new RemoteError('zhixun-market/install-failed', error instanceof Error ? error.message : 'Skill removal failed.', {})
     }
   }
 
   async manageMcp({ id, version, action }: ApprovedMcpAction, signal: AbortSignal): Promise<ApprovedMcpOutcome> {
-    if (!this.approvedMcp) return { status: 'failed', reason: 'unavailable' }
-    switch (action) {
-      case 'probe': return this.approvedMcp.probe(id, version, signal)
-      case 'connect': return this.approvedMcp.connect(id, version, signal)
-      case 'disconnect': return this.approvedMcp.disconnect(id, version)
-    }
+    return this.withResourceUpgrades(async () => {
+      if (!this.approvedMcp) return { status: 'failed', reason: 'unavailable' }
+      if (action === 'disconnect') return this.approvedMcp.disconnect(id, version)
+      let hash: string | undefined
+      try { hash = this.resourceHash('mcp', { id, version }) }
+      catch { return { status: 'failed', reason: 'not-approved' } }
+      return action === 'probe' ? this.approvedMcp.probe(id, version, signal, hash) : this.approvedMcp.connect(id, version, signal, hash)
+    })
+  }
+
+  private withResourceUpgrades<T>(work: () => Promise<T>): Promise<T> {
+    return this.resourceUpgrades ? this.resourceUpgrades.exclusive(work) : work()
+  }
+
+  private resourceHash(kind: ResourceUpgradeTarget['kind'], request: ManagedInstallRequest): string | undefined {
+    const target = this.resourceUpgrades?.target(kind, request.id)
+    if (target?.mode === 'required' && target.version !== request.version) throw new Error('This market resource requires a newer approved version.')
+    return target?.version === request.version ? target.sha256 : undefined
   }
 
   async browse(): Promise<LocalCatalog> {
@@ -245,8 +291,12 @@ class CatalogService extends TypertRemoteService {
       const catalog = await this.provider.browse()
       const available = this.provider instanceof RemoteProvider
         ? this.mergeBundledSkills(catalog.resources, (await this.bundled.browse('skill')).resources)
-        : catalog.resources
-      return { ...catalog, resources: available, installed: await this.listInstalled(),
+        : catalog.resources.filter(resource => resource.type !== 'plugin')
+      const resources = available.map(resource => {
+        const connectedVersion = resource.type === 'mcp' && resource.approvedResource ? this.approvedMcp?.connectedVersion(resource.id) : undefined
+        return connectedVersion === undefined ? resource : { ...resource, connectedVersion }
+      })
+      return { ...catalog, resources, installed: await this.listInstalled(),
         ...(this.managed ? { managedInstall: true } : {}) }
     } catch (error) {
       this.ctx.logger.warn('zhixun market catalog unavailable: %s', error)

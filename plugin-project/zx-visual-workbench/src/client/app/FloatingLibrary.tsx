@@ -46,7 +46,7 @@ export function FloatingLibrary({ t, children, onClose, onBack, onApplyTemplate 
         <div className="vw-workspace-tools">
           {onBack && <button type="button" className="vw-btn vw-btn-ghost" onClick={onBack}>{t('workspace.backToLibrary')}</button>}
           <button type="button" className="vw-btn vw-btn-ghost vw-icon-btn"
-            aria-label={t('workspace.closeLibrary')} title={t('workspace.closeLibrary')} onClick={onClose}>‹</button>
+            aria-label={t('workspace.closeLibrary')} title={t('workspace.closeLibrary')} onClick={onClose}>×</button>
         </div>
       </div>
       {!onBack && <div className="vw-library-switch">

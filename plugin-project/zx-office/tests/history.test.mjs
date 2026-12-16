@@ -1,0 +1,119 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { historyProtection } from '../src/history-protection.ts'
+import { WordHistory } from '../src/history-store.ts'
+import { bindWriteCheck, guardDocumentTool } from '../src/write-guard.ts'
+
+const protection={encryptString:key=>Buffer.from(key),decryptString:bytes=>bytes.toString()}
+const bytes=Buffer.from('PK\x03\x04private-docx-data')
+const session=randomUUID()
+const version={session,file:'invoice.docx',name:'invoice.docx',kind:'draft',text:'private-preview',bytes}
+
+test('Windows snapshots survive a fresh session, legacy reads and tamper detection',{skip:process.platform!=='win32'},()=>{
+  const manifest=join(import.meta.dirname,'../../../apps/desktop/package.json')
+  const create=()=>historyProtection(protection,manifest)
+  const plaintext=randomUUID()
+  const sealed=create().encryptString(plaintext)
+  assert.ok(!sealed.includes(plaintext))
+  assert.equal(create().decryptString(sealed),plaintext)
+  assert.equal(create().decryptString(protection.encryptString(plaintext)),plaintext)
+  const corrupt=Buffer.from(sealed)
+  corrupt[corrupt.length-1]^=1
+  assert.throws(()=>create().decryptString(corrupt))
+})
+
+test('rolling drafts are per session and version retention is per document',()=>{
+  const store=new WordHistory(':memory:',protection)
+  try{
+    const initial=store.put(version)
+    const other=store.put({...version,session:randomUUID()})
+    const latest=store.put({...version,text:'latest'})
+    assert.throws(()=>store.read(initial))
+    assert.equal(store.read(latest).text,'latest')
+    for(let i=0;i<23;i++)store.put({...version,kind:'before',text:String(i)})
+    assert.equal(store.list().length,22)
+    store.saved(session)
+    assert.equal(store.list().length,21)
+    assert.throws(()=>store.read(latest))
+    assert.deepEqual(store.read(other).bytes,bytes)
+    store.remember('drive/42','renamed.docx','abc','invoice.docx')
+    assert.ok(store.list('RENAMED.docx').every(entry=>entry.selected))
+    assert.equal(store.read(store.list().at(-1).id).text,'3')
+    store.remove(other)
+    assert.throws(()=>store.read(other))
+  }finally{store.close()}
+})
+
+test('no plaintext in storage, failed replacement retains the previous draft, corruption rejected',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'zx-history-'))
+  const path=join(dir,'versions.sqlite')
+  const store=new WordHistory(path,protection)
+  const db=new DatabaseSync(path)
+  try{
+    const id=store.put(version)
+    const content=readFileSync(path)
+    assert.equal(content.includes(version.text),false)
+    assert.equal(content.includes(bytes),false)
+    db.exec("CREATE TRIGGER block_insert BEFORE INSERT ON versions BEGIN SELECT RAISE(ABORT,'full'); END")
+    assert.throws(()=>store.put(version),/full/)
+    assert.deepEqual(store.read(id).bytes,bytes)
+    const payload=db.prepare('SELECT payload FROM versions WHERE id=?').get(id).payload
+    payload[payload.length-1]^=1
+    db.prepare('UPDATE versions SET payload=? WHERE id=?').run(payload,id)
+    assert.throws(()=>store.read(id))
+  }finally{db.close();store.close();rmSync(dir,{recursive:true,maxRetries:5,retryDelay:200})}
+})
+
+test('two duplicate requests and repeated tool ids share only one actual write',async()=>{
+  const editor={state:{doc:{}},isDestroyed:false}
+  const signal=new AbortController().signal
+  let saved=0,writes=0
+  const unbind=bindWriteCheck(editor,async()=>{saved++})
+  const call={id:'a',name:'replace_selection',input:{text:'one'}}
+  const write=async()=>{writes++;await new Promise(resolve=>setTimeout(resolve,25));return {summary:'ok',output:'ok',mutated:true}}
+  const send=change=>guardDocumentTool(editor,{...call,...change},signal,write)
+  const results=await Promise.all([send(),send(),send({id:'b'})])
+  assert.equal(results.filter(r=>r.mutated).length,1)
+  assert.equal((await send({input:{text:'different'}})).isError,true)
+  assert.equal(writes,1)
+  assert.equal(saved,1)
+  unbind()
+})
+
+test('stale, cancelled, or unprotected writes never reach the native tool',async()=>{
+  const editor={state:{doc:{}},isDestroyed:false}
+  const call={name:'write_document',id:'test',input:{}}
+  const execute=()=>assert.fail('unexpected write')
+  const run=controller=>guardDocumentTool(editor,call,controller.signal,execute)
+  assert.ok((await run(new AbortController())).isError)
+  bindWriteCheck(editor,async()=>{throw Error('disk full')})
+  assert.ok((await run(new AbortController())).isError)
+  bindWriteCheck(editor,async()=>{editor.state.doc={}})
+  assert.ok((await run(new AbortController())).isError)
+  const controller=new AbortController()
+  bindWriteCheck(editor,async()=>controller.abort())
+  assert.ok((await run(controller)).isError)
+})
+
+test('review turns are scoped to an exact file and saved content',()=>{
+  const store=new WordHistory(':memory:',protection)
+  const id=randomUUID()
+  const spans=[[4,8,'del',id],[8,12,'ins',id]]
+  try{
+    store.reviewTurns('contract.docx','hash1',spans)
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),spans)
+    assert.deepEqual(store.reviewTurns('contract.docx','hash2'),[])
+    assert.deepEqual(store.reviewTurns('copy.docx','hash1'),[])
+    for(const invalid of [[5,4,'ins',id],[0,2,'other',id],[0,2,'ins','text']]){
+      assert.throws(()=>store.reviewTurns('contract.docx','hash1',[invalid]),/无效的修订分组/)
+    }
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),spans)
+    store.reviewTurns('contract.docx','hash2',[])
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),[])
+  }finally{store.close()}
+})

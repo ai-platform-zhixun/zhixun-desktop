@@ -31,7 +31,7 @@ Desktop 在原生应用中运行 Harness 工作区。本参考文档说明应用
 
 ## 应用概览
 
-智询（DCE SUPER HARNESS）的 [Windows 试点配置](resources/desktop-pilot.patch.yml)默认使用 MiMo 开发，并在输入框旁提供三个已配置的 LiteLLM 模型。员工在欢迎页或账户设置中输入 LiteLLM Key，本地凭据服务会与 MiMo Key 分开保存。选择模型和保存 Key 均可离线完成，发送消息时才连接所选网关。正式打包时，可用[内网部署配置](config/windows-packaging/pilot-gateway.patch.example.yml)将 LiteLLM 设为默认。
+智询（DCE SUPER HARNESS）的 [Windows 试点配置](resources/desktop-pilot.patch.yml)默认使用 MiMo-V2.6-Flash 开发。输入框旁还可选 MiMo-V2.6-Pro 和三个已配置的 LiteLLM 模型。两个 MiMo 模型共用同一个 Token Plan Key。员工在欢迎页或账户设置中输入 LiteLLM Key，本地凭据服务会与 MiMo Key 分开保存。选择模型和保存 Key 均可离线完成，发送消息时才连接所选网关。正式打包时，可用[内网部署配置](config/windows-packaging/pilot-gateway.patch.example.yml)将 LiteLLM 设为默认。
 
 Windows 试点版在「文档」下的 `DCE-SUPER-HARNESS/default-workspace` 打开自动工作区。启动时，位于 `deepseek-harness` 或 `DCE SUPER HARNESS` 下的旧自动工作区会切换到此路径。原工作区保留目录和会话。
 

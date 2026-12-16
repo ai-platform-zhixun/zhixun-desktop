@@ -15,6 +15,18 @@ export interface WorkbenchReceipt {
 export interface WorkbenchOpen extends WorkbenchReceipt {
   doc: WorkbenchDoc
   projectId?: string
+  /** Page requested by the reader when opening the original revision for editing. */
+  canvasPageId?: string
+}
+
+/**
+ * Carry a reviewed page into the canvas while preserving the original workbench revision.
+ * @param open Loaded revision displayed in the draft review.
+ * @param pageId Page selected in that review.
+ * @returns An open request only if the page belongs to that revision.
+ */
+export function openWorkbenchPreviewPage(open: WorkbenchOpen, pageId: string): WorkbenchOpen | undefined {
+  if (open.doc.pages.some(page => page.id === pageId)) return { ...open, canvasPageId: pageId }
 }
 
 interface WorkbenchSessionList {
@@ -59,7 +71,8 @@ export function readWorkbenchReceipt(value: unknown, ownerSessionId?: string): W
   if (!nonempty(sessionId) || !nonempty(artifactId) || !nonempty(revisionId) || !nonempty(title)) return undefined
   if (ownerSessionId !== undefined && sessionId !== ownerSessionId) return undefined
   return { sessionId, artifactId, revisionId, title,
-    ...(nonempty(value.baseRevisionId) && nonempty(value.pageId) ? { baseRevisionId: value.baseRevisionId, pageId: value.pageId } : {}) }
+    ...(nonempty(value.pageId) ? { pageId: value.pageId } : {}),
+    ...(nonempty(value.baseRevisionId) && nonempty(value.pageId) ? { baseRevisionId: value.baseRevisionId } : {}) }
 }
 
 /** Fetch the exact revision recorded on a tool card and validate the returned reference. */
@@ -81,7 +94,10 @@ export async function loadSessionWorkbench(receipt: WorkbenchReceipt, request: t
     || !isWorkbenchDoc(result.doc) || result.doc.id !== artifactId) {
     throw new Error('The returned workbench revision does not match the requested result')
   }
-  return { ...stored, ...(result.gallerySession === true ? { gallerySession: true } : {}), ...(receipt.baseRevisionId ? { baseRevisionId: receipt.baseRevisionId, pageId: receipt.pageId } : {}), doc: result.doc, ...(nonempty(result.projectId) ? { projectId: result.projectId } : {}) }
+  return { ...stored, ...(result.gallerySession === true ? { gallerySession: true } : {}),
+    ...(receipt.baseRevisionId ? { baseRevisionId: receipt.baseRevisionId } : {}),
+    ...(receipt.pageId ? { pageId: receipt.pageId } : {}),
+    doc: result.doc, ...(nonempty(result.projectId) ? { projectId: result.projectId } : {}) }
 }
 
 /** Read the pending navigation request for the React workbench. */

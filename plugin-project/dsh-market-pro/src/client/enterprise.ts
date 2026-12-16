@@ -100,11 +100,11 @@ export function apply(ctx: Context): void {
   const listInstalled = async () => {
     const result = await remote().listInstalled()
     if (!result.ok) throw new Error(result.error.message)
-    return { profile: 'desktop', error: '', packages: result.value.map(state => {
+    return { profile: 'desktop', error: '', packages: result.value.filter(state => state.managed).map(state => {
       const item = current?.resources.find(resource => resource.packageName === state.packageName && resource.version === state.version)
       return { ...state, titleZh: item?.name ?? state.packageName, description: item?.description ?? '',
-        repository: '', self: false, inBox: !state.managed, unregistered: false, entries: [], error: '', heldDown: false,
-        ...(state.managed ? { bundleEnabled: state.enabled } : {}) }
+        repository: '', self: false, inBox: false, unregistered: false, entries: [], error: '', heldDown: false,
+        bundleEnabled: state.enabled }
     }) }
   }
 
@@ -188,6 +188,7 @@ export function apply(ctx: Context): void {
         catch { return { status: 'failed', reason: 'unavailable' } }
       }
       const reply = await remote().manageMcp({ id: item.id, version: item.approvedVersion, action })
+      if (reply.ok && (reply.value.status === 'connected' || reply.value.status === 'disconnected')) current = undefined
       return reply.ok ? reply.value : { status: 'failed', reason: 'unavailable' }
     },
     mcp,
@@ -209,7 +210,9 @@ function approvedSkillSelection(identity: string): ManagedInstallRequest | undef
 }
 
 function pluginCatalog(catalog: LocalCatalog): MarketCatalog {
-  const items: MarketPlugin[] = catalog.resources.filter(item => item.type === 'plugin').map(item => ({
+  const bundled = new Set(catalog.installed.filter(item => !item.managed).map(item => item.packageName))
+  const items: MarketPlugin[] = catalog.resources.filter(item => item.type === 'plugin'
+    && (item.packageName === undefined || !bundled.has(item.packageName))).map(item => ({
     name: item.name, titleZh: item.name, ...(item.packageName ? { packageName: item.packageName } : {}),
     fullName: '', owner: item.source, url: item.homepage ?? '', description: item.description, installStatus: 'none',
     ...(catalog.managedInstall && item.available && !item.listingOnly ? { managedId: item.id } : {}),
@@ -242,6 +245,7 @@ function mcpsFrom(catalog: LocalCatalog): FeaturedMcpServer[] {
     id: item.id, title: item.name, publisher: item.source, homepage: '', inputs: [], transport: 'streamable-http',
     ...(item.templateUrl ? { url: item.templateUrl, managedTemplate: true } : {}),
     ...(item.approvedResource ? { approvedVersion: item.version } : {}),
+    ...(item.connectedVersion ? { connectedVersion: item.connectedVersion } : {}),
     category: normalizeFeaturedMcpCategory(item.category) ?? 'utilities',
     ...(item.icon ? { icon: item.icon } : {}), descriptionZh: item.description, descriptionEn: item.description,
   }))

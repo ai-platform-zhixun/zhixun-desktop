@@ -1,3 +1,4 @@
+import { CanvasSessions } from './canvas-sessions'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import type { ProjectCanvasContext, ProjectConversationBinding } from '../shared/project-conversation'
@@ -65,15 +66,16 @@ function parseContext(input: unknown): ProjectCanvasContext {
 
 /** Own the mapping before creating the native Session so failed creation can retry the same identity. */
 export class ProjectConversationStore {
+  readonly canvas = new CanvasSessions()
   private readonly opens = new Map<string, Promise<ProjectConversationBinding>>()
   private readonly contexts = new Map<string, string>()
 
   constructor(private readonly storage: StorageRoot, private readonly projects: ProjectDocuments, private readonly native: NativeProjectConversations) {}
 
-  open(projectId: string): Promise<ProjectConversationBinding> {
+  open(projectId: string, studioDraft = false): Promise<ProjectConversationBinding> {
     const active = this.opens.get(projectId)
     if (active !== undefined) return active
-    const opened = this.ensure(projectId).finally(() => { this.opens.delete(projectId) })
+    const opened = this.ensure(projectId, studioDraft).finally(() => { this.opens.delete(projectId) })
     this.opens.set(projectId, opened)
     return opened
   }
@@ -106,10 +108,12 @@ export class ProjectConversationStore {
     return { projectId: binding.projectId, rows: data.rows }
   }
 
-  private async ensure(projectId: string): Promise<ProjectConversationBinding> {
+  private async ensure(projectId: string, studioDraft: boolean): Promise<ProjectConversationBinding> {
     requiredText(projectId, '项目 ID')
     const doc = await this.projects.get(projectId)
-    if (doc === undefined) throw new StoreError('not-found', '请先保存此工作台项目，再打开专属对话。')
+    if (doc === undefined && !(studioDraft && /^wb-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu.test(projectId))) {
+      throw new StoreError('not-found', '请先保存此工作台项目，再打开专属对话。')
+    }
     const key = projectKey(projectId)
     const sessionId = `${SESSION_PREFIX}${key}`
     const directory = this.storage.resolve(`project-conversations/${key}/workspace`)
@@ -118,10 +122,10 @@ export class ProjectConversationStore {
     const existing = await this.native.hasSession(sessionId, directory)
     if (existing && prior === undefined) throw new StoreError('conflict', '原生会话 ID 已由其他会话占用。')
     await mkdir(directory, { recursive: true })
-    const workspace = await this.native.workspace(directory, doc.name)
+    const workspace = await this.native.workspace(directory, doc?.name ?? 'AI 制图')
     const binding = { projectId, sessionId, workspaceId: workspace.id }
     if (prior?.workspaceId !== workspace.id) await writeJson(this.storage, bindingPath(key), binding)
-    if (!this.contexts.has(sessionId)) {
+    if (doc && !this.contexts.has(sessionId)) {
       const page = doc.pages?.[0]
       this.contexts.set(sessionId, JSON.stringify(parseContext({
         pageId: page?.id, pageName: page?.name, componentIds: page?.blocks.map(block => block.componentId), blocks: page?.blocks,

@@ -206,59 +206,117 @@ export class ApprovedSkillInstaller {
     this.download = options.download
   }
 
-  /**
-   * Verify and install an exact release without replacing a different local copy.
-   * @param request Employee-selected catalog identity.
-   * @param signal Cancellation before the install becomes visible.
-   * @returns The verified installation record.
-   */
+  /** Install a verified release or replace an unchanged installation owned by this market. */
   install(request: ApprovedSkillSelection, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedSkillInstallation> {
     return this.serial(async () => {
+      const installed = await this.installSelection(request, signal, expectedHash)
+      await this.retireSuspended(installed.id)
+      return installed
+    })
+  }
+
+  /** Withdraw a previous market installation before trying its required replacement. */
+  applyRequiredUpgrade(request: ApprovedSkillSelection, sha256: string, refresh: () => void, signal?: AbortSignal): Promise<'absent' | 'current' | 'applied'> {
+    return this.serial(async () => {
       const { id, version } = selection(request)
-      signal?.throwIfAborted()
-      const { resource: raw, bytes, contentType } = await this.download(id, version, signal)
-      const resource = parseApprovedResource(raw)
-      if (resource.kind !== 'skill' || resource.id !== id || resource.version !== version || bytes.byteLength > maxArtifactBytes
-        || resource.artifact.size !== bytes.byteLength || resource.artifact.sha256 !== sha256(bytes)
-        || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
-        throw new Error('The Skill artifact does not match the approved release.')
-      }
-      const mime = contentType.split(';', 1)[0]?.trim().toLowerCase()
-      const files = mime === 'application/gzip' ? await archiveFiles(bytes)
-        : mime === 'text/markdown' && bytes.byteLength <= maxFileBytes ? new Map([['SKILL.md', Buffer.from(bytes)]]) : undefined
-      if (!files) throw new Error('Only an approved SKILL.md or Skill .tgz can be installed.')
-      verifiedDocument(files, id)
-      signal?.throwIfAborted()
-      await realDirectory(dirname(this.root))
-      await mkdir(this.root, { recursive: true, mode: 0o700 })
+      if (!await fileInfo(this.root)) return 'absent'
       await realDirectory(this.root)
       const directory = join(this.root, id)
-      const marker: Marker = { schemaVersion: 1, id, version, files: [...files].map(([path, content]) => [path, sha256(content)]) }
-      if (await fileInfo(directory)) {
-        const existing = await readMarker(directory, id)
-        if (!existing || existing.version !== version || existing.files.length !== files.size
-          || existing.files.some(([path, digest]) => digest !== marker.files.find(([next]) => next === path)?.[1])) {
-          throw new Error('A different Skill already exists at this name.')
-        }
-        await assertUnchanged(directory, existing)
-        return result(directory, existing)
+      const active = await readMarker(directory, id)
+      if (active?.version === version) return await this.retireSuspended(id) ? 'applied' : 'current'
+      const suspendedRoot = this.suspendedRoot()
+      const suspended = join(suspendedRoot, id)
+      if (active) await mkdir(suspendedRoot, { mode: 0o700, recursive: true })
+      if (!await fileInfo(suspendedRoot)) return 'absent'
+      await realDirectory(suspendedRoot)
+      if (active) {
+        await this.retireSuspended(id)
+        if (await fileInfo(suspended)) throw new Error('The suspended Skill location is already occupied.')
+        await rename(directory, suspended)
+        refresh()
+      } else if (!await readMarker(suspended, id)) return 'absent'
+      await this.installSelection(request, signal, sha256)
+      refresh()
+      await this.retireSuspended(id)
+      return 'applied'
+    })
+  }
+
+  private suspendedRoot(): string {
+    return join(dirname(this.root), '.zhixun-market-suspended')
+  }
+
+  private async retireSuspended(id: string): Promise<boolean> {
+    const root = this.suspendedRoot()
+    if (!await fileInfo(root)) return false
+    await realDirectory(root)
+    const suspended = join(root, id)
+    if (!await readMarker(suspended, id)) return false
+    const history = await mkdtemp(join(root, '.previous-'))
+    await rename(suspended, join(history, id))
+    return true
+  }
+
+  private async installSelection(request: ApprovedSkillSelection, signal?: AbortSignal, expectedHash?: string): Promise<ApprovedSkillInstallation> {
+    const { id, version } = selection(request)
+    signal?.throwIfAborted()
+    const { resource: raw, bytes, contentType } = await this.download(id, version, signal)
+    const resource = parseApprovedResource(raw)
+    if (resource.kind !== 'skill' || resource.id !== id || resource.version !== version || bytes.byteLength > maxArtifactBytes
+      || resource.artifact.size !== bytes.byteLength || resource.artifact.sha256 !== sha256(bytes)
+      || (expectedHash !== undefined && resource.artifact.sha256 !== expectedHash)) {
+      throw new Error('The Skill artifact does not match the approved release.')
+    }
+    const mime = contentType.split(';', 1)[0]?.trim().toLowerCase()
+    const files = mime === 'application/gzip' ? await archiveFiles(bytes)
+      : mime === 'text/markdown' && bytes.byteLength <= maxFileBytes ? new Map([['SKILL.md', Buffer.from(bytes)]]) : undefined
+    if (!files) throw new Error('Only an approved SKILL.md or Skill .tgz can be installed.')
+    verifiedDocument(files, id)
+    signal?.throwIfAborted()
+    await realDirectory(dirname(this.root))
+    await mkdir(this.root, { recursive: true, mode: 0o700 })
+    await realDirectory(this.root)
+    const directory = join(this.root, id)
+    const marker: Marker = { schemaVersion: 1, id, version, files: [...files].map(([path, content]) => [path, sha256(content)]) }
+    const exists = await fileInfo(directory)
+    const existing = exists ? await readMarker(directory, id) : undefined
+    if (exists && !existing) throw new Error('A different Skill already exists at this name.')
+    if (existing?.version === version) {
+      if (existing.files.length !== files.size || existing.files.some(([path, digest]) => digest !== marker.files.find(([next]) => next === path)?.[1])) {
+        throw new Error('A different Skill already exists at this name.')
       }
-      const stage = await mkdtemp(join(this.root, '.zx-skill-install-'))
-      const staged = join(stage, 'skill')
-      try {
-        await mkdir(staged)
-        for (const [path, data] of files) {
-          const output = join(staged, path)
-          await mkdir(dirname(output), { recursive: true })
-          await writeFile(output, data, { flag: 'wx', mode: 0o600 })
+      await assertUnchanged(directory, existing)
+      return result(directory, existing)
+    }
+    const stage = await mkdtemp(join(this.root, '.zx-skill-install-'))
+    const staged = join(stage, 'skill')
+    let cleanup = true
+    try {
+      await mkdir(staged)
+      for (const [path, data] of files) {
+        const output = join(staged, path)
+        await mkdir(dirname(output), { recursive: true })
+        await writeFile(output, data, { flag: 'wx', mode: 0o600 })
+      }
+      await writeFile(join(staged, markerFile), JSON.stringify(marker) + '\n', { flag: 'wx', mode: 0o600 })
+      signal?.throwIfAborted()
+      if (existing) {
+        if (JSON.stringify(await readMarker(directory, id)) !== JSON.stringify(existing)) throw new Error('The installed Skill provenance record changed locally.')
+        await assertUnchanged(directory, existing)
+        const previous = join(stage, 'previous')
+        await rename(directory, previous)
+        try { await rename(staged, directory) }
+        catch (error) {
+          try { await rename(previous, directory) }
+          catch { cleanup = false }
+          throw error
         }
-        await writeFile(join(staged, markerFile), JSON.stringify(marker) + '\n', { flag: 'wx', mode: 0o600 })
-        signal?.throwIfAborted()
+      } else {
         if (await fileInfo(directory)) throw new Error('A different Skill already exists at this name.')
         await rename(staged, directory)
-        return result(directory, marker)
-      } finally { await removeStaging(this.root, stage) }
-    })
+      }
+      return result(directory, marker)
+    } finally { if (cleanup) await removeStaging(this.root, stage) }
   }
 
   /**
@@ -275,6 +333,7 @@ export class ApprovedSkillInstaller {
       const marker = await readMarker(directory, id)
       if (!marker || marker.version !== version) return false
       await assertUnchanged(directory, marker)
+      await this.retireSuspended(id)
       const stage = await mkdtemp(join(this.root, '.zx-skill-remove-'))
       const staged = join(stage, 'skill')
       try { await rename(directory, staged) }

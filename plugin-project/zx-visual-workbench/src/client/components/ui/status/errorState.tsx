@@ -2,9 +2,7 @@ import type { ReactElement } from 'react'
 import { defineComponent } from '../../../registry/types'
 import type { BoundData } from '../../../../shared/transforms'
 import { stringify } from '../../../../shared/transforms'
-import { THEME } from '../../../registry/toolkit'
-
-const MONO_STACK = 'Consolas, Menlo, Monaco, "Courier New", monospace'
+import { CODE_FONT_STACK, THEME } from '../../../registry/toolkit'
 
 interface ErrorData {
   title: string
@@ -101,7 +99,7 @@ export const errorState = defineComponent<ErrorData>({
             style={{
               width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8,
               border: `1px solid ${THEME.cardBorder}`, background: THEME.card,
-              color: danger, fontFamily: MONO_STACK, fontSize: 11, lineHeight: 1.6,
+              color: danger, fontFamily: CODE_FONT_STACK, fontSize: 11, lineHeight: 1.6,
               textAlign: 'left', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
               maxHeight: 120, overflow: 'auto',
             }}

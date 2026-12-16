@@ -2,7 +2,7 @@
 
 [English](baseline.md) | 中文
 
-现有 DCE SUPER HARNESS Windows 客户端使用 DSH 0.2.2-rc.5。本地预览基线使用 Node 24.22.2 和 pnpm 11.28.5。员工市场源码位于 `plugin-project/zx-market/`。
+本页记录最初联调基线。当时的 DCE SUPER HARNESS Windows 客户端使用 DSH 0.2.2-rc.5，联调使用 Node 24.22.2 和 pnpm 11.28.5，员工市场实现位于 `plugin-project/zx-market/`。当前工程归属和交付状态见 [企业版实施方案](../implementation-plan.zh.md)。
 
 | 功能 | 现有实现 |
 | --- | --- |

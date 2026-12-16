@@ -22,6 +22,8 @@ export interface ScatterTrend {
 
 export interface ScatterData {
   points: ScatterPoint[]
+  xField?: string
+  yField?: string
   xMin: number
   xMax: number
   yMin: number
@@ -91,8 +93,8 @@ export function prepareScatter(bound: BoundData, config: Record<string, unknown>
   const seriesField = bound.mapping.series
   const points: ScatterPoint[] = []
   bound.rows.forEach(entry => {
-    const x = typeof xField === 'string' ? Number(entry[xField]) : NaN
-    const y = typeof yField === 'string' ? Number(entry[yField]) : NaN
+    const x = typeof xField === 'string' && entry[xField] != null && String(entry[xField]).trim() ? Number(entry[xField]) : NaN
+    const y = typeof yField === 'string' && entry[yField] != null && String(entry[yField]).trim() ? Number(entry[yField]) : NaN
     if (!Number.isFinite(x) || !Number.isFinite(y)) return
     const size = typeof sizeField === 'string' ? Number(entry[sizeField]) : NaN
     points.push({
@@ -109,6 +111,8 @@ export function prepareScatter(bound: BoundData, config: Record<string, unknown>
   const seriesNames = [...new Set(points.map(p => p.series))].filter(name => name !== '')
   return {
     points,
+    ...(typeof xField === 'string' ? { xField } : {}),
+    ...(typeof yField === 'string' ? { yField } : {}),
     xMin: xs.length > 0 ? Math.min(...xs) : 0,
     xMax: xs.length > 0 ? Math.max(...xs) : 1,
     yMin: ys.length > 0 ? Math.min(...ys) : 0,
@@ -441,6 +445,8 @@ export const scatterChart = defineComponent<ScatterData>({
         ],
       },
       showTrend: { type: 'boolean', title: { zh: '显示趋势线', en: 'Show trend line' }, default: false },
+      brush: { type: 'boolean', title: { zh: '框选联动', en: 'Brush linking' }, default: false,
+        labels: { true: { zh: '开启', en: 'On' }, false: { zh: '关闭', en: 'Off' } } },
       showGrid: { type: 'boolean', title: { zh: '显示网格线', en: 'Show grid' }, default: true },
       xLabel: { type: 'string', title: { zh: 'X 轴标题', en: 'X axis label' }, default: '', maxLength: 24 },
       yLabel: { type: 'string', title: { zh: 'Y 轴标题', en: 'Y axis label' }, default: '', maxLength: 24 },
@@ -457,6 +463,7 @@ export const scatterChart = defineComponent<ScatterData>({
     { type: 'hover', label: { zh: '悬浮数据点', en: 'Point hover' }, payload: '{ label, x, y, series }' },
     { type: 'click', label: { zh: '点击数据点', en: 'Point click' }, payload: '{ x, y, label, series }' },
     { type: 'selection', label: { zh: '选中数据点', en: 'Point selection' }, payload: '{ label }' },
+    { type: 'filter', label: { zh: '框选标签', en: 'Brushed labels' }, payload: '{ categories, labels, selected }' },
   ],
   sample: () => ({
     rows: [

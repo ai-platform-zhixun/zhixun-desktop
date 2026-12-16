@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -55,9 +56,10 @@ async function assertEditableCanvas(page, canvas) {
 test('the component tabs, canvas and session revision save work through the editor UI', {
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
 }, async () => {
-  const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+  const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
   const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
-  const script = buildSync({
+  const script = (await build({
+    plugins: [echartsGLResolver],
     stdin: {
       contents: `
         import { createRoot } from 'react-dom/client'
@@ -117,7 +119,7 @@ test('the component tabs, canvas and session revision save work through the edit
     write: false,
     nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
-  }).outputFiles[0].text
+  })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath })
   try {
     const page = await browser.newPage({ viewport: { width: 1160, height: 880 } })
@@ -146,6 +148,8 @@ test('the component tabs, canvas and session revision save work through the edit
     await chat.waitFor({ state: 'hidden' })
     assert.notEqual(await stage.getAttribute('data-chat-open'), 'true')
     assert.equal(await openChat.getAttribute('aria-pressed'), 'false')
+    assert.equal(await library.isVisible(), false)
+    await openLibrary.click()
     await library.waitFor()
     assert.equal(await dock.getByRole('region', { name: '组件库' }).count(), 1)
     for (const [width, height] of [[1160, 880], [520, 680]]) {
@@ -156,8 +160,8 @@ test('the component tabs, canvas and session revision save work through the edit
       await settleOverlay(page, library)
       const pickerBounds = await library.boundingBox()
       const expandedCanvas = await canvasBounds()
-      assert.ok(pickerBounds.x >= 0 && pickerBounds.x <= 16, 'The component library belongs on the left edge')
-      assert.ok(pickerBounds.width <= Math.min(265, width) + 1, 'The library stays compact')
+      assert.ok(pickerBounds.x >= 0 && pickerBounds.x + pickerBounds.width <= width)
+      assert.ok(pickerBounds.width <= 423 && pickerBounds.y + pickerBounds.height <= height+1)
       const bars = library.getByRole('listitem').filter({ hasText: '柱状图' })
       await bars.locator('.vw-library-preview svg').first().waitFor()
       if (screenshotDir) await library.screenshot({ path: join(screenshotDir, `library-${width}.png`), scale: 'css' })
@@ -165,25 +169,31 @@ test('the component tabs, canvas and session revision save work through the edit
       await library.waitFor({ state: 'hidden' })
       await openLibrary.waitFor()
       const before = await canvasBounds()
-      assert.ok(Math.abs((await dock.boundingBox()).width - 30) <= 1, 'The folded library leaves one compact rail')
-      if (width > 680) {
-        assert.ok(Math.abs(before.width - expandedCanvas.width - 234) <= 1, 'Folding the dock returns its width to the canvas')
-        assert.ok(pickerBounds.x + pickerBounds.width <= expandedCanvas.x + 1, 'The dock and canvas do not cover one another')
-      } else {
-        assert.deepEqual(expandedCanvas, before, 'At narrow width the library overlays the canvas')
-        assert.ok(pickerBounds.x + pickerBounds.width > expandedCanvas.x, 'The narrow library reaches into the canvas area')
-      }
+      assert.deepEqual(expandedCanvas, before, 'Browsing components preserves the scene')
+      const toolbar = await dock.boundingBox()
+      assert.ok(toolbar.y + toolbar.height <= pickerBounds.y + 1)
+      await page.getByRole('button', {name:'收起组件栏',exact:true}).click()
+      assert.equal(await dock.isVisible(),false)
+      assert.equal(await page.evaluate(()=>localStorage.getItem('zx-visual-workbench:insert-bar')),'collapsed')
+      assert.equal(await page.locator('.vw-insert-toggle').evaluate(node=>node===document.activeElement),true)
+      assert.ok((await canvasBounds()).height >= before.height + 25)
+      await page.getByRole('button', {name:'组件栏',exact:true}).click()
+      assert.deepEqual(await canvasBounds(),before)
       await openChat.click()
       await chat.waitFor()
       await settleOverlay(page, chat)
       assert.equal(await stage.getAttribute('data-chat-open'), 'true')
       const chatBounds = await chat.boundingBox()
-      assert.ok(chatBounds.x + chatBounds.width >= before.x + before.width - 16, 'AI chat belongs on the right edge')
+      assert.ok(chatBounds.x <= 2, 'AI chat belongs on the left edge')
       assert.ok(chatBounds.x >= 0 && chatBounds.x + chatBounds.width <= width + 1)
-      assert.deepEqual(await canvasBounds(), before, 'Floating AI chat must preserve the canvas rectangle')
+      const editing = await canvasBounds()
+      if (width > 820) {
+        assert.ok(Math.abs(editing.x - chatBounds.x - chatBounds.width) < 2)
+        assert.ok(editing.width >= 520)
+      } else assert.deepEqual(editing, before)
       if (screenshotDir) await chat.screenshot({ path: join(screenshotDir, `ai-${width}.png`), scale: 'css' })
       await openChat.click()
-      await stage.locator('.vw-chat-overlay[aria-hidden="true"]').waitFor({ state: 'attached' })
+      await page.locator('.vw-chat-overlay[aria-hidden="true"]').waitFor({ state: 'attached' })
       assert.notEqual(await stage.getAttribute('data-chat-open'), 'true')
       assert.deepEqual(await canvasBounds(), before)
     }
@@ -193,12 +203,17 @@ test('the component tabs, canvas and session revision save work through the edit
     for (const label of ['数据', '属性']) {
       const pane = tools.getByRole('button', { name: label, exact: true })
       await pane.click()
-      assert.equal(await stage.getAttribute('data-dock'), 'right')
-      assert.ok((await canvasBounds()).width < fixedCanvas.width)
+      assert.equal(await stage.getAttribute('data-dock'), label === '数据' ? 'bottom' : 'right')
+      const changed = await canvasBounds()
+      assert.ok(label === '数据' ? changed.height < fixedCanvas.height : changed.width < fixedCanvas.width)
       await pane.click()
       assert.equal(await stage.getAttribute('data-dock'), 'closed')
       assert.deepEqual(await canvasBounds(), fixedCanvas)
     }
+    await openLibrary.click()
+    await library.getByRole('searchbox').focus()
+    await page.keyboard.press('Escape')
+    await library.waitFor({state:'hidden'})
     await openLibrary.click()
     const charts = page.getByRole('tab', { name: '图表', exact: true })
     await charts.focus()
@@ -275,7 +290,7 @@ test('the component tabs, canvas and session revision save work through the edit
     assert.equal(await legend.getAttribute('aria-pressed'), 'true')
     if (screenshotDir) await donut.screenshot({ path: join(screenshotDir, 'canvas-chart.png'), scale: 'css' })
     await page.getByRole('button', { name: '保存新版本' }).click()
-    await page.getByText('会话成果版本 revision-new').waitFor()
+    await page.getByTitle('revision-new', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
     const saved = await page.evaluate(() => window.requests.find(entry => entry.url.endsWith('session-artifact-save')).body)
     assert.equal(saved.revisionId, 'revision-1')
     assert.equal(saved.artifactId, 'result-1')
@@ -285,7 +300,7 @@ test('the component tabs, canvas and session revision save work through the edit
     await page.getByRole('region', { name: '当前会话成果' }).getByRole('button', { name: '第二份会话成果' }).click({ timeout: 3000 })
     await page.getByRole('dialog').waitFor()
     await page.getByRole('button', { name: '切换工作台' }).click()
-    await page.getByText('会话成果版本 rel-2-current').waitFor()
+    await page.getByTitle('rel-2-current', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
     const history = await page.evaluate(() => window.requests.filter(entry => /session-artifacts?-/.test(entry.url)))
     assert.deepEqual(history.find(entry => entry.url.endsWith('session-artifacts-list')).body, { sessionId: 'session-1' })
     assert.deepEqual(history.find(entry => entry.url.endsWith('session-artifact-get')).body, {
@@ -297,7 +312,7 @@ test('the component tabs, canvas and session revision save work through the edit
     await page.getByRole('dialog').waitFor()
     await page.getByRole('button', { name: '保留当前编辑' }).click()
     await page.getByRole('button', { name: '另存为会话成果' }).click()
-    await page.getByText('会话成果版本 first-fork-revision').waitFor()
+    await page.getByTitle('first-fork-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
     const fork = await page.evaluate(() => window.requests.find(entry => entry.url.endsWith('session-artifact-fork')).body)
     assert.equal(fork.doc.name, '历史成果分支')
     assert.equal(fork.revisionId, 'rel-2-current')
@@ -305,7 +320,7 @@ test('the component tabs, canvas and session revision save work through the edit
     await page.getByRole('button', { name: '工作台画布' }).click()
     assert.notEqual(await page.getByRole('textbox', { name: '工作台名称' }).inputValue(), '历史成果分支')
     await page.evaluate(() => window.renderWorkbench('session-1'))
-    await page.getByText('会话成果版本 first-fork-revision').waitFor()
+    await page.getByTitle('first-fork-revision', { exact: true }).filter({ hasText: '会话成果版本' }).waitFor()
     if (!await library.isVisible()) await openLibrary.click()
     await page.getByRole('tab', { name: '信息' }).click()
     await page.getByRole('searchbox').fill('ui.attachment')

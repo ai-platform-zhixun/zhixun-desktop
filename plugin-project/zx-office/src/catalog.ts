@@ -1,0 +1,85 @@
+import {createHash, randomBytes} from 'node:crypto'
+import {readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
+import {join,win32} from 'node:path'
+
+const sources = [
+  ['docs','recent.json','.docx',100],
+  ['sheets','zx-sheets-recent.json','.xlsx',50],
+  ['slides','slides-recent.json','.pptx',10],
+] as const
+type Kind=typeof sources[number][0]
+const orderFile='zx-office-order.json'
+const keyOf=(path:string,recovery=false)=>createHash('sha256').update(String(recovery)+path).digest('hex')
+const canonical=(path:string)=>win32.normalize(path).toLowerCase()
+function readList(file:string){
+  try{
+    const rows:unknown=JSON.parse(readFileSync(file,'utf8'))
+    return Array.isArray(rows)?rows.filter((x):x is string=>typeof x==='string'):[]
+  }catch{return []}
+}
+function kindOf(path:string){
+  if(!/^[a-z]:[\\/]/i.test(path)||path.includes('\0'))return
+  return sources.find(([, ,ext])=>win32.extname(path).toLowerCase()===ext)?.[0]
+}
+function entry(path:string,kind:Kind,recovery=false,key=keyOf(path,recovery)){
+  return {key,kind,recovery,name:win32.basename(path),folder:win32.dirname(path)}
+}
+
+// The separate engines remain authoritative. Only the order of known files
+// is shared. Never stat an external path or infer open time from modified time.
+export function catalog(profile:string){
+  const rank=new Map(readList(join(profile,orderFile)).map((key,i)=>[key,i]))
+  const seen=new Set<string>()
+  const groups=sources.map(([kind,file,,max])=>readList(join(profile,file))
+    .filter(path=>kindOf(path)===kind).slice(0,max).map(path=>entry(path,kind)))
+  const files:ReturnType<typeof entry>[]=[]
+  for(let i=0;i<Math.max(...groups.map(rows=>rows.length));i++){
+    for(const rows of groups){
+      const row=rows[i]
+      if(!row)continue
+      const id=canonical(win32.join(row.folder,row.name))
+      if(!seen.has(id)){seen.add(id);files.push(row)}
+    }
+  }
+  const index=(file:ReturnType<typeof entry>)=>rank.get(keyOf(canonical(win32.join(file.folder,file.name))))??Infinity
+  files.sort((a,b)=>index(a)-index(b))
+  const recoveries=readList(join(profile,'sheets-autosave','unsaved-new.json'))
+    .filter(path=>kindOf(path)==='sheets').map(path=>entry(path,'sheets',true))
+  return [...recoveries,...files]
+}
+export function noteRecent(profile:string,path:string){
+  if(!kindOf(path))return
+  const file=join(profile,orderFile)
+  const id=keyOf(canonical(path))
+  const temp=file+'.'+process.pid+'.tmp'
+  try{
+    const order=readList(file)
+    if(order[0]===id)return
+    writeFileSync(temp,JSON.stringify([id,...order.filter(x=>x!==id)].slice(0,160)))
+    renameSync(temp,file)
+  }catch{
+    try{unlinkSync(temp)}catch{}
+    console.warn('Office recent order unavailable')
+  }
+}
+
+// A new selection grants one short-lived open, scoped to its editor.
+// An obsolete or forged key must never fall back to a user-supplied path.
+let choice:{key:string;kind:Kind;path:string;expires:number}|undefined
+export function chooseFile(path:string){
+  const kind=kindOf(path)
+  if(!kind)throw Error('请选择本地 DOCX、XLSX 或 PPTX 文件。')
+  const key=randomBytes(32).toString('hex')
+  choice={key,kind,path,expires:Date.now()+300000}
+  return entry(path,kind,false,key)
+}
+export function resolveFile(profile:string,kind:Kind,key:string){
+  if(choice && choice.key===key && choice.kind===kind && choice.expires>Date.now()){
+    const path=choice.path
+    choice=undefined
+    return path
+  }
+  const row=catalog(profile).find(row=>!row.recovery&&row.kind===kind&&row.key===key)
+  if(!row)throw Error('文件列表已更新，请返回首页重新选择。')
+  return win32.join(row.folder,row.name)
+}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 import type { DataSource } from '../../shared/types'
+import { allowsWorkbenchComponent } from '../../shared/workbenchScope'
 import type { Lang } from '../i18n'
 import { registry } from '../registry'
 import { ComponentTabs } from './ComponentTabs'
@@ -22,7 +23,7 @@ export interface CatalogPageProps {
   preferredSourceId?: string
 }
 
-const COMPONENTS = curatedComponents(registry.all())
+const COMPONENTS = curatedComponents(registry.all().filter(component => allowsWorkbenchComponent(component.id)))
 const EMPTY_SOURCES: readonly DataSource[] = []
 
 function LibraryPreview({ definition }: { definition: ComponentDefinition<unknown> }): ReactElement {

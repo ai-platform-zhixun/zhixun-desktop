@@ -1,0 +1,161 @@
+import {fileAction} from './office-actions.mjs'
+import {nativePicker} from './history-test.mjs'
+import {randomUUID} from 'node:crypto'
+import { OfficeService } from '../dist/index.js'
+import { createRequire } from 'node:module'
+import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
+const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
+const { _electron } = require('playwright')
+const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
+const service = new OfficeService(join(temp,'engine'))
+const origin = 'dsh-app://app'
+let app
+try {
+  const out=resolve(import.meta.dirname,'../.evidence')
+  await mkdir(out,{recursive:true})
+  const file=join(temp,'contract.docx')
+  await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  await mkdir(join(temp,'engine'))
+  await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
+  if(process.argv.includes('--mixed')){
+    const sample=async(pattern,destination,record)=>{
+      const fileName=process.argv.find(arg=>pattern.test(arg))
+      assert.ok(fileName,'Pass the verified synthetic '+destination+' sample name')
+      const path=join(temp,destination)
+      await copyFile(join(out,fileName),path)
+      await writeFile(join(temp,'engine',record),JSON.stringify([path]))
+    }
+    await sample(/^slides-\d+\.pptx$/,'交付复盘.pptx','slides-recent.json')
+    await sample(/^orders-\d+\.xlsx$/,'订单明细.xlsx','zx-sheets-recent.json')
+  }
+  const url=await service.start(origin)
+  const entry=join(temp,'parent.cjs')
+  await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1150,height:840,show:false});win.loadURL('dsh-app://app/')})")
+  app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  const page=await app.firstWindow()
+  await app.evaluate(({BrowserWindow})=>{
+    const win=BrowserWindow.getAllWindows()[0]
+    win.setSkipTaskbar(true)
+    win.setOpacity(0)
+    win.showInactive()
+  })
+  page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
+  page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
+  page.setDefaultTimeout(14000)
+  const { build }=require('esbuild')
+  const fixture=await build({stdin:{ contents:`
+    import {createRoot} from 'react-dom/client'
+    import {createElement} from 'react'
+    import {apply} from './src/client'
+    const container=document.createElement('div')
+    document.body.style='margin:0;color-scheme:light dark'
+    container.style='height:100vh'
+    document.body.append(container)
+    const root=createRoot(container)
+    apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='zx-office')root.render(createElement(C))}}})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
+  await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  await page.addScriptTag({content:fixture.outputFiles[0].text})
+  const click=fileAction(page)
+  const verifyHome=async()=>{
+    const nav=page.locator('.zx-start aside')
+    await nav.waitFor()
+    assert.equal(await nav.locator('button').filter({hasText:'AI 问答'}).count(),0)
+    assert.equal(await nav.locator('[title="在 Word 中提问"]').count(),0)
+    for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
+  }
+  await verifyHome()
+  const recent=page.locator('.zx-docs button').first()
+  await page.locator('img.zx-brand').evaluate(img=>img.decode())
+  assert.equal(await page.locator('strong:has(img.zx-brand)').innerText(),'智询')
+  try{ await recent.waitFor() }catch(err){console.log((await page.locator('body').innerText()).slice(0,195));throw err}
+  await page.getByRole('button',{name:'新建',exact:true}).click()
+  await page.getByRole('menuitem',{name:'PPT 演示文稿'}).waitFor()
+  await page.screenshot({path:join(out,'081-home-menu.png'),clip:{x:0,y:0,width:1150,height:325},scale:'css'})
+  await page.keyboard.press('Escape')
+  const shot=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:980}).toPNG().toString('base64'))
+  await writeFile(join(out,'home-test.png'),Buffer.from(shot,'base64'))
+  for (const [width,theme] of [[610,'dark'],[635,'light'],[1024,'dark']]) {
+    await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,740),width)
+    await page.emulateMedia({colorScheme:theme})
+    await page.waitForFunction(w=>Math.abs(innerWidth-w)<3,width)
+    await verifyHome()
+    const fits=await page.locator('.zx-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth)
+    assert.ok(fits,'Horizontal overflow at '+width)
+    const view=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:Math.min(920,BrowserWindow.getAllWindows()[0].getContentSize()[0])}).toPNG().toString('base64'))
+    await writeFile(join(out,'home-'+width+'.png'),Buffer.from(view,'base64'))
+  }
+  if(process.argv.includes('--mixed')){
+    const rows=page.locator('.zx-docs .zx-file')
+    const back=()=>click('文档首页')
+    assert.deepEqual(await rows.evaluateAll(els=>els.map(el=>el.dataset.kind)),['docs','sheets','slides'])
+    assert.equal(await page.locator('iframe.zx-office-frame').count(),1)
+    for (const colorScheme of ['dark','light']){
+      await page.emulateMedia({colorScheme})
+      await page.waitForTimeout(230)
+      await page.screenshot({path:join(out,'081-mixed-'+colorScheme+'.png'),clip:{x:0,y:0,width:1024,height:405},scale:'css'})
+    }
+    const docName='picker-'+randomUUID()+'.docx'
+    const choice=join(out,docName)
+    await copyFile(file,choice)
+    try{
+      for(const [pattern,kind] of [[/^orders-\d+\.xlsx$/,'sheets'],[/^slides-\d+\.pptx$/,'slides'],[null,'docs-editor']]){
+        const name=pattern?process.argv.find(arg=>pattern.test(arg)):docName
+        await Promise.all([click('打开本地文件'),nativePicker(join(out,name))])
+        try{await page.locator('.zx-office.zx-'+kind+' footer').filter({hasText:name}).waitFor({timeout:28000})}
+        catch(error){
+          console.log('Picker result',await page.locator('.zx-office').evaluate(el=>[el.className,el.querySelector('[role=alert]')?.textContent,el.querySelector('footer')?.innerText]))
+          throw error
+        }
+        await back()
+      }
+      console.log('PASS one native picker routed all three file types')
+    }finally{await rm(choice,{force:true})}
+    await rows.filter({hasText:'订单明细.xlsx'}).click()
+    await page.locator('.zx-sheets footer').filter({hasText:'订单明细.xlsx'}).waitFor()
+    await back()
+    assert.equal(await rows.first().getAttribute('data-kind'),'sheets')
+    await rows.filter({hasText:'交付复盘.pptx'}).click()
+    await page.locator('.zx-slides footer').filter({hasText:'1 / 3'}).waitFor()
+    await back()
+    assert.equal(await rows.first().getAttribute('data-kind'),'slides')
+    await rows.filter({hasText:'contract.docx'}).click()
+    await page.locator('.zx-docs-editor footer').first().waitFor()
+    await back()
+    assert.equal(await rows.first().getAttribute('data-kind'),'docs')
+    console.log('PASS mixed recent order, cold launch and automatic routing XLSX PPTX DOCX')
+  }
+  await click('收藏 contract.docx')
+  await page.locator('aside button').filter({hasText:'收藏'}).click()
+  assert.equal(await recent.count(),1)
+  await click('取消收藏 contract.docx')
+  assert.equal(await recent.count(),0)
+  await page.locator('aside button').filter({hasText:'最近'}).first().click()
+  await page.getByLabel('搜索文档').fill('zz-q')
+  await page.getByText('没有匹配的文档').waitFor()
+  await page.getByLabel('搜索文档').fill('')
+  await click('新建 Word 文档')
+  await page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first().waitFor()
+  await click('文档首页')
+  await recent.click()
+  const editor=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
+  try{await editor.getByText('30 天内付款。',{exact:true}).first().waitFor()}catch(err){console.log((await page.locator('body').innerText()).slice(0,200));throw err}
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('-handwritten')
+  await page.getByText('未保存',{exact:true}).waitFor()
+  await click('文档首页')
+  await click('新建 Word 文档')
+  await page.getByText(/当前文档尚未保存/).waitFor()
+  await page.locator('.zx-resume[data-kind=docs]').click()
+  assert.match(await editor.innerText(),/handwritten/)
+  console.log('PASS: favorite, filter, search, open recent, dirty guard, resume')
+} finally {
+  await app?.close()
+  service.close()
+  await rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:400})
+}

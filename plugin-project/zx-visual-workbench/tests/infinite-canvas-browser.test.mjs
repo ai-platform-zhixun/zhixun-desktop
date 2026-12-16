@@ -1,3 +1,4 @@
+import { echartsGLResolver } from '../scripts/echarts-gl-resolver.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -12,9 +13,10 @@ test('infinite canvas keeps the pointer anchored during zoom, preserves scrollin
   skip: executablePath ? false : 'Set ZX_EDITOR_CHROMIUM to an installed Chromium executable',
   timeout: 20000,
 }, async () => {
-  const { buildSync } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
+  const { build } = require(join(modules, 'esbuild@0.28.2/node_modules/esbuild'))
   const { chromium } = require(join(modules, 'playwright@1.61.1/node_modules/playwright'))
-  const script = buildSync({
+  const script = (await build({
+    plugins: [echartsGLResolver],
     stdin: {
       contents: `
         import { createRoot } from 'react-dom/client'
@@ -65,7 +67,7 @@ test('infinite canvas keeps the pointer anchored during zoom, preserves scrollin
     write: false,
     nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
-  }).outputFiles[0].text
+  })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath })
   try {
     const page = await browser.newPage({ viewport: { width: 1180, height: 820 } })
@@ -199,6 +201,40 @@ test('infinite canvas keeps the pointer anchored during zoom, preserves scrollin
     await storedCard.waitFor()
     assert.equal(await storedCard.evaluate(node => parseFloat(node.style.left)), saved.blocks[0].x)
     assert.equal(await storedCard.evaluate(node => parseFloat(node.style.width)), resized[0].width)
+
+    await page.evaluate(() => {
+      const fixture = JSON.parse(localStorage.getItem('canvas-fixture'))
+      const [old, table] = fixture.pages[0].blocks
+      fixture.pages[0].blocks = [
+        { ...old, id: 'icon', componentId: 'ui.icon', title: '状态图标', x: 0, y: 0, width: 172, height: 97, props: {} },
+        { ...table, x: 0, y: 180, width: 840, height: 320 },
+      ]
+      localStorage.setItem('canvas-fixture', JSON.stringify(fixture))
+    })
+    await page.reload()
+    await page.addScriptTag({ content: script })
+    const drag = async (id, edge, dx, dy) => {
+      const handle = page.locator(`[data-canvas-block="${id}"] [data-canvas-resize="${edge}"]`)
+      await handle.waitFor()
+      const { x, y, width, height } = await handle.boundingBox()
+      const from = { x: x + width / 2, y: y + height / 2 }
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 })
+      await page.mouse.up()
+    }
+    const sizes = () => page.evaluate(() => JSON.parse(localStorage.getItem('canvas-fixture')).pages[0].blocks
+      .map(({ x, y, width, height }) => [x, y, width, height]))
+    await drag('icon', 'se', 430, 320)
+    assert.deepEqual((await sizes())[0], [0, 0, 262, 132])
+    const iconHandle = page.locator('[data-canvas-block="icon"] [data-canvas-resize="se"]')
+    await iconHandle.press('ArrowRight')
+    await iconHandle.press('ArrowDown')
+    assert.deepEqual((await sizes())[0], [0, 0, 262, 132])
+    await drag('icon', 'nw', 180, 100)
+    assert.deepEqual((await sizes())[0], [90, 35, 172, 97])
+    await drag('table', 'se', -470, -160)
+    assert.deepEqual(await sizes(), [[90, 35, 172, 97], [0, 180, 622, 272]])
   } finally {
     await browser.close()
   }

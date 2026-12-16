@@ -2,6 +2,10 @@
 !include "${__FILEDIR__}\restart-banner.nsh"
 !include "FileFunc.nsh"
 !define INSTALLER_SOURCE_DIR "${__FILEDIR__}\..\installer"
+; The Windows pilot builds its installer assets in a private directory per run.
+!if /FileExists "$%DSH_DESKTOP_TARGET_BUILD_DIR%\installer-ui\strings.nsh"
+  !define /ifndef INSTALLER_BUILD_DIR "$%DSH_DESKTOP_TARGET_BUILD_DIR%\installer-ui"
+!endif
 !define /ifndef INSTALLER_BUILD_DIR "${__FILEDIR__}\..\.desktop-build\targets\win-x64\installer-ui"
 
 ManifestDPIAware true

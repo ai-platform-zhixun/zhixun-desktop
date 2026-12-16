@@ -1,9 +1,12 @@
+import { isDeepStrictEqual } from 'node:util'
 /**
  * Project store: workbench documents, revision history, publishing, and
  * template seeding. Revisions are append-only JSON files per project.
  */
 
 import type { ProjectMeta, ProjectRevision, WorkbenchDoc } from '../shared/types'
+import { validateDatasetDocument } from '../shared/datasetSnapshot'
+import { workKind } from '../shared/studioComposition'
 import type { StorageRoot } from './storage'
 import { readJson, writeJson } from './storage'
 
@@ -31,13 +34,19 @@ export class ProjectStore {
   }
 
   async get(id: string): Promise<WorkbenchDoc | undefined> {
-    return readJson<WorkbenchDoc>(this.storage, this.projectPath(id, 'doc.json'))
+    const doc = await readJson<WorkbenchDoc>(this.storage, this.projectPath(id, 'doc.json'))
+    return doc && checkDatasets(doc)
   }
 
   async save(doc: WorkbenchDoc, revisionLabel: string): Promise<ProjectMeta> {
-    const size = JSON.stringify(doc).length
+    checkDatasets(doc)
+    const size = Buffer.byteLength(JSON.stringify(doc))
     if (size > this.limits.maxDocumentBytes) {
       throw new StoreError('document-too-large', `document is ${String(size)} bytes`)
+    }
+    if (doc.dataSources.some(source => source.dataset)) {
+      const previous = await this.get(doc.id)
+      if (previous) checkDatasetVersions(previous, doc)
     }
     const now = new Date().toISOString()
     const saved: WorkbenchDoc = { ...doc, updatedAt: now }
@@ -53,6 +62,9 @@ export class ProjectStore {
       version: saved.version,
       updatedAt: now,
       ...(saved.templateId === undefined ? {} : { templateId: saved.templateId }),
+      studioKind: workKind(saved),
+      ...(saved.studio?.template ? { studioTemplate: true } : {}),
+      ...(saved.studio?.assistantNote ? { assistantNote: saved.studio.assistantNote } : {}),
       revisionCount: revisions.length,
     }
     await writeJson(this.storage, this.projectPath(doc.id, 'meta.json'), meta)
@@ -113,5 +125,23 @@ export class StoreError extends Error {
   constructor(readonly code: string, message: string) {
     super(message)
     this.name = 'StoreError'
+  }
+}
+
+export function checkDatasets(doc: WorkbenchDoc): WorkbenchDoc {
+  try { validateDatasetDocument(doc) }
+  catch (error) { throw new StoreError('invalid-document', error instanceof Error ? error.message : '数据集定义无效。') }
+  return doc
+}
+
+/** A change to records must be attributed to a new dataset version. */
+export function checkDatasetVersions(previous: WorkbenchDoc, next: WorkbenchDoc): void {
+  for (const source of next.dataSources) {
+    const current = source.dataset
+    if (!current) continue
+    const prior = previous.dataSources.find(item => item.dataset?.datasetId === current.datasetId && item.dataset.version === current.version)
+    if (prior && !isDeepStrictEqual(prior.rows, source.rows)) {
+      throw new StoreError('dataset-version-conflict', '数据集记录已变化，请使用新版本保存。')
+    }
   }
 }

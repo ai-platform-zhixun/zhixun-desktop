@@ -1,9 +1,14 @@
-import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import { validDesign } from '../shared/designFlow'
+import { validRegions, validTravel } from '../shared/draftRegions'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdir, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { withFileLock, writeFileAtomic } from '../../../../packages/util/atomic-write/src/index'
 import { isRecord } from '../shared/schema'
+import { validateDraftExample } from '../shared/draftExamples'
 import type { SessionArtifactReceipt, WorkbenchDoc } from '../shared/types'
-import { StoreError, type StoreLimits } from './projects'
+import { checkDatasets, checkDatasetVersions, StoreError, type StoreLimits } from './projects'
 import type { StorageRoot } from './storage'
 
 export interface SessionArtifactRevision {
@@ -29,19 +34,30 @@ export function readDocument(value: unknown): WorkbenchDoc {
   requiredText(value.name, '工作台名称')
   const valid = value.pages.every(page => isRecord(page) && typeof page.id === 'string' && typeof page.name === 'string'
     && ['grid', 'rows'].includes(String(page.layout)) && Array.isArray(page.blocks) && Array.isArray(page.filters)
+    && (page.draftContext === undefined || isRecord(page.draftContext) &&
+      (page.draftContext.travel === undefined || validTravel(page.draftContext.travel)) &&
+      (page.draftContext.design === undefined || validDesign(page.draftContext.design)) &&
+      (page.draftContext.regions === undefined || validRegions(page.draftContext.regions)) &&
+      [page.draftContext.goal, page.draftContext.confirmedFocus].every(text => text === undefined || typeof text === 'string' && text.length <= 2400) &&
+      (page.draftContext.assumptions === undefined || Array.isArray(page.draftContext.assumptions) &&
+        page.draftContext.assumptions.length <= 8 && page.draftContext.assumptions.every(text => typeof text === 'string' && text.length <= 200)))
     && page.blocks.every(block => isRecord(block) && typeof block.id === 'string' && typeof block.componentId === 'string'
       && [block.x, block.y, block.w, block.h].every(Number.isFinite)
       && [block.width, block.height].every(size => size === undefined || typeof size === 'number' && Number.isFinite(size) && size > 0 && size <= 4000)
       && isRecord(block.props) && isRecord(block.style) && isRecord(block.binding)
+      && (block.previewSample === undefined || block.previewSample === 'component')
+      && (block.draftExample == null || validateDraftExample(block.draftExample) !== undefined)
       && typeof block.binding.sourceId === 'string' && isRecord(block.binding.mapping) && Array.isArray(block.binding.transforms))
     && page.filters.every(filter => isRecord(filter) && typeof filter.id === 'string' && typeof filter.label === 'string'
-      && typeof filter.field === 'string' && Array.isArray(filter.options)))
+      && typeof filter.field === 'string' && Array.isArray(filter.options)
+      && (filter.required === undefined || filter.required === true &&
+        filter.options.length > 0 && filter.options.every(value => typeof value === 'string' && value.trim().length > 0))))
     && value.dataSources.every(source => isRecord(source) && typeof source.id === 'string' && typeof source.name === 'string'
       && Array.isArray(source.rows) && source.rows.every(isRecord))
     && value.interactions.every(interaction => isRecord(interaction) && typeof interaction.id === 'string'
       && typeof interaction.source === 'string' && typeof interaction.target === 'string' && isRecord(interaction.action))
   if (!valid) throw new StoreError('invalid-document', '组件、数据源、联动或筛选器格式有误。')
-  return value as unknown as WorkbenchDoc
+  return checkDatasets(value as unknown as WorkbenchDoc)
 }
 
 export function checkDocumentSize(doc: WorkbenchDoc, limit: number): void {
@@ -49,101 +65,173 @@ export function checkDocumentSize(doc: WorkbenchDoc, limit: number): void {
   if (size > limit) throw new StoreError('document-too-large', `工作台文档大小为 ${size} 字节，超过 ${limit} 字节上限。`)
 }
 
-/** SQLite commits the immutable revision and its current pointer in the same transaction. */
+type RevisionMeta = Pick<SessionArtifactReceipt, 'title' | 'updatedAt'>
+interface ArtifactIndex {
+  sessionId: string
+  artifactId: string
+  head: string
+  revisions: Record<string, RevisionMeta>
+}
+
+const key = (id: string) => createHash('sha256').update(id).digest('hex')
+const privateFile = { mode: 0o600, dirMode: 0o700 }
+const revisionPath = (indexPath: string, id: string) => join(dirname(indexPath), key(id) + '.json')
+
+function readJsonFile<T>(path: string): T | undefined {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    if (error instanceof SyntaxError) throw new StoreError('invalid-document', '数图存档文件格式有误。')
+    throw error
+  }
+}
+
+function revisionReceipt(index: ArtifactIndex, revisionId: string): SessionArtifactReceipt | undefined {
+  if (!Object.hasOwn(index.revisions, revisionId)) return undefined
+  return { sessionId: index.sessionId, artifactId: index.artifactId, revisionId, ...index.revisions[revisionId] }
+}
+
+/** An atomic index replacement makes a complete revision visible to all readers. */
 export class SessionArtifactStore {
-  private database: DatabaseSync | undefined
+  private readonly root: string
+  private ready?: Promise<void>
 
-  constructor(private readonly storage: StorageRoot, private readonly limits: StoreLimits) {}
+  constructor(private readonly storage: StorageRoot, private readonly limits: StoreLimits) {
+    this.root = storage.resolve('session-artifacts-v1')
+  }
 
-  private open(): DatabaseSync {
-    if (this.database !== undefined) return this.database
-    mkdirSync(this.storage.root, { recursive: true })
-    const db = new DatabaseSync(this.storage.resolve('session-workbench.sqlite'))
-    try {
-      db.exec(`
-        PRAGMA busy_timeout = 5000;
-        CREATE TABLE IF NOT EXISTS artifacts (
-          artifact_id TEXT PRIMARY KEY,
-          session_id TEXT NOT NULL,
-          head TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS artifacts_session ON artifacts(session_id);
-        CREATE TABLE IF NOT EXISTS revisions (
-          revision_id TEXT PRIMARY KEY,
-          artifact_id TEXT NOT NULL REFERENCES artifacts(artifact_id),
-          title TEXT NOT NULL,
-          updated_at TEXT NOT NULL,
-          doc TEXT NOT NULL
-        );
-      `)
-      this.database = db
-      return db
-    } catch (error) {
-      db.close()
+  initialize(): Promise<void> {
+    return this.ready ??= this.importLegacy().catch(error => {
+      this.ready = undefined
       throw error
-    }
+    })
   }
 
-  close(): void {
-    this.database?.close()
-    this.database = undefined
+  private indexPath(sessionId: string, artifactId: string): string {
+    return join(this.root, key(sessionId), key(artifactId), 'index.json')
   }
 
-  create(sessionId: string, doc: WorkbenchDoc): SessionArtifactRevision {
-    return this.write(sessionId, randomUUID(), undefined, doc, true)
+  private async importLegacy(): Promise<void> {
+    const legacy = this.storage.resolve('session-workbench.sqlite')
+    const marker = join(this.root, 'legacy-import.json')
+    if (existsSync(marker) || !existsSync(legacy)) return
+    await mkdir(this.root, { recursive: true, mode: privateFile.dirMode })
+    await withFileLock(marker, async () => {
+      if (existsSync(marker)) return
+      const { DatabaseSync } = await import('node:sqlite')
+      const db = new DatabaseSync(legacy, { readOnly: true })
+      try {
+        db.exec('PRAGMA busy_timeout = 2000; BEGIN')
+        const revisions = db.prepare('SELECT revision_id AS id, title, updated_at AS updatedAt, doc FROM revisions WHERE artifact_id = ?')
+        for (const artifact of db.prepare('SELECT artifact_id AS artifactId, session_id AS sessionId, head FROM artifacts').iterate()) {
+          const { artifactId, sessionId, head } = artifact as { artifactId: string; sessionId: string; head: string }
+          const path = this.indexPath(sessionId, artifactId)
+          if (existsSync(path)) continue
+          const entries: [string, RevisionMeta][] = []
+          for (const row of revisions.iterate(artifactId)) {
+            const { id, title, updatedAt, doc } = row as { id: string; title: string; updatedAt: string; doc: string }
+            await writeFileAtomic(revisionPath(path, id), doc, privateFile)
+            entries.push([id, { title, updatedAt }])
+          }
+          const index: ArtifactIndex = { sessionId, artifactId, head, revisions: Object.fromEntries(entries) }
+          if (!revisionReceipt(index, head)) throw new StoreError('invalid-document', '旧版数图存档缺少当前版本。')
+          await writeFileAtomic(path, JSON.stringify(index), privateFile)
+        }
+        await writeFileAtomic(marker, JSON.stringify({ completedAt: new Date().toISOString() }), privateFile)
+      } finally {
+        db.close()
+      }
+    })
+  }
+
+  create(sessionId: string, doc: WorkbenchDoc, signal?: AbortSignal): Promise<SessionArtifactRevision> {
+    return this.write(sessionId, randomUUID(), undefined, doc, 'create', signal)
+  }
+
+  currentRevision(sessionId: string, artifactId: string): string | undefined {
+    const index = readJsonFile<ArtifactIndex>(this.indexPath(sessionId, artifactId))
+    if (index?.sessionId === sessionId && index.artifactId === artifactId) return index.head
   }
 
   get(sessionId: string, artifactId: string, revisionId?: string): SessionArtifactRevision {
-    const row = this.open().prepare(`
-      SELECT a.artifact_id artifactId, a.session_id sessionId, r.revision_id revisionId,
-        r.title, r.updated_at updatedAt, r.doc
-      FROM artifacts a JOIN revisions r ON a.artifact_id = r.artifact_id
-      WHERE a.session_id = ? AND a.artifact_id = ? AND r.revision_id = COALESCE(?, a.head)
-    `).get(sessionId, artifactId, revisionId ?? null)
-    if (row === undefined) throw new StoreError('not-found', '该会话中没有此成果或版本。')
-    const { doc, ...receipt } = row
-    return { doc: JSON.parse(String(doc)) as WorkbenchDoc, receipt: receipt as unknown as SessionArtifactReceipt }
+    const path = this.indexPath(sessionId, artifactId)
+    const index = readJsonFile<ArtifactIndex>(path)
+    const receipt = index?.sessionId === sessionId && index.artifactId === artifactId
+      ? revisionReceipt(index, revisionId ?? index.head) : undefined
+    if (!receipt) throw new StoreError('not-found', '该会话中没有此成果或版本。')
+    const doc = readJsonFile<WorkbenchDoc>(revisionPath(path, receipt.revisionId))
+    if (!doc) throw new StoreError('invalid-document', '该数图版本的存档文件缺失。')
+    return { receipt, doc: checkDatasets(doc) }
   }
 
   list(sessionId: string): SessionArtifactReceipt[] {
-    return this.open().prepare(`
-      SELECT a.artifact_id artifactId, a.session_id sessionId, r.revision_id revisionId, r.title, r.updated_at updatedAt
-      FROM artifacts a JOIN revisions r ON a.head = r.revision_id
-      WHERE a.session_id = ? ORDER BY r.updated_at DESC, a.artifact_id
-    `).all(sessionId) as unknown as SessionArtifactReceipt[]
+    const directory = join(this.root, key(sessionId))
+    const artifacts: SessionArtifactReceipt[] = []
+    try {
+      for (const child of readdirSync(directory, { withFileTypes: true })) {
+        if (!child.isDirectory()) continue
+        const index = readJsonFile<ArtifactIndex>(join(directory, child.name, 'index.json'))
+        if (index?.sessionId !== sessionId) continue
+        const receipt = revisionReceipt(index, index.head)
+        if (receipt) artifacts.push(receipt)
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    return artifacts.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.artifactId.localeCompare(b.artifactId))
   }
 
-  save(sessionId: string, artifactId: string, revisionId: string | undefined, doc: WorkbenchDoc): SessionArtifactRevision {
-    return this.write(sessionId, artifactId, revisionId, doc, false)
+  save(sessionId: string, artifactId: string, revisionId: string | undefined, doc: WorkbenchDoc, signal?: AbortSignal): Promise<SessionArtifactRevision> {
+    return this.write(sessionId, artifactId, revisionId, doc, 'save', signal)
   }
 
-  propose(sessionId: string, artifactId: string, revisionId: string, doc: WorkbenchDoc): SessionArtifactRevision {
-    return this.write(sessionId, artifactId, revisionId, doc, false, true)
+  propose(sessionId: string, artifactId: string, revisionId: string, doc: WorkbenchDoc, signal?: AbortSignal): Promise<SessionArtifactRevision> {
+    return this.write(sessionId, artifactId, revisionId, doc, 'propose', signal)
   }
 
-  private write(sessionId: string, artifactId: string, base: string | undefined, value: WorkbenchDoc, create: boolean, proposal = false): SessionArtifactRevision {
+  private async write(sessionId: string, artifactId: string, base: string | undefined, value: WorkbenchDoc,
+    mode: 'create' | 'save' | 'propose', signal?: AbortSignal): Promise<SessionArtifactRevision> {
     const updatedAt = new Date().toISOString()
     const doc = { ...readDocument(value), id: artifactId, updatedAt }
     checkDocumentSize(doc, this.limits.maxDocumentBytes)
-    const receipt = { sessionId, artifactId, revisionId: randomUUID(), title: doc.name, updatedAt }
-    const db = this.open()
-    db.exec('BEGIN IMMEDIATE')
+    const revisionId = randomUUID()
+    const receipt = { sessionId, artifactId, revisionId, title: doc.name, updatedAt }
+    await this.initialize()
+    signal?.throwIfAborted()
+    const path = this.indexPath(sessionId, artifactId)
+    await mkdir(dirname(path), { recursive: true, mode: privateFile.dirMode })
     try {
-      if (create) {
-        db.prepare('INSERT INTO artifacts (artifact_id, session_id, head) VALUES (?, ?, ?)')
-          .run(artifactId, sessionId, receipt.revisionId)
-      } else {
-        const row = db.prepare('SELECT head FROM artifacts WHERE artifact_id = ? AND session_id = ?').get(artifactId, sessionId)
-        if (row === undefined) throw new StoreError('not-found', '该会话中没有此成果。')
-        if (row.head !== base) throw new StoreError('revision-conflict', '此成果已有新版本。请打开当前版本后重试。')
-        if (!proposal) db.prepare('UPDATE artifacts SET head = ? WHERE artifact_id = ?').run(receipt.revisionId, artifactId)
-      }
-      db.prepare('INSERT INTO revisions (revision_id, artifact_id, title, updated_at, doc) VALUES (?, ?, ?, ?, ?)')
-        .run(receipt.revisionId, artifactId, doc.name, updatedAt, JSON.stringify(doc))
-      db.exec('COMMIT')
-      return { doc, receipt }
+      return await withFileLock(path, async () => {
+        const prior = readJsonFile<ArtifactIndex>(path)
+        if (mode !== 'create' && (!prior || prior.sessionId !== sessionId || prior.artifactId !== artifactId)) {
+          throw new StoreError('not-found', '该会话中没有此成果。')
+        }
+        if (mode === 'create' ? prior !== undefined : prior?.head !== base) {
+          throw new StoreError('revision-conflict', '此成果已有新版本。请打开当前版本后重试。')
+        }
+        if (prior && doc.dataSources.some(source => source.dataset)) {
+          checkDatasetVersions(this.get(sessionId, artifactId, prior.head).doc, doc)
+        }
+        const index: ArtifactIndex = {
+          sessionId, artifactId, head: mode === 'propose' && prior ? prior.head : revisionId,
+          revisions: { ...prior?.revisions, [revisionId]: { title: doc.name, updatedAt } },
+        }
+        const revision = revisionPath(path, revisionId)
+        await writeFileAtomic(revision, JSON.stringify(doc), privateFile)
+        try {
+          signal?.throwIfAborted()
+          await writeFileAtomic(path, JSON.stringify(index), privateFile)
+        } catch (error) {
+          await rm(revision, { force: true }).catch(() => {})
+          throw error
+        }
+        return { doc, receipt }
+      }, { signal })
     } catch (error) {
-      db.exec('ROLLBACK')
+      if (error instanceof Error && error.message.startsWith('atomic-write: timed out waiting for the writer lock')) {
+        throw new StoreError('storage-busy', '数图存档暂时繁忙，请稍后重试。')
+      }
       throw error
     }
   }

@@ -21,6 +21,7 @@ import type { DraftInitializationOptions, SessionInputResolver } from '@deepseek
 import type { RowToast } from '../src/client/contract/slots.ts'
 import { DirectoryBrowseError, UiWorkspaceService } from '../src/client/navigation.ts'
 import { en, zh } from '../src/client/locales.ts'
+import type { StartupSession } from '../src/client/settings/startup-session.ts'
 import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
 import { UNGROUPED_KEY } from '../src/client/tree.ts'
 
@@ -276,6 +277,7 @@ interface BenchOptions {
   readonly workspaces?: WorkspaceSnapshot
   readonly sessions?: SessionListState
   readonly configureSessions?: (sessions: FakeSessions) => void
+  readonly startupSession?: () => StartupSession
 }
 
 function bench(options: BenchOptions = {}) {
@@ -309,6 +311,7 @@ function bench(options: BenchOptions = {}) {
     sessions,
     view.actions,
     notify,
+    options.startupSession,
   )
   return { ctx, directoryPicker, sessions, uiWorkspace, workspaces, layout, selectPanel, view, notify, requestDraftInitialization }
 }
@@ -338,8 +341,8 @@ describe('UiWorkspaceService', () => {
     expect(JSON.parse(selection.get('dsh.sessions.current')!)).toMatchObject({ sessionId: 'created-branded' })
   })
 
-  it('prepares and selects the default Workspace after both startup baselines', async () => {
-    const b = bench({ configureWorkspaces: (workspaces) => {
+  it.each(['last-session', 'welcome'] as const)('prepares and selects the default Workspace after both startup baselines (startup: %s)', async (startup) => {
+    const b = bench({ startupSession: () => startup, configureWorkspaces: (workspaces) => {
       workspaces.initializeDefault.mockImplementation(async () => {
         const item = workspace('default')
         workspaces.list.set(workspaceState([item]))
@@ -1054,6 +1057,88 @@ describe('UiWorkspaceService', () => {
     })
   })
 
+  describe('welcome-page startup', () => {
+    it('opens a blank of the most recent Workspace instead of the saved Session', async () => {
+      const saved = sid('saved')
+      const selection = persistSelection({ sessionId: saved })
+      const b = bench({
+        startupSession: () => 'welcome',
+        workspaces: workspaceState([
+          workspace('older', [saved], '2026-01-01T00:00:00.000Z'),
+          workspace('recent', [sid('blank')], '2026-02-01T00:00:00.000Z'),
+        ]),
+        sessions: sessionState([
+          summary('saved', { cwd: '/w/older', updatedAt: 1 }),
+          summary('blank', { blank: true, cwd: '/w/recent', updatedAt: 2 }),
+        ]),
+      })
+      await vi.waitFor(() => {
+        expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('blank'), { source: 'mainView' })
+      })
+      expect(b.sessions.create.mock.calls).toEqual([[{ workspaceId: wid('recent'), sessionId: sid('blank') }]])
+      expect(JSON.parse(selection.get('dsh.sessions.current')!)).toEqual({ sessionId: sid('blank') })
+    })
+
+    it('ignores a saved subagent address', async () => {
+      const address: SubagentAddress = {
+        parentSessionId: sid('parent'),
+        childSessionId: sid('child'),
+        mode: 'continuable',
+      }
+      persistSelection({ sessionId: address.childSessionId, subagentAddress: address })
+      const b = bench({
+        startupSession: () => 'welcome',
+        workspaces: workspaceState([workspace('a')]),
+        sessions: sessionState(),
+      })
+      await vi.waitFor(() => {
+        expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-a'), { source: 'mainView' })
+      })
+      expect(b.sessions.retain).not.toHaveBeenCalledWith(address, { source: 'mainView' })
+    })
+
+    it('opens the saved blank without restoring its recorded preset', async () => {
+      const b = bench({
+        startupSession: () => 'welcome',
+        sessions: sessionState([summary('saved', { blank: true, cwd: '/w/a', projectionValues: { agentPreset: 'ptc' } })]),
+        workspaces: workspaceState([workspace('a', [sid('saved')])]),
+      })
+      await vi.waitFor(() => {
+        expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('saved'), { source: 'mainView' })
+      })
+      expect(b.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: wid('a'), sessionId: sid('saved') })
+      expect(b.sessions.refreshProjections).not.toHaveBeenCalled()
+    })
+
+    it('leaves the welcome page without a Session when no Workspace is registered', async () => {
+      persistSelection({ sessionId: sid('saved') })
+      const b = bench({
+        startupSession: () => 'welcome',
+        sessions: sessionState([summary('saved', { blank: true })]),
+        workspaces: workspaceState(),
+      })
+      await setImmediate()
+      expect(b.sessions.retain).not.toHaveBeenCalled()
+      expect(b.sessions.create).not.toHaveBeenCalled()
+    })
+
+    it('opens the prepared default Workspace instead of a legacy one', async () => {
+      vi.stubGlobal('document', { querySelector: () => ({ content: 'DCE SUPER HARNESS' }) })
+      const legacy = { ...workspace('legacy'), path: 'D:\\Documents\\deepseek-harness\\default-workspace' }
+      const branded = { ...workspace('branded'), path: 'D:\\Documents\\DCE-SUPER-HARNESS\\default-workspace' }
+      const b = bench({
+        startupSession: () => 'welcome',
+        workspaces: workspaceState([legacy]),
+        sessions: sessionState([summary('saved', { cwd: legacy.path })]),
+        configureWorkspaces: (workspaces) => { workspaces.initializeDefault.mockResolvedValueOnce(branded) },
+      })
+      await vi.waitFor(() => {
+        expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-branded'), { source: 'mainView' })
+      })
+      expect(b.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: branded.workspaceId })
+    })
+  })
+
   it('uses catalog order for Workspace connects without reading the saved selection', async () => {
     persistSelection({ sessionId: sid('saved') })
     const b = bench({
@@ -1347,11 +1432,12 @@ describe('UiWorkspaceService', () => {
     expect(b.sessions.retain).not.toHaveBeenCalled()
   })
 
-  it('waits for a new catalog before retrying failed startup blank acquisition', async () => {
+  it.each(['last-session', 'welcome'] as const)('waits for a new catalog before retrying failed startup blank acquisition (startup: %s)', async (startup) => {
     persistSelection({ sessionId: sid('blank') })
     const failure = new Error('read failed')
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const b = bench({
+      startupSession: () => startup,
       sessions: sessionState([summary('blank', { blank: true, cwd: '/w/a' })]),
       workspaces: workspaceState([workspace('a', [sid('blank')])]),
       configureSessions: (sessions) => { sessions.create.mockRejectedValueOnce(failure) },
