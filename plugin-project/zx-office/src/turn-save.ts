@@ -27,7 +27,7 @@ function zxRebaseTurns(before: ZxNode, after: ZxNode) {
 import { collectRevisions as zxReadRevisions } from './editor/revisions'
 
 function zxRememberTurns(file: string, doc: ZxNode) {
-  const spans = zxReadRevisions(doc, true)
+  const spans = zxReadRevisions(doc)
     .filter(r => r.zxTurn && (r.kind === 'ins' || r.kind === 'del'))
     .map(r => [r.from, r.to, r.kind, r.zxTurn])
   void window.desktop.zxHistory({ op:'review-turns', file, spans }).catch(() => {})

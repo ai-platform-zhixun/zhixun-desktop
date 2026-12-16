@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-const panel = readFileSync(new URL('../src/turn-review.tsx', import.meta.url), 'utf8')
+const paneExtension = readFileSync(new URL('../src/turn-review.tsx', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/turn-review.css', import.meta.url), 'utf8')
 
 // The token is local to this editor. It never goes into an author name, HTML or DOCX.
@@ -40,6 +40,9 @@ export function withTurnReview(file, code, replace) {
     const mark = '.create({ author: track.author, date })'
     if (code.split(mark).length !== 7) throw Error('Tracked AI text hooks changed')
     code = code.replaceAll(mark, '.create({ author: track.author, date, zxTurn: track.zxTurn ?? null })')
+    // Preserve the native structural rewrite for mixed formatting and embedded objects.
+    after('    const inserted = tracked.reduce((size, n) => size + n.nodeSize, 0)',
+      '    if (zxInlineEdits(editor, from, to, tracked, track, date, false)) return true')
     // A model can rewrite its own draft several times within one reply.
     // Keep only the final insertion, never consume another turn or reviewer.
     change("if (editor.state.doc.textBetween(from, to, '\\n').trim() === '') {",
@@ -47,13 +50,48 @@ export function withTurnReview(file, code, replace) {
     change(`    tr.insert(to, nodes)
     if (inserted > 0) tr.addMark(to, to + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
     tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
-    tr.setSelection(TextSelection.create(tr.doc, to, to + inserted))`, `    const own = zxOwnDraft(tr.doc, from, to, track)
+    tr.setSelection(TextSelection.create(tr.doc, to, to + inserted))`, `    if (zxInlineEdits(editor, from, to, nodes, track, date, true)) return
+    const own = zxOwnDraft(tr.doc, from, to, track)
     const at = own ? from : to
     tr.replaceWith(at, to, nodes)
     if (inserted > 0) tr.addMark(at, at + inserted, ins.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
     if (!own) tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
     tr.setSelection(TextSelection.create(tr.doc, at, at + inserted))`)
-    return code + `
+    return code + '\n' + readFileSync(new URL('../src/turn-diff.ts', import.meta.url), 'utf8') + `
+function zxInlineEdits(editor: Editor, from: number, to: number, nodes: ProseMirrorNode[],
+  track: AiTrack, date: string, inline: boolean) {
+  if (!track.zxTurn || from >= to || !nodes.length) return false
+  const old = editor.state.doc.slice(from, to).content
+  if (old.childCount !== nodes.length || (inline && nodes.length !== 1)) return false
+  const tr = editor.state.tr
+  const attrs = {author:track.author, date, zxTurn:track.zxTurn}
+  const insertion = editor.schema.marks.ins.create(attrs)
+  const deletion = editor.schema.marks.del.create(attrs)
+  let pos = to
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const prev = old.child(i), next = nodes[i]
+    pos -= prev.nodeSize
+    if (!inline && (prev.type !== next.type || prev.type.name !== 'docParagraph' ||
+        prev.childCount !== 1 || next.childCount !== 1 || prev.attrs.blockRevision ||
+        prev.attrs.pPrChange || prev.attrs.paraMarkDel || prev.attrs.paraMarkIns)) return false
+    const a = inline ? prev : prev.child(0)
+    const b = inline ? next : next.child(0)
+    if (!a.isText || !b.isText || !a.text || !b.text ||
+        a.marks.some(m => m.type.name !== 'docTextStyle') ||
+        b.marks.some(m => m.type.name !== 'docTextStyle')) return false
+    const base = inline ? pos : pos + 1
+    for (const edit of zxTextEdits(a.text,b.text).reverse()) {
+      const start = base + edit.from, end = base + edit.to
+      if (end > start) tr.addMark(start,end,deletion)
+      if (edit.text) tr.insert(end,editor.schema.text(edit.text,[...a.marks,insertion]))
+    }
+  }
+  if (!tr.docChanged) return true
+  if (inline) tr.setSelection(TextSelection.create(tr.doc,from,tr.mapping.map(to,1)))
+  editor.view.dispatch(tr.setMeta(TRACK_IGNORE,true))
+  return true
+}
+
 function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTrack) {
   if (!track.zxTurn || to <= from) return false
   let valid = true, found = false
@@ -86,16 +124,9 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     code = code.replaceAll('m.type === insType && m.attrs.author === author',
       'm.type === insType && m.attrs.author === author && (m.attrs.zxTurn ?? null) === zxTurn')
     after('export interface RevisionRange {', '  zxTurn?: string')
-    change('export function collectRevisions(doc: PmNode)', 'export function collectRevisions(doc: PmNode, byTurn = false)')
-    after("      const author = String(src.attrs.author ?? '')", '      const zxTurn = byTurn ? src.attrs.zxTurn ?? undefined : undefined')
+    after("      const author = String(src.attrs.author ?? '')", '      const zxTurn = src.attrs.zxTurn ?? undefined')
     after('            r.kind === kind &&', '            r.zxTurn === zxTurn &&')
     after('          ...(src.attrs.date ? { date: String(src.attrs.date) } : {}),','          ...(zxTurn ? { zxTurn } : {}),')
-  }
-  if (file.endsWith('/editor/margin-annotations.ts')) {
-    // The explicit "revisions" setting also creates a legacy deletion balloon.
-    // Retain its change bar and structural/format balloons, skip duplicate text.
-    after('      if (simple || !revKinds.has(g.kind)) continue', `      if (g.kind === 'del' && !g.moved && view.state.doc.nodeAt(g.from)?.isText &&
-          wrap.closest('.app')?.querySelector('.zx-review-margin')) continue`)
   }
   if (file.endsWith('/styles.css')) return code + '\n' + css
   if (file.endsWith('/ai/AiPanel.tsx')) {
@@ -104,18 +135,36 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
       'trackChangesRef.current ? { author: aiRevisionAuthor(), zxTurn: zxTurn.current } : undefined')
   }
+  if (file.endsWith('/components/ReviewingPane.tsx')) {
+    // Keep the upstream summary, author legend, ReviewRow and keyboard controls.
+    after('export function ReviewingPane({', '  zxDoc, onZxReview,')
+    after('  entries: ReviewEntry[]', '  zxDoc: ZxDoc | null\n  onZxReview: ZxReview')
+    after('  const listRef = useRef<HTMLDivElement>(null)', '  const writing = useZxWriting()')
+    change('        {entries.map((e) => (', `        <ZxReviewList entries={entries} activeIndex={activeIndex} doc={zxDoc}
+          disabled={!canEdit || writing} decide={onZxReview} row={e => (`)
+    change('            canEdit={canEdit}', '            canEdit={canEdit && !writing && (!e.rev.zxTurn || !!zxDoc)}')
+    change('            onAccept={onAccept}', "            onAccept={e.rev.zxTurn ? r => onZxReview([r], 'accept') : onAccept}")
+    change('            onReject={onReject}', "            onReject={e.rev.zxTurn ? r => onZxReview([r], 'reject') : onReject}")
+    change('        ))}\n      </div>\n    </aside>', '        )} />\n      </div>\n    </aside>')
+    return code + '\n' + paneExtension
+  }
   if (file.endsWith('/App.tsx')) {
-    // The editor owns revision controls. Keep chat free of duplicate whole-document decisions.
     change('              revisionCount={revisionCount}', '              revisionCount={0}')
-    change('            {doc && commentsUi.panel && (', `            {doc && !readMode && !showReviewPane && !commentsUi.panel &&
-              revisionDisplay === 'all' && balloonMode !== 'inline' &&
-              <ZxReviewMargin key={aiPanelKey} editor={editor} filter={revisionFilter}
-                authors={reviewAuthors} refresh={revisionRanges} zoom={zoom}
-                locked={isProtected || trackChangesForced} select={showRevision}
-                scroller={scrollContainerRef} selection={selectionHead}
-                simple={() => setRevisionDisplay('simple')} />}
-            {doc && commentsUi.panel && (`)
-    return code + '\n' + panel
+    after('              <ReviewingPane', `                key={aiPanelKey}
+                zxDoc={editor && revisionsOfDoc(editor.state.doc) === revisionRanges ? editor.state.doc : null}
+                onZxReview={(ranges, action) => {
+                  if (!editor || editor.isDestroyed || !editor.isEditable || isProtected || trackChangesForced ||
+                      document.documentElement.hasAttribute('data-zx-writing')) return
+                  // The native list refreshes on a timer. Only decide on the exact snapshot the user saw.
+                  if (revisionsOfDoc(editor.state.doc) !== revisionRanges || !ranges.length ||
+                      ranges.some(r => !revisionRanges.includes(r))) return
+                  editor.view.dispatch(zxCloseHistory(editor.state.tr))
+                  zxApply(editor, ranges, action)
+                  editor.view.dispatch(zxCloseHistory(editor.state.tr))
+                  dirtyRef.current = true
+                  setRevisionRanges(revisionsOfDoc(editor.state.doc))
+                }}`)
+    return code + "\nimport { applyRevisions as zxApply } from './editor/revisions'\nimport { closeHistory as zxCloseHistory } from '@tiptap/pm/history'\n"
   }
   return code
 }

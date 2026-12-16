@@ -32,10 +32,12 @@ async function replay(frame,out) {
             send({type:'tool-call',toolCall:{name:'replace_blocks',id:crypto.randomUUID(),
               input:{startBlockIndex:4,endBlockIndex:9,html:parts.slice(1,7).map(t=>'<p>'+t+'</p>').join('')}}})
           }else if(messages.at(-1).role==='tool'){
-            send({type:'delta',text:['已在合同末尾补充交付验收细则，原有三段保持不变。','已追加复核要求。','已修改交付地点。'][round-1]})
+            send({type:'delta',text:['已在合同末尾补充交付验收细则，原有三段保持不变。','已追加复核要求。','已修改交付地点。','已润色交付地点。'][round-1]})
           }else{
             round++
-            if(round===3)send({type:'tool-call',toolCall:{name:'apply_ops',id:crypto.randomUUID(),
+            if(round===4)send({type:'tool-call',toolCall:{name:'replace_blocks',id:crypto.randomUUID(),
+              input:{startBlockIndex:1,endBlockIndex:1,html:'<p>交付地点：杭州</p>'}}})
+            else if(round===3)send({type:'tool-call',toolCall:{name:'apply_ops',id:crypto.randomUUID(),
               input:{ops:[{op:'findReplace',find:'上海',replace:'苏州',matchCase:true,target:{blockIndexes:[1]}}]}}})
             else send({type:'tool-call',toolCall:{name:'write_document',id:crypto.randomUUID(),
               input:{plan:round===1?'交付验收细则':'复核要求',afterBlockIndex:round===1?2:10}}})
@@ -52,7 +54,7 @@ async function replay(frame,out) {
 
 export async function verifyTurn({app,page,frame,editor,composer,click,recent,out,file,live}) {
   if(!live)await replay(frame,out)
-  const label='right-'+(app?'':'desktop-')+(live?'live':'replay')
+  const label='pane-'+(app?'':'desktop-')+(live?'live':'replay')
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')!=='true')await track.click()
   await editor.focus()
@@ -63,12 +65,26 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   const marks=async()=>console.log('Pending authors',await count())
   await marks()
   assert.ok((await count()).includes('人工编辑'))
-  const margin=frame.locator('.zx-review-margin')
-  const turn=margin.locator('.zx-turn[data-turn=ai]')
-  const manual=margin.locator('.zx-turn[data-turn=single]').filter({hasText:'人工编辑'})
+  const pane=frame.locator('.review-pane')
+  const turn=pane.locator('.zx-turn-group')
+  const manual=pane.locator('.review-row').filter({hasText:'人工编辑'})
+  const ribbon=async name=>frame.locator('button.rb-big').filter({hasText:new RegExp('^'+name+'$')}).first().click()
+  const openPane=async()=>{
+    if(await pane.isVisible())return
+    if(!await frame.locator('button.rb-big:visible').filter({hasText:'审阅窗格'}).count())
+      await frame.getByText('审阅',{exact:true}).first().click()
+    await ribbon('审阅窗格')
+    await pane.waitFor()
+  }
+  assert.equal(await frame.locator('.zx-review-margin,.ai-dock .ai-revision-bar,.review-pane').count(),0)
+  await openPane()
   await manual.waitFor()
   assert.match(await manual.innerText(),/收货联系人/)
-  assert.equal(await frame.locator('.ai-dock .zx-turn, .ai-dock .ai-revision-bar').count(),0)
+  const expectTotal=async n=>pane.locator('.review-pane-count').filter({hasText:new RegExp('^'+n+'$')}).waitFor()
+  const undo=async()=>{
+    await editor.focus()
+    await page.keyboard.press('Control+z')
+  }
   const first=turn.first()
   const submit=async (message,n)=>{
     const expected=(await turn.count())+1
@@ -76,7 +92,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').nth(n-1).waitFor()
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:240000})
-    await page.waitForTimeout(550)
+    await turn.nth(expected-1).waitFor({timeout:12000})
     await marks()
     if(await turn.count()!==expected){
       console.log('Response', (await frame.locator('.ai-dock').innerText()).slice(-330))
@@ -101,27 +117,35 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   }
   await submit(live?request+' 请调用 write_document 在第 3 段后追加，afterBlockIndex 为 2。新增部分只写验收细则，禁止重抄合同原文、付款期限、地址、联系人和签约编号。':request,1)
   console.log(await first.innerText())
-  if(!live)assert.match(await first.innerText(),/8 段 · 506 个汉字/)
+  const inserted=(await count()).filter(a=>a==='智询').length
+  const han=await editor.evaluate(el=>Array.from(el.querySelectorAll('.doc-ins[data-ins-author="智询"]'),n=>n.textContent).join('').match(/\p{Script=Han}/gu)?.length)
+  console.log('Tracked insertions',inserted,'Han',han)
+  if(!live){
+    assert.match(await first.innerText(),/插入 8 处/)
+    assert.equal(han,506)
+    await expectTotal(9)
+  }
   assert.equal(await frame.locator('.rev-bubble').count(),0)
   const before=await editor.innerText()
   assert.ok(before.includes(human)&&before.includes('验收'))
   assert.doesNotMatch(before,/过程草稿/)
-  assert.equal(await first.locator('.zx-overlap').count(),0)
-  const checkMargin=async()=>{
-    const bounds=await margin.evaluate(el=>{
-      const cards=Array.from(el.querySelectorAll('.zx-turn'),node=>node.getBoundingClientRect())
-      return {right:el.getBoundingClientRect().left>=document.querySelector('.editor-scroll').getBoundingClientRect().right-1,
-        overlap:cards.some((c,i)=>i&&cards[i-1].bottom>c.top+1),
-        outside:cards.some(c=>c.right>innerWidth+1),lines:el.querySelectorAll('path[d]').length}
-    })
-    assert.ok(bounds.right&&!bounds.overlap&&!bounds.outside,JSON.stringify(bounds))
-    console.log('Right margin',bounds)
+  assert.equal(await first.locator('.zx-turn-note').count(),0)
+  const checkPane=async()=>{
+    const bounds=await pane.evaluate(el=>({
+      width:el.offsetWidth,
+      right:el.getBoundingClientRect().left>=document.querySelector('.editor-scroll').getBoundingClientRect().right-1,
+      outside:el.getBoundingClientRect().right>innerWidth+1,
+      overflow:el.scrollWidth>el.clientWidth+1
+    }))
+    assert.ok(bounds.right&&!bounds.overflow&&!bounds.outside,JSON.stringify(bounds))
+    console.log('Native pane',bounds)
   }
-  await checkMargin()
+  await checkPane()
   await manual.waitFor()
-  assert.equal(await margin.locator('.zx-turn').count(),2)
+  assert.equal(await turn.count(),1)
   assert.match(await first.innerText(),/智询/)
-  assert.equal(await margin.locator('time').count(),2)
+  assert.equal(await pane.locator('.review-pane-author').count(),2)
+  assert.equal(await first.locator('.review-row').count(),0)
   await capture('pending')
   const pendingXml=await save()
   assert.doesNotMatch(pendingXml,/zxTurn/)
@@ -130,6 +154,9 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await editor.innerText(),before)
   console.log('PASS saved pending revisions without private turn IDs')
   if(app && process.argv.includes('--show')){
+    await first.locator('.zx-turn-toggle').click()
+    await first.locator('.review-row').first().hover()
+    await capture('demo')
     // Leave a saved, isolated copy for the viewer, never the reference DOCX.
     if(!live)await frame.locator('html').evaluate(()=>{
       window.desktop.aiStream=async()=>{throw Error('原案例回放仅供试用修订操作')}
@@ -142,7 +169,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     const closed=page.waitForEvent('close',{timeout:0})
     await app.evaluate(({BrowserWindow,dialog})=>{
       const win=BrowserWindow.getAllWindows()[0]
-      win.setTitle('智询 · 人机同写 · 右侧修订演示')
+      win.setTitle('智询 · 人机同写 · 原生审阅窗格演示')
       win.on('close',event=>{
         const choice=dialog.showMessageBoxSync(win,{type:'question',buttons:['返回文档','关闭演示'],
           defaultId:0,cancelId:0,message:'关闭修订演示？',detail:'未保存的演示修改会丢失。需要保留时请返回文档保存。'})
@@ -159,22 +186,65 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await click('文档首页')
   await recent.click()
   await editor.getByText(/KW-001/).first().waitFor()
+  await openPane()
   await manual.waitFor()
   await first.waitFor()
-  assert.equal(await margin.locator('.zx-turn').count(),2)
+  assert.equal(await turn.count(),1)
   if(await track.getAttribute('aria-pressed')!=='true')await track.click()
-  await margin.getByText('简单标记').click()
-  await margin.waitFor({state:'detached'})
-  await frame.locator('.change-bar').first().click()
+  await pane.locator('.comments-pane-close').click()
+  await pane.waitFor({state:'detached'})
+  if(!await frame.locator('button.rb-big:visible').filter({hasText:'审阅窗格'}).count())
+      await frame.getByText('审阅',{exact:true}).first().click()
+  await ribbon('显示标记')
+  await frame.getByText('在批注框中显示修订',{exact:true}).click()
+  await frame.locator('.app[data-balloons="revisions"]').waitFor()
+  assert.equal(await frame.locator('.rev-bubble,.zx-review-margin').count(),0)
+  await capture('body')
+  await openPane()
   await first.waitFor()
-  console.log('PASS pending groups restored after reopen and simple/all markup toggled')
-  if(!live || await first.locator('.zx-turn-toggle').count()){
-    await first.locator('.zx-turn-toggle').click()
-    if(!live)assert.equal(await first.locator('.zx-turn-list button').count(),8)
-    await first.locator('.zx-turn-list button').first().click()
-    await capture('expanded')
-    await first.locator('.zx-turn-toggle').click()
+  console.log('PASS native balloon mode, pure insertions stay inline, local turn restored')
+  const toggle=first.locator('.zx-turn-toggle')
+  await toggle.click()
+  const rows=first.locator('.review-row')
+  await rows.first().waitFor()
+  if(!live)assert.equal(await rows.count(),8)
+  await rows.first().locator('.review-row-text').click()
+  await rows.first().hover()
+  await capture('expanded')
+  if(!live){
+    // Refuse just the heading. A later group decision must only resolve the other seven.
+    await rows.first().locator('.review-row-act').last().click()
+    await expectTotal(8)
+    assert.equal(await rows.count(),7)
+    assert.ok(!(await editor.innerText()).includes('交付验收细则'))
+    assert.ok((await editor.innerText()).includes(human))
+    await first.getByText('接受本轮').click()
+    await expectTotal(1)
+    assert.deepEqual(await count(),['人工编辑'])
+    assert.ok(!(await editor.innerText()).includes('交付验收细则'))
+    assert.ok((await editor.innerText()).includes('归档完毕'))
+    await undo()
+    await expectTotal(8)
+    await undo()
+    await expectTotal(9)
+    assert.equal(await editor.innerText(),before)
+    console.log('PASS refused heading, accepted remaining seven, two independent undos')
+    if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click()
+    await rows.first().hover()
+    await rows.first().locator('.review-row-act').first().click()
+    await expectTotal(8)
+    await first.getByText('拒绝本轮').click()
+    await expectTotal(1)
+    assert.ok((await editor.innerText()).includes('交付验收细则'))
+    assert.ok(!(await editor.innerText()).includes('归档完毕'))
+    await undo()
+    await expectTotal(8)
+    await undo()
+    await expectTotal(9)
+    assert.equal(await editor.innerText(),before)
+    console.log('PASS accepted heading then refused the other seven')
   }
+  if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click()
   if(!live){
     await editor.focus()
     await page.keyboard.press('Control+End')
@@ -183,28 +253,45 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     await frame.locator('html').evaluate(el=>{el.dataset.theme='dark'})
     if(app)await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1100,810))
     await page.waitForTimeout(750)
-    await checkMargin()
+    await checkPane()
     await capture('dark')
-    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝').click()
+    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝本轮').click()
     await editor.getByText('双方另行复核。').waitFor({state:'detached'})
     assert.equal(await editor.innerText(),before)
     assert.equal(await turn.count(),1)
     console.log('PASS second turn rejected, first and human remain')
     await submit('请把交付地点从上海改为苏州。',3)
     assert.match(await turn.filter({hasText:/苏州|上海/}).innerText(),/上海 → 苏州/)
-    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝').click()
+    await frame.locator('.rev-bubble-del').first().waitFor()
+    await capture('replacement')
+    assert.equal(await frame.locator('.rev-bubble-del').count(),1)
+    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝本轮').click()
     await editor.getByText(/苏州/).first().waitFor({state:'detached'})
     assert.equal(await editor.innerText(),before)
     console.log('PASS paired replacement rejected without disturbing other turns')
+    await submit('把交付地点润色为“交付地点：杭州”，保留其他内容。',4)
+    const polish=turn.filter({hasText:'杭州'})
+    assert.match(await polish.innerText(),/上海 → 杭州/)
+    await frame.locator('.rev-bubble-del').filter({hasText:'上海'}).first().waitFor()
+    assert.doesNotMatch(await frame.locator('.rev-bubble-del').first().innerText(),/交付地点/)
+    await polish.getByText('接受本轮').click()
+    await expectTotal(9)
+    assert.equal(await editor.innerText(),before.replace('上海','杭州'))
+    await undo()
+    await expectTotal(11)
+    await polish.getByText('拒绝本轮').click()
+    await expectTotal(9)
+    assert.equal(await editor.innerText(),before)
+    console.log('PASS plain block rewrite tracks the location alone and preserves paragraph')
     await page.emulateMedia({colorScheme:'light'})
     await frame.locator('html').evaluate(el=>{el.dataset.theme='light'})
     if(app){
       await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1400,900))
       await page.waitForFunction(()=>window.innerWidth>1350)
     }
-    await checkMargin()
+    await checkPane()
   }
-  await first.getByText('拒绝').click()
+  await first.getByText('拒绝本轮').click()
   await page.waitForTimeout(450)
   console.log('After reject',await turn.allInnerTexts(),await count())
   await turn.waitFor({state:'detached'})
@@ -216,7 +303,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await page.keyboard.press('Control+z')
   await first.waitFor()
   assert.equal(await editor.innerText(),before)
-  await first.getByText('接受').click()
+  await first.getByText('接受本轮').click()
   await page.waitForTimeout(450)
   console.log('After accept',await turn.allInnerTexts(),await count())
   await turn.waitFor({state:'detached'})
@@ -238,9 +325,11 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await editor.innerText(),before)
   assert.deepEqual([...new Set(await count())],['人工编辑'])
   await frame.locator('.ai-msg-historic').first().waitFor()
+  await openPane()
   await manual.waitFor()
-  await manual.getByText('拒绝',{exact:true}).click()
-  await margin.waitFor({state:'detached'})
+  await manual.hover()
+  await manual.locator('.review-row-act').last().click()
+  await manual.waitFor({state:'detached'})
   assert.ok(!(await editor.innerText()).includes(human))
   assert.ok((await editor.innerText()).includes('验收'))
   assert.equal(await turn.count(),0)
