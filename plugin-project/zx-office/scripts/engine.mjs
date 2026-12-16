@@ -24,7 +24,9 @@ const ui = join(upstream,'packages/ui/src')
 const ribbonFiles = ['ribbon-edge-scroll.tsx','ribbon-fit-motion.ts','ribbon-edge-scroll.css']
 execFileSync('git',['diff','--quiet',ribbonRevision,'--',...ribbonFiles],{cwd:ui})
 const ribbonEntry = JSON.stringify(join(ui,ribbonFiles[0]).replaceAll('\\','/'))
-const ribbonStyles = await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8')
+const ribbonStyles = (await readFile(join(ui,'ribbon-edge-scroll.css'),'utf8'))+'\n'+
+  await readFile(join(plugin,'src/ribbon-menu.css'),'utf8')
+const menuEntry = JSON.stringify(join(plugin,'src/ribbon-menu.tsx').replaceAll('\\','/'))
 const bandStyles = await readFile(join(plugin,'src/ribbon.css'),'utf8')
 const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite/dist/index.js')))
 // The editor is on a separate loopback origin. Embed the same local desktop
@@ -44,6 +46,11 @@ const adapter = {
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
+    const menuHook = file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx') ? '        {trailingActions}' :
+      file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx') ? '            {statusMessage}\n          </span>' :
+      file.endsWith('/apps/slides/src/renderer/components/Ribbon.tsx') ? '        <span className="ribbon-tabs-spacer" />' : ''
+    if (menuHook) source = 'import { ZxRibbonMenu } from '+menuEntry+'\n'+
+      replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
     source = withComposer(file,source,replace)
@@ -53,6 +60,8 @@ const adapter = {
     }
     if (file.endsWith('/apps/sheets/src/renderer/styles.css')) {
       return [source,ribbonStyles,`
+        .excel-header .workbook-status{flex:1 1 0;min-width:0;text-align:end}
+        .excel-header .ribbon-tabs-spacer{flex:1 1 0;min-width:0}
         .ribbon[data-ribbon-body]{anchor-name:--ribbon-body;padding-bottom:6px}
         .ribbon[data-ribbon-body]::-webkit-scrollbar{display:none}
         .ribbon-edge{--toolbar-ink:var(--text-primary);--toolbar-field-border:var(--border-strong);--ribbon-edge-bg:var(--surface)}
@@ -94,20 +103,7 @@ const adapter = {
     }
     if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) {
       const cutout = "      {pictureDialog === 'cutout' && imageDataUrl && ("
-      const withToggle = replace(source,'        {trailingActions}',`        {trailingActions}
-        <button type="button" className="zx-ribbon-toggle"
-          aria-expanded={!collapse.collapsed} aria-controls="zx-word-commands"
-          aria-label={collapse.collapsed?'展开功能区':'收起功能区'}
-          data-tip={(collapse.collapsed?'展开功能区':'收起功能区')+' (Ctrl+F1)'}
-          onDoubleClick={event=>event.stopPropagation()}
-          onClick={()=>{ setDropdown(null); collapse.toggle() }}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="m3.5 10 4.5-4.5 4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </button>`)
-      const labeled = replace(withToggle,'<div className="ribbon-body" data-ribbon-body="">',
-        '<div id="zx-word-commands" className="ribbon-body" data-ribbon-body="">')
-      const ribbon = replace(labeled,cutout,'      <RibbonEdgeScroll />\n'+cutout)
+      const ribbon = replace(source,cutout,'      <RibbonEdgeScroll />\n'+cutout)
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+ribbon.replaceAll('Genspark AI','智询')
     }
     if (file.endsWith('/apps/docs/src/renderer/styles.css')) {

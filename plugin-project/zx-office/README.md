@@ -1,8 +1,8 @@
 # zx-office 文档工作台
 
-Windows 本机桌面预览 v0.6.0。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
+Windows 本机桌面预览 v0.7.0。用桌面快捷方式进入「工作台 → 文档工作台」，顶部切换 Word、Excel 和 PPT。首次进入显示 Word 首页。切换类型时保留各自的文件、未保存内容和对话。橙点表示该类型有未保存的修改。退出客户端前，请分别保存。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
 
-Word 选项卡一行最右侧的上下箭头可折叠或展开功能区。也可按 Ctrl+F1，或点当前选中的选项卡。Ctrl+Alt+K 切换紧凑布局。工具栏放不下时，可滚动的一侧出现渐变模糊。点右箭头查看后面的命令，点左箭头返回。工具栏完整显示或折叠时，左右箭头和模糊效果自动隐藏。
+在 Word、Excel 或 PPT 编辑器中，点击选项卡最右侧的下拉箭头，选择「标准工具栏」「紧凑工具栏」或「折叠工具栏」。每种编辑器分别记住偏好。Ctrl+F1 或点击当前选项卡可收起或恢复标准布局，Ctrl+Alt+K 切换紧凑布局。工具栏放不下时，可滚动的一侧出现渐变模糊。点右箭头查看后面的命令，点左箭头返回。工具栏完整显示或折叠时，左右箭头和模糊效果自动隐藏。
 
 ## 同一份文档内协作
 
@@ -14,7 +14,7 @@ Word 选项卡一行最右侧的上下箭头可折叠或展开功能区。也可
 - 「简单标记」精简正文标记，点击正文页边红线返回「所有标记」。关闭修订追踪后，已有修订仍待处理。轮次信息只保留在本机，未加密文档保存后按路径和文件摘要找回分组。外部修改、其他设备或无轮次记录的旧文档按原生修订范围显示。
 - 分段同写时，可让智询在文末续写，自己修改前面的原文。长文写作按完整内容块显示。修改正在生成的草稿时，本轮停写并保留当前正文。整篇改写期间编辑原文也会停写，未经手改的临时草稿会撤掉。检查正文后手动保存，继续时请指定起点。发生并发修改时不提供整篇回滚或一键重放。
 - 单次模型请求连续 45 秒无正文或工具进展，或总计达到 180 秒时中止。长文写作遇到空结果、网络中断或格式异常且没有有效内容块时，最多自动重试一次。已有完整内容块时，停止或断流可选「采用」或「放弃」。尚未闭合的末段和识别出的工具标记不会写入。采用后检查末段再续写。不会自动合并冲突内容。
-- 顶部「智询」回首页，文档标签返回编辑。回主界面时保留同一编辑器。工作台当前为单文档，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
+- 顶部「首页」回 Word 首页，文档标签返回编辑。回主界面时保留同一编辑器。每种类型各保留一份活动文件，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
 - 工作台的会话由编辑器本地保存，与智询主界面会话分开。Word、Excel 和 PPT 按每次请求时的智询默认模型调用宿主服务。消息会包含指令、必要的上下文和历史。仅用有权限处理的材料。编辑器不接收服务密钥，不提供模型切换。MCP 保持关闭。
 
 ## 单文档和保存
@@ -29,15 +29,15 @@ v0.3.6 使用独立主进程和本机模型桥。模型由智询宿主选择，�
 
 在「审阅 → 比较」选择一份未加密 DOCX。以当前正文为左侧基准，所选文件为对照，按段落列出文字差异。比较包含未保存的正文，不对比样式，不替换当前文件，不授予对照文件写权限。结果为比较时的快照。
 
-## PPT 工作台
+## PPT
 
-从「工作台 → PPT 工作台」进入。使用橙色演示图标，保留 Word、Excel 独立入口。新建、打开、最近演示文稿、保存和另存为位于上方。切换文件前先保存正文和备注，返回智询后再进入保留当前页。智询使用宿主默认模型，按文件保存对话。生成页面优先使用原生文字与形状，关闭独立搜索、外部下载和云媒体。重要原件先另存为，确认新增页面后再保存。
+在文档工作台顶部点击 PPT，使用橙色 P 图标。新建、打开、最近演示文稿、保存和另存为位于上方。切换文件前先保存正文和备注，返回智询后再进入保留当前页。智询使用宿主默认模型，按文件保存对话。生成页面优先使用原生文字与形状，关闭独立搜索、外部下载和云媒体。重要原件先另存为，确认新增页面后再保存。
 
 从插件目录运行 `node scripts/native-test.mjs --slides` 检查模拟追加、备注、另存和重开。桌面使用 `node scripts/desktop-test.mjs --slides --live` 验证真实模型，发布后增加 `--published`。退出 PowerPoint 后，用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample $sample` 检查兼容性，变量 `$sample` 为验收日志输出的合成 PPTX 文件名。
 
-## Excel 工作台
+## Excel
 
-桌面「工作台 → Excel 工作台」使用绿色表格图标，直接进入 KnowWork 原生 Sheets。新建、打开、最近、保存、另存为在顶部。选中连续单元格后核对标题栏显示的范围，再向智询描述要修改的订单号和字段。工作簿和 Word 各有自己的编辑器及会话。生成期间手动改表会拦截后续自动写入，已完成的修改请核对后再保存。处理重要原件先另存一份。最近列表仅记录本地 XLSX 路径，未命名工作簿的恢复依赖原生恢复副本写入完成。
+在文档工作台顶部点击 Excel，使用绿色 X 图标，直接进入 KnowWork 原生 Sheets。新建、打开、最近、保存、另存为在顶部。选中连续单元格后核对标题栏显示的范围，再向智询描述要修改的订单号和字段。工作簿和 Word 各有自己的编辑器及会话。生成期间手动改表会拦截后续自动写入，已完成的修改请核对后再保存。处理重要原件先另存一份。最近列表仅记录本地 XLSX 路径，未命名工作簿的恢复依赖原生恢复副本写入完成。
 
 v0.3.1 可用框选的销售明细生成跨表汇总和原生图表。选中含表头的数据，给智询发送「在新表按区域用 SUMIFS 汇总已完成的销售额，再用汇总结果做柱形图」。工具读取数据时优先使用发送时选中的工作表。选区旁显示表名，生成中切换标签仍显示本轮操作的来源。重试失败请求需保留当时的工作表和框选范围。生成的新工作表和图表在原工作簿内，切到新表即可查看。保存前核对金额和公式。图表源范围遵循原版最多 2000 个单元格的限制，建议先汇总大表。
 
@@ -74,6 +74,8 @@ node scripts/native-test.mjs --offline
 node scripts/native-test.mjs --single
 node scripts/desktop-test.mjs --published --single --ribbon
 node scripts/native-test.mjs --ribbon
+node scripts/native-test.mjs --unified
+node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live
 node scripts/native-test.mjs --sheets --rapid --conflict
 node scripts/native-test.mjs --sheets --analysis
 node scripts/native-test.mjs --sheets --analysis --immediate
@@ -83,9 +85,9 @@ pwsh -NoProfile -File scripts/package.ps1
 node scripts/desktop-test.mjs --ribbon --offline
 ```
 
-工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。
+工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.6.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.7.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
 

@@ -62,8 +62,8 @@ export function Home(p:HomeProps){
     <div className="zx-scroll"><main>
       <h1><b>{greeting}。</b>今天从哪里开始？</h1>
       <div className="zx-actions">
-        <button disabled={blocked} title="新建 Word 文档" aria-label="新建 Word 文档" onClick={()=>p.enter('new')}><span>W</span>AI 文档</button>
-        <button disabled={blocked} onClick={()=>p.enter('open')}><Icon id="folder" size={26}/>打开本地文件</button>
+        <button disabled={blocked} title="新建 Word 文档" aria-label="新建 Word 文档" onClick={()=>p.enter('new')}><span>W</span>新建文档</button>
+        <button disabled={blocked} aria-label="打开 Word 文档" onClick={()=>p.enter('open')}><Icon id="folder" size={26}/>打开文档</button>
         {p.current&&<button className="zx-resume" disabled={blocked} onClick={()=>p.enter('resume')} title={p.current.name}><Doc/>继续编辑</button>}
       </div>
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}

@@ -1,6 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
 import type {OfficeView} from './client'
-import {Icon} from './home'
 
 type Book={key:string;name:string;folder:string;recovery:boolean}
 function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close():void;pick(key:string):void}){
@@ -28,7 +27,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-export function FilePanel({view,back}:{view:OfficeView;back():void}){
+export function FilePanel({view,navigation}:{view:OfficeView;navigation:React.ReactNode}){
   const slides=view.kind==='slides'
   const product=slides?'PPT':'Excel'
   const label=slides?'演示文稿':'工作簿'
@@ -86,12 +85,11 @@ export function FilePanel({view,back}:{view:OfficeView;back():void}){
     else void view.request<Book[]>('list').then(rows=>setRecoverable(rows.some(row=>row.recovery)),()=>{})
   },[ready,view.url,view.problem])
   useEffect(()=>{if(dirty)setNotice(value=>value==='已保存'?'':value)},[dirty])
-  return <section className={'zx-office zx-'+view.kind} aria-label={product+' 工作台'}>
+  return <section className={'zx-office zx-'+view.kind} aria-label="文档工作台">
     <header>
-      <button onClick={back} aria-label="返回智询" title={'返回智询，保留当前'+label}><Icon id="back" size={17}/></button>
+      {navigation}
       <div className="zx-current zx-book-title">
-        <i className="zx-grid-icon" aria-hidden="true">{slides?'P':'X'}</i>
-        <strong title={name}>{hasFile?name:product+' 工作台'}</strong>
+        <strong title={name}>{hasFile?name:label}</strong>
         {dirty&&<span>未保存</span>}{writing&&<span>智询处理中</span>}
         {scope&&<span className="zx-range" title={slides?'当前页 / 总页数':(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
           <bdi>{sheet}</bdi><span>{scope}</span>

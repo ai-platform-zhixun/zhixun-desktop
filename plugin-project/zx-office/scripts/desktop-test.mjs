@@ -107,17 +107,38 @@ try {
     await entry.waitFor()
     console.log('PASS expanded document icon, light and dark')
   }
+  assert.equal(await drawer.getByRole('button',{name:/Excel 工作台|Excel workbench|PPT 工作台|PPT workbench/}).count(),0)
+  const select=async product=>{
+    if(!await page.locator('.zx-products').isVisible()){
+      if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
+      await entry.click()
+    }
+    const nav=page.locator('.zx-products')
+    await nav.getByRole('button',{name:product,exact:true}).click()
+    assert.equal(await nav.getByRole('button',{pressed:true}).count(),1)
+  }
+  const verifyLayout=async frame=>{
+    if(!process.argv.includes('--ribbon'))return
+    const toggle=frame.getByRole('button',{name:'工具栏显示方式'})
+    const band=frame.locator('[data-ribbon-body]').first()
+    for(const [name,mode] of [['紧凑工具栏','compact'],['折叠工具栏','collapsed'],['标准工具栏','full']]){
+      await toggle.click()
+      await frame.getByRole('menuitemradio',{name,exact:true}).click()
+      await band.waitFor({state:mode==='collapsed'?'hidden':'visible'})
+      await frame.locator('.ribbon-compact').waitFor({state:mode==='compact'?'visible':'detached'})
+    }
+    console.log('PASS three ribbon modes',await page.locator('.zx-products [aria-pressed=true]').getAttribute('aria-label'))
+  }
   if(process.argv.includes('--slides')){
-    const slides=drawer.getByRole('button',{name:/PPT 工作台|PPT workbench/})
-    await slides.locator('svg rect[fill="#C44B25"]').waitFor()
-    await slides.click()
+    await select('PPT')
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
+    await verifyLayout(page.frameLocator('.zx-slides-frame'))
     const back=page.locator('.zx-slides').getByRole('button',{name:'返回智询'})
     await back.click()
     await page.locator('.zx-slides-frame').waitFor({state:'hidden'})
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-    await slides.click()
+    await entry.click()
     await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
     await back.click()
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -125,15 +146,13 @@ try {
   }
   if(process.argv.includes('--sheets')){
     await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
-    const excel=drawer.getByRole('button',{name:/Excel 工作台|Excel workbench/})
-    await excel.locator('svg rect[fill="#148456"]').waitFor()
     const show=async()=>{
-      if(!await excel.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-      await excel.click()
+      await select('Excel')
       await page.locator('.zx-book-title').filter({hasText:/xlsx/i}).waitFor({timeout:35000})
     }
     await show()
     const sheet=page.frameLocator('.zx-sheets-frame')
+    await verifyLayout(sheet)
     const grid=sheet.locator('#univer-container')
     const action=name=>page.locator('.zx-sheets').getByRole('button',{name,exact:true}).click()
     assert.match(await sheet.locator('.ai-panel-title').innerText(),/智询/)
@@ -145,6 +164,19 @@ try {
       ws.getRange('A2:B2').activate()
     })
     await page.locator('.zx-book-title').getByText('A2:B2').waitFor()
+    await page.locator('.zx-book-title').getByText('未保存').waitFor()
+    if(process.argv.includes('--slides')){
+      await select('PPT')
+      await page.locator('.zx-slides .zx-book-title').filter({hasText:'3 / 3'}).waitFor()
+      await page.locator('.zx-products [data-kind=sheets] i').waitFor()
+      await select('Word')
+      await page.locator('.zx-start').waitFor()
+      await select('Excel')
+      await page.locator('.zx-book-title').getByText('未保存').waitFor()
+      await page.locator('.zx-book-title').getByText('A2:B2').waitFor()
+      assert.equal(await page.locator('iframe.zx-office-frame:visible').count(),1)
+      console.log('PASS Excel to PPT to Word and back retained pending changes, selection and slide')
+    }
     await action('返回智询')
     await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
     await show()
@@ -213,7 +245,7 @@ try {
     if(!['http:','https:'].includes(target.protocol) || ['127.0.0.1','localhost'].includes(target.hostname))return
     if(request.frame().url().startsWith('http://127.0.0.1:'))externalRequests++
   })
-  await entry.click()
+  await select('Word')
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await recent.click()
@@ -256,14 +288,19 @@ try {
       const toggle=frame.locator('.zx-ribbon-toggle')
       assert.match(await right.evaluate(el=>getComputedStyle(el,'::before').backdropFilter),/blur/)
       await toggle.click()
+      await frame.getByRole('menuitemradio',{name:'紧凑工具栏'}).click()
+      await frame.locator('.ribbon-compact').waitFor()
+      await toggle.click()
+      await frame.getByRole('menuitemradio',{name:'折叠工具栏'}).click()
       await band.waitFor({state:'hidden'})
       await right.waitFor({state:'hidden'})
       assert.equal(await toggle.getAttribute('aria-expanded'),'false')
       await toggle.click()
+      await frame.getByRole('menuitemradio',{name:'标准工具栏'}).click()
       await band.waitFor()
       await right.waitFor()
-      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
-      console.log('PASS installed ribbon scroll in both directions, blur, fold and expand',width)
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+      console.log('PASS installed ribbon scroll in both directions, blur, compact, fold and expand',width)
     } finally {
       await cdp.send('Emulation.clearDeviceMetricsOverride')
       await cdp.detach()

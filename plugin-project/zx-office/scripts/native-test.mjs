@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
-const service = new OfficeService(join(temp,'engine'))
+let service = new OfficeService(join(temp,'engine'))
 const origin = 'dsh-app://app'
 let app
 try {
@@ -28,11 +28,13 @@ try {
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
   await writeFile(entry,"const {app,BrowserWindow,protocol}=require('electron');protocol.registerSchemesAsPrivileged([{scheme:'dsh-app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);let win;app.whenReady().then(()=>{protocol.handle('dsh-app',req=>new URL(req.url).pathname==='/icon.png'?new Response(require('node:fs').readFileSync("+JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/resources/dce-harness/icon.png'))+"),{headers:{'Content-Type':'image/png'}}):new Response('<body></body>',{headers:{'Content-Type':'text/html'}}));win=new BrowserWindow({width:1410,height:930,show:false,webPreferences:{backgroundThrottling:false}});win.loadURL('dsh-app://app/')})")
-  app = await _electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  const launch=()=>_electron.launch({executablePath:require('electron'),args:['--user-data-dir='+join(temp,'parent'),entry]})
+  app=await launch()
   const page=await app.firstWindow()
+  const unified=process.argv.includes('--unified')
   const slides=process.argv.includes('--slides')
   const sheets=process.argv.includes('--sheets')
-  if(sheets)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
+  if(sheets||unified)await page.addInitScript(()=>{if(location.pathname==='/sheets/')window.__genofficeDebugHooks=true})
   page.on('pageerror',e=>console.log('error',e.message.slice(0,200)))
   page.on('console',m=>{if(m.type()==='error') console.log(m.text().replace(/token=[^& ]+/g,'token=hidden').slice(0,160))})
   page.setDefaultTimeout(14000)
@@ -47,12 +49,29 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='${slides?'zx-slides':sheets?'zx-sheets':'zx-office'}')root.render(createElement(C))}}})
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='zx-office')root.render(createElement(C))}}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
-  if(slides){
+  if(slides||sheets)await click(slides?'PPT':'Excel')
+  if(unified){
+    const {verifyUnified}=await import('./unified-test.mjs')
+    await verifyUnified({app,page,out})
+    await app.close()
+    service.close()
+    const folder=join(temp,'restart')
+    await mkdir(folder)
+    await writeFile(join(folder,'recent.json'),JSON.stringify([file]))
+    service=new OfficeService(folder)
+    const next=await service.start(origin)
+    assert.notEqual(new URL(url).port,new URL(next).port)
+    app=await launch()
+    const second=await app.firstWindow()
+    await second.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
+    await second.addScriptTag({content:fixture.outputFiles[0].text})
+    await verifyUnified({app,page:second,out,restarted:true})
+  }else if(slides){
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,app,out,live:false})
   }else if(sheets){
@@ -89,6 +108,13 @@ try {
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
   if (process.argv.includes('--offline')) {
+    // Allow Playwright to wait for painted frames when capturing comparison panes.
+    await app.evaluate(({BrowserWindow})=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      win.setSkipTaskbar(true)
+      win.setOpacity(0)
+      win.showInactive()
+    })
     const {verifyOffline}=await import('./offline-test.mjs')
     await verifyOffline({page,frame,editor,file})
   } else if (process.argv.includes('--context-menu')) {

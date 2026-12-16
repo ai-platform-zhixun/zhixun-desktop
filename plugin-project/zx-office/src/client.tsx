@@ -14,6 +14,8 @@ type Context = {
   }
   effect(effect: () => () => void, label: string): void
 }
+const products = {docs:'Word',sheets:'Excel',slides:'PPT'} as const
+type Kind = keyof typeof products
 type State = { name: string; dirty: boolean; ready: boolean; writing?: boolean; hasFile?:boolean;scope?:string;sheet?:string }
 type Answer = { resolve(value: unknown): void; reject(error: Error): void; timer: number }
 
@@ -28,7 +30,9 @@ export class OfficeView {
   problem = ''
   active?: HTMLElement
   onChange?: () => void
-  constructor(readonly kind:'docs'|'sheets'|'slides'='docs') {
+  onDirtyChange?: () => void
+  private get layoutKey(){ return 'zx-office.ribbon.'+this.kind }
+  constructor(readonly kind:Kind='docs') {
     this.frame.title = kind==='docs'?'Word 文档编辑器':kind==='slides'?'PPT 演示文稿编辑器':'Excel 表格编辑器'
     this.frame.className = kind==='docs'?'zx-office-frame':'zx-office-frame zx-'+kind+'-frame'
     this.frame.allow = 'clipboard-read; clipboard-write; local-fonts'
@@ -45,8 +49,17 @@ export class OfficeView {
       this.pending.clear()
       this.onChange?.()
     }
+    if (data?.type==='zx-office:density' && ['full','compact','collapsed'].includes(data.density)) {
+      try { localStorage.setItem(this.layoutKey,data.density) } catch { /* Editor still works without preferences. */ }
+      return
+    }
     if (data?.type !== 'zx-office') return
-    if (data.state) { this.state = data.state; this.onChange?.() }
+    if (data.state) {
+      const changed = this.state.dirty!==data.state.dirty
+      this.state = data.state
+      this.onChange?.()
+      if(changed)this.onDirtyChange?.()
+    }
     const request = this.pending.get(data.id)
     if (!request) return
     this.pending.delete(data.id)
@@ -67,6 +80,10 @@ export class OfficeView {
       const url = new URL(result.url)
       if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/docs/') throw Error('编辑器地址无效')
       url.pathname='/'+this.kind+'/'
+      try {
+        const density = localStorage.getItem(this.layoutKey)
+        if(density && ['full','compact','collapsed'].includes(density))url.searchParams.set('zxDensity',density)
+      } catch { /* No stored layout. */ }
       this.url = url.href
       this.state.ready = false
       this.frame.src = this.url
@@ -112,7 +129,34 @@ export function apply(ctx: Context) {
   },'文档工作台编辑器')
   let current=false
   let showHome=true
+  const views = [view,sheets,slides]
+  let selected:Kind='docs'
   function Panel() {
+    const [kind,setKind]=useState<Kind>(selected)
+    const [,update]=useState(0)
+    useEffect(()=>{
+      for(const item of views)item.onDirtyChange=()=>update(n=>n+1)
+      return ()=>{for(const item of views)item.onDirtyChange=undefined}
+    },[])
+    const navigation=<><button onClick={()=>ctx.layout.selectPanel(null)} title="返回智询，保留当前文件" aria-label="返回智询"><Icon id="back" size={17}/></button>
+      <nav className="zx-products" aria-label="文档类型">
+        {views.map(item=>{
+          const product=products[item.kind]
+          const dirty=item.state.dirty
+          return <button type="button" key={item.kind} data-kind={item.kind} aria-pressed={kind===item.kind}
+            aria-label={product} aria-description={dirty?'有未保存的修改':undefined}
+            title={item.state.ready?item.state.name+(dirty?' · 未保存':''):product}
+            onClick={()=>{selected=item.kind;setKind(item.kind)}}>
+            <span aria-hidden="true">{item.kind==='sheets'?'X':product[0]}</span>{product}
+            {dirty&&kind!==item.kind&&<i aria-hidden="true"/>}
+          </button>
+        })}
+      </nav>
+    </>
+    return kind==='docs'?<Word navigation={navigation}/>:
+      <FilePanel key={kind} view={kind==='slides'?slides:sheets} navigation={navigation}/>
+  }
+  function Word({navigation}:{navigation:React.ReactNode}) {
     const [home,setHome]=useState(showHome)
     const [files,setFiles]=useState<Recent[]>([])
     const [issue,setIssue]=useState('')
@@ -178,8 +222,8 @@ export function apply(ctx: Context) {
     }
     return <section className="zx-office" aria-label="文档工作台">
       <header>
-        <button onClick={()=>ctx.layout.selectPanel(null)} title="返回智询，保留当前文档" aria-label="返回智询"><Icon id="back" size={17}/></button>
-        <button disabled={busy} className="zx-tab" aria-label="文档首页" aria-pressed={home} onClick={()=>switchPage(true)}><img src="/icon.png" width="18" height="18" alt="" draggable={false}/>智询</button>
+        {navigation}
+        {current&&<button disabled={busy} className="zx-tab" aria-label="文档首页" title="Word 首页" aria-pressed={home} onClick={()=>switchPage(true)}><img src="/icon.png" width="18" height="18" alt="" draggable={false}/>首页</button>}
         {current&&<button className="zx-tab zx-current" aria-pressed={!home} disabled={busy} onClick={()=>switchPage(false)} title={view.state.name}>
           <strong>{view.state.name}</strong>{view.state.dirty&&<span>未保存</span>}{view.state.writing&&<span>写作中</span>}
         </button>}
@@ -200,9 +244,5 @@ export function apply(ctx: Context) {
       </>}
     </section>
   }
-  function Slides(){return <FilePanel view={slides} back={()=>ctx.layout.selectPanel(null)}/>}
-  ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'zx-slides'},Slides)),'PPT 工作台主面板')
-  function Excel(){return <FilePanel view={sheets} back={()=>ctx.layout.selectPanel(null)}/>}
-  ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'zx-sheets'},Excel)),'表格工作台主面板')
   ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:name},Panel)),'文档工作台主面板')
 }

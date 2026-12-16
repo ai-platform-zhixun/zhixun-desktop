@@ -38,12 +38,12 @@ try {
   page.on('console',m=>{if(m.type()==='error'&&/frame|zx-office|GenOffice/i.test(m.text())) console.log(m.text().replace(/token=[^& ]+/g,'hidden').slice(0,160))})
   console.log('origin',await page.evaluate(()=>location.origin))
   if (!await office.isVisible()) await enter()
-  const frame=page.frameLocator('iframe.zx-office-frame')
+  const frame=page.frameLocator('iframe.zx-office-frame:visible')
   const editor=frame.locator('.ProseMirror').first()
   if(mode==='start'||mode==='state') {
     await sleep(mode==='start'?4500:100)
     console.log('bar',(await office.innerText()).slice(0,180))
-    if(await page.locator('.zx-office-frame').count()) console.log('frame',await frame.locator('body').innerText({ timeout:12000 }).then(t=>t.slice(0,165)))
+    if(await page.locator('.zx-office-frame:visible').count()) console.log('frame',await frame.locator('body').innerText({ timeout:12000 }).then(t=>t.slice(0,165)))
     if(mode==='start') {
       await office.locator('.zx-start').waitFor({timeout:15000})
       await page.waitForFunction(()=>document.querySelector('.zx-actions button:enabled'),undefined,{timeout:18000})
@@ -51,7 +51,7 @@ try {
     }
   }
   const button=name=>office.getByRole('button',{name,exact:true})
-  if(mode==='open') await button(await office.locator('.zx-start').isVisible()?'打开本地文件':'打开').click()
+  if(mode==='open') await button(await office.locator('.zx-start').isVisible()?'打开 Word 文档':'打开').click()
   if(mode==='new') await button(await office.locator('.zx-start').isVisible()?'新建 Word 文档':'新建').click()
   if(mode==='home') await button('文档首页').click()
   if(mode==='recent'){
