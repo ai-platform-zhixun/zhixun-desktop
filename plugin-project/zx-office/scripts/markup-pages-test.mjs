@@ -10,7 +10,8 @@ export async function prepareMarkupPages(file, JSZip) {
   const deletion = id => '<w:del w:id="'+id+'" w:author="智询" w:date="2026-12-16T01:00:00Z"><w:r><w:delText>旧稿</w:delText></w:r></w:del>'
   const line = '验收人员核对交付清单，确认产品数量和质量，并逐项记录验收结果。'
   const block = text => '<w:p><w:r><w:t>'+text+'</w:t></w:r></w:p>'
-  const pages = '<w:p>'+deletion(1)+'</w:p>' +
+  const format = '<w:p><w:r><w:rPr><w:b/><w:rPrChange w:id="4" w:author="人工编辑" w:date="2026-12-16T01:02:00Z"><w:rPr/></w:rPrChange></w:rPr><w:t>核验内容</w:t></w:r></w:p>'
+  const pages = '<w:p>'+deletion(1)+'</w:p>' + format +
     Array.from({length:60},(_,i)=>block('第'+(i+1)+'项　'+line)).join('') +
     block(line.repeat(105)) + '<w:p>'+deletion(2)+'</w:p>'
   assert.ok(original.includes('<w:sectPr>'))
@@ -75,4 +76,41 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
   }
   assert.equal(failures.length,0,'Expected every markup strip to match both paper edges within 1px')
   console.log('PASS markup paper at block and inline breaks')
+  // Keep the Electron compositor and cross-origin frame hit testing active
+  // after a resize without taking focus away from the user's desktop.
+  await app.evaluate(({BrowserWindow})=>{
+    const win=BrowserWindow.getAllWindows()[0]
+    win.setSkipTaskbar(true)
+    win.setOpacity(0)
+    win.showInactive()
+  })
+  await page.waitForTimeout(650)
+  const del=frame.locator('.rev-bubble-del').first()
+  const fmt=frame.locator('.rev-bubble-fmt').first()
+  for(const [bubble,label] of [[del,'删除'],[fmt,'格式修订']]){
+    await bubble.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}))
+    await page.waitForTimeout(500)
+    await bubble.focus()
+    await page.keyboard.press('Tab')
+    await bubble.getByRole('button',{name:'接受'+label}).waitFor({timeout:4000})
+    const clip=await bubble.boundingBox()
+    const image=await app.evaluate(async({BrowserWindow},box)=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      await win.webContents.capturePage()
+      return (await win.webContents.capturePage({x:Math.floor(box.x-60),y:Math.floor(box.y-8),
+        width:Math.ceil(box.width+70),height:Math.ceil(box.height+16)})).toPNG().toString('base64')
+    },clip)
+    await writeFile(join(out,'bubble-'+label+'.png'),Buffer.from(image,'base64'))
+    await bubble.getByRole('button',{name:'拒绝'+label}).click()
+    if(label==='删除'){
+      await frame.locator('.rev-bubble-del').nth(1).waitFor({state:'detached'})
+      assert.equal(await frame.locator('.rev-bubble-del').count(),1)
+      assert.match(await editor.innerText(),/旧稿/)
+    }else await fmt.waitFor({state:'detached'})
+    await editor.focus()
+    await page.keyboard.press('Control+z')
+    await frame.locator('.rev-bubble-del').nth(1).waitFor({state:'attached'})
+    await fmt.waitFor({state:'attached'})
+  }
+  console.log('PASS single deletion, format, unrelated bubbles and undo')
 }

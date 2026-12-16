@@ -107,3 +107,65 @@
     right: -1px;
   }
 }
+
+/* The header reserves one line. Actions replace the timestamp without
+   affecting how the native stacking pass positions subsequent balloons. */
+.zx-balloon-controls { display: none }
+@media screen {
+  .rev-bubble.zx-actionable {
+    container-type: inline-size;
+    cursor: pointer;
+  }
+  .rev-bubble.zx-actionable .rev-bubble-head {
+    position: relative;
+    height: 18px;
+    align-items: center;
+    gap: 3px;
+  }
+  .rev-bubble.zx-actionable .rev-bubble-author {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rev-bubble .zx-balloon-new { text-decoration: underline; overflow-wrap: anywhere }
+  .zx-balloon-controls {
+    display: inline-flex;
+    flex: none;
+    visibility: hidden;
+    position: absolute;
+    right: 0;
+    gap: 3px;
+  }
+  :root:not([data-zx-writing]) .app:not([data-zx-review-locked])
+  .zx-actionable:is(:hover, :focus-within, .zx-review-bubble) .zx-balloon-controls {
+    visibility: visible;
+    position: static;
+  }
+  :root:not([data-zx-writing]) .app:not([data-zx-review-locked])
+  .zx-actionable:is(:hover, :focus-within, .zx-review-bubble) .rev-bubble-when { display: none }
+  .rev-bubble .zx-balloon-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 18px;
+    min-width: 19px;
+    padding: 0 3px;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    background: transparent;
+    border: 1px solid color-mix(in srgb,currentColor 30%,transparent);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .rev-bubble .zx-balloon-controls button:hover {
+    border-color: currentColor;
+    background: color-mix(in srgb,currentColor 10%,transparent);
+  }
+  .rev-bubble .zx-balloon-controls button:focus-visible,
+  .zx-actionable:focus-visible { outline: 1px solid currentColor; outline-offset: 1px }
+  @container (max-width: 126px) {
+    .zx-balloon-controls .zx-balloon-caption { display: none }
+  }
+}

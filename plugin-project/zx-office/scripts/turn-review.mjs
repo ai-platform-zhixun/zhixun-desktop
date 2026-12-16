@@ -115,6 +115,16 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     after('      storage.author = ctx.track.author', "      if (ctx.track.zxTurn) tr.setMeta('zxTurn', ctx.track.zxTurn)")
   }
   if (file.endsWith('/editor/margin-annotations.ts')) {
+    after('export interface MarginHandlers {', '  zxDecorate?: (bubble: HTMLElement, item: RevItem, doc: PmNode) => void')
+    change('        make: () => makeRevBubble(g),', `        make: () => {
+          const bubble = makeRevBubble(g)
+          handlers?.zxDecorate?.(bubble, g, view.state.doc)
+          return bubble
+        },`)
+    // Don't conflate two contiguous deletions from different AI turns.
+    after('export type RevItem = {', '  zxTurn?: string')
+    after('        ...revMeta(del.attrs),', '        zxTurn: del.attrs.zxTurn ?? undefined,')
+    after('      last.kind === it.kind &&', '      last.zxTurn === it.zxTurn &&')
     // Stack balloons inside the text area, but paint their background across
     // the whole paper, including margins and pages split within a paragraph.
     change("import { PAGE_TURN_SEL } from './pagination-gaps'",
@@ -178,8 +188,15 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
   }
   if (file.endsWith('/App.tsx')) {
     after('  syncMarginAnnotations,', '  zxAlignMarkupPaper,')
-    change('        locate()', `        const paperWrap = pmEl()?.closest<HTMLElement>('.page-wrap.has-markup-area')
-        if (paperWrap) zxAlignMarkupPaper(paperWrap, liveZoom)
+    change('        locate()', `        const zxPm = pmEl()
+        const paperWrap = zxPm?.closest<HTMLElement>('.page-wrap.has-markup-area')
+        if (paperWrap) {
+          // A one-line edit can keep pagination while changing revision marks.
+          // Refresh those balloons even when the engine reuses page slices.
+          if (fast && editor && doc && zxPm && paperWrap.querySelector('.rev-bubble'))
+            syncMarginAnnotations(paperWrap, zxPm, comments, liveZoom, doc.parsed.blocks, editor.view, marginHandlersRef.current)
+          else zxAlignMarkupPaper(paperWrap, liveZoom)
+        }
         locate()`)
     change('  const showRevision = useCallback(', `  const zxFocus = useZxReviewFocus(editor, aiPanelKey, showReviewPane)
   const showRevision = useCallback(`)
@@ -188,20 +205,40 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
             zxFocus(target)`)
     change('    [editor],\n  )\n  /** the change outside the body', '    [editor, zxFocus],\n  )\n  /** the change outside the body')
     change('              revisionCount={revisionCount}', '              revisionCount={0}')
+    after('  const ctxSeq = useRef(0)', '  const zxMenu = useRef<{seq:number; action:ZxAction} | null>(null)')
+    after('      const seq = ++ctxSeq.current', `      const zxAction = bubble && zxBalloonActions.get(bubble)
+      zxMenu.current = zxAction ? {seq, action:zxAction} : null`)
+    change('                  onRange: handleRevisionRange,', `                  onRange: (mode, rev) => {
+                    const current = zxMenu.current
+                    if (current && current.seq === ctxMenu.seq) current.action(mode)
+                    else handleRevisionRange(mode, rev)
+                  },`)
+    change('  marginHandlersRef.current = {', `  const zxDecide = (ranges: RevisionRange[], action: ZxDecision) => {
+    if (!editor || editor.isDestroyed || !editor.isEditable || isProtected || trackChangesForced ||
+        readMode || document.documentElement.hasAttribute('data-zx-writing')) return
+    const live = revisionsOfDoc(editor.state.doc)
+    if (!ranges.length || ranges.some(r => !live.includes(r))) return
+    editor.view.dispatch(zxCloseHistory(editor.state.tr))
+    zxApply(editor, ranges, action)
+    editor.view.dispatch(zxCloseHistory(editor.state.tr))
+    dirtyRef.current = true
+    setRevisionRanges(revisionsOfDoc(editor.state.doc))
+  }
+  const zxHandlers = useRef({showRevision, zxDecide})
+  zxHandlers.current = {showRevision, zxDecide}
+  marginHandlersRef.current = {
+    zxDecorate: (bubble, item, snapshot) => {
+      zxDecorateBalloon(bubble, item, snapshot, target => {
+        if (editor && !editor.isDestroyed && editor.state.doc === snapshot)
+          zxHandlers.current.showRevision(target)
+      }, (ranges,mode) => zxHandlers.current.zxDecide(ranges,mode))
+    },`)
+    after('      data-balloons={balloonsActive ? balloonMode : undefined}', `      data-zx-review-locked={isProtected || trackChangesForced || readMode || !editor?.isEditable ? '' : undefined}`)
     after('              <ReviewingPane', `                key={aiPanelKey}
                 zxDoc={editor && revisionsOfDoc(editor.state.doc) === revisionRanges ? editor.state.doc : null}
-                onZxReview={(ranges, action) => {
-                  if (!editor || editor.isDestroyed || !editor.isEditable || isProtected || trackChangesForced ||
-                      document.documentElement.hasAttribute('data-zx-writing')) return
-                  // The native list refreshes on a timer. Only decide on the exact snapshot the user saw.
-                  if (revisionsOfDoc(editor.state.doc) !== revisionRanges || !ranges.length ||
-                      ranges.some(r => !revisionRanges.includes(r))) return
-                  editor.view.dispatch(zxCloseHistory(editor.state.tr))
-                  zxApply(editor, ranges, action)
-                  editor.view.dispatch(zxCloseHistory(editor.state.tr))
-                  dirtyRef.current = true
-                  setRevisionRanges(revisionsOfDoc(editor.state.doc))
-                }}`)
+                onZxReview={zxDecide}`)
+    code += '\n' + readFileSync(new URL('../src/balloon-targets.ts',import.meta.url),'utf8')
+    code += '\n' + readFileSync(new URL('../src/balloon-review.ts',import.meta.url),'utf8')
     return code + '\n' + readFileSync(new URL('../src/review-focus.ts', import.meta.url),'utf8') + "\nimport { applyRevisions as zxApply } from './editor/revisions'\nimport { closeHistory as zxCloseHistory } from '@tiptap/pm/history'\n"
   }
   return code
