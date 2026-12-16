@@ -23,6 +23,7 @@ type ZxListProps = {
   doc: ZxDoc | null
   disabled: boolean
   decide: ZxReview
+  select: (r: RevisionRange) => void
   row: (e: ReviewEntry) => ZxChild
 }
 
@@ -48,7 +49,7 @@ function ZxReviewList(props: ZxListProps) {
     : props.row(item))}</>
 }
 
-function ZxTurnRows({ entries, activeIndex, doc, disabled, decide, row }: ZxListProps) {
+function ZxTurnRows({ entries, activeIndex, doc, disabled, decide, select, row }: ZxListProps) {
   const [expanded, setExpanded] = useZxState(false)
   const id = useZxId()
   const ranges = entries.map(e => e.rev)
@@ -74,7 +75,10 @@ function ZxTurnRows({ entries, activeIndex, doc, disabled, decide, row }: ZxList
   return <section className="zx-turn-group" data-current={active}>
     <button type="button" className="zx-turn-toggle" aria-expanded={expanded} aria-controls={id}
       data-rev-index={active && !expanded ? activeIndex : undefined}
-      onClick={() => setExpanded(!expanded)}>
+      onClick={() => {
+        setExpanded(!expanded)
+        if (!expanded && doc) select(first)
+      }}>
       <span className="zx-turn-heading">
         <span aria-hidden="true" className="zx-caret" />
         <strong style={{color:inkVar(entries[0].inkIndex)}}>{first.author}</strong>

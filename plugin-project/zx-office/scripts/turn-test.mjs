@@ -156,6 +156,46 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.match(await first.innerText(),/智询/)
   assert.equal(await pane.locator('.review-pane-author').count(),2)
   assert.equal(await first.locator('.review-row').count(),0)
+  if(process.argv.includes('--review-focus')){
+    const probe=async (name,expected)=>{
+      const result=await editor.evaluate(async(el,expected)=>{
+        for(let attempt=0;attempt<50;attempt++){
+          const active=CSS.highlights?.get('zx-review')?.values().next().value
+          if(active?.toString()===expected && active.getBoundingClientRect().height>0)break
+          await new Promise(resolve=>setTimeout(resolve,50))
+        }
+        const sel=window.getSelection()
+        const range=CSS.highlights?.get('zx-review')?.values().next().value
+        const rect=range?.getBoundingClientRect()
+        const box=el.closest('.editor-scroll').getBoundingClientRect()
+        return {selected:sel?.toString()??'',highlight:range?.toString()??'',focused:document.activeElement?.className,
+          visible:!!rect && rect.width>0 && rect.bottom>box.top && rect.top<box.bottom}
+      },expected)
+      console.log('Focus',name,JSON.stringify(result))
+      await capture('focus-'+name)
+      return result.visible && result.highlight===expected
+    }
+    await manual.locator('.review-row-text').click()
+    const person=await probe('human',human)
+    await first.locator('.zx-turn-toggle').click()
+    const heading=await probe('group','交付验收细则')
+    const detail=first.locator('.review-row')
+    await detail.last().locator('.review-row-text').click()
+    const last=await probe('last','本次验收记录归档完毕。')
+    assert.ok(person && heading && last,'Expected a visible highlight on each clicked revision')
+    const scroll=frame.locator('.editor-scroll').first()
+    const oldStyle=await scroll.evaluate(el=>{const css=el.style.cssText;el.style.maxHeight='194px';el.scrollTop=0;return css})
+    try{
+      await detail.first().locator('.review-row-text').click()
+      await detail.last().locator('.review-row-text').click()
+      assert.ok(await probe('scrolled','本次验收记录归档完毕。'))
+      assert.ok(await scroll.evaluate(el=>el.scrollTop>0))
+      await page.keyboard.press('Escape')
+      assert.equal(await editor.evaluate(()=>CSS.highlights.has('zx-review')),false)
+    }finally{await scroll.evaluate((el,css)=>{el.style.cssText=css;el.scrollTop=0},oldStyle)}
+    await first.locator('.zx-turn-toggle').click()
+    console.log('PASS body range matches reviewer, heading and last paragraph')
+  }
   await capture('pending')
   const pendingXml=await save()
   assert.doesNotMatch(pendingXml,/zxTurn/)
@@ -275,6 +315,33 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     await frame.locator('.rev-bubble-del').first().waitFor()
     await capture('replacement')
     assert.equal(await frame.locator('.rev-bubble-del').count(),1)
+    if(process.argv.includes('--review-focus')){
+      const change=turn.filter({hasText:'苏州'})
+      await change.locator('.zx-turn-toggle').click()
+      await change.locator('.review-row.review-del .review-row-text').click()
+      await frame.locator('.rev-bubble-del.zx-review-bubble').first().waitFor()
+      await frame.locator('.doc-del-marker.zx-review-marker').first().waitFor()
+      await capture('focus-delete')
+      const balloon=frame.locator('.rev-bubble-del').first()
+      await balloon.click({button:'right'})
+      const menu=frame.locator('.ctx-menu')
+      await menu.waitFor()
+      console.log('Balloon actions',await menu.locator('.ctx-item').filter({hasText:/接受|拒绝/}).allInnerTexts())
+      await capture('focus-context')
+      await menu.getByText('接受修订',{exact:true}).click()
+      await expectTotal(10)
+      assert.equal(await editor.locator('.doc-del').count(),0)
+      assert.equal(await editor.locator('.doc-ins').filter({hasText:'苏州'}).count(),1)
+      await undo()
+      await expectTotal(11)
+      await balloon.click({button:'right'})
+      await menu.getByText('拒绝修订',{exact:true}).click()
+      await expectTotal(10)
+      assert.ok((await editor.innerText()).includes('上海'))
+      await undo()
+      await expectTotal(11)
+      console.log('PASS right-click accepts or rejects only the balloon deletion')
+    }
     await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝本轮').click()
     await editor.getByText(/苏州/).first().waitFor({state:'detached'})
     assert.equal(await editor.innerText(),before)

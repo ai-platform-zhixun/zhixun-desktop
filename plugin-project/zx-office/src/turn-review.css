@@ -69,3 +69,23 @@
   overflow: hidden;
 }
 .zx-turn-rows .review-row.active .review-row-text { display: block }
+
+@media screen {
+  ::highlight(zx-review) {
+    background-color: #ffdf7d;
+    color: #172338;
+  }
+  .rev-balloon .doc-del-marker.zx-review-marker {
+    border-left-color: #ad5800;
+    box-shadow: 0 0 0 3px #ffca52;
+  }
+  .app .rev-bubble.zx-review-bubble {
+    background: #ffdf7d;
+    color: #172338;
+    outline: 2px solid #d99119;
+    outline-offset: 2px;
+  }
+  .app .rev-bubble.zx-review-bubble :is(.rev-bubble-when, .rev-bubble-author, .rev-bubble-text) {
+    color: inherit;
+  }
+}

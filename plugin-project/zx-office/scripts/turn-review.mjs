@@ -141,7 +141,7 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     after('  entries: ReviewEntry[]', '  zxDoc: ZxDoc | null\n  onZxReview: ZxReview')
     after('  const listRef = useRef<HTMLDivElement>(null)', '  const writing = useZxWriting()')
     change('        {entries.map((e) => (', `        <ZxReviewList entries={entries} activeIndex={activeIndex} doc={zxDoc}
-          disabled={!canEdit || writing} decide={onZxReview} row={e => (`)
+          disabled={!canEdit || writing} decide={onZxReview} select={onSelect} row={e => (`)
     change('            canEdit={canEdit}', '            canEdit={canEdit && !writing && (!e.rev.zxTurn || !!zxDoc)}')
     change('            onAccept={onAccept}', "            onAccept={e.rev.zxTurn ? r => onZxReview([r], 'accept') : onAccept}")
     change('            onReject={onReject}', "            onReject={e.rev.zxTurn ? r => onZxReview([r], 'reject') : onReject}")
@@ -149,6 +149,12 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
     return code + '\n' + paneExtension
   }
   if (file.endsWith('/App.tsx')) {
+    change('  const showRevision = useCallback(', `  const zxFocus = useZxReviewFocus(editor, aiPanelKey, showReviewPane)
+  const showRevision = useCallback(`)
+    change('            selectRevision(editor, target)', `            if (editor.isDestroyed || target.from < 0 || target.to > editor.state.doc.content.size) return
+            selectRevision(editor, target)
+            zxFocus(target)`)
+    change('    [editor],\n  )\n  /** the change outside the body', '    [editor, zxFocus],\n  )\n  /** the change outside the body')
     change('              revisionCount={revisionCount}', '              revisionCount={0}')
     after('              <ReviewingPane', `                key={aiPanelKey}
                 zxDoc={editor && revisionsOfDoc(editor.state.doc) === revisionRanges ? editor.state.doc : null}
@@ -164,7 +170,7 @@ function zxOwnDraft(doc: ProseMirrorNode, from: number, to: number, track: AiTra
                   dirtyRef.current = true
                   setRevisionRanges(revisionsOfDoc(editor.state.doc))
                 }}`)
-    return code + "\nimport { applyRevisions as zxApply } from './editor/revisions'\nimport { closeHistory as zxCloseHistory } from '@tiptap/pm/history'\n"
+    return code + '\n' + readFileSync(new URL('../src/review-focus.ts', import.meta.url),'utf8') + "\nimport { applyRevisions as zxApply } from './editor/revisions'\nimport { closeHistory as zxCloseHistory } from '@tiptap/pm/history'\n"
   }
   return code
 }

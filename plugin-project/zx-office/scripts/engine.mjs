@@ -154,6 +154,18 @@ const adapter = {
     if (source !== initialSource) return source
   }
 }
+if (process.argv.includes('--preview-docs')) {
+  assert.equal(process.argv[2], 'docs')
+  const { refreshDocs } = await import('./preview-docs.mjs')
+  await refreshDocs(runtime, async stage => {
+    const root = join(kw,'apps/docs')
+    process.chdir(root)
+    await build({ root, plugins:[adapter], logLevel:'error',
+      build:{outDir:join(stage,'out'),emptyOutDir:true} })
+  })
+} else await buildRuntime()
+
+async function buildRuntime() {
 await mkdir(runtime, { recursive: true })
 for (const app of ['docs','sheets','shell']) {
   if (process.argv[2] && process.argv[2] !== app) continue
@@ -193,3 +205,4 @@ for (const app of ['docs','sheets','shell']) {
 await writeFile(join(runtime,'baseline.txt'),commit+'\n')
 await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
 for (const file of ['LICENSE','NOTICE','LICENSE-UNICODE.txt']) await cp(join(kw,file),join(runtime,file))
+}
