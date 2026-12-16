@@ -44,7 +44,7 @@ export async function verifySlideProgress({page,app,out}){
     })
   })
   const send=async()=>{
-    await composer.fill('请为合成样本制作四页演示文稿。')
+    await composer.fill('请为合成样本自由设计四页演示文稿。')
     await composer.press('Enter')
     await activity.filter({hasText:'模型正在思考'}).waitFor()
     await title.filter({hasText:'规划大纲'}).waitFor()

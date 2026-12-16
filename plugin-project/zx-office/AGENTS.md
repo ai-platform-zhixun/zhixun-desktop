@@ -23,6 +23,8 @@
 
 - v0.3.6 起，Word 和 Excel 使用智询宿主 agentDefaultModel.currentSelection() 与 llm.stream。禁止在工作台内读取或传递模型密钥、指定远程端点或回退到其他提供商。保留本机模型桥鉴权、MCP 关闭、主进程网络限制和页面 CSP。禁止恢复 Genspark、搜索、云媒体、Zotero、外链或远程图片下载。
 - 比较仅从可见编辑器只读选择 DOCX，不复用打开文档、授权写入和最近列表逻辑。运行 npm.cmd test、node scripts/native-test.mjs --offline、node scripts/desktop-test.mjs --published --offline --ribbon。Word 和 Excel 真实模型从桌面用 node scripts/desktop-test.mjs --live --sheets --drawer 验收，已发布安装包追加 --published。
+- PPT 集团汇报模板仅在构建机本地读取校验过的版式库，禁止向模型发送模板、标识和源演示文稿。普通空白整稿生成用 `node scripts/native-test.mjs --slides --group` 核对停止、重试、字段校验及保存。桌面用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon` 验收获准模型的合成四页样本，再用 `scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查成稿。另验原有自由设计与追加编辑。插件升版后先在技能管理器执行 `npm.cmd run build:office` 更新办公基线，随后生成预览清单。
+
 - PPT 从文档工作台内的橙色 P 入口打开，按演示文稿隔离聊天。沿用智询宿主模型、本机网络限制、页面 CSP 和 MCP 关闭设置。用 node scripts/native-test.mjs --slides 检查备注、另存、追加页面和打开。候选运行 node scripts/desktop-test.mjs --slides --live --ribbon，发布后运行 node scripts/desktop-test.mjs --published --slides --offline --ribbon。关闭测试用的 PowerPoint 后再对合成样本运行 pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名，检查文字可编辑且原件哈希不变。
 - Word 功能区沿用原生折叠状态和快捷键。显示菜单在窄窗口保持可见，仅对可滚动方向应用渐变模糊，深浅主题都要验证。运行 node scripts/native-test.mjs --ribbon 检查 760、1024 和 1600 像素宽度。
 - v0.7.0 起只在抽屉和 main 插槽注册 zx-office「文档工作台」，保留蓝色折角图标。Word、Excel、PPT 复用各自的编辑器、文件和会话。隐藏编辑器时不能销毁 iframe。菜单共用 src/ribbon-menu.tsx 和 src/ribbon-menu.css，三种布局按编辑器类型记在桌面本地配置中。运行 node scripts/native-test.mjs --unified 检查跨类型未保存保护和完整重启。桌面候选运行 node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live，发布后用 --published --slides --sheets --drawer --ribbon --offline 再验收。改变抽屉结构时更新 dsh-worktable/01_content 的版本及正式预装清单，禁止覆盖旧抽屉归档。

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { slideGeneration } from './slides-generation.mjs'
+import { groupMain,groupPanel } from './group-report.mjs'
 
 const editor = readFileSync(new URL('../src/slides-editor.ts', import.meta.url), 'utf8')
 
@@ -63,7 +64,7 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
         setTimeout(()=>issuedGeneratedPages.delete(path),600000).unref()`)
     change('        return { bytes: new Uint8Array(await readFile(path)) }',
       '        return { bytes: issuedGeneratedPages.get(path)!.slice() }')
-    return code
+    return groupMain(code,replace)
   }
   if (!file.includes('/renderer/')) return code
   if (file.endsWith('/App.tsx') || file.endsWith('/components/RibbonHomeTab.tsx'))
@@ -137,5 +138,6 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
   if(file.includes('/i18n/ai/')) code=code.replace("aiPanelTitle: 'Genspark'", "aiPanelTitle: '智询'")
     .replace("aiGskLoginBtn: '登录 Genspark'", "aiGskLoginBtn: '智询'")
     .replace(/aiCreditsExhausted: '[^']*'/, "aiCreditsExhausted: '模型额度不足，请检查智询的模型配置'")
-  return slideGeneration(file,code,replace)
+  const result=slideGeneration(file,code,replace)
+  return file.endsWith('/ai/AiPanel.tsx')?groupPanel(result,replace):result
 }

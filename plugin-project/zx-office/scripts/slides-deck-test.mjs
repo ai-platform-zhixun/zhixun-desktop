@@ -26,7 +26,8 @@ export async function verifyCompleteDeck({page,out}){
   await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
   assert.equal(await frame.locator('.ai-msg-user').count(),0)
   const composer=frame.locator('.ai-dock textarea:visible').first()
-  await composer.fill(brief)
+  const group=process.argv.includes('--group')
+  await composer.fill(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief)
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
   await composer.press('Enter')
@@ -44,10 +45,10 @@ export async function verifyCompleteDeck({page,out}){
       previous=phase
       printed=seconds()
     }
-    const step=phase.includes('大纲')?'outline':phase.includes('制作幻灯片')?'pages':phase.includes('风格')?'style':''
+    const step=phase.includes('版式')?'layout':phase.includes('大纲')?'outline':phase.includes('制作幻灯片')?'pages':phase.includes('风格')?'style':''
     if(step&&!screenshots.has(step)){
       screenshots.add(step)
-      await capture(status,step)
+      await capture(group?frame.locator('.ai-dock'):status,step)
     }
     await page.waitForTimeout(550)
   }
@@ -59,6 +60,7 @@ export async function verifyCompleteDeck({page,out}){
   await title.filter({hasText:/\d+ \/ 4/}).waitFor({timeout:5000})
   await title.getByText('未保存').waitFor()
   await capture(cards.last(),'result')
+  if(group)await capture(frame.locator('.ai-dock'),'completed')
   await Promise.all([click('另存为'),nativePicker(target)])
   await bar.getByRole('status').filter({hasText:'已保存'}).waitFor()
   await title.filter({hasText:name}).waitFor()
@@ -76,6 +78,12 @@ export async function verifyCompleteDeck({page,out}){
     console.log(file.name,text.slice(0,240))
   }
   const all=texts.join('').replace(/\s/g,'').replaceAll('％','%')
+  if(group){
+    assert.match(deck,/集团汇报模板/)
+    assert.match(deck,/已选定 4 页版式/)
+    assert.doesNotMatch(all,/Slot\d+|汇报主题|行动计划|小标题|说明关键进展|人工智能工作落实方案/)
+    assert.ok(archive.file(/^ppt\/media\/.+/).length>0)
+  }
   for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
   await click('新建')
   await title.filter({hasText:'1 / 1'}).waitFor()
