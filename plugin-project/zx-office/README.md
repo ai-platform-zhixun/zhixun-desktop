@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机桌面预览 v0.3.5。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
+Windows 本机桌面预览 v0.3.6。用桌面快捷方式进入「工作台 → 文档工作台」。抽屉中的蓝色折角文档图标用于识别文档工作台，内部助手继续使用智询标志。首页参考 GenOffice 0.14.0，保留 Word 所需的最近、收藏、AI 问答、文件夹筛选、新建、打开。文件夹按最近的 DOCX 路径分组，不扫描硬盘。收藏标记保存在当前预览的本地配置中，列表取自最多 100 条最近文件。
 
 工具栏放不下时，点右侧箭头查看后面的命令，点左侧箭头返回。工具栏完整显示或折叠时，箭头自动隐藏。
 
@@ -15,7 +15,7 @@ Windows 本机桌面预览 v0.3.5。用桌面快捷方式进入「工作台 → 
 - 分段同写时，可让智询在文末续写，自己修改前面的原文。长文写作按完整内容块显示。修改正在生成的草稿时，本轮停写并保留当前正文。整篇改写期间编辑原文也会停写，未经手改的临时草稿会撤掉。检查正文后手动保存，继续时请指定起点。发生并发修改时不提供整篇回滚或一键重放。
 - 单次模型请求连续 45 秒无正文或工具进展，或总计达到 180 秒时中止。长文写作遇到空结果、网络中断或格式异常且没有有效内容块时，最多自动重试一次。已有完整内容块时，停止或断流可选「采用」或「放弃」。尚未闭合的末段和识别出的工具标记不会写入。采用后检查末段再续写。不会自动合并冲突内容。
 - 顶部「智询」回首页，文档标签返回编辑。回主界面时保留同一编辑器。工作台当前为单文档，换文件或退出前先保存。已保存文档按文件路径加载历史。另存时向无历史的新路径复制最近 200 条会话，之后独立记录。原路径消失且卷、文件标识、创建时间、内容摘要均能确认时，同卷改名可沿用会话。跨盘移动、另存到已有历史的目标、改名时文件同时变化等情况请保留原记录。
-- 工作台的会话由编辑器本地保存，与智询主界面会话分开。选择 AI 命令或发送消息时，会向 MiMo Token Plan 中国区接口发送指令、文档上下文和必要的历史。仅用有权限处理的材料。当前沿用本机已配置的模型，未配置时默认 mimo-v2.6-flash。Word 和 Excel 输入区均不提供模型选择。凭据来自启动进程的 MIMO_API_KEY，模型地址固定，不将密钥写入设置或交给网页。MCP 保留且关闭。
+- 工作台的会话由编辑器本地保存，与智询主界面会话分开。Word 与 Excel 按每次请求时的智询默认模型调用宿主服务。消息会包含指令、必要的上下文和历史。仅用有权限处理的材料。编辑器不接收服务密钥，不提供模型切换。MCP 保持关闭。
 
 ## 单文档和保存
 
@@ -23,24 +23,11 @@ Windows 本机桌面预览 v0.3.5。用桌面快捷方式进入「工作台 → 
 - v0.3.5 停用版本历史、自动历史草稿、AI 修改前快照和手动版本。旧记录保留在原配置目录，没有清空。修订分组和改名会话仍用 zx-versions.sqlite 中的独立表。支持撤销。已命名文件继续使用编辑器的原生异常恢复机制，新建未命名文档请及时保存。磁盘原件被其他程序修改、移动或删除时，另存为新文件。
 - 「视图 → 标尺」跟随正文纸张。修订和批注并列时按实际合计栏宽校正，关闭气泡时取消偏移。
 
-## Word 外网功能核查（2026-12-16）
+## 本机通信与比较
 
-按 Word 工作台用户功能归类，同一模型的多条命令合并。以下 8 类是代码中可识别的外网路径，未逐一访问服务，不等于有 8 条连接。排查范围不含桌面主会话、第三方应用自身的网络行为或所有依赖的系统级流量。
+v0.3.6 使用独立主进程和本机模型桥。模型由智询宿主选择，模型配置缺失时直接报错。Word 和 Excel 关闭独立搜索、云媒体、账号和外部链接。文档内书签、交叉引用、本地图片和剪贴板位图仍可使用。引用菜单移除 Zotero 集成，既有文档中的引用数据保留。旧配置和聊天数据不清空。网络约束覆盖工作台页面、共享 Electron 中的 Chromium 请求及 Node 常规请求。宿主模型流量按智询配置执行，系统或原生程序不在此约束范围内。
 
-| 功能 | 触发和可能发送的内容 | 核对位置 |
-| --- | --- | --- |
-| 智询模型 | 发送消息、续写、翻译、校对等可能发送指令、上下文和选取的材料，当前固定到 MiMo 中国区 | src/provider.ts、scripts/engine.mjs |
-| 网页搜索 | 模型可调用 web_search，查询词交给搜索服务。无付费密钥也可能走 DuckDuckGo | ai/tools.ts、packages/ai-search/src/index.ts |
-| 图片搜索 | 模型可调用 image_search，发送图片检索词 | ai/tools.ts、packages/ai-search/src/search-tools.ts |
-| 网络图片下载 | 联网插图或粘贴含远程图片的内容时，主进程按图片地址下载 | App.tsx、docs-main.ts 的 ai:fetch-image |
-| 外部超链接 | 主动打开网页链接时交由浏览器处理，文档内书签留在本地 | App.tsx、editor/link-actions.ts |
-| 图片生成 | 需要可用的媒体服务，可能发送绘图提示词，当前默认不开放 | ai/docs-skill.ts、docs-main.ts 的 docs:ai-generate-image |
-| 媒体分析 | 需要可用的媒体服务，可能发送图片、视频或地址和分析要求，当前默认不开放 | ai/docs-skill.ts、docs-main.ts 的 docs:analyze-media |
-| Genspark 登录与账号 | 原版保留登录和账号查询分支，需登录操作或已有账号凭据，普通 MiMo 请求不依赖该账号 | AiPanel.tsx、docs-main.ts 的 ai:gsk-login 和 ai:gsk-status |
-
-Zotero 引用通过本机 127.0.0.1 端口 23116 联系桌面程序，见 docs/src/main/zotero-wire.ts。文献库同步取决于 Zotero 自身设置。邮件合并原先读取本地收件人表并输出文件。MCP 和自动更新检查关闭，搜索库的匿名 Parallel MCP 备用请求也已移除。工作台引擎以独立 Electron 源码模式启动，未打包模式下统计客户端没有上报密钥。
-
-实测已发布启动包，合成合同打开、编辑、保存和重开时，Word 渲染页发往外部的 HTTP(S) 请求为 0。仅测量此页面流程，不涵盖主进程、外部浏览器或模型调用。证据在 .evidence/published-single-035.log。上述相对原版文件路径位于固定的 GenOffice-KW 工程，未改动参考源码。
+在「审阅 → 比较」选择一份未加密 DOCX。以当前正文为左侧基准，所选文件为对照，按段落列出文字差异。比较包含未保存的正文，不对比样式，不替换当前文件，不授予对照文件写权限。结果为比较时的快照。
 
 ## Excel 工作台
 
@@ -77,7 +64,7 @@ node scripts/desktop-test.mjs --published --context-menu
 node scripts/native-test.mjs --composer
 node scripts/native-test.mjs --sheets --composer
 node scripts/native-test.mjs --turn
-node scripts/native-test.mjs --turn --live
+node scripts/native-test.mjs --offline
 node scripts/native-test.mjs --single
 node scripts/desktop-test.mjs --published --single --ribbon
 node scripts/native-test.mjs --ribbon
@@ -87,23 +74,18 @@ node scripts/native-test.mjs --sheets --analysis --immediate
 node scripts/native-test.mjs --sheets --recover-book
 npm.cmd run dev
 pwsh -NoProfile -File scripts/package.ps1
-node scripts/desktop-test.mjs --ribbon
+node scripts/desktop-test.mjs --ribbon --offline
 ```
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头和横向滚动。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.5/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.3.6/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
-tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。以下命令会消耗真实模型用量，按验收需要运行。
+tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
 
 ```powershell
-node scripts/native-test.mjs --live
-node scripts/native-test.mjs --live --blank
-node scripts/native-test.mjs --live --presets
-node scripts/native-test.mjs --live --overlap
-node scripts/native-test.mjs --live --batch
-node scripts/native-test.mjs --sheets --live
-node scripts/native-test.mjs --sheets --analysis --live
+node scripts/desktop-test.mjs --published --live --ribbon
+node scripts/desktop-test.mjs --published --turn --live
 node scripts/desktop-test.mjs --live --ribbon --drawer --sheets --analysis
 ```
 

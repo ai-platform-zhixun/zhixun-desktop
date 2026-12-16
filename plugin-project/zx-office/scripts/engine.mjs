@@ -29,7 +29,7 @@ const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite
 // The editor is on a separate loopback origin. Embed the same local desktop
 // resource there so the browser never needs access to the parent scheme.
 const brand = 'data:image/png;base64,' + (await readFile(resolve(plugin,'../../apps/desktop/resources/dce-harness/icon.png'))).toString('base64')
-const provider = await readFile(join(plugin,'src/provider.ts'),'utf8')
+import {localOnly,localPreload} from './local-only.mjs'
 const bridge = await readFile(join(plugin,'src/editor.ts'), 'utf8')
 function replace(text, original, substitution) {
   assert.equal(text.split(original).length, 2, 'GenOffice hook changed: ' + original)
@@ -63,26 +63,13 @@ const adapter = {
     }
     source = singleDocument(file,source,replace)
     source = withHistory(file,source,replace)
+    source = localOnly(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
     if (protectedSource !== undefined) {
       if (!file.endsWith('/AiPanel.tsx')) return protectedSource
       source = protectedSource
     }
     source = withTurnReview(file, source, replace)
-    if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
-      // The renderer receives the configured model but never sees a credential
-      // or controls the destination of an authenticated request.
-      const insert = "const SETTINGS_PATH = () => userDataPath('ai-settings.json')"
-      let code = replace(source, insert, insert + '\n' + provider)
-      code = replace(code, 'const settings = resolveAiSettings(stored, defaultAiSettings())','const settings = officeSettings(stored, false)')
-      assert.equal(code.split('const settings = sanitizeAiSettings(request.settings)').length,3)
-      code=code.replaceAll('const settings = sanitizeAiSettings(request.settings)', 'const settings = officeSettings(sanitizeAiSettings(request.settings), true)')
-      code=replace(code, 'const sanitized = sanitizeAiSettings(settings)', 'const sanitized = officeSettings(sanitizeAiSettings(settings), false)')
-      return code
-    }
-    if (file.endsWith('/packages/ai-provider/src/model-heuristics.ts')) {
-      return replace(source, 'minimax-m|deep-?seek-(v4|flash)', 'mimo-v2\\.6-|minimax-m|deep-?seek-(v4|flash)')
-    }
     if (file.endsWith('/apps/docs/src/renderer/components/ribbon-tabs.tsx'))return source.replaceAll('GenOffice Docs','智询文档')
     if (file.endsWith('/apps/docs/src/renderer/i18n/app/zh.ts'))return source.replaceAll('Genspark 账号','智询账号').replaceAll('登录 Genspark','登录智询')
     if (file.endsWith('/apps/docs/src/renderer/ai/revision-author.ts')) {
@@ -177,7 +164,7 @@ const adapter = {
       return replace(code, '  const server = createServer((req, res) => {',
         '  const server = createServer((req, res) => {\n' +
         '    res.setHeader("Referrer-Policy", "no-referrer")\n' +
-        '    res.setHeader("Content-Security-Policy", "frame-ancestors " + process.env.ZX_PARENT_ORIGIN)\n')
+        '    res.setHeader("Content-Security-Policy", "frame-ancestors " + process.env.ZX_PARENT_ORIGIN + "; default-src \'self\' blob: data:; script-src \'self\' \'unsafe-inline\' \'unsafe-eval\' blob:; style-src \'self\' \'unsafe-inline\'; connect-src \'self\' ws://127.0.0.1:" + config.port + " blob: data:; object-src \'none\'; form-action \'none\'; base-uri \'none\'")\n')
     }
     if (file.endsWith('/apps/shell/src/main/index.ts')) {
       return replace(source, 'enabled: saved.mcpEnabled === true,',
@@ -210,11 +197,15 @@ for (const app of ['docs','sheets','shell']) {
     build: { outDir: join(destination,'out'), emptyOutDir: true, ...(app === 'shell' ? { externalizeDeps:false } : {}) } })
   await cp(join(root,'package.json'),join(destination,'package.json'))
   if (app === 'shell') {
+    const manifest=JSON.parse(await readFile(join(root,'package.json'),'utf8'))
+    manifest.main='out/main/local-only.cjs'
+    await writeFile(join(destination,'package.json'),JSON.stringify(manifest))
+    await cp(join(plugin,'src/local-only.cjs'),join(destination,manifest.main))
     await mkdir(join(destination,'web-preloads'),{recursive:true})
     for (const file of ['client.js','preload-docs.js','preload-sheets.js']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
-      if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")'))
+      if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;'))
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
     async selectWorkbook(choice) {`)
@@ -226,11 +217,11 @@ for (const app of ['docs','sheets','shell']) {
       ...typeof input.unsavedNew === "boolean" ? { unsavedNew:input.unsavedNew } : {},
       ...typeof input.automaticRecoveryDisabled === "boolean" ? { automaticRecoveryDisabled:input.automaticRecoveryDisabled } : {},
       ...typeof input.passwordProtected === "boolean" ? { passwordProtected:input.passwordProtected } : {},`)
-        await writeFile(output,code)
+        await writeFile(output,localPreload(code,'sheets'))
       }
       else {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
-        await writeFile(output,replace(singleDocumentPreload(await readFile(input,'utf8'),replace),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
+        await writeFile(output,replace(localPreload(singleDocumentPreload(await readFile(input,'utf8'),replace),'docs'),hook,hook+'\n    zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),'))
       }
     }
   }

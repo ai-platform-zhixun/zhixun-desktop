@@ -11,6 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { nativePicker } from './history-test.mjs'
+import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
 const lab = resolve(root,'../KnowWork-research')
@@ -26,6 +27,7 @@ async function digest() {
   return hash.digest('hex')
 }
 const expected = await digest()
+const cleanup = process.argv.includes('--published') ? undefined : await captureOfficeBuild(installer,version)
 const socket = createServer().listen(0,'127.0.0.1')
 await once(socket,'listening')
 const {port} = socket.address()
@@ -241,7 +243,10 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--single')) {
+  if (process.argv.includes('--offline')) {
+    const {verifyOffline}=await import('./offline-test.mjs')
+    await verifyOffline({page,frame,editor,file})
+  } else if (process.argv.includes('--single')) {
     const {verifySingleDocument}=await import('./single-document-test.mjs')
     await verifySingleDocument({page,frame,editor,profile:engine,out:resolve(import.meta.dirname,'../.evidence')})
     console.log('Word frame external HTTP(S) requests in local editing test',externalRequests)
@@ -322,4 +327,8 @@ try {
   if (exited) await exited
   assert.equal(dirname(await realpath(profile)),dir)
   await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:400})
+}
+if (cleanup) {
+  assert.equal(await digest(),expected,'Office installer changed during acceptance')
+  await cleanup()
 }

@@ -84,7 +84,10 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if (process.argv.includes('--context-menu')) {
+  if (process.argv.includes('--offline')) {
+    const {verifyOffline}=await import('./offline-test.mjs')
+    await verifyOffline({page,frame,editor,file})
+  } else if (process.argv.includes('--context-menu')) {
     const {verifyContextMenu}=await import('./context-menu-test.mjs')
     await verifyContextMenu({app,page,frame,editor,composer,out})
   } else if (process.argv.includes('--composer')) {

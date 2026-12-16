@@ -1,3 +1,4 @@
+import { startModelBridge, type ModelHost } from './model.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdir, access, writeFile, readFile } from 'node:fs/promises'
@@ -11,7 +12,7 @@ declare const RUNTIME: string
 declare const ELECTRON: string
 export const name = 'zx-office'
 export const inject = ['connection']
-type Host = {
+type Host = ModelHost & {
   get(service: 'connection'): { fetch: { register(route: {
     path: string; methods: ['POST']; requestBody: 'buffered'; fetch(request: Request): Promise<Response>
   }): () => Promise<void> } }
@@ -31,7 +32,7 @@ export class OfficeService {
   private pending?: Promise<string>
   private closed = false
   private origin?: string
-  constructor(private readonly profile: string) {}
+  constructor(private readonly profile: string, private readonly host?:ModelHost) {}
   start(origin: string) {
     if (this.closed || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin))) throw Error('仅支持本机预览')
     if (this.pending && this.origin !== origin) throw Error('请从原智询窗口打开')
@@ -62,15 +63,19 @@ export class OfficeService {
     for (const [key,value] of Object.entries(process.env)) {
       if (/^(systemroot|windir|temp|tmp|appdata|localappdata|programfiles(\(x86\))?|programdata|userprofile|homedrive|homepath|path|comspec|username|systemdrive|pathext|processor_architecture|number_of_processors)$/i.test(key)) env[key] = value
     }
+    const bridge = await startModelBridge(this.host)
+    if(this.closed){bridge.close();throw Error('预览已退出')}
     Object.assign(env, { GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
-      ZX_OFFICE_MIMO_KEY: process.env.MIMO_API_KEY ?? '', ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0' })
-    if (this.closed) throw Error('预览已退出')
-    const child = this.child = spawn(ELECTRON, [join(RUNTIME,'shell'), '--web-server','--web-only',
+      ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0' })
+    let child: ChildProcess
+    try { child = this.child = spawn(ELECTRON, [join(RUNTIME,'shell'), '--web-server','--web-only',
       '--web-host','127.0.0.1','--web-port',String(port)], { env, cwd: RUNTIME, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
+    } catch(err) {bridge.close();throw err}
+    child.once('close',()=>bridge.close())
     let error = ''
     child.stdout?.resume()
-    child.stderr?.on('data', data => { error = (error + String(data)).replaceAll(token,'[redacted]').slice(-900) })
+    child.stderr?.on('data', data => { error = (error + String(data)).replaceAll(token,'[redacted]').replaceAll(bridge.secret,'[redacted]').slice(-900) })
     child.on('error', err => { error = err.message })
     child.once('exit', () => { if (this.child === child) { this.child = undefined; this.pending = undefined } })
     for (let i = 0; i < 100; i++) {
@@ -87,7 +92,7 @@ export class OfficeService {
   close() { this.closed = true; this.child?.kill() }
 }
 export function apply(ctx: Host) {
-  const service = new OfficeService(join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview'))
+  const service = new OfficeService(join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview'),ctx)
   ctx.effect(() => {
     const unregister = ctx.get('connection').fetch.register({
       path: '/api/zx-office', methods: ['POST'], requestBody: 'buffered',
