@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type { StreamChunk } from '../../../packages/llm/llm/src/types.ts'
 
-type Message = {
-  id:string; role:string; source?:{kind:string}
-  content:readonly {type:string;text?:string}[]
-}
+import { personalPreferences, taskBrief, visibleText, type Line, type Message, type WordContext } from './word-context.ts'
 type Session = { id:string; deriveMessages():readonly Message[] }
 type Agent = {
   status:string; session:Session
@@ -17,7 +14,10 @@ type Step = {agent:Agent;messages:Message[];turn:number;signal:AbortSignal}
 type Decision = {kind:string}
 type Summary = {sessionId:string; updatedAt?:number; projections?:{values:{title?:string}}}
 export type WordHost = {
+  get(name:'mnemonMemory'):unknown
+  get(name:'sessionQuery'):{readEvent(input:object,signal:AbortSignal):Promise<{target:{type:string;data:Message}}>}
   get(name:'workspaceRegistry'):{
+    defaultWorkspaceId?:string
     get(id:string):{sessionIds:readonly string[];title:string}|undefined
     archivedSessionIds:readonly string[]
   }
@@ -30,38 +30,34 @@ export type WordHost = {
   get(name:'sessions'):{flush(session:Session):Promise<boolean>}
   on(name:'agent/pre-step',fn:(step:Step,next:()=>Promise<Decision>)=>Promise<Decision>):void
   on(name:'llm/stream',fn:(input:{sessionId?:string;signal?:AbortSignal},next:()=>AsyncIterable<StreamChunk>)=>AsyncIterable<StreamChunk>):void
-  on(name:'session/event',fn:(session:Session,event:{type:string;data:{turn:number}})=>void):void
+  on(name:'session/event',fn:(session:Session,event:{seq:number;type:string;data:{turn:number;id?:string}})=>void):void
 }
-type Line = {role:'user'|'assistant';text:string}
 type Scope = {workspace:string;doc:string;session:string}
 type Job = Scope & {
   id:string;agent:Agent;turn?:number;signal?:AbortSignal
   start:PromiseWithResolvers<boolean>;end:PromiseWithResolvers<boolean>
   reply:PromiseWithResolvers<string>
   update:PromiseWithResolvers<void>;preview:string;timer:NodeJS.Timeout
-  streaming:boolean;settling:boolean
+  streaming:boolean;settling:boolean;lines:Line[];note:string;noteLength:number
 }
 const unavailable = '会话已删除、已归档或不属于当前工作区，请重新选择。'
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 
-/** Preserve complete recent exchanges within the editor budget. The host retains the history. */
-export function wordContext(lines:Line[],limit=12000) {
-  let remaining=limit
-  let start=lines.length
-  for(let i=lines.length-1;i>=0;i--){
-    const line=lines[i]!
-    remaining-=line.text.length
-    if(remaining<0 || lines.length-i>24)break
-    if(line.role==='user')start=i
-  }
-  return lines.slice(start)
-}
-
-function transcript(session:Session):Line[]{
+type Entry={doc:string;message:string;note:number;seq:number}
+const noteLabel='\n\n已确认的任务摘要：\n'
+function transcript(session:Session,entries:Entry[],doc:string,shared:boolean,showNote=false):Line[]{
+  const turns=new Map(entries.map(row=>[row.message,row]))
+  // An orphan reply after host compaction has no verifiable document parent.
+  let include=false
   return session.deriveMessages().flatMap((m):Line[]=>{
     if(m.role!=='assistant' && !(m.role==='user'&&m.source?.kind==='user'))return []
-    const text=m.content.filter(p=>p.type==='text').map(p=>p.text).join('\n').trim()
-    return text?[{role:m.role,text}]:[]
+    let text=visibleText(m)
+    if(m.role==='user'){
+      const entry=turns.get(m.id)
+      include=entry?entry.doc===doc:!(shared&&text.startsWith('Word · '))
+      if(entry?.note&&!showNote)text=text.slice(0,-entry.note-noteLabel.length)
+    }
+    return include&&text?[{role:m.role,text}]:[]
   })
 }
 
@@ -100,6 +96,10 @@ export class WordSessions {
     this.host=host
     this.db=new DatabaseSync(path)
     this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS links (workspace TEXT, doc TEXT, session TEXT, PRIMARY KEY(workspace,doc,session))')
+    this.db.exec(`CREATE TABLE IF NOT EXISTS word_turns (
+      workspace TEXT NOT NULL, doc TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
+      seq INTEGER NOT NULL, note INTEGER NOT NULL, PRIMARY KEY(workspace,session,message)
+    )`)
     host.on('agent/pre-step',async(step,next)=>{
       const job=this.jobs.get(step.agent.session.id)
       if(job && step.agent===job.agent && step.messages.some(m=>m.id===job.id)){
@@ -117,6 +117,10 @@ export class WordSessions {
     })
     host.on('session/event',(session,event)=>{
       const job=this.jobs.get(session.id)
+      if(job && session===job.agent.session && event.type==='user/message' && event.data.id===job.id){
+        this.db.prepare('INSERT OR IGNORE INTO word_turns VALUES(?,?,?,?,?,?)')
+          .run(job.workspace,job.doc,job.session,job.id,event.seq,job.noteLength)
+      }
       if(job && session===job.agent.session && event.type==='turn/end' && (job.turn===undefined||job.turn===event.data.turn)){
         this.release(job,job.streaming && !job.signal?.aborted)
       }
@@ -167,10 +171,41 @@ export class WordSessions {
     if(!('agent' in found))throw Error(unavailable)
     return found.agent
   }
-  private async begin(scope:Scope,name:string,text:string){
+  /** Session references only. Re-read a confirmed note from its original event after compaction. */
+  private async history(scope:Scope,agent:Agent,signal:AbortSignal,display=false){
+    const {workspace,doc,session}=scope
+    const entries=this.db.prepare('SELECT doc,message,seq,note FROM word_turns WHERE workspace=? AND session=? ORDER BY seq')
+      .all(workspace,session) as Entry[]
+    const shared=!!this.db.prepare('SELECT 1 FROM links WHERE workspace=? AND session=? AND doc<>?').get(workspace,session,doc)
+    const lines=transcript(agent.session,entries,doc,shared,display)
+    const last=entries.findLast(entry=>entry.doc===doc&&entry.note>0)
+    if(!last||display)return {lines,note:''}
+    let message=agent.session.deriveMessages().find(m=>m.id===last.message)
+    if(!message){
+      const record=await this.host.get('sessionQuery').readEvent({sessionId:session,seq:last.seq,before:0,after:0},signal)
+      this.linked(scope)
+      if(record.target.type==='user/message')message=record.target.data
+    }
+    if(!message||message.id!==last.message||message.source?.kind!=='user')throw Error('请核对任务摘要来源。')
+    const note=visibleText(message).slice(-last.note)
+    return {lines,note}
+  }
+  /** The frame supplies only a one-turn capability. Validate it again for every tool round. */
+  modelContext(run:string):WordContext{
+    const job=[...this.jobs.values()].find(candidate=>candidate.id===run)
+    if(!job||!job.streaming||job.settling||job.signal?.aborted)throw Error('本轮已结束。')
+    this.linked(job)
+    const preferences=this.host.get('mnemonMemory')?personalPreferences(job.agent.session.deriveMessages()):''
+    return {lines:job.lines,session:job.session,note:job.note,preferences}
+  }
+  private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous=''){
     const {workspace,doc}=scope
     const controller=this.host.get('sessionController')
     let {session}=scope
+    if(note){
+      if(!previous||session&&previous!==session)throw Error('请选择当前文档的来源会话。')
+      this.linked({...scope,session:previous})
+    }
     if(!session){
       this.members(workspace)
       session=randomUUID()
@@ -181,19 +216,23 @@ export class WordSessions {
     }
     const agent=await this.agent({workspace,doc,session})
     if(agent.status!=='idle'||this.jobs.has(session))throw Error('这条会话正在回复，请稍后再发。')
-    const context=wordContext(transcript(agent.session))
-    const job:Job={workspace,doc,session,agent,id:randomUUID(),streaming:false,settling:false,
+    const old=await this.history({workspace,doc,session},agent,signal)
+    signal.throwIfAborted()
+    this.linked({workspace,doc,session})
+    if(note)this.linked({...scope,session:previous})
+    if(agent.status!=='idle'||this.jobs.has(session))throw Error('这条会话正在回复，请稍后再发。')
+    const job:Job={workspace,doc,session,agent,lines:old.lines,note:note||old.note,noteLength:note.length,id:randomUUID(),streaming:false,settling:false,
       update:Promise.withResolvers(),preview:'',start:Promise.withResolvers(),end:Promise.withResolvers(),reply:Promise.withResolvers(),
       timer:setTimeout(()=>this.cancel(job),30000)}
     this.jobs.set(session,job)
     try{
       agent.followup(Object.freeze({id:job.id,role:'user',source:Object.freeze({kind:'user'}),
-        content:Object.freeze([Object.freeze({type:'text',text:'Word · '+name+'\n'+text})])}))
+        content:Object.freeze([Object.freeze({type:'text',text:'Word · '+name+'\n'+text+(note?noteLabel+note:'')})])}))
       if(!await job.start.promise||job.signal?.aborted)throw Error('智询未能启动本轮，请检查模型与会话状态。')
       this.linked(job)
       clearTimeout(job.timer)
       job.timer=setTimeout(()=>this.cancel(job),600000)
-      return {session,run:job.id,context}
+      return {session,run:job.id}
     }catch(error){this.cancel(job);throw error}
   }
   async request(value:Record<string,unknown>,signal:AbortSignal):Promise<unknown>{
@@ -212,9 +251,11 @@ export class WordSessions {
         .sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0))
         .map(item=>({id:item.sessionId,title:item.projections?.values.title||'未命名会话',updated:item.updatedAt}))
     }
-    if(op==='read'){
+    if(op==='read'||op==='summary'){
       const agent=await this.agent(scope)
-      return transcript(agent.session).slice(-200)
+      const {lines,note}=await this.history(scope,agent,signal,op==='read')
+      this.linked(scope)
+      return op==='summary'?taskBrief(lines,note):lines.slice(-200)
     }
     if(op==='bind'){
       if(value.firstSave===true && typeof value.previous==='string'&&uuid.test(value.previous)){
@@ -223,6 +264,7 @@ export class WordSessions {
         for(const row of this.db.prepare('SELECT session FROM links WHERE workspace=? AND doc=?').all(workspace,previous)){
           if(typeof row.session==='string'&&active.has(row.session))this.link(workspace,doc,row.session)
         }
+        this.db.prepare('UPDATE word_turns SET doc=? WHERE workspace=? AND doc=?').run(doc,workspace,previous)
         return true
       }
       const previous=value.previous
@@ -232,14 +274,16 @@ export class WordSessions {
       return true
     }
     if(op==='start'&&typeof text==='string'&&text.trim()&&text.length<=100000&&typeof name==='string'&&name.length<=256){
-      return this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim())
+      const {note='',previous=''}=value
+      if(typeof note!=='string'||note.length>1600||typeof previous!=='string')throw Error('任务摘要无效。')
+      return this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous)
     }
     if(op==='saved'&&typeof run==='string'&&typeof name==='string'&&name.length<=256){
       const edit=this.edits.get(run)
       if(!edit||edit.session!==session||edit.workspace!==workspace||edit.doc!==doc)return false
       this.linked(scope)
       this.edits.delete(run)
-      const saved=await this.begin(scope,name,'保存文档')
+      const saved=await this.begin(scope,name,'保存文档',signal)
       return this.request({...scope,run:saved.run,op:'finish',text:'已保存。'},signal)
     }
     const job=this.jobs.get(session)

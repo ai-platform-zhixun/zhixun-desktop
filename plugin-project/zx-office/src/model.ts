@@ -2,18 +2,24 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import type { GenerateOptions, StreamChunk } from '../../../packages/llm/llm/src/types.ts'
+import { editorHistory } from './word-context.ts'
+import type { WordSessions } from './word-sessions.ts'
 
 type Target = Pick<GenerateOptions,'provider'|'model'|'reasoningEffort'>
 export type ModelHost = {
   get(service:'agentDefaultModel'): { currentSelection(): Target } | undefined
-  get(service:'llm'): { stream(options:GenerateOptions): AsyncIterable<StreamChunk> } | undefined
+  get(service:'llm'): {
+    stream(options:GenerateOptions): AsyncIterable<StreamChunk>
+    resolveModelInfo?(provider:string,model:string,signal:AbortSignal):Promise<{context?:{contextWindow:number};defaultMaxTokens?:number}>
+  } | undefined
 }
 type Tool = { name:string; description:string; inputSchema:Record<string,unknown> }
 type Call = { id:string; name:string; input:Record<string,unknown> }
 type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
-type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number}
+type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string}
+type WordLookup=Pick<WordSessions,'modelContext'>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
 function history(messages:Turn[],target:Target) {
@@ -36,8 +42,8 @@ function history(messages:Turn[],target:Target) {
   return result as unknown as GenerateOptions['messages']
 }
 
-// No session ID, tools service, credential or provider URL crosses this boundary.
-export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal) {
+// Session routing, memory and model selection are resolved on the host, never from editor settings.
+export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
   const target=host?.get('agentDefaultModel')?.currentSelection()
   const llm=host?.get('llm')
   if(!target?.model || !target.provider || !llm) {
@@ -56,9 +62,24 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
   const deltas=new Set<number>()
   let stopReason='stop'
   let finished=false
-  for await (const chunk of llm.stream({...target, signal,
+  let messages=input.messages
+  let sessionId:GenerateOptions['sessionId']
+  if(input.zxRun!==undefined){
+    if(!words||typeof input.zxRun!=='string')throw Error('本轮未绑定。')
+    const info=await llm.resolveModelInfo?.(target.provider,target.model,signal)
+    const context=words.modelContext(input.zxRun)
+    sessionId=context.session as GenerateOptions['sessionId']
+    const reserve=Math.max(1024,input.maxTokens||info?.defaultMaxTokens||4096)
+    try{
+      messages=[...editorHistory(context,info?.context?.contextWindow,reserve,{system:input.system,messages,tools}),...messages]
+    }catch(error){
+      yield {type:'error',error:error instanceof Error?error.message:'请缩小选区后重试。'}
+      return
+    }
+  }
+  for await (const chunk of llm.stream({...target, signal,...(sessionId?{sessionId}:{}),
     system:input.system+'\n只使用提供的本地编辑工具。禁止网页检索、远程图片、外链和云端媒体操作。',
-    messages:history(input.messages,target),tools,
+    messages:history(messages,target),tools,
     ...(Number.isSafeInteger(input.maxTokens) && Number(input.maxTokens)>0 ? {maxTokens:Math.min(65536,Number(input.maxTokens))}:{})
   })) {
     signal.throwIfAborted()
@@ -91,7 +112,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
   yield {type:'done',stopReason}
 }
 
-export async function startModelBridge(host?:ModelHost) {
+export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
   const secret=randomBytes(32).toString('hex')
   const server=createServer(async(req,res)=>{
     if(req.method!=='POST'||req.url!=='/model'||req.headers.authorization!=='Bearer '+secret||req.headers.origin) {
@@ -110,7 +131,7 @@ export async function startModelBridge(host?:ModelHost) {
       }
       const input=JSON.parse(Buffer.concat(parts).toString())
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
-      for await (const event of modelEvents(host,input,signal)) {
+      for await (const event of modelEvents(host,input,signal,words)) {
         if(!res.write(JSON.stringify(event)+'\n')) await once(res,'drain',{signal})
       }
     } catch {

@@ -31,8 +31,8 @@ try{
   send('口径是什么？')
   await agent.whenIdle()
   words.link(scope.workspace,scope.doc,scope.session)
-  const job=await request('start',{text:'改两段',name:'经营月报.docx'}) as {context:{text:string}[];run:string}
-  assert.equal(job.context.at(-1)?.text,'财务已确认环比口径。')
+  const job=await request('start',{text:'改两段',name:'经营月报.docx'}) as {run:string}
+  assert.equal(words.modelContext(job.run).lines.at(-1)?.text,'财务已确认环比口径。')
   await request('progress',{run:job.run,text:'已应用'})
   await request('finish',{run:job.run,text:'已应用，未保存。',mutated:true})
   await agent.whenIdle()
@@ -46,7 +46,14 @@ try{
   await agent.whenIdle()
   assert.equal(await request('saved',{run:job.run,name:'经营月报.docx'}),false)
   assert.equal((await request('read') as {text:string}[]).at(-1)?.text,'已保存。')
+  const note='只比较十一月的已结算订单'
+  const confirmed=await request('start',{text:'复核',name:'经营月报.docx',previous:scope.session,note}) as {run:string}
+  await request('finish',{run:confirmed.run,text:'已核对。'})
+  await agent.whenIdle()
+  assert.ok((await request('summary') as string).startsWith(note))
   const pending=await request('start',{text:'第二项',name:'经营月报.docx'}) as {run:string}
+  assert.equal(words.modelContext(pending.run).note,note)
+  assert.ok(words.modelContext(pending.run).lines.every(line=>!line.text.includes(note)))
   await request('cancel',{run:pending.run})
   await agent.whenIdle()
   assert.equal(adapter.requests.length,2)

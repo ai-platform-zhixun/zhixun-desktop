@@ -35,7 +35,7 @@ export class OfficeService {
   private pending: Promise<string> | undefined
   private closed = false
   private origin?: string
-  constructor(private readonly profile: string, private readonly host?:ModelHost) {}
+  constructor(private readonly profile: string, private readonly host?:ModelHost, private readonly words?:WordSessions) {}
   start(origin: string) {
     if (this.closed || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin))) throw Error('仅支持本机预览')
     if (this.pending && this.origin !== origin) throw Error('请从原智询窗口打开')
@@ -67,7 +67,7 @@ export class OfficeService {
     for (const [key,value] of Object.entries(process.env)) {
       if (/^(systemroot|windir|temp|tmp|appdata|localappdata|programfiles(\(x86\))?|programdata|userprofile|homedrive|homepath|path|comspec|username|systemdrive|pathext|processor_architecture|number_of_processors)$/i.test(key)) env[key] = value
     }
-    const bridge = await startModelBridge(this.host)
+    const bridge = await startModelBridge(this.host,this.words)
     if(this.closed){bridge.close();throw Error('预览已退出')}
     Object.assign(env, { GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
@@ -97,9 +97,9 @@ export class OfficeService {
 }
 export function apply(ctx: Host) {
   const profile=join(process.env.DSH_HOME || join(homedir(),'.dsh'),name,'word-preview')
-  const service=new OfficeService(profile,ctx)
   mkdirSync(profile,{recursive:true})
   const words=new WordSessions(ctx,join(profile,'word-links.sqlite'))
+  const service=new OfficeService(profile,ctx,words)
   const lifetime=new AbortController()
   const captures=new Set<Promise<unknown>>()
   ctx.on('session/event',(session,event)=>{
@@ -131,6 +131,7 @@ export function apply(ctx: Host) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
+              if(op==='personal')return reply({value:ctx.get('workspaceRegistry').defaultWorkspaceId??null})
               if(['inspect','delivery','original'].includes(op)){
                 words.assertMember(input.workspace,input.session)
                 const value=await delivery(ctx,profile,input,signal)

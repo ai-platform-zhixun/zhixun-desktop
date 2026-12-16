@@ -51,5 +51,9 @@
 .zx-word-sessions button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
 .zx-word-sessions button:disabled{opacity:.5;cursor:default}
 .zx-word-sessions select{color:inherit;font:inherit;max-width:100%;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);padding:5px;background:var(--surface)}
+.zx-word-sessions section{padding:6px 0;min-width:0}
+.zx-word-sessions section textarea{display:block;box-sizing:border-box;width:100%;resize:vertical;margin:5px 0;padding:6px 8px;font:inherit;color:inherit;background:var(--surface);border-radius:6px;border:1px solid var(--border)}
+.zx-word-sessions section>div{display:flex;justify-content:flex-end;gap:6px}
+.zx-word-sessions section button:last-child{font-weight:600;background:color-mix(in srgb,currentColor 8%,transparent)}
 .zx-word-sessions small{font-size:12px;overflow-wrap:anywhere}
 .zx-word-sessions [role=alert]{color:var(--danger,currentColor)}

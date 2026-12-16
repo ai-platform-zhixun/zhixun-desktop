@@ -5,7 +5,6 @@ import type { OfficeView } from './client'
 type Store<T>={list:{getSnapshot():T;subscribe(fn:()=>void):()=>void}}
 type Workspace={workspaceId:string;title:string;sessionIds:string[]}
 export type WordClient = {
-  get(service:'sessions'):Store<{byId:Record<string,{id:string;retainedBy:{mainView?:number}}>}>
   get(service:'workspaces'):Store<{items:Workspace[];archivedSessionIds:string[]}>
   uiWorkspace:{openSession(id:string):void}
 }
@@ -20,40 +19,49 @@ async function send<T>(input:object){
   return body.value as T
 }
 
-/** Keep document binding independent of the foreground chat within a workspace. */
+/** File entry uses the automatic workspace. Deliveries explicitly carry their own scope. */
 export function wordClient(ctx:WordClient,view:OfficeView,show:(id?:string)=>void){
-  const sessions=ctx.get('sessions').list
   const groups=ctx.get('workspaces').list
   let source:(Coordinates&{path:string})|undefined
   let chosen=''
-  let active=''
+  let personal=''
+  let boundPath:string|undefined
   let opening=false
-  const workspace=()=>{
-    const current=Object.values(sessions.getSnapshot().byId).find(item=>item.retainedBy.mainView)?.id
-    const {items}=groups.getSnapshot()
-    const selected=items.find(item=>current&&item.sessionIds.includes(current))
-    if(selected)chosen=selected.workspaceId
-    return selected??items.find(item=>item.workspaceId===chosen)??(items.length===1?items[0]:undefined)
-  }
+  let generation=0
   const state=()=>{
-    const item=workspace()
     const {items}=groups.getSnapshot()
-    return {workspace:item?.workspaceId??'',title:item?.title||'默认工作区',
-      choices:items.map(row=>({id:row.workspaceId,title:row.title||'默认工作区'}))}
+    const item=items.find(row=>row.workspaceId===chosen)
+    const title=(row:Workspace)=>row.workspaceId===personal?'个人工作区':row.title||'默认工作区'
+    return {workspace:item?.workspaceId??'',title:item?title(item):'',
+      choices:items.map(row=>({id:row.workspaceId,title:title(row)}))}
   }
-  function refresh(){
-    const now=state().workspace
-    if(active===now)return
-    active=now
-    source=undefined
-    view.notifyWord()
+  // Only an explicit source card or a conscious choice overrides the profile default.
+  // Never move an open document to the workspace of an unrelated foreground chat.
+  const refresh=()=>{
+    const {items,archivedSessionIds}=groups.getSnapshot()
+    const pending=source
+    if((chosen&&!items.some(item=>item.workspaceId===chosen))||
+      (pending&&(archivedSessionIds?.includes(pending.session)||!items.some(item=>item.sessionIds.includes(pending.session))))){
+      generation++
+      chosen=''
+      source=undefined
+      view.notifyWord()
+    }
   }
-  const off=[sessions.subscribe(refresh),groups.subscribe(refresh)]
-  refresh()
+  const off=[groups.subscribe(refresh)]
   view.word=async input=>{
     const {op,session,doc,path}=input
     if(op==='workspace'){
-      if(typeof input.choose==='string'){chosen=input.choose;active=state().workspace}
+      const ticket=++generation
+      const id=await send<string|null>({op:'personal'})
+      if(ticket!==generation)throw Error('当前文档已切换。')
+      const {items}=groups.getSnapshot()
+      personal=id??''
+      const same=path===boundPath||input.firstSave===true
+      if(source&&path===source.path)chosen=source.workspace
+      else if(typeof input.choose==='string')chosen=input.choose
+      else if(!same||!chosen)chosen=items.some(row=>row.workspaceId===personal)?personal:(items.length===1?items[0]!.workspaceId:'')
+      boundPath=typeof path==='string'?path:undefined
       return state()
     }
     const current=state().workspace
@@ -75,7 +83,7 @@ export function wordClient(ctx:WordClient,view:OfficeView,show:(id?:string)=>voi
       }
       return {rows:await send(input)}
     }
-    if(!['check','finish','cancel','start','read','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
+    if(!['summary','check','finish','cancel','start','read','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
     return send(input)
   }
   function Action({actionUrl,pending,available}:Action){
@@ -108,8 +116,7 @@ export function wordClient(ctx:WordClient,view:OfficeView,show:(id?:string)=>voi
         if(view.state.dirty&&file.path!==view.state.path)throw Error('请先保存当前文档。')
         if(view.state.writing)throw Error('请先停止生成。')
         if(!groups.getSnapshot().items.some(row=>row.workspaceId===point.workspace&&row.sessionIds.includes(session)))throw Error('来源会话不可用。')
-        chosen=point.workspace
-        if(state().workspace!==point.workspace)throw Error('请先切回来源工作区。')
+        generation++
         source={...point,path:file.path}
         await view.request('delivery',{path:file.path})
         view.hasSession=true

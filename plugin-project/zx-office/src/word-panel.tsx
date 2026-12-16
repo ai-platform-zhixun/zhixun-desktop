@@ -22,6 +22,9 @@
   const [zxSpace,zxSetSpace]=useState<ZxSpace>()
   const [zxRows,zxSetRows]=useState<ZxRow[]>([])
   const [zxId,zxSelect]=useState('')
+  const [zxReview,zxSetReview]=useState<'continue'|'note'|''>('')
+  const [zxSummary,zxSetSummary]=useState('')
+  const zxTransfer=useRef<{previous:string;note:string}|undefined>(undefined)
   const [zxReady,zxEnable]=useState(false)
   const [zxIssue,zxReport]=useState('')
   const [zxLegacy,zxSetLegacy]=useState(false)
@@ -55,12 +58,13 @@
   }
   async function zxBegin(instruction:string,pending:{aborted:boolean},generation:number,original:typeof editor.state.doc,range:typeof editor.state.selection){
     const bound=zxBound.current
+    if(zxReview)throw Error('请先确认或取消任务摘要。')
     if(!bound)throw Error('请先选择会话。')
     await zxSaving.current
     if(pending.aborted||generation!==currentDocGeneration()||bound!==zxBound.current)return
     const name=bound.path.split(/[\\/]/).pop()||'未命名文档'
-    const result=await zxCall<{run:string;session:string;context:{role:'user'|'assistant';text:string}[]}>({
-      op:'start',...bound,name,text:instruction
+    const result=await zxCall<{run:string;session:string}>({
+      op:'start',...bound,...zxTransfer.current,name,text:instruction
     })
     const {session,run}=result
     const scope={...bound,session,run}
@@ -74,7 +78,9 @@
       bound.session=session
     }
     loopRef.current?.reset()
-    loopRef.current?.restore(result.context)
+    zxTransfer.current=undefined
+    zxSetSummary('')
+    window.zxWordRun=run
     const check=async()=>{
       if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('当前文档已切换。')
       await zxCall({...scope,op:'check'})
@@ -97,6 +103,7 @@
     },2000)
     window.zxCheckTurn=check
     zxJob.current={...scope,generation,stop:()=>{
+      if(window.zxWordRun===run)delete window.zxWordRun
       clearInterval(timer)
       if(window.zxCheckTurn===check)delete window.zxCheckTurn
     }}
@@ -104,6 +111,9 @@
   async function zxLoad(pick?:string,choose?:string){
     const seq=++zxSeq.current
     const prior=zxBound.current
+    zxTransfer.current=undefined
+    zxSetReview('')
+    zxSetSummary('')
     zxBound.current=null
     zxEnable(false)
     zxReport('')
@@ -119,7 +129,7 @@
     try{
       await zxSaving.current
       if(seq!==zxSeq.current)return
-      const space=await zxCall<ZxSpace>({op:'workspace',choose})
+      const space=await zxCall<ZxSpace>({op:'workspace',choose,path:filePath||'',firstSave:!!prior&&!prior.path&&!!filePath})
       if(seq!==zxSeq.current)return
       zxSetSpace(space)
       if(!space.workspace&&!space.choices.length)zxReport('请先在智询中打开工作区。')
@@ -188,23 +198,70 @@
       window.removeEventListener('zx-word:saved',saved)
     }
   },[filePath])
+  const zxHistoryChoice=async(id:string)=>{
+    const bound=zxBound.current
+    if(id!=='continue'&&id!=='note')return zxLoad(id)
+    if(!bound?.session)return
+    zxLoadingChange(true)
+    const seq=zxSeq.current
+    try{
+      await zxSaving.current
+      const note=await zxCall<string>({...bound,op:'summary'})
+      if(seq!==zxSeq.current)return
+      zxSetSummary(note)
+      zxSetReview(id)
+      zxReport('')
+    }catch(e){if(seq===zxSeq.current)zxError(e)}
+    finally{if(seq===zxSeq.current)zxLoadingChange(false)}
+  }
+  const zxConfirm=async()=>{
+    const previous=zxBound.current?.session
+    if(!previous||!zxSummary.trim())return
+    const note=zxSummary.trim()
+    if(zxReview==='continue'){
+      const seq=zxSeq.current+1
+      await zxLoad('')
+      if(seq!==zxSeq.current||!zxBound.current||zxBound.current.session)return
+    }
+    zxTransfer.current={previous,note}
+    zxSetSummary(note)
+    zxSetReview('')
+    zxReport('')
+  }
   const zxControls=()=> <div className="zx-word-sessions" aria-label="本文会话">
     <div>
-      {zxSpace?.workspace?<span title={zxSpace.title}>{zxSpace.title||'默认工作区'}</span>:
-        <select aria-label="选择工作区" value="" onChange={e=>void zxLoad(undefined,e.target.value)}>
-          <option value="">选择工作区</option>
+      {zxSpace?.workspace&&zxSpace.choices.length===1?<span title={zxSpace.title}>{zxSpace.title}</span>:
+        <select aria-label="选择工作区" value={zxSpace?.workspace||''} disabled={busy||zxLoadingList}
+          onChange={e=>void zxLoad(undefined,e.target.value)}>
+          {!zxSpace?.workspace&&<option value="">选择工作区</option>}
           {zxSpace?.choices.map(w=><option key={w.id} value={w.id}>{w.title}</option>)}
         </select>}
       {zxReady&&zxId&&<button type="button" onClick={()=>void zxCall({...zxBound.current,op:'open'}).catch(zxError)}>完整会话</button>}
       <button type="button" disabled={busy||zxLoadingList} onClick={()=>void zxLoad('')}>新对话</button>
     </div>
     <select aria-label="本文历史" disabled={busy||zxLoadingList||!zxSpace?.workspace} value={zxId}
-      onChange={e=>void zxLoad(e.target.value)}>
+      onChange={e=>void zxHistoryChoice(e.target.value)}>
       <option value="">{zxLoadingList?'正在加载会话':'新对话 · 发送后创建'}</option>
       {zxId==='?'&&<option disabled value="?">选择本文会话，或开启新对话</option>}
       {zxRows.map(row=><option key={row.id} value={row.id}>{row.title}{row.updated?' · '+new Date(row.updated).toLocaleDateString():''}</option>)}
+      {zxReady&&zxId&&<option value="continue">接续对话</option>}
+      {zxReady&&zxId&&<option value="note">确认任务摘要</option>}
       {filePath&&<option value="old">旧版记录 · 按路径查看（只读）</option>}
     </select>
+    {zxReview&&<section>
+      <label>{zxReview==='continue'?'接续对话':'确认任务摘要'} · 核对后随下次提问保存
+        <textarea aria-label="任务摘要" maxLength={1600} rows={5} value={zxSummary}
+          onChange={e=>zxSetSummary(e.target.value)} onKeyDown={e=>e.stopPropagation()}/>
+      </label>
+      <div>
+        <button type="button" onClick={()=>{zxSetReview('');zxSetSummary('');zxTransfer.current=undefined;zxReport('')}}>取消</button>
+        <button type="button" disabled={!zxSummary.trim()||busy} onClick={()=>void zxConfirm()}>
+          {zxReview==='continue'?'带入新对话':'使用摘要'}
+        </button>
+      </div>
+    </section>}
+    {!zxReview&&zxTransfer.current&&<small>下次提问将附上已确认的摘要
+      <button type="button" onClick={()=>{zxTransfer.current=undefined;zxSetSummary('')}}>移除</button></small>}
     {zxLegacy&&<small>旧记录仅供查看，继续提问请切换会话。</small>}
     {zxIssue&&<small role="alert">{zxIssue} <button disabled={busy} onClick={()=>void zxLoad()}>重新加载</button></small>}
   </div>

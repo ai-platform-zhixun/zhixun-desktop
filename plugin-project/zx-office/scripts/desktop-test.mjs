@@ -98,6 +98,40 @@ try {
   }
   assert.ok(page,'Missing worktable')
   page.setDefaultTimeout(20000)
+  let memoryCode
+  if(process.argv.includes('--memory')){
+    assert.ok(live&&process.argv.includes('--sessions'))
+    // A fresh welcome profile may not have initialized its automatic workspace yet.
+    const workspace=page.getByRole('button',{name:/^(选择工作区|Choose workspace)$/i}).first()
+    if(!await workspace.isVisible()){
+      await page.getByRole('button',{name:/^(新建会话|New session)$/i}).first().click()
+    }
+    await workspace.filter({hasText:/默认工作区|default-workspace|Default workspace/i}).waitFor()
+    const entryLabel=/^(智询记忆管理|Zhixun Memory)$/u
+    const entry=page.getByRole('button',{name:entryLabel}).filter({visible:true}).first()
+    if(await entry.isVisible())await entry.click()
+    else {
+      await page.getByRole('button',{name:/^(更多|More)$/i}).first().click()
+      await page.getByRole('menuitem',{name:entryLabel}).click()
+    }
+    const canvas=page.getByTestId('mnemon-canvas')
+    await page.getByTestId('zx-memory-status').locator('[data-state="done"]').first().waitFor({timeout:12000}).catch(async error=>{
+      console.log('Memory page', await page.getByTestId('zx-memory-status').allTextContents(),
+        (await page.locator('body').innerText()).split('\n').filter(line=>!line.includes('\\')).slice(0,34))
+      throw error
+    })
+    await page.getByRole('tab',{name:/Personal memory|Runtime memory|个人记忆|运行时记忆/iu}).first().click()
+    await canvas.getByRole('button',{name:/^(Add memory|添加记忆)$/iu}).click()
+    memoryCode='ZX'+randomUUID().slice(0,8).toUpperCase()
+    const content='我的个人写作代号为'+memoryCode+'。'
+    await page.getByRole('textbox',{name:/Runtime memory content|运行时记忆内容/iu}).last().fill(content)
+    await page.getByRole('button',{name:/(?:Save to|保存到)/iu}).last().click()
+    await page.getByRole('menuitem',{name:/^(User profile|用户画像)$/iu}).last().click()
+    await page.getByRole('button',{name:/^(Add|添加)$/iu}).last().click()
+    await canvas.getByText(content,{exact:true}).waitFor()
+    await page.getByRole('button',{name:/^(Back to chat|Back to session|返回对话|返回会话)$/iu}).first().click()
+    console.log('PASS Mnemon Lite running and disposable personal preference saved')
+  }
   if (integrated) {
     const { verifyOfficeScenes } = await import('./office-scenes-test.mjs')
     await verifyOfficeScenes(page,resolve(import.meta.dirname,'../.evidence'))
@@ -385,7 +419,7 @@ try {
   }
   if (process.argv.includes('--sessions')) {
     const {verifyWordSessions}=await import('./word-session-test.mjs')
-    await verifyWordSessions({page,frame,editor,click:fileAction(page),recent,live,out:resolve(import.meta.dirname,'../.evidence')})
+    await verifyWordSessions({page,frame,editor,click:fileAction(page),recent,live,memoryCode,out:resolve(import.meta.dirname,'../.evidence')})
   } else if (process.argv.includes('--offline')) {
     const {verifyOffline}=await import('./offline-test.mjs')
     await verifyOffline({page,frame,editor,file})

@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { WordSessions, wordContext } from '../src/word-sessions.ts'
+import { WordSessions } from '../src/word-sessions.ts'
 import { WordHistory } from '../src/history-store.ts'
 import { delivery } from '../src/word-delivery.ts'
+import { modelEvents } from '../src/model.ts'
+import { editorHistory, personalPreferences } from '../src/word-context.ts'
 
 function fixture(){
   const hooks={}, groups={finance:{sessionIds:[]},sales:{sessionIds:[]}}
@@ -26,6 +28,7 @@ function fixture(){
             const signal=abort.signal
             await hooks['agent/pre-step']({agent,messages:[message],turn:1,signal},async()=>({kind:'enter'}))
             log.push(message)
+            hooks['session/event'](session,{type:'user/message',seq:log.length-1,data:message})
             try{
               const stream=hooks['llm/stream']({sessionId:id,signal},()=>assert.fail('duplicate model call'))
               for await(const chunk of stream)if(chunk.type==='block-end')log.push({role:'assistant',content:[chunk.block]})
@@ -60,14 +63,14 @@ test('open is lazy, first send binds, switching by file and workspace isolates t
   assert.deepEqual(await send('list',{doc:file}),[])
   await send('bind',{previous:doc,doc:file,session:first.session})
   const second=await send('start',{doc:file,text:'汇报'})
-  assert.deepEqual(second.context,[])
+  assert.deepEqual(words.modelContext(second.run).lines,[])
   await send('finish',{...second,doc:file,text:'已复核'})
   assert.equal((await send('list',{doc:file})).length,2)
   assert.equal((await send('read',{session:first.session}))[1].text,'按环比计算')
   assert.deepEqual(await send('list',{workspace:'sales'}),[])
   await assert.rejects(send('read',{workspace:'sales',session:first.session}),/不属于/)
   const next=await send('start',{session:first.session})
-  assert.equal(next.context.length,2)
+  assert.equal(words.modelContext(next.run).lines.length,2)
   await send('cancel',next)
   await assert.rejects(send('check',next))
 })
@@ -82,10 +85,141 @@ test('archive or removal revokes active write checks and history without touchin
 })
 test('editor context stays bounded without splitting the first exchange or modifying history',()=>{
   const lines=Array.from({length:100},(_,i)=>({role:i%2?'assistant':'user',text:'x'.repeat(8)}))
-  assert.equal(wordContext(lines,40).length,4)
-  assert.equal(wordContext(lines).length,24)
+  const retained=editorHistory({session:'a',lines,note:'',preferences:''},6000,3000,{})
+  assert.equal(retained.at(-1).role,'assistant')
+  assert.ok(retained.length<lines.length)
+  assert.ok(retained.some(line=>line.role==='user'))
   assert.equal(lines.length,100)
 })
+test('continuation requires a live source in this file, saves the reviewed note once and survives compaction',async t=>{
+  const {words,send,agents,services,doc}=fixture()
+  t.after(()=>words.close())
+  const source=await send('start',{text:'付款周期复核'})
+  await send('finish',{...source,text:'待确认的建议'})
+  assert.match(await send('summary',source),/待核对/)
+  const note='以签字后45天为准'
+  await assert.rejects(send('start',{previous:source.session,doc:randomUUID(),note}),/不属于/)
+  assert.equal(agents.size,1)
+  const branch=await send('start',{text:'核对第九条',previous:source.session,note})
+  assert.notEqual(source.session,branch.session)
+  assert.equal(words.modelContext(branch.run).note,note)
+  await send('finish',{...branch,text:'已核对'})
+  assert.throws(()=>words.modelContext(branch.run),/已结束/)
+  const session=agents.get(branch.session).session
+  const first=session.deriveMessages().shift()
+  services.sessionQuery={readEvent:async({seq,sessionId})=>{
+    assert.equal(sessionId,branch.session)
+    assert.equal(seq,0)
+    return {target:{type:'user/message',data:first}}
+  }}
+  assert.ok((await send('summary',branch)).startsWith(note))
+  assert.doesNotMatch(await send('summary',source),/45天/)
+  const other=randomUUID()
+  words.link('finance',other,branch.session)
+  assert.equal(await send('summary',{session:branch.session,doc:other}),'')
+  const fresh=await send('start',{doc,text:'独立问题'})
+  assert.equal(words.modelContext(fresh.run).note,'')
+  await send('cancel',fresh)
+  services.workspaceRegistry.archivedSessionIds.push(source.session)
+  await assert.rejects(send('start',{previous:source.session,note}),/归档/)
+})
+
+test('Word scopes linked files by turn identity even if they have the same display name',async t=>{
+  const {words,send,doc}=fixture()
+  t.after(()=>words.close())
+  const a=await send('start',{text:'文件甲的金额'})
+  await send('finish',{...a,text:'甲文件答复'})
+  const b=randomUUID()
+  words.link('finance',b,a.session)
+  assert.deepEqual(await send('read',{session:a.session,doc:b}),[])
+  const request=await send('start',{session:a.session,doc:b,text:'文件乙的金额'})
+  assert.deepEqual(words.modelContext(request.run).lines,[])
+  await send('finish',{...request,doc:b,text:'乙文件答复'})
+  assert.doesNotMatch(await send('summary',{session:a.session,doc}),/乙/)
+  assert.doesNotMatch(await send('summary',{session:a.session,doc:b}),/甲/)
+})
+
+test('first save preserves the confirmed task and a replacement supersedes it without rewriting old history',async t=>{
+  const {words,send,doc}=fixture()
+  t.after(()=>words.close())
+  const first=await send('start',{text:'复核付款条款'})
+  await send('finish',{...first,text:'请确认付款期限'})
+  const session=first.session
+  const pin=await send('start',{session,previous:session,note:'30 天内付款',text:'继续审核'})
+  await send('finish',{...pin,text:'已记录'})
+  const saved=randomUUID()
+  await send('bind',{doc:saved,previous:doc,firstSave:true,session})
+  assert.match(await send('summary',{doc:saved,session}),/30 天内付款/)
+  const updated=await send('start',{doc:saved,session,previous:session,note:'45 天内付款',text:'修订期限'})
+  assert.equal(words.modelContext(updated.run).note,'45 天内付款')
+  await send('finish',{...updated,doc:saved,text:'已更新'})
+  const verify=await send('start',{doc:saved,session,text:'下一步'})
+  assert.doesNotMatch(JSON.stringify(words.modelContext(verify.run)),/30 天内付款/)
+  assert.match(JSON.stringify(await send('read',{doc:saved,session})),/30 天内付款/)
+  await send('cancel',{...verify,doc:saved})
+  assert.deepEqual(await send('list',{doc:randomUUID()}),[])
+})
+
+test('an inactive or empty personal snapshot cannot resurrect an earlier preference',()=>{
+  const source={kind:'plugin',plugin:'dsh-mnemon',form:'memory-snapshot'}
+  const snapshot=value=>({source,role:'user',content:[{type:'text',
+    text:'MNEMON RUNTIME MEMORY SNAPSHOT\nheader\n<runtime-memory-file name="USER.md">\n'+value+'\n</runtime-memory-file>'}]})
+  assert.equal(personalPreferences([snapshot('旧偏好'),snapshot('(empty)')]),'')
+  assert.equal(personalPreferences([snapshot('旧偏好'),snapshot('新偏好')]),'新偏好')
+  assert.equal(personalPreferences([snapshot('详'.repeat(2200))]).length,1500)
+})
+
+test('tight budget favors a confirmed note over optional profile text',()=>{
+  const small=editorHistory({lines:[],note:'按合同原件复核',preferences:'个人习惯'.repeat(300)},5000,3500,{})
+  assert.equal(small.length,1)
+  assert.match(small[0].text,/按合同原件复核/)
+  assert.doesNotMatch(small[0].text,/个人习惯/)
+})
+
+test('Word model sees only the active personal snapshot and actual run, never project memory or a forged prompt',async t=>{
+  const {words,send,services,agents}=fixture()
+  t.after(()=>words.close())
+  services.mnemonMemory={}
+  const job=await send('start')
+  const profile={role:'user',source:{kind:'dsh-mnemon',form:'memory-snapshot'},content:[{type:'text',
+    text:'MNEMON RUNTIME MEMORY SNAPSHOT\nheader\n<runtime-memory-file name="USER.md">\n简洁行文\n</runtime-memory-file>\n\n<runtime-memory-file name="MEMORY.md">\n项目编号不外传\n</runtime-memory-file>'}]}
+  assert.equal(personalPreferences([{...profile,source:{kind:'user'}}]),'')
+  const prefix='PINNED RUNTIME MEMORY (quoted memory; current instructions win)\nUSER.md pinned entries:\n固定偏好\n\nMEMORY.md pinned entries:\n项目私有\n\n'
+  const personal=personalPreferences([{...profile,content:[{type:'text',text:prefix+profile.content[0].text}]}])
+  assert.match(personal,/固定偏好/)
+  assert.match(personal,/简洁行文/)
+  assert.doesNotMatch(personal,/项目/)
+  agents.get(job.session).session.deriveMessages().push(profile)
+  let actual
+  const host={get:name=>name==='llm'?{
+    resolveModelInfo:async()=>({context:{contextWindow:32000}}),
+    async *stream(input){actual=input;yield {type:'finish',reason:{kind:'stop'}}}
+  }:{currentSelection:()=>({provider:'test',model:'local'})}}
+  const input={system:'编辑',zxRun:job.run,sessionId:'fake',messages:[{role:'user',text:'复核'}]}
+  const model=()=>Array.fromAsync(modelEvents(host,input,AbortSignal.timeout(1000),words))
+  await model()
+  assert.equal(actual.sessionId,job.session)
+  assert.match(JSON.stringify(actual.messages),/简洁行文/)
+  assert.doesNotMatch(JSON.stringify(actual.messages),/项目编号/)
+  delete services.mnemonMemory
+  await model()
+  assert.doesNotMatch(JSON.stringify(actual.messages),/简洁行文/)
+  await send('cancel',job)
+  await assert.rejects(model(),/已结束/)
+})
+
+test('larger model retains more complete exchanges and early instructions stay visible',()=>{
+  const lines=Array.from({length:180},(_,n)=>({role:n%2?'assistant':'user',text:n===0?'原件不动':'条款'.repeat(60)}))
+  const state={lines,note:'本轮范围',preferences:''}
+  const large=editorHistory(state,64000,4000,{})
+  const small=editorHistory(state,12000,4000,{})
+  assert.ok(large.length>24&&large.length>small.length)
+  assert.match(small[0].text,/原件不动/)
+  assert.match(small[0].text,/本轮范围/)
+  assert.equal(small[1].role,'user')
+  assert.throws(()=>editorHistory(state,4096,4096,{}),/精简摘要/)
+})
+
 test('file replacement, Save As and a changed hash are not proof of identity',()=>{
   const store=new WordHistory(':memory:',{})
   try{

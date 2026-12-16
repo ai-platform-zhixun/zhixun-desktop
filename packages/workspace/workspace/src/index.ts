@@ -303,6 +303,12 @@ export class WorkspaceRegistry extends Service {
     return await realpathNormalize(path)
   }
 
+  /** Registered automatic workspace, independent of list order and foreground sessions. */
+  get defaultWorkspaceId(): WorkspaceId | undefined {
+    const id = this.requireState().defaultWorkspaceId
+    return id !== undefined && this.entities.has(id) ? id : undefined
+  }
+
   /**
    * Look up a workspace by id.
    * @param id - Workspace id.

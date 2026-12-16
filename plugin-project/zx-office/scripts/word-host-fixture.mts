@@ -19,7 +19,8 @@ export async function mountWordFixture(file:string,profile:string){
   host.effect(()=>host.llm.registerAdapter(['mock'],adapter))
   const agents=new Map()
   const titles=new Map()
-  const create=async({sessionId}:{sessionId:string})=>{
+  const create=async({sessionId,workspaceId}:{sessionId:string;workspaceId?:string})=>{
+    if(workspaceId!==undefined)assert.equal(workspaceId,'a')
     agents.set(sessionId,await host.agentLoop.create(SessionId(sessionId),{provider:'mock',model:'mock'}))
     return {sessionId}
   }
@@ -53,7 +54,7 @@ export async function mountWordFixture(file:string,profile:string){
     }}},
     sessionQuery:{readEvent:async()=>({target:{type:'deliverables/presented',data:{files:[{path:'contract.docx'}]}},session:{cwd:dirname(file)}})},
     workspaceFiles:{stat:async()=>({absolutePath:file})},
-    workspaceRegistry:{get:(id:string)=>id==='a'?{sessionIds:[...agents.keys()]}:undefined,archivedSessionIds:[]},
+    workspaceRegistry:{defaultWorkspaceId:'a',get:(id:string)=>id==='a'?{sessionIds:[...agents.keys()]}:undefined,archivedSessionIds:[]},
     sessions:{flush:async()=>true},
     sessionController:{create,resolveAgent:async(id:string)=>({agent:agents.get(id)}),
       rename:async({sessionId,title}:{sessionId:string;title:string})=>titles.set(sessionId,title),
@@ -85,7 +86,7 @@ export async function mountWordFixture(file:string,profile:string){
     },
     async verify(){
       assert.equal(adapter.requests.length,1)
-      assert.equal(agents.size,3)
+      assert.equal(agents.size,4)
       assert.equal(await readFile(log,'utf8'),old)
       assert.equal(await readFile(index,'utf8'),mapping)
     },

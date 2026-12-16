@@ -64,6 +64,7 @@ test('the base-office manifest includes the four built-in Office workflows used 
     '@michengai/dsh-skills-manager': '0.1.3',
     'dsh-worktable': '0.1.0',
     'dsh-market-pro': '0.1.1',
+    'dsh-mnemon': '0.5.45',
   }
   const input = join(root, 'plugins.json')
   const output = join(root, 'base-office.json')

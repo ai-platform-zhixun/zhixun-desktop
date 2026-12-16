@@ -7,7 +7,7 @@ async function zxModel(request: AiStreamRequest, signal:AbortSignal, send:(chunk
   const {requestId,system,messages,tools,maxTokens}=request
   const response=await fetch('http://127.0.0.1:'+zxModelPort+'/model',{
     method:'POST',headers:{authorization:'Bearer '+zxSecret,'content-type':'application/json'},
-    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens})
+    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens,zxRun:(request as AiStreamRequest & {zxRun?:string}).zxRun})
   })
   if(!response.ok||!response.body)throw Error('智询模型连接失败')
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()

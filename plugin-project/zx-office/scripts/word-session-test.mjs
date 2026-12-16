@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-export async function verifyWordSessions({page,frame,editor,click,recent,live,out,fixture}){
+export async function verifyWordSessions({page,frame,editor,click,recent,live,out,fixture,memoryCode}){
   const bar=frame.locator('.zx-word-sessions')
   const history=bar.getByLabel('本文历史')
   const prompt=frame.locator('.ai-dock textarea:visible').first()
@@ -12,7 +12,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     const error=await bar.locator('[role=alert]').textContent({timeout:220}).catch(()=>null)
     if(error)throw Error(error)
   }
-  const submit=async text=>{
+  const submit=async (text,expect=/收到/)=>{
     await prompt.fill(text)
     await prompt.press('Enter')
     try{
@@ -20,17 +20,18 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
       await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:120000})
       if(await bar.getByRole('alert').count())throw Error(await bar.innerText())
       await frame.locator('.ai-msg-assistant').last().waitFor()
-      assert.match(await frame.locator('.ai-msg-assistant').last().innerText(),/收到/)
+      assert.match(await frame.locator('.ai-msg-assistant').last().innerText(),expect)
     }catch(err){console.log('Word session state',await bar.innerText());throw err}
   }
   await waitReady()
+  if(fixture)assert.equal(await bar.getByLabel('选择工作区').inputValue(),'a')
   const cdp=await page.context().newCDPSession(page)
   try{
     for(const [width,theme] of [[1024,'dark'],[1440,'light']]){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false})
       await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
       await page.emulateMedia({colorScheme:theme})
-      await bar.screenshot({path:join(out,'090-session-'+theme+'.png'),timeout:5000})
+      await bar.screenshot({path:join(out,'0100-session-'+theme+'.png'),timeout:5000})
       assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
@@ -40,6 +41,12 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   assert.equal(await history.inputValue(),'')
   console.log('PASS no conversation created on open or new, 1024 dark and 1440 light')
   if(!live)return
+  if(memoryCode){
+    await submit('请仅回答个人偏好中记录的我的个人写作代号。没有记录请回答未知。不要修改文件。',new RegExp(memoryCode))
+    await bar.getByText('新对话',{exact:true}).click()
+    await waitReady()
+    console.log('PASS real model recalled the random personal preference in Word')
+  }
   if(fixture){
     await history.selectOption('old')
     await frame.getByText('只读旧记录',{exact:true}).waitFor({timeout:2500}).catch(async()=>{
@@ -56,6 +63,30 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await submit(one)
   const id=await history.inputValue()
   assert.ok(id)
+  await history.selectOption('continue')
+  const note=bar.getByLabel('任务摘要',{exact:true})
+  await note.waitFor()
+  assert.ok((await note.inputValue()).includes(one))
+  for(const theme of ['dark','light']){
+    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
+    await page.emulateMedia({colorScheme:theme})
+    await bar.screenshot({path:join(out,'0100-continuation-'+theme+'.png')})
+    assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  }
+  await note.fill('付款期限按 45 天复核。')
+  await bar.getByRole('button',{name:'带入新对话'}).click()
+  await waitReady()
+  assert.equal(await history.inputValue(),'')
+  await bar.getByText('下次提问将附上已确认的摘要',{exact:false}).first().waitFor()
+  const continuation=memoryCode?'根据已确认的任务摘要，付款期限为几天？只回复数字，不要修改文件。':'请继续核对。只回答“收到”，不要修改文件。'
+  await submit(continuation,memoryCode?/45/:/收到/)
+  const branch=await history.inputValue()
+  assert.ok(branch&&branch!==id)
+  await history.selectOption('note')
+  await note.waitFor()
+  assert.match(await note.inputValue(),/付款期限按 45 天复核/)
+  await bar.getByRole('button',{name:'取消'}).click()
+  console.log('PASS reviewed continuation, new host conversation, original retained')
   await bar.getByText('新对话',{exact:true}).click()
   await waitReady()
   await submit(two)
@@ -74,7 +105,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await history.selectOption(second)
   await frame.locator('.ai-msg-historic').filter({hasText:two}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:one}).count(),0)
-  console.log('PASS two distinct host conversations, explicit choice on reopen, no mixed history')
+  assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:'付款期限按 45 天复核'}).count(),0)
+  console.log('PASS distinct host conversations, explicit choice on reopen, no mixed history')
   await bar.getByText('完整会话').click()
   await page.locator('iframe.zx-office-frame').first().waitFor({state:'hidden'}).catch(async()=>{throw Error('无法返回主聊 '+await bar.innerText())})
   await page.getByText(two,{exact:false}).first().waitFor()
@@ -138,7 +170,10 @@ export function mockWordHost(){
     return Response.json(body,{status})
   }
   window.zxMock={
-    get:key=>({list:{getSnapshot:()=>key==='sessions'?{byId:{}}:{items:[{workspaceId:'a',title:'财务部',sessionIds:[window.zxSource]}]},subscribe:()=>()=>{}}}),
+    get:key=>({list:{getSnapshot:()=>key==='sessions'
+      ?{byId:{project:{id:'project',retainedBy:{mainView:1}}}}
+      :{items:[{workspaceId:'b',title:'财务部',sessionIds:['project']},
+        {workspaceId:'a',title:'默认',sessionIds:[window.zxSource]}],archivedSessionIds:[]},subscribe:()=>()=>{}}}),
     uiWorkspace:{async openSession(id){
       document.querySelector('iframe').style.display='none'
       const p=document.createElement('p')

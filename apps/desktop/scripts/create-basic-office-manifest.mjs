@@ -8,6 +8,7 @@ const pluginVersions = new Map([
   ['@michengai/dsh-skills-manager', '0.1.3'],
   ['dsh-worktable', '0.1.0'],
   ['dsh-market-pro', '0.1.1'],
+  ['dsh-mnemon', '0.5.45'],
 ])
 const officeVersions = new Map([
   ['office', '0.1.9'],
@@ -19,14 +20,14 @@ const assets = fileURLToPath(new URL('../../../packages/skill/skill-office/asset
 
 /**
  * Build a deterministic all-employee Office selection. The caller supplies the
- * paths for the four reviewed plugin archives in the standard Windows manifest.
+ * paths for the reviewed plugin archives in the standard Windows manifest.
  */
 export async function createBasicOfficeManifest(source, output) {
   const input = resolve(source)
   const destination = resolve(output)
   const manifest = JSON.parse(await readFile(input, 'utf8'))
   if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.plugins) || manifest.plugins.length !== pluginVersions.size) {
-    throw new Error('Expected exactly the four approved basic-office plugins in a Windows manifest')
+    throw new Error('Expected exactly the approved basic-office plugins in a Windows manifest')
   }
   const pending = new Map(pluginVersions)
   for (const plugin of manifest.plugins) {
@@ -44,7 +45,7 @@ export async function createBasicOfficeManifest(source, output) {
     return { name, version, sha256: createHash('sha256').update(bytes).digest('hex'), content: bytes.toString('base64') }
   }))
   await writeFile(destination, JSON.stringify({ ...manifest, edition: 'basic-office', skills }, null, 2) + '\n', { flag: 'wx' })
-  console.log('Created ' + basename(destination) + ' with four pinned plugins and four Office workflows.')
+  console.log('Created ' + basename(destination) + ' with ' + pluginVersions.size + ' pinned plugins and four Office workflows.')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

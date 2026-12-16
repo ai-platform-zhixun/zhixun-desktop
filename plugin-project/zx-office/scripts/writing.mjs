@@ -8,6 +8,7 @@ export function protectWriting(file, source, replace) {
   const change = (before, after) => { code = replace(code, before, after) }
   const append = (before, addition) => change(before, before + '\n' + addition)
   if (file.endsWith('/packages/agent-core/src/electron-transport.ts')) {
+    append('          options.start({', '            zxRun: globalThis.zxWordRun,')
     // Keepalives and reasoning are not visible progress. Bound even a trickle of deltas.
     change('const settle = () => {', `const deadline = setTimeout(expire, 180_000)
       function expire() {

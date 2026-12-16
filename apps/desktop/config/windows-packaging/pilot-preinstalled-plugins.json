@@ -42,6 +42,19 @@
       "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
     },
     {
+      "name": "dsh-mnemon",
+      "version": "0.5.45",
+      "directory": "zx-mnemon",
+      "artifact": "release/dsh-mnemon-0.5.45.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "dist/index.js", "dist/client.js"],
+      "dependencyArtifacts": [
+        "release/dsh-mnemon-source-runtime-0.5.19-zx.2.tgz",
+        "release/dsh-mnemon-source-documents-0.6.0-zx.2.tgz",
+        "release/dsh-mnemon-strategy-default-three-tier-0.5.13-zx.1.tgz"
+      ]
+    },
+    {
       "name": "dsh-market-pro",
       "version": "0.1.0",
       "directory": "dsh-market-pro",

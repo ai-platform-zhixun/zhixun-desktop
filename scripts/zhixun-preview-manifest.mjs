@@ -29,6 +29,10 @@ export async function previewManifest() {
   }
   const entries = new Map(selected.plugins.map(item => [item.name, item]))
   assert.equal(entries.size, selected.plugins.length)
+  const pilot = await json(join(repo, 'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'))
+  const memory = pilot.plugins.find(item => item.name === 'dsh-mnemon')
+  assert.ok(memory && memory.version === await version('zx-mnemon'), 'Check the pinned Mnemon Lite release')
+  assert.deepEqual(entries.get(memory.name), memory, 'Rebuild the Office baseline for the pinned Mnemon dependencies')
   const drawer = entries.get('dsh-worktable')
   const skills = entries.get('@michengai/dsh-skills-manager')
   delete skills.artifactOverride
