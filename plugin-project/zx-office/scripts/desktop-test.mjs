@@ -41,7 +41,7 @@ async function enterLocalPreview(address){
     assert.equal(await evaluate("window.dshWelcome.previewSkip"),true)
     assert.ok(await evaluate("document.querySelector('#key-input').value===''&&document.querySelector('#save-key').disabled"))
     const capture=async name=>{
-      if(name==='dark'){
+      if(name.startsWith('dark')){
         assert.ok(await evaluate(`(()=>{
           const style=getComputedStyle(document.querySelector('#root'))
           const nativeTint=style.getPropertyValue('--dsw-desktop-window-tint').trim()
@@ -54,20 +54,22 @@ async function enterLocalPreview(address){
       const {data}=await call('Page.captureScreenshot',{format:'png'})
       await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+name+'.png'),Buffer.from(data,'base64'))
     }
+    const visibleCopy=()=>evaluate("document.querySelector('main').innerText")
+    let entryCopy,formCopy
     for(const value of ['light','dark']){
       await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]})
       await wait(350)
-      if(value==='light'){
-        assert.ok(await evaluate("!!document.querySelector('#preview-skip')?.offsetWidth && !document.querySelector('#key-input').offsetWidth"))
-        assert.match(await evaluate("document.querySelector('#api-key').innerText"),/添加员工Key|Add employee key/u)
-        await capture('light')
-        await evaluate("document.querySelector('#api-key').click()")
-        await wait(200)
-        assert.ok(await evaluate("document.activeElement===document.querySelector('#key-input')"))
-      }else{
-        assert.ok(await evaluate("!!document.querySelector('#key-input').offsetWidth && !document.querySelector('#back-to-login')"))
-        assert.match(await evaluate("document.querySelector('#skip-key').innerText"),/跳过 Key|Skip key/u)
-      }
+      assert.ok(await evaluate("!!document.querySelector('#preview-skip')?.offsetWidth && !document.querySelector('#key-input').offsetWidth"))
+      assert.match(await evaluate("document.querySelector('#api-key').innerText"),/添加员工Key|Add employee key/u)
+      if(value==='light')entryCopy=await visibleCopy()
+      else assert.equal(await visibleCopy(),entryCopy)
+      await capture(value)
+      await evaluate("document.querySelector('#api-key').click()")
+      await wait(200)
+      assert.ok(await evaluate("document.activeElement===document.querySelector('#key-input') && !!document.querySelector('#back-to-login').offsetWidth"))
+      assert.match(await evaluate("document.querySelector('#skip-key').innerText"),/^(跳过|Skip)$/u)
+      if(value==='light')formCopy=await visibleCopy()
+      else assert.equal(await visibleCopy(),formCopy)
       const palette=await evaluate(`[
         document.body.hasAttribute('data-ds-dark-theme'),
         getComputedStyle(document.querySelector('#skip-key')).color,
@@ -77,18 +79,13 @@ async function enterLocalPreview(address){
       assert.deepEqual(palette,value==='dark'
         ?[true,'rgb(249, 250, 251)','rgb(67, 69, 74)','rgb(249, 250, 251)']
         :[false,'rgb(15, 17, 21)','rgb(255, 255, 255)','rgb(15, 17, 21)'])
-      await capture(value==='light'?'light-key':'dark')
-      if(value==='light'){
-        await evaluate("document.querySelector('#back-to-login').click()")
-        await wait(150)
-        assert.ok(await evaluate("!!document.querySelector('#preview-skip').offsetWidth"))
-      }
+      await capture(value+'-key')
+      await evaluate("document.querySelector('#back-to-login').click()")
+      await wait(150)
+      assert.ok(await evaluate("!!document.querySelector('#preview-skip').offsetWidth && document.activeElement===document.querySelector('#api-key')"))
     }
-    await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]})
-    await wait(350)
-    assert.ok(await evaluate("!!document.querySelector('#preview-skip')?.offsetWidth"))
     await evaluate("document.querySelector('#preview-skip').click()")
-    console.log('PASS native welcome light/dark palettes and Skip on the standalone employee welcome page')
+    console.log('PASS matching two-step welcome, Back, native palettes and dark preview Skip')
   }finally{socket.close()}
 }
 const integrated = process.argv.includes('--integrated')

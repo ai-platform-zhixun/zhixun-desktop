@@ -17,14 +17,9 @@ type Page = 'entry' | 'key' | 'account'
  */
 export function Welcome({ api }: { api: WelcomeApi }) {
   const { employeeKey } = api
-  const [palette] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)'))
-  const [light, setLight] = useState(() => palette?.matches === false)
-  const welcomeEntry = employeeKey && light
-  const { messages: m } = employeeKey ? employeeWelcomeLocale(api, welcomeEntry) : api
+  const { messages: m } = employeeKey ? employeeWelcomeLocale(api) : api
   const [expiryNotice, setExpiryNotice] = useState(false)
-  // Keep an explicitly opened form (and its draft) when the system theme changes.
-  const [requested, setPage] = useState<Page>('entry')
-  const page = employeeKey && !light && requested === 'entry' ? 'key' : requested
+  const [page, setPage] = useState<Page>('entry')
   const pageRef = useRef<Page>('entry')
   const visiblePage = useRef<Page>(page)
   const [attempt, setAttempt] = useState<AccountView['attempt']>(null)
@@ -59,14 +54,6 @@ export function Welcome({ api }: { api: WelcomeApi }) {
     setCopyFeedback({ status: 'idle' })
     navigate(state.attempt === null || state.attempt.phase === 'cancelled' ? 'entry' : 'account')
   }
-
-  useEffect(() => {
-    if (!employeeKey || !palette) return
-    const update = () => { setLight(!palette.matches) }
-    palette.addEventListener('change', update)
-    update()
-    return () => { palette.removeEventListener('change', update) }
-  }, [employeeKey, palette])
 
   useEffect(() => {
     mounted.current = true
@@ -224,7 +211,6 @@ export function Welcome({ api }: { api: WelcomeApi }) {
           <input ref={input} id="key-input" type="password" autoComplete="new-password" autoCapitalize="off" spellCheck={false} required
             aria-describedby="key-description key-error" aria-invalid={error !== ''} placeholder={m.welcomeKeyPlaceholder}
             value={draft} disabled={busy} onChange={(event) => {
-              if (requested !== 'key') navigate('key')
               setDraft(event.target.value)
               setError('')
             }} />
@@ -252,7 +238,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       <div id="entry-actions" className="actions" hidden={workspaceLoading || page !== 'entry'}>
         {!employeeKey && <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>}
         <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
-        {welcomeEntry && canSkip && <button id="preview-skip" className="secondary" type="button" disabled={busy}
+        {employeeKey && canSkip && <button id="preview-skip" className="secondary" type="button" disabled={busy}
           onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>}
       </div>
       <div id="key-actions" className="actions" hidden={workspaceLoading || page !== 'key'}>
@@ -262,12 +248,10 @@ export function Welcome({ api }: { api: WelcomeApi }) {
         {canSkip && <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>
           {employeeKey && skipping ? (api.id === 'zh-CN' ? '正在进入本地预览' : 'Opening local preview') : m.welcomeKeyLater}
         </button>}
-        {(!employeeKey || welcomeEntry) &&
-          <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
-            if (busyRef.current) return
-            setDraft(''); setError(''); focusEntry.current = true; navigate('entry')
-          }}>{m.welcomeKeyBack}</button>
-        }
+        <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
+          if (busyRef.current) return
+          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')
+        }}>{m.welcomeKeyBack}</button>
       </div>
     </main>
   </>

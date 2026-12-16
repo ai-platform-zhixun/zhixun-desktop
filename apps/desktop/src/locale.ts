@@ -1587,7 +1587,7 @@ export function employeeCloseMessages(locale: DesktopLocale) {
 }
 
 /** Apply the employee welcome copy in Chinese or English over the shell locale. */
-export function employeeWelcomeLocale(locale: DesktopLocale, welcomeEntry = false): DesktopLocale {
+export function employeeWelcomeLocale(locale: DesktopLocale): DesktopLocale {
   const chinese = locale.id === 'zh-CN'
   const brand = chinese ? employeeWelcomeBrand.zh : employeeWelcomeBrand.en
   return { ...locale, messages: { ...locale.messages,
@@ -1597,21 +1597,12 @@ export function employeeWelcomeLocale(locale: DesktopLocale, welcomeEntry = fals
     welcomeTaglineBrand: brand,
     welcomeTaglineAfter: '',
     welcomeDescription: chinese ? '拥抱智能时代，创造无限可能' : 'Embrace the intelligent era. Create endless possibilities.',
-    ...welcomeEntry ? {
-      welcomeApiKey: chinese ? '添加员工Key' : 'Add employee key',
-      welcomeKeyTitle: chinese ? '添加员工Key' : 'Add employee key',
-      welcomeKeyDescription: chinese ? '输入员工Key，连接模型网关' : 'Enter your employee key to connect to the model gateway.',
-      welcomeKeyPlaceholder: chinese ? '输入员工Key' : 'Enter employee key',
-      welcomeKeySave: chinese ? zh.welcomeKeySave : en.welcomeKeySave,
-      welcomeKeyLater: chinese ? '跳过' : 'Skip',
-    } : {
-      welcomeApiKey: chinese ? '员工登录' : 'Employee sign-in',
-      welcomeKeyTitle: chinese ? '员工登录' : 'Employee sign-in',
-      welcomeKeyDescription: chinese ? '使用集团发放的员工 Key 登录智询工作区。' : 'Use the employee key issued by your organization to enter Zhixun.',
-      welcomeKeyPlaceholder: chinese ? '输入员工 Key' : 'Enter employee key',
-      welcomeKeySave: chinese ? '验证并进入' : 'Verify and continue',
-      welcomeKeyLater: chinese ? '跳过 Key，进入本地预览' : 'Skip key and preview locally',
-    },
+    welcomeApiKey: chinese ? '添加员工Key' : 'Add employee key',
+    welcomeKeyTitle: chinese ? '添加员工Key' : 'Add employee key',
+    welcomeKeyDescription: chinese ? '输入员工Key，连接模型网关' : 'Enter your employee key to connect to the model gateway.',
+    welcomeKeyPlaceholder: chinese ? '输入员工Key' : 'Enter employee key',
+    welcomeKeySave: chinese ? zh.welcomeKeySave : en.welcomeKeySave,
+    welcomeKeyLater: chinese ? '跳过' : 'Skip',
     welcomeKeyBack: chinese ? '返回' : 'Back',
     welcomeKeyBlank: chinese ? '请输入员工Key' : 'Enter your employee key.',
     welcomeKeyInvalid: chinese ? '请输入员工Key本身，无需引号、空格或变量名' : 'Enter the key without quotes, spaces, or a variable name.',

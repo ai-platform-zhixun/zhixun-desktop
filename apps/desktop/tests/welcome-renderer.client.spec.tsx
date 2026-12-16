@@ -12,8 +12,8 @@ const html = readFileSync(join(import.meta.dirname, '../renderer/welcome.html'),
 afterEach(cleanup)
 afterEach(() => { vi.unstubAllGlobals() })
 
-function lightPalette() {
-  const media = Object.assign(new EventTarget(), { matches: false })
+function mockPalette(initialDark = false) {
+  const media = Object.assign(new EventTarget(), { matches: initialDark })
   vi.stubGlobal('matchMedia', () => media)
   return (dark: boolean) => act(() => {
     media.matches = dark
@@ -62,8 +62,8 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
-  it('offers the light welcome and preview skip at both steps, clearing the draft on back', async () => {
-    lightPalette()
+  it.each(['light', 'dark'])('offers preview skip at both steps in %s mode and clears the draft on back', async (theme) => {
+    mockPalette(theme === 'dark')
     const view = mount('zh-CN', undefined, true, false, true)
     expect(screen.getByRole('heading').textContent).toContain('欢迎使用 智询')
     expect(screen.getByText('拥抱智能时代，创造无限可能')).toBeTruthy()
@@ -81,8 +81,8 @@ describe('desktop welcome presentation', () => {
     expect(view.api.saveApiKey).not.toHaveBeenCalled()
   })
 
-  it('still requires verification at both steps of installed light employee sign-in', async () => {
-    lightPalette()
+  it.each(['light', 'dark'])('requires verification for installed employee sign-in in %s mode', async (theme) => {
+    mockPalette(theme === 'dark')
     const view = mount('zh-CN', undefined, true)
     expect(screen.queryByRole('button', { name: /跳过/u })).toBeNull()
     fireEvent.click(view.button('#api-key'))
@@ -95,23 +95,26 @@ describe('desktop welcome presentation', () => {
     expect(view.api.skip).not.toHaveBeenCalled()
   })
 
-  it('keeps the dark direct login and retains typed input across palette changes', () => {
-    const setDark = lightPalette()
+  it('keeps the current step, copy, focus and draft across theme changes', () => {
+    const setDark = mockPalette()
     const view = mount('zh-CN', undefined, true, false, true)
+    const entry = view.copy()
     setDark(true)
-    expect(screen.getByRole('heading').textContent).toBe('员工登录')
-    expect(screen.queryByRole('button', { name: '返回' })).toBeNull()
-    setDark(false)
-    expect(screen.getByRole('button', { name: '添加员工Key' })).toBeTruthy()
-    setDark(true)
+    expect(view.copy()).toBe(entry)
+    fireEvent.click(screen.getByRole('button', { name: '添加员工Key' }))
     view.enterKey('keep-me')
+    const form = view.copy()
     setDark(false)
-    expect(screen.getByRole('heading').textContent).toBe('添加员工Key')
+    expect(view.copy()).toBe(form)
+    expect(view.document.activeElement).toBe(view.input)
     expect(view.input.value).toBe('keep-me')
+    setDark(true)
+    fireEvent.click(screen.getByRole('button', { name: '返回' }))
+    expect(view.copy()).toBe(entry)
+    expect(view.input.value).toBe('')
   })
 
-  it('shows a rejected saved key on the light form and allows a local preview without saving', async () => {
-    lightPalette()
+  it('shows a rejected saved key on the form and allows a local preview without saving', async () => {
     const notice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValueOnce('rejected')
     const view = mount('en', notice, true, false, true)
     expect((await screen.findByRole('alert')).textContent).toContain('invalid or disabled')
@@ -125,7 +128,8 @@ describe('desktop welcome presentation', () => {
 
   it('offers local preview on a blank key and after verification fails, without saving the draft', async () => {
     const view = mount('zh-CN', undefined, true, false, true)
-    const skip = screen.getByRole<HTMLButtonElement>('button', { name: '跳过 Key，进入本地预览' })
+    fireEvent.click(view.button('#api-key'))
+    const skip = screen.getByRole<HTMLButtonElement>('button', { name: '跳过' })
     expect(skip.disabled).toBe(false)
     view.api.saveApiKey.mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
     view.enterKey('fixture')
@@ -136,33 +140,38 @@ describe('desktop welcome presentation', () => {
     expect(view.api.saveApiKey).toHaveBeenCalledOnce()
     expect(view.input.value).toBe('')
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('button', { name: '返回' })).toBeNull()
+    expect(screen.getByRole('button', { name: '返回' })).toBeTruthy()
   })
 
-  it('starts on the masked employee login form with no skip or back action', () => {
+  it('opens the masked employee form from the installed welcome with back but no skip', () => {
     const view = mount('zh-CN', undefined, true)
     const brand = screen.getByRole('img', { name: '智询 DCE SUPER HARNESS' })
     expect(brand.querySelector('img')?.getAttribute('src')).toBe('../../icon.png')
-    expect(screen.getByRole('heading', { name: '员工登录' })).toBeTruthy()
+    fireEvent.click(view.button('#api-key'))
+    expect(screen.getByRole('heading', { name: '添加员工Key' })).toBeTruthy()
     expect(view.document.activeElement).toBe(view.input)
     expect(view.input.type).toBe('password')
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: '验证并进入' }).disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: /跳过|稍后|返回/u })).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '保存并继续' }).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: /跳过|稍后/u })).toBeNull()
+    expect(screen.getByRole('button', { name: '返回' })).toBeTruthy()
     view.submit()
     expect(view.api.saveApiKey).not.toHaveBeenCalled()
   })
 
   it('keeps the employee form in place while verifying and returns safe feedback for an invalid key', async () => {
     const view = mount('zh-CN', undefined, true)
+    fireEvent.click(view.button('#api-key'))
     const pending = Promise.withResolvers<WelcomeSaveResult>()
     view.api.saveApiKey.mockReturnValueOnce(pending.promise)
     view.enterKey('employee-test-key')
     view.submit()
     expect(screen.getByRole<HTMLButtonElement>('button', { name: '正在验证员工 Key' }).disabled).toBe(true)
-    expect(screen.getByRole('heading', { name: '员工登录' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '添加员工Key' })).toBeTruthy()
+    expect(view.button('#back-to-login').disabled).toBe(true)
     await act(async () => { pending.resolve({ ok: false, reason: 'rejected' }) })
     expect(screen.getByRole('alert').textContent).toContain('员工 Key 无效')
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: '验证并进入' }).disabled).toBe(false)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '保存并继续' }).disabled).toBe(false)
+    expect(view.button('#back-to-login').disabled).toBe(false)
     expect(screen.queryByRole('button', { name: /跳过|稍后/u })).toBeNull()
   })
 
