@@ -181,6 +181,15 @@ function fixtureTool(name, args, id) {
 }
 
 const model = createServer(async (request, response) => {
+  if (startupPreferenceMode && request.method === 'GET' && request.url === '/v1/market/me') {
+    if (request.headers.authorization !== 'Bearer local-workbench-test-key') {
+      response.writeHead(401).end()
+      return
+    }
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ id: 'startup-fixture', name: '启动页测试' }))
+    return
+  }
   if (request.method === 'GET' && request.url?.endsWith('/models')) {
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ object: 'list', data: [{ id: 'dsv4', object: 'model' }] }))
@@ -428,6 +437,7 @@ async function start(proxyPort) {
       ...(nativeDraftMode ? { MIMO_API_KEY: nativeMiMoKey() } : {
         HTTP_PROXY: fixtureProxy, HTTPS_PROXY: fixtureProxy, NO_PROXY: '127.0.0.1,localhost',
         DCE_LITELLM_API_KEY: 'local-workbench-test-key',
+        ...(startupPreferenceMode ? { ZHIXUN_MARKET_URL: 'http://127.0.0.1:' + model.address().port } : {}),
       }), },
   })
   for (const stream of [app.stdout, app.stderr]) stream.on('data', data => { startupOutput += data })
@@ -3304,7 +3314,7 @@ async function verifyProjectConversation(page, proxyPort) {
 }
 
 try {
-  if ((galleryMode || projectMode) && !(nativeDraftMode && process.env.ZX_VISUAL_DRAFT_PROFILE === 'default')) {
+  if ((galleryMode || projectMode || startupPreferenceMode) && !(nativeDraftMode && process.env.ZX_VISUAL_DRAFT_PROFILE === 'default')) {
     acceptanceProfile = await mkdtemp(join(dirname(await realpath(installer)), acceptancePrefix))
   }
   let proxyPort

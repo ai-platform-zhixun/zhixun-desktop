@@ -1,7 +1,8 @@
 import {createFile,goHome,fileAction} from './office-actions.mjs'
 /** Isolated Windows acceptance of the versioned installer, using only a synthetic contract. */
 import { execFileSync, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createServer as createHttpServer } from 'node:http'
+import { randomUUID, createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -18,8 +19,8 @@ const root = resolve(import.meta.dirname,'../../..')
 const lab = resolve(root,'../KnowWork-research')
 const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwright')
 const integrated = process.argv.includes('--integrated')
-const dir = await realpath(integrated ? (process.env.ZX_OFFICE_TEST_DIR ??
-  join(root,'apps/desktop/.desktop-build/integration-evidence/merged-artifacts')) : process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
+const dir = await realpath(integrated && process.env.ZX_OFFICE_TEST_DIR ? process.env.ZX_OFFICE_TEST_DIR :
+  integrated || process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
   join(root,'apps/desktop/.desktop-build/zx-office-'+version,'unsigned-artifacts'))
 const installer = join(dir,'DCE SUPER HARNESS.exe')
 const live = process.argv.includes('--live')
@@ -38,12 +39,26 @@ const {port} = socket.address()
 await new Promise(resolve=>socket.close(resolve))
 const endpoint = 'http://127.0.0.1:'+port
 const profile = await mkdtemp(join(dir,'dce-preview-acceptance-office-'))
-let runner, browser, page, exited
+let runner, browser, page, exited, identityServer
 let output = ''
 try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
+  if (integrated) {
+    env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
+    // Use a random, single-test identity in this disposable profile only.
+    const fixture = randomUUID()
+    identityServer = createHttpServer((req,res) => {
+      if (req.url==='/v1/market/me' && req.headers.authorization==='Bearer '+fixture) {
+        res.writeHead(200,{'content-type':'application/json'})
+        res.end(JSON.stringify({id:'office-fixture',name:'办公测试'}))
+      } else { res.writeHead(404); res.end() }
+    }).listen(0,'127.0.0.1')
+    await once(identityServer,'listening')
+    env.ZHIXUN_MARKET_URL='http://127.0.0.1:'+identityServer.address().port
+    env.DCE_LITELLM_API_KEY=fixture
+  }
   runner = spawn(process.execPath,['--import','tsx','apps/desktop/scripts/preview-pilot.ts',
     '--installer',installer,'--preview-root',profile],{cwd:root,windowsHide:true,
     stdio:['ignore','pipe','pipe'],env:{...env,DSH_TELEMETRY_DISABLED:'1',DSH_PREVIEW_DEBUG_PORT:String(port)}})
@@ -57,7 +72,15 @@ try {
   }
   assert.ok(output.toLowerCase().includes(expected))
   console.log('Installer SHA256',expected)
-  browser = await chromium.connectOverCDP(endpoint)
+  if(integrated){
+    for(let i=0;i<120;i++){
+      const tabs=await fetch(endpoint+'/json/list',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>[])
+      if(tabs.some(tab=>tab.type==='page'&&tab.url&&tab.url!=='about:blank'&&!tab.url.includes('/welcome.'))) break
+      if(runner.exitCode!==null) throw Error('Preview closed before the workspace was ready')
+      await wait(500)
+    }
+  }
+  browser = await chromium.connectOverCDP(endpoint,{timeout:60000})
   const engine = join(profile,'local-data/profile/zx-office/word-preview')
   const file = join(profile,'contract.docx')
   await mkdir(engine,{recursive:true})
@@ -104,6 +127,7 @@ try {
     }
     await drawer.getByRole('button',{name:/代码知识工作台/}).click()
     await page.locator('.ck-app').waitFor()
+    await page.getByRole('button',{name:'员工配置怎么回退？'}).waitFor({timeout:35000})
     await page.getByRole('button',{name:'返回智询会话'}).first().click()
     await page.locator('.ck-app').waitFor({state:'hidden'})
     if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -461,6 +485,8 @@ try {
       if (runner.exitCode===null) close('Stop-Process -Id '+pid)
     }
   }
+  identityServer?.close()
+  identityServer?.closeAllConnections()
   await browser?.close().catch(()=>{})
   if (exited) await exited
   assert.equal(dirname(await realpath(profile)),dir)

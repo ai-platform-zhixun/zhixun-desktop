@@ -8,6 +8,8 @@ if not exist "%installer%" (
   exit /b 1
 )
 
+if not defined ZX_CODE_WORKBENCH_REPO if exist "%~dp0..\zhixun-server\src\server.ts" for %%I in ("%~dp0..\zhixun-server") do set "ZX_CODE_WORKBENCH_REPO=%%~fI"
+
 rem Use the sibling development market only when no explicit market configuration is set.
 if defined ZHIXUN_MARKET_URL goto launch
 if defined ZHIXUN_MARKET_TOKEN goto launch

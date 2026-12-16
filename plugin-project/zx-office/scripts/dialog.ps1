@@ -8,7 +8,13 @@ if ([IO.Path]::GetDirectoryName($target) -ne $lab -or [IO.Path]::GetExtension($t
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
-$runtime = (Resolve-Path (Join-Path $PSScriptRoot "..\runtime\native-brand-$version\shell")).Path
+$pluginRoot = Join-Path $PSScriptRoot '..'
+if (!$OwnerPid -and $env:ZX_OFFICE_TEST_PLUGIN_ROOT) {
+  $pluginRoot = (Resolve-Path -LiteralPath $env:ZX_OFFICE_TEST_PLUGIN_ROOT).Path
+  $manifest = Get-Content -LiteralPath (Join-Path $pluginRoot 'package.json') -Raw | ConvertFrom-Json
+  if ($manifest.name -ne 'zx-office' -or $manifest.version -ne $version) { throw 'Unexpected editor version' }
+}
+$runtime = (Resolve-Path -LiteralPath (Join-Path $pluginRoot "runtime\native-brand-$version\shell")).Path
 $processes = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object {
   (!$OwnerPid -or $_.ParentProcessId -eq $OwnerPid) -and
     $_.CommandLine -and $_.CommandLine.Contains($runtime) -and $_.CommandLine.Contains('--web-only') -and !$_.CommandLine.Contains('--type=')
