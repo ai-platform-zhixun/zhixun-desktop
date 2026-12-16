@@ -125,7 +125,17 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     assert.equal(han,506)
     await expectTotal(9)
   }
-  assert.equal(await frame.locator('.rev-bubble').count(),0)
+  const checkBalloons=async()=>{
+    const balloons=await frame.locator('.rev-bubble').evaluateAll(nodes=>nodes.map(n=>({
+      kind:n.classList.contains('rev-bubble-fmt')?'format':n.classList.contains('rev-bubble-del')?'deletion':'unexpected',
+      label:n.querySelector('.rev-bubble-label')?.textContent
+    })))
+    console.log('Native balloons',balloons)
+    // Real model responses may include heading/paragraph formatting. Keep those native balloons.
+    assert.ok(balloons.every(b=>b.kind==='format' && live))
+    assert.equal(await frame.locator('.zx-review-margin').count(),0)
+  }
+  await checkBalloons()
   const before=await editor.innerText()
   assert.ok(before.includes(human)&&before.includes('验收'))
   assert.doesNotMatch(before,/过程草稿/)
@@ -198,7 +208,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await ribbon('显示标记')
   await frame.getByText('在批注框中显示修订',{exact:true}).click()
   await frame.locator('.app[data-balloons="revisions"]').waitFor()
-  assert.equal(await frame.locator('.rev-bubble,.zx-review-margin').count(),0)
+  await checkBalloons()
   await capture('body')
   await openPane()
   await first.waitFor()
@@ -312,7 +322,8 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await manual.waitFor()
   await capture('accepted')
   const saved=await save()
-  assert.doesNotMatch(saved,/zxTurn|w:author="智询"/)
+  assert.doesNotMatch(saved,/zxTurn|<w:(?:ins|del)\b[^>]*w:author="智询"/)
+  if(!live)assert.doesNotMatch(saved,/w:author="智询"/)
   assert.match(saved,/w:author="人工编辑"/)
   await click('新建')
   await page.waitForTimeout(750)
