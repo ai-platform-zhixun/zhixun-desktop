@@ -22,6 +22,13 @@ body {
   --dsw-font-family-brand: 'Montserrat', var(--dsw-font-family);
 }
 
+@media (prefers-color-scheme: light) {
+  /* Keep standalone employee sign-in opaque without changing the workspace loading overlay. */
+  #root:has(> .welcome[data-employee-key]:not([data-embedded-welcome])) {
+    --welcome-tint: #f4f7fb;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   body {
     --dsw-alias-label-primary: #f9fafb;

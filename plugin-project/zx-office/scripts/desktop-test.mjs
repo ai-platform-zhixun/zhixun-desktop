@@ -41,6 +41,16 @@ async function enterLocalPreview(address){
     assert.equal(await evaluate("window.dshWelcome.previewSkip"),true)
     assert.ok(await evaluate("document.querySelector('#key-input').value===''&&document.querySelector('#save-key').disabled"))
     const capture=async name=>{
+      if(name==='dark'){
+        assert.ok(await evaluate(`(()=>{
+          const style=getComputedStyle(document.querySelector('#root'))
+          const nativeTint=style.getPropertyValue('--dsw-desktop-window-tint').trim()
+          return !!nativeTint && style.getPropertyValue('--welcome-tint').trim()===nativeTint
+        })()`),'Keep the native dark window tint')
+      }else{
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#root')).backgroundColor"),
+          'rgb(244, 247, 251)',name+' must be opaque cool white')
+      }
       const {data}=await call('Page.captureScreenshot',{format:'png'})
       await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+name+'.png'),Buffer.from(data,'base64'))
     }
