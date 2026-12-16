@@ -18,6 +18,39 @@ import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.
 const root = resolve(import.meta.dirname,'../../..')
 const lab = resolve(root,'../KnowWork-research')
 const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwright')
+// The main window has no URL until admission. Attach only to the welcome
+// target first, so Playwright does not wait forever for the empty window.
+async function enterLocalPreview(address){
+  const socket=new WebSocket(address)
+  const signal=AbortSignal.timeout(15000)
+  let id=0
+  async function call(method,params){
+    socket.send(JSON.stringify({id:++id,method,params}))
+    while(true){
+      const [message]=await once(socket,'message',{signal})
+      const response=JSON.parse(message.data)
+      if(response.id!==id)continue
+      assert.ok(!response.error&&!response.result.exceptionDetails,method)
+      return response.result
+    }
+  }
+  const evaluate=async expression=>(await call('Runtime.evaluate',{expression,returnByValue:true})).result.value
+  try{
+    await once(socket,'open',{signal})
+    while(!await evaluate("!!document.querySelector('#key-input')"))await wait(100)
+    assert.equal(await evaluate("window.dshWelcome.previewSkip"),true)
+    assert.ok(await evaluate("document.querySelector('#key-input').value===''&&document.querySelector('#save-key').disabled"))
+    assert.match(await evaluate("document.querySelector('#skip-key').innerText"),/跳过 Key|Skip key/u)
+    for(const value of ['light','dark']){
+      await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]})
+      await wait(350)
+      const {data}=await call('Page.captureScreenshot',{format:'png'})
+      await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+value+'.png'),Buffer.from(data,'base64'))
+    }
+    await evaluate("document.querySelector('#skip-key').click()")
+    console.log('PASS clicked Skip on the standalone employee welcome page')
+  }finally{socket.close()}
+}
 const integrated = process.argv.includes('--integrated')
 const dir = await realpath(integrated && process.env.ZX_OFFICE_TEST_DIR ? process.env.ZX_OFFICE_TEST_DIR :
   integrated || process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
@@ -80,11 +113,17 @@ try {
   }
   assert.ok(output.toLowerCase().includes(expected))
   console.log('Installer SHA256',expected)
+  let skipped=false
   if(integrated||skipKey){
     for(let i=0;i<120;i++){
       const tabs=await fetch(endpoint+'/json/list',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>[])
-      if(tabs.some(tab=>tab.type==='page'&&tab.url&&tab.url!=='about:blank'&&
-        (skipKey?tab.url.includes('/welcome.'):!tab.url.includes('/welcome.')))) break
+      if(skipKey&&!skipped){
+        const welcome=tabs.find(tab=>tab.type==='page'&&tab.url.includes('/welcome.html'))
+        if(welcome){
+          await enterLocalPreview(welcome.webSocketDebuggerUrl)
+          skipped=true
+        }
+      }else if(tabs.some(tab=>tab.type==='page'&&tab.url.startsWith('dsh-app://app/'))) break
       if(runner.exitCode!==null) throw Error('Preview closed before the workspace was ready')
       await wait(500)
     }
@@ -96,26 +135,13 @@ try {
   if(process.argv.includes('--turn'))await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await writeFile(join(engine,'recent.json'),JSON.stringify([file]))
-  let skipped=false
   for (let i=0;i<100&&!page;i++) {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
       const skip=p.locator('#preview-skip,#skip-key').first()
-      if (await skip.isVisible().catch(()=>false)) {
-        if(skipKey&&!skipped){
-          assert.equal(await p.locator('#key-input').inputValue(),'')
-          assert.ok(await p.locator('#save-key').isDisabled())
-          assert.match(await skip.innerText(),/跳过 Key|Skip key/u)
-          for(const colorScheme of ['light','dark']){
-            await p.emulateMedia({colorScheme})
-            await p.waitForTimeout(350)
-            await p.screenshot({path:resolve(import.meta.dirname,'../.evidence/welcome-local-'+colorScheme+'.png')})
-          }
-          await skip.click()
-          skipped=true
-        }else if(!skipKey)await skip.click().catch(()=>{})
-      }
+      if (!skipKey&&await skip.isVisible().catch(()=>false)) await skip.click().catch(()=>{})
       if (await p.locator('.dsh-wt_publishedDrawer').count().catch(()=>0)) page=p
     }
+    if (runner.exitCode!==null)throw Error('preview was closed before worktable mounted')
     if (!page) await wait(400)
   }
   assert.ok(page,'Missing worktable')
