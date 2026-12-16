@@ -61,13 +61,21 @@ try {
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
+  const verifyHome=async()=>{
+    const nav=page.locator('.zx-start aside')
+    await nav.waitFor()
+    assert.equal(await nav.locator('button').filter({hasText:'AI 问答'}).count(),0)
+    assert.equal(await nav.locator('[title="在 Word 中提问"]').count(),0)
+    for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
+  }
+  await verifyHome()
   const recent=page.locator('.zx-docs button').first()
   await page.locator('img.zx-brand').evaluate(img=>img.decode())
   assert.equal(await page.locator('strong:has(img.zx-brand)').innerText(),'智询')
   try{ await recent.waitFor() }catch(err){console.log((await page.locator('body').innerText()).slice(0,195));throw err}
   await page.getByRole('button',{name:'新建',exact:true}).click()
   await page.getByRole('menuitem',{name:'PPT 演示文稿'}).waitFor()
-  await page.screenshot({path:join(out,'080-home-menu.png'),clip:{x:0,y:0,width:1150,height:325},scale:'css'})
+  await page.screenshot({path:join(out,'081-home-menu.png'),clip:{x:0,y:0,width:1150,height:325},scale:'css'})
   await page.keyboard.press('Escape')
   const shot=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:980}).toPNG().toString('base64'))
   await writeFile(join(out,'home-test.png'),Buffer.from(shot,'base64'))
@@ -75,6 +83,7 @@ try {
     await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,740),width)
     await page.emulateMedia({colorScheme:theme})
     await page.waitForFunction(w=>Math.abs(innerWidth-w)<3,width)
+    await verifyHome()
     const fits=await page.locator('.zx-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth)
     assert.ok(fits,'Horizontal overflow at '+width)
     const view=await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].webContents.capturePage()).resize({width:Math.min(920,BrowserWindow.getAllWindows()[0].getContentSize()[0])}).toPNG().toString('base64'))
@@ -88,7 +97,7 @@ try {
     for (const colorScheme of ['dark','light']){
       await page.emulateMedia({colorScheme})
       await page.waitForTimeout(230)
-      await page.screenshot({path:join(out,'080-mixed-'+colorScheme+'.png'),clip:{x:0,y:0,width:1024,height:405},scale:'css'})
+      await page.screenshot({path:join(out,'081-mixed-'+colorScheme+'.png'),clip:{x:0,y:0,width:1024,height:405},scale:'css'})
     }
     const docName='picker-'+randomUUID()+'.docx'
     const choice=join(out,docName)

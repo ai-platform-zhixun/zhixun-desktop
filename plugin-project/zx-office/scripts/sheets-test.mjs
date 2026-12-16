@@ -23,7 +23,35 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
     assert.match(await frame.locator('.ai-panel-title').innerText(),/智询/)
     if(process.argv.includes('--composer')){
       const {verifyComposer}=await import('./composer-test.mjs')
-      return await verifyComposer({app,page,frame,out,sheets:true})
+      await verifyComposer({app,page,frame,out,sheets:true})
+      const name='first-'+Date.now()+'.xlsx'
+      const target=join(out,name)
+      const answer=frame.getByText('已收到测试消息。',{exact:true})
+      await Promise.all([click('另存为'),nativePicker(target)])
+      await title.filter({hasText:name}).waitFor()
+      await answer.waitFor()
+      await click('新建')
+      await title.filter({hasText:name}).waitFor({state:'hidden'})
+      await answer.waitFor({state:'detached'})
+      const projects=join(service.profile,'projects')
+      const index=JSON.parse(await readFile(join(projects,'index.json'),'utf8'))
+      const entries=Object.entries(index.chatIdByPath).filter(([path])=>path.endsWith(name))
+      assert.equal(entries.length,1)
+      const [[,id]]=entries
+      const log=await readFile(join(projects,'default/chats',id+'.jsonl'),'utf8')
+      assert.ok(log.includes('已收到测试消息。'))
+      // Restart only the isolated test service so a retained panel cannot pass as restored history.
+      const child=service.child
+      const done=once(child,'exit')
+      child.kill()
+      await done
+      await restartHome(await service.start(origin))
+      await page.locator('.zx-docs button').filter({hasText:name}).first().click()
+      await title.filter({hasText:name}).waitFor()
+      await grid.waitFor({timeout:30000})
+      await answer.waitFor()
+      console.log('PASS spreadsheet draft chat persisted on first save, hidden on switch and restored after restart')
+      return
     }
     if(process.argv.includes('--analysis')){
       const {verifyAnalysis}=await import('./sheets-analysis.mjs')

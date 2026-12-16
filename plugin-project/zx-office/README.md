@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机桌面预览 v0.8.0。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。AI 问答在 Word 中打开。
+Windows 本机桌面预览 v0.8.1。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用其独立的「智询」对话。
 
 编辑器工具栏左侧箭头回到文档首页，首页左侧箭头返回智询。文件名、未保存标记、保存和另存为都在底部状态栏，点击文件名可使用本类型的文件操作。切换时保留各自的编辑器和会话。已打开的文件可从最近列表继续编辑，未命名文件显示在「继续编辑」。退出客户端前请分别保存。
 
@@ -10,7 +10,7 @@ Windows 本机桌面预览 v0.8.0。从桌面快捷方式进入「工作台 → 
 
 ## 同一份文档内协作
 
-- 点「AI 文档」打开空白 Word。直接在左侧「智询」会话输入“在当前文档起草一则周五例会通知，写明下午两点在三楼会议室开会”。确认内容在右侧正文出现，编辑后保存。
+- 点「新建 → Word 文档」打开空白 Word。直接在左侧「智询」会话输入“在当前文档起草一则周五例会通知，写明下午两点在三楼会议室开会”。确认内容在右侧正文出现，编辑后保存。
 - 用合成合同手改 30 天为 45 天，先不要保存。选中 45 天，打开左下角「修订追踪」，输入“把选中的付款期限改为按自然日表述，保留原数字，请直接修改文档”。在审阅中接受或拒绝。默认是否追踪修订沿用文件与编辑器设置，关闭时 AI 直接写入。
 - 选中文字后右键打开文档菜单。菜单打开期间暂时隐藏选区旁的 AI 快捷入口，按 Esc 关闭菜单并保留选区。聊天输入框仍使用系统右键菜单。
 - 开启修订后，正文保留原生插入下划线、删除线和作者提示。用「审阅 → 显示标记 → 在批注框中显示修订」查看删除和格式气球。悬停、点击或用 Tab 聚焦可操作的气泡，时间位置显示「接受」「拒绝」，较窄时只显示勾、叉。气泡中标为「替换」的智询改动按“原文 → 新文”展示，气泡按钮和该气泡的右键菜单都一次处理这一对，Ctrl+Z 可一起撤销。没有可靠配对时按单条处理。点击气泡可定位正文，点击正文删除标记或已配对的新文字可联动气泡。遇到多个修订共用一个位置等无法唯一定位的情况，请在审阅窗格逐条核对。纯插入不生成气球。用「审阅 → 审阅窗格」查看逐条修订、分类统计和作者图例。左侧保留独立对话。
@@ -49,7 +49,11 @@ src/sheets.tsx 管理工作台底部状态栏和文件操作。scripts/sheets.mj
 
 ## 工作台聊天记录
 
-本机桌面预览的默认会话目录为 `dist/dce-super-harness/preview/local-data/profile/zx-office/word-preview/projects/default/chats/`（相对桌面仓库根目录）。Word 和 Excel 共用该存储服务，工作簿会话按工作簿路径解析。项目索引 `projects/index.json` 记录路径映射。每个会话记录为本地 JSONL，重开文件读取最近 200 条消息。未命名文件先使用临时会话，首次保存后再绑定文件。首个问题通常在助手回复时一起写入。Word 的「新对话」会重置屏幕和当前对话上下文，保留磁盘历史，重开原文件仍可见。发送文档本身不会带上本机聊天记录。主页面的 `profile/sessions/` 独立管理，不同步工作台聊天。保护本机配置目录，日志可能包含输入内容和文档片段。
+Word、Excel 和 PPT 共用智询当前的默认模型配置。文档对话使用插件本机的 `default` 项目，不继承主页面的工作区、会话 ID 或聊天上下文。切换主页面的工作区不会切换文档对话。模型请求会包含编辑器提供的消息及相关内容，MCP 保持关闭。
+
+桌面预览在 `dist/dce-super-harness/preview/local-data/profile/zx-office/word-preview/projects/` 下保存文件映射和聊天记录。目录名沿用早期的 Word 预览。三种文件通过 `index.json` 将文件路径关联到会话，记录保存在 `default/chats/<会话 ID>.jsonl`。主页面单独使用 `profile/sessions/`。直接发送办公文件不会附带这些本机日志。日志可能包含用户输入、文档片段和工具结果，请保护本机配置目录。
+
+首个问题通常在助手回复时一起写入，无需手动保存聊天。未命名文件先使用临时会话，首次保存时绑定文件。重开时加载最近 200 条消息。Word 的「新对话」清空当前面板和模型上下文，保留磁盘历史。Excel 切换工作簿会重置当前对话和附件，普通保存后继续原会话。
 
 ## 开发和测试
 
@@ -91,7 +95,7 @@ node scripts/desktop-test.mjs --ribbon --offline
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.8.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.8.1/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
 

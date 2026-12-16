@@ -14,6 +14,10 @@ export function withSheets(file,code,replace,brand){
   })
   ipcMain.handle(IPC_CHANNELS.selectWorkbook, async (event, choice) => {`)
     change('const result = await openSelectedWorkbook(event)','const result = await openSelectedWorkbook(event,await zxSelectBook(choice))')
+    // A new workbook has a temporary XLSX backing. Its path must not become
+    // a permanent chat key. The native save flow rebinds unsaved-* on first save.
+    change('return sheetsTabs.get(senderId)?.sessions.get(sessionId)?.path ?? null',`const session = sheetsTabs.get(senderId)?.sessions.get(sessionId)
+  return session?.unsavedNew ? null : session?.path ?? null`)
     change('if (!prepared.unsavedNew) workbookOpenedHook?.(event.sender, path)',`if (!prepared.unsavedNew) {
       zxNoteBook(path)
       workbookOpenedHook?.(event.sender, path)
@@ -79,6 +83,21 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     const end=code.indexOf('  /// Re-renders the floating visuals',start)
     if(start<0||end<start||!code.slice(start,end).includes('installSheetsMcpBridge'))throw Error('Unknown Sheets bridge')
     change(code.slice(start,end),editor+'\n')
+    // A file switch reuses the same React root. Drop the previous live turns,
+    // model context and attachments before restoring the next file's history.
+    // A save also replaces the session but keeps the same conversation.
+    change('  function handleNewChat(): void {',`  function handleNewChat(): void {
+    zxResetBookChat()
+    setMessage(t('appNewConversation'))
+  }
+
+  function zxResetBookChat(): void {`)
+    change("    lazyPreviewRef.current = null\n    setMessage(t('appNewConversation'))","    lazyPreviewRef.current = null")
+    change('    if (opts?.continueChat) chatContinuesRef.current = true',`    if (opts?.continueChat) chatContinuesRef.current = true
+    else if (workbookFile) {
+      zxResetBookChat()
+      setPrompt('')
+    }`)
     change('  resetCalculationMode,','  isManualCalculation,\n  resetCalculationMode,')
     change('  flushPendingChartDataSync,','  zxFlushCharts,\n  flushPendingChartDataSync,')
     change('      proposeOperations,\n      createDocument:', '      zxCanRead:()=>zxRun.current.active&&!zxRun.current.changed,\n      proposeOperations,\n      createDocument:')

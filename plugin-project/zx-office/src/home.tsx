@@ -10,13 +10,12 @@ export function pathId(file:Recent|string|undefined){
 type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string}
 type HomeProps={
   recent:Recent[]; ready:boolean; busy:boolean; error:string; sessions:Session[]
-  enter:(action:'new'|'open'|'resume'|'recent'|'ask',kind?:Kind,file?:Recent)=>void
+  enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent)=>void
   reload():void; back():void
 }
 const icons = {
   home:'M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10',
   star:'M12 3 15 9l6.5 1-4.8 4.7 1.1 6.3L12 18l-5.8 3 1.1-6.3L2.5 10 9 9Z',
-  chat:'M4 4h16v13H9l-5 4ZM8 9h8m-8 4h4',
   back:'M20 12H4m7-7-7 7 7 7', next:'m9 6 6 6-6 6', send:'M12 20V4m-7 7 7-7 7 7',
   search:'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
   page:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M9 14h6m-3-3v6',
@@ -65,7 +64,6 @@ export function Home(p:HomeProps){
       </div>
       <button aria-pressed={section==='recent'} onClick={()=>setSection('recent')}><Icon id="clock" size={16}/>最近<small>{p.recent.length}</small></button>
       <button aria-pressed={section==='stars'} onClick={()=>setSection('stars')}><Icon id="star" size={16}/>收藏<small>{p.recent.filter(flagged).length}</small></button>
-      <button disabled={blocked} onClick={()=>p.enter('ask')} title="在 Word 中提问"><Icon id="chat" size={16}/>AI 问答</button>
       {folders.length>0&&<h3>文件夹</h3>}
       {folders.map(path=><button key={path} title={path} aria-pressed={section===path} onClick={()=>setSection(path)}>
         <Icon id="folder" size={16}/><span>{path.split('\\').pop()||path}</span></button>)}

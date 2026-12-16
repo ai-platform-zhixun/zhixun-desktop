@@ -190,7 +190,7 @@ export function apply(ctx: Context) {
         for(const editor of all)editor.changes.removeEventListener('state',notify)
       }
     },[view,reload])
-    async function enter(action:'new'|'open'|'recent'|'resume'|'ask',target:Kind='docs',file?:Recent){
+    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent){
       if(running)return
       running=true
       navigation.dispatchEvent(new Event('change'))
@@ -205,12 +205,9 @@ export function apply(ctx: Context) {
         const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
         if(action!=='resume'&&!same){
           await editor.ensure()
-          if(action==='ask')await editor.request('ask')
-          else{
-            const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
-            const ok=await editor.request<boolean>(op,{key:file?.key})
-            if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
-          }
+          const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
+          const ok=await editor.request<boolean|'prompt'>(op,{key:file?.key})
+          if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
         }
         editor.hasSession=true
         show(editor.kind)

@@ -1,11 +1,12 @@
 # zx-office 本机预览
 
-- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页 AI 问答直接进入文档自己的会话。
+- 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页不提供 AI 问答。Word、Excel、PPT 的独立对话从各自编辑器进入，保持与智询主页面的会话隔离。
 - 保留人工未保存内容，避免打开新文件后重复执行上一份文档的快捷指令。密钥只在主进程使用，不随源码、日志、截图或配置备份。MCP 预留并默认关闭。
 - 仅修改本插件。运行时与独立预览目录按 package.json 版本区分。旧版 runtime/native-brand 仍由 v0.2.1 使用。发布新版本前先递增版本，除下述本机工作台页面更新外，禁止覆盖已安装版本所引用的运行时。保护正式清单、用户配置、日常预览和可回滚版本的运行时。
 - 使用本地锁定依赖。按 README 运行 npm.cmd run engine、npm.cmd run build、npm.cmd test、node scripts/home-test.mjs、node scripts/native-test.mjs、node scripts/native-test.mjs --recovery。单文档用 node scripts/native-test.mjs --single 验证未保存保护和保存重开，在桌面版使用智询默认模型验证框选批改和改名会话。系统对话框验收单独运行，同一版本只留一个测试编辑器。工具栏改动还要用 node scripts/native-test.mjs --ribbon 和 node scripts/desktop-test.mjs --ribbon 验证。打包运行 npm.cmd run dev 和 pwsh -NoProfile -File scripts/package.ps1。候选包运行 node scripts/desktop-test.mjs --live 验证同段冲突与保存重开，按仓库规则核对两种启动页、完整桌面预览与发布哈希。真实模型使用合成样本，在编辑器内输入指令，验证右侧正文、修订、人工修改、保存重开和历史会话。
 - Excel 从文档工作台内的绿色 X 入口打开。使用固定版 GenOffice-KW Sheets 的编辑器、选区、模型操作、原生恢复与保存流程。禁止修改参考工程。保持工作簿会话独立、MCP 关闭。
 - npm.cmd run native:sheets 默认离线按两个 Cargo.lock 编译，保留 runtime/sheets-vendor。重新下载需先确认。npm.cmd run engine 构建 docs、sheets、slides、shell 四个模块，单独修改表格渲染用 npm.cmd run engine -- sheets，预加载变更用 npm.cmd run engine -- shell --assets-only。发布后保留该版本的原生引擎及旧页面资源。
+- Excel 新工作簿的临时 XLSX 不作为会话键。首次保存后绑定文件，切换工作簿时清空上一个文件的消息、模型上下文和附件。用 `node scripts/native-test.mjs --sheets --composer` 验证首次保存、切换与独立引擎重启后的历史恢复。
 - 表格改动串行运行 node scripts/native-test.mjs --sheets --rapid --conflict 和 node scripts/native-test.mjs --sheets --recover-book。后者等待一次原生 30 秒恢复周期，只中断该测试的独立引擎。真实模型验收在桌面测试脚本增加 --live，核对插行后连续填值、公式计算、选区地址、手动修改后撤销失效和历史重开。桌面候选用 node scripts/desktop-test.mjs --sheets --drawer --live --ribbon，安装后用 --published --sheets --drawer 核对。使用合成文件并以本机 Excel 只读复算，记录原件哈希。
 - 多工作表、公式和图表变更用 node scripts/native-test.mjs --sheets --analysis 和追加 --immediate 验证。模拟模型只替换流式返回，工作表、公式计算与保存均用真实引擎。核对发送后切换标签的默认读取、固定选区和历史引用、跨表 SUMIFS、原生图表来源、保存后文件内的图表缓存。测试应等待「已保存」回执后再读取磁盘文件。真实模型在桌面用 node scripts/desktop-test.mjs --sheets --drawer --ribbon --analysis --live。按日志中的合成工作簿名运行 pwsh -NoProfile -File scripts/excel-analysis.ps1 -Sample 文件名，复算、检查图表联动并确认原件哈希不变。
 - Word 沿用原生正文标记和删除、格式气球。审阅窗格提供按轮折叠和逐条、整轮处理，左侧只保留对话。智询文字按本轮标识分组，不按作者、时间或快照猜测。文件路径与摘要都匹配时才恢复本机分组。用 node scripts/native-test.mjs --turn 回放 .evidence/人机同写-保留修订.docx 的合成正文，检查人工修订、单条处理后整轮操作、两轮隔离、拒绝、撤销、接受、保存重开。追加 --show 打开独立演示。桌面验收用 node scripts/desktop-test.mjs --turn --live，保持 MCP 关闭。

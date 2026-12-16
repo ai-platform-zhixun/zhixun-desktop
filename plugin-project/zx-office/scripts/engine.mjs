@@ -168,7 +168,7 @@ const adapter = {
         },[aiPanelKey])
       `)
       const withReset=replace(top,'    setAiPanelKey,','    setAiPanelKey: (next) => { setAiPresetRaw(null); setAiPanelKey(next) },')
-      return replace(withReset, 'return installMcpBridge({', 'return installZxOffice({ ask: () => setShowAi(true), open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),') +
+      return replace(withReset, 'return installMcpBridge({', 'return installZxOffice({ open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),') +
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
     if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts')) return source + '\n' + bridge

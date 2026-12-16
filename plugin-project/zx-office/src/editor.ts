@@ -2,7 +2,7 @@
 import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
 
-export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
+export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
   if (!origin || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) || parent === window) return () => {}
   // Keep the same editor throughout the session. Validate a write against
@@ -40,7 +40,6 @@ export function installZxOffice(deps: McpBridgeDeps & { ask():void; open():Promi
     switch (data.op) {
       case 'catalog': return window.desktop.zxCatalog()
       case 'pick': return window.desktop.zxPick()
-      case 'ask': deps.ask(); return true
       case 'list': {
         const list = (await window.desktop.getRecentFiles()).filter(path => /\.docx$/i.test(path))
         paths = new Map(list.slice(0,100).map(path => [crypto.randomUUID(),path]))

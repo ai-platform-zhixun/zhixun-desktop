@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
@@ -117,6 +117,7 @@ try {
     }
     if(await page.locator('.zx-status').isVisible())await goHome(page)
     await page.locator('.zx-create:enabled').waitFor()
+    assert.equal(await page.locator('.zx-start aside button').filter({hasText:'AI 问答'}).count(),0)
     assert.equal(await page.locator('.zx-products,.zx-office>header').count(),0)
     if(product==='Word')return
     const kind=product==='PPT'?'slides':'sheets'
@@ -205,7 +206,7 @@ try {
       await mixed.filter({hasText:/slides-.*pptx/}).waitFor()
       assert.deepEqual(await mixed.evaluateAll(els=>els.slice(0,3).map(el=>el.dataset.kind)),['sheets','slides','docs'])
       const area=await page.locator('.zx-start').boundingBox()
-      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/080-desktop-home.png'),
+      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/081-desktop-home.png'),
         clip:{x:area.x,y:area.y,width:Math.min(1280,area.width),height:Math.min(520,area.height)},scale:'css'})
       console.log('PASS mixed XLSX, PPTX and DOCX in one recent list')
     }
@@ -398,6 +399,29 @@ try {
   assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
+  if (live && process.argv.includes('--slides') && process.argv.includes('--sheets')) {
+    const projects=join(engine,'projects')
+    const index=JSON.parse(await readFile(join(projects,'index.json'),'utf8'))
+    const checks=[
+      [/[/\\]contract\.docx$/i,'交付验收细则'],
+      [/[/\\]desktop-\d+\.xlsx$/i,'ZX-DESK'],
+      [/[/\\]slides-\d+\.pptx$/i,'交付复盘'],
+    ]
+    const ids=new Set()
+    for(const [pattern,marker] of checks){
+      const entries=Object.entries(index.chatIdByPath).filter(([path])=>pattern.test(path))
+      assert.equal(entries.length,1,String(pattern))
+      const [[path,id]]=entries
+      assert.equal(index.fileMap[path],'default')
+      ids.add(id)
+      const log=await readFile(join(projects,'default/chats',id+'.jsonl'),'utf8')
+      const prompts=log.trim().split('\n').map(row=>JSON.parse(row)).filter(row=>row.role==='user')
+      for(const [,text] of checks)
+        assert.equal(prompts.some(row=>row.text.includes(text)),marker===text,String(pattern))
+    }
+    assert.equal(ids.size,3)
+    console.log('PASS three distinct file conversations in the local default project, no mixed prompts')
+  }
   }
 } finally {
   if (runner && runner.exitCode === null) {
