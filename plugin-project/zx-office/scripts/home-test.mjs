@@ -36,7 +36,7 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:(_n,C)=>{root.render(createElement(C))}}})
+      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='zx-office')root.render(createElement(C))}}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   await page.addScriptTag({content:fixture.outputFiles[0].text})

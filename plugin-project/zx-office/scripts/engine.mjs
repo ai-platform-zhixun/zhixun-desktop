@@ -8,6 +8,7 @@ import { singleDocument, singleDocumentPreload } from './single-document.mjs'
 import { withHistory } from './history.mjs'
 import { protectWriting } from './writing.mjs'
 import { withComposer } from './composer.mjs'
+import { withSlides } from './slides.mjs'
 import { withSheets } from './sheets.mjs'
 import { withTurnReview } from './turn-review.mjs'
 
@@ -43,6 +44,7 @@ const adapter = {
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source
+    source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSheets(file,source,replace,brand)
     source = withComposer(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
@@ -92,7 +94,20 @@ const adapter = {
     }
     if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) {
       const cutout = "      {pictureDialog === 'cutout' && imageDataUrl && ("
-      const ribbon = replace(source,cutout,'      <RibbonEdgeScroll />\n'+cutout)
+      const withToggle = replace(source,'        {trailingActions}',`        {trailingActions}
+        <button type="button" className="zx-ribbon-toggle"
+          aria-expanded={!collapse.collapsed} aria-controls="zx-word-commands"
+          aria-label={collapse.collapsed?'展开功能区':'收起功能区'}
+          data-tip={(collapse.collapsed?'展开功能区':'收起功能区')+' (Ctrl+F1)'}
+          onDoubleClick={event=>event.stopPropagation()}
+          onClick={()=>{ setDropdown(null); collapse.toggle() }}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m3.5 10 4.5-4.5 4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </button>`)
+      const labeled = replace(withToggle,'<div className="ribbon-body" data-ribbon-body="">',
+        '<div id="zx-word-commands" className="ribbon-body" data-ribbon-body="">')
+      const ribbon = replace(labeled,cutout,'      <RibbonEdgeScroll />\n'+cutout)
       return 'import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+ribbon.replaceAll('Genspark AI','智询')
     }
     if (file.endsWith('/apps/docs/src/renderer/styles.css')) {
@@ -188,7 +203,7 @@ if (process.argv.includes('--preview-page')) {
 
 async function buildRuntime() {
 await mkdir(runtime, { recursive: true })
-for (const app of ['docs','sheets','shell']) {
+for (const app of ['docs','sheets','slides','shell']) {
   if (process.argv[2] && process.argv[2] !== app) continue
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
@@ -202,10 +217,11 @@ for (const app of ['docs','sheets','shell']) {
     await writeFile(join(destination,'package.json'),JSON.stringify(manifest))
     await cp(join(plugin,'src/local-only.cjs'),join(destination,manifest.main))
     await mkdir(join(destination,'web-preloads'),{recursive:true})
-    for (const file of ['client.js','preload-docs.js','preload-sheets.js']) {
+    for (const file of ['client.js','preload-docs.js','preload-sheets.js','preload-slides.js']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
       if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;'))
+      else if(file==='preload-slides.js')await writeFile(output,localPreload(await readFile(input,'utf8'),'slides'))
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
     async selectWorkbook(choice) {`)

@@ -7,7 +7,7 @@ export async function verifySingleDocument({page,frame,editor,profile,out}) {
   const host=page.locator('.zx-office')
   const action=name=>host.getByRole('button',{name,exact:true}).click()
   const one=async()=>{
-    assert.equal(await page.locator('iframe.zx-office-frame:not(.zx-sheets-frame)').count(),1)
+    assert.equal(await page.locator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)').count(),1)
     assert.equal(await host.locator('.zx-current').count(),1)
     assert.equal(await host.getByRole('button',{name:'版本历史'}).count(),0)
     assert.equal(await host.locator('.zx-snapshot, .zx-history').count(),0)

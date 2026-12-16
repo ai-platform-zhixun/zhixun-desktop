@@ -51,7 +51,7 @@ ${selector}:disabled { ${required(styles, /^\.primary:disabled \{([^}]+)\}/m)} }
 `
 
 export function withComposer(file, code, replace) {
-  if (!/\/apps\/(docs|sheets)\/src\/renderer\//.test(file)) return code
+  if (!/\/apps\/(docs|sheets|slides)\/src\/renderer\//.test(file)) return code
   if (file.endsWith('/renderer/main.tsx')) {
     return replace(code, "import '@genoffice/ui/ai-model-picker.css'\n", '')
   }
@@ -65,6 +65,11 @@ export function withComposer(file, code, replace) {
   change(required(code, /(const MODEL_BRIDGE: AiModelPickerBridge = \{[^]*?\n\}\n\n)/))
   change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n')
   change(required(code, /(import sendEnterOn [^\n]+\nimport sendEnterOff [^\n]+\nimport sendStop [^\n]+\n)/))
+  if(file.includes('/apps/slides/')){
+    change('<img src={sendStop} alt="" aria-hidden />',stop)
+    change('<img src={input.trim() ? sendEnterOn : sendEnterOff} alt="" aria-hidden />',send)
+    return code
+  }
   change(required(code, /(          sendIconEnabled=\{<img [^\n]+\n          sendIconDisabled=\{<img [^\n]+\n          stopIcon=\{<img [^\n]+)/),
     '          sendIconEnabled={' + send + '}\n          stopIcon={' + stop + '}')
   return code

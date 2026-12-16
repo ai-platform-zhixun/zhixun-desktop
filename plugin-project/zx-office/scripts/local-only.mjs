@@ -15,6 +15,10 @@ function zxLocalAnchor(event) {
   if (a && !a.getAttribute('href').startsWith('#')) event.preventDefault()
 }
 `+code
+  if(app==='slides'){
+    code=cut(code,'    aiGskStatus:','    onAiStream:')
+    return code.replace(/^    (setAiSettings|openAiModelSettings|fontDownload|saveStyleSidecar):.*\n/gm,'')
+  }
   if(app==='docs'){
     code=cut(code,'    zoteroCommand:','    openDocx:')
     code=cut(code,'    aiGskStatus:','    pickAttachments:')
@@ -67,16 +71,41 @@ export function localOnly(file,code,replace){
     change("ipcMain.handle('ai:open-model-settings', () => openHomeSettings('aiModel'))\n")
   }
   if(file.endsWith('/apps/shell/src/web/bridge.ts')){
-    change('      const override = invokeOverrides[channel]',`      if (/^(?:home:|mcp:|zotero:|slides:|pdf:|shell:open-external|web-share:start)/i.test(channel) ||
-          /^ai:/.test(channel) && !['ai:get-settings','ai:stream','ai:stream-cancel','ai:chat'].includes(channel))
+    change('      const override = invokeOverrides[channel]',`      if (channel.startsWith('slides:') && appOfTab(ctx.tab)!=='slides')throw Error('仅供演示文稿使用')
+      if (/^(?:home:|mcp:|zotero:|slides:font-download|pdf:|shell:open-external|web-share:start)/i.test(channel) ||
+          /^ai:/.test(channel) && !['ai:get-settings','ai:stream','ai:stream-cancel','ai:chat','ai:save-style-template','ai:list-style-templates','ai:load-style-template'].includes(channel))
         throw Error('此功能未开放')
       const override = invokeOverrides[channel]`)
   }
   if(file.endsWith('/apps/slides/src/main/ai-ipc.ts')){
     const start=code.indexOf('export function registerAiIpc(): void {')
     if(start<0)throw Error('Slides registration changed')
+    const local=code.indexOf('  const STYLE_TEMPLATES_DIR =',start)
+    if(local<0)throw Error('Missing local templates')
     code=code.slice(0,start)+
-      'export function registerAiIpc(): void {}\nexport function registerSlidesOnlyAiIpc(): void {}\n'
+      'export function registerAiIpc(): void {}\nexport function registerSlidesOnlyAiIpc(): void {\n'+code.slice(local)
+  }
+  if(file.endsWith('/apps/slides/src/main/slides-main.ts')){
+    remove('async function applyMainProcessProxy():','export function startSlidesStandalone()')
+    change('  void applyMainProcessProxy()\n')
+    remove("  ipcMain.handle('slides:font-download',","  ipcMain.handle('slides:font-install-local',")
+    change("  ipcMain.handle('slides:font-catalog', () => listFontCatalog())",
+      "  ipcMain.handle('slides:font-catalog', async () => (await listFontCatalog()).filter(f=>f.installed))")
+  }
+  if(file.includes('/apps/slides/src/renderer/') && file.endsWith('.tsx')){
+    code=code.replace(/window\.open\((target\.url|url), '_blank', 'noreferrer'\)/g,'return')
+    if(file.endsWith('/App.tsx')){
+      remove('              <button\n                className="fmb-download"', '              <button\n                className="fmb-dismiss"')
+    }
+    if(file.endsWith('/ai/AiPanel.tsx')){
+      remove('  const gskLoggedInRef =','  const imagesRef')
+      remove('          // Signed-out failures get','          void finishHistoryBatch().finally')
+      remove('  const logRunFailure =','  // Resolved when the user submits')
+      change("          if (cancelled && streamedTextRef.current) logRunFailure('stopped')\n")
+      change("          logRunFailure('error', error)\n")
+      code=code.replaceAll('gskLoggedInRef.current','false')
+        .replace(/^ +\{entry\.loginRequired && \(\n[^]*?^ +\)\}\n/m,'')
+    }
   }
   if(file.endsWith('/apps/sheets/src/renderer/op-executor.ts')){
     remove('      const fetched = await window.desktopApi.fetchImage(op.path)','    } else {',

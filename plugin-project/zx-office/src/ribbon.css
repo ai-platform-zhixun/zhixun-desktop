@@ -20,3 +20,64 @@
 .doc-live > .ruler:has(+ .page-wrap.has-markup-area) {
   translate: var(--zx-ruler-offset, 0px) 0;
 }
+
+/* Only the overflowing edge fades. The chevron stays sharp and the extra
+   pixels of the fade don't intercept a partially visible command. */
+.ribbon .ribbon-edge {
+  --fade-toward: right;
+  background: transparent;
+}
+.ribbon .ribbon-edge-start:dir(ltr),
+.ribbon .ribbon-edge-end:dir(rtl) { --fade-toward: left; }
+.ribbon .ribbon-edge::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset-block: 0;
+  width: 62px;
+  background: linear-gradient(to var(--fade-toward), transparent, var(--ribbon-edge-bg) 84%);
+  backdrop-filter: blur(5px);
+  mask-image: linear-gradient(to var(--fade-toward), transparent, black 65%);
+}
+.ribbon .ribbon-edge-end::before { inset-inline-end: 0; }
+.ribbon .ribbon-edge-start::before { inset-inline-start: 0; }
+.ribbon .ribbon-edge svg { position: relative; }
+
+.ribbon-tabs .zx-ribbon-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 26px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.ribbon-tabs .zx-ribbon-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--border);
+}
+.ribbon-tabs .zx-ribbon-toggle:focus-visible { outline: 2px solid var(--accent, Highlight); }
+.zx-ribbon-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .zx-ribbon-toggle svg { transition: transform 150ms ease; }
+}
+
+/* The embedded Word frame has no Windows caption buttons. Use the entire row
+   and let contextual tabs wrap instead of clipping the right-hand actions. */
+.ribbon .ribbon-tabs-win {
+  padding-inline-end: 10px;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+@media (max-width: 860px) {
+  .ribbon .ribbon-tabs-win { padding-inline: 6px; gap: 1px; }
+  .ribbon-tabs .ribbon-tab:not(.ribbon-tab-file) { padding-inline: 5px; }
+  .ribbon-tabs .ribbon-mode-cluster { margin-inline-end: 0; }
+  .ribbon-tabs .zx-ribbon-toggle { margin-inline-start: 2px; }
+}

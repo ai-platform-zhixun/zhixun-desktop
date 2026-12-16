@@ -50,7 +50,7 @@ test('shared engine has no independent web search, cloud authentication or Zoter
   const root=new URL('../runtime/native-brand-'+version+'/',import.meta.url)
   const manifest=JSON.parse(await readFile(new URL('shell/package.json',root),'utf8'))
   assert.equal(manifest.main,'out/main/local-only.cjs')
-  for(const app of ['docs','sheets','shell']){
+  for(const app of ['docs','sheets','slides','shell']){
     const code=await readFile(new URL(app+'/out/main/index.js',root),'utf8')
     const forbidden=code.match(/search\.parallel\.ai\/mcp|parallelMcpSearch|duckduckgo\.com|api\/office_addin_auth|ai:gsk-login|ai:web-search|ai:image-search|ai:fetch-image|ai:generate-image|ai:analyze-media|zotero:command|resolveProxy\("https:\/\/www\.genspark\.ai/)
     assert.equal(forbidden?.[0],undefined,app+' contains '+forbidden?.[0])
