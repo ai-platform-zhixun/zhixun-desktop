@@ -1,5 +1,5 @@
 // Runs only during the editor's own save, after its document identity check.
-// Reapply in-memory tokens to matching text marks, never to a reopened file.
+// Reapply in-memory tokens to matching text marks, with matching native metadata.
 import type { Node as ZxNode } from '@tiptap/pm/model'
 import { Transform as ZxTransform } from '@tiptap/pm/transform'
 
@@ -22,4 +22,39 @@ function zxRebaseTurns(before: ZxNode, after: ZxNode) {
     }
   })
   return edits.doc
+}
+
+import { collectRevisions as zxReadRevisions } from './editor/revisions'
+
+function zxRememberTurns(file: string, doc: ZxNode) {
+  const spans = zxReadRevisions(doc, true)
+    .filter(r => r.zxTurn && (r.kind === 'ins' || r.kind === 'del'))
+    .map(r => [r.from, r.to, r.kind, r.zxTurn])
+  void window.desktop.zxHistory({ op:'review-turns', file, spans }).catch(() => {})
+}
+
+// The main process checks both path and exact on-disk hash. Validate all
+// boundaries against the parsed revisions before enabling grouped decisions.
+async function zxLoadTurns(editor: NonNullable<FileActionContext['editor']>, raw: PmNode, file: string, hash: string) {
+  try {
+    const spans = await window.desktop.zxHistory({ op:'review-turns', file, hash })
+    if (!Array.isArray(spans) || !spans.length || !hash) return raw
+    const doc = editor.schema.nodeFromJSON(raw)
+    const tr = new ZxTransform(doc)
+    for (const [from, to, kind, turn] of spans) {
+      if (from < 0 || to > doc.content.size || to <= from || !['ins','del'].includes(kind)) return raw
+      let covered = 0
+      doc.nodesBetween(from, to, (node, pos) => {
+        if (!node.isText) return
+        const mark = editor.schema.marks[kind].isInSet(node.marks)
+        if (!mark || mark.attrs.author !== '智询' || mark.attrs.move) return
+        const a = Math.max(pos, from)
+        const b = Math.min(pos + node.nodeSize, to)
+        covered += b - a
+        tr.addMark(a, b, mark.type.create({ ...mark.attrs, zxTurn: turn }))
+      })
+      if (covered !== to - from) return raw
+    }
+    return tr.doc.toJSON() as PmNode
+  } catch { return raw }
 }

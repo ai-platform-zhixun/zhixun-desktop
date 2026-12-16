@@ -99,3 +99,21 @@ test('stale, cancelled, or unprotected writes never reach the native tool',async
   bindHistory(editor,async()=>controller.abort())
   assert.ok((await run(controller)).isError)
 })
+
+test('review turns are scoped to an exact file and saved content',()=>{
+  const store=new WordHistory(':memory:',protection)
+  const id=randomUUID()
+  const spans=[[4,8,'del',id],[8,12,'ins',id]]
+  try{
+    store.reviewTurns('contract.docx','hash1',spans)
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),spans)
+    assert.deepEqual(store.reviewTurns('contract.docx','hash2'),[])
+    assert.deepEqual(store.reviewTurns('copy.docx','hash1'),[])
+    for(const invalid of [[5,4,'ins',id],[0,2,'other',id],[0,2,'ins','text']]){
+      assert.throws(()=>store.reviewTurns('contract.docx','hash1',[invalid]),/无效的修订分组/)
+    }
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),spans)
+    store.reviewTurns('contract.docx','hash2',[])
+    assert.deepEqual(store.reviewTurns('contract.docx','hash1'),[])
+  }finally{store.close()}
+})

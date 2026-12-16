@@ -50,6 +50,11 @@ function zxRegisterHistory() {
     const {op,session,id,file,kind} = request
     if (file !== null && (typeof file !== 'string' || !canDocWrite(wc,file))) throw Error('文档已切换。')
     const history = zxHistory()
+    if (op === 'review-turns') {
+      const hash = docDiskStates.get(wc)?.get(file)?.hash
+      if (!hash || (request.hash && request.hash !== hash)) return []
+      return history.reviewTurns(file, hash, request.spans)
+    }
     if (op === 'list') return history.list(file,session)
     if (op === 'saved') { history.saved(session); return true }
     if (op === 'remove') { history.remove(id); return true }

@@ -34,7 +34,8 @@ export class WordHistory {
       'CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, session TEXT, doc TEXT, kind TEXT, name TEXT, created INTEGER, payload BLOB);' +
       'CREATE INDEX IF NOT EXISTS by_doc ON versions(doc,kind,created);' +
       "CREATE UNIQUE INDEX IF NOT EXISTS current_draft ON versions(session) WHERE kind='draft';" +
-      'CREATE TABLE IF NOT EXISTS identities (identity TEXT PRIMARY KEY, path TEXT, hash TEXT);'
+      'CREATE TABLE IF NOT EXISTS identities (identity TEXT PRIMARY KEY, path TEXT, hash TEXT);' +
+      'CREATE TABLE IF NOT EXISTS review_turns (doc TEXT PRIMARY KEY, hash TEXT NOT NULL, spans TEXT NOT NULL);'
     )
   }
 
@@ -118,4 +119,24 @@ export class WordHistory {
 
   /** Release the local database during shutdown and in integration tests. */
   close() { this.db.close() }
+
+  // Store positions and opaque turn tokens only. An externally changed file
+  // must never inherit bulk actions from the previous version at that path.
+  reviewTurns(file: string, hash: string, spans?: unknown) {
+    const key = documentKey(file, '')
+    if (spans === undefined) {
+      const row = this.db.prepare('SELECT spans FROM review_turns WHERE doc=? AND hash=?').get(key, hash)
+      return typeof row?.spans === 'string' ? JSON.parse(row.spans) : []
+    }
+    if (!Array.isArray(spans) || spans.length > 5000 || spans.some(s =>
+      !Array.isArray(s) || s.length !== 4 || !Number.isSafeInteger(s[0]) || s[0] < 0 ||
+      !Number.isSafeInteger(s[1]) || s[1] <= s[0] || !['ins','del'].includes(s[2]) ||
+      typeof s[3] !== 'string' || !/^[0-9a-f-]{36}$/.test(s[3]))) throw Error('无效的修订分组。')
+    if (!spans.length) this.db.prepare('DELETE FROM review_turns WHERE doc=?').run(key)
+    else {
+      this.db.prepare('INSERT OR REPLACE INTO review_turns VALUES (?,?,?)').run(key, hash, JSON.stringify(spans))
+      this.db.exec('DELETE FROM review_turns WHERE rowid IN (SELECT rowid FROM review_turns ORDER BY rowid DESC LIMIT -1 OFFSET 200)')
+    }
+    return true
+  }
 }

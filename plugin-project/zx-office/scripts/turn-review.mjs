@@ -18,6 +18,13 @@ export function withTurnReview(file, code, replace) {
     change('      unchanged = editor.state.doc.eq(editor.schema.nodeFromJSON(rebasedPm))', `      const restored = zxRebaseTurns(docSnapshot, editor.schema.nodeFromJSON(rebasedPm))
       unchanged = editor.state.doc.eq(restored)
       if (!unchanged) rebasedPm = restored.toJSON()`)
+    change('    setContentPhased(\n      phasedHostFor(ctx),\n      blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)),\n    )', `    const incoming = blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed))
+    const withTurns = result.path && !result.encrypted
+      ? await zxLoadTurns(ctx.editor, incoming, result.path, result.hash) : incoming
+    if (generation !== openGeneration) return 'superseded'
+    setContentPhased(phasedHostFor(ctx), withTurns)`)
+    change('    ctx.setDocCss(docStyleCss(reparsed))', `    if (savedPath && !doc.encrypted) zxRememberTurns(savedPath, editor.state.doc)
+    ctx.setDocCss(docStyleCss(reparsed))`)
     return code + '\n' + readFileSync(new URL('../src/turn-save.ts', import.meta.url), 'utf8')
   }
   if (file.endsWith('/editor/marks.ts')) {
@@ -51,32 +58,31 @@ export function withTurnReview(file, code, replace) {
     after('            r.kind === kind &&', '            r.zxTurn === zxTurn &&')
     after('          ...(src.attrs.date ? { date: String(src.attrs.date) } : {}),','          ...(zxTurn ? { zxTurn } : {}),')
   }
-  if (file.endsWith('/styles.css')) return code + '\n' + css
-  if (!file.endsWith('/ai/AiPanel.tsx')) return code
-  after('interface ChatEntry {','  zxTurn?: string')
-  after("  const instructionRef = useRef('')", `  const zxTurn = useRef('')
-  const zxGroups = useMemo(() => zxReviewGroups(editor), [editor, editor.state.doc, reviewEntries])`)
-  after('    runToolsRef.current = []', '    zxTurn.current = crypto.randomUUID()')
-  change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
-    'trackChangesRef.current ? { author: aiRevisionAuthor(), zxTurn: zxTurn.current } : undefined')
-  // Capture the ID before React queues an update or a queued follow-up starts.
-  for (const hook of ['onDone: ({ text, cancelled, turnLimit, truncated }) => {','onError: (error) => {']) {
-    after('        '+hook, '          const completedTurn = zxTurn.current')
+  if (file.endsWith('/editor/margin-annotations.ts')) {
+    // The explicit "revisions" setting also creates a legacy deletion balloon.
+    // Retain its change bar and structural/format balloons, skip duplicate text.
+    after('      if (simple || !revKinds.has(g.kind)) continue', `      if (g.kind === 'del' && !g.moved && view.state.doc.nodeAt(g.from)?.isText &&
+          wrap.closest('.app')?.querySelector('.zx-review-margin')) continue`)
   }
-  const snapshot = 'snapshot: runSnapshotRef.current ?? undefined,'
-  if (code.split(snapshot).length !== 3) throw Error('Assistant completion hooks changed')
-  code = code.replaceAll(snapshot, snapshot+' zxTurn: completedTurn,')
-  change('            !entry.tools?.length', '            !entry.tools?.length && !zxGroups.has(entry.zxTurn ?? "")')
-  change('              {entry.mindmap && (', `              {entry.zxTurn && <ZxTurnReview key={entry.zxTurn} turn={entry.zxTurn}
-                editor={editor} group={zxGroups.get(entry.zxTurn)}
-                disabled={busy || trackChangesLocked} select={onRevisionSelect} />}
-              {entry.mindmap && (`)
-  change('entry.snapshot && rollbackDocs.current.get(entry.snapshot)', 'entry.snapshot && !zxGroups.has(entry.zxTurn ?? "") && rollbackDocs.current.get(entry.snapshot)')
-  // Leave the full list and individual actions available. Global bulk actions
-  // belong in the native Review tab, away from the message-scoped buttons.
-  change("{t('aiRevisionCount', { count: revisionCount })}", '全文修订 · {revisionCount} 处')
-  const start=code.indexOf('            <button',code.indexOf('全文修订 ·'))
-  const end=code.indexOf('            {revisionListOpen &&',start)
-  if(start<0 || end<start || !code.slice(start,end).includes("onRevisions?.('accept')")) throw Error('Revision bar changed')
-  return code.slice(0,start)+code.slice(end)+'\n'+panel
+  if (file.endsWith('/styles.css')) return code + '\n' + css
+  if (file.endsWith('/ai/AiPanel.tsx')) {
+    after("  const instructionRef = useRef('')", "  const zxTurn = useRef('')")
+    after('    runToolsRef.current = []', '    zxTurn.current = crypto.randomUUID()')
+    change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
+      'trackChangesRef.current ? { author: aiRevisionAuthor(), zxTurn: zxTurn.current } : undefined')
+  }
+  if (file.endsWith('/App.tsx')) {
+    // The editor owns revision controls. Keep chat free of duplicate whole-document decisions.
+    change('              revisionCount={revisionCount}', '              revisionCount={0}')
+    change('            {doc && commentsUi.panel && (', `            {doc && !readMode && !showReviewPane && !commentsUi.panel &&
+              revisionDisplay === 'all' && balloonMode !== 'inline' &&
+              <ZxReviewMargin key={aiPanelKey} editor={editor} filter={revisionFilter}
+                authors={reviewAuthors} refresh={revisionRanges} zoom={zoom}
+                locked={isProtected || trackChangesForced} select={showRevision}
+                scroller={scrollContainerRef} selection={selectionHead}
+                simple={() => setRevisionDisplay('simple')} />}
+            {doc && commentsUi.panel && (`)
+    return code + '\n' + panel
+  }
+  return code
 }

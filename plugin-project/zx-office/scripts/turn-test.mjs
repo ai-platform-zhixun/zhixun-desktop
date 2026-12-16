@@ -48,7 +48,7 @@ async function replay(frame,out) {
 
 export async function verifyTurn({app,page,frame,editor,composer,click,recent,out,file,live}) {
   if(!live)await replay(frame,out)
-  const label=(app?'':'desktop-')+(live?'live':'replay')
+  const label='right-'+(app?'':'desktop-')+(live?'live':'replay')
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')!=='true')await track.click()
   await editor.focus()
@@ -59,7 +59,12 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   const marks=async()=>console.log('Pending authors',await count())
   await marks()
   assert.ok((await count()).includes('人工编辑'))
-  const turn=frame.locator('.zx-turn')
+  const margin=frame.locator('.zx-review-margin')
+  const turn=margin.locator('.zx-turn[data-turn=ai]')
+  const manual=margin.locator('.zx-turn[data-turn=single]').filter({hasText:'人工编辑'})
+  await manual.waitFor()
+  assert.match(await manual.innerText(),/收货联系人/)
+  assert.equal(await frame.locator('.ai-dock .zx-turn, .ai-dock .ai-revision-bar').count(),0)
   const first=turn.first()
   const submit=async (message,n)=>{
     const expected=(await turn.count())+1
@@ -96,6 +101,21 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await frame.locator('.rev-bubble').count(),0)
   const before=await editor.innerText()
   assert.ok(before.includes(human)&&before.includes('验收'))
+  const checkMargin=async()=>{
+    const bounds=await margin.evaluate(el=>{
+      const cards=Array.from(el.querySelectorAll('.zx-turn'),node=>node.getBoundingClientRect())
+      return {right:el.getBoundingClientRect().left>=document.querySelector('.editor-scroll').getBoundingClientRect().right-1,
+        overlap:cards.some((c,i)=>i&&cards[i-1].bottom>c.top+1),
+        outside:cards.some(c=>c.right>innerWidth+1),lines:el.querySelectorAll('path[d]').length}
+    })
+    assert.ok(bounds.right&&!bounds.overlap&&!bounds.outside,JSON.stringify(bounds))
+    console.log('Right margin',bounds)
+  }
+  await checkMargin()
+  await manual.waitFor()
+  assert.equal(await margin.locator('.zx-turn').count(),2)
+  assert.match(await first.innerText(),/智询/)
+  assert.equal(await margin.locator('time').count(),2)
   await capture('pending')
   const pendingXml=await save()
   assert.doesNotMatch(pendingXml,/zxTurn/)
@@ -109,14 +129,14 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
       window.desktop.aiStream=async()=>{throw Error('原案例回放仅供试用修订操作')}
       const input=document.querySelector('.ai-dock textarea')
       if(input){
-        input.placeholder='案例回放 · 可试用上方修订操作'
+        input.placeholder='案例回放 · 请在右侧审阅'
         input.disabled=true
       }
     })
     const closed=page.waitForEvent('close',{timeout:0})
     await app.evaluate(({BrowserWindow,dialog})=>{
       const win=BrowserWindow.getAllWindows()[0]
-      win.setTitle('智询 · 人机同写修订演示')
+      win.setTitle('智询 · 人机同写 · 右侧修订演示')
       win.on('close',event=>{
         const choice=dialog.showMessageBoxSync(win,{type:'question',buttons:['返回文档','关闭演示'],
           defaultId:0,cancelId:0,message:'关闭修订演示？',detail:'未保存的演示修改会丢失。需要保留时请返回文档保存。'})
@@ -128,11 +148,27 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     await closed
     return
   }
-  await first.locator('.zx-turn-toggle').click()
-  if(!live)assert.equal(await first.locator('.zx-turn-list button').count(),8)
-  await first.locator('.zx-turn-list button').first().click()
-  await capture('expanded')
-  await first.locator('.zx-turn-toggle').click()
+  await click('新建')
+  await page.locator('.zx-current').filter({hasText:'未命名'}).waitFor()
+  await click('文档首页')
+  await recent.click()
+  await editor.getByText(/KW-001/).first().waitFor()
+  await manual.waitFor()
+  await first.waitFor()
+  assert.equal(await margin.locator('.zx-turn').count(),2)
+  if(await track.getAttribute('aria-pressed')!=='true')await track.click()
+  await margin.getByText('简单标记').click()
+  await margin.waitFor({state:'detached'})
+  await frame.locator('.change-bar').first().click()
+  await first.waitFor()
+  console.log('PASS pending groups restored after reopen and simple/all markup toggled')
+  if(!live || await first.locator('.zx-turn-toggle').count()){
+    await first.locator('.zx-turn-toggle').click()
+    if(!live)assert.equal(await first.locator('.zx-turn-list button').count(),8)
+    await first.locator('.zx-turn-list button').first().click()
+    await capture('expanded')
+    await first.locator('.zx-turn-toggle').click()
+  }
   if(!live){
     await editor.focus()
     await page.keyboard.press('Control+End')
@@ -140,24 +176,29 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     await page.emulateMedia({colorScheme:'dark'})
     await frame.locator('html').evaluate(el=>{el.dataset.theme='dark'})
     if(app)await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1100,810))
+    await page.waitForTimeout(750)
+    await checkMargin()
     await capture('dark')
-    await turn.last().getByText('拒绝本次').click()
+    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝').click()
     await editor.getByText('双方另行复核。').waitFor({state:'detached'})
     assert.equal(await editor.innerText(),before)
     assert.equal(await turn.count(),1)
     console.log('PASS second turn rejected, first and human remain')
     await submit('请把交付地点从上海改为苏州。',3)
-    assert.match(await turn.last().innerText(),/插入 1 处 · 删除 1 处/)
-    await turn.last().getByText('拒绝本次').click()
+    assert.match(await turn.filter({hasText:/苏州|上海/}).innerText(),/上海 → 苏州/)
+    await turn.filter({hasText:/苏州|上海|另行复核/}).last().getByText('拒绝').click()
     await editor.getByText(/苏州/).first().waitFor({state:'detached'})
     assert.equal(await editor.innerText(),before)
     console.log('PASS paired replacement rejected without disturbing other turns')
     await page.emulateMedia({colorScheme:'light'})
     await frame.locator('html').evaluate(el=>{el.dataset.theme='light'})
-    if(app)await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1400,900))
-    await page.waitForTimeout(700)
+    if(app){
+      await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1400,900))
+      await page.waitForFunction(()=>window.innerWidth>1350)
+    }
+    await checkMargin()
   }
-  await first.getByText('拒绝本次').click()
+  await first.getByText('拒绝').click()
   await page.waitForTimeout(450)
   console.log('After reject',await turn.allInnerTexts(),await count())
   await turn.waitFor({state:'detached'})
@@ -169,12 +210,13 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await page.keyboard.press('Control+z')
   await first.waitFor()
   assert.equal(await editor.innerText(),before)
-  await first.getByText('接受本次').click()
+  await first.getByText('接受').click()
   await page.waitForTimeout(450)
   console.log('After accept',await turn.allInnerTexts(),await count())
   await turn.waitFor({state:'detached'})
   assert.equal(await editor.innerText(),before)
   assert.deepEqual([...new Set(await count())],['人工编辑'])
+  await manual.waitFor()
   await capture('accepted')
   const saved=await save()
   assert.doesNotMatch(saved,/zxTurn|w:author="智询"/)
@@ -190,6 +232,11 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await editor.innerText(),before)
   assert.deepEqual([...new Set(await count())],['人工编辑'])
   await frame.locator('.ai-msg-historic').first().waitFor()
+  await manual.waitFor()
+  await manual.getByText('拒绝',{exact:true}).click()
+  await margin.waitFor({state:'detached'})
+  assert.ok(!(await editor.innerText()).includes(human))
+  assert.ok((await editor.innerText()).includes('验收'))
   assert.equal(await turn.count(),0)
   console.log('PASS reject → undo → accept → save/reopen. Human insertion preserved.')
 }
