@@ -77,6 +77,16 @@ function DevelopmentSample({ t = translateChinese, onBack }: PanelProps & { onBa
 /** The only items presented as installed worktables. */
 export const publishedWorktables: readonly PublishedWorktable[] = [
   {
+    id: 'zx-office',
+    name: 'published.office.name',
+    collapseSidebar: true,
+    icon: <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={{display:'block'}}>
+      <path fill="#3478E5" d="M4.5 1h7L17.5 7v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z"/>
+      <path fill="#BFD9FF" d="M11.5 1v4.5A1.5 1.5 0 0 0 13 7h4.5Z"/>
+      <path stroke="white" strokeWidth="1.4" strokeLinecap="round" d="M6 9h8M6 12h8M6 15h5"/>
+    </svg>,
+  },
+  {
     id: 'wt-development-sample',
     name: 'published.sample.name',
     icon: '🧩',

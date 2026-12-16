@@ -37,6 +37,8 @@ zhixun-desktop/
 
 ## 插件目录
 
+工作台开发遵循[统一接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。文档工作台作为独立插件随客户端预装，[构建说明](plugin-project/zx-office/README.md)列出所需的离线引擎源码、Rust 工具和桌面依赖。
+
 每个插件子目录都是一个独立工程，按约束文档维护以下结构。TypeScript 工程使用 `index.ts` 和 `client.ts`，发布统一使用 JavaScript。后续开发的插件也放在 `plugin-project/` 下，只有列入 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) 的版本会装进安装器。
 
 ```text
@@ -78,7 +80,7 @@ pnpm --dir plugin-project/dsh-skills-manager-original install --offline --frozen
 
 包归档验证、生成的安装器和预装插件配置均从当前检出解析。开发缓存、`node_modules/`、调试数据及生成物由 Git 忽略。
 
-上下文插件 `zx-context` 由 `plugin-project/dsh-context/` 构建。Windows 预装清单固定离线归档和版本，插件保留旧的配置入口 ID，升级后继续读取已保存的偏好。
+上下文插件 `zx-context` 由 `plugin-project/dsh-context/` 构建。上下文洞察为选装项，插件保留旧的配置入口 ID，升级后继续读取已保存的偏好。
 
 ## 编译和打包
 

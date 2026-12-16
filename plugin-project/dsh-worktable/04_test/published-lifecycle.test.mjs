@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const plugin = createRequire(new URL('../01_content/package.json', import.meta.url))
+const host = createRequire(new URL('../../../apps/web/package.json', import.meta.url))
+const { chromium } = host('playwright')
+const executablePath = process.env.DSH_TEST_CHROMIUM ?? [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+].find(existsSync)
+
+test('published worktables follow main panel registration and release subscriptions', async () => {
+  assert.ok(executablePath)
+  const { outputFiles } = plugin('esbuild').buildSync({
+    stdin: { resolveDir: fileURLToPath(new URL('../01_content/', import.meta.url)), loader: 'tsx', contents: `
+      import { createRoot } from 'react-dom/client'
+      import { createPublishedViews } from './src/client/published'
+      const listeners = new Set()
+      const panels = new Set()
+      const layout = {
+        panelInfo: { getSnapshot: () => ({ activePanelId: null }), subscribe: () => () => {} },
+        selectPanel(id, opts) { window.selection = [id, opts] },
+      }
+      const { Drawer } = createPublishedViews(layout, {
+        entries: () => Array.from(panels, key => ({ options: { key } })),
+        subscribe(name, listener) { listeners.add(listener); return () => listeners.delete(listener) },
+      })
+      const root = createRoot(document.body.appendChild(document.createElement('div')))
+      root.render(<><Drawer wide /><Drawer wide={false} /></>)
+      window.update = ids => {
+        panels.clear()
+        ids.forEach(id => panels.add(id))
+        listeners.forEach(listener => listener())
+      }
+      window.dispose = () => { root.unmount(); return listeners.size }
+    ` },
+    nodePaths: [fileURLToPath(new URL('../../../apps/web/node_modules', import.meta.url))],
+    bundle: true, write: false, jsx: 'automatic', format: 'iife',
+  })
+  const browser = await chromium.launch({ executablePath })
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(5000)
+    await page.addScriptTag({ content: outputFiles[0].text })
+    const office = page.getByRole('button', { name: '文档工作台' })
+    await page.getByRole('button', { name: '个人工作台' }).first().waitFor()
+    assert.equal(await office.count(), 0)
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.update(['zx-office', 'zx-visual-workbench', 'unknown']))
+      await office.first().waitFor()
+      assert.equal(await office.count(), 2)
+      await office.first().click()
+      assert.deepEqual(await page.evaluate(() => window.selection), ['zx-office', { collapseSidebar: true }])
+      await page.evaluate(() => window.update(['zx-visual-workbench']))
+      await office.first().waitFor({state:'detached'})
+      assert.equal(await page.getByRole('button', { name: '数图工作台' }).count(), 2)
+    }
+    assert.equal(await page.evaluate(() => window.dispose()), 0)
+  } finally {
+    await browser.close()
+  }
+})

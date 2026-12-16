@@ -1,4 +1,6 @@
-# zx-office 本机预览
+# zx-office 文档工作台
+
+- v0.11.0 起，正式预装与集成预览使用同一份独立归档。引擎和两个原生程序随包交付，兼容的智询桌面版提供 Electron 和版本加密依赖。开发页面快速预览仅更新开发运行时。独立包执行 `npm.cmd run pack:offline`、`node scripts/portable-test.mjs`。
 
 - 按 GenOffice 原版的首页、功能区、文档内会话和同页编辑交互实现。工作台抽屉的文档入口在展开和收起时都使用蓝色折角文档图标。首页、Word 功能区和助手侧栏沿用桌面欢迎页的 icon.png，助手名称统一为「智询」，保留 AI 总结等操作名称和文件类型标识，保留许可证与 NOTICE。保持原始基线不变。首页不提供 AI 问答。Word 从编辑器进入智询会话，Excel、PPT 暂时保留各自的独立对话。
 - 保留人工未保存内容，避免打开新文件后重复执行上一份文档的快捷指令。密钥只在主进程使用，不随源码、日志、截图或配置备份。MCP 预留并默认关闭。
@@ -21,7 +23,7 @@
 - 比较仅从可见编辑器只读选择 DOCX，不复用打开文档、授权写入和最近列表逻辑。运行 npm.cmd test、node scripts/native-test.mjs --offline、node scripts/desktop-test.mjs --published --offline --ribbon。Word 和 Excel 真实模型从桌面用 node scripts/desktop-test.mjs --live --sheets --drawer 验收，已发布安装包追加 --published。
 - PPT 从文档工作台内的橙色 P 入口打开，按演示文稿隔离聊天。沿用智询宿主模型、本机网络限制、页面 CSP 和 MCP 关闭设置。用 node scripts/native-test.mjs --slides 检查备注、另存、追加页面和打开。候选运行 node scripts/desktop-test.mjs --slides --live --ribbon，发布后运行 node scripts/desktop-test.mjs --published --slides --offline --ribbon。关闭测试用的 PowerPoint 后再对合成样本运行 pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名，检查文字可编辑且原件哈希不变。
 - Word 功能区沿用原生折叠状态和快捷键。显示菜单在窄窗口保持可见，仅对可滚动方向应用渐变模糊，深浅主题都要验证。运行 node scripts/native-test.mjs --ribbon 检查 760、1024 和 1600 像素宽度。
-- v0.7.0 起只在抽屉和 main 插槽注册 zx-office「文档工作台」，保留蓝色折角图标。Word、Excel、PPT 复用各自的编辑器、文件和会话。隐藏编辑器时不能销毁 iframe。菜单共用 src/ribbon-menu.tsx 和 src/ribbon-menu.css，三种布局按编辑器类型记在桌面本地配置中。运行 node scripts/native-test.mjs --unified 检查跨类型未保存保护和完整重启。桌面候选运行 node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live，发布后用 --published --slides --sheets --drawer --ribbon --offline 再验收。改变抽屉结构时递增 scripts/preview.mjs 的 drawerVersion，禁止覆盖旧抽屉归档。
+- v0.7.0 起只在抽屉和 main 插槽注册 zx-office「文档工作台」，保留蓝色折角图标。Word、Excel、PPT 复用各自的编辑器、文件和会话。隐藏编辑器时不能销毁 iframe。菜单共用 src/ribbon-menu.tsx 和 src/ribbon-menu.css，三种布局按编辑器类型记在桌面本地配置中。运行 node scripts/native-test.mjs --unified 检查跨类型未保存保护和完整重启。桌面候选运行 node scripts/desktop-test.mjs --slides --sheets --drawer --ribbon --live，发布后用 --published --slides --sheets --drawer --ribbon --offline 再验收。改变抽屉结构时更新 dsh-worktable/01_content 的版本及正式预装清单，禁止覆盖旧抽屉归档。
 - Word 从 v0.9.0 起在现有工作区按文件关联多条智询会话。仅首次发送才创建，成果沿用来源，本地单条默认续接、多条主动选择。另存不复制历史，首次保存保留未命名文件的关联。旧记录只读，禁止自动导入模型。工作区或会话失效后拒绝写入。MCP 保持关闭。运行 npm.cmd test、node scripts/native-test.mjs --sessions 和 node scripts/desktop-test.mjs --sessions --live。分别记录模拟宿主与真实客户端结果。
 - v0.10.0 起，Word 本地文件优先使用宿主默认工作区，禁止跟随无关主聊自动改归属。新对话独立，接续对话仅带经员工核对的摘要。按会话和文件隔离编辑轮次，关联表只存定位信息。记忆只从当前宿主的 Mnemon 个人快照获取。用 `node scripts/desktop-test.mjs --sessions --live --memory` 验收随机个人代号、接续与重开。
 - v0.8.0 起，三种文件共用首页，不再显示顶部类型标签。首页只放一个新建按钮，选择类型后创建，文件选择器及最近列表自动分流。编辑器左侧返回首页，首页返回智询。文件名和保存操作在底部状态栏。保留后台编辑器的尺寸，防止表格隐藏后发生零宽度重排。src/catalog.ts 合并三种最近记录，只接受本地允许列表和系统文件选择器签发的一次性标识。原有跨类型顺序未知，保留各自相对顺序并交错显示。新记录只额外保存路径摘要顺序。

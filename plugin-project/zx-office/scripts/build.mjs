@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-import { mkdir, copyFile } from 'node:fs/promises'
+import { mkdir, copyFile, cp, access, rm, lstat } from 'node:fs/promises'
 import { version } from './version.mjs'
 const root = resolve(import.meta.dirname,'..')
 const kw = resolve(root,'../../../KnowWork-research/GenOffice-KW')
@@ -8,7 +8,7 @@ const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
 await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', platform:'node', format:'esm',
-  target:'node24', define:{ RUNTIME: JSON.stringify(join(root,'runtime','native-brand-'+version)), ELECTRON:JSON.stringify(require('electron')) } })
+  target:'node24', define:{ OFFICE_VERSION: JSON.stringify(version) } })
 if (!process.argv.includes('--host')) {
   await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',
     target:'es2022', jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text' },
@@ -16,4 +16,19 @@ if (!process.argv.includes('--host')) {
     footer:{ js:'return module.exports; } });' } })
   await mkdir(join(root,'release'),{ recursive:true })
   for(const file of ['LICENSE','NOTICE']) await copyFile(join(kw,file),join(root,'dist',file))
+  const source=join(root,'runtime','native-brand-'+version)
+  const engine=join(root,'dist','engine')
+  const assets=['LICENSE','NOTICE','LICENSE-UNICODE.txt','baseline.txt','ribbon-baseline.txt',
+    'shell/package.json','shell/out/main','shell/out/preload','shell/out/renderer','shell/web-preloads',
+    ...['docs','sheets','slides'].flatMap(app=>[app+'/out/renderer',app+'/out/preload']),
+    'sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe',
+    'sheets/native/win-clipboard-helper/target/release/win-clipboard-helper.exe']
+  for(const file of assets)await access(join(source,file))
+  if((await lstat(engine).catch(()=>null))?.isSymbolicLink())throw Error('Unexpected engine link')
+  await rm(engine,{recursive:true,force:true})
+  for(const file of assets)await cp(join(source,file),join(engine,file),{recursive:true,
+    filter:async path=>{
+      if((await lstat(path)).isSymbolicLink())throw Error('Unexpected runtime link')
+      return !path.endsWith('.map')
+    }})
 }

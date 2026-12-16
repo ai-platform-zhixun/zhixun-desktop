@@ -650,6 +650,7 @@ async function main(): Promise<void> {
         ...inheritedMarket,
         DSH_CLIENT_VERSION: desktopClientVersion(),
         DSH_DESKTOP_PROFILE_OVERLAY: desktopPilot ? join(process.resourcesPath, 'desktop-pilot.patch.yml') : undefined,
+        DSH_OFFICE_ENGINE: desktopPilot && app.isPackaged ? '1' : undefined,
         ZHIXUN_MARKET_POLICY_FILE: enterpriseMarket?.policyFile ?? '',
         ZHIXUN_MARKET_RUNTIME_SESSION: enterpriseMarket?.runtimeSessionId ?? '',
       }, onFailure,

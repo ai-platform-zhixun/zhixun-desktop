@@ -33,12 +33,13 @@ export async function previewManifest() {
   const memory = pilot.plugins.find(item => item.name === 'dsh-mnemon')
   assert.ok(memory && memory.version === await version('zx-mnemon'), 'Check the pinned Mnemon Lite release')
   assert.deepEqual(entries.get(memory.name), memory, 'Rebuild the Office baseline for the pinned Mnemon dependencies')
-  const drawer = entries.get('dsh-worktable')
+  for (const name of ['dsh-worktable', 'zx-office']) {
+    const pinned = pilot.plugins.find(item => item.name === name)
+    assert.ok(pinned && pinned.version === await version(name === 'dsh-worktable' ? name + '/01_content' : name))
+    assert.deepEqual(entries.get(name), pinned, 'Rebuild the Office baseline for ' + name)
+  }
   const skills = entries.get('@michengai/dsh-skills-manager')
   delete skills.artifactOverride
-  // Only the preview drawer contains the document workbench icon.
-  Object.assign(drawer, { directory: 'zx-office', version: '0.1.7', artifact: 'release/dsh-worktable-0.1.7.tgz' })
-  delete drawer.artifactOverride
   async function register(name, files, dependencies = []) {
     const v = await version(name)
     entries.set(name, { name, directory: name, version: v, artifact: 'release/' + name + '-' + v + '.tgz',
@@ -48,7 +49,6 @@ export async function previewManifest() {
     'dist/LICENSE.typescript.txt','dist/NOTICE.typescript.txt'])
   await register('zx-visual-workbench', ['LICENSE','dist/index.js','dist/client.js','dist/spreadsheet.js',
     'dist/assets/icon.svg'], ['release/zx-visual-workbench-echarts-samples-1.0.0.tgz'])
-  await register('zx-office', ['dist/index.js','dist/client.js','dist/LICENSE','dist/NOTICE'])
   for (const name of ['zhixun_sidebar','@michengai/dsh-skills-manager','dsh-worktable','dsh-market-pro']) {
     assert.ok(entries.has(name), 'Missing built-in plugin ' + name)
   }

@@ -53,6 +53,16 @@ try {
             Invoke-WorkspaceCommand $sidebar 'npm' @('pack', '--offline', '--ignore-scripts', '--pack-destination', 'release')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-context') 'node' @('scripts/build.mjs', '--pack')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-skills-manager-original') 'pwsh' @('-NoProfile', '-File', 'scripts/pack-release.ps1')
+            $drawer = Join-Path $pluginProjects 'dsh-worktable/01_content'
+            New-Item -ItemType Directory -Path (Join-Path $pluginProjects 'dsh-worktable/release') -Force | Out-Null
+            Invoke-WorkspaceCommand $drawer 'npm.cmd' @('run', 'build')
+            Invoke-WorkspaceCommand $drawer 'npm.cmd' @('pack', '--offline', '--ignore-scripts', '--pack-destination', '../release')
+            $office = Join-Path $pluginProjects 'zx-office'
+            Invoke-WorkspaceCommand $office 'npm.cmd' @('run', 'native:sheets')
+            Invoke-WorkspaceCommand $office 'npm.cmd' @('run', 'engine')
+            Invoke-WorkspaceCommand $office 'npm.cmd' @('run', 'pack:offline')
+            Invoke-WorkspaceCommand $office 'node' @('scripts/portable-test.mjs', '--packaged')
+            Invoke-WorkspaceCommand $root 'node' @('scripts/verify-workbench-lifecycle.mjs')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'zx-mnemon') 'node' @('scripts/build.mjs')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-market-pro') 'node' @('scripts/build.mjs', '--pack')
             Invoke-WorkspaceCommand $root 'python' @('scripts/verify-offline-archives.py', '--desktop', '--layout')

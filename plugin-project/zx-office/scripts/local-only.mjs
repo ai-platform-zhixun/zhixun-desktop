@@ -58,6 +58,24 @@ export function localOnly(file,code,replace){
     if(file.endsWith('html-main.ts'))change('    registerHtmlAiSearchIpc()\n')
   }
   if(file.endsWith('/apps/shell/src/main/index.ts')){
+    // The engine lives beside the plugin, even inside the desktop ASAR. Never migrate
+    // another application's user directory or look under the shell's resources/modules.
+    remove('if (!app.isPackaged) {\n  if (process.env.GENOFFICE_USER_DATA)', '/**\n * `--headless-export',
+      "if (!process.env.GENOFFICE_USER_DATA) throw Error('Missing Office profile')\napp.setPath('userData',process.env.GENOFFICE_USER_DATA)\n")
+    const cli=code.slice(code.indexOf('let cliRunner:'),code.indexOf('const MARKDOWN_OUT ='))
+    if(!cli.includes('function bundledCliRunner'))throw Error('Missing shell CLI boundary')
+    remove('if (app.isPackaged) {\n  const oldDir', 'configureDocsRuntime({', `
+const APPS_ROOT = join(__dirname, '../../..')
+const DOCS_OUT = join(APPS_ROOT, 'docs', 'out')
+const SHEETS_OUT = join(APPS_ROOT, 'sheets', 'out')
+const SLIDES_OUT = join(APPS_ROOT, 'slides', 'out')
+const PDF_OUT = join(APPS_ROOT, 'pdf', 'out')
+const MARKDOWN_OUT = join(APPS_ROOT, 'markdown', 'out')
+const HTML_OUT = join(APPS_ROOT, 'html', 'out')
+${cli}
+const SIDECAR_BIN = join(APPS_ROOT, 'sheets', 'native', 'xlsx-engine', 'target', 'release', 'xlsx-sidecar.exe')
+  .replace(/app[.]asar([\\\\/])/, 'app.asar.unpacked$1')
+`)
     change('registerAiNamingIpc(() => currentLang())\n')
     remove('  // signed-in means GenOffice','  ipcMain.handle(HOME_CHANNELS.getAppVersion')
     remove('  ipcMain.handle(HOME_CHANNELS.openGenTeam','  // returning true also counts')
@@ -66,9 +84,25 @@ export function localOnly(file,code,replace){
     remove('  stopAuthWatch = watchGskApiKey','  // a registry left')
     change('  proxyBootstrap = installMainProcessProxy()\n')
     change('  initAnalytics()\n')
+    change('  setTimeout(() => installCliLinkBestEffort(APP_SETTINGS_PATH()), 3000)\n')
     change("  if (process.env.ELECTRON_RENDERER_URL) {\n    void win.loadURL(process.env.ELECTRON_RENDERER_URL)",
       "  if(webOnly) return\n  if (process.env.ELECTRON_RENDERER_URL) {\n    void win.loadURL(process.env.ELECTRON_RENDERER_URL)")
     change("ipcMain.handle('ai:open-model-settings', () => openHomeSettings('aiModel'))\n")
+  }
+  if(file.endsWith('/apps/shell/src/web/static.ts')){
+    change("roots[name] = app.isPackaged\n      ? join(process.resourcesPath, 'modules', name, 'renderer')\n      : join(app.getAppPath(), '..', name, 'out', 'renderer')",
+      "roots[name] = join(__dirname, '../../..', name, 'out', 'renderer')")
+    change("options.roots[appName] ?? join(app.getAppPath(), '..', appName, 'out', 'renderer')",
+      "options.roots[appName] ?? join(__dirname, '../../..', appName, 'out', 'renderer')")
+    change("return app.isPackaged\n    ? join(process.resourcesPath, 'web-preloads')\n    : join(__dirname, '..', '..', 'web-preloads')",
+      "return join(__dirname, '..', '..', 'web-preloads')")
+  }
+  if(file.endsWith('/apps/sheets/src/main/sheets-main.ts')){
+    const start=code.indexOf("  if (app.isPackaged) return join(process.resourcesPath, 'native', 'win-clipboard-helper.exe')")
+    const end=code.indexOf('\n}',start)
+    if(start<0||end<0)throw Error('Missing clipboard helper hook')
+    change(code.slice(start,end),`  return join(__dirname, '../../../sheets/native/win-clipboard-helper/target/release/win-clipboard-helper.exe')
+      .replace(/app[.]asar([\\\\/])/, 'app.asar.unpacked$1')`)
   }
   if(file.endsWith('/apps/shell/src/web/bridge.ts')){
     change('      const override = invokeOverrides[channel]',`      if (channel.startsWith('slides:') && appOfTab(ctx.tab)!=='slides')throw Error('仅供演示文稿使用')

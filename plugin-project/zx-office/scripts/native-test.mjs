@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
-let service = new OfficeService(join(temp,'engine'))
+let service = new OfficeService(join(temp,'engine'),undefined,undefined,require('electron'))
 const origin = 'dsh-app://app'
 let app,wordFixture
 try {
@@ -83,7 +83,7 @@ try {
     const folder=join(temp,'restart')
     await mkdir(folder)
     await writeFile(join(folder,'recent.json'),JSON.stringify([file]))
-    service=new OfficeService(folder)
+    service=new OfficeService(folder,undefined,undefined,require('electron'))
     const next=await service.start(origin)
     assert.notEqual(new URL(url).port,new URL(next).port)
     app=await launch()

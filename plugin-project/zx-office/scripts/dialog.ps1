@@ -7,18 +7,25 @@ if ([IO.Path]::GetDirectoryName($target) -ne $lab -or [IO.Path]::GetExtension($t
 }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
-$version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
-$pluginRoot = Join-Path $PSScriptRoot '..'
-if (!$OwnerPid -and $env:ZX_OFFICE_TEST_PLUGIN_ROOT) {
-  $pluginRoot = (Resolve-Path -LiteralPath $env:ZX_OFFICE_TEST_PLUGIN_ROOT).Path
-  $manifest = Get-Content -LiteralPath (Join-Path $pluginRoot 'package.json') -Raw | ConvertFrom-Json
-  if ($manifest.name -ne 'zx-office' -or $manifest.version -ne $version) { throw 'Unexpected editor version' }
-}
-$runtime = (Resolve-Path -LiteralPath (Join-Path $pluginRoot "runtime\native-brand-$version\shell")).Path
-$processes = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object {
-  (!$OwnerPid -or $_.ParentProcessId -eq $OwnerPid) -and
+if ($OwnerPid) {
+  $runtime = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\dist\engine\shell')).Path
+  $processes = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe' AND ParentProcessId=$OwnerPid" | Where-Object {
     $_.CommandLine -and $_.CommandLine.Contains($runtime) -and $_.CommandLine.Contains('--web-only') -and !$_.CommandLine.Contains('--type=')
-})
+  })
+} else {
+  $runner = [int]$env:ZX_OFFICE_TEST_RUNNER
+  if ($runner -le 0) { throw 'Missing test runner' }
+  $clients = @(Get-CimInstance Win32_Process -Filter "Name='DCE SUPER HARNESS.exe'")
+  $test = @($clients | Where-Object { $_.ParentProcessId -eq $runner -and $_.ExecutablePath -like '*\DCE-Preview-*\DCE SUPER HARNESS.exe' })
+  if ($test.Count -ne 1) { throw 'Expected one disposable test desktop' }
+  $processes = @($clients | Where-Object {
+    $engine = $_
+    $engine.ExecutablePath -eq $test[0].ExecutablePath -and $engine.CommandLine -like '*--zhixun-office-engine*--web-only*' -and
+      ($engine.ParentProcessId -eq $test[0].ProcessId -or ($clients | Where-Object {
+        $_.ProcessId -eq $engine.ParentProcessId -and $_.ParentProcessId -eq $test[0].ProcessId
+      }))
+  })
+}
 if($processes.Count -ne 1){throw 'Expected exactly one zx-office editor process'}
 $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$processes[0].ProcessId)
 $scope = [System.Windows.Automation.TreeScope]

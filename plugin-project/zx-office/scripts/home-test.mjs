@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
-const service = new OfficeService(join(temp,'engine'))
+const service = new OfficeService(join(temp,'engine'),undefined,undefined,require('electron'))
 const origin = 'dsh-app://app'
 let app
 try {

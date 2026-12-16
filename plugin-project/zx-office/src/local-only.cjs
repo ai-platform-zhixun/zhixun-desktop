@@ -5,6 +5,8 @@ const { Socket } = require('node:net')
 const dns = require('node:dns')
 const { syncBuiltinESMExports } = require('node:module')
 const { join } = require('node:path')
+if (!process.env.GENOFFICE_USER_DATA || process.env.ZX_ALLOW_MCP !== '0') throw Error('Invalid Office startup')
+app.setPath('userData', process.env.GENOFFICE_USER_DATA)
 const blocked = () => Object.assign(new Error('工作台仅允许本机通信'), {code:'EACCES'})
 const loopback = host => ['127.0.0.1','::1','[::1]'].includes(host)
 const connect = Socket.prototype.connect

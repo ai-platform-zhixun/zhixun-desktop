@@ -10,7 +10,7 @@
 
 智询插件对员工显示 `vX.Y.Z`，npm 清单和制品名使用 `X.Y.Z`。从旧的带构建后缀版本升级时递增补丁版本并重新构建归档，历史制品保留原始版本身份。
 
-智询正式版预装智询侧栏、智询市场、智询技能中心、工作台抽屉和智询记忆管理 Lite（含三个离线配套包）。个人工作台随抽屉交付。智询上下文和数图工作台由员工选装。首批内置插件从 `v0.1.0` 起编号，通过更高版本的客户端安装包从旧预览版本迁移。
+智询正式版预装智询侧栏、智询市场、智询技能中心、工作台抽屉、文档工作台和智询记忆管理 Lite（含三个离线配套包）。个人工作台随抽屉交付。智询上下文和数图工作台由员工选装。首批内置插件从 `v0.1.0` 起编号，通过更高版本的客户端安装包从旧预览版本迁移。
 
 本工作区创建的临时目录用完后须清除。验收脚本须在 `finally` 中关闭并等待本轮启动的进程，核对脚本创建的临时目录的绝对路径，再清除目录。需要保留的验收记录先转存到本地构建工作区。
 
@@ -314,10 +314,14 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 大文件办公验收使用真实模型和合成样本。Excel 用 6 万行和 10 万行样本验证上传、全表统计、同一会话逐步缩小筛选、沿用筛选导出、侧栏换表和按原始单元格定位。独立计算正确答案并逐行对照导出件，分别记录模型、工具和侧栏耗时。长 PDF 用普通提问触发现有办公 Skill 的分页批量读取，并核对内容、引证页码和末页。
 
+## 工作台插件
+
+遵循[工作台接入与生命周期规范](docs/zhixun-workbench-lifecycle.md)。抽屉目录按已注册的 main 插槽显示独立工作台，停用时移除入口，保留员工数据。文档工作台运行时随独立包交付，禁止依赖开发机绝对路径。验证归档时在 plugin-project/zx-office 运行 `npm.cmd run pack:offline` 和 `node scripts/portable-test.mjs --packaged`，在仓库根目录运行 `node scripts/verify-workbench-lifecycle.mjs` 和 `node --test plugin-project/dsh-worktable/04_test/published-lifecycle.test.mjs`。
+
 ## 智询本机整合预览
 
 使用当前主线源码及本地插件构建客户端。办公场景位于智询主页面。验收覆盖创作文档、研读资料、分析数据、制作 PPT 和整理会议的点选、示例和取消操作，以及上传材料入口。文档工作台首页保持无 AI 问答，三个编辑器各自保留助手入口。Word 本地文件优先使用宿主登记的个人默认工作区，在现有工作区内按文件归组智询会话。从成果卡续接来源，本地文件仅一条时续接，多条时由员工选择。保留新对话，首次发送再创建。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
 
-先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从五个内置插件、四份办公工作流和场景技能开始，加入含文档入口的工作台抽屉、代码知识、数图及文档工作台。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
+先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从六个内置插件、四份办公工作流和场景技能开始，加入代码知识和数图工作台。文档工作台与抽屉沿用正式清单的同一归档。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
 
 打包使用 `pnpm run package:desktop:win:x64:pilot`，设置独立构建目录、预览清单和交付目录。运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --ribbon --live` 时工作目录为 plugin-project/zx-office。用 ZX_OFFICE_TEST_DIR 指定安装包目录，ZX_OFFICE_TEST_SHA256 指定实测包哈希。发布后对同一哈希重测。

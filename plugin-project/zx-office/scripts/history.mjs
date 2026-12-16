@@ -5,7 +5,6 @@ const source = file => resolve(import.meta.dirname,'../src',file).replaceAll('\\
 const guard = JSON.stringify(source('write-guard.ts'))
 const store = JSON.stringify(source('history-store.ts'))
 const protection = JSON.stringify(source('history-protection.ts'))
-const hostManifest = JSON.stringify(resolve(import.meta.dirname,'../../../apps/desktop/package.json'))
 const main = readFileSync(source('history-main.ts'),'utf8')
 
 /** Connect the local version store and protect the native editor's own save commands. */
@@ -40,7 +39,8 @@ export function withHistory(file,code,replace) {
         catch { console.warn('Word conversation was not copied to the new file') }`)
     return code+'\nimport { WordHistory } from '+store+
       '\nimport { historyProtection } from '+protection+
-      '\nconst zxDesktopManifest='+hostManifest+'\n'+main
+      "\nimport { app as zxApp } from 'electron'\n" +
+      "const zxDesktopManifest=zxApp.isPackaged ? zxApp.getAppPath()+'/dsh/package.json' : process.env.ZX_TEST_DESKTOP_MANIFEST\n"+main
   }
   if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts'))
     return code+'\nimport { bindWriteCheck } from '+guard+"\nimport { isPhasedContentPending as zxLoading } from './phased-content'\n"

@@ -11,8 +11,8 @@ import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-declare const RUNTIME: string
-declare const ELECTRON: string
+const RUNTIME = join(import.meta.dirname,'engine')
+declare const OFFICE_VERSION: string
 export const name = 'zx-office'
 export const inject = ['connection']
 type Host = ModelHost & WordHost & DeliveryHost & {
@@ -35,7 +35,8 @@ export class OfficeService {
   private pending: Promise<string> | undefined
   private closed = false
   private origin?: string
-  constructor(private readonly profile: string, private readonly host?:ModelHost, private readonly words?:WordSessions) {}
+  constructor(private readonly profile: string, private readonly host?:ModelHost, private readonly words?:WordSessions,
+    private readonly electron?:string) {}
   start(origin: string) {
     if (this.closed || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin))) throw Error('仅支持本机预览')
     if (this.pending && this.origin !== origin) throw Error('请从原智询窗口打开')
@@ -47,7 +48,10 @@ export class OfficeService {
     })
   }
   private async launch(origin: string) {
-    await Promise.all([access(ELECTRON), access(join(RUNTIME,'shell/out/main/index.js')),
+    const embedded=!this.electron && process.env.DSH_OFFICE_ENGINE==='1'
+    const executable=embedded?process.execPath:this.electron
+    if(!executable)throw Error('请使用支持文档工作台的智询桌面版。')
+    await Promise.all([access(executable), access(join(RUNTIME,'shell/out/main/index.js')),
       access(join(RUNTIME,'docs/out/renderer/index.html')), mkdir(this.profile, { recursive: true })])
     const settings = join(this.profile,'app-settings.json')
     const options = await readFile(settings,'utf8').then(text => JSON.parse(text), err => {
@@ -69,12 +73,13 @@ export class OfficeService {
     }
     const bridge = await startModelBridge(this.host,this.words)
     if(this.closed){bridge.close();throw Error('预览已退出')}
-    Object.assign(env, { GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
+    Object.assign(env, { ZX_OFFICE_VERSION:OFFICE_VERSION, GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
       ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0', ZX_UNIFIED_WORD:this.host?'1':'0' })
+    if(this.electron)env.ZX_TEST_DESKTOP_MANIFEST=process.env.ZX_TEST_DESKTOP_MANIFEST ?? join(import.meta.dirname,'../../../apps/desktop/package.json')
     let child: ChildProcess
-    try { child = this.child = spawn(ELECTRON, [join(RUNTIME,'shell'), '--web-server','--web-only',
-      '--web-host','127.0.0.1','--web-port',String(port)], { env, cwd: RUNTIME, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
+    try { child = this.child = spawn(executable, [embedded?'--zhixun-office-engine':join(RUNTIME,'shell'), '--web-server','--web-only',
+      '--web-host','127.0.0.1','--web-port',String(port)], { env, cwd: this.profile, windowsHide: true, stdio: ['ignore','pipe','pipe'] })
     } catch(err) {bridge.close();throw err}
     child.once('close',()=>bridge.close())
     let error = ''

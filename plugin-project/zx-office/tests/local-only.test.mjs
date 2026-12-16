@@ -10,6 +10,7 @@ import { version } from '../scripts/version.mjs'
 test('engine blocks external requests before dispatch and accepts the exact host bridge', async()=>{
   const code=await readFile(new URL('../runtime/native-brand-'+version+'/shell/out/main/local-only.cjs',import.meta.url),'utf8')
   const app=new EventEmitter(),shell={}
+  app.setPath=(key,path)=>assert.deepEqual([key,path],['userData','isolated-profile'])
   const sent=[]
   class Socket { connect(opts){sent.push(opts.host)} }
   const modules={
@@ -18,8 +19,10 @@ test('engine blocks external requests before dispatch and accepts the exact host
     'node:dns':{promises:{lookup:async host=>sent.push(host)}},
     'node:net':{Socket},'node:module':{syncBuiltinESMExports(){}},'index.js':{}
   }
-  const context={URL,process:{env:{ZX_MODEL_PORT:'41234'}},__dirname:'main',
+  const context={URL,process:{env:{ZX_MODEL_PORT:'41234',GENOFFICE_USER_DATA:'isolated-profile'}},__dirname:'main',
     require:key=>modules[key],fetch:async u=>sent.push(String(u))}
+  assert.throws(()=>vm.runInNewContext(code,{...context}),/Invalid Office startup/)
+  context.process.env.ZX_ALLOW_MCP='0'
   vm.runInNewContext(code,context)
   const socket=new Socket()
   assert.throws(()=>socket.connect({host:'outside.invalid',port:443}),{code:'EACCES'})

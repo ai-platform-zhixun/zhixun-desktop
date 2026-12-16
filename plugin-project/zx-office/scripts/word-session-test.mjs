@@ -31,7 +31,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false})
       await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
       await page.emulateMedia({colorScheme:theme})
-      await bar.screenshot({path:join(out,'0100-session-'+theme+'.png'),timeout:5000})
+      await bar.screenshot({path:join(out,'0110-session-'+theme+'.png'),timeout:5000})
       assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
@@ -70,7 +70,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   for(const theme of ['dark','light']){
     await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await page.emulateMedia({colorScheme:theme})
-    await bar.screenshot({path:join(out,'0100-continuation-'+theme+'.png')})
+    await page.screenshot({path:join(out,'0110-word-'+theme+'.png')})
+    await bar.screenshot({path:join(out,'0110-continuation-'+theme+'.png')})
     assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   }
   await note.fill('付款期限按 45 天复核。')
@@ -99,6 +100,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await editor.getByText(/30 天内付款/).first().waitFor()
   await waitReady()
   assert.equal(await history.inputValue(),'?')
+  await page.screenshot({path:join(out,'0110-choose-session.png')})
   await history.selectOption(id)
   await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:two}).count(),0)

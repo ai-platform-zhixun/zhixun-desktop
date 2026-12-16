@@ -1,6 +1,6 @@
 # zx-office 文档工作台
 
-Windows 本机桌面预览 v0.9.0。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用「智询」助手。
+Windows x64 文档工作台 v0.11.0。从桌面快捷方式进入「工作台 → 文档工作台」。蓝色折角文档图标保持不变。首页点「新建」，选择 Word 文档、Excel 工作簿或 PPT 演示文稿。「打开」可直接选择本地 DOCX、XLSX、PPTX。最近打开、收藏、搜索和文件夹筛选覆盖三种文件，点击文件名进入对应编辑器。首页不提供 AI 问答，进入任一编辑器后再使用「智询」助手。
 
 编辑器工具栏左侧箭头回到文档首页，首页左侧箭头返回智询。文件名、未保存标记、保存和另存为都在底部状态栏，点击文件名可使用本类型的文件操作。切换时保留各自的编辑器和会话。已打开的文件可从最近列表继续编辑，未命名文件显示在「继续编辑」。退出客户端前请分别保存。
 
@@ -61,9 +61,9 @@ Word 按模型窗口、输出预留、编辑内容和工具开销估算历史预
 
 ## 开发和测试
 
-Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。保留本机目录，安装包引用这里的运行时。无需重新安装依赖。
+Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。开发机保留上述离线构建输入。员工端只需兼容的智询桌面版。无需重新安装依赖。
 
-更新本机桌面预览的 Word 或 Excel 页面时，分别运行 `npm.cmd run preview:docs` 或 `npm.cmd run preview:sheets`。脚本单独构建页面，校验并写入新资源，最后切换入口。旧入口保留在 `.evidence`，已打开的文档仍使用原资源。保存后退出并重开桌面预览即可生效，无需重新打包安装。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
+运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。预装清单与集成预览使用同一份归档。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
 
 完整开发与打包流程使用下列命令。
 
@@ -73,6 +73,8 @@ $env:COREPACK_ENABLE_NETWORK='0'
 npm.cmd run native:sheets
 npm.cmd run engine
 npm.cmd run build
+npm.cmd run pack:offline
+node scripts/portable-test.mjs
 npm.cmd test
 node scripts/native-test.mjs --sessions
 node scripts/home-test.mjs
@@ -101,7 +103,7 @@ node scripts/desktop-test.mjs --ribbon --offline
 
 工具栏复用同级 KnowWork-research/GenOffice 的 RibbonEdgeScroll、样式和动效检测，固定至 fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f。src/ribbon.css 对接当前主题和功能区高度。--ribbon 验收溢出时的箭头、渐变模糊、横向滚动和折叠。--unified 用合成文件检查三种类型的切换、未保存状态、窄窗口菜单和重启后布局保留。
 
-scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.9.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
+scripts/engine.mjs 在构建阶段把 src/editor.ts 与 src/provider.ts 分别接入编辑器及主进程。scripts/writing.mjs 在固定版本的 DraftLanding、AiPanel、tools 和 IPC 传输中接入保护，src/writing.ts 校验长文片段。只写当前 package.json 版本的 runtime/native-brand 目录，不修改参考工程和 v0.2.1 的 runtime/native-brand。保留许可证与 NOTICE。src/index.ts 管理本地服务和进程，src/client.tsx、src/home.tsx 和 src/office.css 提供页面。构建插件到 dist、release。安装包在 apps/desktop/.desktop-build/zx-office-0.11.0/unsigned-artifacts 内，构建命令不替换默认桌面预览。
 
 tests/preview.test.mjs 与 scripts/probe.mjs 检查来源、同页读写和过期修订。home-test.mjs 和 native-test.mjs 使用模拟的工作台宿主、真实编辑器、隔离配置和合成文档，记录在 .evidence。--recovery 只模拟模型 IPC，在真实编辑器核对冲突、重试、停止、部分采用、文档重开及历史。tests/writing.test.mjs 使用虚拟时钟验证超时和取消。预期输出 PASS。--single 检查单文档、未保存保护、停用的入口和零新增版本。--offline 验证对照文档选择、损坏恢复、未保存正文、外部功能入口、网络图片和剪贴板。真实模型验收必须经过智询桌面宿主。独立 native-test 没有宿主模型，不能用于真实调用。以下桌面命令会消耗真实模型用量，按验收需要运行。
 

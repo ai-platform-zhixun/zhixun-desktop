@@ -35,11 +35,26 @@
     },
     {
       "name": "dsh-worktable",
-      "version": "0.1.0",
+      "version": "0.1.8",
       "directory": "dsh-worktable",
-      "artifact": "release/dsh-worktable-0.1.0.tgz",
+      "artifact": "release/dsh-worktable-0.1.8.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
+    },
+    {
+      "name": "zx-office",
+      "version": "0.11.0",
+      "directory": "zx-office",
+      "artifact": "release/zx-office-0.11.0.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "dist/index.js", "dist/client.js", "dist/LICENSE", "dist/NOTICE",
+        "dist/engine/shell/out/main/local-only.cjs", "dist/engine/shell/out/main/index.js",
+        "dist/engine/docs/out/renderer/index.html", "dist/engine/sheets/out/renderer/index.html",
+        "dist/engine/slides/out/renderer/index.html",
+        "dist/engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe",
+        "dist/engine/sheets/native/win-clipboard-helper/target/release/win-clipboard-helper.exe"
+      ]
     },
     {
       "name": "dsh-mnemon",
@@ -56,9 +71,9 @@
     },
     {
       "name": "dsh-market-pro",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "directory": "dsh-market-pro",
-      "artifact": "release/dsh-market-pro-0.1.0.tgz",
+      "artifact": "release/dsh-market-pro-0.1.1.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "LICENSE.zod", "dist/index.js", "dist/client.js", "dist/resources/manifest.json"]
     }

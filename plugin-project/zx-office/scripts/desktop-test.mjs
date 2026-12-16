@@ -62,6 +62,7 @@ try {
   runner = spawn(process.execPath,['--import','tsx','apps/desktop/scripts/preview-pilot.ts',
     '--installer',installer,'--preview-root',profile],{cwd:root,windowsHide:true,
     stdio:['ignore','pipe','pipe'],env:{...env,DSH_TELEMETRY_DISABLED:'1',DSH_PREVIEW_DEBUG_PORT:String(port)}})
+  process.env.ZX_OFFICE_TEST_RUNNER=String(runner.pid)
   exited = once(runner,'close')
   runner.stdout.on('data',data=>{output += data})
   let previewBusy=false
@@ -287,7 +288,7 @@ try {
       await mixed.filter({hasText:/slides-.*pptx/}).waitFor()
       assert.deepEqual(await mixed.evaluateAll(els=>els.slice(0,3).map(el=>el.dataset.kind)),['sheets','slides','docs'])
       const area=await page.locator('.zx-start').boundingBox()
-      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/081-desktop-home.png'),
+      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/desktop-home-'+version+'.png'),
         clip:{x:area.x,y:area.y,width:Math.min(1280,area.width),height:Math.min(520,area.height)},scale:'css'})
       console.log('PASS mixed XLSX, PPTX and DOCX in one recent list')
     }
@@ -359,6 +360,7 @@ try {
   await select('Word')
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
+  await page.locator('.zx-start').screenshot({path:resolve(import.meta.dirname,'../.evidence/start-'+version+'.png')})
   await recent.click()
   const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)')
   const editor=frame.locator('.ProseMirror').first()
