@@ -10,6 +10,16 @@ import type { WelcomeSaveResult, WelcomeNotice } from '../src/welcome-api.ts'
 
 const html = readFileSync(join(import.meta.dirname, '../renderer/welcome.html'), 'utf8')
 afterEach(cleanup)
+afterEach(() => { vi.unstubAllGlobals() })
+
+function lightPalette() {
+  const media = Object.assign(new EventTarget(), { matches: false })
+  vi.stubGlobal('matchMedia', () => media)
+  return (dark: boolean) => act(() => {
+    media.matches = dark
+    media.dispatchEvent(new Event('change'))
+  })
+}
 
 function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValue(undefined),
   employeeKey = false, initialWorkspaceLoading = false, previewSkip = false) {
@@ -52,6 +62,67 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
+  it('offers the light welcome and preview skip at both steps, clearing the draft on back', async () => {
+    lightPalette()
+    const view = mount('zh-CN', undefined, true, false, true)
+    expect(screen.getByRole('heading').textContent).toContain('欢迎使用 智询')
+    expect(screen.getByText('拥抱智能时代，创造无限可能')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '添加员工Key' }))
+    expect(view.document.activeElement).toBe(view.input)
+    expect(screen.getByRole('heading').textContent).toBe('添加员工Key')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '保存并继续' }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: '跳过' }).id).toBe('skip-key')
+    view.enterKey('discard-me')
+    fireEvent.click(screen.getByRole('button', { name: '返回' }))
+    expect(view.input.value).toBe('')
+    expect(view.document.activeElement).toBe(view.button('#api-key'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '跳过' })) })
+    expect(view.api.skip).toHaveBeenCalledOnce()
+    expect(view.api.saveApiKey).not.toHaveBeenCalled()
+  })
+
+  it('still requires verification at both steps of installed light employee sign-in', async () => {
+    lightPalette()
+    const view = mount('zh-CN', undefined, true)
+    expect(screen.queryByRole('button', { name: /跳过/u })).toBeNull()
+    fireEvent.click(view.button('#api-key'))
+    view.api.saveApiKey.mockResolvedValueOnce({ ok: false, reason: 'rejected' })
+    view.enterKey('fixture')
+    await act(async () => { view.submit() })
+    expect(view.api.saveApiKey).toHaveBeenCalledExactlyOnceWith('fixture')
+    expect(screen.getByRole('alert').textContent).toContain('员工 Key 无效')
+    expect(screen.queryByRole('button', { name: /跳过/u })).toBeNull()
+    expect(view.api.skip).not.toHaveBeenCalled()
+  })
+
+  it('keeps the dark direct login and retains typed input across palette changes', () => {
+    const setDark = lightPalette()
+    const view = mount('zh-CN', undefined, true, false, true)
+    setDark(true)
+    expect(screen.getByRole('heading').textContent).toBe('员工登录')
+    expect(screen.queryByRole('button', { name: '返回' })).toBeNull()
+    setDark(false)
+    expect(screen.getByRole('button', { name: '添加员工Key' })).toBeTruthy()
+    setDark(true)
+    view.enterKey('keep-me')
+    setDark(false)
+    expect(screen.getByRole('heading').textContent).toBe('添加员工Key')
+    expect(view.input.value).toBe('keep-me')
+  })
+
+  it('shows a rejected saved key on the light form and allows a local preview without saving', async () => {
+    lightPalette()
+    const notice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValueOnce('rejected')
+    const view = mount('en', notice, true, false, true)
+    expect((await screen.findByRole('alert')).textContent).toContain('invalid or disabled')
+    expect(screen.getByRole('heading').textContent).toBe('Add employee key')
+    view.enterKey('ignored')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Skip' })) })
+    expect(view.api.skip).toHaveBeenCalledOnce()
+    expect(view.api.saveApiKey).not.toHaveBeenCalled()
+    expect(view.input.value).toBe('')
+  })
+
   it('offers local preview on a blank key and after verification fails, without saving the draft', async () => {
     const view = mount('zh-CN', undefined, true, false, true)
     const skip = screen.getByRole<HTMLButtonElement>('button', { name: '跳过 Key，进入本地预览' })

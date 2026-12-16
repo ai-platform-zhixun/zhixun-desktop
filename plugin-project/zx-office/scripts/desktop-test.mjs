@@ -40,10 +40,24 @@ async function enterLocalPreview(address){
     while(!await evaluate("!!document.querySelector('#key-input')"))await wait(100)
     assert.equal(await evaluate("window.dshWelcome.previewSkip"),true)
     assert.ok(await evaluate("document.querySelector('#key-input').value===''&&document.querySelector('#save-key').disabled"))
-    assert.match(await evaluate("document.querySelector('#skip-key').innerText"),/跳过 Key|Skip key/u)
+    const capture=async name=>{
+      const {data}=await call('Page.captureScreenshot',{format:'png'})
+      await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+name+'.png'),Buffer.from(data,'base64'))
+    }
     for(const value of ['light','dark']){
       await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]})
       await wait(350)
+      if(value==='light'){
+        assert.ok(await evaluate("!!document.querySelector('#preview-skip')?.offsetWidth && !document.querySelector('#key-input').offsetWidth"))
+        assert.match(await evaluate("document.querySelector('#api-key').innerText"),/添加员工Key|Add employee key/u)
+        await capture('light')
+        await evaluate("document.querySelector('#api-key').click()")
+        await wait(200)
+        assert.ok(await evaluate("document.activeElement===document.querySelector('#key-input')"))
+      }else{
+        assert.ok(await evaluate("!!document.querySelector('#key-input').offsetWidth && !document.querySelector('#back-to-login')"))
+        assert.match(await evaluate("document.querySelector('#skip-key').innerText"),/跳过 Key|Skip key/u)
+      }
       const palette=await evaluate(`[
         document.body.hasAttribute('data-ds-dark-theme'),
         getComputedStyle(document.querySelector('#skip-key')).color,
@@ -53,10 +67,17 @@ async function enterLocalPreview(address){
       assert.deepEqual(palette,value==='dark'
         ?[true,'rgb(249, 250, 251)','rgb(67, 69, 74)','rgb(249, 250, 251)']
         :[false,'rgb(15, 17, 21)','rgb(255, 255, 255)','rgb(15, 17, 21)'])
-      const {data}=await call('Page.captureScreenshot',{format:'png'})
-      await writeFile(resolve(import.meta.dirname,'../.evidence/welcome-local-'+value+'.png'),Buffer.from(data,'base64'))
+      await capture(value==='light'?'light-key':'dark')
+      if(value==='light'){
+        await evaluate("document.querySelector('#back-to-login').click()")
+        await wait(150)
+        assert.ok(await evaluate("!!document.querySelector('#preview-skip').offsetWidth"))
+      }
     }
-    await evaluate("document.querySelector('#skip-key').click()")
+    await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]})
+    await wait(350)
+    assert.ok(await evaluate("!!document.querySelector('#preview-skip')?.offsetWidth"))
+    await evaluate("document.querySelector('#preview-skip').click()")
     console.log('PASS native welcome light/dark palettes and Skip on the standalone employee welcome page')
   }finally{socket.close()}
 }
