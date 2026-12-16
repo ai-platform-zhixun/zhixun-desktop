@@ -40,7 +40,7 @@ export async function verifyGroup({page,out,app}){
       async aiStreamCancel(){window.probe.cancelled++}
     })
   })
-  const prompt='请从空白文稿生成4页PPT，主题为项目试运行汇报。'
+  const prompt='请从空白文稿生成4页PPT，主题为项目试运行汇报。本周登记甲10，乙20，丙30，丁40。'
   try{
     await input.fill(prompt)
     await input.press('Enter')

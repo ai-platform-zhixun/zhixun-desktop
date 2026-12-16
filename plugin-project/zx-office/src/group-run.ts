@@ -9,27 +9,14 @@
     const {signal}=controller
     const access=accessRef.current!
     const progress=access.onProgress!
-    const expected=requestedCount(query)
     let items:PageProgressItem[]=[]
     try{
       progress({stage:'style',label:'集团汇报模板',status:'done',summary:'集团汇报模板'})
-      let pages:GroupPage[]=[]
-      let correction=''
-      for(let attempt=0;attempt<2;attempt++){
-        signal.throwIfAborted()
-        const summary=attempt?'重新校验内容与版式':'规划内容并选择版式'
-        progress({stage:'plan',label:'内容与版式',status:'running',summary,done:0,total:expected||0})
+      const report=await planReport(query,zxReportModel.current!,signal,(summary,done,total)=>{
+        progress({stage:'plan',label:'内容与版式',status:'running',summary,done,total})
         zxProgress.phase=summary
-        const response=await zxReportModel.current!(planningPrompt+correction,query,signal,attempt?'第 2 次尝试':'')
-        signal.throwIfAborted()
-        if(!response.ok)throw Error(response.error||'模型未能完成内容规划。')
-        try{pages=parseReport(response.text||'',expected);break}
-        catch(error){
-          const reason=(error as Error).message
-          if(attempt)throw Error('版式校验失败，'+reason+'。')
-          correction='\n上一版未通过本地校验，'+reason+'。请重新输出完整 JSON，保持原有事实并压缩文字。'
-        }
-      }
+      })
+      const {pages,calls,retries,marked,warnings}=report
       const total=pages.length
       progress({stage:'plan',label:'已选定 '+total+' 页版式',status:'done',summary:'内容校验完成',done:total,total})
       items=pages.map(p=>{
@@ -37,6 +24,7 @@
         return {title:label+' · '+title,status:'running'}
       })
       progress({stage:'pages',label:'本地排版',status:'running',summary:'正在填充集团模板',done:0,total,pages:items})
+      zxProgress.phase='检查文本框并调整换行'
       const built=await window.slidesApi.localGeneratePage({specJson:'',zxReport:JSON.stringify({pages})})
       signal.throwIfAborted()
       if(!built.ok||!built.marker)throw Error(built.error||'集团模板填充失败。')
@@ -49,7 +37,10 @@
       qcPagesRef.current=[]
       progress({stage:'pages',label:'已写入',status:'done',summary:'写入完成',done:total,total,
         pages:items.map(p=>({...p,status:'done'}))})
-      const text='已按集团汇报模板生成 '+total+' 页《'+pages[0].text[0]+'》。请核对内容后保存。'
+      const text='已按集团汇报模板生成 '+total+' 页《'+pages[0].text[0]+'》。'+
+        '\n检查了数字来源和文字框，调整 '+(built.adjusted||0)+' 处排版，标注 '+marked+' 处行动建议。'+
+        '\n模型请求 '+calls+' 次，其中重试 '+retries+' 次。'+
+        (warnings.length?'\n请复核第 '+warnings.join('、')+' 页的判断或安排。':'\n请核对结论和建议后保存。')
       progress({stage:'done',summary:'完成',total})
       patchLastAssistant({streaming:false,text})
       persistMessage('assistant',text,[])

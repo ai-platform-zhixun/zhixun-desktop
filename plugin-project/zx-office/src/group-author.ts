@@ -1,0 +1,109 @@
+import {fillSlots,parseReport,planningPrompt,readPages,requestedCount,type GroupPage} from './group-plan.ts'
+import {sourceFacts} from './group-review.ts'
+
+type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string}>
+type Update=(phase:string,done:number,total:number)=>void
+
+function outlinePrompt(n:number){
+  return '你是汇报编辑。仅输出一个 JSON 对象 {"titles":["封面主题","第二页标题"]}。共'+n+
+    '个不重复的标题，严格符合页数。每项不超过16个汉字。首项是封面主题，其余标题写明具体分析对象。不要页码、编号、解释或占位符。按用户要求覆盖全部材料，合理安排首尾。未要求目录时不用目录。'
+}
+function readOutline(text:string,n:number):string[]{
+  const match=text.match(/\{[\s\S]*\}/)
+  let titles:unknown
+  try{titles=JSON.parse(match?.[0]||'').titles}catch{throw Error('请返回完整的 titles JSON 数组')}
+  if(!Array.isArray(titles)||titles.length!==n)throw Error('标题数必须为'+n+'个，本次收到'+(Array.isArray(titles)?titles.length:0)+'个')
+  if(titles.some(t=>typeof t!=='string'||!t.trim()||t.length>22||/[\r\n]/.test(t)))throw Error('标题为空或过长')
+  const clean=titles.map(t=>t.trim())
+  if(new Set(clean).size!==n)throw Error('标题重复，请为各页提供不同主题')
+  return clean
+}
+const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
+const batchRules=planningPrompt.split('\n').filter(line=>!line.startsWith('遵守用户总页数')).join('\n')
+
+/** Freeze the outline before concurrent writing. Never replace accepted pages on a retry. */
+export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update){
+  const n=requestedCount(query)
+  const review=sourceFacts(query)
+  const ctrl=new AbortController()
+  const combined=AbortSignal.any([signal,ctrl.signal])
+  let calls=0,retries=0,marked=0,done=0
+  const warnings:number[]=[]
+  const ask=async (prompt:string,label:string,again:boolean)=>{
+    combined.throwIfAborted()
+    calls++
+    if(again)retries++
+    const result=await model(prompt,query,combined,label)
+    combined.throwIfAborted()
+    if(!result.ok)throw Error(result.error||'模型未能完成内容规划。')
+    return result.text||''
+  }
+  let titles:string[]=[]
+  if(n&&n>=9){
+    let reason=''
+    for(let attempt=0;attempt<2;attempt++){
+      update(attempt?'重新校验大纲':'规划整份文稿',0,n)
+      const data=await ask(outlinePrompt(n)+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
+      try{titles=readOutline(data,n);break}
+      catch(e){if(attempt)throw e;reason='\n上次校验问题：'+errorText(e)}
+    }
+  }
+  const total=titles.length
+  const pages:GroupPage[]=[]
+  const write=async (indices:number[])=>{
+    let pending=indices,reason=''
+    for(let attempt=0;attempt<3;attempt++){
+      const phase=total?'内容与事实校验 · 已通过 '+done+' / '+total+' 页':attempt?'重新校验内容与版式':'规划内容并选择版式'
+      update(phase,done,total||n||0)
+      const tag=total?'第 '+pending.map(i=>i+1).join('、')+' 页':''
+      const label=tag+(attempt?(tag?' · ':'')+'第 '+(attempt+1)+' 次尝试':'')
+      const instructions=total?batchRules+'\n全稿标题按页序为 '+JSON.stringify(titles)+
+        '\n本次仅生成'+tag+'，严格返回 '+pending.length+' 个 pages 对象，按指定次序，不生成其他页。'+
+        '仅全稿第1页用cover，其他页禁止封面，未要求目录时不用agenda。按标题选择合适版式。除agenda和end，text第一项使用对应标题。标题为 '+
+        JSON.stringify(pending.map(i=>titles[i])):planningPrompt
+      const input=await ask(instructions+reason,label,!!attempt)
+      try{
+        const batch=total?readPages(input,pending.length):parseReport(input,n)
+        const failed:number[]=[],errors:string[]=[]
+        batch.forEach((page,j)=>{
+          const i=total?pending[j]:j
+          try{
+            if(total){
+              if(!Array.isArray(page?.text)||!page.text.length)throw Error('缺少文字')
+              if((i===0)!==(page.layout==='cover'))throw Error('仅全稿第一页用cover')
+              if(page.layout!=='agenda'&&page.layout!=='end'&&page.text[0]!==titles[i])
+                throw Error('标题必须为'+titles[i])
+            }
+            fillSlots(page)
+            const report=review(page)
+            if(report.review)warnings.push(i+1)
+            marked+=report.marked
+            pages[i]=page
+            done++
+          }catch(e){failed.push(i);errors.push('第'+(i+1)+'页'+errorText(e))}
+        })
+        if(!failed.length)return
+        if(total)pending=failed
+        else{done=0;marked=0;warnings.length=0;pages.length=0}
+        throw Error(errors.join('；'))
+      }catch(e){
+        if(attempt===(total?2:1))throw Error((total?tag+' ':'')+'校验失败，'+errorText(e))
+        reason='\n上次校验问题：'+errorText(e)+'。本次仅返回指定范围的完整 JSON，严格核对原文。'
+      }
+    }
+  }
+  if(!total)await write([])
+  else{
+    let next=0
+    const worker=async ()=>{
+      while(next<total){
+        const start=next
+        next+=6
+        await write(Array.from({length:Math.min(6,total-start)},(_,j)=>start+j))
+      }
+    }
+    try{await Promise.all([worker(),worker()])}catch(e){ctrl.abort();throw e}
+  }
+  parseReport(JSON.stringify({pages}),n)
+  return {pages,calls,retries,marked,warnings:warnings.sort((a,b)=>a-b)}
+}

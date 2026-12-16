@@ -21,15 +21,16 @@ export function groupMain(code,replace){
   const change=(a,b)=>{code=replace(code,a,b)}
   change("      const parsed = parsePageSpec(String(op?.specJson ?? ''))",`      if(op?.zxReport){
         try{
-          const bytes=buildGroupDeck(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,{DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip})
+          const stats={adjusted:0}
+          const bytes=buildGroupDeck(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,{DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip},stats)
           const path='report-'+randomUUID()
           let size=bytes.byteLength
           for(const data of issuedGeneratedPages.values())size+=data.byteLength
           if(size>128*1024*1024)return {ok:false,error:'生成缓存已满，请稍后重试。'}
           issuedGeneratedPages.set(path,bytes)
           setTimeout(()=>issuedGeneratedPages.delete(path),600000).unref()
-          return {ok:true,marker:GENERATED_PAGE_PREFIX+path}
-        }catch{return {ok:false,error:'本地模板构建失败，请检查版式及内容。'}}
+          return {ok:true,marker:GENERATED_PAGE_PREFIX+path,adjusted:stats.adjusted}
+        }catch(e){return {ok:false,error:e instanceof Error&&/^第[0-9]+页/.test(e.message)?e.message:'本地模板构建失败，请检查版式及内容。'}}
       }
       const parsed = parsePageSpec(String(op?.specJson ?? ''))`)
   change('        const base = await openPptx(perPage[0]!.bytes)',`        if(pageMarkers.length===1&&pageMarkers[0].startsWith(GENERATED_PAGE_PREFIX+'report-')){
@@ -76,5 +77,6 @@ export function groupPanel(code,replace){
     zxReportAbort.current?.abort()`)
   change('  const newChat = () => {',`  const newChat = () => {
     if(zxReportAbort.current)return`)
-  return `import {isReportRequest,requestedCount,planningPrompt,parseReport,fillSlots,type GroupPage} from ${entry('group-plan.ts')}\n`+code
+  return `import {isReportRequest,requestedCount,fillSlots} from ${entry('group-plan.ts')}
+import {planReport} from ${entry('group-author.ts')}\n`+code
 }

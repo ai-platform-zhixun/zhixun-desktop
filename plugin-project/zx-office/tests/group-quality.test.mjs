@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {fitText} from '../src/group-fit.ts'
+import {sourceFacts} from '../src/group-review.ts'
+import {planReport} from '../src/group-author.ts'
+
+const source='请做10页PPT。\n东街店：到店320人，购买128人，新会员36人。\n南门店：到店450人，购买175人。'
+const review=sourceFacts(source)
+const pair=(detail,title='东街店复盘')=>({layout:'pair',text:[title,'到店情况','实绩',detail,'建议','建议复盘']})
+test('keep numerals and their units together and never clip long fields',()=>{
+  const fit=fitText('购买128人占到店320人',173,98,18)
+  assert.equal(fit.lines.join(''),'购买128人占到店320人')
+  assert.equal(fit.lines.length,2)
+  assert.ok(fit.lines.every(s=>s.length>1&&s.includes('人')))
+  assert.throws(()=>fitText('甲'.repeat(100),32,20,18),/容纳/)
+})
+test('match metric, entity, unit and sign and exclude slide counts from evidence',()=>{
+  for(const invalid of ['到店128人','到店450人','购买320人','购买128万元','购买10人','购买-128人','客流不是问题','排队导致未购买'])
+    assert.throws(()=>review(pair(invalid)),invalid)
+  assert.doesNotThrow(()=>review(pair('到店320人，购买128人')))
+  assert.doesNotThrow(()=>review(pair('320−128=192人')))
+  assert.doesNotThrow(()=>review(pair('128÷320=40%')))
+  for(const invalid of ['320−128=191人','128÷320=40元','128÷450=30%','999−807=192人'])
+    assert.throws(()=>review(pair(invalid)),invalid)
+})
+test('new actions are distinguished from confirmed obligations',()=>{
+  const page={layout:'action',text:['复盘','现状','指标','到店320人','安排','收集意见','试行预约']}
+  assert.equal(review(page).marked,1)
+  assert.equal(page.text[4],'行动建议')
+})
+const titles=['试运行汇报','首期反馈','问卷回访','问题登记','改进计划','范围确认','实施安排','交付标准','培训计划','建议事项']
+test('long decks retain correct pages, repair only the invalid one, and preserve order',async()=>{
+  let bad=true,active=0,peak=0
+  const requests=[]
+  const model=async (system,query,signal,label)=>{
+    if(label==='大纲')return {ok:true,text:JSON.stringify({titles})}
+    peak=Math.max(peak,++active)
+    await new Promise(resolve=>setImmediate(resolve))
+    active--
+    const indices=label.split(' 页')[0].match(/\d+/g).map(Number)
+    requests.push(indices)
+    const pages=indices.map(i=>{
+      if(i===1)return {layout:'cover',text:[titles[0],'项目组','试运行']}
+      if(i===3&&bad){bad=false;return pair('到店5555人',titles[i-1])}
+      return pair('到店320人',titles[i-1])
+    })
+    return {ok:true,text:JSON.stringify({pages})}
+  }
+  const result=await planReport(source,model,new AbortController().signal,()=>{})
+  assert.equal(peak,2)
+  assert.deepEqual(requests.at(-1),[3])
+  assert.deepEqual(result.pages.map(p=>p.text[0]),titles)
+  assert.equal(result.retries,1)
+  assert.equal(result.calls,4)
+})
+test('duplicate outlines and aborted responses cannot become final pages',async()=>{
+  await assert.rejects(planReport(source,async()=>({ok:true,text:JSON.stringify({titles:Array(10).fill('重复')})}),new AbortController().signal,()=>{}),/标题重复/)
+  const c=new AbortController()
+  let count=0
+  await assert.rejects(planReport(source,async()=>{
+    if(++count===2)c.abort()
+    return {ok:true,text:JSON.stringify({titles})}
+  },c.signal,()=>{}),{name:'AbortError'})
+  assert.equal(count,2)
+})

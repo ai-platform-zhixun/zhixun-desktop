@@ -23,6 +23,8 @@
 
 - v0.3.6 起，Word 和 Excel 使用智询宿主 agentDefaultModel.currentSelection() 与 llm.stream。禁止在工作台内读取或传递模型密钥、指定远程端点或回退到其他提供商。保留本机模型桥鉴权、MCP 关闭、主进程网络限制和页面 CSP。禁止恢复 Genspark、搜索、云媒体、Zotero、外链或远程图片下载。
 - 比较仅从可见编辑器只读选择 DOCX，不复用打开文档、授权写入和最近列表逻辑。运行 npm.cmd test、node scripts/native-test.mjs --offline、node scripts/desktop-test.mjs --published --offline --ribbon。Word 和 Excel 真实模型从桌面用 node scripts/desktop-test.mjs --live --sheets --drawer 验收，已发布安装包追加 --published。
+- 长稿验收在 `--integrated --deck --group --live --ribbon` 后追加 `--pages=10`、`--pages=20` 或 `--pages=35`，每次新建隔离会话。按同一页数运行 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck -ExpectedPages 10`。复核每个 REVIEW 和源数据对应关系，分别报告模型耗时、重试、页数、保存重开、可编辑性及排版问题。单次成功不能推断稳定率。
+
 - PPT 集团汇报模板仅在构建机本地读取校验过的版式库，禁止向模型发送模板、标识和源演示文稿。普通空白整稿生成用 `node scripts/native-test.mjs --slides --group` 核对停止、重试、字段校验及保存。桌面用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon` 验收获准模型的合成四页样本，再用 `scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查成稿。另验原有自由设计与追加编辑。插件升版后先在技能管理器执行 `npm.cmd run build:office` 更新办公基线，随后生成预览清单。
 
 - PPT 从文档工作台内的橙色 P 入口打开，按演示文稿隔离聊天。沿用智询宿主模型、本机网络限制、页面 CSP 和 MCP 关闭设置。用 node scripts/native-test.mjs --slides 检查备注、另存、追加页面和打开。候选运行 node scripts/desktop-test.mjs --slides --live --ribbon，发布后运行 node scripts/desktop-test.mjs --published --slides --offline --ribbon。关闭测试用的 PowerPoint 后再对合成样本运行 pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名，检查文字可编辑且原件哈希不变。

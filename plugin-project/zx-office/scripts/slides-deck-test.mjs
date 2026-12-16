@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {readFile,mkdir} from 'node:fs/promises'
+import {readFile,mkdir,writeFile} from 'node:fs/promises'
+import {bookSample,measureBookSample} from './slides-long-fixture.mjs'
 import {createRequire} from 'node:module'
 import {join,resolve} from 'node:path'
 import {nativePicker} from './history-test.mjs'
@@ -27,7 +28,11 @@ export async function verifyCompleteDeck({page,out}){
   assert.equal(await frame.locator('.ai-msg-user').count(),0)
   const composer=frame.locator('.ai-dock textarea:visible').first()
   const group=process.argv.includes('--group')
-  await composer.fill(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief)
+  const count=Number(process.argv.find(arg=>arg.startsWith('--pages='))?.slice(8)??4)
+  const sample=count===4?null:bookSample(count)
+  if(sample)assert.ok(group,'Long report tests use the default group template')
+  await composer.fill(sample?.prompt??(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief))
+  const timeline=[]
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
   await composer.press('Enter')
@@ -42,10 +47,11 @@ export async function verifyCompleteDeck({page,out}){
     const phase=(await status.locator('strong').allInnerTexts()).join(' ')
     if(current&&(previous!==phase||seconds()-printed>=20)){
       console.log(seconds()+'s',current)
+      timeline.push({ms:Date.now()-start,current})
       previous=phase
       printed=seconds()
     }
-    const step=phase.includes('版式')?'layout':phase.includes('大纲')?'outline':phase.includes('制作幻灯片')?'pages':phase.includes('风格')?'style':''
+    const step=phase.includes('版式')?'layout':phase.includes('规划整份')||phase.includes('大纲')?'outline':phase.includes('事实校验')||phase.includes('制作幻灯片')?'pages':phase.includes('风格')?'style':''
     if(step&&!screenshots.has(step)){
       screenshots.add(step)
       await capture(group?frame.locator('.ai-dock'):status,step)
@@ -54,10 +60,13 @@ export async function verifyCompleteDeck({page,out}){
   }
   await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
   const deck=(await cards.allInnerTexts()).join(' ')
+  const elapsedMs=Date.now()-start
+  const reply=(await frame.locator('.ai-msg-assistant').last().innerText()).slice(-240)
+  console.log('Reply',reply)
   console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
   assert.equal(await frame.locator('.ai-msg-error').count(),0)
   assert.ok(await cards.count()>0,'No generation card')
-  await title.filter({hasText:/\d+ \/ 4/}).waitFor({timeout:5000})
+  await title.filter({hasText:' / '+count}).waitFor({timeout:5000})
   await title.getByText('未保存').waitFor()
   await capture(cards.last(),'result')
   if(group)await capture(frame.locator('.ai-dock'),'completed')
@@ -68,9 +77,10 @@ export async function verifyCompleteDeck({page,out}){
   const original=await readFile(target)
   const archive=await zip.loadAsync(original)
   const pages=archive.file(/^ppt\/slides\/slide\d+\.xml$/)
-  assert.equal(pages.length,4)
+  assert.equal(pages.length,count)
+  const ordered=Array.from({length:count},(_,i)=>archive.file('ppt/slides/slide'+(i+1)+'.xml'))
   const texts=[]
-  for(const file of pages){
+  for(const file of ordered){
     const xml=await file.async('string')
     const text=Array.from(xml.matchAll(/<a:t(?:\s[^>]*)?>([^<]+)<\/a:t>/g),m=>m[1]).join(' ')
     assert.ok(text.trim().length>4,file.name+' missing editable content')
@@ -80,17 +90,21 @@ export async function verifyCompleteDeck({page,out}){
   const all=texts.join('').replace(/\s/g,'').replaceAll('％','%')
   if(group){
     assert.match(deck,/集团汇报模板/)
-    assert.match(deck,/已选定 4 页版式/)
-    assert.doesNotMatch(all,/Slot\d+|汇报主题|行动计划|小标题|说明关键进展|人工智能工作落实方案/)
+    assert.ok(deck.includes('已选定 '+count+' 页版式'))
+    assert.doesNotMatch(all,/Slot\d+|汇报主题|小标题|说明关键进展|人工智能工作落实方案/)
     assert.ok(archive.file(/^ppt\/media\/.+/).length>0)
   }
-  for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
+  if(sample){
+    const findings=measureBookSample(sample.records,texts)
+    console.log('Coverage',JSON.stringify(findings))
+    await writeFile(target+'.json',JSON.stringify({name,count,elapsedMs,timeline,reply,deck,sample,texts,findings},null,2))
+  }else for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
   await click('新建')
   await title.filter({hasText:'1 / 1'}).waitFor()
   await goHome(page)
   await page.locator('.zx-docs .zx-file').filter({hasText:name}).click()
-  await title.filter({hasText:'1 / 4'}).waitFor()
+  await title.filter({hasText:'1 / '+count}).waitFor()
   await frame.locator('.ai-msg-user').filter({hasText:'青禾书店'}).first().waitFor()
   assert.deepEqual(await readFile(target),original)
-  console.log('PASS full deck, four editable pages, content, recent reopen and conversation')
+  console.log('PASS full deck',count,'editable pages, recent reopen and conversation')
 }

@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {fitText} from './group-fit.ts'
 import {fillSlots,parseReport,type FilledSlide} from './group-plan.ts'
 
 type Files=Record<string,Uint8Array>
@@ -13,19 +14,31 @@ const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 const descendants=(el:Document|Element,tag:string)=>Array.from(el.getElementsByTagName(tag))
 const drop=(el:Element)=>el.parentNode!.removeChild(el)
 
-function writeText(el:Element,value:string){
+function writeText(el:Element,value:string,cellSize?:[number,number]){
   const paragraphs=descendants(el,'a:p')
   const parent=paragraphs[0].parentNode!
   const samples=paragraphs.filter(p=>descendants(p,'a:t').length)
+  const body=descendants(el,'a:bodyPr')[0]
+  const ext=descendants(el,'a:ext').find(e=>e.hasAttribute('cx'))
+  const font=Math.max(0,...descendants(el,'a:rPr').map(p=>Number(p.getAttribute('sz'))/100))||18
+  const [w,h]=cellSize??[Number(ext?.getAttribute('cx'))/12700,Number(ext?.getAttribute('cy'))/12700]
+  const inset=(side:string,fallback:number)=>body?.hasAttribute(side)?Number(body.getAttribute(side))/12700:fallback
+  const result=fitText(value,w-inset('lIns',7.2)-inset('rIns',7.2),h-inset('tIns',3.6)-inset('bIns',3.6),font)
   paragraphs.forEach(drop)
-  value.split('\n').forEach((line,i)=>{
+  result.lines.forEach((line,i)=>{
     const p=samples[Math.min(i,samples.length-1)].cloneNode(true) as Element
     descendants(p,'a:t').forEach((t,k)=>{t.textContent=k?'':line})
+    if(result.size!==font)for(const style of descendants(p,'a:rPr')){
+      const old=Number(style.getAttribute('sz'))||font*100
+      style.setAttribute('sz',String(Math.round(old*result.size/font)))
+    }
     parent.appendChild(p)
   })
+  return result.changed
 }
 
 function renderPage(doc:Document,page:FilledSlide,number:number){
+  let adjusted=0
   const slots=new Map<string,Element>()
   for(const sp of descendants(doc,'p:sp')){
     const name=descendants(sp,'p:cNvPr')[0].getAttribute('name')!
@@ -47,11 +60,15 @@ function renderPage(doc:Document,page:FilledSlide,number:number){
   for(const [name,shape] of slots){
     if(!shape.parentNode)continue
     if(!page.slots[name])throw Error('模板字段缺失')
-    writeText(shape,page.slots[name])
+    try{if(writeText(shape,page.slots[name]))adjusted++}
+    catch{throw Error('第'+number+'页 '+page.label+' '+name+' 文字过长，请精简')}
   }
   if(page.rows){
     descendants(doc,'a:tr').forEach((row,i)=>descendants(row,'a:tc').forEach((cell,j)=>{
-      if(i||j)writeText(cell,page.rows![i][j])
+      const size=(e:Element,attr:string)=>Number(e.getAttribute(attr))/12700
+      if(i||j)try{
+        if(writeText(cell,page.rows![i][j],[size(descendants(doc,'a:gridCol')[j],'w'),size(row,'h')]))adjusted++
+      }catch{throw Error('第'+number+'页表格第'+(i+1)+'行第'+(j+1)+'列文字过长')}
     }))
   }
   for(const field of descendants(doc,'a:fld')){
@@ -62,10 +79,11 @@ function renderPage(doc:Document,page:FilledSlide,number:number){
   // Repeated layouts need independent creation ids after duplication.
   for(const id of descendants(doc,'a16:creationId'))id.setAttribute('id','{'+randomUUID().toUpperCase()+'}')
   for(const id of descendants(doc,'p14:creationId'))id.setAttribute('val',String(100000+number))
+  return adjusted
 }
 
 /** Only the trusted, build-pinned resource reaches the XML parser. Model fields are text nodes. */
-export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec){
+export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={adjusted:0}){
   const pages=parseReport(plan).map(fillSlots)
   const original=codec.unzipSync(source)
   const files={...original}
@@ -85,7 +103,7 @@ export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec){
   pages.forEach((page,i)=>{
     const n=i+1,id='rIdS'+n,part='slides/slide'+n+'.xml'
     const doc=read('ppt/slides/slide'+page.index+'.xml')
-    renderPage(doc,page,n)
+    stats.adjusted+=renderPage(doc,page,n)
     const ref=p.createElementNS(P,'p:sldId')
     ref.setAttribute('id',String(256+i))
     ref.setAttributeNS(R,'r:id',id)

@@ -11,7 +11,7 @@ const layouts = {
   roles: [9,'双栏分工','标题22,结论28,左标题6,左正文78,右标题6,右正文78,衔接要求26'],
   action: [10,'行动安排','标题22,结论28,事项标签6,事项内容45,安排标签6,行动一29,行动二29'],
   request: [11,'两项请示','标题22,结论28,事项一54,事项二54'],
-  end: [12,'结束页','结束语16']
+  end: [12,'结束页','结束语7']
 } as const
 type Kind = keyof typeof layouts
 export type GroupPage = {layout:Kind;text:string[]; rows?:string[][]}
@@ -38,7 +38,8 @@ export const planningPrompt = [
   '你为中文正式汇报安排内容。直接返回紧凑 JSON {"pages":[{"layout":"cover","text":["主题","汇报对象","场合"]}]}。每页独立选最合适的英文 layout，text 按下列字段顺序逐一填入字符串，字段末尾数字为最大字数，不复制字段名、编号或字数。不要解释、输出坐标、推理过程或 Markdown。',
   '遵守用户总页数（含封面），未指定时按材料取舍。多页首张 cover，单页按任务选。用户未指定章节时不用目录。分章时每章之前放相同 agenda，第一项是当前章序号，后面是1至5个章名。最后一页优先落实具体行动，除非要求结束页。',
   '只用输入明确提供的事实与可复核算术结果，保留单位和关键数字。不要编造日期、原因、比较、成效或承诺。未提供的原因写明尚无依据，额外行动明确标为建议。封面缺少日期时用主题类别。标题简短，结论完整。不同观点选不同结构。四项并列可用 metrics，两项发现可用 pair，决策和跟踪用 action。不要序号前缀。',
-  'change 仅用于可比的两期百分数，百分数用如25%格式。table 仅用于7个对象×3项指标，另加 rows 四行八列字符串，第一行列名，首列行名，左上角空字符串，各单元格最多5字。',
+  '数字和单位直接引用输入，不互换对象、口径或单位，不编造任何数值或页码。仅在有明确算式时可显示新数字，例如 A−B=C。禁止无依据的归因、评价和承诺。建议用“建议”标注。action 的第5个字段注明“行动建议”。每页突出不同信息，结论不重复标题。避免因果推测、套话。不要附加材料中没有的日期。',
+  'change 仅用于可比的两期整数百分数。table 仅用于7个对象×3项指标，另加 rows 四行八列字符串，第一行列名，首列行名，左上角空字符串，各单元格最多5字。',
   ...Object.entries(layouts).map(([key,[,name,fields]])=>key+' '+name+' '+fields)
 ].join('\n')
 
@@ -102,12 +103,17 @@ export function fillSlots(page:GroupPage):FilledSlide {
   return item
 }
 
-export function parseReport(text:string,expected?:number):GroupPage[]{
+export function readPages(text:string,expected?:number):GroupPage[]{
   let pages:GroupPage[]
   try{pages=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')).pages}
   catch{throw Error('需要完整 JSON 和 pages 数组')}
   if(!Array.isArray(pages)||!pages.length||pages.length>60)throw Error('页数应在 1 至 60 之间')
   if(expected&&pages.length!==expected)throw Error('总页数必须为'+expected)
+  return pages
+}
+
+export function parseReport(text:string,expected?:number):GroupPage[]{
+  const pages=readPages(text,expected)
   if(pages.length>1&&pages[0]?.layout!=='cover')throw Error('第一页需用 cover')
   let chapters:string[]|undefined,active=0
   pages.forEach((page,i)=>{
