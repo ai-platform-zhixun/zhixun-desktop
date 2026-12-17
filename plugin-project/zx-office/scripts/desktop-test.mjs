@@ -567,6 +567,7 @@ try {
         const row=edits.locator('li').filter({hasText:'B2'}).first()
         assert.equal(await row.locator('del').innerText(),'4')
         assert.equal(await row.locator('ins').innerText(),'6')
+        await edits.screenshot({path:resolve(import.meta.dirname,'../.evidence/sheets-edit-details.png'),scale:'css'})
         await row.getByRole('button').click()
         assert.deepEqual(await grid.evaluate(()=>{
           const range=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveRange()

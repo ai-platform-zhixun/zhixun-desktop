@@ -106,6 +106,7 @@ export async function verifySlides({page,app,out,engine,live}){
     if(review){
       const edits=frame.locator('.zx-edit-details').last()
       await edits.locator('summary').click({timeout:8000})
+      if(live)await edits.screenshot({path:join(out,'slides-edit-details.png'),scale:'css'})
       await frame.locator('.thumb').first().click()
       await edits.getByRole('button',{name:/第 3 页 · 新增页/}).click()
       await title.filter({hasText:'3 / 3'}).waitFor()
@@ -227,6 +228,7 @@ export async function verifySlides({page,app,out,engine,live}){
       const dialog=page.getByRole('dialog',{name:'发现未保存的文档'})
       await recent.click()
       await dialog.waitFor({timeout:6500})
+      if(live)await dialog.screenshot({path:join(out,'slides-recovery.png'),scale:'css'})
       await page.keyboard.press('Escape')
       await page.locator('.zx-create:enabled').waitFor()
       assert.deepEqual(await readFile(draft),bytes)

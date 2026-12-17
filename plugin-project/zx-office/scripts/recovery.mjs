@@ -61,6 +61,10 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
           return
         }
         mock.attempts++
+        if(mock.mode==='denied'||mock.mode==='disconnected'){
+          send({type:'error',error:mock.mode==='denied'?'模型访问被拒绝，请检查账号权限。 (HTTP 403)':'模型响应提前中断，未收到结束标记。'})
+          return
+        }
         if (mock.mode === 'resume') {
           if (mock.attempts === 1) {
             send({type:'delta',text:'<p>前半段落</p><p>未完成'})
@@ -203,6 +207,15 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     }
     return
   }
+  for(const [mode,count,notice] of [['denied',1,/账号权限/],['disconnected',2,/连接中断/]]){
+    await send(mode)
+    await done()
+    assert.equal(await attempts(),count)
+    assert.equal(await editor.innerText(),initial)
+    assert.match(await last.innerText(),notice)
+    assert.equal(await partial.count(),0)
+  }
+  console.log('PASS Word permission denial without retry, one retry after interruption, original retained')
   await send('invalid')
   await done()
   assert.equal(await attempts(),2)
