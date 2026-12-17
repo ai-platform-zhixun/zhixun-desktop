@@ -63,18 +63,27 @@ export function briefFor(assignment:Assignment,title:string){
 }
 
 // Keep a new follow-up distinct from a task already assigned in the source.
-export function topicAdvice(action:string,query:string){
+export function topicAdvice(action:string,query:string,topic=''){
   const task=action.trim().replace(/^建议[：:]?/,'').trim()
   const suggest=(s:string)=>/^建议/.test(s)?s:'建议'+s
   for(const match of query.matchAll(/(?:^|[。；，\n])\s*(已确认([^，。；\n]{0,12}?)由([^，。；\n]{1,10}?)负责([^，。；\n]{3,24}))(?=[，。；\n]|$)/g)){
     const [,confirmed,time,owner,item]=match
-    for(const prefix of [time,'']){
-      for(const phrase of ['由'+owner+'负责'+item,owner+'负责'+item,owner+item,item]){
-        const known=prefix+phrase
+    const variants=[item]
+    // Accept an omitted object only on its own topic, with the same assignee and verb.
+    if(topic.length>=2&&item.endsWith(topic)&&/^(?:试行|试点|开展|启动|实施|推进)$/.test(item.slice(0,-topic.length)))
+      variants.push(item.slice(0,-topic.length))
+    for(const verb of variants){
+      const phrases=[owner+time+verb,owner+time+'负责'+verb]
+      for(const prefix of [time,'']){
+        phrases.push(prefix+'由'+owner+'负责'+verb,prefix+owner+'负责'+verb,prefix+owner+verb)
+        if(verb===item)phrases.push(prefix+verb)
+      }
+      for(const known of phrases){
         if(!task.startsWith(known))continue
         const tail=task.slice(known.length).trim()
         if(!tail||tail==='。')return confirmed
-        const extra=tail.match(/^(?:并且|并|，另建议|，建议|，另)(.+)$/)?.[1]?.trim()
+        if(/^并非/.test(tail))continue
+        const extra=tail.match(/^(?:并且|并|，另建议|，建议|，另|，|、)(.+)$/)?.[1]?.trim()
         if(extra)return suggest(extra)
       }
     }
@@ -95,7 +104,7 @@ export function compose(assignment:Assignment|undefined,input:GroupPage,query=''
   if(layout!=='lanes'&&layout!=='mirror'){
     for(let j=0;j<f.length;j++)body[j]=body[j].replace(/[｜|]/g,' · ')
   }
-  const advice=topicAdvice(action,query)
+  const advice=topicAdvice(action,query,topic.name)
   // A compact metric card has less room than a quadrant. Preserve the copy in a larger slot.
   if(layout==='metrics'&&(lead.length>28||body.slice(0,f.length).some(x=>x.length>14)))layout='grid'
   if(layout==='matrix'&&body.slice(0,f.length).some(x=>x.length>14))layout=f.length===4?'grid':f.length===3?'evidence':'mirror'

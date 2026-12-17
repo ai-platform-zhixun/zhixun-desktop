@@ -21,6 +21,10 @@ test('a confirmed assignment is never presented as a new proposal in the topic f
   assert.equal(topicAdvice('建议下月由店长负责试行预约取书',source),'已确认下月由店长负责试行预约取书')
   assert.equal(topicAdvice('店长试行预约取书','尚未确认下月由店长负责试行预约取书。'),'建议店长试行预约取书')
   assert.equal(topicAdvice('试行预约取书提醒',source),'建议试行预约取书提醒')
+  assert.equal(topicAdvice('店长下月试行、逐单核对',source,'预约取书'),'建议逐单核对')
+  assert.equal(topicAdvice('店长试行，逐单核对取书登记',source,'预约取书'),'建议逐单核对取书登记')
+  assert.equal(topicAdvice('店长下月试行、逐单核对',source,'线上商城'),'建议店长下月试行、逐单核对')
+  assert.equal(topicAdvice('店长下月试行新流程',source,'预约取书'),'建议店长下月试行新流程')
 })
 const metrics={layout:'metrics',text:['门店经营','到店与成交需要对照','320人','到店','核对客流','128人','购买','核对小票','40%','转化率','确认口径','36人','新会员','比对注册时间']}
 test('automatic design respects custom visuals, group intent and manual override',()=>{
