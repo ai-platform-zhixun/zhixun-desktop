@@ -59,6 +59,11 @@ export async function verifyOfficeSkills({page,kind,out,app,shared=false,attach=
       const draft=frame.locator('.ai-input-box textarea:visible,.ai-composer textarea:visible').first()
       await draft.fill({slides:'请为集团汇报选择版式',docs:'检查这份请示的主送机关',sheets:'查找订单号重复的行和空值'}[kind])
       const hint=frame.locator('.zx-skill-hint')
+      await page.waitForTimeout(400)
+      assert.equal(await hint.count(),0)
+      await open()
+      await item(own).click()
+      await close()
       await hint.filter({hasText:own}).waitFor({timeout:4000})
       if(app){
         const bounds=await hint.boundingBox()
@@ -69,7 +74,6 @@ export async function verifyOfficeSkills({page,kind,out,app,shared=false,attach=
         },bounds)
         await writeFile(join(out,'hint-'+kind+'-'+scheme+'.png'),Buffer.from(data,'base64'))
       }
-      await hint.getByRole('button',{name:'使用',exact:true}).click()
       await hint.filter({hasText:'本次使用'}).waitFor()
       await open()
       assert.equal(await item(own).getAttribute('aria-checked'),'true')

@@ -31,7 +31,10 @@ export async function verifyCompleteDeck({page,out}){
   const count=Number(process.argv.find(arg=>arg.startsWith('--pages='))?.slice(8)??4)
   const sample=count===4?null:bookSample(count)
   if(sample)assert.ok(group,'Long report tests use the default group template')
+  const automatic=process.argv.includes('--auto-skills')
+  if(automatic)assert.ok(group&&!process.argv.includes('--skills'),'Run without manually attached skills')
   await composer.fill(sample?.prompt??(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief))
+  if(automatic)assert.equal(await frame.locator('.zx-skill-hint').count(),0)
   const timeline=[]
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
@@ -61,8 +64,8 @@ export async function verifyCompleteDeck({page,out}){
   await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
   const deck=(await cards.allInnerTexts()).join(' ')
   const elapsedMs=Date.now()-start
-  const reply=(await frame.locator('.ai-msg-assistant').last().innerText()).slice(-240)
-  console.log('Reply',reply)
+  const reply=await frame.locator('.ai-msg-assistant').last().innerText()
+  console.log('Reply',reply.slice(0,240))
   console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
   assert.equal(await frame.locator('.ai-msg-error').count(),0)
   assert.ok(await cards.count()>0,'No generation card')
@@ -98,6 +101,11 @@ export async function verifyCompleteDeck({page,out}){
     const findings=measureBookSample(sample.records,texts)
     console.log('Coverage',JSON.stringify(findings))
     await writeFile(target+'.json',JSON.stringify({name,count,elapsedMs,timeline,reply,deck,sample,texts,findings},null,2))
+    if(automatic){
+      const used=reply.match(/自动使用 ([^。\n]+)/)?.[1].split('、')??[]
+      assert.ok(new Set(used).size>=2,'Expected multiple automatic skills in real model run')
+      console.log('PASS automatic skills',used.join('、'))
+    }
   }else for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
   await click('新建')
   await title.filter({hasText:'1 / 1'}).waitFor()
@@ -107,4 +115,33 @@ export async function verifyCompleteDeck({page,out}){
   await frame.locator('.ai-msg-user').filter({hasText:'青禾书店'}).first().waitFor()
   assert.deepEqual(await readFile(target),original)
   console.log('PASS full deck',count,'editable pages, recent reopen and conversation')
+  if(automatic&&process.argv.includes('--route-cases'))await verifyRouting(page,target)
+}
+
+// Exercise the same authenticated host operation without changing the accepted presentation.
+async function verifyRouting(page,target){
+  const cases=[
+    ['docs','检查这份请示的主送机关和行文依据，并润色歧义句，保留原意。',['公文校核','审阅修改']],
+    ['sheets','找出订单号重复或为空的行，并检查合计公式有没有漏掉最后一行。',['数据核对','公式审查']],
+    ['slides','什么是购买转化率？用一句话解释，不编辑文稿。',[]],
+    ['slides','不要使用技能。把第一页的标题改为春季交流会。',[]],
+    ['slides','把运营材料整理成集团内部汇报，规划各页版式。',[],['集团汇报选版']]
+  ]
+  const results=[]
+  for(const [kind,query,expected,hidden=[]] of cases){
+    const start=Date.now()
+    const used=await page.evaluate(async args=>{
+      const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({op:'officeRoute',origin:location.origin,...args}),signal:AbortSignal.timeout(16000)})
+      if(!response.ok)throw Error('Office route HTTP '+response.status)
+      return (await response.json()).value.map(s=>s.name)
+    },{kind,query,hidden})
+    const passed=hidden.length?used.every(name=>!hidden.includes(name)):
+      used.length===expected.length&&expected.every(name=>used.includes(name))
+    const result={kind,query,hidden,expected,used,passed,ms:Date.now()-start}
+    console.log('Route',JSON.stringify(result))
+    results.push(result)
+  }
+  await writeFile(target+'.routes.json',JSON.stringify(results,null,2))
+  assert.ok(results.every(r=>r.passed),'Routing evaluation mismatch')
 }

@@ -79,10 +79,16 @@ export class OfficeView {
           return next
         }
         if(data.name!==undefined&&(typeof data.name!=='string'||hidden.includes(data.name)))throw Error('技能已停用')
+        const route=typeof data.query==='string'
+        const args=route?{op:'officeRoute',query:data.query,hidden}:{op:'officeSkills',name:data.name}
         const response=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({origin:location.origin,op:'officeSkills',kind:this.kind,name:data.name}),signal:AbortSignal.timeout(8000)})
+          body:JSON.stringify({origin:location.origin,kind:this.kind,...args}),signal:AbortSignal.timeout(route?13000:8000)})
         const {value,error}=await response.json()
         if(!response.ok||!value)throw Error(error||'技能库暂不可用')
+        if(route){
+          const disabled=JSON.parse(localStorage.getItem(key)||'[]')
+          return value.filter((item:{name:string})=>!disabled.includes(item.name))
+        }
         return data.name===undefined?{...value,hidden}:value
       })().then(value=>respond({value}),()=>respond({error:'技能不可用，请刷新列表后重试。'}))
       return

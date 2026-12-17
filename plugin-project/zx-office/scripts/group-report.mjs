@@ -66,7 +66,7 @@ export function groupPanel(code,replace){
         const clean=zxController && !await window.slidesApi.isDirty()
         if (await window.slidesApi.beginHistoryBatch()) historyBatchActiveRef.current = true
         if(zxController && (clean||zxController.signal.aborted)){
-          await zxRunReport(instruction,loop,zxController,modelInstruction)
+          await zxRunReport(instruction,loop,zxController,modelInstruction,zxAutomatic)
           return
         }
         zxReportAbort.current=null

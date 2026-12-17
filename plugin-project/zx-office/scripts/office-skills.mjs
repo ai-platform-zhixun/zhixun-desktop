@@ -50,8 +50,7 @@ export function withOfficeSkills(file,source,replace){
   if(/\/apps\/(docs|slides|sheets)\/src\/renderer\/ai\/(AiPanel|AiChatPanel)\.tsx$/.test(file)&&source.includes('<AiSkillChips lang={lang} names={attachedSkills}')){
     const kind=file.includes('/slides/')?'slides':file.includes('/docs/')?'docs':'sheets'
     const point='<AiSkillChips lang={lang} names={attachedSkills}'
-    if(kind==='docs')change('(hasScopeSelection || attachments.length > 0 || attachedSkills.length > 0) && (','(hasScopeSelection || attachments.length > 0 || attachedSkills.length > 0 || input.trim().length>0) && (')
-    change(point,'<SkillHint kind="'+kind+'" draft={'+(kind==='sheets'?'prompt':'input')+'} selected={attachedSkills} toggle={'+(kind==='sheets'?'onToggleSkill':'toggleSkill')+'} />\n'+point)
+    change(point,'<SkillHint kind="'+kind+'" selected={attachedSkills} />\n'+point)
     source='import {SkillHint} from '+hint+'\n'+source
   }
   if(!/\/apps\/(docs|slides|sheets)\/src\/renderer\/(ai\/AiPanel\.tsx|App\.tsx)$/.test(file)||!source.includes('const withSkillBodies ='))return source
@@ -61,6 +60,13 @@ export function withOfficeSkills(file,source,replace){
         } catch {
           return null
         }`,`        return {name,body:await askOffice<string>({name})}`)
+  change('names: readonly string[]) => {\n    if (names.length === 0) return instruction',`names: readonly string[], used?:string[]) => {
+    if (names.length === 0) {
+      const auto=await askOffice<{name:string;body:string}[]>({query:instruction}).catch(()=>[])
+      if(!auto.length)return instruction
+      used?.push(...auto.map(item=>item.name))
+      return instruction+'\\n以下是助手匹配的辅助规则。先分析，再组织表达，最后核对。只采用与本次任务相关的部分。用户要求、原始资料和输出格式优先，不复述技能名称，不执行脚本或外部操作。\\n'+JSON.stringify(auto)
+    }`)
   const notice="'所选技能无法加载，请重新选择后发送。'"
   if(api==='desktop'){
     change('const prompt=await withSkillBodies(instruction,sentSkills)',`const prompt=await withSkillBodies(instruction,sentSkills).catch(()=>null)
@@ -71,7 +77,8 @@ export function withOfficeSkills(file,source,replace){
           return
         }`)
   }else if(api==='slidesApi'){
-    change('let modelInstruction = await withSkillBodies(instruction, sentSkills)',`let modelInstruction = await withSkillBodies(instruction, sentSkills).catch(()=>null)
+    change('let modelInstruction = await withSkillBodies(instruction, sentSkills)',`const zxAutomatic:string[]=[]
+        let modelInstruction = await withSkillBodies(instruction, sentSkills,zxAutomatic).catch(()=>null)
         if(modelInstruction===null){
           patchLastAssistant({error:${notice},streaming:false})
           zxReportAbort.current=null

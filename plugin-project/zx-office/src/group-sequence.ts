@@ -38,11 +38,15 @@ export function assign(titles:string[],subjects:Topic[],choices:unknown,query:st
     let layout:Kind=i===0?'cover':preferred
     if(topic){
       const f=topic.facts
-      const candidates:Kind[]=f.length===4?['grid','metrics']:f.length===3?['lanes','branch']:['mirror','focus']
-      if(f.length===2&&f[0].unit===f[1].unit&&!/仅.*(?:文字|文本)|不要图表/.test(query))candidates.unshift('bars')
+      const candidates:Kind[]=f.length===4?['grid']:f.length===3?['lanes','branch']:['mirror','focus']
+      if(f.length===4&&f.every(x=>x.value.length<=6))candidates.push('metrics')
+      // Stocks and flows are not comparable, even when both are measured in the same unit.
+      const stock=f.map(x=>/库存|余额|存量|结余|期末|期初/.test(x.label))
+      if(f.length===2&&stock[0]===stock[1]&&f[0].unit===f[1].unit&&
+        f.some(x=>Number(x.amount)>0)&&!/仅.*(?:文字|文本)|不要图表|不用图表|禁止图表/.test(query))candidates.unshift('bars')
       if(f.length===3)candidates.push('evidence')
       candidates.push('matrix')
-      const score=(k:Kind)=>(uses.get(k)??0)*2+(k===pages.at(-1)?.layout?5:0)+(k===preferred?-2.5:0)
+      const score=(k:Kind)=>(uses.get(k)??0)*2+(k===pages.at(-1)?.layout?7:0)+(k===preferred?-1.5:0)
       layout=candidates.sort((a,b)=>score(a)-score(b))[0]
     }
     uses.set(layout,(uses.get(layout)??0)+1)
@@ -54,31 +58,40 @@ export function assign(titles:string[],subjects:Topic[],choices:unknown,query:st
 export function briefFor(assignment:Assignment,title:string){
   const {topic,layout}=assignment
   if(!topic)return title+'，首选 '+layout
-  return title+'，专页固定用 note，按顺序解读 '+topic.facts.map(f=>f.label).join('、')+'。text 共 '+(topic.facts.length+4)+' 项'
+  return title+'，专页固定用 note，按顺序解读 '+topic.facts.map(f=>f.label+f.value).join('、')+'。text 共 '+(topic.facts.length+4)+' 项'+
+    (layout==='lanes'||layout==='mirror'?'。每个关注短语用“分析角度｜检查动作”合成一个字符串，两段各不超过八字':'')
 }
 
 // The writer supplies analysis. Copy source labels and quantities without making the model retype them.
 export function compose(assignment:Assignment|undefined,input:GroupPage):GroupPage{
   if(!assignment?.topic)return input
-  const {topic,layout}=assignment
+  const {topic}=assignment
+  let {layout}=assignment
   const f=topic.facts
   const [title,lead,...body]=input.text
   if(!title.includes(topic.name)||input.text.length!==f.length+4||input.text.some(x=>typeof x!=='string'||!x.trim()))
     throw Error('专题需用note，标题、结论、各指标关注点、核查依据、建议，共'+(f.length+4)+'项')
   const check=body[f.length],action=body[f.length+1]
   const advice=/^建议/.test(action)?action:'建议'+action
+  // A compact metric card has less room than a quadrant. Preserve the copy in a larger slot.
+  if(layout==='metrics'&&(lead.length>28||body.slice(0,f.length).some(x=>x.length>14)))layout='grid'
+  if(layout==='matrix'&&body.slice(0,f.length).some(x=>x.length>14))layout=f.length===4?'grid':f.length===3?'evidence':'mirror'
   const head=[title,lead]
   const full=f.map(x=>x.label+x.value)
+  const detail=(j:number)=>{
+    const parts=body[j].split(/[｜|]/)
+    return parts.length===2&&parts.every(x=>x.trim())?parts:[f[j].label+'核查',body[j]]
+  }
   const items=f.flatMap((x,j)=>[x.label,x.value,body[j]])
   switch(layout){
     case 'grid':return {layout,text:[...head,...items,check+'。'+advice]}
     case 'metrics':return {layout,text:[title,lead,...f.flatMap((x,j)=>[x.value,x.label,body[j]])]}
-    case 'lanes':return {layout,text:[...head,...f.flatMap((x,j)=>[x.label,x.value,body[j],['核实范围','复核记录','确认口径'][j]]),check+'。'+advice]}
+    case 'lanes':return {layout,text:[...head,...f.flatMap((x,j)=>[x.label,x.value,...detail(j)]),check+'。'+advice]}
     case 'branch':return {layout,text:[...head,topic.name.slice(0,8),...f.flatMap((x,j)=>[x.label,x.value+' · '+body[j]]),'本期记录',advice]}
     case 'evidence':return {layout,text:[...head,...f.flatMap((x,j)=>[x.label,body[j]]),check+'。'+advice],
       rows:[['项目','记录'],...f.map(x=>[x.label,x.value])]}
     case 'matrix':return {layout,text:[...head,advice],rows:[['指标','原始记录','关注事项'],...f.map((x,i)=>[x.label,x.value,body[i]])]}
-    case 'mirror':return {layout,text:[...head,...f.flatMap((x,j)=>[x.label,x.value,body[j],j?'核对结果':'核对范围']),check,advice]}
+    case 'mirror':return {layout,text:[...head,...f.flatMap((x,j)=>[x.label,x.value,...detail(j)]),check,advice]}
     case 'bars':return {layout,text:[...head,full.join('，')+'。'+advice],rows:[['项目','记录（'+f[0].unit+'）'],...f.map(x=>[x.label,x.amount])]}
     case 'focus':return {layout,text:[...head,f[0].label,f[0].value,full[1],f[0].label,body[0],f[1].label,body[1],'核对依据',check,advice]}
     default:throw Error('专题版式不支持')

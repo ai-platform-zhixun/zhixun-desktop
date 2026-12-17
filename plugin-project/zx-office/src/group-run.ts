@@ -5,7 +5,7 @@
   const zxReportModel=useRef<(prompt:string,query:string,signal:AbortSignal,label:string)=>Promise<{
     ok:boolean;text?:string;error?:string
   }>>()
-  const zxRunReport=async (query:string,loop:AgentLoop,controller:AbortController,modelInstruction:string)=>{
+  const zxRunReport=async (query:string,loop:AgentLoop,controller:AbortController,modelInstruction:string,automatic:string[])=>{
     const {signal}=controller
     const access=accessRef.current!
     const progress=access.onProgress!
@@ -39,7 +39,8 @@
         pages:items.map(p=>({...p,status:'done'}))})
       const text='已按集团汇报模板生成 '+total+' 页《'+pages[0].text[0]+'》。'+
         '\n检查了数字来源和文字框，调整 '+(built.adjusted||0)+' 处排版，标注 '+marked+' 处行动建议。'+
-        '\n模型请求 '+calls+' 次，其中重试 '+retries+' 次。'+
+        (automatic.length?'\n自动使用 '+automatic.join('、')+'。':'')+
+        '\n写稿模型请求 '+calls+' 次，其中重试 '+retries+' 次。'+
         (warnings.length?'\n请复核第 '+warnings.join('、')+' 页的判断或安排。':'\n请核对结论和建议后保存。')
       progress({stage:'done',summary:'完成',total})
       patchLastAssistant({streaming:false,text})
