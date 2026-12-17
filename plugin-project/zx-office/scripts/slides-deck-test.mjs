@@ -37,6 +37,14 @@ export async function verifyCompleteDeck({page,out}){
     assert.equal(await choice.inputValue(),'auto')
     if(mode!=='auto')await choice.selectOption(mode)
     assert.equal(await choice.inputValue(),mode)
+    const probe=await composer.evaluate(async()=>{
+      const api=window.slidesApi
+      const text={type:'text',x:80,y:80,w:800,h:86,paragraphs:[{runs:[{text:'验收环境检查',sizePt:26,bold:true,color:'#123B60'}]}]}
+      const result=await api.localGeneratePage({specJson:JSON.stringify({background:'#FFFFFF',elements:[text]})})
+      return result.ok&&result.marker?'ok':result.error
+    })
+    assert.equal(probe,'ok')
+    console.log('PASS packaged native page and KnowWork validation. Probe discarded before model run.')
     await composer.evaluate(()=>{
       const api=window.slidesApi
       const generate=api.localGeneratePage.bind(api)
