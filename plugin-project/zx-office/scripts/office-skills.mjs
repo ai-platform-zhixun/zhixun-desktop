@@ -78,7 +78,9 @@ export function withOfficeSkills(file,source,replace){
         }`)
   }else if(api==='slidesApi'){
     change('let modelInstruction = await withSkillBodies(instruction, sentSkills)',`const zxAutomatic:string[]=[]
+        zxProgress.phase=sentSkills.length?'读取所选技能':'匹配本次任务所需的技能'
         let modelInstruction = await withSkillBodies(instruction, sentSkills,zxAutomatic).catch(()=>null)
+        zxProgress.phase='理解需求'
         if(modelInstruction===null){
           patchLastAssistant({error:${notice},streaming:false})
           zxReportAbort.current=null

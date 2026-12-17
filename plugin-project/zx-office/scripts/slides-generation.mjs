@@ -46,7 +46,7 @@ export function slideGeneration(file,source,replace){
     change("summary: t('aiStageAllFailed', { n: total }),","summary: t('aiStageAllFailed', { n: total })+' · '+(pageErrors.find(Boolean)||'请检查模型设置'),")
   }
   if(file.endsWith('/ai/AiPanel.tsx')){
-    code='import {SlideProgress} from '+progress+'\nimport {SlideActivity} from '+entry('slides-activity.tsx')+'\n'+code
+    code='import {SlideProgress} from '+progress+'\nimport {SlideActivity,SlideDetails,useSlideActivity} from '+entry('slides-activity.tsx')+'\n'+code
     change('zxRunning: { current: () => boolean }','zxRunning: { current: () => boolean; label?:()=>string }')
     change('  const loopRef = useRef<AgentLoop | null>(null)',`  const [zxProgress] = useState(()=>new SlideProgress())
   useEffect(()=>zxProgress.pause(!!activeClarify),[activeClarify,zxProgress])
@@ -70,7 +70,7 @@ export function slideGeneration(file,source,replace){
     change('        maxTokens,\n      )\n      if (first.ok','        maxTokens,label,\n      )\n      if (first.ok')
     change('runLlmAttempt(cur, system, user, timeoutMs, signal, maxTokens)','runLlmAttempt(cur, system, user, timeoutMs, signal, maxTokens,label)')
     change('runLlmOnce(sys, msg, 120000, true, args.signal, 16384)',"runLlmOnce(sys, msg, undefined, true, args.signal, 16384, '第 '+args.pageIndex+' 页'+(attempt?' · 重试':''))")
-    change('          const r = await runLlmOnce(sys, userMsg, undefined, true, a.signal)\n          if (!r.ok',`          const r = await runLlmOnce(sys, userMsg, undefined, true, a.signal, undefined, attempt?'重试大纲':'')
+    change('          const r = await runLlmOnce(sys, userMsg, undefined, true, a.signal)\n          if (!r.ok',`          const r = await runLlmOnce(sys, userMsg, undefined, true, a.signal, undefined, attempt?'重试大纲':'大纲')
           if (!r.ok`)
     change('if (obj) return { ok: true as const, outline: obj }',`if (obj && Array.isArray(obj.pages) && obj.pages.length===a.count && obj.pages.every(p=>typeof p?.title==='string' && p.title.trim()))
             return { ok: true as const, outline: obj }
@@ -100,18 +100,37 @@ export function slideGeneration(file,source,replace){
       return {...prev,isDone:true,doneOutcome:'cancelled',finalTotal:kept,
         doneSummary:kept?'已停止，保留 '+kept+' 页':'已停止生成'}
     })`)
-    change('      {activeClarify ? (',`      {busy&&!activeClarify&&!zxProgress.failure&&<SlideActivity progress={zxProgress}/>}
-      {activeClarify ? (`)
+    change('          const isLast = i === chat.length - 1',`          const isLast = i === chat.length - 1
+          const liveProgress=isLast&&entry.role==='assistant'&&busy&&!entry.error&&!activeClarify&&!zxProgress.failure
+            ?zxProgress:undefined`)
     const from=code.indexOf('                <span className="ai-typing-row">')
     const to=code.indexOf("              ) : entry.role === 'assistant' ?",from)
     if(from<0||to<=from)throw Error('Slides typing row changed')
     change(code.slice(from,to),'                null\n')
+    change('              {entry.deckProgress && <DeckProgressCard progress={entry.deckProgress} />}',`              {entry.deckProgress && <DeckProgressCard progress={entry.deckProgress}
+                activity={entry.deckProgress.isDone?undefined:liveProgress} />}
+              {liveProgress&&(!entry.deckProgress||entry.deckProgress.isDone)&&
+                <SlideActivity progress={liveProgress}/>}`)
+    change('function DeckProgressCard({ progress }: { progress: DeckProgressSnapshot }) {',`function DeckProgressCard({ progress,activity }: { progress: DeckProgressSnapshot; activity?:SlideProgress }) {
+  const live=useSlideActivity(activity)`)
+    change('<div className="deck-progress-card">','<div className={live?"deck-progress-card zx-slide-activity":"deck-progress-card"}>')
+    change('        {head.tone === \'done\' ? (',`        {live ? (
+          <><span className="deck-progress-title" role="status">{live.phase}</span><time>{live.duration}</time></>
+        ) : head.tone === 'done' ? (`)
+    change('<span className="deck-progress-step-label">{step.label}</span>',`<span className="deck-progress-step-label">
+                  {live&&step===currentStep ? (
+                    live.details.length ? <SlideDetails details={live.details}/>
+                    : step.label
+                  ) : step.label}
+                </span>`)
     change("const label = anyRunning ? tr('aiGroupWorking') : tr('aiWorkedSteps', { n: tools.length })",
       "const label = anyRunning ? '执行中' : tools.some(tool=>tool.isError) ? '有步骤失败' : tr('aiWorkedSteps', { n: tools.length })")
     change('  const [open, setOpen] = useState(false)\n  const { head, steps }', '  const [open, setOpen] = useState(true)\n  const { head, steps }')
     change('  const pages = progress.pages',`  const pages = progress.pages
-  if(head.tone==='running')head.text=steps.findLast(s=>s.stepStatus==='running')?.label||head.text
-  if(head.tone==='error')head.text=progress.plan?.status==='error'?'大纲规划失败':head.text
+  const currentStep=steps.findLast(s=>s.stepStatus==='running')
+  if(head.tone==='running')head.text=currentStep?.label||head.text
+  if(head.tone==='error'&&progress.plan?.status==='error')
+    head.text=progress.plan.label==='内容与版式'?'内容与版式校验失败':'大纲规划失败'
   if(progress.doneOutcome==='cancelled')for(const step of steps)if(step.stepStatus==='running'){
     step.stepStatus='stopped'
     step.label='已停止'
@@ -122,11 +141,15 @@ export function slideGeneration(file,source,replace){
   }`)
   }
   if(file.endsWith('/styles.css'))code+=`
-.zx-slide-activity{flex:none;margin:4px 16px 6px;padding:10px 0 0;border-top:1px solid var(--color-border-default);font-size:12px;line-height:1.65;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
-.zx-slide-activity>div{display:flex;flex-wrap:wrap;gap:0 10px;overflow-wrap:anywhere}
-.zx-slide-activity strong{color:var(--color-text-primary);font-size:13px;font-weight:600}
-.zx-slide-activity time{margin-inline-start:auto}
-.deck-progress-step-label{overflow-wrap:anywhere}
+.ai-msg-assistant .zx-slide-activity [role=status]{min-width:0;overflow-wrap:anywhere;color:var(--color-text-primary)}
+.zx-slide-activity time{margin-inline-start:auto;color:var(--color-text-secondary);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zx-slide-activity .ai-typing-row{display:flex;align-items:center;gap:8px}
+.deck-progress-step:has(.zx-slide-detail){align-items:flex-start}
+.deck-progress-step:has(.zx-slide-detail) .deck-progress-icon{margin-top:3px}
+.zx-slide-detail{display:block;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.zx-slide-update{display:block;font-size:12px;color:var(--color-text-secondary);font-variant-numeric:tabular-nums}
+.zx-slide-detail+.zx-slide-detail{margin-top:6px}
+.deck-progress-step-label{min-width:0;overflow-wrap:anywhere}
 `
   return code
 }

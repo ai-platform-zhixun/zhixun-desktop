@@ -6,6 +6,20 @@ import { elapsed, SlideProgress } from '../src/slides-progress.ts'
 import { modelEvents, startModelBridge } from '../src/model.ts'
 import { protectWriting } from '../scripts/writing.mjs'
 
+test('live PPT actions identify outline, concurrent batches and only the pages being retried',()=>{
+  const progress=new SlideProgress()
+  progress.begin('outline','大纲')
+  assert.equal(progress.details(Date.now())[0].action,'安排每页主题和顺序')
+  progress.end('outline')
+  progress.begin('first','第 1、2、3、4、5、6 页')
+  progress.begin('second','第 7、9、10 页 · 第 2 次尝试')
+  const [first,second]=progress.details(Date.now())
+  assert.equal(first.action,'撰写第 1–6 页')
+  assert.equal(second.action,'修订第 7、9、10 页 · 第 2 次尝试')
+  progress.reset()
+  assert.deepEqual(progress.details(Date.now()),[])
+})
+
 test('PPT tracks only its own active pages, hides reasoning and ignores late arrivals',t=>{
   t.mock.timers.enable({apis:['Date'],now:5000})
   const progress=new SlideProgress()
@@ -14,11 +28,14 @@ test('PPT tracks only its own active pages, hides reasoning and ignores late arr
   t.mock.timers.tick(60000)
   assert.ok(!progress.observe({requestId:'b',type:'ping'}))
   assert.ok(progress.observe({requestId:'a',type:'reasoning',text:'sensitive'}))
-  assert.deepEqual(progress.details(Date.now()),['第 1 页 · 模型正在思考 · 刚刚更新','第 2 页 · 等待模型响应 60 秒'])
+  assert.deepEqual(progress.details(Date.now()),[
+    {action:'撰写第 1 页',status:'模型正在思考 · 刚刚更新'},
+    {action:'撰写第 2 页',status:'等待模型响应 60 秒'}
+  ])
   progress.end('b')
   assert.ok(!progress.observe({requestId:'b',type:'delta',text:'late'}))
   t.mock.timers.tick(35000)
-  assert.deepEqual(progress.details(Date.now()),['第 1 页 · 已 35 秒未收到新数据'])
+  assert.deepEqual(progress.details(Date.now()),[{action:'撰写第 1 页',status:'已 35 秒未收到新数据'}])
   progress.stage({stage:'pages',done:1,total:4,summary:'pages'})
   assert.equal(progress.written,'已写入 1 / 4 页')
   progress.reset()

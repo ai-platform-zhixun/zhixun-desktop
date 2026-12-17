@@ -52,6 +52,9 @@ export async function verifySlideProgress({page,app,out}){
     assert.doesNotMatch(await frame.locator('body').innerText(),/hidden-probe/)
   }
   await send()
+  assert.equal(await activity.count(),1)
+  assert.ok(await activity.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))
+  assert.equal(await frame.locator('.ai-msg-assistant .deck-progress-head time').count(),1)
   for(const [scheme,width] of [['light',1024],['dark',760]]){
     await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,810),width)
     await page.emulateMedia({colorScheme:scheme})
@@ -64,11 +67,13 @@ export async function verifySlideProgress({page,app,out}){
     assert.equal(await toggle.getAttribute('aria-expanded'),'true')
     await toggle.click()
     assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+    assert.ok(await toggle.locator('time').isVisible())
     await toggle.click()
   }
   await composer.evaluate(()=>window.probe.fail())
   await frame.locator('.ai-msg-error').filter({hasText:'403'}).waitFor()
   await activity.waitFor({state:'hidden'})
+  assert.equal(await frame.locator('.deck-progress-head time').count(),0)
   await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
   assert.equal(await composer.evaluate(()=>window.probe.started),3)
   await card.screenshot({path:join(out,'ppt141-failed.png'),scale:'css'})

@@ -47,7 +47,7 @@ export async function verifyCompleteDeck({page,out}){
     assert.ok(seconds()<1800,'Acceptance exceeded 30 minutes')
     if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
     const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
-    const phase=(await status.locator('strong').allInnerTexts()).join(' ')
+    const phase=(await status.locator('[role=status]').allInnerTexts()).join(' ')
     if(current&&(previous!==phase||seconds()-printed>=20)){
       console.log(seconds()+'s',current)
       timeline.push({ms:Date.now()-start,current})

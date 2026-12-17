@@ -12,7 +12,8 @@
     let items:PageProgressItem[]=[]
     try{
       progress({stage:'style',label:'集团汇报模板',status:'done',summary:'集团汇报模板'})
-      const report=await planReport(query,(system,_query,signal,label)=>zxReportModel.current!(system,modelInstruction,signal,label),signal,(summary,done,total)=>{
+      const report=await planReport(query,(system,_query,signal,label)=>zxReportModel.current!(system,modelInstruction,signal,
+        label||'根据材料拟定每页标题和要点'),signal,(summary,done,total)=>{
         progress({stage:'plan',label:'内容与版式',status:'running',summary,done,total})
         zxProgress.phase=summary
       })
