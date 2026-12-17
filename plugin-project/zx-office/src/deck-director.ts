@@ -9,7 +9,7 @@ import type {ReportMode} from './report-style.ts'
 type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string;errKind?:string}>
 type Update=(phase:string,done:number,total:number)=>void
 const message=(e:unknown)=>e instanceof Error?e.message:'格式无效'
-const clean=(s:string)=>s.replace(/\s/g,'').normalize('NFKC')
+const clean=(s:string)=>s.replace(/\s/g,'').normalize('NFKC').replace(/:(?=\d)/g,'')
 const parse=(s:string)=>JSON.parse(s.match(/\{[\s\S]*\}/)?.[0]||'{}')
 const short=(v:unknown)=>typeof v==='string'?v.trim().slice(0,70):''
 const designRules='使用 GenOffice 可编辑页面。仅输出 JSON {"pages":[{"text":["标题","每个独立文本框一项"]}],"boxes":[[x,y,w,h,字号,"颜色","left"]],"shapes":[[x,y,w,h,"颜色","rect"]],"background":"paper"}。'+
@@ -94,7 +94,7 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
       const raw=await ask(prompt+error,input,label,!!attempt||!!repair)
       try{
         const draft=parse(raw)
-        const text=locked||draft.pages?.[0]?.text||draft.text
+        const text=locked||recoverable?.text||draft.pages?.[0]?.text||draft.text
         if(!Array.isArray(text)||text.length<2||text.length>32||text.some(t=>typeof t!=='string'||!t.trim()||t.length>180))throw Error('text 必须是标题和各段可见正文组成的短句数组')
         if(clean(text[0])!==clean(title))throw Error('首框须为指定标题')
         const all=clean(text.join(''))
@@ -103,7 +103,7 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
         if(topic&&clean(text.join('')).match(/\d+(?:\.\d+)?/g)?.some(v=>!topic.facts.some(f=>f.amount===v)))throw Error('只保留本专题原始数值')
         checkScope(text,query)
         const reviewed=review({layout:'pair',text})
-        const sheet={title,idea:ideas[i],text,boxes:draft.boxes,shapes:draft.shapes??[],background:draft.background}
+        const sheet={title,idea:ideas[i],text,boxes:draft.boxes??draft.pages?.[0]?.boxes,shapes:draft.shapes??draft.pages?.[0]?.shapes??[],background:draft.background}
         recoverable=sheet
         if(!reference)buildSheet(sheet,brand,style)
         if(reviewed.review&&!warnings.includes(i+1))warnings.push(i+1)
@@ -119,7 +119,7 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
           return
         }
         if(attempt===2)throw Error('第'+(i+1)+'页'+message(e))
-        error='\n上次问题 '+message(e)+'。重新返回本页完整对象。'
+        error='\n上次问题 '+message(e)+'。重新返回本页完整对象。'+(recoverable?'文字已通过，固定文字和次序 '+JSON.stringify(recoverable.text):'')
       }
     }
   }

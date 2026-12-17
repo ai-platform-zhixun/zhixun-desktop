@@ -48,6 +48,7 @@ function scan(doc:Document,layout?:Document){
     const w=Number(ext?.getAttribute('cx'))/12700-16,h=Number(ext?.getAttribute('cy'))/12700-8
     const x=Number(off?.getAttribute('x'))/12700,y=Number(off?.getAttribute('y'))/12700
     const size=Number(xml(sp,'a:rPr')?.getAttribute('sz'))/100||18
+    if(y<65&&x>760&&/^\d{1,3}$/.test(text(sp)))continue
     if(w>38&&h>15&&!Number(t?.getAttribute('rot'))&&!/^(dt|ftr|hdr)$/.test(role))
       list.push({sp,w,h,x,y,size,heading:/^(title|ctrTitle)$/.test(role)})
   }
@@ -70,6 +71,9 @@ function allocate(slots:Slot[],values:string[]){
     if(j===values.length)return true
     if(i>=slots.length||failed.has(i+':'+j))return false
     const slot=slots[i]
+    // Skip a narrow label or a secondary header if that leaves room for a full-width point.
+    if(j>0&&i+1<slots.length&&slots.length-i>values.length-j&&
+      (slot.w<120||slot.y<110&&slots[i+1].y>=110)&&place(i+1,j))return true
     const options=Math.min(j===0?1:8,values.length-j)
     const ideal=Math.ceil((values.length-j)/(slots.length-i))
     const counts=Array.from({length:options},(_,k)=>k+1).sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal))
@@ -83,7 +87,48 @@ function allocate(slots:Slot[],values:string[]){
   }
   return place(0,0)?result:undefined
 }
+// A chart may have been flattened into rectangles. Its bars would silently retain old values.
+function drawing(sp:Element){
+  const transform=xml(sp,'a:xfrm')
+  if(!transform)return
+  const off=xml(transform,'a:off'),extent=xml(transform,'a:ext')
+  if(!off||!extent)return
+  return {sp,x:Number(off.getAttribute('x'))/12700,y:Number(off.getAttribute('y'))/12700,
+    w:Number(extent.getAttribute('cx'))/12700,h:Number(extent.getAttribute('cy'))/12700}
+}
+function hasBarSeries(doc:Document){
+  const bars=nodes(doc,'p:sp').flatMap(sp=>{
+    const b=drawing(sp)
+    if(!b||text(sp)||!/^(rect|roundRect)$/.test(xml(sp,'a:prstGeom')?.getAttribute('prst')||'')||
+      Math.min(b.w,b.h)<6||Math.max(b.w,b.h)<Math.min(b.w,b.h)*1.6)return []
+    return [b]
+  })
+  return bars.some((a,i)=>bars.slice(i+1).some(b=>
+    (Math.abs(a.h-b.h)<1&&Math.abs(a.x-b.x)<2&&Math.abs(a.w-b.w)>4&&Math.abs(a.y-b.y)>a.h*.9)||
+    (Math.abs(a.w-b.w)<1&&Math.abs(a.y+a.h-b.y-b.h)<2&&Math.abs(a.h-b.h)>4&&Math.abs(a.x-b.x)>a.w*.9)))
+}
+function cleanPanels(doc:Document,values:NonNullable<ReturnType<typeof allocate>>){
+  const shapes=nodes(doc,'p:sp').flatMap(sp=>{
+    const b=drawing(sp)
+    return b&&sp.parentNode?.nodeName==='p:spTree'?[b]:[]
+  })
+  const labels=shapes.filter(b=>text(b.sp))
+  for(const b of shapes){
+    if(text(b.sp)||b.w<20||b.h<20||!xml(b.sp,'a:solidFill'))continue
+    const contained=labels.filter(t=>t.x+t.w/2>b.x&&t.y+t.h/2>b.y&&t.x+t.w/2<b.x+b.w&&t.y+t.h/2<b.y+b.h)
+    if(!contained.length||contained.some(t=>values.has(t.sp)))continue
+    drop(b.sp)
+    for(const line of shapes)if(!text(line.sp)&&Math.abs(line.x-b.x)<1&&Math.abs(line.y-b.y)<1&&
+      Math.abs(line.w-b.w)<1&&line.h<8)drop(line.sp)
+  }
+}
 function replace(doc:Document,values:ReturnType<typeof allocate>,n:number){
+  if(values)cleanPanels(doc,values)
+  for(const tag of ['a:hlinkClick','a:hlinkHover','p:transition'])nodes(doc,tag).forEach(drop)
+  for(const shape of nodes(doc,'p:cNvPr')){
+    shape.removeAttribute('descr')
+    shape.removeAttribute('title')
+  }
   for(const sp of nodes(doc,'p:sp')){
     const field=xml(sp,'a:fld')
     if(field?.getAttribute('type')==='slidenum'){
@@ -130,7 +175,7 @@ export function reuseReference(bytes:Uint8Array,pages:Sheet[],codec:Codec,select
     const key=target(pres,link.getAttribute('Target')!)
     const doc=read(key),links=read(rels(key))
     if(['p:graphicFrame','p:oleObj','mc:AlternateContent','p:contentPart'].some(tag=>nodes(doc,tag).length)||
-      nodes(doc,'a:t').some(t=>!t.parentNode)||doc.documentElement.getAttribute('show')==='0')return []
+      (hasBarSeries(doc)&&(index!==0||/\d/.test(text(doc.documentElement))))||doc.documentElement.getAttribute('show')==='0')return []
     const layout=relationships(links).find(r=>r.getAttribute('Type')?.endsWith('/slideLayout'))
     const base=layout?read(target(key,layout.getAttribute('Target')!)):undefined
     const slots=scan(doc,base)
