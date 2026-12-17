@@ -62,8 +62,28 @@ export function briefFor(assignment:Assignment,title:string){
     (layout==='lanes'||layout==='mirror'?'。每个关注短语用“分析角度｜检查动作”合成一个字符串，两段各不超过八字':'')
 }
 
+// Keep a new follow-up distinct from a task already assigned in the source.
+export function topicAdvice(action:string,query:string){
+  const task=action.trim().replace(/^建议[：:]?/,'').trim()
+  const suggest=(s:string)=>/^建议/.test(s)?s:'建议'+s
+  for(const match of query.matchAll(/(?:^|[。；，\n])\s*(已确认([^，。；\n]{0,12}?)由([^，。；\n]{1,10}?)负责([^，。；\n]{3,24}))(?=[，。；\n]|$)/g)){
+    const [,confirmed,time,owner,item]=match
+    for(const prefix of [time,'']){
+      for(const phrase of ['由'+owner+'负责'+item,owner+'负责'+item,owner+item,item]){
+        const known=prefix+phrase
+        if(!task.startsWith(known))continue
+        const tail=task.slice(known.length).trim()
+        if(!tail||tail==='。')return confirmed
+        const extra=tail.match(/^(?:并且|并|，另建议|，建议|，另)(.+)$/)?.[1]?.trim()
+        if(extra)return suggest(extra)
+      }
+    }
+  }
+  return suggest(task)
+}
+
 // The writer supplies analysis. Copy source labels and quantities without making the model retype them.
-export function compose(assignment:Assignment|undefined,input:GroupPage):GroupPage{
+export function compose(assignment:Assignment|undefined,input:GroupPage,query=''):GroupPage{
   if(!assignment?.topic)return input
   const {topic}=assignment
   let {layout}=assignment
@@ -75,7 +95,7 @@ export function compose(assignment:Assignment|undefined,input:GroupPage):GroupPa
   if(layout!=='lanes'&&layout!=='mirror'){
     for(let j=0;j<f.length;j++)body[j]=body[j].replace(/[｜|]/g,' · ')
   }
-  const advice=/^建议/.test(action)?action:'建议'+action
+  const advice=topicAdvice(action,query)
   // A compact metric card has less room than a quadrant. Preserve the copy in a larger slot.
   if(layout==='metrics'&&(lead.length>28||body.slice(0,f.length).some(x=>x.length>14)))layout='grid'
   if(layout==='matrix'&&body.slice(0,f.length).some(x=>x.length>14))layout=f.length===4?'grid':f.length===3?'evidence':'mirror'

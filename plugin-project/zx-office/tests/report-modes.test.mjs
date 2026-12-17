@@ -10,10 +10,18 @@ import {layouts} from '../src/group-plan.ts'
 import {OfficeSkillAccess} from '../src/skill-access.ts'
 import {discoverOffice} from '../src/office-route.ts'
 import {readInsights,topicQuery} from '../src/group-business.ts'
-import {topics,assign} from '../src/group-sequence.ts'
+import {topics,assign,topicAdvice} from '../src/group-sequence.ts'
 
 const base=new URL('../../../../KnowWork-research/GenOffice-KW/package.json',import.meta.url)
 const cover={layout:'cover',text:['经营复盘','运营组','工作会议']}
+test('a confirmed assignment is never presented as a new proposal in the topic footer',()=>{
+  const source='已确认下月由店长负责试行预约取书，其他新增行动标明建议。'
+  assert.equal(topicAdvice('建议店长试行预约取书，另建议核对台账',source),'建议核对台账')
+  assert.equal(topicAdvice('店长试行预约取书并逐单核对',source),'建议逐单核对')
+  assert.equal(topicAdvice('建议下月由店长负责试行预约取书',source),'已确认下月由店长负责试行预约取书')
+  assert.equal(topicAdvice('店长试行预约取书','尚未确认下月由店长负责试行预约取书。'),'建议店长试行预约取书')
+  assert.equal(topicAdvice('试行预约取书提醒',source),'建议试行预约取书提醒')
+})
 const metrics={layout:'metrics',text:['门店经营','到店与成交需要对照','320人','到店','核对客流','128人','购买','核对小票','40%','转化率','确认口径','36人','新会员','比对注册时间']}
 test('automatic design respects custom visuals, group intent and manual override',()=>{
   for(const [query,expected] of [['生成10页PPT','standard'],['做一份集团风格PPT，自由排版','brand'],
