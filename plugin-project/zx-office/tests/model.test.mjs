@@ -11,7 +11,9 @@ test('host resolves each selection, maps editor tools, does not share a session 
     if(name==='agentDefaultModel')return {currentSelection:()=>({provider:'host',model})}
     if(name==='llm')return {async *stream(req){
       requests.push(req)
+      yield {type:'usage',usage:{inputTokens:272,outputTokens:388}}
       yield {type:'text-delta',text:'ok',index:0}
+      yield {type:'usage',usage:{inputTokens:333,outputTokens:444}}
       yield {type:'block-end',index:0,block:{type:'text',text:'ok'}}
       yield {type:'block-end',index:1,block:{type:'tool-call',id:'call',name:'read_blocks',arguments:'{"start":1}'}}
       yield {type:'finish',reason:{kind:'tool-calls'}}

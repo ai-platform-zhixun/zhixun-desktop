@@ -50,8 +50,38 @@ ${selector} {
 ${selector}:disabled { ${required(styles, /^\.primary:disabled \{([^}]+)\}/m)} }
 `
 
+// The pinned Word and Slides panels own the chat state. In Sheets it lives
+// in App and flows through ExcelShell to AiChatPanel.
+function withoutAccounting(file, code, replace) {
+  const change = (from, to = '') => { code = replace(code, from, to) }
+  change('  type AiTokenUsageView,\n')
+  if (file.endsWith('/App.tsx') || file.endsWith('/AiPanel.tsx')) {
+    change('  addTokenUsage,\n')
+    change(required(code, /(  \/\*\* tokens billed so far[^\n]*\n  const runUsageRef = [^\n]+\n  \/\*\* tokens billed across[^\n]*\n  const \[sessionUsage, setSessionUsage\] = [^\n]+\n)/))
+    change(required(code, /(        onUsage: \(usage\) => \{\n          runUsageRef[^\n]+\n          setSessionUsage[^\n]+\n          patchLastAssistant[^\n]+\n        \},\n)/))
+    code = code.replace(/^ +runUsageRef\.current = undefined\n/gm,'')
+  }
+  if (file.endsWith('/App.tsx')) {
+    change('        {...(sessionUsage !== undefined ? { sessionUsage } : {})}\n')
+    return code
+  }
+  if (file.includes('/sheets/')) {
+    change('  sessionUsage,\n')
+    change(required(code, /(  \/\*\* tokens billed across the session[^\n]+\n  readonly sessionUsage\?: AiTokenUsageView[^\n]*\n)/))
+    if (file.endsWith('/ExcelShell.tsx')) {
+      change('          sessionUsage={sessionUsage}\n')
+      return code
+    }
+  }
+  change(required(code, /(  \/\*\* tokens the provider billed for this reply[^\n]+\n  (?:readonly )?usage\?: AiTokenUsageView[^\n]*\n)/))
+  return code
+}
+
 export function withComposer(file, code, replace) {
   if (!/\/apps\/(docs|sheets|slides)\/src\/renderer\//.test(file)) return code
+  if (/\/(?:ai\/Ai(?:Chat)?Panel|sheets\/src\/renderer\/(?:App|ExcelShell))\.tsx$/.test(file)) {
+    code = withoutAccounting(file,code,replace)
+  }
   // This is a reviewed draft, never an instruction to auto-run an AI turn.
   if (file.endsWith('/docs/src/renderer/App.tsx')) {
     const anchor='  const setAiPreset = hostAi.setPreset'
@@ -72,6 +102,7 @@ export function withComposer(file, code, replace) {
   },[])`)
   }
   if (file.endsWith('/renderer/main.tsx')) {
+    code = replace(code, "import '@genoffice/ui/ai-usage.css'\n", '')
     return replace(code, "import '@genoffice/ui/ai-model-picker.css'\n", '')
   }
   if (file.endsWith('/renderer/styles.css')) {
@@ -80,7 +111,6 @@ export function withComposer(file, code, replace) {
   }
   if (!/\/ai\/Ai(Chat)?Panel\.tsx$/.test(file)) return code
   const change = (from, to = '') => { code = replace(code, from, to) }
-  // Keep host usage accounting, without rendering per-turn or session counters.
   change('  AiUsageChip,\n')
   change(required(code, /( *\{(?:entry\.role === 'assistant' && )?entry\.usage && \(\s*<div className="ai-message-usage">\s*<AiUsageChip usage=\{entry\.usage\} lang=\{lang\} \/>\s*<\/div>\s*\)\}\n)/))
   change('              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}\n')

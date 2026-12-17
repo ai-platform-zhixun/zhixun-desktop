@@ -280,11 +280,11 @@ test('Word model sees only the active personal snapshot and actual run, never pr
   let actual
   const host={get:name=>name==='llm'?{
     resolveModelInfo:async()=>({context:{contextWindow:32000}}),
-    async *stream(input){actual=input;yield {type:'finish',reason:{kind:'stop'}}}
+    async *stream(input){actual=input;yield {type:'usage',usage:{inputTokens:272,outputTokens:388}};yield {type:'finish',reason:{kind:'stop'}}}
   }:{currentSelection:()=>({provider:'test',model:'local'})}}
   const input={system:'编辑',zxRun:job.run,sessionId:'fake',messages:[{role:'user',text:'复核'}]}
   const model=()=>Array.fromAsync(modelEvents(host,input,AbortSignal.timeout(1000),words))
-  await model()
+  assert.deepEqual((await model()).map(event=>event.type),['done'])
   assert.equal(actual.sessionId,job.session)
   assert.match(JSON.stringify(actual.messages),/简洁行文/)
   assert.doesNotMatch(JSON.stringify(actual.messages),/项目编号/)

@@ -96,6 +96,8 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     ...(Number.isSafeInteger(input.maxTokens) && Number(input.maxTokens)>0 ? {maxTokens:Math.min(65536,Number(input.maxTokens))}:{})
   })) {
     signal.throwIfAborted()
+    // Usage belongs to the gateway. Never relay it into editor IPC or chat history.
+    if(chunk.type==='usage') continue
     if(chunk.type==='text-delta'||chunk.type==='reasoning-delta') {
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
@@ -108,8 +110,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       if(b.type==='tool-call') calls.set(chunk.index,b)
       if(!deltas.has(chunk.index) && (b.type==='text'||b.type==='reasoning')) yield {type:b.type==='text'?'delta':'reasoning',text:b.text}
       completed.add(chunk.index)
-    } else if(chunk.type==='usage') yield {type:'usage',usage:chunk.usage}
-    else if(chunk.type==='finish') {
+    } else if(chunk.type==='finish') {
       if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
         if(!input.zxSlides)throw Error('model failed')
         const failure=chunk.reason.failure

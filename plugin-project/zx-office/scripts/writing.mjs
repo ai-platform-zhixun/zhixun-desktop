@@ -40,7 +40,11 @@ export function protectWriting(file, source, replace) {
           if (chunk.text?.trim()) armSilence()`)
     change("if (chunk.type === 'reasoning') {\n          armSilence()",`if (chunk.type === 'reasoning') {
           if (options.zxSlides && chunk.text?.trim()) armSilence()`)
-    change("if (chunk.type === 'usage') {\n          armSilence()", "if (chunk.type === 'usage') {")
+    // Ignore legacy usage messages explicitly. Unknown events reset the idle timer.
+    change(`if (chunk.type === 'usage') {
+          armSilence()
+          if (chunk.usage) cb.onUsage?.(chunk.usage)`, `if (chunk.type === 'usage') {
+          return`)
     change('return { cancel: () => options.cancel(requestId) }', `return { cancel: () => {
         if (settled) return
         settle()

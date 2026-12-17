@@ -58,7 +58,7 @@ test('PPT continues past three minutes on model activity, expires on silence and
     onStream:callback=>{listener=callback;return ()=>events.push('detach')}
   })
   const start=()=>transport.stream({system:'',tools:[],messages:[]},{
-    onDone:()=>events.push('done'),onError:e=>events.push(e),onDelta:()=>events.push('text')
+    onUsage:()=>events.push('usage'),onDone:()=>events.push('done'),onError:e=>events.push(e),onDelta:()=>events.push('text')
   })
   const first=start()
   for(const type of ['reasoning','delta','ping']){
@@ -71,7 +71,7 @@ test('PPT continues past three minutes on model activity, expires on silence and
   const second=start()
   t.mock.timers.tick(200000)
   listener({requestId:id,type:'ping'})
-  listener({requestId:id,type:'usage'})
+  listener({requestId:id,type:'usage',usage:{inputTokens:272,outputTokens:388}})
   listener({requestId:id,type:'reasoning',text:''})
   t.mock.timers.tick(40000)
   second.cancel()
@@ -125,6 +125,7 @@ test('PPT bridge refreshes the three-minute idle timer only on content, then abo
   assert.equal(refresh.mock.callCount(),3)
   expire()
   const events=(await response.text()).trim().split('\n').map(line=>JSON.parse(line))
+  assert.ok(!events.some(event=>event.type==='usage'||'usage' in event))
   assert.equal(events.at(-1).type,'error')
   assert.match(events.at(-1).error,/连续 3 分钟/)
   await stopped.promise

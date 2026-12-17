@@ -5,7 +5,8 @@ import { createServer as createHttpServer } from 'node:http'
 import { randomUUID, createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { zstdDecompressSync } from 'node:zlib'
+import { glob, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { dirname, join, resolve, sep } from 'node:path'
@@ -88,6 +89,27 @@ async function enterLocalPreview(address){
     console.log('PASS matching two-step welcome, Back, native palettes and dark preview Skip')
   }finally{socket.close()}
 }
+// Only inspect freshly created synthetic histories in this test's isolated profile.
+function assertNoUsage(log, kind) {
+  const key=log.match(/"(usage|tokenUsage|sessionUsage|inputTokens|outputTokens|promptTokens|completionTokens|totalTokens|input_tokens|output_tokens|prompt_tokens|completion_tokens|total_tokens)"\s*:/)?.[1]
+  assert.equal(key,undefined,kind+' saved token accounting metadata')
+  console.log('PASS no token accounting in saved history',kind)
+}
+
+async function verifyWordAccounting(profile) {
+  const cwd=join(profile,'local-data')
+  for await (const name of glob('**/session*.jsonl*',{cwd})) {
+    if(!/(?:^|[/\\])session(?:\.v\d+)?\.jsonl(?:\.zstd)?$/.test(name))continue
+    const raw=await readFile(join(cwd,name))
+    const log=(name.endsWith('.zstd')?zstdDecompressSync(raw):raw).toString('utf8')
+    if(!log.includes('交付验收细则'))continue
+    assert.ok(log.includes('turn/end'),'Expected a completed Word session')
+    assertNoUsage(log,'Word')
+    return
+  }
+  assert.fail('Missing isolated Word session for accounting verification')
+}
+
 const integrated = process.argv.includes('--integrated')
 const dir = await realpath(integrated && process.env.ZX_OFFICE_TEST_DIR ? process.env.ZX_OFFICE_TEST_DIR :
   integrated || process.argv.includes('--published') ? join(root,'dist/dce-super-harness') :
@@ -769,6 +791,7 @@ try {
   assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
+  if (live) await verifyWordAccounting(profile)
   if (live && process.argv.includes('--slides') && process.argv.includes('--sheets')) {
     const projects=join(engine,'projects')
     const index=JSON.parse(await readFile(join(projects,'index.json'),'utf8'))
@@ -785,6 +808,7 @@ try {
       assert.equal(index.fileMap[path],'default')
       ids.add(id)
       const log=await readFile(join(projects,'default/chats',id+'.jsonl'),'utf8')
+      assertNoUsage(log,marker==='ZX-DESK'?'Excel':'PPT')
       const prompts=log.trim().split('\n').map(row=>JSON.parse(row)).filter(row=>row.role==='user')
       for(const [,text] of checks)
         assert.equal(prompts.some(row=>row.text.includes(text)),marker===text,String(pattern))

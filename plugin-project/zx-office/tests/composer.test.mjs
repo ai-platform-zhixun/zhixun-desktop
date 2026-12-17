@@ -4,17 +4,27 @@ import { readFile } from 'node:fs/promises'
 import { withComposer } from '../scripts/composer.mjs'
 
 for (const kind of ['docs','sheets','slides']) {
-  test(`${kind} hides both usage counters without stripping accounting`,async () => {
+  test(`${kind} does not collect or render model usage`,async () => {
     const panel = kind === 'sheets' ? 'AiChatPanel' : 'AiPanel'
     const file = `/apps/${kind}/src/renderer/ai/${panel}.tsx`
     const url = new URL('../../../../KnowWork-research/GenOffice-KW' + file,import.meta.url)
     const source = (await readFile(url,'utf8')).replaceAll('\r\n','\n')
-    const code = withComposer(file,source,(text,from,to) => {
+    const replace = (text,from,to) => {
       assert.equal(text.split(from).length,2)
       return text.replace(from,() => to)
-    })
+    }
+    const code = withComposer(file,source,replace)
     assert.equal(source.match(/<AiUsageChip\b/g)?.length,2)
     assert.doesNotMatch(code,/AiUsageChip|ai-message-usage|ai-usage-chip/)
-    assert.match(code,/sessionUsage/)
+    assert.equal(code.match(/sessionUsage|runUsageRef|onUsage|addTokenUsage|AiTokenUsageView/g),null)
+    if (kind==='sheets') {
+      for (const name of ['App','ExcelShell']) {
+        const entry=`/apps/sheets/src/renderer/${name}.tsx`
+        const input=await readFile(new URL('../../../../KnowWork-research/GenOffice-KW'+entry,import.meta.url),'utf8')
+        const output=withComposer(entry,input.replaceAll('\r\n','\n'),replace)
+        assert.equal(output.match(/sessionUsage|runUsageRef|onUsage|addTokenUsage|AiTokenUsageView/g),null)
+        if(name==='App')assert.match(output,/readExternalLinkUsage/)
+      }
+    }
   })
 }
