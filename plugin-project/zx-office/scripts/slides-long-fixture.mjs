@@ -57,11 +57,13 @@ export function measureBookSample(records,texts){
     const content=pages[i+2]||''
     const correct=content.includes(name)
     if(!correct)issues.push({page:i+3,problem:'专题或顺序不符',name})
-    const nums=new Set(content.match(/\d+(?:\.\d+)?/g)||[])
+    // PowerPoint can put step labels and metrics in adjacent runs. Keep their numeric boundaries.
+    const raw=(texts[i+2]??'').normalize('NFKC')
+    const quantities=new Set(Array.from(raw.matchAll(/(?<![\d.])\d+(?:\.\d+)?\s*(?:%|[人册单次条])/g),m=>clean(m[0])))
     for(const fact of facts){
-      const n=fact.match(/\d+/)[0]
+      const quantity=clean(fact).match(/\d+\D+$/)?.[0]
       expected++
-      if(correct&&nums.has(n)&&(fact.includes('%')?content.includes(n+'%'):true))found++
+      if(correct&&quantity&&quantities.has(quantity))found++
       else issues.push({page:i+3,problem:'数字待核对',name,fact})
     }
   })
