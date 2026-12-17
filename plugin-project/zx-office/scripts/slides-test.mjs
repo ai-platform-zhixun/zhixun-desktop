@@ -54,6 +54,17 @@ export async function verifySlides({page,app,out,engine,live}){
     const original=await readFile(target)
     const prompt='保留前两页和备注，直接用 generate_deck 追加且仅追加一页，insert_mode 为 append。标题必须为“交付复盘”，正文写“完成验收，转入试运行”。白底深蓝标题，纯文字，不用图片，不联网，不需提问或确认。'
     const composer=frame.locator('.ai-dock textarea:visible').first()
+    if(live&&review)await composer.evaluate(()=>{
+      let appeared=false
+      const observer=new MutationObserver(()=>{
+        if(document.querySelector('.zx-live-thumb')&&document.querySelector('.zx-live-page')){
+          appeared=true
+          observer.disconnect()
+        }
+      })
+      observer.observe(document.body,{subtree:true,childList:true})
+      window.endDraftObservation=()=>{observer.disconnect();return appeared}
+    })
     if(!live)await composer.evaluate(()=>{
       const listeners=new Set()
       const end=window.slidesApi.endHistoryBatch
@@ -114,6 +125,11 @@ export async function verifySlides({page,app,out,engine,live}){
     await title.filter({hasText:'3 / 3'}).waitFor({timeout:live?180000:18000})
     await title.locator('[data-zx-writing]').waitFor({state:'hidden',timeout:100000})
     if(!live)assert.ok(await composer.evaluate(()=>window.zxReviewProbe))
+    if(live&&review){
+      const shown=await composer.evaluate(()=>window.endDraftObservation())
+      assert.equal(await frame.locator('.zx-live-page,.zx-live-thumb').count(),0)
+      console.log(shown?'PASS live interim canvas and thumbnail appeared then cleared':'No intermediate page observed during this response')
+    }
     await title.getByText('未保存').waitFor()
     assert.deepEqual(await readFile(target),original)
     console.log('PASS appended page with unchanged original',live?'智询默认模型':'simulated')
