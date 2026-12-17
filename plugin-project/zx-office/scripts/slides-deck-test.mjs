@@ -22,7 +22,12 @@ export async function verifyCompleteDeck({page,out}){
   const target=join(out,name)
   const capture=async (locator,step)=>{
     const clip=await locator.boundingBox({timeout:2500})
-    if(clip)await page.screenshot({clip,path:join(out,name+'-'+step+'.png'),scale:'css',timeout:5000})
+    const view=page.viewportSize()??await page.evaluate(()=>({width:innerWidth,height:innerHeight}))
+    if(!clip||clip.x>=view.width||clip.y>=view.height||clip.x+clip.width<=0||clip.y+clip.height<=0)return
+    const x=Math.max(0,clip.x),y=Math.max(0,clip.y)
+    const visible={x,y,width:Math.min(view.width,clip.x+clip.width)-x,height:Math.min(view.height,clip.y+clip.height)-y}
+    await page.screenshot({clip:visible,path:join(out,name+'-'+step+'.png'),scale:'css',timeout:5000})
+      .catch(()=>console.warn('Skipped unavailable screenshot',step))
   }
   await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
   assert.equal(await frame.locator('.ai-msg-user').count(),0)
@@ -100,12 +105,12 @@ export async function verifyCompleteDeck({page,out}){
   assert.ok(await cards.count()>0,'No generation card')
   await title.filter({hasText:' / '+count}).waitFor({timeout:5000})
   await title.getByText('未保存').waitFor()
-  await capture(cards.last(),'result')
-  if(group)await capture(frame.locator('.ai-dock'),'completed')
   await Promise.all([click('另存为'),nativePicker(target)])
   await bar.getByRole('status').filter({hasText:'已保存'}).waitFor()
   await title.filter({hasText:name}).waitFor()
   console.log('PASS native save as',target)
+  await capture(cards.last(),'result')
+  if(group)await capture(frame.locator('.ai-dock'),'completed')
   const original=await readFile(target)
   const archive=await zip.loadAsync(original)
   const pages=archive.file(/^ppt\/slides\/slide\d+\.xml$/)
