@@ -68,9 +68,12 @@
           try{await direct.repair(c.page-1,reason)}catch{signal.throwIfAborted();warnings.push(c.page)}
         }
         if(direct.counters.repairs>old){
-          const revised=await compile()
-          if(penalty(revised.checks)<penalty(initial))built=revised
-          else direct.counters.repairs=old
+          try{
+            const revised=await compile()
+            if(penalty(revised.checks)<penalty(initial)&&
+              revised.checks.every((c,i)=>c.errors.length<=initial[i].errors.length))built=revised
+            else direct.counters.repairs=old
+          }catch{signal.throwIfAborted();direct.counters.repairs=old}
         }
       }
       const {calls,retries,marked}=direct?.counters||standard!

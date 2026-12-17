@@ -74,6 +74,12 @@ test('local reuse copies only selected slide content and builds an auditable, ed
     assert.equal((await api.exports.auditDeck(changed)).length,2)
     assert.equal((await auditAndFit(src,codec,async b=>(await api.exports.auditDeck(b)).map(p=>({...p,nodes:[]})),{adjusted:0})).checks.length,2)
   }
+  const plotted={...sheet,text:[title,'申请20单','复核15单'],shapes:[[80,415,540,50,'deep'],[80,504,405,50,'accent']]}
+  const plotDeck=await renderReport(groupAsset(),JSON.stringify({mode:'free',sheets:[plotted,plotted,sheet]}),codec,{adjusted:0},build)
+  const reused=[]
+  const output=reuseReference(plotDeck,[{text:['新会议','建议先核对原单']}],codec,reused)
+  assert.deepEqual(reused,[3],'Never carry over prior quantitative bars')
+  assert.doesNotMatch(Buffer.from(codec.unzipSync(output)['ppt/slides/slide1.xml']).toString(),/申请20单|复核15单/)
   const unsafe=codec.zipSync({'ppt/vbaProject.bin':new Uint8Array([3])})
   assert.throws(()=>reuseReference(unsafe,[],codec,[]),/不支持/)
 })
