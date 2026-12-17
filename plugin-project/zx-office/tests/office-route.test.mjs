@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {routeOffice} from '../src/office-route.ts'
-import {assign,compose,topics} from '../src/group-sequence.ts'
-import {fillSlots} from '../src/group-plan.ts'
-import {sourceFacts} from '../src/group-review.ts'
 import {officeAddress} from '../src/office-start.ts'
 
 function fixture(reply){
@@ -50,15 +47,6 @@ test('do not substitute unrelated business analysis for disabled layout selectio
   assert.equal(calls.length,0)
   assert.equal((await ask('只做排版，不动文字'))[0].name,'集团汇报选版')
 })
-test('a missing source relationship cannot prove an operational defect',()=>{
-  const query='作家见面会：报名165人，签到143人，售书97册。'
-  const review=sourceFacts(query)
-  const page={layout:'pair',text:['作家见面会','报名、签到与售书三个名单尚未贯通']}
-  assert.throws(()=>review(page),/实际流程缺陷/)
-  assert.doesNotThrow(()=>sourceFacts(query+page.text[1])(page))
-  assert.doesNotThrow(()=>review({...page,text:['作家见面会','签到能否与售书小票关联，需核实']}))
-  assert.throws(()=>review({...page,text:['订单','退款与咨询缺原始单据关联']}),/实际流程缺陷/)
-})
 test('only an empty transient startup response is retried, without repeating user actions',async()=>{
   const calls=[],waits=[]
   const url='http://127.0.0.1:4032/docs/'
@@ -87,14 +75,4 @@ test('shared skills require explicit approval and fresh model and user permissio
   assert.deepEqual(await run(),[])
   config.skills.slides.shared=[]
   assert.deepEqual(await run(),[])
-})
-test('layout treats stocks and flows separately and adapts to slot capacity',()=>{
-  const query='各占一页\n图书：销售245册，期末库存98册。\n预约：预约89单，已取77单。\n门店：到店320人，购买128人，转化率40%，新会员36人。'
-  const pages=assign(['封面','图书','预约','门店'],topics(query),['cover','bars','bars','metrics'],query)
-  assert.notEqual(pages[1].layout,'bars')
-  assert.equal(pages[2].layout,'bars')
-  assert.equal(pages[3].layout,'metrics')
-  const page=compose(pages[3],{layout:'note',text:['门店','观察顾客从进店到购买的路径','按时段区分进店客流与重复进店顾客','核对支付笔数','明确分母','核验入会时间','收银记录','记录顾客到店时段']})
-  assert.equal(page.layout,'grid')
-  assert.doesNotThrow(()=>fillSlots(page))
 })

@@ -22,7 +22,15 @@ export async function verifyGroup({page,out,app}){
     const listeners=new Set()
     const api=window.slidesApi
     const generate=api.localGeneratePage.bind(api)
-    const report=window.result={templates:[],pages:[],plans:0,requests:0,styles:0}
+    const land=api.landGeneratedPages.bind(api)
+    let next=0
+    window.hold={}
+    api.landGeneratedPages=async(...args)=>{
+      const reply=await land(...args)
+      report.landed.push(reply.slides?.length)
+      return reply
+    }
+    const report=window.result={landed:[],templates:[],pages:[],plans:0,requests:0,styles:0}
     Object.assign(api,{
       async localGeneratePage(request){
         const answer=await generate(request)
@@ -46,7 +54,11 @@ export async function verifyGroup({page,out,app}){
           emit({type:'delta',text:JSON.stringify({core_hook:'区域服务',pages})})
         }else if(system.includes('professional slide visual designer')){
           const text={type:'text',x:80,y:80,w:800,h:86,paragraphs:[{runs:[{text:'区域服务会议',sizePt:26,bold:true,color:'#123B60'}]}]}
-          emit({type:'delta',text:JSON.stringify({background:'#FFFFFF',elements:[text]})})
+          const index=++next
+          const json=JSON.stringify({background:'#FFFFFF',elements:[text,{...text,y:260}]})
+          emit({type:'delta',text:json.slice(0,json.indexOf('},{')+2)})
+          if(index<=2)await new Promise(resolve=>{window.hold[index]=resolve})
+          emit({type:'delta',text:json.slice(json.indexOf('},{')+2)})
         }else throw Error('Unexpected native generation request')
         emit({type:'done'})
       },
@@ -56,6 +68,14 @@ export async function verifyGroup({page,out,app}){
   try{
     await input.fill('请从空白文稿直接制作4页PPT《区域服务会议》，无需确认。')
     await input.press('Enter')
+    const draft=frame.getByTestId('page-draft')
+    await draft.waitFor({timeout:12000})
+    await draft.screenshot({path:join(out,'native-first-draft.png'),scale:'css'})
+    await input.evaluate(()=>window.hold[1]())
+    await title.getByText('未保存').waitFor({timeout:12000})
+    assert.deepEqual(await input.evaluate(()=>window.result.landed),[1])
+    console.log('PASS first draft rendered and first page landed before the second completed')
+    await input.evaluate(()=>window.hold[2]())
     await title.filter({hasText:' / 4'}).waitFor({timeout:35000})
     await frame.locator('.ai-stop-btn').waitFor({state:'hidden'})
     await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
@@ -63,6 +83,8 @@ export async function verifyGroup({page,out,app}){
     assert.deepEqual(result.templates,reference||mode==='auto'?[true]:[])
     assert.equal(result.styles,mode==='free'&&!reference?1:0)
     assert.equal(result.plans,1)
+    assert.deepEqual(result.landed,[1,2,3,4])
+    assert.equal(await draft.count(),0)
     assert.deepEqual(result.pages,['ok','ok','ok','ok'])
     console.log('PASS native plan, slide generation and validation',JSON.stringify(result))
     const name='slides-'+Date.now()+'.pptx'

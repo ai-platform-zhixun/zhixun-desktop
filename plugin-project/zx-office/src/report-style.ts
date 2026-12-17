@@ -25,11 +25,3 @@ export function reportMode(query:string,choice:Choice):ReportMode{
 export function createsReport(query:string){
   return isReportRequest(query.replace(/自由设计|自定义风格|不用集团|不使用集团|墨绿|红色主题|暗色/g,' '))
 }
-
-export function paletteFor(mode:ReportMode,query:string){
-  if(mode!=='free')return visualSkill.palette
-  const warm=/暖色|橙色|红色/.test(query),cool=/蓝色|科技|深蓝/.test(query)
-  return {ink:'#162C33',deep:warm?'#612D3D':cool?'#1C2351':'#103D3A',
-    accent:warm?'#B44329':cool?'#384CB3':'#087568',paper:'#FFFCF5',
-    mist:warm?'#F7E5DF':cool?'#E7EAFB':'#DAEEE6',muted:'#405B60',font:'Microsoft YaHei'}
-}
