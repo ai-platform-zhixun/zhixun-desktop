@@ -9,7 +9,8 @@ import {renderReport} from '../src/report-engine.ts'
 import {layouts} from '../src/group-plan.ts'
 import {OfficeSkillAccess} from '../src/skill-access.ts'
 import {discoverOffice} from '../src/office-route.ts'
-import {readInsights} from '../src/group-business.ts'
+import {readInsights,topicQuery} from '../src/group-business.ts'
+import {topics,assign} from '../src/group-sequence.ts'
 
 const base=new URL('../../../../KnowWork-research/GenOffice-KW/package.json',import.meta.url)
 const cover={layout:'cover',text:['经营复盘','运营组','工作会议']}
@@ -51,6 +52,22 @@ test('an attendance insight cannot use sales volume as a proxy',()=>{
   const plan={layout:'lanes',topic:{name:'活动',facts:[{label:'签到',unit:'人'},{label:'售书',unit:'册'}]}}
   const input={lead:'分开验证',insights:{签到:'核对册数',售书:'核查付款'},check:'对照登记表',action:'按场次复核'}
   assert.throws(()=>readInsights(JSON.stringify(input),plan,'活动'),/单位不匹配/)
+})
+test('topic writers retain constraints, without unrelated source rows or wrong units',()=>{
+  const query='各占一页，不推断原因。\n东街店：到店320人，购买128人。\n少儿读物：销售245册，期末库存98册。'
+  const jobs=assign(['汇报','东街店','少儿读物'],topics(query),[],query)
+  const plan=jobs[2]
+  const input=topicQuery(query,plan,jobs)
+  assert.match(input,/不推断原因/)
+  assert.match(input,/销售245册/)
+  assert.doesNotMatch(input,/东街店|320人/)
+  const read=(lead,insight='核对小票')=>readInsights(JSON.stringify({lead,insights:{销售:insight,期末库存:'核对实物'},
+    check:'盘点单',action:'核查补货周期'}),plan,'少儿读物')
+  assert.throws(()=>read('六专题复盘聚焦可核查证据'),/全稿/)
+  assert.throws(()=>read('补货需核对消耗周期','到店人数｜核对名单'),/单位不匹配/)
+  assert.throws(()=>read('销售98册'),/数字/)
+  assert.throws(()=>read('245人销售'),/数字/)
+  assert.equal(read('销售245册').text[1],'销售245册')
 })
 test('all approved field sets support unbranded, bounded, editable shapes',()=>{
   for(const [layout,[index,,spec]] of Object.entries(layouts)){

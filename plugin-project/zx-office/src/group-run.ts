@@ -21,10 +21,12 @@
         detail:{mode,label,startMs:Math.round(from-start),ms:Math.round(performance.now()-from),layouts}
       }))
       progress({stage:'style',label:style,status:'done',summary:style})
-      const report=await planReport(query,async(system,_query,signal,label='根据材料拟定每页标题和要点')=>{
+      const report=await planReport(query,async(system,source,signal,label)=>{
         const from=performance.now()
-        try{return await zxReportModel.current!(system,modelInstruction,signal,label)}
-        finally{measure(label,from)}
+        const task=label||'根据材料拟定每页标题和要点'
+        const input=source===query?modelInstruction:modelInstruction.replace(query,()=>source)
+        try{return await zxReportModel.current!(system,input,signal,task)}
+        finally{measure(task,from)}
       },signal,(summary,done,total)=>{
         progress({stage:'plan',label:'内容与版式',status:'running',summary,done,total})
         zxProgress.phase=summary

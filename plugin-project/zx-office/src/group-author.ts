@@ -2,7 +2,7 @@ import {fillSlots,parseReport,planningPrompt,readPages,requestedCount,type Group
 import {assign,compose,outlineTypes,topics} from './group-sequence.ts'
 import {sourceFacts} from './group-review.ts'
 
-import {pagePrompt,readInsights,reportCover} from './group-business.ts'
+import {pagePrompt,readInsights,reportCover,topicQuery} from './group-business.ts'
 import type {OfficeSkillAccess} from './skill-access.ts'
 import type {ReportMode} from './report-style.ts'
 
@@ -39,11 +39,11 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
   const combined=AbortSignal.any([signal,ctrl.signal])
   let calls=0,retries=0,marked=0,done=0
   const warnings:number[]=[]
-  const ask=async (prompt:string,label:string,again:boolean,allowEmptyRetry=false)=>{
+  const ask=async (prompt:string,label:string,again:boolean,allowEmptyRetry=false,input=query)=>{
     combined.throwIfAborted()
     calls++
     if(again)retries++
-    const result=await model(prompt,query,combined,label)
+    const result=await model(prompt,input,combined,label)
     combined.throwIfAborted()
     const location=label.split(' · ')[0]||'整稿'
     if(result.errKind==='empty'||(result.ok&&!result.text?.trim())){
@@ -87,7 +87,8 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
   const write=async (index:number)=>{
     const plan=assignments[index]
     const tag=total?'第 '+(index+1)+' 页':''
-    const task=total?pagePrompt(plan,titles[index],focus[index])+
+    const source=plan?.topic?topicQuery(query,plan,assignments):query
+    const task=plan?.topic?pagePrompt(plan,titles[index],focus[index])+'\n仅撰写'+tag+'，不要输出其他页面。':total?pagePrompt(plan,titles[index],focus[index])+
       '\n全稿顺序 '+JSON.stringify(titles)+'。仅撰写'+tag+'，不要输出其他页面。':planningPrompt
     let reason=''
     let emptyRetried=false
@@ -95,7 +96,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
       update(total?'内容与事实校验 · 已通过 '+done+' / '+total+' 页':attempt?'重新校验内容与版式':'规划内容并选择版式',done,total||n||0)
       const label=tag+(attempt?(tag?' · ':'')+'第 '+(attempt+1)+' 次尝试':'')
       const offer=!total&&!attempt&&catalog?'如需辅助技能，先仅返回 {"needSkills":[编号]}，否则直接返回 pages。'+catalog:''
-      let input=await ask(task+offer+(skills?.rules||'')+reason,label,!!attempt,total>0&&!emptyRetried&&attempt<2)
+      let input=await ask(task+offer+(skills?.rules||'')+reason,label,!!attempt,total>0&&!emptyRetried&&attempt<2,source)
       if(!input){
         emptyRetried=true
         reason+='\n本页上次没有返回正文。直接输出要求的完整 JSON，不要解释。'
