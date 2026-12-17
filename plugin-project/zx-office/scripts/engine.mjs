@@ -213,7 +213,9 @@ if (process.argv.includes('--preview-page')) {
 async function buildRuntime() {
 await mkdir(runtime, { recursive: true })
 for (const app of ['docs','sheets','slides','shell']) {
-  if (process.argv[2] && process.argv[2] !== app) continue
+  // The Slides panel and shell both bundle the report compositor. They must agree on geometry.
+  const includeSlidesHost=process.argv[2]==='slides'&&app==='shell'&&!process.argv.includes('--assets-only')
+  if (process.argv[2] && process.argv[2] !== app && !includeSlidesHost) continue
   const root = join(kw,'apps',app)
   const destination = join(runtime,app)
   process.chdir(root)
