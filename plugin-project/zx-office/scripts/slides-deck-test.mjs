@@ -65,7 +65,13 @@ export async function verifyCompleteDeck({page,out}){
     if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
     const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
     const phase=(await status.locator('[role=status]').allInnerTexts()).join(' ')
-    if(stream&&!screenshots.has('stream')&&await status.locator('.zx-slide-draft').count()){
+    if(stream&&!screenshots.has('actions')&&await status.locator('.zx-slide-detail summary').count()){
+      assert.equal(await status.locator('.zx-slide-draft').count(),0)
+      await capture(status,'actions')
+      screenshots.add('actions')
+      await status.locator('.zx-slide-detail summary').first().click({timeout:5000})
+    }
+    if(stream&&!screenshots.has('stream')&&await status.locator('.zx-slide-draft .ai-md').count()){
       screenshots.add('stream')
       await capture(status,'stream')
     }
@@ -93,7 +99,9 @@ export async function verifyCompleteDeck({page,out}){
     const stats=await composer.evaluate(()=>window.finishSlideProbe())
     console.log('Live slide stream',JSON.stringify(stats))
     assert.ok(stats.appends>0&&!stats.counterVisible,'Expected incremental assistant text without transport counters')
-    await cards.last().locator('.zx-slide-record summary').first().click()
+    const record=cards.last().locator('.zx-slide-record').first()
+    if(await record.evaluate(el=>el.open))await record.locator('summary').click()
+    await record.locator('summary').click()
     await cards.last().locator('.zx-slide-record[open] .zx-slide-copy').first().waitFor()
     await cards.last().locator('.zx-slide-record[open] summary').first().click()
     await cards.last().getByText('已写入 '+count+' 页',{exact:true}).first().waitFor()

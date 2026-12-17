@@ -19,7 +19,7 @@ export function useSlideActivity(progress?:SlideProgress){
   if(!progress)return
   const now=Date.now()
   const phase=progress.phase==='制作幻灯片'&&progress.written?progress.written:progress.phase
-  return {phase,duration:elapsed(now-progress.started),details:progress.details(now),log:progress.log}
+  return {phase,duration:elapsed(now-progress.started),rows:progress.rows(now)}
 }
 
 export function ActionIcon({kind}:{kind:SlideEvent['kind']}){
@@ -29,36 +29,40 @@ export function ActionIcon({kind}:{kind:SlideEvent['kind']}){
     stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>
 }
 
-export function SlideDetails({details,log=[],Markdown,Typing}:{
-  details:ReturnType<SlideProgress['details']>;log?:readonly SlideEvent[]
-  Markdown:ComponentType<{text:string}>;Typing:ComponentType<{label:string}>
-}){
+type MarkdownView=ComponentType<{text:string}>
+function SlideRow({row,Markdown}:{row:SlideEvent;Markdown:MarkdownView}){
+  const [open,setOpen]=useState(false)
+  const running=row.state==='running'
+  const expandable=row.kind==='model'&&(running||!!row.text)
+  const prefix=running?'':row.state==='error'?'失败 · ':row.state==='stopped'?'已停止 · ':
+    row.kind==='model'?(row.text?'已返回':'已完成'):row.kind==='edit'&&!row.label.startsWith('已')?'已完成 · ':''
+  const line=<>
+    <ActionIcon kind={row.kind}/>
+    <span className="zx-slide-label" title={prefix+row.label}>{prefix}<span>{row.label}</span></span>
+    {row.duration&&<time>{running?'':'用时 '}{row.duration}</time>}
+  </>
+  if(!expandable)return <div className="zx-slide-line" data-state={row.state}>{line}</div>
+  return <details className={running?'zx-slide-detail':'zx-slide-record'} data-state={row.state}
+    onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary className="zx-slide-line">{line}</summary>
+    {open&&<div className={'zx-slide-copy'+(running?' zx-slide-draft':'')} dir="auto">
+      {row.text&&<Markdown text={row.text}/>}
+      {running&&(row.waiting||!row.text)&&<span role="status">{row.waiting||'等待模型返回正文'}</span>}
+    </div>}
+  </details>
+}
+
+export function SlideDetails({rows,Markdown}:{rows:readonly SlideEvent[];Markdown:MarkdownView}){
   const box=useRef<HTMLDivElement>(null)
   const follow=useRef(true)
   useLayoutEffect(()=>{
     const el=box.current
-    if(el&&follow.current)el.scrollTop=el.scrollHeight
-  },[details,log])
+    if(el&&follow.current&&!el.querySelector('.zx-slide-record[open]'))el.scrollTop=el.scrollHeight
+  },[rows])
   return <div className="zx-slide-log" ref={box} onScroll={({currentTarget:el})=>{
     follow.current=el.scrollHeight-el.clientHeight-el.scrollTop<=4
   }}>
-    {log.map(({kind,label,text,duration},i)=>text?
-      <details className="zx-slide-record" key={i} onToggle={e=>{follow.current=!e.currentTarget.open&&
-        !box.current?.querySelector('.zx-slide-record[open]')}}>
-        <summary className="zx-slide-line">
-          <ActionIcon kind={kind}/>
-          <span>已生成<span>{label}</span>{duration&&<time> · 用时{duration}</time>}</span>
-        </summary>
-        <div className="zx-slide-copy" dir="auto"><Markdown text={text}/></div>
-      </details>:
-      <div className="zx-slide-line" key={i}><ActionIcon kind={kind}/>{label}</div>)}
-    {details.map(({action,status,text},i)=>
-      <div className="zx-slide-detail" key={action||'request-'+i}>
-        {text&&action&&<div className="zx-slide-line"><ActionIcon kind="model"/>{action}</div>}
-        {text&&<div className="zx-slide-copy zx-slide-draft" dir="auto"><Markdown text={text}/></div>}
-        {status&&<div className="zx-slide-line"><ActionIcon kind="model"/><Typing label={status}/></div>}
-      </div>
-    )}
+    {rows.map(row=><SlideRow key={row.order} row={row} Markdown={Markdown}/>)}
   </div>
 }
 

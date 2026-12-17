@@ -33,6 +33,26 @@ test('PPT activity log appends real milestones, with one entry for each finished
   assert.equal(earlier.length,2)
 })
 
+test('rows keep start order and duration when a later request fails, retries and finishes first',t=>{
+  t.mock.timers.enable({apis:['Date'],now:10000})
+  const p=new SlideProgress()
+  p.begin('a','第 1 页')
+  p.begin('b','第 2 页')
+  const order=p.rows(Date.now()).map(row=>row.order)
+  t.mock.timers.tick(11000)
+  p.observe({requestId:'b',type:'error',text:'private failure'})
+  p.begin('c','第 2 页 · 重试')
+  p.observe({requestId:'c',type:'delta',text:'{"lead":"复盘"}'})
+  p.observe({requestId:'c',type:'done'})
+  const rows=p.rows(Date.now())
+  assert.deepEqual(rows.slice(0,2).map(row=>row.order),order)
+  assert.deepEqual(rows.map(row=>row.state),['running','error','done'])
+  assert.deepEqual(rows.map(row=>row.duration),['0:11','11 秒','不到 1 秒'])
+  assert.doesNotMatch(JSON.stringify(rows),/private/)
+  p.stop()
+  assert.deepEqual(p.log.map(row=>row.state),['stopped','error','done'])
+})
+
 test('PPT streams only visible outline text, even across split escapes and template fields',()=>{
   const progress=new SlideProgress()
   progress.begin('plan','大纲')

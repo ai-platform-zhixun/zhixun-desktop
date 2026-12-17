@@ -59,7 +59,7 @@ export function slideGeneration(file,source,replace){
     ): Promise<LlmResult> =>
       new Promise`)
     change("        let buf = ''", "        zxProgress.begin(requestId,label)\n        let buf = ''")
-    change('          clearTimeout(to)\n          signal?', '          clearTimeout(to)\n          zxProgress.end(requestId)\n          signal?')
+    change('          clearTimeout(to)\n          signal?', '          clearTimeout(to)\n          zxProgress.end(requestId,r.ok?"done":r.errKind==="stopped"?"stopped":"error")\n          signal?')
     change("          armTimeout() // any chunk (including pings) proves the turn is alive","          if(zxProgress.observe(chunk))armTimeout()")
     change('            requestId,\n            settings,','            requestId,\n            zxSlides:true,\n            settings,')
     change("errKind?: 'timeout' | 'empty' | 'stopped'", "errKind?: 'timeout' | 'empty' | 'stopped' | 'blocked'")
@@ -93,6 +93,7 @@ export function slideGeneration(file,source,replace){
     change('        const useScreenshot = !forceGeometryOnly',`        zxProgress.phase='检查第 '+(page+1)+' 页布局'
         const useScreenshot = !forceGeometryOnly`)
     change('  const cancel = () => {',`  const cancel = () => {
+    zxProgress.stop()
     onDeckProgressRef.current?.(null)
     patchProgressInLastAssistant(prev=>{
       if(prev.isDone)return prev
@@ -118,17 +119,22 @@ export function slideGeneration(file,source,replace){
     change('  deckProgress?: DeckProgressSnapshot','  deckProgress?: DeckProgressSnapshot & {zxLog?:SlideProgress["log"]}')
     change('function DeckProgressCard({ progress }: { progress: DeckProgressSnapshot }) {',`function DeckProgressCard({ progress,activity }: { progress: DeckProgressSnapshot & {zxLog?:SlideProgress["log"]}; activity?:SlideProgress }) {
   const live=useSlideActivity(activity)
-  const log=live?.log??progress.zxLog`)
+  const rows=live?.rows??progress.zxLog`)
     change('<div className="deck-progress-card">','<div className={live?"deck-progress-card zx-slide-activity":"deck-progress-card"}>')
     change(`{head.tone === 'running' && <span className="deck-progress-spinner" aria-hidden />}`,
       '<ActionIcon kind="model"/>')
     change('        {head.tone === \'done\' ? (',`        {live ? (
           <><span className="deck-progress-title" role="status">{live.phase}</span><time>{live.duration}</time></>
         ) : head.tone === 'done' ? (`)
-    change('          <div className="deck-progress-steps">',`          {(log?.length||live?.details.length)&&head.tone!=='error'&&!progress.doneOutcome?
-            <SlideDetails log={log} details={live?.details??[]} Markdown={Markdown} Typing={AiTypingIndicator}/>:
+    change('          <div className="deck-progress-steps">',`          {rows?.length?
+            <SlideDetails rows={rows} Markdown={Markdown}/>:
           <div className="deck-progress-steps">`)
     change('          {pages && pages.items.length > 0 && (','          }\n          {pages && pages.items.length > 0 && (')
+    change('            <div className="deck-progress-pages">',`            <details className="zx-slide-pages">
+              <summary className="zx-slide-line"><ActionIcon kind="model"/>查看页面明细</summary>
+              <div className="deck-progress-pages">`)
+    change('              ))}\n            </div>\n          )}\n        </div>\n      </div>\n    </div>\n  )\n}\n\n/** Survey card:',
+      '              ))}\n              </div>\n            </details>\n          )}\n        </div>\n      </div>\n    </div>\n  )\n}\n\n/** Survey card:')
     change("const label = anyRunning ? tr('aiGroupWorking') : tr('aiWorkedSteps', { n: tools.length })",
       "const label = anyRunning ? '执行中' : tools.some(tool=>tool.isError) ? '有步骤失败' : tr('aiWorkedSteps', { n: tools.length })")
     change('  const [open, setOpen] = useState(false)\n  const { head, steps }', '  const [open, setOpen] = useState(true)\n  const { head, steps }')
@@ -174,14 +180,18 @@ export function slideGeneration(file,source,replace){
 .zx-slide-activity :is(.deck-progress-head,.ai-typing-row)>time{order:2;margin-inline-start:auto;color:var(--color-text-secondary);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .zx-slide-activity .ai-typing-row{display:flex;align-items:center;gap:8px}
 .zx-slide-log{max-height:min(36vh,320px);overflow-y:auto;scrollbar-width:thin;font-size:14px;line-height:1.55;overflow-wrap:anywhere;color:var(--color-text-secondary)}
-.zx-slide-log>*+*,.zx-slide-detail>*+*{margin-top:9px}
+.zx-slide-log>*+*,.zx-slide-pages{margin-top:9px}
 .zx-slide-line{display:flex;gap:8px;align-items:flex-start}
-.zx-slide-line time{white-space:nowrap}
+.zx-slide-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.zx-slide-line time{white-space:nowrap;font-size:12px;line-height:22px;font-variant-numeric:tabular-nums}
+.zx-slide-pages,.zx-slide-log details{color:inherit;font:inherit}
+.deck-progress-card summary.zx-slide-line{color:inherit;font:inherit;cursor:pointer;list-style:none}
+.deck-progress-card [data-state=error]{color:var(--slides-ai-step-error)}
 .zx-slide-line svg{margin-top:3px;flex:none}
-.zx-slide-record summary{cursor:pointer;list-style:none}
-.zx-slide-record summary:hover{color:var(--color-text-primary)}
-.zx-slide-record summary::after{content:"›";transform:rotate(90deg)}
-.zx-slide-record[open] summary::after{transform:rotate(-90deg)}
+.deck-progress-card summary.zx-slide-line:hover{color:var(--color-text-primary)}
+.deck-progress-card summary.zx-slide-line::after{content:"›";flex:none;opacity:.7}
+.deck-progress-card details[open]>summary.zx-slide-line::after{transform:rotate(90deg)}
+.zx-slide-copy [role=status]{color:var(--color-text-secondary);font-size:13px}
 .zx-slide-copy{margin:6px 4px 0 24px;color:var(--color-text-primary);line-height:1.65;user-select:text}
 .zx-slide-copy .ai-md .ai-md-h{margin:12px 0 4px;line-height:1.5;font-weight:600}
 .zx-slide-copy .ai-md .ai-md-h:first-child{margin-top:0}
