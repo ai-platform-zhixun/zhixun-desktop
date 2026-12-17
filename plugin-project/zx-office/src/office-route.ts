@@ -9,9 +9,11 @@ async function eligible(config:OfficeConfig,registry:SkillRegistry|undefined,{ki
     /(?:不要|不用|禁用|无需|别|不使用|不启用|关闭)(?:自动|使用|调用|任何|所有|全部|的|匹配|选择|启用|\s)*(?:技能|skills?)/i.test(query))return []
   const catalog=await officeSkills(config,registry,kind,undefined,true)
   if(typeof catalog==='string')return []
-  const layoutOnly=kind==='slides'&&/排版|版式|布局|对齐|美化/.test(query)&&
-    !/复盘|经营分析|分析|总结|提炼|数据|指标|数字|核对|校验|审查|[0-9]+(?:%|人|元|单|册)/.test(query)
+  const intent=query.replace(/(?:不要|不用|禁用|别用|不启用|禁止)(?:使用|调用)?[「“]?(?:经营复盘|指标口径校验|集团视觉规范|集团汇报选版)[」”]?/g,'')
+  const layoutOnly=kind==='slides'&&/排版|版式|布局|对齐|美化/.test(intent)&&
+    !/复盘|经营分析|分析|总结|提炼|数据|指标|数字|核对|校验|审查|[0-9]+(?:%|人|元|单|册)/.test(intent)
   return catalog.entries.filter(e=>!hidden.includes(e.name)&&
+    !(e.name==='集团视觉规范'&&layoutOnly&&!/风格|母版|视觉规范/.test(query))&&
     !(layoutOnly&&['经营复盘','指标口径校验'].includes(e.name))&&
     !['不要','禁用','不用','不','别用','不启用','禁止'].some(no=>query.replace(/使用|调用|[「」“”\s]/g,'').includes(no+e.name)))
     .filter(e=>e.name.length<=80).slice(0,32).map(({name,description})=>({name,description:description.slice(0,160)}))

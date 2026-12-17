@@ -30,7 +30,7 @@ export const layouts = {
   steps:[27,'决策台阶','标题22,结论32,'+repeat('阶段9,任务10,条件24',3)+',建议42']
 } as const
 export type Kind = keyof typeof layouts
-export type GroupPage = {layout:Kind;text:string[]; rows?:string[][]}
+export type GroupPage = {layout:Kind;text:string[]; rows?:string[][]; composition?:string}
 export type FilledSlide = {index:number; slots:Record<string,string>; rows?:string[][]; chart?:string[][]; chapters?:number; active?:number;title:string;label:string}
 
 export function isReportRequest(input:string) {

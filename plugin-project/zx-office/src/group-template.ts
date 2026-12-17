@@ -3,7 +3,7 @@ import {fitText} from './group-fit.ts'
 import {fillSlots,parseReport,type FilledSlide} from './group-plan.ts'
 
 type Files=Record<string,Uint8Array>
-type Codec={
+export type Codec={
   unzipSync:(data:Uint8Array)=>Files
   zipSync:(files:Files,options:{level:1})=>Uint8Array
   DOMParser:new()=>DOMParser
@@ -168,7 +168,7 @@ function renderPage(doc:Document,page:FilledSlide,number:number){
 }
 
 /** Only the trusted, build-pinned resource reaches the XML parser. Model fields are text nodes. */
-export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={adjusted:0}){
+export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={adjusted:0},overlays:(Uint8Array|undefined)[]=[]){
   const pages=parseReport(plan).map(fillSlots)
   const original=codec.unzipSync(source)
   const files={...original}
@@ -187,8 +187,16 @@ export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={
   for(const key of Object.keys(files))if(/^ppt\/(slides|charts|embeddings)\//.test(key))delete files[key]
   pages.forEach((page,i)=>{
     const n=i+1,id='rIdS'+n,part='slides/slide'+n+'.xml'
-    const doc=read('ppt/slides/slide'+page.index+'.xml')
-    stats.adjusted+=renderPage(doc,page,n)
+    // Keep the approved header, margin and page number from the body slide's layout.
+    const overlay=overlays[i],index=overlay?3:page.index
+    const doc=read('ppt/slides/slide'+index+'.xml')
+    if(overlay){
+      const xml=new codec.DOMParser().parseFromString(Buffer.from(overlay).toString('utf8'),'application/xml')
+      const tree=descendants(xml,'p:spTree')[0],target=descendants(doc,'p:spTree')[0]
+      if(!tree||!target||!descendants(tree,'a:t').length)throw Error('第'+n+'页缺少可编辑内容')
+      target.parentNode!.replaceChild(doc.importNode(tree,true),target)
+      for(const id of descendants(doc,'p14:creationId'))id.setAttribute('val',String(100000+n))
+    }else stats.adjusted+=renderPage(doc,page,n)
     const ref=p.createElementNS(P,'p:sldId')
     ref.setAttribute('id',String(256+i))
     ref.setAttributeNS(R,'r:id',id)
@@ -203,7 +211,7 @@ export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={
     override.setAttribute('ContentType','application/vnd.openxmlformats-officedocument.presentationml.slide+xml')
     ct.documentElement.appendChild(override)
     save('ppt/'+part,doc)
-    const refs=read('ppt/slides/_rels/slide'+page.index+'.xml.rels')
+    const refs=read('ppt/slides/_rels/slide'+index+'.xml.rels')
     if(page.chart){
       const link=descendants(refs,'Relationship').find(el=>el.getAttribute('Type')?.endsWith('/chart'))!
       const chartName=link.getAttribute('Target')!.split('/').at(-1)!

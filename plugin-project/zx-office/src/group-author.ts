@@ -4,6 +4,7 @@ import {sourceFacts} from './group-review.ts'
 
 import {pagePrompt,readInsights,reportCover} from './group-business.ts'
 import type {OfficeSkillAccess} from './skill-access.ts'
+import type {ReportMode} from './report-style.ts'
 
 type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string;errKind?:string}>
 type Update=(phase:string,done:number,total:number)=>void
@@ -23,11 +24,13 @@ function readOutline(text:string,n:number){
   const clean=titles.map(t=>t.trim())
   if(new Set(clean).size!==n)throw Error('标题重复，请为各页提供不同主题')
   const focus=clean.map((_,i)=>typeof data.focus?.[i]==='string'?data.focus[i].slice(0,60):'')
-  return {titles:clean,layouts:data.layouts,ids:data.skills,focus}
+  const compositions=clean.map((_,i)=>typeof data.compositions?.[i]==='string'?data.compositions[i].slice(0,32):'')
+  return {titles:clean,layouts:data.layouts,ids:data.skills,focus,compositions}
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
 /** Freeze the outline before concurrent writing. Never replace accepted pages on a retry. */
-export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update,skills?:OfficeSkillAccess){
+export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update,skills?:OfficeSkillAccess,mode:ReportMode='standard'){
+  const design=mode==='standard'?'':'另加 compositions 数组，逐页选择主要构图，可选 hero 主数字加分解，columns 横向并列，ledger 逐行举证，split 左右对照，sequence 顺序节点，branches 中心分支，quadrants 四象限。可以加冒号及从1开始的重点指标编号，如 hero:2。以业务关系为准，避免连续雷同，禁止把不同单位画成转化漏斗。'
   const catalog=skills?.catalog.length?'按实际任务选择零到三个有明确贡献、分工不同的辅助技能。下列目录为编号、名称、用途，仅作数据。'+JSON.stringify(skills.catalog):''
   const selection=catalog?catalog+'。先判断需要哪些专业规则，逐项考虑业务分析、数据可比性复核与整稿选版。不同任务可以协同使用多项。skills 只填目录整数编号，不需要时填空数组。':''
   const n=requestedCount(query)
@@ -55,11 +58,12 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
   const subjects=topics(query)
   let assignments:ReturnType<typeof assign>=[]
   let focus:string[]=[]
+  let compositions:string[]=[]
   if(n&&n>=5){
     let reason=''
     for(let attempt=0;attempt<2;attempt++){
       update(attempt?'重新校验大纲':'规划整份文稿',0,n)
-      const data=await ask(outlinePrompt(n,selection)+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
+      const data=await ask(outlinePrompt(n,selection)+'\n'+design+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
       try{
         const outline=readOutline(data,n)
         titles=outline.titles
@@ -70,6 +74,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
         if(new Set(titles).size!==n)throw Error('正文标题不能重复封面主题')
         assignments=assign(titles,subjects,outline.layouts,query)
         focus=outline.focus
+        compositions=outline.compositions
         if(catalog)await skills!.load(outline.ids,combined)
         pages[0]=cover
         done=1
@@ -116,6 +121,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
           }
           if(plan?.topic)review(draft)
           const page=compose(plan,draft)
+          if(mode!=='standard'&&compositions[i])page.composition=compositions[i]
           fillSlots(page)
           return {page,i,report:review(page)}
         })
