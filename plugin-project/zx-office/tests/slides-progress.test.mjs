@@ -6,6 +6,72 @@ import { elapsed, SlideProgress } from '../src/slides-progress.ts'
 import { modelEvents, startModelBridge } from '../src/model.ts'
 import { protectWriting } from '../scripts/writing.mjs'
 
+test('PPT activity log appends real milestones, with one entry for each finished stream',()=>{
+  const progress=new SlideProgress()
+  progress.stage({stage:'style',status:'done',label:'集团汇报模板',summary:'集团汇报模板'})
+  progress.begin('outline','大纲')
+  const send=(type,text)=>progress.observe({type,text,requestId:'outline'})
+  send('reasoning','private')
+  send('delta','{"titles":["书店')
+  send('delta','复盘","客流"]}')
+  send('done')
+  send('done')
+  const earlier=progress.log
+  progress.begin('page','第 2、5 页')
+  progress.observe({requestId:'page',type:'delta',text:'{"pages":[{"text":["客流"]},{"text":["安排"]}]}'})
+  progress.observe({requestId:'page',type:'done'})
+  progress.stage({stage:'pages',status:'done',done:5,total:5,summary:'写入完成'})
+  progress.stage({stage:'done',summary:'完成',total:5})
+  assert.deepEqual(earlier.map(row=>row.label),['集团汇报模板','文稿大纲'])
+  assert.match(earlier[1].duration,/秒|:/)
+  assert.equal(earlier[1].text,'### 第 1 页　书店复盘\n### 第 2 页　客流')
+  assert.deepEqual(progress.log.slice(2).map(row=>row.label),['第 2、5 页草稿','已写入 5 页'])
+  assert.equal(progress.log[2].text,'### 第 2 页　客流\n### 第 5 页　安排')
+  assert.doesNotMatch(JSON.stringify(progress.log),/private|titles|pages/)
+  progress.reset()
+  assert.deepEqual(progress.log,[])
+  assert.equal(earlier.length,2)
+})
+
+test('PPT streams only visible outline text, even across split escapes and template fields',()=>{
+  const progress=new SlideProgress()
+  progress.begin('plan','大纲')
+  const send=text=>progress.observe({requestId:'plan',type:'delta',text})
+  const current=()=>progress.details(Date.now())[0].text
+  send('重排说明\n'+'{"skills":[2],"titles":["书店')
+  assert.equal(current(),'### 第 1 页　书店')
+  send('经营","客\\u6')
+  assert.equal(current(),'### 第 1 页　书店经营\n### 第 2 页　客')
+  send('d41\\"分析\\""],"layouts":["cover"],"focus":["hidden"]}')
+  assert.equal(current(),'### 第 1 页　书店经营\n### 第 2 页　客流"分析"')
+  progress.reset()
+  progress.begin('other','重试大纲')
+  for(const text of '{"pages":[{"title":"新标题","image_queries":["hidden"],"content":"第一段\\n第二段"}]}'){
+    progress.observe({requestId:'other',type:'delta',text})
+  }
+  assert.equal(current(),'### 第 1 页　新标题\n第一段\n第二段')
+})
+
+test('PPT keeps concurrent page drafts separate and clears replaced, ended and unrelated requests',()=>{
+  const progress=new SlideProgress()
+  progress.begin('a','第 2 页')
+  progress.begin('b','第 3 页')
+  const send=(requestId,text)=>progress.observe({requestId,type:'delta',text})
+  send('a','{"pages":[{"layout":"cover","text":["青禾书')
+  send('b','{"lead":"到店人数","insights":{"客流":"分时段分析"},"action":"复核')
+  send('a','店","本周')
+  assert.deepEqual(progress.details(Date.now()).map(row=>row.text),['青禾书店\n本周','到店人数\n分时段分析\n复核'])
+  progress.end('a')
+  assert.equal(send('a','late'),false)
+  progress.begin('retry','第 2 页 · 重试')
+  send('retry','{"elements":[{"paragraphs":[{"runs":[{"text":"销售"},{"text":"额"}]}]}]}')
+  assert.equal(progress.details(Date.now())[1].text,'销售额')
+  progress.reset()
+  progress.begin('chat')
+  send('chat','{"titles":["hidden"]}')
+  assert.equal(progress.details(Date.now())[0].text,undefined)
+})
+
 test('live PPT actions identify outline, concurrent batches and only the pages being retried',()=>{
   const progress=new SlideProgress()
   progress.begin('outline','大纲')
@@ -29,18 +95,45 @@ test('PPT tracks only its own active pages, hides reasoning and ignores late arr
   assert.ok(!progress.observe({requestId:'b',type:'ping'}))
   assert.ok(progress.observe({requestId:'a',type:'reasoning',text:'sensitive'}))
   assert.deepEqual(progress.details(Date.now()),[
-    {action:'撰写第 1 页',status:'模型正在思考 · 刚刚更新'},
-    {action:'撰写第 2 页',status:'等待模型响应 60 秒'}
+    {action:'撰写第 1 页',status:'正在撰写第 1 页'},
+    {action:'撰写第 2 页',status:'正在等待模型回复'}
   ])
   progress.end('b')
   assert.ok(!progress.observe({requestId:'b',type:'delta',text:'late'}))
   t.mock.timers.tick(35000)
-  assert.deepEqual(progress.details(Date.now()),[{action:'撰写第 1 页',status:'已 35 秒未收到新数据'}])
+  assert.deepEqual(progress.details(Date.now()),[{action:'撰写第 1 页',status:'正在等待模型回复'}])
   progress.stage({stage:'pages',done:1,total:4,summary:'pages'})
   assert.equal(progress.written,'已写入 1 / 4 页')
   progress.reset()
   assert.deepEqual(progress.details(Date.now()),[])
   assert.equal(progress.written,'')
+})
+
+test('the typing hint gives way to the assistant draft without showing transport counters',t=>{
+  t.mock.timers.enable({apis:['Date'],now:5000})
+  const progress=new SlideProgress()
+  progress.begin('a','大纲')
+  const send=(type,text)=>progress.observe({requestId:'a',type,text})
+  const row=()=>progress.details(Date.now())[0]
+  send('reasoning','hidden')
+  for(let i=0;i<426;i++)send('reasoning','more hidden')
+  send('ping')
+  send('usage')
+  send('delta',' ')
+  assert.equal(row().status,'正在安排每页主题和顺序')
+  assert.doesNotMatch(JSON.stringify(row()),/hidden|427|次更新/)
+  assert.equal(row().text,undefined)
+  t.mock.timers.tick(5000)
+  send('ping')
+  assert.equal(row().status,'正在等待模型回复')
+  send('delta','{"titles":["运营')
+  assert.equal(row().text,'### 第 1 页　运营')
+  assert.equal(row().status,'')
+  send('delta','复盘"]}')
+  assert.equal(row().status,'')
+  assert.equal(row().text,'### 第 1 页　运营复盘')
+  t.mock.timers.tick(30000)
+  assert.equal(row().status,'正在等待下一段内容')
 })
 
 test('PPT excludes clarification time and separates the number written from the page in progress',t=>{

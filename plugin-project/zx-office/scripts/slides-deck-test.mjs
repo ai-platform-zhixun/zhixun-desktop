@@ -36,6 +36,23 @@ export async function verifyCompleteDeck({page,out}){
   await composer.fill(sample?.prompt??(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief))
   if(automatic)assert.equal(await frame.locator('.zx-skill-hint').count(),0)
   const timeline=[]
+  const stream=process.argv.includes('--stream')
+  if(stream)await composer.evaluate(el=>{
+    const root=el.closest('.ai-dock')
+    const last=new WeakMap()
+    const stats={appends:0,counterVisible:false}
+    const observer=new MutationObserver(()=>{
+      if(/已收到\s*\d+\s*次更新/.test(root.querySelector('.zx-slide-activity')?.textContent??''))stats.counterVisible=true
+      for(const node of root.querySelectorAll('.zx-slide-draft .ai-md')){
+        const text=node.textContent
+        const previous=last.get(node)
+        if(previous&&text!==previous&&text.startsWith(previous))stats.appends++
+        last.set(node,text)
+      }
+    })
+    observer.observe(root,{subtree:true,characterData:true,childList:true})
+    window.finishSlideProbe=()=>{observer.disconnect();return stats}
+  })
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
   await composer.press('Enter')
@@ -48,6 +65,10 @@ export async function verifyCompleteDeck({page,out}){
     if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
     const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
     const phase=(await status.locator('[role=status]').allInnerTexts()).join(' ')
+    if(stream&&!screenshots.has('stream')&&await status.locator('.zx-slide-draft').count()){
+      screenshots.add('stream')
+      await capture(status,'stream')
+    }
     if(current&&(previous!==phase||seconds()-printed>=20)){
       console.log(seconds()+'s',current)
       timeline.push({ms:Date.now()-start,current})
@@ -68,6 +89,15 @@ export async function verifyCompleteDeck({page,out}){
   console.log('Reply',reply.slice(0,240))
   console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
   assert.equal(await frame.locator('.ai-msg-error').count(),0)
+  if(stream){
+    const stats=await composer.evaluate(()=>window.finishSlideProbe())
+    console.log('Live slide stream',JSON.stringify(stats))
+    assert.ok(stats.appends>0&&!stats.counterVisible,'Expected incremental assistant text without transport counters')
+    await cards.last().locator('.zx-slide-record summary').first().click()
+    await cards.last().locator('.zx-slide-record[open] .zx-slide-copy').first().waitFor()
+    await cards.last().locator('.zx-slide-record[open] summary').first().click()
+    await cards.last().getByText('已写入 '+count+' 页',{exact:true}).first().waitFor()
+  }
   assert.ok(await cards.count()>0,'No generation card')
   await title.filter({hasText:' / '+count}).waitFor({timeout:5000})
   await title.getByText('未保存').waitFor()
