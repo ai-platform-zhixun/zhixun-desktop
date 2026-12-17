@@ -3,7 +3,7 @@
   const zxReportCommitting = useRef(false)
   useEffect(()=>()=>zxReportAbort.current?.abort(),[])
   const zxReportModel=useRef<(prompt:string,query:string,signal:AbortSignal,label:string)=>Promise<{
-    ok:boolean;text?:string;error?:string
+    ok:boolean;text?:string;error?:string;errKind?:string
   }>>()
   const zxRunReport=async (query:string,loop:AgentLoop,controller:AbortController,modelInstruction:string,skills:OfficeSkillAccess)=>{
     const {signal}=controller

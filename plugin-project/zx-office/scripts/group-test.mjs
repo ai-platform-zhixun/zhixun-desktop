@@ -11,7 +11,8 @@ export async function verifyGroup({page,out,app}){
   const input=frame.locator('.ai-dock textarea:visible').first()
   await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
   const parallel=process.argv.includes('--parallel-progress')
-  await input.evaluate((_,parallel)=>{
+  const emptyPage=process.argv.includes('--empty-page')
+  await input.evaluate((_,{parallel,emptyPage})=>{
     const listeners=new Set()
     window.probe={started:0,cancelled:0}
     Object.assign(window.slidesApi,{
@@ -21,6 +22,19 @@ export async function verifyGroup({page,out,app}){
         window.probe.started++
         const send=c=>{for(const f of listeners)f({...c,requestId})}
         send({type:'reasoning',text:'hidden'})
+        if(emptyPage){
+          const titles=['运营例会','经营概览','客流','转化','库存','门店活动','线上商城','预约取书','风险','行动安排']
+          const i=Number(system.match(/仅撰写第 (\d+) 页/)?.[1])
+          const calls=window.probe.calls??=[]
+          calls.push(i||0)
+          if(!i)send({type:'delta',text:JSON.stringify({titles})})
+          else if(i!==5||calls.filter(n=>n===5).length===2){
+            const text=[titles[i-1],'讨论后续安排','记录','核对原始材料','反馈','整理意见']
+            send({type:'delta',text:JSON.stringify({pages:[{layout:'pair',text}]})})
+          }
+          send({type:'done'})
+          return
+        }
         if(parallel){
           if(window.probe.started===1){
             const titles=['运营例会','经营概览','客流','转化','库存','门店活动','线上商城','预约取书','风险','行动安排']
@@ -48,7 +62,16 @@ export async function verifyGroup({page,out,app}){
       },
       async aiStreamCancel(){window.probe.cancelled++}
     })
-  },parallel)
+  },{parallel,emptyPage})
+  if(emptyPage){
+    await input.fill('请从空白文稿生成10页PPT《运营例会》，供运营例会讨论。')
+    await input.press('Enter')
+    await title.filter({hasText:/\d+ \/ 10/}).waitFor({timeout:30000})
+    assert.deepEqual(await input.evaluate(()=>window.probe.calls.sort((a,b)=>a-b)),[0,2,3,4,5,5,6,7,8,9,10])
+    await frame.locator('.ai-msg-assistant').last().filter({hasText:'其中重试 1 次'}).waitFor()
+    console.log('PASS local cover, only empty page five retried, ten pages written to editor')
+    return
+  }
   if(parallel){
     await input.fill('请从空白文稿生成10页PPT，主题为书店经营复盘。')
     await input.press('Enter')

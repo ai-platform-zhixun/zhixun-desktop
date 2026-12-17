@@ -5,7 +5,7 @@ import {sourceFacts} from './group-review.ts'
 import {pagePrompt,readInsights,reportCover} from './group-business.ts'
 import type {OfficeSkillAccess} from './skill-access.ts'
 
-type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string}>
+type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string;errKind?:string}>
 type Update=(phase:string,done:number,total:number)=>void
 
 function outlinePrompt(n:number){
@@ -35,13 +35,18 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
   const combined=AbortSignal.any([signal,ctrl.signal])
   let calls=0,retries=0,marked=0,done=0
   const warnings:number[]=[]
-  const ask=async (prompt:string,label:string,again:boolean)=>{
+  const ask=async (prompt:string,label:string,again:boolean,allowEmptyRetry=false)=>{
     combined.throwIfAborted()
     calls++
     if(again)retries++
     const result=await model(prompt,query,combined,label)
     combined.throwIfAborted()
-    if(!result.ok)throw Error(result.error||'模型未能完成内容规划。')
+    const location=label.split(' · ')[0]||'整稿'
+    if(result.errKind==='empty'||(result.ok&&!result.text?.trim())){
+      if(!allowEmptyRetry)throw Error(location+'未收到正文，模型返回空内容。')
+      return ''
+    }
+    if(!result.ok)throw Error(location+'生成失败，'+(result.error||'模型未能完成内容规划。'))
     return result.text||''
   }
   let titles:string[]=[]
@@ -79,11 +84,17 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
     const task=total?pagePrompt(plan,titles[index],focus[index])+
       '\n全稿顺序 '+JSON.stringify(titles)+'。仅撰写'+tag+'，不要输出其他页面。':planningPrompt
     let reason=''
+    let emptyRetried=false
     for(let attempt=0;attempt<(total?3:2);attempt++){
       update(total?'内容与事实校验 · 已通过 '+done+' / '+total+' 页':attempt?'重新校验内容与版式':'规划内容并选择版式',done,total||n||0)
       const label=tag+(attempt?(tag?' · ':'')+'第 '+(attempt+1)+' 次尝试':'')
       const offer=!total&&!attempt&&catalog?'如需辅助技能，先仅返回 {"needSkills":[编号]}，否则直接返回 pages。'+catalog:''
-      let input=await ask(task+offer+(skills?.rules||'')+reason,label,!!attempt)
+      let input=await ask(task+offer+(skills?.rules||'')+reason,label,!!attempt,total>0&&!emptyRetried&&attempt<2)
+      if(!input){
+        emptyRetried=true
+        reason+='\n本页上次没有返回正文。直接输出要求的完整 JSON，不要解释。'
+        continue
+      }
       if(offer){
         let ids
         try{ids=JSON.parse(input.match(/\{[\s\S]*\}/)?.[0]||'{}').needSkills}catch{}
