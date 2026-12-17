@@ -8,7 +8,7 @@ import { createReadStream } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
@@ -349,6 +349,8 @@ try {
     assert.equal(await first.innerText(),'文字')
     await dialog.getByTitle('下移文字',{exact:true}).click()
     assert.notEqual(await first.innerText(),'文字')
+    await dialog.getByTitle('置顶文字',{exact:true}).click()
+    assert.equal(await first.innerText(),'文字')
     await dialog.getByTitle('置顶文档工作台',{exact:true}).click()
     assert.equal(await first.innerText(),'文档工作台')
     await capture('order')
@@ -366,7 +368,56 @@ try {
     await tab('办公首页').click()
     console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
   }
-  if(process.argv.includes('--deck')){
+  if(process.argv.includes('--office-transfer')){
+    assert.ok(integrated&&live,'Use an isolated preview and the approved model')
+    if(await page.locator('.zx-start').isVisible())await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    const marker='ZX-COPY-'+randomUUID().slice(0,8)
+    const input=page.locator('[data-composer-input][contenteditable=true]:visible').first()
+    const work=await realpath(join(profile,'local-data/workspaces/DCE-SUPER-HARNESS/default-workspace'))
+    assert.ok(work.startsWith(profile+sep))
+    const sample=pattern=>{
+      const filename=process.argv.find(arg=>pattern.test(arg))
+      assert.ok(filename,'Provide the verified native workbook and presentation sample names')
+      return resolve(import.meta.dirname,'../.evidence',filename)
+    }
+    const sources=[file,sample(/^orders-[0-9]+\.xlsx$/),sample(/^slides-[0-9]+\.pptx$/)]
+    const paths=['docx','xlsx','pptx'].map(ext=>join(work,marker+'.'+ext))
+    for(const [i,path] of paths.entries())await copyFile(sources[i],path)
+    await input.fill('仅调用一次 present 工具，将当前工作区已有的这三个测试样本作为文件成果卡片交付给我：'+marker+'.docx、'+marker+'.xlsx、'+marker+'.pptx。不执行脚本、不修改文件、不查看内容。')
+    await page.getByRole('button',{name:/^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu}).first().click()
+    for(const [name,kind] of [['Excel','sheets'],['PPT','slides'],['Word','docs-editor']]){
+      const action=page.locator('[data-presented-files-row]').getByRole('button',{name:'用 '+name+' 打开',exact:true})
+      await action.click({timeout:180000})
+      const status=page.locator('.zx-'+kind+' footer')
+      await status.filter({hasText:'工作副本'}).waitFor({timeout:30000})
+      assert.ok((await status.innerText()).includes(marker))
+      if(name==='Word'){
+        await page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first().getByText(/KW-001/).first().waitFor()
+      }
+      console.log('PASS presented sample to native editor working copy',name)
+      await goHome(page)
+      await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    }
+    for(const [i,path] of paths.entries())assert.deepEqual(await readFile(path),await readFile(sources[i]))
+    console.log('PASS original files unchanged')
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--markdown-transfer')){
+    assert.ok(integrated&&live,'Use an isolated preview and the approved model')
+    if(await page.locator('.zx-start').isVisible())await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    const marker='ZX-MD-'+randomUUID().slice(0,8)
+    const input=page.locator('[data-composer-input][contenteditable=true]:visible').first()
+    await input.fill('只在当前工作区新建一个 UTF-8 文件 '+marker+'.md，用 Markdown 一级标题写“经营会议纪要”，另起一段写“测试标记 '+marker+'”。调用 present 工具交付这一个文件。不要访问其他文件，不要联网。')
+    await page.getByRole('button',{name:/^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu}).first().click()
+    const card=page.locator('[data-presented-files-row]').filter({hasText:marker})
+    await card.waitFor({timeout:90000})
+    await card.getByRole('button',{name:'转为 Word 草稿',exact:true}).click()
+    const draft=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
+    await draft.getByText('经营会议纪要').first().waitFor()
+    await draft.getByText(marker,{exact:false}).first().waitFor()
+    await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
+    assert.equal(await digest(),expected)
+    console.log('PASS generated Markdown card to unsaved Word, heading and unique marker retained')
+  }else if(process.argv.includes('--deck')){
     assert.ok(live,'The blank-deck acceptance requires an authorized real model')
     await select('PPT')
     if(process.argv.includes('--skills')){
