@@ -10,7 +10,8 @@ export async function verifyGroup({page,out,app}){
   const status=frame.locator('.zx-slide-activity')
   const input=frame.locator('.ai-dock textarea:visible').first()
   await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
-  await input.evaluate(()=>{
+  const parallel=process.argv.includes('--parallel-progress')
+  await input.evaluate(parallel=>{
     const listeners=new Set()
     window.probe={started:0,cancelled:0}
     Object.assign(window.slidesApi,{
@@ -20,6 +21,14 @@ export async function verifyGroup({page,out,app}){
         window.probe.started++
         const send=c=>{for(const f of listeners)f({...c,requestId})}
         send({type:'reasoning',text:'hidden'})
+        if(parallel){
+          if(window.probe.started===1){
+            const titles=['运营例会','经营概览','客流','转化','库存','门店活动','线上商城','预约取书','风险','行动安排']
+            send({type:'delta',text:JSON.stringify({titles})})
+            send({type:'done'})
+          }else if(window.probe.started===2)send({type:'delta',text:'{"pages":['})
+          return
+        }
         if(window.probe.started===2){
           send({type:'delta',text:'{"pages":[{"layout":"cover","text":["错误页数","项目组","合成样本"]}]}'})
           send({type:'done'})
@@ -39,12 +48,36 @@ export async function verifyGroup({page,out,app}){
       },
       async aiStreamCancel(){window.probe.cancelled++}
     })
-  })
+  },parallel)
+  if(parallel){
+    await input.fill('请从空白文稿生成10页PPT，主题为书店经营复盘。')
+    await input.press('Enter')
+    await status.filter({hasText:'撰写第 1–6 页'}).filter({hasText:'撰写第 7–10 页'}).waitFor({timeout:8000})
+    assert.equal(await status.count(),1)
+    assert.equal(await status.locator('.zx-slide-detail').count(),2)
+    assert.ok(await status.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))
+    assert.doesNotMatch(await status.innerText(),/hidden|\{"pages"/)
+    for(const [theme,width] of [['light',1024],['dark',760]]){
+      await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,810),width)
+      await page.emulateMedia({colorScheme:theme})
+      await page.waitForTimeout(400)
+      assert.ok(await status.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await frame.locator('.ai-dock').screenshot({path:join(out,'ppt-chat-'+theme+'.png'),scale:'css'})
+    }
+    await frame.locator('.ai-stop-btn').click()
+    await status.waitFor({state:'detached'})
+    assert.equal(await input.evaluate(()=>window.probe.cancelled),2)
+    console.log('PASS concurrent batches in a single native chat message, cancellation and both themes')
+    return
+  }
   const prompt='请从空白文稿生成4页PPT，主题为项目试运行汇报。本周登记甲10，乙20，丙30，丁40。'
   try{
     await input.fill(prompt)
     await input.press('Enter')
     await status.filter({hasText:'规划内容并选择版式'}).waitFor({timeout:5000})
+    assert.ok(await status.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))
+    assert.equal(await status.count(),1)
+    await status.screenshot({path:join(out,'group-live.png'),scale:'css'})
     await frame.locator('.ai-stop-btn').click()
     await status.waitFor({state:'hidden'})
     assert.equal(await input.evaluate(()=>window.probe.cancelled),1)

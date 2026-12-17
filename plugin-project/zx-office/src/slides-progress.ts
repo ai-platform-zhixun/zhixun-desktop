@@ -3,6 +3,19 @@ type Activity = {start:number; last?:number; kind?:string; label:string}
 type Chunk = {requestId:string; type:string; text?:string; zxActivity?:string}
 type Stage = {stage:string; status?:string; done?:number; total?:number; summary:string; outcome?:string}
 
+// Only compress a contiguous batch. A retry may contain non-adjacent pages.
+function taskLabel(label:string){
+  if(label==='大纲')return '安排每页主题和顺序'
+  if(label==='大纲 · 重试')return '重新核对标题和页数'
+  if(!label)return label
+  return label.replace(/^第 ([\d、]+) 页/,(_,numbers:string)=>{
+    const pages=numbers.split('、').map(Number)
+    const range=pages.length>2&&pages.every((page,i)=>page===pages[0]+i)
+    const verb=label.includes('次尝试')||label.includes('重试')?'修订':'撰写'
+    return verb+'第 '+(range?pages[0]+'–'+pages.at(-1):numbers)+' 页'
+  })
+}
+
 export function elapsed(ms:number){
   const seconds=Math.max(0,Math.floor(ms/1000))
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
@@ -43,7 +56,7 @@ export class SlideProgress {
     }else this.phase=event.summary.replace(/…$/,'')
   }
   begin(id:string,label=''){
-    this.requests.set(id,{start:Date.now(),label})
+    this.requests.set(id,{start:Date.now(),label:taskLabel(label)})
   }
   end(id:string){this.requests.delete(id)}
   observe(chunk:Chunk){
@@ -67,7 +80,7 @@ export class SlideProgress {
       const status=request.last===undefined?'等待模型响应 '+seconds+' 秒':
         seconds>=30?'已 '+seconds+' 秒未收到新数据':
         request.kind+' · '+(seconds?seconds+' 秒前更新':'刚刚更新')
-      return (request.label?request.label+' · ':'')+status
+      return {action:request.label,status}
     })
   }
 }
