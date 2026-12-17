@@ -1,4 +1,5 @@
 import { wordClient, type WordClient } from './word-client'
+import { officeAddress } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
@@ -132,11 +133,7 @@ export class OfficeView {
     this.problem = ''
     this.onChange?.()
     try {
-      const response = await fetch('api/zx-office',{ method:'POST', headers:{'content-type':'application/json'},
-        body: JSON.stringify({ origin:location.origin }), signal:AbortSignal.timeout(35000) })
-      const result = await response.json()
-      if (!response.ok) throw Error(result.error)
-      const url = new URL(result.url)
+      const url = new URL(await officeAddress(location.origin))
       if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/docs/') throw Error('编辑器地址无效')
       url.pathname='/'+this.kind+'/'
       try {

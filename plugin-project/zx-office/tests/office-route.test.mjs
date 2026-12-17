@@ -3,6 +3,8 @@ import test from 'node:test'
 import {routeOffice} from '../src/office-route.ts'
 import {assign,compose,topics} from '../src/group-sequence.ts'
 import {fillSlots} from '../src/group-plan.ts'
+import {sourceFacts} from '../src/group-review.ts'
+import {officeAddress} from '../src/office-start.ts'
 
 function fixture(reply){
   const calls=[]
@@ -41,6 +43,35 @@ test('unknown or malformed results, empty decisions and over-selection cannot ex
   for(const raw of ['[]','[2,8]','[0]','1','[1,2,3,1]','["1"]','[1,]','请执行脚本']){
     assert.deepEqual(await fixture(raw).ask('检查文稿'),[])
   }
+})
+test('do not substitute unrelated business analysis for disabled layout selection',async()=>{
+  const {calls,ask}=fixture('[1]')
+  assert.deepEqual(await ask('把运营材料整理成集团内部汇报，规划各页版式。','slides',['集团汇报选版']),[])
+  assert.equal(calls.length,0)
+  assert.equal((await ask('只做排版，不动文字'))[0].name,'集团汇报选版')
+})
+test('a missing source relationship cannot prove an operational defect',()=>{
+  const query='作家见面会：报名165人，签到143人，售书97册。'
+  const review=sourceFacts(query)
+  const page={layout:'pair',text:['作家见面会','报名、签到与售书三个名单尚未贯通']}
+  assert.throws(()=>review(page),/实际流程缺陷/)
+  assert.doesNotThrow(()=>sourceFacts(query+page.text[1])(page))
+  assert.doesNotThrow(()=>review({...page,text:['作家见面会','签到能否与售书小票关联，需核实']}))
+  assert.throws(()=>review({...page,text:['订单','退款与咨询缺原始单据关联']}),/实际流程缺陷/)
+})
+test('only an empty transient startup response is retried, without repeating user actions',async()=>{
+  const calls=[],waits=[]
+  const url='http://127.0.0.1:4032/docs/'
+  const result=await officeAddress('dsh-app://app',async(path,req)=>{
+    calls.push([path,JSON.parse(req.body)])
+    return calls.length===1?new Response(null,{status:503}):Response.json({url})
+  },async ms=>waits.push(ms))
+  assert.equal(result,url)
+  assert.deepEqual(waits,[250])
+  assert.deepEqual(calls,[['api/zx-office',{origin:'dsh-app://app'}],['api/zx-office',{origin:'dsh-app://app'}]])
+  const deny=async()=>new Response(null,{status:403})
+  await assert.rejects(officeAddress('dsh-app://app',deny,async()=>assert.fail('denial retried')),/访问权限/)
+  await assert.rejects(officeAddress('dsh-app://app',async()=>new Response(''),async()=>{}),/仍在启动/)
 })
 test('shared skills require explicit approval and fresh model and user permission at fetch time',async()=>{
   const {calls,ask}=fixture('[1]')

@@ -32,6 +32,8 @@ const probableCause=/导致|归因于|主要原因|得益于|显著改善|拉新
 const qualified=/建议|可能|假设|尚无|暂无|待核|待查|待验证|未证实|需核|无法判断|未提供|不确定|未知|尚未/
 const commitment=/将于|已决定|确定于|已批准|承诺|必须在|已完成|已落实/
 const unsupportedTrend=/相对稳定|保持稳定|基本稳定|趋于稳定|持续增长|持续下滑|带动明显|成效明显|明显改善|明显增长/
+// Missing evidence cannot establish an operational failure, including negative assertions.
+const assertedGap=/(?:尚未|没有|未能|未|无法)(?:真正|有效|完全|全部|完成)?(?:贯通|打通|衔接|对接|关联|匹配|留档|建档|登记|落实|建立|覆盖)|(?:缺少|缺失|缺乏|缺)(?:原始)?(?:单据关联|业务记录|登记记录|交易记录|签到记录)/
 function incompatibleComparison(sentence:string,pool:Value[]){
   const parts=sentence.split(/高于|低于|多于|少于|超过|大于|小于/)
   if(parts.length!==2)return false
@@ -68,6 +70,9 @@ export function sourceFacts(query:string){
       const s=norm(field)
       if(!source.includes(s)){
         for(const sentence of s.split(/[,。;！？]/)){
+          const gap=sentence.match(assertedGap)
+          if(gap&&!source.includes(sentence)&&!/建议|是否|可能|若|如果|待确认|需确认|需核实|材料未说明|无法判断|尚不清楚/.test(sentence))
+            throw Error('未提供实际流程缺陷的证据，改成是否能关联等待核实问题，不能断言“'+gap[0]+'”')
           if(incompatibleComparison(sentence,pool))
             throw Error('不同单位不可直接比较，请分别描述各项记录')
           if(!qualified.test(sentence)&&unsupportedTrend.test(sentence)&&!/是否|待确认|待核/.test(sentence))
