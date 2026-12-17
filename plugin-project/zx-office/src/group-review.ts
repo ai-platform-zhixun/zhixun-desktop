@@ -31,6 +31,19 @@ function calculated(v:Value,pool:Value[]){
 const probableCause=/导致|归因于|主要原因|得益于|显著改善|拉新有效|不是问题|成效显著|多因|已经证实|已证实|同比增长|环比增长/
 const qualified=/建议|可能|假设|尚无|暂无|待核|待查|待验证|未证实|需核|无法判断|未提供|不确定|未知|尚未/
 const commitment=/将于|已决定|确定于|已批准|承诺|必须在|已完成|已落实/
+const unsupportedTrend=/相对稳定|保持稳定|基本稳定|趋于稳定|持续增长|持续下滑|带动明显|成效明显|明显改善|明显增长/
+function incompatibleComparison(sentence:string,pool:Value[]){
+  const parts=sentence.split(/高于|低于|多于|少于|超过|大于|小于/)
+  if(parts.length!==2)return false
+  const units=parts.map((side,i)=>{
+    const phrase=i?side.split(/[,。;、]/)[0]:side.split(/[,。;、]/).at(-1)!
+    const key=phrase.replace(/人次|人数|数量|册数|笔数|总数|订单数|量$/g,'')
+    if(key.length<2)return ''
+    const choices=new Set(pool.filter(x=>x.before.endsWith(key)).map(x=>x.unit))
+    return choices.size===1?[...choices][0]:''
+  })
+  return !!units[0]&&!!units[1]&&units[0]!==units[1]
+}
 const label=(s:string)=>s.replace(/人数|数量|人次|总数|订单数|数$/g,'').replace(/顾客|客户|完成|本次|当日|购买转化率/g,x=>x==='购买转化率'?'转化率':'')
 
 export function sourceFacts(query:string){
@@ -53,6 +66,14 @@ export function sourceFacts(query:string){
     for(const [i,field] of fields.entries()){
       if(page.layout==='agenda'&&i===0)continue
       const s=norm(field)
+      if(!source.includes(s)){
+        for(const sentence of s.split(/[,。;！？]/)){
+          if(incompatibleComparison(sentence,pool))
+            throw Error('不同单位不可直接比较，请分别描述各项记录')
+          if(!qualified.test(sentence)&&unsupportedTrend.test(sentence)&&!/是否|待确认|待核/.test(sentence))
+            throw Error('未给出趋势或带动效果依据，请改用当期事实，不推断稳定性或因果')
+        }
+      }
       for(const value of values(s)){
         if(originalOnly&&!source.includes(s)&&(!matches(value,pool)||/[+−×÷/\-]\d+[^\d=]{0,4}=$/.test(value.before)))
           throw Error('用户要求仅引用原值，请删除算式和派生数值')
