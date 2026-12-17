@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { mkdir, copyFile, cp, access, rm, lstat } from 'node:fs/promises'
@@ -31,4 +32,11 @@ if (!process.argv.includes('--host')) {
       if((await lstat(path)).isSymbolicLink())throw Error('Unexpected runtime link')
       return !path.endsWith('.map')
     }})
+  const tools=resolve(kw,'../KnowWork')
+  const base='runtime-host/plugins/dsh-host'
+  const files=['LICENSE',base+'/skills/office-pptx/SKILL.md',
+    ...['ooxml.py','soffice.py','validate.py'].map(file=>base+'/skills/resources/office/'+file)]
+  execFileSync('git',['diff','--quiet','9a8cceff005c88200ad0ef8297cb158e8298e076','--',...files],{cwd:tools})
+  await mkdir(join(engine,'knowwork'))
+  for(const file of files)await copyFile(join(tools,file),join(engine,'knowwork',file.split('/').at(-1)))
 }

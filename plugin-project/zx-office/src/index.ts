@@ -76,6 +76,9 @@ export class OfficeService {
     }
     const bridge = await startModelBridge(this.host,this.words)
     if(this.closed){bridge.close();throw Error('预览已退出')}
+    const runtimeRoot=this.electron?join(import.meta.dirname,'../../../apps/desktop/.desktop-build/targets/win-x64'):join(process.execPath,'..','resources')
+    env.ZX_OFFICE_PYTHON=join(runtimeRoot,'runtime','primary-runtime','dependencies','python','python.exe')
+    env.ZX_OFFICE_VALIDATOR=join(RUNTIME,'knowwork','validate.py')
     Object.assign(env, { ZX_OFFICE_VERSION:OFFICE_VERSION, GENOFFICE_USER_DATA: this.profile, GENOFFICE_LANG: 'zh-CN',
       GENOFFICE_NO_SPARE_VIEW: '1', GENOFFICE_WEB_TOKEN: token, ZX_PARENT_ORIGIN: origin,
       ZX_MODEL_PORT:String(bridge.port), ZX_MODEL_SECRET:bridge.secret, ZX_OWNER_PID: String(process.pid), ZX_ALLOW_MCP: '0', ZX_UNIFIED_WORD:this.host?'1':'0' })

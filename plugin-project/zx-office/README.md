@@ -75,9 +75,13 @@ Node 24.22.2。使用本机已有依赖、同级 KnowWork-research/GenOffice-KW 
 
 ### PPT 从空白文稿生成
 
-从空白文稿生成集团汇报时，明确指定 5 至 60 页会先规划全稿标题、业务问题和版式。两个写稿任务并行，每次各取一页，先完成的任务立即取下一页。单页内容校验不通过时只修正该页，最多补正两次。整稿通过检查后按原顺序写入，避免留下半份文稿。少于 5 页或未指定页数时直接规划整稿。检查数字、单位、部分指标对应关系和有明确算式的计算结果。以“对象名：指标值，指标值”独立成行时，标题含单一对象名的页面按该行核对。无法证实的行动标明建议。检查基于输入和规则，不能替代人工核对事实、口径和业务结论。
+新建演示文稿沿用 GenOffice-KW 的 `generate_deck`、大纲规划、单页生成、按序写入和生成后布局检查。停止时保留已经写入的页面。现有文稿、附件、选区和追加页面仍经过原生助手。默认「智能选择」根据需求选择风格，也可指定风格或选择本地 PPTX、POTX。
 
-本地按文本框大小、边距、字号和估计字宽调整断行及字号，超出可读范围时停止写入。用 `node --test tests/group-quality.test.mjs tests/office-demand.test.mjs` 核对数据、换行、并发、部分修正和取消。离线构建沿用下方流程。已获准使用真实模型时，在独立 Windows 验收环境用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon --pages=10 --auto-skills` 验收合成样本，页数可换为 20 或 35。
+集团标准模式和本地参考模板用原生 `extractLayoutSkeleton` 提取标题、背景、装饰和标识所在区域。版式约束不等同于逐页复制原稿或嵌入标识。集团标准与集团自由排版复用集团视觉 Skill。自由设计由模型制定风格。模型接收用户需求、通用样式和几何约束，模板原件和标识留在本地。
+
+构建从工作区 `智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx` 读取已核验资源。可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定同一哈希的文件。构建还需要同级 `KnowWork-research/KnowWork` 的 9a8cceff005c88200ad0ef8297cb158e8298e076 版本。每页进入编辑器前使用桌面版内置 Python 和 KnowWork 原版 `validate.py` 检查 OOXML 结构。结构检查不判断事实或视觉质量。模型连接禁用图片上传，原生布局检查使用几何信息。
+
+在本机离线依赖与运行时就绪后，执行 `npm.cmd run engine -- slides`、`npm.cmd run pack:offline`、`npm.cmd test`。用 `node scripts/native-test.mjs --slides --group` 核对模板提取、原生写入和另存。追加 `--brand`、`--free` 或 `--reference=文件路径` 验证相应分支。用 `node scripts/native-test.mjs --slides --progress` 核对会话进度、停止与失败。隔离版真实模型验收使用 `node scripts/desktop-test.mjs --integrated --deck --group --live --pages=10`，再用 PowerPoint 逐页验证可编辑性和排版。
 
 ### 文档助手技能和集团汇报
 
@@ -100,12 +104,6 @@ config:
 27 种版式含 12 种基础版式、15 种扩展版式。长稿先整体规划再分批撰写。要求按行逐项制作的结构化资料可在本地绑定原始数据，模型输出解读。明确使用自由设计或编辑已有文稿时沿用原助手。生成图表时同时重建图表缓存和独立工作簿。图外结论为独立文本框，人工改数后需复核。
 
 在本地依赖与运行时就绪后运行 `npm.cmd test`，再分别执行 `node scripts/native-test.mjs --skills`、追加 `--slides` 和追加 `--sheets`。候选包尚未进入正式预装清单时，在 `npm.cmd run pack:offline` 后运行 `node scripts/candidate.mjs` 再执行 package.ps1。安装包用 `node scripts/desktop-test.mjs --live --deck --group --pages=10` 验收，另两组页数为 20 和 35。追加 `--skills` 在隔离配置检查技能库条目并附加插件内置选版规则。仅限获准的开发验收环境。
-
-v0.15.0 起，在空白文稿直接输入整份 PPT 的制作要求时，默认使用集团汇报模板。模型选择逐页版式并返回结构化内容，本地一次写入整份可编辑文稿。目录支持 1 至 5 个章节。一次规划最多 60 页。已有文件、附件、选区、自由设计、追加编辑等场景继续使用原有助手。
-
-构建从工作区 `智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx` 读取审核过的离线资源，也可用 `ZX_OFFICE_GROUP_TEMPLATE` 指定相同哈希的文件。模板不进入 Git，归档和客户端在本地包含它。运行时无需 Python、Office 或外部模板服务。模型请求中只含通用字段说明和用户需求，省略模板文件、标识和素材。
-
-在 Node 24.22.2 和已有离线依赖下，依次运行 `npm.cmd run native:sheets`、`npm.cmd run engine`、`npm.cmd run build`、`npm.cmd test`、`node scripts/native-test.mjs --slides --group` 验证模板、停止和保存。整合包实测需获准使用指定模型，使用 `node scripts/desktop-test.mjs --integrated --deck --group --live --ribbon`，另用 PowerPoint 打开留存的合成样本。显式自由设计的验收可省略 `--group`。
 
 v0.14.1 起，演示文稿助手在输入框上方显示当前阶段、累计用时、逐页请求和最近有效活动。进度卡默认展开，写入数量以编辑器确认结果为准。等待问卷回答时暂停累计计时。大纲失败保留原因，已完成的页面由用户另存。
 

@@ -86,7 +86,6 @@ export function withOfficeSkills(file,source,replace){
         zxProgress.phase='理解需求'
         if(modelInstruction===null){
           patchLastAssistant({error:${notice},streaming:false})
-          zxReportAbort.current=null
           runStartingRef.current=false
           setBusy(false)
           return
