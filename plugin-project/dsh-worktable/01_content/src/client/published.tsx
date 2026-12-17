@@ -2,6 +2,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { zh, type WorktableKey } from './locales'
+import { Arrange, useOrder } from './drawer-order'
 
 type Translate = (key: WorktableKey) => string
 type PanelProps = { t?: Translate }
@@ -79,7 +80,6 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
   {
     id: 'zx-office',
     name: 'published.office.name',
-    collapseSidebar: true,
     icon: <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={{display:'block'}}>
       <path fill="#3478E5" d="M4.5 1h7L17.5 7v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z"/>
       <path fill="#BFD9FF" d="M11.5 1v4.5A1.5 1.5 0 0 0 13 7h4.5Z"/>
@@ -126,8 +126,20 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
   }
 
   function Drawer({ wide, t = translateChinese }: PanelProps & { wide: boolean }) {
-    const entries = useAvailableWorktables()
+    const model = useOrder(useAvailableWorktables())
+    const [manage, setManage] = useState(false)
+    const [more, setMore] = useState(false)
+    const [officePage, setOfficePage] = useState('')
+    useEffect(() => {
+      const sync = (e: Event) => setOfficePage((e as CustomEvent).detail)
+      window.addEventListener('zx-office:page', sync)
+      window.dispatchEvent(new CustomEvent('zx-office:current'))
+      return () => window.removeEventListener('zx-office:page', sync)
+    }, [])
+    const entries = model.items.slice(0, more ? undefined : 4)
     const [active, setActive] = useState(() => layout.panelInfo.getSnapshot().activePanelId)
+    const shortcut = 'zx-office/' + officePage
+    const activeId = active === 'zx-office' && entries.some(item => item.id === shortcut) ? shortcut : active
     const [expanded, setExpanded] = useState(() => {
       try {
         return localStorage.getItem(collapsedPreference) !== '1'
@@ -143,6 +155,15 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
       return dispose
     }, [])
     const toggle = (id: string) => {
+      if (id.startsWith('zx-office/')) {
+        window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: id.slice('zx-office/'.length) }))
+        layout.selectPanel('zx-office')
+        return
+      }
+      if (id === 'zx-office' && officePage && layout.panelInfo.getSnapshot().activePanelId === id) {
+        window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: 'home' }))
+        return
+      }
       const next = layout.panelInfo.getSnapshot().activePanelId === id ? null : id
       const collapse = publishedWorktables.find(item => item.id === next)?.collapseSidebar
       layout.selectPanel(next, collapse ? { collapseSidebar: true } : undefined)
@@ -161,6 +182,7 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
     return (
       <div className={wide ? 'dsh-wt_section dsh-wt_publishedDrawer' : 'dsh-wt_section dsh-wt_rail dsh-wt_publishedDrawer'}>
         <div className="dsh-wt_divider" />
+        <div className="dsh-wt_drawerHeader">
         {wide && (
           <button
             type="button"
@@ -173,14 +195,20 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
             <span className="dsh-wt_layoutArrow dsh-wt_publishedChevron" aria-hidden>›</span>
           </button>
         )}
+        <button className="dsh-wt_arrange" type="button" title={t('published.manage')} aria-label={t('published.manage')} onClick={() => setManage(true)}>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
+        </button>
+        </div>
+        {manage && <Arrange model={model} t={t} close={() => setManage(false)}/>}
         <nav id={listId} hidden={wide && !expanded} aria-label={t('title')} className={wide ? 'dsh-wt_projects' : 'dsh-wt_railBox'}>
           {entries.map(({ id, name, icon }) => (
             <button
               key={id}
               type="button"
               className={wide ? 'dsh-wt_layout' : 'dsh-wt_railBtn'}
-              data-on={active === id}
-              aria-pressed={active === id}
+              data-on={activeId === id}
+              aria-pressed={activeId === id}
+              onContextMenu={e => { e.preventDefault(); setManage(true) }}
               aria-label={wide ? undefined : t(name)}
               title={t(name)}
               onClick={() => toggle(id)}
@@ -193,6 +221,9 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
             </button>
           ))}
         </nav>
+        {model.items.length>4 && (!wide || expanded) && <button type="button" className="dsh-wt_arrange" aria-label={t(more?'published.less':'published.more')} onClick={()=>setMore(!more)}>
+          {wide?t(more?'published.less':'published.more'):more?'⌃':'•••'}
+        </button>}
       </div>
     )
   }

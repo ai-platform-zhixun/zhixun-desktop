@@ -52,6 +52,25 @@ ${selector}:disabled { ${required(styles, /^\.primary:disabled \{([^}]+)\}/m)} }
 
 export function withComposer(file, code, replace) {
   if (!/\/apps\/(docs|sheets|slides)\/src\/renderer\//.test(file)) return code
+  // This is a reviewed draft, never an instruction to auto-run an AI turn.
+  if (file.endsWith('/docs/src/renderer/App.tsx')) {
+    const anchor='  const setAiPreset = hostAi.setPreset'
+    return replace(code,anchor,anchor+`
+  useEffect(()=>{
+    const compose=(e:CustomEvent<string>)=>{ setShowAi(true); setAiPresetRaw({text:e.detail,nonce:Date.now(),autoRun:false}); e.preventDefault() }
+    window.addEventListener('zx-compose',compose)
+    return ()=>window.removeEventListener('zx-compose',compose)
+  },[])`)
+  }
+  if (file.endsWith('/sheets/src/renderer/ExcelShell.tsx')) {
+    const anchor='  const aiSidebarEnabled = useAiSidebarEnabled(setIsCopilotOpen)'
+    return replace(code,anchor,anchor+`
+  useEffect(()=>{
+    const expand=()=>setIsCopilotOpen(true)
+    window.addEventListener('zx-compose',expand)
+    return ()=>window.removeEventListener('zx-compose',expand)
+  },[])`)
+  }
   if (file.endsWith('/renderer/main.tsx')) {
     return replace(code, "import '@genoffice/ui/ai-model-picker.css'\n", '')
   }

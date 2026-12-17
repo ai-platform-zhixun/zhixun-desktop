@@ -40,6 +40,36 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
       return withCommandAuthor(payload, () => runAgentCommand('run_tool', payload, editor, numIdsFor(ctx), deps.getAccess?.() ?? null))
     }
     switch (data.op) {
+      case 'compose': {
+        if(typeof data.key!=='string'||!data.key.trim()||data.key.length>16000)throw Error('请检查任务内容。')
+        if(document.documentElement.hasAttribute('data-zx-writing'))throw Error('请等待智询写作完成。')
+        return !window.dispatchEvent(new CustomEvent('zx-compose',{detail:data.key,cancelable:true}))
+      }
+      case 'draft': {
+        const text=data.text
+        if(typeof text!=='string'||!text.trim()||text.length>100000||text.includes('\0'))throw Error('请输入不超过十万字的正文。')
+        if(zxDirty(ctx)||ctx.saveInFlightRef.current||editor.view.composing||zxLoading()||
+          document.documentElement.hasAttribute('data-zx-writing'))throw Error('请先保存当前文档并等待写作完成。')
+        // Use text nodes only. Markup from conversations must never become executable HTML.
+        const content=text.split(/\r?\n/).map(line=>{
+          const heading=/^(#{1,6})\s+(.+)$/.exec(line)
+          const value=heading?heading[2]:line.replace(/^[-*]\s+/,'• ')
+          const {schema}=editor.state
+          const node=heading?schema.nodes.docHeading:schema.nodes.docParagraph
+          return node.createChecked(heading?{level:heading[1].length}:null,value?schema.text(value):null)
+        })
+        if(!await deps.create())throw Error('已取消新建草稿。')
+        // Let React commit the new file identity before using the live context.
+        await new Promise(resolve=>setTimeout(resolve,0))
+        const live=deps.getCtx()
+        if(live.editor!==editor||!live.doc||live.doc.filePath||editor.state.doc.textContent.trim()||zxDirty(live))
+          throw Error('新文档状态发生变化，请确认当前文档后重试。')
+        const state=editor.state
+        const transaction=state.tr.replaceWith(0,state.doc.content.size,content)
+        editor.view.dispatch(transaction)
+        if(!editor.state.doc.textContent.trim())throw Error('写入草稿失败。')
+        return true
+      }
       case 'catalog': return window.desktop.zxCatalog()
       case 'pick': return window.desktop.zxPick()
       case 'list': {

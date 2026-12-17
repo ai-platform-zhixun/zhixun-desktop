@@ -1,6 +1,6 @@
 import {createHash, randomBytes} from 'node:crypto'
 import {readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
-import {join,win32} from 'node:path'
+import {join,win32,basename,dirname} from 'node:path'
 
 const sources = [
   ['docs','recent.json','.docx',100],
@@ -79,7 +79,33 @@ export function resolveFile(profile:string,kind:Kind,key:string){
     choice=undefined
     return path
   }
+  if(kind!=='docs'&&typeof key==='string'&&/^[0-9a-f]{64}$/.test(key)){
+    const token=join(profile,'deliveries','open-'+kind+'.json')
+    let grant
+    try{grant=JSON.parse(readFileSync(token,'utf8'))}catch{ /* No pending handoff. */ }
+    if(grant?.key===key&&grant.expires>Date.now()&&typeof grant.file==='string'&&
+       /^[0-9a-f]{64}$/.test(grant.folder)&&!/[\\/:]/.test(grant.file)&&
+       grant.file.endsWith(kind==='sheets'?'.xlsx':'.pptx')){
+      unlinkSync(token)
+      return join(profile,'deliveries',grant.folder,grant.file)
+    }
+  }
   const row=catalog(profile).find(row=>!row.recovery&&row.kind===kind&&row.key===key)
   if(!row)throw Error('文件列表已更新，请返回首页重新选择。')
   return win32.join(row.folder,row.name)
+}
+
+/** The isolated renderer can redeem a single host-issued copy, never pass a path. */
+export function grantCopy(profile:string,kind:'sheets'|'slides',file:string){
+  const folder=basename(dirname(file))
+  if(!/^[0-9a-f]{64}$/.test(folder)||dirname(dirname(file))!==join(profile,'deliveries')||
+     !file.endsWith(kind==='sheets'?'.xlsx':'.pptx'))throw Error('成果副本位置无效。')
+  const key=randomBytes(32).toString('hex')
+  const dest=join(profile,'deliveries','open-'+kind+'.json')
+  const temp=dest+'.'+key
+  try{
+    writeFileSync(temp,JSON.stringify({key,folder,file:basename(file),expires:Date.now()+60000}),{flag:'wx'})
+    renameSync(temp,dest)
+  }finally{try{unlinkSync(temp)}catch{/* Already published. */}}
+  return {key,kind}
 }

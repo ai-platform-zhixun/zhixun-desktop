@@ -62,8 +62,8 @@ test('the base-office manifest includes the four built-in Office workflows used 
   const versions = {
     zhixun_sidebar: '0.1.3',
     '@michengai/dsh-skills-manager': '0.1.3',
-    'dsh-worktable': '0.1.8',
-    'zx-office': '0.17.1',
+    'dsh-worktable': '0.1.9',
+    'zx-office': '0.19.0',
     'dsh-market-pro': '0.1.1',
     'dsh-mnemon': '0.5.45',
   }

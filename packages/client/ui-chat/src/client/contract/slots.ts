@@ -66,6 +66,8 @@ export interface TurnTailOwnerProps {
 /** Owner currency of finalized-assistant actions. */
 export interface AssistantActionOwnerProps {
   messageId: MessageId
+  /** Visible prose of this completed reply only, without tool calls or reasoning. */
+  getReplyText?: () => string
 }
 
 /** Stable quota failure codes retained in the Session log; both raise the frame-wide notice. */

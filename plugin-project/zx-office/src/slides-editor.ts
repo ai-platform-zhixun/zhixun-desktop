@@ -16,6 +16,11 @@
     }
     if (zxChanging.current || path===null) throw Error('请等待演示文稿就绪。')
     if (zxRunning.current()) throw Error('请等待智询完成，或先停止生成。')
+    if(op==='compose' && typeof key==='string' && key.trim() && key.length<=16000){
+      setShowAi(true)
+      setAiPreset({text:key,nonce:Date.now(),autoRun:false})
+      return true
+    }
     if (masterItems || slideShow) throw Error('请先退出母版或放映。')
     zxChanging.current=true
     try {

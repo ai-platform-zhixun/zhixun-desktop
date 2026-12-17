@@ -115,6 +115,8 @@ let runner, browser, page, exited, identityServer
 let output = ''
 try {
   if(process.argv.includes('--skills')){
+    const {isolatedAcceptancePreviewRoot}=await import('../../../apps/desktop/scripts/preview-pilot-data.ts')
+    await isolatedAcceptancePreviewRoot(profile,installer)
     const folder=join(profile,'local-data/profile/skills/office-test-sample')
     await mkdir(folder,{recursive:true})
     await writeFile(join(folder,'SKILL.md'),'---\nname: office-test-sample\ndescription: 合成数据验收\n---\n核对单位和字段。')
@@ -126,7 +128,7 @@ try {
     env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // This profile has no credentials, identity server or model service.
     env.ZHIXUN_MARKET_URL='http://127.0.0.1:1'
-  } else if (integrated || process.argv.includes('--sessions')) {
+  } else if (integrated || process.argv.includes('--sessions') || process.argv.includes('--deck')) {
     env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // Use a random, single-test identity in this disposable profile only.
     const fixture = randomUUID()
@@ -156,7 +158,7 @@ try {
   assert.ok(output.toLowerCase().includes(expected))
   console.log('Installer SHA256',expected)
   let skipped=false
-  if(integrated||skipKey){
+  if(integrated||skipKey||process.argv.includes('--deck')){
     for(let i=0;i<120;i++){
       const tabs=await fetch(endpoint+'/json/list',{signal:AbortSignal.timeout(2000)}).then(r=>r.json()).catch(()=>[])
       if(skipKey&&!skipped){
@@ -325,6 +327,45 @@ try {
     }
     console.log('PASS three ribbon modes',await page.locator('.zx-office').getAttribute('class'))
   }
+  if(process.argv.includes('--homes')){
+    await select('Word')
+    const nav=page.locator('.zx-actions nav')
+    const tab=name=>nav.getByRole('button',{name,exact:true})
+    const active=name=>nav.locator('[aria-current=page]').filter({hasText:name}).waitFor()
+    const manage=drawer.getByRole('button',{name:'管理工作台'})
+    const dialog=drawer.getByRole('dialog',{name:'管理工作台'})
+    const first=dialog.locator('.dsh-wt_itemName').first()
+    const finish=()=>dialog.getByRole('button',{name:'完成'}).last().click()
+    const capture=label=>page.screenshot({path:join(import.meta.dirname,'../.evidence/workbench-'+version+'-'+label+'.png')})
+    for(const [i,name] of ['办公首页','表格','演示','模板中心','文字'].entries()){
+      await page.emulateMedia({colorScheme:i%2?'dark':'light'})
+      await tab(name).click()
+      await active(name)
+      await page.waitForTimeout(300)
+      await capture(i)
+    }
+    await page.getByTitle('固定到工作台抽屉',{exact:true}).click()
+    await manage.click()
+    assert.equal(await first.innerText(),'文字')
+    await dialog.getByTitle('下移文字',{exact:true}).click()
+    assert.notEqual(await first.innerText(),'文字')
+    await dialog.getByTitle('置顶文档工作台',{exact:true}).click()
+    assert.equal(await first.innerText(),'文档工作台')
+    await capture('order')
+    await finish()
+    await entry.click()
+    await active('办公首页')
+    const shortcut=drawer.getByTitle('文字',{exact:true})
+    await shortcut.click()
+    await active('文字')
+    await page.locator('.zx-pin[aria-pressed=true]').click()
+    await shortcut.waitFor({state:'detached'})
+    await manage.click()
+    await dialog.getByRole('button',{name:'恢复默认'}).click()
+    await finish()
+    await tab('办公首页').click()
+    console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
+  }
   if(process.argv.includes('--deck')){
     assert.ok(live,'The blank-deck acceptance requires an authorized real model')
     await select('PPT')
@@ -333,7 +374,7 @@ try {
       await verifyOfficeSkills({page,out:resolve(import.meta.dirname,'../.evidence'),kind:'slides',shared:true,attach:true})
     }
     const {verifyCompleteDeck}=await import('./slides-deck-test.mjs')
-    await verifyCompleteDeck({page,out:resolve(import.meta.dirname,'../.evidence')})
+    if(!process.argv.includes('--picker-only'))await verifyCompleteDeck({page,out:resolve(import.meta.dirname,'../.evidence')})
     await verifyLayout(page.frameLocator('.zx-slides-frame'))
     assert.equal(await digest(),expected,'Installer changed during the live run')
   }else{
@@ -675,6 +716,25 @@ try {
     console.log('PASS Word uses the host, Excel and PPT retain their independent histories')
   }
   }
+  }
+  if(process.argv.includes('--reply-transfer')){
+    assert.ok(live,'Conversation transfer requires the authorized synthetic chat')
+    if(await page.locator('.zx-status').isVisible())await goHome(page)
+    await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    const input=page.locator('[data-composer-input][contenteditable=true]:visible').first()
+    const marker='ZX-TRANSFER-'+randomUUID().slice(0,8)
+    await input.fill('只回复一行纯文本，不调用工具，不生成文件。内容为：测试会议纪要 '+marker)
+    await page.getByRole('button',{name:/^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu}).first().click()
+    const transfer=page.getByRole('button',{name:'转入文档工作台',exact:true}).last()
+    await transfer.waitFor({state:'attached',timeout:90000})
+    await transfer.click()
+    const text=page.getByLabel('待转入正文')
+    assert.ok((await text.inputValue()).includes(marker))
+    await text.fill('# 会议纪要\n\n'+marker)
+    await page.getByRole('button',{name:'创建 Word 草稿',exact:true}).click()
+    await page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first().getByText(marker).waitFor()
+    await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
+    console.log('PASS chat reply, review and new unsaved Word draft')
   }
   assert.equal(externalRequests,0,'Editor frame attempted a non-loopback HTTP(S) request')
   console.log('PASS no non-loopback HTTP(S) requests from tested editor frames')

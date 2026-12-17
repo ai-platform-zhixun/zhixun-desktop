@@ -1,4 +1,5 @@
-/** Resolve a declared DOCX through the host filesystem. Never accept a path from the page. */
+/** Resolve a declared office file through the host. Never accept a path from the page. */
+import {grantCopy} from './catalog.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { basename, dirname, join } from 'node:path'
 import { copyFile, mkdir, readFile, stat, writeFile, rm, link } from 'node:fs/promises'
@@ -31,23 +32,33 @@ export async function delivery(host:DeliveryHost,profile:string,input:Record<str
     typeof index!=='number'||!Number.isSafeInteger(index)||index<0)throw Error('无效的成果标识。')
   const read=await host.get('sessionQuery').readEvent({sessionId:session,seq,before:0,after:0},signal)
   const path=read.target.type==='deliverables/presented'&&read.target.data.files?.[index]?.path
-  if(typeof path!=='string'||!path.toLowerCase().endsWith('.docx'))return null
+  if(typeof path!=='string'||!/\.(docx|md|markdown|xlsx|pptx)$/i.test(path))return null
+  const extension=path.slice(path.lastIndexOf('.')).toLowerCase()
+  if(op==='source'&&extension!=='.docx')return null
   if(op==='inspect')return {name:basename(path)}
   const {absolutePath}=await host.get('workspaceFiles').stat({
     sessionId:session,workspaceRoot:read.session.cwd??host.get('sandboxPolicy').workspaceRoot
   },path,signal)
   const folder=join(profile,'deliveries',digest(JSON.stringify([session,seq,index])))
-  const snapshot=join(folder,'delivery.docx')
-  const working=join(folder,basename(absolutePath).replace(/\.docx$/i,'（工作副本）.docx'))
+  const markdown=extension==='.md'||extension==='.markdown'
+  const snapshot=join(folder,'delivery'+extension)
+  const base=basename(absolutePath).replace(/\.[^.]+$/,'')
+  const working=join(folder,base+'（工作副本）'+extension)
   if(!await exists(snapshot)){
-    if((await stat(absolutePath)).size>64*1024*1024)throw Error('文件过大，请使用文件预览。')
+    if((await stat(absolutePath)).size>(markdown?400000:64*1024*1024))throw Error('文件过大，请使用文件预览。')
     const bytes=await readFile(absolutePath,{signal})
-    if(bytes.length<4||bytes.readUInt32LE(0)!==0x04034b50)throw Error('无法识别 Word 文件。')
+    if(!markdown&&(bytes.length<4||bytes.readUInt32LE(0)!==0x04034b50))throw Error('无法识别办公文件。')
     await mkdir(folder,{recursive:true})
     await publish(snapshot,bytes)
   }
   if(op==='capture')return true
   signal.throwIfAborted()
+  if(markdown){
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await readFile(snapshot,{signal}))
+    if(!text.trim()||text.length>100000||text.includes('\0'))throw Error('请使用非空、十万字以内的 UTF-8 文本。')
+    return {text}
+  }
+  const accessCopy=(file:string)=>extension==='.docx'?{path:file}:grantCopy(profile,extension==='.xlsx'?'sheets':'slides',file)
   if(op==='source'){
     if(input.path===working)return {path:working}
     const copy=input.path
@@ -55,10 +66,10 @@ export async function delivery(host:DeliveryHost,profile:string,input:Record<str
     return digest(await readFile(copy))===digest(await readFile(snapshot))?{path:copy}:null
   }
   if(op==='original'){
-    const copy=join(folder,basename(absolutePath).replace(/\.docx$/i,'（交付版副本 '+randomUUID().slice(0,8)+'）.docx'))
+    const copy=join(folder,base+'（交付版副本 '+randomUUID().slice(0,8)+'）'+extension)
     await copyFile(snapshot,copy,constants.COPYFILE_EXCL)
-    return {path:copy}
+    return accessCopy(copy)
   }
   if(!await exists(working))await publish(working,await readFile(snapshot))
-  return {path:working,changed:digest(await readFile(working))!==digest(await readFile(snapshot))}
+  return {...accessCopy(working),changed:digest(await readFile(working))!==digest(await readFile(snapshot))}
 }

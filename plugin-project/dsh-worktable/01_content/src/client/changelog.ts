@@ -1,6 +1,10 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.1.1'
-export const CHANGELOG_V030 = `更新公告 · v0.1.1
+export const CHANGELOG_VERSION = 'v0.1.9'
+export const CHANGELOG_V030 = `更新公告 · v0.1.9
+
+从文档工作台固定文字、表格、演示或模板中心。点击工作台旁的管理按钮，拖动入口排序或将常用入口置顶。
+
+此前版本说明（v0.1.1）
 
 从左下方工作台抽屉进入已启用的代码知识工作台。代码与数图工作台各自按插件启用状态显示，个人工作台继续保留。
 

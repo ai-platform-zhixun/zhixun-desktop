@@ -35,6 +35,12 @@
       if(op==='list')return window.desktopApi.zxList()
       if(aiBusy||runStartingRef.current||agentLoopRef.current?.busy)throw Error('请等待智询完成，或先停止生成。')
       if(workbookOpeningRef.current||saveGateRef.current.busy)throw Error('正在打开或保存工作簿，请稍后再试。')
+      if(op==='compose' && typeof key==='string' && key.trim() && key.length<=16000){
+        if(prompt.trim() && prompt!==key)throw Error('助手已有未发送内容，请先处理。')
+        window.dispatchEvent(new Event('zx-compose'))
+        setPrompt(key)
+        return true
+      }
       if(op==='new'||op==='recent'||op==='open'){
         if(op==='recent'&&(!key||!/^[0-9a-f]{64}$/.test(key)))throw Error('请重新选择工作簿。')
         if(!await commitActiveEditor()||zxDirtySheet())throw Error('当前工作簿尚未保存，请先保存再切换。')

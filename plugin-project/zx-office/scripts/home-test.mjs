@@ -1,4 +1,5 @@
 import {fileAction} from './office-actions.mjs'
+import {professionalHomes} from './professional-homes-test.mjs'
 import {nativePicker} from './history-test.mjs'
 import {randomUUID} from 'node:crypto'
 import { OfficeService } from '../dist/index.js'
@@ -56,9 +57,18 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
-      slots:{inject:(_n,f)=>f(),register:({key},C)=>{if(key==='zx-office')root.render(createElement(C))}}})
+      ...(window.checkTasks?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
+      slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
+        if(key==='zx-office')root.render(createElement(C))
+        if(id==='zx-office-reply'){
+          const node=document.body.appendChild(document.createElement('div'))
+          node.style='position:fixed;bottom:0;right:0'
+          createRoot(node).render(createElement(C,{getReplyText:()=>'# 月度会议纪要\\n- 汇总区域业绩'}))
+        }
+        return ()=>{}
+      }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
-  await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -69,6 +79,10 @@ try {
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
   }
   await verifyHome()
+  if(process.argv.includes('--tasks')){
+    await professionalHomes(page,app,out)
+    console.log('PASS professional home tasks and conversation drafts')
+  }else{
   const recent=page.locator('.zx-docs button').first()
   await page.locator('img.zx-brand').evaluate(img=>img.decode())
   assert.equal(await page.locator('strong:has(img.zx-brand)').innerText(),'智询')
@@ -154,6 +168,7 @@ try {
   await page.locator('.zx-resume[data-kind=docs]').click()
   assert.match(await editor.innerText(),/handwritten/)
   console.log('PASS: favorite, filter, search, open recent, dirty guard, resume')
+  }
 } finally {
   await app?.close()
   service.close()

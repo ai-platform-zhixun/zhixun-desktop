@@ -4,6 +4,14 @@
 import xtermCss from 'xterm/css/xterm.css'
 
 export const css = xtermCss + '\n' + [
+  '.dsh-wt_drawerHeader,.dsh-wt_manage>div{display:flex;align-items:center;justify-content:space-between;gap:4px}',
+  '.dsh-wt_drawerHeader .dsh-wt_publishedToggle{flex:1;min-width:0}',
+  '.dsh-wt_publishedDrawer .dsh-wt_arrange,.dsh-wt_manage button{pointer-events:auto;display:grid;place-items:center;min-width:22px;min-height:24px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px;padding:3px;background:none;border:none;color:inherit}',
+  '.dsh-wt_manage{pointer-events:auto;box-sizing:border-box;width:min(410px,94vw);max-height:84vh;margin:auto;padding:16px;border-radius:14px;color:var(--dsw-alias-label-primary,CanvasText);background:var(--dsw-alias-bg-base,Canvas);border:1px solid var(--dsw-alias-border-l2,#80808036);box-shadow:0 6px 30px #0002;font:13px var(--dsw-font-family,system-ui)}',
+  '.dsh-wt_manage::backdrop{background:#10162444}.dsh-wt_manage small{display:block;margin:8px 0 12px;font-size:12px;opacity:.8}',
+  '.dsh-wt_manage>div{padding:6px 0;flex-wrap:wrap}.dsh-wt_manage>div[draggable]{cursor:grab;border-bottom:1px solid #80808030}.dsh-wt_manage .dsh-wt_itemName{flex:1;margin-inline:6px}',
+  '.dsh-wt_manage button{font-size:14px;min-width:28px;min-height:28px}.dsh-wt_manage button:disabled{opacity:.35;cursor:default}.dsh-wt_arrange:hover,.dsh-wt_manage button:hover:enabled{background:#80808022}',
+  '.dsh-wt_shortcut{display:grid;place-items:center;color:white;width:17px;height:18px;font:500 12px system-ui;border-radius:4px}',
   // 区块整体
   '.dsh-wt_section{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;width:100%;padding:0}',
   '.dsh-wt_float{min-width:176px;max-width:264px;background:var(--dsw-alias-bg-base,#0b0e14);border:1px solid var(--dsw-alias-border-l2,#3a4150);border-radius:10px;padding:8px;box-shadow:var(--dsw-shadow-lv2,0 8px 24px rgba(0,0,0,.4))}',

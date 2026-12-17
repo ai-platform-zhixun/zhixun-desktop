@@ -114,9 +114,9 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
     if(event.type!=='deliverables/presented')return
     const record=event as unknown as {seq:number;data:{files:{path:string}[]}}
     record.data.files.forEach((file,index)=>{
-      if(!/\.docx$/i.test(file.path))return
+      if(!/\.(docx|xlsx|pptx|md|markdown)$/i.test(file.path))return
       const task=delivery(ctx,profile,{op:'capture',session:session.id,seq:record.seq,index},lifetime.signal)
-        .catch(()=>ctx.logger.warn('未能保留 Word 交付版。'))
+        .catch(()=>ctx.logger.warn('未能保留办公文件交付版。'))
       captures.add(task)
       void task.finally(()=>captures.delete(task))
     })

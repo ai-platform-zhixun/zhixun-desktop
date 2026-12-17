@@ -4,6 +4,8 @@ import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
 import historyStyles from './history.css'
 import { FilePanel } from './sheets'
+import {blank,pages,type Page} from './home-tasks.ts'
+import homeStyles from './home.css'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces']
@@ -12,6 +14,7 @@ type Context = WordClient & {
   slots: {
     inject(name: string, register: () => () => void): () => void
     register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
+    register(options:{name:'conversation.chat.assistant-actions';id:string;order:number},component:ReturnType<typeof wordClient>['Reply']):()=>void
     register(options: { name: string; key: string }, panel: () => React.JSX.Element): () => void
   }
   effect(effect: () => () => void, label: string): void
@@ -172,21 +175,48 @@ export function apply(ctx: Context) {
   const all=Object.values(views)
   ctx.effect(()=>{
     const style=document.createElement('style')
-    style.textContent=styles+historyStyles
+    style.textContent=styles+historyStyles+homeStyles
     document.head.append(style)
     return ()=>{for(const view of all)view.close();style.remove()}
   },'文档工作台编辑器')
   let selected:Kind|null=null
+  let page:Page='home'
+  const drafts={home:blank(),docs:blank(),sheets:blank(),slides:blank()}
   let running=false
   const navigation=new EventTarget()
+  const publish=()=>window.dispatchEvent(new CustomEvent('zx-office:page',{detail:selected??(page==='home'?'':page)}))
+  function navigate(next:Page){
+    if(running)return
+    selected=null
+    page=next
+    navigation.dispatchEvent(new Event('change'))
+    publish()
+  }
+  ctx.effect(()=>{
+    const jump=(e:Event)=>{
+      const value=(e as CustomEvent).detail
+      if(pages.includes(value))navigate(value)
+    }
+    window.addEventListener('zx-office:navigate',jump)
+    window.addEventListener('zx-office:current',publish)
+    return ()=>{
+      window.removeEventListener('zx-office:navigate',jump)
+      window.removeEventListener('zx-office:current',publish)
+    }
+  },'文档工作台快捷入口')
   if(typeof ctx.get==='function')ctx.effect(()=>{
-    const words=wordClient(ctx,views.docs,()=>{
-      selected='docs'
+    const words=wordClient(ctx,views,kind=>{
+      selected=kind
+      page=kind
+      publish()
       navigation.dispatchEvent(new Event('change'))
       ctx.layout.selectPanel(name)
     })
     const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
-    return ()=>{remove();words.close()}
+    const removeReply=ctx.slots.inject('conversation.chat.assistant-actions',()=>ctx.slots.register({
+      name:'conversation.chat.assistant-actions',id:'zx-office-reply',order:20
+    },words.Reply))
+    return ()=>{removeReply();remove();words.close()}
   },'Word 会话与成果')
   function Panel(){
     const [,update]=useState(0)
@@ -205,6 +235,7 @@ export function apply(ctx: Context) {
     const view=kind?views[kind]:null
     function show(next:Kind|null){
       selected=next
+      publish()
       navigation.dispatchEvent(new Event('change'))
       setIssue('')
       setReady(false)
@@ -229,7 +260,7 @@ export function apply(ctx: Context) {
         for(const editor of all)editor.changes.removeEventListener('state',notify)
       }
     },[view,reload])
-    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent){
+    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string){
       if(running)return
       running=true
       navigation.dispatchEvent(new Event('change'))
@@ -238,24 +269,34 @@ export function apply(ctx: Context) {
         if(action==='open'){
           const picked=await views.docs.request<Recent|null>('pick')
           if(!picked)return
+          if(prompt&&picked.kind!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
           file=picked
         }
         const editor=views[file?.kind??target]
         const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
+        let deferred=false
         if(action!=='resume'&&!same){
           await editor.ensure()
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
           const ok=await editor.request<boolean|'prompt'>(op,{key:file?.key})
+          deferred=ok==='prompt'
           if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
         }
         editor.hasSession=true
-        show(editor.kind)
+        if(editor.kind==='sheets')show(editor.kind)
+        if(prompt&&!deferred){
+          // Mount first. A replaced workbook may not initialize its grid until visible.
+          await editor.ensure()
+          const accepted=await editor.request<boolean>('compose',{key:prompt})
+          if(!accepted)throw Error('助手未就绪，请从继续编辑进入。')
+        }
+        if(editor.kind!=='sheets')show(editor.kind)
       }catch(err){setIssue(err instanceof Error?err.message:'操作失败')}
       finally{running=false;navigation.dispatchEvent(new Event('change'))}
     }
-    return view?<FilePanel key={view.kind} view={view} home={()=>show(null)}/>:
+    return view?<FilePanel key={view.kind} view={view} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home ready={ready} busy={busy} error={issue} back={()=>ctx.layout.selectPanel(null)}
+        <Home page={page} nav={navigate} drafts={drafts} ready={ready} busy={busy} error={issue} back={()=>ctx.layout.selectPanel(null)}
           recent={files.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
           enter={enter} reload={()=>{setIssue('');if(views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>

@@ -27,7 +27,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-export function FilePanel({view,home}:{view:OfficeView;home():void}){
+export function FilePanel({view,home,issue}:{view:OfficeView;home():void;issue?:string}){
   const slides=view.kind==='slides'
   const docs=view.kind==='docs'
   const product=docs?'Word':slides?'PPT':'Excel'
@@ -37,6 +37,7 @@ export function FilePanel({view,home}:{view:OfficeView;home():void}){
   const [,render]=useState(0)
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
+  useEffect(()=>{if(issue)setNotice(issue)},[issue])
   const [books,setBooks]=useState<Book[]>()
   const [recoverable,setRecoverable]=useState(false)
   const started=useRef('')
