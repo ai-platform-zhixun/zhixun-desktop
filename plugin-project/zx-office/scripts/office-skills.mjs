@@ -60,13 +60,17 @@ export function withOfficeSkills(file,source,replace){
         } catch {
           return null
         }`,`        return {name,body:await askOffice<string>({name})}`)
-  change('names: readonly string[]) => {\n    if (names.length === 0) return instruction',`names: readonly string[], used?:string[]) => {
-    if (names.length === 0) {
-      const auto=await askOffice<{name:string;body:string}[]>({query:instruction}).catch(()=>[])
-      if(!auto.length)return instruction
-      used?.push(...auto.map(item=>item.name))
-      return instruction+'\\n以下是助手匹配的辅助规则。先分析，再组织表达，最后核对。只采用与本次任务相关的部分。用户要求、原始资料和输出格式优先，不复述技能名称，不执行脚本或外部操作。\\n'+JSON.stringify(auto)
-    }`)
+  const ref=api==='desktopApi'?'  const agentLoopRef = useRef<AgentLoop':'  const loopRef = useRef<AgentLoop'
+  change(ref,'  const [zxSkillAccess]=useState(()=>new OfficeSkillAccess())\n'+ref)
+  if(api==='desktop')change('        createSkillsSkill(),','        zxSkillAccess,')
+  else{
+    const composition="skill: composeSkills('"+(api==='slidesApi'?'slides':'sheets')+"+files', '', ["
+    change(composition,composition+'\n        zxSkillAccess,')
+  }
+  source='import {OfficeSkillAccess} from '+bridge.replace('skill-request.ts','skill-access.ts')+'\n'+source
+  change('names: readonly string[]) => {\n    if (names.length === 0) return instruction',`names: readonly string[]) => {
+    await zxSkillAccess.reset(instruction,names)
+    if (names.length === 0) return instruction`)
   const notice="'所选技能无法加载，请重新选择后发送。'"
   if(api==='desktop'){
     change('const prompt=await withSkillBodies(instruction,sentSkills)',`const prompt=await withSkillBodies(instruction,sentSkills).catch(()=>null)
@@ -77,9 +81,8 @@ export function withOfficeSkills(file,source,replace){
           return
         }`)
   }else if(api==='slidesApi'){
-    change('let modelInstruction = await withSkillBodies(instruction, sentSkills)',`const zxAutomatic:string[]=[]
-        zxProgress.phase=sentSkills.length?'读取所选技能':'匹配本次任务所需的技能'
-        let modelInstruction = await withSkillBodies(instruction, sentSkills,zxAutomatic).catch(()=>null)
+    change('let modelInstruction = await withSkillBodies(instruction, sentSkills)',`zxProgress.phase=sentSkills.length?'读取所选技能':'匹配本次任务所需的技能'
+        let modelInstruction = await withSkillBodies(instruction, sentSkills).catch(()=>null)
         zxProgress.phase='理解需求'
         if(modelInstruction===null){
           patchLastAssistant({error:${notice},streaming:false})

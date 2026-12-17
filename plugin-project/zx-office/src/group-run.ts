@@ -5,7 +5,7 @@
   const zxReportModel=useRef<(prompt:string,query:string,signal:AbortSignal,label:string)=>Promise<{
     ok:boolean;text?:string;error?:string
   }>>()
-  const zxRunReport=async (query:string,loop:AgentLoop,controller:AbortController,modelInstruction:string,automatic:string[])=>{
+  const zxRunReport=async (query:string,loop:AgentLoop,controller:AbortController,modelInstruction:string,skills:OfficeSkillAccess)=>{
     const {signal}=controller
     const access=accessRef.current!
     const progress=access.onProgress!
@@ -16,7 +16,8 @@
         label||'根据材料拟定每页标题和要点'),signal,(summary,done,total)=>{
         progress({stage:'plan',label:'内容与版式',status:'running',summary,done,total})
         zxProgress.phase=summary
-      })
+      },skills)
+      const automatic=skills.used
       const {pages,calls,retries,marked,warnings}=report
       const total=pages.length
       progress({stage:'plan',label:'已选定 '+total+' 页版式',status:'done',summary:'内容校验完成',done:total,total})
@@ -50,7 +51,7 @@
     }catch(err){
       const stopped=signal.aborted
       const message=stopped?'已停止生成':(err as Error).message||'集团汇报生成失败'
-      if(!stopped&&!items.length)progress({stage:'plan',label:'内容与版式',status:'error',summary:message,done:0,total:expected||0})
+      if(!stopped&&!items.length)progress({stage:'plan',label:'内容与版式',status:'error',summary:message,done:0,total:requestedCount(query)||0})
       if(items.length&&!stopped)progress({stage:'pages',label:'写入失败',status:'error',summary:message,done:0,total:items.length,
         pages:items.map(p=>({...p,status:'error'}))})
       progress({stage:'done',total:0,summary:message,outcome:stopped?'cancelled':'failed'})

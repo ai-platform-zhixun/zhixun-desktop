@@ -1,5 +1,5 @@
 export type Catalog={entries:{name:string;description:string}[];hidden:string[];unavailable:boolean}
-export function askOffice<T>(fields:{name?:string;toggle?:string;query?:string}):Promise<T>{
+export function askOffice<T>(fields:{name?:string;toggle?:string;query?:string;select?:string[]}):Promise<T>{
   const origin=new URL(location.href).searchParams.get('zxHost')
   if(!origin||parent===window)return Promise.reject(Error('请从文档工作台打开。'))
   return new Promise((resolve,reject)=>{
