@@ -15,6 +15,17 @@ export function reportCover(query:string,outlineTitle:string):GroupPage{
 }
 const business='围绕听众要做的决定，用材料回答。区分已确认安排与建议，建议说明动作、对象和验证方式。未提供记录不代表实际流程有缺陷。禁止套话、编造趋势和因果。'
 
+// Remove only the rows already allocated to other topics. Keep the user's constraints.
+export function topicQuery(query:string,plan:PagePlan,assignments:PagePlan[]){
+  if(!plan.topic)return query
+  const other=new Set(assignments.flatMap(p=>p.topic&&p.topic.name!==plan.topic!.name?[p.topic.name]:[]))
+  const keep=query.split(/(?<=[\n；;])/).filter(line=>{
+    const name=line.trim().match(/^([^：:，。]{2,15})[：:]/)?.[1]
+    return !name||!other.has(name)
+  })
+  return keep.join('')+'\n大纲已确定。只为“'+plan.topic.name+'”这一页写解读，其他专题另行处理。本页首句说明判断，不写全稿综述。'
+}
+
 export function businessQuestion(title:string,plan:PagePlan){
   if(plan.topic){
     const labels=plan.topic.facts.map(f=>f.label).join('、')
@@ -59,11 +70,17 @@ export function readInsights(raw:string,plan:PagePlan,title:string):GroupPage{
   const notes=keys.map(k=>insights[k])
   plan.topic!.facts.forEach(({label,unit},i)=>{
     const note=String(notes[i])
-    if((/人/.test(unit)&&/册数|售书量|库存量/.test(note))||(/册/.test(unit)&&/到场人数|签到人数/.test(note)))
+    if((/人/.test(unit)&&/册数|售书量|库存量/.test(note))||
+      (/册/.test(unit)&&/到场人|签到人|到店人|客流|报名人|核对名单|入场名/.test(note)))
       throw Error(label+'的解读与单位不匹配，请围绕'+unit+'核对')
   })
   const text=[lead,...notes,check,action]
-  if(text.some(s=>typeof s!=='string'||!s.trim()||/[0-9０-９]/.test(s)))throw Error('专页解读必须使用非空短语，不重复或推算数字')
+  if(text.some(s=>typeof s!=='string'||!s.trim()))throw Error('专页解读必须是非空短语')
+  if(/(?:各|全|多|[一二三四五六七八九十]+)专题|全稿|整份报告/.test(lead))
+    throw Error('不要写全稿概述，请围绕'+keys.join('、')+'说明业务判断')
+  // Quotations in the lead must bind every value to its original label and unit.
+  const rest=plan.topic!.facts.reduce((s,f)=>s.replaceAll(f.label+f.value,'').replaceAll(f.value+f.label,''),String(lead))
+  if([rest,...text.slice(1)].some(s=>/[0-9０-９]/.test(s)))throw Error('专页解读请使用不含数字的短语')
   if(new Set(notes.map(s=>s.trim())).size!==notes.length)throw Error('各指标须写不同的关注点')
   if(/^(加强管理|持续关注|核对数据|持续优化|密切关注)[。！]?$/.test(action))throw Error('建议须包含本页具体业务对象和动作')
   return {layout:'pair',text:[title,...text]}
