@@ -1,6 +1,7 @@
 import {fillSlots,parseReport,planningPrompt,readPages,requestedCount,type GroupPage} from './group-plan.ts'
 import {assign,compose,outlineTypes,topics} from './group-sequence.ts'
-import {checkScope,evidenceRules} from './deck-director.ts'
+import {checkScope} from './deck-director.ts'
+import {localRules} from './page-copy.ts'
 import {sourceFacts} from './group-review.ts'
 
 import {pagePrompt,readInsights,reportCover,topicQuery} from './group-business.ts'
@@ -97,7 +98,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
       update(total?'内容与事实校验 · 已通过 '+done+' / '+total+' 页':attempt?'重新校验内容与版式':'规划内容并选择版式',done,total||n||0)
       const label=tag+(attempt?(tag?' · ':'')+'第 '+(attempt+1)+' 次尝试':'')
       const offer=!total&&!attempt&&catalog?'如需辅助技能，先仅返回 {"needSkills":[编号]}，否则直接返回 pages。'+catalog:''
-      let input=await ask(task+evidenceRules+offer+(skills?.rules||'')+reason,label,!!attempt,total>0&&!emptyRetried&&attempt<2,source)
+      let input=await ask(task+localRules(plan?.topic?.facts.map(f=>f.label).join()||"")+offer+(skills?.rules||'')+reason,label,!!attempt,total>0&&!emptyRetried&&attempt<2,source)
       if(!input){
         emptyRetried=true
         reason+='\n本页上次没有返回正文。直接输出要求的完整 JSON，不要解释。'
