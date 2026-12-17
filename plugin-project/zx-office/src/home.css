@@ -6,6 +6,12 @@
 .zx-reply-dialog button{padding:7px 12px;border:none;cursor:pointer;border-radius:8px;background:#8080801c;color:inherit;font:inherit}
 .zx-reply-dialog button:last-child{color:white;background:#305edb}
 .zx-reply-dialog button:disabled{opacity:.5}
+.zx-recovery-dialog{width:440px;overflow-wrap:anywhere}
+.zx-recovery-dialog strong{font-size:16px}
+.zx-recovery-dialog p{margin:8px 0 20px;color:light-dark(#535965,#c9cbd3)}
+.zx-recovery-dialog button.zx-secondary{background:transparent}
+.zx-recovery-dialog button.zx-discard{background:light-dark(#b3261e,#a82b24)}
+.zx-recovery-dialog button:hover{filter:brightness(.92)}
 .zx-reply-dialog [role=alert]{color:light-dark(#b42a18,#ffb596)}
 .zx-office .zx-start{container-type:inline-size;flex-direction:column;min-width:0;background:var(--paper);--accent:light-dark(#275bd4,#92afff)}
 .zx-start .zx-actions{margin:0;padding:10px clamp(12px,3cqw,38px);gap:8px;border-bottom:1px solid var(--border)}

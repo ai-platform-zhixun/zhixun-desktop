@@ -2,7 +2,33 @@ import {fileURLToPath} from 'node:url'
 const modulePath=JSON.stringify(fileURLToPath(new URL('../src/catalog.ts',import.meta.url)).replaceAll('\\','/'))
 export function withCatalog(file,source,replace){
   const change=(a,b)=>{source=replace(source,a,b)}
+  if(file.endsWith('/apps/shell/src/web/web-dialogs.ts')){
+    // Reuse the existing per-tab channel. A disconnected tab resolves as cancelled.
+    change('function webDispatchTab():','export function webDispatchTab():')
+  }
   if(file.endsWith('/apps/docs/src/main/docs-main.ts')){
+    const startAsk=source.indexOf('  const options = {',source.indexOf('async function maybeRecoverDocBytes('))
+    const endAsk=source.indexOf('  if (r.response === 0)',startAsk)
+    if(startAsk<0||endAsk<0)throw Error('Missing Word recovery dialog hook')
+    change(source.slice(startAsk,endAsk),`  // No native parent exists in a web-only engine. Ask the initiating host.
+  const tab = webDispatchTab()
+  if (!tab) return null
+  const snapshot = statSync(asPath)
+  const disk = statSync(filePath)
+  const r = await serveWebDialog(tab, {
+    kind:'message', title:'zx-word-recovery', message:basename(filePath),
+    detail:diskNewer?'newer':'',
+  })
+  if (r.canceled || !('response' in r) || (r.response !== 0 && r.response !== 1)) return null
+  const current = statSync(asPath)
+  const live = statSync(filePath)
+  if (current.mtimeMs!==snapshot.mtimeMs || current.size!==snapshot.size ||
+      disk.mtimeMs!==live.mtimeMs || disk.size!==live.size) return null
+`)
+    change('): Promise<MaybeRecoveredDocBytes> {','): Promise<MaybeRecoveredDocBytes | null> {')
+    change('  const recovery = await maybeRecoverDocBytes(filePath, plainBytes)',
+      '  const recovery = await maybeRecoverDocBytes(filePath, plainBytes)\n  if (!recovery) return null')
+    source="import {webDispatchTab,serveWebDialog} from '../../../shell/src/web/web-dialogs'\n"+source
     source='import {catalog as zxCatalog,chooseFile as zxPick,resolveFile as zxResolve,noteRecent as zxNote} from '+modulePath+'\n'+source
     const start='function pushRecent(filePath: string): void {'
     change(start,start+"\n  zxNote(app.getPath('userData'),filePath)")

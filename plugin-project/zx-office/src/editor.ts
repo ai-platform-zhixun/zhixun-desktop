@@ -95,8 +95,14 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         snapshot = undefined
         if (data.op === 'new') return deps.create()
         if (data.op === 'open') return deps.open()
-        if (!await deps.recent(path!)) throw Error('未能打开文档，请检查文件位置或重新选择。')
-        return true
+        let cancelled = false
+        const cancel = () => { cancelled = true }
+        window.addEventListener('zx-recovery-cancel',cancel)
+        try {
+          if (await deps.recent(path!)) return true
+          if (cancelled) return 'cancelled'
+          throw Error('未能打开文档，请检查文件位置或重新选择。')
+        } finally { window.removeEventListener('zx-recovery-cancel',cancel) }
       }
       case 'read': {
         const selection = selectionForHost(editor)

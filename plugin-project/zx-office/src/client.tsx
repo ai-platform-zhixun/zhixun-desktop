@@ -7,6 +7,7 @@ import historyStyles from './history.css'
 import { FilePanel } from './sheets'
 import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
+import { askRecovery } from './recovery-dialog'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces']
@@ -69,9 +70,15 @@ export class OfficeView {
   notifyWord(){
     if(this.url)this.frame.contentWindow?.postMessage({type:'zx-word:refresh'},new URL(this.url).origin)
   }
+  private cancelRecovery?:()=>void
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
+    if(data?.type==='zx-office:recover' && this.kind==='docs' && e.ports.length===1){
+      this.cancelRecovery?.()
+      this.cancelRecovery=askRecovery(e.ports[0],String(data.name).slice(0,260),data.newer===true)
+      return
+    }
     if(data?.type==='zx-skills'&&typeof data.id==='string'){
       const respond=(fields:object)=>this.frame.contentWindow?.postMessage({type:'zx-skills-result',id:data.id,...fields},e.origin)
       const key='zx-office.skills.'+this.kind
@@ -103,6 +110,7 @@ export class OfficeView {
       return
     }
     if (data?.type === 'genoffice:disconnected') {
+      this.cancelRecovery?.()
       this.problem = this.kind==='docs'?'编辑器已断开，请先复制未保存的文字再重新连接。':this.kind==='slides'?'演示文稿已断开。重连前请核对未保存的内容。':'表格连接已断开，请先复制未保存的数据。重连后可从最近记录检查恢复副本。'
       for(const entry of this.pending.values()){clearTimeout(entry.timer);entry.reject(Error('连接已断开，请先核对文档状态。'))}
       this.pending.clear()
@@ -167,6 +175,7 @@ export class OfficeView {
     })
   }
   close() {
+    this.cancelRecovery?.()
     window.removeEventListener('message', this.receive)
     for (const req of this.pending.values()) { clearTimeout(req.timer); req.reject(Error('编辑器已关闭')) }
     this.pending.clear()
@@ -281,7 +290,8 @@ export function apply(ctx: Context) {
         if(action!=='resume'&&!same){
           await editor.ensure()
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
-          const ok=await editor.request<boolean|'prompt'>(op,{key:file?.key})
+          const ok=await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
+          if(ok==='cancelled')return
           deferred=ok==='prompt'
           if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
         }

@@ -229,7 +229,30 @@ for (const app of ['docs','sheets','slides','shell']) {
     for (const file of ['client.js','preload-docs.js','preload-sheets.js','preload-slides.js']) {
       const input=join(root,'web-preloads',file)
       const output=join(destination,'web-preloads',file)
-      if(file==='client.js')await writeFile(output,replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;'))
+      if(file==='client.js'){
+        let code=replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;')
+        const hook='        if (req) showDialogOverlay(req);'
+        code=replace(code,hook,`        if (req?.options?.title === 'zx-word-recovery') {
+          const host = new URLSearchParams(location.search).get('zxHost');
+          const answer = response => answerDialog(req.id, {kind:'message',response});
+          if (!host || parent===window) {answer(2);return;}
+          const channel = new MessageChannel();
+          const timer = setTimeout(()=>finish(2), 240000);
+          function finish(choice) {
+            clearTimeout(timer);
+            channel.port1.close();
+            dialogResolver = null;
+            if (choice===2) window.dispatchEvent(new Event('zx-recovery-cancel'));
+            answer(choice);
+          }
+          dialogResolver = ()=>finish(2);
+          channel.port1.onmessage = e=>finish(e.data===0||e.data===1?e.data:2);
+          parent.postMessage({type:'zx-office:recover',name:req.options.message,newer:req.options.detail==='newer'},host,[channel.port2]);
+          return;
+        }
+`+hook)
+        await writeFile(output,code)
+      }
       else if(file==='preload-slides.js')await writeFile(output,replace(localPreload(await readFile(input,'utf8'),'slides'),
         '    openPptxPath:', '    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
       else if(file==='preload-sheets.js'){

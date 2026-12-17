@@ -4,7 +4,7 @@ import {nativePicker} from './history-test.mjs'
 import {randomUUID} from 'node:crypto'
 import { OfficeService } from '../dist/index.js'
 import { createRequire } from 'node:module'
-import { mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile, mkdir, copyFile, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
@@ -31,6 +31,11 @@ try {
     }
     await sample(/^slides-\d+\.pptx$/,'交付复盘.pptx','slides-recent.json')
     await sample(/^orders-\d+\.xlsx$/,'订单明细.xlsx','zx-sheets-recent.json')
+  }
+  let recovery
+  if(process.argv.includes('--word-recovery')){
+    const {seedWordRecovery}=await import('./word-open-test.mjs')
+    recovery=await seedWordRecovery(join(temp,'engine'),file)
   }
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
@@ -79,7 +84,46 @@ try {
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
   }
   await verifyHome()
-  if(process.argv.includes('--tasks')){
+  if(process.argv.includes('--word-picker')){
+    const {verifyWordOpen}=await import('./word-open-test.mjs')
+    const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
+    await recent.waitFor()
+    await verifyWordOpen({page,file,engine:join(temp,'engine'),recent})
+  }else if(process.argv.includes('--word-recovery')){
+    const recent=page.locator('.zx-docs button').first()
+    await recent.click()
+    console.log('Clicked recent DOCX with a matching autosave')
+    const dialog=page.getByRole('dialog',{name:'发现未保存的文档'})
+    try {await dialog.waitFor({timeout:5000})}
+    catch (error) {
+      const frame=page.frameLocator('iframe.zx-office-frame').first()
+      console.log('Home',await page.locator('.zx-start').isVisible(),'blocked',await page.locator('.zx-create:disabled').count(),
+        'warning',await page.locator('.zx-warning').allTextContents(),'iframe',await page.locator('.zx-office-frame:visible').count(),
+        'title',await frame.locator('.ProseMirror').first().textContent({timeout:1000}).then(x=>x.slice(0,38),()=>null))
+      throw error
+    }
+    const disk=await readFile(file)
+    const draft=await readFile(recovery)
+    await dialog.screenshot({path:join(out,'word-recovery-light.png')})
+    await dialog.getByRole('button',{name:'放弃草稿',exact:true}).click()
+    await page.getByRole('button',{name:'确认放弃'}).waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('.zx-create:enabled').waitFor()
+    assert.ok(draft.equals(await readFile(recovery)))
+    await page.emulateMedia({colorScheme:'dark'})
+    await recent.click()
+    await dialog.screenshot({path:join(out,'word-recovery-dark.png')})
+    await dialog.getByRole('button',{name:'取消',exact:true}).click()
+    await page.locator('.zx-create:enabled').waitFor()
+    await recent.click()
+    await dialog.getByRole('button',{name:'恢复草稿'}).click()
+    const frame=page.frameLocator('iframe.zx-office-frame:visible')
+    await frame.locator('.ProseMirror').first().getByText(/KW-RECOVERED/).first().waitFor()
+    await page.getByText('未保存',{exact:true}).waitFor()
+    assert.ok(disk.equals(await readFile(file)))
+    assert.equal(await page.locator('.zx-warning').count(),0)
+    console.log('PASS Esc, cancel and reopen recovery without changing the original')
+  }else if(process.argv.includes('--tasks')){
     await professionalHomes(page,app,out)
     console.log('PASS professional home tasks and conversation drafts')
   }else{

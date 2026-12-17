@@ -592,7 +592,10 @@ try {
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await page.locator('.zx-start').screenshot({path:resolve(import.meta.dirname,'../.evidence/start-'+version+'.png')})
-  await recent.click()
+  if(process.argv.includes('--word-recovery')){
+    const {verifyWordOpen}=await import('./word-open-test.mjs')
+    await verifyWordOpen({page,file,engine,recent})
+  } else await recent.click()
   const frame=page.frameLocator('iframe.zx-office-frame:not(.zx-sheets-frame):not(.zx-slides-frame)')
   const editor=frame.locator('.ProseMirror').first()
   await editor.getByText(/30 天内付款/).first().waitFor()

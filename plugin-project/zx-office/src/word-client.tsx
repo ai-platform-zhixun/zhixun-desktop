@@ -181,7 +181,7 @@ export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(ki
         if(!groups.getSnapshot().items.some(row=>row.workspaceId===point.workspace&&row.sessionIds.includes(session)))throw Error('来源会话不可用。')
         generation++
         source={...point,path:file.path}
-        await view.request('delivery',{path:file.path})
+        if(await view.request('delivery',{path:file.path})==='cancelled'){source=undefined;return}
         view.hasSession=true
         view.notifyWord()
         show('docs')
