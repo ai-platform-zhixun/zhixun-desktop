@@ -16,6 +16,9 @@ export function groupAsset(){
 const skeleton=JSON.stringify(fileURLToPath(new URL('../../../../KnowWork-research/GenOffice-KW/apps/slides/src/renderer/ai/layout-skeleton.ts',import.meta.url)).replaceAll('\\','/'))
 
 export function groupMain(code,replace){
+  // Python cannot resolve paths inside Electron's app.asar.
+  const office=new URL('../../../../KnowWork-research/KnowWork/runtime-host/plugins/dsh-host/skills/resources/office/',import.meta.url)
+  const scripts=['validate.py','ooxml.py','soffice.py'].map(name=>readFileSync(new URL(name,office),'utf8'))
   const parse="      const parsed = parsePageSpec(String(op?.specJson ?? ''))"
   code=replace(code,parse,`      if(op?.zxTemplate){
         try{
@@ -31,9 +34,10 @@ export function groupMain(code,replace){
       }
 `+parse)
   const cache='        const path = randomUUID()\n        let size=bytes.byteLength'
-  code=replace(code,cache,'        await validateSlidePackage(bytes)\n'+cache)
+  code=replace(code,cache,'        await validateSlidePackage(bytes,zxOfficeScripts)\n'+cache)
   return `import {validateSlidePackage} from ${entry('knowwork.ts')}
 import {extractLayoutSkeleton} from ${skeleton}
+const zxOfficeScripts=${JSON.stringify(scripts)} as const
 `+code
 }
 
@@ -76,6 +80,7 @@ export function groupPanel(code,replace){
           const styleSkill=mode==='free'?undefined:mode==='reference'?'按所附版式、标题位置、色彩和留白生成，原文不作为内容。':
             visualSkill.body+' 视觉规范 '+JSON.stringify(visualSkill.palette)
           zxBrief.current={context:instruction,template:styleSkill?'zx-local':undefined,styleSkill,layout}
+          zxProgress.phase='等待模型规划文稿'
           const count=requestedCount(instruction)
           modelInstruction+='\\n用户已确认新建。直接调用 generate_deck，用 topic 和 approx_pages'+(count?'='+count:'')+
             '，不传 pages，由编辑器规划大纲和逐页生成。原始要求已作为 context 传入。若数字来自用户输入，传 dataSource="user"。保留原始口径和单位，只用可编辑文字和图形。'
