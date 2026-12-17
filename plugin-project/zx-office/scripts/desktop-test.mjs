@@ -763,10 +763,18 @@ try {
       await page.keyboard.press('Control+Home')
       await page.keyboard.type('HUMAN-')
     }else{
-      await editor.focus()
-      await page.keyboard.press('Control+End')
+      // The last paragraph can be outside the generated range. Edit the
+      // requested title itself and check that a live draft was actually present.
+      const title=editor.getByText(/交付验收细则/).first()
+      await title.click()
+      await page.keyboard.press('End')
+      console.log('Word draft active before intervention',!!await busy.count(),
+        'completion already visible',(await editor.innerText()).includes('全部写完'))
+      assert.equal(await busy.count(),1,'The model finished before the test edit')
+      assert.ok(!(await editor.innerText()).includes('全部写完'),'The full result arrived before the test edit')
       await page.keyboard.type('-HUMAN')
       await busy.waitFor({state:'detached'})
+      console.log('Word intervention retained', (await editor.innerText()).includes('-HUMAN'))
       await panel.getByText(/智询已停写/).first().waitFor()
       assert.doesNotMatch(await editor.innerText(),/全部写完|<tool/i)
       console.log('PASS live in-draft edit stopped generation')
