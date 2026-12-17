@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
+import {editCopy,localRules} from '../src/page-copy.ts'
 import {groupAsset} from '../scripts/group-report.mjs'
 import {buildSheet,reflowSheet} from '../src/free-page.ts'
 import {inspectScenes,auditAndFit} from '../src/deck-audit.ts'
@@ -82,4 +83,14 @@ test('local reuse copies only selected slide content and builds an auditable, ed
   assert.doesNotMatch(Buffer.from(codec.unzipSync(output)['ppt/slides/slide1.xml']).toString(),/申请20单|复核15单/)
   const unsafe=codec.zipSync({'ppt/vbaProject.bin':new Uint8Array([3])})
   assert.throws(()=>reuseReference(unsafe,[],codec,[]),/不支持/)
+})
+
+test('copy review removes duplicated claims and editorial instructions without losing commitments',()=>{
+  const source='已确认下月由店长负责试行预约取书'
+  const body=['安排','建议按预约时间核对取书记录','建议按预约时间核对取书记录。','原话（逐字保留）',source,'已确认事项不改写为建议；其他事项须注明。']
+  const repaired=editCopy(body,source)
+  assert.deepEqual(repaired.text,['安排','建议按预约时间核对取书记录',source])
+  assert.equal(repaired.removed,true)
+  assert.doesNotMatch(localRules('到店购买新会员'),/预约|库存|退款/)
+  assert.match(localRules('预约已取'),/批次/)
 })

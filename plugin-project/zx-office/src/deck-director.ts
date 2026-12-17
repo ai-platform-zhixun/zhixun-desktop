@@ -12,12 +12,11 @@ const message=(e:unknown)=>e instanceof Error?e.message:'格式无效'
 const clean=(s:string)=>s.replace(/\s/g,'').normalize('NFKC').replace(/:(?=\d)/g,'')
 const parse=(s:string)=>JSON.parse(s.match(/\{[\s\S]*\}/)?.[0]||'{}')
 const short=(v:unknown)=>typeof v==='string'?v.trim().slice(0,70):''
-const designRules='使用 GenOffice 可编辑页面。仅输出 JSON {"pages":[{"text":["标题","每个独立文本框一项"]}],"boxes":[[x,y,w,h,字号,"颜色","left"]],"shapes":[[x,y,w,h,"颜色","rect"]],"background":"paper"}。'+
-  '画布1280×720，左上原点，单位像素。boxes 与 text 一一对应，先画 shapes 再写文字，颜色只能用 deep 深色、ink 正文、accent 强调、mist 浅色、white、paper。图形可用 rect、ellipse、triangle、chevron、rightArrow。'+
-  '每个文字框不相交，宽度至少汉字数×字号×1.45，高度每行至少字号×2。小字16到21，重点26到46。先设计主要证据相对位置，允许不对称和留白，避免等宽卡片与装饰性图表。'+
-  '文字建议4到9框，每框只表达一个意思。不要外部资源、说明或代码。'
-export const evidenceRules='材料未说明不能改写成业务没有记录。不同批次的预约与履约、下单与退款不可推断余量、差额或比率。新会员不必然属于购买人群。期末库存和期间销量不可直接判断补货。不要推测因果、绩效或趋势。保留已确认安排的原话、时间和负责人，不把确认事项改为建议。额外行动要写“建议”并说清验证依据。'
-
+const designRules='仅输出紧凑 JSON {"pages":[{"text":["标题","可见正文"]}],"boxes":[[x,y,w,h,字号,"颜色","left"]],"shapes":[[x,y,w,h,"颜色","rect"]]}。'+
+  '画布1280×720，左上原点。每句话占一个框，boxes 对应 text，全部为整数坐标，横向每汉字预留字号的1.5倍，高度至少字号的2倍，文字不重叠。正文字号18，标题28，强调30。'+
+  '色名 deep 深、ink 正文、accent 强调、mist 浅、white 白。最多5个底层图形 rect、ellipse、rightArrow。不要用不同长度的装饰条表示数据。'+
+  '克制留白，突出一条判断。除标题，整页以60至120字为宜，最多8段，短句，不要编号、重复句、提示词或对写稿过程的说明。'
+import {editCopy,localRules} from './page-copy.ts'
 export function checkScope(text:string[],query:string){
   const joined=text.join('。')
   for(const part of joined.split(/[。；\n]/)){
@@ -74,17 +73,29 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
   const total=titles.length
   const write=async(i:number,repair?:string)=>{
     const title=titles[i],plan=assignments[i],topic=plan?.topic
+    if(i===0&&brand&&total>1){
+      const text=reportCover(query,title).text
+      if(text.every(t=>t.length<=16)){
+        review({layout:'cover',text})
+        pages[0]={title,idea:'集团封面',text,boxes:[],shapes:[]}
+        if(!repair)done++
+        return
+      }
+    }
     const locked=repair?pages[i].text:undefined
-    const input=topic?topicQuery(query,plan,assignments):query
+    const scoped=topic?topicQuery(query,plan,assignments):query
+    const input=topic?scoped.replace(/已确认[^，。；\n]{2,42}[，。；]?/g,s=>s.includes(topic.name)?s:''):query
     const facts=topic?.facts.map(f=>f.label+f.value)||[]
     const confirmed=query.match(/已确认[^，。；\n]{2,42}/)?.[0]
     const required=confirmed&&i===total-1&&/行动|安排|计划|部署/.test(title)?confirmed:''
-    const prompt=designRules+(brand?'标题预留 [120,20,1000,60,28,"deep"]，所有正文和形状 y 必须大于95。':'标题也由你布局。')+
-      '\n整稿风格和各页构想（仅供设计）'+JSON.stringify({theme,ideas})+
+    const instructions=reference?'仅输出 JSON {"pages":[{"text":["标题","可见正文"]}]}。正文独立短句，不编号、不写提示语，控制在六个短句以内。':designRules+
+      (brand?'首框 [120,20,1000,60,28,"deep"]，正文和形状 y 至少100。':'标题也由你布局。')+
+      '\n风格 '+theme+'。本页构图方向 '+ideas[i]+'。'
+    const prompt=instructions+
       '\n只制作第'+(i+1)+'页。text 首项必须为'+JSON.stringify(title)+'。本页关注 '+focus[i]+'。'+(plan?businessQuestion(title,plan):'')+
-      (i===0&&total>1?'封面仅主题和汇报场合，不要正文。':'用一条有业务价值的判断回答问题，说明证据能支持什么，给出具体核验方法。')+
+      (i===0&&total>1?'封面仅主题和汇报场合，不要正文。':'一句业务判断，一组材料依据，一项可核验建议。')+
       (facts.length?'这些指标逐字保留，标签和数字单位放同一框 '+JSON.stringify(facts)+'。不要额外数字。':'')+
-      (required?'必须单列原话 '+required:'')+evidenceRules+(skills?.rules||'')+
+      (required?'必须单列原话 '+required:'')+localRules(facts.join(''))+(skills?.rules||'')+
       (repair?'\n整稿渲染结果要求返修 '+repair+'。重构图，文字与顺序锁定 '+JSON.stringify(locked):'')
     let error=''
     let recoverable:Sheet|undefined
@@ -94,8 +105,10 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
       const raw=await ask(prompt+error,input,label,!!attempt||!!repair)
       try{
         const draft=parse(raw)
-        const text=locked||recoverable?.text||draft.pages?.[0]?.text||draft.text
-        if(!Array.isArray(text)||text.length<2||text.length>32||text.some(t=>typeof t!=='string'||!t.trim()||t.length>180))throw Error('text 必须是标题和各段可见正文组成的短句数组')
+        const rawText=locked||recoverable?.text||draft.pages?.[0]?.text||draft.text
+        if(!Array.isArray(rawText)||rawText.length<2||rawText.length>32||rawText.some(t=>typeof t!=='string'||!t.trim()||t.length>180))throw Error('text 必须是标题和各段可见正文组成的短句数组')
+        const {text,removed}=editCopy(rawText,query)
+        if(text.length<2)throw Error('请给出一条可供会议决策的结论')
         if(clean(text[0])!==clean(title))throw Error('首框须为指定标题')
         const all=clean(text.join(''))
         if(facts.some(f=>!all.includes(clean(f)))||required&&!all.includes(clean(required)))throw Error('缺少必须逐字保留的原文或指标和单位')
@@ -105,6 +118,12 @@ export async function directDeck(query:string,model:Model,signal:AbortSignal,upd
         const reviewed=review({layout:'pair',text})
         const sheet={title,idea:ideas[i],text,boxes:draft.boxes??draft.pages?.[0]?.boxes,shapes:draft.shapes??draft.pages?.[0]?.shapes??[],background:draft.background}
         recoverable=sheet
+        if(!reference&&removed){
+          pages[i]=reflowSheet(sheet,brand,style,i)
+          counters.repairs++
+          if(!repair)done++
+          return
+        }
         if(!reference)buildSheet(sheet,brand,style)
         if(reviewed.review&&!warnings.includes(i+1))warnings.push(i+1)
         pages[i]=sheet

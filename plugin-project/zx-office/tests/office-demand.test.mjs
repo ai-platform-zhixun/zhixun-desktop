@@ -23,11 +23,11 @@ test('short reports can request instructions once or finish directly without a s
       calls++
       if(calls===1){
         assert.match(system,/needSkills/)
-        assert.doesNotMatch(system,/期末库存视为/)
+        assert.doesNotMatch(system,/区分时点数和期间数/)
         if(requested)return {ok:true,text:'{"needSkills":[3]}'}
       }else{
         assert.doesNotMatch(system,/needSkills/)
-        assert.match(system,/期末库存视为/)
+        assert.match(system,/区分时点数和期间数/)
       }
       return {ok:true,text:JSON.stringify({pages:[page]})}
     },signal,()=>{},access)
@@ -90,10 +90,10 @@ test('outline selects skills and local cover frees both workers for content page
   const result=await planReport(query,async(system,_,signal,label)=>{
     if(label==='大纲'){
       assert.match(system,/经营复盘/)
-      assert.doesNotMatch(system,/期末库存视为/)
+      assert.doesNotMatch(system,/区分时点数和期间数/)
       return {ok:true,text:JSON.stringify({titles,skills:[2,3]})}
     }
-    assert.match(system,/期末库存视为/)
+    assert.match(system,/区分时点数和期间数/)
     assert.doesNotMatch(system,/排名用横向条形/)
     const i=Number(label.match(/\d+/)[0])
     assert.notEqual(i,1)
