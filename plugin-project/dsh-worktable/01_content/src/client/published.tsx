@@ -23,7 +23,6 @@ type PublishedEntry = {
 
 type PublishedWorktable = PublishedEntry & {
   Panel?: (props: PanelProps & { onBack: () => void }) => React.JSX.Element
-  collapseSidebar?: boolean
 }
 
 type MainPanelRoster = {
@@ -95,7 +94,6 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
   {
     id: visualWorkbenchId,
     name: 'published.visual.name',
-    collapseSidebar: true,
     icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
       <rect x="3" y="3" width="8" height="8" rx="2" fill="#2879ef" />
       <rect x="13" y="3" width="8" height="5" rx="2" fill="#00b6a5" />
@@ -154,19 +152,18 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
       sync()
       return dispose
     }, [])
+    const select = (id: string | null) => layout.selectPanel(id, id === null ? undefined : { collapseSidebar: true })
     const toggle = (id: string) => {
       if (id.startsWith('zx-office/')) {
         window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: id.slice('zx-office/'.length) }))
-        layout.selectPanel('zx-office')
+        select('zx-office')
         return
       }
       if (id === 'zx-office' && officePage && layout.panelInfo.getSnapshot().activePanelId === id) {
         window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: 'home' }))
         return
       }
-      const next = layout.panelInfo.getSnapshot().activePanelId === id ? null : id
-      const collapse = publishedWorktables.find(item => item.id === next)?.collapseSidebar
-      layout.selectPanel(next, collapse ? { collapseSidebar: true } : undefined)
+      select(layout.panelInfo.getSnapshot().activePanelId === id ? null : id)
     }
     const toggleExpanded = () => {
       const next = !expanded

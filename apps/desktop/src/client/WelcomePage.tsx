@@ -16,6 +16,22 @@ type Page = 'entry' | 'key' | 'account'
  * @returns welcome pages with fixed bottom actions.
  */
 export function Welcome({ api }: { api: WelcomeApi }) {
+  useEffect(() => {
+    document.documentElement.lang = api.id
+    document.title = api.initialWorkspaceLoading ? workspaceLoadingLabel(api)
+      : (api.employeeKey ? employeeWelcomeLocale(api) : api).messages.welcomeTitle
+  }, [api])
+  if (api.initialWorkspaceLoading) return <>
+    <div className="titlebar" aria-hidden="true" />
+    <main className="workspace-loading" aria-labelledby="workspace-loading-title">
+      <StateDot state="ongoing" size={24} />
+      <p id="workspace-loading-title" role="status">{workspaceLoadingLabel(api)}</p>
+    </main>
+  </>
+  return <SignIn api={api} />
+}
+
+function SignIn({ api }: { api: WelcomeApi }) {
   const { employeeKey } = api
   const { messages: m } = employeeKey ? employeeWelcomeLocale(api) : api
   const [expiryNotice, setExpiryNotice] = useState(false)
@@ -33,7 +49,6 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const [busy, setBusy] = useState(false)
   const [skipping, setSkipping] = useState(false)
   const canSkip = !employeeKey || api.previewSkip === true
-  const workspaceLoading = api.initialWorkspaceLoading === true
   const busyRef = useRef(false)
   const mounted = useRef(true)
   const revision = useRef(0)
@@ -57,9 +72,6 @@ export function Welcome({ api }: { api: WelcomeApi }) {
 
   useEffect(() => {
     mounted.current = true
-    document.documentElement.lang = api.id
-    document.title = m.welcomeTitle
-    if (api.initialWorkspaceLoading) return
     const takeNotice = (): void => {
       void api.takeNotice().then((notice) => {
         if (!mounted.current || notice === undefined) return
@@ -79,18 +91,17 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       showAccount(state)
     })
     return () => { mounted.current = false; stop() }
-  }, [api, m.welcomeTitle])
+  }, [api])
 
   useEffect(() => {
     if (page === 'entry' && visiblePage.current !== 'entry') void api.analytics?.('auth_page_view', {})
     visiblePage.current = page
-    if (workspaceLoading) return
     if (page === 'key') input.current?.focus()
     else if (page === 'entry' && focusEntry.current) {
       focusEntry.current = false
       keyButton.current?.focus()
     }
-  }, [page, api, workspaceLoading])
+  }, [page, api])
 
   useEffect(() => {
     if (copyState !== 'copied' && copyState !== 'failed') return
@@ -184,8 +195,7 @@ export function Welcome({ api }: { api: WelcomeApi }) {
   const title = phase === 'initializing' ? m.welcomeAuthStarting
     : waiting ? m.welcomeAuthWaiting : phase === 'expired' ? m.welcomeAuthExpired
       : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging
-  const heading = workspaceLoading ? 'workspace-loading-title'
-    : page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'
+  const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'
 
   return <>
     {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}
@@ -196,15 +206,11 @@ export function Welcome({ api }: { api: WelcomeApi }) {
         <img src="../../icon.png" width="32" height="32" alt="" draggable={false} />
         <span lang="zh-CN">{employeeWelcomeBrand.zh}</span><span lang="en" className="employee-brand-name">{employeeWelcomeBrand.en}</span>
       </div> : <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />}
-      <div className="workspace-loading" role="status" hidden={!workspaceLoading}>
-        <StateDot state="ongoing" size={24} />
-        <p id="workspace-loading-title">{workspaceLoadingLabel(api)}</p>
-      </div>
-      <div id="tagline" className="tagline" hidden={workspaceLoading || page !== 'entry'}>
+      <div id="tagline" className="tagline" hidden={page !== 'entry'}>
         <h1 id="welcome-heading"><span>{m.welcomeTaglineBefore}</span><em>{m.welcomeTaglineBrand}</em><span>{m.welcomeTaglineAfter}</span></h1>
         <p id="welcome-description">{m.welcomeDescription}</p>
       </div>
-      <form id="key-form" className="key-form" hidden={workspaceLoading || page !== 'key'} noValidate onSubmit={(event) => { void saveKey(event) }} aria-busy={busy}>
+      <form id="key-form" className="key-form" hidden={page !== 'key'} noValidate onSubmit={(event) => { void saveKey(event) }} aria-busy={busy}>
         <header className="key-heading"><h1 id="key-title">{m.welcomeKeyTitle}</h1><p id="key-description">{m.welcomeKeyDescription}</p></header>
         <div className="key-field">
           <label className="visually-hidden" htmlFor="key-input">{m.welcomeKeyPlaceholder}</label>
@@ -218,14 +224,14 @@ export function Welcome({ api }: { api: WelcomeApi }) {
         </div>
       </form>
       <section id="auth-page" className={`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`}
-        hidden={workspaceLoading || page !== 'account'} aria-live="polite">
+        hidden={page !== 'account'} aria-live="polite">
         <h1 id="auth-status">{title}</h1>
         <p id="auth-description" hidden={!waiting && phase !== 'expired'}>{waiting ? m.welcomeAuthWaitingDescription : m.welcomeAuthExpiredDescription}</p>
         <button id="auth-copy" className="copy-link" type="button" hidden={!waiting} disabled={!waiting || (copyState === 'busy' || copyState === 'copied')} onClick={() => { void copyLink() }}>
           {copyState === 'copied' ? m.welcomeAuthCopied : copyState === 'failed' ? m.welcomeAuthCopyFailed : m.welcomeAuthCopyLink}
         </button>
       </section>
-      <div id="auth-actions" className="actions" hidden={workspaceLoading || page !== 'account'}>
+      <div id="auth-actions" className="actions" hidden={page !== 'account'}>
         <button id="auth-loading" className="primary" type="button" hidden={failed} disabled aria-label={m.welcomeAuthExchanging}>
           <StateDot state="ongoing" size={16} className="welcome-loading" />
         </button>
@@ -235,13 +241,13 @@ export function Welcome({ api }: { api: WelcomeApi }) {
           disabled={cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)}
           onClick={() => { void cancel() }}>{m.welcomeAuthCancel}</button>
       </div>
-      <div id="entry-actions" className="actions" hidden={workspaceLoading || page !== 'entry'}>
+      <div id="entry-actions" className="actions" hidden={page !== 'entry'}>
         {!employeeKey && <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>}
         <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
         {employeeKey && canSkip && <button id="preview-skip" className="secondary" type="button" disabled={busy}
           onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>}
       </div>
-      <div id="key-actions" className="actions" hidden={workspaceLoading || page !== 'key'}>
+      <div id="key-actions" className="actions" hidden={page !== 'key'}>
         <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>
           {employeeKey && busy && !skipping ? (api.id === 'zh-CN' ? '正在验证员工 Key' : 'Verifying employee key') : m.welcomeKeySave}
         </button>

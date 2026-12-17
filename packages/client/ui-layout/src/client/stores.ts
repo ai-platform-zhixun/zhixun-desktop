@@ -9,6 +9,12 @@ import {
   SIDEBAR_AUTO_COLLAPSE, SIDEBAR_DEFAULT, SIDEBAR_DRAWER_BREAKPOINT, SIDEBAR_MAX, SIDEBAR_MIN,
 } from './columns.ts'
 
+// Artifact cards, fallback launchers and older plugins can select a workbench
+// directly without going through the drawer or passing presentation options.
+const workbenchPanels = new Set<string>([
+  'zx-office', 'wt-development-sample', 'zx-visual-workbench', 'zx-code-workbench',
+])
+
 /**
  * Transient layout preferences. Responsive concessions never rewrite widths;
  * the right panel's expanded state belongs to its occupant.
@@ -96,7 +102,8 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
     actions: {
       selectPanel: (d, panelId: MainPanelId | null, options?: PanelSelectionOptions) => {
         if (d.panelInfo.activePanelId !== panelId) {
-          d.layoutInfo.panelSidebarOpen = panelId !== null && options?.collapseSidebar === true ? false : null
+          const collapse = panelId !== null && (workbenchPanels.has(panelId) || options?.collapseSidebar === true)
+          d.layoutInfo.panelSidebarOpen = collapse ? false : null
         }
         d.panelInfo.activePanelId = panelId
         if (d.layoutInfo.viewportWidth < SIDEBAR_DRAWER_BREAKPOINT) d.layoutInfo.narrowExpanded = false

@@ -82,6 +82,31 @@ describe('main panel selection', () => {
   const panelA = 'panel-a' as MainPanelId
   const panelB = 'panel-b' as MainPanelId
 
+  it('opens every workbench with the host sidebar closed even without drawer options', () => {
+    const { store, actions } = createLayoutStore().create()
+    const layout = () => store.getSnapshot().layoutInfo
+    actions.setSidebar(360)
+    for (const id of ['wt-development-sample', 'zx-code-workbench', 'zx-visual-workbench', 'zx-office']) {
+      const workbench = id as MainPanelId
+      actions.selectPanel(workbench)
+      expect(layout().panelSidebarOpen, id).toBe(false)
+      actions.setViewportWidth(760)
+      actions.setViewportWidth(1440)
+      expect(layout().panelSidebarOpen).toBe(false)
+      actions.toggleSidebar()
+      actions.selectPanel(workbench)
+      expect(layout().panelSidebarOpen).toBe(true)
+    }
+    actions.selectPanel(panelA)
+    expect(layout()).toMatchObject({ sidebar: 360, panelSidebarOpen: null })
+    actions.selectPanel(null)
+    actions.toggleSidebar()
+    actions.selectPanel('zx-office' as MainPanelId)
+    actions.toggleSidebar()
+    actions.selectPanel(null)
+    expect(layout()).toMatchObject({ sidebar: 0, panelSidebarOpen: null })
+  })
+
   it('temporarily closes the sidebar for an immersive panel and preserves the previous width', () => {
     const { store, actions } = createLayoutStore().create()
     actions.setSidebar(400)
