@@ -40,7 +40,7 @@ export async function verifyGroup({page,out,app}){
             const titles=['运营例会','经营概览','客流','转化','库存','门店活动','线上商城','预约取书','风险','行动安排']
             send({type:'delta',text:JSON.stringify({titles})})
             send({type:'done'})
-          }else if(window.probe.started===2)send({type:'delta',text:'{"pages":['})
+          }else if(window.probe.started===2)send({type:'delta',text:'{"pages":[{"text":["经营概览","到店人数逐周增长'})
           return
         }
         if(window.probe.started===2){
@@ -78,6 +78,18 @@ export async function verifyGroup({page,out,app}){
     await status.filter({hasText:'已通过 1 / 10 页'}).filter({hasText:'撰写第 2 页'}).filter({hasText:'撰写第 3 页'}).waitFor({timeout:8000})
     assert.equal(await status.count(),1)
     assert.equal(await status.locator('.zx-slide-detail').count(),2)
+    const outline=status.locator('.zx-slide-record').first()
+    await outline.getByText('文稿大纲',{exact:true}).click()
+    await outline.locator('.ai-md-h').filter({hasText:'第 10 页　行动安排'}).waitFor()
+    await outline.locator('summary').click()
+    assert.equal(await status.locator('.zx-slide-draft').count(),0)
+    assert.doesNotMatch(await status.innerText(),/到店人数逐周增长/)
+    const first=status.locator('.zx-slide-detail summary').first()
+    await first.click()
+    await status.locator('.zx-slide-draft').filter({hasText:'到店人数逐周增长'}).waitFor()
+    assert.equal(await status.locator('.zx-slide-detail[open]').count(),1)
+    await first.click()
+    await status.locator('.zx-slide-draft').waitFor({state:'detached'})
     assert.ok(await status.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))
     assert.doesNotMatch(await status.innerText(),/hidden|\{"pages"/)
     for(const [theme,width] of [['light',1024],['dark',760]]){
@@ -85,7 +97,7 @@ export async function verifyGroup({page,out,app}){
       await page.emulateMedia({colorScheme:theme})
       await page.waitForTimeout(400)
       assert.ok(await status.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
-      await frame.locator('.ai-dock').screenshot({path:join(out,'ppt-chat-'+theme+'.png'),scale:'css'})
+      await status.screenshot({path:join(out,'ppt-chat-'+theme+'.png'),scale:'css'})
     }
     await frame.locator('.ai-stop-btn').click()
     await status.waitFor({state:'detached'})

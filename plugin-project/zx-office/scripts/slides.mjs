@@ -3,6 +3,7 @@ import { slideGeneration } from './slides-generation.mjs'
 import { groupMain,groupPanel } from './group-report.mjs'
 
 const editor = readFileSync(new URL('../src/slides-editor.ts', import.meta.url), 'utf8')
+const reviewPrompt = '审校整份演示文稿，逐页检查错别字、语句、数据计算、逻辑和前后表述是否一致。按页码列出原文、问题和建议改法。只依据文稿，需外部资料确认的内容标为待核实，不联网，不修改原文。'
 
 /** Adapt only the pinned Slides renderer. The shell owns AI, document IPC and storage. */
 export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles) {
@@ -67,8 +68,22 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
     return groupMain(code,replace)
   }
   if (!file.includes('/renderer/')) return code
-  if (file.endsWith('/App.tsx') || file.endsWith('/components/RibbonHomeTab.tsx'))
+  if (file.endsWith('/App.tsx') || file.endsWith('/components/RibbonHomeTab.tsx')) {
     code=code.replaceAll('Genspark AI','智询')
+    const imageTip = code.indexOf("data-tip={t('aiImageBtn')}")
+    const start = code.lastIndexOf('<button',imageTip)
+    const end = code.indexOf('</button>',imageTip)
+    if(start<0 || end<0 || !code.slice(start,end).includes("t('aiImagePrompt')"))
+      throw Error('Unknown Slides image action')
+    change(code.slice(start,end+'</button>'.length),'')
+  }
+  if (file.endsWith('/i18n/ai/zh.ts')) {
+    change("aiBeautifyPrompt: '美化这一页幻灯片:优化排版、配色和字体层级,使页面更专业美观'",
+      "aiBeautifyPrompt: '请直接美化当前页。先读取本页元素，根据位置、尺寸和样式调整对齐、留白、配色和字号层级。保留原文及所有数字，不纠错，不改其他页，不生成新页。'")
+    change("aiFactCheckBtn: 'AI 事实核查'", "aiFactCheckBtn: 'AI 内容审校'")
+    change("aiFactCheckPrompt: '核查这份幻灯片的内容:检查数据、日期、名称和论断是否属实,指出并纠正错误'",
+      'aiFactCheckPrompt: '+JSON.stringify(reviewPrompt))
+  }
   if (file.endsWith('/App.tsx')) {
     change('      setDirty(false)\n      setInkTool', '      setDirty(!!result.recovered)\n      setInkTool')
     change('slides: RenderSlide[]; defaultFont?: string } | null)', 'slides: RenderSlide[]; defaultFont?: string; recovered?:boolean } | null)')
@@ -91,14 +106,21 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
     change('  })\n}\n\n/** Export base name:', '    return r.ok\n  })\n}\n\n/** Export base name:')
   }
   if (file.endsWith('/ai/slide-qc.ts')) {
+    // The desktop model bridge rejects images even for vision-capable providers.
+    change('  return endpointSupportsVision(settings)', '  return false')
     change('    executeTool: full.executeTool,',`    executeTool: (call,signal) => QC_TOOL_ALLOWLIST.has(call.name)
       ? full.executeTool(call,signal)
       : Promise.resolve({output:'Only read_slide and execute_slide_script are available during review.',isError:true,mutated:false}),`)
   }
   if (file.endsWith('/ai/slides-skill.ts')) {
+    change('export interface DeckAccess {','export interface DeckAccess {\n  zxReviewOnly?: () => boolean')
+    change('      const hidden = hiddenMediaTools(access)', `      if(access.zxReviewOnly?.()) return TOOLS.filter(t=>t.name==='read_slide')
+      const hidden = hiddenMediaTools(access)`)
     change('const styleTemplateName = String(call.input.style_template', 'const styleTemplateName = access.zxBrief?.()?.template || String(call.input.style_template')
     change("const context = String(call.input.context ?? '').trim() || undefined", "const context = access.zxBrief?.()?.context || String(call.input.context ?? '').trim() || undefined")
-    change('    executeTool: (call, signal) => executeTool(access, call, state, signal),',`    executeTool: (call, signal) => hiddenMediaTools(access).has(call.name)
+    change('    executeTool: (call, signal) => executeTool(access, call, state, signal),',`    executeTool: (call, signal) => access.zxReviewOnly?.() && call.name!=='read_slide'
+      ? Promise.resolve({output:'内容审校仅可读取幻灯片。',isError:true,mutated:false})
+      : hiddenMediaTools(access).has(call.name)
       ? Promise.resolve({output:'Media search and external downloads are unavailable.',isError:true,mutated:false})
       : executeTool(access, call, state, signal),`)
     change('  const hidden = new Set<string>()', "  const hidden = new Set(['web_search','image_search','generate_image','insert_web_image','replace_image','analyze_media'])")
@@ -106,6 +128,8 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
       String.raw`return systemPrompt + '\n\nLocal editor: do not search, download or generate images. Use native text and shapes. Leave image_queries empty. A new deck can be created directly from a complete user brief. Do not overwrite a deck when the user requests additional slides: use insert_mode append.' + redact`)
   }
   if (file.endsWith('/ai/AiPanel.tsx')) {
+    change('    const access: DeckAccess = {',`    const access: DeckAccess = {
+      zxReviewOnly:()=>instructionRef.current===${JSON.stringify(reviewPrompt)},`)
     const start=code.indexOf('      searchImages: async (query: string, maxResults: number) => {')
     const end=code.indexOf('      saveStyleTemplate: async (name, data) => {', start)
     if(start<0||end<start)throw Error('Unknown Slides image or sidecar hooks')

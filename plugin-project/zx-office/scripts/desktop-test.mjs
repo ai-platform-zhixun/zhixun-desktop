@@ -261,6 +261,36 @@ try {
   }
   const drawer=page.locator('.dsh-wt_publishedDrawer')
   const entry=drawer.getByRole('button',{name:/文档工作台|Document workbench/})
+  const expandSidebar=page.getByRole('button',{name:/^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i}).first()
+  const sidebarWidth=()=>page.locator('[style*="--dsh-windows-sidebar-width"]:not([data-animating])')
+    .evaluate(frame=>parseFloat(getComputedStyle(frame).gridTemplateColumns))
+  const expectCollapsed=async()=>{
+    await expandSidebar.waitFor()
+    assert.equal(await sidebarWidth(),0)
+  }
+  // Measure the first layout after selection, before a closing animation could
+  // hide an initially visible workspace from the settled-width assertion.
+  const enterWorkbench=async button=>{
+    const frame=page.locator('[style*="--dsh-windows-sidebar-width"]')
+    const firstWidth=await frame.evaluateHandle(el=>{
+      const result={width:null}
+      const observer=new MutationObserver(()=>{
+        if(!el.hasAttribute('data-sidebar-collapsed'))return
+        observer.disconnect()
+        result.width=parseFloat(getComputedStyle(el).gridTemplateColumns)
+      })
+      observer.observe(el,{attributes:true,attributeFilter:['data-sidebar-collapsed']})
+      return {result,observer}
+    })
+    try{
+      await button.click()
+      await expectCollapsed()
+      assert.equal(await firstWidth.evaluate(({result})=>result.width),0)
+    }finally{
+      await firstWidth.evaluate(({observer})=>observer.disconnect())
+      await firstWidth.dispose()
+    }
+  }
   if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
   const icon=entry.locator('.dsh-wt_publishedIcon')
   const captureIcon=async (label,locator)=>{
@@ -278,14 +308,36 @@ try {
   }
   await entry.waitFor()
   if (integrated) {
-    for(const name of ['数图工作台','代码知识工作台','文档工作台']){
+    for(const name of ['个人工作台','数图工作台','代码知识工作台','文档工作台']){
       const button=drawer.getByRole('button',{name:new RegExp(name)})
       await button.first().waitFor()
       assert.equal(await button.count(),1)
     }
-    await drawer.getByRole('button',{name:/代码知识工作台/}).click()
+    if(process.argv.includes('--workbenches')){
+      const original=await sidebarWidth()
+      assert.ok(original>0)
+      const personal=drawer.getByRole('button',{name:/个人工作台/})
+      await enterWorkbench(personal)
+      await page.locator('.dsh-wt_publishedPage').waitFor()
+      await page.locator('.dsh-wt_publishedBack').click()
+      await entry.waitFor()
+      assert.equal(await sidebarWidth(),original)
+      await enterWorkbench(drawer.getByRole('button',{name:/数图工作台/}))
+      await page.locator('.vw-gallery-sidebar').waitFor()
+      await expandSidebar.click()
+      await personal.waitFor()
+      assert.equal(await sidebarWidth(),original)
+      await enterWorkbench(personal)
+      await page.locator('.dsh-wt_publishedPage').waitFor()
+      await page.locator('.dsh-wt_publishedBack').click()
+      await entry.waitFor()
+      assert.equal(await sidebarWidth(),original)
+      console.log('PASS personal and visual workbenches, manual reveal, switch, re-entry and exit')
+    }
+    await enterWorkbench(drawer.getByRole('button',{name:/代码知识工作台/}))
     await page.locator('.ck-app').waitFor()
     await page.getByRole('button',{name:'员工配置怎么回退？'}).waitFor({timeout:35000})
+    await expectCollapsed()
     await page.getByRole('button',{name:'返回智询会话'}).first().click()
     await page.locator('.ck-app').waitFor({state:'hidden'})
     if (!await entry.isVisible()) await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
@@ -306,7 +358,7 @@ try {
       await captureIcon('rail',entry)
       console.log('PASS collapsed document icon')
     }else console.log('Sidebar hidden by desktop shell')
-    await page.getByRole('button',{name:/^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i}).first().click()
+    await expandSidebar.click()
     await page.waitForTimeout(550)
     await entry.waitFor()
 
@@ -323,7 +375,7 @@ try {
   const select=async product=>{
     if(!await page.locator('.zx-office').isVisible()){
       if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
-      await entry.click()
+      await enterWorkbench(entry)
       await page.locator('.zx-office').waitFor()
     }
     if(await page.locator('.zx-status').isVisible())await goHome(page)
@@ -356,7 +408,15 @@ try {
     console.log('PASS three ribbon modes',await page.locator('.zx-office').getAttribute('class'))
   }
   if(process.argv.includes('--homes')){
+    const originalWidth=await sidebarWidth()
+    assert.ok(originalWidth>0)
     await select('Word')
+    await expectCollapsed()
+    await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    await entry.waitFor()
+    assert.equal(await sidebarWidth(),originalWidth)
+    await select('Word')
+    await expectCollapsed()
     const nav=page.locator('.zx-actions nav')
     const tab=name=>nav.getByRole('button',{name,exact:true})
     const active=name=>nav.locator('[aria-current=page]').filter({hasText:name}).waitFor()
@@ -373,6 +433,7 @@ try {
       await capture(i)
     }
     await page.getByTitle('固定到工作台抽屉',{exact:true}).click()
+    await expandSidebar.click()
     await manage.click()
     assert.equal(await first.innerText(),'文字')
     await dialog.getByTitle('下移文字',{exact:true}).click()
@@ -385,18 +446,32 @@ try {
     await finish()
     await entry.click()
     await active('办公首页')
+    await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    await entry.waitFor()
+    assert.equal(await sidebarWidth(),originalWidth)
     const shortcut=drawer.getByTitle('文字',{exact:true})
-    await shortcut.click()
+    await enterWorkbench(shortcut)
     await active('文字')
+    await expandSidebar.click()
     await page.locator('.zx-pin[aria-pressed=true]').click()
     await shortcut.waitFor({state:'detached'})
     await manage.click()
     await dialog.getByRole('button',{name:'恢复默认'}).click()
     await finish()
-    await tab('办公首页').click()
+    await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    await entry.waitFor()
+    console.log('PASS temporary sidebar collapse from home and pinned shortcut, restored width',originalWidth)
     console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
   }
-  if(process.argv.includes('--office-transfer')){
+  if(process.argv.includes('--ppt-actions')){
+    assert.ok(integrated&&live,'Use an isolated preview and the approved model')
+    await select('PPT')
+    const {verifySlideActions}=await import('./slides-actions-test.mjs')
+    await verifySlideActions(page,resolve(import.meta.dirname,'../.evidence'))
+    await checkCounters(page.frameLocator('.zx-slides-frame'),'PPT')
+    await verifyLayout(page.frameLocator('.zx-slides-frame'))
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--office-transfer')){
     assert.ok(integrated&&live,'Use an isolated preview and the approved model')
     if(await page.locator('.zx-start').isVisible())await page.getByRole('button',{name:'返回智询',exact:true}).click()
     const marker='ZX-COPY-'+randomUUID().slice(0,8)
@@ -418,6 +493,7 @@ try {
       await action.click({timeout:180000})
       const status=page.locator('.zx-'+kind+' footer')
       await status.filter({hasText:'工作副本'}).waitFor({timeout:30000})
+      await expectCollapsed()
       assert.ok((await status.innerText()).includes(marker))
       if(name==='Word'){
         await page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first().getByText(/KW-001/).first().waitFor()
@@ -442,6 +518,7 @@ try {
     const draft=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
     await draft.getByText('经营会议纪要').first().waitFor()
     await draft.getByText(marker,{exact:false}).first().waitFor()
+    await expectCollapsed()
     await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
     assert.equal(await digest(),expected)
     console.log('PASS generated Markdown card to unsaved Word, heading and unique marker retained')
@@ -614,6 +691,18 @@ try {
   const editor=frame.locator('.ProseMirror').first()
   await editor.getByText(/30 天内付款/).first().waitFor()
   const panel=frame.locator('.ai-dock')
+  if(process.argv.includes('--drawer')){
+    await expectCollapsed()
+    await panel.first().waitFor()
+    const bounds=await frame.owner().boundingBox()
+    assert.ok(bounds && Math.abs(bounds.x)<2,'Word should start at the window edge')
+    for(const colorScheme of ['dark','light']){
+      await page.emulateMedia({colorScheme})
+      await page.screenshot({path:resolve(import.meta.dirname,'../.evidence/office-sidebar-'+version+'-'+colorScheme+'.png'),
+        clip:{x:0,y:0,width:600,height:330},scale:'css'})
+    }
+    console.log('PASS host sidebar hidden, Word assistant visible, editor left edge',bounds.x)
+  }
   assert.equal(await panel.locator('.ai-msg-user').count(),0)
   console.log('PASS drawer, home, synthetic DOCX and empty Word panel')
   if (process.argv.includes('--ribbon')) {
@@ -639,6 +728,7 @@ try {
       }))
       const width=await band.evaluate(el=>el.clientWidth)
       assert.ok(width>0 && width<=1024)
+      await expectCollapsed()
       await right.click()
       await left.waitFor()
       await page.waitForTimeout(650)
@@ -868,6 +958,7 @@ try {
     await text.fill('# 会议纪要\n\n'+marker)
     await page.getByRole('button',{name:'创建 Word 草稿',exact:true}).click()
     await page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first().getByText(marker).waitFor()
+    await expectCollapsed()
     await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
     console.log('PASS chat reply, review and new unsaved Word draft')
   }

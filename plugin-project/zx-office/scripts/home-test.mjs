@@ -61,7 +61,7 @@ try {
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
-    apply({layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+    apply({layout:{selectPanel:(panel,options)=>{window.selection={panel,options}}},effect:f=>f(),
       ...(window.checkTasks?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
       slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
         if(key==='zx-office')root.render(createElement(C))
@@ -125,6 +125,7 @@ try {
     console.log('PASS Esc, cancel and reopen recovery without changing the original')
   }else if(process.argv.includes('--tasks')){
     await professionalHomes(page,app,out)
+    assert.deepEqual(await page.evaluate(()=>window.selection),{panel:'zx-office',options:{collapseSidebar:true}})
     console.log('PASS professional home tasks and conversation drafts')
   }else{
   const recent=page.locator('.zx-docs button').first()

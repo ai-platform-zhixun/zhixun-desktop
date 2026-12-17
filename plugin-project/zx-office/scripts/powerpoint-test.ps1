@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][string]$Sample, [switch]$CompleteDeck,
-  [ValidateSet(4,10,20,35)][int]$ExpectedPages=4)
+  [ValidateSet(2,4,10,20,35)][int]$ExpectedPages=4)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot\..\.evidence").Path
 if($Sample -notmatch '^slides-[0-9]+\.pptx$'){throw 'Only synthetic PPTX samples are supported'}

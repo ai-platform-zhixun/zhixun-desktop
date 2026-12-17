@@ -1,5 +1,9 @@
 # zx-office 文档工作台
 
+- PPT 功能区和页面快捷栏同步隐藏 AI 配图。AI 内容审校逐页列出修改建议，保留原文。AI 美化依据当前页的元素和样式排版，不附带页面截图。合成样本使用本机 python-pptx。运行 `node scripts/native-test.mjs --slides --ppt-actions` 检查工具权限，再用指定目录和哈希的隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --ppt-actions --ribbon`。对另存的两页样本运行 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck -ExpectedPages 2`。
+
+- PPT 生成默认按启动顺序逐行显示真实操作与用时，保留可折叠摘要和缩进竖线。完成或失败在原行更新，重试另起一行。点开对应操作才按可见文稿字段流式显示大纲、页标题和正文，不展示更新次数。内部推理、工具参数、排版 JSON 和用量不进入界面或历史。保活信号不计作模型更新，写入结果以编辑器回执为准。运行 `node scripts/native-test.mjs --slides --progress` 和 `node scripts/native-test.mjs --slides --group --parallel-progress`，在隔离桌面整稿验收命令中追加 `--stream` 检查实际增量和回看。
+
 - v0.22.0 起，三种专业助手复用引擎已有的区域标记，禁止为显示标记切换到接管模式。Word 用审阅窗格，Excel 只展示已应用的计划，PPT 按页面路径和对象标识定位。PPT 自动恢复由工作台确认，取消保留副本，人工编辑后由引擎拒绝旧快照。串行运行 `node scripts/native-test.mjs --slides --review-edits` 和 `node scripts/native-test.mjs --sheets --rapid --conflict --review-edits`，Word 运行 `node scripts/native-test.mjs --sessions --recovery`。隔离候选桌面运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --live --word-recovery --review-edits`，只用合成文件。
 
 - PPT 生成改动运行 `node --test tests/slides-progress.test.mjs` 和 `node scripts/native-test.mjs --slides --progress`，核对慢响应、断流、停止及大纲失败后的请求数。完整生成需在获准的模型环境用独立桌面预览从空白文稿输入合成要求，核对进度、逐页可编辑内容、另存、重开与历史。使用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查四页合成样本。追加一页和完整生成分别记录。

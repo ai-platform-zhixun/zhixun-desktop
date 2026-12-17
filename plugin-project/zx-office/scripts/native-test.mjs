@@ -10,8 +10,13 @@ const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
 let service = new OfficeService(join(temp,'engine'),undefined,undefined,require('electron'))
 const origin = 'dsh-app://app'
-let app,wordFixture
+let app,wordFixture,slidesHost
 try {
+  if(process.argv.includes('--slides')&&process.argv.includes('--ppt-actions')&&process.argv.includes('--live')){
+    const {mountSlidesHost}=await import('./slides-actions-test.mjs')
+    slidesHost=await mountSlidesHost()
+    service=new OfficeService(join(temp,'engine'),slidesHost,undefined,require('electron'))
+  }
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
   const demo=process.argv.includes('--turn') && process.argv.includes('--show')
@@ -136,6 +141,9 @@ try {
     await second.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
     await second.addScriptTag({content:fixture.outputFiles[0].text})
     await verifyUnified({app,page:second,out,restarted:true})
+  }else if(slides&&process.argv.includes('--ppt-actions')){
+    const {verifySlideActions}=await import('./slides-actions-test.mjs')
+    await verifySlideActions(page,out,app,!!slidesHost)
   }else if(slides&&process.argv.includes('--group')){
     const {verifyGroup}=await import('./deck-design-test.mjs')
     await verifyGroup({page,out,app})
@@ -382,5 +390,6 @@ try {
   await app?.close()
   await wordFixture?.close()
   service.close()
+  await slidesHost?.close()
   await rm(temp,{recursive:true,force:true,maxRetries:10,retryDelay:400})
 }

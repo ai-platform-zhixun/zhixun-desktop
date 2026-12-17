@@ -13,7 +13,7 @@ import { askRecovery } from './recovery-dialog'
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces']
 type Context = WordClient & {
-  layout: { selectPanel(panel: string | null): void }
+  layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
     register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
@@ -223,7 +223,7 @@ export function apply(ctx: Context) {
       page=kind
       publish()
       navigation.dispatchEvent(new Event('change'))
-      ctx.layout.selectPanel(name)
+      ctx.layout.selectPanel(name, { collapseSidebar: true })
     })
     const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
     const removeReply=ctx.slots.inject('conversation.chat.assistant-actions',()=>ctx.slots.register({
