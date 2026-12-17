@@ -22,15 +22,33 @@ export function groupMain(code,replace){
   change("      const parsed = parsePageSpec(String(op?.specJson ?? ''))",`      if(op?.zxReport){
         try{
           const stats={adjusted:0}
-          const bytes=await renderReport(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,{DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip},stats,async pages=>(await buildDynamicDeck({pages},{fontMetrics:getFontMetrics(),fetchImage:async()=>null})).bytes)
+          const codec={DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip}
+          const selected=[]
+          const raw=await renderReport(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,codec,stats,async pages=>{
+            const specs=pages.map((page,i)=>{
+              const result=parsePageSpec(JSON.stringify(page))
+              if(!result.ok||result.spec.elements.length!==page.elements.length)throw Error('第'+(i+1)+'页规格校验失败')
+              return result.spec
+            })
+            return (await buildDynamicDeck({pages:specs},{fontMetrics:getFontMetrics(),fetchImage:async()=>null})).bytes
+          },op.zxTemplate,selected)
+          const {bytes,before,checks}=await auditAndFit(raw,codec,async data=>{
+            const metrics=getFontMetrics()
+            const {deck}=await openPptx(data)
+            const audit=await nativeDeckAudit(data,{metrics})
+            return deck.slides.map((slide,i)=>({
+              nodes:buildRenderSlide(slide,deck.size,{fitWidthPx:1280,metrics,slideNo:i+1}).nodes,
+              findings:audit[i].findings
+            }))
+          },stats)
           const path='report-'+randomUUID()
           let size=bytes.byteLength
           for(const data of issuedGeneratedPages.values())size+=data.byteLength
           if(size>128*1024*1024)return {ok:false,error:'生成缓存已满，请稍后重试。'}
           issuedGeneratedPages.set(path,bytes)
           setTimeout(()=>issuedGeneratedPages.delete(path),600000).unref()
-          return {ok:true,marker:GENERATED_PAGE_PREFIX+path,adjusted:stats.adjusted}
-        }catch(e){return {ok:false,error:e instanceof Error&&/^第[0-9]+页/.test(e.message)?e.message:'本地模板构建失败，请检查版式及内容。'}}
+          return {ok:true,marker:GENERATED_PAGE_PREFIX+path,adjusted:stats.adjusted,before,checks,selected}
+        }catch(e){return {ok:false,error:e instanceof Error&&/^(第[0-9]+页|参考模板)/.test(e.message)?e.message:'本地模板构建失败，请检查版式及内容。'}}
       }
       const parsed = parsePageSpec(String(op?.specJson ?? ''))`)
   change('        const base = await openPptx(perPage[0]!.bytes)',`        if(pageMarkers.length===1&&pageMarkers[0].startsWith(GENERATED_PAGE_PREFIX+'report-')){
@@ -39,7 +57,8 @@ export function groupMain(code,replace){
           return perPage[0]!
         }
         const base = await openPptx(perPage[0]!.bytes)`)
-  return `import {buildDeckPptx as buildDynamicDeck} from '@genoffice/pipelines/slides'
+  return `import {auditAndFit} from ${entry('deck-audit.ts')}
+import {auditDeck as nativeDeckAudit,buildDeckPptx as buildDynamicDeck} from '@genoffice/pipelines/slides'
 import {renderReport} from ${entry('report-engine.ts')}
 import {DOMParser as GroupParser,XMLSerializer as GroupSerializer} from ${dep('@xmldom/xmldom')}
 import {zipSync as groupZip,unzipSync as groupUnzip} from ${dep('fflate')}
@@ -78,15 +97,26 @@ export function groupPanel(code,replace){
     zxReportAbort.current?.abort()`)
   change('  const newChat = () => {',`  const newChat = () => {
     if(zxReportAbort.current)return
+    zxSetReference(null)
     zxSetChoice('auto')`)
   change('              <AiSkillsMenu',`              {!currentFilePath && !historicChat.length && (!chat.length || chat.at(-1)?.error) && slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
-                <select aria-label="PPT 生成风格" title="新建演示文稿时使用。智能选择会根据要求决定是否使用集团模板。" value={zxChoice}
-                  onChange={e=>zxSetChoice(e.target.value as Choice)} disabled={busy}
+                <select aria-label="PPT 生成风格" title="新建演示文稿时使用。智能选择会根据要求决定是否使用集团模板。" value={zxReference?'reference':zxChoice}
+                  onChange={e=>{
+                    if(e.target.value==='reference'){zxTemplatePicker.current?.click();return}
+                    zxSetReference(null);zxSetChoice(e.target.value as Choice)
+                  }} disabled={busy}
                   style={{background:'transparent',color:'inherit',border:0,fontSize:12,maxWidth:108,cursor:'pointer'}}>
                   {Object.entries(modes).map(([id,label])=><option key={id} value={id} style={{color:'CanvasText',background:'Canvas'}}>{label}</option>)}
+                  <option value="reference" style={{color:'CanvasText',background:'Canvas'}}>{zxReference?zxReference.name:'使用本地 PPT 模板…'}</option>
                 </select>}
+              <input type="file" hidden ref={zxTemplatePicker} accept=".pptx,.potx" aria-label="选择本地参考模板" onChange={e=>{
+                const file=e.currentTarget.files?.[0]
+                if(file)zxSetReference(file)
+                e.currentTarget.value=''
+              }}/>
               <AiSkillsMenu`)
-  return `import {modes,createsReport,reportMode,type Choice} from ${entry('report-style.ts')}
+  return `import {directDeck} from ${entry('deck-director.ts')}
+import {modes,createsReport,reportMode,type Choice} from ${entry('report-style.ts')}
 import {composeReport} from ${entry('report-compose.ts')}
 import {requestedCount,fillSlots} from ${entry('group-plan.ts')}
 import {planReport} from ${entry('group-author.ts')}\n`+code

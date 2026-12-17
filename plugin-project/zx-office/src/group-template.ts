@@ -168,8 +168,8 @@ function renderPage(doc:Document,page:FilledSlide,number:number){
 }
 
 /** Only the trusted, build-pinned resource reaches the XML parser. Model fields are text nodes. */
-export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={adjusted:0},overlays:(Uint8Array|undefined)[]=[]){
-  const pages=parseReport(plan).map(fillSlots)
+export function buildGroupDeck(source:Uint8Array,plan:string,codec:Codec,stats={adjusted:0},overlays:(Uint8Array|undefined)[]=[],direct?:FilledSlide[]){
+  const pages=direct??parseReport(plan).map(fillSlots)
   const original=codec.unzipSync(source)
   const files={...original}
   const read=(key:string)=>new codec.DOMParser().parseFromString(Buffer.from(original[key]).toString('utf8'),'application/xml')

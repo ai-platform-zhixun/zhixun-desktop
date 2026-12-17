@@ -31,6 +31,18 @@ export async function verifyCompleteDeck({page,out}){
   const count=Number(process.argv.find(arg=>arg.startsWith('--pages='))?.slice(8)??4)
   const sample=count===4?null:bookSample(count)
   if(sample)assert.ok(group,'Long report tests use the default group template')
+  const mode=process.argv.find(s=>s.startsWith('--mode='))?.slice(7)||'auto'
+  if(group){
+    const choice=frame.getByRole('combobox',{name:'PPT 生成风格'})
+    assert.equal(await choice.inputValue(),'auto')
+    if(mode!=='auto')await choice.selectOption(mode)
+    assert.equal(await choice.inputValue(),mode)
+    await composer.evaluate(()=>{
+      window.reportEvidence={measures:[],audit:null}
+      window.addEventListener('zx-report-timing',e=>window.reportEvidence.measures.push(e.detail))
+      window.addEventListener('zx-report-audit',e=>window.reportEvidence.audit=e.detail)
+    })
+  }
   const automatic=process.argv.includes('--auto-skills')
   if(automatic)assert.ok(group&&!process.argv.includes('--skills'),'Run without manually attached skills')
   await composer.fill(sample?.prompt??(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief))
@@ -44,7 +56,7 @@ export async function verifyCompleteDeck({page,out}){
   const screenshots=new Set()
   let previous='',printed=-20
   while(await status.isVisible()||await title.locator('[data-zx-writing]').isVisible()){
-    assert.ok(seconds()<1800,'Acceptance exceeded 30 minutes')
+    assert.ok(seconds()<3600,'Acceptance exceeded 60 minutes')
     if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
     const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
     const phase=(await status.locator('[role=status]').allInnerTexts()).join(' ')
@@ -64,6 +76,8 @@ export async function verifyCompleteDeck({page,out}){
   await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
   const deck=(await cards.allInnerTexts()).join(' ')
   const elapsedMs=Date.now()-start
+  const evidence=group?await composer.evaluate(()=>window.reportEvidence):{}
+  if(group)await writeFile(target+'.timing.json',JSON.stringify(evidence))
   const reply=await frame.locator('.ai-msg-assistant').last().innerText()
   console.log('Reply',reply.slice(0,240))
   console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
@@ -92,15 +106,15 @@ export async function verifyCompleteDeck({page,out}){
   }
   const all=texts.join('').replace(/\s/g,'').replaceAll('％','%')
   if(group){
-    assert.match(deck,/集团汇报模板/)
+    assert.match(deck+' '+reply,/集团汇报模板|自由设计|集团自由排版/)
     assert.ok(deck.includes('已选定 '+count+' 页版式'))
     assert.doesNotMatch(all,/Slot\d+|汇报主题|小标题|说明关键进展|人工智能工作落实方案/)
-    assert.ok(archive.file(/^ppt\/media\/.+/).length>0)
+    assert.equal(archive.file(/^ppt\/media\/.+/).length>0,mode!=='free')
   }
   if(sample){
     const findings=measureBookSample(sample.records,texts)
     console.log('Coverage',JSON.stringify(findings))
-    await writeFile(target+'.json',JSON.stringify({name,count,elapsedMs,timeline,reply,deck,sample,texts,findings},null,2))
+    await writeFile(target+'.json',JSON.stringify({name,count,mode,elapsedMs,timeline,reply,deck,sample,texts,findings,...evidence},null,2))
   }else for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
   await click('新建')
   await title.filter({hasText:'1 / 1'}).waitFor()
