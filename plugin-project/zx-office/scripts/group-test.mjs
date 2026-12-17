@@ -52,7 +52,7 @@ export async function verifyGroup({page,out,app}){
   if(parallel){
     await input.fill('请从空白文稿生成10页PPT，主题为书店经营复盘。')
     await input.press('Enter')
-    await status.filter({hasText:'撰写第 1 页'}).filter({hasText:'撰写第 2 页'}).waitFor({timeout:8000})
+    await status.filter({hasText:'已通过 1 / 10 页'}).filter({hasText:'撰写第 2 页'}).filter({hasText:'撰写第 3 页'}).waitFor({timeout:8000})
     assert.equal(await status.count(),1)
     assert.equal(await status.locator('.zx-slide-detail').count(),2)
     assert.ok(await status.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))

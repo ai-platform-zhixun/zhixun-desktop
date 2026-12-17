@@ -2,7 +2,7 @@ import {fillSlots,parseReport,planningPrompt,readPages,requestedCount,type Group
 import {assign,compose,outlineTypes,topics} from './group-sequence.ts'
 import {sourceFacts} from './group-review.ts'
 
-import {pagePrompt,readInsights} from './group-business.ts'
+import {pagePrompt,readInsights,reportCover} from './group-business.ts'
 import type {OfficeSkillAccess} from './skill-access.ts'
 
 type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string}>
@@ -45,6 +45,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
     return result.text||''
   }
   let titles:string[]=[]
+  const pages:GroupPage[]=[]
   const subjects=topics(query)
   let assignments:ReturnType<typeof assign>=[]
   let focus:string[]=[]
@@ -56,16 +57,22 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
       try{
         const outline=readOutline(data,n)
         titles=outline.titles
+        const cover=reportCover(query,titles[0])
+        fillSlots(cover)
+        review(cover)
+        titles[0]=cover.text[0]
+        if(new Set(titles).size!==n)throw Error('正文标题不能重复封面主题')
         assignments=assign(titles,subjects,outline.layouts,query)
         focus=outline.focus
         if(catalog)await skills!.load(outline.ids,combined)
+        pages[0]=cover
+        done=1
         break
       }
       catch(e){if(attempt)throw e;reason='\n上次校验问题：'+errorText(e)}
     }
   }
   const total=titles.length
-  const pages:GroupPage[]=[]
   const write=async (index:number)=>{
     const plan=assignments[index]
     const tag=total?'第 '+(index+1)+' 页':''
@@ -116,7 +123,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
   }
   if(!total)await write(0)
   else{
-    let next=0
+    let next=1
     const worker=async ()=>{
       while(next<total){
         combined.throwIfAborted()
