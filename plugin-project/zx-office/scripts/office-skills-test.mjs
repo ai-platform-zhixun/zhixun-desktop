@@ -55,6 +55,32 @@ export async function verifyOfficeSkills({page,kind,out,app,shared=false,attach=
     assert.equal(await item(own).getAttribute('aria-checked'),'true')
     if(!attach)await item(own).click()
     await close()
+    if(process.argv.includes('--hints')){
+      const draft=frame.locator('.ai-input-box textarea:visible,.ai-composer textarea:visible').first()
+      await draft.fill({slides:'请为集团汇报选择版式',docs:'检查这份请示的主送机关',sheets:'查找订单号重复的行和空值'}[kind])
+      const hint=frame.locator('.zx-skill-hint')
+      await hint.filter({hasText:own}).waitFor({timeout:4000})
+      if(app){
+        const bounds=await hint.boundingBox()
+        assert.ok(bounds&&bounds.y>=0&&bounds.width>180)
+        const data=await app.evaluate(async({BrowserWindow},rect)=>{
+          const clip=Object.fromEntries(Object.entries(rect).map(([k,v])=>[k,Math.round(v)]))
+          return (await BrowserWindow.getAllWindows()[0].webContents.capturePage(clip)).toPNG().toString('base64')
+        },bounds)
+        await writeFile(join(out,'hint-'+kind+'-'+scheme+'.png'),Buffer.from(data,'base64'))
+      }
+      await hint.getByRole('button',{name:'使用',exact:true}).click()
+      await hint.filter({hasText:'本次使用'}).waitFor()
+      await open()
+      assert.equal(await item(own).getAttribute('aria-checked'),'true')
+      await item(own).click()
+      await close()
+      await draft.fill('')
+      await hint.waitFor({state:'detached'})
+      await draft.fill('不要使用'+own)
+      assert.equal(await hint.count(),0)
+      await draft.fill('')
+    }
     console.log('PASS skill picker',kind,scheme,width)
   }
 }
