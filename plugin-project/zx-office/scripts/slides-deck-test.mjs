@@ -136,7 +136,7 @@ async function verifyRouting(page,target){
       if(!response.ok)throw Error('Office route HTTP '+response.status)
       return (await response.json()).value.map(s=>s.name)
     },{kind,query,hidden})
-    const passed=hidden.length?used.every(name=>!hidden.includes(name)):
+    const passed=used.every(name=>!hidden.includes(name))&&
       used.length===expected.length&&expected.every(name=>used.includes(name))
     const result={kind,query,hidden,expected,used,passed,ms:Date.now()-start}
     console.log('Route',JSON.stringify(result))

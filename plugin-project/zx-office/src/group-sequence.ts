@@ -72,6 +72,9 @@ export function compose(assignment:Assignment|undefined,input:GroupPage):GroupPa
   if(!title.includes(topic.name)||input.text.length!==f.length+4||input.text.some(x=>typeof x!=='string'||!x.trim()))
     throw Error('专题需用note，标题、结论、各指标关注点、核查依据、建议，共'+(f.length+4)+'项')
   const check=body[f.length],action=body[f.length+1]
+  if(layout!=='lanes'&&layout!=='mirror'){
+    for(let j=0;j<f.length;j++)body[j]=body[j].replace(/[｜|]/g,' · ')
+  }
   const advice=/^建议/.test(action)?action:'建议'+action
   // A compact metric card has less room than a quadrant. Preserve the copy in a larger slot.
   if(layout==='metrics'&&(lead.length>28||body.slice(0,f.length).some(x=>x.length>14)))layout='grid'

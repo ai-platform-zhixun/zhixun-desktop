@@ -21,7 +21,8 @@ function readOutline(text:string,n:number):{titles:string[],layouts:unknown}{
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
 const batchRules=planningPrompt.split('\n').filter(line=>!line.startsWith('遵守用户总页数')).join('\n')+
-  '\n先判断听众需要做的决定，概览提炼跨专题的业务问题，风险页指出证据缺口和验证办法，行动页写具体对象与可观察的结果。区分已确认和拟议事项。避免逐页同义反复、形容词评价和通用套话。'
+  '\n先判断听众需要做的决定。概览直接讲本次要解决的业务问题，不讲制稿规则。风险页指出证据缺口和验证办法，行动页写具体对象与可观察的结果。区分已确认和拟议事项。'+
+  '未给出关联明细，只能提问能否关联，不能断言记录缺失或尚未贯通。不要每页都讲台账和核对口径。按主题提出不同业务决策，如备货、到场服务、顾客跟进、履约安排，建议必须可验证。不要编造实际执行情况。'
 
 /** Freeze the outline before concurrent writing. Never replace accepted pages on a retry. */
 export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update){
