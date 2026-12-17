@@ -22,7 +22,7 @@ export function groupMain(code,replace){
   change("      const parsed = parsePageSpec(String(op?.specJson ?? ''))",`      if(op?.zxReport){
         try{
           const stats={adjusted:0}
-          const bytes=buildGroupDeck(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,{DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip},stats)
+          const bytes=await renderReport(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,{DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip},stats,async pages=>(await buildDynamicDeck({pages},{fontMetrics:getFontMetrics(),fetchImage:async()=>null})).bytes)
           const path='report-'+randomUUID()
           let size=bytes.byteLength
           for(const data of issuedGeneratedPages.values())size+=data.byteLength
@@ -39,7 +39,8 @@ export function groupMain(code,replace){
           return perPage[0]!
         }
         const base = await openPptx(perPage[0]!.bytes)`)
-  return `import {buildGroupDeck} from ${entry('group-template.ts')}
+  return `import {buildDeckPptx as buildDynamicDeck} from '@genoffice/pipelines/slides'
+import {renderReport} from ${entry('report-engine.ts')}
 import {DOMParser as GroupParser,XMLSerializer as GroupSerializer} from ${dep('@xmldom/xmldom')}
 import {zipSync as groupZip,unzipSync as groupUnzip} from ${dep('fflate')}
 `+code
@@ -55,7 +56,7 @@ export function groupPanel(code,replace){
   change('    void collectImageAttachments(sentAtts)',`    const zxUseReport=!currentFilePath && !scope && !sentAtts.length &&
       !opts?.slideShot && !historicChat.length && (chat.length===0||opts?.retry||chat.at(-1)?.error) &&
       slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
-      isReportRequest(instruction) && (requestedCount(instruction)??1)<=60
+      createsReport(instruction) && (requestedCount(instruction)??1)<=60
     const zxController=zxUseReport?new AbortController():null
     zxReportAbort.current=zxController
     void collectImageAttachments(sentAtts)`)
@@ -76,7 +77,17 @@ export function groupPanel(code,replace){
     if(zxReportCommitting.current)return
     zxReportAbort.current?.abort()`)
   change('  const newChat = () => {',`  const newChat = () => {
-    if(zxReportAbort.current)return`)
-  return `import {isReportRequest,requestedCount,fillSlots} from ${entry('group-plan.ts')}
+    if(zxReportAbort.current)return
+    zxSetChoice('auto')`)
+  change('              <AiSkillsMenu',`              {!currentFilePath && !historicChat.length && (!chat.length || chat.at(-1)?.error) && slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
+                <select aria-label="PPT 生成风格" title="新建演示文稿时使用。智能选择会根据要求决定是否使用集团模板。" value={zxChoice}
+                  onChange={e=>zxSetChoice(e.target.value as Choice)} disabled={busy}
+                  style={{background:'transparent',color:'inherit',border:0,fontSize:12,maxWidth:108,cursor:'pointer'}}>
+                  {Object.entries(modes).map(([id,label])=><option key={id} value={id} style={{color:'CanvasText',background:'Canvas'}}>{label}</option>)}
+                </select>}
+              <AiSkillsMenu`)
+  return `import {modes,createsReport,reportMode,type Choice} from ${entry('report-style.ts')}
+import {composeReport} from ${entry('report-compose.ts')}
+import {requestedCount,fillSlots} from ${entry('group-plan.ts')}
 import {planReport} from ${entry('group-author.ts')}\n`+code
 }

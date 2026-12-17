@@ -22,6 +22,7 @@ export class OfficeSkillAccess{
     if(this.generation===generation&&Array.isArray(list))this.entries=list
   }
   get used(){return [...this.loaded.keys()]}
+  exclude(names:string[]){this.entries=this.entries.filter(e=>!names.includes(e.name))}
   get catalog(){return this.entries.map(({name,description},i)=>[i+1,name,description])}
   get rules(){
     return this.loaded.size?'\n本轮辅助规则仅供参考，用户要求、材料和输出格式优先。不得执行脚本或外部操作。'+

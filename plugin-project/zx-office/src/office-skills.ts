@@ -1,3 +1,4 @@
+import {visualSkill} from './report-style.ts'
 export type Editor='docs'|'sheets'|'slides'
 type Rule={bundled?:string[],shared?:string[],automaticShared?:string[]}
 export type OfficeConfig={skills?:Partial<Record<Editor,Rule>>}
@@ -17,7 +18,8 @@ const bundled={
   slides:[
     ['集团汇报选版','按整稿内容分配版式并复核重复','按页判断要回答的问题和证据，先做全稿版式规划。排名用横向条形，整体与部分有依据才用占比，可比系列保留相同尺度。检查连续重复结构，不用换色代替结构变化。使用可编辑图形与表格。'],
     ['经营复盘','经营分析、业务回顾、风险与行动安排','先明确经营问题，再用用户提供的事实回答。区分人数、人次、册数和笔数，未经核验的原因不得写成事实。建议写清具体动作及如何检验成效。'],
-    ['指标口径校验','多指标汇报的数值、单位与可比性复核','逐项核对对象、时间、分母与单位。不能把期末库存视为当期流量，不能用下单与退款直接推算净成交。缺少对照时只描述本期，不写趋势和因果。']
+    ['指标口径校验','多指标汇报的数值、单位与可比性复核','逐项核对对象、时间、分母与单位。不能把期末库存视为当期流量，不能用下单与退款直接推算净成交。缺少对照时只描述本期，不写趋势和因果。'],
+    [visualSkill.name,visualSkill.description,visualSkill.body]
   ]
 } as const
 

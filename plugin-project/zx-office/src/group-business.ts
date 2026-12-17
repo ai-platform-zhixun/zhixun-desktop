@@ -37,6 +37,7 @@ export function pagePrompt(plan:PagePlan,title:string,focus:string){
   if(topic){
     const keys=topic.facts.map(f=>f.label)
     return context+'只解读这些原始记录：'+topic.facts.map(f=>f.label+f.value).join('、')+
+      '。每条解读必须能回答本指标的业务问题，人数不得用册数核验，已取不能推断逾期。不得引入本专题以外的事项。没有历史基准不评价高低。'+
       '。数字由本地填入，不重复或推算数字。只返回一个 JSON 对象，不加外层。'+
       JSON.stringify({lead:'本页具体业务判断或决策问题，最多24字',insights:Object.fromEntries(keys.map(k=>[k,'关注事项'])),
         check:'核查凭证，最多10字',action:'具体行动建议，最多16字'})+
@@ -56,6 +57,11 @@ export function readInsights(raw:string,plan:PagePlan,title:string):GroupPage{
   if(!insights||Array.isArray(insights)||Object.keys(insights).length!==keys.length||
     keys.some(k=>!Object.hasOwn(insights,k)))throw Error('insights 必须逐项对应 '+keys.join('、'))
   const notes=keys.map(k=>insights[k])
+  plan.topic!.facts.forEach(({label,unit},i)=>{
+    const note=String(notes[i])
+    if((/人/.test(unit)&&/册数|售书量|库存量/.test(note))||(/册/.test(unit)&&/到场人数|签到人数/.test(note)))
+      throw Error(label+'的解读与单位不匹配，请围绕'+unit+'核对')
+  })
   const text=[lead,...notes,check,action]
   if(text.some(s=>typeof s!=='string'||!s.trim()||/[0-9０-９]/.test(s)))throw Error('专页解读必须使用非空短语，不重复或推算数字')
   if(new Set(notes.map(s=>s.trim())).size!==notes.length)throw Error('各指标须写不同的关注点')
