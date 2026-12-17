@@ -249,6 +249,41 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       assert.match(toolResult,/手动修改/)
       await frame.locator('.copilot').getByText(/手动修改/).first().waitFor()
       console.log('PASS delayed proposal B4=99 refused, manual B4=7 retained')
+      if(process.argv.includes('--review-edits')){
+        await sheet(()=>{
+          window.zxRespond=null
+          const proto=CanvasRenderingContext2D.prototype
+          const draw=proto.fillText
+          proto.fillText=function(text,...args){
+            if(text==='智询处理中')window.zxRangePainted=true
+            return draw.call(this,text,...args)
+          }
+          window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A4:B4').activate()
+        })
+        await title.getByText('A4:B4',{exact:true}).waitFor()
+        await composer.fill('现在将 B4 改为 99')
+        await composer.press('Enter')
+        await active.waitFor()
+        assert.ok(await sheet(async()=>{
+          for(let i=0;i<100&&!(window.zxRangePainted&&window.zxRespond);i++)await new Promise(resolve=>setTimeout(resolve,50))
+          window.zxRespond()
+          return window.zxRangePainted
+        }),'未绘制选区范围')
+        await active.waitFor({state:'hidden'})
+        const edits=frame.locator('.zx-edit-details').last()
+        await edits.locator('summary').click({timeout:6000})
+        assert.equal(await edits.locator('del').innerText(),'7')
+        assert.equal(await edits.locator('ins').innerText(),'99')
+        await sheet(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1').activate())
+        await edits.getByRole('button',{name:/B4/}).click()
+        assert.deepEqual(await sheet(()=>{
+          const range=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveRange()
+          return [range.getRow(),range.getColumn()]
+        }),[3,1])
+        await frame.locator('.copilot .ai-undo-btn').last().click()
+        assert.equal(Number((await read()).values[3][1]),7)
+        console.log('PASS Excel grid marker, 7 → 99, B4 navigation and undo')
+      }
     }
   }catch(error){
     console.log('Host',(await page.locator('.zx-sheets').innerText()).slice(0,260))

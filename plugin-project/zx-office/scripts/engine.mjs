@@ -13,7 +13,9 @@ import { withOfficeSkills } from './office-skills.mjs'
 import { withComposer } from './composer.mjs'
 import { withCatalog } from './catalog.mjs'
 import { withSlides } from './slides.mjs'
+import { withSlideReview } from './slide-review.mjs'
 import { withSheets } from './sheets.mjs'
+import { withSheetReview } from './sheet-review.mjs'
 import { withTurnReview } from './turn-review.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -62,7 +64,9 @@ const adapter = {
         replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
     }
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
+    source = withSlideReview(file,source,replace)
     source = withSheets(file,source,replace,brand)
+    source = withSheetReview(file,source,replace)
     source = withCatalog(file,source,replace)
     source = withComposer(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
@@ -232,7 +236,7 @@ for (const app of ['docs','sheets','slides','shell']) {
       if(file==='client.js'){
         let code=replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;')
         const hook='        if (req) showDialogOverlay(req);'
-        code=replace(code,hook,`        if (req?.options?.title === 'zx-word-recovery') {
+        code=replace(code,hook,`        if (req?.options?.title === 'zx-word-recovery' || req?.options?.title === 'zx-slides-recovery') {
           const host = new URLSearchParams(location.search).get('zxHost');
           const answer = response => answerDialog(req.id, {kind:'message',response});
           if (!host || parent===window) {answer(2);return;}

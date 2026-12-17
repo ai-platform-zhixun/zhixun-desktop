@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- v0.22.0 起，三种专业助手复用引擎已有的区域标记，禁止为显示标记切换到接管模式。Word 用审阅窗格，Excel 只展示已应用的计划，PPT 按页面路径和对象标识定位。PPT 自动恢复由工作台确认，取消保留副本，人工编辑后由引擎拒绝旧快照。串行运行 `node scripts/native-test.mjs --slides --review-edits` 和 `node scripts/native-test.mjs --sheets --rapid --conflict --review-edits`，Word 运行 `node scripts/native-test.mjs --sessions --recovery`。隔离候选桌面运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --live --word-recovery --review-edits`，只用合成文件。
+
 - PPT 生成改动运行 `node --test tests/slides-progress.test.mjs` 和 `node scripts/native-test.mjs --slides --progress`，核对慢响应、断流、停止及大纲失败后的请求数。完整生成需在获准的模型环境用独立桌面预览从空白文稿输入合成要求，核对进度、逐页可编辑内容、另存、重开与历史。使用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查四页合成样本。追加一页和完整生成分别记录。
 
 - v0.11.0 起，正式预装与集成预览使用同一份独立归档。引擎和两个原生程序随包交付，兼容的智询桌面版提供 Electron 和版本加密依赖。开发页面快速预览仅更新开发运行时。独立包执行 `npm.cmd run pack:offline`、`node scripts/portable-test.mjs`。

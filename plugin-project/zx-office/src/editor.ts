@@ -1,6 +1,7 @@
 // Added to the pinned GenOffice renderer at build time for the local zx-office preview.
 import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
+import { registerAiBusy } from './editor/ai-busy'
 
 export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
@@ -8,6 +9,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   // Keep the same editor throughout the session. Validate a write against
   // the live document without serialising prior versions to disk.
   const currentEditor = deps.getCtx().editor!
+  const removeMarks = registerAiBusy(currentEditor)
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
     if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
@@ -150,5 +152,5 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   }
   const timer = setInterval(status, 250)
   window.addEventListener('message', receive)
-  return () => { disposed = true; unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
+  return () => { disposed = true; removeMarks(); unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
 }

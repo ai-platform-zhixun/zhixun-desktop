@@ -79,7 +79,19 @@ export function protectWriting(file, source, replace) {
       if (this.timer !== null) clearTimeout(this.timer)
       this.timer = null
     }
-    this.onEdit?.(this.conflict, whole)`)
+    this.onEdit?.(this.conflict, whole)
+    queueMicrotask(()=>this.zxShowRange())`)
+    code="import {setAiBusy as zxMark} from '../editor/ai-busy'\n"+code
+    append('  private follow = true',`  private zxShowRange() {
+    if(this.closed||this.editor.isDestroyed||this.conflict||this.to<=this.from)return
+    const doc=this.editor.state.doc
+    if(this.to>doc.content.size)return
+    const start=doc.resolve(this.from).index(0)
+    const end=doc.resolve(this.to-1).index(0)
+    zxMark(this.editor.view,[{start,end,label:'智询草稿'}])
+  }`)
+    append('    this.to = at + next.slice(keep).reduce((size, n) => size + n.nodeSize, 0)','    this.zxShowRange()')
+    append('    this.closed = true','    if(!this.editor.isDestroyed)zxMark(this.editor.view,[])')
     append('  private follow = true', `  showPreview(): void {
     if (this.closed) return
     if (this.timer !== null) clearTimeout(this.timer)
@@ -103,6 +115,14 @@ export function protectWriting(file, source, replace) {
     return code + '\nimport { hasProtocol } from ' + sourcePath + '\n'
   }
   if (!file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) return
+  code="import {setAiBusy as zxMark,sanitizeAiBusyRanges} from '../editor/ai-busy'\n"+code
+  append('    if (scope) setInactiveSelectionShown(editor, true)',`    if(scope&&!retryScope&&!editor.state.selection.empty){
+      const { $from,$to }=editor.state.selection
+      zxMark(editor.view,[{start:$from.index(0),end:$to.index(0),label:'智询处理中'}])
+    }`)
+  append('    if (!busy) setInactiveSelectionShown(editor, false)','    if(!busy&&!editor.isDestroyed)zxMark(editor.view,[])')
+  append('        onToolExecuted: ({ call, execution, snapshotBefore }) => {',`          if((execution.mutated||execution.isError)&&!editorRef.current.isDestroyed)
+            zxMark(editorRef.current.view,[])`)
   append('  const writerEpochRef = useRef(0)', `  const writerStop = useRef<AbortController | null>(null)
   const notice = useRef('')
   const concurrentEdit = useRef(false)
@@ -132,7 +152,15 @@ export function protectWriting(file, source, replace) {
               writerStop.current?.abort()
               decidePartial(false)
             },`)
-  append('        onToolStart: (call) => {', `          if (lastMutation.current && lastMutation.current !== editorRef.current.state.doc)
+  append('        onToolStart: (call) => {', `          const target=call.input
+          if(call.name==='replace_blocks'||call.name==='apply_ops'||call.name==='write_document'){
+            const blocks=call.name==='apply_ops'&&Array.isArray(target.ops)
+              ?target.ops.flatMap(op=>Array.isArray(op?.target?.blockIndexes)?op.target.blockIndexes.map(index=>({start:index,end:index})):[])
+              :call.name==='replace_blocks'?[{start:target.startBlockIndex,end:target.endBlockIndex}]:[]
+            const ranges=sanitizeAiBusyRanges(blocks).filter(r=>r.end<editorRef.current.state.doc.childCount)
+            if(!editorRef.current.isDestroyed)zxMark(editorRef.current.view,ranges.map(r=>({...r,label:'智询正在修改'})))
+          }
+          if (lastMutation.current && lastMutation.current !== editorRef.current.state.doc)
             concurrentEdit.current = true`)
   append('            if (!trackChangesRef.current) clearAiHighlights(true)\n          }', `          if (execution.mutated) {
             unsafeReplay.current = true
@@ -163,5 +191,5 @@ export function protectWriting(file, source, replace) {
   change('                  {entry.snapshot && (', '                  {entry.snapshot && rollbackDocs.current.get(entry.snapshot) === editor.state.doc && (')
   append('  const rollback = (entryIdx: number, snapshot: PmNode) => {', '    if (rollbackDocs.current.get(snapshot) !== editor.state.doc) return')
   append('      writerEpochRef.current++', '      writerStop.current?.abort()')
-  return code + '\nimport { writerFragment, retryWriter, writingNotice, continuationPrompt, joinDraft } from ' + sourcePath + '\n'
+  return code + '\nimport { writerFragment, retryWriter, writingFailure, writingNotice, continuationPrompt, joinDraft } from ' + sourcePath + '\n'
 }

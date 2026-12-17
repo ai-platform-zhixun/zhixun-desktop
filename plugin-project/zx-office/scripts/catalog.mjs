@@ -45,6 +45,24 @@ export function withCatalog(file,source,replace){
   })`)
   }
   if(file.endsWith('/apps/slides/src/main/slides-main.ts')){
+    const recovery=JSON.stringify(fileURLToPath(new URL('../src/slides-recovery.ts',import.meta.url)).replaceAll('\\','/'))
+    source="import {webDispatchTab,serveWebDialog} from '../../../shell/src/web/web-dialogs'\n"+
+      "import {chooseSlideDraft} from "+recovery+"\n"+source
+    change('): Promise<OpenResult> {\n  // Same file already open','): Promise<OpenResult|null> {\n  // Same file already open')
+    change('): Promise<{ bytes: Uint8Array; recovered: boolean }> {','): Promise<{ bytes: Uint8Array; recovered: boolean }|null> {')
+    const start=source.indexOf('  const parent = dialogParent()',source.indexOf('async function maybeRecoverBytes('))
+    const end=source.indexOf('\n}',start)
+    if(start<0||!source.slice(start,end).includes("tm('autosaveDiscard')"))throw Error('Missing slide recovery hook')
+    change(source.slice(start,end),`  const tab = webDispatchTab()
+  if (!tab) return null
+  return chooseSlideDraft(path,asPath,original,diskNewer,question=>serveWebDialog(tab,question))`)
+    change('  const { bytes, recovered } = await maybeRecoverBytes(\n    path,\n    raw.length === 0 ? await createBlankPptx() : new Uint8Array(raw),\n  )',
+      `  const choice = await maybeRecoverBytes(path,raw)
+  if (!choice) return null
+  const {recovered} = choice
+  const bytes = choice.bytes.length ? choice.bytes : await createBlankPptx()`)
+    change('    defaultFont: deckDefaultFont(opened),\n  }\n}\n\n/** Directory where AI-generated',
+      '    defaultFont: deckDefaultFont(opened), recovered,\n  }\n}\n\n/** Directory where AI-generated')
     source='import {resolveFile as zxResolve,noteRecent as zxNote} from '+modulePath+'\n'+source
     const write="    await writeFile(RECENT_PATH(), JSON.stringify(next), 'utf8')"
     change(write,write+"\n    zxNote(app.getPath('userData'),path)")

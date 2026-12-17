@@ -112,7 +112,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       completed.add(chunk.index)
     } else if(chunk.type==='finish') {
       if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
-        if(!input.zxSlides)throw Error('model failed')
+        if(!input.zxSlides&&!input.zxRun)throw Error('model failed')
         const failure=chunk.reason.failure
         yield slideFailure(chunk.reason.kind==='aborted'?'aborted':failure.code,failure.status)
         return
@@ -122,7 +122,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     }
   }
   if(!finished) {
-    if(!input.zxSlides) throw Error('incomplete')
+    if(!input.zxSlides&&!input.zxRun) throw Error('incomplete')
     yield {type:'error',error:'模型响应提前中断，未收到结束标记。',retryable:true}
     return
   }

@@ -74,7 +74,7 @@ export class OfficeView {
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
-    if(data?.type==='zx-office:recover' && this.kind==='docs' && e.ports.length===1){
+    if(data?.type==='zx-office:recover' && (this.kind==='docs'||this.kind==='slides') && e.ports.length===1){
       this.cancelRecovery?.()
       this.cancelRecovery=askRecovery(e.ports[0],String(data.name).slice(0,260),data.newer===true)
       return

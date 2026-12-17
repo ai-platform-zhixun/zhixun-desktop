@@ -130,7 +130,7 @@ try {
     await verifySlideProgress({page,app,out})
   }else if(slides){
     const {verifySlides}=await import('./slides-test.mjs')
-    await verifySlides({page,app,out,live:false})
+    await verifySlides({page,app,out,engine:join(temp,'engine'),live:false})
   }else if(sheets){
     const {verifySheets}=await import('./sheets-test.mjs')
     const restartHome=async next=>{

@@ -460,7 +460,7 @@ try {
   if(process.argv.includes('--slides')){
     await select('PPT')
     const {verifySlides}=await import('./slides-test.mjs')
-    await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
+    await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),engine,live})
     await checkCounters(page.frameLocator('.zx-slides-frame'),'PPT')
     await verifyLayout(page.frameLocator('.zx-slides-frame'))
     await goHome(page)
@@ -561,6 +561,19 @@ try {
       })
       for(let i=0;i<25&&(await read())[3]!==120;i++)await wait(200)
       assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
+      if(process.argv.includes('--review-edits')){
+        const edits=sheet.locator('.zx-edit-details').last()
+        await edits.locator('summary').click({timeout:5000})
+        const row=edits.locator('li').filter({hasText:'B2'}).first()
+        assert.equal(await row.locator('del').innerText(),'4')
+        assert.equal(await row.locator('ins').innerText(),'6')
+        await row.getByRole('button').click()
+        assert.deepEqual(await grid.evaluate(()=>{
+          const range=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveRange()
+          return [range.getRow(),range.getColumn()]
+        }),[1,1])
+        console.log('PASS desktop Excel before/after and B2 navigation')
+      }
       await action('保存')
       await page.locator('.zx-book-title').getByText('未保存').waitFor({state:'hidden'})
       await action('新建')
@@ -745,7 +758,10 @@ try {
     await composer.press('Enter')
     const busy=frame.locator('html[data-zx-writing]')
     await busy.waitFor({state:'attached'})
-    await editor.getByText(/交付验收细则/).first().waitFor({state:'attached',timeout:140000})
+    const heading=editor.getByText(/交付验收细则/).first()
+    const terminal=panel.getByText(/未收到有效正文|模型访问被拒绝|模型请求受限|等待正文超时|接收正文时连接中断|会话已失效|文档撰写失败/).first()
+    await heading.or(terminal).first().waitFor({state:'attached',timeout:140000})
+    if(!await heading.count())throw Error('Word 写作提前结束，未生成首个标题。'+(await terminal.innerText()).slice(0,90))
     await checkCounters(frame,'Word')
     if(process.argv.includes('--complete-writing')){
       await editor.focus()
