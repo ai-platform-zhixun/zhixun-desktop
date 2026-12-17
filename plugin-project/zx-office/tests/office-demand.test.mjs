@@ -74,9 +74,9 @@ test('late results and invalid or excessive skill requests cannot affect another
   assert.doesNotMatch(access.systemPrompt,/第一轮正文/)
 })
 
-test('outline selects skills without a selector call and a free worker can finish before page one',async()=>{
+test('outline selects skills and local cover frees both workers for content pages',async()=>{
   const access=new OfficeSkillAccess((query,select)=>discoverOffice({},undefined,{query,select,kind:'slides',hidden:[]},signal))
-  const query='制作5页经营分析PPT'
+  const query='制作5页经营分析PPT《经营简报》，给店长开会用，供运营例会讨论。'
   await access.reset(query,[])
   const titles=['经营简报','概况','到店','复购','行动方案']
   let release
@@ -91,15 +91,17 @@ test('outline selects skills without a selector call and a free worker can finis
     assert.match(system,/期末库存视为/)
     assert.doesNotMatch(system,/排名用横向条形/)
     const i=Number(label.match(/\d+/)[0])
-    if(i===1)await gate
+    assert.notEqual(i,1)
+    if(i===2)await gate
     finished.push(i)
     if(i===5)release()
     const page=i===1?{layout:'cover',text:[titles[0],'运营组','例会']}:
       {layout:'pair',text:[titles[i-1],'讨论下期安排','顾客','了解需求','反馈','登记意见']}
     return {ok:true,text:JSON.stringify({pages:[page]})}
   },signal,()=>{},access)
-  assert.equal(result.calls,6)
-  assert.deepEqual(finished,[2,3,4,5,1])
+  assert.equal(result.calls,5)
+  assert.deepEqual(finished,[3,4,5,2])
+  assert.deepEqual(result.pages[0],{layout:'cover',text:['经营简报','店长','运营例会']})
   assert.deepEqual(result.pages.map(p=>p.text[0]),titles)
   assert.deepEqual(access.used,['经营复盘','指标口径校验'])
 })

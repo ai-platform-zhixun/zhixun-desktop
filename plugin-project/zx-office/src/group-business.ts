@@ -3,6 +3,15 @@ import type {assign} from './group-sequence.ts'
 
 type PagePlan=ReturnType<typeof assign>[number]
 const common=planningPrompt.split('\n').slice(2,6)
+
+// The cover has a fixed three-slot contract. Never ask a writer to reproduce it.
+export function reportCover(query:string,outlineTitle:string):GroupPage{
+  const title=query.match(/(?:PPTX?|演示文稿|汇报稿|幻灯片|主题(?:是|为)?|标题(?:是|为)?)\s*[：:]?\s*《([^《》\n]{1,16})》/i)?.[1]||outlineTitle
+  const audience=query.match(/(?:汇报对象|面向|受众|听众|给)\s*[：:]?\s*([\p{L}]{2,16}?)(?=开会|汇报|审议|讨论|使用|看|[，,。；;\s]|$)/u)?.[1]
+  const meeting=query.match(/(?:供|用于|在|场合[：:])\s*([\p{L}]{0,10}(?:例会|专题会|工作会|评审会|讨论会|会议|汇报会))/u)?.[1]
+  const purpose=/复盘/.test(title)?'复盘材料':/方案|计划/.test(title)?'方案汇报':'专题汇报'
+  return {layout:'cover',text:[title,audience||purpose,meeting||(/讨论|开会/.test(query)?'会议讨论稿':'要点与建议')]}
+}
 const business='围绕听众要做的决定，用材料回答。区分已确认安排与建议，建议说明动作、对象和验证方式。未提供记录不代表实际流程有缺陷。禁止套话、编造趋势和因果。'
 
 export function businessQuestion(title:string,plan:PagePlan){
@@ -34,7 +43,7 @@ export function pagePrompt(plan:PagePlan,title:string,focus:string){
       (layout==='lanes'||layout==='mirror'?'每项使用“分析角度｜检查动作”，每段最多8字。':'每项最多8字。')
   }
   const choices=layout==='cover'||layout==='pair'?[layout]:[layout,'pair'] as const
-  const fields=choices.map(k=>k+' '+layouts[k][2]).join('\n')
+  const fields=choices.map(k=>k+(k==='agenda'?' 2至6项':' 严格'+layouts[k][2].split(',').length+'项')+' '+layouts[k][2]).join('\n')
   return context+'只输出本页 JSON {"pages":[{"layout":"'+layout+'","text":["依次填入各字段字符串"]}]}。'+
     '优先用首个版式，证据不足可用列出的备选。除agenda和end，首字段严格等于本页标题。字段尾数字为最多字数。\n'+
     common.slice(0,2).join('\n')+'\n'+(/matrix|evidence|table|change|rank|bars|grouped|share/.test(layout)?common.slice(2).join('\n'):'')+fields

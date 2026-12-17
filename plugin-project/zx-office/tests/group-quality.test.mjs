@@ -65,10 +65,10 @@ test('long decks retain correct pages, repair only the invalid one, and preserve
   assert.ok(progress.includes(9),'The last finished batch must refresh progress while another page is pending')
   assert.equal(progress.at(-1),10)
   assert.equal(peak,2)
-  assert.deepEqual(requests.flat().sort((a,b)=>a-b),[1,2,3,3,4,5,6,7,8,9,10])
+  assert.deepEqual(requests.flat().sort((a,b)=>a-b),[2,3,3,4,5,6,7,8,9,10])
   assert.deepEqual(result.pages.map(p=>p.text[0]),titles)
   assert.equal(result.retries,1)
-  assert.equal(result.calls,12)
+  assert.equal(result.calls,11)
 })
 test('duplicate outlines and aborted responses cannot become final pages',async()=>{
   await assert.rejects(planReport(source,async()=>({ok:true,text:JSON.stringify({titles:Array(10).fill('重复')})}),new AbortController().signal,()=>{}),/标题重复/)
