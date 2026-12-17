@@ -259,6 +259,7 @@ describe('AppFrame', () => {
       act(() => { instance.actions.selectPanel('visual' as MainPanelId, { collapseSidebar: true }) })
       expect(sidebarOwner()).toMatchObject({ collapsed: true, width: 0 })
       expect(tracks(frame)[0]).toBe(0)
+      expect(frame.hasAttribute('data-animating')).toBe(false)
       act(() => { instance.actions.toggleSidebar() })
       expect(tracks(frame)[0]).toBe(360)
       act(() => { instance.actions.toggleSidebar(); instance.actions.selectPanel(null) })

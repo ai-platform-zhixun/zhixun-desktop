@@ -34,10 +34,11 @@ it('passes the pilot identity and animated mark to the client with escaped local
   roots.push(root)
   await writeFile(join(root, 'index.html'), '<html><head><title>Harness</title></head><body></body></html>')
   const response = await serveWebDocument(new Request('dsh-app://app/'), root, {
-    name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '甲"&<乙>', version: '0.1.0',
+    name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '甲"&<乙>', version: '0.1.0', locale: 'zh-CN',
   })
   const html = await response.text()
   expect(html).toContain('<title>DCE SUPER HARNESS</title>')
+  expect(html).toContain('<meta name="dsh-desktop-locale" content="zh-CN">')
   expect(html).toContain('<meta name="dsh-desktop-product-local-name" content="智询">')
   expect(html).toContain('<meta name="dsh-desktop-local-user" content="甲&quot;&amp;&lt;乙&gt;">')
   expect(html).toContain('<meta name="dsh-desktop-pilot-version" content="0.1.0">')

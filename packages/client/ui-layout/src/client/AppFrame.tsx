@@ -221,12 +221,18 @@ export function AppFrame({
   const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
   const previousViewport = useRef(viewport)
+  // A workbench must start at full width on its first paint, including when
+  // switching from another workbench with a manually expanded sidebar.
+  const previousPanelSidebar = useRef(layoutInfo.panelSidebarOpen)
+  const instantCollapse = layoutInfo.panelSidebarOpen === false && previousPanelSidebar.current !== false
   // Arm the transition before child layout effects measure the new column widths.
-  const animateTracks = previousViewport.current === viewport && (animating > 0 || previousToggle.current !== trackToggle)
+  const animateTracks = !instantCollapse && previousViewport.current === viewport
+    && (animating > 0 || previousToggle.current !== trackToggle)
   useLayoutEffect(() => {
     const viewportChanged = previousViewport.current !== viewport
     previousViewport.current = viewport
-    if (viewportChanged) {
+    previousPanelSidebar.current = layoutInfo.panelSidebarOpen
+    if (viewportChanged || instantCollapse) {
       previousToggle.current = trackToggle
       setAnimating(0)
       return
@@ -234,7 +240,7 @@ export function AppFrame({
     if (previousToggle.current === trackToggle) return
     previousToggle.current = trackToggle
     setAnimating(token => token + 1)
-  }, [trackToggle, viewport])
+  }, [trackToggle, viewport, instantCollapse, layoutInfo.panelSidebarOpen])
   useEffect(() => {
     if (animating === 0) return
     const frame = frameRef.current

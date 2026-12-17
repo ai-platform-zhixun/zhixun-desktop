@@ -25,6 +25,7 @@ export async function serveWebDocument(request: Request, root: string, brand?: {
   readonly localName: string
   readonly localUserName: string
   readonly version: string
+  readonly locale: string
 }): Promise<Response> {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
   const url = new URL(request.url)
@@ -47,6 +48,7 @@ export async function serveWebDocument(request: Request, root: string, brand?: {
       content = content.replace(/<title>[^<]*<\/title>/iu, () => `<title>${name}</title>`)
         .replace(/<link\s+rel="icon"[^>]*>/giu, '')
         .replace('</head>', () => `<meta name="dsh-desktop-product" content="${name}">`
+          + `<meta name="dsh-desktop-locale" content="${escapeHtml(brand.locale)}">`
           + `<meta name="dsh-desktop-product-local-name" content="${localName}">`
           + `<meta name="dsh-desktop-local-user" content="${escapeHtml(brand.localUserName)}">`
           + `<meta name="dsh-desktop-pilot-version" content="${escapeHtml(brand.version)}">`

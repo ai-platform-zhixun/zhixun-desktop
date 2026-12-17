@@ -175,10 +175,13 @@ describe('desktop welcome presentation', () => {
     expect(screen.queryByRole('button', { name: /跳过|稍后/u })).toBeNull()
   })
 
-  it('starts directly on the DCE loading page when the key is already configured', () => {
-    mount('zh-CN', undefined, true, true)
-    expect(screen.getByRole('status').textContent).toContain('正在准备工作区')
-    expect(screen.queryByRole('button', { name: '添加员工Key' })).toBeNull()
+  it.each([['zh-CN', '插件加载中'], ['en', 'Loading plugins…']])('shows only the %s plugin loading status', (language, label) => {
+    const view = mount(language, undefined, true, true)
+    expect(screen.getByRole('status').textContent).toBe(label)
+    expect(screen.getByRole('main').textContent).toBe(label)
+    expect(document.getElementById('workspace-loading-title')?.textContent).toBe(label)
+    expect(document.querySelector('img, form, button')).toBeNull()
+    expect(view.api.onAccountState).not.toHaveBeenCalled()
   })
 
   it.each(['zh-CN', 'en'])('renders the %s entry and API-key step', async (language) => {

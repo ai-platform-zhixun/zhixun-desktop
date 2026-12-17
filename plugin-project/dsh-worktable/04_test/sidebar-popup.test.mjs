@@ -305,6 +305,7 @@ async function testOfflinePresentation() {
 
 function testPublishedDrawer() {
   const { apply, hooks, values } = loadComponent()
+  values.set('dsh.worktable.order.v1', JSON.stringify(['zx-office/docs']))
   const panels = new Map()
   let footer
   let activePanelId = null
@@ -341,7 +342,7 @@ function testPublishedDrawer() {
       },
       selectPanel(id, options) {
         assert(id === null || panels.has(id), 'drawer selected an unregistered panel')
-        assert(id !== 'zx-visual-workbench' || options?.collapseSidebar === true, 'Visual Workbench must request the temporarily collapsed sidebar')
+        assert((options?.collapseSidebar === true) === (id !== null), 'unexpected sidebar preference for ' + id)
         activePanelId = id
         for (const listener of listeners) listener()
       },
@@ -418,6 +419,16 @@ function testPublishedDrawer() {
   panels.delete(codeId)
   publish()
   assert(buttons(true).length === 1, 'removed workbench left a dead drawer entry')
+  panels.set('zx-office', () => null)
+  publish()
+  for (const wide of [true, false]) {
+    for (const title of ['published.office.name', 'published.docs']) {
+      click(buttons(wide).find(button => button.props.title === title))
+      assert(activePanelId === 'zx-office', 'document entry did not open its host panel')
+      click(buttons(wide).find(button => button.props.title === 'published.office.name'))
+      assert(activePanelId === null, 'document entry did not restore the conversation')
+    }
+  }
   assert(values.get(projectsKey) === storedProjects, 'published drawer rewrote existing projects')
   console.log('published drawer passed: fixed catalog, panel navigation and persistent folding')
 }

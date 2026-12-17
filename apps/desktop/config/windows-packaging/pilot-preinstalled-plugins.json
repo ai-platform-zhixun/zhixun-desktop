@@ -35,17 +35,17 @@
     },
     {
       "name": "dsh-worktable",
-      "version": "0.1.10",
+      "version": "0.1.12",
       "directory": "dsh-worktable",
-      "artifact": "release/dsh-worktable-0.1.10.tgz",
+      "artifact": "release/dsh-worktable-0.1.12.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
     },
     {
       "name": "zx-office",
-      "version": "0.21.2",
+      "version": "0.21.8",
       "directory": "zx-office",
-      "artifact": "release/zx-office-0.21.2.tgz",
+      "artifact": "release/zx-office-0.21.8.tgz",
       "patch": "cordis.patch.yml",
       "files": [
         "dist/index.js", "dist/client.js", "dist/LICENSE", "dist/NOTICE",

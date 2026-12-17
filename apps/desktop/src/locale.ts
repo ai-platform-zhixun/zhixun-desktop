@@ -1572,7 +1572,7 @@ export function employeeAboutMessages(locale: DesktopLocale) {
 
 /** Status text shown while the desktop workspace is preparing. */
 export function workspaceLoadingLabel(locale: DesktopLocale): string {
-  return locale.id === 'zh-CN' ? '正在准备工作区…' : 'Preparing the workspace…'
+  return locale.id === 'zh-CN' ? '插件加载中' : 'Loading plugins…'
 }
 
 /** Localized close choices for the Windows employee workspace. */
