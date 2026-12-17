@@ -1,7 +1,7 @@
 export type Editor='docs'|'sheets'|'slides'
-type Rule={bundled?:string[],shared?:string[]}
+type Rule={bundled?:string[],shared?:string[],automaticShared?:string[]}
 export type OfficeConfig={skills?:Partial<Record<Editor,Rule>>}
-type Entry={name:string,description:string,invocation:{userInvocable:boolean}}
+type Entry={name:string,description:string,invocation:{userInvocable:boolean,modelInvocable?:boolean}}
 export type SkillRegistry={list():Promise<Entry[]>;get(name:string):Promise<(Entry&{content:string})|undefined>}
 
 // Plugin-local instructions are part of the offline package, never copied into the employee's library.
@@ -16,7 +16,8 @@ const bundled={
   ],
   slides:[
     ['集团汇报选版','按整稿内容分配版式并复核重复','按页判断要回答的问题和证据，先做全稿版式规划。排名用横向条形，整体与部分有依据才用占比，可比系列保留相同尺度。检查连续重复结构，不用换色代替结构变化。使用可编辑图形与表格。'],
-    ['经营复盘','区分经营事实、风险与建议','先交代统计范围，按经营主题组织数据与问题，最后列出建议。区分人数、人次、册数和笔数，未经核验的原因不得写成事实。']
+    ['经营复盘','经营分析、业务回顾、风险与行动安排','先明确经营问题，再用用户提供的事实回答。区分人数、人次、册数和笔数，未经核验的原因不得写成事实。建议写清具体动作及如何检验成效。'],
+    ['指标口径校验','多指标汇报的数值、单位与可比性复核','逐项核对对象、时间、分母与单位。不能把期末库存视为当期流量，不能用下单与退款直接推算净成交。缺少对照时只描述本期，不写趋势和因果。']
   ]
 } as const
 
@@ -24,7 +25,7 @@ function allowed(rule:string[]|undefined,name:string){
   return rule===undefined||Array.isArray(rule)&&rule.includes(name)
 }
 
-export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|undefined,kind:unknown,name?:unknown){
+export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|undefined,kind:unknown,name?:unknown,automatic=false){
   if(kind!=='docs'&&kind!=='sheets'&&kind!=='slides')throw Error('未知的文档助手。')
   const rule=config.skills?.[kind]
   const local=bundled[kind].filter(([id])=>allowed(rule?.bundled,id))
@@ -32,10 +33,11 @@ export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|un
   if(own)return own[2]
   const list=local.map(([name,description])=>({name,description:'内置 · '+description}))
   const reserved=new Set(Object.values(bundled).flat().map(([id])=>String(id)))
-  const permitted=(s:Entry)=>s.invocation?.userInvocable===true&&!reserved.has(s.name)&&allowed(rule?.shared,s.name)
+  const permitted=(s:Entry)=>s.invocation?.userInvocable===true&&!reserved.has(s.name)&&allowed(rule?.shared,s.name)&&
+    (!automatic||s.invocation.modelInvocable===true&&Array.isArray(rule?.automaticShared)&&rule.automaticShared.includes(s.name))
   let shared:Entry[]=[]
   let unavailable=false
-  if(rule?.shared?.length!==0){
+  if(rule?.shared?.length!==0&&(!automatic||rule?.automaticShared?.length)){
     try{
       if(!registry)unavailable=true
       else shared=(await registry.list()).filter(permitted)

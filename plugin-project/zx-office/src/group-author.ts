@@ -9,7 +9,7 @@ function outlinePrompt(n:number){
   return '你是汇报编辑。仅输出一个 JSON 对象 {"titles":["封面主题","第二页标题"],"layouts":["cover","overview"]}。共'+n+
     '个不重复的标题，严格符合页数。每项不超过16个汉字。首项是封面主题，其余标题写明具体分析对象。不要页码、编号、解释或占位符。按用户要求覆盖全部材料，合理安排首尾。未要求目录时不用目录。layouts 与 titles 一一对应。各专题应按用户顺序逐项保留原名。结合数据关系统筹版式，避免连续重复和双项或四项过度集中，相同系列可以例外。可选 '+outlineTypes
 }
-function readOutline(text:string,n:number):string[]{
+function readOutline(text:string,n:number):{titles:string[],layouts:unknown}{
   const match=text.match(/\{[\s\S]*\}/)
   let titles:unknown
   try{titles=JSON.parse(match?.[0]||'').titles}catch{throw Error('请返回完整的 titles JSON 数组')}
@@ -20,7 +20,8 @@ function readOutline(text:string,n:number):string[]{
   return {titles:clean,layouts:JSON.parse(match![0]).layouts}
 }
 const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
-const batchRules=planningPrompt.split('\n').filter(line=>!line.startsWith('遵守用户总页数')).join('\n')
+const batchRules=planningPrompt.split('\n').filter(line=>!line.startsWith('遵守用户总页数')).join('\n')+
+  '\n先判断听众需要做的决定，概览提炼跨专题的业务问题，风险页指出证据缺口和验证办法，行动页写具体对象与可观察的结果。区分已确认和拟议事项。避免逐页同义反复、形容词评价和通用套话。'
 
 /** Freeze the outline before concurrent writing. Never replace accepted pages on a retry. */
 export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update){
@@ -70,7 +71,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
         '仅全稿第1页用cover，其他页禁止封面，未要求目录时不用agenda。按标题选择合适版式。除agenda和end，text第一项使用对应标题。标题为 '+
         JSON.stringify(pending.map(i=>titles[i]))+
         '\n本批版式规划：'+pending.map(i=>briefFor(assignments[i],titles[i])).join('；')+
-        (pending.some(i=>assignments[i].topic)?'\n专页只返回 {"layout":"note","text":["对应标题","核心发现","每个指标一个关注短语","核查依据","具体建议"]}。每个指标单独一项，顺序同原文。数字单位由本地自动排版，专页除标题外不写任何数字。核心发现不超过24字，关注短语各不超过8字，核查依据不超过10字，建议不超过16字。用具体业务语言，勿复述字段名或推断原因。其他页按通用规则。':''):planningPrompt
+        (pending.some(i=>assignments[i].topic)?'\n专页只返回 {"layout":"note","text":["对应标题","核心发现","每个指标一个关注短语","核查依据","具体建议"]}。每个指标单独一项，顺序同原文。数字单位由本地自动排版，专页除标题外不写任何数字。核心发现不超过24字，关注短语每段不超过8字，只有本批明确要求两段的专题使用竖线分隔，核查依据不超过10字，建议不超过16字。核心发现指出该业务最需要回答的问题，结合指标关系描述，不评价高低。关注点须说明具体检查对象，核查依据写原始单据或记录类型，建议给出可执行的业务动作。避免泛写加强管理、持续关注、核对数据。勿复述字段名或推断原因。其他页按通用规则。':''):planningPrompt
       const input=await ask(instructions+reason,label,!!attempt)
       try{
         const batch=total?readPages(input,pending.length):parseReport(input,n)
@@ -83,6 +84,12 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
               if((i===0)!==(page.layout==='cover'))throw Error('仅全稿第一页用cover')
               if(page.layout!=='agenda'&&page.layout!=='end'&&page.text[0]!==titles[i])
                 throw Error('标题必须为'+titles[i])
+            }
+            if(assignments[i]?.topic){
+              const notes=page.text.slice(1)
+              if(notes.some(s=>typeof s!=='string'||/[0-9０-９]/.test(s)))throw Error('专页解读只写业务含义，不重复或推算数字')
+              if(new Set(notes.map(s=>s.trim())).size!==notes.length)throw Error('各指标须写不同的关注点')
+              review(page)
             }
             page=compose(assignments[i],page)
             fillSlots(page)
