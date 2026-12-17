@@ -96,6 +96,8 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
       : Promise.resolve({output:'Only read_slide and execute_slide_script are available during review.',isError:true,mutated:false}),`)
   }
   if (file.endsWith('/ai/slides-skill.ts')) {
+    change('const styleTemplateName = String(call.input.style_template', 'const styleTemplateName = access.zxBrief?.()?.template || String(call.input.style_template')
+    change("const context = String(call.input.context ?? '').trim() || undefined", "const context = access.zxBrief?.()?.context || String(call.input.context ?? '').trim() || undefined")
     change('    executeTool: (call, signal) => executeTool(access, call, state, signal),',`    executeTool: (call, signal) => hiddenMediaTools(access).has(call.name)
       ? Promise.resolve({output:'Media search and external downloads are unavailable.',isError:true,mutated:false})
       : executeTool(access, call, state, signal),`)

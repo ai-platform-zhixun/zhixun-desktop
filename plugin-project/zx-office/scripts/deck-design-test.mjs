@@ -12,7 +12,7 @@ export async function verifyGroup({page,out,app}){
   const picker=frame.getByRole('combobox',{name:'PPT 生成风格'})
   assert.equal(await picker.inputValue(),'auto')
   const reference=process.argv.find(s=>s.startsWith('--reference='))?.slice(12)
-  const mode=process.argv.includes('--brand')?'brand':'free'
+  const mode=process.argv.includes('--brand')?'brand':process.argv.includes('--free')?'free':'auto'
   if(reference){
     const file=frame.locator('input[aria-label="选择本地参考模板"]')
     await file.setInputFiles(resolve(reference))
@@ -20,35 +20,51 @@ export async function verifyGroup({page,out,app}){
   }else await picker.selectOption(mode)
   await input.evaluate(()=>{
     const listeners=new Set()
-    window.addEventListener('zx-report-audit',e=>window.result=e.detail)
-    Object.assign(window.slidesApi,{
+    const api=window.slidesApi
+    const generate=api.localGeneratePage.bind(api)
+    const report=window.result={templates:[],pages:[],plans:0,requests:0,styles:0}
+    Object.assign(api,{
+      async localGeneratePage(request){
+        const answer=await generate(request)
+        if(request.zxTemplate)report.templates.push(Boolean(answer.layout))
+        else report.pages.push(answer.ok?'ok':answer.error)
+        return answer
+      },
       onAiStream(listener){listeners.add(listener);return ()=>listeners.delete(listener)},
-      async aiStream({requestId,system,zxSlides}){
-        if(!zxSlides||system.includes('青禾'))throw Error('Bad routing')
+      async aiStream({requestId,system,tools,zxSlides}){
+        if(!zxSlides)throw Error('Missing slide request flag')
         const emit=c=>{for(const l of listeners)l({...c,requestId})}
-        const i=Number(system.match(/只制作第(\d+)页/)?.[1])
-        const titles=['区域服务会议','经营概述','核对事项','行动安排']
-        const layout=system.includes('整稿渲染结果')?i:0
-        const x=[50,50,350,640,100][layout],y=layout===4?480:174
-        const data=i?{pages:[{text:[titles[i-1],'建议对照签收单与交付记录','建议复核登记时间']}],boxes:[[44,20,980,60,27],[x,y,562,99,22],[x,y+105,510,85,20]],shapes:[[x-8,y-10,580,208,'mist']]}:{titles}
-        emit({type:'delta',text:JSON.stringify(data)})
+        if(tools?.length){
+          if(!report.requests++)emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'generate_deck',input:{topic:'区域服务会议',approx_pages:4}}})
+          else emit({type:'delta',text:'检查完成'})
+        }else if(system.includes('deck visual designer')){
+          report.styles++
+          emit({type:'delta',text:'白底深蓝色标题'})
+        }else if(system.includes('professional deck planner')){
+          report.plans++
+          const pages=['区域服务会议','经营概述','核对事项','行动安排'].map(title=>({title,brief:'测试内容',layout:'hero_big_number',image_queries:[]}))
+          emit({type:'delta',text:JSON.stringify({core_hook:'区域服务',pages})})
+        }else if(system.includes('professional slide visual designer')){
+          const text={type:'text',x:80,y:80,w:800,h:86,paragraphs:[{runs:[{text:'区域服务会议',sizePt:26,bold:true,color:'#123B60'}]}]}
+          emit({type:'delta',text:JSON.stringify({background:'#FFFFFF',elements:[text]})})
+        }else throw Error('Unexpected native generation request')
         emit({type:'done'})
-      }
+      },
+      async aiStreamCancel(){}
     })
   })
-  await input.fill('从空白文稿生成4页PPT《区域服务会议》，供例会讨论。')
-  await input.press('Enter')
   try{
-    await title.filter({hasText:/[1-4] \/ 4/}).waitFor({timeout:16000})
+    await input.fill('请从空白文稿直接制作4页PPT《区域服务会议》，无需确认。')
+    await input.press('Enter')
+    await title.filter({hasText:' / 4'}).waitFor({timeout:35000})
+    await frame.locator('.ai-stop-btn').waitFor({state:'hidden'})
+    await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
     const result=await input.evaluate(()=>window.result)
-    assert.equal(result.checks.length,4)
-    if(reference)assert.equal(result.selected.length,4)
-    else{
-      assert.equal(result.initial[2].similar,2)
-      assert.equal(result.repairs,2)
-      assert.equal(result.checks.filter(x=>x.similar).length,0)
-    }
-    console.log('PASS visual review',JSON.stringify(result))
+    assert.deepEqual(result.templates,reference||mode==='auto'?[true]:[])
+    assert.equal(result.styles,mode==='free'&&!reference?1:0)
+    assert.equal(result.plans,1)
+    assert.deepEqual(result.pages,['ok','ok','ok','ok'])
+    console.log('PASS native plan, slide generation and validation',JSON.stringify(result))
     const name='slides-'+Date.now()+'.pptx'
     await Promise.all([fileAction(page)('另存为'),nativePicker(join(out,name))])
     await title.filter({hasText:name}).waitFor()

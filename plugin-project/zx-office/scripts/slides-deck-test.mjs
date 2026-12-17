@@ -38,9 +38,15 @@ export async function verifyCompleteDeck({page,out}){
     if(mode!=='auto')await choice.selectOption(mode)
     assert.equal(await choice.inputValue(),mode)
     await composer.evaluate(()=>{
-      window.reportEvidence={measures:[],audit:null}
-      window.addEventListener('zx-report-timing',e=>window.reportEvidence.measures.push(e.detail))
-      window.addEventListener('zx-report-audit',e=>window.reportEvidence.audit=e.detail)
+      const api=window.slidesApi
+      const generate=api.localGeneratePage.bind(api)
+      const evidence=window.reportEvidence={templates:[],pages:[]}
+      api.localGeneratePage=async request=>{
+        const result=await generate(request)
+        if(request.zxTemplate)evidence.templates.push(Boolean(result.ok&&result.layout))
+        else evidence.pages.push(result.ok?'ok':result.error)
+        return result
+      }
     })
   }
   const automatic=process.argv.includes('--auto-skills')
@@ -51,17 +57,17 @@ export async function verifyCompleteDeck({page,out}){
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
   await composer.press('Enter')
-  await status.waitFor()
+  await status.or(frame.locator('.ai-stop-btn')).first().waitFor({timeout:90000})
   console.log('Started real model in blank PPT',name)
   const screenshots=new Set()
   let previous='',printed=-20
-  while(await status.isVisible()||await title.locator('[data-zx-writing]').isVisible()){
+  while(await frame.locator('.ai-stop-btn').isVisible()||await status.isVisible()||await title.locator('[data-zx-writing]').isVisible()){
     assert.ok(seconds()<3600,'Acceptance exceeded 60 minutes')
     if(await frame.locator('.ai-clarify-chip').isVisible())throw Error('Brief was complete but model asked for clarification')
     const current=(await status.allInnerTexts()).join(' ').replaceAll('\n',' ')
     const phase=(await status.locator('[role=status]').allInnerTexts()).join(' ')
     if(current&&(previous!==phase||seconds()-printed>=20)){
-      console.log(seconds()+'s',current)
+      console.log(seconds()+'s',current.slice(0,180),await title.innerText())
       timeline.push({ms:Date.now()-start,current})
       previous=phase
       printed=seconds()
@@ -78,6 +84,7 @@ export async function verifyCompleteDeck({page,out}){
   const elapsedMs=Date.now()-start
   const evidence=group?await composer.evaluate(()=>window.reportEvidence):{}
   if(group)await writeFile(target+'.timing.json',JSON.stringify(evidence))
+  console.log('Native generation',JSON.stringify(evidence))
   const reply=await frame.locator('.ai-msg-assistant').last().innerText()
   console.log('Reply',reply.slice(0,240))
   console.log('Finished',seconds()+'s',deck.slice(-400),await frame.locator('.ai-msg-error').allInnerTexts())
@@ -106,10 +113,9 @@ export async function verifyCompleteDeck({page,out}){
   }
   const all=texts.join('').replace(/\s/g,'').replaceAll('％','%')
   if(group){
-    assert.match(deck+' '+reply,/集团汇报模板|自由设计|集团自由排版/)
-    assert.ok(deck.includes('已选定 '+count+' 页版式'))
+    if(mode==='standard'||(mode==='auto'&&sample))assert.deepEqual(evidence.templates,[true])
+    assert.ok(evidence.pages.filter(result=>result==='ok').length>=count,'Missing native pages')
     assert.doesNotMatch(all,/Slot\d+|汇报主题|小标题|说明关键进展|人工智能工作落实方案/)
-    assert.equal(archive.file(/^ppt\/media\/.+/).length>0,mode!=='free')
   }
   if(sample){
     const findings=measureBookSample(sample.records,texts)

@@ -1,13 +1,9 @@
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 
 const file=name=>new URL('../src/'+name,import.meta.url)
 const entry=name=>JSON.stringify(fileURLToPath(file(name)).replaceAll('\\','/'))
-const kw=createRequire(new URL('../../../../KnowWork-research/GenOffice-KW/package.json',import.meta.url))
-const dep=name=>JSON.stringify(kw.resolve(name).replaceAll('\\','/'))
-
 // The approved artwork stays outside Git. Bundle it locally, never fetch or read a user's deck at runtime.
 export function groupAsset(){
   const path=process.env.ZX_OFFICE_GROUP_TEMPLATE||new URL('../../../../智询设计/集团PPT模板/扩展版/集团汇报版式库_27式.potx',import.meta.url)
@@ -17,86 +13,77 @@ export function groupAsset(){
   return asset
 }
 
+const skeleton=JSON.stringify(fileURLToPath(new URL('../../../../KnowWork-research/GenOffice-KW/apps/slides/src/renderer/ai/layout-skeleton.ts',import.meta.url)).replaceAll('\\','/'))
+
 export function groupMain(code,replace){
-  const change=(a,b)=>{code=replace(code,a,b)}
-  change("      const parsed = parsePageSpec(String(op?.specJson ?? ''))",`      if(op?.zxReport){
+  const parse="      const parsed = parsePageSpec(String(op?.specJson ?? ''))"
+  code=replace(code,parse,`      if(op?.zxTemplate){
         try{
-          const stats={adjusted:0}
-          const codec={DOMParser:GroupParser,XMLSerializer:GroupSerializer,unzipSync:groupUnzip,zipSync:groupZip}
-          const selected=[]
-          const raw=await renderReport(Buffer.from('${groupAsset().toString('base64')}','base64'),op.zxReport,codec,stats,async pages=>{
-            const specs=pages.map((page,i)=>{
-              const result=parsePageSpec(JSON.stringify(page))
-              if(!result.ok||result.spec.elements.length!==page.elements.length)throw Error('第'+(i+1)+'页规格校验失败')
-              return result.spec
-            })
-            return (await buildDynamicDeck({pages:specs},{fontMetrics:getFontMetrics(),fetchImage:async()=>null})).bytes
-          },op.zxTemplate,selected)
-          const {bytes,before,checks}=await auditAndFit(raw,codec,async data=>{
-            const metrics=getFontMetrics()
-            const {deck}=await openPptx(data)
-            const audit=await nativeDeckAudit(data,{metrics})
-            return deck.slides.map((slide,i)=>({
-              nodes:buildRenderSlide(slide,deck.size,{fitWidthPx:1280,metrics,slideNo:i+1}).nodes,
-              findings:audit[i].findings
-            }))
-          },stats)
-          const path='report-'+randomUUID()
-          let size=bytes.byteLength
-          for(const data of issuedGeneratedPages.values())size+=data.byteLength
-          if(size>128*1024*1024)return {ok:false,error:'生成缓存已满，请稍后重试。'}
-          issuedGeneratedPages.set(path,bytes)
-          setTimeout(()=>issuedGeneratedPages.delete(path),600000).unref()
-          return {ok:true,marker:GENERATED_PAGE_PREFIX+path,adjusted:stats.adjusted,before,checks,selected}
-        }catch(e){return {ok:false,error:e instanceof Error&&/^(第[0-9]+页|参考模板)/.test(e.message)?e.message:'本地模板构建失败，请检查版式及内容。'}}
+          const bytes=op.zxTemplate===true?Buffer.from('${groupAsset().toString('base64')}','base64'):op.zxTemplate
+          if(!(bytes instanceof Uint8Array)||bytes.byteLength>32*1024*1024)throw Error('模板过大')
+          const {deck}=await openPptx(bytes)
+          const metrics=getFontMetrics()
+          const layout=extractLayoutSkeleton(deck.slides.map((slide,i)=>
+            buildRenderSlide(slide,deck.size,{fitWidthPx:1280,metrics,slideNo:i+1})))
+          if(layout)return {ok:true,layout}
+        }catch{}
+        return {ok:false,error:'无法读取参考模板的版式，请检查文件或更换模板。'}
       }
-      const parsed = parsePageSpec(String(op?.specJson ?? ''))`)
-  change('        const base = await openPptx(perPage[0]!.bytes)',`        if(pageMarkers.length===1&&pageMarkers[0].startsWith(GENERATED_PAGE_PREFIX+'report-')){
-          const path=pageMarkers[0].slice(GENERATED_PAGE_PREFIX.length)
-          issuedGeneratedPages.delete(path)
-          return perPage[0]!
-        }
-        const base = await openPptx(perPage[0]!.bytes)`)
-  return `import {auditAndFit} from ${entry('deck-audit.ts')}
-import {auditDeck as nativeDeckAudit,buildDeckPptx as buildDynamicDeck} from '@genoffice/pipelines/slides'
-import {renderReport} from ${entry('report-engine.ts')}
-import {DOMParser as GroupParser,XMLSerializer as GroupSerializer} from ${dep('@xmldom/xmldom')}
-import {zipSync as groupZip,unzipSync as groupUnzip} from ${dep('fflate')}
+`+parse)
+  const cache='        const path = randomUUID()\n        let size=bytes.byteLength'
+  code=replace(code,cache,'        await validateSlidePackage(bytes)\n'+cache)
+  return `import {validateSlidePackage} from ${entry('knowwork.ts')}
+import {extractLayoutSkeleton} from ${skeleton}
 `+code
 }
 
 export function groupPanel(code,replace){
   const change=(a,b)=>{code=replace(code,a,b)}
   const hook='  const loopRef = useRef<AgentLoop | null>(null)'
-  change(hook,readFileSync(file('group-run.ts'),'utf8')+'\n'+hook)
-  change('    const access: DeckAccess = {',`    zxReportModel.current=(prompt,query,signal,label)=>
-      runLlmOnce(prompt,query,undefined,false,signal,16384,label)
-    const access: DeckAccess = {`)
-  change('    void collectImageAttachments(sentAtts)',`    const zxUseReport=!currentFilePath && !scope && !sentAtts.length &&
-      !opts?.slideShot && !historicChat.length && (chat.length===0||opts?.retry||chat.at(-1)?.error) &&
-      slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
-      createsReport(instruction) && (requestedCount(instruction)??1)<=60
-    const zxController=zxUseReport?new AbortController():null
-    zxReportAbort.current=zxController
+  change(hook,`  const [zxChoice,zxSetChoice]=useState<Choice>('auto')
+  const zxTemplatePicker=useRef<HTMLInputElement>(null)
+  const [zxReference,zxSetReference]=useState<File|null>(null)
+  const zxBrief=useRef<{context:string,template?:string,styleSkill?:string,layout?:unknown}|null>(null)
+`+hook)
+  change('    const access: DeckAccess = {',`    const access: DeckAccess = {
+      zxBrief:()=>zxBrief.current,`)
+  change('      loadStyleTemplate: async (name) => {',`      loadStyleTemplate: async (name) => {
+        if(name==='zx-local' && zxBrief.current?.styleSkill){
+          const {styleSkill,layout}=zxBrief.current
+          return {ok:true,styleSkill,layout}
+        }`)
+  change('    void collectImageAttachments(sentAtts)',`    zxBrief.current=null
+    const zxNew=!currentFilePath && !scope && !sentAtts.length && !opts?.slideShot &&
+      !historicChat.length && (!chat.length||opts?.retry||chat.at(-1)?.error) &&
+      slidesRef.current.length===1 && !slidesRef.current[0].nodes.length && createsReport(instruction)
     void collectImageAttachments(sentAtts)`)
-  change(`        runStartingRef.current = false
-        await onBeforeRunRef.current?.()
-        if (await window.slidesApi.beginHistoryBatch()) historyBatchActiveRef.current = true
-        loop.run(modelInstruction, images)`,`        await onBeforeRunRef.current?.()
-        const clean=zxController && !await window.slidesApi.isDirty()
-        if (await window.slidesApi.beginHistoryBatch()) historyBatchActiveRef.current = true
-        if(zxController && (clean||zxController.signal.aborted)){
-          await zxRunReport(instruction,loop,zxController,modelInstruction,zxSkillAccess)
-          return
+  const start='        runStartingRef.current = false\n        await onBeforeRunRef.current?.()'
+  change(start,`        if(zxNew){
+          const mode=zxReference?'reference':reportMode(instruction,zxChoice)
+          let layout
+          if(mode==='standard'||zxReference){
+            zxProgress.phase='读取本地模板版式'
+            const template=zxReference?(zxReference.size<=32*1024*1024?new Uint8Array(await zxReference.arrayBuffer()):null):true
+            const result=template && await window.slidesApi.localGeneratePage({specJson:'',zxTemplate:template})
+            if(!result?.ok){
+              patchLastAssistant({error:result?.error||'参考模板不能超过 32 MB。',streaming:false})
+              runStartingRef.current=false
+              setBusy(false)
+              return
+            }
+            layout=result.layout
+          }
+          const styleSkill=mode==='free'?undefined:mode==='reference'?'按所附版式、标题位置、色彩和留白生成，原文不作为内容。':
+            visualSkill.body+' 视觉规范 '+JSON.stringify(visualSkill.palette)
+          zxBrief.current={context:instruction,template:styleSkill?'zx-local':undefined,styleSkill,layout}
+          const count=requestedCount(instruction)
+          modelInstruction+='\\n用户已确认新建。直接调用 generate_deck，用 topic 和 approx_pages'+(count?'='+count:'')+
+            '，不传 pages，由编辑器规划大纲和逐页生成。原始要求已作为 context 传入。若数字来自用户输入，传 dataSource="user"。保留原始口径和单位，只用可编辑文字和图形。'
         }
-        zxReportAbort.current=null
-        runStartingRef.current = false
-        loop.run(modelInstruction, images)`)
-  change('  const cancel = () => {',`  const cancel = () => {
-    if(zxReportCommitting.current)return
-    zxReportAbort.current?.abort()`)
+`+start)
+  change('    let forceGeometryOnly = false','    let forceGeometryOnly = true')
   change('  const newChat = () => {',`  const newChat = () => {
-    if(zxReportAbort.current)return
+    zxBrief.current=null
     zxSetReference(null)
     zxSetChoice('auto')`)
   change('              <AiSkillsMenu',`              {!currentFilePath && !historicChat.length && (!chat.length || chat.at(-1)?.error) && slidesRef.current.length===1 && !slidesRef.current[0].nodes.length &&
@@ -115,9 +102,6 @@ export function groupPanel(code,replace){
                 e.currentTarget.value=''
               }}/>
               <AiSkillsMenu`)
-  return `import {directDeck} from ${entry('deck-director.ts')}
-import {modes,createsReport,reportMode,type Choice} from ${entry('report-style.ts')}
-import {composeReport} from ${entry('report-compose.ts')}
-import {requestedCount,fillSlots} from ${entry('group-plan.ts')}
-import {planReport} from ${entry('group-author.ts')}\n`+code
+  return `import {modes,createsReport,reportMode,visualSkill,type Choice} from ${entry('report-style.ts')}
+import {requestedCount} from ${entry('group-plan.ts')}\n`+code
 }
