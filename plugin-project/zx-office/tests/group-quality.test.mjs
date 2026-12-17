@@ -70,6 +70,34 @@ test('long decks retain correct pages, repair only the invalid one, and preserve
   assert.equal(result.retries,1)
   assert.equal(result.calls,11)
 })
+test('one empty page can recover without resubmitting the outline, accepted pages or the cover',async()=>{
+  const run=async failure=>{
+    const attempts=new Map()
+    const result=planReport(source,async(system,_,signal,label)=>{
+      const page=Number(label.match(/第 (\d+) 页/)?.[1]||0)
+      attempts.set(page,(attempts.get(page)||0)+1)
+      if(!page)return {ok:true,text:JSON.stringify({titles})}
+      if(page===5){
+        if(failure)return failure
+        if(attempts.get(page)===1)return {ok:false,errKind:'empty',error:'空输出'}
+        assert.match(system,/没有返回正文/)
+      }
+      return {ok:true,text:JSON.stringify({pages:[pair('到店320人',titles[page-1])]})}
+    },new AbortController().signal,()=>{})
+    if(failure)await assert.rejects(result,/第 5 页/)
+    else{
+      const report=await result
+      assert.equal(report.retries,1)
+      assert.deepEqual(report.pages.map(p=>p.text[0]),titles)
+    }
+    assert.equal(attempts.get(0),1)
+    assert.equal(attempts.has(1),false)
+    for(const [page,count] of attempts)assert.equal(count,page===5&&failure?.errKind!=='blocked'?2:1)
+  }
+  await run()
+  await run({ok:true,text:'  '})
+  await run({ok:false,errKind:'blocked',error:'请求不允许'})
+})
 test('duplicate outlines and aborted responses cannot become final pages',async()=>{
   await assert.rejects(planReport(source,async()=>({ok:true,text:JSON.stringify({titles:Array(10).fill('重复')})}),new AbortController().signal,()=>{}),/标题重复/)
   const c=new AbortController()
