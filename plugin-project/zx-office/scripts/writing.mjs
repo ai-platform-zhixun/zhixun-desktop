@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const sourcePath = JSON.stringify(resolve(import.meta.dirname, '../src/writing.ts').replaceAll('\\', '/'))
@@ -5,6 +6,12 @@ const sourcePath = JSON.stringify(resolve(import.meta.dirname, '../src/writing.t
 /** Apply only to the pinned Docs bundle. Fail the build when a hook moves. */
 export function protectWriting(file, source, replace) {
   let code = source
+  const replaceSection = (start, end, body) => {
+    const a = code.indexOf(start)
+    const b = code.indexOf(end,a+start.length)
+    if (a<0 || b<0) throw Error('Missing Word integration hook: '+start)
+    change(code.slice(a,b), body)
+  }
   const change = (before, after) => { code = replace(code, before, after) }
   const append = (before, addition) => change(before, before + '\n' + addition)
   if (file.endsWith('/packages/agent-core/src/electron-transport.ts')) {
@@ -43,7 +50,7 @@ export function protectWriting(file, source, replace) {
     return code
   }
   if (file.endsWith('/apps/docs/src/renderer/ai/doc-writer.ts')) {
-    append('export interface AiDocWriter {', `  onEdit?(conflict: boolean, whole: boolean): void`)
+    append('export interface AiDocWriter {', `  onEdit?(conflict: boolean, whole: boolean): void\n  onPreview?(show: (() => void) | null): void`)
     change('    position: WritePosition,', `    private readonly position: WritePosition,
     private readonly onEdit?: AiDocWriter['onEdit'],`)
     change(`    this.from = transaction.mapping.map(this.from, 1)
@@ -69,6 +76,12 @@ export function protectWriting(file, source, replace) {
       this.timer = null
     }
     this.onEdit?.(this.conflict, whole)`)
+    append('  private follow = true', `  showPreview(): void {
+    if (this.closed) return
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.flush()
+    this.scrollToEnd()
+  }`)
     append('  private closed = false', '  conflict = false\n  private preserveDraft = false')
     change('if (this.closed) return\n    this.pending', 'if (this.closed || this.conflict) return\n    this.pending')
     change('if (this.to > this.from && !this.editor.isDestroyed)', 'if (!this.preserveDraft && this.to > this.from && !this.editor.isDestroyed)')
@@ -76,7 +89,10 @@ export function protectWriting(file, source, replace) {
   }
   if (file.endsWith('/apps/docs/src/renderer/ai/tools.ts')) {
     change('new DraftLanding(editor, numIds, position)', 'new DraftLanding(editor, numIds, position, writer.onEdit)')
-    append('    rendered = draft.finish()\n  }', `  if (draft.conflict) return fail(summary, 'Draft edited by the user. Generation stopped.')`)
+    append('  const draft = new DraftLanding(editor, numIds, position, writer.onEdit)', '  writer.onPreview?.(() => draft.showPreview())')
+    change('    rendered = draft.finish()', '    writer.onPreview?.(null)\n    rendered = draft.finish()')
+    append('    rendered = draft.finish()\n  }', `  if (signal?.aborted) return fail(summary, 'Draft cancelled.')
+  if (draft.conflict) return fail(summary, 'Draft edited by the user. Generation stopped.')`)
     append('  const staleSummary = staleSummaryOf(call)', `  if (staleSummary && hasProtocol(JSON.stringify(call.input))) {
     return fail(staleSummary(), 'Tool markup is not document content. Do not insert it.')
   }`)
@@ -89,41 +105,22 @@ export function protectWriting(file, source, replace) {
   const rollbackDocs = useRef(new WeakMap<PmNode, typeof editor.state.doc>())
   const lastMutation = useRef<typeof editor.state.doc | null>(null)
   const unsafeReplay = useRef(false)`)
-  append('    const epoch = writerEpochRef.current', `    const stop = new AbortController()
-    writerStop.current = stop
-    const requestSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal`)
-  change('        signal,\n        maxChars: DOC_MAX_CHARS,', '        signal: requestSignal,\n        maxChars: DOC_MAX_CHARS,')
-  change('extract: (raw) => ({ text: extractFragment(raw) })', 'extract: writerFragment')
-  change(`    let outcome = await attempt()
-    if (outcome.status === 'empty' && !signal?.aborted) outcome = await attempt()
-    closed = true
-    if (chipTimer !== null) clearTimeout(chipTimer)
-    if (outcome.status === 'complete') return { ok: true, html: outcome.text }
-    if (outcome.status === 'empty') return { ok: false, error: outcome.error }
-    if (epoch !== writerEpochRef.current) return { ok: false, error: 'the chat was reset' }`, `    let outcome: Awaited<ReturnType<typeof attempt>>
-    try {
-      outcome = await attempt()
-      if (outcome.status === 'empty' && !requestSignal.aborted &&
-          (outcome.error === 'error' || retryWriter(outcome.error))) outcome = await attempt()
-    } finally {
-      closed = true
-      if (chipTimer !== null) clearTimeout(chipTimer)
-      if (writerStop.current === stop) writerStop.current = null
-    }
-    if (epoch !== writerEpochRef.current || signal?.aborted) return { ok: false, error: 'the chat was reset' }
-    if (notice.current) return { ok: false, error: notice.current }
-    if (outcome.status === 'complete') return { ok: true, html: outcome.text }
-    if (outcome.status === 'empty') {
-      notice.current = stop.signal.aborted ? writingNotice.stopped :
-        outcome.error === 'error' ? writingNotice.invalid : writingNotice.failed
-      return { ok: false, error: notice.current }
-    }`)
-  change('    return keep\n      ? { ok: true, html: outcome.text, truncated: true }', `    if (epoch !== writerEpochRef.current || signal?.aborted || notice.current)
-      return { ok: false, error: 'draft cancelled' }
-    notice.current = keep ? writingNotice.adopted : writingNotice.discarded
-    return keep
-      ? { ok: true, html: outcome.text, truncated: true }`)
-  append('            write: (spec, onProgress, signal) => runDocWriterRef.current(spec, onProgress, signal),', `            onEdit: (conflict, whole) => {
+  const injected = name => readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
+  replaceSection('    const attempt = () =>\n      streamText({','  }\n  const runDocWriterRef',injected('writer-flow.ts'))
+  change('useState<{ blocks: number } | null>(null)',
+    'useState<{ blocks:number; stopped:boolean; stalled:boolean; canResume:boolean } | null>(null)')
+  change('const partialResolverRef = useRef<((keep: boolean)', "const showDraft = useRef<(() => void) | null>(null)\n  const partialResolverRef = useRef<((keep: boolean | 'resume')")
+  change('const decidePartial = (keep: boolean)', "const decidePartial = (keep: boolean | 'resume')")
+  append('  const [activePartial, setActivePartial] = useState<{ blocks:number; stopped:boolean; stalled:boolean; canResume:boolean } | null>(null)', `  useEffect(()=>{
+    const root=document.documentElement
+    root.toggleAttribute('data-zx-decision',!!activePartial)
+    return ()=>root.removeAttribute('data-zx-decision')
+  },[activePartial])`)
+  replaceSection('        {activePartial && (','        {revisionCount > 0 && (',injected('word-decision.tsx'))
+  change('        <AiComposer\n','        {!activePartial && <AiComposer\n')
+  change('        />\n      </div>\n    </aside>', '        />}\n      </div>\n    </aside>')
+  append('          const isLast = i === chat.length - 1', "          if (activePartial && isLast && entry.role === 'assistant') return null")
+  append('            write: (spec, onProgress, signal) => runDocWriterRef.current(spec, onProgress, signal),', `            onPreview: show => { showDraft.current = show },\n            onEdit: (conflict, whole) => {
               concurrentEdit.current = true
               unsafeReplay.current = true
               if (!conflict) return
@@ -162,5 +159,5 @@ export function protectWriting(file, source, replace) {
   change('                  {entry.snapshot && (', '                  {entry.snapshot && rollbackDocs.current.get(entry.snapshot) === editor.state.doc && (')
   append('  const rollback = (entryIdx: number, snapshot: PmNode) => {', '    if (rollbackDocs.current.get(snapshot) !== editor.state.doc) return')
   append('      writerEpochRef.current++', '      writerStop.current?.abort()')
-  return code + '\nimport { writerFragment, retryWriter, writingNotice } from ' + sourcePath + '\n'
+  return code + '\nimport { writerFragment, retryWriter, writingNotice, continuationPrompt, joinDraft } from ' + sourcePath + '\n'
 }

@@ -46,6 +46,7 @@ export function retryWriter(error: string): boolean {
 
 /** Chinese messages use the existing native assistant reply and partial-draft actions. */
 export const writingNotice = {
+  session: '会话已失效，智询已停写。请重新打开本文会话。',
   conflict: '你修改了正在生成的内容，智询已停写。当前正文已保留，请检查后保存，续写时请指定起点。',
   rewrite: '整篇改写期间原文有变化，智询已停写。请核对当前正文后再修改。',
   discarded: '已放弃本次未完成的草稿。你可以重新生成。',
@@ -54,3 +55,32 @@ export const writingNotice = {
   invalid: '未收到有效正文，已拦截异常格式。请重新生成。',
   stopped: '已停止生成，未写入新草稿。',
 } as const
+
+/** A continuation can use only the previously validated block prefix. */
+export function continuationPrompt(instruction:string, prefix:string):string {
+  return [instruction,'以下是已完成正文的末尾，仅供衔接。只输出尚未写完的后续 HTML 块，不要重复已有标题和段落。',
+    prefix.slice(-6000)].join('\n')
+}
+
+/** Drop an exact replay of complete preceding blocks at the resume boundary. */
+export function joinDraft(prefix:string, next:string):string {
+  if (!prefix) return next
+  if (next.startsWith(prefix)) return next
+  if (!next || prefix.endsWith(next) || prefix.startsWith(next)) return prefix
+  // Linear suffix/prefix match, even for repetitive tables. Only complete
+  // block boundaries may be shared across two model requests.
+  const length=Math.min(prefix.length,next.length)
+  const pattern=next.slice(0,length)
+  const failure=new Uint32Array(length)
+  for(let i=1,j=0;i<length;i++){
+    while(j && pattern[i]!==pattern[j])j=failure[j-1]!
+    if(pattern[i]===pattern[j])j++
+    failure[i]=j
+  }
+  let overlap=0
+  for(let i=prefix.length-length;i<prefix.length;i++){
+    while(overlap && prefix[i]!==pattern[overlap])overlap=failure[overlap-1]!
+    if(prefix[i]===pattern[overlap])overlap++
+  }
+  return prefix+next.slice(overlap).trimStart()
+}

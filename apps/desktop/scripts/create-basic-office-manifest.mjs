@@ -7,7 +7,7 @@ const pluginVersions = new Map([
   ['zhixun_sidebar', '0.1.3'],
   ['@michengai/dsh-skills-manager', '0.1.3'],
   ['dsh-worktable', '0.1.10'],
-  ['zx-office', '0.19.0'],
+  ['zx-office', '0.21.0'],
   ['dsh-market-pro', '0.1.1'],
   ['dsh-mnemon', '0.5.45'],
 ])

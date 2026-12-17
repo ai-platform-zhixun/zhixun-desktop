@@ -102,14 +102,20 @@
     }
     loopRef.current?.reset()
     window.zxWordRun=run
-    const check=async()=>{
+    const check=async(write=false)=>{
       if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('当前文档已切换。')
       await zxCall({...scope,op:'check'})
-      const current=editorRef.current.state
-      if(current.doc!==(lastMutation.current??original)||(!lastMutation.current&&!range.eq(current.selection))){
-        throw Error('正文或选区已变化，本轮暂停写入。')
-      }
       if(zxJob.current?.run!==run||generation!==currentDocGeneration())throw Error('本轮已停止。')
+      // Heartbeats authorize the run. Only the entry to a tool needs the original target.
+      // During streaming DraftLanding maps edits and owns the range until commit.
+      if(!write)return
+      const current=editorRef.current.state
+      const base=lastMutation.current??original
+      if(!current.doc.eq(base)||(!lastMutation.current&&!range.empty&&!range.eq(current.selection))){
+        notice.current='写入前目标已变化，智询已停写。请核对正文后再试。'
+        unsafeReplay.current=true
+        throw Error(notice.current)
+      }
     }
     let checking=false
     const timer=setInterval(()=>{
@@ -117,8 +123,9 @@
       checking=true
       void check().catch(e=>{
         if(zxJob.current?.run!==run)return
-        zxError(e)
+        notice.current=writingNotice.session
         zxEnd('',true)
+        decidePartial(false)
         cancel()
       }).finally(()=>{checking=false})
     },2000)

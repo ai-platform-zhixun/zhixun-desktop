@@ -75,7 +75,16 @@ try {
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   if(process.argv.includes('--sessions')){
     const {mockWordHost}=await import('./word-session-test.mjs')
-    await page.exposeFunction('zxWordRequest',wordFixture.call)
+    await page.exposeFunction('zxWordRequest',async input=>{
+      if(input.op==='check'&&process.argv.includes('--recovery')){
+        const revoke=await page.evaluate(()=>{
+          window.checked=(window.checked||0)+1
+          return !!window.revokeSession
+        })
+        if(revoke)await wordFixture.call({...input,op:'cancel'})
+      }
+      return wordFixture.call(input)
+    })
     await page.evaluate(({url,source})=>{window.zxTestUrl=url+'&zxSessions=1';window.zxSource=source},{url,source:wordFixture.source})
     await page.evaluate(mockWordHost)
   }
@@ -171,7 +180,7 @@ try {
   if(process.argv.includes('--mindmap')){
     const {verifyMindMap}=await import('./mind-map-test.mjs')
     await verifyMindMap({page,frame,editor,click,file,out,recent})
-  }else if(process.argv.includes('--sessions')){
+  }else if(process.argv.includes('--sessions')&&!process.argv.includes('--recovery')){
     const {verifyWordSessions}=await import('./word-session-test.mjs')
     await composer.evaluate(()=>{
       const listeners=new Set()

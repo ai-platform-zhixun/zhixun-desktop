@@ -46,9 +46,14 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
         mock.requestId = requestId
         const send = chunk => mock.send(chunk, requestId)
         if (tools.length) {
+          send({type:'usage',usage:{inputTokens:272,outputTokens:388}})
           if (messages.at(-1).role === 'tool') {
             send({type:'delta', text:'已续写。'})
           } else {
+            if (mock.mode === 'changed-selection') {
+              document.documentElement.setAttribute('data-test-await-tool','')
+              return
+            }
             const target = mock.mode === 'whole' ? {replaceDocument:true} : {afterBlockIndex:mock.mode === 'pending' ? 4 : 2}
             send({type:'tool-call', toolCall:{id:crypto.randomUUID(), name:'write_document', input:{plan:'起草测试', ...target}}})
           }
@@ -56,6 +61,18 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
           return
         }
         mock.attempts++
+        if (mock.mode === 'resume') {
+          if (mock.attempts === 1) {
+            send({type:'delta',text:'<p>前半段落</p><p>未完成'})
+            send({type:'error',errorCode:'network'})
+          } else if(mock.attempts === 2) {
+            send({type:'error',errorCode:'network'})
+          } else {
+            send({type:'delta',text:'<p>前半段落</p><p>续写末段</p>'})
+            send({type:'done'})
+          }
+          return
+        }
         if (mock.mode === 'invalid' || (mock.mode === 'retry' && mock.attempts === 1)) {
           send({type:'delta', text:'<tool ca'})
           send({type:'delta', text:'ll><p>异常指令</p></tool call>'})
@@ -90,6 +107,99 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   const attempts = () => html.evaluate(() => window.writerTest.attempts)
   const last = frame.locator('.ai-msg-assistant').last()
   const initial = await editor.innerText()
+  if(process.argv.includes('--sessions')){
+    await frame.locator('.ai-panel-header [aria-label="新对话"]:enabled').waitFor()
+    await editor.focus()
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Shift+ArrowRight')
+    await send('changed-selection')
+    await frame.locator('html[data-test-await-tool]').waitFor({state:'attached'})
+    await editor.focus()
+    await page.keyboard.press('Control+End')
+    await html.evaluate(()=>{
+      const mock=window.writerTest
+      mock.send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'write_document',input:{plan:'旧选区',afterBlockIndex:2}}})
+      mock.send({type:'done'})
+    })
+    await done()
+    assert.equal(await attempts(),0)
+    assert.equal(await editor.innerText(),initial)
+    assert.match(await last.innerText(),/写入前目标已变化/)
+    console.log('PASS changing a real selection before first write prevented the stale tool')
+    await send('mapped')
+    await editor.getByText('mapped草稿',{exact:true}).first().waitFor()
+    const checks=await page.evaluate(()=>window.checked||0)
+    await editor.focus()
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowRight')
+    await page.waitForFunction(n=>window.checked>n,checks,{timeout:6000})
+    await page.waitForTimeout(150)
+    assert.equal(await partial.count(),0)
+    await type('Control+Home','手动保留')
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.waitForFunction(n=>window.checked>n+1,checks,{timeout:6000})
+    await html.evaluate(()=>{
+      window.writerTest.send({type:'delta',text:'<p>映射后的内容</p>'})
+      window.writerTest.send({type:'done'})
+    })
+    await done()
+    assert.match(await editor.innerText(),/手动保留30/)
+    assert.match(await editor.innerText(),/映射后的内容/)
+    assert.equal(await panel.locator('.ai-usage-chip,.ai-message-usage,[role=alert]').count(),0)
+    await page.keyboard.press('ArrowRight')
+    console.log('PASS real host checks, preview, caret, unrelated paragraph and selection survived')
+    await send('resume')
+    await partial.waitFor()
+    await partial.getByText('查看草稿',{exact:true}).click()
+    await editor.getByText('前半段落',{exact:true}).first().waitFor()
+    await page.getByText('等待确认',{exact:true}).waitFor()
+    assert.equal(await composer.count(),0)
+    assert.equal(await frame.locator('.ai-msg-streaming').count(),0)
+    await capture(partial,'partial-resume')
+    await partial.getByText('继续生成',{exact:true}).click()
+    await partial.getByText('未能继续生成',{exact:true}).waitFor()
+    assert.equal(await attempts(),2)
+    await page.waitForTimeout(2300)
+    await partial.getByText('继续生成',{exact:true}).click()
+    await done()
+    assert.equal(await attempts(),3)
+    for(const part of ['前半段落','续写末段'])assert.equal((await editor.innerText()).split(part).length,2)
+    assert.doesNotMatch(await editor.innerText(),/未完成/)
+    console.log('PASS failed continuation retained prefix, retry applied exactly once')
+    await send('conflict')
+    await editor.getByText('conflict草稿',{exact:true}).first().waitFor()
+    await editor.getByText('conflict草稿',{exact:true}).first().click()
+    await type('End','-MINE')
+    await done()
+    assert.match(await last.innerText(),/已停写/)
+    assert.match(await editor.innerText(),/conflict草稿-MINE/)
+    assert.equal(await partial.count(),0)
+    await click('保存')
+    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    await click('新建')
+    await editor.getByText(/手动保留/).first().waitFor({state:'detached'})
+    await click('文档首页')
+    await recent.click()
+    await editor.getByText(/手动保留/).first().waitFor()
+    const reopened=await editor.innerText()
+    for(const part of ['手动保留','映射后的内容','前半段落','续写末段','conflict草稿-MINE'])
+      assert.equal(reopened.split(part).length,2,part)
+    console.log('PASS real host overlapping edit retained and all markers reopened once')
+    if(process.argv.includes('--revoke')){
+      await frame.locator('.ai-panel-header [aria-label="新对话"]:enabled').waitFor()
+      await send('discard')
+      await partial.waitFor()
+      await page.evaluate(()=>{window.revokeSession=true})
+      await partial.waitFor({state:'hidden',timeout:8000})
+      await done()
+      assert.equal(await editor.innerText(),reopened)
+      assert.equal(await panel.locator('[role=alert]').count(),0)
+      await composer.waitFor()
+      console.log('PASS revoked session closed the pending decision and released the composer without writing')
+    }
+    return
+  }
   await send('invalid')
   await done()
   assert.equal(await attempts(),2)

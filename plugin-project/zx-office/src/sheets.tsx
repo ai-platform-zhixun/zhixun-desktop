@@ -118,7 +118,7 @@ export function FilePanel({view,home,issue}:{view:OfficeView;home():void;issue?:
           <strong>{name||label}</strong><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 8 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
         </button>
         {!dirty&&notice==='已保存'&&<span role="status">已保存</span>}
-        {dirty&&<span>未保存</span>}{writing&&<span data-zx-writing>{docs?'写作中':view.state.progress||'智询处理中'}</span>}
+        {dirty&&<span>未保存</span>}{writing&&<span data-zx-writing>{view.state.progress||(docs?'写作中':'智询处理中')}</span>}
         {scope&&<span className="zx-range" title={slides?'当前页 / 总页数':(writing?'本次发送的选区':'当前选区')+' · '+sheet+'!'+scope}>
           <bdi>{sheet}</bdi><span>{scope}</span>
         </span>}

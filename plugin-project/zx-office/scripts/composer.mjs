@@ -80,6 +80,10 @@ export function withComposer(file, code, replace) {
   }
   if (!/\/ai\/Ai(Chat)?Panel\.tsx$/.test(file)) return code
   const change = (from, to = '') => { code = replace(code, from, to) }
+  // Keep host usage accounting, without rendering per-turn or session counters.
+  change('  AiUsageChip,\n')
+  change(required(code, /( *\{(?:entry\.role === 'assistant' && )?entry\.usage && \(\s*<div className="ai-message-usage">\s*<AiUsageChip usage=\{entry\.usage\} lang=\{lang\} \/>\s*<\/div>\s*\)\}\n)/))
+  change('              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}\n')
   change('  AiModelPicker,\n  type AiModelPickerBridge,\n')
   change(required(code, /(const MODEL_BRIDGE: AiModelPickerBridge = \{[^]*?\n\}\n\n)/))
   change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n')

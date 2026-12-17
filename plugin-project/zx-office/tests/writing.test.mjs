@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
-import { writerFragment, hasProtocol, retryWriter } from '../src/writing.ts'
+import { writerFragment, hasProtocol, retryWriter, joinDraft, continuationPrompt } from '../src/writing.ts'
 import { protectWriting } from '../scripts/writing.mjs'
 
 test('stream only complete blocks, including nested lists, formulas and tables', () => {
@@ -84,4 +84,18 @@ test('native IPC ends idle requests even with pings, cancels once and ignores la
   }
   t.mock.timers.tick(20_000)
   assert.deepEqual(events.slice(-3),['detach','timeout','cancel'])
+})
+
+test('resume accepts only complete new blocks, removing repeated prefix or tail',()=>{
+  const first='<h1>经营情况</h1>'
+  const part='<p>第一段</p>'
+  const next='<p>第二段内容较长，用于核对段落衔接是否正确。</p>'
+  const base=first+part
+  for(const tail of [next,part+next,base+next])assert.equal(joinDraft(base,tail),base+next)
+  for(const tail of ['',first,part,base])assert.equal(joinDraft(base,tail),base)
+  const many=part.repeat(3000)
+  assert.equal(joinDraft(first+many,many+next),first+many+next)
+  const safe=writerFragment(base+'<p>残缺<tool_call>').text
+  assert.equal(safe,base)
+  assert.ok(!continuationPrompt('写通知',safe).includes('残缺'))
 })

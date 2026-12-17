@@ -324,6 +324,8 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 使用当前主线源码及本地插件构建客户端。办公场景位于智询主页面。验收覆盖创作文档、研读资料、分析数据、制作 PPT 和整理会议的点选、示例和取消操作，以及上传材料入口。文档工作台只注册一个 zx-office 主面板，办公首页、文字、表格、演示和模板中心共用该面板。抽屉可按需固定专业页和模板中心，支持置顶和排序。首页仅收集任务，送入对应编辑器的助手后由用户确认发送。聊天正文或选段转入前允许核对，文件成果保留原件。Word 新会话绑定每个员工配置下固定的文档工作区。旧会话与成果保持原归属。仅在编辑器会话区按当前文件回看、切换和接续，不展示工作区选择，不跳回主聊。从成果卡续接来源，本地重开优先恢复最后查看的会话，失效时回退最近可用的一条。标题栏保留原生新对话图标，时钟图标弹出本文历史。首次发送再创建。登录页沿用原生深浅色主题，保留预览跳过 Key。旧版 Word 记录只读保留，Excel、PPT 暂不切换。MCP 保持关闭。
 
+文档工作台的三种编辑器只在宿主侧保留用量统计。Word 写作不锁整页，写入前验证目标，生成中按草稿范围判断冲突，冲突时保留人工修改。桌面验收分别覆盖自然写完和主动修改草稿，测试命令见 `plugin-project/zx-office/AGENTS.md`。
+
 先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从六个内置插件、四份办公工作流和场景技能开始，加入代码知识和数图工作台。文档工作台与抽屉沿用正式清单的同一归档。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
 
 打包使用 `pnpm run package:desktop:win:x64:pilot`，设置独立构建目录、预览清单和交付目录。运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --ribbon --live` 时工作目录为 plugin-project/zx-office。用 ZX_OFFICE_TEST_DIR 指定安装包目录，ZX_OFFICE_TEST_SHA256 指定实测包哈希。发布后对同一哈希重测。

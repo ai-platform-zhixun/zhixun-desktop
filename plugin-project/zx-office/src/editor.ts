@@ -11,7 +11,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
     if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
-    await window.zxCheckTurn?.()
+    await window.zxCheckTurn?.(true)
     if (ctx.editor !== currentEditor || !ctx.doc || ctx.saveInFlightRef.current ||
         currentEditor.view.composing || zxLoading()) throw Error('当前文档尚未就绪')
   })
@@ -27,7 +27,8 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   function status() {
     const ctx = deps.getCtx()
     if (!ctx.editor || !ctx.doc) return
-    const state = { path:ctx.doc.filePath||'', writing: document.documentElement.hasAttribute('data-zx-writing'), name: ctx.doc.fileName, dirty: zxDirty(ctx), ready: true }
+    const state = { path:ctx.doc.filePath||'', writing: document.documentElement.hasAttribute('data-zx-writing'),
+      progress: document.documentElement.hasAttribute('data-zx-decision') ? '等待确认' : undefined, name: ctx.doc.fileName, dirty: zxDirty(ctx), ready: true }
     const next = JSON.stringify(state)
     if (next !== previous) { previous = next; publish({ state }) }
   }

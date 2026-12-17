@@ -315,6 +315,12 @@ try {
     else await createFile(page,kind)
     await page.locator('.zx-'+kind+' footer').waitFor({timeout:35000})
   }
+  const checkCounters=async(frame,kind)=>{
+    await frame.locator('.ai-panel-title').first().waitFor({state:'attached'})
+    assert.equal(await frame.locator('.ai-usage-chip,.ai-message-usage').count(),0)
+    assert.doesNotMatch(await frame.locator('body').innerText(),/↑\s*\d+\s*[kM]?\s*↓\s*\d+/)
+    console.log('PASS no reply or session usage indicators',kind)
+  }
   const verifyLayout=async frame=>{
     if(!process.argv.includes('--ribbon'))return
     const toggle=frame.getByRole('button',{name:'工具栏显示方式'})
@@ -433,6 +439,7 @@ try {
     await select('PPT')
     const {verifySlides}=await import('./slides-test.mjs')
     await verifySlides({page,out:resolve(import.meta.dirname,'../.evidence'),live})
+    await checkCounters(page.frameLocator('.zx-slides-frame'),'PPT')
     await verifyLayout(page.frameLocator('.zx-slides-frame'))
     await goHome(page)
     const back=page.getByRole('button',{name:'返回智询',exact:true})
@@ -525,6 +532,7 @@ try {
       const busy=page.locator('.zx-book-title').getByText('智询处理中')
       await busy.waitFor()
       await busy.waitFor({state:'hidden',timeout:160000})
+      await checkCounters(sheet,'Excel')
       const read=()=>grid.evaluate(()=>{
         const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
         return [ws.getRange('A2').getValue(),Number(ws.getRange('B2').getValue()),ws.getRange('C2').getFormula(),Number(ws.getRange('C2').getValue())]
@@ -713,13 +721,31 @@ try {
     const busy=frame.locator('html[data-zx-writing]')
     await busy.waitFor({state:'attached'})
     await editor.getByText(/交付验收细则/).first().waitFor({state:'attached',timeout:140000})
-    await editor.focus()
-    await page.keyboard.press('Control+End')
-    await page.keyboard.type('-HUMAN')
-    await busy.waitFor({state:'detached'})
-    await panel.getByText(/智询已停写/).first().waitFor()
-    assert.doesNotMatch(await editor.innerText(),/全部写完|<tool/i)
-    console.log('PASS live in-draft edit stopped generation')
+    await checkCounters(frame,'Word')
+    if(process.argv.includes('--complete-writing')){
+      await editor.focus()
+      await page.keyboard.press('Control+Home')
+      await page.keyboard.press('ArrowRight')
+      await page.waitForTimeout(2500)
+      await busy.waitFor({state:'detached',timeout:180000})
+      const text=await editor.innerText()
+      assert.match(text,/全部写完/)
+      assert.equal(text.split('交付验收细则').length,2)
+      assert.doesNotMatch(await panel.innerText(),/正文或选区已变化|智询已停写|生成中断/)
+      assert.equal(await panel.locator('.ai-partial-card,[role=alert]').count(),0)
+      console.log('PASS live long writing completed after cursor movement without intervention')
+      await editor.focus()
+      await page.keyboard.press('Control+Home')
+      await page.keyboard.type('HUMAN-')
+    }else{
+      await editor.focus()
+      await page.keyboard.press('Control+End')
+      await page.keyboard.type('-HUMAN')
+      await busy.waitFor({state:'detached'})
+      await panel.getByText(/智询已停写/).first().waitFor()
+      assert.doesNotMatch(await editor.innerText(),/全部写完|<tool/i)
+      console.log('PASS live in-draft edit stopped generation')
+    }
   } else {
     await editor.focus()
     await page.keyboard.press('Control+End')
@@ -738,7 +764,8 @@ try {
   await recent.click()
   await editor.getByText(/HUMAN/).first().waitFor({state:'attached'})
   assert.match(await editor.innerText(),/KW-001/)
-  if (live) await panel.getByText(/智询已停写/).first().waitFor()
+  if(live&&process.argv.includes('--complete-writing'))assert.match(await editor.innerText(),/全部写完/)
+  else if (live) await panel.getByText(/智询已停写/).first().waitFor()
   assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
