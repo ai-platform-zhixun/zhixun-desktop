@@ -1,5 +1,7 @@
 import {fileURLToPath} from 'node:url'
 const bridge=JSON.stringify(fileURLToPath(new URL('../src/skill-request.ts',import.meta.url)).replaceAll('\\','/'))
+const hint=JSON.stringify(fileURLToPath(new URL('../src/skill-hint.tsx',import.meta.url)).replaceAll('\\','/'))
+const guides=JSON.stringify(fileURLToPath(new URL('../src/skill-suggestions.ts',import.meta.url)).replaceAll('\\','/'))
 const prefix='import {askOffice,type Catalog} from '+bridge+'\n'
 export function withOfficeSkills(file,source,replace){
   const change=(a,b)=>{source=replace(source,a,b)}
@@ -14,6 +16,7 @@ export function withOfficeSkills(file,source,replace){
     try{
       const next=await askOffice<string[]>({toggle:name})
       setHidden(next)
+      window.dispatchEvent(new Event('zx-office-skills-changed'))
       if(next.includes(name)&&selected.includes(name))onToggle(name)
     }catch{setWarning('未能保存，请重试。')}finally{setBusy(false)}
   }
@@ -39,7 +42,17 @@ export function withOfficeSkills(file,source,replace){
     change('onClick={() => onToggle(s.name)}','disabled={busy} onClick={() => settings?void toggleVisible(s.name):onToggle(s.name)}')
     change('                    setOpen(false)\n                    onManage()', "                    setSettings(!settings)\n                    setQuery('')")
     change('{strings.manage}',"{settings?'完成配置':'配置此助手的技能'}")
-    return prefix+source
+    change('<span className="ai-plus-skill-desc">{s.description}</span>',`<span className="ai-plus-skill-desc" style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{s.description}</span>
+                        {guides.filter(g=>g.name===s.name&&s.description.startsWith('内置 · ')).map(g=>
+                          <span key={g.name} className="ai-plus-skill-desc" style={{whiteSpace:'normal'}}>例如「{g.example}」</span>)}`)
+    return 'import {guides} from '+guides+'\n'+prefix+source
+  }
+  if(/\/apps\/(docs|slides|sheets)\/src\/renderer\/ai\/(AiPanel|AiChatPanel)\.tsx$/.test(file)&&source.includes('<AiSkillChips lang={lang} names={attachedSkills}')){
+    const kind=file.includes('/slides/')?'slides':file.includes('/docs/')?'docs':'sheets'
+    const point='<AiSkillChips lang={lang} names={attachedSkills}'
+    if(kind==='docs')change('(hasScopeSelection || attachments.length > 0 || attachedSkills.length > 0) && (','(hasScopeSelection || attachments.length > 0 || attachedSkills.length > 0 || input.trim().length>0) && (')
+    change(point,'<SkillHint kind="'+kind+'" draft={'+(kind==='sheets'?'prompt':'input')+'} selected={attachedSkills} toggle={'+(kind==='sheets'?'onToggleSkill':'toggleSkill')+'} />\n'+point)
+    source='import {SkillHint} from '+hint+'\n'+source
   }
   if(!/\/apps\/(docs|slides|sheets)\/src\/renderer\/(ai\/AiPanel\.tsx|App\.tsx)$/.test(file)||!source.includes('const withSkillBodies ='))return source
   const api=file.includes('/slides/')?'slidesApi':file.includes('/docs/')?'desktop':'desktopApi'

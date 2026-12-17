@@ -6,6 +6,15 @@ import {planReport} from '../src/group-author.ts'
 
 const source='请做10页PPT。\n东街店：到店320人，购买128人，新会员36人。\n南门店：到店450人，购买175人。'
 const review=sourceFacts(source)
+test('reject comparisons across units and unsupported trends even inside otherwise correct pages',()=>{
+  const check=sourceFacts('活动记录：报名63人，签到55人，借阅93册。')
+  for(const claim of ['借阅量高于报名','报名签到基本顺畅，借阅带动明显','动销相对稳定']){
+    assert.throws(()=>check(pair(claim,'活动记录')),/不同单位|趋势/)
+  }
+  for(const claim of ['报名人数高于签到人数','借阅93册，报名63人','建议核对动销是否保持稳定']){
+    assert.doesNotThrow(()=>check(pair(claim,'活动记录')))
+  }
+})
 const pair=(detail,title='东街店复盘')=>({layout:'pair',text:[title,'到店情况','实绩',detail,'建议','建议复盘']})
 test('keep numerals and their units together and never clip long fields',()=>{
   const fit=fitText('购买128人占到店320人',173,98,18)
