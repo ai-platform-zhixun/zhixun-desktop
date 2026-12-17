@@ -27,7 +27,8 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
   </dialog>
 }
 
-export function FilePanel({view,home,issue}:{view:OfficeView;home():void;issue?:string}){
+type External={stamp:string;key?:string;missing?:boolean;path:string}
+export function FilePanel({view,monitor,home,issue}:{view:OfficeView;monitor:OfficeView;home():void;issue?:string}){
   const slides=view.kind==='slides'
   const docs=view.kind==='docs'
   const product=docs?'Word':slides?'PPT':'Excel'
@@ -43,6 +44,42 @@ export function FilePanel({view,home,issue}:{view:OfficeView;home():void;issue?:
   const started=useRef('')
   const {dirty,writing,ready,hasFile,scope,sheet,name}=view.state
   const disabled=!ready||!!view.problem||busy||writing
+  const [external,changed]=useState<External>()
+  const [retained,keep]=useState('')
+  const path=view.state.path
+  useEffect(()=>{
+    changed(undefined)
+    keep('')
+    if(!ready||!path)return
+    let stopped=false,timer=0
+    async function inspect(){
+      try{
+        const state=await monitor.request<External|null>('disk',{path})
+        if(!stopped){
+          changed(state?{...state,path:path!}:undefined)
+          if(!state)keep('')
+        }
+      }catch{ /* The native save guard still checks the file if the bridge is busy. */ }
+      finally{if(!stopped)timer=window.setTimeout(inspect,3000)}
+    }
+    void inspect()
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[path,ready,monitor])
+  async function loadDisk(change:External){
+    if(disabled||!change.key||view.state.path!==change.path)return
+    setBusy(true)
+    setNotice('')
+    try{
+      if(view.state.dirty){
+        const saved=await view.request<boolean>(docs?'save':'save-as',{as:true})
+        if(!saved){setNotice('未另存副本，已保留当前编辑。');return}
+      }
+      const ok=await view.request<boolean|string>(view.kind==='sheets'?'recent':'catalog-open',{key:change.key,reload:true})
+      if(ok===true){changed(undefined);keep('');setNotice('已载入磁盘版本。')}
+      else if(!ok)setNotice('无法读取磁盘版本，请检查文件。')
+    }catch(e){setNotice(e instanceof Error?e.message:'载入失败，请重试。')}
+    finally{setBusy(false)}
+  }
   async function run(op:string,key?:string){
     commands.current?.hidePopover()
     setNotice('')
@@ -101,6 +138,13 @@ export function FilePanel({view,home,issue}:{view:OfficeView;home():void;issue?:
   return <section className={'zx-office zx-'+(docs?'docs-editor':view.kind)} aria-label="文档工作台">
     {books&&<BookList slides={slides} items={books} close={()=>setBooks(undefined)} pick={key=>run('recent',key)}/>}
     <div className="zx-host" ref={host}>{!ready&&!view.problem&&'正在打开 '+product+'…'}</div>
+    {external&&external.path===path&&<div role="alert" style={{flexWrap:'wrap'}}>
+      {retained===external.stamp?'当前编辑已保留，请另存副本。':external.missing?'原文件已移动或暂时不可读。':'文件已在其他应用中修改。'}
+      <span className="zx-gap"/>
+      {retained!==external.stamp&&<button onClick={()=>keep(external.stamp)}>保留当前编辑</button>}
+      <button disabled={disabled} onClick={()=>run('save-as')}>另存副本</button>
+      {external.key&&<button disabled={disabled} onClick={()=>loadDisk(external)}>{dirty?'另存后载入新版本':'载入新版本'}</button>}
+    </div>}
     {view.problem?<div role="alert">{view.problem}<button onClick={()=>{setNotice('');void view.start()}}>重新连接</button></div>:
       notice&&notice!=='已保存'&&<div role="status">{notice}<button aria-label="关闭提示" onClick={()=>setNotice('')}>×</button></div>}
     <footer className="zx-status">

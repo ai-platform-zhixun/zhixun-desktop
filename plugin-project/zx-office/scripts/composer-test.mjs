@@ -31,10 +31,17 @@ export async function verifyComposer({app, page, frame, out, click, recent, prof
     })
   },sheets)
   const prompt = '请确认收到这条测试消息。'
+  // A hidden window does not reliably advance CSS transitions between captures.
+  await app.evaluate(({BrowserWindow})=>{
+    const window=BrowserWindow.getAllWindows()[0]
+    window.setSkipTaskbar(true)
+    window.setOpacity(0)
+    window.showInactive()
+  })
   for(const [theme,width,color] of [['light',1410,'rgb(65, 118, 230)'],['dark',1100,'rgb(122, 170, 255)']]) {
     await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,850),width)
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await page.emulateMedia({colorScheme:theme})
+    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     for(const enabled of [false,true]) {
       await box.fill(enabled?prompt:'')
       await page.mouse.move(1,1)

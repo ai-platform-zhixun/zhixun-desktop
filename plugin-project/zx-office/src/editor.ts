@@ -1,6 +1,7 @@
 // Added to the pinned GenOffice renderer at build time for the local zx-office preview.
 import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
+import { registerAiBusy } from './editor/ai-busy'
 
 export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
@@ -8,6 +9,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   // Keep the same editor throughout the session. Validate a write against
   // the live document without serialising prior versions to disk.
   const currentEditor = deps.getCtx().editor!
+  const removeMarks = registerAiBusy(currentEditor)
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
     if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
@@ -72,6 +74,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         return true
       }
       case 'catalog': return window.desktop.zxCatalog()
+      case 'disk': return window.desktop.zxDisk(data.path)
       case 'pick': return window.desktop.zxPick()
       case 'list': {
         const list = (await window.desktop.getRecentFiles()).filter(path => /\.docx$/i.test(path))
@@ -89,7 +92,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         const path = data.op==='delivery'?String(data.path):data.op==='catalog-open'?await window.desktop.zxResolve(data.key):paths.get(String(data.key))
         if(data.op==='delivery'&&!/[/\\\\]deliveries[/\\\\][a-f0-9]{64}[/\\\\][^/\\\\]+\.docx$/i.test(path!))throw Error('无效的工作副本。')
         if (data.op === 'recent' && !path) throw Error('最近文档列表已更新，请重新选择。')
-        if (path && path === ctx.doc.filePath) return true
+        if (path && path === ctx.doc.filePath&&!data.reload) return true
         if (document.documentElement.hasAttribute('data-zx-writing')) throw Error('请等待智询写作完成，或先停止生成。')
         if (zxDirty(ctx)) throw Error('当前文档尚未保存，请先继续编辑并保存，再切换文件。')
         snapshot = undefined
@@ -150,5 +153,5 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   }
   const timer = setInterval(status, 250)
   window.addEventListener('message', receive)
-  return () => { disposed = true; unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
+  return () => { disposed = true; removeMarks(); unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
 }

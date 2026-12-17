@@ -10,6 +10,8 @@ import { mkdir, access, writeFile, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
+import {catalog} from './catalog.ts'
+import {previewParts} from './read-only.ts'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -140,6 +142,8 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
+              if(op==='fallbackCatalog')return reply({value:catalog(profile).filter(row=>!row.recovery)})
+              if(op==='readOnly')return reply({value:await previewParts(profile,input.file,(await import('yauzl')).default)})
               if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
               if(op==='officeDiscover')return reply({value:await discoverOffice(config,ctx.get('skills'),input,signal)})
               if(op==='officeRoute'){

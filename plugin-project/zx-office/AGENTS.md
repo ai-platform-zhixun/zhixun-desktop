@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- v0.22.0 起，三种专业助手复用引擎已有的区域标记，禁止为显示标记切换到接管模式。Word 用审阅窗格，Excel 只展示已应用的计划，PPT 按页面路径和对象标识定位。PPT 自动恢复由工作台确认，取消保留副本，人工编辑后由引擎拒绝旧快照。串行运行 `node scripts/native-test.mjs --slides --review-edits` 和 `node scripts/native-test.mjs --sheets --rapid --conflict --review-edits`，Word 运行 `node scripts/native-test.mjs --sessions --recovery`。隔离候选桌面运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --live --word-recovery --review-edits`，只用合成文件。
+
 - PPT 生成改动运行 `node --test tests/slides-progress.test.mjs` 和 `node scripts/native-test.mjs --slides --progress`，核对慢响应、断流、停止及大纲失败后的请求数。完整生成需在获准的模型环境用独立桌面预览从空白文稿输入合成要求，核对进度、逐页可编辑内容、另存、重开与历史。使用 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck` 检查四页合成样本。追加一页和完整生成分别记录。
 
 - v0.11.0 起，正式预装与集成预览使用同一份独立归档。引擎和两个原生程序随包交付，兼容的智询桌面版提供 Electron 和版本加密依赖。开发页面快速预览仅更新开发运行时。独立包执行 `npm.cmd run pack:offline`、`node scripts/portable-test.mjs`。
@@ -38,3 +40,5 @@
 - 运行 node scripts/native-test.mjs --slides 和 node scripts/native-test.mjs --sheets 后，使用本轮通过验收的合成文件名运行 node scripts/home-test.mjs --mixed 演示文件名 工作簿文件名。核对三种文件首次进入、搜索、收藏、同名文件、未保存保护和返回。新建由首页发起，不根据工作簿状态回执是否到达自动新建。用 node scripts/native-test.mjs --sheets --recover-book --home-recovery 验证从统一首页恢复未保存工作簿。运行 node scripts/native-test.mjs --unified 检查返回、切换、布局和重启。桌面验收沿用上面的命令。
 - v0.21.1 起，Word、Excel、PPT 的 Token 用量仅由网关记录。办公模型桥和编辑器忽略用量事件，不写入回复和会话，不延长空闲超时。保留上下文预算与输出限制。Word 的会话定时检查只验证文件与权限。写入前校验目标，流式写入时按编辑事务跟踪草稿区。允许移动光标和修改其他段落。改到草稿或整篇改写时修改原文要停写并保留人工编辑。等待用户处理时只展示一处草稿操作。运行 `node scripts/native-test.mjs --recovery`、`node scripts/native-test.mjs --sessions --recovery` 和 `node scripts/native-test.mjs --sessions --recovery --revoke` 检查断流接续、采用、放弃及会话失效。桌面用 `node scripts/desktop-test.mjs --integrated --live --complete-writing` 验证移动光标后正常续写，去掉 `--complete-writing` 验证修改草稿后停写。两种情况均检查保存重开。
 - v0.21.2 起，Word 文件打开前的自动恢复确认由当前工作台显示。文档打开前 iframe 仍然隐藏，不依赖后台引擎的系统弹窗。用户取消、按 Esc 或超时都必须保留原件和草稿，放弃草稿需要二次确认。运行 `node scripts/home-test.mjs --word-recovery`，使用独立桌面预览运行 `node scripts/desktop-test.mjs --integrated --word-recovery --live --complete-writing` 检查最近文档与本地文件选择器。验收仅使用合成的原件和恢复副本。
+- v0.23.0 的选区、校对、排版检查和逐页草稿通过 `scripts/upstream.mjs` 复用固定版 GenOffice 模块。运行 `node scripts/native-test.mjs --proof` 和 `node scripts/native-test.mjs --slides --review-edits`，检查选区外正文隔离、越界工具拒绝、校对替换和提交前画布。集成桌面真实模型验收可在 `--live --complete-writing` 后追加 `--selection`。
+- 构建后运行 `node scripts/read-only-test.mjs` 和 `node scripts/native-test.mjs --fallback` 检查预览权限与重试。用 `node scripts/native-test.mjs --disk` 验证外部改写，分别追加 `--manual`、`--sheets`、`--slides` 覆盖 Word 未保存编辑另存、Excel 和 PPT。仅使用独立测试目录及合成样本。

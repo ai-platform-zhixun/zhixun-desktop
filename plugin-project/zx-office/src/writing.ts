@@ -40,8 +40,17 @@ export function writerFragment(raw: string): { text: string; complete?: false } 
 
 /** @param error Transport error. @returns True for a transient failure before any usable block arrived. */
 export function retryWriter(error: string): boolean {
-  return /empty (?:reply|stream)|timeout|timed out|network|ECONNRESET|fetch failed|网络|超时|格式异常|无有效正文/i.test(error)
-    && !/401|403|429|quota|额度|密钥|授权|限流|鉴权|认证/i.test(error)
+  return /empty (?:reply|stream)|timeout|timed out|network|ECONNRESET|fetch failed|网络|超时|格式异常|无有效正文|连接中断|响应提前中断|服务暂时不可用/i.test(error)
+    && !/401|403|429|quota|额度|密钥|授权|限流|鉴权|认证|权限|请求受限/i.test(error)
+}
+
+export function writingFailure(error:string){
+  if(/401|403|权限|授权|鉴权|认证/i.test(error))return '模型访问被拒绝，请检查账号权限。原文已保留。'
+  if(/429|quota|额度|限流|请求受限/i.test(error))return '模型请求受限，请稍后重试。原文已保留。'
+  if(/timeout|timed out|超时/i.test(error))return '等待正文超时，未写入新内容。请稍后重试。'
+  if(/network|connect|ECONNRESET|fetch failed|网络|连接中断|响应提前中断/i.test(error))return '接收正文时连接中断，未写入新内容。请检查连接后重试。'
+  if(error==='error'||/格式异常|无有效正文/.test(error))return writingNotice.invalid
+  return writingNotice.failed
 }
 
 /** Chinese messages use the existing native assistant reply and partial-draft actions. */

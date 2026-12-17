@@ -18,7 +18,7 @@ type Call = { id:string; name:string; input:Record<string,unknown> }
 type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
-type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean}
+type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean}
 type WordLookup=Pick<WordSessions,'modelContext'>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
@@ -84,7 +84,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     sessionId=context.session as GenerateOptions['sessionId']
     const reserve=Math.max(1024,input.maxTokens||info?.defaultMaxTokens||4096)
     try{
-      messages=[...editorHistory(context,info?.context?.contextWindow,reserve,{system:input.system,messages,tools}),...messages]
+      if(!input.zxSelectionOnly)messages=[...editorHistory(context,info?.context?.contextWindow,reserve,{system:input.system,messages,tools}),...messages]
     }catch(error){
       yield {type:'error',error:error instanceof Error?error.message:'请缩小选区后重试。'}
       return
@@ -112,7 +112,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       completed.add(chunk.index)
     } else if(chunk.type==='finish') {
       if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
-        if(!input.zxSlides)throw Error('model failed')
+        if(!input.zxSlides&&!input.zxRun)throw Error('model failed')
         const failure=chunk.reason.failure
         yield slideFailure(chunk.reason.kind==='aborted'?'aborted':failure.code,failure.status)
         return
@@ -122,7 +122,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     }
   }
   if(!finished) {
-    if(!input.zxSlides) throw Error('incomplete')
+    if(!input.zxSlides&&!input.zxRun) throw Error('incomplete')
     yield {type:'error',error:'模型响应提前中断，未收到结束标记。',retryable:true}
     return
   }

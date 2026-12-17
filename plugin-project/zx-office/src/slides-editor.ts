@@ -33,7 +33,7 @@
       const file=op==='catalog-open'?await window.slidesApi.zxResolve(key):key&&zxPaths.current.get(key)
       if(op==='recent'&&!file)throw Error('请重新选择演示文稿。')
       const result=op!=='open' ? await window.slidesApi.openPptxPath(file!,FIT_WIDTH) : await window.slidesApi.openPptx(FIT_WIDTH)
-      if (!result) return false
+      if (!result) return 'cancelled'
       applyOpen(result)
       return true
     } finally { zxChanging.current=false }

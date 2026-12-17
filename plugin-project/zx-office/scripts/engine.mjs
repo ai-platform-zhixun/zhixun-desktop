@@ -8,20 +8,26 @@ import { singleDocument, singleDocumentPreload } from './single-document.mjs'
 import { withMindMap } from './mind-map.mjs'
 import { withWordSessions } from './word-sessions.mjs'
 import { withHistory } from './history.mjs'
+import {withDisk} from './disk.mjs'
+import { withProofing } from './proofing.mjs'
 import { protectWriting } from './writing.mjs'
 import { withOfficeSkills } from './office-skills.mjs'
 import { withComposer } from './composer.mjs'
 import { withCatalog } from './catalog.mjs'
 import { withSlides } from './slides.mjs'
+import { withSlideReview } from './slide-review.mjs'
 import { withSheets } from './sheets.mjs'
+import { withSheetReview } from './sheet-review.mjs'
 import { withTurnReview } from './turn-review.mjs'
+import {upstreamModules} from './upstream.mjs'
+import {canvasDraft} from './canvas-draft.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
 const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
 const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
-// Only the upstream ribbon controls are needed. Keep the editor on the KW baseline.
+// Pin selected upstream modules without replacing the KW engine.
 const upstream = resolve(kw,'../GenOffice')
 const ribbonRevision = 'fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f'
 const ui = join(upstream,'packages/ui/src')
@@ -44,6 +50,7 @@ function replace(text, original, substitution) {
 }
 // Transform only our local preview build. Never edit the reference checkout.
 const adapter = {
+  ...upstreamModules(upstream,kw,ribbonRevision),
   name: 'zx-office-preview', enforce: 'pre',
   // The two local checkouts have distinct React installations. Hooks must use the editor's React.
   config() { return { resolve: { dedupe: ['react','react-dom'] } } },
@@ -62,7 +69,10 @@ const adapter = {
         replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
     }
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
+    source = withSlideReview(file,source,replace)
+    source = canvasDraft(file,source,replace)
     source = withSheets(file,source,replace,brand)
+    source = withSheetReview(file,source,replace)
     source = withCatalog(file,source,replace)
     source = withComposer(file,source,replace)
     if (file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')) {
@@ -85,6 +95,8 @@ const adapter = {
     }
     source = singleDocument(file,source,replace)
     source = withHistory(file,source,replace)
+    source = withDisk(file,source,replace)
+    if(!file.endsWith('/AiPanel.tsx'))source=withProofing(file,source,replace)
     source = localOnly(file,source,replace)
     if(!file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx'))source=withOfficeSkills(file,source,replace)
     const protectedSource = protectWriting(file, source, replace)
@@ -123,6 +135,7 @@ const adapter = {
     }
     if (file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')) {
       source=withOfficeSkills(file,withWordSessions(withMindMap(source,replace),replace),replace)
+      source=withProofing(file,source,replace)
       const busy = 'const [busy, setBusy] = useState(false)'
       return replace(source,busy,busy+`\n  useEffect(()=>{document.documentElement.toggleAttribute('data-zx-writing',busy);return ()=>document.documentElement.removeAttribute('data-zx-writing')},[busy])`)
     }
@@ -232,7 +245,7 @@ for (const app of ['docs','sheets','slides','shell']) {
       if(file==='client.js'){
         let code=replace(await readFile(input,'utf8'),'.get("host")','.get("zxHost")').replace('window.open(frame.url, "_blank");','return;')
         const hook='        if (req) showDialogOverlay(req);'
-        code=replace(code,hook,`        if (req?.options?.title === 'zx-word-recovery') {
+        code=replace(code,hook,`        if (req?.options?.title === 'zx-word-recovery' || req?.options?.title === 'zx-slides-recovery') {
           const host = new URLSearchParams(location.search).get('zxHost');
           const answer = response => answerDialog(req.id, {kind:'message',response});
           if (!host || parent===window) {answer(2);return;}
@@ -254,7 +267,7 @@ for (const app of ['docs','sheets','slides','shell']) {
         await writeFile(output,code)
       }
       else if(file==='preload-slides.js')await writeFile(output,replace(localPreload(await readFile(input,'utf8'),'slides'),
-        '    openPptxPath:', '    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
+        '    openPptxPath:', '    localPageDraft: op => ipcRenderer.invoke("slides:local-page-draft",op),\n    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
     async selectWorkbook(choice) {`)
@@ -272,6 +285,7 @@ for (const app of ['docs','sheets','slides','shell']) {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
         await writeFile(output,replace(localPreload(singleDocumentPreload(await readFile(input,'utf8'),replace),'docs'),hook,hook+`
     zxCatalog: () => ipcRenderer.invoke("docs:zx-catalog"),
+    zxDisk: path => ipcRenderer.invoke("docs:zx-disk",path),
     zxPick: () => ipcRenderer.invoke("docs:zx-pick"),
     zxResolve: key => ipcRenderer.invoke("docs:zx-resolve",key),
     zxSaveMap: request => ipcRenderer.invoke("docs:zx-save-map", request),

@@ -70,6 +70,8 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
   if (file.endsWith('/App.tsx') || file.endsWith('/components/RibbonHomeTab.tsx'))
     code=code.replaceAll('Genspark AI','智询')
   if (file.endsWith('/App.tsx')) {
+    change('      setDirty(false)\n      setInkTool', '      setDirty(!!result.recovered)\n      setInkTool')
+    change('slides: RenderSlide[]; defaultFont?: string } | null)', 'slides: RenderSlide[]; defaultFont?: string; recovered?:boolean } | null)')
     change('(quiet = false): Promise<boolean> => fileActions.save(() => ctxRef.current, quiet)',
       '(quiet = false): Promise<boolean> => !quiet && !ctxRef.current.path ? fileActions.saveAsWithName(()=>ctxRef.current,null) : fileActions.save(() => ctxRef.current, quiet)')
     change('      setAiPanelKey((k) => k + 1)', '      setAiPreset(null)\n      setAiPanelKey((k) => k + 1)')
