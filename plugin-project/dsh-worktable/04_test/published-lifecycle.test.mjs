@@ -18,6 +18,8 @@ test('published worktables follow main panel registration and release subscripti
     stdin: { resolveDir: fileURLToPath(new URL('../01_content/', import.meta.url)), loader: 'tsx', contents: `
       import { createRoot } from 'react-dom/client'
       import { createPublishedViews } from './src/client/published'
+      import { css } from './src/client/styles'
+      document.head.appendChild(document.createElement('style')).textContent = css
       const listeners = new Set()
       const panels = new Set()
       const layout = {
@@ -38,7 +40,7 @@ test('published worktables follow main panel registration and release subscripti
       window.dispose = () => { root.unmount(); return listeners.size }
     ` },
     nodePaths: [fileURLToPath(new URL('../../../apps/web/node_modules', import.meta.url))],
-    bundle: true, write: false, jsx: 'automatic', format: 'iife',
+    loader: { '.css': 'text' }, bundle: true, write: false, jsx: 'automatic', format: 'iife',
   })
   const browser = await chromium.launch({ executablePath })
   try {
@@ -60,6 +62,8 @@ test('published worktables follow main panel registration and release subscripti
       await page.getByRole('button',{name:'完成'}).last().click()
       const shortcut=page.getByRole('button',{name:'表格',exact:true})
       assert.equal(await shortcut.count(),2)
+      const icon=shortcut.first().locator('.dsh-wt_pinIcon')
+      assert.deepEqual(await icon.evaluate(el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el).color]),[17,18,'rgb(255, 255, 255)'])
       await page.evaluate(()=>window.addEventListener('zx-office:navigate',e=>window.officePage=e.detail))
       await shortcut.first().click()
       assert.equal(await page.evaluate(()=>window.officePage),'sheets')

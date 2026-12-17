@@ -35,9 +35,9 @@
     },
     {
       "name": "dsh-worktable",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "directory": "dsh-worktable",
-      "artifact": "release/dsh-worktable-0.1.9.tgz",
+      "artifact": "release/dsh-worktable-0.1.10.tgz",
       "patch": "cordis.patch.yml",
       "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
     },

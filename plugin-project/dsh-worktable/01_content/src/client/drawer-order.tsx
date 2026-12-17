@@ -9,7 +9,7 @@ type Entry = { id: string; name: WorktableKey; icon: React.ReactNode }
 type Translate = (key: WorktableKey) => string
 export const destinations: Entry[] = shortcuts.map((page, i) => ({
   id: idFor(page), name: ('published.' + page) as WorktableKey,
-  icon: <span aria-hidden className="dsh-wt_shortcut" style={{ background: ['#326adc','#13815c','#cb512c','#6650bb'][i] }}>{['W','X','P','▦'][i]}</span>,
+  icon: <span aria-hidden className="dsh-wt_pinIcon" style={{ background: ['#326adc','#13815c','#cb512c','#6650bb'][i] }}>{['W','X','P','▦'][i]}</span>,
 }))
 let current: string[] | undefined
 function read() {
@@ -77,7 +77,7 @@ export function Arrange({ model, t, close }: { model: ReturnType<typeof useOrder
   }, [])
   const { items, available, pin, move } = model
   const free = available.filter(v => !items.some(item => item.id === v.id))
-  return <dialog className="dsh-wt_manage" ref={dialog} aria-label={t('published.manage')} onCancel={close}>
+  return <dialog className="dsh-wt_orderDialog" ref={dialog} aria-label={t('published.manage')} onCancel={close}>
     <div><strong>{t('published.manage')}</strong><button title={t('published.done')} onClick={close}>✓</button></div>
     <small>{t('published.hint')}</small>
     {items.map(({ id, name, icon }, index) => <div key={id} draggable onDragStart={e => {
