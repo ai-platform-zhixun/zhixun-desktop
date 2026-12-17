@@ -67,6 +67,9 @@ export async function verifyCompleteDeck({page,out}){
   await composer.fill(sample?.prompt??(group?brief.replace('白底墨绿，','').replace('、不用图片',''):brief))
   if(automatic)assert.equal(await frame.locator('.zx-skill-hint').count(),0)
   const timeline=[]
+  const trace=process.argv.includes('--canvas-trace')?
+    await (await import('./slides-canvas-evidence.mjs')).observeCanvas(page,bar,composer,target):undefined
+  await trace?.(true)
   const start=Date.now()
   const seconds=()=>Math.round((Date.now()-start)/1000)
   await composer.press('Enter')
@@ -90,11 +93,13 @@ export async function verifyCompleteDeck({page,out}){
       screenshots.add(step)
       await capture(group?frame.locator('.ai-dock'):status,step)
     }
+    await trace?.()
     await page.waitForTimeout(550)
   }
   await title.locator('[data-zx-writing]').waitFor({state:'hidden'})
   const deck=(await cards.allInnerTexts()).join(' ')
   const elapsedMs=Date.now()-start
+  await trace?.(true)
   const evidence=group?await composer.evaluate(()=>window.reportEvidence):{}
   if(group)await writeFile(target+'.timing.json',JSON.stringify(evidence))
   console.log('Native generation',JSON.stringify(evidence))
