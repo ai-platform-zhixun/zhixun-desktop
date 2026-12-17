@@ -7,7 +7,8 @@ const common=planningPrompt.split('\n').slice(2,6)
 // The cover has a fixed three-slot contract. Never ask a writer to reproduce it.
 export function reportCover(query:string,outlineTitle:string):GroupPage{
   const title=query.match(/(?:PPTX?|演示文稿|汇报稿|幻灯片|主题(?:是|为)?|标题(?:是|为)?)\s*[：:]?\s*《([^《》\n]{1,16})》/i)?.[1]||outlineTitle
-  const audience=query.match(/(?:汇报对象|面向|受众|听众|给)\s*[：:]?\s*([\p{L}]{2,16}?)(?=开会|汇报|审议|讨论|使用|看|[，,。；;\s]|$)/u)?.[1]
+  const audience=query.match(/(?:汇报对象|面向|受众|听众)\s*[：:]?\s*([\p{L}]{2,16}?)(?=开会|汇报|审议|讨论|使用|看|[，,。；;\s]|$)/u)?.[1]
+    ??query.match(/给(?!定|出|予)([\p{L}]{2,12}?)(?=开会|汇报|审议|讨论|使用|看)/u)?.[1]
   const meeting=query.match(/(?:供|用于|在|场合[：:])\s*([\p{L}]{0,10}(?:例会|专题会|工作会|评审会|讨论会|会议|汇报会))/u)?.[1]
   const purpose=/复盘/.test(title)?'复盘材料':/方案|计划/.test(title)?'方案汇报':'专题汇报'
   return {layout:'cover',text:[title,audience||purpose,meeting||(/讨论|开会/.test(query)?'会议讨论稿':'要点与建议')]}
@@ -20,7 +21,7 @@ export function businessQuestion(title:string,plan:PagePlan){
     if(/库存|余额|存量/.test(labels))return '区分期间流量与时点存量。决定补充或调配前，还需要哪种消耗或可用量证据？'
     if(/退款|退货/.test(labels))return '订单与售后能否逐笔对应？不能直接相减。建议如何按原单分类处理？'
     if(/转化|购买/.test(labels))return '明确转化分母与顾客范围。如何定位需要跟进的环节并验证？'
-    if(/签到|到场/.test(labels))return '如何根据出席情况安排现场服务？区分人数和商品数。'
+    if(/签到|到场/.test(labels))return '如何根据出席情况安排现场服务？报名签到按人数核对，商品册数单列，不得串成递减漏斗。'
     if(/已取|签收|履约/.test(labels))return '如何按履约状态安排跟进？期限和批次未知，不能断言逾期。'
     return '这些记录分别支撑哪个业务环节的决定？验证前还需什么证据？'
   }

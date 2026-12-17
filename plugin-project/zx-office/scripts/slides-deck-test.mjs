@@ -101,11 +101,6 @@ export async function verifyCompleteDeck({page,out}){
     const findings=measureBookSample(sample.records,texts)
     console.log('Coverage',JSON.stringify(findings))
     await writeFile(target+'.json',JSON.stringify({name,count,elapsedMs,timeline,reply,deck,sample,texts,findings},null,2))
-    if(automatic){
-      const used=reply.match(/自动使用 ([^。\n]+)/)?.[1].split('、')??[]
-      assert.ok(new Set(used).size>=2,'Expected multiple automatic skills in real model run')
-      console.log('PASS automatic skills',used.join('、'))
-    }
   }else for(const keyword of ['青禾','320','128','40%','36','预约取书','店长'])assert.ok(all.includes(keyword),'Missing '+keyword)
   await click('新建')
   await title.filter({hasText:'1 / 1'}).waitFor()
@@ -115,6 +110,11 @@ export async function verifyCompleteDeck({page,out}){
   await frame.locator('.ai-msg-user').filter({hasText:'青禾书店'}).first().waitFor()
   assert.deepEqual(await readFile(target),original)
   console.log('PASS full deck',count,'editable pages, recent reopen and conversation')
+  if(sample&&automatic){
+    const used=reply.match(/自动使用 ([^。\n]+)/)?.[1].split('、')??[]
+    assert.ok(new Set(used).size>=2,'Expected multiple automatic skills in real model run')
+    console.log('PASS automatic skills',used.join('、'))
+  }
   if(automatic&&process.argv.includes('--route-cases'))await verifyRouting(page,target)
 }
 
