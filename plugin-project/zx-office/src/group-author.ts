@@ -121,7 +121,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
               throw Error('标题必须为'+titles[i])
           }
           if(plan?.topic)review(draft)
-          const page=compose(plan,draft)
+          const page=compose(plan,draft,query)
           if(mode!=='standard'&&compositions[i])page.composition=compositions[i]
           fillSlots(page)
           return {page,i,report:review(page)}
