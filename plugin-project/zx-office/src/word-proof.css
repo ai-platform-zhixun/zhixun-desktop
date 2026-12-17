@@ -1,0 +1,11 @@
+::highlight(docs-grammar){text-decoration:underline double #4786dd}
+.zx-proof,.zx-synonyms{font:12px/1.55 "Microsoft YaHei",sans-serif;color:inherit;overflow:auto;overflow-wrap:anywhere}
+.zx-proof{flex:none;padding:5px 12px;max-height:min(28vh,230px);border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.zx-proof div,.zx-proof label,.zx-synonyms{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.zx-proof label{margin-right:auto;cursor:pointer}
+.zx-proof button,.zx-synonyms button{border:none;background:transparent;color:inherit;cursor:pointer;padding:3px 6px;border-radius:5px;font:inherit}
+.zx-proof button:disabled{opacity:.5;cursor:default}
+.zx-proof article{padding:6px 0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.zx-proof article button:first-child,.zx-proof button:hover,.zx-synonyms button:hover{background:color-mix(in srgb,#4786dd 17%,transparent)}
+.zx-proof p{margin:5px 0}
+.zx-synonyms{position:fixed;z-index:2147483600;background:var(--panel,Canvas);color:var(--text,CanvasText);padding:10px;width:218px;max-height:168px;box-shadow:0 5px 24px #0003;border-radius:8px}

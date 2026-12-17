@@ -135,6 +135,7 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
     await title.filter({hasText:'orders-'}).waitFor()
     await page.waitForTimeout(1100)
     console.log('PASS saved',target,(await readFile(target)).length)
+    if(process.argv.includes('--disk'))return (await import('./disk-test.mjs')).verifyDisk(page,target)
     await click('新建')
     await title.filter({hasText:'orders-'}).waitFor({state:'hidden'})
     await click('最近工作簿')

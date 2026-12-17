@@ -73,6 +73,20 @@ try {
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  if(process.argv.includes('--fallback')){
+    const {catalog}=await import('../src/catalog.ts')
+    const {previewParts}=await import('../src/read-only.ts')
+    const profile=join(temp,'engine')
+    await page.exposeFunction('peek',input=>input.op==='fallbackCatalog'?catalog(profile):previewParts(profile,input.file,require('yauzl')))
+    await page.evaluate(()=>{
+      const start=window.fetch
+      window.fetch=async (url,init)=>{
+        const input=JSON.parse(init.body)
+        if(input.op)return Response.json({value:await window.peek(input)})
+        return window.retryOffice?start():Response.json({error:'编辑器启动失败'},{status:503})
+      }
+    })
+  }
   if(process.argv.includes('--sessions')){
     const {mockWordHost}=await import('./word-session-test.mjs')
     await page.exposeFunction('zxWordRequest',async input=>{
@@ -146,6 +160,13 @@ try {
   try{ await recent.waitFor() }catch(err){console.log((await page.locator('body').innerText()).slice(0,195));throw err}
   if(process.argv.includes('--blank'))await click('新建 Word 文档')
   else await recent.click()
+  if(process.argv.includes('--fallback')){
+    const preview=page.getByRole('region',{name:'只读预览'})
+    await preview.getByText(/交付地点：上海/).waitFor()
+    assert.equal(await preview.locator('[contenteditable=true],input,textarea').count(),0)
+    await page.evaluate(()=>{window.retryOffice=true})
+    await preview.getByText('重新打开编辑器').click()
+  }
   const frame=page.frameLocator('iframe')
   const editor=frame.locator('.ProseMirror').first()
   if(!process.argv.includes('--blank'))await editor.getByText('30 天内付款。',{exact:true}).first().waitFor()
@@ -169,7 +190,7 @@ try {
   await brand.locator('img').evaluate(img=>img.decode())
   assert.doesNotMatch(await frame.locator('.ai-dock').innerText(),/智询\s*AI/i)
   const live=process.argv.includes('--live')
-  if(process.argv.includes('--sessions')||process.argv.includes('--mindmap')){
+  if(process.argv.includes('--sessions')||process.argv.includes('--mindmap')||process.argv.includes('--proof')||process.argv.includes('--disk')){
     await app.evaluate(({BrowserWindow})=>{
       const win=BrowserWindow.getAllWindows()[0]
       win.setSkipTaskbar(true)
@@ -177,7 +198,14 @@ try {
       win.showInactive()
     })
   }
-  if(process.argv.includes('--mindmap')){
+  if(process.argv.includes('--fallback')){
+    console.log('PASS startup failure, read-only text and retry into editable Word')
+  }else if(process.argv.includes('--disk')){
+    await (await import('./disk-test.mjs')).verifyDisk(page,file,editor)
+  }else if(process.argv.includes('--proof')){
+    const {verifyProof}=await import('./proof-test.mjs')
+    await verifyProof({page,frame,editor,composer,file,out})
+  }else if(process.argv.includes('--mindmap')){
     const {verifyMindMap}=await import('./mind-map-test.mjs')
     await verifyMindMap({page,frame,editor,click,file,out,recent})
   }else if(process.argv.includes('--sessions')&&!process.argv.includes('--recovery')){

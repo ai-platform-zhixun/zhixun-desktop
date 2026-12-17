@@ -1,0 +1,140 @@
+import React,{useEffect,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {checkGrammar} from 'zx:grammar'
+import {grammarState,setGrammarFindings,ignoreGrammarFinding,applyGrammarSuggestion,setGrammarMarksHidden} from 'zx:marks'
+import {fetchSynonyms} from 'zx:synonyms'
+import {clearAiScope} from 'zx:guard'
+import {layoutAuditNote,sectionOfBlock,textColumnWidthTwips,DEFAULT_TEXT_WIDTH_TWIPS} from 'zx:layout'
+import './word-proof.css'
+
+export function clearSelectionRun(editor){
+  if(!editor||editor.isDestroyed)return
+  delete editor.storage.aiScopeGuard.only
+  delete window.zxSelectionOnly
+  clearAiScope(editor)
+}
+
+// Keep the normal agent intact. A scoped request may only use the frozen
+// Docs selection, including during follow-up calls and tool retries.
+export function proofSkill(getEditor,compose,id,intro,skills){
+  const full=compose(id,intro,skills)
+  const docs=skills.find(s=>s.id==='docx')
+  const scope=()=>getEditor().storage.aiScopeGuard.only
+  return {
+    id,
+    get systemPrompt(){return scope()?'仅处理用户选中的内容。selected 是原文，startIndex 和 endIndex 为起止段落编号。需要修改时使用匹配的替换工具，一次完成。未提供可用工具时只给出建议。不得读取其他内容。':full.systemPrompt},
+    get tools(){
+      const only=scope()
+      if(!only)return full.tools
+      if(only.doc!==getEditor().state.doc)return []
+      return docs.tools.filter(t=>t.name==='replace_selection'&&only.start===only.end||t.name==='replace_blocks'&&only.whole)
+    },
+    buildContext:()=> (scope()?docs:full).buildContext(),
+    executeTool(call,signal){
+      if(scope()&&!this.tools.some(t=>t.name===call.name))
+        return {isError:true,mutated:false,summary:'操作超出选区',output:'仅允许修改本次选中的文字。'}
+      return (scope()?docs:full).executeTool(call,signal)
+    },
+    verifyResponse:(...args)=>scope()?undefined:full.verifyResponse?.(...args)
+  }
+}
+
+export function auditWrite(result,html,setup,index){
+  let width=DEFAULT_TEXT_WIDTH_TWIPS
+  const section=sectionOfBlock(setup?.()?.list()??[],index)
+  if(section?.columns&&section.margins)width=textColumnWidthTwips(section)||width
+  const note=layoutAuditNote(html,width)
+  if(!note)return result
+  const issues=[
+    [/colspan|rowspan/,'合并单元格可能错列'],
+    [/inside a cell|lists, headings/,'单元格内容已简化'],
+    [/unbreakable|per column/,'表格列宽不足，建议拆表或缩短内容'],
+    [/next to each other/,'并排布局可能转为上下排列']
+  ].filter(([test])=>test.test(note)).map(([,text])=>text)
+  window.dispatchEvent(new CustomEvent('zx-layout',{detail:issues.join('。')||'请复核表格和分栏。'}))
+  return {...result,output:result.output+note,summary:result.summary+' · 请检查排版'}
+}
+
+export function showSynonyms(editor,word,from,to,x,y){
+  const doc=editor.state.doc
+  const selected=doc.textBetween(from,to)
+  if(!editor.isEditable||selected.trim()!==word)return
+  from+=selected.indexOf(word)
+  to=from+word.length
+  const host=document.createElement('div')
+  host.className='zx-synonyms'
+  host.style.left=Math.max(4,Math.min(x,innerWidth-252))+'px'
+  host.style.top=Math.max(4,Math.min(y,innerHeight-210))+'px'
+  document.body.append(host)
+  const root=createRoot(host)
+  const close=()=>{
+    if(!host.isConnected)return
+    document.removeEventListener('pointerdown',outside,true)
+    document.removeEventListener('keydown',key)
+    editor.off('destroy',close)
+    root.unmount()
+    host.remove()
+  }
+  const key=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}
+  const outside=(e:PointerEvent)=>{if(!host.contains(e.target as Node))close()}
+  document.addEventListener('pointerdown',outside,true)
+  document.addEventListener('keydown',key)
+  editor.on('destroy',close)
+  const adopt=(text:string)=>{
+    if(!editor.isDestroyed&&editor.isEditable&&editor.state.doc===doc)
+      editor.view.dispatch(editor.state.tr.insertText(text,from,to).scrollIntoView())
+    close()
+  }
+  root.render(<>正在查找近义词</>)
+  void fetchSynonyms(word).then(words=>{
+    if(host.isConnected)root.render(editor.state.doc!==doc?'正文已变化，请重新选择。':words.length?
+      words.map(w=><button key={w} onClick={()=>adopt(w)}>{w}</button>):'暂无建议')
+  })
+}
+
+export function WordProof({editor,busy,only,toggle,notice}){
+  const [state,sync]=useState(()=>grammarState(editor.state))
+  const [checking,check]=useState(false)
+  const [status,report]=useState('')
+  const [layout,warn]=useState('')
+  const [open,expand]=useState(false)
+  const items=state?.findings??[]
+  useEffect(()=>{
+    const update=()=>sync(grammarState(editor.state))
+    const onLayout=(e:CustomEvent)=>warn(e.detail)
+    update()
+    editor.on('transaction',update)
+    window.addEventListener('zx-layout',onLayout)
+    return ()=>{editor.off('transaction',update);window.removeEventListener('zx-layout',onLayout)}
+  },[editor])
+  async function proof(){
+    const doc=editor.state.doc
+    const cancelled=()=>editor.isDestroyed||editor.state.doc!==doc
+    check(true)
+    expand(true)
+    report('')
+    try{
+      const r=await checkGrammar(doc,{lang:'zh',ignored:state?.ignored,cancelled})
+      if(cancelled()){report('正文已变化，请重新校对。');return}
+      setGrammarFindings(editor,r.findings)
+      setGrammarMarksHidden(editor,false)
+      report(r.error!==undefined?'校对未完成，请重试。':r.checked<r.total?'已检查 '+r.checked+' / '+r.total+' 段':r.findings.length?'':'未发现需要修改的文字。')
+    }catch{report('校对失败，请稍后重试。')}
+    finally{check(false)}
+  }
+  return <section className="zx-proof">
+    <div>
+      <label><input type="checkbox" disabled={busy||checking} checked={only} onChange={e=>toggle(e.target.checked)}/>仅选中内容</label>
+      <button disabled={busy||checking||only} title={only?'关闭仅选中内容后可校对全文':'通过智询模型校对正文'} onClick={proof}>{checking?'校对中':'校对全文'}</button>
+      {!!items.length&&<button onClick={()=>expand(!open)}>{items.length} 处{open?' 收起':' 查看'}</button>}
+    </div>
+    {notice&&<p role="status">{notice}</p>}
+    {layout&&<p role="status">排版提示　{layout}<button onClick={()=>warn('')}>关闭</button></p>}
+    {open&&status&&<p role="status">{status}<button onClick={()=>report('')}>关闭</button></p>}
+    {open&&items.map(f=><article key={f.id}>
+      <button onClick={()=>editor.chain().focus().setTextSelection({from:f.from,to:f.to}).scrollIntoView().run()}>{f.quote}</button>　{f.message}
+      <div>{f.suggestions.map((s,i)=><button key={i} disabled={busy||checking||!editor.isEditable} onClick={()=>applyGrammarSuggestion(editor,f.id,s)}>{s}</button>)}
+      <button disabled={checking} onClick={()=>ignoreGrammarFinding(editor,f.id)}>忽略</button></div>
+    </article>)}
+  </section>
+}

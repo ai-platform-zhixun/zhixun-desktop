@@ -32,14 +32,43 @@ export function sheetChanges(plan:Plan,getName:(id:string)=>string|undefined):Sh
 /** Draw exact cells or rectangular writes. Never outline the untouched gap between two changes. */
 export function sheetMarks(changes:SheetChange[]){
   const marks:{sheet:string;range:string;label:string}[]=[]
-  const seen=new Set<string>()
+  const groups=new Map<string,Set<string>>()
   for(const {sheet,address} of changes){
     if(!sheet||!address||!/^[A-Z]+[1-9]\d*(?::[A-Z]+[1-9]\d*)?$/i.test(address))continue
-    const key=sheet+'!'+address
-    if(seen.has(key))continue
-    seen.add(key)
-    marks.push({sheet,range:address,label:marks.some(m=>m.sheet===sheet)?'':'智询正在修改'})
-    if(marks.length===100)break
+    if(!groups.has(sheet))groups.set(sheet,new Set())
+    groups.get(sheet)!.add(address.toUpperCase())
+  }
+  const number=(col:string)=>Array.from(col).reduce((n,c)=>26*n+c.charCodeAt(0)-64,0)
+  for(const [sheet,addresses] of groups){
+    const cells=[...addresses].filter(a=>!a.includes(':')).map(a=>{
+      const [,col,row]=/^([A-Z]+)(\d+)$/.exec(a)!
+      return {col,row:Number(row),n:number(col)}
+    }).sort((a,b)=>a.row-b.row||a.n-b.n)
+    const bands=new Map<string,{start:string;end:string;row:number}>()
+    const rectangles:Array<{start:string;end:string}>=[]
+    for(let i=0;i<cells.length;){
+      const first=cells[i]!
+      let last=first
+      while(++i<cells.length&&cells[i]!.row===first.row&&cells[i]!.n===last.n+1)last=cells[i]!
+      const key=first.col+':'+last.col
+      const prev=bands.get(key)
+      if(prev&&prev.row+1===first.row){
+        prev.end=last.col+last.row
+        prev.row=last.row
+      }else{
+        const rect={start:first.col+first.row,end:last.col+last.row,row:first.row}
+        bands.set(key,rect)
+        rectangles.push(rect)
+      }
+    }
+    const ranges=new Set([...addresses].filter(a=>a.includes(':')))
+    for(const {start,end} of rectangles)ranges.add(start===end?start:start+':'+end)
+    let shown=0
+    for(const range of ranges){
+      if(shown===100)break
+      const label=ranges.size>100?'共 '+addresses.size+' 个地址，标记前 100 个区域':'智询正在修改'
+      marks.push({sheet,range,label:shown++?'':label})
+    }
   }
   return marks
 }

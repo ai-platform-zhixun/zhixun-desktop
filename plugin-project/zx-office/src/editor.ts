@@ -74,6 +74,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         return true
       }
       case 'catalog': return window.desktop.zxCatalog()
+      case 'disk': return window.desktop.zxDisk(data.path)
       case 'pick': return window.desktop.zxPick()
       case 'list': {
         const list = (await window.desktop.getRecentFiles()).filter(path => /\.docx$/i.test(path))
@@ -91,7 +92,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         const path = data.op==='delivery'?String(data.path):data.op==='catalog-open'?await window.desktop.zxResolve(data.key):paths.get(String(data.key))
         if(data.op==='delivery'&&!/[/\\\\]deliveries[/\\\\][a-f0-9]{64}[/\\\\][^/\\\\]+\.docx$/i.test(path!))throw Error('无效的工作副本。')
         if (data.op === 'recent' && !path) throw Error('最近文档列表已更新，请重新选择。')
-        if (path && path === ctx.doc.filePath) return true
+        if (path && path === ctx.doc.filePath&&!data.reload) return true
         if (document.documentElement.hasAttribute('data-zx-writing')) throw Error('请等待智询写作完成，或先停止生成。')
         if (zxDirty(ctx)) throw Error('当前文档尚未保存，请先继续编辑并保存，再切换文件。')
         snapshot = undefined

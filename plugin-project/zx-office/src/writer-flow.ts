@@ -53,6 +53,7 @@
         prefix = next
         if (outcome.status === 'complete' && advanced && !stop.signal.aborted) {
           if (!await authorized()) break
+          editorRef.current.storage.aiScopeGuard.auditHtml=prefix
           return { ok: true, html: prefix }
         }
         // Keep the last verified prefix visible while waiting for the user.
@@ -72,6 +73,7 @@
         if (!await authorized()) break
         if (decision === 'resume' && prefix.length < DOC_MAX_CHARS) continue
         notice.current = writingNotice.adopted
+        editorRef.current.storage.aiScopeGuard.auditHtml=prefix
         return { ok: true, html: prefix, truncated: true }
       }
       return { ok: false, error: notice.current || 'draft cancelled' }

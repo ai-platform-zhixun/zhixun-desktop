@@ -5,6 +5,7 @@ import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
 import historyStyles from './history.css'
 import { FilePanel } from './sheets'
+import {ReadOnly,previewRequest} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
 import { askRecovery } from './recovery-dialog'
@@ -234,6 +235,7 @@ export function apply(ctx: Context) {
     const [,update]=useState(0)
     const kind=selected
     const [files,setFiles]=useState<Recent[]>([])
+    const [preview,setPreview]=useState<Recent>()
     const [issue,setIssue]=useState('')
     const busy=running
     useEffect(()=>{
@@ -246,6 +248,7 @@ export function apply(ctx: Context) {
     const [,render]=useState(0)
     const view=kind?views[kind]:null
     function show(next:Kind|null){
+      setPreview(undefined)
       selected=next
       publish()
       navigation.dispatchEvent(new Event('change'))
@@ -264,7 +267,11 @@ export function apply(ctx: Context) {
           const rows=await views.docs.request<Recent[]>('catalog')
           if(live)setFiles(rows)
         }catch(err){
-          if(live)setIssue(err instanceof Error?err.message:'读取最近文件失败')
+          const saved=await previewRequest<Recent[]>('fallbackCatalog').catch(()=>[])
+          if(live){
+            setFiles(saved)
+            setIssue(saved.length?'编辑器暂不可用，点击最近文件可只读预览。':err instanceof Error?err.message:'读取最近文件失败')
+          }
         }finally{if(live)setReady(true)}
       })()
       return ()=>{
@@ -277,6 +284,7 @@ export function apply(ctx: Context) {
       running=true
       navigation.dispatchEvent(new Event('change'))
       setIssue('')
+      let opening=false
       try{
         if(action==='open'){
           const picked=await views.docs.request<Recent|null>('pick')
@@ -288,12 +296,15 @@ export function apply(ctx: Context) {
         const same=file&&!file.recovery&&editor.hasSession&&pathId(file)===pathId(editor.state.path)
         let deferred=false
         if(action!=='resume'&&!same){
+          opening=true
+          if(preview&&editor.problem&&!editor.hasSession)await editor.start()
           await editor.ensure()
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
           const ok=await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
           if(ok==='cancelled')return
           deferred=ok==='prompt'
           if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
+          opening=false
         }
         editor.hasSession=true
         if(editor.kind==='sheets')show(editor.kind)
@@ -304,10 +315,15 @@ export function apply(ctx: Context) {
           if(!accepted)throw Error('助手未就绪，请从继续编辑进入。')
         }
         if(editor.kind!=='sheets')show(editor.kind)
-      }catch(err){setIssue(err instanceof Error?err.message:'操作失败')}
+      }catch(err){
+        if(opening&&file&&!file.recovery&&!views[file.kind].state.dirty&&!views[file.kind].state.writing)setPreview(file)
+        setIssue(err instanceof Error?err.message:'操作失败')
+      }
       finally{running=false;navigation.dispatchEvent(new Event('change'))}
     }
-    return view?<FilePanel key={view.kind} view={view} home={()=>show(null)} issue={issue}/>:
+    if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
+      back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
+    return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
         <Home page={page} nav={navigate} drafts={drafts} ready={ready} busy={busy} error={issue} back={()=>ctx.layout.selectPanel(null)}
           recent={files.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}

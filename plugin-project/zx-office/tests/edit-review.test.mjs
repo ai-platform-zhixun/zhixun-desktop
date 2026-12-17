@@ -38,6 +38,10 @@ test('Only confirmed discard consumes a PPT draft, with both paths rechecked',as
 
 test('Slide insertion preserves identity, edits follow a reordered shape and deletion has no target',()=>{
   const page=(partPath,text,sourceId='x')=>({partPath,nodes:[{type:'shape',sourceId,durableId:'title',text:{lines:[{runs:[{text}]}]}}]})
+  const head='前文'.repeat(80)
+  const [late]=slideChanges([page('p',head+'甲')],[page('p',head+'乙')])
+  assert.equal(late.before,head+'甲')
+  assert.equal(late.after,head+'乙')
   const a=page('first','old'),b=page('second','two'),c=page('third','added')
   const changed=page('first','new','y')
   const edits=slideChanges([a,b],[c,changed,b])
@@ -51,6 +55,15 @@ test('Slide insertion preserves identity, edits follow a reordered shape and del
   const ops=[{target:{slide:'s_3',el:'title'}},{target:{slide:1,el:'x'}}]
   assert.deepEqual(slideMarks(pages,{ops}).map(m=>m.part),['ppt/slides/slide3.xml','second'])
   assert.deepEqual(slideMarks(pages,{ops,dry_run:true}),[])
+})
+
+test('Contiguous sheet marks coalesce before capping sparse regions',()=>{
+  const group=addresses=>sheetMarks(addresses.map(address=>({sheet:'预算',address})))
+  const rows=Array.from({length:150},(_,i)=>i+1)
+  assert.deepEqual(group(rows.flatMap(n=>['Z'+n,'AA'+n])).map(m=>m.range),['Z1:AA150'])
+  const sparse=group(rows.map(n=>'C'+2*n))
+  assert.equal(sparse.length,100)
+  assert.match(sparse[0].label,/150.*100/)
 })
 
 test('Spreadsheet details preserve 0, formula and sheet identity without marking gaps',()=>{

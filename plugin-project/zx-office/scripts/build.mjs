@@ -8,6 +8,8 @@ const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
 await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', platform:'node', format:'esm',
+  nodePaths:[join(kw,'node_modules')],minify:true,
+  banner:{js:"import {createRequire as zxRequire} from 'node:module';const require=zxRequire(import.meta.url)"},
   target:'node24', define:{ OFFICE_VERSION: JSON.stringify(version) } })
 if (!process.argv.includes('--host')) {
   await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',

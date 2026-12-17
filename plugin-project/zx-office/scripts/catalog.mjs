@@ -41,7 +41,7 @@ export function withCatalog(file,source,replace){
       title:'打开本地文件', properties:['openFile'],
       filters:[{name:'办公文档',extensions:['docx','xlsx','pptx']}]
     })
-    return picked.canceled||!picked.filePaths.length?null:zxPick(picked.filePaths[0])
+    return picked.canceled||!picked.filePaths.length?null:zxPick(picked.filePaths[0],app.getPath('userData'))
   })`)
   }
   if(file.endsWith('/apps/slides/src/main/slides-main.ts')){

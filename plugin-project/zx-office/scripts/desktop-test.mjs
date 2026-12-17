@@ -776,6 +776,10 @@ try {
       assert.doesNotMatch(await panel.innerText(),/正文或选区已变化|智询已停写|生成中断/)
       assert.equal(await panel.locator('.ai-partial-card,[role=alert]').count(),0)
       console.log('PASS live long writing completed after cursor movement without intervention')
+      if(process.argv.includes('--selection')){
+        const {verifyLiveSelection}=await import('./proof-test.mjs')
+        await verifyLiveSelection({page,frame,editor,composer,busy})
+      }
       await editor.focus()
       await page.keyboard.press('Control+Home')
       await page.keyboard.type('HUMAN-')
@@ -816,6 +820,7 @@ try {
   assert.match(await editor.innerText(),/KW-001/)
   if(live&&process.argv.includes('--complete-writing'))assert.match(await editor.innerText(),/全部写完/)
   else if (live) await panel.getByText(/智询已停写/).first().waitFor()
+  if(process.argv.includes('--selection'))assert.match(await editor.innerText(),/交付地点：南京/)
   assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')

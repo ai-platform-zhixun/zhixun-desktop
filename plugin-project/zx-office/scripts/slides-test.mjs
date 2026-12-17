@@ -50,6 +50,7 @@ export async function verifySlides({page,app,out,engine,live}){
     await saved.waitFor()
     await title.filter({hasText:name}).waitFor()
     console.log('PASS save as',name)
+    if(process.argv.includes('--disk'))return (await import('./disk-test.mjs')).verifyDisk(page,target)
     const original=await readFile(target)
     const prompt='保留前两页和备注，直接用 generate_deck 追加且仅追加一页，insert_mode 为 append。标题必须为“交付复盘”，正文写“完成验收，转入试运行”。白底深蓝标题，纯文字，不用图片，不联网，不需提问或确认。'
     const composer=frame.locator('.ai-dock textarea:visible').first()
@@ -80,7 +81,11 @@ export async function verifySlides({page,app,out,engine,live}){
           if(!tools?.length){
             const line=(text,y,sizePt)=>({type:'text',x:90,y,w:1040,h:120,paragraphs:[{runs:[{text,sizePt,color:'#163655'}]}]})
             const page={background:'#FFFFFF',elements:[line('交付复盘',120,42),line('完成验收，转入试运行',300,26)]}
-            emit({type:'delta',text:JSON.stringify(page)})
+            const json=JSON.stringify(page)
+            const cut=json.indexOf('},{')+2
+            emit({type:'delta',text:json.slice(0,cut)})
+            await new Promise(resolve=>{window.zxDraftContinue=resolve})
+            emit({type:'delta',text:json.slice(cut)})
           }else if(messages.some(message=>message.role==='tool')){
             emit({type:'delta',text:'已追加复盘页。'})
           }else{
@@ -96,6 +101,15 @@ export async function verifySlides({page,app,out,engine,live}){
     await composer.fill(prompt)
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').last().waitFor()
+    if(!live){
+      await frame.locator('.zx-live-page').waitFor({timeout:12000})
+      await frame.locator('.zx-live-thumb').waitFor({timeout:3000})
+      assert.deepEqual(await readFile(target),original)
+      await frame.locator('.zx-live-page').screenshot({path:join(out,'slides-canvas-draft.png'),scale:'css'})
+      await composer.evaluate(()=>window.zxDraftContinue())
+      await frame.locator('.zx-live-page').waitFor({state:'hidden'})
+      console.log('PASS streamed page and thumbnail before commit')
+    }
     assert.doesNotMatch(await frame.locator('body').innerText(),/Genspark AI/)
     await title.filter({hasText:'3 / 3'}).waitFor({timeout:live?180000:18000})
     await title.locator('[data-zx-writing]').waitFor({state:'hidden',timeout:100000})

@@ -10,3 +10,4 @@
 .zx-edit-details del{border-color:#d87465;background:rgba(205,107,91,.1);text-decoration:line-through}
 .zx-edit-details>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
 .zx-edit-caution{font-size:13px;line-height:1.55;color:var(--text-secondary,inherit)}
+.zx-edit-details ins,.zx-edit-details del{max-height:12em;overflow:auto;overflow-wrap:anywhere}

@@ -66,12 +66,31 @@ export function noteRecent(profile:string,path:string){
 // A new selection grants one short-lived open, scoped to its editor.
 // An obsolete or forged key must never fall back to a user-supplied path.
 let choice:{key:string;kind:Kind;path:string;expires:number}|undefined
-export function chooseFile(path:string){
+export function chooseFile(path:string,profile?:string){
   const kind=kindOf(path)
   if(!kind)throw Error('请选择本地 DOCX、XLSX 或 PPTX 文件。')
   const key=randomBytes(32).toString('hex')
   choice={key,kind,path,expires:Date.now()+300000}
+  if(profile){
+    // Keep a short-lived read grant separate from the single-use edit grant.
+    try{writeFileSync(join(profile,'zx-preview-grant.json'),JSON.stringify({
+      expires:choice.expires,id:keyOf(key+canonical(path))
+    }))}catch{ /* A read-only profile can still open the native editor. */ }
+  }
   return entry(path,kind,false,key)
+}
+export function previewPath(profile:string,file:{key:string;kind:Kind;folder:string;name:string}){
+  const {kind,key}=file
+  const recent=catalog(profile).find(row=>!row.recovery&&row.kind===kind&&row.key===key)
+  if(recent)return win32.join(recent.folder,recent.name)
+  if(typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)&&typeof file.name==='string'&&typeof file.folder==='string'){
+    const path=win32.join(file.folder,file.name)
+    if(kindOf(path)===kind&&kind){
+      const grant=JSON.parse(readFileSync(join(profile,'zx-preview-grant.json'),'utf8'))
+      if(grant.expires>Date.now()&&grant.id===keyOf(key+canonical(path)))return path
+    }
+  }
+  throw Error('请重新选择文件。')
 }
 export function resolveFile(profile:string,kind:Kind,key:string){
   if(choice && choice.key===key && choice.kind===kind && choice.expires>Date.now()){

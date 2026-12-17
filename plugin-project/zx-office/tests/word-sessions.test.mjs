@@ -288,6 +288,10 @@ test('Word model sees only the active personal snapshot and actual run, never pr
   assert.equal(actual.sessionId,job.session)
   assert.match(JSON.stringify(actual.messages),/简洁行文/)
   assert.doesNotMatch(JSON.stringify(actual.messages),/项目编号/)
+  await Array.fromAsync(modelEvents(host,{...input,zxSelectionOnly:true},AbortSignal.timeout(1000),words))
+  assert.equal(actual.sessionId,job.session)
+  assert.equal(actual.messages.length,1)
+  assert.doesNotMatch(JSON.stringify(actual.messages),/简洁行文|项目编号/)
   delete services.mnemonMemory
   await model()
   assert.doesNotMatch(JSON.stringify(actual.messages),/简洁行文/)

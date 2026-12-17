@@ -35,7 +35,7 @@ export function slideMarks(pages:readonly Page[],input:Record<string,unknown>):S
 }
 function caption(node:Shape){
   const text=node.text?.lines?.map(line=>line.runs.map(run=>run.text).join('')).join(' ').trim()
-  return text?.slice(0,140)||({picture:'图片',table:'表格',chart:'图表',group:'组合',shape:'形状'} as Record<string,string>)[node.type]||'对象'
+  return text||({picture:'图片',table:'表格',chart:'图表',group:'组合',shape:'形状'} as Record<string,string>)[node.type]||'对象'
 }
 function title(page:Page){
   const shape=page.nodes.find(n=>!n.decoration&&n.text?.lines?.length)
