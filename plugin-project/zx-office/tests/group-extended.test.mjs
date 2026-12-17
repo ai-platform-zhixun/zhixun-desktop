@@ -13,5 +13,5 @@ test('private skills remain scoped and only currently user-invocable shared skil
   await assert.rejects(officeSkills(config,registry,'docs','经营复盘'))
   enabled.invocation.userInvocable=false
   await assert.rejects(officeSkills(config,registry,'slides','demo'))
-  assert.match(await officeSkills(config,undefined,'slides','经营复盘'),/经营/)
+  assert.match(await officeSkills(config,undefined,'slides','经营复盘'),/区分存量和流量、人数和次数。未经核验的原因不得写成事实/)
 })

@@ -1,3 +1,4 @@
+import {withOutlinePreview} from './outline-preview.mjs'
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
@@ -112,5 +113,5 @@ export function canvasDraft(file,code,replace){
     change('            const appendedFrom =','            pageDrafts.dropWritten()\n            const appendedFrom =')
     change('  const cancel = () => {','  const cancel = () => {\n    pageDrafts.clear()')
   }
-  return code
+  return withOutlinePreview(file,code,replace)
 }
