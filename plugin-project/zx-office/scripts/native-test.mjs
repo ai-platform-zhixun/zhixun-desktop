@@ -137,7 +137,7 @@ try {
     await second.addScriptTag({content:fixture.outputFiles[0].text})
     await verifyUnified({app,page:second,out,restarted:true})
   }else if(slides&&process.argv.includes('--group')){
-    const {verifyGroup}=await import('./group-test.mjs')
+    const {verifyGroup}=process.argv.includes('--design')?await import('./deck-design-test.mjs'):await import('./group-test.mjs')
     await verifyGroup({page,out,app})
   }else if(slides&&process.argv.includes('--progress')){
     const {verifySlideProgress}=await import('./slides-progress-test.mjs')

@@ -67,9 +67,9 @@ export function canvasDraft(file,code,replace){
           show:slide=>{if(!signal?.aborted)zxBoard.show(page,{slide,at:page})},intervalMs:160
         }):null`)
     change("          if (chunk.type === 'delta') buf += chunk.text ?? ''","          if (chunk.type === 'delta') {buf += chunk.text ?? '';feed?.push(buf)}")
-    change('          zxProgress.end(requestId)',`          feed?.close()
+    change('          zxProgress.end(requestId',`          feed?.close()
           if(page){if(r.ok)zxBoard.written(page);else zxBoard.drop(page)}
-          zxProgress.end(requestId)`)
+          zxProgress.end(requestId`)
     change('            const appendedFrom =','            zxBoard.dropWritten()\n            const appendedFrom =')
     change('  const cancel = () => {','  const cancel = () => {\n    zxBoard.clear()')
   }
