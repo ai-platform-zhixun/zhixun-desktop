@@ -1,5 +1,5 @@
 import {officeSkills,type OfficeConfig,type SkillRegistry} from './office-skills.ts'
-import {routeOffice} from './office-route.ts'
+import {discoverOffice,routeOffice} from './office-route.ts'
 import { WordSessions, type WordHost } from './word-sessions.ts'
 import { delivery, type DeliveryHost } from './word-delivery.ts'
 import { startModelBridge, type ModelHost } from './model.ts'
@@ -141,6 +141,7 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
               if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
+              if(op==='officeDiscover')return reply({value:await discoverOffice(config,ctx.get('skills'),input,signal)})
               if(op==='officeRoute'){
                 const deadline=AbortSignal.any([signal,AbortSignal.timeout(12000)])
                 const value=await routeOffice(ctx,config,ctx.get('skills'),input,deadline).catch(()=>[])

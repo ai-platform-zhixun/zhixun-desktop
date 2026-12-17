@@ -4,6 +4,7 @@ import {join} from 'node:path'
 
 export async function verifyOfficeSkills({page,kind,out,app,shared=false,attach=false}){
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
+  if(app&&process.argv.includes('--demand'))return verifyDemand({page,frame,kind,app})
   const button=frame.locator('.ai-plus-btn:visible').first()
   const item=title=>frame.locator('.ai-plus-skill').filter({hasText:title}).first()
   const own={docs:'公文校核',sheets:'数据核对',slides:'集团汇报选版'}[kind]
@@ -87,4 +88,76 @@ export async function verifyOfficeSkills({page,kind,out,app,shared=false,attach=
     }
     console.log('PASS skill picker',kind,scheme,width)
   }
+}
+
+async function verifyDemand({page,frame,kind,app}){
+  if(kind==='sheets'){
+    await app.evaluate(({BrowserWindow})=>{
+      const win=BrowserWindow.getAllWindows()[0]
+      win.setSkipTaskbar(true)
+      win.setOpacity(0)
+      win.showInactive()
+    })
+    await frame.locator('#univer-container').waitFor({timeout:30000})
+    await page.locator('.zx-book-title').filter({hasText:/xlsx/i}).waitFor()
+    await frame.locator('#univer-container').evaluate(async el=>{
+      for(let i=0;i<100;i++){
+        if(el.ownerDocument.defaultView.__genofficeDebug?.univerAPI?.getActiveWorkbook()?.getActiveSheet())return
+        await new Promise(resolve=>setTimeout(resolve,100))
+      }
+      throw Error('未检测到已加载的测试工作表')
+    })
+  }
+  const {discoverOffice}=await import('../src/office-route.ts')
+  const requests=[]
+  await page.exposeFunction('discoverOffice',async input=>{
+    assert.equal(input.kind,kind)
+    requests.push(input.select)
+    return discoverOffice({},undefined,input,new AbortController().signal)
+  })
+  await page.evaluate(()=>{
+    const previous=window.fetch
+    window.fetch=async (url,init)=>{
+      const input=JSON.parse(init?.body||'{}')
+      if(input.op!=='officeDiscover')return previous(url,init)
+      return Response.json({value:await window.discoverOffice(input)})
+    }
+  })
+  const input=frame.locator(kind==='sheets'?'.ai-composer textarea:visible':'.ai-dock textarea:visible').first()
+  const entries=await discoverOffice({},undefined,{kind,query:'核对资料',hidden:[],select:[]},new AbortController().signal)
+  const {officeSkills}=await import('../src/office-skills.ts')
+  const name=entries[0].name
+  const body=await officeSkills({},undefined,kind,name,true)
+  await input.evaluate((_,{kind,body})=>{
+    const api=kind==='docs'?window.desktop:kind==='slides'?window.slidesApi:window.desktopApi
+    const listeners=new Set()
+    const turns=window.testTurns=[]
+    Object.assign(api,{
+      onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+      async aiStream({requestId,tools,system,messages}){
+        const emit=c=>listeners.forEach(fn=>fn({...c,requestId}))
+        turns.push({tool:tools?.some(t=>t.name==='load_office_skill'),loaded:system.includes(body),leaked:JSON.stringify(messages).includes(body)})
+        if(turns.length===1)emit({type:'tool-call',toolCall:{name:'load_office_skill',id:crypto.randomUUID(),input:{ids:[1]}}})
+        else emit({type:'delta',text:'合成样本检查结束'})
+        emit({type:'done'})
+      }
+    })
+  },{kind,body})
+  if(kind==='sheets')await input.click()
+  await input.fill('请核对当前内容的数据与格式，只回复检查结果。')
+  if(kind==='sheets')await frame.locator('.ai-send-btn:visible').first().click()
+  else await input.press('Enter')
+  try{
+    await frame.getByText('合成样本检查结束',{exact:false}).first().waitFor()
+  }catch(error){
+    console.log('Demand probe',kind,requests,await input.evaluate(()=>window.testTurns),
+      (await frame.locator(kind==='sheets'?'.copilot':'.ai-dock').first().innerText()).slice(-170))
+    throw error
+  }
+  assert.deepEqual(requests,[[],[name]])
+  const turns=await input.evaluate(()=>window.testTurns)
+  assert.equal(turns[0].tool,true)
+  assert.deepEqual(turns.map(t=>t.loaded),[false,true])
+  assert.ok(turns.every(t=>!t.leaked))
+  console.log('PASS on-demand skill discovery and ephemeral instructions',kind)
 }

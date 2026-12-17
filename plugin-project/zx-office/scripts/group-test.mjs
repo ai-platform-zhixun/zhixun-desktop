@@ -11,7 +11,7 @@ export async function verifyGroup({page,out,app}){
   const input=frame.locator('.ai-dock textarea:visible').first()
   await title.filter({hasText:'1 / 1'}).waitFor({timeout:30000})
   const parallel=process.argv.includes('--parallel-progress')
-  await input.evaluate(parallel=>{
+  await input.evaluate((_,parallel)=>{
     const listeners=new Set()
     window.probe={started:0,cancelled:0}
     Object.assign(window.slidesApi,{
@@ -52,7 +52,7 @@ export async function verifyGroup({page,out,app}){
   if(parallel){
     await input.fill('请从空白文稿生成10页PPT，主题为书店经营复盘。')
     await input.press('Enter')
-    await status.filter({hasText:'撰写第 1–6 页'}).filter({hasText:'撰写第 7–10 页'}).waitFor({timeout:8000})
+    await status.filter({hasText:'撰写第 1 页'}).filter({hasText:'撰写第 2 页'}).waitFor({timeout:8000})
     assert.equal(await status.count(),1)
     assert.equal(await status.locator('.zx-slide-detail').count(),2)
     assert.ok(await status.evaluate(el=>el.matches('.ai-msg-assistant .deck-progress-card')))
@@ -67,7 +67,7 @@ export async function verifyGroup({page,out,app}){
     await frame.locator('.ai-stop-btn').click()
     await status.waitFor({state:'detached'})
     assert.equal(await input.evaluate(()=>window.probe.cancelled),2)
-    console.log('PASS concurrent batches in a single native chat message, cancellation and both themes')
+    console.log('PASS concurrent pages in a single native chat message, cancellation and both themes')
     return
   }
   const prompt='请从空白文稿生成4页PPT，主题为项目试运行汇报。本周登记甲10，乙20，丙30，丁40。'

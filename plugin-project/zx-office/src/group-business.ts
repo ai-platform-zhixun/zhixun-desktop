@@ -1,0 +1,54 @@
+import {layouts,planningPrompt,type GroupPage} from './group-plan.ts'
+import type {assign} from './group-sequence.ts'
+
+type PagePlan=ReturnType<typeof assign>[number]
+const common=planningPrompt.split('\n').slice(2,6)
+const business='围绕听众要做的决定，用材料回答。区分已确认安排与建议，建议说明动作、对象和验证方式。未提供记录不代表实际流程有缺陷。禁止套话、编造趋势和因果。'
+
+export function businessQuestion(title:string,plan:PagePlan){
+  if(plan.topic){
+    const labels=plan.topic.facts.map(f=>f.label).join('、')
+    if(/库存|余额|存量/.test(labels))return '区分期间流量与时点存量。决定补充或调配前，还需要哪种消耗或可用量证据？'
+    if(/退款|退货/.test(labels))return '订单与售后能否逐笔对应？不能直接相减。建议如何按原单分类处理？'
+    if(/转化|购买/.test(labels))return '明确转化分母与顾客范围。如何定位需要跟进的环节并验证？'
+    if(/签到|到场/.test(labels))return '如何根据出席情况安排现场服务？区分人数和商品数。'
+    if(/已取|签收|履约/.test(labels))return '如何按履约状态安排跟进？期限和批次未知，不能断言逾期。'
+    return '这些记录分别支撑哪个业务环节的决定？验证前还需什么证据？'
+  }
+  if(/风险|隐患/.test(title))return '哪些判断证据不足？误判会影响什么决策，用哪项记录验证？'
+  if(/行动|安排|计划|部署/.test(title))return '逐字保留已确认的时间、责任人和事项。新增建议单列，说明如何验收。'
+  return '提炼本页与全稿的关系，直接回答业务问题。'
+}
+
+export function pagePrompt(plan:PagePlan,title:string,focus:string){
+  const {topic,layout}=plan
+  const context=business+'本页标题固定为'+JSON.stringify(title)+'。'+businessQuestion(title,plan)+
+    (focus?'大纲待回答的问题（不是事实）：'+JSON.stringify(focus):'')
+  if(topic){
+    const keys=topic.facts.map(f=>f.label)
+    return context+'只解读这些原始记录：'+topic.facts.map(f=>f.label+f.value).join('、')+
+      '。数字由本地填入，不重复或推算数字。只返回一个 JSON 对象，不加外层。'+
+      JSON.stringify({lead:'本页具体业务判断或决策问题，最多24字',insights:Object.fromEntries(keys.map(k=>[k,'关注事项'])),
+        check:'核查凭证，最多10字',action:'具体行动建议，最多16字'})+
+      '。insights 每项对应同名指标，写不同的检查对象，不复述名称。'+
+      (layout==='lanes'||layout==='mirror'?'每项使用“分析角度｜检查动作”，每段最多8字。':'每项最多8字。')
+  }
+  const choices=layout==='cover'||layout==='pair'?[layout]:[layout,'pair'] as const
+  const fields=choices.map(k=>k+' '+layouts[k][2]).join('\n')
+  return context+'只输出本页 JSON {"pages":[{"layout":"'+layout+'","text":["依次填入各字段字符串"]}]}。'+
+    '优先用首个版式，证据不足可用列出的备选。除agenda和end，首字段严格等于本页标题。字段尾数字为最多字数。\n'+
+    common.slice(0,2).join('\n')+'\n'+(/matrix|evidence|table|change|rank|bars|grouped|share/.test(layout)?common.slice(2).join('\n'):'')+fields
+}
+
+export function readInsights(raw:string,plan:PagePlan,title:string):GroupPage{
+  const {lead,insights,check,action}=JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0]||'{}')
+  const keys=plan.topic!.facts.map(f=>f.label)
+  if(!insights||Array.isArray(insights)||Object.keys(insights).length!==keys.length||
+    keys.some(k=>!Object.hasOwn(insights,k)))throw Error('insights 必须逐项对应 '+keys.join('、'))
+  const notes=keys.map(k=>insights[k])
+  const text=[lead,...notes,check,action]
+  if(text.some(s=>typeof s!=='string'||!s.trim()||/[0-9０-９]/.test(s)))throw Error('专页解读必须使用非空短语，不重复或推算数字')
+  if(new Set(notes.map(s=>s.trim())).size!==notes.length)throw Error('各指标须写不同的关注点')
+  if(/^(加强管理|持续关注|核对数据|持续优化|密切关注)[。！]?$/.test(action))throw Error('建议须包含本页具体业务对象和动作')
+  return {layout:'pair',text:[title,...text]}
+}

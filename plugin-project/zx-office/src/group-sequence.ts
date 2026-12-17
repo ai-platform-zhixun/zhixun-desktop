@@ -35,7 +35,7 @@ export function assign(titles:string[],subjects:Topic[],choices:unknown,query:st
     const pref=Array.isArray(choices)?choices[i]:undefined
     const preferred:Kind=typeof pref==='string'&&Object.hasOwn(layouts,pref)?pref as Kind:'pair'
     const topic=subjects[subjectIndices.indexOf(i)]
-    let layout:Kind=i===0?'cover':preferred
+    let layout:Kind=i===0?'cover':preferred==='cover'?'pair':preferred
     if(topic){
       const f=topic.facts
       const candidates:Kind[]=f.length===4?['grid']:f.length===3?['lanes','branch']:['mirror','focus']
