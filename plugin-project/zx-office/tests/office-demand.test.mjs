@@ -3,10 +3,15 @@ import test from 'node:test'
 import {OfficeSkillAccess} from '../src/skill-access.ts'
 import {discoverOffice} from '../src/office-route.ts'
 import {planReport} from '../src/group-author.ts'
-import {readInsights,businessQuestion} from '../src/group-business.ts'
+import {readInsights,businessQuestion,reportCover} from '../src/group-business.ts'
 import {assign,topics} from '../src/group-sequence.ts'
 
 const signal=new AbortController().signal
+test('sequencing instructions never become a recipient on the cover',()=>{
+  assert.deepEqual(reportCover('PPT《经营复盘》，供运营例会讨论。专题按给定顺序，给出建议。','汇报').text,
+    ['经营复盘','复盘材料','运营例会'])
+  assert.equal(reportCover('汇报对象：运营部门，按给定顺序','主题').text[1],'运营部门')
+})
 test('short reports can request instructions once or finish directly without a selector round',async()=>{
   const query='制作一页经营分析PPT'
   const access=new OfficeSkillAccess((query,select)=>discoverOffice({},undefined,{query,select,kind:'slides',hidden:[]},signal))

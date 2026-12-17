@@ -6,6 +6,12 @@ import {planReport} from '../src/group-author.ts'
 
 const source='请做10页PPT。\n东街店：到店320人，购买128人，新会员36人。\n南门店：到店450人，购买175人。'
 const review=sourceFacts(source)
+test('a lack of benchmarks and mixed measurement units do not prove losses',()=>{
+  const check=sourceFacts('没有提供业绩目标、历史基线和原因。\n见面会：报名165人，签到143人，售书97册。')
+  assert.throws(()=>check(pair('报名到售书的减少发生在哪段','见面会')),/不同单位/)
+  assert.throws(()=>check(pair('转化偏低原因待查','见面会')),/基线/)
+  assert.doesNotThrow(()=>check(pair('按报名与签到记录安排入场服务','见面会')))
+})
 test('reject comparisons across units and unsupported trends even inside otherwise correct pages',()=>{
   const check=sourceFacts('活动记录：报名63人，签到55人，借阅93册。')
   for(const claim of ['借阅量高于报名','报名签到基本顺畅，借阅带动明显','动销相对稳定']){

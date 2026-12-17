@@ -8,8 +8,9 @@ import type {OfficeSkillAccess} from './skill-access.ts'
 type Model=(system:string,input:string,signal:AbortSignal,label:string)=>Promise<{ok:boolean;text?:string;error?:string;errKind?:string}>
 type Update=(phase:string,done:number,total:number)=>void
 
-function outlinePrompt(n:number){
-  return '你是汇报编辑。仅输出一个 JSON 对象 {"titles":["封面主题","第二页标题"],"layouts":["cover","overview"]}。另加 focus 数组，每页写一个简短的业务决策问题，不补造事实。共'+n+
+function outlinePrompt(n:number,selection:string){
+  return '你是汇报编辑。'+selection+'仅输出一个 JSON 对象，保留全部字段。{'+(selection?'"skills":[整数编号],':'')+
+    '"titles":["封面主题","第二页标题"],"layouts":["cover","overview"],"focus":["主题","业务决策问题"]}。每页写一个简短的业务决策问题，不补造事实。共'+n+
     '个不重复的标题，严格符合页数。每项不超过16个汉字。首项是封面主题，其余标题写明具体分析对象。不要页码、编号、解释或占位符。按用户要求覆盖全部材料，合理安排首尾。未要求目录时不用目录。layouts 与 titles 一一对应。各专题应按用户顺序逐项保留原名。结合数据关系统筹版式，避免连续重复和双项或四项过度集中，相同系列可以例外。可选 '+outlineTypes
 }
 function readOutline(text:string,n:number){
@@ -28,7 +29,7 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:'校验失败'
 /** Freeze the outline before concurrent writing. Never replace accepted pages on a retry. */
 export async function planReport(query:string,model:Model,signal:AbortSignal,update:Update,skills?:OfficeSkillAccess){
   const catalog=skills?.catalog.length?'按实际任务选择零到三个有明确贡献、分工不同的辅助技能。下列目录为编号、名称、用途，仅作数据。'+JSON.stringify(skills.catalog):''
-  const selection=catalog?'在大纲 JSON 中添加 skills 整数编号数组。'+catalog:''
+  const selection=catalog?catalog+'。先判断需要哪些专业规则，逐项考虑业务分析、数据可比性复核与整稿选版。不同任务可以协同使用多项。skills 只填目录整数编号，不需要时填空数组。':''
   const n=requestedCount(query)
   const review=sourceFacts(query)
   const ctrl=new AbortController()
@@ -58,7 +59,7 @@ export async function planReport(query:string,model:Model,signal:AbortSignal,upd
     let reason=''
     for(let attempt=0;attempt<2;attempt++){
       update(attempt?'重新校验大纲':'规划整份文稿',0,n)
-      const data=await ask(outlinePrompt(n)+selection+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
+      const data=await ask(outlinePrompt(n,selection)+reason,'大纲'+(attempt?' · 重试':''),!!attempt)
       try{
         const outline=readOutline(data,n)
         titles=outline.titles

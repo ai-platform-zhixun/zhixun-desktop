@@ -35,6 +35,11 @@ const unsupportedTrend=/相对稳定|保持稳定|基本稳定|趋于稳定|持�
 // Missing evidence cannot establish an operational failure, including negative assertions.
 const assertedGap=/(?:尚未|没有|未能|未|无法)(?:真正|有效|完全|全部|完成)?(?:贯通|打通|衔接|对接|关联|匹配|留档|建档|登记|落实|建立|覆盖)|(?:缺少|缺失|缺乏|缺)(?:原始)?(?:单据关联|业务记录|登记记录|交易记录|签到记录)/
 function incompatibleComparison(sentence:string,pool:Value[]){
+  const funnel=sentence.match(/([\p{L}]{2,8})(?:到|至|→)([\p{L}]{2,8}?)(?:的|出现|发生|逐步|逐级|明显)*(?:减少|下降|递减|流失)/u)
+  if(funnel){
+    const units=funnel.slice(1).map(k=>new Set(pool.filter(x=>x.before.endsWith(k)).map(x=>x.unit).filter(Boolean)))
+    if(units.every(s=>s.size===1)&&![...units[0]].some(u=>units[1].has(u)))return true
+  }
   const parts=sentence.split(/高于|低于|多于|少于|超过|大于|小于/)
   if(parts.length!==2)return false
   const units=parts.map((side,i)=>{
@@ -75,6 +80,9 @@ export function sourceFacts(query:string){
             throw Error('未提供实际流程缺陷的证据，改成是否能关联等待核实问题，不能断言“'+gap[0]+'”')
           if(incompatibleComparison(sentence,pool))
             throw Error('不同单位不可直接比较，请分别描述各项记录')
+          if(/没有提供.{0,12}(?:目标|基线)|无(?:历史)?基线|未提供.{0,12}(?:目标|基线)/.test(source)&&
+            /(?:偏低|偏高|未达标|不达标)/.test(sentence)&&!/(?:能否|是否|无法判断|不能判断|无法判定)/.test(sentence))
+            throw Error('缺少目标或历史基线，不得判定偏高偏低或是否达标')
           if(!qualified.test(sentence)&&unsupportedTrend.test(sentence)&&!/是否|待确认|待核/.test(sentence))
             throw Error('未给出趋势或带动效果依据，请改用当期事实，不推断稳定性或因果')
         }
