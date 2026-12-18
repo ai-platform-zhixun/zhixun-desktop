@@ -31,7 +31,9 @@ export async function observeWordStream(editor,replay){
       const emit=chunk=>listeners.forEach(fn=>fn({...chunk,requestId}))
       const mode=window.testMode
       const respond=()=>{
-        const value=mode==='delete-only'?JSON.parse(messages[0].text).原句.replace('相关的',''):system.includes('只压缩')?compact:polish
+        const original=JSON.parse(messages[0].text).原句
+        const value=mode==='unchanged'?original:mode==='delete-only'?original.replace('相关的',''):
+          system.includes('只压缩')?compact:polish
         emit({type:'delta',text:JSON.stringify({text:mode==='quantity'?value.replace('5','8'):value})})
         emit({type:'done',stopReason:'stop'})
       }
@@ -173,8 +175,16 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await frame.locator('.ai-rail').click()
   await track.click()
   assert.equal(await track.getAttribute('aria-pressed'),'true')
-  if(replay)await mode('delete-only')
+  if(replay)await mode('unchanged')
   await request('润色')
+  if(await card.getByText('原句可以保留。',{exact:true}).count()){
+    assert.equal(await adopt.count(),0)
+    assert.equal(await editor.innerText(),original)
+    await card.getByText('忽略').click()
+    console.log('PASS no-op polish kept the original, now requesting a separate tracked compression')
+    if(replay)await mode('delete-only')
+    await request('压缩')
+  }
   await card.getByText(/保留修订/).waitFor()
   const pending=(await audit()).length
   await submitTwice()
