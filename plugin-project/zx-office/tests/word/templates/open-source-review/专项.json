@@ -1,0 +1,95 @@
+{
+  "name": "开源技术准入评估报告",
+  "default_case": "F01",
+  "holdout_case": "S12",
+  "holdout_materials": [
+    "L"
+  ],
+  "default_prompt": "写作-v1.txt",
+  "desktop": {
+    "anchor": "引入必要性",
+    "field": "【部门全称】",
+    "replacement": "合成评估部门",
+    "instruction": "保留封面、目录、各级标题及13张原生表格。",
+    "blank_title": "评估",
+    "blank_min_tables": 1
+  },
+  "first_turn": {
+    "S13": "S02",
+    "S14": "S01"
+  },
+  "allow_unchanged": {
+    "S13": [
+      2
+    ]
+  },
+  "allow_blank": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14"
+  ],
+  "protect": {
+    "cases": [
+      "F01",
+      "F02",
+      "F03",
+      "F04"
+    ],
+    "phrases": [
+      "异常文件整批隔离，未经复核不得导入。"
+    ],
+    "seed_tables": [
+      1,
+      2,
+      7
+    ]
+  },
+  "required": {
+    "tasks": [
+      "F01",
+      "F02",
+      "F03",
+      "F04",
+      "E01",
+      "E02",
+      "E03",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14"
+    ],
+    "rules": 71,
+    "scenes": 15,
+    "exceptions": 8,
+    "turns": {
+      "F02": 9,
+      "F03": 2,
+      "F04": 2,
+      "S13": 2,
+      "S14": 2
+    }
+  },
+  "material_sequence": {"S14": [["A"], ["K"]]},
+  "detail_case": "S01"
+}

@@ -37,27 +37,28 @@ def content(path: Path) -> tuple[list[str], list[list[list[str]]]]:
 def issues(path: Path, schema: dict, final: bool = True) -> list[str]:
     paras, tables = content(path)
     errors = []
-    if not any(compact(schema["title"]) in compact(p) for p in paras[:6]):
-        errors.append("缺少准入报告封面标题")
-    sequence = ["文件修订记录", *schema["chapters"], "附录", *schema["appendices"]]
-    headings = [compact(re.sub(r"^\s*(?:[一二三四五六]、|[1-6][.、．]\s*)", "", p))
-                for p in paras]
-    expected = [compact(h) for h in sequence]
+    if not any(compact(schema["title"]) in compact(p) for p in paras[:schema.get("title_search_limit", len(paras))]):
+        errors.append("缺少母版标题")
+    sequence = schema.get("heading_order", schema["chapters"] + schema["appendices"])
+    def heading(text: str) -> str:
+        return compact(re.sub(r"^\s*(?:[一二三四五六七八九十百]+、|\d+[.、．]\s*)", "", text))
+    headings = [heading(p) for p in paras]
+    expected = [heading(h) for h in sequence]
     if [h for h in headings if h in expected] != expected:
-        errors.append("修订记录、六章或三份附录标题缺失、重复或次序错误")
+        errors.append("母版标题缺失、重复或次序错误")
     if len(tables) != len(schema["tables"]):
-        errors.append(f"原生表格数量为 {len(tables)}，应为 13")
+        errors.append(f"原生表格数量为 {len(tables)}，应为 {len(schema['tables'])}")
     for i, (rows, label, width) in enumerate(zip(tables, schema["tables"], schema["columns"]), 1):
-        if not rows or not rows[0] or compact(rows[0][0]) != label or any(len(r) != width for r in rows):
+        if not rows or not rows[0] or compact(rows[0][0]) != compact(label) or any(len(r) != width for r in rows):
             errors.append(f"T{i:02} 表头或列结构变化")
         elif len(rows) < schema["min_rows"][i-1]:
             errors.append(f"T{i:02} 缺少模板行")
         elif final and any(not cell.strip() for j, row in enumerate(rows)
-                           if i != 1 or j <= 1 or any(row) for cell in row):
+                           if j < schema.get("optional_rows_from", {}).get(str(i), len(rows)) or any(row) for cell in row):
             errors.append(f"T{i:02} 有未填单元格")
     if final:
         for text in paras + [cell for table in tables for row in table for cell in row]:
-            if re.search(r"〔[^〕]+〕|填报说明（提交前删除）|【[^】]+】", text):
+            if re.search(schema.get("placeholder_pattern", r"【[^】]+】"), text):
                 errors.append("仍有未替换的模板提示")
                 break
     return errors
@@ -95,8 +96,10 @@ def write_seed(master: Path, target: Path, seed: dict, schema: dict) -> None:
             put(children(body)[int(position)], text)
         for i, (table, values) in enumerate(zip(children(body, "tbl"), seed["tables"], strict=True)):
             rows = children(table, "tr")
-            if i == 3:
-                for cell, name in zip(children(rows[0], "tc")[2:], seed["candidates"], strict=True):
+            header = schema.get("seed_headers", {}).get(str(i+1))
+            if header:
+                for cell, name in zip(children(rows[0], "tc")[header["start"]:],
+                                      seed[header["key"]], strict=True):
                     put(cell, name)
             for j, values_row in enumerate(values, 1):
                 # 省略的前列是原有字段名。候选表保留原有维度列。
@@ -117,14 +120,16 @@ def scope_issues(previous: Path, current: Path, mode: str, scene: str, schema: d
     if mode == "review":
         return [] if (before, a) == (after, b) else ["只审阅阶段改动了原稿"]
     if mode == "row":
-        if len(a) < 4 or len(b) < 4 or len(a[3]) < 4 or len(b[3]) < 4:
-            return ["找不到 T04 性能与稳定性行"]
-        if len(a[3][3]) != 4 or len(b[3][3]) != 4:
-            return ["T04 性能与稳定性行列数异常"]
-        if any(compact(a[3][3][i]) == compact(b[3][3][i]) for i in (2, 3)):
-            return ["T04 两个候选数据未全部修改"]
-        b[3][3][2:] = a[3][3][2:]
-        return [] if (before, a) == (after, b) else ["修改越过 T04 两个授权单元格"]
+        target = schema["row_scope"][scene]
+        t, r, columns = target["table"] - 1, target["row"], target["columns"]
+        try:
+            if any(compact(a[t][r][i]) == compact(b[t][r][i]) for i in columns):
+                return ["指定单元格未全部修改"]
+            for i in columns:
+                b[t][r][i] = a[t][r][i]
+        except IndexError:
+            return ["找不到授权修改的行或列"]
+        return [] if (before, a) == (after, b) else ["修改越过授权单元格"]
     if mode == "section":
         allowed = set(schema["blocks"][scene])
         # 通过母版的表序号区分段落与表格。段数变化时由专家复核区外内容。

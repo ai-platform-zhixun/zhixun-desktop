@@ -2,6 +2,12 @@
   "template": "src/templates/open-source-review/template.docx",
   "sha256": "3a43d45ca88066af915269b3cc0163390dde8ea3152bf9f49ce0ac05236520a4",
   "title": "开源技术准入评估报告",
+  "title_search_limit": 6,
+  "heading_order": ["文件修订记录", "背景与引入必要性", "技术评估", "法律合规审查", "引入后管理方案", "风险评估及应对措施", "评估结论及提请审议事项", "附录", "附录1  关键场景验证记录", "附录2  技术资料、安全检查与法律审查依据", "附录3  待办事项与验收安排"],
+  "optional_rows_from": {"1": 2},
+  "placeholder_pattern": "〔[^〕]+〕|填报说明（提交前删除）|【[^】]+】",
+  "row_scope": {"P14": {"table": 4, "row": 3, "columns": [2, 3]}},
+  "seed_headers": {"4": {"start": 2, "key": "candidates"}},
   "chapters": [
     "背景与引入必要性",
     "技术评估",
