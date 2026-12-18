@@ -83,7 +83,10 @@ export async function* generateAssessment(tool:Tool,signal:AbortSignal,
       if(e.text?.trim()||e.zxActivity||e.toolCall)yield {type:'ping' as const,zxActivity:'arguments' as const}
       advance(i)
     }
-    if(!Object.keys(fields).length)throw Error('未收到报告内容')
+    if(!Object.keys(fields).length){
+      yield {type:'error' as const,error:'模型没有返回要求填写的字段，原文未改。请指定章节重试。'}
+      return
+    }
     yield {type:'tool-call' as const,toolCall:{name:tool.name,id:crypto.randomUUID(),input:fields}}
     yield {type:'done' as const,stopReason:'tool_calls'}
   }finally{

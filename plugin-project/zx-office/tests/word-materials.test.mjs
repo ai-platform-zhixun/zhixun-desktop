@@ -114,3 +114,29 @@ test('an unrelated archive is not sent merely to fill a large context',()=>{
   assert.match(result.text,/审批限于隔离环境/)
   assert.ok(measure(result.text)<3000)
 })
+
+test('a model without an output default gets room for reasoning, and a truncated result is never applied',async()=>{
+  const outputs=[]
+  let reason='max-tokens'
+  const llm={
+    async resolveModelInfo(){return {context:{contextWindow:1_000_000}}},
+    async *stream(options){
+      outputs.push(options.maxTokens)
+      if(reason==='max-tokens')yield {type:'block-end',index:0,block:{type:'tool-call',name:'fill_assessment',id:'a',arguments:'{"P1":"半成品"}'}}
+      yield {type:'finish',reason:{kind:reason}}
+    }
+  }
+  const host={get(name){return name==='llm'?llm:{currentSelection:()=>({provider:'test',model:'test'})}}}
+  const words={modelContext:()=>({session:'s'})}
+  const run=()=>Array.fromAsync(modelEvents(host,{
+    zxRun:'test',system:'评估',zxNoHistory:true,zxAssessment:{已填原文:[],本次附件:[]},
+    messages:[{role:'user',text:'填写文档'}],
+    tools:[{name:'fill_assessment',description:'写入',inputSchema:{properties:{P1:{description:'安全 核查'}}}}]
+  },new AbortController().signal,words))
+  const first=await run()
+  assert.equal(outputs[0],32768)
+  assert.match(first.at(-1).error,/输出达到上限/)
+  assert.ok(first.every(e=>!e.toolCall))
+  reason='stop'
+  assert.match((await run()).at(-1).error,/没有返回要求填写的字段/)
+})

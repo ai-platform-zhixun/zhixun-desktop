@@ -126,7 +126,11 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
         const i=messages.findLastIndex(m=>m.role==='user')
         const user=messages[i]
         if(!user||user.role!=='user')throw Error('缺少本轮写作要求。')
-        maxTokens=Math.min(8192,reserve)
+        // Reasoning and tool arguments share the provider's output allowance.
+        const window=info?.context?.contextWindow
+        const automatic=Math.max(4096,Math.min(32768,Math.floor((window||32768)/4)))
+        maxTokens=Math.min(65536,input.maxTokens||info?.defaultMaxTokens||automatic)
+        if(!Number.isSafeInteger(maxTokens)||maxTokens<1)throw Error('模型输出长度无效，请检查模型配置。')
         const focus=tools.length?JSON.stringify(tools):user.text
         const base=measure({system,messages:history(messages,target),tools})
         const selected=fitAssessment(input.zxAssessment,focus,base,info?.context?.contextWindow,maxTokens)
@@ -175,6 +179,10 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
   if(!finished) {
     if(!input.zxSlides&&!input.zxRun) throw Error('incomplete')
     yield {type:'error',error:'模型响应提前中断，未收到结束标记。',retryable:true}
+    return
+  }
+  if(input.zxAssessment&&stopReason==='max_tokens'){
+    yield {type:'error',error:'本批模型输出达到上限，未提交编辑。请缩小本轮填写或核对范围。'}
     return
   }
   for(const [index,call] of calls) {
@@ -234,7 +242,7 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       }
     } catch (error) {
       if(!res.destroyed&&!res.writableEnded) {
-        const failure=slides ? error instanceof SyntaxError ?
+        const failure=slides||assessment ? error instanceof SyntaxError ?
           {type:'error',error:'模型返回的工具参数格式不完整。'} :
           slideFailure(error instanceof Error?error.name:'unknown') :
           {type:'error',error:'智询模型调用失败，请检查默认模型及连接。'}
