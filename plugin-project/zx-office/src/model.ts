@@ -58,6 +58,21 @@ function slideFailure(code:string,status?:number) {
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
 export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
+  // The editor already confirmed the atomic write. Do not ask the model to invent
+  // a second operation or an account of the user's save status.
+  const result=input.messages.at(-1),previous=input.messages.at(-2)
+  if(input.zxRun&&input.zxNoHistory&&!input.tools?.length&&result?.role==='tool'&&previous?.role==='assistant'&&
+    previous.toolCalls?.length===1&&previous.toolCalls[0].name==='fill_assessment'&&result.results.length===1){
+    const receipt=result.results[0]
+    if(!receipt.isError&&receipt.id===previous.toolCalls[0].id&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(receipt.output)){
+      signal.throwIfAborted()
+      if(!words)throw Error('本轮未绑定。')
+      words.modelContext(input.zxRun)
+      yield {type:'delta',text:receipt.output+'请核对修改内容和待核事项，确认后另存。'}
+      yield {type:'done',stopReason:'stop'}
+      return
+    }
+  }
   if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0].name==='fill_assessment'){
     yield* generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
       ...input,tools:[tool],system:batchPrompt(input.system,tool)

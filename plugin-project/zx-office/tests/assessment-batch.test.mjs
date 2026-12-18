@@ -1,5 +1,24 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {modelEvents} from '../src/model.ts'
+
+test('only a bound successful editor receipt can confirm a write without another model call',async()=>{
+  const signal=new AbortController().signal
+  const previous={role:'assistant',text:'',toolCalls:[{id:'a',name:'fill_assessment',input:{}}]}
+  const receipt={id:'a',output:'已更新 2 处，尚未保存。'}
+  const collect=(result,words)=>Array.fromAsync(modelEvents(undefined,{
+    system:'',zxRun:'bound',zxNoHistory:true,tools:[],
+    messages:[previous,{role:'tool',results:[result]}]
+  },signal,words))
+  const words={modelContext(run){assert.equal(run,'bound')}}
+  const events=await collect(receipt,words)
+  assert.deepEqual(events.map(e=>e.type),['delta','done'])
+  assert.ok(events[0].text.startsWith(receipt.output))
+  await assert.rejects(collect(receipt),/未绑定/)
+  for(const change of [{id:'other'},{isError:true},{output:'已保存。'}]){
+    assert.deepEqual((await collect({...receipt,...change},words)).map(e=>e.type),['error'])
+  }
+})
 import {batchPrompt,generateAssessment} from '../src/skills/open-source-review/batch.ts'
 import {readFileSync} from 'node:fs'
 const skill=readFileSync(new URL('../src/skills/open-source-review/SKILL.md',import.meta.url),'utf8')
