@@ -13,16 +13,17 @@ function readLines(editor:Editor){
     if(!Object.hasOwn(sections,key))return
     const heading=key==='Board'||key==='Title'
     const body=key==='Brief'||key==='Resolution'
-    const size=heading?84:body?31:key==='Imprint'?24:32
+    const size=heading?84:key==='Imprint'?24:32
     let format=''
-    node.forEach(run=>{
+    node.forEach((run,offset)=>{
       if(!run.isText||!run.text?.trim())return
       const attrs=run.marks.find(mark=>mark.type.name==='docTextStyle')?.attrs
+      const label=(key==='Chair'||key==='Attendees')&&offset<node.textContent.indexOf('：')+1
       if(attrs?.sizeHalfPoints!==size)format='请核对字号'
       else if(heading&&String(attrs.color).replace('#','').toUpperCase()!=='DA0000')format='请核对红头颜色'
-      else if(attrs.eastAsiaFont!==(heading?'宋体':'仿宋'))format='请核对字体'
+      else if(attrs.eastAsiaFont!==(heading?'宋体':label?'黑体':'仿宋'))format='请核对字体'
     })
-    if(body&&(node.attrs.lineRawTwips!==540||node.attrs.lineRule!=='exact'))format='请核对正文行距'
+    if(body&&(node.attrs.lineRawTwips!==579||node.attrs.lineRule!=='exact'))format='请核对正文行距'
     if(['Imprint','Print','Record','Copies'].includes(key)&&!node.attrs.borderLines&&!node.attrs.borders)format='请核对分隔线'
     if(key==='Chair'&&!node.attrs.pageBreakBefore)format='请核对名单分页'
     lines.push({key,text:node.textBetween(0,node.content.size,'','\t'),pos:start+1,length:node.content.size,format})

@@ -72,7 +72,7 @@ try {
         }
         return ()=>{}
       }}})
-    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)

@@ -11,6 +11,9 @@ export function withCommittee(file,source,replace){
   const change=(from,to)=>{source=replace(source,from,to)}
   if(file.endsWith('/apps/docs/src/renderer/file-actions.ts')){
     change('function newFile(ctx: FileActionContext)', 'function newFile(ctx: FileActionContext, committee=false)')
+    change('ctx.setFooter(null)', `ctx.setFooter(committee && parsed.footerHasPageNumber ? {
+      text: parsed.footerText ?? '', pageNumber: parsed.footerHasPageNumber, paras: parsed.footerParas ?? undefined
+    } : null)`)
     change('const bytes = await blankDocxBytes()',`const bytes = committee
       ? Uint8Array.from(atob('${bytes.toString('base64')}'),c=>c.charCodeAt(0))
       : await blankDocxBytes()`)

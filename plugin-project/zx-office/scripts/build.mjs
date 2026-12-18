@@ -8,14 +8,17 @@ const kw = resolve(root,'../../../KnowWork-research/GenOffice-KW')
 const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
-await cp(join(root,'src/skills/committee-minutes'),join(root,'dist/skills/committee-minutes'),{recursive:true})
+// Previews are embedded in the client. Never package generic PNGs beside a local master.
+await cp(join(root,'src/skills/committee-minutes'),join(root,'dist/skills/committee-minutes'),{
+  recursive:true,filter:path=>!path.endsWith('.png')&&!path.endsWith('__pycache__')
+})
 await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', platform:'node', format:'esm',
   nodePaths:[join(kw,'node_modules')],minify:true,
   banner:{js:"import {createRequire as zxRequire} from 'node:module';const require=zxRequire(import.meta.url)"},
   target:'node24', define:{ OFFICE_VERSION: JSON.stringify(version) } })
 if (!process.argv.includes('--host')) {
   await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',
-    target:'es2022', jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text' },
+    target:'es2022', define:(await import('./minutes-pages.mjs')).minutesPages, jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text' },
     banner:{ js:"window.__ModuleLoader__.load({ id:'zx-office', factory(require) {const module={exports:{}};const exports=module.exports;" },
     footer:{ js:'return module.exports; } });' } })
   await mkdir(join(root,'release'),{ recursive:true })

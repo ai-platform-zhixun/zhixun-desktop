@@ -76,7 +76,7 @@ try {
           createRoot(card).render(createElement(C,{actionUrl:'api/present.open?sessionId='+window.zxSource+'&seq=1&index=0',available:true}))
         }
       }}})
-    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],loader:{'.css':'text'},write:false})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   if(process.argv.includes('--fallback')){
     const {catalog}=await import('../src/catalog.ts')

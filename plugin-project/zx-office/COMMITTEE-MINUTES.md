@@ -1,6 +1,10 @@
 # 技术架构委员会会议纪要
 
-Word 工作台 v0.27.2。打开「文字 → 常用 → 技委会纪要」，或在「全部办公模板 → 文字」预览并使用「技术架构委员会会议纪要」。每次从只读资源新建未命名的 DOCX 副本，不访问原文件。
+Word 工作台 v0.28.0。打开「文字 → 常用 → 技委会纪要」，或在「全部办公模板 → 文字」预览并使用「技术架构委员会会议纪要」。每次从只读资源新建未命名的 DOCX 副本，不访问原文件。
+
+## 格式依据
+
+按 [GB/T 9704—2012 条款摘要](src/skills/committee-minutes/references/gb-t-9704-2012.md) 和 [单位体例](src/skills/committee-minutes/references/layout.md) 复核。红头保留 42 磅加粗宋体。打开历史版本时请保留原件，旧版字号和行距可能触发新版提示。模板中心显示 Word 输出的空白母版两页，填写后的页数随内容变化。
 
 ## 拟稿与复核
 
@@ -12,14 +16,18 @@ Word 工作台 v0.27.2。打开「文字 → 常用 → 技委会纪要」，或
 
 ## 开发及离线交付
 
-使用本机 Node 24.22.2、既有锁定依赖、固定版 GenOffice-KW 和离线 Rust 工具链，环境要求见 README。模板提取器使用 Python 3.11 以上标准库，无新增运行时依赖。源目录 `src/skills/committee-minutes` 包含 SKILL.md、references、assets 和 scripts。技能正文和两份参考在插件主进程加载，按现有技能权限下发。check.ts 编译到编辑器。发行文件随办公插件安装，无需个人安装技能。
+使用本机 Node 24.22.2、既有锁定依赖、固定版 GenOffice-KW 和离线 Rust 工具链，环境要求见 README。模板提取和结构检查用 Python 3.11 以上标准库。源目录 `src/skills/committee-minutes` 包含 SKILL.md、references、assets 和 scripts。技能正文、国标摘要、单位体例和正反例在插件主进程加载，按现有技能权限下发。check.ts 编译到编辑器。发行文件随办公插件安装，无需个人安装技能。
 
 仓库默认构建可填写单位的中性模板。本地部署经授权的单位版本时，将指定原件路径作为下列脚本的首个参数，只在受控环境执行。目标必须尚不存在。用 Word 核对输出和单位名称，核对摘要后才启用。本地部署文件和原件都不进 Git。修改模板时先递增插件版本。
 
 ```powershell
 python src/skills/committee-minutes/scripts/distill.py $source .evidence/committee-minutes.docx --local
+python src/skills/committee-minutes/scripts/check_layout.py .evidence/committee-minutes.docx
+./scripts/minutes-preview.ps1 -Python python -Local
 $env:ZX_MINUTES_LOCAL_SHA256 = (Get-FileHash -LiteralPath .evidence/committee-minutes.docx -Algorithm SHA256).Hash
 ```
+
+预览制作用 Windows Word 和装有 pypdfium2、Pillow 的本地 Python，必要时将 -Python 参数指定为该解释器的完整路径。中性母版已配套两页 PNG，更新时运行 `./scripts/minutes-preview.ps1 -Python python`。预览以母版 SHA-256 关联，缺少对应页会中止构建。发布后无需运行 Word 或 Python 即可浏览预览。结构脚本独立运行，送审前将文件参数换成工作台直接另存稿即可检查节属性、页码域、红头和正文。外部软件重写的结构可能引发差异提示。
 
 在插件目录执行下列命令。无单位版本时，在新的 PowerShell 会话中直接执行以下步骤。
 

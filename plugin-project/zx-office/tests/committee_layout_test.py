@@ -1,0 +1,40 @@
+"""Run with python -B tests/committee_layout_test.py."""
+import io
+import sys
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+SKILL = Path(__file__).resolve().parents[1] / "src/skills/committee-minutes"
+sys.path.insert(0, str(SKILL / "scripts"))
+from check_layout import W, check
+
+MASTER = SKILL / "assets/template.docx"
+
+
+class LayoutTest(unittest.TestCase):
+    def test_master(self):
+        self.assertEqual(check(MASTER), [])
+
+    def test_geometry_body_heading_and_footer_regressions(self):
+        for element, attr, value, issue in (
+            ("sectPr/pgMar", "top", "1300", "版心"),
+            ("p[6]/r/rPr/sz", "val", "31", "Brief"),
+            ("p[6]/r/rPr/spacing", "val", "-4", "Brief"),
+            ("p[2]/r/rPr/b", "val", "0", "未加粗"),
+            ("sectPr/footerReference", "type", "first", "页码"),
+        ):
+            with self.subTest(element=element), ZipFile(MASTER) as original:
+                part = "word/document.xml"
+                doc = ET.fromstring(original.read(part))
+                doc.find("w:body/w:" + element.replace("/", "/w:"), {"w": W[1:-1]}).set(W + attr, value)
+                changed = io.BytesIO()
+                with ZipFile(changed, "w") as out:
+                    for name in original.namelist():
+                        out.writestr(name, ET.tostring(doc) if name == part else original.read(name))
+                self.assertIn(issue, " ".join(check(changed)))
+
+
+if __name__ == "__main__":
+    unittest.main()

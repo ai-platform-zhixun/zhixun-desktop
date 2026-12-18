@@ -18,10 +18,10 @@ function readLibrary():Library{
   throw Error('无法读取个人模板，请检查本地存储。')
 }
 
+declare const __ZX_MINUTES_PAGES__:[string,string]
+const minutesPages=__ZX_MINUTES_PAGES__
 export function WordPaper({item}:{item:WordTemplate}){
-  if(item.id==='committee-minutes')return <span className="wh-paper wh-minutes" aria-hidden="true">
-    {item.text.split('\n').map((line,i)=><span key={i}>{line.replace(/^# /,'')}</span>)}
-  </span>
+  if(item.id==='committee-minutes')return <img className="wh-paper wh-minutes" src={minutesPages[0]} alt=""/>
   return <span className="wh-paper wh-plain" aria-hidden="true">
       {item.text.split('\n').slice(0,18).map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:
         line.startsWith('## ')?<em key={i}>{line.slice(3)}</em>:<span key={i}>{line}</span>)}
@@ -155,8 +155,11 @@ export function WordHome(p:Props){
       </form>:selected&&<>
         <h2>{selected.title}</h2>
         {selected.id==='committee-minutes'?<>
-          <p>含套红版式和纪要校核。进入工作台后可填写会议信息，或请智询根据记录起草。</p>
-          <div className="wh-minutes-preview"><WordPaper item={selected}/></div>
+          <p>共 2 页，参照 GB/T 9704—2012。红头按单位样张使用加粗宋体。</p>
+          <div className="wh-minutes-preview" tabIndex={0} aria-label="纪要母版预览">
+            {minutesPages.map((src,i)=><img className="wh-paper wh-minutes" key={i} src={src}
+              alt={i===0?'第 1 页，红头、期号、编发信息和会议内容':'第 2 页，主持、参会人员、记录、分送和印制信息'}/>)}
+          </div>
         </>:<div className={'wh-body wh-'+selected.tone}>{selected.text.split('\n').map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:line.startsWith('## ')?<strong key={i}>{line.slice(3)}</strong>:<div key={i}>{line||'　'}</div>)}</div>}
         {error&&<p role="alert">{error}</p>}
         <footer>{mine.includes(selected)&&<button className="wh-delete" onClick={()=>{

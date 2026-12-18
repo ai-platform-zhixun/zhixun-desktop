@@ -54,6 +54,18 @@ export async function verifyMinutes({page,out,app}){
   const home=page.locator('.wh-home')
   assert.equal(await home.locator('.wh-preview').count(),1)
   await home.locator('.wh-preview').filter({hasText:skillName}).click()
+  const previews=home.locator('.wh-minutes-preview img')
+  assert.equal(await previews.count(),2)
+  await previews.evaluateAll(images=>Promise.all(images.map(image=>image.decode())))
+  assert.ok(await previews.evaluateAll(images=>images.every(image=>image.naturalWidth>900&&image.naturalHeight>1300)))
+  if(app){
+    for(const [width,colorScheme] of [[860,'dark'],[1250,'light']]){
+      await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,850),width)
+      await page.emulateMedia({colorScheme})
+      await previews.nth(width===860?1:0).evaluate(image=>image.scrollIntoView({block:'start'}))
+      await home.locator('dialog[open]').screenshot({path:join(out,'minutes-preview-'+width+'.png'),scale:'css'})
+    }
+  }
   await home.getByRole('button',{name:'使用模板'}).click()
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
   const ed=frame.locator('.ProseMirror').first()

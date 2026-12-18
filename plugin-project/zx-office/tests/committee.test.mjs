@@ -41,12 +41,14 @@ test('invalid periods, dates and nested placeholders cannot be inserted',()=>{
     assert.ok(validate(key,value))
   for(const [key,value] of [['编发日期','2028年2月29日'],['期号','10'],['份数','0'],['汇报情况','项目组提出建议。']])assert.equal(validate(key,value),'')
 })
-test('committee skill uses instructions and both references, honors administrator controls',async()=>{
+test('committee skill loads the standard, local exception and examples, honors administrator controls',async()=>{
   const body=await officeSkills({},undefined,'docs',skillName)
-  for(const path of ['references/layout.md','references/examples.md']){
+  for(const path of ['references/gb-t-9704-2012.md','references/layout.md','references/examples.md']){
     assert.ok(body.includes(readFileSync(new URL('../src/skills/committee-minutes/'+path,import.meta.url),'utf8').trim()))
   }
   assert.ok(body.includes('汇报材料仅能证明汇报内容')&&body.length<6000)
+  assert.match(body,/10\.3/)
+  assert.match(body,/单位例外.*宋体/)
   await assert.rejects(officeSkills({skills:{docs:{bundled:[]}}},undefined,'docs',skillName))
   for(const kind of ['sheets','slides'])assert.ok(!(await officeSkills({},undefined,kind)).entries.some(e=>e.name===skillName))
 })

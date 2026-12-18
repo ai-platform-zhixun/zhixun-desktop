@@ -8,7 +8,7 @@ type Entry={name:string,description:string,invocation:{userInvocable:boolean,mod
 export type SkillRegistry={list():Promise<Entry[]>;get(name:string):Promise<(Entry&{content:string})|undefined>}
 
 // Plugin-local instructions are part of the offline package, never copied into the employee's library.
-const minutes=['SKILL.md','references/layout.md','references/examples.md']
+const minutes=['SKILL.md','references/gb-t-9704-2012.md','references/layout.md','references/examples.md']
   .map(file=>readFileSync(new URL('./skills/committee-minutes/'+file,import.meta.url),'utf8'))
   .join('\n').replace(/^---[\s\S]*?\n---\s*/,'')
 const bundled={
