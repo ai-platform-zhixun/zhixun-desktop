@@ -31,7 +31,7 @@ export async function observeWordStream(editor,replay){
       const emit=chunk=>listeners.forEach(fn=>fn({...chunk,requestId}))
       const mode=window.testMode
       const respond=()=>{
-        const value=system.includes('只压缩')?compact:polish
+        const value=mode==='delete-only'?JSON.parse(messages[0].text).原句.replace('相关的',''):system.includes('只压缩')?compact:polish
         emit({type:'delta',text:JSON.stringify({text:mode==='quantity'?value.replace('5','8'):value})})
         emit({type:'done',stopReason:'stop'})
       }
@@ -173,18 +173,24 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await frame.locator('.ai-rail').click()
   await track.click()
   assert.equal(await track.getAttribute('aria-pressed'),'true')
+  if(replay)await mode('delete-only')
   await request('润色')
   await card.getByText(/保留修订/).waitFor()
   const pending=(await audit()).length
   await submitTwice()
-  const inserted=editor.locator('.doc-ins[data-ins-author="智询"]')
-  await inserted.first().waitFor()
+  const revisions=editor.locator('[data-ins-author="智询"],[data-del-author="智询"]')
+  await revisions.first().waitFor({state:'attached'})
+  const counts=async()=>editor.evaluate(el=>['ins','del'].map(type=>el.querySelectorAll('[data-'+type+'-author="智询"]').length))
+  const savedCounts=await counts()
+  console.log('Tracked insertions and deletions',savedCounts)
+  if(replay)assert.ok(savedCounts[0]===0&&savedCounts[1]>0)
   assert.equal((await audit()).length,pending)
   await page.keyboard.press('Control+z')
-  await inserted.first().waitFor({state:'detached'})
+  await revisions.first().waitFor({state:'detached'})
   assert.equal(await editor.innerText(),original)
   await page.keyboard.press('Control+y')
-  await inserted.first().waitFor()
+  await revisions.first().waitFor({state:'attached'})
+  assert.deepEqual(await counts(),savedCounts)
   const saved=join(out,'author-'+randomUUID()+'.docx')
   const click=fileAction(page)
   await Promise.all([click('另存为'),nativePicker(saved)])
@@ -195,7 +201,8 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await goHome(page)
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(saved)}).click()
-  await inserted.first().waitFor()
+  await revisions.first().waitFor({state:'attached'})
+  assert.deepEqual(await counts(),savedCounts)
   assert.equal(await digest(saved),sha)
   console.log('PASS tracked suggestion under AI author, undo, redo, save and reopen',basename(saved),sha)
 }

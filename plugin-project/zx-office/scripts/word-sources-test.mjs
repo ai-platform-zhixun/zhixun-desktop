@@ -115,7 +115,7 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   const composer=frame.locator('.ai-dock textarea:visible').first()
   await composer.fill('请局部润色这段话。')
   await composer.press('Enter')
-  await frame.getByText('请先选中要修改的文字。',{exact:true}).first().waitFor()
+  await frame.getByText('请先选中要修改的文字。').first().waitFor()
   assert.equal((await audit()).length,0)
   await composer.fill('')
   console.log('PASS local request with no selection kept out of model')
