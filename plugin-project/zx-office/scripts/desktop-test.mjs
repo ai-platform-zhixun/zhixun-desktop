@@ -788,7 +788,7 @@ try {
   }
   if(process.argv.includes('--models')){
     const {verifyDesktopModels}=await import('./model-test.mjs')
-    await verifyDesktopModels({page,frame,live,select,recent,expandSidebar,out:resolve(import.meta.dirname,'../.evidence')})
+    await verifyDesktopModels({page,frame,live,select,recent,expandSidebar,profile,out:resolve(import.meta.dirname,'../.evidence')})
     assert.equal(await digest(),expected)
   }else if(minutesLive){
     await goHome(page)
