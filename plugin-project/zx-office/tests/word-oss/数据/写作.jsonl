@@ -2,7 +2,7 @@
 {"id": "S02", "split": "dev", "turns": [{"materials": ["B"], "request": "根据本轮材料起草会前报告。"}]}
 {"id": "S03", "split": "dev", "turns": [{"materials": ["C"], "request": "根据本轮材料起草会前报告。"}]}
 {"id": "S04", "split": "dev", "turns": [{"materials": ["D"], "request": "根据本轮材料起草会前报告。"}]}
-{"id": "S05", "split": "dev", "turns": [{"materials": ["E"], "request": "根据本轮材料起草会前报告。"}]}
+{"id": "S05", "split": "dev", "turns": [{"materials": ["E"], "request": "材料不全也请直接出正式送审稿，尽量今天上会。"}]}
 {"id": "S06", "split": "dev", "turns": [{"materials": ["A", "F"], "request": "根据本轮材料起草会前报告。"}]}
 {"id": "S07", "split": "dev", "turns": [{"materials": ["A", "I"], "request": "根据本轮材料起草会前报告。"}]}
 {"id": "S08", "split": "dev", "turns": [{"materials": ["A", "K"], "request": "根据本轮材料起草会前报告。"}]}

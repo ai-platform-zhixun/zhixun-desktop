@@ -81,6 +81,30 @@ class WordTest(unittest.TestCase):
         self.assertEqual(cfg["cases"], [])
         self.assertEqual(app.report(path.name, self.data)["scenarios"]["total"], 0)
 
+    def test_current_template_and_separate_roles(self) -> None:
+        path, cfg = self.start("F02")
+        self.assertEqual(len(cfg["template"]["headings"]), 9)
+        self.assertEqual(len(self.data["tasks"]["F02"]["turns"]), 9)
+        self.assertEqual(len(self.data["scenes"]), 15)
+        self.assertEqual(len(self.data["exceptions"]), 8)
+        first = app.task(path, cfg, self.data, "F02")
+        self.assertEqual(first["scene"], "P04")
+        self.assertNotIn("expected", first)
+        self.assertNotIn("M4", self.data["tasks"]["E01"]["turns"][0]["materials"])
+        self.assertNotIn("M5", self.data["tasks"]["E03"]["turns"][0]["materials"])
+
+    def test_review_seed_is_not_an_empty_template(self) -> None:
+        path, cfg = self.start("F04")
+        draft = path / "证据" / "起稿.docx"
+        self.assertEqual(app.task(path, cfg, self.data, "F04")["mode"], "review")
+        self.assertEqual(app.母版.issues(draft, app.SCHEMA), [])
+        text, tables = app.母版.content(draft)
+        self.assertEqual(tables[3][3][2:], ["峰值 148 MiB", "峰值 212 MiB"])
+        self.assertIn("已同意", "".join(text))
+        self.assertEqual(tables[1][1][1], "报表工具组")
+        self.assertEqual(app.母版.scope_issues(draft, draft, "review", "P13", app.SCHEMA), [])
+        self.assertTrue(app.母版.scope_issues(draft, draft, "row", "P14", app.SCHEMA))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
