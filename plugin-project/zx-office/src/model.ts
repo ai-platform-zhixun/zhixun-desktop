@@ -127,7 +127,7 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
     } else if(chunk.type==='tool-call-delta') {
-      if((input.zxSlides||input.zxRun&&tools.some(t=>t.name==='fill_assessment'))&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
+      if((input.zxSlides||input.zxRun&&tools.some(t=>t.name==='fill_assessment'||t.name==='draft_minutes'))&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
       const old=calls.get(chunk.index)
       calls.set(chunk.index,{name:chunk.name||old?.name||'',id:chunk.id||old?.id||'',arguments:(old?.arguments??'')+chunk.argumentsDelta})
     } else if(chunk.type==='block-end') {

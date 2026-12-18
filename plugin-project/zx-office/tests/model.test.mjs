@@ -58,3 +58,24 @@ test('shared engine has no independent web search, cloud authentication or Zoter
     assert.equal(forbidden?.[0],undefined,app+' contains '+forbidden?.[0])
   }
 })
+
+test('minutes stream signals live progress without exposing partial tool arguments',async()=>{
+  const host={get(name){
+    if(name==='agentDefaultModel')return {currentSelection:()=>({provider:'local',model:'mock'})}
+    if(name==='llm')return {async *stream(){
+      for(const argumentsDelta of ['{"topic":','  ','"测试"}']){
+        yield {type:'tool-call-delta',index:0,id:'1',name:'draft_minutes',argumentsDelta}
+      }
+      yield {type:'finish',reason:{kind:'tool-calls'}}
+    }}
+  }}
+  const input={zxRun:'draft',zxNoHistory:true,system:'',messages:[{role:'user',text:'起草纪要'}],
+    tools:[{name:'draft_minutes',description:'填写纪要',inputSchema:{type:'object'}}]}
+  const words={modelContext:()=>({session:'synthetic'})}
+  const events=await Array.fromAsync(modelEvents(host,input,new AbortController().signal,words))
+  assert.deepEqual(events,[
+    {type:'ping',zxActivity:'arguments'},{type:'ping',zxActivity:'arguments'},
+    {type:'tool-call',toolCall:{id:'1',name:'draft_minutes',input:{topic:'测试'}}},
+    {type:'done',stopReason:'tool_calls'}
+  ])
+})

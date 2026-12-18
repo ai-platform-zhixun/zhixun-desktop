@@ -54,11 +54,11 @@ test('native IPC ends idle requests even with pings, cancels once and ignores la
     },
     start({requestId}) {
       const listener = emit
-      emit = (type,text) => listener({requestId,type,text})
+      emit = (type,text,zxActivity) => listener({requestId,type,text,zxActivity})
     },
     cancel:()=>events.push('cancel')
   })
-  const start = () => transport.stream({system:'',messages:[],tools:[]},{
+  const start = (tools=[]) => transport.stream({system:'',messages:[],tools},{
     onError:error=>events.push(error), onDelta:text=>events.push(text), onDone:()=>events.push('done')
   })
   const first = start()
@@ -84,6 +84,27 @@ test('native IPC ends idle requests even with pings, cancels once and ignores la
   }
   t.mock.timers.tick(20_000)
   assert.deepEqual(events.slice(-3),['detach','timeout','cancel'])
+  events.length=0
+  globalThis.zxWordRun='fixture'
+  try{
+    start([{name:'draft_minutes'}])
+    t.mock.timers.tick(40_000)
+    emit('reasoning','reading the supplied material')
+    t.mock.timers.tick(40_000)
+    emit('ping',undefined,'arguments')
+    t.mock.timers.tick(40_000)
+    assert.deepEqual(events,[])
+    emit('ping')
+    t.mock.timers.tick(5_000)
+    assert.deepEqual(events.splice(0),['detach','timeout','cancel'])
+    start([{name:'draft_minutes'}])
+    for(let i=0;i<4;i++){
+      t.mock.timers.tick(40_000)
+      emit('reasoning','still working')
+    }
+    t.mock.timers.tick(20_000)
+    assert.deepEqual(events,['detach','timeout','cancel'])
+  }finally{delete globalThis.zxWordRun}
 })
 
 test('resume accepts only complete new blocks, removing repeated prefix or tail',()=>{

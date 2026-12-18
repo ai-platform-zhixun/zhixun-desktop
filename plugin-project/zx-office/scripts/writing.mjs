@@ -20,6 +20,7 @@ export function protectWriting(file, source, replace) {
     // longer IPC watchdog for lost events, without imposing a total deadline.
     change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')
     change('const settle = () => {', `const zxReport = globalThis.zxWordRun && request.tools?.some(t=>t.name==='fill_assessment')
+      const zxMinutes = globalThis.zxWordRun && request.tools?.length===1 && request.tools[0].name==='draft_minutes'
       const zxAssessmentReview = globalThis.zxWordRun && globalThis.zxNoHistory && !request.tools?.length && request.system?.includes('为技术架构委员会起草会前评估')
       const deadline = options.zxSlides || zxReport ? undefined : setTimeout(expire, zxAssessmentReview ? 900_000 : 180_000)
       function expire() {
@@ -41,7 +42,7 @@ export function protectWriting(file, source, replace) {
           armSilence()`, `if (chunk.type === 'delta') {
           if (chunk.text?.trim()) armSilence()`)
     change("if (chunk.type === 'reasoning') {\n          armSilence()",`if (chunk.type === 'reasoning') {
-          if ((options.zxSlides || (globalThis.zxWordRun && globalThis.zxNoHistory && request.system.includes('为技术架构委员会起草会前评估'))) && chunk.text?.trim()) armSilence()`)
+          if ((options.zxSlides || zxMinutes || (globalThis.zxWordRun && globalThis.zxNoHistory && request.system.includes('为技术架构委员会起草会前评估'))) && chunk.text?.trim()) armSilence()`)
     // Ignore legacy usage messages explicitly. Unknown events reset the idle timer.
     change(`if (chunk.type === 'usage') {
           armSilence()
