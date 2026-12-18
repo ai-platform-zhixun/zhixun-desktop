@@ -63,11 +63,39 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
     await evidence()
     console.log('Word',step)
   }
+  // The paginated DOM includes footer digits between words and live TOC page
+  // numbers. Read actual ProseMirror blocks, including every numeric cell.
+  async function reportContent(){
+    return editor.evaluate(e=>{
+      const blocks=[]
+      e.editor.state.doc.descendants(node=>{
+        if(node.isTextblock)blocks.push([node.type.name,node.textContent])
+        else if(/^docTable/.test(node.type.name))blocks.push([node.type.name,node.childCount])
+      })
+      if(!blocks.length)throw Error('未读到报告正文')
+      return JSON.stringify(blocks)
+    })
+  }
+  async function settleReport(){
+    const deadline=Date.now()+20000
+    let previous='',stable=0
+    while(Date.now()<deadline){
+      const value=compact(await editor.innerText())
+      if(value&&value===previous)stable++
+      else stable=0
+      if(stable>=8)return
+      previous=value
+      await new Promise(resolve=>setTimeout(resolve,300))
+    }
+    throw Error('等待目录和分页稳定超时')
+  }
   async function save(turn,reply){
     const name=run+'-'+turn+'.docx'
     const temp=join(office,'.evidence',name)
     temps.push(temp)
     const target=join(out,name)
+    // Let automatic page-number and TOC updates finish before invoking the native picker.
+    if(profile==='open-source-review')await settleReport()
     await Promise.all([click('另存为'),nativePicker(temp)])
     const saveStart=performance.now()
     try{
@@ -212,6 +240,8 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         if(result.next==='review')break
       }
     }
+    if(profile==='open-source-review')await settleReport()
+    const content=profile==='open-source-review'?await reportContent():null
     const body=compact(await editor.innerText())
     const tables=await editor.locator('table').count()
     await click('新建')
@@ -220,7 +250,19 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
     await goHome(page)
     await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(saved.temp)])
     await editor.getByText(spec.anchor).first().waitFor()
-    assert.equal(compact(await editor.innerText())===body,true,'重开前后正文不一致')
+    if(profile==='open-source-review'){
+      await editor.locator('table').nth(tables-1).waitFor({state:'attached',timeout:30000})
+      await settleReport()
+      const reopened=compact(await editor.innerText())
+      const after=await reportContent()
+      events.renderedEqual=reopened===body
+      events.contentHashes=[content,after].map(value=>createHash('sha256').update(value).digest('hex'))
+      if(reopened!==body||content!==after){
+        await writeFile(join(out,'重开前.txt'),body)
+        await writeFile(join(out,'重开后.txt'),reopened)
+      }
+      assert.equal(content===after,true,'重开前后正文或表格不一致')
+    }else assert.equal(compact(await editor.innerText())===body,true,'重开前后正文不一致')
     assert.equal(await editor.locator('table').count(),tables)
     assert.equal(await editor.evaluate(e=>e.isContentEditable),true)
     assert.equal(await sha(saved.temp),saved.hash)

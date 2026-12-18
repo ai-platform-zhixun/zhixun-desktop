@@ -25,7 +25,7 @@ export function batchPrompt(system:string,tool:Tool){
   const rules:Record<string,string[]>={
     基本信息:['项目名称','封皮区分'],必要性:['项目名称','必要性写'],
     选型:['比选列','说明来源','逐一检查'],安全:['安全核对'],合规:['合规分别'],
-    管理:['管理写明'],风险:['风险表','逐一检查'],审议:['审议段','逐一检查'],附录:['逐一检查','审议段']
+    管理:['管理写明'],风险:['风险表','逐一检查'],审议:['审议段','逐一检查'],附录:['逐一检查','审议段','材料索引']
   }
   const groups=new Set(Object.values(tool.inputSchema.properties??{}).map(p=>String((p as {description:string}).description).split(' ')[0]))
   const include=[...groups].flatMap(g=>rules[g]??[])

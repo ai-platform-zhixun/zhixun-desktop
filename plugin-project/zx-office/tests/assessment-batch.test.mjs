@@ -64,6 +64,14 @@ test('security columns carry the review rules without instructions for unrelated
   assert.doesNotMatch(prompt,/比选列将申请组件|封皮区分单位/)
   assert.ok(prompt.includes('原文')||prompt.includes('核定原句'))
 })
+test('register uses the component version and the material index must not restate totals',()=>{
+  const register=batchPrompt(skill,tool([['T7R2C1','管理 组件台账']]))
+  const index=batchPrompt(skill,tool([['T12R1C1','附录 材料查阅']]))
+  assert.match(register,/绝不能用报告修订版本替代/)
+  assert.doesNotMatch(index,/绝不能用报告修订版本替代/)
+  assert.match(index,/材料索引每行只列/)
+  assert.doesNotMatch(register,/材料索引每行只列/)
+})
 test('comparison safety cells belong to the requested comparison, not the separate security table',()=>{
   const compare=batchPrompt(skill,tool([['T4R5C1','选型 安全与许可 现有方案 当前限制']]))
   const security=batchPrompt(skill,tool([['T5R1C1','安全 安全审查']]))
