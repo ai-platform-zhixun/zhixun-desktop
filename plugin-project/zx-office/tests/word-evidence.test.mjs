@@ -36,6 +36,12 @@ test('proposal alone, conflict, invented references and extra tools never yield 
 
 test('draft only assigns a meeting decision from the unique chair summary matching the application',()=>{
   const input={topic:'山岚组件试点',report:'项目组申请在 7 个系统试点并接入生产。',decision:'b2'}
+  for(const end of ['','。','；','，','  ']){
+    const report=input.report.slice(0,-1)+end
+    assert.equal(minutesFields([a,b],{...input,report}).get('汇报情况'),input.report)
+  }
+  const quoted='项目组申请在 7 个系统试点，说明中写明“只试点。”'
+  assert.equal(minutesFields([a,b],{...input,report:quoted}).get('汇报情况'),quoted)
   assert.equal(minutesFields([b,c,a],input).get('会议结论及意见'),'会议仅同意在测试环境对 4 个系统开展验证，未批准接入生产环境。')
   for(const materials of [[a],[a,b,b],[a,b,source('d','主持人总结  山岚组件本次同意全部上线。')]])
     assert.deepEqual([...minutesFields(materials,input).keys()],['议题','汇报情况'])

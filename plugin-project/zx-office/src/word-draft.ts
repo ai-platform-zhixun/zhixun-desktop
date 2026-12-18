@@ -42,7 +42,10 @@ export function minutesFields(items:Material[],input:Record<string,unknown>){
     throw Error('请核对申请事项，汇报情况不能写成决议。')
   const proposal=proposals[0].pieces.map(p=>p.text).join('\n')
   if((report.match(/\d+/g)??[]).some(n=>!proposal.match(/\d+/g)?.includes(n)))throw Error('汇报数字缺少申请依据。')
-  const fields=new Map([['议题',topic],['汇报情况',report]])
+  // The neutral template ends this paragraph at the placeholder itself.
+  const text=report.trim().replace(/[，,；;]+$/u,'').trimEnd()
+  const summary=/[。！？.!?…][”’」』）)]*$/u.test(text)?text:text+'。'
+  const fields=new Map([['议题',topic],['汇报情况',summary]])
   const passage=items.filter(m=>m.purpose==='会议记录').flatMap(m=>m.pieces).find(p=>p.id===decision)
   const conclusion=passage&&chairConclusion(items,passage)
   if(conclusion){
