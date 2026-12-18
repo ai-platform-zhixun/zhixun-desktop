@@ -1,0 +1,34 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {batchPrompt,generateAssessment} from '../src/skills/open-source-review/batch.ts'
+import {readFileSync} from 'node:fs'
+const skill=readFileSync(new URL('../src/skills/open-source-review/SKILL.md',import.meta.url),'utf8')
+const tool=(rows)=>({name:'fill_assessment',description:'评估',inputSchema:{properties:Object.fromEntries(rows.map(([k,d])=>[k,{description:d}]))}})
+
+test('security columns carry the review rules without instructions for unrelated chapters',()=>{
+  const prompt=batchPrompt(skill,tool([['T5R1C1','安全 安全审查']]))
+  assert.match(prompt,/扫描不覆盖目标制品/)
+  assert.doesNotMatch(prompt,/比选列将申请组件|封皮区分单位/)
+  assert.ok(prompt.includes('原文')||prompt.includes('核定原句'))
+})
+test('concurrency is bounded and a failed branch cannot deliver a partial edit',async()=>{
+  const groups=['基本信息','必要性','安全','风险','附录','选型']
+  const command=tool(Array.from({length:40},(_,i)=>['P'+i,groups[i%groups.length]+' 正文']))
+  let active=0,peak=0,id=0
+  const events=[]
+  for await(const e of generateAssessment(command,new AbortController().signal,async function*(part,signal){
+    const index=++id
+    active++
+    peak=Math.max(peak,active)
+    try{
+      await new Promise(resolve=>setTimeout(resolve,2))
+      if(signal.aborted)return
+      if(index===3){yield {type:'error',error:'服务异常'};return}
+      yield {type:'tool-call',toolCall:{name:part.name,input:Object.fromEntries(part.inputSchema.required.map(k=>[k,'草稿']))}}
+    }finally{active--}
+  }))events.push(e)
+  assert.equal(peak,3)
+  assert.equal(active,0)
+  assert.equal(events.at(-1).type,'error')
+  assert.ok(events.every(e=>e.type!=='tool-call'))
+})

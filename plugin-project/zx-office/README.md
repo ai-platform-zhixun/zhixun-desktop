@@ -24,6 +24,8 @@ Windows x64 文档工作台。版本见 [package.json](package.json)。文字工
 
 ## Word 专业模板开发
 
+[开源引入评估](OPEN-SOURCE-REVIEW.md)介绍材料填写、分章起草、专家审阅、原生表格写入与真实模型复验。
+
 见 [Word 工作台专业模板开发指南](WORD-TEMPLATE-DEVELOPMENT.md)，涵盖母版制作、材料与章节对应关系、专属技能、正文写入和验收。开源引入评估为首个完整流程示例，实际接入进度见文末。
 
 ## 同一份文档内协作

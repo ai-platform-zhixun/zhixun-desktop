@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import type { GenerateOptions, StreamChunk } from '../../../packages/llm/llm/src/types.ts'
 import { editorHistory } from './word-context.ts'
-import {generateAssessment} from './skills/open-source-review/batch.ts'
+import {batchPrompt,generateAssessment} from './skills/open-source-review/batch.ts'
 import type { WordSessions } from './word-sessions.ts'
 
 type Target = Pick<GenerateOptions,'provider'|'model'|'reasoningEffort'>
@@ -60,7 +60,7 @@ function slideFailure(code:string,status?:number) {
 export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
   if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0].name==='fill_assessment'){
     yield* generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
-      ...input,tools:[tool],system:input.system+'\n本轮只负责工具列出的部分，其他区域由其余批次处理。立即调用工具，不输出分析。'
+      ...input,tools:[tool],system:batchPrompt(input.system,tool)
     },abort,words))
     return
   }

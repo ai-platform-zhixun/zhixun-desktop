@@ -17,6 +17,20 @@ export function batches(tool:Tool){
     properties:Object.fromEntries(chunk),required:chunk.map(([k])=>k)}}))
 }
 
+// Keep the instructions for the requested cells. A template-wide checklist on
+// every call made the model reproduce unrelated chapters inside individual cells.
+export function batchPrompt(system:string,tool:Tool){
+  const rules:Record<string,string[]>={
+    基本信息:['项目名称','封皮区分'],必要性:['项目名称','必要性写'],
+    选型:['比选列','说明来源','逐一检查'],安全:['安全核对'],合规:['合规分别'],
+    管理:['管理写明'],风险:['风险表','逐一检查'],审议:['审议段','逐一检查'],附录:['逐一检查','审议段']
+  }
+  const groups=new Set(Object.values(tool.inputSchema.properties??{}).map(p=>String((p as {description:string}).description).split(' ')[0]))
+  const include=[...groups].flatMap(g=>rules[g]??[])
+  const body=system.split('\n').filter(line=>!line.startsWith('- ')||!Object.values(rules).flat().some(k=>line.startsWith('- '+k))||include.some(k=>line.startsWith('- '+k)))
+  return body.join('\n')+'\n本批只填'+[...groups].join('、')+'的指定字段。每格只回答该栏问题，直接写事实，避免复述别栏。不要插入标题、换行或逐项分析。缺失信息直接写待核。现在调用工具。'
+}
+
 export async function* generateAssessment(tool:Tool,signal:AbortSignal,
   generate:(part:Tool,abort:AbortSignal)=>AsyncIterable<Event>){
   const controller=new AbortController()

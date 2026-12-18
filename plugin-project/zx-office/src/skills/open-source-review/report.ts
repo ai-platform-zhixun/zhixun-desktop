@@ -136,9 +136,10 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
     const errors:string[]=[]
     for(const [key,item] of pending){
       const {c,optional}=item
-      const raw=fields[key]
+      const supplied=fields[key]
+      const raw=typeof supplied==='string'?supplied.replace(/[\t\r\n]+/g,' ').trim():supplied
       if(optional&&(raw===undefined||raw==='')||!isBlank(c)&&raw===''){pending.delete(key);continue}
-      if(typeof raw!=='string'||!raw.trim()||raw.length>1200||/【|】|[\u0000-\u001f]|<\w+>|(?:会议|委员会)已(?:同意|批准|决定)/.test(raw)){
+      if(typeof raw!=='string'||!raw.trim()||raw.length>(key.startsWith('T')?280:400)||/【|】|[\u0000-\u001f]|<\w+>|(?:会议|委员会)已(?:同意|批准|决定)/.test(raw)){
         errors.push(key)
         continue
       }
@@ -148,7 +149,7 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
       if(v!==c.value)changes.set(c,v)
       pending.delete(key)
     }
-    if(errors.length)return failed('暂未写入。请补齐剩余字段，去掉填报括号，勿虚构会议决定。'+errors.slice(0,10).join('、'))
+    if(errors.length)return failed('暂未写入。请只补齐剩余字段。精简到每格100字以内，去掉填报括号，勿虚构会议决定。'+errors.slice(0,10).join('、'))
     if(!changes.size)return failed('没有需要修改的内容。')
     const tr=editor.state.tr
     for(const [c,v] of [...changes].sort(([a],[b])=>b.from-a.from)){
