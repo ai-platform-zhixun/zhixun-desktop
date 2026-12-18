@@ -5,13 +5,32 @@ import {createHash} from 'node:crypto'
 const panel=JSON.stringify(fileURLToPath(new URL('../src/committee-panel.tsx',import.meta.url)).replaceAll('\\','/'))
 const local=process.env.ZX_MINUTES_LOCAL_SHA256
 export const bytes=readFileSync(new URL(local?'../.evidence/committee-minutes.docx':'../src/skills/committee-minutes/assets/template.docx',import.meta.url))
-export const reviewMaster=readFileSync(new URL('../src/templates/open-source-review/template.docx',import.meta.url))
+const reviewSha=process.env.ZX_REVIEW_LOCAL_SHA256
+export const reviewMaster=readFileSync(new URL(reviewSha?'../.evidence/open-source-review.docx':'../src/templates/open-source-review/template.docx',import.meta.url))
+if(reviewSha&&createHash('sha256').update(reviewMaster).digest('hex')!==reviewSha.toLowerCase())throw Error('本地开源评估母版摘要不匹配')
 if(local&&createHash('sha256').update(bytes).digest('hex')!==local.toLowerCase())throw Error('本地纪要母版摘要不匹配')
 
 export function withCommittee(file,source,replace){
   const change=(from,to)=>{source=replace(source,from,to)}
   if(file.endsWith('/apps/docs/src/renderer/file-actions.ts')){
     change('function newFile(ctx: FileActionContext)', 'function newFile(ctx: FileActionContext, master?: "committee-minutes" | "open-source-review")')
+    // The initial blank document can still be waiting for its hidden iframe to be shown.
+    change('function focusDocumentStart(editor: Editor): void {\n  const startedAt', `function focusDocumentStart(editor: Editor, position: number | 'start' = 'start'): void {
+  const generation = openGeneration
+  const startedAt`)
+    change('if (editor.isDestroyed) return\n    const active = document.activeElement', 'if (editor.isDestroyed || generation !== openGeneration) return\n    const active = document.activeElement')
+    // A floating picture is the first node on the cover. Start in the editable project line.
+    change("editor.commands.focus('start', { scrollIntoView: false })", "editor.commands.focus(position, { scrollIntoView: false })")
+    change('    focusDocumentStart(ctx.editor)\n    noteDocumentSwapped()', `    let firstField: number | 'start' = 'start'
+    if (master === 'open-source-review') {
+      ctx.editor.state.doc.descendants((node,pos) => {
+        if (firstField !== 'start') return false
+        if (node.isTextblock && node.textContent.includes('【项目名称】')) firstField = pos + 1
+      })
+    }
+    if (firstField !== 'start') ctx.editor.commands.setTextSelection(firstField)
+    focusDocumentStart(ctx.editor, firstField)
+    noteDocumentSwapped()`)
     change('ctx.setHeader(null)', `ctx.setHeader(master && parsed.headerParas?.length ? {
       text: parsed.headerText ?? '', pageNumber: parsed.headerHasPageNumber, paras: parsed.headerParas
     } : null)`)
@@ -19,7 +38,7 @@ export function withCommittee(file,source,replace){
       text: parsed.footerText ?? '', pageNumber: parsed.footerHasPageNumber, paras: parsed.footerParas ?? undefined
     } : null)`)
     change('const bytes = await blankDocxBytes()',`const template = master==='open-source-review'
-      ? {name:'开源技术引入评估报告', data:'${reviewMaster.toString('base64')}'}
+      ? {name:'开源技术准入评估报告', data:'${reviewMaster.toString('base64')}'}
       : master==='committee-minutes' ? {name:'技术架构委员会会议纪要', data:'${bytes.toString('base64')}'} : null
     const bytes = template ? Uint8Array.from(atob(template.data),c=>c.charCodeAt(0)) : await blankDocxBytes()`)
     change("fileName: t('appUntitledDocx'), hash: '', isBlank: true", "fileName: template?template.name+'.docx':t('appUntitledDocx'), hash: '', isBlank: !template")

@@ -52,6 +52,15 @@
 .wh-paper.wh-minutes{padding:0;object-fit:contain;height:auto}
 .wh-minutes-preview .wh-minutes+.wh-minutes{margin-top:12px}
 .wh-dialog{background:var(--paper);color:inherit;border:1px solid var(--border);padding:22px;border-radius:14px;width:min(540px,92vw);max-height:90vh;box-shadow:0 14px 48px #10152233}
+.wh-dialog.wh-report-dialog{width:min(620px,94vw);max-height:96vh;padding:16px 20px}
+.wh-report-dialog h2{font-size:17px;margin:0 0 12px}
+.wh-report-dialog .wh-sheet{display:grid;place-items:center;background:light-dark(#eff1f5,#242529);padding:8px;border-radius:6px}
+.wh-report-dialog .wh-sheet img{display:block;width:auto;height:auto;max-width:100%;max-height:max(200px,calc(96vh - 190px));box-shadow:0 1px 4px #0002}
+.wh-report-dialog .wh-pager{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.wh-report-dialog .wh-pager button{padding:6px}
+.wh-report-dialog .wh-pager button:first-child svg{transform:rotate(180deg)}
+.wh-report-dialog .wh-pager span{text-align:center;min-width:min(13em,55vw)}
+.wh-dialog.wh-report-dialog footer{margin-top:8px}
 .wh-dialog::backdrop{background:#10162560}
 .wh-dialog label{display:grid;gap:6px;margin:14px 0}
 .wh-dialog input,.wh-dialog textarea{padding:9px 12px;font:inherit;line-height:1.6;border:1px solid var(--border);background:var(--bg);color:inherit;border-radius:6px;min-width:0}

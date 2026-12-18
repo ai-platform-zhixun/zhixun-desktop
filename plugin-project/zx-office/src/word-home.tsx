@@ -26,10 +26,22 @@ function masterPreview(id:string){
     labels:['红头、期号、编发信息和会议内容','主持、参会人员、记录、分送和印制信息']
   }
   if(id==='open-source-review')return {
-    pages:__ZX_REVIEW_PAGES__,label:'开源引入评估报告预览',description:'填写【】中的内容，可按需增删方案对比和风险评估表格。',
-    labels:['提请审议事项与引入必要性','技术选型与方案对比','安全检查、法律合规与风险评估','引入后管理与迁移退出','验证记录与审议依据']
+    pages:__ZX_REVIEW_PAGES__,label:'开源技术准入评估报告预览',
+    labels:['封皮','文件修订记录','目录','背景与引入必要性','技术方案对比与安全性检查','法律合规与管理职责','版本维护与退出机制','风险评估及审议事项','附录']
   }
 }
+function ReviewPreview({pages,labels,label}:{pages:string[];labels:string[];label:string}){
+  const [index,turn]=useState(0)
+  return <section className="wh-report" aria-label={label}>
+    <div className="wh-sheet"><img src={pages[index]} alt={labels[index]}/></div>
+    <div className="wh-pager">
+      <button aria-label="上一页" disabled={!index} onClick={()=>turn(index-1)}><Icon id="next" size={18}/></button>
+      <span aria-live="polite">{labels[index]}　{index+1} / {pages.length}</span>
+      <button aria-label="下一页" disabled={index===pages.length-1} onClick={()=>turn(index+1)}><Icon id="next" size={18}/></button>
+    </div>
+  </section>
+}
+
 export function WordPaper({item}:{item:WordTemplate}){
   const master=masterPreview(item.id)
   if(master)return <img className="wh-paper wh-minutes" src={master.pages[0]} alt=""/>
@@ -148,7 +160,7 @@ export function WordHome(p:Props){
         {query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?'点击模板或文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
       </p>}
     </main></div>
-    <dialog className="wh-dialog" ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>
+    <dialog className={selected?.id==='open-source-review'?'wh-dialog wh-report-dialog':'wh-dialog'} ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>
       {editing?<form onSubmit={event=>{
         event.preventDefault()
         const data=new FormData(event.currentTarget)
@@ -165,7 +177,7 @@ export function WordHome(p:Props){
         <footer><button type="button" onClick={close}>取消</button><button type="submit">保存模板</button></footer>
       </form>:selected&&<>
         <h2>{selected.title}</h2>
-        {master?<>
+        {master&&selected.id==='open-source-review'?<ReviewPreview {...master}/>:master?<>
           <p>共 {master.pages.length} 页，{master.description}</p>
           <div className="wh-minutes-preview" tabIndex={0} aria-label={master.label}>
             {master.pages.map((src,i)=><img className="wh-paper wh-minutes" key={i} src={src}

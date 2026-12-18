@@ -13,10 +13,11 @@ const pages=[1,2].map(i=>{
   return 'data:image/png;base64,'+readFileSync(path).toString('base64')
 })
 const review='../src/templates/open-source-review/'
-const reviewSha=digest(review+'template.docx')
-if(reviewSha!==digest('../runtime/native-brand-'+version+'/docs/open-source-review.docx'))throw Error('开源评估母版与编辑器版本不一致')
-const reviewPages=Array.from({length:5},(_,i)=>{
-  const path=new URL(review+reviewSha+'-'+(i+1)+'.png',import.meta.url)
+const reviewSha=digest('../runtime/native-brand-'+version+'/docs/open-source-review.docx')
+const reviewFolder=reviewSha===digest(review+'template.docx')?review:'../.evidence/'
+if(reviewFolder!==review&&reviewSha!==digest(reviewFolder+'open-source-review.docx'))throw Error('开源评估母版与编辑器版本不一致')
+const reviewPages=Array.from({length:9},(_,i)=>{
+  const path=new URL(reviewFolder+reviewSha+'-'+(i+1)+'.png',import.meta.url)
   return 'data:image/png;base64,'+readFileSync(path).toString('base64')
 })
 export const minutesPages={__ZX_MINUTES_PAGES__:JSON.stringify(pages),__ZX_REVIEW_PAGES__:JSON.stringify(reviewPages)}

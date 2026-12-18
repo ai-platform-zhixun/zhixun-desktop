@@ -9,14 +9,13 @@ $assets = Join-Path $root 'src/skills/committee-minutes/assets'
 $doc = Join-Path $assets 'template.docx'
 $expected = 2
 if ($OpenSource) {
-    if ($Local) { throw 'Local override only applies to minutes' }
     $assets = Join-Path $root 'src/templates/open-source-review'
     $doc = Join-Path $assets 'template.docx'
-    $expected = 5
+    $expected = 9
 }
 if ($Local) {
     $assets = Join-Path $root '.evidence'
-    $doc = Join-Path $assets 'committee-minutes.docx'
+    $doc = Join-Path $assets $(if ($OpenSource) { 'open-source-review.docx' } else { 'committee-minutes.docx' })
 }
 $sha = (Get-FileHash -LiteralPath $doc -Algorithm SHA256).Hash.ToLowerInvariant()
 $pdf = Join-Path $assets ("minutes-" + [guid]::NewGuid().ToString() + ".pdf")

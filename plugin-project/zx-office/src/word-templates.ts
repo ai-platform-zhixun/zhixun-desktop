@@ -14,7 +14,7 @@ export const wordTemplates:WordTemplate[]=[
       '【会议结论及意见】','主　持：【主持人】','参　加：【参会人员】','记录：【记录人】','分送：【分送范围】',
       '打字：【打字人】　校对：【校对人】　共印：【份数】 份'].join('\n')},
   {id:'open-source-review',title:reviewTitle,category:'技术评估',tone:'plain',
-    text:'# 【组件名称】开源技术引入评估报告\n提请审议事项\n一、引入必要性\n二、技术选型\n三、风险评估\n四、引入后管理'},
+    text:'# 【项目名称】\n# 【组件名称】 开源技术准入评估报告\n文件修订记录\n目录\n背景与引入必要性\n技术评估\n法律合规审查\n引入后管理方案\n风险评估及应对措施\n评估结论及提请审议事项\n附录'},
 ]
 
 export const categories=['全部',...new Set(wordTemplates.map(item=>item.category))]
