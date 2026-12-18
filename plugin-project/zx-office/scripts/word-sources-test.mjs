@@ -8,8 +8,8 @@ import {nativePicker} from './native-picker.mjs'
 
 const digest=async path=>createHash('sha256').update(await readFile(path)).digest('hex')
 
-async function replayEvidence(editor){
-  await editor.evaluate(()=>{
+async function replayEvidence(editor,interruptFirst=false){
+  await editor.evaluate((_,interrupt)=>{
     const listeners=new Set()
     window.desktop.onAiStream=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
     window.desktop.aiStream=async({requestId,tools,system,messages})=>{
@@ -19,6 +19,12 @@ async function replayEvidence(editor){
       window.audit.push({one:messages.length===1,tools:tools.length,rules:system.includes('汇报材料仅能证明汇报内容')})
       let answer={text:原句}
       if(材料){
+        if(interrupt){
+          interrupt=false
+          send({type:'delta',text:'{"status":'})
+          send({type:'error',error:'合成中断'})
+          return
+        }
         const application=材料.find(m=>m.用途==='申请')
         const records=材料.filter(m=>m.用途==='会议记录')
         answer={status:records.length>1?'conflict':原句.includes('按申请范围')?'difference':'consistent',proposal:application.片段[2].id,
@@ -27,7 +33,7 @@ async function replayEvidence(editor){
       send({type:'delta',text:JSON.stringify(answer)})
       send({type:'done',stopReason:'stop'})
     }
-  })
+  },interruptFirst)
 }
 
 async function dropFiles(editor,files){
@@ -119,7 +125,7 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   assert.equal((await audit()).length,0)
   await composer.fill('')
   console.log('PASS local request with no selection kept out of model')
-  if(replay)await replayEvidence(editor)
+  if(replay)await replayEvidence(editor,true)
   const card=frame.locator('.zx-evidence')
   const adopt=card.getByRole('button',{name:'采用'})
   const ask=async(text,action)=>{
@@ -127,8 +133,18 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
     await frame.locator('.zx-ask-group').getByRole('button',{name:action,exact:true}).click()
     await card.waitFor()
     await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
-    const status=await card.locator('strong').innerText()
+    let status=await card.locator('strong').innerText()
     console.log(action,status)
+    if(/失败|未收到|中断/.test(status)){
+      assert.equal(await editor.innerText(),before)
+      assert.equal(await adopt.count(),0)
+      const count=(await audit()).length
+      await card.getByRole('button',{name:'重试'}).click()
+      await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
+      status=await card.locator('strong').innerText()
+      console.log('Explicit retry',action,status)
+      assert.equal((await audit()).length,count+1)
+    }
     assert.doesNotMatch(status,/失败|未收到|中断/)
     assert.equal(await editor.innerText(),before)
     const row=(await audit()).at(-1)
