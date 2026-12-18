@@ -23,6 +23,7 @@ class LayoutTest(unittest.TestCase):
             ("p[6]/r/rPr/sz", "val", "31", "Brief"),
             ("p[6]/r/rPr/spacing", "val", "-4", "Brief"),
             ("p[2]/r/rPr/b", "val", "0", "未加粗"),
+            ("p[10]/pPr/spacing", "before", "6080", "记录栏间距"),
             ("sectPr/footerReference", "type", "first", "页码"),
         ):
             with self.subTest(element=element), ZipFile(MASTER) as original:

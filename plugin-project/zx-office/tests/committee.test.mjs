@@ -49,6 +49,7 @@ test('committee skill loads the standard, local exception and examples, honors a
   assert.ok(body.includes('汇报材料仅能证明汇报内容')&&body.length<6000)
   assert.match(body,/10\.3/)
   assert.match(body,/单位例外.*宋体/)
+  assert.match(body,/20 人.*不截断名单/)
   await assert.rejects(officeSkills({skills:{docs:{bundled:[]}}},undefined,'docs',skillName))
   for(const kind of ['sheets','slides'])assert.ok(!(await officeSkills({},undefined,kind)).entries.some(e=>e.name===skillName))
 })

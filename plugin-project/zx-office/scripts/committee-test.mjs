@@ -93,6 +93,10 @@ export async function verifyMinutes({page,out,app}){
   }
   const info={年度:'2027',期号:'3',总期号:'9',编发日期:'2027年3月16日',会议日期:'2027年3月15日',主持人:'测试甲',议题:'合成数据校核方案',汇报情况:'项目组汇报了测试计划。',会议结论及意见:'经讨论，会议决定补充验证材料后再议。',参会人员:'测试组（测试甲、测试乙）',记录人:'测试乙',分送范围:'存档',打字人:'测试丙',校对人:'测试乙',份数:'0'}
   if(await box.getByRole('textbox',{name:'单位',exact:true}).count())info.单位='示例单位'
+  // Exercise the full 20-person pilot range without shortening any department or name.
+  const groups=['系统开发组','业务管理组','技术支持组','应用测试组','数据分析组']
+  const people=[...'甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉'].map((id,i)=>i?'测试员'+id:info.主持人)
+  info.参会人员=groups.map((group,i)=>'合成测试'+group+'（'+people.slice(i*4,i*4+4).join('、')+'）').join('、')
   for(const [key,value] of Object.entries(info))await box.getByRole('textbox',{name:key,exact:true}).fill(value)
   await box.getByRole('button',{name:'填写到正文'}).click()
   await box.getByText(/已填写/).waitFor()
@@ -130,6 +134,7 @@ export async function verifyMinutes({page,out,app}){
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(target)}).click()
   await ed.getByText(/测试计划/).first().waitFor()
+  assert.ok((await ed.innerText()).includes(info.参会人员))
   await box.getByText('请复核会议原始记录',{exact:false}).waitFor()
   await box.locator('.zx-minutes-open').click()
   await box.getByText('自动使用纪要技能').waitFor()

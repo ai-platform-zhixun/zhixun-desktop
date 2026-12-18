@@ -60,7 +60,7 @@ def check(path: Path) -> list[str]:
             for rp in footer.iter(W + "rPr"):
                 expect(rp, "sz", label, val="28")
                 expect(rp, "rFonts", label, ascii="SimSun")
-        required = {"Board", "Title", "Brief", "Resolution", "Chair", "Attendees"}
+        required = {"Board", "Title", "Brief", "Resolution", "Chair", "Attendees", "Record"}
         seen = set()
         for p in body.findall(W + "p"):
             pp = p.find(W + "pPr")
@@ -71,6 +71,9 @@ def check(path: Path) -> list[str]:
             if key not in required:
                 continue
             heading = key in ("Board", "Title")
+            if key == "Record":
+                expect(pp, "spacing", "参加人员与记录栏间距", before="4200")
+                expect(pp, "keepNext", "记录栏与分送栏同页")
             if heading:
                 expect(pp, "jc", "10.3 " + key, val="center")
                 if key == "Board":

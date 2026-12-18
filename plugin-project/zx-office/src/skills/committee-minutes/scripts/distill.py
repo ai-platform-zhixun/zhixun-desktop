@@ -110,7 +110,8 @@ def build(source: Path, output: Path, local: bool):
             node(pp, "ind", left="1920", hanging="1280")
             node(pp, "jc", val="left")
         if index == 12:
-            spacing.set(W + "before", "6080")
+            # Reserve room above the closing block for eight lines of grouped names.
+            spacing.set(W + "before", "4200")
         if index == 14:
             # Keep the three print fields on one line even before names and count are filled.
             for tab, stop in zip(pp.find(W + "tabs"), ("3000", "5540")):
