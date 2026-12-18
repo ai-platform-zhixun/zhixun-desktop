@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {checkFiles,checkText,limits,addSources} from '../src/word-material-limits.ts'
 import {fitAssessment,measure} from '../src/skills/open-source-review/materials.ts'
 import {createReport} from '../src/skills/open-source-review/report.ts'
+import {generateAssessment} from '../src/skills/open-source-review/batch.ts'
 import {modelEvents} from '../src/model.ts'
 
 const file={name:'申请.txt',sizeBytes:limits.bytes}
@@ -134,9 +135,43 @@ test('a model without an output default gets room for reasoning, and a truncated
     tools:[{name:'fill_assessment',description:'写入',inputSchema:{properties:{P1:{description:'安全 核查'}}}}]
   },new AbortController().signal,words))
   const first=await run()
-  assert.equal(outputs[0],32768)
+  assert.equal(outputs[0],8192)
   assert.match(first.at(-1).error,/输出达到上限/)
   assert.ok(first.every(e=>!e.toolCall))
   reason='stop'
   assert.match((await run()).at(-1).error,/没有返回要求填写的字段/)
+})
+
+test('a truncated group is split locally, never restarts its sibling, and cannot overwrite sibling fields',async()=>{
+  const keys=Array.from({length:20},(_,i)=>'P'+i)
+  const tool={name:'fill_assessment',description:'填写',inputSchema:{properties:Object.fromEntries(keys.map(k=>[k,{description:'安全 扫描'}])),required:keys}}
+  const requests=[]
+  const events=await Array.fromAsync(generateAssessment(tool,new AbortController().signal,async function*(part){
+    const requested=part.inputSchema.required
+    requests.push(requested)
+    if(requested[0]==='P0'&&requested.length===10){
+      yield {type:'error',zxTruncated:true}
+      return
+    }
+    const input=Object.fromEntries(requested.map(k=>[k,k]))
+    if(!requested.includes('P0'))input.P0='其他字段'
+    yield {type:'tool-call',toolCall:{name:part.name,input}}
+  }))
+  assert.deepEqual(requests.map(r=>r.length).sort((a,b)=>a-b),[5,5,10,10])
+  assert.equal(requests.filter(r=>r.includes('P19')).length,1)
+  const calls=events.filter(e=>e.type==='tool-call')
+  assert.equal(calls.length,1)
+  for(const key of keys)assert.equal(calls[0].toolCall.input[key],key)
+})
+
+test('a persistently truncated batch stops after two levels without a partial edit',async()=>{
+  const keys=Array.from({length:12},(_,i)=>'P'+i)
+  const tool={name:'fill_assessment',description:'审议',inputSchema:{properties:Object.fromEntries(keys.map(k=>[k,{description:'审议 范围'}])),required:keys}}
+  const lengths=[]
+  const events=await Array.fromAsync(generateAssessment(tool,new AbortController().signal,async function*(part){
+    lengths.push(part.inputSchema.required.length)
+    yield {type:'error',error:'截断',zxTruncated:true}
+  }))
+  assert.deepEqual(lengths,[12,6,3])
+  assert.deepEqual(events,[{type:'error',error:'截断'}])
 })

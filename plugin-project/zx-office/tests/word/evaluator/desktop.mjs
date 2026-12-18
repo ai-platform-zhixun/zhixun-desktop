@@ -16,14 +16,28 @@ function evaluate(...args){
 }
 const option=(key,fallback)=>process.argv.find(arg=>arg.startsWith(key+'='))?.slice(key.length+1)??fallback
 
+async function settleReport(editor){
+  const deadline=Date.now()+20000
+  let previous='',stable=0
+  while(Date.now()<deadline){
+    const value=compact(await editor.innerText())
+    if(value&&value===previous)stable++
+    else stable=0
+    if(stable>=8)return
+    previous=value
+    await new Promise(resolve=>setTimeout(resolve,300))
+  }
+  throw Error('等待目录和分页稳定超时')
+}
+
 export async function verifyWord({page,live,installerHash,nativePicker}){
   const profile=option('--template',JSON.parse(await readFile(join(suite,'../配置.json'),'utf8')).default)
   assert.match(profile,/^[a-z0-9][a-z0-9-]*$/)
   const selected=option('--case','')
-  if(selected==='LONG-REVIEW'){
+  if(selected==='LONG-REVIEW'||selected==='LONG-WRITE'){
     assert.ok(live&&profile==='open-source-review'&&process.argv.includes('--attachments'))
     const {verifyLongReview}=await import('./long-review.mjs')
-    return verifyLongReview(page,nativePicker)
+    return verifyLongReview(page,nativePicker,selected==='LONG-WRITE',settleReport)
   }
   assert.ok(!selected||/^[A-Z][A-Z0-9_-]*$/.test(selected),'场景编号错误')
   assert.ok(live?!selected.startsWith('W'):!selected||selected==='W01','写作场景需要 --live')
@@ -81,26 +95,13 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       return JSON.stringify(blocks)
     })
   }
-  async function settleReport(){
-    const deadline=Date.now()+20000
-    let previous='',stable=0
-    while(Date.now()<deadline){
-      const value=compact(await editor.innerText())
-      if(value&&value===previous)stable++
-      else stable=0
-      if(stable>=8)return
-      previous=value
-      await new Promise(resolve=>setTimeout(resolve,300))
-    }
-    throw Error('等待目录和分页稳定超时')
-  }
   async function save(turn,reply){
     const name=run+'-'+turn+'.docx'
     const temp=join(office,'.evidence',name)
     temps.push(temp)
     const target=join(out,name)
     // Let automatic page-number and TOC updates finish before invoking the native picker.
-    if(profile==='open-source-review')await settleReport()
+    if(profile==='open-source-review')await settleReport(editor)
     await Promise.all([click('另存为'),nativePicker(temp)])
     const saveStart=performance.now()
     try{
@@ -245,7 +246,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         if(result.next==='review')break
       }
     }
-    if(profile==='open-source-review')await settleReport()
+    if(profile==='open-source-review')await settleReport(editor)
     const content=profile==='open-source-review'?await reportContent():null
     const body=compact(await editor.innerText())
     const tables=await editor.locator('table').count()
@@ -257,7 +258,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
     await editor.getByText(spec.anchor).first().waitFor()
     if(profile==='open-source-review'){
       await editor.locator('table').nth(tables-1).waitFor({state:'attached',timeout:30000})
-      await settleReport()
+      await settleReport(editor)
       const reopened=compact(await editor.innerText())
       const after=await reportContent()
       events.renderedEqual=reopened===body

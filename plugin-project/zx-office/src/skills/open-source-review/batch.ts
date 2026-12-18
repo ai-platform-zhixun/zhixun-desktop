@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 // Separate model requests share only the current task and its authorised sources.
 // Collect all results before issuing one guarded editor command.
 type Tool={name:string;description:string;inputSchema:Record<string,unknown>}
-type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;retryable?:boolean;zxActivity?:string}
+type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;retryable?:boolean;zxTruncated?:boolean;zxActivity?:string}
 export function batches(tool:Tool){
   const entries=Object.entries(tool.inputSchema.properties??{})
   if(entries.length<=24||entries.length>160)return [tool]
@@ -35,21 +35,41 @@ export function batchPrompt(system:string,tool:Tool){
   return body.join('\n')+'\n本批只填'+[...groups].join('、')+'的指定字段。每格只回答该栏问题，直接写事实，避免复述别栏。不要插入标题、换行或逐项分析。缺失信息直接写待核。现在调用工具。'
 }
 
+// Keep the six business groups, but reduce the number of simultaneous fields
+// in each request. Even halves avoid a trailing request for just one cell.
+function halves(tool:Tool){
+  const entries=Object.entries(tool.inputSchema.properties??{})
+  const mid=Math.ceil(entries.length/2)
+  return [entries.slice(0,mid),entries.slice(mid)].map(rows=>({...tool,inputSchema:{
+    ...tool.inputSchema,properties:Object.fromEntries(rows),required:rows.map(([key])=>key)
+  }}))
+}
 export async function* generateAssessment(tool:Tool,signal:AbortSignal,
   generate:(part:Tool,abort:AbortSignal)=>AsyncIterable<Event>){
   const controller=new AbortController()
   const abort=AbortSignal.any([signal,controller.signal])
-  const parts=batches(tool)
+  const parts=batches(tool).flatMap(part=>Object.keys(part.inputSchema.properties??{}).length>14?halves(part):[part])
   const fields:Record<string,unknown>=Object.create(null)
   const active=new Map<number,Promise<{i:number;next:IteratorResult<Event>}>>()
-  async function* request(part:Tool){
+  async function* request(part:Tool,depth=0):AsyncGenerator<Event>{
     // Retry only a transient failure before this part has yielded any fields.
     // A retry must never dispatch an extra edit or re-run completed siblings.
     for(let attempt=0;attempt<2;attempt++){
       let retry=false,received=false
       abort.throwIfAborted()
       for await(const event of generate(part,abort)){
-        if(event.toolCall)received=true
+        if(!received&&event.type==='error'&&event.zxTruncated&&depth<2&&Object.keys(part.inputSchema.properties??{}).length>1){
+          // No partial arguments were accepted. Keep the same concurrency slot.
+          for(const subset of halves(part))yield* request(subset,depth+1)
+          return
+        }
+        if(event.toolCall){
+          received=true
+          const call=event.toolCall
+          const allowed=Object.keys(part.inputSchema.properties??{}).filter(key=>Object.hasOwn(call.input,key))
+          yield {...event,toolCall:{...call,input:Object.fromEntries(allowed.map(key=>[key,call.input[key]]))}}
+          continue
+        }
         if(!attempt&&!received&&event.type==='error'&&event.retryable){
           retry=true
           break

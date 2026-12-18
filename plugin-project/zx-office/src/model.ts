@@ -128,7 +128,7 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
         if(!user||user.role!=='user')throw Error('缺少本轮写作要求。')
         // Reasoning and tool arguments share the provider's output allowance.
         const window=info?.context?.contextWindow
-        const automatic=Math.max(4096,Math.min(32768,Math.floor((window||32768)/4)))
+        const automatic=Math.max(4096,Math.min(8192,Math.floor((window||32768)/4)))
         maxTokens=Math.min(65536,input.maxTokens||info?.defaultMaxTokens||automatic)
         if(!Number.isSafeInteger(maxTokens)||maxTokens<1)throw Error('模型输出长度无效，请检查模型配置。')
         const focus=tools.length?JSON.stringify(tools):user.text
@@ -182,7 +182,7 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
     return
   }
   if(input.zxAssessment&&stopReason==='max_tokens'){
-    yield {type:'error',error:'本批模型输出达到上限，未提交编辑。请缩小本轮填写或核对范围。'}
+    yield {type:'error',zxTruncated:true,error:'本批模型输出达到上限，未提交编辑。请缩小本轮填写或核对范围。'}
     return
   }
   for(const [index,call] of calls) {
