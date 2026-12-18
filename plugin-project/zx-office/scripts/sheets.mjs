@@ -39,11 +39,31 @@ export function withSheets(file,code,replace,brand){
     change('  if (raw === undefined || raw === null) return { sheetId: undefined }',
       '  if (raw === undefined || raw === null) return { sheetId: info.selectionFrozen ? info.sheetId : undefined }')
     change('  proposeOperations(\n    operations:', '  zxCanRead?:()=>boolean\n  proposeOperations(\n    operations:')
+    // Read at finalization, after recalc. Do not expand the operation's range
+    // to neighbouring cells or copy workbook content into a model tool result.
+    const anchor='        if (formulaCells.length === 0) {'
+    change(anchor,`        const zxReadback=()=>{
+          if(!deps.zxCanRead?.())return []
+          const cells=outcome.plan.cellChanges
+          if(!cells.length||cells.some(c=>c.sheetId!==cells[0].sheetId))return []
+          const id=cells[0].sheetId
+          const addresses=[...new Set(cells.slice(0,8).map(c=>c.address))]
+          const data=deps.readCells(addresses,id)
+          const masks=deps.redactions?.()??NO_REDACTIONS
+          return addresses.map(address=>{
+            const raw=data[address]?.value
+            const value=typeof raw==='number'?modelCellValueAt(masks,id,address,raw):null
+            return {address,value}
+          })
+        }
+`+anchor)
+    change('          return { output: base, mutated: true, summary }','          return { output: base, mutated: true, summary, zxReadback }')
+    change('            mutated: true,\n            summary,','            mutated: true,\n            summary, zxReadback,')
     // A formula hold during import can outlast the upstream fixed 300 ms delay.
     // Wait for actual results across all affected sheets, sharing one deadline.
     change('          const lines: string[] = []\n          const redactions = deps.redactions?.() ?? NO_REDACTIONS',`          const deadline=performance.now()+5000
           while(performance.now()<deadline){
-            if(deps.zxCanRead&&!deps.zxCanRead())return {output:base,mutated:true,summary}
+            if(deps.zxCanRead&&!deps.zxCanRead())return {output:base,mutated:true,summary,zxReadback}
             const pending=[...bySheet].some(([id,addresses])=>{
               const cells=deps.readCells(addresses,id)
               return addresses.some(addr=>cells[addr]?.formula && cells[addr].value==null)
@@ -98,6 +118,9 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
       zxResetBookChat()
       setPrompt('')
     }`)
+    // After an edit the terminal answer comes from the workbook. Do not
+    // stream speculative recalculations while that read-back is pending.
+    change('        onText: (text) => {','        onText: (text) => {\n          if(runMutatedRef.current)return')
     change('  resetCalculationMode,','  isManualCalculation,\n  resetCalculationMode,')
     change('  flushPendingChartDataSync,','  zxFlushCharts,\n  flushPendingChartDataSync,')
     change('      proposeOperations,\n      createDocument:', '      zxCanRead:()=>zxRun.current.active&&!zxRun.current.changed,\n      proposeOperations,\n      createDocument:')

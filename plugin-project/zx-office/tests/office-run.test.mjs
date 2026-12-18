@@ -144,3 +144,29 @@ test('a newer submission invalidates old authorization even when the tool name i
   await access.prepare('新任务',[])
   assert.ok((await first.execute(call('write'),()=>tools('write'),undefined,noWrite)).isError)
 })
+
+test('Excel uses a fresh workbook reading for the final reply and omits a guessed dependent total',()=>{
+  const run=new OfficeRun({...deps,kind:'sheets'},'修改数量')
+  let current=3
+  run.record({mutated:true,zxReadback:()=>[{address:'B4',value:current},{address:'D5',value:105}]})
+  current=4
+  const reply=run.finish('合计为 90.00，已保存。','done')
+  assert.match(reply,/B4 = 4，D5 = 105/)
+  assert.doesNotMatch(reply,/90\.00|已保存/)
+})
+test('Excel readback never exposes text, redactions, invalid addresses or stale prior batches',()=>{
+  for(const read of [
+    ()=>[{address:'B2',value:'私有文本'},{address:'A5',value:null},{address:'[link]',value:54}],
+    ()=>{throw Error('closed')}
+  ]){
+    const run=new OfficeRun({...deps,kind:'sheets'},'修改')
+    run.record({mutated:true,zxReadback:()=>[{address:'B2',value:97}]})
+    run.record({mutated:true,zxReadback:read})
+    const reply=run.finish('合计90','done')
+    assert.match(reply,/核对实际数值/)
+    assert.doesNotMatch(reply,/私有文本|link|54|97|90/)
+  }
+  const run=new OfficeRun({...deps,kind:'sheets'},'核对数字')
+  run.record({mutated:false,zxReadback:noWrite})
+  assert.equal(run.finish('建议核对数量','done'),'建议核对数量')
+})

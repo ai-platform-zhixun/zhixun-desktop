@@ -2,7 +2,21 @@ import type {Editor} from './office-skills.ts'
 import {profiles} from './office-policy.ts'
 
 type Tool={name:string}
-type Execution={isError?:boolean;mutated?:boolean}
+type Cell={address:string;value:unknown}
+type Execution={isError?:boolean;mutated?:boolean;zxReadback?:()=>Cell[]}
+
+// Use only authorized numeric cells in the final change notice. Never infer
+// related totals or render cell contents as Markdown.
+function sheetResult(read:()=>Cell[],partial:boolean){
+  const summary=partial?'部分操作未成功，请核对已应用的修改。':'修改已应用到工作簿。'
+  try{
+    const values=read().slice(0,8).filter(c=>/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(c.address)&&Number.isFinite(c.value))
+    if(values.length)return summary+'末批写入区域回读值为 '+values.map(c=>c.address+' = '+c.value).join('，')+'。其他计算结果请在表格中核对。'
+  }catch{
+    // The editor may have been closed or invalidated since dispatch.
+  }
+  return summary+'请在表格中核对实际数值和公式结果。'
+}
 type Dependencies={
   kind:Editor
   valid:(signal?:AbortSignal)=>Promise<boolean>
@@ -33,6 +47,7 @@ export class OfficeRun{
   private closed=false
   private blocked=false
   private changes=0
+  private sheetRead?:()=>Cell[]
   private errors=0
   private calls=0
   private seen=new Set<string>()
@@ -72,10 +87,15 @@ export class OfficeRun{
     if(this.closed)return
     this.calls++
     if(result.isError)this.errors++
-    else if(result.mutated===true)this.changes++
+    else if(result.mutated===true){
+      this.changes++
+      if(this.deps.kind==='sheets')this.sheetRead=result.zxReadback
+    }
   }
   finish(text:string,status:'done'|'cancelled'|'failed'|'limited'){
     if(this.closed)return text
+    const read=this.sheetRead
+    this.sheetRead=undefined
     this.closed=true
     this.issued.clear()
     this.deps.release?.()
@@ -85,6 +105,7 @@ export class OfficeRun{
     if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('zx-office-receipt',{detail:receipt}))
     if(status==='cancelled'||status==='failed')return text
     if(this.blocked)return this.changes?'权限或模板已变化，后续操作已停止。请核对已有修改。':'权限或模板已变化，本轮未写入，请重新发送。'
+    if(read)return sheetResult(read,this.errors>0||status==='limited')
     if(!this.changes&&(wrote.test(text)||saved.test(text)))return '本轮没有收到编辑器的修改回执，请核对当前内容。'
     if(this.changes&&saved.test(text))return '编辑器已应用修改。请通过文件菜单确认保存状态。'
     if(this.errors&&wrote.test(text))return '部分操作未成功，请核对编辑器中的实际修改。'

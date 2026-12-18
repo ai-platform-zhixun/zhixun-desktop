@@ -31,7 +31,7 @@ deck.save(sys.argv[1])
 }
 
 // Exercise the desktop's actual model adapter in the standalone native editor.
-export async function mountSlidesHost(){
+export async function mountOfficeTestHost(){
   assert.ok(process.env.MIMO_API_KEY,'Missing MiMo credential')
   const local=createRequire(new URL('../../../packages/llm/llm-pi-ai/package.json',import.meta.url))
   const load=id=>import(pathToFileURL(local.resolve(id)))
