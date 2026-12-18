@@ -1,7 +1,9 @@
+import {setTimeout as delay} from 'node:timers/promises'
+
 // Separate model requests share only the current task and its authorised sources.
 // Collect all results before issuing one guarded editor command.
 type Tool={name:string;description:string;inputSchema:Record<string,unknown>}
-type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;zxActivity?:string}
+type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;retryable?:boolean;zxActivity?:string}
 export function batches(tool:Tool){
   const entries=Object.entries(tool.inputSchema.properties??{})
   if(entries.length<=24||entries.length>160)return [tool]
@@ -28,6 +30,8 @@ export function batchPrompt(system:string,tool:Tool){
   const groups=new Set(Object.values(tool.inputSchema.properties??{}).map(p=>String((p as {description:string}).description).split(' ')[0]))
   const include=[...groups].flatMap(g=>rules[g]??[])
   const body=system.split('\n').filter(line=>!line.startsWith('- ')||!Object.values(rules).flat().some(k=>line.startsWith('- '+k))||include.some(k=>line.startsWith('- '+k)))
+  const comparison=Object.values(tool.inputSchema.properties??{}).some(p=>String((p as {description:string}).description).startsWith('选型 安全与许可'))
+  if(comparison)body.push('比选表的“安全与许可”行属于比选范围，须逐方案写限制和使用条件。它与单独的安全审查表分开，禁止修改安全审查表时仍应填写指定的比选单元格。仅写该方案的安全风险、许可状态与使用限制，不写成本、性能或排期。材料不足写待核及影响。')
   return body.join('\n')+'\n本批只填'+[...groups].join('、')+'的指定字段。每格只回答该栏问题，直接写事实，避免复述别栏。不要插入标题、换行或逐项分析。缺失信息直接写待核。现在调用工具。'
 }
 
@@ -38,7 +42,25 @@ export async function* generateAssessment(tool:Tool,signal:AbortSignal,
   const parts=batches(tool)
   const fields:Record<string,unknown>=Object.create(null)
   const active=new Map<number,Promise<{i:number;next:IteratorResult<Event>}>>()
-  const streams=parts.map(part=>generate(part,abort)[Symbol.asyncIterator]())
+  async function* request(part:Tool){
+    // Retry only a transient failure before this part has yielded any fields.
+    // A retry must never dispatch an extra edit or re-run completed siblings.
+    for(let attempt=0;attempt<2;attempt++){
+      let retry=false,received=false
+      abort.throwIfAborted()
+      for await(const event of generate(part,abort)){
+        if(event.toolCall)received=true
+        if(!attempt&&!received&&event.type==='error'&&event.retryable){
+          retry=true
+          break
+        }
+        yield event
+      }
+      if(!retry)return
+      await delay(1500,undefined,{signal:abort})
+    }
+  }
+  const streams=parts.map(part=>request(part)[Symbol.asyncIterator]())
   const advance=(i:number)=>active.set(i,streams[i].next().then(next=>({i,next})))
   try{
     let scheduled=0

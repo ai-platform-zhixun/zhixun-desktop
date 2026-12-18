@@ -20,7 +20,7 @@
 - 专属技能随插件交付。生成使用当前文档已授权的材料。选中了文字时先取消选区再申请整篇填写。严格选区不读附件。批量填写时需先关闭修订。
 - 输入为简单 DOCX 或 UTF-8 TXT，当前上限为 12 份、单份 4 MB、正文 24000 字和 500 段。合并时另有限制。含有修订、复杂域、图片对象和嵌套表格的附件需先提供可核对的文字版本。图片和扫描件不作为识别结果。
 - 模板结构与版本不匹配时，可能无法自动识别。先备份人工成果，不要强制套用。批量填写只修改已定位的文字，保留原有段落、标题、目录和原生表格。若模型返回不全，已有结果在本轮暂存，材料失效或文档改变时需重新核对。
-- 整篇报告按内容分批调用当前工作台的模型，最多三批同时处理。实际耗时取决于模型和材料长度。各批结果合并后一次写入，允许撤销。不要根据助手的口头答复推断已落盘。
+- 整篇报告按内容分批调用当前工作台的模型，最多三批同时处理。实际耗时取决于模型和材料长度。模型返回可重试的临时错误、且该批未返回任何字段时，仅重试该批一次。各批结果合并后一次写入，允许撤销。不要根据助手的口头答复推断已落盘。
 
 ## 维护与复验
 
@@ -29,5 +29,5 @@
 - Word 母版位于 `src/templates/open-source-review/template.docx`。母版变更后运行 `py -3 -B src/skills/open-source-review/layout.py`，检查生成的字段、分组和表头，再按 AGENTS.md 用 Word 更新预览。
 - [专属技能](src/skills/open-source-review/SKILL.md)规定业务口径。[区域定位与写入](src/skills/open-source-review/report.ts)控制可修改内容。[分批生成](src/skills/open-source-review/batch.ts)隔离每批可返回的字段。模型不接收评审标准或标准答案。
 - 从办公插件目录运行 `node --test tests/open-source-review.test.mjs` 和 `npm.cmd test`。构建和预览沿用项目既有脚本。隔离候选需设置 `ZX_WORD_EVIDENCE=1`，另行核对安装包目录和 SHA-256。正式预装清单独立管理。
-- [专项场景](tests/word/templates/open-source-review/README.md)与[复评工具](tests/word/evaluator/执行与复评.md)分别检查材料、写作、文件和交付。已设置候选路径、摘要与获准测试模型后，运行 `node scripts/desktop-test.mjs --integrated --live --word-oss --attachments --template=open-source-review --case=F01`。将场景换为 F02、F03、F04 或 E01 至 E03 可单独复测。附件模式以合成文件触发编辑器拖放事件，系统打开与另存通过自动选择器操作。
+- [专项场景](tests/word/templates/open-source-review/README.md)与[复评工具](tests/word/evaluator/执行与复评.md)分别检查材料、写作、文件和交付。已设置候选路径、摘要与获准测试模型后，运行 `node scripts/desktop-test.mjs --integrated --live --word-oss --attachments --template=open-source-review --case=F01`。将场景换为 F02、F03、F04 或 E01 至 E03 可单独复测。附件模式以合成文件触发编辑器拖放事件，系统打开与另存通过自动选择器操作。每轮等待上限默认为 450 秒。排查慢响应时可加 `--word-turn-ms=900000`，在工作台证据中分别记录等待上限与实耗。超时样本和延长等待后的结果分开统计。
 - 对已完成且原件摘要一致的运行记录执行 `pwsh -NoProfile -File tests/word/templates/open-source-review/word-check.ps1 -Run $run`，其中 `$run` 为客户端输出的轮次名。程序仅在临时副本中更新目录、重分页并试改表格。结果记录于该轮证据目录，原稿保持不变。

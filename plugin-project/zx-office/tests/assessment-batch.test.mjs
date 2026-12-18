@@ -30,6 +30,25 @@ test('security columns carry the review rules without instructions for unrelated
   assert.doesNotMatch(prompt,/比选列将申请组件|封皮区分单位/)
   assert.ok(prompt.includes('原文')||prompt.includes('核定原句'))
 })
+test('comparison safety cells belong to the requested comparison, not the separate security table',()=>{
+  const compare=batchPrompt(skill,tool([['T4R5C1','选型 安全与许可 现有方案 当前限制']]))
+  const security=batchPrompt(skill,tool([['T5R1C1','安全 安全审查']]))
+  assert.match(compare,/比选表的“安全与许可”行/)
+  assert.doesNotMatch(security,/比选表的“安全与许可”行/)
+})
+test('a transient failure retries only its own batch and dispatches once',async()=>{
+  const command=tool(Array.from({length:26},(_,i)=>['P'+i,(i<13?'基本信息':'管理')+' 正文']))
+  const calls=[]
+  const events=await Array.fromAsync(generateAssessment(command,new AbortController().signal,async function*(part){
+    const first=part.inputSchema.required[0]
+    calls.push(first)
+    if(first==='P0'&&calls.filter(k=>k===first).length===1){yield {type:'error',retryable:true};return}
+    yield {type:'tool-call',toolCall:{name:part.name,input:Object.fromEntries(part.inputSchema.required.map(k=>[k,'完成']))}}
+  }))
+  assert.deepEqual(calls,['P0','P13','P0'])
+  assert.equal(events.filter(e=>e.type==='tool-call').length,1)
+  assert.equal(Object.keys(events.at(-2).toolCall.input).length,26)
+})
 test('concurrency is bounded and a failed branch cannot deliver a partial edit',async()=>{
   const groups=['基本信息','必要性','安全','风险','附录','选型']
   const command=tool(Array.from({length:40},(_,i)=>['P'+i,groups[i%groups.length]+' 正文']))

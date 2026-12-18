@@ -42,6 +42,10 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
   const out=join(config.run_dir,'证据')
   const source=join(office,'.evidence',run+'-source.docx')
   const events={run,id,input:config.input,profile:config.template.profile,installerHash,live,blank,steps:[],files:[]}
+  const turnTimeoutMs=Number(option('--word-turn-ms','450000'))
+  assert.ok(Number.isSafeInteger(turnTimeoutMs)&&turnTimeoutMs>=30000&&turnTimeoutMs<=1200000,'非法的单轮等待时限')
+  events.turnTimeoutMs=turnTimeoutMs
+  events.elapsedMs={}
   const initial=config.seed_hash?join(out,'起稿.docx'):master
   await mkdir(join(office,'.evidence'),{recursive:true})
   console.log('Word acceptance',run)
@@ -109,7 +113,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       if(attachments){
         const track=frame.locator('.ai-track-btn')
         if(await track.getAttribute('aria-pressed')==='true')await track.click()
-        await editor.evaluate(({skill_marker,material_marker})=>{
+        await editor.evaluate((_editor,{skill_marker,material_marker})=>{
           window.wordSuiteRequests=[]
           const stream=window.desktop.aiStream
           window.desktop.aiStream=request=>{
@@ -155,12 +159,14 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         }
         if(attachments)await editor.evaluate(()=>{window.wordSuiteRequests=[]})
         await composer.fill(attachments?(prompt?task.instruction+'\n':'')+task.request:msg)
+        const started=performance.now()
         await composer.press('Enter')
         await checkpoint('sent-'+turn)
         await busy.waitFor({state:'attached',timeout:30000})
         try{
-          await busy.waitFor({state:'detached',timeout:450000})
+          await busy.waitFor({state:'detached',timeout:turnTimeoutMs})
         }finally{
+          events.elapsedMs[turn]=Math.round(performance.now()-started)
           if(attachments){
             events.requests=await editor.evaluate(()=>window.wordSuiteRequests)
             events.perTurn??={}
