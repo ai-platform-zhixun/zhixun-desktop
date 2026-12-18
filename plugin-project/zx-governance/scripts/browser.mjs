@@ -65,6 +65,29 @@ try{
   await see('未配置 WeKnora')
   await click('公开制度演练')
   await see('查询制度')
+  // An optional, local challenge set exercises a blocked release through the same UI.
+  if(process.env.ZX_GOV_CHALLENGE){
+    page.on('dialog',dialog=>dialog.accept())
+    await click('恢复演练样本')
+    await click('确认来源')
+    await click('确认条款')
+    await page.locator('input[accept=".json"]').setInputFiles(process.env.ZX_GOV_CHALLENGE)
+    await see('28 道题 · 8 道拒答')
+    await click('确认评测集')
+    await click('建立演练索引')
+    await click('开始评测')
+    await see('判对')
+    for(let i=1;i<=28;i++){
+      const correct=await page.getByRole('button',{name:'判对',exact:true}).isEnabled()
+      await click(correct?'判对':'判错')
+      await see('已复核 '+i+' / 28')
+    }
+    await click('确认验收')
+    await page.getByRole('alert').filter({hasText:'质量未达标'}).waitFor()
+    await see('4 / 6')
+    await shot('rejected',1360,false)
+    console.log('通过 · 导入扩展题、28 题模拟判分、质量门禁阻止开通')
+  }
   assert.deepEqual(errors,[])
   console.log('通过 · 两种主题、四种宽度、六步确认、10 题复核、重开、回答与拒答、实库隔离，无外部页面请求')
 }finally{
