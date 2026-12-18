@@ -21,6 +21,40 @@ test('only a bound successful editor receipt can confirm a write without another
 })
 import {batchPrompt,generateAssessment} from '../src/skills/open-source-review/batch.ts'
 import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+import {protectWriting} from '../scripts/writing.mjs'
+
+test('a progressing read-only assessment may pass 180 s but silence still cancels it',async t=>{
+  const file='/packages/agent-core/src/electron-transport.ts'
+  const source=readFileSync(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW'+file,import.meta.url),'utf8')
+  const ts=protectWriting(file,source.replaceAll('\r\n','\n'),(text,from,to)=>text.replace(from,()=>to))
+  const {createIpcTransport}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(ts)).toString('base64'))
+  t.mock.timers.enable({apis:['setTimeout']})
+  const events=[]
+  let listener,id
+  const transport=createIpcTransport({
+    getSettings:()=>({}),unknownErrorText:()=>'unknown',timeoutErrorText:()=>'timeout',
+    onStream(fn){listener=fn;return ()=>events.push('detach')},
+    start({requestId}){id=requestId},cancel:()=>events.push('cancel')
+  })
+  globalThis.zxWordRun='assessment'
+  globalThis.zxNoHistory=true
+  try{
+    transport.stream({system:skill,messages:[],tools:[]},{
+      onError:error=>events.push(error),onDelta:()=>{},onDone:()=>events.push('done')
+    })
+    for(let i=0;i<5;i++){
+      t.mock.timers.tick(40_000)
+      listener({requestId:id,type:'delta',text:'审阅中'})
+    }
+    assert.deepEqual(events,[])
+    t.mock.timers.tick(45_000)
+    assert.deepEqual(events,['detach','timeout','cancel'])
+  }finally{
+    delete globalThis.zxWordRun
+    delete globalThis.zxNoHistory
+  }
+})
 const skill=readFileSync(new URL('../src/skills/open-source-review/SKILL.md',import.meta.url),'utf8')
 const tool=(rows)=>({name:'fill_assessment',description:'评估',inputSchema:{properties:Object.fromEntries(rows.map(([k,d])=>[k,{description:d}]))}})
 

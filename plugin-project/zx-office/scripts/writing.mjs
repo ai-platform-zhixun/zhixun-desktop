@@ -20,7 +20,8 @@ export function protectWriting(file, source, replace) {
     // longer IPC watchdog for lost events, without imposing a total deadline.
     change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')
     change('const settle = () => {', `const zxReport = globalThis.zxWordRun && request.tools?.some(t=>t.name==='fill_assessment')
-      const deadline = options.zxSlides || zxReport ? undefined : setTimeout(expire, 180_000)
+      const zxAssessmentReview = globalThis.zxWordRun && globalThis.zxNoHistory && !request.tools?.length && request.system?.includes('为技术架构委员会起草会前评估')
+      const deadline = options.zxSlides || zxReport ? undefined : setTimeout(expire, zxAssessmentReview ? 900_000 : 180_000)
       function expire() {
         if (settled) return
         fail(timeoutText())
