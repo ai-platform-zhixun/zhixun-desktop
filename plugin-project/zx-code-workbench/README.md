@@ -21,7 +21,7 @@
 
 ## 本地运行
 
-在智询桌面仓库准备好的开发环境中执行。使用 Node.js 24.9 或更高版本。测试及类型检查复用智询仓库已构建的宿主包和 TypeScript。MCP 探针使用相邻 `RepoWiki-research` 中已有的固定版本、索引和 18 文件样本。本阶段没有新增 npm 依赖。
+在智询桌面仓库准备好的开发环境中执行。使用 Node.js 24.9 或更高版本。测试及类型检查复用智询仓库已构建的宿主包和 TypeScript。MCP 探针使用开发资料目录 `AI_Project_Dev/RepoWiki-research` 中已有的固定版本、索引和 18 文件样本。本阶段没有新增 npm 依赖。
 
 ```powershell
 Set-Location -LiteralPath 'D:\AI_Project\zhixun-desktop\plugin-project\zx-code-workbench'

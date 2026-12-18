@@ -173,7 +173,7 @@ test('PPT excludes clarification time and separates the number written from the 
 
 test('PPT continues past three minutes on model activity, expires on silence and cancels once',async t=>{
   const file='/packages/agent-core/src/electron-transport.ts'
-  const source=await readFile(new URL('../../../../KnowWork-research/GenOffice-KW'+file,import.meta.url),'utf8')
+  const source=await readFile(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW'+file,import.meta.url),'utf8')
   const code=protectWriting(file,source.replaceAll('\r\n','\n'),(text,from,to)=>{
     assert.equal(text.split(from).length,2)
     return text.replace(from,()=>to)

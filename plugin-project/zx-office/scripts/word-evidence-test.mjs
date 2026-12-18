@@ -7,7 +7,7 @@ import {readFile,copyFile,appendFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 
 const digest=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
-const samples=resolve(import.meta.dirname,'../../../../智询设计/Word人机同写试点/outputs/word-cowriting-09/合成样本')
+const samples=resolve(import.meta.dirname,'../../../../../AI_Project_Dev/智询设计/Word人机同写试点/outputs/word-cowriting-09/合成样本')
 const out=resolve(import.meta.dirname,'../.evidence')
 const files=['A-上会报告.docx','B-会议转录.txt'].map(name=>join(samples,name))
 const expected=['9772a9052b75f7b588f00b4439434031fd9784815cee9eab8d4b503f90d0479c','33171d5dc5e271fa5fec6ee72013fb79b8d0bb88fb87695117cd199c4333f687']

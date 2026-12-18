@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { mkdir, copyFile, cp, access, rm, lstat } from 'node:fs/promises'
 import { version } from './version.mjs'
 const root = resolve(import.meta.dirname,'..')
-const kw = resolve(root,'../../../KnowWork-research/GenOffice-KW')
+const kw = resolve(root,'../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW')
 const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }

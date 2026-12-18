@@ -5,7 +5,7 @@ import { readFile, mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promi
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
-const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
+const require = createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
 let service = new OfficeService(join(temp,'engine'),undefined,undefined,require('electron'))
@@ -21,7 +21,7 @@ try {
   await mkdir(out,{recursive:true})
   const demo=process.argv.includes('--turn') && process.argv.includes('--show')
   const file=demo ? join(out,'合同修订演示-'+Date.now()+'.docx') : join(temp,'contract.docx')
-  await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  await copyFile(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
   const markupPages=process.argv.includes('--markup-pages') ? await import('./markup-pages-test.mjs') : null
   if(markupPages) {
     assert.ok(!demo && !process.argv.includes('--live'))
@@ -76,7 +76,7 @@ try {
           createRoot(card).render(createElement(C,{actionUrl:'api/present.open?sessionId='+window.zxSource+'&seq=1&index=0',available:true}))
         }
       }}})
-    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
   if(process.argv.includes('--fallback')){
     const {catalog}=await import('../src/catalog.ts')

@@ -9,7 +9,7 @@ import { decodeContext } from '../src/host/gitnexus.ts'
 import { loadCallGraph } from '../src/host/graph.ts'
 
 const args = parseArgs({ allowPositionals: true, options: { 'live-model': { type: 'boolean' } } })
-const research = resolve(args.positionals[0] ?? fileURLToPath(new URL('../../../../RepoWiki-research', import.meta.url)))
+const research = resolve(args.positionals[0] ?? fileURLToPath(new URL('../../../../../AI_Project_Dev/RepoWiki-research', import.meta.url)))
 const sample = await realpath(resolve(research, '.engine/workbench-sample'))
 const { withGitNexus } = await import(pathToFileURL(resolve(research, '.engine/mcp.mjs')).href)
 const snapshot = JSON.parse(await readFile(resolve(research, 'mcp-graph.json'), 'utf8'))

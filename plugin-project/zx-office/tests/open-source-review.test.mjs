@@ -5,7 +5,7 @@ import {locate,scope,createReport,reviewSkill} from '../src/skills/open-source-r
 import {batches,generateAssessment} from '../src/skills/open-source-review/batch.ts'
 import {officeSkills} from '../src/office-skills.ts'
 import layout from '../src/skills/open-source-review/layout.json' with {type:'json'}
-const local=createRequire(new URL('../../../../KnowWork-research/GenOffice-KW/package.json',import.meta.url))
+const local=createRequire(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json',import.meta.url))
 const {Schema}=local('@tiptap/pm/model')
 const {EditorState}=local('@tiptap/pm/state')
 const {undo,history}=local('@tiptap/pm/history')

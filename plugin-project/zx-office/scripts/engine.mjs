@@ -24,7 +24,7 @@ import {upstreamModules} from './upstream.mjs'
 import {canvasDraft} from './canvas-draft.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
-const kw = resolve(plugin, '../../../KnowWork-research/GenOffice-KW')
+const kw = resolve(plugin, '../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW')
 const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')

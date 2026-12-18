@@ -4,7 +4,7 @@ import { join,resolve } from 'node:path'
 import { createRequire } from 'node:module'
 const home=process.argv.includes('--home')
 const main = process.argv.includes('--upstream')
-const kw = resolve(import.meta.dirname,'../../../../KnowWork-research',main?'GenOffice':'GenOffice-KW')
+const kw = resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research',main?'GenOffice':'GenOffice-KW')
 const require = createRequire(join(kw,'package.json'))
 const { _electron } = require('playwright')
 const out = resolve(import.meta.dirname,'../.evidence')

@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
 
-const repo = resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice')
+const repo = resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice')
 const profile = resolve(import.meta.dirname,'../.evidence/reference-profile')
 const doc = resolve(profile,'../原版对照.docx')
 const app = join(repo,'apps/shell')

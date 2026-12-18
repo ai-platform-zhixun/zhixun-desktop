@@ -17,7 +17,7 @@ import { nativePicker } from './native-picker.mjs'
 import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
-const lab = resolve(root,'../KnowWork-research')
+const lab = resolve(root,'../../AI_Project_Dev/KnowWork-research')
 const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwright')
 // The main window has no URL until admission. Attach only to the welcome
 // target first, so Playwright does not wait forever for the empty window.
