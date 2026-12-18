@@ -37,14 +37,14 @@ for(const [key,view] of Object.entries(sources)) {
   }
   const degree=view.nodes.map(()=>0)
   for(const [a,b] of view.links){degree[a]++;degree[b]++}
-  const extra = ['App.tsx','GalleryDraftReview.tsx','WorkbenchToolCard.tsx']
+  const extra = ['App.tsx','GalleryDraftReview.tsx','WorkbenchToolCard.tsx','外部引用']
   view.nodes.forEach((n,i)=>{
     const group=groups.get(n.file)
     const anchor=group?.find(a=>a.name===n.name&&a.line===n.line) ??
       group?.reduce((a,b)=>Math.abs(a.line-n.line)<Math.abs(b.line-n.line)?a:b)
     const j=extra.indexOf(n.file)
     assert(anchor||j>=0)
-    const [cx,cy]=anchor?[anchor.x,anchor.y]:[[250,10],[-228,-36],[90,214]][j]
+    const [cx,cy]=anchor?[anchor.x,anchor.y]:[[250,10],[-228,-36],[90,214],[270,195]][j]
     const r=anchor?Math.min(32,Math.abs(n.line-anchor.line)+6):22+Math.sqrt(i%55)*10
     Object.assign(n,{x:cx+r*Math.cos(i*2.4),y:cy+r*Math.sin(i*2.4),
       c:anchor?.c??j,r:Math.min(8,1.65+Math.sqrt(degree[i])*.78)})

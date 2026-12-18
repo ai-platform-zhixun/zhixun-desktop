@@ -87,10 +87,14 @@ export async function compare() {
   const gn = measure(gitnexus)
   await verifyMcp(gitnexus,gn.focus)
   const views = {}
-  for(const [key,graph] of Object.entries({gitnexus,typescript:ts})) {
+  const trial=await json('runtimes/sample-trial.json')
+  const digest=createHash('sha256')
+  for(const [path,hash] of Object.entries(gitnexus.files)) digest.update(JSON.stringify([path,hash]))
+  assert.equal(trial.manifest,digest.digest('hex'))
+  for(const [key,graph] of Object.entries({gitnexus,codegraph:trial.codegraph,graphify:trial.graphify,typescript:ts})) {
     const {focus,pairs,from,to,rows} = measure(graph)
     console.log(key,graph.nodes.length,'nodes',rows,'rows',pairs.length,'pairs',from,to)
-    const nodes = graph.nodes.map(({name,path,line,kind})=>({name,file:basename(path),line,kind:kind??'代码符号'}))
+    const nodes = graph.nodes.map(({name,path,line,kind})=>({name,file:basename(path)||'外部引用',line,kind:kind??'代码符号'}))
     const spots = [focus,...pairs.filter(([a])=>a===focus).map(([,b])=>b)]
     views[key]={nodes,links:pairs.map(([a,b])=>[a,b,'调用']),spots,rows,from,to}
   }
