@@ -9,6 +9,7 @@ const sources = [
 ] as const
 type Kind=typeof sources[number][0]
 const orderFile='zx-office-order.json'
+const visitsFile='zx-word-visits.json'
 const keyOf=(path:string,recovery=false)=>createHash('sha256').update(String(recovery)+path).digest('hex')
 const canonical=(path:string)=>win32.normalize(path).toLowerCase()
 function readList(file:string){
@@ -29,6 +30,11 @@ function entry(path:string,kind:Kind,recovery=false,key=keyOf(path,recovery)){
 // is shared. Never stat an external path or infer open time from modified time.
 export function catalog(profile:string){
   const rank=new Map(readList(join(profile,orderFile)).map((key,i)=>[key,i]))
+  const visits=new Map<string,number>()
+  for(const row of readList(join(profile,visitsFile))){
+    const [id,time]=row.split(':')
+    if(/^\d{13}$/.test(time)&&Number(time)<=Date.now())visits.set(id,Number(time))
+  }
   const seen=new Set<string>()
   const groups=sources.map(([kind,file,,max])=>readList(join(profile,file))
     .filter(path=>kindOf(path)===kind).slice(0,max).map(path=>entry(path,kind)))
@@ -45,7 +51,10 @@ export function catalog(profile:string){
   files.sort((a,b)=>index(a)-index(b))
   const recoveries=readList(join(profile,'sheets-autosave','unsaved-new.json'))
     .filter(path=>kindOf(path)==='sheets').map(path=>entry(path,'sheets',true))
-  return [...recoveries,...files]
+  return [...recoveries,...files.map(file=>{
+    const visitedAt=visits.get(keyOf(canonical(win32.join(file.folder,file.name))))
+    return visitedAt?{...file,visitedAt}:file
+  })]
 }
 export function noteRecent(profile:string,path:string){
   if(!kindOf(path))return
@@ -53,6 +62,12 @@ export function noteRecent(profile:string,path:string){
   const id=keyOf(canonical(path))
   const temp=file+'.'+process.pid+'.tmp'
   try{
+    if(kindOf(path)==='docs'){
+      const visits=join(profile,visitsFile)
+      const others=readList(visits).filter(row=>!row.startsWith(id+':'))
+      writeFileSync(temp,JSON.stringify([id+':'+Date.now(),...others].slice(0,100)))
+      renameSync(temp,visits)
+    }
     const order=readList(file)
     if(order[0]===id)return
     writeFileSync(temp,JSON.stringify([id,...order.filter(x=>x!==id)].slice(0,160)))

@@ -20,7 +20,7 @@ try {
   const file=join(temp,'contract.docx')
   await copyFile(resolve(import.meta.dirname,'../../../../KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
   await mkdir(join(temp,'engine'))
-  await writeFile(join(temp,'engine/recent.json'),JSON.stringify([file]))
+  await writeFile(join(temp,'engine/recent.json'),JSON.stringify(process.argv.includes('--first-visit')?[]:[file]))
   if(process.argv.includes('--mixed')){
     const sample=async(pattern,destination,record)=>{
       const fileName=process.argv.find(arg=>pattern.test(arg))
@@ -123,6 +123,8 @@ try {
     assert.ok(disk.equals(await readFile(file)))
     assert.equal(await page.locator('.zx-warning').count(),0)
     console.log('PASS Esc, cancel and reopen recovery without changing the original')
+  }else if(process.argv.includes('--word-home')){
+    await professionalHomes(page,app,out)
   }else if(process.argv.includes('--tasks')){
     await professionalHomes(page,app,out)
     assert.deepEqual(await page.evaluate(()=>window.selection),{panel:'zx-office',options:{collapseSidebar:true}})

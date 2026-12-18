@@ -5,6 +5,74 @@ import {goHome} from './office-actions.mjs'
 export async function professionalHomes(page,app,out){
   const activate=async label=>page.locator('.zx-actions nav').getByText(label,{exact:true}).click()
   await page.locator('.zx-create:enabled').waitFor()
+  if(process.argv.includes('--word-home')){
+    await activate('文字')
+    const home=page.locator('.wh-home')
+    const click=name=>home.getByRole('button',{name,exact:true}).click()
+    if(process.argv.includes('--first-visit')){
+      await home.locator('.wh-quick button:enabled').first().waitFor()
+      assert.equal(await home.locator('.wh-resume').count(),0)
+      assert.equal(await home.locator('.wh-quick button').count(),6)
+      await click('空白文档')
+      const body=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
+      await body.waitFor()
+      assert.equal((await body.innerText()).trim(),'')
+      await body.focus()
+      await page.keyboard.type('NEW-DOC')
+      await page.locator('.zx-status').getByText('未保存').waitFor()
+      await goHome(page)
+      await home.locator('.wh-quick').getByRole('button',{name:'工作总结',exact:true}).click()
+      await home.getByRole('alert').filter({hasText:'请先保存'}).waitFor()
+      await home.locator('.wh-resume').click()
+      assert.match(await body.innerText(),/NEW-DOC/)
+      console.log('PASS first visit, blank document, dirty protection and return to the same draft')
+      return
+    }
+    for(const [width,scheme] of [[390,'light'],[610,'dark'],[1024,'dark'],[1440,'light']]){
+      await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,880),width)
+      await page.emulateMedia({colorScheme:scheme})
+      await page.waitForTimeout(180)
+      await home.screenshot({path:join(out,'word-home-'+width+'.png'),scale:'css'})
+      assert.ok(await home.evaluate(el=>[el,...el.querySelectorAll('.zx-actions,.zx-scroll,.wh-quick button')].every(n=>n.scrollWidth<=n.clientWidth+1)),'overflow '+width)
+      assert.equal(await home.locator('textarea').count(),0)
+    }
+    await click('最近文件')
+    await click('收藏 contract.docx')
+    await click('模板中心')
+    await click('会议管理')
+    assert.equal(await home.locator('.wh-preview').count(),2)
+    await home.getByLabel('搜索模板').fill('纪要')
+    await click('收藏模板 会议纪要')
+    await click('我的收藏')
+    assert.equal(await home.locator('.wh-preview').count(),1)
+    assert.equal(await home.locator('.zx-file').count(),1)
+    await click('我的模板')
+    await click('新建个人模板')
+    await home.getByLabel('模板名称').fill('合成周报')
+    await home.getByLabel('正文与填写项').fill('# 合成周报\n本周工作')
+    await click('保存模板')
+    await activate('办公首页')
+    await activate('文字')
+    await click('我的模板')
+    await click('合成周报')
+    await click('删除模板')
+    await click('确认删除')
+    await home.locator('.wh-resume').click()
+    await page.locator('.zx-filename').filter({hasText:'contract.docx'}).waitFor()
+    await goHome(page)
+    await home.locator('.wh-resume').getByText('刚刚').waitFor()
+    await click('我的收藏')
+    await home.locator('.wh-preview').click()
+    await click('使用模板')
+    const body=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
+    await body.getByText('三、会议决定').waitFor()
+    await goHome(page)
+    await home.locator('.wh-resume').getByText('未保存').waitFor()
+    await home.locator('.wh-resume').click()
+    await body.getByText('三、会议决定').waitFor()
+    console.log('PASS Word gallery, filters, favorites, personal templates, resume, timestamp and editable draft')
+    return
+  }
   if(!process.argv.includes('--draft')){
     for(const [width,scheme] of [[610,'dark'],[1024,'light'],[1440,'dark']]){
       await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,820),width)
@@ -18,11 +86,12 @@ export async function professionalHomes(page,app,out){
     }
     await page.getByLabel('搜索模板').fill('会议纪要')
     await page.locator('.zx-library button').click()
-    assert.equal(await page.locator('.zx-choices [aria-pressed=true]').innerText(),'会议纪要')
-    for(const [kind,label] of [['docs','文字'],['slides','演示'],['sheets','表格']]){
+    await page.getByRole('dialog',{name:'模板预览'}).getByText('会议纪要',{exact:true}).waitFor()
+    await page.getByRole('button',{name:'取消',exact:true}).click()
+    for(const [kind,label] of [['docs','办公首页'],['slides','演示'],['sheets','表格']]){
       await activate(label)
       if(kind==='sheets')await page.getByText('智能建表',{exact:true}).click()
-      const text='测试任务'+kind
+      const text=kind==='docs'?'测试起草文档':'测试任务'+kind
       await page.getByLabel('任务要求').fill(text)
       await page.getByRole('button',{name:'进入编辑器',exact:true}).click()
       try{

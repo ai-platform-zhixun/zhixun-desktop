@@ -9,7 +9,7 @@ import { zstdDecompressSync } from 'node:zlib'
 import { glob, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
@@ -914,6 +914,41 @@ try {
   assert.equal(await page.locator('dialog.zx-history').count(),0)
   assert.equal(await digest(),expected)
   console.log('PASS saved and reopened, installer hash unchanged')
+  if(process.argv.includes('--word-home')){
+    await goHome(page)
+    await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
+    const home=page.locator('.wh-home')
+    await home.locator('.wh-resume').filter({hasText:'contract.docx'}).waitFor()
+    assert.equal(await home.locator('textarea').count(),0)
+    for(const colorScheme of ['dark','light']){
+      await page.emulateMedia({colorScheme})
+      await page.waitForTimeout(300)
+      await home.screenshot({path:join(import.meta.dirname,'../.evidence/word-desktop-'+version+'-'+colorScheme+'.png')})
+    }
+    await home.getByRole('button',{name:'最近文件'}).click()
+    await home.locator('.zx-file').filter({hasText:'contract.docx'}).click()
+    await editor.getByText(/HUMAN/).first().waitFor()
+    await goHome(page)
+    await home.locator('.wh-quick').getByRole('button',{name:'会议纪要',exact:true}).click()
+    await editor.getByText('三、会议决定').waitFor()
+    await panel.first().waitFor()
+    await goHome(page)
+    await home.locator('.wh-resume').filter({hasText:'未保存'}).click()
+    await editor.getByText('三、会议决定').waitFor()
+    const target=resolve(import.meta.dirname,'../.evidence/meeting-'+randomUUID()+'.docx')
+    await Promise.all([click('另存为'),nativePicker(target)])
+    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    await click('新建')
+    await editor.getByText('三、会议决定').waitFor({state:'detached'})
+    await goHome(page)
+    await home.getByRole('button',{name:'最近文件'}).click()
+    await home.locator('.zx-file').filter({hasText:basename(target)}).click()
+    await editor.getByText('三、会议决定').waitFor()
+    await editor.getByText('【会议名称】会议纪要').first().waitFor()
+    assert.ok((await readFile(target)).length>0)
+    assert.equal(await digest(),expected)
+    console.log('PASS Word home, both themes, history, quick template, unsaved resume, save as and reopen')
+  }
   if (live) await verifyWordAccounting(profile)
   if (live && process.argv.includes('--slides') && process.argv.includes('--sheets')) {
     const projects=join(engine,'projects')

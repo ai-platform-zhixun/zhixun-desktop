@@ -54,11 +54,18 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         if(zxDirty(ctx)||ctx.saveInFlightRef.current||editor.view.composing||zxLoading()||
           document.documentElement.hasAttribute('data-zx-writing'))throw Error('请先保存当前文档并等待写作完成。')
         // Use text nodes only. Markup from conversations must never become executable HTML.
+        const palette={notice:'B32625',report:'214A80',research:'116861',plain:'222222'}
+        const tone=typeof data.tone==='string'&&Object.hasOwn(palette,data.tone)?palette[data.tone as keyof typeof palette]:undefined
         const content=text.split(/\r?\n/).map(line=>{
           const heading=/^(#{1,6})\s+(.+)$/.exec(line)
           const value=heading?heading[2]:line.replace(/^[-*]\s+/,'• ')
           const {schema}=editor.state
           const node=heading?schema.nodes.docHeading:schema.nodes.docParagraph
+          if(tone&&heading){
+            const level=heading[1].length
+            const style=schema.marks.docTextStyle.create({bold:true,color:level>1&&tone===palette.notice?palette.plain:tone})
+            return node.createChecked({level,align:level===1?'center':'left'},schema.text(value,[style]))
+          }
           return node.createChecked(heading?{level:heading[1].length}:null,value?schema.text(value):null)
         })
         if(!await deps.create())throw Error('已取消新建草稿。')

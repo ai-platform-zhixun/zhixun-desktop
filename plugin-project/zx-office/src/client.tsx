@@ -8,6 +8,8 @@ import { FilePanel } from './sheets'
 import {ReadOnly,previewRequest} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
+import wordHomeStyles from './word-home.css'
+import type {WordTemplate} from './word-templates'
 import { askRecovery } from './recovery-dialog'
 
 export const name = 'zx-office'
@@ -188,7 +190,7 @@ export function apply(ctx: Context) {
   const all=Object.values(views)
   ctx.effect(()=>{
     const style=document.createElement('style')
-    style.textContent=styles+historyStyles+homeStyles
+    style.textContent=styles+historyStyles+homeStyles+wordHomeStyles
     document.head.append(style)
     return ()=>{for(const view of all)view.close();style.remove()}
   },'文档工作台编辑器')
@@ -279,7 +281,7 @@ export function apply(ctx: Context) {
         for(const editor of all)editor.changes.removeEventListener('state',notify)
       }
     },[view,reload])
-    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string){
+    async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate){
       if(running)return
       running=true
       navigation.dispatchEvent(new Event('change'))
@@ -300,13 +302,16 @@ export function apply(ctx: Context) {
           if(preview&&editor.problem&&!editor.hasSession)await editor.start()
           await editor.ensure()
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
-          const ok=await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
+          const ok=template&&action==='new'&&editor.kind==='docs'
+            ?await editor.request<boolean>('draft',{text:template.text,tone:template.tone})
+            :await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
           if(ok==='cancelled')return
           deferred=ok==='prompt'
           if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')
           opening=false
         }
         editor.hasSession=true
+        if(template)editor.notifyWord()
         if(editor.kind==='sheets')show(editor.kind)
         if(prompt&&!deferred){
           // Mount first. A replaced workbook may not initialize its grid until visible.
