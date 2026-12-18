@@ -117,3 +117,26 @@ test('review turns are scoped to an exact file and saved content',()=>{
     assert.deepEqual(store.reviewTurns('contract.docx','hash1'),[])
   }finally{store.close()}
 })
+
+test('Word source links survive reopen, are sealed to a single document and removed independently',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'zx-word-source-'))
+  const path=join(dir,'word.sqlite')
+  const links=[{path:'synthetic-report.docx',identity:'file-a',digest:'a'.repeat(64)}]
+  const seal={encryptString:s=>Buffer.from(s).reverse(),decryptString:bytes=>Buffer.from(bytes).reverse().toString()}
+  let store=new WordHistory(path,seal)
+  try{
+    store.setSourceLinks('one',links)
+    assert.throws(()=>store.setSourceLinks('one',Array(13).fill(links[0])))
+    store.close()
+    assert.ok(!readFileSync(path).includes(links[0].path))
+    const db=new DatabaseSync(path)
+    try{db.exec("INSERT INTO word_sources_v1 SELECT 'copy',links FROM word_sources_v1 WHERE doc='one'")}
+    finally{db.close()}
+    store=new WordHistory(path,seal)
+    assert.deepEqual(store.sourceLinks('one'),links)
+    assert.deepEqual(store.sourceLinks('two'),[])
+    assert.throws(()=>store.sourceLinks('copy'))
+    store.setSourceLinks('one',[])
+    assert.deepEqual(store.sourceLinks('one'),[])
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+})

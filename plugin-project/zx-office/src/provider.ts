@@ -4,10 +4,10 @@ const zxSecret = process.env.ZX_MODEL_SECRET
 delete process.env.ZX_MODEL_SECRET
 const zxStreams = new Map<string,AbortController>()
 async function zxModel(request: AiStreamRequest, signal:AbortSignal, send:(chunk:AiStreamChunk)=>void) {
-  const {requestId,system,messages,tools,maxTokens,zxRun,zxSlides,zxSelectionOnly}=request as AiStreamRequest & {zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean}
+  const {requestId,system,messages,tools,maxTokens,zxRun,zxSlides,zxSelectionOnly,zxNoHistory}=request as AiStreamRequest & {zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean}
   const response=await fetch('http://127.0.0.1:'+zxModelPort+'/model',{
     method:'POST',headers:{authorization:'Bearer '+zxSecret,'content-type':'application/json'},
-    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens,zxRun,zxSlides,zxSelectionOnly})
+    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens,zxRun,zxSlides,zxSelectionOnly,zxNoHistory})
   })
   if(!response.ok||!response.body)throw Error('智询模型连接失败')
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()

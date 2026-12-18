@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {nativePicker} from './native-picker.mjs'
 import assert from 'node:assert/strict'
 import {basename,join,resolve} from 'node:path'
-import {readFile} from 'node:fs/promises'
+import {readFile,copyFile,appendFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 
 const digest=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
@@ -11,7 +11,7 @@ const samples=resolve(import.meta.dirname,'../../../../智询设计/Word人机�
 const out=resolve(import.meta.dirname,'../.evidence')
 const files=['A-上会报告.docx','B-会议转录.txt'].map(name=>join(samples,name))
 const expected=['9772a9052b75f7b588f00b4439434031fd9784815cee9eab8d4b503f90d0479c','33171d5dc5e271fa5fec6ee72013fb79b8d0bb88fb87695117cd199c4333f687']
-export async function verifyWordEvidence({page,replay=false}){
+export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
   assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
@@ -60,6 +60,7 @@ export async function verifyWordEvidence({page,replay=false}){
   const probes=()=>editor.evaluate(()=>window.probes)
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
+  if(draft)return verifyDraft({page,frame,editor,home,probes})
   await target.click()
   await page.keyboard.press('Home')
   await page.keyboard.press('Shift+End')
@@ -72,9 +73,9 @@ export async function verifyWordEvidence({page,replay=false}){
   }finally{await ime.detach()}
   await editor.getByText(paragraph,{exact:false}).first().waitFor()
   const original=await editor.innerText()
-  const panel=frame.locator('.zx-materials')
+  const panel=frame.locator('.ai-dock')
   const card=frame.locator('.zx-evidence')
-  const pick=panel.locator('input[type=file]')
+  const chip=name=>panel.locator('.ai-attachment-card').filter({hasText:name})
   const choose=async()=>{
     await editor.evaluate((el,text)=>{
       el.focus()
@@ -95,7 +96,7 @@ export async function verifyWordEvidence({page,replay=false}){
   await frame.getByText('仅选中内容',{exact:true}).first().waitFor()
   assert.equal((await probes()).length,0)
   console.log('PASS synthetic keyboard input without automatic stream')
-  assert.ok(await panel.count(),'A01 No document reference list')
+  assert.equal(await frame.locator('.zx-materials').count(),0)
   const drop=async()=>{
     const data=await Promise.all(files.map(async path=>({name:basename(path),bytes:[...await readFile(path)]})))
     await editor.evaluate((el,items)=>{
@@ -113,18 +114,10 @@ export async function verifyWordEvidence({page,replay=false}){
         type,x:x+width/2,y:y+height/2,data:{items:[],files,dragOperationsMask:1}})
     }finally{await drag.detach()}
   }
-  await panel.getByText('参考资料 2').waitFor()
-  assert.deepEqual(await panel.locator('select').evaluateAll(list=>list.map(e=>e.value)),['申请','会议记录'])
-  for(const f of files)await panel.getByLabel('移除 '+basename(f)).click()
-  if(replay)await pick.setInputFiles(files)
-  else{
-    const [chooser]=await Promise.all([page.waitForEvent('filechooser'),panel.getByText('添加资料').click()])
-    await chooser.setFiles(files)
-  }
-  await panel.getByText('参考资料 2').waitFor()
+  for(const f of files)await chip(basename(f)).waitFor()
   assert.equal(await editor.innerText(),original)
   await panel.screenshot({path:join(out,'cowriting-materials.png')})
-  console.log('PASS A01 drop event and file input, unchanged target')
+  console.log('PASS A01 drag to composer, unchanged target')
   const strict=frame.locator('.zx-proof input')
   await strict.check()
   await (await choose()).click()
@@ -156,17 +149,17 @@ export async function verifyWordEvidence({page,replay=false}){
     await page.keyboard.press('Control+y')
     await editor.getByText(paragraph,{exact:false}).first().waitFor()
     assert.equal(await editor.innerText(),original)
-    await panel.getByText('参考资料 2').click()
     console.log('PASS B01 injected replacement, comment, formatting rejected')
   }
-  await panel.getByLabel('移除 B-会议转录.txt').click()
+  await chip('B-会议转录.txt').locator('button').click()
+  await chip('B-会议转录.txt').waitFor({state:'detached'})
   await run(false,0)
   await card.getByText(/缺少可核实/).waitFor()
   assert.equal(await card.getByText('采用').count(),0)
   await card.getByText('忽略').click()
   console.log('PASS D02 no approval from proposal alone')
-  await pick.setInputFiles(files[1])
-  await panel.getByText('参考资料 2').waitFor()
+  await drop()
+  await chip('B-会议转录.txt').waitFor()
   await run(true,0)
   const suggestion='会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
   assert.ok((await card.innerText()).includes(suggestion))
@@ -241,4 +234,157 @@ export async function verifyWordEvidence({page,replay=false}){
   assert.ok((await editor.innerText()).includes(paragraph.replace(sentence,suggestion)))
   assert.equal(await digest(saved),sha)
   console.log('PASS native save as, fresh document and reopen SHA256',sha)
+}
+
+async function verifyDraft({page,frame,editor,home,probes}){
+  const panel=frame.locator('.ai-dock')
+  const chips=panel.locator('.ai-attachment-card')
+  const original=await editor.innerText()
+  const uploads=['cowriting-draft-A.docx','cowriting-draft-B.txt'].map(name=>join(out,name))
+  for(const [i,file] of uploads.entries()){
+    await copyFile(files[i],file)
+    assert.equal(await digest(file),expected[i])
+    await frame.locator('.ai-plus-btn:visible').first().click()
+    await Promise.all([frame.locator('.ai-plus-item').first().click(),nativePicker(file)])
+    await chips.nth(i).waitFor({timeout:8000}).catch(async err=>{
+      console.log('Attachment status',await frame.locator('.zx-evidence').allInnerTexts())
+      throw err
+    })
+  }
+  assert.equal(await editor.innerText(),original)
+  assert.equal((await probes()).length,0)
+  assert.equal(await frame.locator('.zx-materials').count(),0)
+  console.log('PASS two native file dialogs, no automatic generation')
+  await panel.screenshot({path:join(out,'draft-attachments.png')})
+  async function send(instruction){
+    const composer=panel.locator('textarea:visible').first()
+    await composer.fill(instruction)
+    const writing=frame.locator('html[data-zx-writing]')
+    await composer.press('Enter')
+    try{
+      await writing.waitFor({state:'attached',timeout:15000})
+      await writing.waitFor({state:'detached',timeout:180000})
+    }finally{
+      console.log('Word model input', (await probes())?.at(-1))
+      console.log('Word input scope',await editor.evaluate(()=>window.sent?.at(-1)))
+      console.log('Reply', (await panel.innerText()).slice(-320))
+    }
+  }
+  await send('请根据上传的上会报告和会议转录，起草一份完整的技术架构委员会会议纪要，直接填入当前模板。未提供的信息保留待填。')
+  const text=await editor.innerText()
+  const summary='会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
+  assert.ok(text.includes(summary)&&text.includes('星桥组件')&&/5\s*个系统/.test(text),text.slice(0,340))
+  for(const field of ['单位','会议日期','主持人','参会人员'])assert.ok(text.includes('【'+field+'】'))
+  assert.doesNotMatch(text,/纸舟|尚待(?:会议)?审议|【议题】|【汇报情况】|【会议结论及意见】/)
+  assert.equal(await chips.count(),2)
+  await editor.screenshot({path:join(out,'draft-written.png')})
+  console.log('PASS one instruction, proposal distinct from decision, missing fields retained')
+  await editor.click()
+  await page.keyboard.press('Control+z')
+  await editor.getByText('【会议结论及意见】',{exact:false}).first().waitFor()
+  assert.equal(await editor.innerText(),original)
+  await page.keyboard.press('Control+y')
+  await editor.getByText(summary,{exact:false}).first().waitFor()
+  const saved=join(out,'cowriting-'+randomUUID()+'.docx')
+  const click=fileAction(page)
+  await Promise.all([click('另存为'),nativePicker(saved)])
+  await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+  const sha=await digest(saved)
+  console.log('PASS undo/redo and native save',sha)
+  await click('新建')
+  await frame.locator('.zx-minutes').waitFor({state:'detached'})
+  assert.equal(await chips.count(),0)
+  await goHome(page)
+  await home.getByRole('button',{name:'最近文件',exact:true}).click()
+  await home.locator('.zx-file').filter({hasText:basename(saved)}).click()
+  await editor.getByText(summary,{exact:false}).first().waitFor()
+  await chips.nth(1).waitFor()
+  assert.equal(await digest(saved),sha)
+  assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
+  console.log('PASS isolated blank document, restored attachments on reopen and unmodified originals')
+  await editor.evaluate(()=>{
+    const stream=window.desktop.aiStream
+    const history=window.desktop.zxHistory
+    window.sent=[]
+    window.reads=0
+    window.desktop.zxHistory=request=>{
+      if(request.op==='sources-read')window.reads++
+      return history(request)
+    }
+    window.desktop.aiStream=request=>{
+      const body=JSON.stringify(request.messages)
+      window.sent.push({strict:!!request.zxSelectionOnly,noHistory:!!request.zxNoHistory,
+        onlySelection:!body.includes('【参会人员】'),report:body.includes('申请事项'),minutes:body.includes('委员甲'),
+        tools:(request.tools??[]).map(t=>t.name)})
+      return stream(request)
+    }
+  })
+  const select=async(text=summary)=>{
+    await editor.evaluate((el,summary)=>{
+      el.focus()
+      const tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+      const runs=[]
+      let text=''
+      while(tree.nextNode()){
+        const node=tree.currentNode
+        if(!node.length)continue
+        runs.push({node,start:text.length})
+        text+=node.data
+      }
+      const at=text.indexOf(summary)
+      if(at<0)throw Error('Decision not found after reopening')
+      const first=runs.findLast(r=>r.start<=at)
+      const last=runs.findLast(r=>r.start<at+summary.length)
+      const selection=window.getSelection()
+      selection.setBaseAndExtent(first.node,at-first.start,last.node,at+summary.length-last.start)
+      if(selection.toString()!==summary)throw Error('Incorrect decision range')
+    },text)
+    await frame.locator('.zx-ask-group').waitFor()
+  }
+  const requests=()=>editor.evaluate(()=>window.sent)
+  const box=frame.locator('.zx-proof input')
+  await select()
+  await box.check()
+  await send('只回答选中结论允许在哪个环境开展验证，勿改正文。')
+  const strict=await requests()
+  assert.ok(strict.length&&strict.every(r=>r.strict&&!r.report&&!r.minutes&&r.onlySelection))
+  assert.equal(await editor.evaluate(()=>window.reads),0)
+  await box.uncheck()
+  console.log('PASS strict no reads and no source text',strict.length)
+  const before=await editor.innerText()
+  await select(summary.split('，')[0])
+  await send('请按上传的转录仅改选中的半句。使用 replace_selection 把“会议仅同意”改成“会议决定仅允许”，其余逐字保留。')
+  const edited=(await requests()).slice(strict.length)
+  console.log('Selection requests',edited)
+  assert.ok(edited.some(r=>r.tools.includes('replace_selection'))&&edited.every(r=>r.noHistory&&r.report&&r.minutes&&r.onlySelection&&r.tools.every(t=>t==='replace_selection')))
+  assert.equal(await editor.innerText(),before.replace(summary,summary.replace('会议仅同意','会议决定仅允许')))
+  await editor.focus()
+  await page.keyboard.press('Control+z')
+  await editor.getByText(summary,{exact:false}).first().waitFor()
+  assert.equal(await editor.innerText(),before)
+  console.log('PASS source-aware selection with exact surrounding text and one undo')
+  await chips.last().locator('button').click()
+  await chips.nth(1).waitFor({state:'detached'})
+  const offset=(await requests()).length
+  await send('只回答当前附件中的项目组申请涉及几个系统，不改正文。')
+  const after=(await requests()).slice(offset)
+  console.log('After removal',after)
+  assert.ok(after.length&&after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.tools.length))
+  assert.equal(await editor.innerText(),before)
+  assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
+  assert.equal(await digest(saved),sha)
+  console.log('PASS removed transcript omitted from next request and disk unchanged')
+  const count=(await requests()).length
+  const composer=panel.locator('textarea:visible').first()
+  try{
+    await appendFile(uploads[0],'synthetic-change')
+    await composer.fill('请根据附件补充申请范围。')
+    await composer.press('Enter')
+    await panel.getByText(/未发送。请检查附件/).first().waitFor()
+    assert.equal((await requests()).length,count)
+    assert.equal(await editor.innerText(),before)
+  }finally{await copyFile(files[0],uploads[0])}
+  assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
+  assert.deepEqual(await Promise.all(files.map(digest)),expected)
+  console.log('PASS modified disposable file blocked before model, source hashes verified')
 }

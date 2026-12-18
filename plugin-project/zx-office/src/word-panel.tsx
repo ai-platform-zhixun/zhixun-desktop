@@ -131,7 +131,7 @@
     },2000)
     window.zxCheckTurn=check
     zxJob.current={...scope,generation,stop:()=>{
-      if(window.zxWordRun===run)delete window.zxWordRun
+      if(window.zxWordRun===run){delete window.zxWordRun;delete window.zxNoHistory}
       clearInterval(timer)
       if(window.zxCheckTurn===check)delete window.zxCheckTurn
     }}

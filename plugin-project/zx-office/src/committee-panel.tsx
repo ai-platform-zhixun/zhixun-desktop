@@ -30,17 +30,42 @@ function readLines(editor:Editor){
   })
   return lines
 }
+export function fillMinutes(editor:Editor,slots:ReturnType<typeof inspect>['slots'],values:Iterable<[string,unknown]>){
+  const live=inspect(readLines(editor))
+  const changes: {from:number;to:number;value:string}[]=[]
+  for(const [field,raw] of values){
+    const value=String(raw).trim()
+    if(!value)continue
+    const warning=validate(field,value)
+    if(warning)throw Error(field+' · '+warning)
+    if(!live.slots[field]||JSON.stringify(live.slots[field])!==JSON.stringify(slots[field]))throw Error('正文已变化，请重新核对')
+    for(const {from,to} of live.slots[field]){
+      if(editor.state.doc.textBetween(from,to)!=='【'+field+'】')throw Error('填写位置发生变化，请重新定位')
+      changes.push({from,to,value})
+    }
+  }
+  if(!changes.length)throw Error('请至少填写一项')
+  const tr=editor.state.tr
+  for(const {from,to,value} of changes.sort((a,b)=>b.from-a.from)){
+    const marks=tr.doc.resolve(from).nodeAfter?.marks
+    tr.replaceWith(from,to,editor.schema.text(value,marks))
+  }
+  editor.view.dispatch(tr)
+  if(!editor.state.doc.eq(tr.doc))throw Error('请检查文档保护和修订状态')
+  return changes.length
+}
+
 export function useCommittee(editor:Editor){
   const [revision,refresh]=useState(0)
   const [enabled,setEnabled]=useState<boolean>()
   const [checked,setChecked]=useState(true)
   const active=React.useMemo(()=>{
-    let found=false
+    const found=new Set<string>()
     editor.state.doc.nodesBetween(0,Math.min(2048,editor.state.doc.content.size),node=>{
-      if(node.attrs.styleId?.startsWith(prefix))found=true
+      if(node.attrs.styleId?.startsWith(prefix))found.add(node.attrs.styleId.slice(prefix.length))
       return false
     })
-    return found
+    return ['Board','Title','Brief','Resolution'].every(key=>found.has(key))
   },[editor,revision])
   useEffect(()=>{
     if(!active)return
@@ -77,29 +102,11 @@ export function CommitteePanel({editor,minutes,busy,tracking}:{
     const form=e.currentTarget
     const values=new FormData(form)
     if(busy||tracking||!editor.isEditable||editor.view.composing)return tell('请先结束写作、修订或只读状态')
-    const live=inspect(readLines(editor))
-    const changes: {from:number;to:number;value:string}[]=[]
-    for(const [field,raw] of values){
-      const value=String(raw).trim()
-      if(!value)continue
-      const warning=validate(field,value)
-      if(warning)return tell(field+' · '+warning)
-      if(!live.slots[field]||JSON.stringify(live.slots[field])!==JSON.stringify(slots[field]))return tell('正文已变化，请重新核对')
-      for(const {from,to} of live.slots[field]){
-        if(editor.state.doc.textBetween(from,to)!=='【'+field+'】')return tell('填写位置发生变化，请重新定位')
-        changes.push({from,to,value})
-      }
-    }
-    if(!changes.length)return tell('请至少填写一项')
-    const tr=editor.state.tr
-    for(const {from,to,value} of changes.sort((a,b)=>b.from-a.from)){
-      const marks=tr.doc.resolve(from).nodeAfter?.marks
-      tr.replaceWith(from,to,editor.schema.text(value,marks))
-    }
-    editor.view.dispatch(tr)
-    if(!editor.state.doc.eq(tr.doc))return tell('请检查文档保护和修订状态')
-    form.reset()
-    tell('已填写 '+changes.length+' 处，可在正文中撤销')
+    try{
+      const count=fillMinutes(editor,slots,values)
+      form.reset()
+      tell('已填写 '+count+' 处，可在正文中撤销')
+    }catch(err){tell(err instanceof Error?err.message:'填写失败')}
   }
   return <section className="zx-minutes" aria-label="委员会纪要">
     <button type="button" className="zx-minutes-open" aria-expanded={open} onClick={()=>toggle(!open)}>

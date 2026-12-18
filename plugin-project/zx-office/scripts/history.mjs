@@ -11,6 +11,8 @@ const main = readFileSync(source('history-main.ts'),'utf8')
 export function withHistory(file,code,replace) {
   const change = (from,to) => {code=replace(code,from,to)}
   if (file.endsWith('/apps/docs/src/main/docs-main.ts')) {
+    change('    return collectAttachments(result.filePaths)',`    const files=collectAttachments(result.filePaths)
+    return process.env.ZX_WORD_EVIDENCE==='1'?zxIssueSources(event.sender.id,files):files`)
     change('export function registerDocsIpc(): void {','export function registerDocsIpc(): void {\n  zxRegisterHistory()')
     change('async function rememberDiskState(wcId: number, filePath: string, hash: string)', 'async function rememberDiskState(wcId: number, filePath: string, hash: string, opening=false)')
     change('await rememberDiskState(wcId, filePath, hash)','await rememberDiskState(wcId, filePath, hash,true)')

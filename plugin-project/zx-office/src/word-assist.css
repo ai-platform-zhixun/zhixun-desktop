@@ -1,12 +1,7 @@
 ::highlight(zx-evidence){background:color-mix(in srgb,#e7a833 36%,transparent)}
-.zx-materials,.zx-evidence{font:13px/1.6 "Microsoft YaHei",sans-serif;overflow:auto;overflow-wrap:anywhere}
-.zx-materials{flex:none;padding:5px 12px;max-height:22vh;border-bottom:1px solid var(--border)}
-.zx-material{display:flex;gap:6px;align-items:center;margin:5px 0}
-.zx-material span{flex:1}
-.zx-materials button,.zx-evidence button,.zx-material select,.zx-ask-group button{font:inherit;color:inherit;background:transparent;border:0;padding:4px 7px;border-radius:5px;cursor:pointer}
-.zx-material select{background:var(--surface);border:1px solid var(--border)}
-.zx-materials button:hover,.zx-evidence button:hover,.zx-ask-group button:hover{background:var(--hover)}
-.zx-materials button:disabled{opacity:.5;cursor:default}
+.zx-evidence{font:13px/1.6 "Microsoft YaHei",sans-serif;overflow:auto;overflow-wrap:anywhere}
+.zx-evidence button,.zx-ask-group button{font:inherit;color:inherit;background:transparent;border:0;padding:4px 7px;border-radius:5px;cursor:pointer}
+.zx-evidence button:hover,.zx-ask-group button:hover{background:var(--hover)}
 .zx-evidence{position:fixed;right:18px;bottom:42px;z-index:80;width:min(375px,calc(100vw - 36px));box-sizing:border-box;padding:16px;max-height:65vh;border:1px solid var(--border);border-radius:10px;box-shadow:var(--docs-shadow-menu);background:var(--surface);color:var(--text-primary)}
 .zx-evidence p{margin:8px 0}
 .zx-evidence summary{padding:5px 0;cursor:pointer;color:var(--color-ai-action)}

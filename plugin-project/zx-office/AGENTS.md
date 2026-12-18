@@ -2,7 +2,7 @@
 
 - 开发 Word 专业模板时参阅[模板开发指南](WORD-TEMPLATE-DEVELOPMENT.md)。开源引入模板上传的材料用于生成当前报告内容，取材与核对在内部完成，员工无需另行维护参考资料。分别记录母版可用、技能已接入和实测成稿的验收结果。
 
-- Word 单句核对只在隔离宿主设置 `ZX_WORD_EVIDENCE=1` 时开启。资料只读，按当前打开的文档保留。严格选区不读取资料。保持编辑器的原生修订和撤销。使用 Node.js 24.22.2 和已有离线依赖，运行 `npm.cmd run engine -- docs`、`npm.cmd run build`、`npm.cmd test` 和 `node scripts/home-test.mjs --word-evidence`。Windows 隔离候选设置 `ZX_OFFICE_TEST_DIR` 和 `ZX_OFFICE_TEST_SHA256` 后执行 `node scripts/desktop-test.mjs --integrated --live --word-evidence`。仅使用中性母版及试点 A、B 合成材料。用 `scripts/word-evidence-open.ps1` 的 `-Digest` 参数核对另存文件。自动代选、系统对话框人工操作和原生 Word 检查分别记载。
+- Word 材料写作与单句核对只在隔离宿主设置 `ZX_WORD_EVIDENCE=1` 时开启。每份工作台只编辑一个目标。上传材料是生成、续写、核对的只读输入，沿用输入框的附件卡片。严格选区不读取材料。保持编辑器的原生修订和撤销。使用 Node.js 24.22.2 和已有离线依赖，运行 `npm.cmd run engine -- shell`、`npm.cmd run engine -- docs`、`npm.cmd run build`、`npm.cmd test` 和 `node scripts/home-test.mjs --word-evidence`。Windows 隔离候选设置 `ZX_OFFICE_TEST_DIR` 和 `ZX_OFFICE_TEST_SHA256` 后执行 `node scripts/desktop-test.mjs --integrated --live --word-evidence` 和 `node scripts/desktop-test.mjs --integrated --live --word-draft`。仅使用中性母版及试点 A、B 合成材料。用 `scripts/word-evidence-open.ps1` 的 `-Digest` 参数核对另存文件，整篇起草时加 `-Draft`。自动代选、系统对话框人工操作和原生 Word 检查分别记载。
 
 - 开源引入评估使用 `src/templates/open-source-review/template.docx` 的中性母版，保留原生表格。更新后运行 `./scripts/minutes-preview.ps1 -Python python -OpenSource`，预览按母版 SHA-256 命名。卡片和预览首页显示完整封皮，内页单页翻阅。单位版使用 `.evidence/open-source-review.docx`、`-Local` 和 `ZX_REVIEW_LOCAL_SHA256`，带标识的母版、预览和构建产物禁止提交。用 `node scripts/home-test.mjs --open-source-review` 验证两个入口、另存重开及母版隔离。
 

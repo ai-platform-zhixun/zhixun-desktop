@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Digest)
+param([Parameter(Mandatory)][string]$Digest,[switch]$Draft)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../.evidence')).Path
 $files = @(Get-ChildItem -LiteralPath $root -File -Filter 'cowriting-*.docx' | Where-Object {
@@ -17,6 +17,10 @@ try {
     $document = $word.Documents.Open($path, $false, $true, $false)
     $text = $document.Content.Text
     $expected = '会议听取了项目组汇报。会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。请项目组跟踪验证结果。'
+    if ($Draft) {
+        $expected = '会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
+        if (!$text.Contains('星桥组件') -or $text -notmatch '5\s*个系统' -or $text.Contains('纸舟')) { throw 'Unexpected scope' }
+    }
     if (!$text.Contains($expected) -or $text.Contains('会议同意按申请范围上线。') -or !$text.Contains('【参会人员】')) {
         throw 'Unexpected paragraph or surrounding content'
     }

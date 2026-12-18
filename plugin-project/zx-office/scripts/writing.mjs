@@ -15,7 +15,7 @@ export function protectWriting(file, source, replace) {
   const change = (before, after) => { code = replace(code, before, after) }
   const append = (before, addition) => change(before, before + '\n' + addition)
   if (file.endsWith('/packages/agent-core/src/electron-transport.ts')) {
-    append('          options.start({', '            zxRun: globalThis.zxWordRun, zxSelectionOnly: globalThis.zxSelectionOnly,')
+    append('          options.start({', '            zxRun: globalThis.zxWordRun, zxSelectionOnly: globalThis.zxSelectionOnly, zxNoHistory: globalThis.zxNoHistory,')
     // Slides has a request-scoped idle watchdog in the model bridge. Keep the
     // longer IPC watchdog for lost events, without imposing a total deadline.
     change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')

@@ -86,6 +86,7 @@ async function zxExecute(editor,call,setup,execute){
       zxScopeMessage('请先选中文字并移除附件和技能。')
       return
     }
+    if(zxAssist.enabled&&zxAssist.reading.current){zxScopeMessage('正在处理附件，请稍后发送。');return}
     zxScopeMessage('')`)
     change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=zxOnly?instruction:await withSkillBodies(instruction,sentSkills)')
     change('        return loop.run(prompt, images)',`        if(zxOnly){
@@ -100,16 +101,60 @@ async function zxExecute(editor,call,setup,execute){
           const {from,to}=zxOriginal.selection
           editor.storage.aiScopeGuard.only={doc:zxOriginal.doc,from,to}
           window.zxSelectionOnly=true
+        }else if(zxAssist.enabled){
+          const job=zxJob.current
+          try{
+            const run=await zxAssist.prepare(displayInstruction,zxOriginal,trackChangesRef.current)
+            if(zxJob.current!==job||generation!==currentDocGeneration())return
+            if(zxAssist.used.current)window.zxNoHistory=true
+            if(run){
+              if(zxOriginal.doc!==editor.state.doc||!zxOriginal.selection.eq(editor.state.selection))throw Error('正文或选区已变化，请重新发送。')
+              editor.storage.aiScopeGuard.writing=run
+              if(!zxOriginal.selection.empty){
+                const {from,to}=zxOriginal.selection
+                editor.storage.aiScopeGuard.only={doc:zxOriginal.doc,from,to}
+              }
+              return loop.run(prompt+run.context,images)
+            }
+          }catch(err){
+            if(zxJob.current!==job)return
+            const text='未发送。请检查附件是否移动或变化、选区是否有效，填写模板时请先关闭修订。'
+            patchLastAssistant({text,streaming:false})
+            zxEnd(text,true)
+            setBusy(false)
+            return
+          }
         }
         return loop.run(prompt, images)`)
     change('      {zxUnified&&zxControls()}',`      {zxUnified&&zxControls()}
-      {zxAssist}
+      {zxAssist.view}
       <WordProof editor={editor} busy={busy} only={zxOnly} toggle={value=>{setZxOnly(value);zxScopeMessage('');loopRef.current?.reset()}} notice={zxScopeNotice}/>`)
     change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy,manual:attachedSkills,minutes,closeHistory,
-    expanded:open,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
+    draft:zxDraft,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
+  const zxCards=[...attachments,...zxAssist.cards]
   if (!open) {`)
-    change('    if (hideRail) return null','    if (hideRail) return zxAssist')
-    change('      <button\n        className="ai-rail"','      <>{zxAssist}<button\n        className="ai-rail"')
+    change('  const pickAttachments = async () => mergeAttachments(await window.desktop.pickAttachments())',`  const pickAttachments = async () => {
+    if(zxAssist.enabled&&(zxOnly||busy)){zxScopeMessage('请结束当前操作并关闭仅选中内容后再添加。');return}
+    const result=await window.desktop.pickAttachments()
+    if(!result)return
+    const accepted=result.accepted.filter(a=>!a.zxTicket)
+    mergeAttachments({...result,accepted})
+    if(zxAssist.enabled)await zxAssist.add(result.accepted.filter(a=>a.zxTicket))
+  }`)
+    change('  const onPasteFiles = async (files: File[]) => {',`  const onPasteFiles = async (files: File[]) => {
+    if(zxAssist.enabled){
+      const word=files.filter(f=>/\\.(docx|txt)$/i.test(f.name))
+      await zxAssist.add(word)
+      files=files.filter(f=>!word.includes(f))
+    }`)
+    change('  const removeAttachment = (path: string) =>','  const removeAttachment = (path: string) => zxAssist.remove(path)||')
+    change('hasScopeSelection || attachments.length','hasScopeSelection || zxCards.length')
+    change('                {attachments.length > 0 && (','                {zxCards.length > 0 && (')
+    change('                    {attachments.map((a) =>','                    {zxCards.map((a) =>')
+    change('className="ai-attachment-card" data-tip={a.path}', 'className="ai-attachment-card" data-tip={a.path.startsWith("word:")?a.name:a.path}')
+    change('{formatAttachmentSize(a.sizeBytes)}','{a.sizeBytes?formatAttachmentSize(a.sizeBytes):"写作附件"}')
+    change('    if (hideRail) return null','    if (hideRail) return zxAssist.view')
+    change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
       'import {WordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code

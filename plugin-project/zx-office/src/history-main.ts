@@ -49,6 +49,95 @@ function zxForkChat(wcId: number, file: unknown, target: string) {
     store.appendChatMessage(to.projectId,to.chatId,message)
 }
 
+import { randomUUID as zxTicket } from 'node:crypto'
+import { open as zxOpenSource } from 'node:fs/promises'
+
+type ZxLink={path:string;digest:string;identity:string}
+const zxGrants=new Map<string,ZxLink&{wc:number;doc?:string}>()
+function zxGrant(wc:number,source:ZxLink,doc?:string){
+  const id=zxTicket()
+  zxGrants.set(id,{wc,...source,doc})
+  while(zxGrants.size>128)zxGrants.delete(zxGrants.keys().next().value!)
+  return id
+}
+
+async function zxSourceBytes(path:string,target?:string){
+  const fd=await zxOpenSource(path,'r')
+  try{
+    const stat=await fd.stat({bigint:true})
+    if(!stat.isFile()||!stat.ino||stat.nlink!==1n||stat.size>4194304n||stat.size<1n)throw Error('附件不可用。')
+    if(target){
+      const active=await zxStat(target,{bigint:true})
+      if(active.dev===stat.dev&&active.ino===stat.ino)throw Error('不能引用本文。')
+    }
+    const data=Buffer.alloc(Number(stat.size)+1)
+    let offset=0
+    while(offset<data.length){
+      const {bytesRead}=await fd.read(data,offset,data.length-offset,offset)
+      if(!bytesRead)break
+      offset+=bytesRead
+    }
+    if(offset!==Number(stat.size))throw Error('文件正在变化。')
+    const bytes=data.subarray(0,offset)
+    return {bytes,identity:[stat.dev,stat.ino,stat.birthtimeNs].join('-'),digest:sha256Hex(bytes)}
+  }finally{await fd.close()}
+}
+
+async function zxIssueSources(wc:number,files:AttachmentAddResult){
+  const accepted=[]
+  for(const meta of files.accepted){
+    if(!/\.(docx|txt)$/i.test(meta.name)){accepted.push(meta);continue}
+    if(meta.sizeBytes>4194304){files.rejected.push(meta.name+' 超过写作附件 4 MB 限制。');continue}
+    try{
+      if(accepted.length>=6)throw Error()
+      const {identity,digest}=await zxSourceBytes(meta.path)
+      const ticket=zxGrant(wc,{path:meta.path,identity,digest})
+      accepted.push({...meta,path:ticket,zxTicket:ticket,digest})
+    }catch{files.rejected.push(meta.name+' 无法作为写作附件。')}
+  }
+  return {accepted,rejected:files.rejected}
+}
+
+async function zxSourceRequest(wc:number,file:string|null,request:{op:string;draft:string;ids?:string[];id?:string}){
+  const current=zxDocs.get(wc)
+  if(file&&(!current||current.file!==file||current.hash!==docDiskStates.get(wc)?.get(file)?.hash))throw Error('文档已变化。')
+  if(!/^[a-f0-9-]{36}$/.test(request.draft))throw Error('无效草稿。')
+  const draft='draft:'+request.draft
+  const doc=file?current!.id:draft
+  const history=zxHistory()
+  if(request.op==='sources-list'&&file){
+    return history.sourceLinks(doc).map(link=>({
+      name:basename(link.path),digest:link.digest,zxTicket:zxGrant(wc,link,doc)
+    }))
+  }
+  function allowed(id:string){
+    const grant=zxGrants.get(id)
+    if(!grant||grant.wc!==wc||grant.doc&&grant.doc!==doc&&grant.doc!==draft)throw Error('附件已失效。')
+    return grant
+  }
+  if(request.op==='sources-read'&&request.id){
+    const grant=allowed(request.id)
+    grant.doc=doc
+    const data=await zxSourceBytes(grant.path,file??undefined)
+    if(data.identity!==grant.identity||data.digest!==grant.digest||zxGrants.get(request.id)!==grant||
+       file&&zxDocs.get(wc)!==current)throw Error('附件已变化，请重新添加。')
+    return data.bytes.toString('base64')
+  }
+  if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=6){
+    const links=request.ids.map(allowed)
+    history.setSourceLinks(doc,links.map(({path,identity,digest})=>({path,identity,digest})))
+    for(const grant of links)grant.doc=doc
+    for(const [id,g] of zxGrants)if(g.wc===wc&&g.doc===doc&&!request.ids.includes(id))zxGrants.delete(id)
+    return true
+  }
+  if(request.op==='sources-release'&&request.id){
+    allowed(request.id)
+    zxGrants.delete(request.id)
+    return true
+  }
+  throw Error('附件操作无效。')
+}
+
 function zxRegisterHistory() {
   ipcMain.handle('docs:zx-save-map', async (event,request) => {
     if(tornDownWcIds.has(event.sender.id)||!request)throw Error('文档已关闭。')
@@ -64,6 +153,8 @@ function zxRegisterHistory() {
     if (tornDownWcIds.has(wc) || !request) throw Error('文档已关闭。')
     const {op,file} = request
     if (file !== null && (typeof file !== 'string' || !canDocWrite(wc,file))) throw Error('文档已切换。')
+    if(process.env.ZX_WORD_EVIDENCE==='1'&&typeof op==='string'&&op.startsWith('sources-'))
+      return zxSourceRequest(wc,file,request)
     const history = zxHistory()
     if(op==='document'){
       const current=zxDocs.get(wc)

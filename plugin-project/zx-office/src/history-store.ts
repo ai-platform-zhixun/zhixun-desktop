@@ -40,6 +40,27 @@ export class WordHistory {
     )
   }
 
+  // A saved document remembers protected file references, never source text.
+  // Lazy setup keeps the existing save and recovery store usable if setup fails.
+  private materialTable(){
+    this.db.exec('CREATE TABLE IF NOT EXISTS word_sources_v1 (doc TEXT PRIMARY KEY, links BLOB NOT NULL)')
+  }
+  sourceLinks(doc:string):{path:string;digest:string;identity:string}[]{
+    this.materialTable()
+    const row=this.db.prepare('SELECT links FROM word_sources_v1 WHERE doc=?').get(doc)
+    if(!row)return []
+    const data=JSON.parse(this.protection.decryptString(Buffer.from(row.links as Uint8Array)))
+    if(data.doc!==doc||!Array.isArray(data.links)||data.links.length>6)throw Error('文档附件关联已失效。')
+    return data.links
+  }
+  setSourceLinks(doc:string,links:{path:string;digest:string;identity:string}[]){
+    this.materialTable()
+    if(!links.length){this.db.prepare('DELETE FROM word_sources_v1 WHERE doc=?').run(doc);return}
+    if(links.length>6)throw Error('附件过多。')
+    const data=this.protection.encryptString(JSON.stringify({doc,links}))
+    this.db.prepare('INSERT OR REPLACE INTO word_sources_v1 VALUES(?,?)').run(doc,data)
+  }
+
   /** @param v Complete DOCX and a bounded text preview. @returns Opaque version ID. */
   put(v: Version): string {
     if (!['draft','before','manual'].includes(v.kind) || !/^[a-f0-9-]{36}$/.test(v.session) ||

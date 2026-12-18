@@ -5,11 +5,15 @@ import {grammarState,setGrammarFindings,ignoreGrammarFinding,applyGrammarSuggest
 import {fetchSynonyms} from 'zx:synonyms'
 import {clearAiScope} from 'zx:guard'
 import {layoutAuditNote,sectionOfBlock,textColumnWidthTwips,DEFAULT_TEXT_WIDTH_TWIPS} from 'zx:layout'
+import {fillMinutes} from './committee-panel.tsx'
+import {draftTool,minutesFields} from './word-draft.ts'
+import {guardDocumentTool} from './write-guard.ts'
 import './word-proof.css'
 
 export function clearSelectionRun(editor){
   if(!editor||editor.isDestroyed)return
   delete editor.storage.aiScopeGuard.only
+  delete editor.storage.aiScopeGuard.writing
   delete window.zxSelectionOnly
   clearAiScope(editor)
 }
@@ -20,10 +24,18 @@ export function proofSkill(getEditor,compose,id,intro,skills){
   const full=compose(id,intro,skills)
   const docs=skills.find(s=>s.id==='docx')
   const scope=()=>getEditor().storage.aiScopeGuard.only
+  const writing=()=>getEditor().storage.aiScopeGuard.writing
   return {
     id,
-    get systemPrompt(){return scope()?'仅处理用户选中的内容。selected 是原文，startIndex 和 endIndex 为起止段落编号。需要修改时使用匹配的替换工具，一次完成。未提供可用工具时只给出建议。不得读取其他内容。':full.systemPrompt},
+    get systemPrompt(){
+      const run=writing()
+      if(run?.mode==='minutes')return '你负责起草技术架构委员会会议纪要。必须调用一次 draft_minutes 填写当前模板的空缺，勿覆盖原文。正文按会后纪要时点拟写。汇报情况只写项目组申请的数量、环境和实施要点，不写会前的“尚待审议”等流程状态。不得在正文或答复里显示内部片段编号。只能依据与申请标题相符的主持人总结填写结论。工具返回后简要列出尚待确认的信息。'
+      if(run?.mode==='answer')return '根据正文和附件回答问题，不修改文档。'
+      return scope()?'仅处理用户选中的内容。selected 是原文，startIndex 和 endIndex 为起止段落编号。需要修改时使用匹配的替换工具，一次完成。未提供可用工具时只给出建议。不得读取其他内容。':full.systemPrompt},
     get tools(){
+      const run=writing()
+      if(run?.mode==='answer')return []
+      if(run?.mode==='minutes')return run.doc===getEditor().state.doc?[draftTool]:[]
       const only=scope()
       if(!only)return full.tools
       if(only.doc!==getEditor().state.doc)return []
@@ -31,11 +43,27 @@ export function proofSkill(getEditor,compose,id,intro,skills){
     },
     buildContext:()=> (scope()?docs:full).buildContext(),
     executeTool(call,signal){
-      if(scope()&&!this.tools.some(t=>t.name===call.name))
+      const run=writing()
+      if(run?.mode==='minutes'&&call.name===draftTool.name){
+        const editor=getEditor()
+        return guardDocumentTool(editor,call,signal,()=>{
+          try{
+            if(run.doc!==editor.state.doc||!editor.isEditable||editor.view.composing)throw Error('文档状态已变化。')
+            const fields=minutesFields(run.materials,call.input)
+            for(const field of fields.keys())if(!run.slots[field])fields.delete(field)
+            const count=fillMinutes(editor,run.slots,fields)
+            const summary='已填写 '+count+' 处，未保存。'
+            return {summary,mutated:true,output:summary+'已填写'+[...fields.keys()].join('、')+'。其他内容保留，停止调用工具。'}
+          }catch(err){
+            return {isError:true,mutated:false,summary:'未填写纪要',output:err instanceof Error?err.message:'请核对模板。'}
+          }
+        })
+      }
+      if((scope()||run)&&!this.tools.some(t=>t.name===call.name))
         return {isError:true,mutated:false,summary:'操作超出选区',output:'仅允许修改本次选中的文字。'}
       return (scope()?docs:full).executeTool(call,signal)
     },
-    verifyResponse:(...args)=>scope()?undefined:full.verifyResponse?.(...args)
+    verifyResponse:(...args)=>scope()||writing()?undefined:full.verifyResponse?.(...args)
   }
 }
 

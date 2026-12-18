@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {evidenceRequest,identify,lines,resolveFinding} from '../src/word-evidence.ts'
 
+import {materialContext,minutesFields,writingMode} from '../src/word-draft.ts'
+
 const original='会议同意按申请范围上线。'
 function source(name,text){
   return {name,purpose:identify(name,text),pieces:lines(text).map((p,i)=>({...p,id:name+i}))}
@@ -30,4 +32,32 @@ test('proposal alone, conflict, invented references and extra tools never yield 
   for(const items of [[a],[a,b,b],[c,b],[a,source('b','主持人总结  山岚组件本次同意上线。')]])
     assert.equal(check(items).replacement,undefined)
   for(const raw of ['{}','{"decision":','null','[]','操作已完成'])assert.equal(resolveFinding(raw,[a,b],original).replacement,undefined)
+})
+
+test('draft only assigns a meeting decision from the unique chair summary matching the application',()=>{
+  const input={topic:'山岚组件试点',report:'项目组申请在 7 个系统试点并接入生产。',decision:'b2'}
+  assert.equal(minutesFields([b,c,a],input).get('会议结论及意见'),'会议仅同意在测试环境对 4 个系统开展验证，未批准接入生产环境。')
+  for(const materials of [[a],[a,b,b],[a,b,source('d','主持人总结  山岚组件本次同意全部上线。')]])
+    assert.deepEqual([...minutesFields(materials,input).keys()],['议题','汇报情况'])
+  for(const decision of ['b1','b3','a1','unknown',''])
+    assert.equal(minutesFields([a,b],{...input,decision}).has('会议结论及意见'),false)
+  for(const status of ['尚待审议','尚待会议审议','尚未上会讨论']){
+    const prior={...input,report:input.report+status+'。'}
+    assert.throws(()=>minutesFields([a,b],prior),/会前待审/)
+    assert.equal(minutesFields([a],prior).size,2)
+  }
+  for(const report of ['会议同意申请','申请在 22 个系统试点。',''])
+    assert.throws(()=>minutesFields([a,b],{...input,report}))
+})
+test('material input excludes examples and local paths and distinguishes drafting, selection and discussion',()=>{
+  const body=materialContext([{...a,name:'private.docx',path:'local/path'},b,c])
+  assert.doesNotMatch(body,/上期|private|local\/path/)
+  assert.match(body,/项目组申请/)
+  assert.match(body,/主持人总结/)
+  assert.throws(()=>materialContext([c]))
+  assert.throws(()=>materialContext([source('x','甲'.repeat(66000))]))
+  assert.equal(writingMode('起草一份完整纪要',true,false),'minutes')
+  assert.equal(writingMode('根据材料生成修改后的句子',true,true),'selection')
+  assert.equal(writingMode('请起草纪要，不要修改原文',true,false),'answer')
+  assert.equal(writingMode('请起草一份报告',false,false),'normal')
 })

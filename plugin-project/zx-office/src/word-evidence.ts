@@ -40,15 +40,23 @@ export function resolveFinding(raw:string,items:Material[],original:string):Find
   if(!proposal||!/(?:申请|提请).{0,60}\d+/.test(proposal.text))return invalid
   const decision=records[0].pieces.find(p=>p.id===result.decision)
   if(!decision)return invalid
+  const replacement=chairConclusion(items,decision)
+  if(!replacement)return invalid
+  quotes.push(decision)
+  if(result.status==='consistent'||original===replacement)return {reason:'核对结果未发现差异，请对照原文确认。',quotes}
+  return {reason:'申请范围与会议结论不一致。请以主持人总结为准。',quotes,replacement}
+}
+
+export function chairConclusion(items:Material[],decision:Passage){
+  const proposals=items.filter(m=>m.purpose==='申请')
+  const records=items.filter(m=>m.purpose==='会议记录')
+  if(proposals.length!==1||records.length!==1)return
   // First pilot only supports an explicit, unambiguous chair summary.
   const title=proposals[0].pieces[0].text
   const summaries=records[0].pieces.filter(p=>/^主持人(?:总结|小结)[：:\s]/.test(p.text))
   const summary=decision.text.replace(/^主持人(?:总结|小结)[：:\s]+/,'')
   const match=/^([^，。；\s]{2,40}?)(?:本次|本次会议)?((?:仅|原则上)?同意[^。！？\n]{2,180}。)$/.exec(summary)
   if(!match||!title.includes(match[1])||!summaries.includes(decision)||!/[0-9]/.test(match[2])||
-    summaries.filter(p=>p.text.includes(match[1])).length!==1)return invalid
-  quotes.push(decision)
-  const replacement='会议'+match[2]
-  if(result.status==='consistent'||original===replacement)return {reason:'核对结果未发现差异，请对照原文确认。',quotes}
-  return {reason:'申请范围与会议结论不一致。请以主持人总结为准。',quotes,replacement}
+    summaries.filter(p=>p.text.includes(match[1])).length!==1)return
+  return '会议'+match[2]
 }
