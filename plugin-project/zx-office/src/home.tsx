@@ -1,9 +1,9 @@
 import {Icon,Doc} from './home-icons'
 export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
-import {WordHome} from './word-home'
-import type {WordTemplate} from './word-templates'
-import {Stationery,Slide,Paper,Sheet,cells} from './home-art'
+import {WordHome,WordPaper} from './word-home'
+import {wordTemplates,type WordTemplate} from './word-templates'
+import {Stationery,Slide,Sheet,cells} from './home-art'
 import {kinds,pages,titles,modes,examples,templates,instruction,type Draft,type Page} from './home-tasks.ts'
 
 export const labels={docs:'Word 文档',sheets:'Excel 工作簿',slides:'PPT 演示文稿'} as const
@@ -26,7 +26,7 @@ function loadStars():string[]{
   try{const a=JSON.parse(localStorage.getItem(starKey)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}
 }
 function Preview({kind,index}:{kind:Kind;index:number}){
-  if(kind==='docs')return <Paper title={templates.docs[index][0]}/>
+  if(kind==='docs')return <WordPaper item={wordTemplates[index]}/>
   if(kind==='slides')return <Slide title={templates.slides[index][0]} theme={index} sub="示例版式"/>
   return <Sheet data={sheetSamples[index]}/>
 }

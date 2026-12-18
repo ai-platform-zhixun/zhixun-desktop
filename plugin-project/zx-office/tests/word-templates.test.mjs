@@ -3,16 +3,11 @@ import assert from 'node:assert/strict'
 import {categories,personalTemplate,visitLabel,wordTemplates} from '../src/word-templates.ts'
 import {templates} from '../src/home-tasks.ts'
 
-test('each Word category and every handoff from the shared shelf opens an editable outline',()=>{
-  assert.equal(new Set(wordTemplates.map(item=>item.id)).size,wordTemplates.length)
-  for(const category of categories.slice(1))assert.ok(wordTemplates.some(item=>item.category===category))
-  for(const [title] of templates.docs)assert.equal(wordTemplates.filter(item=>item.title===title).length,1)
-  for(const item of wordTemplates){
-    if(item.id==='committee-minutes')assert.match(item.text,/^【注意保管】\n# 技术架构委员会\n# 会议纪要/)
-    else assert.match(item.text,/^# .+\n## 一、/)
-    assert.match(item.text,/【.+】/)
-    assert.ok(item.text.length<100000)
-  }
+test('Word shortcuts and both catalogs use the same deployed master',()=>{
+  assert.deepEqual(wordTemplates.map(item=>item.id),['committee-minutes'])
+  assert.deepEqual(categories,['全部','会议管理'])
+  assert.deepEqual(templates.docs,[['技术架构委员会会议纪要','会议管理']])
+  assert.match(wordTemplates[0].text,/^【注意保管】\n# 技术架构委员会\n# 会议纪要/)
 })
 
 test('private templates reject blank or invalid fields and preserve user-provided text as text',()=>{

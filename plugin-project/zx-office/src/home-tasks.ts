@@ -1,3 +1,5 @@
+import {wordTemplates} from './word-templates.ts'
+
 export const kinds=['docs','sheets','slides'] as const
 export type Kind=typeof kinds[number]
 export const pages=['home',...kinds,'templates'] as const
@@ -12,12 +14,7 @@ export const examples={
   slides:'向经营班子汇报本月销售情况，重点说明目标达成情况和下月计划。'
 }
 export const templates={
-  docs:[
-    ['经营会议通知','写明参会范围、议题、时间、材料要求与落款。缺少的关键信息标记为待确认。'],
-    ['会议纪要','按议题、讨论情况、会议决定、责任人、期限整理纪要。区分提议和已确认的决定。'],
-    ['事项请示','按请示缘由、依据、拟办方案、请示事项和落款组织，集中说明一件事。'],
-    ['经营分析报告','按经营概况、目标达成、偏差分析、改进计划组织，列明关键数字的出处。']
-  ],
+  docs:wordTemplates.map(item=>[item.title,item.category]),
   sheets:[
     ['经营指标月表','字段包括部门、目标、实收和完成率。计算完成率，目标为零时标记待核对，汇总行按总额相除。'],
     ['收支对账表','按账单号核对应收、实收和差额。保留原编号，列出重复和未匹配记录。'],

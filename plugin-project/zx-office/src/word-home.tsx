@@ -2,7 +2,6 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Icon,Doc} from './home-icons'
 import type {HomeProps,Recent} from './home'
 import {categories,personalTemplate,visitLabel,wordTemplates,type WordTemplate} from './word-templates'
-import {templates} from './home-tasks'
 
 const tabs=[['模板中心','grid'],['最近文件','clock'],['我的收藏','star'],['我的模板','folder']] as const
 const storageKey='zx-office.word-templates.v1'
@@ -19,24 +18,13 @@ function readLibrary():Library{
   throw Error('无法读取个人模板，请检查本地存储。')
 }
 
-function Paper({item}:{item:WordTemplate}){
+export function WordPaper({item}:{item:WordTemplate}){
   if(item.id==='committee-minutes')return <span className="wh-paper wh-minutes" aria-hidden="true">
     {item.text.split('\n').map((line,i)=><span key={i}>{line.replace(/^# /,'')}</span>)}
   </span>
-  const annual=item.id==='annual'
-  return <span className={'wh-paper wh-'+item.tone} aria-hidden="true">
-    {annual?<span className="wh-cover"><b>年度工作总结</b><small>年度回顾　工作成效　重点计划</small>
-      <svg viewBox="0 0 200 150" width="100%" fill="none" stroke="currentColor" strokeWidth=".6">
-        {[[24,79,39],[67,46,42],[119,9,51],[175,67,34]].map(([x,y,w])=><g key={x}>
-          <path d={`M${x} 134V${y+10}l${w*.6} -10 ${w*.4} 10V134M${x+w*.6} ${y}V134`}/>
-          {Array.from({length:9},(_,i)=><path key={i} d={`M${x+i*w*.1} ${y+(i<=6?10-i*10/6:(i-6)*2.5)}V135`}/>)}
-        </g>)}
-        <path fill="#b3d5f8" d="M0 100 200 142V150H0Z"/><path fill="#1854a4" d="M0 145 200 109V150H0Z"/>
-      </svg></span>:<>
-      {item.id==='notice'&&<strong>集团文件</strong>}
+  return <span className="wh-paper wh-plain" aria-hidden="true">
       {item.text.split('\n').slice(0,18).map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:
         line.startsWith('## ')?<em key={i}>{line.slice(3)}</em>:<span key={i}>{line}</span>)}
-    </>}
   </span>
 }
 
@@ -71,8 +59,7 @@ export function WordHome(p:Props){
     return ()=>clearInterval(id)
   },[])
   useEffect(()=>{
-    const name=templates.docs[current.template]?.[0]
-    const item=wordTemplates.find(t=>t.title===name)
+    const item=wordTemplates[current.template]
     if(item){current.template=-1;preview(item)}
   },[current])
   useEffect(()=>{
@@ -93,10 +80,10 @@ export function WordHome(p:Props){
   const {stars=[],mine=[]}=library||{}
   const matches=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const results=(tab===3?mine:tab===2?[...wordTemplates,...mine].filter(t=>stars.includes(t.id)):
-    wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matches(t.title+' '+t.category))
+    wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matches(t.title+' '+t.category+(t.id==='committee-minutes'?' 技委会纪要':'')))
   const files=p.recent.filter(f=>(tab!==2||p.flagged(f))&&(!folder||f.folder===folder)&&matches(f.folder+'\\'+f.name))
   const hasResume=p.sessions.some(s=>s.kind==='docs')||p.recent.length>0
-  const shortcuts=(hasResume?['committee-minutes','minutes','summary']:['committee-minutes','minutes','summary','request','analysis'])
+  const shortcuts=wordTemplates.slice(0,1)
   const use=(item:WordTemplate)=>{
     close()
     p.enter('new','docs',undefined,undefined,item)
@@ -114,21 +101,20 @@ export function WordHome(p:Props){
       <div className={'wh-quick'+(hasResume?' wh-active':'')}>
         <button disabled={blocked} onClick={()=>p.enter('new','docs')}><span className="wh-blank"><Icon id="plus" size={22}/></span>空白文档</button>
         <Resume p={p} now={now}/>
-        {shortcuts.map(id=>{
-          const item=wordTemplates.find(t=>t.id===id)!
-          return <button key={id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}><Paper item={item}/>{id==='committee-minutes'?'技委会纪要':item.title}</button>
-        })}
+        {shortcuts.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
+          <WordPaper item={item}/>{item.id==='committee-minutes'?'技委会纪要':item.title}
+        </button>)}
       </div>
       <div className="wh-tabs" role="group" aria-label="文档导航">
         {tabs.map(([name,icon],i)=><button key={name} aria-pressed={tab===i} onClick={()=>{select(i);search('');choose('')}}><Icon id={icon} size={20}/>{name}</button>)}
       </div>
-      {tab===0&&<div className="wh-categories">{categories.map(name=><button key={name} aria-pressed={category===name} onClick={()=>filter(name)}>{name}</button>)}</div>}
+      {tab===0&&categories.length>2&&<div className="wh-categories">{categories.map(name=><button key={name} aria-pressed={category===name} onClick={()=>filter(name)}>{name}</button>)}</div>}
       {tab===3&&<button className="wh-add" disabled={!library} onClick={()=>edit(true)}><Icon id="plus"/>新建个人模板</button>}
       {tab!==1&&!!results.length&&<div className="wh-gallery">{results.map(item=>{
         const starred=stars.includes(item.id)
         return <div key={item.id}>
           <button className="wh-preview" title={item.title} onClick={()=>preview(item)}>
-            <span className="wh-mat"><Paper item={item}/></span><span>{item.title}</span>
+            <span className="wh-mat"><WordPaper item={item}/></span><span>{item.title}</span>
           </button>
           <button className="zx-star" aria-pressed={starred} disabled={!library} aria-label={(starred?'取消收藏模板 ':'收藏模板 ')+item.title}
             onClick={()=>save({mine,stars:starred?stars.filter(id=>id!==item.id):[item.id,...stars]})}><Icon id="star"/></button>
@@ -168,10 +154,9 @@ export function WordHome(p:Props){
         <footer><button type="button" onClick={close}>取消</button><button type="submit">保存模板</button></footer>
       </form>:selected&&<>
         <h2>{selected.title}</h2>
-        {selected.id==='notice'&&<p>此为结构示例，正式发文请核对单位批准的格式。</p>}
         {selected.id==='committee-minutes'?<>
           <p>含套红版式和纪要校核。进入工作台后可填写会议信息，或请智询根据记录起草。</p>
-          <div className="wh-minutes-preview"><Paper item={selected}/></div>
+          <div className="wh-minutes-preview"><WordPaper item={selected}/></div>
         </>:<div className={'wh-body wh-'+selected.tone}>{selected.text.split('\n').map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:line.startsWith('## ')?<strong key={i}>{line.slice(3)}</strong>:<div key={i}>{line||'　'}</div>)}</div>}
         {error&&<p role="alert">{error}</p>}
         <footer>{mine.includes(selected)&&<button className="wh-delete" onClick={()=>{

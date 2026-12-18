@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- v0.27.2 起，Word 常用、模板中心和全部办公模板共用 `src/word-templates.ts` 的真实内置模板清单。只展示实际接入的母版，个人模板独立保存。仅有一个分类时隐藏分类筛选，不恢复预置示例。运行 `node scripts/home-test.mjs --tasks --word-home`、追加 `--first-visit`，以及 `node scripts/home-test.mjs --tasks` 核对旧收藏、空白新建和跨页面入口。
+
 - v0.27.0 起，技术架构委员会纪要走原生 DOCX 新建。通用母版、Skill、体例、正反例和校核脚本在 `src/skills/committee-minutes`。本地单位版只用 `.evidence/committee-minutes.docx`，构建 docs 前提供已核对的 `ZX_MINUTES_LOCAL_SHA256`，禁止提交原件、真实名称版本和历史人名。运行 `node --test tests/committee.test.mjs`、`node scripts/home-test.mjs --committee`、`node scripts/home-test.mjs --tasks --word-home`。候选桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home --committee`，仅在获准隔离环境另跑 `--integrated --live --committee-live`，此路径限定使用仓库中的中性合成样本。详见 [委员会纪要](COMMITTEE-MINUTES.md)。
 
 - v0.24.1 起，办公首页和 Word 欢迎页都不挂载对话或任务输入控件。办公首页直接展示三类工作台入口与文件列表。表格和演示专业页保留任务输入。运行 `node scripts/home-test.mjs`，桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home` 核对。

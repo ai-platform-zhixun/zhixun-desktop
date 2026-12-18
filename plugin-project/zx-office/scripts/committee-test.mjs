@@ -52,7 +52,7 @@ export async function verifyMinutes({page,out,app}){
   const click=fileAction(page)
   await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
   const home=page.locator('.wh-home')
-  await home.getByRole('button',{name:'会议管理',exact:true}).click()
+  assert.equal(await home.locator('.wh-preview').count(),1)
   await home.locator('.wh-preview').filter({hasText:skillName}).click()
   await home.getByRole('button',{name:'使用模板'}).click()
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
