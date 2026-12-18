@@ -19,6 +19,8 @@ test('only original sentence and active primary sources go to the model',()=>{
   assert.deepEqual(Object.keys(request),['system','user'])
   assert.ok(!request.user.includes('上期'))
   assert.equal(JSON.parse(request.user).原句,original)
+  assert.deepEqual(JSON.parse(request.user).同议题总结编号,['b2'])
+  assert.deepEqual(JSON.parse(evidenceRequest(original,[a,c],[]).user).同议题总结编号,[])
   const result=check([b,c,a])
   assert.equal(result.replacement,'会议仅同意在测试环境对 4 个系统开展验证，未批准接入生产环境。')
   assert.equal(result.quotes[1].location,'第 4 行')
@@ -75,6 +77,7 @@ test('late chair summaries retain source positions and conflicting records are b
     assert.ok(limited)
     const body=evidenceRequest(original,selected,[]).user
     assert.ok(body.includes('3 个系统')&&!body.includes('会议开场'))
+    assert.deepEqual(JSON.parse(body).同议题总结编号.sort(),['b2','late2'])
     const conflict=check(selected,{status:'conflict'})
     assert.equal(conflict.replacement,undefined)
     assert.equal(conflict.quotes.length,2)

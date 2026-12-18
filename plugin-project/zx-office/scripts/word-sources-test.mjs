@@ -197,10 +197,16 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
       assert.equal(await chips.count(),0)
       await editor.evaluate(()=>{
         const api=window.desktop,stream=api.aiStream
-        window.inputs=[]
+        // A live workbench can keep the same iframe across multiple documents.
+        const inputs=[]
+        window.finishAudit=()=>{
+          api.aiStream=stream
+          delete window.finishAudit
+          return inputs
+        }
         api.aiStream=req=>{
           const {messages,tools}=req
-          window.inputs.push({selectedOnly:messages.length===1&&!/OLD-718|云帆组件|请项目组跟踪|听取了项目组/.test(messages[0].text),
+          inputs.push({selectedOnly:messages.length===1&&!/OLD-718|云帆组件|请项目组跟踪|听取了项目组/.test(messages[0].text),
             readOnly:!req.zxRun&&!tools.length})
           return stream(req)
         }
@@ -219,9 +225,9 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
       const checks=group==='A'?!adopt&&status.includes('缺少'):
         group==='ABD'?!adopt&&['2 个系统','3 个系统'].every(n=>quotes.some(q=>q.includes(n))):
         adopt===1&&result.includes('会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。')
-      const inputs=await editor.evaluate(()=>window.inputs)
+      const inputs=await editor.evaluate(()=>window.finishAudit())
       const valid=checks&&inputs.length===1&&inputs[0].selectedOnly&&inputs[0].readOnly
-      console.log('R03',group,i+1,order,valid?'PASS':'FAIL',status,inputs)
+      console.log('R03',group,i+1,order,valid?'PASS':'FAIL',status,{checks,inputs})
       if(!valid)failures.push(group+'-'+(i+1))
       assert.equal(await editor.innerText(),original)
       assert.equal(await digest(copy),await digest(source))
