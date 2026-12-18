@@ -19,9 +19,10 @@ export async function mountWordFixture(file:string,profile:string){
   host.effect(()=>host.llm.registerAdapter(['mock'],adapter))
   const agents=new Map()
   const titles=new Map()
+  let preferred={provider:'mock',model:'mock'}
   const create=async({sessionId,workspaceId}:{sessionId:string;workspaceId?:string})=>{
     if(workspaceId!==undefined)assert.equal(workspaceId,'documents')
-    agents.set(sessionId,await host.agentLoop.create(SessionId(sessionId),{provider:'mock',model:'mock'}))
+    agents.set(sessionId,await host.agentLoop.create(SessionId(sessionId),{...preferred}))
     return {sessionId}
   }
   const source=randomUUID()
@@ -67,13 +68,20 @@ export async function mountWordFixture(file:string,profile:string){
     },
     sessions:{flush:async()=>true},
     sessionController:{create,resolveAgent:async(id:string)=>({agent:agents.get(id)}),
+      modelCatalog:async()=>({managedSelection:true,default:preferred,failures:[],
+        groups:[{id:'mock',name:'测试服务',models:[{id:'mock',name:'初始模型'},{id:'other',name:'备用模型'}]}]}),
+      setManagedModel:async({sessionId,provider,model}:{sessionId?:string;provider:string;model:string})=>{
+        preferred={provider,model}
+        if(sessionId)agents.get(sessionId).model.select(preferred)
+        return {selected:preferred}
+      },
       rename:async({sessionId,title}:{sessionId:string;title:string})=>titles.set(sessionId,title),
       list:async()=>({items:[...titles].map(([sessionId,title])=>({sessionId,projections:{values:{title}}}))})}
   }
   const previous=process.env.DSH_HOME
   process.env.DSH_HOME=dirname(profile)
   try{
-    apply({get:(name:keyof typeof services)=>services[name],on:host.on.bind(host),
+    apply({get:(name:keyof typeof services)=>services[name],on:host.on.bind(host),emit:host.emit.bind(host),
       logger:{warn:()=>{}},effect:(start:()=>()=>Promise<void>)=>{dispose=start()}} as unknown as Parameters<typeof apply>[0])
   }finally{
     if(previous===undefined)delete process.env.DSH_HOME

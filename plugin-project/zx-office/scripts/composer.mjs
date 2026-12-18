@@ -1,14 +1,21 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 
-// The workbenches are isolated frames. Bring in just the desktop action's SVGs,
-// rules and resolved colors at build time, without loading the host UI runtime.
+// Isolated editor frames need their own desktop tokens and icon symbols.
 const client = new URL('../../../packages/client/', import.meta.url)
+const picker = JSON.stringify(fileURLToPath(new URL('../src/model-picker.tsx',import.meta.url)).replaceAll('\\','/'))
 const bar = 'ui-conversation/src/client/skeleton/InputBar'
 const load = path => readFileSync(new URL(path, client), 'utf8').replaceAll('\r\n', '\n')
 const source = load(bar + '.tsx')
 const styles = load(bar + '.module.css')
 const theme = load('ui-theme/src/styles/design-platform.css')
+const tokens = [load('ui-theme/src/styles/base.css'),theme,load('ui-theme/src/styles/gradient-shadow-text.css')]
+  .join('\n').replace('  background-color: var(--dsw-alias-bg-base);','')
+const darkRules = tokens.match(/^body\[data-ds-dark-theme\][^{]*\{[^}]*\}/gm).join('\n')
+const modelTheme = tokens.replaceAll('body[data-ds-dark-theme]',"html[data-theme='dark'] body")
+  + '\n@media (prefers-color-scheme: dark) {\n'
+  + darkRules.replaceAll('body[data-ds-dark-theme]',"html:not([data-theme='light']) body") + '\n}'
 
 function required(text, pattern) {
   const match = text.match(pattern)
@@ -33,6 +40,11 @@ const light = palette('body')
 const dark = palette('body[data-ds-dark-theme]')
 const selector = '.ai-input-footer .ai-send-btn'
 const css = `
+${modelTheme}
+.zx-model { min-width:0; order:1; margin-left:auto; font-family:var(--dsw-font-family); }
+.zx-model button[aria-haspopup="menu"] { max-width:100%; font-family:inherit; }
+.ai-input-footer:has(.zx-model) .ai-send-btn { order:2; margin-left:0; flex-shrink:0; }
+[data-menu-material] { font-family:var(--dsw-font-family); }
 ${selector} {
   ${light}
   ${required(styles, /^\.primary \{([^}]+)\}/m)}
@@ -116,7 +128,11 @@ export function withComposer(file, code, replace) {
   change('              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}\n')
   change('  AiModelPicker,\n  type AiModelPickerBridge,\n')
   change(required(code, /(const MODEL_BRIDGE: AiModelPickerBridge = \{[^]*?\n\}\n\n)/))
-  change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n')
+  const props = file.includes('/docs/') ? 'key={zxLoadingList?"loading":zxId} scope={zxBound.current} locked={busy || zxLoadingList || (zxUnified && !zxBound.current)}' :
+    file.includes('/sheets/') ? 'locked={aiBusy}' : 'locked={busy}'
+  change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n',
+    '              <OfficeModelPicker '+props+' />\n')
+  code='import { OfficeModelPicker } from '+picker+'\n'+code
   change(required(code, /(import sendEnterOn [^\n]+\nimport sendEnterOff [^\n]+\nimport sendStop [^\n]+\n)/))
   if(file.includes('/apps/slides/')){
     change('<img src={sendStop} alt="" aria-hidden />',stop)

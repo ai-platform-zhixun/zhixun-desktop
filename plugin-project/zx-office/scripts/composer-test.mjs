@@ -19,6 +19,8 @@ export async function verifyComposer({app, page, frame, out, click, recent, prof
   }
   await box.waitFor()
   assert.equal(await frame.locator('.ai-model-picker,.ai-model-pop,.ai-model-chip').count(),0)
+  const picker=frame.locator('.zx-model button[aria-haspopup=menu]:visible').first()
+  await picker.waitFor()
   await box.evaluate((el, sheets)=>{
     const listeners=new Set()
     Object.assign(sheets ? window.desktopApi : window.desktop, {
@@ -59,11 +61,13 @@ export async function verifyComposer({app, page, frame, out, click, recent, prof
   }
   await button.click()
   await frame.locator('.ai-stop-btn svg rect').first().waitFor()
+  assert.ok(await picker.isDisabled())
   await page.waitForTimeout(400)
   await shot('stop')
   await box.evaluate(()=>window.zxAnswer())
   await frame.getByText('已收到测试消息。',{exact:true}).first().waitFor()
   await frame.locator('.ai-stop-btn').waitFor({state:'detached'})
+  assert.ok(await picker.isEnabled())
   if(!sheets) {
     const chats=join(profile,'projects/default/chats')
     await page.waitForTimeout(550)

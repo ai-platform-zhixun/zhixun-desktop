@@ -14,6 +14,8 @@ for (const kind of ['docs','sheets','slides']) {
       return text.replace(from,() => to)
     }
     const code = withComposer(file,source,replace)
+    assert.match(code,/<OfficeModelPicker /)
+    assert.doesNotMatch(code,/AiModelPicker|MODEL_BRIDGE|openAiModelSettings/)
     assert.equal(source.match(/<AiUsageChip\b/g)?.length,2)
     assert.doesNotMatch(code,/AiUsageChip|ai-message-usage|ai-usage-chip/)
     assert.equal(code.match(/sessionUsage|runUsageRef|onUsage|addTokenUsage|AiTokenUsageView/g),null)

@@ -74,6 +74,18 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   }
   const one='第一项复核。付款期限按 45 天复核。请只回答“收到”，不要修改文件。'
   const two='第二项汇报。请只回答“收到”，不要修改文件。'
+  const model=frame.locator('.zx-model button:enabled')
+  const change=async name=>{
+    await model.click()
+    await frame.getByRole('menuitem',{name:/模型/}).click()
+    await frame.getByRole('menuitemradio',{name,exact:true}).click()
+    await model.getByText(name,{exact:true}).waitFor()
+  }
+  if(fixture){
+    await model.getByText('初始模型').waitFor()
+    await change('备用模型')
+    assert.equal(await current(),'')
+  }
   await submit(one)
   const id=await current()
   assert.ok(id)
@@ -97,6 +109,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await submit(two)
   const second=await current()
   assert.notEqual(id,second)
+  if(fixture)await change('初始模型')
   await click('新建')
   await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
   await click('文档首页')
@@ -109,6 +122,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await editor.click()
   await menu.waitFor({state:'hidden'})
   await choose(id)
+  if(fixture)await model.getByText('备用模型').waitFor()
   await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:two}).count(),0)
   await click('新建')
@@ -119,6 +133,10 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await waitReady()
   assert.equal(await current(),id)
   await choose(second)
+  if(fixture){
+    await model.getByText('初始模型').waitFor()
+    console.log('PASS Word model selection follows the linked conversation across reopen and history navigation')
+  }
   await frame.locator('.ai-msg-historic').filter({hasText:two}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:one}).count(),0)
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:'付款期限按 45 天复核'}).count(),0)

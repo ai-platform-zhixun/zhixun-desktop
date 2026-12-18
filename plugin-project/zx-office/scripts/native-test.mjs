@@ -110,8 +110,12 @@ try {
   }
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
-  if(slides||sheets)await createFile(page,slides?'slides':'sheets')
-  if(process.argv.includes('--skills')){
+  const checkModels=process.argv.includes('--models')
+  if(!checkModels&&(slides||sheets))await createFile(page,slides?'slides':'sheets')
+  if(checkModels){
+    const {verifyModels}=await import('./model-test.mjs')
+    await verifyModels({page,app,out,kind:slides?'slides':sheets?'sheets':'docs'})
+  }else if(process.argv.includes('--skills')){
     if(!slides&&!sheets)await createFile(page,'docs')
     const {officeSkills}=await import('../src/office-skills.ts')
     const demo={name:'office-test-sample',description:'测试技能',content:'合成规则',invocation:{userInvocable:true}}

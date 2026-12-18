@@ -55,7 +55,8 @@ const adapter = {
   ...upstreamModules(upstream,kw,ribbonRevision),
   name: 'zx-office-preview', enforce: 'pre',
   // The two local checkouts have distinct React installations. Hooks must use the editor's React.
-  config() { return { resolve: { dedupe: ['react','react-dom'] } } },
+  config() { return { resolve: { dedupe: ['react','react-dom'],
+    alias:{'@deepseek-ai/dsh-client-ui-primitives':join(plugin,'src/model-primitives.ts')} } } },
   transform(source, id) {
     const file = id.replaceAll('\\','/')
     const initialSource = source

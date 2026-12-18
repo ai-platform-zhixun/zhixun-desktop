@@ -26,7 +26,7 @@ function fixture(path=':memory:'){
             agent.status='running'
             abort=new AbortController()
             const signal=abort.signal
-            await hooks['agent/pre-step']({agent,messages:[message],turn:1,signal},async()=>({kind:'enter'}))
+            await hooks['agent/pre-step']({agent,messages:[message],turn:1,signal,modelSelection:agent.model?.current()},async()=>({kind:'enter'}))
             log.push(message)
             hooks['session/event'](session,{type:'user/message',seq:log.length-1,data:message})
             try{
@@ -44,12 +44,61 @@ function fixture(path=':memory:'){
       async list(){return {items:[...agents.keys()].map(sessionId=>({sessionId,projections:{values:{title:titles.get(sessionId)}}}))}}
     }
   }
-  const reopen=()=>new WordSessions({get:id=>services[id],on:(name,fn)=>{hooks[name]=fn}},path)
+  const updates=[]
+  const reopen=()=>new WordSessions({get:id=>services[id],on:(name,fn)=>{hooks[name]=fn},emit:(...args)=>updates.push(args)},path)
   const words=reopen()
   const doc=randomUUID()
   const send=(op,data={})=>words.request({workspace:'finance',doc,op,name:'月报.docx',text:'复核',...data},AbortSignal.timeout(2000))
-  return {words,send,agents,groups,doc,hooks,services,reopen}
+  return {words,send,agents,groups,doc,hooks,services,reopen,updates}
 }
+test('managed model switch is lazy, scoped to linked Word history and pinned to the running turn',async t=>{
+  const {words,send,agents,groups,services,updates}=fixture()
+  t.after(()=>words.close())
+  const first={provider:'host',model:'a'},second={provider:'gateway',model:'b'}
+  let preferred=first
+  const writes=[]
+  const controller=services.sessionController
+  controller.modelCatalog=async()=>({managedSelection:true,default:preferred,
+    groups:[first,second].map(({provider,model})=>({id:provider,name:provider,models:[{id:model,name:model}]})),
+    failures:[{id:'offline',name:'local',message:'private endpoint'}]})
+  controller.setManagedModel=async({sessionId,provider,model})=>{
+    writes.push(sessionId)
+    preferred={provider,model}
+    if(sessionId)agents.get(sessionId).model={current:()=>({provider,model})}
+    return {selected:preferred}
+  }
+  const select=(selection,other={})=>send('officeModels',{kind:'docs',selection,...other})
+  for(const kind of ['docs','sheets','slides']){
+    const snapshot=await select(second,{kind})
+    assert.deepEqual(snapshot.current,second)
+    assert.doesNotMatch(JSON.stringify(snapshot),/private endpoint/)
+  }
+  assert.equal(agents.size,0)
+  const job=await send('start')
+  await send('finish',{...job,text:'收到'})
+  const {session}=job
+  agents.get(session).model={current:()=>second}
+  await assert.rejects(select(first,{session,doc:randomUUID()}))
+  await assert.rejects(select(first,{session,kind:'sheets'}))
+  await assert.rejects(select({provider:'host',model:'b'}))
+  assert.deepEqual((await select(first,{session})).current,first)
+  assert.deepEqual(writes,[undefined,undefined,undefined,session])
+  assert.deepEqual(updates.at(-1),['llm/models-updated','host'])
+  const active=await send('start',{session})
+  await assert.rejects(select(second,{session}),/正在回复/)
+  await select(second,{kind:'slides'})
+  const streams=[]
+  const host={get:name=>name==='llm'?{async *stream(options){
+    streams.push([options.provider,options.model,options.sessionId])
+    yield {type:'finish',reason:{kind:'stop'}}
+  }}:{currentSelection:()=>preferred}}
+  for(let i=0;i<2;i++)await Array.fromAsync(modelEvents(host,{system:'',messages:[],zxRun:active.run,zxNoHistory:true},AbortSignal.timeout(1500),words))
+  assert.deepEqual(streams,[['host','a',session],['host','a',session]])
+  await send('finish',{...active,text:'完毕'})
+  assert.deepEqual((await select(undefined,{session})).current,first)
+  groups.finance.sessionIds=[]
+  await assert.rejects(select(second,{session}))
+})
 test('only the active assessment run can refresh the session timer and completion revokes it',async t=>{
   const {words,send}=fixture()
   t.after(()=>words.close())

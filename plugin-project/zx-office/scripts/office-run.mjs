@@ -4,9 +4,12 @@ export function withOfficeRun(file,source,replace){
   if(!file.endsWith('/packages/agent-core/src/loop.ts'))return source
   const change=(a,b)=>{source=replace(source,a,b)}
   change('  private startTurn(retriesUsed = 0): void {',`  private zxRun
+  private zxModelTurn?: string
   private startTurn(retriesUsed = 0): void {`)
   change('    this.running = true',`    this.running = true
+    this.zxModelTurn=this.options.zxEditor==='sheets'||this.options.zxEditor==='slides'?crypto.randomUUID():undefined
     this.zxRun=this.options.zxOffice?.begin(this.options.zxEditor,instruction)`)
+  change('          messages: [...this.history],','          zxModelTurn: this.zxModelTurn,\n          messages: [...this.history],')
   change('            this.options.skill.systemPrompt +',`            this.options.skill.systemPrompt + (this.zxRun?.system??'') +`)
   change('tools: this.finalizing ? [] : this.options.skill.tools,',
     'tools: this.finalizing ? [] : this.zxRun ? this.zxRun.offer(this.options.skill.tools) : this.options.skill.tools,')

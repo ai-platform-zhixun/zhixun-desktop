@@ -786,7 +786,11 @@ try {
       await cdp.detach()
     }
   }
-  if(minutesLive){
+  if(process.argv.includes('--models')){
+    const {verifyDesktopModels}=await import('./model-test.mjs')
+    await verifyDesktopModels({page,frame,live,select,recent,expandSidebar,out:resolve(import.meta.dirname,'../.evidence')})
+    assert.equal(await digest(),expected)
+  }else if(minutesLive){
     await goHome(page)
     await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
     await page.locator('.zx-docs button').filter({hasText:basename(neutral)}).first().click()

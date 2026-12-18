@@ -2,18 +2,22 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type { StreamChunk } from '../../../packages/llm/llm/src/types.ts'
+import type { ModelCatalog } from '../../../packages/api/session-controller/src/types.ts'
+import type { ModelSelection } from '../../../packages/core/agent/src/types.ts'
 
 import { personalPreferences, taskBrief, visibleText, type Line, type Message, type WordContext } from './word-context.ts'
 type Session = { id:string; deriveMessages():readonly Message[] }
 type Agent = {
   status:string; session:Session
+  model:{current():ModelSelection|undefined}
   followup(message:Message):void
   cancel(reason:{kind:'user'}):void
 }
-type Step = {agent:Agent;messages:Message[];turn:number;signal:AbortSignal}
+type Step = {agent:Agent;messages:Message[];turn:number;signal:AbortSignal;modelSelection:ModelSelection}
 type Decision = {kind:string}
 type Summary = {sessionId:string; updatedAt?:number; projections?:{values:{title?:string}}}
 export type WordHost = {
+  emit(name:'llm/models-updated',provider:string):void
   get(name:'mnemonMemory'):unknown
   get(name:'sessionQuery'):{readEvent(input:object,signal:AbortSignal):Promise<{target:{type:string;data:Message}}>}
   get(name:'workspaceRegistry'):{
@@ -23,6 +27,8 @@ export type WordHost = {
     archivedSessionIds:readonly string[]
   }
   get(name:'sessionController'):{
+    modelCatalog():Promise<ModelCatalog>
+    setManagedModel(input:ModelSelection & {sessionId?:string}):Promise<{selected:ModelSelection}>
     create(input:{sessionId:string;workspaceId:string}):Promise<{sessionId:string}>
     rename(input:{sessionId:string;title:string}):Promise<unknown>
     resolveAgent(id:string):Promise<{agent:Agent}|{error:unknown}>
@@ -35,6 +41,7 @@ export type WordHost = {
 }
 type Scope = {workspace:string;doc:string;session:string}
 type Job = Scope & {
+  model?:ModelSelection
   id:string;agent:Agent;turn?:number;signal?:AbortSignal
   start:PromiseWithResolvers<boolean>;end:PromiseWithResolvers<boolean>
   reply:PromiseWithResolvers<string>
@@ -109,6 +116,7 @@ export class WordSessions {
       const job=this.jobs.get(step.agent.session.id)
       if(job && step.agent===job.agent && step.messages.some(m=>m.id===job.id)){
         job.signal=step.signal
+        job.model=step.modelSelection
         job.turn=step.turn
         step.signal.addEventListener('abort',()=>job.reply.resolve('已停止。'),{once:true})
       }
@@ -231,12 +239,44 @@ export class WordSessions {
     job.timer.refresh()
   }
   /** The frame supplies only a one-turn capability. Validate it again for every tool round. */
-  modelContext(run:string):WordContext{
+  modelContext(run:string):WordContext & {model:ModelSelection|undefined}{
     const job=[...this.jobs.values()].find(candidate=>candidate.id===run)
     if(!job||!job.streaming||job.settling||job.signal?.aborted)throw Error('本轮已结束。')
     this.linked(job)
     const preferences=this.host.get('mnemonMemory')?personalPreferences(job.agent.session.deriveMessages()):''
-    return {lines:job.lines,session:job.session,note:job.note,preferences}
+    return {lines:job.lines,session:job.session,note:job.note,preferences,model:job.model}
+  }
+  /** Blank editors change the managed default without creating a session. */
+  private async models(input:Record<string,unknown>,signal:AbortSignal){
+    const {kind,workspace,doc,session,selection}=input
+    if(kind!=='docs'&&kind!=='sheets'&&kind!=='slides')throw Error('编辑器不可用。')
+    let scope:Scope|undefined
+    if(session!==undefined&&session!==''){
+      if(kind!=='docs'||typeof session!=='string'||typeof workspace!=='string'||typeof doc!=='string'||!uuid.test(doc))throw Error(unavailable)
+      scope={workspace,doc,session}
+      this.linked(scope)
+    }
+    const controller=this.host.get('sessionController')
+    const catalog=await controller.modelCatalog()
+    if(!catalog.managedSelection)throw Error('当前智询未启用受管模型。')
+    const agent=scope?await this.agent(scope):undefined
+    signal.throwIfAborted()
+    let current:ModelCatalog['default']=agent?.model.current()??catalog.default
+    if(selection!==undefined){
+      if(!selection||typeof selection!=='object'||!('provider' in selection)||!('model' in selection))throw Error('请选择可用模型。')
+      const {provider,model}=selection
+      if(typeof provider!=='string'||typeof model!=='string'||
+        !catalog.groups.some(group=>group.id===provider&&group.models.some(item=>item.id===model)))throw Error('模型已不可用，请重新选择。')
+      if(scope)this.linked(scope)
+      if(agent&&agent.status!=='idle')throw Error('这条会话正在回复，请稍后切换。')
+      try{
+        const result=await controller.setManagedModel({provider,model,...(scope?{sessionId:scope.session}:{})})
+        current=result.selected
+      }catch{throw Error('无法切换模型，请检查账号设置后重试。')}
+      this.host.emit('llm/models-updated',current.provider)
+    }
+    if(scope)this.linked(scope)
+    return {current,groups:catalog.groups,failures:catalog.failures.map(({id,name})=>({id,name,message:'模型目录暂不可用'}))}
   }
   private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous='',previousWorkspace=scope.workspace){
     const {workspace,doc}=scope
@@ -276,6 +316,7 @@ export class WordSessions {
     }catch(error){this.cancel(job);throw error}
   }
   async request(value:Record<string,unknown>,signal:AbortSignal):Promise<unknown>{
+    if(value.op==='officeModels')return this.models(value,signal)
     const {op,workspace,doc,session='',run,text,name}=value
     if(typeof workspace!=='string'||!workspace||typeof doc!=='string'||!uuid.test(doc)||typeof session!=='string')throw Error('请重新打开文档并选择会话。')
     const scope={workspace,doc,session}

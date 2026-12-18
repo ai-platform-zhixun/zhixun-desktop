@@ -1,4 +1,4 @@
-import { wordClient, type WordClient } from './word-client'
+import { officeRequest, wordClient, type WordClient } from './word-client'
 import { officeAddress } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
@@ -69,6 +69,9 @@ export class OfficeView {
     window.addEventListener('message', this.receive)
   }
   word?:(input:Record<string,unknown>)=>Promise<unknown>
+  refreshModels(){
+    if(this.url)this.frame.contentWindow?.postMessage({type:'zx-office:refresh-models'},new URL(this.url).origin)
+  }
   notifyWord(){
     if(this.url)this.frame.contentWindow?.postMessage({type:'zx-word:refresh'},new URL(this.url).origin)
   }
@@ -76,9 +79,24 @@ export class OfficeView {
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
+    if(data?.type==='zx-office:models'&&e.ports.length===1){
+      const port=e.ports[0]!
+      const {selection,session,workspace,doc}=data
+      void (async()=>{
+        if(selection!==undefined&&(!this.active||this.frame.hidden))throw Error('请回到当前编辑器再切换模型。')
+        if(session&&this.kind!=='docs')throw Error('会话不可用。')
+        const input={op:'officeModels',kind:this.kind,session,workspace,doc,selection}
+        if(session){
+          if(!this.word)throw Error('文档会话不可用。')
+          return this.word(input)
+        }
+        return officeRequest(input)
+      })().then(value=>port.postMessage({value}),err=>port.postMessage({error:err.message})).finally(()=>port.close())
+      return
+    }
     if(data?.type==='zx-office:recover' && (this.kind==='docs'||this.kind==='slides') && e.ports.length===1){
       this.cancelRecovery?.()
-      this.cancelRecovery=askRecovery(e.ports[0],String(data.name).slice(0,260),data.newer===true)
+      this.cancelRecovery=askRecovery(e.ports[0]!,String(data.name).slice(0,260),data.newer===true)
       return
     }
     if(data?.type==='zx-skills'&&typeof data.id==='string'){
@@ -160,7 +178,9 @@ export class OfficeView {
   }
   place = () => {
     const bounds = this.active?.getBoundingClientRect()
+    const wasHidden=this.frame.hidden
     this.frame.hidden = !bounds || !bounds.width || !bounds.height || !this.active?.getClientRects().length
+    if(wasHidden&&!this.frame.hidden)this.refreshModels()
     if (bounds) Object.assign(this.frame.style,{ left:bounds.x+'px', top:bounds.y+'px',
       width:bounds.width+'px', height:bounds.height+'px' })
   }

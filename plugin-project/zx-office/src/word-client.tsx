@@ -11,7 +11,7 @@ export type WordClient = {
 type Coordinates={workspace:string;session:string;seq:number;index:number}
 type Action={actionUrl:string;pending:boolean;available:boolean}
 
-async function send<T>(input:object){
+export async function officeRequest<T>(input:object){
   const result=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify({...input,origin:location.origin}),signal:AbortSignal.timeout(35000)})
   const body=await result.json()
@@ -21,6 +21,7 @@ async function send<T>(input:object){
 
 /** The host owns session routing. A delivery retains its original session. */
 export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(kind:Kind)=>void){
+  const send=officeRequest
   const view=views.docs
   const groups=ctx.get('workspaces').list
   let source:(Coordinates&{path:string})|undefined
@@ -60,8 +61,8 @@ export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(ki
       if(source===origin)source=undefined
       return {rows,source:origin?.session}
     }
-    if(!['check','finish','cancel','start','page','bind','progress','saved'].includes(String(op)))throw Error('无效的会话请求。')
-    if(op==='start'||op==='page'){
+    if(!['check','finish','cancel','start','page','bind','progress','saved','officeModels'].includes(String(op)))throw Error('无效的会话请求。')
+    if(op==='start'||op==='page'||op==='officeModels'){
       const expected=typeof session==='string'&&session?permitted.get(session):primary
       if(!expected||expected!==input.workspace)throw Error('会话已变化，请重新选择。')
     }

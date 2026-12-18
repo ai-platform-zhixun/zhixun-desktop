@@ -3,6 +3,32 @@ import assert from 'node:assert/strict'
 import { modelEvents, startModelBridge } from '../src/model.ts'
 import { readFile } from 'node:fs/promises'
 import { version } from '../scripts/version.mjs'
+import { randomUUID } from 'node:crypto'
+
+test('a multi-step workbook and deck each retain their initial host model until the next send',async t=>{
+  let model='first'
+  const routes=[]
+  const bridge=await startModelBridge({get:name=>name==='llm'?{async *stream(request){
+    routes.push(request.model)
+    yield {type:'finish',reason:{kind:'stop'}}
+  }}:{currentSelection:()=>({provider:'host',model})}})
+  t.after(()=>bridge.close())
+  const send=async(zxModelTurn,zxSlides=false)=>{
+    const res=await fetch('http://127.0.0.1:'+bridge.port+'/model',{method:'POST',
+      headers:{authorization:'Bearer '+bridge.secret},body:JSON.stringify({zxModelTurn,zxSlides,
+        messages:[],system:'',model:'ignored',provider:'ignored'})})
+    assert.equal(JSON.parse(await res.text()).type,'done')
+  }
+  const book=randomUUID(),deck=randomUUID()
+  await send(book)
+  model='second'
+  await send(deck,true)
+  model='third'
+  await send(book)
+  await send(deck,true)
+  await send(randomUUID())
+  assert.deepEqual(routes,['first','second','first','second','third'])
+})
 
 test('host resolves each selection, maps editor tools, does not share a session or provider credentials',async()=>{
   let model='first'

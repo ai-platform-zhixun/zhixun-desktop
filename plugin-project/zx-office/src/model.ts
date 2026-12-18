@@ -58,7 +58,7 @@ function slideFailure(code:string,status?:number) {
 }
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
-export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
+export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup,fixed?:Target) {
   // The editor already confirmed the atomic write. Do not ask the model to invent
   // a second operation or an account of the user's save status.
   if(input.zxAssessment&&(!input.zxRun||!input.zxNoHistory||input.zxSelectionOnly||input.tools?.some(t=>t.name!=='fill_assessment'))){
@@ -67,9 +67,9 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
   }
   const result=input.messages.at(-1),previous=input.messages.at(-2)
   if(input.zxRun&&input.zxNoHistory&&!input.tools?.length&&result?.role==='tool'&&previous?.role==='assistant'&&
-    previous.toolCalls?.length===1&&previous.toolCalls[0].name==='fill_assessment'&&result.results.length===1){
+    previous.toolCalls?.length===1&&previous.toolCalls[0]?.name==='fill_assessment'&&result.results.length===1){
     const receipt=result.results[0]
-    if(!receipt.isError&&receipt.id===previous.toolCalls[0].id&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(receipt.output)){
+    if(receipt&&!receipt.isError&&receipt.id===previous.toolCalls[0].id&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(receipt.output)){
       signal.throwIfAborted()
       if(!words)throw Error('本轮未绑定。')
       words.modelContext(input.zxRun)
@@ -78,7 +78,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       return
     }
   }
-  if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0].name==='fill_assessment'){
+  if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0]?.name==='fill_assessment'){
     let limited=false
     const batches=generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
       ...input,tools:[tool],system:batchPrompt(input.system,tool)
@@ -89,11 +89,13 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     }
     return
   }
-  yield* singleTurn(host,input,signal,words)
+  yield* singleTurn(host,input,signal,words,undefined,fixed)
 }
 const scopeNotice='材料较长，本轮按相关片段核对，未覆盖全文。\n'
-async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup,onLimited?:()=>void) {
-  const target=host?.get('agentDefaultModel')?.currentSelection()
+async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup,onLimited?:()=>void,fixed?:Target) {
+  // The Word agent fixes its route at the start of the turn, including all tool continuations.
+  const bound=input.zxRun!==undefined?words?.modelContext(input.zxRun):undefined
+  const target=bound?.model??fixed??host?.get('agentDefaultModel')?.currentSelection()
   const llm=host?.get('llm')
   if(!target?.model || !target.provider || !llm) {
     yield {type:'error',error:'请先在智询中配置默认模型。'}
@@ -197,6 +199,8 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
 
 export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
   const secret=randomBytes(32).toString('hex')
+  // One live workbook and one live deck. Each tool loop keeps the host's initial route.
+  const turns=new Map<'slides'|'sheets',{id:string;target:Target}>()
   const server=createServer(async(req,res)=>{
     if(req.method!=='POST'||req.url!=='/model'||req.headers.authorization!=='Bearer '+secret||req.headers.origin) {
       res.writeHead(403).end()
@@ -226,7 +230,15 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       let lastProgress=0
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       res.flushHeaders()
-      for await (const event of modelEvents(host,input,signal,words)) {
+      let fixed:Target|undefined
+      if(input.zxModelTurn!==undefined&&input.zxRun===undefined){
+        if(typeof input.zxModelTurn!=='string'||!/^[-a-f0-9]{36}$/.test(input.zxModelTurn))throw Error('Invalid turn')
+        const kind=slides?'slides':'sheets'
+        const previous=turns.get(kind)
+        fixed=previous&&previous.id===input.zxModelTurn?previous.target:host?.get('agentDefaultModel')?.currentSelection()
+        if(fixed)turns.set(kind,{id:input.zxModelTurn,target:fixed})
+      }
+      for await (const event of modelEvents(host,input,signal,words,fixed)) {
         signal.throwIfAborted()
         if((slides||assessment) && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
           ('text' in event && event.text?.trim()))){
