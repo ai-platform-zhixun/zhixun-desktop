@@ -17,7 +17,8 @@ function evaluate(...args){
 const option=(key,fallback)=>process.argv.find(arg=>arg.startsWith(key+'='))?.slice(key.length+1)??fallback
 
 export async function verifyWord({page,live,installerHash,nativePicker}){
-  const profile=option('--template','')
+  const profile=option('--template',JSON.parse(await readFile(join(suite,'../配置.json'),'utf8')).default)
+  assert.match(profile,/^[a-z0-9][a-z0-9-]*$/)
   const selected=option('--case','')
   assert.ok(!selected||/^[A-Z][A-Z0-9_-]*$/.test(selected),'场景编号错误')
   assert.ok(live?!selected.startsWith('W'):!selected||selected==='W01','写作场景需要 --live')
@@ -25,9 +26,11 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
   if(prompt)assert.match(prompt,/^v[1-9]\d*$/)
   const holdout=process.argv.includes('--holdout')
   const blank=live&&process.argv.includes('--blank')
-  const run='Word-'+(selected||(live?'default':'W01'))+'-'+randomUUID().slice(0,10)
+  const run='Word-'+profile+'-'+(selected||(live?'default':'W01'))+'-'+randomUUID().slice(0,10)
   const args=['start',run,'--writer',live?'Word工作台-宿主默认模型':'Word工作台-手工编辑',
+    '--input',process.argv.includes('--attachments')?'attachment-drop':'inline',
     '--split',holdout?'holdout':'dev']
+  if(!prompt&&process.argv.includes('--attachments'))args.push('--plain')
   if(prompt)args.push('--prompt-version',prompt)
   if(profile)args.push('--template',profile)
   if(!live||selected)args.push('--cases',live?selected:'W01')
@@ -38,7 +41,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
   const master=join(office,config.template.file)
   const out=join(config.run_dir,'证据')
   const source=join(office,'.evidence',run+'-source.docx')
-  const events={run,id,profile:config.template.profile,installerHash,live,blank,steps:[],files:[]}
+  const events={run,id,input:config.input,profile:config.template.profile,installerHash,live,blank,steps:[],files:[]}
   const initial=config.seed_hash?join(out,'起稿.docx'):master
   await mkdir(join(office,'.evidence'),{recursive:true})
   console.log('Word acceptance',run)
@@ -106,15 +109,17 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       if(attachments){
         const track=frame.locator('.ai-track-btn')
         if(await track.getAttribute('aria-pressed')==='true')await track.click()
-        await editor.evaluate(()=>{
-          window.assessmentRequests=[]
+        await editor.evaluate(({skill_marker,material_marker})=>{
+          window.wordSuiteRequests=[]
           const stream=window.desktop.aiStream
           window.desktop.aiStream=request=>{
-            window.assessmentRequests.push({tools:request.tools?.map(t=>t.name),isolated:!!request.zxNoHistory,
-              skill:request.system.includes('为技术架构委员会起草会前评估'),attached:JSON.stringify(request.messages).includes('本次附件')})
+            const messages=JSON.stringify(request.messages)
+            window.wordSuiteRequests.push({tools:request.tools?.map(t=>t.name),isolated:!!request.zxNoHistory,
+              skill:!!skill_marker&&request.system?.includes(skill_marker),
+              attached:!!material_marker&&messages.includes(material_marker)})
             return stream(request)
           }
-        })
+        },spec)
       }
       for(let turn=1;;turn++){
         const task=evaluate('task',run,id)
@@ -148,6 +153,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
           }
           await checkpoint('attachments-'+turn+'-'+materialFiles.size)
         }
+        if(attachments)await editor.evaluate(()=>{window.wordSuiteRequests=[]})
         await composer.fill(attachments?(prompt?task.instruction+'\n':'')+task.request:msg)
         await composer.press('Enter')
         await checkpoint('sent-'+turn)
@@ -156,7 +162,9 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
           await busy.waitFor({state:'detached',timeout:450000})
         }finally{
           if(attachments){
-            events.requests=await editor.evaluate(()=>window.assessmentRequests)
+            events.requests=await editor.evaluate(()=>window.wordSuiteRequests)
+            events.perTurn??={}
+            events.perTurn[turn]=events.requests
             await evidence()
             console.log('Model requests',events.requests?.slice(-3))
           }
@@ -165,9 +173,13 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         const reply=await answers.last().innerText()
         await writeFile(join(out,'助手回复-'+turn+'.txt'),reply)
         events.replyState=/^出错.*(?:超时|长时间无响应)/s.test(reply)?'timeout':/^出错/.test(reply)?'error':'answered'
-        if(attachments){
-          assert.ok(events.requests?.some(r=>r.skill&&r.attached&&r.isolated),'评估技能或材料未接入')
-          if(!readOnly)assert.ok(events.requests.some(r=>r.tools?.includes('fill_assessment')),'评估写入工具未启用')
+        await writeFile(join(out,'编辑区-'+turn+'.txt'),await editor.innerText())
+        if(attachments&&spec.material_marker&&Object.keys(task.materials).length){
+          assert.ok(events.requests?.some(r=>r.attached),'当轮未观察到附件上下文')
+          if(spec.attachment_tool){
+            assert.ok(events.requests.some(r=>r.skill&&r.attached&&r.isolated),'专项技能或材料隔离未确认')
+            if(!readOnly)assert.ok(events.requests.some(r=>r.tools?.includes(spec.attachment_tool)),'未观察到指定专项工具')
+          }
         }
         const text=compact(await editor.innerText())
         events.replyCount=await answers.count()
@@ -178,7 +190,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         assert.ok(text&&(text!==before||preserved),'编辑区无有效变化')
         assert.ok(text.includes(compact(config.template.title))||blank&&text.includes(compact(spec.blank_title??config.template.title)),'文档标题丢失')
         await checkpoint((preserved?'editor-preserved-':'editor-changed-')+turn)
-        saved=await save(turn,readOnly?reply:undefined)
+        saved=await save(turn,reply)
         const result=evaluate('submit',run,id,saved.target)
         if(result.next==='review')break
       }

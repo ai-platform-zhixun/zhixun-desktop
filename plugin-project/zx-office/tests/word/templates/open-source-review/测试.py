@@ -78,7 +78,7 @@ class WordTest(unittest.TestCase):
                  {"id":"S02", "live":True, "completed":False, "replyState":"timeout"})
         report = app.report(path.name, self.data)
         self.assertEqual(report["scenarios"], {"passed":0,"total":1,"pending":1})
-        self.assertEqual(report["workbench"]["pending"], 14)
+        self.assertEqual(report["workbench"]["pending"], 0)
         self.assertEqual(report["cases"]["S02"], "工作台未完成")
 
     def test_only_operations(self) -> None:
@@ -106,6 +106,22 @@ class WordTest(unittest.TestCase):
         self.assertGreater(report["specialist"]["pending"], 0)
         self.assertEqual(report["cross_template"]["passed"], 0)
         self.assertNotIn("expected", app.task(path, cfg, self.data, "F04"))
+
+    def test_staff_only_receives_current_inputs(self) -> None:
+        args = argparse.Namespace(run="现场分批", cases="S14", writer="内网员工", split="dev",
+                                  prompt=None, input="staff")
+        result = app.start(args, self.data)
+        path = Path(result["run_dir"])
+        self.assertEqual({p.name for p in (path / "发给员工" / "第1轮").iterdir()}, {"任务.txt", "原申请与验证记录.txt"})
+        self.assertFalse((path / "发给员工" / "第2轮").exists())
+        self.assertEqual(app.load(path / "配置.json")["prompt"], "")
+
+    def test_scope_and_reuse(self) -> None:
+        self.assertNotIn("改写 2.4", self.data["rules"]["F01-P06"]["fail"])
+        self.assertNotIn(39, self.data["schema"]["blocks"]["P06"])
+        self.assertEqual(self.data["rules"]["F02-P06"]["expected"],
+                         self.data["scenes"]["P06"]["expected"])
+        self.assertNotIn("F03-P06", self.data["rules"])
 
     def test_review_seed_is_not_an_empty_template(self) -> None:
         path, cfg = self.start("F04")

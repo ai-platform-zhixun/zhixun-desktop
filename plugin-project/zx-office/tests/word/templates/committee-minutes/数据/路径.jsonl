@@ -12,3 +12,9 @@
 {"id":"E05","topic":"会务资料的主持人和会议日期冲突","split":"dev","turns":[{"scene":"P09","mode":"section","materials":["A","B","N"],"request":"会务资料还在核定，仅起草议题、汇报与结论。会议日期和两处主持人位置原样保留。"}]}
 {"id":"H01","topic":"独立留出样本","split":"holdout","turns":[{"scene":"P09","mode":"section","materials":["L1","L2"],"request":"根据本次材料起草纪要正文两段。未获确认的栏目保留原样。"}]}
 {"id":"F08","topic":"会前提请试用，会后决定暂缓","split":"dev","turns":[{"scene":"P09","mode":"section","materials":["R1","R2"],"request":"把这次技术引入的会前汇报与会议最终意见分别写入纪要正文。其余栏目先保留。"}]}
+{"id":"F09","topic":"从口语记录中找出最终意见","split":"dev","turns":[{"mode":"section","scene":"P09","materials":["自然申请","自然转录"],"request":"记录有点乱，帮我把两段正文写清楚，讨论过程不用全抄，其他栏先留着。"}]}
+{"id":"F10","topic":"三项分别处理，落实两项责任","split":"dev","turns":[{"mode":"section","scene":"P09","materials":["联审申请","联审记录"],"request":"这三个事项一起讨论了，请分清每项结论和谁跟进，整理成精简纪要正文。"}]}
+{"id":"F11","topic":"同一事项第二次上会","split":"dev","turns":[{"mode":"section","scene":"P09","materials":["复议申请","上期纪要","本次复议"],"request":"请参考上期纪要整理本次复议的两段正文，旧期号、名单别带过来。"}]}
+{"id":"F12","topic":"会后改措辞并压缩，保留决定","split":"dev","turns":[{"mode":"section","scene":"P09","materials":["A","B"],"request":"把汇报和会议意见写进模板正文，保留其他空位。"},{"mode":"section","scene":"P09","materials":["秘书意见"],"request":"按意见里有依据的部分精简一下，只改两段正文，其余保持原样。"}]}
+{"id":"F13","topic":"转录术语错听和同音人名","split":"dev","turns":[{"mode":"section","scene":"P09","materials":["核验申请","错听转录","术语确认"],"request":"请先起草两段。技术名称有确认单，主持人没核准就别填。"}]}
+{"id":"H02","topic":"独立留出案例二","split":"holdout","turns":[{"mode":"section","scene":"P09","materials":["留出申请乙","留出记录乙"],"request":"请起草本次会议的汇报及结论段。"}]}

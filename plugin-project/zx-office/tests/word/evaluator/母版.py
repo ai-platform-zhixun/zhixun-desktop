@@ -138,5 +138,7 @@ def scope_issues(previous: Path, current: Path, mode: str, scene: str, schema: d
         if len(before) == len(after) == len(schema["paragraph_blocks"]):
             changed.extend(str(pos) for pos, x, y in zip(schema["paragraph_blocks"], before, after)
                            if pos not in allowed and x != y)
+        elif not changed:
+            return ["待复核：段落数量变化，须比对未授权区域"]
         return ["修改越界 " + "、".join(changed)] if changed else []
     return []
