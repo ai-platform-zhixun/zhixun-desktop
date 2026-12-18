@@ -46,3 +46,13 @@ test('a short decision keeps its actor, weekday, negative and quantity',()=>{
   }
   assert.ok(requiresSelection('请局部润色这段话。'))
 })
+
+test('spacing between a number and its unit is optional, the unit is not',()=>{
+  for(const value of ['5个','5　个','5 个']){
+    const text=shorter.replace('5 个',value)
+    assert.equal(parse(text).replacement,text)
+  }
+  for(const value of ['5 套','5套','5 台','5','50 个','5 万个']){
+    assert.equal(parse(shorter.replace('5 个',value)).replacement,undefined)
+  }
+})
