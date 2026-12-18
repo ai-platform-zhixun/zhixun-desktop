@@ -36,11 +36,21 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
   assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
-  if(process.argv.includes('--word-manuscript')){
+  const repeat=process.argv.includes('--word-repeat')
+  if(repeat||process.argv.includes('--word-manuscript')){
     const source=join(samples,'E-手写底稿.docx')
     const sha=await digest(source)
     assert.equal(sha,'6b6d8aaa621f282c0f768326c84b89280fdb4e45bf06be416dc29edabbb1ab26')
-    const {verifyWordManuscript}=await import('./word-author-test.mjs')
+    const {verifyWordManuscript,repeatWordChecks}=await import('./word-sources-test.mjs')
+    if(repeat){
+      const inputs=[...files,join(samples,'C-上期范例.txt'),join(samples,'D-冲突记录.txt')]
+      const hashes=[...expected,'021ddcd9aeb558590a3acd7598ffe7f2cf1e8a124ad0de1cfa06ccc151ec36bb','89a6af871cd3affc17ebc04b0ba838c816e4b63dc0ea523ea5e5f9ffaf4b8aa4']
+      assert.deepEqual(await Promise.all(inputs.map(digest)),hashes)
+      await repeatWordChecks({page,source,files:inputs,out,selectText,replay})
+      assert.deepEqual(await Promise.all(inputs.map(digest)),hashes)
+      assert.equal(await digest(source),sha)
+      return
+    }
     const copy=join(out,'draft-'+randomUUID()+'.docx')
     await copyFile(source,copy)
     try{
@@ -52,10 +62,11 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     return
   }
   if(process.argv.includes('--word-boundaries')){
+    await page.locator('.zx-create:enabled').waitFor({timeout:60000})
     await fileAction(page)('新建 Word 文档')
     const frame=page.frameLocator('iframe.zx-office-frame:visible')
     const editor=frame.locator('.ProseMirror').first()
-    const {verifyWordBoundaries}=await import('./word-author-test.mjs')
+    const {verifyWordBoundaries}=await import('./word-sources-test.mjs')
     const conflict=join(samples,'D-冲突记录.txt')
     assert.equal(await digest(conflict),'89a6af871cd3affc17ebc04b0ba838c816e4b63dc0ea523ea5e5f9ffaf4b8aa4')
     return verifyWordBoundaries({page,frame,editor,selectText,out,files:[...files,conflict],replay})
@@ -208,10 +219,11 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.match(await card.locator('mark').last().innerText(),/主持人总结/)
   const cdp=await page.context().newCDPSession(page)
   try{
-    for(const [width,theme] of [[1024,'dark'],[1440,'light']]){
+    for(const width of [1024,1440])for(const theme of ['dark','light']){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false})
       await frame.locator('html').evaluate((el,t)=>el.dataset.theme=t,theme)
-      await card.screenshot({path:join(out,'cowriting-'+theme+'.png')})
+      assert.equal(await card.count(),1)
+      await card.screenshot({path:join(out,'cowriting-'+width+'-'+theme+'.png')})
       assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
