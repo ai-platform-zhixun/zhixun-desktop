@@ -50,6 +50,19 @@ function fixture(path=':memory:'){
   const send=(op,data={})=>words.request({workspace:'finance',doc,op,name:'月报.docx',text:'复核',...data},AbortSignal.timeout(2000))
   return {words,send,agents,groups,doc,hooks,services,reopen}
 }
+test('only the active assessment run can refresh the session timer and completion revokes it',async t=>{
+  const {words,send}=fixture()
+  t.after(()=>words.close())
+  const first=await send('start')
+  const timer=words.jobs.get(first.session).timer
+  const refresh=t.mock.method(timer,'refresh')
+  assert.throws(()=>words.assessmentProgress(randomUUID()),/已结束/)
+  words.assessmentProgress(first.run)
+  assert.equal(refresh.mock.callCount(),1)
+  await send('finish',{...first,text:'审阅完毕'})
+  assert.throws(()=>words.assessmentProgress(first.run),/已结束/)
+  assert.equal(refresh.mock.callCount(),1)
+})
 test('open is lazy, first send binds, switching by file and workspace isolates the single host log',async t=>{
   const {words,send,agents,doc,hooks}=fixture()
   t.after(()=>words.close())

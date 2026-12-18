@@ -20,7 +20,7 @@ type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
 type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean}
-type WordLookup=Pick<WordSessions,'modelContext'>
+type WordLookup=Pick<WordSessions,'modelContext'>&Partial<Pick<WordSessions,'assessmentProgress'>>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
 function history(messages:Turn[],target:Target) {
@@ -187,13 +187,23 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       }
       const input=JSON.parse(Buffer.concat(parts).toString())
       slides=input.zxSlides===true
-      assessment=!!input.zxRun&&input.zxNoHistory&&input.tools?.[0]?.name==='fill_assessment'
+      assessment=!!input.zxRun&&input.zxNoHistory===true&&(input.tools?.[0]?.name==='fill_assessment'||
+        !input.tools?.length&&typeof input.system==='string'&&input.system.includes('为技术架构委员会起草会前评估'))
+      let lastProgress=0
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       res.flushHeaders()
       for await (const event of modelEvents(host,input,signal,words)) {
         signal.throwIfAborted()
         if((slides||assessment) && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
-          ('text' in event && event.text?.trim()))) deadline.refresh()
+          ('text' in event && event.text?.trim()))){
+          deadline.refresh()
+          // A large report can outlive the session's ten-minute inactivity timer.
+          // Only actual output renews the current job. Do not renew on pings.
+          if(assessment&&Date.now()-lastProgress>=30_000){
+            words?.assessmentProgress?.(input.zxRun)
+            lastProgress=Date.now()
+          }
+        }
         if(!res.write(JSON.stringify(event)+'\n')) await once(res,'drain',{signal})
       }
     } catch (error) {

@@ -69,7 +69,18 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
     temps.push(temp)
     const target=join(out,name)
     await Promise.all([click('另存为'),nativePicker(temp)])
-    await status.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    const saveStart=performance.now()
+    try{
+      await status.getByText('未保存',{exact:true}).waitFor({state:'hidden',timeout:90000})
+    }catch(error){
+      const alerts=await frame.locator('[role=alert]:visible,[role=dialog]:visible,.toast:visible').allInnerTexts()
+      events.saveFailure={turn,alerts:alerts.map(text=>text.slice(0,300)),status:(await status.innerText()).slice(0,300),
+        fileCreated:await sha(temp).then(()=>true,()=>false)}
+      throw error
+    }finally{
+      events.saveElapsedMs??={}
+      events.saveElapsedMs[turn]=Math.round(performance.now()-saveStart)
+    }
     await status.getByText(name,{exact:false}).first().waitFor({timeout:12000})
     await copyFile(temp,target)
     const hash=await sha(temp)

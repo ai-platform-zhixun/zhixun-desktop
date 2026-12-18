@@ -223,6 +223,13 @@ export class WordSessions {
     const note=visibleText(message).slice(-last.note)
     return {lines,note}
   }
+  /** Called by the local bridge on real model output, never by editor RPC. */
+  assessmentProgress(run:string){
+    const job=[...this.jobs.values()].find(candidate=>candidate.id===run)
+    if(!job||!job.streaming||job.settling||job.signal?.aborted)throw Error('本轮已结束。')
+    this.linked(job)
+    job.timer.refresh()
+  }
   /** The frame supplies only a one-turn capability. Validate it again for every tool round. */
   modelContext(run:string):WordContext{
     const job=[...this.jobs.values()].find(candidate=>candidate.id===run)
