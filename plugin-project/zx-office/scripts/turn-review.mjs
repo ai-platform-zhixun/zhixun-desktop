@@ -60,11 +60,10 @@ export function withTurnReview(file, code, replace) {
     tr.setSelection(TextSelection.create(tr.doc, at, at + inserted))`)
     return code + '\n' + readFileSync(new URL('../src/turn-diff.ts', import.meta.url), 'utf8') + `
 function zxInlineEdits(editor: Editor, from: number, to: number, nodes: ProseMirrorNode[],
-  track: AiTrack, date: string, inline: boolean) {
+  track: AiTrack, date: string, inline: boolean, tr = editor.state.tr) {
   if (!track.zxTurn || from >= to || !nodes.length) return false
   const old = editor.state.doc.slice(from, to).content
   if (old.childCount !== nodes.length || (inline && nodes.length !== 1)) return false
-  const tr = editor.state.tr
   const attrs = {author:track.author, date, zxTurn:track.zxTurn}
   const insertion = editor.schema.marks.ins.create(attrs)
   const deletion = editor.schema.marks.del.create(attrs)
@@ -90,6 +89,25 @@ function zxInlineEdits(editor: Editor, from: number, to: number, nodes: ProseMir
   if (!tr.docChanged) return true
   if (inline) tr.setSelection(TextSelection.create(tr.doc,from,tr.mapping.map(to,1)))
   editor.view.dispatch(tr.setMeta(TRACK_IGNORE,true))
+  return true
+}
+
+// Manual adoption shares the native inline diff and revision marks with the chat writer.
+export function zxAdoptText(editor:Editor,from:number,to:number,value:string,track:AiTrack|undefined,closeHistory){
+  const prev=editor.state.doc.slice(from,to).content.firstChild
+  if(!prev?.isText||prev.nodeSize!==to-from||prev.text===value)return false
+  const before=editor.state.doc
+  const node=editor.schema.text(value,prev.marks)
+  const tr=closeHistory(editor.state.tr)
+  if(track){
+    if(!zxInlineEdits(editor,from,to,[node],track,revisionDate(),true,tr))return false
+  }else{
+    tr.replaceWith(from,to,node)
+    if(tr.steps.length!==1||tr.mapping.maps.length!==1)return false
+    editor.view.dispatch(tr.setMeta(TRACK_IGNORE,true))
+  }
+  if(editor.state.doc===before||!editor.state.doc.eq(tr.doc))return false
+  editor.view.dispatch(closeHistory(editor.state.tr))
   return true
 }
 

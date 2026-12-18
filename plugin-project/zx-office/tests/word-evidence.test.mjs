@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {evidenceRequest,identify,lines,resolveFinding} from '../src/word-evidence.ts'
+import {evidenceScope,evidenceRequest,identify,lines,resolveFinding} from '../src/word-evidence.ts'
 
 import {materialContext,minutesFields,writingMode} from '../src/word-draft.ts'
 
@@ -60,4 +60,21 @@ test('material input excludes examples and local paths and distinguishes draftin
   assert.equal(writingMode('根据材料生成修改后的句子',true,true),'selection')
   assert.equal(writingMode('请起草纪要，不要修改原文',true,false),'answer')
   assert.equal(writingMode('请起草一份报告',false,false),'normal')
+})
+
+test('late chair summaries retain source positions and conflicting records are both quoted',()=>{
+  const late=source('late','山岚组件验证\n'+'会议开场。'.repeat(10000)+'\n主持人总结  山岚组件本次仅同意在测试环境对 3 个系统开展验证，未批准接入生产环境。')
+  for(const items of [[a,b,late],[a,late,b]]){
+    const {selected,limited}=evidenceScope(items)
+    assert.ok(limited)
+    const body=evidenceRequest(original,selected,[]).user
+    assert.ok(body.includes('3 个系统')&&!body.includes('会议开场'))
+    const conflict=check(selected,{status:'conflict'})
+    assert.equal(conflict.replacement,undefined)
+    assert.equal(conflict.quotes.length,2)
+    assert.ok(conflict.quotes.includes(late.pieces[2]))
+    assert.ok(conflict.quotes.includes(b.pieces[2]))
+    assert.equal(late.pieces[2].location,'第 3 行')
+  }
+  assert.throws(()=>evidenceScope([source('long','申请'+'申请'.repeat(35000))]),/未送交模型/)
 })

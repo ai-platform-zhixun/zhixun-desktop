@@ -8,8 +8,17 @@ export const draftTool={
   }}
 }
 
+export function answerOnly(instruction:string){
+  return /(?:只|仅)(?:需|要)?(?:回答|分析|讨论|建议|检查|核对|校核|给出|给建议)|(?:不要|不必|无需|禁止|不|勿)(?:直接|实际)?(?:改|修|写|动|填|生成)|[?？]$/.test(instruction.trim())
+}
+
+export function requiresSelection(instruction:string){
+  return !answerOnly(instruction)&&!/(全文|全篇|整篇|整个文档)/.test(instruction)&&
+    /(?:局部|选区|选中部分|这句|这段).{0,6}(?:润色|压缩|精简|改写|重写|替换|修订|修改)|(润色|压缩|精简|改写|重写|替换|修订|修改)(?:一下)?(?:这段|这句|选中|选区|当前句|所选|划线|此处|它|这部分)|^(?:请|帮我|请帮我)?(?:润色|压缩|精简|改写)(?:一下)?[。！!]*$/.test(instruction.trim())
+}
+
 export function writingMode(instruction:string,template:boolean,selected:boolean){
-  if(/只(?:需|要)?(?:回答|分析|讨论|建议|检查|核对|校核|给出)|(?:不要|不必|无需|禁止|不)(?:直接|实际)?(?:改|修|写|动|填|生成)|[?？]$/.test(instruction.trim()))return 'answer'
+  if(answerOnly(instruction))return 'answer'
   if(selected)return 'selection'
   if(template&&/(?:起草|拟写|拟定|撰写|编写|生成|写一份|填写|补全|填入|形成)/.test(instruction))return 'minutes'
   return 'normal'

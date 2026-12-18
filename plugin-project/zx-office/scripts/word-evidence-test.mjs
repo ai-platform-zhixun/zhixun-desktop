@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {nativePicker} from './native-picker.mjs'
 import assert from 'node:assert/strict'
 import {basename,join,resolve} from 'node:path'
-import {readFile,copyFile,appendFile} from 'node:fs/promises'
+import {readFile,copyFile,appendFile,unlink} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 
 const digest=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
@@ -11,8 +11,8 @@ const samples=resolve(import.meta.dirname,'../../../../智询设计/Word人机�
 const out=resolve(import.meta.dirname,'../.evidence')
 const files=['A-上会报告.docx','B-会议转录.txt'].map(name=>join(samples,name))
 const expected=['9772a9052b75f7b588f00b4439434031fd9784815cee9eab8d4b503f90d0479c','33171d5dc5e271fa5fec6ee72013fb79b8d0bb88fb87695117cd199c4333f687']
-async function selectText(editor,text){
-  await editor.evaluate((el,summary)=>{
+async function selectText(editor,text,last=false){
+  await editor.evaluate((el,{summary,last})=>{
     el.focus()
     const tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
     const runs=[]
@@ -23,19 +23,43 @@ async function selectText(editor,text){
       runs.push({node,start:text.length})
       text+=node.data
     }
-    const at=text.indexOf(summary)
+    const at=last?text.lastIndexOf(summary):text.indexOf(summary)
     if(at<0)throw Error('Selected phrase not found in the current document')
     const first=runs.findLast(r=>r.start<=at)
-    const last=runs.findLast(r=>r.start<at+summary.length)
+    const end=runs.findLast(r=>r.start<at+summary.length)
     const selection=window.getSelection()
-    selection.setBaseAndExtent(first.node,at-first.start,last.node,at+summary.length-last.start)
+    selection.setBaseAndExtent(first.node,at-first.start,end.node,at+summary.length-end.start)
     if(selection.toString()!==summary)throw Error('Selected range differs from requested text')
-  },text)
+  },{summary:text,last})
 }
 export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
   assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
+  if(process.argv.includes('--word-manuscript')){
+    const source=join(samples,'E-手写底稿.docx')
+    const sha=await digest(source)
+    assert.equal(sha,'6b6d8aaa621f282c0f768326c84b89280fdb4e45bf06be416dc29edabbb1ab26')
+    const {verifyWordManuscript}=await import('./word-author-test.mjs')
+    const copy=join(out,'draft-'+randomUUID()+'.docx')
+    await copyFile(source,copy)
+    try{
+      await verifyWordManuscript({page,source:copy,files,out,selectText,replay})
+      assert.equal(await digest(copy),sha)
+    }finally{await unlink(copy)}
+    assert.equal(await digest(source),sha)
+    assert.deepEqual(await Promise.all(files.map(digest)),expected)
+    return
+  }
+  if(process.argv.includes('--word-boundaries')){
+    await fileAction(page)('新建 Word 文档')
+    const frame=page.frameLocator('iframe.zx-office-frame:visible')
+    const editor=frame.locator('.ProseMirror').first()
+    const {verifyWordBoundaries}=await import('./word-author-test.mjs')
+    const conflict=join(samples,'D-冲突记录.txt')
+    assert.equal(await digest(conflict),'89a6af871cd3affc17ebc04b0ba838c816e4b63dc0ea523ea5e5f9ffaf4b8aa4')
+    return verifyWordBoundaries({page,frame,editor,selectText,out,files:[...files,conflict],replay})
+  }
   await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
   const home=page.locator('.wh-home')
   await home.locator('.wh-preview').filter({hasText:'技术架构委员会会议纪要'}).click()
@@ -45,6 +69,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const target=editor.getByText('【会议结论及意见】',{exact:false}).first()
   await target.waitFor()
   assert.ok((await editor.innerText()).includes('【单位】技术架构委员会'),'Only a neutral master may be used')
+  if(process.argv.includes('--word-author')){
+    const {verifyWordAuthor}=await import('./word-author-test.mjs')
+    return verifyWordAuthor({page,frame,editor,home,target,replay,selectText,out})
+  }
   if(replay)await editor.evaluate(()=>{
     const listeners=new Set()
     let injected=0
@@ -152,7 +180,8 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     await dirty.waitFor()
     for(let i=0;i<3;i++){
       await run(true,0)
-      await card.getByText('关闭',{exact:true}).click()
+      await card.getByRole('button',{name:'重试'}).waitFor()
+      await card.getByText('忽略',{exact:true}).click()
     }
     await dirty.waitFor()
     await page.keyboard.press('Control+z')
@@ -229,7 +258,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     })
     try{
       await card.getByText('采用').click()
-      await card.getByText('正文或材料不可用，请重新核对。').waitFor()
+      await card.getByText('正文、权限或材料已变化，请重新选择。').waitFor()
       assert.equal(await editor.innerText(),original)
       await card.getByText('关闭',{exact:true}).click()
     }finally{
@@ -342,7 +371,10 @@ async function verifyDraft({page,frame,editor,home,probes}){
     window.sent=[]
     window.reads=0
     window.desktop.zxHistory=request=>{
-      if(request.op==='sources-read')window.reads++
+      if(request.op==='sources-read'){
+        window.reads++
+        window.sourceRequest=request
+      }
       return history(request)
     }
     window.desktop.aiStream=request=>{
@@ -363,7 +395,7 @@ async function verifyDraft({page,frame,editor,home,probes}){
   await box.check()
   await send('只回答选中结论允许在哪个环境开展验证，勿改正文。')
   const strict=await requests()
-  assert.ok(strict.length&&strict.every(r=>r.strict&&!r.report&&!r.minutes&&r.onlySelection))
+  assert.ok(strict.length&&strict.every(r=>r.strict&&!r.report&&!r.minutes&&r.onlySelection&&!r.tools.length))
   assert.equal(await editor.evaluate(()=>window.reads),0)
   await box.uncheck()
   console.log('PASS strict no reads and no source text',strict.length)
@@ -379,6 +411,18 @@ async function verifyDraft({page,frame,editor,home,probes}){
   await editor.getByText(summary,{exact:false}).first().waitFor()
   assert.equal(await editor.innerText(),before)
   console.log('PASS source-aware selection with exact surrounding text and one undo')
+  const isolated=await editor.evaluate(async()=>{
+    const req=window.sourceRequest
+    delete window.sourceRequest
+    if(!req?.workspace||!req.file||!req.id)return false
+    const workspace=crypto.randomUUID()
+    const other=await window.desktop.zxHistory({...req,workspace,op:'sources-list'})
+    if(!Array.isArray(other)||other.length)return false
+    try{await window.desktop.zxHistory({...req,workspace})}catch{return true}
+    return false
+  })
+  assert.ok(isolated)
+  console.log('PASS same file in a different workspace has no links and cannot reuse a read ticket')
   await chips.last().locator('button').click()
   await chips.nth(1).waitFor({state:'detached'})
   const offset=(await requests()).length

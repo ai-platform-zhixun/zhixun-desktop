@@ -6,13 +6,16 @@ export function withProofing(file,code,replace){
   const change=(a,b)=>{code=replace(code,a,b)}
   if(file.endsWith('/components/AiAskPopover.tsx')){
     change('      {trigger && !open && showAskTrigger && (',`      {trigger && !open && showAskTrigger && new URL(location.href).searchParams.get('zxEvidence')==='1' ? (
-        <div className="ai-ask-trigger zx-ask-group" style={{left:Math.min(trigger.left,window.innerWidth-206),top:Math.min(trigger.top,window.innerHeight-48)}}
+        <div className="ai-ask-trigger zx-ask-group" role="group" aria-label="选中文字操作"
+          style={{left:Math.max(8,Math.min(trigger.left,window.innerWidth-310)),top:Math.min(trigger.top,window.innerHeight-48)}}
           onMouseDown={e=>e.preventDefault()}>
           <button onClick={openFromSelection}>{t('aiAskBtn')}</button>
-          <button onClick={()=>window.dispatchEvent(new Event('zx-check-evidence'))}>核对依据</button>
+          {actions.map((action,i)=><button key={action} type="button" title={action+' · Ctrl+Alt+'+shortcuts[i]}
+            aria-keyshortcuts={'Control+Alt+'+shortcuts[i]}
+            onClick={()=>window.dispatchEvent(new CustomEvent('zx-word-suggest',{detail:action}))}>{action}</button>)}
         </div>
       ) : trigger && !open && showAskTrigger && (`)
-    return code
+    return 'import {actions,shortcuts} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
   }
   if(file.endsWith('/editor/extensions.ts')){
     change('  StreamingTailGuardExtension,','  StreamingTailGuardExtension, AiScopeGuardExtension, GrammarMarksExtension,')
@@ -81,6 +84,10 @@ async function zxExecute(editor,call,setup,execute){
   },[busy,editor])`)
     const start='    if (!instruction || !loop || loop.busy || pendingSendRef.current) return'
     change(start,start+`
+    if(zxAssist.enabled&&editor.state.selection.empty&&requiresSelection(instruction)){
+      zxScopeMessage('请先选中要修改的文字。')
+      return
+    }
     if(zxOnly&&(editor.state.selection.empty||(attachmentsOverride??attachmentsRef.current).length||
         (attachSkills&&attachedSkillsRef.current.length))){
       zxScopeMessage('请先选中文字并移除附件和技能。')
@@ -101,6 +108,7 @@ async function zxExecute(editor,call,setup,execute){
           const {from,to}=zxOriginal.selection
           editor.storage.aiScopeGuard.only={doc:zxOriginal.doc,from,to}
           window.zxSelectionOnly=true
+          if(zxAssist.enabled&&answerOnly(displayInstruction))editor.storage.aiScopeGuard.writing={mode:'answer'}
         }else if(zxAssist.enabled){
           const job=zxJob.current
           try{
@@ -129,7 +137,10 @@ async function zxExecute(editor,call,setup,execute){
     change('      {zxUnified&&zxControls()}',`      {zxUnified&&zxControls()}
       {zxAssist.view}
       <WordProof editor={editor} busy={busy} only={zxOnly} toggle={value=>{setZxOnly(value);zxScopeMessage('');loopRef.current?.reset()}} notice={zxScopeNotice}/>`)
-    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy,manual:attachedSkills,minutes,closeHistory,
+    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy,manual:attachedSkills,minutes,
+    workspace:zxSpace?.workspace??'',session:zxId,tracking:trackChanges,
+    commit:(from,to,value,zxTurn)=>zxAdoptText(editor,from,to,value,
+      trackChangesRef.current?{author:aiRevisionAuthor(),zxTurn}:undefined,closeHistory),
     draft:zxDraft,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
   const zxCards=[...attachments,...zxAssist.cards]
   if (!open) {`)
@@ -156,7 +167,8 @@ async function zxExecute(editor,call,setup,execute){
     change('    if (hideRail) return null','    if (hideRail) return zxAssist.view')
     change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
-    return "import {closeHistory} from '@tiptap/pm/history'\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
+    return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
+      "import {answerOnly,requiresSelection} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
       'import {WordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code

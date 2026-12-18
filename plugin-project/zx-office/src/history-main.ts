@@ -98,12 +98,14 @@ async function zxIssueSources(wc:number,files:AttachmentAddResult){
   return {accepted,rejected:files.rejected}
 }
 
-async function zxSourceRequest(wc:number,file:string|null,request:{op:string;draft:string;ids?:string[];id?:string}){
+async function zxSourceRequest(wc:number,file:string|null,request:{op:string;draft:string;workspace:string;ids?:string[];id?:string}){
   const current=zxDocs.get(wc)
   if(file&&(!current||current.file!==file||current.hash!==docDiskStates.get(wc)?.get(file)?.hash))throw Error('文档已变化。')
   if(!/^[a-f0-9-]{36}$/.test(request.draft))throw Error('无效草稿。')
-  const draft='draft:'+request.draft
-  const doc=file?current!.id:draft
+  const {workspace}=request
+  if(typeof workspace!=='string'||!workspace.trim()||workspace.length>256)throw Error('工作区未就绪。')
+  const draft=JSON.stringify([workspace,'draft',request.draft])
+  const doc=file?JSON.stringify([workspace,'file',current!.id]):draft
   const history=zxHistory()
   if(request.op==='sources-list'&&file){
     return history.sourceLinks(doc).map(link=>({

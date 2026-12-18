@@ -195,6 +195,7 @@
         await zxRead(scope,seq)
         if(seq!==zxSeq.current)return
       }
+      zxSetSpace({workspace:scope.workspace})
       zxBound.current=scope
     }catch(e){if(seq===zxSeq.current)zxError(e)}
     finally{if(seq===zxSeq.current)zxLoadingChange(false)}

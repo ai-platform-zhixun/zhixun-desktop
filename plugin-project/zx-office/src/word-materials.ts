@@ -48,8 +48,8 @@ export async function readMaterial(file:File,target?:string|null):Promise<Materi
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
   const content=/\.docx$/i.test(file.name)?paragraphs(bytes):/\.txt$/i.test(file.name)?lines(decode(bytes)):[]
   const text=content.map(p=>p.text).join('\n')
-  if(!text||text.includes('\0')||text.length>24000||content.length>500)
-    throw Error('仅支持正文不超过 24000 字、500 段的 DOCX 或 UTF-8 TXT。')
+  if(!text||text.includes('\0'))throw Error('请检查正文或文件编码。')
+  if(text.length>120000||content.length>6000)throw Error('材料超出 12 万字或 6000 段，未添加，请节选后重试。')
   return {name:file.name,digest,purpose:identify(file.name,text),
     pieces:content.map((p,i)=>({...p,id:digest.slice(0,12)+'-'+(i+1)}))}
 }
