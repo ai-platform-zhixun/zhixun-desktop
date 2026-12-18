@@ -303,7 +303,7 @@ export function apply(ctx: Context) {
           await editor.ensure()
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
           const ok=template&&action==='new'&&editor.kind==='docs'
-            ?await editor.request<boolean>('draft',{text:template.text,tone:template.tone})
+            ?await editor.request<boolean>('draft',template.id==='committee-minutes'?{master:template.id}:{text:template.text,tone:template.tone})
             :await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
           if(ok==='cancelled')return
           deferred=ok==='prompt'

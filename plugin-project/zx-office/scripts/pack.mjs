@@ -26,7 +26,7 @@ try {
   for (const file of await readdir(join(cwd, 'dist'), {recursive: true, withFileTypes: true})) {
     if (!file.isFile()) continue
     const path = join(file.parentPath, file.name).slice(cwd.length + 1).replaceAll('\\', '/')
-    assert.ok(/^dist\/(?:LICENSE|NOTICE|client\.js|index\.js|engine\/.+)$/.test(path), 'Unexpected asset ' + path)
+    assert.ok(/^dist\/(?:LICENSE|NOTICE|client\.js|index\.js|engine\/.+|skills\/committee-minutes\/.+)$/.test(path), 'Unexpected asset ' + path)
     files.add(path)
   }
   assert.deepEqual(new Set(pack.files.map(f => f.path)), files)

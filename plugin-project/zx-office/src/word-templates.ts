@@ -16,6 +16,11 @@ function outline(id:string,title:string,category:string,tone:WordTemplate['tone'
 }
 
 export const wordTemplates:WordTemplate[]=[
+  {id:'committee-minutes',title:'技术架构委员会会议纪要',category:'会议管理',tone:'notice',
+    text:['【注意保管】','# 技术架构委员会','# 会议纪要','【年度】 年第 【期号】 期（总第 【总期号】 期）',
+      '技术架构委员会　　【编发日期】','【会议日期】，技术架构委员会【主持人】主持召开会议，就【议题】进行讨论。【汇报情况】',
+      '【会议结论及意见】','主　持：【主持人】','参　加：【参会人员】','记录：【记录人】','分送：【分送范围】',
+      '打字：【打字人】　校对：【校对人】　共印：【份数】 份'].join('\n')},
   outline('notice','集团通知（示例）','集团标准','notice','关于【事项】的通知',[
     '总体安排|【主送单位】\n根据【工作依据】，现将【工作事项】的有关安排通知如下。',
     '重点工作|（一）【工作内容及具体目标】\n（二）【责任单位和完成时间】',

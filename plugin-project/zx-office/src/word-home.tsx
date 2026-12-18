@@ -20,6 +20,9 @@ function readLibrary():Library{
 }
 
 function Paper({item}:{item:WordTemplate}){
+  if(item.id==='committee-minutes')return <span className="wh-paper wh-minutes" aria-hidden="true">
+    {item.text.split('\n').map((line,i)=><span key={i}>{line.replace(/^# /,'')}</span>)}
+  </span>
   const annual=item.id==='annual'
   return <span className={'wh-paper wh-'+item.tone} aria-hidden="true">
     {annual?<span className="wh-cover"><b>年度工作总结</b><small>年度回顾　工作成效　重点计划</small>
@@ -93,7 +96,7 @@ export function WordHome(p:Props){
     wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matches(t.title+' '+t.category))
   const files=p.recent.filter(f=>(tab!==2||p.flagged(f))&&(!folder||f.folder===folder)&&matches(f.folder+'\\'+f.name))
   const hasResume=p.sessions.some(s=>s.kind==='docs')||p.recent.length>0
-  const shortcuts=(hasResume?['minutes','summary','request']:['minutes','summary','request','meeting','analysis'])
+  const shortcuts=(hasResume?['committee-minutes','minutes','summary']:['committee-minutes','minutes','summary','request','analysis'])
   const use=(item:WordTemplate)=>{
     close()
     p.enter('new','docs',undefined,undefined,item)
@@ -113,7 +116,7 @@ export function WordHome(p:Props){
         <Resume p={p} now={now}/>
         {shortcuts.map(id=>{
           const item=wordTemplates.find(t=>t.id===id)!
-          return <button key={id} disabled={blocked} onClick={()=>use(item)}><Paper item={item}/>{item.title}</button>
+          return <button key={id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}><Paper item={item}/>{id==='committee-minutes'?'技委会纪要':item.title}</button>
         })}
       </div>
       <div className="wh-tabs" role="group" aria-label="文档导航">
@@ -166,7 +169,10 @@ export function WordHome(p:Props){
       </form>:selected&&<>
         <h2>{selected.title}</h2>
         {selected.id==='notice'&&<p>此为结构示例，正式发文请核对单位批准的格式。</p>}
-        <div className={'wh-body wh-'+selected.tone}>{selected.text.split('\n').map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:line.startsWith('## ')?<strong key={i}>{line.slice(3)}</strong>:<div key={i}>{line||'　'}</div>)}</div>
+        {selected.id==='committee-minutes'?<>
+          <p>含套红版式和纪要校核。进入工作台后可填写会议信息，或请智询根据记录起草。</p>
+          <div className="wh-minutes-preview"><Paper item={selected}/></div>
+        </>:<div className={'wh-body wh-'+selected.tone}>{selected.text.split('\n').map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:line.startsWith('## ')?<strong key={i}>{line.slice(3)}</strong>:<div key={i}>{line||'　'}</div>)}</div>}
         {error&&<p role="alert">{error}</p>}
         <footer>{mine.includes(selected)&&<button className="wh-delete" onClick={()=>{
           if(!confirmRemove){confirm(true);return}

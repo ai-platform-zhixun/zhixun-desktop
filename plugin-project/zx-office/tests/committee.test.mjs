@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {officeSkills} from '../src/office-skills.ts'
+import {inspect,skillName,validate,sections} from '../src/skills/committee-minutes/scripts/check.ts'
+import {wordTemplates} from '../src/word-templates.ts'
+
+const preview=wordTemplates.find(t=>t.title===skillName)
+function lines(){
+  const keys=Object.keys(sections)
+  let pos=1
+  return preview.text.split('\n').map((s,i)=>{
+    const text=(keys[i]==='Imprint'?'示例单位':'')+s.replace(/^# /,'')
+    const result={pos,text,length:text.length,key:keys[i]}
+    pos+=text.length+2
+    return result
+  })
+}
+test('committee minutes finds actual slots and leaves intentional labels in place',()=>{
+  const {findings,slots}=inspect(lines())
+  assert.equal(findings.length,15)
+  assert.equal(slots.主持人.length,2)
+  assert.equal(slots.注意保管,undefined)
+  assert.equal(slots.会议日期.length,1)
+  assert.equal(slots.编发日期.length,1)
+  assert.equal(slots.份数.length,1)
+  const edited=lines().map(l=>({...l,text:l.text.replace('【主持人】',l.key==='Chair'?'乙':'甲')}))
+  assert.ok(inspect(edited).findings.some(f=>f.message.includes('姓名')))
+})
+test('duplicate targets and missing paragraphs require review, never a blind replacement',()=>{
+  const data=lines().filter(l=>l.key!=='Print')
+  data.find(l=>l.key==='Brief').text+='【主持人】'
+  data[0].text='【其他】'
+  data[1].format='请核对字号'
+  const {findings,slots}=inspect(data)
+  assert.equal(slots.主持人,undefined)
+  for(const message of ['缺少印制栏','请核对保管提示','请核对字号','位置重复'])assert.ok(findings.some(f=>f.message.includes(message)))
+})
+test('invalid periods, dates and nested placeholders cannot be inserted',()=>{
+  for(const [key,value] of [['份数','-1'],['总期号','0'],['年度','20'],['会议日期','2027年2月29日'],['期号','1.2'],['议题','【议题】'],['记录人','甲\n乙'],['constructor','x']])
+    assert.ok(validate(key,value))
+  for(const [key,value] of [['编发日期','2028年2月29日'],['期号','10'],['份数','0'],['汇报情况','项目组提出建议。']])assert.equal(validate(key,value),'')
+})
+test('committee skill uses instructions and both references, honors administrator controls',async()=>{
+  const body=await officeSkills({},undefined,'docs',skillName)
+  for(const path of ['references/layout.md','references/examples.md']){
+    assert.ok(body.includes(readFileSync(new URL('../src/skills/committee-minutes/'+path,import.meta.url),'utf8').trim()))
+  }
+  assert.ok(body.includes('汇报材料仅能证明汇报内容')&&body.length<6000)
+  await assert.rejects(officeSkills({skills:{docs:{bundled:[]}}},undefined,'docs',skillName))
+  for(const kind of ['sheets','slides'])assert.ok(!(await officeSkills({},undefined,kind)).entries.some(e=>e.name===skillName))
+})

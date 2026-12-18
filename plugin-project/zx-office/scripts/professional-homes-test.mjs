@@ -40,7 +40,7 @@ export async function professionalHomes(page,app,out){
     await click('收藏 contract.docx')
     await click('模板中心')
     await click('会议管理')
-    assert.equal(await home.locator('.wh-preview').count(),2)
+    assert.equal(await home.locator('.wh-preview').count(),3)
     await home.getByLabel('搜索模板').fill('纪要')
     await click('收藏模板 会议纪要')
     await click('我的收藏')

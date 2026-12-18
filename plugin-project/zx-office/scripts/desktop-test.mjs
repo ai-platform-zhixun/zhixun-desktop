@@ -200,7 +200,13 @@ try {
   await mkdir(engine,{recursive:true})
   if(process.argv.includes('--turn'))await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
   await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
-  await writeFile(join(engine,'recent.json'),JSON.stringify([file]))
+  const neutral=join(profile,'synthetic-minutes.docx')
+  const minutesLive=process.argv.includes('--committee-live')
+  if(minutesLive){
+    assert.ok(live&&integrated)
+    await copyFile(join(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx'),neutral)
+  }
+  await writeFile(join(engine,'recent.json'),JSON.stringify(minutesLive?[file,neutral]:[file]))
   for (let i=0;i<100&&!page;i++) {
     for (const p of browser.contexts().flatMap(c=>c.pages())) {
       const skip=p.locator('#preview-skip,#skip-key').first()
@@ -765,7 +771,14 @@ try {
       await cdp.detach()
     }
   }
-  if (process.argv.includes('--mindmap')) {
+  if(minutesLive){
+    await goHome(page)
+    await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
+    await page.locator('.zx-docs button').filter({hasText:basename(neutral)}).first().click()
+    const {verifyMinutesLive}=await import('./committee-test.mjs')
+    await verifyMinutesLive({page,frame,editor,neutral,out:resolve(import.meta.dirname,'../.evidence')})
+    assert.equal(await digest(),expected)
+  } else if (process.argv.includes('--mindmap')) {
     const {verifyMindMap}=await import('./mind-map-test.mjs')
     await verifyMindMap({page,frame,editor,click:fileAction(page),file,recent,out:resolve(import.meta.dirname,'../.evidence')})
   } else if (process.argv.includes('--sessions')) {
@@ -956,6 +969,12 @@ try {
     assert.ok((await readFile(target)).length>0)
     assert.equal(await digest(),expected)
     console.log('PASS Word home, both themes, history, quick template, unsaved resume, save as and reopen')
+  }
+  if(process.argv.includes('--committee')){
+    await goHome(page)
+    const {verifyMinutes}=await import('./committee-test.mjs')
+    await verifyMinutes({page,out:join(import.meta.dirname,'../.evidence')})
+    assert.equal(await digest(),expected)
   }
   if (live) await verifyWordAccounting(profile)
   if (live && process.argv.includes('--slides') && process.argv.includes('--sheets')) {

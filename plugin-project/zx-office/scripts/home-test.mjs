@@ -86,7 +86,19 @@ try {
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
   }
   await verifyHome()
-  if(process.argv.includes('--word-picker')){
+  if(process.argv.includes('--committee')){
+    const {verifyMinutes}=await import('./committee-test.mjs')
+    const {officeSkills}=await import('../src/office-skills.ts')
+    await page.exposeFunction('fixtureSkill',name=>officeSkills({},undefined,'docs',name))
+    await page.evaluate(()=>{
+      const previous=window.fetch
+      window.fetch=async(url,init)=>{
+        const input=JSON.parse(init?.body||'{}')
+        return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)
+      }
+    })
+    await verifyMinutes({page,out,app})
+  }else if(process.argv.includes('--word-picker')){
     const {verifyWordOpen}=await import('./word-open-test.mjs')
     const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
     await recent.waitFor()

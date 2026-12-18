@@ -8,6 +8,7 @@ const kw = resolve(root,'../../../KnowWork-research/GenOffice-KW')
 const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
+await cp(join(root,'src/skills/committee-minutes'),join(root,'dist/skills/committee-minutes'),{recursive:true})
 await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', platform:'node', format:'esm',
   nodePaths:[join(kw,'node_modules')],minify:true,
   banner:{js:"import {createRequire as zxRequire} from 'node:module';const require=zxRequire(import.meta.url)"},
@@ -20,6 +21,7 @@ if (!process.argv.includes('--host')) {
   await mkdir(join(root,'release'),{ recursive:true })
   for(const file of ['LICENSE','NOTICE']) await copyFile(join(kw,file),join(root,'dist',file))
   const source=join(root,'runtime','native-brand-'+version)
+  await copyFile(join(source,'docs/committee-minutes.docx'),join(root,'dist/skills/committee-minutes/assets/template.docx'))
   const engine=join(root,'dist','engine')
   const assets=['LICENSE','NOTICE','LICENSE-UNICODE.txt','baseline.txt','ribbon-baseline.txt',
     'shell/package.json','shell/out/main','shell/out/preload','shell/out/renderer','shell/web-preloads',

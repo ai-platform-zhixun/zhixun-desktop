@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {businessSkill} from './report-evidence.ts'
 import {visualSkill} from './report-style.ts'
 export type Editor='docs'|'sheets'|'slides'
@@ -7,10 +8,14 @@ type Entry={name:string,description:string,invocation:{userInvocable:boolean,mod
 export type SkillRegistry={list():Promise<Entry[]>;get(name:string):Promise<(Entry&{content:string})|undefined>}
 
 // Plugin-local instructions are part of the offline package, never copied into the employee's library.
+const minutes=['SKILL.md','references/layout.md','references/examples.md']
+  .map(file=>readFileSync(new URL('./skills/committee-minutes/'+file,import.meta.url),'utf8'))
+  .join('\n').replace(/^---[\s\S]*?\n---\s*/,'')
 const bundled={
   docs:[
     ['公文校核','核对行文、主体和依据','核对文种、主送对象、行文主体、时态和依据。保持事实、文号和日期不变。缺失项单列说明，不虚构审批或承诺。'],
-    ['审阅修改','保留原意并标明变更','优先修正逻辑断点与歧义，保留专业术语和原文数字。涉及实质变化的内容列出理由供核对。']
+    ['审阅修改','保留原意并标明变更','优先修正逻辑断点与歧义，保留专业术语和原文数字。涉及实质变化的内容列出理由供核对。'],
+    ['技术架构委员会会议纪要','依据会议记录起草和核对委员会纪要，区分汇报、建议和决议',minutes]
   ],
   sheets:[
     ['数据核对','检查重复、空值与统计口径','先识别表头、范围和主键。检查空值、重复记录、日期格式、单位和汇总范围。列出可定位的异常位置，保留原始数据。'],

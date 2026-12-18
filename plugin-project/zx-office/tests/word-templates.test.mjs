@@ -8,7 +8,8 @@ test('each Word category and every handoff from the shared shelf opens an editab
   for(const category of categories.slice(1))assert.ok(wordTemplates.some(item=>item.category===category))
   for(const [title] of templates.docs)assert.equal(wordTemplates.filter(item=>item.title===title).length,1)
   for(const item of wordTemplates){
-    assert.match(item.text,/^# .+\n## 一、/)
+    if(item.id==='committee-minutes')assert.match(item.text,/^【注意保管】\n# 技术架构委员会\n# 会议纪要/)
+    else assert.match(item.text,/^# .+\n## 一、/)
     assert.match(item.text,/【.+】/)
     assert.ok(item.text.length<100000)
   }

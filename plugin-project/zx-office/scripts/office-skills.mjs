@@ -73,6 +73,8 @@ export function withOfficeSkills(file,source,replace){
     if (names.length === 0) return instruction`)
   const notice="'所选技能无法加载，请重新选择后发送。'"
   if(api==='desktop'){
+    change('await zxSkillAccess.reset(instruction,names)',`await zxSkillAccess.reset(instruction,names)
+    if(!minutes.active||!minutes.checked||!minutes.enabled)zxSkillAccess.exclude(['技术架构委员会会议纪要'])`)
     change('const prompt=await withSkillBodies(instruction,sentSkills)',`const prompt=await withSkillBodies(instruction,sentSkills).catch(()=>null)
         if(prompt===null){
           patchLastAssistant({text:${notice},streaming:false})
