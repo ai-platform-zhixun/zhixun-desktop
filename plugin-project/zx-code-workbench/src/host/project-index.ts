@@ -1,17 +1,20 @@
 import { createHash } from 'node:crypto'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import ts from 'typescript'
+import { WorkbenchError } from './errors.ts'
 import type { CodeSymbol, IndexedSymbol } from '../shared/contracts.ts'
 import type { Topic } from '../shared/workbench.ts'
 import { createSymbolSearch } from './retrieval.ts'
-import { serverTopics } from './topics.ts'
+import { desktopTopics, serverTopics, type TopicDefinition } from './topics.ts'
 
-const roots = ['src', 'packages/protocol/src']
-const indexable = /\.[cm]?[jt]sx?$/iu
-const maxSourceBytes = 768 * 1024
-const maxProjectBytes = 24 * 1024 * 1024
-const maxFiles = 1800
+const indexable = /\.(?:[cm]?[jt]s|[jt]sx)$/iu
+const excludedFile = /(?:^|\.)(?:d|tests?|spec|e2e|stories|generated|bench|config|local|secrets?|credentials|min)\./iu
+const excludedDirectory = /^(?:node_modules|dist|build|out|target|release|coverage|vendor|tests?|test-support|__tests__|__mocks__|fixtures|__fixtures__|e2e|benchmarks?|local-data)$/iu
+const maxSourceBytes = 2 * 1024 * 1024
+const maxProjectBytes = 64 * 1024 * 1024
+const maxFiles = 8000
+type ProjectKind = 'desktop' | 'server' | 'generic'
 
 function within(root: string, file: string) {
   const path = relative(root, file)
@@ -21,13 +24,13 @@ function within(root: string, file: string) {
 async function readSource(root: string, file: string) {
   const entry = await lstat(file)
   if (!entry.isFile() || entry.isSymbolicLink() || !within(root, await realpath(file))) return undefined
-  if (entry.size > maxSourceBytes) throw new Error('源文件超过本项目的索引大小上限。')
+  if (entry.size > maxSourceBytes) throw new WorkbenchError(422,'源文件超过本项目的索引大小上限。')
   const handle = await open(file, 'r')
   try {
     const opened = await handle.stat()
     const current = await lstat(file)
     if (!current.isFile() || opened.ino !== current.ino || opened.dev !== current.dev
-      || !within(root, await realpath(file))) throw new Error('索引期间的源码位置发生变化。')
+      || !within(root, await realpath(file))) throw new WorkbenchError(422,'索引期间的源码位置发生变化。')
     const buffer = Buffer.alloc(Math.min(maxSourceBytes + 1, opened.size + 1))
     let bytesRead = 0
     while (bytesRead < buffer.length) {
@@ -37,7 +40,7 @@ async function readSource(root: string, file: string) {
     }
     const after = await handle.stat()
     if (bytesRead !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs) {
-      throw new Error('索引期间有源码改动，请重新建立索引。')
+      throw new WorkbenchError(422,'索引期间有源码改动，请重新建立索引。')
     }
     return buffer.subarray(0, bytesRead).toString('utf8')
   } finally {
@@ -46,57 +49,125 @@ async function readSource(root: string, file: string) {
 }
 
 function declarationName(node: ts.Node): string | undefined {
+  if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && !node.body) return undefined
   if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isClassDeclaration(node)
-    || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)) return node.name?.getText()
-  if (ts.isVariableDeclaration(node) && node.initializer
+    || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)) {
+    return node.name && (ts.isIdentifier(node.name) || ts.isPrivateIdentifier(node.name)) ? node.name.text : undefined
+  }
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer
     && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) return node.name.getText()
   return undefined
 }
 
+/** Discover only supported source layouts. No compiler lookup may consult the real file system. */
+async function snapshot(root: string) {
+  const sources = new Map<string, string>()
+  const directories = new Set<string>(['/repo'])
+  const packages = new Map<string, string | undefined>()
+  let totalBytes = 0
+
+  async function children(path: string) {
+    const directory = join(root, path)
+    if (path && !within(root, await realpath(directory))) return []
+    const entries = await readdir(directory, { withFileTypes: true })
+    return entries.filter(entry => !entry.name.startsWith('.') && !entry.isSymbolicLink()
+      && (!entry.isDirectory() || !excludedDirectory.test(entry.name)))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async function collect(path: string) {
+    const entries = await children(path)
+    const dir = '/repo/' + path
+    directories.add(dir)
+    const files = entries.filter(entry => entry.isFile() && indexable.test(entry.name) && !excludedFile.test(entry.name))
+    for (let i = 0; i < files.length; i += 12) {
+      const names = files.slice(i, i + 12).map(file => path + '/' + file.name)
+      const texts = await Promise.all(names.map(name => readSource(root, join(root, name))))
+      texts.forEach((text, j) => {
+        if (text === undefined) return
+        totalBytes += Buffer.byteLength(text)
+        if (sources.size >= maxFiles || totalBytes > maxProjectBytes) throw new WorkbenchError(422,'当前项目超过索引容量上限。')
+        sources.set('/repo/' + names[j], text)
+      })
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) await collect(path + '/' + entry.name)
+    }
+  }
+
+  async function workspace(path: string, group = false) {
+    const entries = await children(path)
+    directories.add('/repo/' + path)
+    const folders = entries.filter(entry => entry.isDirectory()).map(entry => entry.name)
+    if (folders.includes('src')) {
+      await collect(path + '/src')
+      if (entries.some(entry => entry.isFile() && entry.name === 'package.json')) {
+        const manifest = await readSource(root, join(root, path, 'package.json'))
+        if (manifest) {
+          const name: unknown = JSON.parse(manifest).name
+          if (typeof name === 'string' && /^(?:@[\w.-]+\/)?[\w.-]+$/.test(name)) {
+            packages.set(name, packages.has(name) ? undefined : '/repo/' + path + '/src')
+          }
+        }
+      }
+    } else if (group) {
+      for (const folder of folders) await workspace(path + '/' + folder)
+    }
+    if (path === 'apps/desktop' && folders.includes('renderer')) await collect(path + '/renderer')
+    if (path === 'plugin-project/dsh-worktable' && folders.includes('01_content')) {
+      await workspace(path + '/01_content')
+    }
+  }
+
+  const roots = (await children('')).filter(entry => entry.isDirectory()).map(entry => entry.name)
+  if (roots.includes('src')) await collect('src')
+  const server = sources.has('/repo/src/server.ts')
+  if (server && roots.includes('packages')) {
+    directories.add('/repo/packages')
+    if ((await children('packages')).some(entry => entry.isDirectory() && entry.name === 'protocol')) {
+      await workspace('packages/protocol')
+    }
+  }
+  const kind: ProjectKind = server && sources.has('/repo/packages/protocol/src/index.ts') ? 'server'
+    : roots.includes('apps') && roots.includes('plugin-project') ? 'desktop' : 'generic'
+  if (kind !== 'server') {
+    for (const scope of ['apps', 'packages', 'plugin-project']) {
+      if (!roots.includes(scope)) continue
+      directories.add('/repo/' + scope)
+      for (const entry of await children(scope)) {
+        if (!entry.isDirectory() || (server && scope === 'packages' && entry.name === 'protocol')) continue
+        await workspace(scope + '/' + entry.name, scope === 'packages')
+      }
+    }
+  }
+  if (!sources.size) throw new WorkbenchError(422,'未找到可索引的 JS 或 TS 源码，请检查项目目录和源码范围。')
+  const paths: Record<string, string[]> = Object.create(null)
+  for (const [name, path] of packages) {
+    if (!path) continue
+    paths[name] = [path + '/index']
+    paths[name + '/*'] = [path + '/*']
+  }
+  const hash = createHash('sha256')
+  for (const entry of sources) hash.update(JSON.stringify(entry))
+  if (Object.keys(paths).length) hash.update(JSON.stringify(paths))
+  return { sources, directories, kind, paths, generation: hash.digest('hex') }
+}
+
 /**
- * Build a read-only index over the configured Zhixun server source directories.
+ * Build a read-only static index from an authorized JS/TS repository.
  * @param configuredRoot - Host-configured repository root.
  * @returns The active symbol index, source snapshot and static calls.
  */
 export async function indexServer(configuredRoot: string) {
-  const root = await realpath(configuredRoot)
-  const sources = new Map<string, string>()
-  const directories = new Set<string>(['/repo'])
-  let totalBytes = 0
-  async function collect(dir: string): Promise<void> {
-    const entry = await lstat(dir)
-    if (!entry.isDirectory() || entry.isSymbolicLink() || !within(root, await realpath(dir))) return
-    const relativeDir = '/repo/' + relative(root, dir).split(sep).join('/')
-    for (let parent = relativeDir; parent.startsWith('/repo'); parent = dirname(parent).replaceAll('\\', '/')) {
-      directories.add(parent)
-      if (parent === '/repo') break
-    }
-    const children = await readdir(dir, { withFileTypes: true })
-    for (const child of children.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (child.name.startsWith('.') || ['node_modules', 'dist', 'coverage', 'vendor'].includes(child.name) || child.isSymbolicLink()) continue
-      const candidate = join(dir, child.name)
-      if (child.isDirectory()) await collect(candidate)
-      else if (child.isFile() && indexable.test(child.name) && !/\.d\.[cm]?ts$/iu.test(child.name)) {
-        const text = await readSource(root, candidate)
-        if (text === undefined) continue
-        totalBytes += Buffer.byteLength(text)
-        if (sources.size >= maxFiles || totalBytes > maxProjectBytes) throw new Error('当前项目超过索引容量上限。')
-        sources.set('/repo/' + relative(root, candidate).split(sep).join('/'), text)
-      }
-    }
+  const { sources, directories, kind, paths, generation } = await snapshot(await realpath(configuredRoot))
+  const settings: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+    moduleDetection: ts.ModuleDetectionKind.Force, allowJs: true, jsx: ts.JsxEmit.Preserve, noLib: true, types: [], paths,
   }
-  for (const scope of roots) await collect(join(root, scope))
-  if (!sources.has('/repo/src/server.ts') || !sources.has('/repo/packages/protocol/src/index.ts')) throw new Error('请选择包含服务端源码和共享协议的智询服务端目录。')
-  const hash = createHash('sha256')
-  for (const entry of sources) hash.update(JSON.stringify(entry))
-  const generation = hash.digest('hex')
-  const settings: ts.CompilerOptions = { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext, allowJs: true, noLib: true }
   const host = ts.createCompilerHost(settings)
   host.getCurrentDirectory = () => '/repo'
   host.getCanonicalFileName = path => path
   host.readFile = path => sources.get(path)
-    ?? (path === '/repo/package.json' ? '{"type":"module"}' : undefined)
   host.fileExists = path => host.readFile(path) !== undefined
   host.directoryExists = path => directories.has(path)
   host.getDirectories = () => []
@@ -108,6 +179,7 @@ export async function indexServer(configuredRoot: string) {
   const program = ts.createProgram([...sources.keys()], settings, host)
   const checker = program.getTypeChecker()
   const definitions = new Map<ts.Node, CodeSymbol>()
+  const propertyNames = new Set(['default'])
   const symbols = new Map<string, CodeSymbol>()
   const searchable: IndexedSymbol[] = []
   const lines = new Map<string, string[]>()
@@ -119,8 +191,8 @@ export async function indexServer(configuredRoot: string) {
     const key = path + '#' + scope + name
     const uid = symbols.has(key) ? key + '@' + startLine + ':' + node.pos : key
     const symbol = { uid, name, relativePath: path, startLine, endLine }
-    const text = node === file ? file.text.slice(0, 3000) : lines.get(path)!
-      .slice(Math.max(0, startLine - 3), Math.min(endLine, startLine + 70)).join('\n')
+    const start = node === file ? 0 : file.getPositionOfLineAndCharacter(Math.max(0, startLine - 3), 0)
+    const text = file.text.slice(start, Math.min(node.end, start + (node === file ? 3000 : 4096)))
     definitions.set(node, symbol)
     symbols.set(uid, symbol)
     calls.set(uid, { incoming: new Set(), outgoing: new Set() })
@@ -133,33 +205,72 @@ export async function indexServer(configuredRoot: string) {
     register(file, file, path.split('/').at(-1)!, '')
     function collectSymbols(node: ts.Node, scope: string) {
       const label = declarationName(node)
-      if (label) register(file, node, label, scope)
+      if (label) {
+        register(file, node, label, scope)
+        propertyNames.add(label)
+      }
+      if (ts.isExportSpecifier(node)) propertyNames.add(node.name.text)
       ts.forEachChild(node, child => collectSymbols(child, label ? scope + label + '.' : scope))
     }
     ts.forEachChild(file, node => collectSymbols(node, ''))
   }
+  function resolveCall(node: ts.CallExpression | ts.NewExpression) {
+    // Avoid resolving receiver types for member names absent from the entire snapshot.
+    const expression = node.expression
+    if (ts.isPropertyAccessExpression(expression) && !propertyNames.has(expression.name.text)) return
+    const binding = checker.getSymbolAtLocation(expression)
+    if (!binding || binding.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)) return
+    const target = binding.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(binding) : binding
+    // Overload signatures have no bodies. Multiple distinct implementations remain ambiguous.
+    const matches = target.declarations?.filter(declaration => definitions.has(declaration))
+    if (matches?.length !== 1) return
+    const declaration = matches[0]
+    if (ts.isGetAccessorDeclaration(declaration) || ts.isSetAccessorDeclaration(declaration)) return
+    if (ts.isClassDeclaration(declaration) && !ts.isNewExpression(node)) return
+    return definitions.get(declaration)
+  }
+
   for (const file of program.getSourceFiles()) {
-    function visit(node: ts.Node, owner: CodeSymbol) {
-      const caller = definitions.get(node) ?? owner
+    function visit(node: ts.Node, owner: CodeSymbol, callback?: ts.Node) {
+      const named = definitions.get(node)
+      let caller = named ?? owner
+      if (named) callback = undefined
+      // A callback may execute after the enclosing function has returned.
+      if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && !definitions.has(node.parent)) {
+        callback = node
+      }
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        const declaration = checker.getResolvedSignature(node)?.declaration
-        const callee = declaration && (definitions.get(declaration) ?? (declaration.parent && definitions.get(declaration.parent)))
+        const callee = resolveCall(node)
         if (callee) {
+          if (callback) {
+            const point = file.getLineAndCharacterOfPosition(callback.getStart(file))
+            const label = owner.name + ' 回调 ' + (point.line + 1) + ':' + (point.character + 1)
+            caller = definitions.get(callback) ?? register(file,callback,label,'')
+          }
           calls.get(caller.uid)!.outgoing.add(callee.uid)
           calls.get(callee.uid)!.incoming.add(caller.uid)
         }
       }
-      ts.forEachChild(node, child => visit(child, caller))
+      ts.forEachChild(node, child => visit(child, named ?? owner, callback))
     }
     visit(file, definitions.get(file)!)
   }
-  const topics: Topic[] = serverTopics.flatMap(({ id, title, summary, refs }) => {
-    const evidence = refs.map(([path, name]) => Array.from(symbols.values()).find(item => item.relativePath === path && item.name === name))
-    return evidence.every(item => item !== undefined) ? [{ id, title, summary, evidence }] : []
-  })
+  const topics: Topic[] = []
+  const topicDefinitions: TopicDefinition[] = []
+  const starters = kind === 'server' ? serverTopics : kind === 'desktop' ? desktopTopics : []
+  for (const topic of starters) {
+    const evidence = topic.refs.map(([path, name]) => {
+      const matches = Array.from(symbols.values()).filter(item => item.relativePath === path && item.name === name)
+      return matches.length === 1 ? matches[0] : undefined
+    })
+    if (!evidence.every(item => item !== undefined)) continue
+    if (kind === 'desktop' && !calls.get(evidence[0].uid)?.outgoing.has(evidence[1].uid)) continue
+    topics.push({ id: topic.id, title: topic.title, summary: topic.summary, evidence })
+    topicDefinitions.push(topic)
+  }
   const search = createSymbolSearch(searchable)
   return {
-    generation, files: sources.size, symbols, lines, calls, topics, search,
+    generation, files: sources.size, symbols, lines, calls, topics, search, kind, topicDefinitions,
     callCount: Array.from(calls.values()).reduce((count, edges) => count + edges.outgoing.size, 0),
   }
 }

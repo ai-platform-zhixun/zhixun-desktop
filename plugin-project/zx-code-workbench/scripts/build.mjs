@@ -17,7 +17,7 @@ await copyFile(join(compilerRoot, 'ThirdPartyNoticeText.txt'), join(plugin, 'dis
 
 await esbuild.build({
   absWorkingDir: plugin,
-  entryPoints: ['src/index.ts'], outfile: 'dist/index.js', bundle: true, platform: 'node', target: 'node24', format: 'esm',
+  entryPoints: {index:'src/index.ts','index-worker':'src/host/index-worker.ts'}, outdir: 'dist', bundle: true, platform: 'node', target: 'node24', format: 'esm',
   external: ['@deepseek-ai/*'],
   plugins: [{
     name: 'offline-typescript-runtime',

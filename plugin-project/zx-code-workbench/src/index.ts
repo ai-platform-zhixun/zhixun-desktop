@@ -1,9 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
-import { realpath } from 'node:fs/promises'
+import { join } from 'node:path'
 import { ROUTE } from './shared/workbench.ts'
-import { createWorkbench, WorkbenchError } from './host/workbench.ts'
+import { WorkbenchError } from './host/errors.ts'
+import { configuredRoots, projectCatalog, type HostConfig } from './host/projects.ts'
 
 interface ConnectionFace {
   fetch: {
@@ -20,11 +20,11 @@ export const inject = ['connection']
  * @param ctx - Installed plugin scope.
  * @param config - Optional authorized repository root.
  */
-export function apply(ctx: Context, config?: { repoRoot?: string; storageDir?: string }) {
+export function apply(ctx: Context, config: HostConfig = {}) {
   const connection = ctx.get('connection') as ConnectionFace
-  const root = config?.repoRoot ?? process.env.ZX_CODE_WORKBENCH_REPO
-  const storage = config?.storageDir ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'zx-code-workbench', 'knowledge')
-  let service: ReturnType<typeof createWorkbench> | undefined
+  const storage = config.storageDir ?? process.env.ZX_CODE_WORKBENCH_STORAGE
+    ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'zx-code-workbench', 'knowledge')
+  const service = projectCatalog(configuredRoots(config), storage)
   const lifetime = new AbortController()
   function json(value: unknown, status = 200) {
     return Response.json(value, { status, headers: { 'cache-control': 'no-store' } })
@@ -40,14 +40,8 @@ export function apply(ctx: Context, config?: { repoRoot?: string; storageDir?: s
         let body: unknown
         try { body = JSON.parse(raw) } catch { return json({ error: '请求格式无效。' }, 400) }
         if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: '请求格式无效。' }, 400)
-        if (!root || !isAbsolute(root)) return json({ error: '请为代码知识工作台配置智询服务端源码目录。' }, 503)
         const signal = AbortSignal.any([request.signal, lifetime.signal])
         try {
-          if (!service) {
-            const project = await realpath(root)
-            signal.throwIfAborted()
-            service ??= createWorkbench(project, storage)
-          }
           return json(await service.dispatch(body as Record<string, unknown>, signal))
         } catch (error) {
           if (error instanceof WorkbenchError) return json({ error: error.message }, error.status)
@@ -57,6 +51,6 @@ export function apply(ctx: Context, config?: { repoRoot?: string; storageDir?: s
         }
       },
     })
-    return async () => { lifetime.abort(); await unregister(); service?.close() }
+    return async () => { lifetime.abort(); await unregister(); await service.close() }
   }, '代码知识工作台')
 }

@@ -1,11 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CallGraph, CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
-import type { Exchange, Note, ProjectView, SourceExcerpt, Topic } from '../shared/workbench.ts'
+import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, SourceExcerpt, Topic, WorkbenchResponse } from '../shared/workbench.ts'
 import { Graph } from './Graph.tsx'
 
-type Result = { candidates: CodeSymbol[]; generation: string; expanded: boolean; topic?: Topic }
+type Result = Extract<WorkbenchResponse, { answer: string }>
+type View = 'graph' | 'source'
 type Detail = { graph: CallGraph; source: SourceExcerpt }
-const starters = ['插件审批确认走哪段代码？', '员工配置怎么回退？', 'MCP 目录从哪里读取？']
+type Focus = { uid: string; direction: Direction; depth: Depth }
+type Draft = { title: string; text: string; symbol: CodeSymbol; generation: string }
+type Editor = { question: string; draft?: Draft }
+type Reading = { topic?: Topic; note?: Note; module?: ModuleView; submitted?: string; result?: Result }
+type Props = { exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }
+
+const examples = {
+  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
+  server: ['员工配置怎么回退？', '插件审批确认走哪段代码？', 'MCP 目录从哪里读取？'],
+  generic: [],
+}
+const scope = {
+  desktop: 'apps、packages、plugin-project',
+  server: 'src、packages/protocol/src',
+  generic: '项目源码',
+}
+const initialFilters = { direction: 'both', depth: 1 } as const
 
 function downloadNote(note: Note) {
   const source = note.symbol.relativePath + ':' + note.symbol.startLine + '–' + note.symbol.endLine
@@ -18,23 +35,80 @@ function downloadNote(note: Note) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** The code knowledge workbench inside the host's main panel. */
-export function Workbench({ exchange, onBack, onAsk }: { exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }) {
+function failureMessage(error: unknown) {
+  return error instanceof Error ? error.message : '操作失败，请重试。'
+}
+
+/** The host owns panel lifetime. Unsaved edits stay in memory, keyed by the authorized project ID. */
+export function Workbench(props: Props) {
+  const [choices, setChoices] = useState<ProjectChoice[]>([])
+  const [id, setId] = useState('')
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [editors, setEditors] = useState(new Map<string, Editor>())
+  const pendingDrafts = Array.from(editors.values()).some(editor => editor.draft)
+  useEffect(() => {
+    const request = new AbortController()
+    const { signal } = request
+    void props.exchange<{ projects: ProjectChoice[] }>({ action: 'projects' }, signal).then(({ projects }) => {
+      if (signal.aborted) return
+      if (!projects.length) setError('没有可用项目，请联系管理员授权源码目录。')
+      else {
+        setChoices(projects)
+        setId(projects[0].id)
+      }
+    }).catch(reason => { if (!signal.aborted) setError(failureMessage(reason)) })
+    return () => request.abort()
+  }, [props.exchange, attempt])
+
+  function leave() {
+    if (!pendingDrafts || window.confirm('仍有未保存的知识草稿。确定放弃并返回会话？')) props.onBack()
+  }
+
+  return <main className="ck-app" lang="zh-CN">
+    {id ? <Workspace {...props} key={id} projectId={id} choices={choices} selectProject={setId}
+      onBack={leave} pendingDrafts={pendingDrafts}
+      editor={editors.get(id) ?? { question: '' }}
+      edit={value => setEditors(previous => new Map(previous).set(id, value))} />
+      : <>
+        <header className="ck-header">
+          <button type="button" className="ck-back" onClick={leave} aria-label="返回智询会话">←</button>
+          <h1>代码知识工作台</h1>
+        </header>
+        {error ? <p role="alert" className="ck-error">{error}
+          <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1) }}>重试</button>
+        </p> : <p role="status" className="ck-status">正在读取项目列表</p>}
+      </>}
+  </main>
+}
+
+type WorkspaceProps = Props & {
+  projectId: string
+  choices: ProjectChoice[]
+  selectProject(id: string): void
+  editor: Editor
+  edit(next: Editor): void
+  pendingDrafts: boolean
+}
+
+function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject, editor, edit, pendingDrafts }: WorkspaceProps) {
   const [project, setProject] = useState<ProjectView>()
-  const [question, setQuestion] = useState('')
-  const [submitted, setSubmitted] = useState('')
-  const [result, setResult] = useState<Result>()
+  const [reading, setReading] = useState<Reading>({})
   const [detail, setDetail] = useState<Detail>()
-  const [topic, setTopic] = useState<Topic>()
-  const [note, setNote] = useState<Note>()
-  const [tab, setTab] = useState<'source' | 'graph'>('graph')
-  const [depth, setDepth] = useState<Depth>(1)
-  const [direction, setDirection] = useState<Direction>('both')
+  const [tab, setTab] = useState<View>('graph')
+  const [focus, setFocus] = useState<Focus>()
+  const [history, setHistory] = useState<Focus[]>([])
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
-  const [draft, setDraft] = useState<{ title: string; text: string }>()
-  const active = useRef<AbortController | undefined>(undefined)
-  const answer = useRef<HTMLElement>(null)
+  const active = useRef<AbortController>()
+  const [filter, setFilter] = useState('')
+  const { draft, question } = editor
+  const { topic, module, note, submitted, result } = reading
+  const busy = Boolean(pending)
+  const answer = result?.answer ?? topic?.summary
+  const refs = result?.candidates ?? topic?.evidence ?? (module ? [module.entry] : [])
+  const evidence = useRef<HTMLElement>(null)
+  const main = useRef<HTMLElement>(null)
 
   async function perform(label: string, work: (signal: AbortSignal) => Promise<void>) {
     active.current?.abort()
@@ -44,7 +118,7 @@ export function Workbench({ exchange, onBack, onAsk }: { exchange: Exchange; onB
     setError('')
     try { await work(request.signal) }
     catch (failure) {
-      if (!request.signal.aborted) setError(failure instanceof Error ? failure.message : '操作失败，请重试。')
+      if (!request.signal.aborted) setError(failureMessage(failure))
     } finally {
       if (active.current === request) {
         active.current = undefined
@@ -52,189 +126,239 @@ export function Workbench({ exchange, onBack, onAsk }: { exchange: Exchange; onB
       }
     }
   }
-  async function load(refresh = false) {
-    await perform(refresh ? '正在更新索引' : '正在读取项目', async signal => {
-      const next = await exchange<ProjectView>({ action: refresh ? 'refresh' : 'project' }, signal)
+
+  function reset(next: Reading) {
+    setReading(next)
+    setDetail(undefined)
+    setFocus(undefined)
+    setHistory([])
+    setTab('graph')
+    main.current?.scrollTo(0, 0)
+  }
+
+  async function lookup(signal: AbortSignal, generation: string, next: Focus, target: View = 'graph') {
+    const data = await exchange<Detail>({ action: 'inspect', projectId, generation, ...next }, signal)
+    signal.throwIfAborted()
+    setFocus(next)
+    setDetail(data)
+    setTab(target)
+    evidence.current?.scrollTo(0, 0)
+  }
+
+  function load(refresh = false) {
+    void perform(refresh ? '正在更新索引' : '正在读取本地源码，首次建立索引可能需要几分钟。', async signal => {
+      const next = await exchange<ProjectView>({ action: refresh ? 'refresh' : 'project', projectId }, signal)
       signal.throwIfAborted()
       setProject(next)
-      setTopic(undefined)
-      setNote(undefined)
-      setDetail(undefined)
-      setResult(undefined)
-      setDraft(undefined)
-      setSubmitted('')
+      reset({})
+      const entry = next.topics[0]?.evidence[0] ?? next.modules[0]?.entry
+      if (entry) await lookup(signal, next.generation, { uid: entry.uid, ...initialFilters })
     })
   }
-  useEffect(() => {
-    void load()
-    return () => active.current?.abort()
-  }, [exchange])
 
-  async function lookup(uid: string, generation: string, signal: AbortSignal, side = direction, levels = depth) {
-    const next = await exchange<Detail>({ action: 'inspect', uid, generation, direction: side, depth: levels }, signal)
-    signal.throwIfAborted()
-    setDetail(next)
-  }
-  const inspect = (uid: string, target?: typeof tab, side = direction, levels = depth) => {
+  useEffect(() => {
+    load()
+    return () => active.current?.abort()
+  }, [exchange, projectId])
+
+  function inspect(uid: string, target: View, direction = focus?.direction ?? 'both', depth = focus?.depth ?? 1, back = false) {
     if (!project) return
-    setDraft(undefined)
-    if (target) setTab(target)
-    return perform('正在读取调用关系', signal => lookup(uid, project.generation, signal, side, levels))
-  }
-  function search(text: string) {
-    if (!project || !text.trim()) return
-    setQuestion(text)
-    setSubmitted(text)
-    setTopic(undefined)
-    setNote(undefined)
-    setResult(undefined)
-    setDetail(undefined)
-    setDraft(undefined)
-    void perform('正在检索源码', async signal => {
-      const next = await exchange<Result>({ action: 'search', question: text }, signal)
+    void perform('正在读取调用关系', async signal => {
+      await lookup(signal, project.generation, { uid, direction, depth }, target)
       signal.throwIfAborted()
-      setResult(next)
-      if (next.candidates[0]) await lookup(next.candidates[0].uid, next.generation, signal)
-      answer.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      if (back) setHistory(history.slice(0, -1))
+      else if (focus && uid !== focus.uid) setHistory([...history, focus])
+      if (target === 'source') evidence.current?.scrollIntoView({ block: 'nearest' })
     })
   }
-  function showTopic(next: Topic) {
-    active.current?.abort()
-    setTopic(next)
-    setNote(undefined)
-    setSubmitted('')
-    setResult(undefined)
-    setDetail(undefined)
-    if (next.evidence[0]) void inspect(next.evidence[0].uid, 'graph')
-  }
-  function showNote(next: Note) {
-    active.current?.abort()
-    setNote(next)
-    setTopic(undefined)
-    setSubmitted('')
-    setResult(undefined)
-    setDetail(undefined)
-    setDraft(undefined)
-    if (next.generation === project?.generation) void inspect(next.symbol.uid, 'source')
-  }
-  function save() {
-    if (!project || !detail || !draft) return
-    void perform('正在保存知识', async signal => {
-      const saved = await exchange<{ note: Note }>({
-        action: 'save', generation: project.generation,
-        uid: detail.source.symbol.uid, title: draft.title, text: draft.text,
+
+  function search(text: string) {
+    const trimmed = text.trim()
+    if (!project || !trimmed) return
+    edit({ ...editor, question: trimmed })
+    reset({ submitted: trimmed, module })
+    void perform('正在检索源码', async signal => {
+      const next = await exchange<Result>({
+        action: 'search', question: trimmed, projectId, ...(module ? { module: module.name } : {}),
       }, signal)
       signal.throwIfAborted()
-      setProject(previous => previous ? { ...previous, notes: [saved.note, ...previous.notes] } : previous)
-      setDraft(undefined)
-      showNote(saved.note)
+      if (next.generation !== project.generation) throw new Error('索引版本已变化。请更新索引后重新检索。')
+      setReading({ submitted: trimmed, module, result: next })
+      if (next.candidates.length) await lookup(signal, next.generation, { uid: next.candidates[0].uid, ...initialFilters })
     })
   }
-  const refs = result?.candidates ?? topic?.evidence ?? []
-  const summary = (topic ?? result?.topic)?.summary
 
-  function citation(symbol: CodeSymbol) {
-    return <button type="button" className="ck-citation" aria-pressed={detail?.source.symbol.uid === symbol.uid}
-      key={symbol.uid} onClick={() => inspect(symbol.uid, 'source')}>
-      <span>{symbol.name}</span><small>{symbol.relativePath}:{symbol.startLine}</small>
-    </button>
+  function open(next: Reading) {
+    if (!project) return
+    reset(next)
+    main.current?.scrollIntoView({ block: 'start' })
+    const entry = next.topic?.evidence[0] ?? next.module?.entry ?? next.note?.symbol
+    if (entry && (!next.note || next.note.generation === project.generation)) {
+      void perform('正在读取源码', signal =>
+        lookup(signal, project.generation, { uid: entry.uid, ...initialFilters }, next.note ? 'source' : 'graph'))
+    }
   }
 
-  return <main className="ck-app">
+  function save() {
+    if (!project || !draft || draft.generation !== project.generation) return
+    void perform('正在保存知识', async signal => {
+      const saved = await exchange<{ note: Note }>({
+        action: 'save', generation: draft.generation, projectId,
+        uid: draft.symbol.uid, title: draft.title, text: draft.text,
+      }, signal)
+      signal.throwIfAborted()
+      setProject({ ...project, notes: [saved.note, ...project.notes] })
+      edit({ question })
+      reset({ note: saved.note })
+      await lookup(signal, project.generation, { uid: saved.note.symbol.uid, ...initialFilters }, 'source')
+    })
+  }
+
+  const previous = history.at(-1)
+  const modules = project?.modules.filter(item => item.name.toLowerCase().includes(filter.trim().toLowerCase())) ?? []
+  const symbol = detail?.source.symbol
+  const selection = submitted ?? topic?.title ?? note?.title ?? (module && '模块概览')
+  const starters = project && examples[project.kind]
+  return <>
     <header className="ck-header">
       <button type="button" className="ck-back" onClick={onBack} aria-label="返回智询会话">←</button>
       <h1>代码知识工作台</h1>
-      <span className="ck-workspace-label">智询服务端</span>
-      <button type="button" className="ck-refresh" disabled={Boolean(pending)} onClick={() => load(true)}>更新索引</button>
+      <select aria-label="选择项目" value={projectId} onChange={event => selectProject(event.target.value)}>
+        {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+      {project && <details className="ck-index-stats">
+        <summary>{project.files.toLocaleString()} 个文件 · {project.symbols.toLocaleString()} 个符号 · {project.calls.toLocaleString()} 条静态调用</summary>
+        <div>
+          <p>源码范围　{scope[project.kind]}</p>
+          <p>索引版本　{project.generation}</p>
+          <p>知识目录　{project.knowledgeDir}</p>
+        </div>
+      </details>}
+      <button type="button" className="ck-refresh" disabled={busy} onClick={() => load(Boolean(project))}>
+        {project ? '更新索引' : '重新读取'}
+      </button>
     </header>
-    <div className="ck-areas">
-      <nav className="ck-library" aria-label="项目知识">
-        <div className="ck-project">
-          <span className="ck-glyph" aria-hidden="true">&lt;/&gt;</span>
-          <div><h2>智询服务端</h2><small>{project ? project.files + ' 个源码文件' : '本地源码'}</small></div>
-        </div>
-        <h3>项目知识</h3>
-        {(project?.topics ?? []).map(item => <button type="button" aria-current={(topic ?? result?.topic)?.id === item.id}
-          className="ck-library-item" key={item.id} onClick={() => showTopic(item)}>{item.title}</button>)}
-        <h3>已保存</h3>
-        {project?.notes.length === 0 && <p className="ck-muted ck-library-empty">保存带有源码依据的笔记</p>}
-        {project?.notes.map(item => <button type="button" aria-current={note?.id === item.id} className="ck-library-item"
-          onClick={() => showNote(item)} key={item.id}>{item.title}</button>)}
-      </nav>
-      <section className="ck-main" aria-label="查找和阅读项目知识">
-        <div className="ck-main-inner">
-          <h2>查找源码与项目知识</h2>
-          <form className="ck-search" onSubmit={event => { event.preventDefault(); search(question) }}>
-            <label htmlFor="ck-question">搜索代码</label>
-            <div><input id="ck-question" value={question} placeholder="输入中文问题、函数名或文件名" maxLength={400}
-              onChange={event => setQuestion(event.target.value)} /><button type="submit" disabled={!project || !question.trim()}>检索</button></div>
-          </form>
-          {!submitted && !topic && !note && project && <div className="ck-starters" aria-label="试试这些问题">
-            {starters.map(item => <button type="button" key={item} onClick={() => search(item)}>{item}</button>)}
+    {pending && <p role="status" className="ck-status">{pending}</p>}
+    {error && <p role="alert" className="ck-error">{error}</p>}
+    {project && <div className="ck-areas" aria-busy={busy}>
+      <section ref={main} className="ck-main" aria-label="查找和阅读项目知识">
+        {project.unreadableNotes > 0 && <p className="ck-error">有 {project.unreadableNotes} 条笔记无法读取，原文件已保留。</p>}
+        <form className="ck-search" onSubmit={event => { event.preventDefault(); search(question) }}>
+          <label htmlFor="ck-question">项目问答</label>
+          {module && <div className="ck-scope">
+            <span>仅搜 <strong>{module.name}</strong></span>
+            <button type="button" disabled={busy} aria-label="清除模块范围" onClick={() => setReading({})}>全项目</button>
           </div>}
-          {pending && <p role="status" className="ck-status">{pending}</p>}
-          {error && <p role="alert" className="ck-error">{error}</p>}
-          {(submitted || topic || note) && <article className="ck-answer" ref={answer}>
-            <h3>{topic?.title ?? note?.title ?? submitted}</h3>
-            {summary && <p>{summary}</p>}
-            {note && <>
-              <p className="ck-note-text">{note.text}</p>
-              {note.generation !== project?.generation && <p className="ck-muted">索引版本已变化，保存的引用需要复核。</p>}
-              <small>{note.symbol.relativePath}:{note.symbol.startLine}</small>
-              <div><button type="button" onClick={() => downloadNote(note)}>导出 Markdown</button></div>
-            </>}
-            {refs.length > 0 && <div className="ck-citations"><h4>源码依据</h4>{refs.map(citation)}</div>}
-            {result && refs.length === 0 && <p className="ck-muted">当前索引未找到相关候选。可尝试具体文件名或符号名称。</p>}
-            {onAsk && submitted && <div><button type="button" onClick={() => {
-              if (!onAsk(submitted)) setError('没有可用的会话，或原会话已有草稿。请先打开会话并保留草稿。')
-            }}>在智询会话中追问</button></div>}
-          </article>}
-          {!submitted && !topic && !note && project && <div className="ck-index-stats">
-            <span><strong>{project.symbols}</strong> 个源码符号</span>
-            <span><strong>{project.calls}</strong> 条静态调用</span>
-            <span title={project.generation}>索引 {project.generation.slice(0, 8)}</span>
+          <div><input id="ck-question" aria-label="搜索代码" value={question} placeholder={module ? '输入模块内的函数名或文件名' : '输入中文问题、函数名或文件名'} maxLength={400}
+            onChange={event => edit({ ...editor, question: event.target.value })} />
+            <button type="submit" className="ck-primary" disabled={busy || !question.trim()}>检索</button></div>
+        </form>
+        {!selection && starters && starters.length > 0 && <div className="ck-starters" aria-label="试试这些问题">
+          {starters.map(item => <button type="button" key={item} disabled={busy} onClick={() => search(item)}>{item}</button>)}
+        </div>}
+        {selection && <article className="ck-answer">
+          <button className="ck-close" type="button" disabled={busy}
+            onClick={() => module && submitted ? open({ module }) : setReading({})}>收起</button>
+          <h3>{selection}</h3>
+          {answer && <p className="ck-answer-text">{answer}</p>}
+          {module && !submitted && <p>{module.files} 个文件，{module.symbols} 个符号</p>}
+          {note && <>
+            <p className="ck-note-text">{note.text}</p>
+            {note.generation !== project.generation && <p className="ck-muted">索引版本已变化，保存的引用需要复核。</p>}
+            <small>{note.symbol.relativePath}:{note.symbol.startLine}</small>
+            <div><button type="button" onClick={() => downloadNote(note)}>导出 Markdown</button></div>
+          </>}
+          {refs.length > 0 && <div className="ck-citations">
+            <h4>{module && !submitted ? '代表符号' : '源码依据'}</h4>
+            {refs.map(item => <button type="button" className="ck-citation" disabled={busy} aria-pressed={symbol?.uid === item.uid}
+              key={item.uid} onClick={() => inspect(item.uid, 'source')}>
+              <span>{item.name}</span><small>{item.relativePath}:{item.startLine}</small>
+            </button>)}
           </div>}
-        </div>
+          {onAsk && submitted && <div><button type="button" disabled={busy} onClick={() => {
+            if (pendingDrafts && !window.confirm('仍有未保存的知识草稿。确定放弃并返回会话？')) return
+            if (!onAsk(submitted)) setError('没有可用的会话，或原会话已有草稿。请先打开会话并保留草稿。')
+          }}>在智询会话中追问</button></div>}
+        </article>}
       </section>
-      <aside className="ck-evidence" aria-label="证据与调用图谱">
+      <aside ref={evidence} className="ck-evidence" aria-label="证据与调用图谱">
         <div className="ck-evidence-title">
           <div className="ck-tabs" aria-label="证据视图">
             <button type="button" aria-pressed={tab === 'graph'} onClick={() => setTab('graph')}>调用图谱</button>
-            <button type="button" aria-pressed={tab === 'source'} onClick={() => setTab('source')}>源码</button>
+            <button type="button" disabled={!detail} aria-pressed={tab === 'source'} onClick={() => setTab('source')}>源码</button>
           </div>
-          {detail && <button type="button" onClick={() => setDraft({
-            title: (topic ?? result?.topic)?.title ?? detail.source.symbol.name,
-            text: summary ?? '',
-          })}>保存知识</button>}
+          {symbol && !draft && <button type="button" disabled={busy} onClick={() => edit({ ...editor, draft: {
+            title: (refs[0]?.uid === symbol.uid && (topic ?? result?.topic)?.title) || symbol.name,
+            text: refs[0]?.uid === symbol.uid ? answer ?? '' : '',
+            symbol, generation: project.generation,
+          } })}>保存知识</button>}
         </div>
-        {!detail && <div className="ck-evidence-empty"><p>选择一条源码依据，查看实现和上下游。</p></div>}
-        {detail && <>
-          <div className="ck-focus"><strong>{detail.source.symbol.name}</strong><small>{detail.source.symbol.relativePath}:{detail.source.symbol.startLine}</small></div>
+        {draft && <form className="ck-save" onSubmit={event => { event.preventDefault(); save() }}>
+          <small>引用 {draft.symbol.name} · {draft.symbol.relativePath}:{draft.symbol.startLine}</small>
+          <label>标题<input value={draft.title} required disabled={busy} maxLength={120}
+            onChange={event => edit({ ...editor, draft: { ...draft, title: event.target.value } })} /></label>
+          <label>知识正文<textarea value={draft.text} rows={4} required disabled={busy} maxLength={6000}
+            placeholder="记录结论、适用条件或待验证项" onChange={event => edit({ ...editor, draft: { ...draft, text: event.target.value } })} /></label>
+          {draft.generation !== project.generation && <p className="ck-muted">引用的索引版本已变化。请复制草稿，复核源码后重新保存。</p>}
+          <div><button type="button" disabled={busy} onClick={() => edit({ question })}>取消</button>
+            <button className="ck-primary" type="submit"
+              disabled={busy || draft.generation !== project.generation || !draft.text.trim() || !draft.title.trim()}>保存</button></div>
+        </form>}
+        {!detail && !pending && <p className="ck-evidence-empty">暂无可显示的源码依据。可检索其他符号或选择模块。</p>}
+        {detail && focus && symbol && <>
+          <div className="ck-focus">
+            <strong>{symbol.name}</strong>
+            <small>{symbol.relativePath}:{symbol.startLine}–{symbol.endLine}</small>
+          </div>
           {tab === 'graph' ? <>
             <div className="ck-filters">
-              <label>方向 <select value={direction} onChange={event => {
-                const side = event.target.value as Direction
-                setDirection(side)
-                void inspect(detail.graph.focusUid, 'graph', side)
-              }}><option value="both">上下游</option><option value="upstream">仅调用方</option><option value="downstream">仅被调用方</option></select></label>
-              <label>深度 <select value={depth} onChange={event => {
-                const levels = Number(event.target.value) as Depth
-                setDepth(levels)
-                void inspect(detail.graph.focusUid, 'graph', direction, levels)
-              }}><option value="1">1 层</option><option value="2">2 层</option><option value="3">3 层</option></select></label>
+              <label>方向 <select disabled={busy} value={focus.direction}
+                onChange={event => inspect(focus.uid, 'graph', event.target.value as Direction)}>
+                <option value="both">上下游</option><option value="upstream">仅调用方</option><option value="downstream">仅被调用方</option>
+              </select></label>
+              <label>深度 <select disabled={busy} value={focus.depth}
+                onChange={event => inspect(focus.uid, 'graph', focus.direction, Number(event.target.value) as Depth)}>
+                <option value="1">1 层</option><option value="2">2 层</option><option value="3">3 层</option>
+              </select></label>
+              <button type="button" disabled={!previous || busy}
+                onClick={() => previous && inspect(previous.uid, 'graph', previous.direction, previous.depth, true)}>返回上个焦点</button>
             </div>
-            <Graph graph={detail.graph} onFocus={uid => inspect(uid, 'graph')} />
-            <p className="ck-muted ck-graph-foot">箭头从调用者指向被调用者。仅显示当前源码可解析的静态调用。</p>
-          </> : <pre className="ck-snippet"><code>{detail.source.text.split('\n').map((line, i) => (
-            <span key={i}><i>{detail.source.symbol.startLine + i}</i>{line + '\n'}</span>))}</code></pre>}
+            <Graph key={JSON.stringify(focus)} graph={detail.graph} onFocus={uid => {
+              if (busy) return
+              if (uid === focus.uid) setTab('source')
+              else inspect(uid, 'graph')
+            }} />
+          </> : <>
+            <pre className="ck-snippet" key={symbol.uid}><code>{detail.source.text.split('\n').map((line, i) => (
+              <span key={i}><i>{symbol.startLine + i}</i>{line + '\n'}</span>))}</code></pre>
+            {detail.source.endLine < symbol.endLine && <small>当前仅显示到第 {detail.source.endLine} 行。</small>}
+          </>}
         </>}
-        {draft && <form className="ck-save" onSubmit={event => { event.preventDefault(); save() }}>
-          <label>标题<input value={draft.title} required maxLength={120} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
-          <label>知识正文<textarea value={draft.text} rows={5} required maxLength={6000}
-            placeholder="记录结论、适用条件或待验证项" onChange={event => setDraft({ ...draft, text: event.target.value })} /></label>
-          <div><button type="button" onClick={() => setDraft(undefined)}>取消</button><button className="ck-primary" type="submit" disabled={Boolean(pending)}>保存</button></div>
-        </form>}
       </aside>
-    </div>
-  </main>
+      <nav className="ck-library" aria-label="项目知识">
+        {project.notes.length > 0 && <section>
+          <h3>已保存</h3>
+          {project.notes.map(item => <button type="button" disabled={busy} aria-current={note?.id === item.id}
+            className="ck-library-item" onClick={() => open({ note: item })} key={item.id}>{item.title}</button>)}
+        </section>}
+        {project.topics.length > 0 && <section>
+          <h3>项目专题</h3>
+          {project.topics.map(item => <button type="button" disabled={busy} aria-current={(topic ?? result?.topic)?.id === item.id}
+            className="ck-library-item" key={item.id} onClick={() => open({ topic: item })}>{item.title}</button>)}
+        </section>}
+        <section>
+          <div className="ck-module-filter">
+            <h3>源码模块 <small>{project.modules.length}</small></h3>
+            {project.modules.length > 6 && <input type="search" aria-label="筛选模块" placeholder="筛选模块"
+              value={filter} onChange={event => setFilter(event.target.value)} />}
+          </div>
+          {modules.length === 0 && <p className="ck-muted">{filter ? '未找到匹配的模块。' : '没有可解析的模块。'}</p>}
+          {modules.map(item => <button type="button" disabled={busy} className="ck-library-item ck-module" key={item.name}
+            aria-current={module?.name === item.name} onClick={() => open({ module: item })}>
+            <span>{item.name}</span><small>{item.files} 个文件 · {item.symbols} 个符号</small>
+          </button>)}
+        </section>
+      </nav>
+    </div>}
+  </>
 }
