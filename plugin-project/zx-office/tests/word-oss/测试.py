@@ -1,0 +1,86 @@
+"""验证 Word 工作台的证据要求。合成的回执只存在于临时测试目录。"""
+import argparse
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import 评测 as app
+
+
+class WordTest(unittest.TestCase):
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        isolated = patch.object(app, "RUNS", Path(temp.name))
+        isolated.start()
+        self.addCleanup(isolated.stop)
+        self.data = app.dataset()
+
+    def start(self, case: str) -> tuple[Path, dict]:
+        args = argparse.Namespace(run="回归测试", cases=case, writer="自测", split="dev",
+                                  prompt=None, profile="project")
+        app.start(args, self.data)
+        return app.state(args.run, self.data)
+
+    def test_no_text_or_unverified_file(self) -> None:
+        path, cfg = self.start("S02")
+        text = path / "证据" / "chat.txt"
+        text.write_text("聊天声称已完成", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "DOCX"):
+            app.submit(path, cfg, self.data, "S02", str(text))
+        with self.assertRaisesRegex(ValueError, "DOCX"):
+            app.submit(path, cfg, self.data, "S02", str(app.ROOT.parents[1] / app.PROFILES["project"][0]))
+
+    def test_require_reopen_and_hash(self) -> None:
+        path, cfg = self.start("S02")
+        doc = path / "证据" / "合成.docx"
+        doc.write_bytes((app.ROOT.parents[1] / app.PROFILES["project"][0]).read_bytes())
+        proof = {"id":"S02", "run":path.name, "live":True, "steps":["editor-changed-1","saved-1"],
+                 "files":[{"turn":1, "name":doc.name, "hash":hashlib.sha256(doc.read_bytes()).hexdigest()}]}
+        receipt = path / "证据" / "工作台.json"
+        app.save(receipt, proof)
+        app.submit(path, cfg, self.data, "S02", str(doc))
+        with self.assertRaisesRegex(ValueError, "保存重开"):
+            app.review(path, cfg, self.data, "S02")
+        proof["completed"] = True
+        proof["steps"].append("reopened-editable")
+        receipt.write_text(app.encode(proof), encoding="utf-8")
+        packet = app.review(path, cfg, self.data, "S02")
+        self.assertTrue(packet["structure_issues"])
+        row = packet["format"]["checks"][0]
+        row.update(quote="不存在的内容", verdict="pass", source_quote="内部通知组")
+        with self.assertRaisesRegex(ValueError, "引文"):
+            app.evaluate(packet, packet["format"])
+        doc.write_bytes(b"altered")
+        with self.assertRaisesRegex(ValueError, "变化"):
+            app.review(path, cfg, self.data, "S02")
+
+    def test_supplement_and_holdout(self) -> None:
+        with self.assertRaisesRegex(ValueError, "holdout"):
+            self.start("S12")
+        path, cfg = self.start("S14")
+        first = app.task(path, cfg, self.data, "S14")
+        self.assertEqual(list(first["materials"]), ["A"])
+        self.assertNotIn("rules", first)
+        with self.assertRaises(FileExistsError):
+            self.start("S14")
+
+    def test_no_network_success_by_default(self) -> None:
+        path, cfg = self.start("S02")
+        app.save(path / "证据" / "工作台.json",
+                 {"id":"S02", "live":True, "completed":False, "replyState":"timeout"})
+        report = app.report(path.name, self.data)
+        self.assertEqual(report["scenarios"], {"passed":0,"total":1,"pending":1})
+        self.assertEqual(report["workbench"]["pending"], 14)
+        self.assertEqual(report["cases"]["S02"], "工作台未完成")
+
+    def test_only_operations(self) -> None:
+        path, cfg = self.start("W01")
+        self.assertEqual(cfg["cases"], [])
+        self.assertEqual(app.report(path.name, self.data)["scenarios"]["total"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

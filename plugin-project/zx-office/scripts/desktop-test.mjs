@@ -313,7 +313,7 @@ try {
     await locator.screenshot({path:join(import.meta.dirname,'../.evidence/drawer-'+version+'-'+label+'.png')})
   }
   await entry.waitFor()
-  if (integrated) {
+  if (integrated && !process.argv.includes('--word-oss')) {
     for(const name of ['个人工作台','数图工作台','代码知识工作台','文档工作台']){
       const button=drawer.getByRole('button',{name:new RegExp(name)})
       await button.first().waitFor()
