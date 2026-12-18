@@ -1,0 +1,5 @@
+# 数据治理工作台
+
+- 本目录维护独立插件 zx-governance。主面板与抽屉目录同名，选装和候选预览与正式预装清单分开。运行时遵循上层零公网要求，MCP 关闭。只连宿主批准的本机 WeKnora 隔离候选库，模型用宿主企业通道，演练记录和实库记录分开。
+- 变更步骤、检索、模型或授权时先补 tests 用例。Node.js 24 下执行 npm.cmd test、npm.cmd run typecheck、npm.cmd run verify:browser 和 npm.cmd run pack:offline。Windows 候选包按 scripts/manifest.mjs 生成清单并从 scripts/desktop.mjs 验收。脚本使用独立员工配置，禁止写默认预览。
+- 制度正文、人工评测记录、企业配置与验收截图保留在本地。合成服务、固定演练和企业实库验收分开报告。复核材料必须包含错版、无依据和命中同词但条件不同的问题。

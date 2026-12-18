@@ -12,7 +12,7 @@ import {
 // Artifact cards, fallback launchers and older plugins can select a workbench
 // directly without going through the drawer or passing presentation options.
 const workbenchPanels = new Set<string>([
-  'zx-office', 'wt-development-sample', 'zx-visual-workbench', 'zx-code-workbench',
+  'zx-office', 'wt-development-sample', 'zx-visual-workbench', 'zx-code-workbench', 'zx-governance',
 ])
 
 /**
