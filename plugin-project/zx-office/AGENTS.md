@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- 开源引入评估使用 `src/templates/open-source-review/template.docx` 的中性母版，保留原生表格。更新后运行 `./scripts/minutes-preview.ps1 -Python python -OpenSource`，预览按母版 SHA-256 命名。用 `node scripts/home-test.mjs --open-source-review` 验证两个入口、另存重开及母版隔离。
+
 - v0.28.0 起，纪要按 `references/gb-t-9704-2012.md` 和 `references/layout.md` 分别维护国标条款与单位例外。变更母版后用 `scripts/minutes-preview.ps1` 从 Word 重绘两页预览。只有中性模板及其同摘要预览进入 Git。运行 `python src/skills/committee-minutes/scripts/check_layout.py src/skills/committee-minutes/assets/template.docx`，再查工作台另存稿。渲染和离线构建见 [委员会纪要](COMMITTEE-MINUTES.md)。
 
 - v0.27.2 起，Word 常用、模板中心和全部办公模板共用 `src/word-templates.ts` 的真实内置模板清单。只展示实际接入的母版，个人模板独立保存。仅有一个分类时隐藏分类筛选，不恢复预置示例。运行 `node scripts/home-test.mjs --tasks --word-home`、追加 `--first-visit`，以及 `node scripts/home-test.mjs --tasks` 核对旧收藏、空白新建和跨页面入口。

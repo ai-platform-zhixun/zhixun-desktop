@@ -3,7 +3,7 @@ import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
 import { registerAiBusy } from './editor/ai-busy'
 
-export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; minutes():Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
+export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; fromMaster(id:'committee-minutes'|'open-source-review'):Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
   if (!origin || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) || parent === window) return () => {}
   // Keep the same editor throughout the session. Validate a write against
@@ -52,7 +52,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         const text=data.text
         if(zxDirty(ctx)||ctx.saveInFlightRef.current||editor.view.composing||zxLoading()||
           document.documentElement.hasAttribute('data-zx-writing'))throw Error('请先保存当前文档并等待写作完成。')
-        if(data.master==='committee-minutes')return deps.minutes()
+        if(data.master==='committee-minutes'||data.master==='open-source-review')return deps.fromMaster(data.master)
         if(typeof text!=='string'||!text.trim()||text.length>100000||text.includes('\0'))throw Error('请输入不超过十万字的正文。')
         // Use text nodes only. Markup from conversations must never become executable HTML.
         const palette={notice:'B32625',report:'214A80',research:'116861',plain:'222222'}

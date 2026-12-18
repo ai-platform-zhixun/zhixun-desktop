@@ -1,11 +1,19 @@
 param(
     [Parameter(Mandatory)][string]$Python,
-    [switch]$Local
+    [switch]$Local,
+    [switch]$OpenSource
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $assets = Join-Path $root 'src/skills/committee-minutes/assets'
 $doc = Join-Path $assets 'template.docx'
+$expected = 2
+if ($OpenSource) {
+    if ($Local) { throw 'Local override only applies to minutes' }
+    $assets = Join-Path $root 'src/templates/open-source-review'
+    $doc = Join-Path $assets 'template.docx'
+    $expected = 5
+}
 if ($Local) {
     $assets = Join-Path $root '.evidence'
     $doc = Join-Path $assets 'committee-minutes.docx'
@@ -21,7 +29,7 @@ try {
         $file = $word.Documents.Open($doc, $false, $true, $false)
         try {
             $file.Repaginate()
-            if ($file.ComputeStatistics(2) -ne 2) { throw 'Check the page count of the unfilled master' }
+            if ($file.ComputeStatistics(2) -ne $expected) { throw 'Check the page count of the unfilled master' }
             $file.ExportAsFixedFormat($pdf, 17)
         } finally {
             $file.Close(0)

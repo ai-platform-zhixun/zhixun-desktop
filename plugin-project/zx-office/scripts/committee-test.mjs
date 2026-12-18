@@ -52,7 +52,7 @@ export async function verifyMinutes({page,out,app}){
   const click=fileAction(page)
   await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
   const home=page.locator('.wh-home')
-  assert.equal(await home.locator('.wh-preview').count(),1)
+  assert.equal(await home.locator('.wh-preview').count(),2)
   await home.locator('.wh-preview').filter({hasText:skillName}).click()
   const previews=home.locator('.wh-minutes-preview img')
   assert.equal(await previews.count(),2)

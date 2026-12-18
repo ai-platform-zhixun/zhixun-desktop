@@ -956,9 +956,9 @@ try {
     await home.locator('.zx-file').filter({hasText:'contract.docx'}).click()
     await editor.getByText(/HUMAN/).first().waitFor()
     await goHome(page)
-    assert.deepEqual(await home.locator('.wh-preview>span:last-child').allTextContents(),['技术架构委员会会议纪要'])
-    if(await home.locator('.wh-quick .wh-paper').isVisible()){
-      assert.ok(await home.locator('.wh-quick .wh-paper').evaluate(p=>p.offsetHeight<=p.offsetWidth*1.45))
+    assert.deepEqual(await home.locator('.wh-preview>span:last-child').allTextContents(),['技术架构委员会会议纪要','技术管理委员-开源引入模板'])
+    if(await home.locator('.wh-quick .wh-paper').first().isVisible()){
+      assert.ok(await home.locator('.wh-quick .wh-paper').first().evaluate(p=>p.offsetHeight<=p.offsetWidth*1.45))
     }
     await home.locator('.wh-quick').getByRole('button',{name:'技术架构委员会会议纪要',exact:true}).click()
     await editor.getByText('【会议结论及意见】').waitFor()
@@ -984,6 +984,12 @@ try {
     await goHome(page)
     const {verifyMinutes}=await import('./committee-test.mjs')
     await verifyMinutes({page,out:join(import.meta.dirname,'../.evidence')})
+    assert.equal(await digest(),expected)
+  }
+  if(process.argv.includes('--open-source-review')){
+    await goHome(page)
+    const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
+    await verifyOpenSourceReview({page,nativePicker,out:join(import.meta.dirname,'../.evidence')})
     assert.equal(await digest(),expected)
   }
   if (live) await verifyWordAccounting(profile)

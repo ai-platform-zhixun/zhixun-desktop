@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Icon,Doc} from './home-icons'
 import type {HomeProps,Recent} from './home'
-import {categories,personalTemplate,visitLabel,wordTemplates,type WordTemplate} from './word-templates'
+import {categories,matchesWordTemplate,personalTemplate,visitLabel,wordTemplates,type WordTemplate} from './word-templates'
 
 const tabs=[['模板中心','grid'],['最近文件','clock'],['我的收藏','star'],['我的模板','folder']] as const
 const storageKey='zx-office.word-templates.v1'
@@ -19,9 +19,20 @@ function readLibrary():Library{
 }
 
 declare const __ZX_MINUTES_PAGES__:[string,string]
-const minutesPages=__ZX_MINUTES_PAGES__
+declare const __ZX_REVIEW_PAGES__:string[]
+function masterPreview(id:string){
+  if(id==='committee-minutes')return {
+    pages:__ZX_MINUTES_PAGES__,label:'纪要母版预览',description:'参照 GB/T 9704—2012。红头按单位样张使用加粗宋体。',
+    labels:['红头、期号、编发信息和会议内容','主持、参会人员、记录、分送和印制信息']
+  }
+  if(id==='open-source-review')return {
+    pages:__ZX_REVIEW_PAGES__,label:'开源引入评估报告预览',description:'填写【】中的内容，可按需增删方案对比和风险评估表格。',
+    labels:['提请审议事项与引入必要性','技术选型与方案对比','安全检查、法律合规与风险评估','引入后管理与迁移退出','验证记录与审议依据']
+  }
+}
 export function WordPaper({item}:{item:WordTemplate}){
-  if(item.id==='committee-minutes')return <img className="wh-paper wh-minutes" src={minutesPages[0]} alt=""/>
+  const master=masterPreview(item.id)
+  if(master)return <img className="wh-paper wh-minutes" src={master.pages[0]} alt=""/>
   return <span className="wh-paper wh-plain" aria-hidden="true">
       {item.text.split('\n').slice(0,18).map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:
         line.startsWith('## ')?<em key={i}>{line.slice(3)}</em>:<span key={i}>{line}</span>)}
@@ -80,10 +91,10 @@ export function WordHome(p:Props){
   const {stars=[],mine=[]}=library||{}
   const matches=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const results=(tab===3?mine:tab===2?[...wordTemplates,...mine].filter(t=>stars.includes(t.id)):
-    wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matches(t.title+' '+t.category+(t.id==='committee-minutes'?' 技委会纪要':'')))
+    wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matchesWordTemplate(t,query))
   const files=p.recent.filter(f=>(tab!==2||p.flagged(f))&&(!folder||f.folder===folder)&&matches(f.folder+'\\'+f.name))
   const hasResume=p.sessions.some(s=>s.kind==='docs')||p.recent.length>0
-  const shortcuts=wordTemplates.slice(0,1)
+  const master=selected&&masterPreview(selected.id)
   const use=(item:WordTemplate)=>{
     close()
     p.enter('new','docs',undefined,undefined,item)
@@ -101,8 +112,8 @@ export function WordHome(p:Props){
       <div className={'wh-quick'+(hasResume?' wh-active':'')}>
         <button disabled={blocked} onClick={()=>p.enter('new','docs')}><span className="wh-blank"><Icon id="plus" size={22}/></span>空白文档</button>
         <Resume p={p} now={now}/>
-        {shortcuts.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
-          <WordPaper item={item}/>{item.id==='committee-minutes'?'技委会纪要':item.title}
+        {wordTemplates.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
+          <WordPaper item={item}/>{item.id==='committee-minutes'?'技委会纪要':item.id==='open-source-review'?'开源引入':item.title}
         </button>)}
       </div>
       <div className="wh-tabs" role="group" aria-label="文档导航">
@@ -154,11 +165,11 @@ export function WordHome(p:Props){
         <footer><button type="button" onClick={close}>取消</button><button type="submit">保存模板</button></footer>
       </form>:selected&&<>
         <h2>{selected.title}</h2>
-        {selected.id==='committee-minutes'?<>
-          <p>共 2 页，参照 GB/T 9704—2012。红头按单位样张使用加粗宋体。</p>
-          <div className="wh-minutes-preview" tabIndex={0} aria-label="纪要母版预览">
-            {minutesPages.map((src,i)=><img className="wh-paper wh-minutes" key={i} src={src}
-              alt={i===0?'第 1 页，红头、期号、编发信息和会议内容':'第 2 页，主持、参会人员、记录、分送和印制信息'}/>)}
+        {master?<>
+          <p>共 {master.pages.length} 页，{master.description}</p>
+          <div className="wh-minutes-preview" tabIndex={0} aria-label={master.label}>
+            {master.pages.map((src,i)=><img className="wh-paper wh-minutes" key={i} src={src}
+              alt={'第 '+(i+1)+' 页，'+master.labels[i]}/>)}
           </div>
         </>:<div className={'wh-body wh-'+selected.tone}>{selected.text.split('\n').map((line,i)=>line.startsWith('# ')?<b key={i}>{line.slice(2)}</b>:line.startsWith('## ')?<strong key={i}>{line.slice(3)}</strong>:<div key={i}>{line||'　'}</div>)}</div>}
         {error&&<p role="alert">{error}</p>}

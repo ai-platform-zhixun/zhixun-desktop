@@ -2,7 +2,7 @@ import {Icon,Doc} from './home-icons'
 export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
 import {WordHome,WordPaper} from './word-home'
-import {wordTemplates,type WordTemplate} from './word-templates'
+import {matchesWordTemplate,wordTemplates,type WordTemplate} from './word-templates'
 import {Stationery,Slide,Sheet,cells} from './home-art'
 import {kinds,pages,titles,modes,examples,templates,instruction,type Draft,type Page} from './home-tasks.ts'
 
@@ -56,7 +56,7 @@ type ShelfProps={pick:(kind:Kind,index:number)=>void}
 function Shelf({pick}:ShelfProps){
   const [type,setType]=useState<Kind|'all'>('all')
   const [query,search]=useState('')
-  const results=kinds.filter(k=>type==='all'||k===type).flatMap(kind=>templates[kind].map(([title,description],index)=>({title,description,index,kind}))).filter(t=>t.title.includes(query.trim()))
+  const results=kinds.filter(k=>type==='all'||k===type).flatMap(kind=>templates[kind].map(([title,description],index)=>({title,description,index,kind}))).filter(t=>t.kind==='docs'?matchesWordTemplate(wordTemplates[t.index],query):t.title.includes(query.trim()))
   return <section className="zx-shelf">
     <div className="zx-list-head"><h2>选择任务模板</h2><label><Icon id="search"/><input type="search" aria-label="搜索模板" placeholder="搜索模板" value={query} onChange={e=>search(e.target.value)}/></label></div>
     <div className="zx-modes">{(['all',...kinds] as const).map(v=><button key={v} aria-pressed={type===v} onClick={()=>setType(v)}>{v==='all'?'全部':titles[v]}</button>)}</div>

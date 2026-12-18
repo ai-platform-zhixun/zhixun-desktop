@@ -12,7 +12,7 @@ import {withDisk} from './disk.mjs'
 import { withProofing } from './proofing.mjs'
 import { protectWriting } from './writing.mjs'
 import { withOfficeSkills } from './office-skills.mjs'
-import {withCommittee,bytes as minutesMaster} from './committee.mjs'
+import {withCommittee,bytes as minutesMaster,reviewMaster} from './committee.mjs'
 import { withComposer } from './composer.mjs'
 import { withCatalog } from './catalog.mjs'
 import { withSlides } from './slides.mjs'
@@ -189,7 +189,7 @@ const adapter = {
       `)
       const withReset=replace(top,'    setAiPanelKey,','    setAiPanelKey: (next) => { setAiPresetRaw(null); setAiPanelKey(next) },')
       return replace(withReset, 'return installMcpBridge({', `return installZxOffice({ open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),
-        minutes: async()=>await window.desktop.confirmDocumentReplace() && !!await newFileImpl(fileCtxRef.current,true),`) +
+        fromMaster: async id=>await window.desktop.confirmDocumentReplace() && !!await newFileImpl(fileCtxRef.current,id),`) +
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
     if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts')) return source + '\n' + bridge
@@ -299,7 +299,10 @@ for (const app of ['docs','sheets','slides','shell']) {
     }
   }
   console.log('Built',app)
-  if(app==='docs'&&!process.argv.includes('--assets-only'))await writeFile(join(destination,'committee-minutes.docx'),minutesMaster)
+  if(app==='docs'&&!process.argv.includes('--assets-only')){
+    await writeFile(join(destination,'committee-minutes.docx'),minutesMaster)
+    await writeFile(join(destination,'open-source-review.docx'),reviewMaster)
+  }
 }
 await writeFile(join(runtime,'baseline.txt'),commit+'\n')
 await writeFile(join(runtime,'ribbon-baseline.txt'),ribbonRevision+'\n')
