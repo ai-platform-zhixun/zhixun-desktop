@@ -162,6 +162,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await click('新建')
     await editor.getByText(/苏州/).first().waitFor({state:'detached'})
     await click('文档首页')
+    await page.getByRole('group',{name:'文档导航'}).getByRole('button',{name:'最近文件',exact:true}).click()
     await page.locator('.zx-docs button').filter({hasText:'工作副本'}).first().click()
     await editor.getByText(/苏州/).first().waitFor()
     await waitReady()

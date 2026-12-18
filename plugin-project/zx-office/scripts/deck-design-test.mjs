@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {resolve,join} from 'node:path'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 import {fileAction} from './office-actions.mjs'
 
 export async function verifyGroup({page,out,app}){

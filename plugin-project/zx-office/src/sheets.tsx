@@ -11,7 +11,7 @@ function BookList({items,close,pick,slides}:{slides:boolean;items:Book[];close()
     return ()=>node.close()
   },[])
   return <dialog className="zx-books" ref={modal} aria-label={'最近'+label} onCancel={close}>
-    <div className="zx-history-title">
+    <div className="zx-books-title">
       <strong>最近{label}</strong><div className="zx-gap"/>
       <button aria-label={'关闭最近'+label} onClick={close}>✕</button>
     </div>

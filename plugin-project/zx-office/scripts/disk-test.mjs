@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {writeFile,readFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 const Zip=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))('jszip')
 
 export async function verifyDisk(page,file,editor){

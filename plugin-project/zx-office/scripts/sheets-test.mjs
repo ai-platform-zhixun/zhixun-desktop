@@ -2,7 +2,7 @@ import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {readFile} from 'node:fs/promises'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 
 export async function verifySheets({page,app,out,click,service,origin,restartHome,live}){
   const frame=page.frameLocator('.zx-sheets-frame')

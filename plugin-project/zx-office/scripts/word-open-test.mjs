@@ -4,7 +4,7 @@ import {createRequire} from 'node:module'
 import {mkdir,readFile,writeFile,unlink} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {fileAction,goHome,createFile} from './office-actions.mjs'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 
 const require=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 

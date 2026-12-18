@@ -4,7 +4,7 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 import {fileAction,goHome} from './office-actions.mjs'
 
 // Generate fresh text boxes so neither page depends on a previous model run.

@@ -3,7 +3,6 @@ import { officeAddress } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
-import historyStyles from './history.css'
 import { FilePanel } from './sheets'
 import {ReadOnly,previewRequest} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
@@ -190,7 +189,7 @@ export function apply(ctx: Context) {
   const all=Object.values(views)
   ctx.effect(()=>{
     const style=document.createElement('style')
-    style.textContent=styles+historyStyles+homeStyles+wordHomeStyles
+    style.textContent=styles+homeStyles+wordHomeStyles
     document.head.append(style)
     return ()=>{for(const view of all)view.close();style.remove()}
   },'文档工作台编辑器')

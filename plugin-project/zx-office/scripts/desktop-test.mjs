@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
-import { nativePicker } from './history-test.mjs'
+import { nativePicker } from './native-picker.mjs'
 import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
@@ -474,7 +474,13 @@ try {
     console.log('PASS temporary sidebar collapse from home and pinned shortcut, restored width',originalWidth)
     console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
   }
-  if(process.argv.includes('--ppt-actions')){
+  if(process.argv.includes('--word-oss')){
+    assert.ok(integrated || (skipKey && process.argv.includes('--published')))
+    const {verifyWordOss}=await import('../tests/word-oss/desktop.mjs')
+    await select('Word')
+    await verifyWordOss({page,live,installerHash:expected,nativePicker})
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--ppt-actions')){
     assert.ok(integrated&&live,'Use an isolated preview and the approved model')
     await select('PPT')
     const {verifySlideActions}=await import('./slides-actions-test.mjs')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { copyFile, rename, readFile } from 'node:fs/promises'
-import { nativePicker } from './history-test.mjs'
+import { nativePicker } from './native-picker.mjs'
 
 export async function verifyBatch({page,frame,editor,file,click,out}) {
   const track=frame.locator('.ai-track-btn')

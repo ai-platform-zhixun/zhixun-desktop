@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {fileAction} from './office-actions.mjs'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 
 export async function verifyGroup({page,out,app}){
   await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.setSkipTaskbar(true);w.setOpacity(0);w.showInactive()})

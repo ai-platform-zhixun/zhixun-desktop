@@ -4,7 +4,7 @@ import {join,resolve} from 'node:path'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 
 const zip=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))('jszip')
 

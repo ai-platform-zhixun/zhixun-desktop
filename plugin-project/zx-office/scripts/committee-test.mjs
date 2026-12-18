@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {join,basename} from 'node:path'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 import {fileAction,goHome} from './office-actions.mjs'
 import {skillName} from '../src/skills/committee-minutes/scripts/check.ts'
 import {copyFile} from 'node:fs/promises'

@@ -3,7 +3,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {bookSample,measureBookSample} from './slides-long-fixture.mjs'
 import {createRequire} from 'node:module'
 import {join,resolve} from 'node:path'
-import {nativePicker} from './history-test.mjs'
+import {nativePicker} from './native-picker.mjs'
 import {fileAction,goHome} from './office-actions.mjs'
 
 const zip=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))('jszip')
