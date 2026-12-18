@@ -4,6 +4,16 @@ const entry=JSON.stringify(resolve(import.meta.dirname,'../src/word-proof.tsx').
 export function withProofing(file,code,replace){
   if(!file.includes('/apps/docs/src/renderer/'))return code
   const change=(a,b)=>{code=replace(code,a,b)}
+  if(file.endsWith('/components/AiAskPopover.tsx')){
+    change('      {trigger && !open && showAskTrigger && (',`      {trigger && !open && showAskTrigger && new URL(location.href).searchParams.get('zxEvidence')==='1' ? (
+        <div className="ai-ask-trigger zx-ask-group" style={{left:Math.min(trigger.left,window.innerWidth-206),top:Math.min(trigger.top,window.innerHeight-48)}}
+          onMouseDown={e=>e.preventDefault()}>
+          <button onClick={openFromSelection}>{t('aiAskBtn')}</button>
+          <button onClick={()=>window.dispatchEvent(new Event('zx-check-evidence'))}>核对依据</button>
+        </div>
+      ) : trigger && !open && showAskTrigger && (`)
+    return code
+  }
   if(file.endsWith('/editor/extensions.ts')){
     change('  StreamingTailGuardExtension,','  StreamingTailGuardExtension, AiScopeGuardExtension, GrammarMarksExtension,')
     return "import {AiScopeGuardExtension} from 'zx:guard'\nimport {GrammarMarksExtension} from 'zx:marks'\n"+code
@@ -93,8 +103,16 @@ async function zxExecute(editor,call,setup,execute){
         }
         return loop.run(prompt, images)`)
     change('      {zxUnified&&zxControls()}',`      {zxUnified&&zxControls()}
+      {zxAssist}
       <WordProof editor={editor} busy={busy} only={zxOnly} toggle={value=>{setZxOnly(value);zxScopeMessage('');loopRef.current?.reset()}} notice={zxScopeNotice}/>`)
-    return 'import {WordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
+    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy,manual:attachedSkills,minutes,closeHistory,
+    expanded:open,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
+  if (!open) {`)
+    change('    if (hideRail) return null','    if (hideRail) return zxAssist')
+    change('      <button\n        className="ai-rail"','      <>{zxAssist}<button\n        className="ai-rail"')
+    change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
+    return "import {closeHistory} from '@tiptap/pm/history'\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
+      'import {WordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code
 }

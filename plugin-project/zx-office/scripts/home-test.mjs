@@ -11,7 +11,9 @@ import { tmpdir } from 'node:os'
 const require = createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
-const service = new OfficeService(join(temp,'engine'),undefined,undefined,require('electron'))
+const evidence=process.argv.includes('--word-evidence')
+if(evidence)process.env.ZX_WORD_EVIDENCE='1'
+const service = new OfficeService(join(temp,'engine'),evidence?{get:()=>undefined}:undefined,undefined,require('electron'))
 const origin = 'dsh-app://app'
 let app
 try {
@@ -89,7 +91,7 @@ try {
   if(process.argv.includes('--open-source-review')){
     const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
     await verifyOpenSourceReview({page,nativePicker,out,app})
-  }else if(process.argv.includes('--committee')){
+  }else if(evidence||process.argv.includes('--committee')){
     const {verifyMinutes}=await import('./committee-test.mjs')
     const {officeSkills}=await import('../src/office-skills.ts')
     await page.exposeFunction('fixtureSkill',name=>officeSkills({},undefined,'docs',name))
@@ -100,7 +102,10 @@ try {
         return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)
       }
     })
-    await verifyMinutes({page,out,app})
+    if(evidence){
+      const {verifyWordEvidence}=await import('./word-evidence-test.mjs')
+      await verifyWordEvidence({page,replay:true})
+    }else await verifyMinutes({page,out,app})
   }else if(process.argv.includes('--word-picker')){
     const {verifyWordOpen}=await import('./word-open-test.mjs')
     const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()

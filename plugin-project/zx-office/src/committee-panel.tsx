@@ -56,8 +56,8 @@ export function useCommittee(editor:Editor){
   },[editor,active])
   const review=React.useMemo(()=>inspect(active?readLines(editor):[]),[editor,active,revision])
   function skills(instruction:string,manual:string[]){
-    if(!active||!checked||!enabled||manual.length||/(?:不要|不用|禁用|无需|别|不使用|不启用|关闭)(?:自动|使用|调用|任何|所有|全部|的|匹配|选择|启用|\s)*(?:技能|skills?|技术架构委员会会议纪要)/i.test(instruction))return manual
-    return [skillName]
+    if(!active||!checked||!enabled||/(?:不要|不用|禁用|无需|别|不使用|不启用|关闭)(?:自动|使用|调用|任何|所有|全部|的|匹配|选择|启用|\s)*(?:技能|skills?|技术架构委员会会议纪要)/i.test(instruction))return manual
+    return Array.from(new Set([skillName,...manual]))
   }
   return {active,review,skills,checked,enabled,setChecked}
 }

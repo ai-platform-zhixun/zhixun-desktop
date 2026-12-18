@@ -146,6 +146,10 @@ try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
+  if(process.argv.includes('--word-evidence')){
+    assert.ok(integrated&&live,'Use the isolated candidate and approved model')
+    env.ZX_WORD_EVIDENCE='1'
+  }else delete env.ZX_WORD_EVIDENCE
   if (skipKey) {
     env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // This profile has no credentials, identity server or model service.
@@ -474,7 +478,12 @@ try {
     console.log('PASS temporary sidebar collapse from home and pinned shortcut, restored width',originalWidth)
     console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
   }
-  if(process.argv.includes('--word-oss')){
+  if(process.argv.includes('--word-evidence')){
+    const {verifyWordEvidence}=await import('./word-evidence-test.mjs')
+    await select('Word')
+    await verifyWordEvidence({page})
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--word-oss')){
     assert.ok(integrated || (skipKey && process.argv.includes('--published')))
     const {verifyWordOss}=await import('../tests/word-oss/desktop.mjs')
     await select('Word')

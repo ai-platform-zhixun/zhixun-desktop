@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- Word 单句核对只在隔离宿主设置 `ZX_WORD_EVIDENCE=1` 时开启。资料只读，按当前打开的文档保留。严格选区不读取资料。保持编辑器的原生修订和撤销。使用 Node.js 24.22.2 和已有离线依赖，运行 `npm.cmd run engine -- docs`、`npm.cmd run build`、`npm.cmd test` 和 `node scripts/home-test.mjs --word-evidence`。Windows 隔离候选设置 `ZX_OFFICE_TEST_DIR` 和 `ZX_OFFICE_TEST_SHA256` 后执行 `node scripts/desktop-test.mjs --integrated --live --word-evidence`。仅使用中性母版及试点 A、B 合成材料。用 `scripts/word-evidence-open.ps1` 的 `-Digest` 参数核对另存文件。自动代选、系统对话框人工操作和原生 Word 检查分别记载。
+
 - 开源引入评估使用 `src/templates/open-source-review/template.docx` 的中性母版，保留原生表格。更新后运行 `./scripts/minutes-preview.ps1 -Python python -OpenSource`，预览按母版 SHA-256 命名。卡片和预览首页显示完整封皮，内页单页翻阅。单位版使用 `.evidence/open-source-review.docx`、`-Local` 和 `ZX_REVIEW_LOCAL_SHA256`，带标识的母版、预览和构建产物禁止提交。用 `node scripts/home-test.mjs --open-source-review` 验证两个入口、另存重开及母版隔离。
 
 - v0.28.0 起，纪要按 `references/gb-t-9704-2012.md` 和 `references/layout.md` 分别维护国标条款与单位例外。变更母版后用 `scripts/minutes-preview.ps1` 从 Word 重绘两页预览。只有中性模板及其同摘要预览进入 Git。运行 `python src/skills/committee-minutes/scripts/check_layout.py src/skills/committee-minutes/assets/template.docx`，再查工作台另存稿。渲染和离线构建见 [委员会纪要](COMMITTEE-MINUTES.md)。

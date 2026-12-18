@@ -10,6 +10,10 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   // the live document without serialising prior versions to disk.
   const currentEditor = deps.getCtx().editor!
   const removeMarks = registerAiBusy(currentEditor)
+  window.zxEvidenceReady=()=>{
+    const ctx=deps.getCtx()
+    return ctx.editor===currentEditor&&!!ctx.doc&&!ctx.saveInFlightRef.current&&!currentEditor.view.composing&&!zxLoading()
+  }
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
     if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
@@ -161,5 +165,5 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   }
   const timer = setInterval(status, 250)
   window.addEventListener('message', receive)
-  return () => { disposed = true; removeMarks(); unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
+  return () => { disposed = true; delete window.zxEvidenceReady; removeMarks(); unbind(); clearInterval(timer); window.removeEventListener('message', receive) }
 }

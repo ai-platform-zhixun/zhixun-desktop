@@ -30,5 +30,6 @@ export function upstreamModules(root,kw,revision){
     ids.set('zx:'+key,id)
     files.set(id,code)
   }
+  ids.set('zx:zip',join(kw,'node_modules/fflate/esm/browser.js').replaceAll('\\','/'))
   return {resolveId:id=>ids.get(id),load:id=>files.get(id)}
 }

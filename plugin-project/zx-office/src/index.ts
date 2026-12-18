@@ -71,6 +71,7 @@ export class OfficeService {
     url.searchParams.set('zxHost', origin)
     url.searchParams.set('new','1')
     if(this.host)url.searchParams.set('zxSessions','1')
+    if(this.host&&process.env.ZX_WORD_EVIDENCE==='1')url.searchParams.set('zxEvidence','1')
     url.searchParams.set('token',token)
     const env: NodeJS.ProcessEnv = {}
     for (const [key,value] of Object.entries(process.env)) {
