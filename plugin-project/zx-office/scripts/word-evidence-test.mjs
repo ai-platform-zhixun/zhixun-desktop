@@ -11,6 +11,27 @@ const samples=resolve(import.meta.dirname,'../../../../智询设计/Word人机�
 const out=resolve(import.meta.dirname,'../.evidence')
 const files=['A-上会报告.docx','B-会议转录.txt'].map(name=>join(samples,name))
 const expected=['9772a9052b75f7b588f00b4439434031fd9784815cee9eab8d4b503f90d0479c','33171d5dc5e271fa5fec6ee72013fb79b8d0bb88fb87695117cd199c4333f687']
+async function selectText(editor,text){
+  await editor.evaluate((el,summary)=>{
+    el.focus()
+    const tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+    const runs=[]
+    let text=''
+    while(tree.nextNode()){
+      const node=tree.currentNode
+      if(!node.length)continue
+      runs.push({node,start:text.length})
+      text+=node.data
+    }
+    const at=text.indexOf(summary)
+    if(at<0)throw Error('Selected phrase not found in the current document')
+    const first=runs.findLast(r=>r.start<=at)
+    const last=runs.findLast(r=>r.start<at+summary.length)
+    const selection=window.getSelection()
+    selection.setBaseAndExtent(first.node,at-first.start,last.node,at+summary.length-last.start)
+    if(selection.toString()!==summary)throw Error('Selected range differs from requested text')
+  },text)
+}
 export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
@@ -77,17 +98,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const card=frame.locator('.zx-evidence')
   const chip=name=>panel.locator('.ai-attachment-card').filter({hasText:name})
   const choose=async()=>{
-    await editor.evaluate((el,text)=>{
-      el.focus()
-      const tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
-      while(tree.nextNode()){
-        const n=tree.currentNode,at=n.data.indexOf(text)
-        if(at<0)continue
-        window.getSelection().setBaseAndExtent(n,at,n,at+text.length)
-        return
-      }
-      throw Error('Missing synthetic sentence')
-    },sentence)
+    await selectText(editor,sentence)
     const trigger=frame.locator('.zx-ask-group').getByText('核对依据')
     await trigger.waitFor()
     return trigger
@@ -320,25 +331,7 @@ async function verifyDraft({page,frame,editor,home,probes}){
     }
   })
   const select=async(text=summary)=>{
-    await editor.evaluate((el,summary)=>{
-      el.focus()
-      const tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
-      const runs=[]
-      let text=''
-      while(tree.nextNode()){
-        const node=tree.currentNode
-        if(!node.length)continue
-        runs.push({node,start:text.length})
-        text+=node.data
-      }
-      const at=text.indexOf(summary)
-      if(at<0)throw Error('Decision not found after reopening')
-      const first=runs.findLast(r=>r.start<=at)
-      const last=runs.findLast(r=>r.start<at+summary.length)
-      const selection=window.getSelection()
-      selection.setBaseAndExtent(first.node,at-first.start,last.node,at+summary.length-last.start)
-      if(selection.toString()!==summary)throw Error('Incorrect decision range')
-    },text)
+    await selectText(editor,text)
     await frame.locator('.zx-ask-group').waitFor()
   }
   const requests=()=>editor.evaluate(()=>window.sent)
