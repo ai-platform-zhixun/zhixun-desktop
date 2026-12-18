@@ -50,13 +50,13 @@ export class WordHistory {
     const row=this.db.prepare('SELECT links FROM word_sources_v1 WHERE doc=?').get(doc)
     if(!row)return []
     const data=JSON.parse(this.protection.decryptString(Buffer.from(row.links as Uint8Array)))
-    if(data.doc!==doc||!Array.isArray(data.links)||data.links.length>6)throw Error('文档附件关联已失效。')
+    if(data.doc!==doc||!Array.isArray(data.links)||data.links.length>12)throw Error('文档附件关联已失效。')
     return data.links
   }
   setSourceLinks(doc:string,links:{path:string;digest:string;identity:string}[]){
     this.materialTable()
     if(!links.length){this.db.prepare('DELETE FROM word_sources_v1 WHERE doc=?').run(doc);return}
-    if(links.length>6)throw Error('附件过多。')
+    if(links.length>12)throw Error('附件过多。')
     const data=this.protection.encryptString(JSON.stringify({doc,links}))
     this.db.prepare('INSERT OR REPLACE INTO word_sources_v1 VALUES(?,?)').run(doc,data)
   }

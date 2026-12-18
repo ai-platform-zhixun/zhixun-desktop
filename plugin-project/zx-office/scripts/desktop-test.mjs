@@ -146,7 +146,7 @@ try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
-  if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')){
+  if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')||process.argv.includes('--word-oss')&&live){
     assert.ok(integrated&&live,'Use the isolated candidate and approved model')
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
@@ -485,9 +485,9 @@ try {
     assert.equal(await digest(),expected)
   }else if(process.argv.includes('--word-oss')){
     assert.ok(integrated || (skipKey && process.argv.includes('--published')))
-    const {verifyWordOss}=await import('../tests/word-oss/desktop.mjs')
+    const {verifyWord}=await import('../tests/word/evaluator/desktop.mjs')
     await select('Word')
-    await verifyWordOss({page,live,installerHash:expected,nativePicker})
+    await verifyWord({page,live,installerHash:expected,nativePicker})
     assert.equal(await digest(),expected)
   }else if(process.argv.includes('--ppt-actions')){
     assert.ok(integrated&&live,'Use an isolated preview and the approved model')

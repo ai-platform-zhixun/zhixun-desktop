@@ -19,7 +19,8 @@ export function protectWriting(file, source, replace) {
     // Slides has a request-scoped idle watchdog in the model bridge. Keep the
     // longer IPC watchdog for lost events, without imposing a total deadline.
     change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')
-    change('const settle = () => {', `const deadline = options.zxSlides ? undefined : setTimeout(expire, 180_000)
+    change('const settle = () => {', `const zxReport = globalThis.zxWordRun && request.tools?.some(t=>t.name==='fill_assessment')
+      const deadline = options.zxSlides || zxReport ? undefined : setTimeout(expire, 180_000)
       function expire() {
         if (settled) return
         fail(timeoutText())
@@ -33,13 +34,13 @@ export function protectWriting(file, source, replace) {
         }, IPC_STREAM_SILENCE_TIMEOUT_MS)`, 'silenceTimer = setTimeout(expire, options.zxSlides ? IPC_STREAM_SILENCE_TIMEOUT_MS : 45_000)')
     change(`if (chunk.type === 'ping') {
           armSilence()`, `if (chunk.type === 'ping') {
-          if (options.zxSlides && 'zxActivity' in chunk && chunk.zxActivity === 'arguments') armSilence()
+          if ((options.zxSlides||globalThis.zxWordRun) && 'zxActivity' in chunk && chunk.zxActivity === 'arguments') armSilence()
           return`)
     change(`if (chunk.type === 'delta') {
           armSilence()`, `if (chunk.type === 'delta') {
           if (chunk.text?.trim()) armSilence()`)
     change("if (chunk.type === 'reasoning') {\n          armSilence()",`if (chunk.type === 'reasoning') {
-          if (options.zxSlides && chunk.text?.trim()) armSilence()`)
+          if ((options.zxSlides || (globalThis.zxWordRun && globalThis.zxNoHistory && request.system.includes('为技术架构委员会起草会前评估'))) && chunk.text?.trim()) armSilence()`)
     // Ignore legacy usage messages explicitly. Unknown events reset the idle timer.
     change(`if (chunk.type === 'usage') {
           armSilence()

@@ -100,6 +100,22 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       const composer=frame.locator('.ai-dock textarea:visible').first()
       const busy=frame.locator('html[data-zx-writing]')
       const answers=frame.locator('.ai-msg-assistant')
+      const attachments=process.argv.includes('--attachments')
+      const materialFiles=new Map()
+      events.input=attachments?'attachment-drop':'inline'
+      if(attachments){
+        const track=frame.locator('.ai-track-btn')
+        if(await track.getAttribute('aria-pressed')==='true')await track.click()
+        await editor.evaluate(()=>{
+          window.assessmentRequests=[]
+          const stream=window.desktop.aiStream
+          window.desktop.aiStream=request=>{
+            window.assessmentRequests.push({tools:request.tools?.map(t=>t.name),isolated:!!request.zxNoHistory,
+              skill:request.system.includes('为技术架构委员会起草会前评估'),attached:JSON.stringify(request.messages).includes('本次附件')})
+            return stream(request)
+          }
+        })
+      }
       for(let turn=1;;turn++){
         const task=evaluate('task',run,id)
         const readOnly=task.mode==='review'
@@ -115,14 +131,44 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
           ...(!readOnly&&!partial?['当前模板要求保留的标题如下。',...task.headings]:[]),
           task.request,...Object.values(task.materials),
         ].join('\n')
-        await composer.fill(msg)
+        if(attachments){
+          for(const [key,text] of Object.entries(task.materials))materialFiles.set(key+'.txt',text)
+          const cards=frame.locator('.ai-attachment-card')
+          const add=[]
+          for(const [name,text] of materialFiles){
+            if(!await cards.filter({hasText:name}).count())add.push({name,text})
+          }
+          if(add.length){
+            await composer.evaluate((el,files)=>{
+              const dataTransfer=new DataTransfer()
+              for(const {name,text} of files)dataTransfer.items.add(new File([text],name,{type:'text/plain'}))
+              el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}))
+            },add)
+            for(const {name} of add)await cards.filter({hasText:name}).first().waitFor({timeout:12000})
+          }
+          await checkpoint('attachments-'+turn+'-'+materialFiles.size)
+        }
+        await composer.fill(attachments?(prompt?task.instruction+'\n':'')+task.request:msg)
         await composer.press('Enter')
         await checkpoint('sent-'+turn)
         await busy.waitFor({state:'attached',timeout:30000})
-        await busy.waitFor({state:'detached',timeout:210000})
+        try{
+          await busy.waitFor({state:'detached',timeout:450000})
+        }finally{
+          if(attachments){
+            events.requests=await editor.evaluate(()=>window.assessmentRequests)
+            await evidence()
+            console.log('Model requests',events.requests?.slice(-3))
+          }
+        }
         await answers.nth(n).waitFor({state:'attached',timeout:12000})
         const reply=await answers.last().innerText()
+        await writeFile(join(out,'助手回复-'+turn+'.txt'),reply)
         events.replyState=/^出错.*(?:超时|长时间无响应)/s.test(reply)?'timeout':/^出错/.test(reply)?'error':'answered'
+        if(attachments){
+          assert.ok(events.requests?.some(r=>r.skill&&r.attached&&r.isolated),'评估技能或材料未接入')
+          if(!readOnly)assert.ok(events.requests.some(r=>r.tools?.includes('fill_assessment')),'评估写入工具未启用')
+        }
         const text=compact(await editor.innerText())
         events.replyCount=await answers.count()
         await checkpoint('reply-'+turn)

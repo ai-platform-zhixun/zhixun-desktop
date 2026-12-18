@@ -89,7 +89,7 @@ async function zxIssueSources(wc:number,files:AttachmentAddResult){
     if(!/\.(docx|txt)$/i.test(meta.name)){accepted.push(meta);continue}
     if(meta.sizeBytes>4194304){files.rejected.push(meta.name+' 超过写作附件 4 MB 限制。');continue}
     try{
-      if(accepted.length>=6)throw Error()
+      if(accepted.length>=12)throw Error()
       const {identity,digest}=await zxSourceBytes(meta.path)
       const ticket=zxGrant(wc,{path:meta.path,identity,digest})
       accepted.push({...meta,path:ticket,zxTicket:ticket,digest})
@@ -123,7 +123,7 @@ async function zxSourceRequest(wc:number,file:string|null,request:{op:string;dra
        file&&zxDocs.get(wc)!==current)throw Error('附件已变化，请重新添加。')
     return data.bytes.toString('base64')
   }
-  if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=6){
+  if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=12){
     const links=request.ids.map(allowed)
     history.setSourceLinks(doc,links.map(({path,identity,digest})=>({path,identity,digest})))
     for(const grant of links)grant.doc=doc

@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import type { GenerateOptions, StreamChunk } from '../../../packages/llm/llm/src/types.ts'
 import { editorHistory } from './word-context.ts'
+import {generateAssessment} from './skills/open-source-review/batch.ts'
 import type { WordSessions } from './word-sessions.ts'
 
 type Target = Pick<GenerateOptions,'provider'|'model'|'reasoningEffort'>
@@ -57,6 +58,15 @@ function slideFailure(code:string,status?:number) {
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
 export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
+  if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0].name==='fill_assessment'){
+    yield* generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
+      ...input,tools:[tool],system:input.system+'\n本轮只负责工具列出的部分，其他区域由其余批次处理。立即调用工具，不输出分析。'
+    },abort,words))
+    return
+  }
+  yield* singleTurn(host,input,signal,words)
+}
+async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
   const target=host?.get('agentDefaultModel')?.currentSelection()
   const llm=host?.get('llm')
   if(!target?.model || !target.provider || !llm) {
@@ -102,7 +112,7 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
     } else if(chunk.type==='tool-call-delta') {
-      if(input.zxSlides && chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
+      if((input.zxSlides||input.zxRun&&tools.some(t=>t.name==='fill_assessment'))&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
       const old=calls.get(chunk.index)
       calls.set(chunk.index,{name:chunk.name||old?.name||'',id:chunk.id||old?.id||'',arguments:(old?.arguments??'')+chunk.argumentsDelta})
     } else if(chunk.type==='block-end') {
@@ -146,7 +156,7 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
     const controller=new AbortController()
     res.on('close',()=>controller.abort())
     const signal=controller.signal
-    let slides=false
+    let slides=false,assessment=false
     const deadline=setTimeout(()=>{
       if(slides&&!res.destroyed&&res.headersSent&&!res.writableEnded)
         res.end(JSON.stringify({type:'error',error:'连续 3 分钟未收到模型进展，请重试。',retryable:false})+'\n')
@@ -162,11 +172,12 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       }
       const input=JSON.parse(Buffer.concat(parts).toString())
       slides=input.zxSlides===true
+      assessment=!!input.zxRun&&input.zxNoHistory&&input.tools?.[0]?.name==='fill_assessment'
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       res.flushHeaders()
       for await (const event of modelEvents(host,input,signal,words)) {
         signal.throwIfAborted()
-        if(slides && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
+        if((slides||assessment) && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
           ('text' in event && event.text?.trim()))) deadline.refresh()
         if(!res.write(JSON.stringify(event)+'\n')) await once(res,'drain',{signal})
       }

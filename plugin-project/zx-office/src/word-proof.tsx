@@ -29,11 +29,13 @@ export function proofSkill(getEditor,compose,id,intro,skills){
     id,
     get systemPrompt(){
       const run=writing()
+      if(run?.mode==='assessment')return run.system()
       if(run?.mode==='minutes')return '你负责起草技术架构委员会会议纪要。必须调用一次 draft_minutes 填写当前模板的空缺，勿覆盖原文。正文按会后纪要时点拟写。汇报情况只写项目组申请的数量、环境和实施要点，不写会前的“尚待审议”等流程状态。不得在正文或答复里显示内部片段编号。只能依据与申请标题相符的主持人总结填写结论。工具返回后简要列出尚待确认的信息。'
       if(run?.mode==='answer')return '根据正文和附件回答问题，不修改文档。'
       return scope()?'仅处理用户选中的内容。selected 是原文，startIndex 和 endIndex 为起止段落编号。需要修改时使用匹配的替换工具，一次完成。未提供可用工具时只给出建议。不得读取其他内容。':full.systemPrompt},
     get tools(){
       const run=writing()
+      if(run?.mode==='assessment')return run.doc===getEditor().state.doc?run.tools():[]
       if(run?.mode==='answer')return []
       if(run?.mode==='minutes')return run.doc===getEditor().state.doc?[draftTool]:[]
       const only=scope()
@@ -41,9 +43,13 @@ export function proofSkill(getEditor,compose,id,intro,skills){
       if(only.doc!==getEditor().state.doc)return []
       return docs.tools.filter(t=>t.name==='replace_selection'&&only.start===only.end||t.name==='replace_blocks'&&only.whole)
     },
-    buildContext:()=> (scope()?docs:full).buildContext(),
+    buildContext:()=>writing()?.mode==='assessment'?'':(scope()?docs:full).buildContext(),
     executeTool(call,signal){
       const run=writing()
+      if(run?.mode==='assessment'&&call.name==='fill_assessment'){
+        const editor=getEditor()
+        return guardDocumentTool(editor,call,signal,()=>run.apply(editor,call.input))
+      }
       if(run?.mode==='minutes'&&call.name===draftTool.name){
         const editor=getEditor()
         return guardDocumentTool(editor,call,signal,()=>{

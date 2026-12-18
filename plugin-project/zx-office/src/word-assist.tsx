@@ -7,6 +7,8 @@ import {skillName} from './skills/committee-minutes/scripts/check.ts'
 import type {useCommittee} from './committee-panel.tsx'
 import {evidenceRequest,resolveFinding,type Finding,type Material} from './word-evidence.ts'
 import {readMaterial} from './word-materials.ts'
+import {locate,createReport,reviewSkill} from './skills/open-source-review/report.ts'
+import type {Catalog} from './skill-request.ts'
 import {materialContext,writingMode} from './word-draft.ts'
 import './word-assist.css'
 
@@ -143,6 +145,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
 
   async function prepare(instruction:string,original:typeof editor.state,tracking:boolean){
     if(reading.current)throw Error('正在处理附件，请稍后重试。')
+    const report=original.selection.empty&&locate(original.doc)
+    if(report&&!/(?:不要|不用|禁用|不使用|关闭).{0,8}技能/.test(instruction)){
+      const catalog=await askOffice<Catalog>({})
+      if(catalog.entries.some(s=>s.name===reviewSkill)&&!catalog.hidden.includes(reviewSkill)){
+        const rules=await askOffice<string>({name:reviewSkill})
+        return createReport(original.doc,report,instruction,await Promise.all(items.map(read)),rules,tracking)
+      }
+    }
     if(!items.length)return
     const materials=await Promise.all(items.map(read))
     const mode=writingMode(instruction,minutes.active,!original.selection.empty)
@@ -179,14 +189,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
         if(next.some(m=>m.digest===material.digest))continue
         next.push(file instanceof File?{name:file.name,digest:material.digest,sizeBytes:file.size,file}:file)
       }
-      if(next.length>6)throw Error()
+      if(next.length>12)throw Error()
       if(current!==revision.current)return
       await bind(next)
       if(current!==revision.current)return
       setItems(next)
       used.current=true
       tell('')
-    }catch{tell('未添加。请检查原件，每份限 4 MB，最多 6 份 DOCX 或 TXT。')}
+    }catch{tell('未添加。请检查原件，每份限 4 MB，最多 12 份 DOCX 或 TXT。')}
     finally{reading.current=false}
   }
   async function verify(){

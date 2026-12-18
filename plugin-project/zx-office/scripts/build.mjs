@@ -8,6 +8,7 @@ const kw = resolve(root,'../../../KnowWork-research/GenOffice-KW')
 const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
+await cp(join(root,'src/skills/open-source-review/SKILL.md'),join(root,'dist/skills/open-source-review/SKILL.md'))
 // Previews are embedded in the client. Never package generic PNGs beside a local master.
 await cp(join(root,'src/skills/committee-minutes'),join(root,'dist/skills/committee-minutes'),{
   recursive:true,filter:path=>!path.endsWith('.png')&&!path.endsWith('__pycache__')
