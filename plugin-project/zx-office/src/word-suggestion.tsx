@@ -76,6 +76,12 @@ async function suggest(job:Job){
   return result
 }
 
+function nearbyText(text:string,before:boolean){
+  if(text.length<=64)return text
+  const chars=Array.from(text)
+  return before?'（前文节选）'+chars.slice(-40).join(''):chars.slice(0,40).join('')+'（后文节选）'
+}
+
 function mark(editor:Editor,j:Job){
   const a=editor.view.domAtPos(j.start),b=editor.view.domAtPos(j.end)
   const range=document.createRange()
@@ -232,7 +238,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
         const m=job.materials.find(i=>i.pieces.includes(q))!
         const index=m.pieces.indexOf(q)
         return <details key={q.id}><summary>{m.name}{job.materials.some(n=>n!==m&&n.name===m.name)?' · '+m.digest.slice(0,6):''} · {q.location}</summary>
-          {m.pieces.slice(Math.max(0,index-1),index+2).map(p=><p key={p.id}>{p===q?<mark>{p.text}</mark>:p.text.length>400?p.text.slice(0,400)+'（上下文节选）':p.text}</p>)}
+          {m.pieces.slice(Math.max(0,index-1),index+2).map(p=><p key={p.id}>{p===q?<mark>{p.text}</mark>:nearbyText(p.text,p===m.pieces[index-1])}</p>)}
         </details>
       })}
       {job?.result?.replacement&&<>
