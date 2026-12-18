@@ -196,7 +196,7 @@ export function apply(ctx: Context) {
   },'文档工作台编辑器')
   let selected:Kind|null=null
   let page:Page='home'
-  const drafts={home:blank(),docs:blank(),sheets:blank(),slides:blank()}
+  const drafts={docs:blank(),sheets:blank(),slides:blank()}
   let running=false
   const navigation=new EventTarget()
   const publish=()=>window.dispatchEvent(new CustomEvent('zx-office:page',{detail:selected??(page==='home'?'':page)}))

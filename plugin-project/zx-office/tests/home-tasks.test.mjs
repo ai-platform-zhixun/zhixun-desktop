@@ -3,17 +3,14 @@ import assert from 'node:assert/strict'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
-import {blank,inferKinds,instruction,templates} from '../src/home-tasks.ts'
+import {blank,instruction,templates} from '../src/home-tasks.ts'
 import {delivery} from '../src/word-delivery.ts'
 import {resolveFile} from '../src/catalog.ts'
 
-test('Ambiguous tasks preserve choice and templates do not send sample figures',()=>{
-  assert.deepEqual(inferKinds('写一份报告并制作PPT'),['docs','slides'])
-  assert.deepEqual(inferKinds('下周的会'),[])
-  assert.deepEqual(inferKinds('整理成对账表'),['sheets'])
-  for(const kind of ['docs','sheets','slides']){
+test('Sheet and presentation templates preserve the task without sending sample figures',()=>{
+  for(const kind of ['sheets','slides']){
     for(const [index,[name]] of templates[kind].entries()){
-      const body=instruction(kind,{...blank(),text:'synthetic',template:index,material:'合成材料'},false)
+      const body=instruction(kind,{...blank(),text:'synthetic',template:index,material:'合成材料'})
       assert.ok(body.includes(name)&&body.includes('合成材料')&&body.includes('synthetic'))
       assert.doesNotMatch(body,/华东区|315/)
     }

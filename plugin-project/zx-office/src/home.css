@@ -33,25 +33,23 @@
 .zx-start .zx-docs .zx-empty{min-height:100px;height:145px}
 .zx-task{margin-bottom:36px}
 .zx-task h1{font-size:26px;line-height:1.35;font-weight:500;margin:0 0 24px}
-.zx-task-home h1{text-align:center;font-size:clamp(23px,3cqw,32px);margin-top:1cqw}
 .zx-task-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3cqw,40px)}
-.zx-task-home .zx-task-body{display:block;max-width:800px;margin:auto}
 .zx-modes{margin:0 0 12px;gap:6px}
 .zx-modes button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px var(--accent);border-radius:0}
 .zx-modes button{padding-inline:7px}
 .zx-composer{padding:12px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:17px;box-shadow:0 4px 18px #203d700c}
 .zx-composer:focus-within{border-color:var(--accent)}
 .zx-composer textarea{background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.65;display:block;width:100%;height:70px;resize:vertical;min-height:60px;max-height:260px;outline:none;border:none;padding:4px 7px}
-.zx-task-home .zx-composer textarea{font-size:16px;height:82px}
 .zx-composer textarea+textarea{border-top:1px solid var(--border);margin-top:5px}
 .zx-composer-tools{gap:4px;margin-top:7px}
 .zx-composer-tools button{padding:6px 8px}
 .zx-composer-tools button.zx-go{min-height:32px;padding-inline:12px;background:#305edb;color:white}
 .zx-composer-tools button.zx-go:hover{background:#234cb9}
-.zx-task-home button.zx-go{height:34px;width:34px;justify-content:center;border-radius:50%}
 .zx-template-head{justify-content:space-between;margin:12px 0 6px;color:var(--muted)}
 .zx-choices button{border:1px solid var(--border);font-size:12px}
-.zx-cards,.zx-library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.zx-cards,.zx-library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.zx-cards{margin-bottom:32px}
+.zx-library{margin-top:28px}
 .zx-cards .zx-card-docs{--tone:#3675ed}
 .zx-cards .zx-card-sheets{--tone:#169b6c}
 .zx-cards .zx-card-slides{--tone:#f67537}

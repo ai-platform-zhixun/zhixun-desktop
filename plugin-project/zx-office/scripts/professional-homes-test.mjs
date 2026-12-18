@@ -88,10 +88,14 @@ export async function professionalHomes(page,app,out){
     await page.locator('.zx-library button').click()
     await page.getByRole('dialog',{name:'模板预览'}).getByText('会议纪要',{exact:true}).waitFor()
     await page.getByRole('button',{name:'取消',exact:true}).click()
-    for(const [kind,label] of [['docs','办公首页'],['slides','演示'],['sheets','表格']]){
+    await activate('办公首页')
+    await page.locator('.zx-card-docs').click()
+    await page.locator('.wh-gallery').waitFor()
+    assert.equal(await page.locator('.zx-start textarea').count(),0)
+    for(const [kind,label] of [['slides','演示'],['sheets','表格']]){
       await activate(label)
       if(kind==='sheets')await page.getByText('智能建表',{exact:true}).click()
-      const text=kind==='docs'?'测试起草文档':'测试任务'+kind
+      const text='测试任务'+kind
       await page.getByLabel('任务要求').fill(text)
       await page.getByRole('button',{name:'进入编辑器',exact:true}).click()
       try{

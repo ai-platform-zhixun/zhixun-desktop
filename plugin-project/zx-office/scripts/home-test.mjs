@@ -79,6 +79,8 @@ try {
   const verifyHome=async()=>{
     const nav=page.locator('.zx-start aside')
     await nav.waitFor()
+    assert.equal(await page.locator('.zx-start :is(.zx-composer,textarea,[aria-label="成果类型"],[contenteditable=true])').count(),0,'办公首页不挂载对话输入控件')
+    assert.equal(await page.locator('.zx-start .zx-cards button').count(),3)
     assert.equal(await nav.locator('button').filter({hasText:'AI 问答'}).count(),0)
     assert.equal(await nav.locator('[title="在 Word 中提问"]').count(),0)
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())

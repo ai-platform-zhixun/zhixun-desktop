@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- v0.24.1 起，办公首页和 Word 欢迎页都不挂载对话或任务输入控件。办公首页直接展示三类工作台入口与文件列表。表格和演示专业页保留任务输入。运行 `node scripts/home-test.mjs`，桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home` 核对。
+
 - v0.24.0 起，文字欢迎页只提供模板和文件操作，助手在编辑器内使用。常用模板直接创建可编辑草稿，模板库先预览再创建。保留当前未保存文档和最近文件的恢复路径。时间只使用实际访问记录。运行 `node scripts/home-test.mjs --tasks --word-home` 和 `node scripts/home-test.mjs --tasks`，候选桌面加 `--homes --drawer` 验收。
 
 - PPT 功能区和页面快捷栏同步隐藏 AI 配图。AI 内容审校逐页列出修改建议，保留原文。AI 美化依据当前页的元素和样式排版，不附带页面截图。合成样本使用本机 python-pptx。运行 `node scripts/native-test.mjs --slides --ppt-actions` 检查工具权限，再用指定目录和哈希的隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --ppt-actions --ribbon`。对另存的两页样本运行 `pwsh -NoProfile -File scripts/powerpoint-test.ps1 -Sample 文件名 -CompleteDeck -ExpectedPages 2`。

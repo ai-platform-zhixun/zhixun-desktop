@@ -429,6 +429,11 @@ try {
       await page.emulateMedia({colorScheme:i%2?'dark':'light'})
       await tab(name).click()
       await active(name)
+      if(name==='办公首页'||name==='文字'){
+        assert.equal(await page.locator('.zx-start :is(.zx-composer,textarea,[aria-label="成果类型"],[contenteditable=true])').count(),0)
+        if(name==='办公首页')assert.equal(await page.locator('.zx-cards button').count(),3)
+        console.log('PASS no composer on',name)
+      }
       await page.waitForTimeout(300)
       await capture(i)
     }

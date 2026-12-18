@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import {WordHome} from './word-home'
 import type {WordTemplate} from './word-templates'
 import {Stationery,Slide,Paper,Sheet,cells} from './home-art'
-import {kinds,pages,titles,modes,examples,templates,instruction,inferKinds,type Draft,type Page} from './home-tasks.ts'
+import {kinds,pages,titles,modes,examples,templates,instruction,type Draft,type Page} from './home-tasks.ts'
 
 export const labels={docs:'Word 文档',sheets:'Excel 工作簿',slides:'PPT 演示文稿'} as const
 export type Kind=keyof typeof labels
@@ -17,7 +17,7 @@ type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;
 export type HomeProps={
   recent:Recent[]; ready:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent,prompt?:string,template?:WordTemplate)=>void
-  page:Page;nav:(page:Page)=>void; drafts:Record<Exclude<Page,"templates">,Draft>
+  page:Page;nav:(page:Page)=>void; drafts:Record<Kind,Draft>
   reload():void; back():void
 }
 const starKey='zx-office.stars.v1'
@@ -65,58 +65,56 @@ function Shelf({pick}:ShelfProps){
     </button>)}</div>{!results.length&&<p>没有匹配的模板</p>}
   </section>
 }
-function Tasks({page,draft,update,nav,enter,busy}:{page:Exclude<Page,'templates'>;draft:Draft;update:(value:Partial<Draft>)=>void;nav:(value:Page)=>void;enter:HomeProps['enter'];busy:boolean}){
+function OfficeShortcuts({nav,busy}:Pick<HomeProps,'nav'|'busy'>){
+  return <section aria-label="选择办公工作台" className="zx-cards">
+    {kinds.map((kind,i)=><button key={kind} disabled={busy} className={'zx-card-'+kind} onClick={()=>nav(kind)}>
+      <span>{titles[kind]}<Icon id="next" size={16}/></span><small>{['起草与审阅文档','处理与分析数据','制作汇报演示'][i]}</small><Stationery k={i}/>
+    </button>)}
+  </section>
+}
+function Tasks({page:kind,draft,update,nav,enter,busy}:{page:'sheets'|'slides';draft:Draft;update:(value:Partial<Draft>)=>void;nav:(value:Page)=>void;enter:HomeProps['enter'];busy:boolean}){
   const [materials,setMaterials]=useState(!!draft.material)
   const [warning,warn]=useState('')
-  const home=page==='home'
-  const kind=page==='home'?'docs':page
   const options=templates[kind]
   const chosen=options[draft.template]
-  const candidates=inferKinds(draft.text)
-  const target=home?draft.target==='auto'?candidates.length===1?candidates[0]:undefined:draft.target:kind
-  const useFile=!home&&((kind==='sheets'&&draft.mode!==3)||(kind==='docs'&&draft.mode===2)||(kind==='slides'&&draft.mode===2))
+  const useFile=kind==='sheets'?draft.mode!==3:draft.mode===2
   function submit(){
-    if(!target){warn('请选择要创建的文件类型。');return}
     if(!draft.text.trim()&&!draft.material.trim()&&!chosen?.length){warn('请写下要求或选择一个任务模板。');return}
     warn('')
-    enter(useFile?'open':'new',target,undefined,instruction(target,draft,home))
+    enter(useFile?'open':'new',kind,undefined,instruction(kind,draft))
   }
-  return <section className={'zx-task zx-task-'+page}>
-    <h1>{home?'今天想完成什么工作？':kind==='docs'?'今天要写什么？':kind==='sheets'?'要处理哪些数据？':'这次想汇报什么？'}</h1>
+  return <section className={'zx-task zx-task-'+kind}>
+    <h1>{kind==='sheets'?'要处理哪些数据？':'这次想汇报什么？'}</h1>
     <div className="zx-task-body">
       <div className="zx-task-fields">
-        {!home&&<div className="zx-modes">{modes[kind].map((label,i)=><button key={label} aria-pressed={draft.mode===i} onClick={()=>{update({mode:i});warn('')}}>{label}</button>)}</div>}
-        {page==='slides'&&draft.mode!==2&&<div className="zx-modes">
+        <div className="zx-modes">{modes[kind].map((label,i)=><button key={label} aria-pressed={draft.mode===i} onClick={()=>{update({mode:i});warn('')}}>{label}</button>)}</div>
+        {kind==='slides'&&draft.mode!==2&&<div className="zx-modes">
           <select aria-label="汇报对象" value={draft.audience} onChange={e=>update({audience:e.target.value})}>{['经营班子','部门同事','合作伙伴','全体员工'].map(s=><option key={s}>{s}</option>)}</select>
           <select aria-label="演示页数" value={draft.count} onChange={e=>update({count:Number(e.target.value)})}>{[4,6,8,10,12,16,20].map(n=><option key={n} value={n}>{n} 页</option>)}</select>
         </div>}
         <div className="zx-composer">
-          <textarea aria-label="任务要求" maxLength={4000} value={draft.text} placeholder={home?'描述你想完成的工作，或添加参考材料':examples[kind]} onChange={e=>{warn('');update({text:e.target.value})}} onKeyDown={e=>{if(e.key==='Enter'&&e.ctrlKey&&!busy&&!e.nativeEvent.isComposing)submit()}}/>
+          <textarea aria-label="任务要求" maxLength={4000} value={draft.text} placeholder={examples[kind]} onChange={e=>{warn('');update({text:e.target.value})}} onKeyDown={e=>{if(e.key==='Enter'&&e.ctrlKey&&!busy&&!e.nativeEvent.isComposing)submit()}}/>
           {materials&&<textarea aria-label="参考材料" maxLength={10000} placeholder="在此粘贴参考材料，最多一万字" value={draft.material} onChange={e=>update({material:e.target.value})}/>}
           <div className="zx-composer-tools">
             <button aria-expanded={materials} onClick={()=>setMaterials(!materials)}><Icon id="page" size={15}/>{materials?'收起材料':draft.material?'已添加材料':'粘贴材料'}</button>
-            {home&&<select aria-label="成果类型" value={draft.target} onChange={e=>{update({target:e.target.value as Draft['target']});warn('')}}><option value="auto">自动{target?' · '+titles[target]:''}</option>{kinds.map(v=><option key={v} value={v}>{titles[v]}</option>)}</select>}
             <span className="zx-gap"/>
-            <button onClick={()=>{update({text:examples[page]});warn('')}}>示例</button>
-            <button disabled={busy} className="zx-go" aria-label={useFile?'选文件并继续':'进入编辑器'} title="带入助手，核对后发送" onClick={submit}>{home?<Icon id="send"/>:useFile?'选文件并继续':'进入编辑器'}</button>
+            <button onClick={()=>{update({text:examples[kind]});warn('')}}>示例</button>
+            <button disabled={busy} className="zx-go" title="带入助手，核对后发送" onClick={submit}>{useFile?'选文件并继续':'进入编辑器'}</button>
           </div>
         </div>
         {warning&&<p role="alert">{warning}</p>}
-        {!home&&<><div className="zx-template-head"><span>常用模板</span><button onClick={()=>nav('templates')}>全部模板<Icon id="next" size={14}/></button></div>
-        <div className="zx-choices">{options.map(([title],i)=><button key={title} aria-pressed={draft.template===i} onClick={()=>update({template:draft.template===i?-1:i})}>{title}</button>)}</div></>}
+        <div className="zx-template-head"><span>常用模板</span><button onClick={()=>nav('templates')}>全部模板<Icon id="next" size={14}/></button></div>
+        <div className="zx-choices">{options.map(([title],i)=><button key={title} aria-pressed={draft.template===i} onClick={()=>update({template:draft.template===i?-1:i})}>{title}</button>)}</div>
       </div>
-      {!home&&<div className="zx-visual"><div className="zx-sample"><Preview kind={kind} index={Math.max(0,draft.template)}/></div>
-        <small>{chosen?'结构示例 · '+chosen[0]:'示例预览 · '+options[0][0]}</small></div>}
+      <div className="zx-visual"><div className="zx-sample"><Preview kind={kind} index={Math.max(0,draft.template)}/></div>
+        <small>{chosen?'结构示例 · '+chosen[0]:'示例预览 · '+options[0][0]}</small></div>
     </div>
-    {home&&<div className="zx-cards">{kinds.map((v,i)=><button key={v} className={'zx-card-'+v} onClick={()=>nav(v)}>
-      <span>{titles[v]}<Icon id="next" size={16}/></span><small>{['起草与审阅文档','处理与分析数据','制作汇报演示'][i]}</small><Stationery k={i}/>
-    </button>)}</div>}
   </section>
 }
 export function Home(p:HomeProps){
   const page=p.page
   const [,force]=useState(0)
-  function update(kind:Exclude<Page,'templates'>,patch:Partial<Draft>){
+  function update(kind:Kind,patch:Partial<Draft>){
     Object.assign(p.drafts[kind],patch)
     force(value=>value+1)
   }
@@ -184,7 +182,8 @@ export function Home(p:HomeProps){
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}
         <button onClick={()=>{setFail('');p.reload()}}>刷新</button></div>}
       {page==='templates'?<Shelf pick={(kind,i)=>{update(kind,{template:i,mode:kind==='sheets'?3:0});p.nav(kind)}}/>:<>
-      <Tasks key={page} page={page} draft={p.drafts[page]} update={v=>update(page,v)} nav={p.nav} enter={p.enter} busy={blocked}/>
+      {page==='home'?<OfficeShortcuts nav={p.nav} busy={p.busy}/>:
+        <Tasks key={page} page={page} draft={p.drafts[page]} update={v=>update(page,v)} nav={p.nav} enter={p.enter} busy={blocked}/>}
       {!!sessions.length&&<section className="zx-sessions" aria-label="继续编辑">
         <h2>继续编辑</h2>
         {sessions.map(item=><button className="zx-resume" key={item.kind} data-kind={item.kind} disabled={p.busy} onClick={()=>p.enter('resume',item.kind)}>
