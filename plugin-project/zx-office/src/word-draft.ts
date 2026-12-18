@@ -13,6 +13,7 @@ export function answerOnly(instruction:string){
 }
 
 export function requiresSelection(instruction:string){
+  if(/选中文字|选中的(?:内容|文字|这句|这段|一句|一段)|所选(?:文字|内容|段落)|(?:当前|这个)选区/.test(instruction))return true
   return !answerOnly(instruction)&&!/(全文|全篇|整篇|整个文档)/.test(instruction)&&
     /(?:局部|选区|选中部分|这句|这段).{0,6}(?:润色|压缩|精简|改写|重写|替换|修订|修改)|(润色|压缩|精简|改写|重写|替换|修订|修改)(?:一下)?(?:这段|这句|选中|选区|当前句|所选|划线|此处|它|这部分)|^(?:请|帮我|请帮我)?(?:润色|压缩|精简|改写)(?:一下)?[。！!]*$/.test(instruction.trim())
 }

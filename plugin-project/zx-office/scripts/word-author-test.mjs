@@ -49,7 +49,7 @@ export async function observeWordStream(editor,replay){
 }
 
 export async function verifyWordAuthor({page,frame,editor,target,home,replay,selectText,out}){
-  const strict=frame.locator('.zx-proof input')
+  const strict=frame.getByLabel('本次参考范围')
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
   await observeWordStream(editor,replay)
@@ -62,8 +62,9 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
     await selectText(editor,sentence,true)
     await toolbar.waitFor()
   }
-  const request=async(action,keyboard=false)=>{
+  const request=async(action,keyboard=false,isolated=false)=>{
     await choose()
+    if(isolated)await strict.selectOption('selected')
     if(keyboard)await page.keyboard.press('Control+Alt+j')
     else await toolbar.getByRole('button',{name:action,exact:true}).click()
     await card.waitFor()
@@ -77,8 +78,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await editor.getByText(paragraph,{exact:false}).first().waitFor()
   const original=await editor.innerText()
   assert.equal((await audit()).length,0)
-  await strict.check()
-  await request('润色',true)
+  await request('润色',true,true)
   await adopt.waitFor()
   assert.equal(await editor.innerText(),original)
   assert.deepEqual((await audit()).at(-1),{one:true,history:false,tools:0,rules:false,outside:false})
@@ -87,7 +87,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await page.keyboard.press('Escape')
   await card.waitFor({state:'hidden'})
   assert.equal(await editor.innerText(),original)
-  await strict.uncheck()
+  if(await strict.count())await strict.selectOption('nearby')
   console.log('PASS keyboard polish without attachments, strict input, F6, Esc, original unchanged')
   if(replay){
     await mode('quantity')

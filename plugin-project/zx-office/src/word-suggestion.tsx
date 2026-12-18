@@ -143,7 +143,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
   const readRules=()=>Promise.all((only?[]:names).map(name=>askOffice<string>({name})))
   async function start(action:Action,again?:Job){
     if(busy||applying.current||editor.view.composing)return
-    if(action==='核对依据'&&only)return clear('核对需要读取材料，请先关闭「仅选中内容」。')
+    if(action==='核对依据'&&only)return clear('核对需要读取材料，请先切换到「参考上下文」。')
     if(again&&!current(again))return clear('原句已变化，请重新选中核对。')
     const {from,to}=editor.state.selection
     const target=capture(editor,again?.start??from,again?.end??to)

@@ -89,7 +89,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   }
   async function add(files:(File|Source)[]){
     if(!files.length)return
-    if(only||busy||reading.current){tell('请结束当前操作并关闭「仅选中内容」后再添加。');return}
+    if(only||busy||reading.current){tell(only?'仅读选区时不使用附件。':'请等当前任务完成后再添加。');return}
     expandPanel?.()
     reading.current=true
     clear('正在读取材料')

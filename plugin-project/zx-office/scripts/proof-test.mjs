@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 // The original IPC remains connected. Observe only booleans for this synthetic document.
 export async function verifyLiveSelection({page,frame,editor,composer,busy}){
-  const box=frame.locator('.zx-proof').getByRole('checkbox')
+  const box=frame.getByLabel('本次参考范围')
   await editor.evaluate(el=>{
     el.focus()
     const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
@@ -24,7 +24,7 @@ export async function verifyLiveSelection({page,frame,editor,composer,busy}){
     window.restoreStream=()=>{window.desktop.aiStream=original}
   })
   await page.waitForTimeout(350)
-  await box.check()
+  await box.selectOption('selected')
   try{
     await composer.fill('请调用 replace_selection 将所选文字替换为南京，只写入这两个字。')
     await composer.press('Enter')
@@ -36,13 +36,17 @@ export async function verifyLiveSelection({page,frame,editor,composer,busy}){
     console.log('PASS live scoped replacement after long turn with isolated request')
   }finally{
     await editor.evaluate(()=>window.restoreStream())
-    if(await box.isEnabled())await box.uncheck()
+    if(await box.count())assert.equal(await box.inputValue(),'nearby')
   }
 }
 
 export async function verifyProof({page,frame,editor,composer,out}){
   const panel=frame.locator('.zx-proof')
-  await panel.waitFor()
+  const proof=frame.getByRole('button',{name:'校对全文',exact:true})
+  const read=frame.getByLabel('本次参考范围')
+  await proof.waitFor()
+  assert.equal(await panel.count(),0)
+  assert.equal(await read.count(),0)
   await editor.evaluate(()=>{
     const listeners=new Set()
     window.sent=[]
@@ -51,10 +55,15 @@ export async function verifyProof({page,frame,editor,composer,out}){
       async aiStream(request){
         window.sent.push(request)
         const emit=event=>listeners.forEach(fn=>fn({...event,requestId:request.requestId}))
-        if(request.messages.some(m=>m.role==='tool')||!request.tools.length)emit({type:'delta',text:'完成修改'})
+        if(window.holdSelection){
+          window.holdSelection=false
+          await new Promise(resolve=>{window.finishSelection=resolve})
+        }
+        const lastUser=request.messages.findLastIndex(m=>m.role==='user')
+        if(request.messages.slice(lastUser+1).some(m=>m.role==='tool')||!request.tools.length)emit({type:'delta',text:'完成修改'})
         else{
           const call=(name,input)=>emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name,input}})
-          if(request.zxSelectionOnly){
+          if(request.zxSelectionOnly||request.tools.some(t=>t.name==='replace_selection')&&!request.tools.some(t=>t.name==='insert_content')){
             call('replace_blocks',{startBlockIndex:0,endBlockIndex:0,html:'<p>越界</p>'})
             call('replace_selection',{html:'南京'})
           }else call('insert_content',{afterBlockIndex:0,html:'<div style="display:flex"><p>排版验收</p><p>检查并排内容</p></div>'})
@@ -85,7 +94,84 @@ export async function verifyProof({page,frame,editor,composer,out}){
     await page.waitForTimeout(250)
   }
   await select('上海')
-  await panel.getByRole('checkbox').check()
+  assert.equal(await read.inputValue(),'nearby')
+  const busy=frame.locator('html[data-zx-writing]')
+  const send=async text=>{
+    await composer.fill(text)
+    await composer.press('Enter')
+  }
+  const dock=frame.locator('.ai-dock')
+  const savedWidth=await dock.evaluate(el=>el.style.width)
+  for(const [theme,width] of [['light',360],['dark',300]]){
+    await dock.evaluate((el,w)=>el.style.setProperty('width',w+'px','important'),width)
+    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t;el.dataset.docTheme=t},theme)
+    await page.emulateMedia({colorScheme:theme})
+    await page.waitForTimeout(250)
+    await dock.screenshot({path:join(out,'scope-'+theme+'.png')})
+    assert.ok(await read.evaluate(el=>el.getBoundingClientRect().right<=el.closest('.ai-dock').getBoundingClientRect().right))
+  }
+  await dock.evaluate((el,width)=>el.style.width=width,savedWidth)
+  await dock.getByRole('button',{name:'润色选中文字',exact:true}).click()
+  assert.equal(await editor.evaluate(()=>window.sent.length),0)
+  await dock.locator('.ai-scope-clear').click()
+  await read.waitFor({state:'hidden'})
+  await composer.press('Enter')
+  await panel.getByText(/请先选中/).waitFor({timeout:3000})
+  assert.equal(await editor.evaluate(()=>window.sent.length),0)
+  await editor.getByText(/交付地点：上海/).first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await read.waitFor({timeout:3000})
+  await send('请润色全文')
+  await panel.getByText(/取消选区再发送/).waitFor({timeout:3000})
+  assert.equal(await editor.evaluate(()=>window.sent.length),0)
+  await read.selectOption('document')
+  await send('结合全文解释这句话是什么意思')
+  await page.waitForTimeout(600)
+  await busy.waitFor({state:'detached'})
+  const question=await editor.evaluate(()=>window.sent[0])
+  assert.equal(question.tools.length,0)
+  assert.match(JSON.stringify(question.messages),/付款/)
+  assert.equal(await read.inputValue(),'nearby')
+  console.log('PASS full-document reference, read-only question, whole rewrite blocked')
+  const delayedEdit=async()=>{
+    await editor.evaluate(()=>{window.sent=[];window.holdSelection=true;delete window.finishSelection})
+    await send('替换为南京')
+    await busy.waitFor({state:'attached'})
+    await editor.evaluate(async()=>{
+      for(let n=0;n<100&&!window.finishSelection;n++)await new Promise(resolve=>setTimeout(resolve,50))
+    })
+  }
+  await delayedEdit()
+  await send('润色下一句')
+  await panel.getByText(/输入内容已保留/).waitFor({timeout:3000})
+  assert.equal(await editor.evaluate(()=>window.sent.length),1)
+  await select('付款')
+  await editor.evaluate(()=>window.finishSelection())
+  await busy.waitFor({state:'detached',timeout:8000})
+  await frame.locator('.ai-chat').getByText(/未修改.*重新选择/).first().waitFor({timeout:3000})
+  assert.equal(await editor.evaluate(()=>window.sent.length),2)
+  assert.match(await editor.innerText(),/交付地点：上海/)
+  assert.match(await editor.innerText(),/付款/)
+  const first=await editor.evaluate(()=>window.sent[0])
+  assert.deepEqual(first.tools.map(t=>t.name),['replace_selection'])
+  assert.match(JSON.stringify(first.messages),/交付地点/)
+  console.log('PASS automatic selection scope and moved target protection')
+  await select('上海')
+  await delayedEdit()
+  await select('上海')
+  await page.keyboard.insertText('北京')
+  await editor.evaluate(()=>window.finishSelection())
+  await busy.waitFor({state:'detached',timeout:8000})
+  assert.match(await editor.innerText(),/交付地点：北京/)
+  await page.keyboard.press('Control+z')
+  await editor.getByText(/交付地点：上海/).first().waitFor({timeout:3000})
+  console.log('PASS manual typing wins over a late edit and remains undoable')
+  await editor.evaluate(()=>{window.sent=[]})
+  await select('上海')
+  await read.selectOption('selected')
+  assert.ok(await proof.isDisabled())
   await composer.fill('替换为南京')
   await composer.press('Enter')
   await page.waitForTimeout(1300)
@@ -98,8 +184,8 @@ export async function verifyProof({page,frame,editor,composer,out}){
   if(!/南京/.test(await editor.innerText()))console.log('tool result',calls.at(-1).messages.slice(-2),await frame.locator('.ai-chat').innerText())
   assert.match(await editor.innerText(),/南京/)
   console.log('PASS selection isolation, forbidden tool, inline replacement')
-  await panel.getByRole('checkbox').uncheck()
-  await panel.getByText('校对全文').click()
+  if(await read.count())assert.equal(await read.inputValue(),'nearby')
+  await proof.click()
   await panel.locator('article').nth(1).waitFor()
   assert.ok(await editor.evaluate(()=>CSS.highlights.get('docs-grammar')?.size>0))
   await panel.screenshot({path:join(out,'proof.png')})
@@ -120,6 +206,7 @@ export async function verifyProof({page,frame,editor,composer,out}){
   await frame.locator('.zx-synonyms').getByText('支付').click()
   assert.match(await editor.innerText(),/支付/)
   console.log('PASS right-click synonym replacement')
+  if(await read.count())await frame.locator('.ai-scope-clear').click()
   await composer.fill('插入两列内容')
   await composer.press('Enter')
   await panel.getByText(/排版提示/).waitFor({timeout:5000})

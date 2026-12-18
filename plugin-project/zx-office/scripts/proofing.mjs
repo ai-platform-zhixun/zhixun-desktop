@@ -5,6 +5,8 @@ export function withProofing(file,code,replace){
   if(!file.includes('/apps/docs/src/renderer/'))return code
   const change=(a,b)=>{code=replace(code,a,b)}
   if(file.endsWith('/components/AiAskPopover.tsx')){
+    // A local selection belongs to one send. Never enqueue it for a later cursor position.
+    change('  const hostAi = hostOwnsAi()', '  const hostAi = hostOwnsAi() || !editor.state.selection.empty')
     change('      {trigger && !open && showAskTrigger && (',`      {trigger && !open && showAskTrigger && new URL(location.href).searchParams.get('zxEvidence')==='1' ? (
         <div className="ai-ask-trigger zx-ask-group" role="group" aria-label="选中文字操作"
           style={{left:Math.max(8,Math.min(trigger.left,window.innerWidth-310)),top:Math.min(trigger.top,window.innerHeight-48)}}
@@ -40,7 +42,8 @@ export function withProofing(file,code,replace){
         // aiChanged flag on its paragraph. Keep the native block guard for that flag.
         only.start=startIndex
         only.end=endIndex
-        return JSON.stringify({startIndex,endIndex,selected:redactTextBetween(editor.getJSON(),from,to)})
+        only.inline=only.selection.$from.sameParent(only.selection.$to)&&only.selection.$from.parent.inlineContent
+        return JSON.stringify(selectionContext(frozen.doc,frozen.scope,only.read,redactTextBetween))
       }
       return buildDocContext(`)
     change('()=>executeTool(', '()=>zxExecute(getEditor(),call,getPageSetup,()=>executeTool(')
@@ -50,15 +53,16 @@ import {redactTextBetween} from './redact-view'
 import {setAiScope} from 'zx:guard'
 import {runScopedTool} from 'zx:scope'
 import {auditWrite} from `+entry+`
+import {selectionContext} from `+entry.replace('word-proof.tsx','word-selection.ts')+`
 async function zxExecute(editor,call,setup,execute){
   const store=editor.storage.aiScopeGuard
   const only=store.only
   if(only){
     const {startBlockIndex:start,endBlockIndex:end}=call.input
-    const permitted=call.name==='replace_selection'&&only.start===only.end||
-      call.name==='replace_blocks'&&only.whole&&Number.isInteger(start)&&Number.isInteger(end)&&
+    const permitted=call.name==='replace_selection'&&only.inline||
+      call.name==='replace_blocks'&&!only.inline&&only.whole&&Number.isInteger(start)&&Number.isInteger(end)&&
       start>=only.start&&end<=only.end&&start<=end
-    if(!permitted||only.doc!==editor.state.doc||!store.range)
+    if(only.answer||!permitted||only.doc!==editor.state.doc||!only.selection.eq(editor.state.selection)||!store.range)
       return {isError:true,mutated:false,summary:'未修改选区外的内容',output:'选区已变化或操作超出范围，请重新选择。'}
   }
   store.auditHtml=''
@@ -75,69 +79,129 @@ async function zxExecute(editor,call,setup,execute){
   if(file.endsWith('/ai/AiPanel.tsx')){
     change("skill: composeSkills('docs+files+skills', '', [","skill: proofSkill(()=>editorRef.current,composeSkills,'docs+files+skills', '', [")
     const busy='const [busy, setBusy] = useState(false)'
+    change('          const finalText = notice.current || (truncated',`          const target=editorRef.current.storage.aiScopeGuard.only
+          if(target&&!target.answer&&!lastMutation.current&&!cancelled){
+            const current=editorRef.current.state
+            if(target.doc!==current.doc||!target.selection.eq(current.selection)){
+              notice.current='原文或选区已变化，未修改正文。请重新选择后发送。'
+              unsafeReplay.current=true
+            }
+          }
+          const finalText = notice.current || (truncated`)
     change(busy,busy+`
-  const [zxOnly,setZxOnly]=useState(false)
+  const [zxReadScope,zxSetRead]=useState('nearby')
+  const zxOnly=zxReadScope==='selected'
+  const zxLastScope=useRef(null)
+  const zxPreviousStrict=useRef(false)
   const [zxScopeNotice,zxScopeMessage]=useState('')
+  const zxProof=useWordProof(editor,busy||zxOnly,zxScopeNotice,()=>zxScopeMessage(''))
+  useEffect(()=>{
+    const reset=()=>{zxSetRead('nearby');zxScopeMessage('')}
+    reset()
+    zxLastScope.current=null
+    editor.on('selectionUpdate',reset)
+    return ()=>{editor.off('selectionUpdate',reset)}
+  },[editor,filePath])
   useEffect(()=>{
     if(!busy)clearSelectionRun(editor)
     return ()=>{if(busy)clearSelectionRun(editor)}
   },[busy,editor])`)
     const start='    if (!instruction || !loop || loop.busy || pendingSendRef.current) return'
     change(start,start+`
-    if(zxAssist.enabled&&editor.state.selection.empty&&requiresSelection(instruction)){
-      zxScopeMessage('请先选中要修改的文字。')
+    if(busy||zxProof.active.current){zxScopeMessage('正在处理上一项任务，完成后请再次发送。');return}
+    const {doc,selection}=editor.state
+    const previous=retryScope===undefined?null:zxLastScope.current
+    if(retryScope!==undefined&&(!previous||previous.doc!==doc||!previous.selection.eq(selection))){
+      zxScopeMessage('原文或选区已变化，请重新选择后发送。')
       return
     }
-    if(zxOnly&&(editor.state.selection.empty||(attachmentsOverride??attachmentsRef.current).length||
-        (attachSkills&&attachedSkillsRef.current.length))){
-      zxScopeMessage('请先选中文字并移除附件和技能。')
+    const read=selectionReadScope(instruction,zxOnly?'selected':previous?.read??zxReadScope)
+    const strict=read==='selected'
+    const intent=selection.empty?'':selectionIntent(instruction)
+    if(!selection.empty&&!hasScopeSelection){
+      zxScopeMessage('请选中可处理的文字，或取消选区。')
+      return
+    }
+    if(intent==='document'){
+      zxScopeMessage('当前仅能修改选中文字。要修改全文，请先取消选区再发送。')
+      return
+    }
+    if(!selection.empty&&read==='document'&&doc.textContent.length>64000){
+      zxScopeMessage('正文过长，请改用「参考上下文」并移除全文引用要求。')
+      return
+    }
+    if(selection.empty&&(strict||requiresSelection(instruction))){
+      zxScopeMessage('请先选中要修改的文字。')
       return
     }
     if(zxAssist.enabled&&zxAssist.reading.current){zxScopeMessage('正在处理附件，请稍后发送。');return}
     zxScopeMessage('')`)
-    change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=zxOnly?instruction:await withSkillBodies(instruction,sentSkills)')
-    change('        return loop.run(prompt, images)',`        if(zxOnly){
-          if(zxOriginal.doc!==editor.state.doc||!zxOriginal.selection.eq(editor.state.selection)){
-            const text='文档或选区已变化，请重新选择。'
-            patchLastAssistant({text,streaming:false})
-            if(zxUnified)zxEnd(text,true)
-            setBusy(false)
-            return
+    change('    const zxOriginal=editorRef.current.state',`    const zxOriginal=editorRef.current.state
+    zxLastScope.current={doc,selection,read}
+    zxSetRead('nearby')`)
+    change('const sentAtts = attachmentsOverride ?? attachmentsRef.current','const sentAtts = strict?[]:attachmentsOverride ?? attachmentsRef.current')
+    change('const sentSkills = minutes.skills(', 'const sentSkills = strict?[]:minutes.skills(')
+    change('waitForFullContent(), refreshKbFiles()', 'waitForFullContent(), strict?undefined:refreshKbFiles()')
+    change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=strict?instruction:await withSkillBodies(instruction,sentSkills)')
+    change('        return loop.run(prompt, images)',`        const job=zxJob.current
+        try{
+          const run=!strict&&zxAssist.enabled
+            ?await zxAssist.prepare(displayInstruction,zxOriginal,trackChangesRef.current,zxSkillAccess.bound)
+            :undefined
+          if(zxJob.current!==job||generation!==currentDocGeneration())return
+          if(doc!==editor.state.doc||!selection.eq(editor.state.selection))throw Error('正文或选区已变化，请重新发送。')
+          if(!zxUnified&&zxPreviousStrict.current)loop.reset()
+          zxPreviousStrict.current=strict
+          if(strict){
+            loop.reset()
+            window.zxSelectionOnly=true
           }
-          loop.reset()
-          const {from,to}=zxOriginal.selection
-          editor.storage.aiScopeGuard.only={doc:zxOriginal.doc,from,to}
-          window.zxSelectionOnly=true
-          if(zxAssist.enabled&&answerOnly(displayInstruction))editor.storage.aiScopeGuard.writing={mode:'answer'}
-        }else if(zxAssist.enabled){
-          const job=zxJob.current
-          try{
-            const run=await zxAssist.prepare(displayInstruction,zxOriginal,trackChangesRef.current,zxSkillAccess.bound)
-            if(zxJob.current!==job||generation!==currentDocGeneration())return
-            if(zxAssist.used.current||run?.mode==='assessment')window.zxNoHistory=true
-            if(run){
-              if(zxOriginal.doc!==editor.state.doc||!zxOriginal.selection.eq(editor.state.selection))throw Error('正文或选区已变化，请重新发送。')
-              editor.storage.aiScopeGuard.writing=run
-              if(!zxOriginal.selection.empty){
-                const {from,to}=zxOriginal.selection
-                editor.storage.aiScopeGuard.only={doc:zxOriginal.doc,from,to}
-              }
-              return loop.run(prompt+run.context,images)
-            }
-          }catch(err){
-            if(zxJob.current!==job)return
-            const text='未发送。'+(err instanceof Error&&/^(?:请指定|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件是否移动或变化、选区是否有效，填写模板时请确认已启用对应技能并关闭修订。')
-            patchLastAssistant({text,streaming:false})
-            zxEnd(text,true)
-            setBusy(false)
-            return
+          if(zxAssist.used.current||run?.mode==='assessment')window.zxNoHistory=true
+          if(!selection.empty){
+            const {from,to}=selection
+            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,answer:intent==='answer'}
           }
-        }
-        return loop.run(prompt, images)`)
+          if(run)editor.storage.aiScopeGuard.writing=run
+          return loop.run(prompt+(run?.context??''),images)
+        }catch(err){
+          if(zxJob.current!==job)return
+          const text='未发送。'+(err instanceof Error&&/^(?:正文|请指定|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件、选区和模板设置。')
+          patchLastAssistant({text,streaming:false})
+          if(zxUnified)zxEnd(text,true)
+          setBusy(false)
+          return
+        }`)
     change('      {zxUnified&&zxControls()}',`      {zxUnified&&zxControls()}
       {zxAssist.view}
-      <WordProof editor={editor} busy={busy} only={zxOnly} toggle={value=>{setZxOnly(value);zxScopeMessage('');loopRef.current?.reset()}} notice={zxScopeNotice}/>`)
-    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy,manual:attachedSkills,minutes,
+      {zxProof.view}`)
+    change('          <AiPanelSideButton',`          {zxProof.button}
+          <AiPanelSideButton`)
+    change("              {t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}",
+      "              {hasScopeSelection?'处理选中文字':t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}")
+    change("              {t(docEmpty ? 'aiEmptyDraftBody1' : 'aiEmptyBody1')}",
+      "              {hasScopeSelection?'提问不改正文，改写只限选区。':<>"+
+      "{t(docEmpty ? 'aiEmptyDraftBody1' : 'aiEmptyBody1')}")
+    change("{t(docEmpty ? 'aiEmptyDraftBody2' : 'aiEmptyBody2')}", "{t(docEmpty ? 'aiEmptyDraftBody2' : 'aiEmptyBody2')}</>}")
+    change('{(docEmpty ? DRAFT_STARTER_PROMPTS : EDIT_STARTER_PROMPTS).map((p) => (',`{(hasScopeSelection
+                ?['润色选中文字','精简选中文字，保留关键事实','解释选中文字','只给选中文字的修改建议']
+                :(docEmpty?DRAFT_STARTER_PROMPTS:EDIT_STARTER_PROMPTS).map(p=>t(p))
+              ).map((p) => (`)
+    change('                    setInput(t(p))','                    setInput(p)')
+    change('                  {t(p)}','                  {p}')
+    change("data-tip={t('aiScopeSelectionTip')}",'data-tip="只修改选中文字，点击预览原文"')
+    change("{t('aiScopeSelection', { words: countWords(selectionText) })}",'只改选区 · {Array.from(selectionText).length} 字')
+    change('onClick={clearScopeSelection}', 'disabled={busy} onClick={clearScopeSelection}')
+    change('                    {scopePreviewOpen && (',`                    <select className="zx-read-scope" aria-label="本次参考范围" value={zxReadScope}
+                      disabled={busy||zxProof.checking} onChange={e=>{zxSetRead(e.target.value);zxScopeMessage('')}}>
+                      <option value="nearby">参考上下文</option>
+                      <option value="document">参考全文</option>
+                      <option value="selected">仅读选区</option>
+                    </select>
+                    {zxOnly&&<div className="zx-read-note">本次发送不使用附件、技能或历史对话</div>}
+                    {scopePreviewOpen && (`)
+    change('          onQueue={enqueueDraft}',"          onQueue={()=>zxScopeMessage('请等当前任务完成后再发送，输入内容已保留。')}")
+    change('queuePlaceholder={AI_QUEUE_LABELS[lang].queuePlaceholder}', 'queuePlaceholder="正在处理，可以先写下一条要求"')
+    change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy:busy||zxProof.checking,manual:attachedSkills,minutes,
     workspace:zxSpace?.workspace??'',session:zxId,tracking:trackChanges,
     commit:(from,to,value,zxTurn)=>zxAdoptText(editor,from,to,value,
       trackChangesRef.current?{author:aiRevisionAuthor(),zxTurn}:undefined,closeHistory),
@@ -145,7 +209,7 @@ async function zxExecute(editor,call,setup,execute){
   const zxCards=[...attachments,...zxAssist.cards]
   if (!open) {`)
     change('  const pickAttachments = async () => mergeAttachments(await window.desktop.pickAttachments())',`  const pickAttachments = async () => {
-    if(zxAssist.enabled&&(zxOnly||busy)){zxScopeMessage('请结束当前操作并关闭仅选中内容后再添加。');return}
+    if(zxOnly||busy||zxProof.active.current){zxScopeMessage(zxOnly?'仅读选区时不使用附件。':'请等当前任务完成后再添加。');return}
     const result=await window.desktop.pickAttachments()
     if(!result)return
     const accepted=result.accepted.filter(a=>!a.zxTicket)
@@ -169,7 +233,8 @@ async function zxExecute(editor,call,setup,execute){
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
       "import {answerOnly,requiresSelection} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
-      'import {WordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
+      'import {selectionIntent,selectionReadScope} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
+      'import {useWordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code
 }
