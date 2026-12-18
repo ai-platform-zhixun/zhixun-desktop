@@ -109,8 +109,9 @@ export async function verifyMinutes({page,out,app}){
       window.testMinutes=[]
       Object.assign(window.desktop,{
         onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
-        async aiStream({requestId,messages}){
-          window.testMinutes.push(JSON.stringify(messages.filter(m=>m.role==='user').at(-1)).includes('汇报材料仅能证明汇报内容'))
+        async aiStream({requestId,messages,system}){
+          const marker='汇报材料仅能证明汇报内容'
+          window.testMinutes.push([system.split(marker).length-1,JSON.stringify(messages).includes(marker)])
           const emit=c=>listeners.forEach(fn=>fn({...c,requestId}))
           emit({type:'delta',text:'本地模拟回执'+window.testMinutes.length})
           emit({type:'done'})
@@ -123,7 +124,7 @@ export async function verifyMinutes({page,out,app}){
       await input.press('Enter')
       await frame.getByText('本地模拟回执'+turn,{exact:false}).first().waitFor()
     }
-    assert.deepEqual(await input.evaluate(()=>window.testMinutes),[true,false])
+    assert.deepEqual(await input.evaluate(()=>window.testMinutes),[[1,false],[0,false]])
   }
   const target=join(out,'minutes-'+Date.now()+'.docx')
   await Promise.all([click('另存为'),nativePicker(target)])

@@ -88,11 +88,7 @@ try {
     for(const label of ['最近','收藏'])assert.ok(await nav.getByRole('button',{name:new RegExp('^'+label)}).first().isVisible())
   }
   await verifyHome()
-  if(process.argv.includes('--open-source-review')){
-    const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
-    await verifyOpenSourceReview({page,nativePicker,out,app})
-  }else if(evidence||process.argv.includes('--committee')){
-    const {verifyMinutes}=await import('./committee-test.mjs')
+  if(evidence||process.argv.includes('--committee')||process.argv.includes('--open-source-review')){
     const {officeSkills}=await import('../src/office-skills.ts')
     await page.exposeFunction('fixtureSkill',name=>officeSkills({},undefined,'docs',name))
     await page.evaluate(()=>{
@@ -102,6 +98,12 @@ try {
         return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)
       }
     })
+  }
+  if(process.argv.includes('--open-source-review')){
+    const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
+    await verifyOpenSourceReview({page,nativePicker,out,app})
+  }else if(evidence||process.argv.includes('--committee')){
+    const {verifyMinutes}=await import('./committee-test.mjs')
     if(evidence){
       const {verifyWordEvidence}=await import('./word-evidence-test.mjs')
       await verifyWordEvidence({page,replay:true})

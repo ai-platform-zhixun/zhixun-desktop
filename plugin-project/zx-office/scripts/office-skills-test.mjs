@@ -128,27 +128,31 @@ async function verifyDemand({page,frame,kind,app}){
   const {officeSkills}=await import('../src/office-skills.ts')
   const name=entries[0].name
   const body=await officeSkills({},undefined,kind,name,true)
-  await input.evaluate((_,{kind,body})=>{
+  const policy=process.argv.includes('--run-policy')
+  await input.evaluate((_,{kind,body,policy})=>{
     const api=kind==='docs'?window.desktop:kind==='slides'?window.slidesApi:window.desktopApi
     const listeners=new Set()
     const turns=window.testTurns=[]
+    window.receipts=[]
+    window.addEventListener('zx-office-receipt',event=>window.receipts.push(event.detail))
     Object.assign(api,{
       onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
       async aiStream({requestId,tools,system,messages}){
         const emit=c=>listeners.forEach(fn=>fn({...c,requestId}))
-        turns.push({tool:tools?.some(t=>t.name==='load_office_skill'),loaded:system.includes(body),leaked:JSON.stringify(messages).includes(body)})
+        turns.push({offered:tools.map(t=>t.name),tool:tools?.some(t=>t.name==='load_office_skill'),loaded:system.includes(body),leaked:JSON.stringify(messages).includes(body)})
         if(turns.length===1)emit({type:'tool-call',toolCall:{name:'load_office_skill',id:crypto.randomUUID(),input:{ids:[1]}}})
-        else emit({type:'delta',text:'合成样本检查结束'})
+        else if(policy&&turns.length===2)emit({type:'tool-call',toolCall:{name:'unlisted_write',id:crypto.randomUUID(),input:{}}})
+        else emit({type:'delta',text:policy?'已修改并保存文档。':'合成样本检查结束'})
         emit({type:'done'})
       }
     })
-  },{kind,body})
+  },{kind,body,policy})
   if(kind==='sheets')await input.click()
   await input.fill('请核对当前内容的数据与格式，只回复检查结果。')
   if(kind==='sheets')await frame.locator('.ai-send-btn:visible').first().click()
   else await input.press('Enter')
   try{
-    await frame.getByText('合成样本检查结束',{exact:false}).first().waitFor()
+    await frame.getByText(policy?'没有收到编辑器的修改回执':'合成样本检查结束',{exact:false}).first().waitFor()
   }catch(error){
     console.log('Demand probe',kind,requests,await input.evaluate(()=>window.testTurns),
       (await frame.locator(kind==='sheets'?'.copilot':'.ai-dock').first().innerText()).slice(-170))
@@ -157,7 +161,19 @@ async function verifyDemand({page,frame,kind,app}){
   assert.deepEqual(requests,[[],[name]])
   const turns=await input.evaluate(()=>window.testTurns)
   assert.equal(turns[0].tool,true)
-  assert.deepEqual(turns.map(t=>t.loaded),[false,true])
+  assert.deepEqual(turns.map(t=>t.loaded),policy?[false,true,true]:[false,true])
+  if(policy){
+    const [receipt]=await input.evaluate(()=>window.receipts)
+    assert.equal(receipt.editor,kind)
+    assert.equal(receipt.readOnly,true)
+    assert.equal(receipt.errors,1)
+    assert.equal(receipt.changes,0)
+    assert.equal(receipt.calls,2)
+    assert.equal(receipt.status,'done')
+    for(const turn of turns)assert.ok(turn.offered.every(tool=>/^(load_office_skill|read_|get_|list_|find_cells)/.test(tool)))
+    assert.equal(await frame.getByText('已修改并保存文档。',{exact:true}).count(),0)
+    console.log('PASS read-only tools, rejected forged write, corrected claim, receipt',kind)
+  }
   assert.ok(turns.every(t=>!t.leaked))
   console.log('PASS on-demand skill discovery and ephemeral instructions',kind)
 }

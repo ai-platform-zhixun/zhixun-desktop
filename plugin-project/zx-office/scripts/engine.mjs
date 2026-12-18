@@ -11,6 +11,7 @@ import { withHistory } from './history.mjs'
 import {withDisk} from './disk.mjs'
 import { withProofing } from './proofing.mjs'
 import { protectWriting } from './writing.mjs'
+import {withOfficeRun} from './office-run.mjs'
 import { withOfficeSkills } from './office-skills.mjs'
 import {withCommittee,bytes as minutesMaster,reviewMaster} from './committee.mjs'
 import { withComposer } from './composer.mjs'
@@ -69,6 +70,7 @@ const adapter = {
       source='import { ZxBack,ZxRibbonMenu } from '+menuEntry+'\n'+
         replace(source,menuHook,menuHook+'\n        <ZxRibbonMenu ribbon={collapse} />')
     }
+    source = withOfficeRun(file,source,replace)
     source = withSlides(file,source,replace,brand,ribbonEntry,ribbonStyles)
     source = withSlideReview(file,source,replace)
     source = canvasDraft(file,source,replace)

@@ -55,11 +55,13 @@ export function withOfficeSkills(file,source,replace){
   }
   if(!/\/apps\/(docs|slides|sheets)\/src\/renderer\/(ai\/AiPanel\.tsx|App\.tsx)$/.test(file)||!source.includes('const withSkillBodies ='))return source
   const api=file.includes('/slides/')?'slidesApi':file.includes('/docs/')?'desktop':'desktopApi'
-  change(`        try {
-          return { name, body: await window.${api}.skillText(name) }
-        } catch {
-          return null
-        }`,`        return {name,body:await askOffice<string>({name})}`)
+  const start=source.indexOf('  const withSkillBodies = async (instruction: string, names: readonly string[]) => {')
+  const end=source.indexOf('\n  }',start)
+  if(start<0||end<0||!source.slice(start,end).includes('withAttachedSkills('))throw Error('Missing ephemeral skill boundary')
+  change(source.slice(start,end+4),'  const withSkillBodies = (instruction:string,names:readonly string[]) => zxSkillAccess.prepare(instruction,names)')
+  const kind=api==='desktop'?'docs':api==='desktopApi'?'sheets':'slides'
+  const point="skill: composeSkills('"+(kind==='docs'?'docs+files+skills':kind+'+files')+"', '', ["
+  change(point,"zxOffice:zxSkillAccess,zxEditor:'"+kind+"',\n      "+point)
   const ref=api==='desktopApi'?'  const agentLoopRef = useRef<AgentLoop':'  const loopRef = useRef<AgentLoop'
   change(ref,'  const [zxSkillAccess]=useState(()=>new OfficeSkillAccess())\n'+ref)
   if(api==='desktop')change('        createSkillsSkill(),','        zxSkillAccess,')
@@ -68,13 +70,8 @@ export function withOfficeSkills(file,source,replace){
     change(composition,composition+'\n        zxSkillAccess,')
   }
   source='import {OfficeSkillAccess} from '+bridge.replace('skill-request.ts','skill-access.ts')+'\n'+source
-  change('names: readonly string[]) => {\n    if (names.length === 0) return instruction',`names: readonly string[]) => {
-    await zxSkillAccess.reset(instruction,names)
-    if (names.length === 0) return instruction`)
   const notice="'所选技能无法加载，请重新选择后发送。'"
   if(api==='desktop'){
-    change('await zxSkillAccess.reset(instruction,names)',`await zxSkillAccess.reset(instruction,names)
-    if(!minutes.active||!minutes.checked||!minutes.enabled)zxSkillAccess.exclude(['技术架构委员会会议纪要'])`)
     change('const prompt=await withSkillBodies(instruction,sentSkills)',`const prompt=await withSkillBodies(instruction,sentSkills).catch(()=>null)
         if(prompt===null){
           patchLastAssistant({text:${notice},streaming:false})

@@ -2,6 +2,9 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 
+import {wordPacks,validateCatalog} from '../src/office-skills.ts'
+validateCatalog()
+const packs=wordPacks({})
 const panel=JSON.stringify(fileURLToPath(new URL('../src/committee-panel.tsx',import.meta.url)).replaceAll('\\','/'))
 const local=process.env.ZX_MINUTES_LOCAL_SHA256
 export const bytes=readFileSync(new URL(local?'../.evidence/committee-minutes.docx':'../src/skills/committee-minutes/assets/template.docx',import.meta.url))
@@ -48,7 +51,14 @@ export function withCommittee(file,source,replace){
   }
   if(file.endsWith('/apps/docs/src/renderer/ai/AiPanel.tsx')){
     const hook='  const [attachedSkills, setAttachedSkills] = useState<string[]>([])'
-    change(hook,hook+'\n  const minutes=useCommittee(editor)')
+    change(hook,hook+`
+  useEffect(()=>bindWordTemplates(zxPacks,()=>editor.isDestroyed?undefined:wordProfile(editor.state.doc,locateReview)),[editor])
+  const minutes=useCommittee(editor)`)
+    const local=file=>JSON.stringify(fileURLToPath(new URL('../src/'+file,import.meta.url)).replaceAll('\\','/'))
+    source='import {bindWordTemplates} from '+local('skill-request.ts')+'\n'+
+      'import {wordProfile} from '+local('word-profile.ts')+'\n'+
+      'import {locate as locateReview} from '+local('skills/open-source-review/report.ts')+'\n'+
+      'const zxPacks='+JSON.stringify(packs)+'\n'+source
     change('const sentSkills = attachSkills ? attachedSkillsRef.current : []',
       'const sentSkills = minutes.skills(instruction,attachSkills ? attachedSkillsRef.current : [])')
     change('      <div ref={logRef} className="ai-chat"', '      {minutes.active&&<CommitteePanel editor={editor} minutes={minutes} busy={busy} tracking={trackChanges}/>}\n      <div ref={logRef} className="ai-chat"')

@@ -7,8 +7,7 @@ import {skillName} from './skills/committee-minutes/scripts/check.ts'
 import type {useCommittee} from './committee-panel.tsx'
 import {evidenceRequest,resolveFinding,type Finding,type Material} from './word-evidence.ts'
 import {readMaterial} from './word-materials.ts'
-import {locate,createReport,reviewSkill} from './skills/open-source-review/report.ts'
-import type {Catalog} from './skill-request.ts'
+import {locate,createReport} from './skills/open-source-review/report.ts'
 import {materialContext,writingMode} from './word-draft.ts'
 import './word-assist.css'
 
@@ -16,7 +15,7 @@ type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:stri
   enabled:boolean;draft:string;expandPanel?:()=>void
   closeHistory:(tr:Transaction)=>Transaction}
 type Source={name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number}
-type Job={start:number;end:number;original:string;abort:AbortController;materials?:Material[];result?:Finding}
+type Job={start:number;end:number;original:string;abort:AbortController;materials?:Material[];result?:Finding;rules?:string[]}
 
 async function check(original:string,items:Material[],rules:string[],signal:AbortSignal){
   const {system,user}=evidenceRequest(original,items,rules)
@@ -143,19 +142,18 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     return ()=>{alive=false;revision.current++}
   },[enabled,filePath,draft])
 
-  async function prepare(instruction:string,original:typeof editor.state,tracking:boolean){
+  async function prepare(instruction:string,original:typeof editor.state,tracking:boolean,bound?:string){
     if(reading.current)throw Error('正在处理附件，请稍后重试。')
-    const report=original.selection.empty&&locate(original.doc)
-    if(report&&!/(?:不要|不用|禁用|不使用|关闭).{0,8}技能/.test(instruction)){
-      const catalog=await askOffice<Catalog>({})
-      if(catalog.entries.some(s=>s.name===reviewSkill)&&!catalog.hidden.includes(reviewSkill)){
-        const rules=await askOffice<string>({name:reviewSkill})
-        return createReport(original.doc,report,instruction,await Promise.all(items.map(read)),rules,tracking)
-      }
+    if(original.selection.empty&&bound==='open-source-review'){
+      const report=locate(original.doc)
+      if(!report)throw Error('评估模板已变化')
+      // The active run supplies the approved rules exactly once.
+      return createReport(original.doc,report,instruction,await Promise.all(items.map(read)),'',tracking)
     }
     if(!items.length)return
     const materials=await Promise.all(items.map(read))
     const mode=writingMode(instruction,minutes.active,!original.selection.empty)
+    if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
     return {materials,mode,context:materialContext(materials),doc:original.doc,slots:minutes.review.slots}
   }
@@ -216,6 +214,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       if(active.current!==j)return
       const rules=await Promise.all(names.map(name=>askOffice<string>({name})))
       if(active.current!==j)return
+      j.rules=rules
       j.materials=materials
       const result=await check(text,materials,rules,j.abort.signal)
       if(active.current===j){j.result=result;show({...j})}
@@ -258,6 +257,8 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     applying.current=true
     try{
       await Promise.all(items.map(read))
+      const rules=await Promise.all(names.map(name=>askOffice<string>({name})))
+      if(!j.rules||rules.length!==j.rules.length||rules.some((rule,index)=>rule!==j.rules?.[index]))throw Error()
       if(j!==active.current)return
       const node=selected(editor,j.start,j.end)
       if(!node||node.text!==j.original||!editor.isEditable||!window.zxEvidenceReady?.()||busy||only)throw Error()

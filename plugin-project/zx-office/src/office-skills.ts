@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto'
+import {capabilities,profileFor,type Pack} from './office-policy.ts'
 import {readFileSync} from 'node:fs'
 import {businessSkill} from './report-evidence.ts'
 import {visualSkill} from './report-style.ts'
@@ -35,10 +37,39 @@ function allowed(rule:string[]|undefined,name:string){
   return rule===undefined||Array.isArray(rule)&&rule.includes(name)
 }
 
+// Only the build and the host may access raw resources. No HTTP parameter
+// (including a claimed template ID) can request a template body.
+const packs:Pack[]=bundled.docs.flatMap(([name,description,body])=>{
+  const profile=profileFor(name)
+  if(!profile)return []
+  if(!body.trim()||body.length>32000)throw Error('模板规则不可用')
+  const version=createHash('sha256').update(JSON.stringify([profile,body])).digest('hex')
+  return [{id:profile.id,description:'内置 · '+description,version,body}]
+})
+export function wordPacks(config:OfficeConfig){
+  return packs.filter(pack=>allowed(config.skills?.docs?.bundled,capabilities.find(c=>c.id===pack.id)!.name))
+}
+export function validateCatalog(){
+  const names=new Set<string>(),ids=new Set<string>()
+  for(const item of capabilities){
+    if(names.has(item.name)||ids.has(item.id))throw Error('内置技能标识重复')
+    names.add(item.name)
+    ids.add(item.id)
+    if(!bundled[item.editor].some(([name])=>name===item.name))throw Error('内置技能缺少资源')
+    if('uses' in item)for(const id of item.uses){
+      if(!capabilities.some(dep=>dep.id===id&&dep.editor===item.editor&&!('template' in dep)))throw Error('模板依赖无效')
+    }
+  }
+  for(const [kind,items] of Object.entries(bundled)){
+    if(items.some(([name])=>!capabilities.some(c=>c.editor===kind&&c.name===name)))throw Error('内置技能缺少声明')
+  }
+}
+
 export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|undefined,kind:unknown,name?:unknown,automatic=false){
   if(kind!=='docs'&&kind!=='sheets'&&kind!=='slides')throw Error('未知的文档助手。')
   const rule=config.skills?.[kind]
-  const local=bundled[kind].filter(([id])=>allowed(rule?.bundled,id))
+  if(profileFor(name))throw Error('请在匹配的文档中使用模板。')
+  const local=bundled[kind].filter(([id])=>!profileFor(id)&&allowed(rule?.bundled,id))
   const own=local.find(([id])=>id===name)
   if(own)return own[2]
   const list=local.map(([name,description])=>({name,description:'内置 · '+description}))
@@ -53,7 +84,10 @@ export async function officeSkills(config:OfficeConfig,registry:SkillRegistry|un
       else shared=(await registry.list()).filter(permitted)
     }catch{unavailable=true}
   }
-  if(name===undefined)return {entries:[...list,...shared.map(({name,description})=>({name,description:'技能库 · '+description}))],unavailable}
+  if(name===undefined){
+    const bindings=kind==='docs'&&!automatic?wordPacks(config).map(({id,version})=>({id,version})):[]
+    return {entries:[...list,...shared.map(({name,description})=>({name,description:'技能库 · '+description}))],unavailable,bindings}
+  }
   if(!registry||typeof name!=='string'||!shared.some(s=>s.name===name))throw Error('技能未启用或已移除。')
   const skill=await registry.get(name)
   if(!skill||!permitted(skill)||skill.name!==name||!skill.content?.trim())throw Error('技能已失效，请重新选择。')

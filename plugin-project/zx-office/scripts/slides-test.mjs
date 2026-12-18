@@ -57,7 +57,7 @@ export async function verifySlides({page,app,out,engine,live}){
     if(live&&review)await composer.evaluate(()=>{
       let appeared=false
       const observer=new MutationObserver(()=>{
-        if(document.querySelector('.zx-live-thumb')&&document.querySelector('.zx-live-page')){
+        if(document.querySelector('[data-testid="page-draft-thumb"]')&&document.querySelector('[data-testid="page-draft"]')){
           appeared=true
           observer.disconnect()
         }
@@ -65,7 +65,7 @@ export async function verifySlides({page,app,out,engine,live}){
       observer.observe(document.body,{subtree:true,childList:true})
       window.endDraftObservation=()=>{observer.disconnect();return appeared}
     })
-    if(!live)await composer.evaluate(()=>{
+    if(!live)await composer.evaluate((_,forceReview)=>{
       const listeners=new Set()
       const end=window.slidesApi.endHistoryBatch
       Object.assign(window.slidesApi,{
@@ -91,7 +91,8 @@ export async function verifySlides({page,app,out,engine,live}){
           }
           if(!tools?.length){
             const line=(text,y,sizePt)=>({type:'text',x:90,y,w:1040,h:120,paragraphs:[{runs:[{text,sizePt,color:'#163655'}]}]})
-            const page={background:'#FFFFFF',elements:[line('交付复盘',120,42),line('完成验收，转入试运行',300,26)]}
+            // A clean geometry audit skips the model. Force an overlap only in the guard test.
+            const page={background:'#FFFFFF',elements:[line('交付复盘',120,42),line('完成验收，转入试运行',forceReview?165:300,26)]}
             const json=JSON.stringify(page)
             const cut=json.indexOf('},{')+2
             emit({type:'delta',text:json.slice(0,cut)})
@@ -108,26 +109,26 @@ export async function verifySlides({page,app,out,engine,live}){
           emit({type:'done'})
         }
       })
-    })
+    },review)
     await composer.fill(prompt)
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').last().waitFor()
     if(!live){
-      await frame.locator('.zx-live-page').waitFor({timeout:12000})
-      await frame.locator('.zx-live-thumb').waitFor({timeout:3000})
+      await frame.locator('[data-testid="page-draft"]').waitFor({timeout:12000})
+      await frame.locator('[data-testid="page-draft-thumb"]').waitFor({timeout:3000})
       assert.deepEqual(await readFile(target),original)
-      await frame.locator('.zx-live-page').screenshot({path:join(out,'slides-canvas-draft.png'),scale:'css'})
+      await frame.locator('[data-testid="page-draft"]').screenshot({path:join(out,'slides-canvas-draft.png'),scale:'css'})
       await composer.evaluate(()=>window.zxDraftContinue())
-      await frame.locator('.zx-live-page').waitFor({state:'hidden'})
+      await frame.locator('[data-testid="page-draft"]').waitFor({state:'hidden'})
       console.log('PASS streamed page and thumbnail before commit')
     }
     assert.doesNotMatch(await frame.locator('body').innerText(),/Genspark AI/)
     await title.filter({hasText:'3 / 3'}).waitFor({timeout:live?180000:18000})
     await title.locator('[data-zx-writing]').waitFor({state:'hidden',timeout:100000})
-    if(!live)assert.ok(await composer.evaluate(()=>window.zxReviewProbe))
+    if(!live)assert.equal(await composer.evaluate(()=>!!window.zxReviewProbe),review)
     if(live&&review){
       const shown=await composer.evaluate(()=>window.endDraftObservation())
-      assert.equal(await frame.locator('.zx-live-page,.zx-live-thumb').count(),0)
+      assert.equal(await frame.locator('[data-testid="page-draft"],[data-testid="page-draft-thumb"]').count(),0)
       console.log(shown?'PASS live interim canvas and thumbnail appeared then cleared':'No intermediate page observed during this response')
     }
     await title.getByText('未保存').waitFor()

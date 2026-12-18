@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {officeSkills,validateCatalog,wordPacks} from '../src/office-skills.ts'
+import {discoverOffice,routeOffice} from '../src/office-route.ts'
+import {boundProfile,profiles} from '../src/office-policy.ts'
+import {OfficeRun,readOnlyRequest} from '../src/office-run.ts'
+import {OfficeSkillAccess} from '../src/skill-access.ts'
+import {bindWordTemplates,currentTemplate} from '../src/skill-request.ts'
+import {wordProfile} from '../src/word-profile.ts'
+import {prefix} from '../src/skills/committee-minutes/scripts/check.ts'
+
+const abort=new AbortController()
+const packs=wordPacks({})
+const names=profiles.map(p=>p.name)
+const tools=(...names)=>names.map(name=>({name}))
+const deps={kind:'docs',rules:'',valid:async()=>true}
+const call=(name,id='1')=>({name,id})
+const change=async()=>({mutated:true})
+const noWrite=()=>assert.fail('unexpected call to the editor')
+
+test('every built-in has an ID and direct, automatic and legacy callers cannot name a template',async()=>{
+  validateCatalog()
+  const registry={list:async()=>names.map(name=>({name,description:'冲突',invocation:{modelInvocable:true,userInvocable:true}})),get:noWrite}
+  for(const kind of ['docs','sheets','slides']){
+    const entries=await officeSkills({},registry,kind)
+    assert.ok(entries.entries.every(e=>!names.includes(e.name)))
+    assert.equal(JSON.stringify(entries).includes('42 磅'),false)
+    for(const name of names)await assert.rejects(officeSkills({},registry,kind,name))
+    const input={kind,query:'写会议纪要',template:'committee-minutes',hidden:[],select:names}
+    assert.deepEqual(await discoverOffice({},registry,input,abort.signal),[])
+    const config={skills:{[kind]:{bundled:names,automaticShared:names}}}
+    assert.deepEqual(await routeOffice({},config,registry,input,abort.signal),[])
+  }
+})
+test('version, editor context and administrative enablement are jointly required',async()=>{
+  const catalog=await officeSkills({},undefined,'docs')
+  assert.equal(packs.length,2)
+  for(const p of profiles){
+    assert.equal(boundProfile(packs,catalog.bindings,p.template)?.name,p.name)
+    assert.equal(boundProfile(packs,[{id:p.id,version:'changed'}],p.template),undefined)
+    assert.equal(boundProfile(packs,[],p.template),undefined)
+    const restricted=await officeSkills({skills:{docs:{bundled:[p.name]}}},undefined,'docs')
+    assert.deepEqual(restricted.bindings.map(x=>x.id),[p.id])
+  }
+  assert.equal(boundProfile(packs,catalog.bindings,'unknown'),undefined)
+})
+test('a title, a copied style, reversed styles or ambiguous structure cannot activate a template',()=>{
+  const doc=['Board','Title','Brief','Resolution','Chair','Attendees'].map((key,i)=>({
+    attrs:{styleId:prefix+key},textContent:['技术架构委员会','会议 纪要'][i]??'正文'
+  }))
+  assert.equal(wordProfile(doc),'committee-minutes')
+  assert.equal(wordProfile(doc.slice(0,2)),undefined)
+  assert.equal(wordProfile([...doc].reverse()),undefined)
+  assert.equal(wordProfile(doc,()=>['table']),undefined)
+  assert.equal(wordProfile([],()=>['table']),'open-source-review')
+  assert.equal(wordProfile([],()=>{throw Error()}),undefined)
+})
+test('a template can combine with manual guidance once, with no instruction body in history',async()=>{
+  let active='committee-minutes'
+  const dispose=bindWordTemplates(packs,()=>active)
+  try{
+    const access=new OfficeSkillAccess(async()=>[])
+    const read=async name=>name===names[0]?'参考体例':'不改数字'
+    const query='请审阅'
+    assert.equal(await access.prepare(query,[names[0],names[0],'审阅修改'],active,read),query)
+    const run=access.begin('docs',query)
+    assert.equal(run.system.match(/参考体例/g).length,1)
+    assert.match(run.system,/不改数字/)
+    const offered=()=>tools('draft_minutes','fill_assessment')
+    assert.deepEqual(run.offer(offered()),tools('draft_minutes'))
+    active=undefined
+    assert.ok((await run.execute(call('draft_minutes'),offered,undefined,noWrite)).isError)
+    assert.match(run.finish('成功修改','done'),/已变化/)
+    assert.equal(run.system,'')
+    assert.equal(access.systemPrompt,'')
+    await assert.rejects(access.prepare(query,[names[0]],undefined,read))
+  }finally{dispose()}
+  assert.equal(currentTemplate(),undefined)
+})
+test('template dependencies cannot reach another template, unknown skills or a different editor',async()=>{
+  const access=new OfficeSkillAccess(async()=>['审阅修改','公文校核',...names,'公式审查','其他'].map(name=>({name,description:name})))
+  await access.prepare('校对',[names[0]],'committee-minutes',async()=>'参考体例')
+  assert.deepEqual(access.catalog.map(x=>x[1]),['审阅修改','公文校核'])
+  await access.prepare('不要使用技能',[names[0],'审阅修改'],'committee-minutes',noWrite)
+  assert.equal(access.begin('docs','检查').system,'')
+  assert.equal(access.systemPrompt,'')
+})
+test('manual guidance revoked or changed between plan and execution prevents dispatch',async()=>{
+  let version='first'
+  const access=new OfficeSkillAccess(async()=>[])
+  await access.prepare('修改',['手动'],undefined,async()=>version)
+  const run=access.begin('sheets','修改')
+  const list=()=>tools('apply_plan')
+  run.offer(list())
+  version='second'
+  assert.ok((await run.execute(call('apply_plan'),list,undefined,noWrite)).isError)
+  assert.deepEqual(run.offer(list()),[])
+  assert.equal(run.system,'')
+})
+for(const [kind,read,write] of [['docs','read_blocks','replace_blocks'],['sheets','read_cells','apply_plan'],['slides','read_slide','execute_slide_script']]){
+  test(kind+' only offers approved read tools, rejects forged calls, still permits real writes on a new run',async()=>{
+    const all=()=>tools('load_office_skill',read,write)
+    const run=new OfficeRun({...deps,kind},'请检查，只回复结果。')
+    assert.deepEqual(run.offer(all()),tools('load_office_skill',read))
+    assert.ok((await run.execute(call(write),all,undefined,noWrite)).isError)
+    assert.ok((await run.execute(call('made_up'),all,undefined,noWrite)).isError)
+    const writeRun=new OfficeRun({...deps,kind},'编辑文档')
+    writeRun.offer(all())
+    const result=await writeRun.execute(call(write),all,undefined,change)
+    assert.equal(result.mutated,true)
+    writeRun.record(result)
+    assert.ok((await writeRun.execute(call(write),all,undefined,noWrite)).isError)
+    assert.equal(writeRun.finish('已修改','done'),'已修改')
+    assert.deepEqual(writeRun.offer(all()),[])
+  })
+}
+test('live tools and cancellation are checked again after asynchronous authorization',async()=>{
+  for(const stop of [true,false]){
+    const ctl=new AbortController()
+    let available=tools('write')
+    const run=new OfficeRun({...deps,valid:async()=>{if(stop)ctl.abort();else available=[];return true}},'修改')
+    run.offer(available)
+    assert.ok((await run.execute(call('write'),()=>available,ctl.signal,noWrite)).isError)
+  }
+})
+test('a harmless read or a failed edit cannot substantiate a write or disk claim',()=>{
+  const run=new OfficeRun({...deps},'修改')
+  run.record({mutated:false})
+  run.record({isError:true,mutated:true})
+  assert.match(run.finish('已修改文档','done'),/没有收到/)
+  const edited=new OfficeRun({...deps},'修改')
+  edited.record({mutated:true})
+  assert.match(edited.finish('已保存文件','done'),/确认保存状态/)
+  const answer=new OfficeRun({...deps},'建议')
+  assert.equal(answer.finish('建议修改。','done'),'建议修改。')
+  assert.equal(readOnlyRequest('不要改动文档'),true)
+  assert.equal(readOnlyRequest('请修改第一段，不要修改其他段落'),false)
+})
+test('a newer submission invalidates old authorization even when the tool name is unchanged',async()=>{
+  const access=new OfficeSkillAccess(async()=>[])
+  await access.prepare('修改',[])
+  const first=access.begin('slides','修改')
+  first.offer(tools('write'))
+  await access.prepare('新任务',[])
+  assert.ok((await first.execute(call('write'),()=>tools('write'),undefined,noWrite)).isError)
+})

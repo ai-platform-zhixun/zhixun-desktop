@@ -219,6 +219,29 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   await frame.locator('.ai-panel-collapse').click()
   await frame.locator('.ai-dock.collapsed').waitFor({state:'attached'})
   await run(true,1)
+  if(replay){
+    // Simulate a policy change in a second window without the local menu's event.
+    const previous=await page.evaluate(()=>{
+      const key='zx-office.skills.docs'
+      const prior=localStorage.getItem(key)
+      localStorage.setItem(key,JSON.stringify(['审阅修改']))
+      return prior
+    })
+    try{
+      await card.getByText('采用').click()
+      await card.getByText('正文或材料不可用，请重新核对。').waitFor()
+      assert.equal(await editor.innerText(),original)
+      await card.getByText('关闭',{exact:true}).click()
+    }finally{
+      await page.evaluate(prior=>{
+        const key='zx-office.skills.docs'
+        if(prior===null)localStorage.removeItem(key)
+        else localStorage.setItem(key,prior)
+      },previous)
+    }
+    console.log('PASS revoked manual rule blocked adoption without a local menu event')
+    await run(true,1)
+  }
   const count=(await probes()).length
   await card.getByText('采用').click()
   await editor.getByText(suggestion,{exact:false}).first().waitFor()

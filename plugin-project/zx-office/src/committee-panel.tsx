@@ -2,6 +2,9 @@ import React,{useEffect,useState} from 'react'
 import type {Editor} from '@tiptap/core'
 import {askOffice,type Catalog} from './skill-request.ts'
 import {inspect,prefix,sections,skillName,validate,type Line,type Key,type Finding} from './skills/committee-minutes/scripts/check.ts'
+import {currentTemplate} from './skill-request.ts'
+import {declined} from './office-policy.ts'
+import {isMinutes} from './word-profile.ts'
 import './committee.css'
 
 function readLines(editor:Editor){
@@ -59,30 +62,27 @@ export function useCommittee(editor:Editor){
   const [revision,refresh]=useState(0)
   const [enabled,setEnabled]=useState<boolean>()
   const [checked,setChecked]=useState(true)
-  const active=React.useMemo(()=>{
-    const found=new Set<string>()
-    editor.state.doc.nodesBetween(0,Math.min(2048,editor.state.doc.content.size),node=>{
-      if(node.attrs.styleId?.startsWith(prefix))found.add(node.attrs.styleId.slice(prefix.length))
-      return false
-    })
-    return ['Board','Title','Brief','Resolution'].every(key=>found.has(key))
-  },[editor,revision])
+  const active=React.useMemo(()=>isMinutes(editor.state.doc),[editor,revision])
+  useEffect(()=>{
+    const update=()=>refresh(n=>n+1)
+    editor.on('update',update)
+    return ()=>{editor.off('update',update)}
+  },[editor])
   useEffect(()=>{
     if(!active)return
     let alive=true
-    const update=()=>refresh(n=>n+1)
     const load=()=>void askOffice<Catalog>({}).then(c=>{
       if(alive)setEnabled(c.entries.some(e=>e.name===skillName)&&!c.hidden.includes(skillName))
     },()=>{if(alive)setEnabled(false)})
     load()
-    editor.on('update',update)
     window.addEventListener('zx-office-skills-changed',load)
-    return ()=>{alive=false;editor.off('update',update);window.removeEventListener('zx-office-skills-changed',load)}
+    return ()=>{alive=false;window.removeEventListener('zx-office-skills-changed',load)}
   },[editor,active])
   const review=React.useMemo(()=>inspect(active?readLines(editor):[]),[editor,active,revision])
   function skills(instruction:string,manual:string[]){
-    if(!active||!checked||!enabled||/(?:不要|不用|禁用|无需|别|不使用|不启用|关闭)(?:自动|使用|调用|任何|所有|全部|的|匹配|选择|启用|\s)*(?:技能|skills?|技术架构委员会会议纪要)/i.test(instruction))return manual
-    return Array.from(new Set([skillName,...manual]))
+    const selected=manual.filter(name=>!declined(instruction,name)&&name!==skillName)
+    if(!active||currentTemplate()!=='committee-minutes'||!checked||!enabled||declined(instruction,skillName))return selected
+    return Array.from(new Set([skillName,...selected]))
   }
   return {active,review,skills,checked,enabled,setChecked}
 }

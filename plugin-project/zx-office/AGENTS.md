@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- 三端助手遵循[办公插件运行架构](OFFICE-ARCHITECTURE.md)。新增内置技能时同时更新 `src/office-policy.ts` 和 `src/office-skills.ts`。模板规则仅供匹配的编辑器本轮使用。通用目录、自动发现、按名读取、历史和工具回执均不得带出专属正文。保护原生编辑器的写入和撤销检查。运行 `node --test tests/office-run.test.mjs tests/office-demand.test.mjs tests/office-route.test.mjs`。共用运行机制变更后离线重建三端和宿主，执行 `node scripts/native-test.mjs --skills --demand --run-policy`，再分别追加 `--sheets` 和 `--slides`。模板切换验证见[验收记录](OFFICE-VERIFICATION.md)。
+
 - 开发 Word 专业模板时参阅[模板开发指南](WORD-TEMPLATE-DEVELOPMENT.md)。开源引入模板上传的材料用于生成当前报告内容，取材与核对在内部完成，员工无需另行维护参考资料。分别记录母版可用、技能已接入和实测成稿的验收结果。
 
 - Word 材料写作与单句核对只在隔离宿主设置 `ZX_WORD_EVIDENCE=1` 时开启。每份工作台只编辑一个目标。上传材料是生成、续写、核对的只读输入，沿用输入框的附件卡片。严格选区不读取材料。保持编辑器的原生修订和撤销。使用 Node.js 24.22.2 和已有离线依赖，运行 `npm.cmd run engine -- shell`、`npm.cmd run engine -- docs`、`npm.cmd run build`、`npm.cmd test` 和 `node scripts/home-test.mjs --word-evidence`。Windows 隔离候选设置 `ZX_OFFICE_TEST_DIR` 和 `ZX_OFFICE_TEST_SHA256` 后执行 `node scripts/desktop-test.mjs --integrated --live --word-evidence` 和 `node scripts/desktop-test.mjs --integrated --live --word-draft`。仅使用中性母版及试点 A、B 合成材料。用 `scripts/word-evidence-open.ps1` 的 `-Digest` 参数核对另存文件，整篇起草时加 `-Draft`。自动代选、系统对话框人工操作和原生 Word 检查分别记载。

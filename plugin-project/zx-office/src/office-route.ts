@@ -1,12 +1,13 @@
 import {modelEvents,type ModelHost} from './model.ts'
 import {officeSkills,type OfficeConfig,type SkillRegistry} from './office-skills.ts'
+import {declined} from './office-policy.ts'
 
 type RouteInput={kind:unknown,query:unknown,hidden:unknown,select?:unknown}
 type Body={name:string,body:string}
 
 async function eligible(config:OfficeConfig,registry:SkillRegistry|undefined,{kind,query,hidden}:RouteInput){
   if(typeof query!=='string'||!query.trim()||!Array.isArray(hidden)||
-    /(?:不要|不用|禁用|无需|别|不使用|不启用|关闭)(?:自动|使用|调用|任何|所有|全部|的|匹配|选择|启用|\s)*(?:技能|skills?)/i.test(query))return []
+    declined(query))return []
   const catalog=await officeSkills(config,registry,kind,undefined,true)
   if(typeof catalog==='string')return []
   const intent=query.replace(/(?:不要|不用|禁用|别用|不启用|禁止)(?:使用|调用)?[「“]?(?:经营复盘|指标口径校验|集团视觉规范|集团汇报选版)[」”]?/g,'')
@@ -15,7 +16,7 @@ async function eligible(config:OfficeConfig,registry:SkillRegistry|undefined,{ki
   return catalog.entries.filter(e=>!hidden.includes(e.name)&&
     !(e.name==='集团视觉规范'&&layoutOnly&&!/风格|母版|视觉规范/.test(query))&&
     !(layoutOnly&&['经营复盘','指标口径校验'].includes(e.name))&&
-    !['不要','禁用','不用','不','别用','不启用','禁止'].some(no=>query.replace(/使用|调用|[「」“”\s]/g,'').includes(no+e.name)))
+    !declined(query,e.name))
     .filter(e=>e.name.length<=80).slice(0,32).map(({name,description})=>({name,description:description.slice(0,160)}))
 }
 

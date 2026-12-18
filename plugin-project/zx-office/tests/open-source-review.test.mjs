@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {locate,scope,createReport,reviewSkill} from '../src/skills/open-source-review/report.ts'
 import {batches,generateAssessment} from '../src/skills/open-source-review/batch.ts'
-import {officeSkills} from '../src/office-skills.ts'
+import {officeSkills,wordPacks} from '../src/office-skills.ts'
 import layout from '../src/skills/open-source-review/layout.json' with {type:'json'}
 const local=createRequire(new URL('../../../../KnowWork-research/GenOffice-KW/package.json',import.meta.url))
 const {Schema}=local('@tiptap/pm/model')
@@ -25,7 +25,9 @@ function fixture(){
 }
 
 test('review skill is available offline and respects the bundled allowlist',async()=>{
-  const body=await officeSkills({},undefined,'docs',reviewSkill)
+  await assert.rejects(officeSkills({},undefined,'docs',reviewSkill))
+  assert.deepEqual(wordPacks({skills:{docs:{bundled:[]}}}),[])
+  const body=wordPacks({}).find(p=>p.id==='docs.assessment').body
   assert.match(body,/不能代替会议/)
   await assert.rejects(officeSkills({skills:{docs:{bundled:[]}}},undefined,'docs',reviewSkill))
 })

@@ -104,7 +104,7 @@ async function zxExecute(editor,call,setup,execute){
         }else if(zxAssist.enabled){
           const job=zxJob.current
           try{
-            const run=await zxAssist.prepare(displayInstruction,zxOriginal,trackChangesRef.current)
+            const run=await zxAssist.prepare(displayInstruction,zxOriginal,trackChangesRef.current,zxSkillAccess.bound)
             if(zxJob.current!==job||generation!==currentDocGeneration())return
             if(zxAssist.used.current||run?.mode==='assessment')window.zxNoHistory=true
             if(run){
@@ -118,7 +118,7 @@ async function zxExecute(editor,call,setup,execute){
             }
           }catch(err){
             if(zxJob.current!==job)return
-            const text='未发送。'+(err instanceof Error&&/^(?:请指定|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件是否移动或变化、选区是否有效，填写模板时请先关闭修订。')
+            const text='未发送。'+(err instanceof Error&&/^(?:请指定|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件是否移动或变化、选区是否有效，填写模板时请确认已启用对应技能并关闭修订。')
             patchLastAssistant({text,streaming:false})
             zxEnd(text,true)
             setBusy(false)

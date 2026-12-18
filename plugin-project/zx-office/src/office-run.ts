@@ -1,0 +1,93 @@
+import type {Editor} from './office-skills.ts'
+import {profiles} from './office-policy.ts'
+
+type Tool={name:string}
+type Execution={isError?:boolean;mutated?:boolean}
+type Dependencies={
+  kind:Editor
+  valid:(signal?:AbortSignal)=>Promise<boolean>
+  template?:string
+  rules:string
+  release?:()=>void
+}
+const readTools:Record<Editor,Set<string>>={
+  docs:new Set(['get_document_context','read_blocks','read_comments','read_notes','read_revisions','list_styles']),
+  sheets:new Set(['get_workbook_context','read_cells','read_formats','read_range','read_sheet_features','find_cells']),
+  slides:new Set(['read_slide','list_style_templates'])
+}
+
+export function readOnlyRequest(text:string){
+  return /(?:^|[，,。；;！!\s])(?:请)?(?:只读|仅供审阅|只(?:需|要)?(?:回复|回答|给出建议|列出问题|检查|分析|核对|审阅)|仅(?:回复|回答|检查|核对|审阅))|(?:不要|禁止|不得|不允许|无需|别)(?:直接|实际)?(?:修改|改动|改写|写入|编辑|更改|操作)(?:正文|原文|文档|文件|表格|工作簿|幻灯片|演示文稿|内容|数据|[，。！；,;!\s]|$)/.test(text)
+}
+
+const wrote=/(?:已(?:经)?|成功)(?:为你|为您|帮你|帮您|完成|全部|成功|直接|将.{1,22}?)?(?:写入|修改|更改|更新|插入|填入|填写|替换|删除|添加|应用|改为|调整|新增|创建了工作表)|(?:文档|正文|表格|单元格|幻灯片|工作簿)已完成|(?:have |successfully )(?:updated|edited|inserted|modified|deleted|applied)\b/i
+const saved=/(?:已(?:经)?|成功)(?:为你|为您|完成|成功)?(?:保存|另存|写入磁盘)|(?:文件|文档|工作簿|演示文稿)保存成功|(?:have |successfully )saved\b/i
+
+// One user submission can span several model turns. The model sees only a
+// snapshot of the current tools. Execution intersects it with the live set.
+export class OfficeRun{
+  readonly id=crypto.randomUUID()
+  readonly readOnly:boolean
+  private deps:Dependencies
+  private issued=new Set<string>()
+  private closed=false
+  private blocked=false
+  private changes=0
+  private errors=0
+  private calls=0
+  private seen=new Set<string>()
+  constructor(deps:Dependencies,instruction:string){
+    this.deps=deps
+    this.readOnly=readOnlyRequest(instruction)
+  }
+  get system(){
+    if(this.closed||this.blocked)return ''
+    return (this.readOnly?'\n本轮只读，仅说明发现或建议，不修改文件。':'')+this.deps.rules
+  }
+  private allowed(name:string){
+    const owner=profiles.find(p=>p.tool===name)
+    if(owner&&(this.deps.kind!=='docs'||owner.template!==this.deps.template))return false
+    return !this.readOnly||name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name)
+  }
+  offer<T extends Tool>(tools:readonly T[]){
+    const next=this.closed||this.blocked?[]:tools.filter(t=>this.allowed(t.name))
+    this.issued=new Set(next.map(t=>t.name))
+    return next
+  }
+  async execute<T extends Execution>(call:{id:string;name:string},live:()=>readonly Tool[],signal:AbortSignal|undefined,invoke:()=>T|Promise<T>){
+    const denied={isError:true,mutated:false,summary:'操作未执行',output:'该工具不在本轮可用范围内，或权限、选区已变化。请停止该操作。'}
+    const offered=this.issued
+    const allowed=()=>!this.closed&&!this.blocked&&!signal?.aborted&&this.issued===offered&&offered.has(call.name)&&
+      this.allowed(call.name)&&live().some(t=>t.name===call.name)
+    if(!call.id||this.seen.has(call.id)||!allowed())return denied
+    this.seen.add(call.id)
+    if(!await this.deps.valid(signal)&&!signal?.aborted){
+      this.blocked=true
+      this.deps.release?.()
+    }
+    if(!allowed())return denied
+    return invoke()
+  }
+  record(result:Execution){
+    if(this.closed)return
+    this.calls++
+    if(result.isError)this.errors++
+    else if(result.mutated===true)this.changes++
+  }
+  finish(text:string,status:'done'|'cancelled'|'failed'|'limited'){
+    if(this.closed)return text
+    this.closed=true
+    this.issued.clear()
+    this.deps.release?.()
+    this.deps.rules=''
+    const receipt={id:this.id,editor:this.deps.kind,readOnly:this.readOnly,calls:this.calls,
+      changes:this.changes,errors:this.errors,status:this.blocked?'revoked':status}
+    if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('zx-office-receipt',{detail:receipt}))
+    if(status==='cancelled'||status==='failed')return text
+    if(this.blocked)return this.changes?'权限或模板已变化，后续操作已停止。请核对已有修改。':'权限或模板已变化，本轮未写入，请重新发送。'
+    if(!this.changes&&(wrote.test(text)||saved.test(text)))return '本轮没有收到编辑器的修改回执，请核对当前内容。'
+    if(this.changes&&saved.test(text))return '编辑器已应用修改。请通过文件菜单确认保存状态。'
+    if(this.errors&&wrote.test(text))return '部分操作未成功，请核对编辑器中的实际修改。'
+    return text
+  }
+}
