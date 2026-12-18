@@ -1,0 +1,57 @@
+{
+  "template": "src/skills/committee-minutes/assets/template.docx",
+  "sha256": "589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001",
+  "title": "会议纪要",
+  "title_search_limit": 3,
+  "chapters": [],
+  "appendices": [],
+  "heading_order": [
+    "【注意保管】",
+    "技术架构委员会",
+    "会议纪要"
+  ],
+  "tables": [],
+  "columns": [],
+  "min_rows": [],
+  "table_blocks": [],
+  "paragraph_blocks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "blocks": {
+    "P04": [
+      5
+    ],
+    "P05": [
+      6
+    ],
+    "P06": [
+      3,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "P07": [
+      6
+    ],
+    "P09": [
+      5,
+      6
+    ]
+  },
+  "placeholder_pattern": "【(?:议题|汇报情况)】"
+}

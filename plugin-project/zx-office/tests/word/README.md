@@ -4,7 +4,8 @@
 |---|---|---|
 | 工作台能否安全编辑、保存、恢复文件 | [W01 至 W14 工作台操作](common/工作台.jsonl)和[通用样本](common/材料.md) | workbench 按操作证据统计，回复成功不等于文件交付 |
 | AI 能否按要求写作，保护已有内容 | [G01 至 G06 写作检查](common/写作.jsonl) | common_writing 按适用轮次列出通过、待评及总数 |
-| 业务判断是否成立 | [开源技术准入评估专项](templates/open-source-review/README.md) | specialist 核对业务事实与决策依据，过程和异常另列 |
+| 会前申请是否有依据 | [开源技术准入评估专项](templates/open-source-review/README.md) | specialist 核对准入条件、风险和提请审议事项 |
+| 会后意见是否记录准确 | [技术架构委员会会议纪要专项](templates/committee-minutes/README.md) | specialist 分开核对申请、发言、决定、后续责任和会务信息 |
 | 新模板是否影响旧模板 | [X01 至 X03 跨模板检查](common/跨模板.jsonl) | cross_template 记录真实双边证据。只有一套专项时标记缺对照 |
 | 怎样接入另一个模板 | [新增专项指南](templates/README.md) | 只在 templates 下增加业务数据和指令 |
 | 后续如何执行与复评 | [执行与复评](evaluator/执行与复评.md) | 用同一模板、同一任务和相同材料比较前后版本 |
