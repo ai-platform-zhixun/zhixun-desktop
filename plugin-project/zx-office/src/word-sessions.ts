@@ -268,7 +268,7 @@ export class WordSessions {
       if(typeof provider!=='string'||typeof model!=='string'||
         !catalog.groups.some(group=>group.id===provider&&group.models.some(item=>item.id===model)))throw Error('模型已不可用，请重新选择。')
       if(scope)this.linked(scope)
-      if(agent&&agent.status!=='idle')throw Error('这条会话正在回复，请稍后切换。')
+      // The editor can finish before the host flushes the reply. setManagedModel waits for idle.
       try{
         const result=await controller.setManagedModel({provider,model,...(scope?{sessionId:scope.session}:{})})
         current=result.selected

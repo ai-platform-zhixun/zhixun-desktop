@@ -57,11 +57,13 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   const first={provider:'host',model:'a'},second={provider:'gateway',model:'b'}
   let preferred=first
   const writes=[]
+  const idle=Promise.withResolvers()
   const controller=services.sessionController
   controller.modelCatalog=async()=>({managedSelection:true,default:preferred,
     groups:[first,second].map(({provider,model})=>({id:provider,name:provider,models:[{id:model,name:model}]})),
     failures:[{id:'offline',name:'local',message:'private endpoint'}]})
   controller.setManagedModel=async({sessionId,provider,model})=>{
+    if(sessionId&&agents.get(sessionId).status!=='idle')await idle.promise
     writes.push(sessionId)
     preferred={provider,model}
     if(sessionId)agents.get(sessionId).model={current:()=>({provider,model})}
@@ -85,8 +87,8 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   assert.deepEqual(writes,[undefined,undefined,undefined,session])
   assert.deepEqual(updates.at(-1),['llm/models-updated','host'])
   const active=await send('start',{session})
-  await assert.rejects(select(second,{session}),/正在回复/)
   await select(second,{kind:'slides'})
+  const queued=select(second,{session})
   const streams=[]
   const host={get:name=>name==='llm'?{async *stream(options){
     streams.push([options.provider,options.model,options.sessionId])
@@ -94,8 +96,11 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   }}:{currentSelection:()=>preferred}}
   for(let i=0;i<2;i++)await Array.fromAsync(modelEvents(host,{system:'',messages:[],zxRun:active.run,zxNoHistory:true},AbortSignal.timeout(1500),words))
   assert.deepEqual(streams,[['host','a',session],['host','a',session]])
-  await send('finish',{...active,text:'完毕'})
   assert.deepEqual((await select(undefined,{session})).current,first)
+  await send('finish',{...active,text:'完毕'})
+  idle.resolve()
+  assert.deepEqual((await queued).current,second)
+  assert.deepEqual((await select(undefined,{session})).current,second)
   groups.finance.sessionIds=[]
   await assert.rejects(select(second,{session}))
 })
