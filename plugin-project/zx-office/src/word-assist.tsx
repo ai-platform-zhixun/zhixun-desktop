@@ -3,6 +3,7 @@ import type {Editor} from '@tiptap/core'
 import {useWordSuggestion} from './word-suggestion.tsx'
 import type {useCommittee} from './committee-panel.tsx'
 import type {Material} from './word-evidence.ts'
+import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
 import {materialContext,writingMode} from './word-draft.ts'
@@ -10,7 +11,8 @@ import {materialContext,writingMode} from './word-draft.ts'
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
   workspace:string;session:string;tracking:boolean;commit:(from:number,to:number,value:string,turn:string)=>boolean}
-type Source={name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number}
+type Source={name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number;chars?:number}
+const lengthOf=(m:Material)=>m.pieces.reduce((n,p)=>n+p.text.length+1,-1)
 
 export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,only,manual,minutes,workspace,session,tracking,commit}:Props){
   const [items,setItems]=useState<Source[]>([])
@@ -24,7 +26,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     editor,enabled,only,busy,tracking,policy,names,commit,
     load:async()=>{
       if(reading.current)throw Error('正在处理附件。')
-      return Promise.all(items.map(read))
+      return loadAll()
     }
   })
   useEffect(()=>{revision.current++},[policy,only,busy])
@@ -34,6 +36,17 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const m=await readMaterial(file,filePath)
     if(m.digest!==source.digest)throw Error('附件已变化，请重新添加。')
     return m
+  }
+  async function loadAll(){
+    const result:Material[]=[]
+    let total=0
+    for(const source of items){
+      const m=await read(source)
+      total+=lengthOf(m)
+      checkTotal(total)
+      result.push(m)
+    }
+    return result
   }
   async function bind(next:Source[]){
     if(filePath)await request('sources-bind',{ids:next.flatMap(m=>m.zxTicket?[m.zxTicket]:[])})
@@ -59,14 +72,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   async function prepare(instruction:string,original:typeof editor.state,tracking:boolean,bound?:string){
     if(reading.current)throw Error('正在处理附件，请稍后重试。')
     const mode=writingMode(instruction,minutes.active,!original.selection.empty)
-    if(mode!=='answer'&&original.selection.empty&&bound==='open-source-review'){
+    if(original.selection.empty&&bound==='open-source-review'){
       const report=locate(original.doc)
       if(!report)throw Error('评估模板已变化')
       // The active run supplies the approved rules exactly once.
-      return createReport(original.doc,report,instruction,await Promise.all(items.map(read)),'',tracking)
+      return createReport(original.doc,report,instruction,await loadAll(),'',tracking,mode==='answer')
     }
     if(!items.length)return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
-    const materials=await Promise.all(items.map(read))
+    const materials=await loadAll()
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
     return {materials,mode,context:materialContext(materials),doc:original.doc,slots:minutes.review.slots}
@@ -94,27 +107,28 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     reading.current=true
     clear('正在读取材料')
     const current=revision.current
-    const next=items.slice()
     try{
-      for(const file of files){
-        const material=file instanceof File?await readMaterial(file,filePath):await read(file)
-        if(next.some(m=>m.digest===material.digest))continue
-        next.push(file instanceof File?{name:file.name,digest:material.digest,sizeBytes:file.size,file}:file)
-      }
-      if(next.length>12)throw Error()
+      checkFiles(files.map(f=>f instanceof File?{name:f.name,sizeBytes:f.size}:f))
+      const next=await addSources(items,files,async file=>{
+        const m=file instanceof File?await readMaterial(file,filePath):await read(file)
+        const source=file instanceof File?{name:file.name,digest:m.digest,sizeBytes:file.size,file}:file
+        return {...source,chars:lengthOf(m)}
+      },async source=>lengthOf(await read(source)))
       if(current!==revision.current)return
       await bind(next)
       if(current!==revision.current)return
       setItems(next)
       used.current=true
       tell('')
-    }catch(err){tell(err instanceof Error&&err.message.startsWith('材料超出')?err.message:'未添加。请检查原件，每份限 4 MB，最多 12 份 DOCX 或 TXT。')}
+    }catch(err){
+      if(current===revision.current)tell('本次未添加。'+(err instanceof MaterialError?err.message:'请检查原件，使用简单 DOCX 或 UTF-8 TXT。'))
+    }
     finally{reading.current=false}
   }
   useEffect(()=>{
     if(!enabled)return
     const drop=(e:DragEvent)=>{
-      if(!e.dataTransfer?.files.length||!Array.from(e.dataTransfer.files).every(file=>/\.(docx|txt)$/i.test(file.name)))return
+      if(!e.dataTransfer?.files.length||!Array.from(e.dataTransfer.files).some(file=>/\.(docx|txt)$/i.test(file.name)))return
       e.preventDefault()
       e.stopImmediatePropagation()
       void add(Array.from(e.dataTransfer.files))

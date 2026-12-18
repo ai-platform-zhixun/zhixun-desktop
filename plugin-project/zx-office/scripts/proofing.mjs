@@ -157,6 +157,7 @@ async function zxExecute(editor,call,setup,execute){
             window.zxSelectionOnly=true
           }
           if(zxAssist.used.current||run?.mode==='assessment')window.zxNoHistory=true
+          if(job&&run?.mode==='assessment')window.zxAssessment={run:job.run,data:run.assessment}
           if(!selection.empty){
             const {from,to}=selection
             editor.storage.aiScopeGuard.only={doc,selection,from,to,read,answer:intent==='answer'}
@@ -165,7 +166,7 @@ async function zxExecute(editor,call,setup,execute){
           return loop.run(prompt+(run?.context??''),images)
         }catch(err){
           if(zxJob.current!==job)return
-          const text='未发送。'+(err instanceof Error&&/^(?:正文|请指定|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件、选区和模板设置。')
+          const text='未发送。'+(err instanceof Error&&/^(?:正文|请指定|附件正文合计|附件内容过长|材料过长|请关闭修订|请核对模板|请先|附件已变化)/.test(err.message)?err.message:'请检查附件、选区和模板设置。')
           patchLastAssistant({text,streaming:false})
           if(zxUnified)zxEnd(text,true)
           setBusy(false)

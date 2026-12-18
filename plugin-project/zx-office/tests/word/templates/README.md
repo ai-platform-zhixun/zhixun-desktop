@@ -1,6 +1,6 @@
 # 接入新的 Word 专项
 
-从[模板开发指南](../../../WORD-TEMPLATE-DEVELOPMENT.md)确认文种、员工实际操作、材料边界和审议要求。先写一条能区分合格稿和错误稿的业务判断，再整理模板字段。现有[开源准入专项](open-source-review/README.md)可作为字段样例。
+从[模板开发指南](../../../docs/word/WORD-TEMPLATE-DEVELOPMENT.md)确认文种、员工实际操作、材料边界和审议要求。先写一条能区分合格稿和错误稿的业务判断，再整理模板字段。现有[开源准入专项](open-source-review/README.md)可作为字段样例。
 
 ## 最小接入范围
 

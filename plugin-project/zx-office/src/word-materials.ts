@@ -1,3 +1,4 @@
+import {checkFiles,checkText,limits,MaterialError} from './word-material-limits.ts'
 import {unzipSync} from 'zx:zip'
 import {identify,lines,type Material} from './word-evidence.ts'
 
@@ -6,8 +7,13 @@ const decode=(bytes:Uint8Array)=>new TextDecoder('utf-8',{fatal:true}).decode(by
 const children=(root:Element,name:string)=>Array.from(root.children).filter(n=>n.namespaceURI===word&&n.localName===name)
 
 function paragraphs(bytes:Uint8Array){
-  const files=unzipSync(bytes,{filter:(f:{name:string;originalSize:number})=>
-    f.name==='word/document.xml'&&f.originalSize<=2_000_000})
+  let seen=false
+  const files=unzipSync(bytes,{filter:(f:{name:string;originalSize:number})=>{
+    if(f.name!=='word/document.xml')return false
+    if(seen||f.originalSize>limits.xml)throw new MaterialError('DOCX 正文结构重复或解压后超过 2 MB，请导出相关正文为 TXT。')
+    seen=true
+    return true
+  }})
   if(!files['word/document.xml'])throw Error('无法读取 DOCX 正文。')
   const xml=decode(files['word/document.xml'])
   if(/<!DOCTYPE/i.test(xml))throw Error('不支持此文档结构。')
@@ -25,6 +31,7 @@ function paragraphs(bytes:Uint8Array){
       if(['tab','br','cr'].includes(n.localName))text+=' '
     }
     if(text.trim())pieces.push({text:text.trim(),location})
+    checkText(0,pieces.length)
   }
   for(const node of body.children){
     if(node.namespaceURI!==word)continue
@@ -40,16 +47,22 @@ function paragraphs(bytes:Uint8Array){
   return pieces
 }
 
+// Avoid allocating millions of line objects for a small file full of newlines.
+function textLines(text:string){
+  checkText(text.length,0)
+  return lines(text)
+}
+
 // Embedded web editors receive a browser File capability, never a path to open for writing.
 export async function readMaterial(file:File,target?:string|null):Promise<Material>{
   if(file.name.toLowerCase()===target?.split(/[\\/]/).pop()?.toLowerCase())throw Error('请勿将当前文档作为依据。')
-  if(!file.size||file.size>4*1024*1024)throw Error('请添加不超过 4 MB 的非空材料。')
+  checkFiles([{name:file.name,sizeBytes:file.size}])
   const bytes=new Uint8Array(await file.arrayBuffer())
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
-  const content=/\.docx$/i.test(file.name)?paragraphs(bytes):/\.txt$/i.test(file.name)?lines(decode(bytes)):[]
+  const content=/\.docx$/i.test(file.name)?paragraphs(bytes):/\.txt$/i.test(file.name)?textLines(decode(bytes)):[]
   const text=content.map(p=>p.text).join('\n')
   if(!text||text.includes('\0'))throw Error('请检查正文或文件编码。')
-  if(text.length>120000||content.length>6000)throw Error('材料超出 12 万字或 6000 段，未添加，请节选后重试。')
+  checkText(text.length,content.length)
   return {name:file.name,digest,purpose:identify(file.name,text),
     pieces:content.map((p,i)=>({...p,id:digest.slice(0,12)+'-'+(i+1)}))}
 }

@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import type { GenerateOptions, StreamChunk } from '../../../packages/llm/llm/src/types.ts'
 import { editorHistory } from './word-context.ts'
+import {fitAssessment,measure,type Assessment} from './skills/open-source-review/materials.ts'
 import {batchPrompt,generateAssessment} from './skills/open-source-review/batch.ts'
 import type { WordSessions } from './word-sessions.ts'
 
@@ -19,7 +20,7 @@ type Call = { id:string; name:string; input:Record<string,unknown> }
 type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
-type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean}
+type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:Assessment}
 type WordLookup=Pick<WordSessions,'modelContext'>&Partial<Pick<WordSessions,'assessmentProgress'>>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
@@ -60,6 +61,10 @@ function slideFailure(code:string,status?:number) {
 export async function* modelEvents(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
   // The editor already confirmed the atomic write. Do not ask the model to invent
   // a second operation or an account of the user's save status.
+  if(input.zxAssessment&&(!input.zxRun||!input.zxNoHistory||input.zxSelectionOnly||input.tools?.some(t=>t.name!=='fill_assessment'))){
+    yield {type:'error',error:'本轮材料未绑定，请重新发送。'}
+    return
+  }
   const result=input.messages.at(-1),previous=input.messages.at(-2)
   if(input.zxRun&&input.zxNoHistory&&!input.tools?.length&&result?.role==='tool'&&previous?.role==='assistant'&&
     previous.toolCalls?.length===1&&previous.toolCalls[0].name==='fill_assessment'&&result.results.length===1){
@@ -74,14 +79,20 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     }
   }
   if(input.zxRun&&input.zxNoHistory&&input.tools?.length===1&&input.tools[0].name==='fill_assessment'){
-    yield* generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
+    let limited=false
+    const batches=generateAssessment(input.tools[0],signal,(tool,abort)=>singleTurn(host,{
       ...input,tools:[tool],system:batchPrompt(input.system,tool)
-    },abort,words))
+    },abort,words,()=>{limited=true}))
+    for await(const event of batches){
+      if(event.toolCall&&limited)yield {type:'delta',text:scopeNotice}
+      yield event
+    }
     return
   }
   yield* singleTurn(host,input,signal,words)
 }
-async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup) {
+const scopeNotice='材料较长，本轮按相关片段核对，未覆盖全文。\n'
+async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortSignal,words?:WordLookup,onLimited?:()=>void) {
   const target=host?.get('agentDefaultModel')?.currentSelection()
   const llm=host?.get('llm')
   if(!target?.model || !target.provider || !llm) {
@@ -100,6 +111,8 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
   const deltas=new Set<number>()
   let stopReason='stop'
   let finished=false
+  const system=input.system+'\n只使用提供的本地编辑工具。禁止网页检索、远程图片、外链和云端媒体操作。'
+  let maxTokens=input.maxTokens
   let messages=input.messages
   let sessionId:GenerateOptions['sessionId']
   if(input.zxRun!==undefined){
@@ -109,16 +122,29 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
     sessionId=context.session as GenerateOptions['sessionId']
     const reserve=Math.max(1024,input.maxTokens||info?.defaultMaxTokens||4096)
     try{
-      if(!input.zxSelectionOnly&&!input.zxNoHistory)messages=[...editorHistory(context,info?.context?.contextWindow,reserve,{system:input.system,messages,tools}),...messages]
+      if(input.zxAssessment){
+        const i=messages.findLastIndex(m=>m.role==='user')
+        const user=messages[i]
+        if(!user||user.role!=='user')throw Error('缺少本轮写作要求。')
+        maxTokens=Math.min(8192,reserve)
+        const focus=tools.length?JSON.stringify(tools):user.text
+        const base=measure({system,messages:history(messages,target),tools})
+        const selected=fitAssessment(input.zxAssessment,focus,base,info?.context?.contextWindow,maxTokens)
+        if(selected.limited){
+          if(onLimited)onLimited()
+          else yield {type:'delta',text:scopeNotice}
+        }
+        messages=messages.with(i,{...user,text:user.text+selected.text})
+      }else if(!input.zxSelectionOnly&&!input.zxNoHistory)messages=[...editorHistory(context,info?.context?.contextWindow,reserve,{system:input.system,messages,tools}),...messages]
     }catch(error){
       yield {type:'error',error:error instanceof Error?error.message:'请缩小选区后重试。'}
       return
     }
   }
   for await (const chunk of llm.stream({...target, signal,...(sessionId?{sessionId}:{}),
-    system:input.system+'\n只使用提供的本地编辑工具。禁止网页检索、远程图片、外链和云端媒体操作。',
+    system,
     messages:history(messages,target),tools,
-    ...(Number.isSafeInteger(input.maxTokens) && Number(input.maxTokens)>0 ? {maxTokens:Math.min(65536,Number(input.maxTokens))}:{})
+    ...(Number.isSafeInteger(maxTokens) && Number(maxTokens)>0 ? {maxTokens:Math.min(65536,Number(maxTokens))}:{})
   })) {
     signal.throwIfAborted()
     // Usage belongs to the gateway. Never relay it into editor IPC or chat history.

@@ -20,6 +20,11 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
   const profile=option('--template',JSON.parse(await readFile(join(suite,'../配置.json'),'utf8')).default)
   assert.match(profile,/^[a-z0-9][a-z0-9-]*$/)
   const selected=option('--case','')
+  if(selected==='LONG-REVIEW'){
+    assert.ok(live&&profile==='open-source-review'&&process.argv.includes('--attachments'))
+    const {verifyLongReview}=await import('./long-review.mjs')
+    return verifyLongReview(page,nativePicker)
+  }
   assert.ok(!selected||/^[A-Z][A-Z0-9_-]*$/.test(selected),'场景编号错误')
   assert.ok(live?!selected.startsWith('W'):!selected||selected==='W01','写作场景需要 --live')
   const prompt=option('--prompt','')
@@ -156,7 +161,7 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
           window.wordSuiteRequests=[]
           const stream=window.desktop.aiStream
           window.desktop.aiStream=request=>{
-            const messages=JSON.stringify(request.messages)
+            const messages=JSON.stringify(request.zxAssessment??request.messages)
             window.wordSuiteRequests.push({tools:request.tools?.map(t=>t.name),isolated:!!request.zxNoHistory,
               skill:!!skill_marker&&request.system?.includes(skill_marker),
               attached:!!material_marker&&messages.includes(material_marker)})

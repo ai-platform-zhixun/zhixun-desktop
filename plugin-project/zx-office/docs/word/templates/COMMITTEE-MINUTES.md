@@ -4,7 +4,7 @@ Word 工作台 v0.28.1。打开「文字 → 常用 → 技委会纪要」，或
 
 ## 格式依据
 
-按 [GB/T 9704—2012 条款摘要](src/skills/committee-minutes/references/gb-t-9704-2012.md) 和 [单位体例](src/skills/committee-minutes/references/layout.md) 复核。红头保留 42 磅加粗宋体。打开历史版本时请保留原件，旧版字号和行距可能触发新版提示。模板中心显示 Word 输出的空白母版两页，填写后的页数随内容变化。
+按 [GB/T 9704—2012 条款摘要](../../../src/skills/committee-minutes/references/gb-t-9704-2012.md) 和 [单位体例](../../../src/skills/committee-minutes/references/layout.md) 复核。红头保留 42 磅加粗宋体。打开历史版本时请保留原件，旧版字号和行距可能触发新版提示。模板中心显示 Word 输出的空白母版两页，填写后的页数随内容变化。
 
 ## 拟稿与复核
 

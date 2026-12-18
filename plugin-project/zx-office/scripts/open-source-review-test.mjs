@@ -104,5 +104,30 @@ export async function verifyOpenSourceReview({page,out,app,nativePicker}){
   await ed.getByText('【部门全称】',{exact:true}).first().waitFor()
   assert.equal(await ed.getByText('合成评估部门').count(),0)
   assert.equal(await checksum(),before)
+  if(process.argv.includes('--word-evidence'))await verifyAssessmentUploads(frame,ed)
   console.log('PASS open source review, cover, 9 pages, 13 editable tables, save, reopen and fresh copy',basename(target))
+}
+
+async function verifyAssessmentUploads(frame,ed){
+  const before=await ed.innerText()
+  const cards=frame.locator('.ai-attachment-card')
+  const drop=async files=>ed.evaluate((el,input)=>{
+    const dataTransfer=new DataTransfer()
+    for(const [name,length,letter] of input)dataTransfer.items.add(new File([letter.repeat(length)],name,{type:'text/plain'}))
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}))
+  },files)
+  await drop([['申请.txt',85000,'A'],['意见.txt',601,'B'],['副本.txt',601,'B']])
+  await cards.filter({hasText:'意见.txt'}).waitFor()
+  assert.equal(await cards.count(),2)
+  await drop([['未加入.txt',500,'C'],['超限.txt',4194305,'D']])
+  await frame.getByText(/超过 4 MiB/).first().waitFor()
+  assert.equal(await cards.count(),2)
+  await drop([['长文.txt',120001,'E']])
+  await frame.getByText(/单份正文限/).first().waitFor()
+  assert.equal(await cards.count(),2)
+  await drop([['后续.txt',900,'F']])
+  await cards.filter({hasText:'后续.txt'}).waitFor()
+  assert.equal(await cards.count(),3)
+  assert.equal(await ed.innerText(),before)
+  console.log('PASS long file, duplicate, failed mixed batch, oversized text, recovery and original unchanged')
 }

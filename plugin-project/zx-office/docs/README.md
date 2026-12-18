@@ -1,0 +1,18 @@
+# 智询办公插件设计与验收
+
+从 Word 模板中心新建开源引入评估时，先看[使用说明](word/templates/OPEN-SOURCE-REVIEW.md)。开发同类模板从[专业模板开发指南](word/WORD-TEMPLATE-DEVELOPMENT.md)开始。
+
+| 要解决的问题 | 文档 |
+| --- | --- |
+| 三端如何分配权限、路由和执行职责 | [办公运行架构](architecture/OFFICE-ARCHITECTURE.md) |
+| 上传多份材料、处理大文件、控制模型输入 | [Word 材料写作实施方案](word/WORD-MATERIALS.md) |
+| 选区、修订、核对依据和原件保护 | [主笔辅助](word/WORD-COWRITING.md) |
+| 文档与对话隔离的历史验证 | [Word 会话验收](verification/WORD-SESSIONS.md) |
+| 上会材料如何生成对应文稿 | [开源引入评估](word/templates/OPEN-SOURCE-REVIEW.md) · [技术架构委员会纪要](word/templates/COMMITTEE-MINUTES.md) |
+| 哪些能力经过了实测 | [办公运行架构验收](verification/OFFICE-VERIFICATION.md) · [材料写作验收](verification/WORD-MATERIALS.md) |
+
+## 维护边界
+
+- 通用运行约束放在 `architecture/`。Word 跨模板规则放在 `word/`，每套模板只在 `word/templates/` 补充自己的业务规则。
+- 验收记录放在 `verification/`，标清版本、样本、结果和未覆盖项。测试数据和评分规则保留在[测试目录](../tests/word/templates/README.md)。
+- 母版、封皮和专属技能继续使用源码内的交付路径。源码与工作台的安装方式见[项目说明](../README.md)。

@@ -1,8 +1,10 @@
 # zx-office 文档工作台
 
-- 三端助手遵循[办公插件运行架构](OFFICE-ARCHITECTURE.md)。新增内置技能时同时更新 `src/office-policy.ts` 和 `src/office-skills.ts`。模板规则仅供匹配的编辑器本轮使用。通用目录、自动发现、按名读取、历史和工具回执均不得带出专属正文。保护原生编辑器的写入和撤销检查。运行 `node --test tests/office-run.test.mjs tests/office-demand.test.mjs tests/office-route.test.mjs`。共用运行机制变更后离线重建三端和宿主，执行 `node scripts/native-test.mjs --skills --demand --run-policy`，再分别追加 `--sheets` 和 `--slides`。模板切换验证见[验收记录](OFFICE-VERIFICATION.md)。
+- 三端助手遵循[办公插件运行架构](docs/architecture/OFFICE-ARCHITECTURE.md)。新增内置技能时同时更新 `src/office-policy.ts` 和 `src/office-skills.ts`。模板规则仅供匹配的编辑器本轮使用。通用目录、自动发现、按名读取、历史和工具回执均不得带出专属正文。保护原生编辑器的写入和撤销检查。运行 `node --test tests/office-run.test.mjs tests/office-demand.test.mjs tests/office-route.test.mjs`。共用运行机制变更后离线重建三端和宿主，执行 `node scripts/native-test.mjs --skills --demand --run-policy`，再分别追加 `--sheets` 和 `--slides`。模板切换验证见[验收记录](docs/verification/OFFICE-VERIFICATION.md)。
 
-- 开发 Word 专业模板时参阅[模板开发指南](WORD-TEMPLATE-DEVELOPMENT.md)。开源引入模板上传的材料用于生成当前报告内容，取材与核对在内部完成，员工无需另行维护参考资料。分别记录母版可用、技能已接入和实测成稿的验收结果。
+- 开发 Word 专业模板时参阅[模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。开源引入模板上传的材料用于生成当前报告内容，取材与核对在内部完成，员工无需另行维护参考资料。分别记录母版可用、技能已接入和实测成稿的验收结果。
+
+- 设计资料按[设计与验收目录](docs/README.md)归档。Word 上传规则遵循[多文件写作实施方案](docs/word/WORD-MATERIALS.md)。改动前后运行 `node --test tests/word-materials.test.mjs tests/assessment-batch.test.mjs`。涉及读取和模型桥时，另验收超过限制的文件、长文中段与末尾更正、原件保留和小窗口停止行为。
 
 - Word 材料写作与单句核对只在隔离宿主设置 `ZX_WORD_EVIDENCE=1` 时开启。每份工作台只编辑一个目标。上传材料是生成、续写、核对的只读输入，沿用输入框的附件卡片。严格选区不读取材料。保持编辑器的原生修订和撤销。使用 Node.js 24.22.2 和已有离线依赖，运行 `npm.cmd run engine -- shell`、`npm.cmd run engine -- docs`、`npm.cmd run build`、`npm.cmd test` 和 `node scripts/home-test.mjs --word-evidence`。Windows 隔离候选设置 `ZX_OFFICE_TEST_DIR` 和 `ZX_OFFICE_TEST_SHA256` 后执行 `node scripts/desktop-test.mjs --integrated --live --word-evidence` 和 `node scripts/desktop-test.mjs --integrated --live --word-draft`。仅使用中性母版及试点合成材料。用 `scripts/word-evidence-open.ps1` 的 `-Digest` 参数核对另存文件，整篇起草时加 `-Draft`。自动代选、系统对话框人工操作和原生 Word 检查分别记载。
 
@@ -10,11 +12,11 @@
 
 - 开源引入评估使用 `src/templates/open-source-review/template.docx` 的中性母版，保留原生表格。更新后运行 `./scripts/minutes-preview.ps1 -Python python -OpenSource`，预览按母版 SHA-256 命名。卡片和预览首页显示完整封皮，内页单页翻阅。单位版使用 `.evidence/open-source-review.docx`、`-Local` 和 `ZX_REVIEW_LOCAL_SHA256`，带标识的母版、预览和构建产物禁止提交。用 `node scripts/home-test.mjs --open-source-review` 验证两个入口、另存重开及母版隔离。
 
-- v0.28.0 起，纪要按 `references/gb-t-9704-2012.md` 和 `references/layout.md` 分别维护国标条款与单位例外。变更母版后用 `scripts/minutes-preview.ps1` 从 Word 重绘两页预览。只有中性模板及其同摘要预览进入 Git。运行 `python src/skills/committee-minutes/scripts/check_layout.py src/skills/committee-minutes/assets/template.docx`，再查工作台另存稿。渲染和离线构建见 [委员会纪要](COMMITTEE-MINUTES.md)。
+- v0.28.0 起，纪要按 `references/gb-t-9704-2012.md` 和 `references/layout.md` 分别维护国标条款与单位例外。变更母版后用 `scripts/minutes-preview.ps1` 从 Word 重绘两页预览。只有中性模板及其同摘要预览进入 Git。运行 `python src/skills/committee-minutes/scripts/check_layout.py src/skills/committee-minutes/assets/template.docx`，再查工作台另存稿。渲染和离线构建见 [委员会纪要](docs/word/templates/COMMITTEE-MINUTES.md)。
 
 - v0.27.2 起，Word 常用、模板中心和全部办公模板共用 `src/word-templates.ts` 的真实内置模板清单。只展示实际接入的母版，个人模板独立保存。仅有一个分类时隐藏分类筛选，不恢复预置示例。运行 `node scripts/home-test.mjs --tasks --word-home`、追加 `--first-visit`，以及 `node scripts/home-test.mjs --tasks` 核对旧收藏、空白新建和跨页面入口。
 
-- v0.27.0 起，技术架构委员会纪要走原生 DOCX 新建。通用母版、Skill、体例、正反例和校核脚本在 `src/skills/committee-minutes`。本地单位版只用 `.evidence/committee-minutes.docx`，构建 docs 前提供已核对的 `ZX_MINUTES_LOCAL_SHA256`，禁止提交原件、真实名称版本和历史人名。运行 `node --test tests/committee.test.mjs`、`node scripts/home-test.mjs --committee`、`node scripts/home-test.mjs --tasks --word-home`。候选桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home --committee`，仅在获准隔离环境另跑 `--integrated --live --committee-live`，此路径限定使用仓库中的中性合成样本。详见 [委员会纪要](COMMITTEE-MINUTES.md)。
+- v0.27.0 起，技术架构委员会纪要走原生 DOCX 新建。通用母版、Skill、体例、正反例和校核脚本在 `src/skills/committee-minutes`。本地单位版只用 `.evidence/committee-minutes.docx`，构建 docs 前提供已核对的 `ZX_MINUTES_LOCAL_SHA256`，禁止提交原件、真实名称版本和历史人名。运行 `node --test tests/committee.test.mjs`、`node scripts/home-test.mjs --committee`、`node scripts/home-test.mjs --tasks --word-home`。候选桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home --committee`，仅在获准隔离环境另跑 `--integrated --live --committee-live`，此路径限定使用仓库中的中性合成样本。详见 [委员会纪要](docs/word/templates/COMMITTEE-MINUTES.md)。
 
 - v0.24.1 起，办公首页和 Word 欢迎页都不挂载对话或任务输入控件。办公首页直接展示三类工作台入口与文件列表。表格和演示专业页保留任务输入。运行 `node scripts/home-test.mjs`，桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home` 核对。
 

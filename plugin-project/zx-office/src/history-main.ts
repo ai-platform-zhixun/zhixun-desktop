@@ -65,7 +65,7 @@ async function zxSourceBytes(path:string,target?:string){
   const fd=await zxOpenSource(path,'r')
   try{
     const stat=await fd.stat({bigint:true})
-    if(!stat.isFile()||!stat.ino||stat.nlink!==1n||stat.size>4194304n||stat.size<1n)throw Error('附件不可用。')
+    if(!stat.isFile()||!stat.ino||stat.nlink!==1n||stat.size>BigInt(zxLimits.bytes)||stat.size<1n)throw Error('附件不可用。')
     if(target){
       const active=await zxStat(target,{bigint:true})
       if(active.dev===stat.dev&&active.ino===stat.ino)throw Error('不能引用本文。')
@@ -85,15 +85,23 @@ async function zxSourceBytes(path:string,target?:string){
 
 async function zxIssueSources(wc:number,files:AttachmentAddResult){
   const accepted=[]
+  const writing=files.accepted.filter(m=>/\.(docx|txt)$/i.test(m.name))
+  try{zxCheckFiles(writing)}
+  catch(error){
+    return {accepted:files.accepted.filter(m=>!writing.includes(m)),
+      rejected:[...files.rejected,error instanceof Error?error.message:'附件超限。']}
+  }
   for(const meta of files.accepted){
     if(!/\.(docx|txt)$/i.test(meta.name)){accepted.push(meta);continue}
-    if(meta.sizeBytes>4194304){files.rejected.push(meta.name+' 超过写作附件 4 MB 限制。');continue}
     try{
-      if(accepted.length>=12)throw Error()
       const {identity,digest}=await zxSourceBytes(meta.path)
       const ticket=zxGrant(wc,{path:meta.path,identity,digest})
       accepted.push({...meta,path:ticket,zxTicket:ticket,digest})
-    }catch{files.rejected.push(meta.name+' 无法作为写作附件。')}
+    }catch{
+      for(const item of accepted)if('zxTicket' in item&&typeof item.zxTicket==='string')zxGrants.delete(item.zxTicket)
+      return {accepted:files.accepted.filter(m=>!writing.includes(m)),
+        rejected:[...files.rejected,meta.name+' 无法作为写作附件，本次写作附件均未添加。']}
+    }
   }
   return {accepted,rejected:files.rejected}
 }
@@ -125,7 +133,7 @@ async function zxSourceRequest(wc:number,file:string|null,request:{op:string;dra
        file&&zxDocs.get(wc)!==current)throw Error('附件已变化，请重新添加。')
     return data.bytes.toString('base64')
   }
-  if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=12){
+  if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=zxLimits.files){
     const links=request.ids.map(allowed)
     history.setSourceLinks(doc,links.map(({path,identity,digest})=>({path,identity,digest})))
     for(const grant of links)grant.doc=doc
