@@ -1,13 +1,11 @@
 import { readFile, writeFile, realpath, mkdir, mkdtemp, rm, rename } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { execFileSync } from 'node:child_process'
 import { join, resolve, dirname, sep } from 'node:path'
 import { Socket } from 'node:net'
 import assert from 'node:assert/strict'
 import { indexServer } from '../../src/host/project-index.ts'
 import ts from 'typescript'
-import {verifyGraphify} from './verify-graphify.mjs'
 
 const desktop=resolve(import.meta.dirname,'../../../..')
 const lab=resolve(desktop,'../../AI_Project_Dev/RepoWiki-research')
@@ -63,21 +61,6 @@ async function stage(root) {
   } finally { idx.search.close() }
 }
 
-function graphify(root) {
-  const python=join(home,'graphify-0.9.131/Scripts/python.exe')
-  const code="import runpy,sys\n"+
-    "def block(e,a):\n if e in ('socket.connect','socket.getaddrinfo','socket.sendto','subprocess.Popen'): raise PermissionError(e)\n"+
-    "sys.addaudithook(block)\nsys.argv=['graphify','extract','.','--code-only']\nrunpy.run_module('graphify',run_name='__main__')"
-  const env={SystemRoot:process.env.SystemRoot,TEMP:root,TMP:root,USERPROFILE:root,HOME:root,GRAPHIFY_BACKEND:'none',GRAPHIFY_NO_TIPS:'1',PYTHONUTF8:'1'}
-  execFileSync(python,['-I','-X','utf8','-c',code],{cwd:root,env,timeout:240000,windowsHide:true})
-  const data=require(join(root,'graphify-out/graph.json'))
-  const nodes=data.nodes.map(n=>({name:n.label.replace(/\(\)$/,''),path:n.source_file,line:parseInt(n.source_location?.slice(1))||1,kind:n._callable?'函数':'代码'}))
-  const ids=new Map(data.nodes.map((n,i)=>[n.id,i]))
-  const links=data.links.filter(e=>e.relation==='calls'&&e.confidence==='EXTRACTED').map(e=>[ids.get(e.source),ids.get(e.target)])
-  assert(links.every(([a,b])=>nodes[a]&&nodes[b]))
-  return {nodes,links,communities:new Set(data.nodes.map(n=>n.community)).size,edges:data.links.length}
-}
-
 async function graph(root) {
   const start=Date.now()
   const cg=await CodeGraph.init(root)
@@ -125,12 +108,6 @@ try {
   const data={kind,manifest,count,codegraph}
   if(kind==='sample') {
     assert.equal(codegraph.metrics.files,count)
-    const gf=join(root,'graphify-input')
-    await mkdir(gf)
-    await stage(gf)
-    data.graphify=graphify(gf)
-    await verifyGraphify(gf)
-    console.log('Graphify',data.graphify.nodes.length,data.graphify.links.length,data.graphify.edges,data.graphify.communities)
   }
   const tmp=join(root,'result.json')
   await writeFile(tmp,JSON.stringify(data),{flag:'wx'})

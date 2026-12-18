@@ -91,7 +91,7 @@ export async function compare() {
   const digest=createHash('sha256')
   for(const [path,hash] of Object.entries(gitnexus.files)) digest.update(JSON.stringify([path,hash]))
   assert.equal(trial.manifest,digest.digest('hex'))
-  for(const [key,graph] of Object.entries({gitnexus,codegraph:trial.codegraph,graphify:trial.graphify,typescript:ts})) {
+  for(const [key,graph] of Object.entries({gitnexus,codegraph:trial.codegraph,typescript:ts})) {
     const {focus,pairs,from,to,rows} = measure(graph)
     console.log(key,graph.nodes.length,'nodes',rows,'rows',pairs.length,'pairs',from,to)
     const nodes = graph.nodes.map(({name,path,line,kind})=>({name,file:basename(path)||'外部引用',line,kind:kind??'代码符号'}))

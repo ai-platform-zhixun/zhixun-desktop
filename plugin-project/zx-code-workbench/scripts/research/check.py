@@ -17,15 +17,19 @@ with sync_playwright() as pw:
         page.goto(page_path.as_uri())
         expect(page.locator('.net-stats')).to_contain_text('2,414')
         page.screenshot(path=lab / 'preview' / 'comparison-original.png')
-        for source in ['original', 'gitnexus', 'codegraph', 'graphify', 'typescript', 'gitnexus']:
+        sources = ['original', 'codegraph', 'gitnexus', 'typescript']
+        assert page.locator('#source option').evaluate_all("items=>items.map(item=>item.value)") == sources
+        page.get_by_role('button', name='查看 CodeGraph 实测').click()
+        expect(page.locator('#source')).to_have_value('codegraph')
+        for source in sources + ['gitnexus']:
             page.select_option('#source', source)
             expect(page.locator('canvas')).to_be_visible()
             if source == 'gitnexus':
                 expect(page.locator('.net-stats')).to_contain_text('578')
                 expect(page.locator('aside')).to_contain_text('MCP')
-            if source in ('codegraph','graphify'):
-                expect(page.locator('.net-stats')).to_contain_text('344 对调用' if source=='codegraph' else '226 对调用')
-                expect(page.locator('aside h2')).to_contain_text('CodeGraph' if source=='codegraph' else 'Graphify')
+            if source == 'codegraph':
+                expect(page.locator('.net-stats')).to_contain_text('344 对调用')
+                expect(page.locator('aside h2')).to_contain_text('CodeGraph')
             if source != 'original':
                 expect(page.locator('footer')).to_contain_text('sessionNavigation.ts:79')
                 page.locator('summary').click()
