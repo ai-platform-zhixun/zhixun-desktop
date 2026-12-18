@@ -680,6 +680,9 @@ try {
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }
   await select('Word')
+  // Returning from a pinned page can restore the Word gallery. The shared
+  // recent-file checks below intentionally exercise the unified Office home.
+  await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
   const recent=page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first()
   await page.locator('.zx-start .zx-brand[src="/icon.png"]').waitFor()
   await page.locator('.zx-start').screenshot({path:resolve(import.meta.dirname,'../.evidence/start-'+version+'.png')})
