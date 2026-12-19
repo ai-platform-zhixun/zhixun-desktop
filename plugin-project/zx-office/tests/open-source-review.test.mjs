@@ -142,3 +142,30 @@ test('revision conflicts require a uniquely attributed source entry, never a gue
   for(const material of [[],[register,register.replace('郑乙','林甲')],[register.replace('7 月 5 日','2025年7月5日')]])
     assert.deepEqual(fillHistory(fixture(),entries,material),entries)
 })
+test('status labels and expanded explanations still refer to a single source amendment',()=>{
+  const first=['V2','C','起草','2026-03-01','杨甲']
+  const change=['V2.1','M','补充对照记录','2026-03-05','叶乙']
+  const expanded=['V2.1','M（修改）','补充核对证据、修正申请','2026年3月5日','叶乙']
+  const register='3 月 5 日叶乙修订 V2.1（补充对照记录）。'
+  assert.deepEqual(fillHistory(fixture(),[first,[...change.slice(0,2),'补充对照记录，形成上会稿',change[3],change[4]],expanded],[register]),
+    [first,change,Array(5).fill('')])
+})
+
+test('two launch requirements bind deliverables to independent reviewers on an empty form only',()=>{
+  const editor=fixture(),initial=editor.state.doc
+  const text='8 月 15 日前设备组提交巡检单、韩甲提交清单副本，分别由费乙和稽核岗复核，当前均未完成。未完成不得启动。'
+  const rows=()=>locate(editor.state.doc).filter(row=>row.key.startsWith('T13R'))
+  const fill=sources=>{
+    const run=createReport(editor.state.doc,rows(),'填写附录',sources.map(text=>({name:'实施',purpose:'待确认',pieces:[{text}]})),'',false)
+    const output=['待核事项','需补充材料','相关人员','待核','启动前置条件','巡检单和清单副本','设备组和韩甲','费乙和稽核岗，均未完成']
+    assert.ok(run.apply(editor,Object.fromEntries(run.tools()[0].inputSchema.required.map((k,i)=>[k,output[i]]))).mutated)
+    return rows().map(row=>row.cells.map(cell=>cell.value).join(' '))
+  }
+  const [one,two]=fill([text])
+  assert.match(one,/巡检单.*设备组.*8月15日前.*费乙.*未完成/)
+  assert.doesNotMatch(one,/韩甲|稽核岗/)
+  assert.match(two,/清单副本.*韩甲.*8月15日前.*稽核岗.*未完成/)
+  assert.ok(undo(editor.state,editor.view.dispatch))
+  assert.ok(editor.state.doc.eq(initial))
+  assert.match(fill([text,text.replace('韩甲','方乙')])[0],/待核事项/)
+})

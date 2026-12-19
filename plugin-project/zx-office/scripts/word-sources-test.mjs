@@ -48,7 +48,7 @@ async function openManuscript(page,source,replay){
   await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(source)])
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
   const editor=frame.locator('.ProseMirror').first()
-  await editor.getByText('星桥组件验证事项讨论稿').first().waitFor()
+  await editor.getByText('星桥组件验证事项讨论稿').first().waitFor({timeout:45000})
   if(replay){
     await replayEvidence(editor)
     // The home harness has no session host. Browser drops have no persistent tickets.
@@ -212,6 +212,11 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
       await copyFile(source,copy)
       paths.push(copy)
       const {frame,editor}=await openManuscript(page,copy,replay)
+      if(!replay&&process.argv.includes('--word-mimo-pro')){
+        const {selectWordTestModel}=await import('./model-test.mjs')
+        await selectWordTestModel(frame,'MiMo-V2.6-Pro')
+        console.log('Word model-MiMo-V2.6-Pro',group,i+1)
+      }
       const original=await editor.innerText()
       const chips=frame.locator('.ai-attachment-card')
       assert.equal(await chips.count(),0)

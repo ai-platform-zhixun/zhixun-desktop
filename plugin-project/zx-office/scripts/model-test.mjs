@@ -238,3 +238,15 @@ export async function verifyModels({page,app,out,kind}){
   }
   console.log('PASS',kind,'model picker, selection, rejection, keyboard, both themes')
 }
+
+export async function selectWordTestModel(frame,name){
+  const picker=frame.locator('.zx-model button[aria-haspopup=menu]:visible').first()
+  const selected=frame.locator('.zx-model button:enabled').filter({hasText:name}).first()
+  await picker.waitFor()
+  if(await selected.isVisible())return
+  await picker.click()
+  const option=frame.getByRole('menuitemradio',{name,exact:true})
+  if(!await option.isVisible())await frame.getByRole('menuitem',{name:/模型/}).click()
+  await option.click()
+  await selected.waitFor({timeout:35000})
+}

@@ -155,12 +155,8 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       const busy=frame.locator('html[data-zx-writing]')
       const answers=frame.locator('.ai-msg-assistant')
       if(model){
-        const picker=frame.locator('.zx-model button[aria-haspopup=menu]:visible').first()
-        await picker.click()
-        const option=frame.getByRole('menuitemradio',{name:model,exact:true})
-        if(!await option.isVisible())await frame.getByRole('menuitem',{name:/模型/}).click()
-        await option.click()
-        await frame.locator('.zx-model button:enabled').filter({hasText:model}).first().waitFor({timeout:35000})
+        const {selectWordTestModel}=await import('../../../scripts/model-test.mjs')
+        await selectWordTestModel(frame,model)
         await checkpoint('model-'+model)
       }
       const attachments=process.argv.includes('--attachments')

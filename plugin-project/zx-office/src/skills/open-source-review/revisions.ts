@@ -9,10 +9,15 @@ function revisionDate(text:string){
 }
 
 const codes=new Map([['创建','C'],['修改','M'],['修订','M'],['删除','D']])
+function statusCode(value:string){
+  const pair=/^([CMD])[（(](创建|修改|修订|删除)[）)]$/.exec(value)
+  return pair&&codes.get(pair[2])===pair[1]?pair[1]:value
+}
 // Match one continuous registration entry. Never import new prose from a
 // source, or combine a name and description not attested together there.
 function reconcile(rows:string[][],date:Date,materials:Material[]){
-  const [version,status,,when]=rows[0]
+  const [version,label,,when]=rows[0]
+  const status=statusCode(label)
   let verified:string[]|undefined
   for(const source of materials){
     if(source.purpose==='范例')continue
@@ -22,10 +27,10 @@ function reconcile(rows:string[][],date:Date,materials:Material[]){
         if(version!==ver||codes.get(action)!==status||year&&Number(year)!==date.getUTCFullYear()||
            Number(month)!==date.getUTCMonth()+1||Number(day)!==date.getUTCDate())continue
         const author=rows.find(row=>row[4]===name)
-        const description=rows.find(row=>row[2].replace(/\s/g,'')===note)
+        const description=rows.find(row=>row[2]===note||row[2].startsWith(note+'，'))
         if(!author||!description)return
-        if(verified&&(verified[4]!==name||verified[2]!==description[2]))return
-        verified=[version,status,description[2],when,name]
+        if(verified&&(verified[4]!==name||verified[2]!==note))return
+        verified=[version,status,note,when,name]
       }
     }
   }
@@ -46,7 +51,7 @@ export function orderedRevisions(rows:string[][],materials:Material[]){
   for(const {values,date} of entries){
     if(merged.has(values))continue
     const group=entries.filter(e=>e.date.getTime()===date.getTime()&&
-      e.values[0]===values[0]&&e.values[1]===values[1]).map(e=>e.values)
+      e.values[0]===values[0]&&statusCode(e.values[1])===statusCode(values[1])).map(e=>e.values)
     const resolved=group.length>1?reconcile(group,date,materials):undefined
     if(resolved)for(const row of group)merged.add(row)
     result.push(resolved??values)
