@@ -7,4 +7,10 @@
 3. 在 src/Workbench.tsx 接入语料列表与清洗复核，独立组件承担筛选、对照、原因输入和导出。用 scripts/browser.mjs 验证常用宽度与深浅主题，用 scripts/remote-browser.mjs 验证模拟服务。
 4. 执行 npm.cmd test、npm.cmd run typecheck、npm.cmd run verify:browser、npm.cmd run pack:offline、npm.cmd run verify:pilot，按 docs/acceptance.md 的隔离配置打包并执行 node scripts/desktop.mjs。检查差异、清理本次中间产物，仅备份本次变更。
 
+## 对话与工作区调整
+
+1. 用 tests/assistant.test.mjs 验证检索结果、对话归属、引用、换稿、关闭重开和中止条件。工作流依据员工配置和当前任务存储对话，不引入外部对话库。
+2. 用 Copilot.tsx 实现发送、添加材料、检查提示、引用与清空。Workbench.tsx 管理当前步骤和定位，Cleaning.tsx 关联原文、处理预览和人工决定。沿用智询主题和既有 React 构建环境。
+3. 以 docs/acceptance.md 的任务对话用例核对 375、980、1240 及 1440 像素窗口。模拟服务覆盖提取和诊断，固定合成探针验证真实模型追问，独立 Windows 候选包验收重开与原件关联。
+
 设计借鉴 [OpenRefine 的分面筛选](https://openrefine.org/docs/manual/facets/)、[Power Query 的步骤预览](https://learn.microsoft.com/en-us/power-query/applied-steps)及 [Unstructured 的文档元素和元数据](https://docs.unstructured.io/open-source/concepts/document-elements)。岗位试用时记录完成时间、退回次数和遗漏数。不能把模型建议数量当作节省的工时。

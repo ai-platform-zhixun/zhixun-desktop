@@ -1,15 +1,17 @@
-import {useEffect,useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {actions,inspectText,finalize,pageSequence,type Action,type Line,type Choice,type Suggestion} from './cleaning.ts'
 import type {State} from './shared.ts'
 
-type Props={state:State;busy:boolean;run:(a:string,data?:Record<string,unknown>)=>void;model:string}
-function Decision({line,ai,save,busy}:{line:Line;ai?:Suggestion;save:(choice:Choice)=>void;busy:boolean}){
+type Props={state:State;busy:boolean;run:(a:string,data?:Record<string,unknown>)=>Promise<boolean|undefined>;unsaved:boolean;setUnsaved:(value:boolean)=>void;model:string;focus?:{line:number};onQuote:(n:number)=>void}
+function Decision({line,ai,save,busy,setUnsaved}:{setUnsaved:Props['setUnsaved'];line:Line;ai?:Suggestion;save:(choice:Choice)=>void;busy:boolean}){
  const [action,setAction]=useState<Action>(line.action)
  const [reason,setReason]=useState(line.choice?.reason??'')
  const [text,setText]=useState(line.value)
+ const changed=action!==line.action||reason!==(line.choice?.reason??'')||text!==line.value
+ useEffect(()=>{setUnsaved(changed);return ()=>setUnsaved(false)},[changed,setUnsaved])
  const excluded=['meta','attachment','exclude','hold','context'].includes(action)
  return <fieldset disabled={busy}>
-  <div className="gv-pair">
+  <div className={'gv-pair'+(action==='edit'||action==='split'||action==='exclude'||action==='hold'||line.format?'':' gv-same')}>
     <div><small>原件　行 {line.line}</small><pre>{line.raw}</pre></div>
     <div><small>处理预览　{actions[action]}</small>
      {action==='edit'?<textarea aria-label="手工校正" value={text} maxLength={4000} onChange={e=>setText(e.target.value)}/>:
@@ -25,15 +27,16 @@ function Decision({line,ai,save,busy}:{line:Line;ai?:Suggestion;save:(choice:Cho
     </select></label>
     <small>数字、单位和例外条件需逐项核实</small>
   </div>
-  <label>复核理由<input maxLength={300} value={reason} placeholder="记录原件位置、排除依据或补件要求" onChange={e=>setReason(e.target.value)}/></label>
+  <div className="gv-commit"><label>复核理由<input maxLength={300} value={reason} placeholder="记录原件位置、排除依据或补件要求" onChange={e=>setReason(e.target.value)}/></label>
   <div className="gv-between">
-   <small>决定自动留存，可逐步撤销</small>
+   {changed&&<button onClick={()=>{setAction(line.action);setReason(line.choice?.reason??'');setText(line.value)}}>放弃本行修改</button>}
    <button className="primary" onClick={()=>save({action,reason,text})}>{action==='hold'?'登记待补材料':'保存并看下一项'}</button>
-  </div>
+  </div></div>
  </fieldset>
 }
 
-export function Cleaning({state:s,busy,run,model}:Props){
+export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsaved}:Props){
+ const blocked=busy||unsaved
  const clean=s.clean!
  const [filter,setFilter]=useState('pending')
  const [selected,select]=useState<number>()
@@ -52,20 +55,33 @@ export function Cleaning({state:s,busy,run,model}:Props){
  const idx=current?matches.indexOf(current):-1
  const pos=current?lines.indexOf(current):-1
  const readOnly=s.step!==1
+ const annotated=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+  const list=annotated.current
+  const row=list?.querySelector<HTMLElement>('.gv-mark')
+  if(!row||!list)return
+  const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top
+  if(top<0||top+row.clientHeight>list.clientHeight)list.scrollTop+=top-28
+ },[current?.line])
  useEffect(()=>{
   function move(e:KeyboardEvent){
-   if(!e.altKey||busy||!['ArrowUp','ArrowDown'].includes(e.key))return
+   if(!e.altKey||blocked||!['ArrowUp','ArrowDown'].includes(e.key))return
    const hit=matches[idx+(e.key==='ArrowUp'?-1:1)]
    if(hit){e.preventDefault();select(hit.line)}
   }
   window.addEventListener('keydown',move)
   return ()=>window.removeEventListener('keydown',move)
- },[matches,idx,busy])
+ },[matches,idx,blocked])
  let preview:ReturnType<typeof finalize>=[],error=''
  if(!pending){
   try{preview=finalize(report)}catch(e){error=e instanceof Error?e.message:'请检查清洗稿。'}
  }
  function reset(f:string){setFilter(f);select(undefined);setCategory('');setLookup('')}
+ useEffect(()=>{
+  if(!focus)return
+  reset('all')
+  select(focus.line)
+ },[focus])
  function download(){
   const bundle={source:s.source,original:s.original,lines,history:clean.history,pending,clauses:preview,confirmed:readOnly}
   const a=document.createElement('a')
@@ -76,43 +92,53 @@ export function Cleaning({state:s,busy,run,model}:Props){
  }
  return <section className="gv-clean">
   <div className="gv-between">
-   <strong>原文 {report.rawCount} 行　{lines.length} 个非空段</strong>
+   <div><h1>{s.source.title}</h1><small>{s.source.version}　原文 {report.rawCount} 行　{lines.length} 个非空段</small></div>
    <div className="gv-tools">
-    {!readOnly&&model&&<button disabled={busy} onClick={()=>{reset(pending?'pending':'all');run('diagnose')}}>AI 逐行诊断</button>}
-    {!readOnly&&<button disabled={busy||!clean.history.length} onClick={()=>{reset('pending');run('undo')}}>撤销上一步</button>}
-    <button disabled={busy} onClick={download}>导出留痕</button>
+    {!readOnly&&model&&<button disabled={blocked} onClick={()=>{reset(pending?'pending':'all');run('diagnose')}}>AI 逐行诊断</button>}
+    {!readOnly&&<button disabled={blocked||!clean.history.length} onClick={()=>{reset('pending');run('undo')}}>撤销上一步</button>}
+    <button disabled={blocked} onClick={download}>导出留痕</button>
    </div>
   </div>
   {!!clean.suggestions.length&&<div className="gv-tools gv-suggestions"><small>AI 建议</small>
-   {clean.suggestions.map(i=><button key={i.line} onClick={()=>{reset('all');select(i.line)}}>行 {i.line}　{actions[i.action]}</button>)}</div>}
+   {clean.suggestions.map(i=><button key={i.line} disabled={blocked} onClick={()=>{reset('all');select(i.line)}}>行 {i.line}　{actions[i.action]}</button>)}</div>}
+  <div ref={annotated} className="gv-annotated" aria-label="原文批注">
+    {lines.map(l=><button key={l.line} aria-label={'查看第 '+l.line+' 行'} disabled={blocked}
+     data-gv-line={l.line} className={l===current?'gv-mark':l.pending?'gv-flag':''}
+     onClick={()=>{reset('all');select(l.line);onQuote(l.line)}}>
+     <small>{l.line}</small><span>{l.raw}</span><small>{l.choice?actions[l.action]:l.issue}</small>
+    </button>)}
+  </div>
   <div className="gv-tools gv-filters">
    {([['pending','待处理',pending],['all','全部',lines.length],['done','已决定',edited.length],['format','格式整理',format.length]] as const).map(([f,name,n])=>
-     <button key={f} aria-pressed={filter===f} onClick={()=>reset(f)}>{name} {n}</button>)}
+     <button key={f} disabled={blocked} aria-pressed={filter===f} onClick={()=>reset(f)}>{name} {n}</button>)}
   </div>
   <div className="gv-tools gv-narrow">
-   <select aria-label="异常类型" value={category} onChange={e=>{setCategory(e.target.value);select(undefined)}}>
+   <select disabled={blocked} aria-label="异常类型" value={category} onChange={e=>{setCategory(e.target.value);select(undefined)}}>
     <option value="">所有类型</option>{types.map(t=><option key={t}>{t}</option>)}
    </select>
-   <input type="search" aria-label="查找原文" value={lookup} onChange={e=>{setLookup(e.target.value);select(undefined)}} placeholder="输入行号或原文"/>
+   <input disabled={blocked} type="search" aria-label="查找原文" value={lookup} onChange={e=>{setLookup(e.target.value);select(undefined)}} placeholder="输入行号或原文"/>
   </div>
   {!readOnly&&pages.length>=2&&<details>
    <summary>核对并批量排除 {pages.length} 个连续页码</summary>
    {pages.map(line=><div key={line}>行 {line}　{rawLines[line-1]}</div>)}
-   <button disabled={busy} onClick={()=>{reset('pending');run('pages',{lines:pages})}}>已逐项核对，排除以上页码</button>
+   <button disabled={blocked} onClick={()=>{reset('pending');run('pages',{lines:pages})}}>已逐项核对，排除以上页码</button>
   </details>}
   {current&&<div className="gv-review">
    <div className="gv-between">
     <h2>{current.issue||'正文'}　<small>行 {current.line}　{idx+1} / {matches.length}</small></h2>
     <div className="gv-tools">
-     <button title="Alt + ↑" disabled={idx<=0} onClick={()=>select(matches[idx-1]!.line)}>上一项</button>
-     <button title="Alt + ↓" disabled={idx>=matches.length-1} onClick={()=>select(matches[idx+1]!.line)}>下一项</button>
+     <button disabled={busy} onClick={()=>onQuote(current.line)}>引用到对话</button>
+     <button title="Alt + ↑" disabled={blocked||idx<=0} onClick={()=>select(matches[idx-1]!.line)}>上一项</button>
+     <button title="Alt + ↓" disabled={blocked||idx>=matches.length-1} onClick={()=>select(matches[idx+1]!.line)}>下一项</button>
     </div>
    </div>
-   <details><summary>查看前后文</summary>{lines.slice(Math.max(0,pos-2),pos+3).map(l=>
+   <details className="gv-context"><summary>查看前后文</summary>{lines.slice(Math.max(0,pos-2),pos+3).map(l=>
     <div key={l.line} className={l===current?'gv-focus':''}>行 {l.line}　{l.raw}</div>)}</details>
-   {!readOnly?<Decision key={current.line+'-'+clean.history.length} line={current} busy={busy}
+   {!readOnly?<Decision setUnsaved={setUnsaved} key={current.line+'-'+clean.history.length} line={current} busy={busy}
      ai={clean.suggestions.find(v=>v.line===current.line)}
-     save={choice=>{if(filter!=='pending')reset('pending');else select(undefined);run('decide',{line:current.line,choice})}}/>:
+     save={async choice=>{
+       if(await run('decide',{line:current.line,choice}))reset('pending')
+     }}/>:
      <><pre>{current.raw}</pre><p>{actions[current.action]}　{current.choice?.reason}</p></>}
   </div>}
   {!current&&pending>0&&<button onClick={()=>reset('pending')}>查看全部待处理项</button>}
@@ -126,7 +152,7 @@ export function Cleaning({state:s,busy,run,model}:Props){
   <details><summary>原文去向与处理记录　{lines.length} 段</summary>
    <p>保留原件。清洗稿统一换行，去掉首尾空白、空行和标题标记。前言、附件只留档，章节目标题随正文保留。</p>
    {lines.map(l=><div key={l.line} className="gv-trace">
-    <button onClick={()=>{reset('all');select(l.line)}}>行 {l.line}</button>
+    <button disabled={blocked} onClick={()=>{reset('all');select(l.line)}}>行 {l.line}</button>
     <span>{l.pending?'待处理 · ':''}{actions[l.action]}　{l.raw.slice(0,120)}<small>{l.choice?.reason}</small></span>
    </div>)}
   </details>

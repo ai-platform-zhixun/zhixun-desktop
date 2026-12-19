@@ -17,6 +17,14 @@
 | 导出 | 对照原件、逐行去向、处理记录、审批状态和最终条款。导出前后都不得给文档自动签收。保留文件时沿用原件的密级 |
 | 实库隔离 | 未接模型时仍能用本地规则。企业宿主只接入批准的企业模型。未配置 WeKnora 也能完成清洗，入库仍需独立确认 |
 
+### 任务对话和原文联动
+
+1. 从演练点「找出期限和金额」，定位第 2 行。输入「查找 交易密码」，重开后定位第 8 行。缩小窗口用「智询助手」切换。核对无模型时的提示和未变更的 0 / 6。
+2. 点加号收件，确认创建新任务并保留演练。切换两份同名材料，核对对话、选择和建议没有串用。打开对话设置清空记录，检查原件与治理决定仍在。
+3. 在隔离的模拟模型环境输入「提取登记项」。核对原件中存在的文号，点击后再填入。确认来源后发送「逐行诊断」，点返回的建议定位待处理段。采用预览，检查理由仍为空且须自行决定。
+4. 用合成材料核对长文第 4200 字之后的引用和连续追问。含重复、改写或不存在的引文不得生成推断行号。单独核对选中行和引文匹配，不将定位成功记作答对。
+5. 清洗时用同一组含多条、页码及施行日期的材料分别记录首次核对耗时、回找原件次数、改稿遗漏、错误采纳和退回。把运行检查、人工审核、实际签收分开记时。
+
 ### 岗位试用记录
 
 先让同岗位人员用原有方法和工作台交叉完成复杂度相近的制度。用定稿比对是否遗漏数字、否定词、例外、附录和生效信息。按任务记录人工分钟、模型等待、每百条人工复核次数、退回次数、漏检数和误删数。处理过多少行不能单独证明节省时间。自动化试验与真实岗位成绩分开保留。
@@ -72,7 +80,7 @@ node scripts/quality-report.ts "$out/52题待复核.json" "$out/复核-$([guid]:
 $ErrorActionPreference = 'Stop'
 $env:DSH_CLIENT_COMMIT_HASH = git rev-parse HEAD
 $root = (Get-Location).Path
-$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-030'
+$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-041'
 $env:DSH_DESKTOP_TARGET_BUILD_DIR = Join-Path $dir 'build-locked'
 $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $dir 'plugins.json'
 $env:DSH_DESKTOP_GOVERNANCE_DRAWER = Join-Path $dir 'dsh-worktable-0.1.13.tgz'

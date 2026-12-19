@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {Library,Intake,readSource,type Receipt} from './Intake.tsx'
+import {Copilot} from './Copilot.tsx'
 import {Cleaning} from './Cleaning.tsx'
 import { metrics, type Question, type Source } from './corpus.ts'
 import { Evidence, Quality } from './Quality.tsx'
 import { compareRuns, nextReview, runBatch } from './review.ts'
-import { reviewPrompt, route, steps, tasks, type Answer, type Result, type State } from './shared.ts'
+import { route, steps, type Answer, type Result, type State } from './shared.ts'
 
 const actions=['确认来源','确认条款','确认评测集','建立演练索引','确认验收','开通演练查询']
 const hints=['从授权材料中登记一份制度和一个版本。每条另起一行，保留原条号。','对照原件，逐条核对主体、期限、例外与上下文。前言和章节标题不参与检索。','每道题只对应一条完整依据。没有依据的问题选择「应拒答」。','先写入隔离候选库，待解析完成后核对远端正文。','先核对异常，再复核其余问题。每次重测保留上一轮选条结果。','仅在本工作台内查询该版本。变更来源或模型后需重新验收。']
@@ -38,13 +39,14 @@ export function Workbench({onBack,onAsk}:Props){
   const [view,setView]=useState(0)
   const [query,setQuery]=useState('')
   const [answer,setAnswer]=useState<Answer>()
-  const [advice,setAdvice]=useState('')
-  const [request,setRequest]=useState('')
+  const [unsavedLine,setUnsavedLine]=useState(false)
+  const [chat,setChat]=useState(false)
+  const [focus,setFocus]=useState<{line:number}>()
+  const [quote,setQuote]=useState<number>()
   const [doc,setDoc]=useState('')
   const paused=useRef(false)
   const [batch,setBatch]=useState<'idle'|'running'|'pausing'>('idle')
   const [index,setIndex]=useState(0)
-  const [prompt,setPrompt]=useState('')
   const controller=useRef<AbortController|null>(null)
   const scroll=useRef<HTMLElement>(null)
   const state=result?.state
@@ -52,10 +54,13 @@ export function Workbench({onBack,onAsk}:Props){
 
   async function run(action:string,fields:Record<string,unknown>={}){
     if(controller.current)return
+    if(unsavedLine&&!['assist','decide','clearThread'].includes(action)){
+      setError('请先保存或放弃本行修改。')
+      return
+    }
     const abort=new AbortController()
     controller.current=abort
     setBusy(true);setError('')
-    if(action==='assist'||action==='grade'||action==='evaluate')setAdvice('')
     let current=state
     async function send(action:string,data:Record<string,unknown>={}){
       const response=await fetch(route,{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},
@@ -82,7 +87,7 @@ export function Workbench({onBack,onAsk}:Props){
           catch(e){summary.errors.push(file.name+'　'+errorText(e))}
           setReceipt({...summary,errors:[...summary.errors]})
         }
-        setAnswer(undefined);setSource(undefined);setQuestions(undefined);setAdvice('');setPrompt('')
+        setAnswer(undefined);setSource(undefined);setQuestions(undefined)
         setView(Math.min(current?.step??0,5))
         return
       }
@@ -105,22 +110,24 @@ export function Workbench({onBack,onAsk}:Props){
       const output=await send(action==='library'?'new':action,fields)
       const s=output.state
       if(output.answer)setAnswer(output.answer)
-      if(output.advice)setAdvice(output.advice)
+      if(action==='extract'||action==='diagnose')setChat(false)
       if(action==='grade')setIndex(nextReview(s.rows,compareRuns(s)?.regressed))
-      if(['decide','pages','undo','diagnose','edit'].includes(action)){setAdvice('');setPrompt('')}
+      if(['decide','pages','undo','diagnose','edit'].includes(action))setQuote(undefined)
       if(['reset','load','new','pilot','confirm','reopen','switch','create','library','collect'].includes(action)){
         setLibrary(action==='library');setReceipt(undefined)
-        setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setPrompt('')
-        setAnswer(undefined);setQuery('');setAdvice('');setRequest('');setIndex(nextReview(s.rows,compareRuns(s)?.regressed));setDoc('')
+        setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setFocus(undefined);setQuote(undefined);setChat(false)
+        setAnswer(undefined);setQuery('');setIndex(nextReview(s.rows,compareRuns(s)?.regressed));setDoc('')
         scroll.current?.scrollTo(0,0)
       }
+      return true
     }catch(e){if(!abort.signal.aborted){
-        if(['ingest','ask','evaluate','confirm'].includes(action)&&current?.mode==='remote'){
+        if(['ingest','ask','evaluate','confirm','assist'].includes(action)&&current?.mode==='remote'){
           try{
             const sync=await send('load',{checkTask:true})
             setView(Math.min(sync.state.step,5))
           }catch{ /* Keep the specific failed operation visible until the next refresh. */ }
         }
+        if(action==='confirm'&&view===0)showFields()
         setError(errorText(e))
       }}
     finally{if(controller.current===abort){controller.current=null;setBusy(false);setBatch('idle')}}
@@ -140,6 +147,25 @@ export function Workbench({onBack,onAsk}:Props){
     observer.observe(nav)
     return ()=>observer.disconnect()
   },[view,state?.mode,library])
+  useEffect(()=>{
+    if(!focus)return
+    const main=scroll.current
+    const target=main?.querySelector<HTMLElement>('[data-gv-line="'+focus.line+'"]')
+    if(target)target.scrollIntoView({block:'center'})
+    else if(view===0){
+      const area=main?.querySelector<HTMLTextAreaElement>('#gov-body')
+      if(!area)return
+      const lines=area.value.split('\n')
+      const start=lines.slice(0,focus.line-1).join('\n').length+(focus.line>1?1:0)
+      area.focus()
+      area.setSelectionRange(start,start+(lines[focus.line-1]?.length??0))
+    }
+  },[focus,view])
+  useEffect(()=>{
+    if(result?.extracted){
+      showFields()
+    }
+  },[result?.extracted])
   if(!state||!result)return <div className="gov"><p>{error||'正在读取工作记录'}</p><button disabled={busy} onClick={()=>run('load')}>刷新</button></div>
   const s=state
   const pilot=s.mode==='pilot'
@@ -148,75 +174,106 @@ export function Workbench({onBack,onAsk}:Props){
   const editing=s.step===view
   const active=Math.min(s.step,5)
   const graded=s.rows.filter(r=>r.correct!==null).length
-  const review=reviewPrompt({...s,source:src,questions:qs},view,answer,request)
+  const paper=view===0&&(pilot||!!s.original)||view===1&&(pilot||!s.clean)
+  function locate(line:number){
+    if(unsavedLine)return
+    if(view>1)choose(0)
+    setFocus({line});setQuote(line);setChat(false)
+  }
   const action=!pilot&&view===1?'确认清洗稿':(!pilot&&view===3)?'确认入库':(!pilot&&view===5)?'开通本版查询':actions[view]
   function choose(next:number){
+    if(unsavedLine)return
     if(!dirty||window.confirm('将丢弃未保存的修改，继续切换？')){
-      setSource(undefined);setQuestions(undefined);setView(next);setPrompt('');setAdvice('');setError('');scroll.current?.scrollTo(0,0)
+      setSource(undefined);setQuestions(undefined);setView(next);if(next!==active)setQuote(undefined);setFocus(undefined);setChat(false);setError('');scroll.current?.scrollTo(0,0)
     }
   }
   function amend(i:number,change:Partial<Question>){setQuestions(qs.map((q,n)=>n===i?{...q,...change}:q))}
   function changeLane(action:string){
     if(!dirty||window.confirm('材料尚未保存，确认放弃修改？'))void run(action)
   }
+  function showFields(){
+    const section=scroll.current?.querySelector<HTMLDetailsElement>('.gv-fields')
+    if(section){section.open=true;section.scrollIntoView({block:'start'})}
+  }
   const locked=busy||!editing
   const writeLock=s.status==='writing'
+  const navigating=busy||unsavedLine
   const canConfirm=!pilot&&view===1?!s.pending:view===3&&!pilot?s.status==='ready':view!==4||s.rows.length>0&&graded===qs.length
   return <div className="gov">
     <header>
-      <button aria-label="返回智询" disabled={busy||dirty} onClick={onBack}>←</button>
+      <button aria-label="返回智询" disabled={navigating||dirty} onClick={onBack}>←</button>
       <strong>数据治理工作台</strong>
+      {!library&&<button className="gv-chat-switch" onClick={()=>setChat(!chat)}>{chat?'查看材料':'智询助手'}</button>}
       <div className="gv-tabs">
-        <button disabled={busy} aria-pressed={pilot} onClick={()=>changeLane('pilot')}>公开制度演练</button>
-        <button disabled={busy} aria-pressed={library} onClick={()=>changeLane('library')}>语料库</button>
-        <button disabled={busy} aria-pressed={!pilot&&!library} onClick={()=>changeLane('new')}>实库治理</button>
+        <button disabled={navigating} aria-pressed={pilot} onClick={()=>changeLane('pilot')}>公开制度演练</button>
+        <button disabled={navigating} aria-pressed={library} onClick={()=>changeLane('library')}>语料库</button>
+        <button disabled={navigating} aria-pressed={!pilot&&!library} onClick={()=>changeLane('new')}>实库治理</button>
       </div>
-      <button disabled={busy} onClick={()=>changeLane(library?'library':'load')}>刷新</button>
+      <button disabled={navigating} onClick={()=>changeLane(library?'library':'load')}>刷新</button>
     </header>
-    {library?<>{error&&<div role="alert">{error}</div>}<Library items={result.library??[]} busy={busy} receipt={receipt} run={run}/></>:<div className="gv-body">
+    {library?<>{error&&<div role="alert">{error}</div>}<Library items={result.library??[]} busy={busy} receipt={receipt} run={run}/></>:<div className={'gv-body'+(chat?' gv-chat-open':'')}>
+      <Copilot key={s.task??s.mode} result={result} view={view} busy={busy} dirty={dirty} unsavedLine={unsavedLine} answer={answer} line={quote}
+        focus={locate} clear={()=>setQuote(undefined)} resume={()=>choose(active)} run={run} onAsk={onAsk} error={error}/>
+      <div className="gv-work">
       <nav aria-label="治理步骤">
-        <div className="gv-between"><strong>治理流程</strong><span>{s.step} / 6</span></div>
+        <small>{s.step} / 6</small>
         <ol>{steps.map((label,i)=><li key={label} className={i<s.step?'done':''}>
-          <button disabled={busy||i>s.step} aria-current={i===view?'step':undefined} onClick={()=>choose(i)}>
+          <button disabled={navigating||i>s.step} aria-current={i===view?'step':undefined} onClick={()=>choose(i)}>
             <span aria-label={i<s.step?'已确认':'第 '+(i+1)+' 步'}>{i<s.step?'✓':i+1}</span>{label}
           </button></li>)}</ol>
-        <section>
-          <strong>{pilot?'本机演练':result.connected?'WeKnora 已配置':'未配置 WeKnora'}</strong>
-          <p>{pilot?'节选释义仅供验证流程，不写入实库。':'只向管理员指定的隔离候选库写入。'}</p>
-          {pilot?<button disabled={busy||writeLock} onClick={()=>window.confirm('替换当前演练和评测记录？')&&run('reset')}>恢复演练样本</button>:
-           <button disabled={busy} onClick={()=>changeLane('create')}>新建治理任务</button>}
-        </section>
       </nav>
       <main ref={scroll}>
-        <div className="gv-heading">
-          <div className="gv-between"><h1>{s.step===6&&view===5?'制度查询':steps[view]}</h1>
-          <small>{s.step>view?'已确认':dirty?'草稿未保存':'第 '+(view+1)+' 步'}</small></div>
-          <p>{pilot&&view===3?'使用本机关键词检索验证问题与条款的对应关系。':!pilot&&view===1?'先处理异常，再核对清洗稿。前言和附件单独留档，章名随所属条款保留。':hints[view]}</p>
+        <div className="gv-between gv-heading">
+          <div>
+            <strong>{pilot?'公开制度演练':result.connected?'WeKnora 已配置':'未配置 WeKnora'}</strong>
+            <small>　{pilot?'节选释义，仅在本机演练':s.events[0]?.detail||'仅写入授权候选库'}</small>
+          </div>
+          <div className="gv-tools">
+            {!!s.original&&view===0&&<button onClick={showFields}>核对登记信息</button>}
+            {pilot?<button disabled={busy||writeLock} onClick={()=>window.confirm('替换当前演练和评测记录？')&&run('reset')}>恢复演练样本</button>:
+             <button disabled={navigating} onClick={()=>changeLane('create')}>新建治理任务</button>}
+          </div>
         </div>
-        {view!==0&&<div className="gv-meta"><strong>{s.source.title}</strong><small>{s.source.version} · {s.fingerprint.slice(0,12)}</small></div>}
+        {view>1&&<div className="gv-meta"><strong>{s.source.title}</strong><small>{s.source.version} · {s.fingerprint.slice(0,12)}</small></div>}
+        {view>1&&<p>{pilot&&view===3?'使用本机关键词检索验证问题与条款的对应关系。':hints[view]}</p>}
         {error&&<div role="alert">{error}</div>}
-        {view===0&&<fieldset disabled={locked}>
+        {view===1&&(pilot||!s.clean)&&<section className="gv-parsed">
+          <h2>分条结果 · {s.clauses.length} 条</h2>
+          <p>下方是本次索引实际使用的条款。请和原件核对，范围或条件丢失时退回登记。</p>
+          {pilot&&src.text.split(/\r\n|\r|\n/u).filter(line=>/^第[一二三四五六七八九十百千零〇\d]+[章节编]/u.test(line.trim())).map((line,i)=>
+            <p className="gv-warning" key={i}>演练分条未纳入章节限定　{line}</p>)}
+          {s.clauses.map(c=><article key={c.ref}><strong>{c.ref}</strong><p>{c.text}</p></article>)}
+        </section>}
+        {paper&&<section className="gv-paper">
+          <h1>{src.title}</h1>
+          <p>{src.version||'待补文号'}{view===1?' · 已识别 '+s.clauses.length+' 条':''}</p>
+          {src.text.split(/\r\n|\r|\n/u).map((raw,i)=>raw.trim()&&<button key={i} data-gv-line={i+1}
+            className={quote===i+1?'gv-mark':''} title="引用此段" disabled={busy||dirty} onClick={()=>{locate(i+1);setChat(true)}}>
+            <small>{i+1}</small><span>{raw}</span></button>)}
+          <small>{src.origin}</small>
+        </section>}
+        {view===0&&<details key={s.task??s.mode} className="gv-fields" open={!pilot||!!result.extracted}>
+          <summary>{pilot?'查看或编辑登记信息':'登记信息'}</summary>
+          <fieldset disabled={locked}>
           {!pilot&&<Intake source={src} original={s.original} update={setSource} model={result.model} extracted={result.extracted} run={run}/>}
 
           <div className="gv-source">
           {([['title','制度名称'],['version','版本 / 文号'],['origin','来源记录']] as const).map(([field,label])=>
             <label key={field}>{label}<input value={src[field]} maxLength={field==='origin'?600:140} onChange={e=>setSource({...src,[field]:e.target.value})}/></label>)}
           </div>
-          <div className="gv-between"><label htmlFor="gov-body">条款正文</label>{!s.original&&<label className="gv-file">导入 TXT / MD<input type="file" accept=".txt,.md" onChange={e=>{
+          {!s.original&&<><div className="gv-between"><label htmlFor="gov-body">条款正文</label><label className="gv-file">导入 TXT / MD<input type="file" accept=".txt,.md" onChange={e=>{
             const file=e.target.files?.[0]
             if(file){
-              if(pilot)readFile(file,text=>setSource({...src,text}),setError)
+              if(pilot)readFile(file,text=>{setQuote(undefined);setSource({...src,text})},setError)
               else void run('collect',{file})
             }
             e.target.value=''
-          }}/></label>}</div>
-          <textarea id="gov-body" readOnly={!!s.original} rows={12} maxLength={100000} placeholder="第一条　填写条款正文" value={src.text} onChange={e=>setSource({...src,text:e.target.value})}/>
-          <small>{src.text.length} 字符 · UTF-8 · 最多 200 条</small>
-        </fieldset>}
-        {view===1&&!pilot&&s.clean&&<Cleaning key={s.task??'remote'} state={s} busy={busy} run={run} model={result.model}/>}
-        {view===1&&(pilot||!s.clean)&&<section><div className="gv-between"><strong>识别到 {s.clauses.length} 条</strong><small>按原文顺序</small></div>
-          {s.clauses.map(c=><article key={c.ref}><strong>{c.ref}</strong><p>{c.text}</p></article>)}
-          <details><summary>对照登记正文</summary><pre>{s.source.text}</pre></details></section>}
+          }}/></label></div>
+          <textarea id="gov-body" readOnly={!!s.original} rows={12} maxLength={100000} placeholder="第一条　填写条款正文" value={src.text} onChange={e=>{setQuote(undefined);setSource({...src,text:e.target.value})}}/>
+          <small>{src.text.length} 字符 · UTF-8 · 最多 200 条</small></>}
+        </fieldset></details>}
+        {view===1&&!pilot&&s.clean&&<Cleaning key={s.task??'remote'} state={s} busy={busy} run={run} model={result.model} focus={focus} unsaved={unsavedLine} setUnsaved={setUnsavedLine}
+          onQuote={n=>{setQuote(n);setChat(true)}}/>}
         {view===2&&<fieldset disabled={locked}>
           <div className="gv-between"><strong>{qs.length} 道题 · {qs.filter(q=>!q.ref).length} 道拒答</strong>
           <label className="gv-file">导入 JSON<input type="file" accept=".json" onChange={e=>{
@@ -269,29 +326,19 @@ export function Workbench({onBack,onAsk}:Props){
           </form>:<p>已复核 {graded} 题。确认后在此按问题查看条款和出处，不变更其他用户的访问权限。</p>}
           <button onClick={()=>exportReport(s)}>导出评测记录</button>
         </section>}
+        <details className="gv-log"><summary>确认记录 · {s.events.length}</summary>
+          {s.events.map((e,i)=><div key={i} className="gv-event">
+            <small>{new Date(e.at).toLocaleString('zh-CN',{hour12:false})}</small>　{e.detail}</div>)}
+        </details>
         <footer>
-          {busy?<span>正在处理</span>:editing?<><small>{dirty?'确认时同步保存':pilot?'本机演练':view===1&&s.pending?'还有 '+s.pending+' 段未核':'仅当前版本'}</small><div className="gv-tools">
+          {busy?<span>正在处理</span>:editing?<><small>{unsavedLine?'请先保存或放弃本行修改':dirty?'确认时同步保存':pilot?'本机演练':view===1&&s.pending?'还有 '+s.pending+' 段未核':'仅当前版本'}</small><div className="gv-tools">
             {dirty&&<button onClick={()=>run('save')}>保存草稿</button>}
-            <button className="primary" disabled={!canConfirm} onClick={()=>run('confirm',{step:view})}>{action}</button></div></>:
+            <button className="primary" disabled={!canConfirm||unsavedLine} onClick={()=>run('confirm',{step:view})}>{action}</button></div></>:
             <><button disabled={writeLock} onClick={()=>window.confirm('退回此步将撤销本步及后续确认，保留远端文档。继续？')&&run('reopen',{step:view})}>{view===5?'停用查询':'退回此步'}</button>
             {view!==active&&<button onClick={()=>choose(active)}>回到当前步骤</button>}</>}
         </footer>
       </main>
-      <aside>
-        <h2>AI 复核助手</h2>
-        <small>{result.model||'未连接企业模型'}</small>
-        <p>{tasks[view]}</p>
-        <textarea rows={3} value={request} maxLength={500} onChange={e=>setRequest(e.target.value)} placeholder="补充关注点（选填）"/>
-        {result.model&&view===active&&<button disabled={busy} onClick={()=>run('assist',{request,query:answer?.query})}>请 AI 复核</button>}
-        <button onClick={()=>setPrompt(prompt?'':review)}>{prompt?'收起提示':'查看复核提示'}</button>
-        {prompt&&<><textarea aria-label="复核提示" readOnly rows={7} value={review} onFocus={e=>e.target.select()}/>
-          {onAsk&&pilot&&<button disabled={dirty||busy} onClick={()=>{if(!onAsk(review))setError('请打开可用的空白聊天，或复制提示。')}}>带到聊天草稿</button>}</>}
-        {advice&&<pre>{advice}</pre>}
-        <section><h2>确认记录</h2>
-          {s.events.length===0?<p>确认后在此留存时间与版本。</p>:s.events.slice(0,8).map((e,i)=><div key={i} className="gv-event">
-            <small>{new Date(e.at).toLocaleString('zh-CN',{hour12:false})}</small><div>{e.detail}</div></div>)}
-        </section>
-      </aside>
+      </div>
     </div>}
   </div>
 }

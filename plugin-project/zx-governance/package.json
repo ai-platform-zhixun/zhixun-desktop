@@ -1,6 +1,6 @@
 {
   "name": "zx-governance",
-  "version": "0.3.0",
+  "version": "0.4.1",
   "description": "数据治理工作台",
   "license": "MIT",
   "type": "module",
