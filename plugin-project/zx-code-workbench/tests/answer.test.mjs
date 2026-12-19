@@ -21,6 +21,8 @@ test('same symbol name asks for disambiguation rather than guessing the target',
   const result=answerQuestion({...example,search:{find:()=>[symbol,alternate]}},'谁调用 run？')
   assert.match(result.answer,/同名/)
   assert.equal(result.candidates.length,2)
+  assert.equal(result.view,undefined)
+  assert.equal(result.path,undefined)
 })
 
 test('overlapping keywords cannot turn unrelated requests into business answers',()=>{

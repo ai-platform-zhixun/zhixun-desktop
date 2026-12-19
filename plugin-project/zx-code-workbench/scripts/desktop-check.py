@@ -320,9 +320,17 @@ def second_run(page, shots):
     expect(panel).to_have_count(0)
     panel = open_workbench(page)
     panel.get_by_role("button", name=question).click()
+    ready(panel)
+    panel.get_by_text("查看随问题附带的图谱依据", exact=True).click()
+    expect(panel.locator(".ck-context")).to_contain_text("sessionNavigation.ts:79")
+    expect(panel.locator(".ck-context")).to_contain_text("调用链")
     panel.get_by_role("button", name="在智询会话中追问").click()
     expect(panel).to_have_count(0)
     expect(page.locator("[data-composer-input][contenteditable=true]:visible").first).to_contain_text(question)
+    draft = page.locator("[data-composer-input][contenteditable=true]:visible").first
+    expect(draft).to_contain_text("sessionNavigation.ts:79")
+    expect(draft).to_contain_text("调用链")
+    expect(draft).not_to_contain_text("stored.revisionId !== revisionId")
     print("PASS persisted note after full restart and unsent native conversation draft", flush=True)
 
 

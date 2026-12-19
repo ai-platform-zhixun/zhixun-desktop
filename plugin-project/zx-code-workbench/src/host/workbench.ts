@@ -7,7 +7,7 @@ import { loadCallGraph } from './graph.ts'
 import { analyze, explain, surroundings } from './impact.ts'
 import { indexServer } from './project-index.ts'
 import { answerQuestion } from './answer.ts'
-import { ensureLocalDir, publishIndex } from './knowledge.ts'
+import { ensureLocalDir, publishIndex, moduleName } from './knowledge.ts'
 import { WorkbenchError } from './errors.ts'
 export { WorkbenchError } from './errors.ts'
 
@@ -85,7 +85,12 @@ export function createWorkbench(root: string, storage: string) {
         const question = required(body.question, 400)
         const scope = body.module === undefined ? undefined : required(body.module,500)
         if (scope && !index.modules.some(group=>group.name===scope)) throw new WorkbenchError(400,'请选择当前项目中的模块。')
-        return answerQuestion(index, question, scope)
+        if(body.uid===undefined)return answerQuestion(index, question, scope)
+        if(body.generation!==index.generation)throw new WorkbenchError(409,'索引已更新，请重新选择节点。')
+        const anchor=index.symbols.get(required(body.uid,1000))
+        if(!anchor)throw new WorkbenchError(404,'当前项目找不到这个节点。')
+        if(scope && moduleName(anchor.relativePath)!==scope)throw new WorkbenchError(400,'当前节点超出模块范围，请先切换到全项目。')
+        return answerQuestion(index, question, scope, anchor)
       }
       if (body.generation !== index.generation) throw new WorkbenchError(409, '索引已更新，请重新检索后继续。')
       const symbol = index.symbols.get(required(body.uid, 1000))
@@ -96,10 +101,15 @@ export function createWorkbench(root: string, storage: string) {
           || !['both', 'upstream', 'downstream'].some(direction => direction === body.direction)) {
           throw new WorkbenchError(400, '调用方向和深度无效。')
         }
+        const edge=body.edge
+        if(edge!==undefined && (!Array.isArray(edge)||edge.length!==2||!edge.includes(symbol.uid)
+          ||!edge.every(id=>typeof id==='string')||!index.calls.get(edge[0])?.outgoing.has(edge[1]))){
+          throw new WorkbenchError(400,'当前索引未确认这条调用关系。')
+        }
         const graph = await loadCallGraph(symbol.uid, async uid => {
           const related = index.calls.get(uid)!
           return { symbol: index.symbols.get(uid)!, incoming: [...related.incoming], outgoing: [...related.outgoing] }
-        }, { depth: body.depth as Depth, direction: body.direction as Direction, signal })
+        }, { depth: body.depth as Depth, direction: body.direction as Direction, signal, preferred: Array.isArray(edge)?edge:undefined })
         const line=body.line
         if(line!==undefined && (typeof line!=='number' || !Number.isSafeInteger(line) || line<symbol.startLine || line>symbol.endLine)){
           throw new WorkbenchError(400,'调用位置不在选定符号内。')

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {ImpactPanel} from './ImpactPanel.tsx'
 import type { CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
 import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, Detail, Impact, Topic, WorkbenchResponse } from '../shared/workbench.ts'
-import type {Layout} from './graph-layout.ts'
+import {answerChain, buildEvidence, refersToNode} from './graph-answer.ts'
+import {impactSlice, type Layout} from './graph-layout.ts'
 import { Graph } from './Graph.tsx'
 
 type Result = Extract<WorkbenchResponse, { answer: string }>
@@ -14,7 +15,7 @@ type Reading = { topic?: Topic; note?: Note; module?: ModuleView; submitted?: st
 type Props = { exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }
 
 const examples = {
-  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？','修改 loadSessionWorkbench 会影响哪些功能？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
+  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？','修改 loadSessionWorkbench 会影响哪些功能？','哪些模块之间耦合最多？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
   server: ['员工配置怎么回退？', '插件审批确认走哪段代码？', 'MCP 目录从哪里读取？'],
   generic: [],
 }
@@ -96,6 +97,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   const [project, setProject] = useState<ProjectView>()
   const [reading, setReading] = useState<Reading>({})
   const [detail, setDetail] = useState<Detail>()
+  const [caller,chooseCaller]=useState('')
   const [impact, setImpact] = useState<Impact>()
   const [graphMode,setGraphMode]=useState<Layout>('cluster')
   const [impactMode,setImpactMode]=useState<Layout>('ripple')
@@ -134,14 +136,16 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   function reset(next: Reading) {
     setReading(next)
     setDetail(undefined)
+    setImpact(undefined)
+    chooseCaller('')
     setFocus(undefined)
     setHistory([])
     setTab('graph')
     main.current?.scrollTo(0, 0)
   }
 
-  async function lookup(signal: AbortSignal, generation: string, next: Focus, target: View = 'graph') {
-    const data = await exchange<Detail>({ action: 'inspect', projectId, generation, ...next }, signal)
+  async function lookup(signal: AbortSignal, generation: string, next: Focus, target: View = 'graph', path?:string[]) {
+    const data = await exchange<Detail>({ action: 'inspect', projectId, generation, ...next,edge:path?.length===2?path:undefined }, signal)
     signal.throwIfAborted()
     setFocus(next)
     setImpact(undefined)
@@ -154,6 +158,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
     const report=await exchange<Impact>({action:'impact',projectId,generation,uid},signal)
     signal.throwIfAborted()
     setImpact(report)
+    chooseCaller(report.callers.find(c=>c.depth===2)?.symbol.uid??report.callers[0]?.symbol.uid??'')
     setTab('impact')
     evidence.current?.scrollTo(0,0)
   }
@@ -190,22 +195,25 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
     })
   }
 
-  function search(text: string) {
+  function search(text: string, anchor?: CodeSymbol) {
     const trimmed = text.trim()
     if (!project || !trimmed) return
+    const node=anchor??(refersToNode(trimmed)?detail?.source.symbol:undefined)
     edit({ ...editor, question: trimmed })
     reset({ submitted: trimmed, module })
     void perform('正在检索源码', async signal => {
       const next = await exchange<Result>({
-        action: 'search', question: trimmed, projectId, ...(module ? { module: module.name } : {}),
+        action: 'search', question: trimmed, projectId, ...(node?{uid:node.uid,generation:project.generation}:{}), ...(module ? { module: module.name } : {}),
       }, signal)
       signal.throwIfAborted()
       if (next.generation !== project.generation) throw new Error('索引版本已变化。请更新索引后重新检索。')
       setReading({ submitted: trimmed, module, result: next })
-      if (next.candidates.length) {
+      if (next.candidates.length && next.view) {
+        if(next.view==='ripple')setImpactMode('ripple')
+        else setGraphMode(next.view)
         const uid=next.candidates[0].uid
-        await lookup(signal, next.generation, { uid, ...initialFilters })
-        if(/影响|回归|波及|impact/i.test(trimmed) && !/同名定义|不足以直接确认/.test(next.answer)) await showImpact(uid,next.generation,signal)
+        await lookup(signal, next.generation, { uid, ...initialFilters },'graph',next.path)
+        if(next.view==='ripple') await showImpact(uid,next.generation,signal)
       }
     })
   }
@@ -239,6 +247,19 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   const previous = history.at(-1)
   const modules = project?.modules.filter(item => item.name.toLowerCase().includes(filter.trim().toLowerCase())) ?? []
   const symbol = detail?.source.symbol
+  const selectedImpact=useMemo(()=>symbol && impact?impactSlice(symbol,impact.callers,caller):undefined,[symbol,impact,caller])
+  const matched=symbol && result?.candidates[0]?.uid===symbol.uid && result.view
+  const chain=useMemo(()=>{
+    if(!detail)return []
+    if(tab==='impact'&&selectedImpact)return answerChain(selectedImpact.graph,selectedImpact.path)
+    return matched?answerChain(detail.graph,result?.path):[]
+  },[detail,tab,selectedImpact,matched,result])
+  const context=project && detail && symbol ? buildEvidence({
+    project:project.name,generation:project.generation,focus:symbol,chain,pending:detail.pending,
+    checks:tab==='impact'?impact?.checks??[]:[],
+  }):''
+  const summary=(matched || (topic && topic.evidence[0]?.uid===symbol?.uid))?answer:detail?.summary
+  const followUp=[submitted,summary?.slice(0,1600),context,'请按源码复核以上依据，区分已确认的调用和待验证的影响。'].filter(Boolean).join('\n\n')
   const selection = submitted ?? topic?.title ?? note?.title ?? (module && '模块概览')
   const starters = project && examples[project.kind]
   return <>
@@ -285,6 +306,11 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             onClick={() => module && submitted ? open({ module }) : setReading({})}>收起</button>
           <h3>{selection}</h3>
           {answer && <p className="ck-answer-text">{answer}</p>}
+          {matched && chain.length>1 && <div className="ck-answer-chain" aria-label="当前调用路径">
+            <small>当前调用路径</small>
+            <div>{chain.map((s,i)=><span key={s.uid}>{i>0?' → ':''}<button type="button" disabled={busy}
+              title={s.relativePath+':'+s.startLine} onClick={()=>inspect(s.uid,'source')}>{s.name}</button></span>)}</div>
+          </div>}
           {module && !submitted && <p>{module.files} 个文件，{module.symbols} 个符号</p>}
           {note && <>
             <p className="ck-note-text">{note.text}</p>
@@ -299,9 +325,11 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
               <span>{item.name}</span><small>{item.relativePath}:{item.startLine}</small>
             </button>)}
           </div>}
-          {onAsk && submitted && <div><button type="button" disabled={busy} onClick={() => {
+          {onAsk && submitted && <div>
+            {context && <details className="ck-context"><summary>查看随问题附带的图谱依据</summary><p>{context}</p></details>}
+            <button type="button" disabled={busy} onClick={() => {
             if (pendingDrafts && !window.confirm('仍有未保存的知识草稿。确定放弃并返回会话？')) return
-            if (!onAsk(submitted)) setError('没有可用的会话，或原会话已有草稿。请先打开会话并保留草稿。')
+            if (!onAsk(context ? followUp : submitted)) setError('没有可用的会话，或原会话已有草稿。请先打开会话并保留草稿。')
           }}>在智询会话中追问</button></div>}
         </article>}
       </section>
@@ -314,7 +342,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
           </div>
           {symbol && !draft && <button type="button" disabled={busy} onClick={() => edit({ ...editor, draft: {
             title: (refs[0]?.uid === symbol.uid && (topic ?? result?.topic)?.title) || symbol.name,
-            text: refs[0]?.uid === symbol.uid ? answer ?? '' : '',
+            text: [matched?submitted:undefined,summary?.slice(0,2100),context].filter(Boolean).join('\n\n').slice(0,6000),
             symbol, generation: project.generation,
           } })}>保存知识</button>}
         </div>
@@ -335,7 +363,13 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             <strong>{symbol.name}</strong>
             <small>{symbol.relativePath}:{symbol.startLine}–{symbol.endLine}</small>
           </div>
-          {tab==='impact' && impact ? <ImpactPanel mode={impactMode} changeMode={setImpactMode} data={impact} detail={detail} project={project.name} generation={project.generation}
+          <div className="ck-follow" role="group" aria-label="追问此节点">
+            <span>追问此节点</span>
+            <button disabled={busy} onClick={()=>search('这个函数如何实现？',symbol)}>解释功能</button>
+            <button disabled={busy} onClick={()=>search('修改它会影响哪些功能？',symbol)}>分析影响</button>
+            <button disabled={busy} onClick={()=>search('这个节点有哪些跨文件依赖？',symbol)}>跨文件依赖</button>
+          </div>
+          {tab==='impact' && impact && selectedImpact ? <ImpactPanel selected={selectedImpact} current={caller} choose={chooseCaller} mode={impactMode} changeMode={setImpactMode} data={impact} detail={detail} project={project.name} generation={project.generation}
             open={(id,line)=>inspect(id,'source',focus.direction,focus.depth,false,line)}/> : tab === 'graph' ? <>
             <div className="ck-filters">
               <label>方向 <select disabled={busy} value={focus.direction}
@@ -349,7 +383,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
               <button type="button" disabled={!previous || busy}
                 onClick={() => previous && inspect(previous.uid, 'graph', previous.direction, previous.depth, true)}>返回上个焦点</button>
             </div>
-            <Graph mode={graphMode} changeMode={setGraphMode} key={JSON.stringify(focus)} graph={detail.graph} background={detail.background} onFocus={uid => {
+            <Graph path={chain.map(node=>node.uid)} mode={graphMode} changeMode={setGraphMode} key={JSON.stringify(focus)} graph={detail.graph} background={detail.background} onFocus={uid => {
               if (busy) return
               if (uid === focus.uid) setTab('source')
               else inspect(uid, 'graph')

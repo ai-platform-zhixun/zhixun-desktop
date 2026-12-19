@@ -1,21 +1,21 @@
 import {useMemo, useState} from 'react'
 import type {Detail, Impact} from '../shared/workbench.ts'
 import {Graph,type GraphOptions} from './Graph.tsx'
-import {impactSlice} from './graph-layout.ts'
+import type {impactSlice} from './graph-layout.ts'
 
-export function ImpactPanel({data,detail,open,project,generation,mode,changeMode}:GraphOptions & {data:Impact;detail:Detail;
+export function ImpactPanel({data,detail,open,project,generation,mode,changeMode,selected,choose,current}:GraphOptions & {
+  selected:ReturnType<typeof impactSlice>;choose(id:string):void;current:string;data:Impact;detail:Detail;
   open(uid:string,line?:number):void;project:string;generation:string}){
-  const [current,choose]=useState(data.callers.find(c=>c.depth===2)?.symbol.uid??data.callers[0]?.symbol.uid??'')
   const [filter,change]=useState('')
   const [count,limit]=useState(20)
   const focus=detail.source.symbol
   const selection=useMemo(()=>{
-    const {graph,path}=impactSlice(focus,data.callers,current)
+    const {graph,path}=selected
     const all=new Map(detail.background.nodes.map(n=>[n.uid,n]))
     for(const n of graph.nodes)all.set(n.uid,n)
     const chain=path.map(uid=>all.get(uid)!)
     return {graph,path,chain,background:{...detail.background,nodes:[...all.values()]}}
-  },[data,detail,current,focus])
+  },[selected,detail])
   const rows=data.callers.filter(c=>(c.symbol.name+' '+c.symbol.relativePath).toLowerCase().includes(filter.trim().toLowerCase()))
   function download(){
     const url=URL.createObjectURL(new Blob([JSON.stringify({project,generation,focus,...data},null,2)],{type:'application/json'}))

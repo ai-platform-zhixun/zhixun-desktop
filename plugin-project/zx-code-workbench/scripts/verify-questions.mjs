@@ -60,6 +60,20 @@ try {
       assert.equal(cli.results[0].symbol.uid,uid)
       const impact=await send({action:'impact',projectId,uid,generation:info.generation})
       assert.equal(impact.callers.length,cli.results[0].totalUpstream)
+      const chain=cli.results[0].examplePath
+      assert.equal(chain.at(-1).uid,uid)
+      for(let j=1;j<chain.length;j++){
+        assert.equal(impact.callers.find(c=>c.symbol.uid===chain[j-1].uid)?.next,chain[j].uid)
+      }
+      if(key==='visual-history'){
+        const binding={action:'search',projectId,generation:info.generation,uid}
+        const dep=await send({...binding,question:'它有哪些跨文件依赖？'})
+        assert.equal(dep.view,'chord')
+        assert.equal(dep.path.length,2)
+        assert.ok(inspected.graph.edges.some(e=>e.sourceUid===dep.path[0] && e.targetUid===dep.path[1]))
+        assert.equal((await send({...binding,question:'修改它呢？'})).view,'ripple')
+        assert.equal(result.view,'cluster')
+      }
       assert.equal(impact.review.length,cli.results[0].totalReview)
       if(key==='configuration') assert(impact.review.some(s=>s.relativePath==='src/market-approvals.ts'))
       if(key==='visual-history') assert(impact.direct>=4 && impact.callers.length>impact.direct)

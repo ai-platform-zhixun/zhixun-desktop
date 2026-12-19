@@ -18,7 +18,7 @@ type ReadContext = (uid: string, signal?: AbortSignal) => Promise<CallContext>
 export async function loadCallGraph(
   focusUid: string,
   readContext: ReadContext,
-  options: { direction?: Direction; depth?: Depth; signal?: AbortSignal; nodeLimit?: number; edgeLimit?: number } = {},
+  options: { direction?: Direction; depth?: Depth; signal?: AbortSignal; nodeLimit?: number; edgeLimit?: number; preferred?: string[] } = {},
 ): Promise<CallGraph> {
   const { direction = 'both', depth = 1, signal, nodeLimit = 120, edgeLimit = 300 } = options
   const contexts = new Map<string, CallContext>()
@@ -39,7 +39,10 @@ export async function loadCallGraph(
   }
 
   nodes.set(focusUid, (await get(focusUid)).symbol)
-  const directions = direction === 'both' ? ['upstream', 'downstream'] as const : [direction]
+  const directions:Direction[] = direction === 'both' ? ['upstream', 'downstream'] : [direction]
+  // Put the verified answer edge first, before either direction exhausts the limit.
+  const preferred=options.preferred
+  if(preferred?.[0]===focusUid && directions.length>1)directions.reverse()
   for (const side of directions) {
     const seen = new Set([focusUid])
     let frontier = [focusUid]
@@ -47,7 +50,11 @@ export async function loadCallGraph(
       const next: string[] = []
       for (const uid of frontier) {
         const context = await get(uid)
-        for (const neighbor of side === 'upstream' ? context.incoming : context.outgoing) {
+        const adjacent=side === 'upstream' ? context.incoming : context.outgoing
+        const first=preferred?.[side==='upstream'?0:1]
+        const ordered=uid===focusUid && first && adjacent.includes(first)
+          ? [first,...adjacent.filter(id=>id!==first)] : adjacent
+        for (const neighbor of ordered) {
           const [sourceUid, targetUid] = side === 'upstream' ? [neighbor, uid] : [uid, neighbor]
           const edgeKey = JSON.stringify([sourceUid, targetUid])
           if ((!nodes.has(neighbor) && nodes.size >= nodeLimit) || (!edges.has(edgeKey) && edges.size >= edgeLimit)) {

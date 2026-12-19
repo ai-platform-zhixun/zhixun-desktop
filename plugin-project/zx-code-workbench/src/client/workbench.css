@@ -168,6 +168,13 @@
 .ck-zoom { right:12px; bottom:12px; flex-direction:column; gap:2px; }
 .ck-map-scroll .ck-zoom button { width:50px; padding:5px 3px; white-space:nowrap; }
 .ck-key { bottom:10px; left:10px; max-width:calc(100% - 90px); background:#0c1627da; color:#bad4e9; padding:3px 6px; pointer-events:none; }
+.ck-answer-chain { border-left:2px solid var(--ck-accent); padding-left:10px; }
+.ck-app .ck-answer-chain button { background:transparent; color:var(--ck-accent); border:none; padding:2px 0; font:13px/1.5 var(--ck-code); text-align:left; }
+.ck-app .ck-answer-chain button:hover:not(:disabled) { text-decoration:underline; }
+.ck-follow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; }
+.ck-follow span { color:var(--ck-dim); font-size:13px; margin-right:4px; }
+.ck-app .ck-follow button { font-size:13px; padding:3px 9px; color:var(--ck-accent); }
+.ck-context { font-size:13px; color:var(--ck-dim); margin-bottom:8px; }
 .ck-under { padding-top:12px; font-size:14px; line-height:1.7; user-select:text; }
 .ck-under button,.ck-trace button,.ck-review button { color:var(--ck-accent); background:var(--ck-fill); border:none; margin-bottom:6px; }
 .ck-under p { max-height:5.1em; overflow:auto; }

@@ -74,15 +74,26 @@ export interface SourceExcerpt {
   endLine: number
 }
 
+export type GraphView = 'cluster' | 'chord' | 'ripple'
+export interface SearchResult {
+  answer: string
+  candidates: CodeSymbol[]
+  generation: string
+  expanded: boolean
+  topic?: Topic
+  view?: GraphView
+  path?: string[]
+}
+
 export type WorkbenchRequest = { action: 'projects' } | ({ projectId: string } & (
   | { action: 'project' | 'refresh' }
-  | { action: 'search'; question: string; sessionId?: string; module?: string }
-  | { action: 'inspect'; generation: string; uid: string; direction: Direction; depth: Depth; line?:number }
+  | { action: 'search'; question: string; sessionId?: string; module?: string; uid?: string; generation?: string }
+  | { action: 'inspect'; generation: string; uid: string; direction: Direction; depth: Depth; line?:number; edge?:string[] }
   | { action: 'impact'; generation: string; uid: string }
   | { action: 'save'; generation: string; uid: string; title: string; text: string }
 ))
 
-export type WorkbenchResponse = {projects: ProjectChoice[]} | ProjectView | { answer: string; candidates: CodeSymbol[]; generation: string; expanded: boolean; topic?: Topic }
+export type WorkbenchResponse = {projects: ProjectChoice[]} | ProjectView | SearchResult
   | Detail | Impact | { note: Note }
 
 export type Exchange = <T extends WorkbenchResponse>(body: WorkbenchRequest, signal?: AbortSignal) => Promise<T>

@@ -50,7 +50,14 @@ async function main() {
     const pending=review.get(s.name)||[]
     const outgoing = calls.get(s.uid) ?? []
     const expand = list => list.slice(0,20).map(id=>symbols.get(id))
-    return {symbol:s,callers:expand(incoming),callees:expand(outgoing),upstream,totalUpstream:seen.size-1,
+    // The CLI and workbench use the same shortest-path policy.
+    const byId=new Map(upstream.map(entry=>[entry.uid,entry]))
+    const examplePath=[]
+    for(let row=upstream.find(entry=>entry.depth===2)??upstream[0];row;row=byId.get(row.next)){
+      examplePath.push(symbols.get(row.uid))
+    }
+    examplePath.push(s)
+    return {symbol:s,examplePath,callers:expand(incoming),callees:expand(outgoing),upstream,totalUpstream:seen.size-1,
       review:pending.slice(0,40),totalReview:pending.length,
       truncated:incoming.length>20||outgoing.length>20||pending.length>40||seen.size>101}
   })
