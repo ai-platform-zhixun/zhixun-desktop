@@ -15,10 +15,14 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
   const expected=[flash,pro,'dsv4','qwen3.8-27b','qwen35-9b'].sort()
   let firstMenu=true
   const change=async name=>{
-    await picker.click()
-    await active.getByRole('menuitem',{name:/模型/}).click()
     const options=active.getByRole('menuitemradio')
-    await options.first().waitFor()
+    for(let attempt=0;attempt<2;attempt++){
+      if(await picker.getAttribute('aria-expanded')!=='true')await picker.click()
+      if(!await options.first().isVisible())await active.getByRole('menuitem',{name:/模型/}).click()
+      await options.nth(expected.length-1).waitFor()
+      // Focus can move back to a newly mounted grid and dismiss the first popup.
+      if(await options.filter({hasText:name}).first().isVisible())break
+    }
     assert.deepEqual((await options.allTextContents()).map(t=>t.trim()).sort(),expected)
     if(firstMenu){
       const menu=await active.locator('[data-menu-material]:visible').first().boundingBox()
@@ -150,10 +154,20 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
     if(live){
       const sheet=kind==='sheets'
       const compose=editor.locator(sheet?'.ai-composer textarea:visible':'.ai-dock textarea:visible').first()
-      await compose.fill('我在上一条用户消息中提到的植物名称是什么？仅回答这两个汉字，不要打开工具，不修改文件。')
-      await compose.press('Enter')
+      await trigger(pro).waitFor()
+      await compose.click()
+      const prompt='我在上一条用户消息中提到的植物名称是什么？仅回答这两个汉字，不要打开工具，不修改文件。'
+      await compose.fill(prompt)
+      const send=editor.locator('.ai-input-footer .ai-send-btn:visible:enabled').first()
+      await send.waitFor()
+      assert.equal(await compose.inputValue(),prompt)
+      await send.click()
+      await editor.getByText(prompt,{exact:true}).first().waitFor()
       const expectedName=sheet?'青松':'海棠'
-      await editor.getByText(expectedName,{exact:true}).last().waitFor({timeout:100000})
+      await editor.getByText(expectedName,{exact:true}).last().waitFor({timeout:60000}).catch(async error=>{
+        console.log('Synthetic recall',label,(await editor.locator(sheet?'.copilot':'.ai-dock').first().innerText()).slice(-300))
+        throw error
+      })
       await trigger(pro).waitFor({timeout:35000})
       console.log('PASS',label,'real follow-up recalled the previous user message without a hint')
     }

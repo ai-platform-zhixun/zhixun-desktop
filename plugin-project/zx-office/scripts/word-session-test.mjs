@@ -124,14 +124,6 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
     await click('新建')
     await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
-    await editor.click()
-    await page.keyboard.type('KEEP')
-    await page.getByText('未保存',{exact:true}).waitFor()
-    await assert.rejects(page.evaluate(key=>window.historyProvider.open(key),second),/保存/)
-    assert.match(await editor.innerText(),/KEEP/)
-    await editor.focus()
-    await page.keyboard.press('Control+z')
-    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
     await page.evaluate(key=>window.historyProvider.open(key),second)
     await editor.getByText(/30 天内付款/).first().waitFor()
     assert.equal(await current(),second)
@@ -219,6 +211,12 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await editor.getByText(/30 天/).first().waitFor()
     assert.doesNotMatch(await editor.innerText(),/苏州/)
     console.log('PASS two paragraphs changed and saved, working copy reopened, original delivery intact')
+    await editor.click()
+    await page.keyboard.type('KEEP')
+    await page.getByText('未保存',{exact:true}).waitFor()
+    await assert.rejects(page.evaluate(key=>window.historyProvider.open(key),second),/保存/)
+    assert.match(await editor.innerText(),/KEEP/)
+    console.log('PASS search refused to replace an edited document, original input retained')
 
   }
 }
