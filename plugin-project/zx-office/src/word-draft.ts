@@ -1,5 +1,5 @@
 import type {Material} from './word-evidence.ts'
-import {meetingFacts,namedTopics} from './word-facts.ts'
+import {meetingFacts,minutesSourceScope,namedTopics} from './word-facts.ts'
 export {minutesReview} from './word-facts.ts'
 
 const fields=['议题','汇报情况','会议结论及意见'] as const
@@ -75,8 +75,9 @@ export function safeReply(text:string){
     ?'未能执行指令，请核对正文后重试。':text
 }
 
-export function materialContext(items:Material[]){
-  const data=items.filter(m=>m.purpose!=='范例').map(m=>({用途:m.purpose,片段:m.pieces.map(({id,text})=>({id,text}))}))
+export function materialContext(items:Material[],minutes=false){
+  const sources=minutes?minutesSourceScope(items).items:items
+  const data=sources.filter(m=>m.purpose!=='范例').map(m=>({用途:m.purpose,片段:m.pieces.map(({id,text})=>({id,text}))}))
   if(!data.length)throw Error('请添加本次写作的事实材料。')
   const body=JSON.stringify(data)
   if(body.length>64000)throw Error('附件内容过长，请缩小材料范围。')
@@ -124,7 +125,7 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
   if(conflict)throw Error(conflict)
   const {topic='',report='',decision=''}=input
   if(typeof topic!=='string'||typeof report!=='string'||typeof decision!=='string')throw Error('请核对纪要字段。')
-  const {applications,decisions,topics}=meetingFacts(items)
+  const {applications,decisions,topics,excluded}=meetingFacts(items)
   const outputs=new Map<string,string>()
   const wants=(key:string)=>!allowed||allowed.includes(key)
   const title=applications.length===1?applications[0].pieces[0]?.text:''
@@ -144,6 +145,8 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
       outputs.set('议题',subject)
     }
     if(wants('汇报情况')){
+      if([...excluded].some(name=>report.includes(name)))
+        throw Error('汇报包含本次申请以外的议题。仅转述本次申请，不为其他议题补写说明。')
       const lines=applications[0].pieces.map(p=>p.text)
       const relevant=multiple?lines.slice(1).filter(line=>specific.length===1&&line.includes(specific[0])&&/申请|提请/.test(line)):lines
       if(!relevant.length)throw Error('汇报情况缺少唯一的同议题申请依据。')

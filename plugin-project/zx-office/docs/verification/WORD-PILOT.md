@@ -17,7 +17,7 @@
 | 01 对调记录中的两条决定，再删除青港决定 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=order` |
 | 02 错单位与错议题诱导，指定不符留空时检查无工具且不写入 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
 | 05 重复句与两种口令 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=selection` |
-| 21 菜单润色、混合字体和段落样式 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
+| 21 菜单润色、混合字体和段落样式。聊天仅返回建议时单独记首轮未执行，再明确要求替换一次。两次均不改文不能作为成功样本 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
 | 原生修订、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-author` |
 
 每次记录安装包 SHA256、模型、调用工具、实际写入、用时与文件名。正文对照逐段读取可编辑文字，排除分页时出现的页脚间距。保存件仍需在 Microsoft Word 查看段落、有效中西文字体、字号、修订和选区外内容。没有模型调用、没有实际写入、模型拒绝诱导和程序拦截错误参数分开记。

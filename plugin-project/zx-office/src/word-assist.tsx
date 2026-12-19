@@ -96,7 +96,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       if(conflict)return {mode:'answer',sourcesOnly:true,context:materialContext(materials)+'\n本轮仅说明未写入原因。'+conflict}
     }
     const review=mode==='answer'&&minutes.active?minutesReview(materials,minutes.review.slots):''
-    const context=materialContext(materials)+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
+    const context=materialContext(materials,mode==='minutes')+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
     // Recheck file-backed tickets at the write boundary, after model latency.
     const verifySources=async()=>{
       for(const source of items)if(source.zxTicket)await read(source)

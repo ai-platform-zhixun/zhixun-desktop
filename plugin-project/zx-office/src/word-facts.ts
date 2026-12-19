@@ -42,12 +42,41 @@ function corrected(item:Decision,changes:Material[]):Decision{
   return {...item,conflict:true}
 }
 
+// A numbered transcript can cover business outside this application. Retain
+// original passage IDs, and leave unnumbered records and ordinary Q&A intact.
+export function minutesSourceScope(items:Material[]){
+  const titles=items.filter(m=>m.purpose==='申请').map(m=>m.pieces[0]?.text??'')
+  const excluded=new Set<string>()
+  if(!titles.length)return {items,excluded}
+  const scoped=items.map(m=>{
+    if(m.purpose!=='会议记录')return m
+    const headings=m.pieces.map(p=>/(?:^|本次会议)第[一二三四五六七八九十百零0-9]+议题[：:、\s]+([^，。；\s]{2,60})/.exec(p.text)?.[1])
+    const names=new Set(headings.filter((name):name is string=>!!name))
+    if(!names.size)return m
+    let include=true
+    const pieces=m.pieces.filter((_,i)=>{
+      const heading=headings[i]
+      if(heading){
+        let prefix=heading.slice(0,2)
+        while(prefix.length<heading.length&&[...names].some(name=>name!==heading&&name.startsWith(prefix)))
+          prefix=heading.slice(0,prefix.length+1)
+        include=titles.some(t=>t.includes(prefix))
+        if(!include)excluded.add(prefix)
+      }
+      return include
+    })
+    return {...m,pieces}
+  })
+  return {items:scoped,excluded}
+}
+
 // The decision and any assignment are copied from the same chair passage.
 // Never substitute the applicant for an unspecified executor.
 export function meetingFacts(items:Material[]){
   const applications=items.filter(m=>m.purpose==='申请')
   const corrections=items.filter(m=>m.purpose==='勘误')
-  const records=items.filter(m=>m.purpose==='会议记录')
+  const scoped=minutesSourceScope(items)
+  const records=scoped.items.filter(m=>m.purpose==='会议记录')
   const subjects=applications.map(m=>m.pieces[0]?.text??'')
   const candidates=records.flatMap(statements).filter(d=>!subjects.length||subjects.some(s=>s.includes(d.topic)))
   const counts=new Map<string,number>()
@@ -57,7 +86,7 @@ export function meetingFacts(items:Material[]){
   const subjectsByTitle=subjects.flatMap(title=>title.replace(/^关于/,'').split(/(?:的)?(?:上会报告|申请报告|申请[（(]|会议材料)/)[0].split(/[、及]/))
   const topics=[...new Set([...subjectsByTitle,...decisions.map(d=>d.topic)])]
     .filter(t=>t.length>=2&&!decisions.some(d=>d.topic!==t&&t.startsWith(d.topic)))
-  return {applications,decisions,topics}
+  return {applications,decisions,topics,excluded:scoped.excluded}
 }
 
 // Resolve an abbreviation only if its prefix identifies one agenda unambiguously.

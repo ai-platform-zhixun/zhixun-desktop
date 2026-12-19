@@ -33,6 +33,24 @@ test('02 a conditional blank forbids replacing an unsupported request with a dif
   assert.match(draft.minutesFields([f,g],{decision:'G4'},decision,'只补青港检索扩容的决定，若无依据请保留空位。').get(decision[0]),/运维组/)
 })
 
+test('02 a later agenda without an application cannot leak into a report or its writing context',()=>{
+  const app={...a,pieces:lines('明河组件试点申请报告\n项目组申请在 5 个系统试点。')}
+  const record={...b,pieces:lines('合成记录 本次会议第一议题  明河组件验证\n主持人总结  明河组件本次仅同意在测试环境对 2 个系统开展验证。\n第二议题  东岭组件例行升级\n主持人总结  东岭组件按原计划实施。')}
+  const items=[app,record]
+  const report='项目组申请在 5 个系统试点。'
+  const apply=text=>draft.minutesFields(items,{report:text},['汇报情况'])
+  assert.throws(()=>apply(report+'东岭组件未见申请，汇报情况待补。'),/议题/)
+  assert.equal(apply(report).get('汇报情况'),report)
+  assert.doesNotMatch(draft.materialContext(items,true),/东岭|按原计划/)
+  assert.match(draft.materialContext(items,true),/测试环境/)
+  assert.match(draft.materialContext(items),/东岭/)
+  assert.match(draft.materialContext([record],true),/东岭/)
+  const near={...record,pieces:record.pieces.map(p=>({...p,text:p.text.replace('东岭组件','明河网关')}))}
+  assert.doesNotMatch(draft.materialContext([app,near],true),/明河网关/)
+  assert.match(draft.materialContext([app,near],true),/明河组件本次/)
+  assert.match(draft.materialContext([f,g],true),/青港/)
+})
+
 test('01 decisions keep the scope, actor and deadline of each chair statement independently',()=>{
   for(const materials of [[f,g],[g,f],[f,{...g,pieces:[...g.pieces].reverse()}]]){
     const text=result(materials)

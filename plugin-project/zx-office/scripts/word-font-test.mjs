@@ -88,11 +88,17 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     assert.equal(await editor.innerText(),edited)
     inheritedStyle=await choose(inherited)
     await send('请直接润色选中的这句话，写得简洁清楚，保留 API 2。')
+    if(await editor.innerText()===edited){
+      console.log('UNAPPLIED first chat attempt', (await frame.locator('.ai-dock').innerText()).slice(-260))
+      await choose(inherited)
+      console.log('RETRY with explicit replacement request')
+      await send('请润色选中的这句话，并用选区替换工具把精简后的句子直接写入正文，保留 API 2。')
+    }
     const next=await editor.innerText()
     const phrase=next.split('会后保留。')[1].split('多种中文')[0].trim()
     chatPhrase=phrase
     console.log('Chat font',inheritedStyle,phrase)
-    if(phrase===inherited)console.log('No chat change', (await frame.locator('.ai-dock').innerText()).slice(-260))
+    assert.match(phrase,/API 2/)
     assert.notEqual(phrase,inherited)
     assert.equal(next,edited.replace(inherited,phrase))
     assert.deepEqual(await choose(phrase),inheritedStyle)
