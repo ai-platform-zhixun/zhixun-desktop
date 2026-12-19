@@ -1,11 +1,10 @@
+import {requireKw as local} from '../scripts/dev-paths.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
 import {locate,scope,createReport,reviewSkill} from '../src/skills/open-source-review/report.ts'
 import {batches,generateAssessment} from '../src/skills/open-source-review/batch.ts'
 import {officeSkills,wordPacks} from '../src/office-skills.ts'
 import layout from '../src/skills/open-source-review/layout.json' with {type:'json'}
-const local=createRequire(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json',import.meta.url))
 const {Schema}=local('@tiptap/pm/model')
 const {EditorState}=local('@tiptap/pm/state')
 const {undo,history}=local('@tiptap/pm/history')

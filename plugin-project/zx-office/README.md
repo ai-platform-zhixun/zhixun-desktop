@@ -92,6 +92,8 @@ Word 使用卷、文件标识、创建时间和文件摘要识别文件。原生
 
 ## 开发和测试
 
+Node 构建脚本和验收测试通过 [scripts/dev-paths.mjs](scripts/dev-paths.mjs) 定位同级开发资料、固定引擎依赖和合成合同。开发路径仅供本机工具使用，客户端运行时不依赖这些目录。最近文件排序与会话回访共用文件目录模块，历史会话和成果副本分别签发一次性打开凭据。用 `node --test tests/catalog.test.mjs tests/conversation-history.test.mjs` 验证排序、归属与两类凭据隔离。
+
 Node 24.22.2。使用本机已有依赖、开发资料目录 AI_Project_Dev/KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。开发机保留上述离线构建输入。员工端只需兼容的智询桌面版。无需重新安装依赖。
 
 运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。预装清单与集成预览使用同一份归档。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。

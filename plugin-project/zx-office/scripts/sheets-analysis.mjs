@@ -1,10 +1,10 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
-import {join,resolve} from 'node:path'
+import {join} from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {nativePicker} from './native-picker.mjs'
-import {createRequire} from 'node:module'
 
-const zip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const zip=requireKw('jszip')
 export async function verifyChart(target,value){
   const archive=await zip.loadAsync(await readFile(target))
   const charts=archive.file(/^xl\/charts\/chart\d+\.xml$/)

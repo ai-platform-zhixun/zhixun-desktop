@@ -1,10 +1,10 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
-import {join,resolve} from 'node:path'
-import {createRequire} from 'node:module'
+import {join} from 'node:path'
 import {readFile,copyFile} from 'node:fs/promises'
 import {nativePicker} from './native-picker.mjs'
 
-const Zip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const Zip=requireKw('jszip')
 export async function verifyMindMap({page,frame,editor,click,file,out,recent}){
   const composer=frame.locator('.ai-dock textarea:visible').first()
   await composer.evaluate(()=>{

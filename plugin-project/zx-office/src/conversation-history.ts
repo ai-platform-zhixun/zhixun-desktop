@@ -18,13 +18,17 @@ const safeId=(s:unknown):s is string=>typeof s==='string'&&/^[\w-]{1,160}$/.test
 const local=(file:string)=>/^[a-z]:[\\/]/i.test(file)&&!file.slice(2).includes(':')&&!file.includes('\0')
 const lost='会话或原文件已变化，请从文档工作台重新打开。'
 
-function wordFiles(profile:string){
+function wordFiles(profile:string,doc?:string){
   const files=new Map<string,{path:string;identity:string;hash:string}>()
   const file=join(profile,'zx-versions.sqlite')
   if(!existsSync(file))return files
   const db=new DatabaseSync(file,{readOnly:true})
   try{
-    const rows=db.prepare('SELECT d.id,d.identity,d.hash,i.path FROM documents d JOIN identities i ON d.identity=i.identity AND d.hash=i.hash ORDER BY i.rowid').all()
+    const joinFiles='SELECT d.id,d.identity,d.hash,i.path FROM documents d JOIN identities i ON d.identity=i.identity AND d.hash=i.hash'
+    // A single click needs only the latest matching identity for that document.
+    const rows=doc===undefined
+      ? db.prepare(joinFiles+' ORDER BY i.rowid').iterate()
+      : db.prepare(joinFiles+' WHERE d.id=? ORDER BY i.rowid').iterate(doc)
     for(const {id,path,identity,hash} of rows){
       if(typeof id==='string'&&typeof path==='string'&&local(path)&&/\.docx$/i.test(path)&&
         typeof identity==='string'&&typeof hash==='string')files.set(id,{path,identity,hash})
@@ -97,7 +101,7 @@ export async function conversationHistory(profile:string,host:WordHost,words:Wor
     if(typeof key!=='string')throw Error(lost)
     const scope=owned.get(key)
     if(scope){
-      const word=wordFiles(profile).get(scope.doc)
+      const word=wordFiles(profile,scope.doc).get(scope.doc)
       if(!word)return {kind:'docs',...scope,path:''}
       await checkFile(word.path,signal,word)
       words.assertMember(scope.workspace,scope.session)

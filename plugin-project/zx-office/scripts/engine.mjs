@@ -1,3 +1,4 @@
+import {kw, upstream} from './dev-paths.mjs'
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -25,12 +26,10 @@ import {upstreamModules} from './upstream.mjs'
 import {canvasDraft} from './canvas-draft.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
-const kw = resolve(plugin, '../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW')
 const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
 // Pin selected upstream modules without replacing the KW engine.
-const upstream = resolve(kw,'../GenOffice')
 const ribbonRevision = 'fa5b3a04aaaa15781f5ec38645cbbb2f7bb7490f'
 const ui = join(upstream,'packages/ui/src')
 const ribbonFiles = ['ribbon-edge-scroll.tsx','ribbon-fit-motion.ts','ribbon-edge-scroll.css']

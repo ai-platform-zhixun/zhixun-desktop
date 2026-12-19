@@ -1,11 +1,10 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
 import {copyFile,mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {createRequire} from 'node:module'
-import {resolve} from 'node:path'
 
-const zip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const zip=requireKw('jszip')
 
 // Synthetic native file logs exercise the cold path without depending on a recent-files entry.
 export async function historyExamples(profile,out){

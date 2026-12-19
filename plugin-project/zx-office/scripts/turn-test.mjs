@@ -1,9 +1,8 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-const require = createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))
-const JSZip = require('jszip')
+import {join} from 'node:path'
+const JSZip = requireKw('jszip')
 
 const human = '（人工补充：收货联系人为林经理。）'
 const request = '请在文末续写约 500 字的《交付验收细则》，保留前三段不变，末句写“本次验收记录归档完毕。”'

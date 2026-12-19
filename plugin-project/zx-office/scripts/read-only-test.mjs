@@ -1,12 +1,12 @@
+import {requireKw} from './dev-paths.mjs'
 import {apply} from '../dist/index.js'
 import {chooseFile} from '../src/catalog.ts'
-import {createRequire} from 'node:module'
 import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
-const JSZip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const JSZip=requireKw('jszip')
 const dir=await mkdtemp(join(tmpdir(),'zx-preview-'))
 const profile=join(dir,'zx-office','word-preview')
 const home=process.env.DSH_HOME

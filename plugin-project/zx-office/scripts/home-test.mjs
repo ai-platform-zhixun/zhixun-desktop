@@ -1,14 +1,13 @@
+import {wordSample, kw, requireKw as require} from './dev-paths.mjs'
 import {fileAction} from './office-actions.mjs'
 import {professionalHomes} from './professional-homes-test.mjs'
 import {nativePicker} from './native-picker.mjs'
 import {randomUUID} from 'node:crypto'
 import { OfficeService } from '../dist/index.js'
-import { createRequire } from 'node:module'
 import { mkdtemp, rm, writeFile, mkdir, copyFile, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
-const require = createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))
 const { _electron } = require('playwright')
 const temp = await mkdtemp(join(tmpdir(),'zx-probe-'))
 const evidence=process.argv.includes('--word-evidence')
@@ -20,7 +19,7 @@ try {
   const out=resolve(import.meta.dirname,'../.evidence')
   await mkdir(out,{recursive:true})
   const file=join(temp,'contract.docx')
-  await copyFile(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  await copyFile(wordSample,file)
   await mkdir(join(temp,'engine'))
   await writeFile(join(temp,'engine/recent.json'),JSON.stringify(process.argv.includes('--first-visit')?[]:[file]))
   if(process.argv.includes('--mixed')){
@@ -74,7 +73,7 @@ try {
         }
         return ()=>{}
       }}})
-    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
+    `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)

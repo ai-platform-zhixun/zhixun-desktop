@@ -1,3 +1,4 @@
+import {kwSource} from '../scripts/dev-paths.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -37,7 +38,7 @@ test('retry transient empty streams only', () => {
 
 test('native IPC ends idle requests even with pings, cancels once and ignores late callbacks', async t => {
   const file = '/packages/agent-core/src/electron-transport.ts'
-  const source = await readFile(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW' + file, import.meta.url),'utf8')
+  const source = await readFile(kwSource(file),'utf8')
   const ts = protectWriting(file, source.replaceAll('\r\n','\n'), (text,from,to) => {
     assert.equal(text.split(from).length,2)
     return text.replace(from,()=>to)

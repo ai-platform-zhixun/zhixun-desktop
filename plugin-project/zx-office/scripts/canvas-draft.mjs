@@ -1,9 +1,10 @@
+import {devUrl} from './dev-paths.mjs'
 import {withOutlinePreview} from './outline-preview.mjs'
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
-const root=new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice/',import.meta.url)
+const root=new URL('KnowWork-research/GenOffice/',devUrl)
 const folder='apps/slides/src/renderer/'
 const inputs=['App.tsx','styles.css','ai/slides-skill.ts','ai/AiPanel.tsx']
 let upstream

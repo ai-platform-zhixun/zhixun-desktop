@@ -1,3 +1,4 @@
+import {kwSource} from '../scripts/dev-paths.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {modelEvents} from '../src/model.ts'
@@ -26,7 +27,7 @@ import {protectWriting} from '../scripts/writing.mjs'
 
 test('a progressing read-only assessment may pass 180 s but silence still cancels it',async t=>{
   const file='/packages/agent-core/src/electron-transport.ts'
-  const source=readFileSync(new URL('../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW'+file,import.meta.url),'utf8')
+  const source=readFileSync(kwSource(file),'utf8')
   const ts=protectWriting(file,source.replaceAll('\r\n','\n'),(text,from,to)=>text.replace(from,()=>to))
   const {createIpcTransport}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(ts)).toString('base64'))
   t.mock.timers.enable({apis:['setTimeout']})

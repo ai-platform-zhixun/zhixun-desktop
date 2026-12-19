@@ -1,12 +1,12 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {bookSample,measureBookSample} from './slides-long-fixture.mjs'
-import {createRequire} from 'node:module'
-import {join,resolve} from 'node:path'
+import {join} from 'node:path'
 import {nativePicker} from './native-picker.mjs'
 import {fileAction,goHome} from './office-actions.mjs'
 
-const zip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const zip=requireKw('jszip')
 const brief='请从空白文稿直接制作一份完整的 4 页中文 PPT《青禾书店会员日复盘》，给店长开会用。以下是虚构的测试数据。到店 320 人，购买 128 人，购买转化率 40%，新会员 36 人。下月由店长负责试行预约取书。请自行规划大纲，包含封面、数据、发现与下一步行动。只使用上述事实和可编辑文字、图形。白底墨绿，重点数字醒目。不联网、不用图片，不需要提问或确认。'
 
 /** Runs against the packaged editor and the host model. Only UI actions drive generation. */

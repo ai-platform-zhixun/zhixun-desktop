@@ -1,3 +1,4 @@
+import {wordSample, requireKw} from './dev-paths.mjs'
 import {createFile,goHome,fileAction} from './office-actions.mjs'
 /** Isolated Windows acceptance of the versioned installer, using only a synthetic contract. */
 import { execFileSync, spawn } from 'node:child_process'
@@ -7,7 +8,6 @@ import { once } from 'node:events'
 import { createReadStream } from 'node:fs'
 import { zstdDecompressSync } from 'node:zlib'
 import { glob, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -17,8 +17,7 @@ import { nativePicker } from './native-picker.mjs'
 import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
-const lab = resolve(root,'../../AI_Project_Dev/KnowWork-research')
-const {chromium} = createRequire(join(lab,'GenOffice-KW/package.json'))('playwright')
+const {chromium} = requireKw('playwright')
 // The main window has no URL until admission. Attach only to the welcome
 // target first, so Playwright does not wait forever for the empty window.
 async function enterLocalPreview(address){
@@ -150,12 +149,12 @@ try {
     assert.ok(integrated&&live,'Use the isolated candidate and approved model')
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
+  const isolatedIdentity = integrated || process.argv.includes('--sessions') || process.argv.includes('--deck')
+  if (skipKey || isolatedIdentity) env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
   if (skipKey) {
-    env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
     // This profile has no credentials, identity server or model service.
     env.ZHIXUN_MARKET_URL='http://127.0.0.1:1'
-  } else if (integrated || process.argv.includes('--sessions') || process.argv.includes('--deck')) {
-    env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
+  } else if (isolatedIdentity) {
     // Use a random, single-test identity in this disposable profile only.
     const fixture = randomUUID()
     identityServer = createHttpServer((req,res) => {
@@ -203,7 +202,7 @@ try {
   const file = join(profile,'contract.docx')
   await mkdir(engine,{recursive:true})
   if(process.argv.includes('--turn'))await writeFile(join(engine,'app-settings.json'),JSON.stringify({authorName:'人工编辑'}))
-  await copyFile(join(lab,'DualWriteLab/word-run-q6UhC4/original.docx'),file)
+  await copyFile(wordSample,file)
   const neutral=join(profile,'synthetic-minutes.docx')
   const minutesLive=process.argv.includes('--committee-live')
   if(minutesLive){

@@ -1,9 +1,9 @@
+import {requireKw} from './dev-paths.mjs'
 import assert from 'node:assert/strict'
 import {writeFile,readFile} from 'node:fs/promises'
-import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
 import {nativePicker} from './native-picker.mjs'
-const Zip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const Zip=requireKw('jszip')
 
 export async function verifyDisk(page,file,editor){
   const dirty=!!editor&&process.argv.includes('--manual')

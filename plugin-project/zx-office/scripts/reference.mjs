@@ -1,10 +1,11 @@
+import {upstream, kw as engine, wordSample} from './dev-paths.mjs'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join,resolve } from 'node:path'
 import { createRequire } from 'node:module'
 const home=process.argv.includes('--home')
 const main = process.argv.includes('--upstream')
-const kw = resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research',main?'GenOffice':'GenOffice-KW')
+const kw = main ? upstream : engine
 const require = createRequire(join(kw,'package.json'))
 const { _electron } = require('playwright')
 const out = resolve(import.meta.dirname,'../.evidence')
@@ -15,7 +16,7 @@ try {
   await writeFile(join(profile,'app-settings.json'),JSON.stringify({onboardingSeen:true,mcpEnabled:false,autoUpdateCheck:false}))
   const env = { ...process.env,GENOFFICE_LANG:'zh-CN',GENOFFICE_USER_DATA:profile,GENOFFICE_NO_SPARE_VIEW:'1' }
   delete env.ELECTRON_RUN_AS_NODE
-  app=await _electron.launch({executablePath:require('electron'),args:[join(kw,'apps/shell'),...(home?[]:[join(kw,'../DualWriteLab/word-run-q6UhC4/original.docx')])],env})
+  app=await _electron.launch({executablePath:require('electron'),args:[join(kw,'apps/shell'),...(home?[]:[wordSample])],env})
   if(home){
     await new Promise(r=>setTimeout(r,2700))
     for(const [index,win] of app.windows().entries()){

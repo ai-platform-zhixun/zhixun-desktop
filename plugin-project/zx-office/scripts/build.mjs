@@ -1,11 +1,9 @@
+import {kw, requireKw as require} from './dev-paths.mjs'
 import {execFileSync} from 'node:child_process'
-import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { mkdir, copyFile, cp, access, rm, lstat } from 'node:fs/promises'
 import { version } from './version.mjs'
 const root = resolve(import.meta.dirname,'..')
-const kw = resolve(root,'../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW')
-const require = createRequire(join(kw,'package.json'))
 const { build } = require('esbuild')
 const common = { absWorkingDir:root, bundle:true, logLevel:'warning' }
 await cp(join(root,'src/skills/open-source-review/SKILL.md'),join(root,'dist/skills/open-source-review/SKILL.md'))

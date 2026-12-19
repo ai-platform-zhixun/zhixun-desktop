@@ -38,31 +38,35 @@ export function catalog(profile:string){
   const seen=new Set<string>()
   const groups=sources.map(([kind,file,,max])=>readList(join(profile,file))
     .filter(path=>kindOf(path)===kind).slice(0,max).map(path=>entry(path,kind)))
-  const files:ReturnType<typeof entry>[]=[]
+  const files:{row:ReturnType<typeof entry>;id:string;rank:number}[]=[]
   for(let i=0;i<Math.max(...groups.map(rows=>rows.length));i++){
     for(const rows of groups){
       const row=rows[i]
       if(!row)continue
-      const id=canonical(win32.join(row.folder,row.name))
-      if(!seen.has(id)){seen.add(id);files.push(row)}
+      const path=canonical(win32.join(row.folder,row.name))
+      if(seen.has(path))continue
+      seen.add(path)
+      // The order and visit ledgers share the same canonical key. Hash it once, outside the sort.
+      const id=keyOf(path)
+      files.push({row,id,rank:rank.get(id)??Infinity})
     }
   }
-  const index=(file:ReturnType<typeof entry>)=>rank.get(keyOf(canonical(win32.join(file.folder,file.name))))??Infinity
-  files.sort((a,b)=>index(a)-index(b))
+  files.sort((a,b)=>a.rank-b.rank)
   const recoveries=readList(join(profile,'sheets-autosave','unsaved-new.json'))
     .filter(path=>kindOf(path)==='sheets').map(path=>entry(path,'sheets',true))
-  return [...recoveries,...files.map(file=>{
-    const visitedAt=visits.get(keyOf(canonical(win32.join(file.folder,file.name))))
-    return visitedAt?{...file,visitedAt}:file
+  return [...recoveries,...files.map(({row,id})=>{
+    const visitedAt=visits.get(id)
+    return visitedAt?{...row,visitedAt}:row
   })]
 }
 export function noteRecent(profile:string,path:string){
-  if(!kindOf(path))return
+  const kind=kindOf(path)
+  if(!kind)return
   const file=join(profile,orderFile)
   const id=keyOf(canonical(path))
   const temp=file+'.'+process.pid+'.tmp'
   try{
-    if(kindOf(path)==='docs'){
+    if(kind==='docs'){
       const visits=join(profile,visitsFile)
       const others=readList(visits).filter(row=>!row.startsWith(id+':'))
       writeFileSync(temp,JSON.stringify([id+':'+Date.now(),...others].slice(0,100)))
@@ -139,17 +143,20 @@ export function resolveFile(profile:string,kind:Kind,key:string){
   return win32.join(row.folder,row.name)
 }
 
-/** A history item can outlive the recent-files list. Only the host resolves its path. */
-export function grantHistory(profile:string,kind:Kind,path:string){
-  if(kindOf(path)!==kind)throw Error('文件类型已变化，请重新选择。')
+function publishGrant(file:string,target:{path:string}|{folder:string;file:string}){
   const key=randomBytes(32).toString('hex')
-  const file=join(profile,'zx-resume-'+kind+'.json')
   const temp=file+'.'+key
   try{
-    writeFileSync(temp,JSON.stringify({key,path,expires:Date.now()+60000}),{flag:'wx'})
+    writeFileSync(temp,JSON.stringify({key,...target,expires:Date.now()+60000}),{flag:'wx'})
     renameSync(temp,file)
   }finally{try{unlinkSync(temp)}catch{/* Published atomically. */}}
   return key
+}
+
+/** A history item can outlive the recent-files list. Only the host resolves its path. */
+export function grantHistory(profile:string,kind:Kind,path:string){
+  if(kindOf(path)!==kind)throw Error('文件类型已变化，请重新选择。')
+  return publishGrant(join(profile,'zx-resume-'+kind+'.json'),{path})
 }
 
 /** The isolated renderer can redeem a single host-issued copy, never pass a path. */
@@ -157,12 +164,7 @@ export function grantCopy(profile:string,kind:'sheets'|'slides',file:string){
   const folder=basename(dirname(file))
   if(!/^[0-9a-f]{64}$/.test(folder)||dirname(dirname(file))!==join(profile,'deliveries')||
      !file.endsWith(kind==='sheets'?'.xlsx':'.pptx'))throw Error('成果副本位置无效。')
-  const key=randomBytes(32).toString('hex')
   const dest=join(profile,'deliveries','open-'+kind+'.json')
-  const temp=dest+'.'+key
-  try{
-    writeFileSync(temp,JSON.stringify({key,folder,file:basename(file),expires:Date.now()+60000}),{flag:'wx'})
-    renameSync(temp,dest)
-  }finally{try{unlinkSync(temp)}catch{/* Already published. */}}
+  const key=publishGrant(dest,{folder,file:basename(file)})
   return {key,kind}
 }

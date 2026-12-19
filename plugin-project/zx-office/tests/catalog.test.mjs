@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,rmSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {catalog,chooseFile,noteRecent,resolveFile} from '../src/catalog.ts'
+import {catalog,chooseFile,grantCopy,grantHistory,noteRecent,resolveFile} from '../src/catalog.ts'
 
 function fixture(t){
   const root=mkdtempSync(join(tmpdir(),'zx-catalog-'))
@@ -31,6 +31,18 @@ test('merge preserves same-named files in different folders, filters unknown pat
   writeFileSync(join(root,'slides-recent.json'),'{broken')
   assert.equal(catalog(root).length,3)
   assert.throws(()=>resolveFile(root,'slides',list[2].key))
+})
+
+test('history and delivery grants for the same editor remain independent and single-use',t=>{
+  const root=fixture(t)
+  const file=join(root,'deliveries','a'.repeat(64),'copy.xlsx')
+  mkdirSync(join(root,'deliveries'),{recursive:true})
+  const history=grantHistory(root,'sheets','C:\\reports\\original.xlsx')
+  const copy=grantCopy(root,'sheets',file)
+  assert.equal(resolveFile(root,'sheets',copy.key),file)
+  assert.throws(()=>resolveFile(root,'sheets',copy.key))
+  assert.equal(resolveFile(root,'sheets',history),'C:\\reports\\original.xlsx')
+  assert.throws(()=>resolveFile(root,'sheets',history))
 })
 
 test('local picker grants only the selected editor a one-use key, recovery entries stay separate',t=>{

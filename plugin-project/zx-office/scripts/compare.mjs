@@ -1,3 +1,4 @@
+import {upstream as repo, wordSample} from './dev-paths.mjs'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { mkdir, copyFile, writeFile, readFile, access } from 'node:fs/promises'
@@ -5,7 +6,6 @@ import { resolve, join } from 'node:path'
 import { createRequire } from 'node:module'
 import { once } from 'node:events'
 
-const repo = resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice')
 const profile = resolve(import.meta.dirname,'../.evidence/reference-profile')
 const doc = resolve(profile,'../原版对照.docx')
 const app = join(repo,'apps/shell')
@@ -13,7 +13,7 @@ const electron = createRequire(join(repo,'package.json'))('electron')
 await access(join(app,'out/main/index.js'))
 await mkdir(profile,{recursive:true})
 try {
-  await copyFile(join(repo,'../DualWriteLab/word-run-q6UhC4/original.docx'),doc,constants.COPYFILE_EXCL)
+  await copyFile(wordSample,doc,constants.COPYFILE_EXCL)
 } catch (err) {
   if (err.code !== 'EEXIST') throw err
 }
