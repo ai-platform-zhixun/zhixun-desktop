@@ -7,7 +7,9 @@
 | 三端如何分配权限、路由和执行职责 | [办公运行架构](architecture/OFFICE-ARCHITECTURE.md) |
 | 上传多份材料、处理大文件、控制模型输入 | [Word 材料写作实施方案](word/WORD-MATERIALS.md) |
 | 选区、修订、核对依据和原件保护 | [主笔辅助](word/WORD-COWRITING.md) |
-| 文档与对话隔离的历史验证 | [Word 会话验收](verification/WORD-SESSIONS.md) |
+| 三端如何隐藏历史、全局检索、恢复上下文和切换模型 | [会话与模型选择](architecture/CONVERSATIONS.md) · [三端回访验收](verification/OFFICE-CONVERSATIONS.md) |
+| 表格重算、演示草稿、停止与恢复 | [Excel 与 PPT 的编辑及恢复](architecture/SHEETS-AND-SLIDES.md) |
+| 早期 Word 会话隔离与迁移 | [Word 历史验收](verification/WORD-SESSIONS.md) |
 | 上会材料如何生成对应文稿 | [开源引入评估](word/templates/OPEN-SOURCE-REVIEW.md) · [技术架构委员会纪要](word/templates/COMMITTEE-MINUTES.md) |
 | 哪些能力经过了实测 | [办公运行架构验收](verification/OFFICE-VERIFICATION.md) · [材料写作验收](verification/WORD-MATERIALS.md) |
 

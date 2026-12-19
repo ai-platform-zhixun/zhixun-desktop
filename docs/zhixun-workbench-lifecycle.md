@@ -46,24 +46,30 @@
 
 - 每个员工使用独立的本地配置。工作台声明新会话的固定归属，由宿主管理工作区。Word 首次使用时按配置下的固定目录 zx-office/workspace 幂等登记文档工作区。新会话只能创建在这里。工作区失效时停止写入，禁止退回主聊默认工作区。停用保留宿主会话和索引。无需按文件创建工作区。
 - 按员工配置、工作台和业务对象查找关联，逐条检查原工作区权限。旧会话及成果沿用原归属，接续新对话只带核对后的摘要。Word 侧栏只显示本文会话、切换和新对话，不展示工作区或跳转主聊。可在侧栏每次向前回看 200 条可见文本消息。一个文件可以关联多条会话。成果卡优先续接来源。打开本地文件时，按文件身份恢复上次查看的会话，原会话无权访问或无选择记录时使用最近可用的一条。标题栏时钟图标展开历史，原生新对话图标打开空白输入。首次发送才创建会话并更新选择。另存到新位置独立归组。
-- 宿主是聊天记录的唯一权威来源。关联表仅存定位信息。读写和异步回执都要复核工作区成员、对象身份及任务归属。已归档或无权访问的会话不可写入。
+- 宿主管理 Word 会话，文件关联表只保存定位信息。Excel 和 PPT 使用员工配置内各自的原生文件对话。主聊列表默认隐藏工作台专属会话，保留普通聊天的来源会话。全局搜索按归属交回对应编辑器。读写和异步回执复核工作区成员、对象身份及任务归属。已归档或无权访问的会话不可写入。详见[会话与模型选择](../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md)。
 - 优先保留当前选区、近期完整问答和员工确认的任务摘要。接续对话在员工核对摘要后创建，新对话默认不带历史。上下文预算不能用来删除原消息。历史版本只读查看，不自动导入。记忆仅取本次允许的偏好，禁止自动把文件正文写入长期记忆。
 - 本地引擎只监听回环地址，按进程分配临时令牌。主进程负责授权和模型调用，日志不得包含令牌、正文和敏感路径。MCP 保持关闭。
 
 ## 现有实现和验收
 
-| 组件 | 当前范围 |
-| --- | --- |
-| 工作台抽屉 | `dsh-worktable` 随客户端交付。个人工作台随容器加载，文档、数图和代码知识由各自面板决定可见性 |
-| 文档工作台 | `zx-office` 独立归档随客户端预装，Word 已接入宿主会话。Excel、PPT 暂保留自己的历史。记忆管理 Lite 预装，智询上下文选装 |
-| 原生运行时 | v0.14.0 归档包含三种编辑器和两项 Windows 原生程序。复用兼容智询桌面版的 Electron 和 koffi。桌面启动器只加载客户端内同版本的受信引擎。更新引擎需配套更新客户端，旧桌面版仅安装归档无法获得启动能力 |
-| 发布范围 | 归档可单独校验、留存和装配。市场上架、签名发布、任意版本热更新、企业环境卸载重装和所有工作台迁移均须分别验收 |
+| 入口和交付方式 | 离线条件与数据归属 | 停用与恢复时核对 |
+| --- | --- | --- |
+| [抽屉与个人工作台](../plugin-project/dsh-worktable/01_content/src/client/published.tsx)随客户端预装 | 个人工作台随容器加载，其他入口取决于实际注册的面板。快捷方式只改变导航。 | 释放入口和订阅，重启后不重复注册，不因移除快捷入口删除业务文件。 |
+| [文档工作台](../plugin-project/zx-office/docs/README.md)随客户端预装 | 单面板提供文字、表格、演示及模板中心。离线归档含三个编辑器、表格引擎和剪贴板助手。模型调用经宿主连接获准内网。 | 先处理未保存内容，保留原件、宿主会话和本机文件对话。恢复前核对文件归属、宿主与受信引擎版本。 |
+| [数图工作台](../plugin-project/zx-visual-workbench/docs/ARCHITECTURE.md)按需装配 | 作品、修订和元数据按项目保存，随包提供图表资源。 | 保留作品及版本引用，重新启用后按原项目复核，不能用示例数据替代原数据。 |
+| [代码知识工作台](../plugin-project/zx-code-workbench/docs/部署与回滚.md)选装 | 使用获准的项目、离线引擎和分项目知识目录。源码、索引和笔记不随插件分发。 | 停用入口与撤销源码访问分开处理。重启核对项目身份和索引代次，撤权检查导出副本。 |
+| [数据治理工作台](../plugin-project/zx-governance/README.md)选装 | 演练可离线使用。实库需配置获准的 WeKnora 候选库，任务按员工配置隔离。 | 停用保留任务。恢复后核对库、文档版本和授权。本工作台的验收通过不授予企业发布权限。 |
+
+交付范围以[预装清单](../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)及签名制品为准。记忆管理 Lite 预装，智询上下文选装。[整合预览](../scripts/zhixun-preview-manifest.mjs)可加入试点插件，但会校验抽屉和办公插件的清单、基线及源码版本。版本不一致时先确认构建目标，按[办公插件说明](../plugin-project/zx-office/README.md)使用对应的候选环境，不直接改写正式清单。
+
+预览可见、独立归档检查通过、正式渠道发布和终端核验分别记录。桌面启动器只加载客户端内同版本的受信办公引擎。更新引擎时需配套更新客户端。
 
 在具备[离线构建输入](../plugin-project/zx-office/README.md)的 Windows x64 开发机使用 Node 24.22.2。以下命令从仓库根目录执行，验证预装清单、抽屉启停、独立归档和会话。桌面验收需先按插件说明生成对应版本的候选安装包。host-roundtrip 使用本机模拟身份与合成回复检查真实宿主写入。最后一条只在确认宿主已配置获准的企业内网模型时执行。
 
 ```powershell
 python scripts/verify-offline-archives.py --desktop --layout
-node --import tsx apps/desktop/scripts/prepare-package-set.ts --check-plugin plugin-project/zx-office/release/zx-office-0.14.0.tgz
+$version = (Get-Content -LiteralPath plugin-project/zx-office/package.json -Raw -Encoding utf8 | ConvertFrom-Json).version
+node --import tsx apps/desktop/scripts/prepare-package-set.ts --check-plugin "plugin-project/zx-office/release/zx-office-$version.tgz"
 node scripts/verify-workbench-lifecycle.mjs
 node --test apps/desktop/tests/office-inventory.test.mjs plugin-project/dsh-worktable/04_test/published-lifecycle.test.mjs
 Set-Location plugin-project/zx-office

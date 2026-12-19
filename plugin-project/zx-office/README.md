@@ -74,6 +74,8 @@ src/sheets.tsx 管理工作台底部状态栏和文件操作。scripts/sheets.mj
 
 ## 工作台聊天记录
 
+查阅[三端会话与模型规则](docs/architecture/CONVERSATIONS.md)、[Excel 与 PPT 的编辑及恢复](docs/architecture/SHEETS-AND-SLIDES.md)和[候选包验收范围](docs/verification/OFFICE-CONVERSATIONS.md)。源码版本、已验候选和员工实际安装版本分别核对。
+
 Word 首次使用时由宿主登记固定的文档工作区。新会话归入该工作区，前台主聊切换不改变归属。助手仅列当前文件有权访问的会话，不显示工作区选择。成果卡「用 Word 打开」沿用来源会话并编辑工作副本。原有文件预览仍然可用。打开文件不会创建聊天。本地重开自动恢复上次查看的会话。若尚无选择记录或原会话已失效，恢复最近可用的一条。点击助手标题栏时钟图标查看本文历史，勾选表示当前会话，按 Esc 或点击正文关闭。原生「新对话」图标打开空白对话，首次发送才创建独立会话。仅点击图标不会丢失上次的选择。旧会话继续写回原工作区，归档或移除的会话不再供 Word 选择。
 
 Word 使用卷、文件标识、创建时间和文件摘要识别文件。原生保存确认成功后延续身份。未命名文档使用临时标识，首次保存时绑定。另存到不同位置后独立使用。桌面配置目录内的 `zx-office/word-preview/word-links.sqlite` 保存工作区、文件、会话和消息定位信息。正文、摘要和指令保留在智询原会话中。侧栏每次显示 200 条可见文本消息，点「查看更早消息」在当前编辑器中继续回看。MCP 保持关闭。
@@ -96,7 +98,7 @@ Node 构建脚本和验收测试通过 [scripts/dev-paths.mjs](scripts/dev-paths
 
 Node 24.22.2。使用本机已有依赖、开发资料目录 AI_Project_Dev/KnowWork-research/GenOffice-KW 五补丁版 c5fe4804f1f54c0a79defd3c9160983946ee7359、Electron 43.8.10、本地 Windows 离线打包缓存与匹配的 primary-runtime。构建前在技能管理器目录运行 `npm.cmd run build:office`，准备好工作台、侧栏和市场的当前发布包。设置 DSH_DESKTOP_PACKAGE_CACHE_DIR 和 DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR 指向本机缓存和运行时。开发机保留上述离线构建输入。员工端只需兼容的智询桌面版。无需重新安装依赖。
 
-运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。预装清单与集成预览使用同一份归档。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
+运行 `npm.cmd run pack:offline` 生成独立插件。插件包含三种编辑器、Web 预加载文件、XLSX 引擎和剪贴板助手，复用兼容桌面版的 Electron。常规整合预览核对预装清单中的办公插件及开发基线。未纳入预装的候选包使用对应的隔离构建清单，核对兼容宿主、版本和摘要后单独验收。仅替换页面预览资源无法更新已打包的客户端。用 `node scripts/native-test.mjs --turn --review-focus` 验证人机同写、修订定位、气泡替换及撤销，用 `node scripts/native-test.mjs --markup-pages` 验证分页、单条删除和格式修订。所有预览窗口退出后可用 `node scripts/desktop-test.mjs --published --turn --review-focus` 在独立数据目录验收桌面版。
 
 ### PPT 从空白文稿生成
 

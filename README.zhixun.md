@@ -25,6 +25,19 @@ zhixun-desktop/
 
 企业市场的 Host 集成位于 `apps/desktop-host/src/enterprise-market/`，服务端位于同级本地工程 `../zhixun-server/`。开发目录和交付边界见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
+## 设计与实施状态
+
+从[四层职责与工作台清单](docs/zhixun-workbench-lifecycle.md)查入口、数据归属和停用行为。各专业工作台的设计与验收由所属插件维护。
+
+| 需要做的判断 | 设计与证据 |
+| --- | --- |
+| 从哪里进入办公编辑器，怎样接着上次的工作 | [会话、搜索与模型](plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) · [三端回访验收](plugin-project/zx-office/docs/verification/OFFICE-CONVERSATIONS.md) |
+| 如何验证文件编辑结果 | [办公设计目录](plugin-project/zx-office/docs/README.md) · [Excel 与 PPT 的编辑及恢复](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) |
+| 数图作品怎样组织和验收 | [产品设计](plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [画布验收](plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md) |
+| 代码知识如何部署、撤权和回滚 | [工程交付索引](plugin-project/zx-code-workbench/docs/README.md) · [部署与回滚](plugin-project/zx-code-workbench/docs/部署与回滚.md) |
+| 数据治理怎样从演练切换到实库 | [治理设计](docs/superpowers/specs/2026-12-19-governance-design.md) · [集成边界](plugin-project/zx-governance/docs/integration.md) · [验收记录](plugin-project/zx-governance/docs/acceptance.md) |
+| 哪些版本已进入员工环境 | [预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)决定构建输入。[服务端发布和终端验收](https://github.com/ai-platform-zhixun/zhixun-server/blob/main/docs/client-release-flow.zh.md)说明如何核对渠道目标与设备清单。 |
+
 ## 企业市场文档
 
 | 使用场景 | 入口 |
