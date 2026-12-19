@@ -42,7 +42,7 @@ export function withWordSessions(source,replace){
           }`)
   change('        onText: (text) => patchLastAssistant({ text }),',
     '        onText: (text) => { patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
-  after('        onError: (error) => {',`          if(zxUnified)zxEnd(lastMutation.current?'生成失败，已有修改未保存。':'生成失败，请重试。')`)
+  after('        onError: (error) => {',`          if(zxUnified)zxEnd(editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')??(lastMutation.current?'生成失败，已有修改未保存。':'生成失败，请重试。'))`)
   change('import { IconNewChat, IconSidebarCollapse }','import { IconClock, IconNewChat, IconSidebarCollapse }')
   change('          {(chat.length > 0 || historicChat.length > 0) && (',`          {zxUnified&&zxHistoryButton()}
           {(zxUnified || chat.length > 0 || historicChat.length > 0) && (`)

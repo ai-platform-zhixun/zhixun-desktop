@@ -30,8 +30,13 @@ try {
     await page.waitForFunction(id=>window.log.some(v=>v.id===id),id,{timeout:5000})
     return page.evaluate(id=>window.log.find(v=>v.id===id),id)
   }
-  await word.locator('.ProseMirror').first().click()
+  // The editable surface mounts before the host finishes opening the draft.
+  await page.waitForFunction(()=>window.log.some(event=>event.type==='zx-office'&&event.state?.ready))
+  const editor=word.locator('.ProseMirror').first()
+  await editor.click()
+  await editor.focus()
   await page.keyboard.insertText('45 天内付款。')
+  await editor.getByText('45 天内付款。',{exact:true}).first().waitFor({timeout:5000})
   const read = (await call('a','read',{index:0})).value
   assert.equal(read.text,'45 天内付款。')
   await page.keyboard.press('End')

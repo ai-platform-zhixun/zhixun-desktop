@@ -70,13 +70,12 @@ export async function* modelEvents(host:ModelHost|undefined,input:Request, signa
     previous.toolCalls?.length===1&&result.results.length===1){
     const receipt=result.results[0]
     const call=previous.toolCalls[0]
-    const minutes=call.name==='draft_minutes'&&/^已填写 [1-3] 处，未保存。已填写((?:议题|汇报情况|会议结论及意见)(?:、(?:议题|汇报情况|会议结论及意见)){0,2})。其他内容保留，停止调用工具。$/.exec(receipt.output)
     const report=call.name==='fill_assessment'&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(receipt.output)
-    if(!receipt.isError&&receipt.id===call.id&&(minutes||report)){
+    if(!receipt.isError&&receipt.id===call.id&&report){
       signal.throwIfAborted()
       if(!words)throw Error('本轮未绑定。')
       words.modelContext(input.zxRun)
-      const text=minutes?'已填写'+minutes[1]+'，尚未保存。其他内容已保留。请核对后另存。':receipt.output+'请核对修改内容和待核事项，确认后另存。'
+      const text=receipt.output+'请核对修改内容和待核事项，确认后另存。'
       yield {type:'delta',text}
       yield {type:'done',stopReason:'stop'}
       return

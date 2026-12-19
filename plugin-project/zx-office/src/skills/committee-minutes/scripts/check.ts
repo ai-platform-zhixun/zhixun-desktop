@@ -12,6 +12,7 @@ const places:Record<string,Key[]>={
   主持人:['Brief','Chair'],议题:['Brief'],汇报情况:['Brief'],会议结论及意见:['Resolution'],
   参会人员:['Attendees'],记录人:['Record'],分送范围:['Copies'],打字人:['Print'],校对人:['Print'],份数:['Print']
 }
+export const minuteFields=Object.freeze(Object.keys(places))
 const date=/^(\d{4})年(\d{1,2})月(\d{1,2})日$/
 function validDate(s:string){
   const match=date.exec(s)

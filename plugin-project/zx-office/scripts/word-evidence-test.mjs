@@ -89,7 +89,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     const {verifyWordAuthor}=await import('./word-author-test.mjs')
     return verifyWordAuthor({page,frame,editor,home,target,replay,selectText,out})
   }
-  if(replay)await editor.evaluate(()=>{
+  if(replay&&!process.argv.includes('--word-minutes-scope'))await editor.evaluate(()=>{
     const listeners=new Set()
     let injected=0
     Object.assign(window.desktop,{
@@ -126,9 +126,9 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
   if(process.argv.includes('--word-minutes-scope')){
-    assert.ok(!replay&&draft,'Use --integrated --live --word-draft')
+    assert.ok(replay||draft,'Use --integrated --live --word-draft')
     const {verifyMinutesScope}=await import('./word-minutes-test.mjs')
-    return verifyMinutesScope({page,frame,editor,home,selectText,out})
+    return verifyMinutesScope({page,frame,editor,home,selectText,out,replay})
   }
   if(draft){
     const uploads=[]

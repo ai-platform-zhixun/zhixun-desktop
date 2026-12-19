@@ -1,6 +1,6 @@
 import {meetingFacts,namedTopics} from './word-facts.ts'
 
-export type Purpose='申请'|'勘误'|'会议记录'|'范例'|'待确认'
+export type Purpose='申请'|'勘误'|'会务确认'|'会议记录'|'范例'|'待确认'
 export type Passage={id:string;location:string;text:string}
 export type Material={name:string;digest:string;purpose:Purpose;pieces:Passage[]}
 export type Finding={reason:string;quotes:Passage[];replacement?:string}
@@ -10,7 +10,9 @@ export function lines(text:string){
 }
 
 export function identify(name:string,text:string):Purpose{
-  if(/范例|示例|上期/.test(name))return '范例'
+  const title=text.split('\n')[0]
+  if(/范例|示例|上期/.test(name)||/上期|范例|样稿/.test(title))return '范例'
+  if(/(?:经办人|会务)(?:信息)?(?:确认|核对)单/.test(title))return '会务确认'
   if(/勘误单|更正单/.test(text.split('\n')[0]))return '勘误'
   if(/主持人总结|主持人小结|会议决议|会议转录|会议记录|录音整理|现场速记/.test(text))return '会议记录'
   if(/申请|提请|请.*审议/.test(text))return '申请'

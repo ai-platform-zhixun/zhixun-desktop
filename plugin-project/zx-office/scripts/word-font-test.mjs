@@ -27,7 +27,8 @@ async function fixture(){
 export async function verifyWordFonts({page,selectText,out,replay}){
   const id=randomUUID()
   const source=join(out,'font-source-'+id+'.docx')
-  const saved=join(out,'font-saved-'+id+'.docx')
+  const tracked=process.argv.includes('--font-tracked')
+  const saved=join(out,(tracked?'font-tracked-':'font-saved-')+id+'.docx')
   const bytes=await fixture()
   await writeFile(source,bytes,{flag:'wx'})
   const frame=page.frameLocator('iframe.zx-office-frame:visible')
@@ -39,7 +40,8 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await open(source)
   if(replay)await observeWordStream(editor,true)
   const track=frame.locator('.ai-track-btn')
-  if(await track.getAttribute('aria-pressed')==='true')await track.click()
+  if((await track.getAttribute('aria-pressed')==='true')!==tracked)await track.click()
+  assert.equal(await track.getAttribute('aria-pressed'),String(tracked))
   const original=await editor.innerText()
   const card=frame.locator('.zx-evidence')
   const toolbar=frame.locator('.zx-ask-group')
@@ -64,6 +66,41 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await card.getByRole('button',{name:'采用'}).click({timeout:5000})
   const edited=await editor.innerText()
   assert.notEqual(edited,original)
+  if(tracked){
+    const revisions=editor.locator('[data-ins-author="智询"],[data-del-author="智询"]')
+    const styles=()=>revisions.evaluateAll(nodes=>nodes.flatMap(node=>{
+      const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT)
+      const rows=[]
+      while(walker.nextNode()){
+        const style=getComputedStyle(walker.currentNode.parentElement)
+        rows.push([style.fontFamily,style.fontSize])
+      }
+      return rows
+    }))
+    const verify=async()=>{
+      await revisions.first().waitFor({state:'attached'})
+      const runs=await styles()
+      console.log('Revision font runs',runs.length,'insertions',await editor.locator('[data-ins-author="智询"]').count())
+      assert.ok(runs.length)
+      for(const run of runs)assert.deepEqual(run,before)
+      const text=await editor.innerText()
+      assert.ok(text.startsWith('会前保留。')&&text.endsWith(original.slice(original.indexOf('会后保留。'))))
+    }
+    await verify()
+    await page.keyboard.press('Control+z')
+    await revisions.first().waitFor({state:'detached'})
+    assert.equal(await editor.innerText(),original)
+    await page.keyboard.press('Control+y')
+    await verify()
+    await Promise.all([fileAction(page)('另存为'),nativePicker(saved)])
+    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    await goHome(page)
+    await open(saved)
+    await verify()
+    assert.deepEqual(await readFile(source),bytes)
+    console.log('PASS tracked font undo, redo, save and reopen',basename(saved))
+    return
+  }
   const replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
   assert.equal(edited,original.replace(sentence,replacement))
   assert.deepEqual(await choose(replacement),before)

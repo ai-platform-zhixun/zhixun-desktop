@@ -74,7 +74,7 @@ try {
         return ()=>{}
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
-  await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')])
+  await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')||process.argv.includes('--word-minutes-scope')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -94,6 +94,12 @@ try {
       const previous=window.fetch
       window.fetch=async(url,init)=>{
         const input=JSON.parse(init?.body||'{}')
+        if(window.checkTasks){
+          if(input.op==='documentWorkspace')return Response.json({value:'fixture'})
+          if(['documentSessions','officeRoute','officeDiscover'].includes(input.op))return Response.json({value:[]})
+          if(input.op==='start')return Response.json({value:{session:input.session||crypto.randomUUID(),run:crypto.randomUUID()}})
+          if(['check','finish','cancel','bind','saved','progress'].includes(input.op))return Response.json({value:true})
+        }
         return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)
       }
     })

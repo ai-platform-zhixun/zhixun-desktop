@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {modelEvents} from '../src/model.ts'
 import {readFileSync} from 'node:fs'
 import {identify,lines,evidenceScope,resolveFinding} from '../src/word-evidence.ts'
 import * as draft from '../src/word-draft.ts'
@@ -96,8 +95,9 @@ test('12 an approved correction passage and its chair passage address the same f
   assert.equal(apply('K2',[a,k]),undefined)
   const unsigned={...k,pieces:k.pieces.map(p=>({...p,text:p.text.replace('已由主持人核准','未经主持人核准')}))}
   assert.equal(apply('K2',[a,b,unsigned]),undefined)
-  const tool=draft.minutesTool([field],[a,b,k])
-  assert.deepEqual(tool.inputSchema.properties.decision.enum,['','B4','K2'])
+  const planned=draft.planMinutes([a,b,k],'只补会议结论',{[field]:[{}]})
+  assert.equal(planned.local,true)
+  assert.equal(planned.values({decision:'unknown'}).get(field),apply('K2'))
 })
 
 test('unapproved corrections are never applied',()=>{
@@ -116,29 +116,14 @@ test('single-sentence evidence must match both the selected agenda and proposal 
 
 test('04 one authorized field requires one input and no unrelated draft data',()=>{
   const keys=['汇报情况']
-  assert.deepEqual(draft.minutesTool(keys).inputSchema.required,['report'])
-  assert.deepEqual(Object.keys(draft.minutesTool(keys).inputSchema.properties),['report'])
+  assert.deepEqual(draft.minutesTool(false).inputSchema.required,['report'])
+  assert.deepEqual(Object.keys(draft.minutesTool(false).inputSchema.properties),['report'])
   assert.deepEqual([...draft.minutesFields([a,b],{report:input.report},keys).keys()],keys)
   const resolution=['会议结论及意见']
-  assert.deepEqual(draft.minutesTool(resolution).inputSchema.required,['decision'])
+  assert.deepEqual(draft.minutesTool(true).inputSchema.required,[])
   const all=draft.minutesFields([f,g],{decision:'G3'},resolution,'分议题写入决定、责任人和期限')
   assert.match(all.get(resolution[0]),/松桥.*青港/)
   assert.equal(draft.minutesFields([f,g],{decision:'G3'},resolution,'分议题写入决定、责任人和期限').size,1)
-})
-
-test('a successful minutes tool is acknowledged without a second model draft',async()=>{
-  const output='已填写 1 处，未保存。已填写会议结论及意见。其他内容保留，停止调用工具。'
-  const collect=patch=>Array.fromAsync(modelEvents(undefined,{
-    system:'',zxRun:'bound',zxNoHistory:true,tools:[],messages:[
-      {role:'assistant',text:'',toolCalls:[{name:'draft_minutes',id:'a',input:{}}]},
-      {role:'tool',results:[{id:'a',output,...patch}]}
-    ]
-  },new AbortController().signal,{modelContext:id=>assert.equal(id,'bound')}))
-  const result=await collect({})
-  assert.deepEqual(result.map(e=>e.type),['delta','done'])
-  assert.match(result[0].text,/会议结论及意见.*未保存/)
-  assert.doesNotMatch(result[0].text,/停止调用/)
-  for(const patch of [{id:'b'},{isError:true},{output:'已保存。'}])assert.equal((await collect(patch))[0].type,'error')
 })
 
 test('09 distinguish fillable topic, missing meeting date and conflicting conclusions',()=>{

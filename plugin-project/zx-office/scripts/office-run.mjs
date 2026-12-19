@@ -4,11 +4,42 @@ export function withOfficeRun(file,source,replace){
   if(!file.endsWith('/packages/agent-core/src/loop.ts'))return source
   const change=(a,b)=>{source=replace(source,a,b)}
   change('  private startTurn(retriesUsed = 0): void {',`  private zxRun
+  private zxMinutes
   private zxModelTurn?: string
   private startTurn(retriesUsed = 0): void {`)
   change('    this.running = true',`    this.running = true
+    this.zxMinutes=this.options.zxEditor==='docs'?this.options.skill.zxMinutes:undefined
     this.zxModelTurn=this.options.zxEditor==='sheets'||this.options.zxEditor==='slides'?crypto.randomUUID():undefined
     this.zxRun=this.options.zxOffice?.begin(this.options.zxEditor,instruction)`)
+  // Deterministic minutes use the same authorization, snapshot, undo and
+  // execution loop. Empty plans settle without starting a transport.
+  change('      this.handle = this.options.transport.stream(',`      if(this.zxMinutes?.local){
+        const tools=this.zxRun?.offer(this.options.skill.tools)??[]
+        if(tools.length===1&&tools[0].name==='draft_minutes')
+          this.toolCalls.push({id:crypto.randomUUID(),name:'draft_minutes',input:{}})
+        queueMicrotask(()=>{
+          if(generation===this.generation&&this.running&&!this.cancelled)this.settleTurn()
+        })
+        return
+      }
+      this.zxMinutes?.mark('model')
+      this.handle = this.options.transport.stream(`)
+  change('            this.toolCalls.push(call)',`            this.zxMinutes?.mark('arguments')
+            this.toolCalls.push(call)`)
+  change('            if ((retryEmpty || retryDrop) && !this.cancelled) {',`            if(this.zxMinutes)error=this.zxMinutes.end(/超时|timeout/i.test(error)?'timeout':'failed')
+            if (!this.zxMinutes && (retryEmpty || retryDrop) && !this.cancelled) {`)
+  change('    const toolCalls = this.toolCalls',`    const toolCalls = this.toolCalls
+    if(this.zxMinutes&&!this.cancelled){
+      if(toolCalls.length>1||toolCalls.some(call=>call.name!=='draft_minutes')||this.turnStopReason==='max_tokens')
+        toolCalls.length=0
+      if(!toolCalls.length)this.turnText=this.zxMinutes.end()
+    }`)
+  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes){
+      this.toolCalls=[]
+      return this.finishTurn()
+    }
+
+    // Bad-input retries hit the cap:`)
   change('          messages: [...this.history],','          zxModelTurn: this.zxModelTurn,\n          messages: [...this.history],')
   change('            this.options.skill.systemPrompt +',`            this.options.skill.systemPrompt + (this.zxRun?.system??'') +`)
   change('tools: this.finalizing ? [] : this.options.skill.tools,',
@@ -28,5 +59,5 @@ export function withOfficeRun(file,source,replace){
       // Models often`)
   const end='this.running = false'
   if(!source.includes(end))throw Error('Missing agent termination boundary')
-  return source.replaceAll(end,"this.zxRun?.finish('',this.cancelled?'cancelled':'failed'); this.running = false")
+  return source.replaceAll(end,"this.zxMinutes?.end(this.cancelled?'cancelled':'failed'); this.zxMinutes=undefined; this.zxRun?.finish('',this.cancelled?'cancelled':'failed'); this.running = false")
 }

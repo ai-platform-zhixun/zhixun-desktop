@@ -45,15 +45,15 @@ test('04 intersect requested fields with live slots, forbid fallback to a broade
     ['请只补意见',['会议结论及意见']],
     ['请分议题写入决定、责任人和期限',['会议结论及意见']],
     ['填入议题、汇报和决定，不改其他字段',['议题','汇报情况','会议结论及意见']],
-    ['起草完整纪要，不要填写议题',['汇报情况','会议结论及意见']],
+    ['起草完整纪要，不要填写议题',['单位','汇报情况','会议结论及意见']],
   ]){
     assert.equal(draft.writingMode(prompt,true,false),'minutes',prompt)
     assert.deepEqual(Object.keys(draft.minutesSlots(prompt,slots)),expected,prompt)
   }
-  assert.throws(()=>draft.minutesSlots('请给纪要填写会议日期',slots))
+  assert.deepEqual(draft.minutesSlots('请给纪要填写会议日期',slots),{})
   assert.equal(draft.writingMode('只补意见',false,false),'minutes')
   assert.equal(draft.writingMode('补全会议结论，前面保留',false,false),'minutes')
-  for(const prompt of ['只填日期','只填写会议结论','只补意见，不写结论'])assert.throws(()=>draft.minutesSlots(prompt,{议题:[1]}))
+  for(const prompt of ['只填日期','只填写会议结论','只补意见，不写结论'])assert.deepEqual(draft.minutesSlots(prompt,{议题:[1]}),{})
   for(const prompt of ['补写会议意见','只写会议结论','将会议决定写进纪要','请直接写会议结论','根据转录整理纪要'])assert.equal(draft.writingMode(prompt,true,false),'minutes')
   for(const prompt of ['不改其他段落','只审阅全文','不要填写议题'])assert.equal(draft.writingMode(prompt,true,false),'answer')
   assert.equal(draft.writingMode('对照材料审阅全文，先不修改',true,false),'answer')

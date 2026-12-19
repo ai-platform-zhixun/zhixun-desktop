@@ -1,3 +1,4 @@
+import {confirmedDetails} from './skills/committee-minutes/scripts/confirmation.ts'
 import type {Material,Passage} from './word-evidence.ts'
 
 type Decision={topic:string;source:Passage;text:string;correction?:Passage;conflict?:boolean}
@@ -100,11 +101,17 @@ export function namedTopics(topics:string[],text:string){
 }
 
 export function minutesReview(items:Material[],slots:Record<string,unknown>){
-  const {applications,decisions}=meetingFacts(items)
+  const {applications,decisions,topics}=meetingFacts(items)
+  const {values,conflicts}=confirmedDetails(items,topics)
   const note=[]
+  for(const key of values.keys())if(slots[key]){
+    if(key==='主持人'&&Array.isArray(slots[key])&&slots[key].length!==2)note.push('主持人两处未同时留空，请人工核对。')
+    else note.push(key+'空位可补，依据经办人确认单。')
+  }
+  for(const key of conflicts)if(slots[key])note.push(key+'值无效或存在冲突，请核实。')
   const title=applications[0]?.pieces[0]
   if(slots.议题&&applications.length===1&&title)note.push('议题空位可补，依据申请'+title.location+'的标题“'+title.text+'”。')
-  if(slots.会议日期&&!items.some(m=>m.purpose!=='范例'&&m.pieces.some(p=>/会议日期|开会时间|(?:召开|举行).*会议|年\d{1,2}月\d{1,2}日.{0,12}(?:召开|举行)/.test(p.text))))
+  if(slots.会议日期&&!values.has('会议日期')&&!conflicts.has('会议日期')&&!items.some(m=>m.purpose!=='范例'&&m.pieces.some(p=>/会议日期|开会时间|(?:召开|举行).*会议|年\d{1,2}月\d{1,2}日.{0,12}(?:召开|举行)/.test(p.text))))
     note.push('会议日期空位缺少依据，勿从办理期限或申请日期推算。')
   if(slots.会议结论及意见&&decisions.some(d=>d.conflict))note.push('会议结论及意见存在冲突，请核实最终记录。')
   return note.join('\n')

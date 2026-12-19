@@ -4,7 +4,7 @@
 
 设计依据为[主笔辅助](../word/WORD-COWRITING.md)、[材料写作](../word/WORD-MATERIALS.md)、[纪要](../word/templates/COMMITTEE-MINUTES.md)、[开源引入评估](../word/templates/OPEN-SOURCE-REVIEW.md)。业务目标和现场判据见 [Word PRD](../word/WORD-PRD.md)及[内网办公验收](../../tests/word/内网办公验收.md)。
 
-## 首轮问题第 1、2 批和选区字体复验入口
+## 首轮问题第 1 至 3 批和选区字体复验入口
 
 沿用下文的隔离安装包目录、摘要和已授权 MiMo 环境。测试使用仓内中性母版和合成附件副本，不允许把实际业务稿放进验收路径。日志保留在本机。先运行 `npm.cmd test`，再按场景分开运行。
 
@@ -13,10 +13,15 @@
 | 03、04、09 审阅、限制填空、移除、重开和同名更换 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=scope` |
 | 04 手写单位后分别只填汇报、结论、意见 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=hand` |
 | 01、12 双议题交换顺序、否决、仅转录、核准勘误 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=facts` |
-| 12 只复查勘误，工具记录选择序号，0 为空、1 为原决定、2 为匹配更正、负数为范围外（仅适用于 A、B、K 组） | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=correction` |
+| 12 只复查勘误，0.29.9 从原句和已核准更正本地取值 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=correction` |
 | 01 对调记录中的两条决定，再删除青港决定 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=order` |
 | 02 错单位与错议题诱导，指定不符留空时检查无工具且不写入 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
 | 05 重复句与两种口令 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=selection` |
+| 10、11 一次交齐、分批补交，各含无空位重发、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=complete`，再用 `staged` 重跑 |
+| 10 已手填单位、27 人分组及超过 20 人提示 | 上述分组换为 `logistics` |
+| 06 范例、口语反转和跨格式材料 | 上述分组换为 `daily`，跨格式单独运行 `node scripts/desktop-test.mjs --integrated --live --word-draft` |
+| 06、11 受控错误参数、超时、迟到回调与纠正后重试 | `node scripts/home-test.mjs --word-evidence --word-minutes-scope --minutes-part=failures`，此项使用模拟传输，不能记为真实模型 |
+| 21 跟踪修订中的字体和字号 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts --font-tracked` |
 | 21 菜单润色、混合字体和段落样式。聊天仅返回建议时单独记首轮未执行，再明确要求替换一次。两次均不改文不能作为成功样本 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
 | 原生修订、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-author` |
 

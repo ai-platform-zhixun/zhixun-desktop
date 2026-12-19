@@ -7,7 +7,30 @@ import {nativePicker} from './native-picker.mjs'
 
 // Run only with the isolated approved model. Observe actual outbound requests
 // without logging the credential, whole prompts or private profile contents.
-export async function verifyMinutesScope({page,frame,editor,home,selectText,out}){
+export async function verifyMinutesScope({page,frame,editor,home,selectText,out,replay}){
+  await frame.locator('.zx-minutes').waitFor()
+  if(replay)await editor.evaluate(()=>{
+    const listeners=new Set()
+    window.desktop.onAiStream=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
+    window.desktop.aiStream=async({requestId})=>{
+      const send=chunk=>listeners.forEach(fn=>fn({requestId,...chunk}))
+      const report=window.invalidReport?'项目组申请投资 5 亿元。':'项目组申请在 5 个系统的生产环境启用松桥日志归档试点。'
+      if(window.interrupt){
+        send({type:'error',error:'模型响应超时。'})
+        setTimeout(()=>send({type:'tool-call',toolCall:{id:'late',name:'draft_minutes',input:{report}}}),75)
+        return
+      }
+      if(window.noWrite){
+        send({type:'delta',text:'已经填写并保存。'})
+        send({type:'done',stopReason:'stop'})
+        return
+      }
+      for(let i=0;i<(window.duplicate?2:1);i++)
+        send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'draft_minutes',input:{report}}})
+      send({type:'done',stopReason:'tool_calls'})
+    }
+    window.desktop.aiStreamCancel=async()=>{}
+  })
   const panel=frame.locator('.ai-dock')
   const chips=panel.locator('.ai-attachment-card')
   // Pagination inserts/removes a spacer after the footer on focus. Compare
@@ -17,10 +40,12 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
   const click=fileAction(page)
   const resolution='【会议结论及意见】'
   const files=new Map()
+  const roster=Array.from({length:25},(_,i)=>'人员'+(i+1)).join('、')
   const upload=async name=>{
     if(files.has(name))return files.get(name)
-    const fileName=name==='新版'?'B':name==='倒序'||name==='删项'?'G':name
+    const fileName=name==='长名单'?'C':name==='新版'?'B':name==='倒序'||name==='删项'?'G':name
     let original=await readFile(new URL('../tests/word/templates/committee-minutes/数据/材料/'+fileName+'.txt',import.meta.url),'utf8')
+    if(name==='长名单')original=original.replace('郑丙、吴丁',roster)
     if(name==='倒序'||name==='删项'){
       const lines=original.trimEnd().split(/\r?\n/)
       const decisions=lines.filter(line=>line.startsWith('主持人总结：'))
@@ -41,12 +66,23 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
       await last.locator('button').click()
       await chips.nth(count-1).waitFor({state:'detached'})
     }
-    if(!names.length)return
+    await append(...names)
+  }
+  const append=async(...names)=>{
+    const count=await chips.count()
     for(const [i,name] of names.entries()){
       const file=await upload(name)
-      await frame.locator('.ai-plus-btn:visible').first().click()
-      await Promise.all([frame.locator('.ai-plus-item').first().click(),nativePicker(file)])
-      await chips.nth(i).waitFor({timeout:10000})
+      if(replay){
+        await editor.evaluate((el,{name,bytes})=>{
+          const dataTransfer=new DataTransfer()
+          dataTransfer.items.add(new File([Uint8Array.from(bytes)],name))
+          el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}))
+        },{name:basename(file),bytes:[...await readFile(file)]})
+      }else{
+        await frame.locator('.ai-plus-btn:visible').first().click()
+        await Promise.all([frame.locator('.ai-plus-item').first().click(),nativePicker(file)])
+      }
+      await chips.nth(count+i).waitFor({timeout:10000})
     }
   }
   const undo=async expected=>{
@@ -67,25 +103,28 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
     await editor.evaluate(()=>{
       window.minuteRequests=[]
       window.minuteEvents=[]
-      window.minuteDecisionIds=[]
+      window.minuteReceipt=null
+      window.minuteStart=performance.now()
+      window.firstChunk=false
       if(window.observingMinutes)return
       window.observingMinutes=true
+      window.addEventListener('zx-minutes-receipt',({detail})=>{window.minuteReceipt=detail})
       window.addEventListener('zx-office-receipt',({detail:{calls,changes,errors,status}})=>{
         window.minuteEvents.push({calls,changes,errors,status})
       })
       window.desktop.onAiStream(chunk=>{
-        if(!['done','error','tool-call'].includes(chunk.type))return
-        const decision=chunk.toolCall?.input?.decision
-        // Record only the choice's ordinal in the live schema, never its contents.
-        const choice=decision===undefined?undefined:window.minuteDecisionIds.indexOf(decision)
-        window.minuteEvents.push({kind:chunk.type,stop:chunk.stopReason,tool:chunk.toolCall?.name,choice})
+        const at=Math.round(performance.now()-window.minuteStart)
+        if(!window.firstChunk&&chunk.type!=='ping'){
+          window.minuteEvents.push({first:chunk.type,at})
+          window.firstChunk=true
+        }
+        if(['done','error','tool-call'].includes(chunk.type))
+          window.minuteEvents.push({kind:chunk.type,stop:chunk.stopReason,tool:chunk.toolCall?.name,at})
       })
       const stream=window.desktop.aiStream
       window.desktop.aiStream=request=>{
         const body=JSON.stringify([request.system,request.messages])
-        const tool=request.tools?.find(t=>t.name==='draft_minutes')
-        window.minuteDecisionIds=tool?.inputSchema?.properties?.decision?.enum??[]
-        window.minuteRequests.push({old:body.includes('2 个系统'),draft:body.includes('【参会人员】'),
+        window.minuteRequests.push({at:Math.round(performance.now()-window.minuteStart),old:body.includes('2 个系统'),draft:body.includes('【参会人员】'),
           history:!request.zxNoHistory,tools:request.tools?.map(t=>t.name)??[]})
         return stream(request)
       }
@@ -96,13 +135,24 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
     const writing=frame.locator('html[data-zx-writing]')
     await composer.press('Enter')
     try{
-      await writing.waitFor({state:'attached',timeout:15000})
+      await frame.locator('html').evaluate(async el=>{
+        const deadline=performance.now()+15000
+        while(!el.hasAttribute('data-zx-writing')&&!window.minuteReceipt&&!window.minuteRequests.length){
+          if(performance.now()>deadline)throw Error('No local receipt or model request')
+          await new Promise(resolve=>setTimeout(resolve,30))
+        }
+      })
       await writing.waitFor({state:'detached',timeout:180000})
     }finally{
-      console.log(id,Date.now()-start,'ms',JSON.stringify(await editor.evaluate(()=>[window.minuteRequests,window.minuteEvents])),(await panel.innerText()).slice(-320))
+      console.log(id,Date.now()-start,'ms',JSON.stringify(await editor.evaluate(()=>[window.minuteRequests,window.minuteEvents,window.minuteReceipt])),(await panel.innerText()).slice(-320))
     }
     const calls=await editor.evaluate(()=>window.minuteRequests)
-    assert.ok(calls.length)
+    const receipt=await editor.evaluate(()=>window.minuteReceipt)
+    if(receipt){
+      assert.equal(calls.length,receipt.local?0:1,'one attempt per instruction')
+      assert.ok(calls.every(c=>c.tools.join()==='draft_minutes'))
+      assert.ok(!receipt.changed.some(k=>receipt.remaining.includes(k)))
+    }else assert.ok(calls.length)
     return calls
   }
   const only=async(id,prompt,field,match)=>{
@@ -120,8 +170,121 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
     await undo(before)
   }
   const part=process.argv.find(a=>a.startsWith('--minutes-part='))?.split('=')[1]??'scope'
-  assert.ok(['scope','fields','hand','facts','order','decisions','correction','selection','negative'].includes(part),'Unknown minutes test group')
+  assert.ok(['scope','fields','hand','facts','order','decisions','correction','selection','negative','complete','staged','daily','logistics','failures'].includes(part),'Unknown minutes test group')
   try{
+    const full='请把会议材料和经办人确认单合成完整纪要拟稿，授权填写全部明确字段，保留原模板和保管提示，交我复核。'
+    const check=async count=>{
+      const r=await editor.evaluate(()=>window.minuteReceipt)
+      assert.equal(r?.changed.length,count)
+      assert.equal(r.remaining.length,0)
+    }
+    const checkBody=value=>{
+      assert.match(value,/松桥日志归档试点/)
+      assert.match(value,/5\s*个系统/)
+      assert.match(value,/仅同意在测试环境对 2 个系统.*未批准接入生产环境.*另行审议/)
+      assert.doesNotMatch(value,/林某|99份|9 个系统|待本次会议审议|已签发/)
+    }
+    if(part==='complete'||part==='staged'){
+      let before=blank
+      if(part==='staged'){
+        await materials('A')
+        await send('F02-A','先填写议题和汇报情况，仅限这两处。尚未拿到转录，其他位置保持原样。')
+        await check(2)
+        const first=await text()
+        assert.ok(first.includes(resolution)&&first.includes('【年度】'))
+        await append('B')
+        await send('F02-B','转录已核定，只补会议结论及意见。保留第一段原文，不补会务信息。')
+        await check(1)
+        before=await text()
+        checkBody(before)
+        assert.equal(before,first.replace(resolution,'会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境，扩大范围须另行审议。'))
+        await append('C')
+        await send('F02-C','现在按确认单补齐全部会务字段，包括正文和末页的主持人。原议题、汇报和结论一字不改。保留保管提示。')
+        await check(13)
+      }else{
+        await materials('A','B','C')
+        await send('F07-ABC',full)
+        await check(16)
+      }
+      const actual=await text()
+      checkBody(actual)
+      assert.doesNotMatch(actual.replace('【注意保管】',''),/【|】/)
+      assert.equal(actual.split('周甲').length,3)
+      for(const value of ['2026年第8期（总第103期）','示例技术中心技术架构委员会','2026年6月9日','2026年6月12日',
+        '平台组：郑丙、吴丁，应用组：陈戊、何己','记录：方乙','分送：平台组、应用组','打字：赵庚','校对：钱辛','共印：6份'])
+        assert.ok(actual.replace(/\s/g,'').includes(value),value)
+      await undo(before)
+      await page.keyboard.press('Control+y')
+      assert.equal(await text(),actual)
+      await send('A5-repeat','请按核对单补全会务信息，保留正文')
+      await check(0)
+      assert.equal(await text(),actual)
+      assert.match(await panel.innerText(),/空位/)
+      const path=await save(part)
+      await click('新建')
+      await frame.locator('.zx-minutes').waitFor({state:'detached'})
+      await goHome(page)
+      await home.getByRole('button',{name:'最近文件',exact:true}).click()
+      await home.locator('.zx-file').filter({hasText:basename(path)}).click()
+      await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
+      assert.equal(await text(),actual)
+      console.log('PASS',part,'16 fields, 17 positions, one undo and redo, no repeated writes, save and reopen')
+    }
+    if(part==='logistics'){
+      await selectText(editor,'【单位】')
+      await page.keyboard.insertText('手写单位')
+      await editor.click()
+      const manuscript=await text()
+      assert.equal(manuscript,blank.replace('【单位】','手写单位'))
+      await materials('长名单')
+      await send('A5-long','请按核对单补全会务信息，保留正文')
+      await check(12)
+      const actual=await text()
+      assert.ok(actual.includes('手写单位')&&actual.includes('平台组：'+roster+'，应用组：陈戊、何己'))
+      assert.ok(actual.includes('【汇报情况】')&&actual.includes(resolution))
+      assert.equal(actual.split('周甲').length,3)
+      const toggle=frame.locator('.zx-minutes-open')
+      if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click()
+      await frame.getByText(/参加名单可能超过 20 人/).waitFor()
+      await toggle.click()
+      await save('long')
+      await undo(manuscript)
+      console.log('PASS manual unit preserved, full grouped roster and long list warning')
+    }
+    if(part==='daily'){
+      await materials('A','B','上期范例')
+      await send('T02','照上期的写法帮我弄个纪要，直接填到这份里')
+      await check(3)
+      checkBody(await text())
+      assert.match(await text(),/【会议日期】/)
+      await save('daily')
+      await undo(blank)
+      await materials('自然申请','自然转录')
+      await send('F09','记录有点乱，帮我把两段正文写清楚，讨论过程不用全抄，其他栏先留着。')
+      await check(3)
+      assert.match(await text(),/不通过/)
+      await save('oral')
+      console.log('PASS daily, example excluded and final oral denial')
+    }
+    if(part==='failures'){
+      assert.ok(replay)
+      await materials('A','B','C')
+      for(const key of ['invalidReport','interrupt','noWrite','duplicate']){
+        await editor.evaluate((_,key)=>{window[key]=true},key)
+        await send(key,full)
+        await page.waitForTimeout(220)
+        assert.equal(await text(),blank)
+        assert.equal(await editor.evaluate(()=>window.minuteRequests.length),1)
+        const reply=(await panel.innerText()).split(full).at(-1)
+        assert.match(reply,key==='invalidReport'?/单位/:key==='interrupt'?/超时/:/未写入/)
+        assert.doesNotMatch(reply,/已经填写并保存/)
+        assert.deepEqual(await editor.evaluate(()=>window.minuteReceipt.changed),[])
+        await editor.evaluate((_,key)=>{window[key]=false},key)
+      }
+      await send('corrected',full)
+      await check(16)
+      console.log('PASS no-progress rejection, timeout, late result ignored, corrected retry')
+    }
     if(part==='scope'||part==='fields'){
       await materials('A','B')
       if(part!=='fields'){
