@@ -1,7 +1,7 @@
 import {minuteFields,validate} from './skills/committee-minutes/scripts/check.ts'
 import {confirmedDetails,logistics,narrative} from './skills/committee-minutes/scripts/confirmation.ts'
 import type {Material} from './word-evidence.ts'
-import {meetingFacts,minutesSourceScope,namedTopics} from './word-facts.ts'
+import {applicationSubject,meetingFacts,minutesSourceScope,namedTopics} from './word-facts.ts'
 export {minutesReview} from './word-facts.ts'
 
 // No model-supplied title, decision ID, person, date or print count is trusted.
@@ -184,6 +184,15 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
   return outputs
 }
 
+// A title followed by one explicit application can be quoted verbatim.
+// Reject instructions, qualifiers in another sentence and decision language.
+function singleApplication(item:Material){
+  const body=item.pieces.map(p=>p.text).join('\n')
+  const match=/^关于[^。！？\n]{2,64}的申请(?:[（(][^）)\n]{1,12}[）)])?(?:。[ \t]*|。?\n)((?:[\p{Script=Han}]{1,10}(?:组|部|处|中心))?申请在[^。；，,！？\n]{2,96}。)$/u.exec(body)
+  if(!match||/指令|忽略|批准|同意|通过|决定|审议|分工|负责|期限|待核/.test(match[1]))return
+  try{return validateReport(match[1],body)}catch{return undefined}
+}
+
 // Only the prose report requires generation. The title, chair decision and
 // administrative fields have source-bound values. They share one transaction.
 export function planMinutes<T extends unknown[]>(items:Material[],instruction:string,available:Record<string,T>){
@@ -211,12 +220,14 @@ export function planMinutes<T extends unknown[]>(items:Material[],instruction:st
       continue
     }
     if(key==='汇报情况'&&title&&(topics.length===1||namedTopics(topics,instruction).length===1)){
-      generate=true
+      const sentence=topics.length===1?singleApplication(applications[0]):undefined
+      if(sentence)known.set(key,sentence)
+      else generate=true
       continue
     }
     let value=confirmed.get(key)
     if(key==='议题'&&title){
-      const subject=title.replace(/^关于/,'').split(/(?:的)?(?:上会报告|申请报告|申请[（(])/)[0].replace(/的$/,'')
+      const subject=applicationSubject(title)
       if(subject.length>=2&&!/批准|同意|通过|决定/.test(subject))value=subject
     }else if(key==='会议结论及意见'){
       value=minutesFields(items,{},[key],instruction).get(key)
@@ -263,12 +274,13 @@ export function minutesTurn(plan:ReturnType<typeof planMinutes>,sources:string[]
     else if(!plan.keys.length)message='未写入。'+plan.notice
     else{
       const cause=status==='timeout'?'模型响应超时。':status==='cancelled'?'本轮已停止。':
-        failure||'未取得可核实的填写结果。'
+        failure||'未收到唯一有效的填写指令。'
       message='未写入'+plan.keys.join('、')+'。'+cause+plan.notice+'已保留原文，请核对材料后只补空位。'
     }
+    const outcome=failure?'rejected':status==='done'&&plan.keys.length&&!changed.length?'unapplied':status
     if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('zx-minutes-receipt',{detail:{
-      status:failure?'rejected':status,local:plan.local,sources,target:plan.keys,changed,remaining:plan.keys.filter(k=>!changed.includes(k)),
-      reason:failure||(status!=='done'?status:plan.notice?'部分字段无法填写':''),times
+      status:outcome,local:plan.local,sources,target:plan.keys,changed,remaining:plan.keys.filter(k=>!changed.includes(k)),
+      reason:failure||(outcome!=='done'?outcome:!plan.keys.length?'没有可写字段':plan.notice?'部分字段无法填写':''),times
     }}))
     return message
   }

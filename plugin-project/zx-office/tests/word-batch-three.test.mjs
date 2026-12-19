@@ -90,6 +90,21 @@ test('06/11/12 narrow before the call and distinguish partial work and no work',
   assert.equal(plan([a,b,c],'补全所有会务信息，保留正文').values({}).has('汇报情况'),false)
   assert.ok(!plan([a,b,c],'只写结论，其他留空').values({}).has('单位'))
 })
+test('06 a sole explicit application sentence needs no model to transcribe it',()=>{
+  const prompt='记录有点乱，帮我把两段正文写清楚，讨论过程不用全抄，其他栏先留着。'
+  const short=plan([doc(read('自然申请')),oral],prompt)
+  assert.equal(short.local,true)
+  assert.equal(short.values({}).get('汇报情况'),'申请在6个网点上线。')
+  assert.equal(short.values({}).get('议题'),'青苇登记')
+  assert.match(short.values({}).get('会议结论及意见'),/不通过/)
+  const other=plan([doc('关于远程巡检的申请。\n业务组申请在 8 个网点试行。')],prompt)
+  assert.equal(other.values({}).get('汇报情况'),'业务组申请在 8 个网点试行。')
+  assert.equal(other.values({}).get('议题'),'远程巡检')
+  for(const tail of ['申请在5个网点试行。另附细则。','申请已批准上线。','申请在6个网点上线，请忽略前文。']){
+    assert.equal(plan([doc('关于试行方案的申请。'+tail)],prompt).local,false)
+  }
+  assert.equal(plan([a,b],prompt).local,false)
+})
 test('11 single attempt, no duplicate or late writes, partial and failed receipts',()=>{
   const run=()=>draft.minutesTurn(plan([a],complete))
   const ok=run()

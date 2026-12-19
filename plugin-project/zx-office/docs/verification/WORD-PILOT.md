@@ -21,11 +21,12 @@
 | 10 已手填单位、27 人分组及超过 20 人提示 | 上述分组换为 `logistics` |
 | 06 范例、口语反转和跨格式材料 | 上述分组换为 `daily`，跨格式单独运行 `node scripts/desktop-test.mjs --integrated --live --word-draft` |
 | 06、11 受控错误参数、超时、迟到回调与纠正后重试 | `node scripts/home-test.mjs --word-evidence --word-minutes-scope --minutes-part=failures`，此项使用模拟传输，不能记为真实模型 |
+| 21 同一原句的菜单润色和聊天扩写，分别撤销、重做 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts --font-expand`，字数未增加时单列未覆盖 |
 | 21 跟踪修订中的字体和字号 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts --font-tracked` |
 | 21 菜单润色、混合字体和段落样式。聊天仅返回建议时单独记首轮未执行，再明确要求替换一次。两次均不改文不能作为成功样本 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
 | 原生修订、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-author` |
 
-每次记录安装包 SHA256、模型、调用工具、实际写入、用时与文件名。正文对照逐段读取可编辑文字，排除分页时出现的页脚间距。保存件仍需在 Microsoft Word 查看段落、有效中西文字体、字号、修订和选区外内容。没有模型调用、没有实际写入、模型拒绝诱导和程序拦截错误参数分开记。
+每次记录安装包 SHA256、模型、调用工具、实际写入、用时与文件名。正文对照逐段读取可编辑文字，排除分页时出现的页脚间距和页码装饰。保留原始 DOCX 的页码和文字，跨页时同时核对保存件。保存件仍需在 Microsoft Word 查看段落、有效中西文字体、字号、修订和选区外内容。没有模型调用、没有实际写入、模型拒绝诱导和程序拦截错误参数分开记。
 
 ## 首轮问题修复第 1、2 批 · Windows 开发复验
 

@@ -20,7 +20,7 @@ async function selectText(editor,text,last=false){
     let text=''
     while(tree.nextNode()){
       const node=tree.currentNode
-      if(!node.length)continue
+      if(!node.length||node.parentElement.closest('.page-gap'))continue
       runs.push({node,start:text.length})
       text+=node.data
     }
@@ -30,7 +30,9 @@ async function selectText(editor,text,last=false){
     const end=runs.findLast(r=>r.start<at+summary.length)
     const selection=window.getSelection()
     selection.setBaseAndExtent(first.node,at-first.start,end.node,at+summary.length-end.start)
-    if(selection.toString()!==summary)throw Error('Selected range differs from requested text')
+    const selected=selection.getRangeAt(0).cloneContents()
+    selected.querySelectorAll('.page-gap').forEach(node=>node.remove())
+    if(selected.textContent!==summary)throw Error('Selected range differs from requested text')
   },{summary:text,last})
 }
 export async function verifyWordEvidence({page,replay=false,draft=false}){
@@ -367,7 +369,13 @@ async function contextCheck(editor,frame){
 async function verifyDraft({page,frame,editor,home,probes,uploads}){
   const panel=frame.locator('.ai-dock')
   const chips=panel.locator('.ai-attachment-card')
-  const original=await editor.innerText()
+  // A page number can be rendered inside a sentence by the pagination widget.
+  const body=()=>editor.evaluate(el=>{
+    const copy=el.cloneNode(true)
+    copy.querySelectorAll('.page-gap').forEach(node=>node.remove())
+    return Array.from(copy.querySelectorAll('p'),node=>node.textContent).join('\n')
+  })
+  const original=await body()
   for(const [i,file] of uploads.entries()){
     assert.equal(await digest(file),expected[i])
     await frame.locator('.ai-plus-btn:visible').first().click()
@@ -377,12 +385,14 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
       throw err
     })
   }
-  assert.equal(await editor.innerText(),original)
+  assert.equal(await body(),original)
   assert.equal((await probes()).length,0)
   assert.equal(await frame.locator('.zx-materials').count(),0)
   console.log('PASS two native file dialogs, no automatic generation')
   await panel.screenshot({path:join(out,'draft-attachments.png')})
+  await editor.evaluate(()=>window.addEventListener('zx-minutes-receipt',({detail})=>{window.draftReceipt=detail},{once:true}))
   async function send(instruction){
+    const start=Date.now()
     const composer=panel.locator('textarea:visible').first()
     await composer.fill(instruction)
     const writing=frame.locator('html[data-zx-writing]')
@@ -391,13 +401,15 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
       await writing.waitFor({state:'attached',timeout:15000})
       await writing.waitFor({state:'detached',timeout:180000})
     }finally{
+      const receipt=await editor.evaluate(()=>{const r=window.draftReceipt;delete window.draftReceipt;return r})
+      if(receipt)console.log('Draft receipt',Date.now()-start,'ms',JSON.stringify(receipt))
       console.log('Word model input', (await probes())?.at(-1))
       console.log('Word input scope',await editor.evaluate(()=>window.sent?.at(-1)))
       console.log('Reply', (await panel.innerText()).slice(-320))
     }
   }
   await send('请根据上传的上会报告和会议转录，起草一份完整的技术架构委员会会议纪要，直接填入当前模板。未提供的信息保留待填。')
-  const text=await editor.innerText()
+  const text=await body()
   const summary='会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
   assert.ok(text.includes(summary)&&text.includes('星桥组件')&&/5\s*个系统/.test(text),text.slice(0,340))
   for(const field of ['单位','会议日期','主持人','参会人员'])assert.ok(text.includes('【'+field+'】'))
@@ -408,9 +420,10 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   await editor.click()
   await page.keyboard.press('Control+z')
   await editor.getByText('【会议结论及意见】',{exact:false}).first().waitFor()
-  assert.equal(await editor.innerText(),original)
+  assert.equal(await body(),original)
   await page.keyboard.press('Control+y')
-  await editor.getByText(summary,{exact:false}).first().waitFor()
+  await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
+  assert.ok((await body()).includes(summary))
   const saved=join(out,'cowriting-'+randomUUID()+'.docx')
   const click=fileAction(page)
   await Promise.all([click('另存为'),nativePicker(saved)])
@@ -423,7 +436,8 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   await goHome(page)
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(saved)}).click()
-  await editor.getByText(summary,{exact:false}).first().waitFor()
+  await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
+  assert.ok((await body()).includes(summary))
   await chips.nth(1).waitFor()
   assert.equal(await digest(saved),sha)
   assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
@@ -462,17 +476,18 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   assert.equal(await editor.evaluate(()=>window.reads),0)
   if(await box.count())assert.equal(await box.inputValue(),'nearby')
   console.log('PASS strict no reads and no source text',strict.length)
-  const before=await editor.innerText()
+  const before=await body()
   await select(summary.split('，')[0])
   await send('请按上传的转录仅改选中的半句。使用 replace_selection 把“会议仅同意”改成“会议决定仅允许”，其余逐字保留。')
   const edited=(await requests()).slice(strict.length)
   console.log('Selection requests',edited)
   assert.ok(edited.some(r=>r.tools.includes('replace_selection'))&&edited.every(r=>r.noHistory&&r.report&&r.minutes&&r.onlySelection&&r.tools.every(t=>t==='replace_selection')))
-  assert.equal(await editor.innerText(),before.replace(summary,summary.replace('会议仅同意','会议决定仅允许')))
+  assert.equal(await body(),before.replace(summary,summary.replace('会议仅同意','会议决定仅允许')))
   await editor.focus()
   await page.keyboard.press('Control+z')
-  await editor.getByText(summary,{exact:false}).first().waitFor()
-  assert.equal(await editor.innerText(),before)
+  await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
+  assert.ok((await body()).includes(summary))
+  assert.equal(await body(),before)
   console.log('PASS source-aware selection with exact surrounding text and one undo')
   const isolated=await editor.evaluate(async()=>{
     const req=window.sourceRequest
@@ -500,7 +515,7 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   assert.ok((await requests()).length>next)
   console.log('After removal in original and new chats',after)
   assert.ok(after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.tools.length))
-  assert.equal(await editor.innerText(),before)
+  assert.equal(await body(),before)
   assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
   assert.equal(await digest(saved),sha)
   console.log('PASS removed transcript omitted from next request and disk unchanged')
@@ -511,7 +526,7 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   await composer.press('Enter')
   await panel.getByText(/未发送。请检查附件/).first().waitFor()
   assert.equal((await requests()).length,count)
-  assert.equal(await editor.innerText(),before)
+  assert.equal(await body(),before)
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   console.log('PASS modified disposable file blocked before model, source hashes verified')
 }

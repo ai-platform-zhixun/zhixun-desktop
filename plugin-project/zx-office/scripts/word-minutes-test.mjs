@@ -40,6 +40,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
   const click=fileAction(page)
   const resolution='【会议结论及意见】'
   const files=new Map()
+  const originals=new Map()
   const roster=Array.from({length:25},(_,i)=>'人员'+(i+1)).join('、')
   const upload=async name=>{
     if(files.has(name))return files.get(name)
@@ -54,8 +55,11 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
     }
     const path=name==='新版'?files.get('B'):join(out,'cowriting-draft-'+randomUUID()+'.txt')
     if(name==='新版'){
-      await writeFile(path,original.replace('2 个系统','1 个系统'))
-    }else await writeFile(path,original,{flag:'wx'})
+      assert.equal(await readFile(path,'utf8'),originals.get(path))
+      original=original.replace('2 个系统','1 个系统')
+    }
+    await writeFile(path,original,{flag:name==='新版'?'w':'wx'})
+    originals.set(path,original)
     files.set(name,path)
     return path
   }
@@ -408,6 +412,11 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       console.log('PASS 05 second occurrence only and one-step undo')
     }
   }finally{
-    for(const file of new Set(files.values()))await unlink(file)
+    try{
+      for(const [path,body] of originals)assert.equal(await readFile(path,'utf8'),body)
+      console.log('Verified unchanged source files',originals.size)
+    }finally{
+      await Promise.all([...originals.keys()].map(path=>unlink(path)))
+    }
   }
 }

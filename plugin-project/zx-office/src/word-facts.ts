@@ -73,6 +73,10 @@ export function minutesSourceScope(items:Material[]){
 
 // The decision and any assignment are copied from the same chair passage.
 // Never substitute the applicant for an unspecified executor.
+export function applicationSubject(title:string){
+  return title.replace(/^关于/,'').split(/(?:的)?(?:上会报告|申请报告|申请(?=[（(。]|$)|会议材料)/)[0].replace(/的$/,'')
+}
+
 export function meetingFacts(items:Material[]){
   const applications=items.filter(m=>m.purpose==='申请')
   const corrections=items.filter(m=>m.purpose==='勘误')
@@ -84,7 +88,7 @@ export function meetingFacts(items:Material[]){
   for(const {topic} of candidates)counts.set(topic,(counts.get(topic)??0)+1)
   const decisions=candidates.map(d=>counts.get(d.topic)!>1
     ?{...d,conflict:true}:corrected(d,corrections))
-  const subjectsByTitle=subjects.flatMap(title=>title.replace(/^关于/,'').split(/(?:的)?(?:上会报告|申请报告|申请[（(]|会议材料)/)[0].split(/[、及]/))
+  const subjectsByTitle=subjects.flatMap(title=>applicationSubject(title).split(/[、及]/))
   const topics=[...new Set([...subjectsByTitle,...decisions.map(d=>d.topic)])]
     .filter(t=>t.length>=2&&!decisions.some(d=>d.topic!==t&&t.startsWith(d.topic)))
   return {applications,decisions,topics,excluded:scoped.excluded}

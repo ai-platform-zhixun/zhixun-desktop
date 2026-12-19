@@ -62,7 +62,11 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await card.waitFor()
   await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
   assert.equal(await editor.innerText(),original)
-  console.log('Font suggestion',await card.locator('strong').innerText())
+  await card.screenshot({path:join(out,'font-suggestion-'+id+'.png')})
+  console.log('Font suggestion',await card.locator('strong').innerText(),await card.evaluate(el=>{
+    const style=getComputedStyle(el)
+    return [style.fontFamily,style.fontSize]
+  }))
   await card.getByRole('button',{name:'采用'}).click({timeout:5000})
   const edited=await editor.innerText()
   assert.notEqual(edited,original)
@@ -92,6 +96,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     assert.equal(await editor.innerText(),original)
     await page.keyboard.press('Control+y')
     await verify()
+    await editor.screenshot({path:join(out,'font-after-'+id+'.png')})
     await Promise.all([fileAction(page)('另存为'),nativePicker(saved)])
     await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
     await goHome(page)
@@ -101,7 +106,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     console.log('PASS tracked font undo, redo, save and reopen',basename(saved))
     return
   }
-  const replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
+  let replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
   assert.equal(edited,original.replace(sentence,replacement))
   assert.deepEqual(await choose(replacement),before)
   await page.keyboard.press('Control+z')
@@ -120,12 +125,32 @@ export async function verifyWordFonts({page,selectText,out,replay}){
       await writing.waitFor({state:'attached'})
       await writing.waitFor({state:'detached',timeout:120000})
     }
+    if(process.argv.includes('--font-expand')){
+      await page.keyboard.press('Control+z')
+      assert.equal(await editor.innerText(),original)
+      assert.deepEqual(await choose(sentence),before)
+      await send('请直接润色选中的这句话，保持原意，适当展开到约 60 字。只替换选区，保留 5 个系统。')
+      const expanded=await editor.innerText()
+      replacement=expanded.split('会前保留。')[1].split('会后保留。')[0]
+      console.log('Chat length',sentence.length,replacement.length)
+      assert.equal(expanded,original.replace(sentence,replacement))
+      assert.ok(replacement.length>sentence.length)
+      assert.match(replacement,/5\s*个系统/)
+      assert.deepEqual(await choose(replacement),before)
+      await page.keyboard.press('Control+z')
+      assert.equal(await editor.innerText(),original)
+      assert.deepEqual(await choose(sentence),before)
+      await page.keyboard.press('Control+y')
+      assert.equal(await editor.innerText(),expanded)
+      console.log('PASS chat expanded the same selection, undo and redo',replacement)
+    }
+    const current=await editor.innerText()
     await choose('多种中文字体对照。')
     await send('请润色选中的这段话。')
-    assert.equal(await editor.innerText(),edited)
+    assert.equal(await editor.innerText(),current)
     inheritedStyle=await choose(inherited)
     await send('请直接润色选中的这句话，写得简洁清楚，保留 API 2。')
-    if(await editor.innerText()===edited){
+    if(await editor.innerText()===current){
       console.log('UNAPPLIED first chat attempt', (await frame.locator('.ai-dock').innerText()).slice(-260))
       await choose(inherited)
       console.log('RETRY with explicit replacement request')
@@ -137,7 +162,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     console.log('Chat font',inheritedStyle,phrase)
     assert.match(phrase,/API 2/)
     assert.notEqual(phrase,inherited)
-    assert.equal(next,edited.replace(inherited,phrase))
+    assert.equal(next,current.replace(inherited,phrase))
     assert.deepEqual(await choose(phrase),inheritedStyle)
   }
   const expected=await editor.innerText()
