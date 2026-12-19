@@ -55,3 +55,22 @@ test('committee skill loads the standard, local exception and examples, honors a
   await assert.rejects(officeSkills({skills:{docs:{bundled:[]}}},undefined,'docs',skillName))
   for(const kind of ['sheets','slides'])assert.ok(!(await officeSkills({},undefined,kind)).entries.some(e=>e.name===skillName))
 })
+
+test('roster review counts people rather than departments and preserves all entries',()=>{
+  const names=Array.from({length:21},(_,i)=>'员工'+(i+1))
+  const groups=Array.from({length:5},(_,i)=>'部门'+i+'（'+names.slice(4*i,4*i+4).join('、')+'）')
+  const review=(...values)=>{
+    const data=lines().filter(l=>l.key!=='Attendees')
+    values.forEach(text=>data.push({key:'Attendees',pos:170,text,length:text.length}))
+    const issues=inspect(data).findings.filter(f=>f.message.includes('20 人'))
+    assert.deepEqual(data.slice(-values.length).map(l=>l.text),values)
+    return issues.length
+  }
+  const roster='参　加：'+groups.join('、')
+  assert.equal(review(roster),0)
+  assert.equal(review(roster.replace('员工20','员工20、员工21')),1)
+  assert.equal(review(roster,'新组（员工21）'),1)
+  assert.equal(review('参加：'+names.join('，')),1)
+  assert.equal(review('参加：'+groups.join('、')+'、员工21'),1)
+  assert.equal(validate('参会人员',names.join('、')),'')
+})

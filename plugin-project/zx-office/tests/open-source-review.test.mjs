@@ -90,3 +90,55 @@ test('partial streams are combined once and cannot inject a key into another bat
     for await(const e of generateAssessment(tool,AbortSignal.abort(),async function*(){yield {type:'done'}}))assert.fail(e.type)
   })
 })
+
+function fillHistory(editor,records,sources=[]){
+  const doc=editor.state.doc
+  const rows=locate(doc).filter(row=>row.key.startsWith('T1R'))
+  const materials=sources.map(text=>({name:'登记单',purpose:'申请',pieces:[{text}]}))
+  const run=createReport(doc,rows,'填写修订记录',materials,'',false)
+  const fields={}
+  for(const key of run.tools()[0].inputSchema.required){
+    const [,row,column]=/^T1R(\d+)C(\d+)$/.exec(key)
+    fields[key]=records[row-1]?.[column-1]??''
+  }
+  assert.ok(run.apply(editor,fields).mutated)
+  return locate(editor.state.doc).filter(row=>row.key.startsWith('T1R')).map(row=>row.cells.map(c=>c.value))
+}
+test('blank revision table orders unique entries, leaves unused cells blank and undoes once',()=>{
+  const editor=fixture(),initial=editor.state.doc
+  const created=['V0.9','C','起草需求和选型','2026-06-02','乙']
+  const modified=['V1.0','M','补充实测及审查意见','2026-06-08','甲']
+  assert.deepEqual(fillHistory(editor,[modified,created,modified]),[created,modified,Array(5).fill('')])
+  assert.ok(undo(editor.state,editor.view.dispatch))
+  assert.ok(editor.state.doc.eq(initial))
+  const other=[...modified]
+  other[2]='补充费用说明'
+  assert.deepEqual(fillHistory(editor,[modified,other,created]),[created,modified,other])
+})
+test('manual history is never moved and a partial amendment cannot erase a row',()=>{
+  const editor=fixture()
+  const fixed=['V2','M','人工已核定','2026-06-18','甲']
+  const prior=['V1','C','起草','2026-06-01','乙']
+  fillHistory(editor,[fixed])
+  assert.deepEqual(fillHistory(editor,[null,prior]),[fixed,prior,Array(5).fill('')])
+})
+test('uncertain dates and partially filled rows keep their positions on a fresh template',()=>{
+  const later=['V2','M','复核','2026-06-18','甲']
+  const earlier=['V1','C','起草','2026-06-01','乙']
+  const invalid=['V3','M','补录','2026-02-30','丙']
+  const incomplete=['V3','M','补录','2026-06-19','']
+  assert.deepEqual(fillHistory(fixture(),[later,invalid,earlier]),[later,invalid,earlier])
+  assert.deepEqual(fillHistory(fixture(),[later,incomplete,earlier]),[later,incomplete,earlier])
+})
+test('revision conflicts require a uniquely attributed source entry, never a guessed author',()=>{
+  const first=['V1.1','C','起草方案','2026年7月1日','林甲']
+  const change=['V1.2','M','补充审查','2026年7月5日','郑乙']
+  const wrong=[...change.slice(0,4),'林甲']
+  const verbose=[...change]
+  verbose[2]='为项目补充审查意见'
+  const entries=[first,wrong,verbose]
+  const register='修订登记。7 月 1 日林甲创建 V1.1（起草方案），7 月 5 日郑乙修订 V1.2（补充审查）。'
+  assert.deepEqual(fillHistory(fixture(),entries,[register]),[first,change,Array(5).fill('')])
+  for(const material of [[],[register,register.replace('郑乙','林甲')],[register.replace('7 月 5 日','2025年7月5日')]])
+    assert.deepEqual(fillHistory(fixture(),entries,material),entries)
+})

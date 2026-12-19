@@ -138,6 +138,10 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
     if(/失败|未收到|中断/.test(status)){
       assert.equal(await editor.innerText(),before)
       assert.equal(await adopt.count(),0)
+      if(replay&&action==='核对依据'){
+        assert.match(status,/中断.*本地/)
+        assert.equal(await card.locator('mark').count(),2)
+      }
       const count=(await audit()).length
       await card.getByRole('button',{name:'重试'}).click()
       await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
@@ -242,7 +246,7 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
         group==='ABD'?!adopt&&['2 个系统','3 个系统'].every(n=>quotes.some(q=>q.includes(n))):
         adopt===1&&result.includes('会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。')
       const inputs=await editor.evaluate(()=>window.finishAudit())
-      const valid=checks&&inputs.length===1&&inputs[0].selectedOnly&&inputs[0].readOnly
+      const valid=checks&&!/中断|失败/.test(status)&&inputs.length===1&&inputs[0].selectedOnly&&inputs[0].readOnly
       console.log('R03',group,i+1,order,valid?'PASS':'FAIL',status,{checks,inputs})
       if(!valid)failures.push(group+'-'+(i+1))
       assert.equal(await editor.innerText(),original)

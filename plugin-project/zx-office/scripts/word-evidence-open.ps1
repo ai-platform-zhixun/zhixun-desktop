@@ -1,14 +1,16 @@
-param([Parameter(Mandatory)][string]$Digest,[switch]$Draft,[switch]$Author,[switch]$Manuscript)
+param([Parameter(Mandatory)][string]$Digest,[switch]$Draft,[switch]$Author,[switch]$Manuscript,[switch]$Handoff,[switch]$EditCopy)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../.evidence')).Path
-if (([int]$Draft.IsPresent + [int]$Author.IsPresent + [int]$Manuscript.IsPresent) -gt 1) { throw 'Choose one sample type' }
-$prefix = if ($Manuscript) { 'manuscript' } elseif ($Author) { 'author' } else { 'cowriting' }
+if (([int]$Draft.IsPresent + [int]$Author.IsPresent + [int]$Manuscript.IsPresent + [int]$Handoff.IsPresent) -gt 1) { throw 'Choose one sample type' }
+if ($EditCopy -and !$Draft -and !$Handoff) { throw 'Use an untracked minutes sample for the edit check' }
+$prefix = if ($Handoff) { 'handoff' } elseif ($Manuscript) { 'manuscript' } elseif ($Author) { 'author' } else { 'cowriting' }
 $files = @(Get-ChildItem -LiteralPath $root -File -Filter "$prefix-*.docx" | Where-Object {
     $_.Name -match ('^'+$prefix+'-[0-9a-f-]{36}\.docx$') -and !$_.LinkType -and (Get-FileHash -LiteralPath $_.FullName).Hash -eq $Digest
 })
 if (!$files.Count) { throw 'Expected a verified synthetic DOCX' }
 # Deterministic saves in distinct probes can have the exact same digest.
 $path = ($files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).FullName
+$copy = Join-Path $root ('recipient-'+[guid]::NewGuid()+'.docx')
 $word = $null
 $document = $null
 try {
@@ -42,7 +44,12 @@ try {
         $expected = '会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
         if (!$text.Contains('星桥组件') -or $text -notmatch '5\s*个系统' -or $text.Contains('纸舟')) { throw 'Unexpected scope' }
     }
-    if ($Manuscript) {
+    if ($Handoff) {
+        if (!$text.Contains('清岚组件') -or !$text.Contains('人工补记：请项目组归档验证记录。') -or
+            $text -notmatch '6\s*个系统' -or $text -notmatch '3\s*个系统' -or !$text.Contains('测试环境') -or
+            $text -notmatch '生产[^。\r]{0,12}(不|未|暂缓|禁止)|(不|未|禁止|暂缓)[^。\r]{0,15}生产' -or
+            $text -match '石竹|星桥|5\s*个系统') { throw 'Wrong handoff or lost human edit' }
+    } elseif ($Manuscript) {
         $section = $document.Sections.Item(1)
         $heading = '会议听取了项目组汇报。'
         $start = $text.IndexOf($heading)
@@ -61,8 +68,22 @@ try {
     } elseif (!$text.Contains($expected) -or $text.Contains('会议同意按申请范围上线。') -or !$text.Contains('【参会人员】')) {
         throw 'Unexpected paragraph or surrounding content'
     }
+    if ($EditCopy) {
+        if ($revisions -or $document.TrackRevisions) { throw 'Unexpected review state' }
+        $offset = $text.IndexOf('测试环境')
+        if ($offset -lt 0) { throw 'Missing test environment' }
+        $document.SaveAs2($copy,16)
+        if ($document.ReadOnly) { throw 'Cannot edit a new copy' }
+        $document.Range($offset,($offset+4)).Text = '指定测试环境'
+        $document.Save()
+        $document.Close(0)
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($document)
+        $document = $null
+        $document = $word.Documents.Open($copy, $false, $true, $false)
+        if ($document.Content.Text -cne $text.Insert($offset,'指定')) { throw 'Unexpected text after edit and reopen' }
+    }
     $document.Repaginate()
-    [PSCustomObject]@{Word=$word.Version;Pages=$document.ComputeStatistics(2);Paragraphs=$document.Paragraphs.Count;Revisions=$revisions;ReadOnly=$document.ReadOnly;SentenceAndNeighbors=$true} | ConvertTo-Json -Compress
+    [PSCustomObject]@{Word=$word.Version;Pages=$document.ComputeStatistics(2);Paragraphs=$document.Paragraphs.Count;Revisions=$revisions;ReadOnly=$document.ReadOnly;SentenceAndNeighbors=$true;EditedCopyReopened=$EditCopy.IsPresent} | ConvertTo-Json -Compress
 } finally {
     try {
         if ($document) {
@@ -70,9 +91,15 @@ try {
             [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($document)
         }
     } finally {
-        if ($word) {
-            $word.Quit(0)
-            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($word)
+        try {
+            if ($word) {
+                $word.Quit(0)
+                [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($word)
+            }
+        } finally {
+            if ($EditCopy -and (Test-Path -LiteralPath $copy -PathType Leaf)) {
+                Remove-Item -LiteralPath $copy
+            }
         }
     }
 }

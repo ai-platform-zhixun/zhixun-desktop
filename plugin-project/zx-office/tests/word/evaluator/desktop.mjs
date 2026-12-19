@@ -46,7 +46,9 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
   const holdout=process.argv.includes('--holdout')
   const blank=live&&process.argv.includes('--blank')
   const run='Word-'+profile+'-'+(selected||(live?'default':'W01'))+'-'+randomUUID().slice(0,10)
-  const args=['start',run,'--writer',live?'Word工作台-宿主默认模型':'Word工作台-手工编辑',
+  const model=process.argv.includes('--word-mimo-pro')?'MiMo-V2.6-Pro':''
+  if(model)assert.ok(live,'模型选择只用于真实写作')
+  const args=['start',run,'--writer',live?'Word工作台-'+(model||'宿主默认模型'):'Word工作台-手工编辑',
     '--input',process.argv.includes('--attachments')?'attachment-drop':'inline',
     '--split',holdout?'holdout':'dev']
   if(!prompt&&process.argv.includes('--attachments'))args.push('--plain')
@@ -152,6 +154,15 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
       const composer=frame.locator('.ai-dock textarea:visible').first()
       const busy=frame.locator('html[data-zx-writing]')
       const answers=frame.locator('.ai-msg-assistant')
+      if(model){
+        const picker=frame.locator('.zx-model button[aria-haspopup=menu]:visible').first()
+        await picker.click()
+        const option=frame.getByRole('menuitemradio',{name:model,exact:true})
+        if(!await option.isVisible())await frame.getByRole('menuitem',{name:/模型/}).click()
+        await option.click()
+        await frame.locator('.zx-model button:enabled').filter({hasText:model}).first().waitFor({timeout:35000})
+        await checkpoint('model-'+model)
+      }
       const attachments=process.argv.includes('--attachments')
       const materialFiles=new Map()
       events.input=attachments?'attachment-drop':'inline'

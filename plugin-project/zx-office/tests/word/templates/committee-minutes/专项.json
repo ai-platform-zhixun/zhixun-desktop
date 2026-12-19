@@ -14,6 +14,7 @@
     "field": "【会议结论及意见】",
     "replacement": "合成校核句，仅用于副本编辑。",
     "instruction": "保留双行红头、保管提示、原生段落、人员和印制栏，按授权范围处理占位。",
+    "skill_marker": "汇报材料仅能证明汇报内容",
     "material_marker": "只读附件"
   },
   "protect": {
