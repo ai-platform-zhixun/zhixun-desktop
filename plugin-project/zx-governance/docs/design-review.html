@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>数据治理工作台 · 建设看板 · 设计演练</title>
+<title>数据治理工作台 · AI 工作区 · 设计演练</title>
 <style>
 *{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
 body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
@@ -389,6 +389,102 @@ dialog.tdrawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(530px
 @media(max-width:1050px){.rline{grid-template-columns:1fr 1.25fr 116px 95px;gap:10px}.dispatch input{font-size:14px}.studio #jobBadge button{font-size:12px}.studio header:has(.aiChip) .headkeys small{display:none}}
 @media(max-width:740px){.dispatch form{flex-wrap:wrap;gap:6px}.dispatch input{flex:1 0 100%;width:100%;order:3;border-top:1px solid var(--line)}.dispatch select{max-width:53%}.dispatch form .primary{padding:9px 10px;margin-left:auto}.dispatch{padding:10px}.dispatch .sub{margin:0;gap:5px}.dispatch .sub span{width:100%}.rline{grid-template-columns:1fr auto;padding:12px;gap:7px}.rline .status{grid-column:1/-1;grid-row:2}.rline .barbox{grid-row:3;grid-column:1/-1}.rline button{grid-row:1;grid-column:2}.aiChip{font-size:12px;padding:5px}.aiChip svg{display:none}header:has(.aiChip) .row>small{display:none}.studio header:has(.aiChip) h1{display:none}}
 
+
+/* Focused workspace. Keep the management views independent. */
+.desk{--soft:color-mix(in srgb,var(--t) 4%,var(--paper));--hair:color-mix(in srgb,var(--t) 11%,var(--paper));--dim:color-mix(in srgb,var(--t) 72%,var(--paper));display:grid;grid-template-columns:238px minmax(0,1fr);min-height:100dvh;background:var(--paper);line-height:1.65}
+.desk button{border:0;background:transparent;padding:8px 10px;font-weight:400;border-radius:9px;gap:9px}
+.desk button:hover:not(:disabled){background:var(--soft);color:var(--t)}
+.desk .dSide{background:var(--soft);display:flex;flex-direction:column;padding:21px 15px;gap:3px;min-width:0;border-right:1px solid var(--hair)}
+.dBrand{display:flex;gap:10px;align-items:center;padding:0 10px 26px;font-size:16px;font-weight:650;letter-spacing:.02em}
+.dBrand svg{width:25px;height:25px;stroke:var(--brand)}
+.dSide button{width:100%;justify-content:flex-start;line-height:1.6;gap:12px;padding:10px 12px}
+.dSide button svg{stroke-width:1.6}
+.desk .dSide button:hover,.desk button.dSelected{background:var(--hair)}
+.dSide button.dAdd{background:var(--paper);box-shadow:0 1px 3px #14343a0a;border:1px solid var(--hair);color:var(--brand);font-weight:600}
+.dSide small{display:block;padding:29px 12px 8px;color:var(--dim);font-size:12px}
+.dSide .dSessions button{align-items:baseline;margin:2px 0;gap:10px}
+.dSessions span{text-align:left}
+.dSessions em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:2px}
+.dSessions i{height:7px;width:7px;border-radius:50%;background:var(--brand)}
+.dSessions i.dAsk{background:#d88538}
+.desk .dFoot{margin-top:auto;padding:20px 10px 0;font-size:12px;color:var(--dim)}
+.dTop{height:68px;display:flex;align-items:center;gap:10px;padding:0 30px;font-size:14px;color:var(--dim)}
+.dTop>span{margin-right:auto}
+.dTop .dMenu{display:none}
+.desk button.dAlert{font-size:13px;background:var(--warm);color:var(--warn)}
+.desk .dCenter{margin:auto;width:min(730px,100% - 72px);padding:clamp(55px,13vh,165px) 0 80px}
+.dCenter h1{font-weight:550;font-size:clamp(28px,2.65vw,38px);letter-spacing:.005em;line-height:1.4;text-align:center;margin:13px 0 32px}
+.dWave{display:block;margin:0 auto;width:96px;height:55px;stroke:var(--brand);stroke-width:1.25}
+.dDeskForm{border:1px solid color-mix(in srgb,var(--t) 18%,var(--paper));border-radius:22px;padding:18px 16px 14px 21px;box-shadow:0 8px 32px #1733330a,0 2px 5px #1c343408}
+.dDeskForm:focus-within{border-color:var(--brand);box-shadow:0 5px 24px #08756311}
+.desk .dDeskForm textarea{font:inherit;font-size:17px;color:var(--t);display:block;background:transparent;width:100%;padding:0;border:none;box-shadow:none;outline:none;min-height:65px;resize:none;margin:0 0 7px}
+.dDeskForm textarea::placeholder{color:var(--dim)}
+.desk .dTools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dTools button{color:var(--dim);font-size:13px;margin-left:-9px}
+.desk button.dSend,.desk button.dPrimary{color:white;background:var(--action);font-weight:550}
+.desk button.dSend{padding:10px;border-radius:50%;margin:0}
+.dSend svg{width:21px;height:21px;stroke-width:2}
+.desk button.dPrimary{padding:11px 18px}
+.desk button.dPrimary:hover,.desk button.dSend:hover{background:#055448;color:white}
+.desk #dispatchError{color:var(--warn);font-size:14px;margin:0;padding:0}
+.desk #dispatchError:not(:empty){margin:12px 0}
+.dTry{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:18px 0 0}
+.dTry button{font-size:13px;border:1px solid var(--hair);border-radius:30px;padding:7px 14px;color:var(--dim)}
+.dTry svg{width:16px;height:16px;color:var(--brand)}
+.dFinding{margin:clamp(42px,8vh,90px) 8px 0;border-top:1px solid var(--hair);padding-top:24px}
+.dKicker{font-size:13px;color:var(--brand);font-weight:550;display:flex;align-items:center;gap:7px}
+.dFinding .dLead{margin:10px 0 3px;font-size:18px;font-weight:600}
+.dFinding p,.dEntry p,.dFocus p,.dReport p{color:var(--dim);line-height:1.9}
+.desk button.dText{color:var(--brand);padding:6px 0;font-weight:550;margin-top:7px}
+.desk button.dText:hover{background:none;text-decoration:underline}
+.desk .dEntry,.desk .dFocus,.desk .dReport{padding-top:clamp(30px,8vh,94px)}
+.dEntry h1,.dFocus h1,.dReport h1{text-align:left;font-size:clamp(24px,2.1vw,32px);margin:12px 0}
+.dReport .dWave,.dEntry .dWave{width:59px;height:38px;margin:0 0 18px}
+.dReport .dReportRow{display:block;width:100%;padding:22px 0;text-align:left;border-bottom:1px solid var(--hair);border-radius:0}
+.dReportRow strong{font-size:18px;font-weight:550;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.dReportRow span{color:var(--dim);font-size:15px}
+.dReport .dPrimary{margin-top:30px}
+.dFocus .dPaper{background:var(--sheet);border:1px solid var(--hair);border-radius:12px;padding:27px 32px;line-height:2;font-family:"Songti SC","SimSun",serif;font-size:18px;margin:24px 0}
+.dPaper section+section{margin-top:18px}
+.dPaper mark{background:var(--wash);color:var(--brand)}
+.dFocus .dPrimary{margin-top:20px}
+.dEntry .dPrompt{margin:0 0 42px auto;width:fit-content;max-width:86%;background:var(--soft);padding:14px 20px;border-radius:16px;overflow-wrap:anywhere;font-size:16px;white-space:pre-wrap}
+.dProduct{padding:18px 0;margin:18px 0 22px;line-height:2;border-block:1px solid var(--hair)}
+.dEdit{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dEdit #dNote{grid-column:1/-1;font-size:14px;color:var(--dim)}
+.dEdit input.editbox{width:100%;padding:10px;font-size:15px;font-weight:500;line-height:1.5}
+.dEntry details{margin-top:23px;font-size:14px;color:var(--dim)}
+.dEntry summary{cursor:pointer;width:fit-content}
+.dEntry .dActions{margin-top:22px}
+@media(max-width:580px){.dEdit{grid-template-columns:minmax(0,1fr)}}
+.dPlan{padding:17px 0 22px;margin:20px 0 0;border-top:1px solid var(--hair)}
+.dStep{display:flex;align-items:baseline;gap:14px;padding:9px 0;color:var(--dim);line-height:1.55}
+.dStep>span:first-child{font-size:13px;display:inline-flex;width:19px;justify-content:center;font-variant-numeric:tabular-nums}
+.dStep svg{width:16px;height:16px;color:var(--brand);position:relative;top:2px}
+.dStep.dCurrent{color:var(--brand);font-weight:600}
+.dStep.dCurrent svg{animation:dSpin 2.5s linear infinite}
+@keyframes dSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dStep.dCurrent svg{animation:none}}
+.dStep small{display:block;margin-top:4px}
+.dEntry .dActions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dActions button:not(.dPrimary){border:1px solid var(--hair);padding:10px 16px}
+@media(max-width:1000px){.desk{grid-template-columns:205px minmax(0,1fr)}.desk .dCenter{width:min(680px,100% - 48px)}}
+@media(max-width:800px){
+ .desk{display:block}.desk .dSide{display:none}.desk .dMenu{display:inline-flex}
+ .desk.dOpen .dSide{display:flex;position:fixed;inset:0 auto 0 0;width:min(80vw,285px);overflow:auto;z-index:22}
+ .dOpen .dVeil{position:fixed;inset:0;background:#10262542;z-index:21;border-radius:0;width:100%;height:100%}
+ .desk .dVeil:hover{background:#10262542}
+ .dTop{height:60px;gap:3px;padding:0 10px}.dTop>span{font-size:13px}
+ .dTop small{font-size:11px;white-space:nowrap}.dTop button{padding:7px}
+ .desk .dCenter{padding-top:7vh;width:min(670px,100% - 36px)}
+ .dCenter h1{font-size:25px;margin:12px 0 25px}
+ .dDeskForm{padding:15px 13px 12px 17px}.desk .dDeskForm textarea{font-size:16px}
+ .dTry{gap:6px}.dTry button{padding:7px 10px}
+ .dFinding{margin:42px 0 0}.dFinding .dLead{font-size:16px}
+ .dFocus .dPaper{padding:20px;font-size:16px}
+ .dWave{width:76px;height:46px}
+}
+@media(max-width:510px){.dTry svg{display:none}.dTry button{font-size:12px;padding:8px 9px}.desk .dCenter{padding-top:5vh}.dTop>span{font-size:12px}}
 </style>
 <body>
 <div id="app"></div>
@@ -474,9 +570,10 @@ case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核�
 }}
 
 function render(){
+if(screen==='desk'){drawDesk();return}
 if(screen!=='task'){drawBoard();return}
 if(s===1){drawStudio();return}
-$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+labels[modes.indexOf(originBoard)],'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 '<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
 '<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
 '<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
@@ -504,7 +601,7 @@ document.addEventListener('click',ev=>{
 const id=ev.target.closest('button')?.dataset.act
 if(!id)return
 const n=Number(id.at(-1)),m=$('#modal')
-if(runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
+if(deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
 if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
 if(id.startsWith('step')){if(n<s)back(n,v);return}
 if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
@@ -591,7 +688,7 @@ let briefs=[
  ['项安排',list.length,'今天可做',list.filter(j=>!j.group).length,'等待协作',list.filter(j=>j.group===2).length,'已完成',list.filter(j=>j.group===3).length],
  ['个专题',ps.length,'已测',count(p=>p.qa),'未测',count(p=>!p.qa),'有错题',count(p=>p.qa&&p.qa[0]!==p.qa[1])]
 ][index]
-$('#app').innerHTML='<header><div class="word row">'+icon('library')+'数据治理工作台</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+$('#app').innerHTML='<header><div class="word row">'+btn('deskHome','← AI 工作区','quiet')+'</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 (screen==='plan'?taskPage(ps):'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+(s===1&&!hold&&!room.running?btn('delegate',icon('star')+'交给 AI','draftbtnBoard'):'')+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
 '<div class="brief"><span><b>'+briefs[1]+'</b> '+briefs[0]+'</span>'+[2,4,6].map(i=>'<span>'+briefs[i]+' <b>'+briefs[i+1]+'</b></span>').join('')+'</div>'+
 '<div id="jobDock">'+dockContent()+'</div>'+(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,taskPage,quality][index](ps)+
@@ -810,7 +907,7 @@ function sendWork(text){
  render();return
  }
  }
- if(denied||/别|不要|禁止|取消|停止|改成|改为/.test(t)||!(compare||example||refuse||quiz||split||verify)){
+ if(denied||/别|不要|禁止|取消|停止|改成|改为/.test(t.replaceAll('分别','').replaceAll('区别',''))||!(compare||example||refuse||quiz||split||verify)){
  addMessage('reply',denied?'这一步只允许处理本页草稿，不能代你签收、写库或发布。未执行。':'这条要求超出演练范围，我没有更改工作稿。可以试试“比较两种切分，再拟核验题”或“加一道反例”。')
  render();return
  }
@@ -887,7 +984,7 @@ function editor(){
 function drawStudio(){
  room.lastEdit=''
  const names3=mobile()?['工作稿','对话','原件']:['协同编辑','专注对话','原件对照']
- $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+labels[modes.indexOf(originBoard)],'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
+ $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
  '<nav class="tabs" aria-label="协同布局">'+names3.map((t,i)=>btn('cMode'+i,icon(['panes','talk','file'][i])+t,room.mode===i?'active':'')).join('')+'</nav><div class="row headkeys"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线模拟</small>'+btn('theme',icon('moon')+'<span class="minor">明暗</span>','quiet')+'</div></header>'+
  '<div class="sbody">'+conversation()+originalView()+editor()+'</div></div>'
  $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
@@ -976,7 +1073,7 @@ function handleCo(id,m){
  return false
 }
 document.addEventListener('input',e=>{
- if(screen!=='task'||s!==1)return
+ if(s!==1||!(screen==='task'||screen==='desk'&&e.target.closest('.dEdit')))return
  const t=e.target
  if(t.id==='instruction'){
  room.prompt=t.value;const send=$('[data-act="cSend"]')
@@ -1294,6 +1391,7 @@ function showRun(i){
  drawRunPanel()
 }
 function refreshRuns(){
+ if(screen==='desk')refreshDesk()
  const badgeEl=$('#jobBadge'),dock=$('#jobDock')
  if(badgeEl)badgeEl.innerHTML=badgeContent()
  if(dock)dock.innerHTML=dockContent()
@@ -1331,11 +1429,12 @@ function advanceRun(r){
  updateIndependent(r,1,step[1]);advanceRun(r)
  },2200)
 }
+const unsupportedGoal=/发布|上传|删|覆盖|发给|发送|入库|写库|写入|开通|代签|签收|自动确认|停用|取消|不要|禁止|改原文|改成|改为/
 function assignGoal(){
  const i=choice,t=orders[i].trim(),error=$('#dispatchError')
  const reject=msg=>{error.textContent=msg}
  if(!t)return reject('先写明这次要交付什么。')
- if(/发布|上传|删|覆盖|发给|发送|入库|写库|写入|开通|代签|签收|自动确认|停用|取消|不要|禁止|改原文|改成|改为/.test(t))return reject('本页仅演练草稿任务，无法执行该要求。请核对指令。')
+ if(unsupportedGoal.test(t))return reject('本页仅演练草稿任务，无法执行该要求。请核对指令。')
  if(scenarios.some((x,n)=>n!==i&&t.includes(x.name)))return reject('目标涉及其他专题，请分开委派，或调整材料范围。')
  if(![/对比|比较|切分|分段|拆|整理|清洗|按条|拟题|出题|核验题|验收题|测试题|反例|拒答|起算|依据/,/错题|复测|回归/,/附件|附表|缺件|补件/][i].test(t))return reject('超出该专题的演练范围，未启动。可以填入示例查看支持的任务。')
  const prior=runState(i)
@@ -1408,6 +1507,155 @@ function attached(t){
 }
 
 if(location.hash==='#tasks')screen='plan'
+
+
+// These views reuse the board's simulation and the same draft.
+Object.assign(paths,{
+ dBook:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15 M6 8l3 1M15 9l3-1',
+ dWrite:'M14 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-8 M10 11l9-9 3 3-9 9-4 1z',
+ dList:'M4 6l1 1 2-3 M11 6h10 M4 13l1 1 2-3 M11 13h10 M4 20l1 1 2-3 M11 20h10',
+ dChart:'M4 4v16h16 M8 15l4-6 4 3 5-8',dMenu:'M3 5h18M3 12h18M3 19h18',
+ dUp:'M12 20V4 M5 11l7-7 7 7',dFolder:'M2 7V4h7l3 3h10v13H2V7h10',
+ dSpin:'M21 12a9 9 0 1 1-9-9',dSplit:'M4 4h16v5H4z M4 15h16v5H4z',
+ dSearch:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+ dClip:'M20 11l-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7L9 16.4a2 2 0 0 1-2.8-2.8L14 6'
+})
+const dWave='<svg class="dWave" viewBox="0 0 104 60" aria-hidden="true">'+Array.from({length:16},(_,n)=>{
+ const x=4+n*1.1,y=31+12*Math.sin(n*.18)
+ return '<path d="M'+x+' '+y+' C '+(25+n*.6)+' '+(48-n*3.8)+' '+(25+n*2.6)+' '+(-19+n*5.2)+' 52 30 S '+(81-n*.8)+' '+(55-n*3.6)+' '+(100-n*1.1)+' '+(29-12*Math.sin(n*.18))+'"/>'
+}).join('')+'</svg>'
+const dPrompts=['交易席位，按条款拆开第八、九条，比较两种切分，再拟核验题和反例。','风险控制，'+scenarios[1].sample,'仓单交割，'+scenarios[2].sample]
+let dView=location.hash==='#brief'?'brief':location.hash==='#focus'?'focus':'new',dDraft='',dCurrent=0
+const dButton=(action,k,name,c='')=>'<button type="button" data-act="'+action+'" aria-label="'+name+'" title="'+name+'" class="'+c+'">'+icon(k)+'</button>'
+const dTitle=i=>scenarios[i].name+' · 第 '+scenarios[i].version+' 版'
+function dWelcome(){
+ const finding=s===1&&!hold&&!room.tracked
+ return dWave+'<h1>今天想交给我什么任务？</h1>'+
+ '<form class="dDeskForm" id="dForm"><textarea rows="2" id="dInput" maxlength="500" placeholder="说说你的目标，或从下面选一项工作" aria-label="交给 AI 的任务">'+esc(dDraft)+'</textarea>'+
+ '<div class="dTools"><button type="button" data-act="dSources">'+icon('dFolder')+'查看试点材料</button><button class="dSend" data-act="dSend" aria-label="交给 AI" title="交给 AI">'+icon('dUp')+'</button></div></form><div role="alert" id="dispatchError"></div>'+
+ '<div class="dTry">'+['拆分条文','分析错题','核查附件'].map((t,i)=>btn('dTry'+i,icon(['dSplit','dSearch','dClip'][i])+t)).join('')+'</div>'+
+ (finding?'<div class="dFinding"><div class="dKicker">'+icon('star')+'交易席位的清洗建议</div><div class="dLead">两条都写了“10 个交易日”，起算点却不同。</div><p>交易所从收到材料算起，申请方从收到同意批复算起。建议分开建语料，避免答混。</p>'+btn('dEvidence','对照第八、九条'+icon('arrow'),'dText')+'</div>':'')
+}
+function dBrief(){
+ const rows=['两个期限相同，但计时从不同事件开始。','20 题中有 2 题未通过，先核对适用对象和例外条件。','收件目录可能缺少正文提到的附表。']
+ return dWave+'<h1>今天先看这三份材料</h1><p>大商所制度试点 · 交接简报</p>'+scenarios.map((x,i)=>{
+ const r=runState(i)
+ return btn(r?'dRun'+i:i?'dTry'+i:'dEvidence','<strong>'+dTitle(i)+icon('arrow')+'</strong><span>'+esc(r?stateText(r):i===0&&s!==1?'清洗阶段已结束，打开本版工作稿。':rows[i])+'</span>','dReportRow')
+ }).join('')+btn('dNew','布置其他任务','dPrimary')
+}
+function dEvidence(){
+ const highlight=(t,key)=>t.replace(key,'<mark>'+key+'</mark>')
+ return '<div class="dKicker">'+icon('dBook')+dTitle(0)+' · 试点节选释义</div><h1>从哪天开始算这 10 个交易日？</h1>'+
+ '<div class="dPaper"><section><b>第八条</b>　'+highlight(e8,'自收件之日起')+'</section><section><b>第九条</b>　'+highlight(e9,'收到远程交易席位的同意批复后')+'</section></div>'+
+ '<div class="dKicker">'+icon('star')+'我的建议</div><p>分开保留批复义务和缴费义务。再用一道反例检查，系统会不会把交易所的收件日当成申请方缴费的起算日。</p>'+
+ (s===1&&!hold&&!room.tracked?btn('dTry0','用这个建议起草任务'+icon('arrow'),'dPrimary'):btn('open0','查看当前工作稿','dPrimary'))
+}
+function dProduct(i,r){
+ if(i!==0){
+ const product=getTask(r.key)?.product||''
+ return '<div class="dProduct">'+esc(product).split('\n').slice(1).join('<br>')+'</div>'
+ }
+ const tests=room.plan.at(-1)==='quiz'?room.examples.filter(x=>['qa','qb'].includes(x.id)):room.examples.slice(-1)
+ return '<div class="dProduct dEdit">'+field('a','第八条 · 检索标题')+field('b','第九条 · 检索标题')+
+ '<div id="dNote" role="status">'+(room.stale?'标题已改，请重新核对题目。':tests.length?tests.map(test=>'核验题 · '+esc(room.fields[test.id])).join('<br>'):'可直接修改标题，原句保持不变。')+'</div></div>'
+}
+function dFlow(){
+ const i=dCurrent,r=runState(i)
+ if(!r)return '<h1>'+dTitle(i)+'</h1><p>这项工作已离开清洗阶段，或已转回人工。</p>'+btn('open'+i,'查看专题','dText')
+ const waiting=r.state==='decision',ready=r.state==='review',working=r.state==='active'
+ const summary=waiting?'正文引用了附表，收件目录里没有这份材料。我已暂停提取办理条件。要先整理补件单吗？':
+ ready?[room.stale?'工作稿有改动，请核对原来的题目。':'第八条从交易所收件算起，第九条从申请方收到同意批复算起。请核对工作稿。','两道错题分别涉及适用对象和例外条件。保留原先答对的 18 题一起回归，尚未复测。','已列出需要核对的引用位置、附件版本和跟进人。未发送，也没有补写办理条件。'][i]:
+ working?'我会按下面的步骤处理，你可以先去做别的工作。':''
+ const title=waiting?'缺少附表，需要你决定':working?'正在'+stateText(r):stateText(r)
+ const steps=r.steps.map(([title,result],j)=>{
+ const ok=j<r.pos,now=working&&j===r.pos
+ return '<div class="dStep '+(now?'dCurrent':'')+'"><span>'+(ok?icon('check'):now?icon('dSpin'):String(j+1).padStart(2,'0'))+'</span><span>'+esc(title)+(ok&&result!==title?'<small>'+esc(result)+'</small>':'')+'</span></div>'
+ }).join('')
+ const extra=ready&&i===0?btn('dQuiz','按当前标题拟题'):''
+ const detailLog='<div class="dPlan">'+steps+'</div>'
+ const command=waiting?btn('aiLimit:'+i,'只整理补件单','dPrimary'):working?btn('aiPause:'+i,'暂停'):r.state==='paused'?btn('aiResume:'+i,'继续执行','dPrimary'):btn('aiWork:'+i,ready?['打开清洗稿','核对复测清单','查看补件单'][i]:'打开工作记录','dPrimary')
+ return '<div class="dPrompt">'+esc(r.goal)+'</div>'+dWave+'<div class="dKicker">'+dTitle(i)+'</div><h1>'+esc(title)+'</h1><p>'+summary+'</p>'+(ready?dProduct(i,r):waiting?'':detailLog)+'<div class="dActions">'+command+extra+(waiting?btn('dNew','稍后决定'):working||r.state==='paused'?btn('dNew','布置其他任务'):'')+'</div>'+((ready||waiting)?'<details><summary>查看执行记录</summary>'+detailLog+'</details>':'')
+}
+function refreshDesk(){
+ const sessions=$('#dSessions')
+ if(!sessions)return
+ const runs=openRuns(),alerts=runs.filter(r=>needsHuman(r)&&!(dView==='run'&&r.i===dCurrent))
+ $('#dNotify').innerHTML=alerts.length?btn('dAlert','待我处理 '+alerts.length,'dAlert'):''
+ sessions.innerHTML=(runs.length?'<small>正在跟进</small>':'')+runs.map(r=>btn('dRun'+r.i,'<i class="'+(needsHuman(r)?'dAsk':'')+'"></i><span>'+scenarios[r.i].title+'<em>'+esc(({decision:'待决定',review:'待核对',active:'进行中',paused:'已暂停',hold:'等待复核'})[r.state])+'</em></span>',dView==='run'&&r.i===dCurrent?'dSelected':'')).join('')+
+ (runs.some(r=>r.i===0)?'':'<small>最近打开</small>'+btn('open0',icon('file')+'交易席位 · 第 02 版'))
+ const flow=$('#dFlow')
+ if(flow){
+ const r=runState(dCurrent),key=r?[r.goal,r.state,r.pos].join('|'):'closed'
+ if(flow.dataset.run!==key){flow.dataset.run=key;flow.innerHTML=dFlow()}
+ }
+}
+function drawDesk(){
+ const view=dView==='run'?'<div id="dFlow" aria-live="polite"></div>':dView==='focus'?dEvidence():dView==='brief'?dBrief():dWelcome()
+ const style={run:'dEntry',brief:'dReport',focus:'dFocus',new:''}[dView]
+ $('#app').innerHTML='<div class="desk"><div class="dSide" role="navigation" aria-label="工作区"><div class="dBrand">'+icon('dBook')+'数据治理工作台</div>'+
+ btn('dNew',icon('dWrite')+'布置任务','dAdd')+'<small>项目管理</small>'+modes.map((m,i)=>btn(m,icon(['batch','dList','dChart'][i])+labels[i])).join('')+
+ '<div id="dSessions" class="dSessions"></div><div class="dFoot">刷新后清空本次演练</div></div><div><div class="dTop">'+dButton('dMenu','dMenu','展开导航','dMenu')+(dView!=='new'?dButton('dNew','dWrite','布置新任务','dMenu'):'')+'<span>大商所制度试点</span><div id="dNotify" aria-live="polite"></div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div>'+
+ '<div class="dCenter '+style+'" role="main">'+view+'</div></div></div>'
+ refreshDesk()
+}
+function toDesk(view){
+ screen='desk';dView=view;render();window.scrollTo(0,0)
+}
+function submitDesk(){
+ const goal=$('#dInput').value.trim(),error=$('#dispatchError')
+ error.textContent=''
+ if(!goal){error.textContent='先写下目标，或选择一项示例。';return}
+ const range=[/交易席位|席位|第[八九89]条|起算|切分|拆分条文/,/风险控制|错题|复测|回归/,/仓单交割|附表|附件|缺件|补件/]
+ if(unsupportedGoal.test(goal)){error.textContent='仅支持演练草稿，无法执行该要求。';return}
+ const found=range.flatMap((pattern,i)=>pattern.test(goal)?[i]:[])
+ if(found.length!==1){error.textContent=found.length?'涉及多个专题，请分开委派。':'请写明交易席位、风险控制或仓单交割，或选用下方示例。';return}
+ const i=found[0],prior=runState(i)
+ if(prior&&prior.goal===goal&&!['manual','done'].includes(prior.state)){dCurrent=i;toDesk('run');return}
+ if(i===0&&/别/.test(goal.replaceAll('分别','').replaceAll('区别',''))){error.textContent='演练无法确认这项限制，请明确要执行的动作。';return}
+ choice=i;orders[i]=goal;assignGoal()
+ if(error.textContent||$('#modal').open||runState(i)?.goal!==goal)return
+ dCurrent=i;dDraft='';toDesk('run')
+}
+function deskAction(id,m){
+ if(id==='deskHome'){toDesk(dView);return true}
+ if(id==='dQuiz'&&screen==='desk'&&runState(0)?.state==='review'){
+ if(['a','b','rule'].some(k=>!room.fields[k].trim())){$('#dNote').textContent='请先填写两个检索标题和核验要求。';return true}
+ sendWork('交易席位，按当前检索标题重新拟题，保留人工修改。');return true
+ }
+ if(screen!=='desk')return false
+ if(id==='dMenu'){
+ const shell=$('.desk')
+ if(shell.classList.toggle('dOpen'))shell.insertAdjacentHTML('beforeend','<button class="dVeil" data-act="dMenu" aria-label="收起导航"></button>')
+ else $('.dVeil')?.remove()
+ }else if(id==='dNew'){toDesk('new');$('#dInput').focus()}
+ else if(id==='dSources')show('本次可用的试点材料',scenarios.map((x,i)=>detail(dTitle(i),x.scope)+btn('dTry'+i,'带入示例')).join(''))
+ else if(id==='dEvidence')toDesk('focus')
+ else if(id==='dAlert'||id.startsWith('dRun')){
+ const r=id==='dAlert'?openRuns().find(r=>needsHuman(r)&&!(dView==='run'&&r.i===dCurrent)):runState(Number(id.at(-1)))
+ if(r){dCurrent=r.i;toDesk('run')}
+ }else if(id.startsWith('dTry')||id.startsWith('dReplace')){
+ m.close()
+ const i=Number(id.at(-1))
+ if(openRuns().some(r=>r.i===i)){dCurrent=i;toDesk('run');return true}
+ if(!i&&(s!==1||hold)){boardAction('open0',m);return true}
+ if(id.startsWith('dTry')&&dDraft.trim()&&dDraft!==dPrompts[i]&&!dPrompts.includes(dDraft)){
+ show('替换还没发送的任务？',detail('将带入示例',esc(dPrompts[i]))+'<p>返回可保留你写的内容。</p>',btn('dReplace'+i,'替换为示例','primary'));return true
+ }
+ dDraft=dPrompts[i];toDesk('new');$('#dInput').focus()
+ }else if(id==='dSend')submitDesk()
+ else return false
+ return true
+}
+document.addEventListener('input',e=>{
+ if(e.target.dataset.field&&$('#dNote'))$('#dNote').textContent=room.stale?'标题已改，请重新核对题目。':'修改已留在本页工作稿。'
+ if(e.target.id==='dInput'){dDraft=e.target.value;$('#dispatchError').textContent=''}
+})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='dInput'&&e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();submitDesk()}
+ if(e.key==='Escape'&&$('.dOpen')&&!$('#modal').open)deskAction('dMenu',$('#modal'))
+})
+document.addEventListener('submit',e=>{if(e.target.id==='dForm'){e.preventDefault();submitDesk()}})
+if(['','#desk','#brief','#focus'].includes(location.hash))screen='desk'
 
 render()
 </script>
