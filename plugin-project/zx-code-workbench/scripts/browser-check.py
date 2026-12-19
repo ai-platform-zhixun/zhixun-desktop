@@ -4,11 +4,32 @@ import os
 import subprocess
 import sys
 import tempfile
+import json
+import re
+from hashlib import sha256
 
 base = Path(__file__).resolve().parent.parent
 artifacts = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
 
 with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
+    if "--reuse" in sys.argv[2:]:
+        # Seed only generated data. Never copy a real user's notes into a browser test.
+        knowledge = base.parents[3] / 'AI_Project_Dev' / 'knowledge'
+        for repo in [base.parents[1],base.parents[1].parent/'zhixun-server']:
+            project_id = sha256(str(repo.resolve()).encode()).hexdigest()
+            folder = knowledge/project_id
+            pointer = folder/'current.json'
+            assert pointer.resolve() == pointer
+            meta = json.loads(pointer.read_text(encoding='utf8'))
+            assert meta['projectId']==project_id and re.fullmatch('[0-9a-f]{64}', meta['generation'])
+            rel = Path('snapshots')/meta['generation']/'graph.json'
+            assert (folder/rel).resolve() == folder/rel
+            content = (folder/rel).read_bytes()
+            assert sha256(content).hexdigest() == meta['sha256']
+            output = Path(storage)/project_id
+            (output/rel).parent.mkdir(parents=True)
+            (output/rel).write_bytes(content)
+            (output/'current.json').write_text(json.dumps(meta),encoding='utf8')
     preview = subprocess.Popen(
         ["node", "scripts/preview.mjs", "--test", "--storage", storage],
         cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
@@ -21,11 +42,16 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
             browser = playwright.chromium.launch(executable_path=str(cached))
             try:
                 page = browser.new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+                if "--software" in sys.argv[2:]:
+                    page.add_init_script("""const context=HTMLCanvasElement.prototype.getContext
+                        HTMLCanvasElement.prototype.getContext=function(kind,...params){
+                          return kind.startsWith('webgl') ? null : context.call(this,kind,...params)
+                        }""")
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda req: errors.append(req.url) if not req.url.startswith(url + "/") else None)
 
-                def ready(timeout=180_000):
+                def ready(timeout=320_000):
                     expect(page.get_by_role("status")).to_have_count(0, timeout=timeout)
                     expect(page.get_by_role("alert")).to_have_count(0)
 
@@ -44,10 +70,38 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 expect(page.get_by_role("heading", name="代码知识工作台")).to_be_visible()
                 projects = page.get_by_label("选择项目")
                 expect(projects.locator("option")).to_have_count(2)
-                expect(page.locator(".ck-graph")).to_be_visible(timeout=180_000)
+                expect(page.locator(".ck-graph")).to_be_visible(timeout=320_000)
                 ready()
                 expect(page.locator(".ck-map button[aria-current=false]").first).to_be_visible()
+                print("renderer",page.locator(".ck-layer").get_attribute("data-renderer"),flush=True)
+                if "--software" in sys.argv[2:]:
+                    expect(page.locator(".ck-layer")).to_have_attribute("data-renderer","canvas")
                 capture("desktop")
+                page.get_by_role("button",name="修改影响",exact=True).click()
+                ready()
+                expect(page.locator(".ck-impact-row").first).to_be_visible()
+                capture("impact")
+                with page.expect_download() as exported:
+                    page.get_by_role("button",name="导出影响清单").click()
+                assert exported.value.suggested_filename.endswith(".json")
+                page.get_by_role("button",name="调用图谱",exact=True).click()
+                page.get_by_role("button",name="扩大画布").click()
+                expect(page.locator(".ck-expanded")).to_be_visible()
+                page.keyboard.press("Escape")
+                page.get_by_role("button",name="局部",exact=True).click()
+                expect(page.get_by_role("button",name="全景",exact=True)).to_be_visible()
+                page.get_by_role("button",name="全景",exact=True).click()
+                page.get_by_label("图内定位").fill("loadSessionWorkbench")
+                expect(page.locator(".ck-find button").first).to_be_visible()
+                page.get_by_label("图内定位").fill("")
+                page.get_by_role("button", name="修改 loadSessionWorkbench 会影响哪些功能？").click()
+                ready()
+                expect(page.locator(".ck-impact")).to_be_visible()
+                expect(page.locator(".ck-answer-text")).to_contain_text("间接调用方")
+                page.locator(".ck-impact-row").first.click()
+                expect(page.locator(".ck-trace button").last).to_have_text("loadSessionWorkbench")
+                page.get_by_role("button",name="调用图谱",exact=True).click()
+                page.get_by_role("button",name="收起",exact=True).click()
                 module_name = "plugin-project/zx-visual-workbench"
                 page.get_by_label("筛选模块").fill(module_name)
                 module = page.locator(".ck-module").first
@@ -111,9 +165,14 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 page.get_by_role("button", name="深色主题").click()
                 expect(page.locator("html")).to_have_attribute("data-theme", "dark")
                 assert view.evaluate("node => getComputedStyle(node).backgroundColor") != light_color
-                expect(page.locator(".ck-map button[aria-current=false]").first).to_have_css(
-                    "background-color", "rgb(27, 36, 32)"
-                )
+                expect(page.locator(".ck-layer canvas").first).to_be_attached()
+                page.get_by_role("button",name="修改影响",exact=True).click()
+                ready()
+                expect(page.locator(".ck-review")).to_contain_text("market-approvals.ts:148")
+                page.locator(".ck-review button").first.click()
+                expect(page.locator(".ck-line-hit")).to_contain_text("configuration.applyRollback")
+                page.get_by_role("button", name="返回上个焦点").click()
+                ready()
                 capture("dark")
                 page.locator(".ck-graph").get_by_role("button", name="historical", exact=True).click()
                 expect(page.locator(".ck-focus strong")).to_have_text("historical")

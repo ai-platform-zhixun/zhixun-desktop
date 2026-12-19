@@ -29,13 +29,32 @@ async function main() {
   const rank = s => s.uid.toLowerCase() === question || s.name.toLowerCase() === question ? 0
     : refs.has(s.uid) ? 1 : s.name.toLowerCase().includes(question) ? 2 : s.relativePath.toLowerCase().includes(question) ? 3 : 4
   const matches = graph.symbols.filter(s=>rank(s)<4).sort((a,b)=>rank(a)-rank(b))
+  const reverse = new Map()
+  for (const [from,targets] of graph.calls) for(const id of targets){
+    if(!reverse.has(id))reverse.set(id,[])
+    reverse.get(id).push(from)
+  }
+  const review=new Map(graph.review || [])
   const results = matches.slice(0,10).map(s=>{
-    const incoming = graph.calls.filter(([,targets])=>targets.includes(s.uid)).map(([id])=>id)
+    const incoming = reverse.get(s.uid) ?? []
+    const seen=new Set([s.uid]),queue=[{uid:s.uid,depth:0}],upstream=[]
+    for(let i=0;i<queue.length;i++){
+      const {uid,depth}=queue[i]
+      for(const id of reverse.get(uid)??[]){
+        if(seen.has(id))continue
+        seen.add(id)
+        queue.push({uid:id,depth:depth+1})
+        if(upstream.length<100)upstream.push({uid:id,depth:depth+1,next:uid})
+      }
+    }
+    const pending=review.get(s.name)||[]
     const outgoing = calls.get(s.uid) ?? []
     const expand = list => list.slice(0,20).map(id=>symbols.get(id))
-    return {symbol:s,callers:expand(incoming),callees:expand(outgoing),truncated:incoming.length>20||outgoing.length>20}
+    return {symbol:s,callers:expand(incoming),callees:expand(outgoing),upstream,totalUpstream:seen.size-1,
+      review:pending.slice(0,40),totalReview:pending.length,
+      truncated:incoming.length>20||outgoing.length>20||pending.length>40||seen.size>101}
   })
-  console.log(JSON.stringify({project:graph.name,generation:graph.generation,topics,results,total:matches.length}))
+  console.log(JSON.stringify({project:graph.name,engine:graph.engine,generation:graph.generation,topics,results,total:matches.length}))
 }
 main().catch(error=>{
   console.error(JSON.stringify({error:error.code || error instanceof SyntaxError ? '知识索引不可读，请重新生成' : error.message}))

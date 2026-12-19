@@ -4,6 +4,10 @@ import { basename, dirname, join, resolve } from 'node:path'
 import type { indexServer } from './project-index.ts'
 import type { ModuleView } from '../shared/workbench.ts'
 import { WorkbenchError } from './errors.ts'
+import { createSymbolSearch } from './retrieval.ts'
+import { desktopTopics, serverTopics } from './topics.ts'
+import type { CodeSymbol } from '../shared/contracts.ts'
+import type { Site, Topic, EngineInfo } from '../shared/workbench.ts'
 
 type Index = Awaited<ReturnType<typeof indexServer>>
 
@@ -85,11 +89,55 @@ export async function publishDirectory(storage:string, projects:Iterable<{id:str
   await guide(storage,lines.join('\n'))
 }
 
+// Only restore derived relationships. Re-read the authorized sources, including the text used for search.
+export async function cachedStructure(dir:string, sources:Map<string,string>, generation:string, kind:'desktop'|'server'|'generic'){
+  const projectId=basename(dir)
+  async function read(file:string,limit:number) {
+    const stat=await lstat(file)
+    if(!stat.isFile()||stat.size>limit||await realpath(file)!==file)throw Error('Invalid cache')
+    return readFile(file,'utf8')
+  }
+  try{
+    const pointer=JSON.parse(await read(join(dir,'current.json'),4096))
+    if(pointer.projectId!==projectId || pointer.sourceHash!==generation || pointer.format!==3 ||
+       typeof pointer.generation!=='string' ||
+       !/^[a-f0-9]{64}$/.test(pointer.generation))return
+    const bytes=await read(join(dir,'snapshots',pointer.generation,'graph.json'),128*1024*1024)
+    if(createHash('sha256').update(bytes).digest('hex')!==pointer.sha256)return
+    const graph=JSON.parse(bytes)
+    if(graph.generation!==pointer.generation || graph.sourceHash!==generation || graph.projectId!==projectId ||
+      graph.engine.version!=='1.6.7'||graph.engine.name!=='CodeGraph')return
+    const lines=new Map([...sources].map(([name,code])=>[name.slice(6),code.split(/\r?\n/)]))
+    const symbols=new Map<string,CodeSymbol>(), calls=new Map<string,{incoming:Set<string>;outgoing:Set<string>}>()
+    const searchable=graph.symbols.map((s:CodeSymbol)=>{
+      const file=lines.get(s.relativePath)
+      if(!file||!Number.isInteger(s.startLine)||!Number.isInteger(s.endLine)||s.startLine<1||s.endLine>file.length||s.startLine>s.endLine) throw Error('Invalid location')
+      symbols.set(s.uid,s)
+      calls.set(s.uid,{incoming:new Set(),outgoing:new Set()})
+      const isFile=s.uid===s.relativePath+'#'+s.relativePath.split('/').at(-1)
+      return {...s,text:file.slice(Math.max(0,s.startLine-3),s.endLine).join('\n').slice(0,isFile?3000:4096)}
+    })
+    let callCount=0
+    for(const [from,targets] of graph.calls)for(const to of targets){
+      calls.get(from)!.outgoing.add(to)
+      calls.get(to)!.incoming.add(from)
+      callCount++
+    }
+    const origins=new Map<string,Set<string>>(graph.sdkCalls.map(([id,targets]:[string,string[]])=>[id,new Set(targets)]))
+    const review=new Map<string,Site[]>(graph.review)
+    const starters=kind==='desktop'?desktopTopics:kind==='server'?serverTopics:[]
+    const topics:Topic[]=graph.topics
+    const topicDefinitions=starters.filter(t=>topics.some(v=>v.id===t.id))
+    return {generation,files:sources.size,symbols,lines,calls,topics,kind,topicDefinitions,callCount,
+      engine:graph.engine as EngineInfo,origins,review,search:createSymbolSearch(searchable),cached:true}
+  }catch{return}
+}
+
 /** Immutable generation files are visible to readers only after the current pointer changes. */
 export async function publishIndex(index: Index, root:string, dir:string, active:()=>boolean) {
   const projectId = basename(dir)
   const name = basename(root)
-  const generation = createHash('sha256').update('knowledge-v2:'+projectId+':'+index.generation)
+  const generation = createHash('sha256').update('knowledge-v3:'+index.engine.version+':'+projectId+':'+index.generation)
     .update(JSON.stringify(index.topics)).digest('hex')
   const modules = groupModules(index)
   await ensureLocalDir(dir)
@@ -97,9 +145,10 @@ export async function publishIndex(index: Index, root:string, dir:string, active
   await ensureLocalDir(snapshots)
   const target = join(snapshots,generation)
   await ensureLocalDir(target)
+  if(index.cached)return {generation,modules,knowledgeDir:dir,name,kind:index.kind}
   const overview = [
     '# '+plain(name)+' · 项目知识', '',
-    '索引 '+generation, '',
+    '索引 '+generation, '', 'CodeGraph '+index.engine.version+' 与 TypeScript 联合分析。待复核位置只按名称匹配，不计入调用。','',
     index.files+' 个源文件，'+index.symbols.size+' 个符号，'+index.callCount+' 条直接静态调用。动态分派和运行时注册可能缺失。', '',
     '## 功能与依据','',
     ...index.topics.flatMap(topic=>['### '+topic.title,'',topic.summary,'',
@@ -109,10 +158,11 @@ export async function publishIndex(index: Index, root:string, dir:string, active
     '', '机器查询使用同目录的 graph.json。调用边由调用方向被调用方排列。引用相对于项目根目录。','',
   ].join('\n')
   const graph = JSON.stringify({schema:1,name,projectId,generation,modules,topics:index.topics,
+    sourceHash:index.generation,engine:index.engine, review:[...index.review], sdkCalls:Array.from(index.origins,([id,set])=>[id,[...set]]),
     symbols:Array.from(index.symbols.values()),
     calls:Array.from(index.calls,([uid,links]) => [uid,Array.from(links.outgoing)]).filter(([,targets])=>targets!.length)})
   const digest = createHash('sha256').update(graph).digest('hex')
-  const pointer = JSON.stringify({schema:1,projectId,generation,name,sha256:digest},null,2)
+  const pointer = JSON.stringify({schema:1,format:3,sourceHash:index.generation,projectId,generation,name,sha256:digest},null,2)
   const current = join(dir,'current.json')
   const prior = await lstat(current).catch((e:NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') throw e })
   if (prior && (!prior.isFile() || prior.isSymbolicLink() || prior.size > 4096 ||

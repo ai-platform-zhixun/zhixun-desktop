@@ -9,6 +9,8 @@
     "types": ["node", "react"],
     "jsx": "react-jsx",
     "paths": {
+      "sigma": ["../../../../AI_Project_Dev/RepoWiki-research/runtimes/network/node_modules/sigma/dist/sigma.cjs.d.ts"],
+      "graphology": ["../../../../AI_Project_Dev/RepoWiki-research/runtimes/network/node_modules/graphology/dist/graphology.d.ts"],
       "@deepseek-ai/dsh-session": ["../../packages/core/session/lib/types/index.d.ts"],
       "@deepseek-ai/dsh-workspace/types": ["../../packages/workspace/workspace/lib/types/types.d.ts"],
       "@deepseek-ai/cordis": ["../../vendor/cordis/lib/types/index.d.ts"]

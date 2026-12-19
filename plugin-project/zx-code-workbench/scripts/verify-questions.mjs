@@ -43,6 +43,9 @@ try {
   for (const [i,{id:projectId,name}] of projects.entries()) {
     const start=Date.now()
     const info=await send({action:'project',projectId})
+    assert.equal(info.engine.name,'CodeGraph')
+    assert(info.engine.files>0 && info.engine.matched>0)
+    console.log('Engine',info.engine)
     console.log(name,info.files,info.symbols,info.calls,info.modules.length,'modules',Date.now()-start,'ms')
     for (const [question,key,symbol] of cases[i]) {
       const result=await send({action:'search',question,projectId})
@@ -55,6 +58,12 @@ try {
       const cli=JSON.parse(execFileSync(process.execPath,['scripts/query.mjs',info.knowledgeDir,uid],{encoding:'utf8'}))
       assert.equal(cli.generation,info.generation)
       assert.equal(cli.results[0].symbol.uid,uid)
+      const impact=await send({action:'impact',projectId,uid,generation:info.generation})
+      assert.equal(impact.callers.length,cli.results[0].totalUpstream)
+      assert.equal(impact.review.length,cli.results[0].totalReview)
+      if(key==='configuration') assert(impact.review.some(s=>s.relativePath==='src/market-approvals.ts'))
+      if(key==='visual-history') assert(impact.direct>=4 && impact.callers.length>impact.direct)
+      assert(inspected.background.nodes.length<=520)
       console.log('PASS',key,relativePath,startLine,endLine)
     }
     await verifyDefinitions(i, i===0 ? desktop : server, (question,module)=>send({action:'search',question,projectId,module}))

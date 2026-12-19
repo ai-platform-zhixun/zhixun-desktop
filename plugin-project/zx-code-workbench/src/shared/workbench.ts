@@ -21,9 +21,39 @@ export interface Note {
 
 export interface ProjectChoice { id: string; name: string }
 
+export interface EngineInfo {
+  name: 'CodeGraph'
+  version: string
+  files: number
+  nodes: number
+  calls: number
+  matched: number
+  added: number
+}
+export interface Site { relativePath:string; line:number; owner:string }
+export interface Impact {
+  callers: {symbol:CodeSymbol; depth:number; next:string; origin:string}[]
+  review: Site[]
+  direct: number
+  files: number
+  modules: string[]
+  checks: string[]
+}
+export interface Detail {
+  graph: CallGraph
+  background: CallGraph
+  source: SourceExcerpt
+  summary: string
+  direct: number
+  indirect: number
+  pending: number
+}
+
 export interface ModuleView { name: string; files: number; symbols: number; entry: CodeSymbol }
 
 export interface ProjectView {
+  cached:boolean
+  engine: EngineInfo
   name: string
   kind: 'desktop' | 'server' | 'generic'
   knowledgeDir: string
@@ -40,17 +70,19 @@ export interface ProjectView {
 export interface SourceExcerpt {
   symbol: CodeSymbol
   text: string
+  startLine: number
   endLine: number
 }
 
 export type WorkbenchRequest = { action: 'projects' } | ({ projectId: string } & (
   | { action: 'project' | 'refresh' }
   | { action: 'search'; question: string; sessionId?: string; module?: string }
-  | { action: 'inspect'; generation: string; uid: string; direction: Direction; depth: Depth }
+  | { action: 'inspect'; generation: string; uid: string; direction: Direction; depth: Depth; line?:number }
+  | { action: 'impact'; generation: string; uid: string }
   | { action: 'save'; generation: string; uid: string; title: string; text: string }
 ))
 
 export type WorkbenchResponse = {projects: ProjectChoice[]} | ProjectView | { answer: string; candidates: CodeSymbol[]; generation: string; expanded: boolean; topic?: Topic }
-  | { graph: CallGraph; source: SourceExcerpt } | { note: Note }
+  | Detail | Impact | { note: Note }
 
 export type Exchange = <T extends WorkbenchResponse>(body: WorkbenchRequest, signal?: AbortSignal) => Promise<T>

@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CallGraph, CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
-import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, SourceExcerpt, Topic, WorkbenchResponse } from '../shared/workbench.ts'
+import {ImpactPanel} from './ImpactPanel.tsx'
+import type { CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
+import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, Detail, Impact, Topic, WorkbenchResponse } from '../shared/workbench.ts'
 import { Graph } from './Graph.tsx'
 
 type Result = Extract<WorkbenchResponse, { answer: string }>
-type View = 'graph' | 'source'
-type Detail = { graph: CallGraph; source: SourceExcerpt }
-type Focus = { uid: string; direction: Direction; depth: Depth }
+type View = 'graph' | 'source' | 'impact'
+type Focus = { uid: string; direction: Direction; depth: Depth; line?:number }
 type Draft = { title: string; text: string; symbol: CodeSymbol; generation: string }
 type Editor = { question: string; draft?: Draft }
 type Reading = { topic?: Topic; note?: Note; module?: ModuleView; submitted?: string; result?: Result }
 type Props = { exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }
 
 const examples = {
-  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
+  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？','修改 loadSessionWorkbench 会影响哪些功能？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
   server: ['员工配置怎么回退？', '插件审批确认走哪段代码？', 'MCP 目录从哪里读取？'],
   generic: [],
 }
@@ -95,6 +95,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   const [project, setProject] = useState<ProjectView>()
   const [reading, setReading] = useState<Reading>({})
   const [detail, setDetail] = useState<Detail>()
+  const [impact, setImpact] = useState<Impact>()
   const [tab, setTab] = useState<View>('graph')
   const [focus, setFocus] = useState<Focus>()
   const [history, setHistory] = useState<Focus[]>([])
@@ -140,9 +141,23 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
     const data = await exchange<Detail>({ action: 'inspect', projectId, generation, ...next }, signal)
     signal.throwIfAborted()
     setFocus(next)
+    setImpact(undefined)
     setDetail(data)
     setTab(target)
     evidence.current?.scrollTo(0, 0)
+  }
+
+  async function showImpact(uid:string, generation:string,signal:AbortSignal) {
+    const report=await exchange<Impact>({action:'impact',projectId,generation,uid},signal)
+    signal.throwIfAborted()
+    setImpact(report)
+    setTab('impact')
+    evidence.current?.scrollTo(0,0)
+  }
+
+  function impactView(){
+    if(!project || !focus)return
+    void perform('正在核对全部上游调用',signal=>showImpact(focus.uid,project.generation,signal))
   }
 
   function load(refresh = false) {
@@ -161,10 +176,10 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
     return () => active.current?.abort()
   }, [exchange, projectId])
 
-  function inspect(uid: string, target: View, direction = focus?.direction ?? 'both', depth = focus?.depth ?? 1, back = false) {
+  function inspect(uid: string, target: View, direction = focus?.direction ?? 'both', depth = focus?.depth ?? 1, back = false, line?:number) {
     if (!project) return
     void perform('正在读取调用关系', async signal => {
-      await lookup(signal, project.generation, { uid, direction, depth }, target)
+      await lookup(signal, project.generation, { uid, direction, depth, line }, target)
       signal.throwIfAborted()
       if (back) setHistory(history.slice(0, -1))
       else if (focus && uid !== focus.uid) setHistory([...history, focus])
@@ -184,7 +199,11 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
       signal.throwIfAborted()
       if (next.generation !== project.generation) throw new Error('索引版本已变化。请更新索引后重新检索。')
       setReading({ submitted: trimmed, module, result: next })
-      if (next.candidates.length) await lookup(signal, next.generation, { uid: next.candidates[0].uid, ...initialFilters })
+      if (next.candidates.length) {
+        const uid=next.candidates[0].uid
+        await lookup(signal, next.generation, { uid, ...initialFilters })
+        if(/影响|回归|波及|impact/i.test(trimmed) && !/同名定义|不足以直接确认/.test(next.answer)) await showImpact(uid,next.generation,signal)
+      }
     })
   }
 
@@ -229,6 +248,8 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
       {project && <details className="ck-index-stats">
         <summary>{project.files.toLocaleString()} 个文件 · {project.symbols.toLocaleString()} 个符号 · {project.calls.toLocaleString()} 条静态调用</summary>
         <div>
+          <p>CodeGraph {project.engine.version} 已分析 {project.engine.files} 个文件，TypeScript 复核调用。SDK 提取 {project.engine.calls} 条调用记录，已匹配 {project.engine.matched} 处，补充 {project.engine.added} 处。</p>
+          <p>建库方式　{project.cached?'已核对源码并复用快照':'本次重新分析'}</p>
           <p>源码范围　{scope[project.kind]}</p>
           <p>索引版本　{project.generation}</p>
           <p>知识目录　{project.knowledgeDir}</p>
@@ -285,6 +306,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
         <div className="ck-evidence-title">
           <div className="ck-tabs" aria-label="证据视图">
             <button type="button" aria-pressed={tab === 'graph'} onClick={() => setTab('graph')}>调用图谱</button>
+            <button type="button" disabled={!detail||busy} aria-pressed={tab==='impact'} onClick={impactView}>修改影响</button>
             <button type="button" disabled={!detail} aria-pressed={tab === 'source'} onClick={() => setTab('source')}>源码</button>
           </div>
           {symbol && !draft && <button type="button" disabled={busy} onClick={() => edit({ ...editor, draft: {
@@ -310,7 +332,8 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             <strong>{symbol.name}</strong>
             <small>{symbol.relativePath}:{symbol.startLine}–{symbol.endLine}</small>
           </div>
-          {tab === 'graph' ? <>
+          {tab==='impact' && impact ? <ImpactPanel data={impact} detail={detail} project={project.name} generation={project.generation}
+            open={(id,line)=>inspect(id,'source',focus.direction,focus.depth,false,line)}/> : tab === 'graph' ? <>
             <div className="ck-filters">
               <label>方向 <select disabled={busy} value={focus.direction}
                 onChange={event => inspect(focus.uid, 'graph', event.target.value as Direction)}>
@@ -323,14 +346,19 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
               <button type="button" disabled={!previous || busy}
                 onClick={() => previous && inspect(previous.uid, 'graph', previous.direction, previous.depth, true)}>返回上个焦点</button>
             </div>
-            <Graph key={JSON.stringify(focus)} graph={detail.graph} onFocus={uid => {
+            <Graph key={JSON.stringify(focus)} graph={detail.graph} background={detail.background} onFocus={uid => {
               if (busy) return
               if (uid === focus.uid) setTab('source')
               else inspect(uid, 'graph')
             }} />
+            <div className="ck-under">
+              <button disabled={busy} onClick={impactView}>查看影响 · {detail.direct} 直接 · {detail.indirect} 间接 · {detail.pending} 待复核</button>
+              <p>{detail.summary}</p>
+            </div>
           </> : <>
+            {previous&&<button className="ck-return" onClick={()=>inspect(previous.uid,'graph',previous.direction,previous.depth,true)}>返回上个焦点</button>}
             <pre className="ck-snippet" key={symbol.uid}><code>{detail.source.text.split('\n').map((line, i) => (
-              <span key={i}><i>{symbol.startLine + i}</i>{line + '\n'}</span>))}</code></pre>
+              <span key={i} className={focus.line===detail.source.startLine+i?"ck-line-hit":undefined}><i>{detail.source.startLine + i}</i>{line + '\n'}</span>))}</code></pre>
             {detail.source.endLine < symbol.endLine && <small>当前仅显示到第 {detail.source.endLine} 行。</small>}
           </>}
         </>}

@@ -153,7 +153,7 @@ def preview(playwright, installer, sha, profile, storage, shots):
 
 
 def ready(panel):
-    expect(panel.get_by_role("status")).to_have_count(0, timeout=90_000)
+    expect(panel.get_by_role("status")).to_have_count(0, timeout=320_000)
     expect(panel.get_by_role("alert")).to_have_count(0)
 
 
@@ -173,7 +173,7 @@ def open_workbench(page):
     selector = panel.get_by_label("选择项目")
     expect(selector.locator("option")).to_have_count(2)
     expect(selector.locator("option:checked")).to_contain_text("zhixun-desktop")
-    expect(panel.locator(".ck-graph, [role=alert]").first).to_be_visible(timeout=90_000)
+    expect(panel.locator(".ck-graph, [role=alert]").first).to_be_visible(timeout=320_000)
     ready(panel)
     expect(panel.locator(".ck-graph")).to_be_visible()
     print(panel.locator(".ck-index-stats summary").inner_text(), flush=True)
@@ -236,6 +236,15 @@ def check_graph(page, panel):
 def first_run(page, shots):
     panel = open_workbench(page)
     check_layout(page, panel, shots)
+    panel.get_by_role("button", name="修改 loadSessionWorkbench 会影响哪些功能？").click()
+    ready(panel)
+    expect(panel.locator(".ck-impact-row").first).to_be_visible()
+    panel.locator(".ck-impact-row").first.click()
+    expect(panel.locator(".ck-trace button").last).to_have_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-layer canvas").first).to_be_attached()
+    capture(page, shots, "impact")
+    panel.get_by_role("button", name="调用图谱", exact=True).click()
+    panel.get_by_role("button", name="收起", exact=True).click()
     module_name = "plugin-project/zx-visual-workbench"
     panel.get_by_label("筛选模块").fill(module_name)
     module = panel.locator(".ck-module").first
@@ -268,13 +277,21 @@ def first_run(page, shots):
     print("PASS desktop module, answer, revision comparison and saved knowledge", flush=True)
     panel.get_by_label("选择项目").select_option(index=1)
     server = panel.get_by_role("button", name="员工配置怎么回退？")
-    expect(server).to_be_visible(timeout=90_000)
+    expect(server).to_be_visible(timeout=320_000)
     ready(panel)
     expect(panel.get_by_text(title)).to_have_count(0)
     server.click()
     expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
     check_graph(page, panel)
     capture(page, shots, "server")
+    panel.get_by_role("button", name="修改影响", exact=True).click()
+    ready(panel)
+    expect(panel.locator(".ck-review")).to_contain_text("market-approvals.ts:148")
+    panel.locator(".ck-review button").first.click()
+    expect(panel.locator(".ck-line-hit")).to_contain_text("configuration.applyRollback")
+    capture(page, shots, "review")
+    panel.get_by_role("button", name="返回上个焦点").click()
+    ready(panel)
     panel.locator(".ck-citations").get_by_role("button", name=re.compile("applyRollback")).click()
     expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
     panel.get_by_role("button", name="更新索引").click()

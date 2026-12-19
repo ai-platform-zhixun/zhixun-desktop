@@ -12,13 +12,16 @@ archive = plugin / "release" / f"zx-code-workbench-{version}.tgz"
 allow = {"package.json", "cordis.patch.yml", "README.md", "scripts/query.mjs",
          "dist/index.js", "dist/index-worker.js", "dist/client.js", "dist/typescript.cjs",
          "dist/LICENSE.typescript.txt", "dist/NOTICE.typescript.txt"}
+allow.update('dist/structure/'+name for name in [
+    'index.js', 'parse-worker.js', 'package.json', 'NOTICE.txt', 'tree-sitter.wasm', 'schema.sql',
+    'wasm/tree-sitter-typescript.wasm', 'wasm/tree-sitter-tsx.wasm', 'wasm/tree-sitter-javascript.wasm'])
 with tempfile.TemporaryDirectory(prefix="zx-package-check-") as temporary:
     sandbox = Path(temporary).resolve()
     with tarfile.open(archive, "r:gz") as tar:
         seen = set()
         for entry in tar:
             path = entry.name.removeprefix("package/")
-            assert entry.isfile() and path in allow and path not in seen
+            assert entry.isfile() and path in allow and path not in seen, path
             seen.add(path)
             data = tar.extractfile(entry).read()
             assert data == (plugin / path).read_bytes(), path

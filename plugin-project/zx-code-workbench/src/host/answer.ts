@@ -1,6 +1,7 @@
 import type { CodeSymbol } from '../shared/contracts.ts'
 import type { indexServer } from './project-index.ts'
 import { moduleName } from './knowledge.ts'
+import { analyze } from './impact.ts'
 
 type Index = Awaited<ReturnType<typeof indexServer>>
 
@@ -54,6 +55,12 @@ export function answerQuestion(index: Index, question: string, scope?: string) {
   const to=describe(links.outgoing,'被调用方')
   const parts=upstream&&!downstream ? [from] : downstream&&!upstream ? [to] : [from,to]
   const where=focus.name+' 位于 '+focus.relativePath+' 第 '+focus.startLine+' 行。'
+  if(/影响|回归|波及|impact/i.test(question) && index.review){
+    const report=analyze(index,focus)
+    return result(where+'有 '+report.direct+' 个直接调用方、'+(report.callers.length-report.direct)+' 个间接调用方，涉及 '+report.files+
+      ' 个上游文件。另有 '+report.review.length+' 处待复核。'+report.checks.join(''),
+      [focus,...report.callers.map(c=>c.symbol).filter(s=>!scope || moduleName(s.relativePath)===scope)])
+  }
   return result(where+parts.map(p=>p.text).join('')+'仅统计已解析的静态调用。',
     [focus,...parts.flatMap(p=>p.refs).filter(s=>!scope || moduleName(s.relativePath)===scope),...candidates])
 }

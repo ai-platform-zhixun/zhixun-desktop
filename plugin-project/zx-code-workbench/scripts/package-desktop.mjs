@@ -49,7 +49,10 @@ if (values.preview) {
     name, directory: name, version, artifact: 'release/' + name + '-' + version + '.tgz',
     patch: 'cordis.patch.yml',
     files: ['dist/index.js', 'dist/client.js', 'dist/index-worker.js', 'dist/typescript.cjs',
-      'dist/LICENSE.typescript.txt', 'dist/NOTICE.typescript.txt'],
+      'dist/LICENSE.typescript.txt', 'dist/NOTICE.typescript.txt',
+      'dist/structure/index.js','dist/structure/parse-worker.js','dist/structure/NOTICE.txt','dist/structure/package.json',
+      'dist/structure/tree-sitter.wasm','dist/structure/schema.sql','dist/structure/wasm/tree-sitter-tsx.wasm',
+      'dist/structure/wasm/tree-sitter-typescript.wasm','dist/structure/wasm/tree-sitter-javascript.wasm'],
   })
   for (const entry of manifest.plugins) {
     for (const file of [entry.artifact, ...(entry.dependencyArtifacts ?? [])]) {

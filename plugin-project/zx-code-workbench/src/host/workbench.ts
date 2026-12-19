@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Depth, Direction } from '../shared/contracts.ts'
 import type { Note } from '../shared/workbench.ts'
 import { loadCallGraph } from './graph.ts'
+import { analyze, explain, surroundings } from './impact.ts'
 import { indexServer } from './project-index.ts'
 import { answerQuestion } from './answer.ts'
 import { ensureLocalDir, publishIndex } from './knowledge.ts'
@@ -30,7 +31,7 @@ export function createWorkbench(root: string, storage: string) {
     building = (async () => {
       await ensureLocalDir(storage)
       await ensureLocalDir(notesRoot)
-      const index = await indexServer(root)
+      const index = await indexServer(root,notesRoot)
       try {
         const info = await publishIndex(index, root, notesRoot, () => !closed)
         if (closed) throw new WorkbenchError(503,'工作台已停用。')
@@ -70,7 +71,7 @@ export function createWorkbench(root: string, storage: string) {
   return {
     async dispatch(body: Record<string, unknown>, signal?: AbortSignal) {
       const action = body.action
-      if (!['project', 'refresh', 'search', 'inspect', 'save'].some(option => option === action)) {
+      if (!['project', 'refresh', 'search', 'inspect', 'impact', 'save'].some(option => option === action)) {
         throw new WorkbenchError(400, '无法识别工作台操作。')
       }
       const index = await current(action === 'refresh')
@@ -78,7 +79,7 @@ export function createWorkbench(root: string, storage: string) {
       if (action === 'project' || action === 'refresh') {
         return { generation: index.generation, files: index.files, symbols: index.symbols.size, calls: index.callCount,
           topics: index.topics, ...await allNotes(), modules:index.modules, name:index.name,
-          kind:index.kind, knowledgeDir:index.knowledgeDir }
+          cached:index.cached, kind:index.kind, knowledgeDir:index.knowledgeDir, engine:index.engine }
       }
       if (action === 'search') {
         const question = required(body.question, 400)
@@ -89,6 +90,7 @@ export function createWorkbench(root: string, storage: string) {
       if (body.generation !== index.generation) throw new WorkbenchError(409, '索引已更新，请重新检索后继续。')
       const symbol = index.symbols.get(required(body.uid, 1000))
       if (!symbol) throw new WorkbenchError(404, '当前索引找不到这个符号。')
+      if (action === 'impact') return analyze(index,symbol)
       if (action === 'inspect') {
         if (![1, 2, 3].some(depth => depth === body.depth)
           || !['both', 'upstream', 'downstream'].some(direction => direction === body.direction)) {
@@ -98,9 +100,17 @@ export function createWorkbench(root: string, storage: string) {
           const related = index.calls.get(uid)!
           return { symbol: index.symbols.get(uid)!, incoming: [...related.incoming], outgoing: [...related.outgoing] }
         }, { depth: body.depth as Depth, direction: body.direction as Direction, signal })
-        const endLine = Math.min(symbol.endLine, symbol.startLine + 45)
-        return { graph, source: { symbol, endLine, text: index.lines.get(symbol.relativePath)!
-          .slice(symbol.startLine - 1, endLine).join('\n') } }
+        const line=body.line
+        if(line!==undefined && (typeof line!=='number' || !Number.isSafeInteger(line) || line<symbol.startLine || line>symbol.endLine)){
+          throw new WorkbenchError(400,'调用位置不在选定符号内。')
+        }
+        const startLine=typeof line==='number'?Math.max(symbol.startLine,line-7):symbol.startLine
+        const endLine = Math.min(symbol.endLine, startLine + 45)
+        const impact=analyze(index,symbol)
+        return { graph, background:surroundings(index,graph), summary:explain(index,symbol),direct:impact.direct,
+          indirect:impact.callers.length-impact.direct,pending:impact.review.length,
+          source: { symbol, startLine, endLine, text: index.lines.get(symbol.relativePath)!
+          .slice(startLine - 1, endLine).join('\n') } }
       }
       const note: Note = { id: randomUUID(), title: required(body.title, 120), text: required(body.text, 6000),
         symbol, generation: index.generation, savedAt: new Date().toISOString() }
@@ -116,10 +126,11 @@ export function createWorkbench(root: string, storage: string) {
       }
       return { note }
     },
-    close() {
+    async close() {
       closed = true
       active?.search.close()
       active = undefined
+      await building?.catch(()=>undefined)
     },
   }
 }

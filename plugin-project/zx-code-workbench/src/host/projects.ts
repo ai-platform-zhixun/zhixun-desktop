@@ -37,7 +37,9 @@ type Pending = { resolve(value: unknown): void; reject(error: Error): void; deta
 // Each worker owns its SQLite handle, compiler snapshot and project data. Never accept a worker path from a request.
 function openProject(root: string, storage: string) {
   const worker = new Worker(new URL(import.meta.url.endsWith('.ts') ? './index-worker.ts' : './index-worker.js', import.meta.url),
-    { workerData: { root, storage }, execArgv: [] })
+    { workerData: { root, storage }, execArgv: [], env: { ...process.env,
+      CODEGRAPH_KERNEL:'0', CODEGRAPH_NO_DAEMON:'1', CODEGRAPH_NO_UPDATE_CHECK:'1',
+      CODEGRAPH_TELEMETRY:'0', DO_NOT_TRACK:'1', CODEGRAPH_PARSE_WORKERS:'2' } })
   const pending = new Map<number, Pending>()
   let sequence = 0
   let closed = false
@@ -77,8 +79,13 @@ function openProject(root: string, storage: string) {
       })
     },
     async close() {
+      if(closed)return
       finish()
-      await worker.terminate()
+      // Let the SDK close its database and remove the authorized temporary copy first.
+      await new Promise<void>(resolve=>{
+        worker.once('exit',()=>resolve())
+        worker.postMessage({shutdown:true})
+      })
     },
   }
 }

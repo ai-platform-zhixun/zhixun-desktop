@@ -133,33 +133,51 @@
 .ck-filters select { color: var(--ck-ink); }
 .ck-filters button { margin-left: auto; }
 .ck-evidence-empty { color: var(--ck-dim); margin: auto !important; padding: 16px; text-align: center; }
-.ck-evidence .ck-graph { flex: 1; display: flex; flex-direction: column; }
-.ck-graph-count {
-  gap: 4px; padding: 6px 10px; border: 1px solid var(--ck-line); border-radius: 9px 9px 0 0;
-  color: var(--ck-dim); font-size: 13px;
-}
-.ck-zoom { gap: 3px; }
-.ck-zoom button { padding: 3px 8px; font-size: 13px; color: var(--ck-ink); }
-.ck-map-scroll {
-  position: relative; overflow: clip; flex: 1; min-height: 320px; cursor: grab; touch-action: none; user-select: none;
-  border: 1px solid var(--ck-line); border-top: none; border-radius: 0 0 9px 9px;
-  background: radial-gradient(circle, var(--ck-line) 1px, transparent 1px) center / 18px 18px var(--ck-base);
-}
-.ck-map-scroll:active { cursor: grabbing; }
-.ck-map { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; }
-.ck-map svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; color: var(--ck-edge); }
-.ck-map button {
-  position: absolute; text-align: left; border-color: var(--ck-edge); padding-inline: 12px;
-  background: var(--ck-pane); border-radius: 9px;
-}
-.ck-map button span, .ck-map button small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ck-map button span { font: 14px/1.6 var(--ck-code); }
-.ck-map button small { font-size: 12px; }
-.ck-map button[aria-current="true"], .ck-map button[aria-current="true"]:hover:not(:disabled) {
-  background: var(--ck-accent); color: var(--ck-accent-ink); border-color: var(--ck-accent);
-}
-.ck-map button[aria-current="true"] small { color: inherit; }
-.ck-graph-foot { padding-top: 10px; }
+.ck-graph { flex:1; min-height:355px; display:flex; flex-direction:column; }
+.ck-graph.ck-expanded { position:fixed; inset:12px; z-index:1000; box-shadow:0 0 0 24px #0c1525bf; }
+.ck-map-scroll { position:relative; overflow:hidden; flex:1; min-height:355px; border-radius:10px;
+  background:#0c1627; color:#daedff; cursor:grab; touch-action:none; user-select:none; isolation:isolate; }
+[data-theme="dark"] .ck-map-scroll, .dark .ck-map-scroll, [data-ds-dark-theme] .ck-map-scroll { background:#08101d; }
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .ck-map-scroll { background:#08101d; }}
+.ck-map-scroll:active { cursor:grabbing; }
+.ck-map,.ck-layer,.ck-map svg { position:absolute; inset:0; pointer-events:none; }
+.ck-app .ck-map button { position:absolute; pointer-events:auto; width:15px; height:15px; border:2px solid #94f4ff; border-radius:50%;
+  background:#52cffa; transform:translate(-50%,-50%); padding:0; box-shadow:0 0 14px #29ceef80; }
+.ck-app .ck-map button[data-path=true]{ background:#ffe196; border-color:#ffedaf; }
+.ck-app .ck-map button[aria-current=true] { width:21px; height:21px; border:3px solid #74d6f8; background:#fff; z-index:2; }
+.ck-map button span { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); color:#f0f9ff;
+  font:600 12px/1.6 var(--ck-code); padding:1px 6px; border-radius:5px; border:1px solid #5c91aa; background:#11243be8;
+  white-space:nowrap; max-width:clamp(78px,14cqw,190px); overflow:hidden; text-overflow:ellipsis; }
+.ck-map button:hover,.ck-map button:focus-visible { z-index:3; }
+.ck-map button:is(:hover,:focus-visible) span { display:block; max-width:270px; }
+.ck-map button[aria-current=true] span { background:#bdefff; color:#092238; border-color:#7fe6ff; }
+.ck-mode,.ck-zoom,.ck-find,.ck-key{position:absolute;font-size:13px;}
+.ck-map-scroll :is(.ck-mode,.ck-zoom,.ck-find) :is(input,button){color:#dbedff;border-color:#354966;background:#122137ed;padding:5px 9px}
+.ck-map-scroll :is(.ck-mode,.ck-zoom,.ck-find) button:hover:not(:disabled){background:#234263;}
+.ck-mode { display:flex; gap:5px; top:12px; right:12px; }
+.ck-find { left:12px; top:12px; width:min(200px,100% - 136px); z-index:5; }
+.ck-find input {width:100%;}
+.ck-find input::placeholder {color:#afc3d8;}
+.ck-find div{ background:#122137; padding:5px; border-radius:8px; }
+.ck-find div button{width:100%; text-align:left; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ck-zoom { right:12px; bottom:12px; flex-direction:column; gap:2px; }
+.ck-map-scroll .ck-zoom button { width:50px; padding:5px 3px; white-space:nowrap; }
+.ck-key { bottom:10px; left:10px; max-width:calc(100% - 90px); background:#0c1627da; color:#bad4e9; padding:3px 6px; pointer-events:none; }
+.ck-under { padding-top:12px; font-size:14px; line-height:1.7; user-select:text; }
+.ck-under button,.ck-trace button,.ck-review button { color:var(--ck-accent); background:var(--ck-fill); border:none; margin-bottom:6px; }
+.ck-under p { max-height:5.1em; overflow:auto; }
+.ck-totals { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+.ck-impact { user-select:text; }
+.ck-impact .ck-graph {height:clamp(355px,42vh,560px);}
+.ck-impact .ck-expanded {height:auto;}
+.ck-impact h3 {margin:18px 0 6px; font-size:15px; font-weight:600;}
+.ck-impact ul { margin:4px 0; padding-left:20px; }
+.ck-trace,.ck-review button,.ck-impact input{margin-top:10px;}
+.ck-trace button,.ck-review button{max-width:100%;overflow-wrap:anywhere;}
+.ck-app .ck-impact-row { display:grid; width:100%; border:none; border-radius:0; text-align:left; padding:10px 6px; border-bottom:1px solid var(--ck-line); }
+.ck-impact-row[aria-pressed=true] {background:var(--ck-fill);color:var(--ck-accent);}
+.ck-line-hit { background:var(--ck-fill); color:var(--ck-accent); font-weight:600; }
+.ck-return { align-self:flex-start; margin-bottom:10px; }
 .ck-snippet {
   min-height: 160px; max-height: 70vh; margin: 0; padding: 10px 0; overflow: auto; background: var(--ck-base);
   border: 1px solid var(--ck-line); border-radius: 8px; font: 13px/1.7 var(--ck-code); user-select: text;
@@ -193,5 +211,6 @@
   .ck-filters { gap: 6px; }
   .ck-filters button { margin-left: 0; }
   .ck-filters select, .ck-filters button { padding-inline: 5px; }
-  .ck-graph-count { padding-inline: 6px; }
+  .ck-map button span { max-width:126px; }
+  .ck-key { font-size:11px; }
 }

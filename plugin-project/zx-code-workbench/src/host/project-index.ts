@@ -4,7 +4,9 @@ import { isAbsolute, join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { WorkbenchError } from './errors.ts'
 import type { CodeSymbol, IndexedSymbol } from '../shared/contracts.ts'
-import type { Topic } from '../shared/workbench.ts'
+import type { Topic, Site, EngineInfo } from '../shared/workbench.ts'
+import { structure } from './structure.ts'
+import { cachedStructure } from './knowledge.ts'
 import { createSymbolSearch } from './retrieval.ts'
 import { desktopTopics, serverTopics, type TopicDefinition } from './topics.ts'
 
@@ -158,8 +160,16 @@ async function snapshot(root: string) {
  * @param configuredRoot - Host-configured repository root.
  * @returns The active symbol index, source snapshot and static calls.
  */
-export async function indexServer(configuredRoot: string) {
+export async function indexServer(configuredRoot: string, storage?:string) {
   const { sources, directories, kind, paths, generation } = await snapshot(await realpath(configuredRoot))
+  if(storage){
+    const cached=await cachedStructure(storage,sources,generation,kind)
+    if(cached)return cached
+  }
+  // Only the historical comparison harness runs a bare compiler without the SDK.
+  const sdk = storage ? await structure(sources,storage) : undefined
+  const engine:EngineInfo = {name:'CodeGraph',version:'1.6.7',files:sdk?.files??0,
+    nodes:sdk?.nodes??0,calls:sdk?.calls.length??0,matched:0,added:0}
   const settings: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
     moduleDetection: ts.ModuleDetectionKind.Force, allowJs: true, jsx: ts.JsxEmit.Preserve, noLib: true, types: [], paths,
@@ -230,7 +240,35 @@ export async function indexServer(configuredRoot: string) {
     return definitions.get(declaration)
   }
 
+  const origins = new Map<string,Set<string>>()
+  const review = new Map<string,Site[]>()
+  const anchors = new Map<string,CodeSymbol | null>()
+  const anchor = (file:string,line:number,name:string)=>JSON.stringify([file,line,name])
+  for(const symbol of symbols.values()){
+    const key=anchor(symbol.relativePath,symbol.startLine,symbol.name)
+    anchors.set(key,anchors.has(key)?null:symbol)
+  }
+  const bySite = new Map<string,Set<string>>()
+  const sdkSources = new Map<string,string>()
+  for(const edge of sdk?.calls??[]){
+    const to=anchors.get(anchor(edge.to.filePath,edge.to.startLine,edge.to.name))
+    const from=anchors.get(anchor(edge.from.filePath,edge.from.startLine,edge.from.name))
+    if(!to || !from) continue
+    const key=anchor(edge.from.filePath,edge.line,to.name)
+    if(!bySite.has(key)) bySite.set(key,new Set())
+    bySite.get(key)!.add(to.uid)
+    sdkSources.set(key,from.uid)
+  }
+  function connect(caller:string, target:string, bySdk:boolean) {
+    calls.get(caller)!.outgoing.add(target)
+    calls.get(target)!.incoming.add(caller)
+    if(bySdk){
+      if(!origins.has(caller)) origins.set(caller,new Set())
+      origins.get(caller)!.add(target)
+    }
+  }
   for (const file of program.getSourceFiles()) {
+    const relativePath=file.fileName.slice(6)
     function visit(node: ts.Node, owner: CodeSymbol, callback?: ts.Node) {
       const named = definitions.get(node)
       let caller = named ?? owner
@@ -239,16 +277,37 @@ export async function indexServer(configuredRoot: string) {
       if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && !definitions.has(node.parent)) {
         callback = node
       }
-      if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-        const callee = resolveCall(node)
+      const jsx=ts.isJsxSelfClosingElement(node)||ts.isJsxOpeningElement(node)
+      if (ts.isCallExpression(node) || ts.isNewExpression(node) || jsx) {
+        const expression=jsx?node.tagName:node.expression
+        const member=ts.isPropertyAccessExpression(expression)
+        const label=member?expression.name:expression
+        const name=ts.isIdentifier(label)?label.text:''
+        const line=file.getLineAndCharacterOfPosition(label.getStart(file)).line+1
+        const key=anchor(relativePath,line,name)
+        const matches=bySite.get(key)
+        let callee=jsx?undefined:resolveCall(node)
+        const confirmed=Boolean(callee && matches?.has(callee.uid))
+        if(confirmed) engine.matched++
+        // A same-name method on an unknown receiver is not evidence of identity.
+        if(!callee && sdk && name && !member && matches?.size===1 && sdkSources.get(key)===owner.uid){
+          const binding=checker.getSymbolAtLocation(expression)
+          const alias=binding?.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)
+          if(!alias && (jsx || !binding)){
+            callee=symbols.get([...matches][0])
+            if(callee) engine.added++
+          }
+        }
         if (callee) {
           if (callback) {
             const point = file.getLineAndCharacterOfPosition(callback.getStart(file))
             const label = owner.name + ' 回调 ' + (point.line + 1) + ':' + (point.character + 1)
             caller = definitions.get(callback) ?? register(file,callback,label,'')
           }
-          calls.get(caller.uid)!.outgoing.add(callee.uid)
-          calls.get(callee.uid)!.incoming.add(caller.uid)
+          connect(caller.uid,callee.uid,confirmed || Boolean(matches?.has(callee.uid)))
+        } else if(sdk && name && propertyNames.has(name)){
+          if(!review.has(name)) review.set(name,[])
+          review.get(name)!.push({relativePath,line,owner:owner.uid})
         }
       }
       ts.forEachChild(node, child => visit(child, named ?? owner, callback))
@@ -270,7 +329,7 @@ export async function indexServer(configuredRoot: string) {
   }
   const search = createSymbolSearch(searchable)
   return {
-    generation, files: sources.size, symbols, lines, calls, topics, search, kind, topicDefinitions,
+    generation, files: sources.size, symbols, lines, calls, topics, search, kind, topicDefinitions, engine, origins, review, cached:false,
     callCount: Array.from(calls.values()).reduce((count, edges) => count + edges.outgoing.size, 0),
   }
 }

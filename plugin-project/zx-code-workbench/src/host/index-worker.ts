@@ -4,7 +4,13 @@ import { createWorkbench, WorkbenchError } from './workbench.ts'
 const service = createWorkbench(workerData.root, workerData.storage)
 const port = parentPort!
 const pending = new Map<number, AbortController>()
-port.on('message', async ({id, body, cancel}) => {
+port.on('message', async ({id, body, cancel, shutdown}) => {
+  if(shutdown){
+    for(const controller of pending.values()) controller.abort()
+    await service.close()
+    port.close()
+    return
+  }
   if (cancel) { pending.get(cancel)?.abort(); return }
   const controller = new AbortController()
   pending.set(id, controller)
