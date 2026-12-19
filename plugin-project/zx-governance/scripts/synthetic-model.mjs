@@ -1,6 +1,6 @@
 // Developer diagnostic only. Fixed synthetic input, no access to governance records.
 import {createRequire} from 'node:module'
-import {mkdir,mkdtemp,readFile,realpath,rm} from 'node:fs/promises'
+import {copyFile,constants,mkdir,mkdtemp,readFile,realpath,rm} from 'node:fs/promises'
 import {dirname,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
@@ -20,7 +20,8 @@ const provider='mimo-token-plan'
 const profile=patch.find(p=>p.id==='llm-pi-ai').config.providers[provider]
 assert.equal(profile.baseURL,'https://token-plan-cn.xiaomimimo.com/v1')
 assert.ok(process.env[profile.apiKeyEnv],'Missing development key')
-const proof=process.argv.includes('--dialog-proof')
+const triage=process.argv.includes('--triage-proof')
+const proof=triage||process.argv.includes('--dialog-proof')
 const ctx=new Context()
 try{
   await ctx.plugin(runtime)
@@ -28,8 +29,8 @@ try{
   const model=hostModel({get:key=>key==='llm'?ctx.llm:{currentSelection:()=>({provider,model:'mimo-v2.6-flash'})}})
   const hits=[{ref:'第一条',text:'样品登记后由仓管员保管。'},{ref:'第二条',text:'样品销毁前应经两名复核员签字。'}]
   const signal=AbortSignal.timeout(100000)
+  const synthetic='样品室值班规定\n样发〔2026〕3号\n本规定自2026年5月1日起施行。\n第一章 夜间作业\n第一条 仓管员登记。\n第 1 页 共 2 页\n第二条 主管复核。'
   if(!proof){
-    const synthetic='样品室值班规定\n样发〔2026〕3号\n本规定自2026年5月1日起施行。\n第一章 夜间作业\n第一条 仓管员登记。\n第 1 页 共 2 页\n第二条 主管复核。'
     const fields=await extractFields(synthetic,model.generate,signal)
     assert.equal(fields.version,'样发〔2026〕3号')
     assert.equal(fields.effective,'2026年5月1日')
@@ -60,16 +61,35 @@ try{
         state=response.state
         return response.advice
       }
-      await send('collect',{source:{title:'合成样品管理',version:'模拟版',origin:'合成测试',text:hits.map(h=>h.ref+' '+h.text).join('\n')}})
-      const first=await send('assist',{request:'本条在销毁前要求谁签字？只回答人员和人数。',line:2})
-      assert.match(first,/复核员/)
-      const next=await send('assist',{request:'继续上一问，哪句话能证明你说的人数？用「」逐字引用完整原句，不要其他解释。'})
-      assert.match(next,/两名复核员/)
-      assert.ok(state.thread.at(-1).lines.includes(2),'追问未返回可核实的逐字引文')
-      assert.equal(state.step,0)
-      console.log('通过 · 固定合成材料，真实模型连续追问、逐字引文回链、无自动确认')
+      if(triage){
+        await send('collect',{source:{title:'样品室值班规定（合成）',version:'',origin:'合成测试',text:synthetic}})
+        await send('prepare',{background:true})
+        assert.equal(state.prepared.fields.version,'样发〔2026〕3号')
+        assert.equal(state.prepared.fields.effective,'2026年5月1日')
+        assert.ok(state.prepared.suggestions.some(s=>s.line===4&&s.action==='context'))
+        assert.ok(state.prepared.suggestions.some(s=>s.line===6&&s.action==='exclude'))
+        assert.equal(state.source.version,'')
+        assert.equal(state.step,0)
+        console.log('通过 · 真实模型预审合成件，核对文号、施行日、章节限定和页码，无自动填写或确认')
+      }else{
+        await send('collect',{source:{title:'合成样品管理',version:'模拟版',origin:'合成测试',text:hits.map(h=>h.ref+' '+h.text).join('\n')}})
+        const first=await send('assist',{request:'本条在销毁前要求谁签字？只回答人员和人数。',line:2})
+        assert.match(first,/复核员/)
+        const next=await send('assist',{request:'继续上一问，哪句话能证明你说的人数？用「」逐字引用完整原句，不要其他解释。'})
+        assert.match(next,/两名复核员/)
+        assert.ok(state.thread.at(-1).lines.includes(2),'追问未返回可核实的逐字引文')
+        assert.equal(state.step,0)
+        console.log('通过 · 固定合成材料，真实模型连续追问、逐字引文回链、无自动确认')
+      }
     }finally{bench.close()}
     if(root)await inspectSavedDialog(root)
+    // Explicit export of a newly generated synthetic fixture only. Never open an employee DB.
+    if(root&&triage&&process.env.ZX_GOV_REPORT&&process.argv.includes('--seed-new')){
+      const output=join(process.env.ZX_GOV_REPORT,'preview','zx-governance')
+      await mkdir(output,{recursive:true})
+      await copyFile(join(root,'zx-governance','work.sqlite'),join(output,'work.sqlite'),constants.COPYFILE_EXCL)
+      console.log('已保存仅含合成材料的预审样本，演练环境保持离线')
+    }
   }finally{
     if(root&&dirname(await realpath(root))===parent)await rm(root,{recursive:true,force:true})
   }
@@ -87,6 +107,21 @@ async function inspectSavedDialog(root){
     const page=await browser.newPage({viewport:{width:1360,height:900}})
     page.setDefaultTimeout(5000)
     await page.goto(app.url)
+    const click=name=>page.getByRole('button',{name,exact:true}).first().click()
+    if(triage){
+      await page.getByText('原文中的候选值',{exact:true}).waitFor()
+      if(process.env.ZX_GOV_REPORT)await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-intake.png')})
+      await click('填入版本 / 文号')
+      await click('填入施行日期')
+      await click('确认来源')
+      await page.getByText('采用建议并预览',{exact:true}).waitFor()
+      await page.locator('.gv-queue [aria-pressed=true][aria-label="复核第 4 行"]').waitFor()
+      assert.equal(await page.getByLabel('复核理由').inputValue(),'')
+      if(process.env.ZX_GOV_REPORT)await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-cleaning.png')})
+      console.log('通过 · 重新打开后复用候选字段、优先复核章节限定、保留人工判断')
+      return
+    }
+    await click('智询助手')
     await page.locator('.gv-turn').nth(1).getByRole('button',{name:'定位原文第 2 行'}).click()
     await page.locator('.gv-paper .gv-mark[data-gv-line="2"]').waitFor()
     await page.getByText('0 / 6',{exact:true}).waitFor()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {Library,Intake,readSource,type Receipt} from './Intake.tsx'
 import {Copilot} from './Copilot.tsx'
+import {priority} from './triage.ts'
 import {Cleaning} from './Cleaning.tsx'
 import { metrics, type Question, type Source } from './corpus.ts'
 import { Evidence, Quality } from './Quality.tsx'
@@ -44,6 +45,7 @@ export function Workbench({onBack,onAsk}:Props){
   const [focus,setFocus]=useState<{line:number}>()
   const [quote,setQuote]=useState<number>()
   const [doc,setDoc]=useState('')
+  const preflight=useRef<AbortController|null>(null)
   const paused=useRef(false)
   const [batch,setBatch]=useState<'idle'|'running'|'pausing'>('idle')
   const [index,setIndex]=useState(0)
@@ -52,10 +54,56 @@ export function Workbench({onBack,onAsk}:Props){
   const state=result?.state
   const dirty=!!source||!!questions
 
+  async function prepareBatch(jobs:State[],summary:Receipt){
+    const abort=new AbortController()
+    preflight.current=abort
+    const snapshot=()=>setReceipt({...summary,errors:[...summary.errors],issues:[...summary.issues]})
+    try{
+      for(const job of jobs.sort((a,b)=>(a.scan?.risk??4)-(b.scan?.risk??4))){
+        if(abort.signal.aborted)break
+        const name=job.source.filename||job.source.title
+        summary.activity='AI 正在预审　'+name
+        summary.target=job.task
+        snapshot()
+        try{
+          const response=await fetch(route,{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'prepare',background:true,task:job.task,revision:job.revision,mode:'remote'})})
+          const output=await response.json()
+          if(!response.ok)throw Error(output.error||'预审失败，请重试。')
+          const updated:Result=output
+          summary.reviewed++
+          if(updated.state.prepared?.warning)summary.issues.push(name+'　'+updated.state.prepared.warning)
+          setResult(previous=>{
+            if(!previous)return previous
+            const same=previous.state.task===job.task&&previous.state.revision===job.revision
+            const entry=updated.library?.find(t=>t.id===job.task)
+            const library=previous.library?.map(t=>entry&&t.id===job.task&&t.step===0?entry:t)
+            return {...previous,state:same?updated.state:previous.state,library}
+          })
+        }catch(e){
+          if(abort.signal.aborted)break
+          summary.issues.push(name+'　'+errorText(e))
+        }
+      }
+    }finally{
+      if(preflight.current===abort){
+        preflight.current=null
+        summary.activity=undefined
+        summary.target=undefined
+        summary.stopped=abort.signal.aborted
+        snapshot()
+      }
+    }
+  }
+
   async function run(action:string,fields:Record<string,unknown>={}){
     if(controller.current)return
     if(unsavedLine&&!['assist','decide','clearThread'].includes(action)){
       setError('请先保存或放弃本行修改。')
+      return
+    }
+    if(action==='extract'&&receipt?.target&&receipt.target===state?.task){
+      setError('该文件正在预审，登记候选值会自动显示。')
       return
     }
     const abort=new AbortController()
@@ -71,7 +119,12 @@ export function Workbench({onBack,onAsk}:Props){
       if(action==='load'&&current&&data.checkTask===true&&
         (current.task!==next.state.task||current.mode!==next.state.mode))throw Error('当前任务已切换，请刷新。')
       current=next.state
-      setResult(next)
+      setResult(previous=>{
+        if(!previous||previous.state.mode!==next.state.mode||previous.state.task!==next.state.task||
+          previous.state.revision<=next.state.revision)return next
+        // A concurrent background review can finish while an extract is in flight.
+        return action==='extract'?{...previous,extracted:next.extracted}:previous
+      })
       return next
     }
     try{
@@ -80,18 +133,31 @@ export function Workbench({onBack,onAsk}:Props){
         fields={source:await readSource(fields.file as File)}
       }
       if(action==='files'){
-        const summary:Receipt={ok:0,errors:[]}
-        for(const file of fields.files as File[]){
+        const files=fields.files as File[]
+        if(preflight.current)throw Error('请等待当前预审完成，或先停止预审。')
+        const jobs:State[]=[]
+        const summary:Receipt={ok:0,errors:[],issues:[],reviewed:0,total:files.length,processed:0}
+        for(const file of files){
           if(abort.signal.aborted)return
-          try{await send('collect',{source:await readSource(file)});summary.ok++}
-          catch(e){summary.errors.push(file.name+'　'+errorText(e))}
-          setReceipt({...summary,errors:[...summary.errors]})
+          summary.processed++
+          summary.activity='正在收件　'+file.name
+          setReceipt({...summary})
+          try{
+            const accepted=await send('collect',{source:await readSource(file),home:true})
+            if(fields.ai===true)jobs.push(accepted.state)
+            summary.ok++
+          }catch(e){
+            summary.errors.push(file.name+'　'+errorText(e))
+            continue
+          }
         }
+        if(jobs.length)void prepareBatch(jobs,summary)
+        else setReceipt({...summary,activity:undefined})
         setAnswer(undefined);setSource(undefined);setQuestions(undefined)
         setView(Math.min(current?.step??0,5))
         return
       }
-      if(action==='save'||action==='confirm'||action==='assist'||action==='extract'){
+      if(['save','confirm','assist','extract','prepare'].includes(action)){
         if(source){await send('edit',{source});setSource(undefined)}
         if(questions){await send('questions',{questions});setQuestions(undefined)}
         if(action==='save')return
@@ -107,15 +173,23 @@ export function Workbench({onBack,onAsk}:Props){
         },()=>paused.current||abort.signal.aborted)
         return
       }
-      const output=await send(action==='library'?'new':action,fields)
+      let output=action==='library'?await send('new',{home:true}):await send(action,fields)
+      if(!state&&action==='load'&&output.state.mode==='pilot'&&!output.state.events.length&&!output.state.thread?.length){
+        output=await send('new',{home:true})
+      }
+      if(action==='confirm'&&fields.continueWith){
+        if(!output.library?.some(t=>t.id===fields.continueWith&&t.step<2))throw Error('已签收清洗稿。下一份材料已变更，请回语料库查看。')
+        output=await send('switch',{id:fields.continueWith})
+      }
       const s=output.state
       if(output.answer)setAnswer(output.answer)
-      if(action==='extract'||action==='diagnose')setChat(false)
+      if(['extract','prepare'].includes(action))setChat(false)
       if(action==='grade')setIndex(nextReview(s.rows,compareRuns(s)?.regressed))
       if(['decide','pages','undo','diagnose','edit'].includes(action))setQuote(undefined)
       if(['reset','load','new','pilot','confirm','reopen','switch','create','library','collect'].includes(action)){
-        setLibrary(action==='library');setReceipt(undefined)
-        setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setFocus(undefined);setQuote(undefined);setChat(false)
+        setLibrary(!!output.showLibrary)
+        if(!preflight.current&&(!output.showLibrary||action==='load'))setReceipt(undefined)
+        setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setFocus(undefined);setQuote(undefined);if(fields.continueWith||!['confirm','reopen','reset'].includes(action))setChat(false)
         setAnswer(undefined);setQuery('');setIndex(nextReview(s.rows,compareRuns(s)?.regressed));setDoc('')
         scroll.current?.scrollTo(0,0)
       }
@@ -134,7 +208,7 @@ export function Workbench({onBack,onAsk}:Props){
   }
   useEffect(()=>{
     void run('load')
-    return ()=>{controller.current?.abort();controller.current=null}
+    return ()=>{controller.current?.abort();controller.current=null;preflight.current?.abort();preflight.current=null}
   },[])
   useEffect(()=>{
     const nav=scroll.current?.parentElement?.querySelector('ol')
@@ -151,7 +225,8 @@ export function Workbench({onBack,onAsk}:Props){
     if(!focus)return
     const main=scroll.current
     const target=main?.querySelector<HTMLElement>('[data-gv-line="'+focus.line+'"]')
-    if(target)target.scrollIntoView({block:'center'})
+    if(view===1&&state?.clean)main?.querySelector('.gv-review-pane')?.scrollIntoView({block:'nearest'})
+    else if(target)target.scrollIntoView({block:'center'})
     else if(view===0){
       const area=main?.querySelector<HTMLTextAreaElement>('#gov-body')
       if(!area)return
@@ -177,8 +252,9 @@ export function Workbench({onBack,onAsk}:Props){
   const paper=view===0&&(pilot||!!s.original)||view===1&&(pilot||!s.clean)
   function locate(line:number){
     if(unsavedLine)return
+    const narrow=(scroll.current?.closest('.gov')?.clientWidth??0)<=760
     if(view>1)choose(0)
-    setFocus({line});setQuote(line);setChat(false)
+    setFocus({line});setQuote(line);setChat(!narrow)
   }
   const action=!pilot&&view===1?'确认清洗稿':(!pilot&&view===3)?'确认入库':(!pilot&&view===5)?'开通本版查询':actions[view]
   function choose(next:number){
@@ -198,20 +274,21 @@ export function Workbench({onBack,onAsk}:Props){
   const locked=busy||!editing
   const writeLock=s.status==='writing'
   const navigating=busy||unsavedLine
-  const canConfirm=!pilot&&view===1?!s.pending:view===3&&!pilot?s.status==='ready':view!==4||s.rows.length>0&&graded===qs.length
+  const upcoming=(result.library??[]).filter(t=>t.id!==(s.task??'remote')&&t.step<2&&priority(t)<9&&t.title).sort((a,b)=>priority(a)-priority(b))[0]
+  const canConfirm=!pilot&&view===1?!s.pending&&!s.scan?.blocked:view===3&&!pilot?s.status==='ready':view!==4||s.rows.length>0&&graded===qs.length
   return <div className="gov">
     <header>
       <button aria-label="返回智询" disabled={navigating||dirty} onClick={onBack}>←</button>
       <strong>数据治理工作台</strong>
-      {!library&&<button className="gv-chat-switch" onClick={()=>setChat(!chat)}>{chat?'查看材料':'智询助手'}</button>}
+      {!library&&<button className="gv-chat-switch" aria-pressed={chat} onClick={()=>setChat(!chat)}>{chat?'收起助手':'智询助手'}</button>}
       <div className="gv-tabs">
-        <button disabled={navigating} aria-pressed={pilot} onClick={()=>changeLane('pilot')}>公开制度演练</button>
         <button disabled={navigating} aria-pressed={library} onClick={()=>changeLane('library')}>语料库</button>
         <button disabled={navigating} aria-pressed={!pilot&&!library} onClick={()=>changeLane('new')}>实库治理</button>
+        <button disabled={navigating} aria-pressed={pilot&&!library} onClick={()=>changeLane('pilot')}>公开制度演练</button>
       </div>
       <button disabled={navigating} onClick={()=>changeLane(library?'library':'load')}>刷新</button>
     </header>
-    {library?<>{error&&<div role="alert">{error}</div>}<Library items={result.library??[]} busy={busy} receipt={receipt} run={run}/></>:<div className={'gv-body'+(chat?' gv-chat-open':'')}>
+    {library?<>{error&&<div role="alert">{error}</div>}<Library items={result.library??[]} model={result.model} busy={busy} receipt={receipt} run={run} skip={()=>preflight.current?.abort()}/></>:<div className={'gv-body'+(chat?' gv-chat-open':'')}>
       <Copilot key={s.task??s.mode} result={result} view={view} busy={busy} dirty={dirty} unsavedLine={unsavedLine} answer={answer} line={quote}
         focus={locate} clear={()=>setQuote(undefined)} resume={()=>choose(active)} run={run} onAsk={onAsk} error={error}/>
       <div className="gv-work">
@@ -222,7 +299,7 @@ export function Workbench({onBack,onAsk}:Props){
             <span aria-label={i<s.step?'已确认':'第 '+(i+1)+' 步'}>{i<s.step?'✓':i+1}</span>{label}
           </button></li>)}</ol>
       </nav>
-      <main ref={scroll}>
+      <main ref={scroll} className={view===1&&!pilot?'gv-full':view===0&&!pilot&&s.original?'gv-incoming':''}>
         <div className="gv-between gv-heading">
           <div>
             <strong>{pilot?'公开制度演练':result.connected?'WeKnora 已配置':'未配置 WeKnora'}</strong>
@@ -244,6 +321,13 @@ export function Workbench({onBack,onAsk}:Props){
             <p className="gv-warning" key={i}>演练分条未纳入章节限定　{line}</p>)}
           {s.clauses.map(c=><article key={c.ref}><strong>{c.ref}</strong><p>{c.text}</p></article>)}
         </section>}
+        {view===0&&!pilot&&s.original&&<div className="gv-intro gv-between">
+          <div><strong>{s.scan?'本机预检 · '+s.scan.pending+' 段待核对':'已保留原件'}</strong>
+            <p>{s.scan?.groups.join('、')||'请核对版本和来源。'}{s.scan?.pages.length?'　可成组核对 '+s.scan.pages.length+' 个页码。':''}</p>
+            {s.prepared&&<small>企业 AI 已提供 {s.prepared.suggestions.length} 条清洗建议。{s.prepared.warning}</small>}
+          </div>
+          {receipt?.target&&receipt.target===s.task?<small>企业 AI 预审中，可继续核对原件</small>:result.model&&editing&&!s.clean&&<button disabled={busy} onClick={()=>run('prepare')}>{busy?'正在处理':s.prepared?'重新预审':'AI 预审此件'}</button>}
+        </div>}
         {paper&&<section className="gv-paper">
           <h1>{src.title}</h1>
           <p>{src.version||'待补文号'}{view===1?' · 已识别 '+s.clauses.length+' 条':''}</p>
@@ -255,7 +339,7 @@ export function Workbench({onBack,onAsk}:Props){
         {view===0&&<details key={s.task??s.mode} className="gv-fields" open={!pilot||!!result.extracted}>
           <summary>{pilot?'查看或编辑登记信息':'登记信息'}</summary>
           <fieldset disabled={locked}>
-          {!pilot&&<Intake source={src} original={s.original} update={setSource} model={result.model} extracted={result.extracted} run={run}/>}
+          {!pilot&&<Intake source={src} original={s.original} update={setSource} model={receipt?.target&&receipt.target===s.task?'':result.model} extracted={result.extracted??s.prepared?.fields} run={run}/>}
 
           <div className="gv-source">
           {([['title','制度名称'],['version','版本 / 文号'],['origin','来源记录']] as const).map(([field,label])=>
@@ -272,7 +356,7 @@ export function Workbench({onBack,onAsk}:Props){
           <textarea id="gov-body" readOnly={!!s.original} rows={12} maxLength={100000} placeholder="第一条　填写条款正文" value={src.text} onChange={e=>{setQuote(undefined);setSource({...src,text:e.target.value})}}/>
           <small>{src.text.length} 字符 · UTF-8 · 最多 200 条</small></>}
         </fieldset></details>}
-        {view===1&&!pilot&&s.clean&&<Cleaning key={s.task??'remote'} state={s} busy={busy} run={run} model={result.model} focus={focus} unsaved={unsavedLine} setUnsaved={setUnsavedLine}
+        {view===1&&!pilot&&s.clean&&<Cleaning key={s.task??'remote'} state={s} busy={busy} run={run} model={result.model} focus={focus} unsaved={unsavedLine} setUnsaved={setUnsavedLine} clearError={()=>setError('')}
           onQuote={n=>{setQuote(n);setChat(true)}}/>}
         {view===2&&<fieldset disabled={locked}>
           <div className="gv-between"><strong>{qs.length} 道题 · {qs.filter(q=>!q.ref).length} 道拒答</strong>
@@ -333,6 +417,8 @@ export function Workbench({onBack,onAsk}:Props){
         <footer>
           {busy?<span>正在处理</span>:editing?<><small>{unsavedLine?'请先保存或放弃本行修改':dirty?'确认时同步保存':pilot?'本机演练':view===1&&s.pending?'还有 '+s.pending+' 段未核':'仅当前版本'}</small><div className="gv-tools">
             {dirty&&<button onClick={()=>run('save')}>保存草稿</button>}
+            {view===1&&!pilot&&upcoming&&canConfirm&&<button disabled={unsavedLine} title={upcoming.title}
+              onClick={()=>run('confirm',{step:view,continueWith:upcoming.id})}>确认清洗稿并处理下一份</button>}
             <button className="primary" disabled={!canConfirm||unsavedLine} onClick={()=>run('confirm',{step:view})}>{action}</button></div></>:
             <><button disabled={writeLock} onClick={()=>window.confirm('退回此步将撤销本步及后续确认，保留远端文档。继续？')&&run('reopen',{step:view})}>{view===5?'停用查询':'退回此步'}</button>
             {view!==active&&<button onClick={()=>choose(active)}>回到当前步骤</button>}</>}

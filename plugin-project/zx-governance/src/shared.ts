@@ -1,4 +1,5 @@
 import { issue, reviewOrder, type Snapshot } from './review.ts'
+import type {Preparation,Scan} from './triage.ts'
 import type {Cleaning} from './cleaning.ts'
 import type { Source, Clause, Question } from './corpus.ts'
 
@@ -14,10 +15,11 @@ export const tasks = [
 ]
 export type Answer = { query:string; hits:Clause[]; answeredRef:string }
 export type Row = Answer & Question & {correct:boolean|null}
-export type TaskInfo = {id:string;title:string;version:string;step:number;hold:boolean;pending:number;at:string;filename:string}
+export type TaskInfo = {scan?:Scan;ai?:number;warning?:string;id:string;title:string;version:string;step:number;hold:boolean;pending:number;at:string;filename:string}
 export const checks={terms:'找出期限和金额',limits:'标记例外和限制',pending:'列出待核对段落',search:'查找原文'}
 export type Turn={step:number;request:string;reply:string;speaker:string;lines:number[];quote?:number}
 export type State = {
+  scan?:Scan;prepared?:Preparation
   thread?:Turn[]
   task?:string; original?:string; clean?:Cleaning; pending?:number; hold?:boolean
   revision:number; mode:'pilot'|'remote'; step:number; source:Source; clauses:Clause[]
@@ -29,7 +31,7 @@ export type State = {
 export type Result = {
   state:State; connected:boolean; model:string; advice?:string; answer?:Answer
   extracted?:Record<string,string>
-  library?:TaskInfo[]
+  showLibrary?:boolean;library?:TaskInfo[]
   bases?:{id:string;name:string}[]; document?:string
 }
 export class Notice extends Error {}

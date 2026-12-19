@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 const plugin=resolve(import.meta.dirname,'..')
 const root=resolve(plugin,'../..')
 const drawer=await realpath(join(root,'plugin-project/dsh-worktable/01_content'))
-const location=join(root,'apps/desktop/.desktop-build/governance-041')
+const location=join(root,'apps/desktop/.desktop-build/governance-050')
 const json=async file=>JSON.parse(await readFile(file,'utf8'))
 const selected=await json(join(root,'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'))
 const entry=selected.plugins.find(p=>p.name==='dsh-worktable')

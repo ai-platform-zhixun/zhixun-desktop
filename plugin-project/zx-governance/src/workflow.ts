@@ -1,3 +1,4 @@
+import {scan,prepare,prioritize} from './triage.ts'
 import {randomUUID} from 'node:crypto'
 import {inspectText,checkDecision,finalize,suggest,extractFields,pageSequence} from './cleaning.ts'
 import { snapshot } from './review.ts'
@@ -84,24 +85,49 @@ export function openWorkbench(file:string, options:Options={}) {
   }
   db.exec("INSERT OR IGNORE INTO meta VALUES(1,'pilot')")
   db.exec("INSERT OR IGNORE INTO meta VALUES(2,'remote')")
+  db.exec("INSERT OR IGNORE INTO meta VALUES(3,'auto')")
   const active=db.prepare('SELECT lane FROM meta WHERE id=?')
   const select=db.prepare('UPDATE meta SET lane=? WHERE id=?')
   const summaries=db.prepare(`SELECT lane AS id,json_extract(data,'$.source.title') AS title,
     json_extract(data,'$.source.version') AS version,json_extract(data,'$.source.filename') AS filename,
     json_extract(data,'$.step') AS step,json_extract(data,'$.hold') AS hold,
+    json_extract(data,'$.scan') AS scan,json_array_length(data,'$.clean.suggestions') AS suggestions,
+    json_array_length(data,'$.prepared.suggestions') AS prepared,json_extract(data,'$.prepared.warning') AS warning,
     json_extract(data,'$.pending') AS pending,json_extract(data,'$.events[0].at') AS at
     FROM work WHERE lane!='pilot' ORDER BY at DESC`)
+  // Read older tasks lazily without rewriting their saved revisions.
+  const legacy=new Map<string,{rev:number;scan:State['scan']}>()
+  function legacyScan(id:string){
+    const row=get.get(id)
+    if(!row||typeof row.data!=='string')return
+    const cached=legacy.get(id)
+    if(cached&&cached.rev===row.rev)return cached.scan
+    const old:State=JSON.parse(row.data)
+    if(!old.original)return
+    try{
+      const overview=scan(old.source,old.clean?.decisions)
+      legacy.set(id,{rev:old.revision,scan:overview})
+      return overview
+    }catch{return undefined}
+  }
   const duplicate=db.prepare("SELECT lane FROM work WHERE lane!='pilot' AND lane!=? AND json_extract(data,'$.source.text')=? LIMIT 1")
-  let busy=false
+  let busy=false,preparing=false
   const stale='进度已更新，请刷新后再试。'
   async function run(input:Record<string,unknown>,signal:AbortSignal):Promise<Result>{
     signal.throwIfAborted()
-    ensure(!busy,'操作进行中，请稍后重试。')
-    busy=true
+    const background=input.action==='prepare'&&input.background===true
+    if(background){
+      ensure(input.mode==='remote'&&typeof input.task==='string'&&input.task.startsWith('remote:'),'请选择已导入的任务。')
+      ensure(!preparing,'已有预审任务正在执行。')
+      preparing=true
+    }else{
+      ensure(!busy,'操作进行中，请稍后重试。')
+      busy=true
+    }
     try{
       const {action}=input
       const current=String(active.get(1)?.lane)
-      let lane=action==='pilot'?'pilot':action==='new'?String(active.get(2)?.lane):current
+      let lane=background?String(input.task):action==='pilot'?'pilot':action==='new'?String(active.get(2)?.lane):current
       const creating=action==='collect'||action==='create'
       if(creating||action==='switch'){
         const before=get.get(current)
@@ -115,6 +141,7 @@ export function openWorkbench(file:string, options:Options={}) {
             ensure(fresh.source.text.split(/\r\n|\r|\n/u).filter(line=>line.trim()).length<=5000,'本版超过 5000 个非空行，请按制度拆分。')
             ensure(!duplicate.get('',fresh.source.text),'内容重复，已保留原任务。')
             fresh.original=sha(fresh.source.text)
+            fresh.scan=scan(fresh.source)
           }
           lane='remote:'+randomUUID()
           fresh.task=lane
@@ -130,14 +157,19 @@ export function openWorkbench(file:string, options:Options={}) {
       const s:State=JSON.parse(row.data)
       ensure((s.task??s.mode)===lane&&s.revision===row.rev&&Number.isInteger(s.step)&&s.step>=0&&s.step<=6&&Array.isArray(s.events),'记录损坏，已停止写入。')
       const remote=s.mode==='remote', api=options.gateway
+      if(remote&&s.original&&!s.scan&&s.step<=1)s.scan=legacyScan(lane)
       const model=options.model?.()
       const engine=remote?sha(JSON.stringify([options.endpoint,s.kb,s.doc,model?.id,'extract-v1'])):'local-v1'
       const output:Result={state:s,connected:Boolean(api),model:model?.id??''}
       function refreshLibrary(){
         if(remote)output.library=summaries.all().map(item=>({id:String(item.id),title:String(item.title??''),version:String(item.version??''),
+          scan:item.scan?JSON.parse(String(item.scan)):Number(item.step)<=1?legacyScan(String(item.id)):undefined,ai:Number(item.suggestions??item.prepared??0),warning:String(item.warning??''),
           filename:String(item.filename??''),at:String(item.at??''),step:Number(item.step),hold:!!item.hold,pending:Number(item.pending??0)}))
       }
       function persist(detail?:string){
+        if(remote&&s.step<=1&&s.original&&(!s.scan||['decide','undo','pages','edit','confirm','reopen'].includes(String(action)))){
+          s.scan=scan(s.source,s.clean?.decisions)
+        }
         if(detail)s.events=[{at:new Date().toISOString(),detail},...s.events.slice(0,99)]
         const previous=s.revision++
         ensure(save.run(JSON.stringify(s),s.revision,lane,previous).changes===1,stale)
@@ -146,8 +178,10 @@ export function openWorkbench(file:string, options:Options={}) {
       if(creating||action==='switch'||action==='new'||action==='pilot'){
         if(remote)select.run(lane,2)
         select.run(lane,1)
+        select.run((action==='new'||action==='collect')&&input.home===true?'library':'task',3)
       }
       if(creating||action==='switch'||action==='load'||action==='new'||action==='pilot'){
+        output.showLibrary=remote&&active.get(3)?.lane==='library'
         refreshLibrary()
         if(s.engine&&s.engine!==engine){clearAfter(s,4);persist('检索环境或模型已变更，需重新评测')}
         return output
@@ -197,8 +231,38 @@ export function openWorkbench(file:string, options:Options={}) {
           const source=parseSource(input.source)
           if(s.original)ensure(source.text===s.source.text&&source.filename===s.source.filename,'原件已锁定，请将修订稿作为新任务登记。')
           if(source.text!==s.source.text)delete s.thread
+          if(!!s.source.excerpt!==!!source.excerpt){
+            delete s.prepared
+            if(s.clean){
+              s.clean.suggestions=[]
+              for(const entry of s.clean.history)delete entry.suggestion
+            }
+          }
           s.source=source
           persist('保存语料草稿')
+          break
+        }
+        case 'prepare':{
+          stage(0)
+          ensure(remote&&s.original&&!s.clean,'请先导入新原件。')
+          ensure(model,'企业模型未连接，可使用本机检查。')
+          const prepared=await prepare(s.source,model,signal)
+          signal.throwIfAborted()
+          const previous=s.prepared
+          if(previous&&previous.model===prepared.model&&prepared.warning){
+            const reused:string[]=[]
+            if(!prepared.suggestions.length&&previous.suggestions.length){
+              prepared.suggestions=previous.suggestions
+              reused.push('段落建议')
+            }
+            if(!Object.keys(prepared.fields).length&&Object.keys(previous.fields).length){
+              prepared.fields=previous.fields
+              reused.push('登记项')
+            }
+            if(reused.length)prepared.warning+='本次沿用上轮'+reused.join('、')+'。'
+          }
+          s.prepared=prepared
+          persist('AI 预审 · '+Object.keys(prepared.fields).length+' 个候选字段，'+prepared.suggestions.length+' 条建议')
           break
         }
         case 'extract':
@@ -222,31 +286,35 @@ export function openWorkbench(file:string, options:Options={}) {
             const batch=randomUUID()
             for(const line of lines){
               const after={action:'exclude' as const,reason:'已核对连续页码及总页数'}
-              clean.history.push({line,after,batch,at:new Date().toISOString()})
+              clean.history.push({line,after,batch,suggestion:clean.suggestions.find(i=>i.line===line),at:new Date().toISOString()})
               clean.decisions[line]=after
             }
-            clean.suggestions=[]
+            clean.suggestions=clean.suggestions.filter(i=>!clean.decisions[i.line])
             detail='批量排除 '+lines.length+' 个页码'
           }else if(action==='diagnose'){
             ensure(model,'企业模型未配置，仍可按规则核对。')
-            const suggestions=await suggest(scan().lines,model.generate,signal)
-            clean.suggestions=suggestions
+            const {lines}=scan()
+            const ordered=prioritize(lines).filter(l=>!l.choice)
+            const suggestions=await suggest(lines,model.generate,signal,ordered.length?ordered.slice(0,10):undefined)
+            const changed=new Set(suggestions.map(i=>i.line))
+            clean.suggestions=[...suggestions,...clean.suggestions.filter(i=>!changed.has(i.line))]
             detail='AI 提供 '+suggestions.length+' 条建议，未改动清洗稿'
           }else if(action==='undo'){
             const last=clean.history.pop()
             ensure(last,'没有可撤销的操作。')
-            if(last.batch){
-              while(clean.history.at(-1)?.batch===last.batch)delete clean.decisions[clean.history.pop()!.line]
+            const reverse=(entry:typeof last)=>{
+              if(entry.before)clean.decisions[entry.line]=entry.before
+              else delete clean.decisions[entry.line]
+              if(entry.suggestion&&!entry.before)clean.suggestions.push(entry.suggestion)
             }
-            if(last.before)clean.decisions[last.line]=last.before
-            else delete clean.decisions[last.line]
+            reverse(last)
+            if(last.batch)while(clean.history.at(-1)?.batch===last.batch)reverse(clean.history.pop()!)
             detail='撤销第 '+last.line+' 行处理'
-            clean.suggestions=[]
           }else{
             const line=scan().lines.find(item=>item.line===input.line)
             ensure(line,'原文行号无效。')
             const choice=checkDecision(line,input.choice)
-            clean.history.push({line:line.line,before:line.choice,after:choice,at:new Date().toISOString()})
+            clean.history.push({line:line.line,suggestion:clean.suggestions.find(i=>i.line===line.line),before:line.choice,after:choice,at:new Date().toISOString()})
             clean.decisions[line.line]=choice
             clean.suggestions=clean.suggestions.filter(i=>i.line!==line.line)
             detail='保存第 '+line.line+' 行处理'
@@ -354,7 +422,7 @@ export function openWorkbench(file:string, options:Options={}) {
               ensure(src.text.trim(),'正文不能为空。')
               guardPilot(src.text)
               ensure(!duplicate.get(lane,src.text),'内容重复，请在语料库打开已有任务。')
-              s.clean??={decisions:{},history:[],suggestions:[]}
+              s.clean??={decisions:{},history:[],suggestions:s.prepared?.suggestions??[]}
               const report=inspectText(src.text,s.clean.decisions,src.excerpt)
               s.original=sha(src.text)
               s.pending=report.pending
@@ -416,7 +484,7 @@ export function openWorkbench(file:string, options:Options={}) {
         default:throw new Notice('不支持此操作。')
       }
       return output
-    }finally{busy=false}
+    }finally{if(background)preparing=false;else busy=false}
   }
   return {run,close:()=>db.close()}
 }

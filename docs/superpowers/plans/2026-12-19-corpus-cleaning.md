@@ -13,4 +13,10 @@
 2. 用 Copilot.tsx 实现发送、添加材料、检查提示、引用与清空。Workbench.tsx 管理当前步骤和定位，Cleaning.tsx 关联原文、处理预览和人工决定。沿用智询主题和既有 React 构建环境。
 3. 以 docs/acceptance.md 的任务对话用例核对 375、980、1240 及 1440 像素窗口。模拟服务覆盖提取和诊断，固定合成探针验证真实模型追问，独立 Windows 候选包验收重开与原件关联。
 
+## 批量收件与按风险复核
+
+- 把一批制度视为一次工作。先保存原件，再按选项进行企业 AI 预审，单份失败不影响其他文件。用合成测试验证来源未确认、模型故障、部分可用、重开及后续复核。
+- 语料库显示可操作的问题和阻塞原因。清洗页优先呈现风险段落及处置影响，已登记待补的项目排在尚可继续处理的项目后面。输入框按需展开。未保存时保留当前选择。
+- 验收同批多份文件的入队、优先顺序、缺件停留、字段复用、风险复核和处理结果。保留原有全链路回归测试。
+
 设计借鉴 [OpenRefine 的分面筛选](https://openrefine.org/docs/manual/facets/)、[Power Query 的步骤预览](https://learn.microsoft.com/en-us/power-query/applied-steps)及 [Unstructured 的文档元素和元数据](https://docs.unstructured.io/open-source/concepts/document-elements)。岗位试用时记录完成时间、退回次数和遗漏数。不能把模型建议数量当作节省的工时。
