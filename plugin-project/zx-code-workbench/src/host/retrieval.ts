@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { moduleName } from './knowledge.ts'
 import type { CodeSymbol, IndexedSymbol } from '../shared/contracts.ts'
 
 const segmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' })
@@ -27,20 +28,23 @@ export function createSymbolSearch(symbols: readonly IndexedSymbol[]) {
   const byUid = new Map<string, CodeSymbol>()
   try {
     db.exec(`CREATE VIRTUAL TABLE symbols USING fts5(
-      uid UNINDEXED, exact_name, searchable_name, path, source, tokenize='porter unicode61'
+      uid UNINDEXED, exact_name, searchable_name, path, source, scope UNINDEXED, tokenize='porter unicode61'
     )`)
-    const insert = db.prepare('INSERT INTO symbols VALUES (?, ?, ?, ?, ?)')
+    // Batch FTS writes to avoid repeatedly merging partial search indexes.
+    db.exec('BEGIN')
+    const insert = db.prepare('INSERT INTO symbols VALUES (?, ?, ?, ?, ?, ?)')
     for (const { text, ...symbol } of symbols) {
       if (byUid.has(symbol.uid)) throw new Error('索引中存在重复的符号标识。')
       byUid.set(symbol.uid, symbol)
       insert.run(symbol.uid, symbol.name.normalize('NFKC').toLowerCase(),
-        tokens(symbol.name).join(' '), tokens(symbol.relativePath).join(' '), tokens(text).join(' '))
+        tokens(symbol.name).join(' '), tokens(symbol.relativePath).join(' '), tokens(text).join(' '), moduleName(symbol.relativePath))
     }
+    db.exec('COMMIT')
   } catch (error) {
     db.close()
     throw error
   }
-  const search = db.prepare(`SELECT uid FROM symbols WHERE symbols MATCH ?
+  const search = db.prepare(`SELECT uid FROM symbols WHERE symbols MATCH ? AND (? IS NULL OR scope = ?)
     ORDER BY exact_name IN (SELECT value FROM json_each(?)) DESC, bm25(symbols, 0, 15, 8, 2, 1), uid LIMIT ?`)
 
   return {
@@ -51,7 +55,7 @@ export function createSymbolSearch(symbols: readonly IndexedSymbol[]) {
      * @param limit - Maximum number of distinct candidates from this index.
      * @returns Ranked symbols. An empty list means no candidate was retrieved.
      */
-    find(question: string, suggestedTerms: readonly string[] = [], limit = 3): CodeSymbol[] {
+    find(question: string, suggestedTerms: readonly string[] = [], limit = 3, scope: string | null = null): CodeSymbol[] {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 30) throw new RangeError('检索结果上限须为 1 至 30。')
       const hints = suggestedTerms.slice(0, 12).map(term => term.trim().slice(0, 300))
       const input = [question.slice(0, 300), ...hints]
@@ -74,14 +78,14 @@ export function createSymbolSearch(symbols: readonly IndexedSymbol[]) {
       const common = Array.from(frequency).filter(([, count]) => count >= Math.max(2, Math.ceil(hints.length / 3)))
         .sort((left, right) => right[1] - left[1]).slice(0, 3).map(([term]) => `"${term}"`)
       if (common.length === 0) {
-        return search.all(clauses.join(' OR '), JSON.stringify(exact), limit).map(row => byUid.get(String(row.uid))!)
+        return search.all(clauses.join(' OR '), scope, scope, JSON.stringify(exact), limit).map(row => byUid.get(String(row.uid))!)
       }
       // A concept repeated across several suggestions deserves its own retrieval pass.
       // This keeps one-off model guesses from displacing the main concept.
       const scores = new Map<string, number>()
       const pool = Math.max(12, limit * 4)
       for (const [expression, weight] of [[clauses, 1], [common, 2]] as const) {
-        search.all(expression.join(' OR '), JSON.stringify(exact), pool).forEach((row, rank) => {
+        search.all(expression.join(' OR '), scope, scope, JSON.stringify(exact), pool).forEach((row, rank) => {
           const uid = String(row.uid)
           scores.set(uid, (scores.get(uid) ?? 0) + weight / (3 + rank))
         })

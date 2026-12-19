@@ -41,8 +41,9 @@ apply({
   logger: { warn: message => console.error(message) },
   effect: setup => disposers.push(setup()),
 }, {
-  repoRoot: values.repo ?? fileURLToPath(new URL('../../../../zhixun-server', import.meta.url)),
-  ...(values.storage ? { storageDir: values.storage } : {}),
+  projects: values.repo ? [values.repo] : [root, fileURLToPath(new URL('../../../../zhixun-server', import.meta.url))],
+  storageDir: values.storage ?? process.env.ZX_CODE_WORKBENCH_STORAGE
+    ?? fileURLToPath(new URL('../../../../../AI_Project_Dev/knowledge', import.meta.url)),
 })
 const server = createServer(async (req, res) => {
   const origin = 'http://127.0.0.1:' + server.address().port

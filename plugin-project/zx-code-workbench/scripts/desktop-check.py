@@ -1,107 +1,343 @@
-from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
+"""Drive the delivered Windows installer twice with an isolated local profile."""
+from contextlib import contextmanager, suppress
+from hashlib import file_digest
+import json
 import os
+from pathlib import Path
+import platform
 import re
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-workspace = Path(__file__).resolve().parents[3]
-installer = Path(sys.argv[1]).resolve(strict=True)
-shots = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
-with socket.socket() as listener:
-    listener.bind(("127.0.0.1", 0))
-    port = listener.getsockname()[1]
-debug = f"http://127.0.0.1:{port}"
-safe_env = {
-    key: value for key, value in os.environ.items()
-    if not re.search(r"key|token|secret|password|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$", key, re.I)
-}
-safe_env.update(DSH_PREVIEW_DEBUG_PORT=str(port), DSH_TELEMETRY_DISABLED="1",
-                ZX_CODE_WORKBENCH_REPO=str(workspace.parent / "zhixun-server"))
+from playwright.sync_api import Error, expect, sync_playwright
+import psutil
 
-with tempfile.TemporaryDirectory(prefix="dce-preview-acceptance-", dir=installer.parent) as profile:
+
+plugin = Path(__file__).resolve().parents[1]
+workspace = plugin.parents[1]
+projects = [workspace, (workspace.parent / "zhixun-server").resolve(strict=True)]
+question = "从对话历史找回以前做的图，在哪里校验修订号？"
+title = "历史作品修订号验收"
+note = "读取结果的修订号需要和请求一致。"
+
+
+def digest(file):
+    with file.open("rb") as source:
+        return file_digest(source, "sha256").hexdigest()
+
+
+def capture(page, shots, name):
+    if shots:
+        page.locator(".ck-app").screenshot(path=shots / f"desktop-{name}.png", timeout=5000, animations="disabled")
+
+
+def find_workspace(playwright, process, endpoint):
+    skipped = False
+    for _ in range(150):
+        if process.poll() is not None:
+            raise RuntimeError("Preview stopped before opening its renderer.")
+        try:
+            with urlopen(endpoint + "/json/list", timeout=1) as ready:
+                targets = [tab["url"] for tab in json.load(ready) if tab["type"] == "page"]
+        except OSError:
+            targets = []
+        # Electron destroys the welcome browser context, so attach to the new web contents separately.
+        if any(url.startswith("dsh-app://app/") for url in targets):
+            browser = playwright.chromium.connect_over_cdp(endpoint)
+            page = next(p for c in browser.contexts for p in c.pages if p.url.startswith("dsh-app://app/"))
+            page.locator(".dsh-wt_publishedDrawer").wait_for(timeout=45_000)
+            return page
+        if not skipped and any("/welcome.html" in url for url in targets):
+            browser = playwright.chromium.connect_over_cdp(endpoint)
+            welcome = next(p for c in browser.contexts for p in c.pages if "/welcome.html" in p.url)
+            welcome.locator("#preview-skip:visible, #skip-key:visible").first.click(timeout=10_000)
+            skipped = True
+        time.sleep(0.4)
+    raise TimeoutError("The installed workspace did not appear.")
+
+
+def close_preview(process):
+    try:
+        return process.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        # A failed test can leave the welcome page open. Never kill by image name alone.
+        for child in psutil.Process(process.pid).children():
+            with suppress(psutil.NoSuchProcess):
+                executable = Path(child.exe())
+                if executable.name == "DCE SUPER HARNESS.exe" and executable.parent.name.startswith("DCE-Preview-"):
+                    subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                                   capture_output=True, timeout=15, check=False)
+                    child.wait(timeout=10)
+        return process.wait(timeout=40)
+
+
+def wait_for_preview_slot():
+    """Leave other pilot previews and their extraction directories alone."""
+    for attempt in range(240):
+        for process in psutil.process_iter(["name", "exe", "cmdline"]):
+            attrs = process.info
+            if attrs["name"] == "node.exe" and any(
+                arg.endswith("preview-pilot.ts") for arg in attrs["cmdline"] or []
+            ):
+                break
+            if (attrs["name"] == "DCE SUPER HARNESS.exe"
+                    and Path(attrs["exe"] or "").parent.name.startswith("DCE-Preview-")):
+                break
+        else:
+            return
+        if attempt == 0:
+            print("Waiting for another preview to exit.", flush=True)
+        time.sleep(2)
+    raise TimeoutError("Another preview is still active.")
+
+
+@contextmanager
+def preview(playwright, installer, sha, profile, storage, shots):
+    wait_for_preview_slot()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    endpoint = f"http://127.0.0.1:{port}"
+    env = {
+        key: value for key, value in os.environ.items()
+        if not re.search(r"key|token|secret|password|^GIT_CONFIG_|^DSH_|^ZX_CODE_WORKBENCH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$", key, re.I)
+    }
+    env.update(DSH_PREVIEW_DEBUG_PORT=str(port), DSH_TELEMETRY_DISABLED="1",
+               ZHIXUN_MARKET_URL="http://127.0.0.1:1", ZX_CODE_WORKBENCH_STORAGE=storage,
+               ZX_CODE_WORKBENCH_PROJECTS=json.dumps([str(p) for p in projects]))
     with tempfile.TemporaryFile(mode="w+b") as log:
         process = subprocess.Popen(
             ["node", "--import", "tsx", "apps/desktop/scripts/preview-pilot.ts",
              "--installer", str(installer), "--preview-root", profile],
-            cwd=workspace, env=safe_env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            cwd=workspace, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
         )
+        page = None
         completed = False
         try:
-            for _ in range(150):
-                try:
-                    with urlopen(debug + "/json/version", timeout=1) as ready:
-                        if ready.status == 200:
-                            break
-                except OSError:
-                    if process.poll() is not None:
-                        raise RuntimeError("Installer preview stopped before opening its renderer.")
-                    time.sleep(0.4)
-            else:
-                raise RuntimeError("Installer preview did not open its renderer.")
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.connect_over_cdp(debug)
-                panel = None
-                for _ in range(110):
-                    for context in browser.contexts:
-                        for page in context.pages:
-                            skip = page.locator("#preview-skip, #skip-key").first
-                            if skip.is_visible():
-                                skip.click(timeout=3000)
-                            shortcut = page.get_by_text("代码知识工作台", exact=True).first
-                            if shortcut.is_visible():
-                                panel = page
-                                break
-                        if panel:
-                            break
-                    if panel:
-                        break
-                    time.sleep(0.4)
-                assert panel, "The installed drawer did not expose the code workbench."
-                panel.get_by_text("代码知识工作台", exact=True).first.click()
-                expect(panel.get_by_role("button", name="员工配置怎么回退？")).to_be_visible(timeout=25000)
-                panel.get_by_role("button", name="员工配置怎么回退？").click()
-                expect(panel.locator(".ck-graph")).to_be_visible()
-                expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
-                panel.get_by_label("深度").select_option("2")
-                expect(panel.locator(".ck-graph-count")).to_contain_text("8 条调用")
-                if shots:
-                    shots.mkdir(parents=True, exist_ok=True)
-                    panel.screenshot(path=shots / "code-workbench-desktop.png")
-                panel.locator(".ck-citations").get_by_role("button", name="applyRollback", exact=False).click()
-                expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
-                panel.get_by_role("button", name="保存知识").click()
-                panel.get_by_label("标题").fill("配置回退验收")
-                panel.get_by_label("知识正文").fill("回退重新核对历史资源版本及内容摘要。")
-                panel.get_by_role("button", name="保存", exact=True).click()
-                expect(panel.get_by_role("heading", name="配置回退验收")).to_be_visible()
-                panel.get_by_role("button", name="返回智询会话").click()
-                expect(panel.locator(".ck-app")).to_have_count(0)
-                expect(panel.locator("[data-composer-input]").first).to_be_visible()
-                panel.get_by_text("代码知识工作台", exact=True).first.click()
-                panel.get_by_role("button", name="员工配置怎么回退？").click()
-                panel.get_by_role("button", name="在智询会话中追问").click()
-                expect(panel.locator(".ck-app")).to_have_count(0)
-                expect(panel.locator("[data-composer-input]").first).to_contain_text("员工配置怎么回退？")
-                panel.close()
-                completed = True
-        finally:
-            if process.poll() is None:
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    log.seek(0)
-                    started = re.search(rb"started with Electron PID (\d+)", log.read())
-                    if started:
-                        subprocess.run(["taskkill", "/PID", started.group(1).decode("ascii"), "/T", "/F"],
-                                       capture_output=True, timeout=10, check=False)
-                    process.wait(timeout=20)
-            if not completed:
-                log.seek(0)
-                print(log.read().decode("utf-8", errors="replace")[-3500:], file=sys.stderr)
+            page = find_workspace(playwright, process, endpoint)
+            log.seek(0)
+            assert sha in log.read().decode("utf-8", errors="replace").lower()
+            page.set_default_timeout(15_000)
+            external = []
+            errors = []
 
-print("Installed desktop checks passed: drawer, index, graph, source, knowledge, and native conversation draft.")
+            def observe(request):
+                url = urlsplit(request.url)
+                if url.scheme in {"http", "https"} and url.hostname not in {"127.0.0.1", "localhost", "::1"}:
+                    external.append(url.scheme)
+
+            page.on("request", observe)
+            page.on("pageerror", lambda error: errors.append(error.name))
+            yield page
+            assert not external, f"Unexpected remote renderer requests: {len(external)}"
+            assert not errors, errors
+            completed = True
+        finally:
+            if page and not page.is_closed():
+                with suppress(Error):
+                    if not completed and page.locator(".ck-app").is_visible():
+                        capture(page, shots, "failure")
+                with suppress(Error):
+                    page.close()
+            status = close_preview(process)
+            if not completed or status:
+                log.seek(0)
+                print(log.read().decode("utf-8", errors="replace")[-1800:], file=sys.stderr)
+            if completed:
+                assert status == 0, f"Preview exited with status {status}"
+
+
+def ready(panel):
+    expect(panel.get_by_role("status")).to_have_count(0, timeout=320_000)
+    expect(panel.get_by_role("alert")).to_have_count(0)
+
+
+def open_workbench(page):
+    composer = page.locator("[data-composer-input][contenteditable=true]:visible").first
+    if not composer.is_visible():
+        page.get_by_role("button", name=re.compile("^(新建会话|New session)$", re.I)).first.click()
+    expect(composer).to_be_visible()
+    drawer = page.locator(".dsh-wt_publishedDrawer")
+    entry = drawer.get_by_role("button", name=re.compile("代码知识工作台"))
+    if not entry.is_visible():
+        drawer.get_by_role("button", name=re.compile("^(工作台|Worktable)$")).click()
+    expect(entry).to_have_count(1)
+    started = time.monotonic()
+    entry.click()
+    panel = page.locator(".ck-app")
+    selector = panel.get_by_label("选择项目")
+    expect(selector.locator("option")).to_have_count(2)
+    expect(selector.locator("option:checked")).to_contain_text("zhixun-desktop")
+    expect(panel.locator(".ck-graph, [role=alert]").first).to_be_visible(timeout=320_000)
+    ready(panel)
+    expect(panel.locator(".ck-graph")).to_be_visible()
+    print(panel.locator(".ck-index-stats summary").inner_text(), flush=True)
+    print(f"PASS initial desktop graph in {time.monotonic() - started:.2f}s", flush=True)
+    return panel
+
+
+def check_layout(page, panel, shots):
+    surface = panel.locator(".ck-map-scroll")
+    colors = {}
+    for theme in ("light", "dark"):
+        page.emulate_media(color_scheme=theme)
+        if colors:
+            expect(surface).not_to_have_css("background-color", colors["light"])
+        colors[theme] = surface.evaluate("el => getComputedStyle(el).backgroundColor")
+        for width, height in [(1920, 1080), (1440, 900), (1280, 800), (900, 820)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
+            expect(surface).to_be_visible()
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), (theme, width)
+            if width in {1440, 900}:
+                capture(page, shots, f"{theme}-{width}")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.emulate_media(color_scheme="light")
+    print("PASS both themes and 1920, 1440, 1280, 900px renderer widths", colors, flush=True)
+
+
+def check_graph(page, panel):
+    panel.get_by_label("深度").select_option("2")
+    ready(panel)
+    panel.get_by_label("方向").select_option("downstream")
+    ready(panel)
+    expect(panel.locator(".ck-map svg path[marker-end]").first).to_be_attached()
+    view = panel.locator(".ck-map-scroll")
+    view.scroll_into_view_if_needed()
+    origin = view.locator("button[aria-current=true]")
+    start = origin.bounding_box()
+    bounds = view.bounding_box()
+    page.mouse.move(bounds["x"] + 12, bounds["y"] + 12)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + 72, bounds["y"] + 60, steps=8)
+    page.mouse.up()
+    assert origin.bounding_box()["x"] > start["x"] + 50
+    panel.get_by_role("button", name="放大图谱").click()
+    reset = panel.get_by_role("button", name="重置图谱比例")
+    expect(reset).to_have_text("120%")
+    reset.click()
+    assert abs(origin.bounding_box()["x"] - start["x"]) < 1
+    target = panel.locator(".ck-map button[aria-current=false]").first
+    symbol = target.get_attribute("aria-label")
+    assert symbol and symbol != "applyRollback"
+    target.click()
+    expect(panel.locator(".ck-focus strong")).to_have_text(symbol)
+    panel.get_by_role("button", name="返回上个焦点").click()
+    expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
+    ready(panel)
+    print("PASS downstream graph, depth, pan, zoom, reset, focus and return", flush=True)
+
+
+def first_run(page, shots):
+    panel = open_workbench(page)
+    check_layout(page, panel, shots)
+    panel.get_by_role("button", name="修改 loadSessionWorkbench 会影响哪些功能？").click()
+    ready(panel)
+    expect(panel.locator(".ck-impact-row").first).to_be_visible()
+    panel.locator(".ck-impact-row").first.click()
+    expect(panel.locator(".ck-trace button").last).to_have_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-layer canvas").first).to_be_attached()
+    capture(page, shots, "impact")
+    panel.get_by_role("button", name="调用图谱", exact=True).click()
+    panel.get_by_role("button", name="收起", exact=True).click()
+    module_name = "plugin-project/zx-visual-workbench"
+    panel.get_by_label("筛选模块").fill(module_name)
+    module = panel.locator(".ck-module").first
+    module.click()
+    ready(panel)
+    expect(module).to_have_attribute("aria-current", "true")
+    expect(panel.locator(".ck-scope")).to_contain_text(module_name)
+    panel.get_by_label("搜索代码").fill("loadSessionWorkbench")
+    panel.get_by_role("button", name="检索", exact=True).click()
+    ready(panel)
+    expect(panel.locator(".ck-focus strong")).to_have_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-scope")).to_contain_text(module_name)
+    refs = panel.locator(".ck-citation small").all_text_contents()
+    assert refs and all(ref.startswith(module_name + "/src/") for ref in refs)
+    capture(page, shots, "module")
+    panel.get_by_role("button", name="清除模块范围").click()
+    expect(panel.locator(".ck-scope")).to_have_count(0)
+    panel.get_by_role("button", name=question).click()
+    ready(panel)
+    expect(panel.locator(".ck-answer-text")).to_contain_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-focus strong")).to_have_text("loadSessionWorkbench")
+    capture(page, shots, "answer")
+    panel.locator(".ck-citations").get_by_role("button", name=re.compile("loadSessionWorkbench")).click()
+    expect(panel.locator(".ck-snippet")).to_contain_text("stored.revisionId !== revisionId")
+    panel.get_by_role("button", name="保存知识").click()
+    panel.get_by_label("标题").fill(title)
+    panel.get_by_label("知识正文").fill(note)
+    panel.get_by_role("button", name="保存", exact=True).click()
+    expect(panel.get_by_role("heading", name=title)).to_be_visible()
+    print("PASS desktop module, answer, revision comparison and saved knowledge", flush=True)
+    panel.get_by_label("选择项目").select_option(index=1)
+    server = panel.get_by_role("button", name="员工配置怎么回退？")
+    expect(server).to_be_visible(timeout=320_000)
+    ready(panel)
+    expect(panel.get_by_text(title)).to_have_count(0)
+    server.click()
+    expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
+    check_graph(page, panel)
+    capture(page, shots, "server")
+    panel.get_by_role("button", name="修改影响", exact=True).click()
+    ready(panel)
+    expect(panel.locator(".ck-review")).to_contain_text("market-approvals.ts:148")
+    panel.locator(".ck-review button").first.click()
+    expect(panel.locator(".ck-line-hit")).to_contain_text("configuration.applyRollback")
+    capture(page, shots, "review")
+    panel.get_by_role("button", name="返回上个焦点").click()
+    ready(panel)
+    panel.locator(".ck-citations").get_by_role("button", name=re.compile("applyRollback")).click()
+    expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
+    panel.get_by_role("button", name="更新索引").click()
+    ready(panel)
+    expect(panel.locator(".ck-graph")).to_be_visible()
+    panel.get_by_role("button", name="返回智询会话").click()
+    expect(panel).to_have_count(0)
+    expect(page.locator("[data-composer-input][contenteditable=true]:visible").first).to_be_visible()
+    print("PASS server isolation, source, refresh and return", flush=True)
+
+
+def second_run(page, shots):
+    panel = open_workbench(page)
+    panel.get_by_role("navigation", name="项目知识").get_by_role("button", name=title).click()
+    expect(panel.locator(".ck-note-text")).to_contain_text(note)
+    capture(page, shots, "reopened")
+    panel.get_by_role("button", name="返回智询会话").click()
+    expect(panel).to_have_count(0)
+    panel = open_workbench(page)
+    panel.get_by_role("button", name=question).click()
+    panel.get_by_role("button", name="在智询会话中追问").click()
+    expect(panel).to_have_count(0)
+    expect(page.locator("[data-composer-input][contenteditable=true]:visible").first).to_contain_text(question)
+    print("PASS persisted note after full restart and unsent native conversation draft", flush=True)
+
+
+def main():
+    installer = Path(sys.argv[1]).resolve(strict=True)
+    shots = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+    sha = digest(installer)
+    print(platform.platform(), "Installer SHA256", sha, flush=True)
+    with (tempfile.TemporaryDirectory(prefix="dce-preview-acceptance-", dir=installer.parent) as profile,
+          tempfile.TemporaryDirectory(prefix="zx-code-storage-") as storage, sync_playwright() as playwright):
+        for run in (first_run, second_run):
+            with preview(playwright, installer, sha, profile, storage, shots) as page:
+                run(page, shots)
+            assert digest(installer) == sha, "Installer changed during the test."
+            snapshots = list(Path(storage).glob("*/current.json"))
+            assert len(snapshots) == 2, "Missing or unexpected project snapshot."
+            for snapshot in snapshots:
+                meta = json.loads(snapshot.read_text(encoding="utf-8"))
+                print(meta["name"], "generation", meta["generation"], flush=True)
+    print("PASS both isolated Windows launches, zero external renderer requests and unchanged installer")
+
+
+if __name__ == "__main__":
+    main()

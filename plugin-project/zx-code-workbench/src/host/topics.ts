@@ -29,3 +29,51 @@ export const serverTopics = [
     refs: [['src/software-updates.ts', 'softwareClient'], ['src/software-updates.ts', 'openSoftwareUpdatePolicy'], ['src/software-updates.ts', 'serveSoftwareFile']],
   },
 ] as const
+
+const navigation = 'plugin-project/zx-visual-workbench/src/client/sessionNavigation.ts'
+const drawer = 'plugin-project/dsh-worktable/01_content/src/client/drawer-order.tsx'
+const word = 'plugin-project/zx-office/src/word-context.ts'
+const policy = 'apps/desktop/src/mandatory-update-policy.ts'
+const sessions = 'packages/client/ui-session/src/client/index.ts'
+
+/** Each desktop topic starts at a caller and cites a definition it calls directly. */
+export const desktopTopics = [
+  {
+    id: 'visual-history',
+    title: '从会话历史找回数图',
+    summary: '打开数图时，loadSessionWorkbench 用会话、作品和修订号请求指定版本。readWorkbenchReceipt 校验会话归属，随后加载函数比对作品 ID 和修订号，拒绝不匹配的结果。',
+    terms: ['数图', '对话历史', '历史会话', '会话历史', '找回', '以前做的图', '修订号', 'revisionId', 'loadSessionWorkbench'],
+    refs: [[navigation, 'loadSessionWorkbench'], [navigation, 'readWorkbenchReceipt']],
+  },
+  {
+    id: 'drawer',
+    title: '工作台抽屉的固定入口',
+    summary: '抽屉只允许固定当前可用的办公快捷入口。pin 切换固定状态，write 更新内存顺序、尝试保存到本机，并通知其他抽屉视图。',
+    terms: ['工作台抽屉', '抽屉', '固定入口', '快捷入口', '调整顺序', '置顶', 'drawer'],
+    refs: [[drawer, 'pin'], [drawer, 'write']],
+  },
+  {
+    id: 'word-history',
+    title: 'Word 长对话如何保留上下文',
+    summary: 'editorHistory 先为已确认的任务摘要和个人偏好分配空间，再从最近一轮向前保留完整对话。放不下时，earlierContext 从更早的内容提取临时摘录。',
+    terms: ['Word', '文档工作台', '长对话', '上下文', '早期对话', '任务摘要', 'editorHistory'],
+    refs: [[word, 'editorHistory'], [word, 'earlierContext']],
+  },
+  {
+    id: 'desktop-policy',
+    title: '桌面端强制更新策略',
+    summary: 'resolveDesktopPolicyConfig 校验更新策略的轮询间隔、退避上限和认证方式。origin 检查服务地址及允许打开的页面来源，拒绝携带凭据或查询参数的地址。',
+    terms: ['强制更新', '更新策略', '轮询间隔', '退避', '更新地址', 'resolveDesktopPolicyConfig'],
+    refs: [[policy, 'resolveDesktopPolicyConfig'], [policy, 'origin']],
+  },
+  {
+    id: 'session-status',
+    title: '会话状态与未读提醒',
+    summary: 'publishStatus 汇总会话运行状态、待处理交互和完成未读标记。sameSessionStatus 逐项比较新旧快照，状态未变时跳过通知。',
+    terms: ['未读', '会话状态', '未读提醒', '待处理交互', 'publishStatus', 'completionUnread'],
+    refs: [[sessions, 'publishStatus'], [sessions, 'sameSessionStatus']],
+  },
+] as const
+
+/** Starter topics are available only after their source references resolve. */
+export type TopicDefinition = (typeof serverTopics | typeof desktopTopics)[number]

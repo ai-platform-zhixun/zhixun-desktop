@@ -45,7 +45,7 @@ export async function previewManifest() {
     entries.set(name, { name, directory: name, version: v, artifact: 'release/' + name + '-' + v + '.tgz',
       patch: 'cordis.patch.yml', files, ...(dependencies.length ? { dependencyArtifacts: dependencies } : {}) })
   }
-  await register('zx-code-workbench', ['dist/client.js','dist/index.js','dist/typescript.cjs',
+  await register('zx-code-workbench', ['dist/client.js','dist/index.js','dist/index-worker.js','dist/typescript.cjs',
     'dist/LICENSE.typescript.txt','dist/NOTICE.typescript.txt'])
   await register('zx-visual-workbench', ['LICENSE','dist/index.js','dist/client.js','dist/spreadsheet.js',
     'dist/assets/icon.svg'], ['release/zx-visual-workbench-echarts-samples-1.0.0.tgz'])
