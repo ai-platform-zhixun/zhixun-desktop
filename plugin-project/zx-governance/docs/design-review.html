@@ -266,6 +266,80 @@ label.field{display:block;font-size:14px;margin-top:14px;font-weight:600}
 @media(max-width:1160px){.sbody{grid-template-columns:39% minmax(0,1fr)}.sbar{padding-inline:16px}.atabs{gap:14px}.compose{padding:12px 16px}.chatlog{padding:18px 20px}.artfoot{padding:11px 16px}.surface{padding:16px}.workpaper{padding:22px}.studio header{padding-inline:13px}.studio .tabs button{padding:6px 9px}.studio .minor{display:none}.writer small{font-size:12px}}
 @media(max-width:960px){.studio header{height:auto;padding:9px 15px;gap:7px}.studio header h1{font-size:15px;padding-left:10px}.studio .tabs{order:3;width:100%}.studio .tabs button{flex:1}.sbody{grid-template-columns:41% minmax(0,1fr)}.studio .tabs svg{display:none}.artfoot small{display:none}.artfoot{justify-content:flex-end}.studio .sbar{min-height:48px}.workpaper h2{font-size:20px}.artfoot .controls{gap:6px}.atabs button{min-height:47px}.sbar .quiet{padding:3px}.atabs{gap:12px}.surface{padding:12px}.workpaper{padding:18px}.studio .shrink{display:none}.chatlog{padding:16px}.compose{padding:10px}.studio .headkeys{gap:4px}.suggestions button{font-size:12px;padding:5px 7px}.suggestions{gap:6px}.comparecols{grid-template-columns:1fr}}
 @media(max-width:740px){.studio .sbody{display:flex}.mode0 .talk,.mode2 .artifact{display:none}.sbody>*{width:100%}.studio header .row{gap:6px}.studio header{padding:7px 10px}.studio header .quiet{padding:4px;font-size:13px}.studio .tabs button{font-size:14px}.studio .tabs{order:3}.studio .headkeys small{display:none}.studio .sbar{gap:5px;padding-inline:13px}.compose{padding:12px}.artfoot{padding:9px 10px}.artfoot .primary{padding:9px 11px}.artfoot button{padding:8px 10px}.atabs{gap:11px}.atabs button{font-size:14px}.surface{padding:8px}.original .sheet{padding:20px}.studio header h1{font-size:14px}.manuscript .quote{font-size:15px}.workpaper .intro{font-size:13px}.workpaper{padding:16px}.workpaper h2{font-size:19px}.original .clause{font-size:15px}.studio .quiet svg{width:16px}.studio .sbar button{font-size:13px}}
+/* 任务管理 */
+.deck{max-width:1680px;padding:25px clamp(18px,2.8vw,52px)}
+.deck h1{font-size:28px;margin:0}
+.deck .tabs button{font-size:14px;padding:7px 12px}
+.deck .pair{gap:13px}
+.ttools,.tfilters,.tstats,.tstrip,.towner,.tname,.tbottom,.tchips{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ttools,.tstrip,.tbottom{justify-content:space-between}
+.ttools{margin:21px 0 17px;gap:13px}
+.tfilters select,.tfilters input,.tform select{border:1px solid var(--line);background:var(--paper);color:var(--t);font:inherit;font-size:14px;padding:8px 12px;min-height:38px;border-radius:7px}
+.tfilters select{max-width:170px}
+.tfilters input{width:160px}
+.tfilters input::placeholder{color:var(--muted)}
+.tfilters .linkbtn{font-size:13px}
+.tstats{font-size:14px;color:var(--muted);margin-top:6px;gap:16px}
+.tstats b{font-weight:650;color:var(--t)}
+.lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:13px}
+.lanes.agenda{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lane{background:var(--rail);padding:10px 10px 15px;border-radius:12px;min-width:0;min-height:430px;border:1px solid transparent}
+.lane.hover{border-color:var(--brand);background:var(--wash)}
+.tstrip{padding:4px 6px 13px;gap:6px}
+.tstrip h2{display:flex;align-items:center;gap:9px;font-size:15px;margin:0;line-height:1.8}
+.tstrip small{font-weight:450;font-size:14px}
+.tstrip button{padding:2px 6px;font-size:18px}
+.tstrip .linkbtn{font-size:13px}
+.lamp{width:11px;height:11px;border:1.6px solid var(--muted);border-radius:50%;display:inline-block;flex-shrink:0}
+.lamp.k1{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--rail)}
+.lamp.k2{border-color:#bb742e;background:#df9448;border-radius:3px;transform:rotate(45deg);width:10px;height:10px}
+.lamp.k3{background:#8366b2;border-color:#8366b2}
+.lamp.k4{background:var(--action);border-color:var(--action)}
+.tcard{background:var(--paper);border:1px solid var(--line);border-radius:9px;box-shadow:0 1px 2px #0c241412;overflow-wrap:anywhere;padding:15px 15px 13px;transition:border-color .13s ease;cursor:pointer}
+.tcard[draggable=true]{cursor:grab;user-select:none}.tcard[draggable=true] .tname>span:before{content:"⠿";font-size:15px;line-height:1;color:var(--muted);margin-right:5px}
+.tcard:hover,.tcard:focus-within{border-color:var(--brand)}
+.tcard+.tcard{margin-top:11px}
+.tname{justify-content:space-between;gap:5px;color:var(--muted);font-size:13px}
+.tname b{font-size:12px;font-weight:600}
+.tcard .ttitle,.tasklist .ttitle{font-size:16px;font-weight:650;color:var(--t);margin:10px 0 7px;line-height:1.55;max-width:100%;overflow-wrap:anywhere;display:block}
+.tcard p{font-size:14px;color:var(--muted);line-height:1.65;margin:0 0 12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.tcard .tlabel{font-size:13px;color:var(--brand);display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.tlabel svg{width:16px;height:16px}
+.tcard .stall{color:var(--warn)}
+.tbottom{padding-top:11px;border-top:1px solid var(--line);gap:7px}
+.tbottom small{font-size:13px;flex-shrink:0}
+.towner{font-size:13px;font-weight:500;gap:6px}
+.towner i{background:var(--wash);color:var(--brand);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:650;font-style:normal}
+.towner i.other{background:var(--sky);color:var(--blue)}
+.turgent{color:var(--warn)}
+.tquick{margin-top:12px;width:100%;padding:7px 6px;background:var(--wash);color:var(--brand);border-color:transparent}
+.tasklist td,.tasklist th{text-align:left;padding:14px}
+.tasklist .ttitle{font-size:15px;margin:0;max-width:320px;white-space:normal}
+.tasklist .tag{white-space:nowrap}
+.tasklist .tname{max-width:210px;white-space:normal}
+.lane .emptytask{display:block;padding:22px 4px;text-align:center;font-size:14px}
+.tcount{font-variant-numeric:tabular-nums}
+.tform{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tform .field{min-width:0}
+.tform select{padding:6px}
+dialog.tdrawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(530px,100%);max-width:100%;border:none;border-radius:0;padding:28px 28px 40px}
+.tdrawer h2{font-size:22px;line-height:1.5;margin:12px 0;overflow-wrap:anywhere}
+.tdrawer h3{margin:18px 0 8px}
+.tdrawer .pair{gap:7px}
+.tdrawer .entry{border-left:1px solid var(--line);padding:2px 0 12px 14px;font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.tdrawer .entry:before{content:'';width:7px;height:7px;margin:0 10px 2px -18px;display:inline-block;border-radius:50%;background:var(--brand)}
+.tdrawer .details{margin:14px 0}
+.tdrawer .controls{margin-top:16px}
+.tdrawer .impact{margin:18px 0}
+.tdrawer .tform select{width:100%}
+.taiproposal{padding:15px 0;border-top:1px solid var(--line)}
+.taiproposal h3{margin:0 0 6px}
+.taiproposal p{font-size:14px;color:var(--muted)}
+.deck .notice{margin-top:14px}
+@media(max-width:1240px){.deck{padding-inline:16px}.lanes{gap:8px}.lane{padding:7px}.tcard{padding:12px}.tstrip h2{gap:6px}.tfilters{gap:6px}.tfilters input{width:140px}.tfilters select{padding:6px 8px}.deck .tabs button{padding-inline:9px}.tname{font-size:12px}.towner{gap:5px}}
+@media(max-width:1030px){.lanes,.lanes.agenda{grid-template-columns:repeat(3,minmax(0,1fr))}.lane{min-height:190px}.deck .tabs{width:auto;order:0}.ttools{gap:12px}.tfilters{flex:1 1 100%}}
+@media(max-width:740px){.lanes,.lanes.agenda{grid-template-columns:repeat(2,minmax(0,1fr))}.deck h1{font-size:23px}.deck{padding:16px 12px}.tfilters input{width:130px}.deck .tabs{width:100%}.tstrip h2{font-size:15px}.tfilters select{max-width:140px}.tcard .ttitle{font-size:16px}.tstats{gap:10px}.tdrawer{padding:19px}.deck .tabs button{padding-inline:4px}}
+@media(max-width:520px){.lanes,.lanes.agenda{grid-template-columns:1fr}.lane{min-height:70px}.tfilters{display:grid;grid-template-columns:1fr 1fr;width:100%}.tfilters select,.tfilters input{width:100%;max-width:none;min-width:0}.tcard{padding:15px}.tstrip{padding-bottom:9px}.tcard+.tcard{margin-top:9px}.deck .tabs button{font-size:14px}.tstats span{font-size:13px}.towner{font-size:14px}.tname{font-size:13px}}
 </style>
 <body>
 <div id="app"></div>
@@ -363,7 +437,7 @@ $('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+l
 $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
 }
 function show(title,body,footer=''){
-const m=$('#modal')
+const m=$('#modal');m.classList.remove('tdrawer')
 m.innerHTML='<h2 id="mt">'+title+'</h2>'+body+'<hr><div class="controls">'+btn('close','返回')+footer+'</div>'
 m.showModal()
 }
@@ -381,7 +455,7 @@ document.addEventListener('click',ev=>{
 const id=ev.target.closest('button')?.dataset.act
 if(!id)return
 const n=Number(id.at(-1)),m=$('#modal')
-if(handleCo(id,m)||boardAction(id,m))return
+if(tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
 if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
 if(id.startsWith('step')){if(n<s)back(n,v);return}
 if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
@@ -409,8 +483,8 @@ render()
 })
 let confirmed=[]
 let screen='home',originBoard='home',requirement='',plans=[],editing=-1,kind=0,selected=0,backY=0,changed=''
-const modes=['home','plan','quality'],labels=['建设看板','工作计划','质量跟踪']
-const quickNames=['新建专题','接收材料','安排复测','登记反馈']
+const modes=['home','plan','quality'],labels=['建设看板','任务看板','质量跟踪']
+const quickNames=['新建专题','接收材料','安排复测','登记反馈','新建任务']
 const quickText=['明确建设目标和交付物','登记新制度或修订附件','指定版本和问题范围','把错答转成改进任务']
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const link=(id,t,c='')=>btn(id,t,'linkbtn '+c)
@@ -418,7 +492,7 @@ const times=['今天','本周稍后','下周']
 const seedDates=[0,0,1,1,0]
 const topics=['交易席位','风险控制','仓单交割','会员管理','结算管理']
 const rev=['02','03','01','02','04']
-const drafts=['列出需收集的制度、附件和适用范围。由经办人确认第一批材料。','比对来源和版本，检查附件是否齐全，生成待补清单。','固定候选版本和问题范围，比较答案、条款依据与拒答结果。','登记脱敏问题和出错版本。核对证据后形成回归题草稿。']
+const drafts=['列出需收集的制度、附件和适用范围。由经办人确认第一批材料。','比对来源和版本，检查附件是否齐全，生成待补清单。','固定候选版本和问题范围，比较答案、条款依据与拒答结果。','登记脱敏问题和出错版本。核对证据后形成回归题草稿。','列出需要核对的依据、交付物和未解决问题，保留处理结果。']
 const actionsForStage=['确认收件范围','核对两条期限','复核语料和核验要求','检查候选分片','核对缴费题的起算点','核对交接回执','查看交接记录']
 const workStatus=()=>hold?'等业务复核':actionsForStage[s]
 function projects(){
@@ -445,24 +519,15 @@ function matrix(ps){
  ps.map(p=>'<tr><td>'+link('open'+p.i,p.name,'subject')+'<small>第 '+p.ver+' 版</small></td>'+strip(p)+'<td>'+link('open'+p.i,badge(state(p),p.blocked?'warn':p.done?'':'blue'))+'</td></tr>').join('')+
  '</tbody></table></div><div class="legend">'+['已确认','进行中','受阻','未开始'].map((t,i)=>mark(['past','doing','wait','future'][i],t).replace('</span></span>','</span>'+t+'</span>')).join('')+'</div></section>'
 }
-function jobs(ps){
-return ps.map(p=>({name:p.name,title:p.task,note:p.why,date:p.date,open:'open'+p.i,edit:'date'+p.i,group:p.done?3:p.waiting?2:p.date?1:0,rank:p.i})).concat(confirmed.filter(i=>i<5).map(i=>({name:'交易席位',title:actionsForStage[i],note:names[i]+'已确认，已保留本步结果。',open:'log'+i,date:0,group:3,rank:10+i}))).concat(plans.map((p,i)=>({name:p.name,title:p.title,note:p.note,date:p.date,open:'edit'+i,edit:'edit'+i,group:p.date?1:0,rank:-i-1}))).sort((a,b)=>a.group-b.group||a.date-b.date||a.rank-b.rank)
-}
 function today(ps){
- const list=jobs(ps),j=list[0]
- return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','全部计划 '+icon('arrow'))+'</div>'+
- '<div class="focus"><div class="row ai">'+icon('star')+(j.rank===0&&s===1?'AI 已备好复核材料':j.rank<0?'新安排':'下一项工作')+'</div><h3 class="free">'+esc(j.name)+' · '+esc(j.title)+'</h3><p class="free">'+esc(j.note)+'</p>'+btn(j.open,j.rank===0?'与 AI 一起处理 '+icon('arrow'):j.rank<0?'查看计划':'进入任务','primary')+'</div>'+
- list.slice(1,4).map(i=>'<div class="todo"><div class="taskline">'+link(i.open,esc(i.title))+'<small style="flex-shrink:0">'+(i.group===2?(i.rank===2?'待补件':'待复核'):i.group===3?'已完成':times[i.date])+'</small></div><small class="free">'+esc(i.name)+'</small></div>').join('')+'</section>'
+ const list=taskJobs(ps).filter(item=>item.owner===0&&item.stage!==4),j=list[0]
+ if(!j)return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','任务看板 '+icon('arrow'))+'</div><div class="todo">暂无需要我跟进的任务。</div></section>'
+ return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','任务看板 '+icon('arrow'))+'</div>'+
+ '<div class="focus"><div class="row ai">'+icon('star')+(j.co&&j.stage===3?'AI 已备好复核材料':j.stage===2?'等待协作':j.stage===3?'待验收':'下一项工作')+'</div><h3 class="free">'+esc(j.name)+' · '+esc(j.title)+'</h3><p class="free">'+esc(j.note)+'</p>'+btn(j.open,j.co&&!hold?'与 AI 一起处理 '+icon('arrow'):j.rank<0?'查看任务':'进入任务','primary')+'</div>'+
+ list.slice(1,4).map(i=>'<div class="todo"><div class="taskline">'+link(i.open,esc(i.title))+'<small style="flex-shrink:0">'+(i.group===2?(i.rank===2?'待补件':'待协作'):i.group===3?'已完成':times[i.date])+'</small></div><small class="free">'+esc(i.name)+'</small></div>').join('')+'</section>'
 }
 function home(ps){
-return '<div class="homegrid">'+matrix(ps)+today(ps)+'</div><h2>发起工作</h2><div class="quick">'+quickNames.map((n,i)=>btn('new'+i,icon(['library','file','trace','decision'][i])+'<span><b>'+n+'</b><small>'+quickText[i]+'</small></span>')).join('')+'</div>'
-}
-function planner(ps){
-const list=jobs(ps)
-return '<div class="kanban">'+['今天','后续安排','等待协作','已完成'].map((name,k)=>{
- const items=list.filter(j=>j.group===k)
- return '<section><h2>'+name+'　<small>'+items.length+'</small></h2>'+items.map(j=>'<article class="block tile"><small>'+esc(j.name)+'　/　'+(k===3?'已完成':times[j.date])+'</small><h3>'+esc(j.title)+'</h3><small>'+esc(j.note)+'</small><div class="controls">'+link(j.open,j.rank<0?'共拟计划':k===3?'看结果':'打开任务')+(k!==3&&j.rank>=0?btn(j.edit,'调整时间'):'')+'</div></article>').join('')+(items.length?'':'<small>暂无事项</small>')+'</section>'
-}).join('')+'</div>'
+return '<div class="homegrid">'+matrix(ps)+today(ps)+'</div><h2>发起工作</h2><div class="quick">'+quickNames.slice(0,4).map((n,i)=>btn('new'+i,icon(['library','file','trace','decision'][i])+'<span><b>'+n+'</b><small>'+quickText[i]+'</small></span>')).join('')+'</div>'
 }
 function quality(ps){
 return '<div class="qlist">'+ps.map(p=>{
@@ -471,38 +536,40 @@ return '<section class="block quality"><div class="pair"><h2>'+p.name+' · 第 '
 }).join('')+'</div>'
 }
 function drawBoard(){
-const ps=projects(),list=jobs(ps),index=modes.indexOf(screen),count=cond=>ps.filter(cond).length
+const ps=projects(),list=taskJobs(ps),index=modes.indexOf(screen),count=cond=>ps.filter(cond).length
 let briefs=[
  ['个专题',ps.length,'语料已定版',count(p=>p.step>=3),'建设受阻',count(p=>p.blocked),'已交接',count(p=>p.done)],
  ['项安排',list.length,'今天可做',list.filter(j=>!j.group).length,'等待协作',list.filter(j=>j.group===2).length,'已完成',list.filter(j=>j.group===3).length],
  ['个专题',ps.length,'已测',count(p=>p.qa),'未测',count(p=>!p.qa),'有错题',count(p=>p.qa&&p.qa[0]!==p.qa[1])]
 ][index]
 $('#app').innerHTML='<header><div class="word row">'+icon('library')+'数据治理工作台</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
-'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+(s===1&&!hold?btn('delegate',icon('star')+'交给 AI','draftbtnBoard'):'')+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
+(screen==='plan'?taskPage(ps):'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+(s===1&&!hold?btn('delegate',icon('star')+'交给 AI','draftbtnBoard'):'')+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
 '<div class="brief"><span><b>'+briefs[1]+'</b> '+briefs[0]+'</span>'+[2,4,6].map(i=>'<span>'+briefs[i]+' <b>'+briefs[i+1]+'</b></span>').join('')+'</div>'+
-(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,planner,quality][index](ps)+
-'<p class="notice">'+(index===2?'题量与难度不同，分专题查看。演练成绩不代表生产质量。':'示例专题和进度仅供讨论。计划保留在当前页面，刷新后复位。')+'</p></main>'
+(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,taskPage,quality][index](ps)+
+'<p class="notice">'+(index===2?'题量与难度不同，分专题查看。演练成绩不代表生产质量。':'示例专题和进度仅供讨论。计划保留在当前页面，刷新后复位。')+'</p></main>')
 $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
 }
 
 const input=(title,id,val,area=false)=>'<label class="field">'+title+(area?'<textarea rows="3" maxlength="220" id="'+id+'">'+esc(val)+'</textarea>':'<input id="'+id+'" maxlength="42" value="'+esc(val)+'">')+'</label>'
 const pick=(title,id,opts,choice)=>'<label class="field">'+title+'<select id="'+id+'">'+opts.map((opt,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+esc(opt)+'</option>').join('')+'</select></label>'
 function planForm(type,i=-1,subject=0){
- kind=type;editing=i;let p=plans[i]
- const task=p||{name:type===0?'':topics[subject],title:['','登记修订材料','复测本版问题','核查一条脱敏反馈'][type],date:0,note:''}
- show(p?'和 AI 共拟计划':quickNames[type]+' · 新建计划',
+ pendingIdea=null;kind=type;editing=i;let p=plans[i]
+ const task=p||{name:type===0?'':topics[subject],title:['','登记修订材料','复测本版问题','核查一条脱敏反馈',''][type],date:0,note:''}
+ show(p?'修改任务':type===4?'新建任务':quickNames[type]+' · 新建任务',
  '<small>只安排工作，不会上传材料或启动评测。</small>'+
  (type===0?input('专题名称','pname',task.name):pick('建设专题','pid',topics,topics.indexOf(task.name)))+
- input('要交付什么','ptitle',task.title)+pick('安排时间','pdate',times,task.date)+
+ input('任务名称','ptitle',task.title)+pick('负责人','powner',owners,task.owner||0)+'<div class="tform">'+pick('安排时间','pdate',times,task.date)+pick('优先级','ppri',urgency,task.priority||0)+'</div>'+
  '<div class="bar">'+ai+btn('draft','拟验收要求')+'</div>'+
  input('验收要求，可修改','pnote',task.note,true)+'<p id="err" role="alert"></p>',
- btn('saveplan',p?'保存调整':'加入工作计划','primary'))
+ btn('saveplan',p?'保存调整':'创建任务','primary'))
 }
 function planName(){return kind?topics[Number($('#pid').value)]:$('#pname').value.trim()}
 function schedule(){
-const rec={kind,name:planName(),title:$('#ptitle').value.trim(),date:Number($('#pdate').value),note:$('#pnote').value.trim()}
+const rec={kind,stage:0,product:'',events:['已创建任务'],owner:Number($('#powner').value),priority:Number($('#ppri').value),version:kind?rev[Number($('#pid').value)]:'',name:planName(),title:$('#ptitle').value.trim(),date:Number($('#pdate').value),note:$('#pnote').value.trim()}
 let msg=!rec.name||!rec.title||!rec.note?'请补充专题、目标和验收要求。':plans.some((p,i)=>i!==editing&&p.title===rec.title&&p.name===rec.name)?'已有相同安排，请打开原计划调整。':''
+if(pendingIdea!==null){rec.from=pendingIdea;if(plans.some(x=>x.from===pendingIdea))msg='已存在同一来源的跟进任务。'}
 if(msg){$('#err').textContent=msg;return}
+clearFilters();tasksView.mode=0
 if(editing<0)plans.push(rec);else plans[editing]=rec
 $('#modal').close();screen='plan';changed=rec.name+' · '+rec.title+' 已排入'+times[rec.date]+'。建设进度未变。';render();window.scrollTo(0,0)
 }
@@ -876,6 +943,229 @@ if(location.hash==='#collab'||location.hash==='#assign'){
  screen='task'
  if(location.hash==='#assign')resetRoom(true)
 }
+/* 任务看板按卡片显示当前阶段及独立派工 */
+const lanes=['待开始','进行中','等待协作','待验收','已完成']
+const owners=['我','资料经办人','业务复核人','知识负责人']
+const urgency=['普通','优先']
+const taskMeta=new Map()
+const tasksView={mode:0,owner:-1,topic:'',query:'',filter:0}
+const taskIdeas=[
+ {source:1,title:'准备两道错题的复测清单',note:'分别列出适用对象、例外条件、预期条文和相邻回归题。保留原测试结果。',reason:'风险控制第 03 版有两道错题，正式复测前需先固定判断依据。',draft:'复测准备稿\n1. 适用对象题，逐项核对原文中的主体和限定条件。\n2. 例外题，独立标记例外条件及引用条款。\n3. 保留原有 18 道已通过问题，重排后一起回归。\n待补充两道错题的原始证据编号。'},
+ {source:2,title:'整理交割附件补件单',note:'核实引用位置、已收附件目录和待补材料，逐项列明来源与跟进人。',reason:'仓单交割在收件阶段发现引用附表缺失，需要资料经办人核实。',draft:'补件核对稿\n1. 记录正文中引用附表的位置。\n2. 对照收件目录核实附件编号和版本。\n3. 请资料经办人补充核实结果和可用来源。尚未发送。'}
+]
+function seeded(i,title,note,stage,owner,date,product='',wait='',priority=0){
+ return {kind:4,name:topics[i],title,note,stage,owner,date,product,wait,priority,events:['由工作计划转入任务看板'],version:rev[i],seed:true}
+}
+plans.push(
+ seeded(0,'整理席位术语表','对照申请、批复和缴费的常用问法，保留对应条号。',0,0,2),
+ seeded(3,'整理候选库检查单','列出无权账号检查、实际分片回读和版本比对三项。',1,3,1,'已列出隔离检查与分片回读，待补版本比对。'),
+ seeded(1,'核对例外条件','请业务复核人确认例外条款的适用范围。',2,0,0,'','等业务复核人核准适用范围。',1),
+ seeded(4,'复核结算问题清单','检查 12 道题的引用与拒答边界，供下轮回归使用。',3,2,1,'已将 12 道演练题按引用依据及拒答条件分类。请核对是否需要补充跨版本样例。'),
+ seeded(0,'登记制度来源','留存制度名称、来源与节选范围。',4,1,0,'已登记 8 条试点节选，仅限本页演练。')
+)
+function allTasks(ps){
+ const rows=ps.map(p=>{
+ const key='s'+p.i+'-'+p.step,meta=taskMeta.get(key)||{}
+ const co=p.i===0&&s===1
+ const stage=p.done?4:p.waiting?2:co?(room.paused||!room.prepared||room.stale||room.running?1:3):p.i===3?0:p.i===0&&[2,5].includes(s)?3:1
+ const title=co?'核对两条期限':p.task
+ let note=p.why
+ if(co&&!hold)note=room.paused?'AI 执行已暂停，已保留完成的步骤。':room.stale?'已修改工作稿，需要重新核验题目。':room.prepared?'核对批复和缴费的起算点，确认两条独立成段。':'已带入 8 条节选，等待你布置任务。'
+ return {key,stage,title,note,name:p.name,version:p.ver,owner:[0,0,1,3,3][p.i],date:p.date,priority:p.i<3&&!p.done?1:0,open:'open'+p.i,rank:p.i,co,source:'建设阶段 · '+(names[p.step]||'已交接'),wait:p.waiting?p.why:'',events:[],...meta}
+ })
+ for(const i of confirmed.filter(i=>i<5)){
+ const meta=taskMeta.get('s0-'+i)||{}
+ rows.push({key:'l'+i,stage:4,title:actionsForStage[i],note:names[i]+'已签收，查看当时的处理结果。',name:topics[0],version:rev[0],owner:0,priority:0,date:0,open:'log'+i,rank:10+i,source:'建设阶段 · '+names[i],events:[],...meta})
+ }
+ return rows.concat(plans.map((p,i)=>({...p,key:'p'+i,ind:i,source:p.from!==undefined?'AI 跟进建议':p.seed?'原工作计划':'人工新建',open:'tkCard:p'+i,rank:-1-i})))
+}
+function getTask(key){return allTasks(projects()).find(t=>t.key===key)}
+function taskJobs(ps){
+ return allTasks(ps).map(t=>({...t,group:t.stage===4?3:t.stage===2?2:t.date?1:0})).sort((a,b)=>a.group-b.group||a.date-b.date||b.priority-a.priority||(a.rank===0?-1:b.rank===0?1:0))
+}
+function person(t){return '<span class="towner"><i class="'+(t.owner?'other':'')+'">'+['我','资','审','知'][t.owner]+'</i>'+owners[t.owner]+'</span>'}
+function taskCard(t){
+ const line=t.wait||t.reason||t.note
+ const d=t.ind!==undefined&&t.stage!==4
+ const hint=t.co?(hold?'等待业务意见':room.paused?'AI 已暂停':room.stale?'题目待更新':room.prepared?'AI 已整理工作稿':'待委派'):t.from!==undefined?'来自 AI 建议':t.stage===3?'已有成果待核对':t.stage===4?'已归档':t.stage===2?'等待补充':t.stage===1&&t.product?'已有工作稿':''
+ return '<article class="tcard" data-key="'+t.key+'" draggable="'+d+'"><div class="tname"><span>'+esc(t.name)+(t.version?'　'+t.version+' 版':'')+'</span>'+(t.priority&&t.stage!==4?'<b class="turgent">优先</b>':'')+'</div>'+
+ link('tkCard:'+t.key,esc(t.title),'ttitle')+'<p>'+esc(line)+'</p>'+
+ (hint?'<div class="tlabel '+(t.stage===2?'stall':'')+'">'+(t.co||t.from!==undefined?icon('star'):icon(t.stage===4?'check':'file'))+hint+'</div>':'')+
+ '<div class="tbottom">'+person(t)+'<small>'+(t.stage===4?'已完成':times[t.date])+'</small></div>'+
+ (t.co?btn('open0',hold?'查看复核进展':'进入协同工作区 '+icon('arrow'),'tquick'):t.key==='s1-4'?btn(plans.some(p=>p.from===0)?'tkCard:p'+plans.findIndex(p=>p.from===0):'tkIdea:0',plans.some(p=>p.from===0)?'看复测准备任务':'拟复测任务 '+icon('star'),'tquick'):'')+'</article>'
+}
+function taskOptions(list,value){return list.map(([k,t])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(t)+'</option>').join('')}
+function filteredTasks(){
+ const f=tasksView
+ return allTasks(projects()).filter(t=>(f.owner<0||f.owner===t.owner)&&(!f.topic||f.topic===t.name)&&(!f.query||[t.title,t.name,t.note,t.wait].join(' ').toLowerCase().includes(f.query.toLowerCase()))&&(!f.filter||[false,t.date===0&&t.stage!==4,t.priority&&t.stage!==4,t.stage===3,t.stage===2][f.filter])).sort((a,b)=>b.priority-a.priority||a.date-b.date)
+}
+function taskBody(){
+ const list=filteredTasks(),mode=tasksView.mode
+ const total=$('#tFound');if(total)total.textContent=list.length+' 项'
+ if(!list.length)return '<div class="panel"><h2>没有符合条件的任务</h2>'+btn('tkClear','清除筛选')+'</div>'
+ if(mode===2)return '<div class="tablebox"><table class="tasklist"><thead><tr><th>任务及交付物</th><th>专题</th><th>状态</th><th>负责人</th><th>安排</th><th>优先级</th></tr></thead><tbody>'+list.map(t=>'<tr><td>'+link('tkCard:'+t.key,esc(t.title),'ttitle')+'</td><td class="free">'+esc(t.name)+'</td><td>'+badge(lanes[t.stage],t.stage===2?'warn':t.stage===4?'':'blue')+'</td><td>'+person(t)+'</td><td>'+(t.stage===4?'已归档':times[t.date])+'</td><td>'+urgency[t.priority]+'</td></tr>').join('')+'</tbody></table></div>'
+ return '<div class="lanes '+(mode===1?'agenda':'')+'">'+(mode?[...times,'已完成']:lanes).map((title,n)=>{
+ const subset=list.filter(t=>(mode?t.stage===4?3:t.date:t.stage)===n)
+ return '<section class="lane" data-lane="'+n+'"><div class="tstrip"><h2><span class="lamp k'+(mode?n===3?4:0:n)+'"></span>'+title+' <small>'+subset.length+'</small></h2>'+(n===0?btn('tkNew','＋','quiet'):'')+'</div>'+subset.map(t=>(mode?'<div class="over" style="margin:8px 3px">'+lanes[t.stage]+'</div>':'')+taskCard(t)).join('')+(!subset.length?'<small class="emptytask">暂无任务</small>':'')+'</section>'
+ }).join('')+'</div>'
+}
+function taskPage(ps){
+ const f=tasksView,all=allTasks(ps),count=st=>all.filter(t=>t.stage===st).length
+ return '<main class="deck board"><div class="pair"><div><div class="over">大商所制度试点　/　授权范围</div><h1>任务看板</h1><div class="tstats"><span>全部 <b>'+all.length+'</b> 项</span><span>今天未完成 <b>'+all.filter(t=>!t.date&&t.stage!==4).length+'</b></span><span>等待协作 <b>'+count(2)+'</b></span><span>待验收 <b>'+count(3)+'</b></span></div></div><div class="row">'+btn('tkSuggest',icon('star')+'AI 跟进建议')+btn('tkNew','＋ 新建任务','primary')+'</div></div>'+
+ '<div class="ttools"><nav class="tabs" aria-label="任务视图">'+['看板','工作计划','清单'].map((n,i)=>btn('tkMode:'+i,icon(['panes','batch','file'][i])+n,f.mode===i?'active':'')).join('')+'</nav>'+
+ '<div class="tfilters"><input type="search" id="tQuery" aria-label="搜索任务" placeholder="搜索任务" value="'+esc(f.query)+'"><select aria-label="专题" id="tTopic">'+taskOptions([['','全部专题'],...[...new Set(all.map(t=>t.name))].map(n=>[n,n])],f.topic)+'</select><select aria-label="负责人" id="tOwner">'+taskOptions([[-1,'全部负责人'],...owners.map((v,i)=>[i,i===0?'我负责的':v])],f.owner)+'</select><select aria-label="筛选范围" id="tFilter">'+taskOptions(['全部任务','今天未完成','优先处理','待验收','等待协作'].map((t,i)=>[i,t]),f.filter)+'</select>'+link('tkClear','重置')+'<small id="tFound" role="status">'+filteredTasks().length+' 项</small></div></div>'+
+ (changed?'<p role="status" class="details free">'+esc(changed)+'</p>':'')+
+ '<div id="tBody">'+taskBody()+'</div><p class="notice">点开卡片看交付物和处理记录。独立任务可拖动，建设阶段须在工作区确认。数据仅供演练，刷新复位。</p></main>'
+}
+
+function tDrawer(title,body,foot='',back='close'){
+ const m=$('#modal')
+ m.classList.add('tdrawer')
+ m.innerHTML='<div class="pair"><span class="over">任务管理</span>'+btn('close','关闭 ×','quiet')+'</div><h2 id="mt">'+esc(title)+'</h2>'+body+'<p id="tError" class="turgent" role="alert"></p><hr><div class="controls">'+btn(back,'返回')+foot+'</div>'
+ if(!m.open)m.showModal()
+ m.scrollTop=0
+}
+function clearFilters(){Object.assign(tasksView,{owner:-1,topic:'',query:'',filter:0})}
+function updateTasks(message,reset=false){
+ $('#modal').close();changed=message
+ if(reset)clearFilters()
+ render()
+}
+function tInfo(t){
+ const direct=t.ind===undefined
+ const next=['开始处理','提交验收','解除等待','确认验收','已完成']
+ const foot=direct?btn('tkOpen:'+t.key,t.co?'进入协同工作区':t.stage===4?'查看成果':'打开专题任务','primary'):
+ t.stage!==4?btn('tkMove:'+t.key+':'+[1,3,1,4][t.stage],next[t.stage],'primary')+(t.stage===3?btn('tkMove:'+t.key+':1','退回重做'):[0,1].includes(t.stage)?btn('tkMove:'+t.key+':2','登记等待'):''):''
+ const notes=t.events.slice().reverse().map(text=>'<div class="entry">'+esc(text)+'</div>').join('')
+ tDrawer(t.title,'<div class="pair">'+badge(lanes[t.stage],t.stage===2?'warn':'blue')+'<small>'+esc(t.name)+(t.version?' · 第 '+t.version+' 版':'')+'</small></div>'+
+ facts([['负责人',owners[t.owner]],['安排',times[t.date]+'　'+urgency[t.priority]],['任务来源',t.source]])+
+ (t.stage!==4?btn('tkAssign:'+t.key,'调整负责人和时间'):'')+
+ detail(direct?'阶段要求':'验收要求',esc(t.note))+
+ (t.wait?'<div class="pausebox free">等待协作　'+esc(t.wait)+'</div>':'')+
+ (t.reason?detail('退回原因',esc(t.reason)):'')+
+ (t.product?detail('最近成果',esc(t.product)):'')+
+ (t.co?detail('AI 工作记录',esc(room.notes.slice(-3).join('\n')||'等待布置任务')):'')+
+ (direct&&t.stage!==4?'<p class="small">此卡随专题阶段更新，只有在原工作区确认才会完成。</p>':'')+
+ (t.stage===1&&!direct?btn('tkSave:'+t.key,'编辑工作稿'):'')+
+ (t.key==='s1-4'||t.key==='s2-0'?btn('tkSuggest',icon('star')+'拟跟进任务'):'')+
+ (notes?'<h3>处理记录</h3>'+notes:''),foot)
+}
+function tAssign(t){
+ tDrawer('调整任务安排','<p class="free">'+esc(t.title)+'</p>'+pick('负责人','tWho',owners,t.owner)+'<div class="tform">'+pick('跟进时间','tWhen',times,t.date)+pick('优先级','tPri',urgency,t.priority)+'</div><p class="small">仅更新当前任务，不发送通知或改变专题进度。</p>',btn('tkSet:'+t.key,'保存安排','primary'),'tkCard:'+t.key)
+}
+function tStore(t,values,entry){
+ const updated={...values,events:t.events.concat(entry)}
+ if(t.ind!==undefined)Object.assign(plans[t.ind],updated)
+ else taskMeta.set(t.key,{...taskMeta.get(t.key),...updated})
+}
+function tMove(t,to){
+ if(t.ind===undefined||t.stage===4||t.stage===to)return
+ const action=to===2?'登记等待':to===3?'提交验收':to===4?'确认验收':to===0?'退回待开始':t.stage===3?'退回重做':t.stage===2?'解除等待':'开始处理'
+ if(![[1,2],[0,2,3],[1],[1,4],[]][t.stage].includes(to)){
+ tDrawer('不能直接移到“'+lanes[to]+'”',detail('当前状态为'+lanes[t.stage],'请先打开任务，按当前状态提交成果、解决等待或请人验收。'),btn('tkCard:'+t.key,'查看任务','primary'));return
+ }
+ if(t.stage===0&&to===1||to===0){
+ tStore(t,{stage:to},action);updateTasks(t.title+' · '+action);return
+ }
+ const prompt=to===2?'等谁协作，缺什么材料或意见？':to===3?'提交成果或可核验的记录':to===4?'验收意见':to===5?'工作稿，可继续编辑':t.stage===3?'退回原因与修改要求':'已收到什么材料或意见？'
+ tDrawer(to===5?'编辑工作稿':action,'<p class="free">'+esc(t.title)+'</p>'+detail('验收要求',esc(t.note))+(t.reason?detail('退回原因',esc(t.reason)):'')+(t.product&&to!==3&&to!==5?detail('送验成果',esc(t.product)):'')+
+ (t.wait?detail('等待原因',esc(t.wait)):'')+
+ input(prompt,'tProof',to===3||to===5?t.product||'':'',true)+
+ (to===3||to===5?'<div class="controls">'+btn('tkDraft:'+t.key,icon('star')+'拟一份工作稿')+'</div>':'')+
+ (to===4?'<p class="small">以验收人身份演练。仅确认当前交付物，不更改知识库状态。</p>':''),btn('tkCommit:'+t.key+':'+to,to===5?'保存工作稿':action,'primary'),'tkCard:'+t.key)
+ $('#tProof').maxLength=1200;$('#tProof').rows=6
+}
+function tSuggestions(){
+ tDrawer('AI 跟进建议','<p class="small">根据当前专题里的错题和缺件拟定，选择后可修改任务和验收要求。</p>'+taskIdeas.map((x,i)=>{
+ const existing=plans.findIndex(p=>p.from===i)
+ return '<section class="taiproposal"><h3>'+esc(x.title)+'</h3><p>'+esc(x.reason)+'</p>'+detail('建议交付',esc(x.note))+(existing===-1?btn('tkIdea:'+i,'编辑后创建'):btn('tkCard:p'+existing,'查看已有任务'))+'</section>'
+ }).join(''))
+}
+let pendingIdea=null
+function tAction(id,m){
+ if(!id.startsWith('tk'))return false
+ const [a,k,v]=id.split(':'),t=k?getTask(k):null
+ if(a==='tkMode'){tasksView.mode=Number(k);changed='';render()}
+ if(a==='tkClear'){clearFilters();changed='';render()}
+ if(a==='tkNew'){planForm(4,-1,Math.max(0,topics.indexOf(tasksView.topic)))}
+ if(a==='tkSuggest')tSuggestions()
+ if(a==='tkIdea'){
+ const idea=taskIdeas[Number(k)];m.close();planForm(4,-1,idea.source);pendingIdea=Number(k)
+ $('#ptitle').value=idea.title;$('#pnote').value=idea.note;$('#pid').disabled=true;$('#ppri').value='1'
+ }
+ if(!t)return true
+ if(a==='tkCard')tInfo(t)
+ if(a==='tkOpen'){m.close();boardAction(t.open,m)}
+ if(a==='tkAssign')tAssign(t)
+ if(a==='tkSet'){
+ const owner=Number($('#tWho').value),date=Number($('#tWhen').value),priority=Number($('#tPri').value)
+ tStore(t,{owner,date,priority},'安排给'+owners[owner]+'，'+times[date]+'，'+urgency[priority])
+ updateTasks(t.title+' · 已更新安排')
+ }
+ if(a==='tkMove')tMove(t,Number(v))
+ if(a==='tkSave'&&t.stage===1){
+ const temp=plans[t.ind]
+ tDrawer('编辑工作稿',detail('验收要求',esc(t.note))+input('工作稿','tProof',temp.product||'',true)+btn('tkDraft:'+t.key,icon('star')+'拟一份工作稿'),btn('tkCommit:'+t.key+':5','保存工作稿','primary'),'tkCard:'+t.key)
+ $('#tProof').maxLength=1200;$('#tProof').rows=7
+ }
+ if(a==='tkDraft'){
+ const draft=taskIdeas[t.from]?.draft||'交付目标　'+t.title+'\n核对依据　'+t.note+'\n需补充实际处理结果、材料编号和复核结论。'
+ if($('#tProof').value.trim()){$('#tError').textContent='保留已有内容。建议稿如下\n'+draft;$('#tError').classList.add('free')}
+ else $('#tProof').value=draft
+ }
+ if(a==='tkCommit'){
+ const val=$('#tProof').value.trim(),to=Number(v)
+ if(!val){$('#tError').textContent='请补齐本次处理的记录。';return true}
+ const entry=(to===5?'保存工作稿':to===4?'验收通过':to===3?'送验':to===2?'登记等待':t.stage===3?'退回重做':'收到协作结果')+'　'+val
+ const patch={stage:to===5?1:to}
+ if(to===5||to===3)patch.product=val
+ if(to===2)patch.wait=val
+ if(to===1)patch.wait=''
+ if(t.stage===3&&to===1)patch.reason=val
+ if(to===3)patch.reason=''
+ tStore(t,patch,entry)
+ updateTasks(t.title+' · '+(to===5?'已保存工作稿':lanes[to]))
+ }
+ return true
+}
+document.addEventListener('input',event=>{
+ if(event.target.id==='tQuery'){tasksView.query=event.target.value;$('#tBody').innerHTML=taskBody()}
+})
+document.addEventListener('change',event=>{
+ const k=({tOwner:'owner',tTopic:'topic',tFilter:'filter'})[event.target.id]
+ if(k){tasksView[k]=k==='topic'?event.target.value:Number(event.target.value);$('#tBody').innerHTML=taskBody()}
+})
+let dragging=''
+document.addEventListener('click',event=>{
+ if(event.target.closest('button'))return
+ const card=event.target.closest('.tcard')
+ if(card)tInfo(getTask(card.dataset.key))
+})
+document.addEventListener('dragstart',event=>{
+ const card=event.target.closest('.tcard')
+ if(!card||card.draggable!==true)return
+ dragging=card.dataset.key;event.dataTransfer.setData('text/plain',dragging)
+})
+document.addEventListener('dragover',event=>{
+ const col=event.target.closest('.lane')
+ if(col&&dragging){event.preventDefault();col.classList.add('hover')}
+})
+document.addEventListener('dragleave',event=>{
+ const col=event.target.closest('.lane');if(col&&!col.contains(event.relatedTarget))col.classList.remove('hover')
+})
+function clearDrag(){dragging='';document.querySelectorAll('.lane.hover').forEach(e=>e.classList.remove('hover'))}
+document.addEventListener('dragend',clearDrag)
+document.addEventListener('drop',event=>{
+ const col=event.target.closest('.lane')
+ if(!col||!dragging)return
+ event.preventDefault()
+ const task=getTask(dragging),to=Number(col.dataset.lane);clearDrag()
+ if(tasksView.mode===0)tMove(task,to)
+ else if(to<3){tStore(task,{date:to},'安排调整为'+times[to]);updateTasks('已改期到'+times[to]+'，任务状态不变。')}
+ else tInfo(task)
+})
+if(location.hash==='#tasks')screen='plan'
+
 render()
 </script>
 </body>
