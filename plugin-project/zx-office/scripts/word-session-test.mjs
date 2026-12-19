@@ -110,9 +110,37 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   const second=await current()
   assert.notEqual(id,second)
   if(fixture)await change('初始模型')
+  if(fixture){
+    const hits=await page.evaluate(()=>window.historyProvider.search('contract.docx',new AbortController().signal,20))
+    assert.deepEqual(new Set(hits.map(hit=>hit.key)),new Set([id,second]))
+    await page.locator('.zx-book-title [data-zx-writing]').waitFor({state:'hidden'})
+    await prompt.fill('保留未发送的输入')
+    await assert.rejects(page.evaluate(key=>window.historyProvider.open(key),id),/当前会话的输入/)
+    assert.equal(await prompt.inputValue(),'保留未发送的输入')
+    assert.equal(await current(),second)
+    await prompt.fill('')
+    await page.evaluate(key=>window.historyProvider.open(key),id)
+    assert.equal(await current(),id)
+    await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
+    await click('新建')
+    await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
+    await editor.click()
+    await page.keyboard.type('KEEP')
+    await page.getByText('未保存',{exact:true}).waitFor()
+    await assert.rejects(page.evaluate(key=>window.historyProvider.open(key),second),/保存/)
+    assert.match(await editor.innerText(),/KEEP/)
+    await editor.focus()
+    await page.keyboard.press('Control+z')
+    await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+    await page.evaluate(key=>window.historyProvider.open(key),second)
+    await editor.getByText(/30 天内付款/).first().waitFor()
+    assert.equal(await current(),second)
+    console.log('PASS global search restored the exact Word conversation in the same and a different document')
+  }
   await click('新建')
   await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
   await click('文档首页')
+  if(fixture)await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
   await recent.click()
   await editor.getByText(/30 天内付款/).first().waitFor()
   await waitReady()
@@ -204,7 +232,10 @@ export function mockWordHost(){
     return Response.json(body,{status})
   }
   window.zxMock={
-    get:key=>({list:{getSnapshot:()=>key==='sessions'
+    get:key=>key==='uiWorkspace'?{registerWorkbenchHistory(provider){
+      window.historyProvider=provider
+      return ()=>{if(window.historyProvider===provider)delete window.historyProvider}
+    }}:({list:{getSnapshot:()=>key==='sessions'
       ?{byId:{project:{id:'project',retainedBy:{mainView:1}}}}
       :{items:[{workspaceId:'b',title:'财务部',sessionIds:['project']},
         {workspaceId:'a',title:'默认',sessionIds:[window.zxSource]}],archivedSessionIds:[]},subscribe:()=>()=>{}}}),

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { glob, readFile } from 'node:fs/promises'
 import { zstdDecompressSync } from 'node:zlib'
-import { createFile, goHome } from './office-actions.mjs'
+import { createFile, fileAction, goHome } from './office-actions.mjs'
+import { historyExamples } from './history-test.mjs'
 
 /** Run against the development pilot's actual model aliases and an isolated employee profile. */
 export async function verifyDesktopModels({page,frame,live,select,recent,expandSidebar,out,profile}){
@@ -89,35 +90,75 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
   await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
   await recent.click()
   await trigger(live?flash:pro).waitFor()
-  if(!live)return
-  await frame.locator('.ai-msg-historic,.ai-msg-user').filter({hasText:marker}).first().waitFor()
-  await goHome(page)
-  await page.getByRole('button',{name:'返回智询',exact:true}).click()
-  if(await expandSidebar.isVisible())await expandSidebar.click()
+  const examples=await historyExamples(join(profile,'local-data/profile/zx-office/word-preview'),out)
+  if(live){
+    await frame.locator('.ai-msg-historic,.ai-msg-user').filter({hasText:marker}).first().waitFor()
+    await fileAction(page)('新建')
+    await frame.getByText(/30 天内付款/).first().waitFor({state:'detached'})
+  }
   const search=page.getByRole('button',{name:'搜索会话',exact:true}).first()
-  await search.click()
-  await page.getByPlaceholder('搜索会话名称').first().fill(marker)
-  const row=page.getByRole('treeitem').filter({hasText:marker}).filter({hasText:'文档工作区'}).first()
-  await row.waitFor()
-  await row.screenshot({path:join(out,'models-word-external.png')})
-  await row.click()
-  await page.getByText(/Word · contract.docx/).first().waitFor()
-  await page.getByText('收到',{exact:true}).first().waitFor()
-  const main=page.locator('[data-composer-card] button[aria-haspopup=menu]').filter({hasText:flash}).first()
-  await main.waitFor()
-  console.log('PASS external search, Word messages and saved conversation model independent of new default')
-  await main.click()
-  await page.getByRole('menuitem',{name:/模型/}).first().click()
-  const catalog=page.getByRole('menu',{name:'模型',exact:true})
-  await catalog.waitFor()
-  assert.deepEqual((await catalog.getByRole('menuitemradio').allTextContents()).map(t=>t.trim()).sort(),expected)
-  await catalog.getByRole('menuitemradio',{name:pro,exact:true}).click()
-  await page.locator('[data-composer-card] button[aria-haspopup=menu]').filter({hasText:pro}).first().waitFor()
-  await select('Word')
-  await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
-  await recent.click()
-  await trigger(pro).waitFor()
-  console.log('PASS identical desktop catalog and main chat selection reflected in reopened Word')
+  const back=async()=>{
+    await goHome(page)
+    await page.getByRole('button',{name:'返回智询',exact:true}).click()
+    if(await expandSidebar.isVisible())await expandSidebar.click()
+    await search.waitFor()
+    const area=page.locator('[data-sidebar-list-area]:visible').first()
+    await area.waitFor()
+    assert.doesNotMatch(await area.innerText(),/模型复核样本|复核青松库存|汇报海棠进展/)
+    if(live)assert.doesNotMatch(await area.innerText(),/文档工作区/)
+  }
+  const find=async(query,context)=>{
+    if(await search.getAttribute('aria-expanded')!=='true')await search.click()
+    const input=page.getByPlaceholder('搜索会话名称').first()
+    await input.fill(query)
+    const row=page.getByRole('treeitem').filter({hasText:context})
+    await row.first().waitFor()
+    assert.equal(await row.count(),1)
+    return row.first()
+  }
+  await back()
+  if(live){
+    const main=page.locator('[data-composer-card] button[aria-haspopup=menu]').filter({hasText:/MiMo-V2\.6/}).first()
+    await main.click()
+    await page.getByRole('menuitem',{name:/模型/}).first().click()
+    const catalog=page.getByRole('menu',{name:'模型',exact:true})
+    await catalog.waitFor()
+    assert.deepEqual((await catalog.getByRole('menuitemradio').allTextContents()).map(t=>t.trim()).sort(),expected)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    const row=await find(marker,'Word · contract.docx')
+    await row.screenshot({path:join(out,'history-word-external.png')})
+    await row.click()
+    await frame.getByText(/30 天内付款/).first().waitFor()
+    await frame.locator('.ai-msg-historic').filter({hasText:marker}).first().waitFor()
+    await frame.locator('.ai-msg-historic').filter({hasText:'已核对'}).first().waitFor()
+    await trigger(flash).waitFor()
+    console.log('PASS Word absent in ordinary history, global result opened original file, both turns and Flash')
+    await back()
+  }
+  for(const {kind,label,question,answer,name} of examples){
+    await page.emulateMedia({colorScheme:kind==='sheets'?'light':'dark'})
+    const row=await find(answer,label+' · '+name)
+    assert.ok((await row.innerText()).includes(question))
+    await row.screenshot({path:join(out,'history-'+kind+'-external.png')})
+    await row.click()
+    const editor=page.frameLocator('.zx-'+kind+'-frame:visible')
+    await editor.getByText(question,{exact:true}).first().waitFor()
+    await editor.getByText(answer,{exact:true}).first().waitFor()
+    await page.locator('.zx-book-title').filter({hasText:name}).waitFor()
+    console.log('PASS',label,'hidden in normal history, search by answer opened the correct file and native messages')
+    if(live){
+      const sheet=kind==='sheets'
+      const compose=editor.locator(sheet?'.ai-composer textarea:visible':'.ai-dock textarea:visible').first()
+      await compose.fill('我在上一条用户消息中提到的植物名称是什么？仅回答这两个汉字，不要打开工具，不修改文件。')
+      await compose.press('Enter')
+      const expectedName=sheet?'青松':'海棠'
+      await editor.getByText(expectedName,{exact:true}).last().waitFor({timeout:100000})
+      await trigger(pro).waitFor({timeout:35000})
+      console.log('PASS',label,'real follow-up recalled the previous user message without a hint')
+    }
+    await back()
+  }
 }
 
 export async function verifyModels({page,app,out,kind}){

@@ -1,6 +1,7 @@
 /** Workspace archive and directory UI capability. */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
+import type { WorkbenchHistory } from './workbench-history.ts'
 import type { AccessEffect, RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
 import type { ClientRemote, DirectoryListing, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
@@ -57,6 +58,8 @@ export interface StartSessionOptions extends DraftInitializationOptions {
 
 /** Workspace archive and directory operations consumed by Client UI domains. */
 export interface UiWorkspace {
+  /** Publish a file-backed history provider for the lifetime of its plugin. */
+  registerWorkbenchHistory(source: WorkbenchHistory): () => void
   /**
    * Select a Session and show its Conversation as one UI navigation action.
    * @param target - known Session identity or durable direct-parent subagent address to display.
@@ -183,6 +186,15 @@ export class DirectoryBrowseError extends Error {
 
 /** Implements Workspace archive and directory UI operations. */
 class UiWorkspaceService extends Service implements UiWorkspace {
+  readonly workbenchHistory = createSnapshotStore<WorkbenchHistory | undefined>(undefined)
+
+  registerWorkbenchHistory(source: WorkbenchHistory): () => void {
+    this.workbenchHistory.set(source)
+    return () => {
+      if (this.workbenchHistory.getSnapshot() === source) this.workbenchHistory.set(undefined)
+    }
+  }
+
   /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
   private readonly connecting = new Map<WorkspaceId, {
     readonly agentPreset: string | undefined

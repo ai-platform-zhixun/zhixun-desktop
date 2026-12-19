@@ -122,6 +122,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     useContextMenuTarget: selector => selector(null),
     useShortcuts: select => select([]),
     useWorkspaceShortcuts: bindSnapshotSelector(controls.state),
+    useWorkbenchHistory: select => select(undefined),
     requestSearch: controls.search,
     requestAddWorkspace: controls.add,
     closeAddWorkspace: controls.closeAdd,
@@ -1318,6 +1319,64 @@ describe('WorkspaceBrowser', () => {
     expect(notifyArchivedNotOpenable).toHaveBeenCalledOnce()
     expect(row.getAttribute('aria-description')).toBe('已归档对话暂时无法查看，请取消归档后查看')
     expect((input as HTMLInputElement).value).toBe('gone')
+  })
+
+  it.each(['workspace', 'workspace-tree', 'flat'] as const)('keeps workbench conversations out of %s and routes search back to their files', async groupBy => {
+    const openFile = vi.fn(async () => {})
+    const open = vi.fn()
+    const source = {
+      sessionIds: new Set(['word-one']),
+      open: openFile,
+      search: async () => [
+        { key: 'word-one', sessionId: 'word-one', title: 'word-one', context: 'Word · contract.docx' },
+        { key: 'sheet', title: '库存复核', context: 'Excel · order.xlsx' },
+        { key: 'deck', title: '进展汇报', context: 'PPT · report.pptx' },
+      ],
+    }
+    const b = mount({
+      useSessions: hook(sessionState([summary('word-one', 1), summary('ordinary', 2)])),
+      useWorkspaces: hook(workspaceState([workspace('office', ['word-one']), workspace('main', ['ordinary'])], [], [sid('word-one')])),
+      useWorkbenchHistory: hook(source),
+      open,
+    })
+    act(() => {
+      b.store.actions.setGroupBy(groupBy)
+      b.store.actions.setGroupExpanded('main', true)
+      b.store.actions.setGroupExpanded('office', true)
+    })
+    expect(screen.queryByText('word-one')).toBeNull()
+    expect(screen.queryByText('office')).toBeNull()
+    expect(screen.getByText('ordinary')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    const input = screen.getByPlaceholderText<HTMLInputElement>('搜索会话名称')
+    fireEvent.change(input, { target: { value: 'word-one' } })
+    await screen.findByText('Excel · order.xlsx')
+    expect(screen.getAllByText('word-one')).toHaveLength(1)
+    expect(screen.getByText('PPT · report.pptx')).toBeDefined()
+    await act(async () => { fireEvent.click(screen.getByText('Word · contract.docx')) })
+    expect(openFile).toHaveBeenCalledWith('word-one')
+    expect(open).not.toHaveBeenCalled()
+    expect(input.value).toBe('')
+  })
+
+  it('keeps the query on a failed workbook open without opening an unrelated chat', async () => {
+    const open = vi.fn()
+    mount({
+      open,
+      useWorkbenchHistory: hook({
+        sessionIds: new Set<string>(),
+        search: async () => [{ key: 'sheet', title: '库存', context: 'Excel · order.xlsx' }],
+        open: async () => { throw new Error('请先保存当前文件') },
+      }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    const input = screen.getByPlaceholderText<HTMLInputElement>('搜索会话名称')
+    fireEvent.change(input, { target: { value: '库存' } })
+    const row = await screen.findByRole('treeitem', { name: /库存/ })
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect((await screen.findByRole('alert')).textContent).toBe('请先保存当前文件')
+    expect(input.value).toBe('库存')
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('offers unarchive on archived search results only', async () => {

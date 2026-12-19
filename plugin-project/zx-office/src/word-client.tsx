@@ -2,34 +2,40 @@
 import { useEffect, useState, useRef } from 'react'
 import type {Kind} from './home'
 import type { OfficeView } from './client'
+import {connectHistory,type HistoryService} from './history-client'
 
 type Store<T>={list:{getSnapshot():T;subscribe(fn:()=>void):()=>void}}
 type Workspace={workspaceId:string;title:string;sessionIds:string[]}
 export type WordClient = {
+  get(service:'uiWorkspace'):HistoryService|undefined
   get(service:'workspaces'):Store<{items:Workspace[];archivedSessionIds:string[]}>
 }
 type Coordinates={workspace:string;session:string;seq:number;index:number}
 type Action={actionUrl:string;pending:boolean;available:boolean}
 
-export async function officeRequest<T>(input:object){
+export async function officeRequest<T>(input:object,signal?:AbortSignal){
+  const timeout=AbortSignal.timeout(35000)
   const result=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({...input,origin:location.origin}),signal:AbortSignal.timeout(35000)})
+    body:JSON.stringify({...input,origin:location.origin}),signal:signal?AbortSignal.any([timeout,signal]):timeout})
   const body=await result.json()
   if(!result.ok)throw Error(body.error||'无法连接智询会话。')
   return body.value as T
 }
 
 /** The host owns session routing. A delivery retains its original session. */
-export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(kind:Kind)=>void){
+export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(kind:Kind)=>void,working:()=>boolean=()=>false){
   const send=officeRequest
   const view=views.docs
   const groups=ctx.get('workspaces').list
   let source:(Coordinates&{path:string})|undefined
   let primary=''
   let opening=false
+  const service=ctx.get('uiWorkspace')
+  const history=service?.registerWorkbenchHistory?connectHistory(service,views,send,show,()=>opening||working(),v=>{opening=v}):undefined
   let generation=0
   let permitted=new Map<string,string>()
   const off=groups.subscribe(()=>{
+    void history?.refresh()
     const pending=source
     const {items,archivedSessionIds}=groups.getSnapshot()
     // A newly registered workspace may not have reached the client snapshot yet.
@@ -69,6 +75,7 @@ export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(ki
     if(op==='start'){
       const result=await send<{session:string;run:string}>(input)
       permitted.set(result.session,String(input.workspace))
+      if(!session)history?.created(result.session)
       return result
     }
     return send(input)
@@ -194,5 +201,5 @@ export function wordClient(ctx:WordClient,views:Record<Kind,OfficeView>,show:(ki
     return <><button className="zx-word-open" title={label==='用 Word 打开'?'在 Word 中编辑工作副本':label} disabled={!available||pending||busy} onClick={()=>void open()}>
       {busy?'打开中':label}</button>{error&&<span role="alert">{error}</span>}</>
   }
-  return {Action,Reply,close(){off();delete view.word}}
+  return {Action,Reply,close(){history?.close();off();delete view.word}}
 }

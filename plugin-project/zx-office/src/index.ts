@@ -1,6 +1,7 @@
 import {officeSkills,type OfficeConfig,type SkillRegistry} from './office-skills.ts'
 import {discoverOffice,routeOffice} from './office-route.ts'
 import { WordSessions, type WordHost } from './word-sessions.ts'
+import { conversationHistory } from './conversation-history.ts'
 import { delivery, type DeliveryHost } from './word-delivery.ts'
 import { startModelBridge, type ModelHost } from './model.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -146,6 +147,9 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
               if(op==='fallbackCatalog')return reply({value:catalog(profile).filter(row=>!row.recovery)})
+              if(['historyIds','historyOpen','historySearch'].includes(op)){
+                return reply({value:await conversationHistory(profile,ctx,words,input,signal)})
+              }
               if(op==='readOnly')return reply({value:await previewParts(profile,input.file,(await import('yauzl')).default)})
               if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
               if(op==='officeDiscover')return reply({value:await discoverOffice(config,ctx.get('skills'),input,signal)})

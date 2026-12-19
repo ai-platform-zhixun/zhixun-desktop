@@ -86,6 +86,16 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         return true
       }
       case 'catalog': return window.desktop.zxCatalog()
+      case 'show-chat':
+        window.dispatchEvent(new Event('zx-show-chat'))
+        return true
+      case 'resume-chat': {
+        if(document.documentElement.hasAttribute('data-zx-writing'))throw Error('请先等待当前写作完成。')
+        return new Promise<boolean>((resolve,reject)=>{
+          const event=new CustomEvent('zx-resume-chat',{cancelable:true,detail:{doc:data.doc,session:data.session,resolve,reject}})
+          if(window.dispatchEvent(event))resolve(false)
+        })
+      }
       case 'disk': return window.desktop.zxDisk(data.path)
       case 'pick': return window.desktop.zxPick()
       case 'list': {

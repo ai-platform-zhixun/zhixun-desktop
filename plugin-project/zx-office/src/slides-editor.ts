@@ -1,9 +1,11 @@
   // Injected inside Slides App so file switches run the original applyOpen reset.
-  const zxRunning = useRef(() => false) as {current:()=>boolean; label?:()=>string}
+  const zxRunning = useRef(() => false) as {current:()=>boolean; label?:()=>string; chat?:()=>unknown}
   const zxChanging = useRef(false)
   const zxPaths = useRef(new Map<string,string>())
   const zxAction = useRef<(op:string,key?:string)=>Promise<unknown>>(async()=>false)
   zxAction.current = async (op,key) => {
+    if(op==='chat-id')return zxRunning.chat?.()??null
+    if(op==='show-chat'){setShowAi(true);return true}
     if (op === 'list') {
       const recent = await window.slidesApi.getRecentFiles()
       zxPaths.current.clear()

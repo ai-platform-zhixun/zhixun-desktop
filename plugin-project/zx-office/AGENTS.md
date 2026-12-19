@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- v0.29.4 起三个编辑器的会话默认不展示在外部对话历史。全局搜索使用 uiWorkspace 贡献的工作台入口，点结果按文件和会话归属回到编辑器。保留普通聊天来源和原生历史，不另存消息副本。先运行 `npm.cmd test`、`node scripts/native-test.mjs --sessions --history`，再用隔离整合安装包执行 `node scripts/desktop-test.mjs --integrated --models --live`，验证隐藏、搜索、回访及模型。回访不覆盖未保存修改，不绕过归档、文件或选区检查。
+
 - 三端助手遵循[办公插件运行架构](docs/architecture/OFFICE-ARCHITECTURE.md)。新增内置技能时同时更新 `src/office-policy.ts` 和 `src/office-skills.ts`。模板规则仅供匹配的编辑器本轮使用。通用目录、自动发现、按名读取、历史和工具回执均不得带出专属正文。保护原生编辑器的写入和撤销检查。运行 `node --test tests/office-run.test.mjs tests/office-demand.test.mjs tests/office-route.test.mjs`。共用运行机制变更后离线重建三端和宿主，执行 `node scripts/native-test.mjs --skills --demand --run-policy`，再分别追加 `--sheets` 和 `--slides`。模板切换验证见[验收记录](docs/verification/OFFICE-VERIFICATION.md)。
 
 - 开发 Word 专业模板时参阅[模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。开源引入模板上传的材料用于生成当前报告内容，取材与核对在内部完成，员工无需另行维护参考资料。分别记录母版可用、技能已接入和实测成稿的验收结果。

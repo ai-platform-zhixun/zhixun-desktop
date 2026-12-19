@@ -51,6 +51,24 @@ function fixture(path=':memory:'){
   const send=(op,data={})=>words.request({workspace:'finance',doc,op,name:'月报.docx',text:'复核',...data},AbortSignal.timeout(2000))
   return {words,send,agents,groups,doc,hooks,services,reopen,updates}
 }
+test('workbench ownership excludes delivery sources, archives and removed members',async t=>{
+  const {words,send,groups,doc,services}=fixture()
+  t.after(()=>words.close())
+  const {sessionId:source}=await services.sessionController.create({sessionId:randomUUID(),workspaceId:'sales'})
+  words.link('sales',doc,source)
+  const origin=await send('start',{workspace:'sales',session:source})
+  await send('finish',{...origin,workspace:'sales'})
+  const a=await send('start')
+  await send('finish',a)
+  const b=await send('start')
+  await send('finish',b)
+  assert.deepEqual(new Set(words.ownedDocuments('finance').keys()),new Set([a.session,b.session]))
+  services.workspaceRegistry.archivedSessionIds.push(a.session)
+  assert.deepEqual([...words.ownedDocuments('finance').keys()],[b.session])
+  groups.finance.sessionIds=[]
+  assert.equal(words.ownedDocuments('finance').size,0)
+})
+
 test('managed model switch is lazy, scoped to linked Word history and pinned to the running turn',async t=>{
   const {words,send,agents,groups,services,updates}=fixture()
   t.after(()=>words.close())

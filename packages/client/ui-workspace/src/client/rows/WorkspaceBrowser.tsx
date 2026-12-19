@@ -32,6 +32,7 @@ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkspaceBrowserProps } from '../contract/slots.ts'
+import { historyRows, type WorkbenchHit } from '../workbench-history.ts'
 import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
 import {
   deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, orderWorkspaceSessions, owningGroupKey, owningParentFolder,
@@ -41,6 +42,7 @@ import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
+import rowCss from './Rows.module.css'
 
 /**
  * Column slide length (--ds-transition-duration-slow): rail-search focus waits it out —
@@ -785,6 +787,8 @@ function FlatList({
 }
 
 interface RemoteSearchState {
+  workbench?: readonly WorkbenchHit[]
+  incomplete?: boolean
   query: string
   status: 'idle' | 'loading' | 'ready' | 'error'
   items: readonly SessionSearchResultItem[]
@@ -793,6 +797,9 @@ interface RemoteSearchState {
 
 /** Flat search body: local metadata matches plus the current Host result page. */
 function SearchResults({
+  openWorkbench,
+  opening,
+  failure,
   useSessions,
   useSessionStatus,
   open,
@@ -807,6 +814,9 @@ function SearchResults({
   useSessionAccess,
   t,
 }: Pick<WorkspaceBrowserProps, 'useSessions' | 'useSessionStatus' | 'open' | 't' | 'usePanelInfo' | 'useSessionAccess'> & {
+  openWorkbench: (key: string) => void
+  opening: boolean
+  failure: string
   workspaces: readonly WorkspaceView[]
   archivedSessionIds: readonly SessionNode['id'][]
   /** Search matches follow the archived filter selected for the list. */
@@ -837,6 +847,10 @@ function SearchResults({
     [list, workspaces, query, archivedSessionIds, archivedFilter, statuses, currentRemote, resultLimit],
   )
   const pending = currentRemote.status === 'loading'
+  const hits = archivedFilter === 'only' ? [] : currentRemote.workbench ?? []
+  const merged = new Set(hits.map(hit => hit.sessionId))
+  const ordinary = results.items.filter(item => !merged.has(item.id))
+  const total = ordinary.length + hits.length
   const currentId = panelActive
     ? undefined
     : Object.values(list.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
@@ -845,7 +859,25 @@ function SearchResults({
     <div className={clsx(css.treeBody, css.wide)}>
       <div className={css.list}>
         <div className={css.searchTree} role="tree" aria-label={t('search.results.aria')}>
-          {results.items.map(result => (
+          {hits.slice(0, resultLimit).map(hit => (
+            <div key={hit.key} role="treeitem" aria-selected={false} tabIndex={0}
+              className={rowCss.searchResultRow} aria-disabled={opening}
+              onClick={() => openWorkbench(hit.key)}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' && event.key !== ' ') return
+                event.preventDefault()
+                openWorkbench(hit.key)
+              }}>
+              <span className={rowCss.searchResultHeading}>
+                <span className={rowCss.slot} />
+                <span className={rowCss.searchResultTitle}>{hit.title}</span>
+              </span>
+              <span className={rowCss.searchResultMeta}>
+                <span className={rowCss.searchResultWorkspace}>{hit.context}</span>
+              </span>
+            </div>
+          ))}
+          {ordinary.slice(0, Math.max(0, resultLimit - hits.length)).map(result => (
             <SearchResultItem
               key={result.id}
               result={result}
@@ -872,10 +904,13 @@ function SearchResults({
             ))}
           </div>
         )}
-        {!pending && results.items.length === 0 && (
+        {opening && <div role="status" className={css.searchStatus}>{t('search.openingFile')}</div>}
+        {failure && <div role="alert" className={css.searchStatus}>{failure}</div>}
+        {currentRemote.incomplete && <div role="status" className={css.searchStatus}>{t('search.incomplete')}</div>}
+        {!pending && !currentRemote.incomplete && total === 0 && (
           <div className={css.empty}>{t('search.noMatches')}</div>
         )}
-        {results.hasMore && (
+        {(results.hasMore || total > resultLimit) && (
           <div className={css.searchStatus}>
             {t('search.hasMore', { n: resultLimit })}
           </div>
@@ -917,6 +952,7 @@ export function WorkspaceBrowser({
   useHostInfo,
   useShortcuts,
   useWorkspaceShortcuts,
+  useWorkbenchHistory,
   requestSearch,
   requestAddWorkspace,
   closeAddWorkspace,
@@ -929,6 +965,9 @@ export function WorkspaceBrowser({
   const searchShortcut = shortcuts.find(row => row.id === 'session.search')
   const addShortcut = shortcuts.find(row => row.id === 'workspace.add')
   const shortcutState = useWorkspaceShortcuts(state => state)
+  const history = useWorkbenchHistory(value => value)
+  const [opening, setOpening] = useState(false)
+  const [failure, setFailure] = useState('')
   // Ordering remains live while the rail or search replaces the list body.
   const list = useSessions(state => state)
   const storedWorkspaces = useWorkspaces(state => state.items)
@@ -1012,6 +1051,7 @@ export function WorkspaceBrowser({
     [UNGROUPED_KEY, orderedUngroupedSessionIds] as const,
     [FLAT_SESSION_ORDER_KEY, orderedFlatSessionIds] as const,
   ]), [orderedFlatSessionIds, orderedUngroupedSessionIds, orderedWorkspaces])
+  const browsing = useMemo(() => historyRows(list, orderedWorkspaces, history?.sessionIds), [list, orderedWorkspaces, history])
   useEffect(() => {
     if (workspacePhase !== 'ready') return
     actions.retainAccountKeys([
@@ -1103,9 +1143,25 @@ export function WorkspaceBrowser({
   const wsPlusRef = useRef<HTMLButtonElement>(null)
   const workspaceActionRequest = useWorkspaceActionRequest(value => value)
 
+  const openWorkbench = (key: string): void => {
+    if (!history || opening) return
+    setFailure('')
+    setOpening(true)
+    history.open(key).then(() => {
+      setQuery('')
+      changeSearchExpanded(false)
+    }).catch((error: unknown) => {
+      setFailure(error instanceof Error ? error.message : t('search.incomplete'))
+    }).finally(() => setOpening(false))
+  }
   const openSearchResult = (sessionId: SessionId): void => {
+    if (opening) return
     if (archivedSessionIds.includes(sessionId)) {
       notifyArchivedNotOpenable()
+      return
+    }
+    if (history?.sessionIds.has(sessionId)) {
+      openWorkbench(sessionId)
       return
     }
     setRevealSessionId(sessionId)
@@ -1163,6 +1219,7 @@ export function WorkspaceBrowser({
   }, [normalizedQuery, wide, searchExpanded, searchOnExpand])
 
   useEffect(() => {
+    setFailure('')
     if (normalizedQuery === '') {
       setRemoteSearch({ query: '', status: 'idle', items: [], hasMore: false })
       return
@@ -1175,13 +1232,16 @@ export function WorkspaceBrowser({
       hasMore: false,
     })
     const timer = window.setTimeout(() => {
-      searchSessions(normalizedQuery, controller.signal).then((result) => {
+      const files = history?.search(normalizedQuery, controller.signal, searchResultLimit + 1) ?? Promise.resolve([])
+      Promise.allSettled([searchSessions(normalizedQuery, controller.signal), files]).then(([sessions, found]) => {
         if (controller.signal.aborted) return
         setRemoteSearch({
           query: normalizedQuery,
           status: 'ready',
-          items: result.items,
-          hasMore: result.hasMore,
+          items: sessions.status === 'fulfilled' ? sessions.value.items : [],
+          hasMore: sessions.status === 'fulfilled' && sessions.value.hasMore,
+          workbench: found.status === 'fulfilled' ? found.value : [],
+          incomplete: found.status === 'rejected' || sessions.status === 'rejected',
         })
       }).catch(() => {
         if (controller.signal.aborted) return
@@ -1197,7 +1257,7 @@ export function WorkspaceBrowser({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [normalizedQuery, searchSessions])
+  }, [normalizedQuery, searchSessions, history, searchResultLimit])
 
   // The search results' restore button; the row actions own the rest of the
   // Session verbs as slot entries.
@@ -1346,6 +1406,9 @@ export function WorkspaceBrowser({
         {wide && (normalizedQuery !== ''
           ? (
             <SearchResults
+              openWorkbench={openWorkbench}
+              opening={opening}
+              failure={failure}
               usePanelInfo={usePanelInfo}
               useSessionAccess={useSessionAccess}
               useSessions={useSessions}
@@ -1366,7 +1429,7 @@ export function WorkspaceBrowser({
               <FlatList
                 useSessionAccess={useSessionAccess}
                 usePanelInfo={usePanelInfo}
-                list={list}
+                list={browsing.list}
                 sessionIds={orderedFlatSessionIds}
                 rowState={rowState}
                 onLeaveArchivedOnly={leaveArchivedOnly}
@@ -1390,14 +1453,14 @@ export function WorkspaceBrowser({
                 useSessionAccess={useSessionAccess}
                 useWorkspaceAccess={useWorkspaceAccess}
                 usePanelInfo={usePanelInfo}
-                list={list}
+                list={browsing.list}
                 shortcuts={shortcuts}
                 useSessionStatus={useSessionStatus}
                 onSessionRenameRequest={requestSessionRename}
                 renderSlot={renderSlot}
                 renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu}
                 useContextMenuTarget={useContextMenuTarget}
-                workspaces={orderedWorkspaces}
+                workspaces={browsing.workspaces}
                 ungroupedSessionIds={orderedUngroupedSessionIds}
                 workspaceReady={workspaceReady}
                 nestWorkspaces={groupBy === 'workspace-tree'}

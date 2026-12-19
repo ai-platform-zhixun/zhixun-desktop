@@ -229,6 +229,25 @@
       window.removeEventListener('zx-word:saved',saved)
     }
   },[filePath])
+  useEffect(()=>{
+    if(!zxUnified)return
+    const resume=(event:CustomEvent)=>{
+      const bound=zxBound.current
+      if(!bound||zxLoadingList)return
+      event.preventDefault()
+      const {doc,session,resolve,reject}=event.detail
+      if(bound.doc!==doc)return reject(Error('文档已变化，请重新打开原文件。'))
+      if(bound.session===session)return resolve(true)
+      if(busy||input.trim()||attachmentsRef.current.length)return reject(Error('请先处理当前会话的输入或附件。'))
+      if(!zxRows.some(row=>row.id===session))return reject(Error('这条会话已不可用，请重新搜索。'))
+      void zxLoad(session).then(()=>{
+        if(zxBound.current?.doc===doc&&zxBound.current.session===session)resolve(true)
+        else reject(Error('会话未能恢复，请重新搜索。'))
+      },reject)
+    }
+    window.addEventListener('zx-resume-chat',resume)
+    return ()=>window.removeEventListener('zx-resume-chat',resume)
+  })
   const zxHistoryChoice=(id:string)=>{
     if(id===zxId){
       zxShowHistory(false)

@@ -346,7 +346,12 @@ try {
     }
     await enterWorkbench(drawer.getByRole('button',{name:/代码知识工作台/}))
     await page.locator('.ck-app').waitFor()
-    await page.getByRole('button',{name:'员工配置怎么回退？'}).waitFor({timeout:35000})
+    if(process.argv.includes('--models')){
+      // A model/history test exercises panel navigation without waiting for an unrelated source index.
+      await page.locator('.ck-app').getByRole('heading',{name:'代码知识工作台'}).waitFor()
+    }else{
+      await page.getByRole('button',{name:'员工配置怎么回退？'}).waitFor({timeout:35000})
+    }
     await expectCollapsed()
     await page.getByRole('button',{name:'返回智询会话'}).first().click()
     await page.locator('.ck-app').waitFor({state:'hidden'})

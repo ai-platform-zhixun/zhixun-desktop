@@ -100,8 +100,13 @@ export function withComposer(file, code, replace) {
     return replace(code,anchor,anchor+`
   useEffect(()=>{
     const compose=(e:CustomEvent<string>)=>{ setShowAi(true); setAiPresetRaw({text:e.detail,nonce:Date.now(),autoRun:false}); e.preventDefault() }
+    const reveal=()=>setShowAi(true)
     window.addEventListener('zx-compose',compose)
-    return ()=>window.removeEventListener('zx-compose',compose)
+    window.addEventListener('zx-show-chat',reveal)
+    return ()=>{
+      window.removeEventListener('zx-compose',compose)
+      window.removeEventListener('zx-show-chat',reveal)
+    }
   },[])`)
   }
   if (file.endsWith('/sheets/src/renderer/ExcelShell.tsx')) {

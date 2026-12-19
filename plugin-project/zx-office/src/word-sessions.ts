@@ -105,6 +105,7 @@ export class WordSessions {
     this.db=new DatabaseSync(path)
     this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS links (workspace TEXT, doc TEXT, session TEXT, PRIMARY KEY(workspace,doc,session))')
     this.db.exec('CREATE INDEX IF NOT EXISTS links_by_doc ON links(doc)')
+    this.db.exec('CREATE TABLE IF NOT EXISTS word_owned (session TEXT PRIMARY KEY, workspace TEXT NOT NULL)')
     this.db.exec(`CREATE TABLE IF NOT EXISTS word_selection (
       doc TEXT PRIMARY KEY, workspace TEXT NOT NULL, session TEXT NOT NULL
     )`)
@@ -205,6 +206,26 @@ export class WordSessions {
         lastUsed:selected?.workspace===workspace&&selected.session===item.sessionId}]:[]
     }).sort((a,b)=>(b.updated??0)-(a.updated??0))
   }
+  /** Never take over a main-chat source just because its deliverable was opened in Word. */
+  ownedDocuments(dedicated?:string){
+    const registry=this.host.get('workspaceRegistry')
+    const archived=new Set(registry.archivedSessionIds)
+    const members=new Map<string,Set<string>>()
+    const rows=this.db.prepare(`SELECT l.workspace,l.session,l.doc,MAX(t.seq) AS latest
+      FROM links l JOIN word_turns t ON t.session=l.session AND t.workspace=l.workspace AND t.doc=l.doc
+      LEFT JOIN word_owned o ON o.session=l.session AND o.workspace=l.workspace
+      WHERE o.session IS NOT NULL OR l.workspace=?
+      GROUP BY l.workspace,l.session,l.doc ORDER BY latest DESC`).all(dedicated??null)
+    const owned=new Map<string,Scope>()
+    for(const row of rows){
+      const {workspace,session,doc}=row
+      if(typeof workspace!=='string'||typeof session!=='string'||typeof doc!=='string'||!uuid.test(doc)||
+          archived.has(session)||owned.has(session))continue
+      if(!members.has(workspace))members.set(workspace,new Set(registry.get(workspace)?.sessionIds??[]))
+      if(members.get(workspace)?.has(session))owned.set(session,{workspace,session,doc})
+    }
+    return owned
+  }
   private async agent(scope:Scope){
     this.linked(scope)
     const found=await this.host.get('sessionController').resolveAgent(scope.session)
@@ -292,6 +313,7 @@ export class WordSessions {
       const created=await controller.create({workspaceId:workspace,sessionId:session})
       if(created.sessionId!==session)throw Error('创建会话失败，请重新选择。')
       this.link(workspace,doc,session)
+      this.db.prepare('INSERT INTO word_owned VALUES(?,?)').run(session,workspace)
       await controller.rename({sessionId:session,title:text.replace(/\s+/g,' ').slice(0,48)})
     }
     const agent=await this.agent({workspace,doc,session})

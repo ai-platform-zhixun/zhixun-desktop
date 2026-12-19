@@ -12,7 +12,7 @@ import type {WordTemplate} from './word-templates'
 import { askRecovery } from './recovery-dialog'
 
 export const name = 'zx-office'
-export const inject = ['slots','layout','workspaces']
+export const inject = ['slots','layout','workspaces','uiWorkspace']
 type Context = WordClient & {
   layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
   slots: {
@@ -245,7 +245,7 @@ export function apply(ctx: Context) {
       publish()
       navigation.dispatchEvent(new Event('change'))
       ctx.layout.selectPanel(name, { collapseSidebar: true })
-    })
+    },()=>running)
     const remove=ctx.slots.inject('deliverables.file.actions',()=>ctx.slots.register({name:'deliverables.file.actions',id:name},words.Action))
     const removeReply=ctx.slots.inject('conversation.chat.assistant-actions',()=>ctx.slots.register({
       name:'conversation.chat.assistant-actions',id:'zx-office-reply',order:20

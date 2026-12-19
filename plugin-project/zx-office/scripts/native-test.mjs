@@ -35,7 +35,11 @@ try {
   if(process.argv.includes('--sessions')){
     const {tsImport}=await import('tsx/esm/api')
     const {mountWordFixture}=await tsImport('./word-host-fixture.mts',import.meta.url)
-    wordFixture=await mountWordFixture(file,join(temp,'engine'))
+    const profile=join(temp,'zx-office','word-preview')
+    await mkdir(profile,{recursive:true})
+    await writeFile(join(profile,'recent.json'),JSON.stringify([file]))
+    service=new OfficeService(profile,undefined,undefined,require('electron'))
+    wordFixture=await mountWordFixture(file,profile)
   }
   const url=await service.start(origin)
   const entry=join(temp,'parent.cjs')
@@ -236,6 +240,10 @@ try {
     })
     await verifyWordSessions({page,frame,editor,click,recent,live:true,out,fixture:wordFixture})
     await wordFixture.verify()
+    if(process.argv.includes('--history')){
+      const {verifyFileHistory}=await import('./history-test.mjs')
+      await verifyFileHistory(page,join(temp,'zx-office','word-preview'),out)
+    }
   } else if (process.argv.includes('--offline')) {
     // Allow Playwright to wait for painted frames when capturing comparison panes.
     await app.evaluate(({BrowserWindow})=>{

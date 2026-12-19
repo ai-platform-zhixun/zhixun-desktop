@@ -128,6 +128,8 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
       String.raw`return systemPrompt + '\n\nLocal editor: do not search, download or generate images. Use native text and shapes. Leave image_queries empty. A new deck can be created directly from a complete user brief. Do not overwrite a deck when the user requests additional slides: use insert_mode append.' + redact`)
   }
   if (file.endsWith('/ai/AiPanel.tsx')) {
+    change('  const chatRefIds = useRef<{ projectId: string; chatId: string } | null>(null)',
+      '  const chatRefIds = useRef<{ projectId: string; chatId: string } | null>(null)\n  zxRunning.chat=()=>chatRefIds.current')
     change('    const access: DeckAccess = {',`    const access: DeckAccess = {
       zxReviewOnly:()=>instructionRef.current===${JSON.stringify(reviewPrompt)},`)
     const start=code.indexOf('      searchImages: async (query: string, maxResults: number) => {')

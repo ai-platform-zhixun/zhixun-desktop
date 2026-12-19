@@ -33,6 +33,11 @@
     }),
     request:async(op,key)=>{
       if(op==='list')return window.desktopApi.zxList()
+      if(op==='chat-id')return chatRefIdsRef.current
+      if(op==='show-chat'){
+        window.dispatchEvent(new Event('zx-compose'))
+        return true
+      }
       if(aiBusy||runStartingRef.current||agentLoopRef.current?.busy)throw Error('请等待智询完成，或先停止生成。')
       if(workbookOpeningRef.current||saveGateRef.current.busy)throw Error('正在打开或保存工作簿，请稍后再试。')
       if(op==='compose' && typeof key==='string' && key.trim() && key.length<=16000){

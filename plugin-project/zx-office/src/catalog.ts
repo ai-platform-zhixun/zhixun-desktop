@@ -108,6 +108,16 @@ export function previewPath(profile:string,file:{key:string;kind:Kind;folder:str
   throw Error('请重新选择文件。')
 }
 export function resolveFile(profile:string,kind:Kind,key:string){
+  if(typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)){
+    const token=join(profile,'zx-resume-'+kind+'.json')
+    let grant
+    try{grant=JSON.parse(readFileSync(token,'utf8'))}catch{/* No pending history request. */}
+    if(grant?.key===key){
+      unlinkSync(token)
+      if(grant.expires>Date.now()&&typeof grant.path==='string'&&kindOf(grant.path)===kind)return grant.path as string
+      throw Error('打开会话的请求已过期，请重新搜索。')
+    }
+  }
   if(choice && choice.key===key && choice.kind===kind && choice.expires>Date.now()){
     const path=choice.path
     choice=undefined
@@ -127,6 +137,19 @@ export function resolveFile(profile:string,kind:Kind,key:string){
   const row=catalog(profile).find(row=>!row.recovery&&row.kind===kind&&row.key===key)
   if(!row)throw Error('文件列表已更新，请返回首页重新选择。')
   return win32.join(row.folder,row.name)
+}
+
+/** A history item can outlive the recent-files list. Only the host resolves its path. */
+export function grantHistory(profile:string,kind:Kind,path:string){
+  if(kindOf(path)!==kind)throw Error('文件类型已变化，请重新选择。')
+  const key=randomBytes(32).toString('hex')
+  const file=join(profile,'zx-resume-'+kind+'.json')
+  const temp=file+'.'+key
+  try{
+    writeFileSync(temp,JSON.stringify({key,path,expires:Date.now()+60000}),{flag:'wx'})
+    renameSync(temp,file)
+  }finally{try{unlinkSync(temp)}catch{/* Published atomically. */}}
+  return key
 }
 
 /** The isolated renderer can redeem a single host-issued copy, never pass a path. */

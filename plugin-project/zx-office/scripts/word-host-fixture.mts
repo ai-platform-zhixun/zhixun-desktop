@@ -58,7 +58,7 @@ export async function mountWordFixture(file:string,profile:string){
     workspaceRegistry:{
       defaultWorkspaceId:'a',archivedSessionIds:[],
       create:async (path:string,title:string)=>{
-        assert.equal(path,join(dirname(profile),'zx-office/workspace'))
+        assert.equal(path,join(dirname(profile),'workspace'))
         assert.equal(title,'文档工作区')
         return {id:'documents'}
       },
@@ -79,7 +79,7 @@ export async function mountWordFixture(file:string,profile:string){
       list:async()=>({items:[...titles].map(([sessionId,title])=>({sessionId,projections:{values:{title}}}))})}
   }
   const previous=process.env.DSH_HOME
-  process.env.DSH_HOME=dirname(profile)
+  process.env.DSH_HOME=dirname(dirname(profile))
   try{
     apply({get:(name:keyof typeof services)=>services[name],on:host.on.bind(host),emit:host.emit.bind(host),
       logger:{warn:()=>{}},effect:(start:()=>()=>Promise<void>)=>{dispose=start()}} as unknown as Parameters<typeof apply>[0])
