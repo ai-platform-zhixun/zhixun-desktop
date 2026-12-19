@@ -38,6 +38,32 @@ zhixun-desktop/
 | 数据治理怎样从演练切换到实库 | [治理设计](docs/superpowers/specs/2026-12-19-governance-design.md) · [集成边界](plugin-project/zx-governance/docs/integration.md) · [验收记录](plugin-project/zx-governance/docs/acceptance.md) |
 | 哪些版本已进入员工环境 | [预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)决定构建输入。[服务端发布和终端验收](https://github.com/ai-platform-zhixun/zhixun-server/blob/main/docs/client-release-flow.zh.md)说明如何核对渠道目标与设备清单。 |
 
+## 功能交付验收
+
+每次交付新增、修改或删除功能时，将设计同步列为验收项。改变用户可见行为的修复、配置默认值和兼容策略也适用。开发人员更新现行设计，验收人员逐项比对操作结果及失败路径。设计缺失时先补建并接入索引，旧方案注明替代范围和现行入口。
+
+插件各自维护根目录 README 或 docs 中的设计。一次涉及多个插件时，分别提供依据。宿主和共享包核对客户端说明、产品设计或所属应用及包的文档。跨仓改动还应列明服务端兼容版本及启用顺序。
+
+| 验收项 | 交付说明中给出的依据 |
+| --- | --- |
+| 设计与行为 | 功能、文档链接或章节、改动前后的入口、默认值和适用范围。核对权限、数据归属、失败恢复及兼容性。 |
+| 验证结果 | 版本、测试环境、关键步骤、观察结果和未覆盖项。仅附脱敏摘要。 |
+| 状态 | 区分已实现、已验收与已发布。更新受影响的目录和状态记录，跨仓功能附对端依据。 |
+
+### 核对交付范围
+
+使用 Node.js 24.9 或更高版本和 Git，在仓库根目录执行。暂存后用 `node scripts/check-design-sync.ts --staged` 预检。提交后用 `node scripts/check-design-sync.ts --base HEAD^` 检查单个提交。包含多个提交时，将 `HEAD^` 换成本轮第一个提交之前的提交号。命令只核对指定范围，不读取未暂存的说明作为通过依据。
+
+[设计同步检查](scripts/check-design-sync.ts)识别应用、共享包、插件、原生组件、Python、站点、脚本及根包清单的改动。纯测试和普通文档调整无需额外声明。运行时技能说明按实现处理。只有计划、验收日志、规则文件或删除旧说明不能证明设计已更新。检查通过只说明存在可核对的依据，人工仍须确认内容与实现相符。
+
+纯内部重构如不改变行为，可在交付的最后一个提交消息末尾另起一段，用 `Design-unchanged` 标明已有设计的仓库相对路径及具体理由。每个未改设计的范围写一行。例子如下。
+
+```text
+Design-unchanged: plugin-project/zx-office/docs/architecture/CONVERSATIONS.md | 仅复用内部索引查询，文件归属和搜索结果保持一致
+```
+
+暂存检查无法读取尚未提交的声明，须在提交后以完整范围复核。提交声明不适用于功能变化。无依据时检查返回 1，基线无效或范围为空时返回 2。[GitHub 检查](.github/workflows/design-sync.yml)覆盖面向 main 的合并请求和推送到 main 的整批改动。直接推送的结果在推送后产生，交付前仍应在本机核对。
+
 ## 企业市场文档
 
 | 使用场景 | 入口 |
