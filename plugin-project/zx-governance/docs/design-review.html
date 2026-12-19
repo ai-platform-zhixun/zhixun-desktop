@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>数据治理工作台 · 交易席位专题 · 设计演练</title>
+<title>数据治理工作台 · 建设看板 · 设计演练</title>
 <style>
 *{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
 body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
@@ -99,6 +99,83 @@ header{display:flex;flex-wrap:wrap;height:auto;padding:10px 16px}.tabs{order:3;w
 }
 @media(max-width:740px){.split,.trace{grid-template-columns:1fr}.word,.word svg{font-size:15px}.over{flex-wrap:wrap}main{padding:18px 14px}.tabs button{font-size:14px;padding:8px 2px}.tabs svg,.steps .seq,.wide{display:none}.steps .done{color:var(--brand);text-decoration:underline}.steps button{padding:5px}.row{gap:7px}.foot{padding:14px}.case{padding:20px}.controls button{padding:9px 12px}.ribbon{padding:12px 17px}.sheet{padding:1px 17px 12px}}
 @media(prefers-reduced-motion:no-preference){main{animation:enter .16s ease-out}@keyframes enter{from{transform:translateY(2px)}}}
+/* 建设看板 */
+.board{max-width:1540px;padding:30px clamp(24px,4vw,68px) 44px}
+.board h1{margin:0;font-size:29px}.board h2{margin:0;font-size:18px}
+.hubnav{display:flex;height:100%;gap:30px;align-items:stretch}
+.hubnav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:4px 2px 0;font-size:16px;color:var(--muted)}
+.hubnav button.active{color:var(--brand);border-color:var(--brand);font-weight:650}
+.hubnav button:hover:not(:disabled){background:none}
+.board .over{font-weight:500;font-size:14px}
+.brief{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
+.brief b{font-size:16px;color:var(--t)}
+.homegrid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(312px,1fr);gap:22px;margin:24px 0}
+.block{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:20px 23px;flex-wrap:wrap}
+.matrix{overflow:auto}
+.matrix table{table-layout:fixed;min-width:644px}
+.matrix th,.matrix td{padding:11px 0;text-align:center}
+.matrix th{font-weight:500;background:var(--bg);border-block:1px solid var(--line)}
+.matrix th:first-child,.matrix td:first-child{width:24%;text-align:left;padding-left:23px}
+.matrix th:last-child,.matrix td:last-child{width:19%;text-align:right;padding-right:23px}
+.matrix td{height:77px}
+.meter{position:relative}
+.meter:before{content:"";position:absolute;inset:50% 0 auto 0;height:2px;background:var(--line)}
+.meter:nth-child(2):before{left:50%}.meter:nth-last-child(2):before{right:50%}
+.meter.past:before{background:#5bac92}
+.dot{margin:auto;position:relative;display:grid;place-items:center;border:2px solid var(--line);border-radius:50%;height:16px;width:16px;background:var(--paper)}
+.past .dot,.doing .dot,.wait .dot{width:23px;height:23px;background:var(--action);border:0;color:white;box-shadow:0 0 0 4px var(--paper)}
+.dot svg{width:15px;height:15px;stroke-width:2.6}
+.doing .dot{background:var(--paper);border:2px solid var(--blue)}
+.doing .dot:before{content:"";width:9px;height:9px;background:var(--blue);border-radius:50%}
+.wait .dot{background:var(--warm);color:var(--warn);font-weight:700;border:1px solid currentColor}
+.linkbtn,.linkbtn:hover:not(:disabled){background:none;border:0;padding:0;color:var(--brand);font-size:14px;text-align:left}
+.linkbtn:hover:not(:disabled){text-decoration:underline}
+.subject{font-weight:650;color:var(--t);font-size:16px;display:block}
+.matrix small{display:block;margin-top:3px}
+.legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 23px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.legend>span{display:flex;gap:7px;align-items:center}
+.legend .dot{height:15px;width:15px;box-shadow:none;font-size:11px}
+.legend svg{width:11px}.legend .doing .dot:before{height:5px;width:5px}
+.focus{margin:0 20px 6px;background:var(--wash);padding:17px 18px;border-radius:9px}
+.focus p{font-size:14px;margin:5px 0 12px}
+.focus h3{margin-top:6px;font-size:17px}
+.focus button.primary{padding:9px 13px}
+.todo{padding:15px 0;margin:0 23px;border-bottom:1px solid var(--line)}
+.todo:last-child{border:none}
+.taskline{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.taskline button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.todo small,.tile small{display:block;line-height:1.55;margin-top:4px}
+.todo .linkbtn{color:var(--t);font-size:15px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.quick button{padding:16px 17px;justify-content:flex-start;gap:13px;text-align:left}
+.quick svg{height:23px;width:23px;color:var(--brand)}
+.quick b{display:block;font-size:15px}
+.quick small{font-weight:400;display:block;margin-top:4px}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.kanban>section{min-width:0;background:var(--rail);border-radius:11px;padding:14px}
+.kanban h2{font-size:16px;padding:3px 4px 14px}
+.tile{padding:17px;margin-bottom:12px;overflow-wrap:anywhere}
+.tile h3{margin:6px 0}
+.tile .controls{margin-top:17px;justify-content:space-between}
+.qlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.quality{padding:22px}
+.quality h2{margin:6px 0 10px}
+.quality p{color:var(--muted);font-size:14px}
+.scale{display:flex;gap:4px;margin:15px 0}
+.scale span{flex:1;border-radius:2px;background:var(--line);height:9px}
+.scale span.pass{background:#1c8a73}.scale span.fail{background:#d68736}
+label.field{display:block;font-size:14px;margin-top:14px;font-weight:600}
+.field input,.field select,.field textarea{display:block;width:100%;background:var(--paper);border:1px solid var(--line);color:var(--t);padding:10px;border-radius:6px;margin-top:4px;font-weight:400;font-family:inherit;font-size:15px;line-height:1.5}
+.field textarea{resize:vertical}
+#err{color:var(--warn);font-size:14px}
+.livework{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.livework .linkbtn{font-weight:650}.draftbtn{color:var(--brand);background:var(--wash);border-color:transparent;width:100%;justify-content:flex-start}
+.free{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1220px){.board{padding-inline:24px}.homegrid{gap:14px}.quick button{padding:14px 11px}.quick small{font-size:12px}.bhead{padding:18px}.todo{margin-inline:18px}.focus{margin-inline:14px}.kanban{gap:10px}.kanban>section{padding:10px}}
+@media(max-width:1040px){.homegrid{grid-template-columns:1fr}.quick,.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}.hubnav{gap:14px}}
+@media(max-width:960px){.hubnav{order:3;width:100%;height:44px;justify-content:space-around}.hubnav button{font-size:15px}}
+@media(max-width:740px){.board{padding:20px 14px}.kanban,.qlist{grid-template-columns:1fr}.board h1{font-size:24px}.quick button{align-items:start}.quick svg{display:none}.board .pair{gap:13px}.board .primary{padding:9px 12px}.hubnav{gap:8px}.matrix th:first-child,.matrix td:first-child{position:sticky;left:0;background:var(--paper);z-index:1;padding-left:12px;width:120px}.matrix table{min-width:540px}.matrix td:last-child,.matrix th:last-child{padding-right:10px}.legend{gap:12px;padding-inline:10px}.brief{gap:8px;font-size:14px}.word{font-size:15px}.navsmall{font-size:13px}.navsmall svg{display:none}}
 </style>
 <body>
 <div id="app"></div>
@@ -142,7 +219,7 @@ return lead('两处“10 个交易日”，能合并吗？','清洗草稿把第�
 split(source(),'<section class="panel"><div class="pair">'+ai+badge('影响 2 道题','warn')+'</div><h2>保留两个条款，分别标注起算点</h2>'+
 facts([['第八条','交易所收到申请材料 → 批复'],['第九条','申请方收到同意批复 → 缴费、办手续']])+
 '<hr><h3>合并后容易答错什么？</h3>'+detail(q,'误用第八条，就会把起算点提前到交易所收到申请时。')+
-'<div class="row">'+btn('diff','看处理前后')+btn('other','查同类风险')+btn('challenge','让 AI 举反例')+'</div></section>')
+'<div class="row">'+btn('diff','看处理前后')+btn('other','查同类风险')+btn('challenge','让 AI 举反例')+'</div><div class="livework">'+(requirement?'<div class="small free">核验草稿　'+esc(requirement)+'</div><div class="row">'+link('ask','与 AI 继续修改')+link('drop','移除草稿')+'</div>':btn('ask',icon('star')+'和 AI 一起写核验要求 '+icon('arrow'),'draftbtn'))+'</div></section>')
 }
 const rows=[
 ['五','会员等','增设交易席位','持仓限额不变','已核对'],
@@ -177,14 +254,15 @@ function stage(){
 switch(s){
 case 0:return lead('核对本次收件范围','本次演练限一份试点节选。其他制度和未提供的附件不进入本批。')+split(source(),panel('本批来源与用途',facts([['材料',file+' · 节选释义'],['用途','内部清洗演练，禁止用于实际业务'],['范围','1 份材料，8 条节选'],['版本','演练快照 01'],['授权','仅限本地模拟']])+ai+detail('需要保留两类期限','批复、缴费的适用主体不同，避免将其当作同一义务。')))+actions('收件范围已核对','演练中仅处理这份节选。','','确认收件')
 case 1:return cleaning()
-case 2:return lead('冻结这版语料和验收依据','先把语料交清楚。即使暂时不连接 WeKnora，这版材料也可以独立复核。')+split(panel('语料版本 · 02',facts([['本次变更','修正 1 处错并，第八、九条独立成段'],['来源映射','8 / 8 条可追溯 · 模拟'],['文档主题','交易席位'],['结构字段','责任主体、触发条件、期限、义务'],['复核记录','业务复核通过 · 模拟']])+btn('diff','复查变更')),panel('三道演练题 · 与入库语料分开',ai+questions()))+actions('题目和标准答案单独保存','AI 拟题，业务复核人确认适用依据。',btn('export','查看语料清单'),'确认语料定版')
+case 2:return lead('冻结这版语料和验收依据','先把语料交清楚。即使暂时不连接 WeKnora，这版材料也可以独立复核。')+split(panel('语料版本 · 02',facts([['本次变更','修正 1 处错并，第八、九条独立成段'],['来源映射','8 / 8 条可追溯 · 模拟'],['文档主题','交易席位'],['结构字段','责任主体、触发条件、期限、义务'],['复核记录','业务复核通过 · 模拟']])+btn('diff','复查变更')),panel('三道演练题 · 与入库语料分开',ai+(requirement?'<div class="details free"><b>清洗时补充的核验要求</b><br>'+esc(requirement)+'</div>':'')+questions()))+actions('题目和标准答案单独保存','AI 拟题，业务复核人确认适用依据。',btn('export','查看语料清单'),'确认语料定版')
 case 3:return lead(phase?'核对 WeKnora 返回的分片':'先预览，再写入隔离候选库',phase?'这里演示写入后回读的结果。真实场景须逐页取全，核对每条来源。':'以下为切分预览，尚未写库。写入后必须重新读取实际分片。')+split(panel(phase?'实际分片 · 模拟回读':'按条款标题切分 · 模拟预览',detail((phase?'片段 02':'预览 02')+'　/　第八条',e8)+detail((phase?'片段 03':'预览 03')+'　/　第九条',e9)),panel('隔离候选库 · 交易席位 02',facts([['语料版本','02 · 8 条'],['隔离验证','模拟无权账号不可见'],['写入状态',phase?'已模拟写入，解析完成':'未写入'],['来源对照',phase?'8 条已匹配，未发现缺段':'写入后核验']])+ai+detail('优先核对触发条件','第九条的主体、收到批复、期限和应办事项须能一起取回。')))+actions(phase?'回读完成 · 模拟':'即将模拟写入 1 份材料','不会连接或更改任何实际知识库。',btn('isolation','隔离要求'),phase?'确认建库结果':'授权模拟写入')
 case 4:return trace(true)+actions(phase?'3 / 3 道演练题通过':'2 / 3 道演练题通过','仅演示验证过程，不能据此判断生产准确率。',btn('tests','复核三题'),phase?'确认演练验收':'调整重排并复测')
 case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核对交接范围与接收回执','企业治理层单独管理发布与停用。工作台只记录交接结果。')+split(panel('知识交接单 · 02',facts([['范围','交易席位专题 · 演练专用'],['语料版本','02 · 1 份材料 · 8 条节选'],['候选索引','交易席位 02 · 分片映射已核对'],['验收结果','3 道示例题通过 · 模拟'],['限制','禁止用于正式服务'],['回退点','撤销本次候选关联']])+btn('export','查看语料清单')),panel('接收方 · 企业知识服务管理岗',badge(s===6?'已确认接收':phase===2?'回执已到 · 待核对':phase===1?'等待接收':'尚未提交',s!==6?'warn':'')+detail('接收凭据',phase===2||s===6?'模拟回执 GOV-02 · 接收方、专题、版本摘要及范围匹配。':'缺少匹配回执，第六步不能转绿。')+detail('服务状态','未发布。演练不开放任何员工查询权限。')))+(s===6?actions('全部完成 · 仅限模拟','实际验收需独立题集、真实身份和授权环境。',btn('restart','从收件重新演练'),''):actions('交接到企业治理层','本演练不会发送任何信息。','',['模拟提交交接单','模拟收到回执','核对回执并确认交付'][phase]))
 }}
 
 function render(){
-$('#app').innerHTML='<header><div class="word row">'+icon('library')+'数据治理工作台</div><nav aria-label="清洗视角" class="tabs">'+views.map((t,i)=>btn('view'+i,icon(['decision','batch','trace'][i])+t,s===1&&v===i?'active':'')).join('')+'</nav><div class="row"><small>模拟演练</small>'+btn('reset',icon('reset')+'重置','quiet')+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+if(screen!=='task'){drawBoard();return}
+$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+labels[modes.indexOf(originBoard)],'quiet navsmall')+'</div><nav aria-label="清洗视角" class="tabs">'+views.map((t,i)=>btn('view'+i,icon(['decision','batch','trace'][i])+t,s===1&&v===i?'active':'')).join('')+'</nav><div class="row"><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 '<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
 '<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
 '<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
@@ -198,7 +276,12 @@ const m=$('#modal')
 m.innerHTML='<h2 id="mt">'+title+'</h2>'+body+'<hr><div class="controls">'+btn('close','返回')+footer+'</div>'
 m.showModal()
 }
-function move(to){s=to;phase=0;hold=false;render();window.scrollTo(0,0)}
+function move(to){
+if(to===0)requirement=''
+confirmed=confirmed.filter(i=>i<to)
+if(to===s+1&&!confirmed.includes(s))confirmed.push(s)
+changed=to>s?'交易席位 · '+names[s]+'已确认。'+(to===6?'本版已交接，尚未发布。':'下一步是'+names[to]+'。'):'交易席位已返回'+names[to]+'，后续进度需要重新确认。'
+s=to;phase=0;hold=false;render();window.scrollTo(0,0)}
 function back(to,view){if(to===s){v=view;render();return}
 show('重新演练这一步？','<p>本页将清除这一步和后续的模拟确认，真实资料不受影响。</p>',btn('go'+to+view,'重新演练','primary'))}
 const excerpts=['会员或境外特殊参与者增设交易席位，只增加交易通道。持仓限额、风险控制等管理要求保持不变。',e8,e9,'会员或境外特殊参与者停止使用增设的席位，或者交易所取消该增设席位，已缴使用费均不退还。','夜盘期间，交易所不受理席位的申请、变更或撤销。','每个交易席位最多允许两名出市代表进场。遇特殊情况，须取得交易所批准。','出市代表携带交易设备进入或离开交易大厅，须经交易所批准。','会员负责保管交易密码，并承担因密码泄露产生的后果。']
@@ -206,6 +289,7 @@ document.addEventListener('click',ev=>{
 const id=ev.target.closest('button')?.dataset.act
 if(!id)return
 const n=Number(id.at(-1)),m=$('#modal')
+if(boardAction(id,m))return
 if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
 if(id.startsWith('step')){if(n<s)back(n,v);return}
 if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
@@ -213,11 +297,10 @@ if(id.startsWith('read'))return show('第'+rows[n][0]+'条 · 试点节选释义
 switch(id){
 case 'theme':document.body.classList.toggle('night');return
 case 'close':m.close();return
-case 'reset':all=false;v=0;move(1);return
 case 'restart':back(0,0);return
 case 'filter':all=!all;break
-case 'hold':hold=true;break
-case 'resume':hold=false;show('模拟业务复核意见','<p>两条义务的主体、触发时间不同，应按原有条号拆分。请经办人对照后确认。</p>');break
+case 'hold':hold=true;changed='交易席位 · 等待业务复核，清洗暂停。';break
+case 'resume':hold=false;changed='交易席位 · 已收到模拟复核意见。';show('模拟业务复核意见','<p>两条义务的主体、触发时间不同，应按原有条号拆分。请经办人对照后确认。</p>');break
 case 'next':if((s===3||s===4)&&phase===0||s===5&&phase<2){phase++;render();window.scrollTo(0,0);return}
 if(!hold&&s<6)move(s+1);return
 case 'diff':return show('核对段落边界',detail('处理前 · 同一段','第八条　'+e8+'第九条　'+e9)+detail('处理后 · 段落一','第八条　'+e8)+detail('处理后 · 段落二','第九条　'+e9)+'<small>只在第九条前增加段落边界，不变更文字。</small>')
@@ -232,6 +315,158 @@ case 'tests':return show('三题复核 · 演练结果',detail('批复期限 · 
 }
 render()
 })
+let confirmed=[]
+let screen='home',originBoard='home',requirement='',plans=[],editing=-1,kind=0,selected=0,backY=0,changed=''
+const modes=['home','plan','quality'],labels=['建设看板','工作计划','质量跟踪']
+const quickNames=['新建专题','接收材料','安排复测','登记反馈']
+const quickText=['明确建设目标和交付物','登记新制度或修订附件','指定版本和问题范围','把错答转成改进任务']
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const link=(id,t,c='')=>btn(id,t,'linkbtn '+c)
+const times=['今天','本周稍后','下周']
+const seedDates=[0,0,1,1,0]
+const topics=['交易席位','风险控制','仓单交割','会员管理','结算管理']
+const rev=['02','03','01','02','04']
+const drafts=['列出需收集的制度、附件和适用范围。由经办人确认第一批材料。','比对来源和版本，检查附件是否齐全，生成待补清单。','固定候选版本和问题范围，比较答案、条款依据与拒答结果。','登记脱敏问题和出错版本。核对证据后形成回归题草稿。']
+const actionsForStage=['确认收件范围','核对两条期限','复核语料和核验要求','检查候选分片','核对缴费题的起算点','核对交接回执','查看交接记录']
+const workStatus=()=>hold?'等业务复核':actionsForStage[s]
+function projects(){
+return topics.map((name,i)=>{
+ const step=[s,4,0,3,6][i],blocked=[hold,true,true,false,false][i],done=step===6
+ const task=[workStatus(),'查明两道错题的原因','跟进缺失的附件','核对建库前置条件','查看交接凭据'][i]
+ const why=[hold?'等待业务复核人确认条款边界。':['确认授权和来源后再清洗。','第八、九条期限相同，起算点不同。','两条已分开，核验要求随草稿保留。','核对分片能否完整保留条件。','授权范围内复测 3 道演练题。','确认接收方和版本摘要匹配。','模拟回执已确认，未发布。'][s],
+ '20 道回归题有 2 道未通过，验收暂停。','缺少引用的附表，暂不能确认收件。','语料已定版，需验证候选库的隔离范围。','已交接第 04 版，发布状态待企业确认。'][i]
+ const qa=[s>4||s===4&&phase?[3,3]:s===4?[2,3]:null,[18,20],null,null,[12,12]][i]
+ return {name,i,step,blocked,done,task,why,qa,ver:rev[i],date:seedDates[i],waiting:blocked&&(i===0||i===2)}
+})
+}
+function mark(cls,label){return '<span class="'+cls+'" title="'+label+'"><span class="dot">'+(cls==='past'?icon('check'):cls==='wait'?'!':'')+'</span></span>'}
+function strip(p){
+ return names.map((n,i)=>{
+ const c=i<p.step?'past':i>p.step?'future':p.blocked?'wait':'doing'
+ const text=n+' · '+({past:'已确认',future:'未开始',wait:'受阻',doing:'进行中'})[c]
+ return '<td class="meter '+c+'" aria-label="'+text+'">'+mark(c,text)+'</td>'
+ }).join('')
+}
+const state=p=>p.done?'已交接':p.blocked?['等复核','需纠错','缺附件'][p.i]:names[p.step]
+function matrix(ps){
+ return '<section class="block"><div class="bhead"><h2>专题建设进度</h2>'+link('counts','统计口径')+'</div><div class="matrix"><table><thead><tr><th>建设专题</th>'+['收件','清洗','定版','建库','验收','交接'].map(n=>'<th>'+n+'</th>').join('')+'<th>当前状态</th></tr></thead><tbody>'+
+ ps.map(p=>'<tr><td>'+link('open'+p.i,p.name,'subject')+'<small>第 '+p.ver+' 版</small></td>'+strip(p)+'<td>'+link('open'+p.i,badge(state(p),p.blocked?'warn':p.done?'':'blue'))+'</td></tr>').join('')+
+ '</tbody></table></div><div class="legend">'+['已确认','进行中','受阻','未开始'].map((t,i)=>mark(['past','doing','wait','future'][i],t).replace('</span></span>','</span>'+t+'</span>')).join('')+'</div></section>'
+}
+function jobs(ps){
+return ps.map(p=>({name:p.name,title:p.task,note:p.why,date:p.date,open:'open'+p.i,edit:'date'+p.i,group:p.done?3:p.waiting?2:p.date?1:0,rank:p.i})).concat(confirmed.filter(i=>i<5).map(i=>({name:'交易席位',title:actionsForStage[i],note:names[i]+'已确认，已保留本步结果。',open:'log'+i,date:0,group:3,rank:10+i}))).concat(plans.map((p,i)=>({name:p.name,title:p.title,note:p.note,date:p.date,open:'edit'+i,edit:'edit'+i,group:p.date?1:0,rank:-i-1}))).sort((a,b)=>a.group-b.group||a.date-b.date||a.rank-b.rank)
+}
+function today(ps){
+ const list=jobs(ps),j=list[0]
+ return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','全部计划 '+icon('arrow'))+'</div>'+
+ '<div class="focus"><div class="row ai">'+icon('star')+(j.rank===0&&s===1?'AI 已备好复核材料':j.rank<0?'新安排':'下一项工作')+'</div><h3 class="free">'+esc(j.name)+' · '+esc(j.title)+'</h3><p class="free">'+esc(j.note)+'</p>'+btn(j.open,j.rank===0?'与 AI 一起处理 '+icon('arrow'):j.rank<0?'查看计划':'进入任务','primary')+'</div>'+
+ list.slice(1,4).map(i=>'<div class="todo"><div class="taskline">'+link(i.open,esc(i.title))+'<small style="flex-shrink:0">'+(i.group===2?(i.rank===2?'待补件':'待复核'):i.group===3?'已完成':times[i.date])+'</small></div><small class="free">'+esc(i.name)+'</small></div>').join('')+'</section>'
+}
+function home(ps){
+return '<div class="homegrid">'+matrix(ps)+today(ps)+'</div><h2>发起工作</h2><div class="quick">'+quickNames.map((n,i)=>btn('new'+i,icon(['library','file','trace','decision'][i])+'<span><b>'+n+'</b><small>'+quickText[i]+'</small></span>')).join('')+'</div>'
+}
+function planner(ps){
+const list=jobs(ps)
+return '<div class="kanban">'+['今天','后续安排','等待协作','已完成'].map((name,k)=>{
+ const items=list.filter(j=>j.group===k)
+ return '<section><h2>'+name+'　<small>'+items.length+'</small></h2>'+items.map(j=>'<article class="block tile"><small>'+esc(j.name)+'　/　'+(k===3?'已完成':times[j.date])+'</small><h3>'+esc(j.title)+'</h3><small>'+esc(j.note)+'</small><div class="controls">'+link(j.open,j.rank<0?'共拟计划':k===3?'看结果':'打开任务')+(k!==3&&j.rank>=0?btn(j.edit,'调整时间'):'')+'</div></article>').join('')+(items.length?'':'<small>暂无事项</small>')+'</section>'
+}).join('')+'</div>'
+}
+function quality(ps){
+return '<div class="qlist">'+ps.map(p=>{
+let qa=p.qa
+return '<section class="block quality"><div class="pair"><h2>'+p.name+' · 第 '+p.ver+' 版</h2>'+badge(qa?qa[0]===qa[1]?'本轮全通过':'有错题':'未测',qa?qa[0]===qa[1]?'':'warn':'blue')+'</div><strong>'+(qa?qa[0]+' / '+qa[1]+' 道通过':'尚无本版评测结果')+'</strong><div class="scale">'+Array.from({length:qa?qa[1]:1},(_,i)=>'<span class="'+(!qa?'':i<qa[0]?'pass':'fail')+'"></span>').join('')+'</div><p>'+p.why+'</p><div class="controls">'+link('open'+p.i,qa?'核对结果':'查看前置工作')+(qa?btn('test'+p.i,'安排复测'):'')+'</div></section>'
+}).join('')+'</div>'
+}
+function drawBoard(){
+const ps=projects(),list=jobs(ps),index=modes.indexOf(screen),count=cond=>ps.filter(cond).length
+let briefs=[
+ ['个专题',ps.length,'语料已定版',count(p=>p.step>=3),'建设受阻',count(p=>p.blocked),'已交接',count(p=>p.done)],
+ ['项安排',list.length,'今天可做',list.filter(j=>!j.group).length,'等待协作',list.filter(j=>j.group===2).length,'已完成',list.filter(j=>j.group===3).length],
+ ['个专题',ps.length,'已测',count(p=>p.qa),'未测',count(p=>!p.qa),'有错题',count(p=>p.qa&&p.qa[0]!==p.qa[1])]
+][index]
+$('#app').innerHTML='<header><div class="word row">'+icon('library')+'数据治理工作台</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
+'<div class="brief"><span><b>'+briefs[1]+'</b> '+briefs[0]+'</span>'+[2,4,6].map(i=>'<span>'+briefs[i]+' <b>'+briefs[i+1]+'</b></span>').join('')+'</div>'+
+(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,planner,quality][index](ps)+
+'<p class="notice">'+(index===2?'题量与难度不同，分专题查看。演练成绩不代表生产质量。':'示例专题和进度仅供讨论。计划保留在当前页面，刷新后复位。')+'</p></main>'
+$('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
+}
+
+const input=(title,id,val,area=false)=>'<label class="field">'+title+(area?'<textarea rows="3" maxlength="220" id="'+id+'">'+esc(val)+'</textarea>':'<input id="'+id+'" maxlength="42" value="'+esc(val)+'">')+'</label>'
+const pick=(title,id,opts,choice)=>'<label class="field">'+title+'<select id="'+id+'">'+opts.map((opt,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+esc(opt)+'</option>').join('')+'</select></label>'
+function planForm(type,i=-1,subject=0){
+ kind=type;editing=i;let p=plans[i]
+ const task=p||{name:type===0?'':topics[subject],title:['','登记修订材料','复测本版问题','核查一条脱敏反馈'][type],date:0,note:''}
+ show(p?'和 AI 共拟计划':quickNames[type]+' · 新建计划',
+ '<small>只安排工作，不会上传材料或启动评测。</small>'+
+ (type===0?input('专题名称','pname',task.name):pick('建设专题','pid',topics,topics.indexOf(task.name)))+
+ input('要交付什么','ptitle',task.title)+pick('安排时间','pdate',times,task.date)+
+ '<div class="bar">'+ai+btn('draft','拟验收要求')+'</div>'+
+ input('验收要求，可修改','pnote',task.note,true)+'<p id="err" role="alert"></p>',
+ btn('saveplan',p?'保存调整':'加入工作计划','primary'))
+}
+function planName(){return kind?topics[Number($('#pid').value)]:$('#pname').value.trim()}
+function schedule(){
+const rec={kind,name:planName(),title:$('#ptitle').value.trim(),date:Number($('#pdate').value),note:$('#pnote').value.trim()}
+let msg=!rec.name||!rec.title||!rec.note?'请补充专题、目标和验收要求。':plans.some((p,i)=>i!==editing&&p.title===rec.title&&p.name===rec.name)?'已有相同安排，请打开原计划调整。':''
+if(msg){$('#err').textContent=msg;return}
+if(editing<0)plans.push(rec);else plans[editing]=rec
+$('#modal').close();screen='plan';changed=rec.name+' · '+rec.title+' 已排入'+times[rec.date]+'。建设进度未变。';render();window.scrollTo(0,0)
+}
+function ask(){
+show('与 AI 共拟核验要求','<p>围绕第八、九条，我建议把责任人、起算条件和条款出处一起核对。</p>'+
+pick('本次重点','intent',['防止引用错误','防止混淆起算时间','防止漏答办理事项'],0)+
+'<div class="bar"><small>仅用当前两条节选模拟</small>'+btn('rewrite','按重点重拟')+'</div>'+
+input('可直接修改核验要求','human',requirement||ideas[0],true)+'<p id="err" role="alert"></p>',btn('adopt','加入核验草稿','primary'))
+}
+const ideas=['缴费题即使答对 10 个交易日，引用第八条仍判错。须回到第九条核对起算点。','分别核对交易所收到申请材料与申请方收到同意批复两个时间点，混用即判错。','缴费题须同时回答缴纳使用费和办理相关手续，遗漏任一项均需复核。']
+function boardAction(id,m){
+ const last=Number(id.slice(-1))
+ if(modes.includes(id)){screen=id;changed='';render();window.scrollTo(0,0);return true}
+ if(id==='return'){
+ screen=originBoard;render();window.scrollTo(0,backY);return true
+ }
+ if(id.startsWith('log')){
+show('交易席位 · '+names[last],detail('已确认的事项',actionsForStage[last])+detail('第 02 版 · 演练结果',['已核对收件范围。','第八、九条已分开。'+(requirement?'核验要求为“'+esc(requirement)+'”':''),'语料已定版，核验要求独立保留。','模拟候选分片已核对。','演练题均通过，不能用作生产结论。'][last]))
+return true
+}
+if(id.startsWith('open')){
+ if(last===0){originBoard=screen;backY=window.scrollY;screen='task';changed='';render();window.scrollTo(0,0)}
+ else{
+ const p=projects()[last]
+ const extra=['','错题涉及例外条件和适用对象。建议先核对两个问题是否命中完整条款，保留原来通过的 18 题作回归。','先核对文内附表编号与实际附件目录，再向材料提供方确认缺件。','检查无权账号不可检索，并保存隔离证据。未经授权不能写入。','回执 GOV-04 已接收，12 道演练题通过。企业发布需另行确认。'][last]
+ show(p.name+' · 第 '+p.ver+' 版',badge(state(p),p.blocked?'warn':'')+detail(p.task,p.why)+detail(last===4?'模拟交接记录':'AI 建议的下一步',extra),btn(p.qa?'test'+last:'more'+last,p.qa?'安排复测':'拟跟进计划','primary'))
+ }return true
+ }
+ if(id==='create'){
+ show('计划做什么？','<p>选择一项工作，和 AI 一起确定交付物与验收要求。</p><div class="controls">'+quickNames.map((name,i)=>btn('new'+i,name)).join('')+'</div>');return true
+}
+if(id.startsWith('new')||id.startsWith('test')||id.startsWith('more')){m.close();if(id.startsWith('new'))planForm(last);else planForm(id.startsWith('test')?2:1,-1,last);return true}
+ if(id.startsWith('edit')){const i=Number(id.slice(4));planForm(plans[i].kind,i);return true}
+ if(id.startsWith('date')){selected=last;show('调整工作时间','<p>'+topics[last]+' · '+projects()[last].task+'</p>'+pick('跟进时间','due',times,seedDates[last]),btn('reschedule','保存时间','primary'));return true}
+ if(id==='reschedule'){seedDates[selected]=Number($('#due').value);changed=topics[selected]+'的跟进时间已调整为'+times[seedDates[selected]]+'。';m.close();render();return true}
+ if(id==='draft'){
+ if(!planName()||!$('#ptitle').value.trim()){$('#err').textContent='先写明专题和交付目标。';return true}
+ $('#err').textContent=''
+ const suggestion=planName()+' · '+$('#ptitle').value.trim()+'。'+drafts[kind]
+ let area=$('#pnote')
+ if(area.value.trim()&&area.value!==suggestion){$('#err').textContent='请先保留或清空已有内容。建议稿为“'+suggestion+'”';return true}
+ area.value=suggestion;return true
+ }
+ if(id==='saveplan'){schedule();return true}
+ if(id==='counts'){show('建设范围与统计口径',detail('专题和进度','每个获准专题只列当前目标版。已定版包含已交接专题。计划、改期、AI 草稿都不会点绿。')+detail('受阻和等待','验收有错题也算受阻，治理员仍可以排查。需要别人补件或复核的事项进入等待。')+detail('质量依据','只看当前版本最近一次可用结果。演练尚未接入真实服务。'));return true}
+ if(id==='ask'){ask();return true}
+ if(id==='rewrite'){$('#human').value=ideas[Number($('#intent').value)];return true}
+ if(id==='adopt'){
+ const t=$('#human').value.trim()
+ if(!t){$('#err').textContent='请填写要求，或返回放弃。';return true}
+ requirement=t;m.close();render();return true
+ }
+ if(id==='drop'){requirement='';render();return true}
+ return false
+}
+
 render()
 </script>
 </body>
