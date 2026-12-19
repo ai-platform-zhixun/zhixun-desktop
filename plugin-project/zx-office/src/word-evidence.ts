@@ -46,20 +46,23 @@ export function evidenceRequest(original:string,items:Material[],rules:string[])
 }
 
 // The model can select evidence, never invent a citation or supply an editor operation.
-export function resolveFinding(raw:string,items:Material[],original:string):Finding{
+export function resolveFinding(raw:string|null,items:Material[],original:string):Finding{
+  const proposals=items.filter(m=>m.purpose==='申请')
+  const records=items.filter(m=>m.purpose==='会议记录')
+  const decisions=records.length>1?matchingSummaries(proposals,records):[]
+  // Only local source text can survive an interrupted request. No partial model
+  // response is parsed, and no replacement can be offered.
+  if(raw===null)return decisions.length>1
+    ?{reason:'模型核对中断。本地找到多份同议题结论，请对照原文或重试。',quotes:decisions}
+    :{reason:'模型核对中断，请重试。',quotes:[]}
   const invalid={reason:'未核实同一议题的申请和最终结论，请核对材料后重试。',quotes:[]}
   let result
   try{result=JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1'))}catch{return invalid}
   if(!result||Object.keys(result).sort().join()!=='decision,proposal,status'||
     !['difference','consistent','missing','conflict'].includes(result.status))return invalid
-  const proposals=items.filter(m=>m.purpose==='申请')
-  const records=items.filter(m=>m.purpose==='会议记录')
   const proposal=proposals.flatMap(m=>m.pieces).find(p=>p.id===result.proposal)
   const quotes=proposal?[proposal]:[]
-  if(records.length>1&&proposals.length===1){
-    const decisions=matchingSummaries(proposals,records)
-    if(decisions.length>1)return {reason:'同一议题有多份会议结论，请核实以哪份记录为准。',quotes:decisions}
-  }
+  if(decisions.length>1)return {reason:'同一议题有多份会议结论，请核实以哪份记录为准。',quotes:decisions}
   if(!records.length||result.status==='missing')return {reason:'缺少可核实的会议结论。申请不能作为批准依据。',quotes}
   if(records.length!==1||proposals.length!==1||result.status==='conflict')
     return {reason:'请先确认唯一的申请和会议结论。',quotes}

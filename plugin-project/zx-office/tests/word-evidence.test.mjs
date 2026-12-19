@@ -84,6 +84,11 @@ test('late chair summaries retain source positions and conflicting records are b
     assert.ok(conflict.quotes.includes(late.pieces[2]))
     assert.ok(conflict.quotes.includes(b.pieces[2]))
     assert.equal(late.pieces[2].location,'第 3 行')
+    const interrupted=resolveFinding(null,selected,original)
+    assert.match(interrupted.reason,/中断.*本地/)
+    assert.deepEqual(interrupted.quotes,conflict.quotes)
+    assert.equal(interrupted.replacement,undefined)
+    assert.deepEqual(resolveFinding(null,[a,b],original).quotes,[])
   }
   assert.throws(()=>evidenceScope([source('long','申请'+'申请'.repeat(35000))]),/未送交模型/)
 })

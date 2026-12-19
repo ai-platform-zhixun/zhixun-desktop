@@ -43,7 +43,7 @@ async function suggest(job:Job){
   const settings=await api.getAiSettings()
   signal.throwIfAborted()
   const requestId=crypto.randomUUID()
-  const raw=await new Promise<string>((resolve,reject)=>{
+  const raw=await new Promise<string|null>(resolve=>{
     let value=''
     const finish=()=>{
       off()
@@ -53,7 +53,7 @@ async function suggest(job:Job){
     const cancel=()=>{
       finish()
       void api.aiStreamCancel(requestId).catch(()=>{})
-      reject(Error('生成中断'))
+      resolve(null)
     }
     const timer=setTimeout(cancel,90000)
     const off=api.onAiStream(chunk=>{
@@ -70,7 +70,10 @@ async function suggest(job:Job){
     void api.aiStream({requestId,settings,system,messages:[{role:'user',text:user}],tools:[]}).catch(cancel)
   })
   signal.throwIfAborted()
-  if(action!=='核对依据')return resolveLanguage(raw,original,action)
+  if(action!=='核对依据'){
+    if(raw===null)throw Error('生成中断')
+    return resolveLanguage(raw,original,action)
+  }
   const result=resolveFinding(raw,selected,original)
   if(limited)result.reason='仅核对长材料中的关键片段。'+result.reason
   return result
@@ -141,6 +144,13 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
   },[editor,enabled])
 
   const readRules=()=>Promise.all((only?[]:names).map(name=>askOffice<string>({name})))
+  async function verifyInputs(j:Job){
+    if(j.materials.length){
+      const live=await load()
+      if(live.length!==j.materials.length||live.some((m,i)=>m.digest!==j.materials[i].digest))throw Error()
+    }
+    if(JSON.stringify(await readRules())!==JSON.stringify(j.rules))throw Error()
+  }
   async function start(action:Action,again?:Job){
     if(busy||applying.current||editor.view.composing)return
     if(action==='核对依据'&&only)return clear('核对需要读取材料，请先切换到「参考上下文」。')
@@ -162,9 +172,11 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
       j.rules=await readRules()
       if(active.current!==j)return
       const result=await suggest(j)
+      if(active.current!==j)return
+      if(result.quotes.length)await verifyInputs(j)
       if(active.current===j){
         j.result=result
-        j.retry=!result.replacement&&/未核实|未收到|未能|有变化/.test(result.reason)
+        j.retry=!result.replacement&&/中断|未核实|未收到|未能|有变化/.test(result.reason)
         show({...j})
       }
     }catch(err){
@@ -181,11 +193,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
     if(!j||!value||!j.uniform||applying.current)return
     applying.current=true
     try{
-      if(j.materials.length){
-        const live=await load()
-        if(live.length!==j.materials.length||live.some((m,i)=>m.digest!==j.materials[i].digest))throw Error()
-      }
-      if(JSON.stringify(await readRules())!==JSON.stringify(j.rules))throw Error()
+      await verifyInputs(j)
       if(active.current!==j)return
       if(!current(j)||!editor.isEditable||!window.zxEvidenceReady?.()||busy)throw Error()
       clear()

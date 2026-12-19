@@ -13,6 +13,8 @@
 | 专家审阅 | 先审阅，指出问题位置、原文、证据、影响和建议，不要改正文。 |
 | 确认修改 | 按原始证据更正所有影响选型、安全、合规和审议范围的错误，保留已核定的第一章、申报信息、修订记录和责任分工。 |
 
+在修订记录表仍为原始空白母版时，先核对模型返回的各行。完整记录按五列全相同去重，日期均能识别时按先后排列，同日保持输入顺序。未用行留空。已有人工内容或本轮记录不完整时不自动重排。同版本、同动作、同日的多行仅在材料里有唯一的连续登记原文时合并。登记中的姓名和变更说明必须都已出现在候选行中。缺少依据、出现相互矛盾的登记或日期不一致时保留原行供人工核实。此处理和正文共用一次写入和撤销。
+
 模型的建议供申报方复核。送审前核对制品版本、适用环境、实测偏差、安全和许可意见、责任人和期限。在 Word 中检查目录是否需要更新，再核对分页。原始母版页数不限制成稿页数。
 
 ## 范围与限制
@@ -29,6 +31,6 @@
 - Word 母版位于 `src/templates/open-source-review/template.docx`。母版变更后运行 `py -3 -B src/skills/open-source-review/layout.py`，检查生成的字段、分组和表头，再按 AGENTS.md 用 Word 更新预览。
 - [专属技能](../../../src/skills/open-source-review/SKILL.md)规定业务口径。[区域定位与写入](../../../src/skills/open-source-review/report.ts)控制可修改内容。[分批生成](../../../src/skills/open-source-review/batch.ts)隔离每批可返回的字段。模型不接收评审标准或标准答案。
 - 从办公插件目录运行 `node --test tests/open-source-review.test.mjs` 和 `npm.cmd test`。构建和预览沿用项目既有脚本。隔离候选需设置 `ZX_WORD_EVIDENCE=1`，另行核对安装包目录和 SHA-256。正式预装清单独立管理。
-- [专项场景](../../../tests/word/templates/open-source-review/README.md)与[复评工具](../../../tests/word/evaluator/执行与复评.md)分别检查材料、写作、文件和交付。已设置候选路径、摘要与获准测试模型后，运行 `node scripts/desktop-test.mjs --integrated --live --word-oss --attachments --template=open-source-review --case=F01`。将场景换为 F02、F03、F04 或 E01 至 E03 可单独复测。附件模式以合成文件触发编辑器拖放事件，系统打开与另存通过自动选择器操作。每轮等待上限默认为 450 秒。排查慢响应时可加 `--word-turn-ms=900000`，在工作台证据中分别记录等待上限与实耗。超时样本和延长等待后的结果分开统计。另存前先等待分页稳定。重开后逐段比对编辑器正文、表格形状和单元格内容，保留业务数字。页脚和目录动态页码单独记录，在 Microsoft Word 中复核。
+- [专项场景](../../../tests/word/templates/open-source-review/README.md)与[复评工具](../../../tests/word/evaluator/执行与复评.md)分别检查材料、写作、文件和交付。已设置候选路径、摘要与获准测试模型后，运行 `node scripts/desktop-test.mjs --integrated --live --word-oss --attachments --template=open-source-review --case=F01`。需要独立复验获准的 MiMo Pro 时可追加 `--word-mimo-pro`，通过界面切换并记录所选模型。切换失败即停止，结果与默认模型分开统计。将场景换为 F02、F03、F04 或 E01 至 E03 可单独复测。附件模式以合成文件触发编辑器拖放事件，系统打开与另存通过自动选择器操作。每轮等待上限默认为 450 秒。排查慢响应时可加 `--word-turn-ms=900000`，在工作台证据中分别记录等待上限与实耗。超时样本和延长等待后的结果分开统计。另存前先等待分页稳定。重开后逐段比对编辑器正文、表格形状和单元格内容，保留业务数字。页脚和目录动态页码单独记录，在 Microsoft Word 中复核。
 - 内容验收使用同一轮的另存文件。运行 `py -3 -B tests/word/evaluator/评测.py review $run F01` 获取核稿包，逐项核对原始证据后执行 `py -3 -B tests/word/evaluator/评测.py grade $run F01 $grade`。版本、日期、预算、许可对象和启动条件跨章不一致时，保留不通过记录。分项补测不替代整篇验收。
 - 对已完成且原件摘要一致的运行记录执行 `pwsh -NoProfile -File tests/word/templates/open-source-review/word-check.ps1 -Run $run`，其中 `$run` 为客户端输出的轮次名。程序仅在临时副本中更新目录、重分页并试改表格。结果记录于该轮证据目录，原稿保持不变。

@@ -44,6 +44,9 @@ export class WordHistory {
   // Lazy setup keeps the existing save and recovery store usable if setup fails.
   private materialTable(){
     this.db.exec('CREATE TABLE IF NOT EXISTS word_sources_v1 (doc TEXT PRIMARY KEY, links BLOB NOT NULL)')
+    const columns=this.db.prepare('PRAGMA table_info(word_sources_v1)').all()
+    if(columns.length!==2||!columns.some(c=>c.name==='doc'&&c.type==='TEXT'&&c.pk===1)||
+       !columns.some(c=>c.name==='links'&&c.type==='BLOB'&&c.notnull===1))throw Error('文档附件关联版本不兼容。')
   }
   sourceLinks(doc:string):{path:string;digest:string;identity:string}[]{
     this.materialTable()
@@ -58,7 +61,7 @@ export class WordHistory {
     if(!links.length){this.db.prepare('DELETE FROM word_sources_v1 WHERE doc=?').run(doc);return}
     if(links.length>12)throw Error('附件过多。')
     const data=this.protection.encryptString(JSON.stringify({doc,links}))
-    this.db.prepare('INSERT OR REPLACE INTO word_sources_v1 VALUES(?,?)').run(doc,data)
+    this.db.prepare('INSERT OR REPLACE INTO word_sources_v1(doc,links) VALUES(?,?)').run(doc,data)
   }
 
   /** @param v Complete DOCX and a bounded text preview. @returns Opaque version ID. */

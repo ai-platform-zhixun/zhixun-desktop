@@ -140,3 +140,26 @@ test('Word source links survive reopen, are sealed to a single document and remo
     assert.deepEqual(store.sourceLinks('one'),[])
   }finally{store.close();rmSync(dir,{recursive:true,force:true})}
 })
+
+test('incompatible material storage cannot overwrite links or break draft recovery',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'zx-links-upgrade-'))
+  const path=join(dir,'history.sqlite')
+  try{
+    const legacy=new DatabaseSync(path)
+    try{
+      legacy.exec("CREATE TABLE word_sources_v1(doc TEXT PRIMARY KEY, legacy TEXT); INSERT INTO word_sources_v1 VALUES('doc','preserve')")
+    }finally{legacy.close()}
+    const store=new WordHistory(path,protection)
+    try{
+      const snapshot=store.put(version)
+      assert.throws(()=>store.sourceLinks('doc'))
+      assert.throws(()=>store.setSourceLinks('doc',[{path:'a.txt',identity:'id',digest:'a'.repeat(64)}]))
+      assert.throws(()=>store.setSourceLinks('doc',[]))
+      assert.equal(store.read(snapshot).text,version.text)
+      assert.equal(store.read(store.put({...version,text:'手工补写'})).text,'手工补写')
+    }finally{store.close()}
+    const db=new DatabaseSync(path,{readOnly:true})
+    try{assert.equal(db.prepare('SELECT legacy FROM word_sources_v1').get()?.legacy,'preserve')}
+    finally{db.close()}
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})

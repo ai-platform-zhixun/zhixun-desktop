@@ -145,7 +145,8 @@ try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
-  if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')||process.argv.includes('--word-oss')&&live){
+  const handoff=process.argv.includes('--word-handoff')
+  if(handoff||process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')||process.argv.includes('--word-oss')&&live){
     assert.ok(integrated&&live,'Use the isolated candidate and approved model')
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
@@ -345,8 +346,8 @@ try {
     }
     await enterWorkbench(drawer.getByRole('button',{name:/代码知识工作台/}))
     await page.locator('.ck-app').waitFor()
-    if(process.argv.includes('--models')){
-      // A model/history test exercises panel navigation without waiting for an unrelated source index.
+    if(process.argv.includes('--models')||process.argv.some(arg=>arg.startsWith('--word-'))){
+      // These probes exercise panel navigation without waiting for the code index.
       await page.locator('.ck-app').getByRole('heading',{name:'代码知识工作台'}).waitFor()
     }else{
       await page.getByRole('button',{name:'员工配置怎么回退？'}).waitFor({timeout:35000})
@@ -482,7 +483,13 @@ try {
     console.log('PASS temporary sidebar collapse from home and pinned shortcut, restored width',originalWidth)
     console.log('PASS unified home, professional pages, templates, pin, move, top, shortcut, unpin and reset')
   }
-  if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')){
+  if(process.argv.includes('--word-fallback')){
+    assert.ok(skipKey&&!live&&!handoff)
+    await select('Word')
+    const {verifyFallback}=await import('./word-handoff-test.mjs')
+    await verifyFallback(page)
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')){
     const {verifyWordEvidence}=await import('./word-evidence-test.mjs')
     await select('Word')
     await verifyWordEvidence({page,draft:process.argv.includes('--word-draft')})
@@ -535,23 +542,26 @@ try {
     for(const [i,path] of paths.entries())assert.deepEqual(await readFile(path),await readFile(sources[i]))
     console.log('PASS original files unchanged')
     assert.equal(await digest(),expected)
-  }else if(process.argv.includes('--markdown-transfer')){
+  }else if(handoff||process.argv.includes('--markdown-transfer')){
     assert.ok(integrated&&live,'Use an isolated preview and the approved model')
     if(await page.locator('.zx-start').isVisible())await page.getByRole('button',{name:'返回智询',exact:true}).click()
     const marker='ZX-MD-'+randomUUID().slice(0,8)
     const input=page.locator('[data-composer-input][contenteditable=true]:visible').first()
-    await input.fill('只在当前工作区新建一个 UTF-8 文件 '+marker+'.md，用 Markdown 一级标题写“经营会议纪要”，另起一段写“测试标记 '+marker+'”。调用 present 工具交付这一个文件。不要访问其他文件，不要联网。')
+    const pilot=handoff?await import('./word-handoff-test.mjs'):null
+    const body=pilot?await pilot.task():'另起一段写“测试标记 '+marker+'”。'
+    await input.fill('只在当前工作区新建一个 UTF-8 文件 '+marker+'.md，用 Markdown 一级标题写“经营会议纪要”。'+body+'调用 present 工具交付这一个文件。不要访问其他文件，不要联网。')
     await page.getByRole('button',{name:/^(发送消息|发送|Send(?: message)?)(?:\s|$)/iu}).first().click()
     const card=page.locator('[data-presented-files-row]').filter({hasText:marker})
     await card.waitFor({timeout:90000})
     await card.getByRole('button',{name:'转为 Word 草稿',exact:true}).click()
     const draft=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
     await draft.getByText('经营会议纪要').first().waitFor()
-    await draft.getByText(marker,{exact:false}).first().waitFor()
+    if(!pilot)await draft.getByText(marker,{exact:false}).first().waitFor()
     await expectCollapsed()
     await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
+    if(pilot)await pilot.verify({page,select,profile,marker})
+    else console.log('PASS generated Markdown card to unsaved Word, heading and unique marker retained')
     assert.equal(await digest(),expected)
-    console.log('PASS generated Markdown card to unsaved Word, heading and unique marker retained')
   }else if(process.argv.includes('--deck')){
     assert.ok(live,'The blank-deck acceptance requires an authorized real model')
     await select('PPT')

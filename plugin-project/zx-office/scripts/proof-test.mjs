@@ -60,7 +60,7 @@ export async function verifyProof({page,frame,editor,composer,out}){
           await new Promise(resolve=>{window.finishSelection=resolve})
         }
         const lastUser=request.messages.findLastIndex(m=>m.role==='user')
-        if(request.messages.slice(lastUser+1).some(m=>m.role==='tool')||!request.tools.length)emit({type:'delta',text:'完成修改'})
+        if(window.replyOnly||request.messages.slice(lastUser+1).some(m=>m.role==='tool')||!request.tools.length)emit({type:'delta',text:'完成修改'})
         else{
           const call=(name,input)=>emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name,input}})
           if(request.zxSelectionOnly||request.tools.some(t=>t.name==='replace_selection')&&!request.tools.some(t=>t.name==='insert_content')){
@@ -135,6 +135,15 @@ export async function verifyProof({page,frame,editor,composer,out}){
   assert.match(JSON.stringify(question.messages),/付款/)
   assert.equal(await read.inputValue(),'nearby')
   console.log('PASS full-document reference, read-only question, whole rewrite blocked')
+  const original=await editor.innerText()
+  await editor.evaluate(()=>{window.replyOnly=true})
+  await send('把选区改为南京')
+  await dock.getByText(/选区未修改/).last().waitFor()
+  await busy.waitFor({state:'detached'})
+  assert.deepEqual(await editor.evaluate(()=>window.sent.at(-1).tools.map(t=>t.name)),['replace_selection'])
+  assert.equal(await editor.innerText(),original)
+  await editor.evaluate(()=>{delete window.replyOnly})
+  console.log('PASS plain reply without a tool call explicitly marked as unapplied')
   const delayedEdit=async()=>{
     await editor.evaluate(()=>{window.sent=[];window.holdSelection=true;delete window.finishSelection})
     await send('替换为南京')

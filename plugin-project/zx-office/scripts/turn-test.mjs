@@ -86,16 +86,22 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   }
   const first=turn.first()
   const submit=async (message,n)=>{
+    // Reviewing a change selects its text. These four instructions all target the document.
+    const clear=frame.locator('.ai-scope-clear')
+    if(await clear.isVisible())await clear.click()
+    await clear.waitFor({state:'hidden'})
     const expected=(await turn.count())+1
     await composer.fill(message)
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').nth(n-1).waitFor()
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:240000})
-    await turn.nth(expected-1).waitFor({timeout:12000})
-    await marks()
-    if(await turn.count()!==expected){
-      console.log('Response', (await frame.locator('.ai-dock').innerText()).slice(-330))
+    try{
+      await turn.nth(expected-1).waitFor({timeout:12000})
+    }catch(error){
+      console.log('Review turn missing',expected,(await frame.locator('.ai-dock').innerText()).slice(-330))
+      throw error
     }
+    await marks()
     assert.equal(await turn.count(),expected)
   }
   const capture=async(name)=>{
@@ -294,8 +300,6 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   }
   if(await toggle.getAttribute('aria-expanded')==='true')await toggle.click()
   if(!live){
-    await editor.focus()
-    await page.keyboard.press('Control+End')
     await submit('请在最后一段后另加一句“双方另行复核。”',2)
     await page.emulateMedia({colorScheme:'dark'})
     await frame.locator('html').evaluate(el=>{el.dataset.theme='dark'})

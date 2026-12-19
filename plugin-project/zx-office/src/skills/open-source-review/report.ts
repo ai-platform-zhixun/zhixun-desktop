@@ -1,6 +1,7 @@
 import type {Editor} from '@tiptap/core'
 import type {Node as Block} from '@tiptap/pm/model'
 import layout from './layout.json' with {type:'json'}
+import {orderedRevisions} from './revisions.ts'
 import type {Material} from '../../word-evidence.ts'
 
 export const reviewSkill='开源技术准入评估'
@@ -65,6 +66,29 @@ export function locate(doc:Block):Row[]|undefined{
 }
 
 const isBlank=(c:Cell)=>!c.value.trim()||c.value.includes('【')
+
+// Reorder only complete records on a fresh template. Any existing manual
+// content fixes the position of every row, even during an explicit rewrite.
+function orderNewHistory(rows:Row[],changes:Map<Cell,string>,materials:Material[]){
+  const history=rows.filter(row=>row.key.startsWith('T1R'))
+  const template=layout.find(item=>item.table===1)?.rows
+  if(!template||history.length!==template.length-1)return
+  const records:string[][]=[]
+  for(const [i,row] of history.entries()){
+    if(row.cells.length!==5||row.cells.some((c,j)=>c.value.trim()!==template[i+1][j]))return
+    const values=row.cells.map(c=>changes.get(c)??'')
+    if(!values.some(Boolean))continue
+    if(!values.every(Boolean))return
+    records.push(values)
+  }
+  const ordered=orderedRevisions(records,materials)
+  history.forEach((row,r)=>row.cells.forEach((cell,c)=>{
+    const value=ordered[r]?.[c]
+    if(value)changes.set(cell,value)
+    else changes.delete(cell)
+  }))
+}
+
 const headings=['必要性','选型','合规','管理','风险','审议']
 export function scope(rows:Row[],request:string){
   const q=compact(request)
@@ -149,6 +173,7 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
       pending.delete(key)
     }
     if(errors.length)return failed('暂未写入。请只补齐剩余字段。精简到每格100字以内，去掉填报括号，勿虚构会议决定。'+errors.slice(0,10).join('、'))
+    orderNewHistory(all,changes,materials)
     if(!changes.size)return failed('没有需要修改的内容。')
     const tr=editor.state.tr
     for(const [c,v] of [...changes].sort(([a],[b])=>b.from-a.from)){

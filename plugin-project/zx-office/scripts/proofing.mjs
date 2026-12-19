@@ -24,6 +24,14 @@ export function withProofing(file,code,replace){
     return "import {AiScopeGuardExtension} from 'zx:guard'\nimport {GrammarMarksExtension} from 'zx:marks'\n"+code
   }
   if(file.endsWith('/components/ContextMenu.tsx')){
+    change("          {item(t('appSynonyms'), {",`          {hasSelection && new URL(location.href).searchParams.get('zxEvidence')==='1' &&
+            item('核对依据', {
+              disabled: isRedactedSelection || !editor.isEditable,
+              ai: true,
+              key: 'Ctrl+Alt+L',
+              onClick: run(() => window.dispatchEvent(new CustomEvent('zx-word-suggest',{detail:'核对依据'}))),
+            })}
+          {item(t('appSynonyms'), {`)
     change('disabled: !synonymText,','disabled: !synonymText || isRedactedSelection || !editor.isEditable,')
     change("onAiPreset(t('appSynonymsPrompt', { text: synonymText }))","showSynonyms(editor,synonymText,from,to,menu.x,menu.y)")
     return 'import {showSynonyms} from '+entry+'\n'+code
@@ -85,6 +93,8 @@ async function zxExecute(editor,call,setup,execute){
             if(target.doc!==current.doc||!target.selection.eq(current.selection)){
               notice.current='原文或选区已变化，未修改正文。请重新选择后发送。'
               unsafeReplay.current=true
+            }else if(!notice.current&&!truncated){
+              notice.current='选区未修改。'+(baseText?'以下是模型答复：\\n'+baseText:'请重新发送。')
             }
           }
           const finalText = notice.current || (truncated`)

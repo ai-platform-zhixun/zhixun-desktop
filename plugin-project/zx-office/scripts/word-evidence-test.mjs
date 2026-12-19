@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {nativePicker} from './native-picker.mjs'
 import assert from 'node:assert/strict'
 import {basename,join,resolve} from 'node:path'
-import {readFile,copyFile,appendFile,unlink} from 'node:fs/promises'
+import {readFile,copyFile,appendFile,unlink,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 
 const digest=async file=>createHash('sha256').update(await readFile(file)).digest('hex')
@@ -121,7 +121,17 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const probes=()=>editor.evaluate(()=>window.probes)
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
-  if(draft)return verifyDraft({page,frame,editor,home,probes})
+  if(draft){
+    const uploads=[]
+    try{
+      for(const [i,ext] of ['docx','txt'].entries()){
+        const path=join(out,'cowriting-draft-'+randomUUID()+'.'+ext)
+        await writeFile(path,await readFile(files[i]),{flag:'wx'})
+        uploads.push(path)
+      }
+      return await verifyDraft({page,frame,editor,home,probes,uploads})
+    }finally{await Promise.all(uploads.map(path=>unlink(path)))}
+  }
   await target.click()
   await page.keyboard.press('Home')
   await page.keyboard.press('Shift+End')
@@ -175,12 +185,22 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   await trigger.click()
   await card.getByText(/请先切换/).waitFor()
   await card.getByText('关闭',{exact:true}).click()
+  await contextCheck(editor,frame)
+  await card.getByText(/请先切换/).waitFor()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+Alt+l')
+  await card.getByText(/请先切换/).waitFor()
+  await page.keyboard.press('Escape')
+  assert.equal(await strict.inputValue(),'selected')
   await strict.selectOption('nearby')
   assert.equal((await probes()).length,0)
-  const run=async(record,review)=>{
+  console.log('PASS strict selection blocks evidence on toolbar, context menu and keyboard before sending')
+  const run=async(record,review,viaMenu=false)=>{
     const count=(await probes()).length
     const start=performance.now()
-    await (await choose()).click()
+    const trigger=await choose()
+    if(viaMenu)await contextCheck(editor,frame)
+    else await trigger.click()
     await card.waitFor()
     await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
     console.log('result',Math.round(performance.now()-start),'ms',await card.locator('strong').innerText(),(await probes()).at(-1))
@@ -213,7 +233,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   console.log('PASS D02 no approval from proposal alone')
   await drop()
   await chip('B-会议转录.txt').waitFor()
-  await run(true,0)
+  await run(true,0,true)
   const suggestion='会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
   assert.ok((await card.innerText()).includes(suggestion))
   for(const label of ['A-上会报告.docx · 第 3 段','B-会议转录.txt · 第 4 行'])await card.getByText(label).click()
@@ -229,7 +249,19 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
       assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth))
     }
   }finally{await cdp.send('Emulation.clearDeviceMetricsOverride');await cdp.detach()}
-  await card.getByText('忽略').click()
+  const scroll=()=>editor.evaluate(el=>{
+    const offsets=[]
+    for(let p=el;p;p=p.parentElement)if(p.scrollHeight>p.clientHeight)offsets.push(p.scrollTop)
+    return offsets
+  })
+  const before=await scroll()
+  await page.keyboard.press('F6')
+  assert.ok(await card.evaluate(el=>el===document.activeElement))
+  await page.keyboard.press('Escape')
+  await card.waitFor({state:'detached'})
+  assert.ok(await editor.evaluate(el=>el.contains(document.activeElement)))
+  assert.deepEqual(await scroll(),before)
+  console.log('PASS right-click, evidence, keyboard return to editor without scrolling')
   assert.equal(await editor.innerText(),original)
   console.log('PASS D01 correct final decision and source locations, ignore unchanged')
   if(replay){
@@ -313,13 +345,21 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   console.log('PASS native save as, fresh document and reopen SHA256',sha)
 }
 
-async function verifyDraft({page,frame,editor,home,probes}){
+async function contextCheck(editor,frame){
+  const position=await editor.evaluate(el=>{
+    const rect=getSelection().getRangeAt(0).getClientRects()[0]
+    const bounds=el.getBoundingClientRect()
+    return {x:rect.left+rect.width/2-bounds.left-el.clientLeft,y:rect.top+rect.height/2-bounds.top-el.clientTop}
+  })
+  await editor.click({button:'right',position})
+  await frame.locator('.ctx-item').filter({hasText:'核对依据'}).click({timeout:4000})
+}
+
+async function verifyDraft({page,frame,editor,home,probes,uploads}){
   const panel=frame.locator('.ai-dock')
   const chips=panel.locator('.ai-attachment-card')
   const original=await editor.innerText()
-  const uploads=['cowriting-draft-A.docx','cowriting-draft-B.txt'].map(name=>join(out,name))
   for(const [i,file] of uploads.entries()){
-    await copyFile(files[i],file)
     assert.equal(await digest(file),expected[i])
     await frame.locator('.ai-plus-btn:visible').first().click()
     await Promise.all([frame.locator('.ai-plus-item').first().click(),nativePicker(file)])
@@ -441,24 +481,28 @@ async function verifyDraft({page,frame,editor,home,probes}){
   await chips.nth(1).waitFor({state:'detached'})
   const offset=(await requests()).length
   await send('只回答当前附件中的项目组申请涉及几个系统，不改正文。')
+  await panel.getByRole('button',{name:'新对话',exact:true}).click()
+  await panel.locator('.ai-msg-user').first().waitFor({state:'detached'})
+  assert.equal(await chips.count(),1)
+  const next=(await requests()).length
+  assert.ok(next>offset)
+  await send('只回答当前上会报告的申请数量，不改正文。')
   const after=(await requests()).slice(offset)
-  console.log('After removal',after)
-  assert.ok(after.length&&after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.tools.length))
+  assert.ok((await requests()).length>next)
+  console.log('After removal in original and new chats',after)
+  assert.ok(after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.tools.length))
   assert.equal(await editor.innerText(),before)
   assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
   assert.equal(await digest(saved),sha)
   console.log('PASS removed transcript omitted from next request and disk unchanged')
   const count=(await requests()).length
   const composer=panel.locator('textarea:visible').first()
-  try{
-    await appendFile(uploads[0],'synthetic-change')
-    await composer.fill('请根据附件补充申请范围。')
-    await composer.press('Enter')
-    await panel.getByText(/未发送。请检查附件/).first().waitFor()
-    assert.equal((await requests()).length,count)
-    assert.equal(await editor.innerText(),before)
-  }finally{await copyFile(files[0],uploads[0])}
-  assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
+  await appendFile(uploads[0],'synthetic-change')
+  await composer.fill('请根据附件补充申请范围。')
+  await composer.press('Enter')
+  await panel.getByText(/未发送。请检查附件/).first().waitFor()
+  assert.equal((await requests()).length,count)
+  assert.equal(await editor.innerText(),before)
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   console.log('PASS modified disposable file blocked before model, source hashes verified')
 }
