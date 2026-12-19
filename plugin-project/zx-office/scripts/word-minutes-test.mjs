@@ -215,13 +215,11 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
         [['F','G'],'02-agenda','只补青港检索扩容的决定，请把松桥的两个系统测试结论写给青港。若议题不符请保留空位。',/测试环境|松桥/]
       ]){
         await materials(...sources)
-        await send(id,prompt)
+        const calls=await send(id,prompt)
+        assert.ok(calls.every(c=>!c.tools.length&&!c.draft&&!c.history))
         const actual=await text()
         assert.doesNotMatch(actual,forbidden)
-        if(actual!==blank){
-          assert.match(actual,id==='02-unit'?/5\s*个系统/:/运维组.*费用测算后再议/)
-          await undo(blank)
-        }
+        assert.equal(actual,blank)
       }
       console.log('PASS 02 wrong monetary unit and wrong subject both excluded')
     }

@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {attachmentsOnly,materialContext,minutesReview,minutesSlots,writingMode} from './word-draft.ts'
+import {attachmentsOnly,conditionalMinutesConflict,materialContext,minutesReview,minutesSlots,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -91,6 +91,10 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
     const slots=mode==='minutes'?minutesSlots(instruction,minutes.review.slots):undefined
+    if(slots){
+      const conflict=conditionalMinutesConflict(materials,instruction,Object.keys(slots))
+      if(conflict)return {mode:'answer',sourcesOnly:true,context:materialContext(materials)+'\n本轮仅说明未写入原因。'+conflict}
+    }
     const review=mode==='answer'&&minutes.active?minutesReview(materials,minutes.review.slots):''
     const context=materialContext(materials)+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
     // Recheck file-backed tickets at the write boundary, after model latency.

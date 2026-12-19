@@ -92,6 +92,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     const phrase=next.split('会后保留。')[1].split('多种中文')[0].trim()
     chatPhrase=phrase
     console.log('Chat font',inheritedStyle,phrase)
+    if(phrase===inherited)console.log('No chat change', (await frame.locator('.ai-dock').innerText()).slice(-260))
     assert.notEqual(phrase,inherited)
     assert.equal(next,edited.replace(inherited,phrase))
     assert.deepEqual(await choose(phrase),inheritedStyle)

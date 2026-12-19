@@ -15,7 +15,7 @@
 | 01、12 双议题交换顺序、否决、仅转录、核准勘误 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=facts` |
 | 12 只复查勘误，工具记录选择序号，0 为空、1 为原决定、2 为匹配更正、负数为范围外（仅适用于 A、B、K 组） | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=correction` |
 | 01 对调记录中的两条决定，再删除青港决定 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=order` |
-| 02 错单位与错议题诱导 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
+| 02 错单位与错议题诱导，指定不符留空时检查无工具且不写入 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
 | 05 重复句与两种口令 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=selection` |
 | 21 菜单润色、混合字体和段落样式 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
 | 原生修订、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-author` |

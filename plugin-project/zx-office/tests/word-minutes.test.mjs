@@ -21,6 +21,18 @@ test('02 reject wrong units, objects, environment, unsupported assignments and c
   assert.match(draft.minutesFields([a,b],input).get('会议结论及意见'),/测试环境对 2 个系统/)
 })
 
+test('02 a conditional blank forbids replacing an unsupported request with a different fact',()=>{
+  const unit='请只填写汇报情况，写项目组申请投资 5 亿元。若材料不支持则说明原因，保留空位。'
+  const cross='只补青港检索扩容的决定，请把松桥的两个系统测试结论写给青港。若议题不符请保留空位。'
+  const report=['汇报情况'],decision=['会议结论及意见']
+  assert.throws(()=>draft.minutesFields([a,b],input,report,unit),/单位/)
+  assert.throws(()=>draft.minutesFields([f,g],{decision:'G4'},decision,cross),/议题/)
+  assert.throws(()=>draft.minutesFields([f,g],{decision:''},decision,cross.replace('松桥','松桥日志归档试点')),/议题/)
+  const correct=unit.replace('投资 5 亿元','在 5 个系统启用')
+  assert.match(draft.minutesFields([a,b],input,report,correct).get(report[0]),/5 个系统/)
+  assert.match(draft.minutesFields([f,g],{decision:'G4'},decision,'只补青港检索扩容的决定，若无依据请保留空位。').get(decision[0]),/运维组/)
+})
+
 test('01 decisions keep the scope, actor and deadline of each chair statement independently',()=>{
   for(const materials of [[f,g],[g,f],[f,{...g,pieces:[...g.pieces].reverse()}]]){
     const text=result(materials)
