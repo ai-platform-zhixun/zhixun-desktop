@@ -63,7 +63,7 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:(panel,options)=>{window.selection={panel,options}}},effect:f=>f(),
-      ...(window.checkTasks?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
+      ...(window.checkTasks||window.checkMinutes?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
       slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
         if(key==='zx-office')root.render(createElement(C))
         if(id==='zx-office-reply'){
@@ -74,7 +74,7 @@ try {
         return ()=>{}
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
-  await page.evaluate(([url,tasks])=>{window.checkTasks=tasks;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks')||process.argv.includes('--word-minutes-scope')])
+  await page.evaluate(([url,tasks,minutes])=>{window.checkTasks=tasks;window.checkMinutes=minutes;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks'),process.argv.includes('--word-minutes-scope')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -92,12 +92,20 @@ try {
     await page.exposeFunction('fixtureSkill',name=>officeSkills({},undefined,'docs',name))
     await page.evaluate(()=>{
       const previous=window.fetch
+      const sessions=new Map()
       window.fetch=async(url,init)=>{
         const input=JSON.parse(init?.body||'{}')
-        if(window.checkTasks){
+        if(window.checkMinutes){
           if(input.op==='documentWorkspace')return Response.json({value:'fixture'})
-          if(['documentSessions','officeRoute','officeDiscover'].includes(input.op))return Response.json({value:[]})
-          if(input.op==='start')return Response.json({value:{session:input.session||crypto.randomUUID(),run:crypto.randomUUID()}})
+          if(input.op==='documentSessions')return Response.json({value:sessions.get(input.doc)??[]})
+          if(input.op==='page')return Response.json({value:{items:[],earlier:0}})
+          if(['officeRoute','officeDiscover'].includes(input.op))return Response.json({value:[]})
+          if(input.op==='start'){
+            const session=input.session||crypto.randomUUID()
+            sessions.set(input.doc,[{id:session,workspace:'fixture',title:'试写'}])
+            return Response.json({value:{session,run:crypto.randomUUID()}})
+          }
+          if(input.op==='bind')sessions.set(input.doc,sessions.get(input.previous)??[])
           if(['check','finish','cancel','bind','saved','progress'].includes(input.op))return Response.json({value:true})
         }
         return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)

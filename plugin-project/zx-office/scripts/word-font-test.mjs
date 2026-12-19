@@ -69,8 +69,16 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   }))
   await card.getByRole('button',{name:'采用'}).click({timeout:5000})
   const edited=await editor.innerText()
-  assert.notEqual(edited,original)
   if(tracked){
+    // A deletion-only change keeps all original characters visible as markup.
+    const accepted=()=>editor.evaluate(el=>{
+      const copy=el.cloneNode(true)
+      copy.querySelectorAll('[data-del-author="智询"]').forEach(node=>node.remove())
+      return copy.querySelector('p').textContent
+    })
+    const result=await accepted()
+    assert.notEqual(result,'会前保留。'+sentence+'会后保留。')
+    assert.match(result,/^会前保留。.*5\s*个系统.*会后保留。$/)
     const revisions=editor.locator('[data-ins-author="智询"],[data-del-author="智询"]')
     const styles=()=>revisions.evaluateAll(nodes=>nodes.flatMap(node=>{
       const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT)
@@ -83,6 +91,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     }))
     const verify=async()=>{
       await revisions.first().waitFor({state:'attached'})
+      assert.equal(await accepted(),result)
       const runs=await styles()
       console.log('Revision font runs',runs.length,'insertions',await editor.locator('[data-ins-author="智询"]').count())
       assert.ok(runs.length)
@@ -106,6 +115,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     console.log('PASS tracked font undo, redo, save and reopen',basename(saved))
     return
   }
+  assert.notEqual(edited,original)
   let replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
   assert.equal(edited,original.replace(sentence,replacement))
   assert.deepEqual(await choose(replacement),before)
