@@ -70,3 +70,7 @@ node scripts/evidence-trial.mjs
 ```
 
 实验脚本不随插件打包。岗位语料、客户问法、评测记录仅保留在本地。
+
+## 从问一批材料到查看处理结果
+
+[BigQuery 清洗建议](https://docs.cloud.google.com/bigquery/docs/data-prep-get-suggestions?hl=en)支持按上下文建议、预览和应用。[Gemini Notebook](https://support.google.com/gemininotebook/answer/16179559)用选定来源和可回看的引文支持追问。制度治理借用这两个交互，把批次问题变成有出处的核对清单，再用相同的切条规则提前看处理结果。模型分析与员工签收分开。

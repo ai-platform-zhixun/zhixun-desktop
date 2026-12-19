@@ -31,6 +31,7 @@ function exportReport(s:State){
 type Props={onBack():void;onAsk?:(prompt:string)=>boolean}
 export function Workbench({onBack,onAsk}:Props){
   const [library,setLibrary]=useState(false)
+  const [report,setReport]=useState<Result['survey']>()
   const [receipt,setReceipt]=useState<Receipt>()
   const [result,setResult]=useState<Result>()
   const [busy,setBusy]=useState(false)
@@ -182,6 +183,8 @@ export function Workbench({onBack,onAsk}:Props){
         output=await send('switch',{id:fields.continueWith})
       }
       const s=output.state
+      if(action==='assist'&&fields.line&&output.state.thread?.at(-1)?.speaker==='本机检查')setChat(true)
+      if(output.survey)setReport(output.survey)
       if(output.answer)setAnswer(output.answer)
       if(['extract','prepare'].includes(action))setChat(false)
       if(action==='grade')setIndex(nextReview(s.rows,compareRuns(s)?.regressed))
@@ -190,12 +193,16 @@ export function Workbench({onBack,onAsk}:Props){
         setLibrary(!!output.showLibrary)
         if(!preflight.current&&(!output.showLibrary||action==='load'))setReceipt(undefined)
         setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setFocus(undefined);setQuote(undefined);if(fields.continueWith||!['confirm','reopen','reset'].includes(action))setChat(false)
+        if(action==='switch'&&typeof fields.line==='number'){
+          setView(s.step===1&&s.clean?1:0)
+          setFocus({line:fields.line});setQuote(fields.line)
+        }
         setAnswer(undefined);setQuery('');setIndex(nextReview(s.rows,compareRuns(s)?.regressed));setDoc('')
         scroll.current?.scrollTo(0,0)
       }
       return true
     }catch(e){if(!abort.signal.aborted){
-        if(['ingest','ask','evaluate','confirm','assist'].includes(action)&&current?.mode==='remote'){
+        if(['ingest','ask','evaluate','confirm','assist','verifySurvey'].includes(action)&&current?.mode==='remote'){
           try{
             const sync=await send('load',{checkTask:true})
             setView(Math.min(sync.state.step,5))
@@ -225,7 +232,7 @@ export function Workbench({onBack,onAsk}:Props){
     if(!focus)return
     const main=scroll.current
     const target=main?.querySelector<HTMLElement>('[data-gv-line="'+focus.line+'"]')
-    if(view===1&&state?.clean)main?.querySelector('.gv-review-pane')?.scrollIntoView({block:'nearest'})
+    if(view===1&&state?.clean)main?.querySelector('.gv-desk')?.scrollIntoView({block:'start'})
     else if(target)target.scrollIntoView({block:'center'})
     else if(view===0){
       const area=main?.querySelector<HTMLTextAreaElement>('#gov-body')
@@ -286,9 +293,9 @@ export function Workbench({onBack,onAsk}:Props){
         <button disabled={navigating} aria-pressed={!pilot&&!library} onClick={()=>changeLane('new')}>实库治理</button>
         <button disabled={navigating} aria-pressed={pilot&&!library} onClick={()=>changeLane('pilot')}>公开制度演练</button>
       </div>
-      <button disabled={navigating} onClick={()=>changeLane(library?'library':'load')}>刷新</button>
+      <button aria-label="刷新" title="刷新" disabled={navigating} onClick={()=>changeLane(library?'library':'load')}><svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg></button>
     </header>
-    {library?<>{error&&<div role="alert">{error}</div>}<Library items={result.library??[]} model={result.model} busy={busy} receipt={receipt} run={run} skip={()=>preflight.current?.abort()}/></>:<div className={'gv-body'+(chat?' gv-chat-open':'')}>
+    {library?<>{error&&<div role="alert">{error}</div>}<Library report={report} clear={()=>setReport(undefined)} items={result.library??[]} model={result.model} busy={busy} receipt={receipt} run={run} skip={()=>preflight.current?.abort()}/></>:<div className={'gv-body'+(chat?' gv-chat-open':'')}>
       <Copilot key={s.task??s.mode} result={result} view={view} busy={busy} dirty={dirty} unsavedLine={unsavedLine} answer={answer} line={quote}
         focus={locate} clear={()=>setQuote(undefined)} resume={()=>choose(active)} run={run} onAsk={onAsk} error={error}/>
       <div className="gv-work">
@@ -303,7 +310,7 @@ export function Workbench({onBack,onAsk}:Props){
         <div className="gv-between gv-heading">
           <div>
             <strong>{pilot?'公开制度演练':result.connected?'WeKnora 已配置':'未配置 WeKnora'}</strong>
-            <small>　{pilot?'节选释义，仅在本机演练':s.events[0]?.detail||'仅写入授权候选库'}</small>
+            <small>　{pilot?'节选释义，仅在本机演练':view===1&&s.clean?'清洗修改仅在本机留存':s.events[0]?.detail||'仅写入授权候选库'}</small>
           </div>
           <div className="gv-tools">
             {!!s.original&&view===0&&<button onClick={showFields}>核对登记信息</button>}

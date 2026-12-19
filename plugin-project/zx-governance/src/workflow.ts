@@ -1,3 +1,4 @@
+import {survey} from './survey.ts'
 import {scan,prepare,prioritize} from './triage.ts'
 import {randomUUID} from 'node:crypto'
 import {inspectText,checkDecision,finalize,suggest,extractFields,pageSequence} from './cleaning.ts'
@@ -88,7 +89,7 @@ export function openWorkbench(file:string, options:Options={}) {
   db.exec("INSERT OR IGNORE INTO meta VALUES(3,'auto')")
   const active=db.prepare('SELECT lane FROM meta WHERE id=?')
   const select=db.prepare('UPDATE meta SET lane=? WHERE id=?')
-  const summaries=db.prepare(`SELECT lane AS id,json_extract(data,'$.source.title') AS title,
+  const summaries=db.prepare(`SELECT lane AS id,rev,json_extract(data,'$.original') AS original,json_extract(data,'$.source.title') AS title,
     json_extract(data,'$.source.version') AS version,json_extract(data,'$.source.filename') AS filename,
     json_extract(data,'$.step') AS step,json_extract(data,'$.hold') AS hold,
     json_extract(data,'$.scan') AS scan,json_array_length(data,'$.clean.suggestions') AS suggestions,
@@ -150,6 +151,7 @@ export function openWorkbench(file:string, options:Options={}) {
         }else{
           lane=field(input.id,80)
           ensure((lane==='remote'||lane.startsWith('remote:'))&&get.get(lane),'未找到此任务。')
+          if(input.evidenceRevision!==undefined)ensure(input.evidenceRevision===get.get(lane)?.rev,'材料已有更新，请重新检查。')
         }
       }
       const row=get.get(lane)
@@ -162,7 +164,7 @@ export function openWorkbench(file:string, options:Options={}) {
       const engine=remote?sha(JSON.stringify([options.endpoint,s.kb,s.doc,model?.id,'extract-v1'])):'local-v1'
       const output:Result={state:s,connected:Boolean(api),model:model?.id??''}
       function refreshLibrary(){
-        if(remote)output.library=summaries.all().map(item=>({id:String(item.id),title:String(item.title??''),version:String(item.version??''),
+        if(remote)output.library=summaries.all().map(item=>({id:String(item.id),locked:!!item.original,revision:Number(item.rev),title:String(item.title??''),version:String(item.version??''),
           scan:item.scan?JSON.parse(String(item.scan)):Number(item.step)<=1?legacyScan(String(item.id)):undefined,ai:Number(item.suggestions??item.prepared??0),warning:String(item.warning??''),
           filename:String(item.filename??''),at:String(item.at??''),step:Number(item.step),hold:!!item.hold,pending:Number(item.pending??0)}))
       }
@@ -226,6 +228,27 @@ export function openWorkbench(file:string, options:Options={}) {
         return {query,hits,answeredRef}
       }
       switch(action){
+        case 'verifySurvey':{
+          const scope=input.scope
+          ensure(remote&&Array.isArray(scope)&&scope.length>0&&scope.length<=50&&scope.every(ref=>
+            typeof ref?.id==='string'&&(ref.id==='remote'||ref.id.startsWith('remote:'))&&
+            Number.isInteger(ref.revision)&&get.get(ref.id)?.rev===ref.revision),'材料已有更新，请重新检查。')
+          refreshLibrary()
+          break
+        }
+        case 'survey':{
+          const ids=input.ids,request=field(input.request,500)
+          ensure(remote&&request&&Array.isArray(ids)&&ids.length>0&&ids.length<=50&&new Set(ids).size===ids.length&&
+            ids.every(id=>typeof id==='string'&&(id==='remote'||id.startsWith('remote:'))),'请选择 1 至 50 份已锁定原件。')
+          ensure(input.ai!==true||model,'企业模型未连接，请改用本机检查。')
+          output.survey=await survey(request,ids,id=>{
+            const item=get.get(id)
+            ensure(item&&typeof item.data==='string','找不到原件，请刷新。')
+            return JSON.parse(item.data)
+          },input.ai===true?model:undefined,signal)
+          refreshLibrary()
+          break
+        }
         case 'edit':{
           stage(0)
           const source=parseSource(input.source)

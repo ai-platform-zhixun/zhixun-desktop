@@ -20,3 +20,7 @@
 - 验收同批多份文件的入队、优先顺序、缺件停留、字段复用、风险复核和处理结果。保留原有全链路回归测试。
 
 设计借鉴 [OpenRefine 的分面筛选](https://openrefine.org/docs/manual/facets/)、[Power Query 的步骤预览](https://learn.microsoft.com/en-us/power-query/applied-steps)及 [Unstructured 的文档元素和元数据](https://docs.unstructured.io/open-source/concepts/document-elements)。岗位试用时记录完成时间、退回次数和遗漏数。不能把模型建议数量当作节省的工时。
+
+## v0.6 复核工作区
+
+先用合成件测试跨材料证据、范围、模型回引和未确认推演。然后实现主进程只读检查与渲染端可续办的证据清单，重排原文与处理结果。用相同样本核对本机检查、模型补充意见、证据定位、推演与实际签收，回归两种主题、窄窗和 Windows 候选包。

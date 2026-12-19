@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {actions,inspectText,finalize,pageSequence,type Action,type Line,type Choice,type Suggestion} from './cleaning.ts'
+import {Mark} from './Desk.tsx'
+import {actions,inspectText,finalize,project,pageSequence,type Action,type Line,type Choice,type Suggestion} from './cleaning.ts'
 import {impact,prioritize,rank} from './triage.ts'
 import type {State} from './shared.ts'
 
@@ -60,24 +61,21 @@ export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsave
  const selectedAdvice=s.thread?.at(-1)
  const diagnosis=selectedAdvice?.step===1&&selectedAdvice.quote===current?.line?selectedAdvice.reply:undefined
  const readOnly=s.step!==1
+ const [draft,setDraft]=useState(false)
+ const [ask,setAsk]=useState('')
+ const projection=useMemo(()=>{
+  try{return {clauses:project(report)}}
+  catch(e){return {problem:e instanceof Error?e.message:'请检查原件。'}}
+ },[report])
  const annotated=useRef<HTMLDivElement>(null)
- const issueList=useRef<HTMLDivElement>(null)
  useEffect(()=>{
-  const list=issueList.current
-  const item=list?.querySelector<HTMLElement>('[aria-pressed=true]')
-  if(!list||!item)return
-  const offset=item.getBoundingClientRect().top-list.getBoundingClientRect().top
-  if(offset<0||offset+item.clientHeight>list.clientHeight)list.scrollTop+=offset
-  const x=item.getBoundingClientRect().left-list.getBoundingClientRect().left
-  if(x<0||x+item.clientWidth>list.clientWidth)list.scrollLeft+=x
- },[current?.line,filter])
- useEffect(()=>{
+  setAsk('')
   const list=annotated.current
   const row=list?.querySelector<HTMLElement>('.gv-mark')
   if(!row||!list)return
   const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top
   if(top<0||top+row.clientHeight>list.clientHeight)list.scrollTop+=top-28
- },[current?.line])
+ },[current?.line,draft])
  useEffect(()=>{
   function move(e:KeyboardEvent){
    if(!e.altKey||blocked||!['ArrowUp','ArrowDown'].includes(e.key))return
@@ -91,7 +89,7 @@ export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsave
  if(!pending){
   try{preview=finalize(report)}catch(e){error=e instanceof Error?e.message:'请检查清洗稿。'}
  }
- function reset(f:string){setFilter(f);select(undefined);setCategory('');setLookup('')}
+ function reset(f:string){setDraft(false);setFilter(f);select(undefined);setCategory('');setLookup('')}
  useEffect(()=>{
   if(!focus)return
   reset('all')
@@ -116,28 +114,38 @@ export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsave
   </div>
   <div className="gv-desk">
    <section className="gv-issues">
-    <div className="gv-between"><h2>复核清单</h2><small>{filter==='pending'?'按风险优先':'按原文顺序'}</small></div>
+    <div className="gv-between gv-docnav"><div className="gv-tools">
+     <button disabled={blocked} aria-pressed={!draft} onClick={()=>setDraft(false)}>原件</button>
+     <button disabled={blocked} aria-pressed={draft} onClick={()=>setDraft(true)}>检索预览</button>
+    </div><small>{draft?'不写入知识库':'点击原文逐段核对'}</small></div>
+    {draft?<div className="gv-sheet">
+      <p>{pending?'未决定的段落按本机默认方式推演。AI 建议须经人工保存才会生效。':'按已保存的处理决定分条。'}</p>
+      {projection.problem&&<p className="gv-warning">{projection.problem}</p>}
+      {projection.clauses?.map(c=><article key={c.ref}><strong>{c.ref}</strong><p>{c.text}</p></article>)}
+    </div>:<div ref={annotated} className="gv-annotated gv-queue" aria-label="原文批注">
+     {lines.map(l=><button key={l.line} aria-label={'复核第 '+l.line+' 行'} disabled={blocked}
+      aria-pressed={l===current} data-gv-line={l.line} className={l===current?'gv-mark':l.pending?'gv-flag':''}
+      onClick={()=>{if(!matches.includes(l))reset('all');select(l.line)}}>
+      <small>{l.line}</small><span>{l.raw}</span><small>{l.choice?actions[l.action]:l.issue}</small>
+     </button>)}
+    </div>}
+  </section>
+  <section className="gv-review-pane">
+    <div className="gv-between gv-guidance"><h2><Mark name="spark"/> {clean.suggestions.length?'AI 复核建议':model?'智询复核':'原文复核'}</h2>
+      <small>{clean.suggestions.length?'已有 '+clean.suggestions.length+' 条建议':model?'可带原文提问':'本机检查'}</small></div>
   <div className="gv-tools gv-filters">
    {([['pending','待处理',pending],['all','全部',lines.length],['done','已决定',edited.length],['format','格式整理',format.length]] as const).map(([f,name,n])=>
      <button key={f} disabled={blocked} aria-pressed={filter===f} onClick={()=>reset(f)}>{name} {n}</button>)}
   </div>
+  <details className="gv-trim"><summary>筛选与查找{category||lookup?' · '+matches.length+' 段':''}</summary>
   <div className="gv-tools gv-narrow">
    <select disabled={blocked} aria-label="异常类型" value={category} onChange={e=>{setCategory(e.target.value);select(undefined)}}>
     <option value="">所有类型</option>{types.map(t=><option key={t}>{t}</option>)}
    </select>
    <input disabled={blocked} type="search" aria-label="查找原文" value={lookup} onChange={e=>{setLookup(e.target.value);select(undefined)}} placeholder="输入行号或原文"/>
   </div>
-  <div ref={issueList} className="gv-queue" aria-label="段落列表">
-    {matches.map(l=><button key={l.line} disabled={blocked} aria-label={'复核第 '+l.line+' 行'} aria-pressed={current===l}
-      onClick={()=>select(l.line)}>
-      <div><strong>{l.choice?actions[l.action]:l.issue||'正文'}</strong>
-        <small>{clean.suggestions.some(item=>item.line===l.line)?'AI 建议 · ':''}第 {l.line} 行</small></div>
-      <span>{l.raw.slice(0,100)}</span>
-    </button>)}
-    {!matches.length&&<p>{pending?'没有匹配的段落。':filter==='pending'?'已处理完全部异常。':'没有匹配的段落。'}</p>}
-  </div>
-  </section>
-  <section className="gv-review-pane">
+  </details>
+  {!matches.length&&pending>0&&<p>没有匹配的段落。</p>}
   {!readOnly&&pages.length>=2&&<details className="gv-pages">
    <summary>核对并批量排除 {pages.length} 个连续页码</summary>
    {pages.map(line=><div key={line}>行 {line}　{rawLines[line-1]}</div>)}
@@ -148,22 +156,16 @@ export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsave
     <h2>{current.issue||'正文'}　<small>行 {current.line}　{idx+1} / {matches.length}</small></h2>
     <div className="gv-tools">
      {model&&!readOnly&&<button disabled={busy} onClick={()=>run('assist',{line:current.line,request:'核实这一段的适用范围与清洗风险。用不超过100字说明处理建议、证据和仍需核实之处。'})}>AI 分析此段</button>}
-     <button disabled={busy} onClick={()=>onQuote(current.line)}>带原文追问</button>
+     {!model&&<button disabled={busy} onClick={()=>onQuote(current.line)}>带原文追问</button>}
      <button title="Alt + ↑" disabled={blocked||idx<=0} onClick={()=>select(matches[idx-1]!.line)}>上一项</button>
      <button title="Alt + ↓" disabled={blocked||idx>=matches.length-1} onClick={()=>select(matches[idx+1]!.line)}>下一项</button>
     </div>
    </div>
-   <div className="gv-reason">
+   {(!clean.suggestions.some(v=>v.line===current.line)||current.choice||rank(current)===0)&&<div className="gv-reason">
     <strong>{current.choice?.action==='hold'?'已登记待补':rank(current)===0?'优先核查':'核对要点'}</strong>
     <span>{current.choice?.action==='hold'?current.choice.reason:impact(current.issue)}</span>
-   </div>
-   <div ref={annotated} className="gv-annotated" aria-label="原文批注">
-    {lines.slice(Math.max(0,pos-1),pos+2).map(l=><button key={l.line} aria-label={'查看第 '+l.line+' 行'} disabled={blocked}
-      data-gv-line={l.line} className={l===current?'gv-mark':l.pending?'gv-flag':''}
-      onClick={()=>{reset('all');select(l.line)}}>
-      <small>{l.line}</small><span>{l.raw}</span><small>{l.choice?actions[l.action]:l.issue}</small>
-    </button>)}
-   </div>
+   </div>}
+   {draft&&<pre className="gv-current-quote">{current.raw}</pre>}
    {diagnosis&&<div className="gv-ai"><strong>AI 分析 · 原件第 {current.line} 行</strong><p>{diagnosis}</p></div>}
    {!readOnly?<Decision clearError={clearError} setUnsaved={setUnsaved} key={current.line+'-'+clean.history.length} line={current} busy={busy}
      ai={clean.suggestions.find(v=>v.line===current.line)}
@@ -171,6 +173,13 @@ export function Cleaning({state:s,busy,run,model,focus,onQuote,unsaved,setUnsave
        if(await run('decide',{line:current.line,choice}))reset('pending')
      }}/>:
      <><pre>{current.raw}</pre><p>{actions[current.action]}　{current.choice?.reason}</p></>}
+   {!readOnly&&<form className="gv-inline" onSubmit={async e=>{
+     e.preventDefault()
+     if(!busy&&ask.trim()&&await run('assist',{line:current.line,request:ask.trim()}))setAsk('')
+   }}>
+     <input aria-label="追问当前段落" placeholder={model?'问智询，第 '+current.line+' 行会影响哪些回答？':'查找 关键词 · 本机检查'} maxLength={500} value={ask} disabled={busy} onChange={e=>setAsk(e.target.value)}/>
+     <button disabled={busy||!ask.trim()} aria-label="发送问题"><Mark name="send"/></button>
+   </form>}
   </div>}
   {!current&&pending>0&&<button onClick={()=>reset('pending')}>查看全部待处理项</button>}
   {!current&&pending===0&&filter!=='pending'&&<p>没有符合筛选条件的段落。</p>}

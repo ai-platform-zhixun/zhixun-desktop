@@ -62,6 +62,28 @@ try{
         return response.advice
       }
       if(triage){
+        const fixtures=[['样品交接办法（合成）','第一条 交接时应填写记录，见附件一。'],['仪器借用管理（合成）','第一条 仪器借用流程详见附件二。']]
+        let recorded
+        const check=openWorkbench(':memory:',{model:()=>({id:model.id,generate:async(system,input,signal)=>{
+          const output=await model.generate(system,input,signal)
+          recorded={system,input,output}
+          return output
+        }})})
+        try{
+          const ids=[]
+          let current=(await check.run({action:'new'},signal)).state
+          for(const [title,text] of fixtures){
+            current=(await check.run({action:'collect',mode:'remote',task:current.task,revision:current.revision,
+              source:{title,text,origin:'合成测试',version:'合成版'}},signal)).state
+            ids.push(current.task)
+          }
+          const {survey}=await check.run({action:'survey',request:'整理补件清单',ids,ai:true,mode:'remote',task:current.task,revision:current.revision},signal)
+          assert.equal(survey.matched,2)
+          assert.equal(survey.analyzed,2)
+          assert.ok(survey.hits.every(h=>h.raw.includes(h.quote)&&h.advice))
+          console.log('通过 · 两份合成制度，真实模型给出逐字引文与补件建议',survey.hits.map(h=>h.advice).join(' / '))
+        }finally{check.close()}
+        if(process.env.ZX_GOV_REPORT)await inspectSurvey(root,fixtures,recorded)
         await send('collect',{source:{title:'样品室值班规定（合成）',version:'',origin:'合成测试',text:synthetic}})
         await send('prepare',{background:true})
         assert.equal(state.prepared.fields.version,'样发〔2026〕3号')
@@ -117,7 +139,7 @@ async function inspectSavedDialog(root){
       await page.getByText('采用建议并预览',{exact:true}).waitFor()
       await page.locator('.gv-queue [aria-pressed=true][aria-label="复核第 4 行"]').waitFor()
       assert.equal(await page.getByLabel('复核理由').inputValue(),'')
-      if(process.env.ZX_GOV_REPORT)await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-cleaning.png')})
+      if(process.env.ZX_GOV_REPORT)await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-cleaning.png'),animations:'disabled'})
       console.log('通过 · 重新打开后复用候选字段、优先复核章节限定、保留人工判断')
       return
     }
@@ -128,6 +150,50 @@ async function inspectSavedDialog(root){
     await page.getByText('本机规则 · 模型未连接',{exact:true}).waitFor()
     if(process.env.ZX_GOV_REPORT)await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-history.png')})
     console.log('通过 · 模型断开后重开并从第二轮引文定位原件')
+  }finally{
+    await browser?.close()
+    await app.close()
+  }
+}
+
+// Offline rendering of the fixed probe. Never forward anything from a browser to MiMo.
+async function inspectSurvey(parent,fixtures,recorded){
+  const {preview}=await import('./dev.mjs')
+  const {chromium}=createRequire(import.meta.url)('../../../node_modules/.pnpm/playwright@1.61.1/node_modules/playwright')
+  const expected=JSON.parse(recorded.input)
+  const host={
+    agentDefaultModel:{currentSelection:()=>({model:'fixed-replay',provider:'dce-litellm'})},
+    llm:{async *stream({messages,system}){
+      const {request,evidence}=JSON.parse(messages[0].content[0].text)
+      assert.equal(system,recorded.system)
+      assert.equal(request,expected.request)
+      assert.deepEqual(evidence,expected.evidence)
+      const text=recorded.output
+      yield {type:'text-delta',index:0,text}
+      yield {type:'finish',index:0,reason:{kind:'stop'}}
+    }}
+  }
+  const app=await preview(resolve(import.meta.dirname,'..'),join(parent,'survey'),0,{port:1,key:'local-replay',host})
+  let browser
+  try{
+    const executablePath=process.env.CHROME_PATH||join(process.env.LOCALAPPDATA,'ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-win64/chrome-headless-shell.exe')
+    browser=await chromium.launch({executablePath})
+    const page=await browser.newPage({viewport:{width:1360,height:920}})
+    page.setDefaultTimeout(8000)
+    const click=name=>page.getByRole('button',{name,exact:true}).first().click()
+    await page.goto(app.url)
+    await page.locator('input[multiple]').setInputFiles(fixtures.toReversed().map(([name,text])=>({name:name+'.txt',mimeType:'text/plain',buffer:Buffer.from(text)})))
+    await page.getByText('已收件 2 份，未导入 0 份',{exact:true}).waitFor()
+    await click('企业 AI 分析')
+    await click('整理补件清单')
+    await page.getByText(/AI 已补充 2 条意见/).waitFor()
+    assert.equal(await page.locator('.gv-hit mark').count(),2)
+    await page.mouse.move(0,0)
+    await page.screenshot({path:join(process.env.ZX_GOV_REPORT,'model-survey.png'),animations:'disabled'})
+    const download=page.waitForEvent('download')
+    await click('导出复核清单')
+    await (await download).saveAs(join(process.env.ZX_GOV_REPORT,'合成制度补件清单.txt'))
+    console.log('通过 · 合成摘录离线回放，核对两处引文与导出的补件清单')
   }finally{
     await browser?.close()
     await app.close()

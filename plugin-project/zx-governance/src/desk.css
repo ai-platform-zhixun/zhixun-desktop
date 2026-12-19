@@ -1,0 +1,147 @@
+.gov{
+ --accent:#514ccb;--tint:#efefff;--ink:#222636;--dim:#64697c;--line:#e3e5ee;
+ --base:#f7f8fc;--paper:#fff;--warm:#a75413;--good:#137560;
+ --edge:color-mix(in srgb,var(--accent) 23%,var(--line));
+}
+:is(.dark,[data-theme="dark"],[data-ds-dark-theme]) .gov{
+ --accent:#bbb8ff;--on:#25224d;--paper:#1f2028;--ink:#edeef7;--dim:#b0b4c6;--line:#383a48;
+ --tint:#343351;--base:#191a21;--warm:#ffc18b;
+}
+.gov svg{flex:none;vertical-align:middle}
+.gov header{height:auto;min-height:56px;padding:8px 20px}
+.gov .gv-tabs{background:transparent;gap:6px}
+.gov .gv-tabs button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:transparent}
+.gov .gv-library{display:grid;grid-template-columns:clamp(238px,21cqw,322px) minmax(0,1fr);min-height:0;flex:1}
+.gov :is(.gv-rail,.gv-hub,.gv-inline) :is(button,.gv-file,.gv-find,.gv-opt),.gov .gv-first span,.gov .gv-guidance h2{
+ display:inline-flex;align-items:center;gap:8px
+}
+.gov .gv-rail{background:var(--base);border-right:1px solid var(--line);padding:18px 16px;overflow:auto;min-width:0}
+.gov .gv-rail h2,.gov .gv-guidance h2{margin:0}
+.gov .gv-rail button,.gov .gv-rail select{border-color:transparent;background:transparent;padding:6px}
+.gov .gv-rail .gv-upload{padding:8px;margin:16px 0 8px;justify-content:center;width:100%;color:var(--ink);border-radius:10px}
+.gov .gv-upload span:first-child{font-size:19px;line-height:1;color:var(--accent)}
+.gov .gv-rail>small,.gov .gv-rail .gv-opt{display:flex;justify-content:center;font-size:12px;color:var(--dim)}
+.gov .gv-rail .gv-opt{margin-top:10px}
+.gov .gv-rail .gv-opt input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.gov .gv-rail .gv-find{width:100%;margin:24px 0 8px;border-bottom:1px solid var(--line);padding:2px 6px;color:var(--dim)}
+.gov .gv-rail .gv-find input{margin:0;border:none;background:none;padding-inline:0;font-size:13px}
+.gov .gv-rail select{font-size:13px;color:var(--dim)}
+.gov .gv-rail select option{background:var(--paper);color:var(--ink)}
+.gov .gv-files button{width:100%;text-align:left;align-items:flex-start;gap:10px;padding:13px 7px;border-radius:10px}
+.gov .gv-files button:hover:not(:disabled){border-color:transparent}
+.gov .gv-files button svg{margin-top:2px;color:var(--dim)}
+.gov .gv-files span,.gov .gv-files small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gov .gv-files small{font-size:12px;margin-top:5px}
+.gov .gv-files small[data-state]::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 2px 0;background:var(--dim)}
+.gov .gv-files small[data-state="待补材料"]::before{background:var(--warm)}
+.gov .gv-files small[data-state="清洗中"]::before{background:var(--accent)}
+.gov .gv-files small[data-state="已清洗"]::before{background:var(--good)}
+.gov main.gv-hub{display:flex;flex-direction:column;padding:0 clamp(20px,4vw,70px) 40px;gap:22px}
+.gov main.gv-hub>*{max-width:790px;margin-block:0}
+.gov main.gv-hub .gv-greeting{margin-top:clamp(36px,14vh,165px);text-align:center}
+.gov .gv-greeting h1{font-size:clamp(23px,2.2cqw,32px);font-weight:600;margin:12px auto 6px;letter-spacing:.01em}
+.gov .gv-greeting .gv-tools,.gov .gv-quick{justify-content:center}
+.gov .gv-greeting button{padding:10px 18px;border-radius:11px}
+.gov .gv-greeting button:first-child{background:var(--accent);color:var(--on)}
+.gov .gv-hub .gv-receipt{margin-top:22px;padding:6px 12px;font-size:13px}
+.gov .gv-receipt+.gv-greeting{margin-top:clamp(12px,4vh,50px)}
+.gov .gv-ask{border:1px solid var(--edge);background:var(--paper);box-shadow:0 5px 22px #4840800d,0 2px 5px #4840800a;border-radius:21px;padding:15px 16px 13px 20px}
+.gov .gv-ask:focus-within{border-color:var(--accent);box-shadow:0 4px 24px #5544cf19}
+.gov .gv-ask textarea{border:0;outline:none;resize:none;font-size:16px;line-height:1.7;margin:0 0 12px;padding:0}
+.gov .gv-ask .gv-tools{color:var(--dim);font-size:13px}
+.gov .gv-ask button{border:0;padding:5px 8px}
+.gov .gv-ask button[aria-pressed=true]{color:var(--accent);background:var(--tint)}
+.gov .gv-ask button.primary{border-radius:50%;width:36px;height:36px;padding:0;justify-content:center}
+.gov .gv-quick{display:flex;flex-wrap:wrap;gap:8px 10px;margin:20px 0 12px}
+.gov .gv-quick button{padding:8px 12px;border-radius:20px;font-size:13px}
+.gov .gv-quick button svg,.gov .gv-first svg,.gov .gv-wait svg,.gov .gv-hit strong{color:var(--accent)}
+.gov .gv-question>small{display:block;text-align:center;font-size:12px}
+.gov main.gv-hub .gv-first{margin-top:clamp(12px,4vh,52px);border-top:1px solid var(--line);padding:20px 2px}
+.gov .gv-first>.gv-between:first-child{color:var(--dim);font-size:13px;margin-bottom:14px}
+.gov .gv-first h2{margin:0;font-size:18px}
+.gov .gv-first p{font-size:14px;line-height:1.8;margin-top:8px}
+.gov .gv-first button,.gov .gv-hit button{color:var(--accent);background:var(--tint);border-color:transparent;padding:7px 12px;border-radius:10px}
+.gov main.gv-results{padding-bottom:0}
+.gov main.gv-results .gv-question{position:sticky;bottom:0;background:var(--paper);margin-top:auto;padding:10px 0}
+.gov .gv-results .gv-ask{padding:10px 14px}
+.gov .gv-results .gv-ask textarea{margin:0;height:36px}
+.gov .gv-results .gv-quick{margin:8px 0}
+.gov .gv-survey,.gov .gv-wait{padding-top:24px}
+.gov .gv-survey h1{margin:20px 0}
+.gov .gv-survey>.gv-tools{color:var(--accent);font-size:16px}
+.gov .gv-hit{border-top:1px solid var(--line);padding:18px 0}
+.gov .gv-hit button{font-size:13px;text-align:left}
+.gov .gv-hit pre,.gov .gv-current-quote{padding:8px 14px;margin:12px 0;background:var(--base);border-left:2px solid var(--edge);font-size:15px;max-height:180px;overflow:auto}
+.gov .gv-wait{display:flex;gap:10px;align-items:center}
+.gov .gv-desk{grid-template-columns:minmax(0,1.15fr) minmax(392px,1fr);border-top:1px solid var(--line)}
+.gov .gv-docnav button,.gov .gv-review-pane .gv-filters button{border:0;font-size:13px;padding:5px 9px}
+.gov .gv-docnav button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.gov .gv-issues .gv-annotated,.gov .gv-sheet{margin:12px 0;max-height:clamp(255px,55vh,770px);border:0;overflow:auto;scrollbar-width:thin}
+.gov .gv-issues .gv-annotated button{padding:11px 12px 11px 4px;line-height:1.9;grid-template-columns:26px minmax(0,1fr) auto;border-radius:6px}
+.gov .gv-issues .gv-annotated button:disabled{opacity:1}
+.gov .gv-annotated button.gv-flag small:last-child{color:var(--warm)}
+.gov .gv-annotated button.gv-mark small{color:var(--accent)}
+.gov .gv-review-pane{padding:16px 0 14px 24px}
+.gov .gv-guidance h2{color:var(--accent);font-size:17px}
+.gov .gv-review-pane .gv-filters{gap:2px;margin:12px 4px 6px 0}
+.gov .gv-review-pane .gv-narrow{display:flex;margin-bottom:8px}
+.gov .gv-review-pane .gv-narrow input{flex:1}
+.gov .gv-review-pane .gv-select small{font-size:12px}
+.gov .gv-review-pane .gv-ai{border-radius:12px;border:none;background:var(--tint);min-height:0;margin-bottom:14px;padding:12px 16px}
+.gov .gv-ai strong{color:var(--accent)}
+.gov .gv-ai p{color:var(--ink);margin:5px 0 8px}
+.gov .gv-ai button{padding:5px 10px;font-size:13px}
+.gov .gv-review-pane .gv-pair{grid-template-columns:minmax(0,1fr);gap:6px}
+.gov .gv-pair>div+div{background:var(--base)}
+.gov .gv-review-pane .gv-commit label{flex-basis:200px}
+.gov .gv-inline{display:flex;align-items:center;gap:6px;border:1px solid var(--edge);border-radius:16px;padding:6px 10px;margin-top:18px}
+.gov .gv-inline input{margin:0;border:none;padding:5px}
+.gov .gv-inline button{border:0;color:var(--accent);padding:5px}
+.gov .gv-work .gv-incoming>.gv-fields,.gov .gv-work .gv-incoming>.gv-paper{border-radius:12px}
+@container reviewdesk (max-width:790px){
+ .gov .gv-issues .gv-annotated,.gov .gv-sheet{max-height:28vh;margin-bottom:0}
+ .gov .gv-review-pane{padding:14px 0;border-top:1px solid var(--line)}
+}
+@container governance (max-width:760px){
+ .gov header{padding:6px 10px}
+ .gov .gv-library{display:flex;flex-direction:column;overflow:auto}
+ .gov .gv-library .gv-rail{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px 12px;overflow:visible;border:none}
+ .gov .gv-rail .gv-find,.gov .gv-rail .gv-upload,.gov .gv-rail .gv-opt{margin:0}
+ .gov .gv-rail>small{display:none}
+ .gov .gv-rail .gv-opt{grid-column:1/-1}
+ .gov .gv-files{display:flex;overflow:auto;grid-column:1/-1}
+ .gov .gv-files button{padding:6px;flex:none;width:205px;font-size:13px}
+ .gov main.gv-hub{overflow:visible;flex:none;padding:0 14px 20px;gap:12px}
+ .gov main.gv-hub .gv-greeting{margin-top:16px}
+ .gov .gv-quick{gap:5px}
+ .gov .gv-quick button{font-size:12px;gap:4px;padding:6px 8px}
+ .gov .gv-ask{padding:12px}
+ .gov main.gv-results .gv-question{position:static}
+ .gov .gv-ask textarea{font-size:14px}
+ .gov .gv-ask .gv-tools{flex:1}
+ .gov .gv-rail h2{font-size:14px}
+ .gov .gv-issues .gv-annotated button{padding-inline:0;grid-template-columns:22px minmax(0,1fr) auto}
+ .gov .gv-first h2{font-size:16px}
+}
+@media (prefers-reduced-motion:no-preference){
+ .gov .gv-survey,.gov .gv-greeting,.gov .gv-review-pane .gv-ai{animation:gv-in .18s ease-out}
+ @keyframes gv-in{from{opacity:.3;transform:translateY(4px)}}
+}
+
+.gov .gv-hit mark{background:var(--tint);color:var(--accent);font-weight:600}
+.gov .gv-work main.gv-full>.gv-clean{padding:16px 22px 6px;border-radius:14px}
+.gov .gv-full .gv-heading{margin-bottom:8px}
+.gov .gv-clean .gv-commit button.primary{padding-inline:12px}
+.gov .gv-full .gv-clean .gv-guidance{padding-bottom:2px}
+.gov .gv-blank-tools{display:flex;justify-content:center;gap:6px;margin-top:26px}
+.gov .gv-blank-tools button,.gov .gv-ask button.gv-pick{border:none;background:var(--base);color:var(--accent)}
+.gov .gv-greeting p{margin-bottom:0}
+.gov .gv-review-pane .gv-trim{display:inline-block;vertical-align:middle}
+.gov .gv-review-pane .gv-trim[open]{display:block}
+.gov .gv-review-pane .gv-trim summary{color:var(--dim)}
+.gov .gv-review-pane .gv-reason{margin:8px 0}
+.gov .gv-review-pane .gv-review{padding-top:12px}
+.gov .gv-review-pane .gv-review>.gv-between{margin-bottom:12px}
+.gov .gv-review-pane .gv-pair.gv-same>div+div{background:transparent;padding-left:0}
+.gov .gv-files button span{flex:1}
+.gov main.gv-hub .gv-receipt+.gv-greeting{margin-top:12px}

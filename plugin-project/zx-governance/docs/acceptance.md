@@ -17,6 +17,21 @@
 | 导出 | 对照原件、逐行去向、处理记录、审批状态和最终条款。导出前后都不得给文档自动签收。保留文件时沿用原件的密级 |
 | 实库隔离 | 未接模型时仍能用本地规则。企业宿主只接入批准的企业模型。未配置 WeKnora 也能完成清洗，入库仍需独立确认 |
 
+### v0.6 工作区和原文证据
+
+从语料库打开任务，已清洗的原件可以核对原文，但不能靠点击证据修改已签收内容。工作区清单在本次打开期间保留，任务对话、补件理由和签收记录单独保存在员工配置里。
+
+| 经办人任务 | 验收条件 |
+| --- | --- |
+| 收齐前写要求 | 空工作区点「整理补件清单」填入输入区，添加文件后确认检查范围再发起 |
+| 多件核对 | 先过滤名称或状态，查询只检查范围内已锁定原件。演练样本和未锁定草稿不进入范围。当前一次最多 50 份，展示和导出前 100 段 |
+| 催补 | 原件引用附件时保留疑似状态。已有待补决定显示经办人的原话。导出清单按原件密级保管，无自动对外发送 |
+| 核对模型 | 选中企业 AI 分析后，最多发送前 12 条命中摘录，每条 380 字以内。回复中跨摘录重复或不在对应摘录中的引文不可绑定。摘录回链不代表模型结论正确 |
+| 版本变化 | 另一个窗口更新某个任务后，不能用旧清单导出或跳到该文件。确认范围后重新查询 |
+| 复核 | 从清单跳到相应原件行。确认来源后「检索预览」按已保存决定和默认规则推演。章节标题随条款保留，页脚不进入条文，待补和重号阻断整稿预览，未签收不能推进 |
+
+复测在插件目录使用 Node.js 24 执行 `node --test tests/desk.test.mjs`、`npm.cmd run verify:browser` 和 `node scripts/remote-browser.mjs`。指定工作区外的 `ZX_GOV_REPORT` 目录后，`node scripts/synthetic-model.mjs --triage-proof` 用固定合成样本调用获准的开发模型；浏览器只回放与固定输入完全相同的结果。真实员工原件、授权候选库和内网验收另行执行。
+
 ### 批量待办与连续复核
 
 从语料库一次导入多份文件。按下表分别记录本机检查、模型建议、人工操作和转交结果。
@@ -48,7 +63,7 @@
 
 在插件目录运行 `node --test tests/cleaning.test.mjs tests/library.test.mjs`。浏览器测试另覆盖多窗口过期写入、不同屏宽、批量文件失败回执、导出记录和清洗后条款。仅授权研发环境用 `node scripts/synthetic-model.mjs`，只发固定合成材料，检查登记项、章标题与页码建议，不读取当前员工任务。真实企业模型和未授权资料不得送往研发通道。
 
-## 从工作台导出复核清单
+## 从评测记录生成质量复核清单
 
 在质量验收或知识服务页点击“导出评测记录”。在插件目录运行以下命令，使用本地导出文件生成独立 Markdown 清单。清单只用逐题记录重算指标，不读取导出文件中的汇总分，不含完整条款。问题、版本、判分点仍按原件密级保管。暂停时导出仅包含已测题，未知题目总数，不能据此签收。
 
@@ -95,7 +110,7 @@ node scripts/quality-report.ts "$out/52题待复核.json" "$out/复核-$([guid]:
 $ErrorActionPreference = 'Stop'
 $env:DSH_CLIENT_COMMIT_HASH = git rev-parse HEAD
 $root = (Get-Location).Path
-$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-050'
+$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-060'
 $env:DSH_DESKTOP_TARGET_BUILD_DIR = Join-Path $dir 'build-locked'
 $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $dir 'plugins.json'
 $env:DSH_DESKTOP_GOVERNANCE_DRAWER = Join-Path $dir 'dsh-worktable-0.1.13.tgz'

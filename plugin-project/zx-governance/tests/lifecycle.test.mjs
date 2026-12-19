@@ -19,7 +19,7 @@ function source(filename) {
 test('the offline plugin and Cordis patch identify the same workbench', () => {
   const pkg = JSON.parse(source('package.json'))
   assert.equal(pkg.name, id)
-  assert.equal(pkg.version, '0.5.0')
+  assert.equal(pkg.version, '0.6.0')
   assert.deepEqual(load(source(pkg.dsh.bundle.patch)), [{ insert: [{ id, name: id, config: {} }] }])
   assert.equal(pkg.main, './dist/index.js')
   assert.equal(pkg.exports['./client'], './dist/client.js')
@@ -38,6 +38,7 @@ function host(t) {
     document, exports: client,
     require(specifier) {
       if (specifier === './Workbench.tsx') return { Workbench: () => null }
+      if (specifier === './desk.css') return { __esModule: true, default: '.gov .gv-hub {}' }
       if (specifier === './workbench.css') return { __esModule: true, default: '.governance {}' }
       return web(specifier)
     },
@@ -78,7 +79,7 @@ test('two enable cycles register one panel, retire the fallback launcher and dis
   for (let i = 0; i < 2; i++) {
     enable()
     assert.equal(document.head.querySelectorAll('style').length, 1)
-    assert.equal(document.head.querySelector('style').textContent, '.governance {}')
+    assert.equal(document.head.querySelector('style').textContent, '.governance {}\n.gov .gv-hub {}')
     const panel = slots.get('main')
     assert.equal(panel.options.key, id)
     assert.equal(slots.get('sidebar.panellist').options.id, id)

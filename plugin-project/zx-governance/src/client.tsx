@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Workbench } from './Workbench.tsx'
 import styles from './workbench.css'
+import desk from './desk.css'
 
 type Dispose = () => void
 type Session = { id: string; retainedBy: { mainView?: number } }
@@ -30,7 +31,7 @@ export function apply(ctx: ClientContext) {
   ctx.effect(() => {
     const element = document.createElement('style')
     element.dataset.zxGovernance = 'styles'
-    element.textContent = styles
+    element.textContent = styles + '\n' + desk
     document.head.append(element)
     return () => element.remove()
   }, label + '样式')

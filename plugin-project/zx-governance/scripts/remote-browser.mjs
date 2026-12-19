@@ -60,9 +60,15 @@ const host={
       text=JSON.stringify({version:'仓发〔2026〕1号',effective:'虚构日期'})
     }else if(system.startsWith('你是制度原文校对员')){
       text=JSON.stringify([{line:1,action:'meta',reason:'页首文号'}])
+    }else if(system.startsWith('复核制度摘录')){
+      assert.equal(JSON.parse(input).evidence.length,1)
+      text=JSON.stringify([{item:1,quote:'检查门窗',advice:'核实值班范围'}])
     }else if(system.startsWith('仅做数据质量分析')){
+      if(input.includes('这一行需要入库吗'))text='模拟逐段答复'
+      else{
       advice.push(input)
       text='模拟助手已复核第 '+advice.length+' 步'
+      }
     }else{
       const {query,candidates}=JSON.parse(input)
       if(input.includes('人工判分点')||candidates.length!==2)errors.push('选条输入不合规')
@@ -100,7 +106,7 @@ try{
     {name:'另一份.txt',mimeType:'text/plain',buffer:Buffer.from('第一条 先登记。')},
     {name:'合成预审.txt',mimeType:'text/plain',buffer:Buffer.from('仓发〔2026〕1号\n第一条 检查门窗。')}])
   await see('停止 AI 预审')
-  await see('全部 2')
+  await page.getByLabel('筛选语料').locator('option').filter({hasText:'全部 2'}).waitFor({state:'attached'})
   await click('打开 另一份')
   await see('确认来源')
   assert.equal(await page.getByLabel('制度名称').inputValue(),'另一份')
@@ -115,12 +121,21 @@ try{
   await click('保存草稿')
   await see('保存语料草稿')
   await click('语料库')
+  await click('企业 AI 分析')
+  await page.getByLabel('这批语料要检查什么').fill('查找 门窗')
+  await click('开始检查')
+  await page.getByText('核实值班范围').first().waitFor()
+  await click('返回工作区')
   console.log('通过 · 整批先收齐、按问题排序、后台预审、跨件操作、前台草稿保留')
   await click('打开 合成预审')
   await click('填入版本 / 文号')
   await page.getByLabel('来源记录').fill('合成试验')
   await click('确认来源')
   await see('采用建议并预览')
+  await page.getByLabel('追问当前段落').fill('这一行需要入库吗')
+  await click('发送问题')
+  await page.locator('.gv-review-pane').getByText('模拟逐段答复',{exact:true}).waitFor()
+  assert.equal(await page.getByLabel('复核理由').inputValue(),'')
   await see('待处理 1')
   await click('新建治理任务')
   await see('WeKnora 已配置')
