@@ -1,7 +1,7 @@
 /** 制度条款、演练检索及人工评测的纯函数。 */
 
 /** 单一版本的来源登记。 */
-export type Source = { title: string; version: string; origin: string; text: string }
+export type Source = { title: string; version: string; origin: string; text: string; excerpt?: boolean; filename?: string; audience?: string; effective?: string }
 /** 条号与正文分开保存，条号在同一版本内唯一。 */
 export type Clause = { ref: string; text: string }
 /** 空条号标记无依据题。参考答案只供复核。 */
@@ -11,7 +11,7 @@ const article = /第\s*([0-9０-９一二三四五六七八九十百千零〇]+)
 const heading = new RegExp('^' + article.source, 'u')
 
 /** 用数值比对中文条号与阿拉伯数字条号，展示沿用原文写法。 */
-function articleNumber(numeral: string): number {
+export function articleNumber(numeral: string): number {
   if (/^\d+$/.test(numeral)) return Number(numeral)
   const digits = '零一二三四五六七八九'
   const units = new Map([['十', 10], ['百', 100], ['千', 1000]])

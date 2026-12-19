@@ -1,8 +1,9 @@
 import { issue, reviewOrder, type Snapshot } from './review.ts'
+import type {Cleaning} from './cleaning.ts'
 import type { Source, Clause, Question } from './corpus.ts'
 
 export const route = 'api/zx-governance/v1'
-export const steps = ['登记语料','复核条款','编制评测集','知识入库','质量验收','知识服务']
+export const steps = ['登记语料','清洗与复核','编制评测集','知识入库','质量验收','知识服务']
 export const tasks = [
   '检查发布机构、修订版本和生效时间。指出缺失信息，区分已知事实和待核项。',
   '找出条款之间的例外、易混概念和可能丢失的上下文，列出对应条号。',
@@ -13,7 +14,9 @@ export const tasks = [
 ]
 export type Answer = { query:string; hits:Clause[]; answeredRef:string }
 export type Row = Answer & Question & {correct:boolean|null}
+export type TaskInfo = {id:string;title:string;version:string;step:number;hold:boolean;pending:number;at:string;filename:string}
 export type State = {
+  task?:string; original?:string; clean?:Cleaning; pending?:number; hold?:boolean
   revision:number; mode:'pilot'|'remote'; step:number; source:Source; clauses:Clause[]
   questions:Question[]; rows:Row[]; fingerprint:string; kb:string; doc:string
   status:'idle'|'writing'|'pending'|'ready'|'failed'; engine:string
@@ -22,6 +25,8 @@ export type State = {
 }
 export type Result = {
   state:State; connected:boolean; model:string; advice?:string; answer?:Answer
+  extracted?:Record<string,string>
+  library?:TaskInfo[]
   bases?:{id:string;name:string}[]; document?:string
 }
 export class Notice extends Error {}

@@ -34,7 +34,7 @@ const server=createServer(async(req,res)=>{
     else if(req.url===kb+'/knowledge/manual'){
       writes++
       assert.equal(body.status,'publish')
-      assert.doesNotMatch(body.content,/样本|人工判分点/)
+      assert.doesNotMatch(body.content,/样本|人工判分点|仓发|页首文号/)
       document.metadata={content:body.content,status:'publish'}
       data=document
     }else if(req.url==='/api/v1/knowledge/mock-doc')data=document
@@ -54,7 +54,11 @@ const host={
   llm:{async *stream({messages,system}){
     const input=messages[0].content[0].text
     let text
-    if(system.startsWith('仅做数据质量分析')){
+    if(system.startsWith('提取制度登记字段')){
+      text=JSON.stringify({version:'仓发〔2026〕1号',effective:'虚构日期'})
+    }else if(system.startsWith('你是制度原文校对员')){
+      text=JSON.stringify([{line:1,action:'meta',reason:'页首文号'}])
+    }else if(system.startsWith('仅做数据质量分析')){
       advice.push(input)
       text='模拟助手已复核第 '+advice.length+' 步'
     }else{
@@ -92,12 +96,23 @@ try{
   await page.getByLabel('制度名称').fill('模拟仓库规定')
   await page.getByLabel('版本 / 文号').fill('合成版 1')
   await page.getByLabel('来源记录').fill('仅供测试')
-  await page.locator('#gov-body').fill('第一条 仓管员负责保管。\n第二条 销毁需要两人签字。')
+  await page.locator('#gov-body').fill('仓发〔2026〕1号\n第一条 仓管员负责保管。\n第二条 销毁需要两人签字。')
+  await click('AI 提取登记项')
+  await click('填入版本 / 文号')
+  assert.equal(await page.getByLabel('版本 / 文号').inputValue(),'仓发〔2026〕1号')
+  assert.equal(await page.getByLabel('施行日期（选填）').inputValue(),'')
   await assist(1)
   await click('确认来源')
-  await see('确认条款')
+  await see('确认清洗稿')
+  await click('AI 逐行诊断')
+  await click('采用建议并预览')
+  await see('待处理 1')
+  assert.equal(await page.getByLabel('复核理由').inputValue(),'')
+  await page.getByLabel('复核理由').fill('核对页首文号')
+  await click('保存并看下一项')
+  await see('待处理 0')
   await assist(2)
-  await click('确认条款')
+  await click('确认清洗稿')
   await page.locator('input[accept=".json"]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(questions))})
   await see('25 道题 · 5 道拒答')
   await assist(3)

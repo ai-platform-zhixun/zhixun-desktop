@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto'
+import {inspectText,checkDecision,finalize,suggest,extractFields,pageSequence} from './cleaning.ts'
 import { snapshot } from './review.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
@@ -27,6 +29,16 @@ function object(value:unknown):Record<string,unknown>{
 function parseQuestions(input:unknown):Question[]{
   ensure(Array.isArray(input)&&input.length<=250,'每次最多 250 题。')
   return input.map(q=>({query:field(object(q).query,500),ref:field(q.ref,50),expected:field(q.expected,1000)}))
+}
+function parseSource(input:unknown):State['source']{
+  const v=object(input)
+  ensure(typeof v.text==='string'&&v.text.length<=100000&&!v.text.includes('\0'),'请提供 10 万字以内的 UTF-8 纯文本。')
+  return {title:field(v.title,140),origin:field(v.origin,600),version:field(v.version,140),text:v.text,
+    excerpt:v.excerpt===true,filename:field(v.filename??'',260),audience:field(v.audience??'',200),effective:field(v.effective??'',80)}
+}
+function guardPilot(text:string){
+  const full=text.replace(/\s/gu,'')
+  ensure(!splitClauses(pilot.text).some(c=>full.includes(c.text.replace(/\s/gu,''))),'请使用已核对的授权原文，演练释义禁止入库。')
 }
 function corpus(state:State){
   return state.clauses.map(c=>c.ref+' '+c.text).join('\n\n')
@@ -70,6 +82,15 @@ export function openWorkbench(file:string, options:Options={}) {
     db.prepare('INSERT OR IGNORE INTO work VALUES(?,0,?)').run(lane,JSON.stringify(initial(lane)))
   }
   db.exec("INSERT OR IGNORE INTO meta VALUES(1,'pilot')")
+  db.exec("INSERT OR IGNORE INTO meta VALUES(2,'remote')")
+  const active=db.prepare('SELECT lane FROM meta WHERE id=?')
+  const select=db.prepare('UPDATE meta SET lane=? WHERE id=?')
+  const summaries=db.prepare(`SELECT lane AS id,json_extract(data,'$.source.title') AS title,
+    json_extract(data,'$.source.version') AS version,json_extract(data,'$.source.filename') AS filename,
+    json_extract(data,'$.step') AS step,json_extract(data,'$.hold') AS hold,
+    json_extract(data,'$.pending') AS pending,json_extract(data,'$.events[0].at') AS at
+    FROM work WHERE lane!='pilot' ORDER BY at DESC`)
+  const duplicate=db.prepare("SELECT lane FROM work WHERE lane!='pilot' AND lane!=? AND json_extract(data,'$.source.text')=? LIMIT 1")
   let busy=false
   const stale='进度已更新，请刷新后再试。'
   async function run(input:Record<string,unknown>,signal:AbortSignal):Promise<Result>{
@@ -78,26 +99,57 @@ export function openWorkbench(file:string, options:Options={}) {
     busy=true
     try{
       const {action}=input
-      const lane=action==='pilot'?'pilot':action==='new'?'remote':String(db.prepare('SELECT lane FROM meta WHERE id=1').get()?.lane)
+      const current=String(active.get(1)?.lane)
+      let lane=action==='pilot'?'pilot':action==='new'?String(active.get(2)?.lane):current
+      const creating=action==='collect'||action==='create'
+      if(creating||action==='switch'){
+        const before=get.get(current)
+        ensure(current!=='pilot'&&input.mode==='remote'&&input.revision===before?.rev&&(input.task??'remote')===current,stale)
+        if(creating){
+          const fresh=initial('remote')
+          if(action==='collect'){
+            fresh.source=parseSource(input.source)
+            ensure(fresh.source.text.trim(),'文件为空。')
+            ensure(!duplicate.get('',fresh.source.text),'内容重复，已保留原任务。')
+            fresh.original=sha(fresh.source.text)
+          }
+          lane='remote:'+randomUUID()
+          fresh.task=lane
+          fresh.events=[{at:new Date().toISOString(),detail:action==='collect'?'收到语料，原件已锁定':'新建语料任务'}]
+          db.prepare('INSERT INTO work VALUES(?,0,?)').run(lane,JSON.stringify(fresh))
+        }else{
+          lane=field(input.id,80)
+          ensure((lane==='remote'||lane.startsWith('remote:'))&&get.get(lane),'未找到此任务。')
+        }
+      }
       const row=get.get(lane)
       ensure(row&&typeof row.data==='string','无法读取工作记录。')
       const s:State=JSON.parse(row.data)
-      ensure(s.mode===lane&&s.revision===row.rev&&Number.isInteger(s.step)&&s.step>=0&&s.step<=6&&Array.isArray(s.events),'记录损坏，已停止写入。')
+      ensure((s.task??s.mode)===lane&&s.revision===row.rev&&Number.isInteger(s.step)&&s.step>=0&&s.step<=6&&Array.isArray(s.events),'记录损坏，已停止写入。')
       const remote=s.mode==='remote', api=options.gateway
       const model=options.model?.()
       const engine=remote?sha(JSON.stringify([options.endpoint,s.kb,s.doc,model?.id,'extract-v1'])):'local-v1'
       const output:Result={state:s,connected:Boolean(api),model:model?.id??''}
+      function refreshLibrary(){
+        if(remote)output.library=summaries.all().map(item=>({id:String(item.id),title:String(item.title??''),version:String(item.version??''),
+          filename:String(item.filename??''),at:String(item.at??''),step:Number(item.step),hold:!!item.hold,pending:Number(item.pending??0)}))
+      }
       function persist(detail:string){
         s.events=[{at:new Date().toISOString(),detail},...s.events.slice(0,99)]
         const previous=s.revision++
         ensure(save.run(JSON.stringify(s),s.revision,lane,previous).changes===1,stale)
+        if(s.step<=2||action==='confirm')refreshLibrary()
       }
-      if(action==='new'||action==='pilot')db.prepare('UPDATE meta SET lane=? WHERE id=1').run(lane)
-      if(action==='load'||action==='new'||action==='pilot'){
+      if(creating||action==='switch'||action==='new'||action==='pilot'){
+        if(remote)select.run(lane,2)
+        select.run(lane,1)
+      }
+      if(creating||action==='switch'||action==='load'||action==='new'||action==='pilot'){
+        refreshLibrary()
         if(s.engine&&s.engine!==engine){clearAfter(s,4);persist('检索环境或模型已变更，需重新评测')}
         return output
       }
-      ensure(input.revision===s.revision&&(!input.mode||input.mode===s.mode),stale)
+      ensure(input.revision===s.revision&&(!input.mode||input.mode===s.mode)&&(!remote||(input.task??'remote')===lane),stale)
       const stage=(index:number)=>ensure(s.step===index,'请按当前步骤操作。')
       function gateway(){
         ensure(remote,'演练不能写入或查询实库。')
@@ -139,14 +191,73 @@ export function openWorkbench(file:string, options:Options={}) {
       switch(action){
         case 'edit':{
           stage(0)
-          const src=object(input.source)
-          s.source={title:field(src.title,140),origin:field(src.origin,600),version:field(src.version,140),text:field(src.text,100000)}
+          const source=parseSource(input.source)
+          if(s.original)ensure(source.text===s.source.text&&source.filename===s.source.filename,'原件已锁定，请将修订稿作为新任务登记。')
+          s.source=source
           persist('保存语料草稿')
+          break
+        }
+        case 'extract':
+          stage(0)
+          ensure(remote&&model,'请先配置企业模型。')
+          ensure(s.source.text.trim(),'请先导入正文。')
+          output.extracted=await extractFields(s.source.text,model.generate,signal)
+          break
+        case 'pages':
+        case 'decide':
+        case 'undo':
+        case 'diagnose':{
+          stage(1)
+          ensure(remote&&s.clean,'请重新确认来源后清洗。')
+          const clean=s.clean
+          const scan=()=>inspectText(s.source.text,clean.decisions,s.source.excerpt)
+          let detail=''
+          if(action==='pages'){
+            const lines=pageSequence(scan().lines)
+            ensure(lines.length>0&&JSON.stringify(input.lines)===JSON.stringify(lines),'页码不连续或选择已改变，请重新预览。')
+            const batch=randomUUID()
+            for(const line of lines){
+              const after={action:'exclude' as const,reason:'已核对连续页码及总页数'}
+              clean.history.push({line,after,batch,at:new Date().toISOString()})
+              clean.decisions[line]=after
+            }
+            clean.suggestions=[]
+            detail='批量排除 '+lines.length+' 个页码'
+          }else if(action==='diagnose'){
+            ensure(model,'企业模型未配置，仍可按规则核对。')
+            const suggestions=await suggest(scan().lines,model.generate,signal)
+            clean.suggestions=suggestions
+            detail='AI 提供 '+suggestions.length+' 条建议，未改动清洗稿'
+          }else if(action==='undo'){
+            const last=clean.history.pop()
+            ensure(last,'没有可撤销的操作。')
+            if(last.batch){
+              while(clean.history.at(-1)?.batch===last.batch)delete clean.decisions[clean.history.pop()!.line]
+            }
+            if(last.before)clean.decisions[last.line]=last.before
+            else delete clean.decisions[last.line]
+            detail='撤销第 '+last.line+' 行处理'
+            clean.suggestions=[]
+          }else{
+            const line=scan().lines.find(item=>item.line===input.line)
+            ensure(line,'原文行号无效。')
+            const choice=checkDecision(line,input.choice)
+            clean.history.push({line:line.line,before:line.choice,after:choice,at:new Date().toISOString()})
+            clean.decisions[line.line]=choice
+            clean.suggestions=clean.suggestions.filter(i=>i.line!==line.line)
+            detail='保存第 '+line.line+' 行处理'
+          }
+          const report=scan()
+          s.pending=report.pending
+          s.hold=report.lines.some(l=>l.choice?.action==='hold')
+          s.clauses=[]
+          persist(detail)
           break
         }
         case 'questions':
           stage(2);s.questions=parseQuestions(input.questions);persist('保存评测题草稿');break
         case 'reset':
+          ensure(!remote,'原件保留在语料库，请新建任务。')
           ensure(s.status!=='writing','请先核对上次写入。')
           delete s.previous
           Object.assign(s,initial(s.mode),{revision:s.revision,events:s.events})
@@ -156,6 +267,11 @@ export function openWorkbench(file:string, options:Options={}) {
           const step=Number(input.step)
           ensure(s.status!=='writing'&&Number.isInteger(step)&&step>=0&&step<s.step,'无法回退，请检查当前步骤和写入状态。')
           clearAfter(s,step)
+          if(step<=1&&remote){
+            s.clauses=[]
+            delete s.previous
+            if(!s.clean) s.clean={decisions:{},history:[],suggestions:[]}
+          }
           persist('退回'+steps[step]+'，后续确认失效')
           break
         }
@@ -229,13 +345,27 @@ export function openWorkbench(file:string, options:Options={}) {
           if(s.step===0){
             const src=s.source
             ensure(src.title&&src.origin&&src.version&&src.text,'请补齐标题、来源、版本和正文。')
-            try{s.clauses=splitClauses(src.text)}catch(e){throw new Notice(e instanceof Error?e.message:'请核对条号。')}
-            ensure(s.clauses.length>0&&s.clauses.length<=200&&s.clauses.every(c=>c.text.length<=3000),'请按条整理，最多 200 条，每条最多 3000 字。')
             if(remote){
-              const samples=new Set(splitClauses(pilot.text).map(c=>c.text.replace(/\s/gu,'')))
-              ensure(!s.clauses.some(c=>samples.has(c.text.replace(/\s/gu,''))),'请使用已核对的授权原文，演练释义禁止入库。')
+              ensure(src.text.trim(),'正文不能为空。')
+              guardPilot(src.text)
+              ensure(!duplicate.get(lane,src.text),'内容重复，请在语料库打开已有任务。')
+              s.clean??={decisions:{},history:[],suggestions:[]}
+              const report=inspectText(src.text,s.clean.decisions,src.excerpt)
+              s.original=sha(src.text)
+              s.pending=report.pending
+              s.hold=report.lines.some(l=>l.choice?.action==='hold')
+              s.clauses=[]
+            }else{
+              try{s.clauses=splitClauses(src.text)}catch(e){throw new Notice(e instanceof Error?e.message:'请核对条号。')}
+              ensure(s.clauses.length<=200&&s.clauses.every(c=>c.text.length<=3000),'请按条整理，最多 200 条，每条最多 3000 字。')
             }
             s.fingerprint=sha(JSON.stringify(src))
+          }
+          if(s.step===1&&remote){
+            ensure(s.clean,'旧版任务需要退回登记步骤，重新确认来源。')
+            s.clauses=finalize(inspectText(s.source.text,s.clean.decisions,s.source.excerpt))
+            guardPilot(corpus(s))
+            s.fingerprint=sha(JSON.stringify([s.source,s.clauses]))
           }
           if(s.step===2)checkQuestions(s)
           if(s.step===3){
