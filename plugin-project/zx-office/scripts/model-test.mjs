@@ -28,7 +28,8 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
       firstMenu=false
     }
     await active.getByRole('menuitemradio',{name,exact:true}).click()
-    await trigger(name).waitFor()
+    // A just-finished Word turn can still be settling. Use the model bridge's own deadline.
+    await trigger(name).waitFor({timeout:35000})
     assert.equal(await picker.getAttribute('aria-expanded'),'false')
     console.log('PASS switched',name)
   }

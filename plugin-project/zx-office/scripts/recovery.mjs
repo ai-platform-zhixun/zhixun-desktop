@@ -45,15 +45,22 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
       async aiStream({requestId, messages, tools}) {
         mock.requestId = requestId
         const send = chunk => mock.send(chunk, requestId)
+        // Once the selection moves, the next model call no longer has a write tool.
+        if (mock.mode === 'changed-selection') {
+          if (!document.documentElement.hasAttribute('data-test-await-tool')) {
+            if (tools.some(tool=>tool.name==='replace_selection')) document.documentElement.setAttribute('data-test-await-tool','')
+            return
+          }
+          mock.followupTools=tools.length
+          send({type:'delta',text:'未执行修改。'})
+          send({type:'done'})
+          return
+        }
         if (tools.length) {
           send({type:'usage',usage:{inputTokens:272,outputTokens:388}})
           if (messages.at(-1).role === 'tool') {
             send({type:'delta', text:'已续写。'})
           } else {
-            if (mock.mode === 'changed-selection') {
-              document.documentElement.setAttribute('data-test-await-tool','')
-              return
-            }
             const target = mock.mode === 'whole' ? {replaceDocument:true} : {afterBlockIndex:mock.mode === 'pending' ? 4 : 2}
             send({type:'tool-call', toolCall:{id:crypto.randomUUID(), name:'write_document', input:{plan:'起草测试', ...target}}})
           }
@@ -95,7 +102,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   const send = async mode => {
     await html.evaluate((_,mode) => Object.assign(window.writerTest, {mode, attempts:0}) && true, mode)
     const count = await frame.locator('.ai-msg-user').count()
-    await composer.fill('文档验收 ' + mode)
+    await composer.fill(mode==='changed-selection'?'请润色选中文字':'文档验收 ' + mode)
     await composer.press('Enter')
     await frame.locator('.ai-msg-user').nth(count).waitFor()
   }
@@ -122,13 +129,14 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     await page.keyboard.press('Control+End')
     await html.evaluate(()=>{
       const mock=window.writerTest
-      mock.send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'write_document',input:{plan:'旧选区',afterBlockIndex:2}}})
+      mock.send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'replace_selection',input:{html:'旧选区'}}})
       mock.send({type:'done'})
     })
     await done()
+    assert.equal(await html.evaluate(()=>window.writerTest.followupTools),0)
     assert.equal(await attempts(),0)
     assert.equal(await editor.innerText(),initial)
-    assert.match(await last.innerText(),/写入前目标已变化/)
+    assert.match(await last.innerText(),/原文或选区已变化，未修改正文/)
     console.log('PASS changing a real selection before first write prevented the stale tool')
     await send('mapped')
     await editor.getByText('mapped草稿',{exact:true}).first().waitFor()
@@ -263,6 +271,9 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   assert.match(await last.innerText(),/已停写/)
   assert.match(await editor.innerText(),/format草稿/)
   console.log('PASS format-only edit')
+  // Leave the one-character format selection before testing an append at the document end.
+  await panel.locator('.ai-scope-clear').click()
+  await panel.locator('.ai-scope-clear').waitFor({state:'hidden'})
   await send('pending')
   await partial.waitFor()
   await editor.getByText('pending草稿',{exact:true}).first().waitFor()
