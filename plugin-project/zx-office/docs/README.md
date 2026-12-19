@@ -1,5 +1,7 @@
 # 智询办公插件设计与验收
 
+评审 Word 工作台先读[产品需求文档](word/WORD-PRD.md)，按员工手中的材料、想完成的任务和可接受的结果核对范围。评审稿中的目标与已发布能力分开记录。
+
 从 Word 模板中心新建开源引入评估时，先看[使用说明](word/templates/OPEN-SOURCE-REVIEW.md)。开发同类模板从[专业模板开发指南](word/WORD-TEMPLATE-DEVELOPMENT.md)开始。
 
 | 要解决的问题 | 文档 |
