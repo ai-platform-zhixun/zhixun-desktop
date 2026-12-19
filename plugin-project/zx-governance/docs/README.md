@@ -1,0 +1,13 @@
+# 数据治理工作台
+
+## 专岗工作台设计讨论
+
+- [打开离线交互稿](design-review.html)。下载或在浏览器直接打开。默认从清洗异常开始，顶部换视角，左侧可从收件重新走完六步。仅用演练数据，刷新复位。
+- [产品需求与岗位验收](governance-prd.md)说明使用人、交付物、质量与效率目标。
+- [整体设计与能力分工](workbench-design.md)说明六步决定、WeKnora 复用、AI 介入、交接与纠错。
+
+本提案拟调整[原设计](../../../docs/superpowers/specs/2026-12-19-governance-lifecycle-design.md)中的默认入口、本机查询签收和最后一步。方向待讨论，现有候选插件继续按原有行为运行。
+
+## 当前实现与试点
+
+[岗位验收](acceptance.md) · [试点材料](pilot.md) · [行业对比](industry-benchmark.md) · [智询适配](integration.md) · [候选库接入](weknora.md)

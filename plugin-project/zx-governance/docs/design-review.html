@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据治理工作台 · 交易席位专题 · 设计演练</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
+body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
+button{display:inline-flex;gap:7px;align-items:center;justify-content:center;cursor:pointer;font:inherit;font-size:14px;line-height:1.45;font-weight:550;padding:9px 14px;background:var(--paper);color:var(--t);border:1px solid var(--line);border-radius:7px}
+button:hover:not(:disabled){background:var(--wash);color:var(--brand);border-color:var(--brand)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.57;cursor:default}
+button.primary{background:var(--action);color:white;border-color:transparent;padding:11px 20px}
+button.primary:hover:not(:disabled){background:#035446;color:white}
+button.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:7px}
+svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+header,.row,.pair,.controls,.tag,.steps button,.tabs,.foot{display:flex;align-items:center;gap:10px}
+header{background:var(--paper);height:70px;border-bottom:1px solid var(--line);padding:0 28px;justify-content:space-between}
+.word{font-size:18px;font-weight:650;white-space:nowrap}
+.word svg{width:27px;height:27px;color:var(--brand);stroke-width:2.2}
+.tabs{gap:3px;background:var(--rail);border-radius:9px;padding:4px}
+.tabs button{border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 17px}
+.tabs .active{background:var(--paper);color:var(--brand);box-shadow:0 1px 4px #1233; font-weight:650}
+.small,small,.over{font-size:13px;color:var(--muted)}
+.over{font-weight:600;display:flex;gap:7px;align-items:center}
+.nums,.over,td:first-child{font-variant-numeric:tabular-nums}
+.row,.controls,.pair,.foot{flex-wrap:wrap}
+.pair,.foot{justify-content:space-between}
+.layout{display:grid;grid-template-columns:233px minmax(0,1fr);min-height:calc(100vh - 70px)}
+aside{background:var(--rail);border-right:1px solid var(--line);padding:31px 20px}
+.project{margin:0 10px 25px;padding-bottom:23px;border-bottom:1px solid var(--line)}
+.project strong{display:block;font-size:19px; margin:3px 0 4px}
+.steps{position:relative;display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.steps:before{content:"";position:absolute;left:24px;top:22px;bottom:22px;width:1px;background:var(--line)}
+.steps button{position:relative;text-align:left;justify-content:flex-start;font-size:15px;gap:11px;padding:12px 9px;border-radius:8px;background:transparent;border-color:transparent;opacity:1}
+.steps button:disabled{color:var(--muted);font-weight:400}
+.steps .now{background:var(--paper);border-color:var(--line);color:var(--brand);font-weight:650}
+.steps small{margin-left:auto;color:var(--brand);font-size:12px}
+.seq{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--rail);border:1px solid var(--line);font:600 13px/1 "Segoe UI",sans-serif}
+.now .seq{background:var(--action);color:white}
+.done .seq{background:var(--wash);color:var(--brand);border:1px solid var(--brand)}
+.more{margin-top:12px}.more button{font-size:13px;padding:5px 10px;color:var(--brand)}.note{border-top:1px solid var(--line);margin:24px 10px 0;padding-top:20px}
+main{width:100%;max-width:1290px;padding:30px clamp(25px,3vw,54px);margin:0 auto;min-width:0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,2.1vw,32px);letter-spacing:-.035em;line-height:1.42;margin:10px 0 6px}
+h2{font-size:19px;line-height:1.5;margin-bottom:12px}
+h3{font-size:16px;line-height:1.6}
+p{margin:6px 0 14px}p:last-child{margin-bottom:0}
+.lead{color:var(--muted);margin-bottom:24px}
+.tag{display:inline-flex;gap:5px;font-size:13px;border-radius:5px;background:var(--wash);color:var(--brand);padding:3px 8px;font-weight:600}
+.warn{color:var(--warn);background:var(--warm)}
+.blue{color:var(--blue);background:var(--sky)}
+.green{color:var(--brand)}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:25px;min-width:0}
+.panel>.over:first-child,.panel>.pair:first-child{margin-bottom:16px}
+.paper{background:var(--sheet);position:relative;padding:0}
+.ribbon{padding:15px 22px;border-bottom:1px solid var(--line)}
+.sheet{padding:4px 30px 22px}
+.paper h2{font-family:"SimSun",serif;font-size:20px;margin:16px 0;text-align:center;letter-spacing:1px}
+.clause{font:17px/2 "STSong","SimSun",serif;padding:15px 0 16px;border-top:1px solid var(--line)}
+.clause b{margin-right:12px}
+mark{color:var(--warn);background:var(--warm);border-bottom:2px solid #d49a46;padding:1px 2px}
+mark.second{background:var(--wash);color:var(--brand);border-color:#4d9e87}
+.ai svg{color:var(--brand);width:21px;height:21px}
+.ai{font-weight:650;color:var(--brand)}
+.impact{border-left:3px solid var(--brand);padding:5px 0 5px 15px;margin:18px 0}
+.impact b{display:block;margin-bottom:4px}
+.impact p{font-size:14px;color:var(--muted)}
+.compare{margin:15px 0;display:grid;grid-template-columns:68px 1fr;gap:9px 11px;align-items:start}
+.compare small{padding-top:2px}
+.foot{margin-top:22px;background:var(--paper);border:1px solid var(--line);padding:16px 20px;border-radius:10px}
+.foot strong{display:block;font-size:15px}
+.foot small{display:block;margin-top:2px}
+.details{background:var(--wash);padding:16px 20px;margin-top:16px;border-radius:8px}
+.tablebox{overflow:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--paper);white-space:nowrap;text-align:left;font-size:14px}
+th{color:var(--muted);background:var(--rail);font-size:13px;font-weight:550}
+td,th{padding:13px 17px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}tr.sel{background:var(--wash);color:var(--brand)}
+td button{padding:5px 11px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0}
+.case{background:var(--ink);border-radius:12px;color:#f1fcfb;padding:23px 28px;margin:19px 0}
+.case small{color:#b6d9d6}.case h2{font-size:22px;margin:9px 0}.case b{color:#a3eed8}
+.trace{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px}
+.trace .panel{padding:20px}
+.trace p,.tablefoot{font-size:14px;color:var(--muted)}
+hr{height:1px;border:none;background:var(--line);margin:17px 0}
+.notice{margin-top:16px;color:var(--muted);font-size:14px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--t);width:min(500px,90%);padding:28px}
+dialog::backdrop{background:#12262e65}
+@media(max-width:1160px){
+.layout{grid-template-columns:194px minmax(0,1fr)}aside{padding:25px 10px}.panel:not(.paper){padding:19px}.sheet{padding:3px 20px 17px}.project strong{font-size:17px}
+header{padding:0 16px}.tabs button{padding:7px 10px}.split{gap:14px;grid-template-columns:1.1fr 1fr}.clause{font-size:16px}.word{font-size:16px}.foot{gap:14px}
+}
+@media(max-width:960px){
+.layout{display:block}aside{padding:13px 20px;border-bottom:1px solid var(--line)}.project,.steps,.project .over{display:flex;gap:10px;align-items:center;padding:0;border:none;margin:0}
+.steps{flex-direction:row;flex-wrap:wrap;gap:3px}.steps:before,.note,.steps small,.progress{display:none}.steps button{font-size:14px;padding:6px;gap:6px}.seq{width:23px;height:23px}
+header{display:flex;flex-wrap:wrap;height:auto;padding:10px 16px}.tabs{order:3;width:100%}.tabs button{flex:1}.project{margin-bottom:6px;flex-wrap:wrap}.more{margin:0}main{padding:22px}
+}
+@media(max-width:740px){.split,.trace{grid-template-columns:1fr}.word,.word svg{font-size:15px}.over{flex-wrap:wrap}main{padding:18px 14px}.tabs button{font-size:14px;padding:8px 2px}.tabs svg,.steps .seq,.wide{display:none}.steps .done{color:var(--brand);text-decoration:underline}.steps button{padding:5px}.row{gap:7px}.foot{padding:14px}.case{padding:20px}.controls button{padding:9px 12px}.ribbon{padding:12px 17px}.sheet{padding:1px 17px 12px}}
+@media(prefers-reduced-motion:no-preference){main{animation:enter .16s ease-out}@keyframes enter{from{transform:translateY(2px)}}}
+</style>
+<body>
+<div id="app"></div>
+<dialog id="modal" aria-labelledby="mt"></dialog>
+<script>
+const paths={
+ library:'M3 3h4v18H3z M10 3h4v18h-4z M17 4l4 16',
+ decision:'M3 4h18v16H3z M8 4v16 M12 12l2 2 4-5',
+ batch:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 4v16',
+ trace:'M3 5h5v5H3z M16 14h5v5h-5z M8 7h5a5 5 0 0 1 5 5v2',
+ moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+ reset:'M3 11a9 9 0 1 1 3 8 M3 4v7h7',
+ check:'M4 12l5 5L20 6',
+ star:'M10 3Q10 12 2 13Q10 13 10 22Q11 13 19 13Q11 12 10 3Z M18 2v6M15 5h6',
+ file:'M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8M8 16h6',
+ arrow:'M4 12h16M14 6l6 6-6 6',lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3'
+}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const $=s=>document.querySelector(s)
+const btn=(id,t,c='')=>'<button data-act="'+id+'" class="'+c+'">'+t+'</button>'
+const badge=(t,c='')=>'<span class="tag '+c+'">'+t+'</span>'
+const ai='<span class="row ai">'+icon('star')+'AI 复核建议</span>'
+const names=['收件核验','清洗复核','语料定版','候选建库','质量验收','交付确认']
+const views=['逐项裁决','整批核对','错题追溯']
+const file='大连商品交易所交易管理办法'
+const q='收到同意批复后，最迟什么时候缴费并办理手续？'
+const e8='交易所收到远程交易席位申请材料后，应在自收件之日起的10个交易日内批复。'
+const e9='会员或境外特殊参与者收到远程交易席位的同意批复后，须在10个交易日内向交易所缴纳使用费并办理相关手续。无故逾期，交易所可取消所申请的远程席位。'
+let s=1,v=0,phase=0,hold=false,all=false
+const source=()=>'<section class="panel paper"><div class="pair ribbon"><span class="over">'+icon('file')+'试点节选释义</span><small>只读</small></div><div class="sheet"><h2>'+file+'</h2><div class="clause"><b>第八条</b>'+e8.replace('自收件之日起','<mark>自收件之日起</mark>')+'</div><div class="clause"><b>第九条</b>'+e9.replace('收到远程交易席位的同意批复后','<mark class="second">收到远程交易席位的同意批复后</mark>')+'</div><div class="small">节选仅供界面演练，实际复核须查看获准原件。</div></div></section>'
+const lead=(a,b)=>'<h1>'+a+'</h1><p class="lead">'+b+'</p>'
+const split=(a,b)=>'<div class="split">'+a+b+'</div>'
+const panel=(title,body)=>'<section class="panel"><h2>'+title+'</h2>'+body+'</section>'
+const detail=(t,b)=>'<div class="impact"><b>'+t+'</b><p>'+b+'</p></div>'
+const facts=items=>'<div class="compare">'+items.map(([k,val])=>'<small>'+k+'</small><span>'+val+'</span>').join('')+'</div>'
+const actions=(title,caption,secondary,primary)=>'<div class="foot"><div><strong>'+title+'</strong><small>'+caption+'</small></div><div class="controls">'+secondary+(primary?btn('next',primary+icon('arrow'),'primary'):'')+'</div></div>'
+const questions=()=>detail('批复期限 · 第八条','由交易所自收件之日起算，核对批复义务。')+detail('缴费期限 · 第九条','由申请方收到同意批复后起算，同时核对办理手续的义务。')+detail('具体金额 · 应拒答','本次节选没有给出金额。')
+
+function decision(){
+return lead('两处“10 个交易日”，能合并吗？','清洗草稿把第八、九条并为一段。两条期限相同，承担义务的人和起算时间不同。')+
+split(source(),'<section class="panel"><div class="pair">'+ai+badge('影响 2 道题','warn')+'</div><h2>保留两个条款，分别标注起算点</h2>'+
+facts([['第八条','交易所收到申请材料 → 批复'],['第九条','申请方收到同意批复 → 缴费、办手续']])+
+'<hr><h3>合并后容易答错什么？</h3>'+detail(q,'误用第八条，就会把起算点提前到交易所收到申请时。')+
+'<div class="row">'+btn('diff','看处理前后')+btn('other','查同类风险')+btn('challenge','让 AI 举反例')+'</div></section>')
+}
+const rows=[
+['五','会员等','增设交易席位','持仓限额不变','已核对'],
+['八','交易所','收到申请材料','10 个交易日内批复','边界待核'],
+['九','会员等','收到同意批复','10 个交易日内缴费并办手续','边界待核'],
+['十四','会员等','停用增设席位','使用费不退','已核对'],
+['十六','交易所','夜盘期间','不受理变更等','已核对'],
+['十九','出市代表','进入交易大厅','人数及例外','已核对'],
+['二十三','出市代表','携设备进出','须经批准','已核对'],
+['二十六','会员','密码泄露','承担后果','已核对']]
+function batch(){
+return lead('逐条核对交易席位制度','按主体和触发条件展开同一份节选。高亮的两行在当前草稿中共用一个段落。')+
+'<div class="bar"><div class="row">'+badge('共 8 条')+badge('1 处错并','warn')+'</div>'+btn('filter',all?'只看待核条款':'展开全部 8 条')+'</div>'+
+'<div class="tablebox"><table><thead><tr>'+['条号','责任主体','触发条件','约束内容','复核状态','依据'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+
+rows.map((r,i)=>{let on=i===1||i===2;return !all&&!on?'':'<tr class="'+(on?'sel':'')+'">'+r.map((x,j)=>'<td>'+(j===4&&on?badge(hold?'等业务复核':x,'warn'):x)+'</td>').join('')+'<td>'+btn('read'+i,'查看')+'</td></tr>'}).join('')+
+'</tbody></table></div><div class="bar"><div>'+ai+'<p>这两条应分段。其他 6 条不变。</p></div>'+btn('diff','看处理前后')+'</div>'
+}
+function trace(test=false){
+let ok=test&&phase>0
+return lead(test?'核对答案里的起算点':'为什么答对了天数，仍然判错？',test?'同一候选库，固定三道题。检查重排前后的证据与完整回答。':'这是清洗阶段的构造反例。用它倒查错并可能造成的影响，尚未写入知识库。')+
+'<div class="case"><div class="pair"><small>'+(test?'候选复测 · 模拟结果':'草稿推演 · 构造错题')+'　/　缴费期限</small>'+badge(ok?'修复待签认':'关键条件错误',ok?'':'warn')+'</div><h2>'+q+'</h2><span>回答　'+(ok?'申请方应自<b>收到同意批复后</b> 10 个交易日内缴费并办理手续。':'应自<b>交易所收到申请材料之日</b>起 10 个交易日内缴费并办理手续。')+'</span><br><small>引用依据　'+(ok?'第九条 · 缴费与手续':'第八条 · 申请批复')+'</small></div>'+
+'<div class="trace">'+panel('01　答案', '<p>'+(ok?'期限和起算点均与第九条相符。':'期限相同，责任人和起算点混用了第八条的条件。')+'</p>'+badge(ok?'条件齐全':'起算点错误',ok?'':'warn'))+
+panel('02　'+(test?'实际命中模拟':'草稿段落'),'<p>'+(test?(ok?'重排后第九条在前，第八条仍可用于回答批复期限。':'两个条款都召回了，第八条排在第九条前面。'):'第八、九条在同一段，无法区分是收件还是收到批复。')+'</p>'+btn(test?'ranking':'diff',test?'看命中顺序':'看处理前后'))+
+panel('03　来源依据','<p>第九条明确规定，缴费的起算点是收到同意批复后。</p>'+btn('read2','查第九条'))+'</div>'+
+'<div class="details">'+ai+'<p>'+(test?(ok?'三题复跑完成。批复题保持正确，缴费题修复，金额题仍拒答。请逐题复核。':'先固定分片，只调整重排。检查缴费题能否修复，并确保批复题和拒答题没有退步。'):'先分开两条义务，再用一对容易混淆的问题验证处理效果。')+'</p></div>'
+}
+function cleaning(){
+return [decision,batch,trace][v]()+ (hold?actions('等待业务复核 · 清洗暂停','模拟退回原因已记录，恢复后重新核对。',btn('resume','模拟收到复核意见'),''):
+actions('仅调整条款边界，原文字句不变','确认后生成可复核的语料草稿。',btn('hold','转业务复核'),'分开两条并确认清洗'))
+}
+function stage(){
+switch(s){
+case 0:return lead('核对本次收件范围','本次演练限一份试点节选。其他制度和未提供的附件不进入本批。')+split(source(),panel('本批来源与用途',facts([['材料',file+' · 节选释义'],['用途','内部清洗演练，禁止用于实际业务'],['范围','1 份材料，8 条节选'],['版本','演练快照 01'],['授权','仅限本地模拟']])+ai+detail('需要保留两类期限','批复、缴费的适用主体不同，避免将其当作同一义务。')))+actions('收件范围已核对','演练中仅处理这份节选。','','确认收件')
+case 1:return cleaning()
+case 2:return lead('冻结这版语料和验收依据','先把语料交清楚。即使暂时不连接 WeKnora，这版材料也可以独立复核。')+split(panel('语料版本 · 02',facts([['本次变更','修正 1 处错并，第八、九条独立成段'],['来源映射','8 / 8 条可追溯 · 模拟'],['文档主题','交易席位'],['结构字段','责任主体、触发条件、期限、义务'],['复核记录','业务复核通过 · 模拟']])+btn('diff','复查变更')),panel('三道演练题 · 与入库语料分开',ai+questions()))+actions('题目和标准答案单独保存','AI 拟题，业务复核人确认适用依据。',btn('export','查看语料清单'),'确认语料定版')
+case 3:return lead(phase?'核对 WeKnora 返回的分片':'先预览，再写入隔离候选库',phase?'这里演示写入后回读的结果。真实场景须逐页取全，核对每条来源。':'以下为切分预览，尚未写库。写入后必须重新读取实际分片。')+split(panel(phase?'实际分片 · 模拟回读':'按条款标题切分 · 模拟预览',detail((phase?'片段 02':'预览 02')+'　/　第八条',e8)+detail((phase?'片段 03':'预览 03')+'　/　第九条',e9)),panel('隔离候选库 · 交易席位 02',facts([['语料版本','02 · 8 条'],['隔离验证','模拟无权账号不可见'],['写入状态',phase?'已模拟写入，解析完成':'未写入'],['来源对照',phase?'8 条已匹配，未发现缺段':'写入后核验']])+ai+detail('优先核对触发条件','第九条的主体、收到批复、期限和应办事项须能一起取回。')))+actions(phase?'回读完成 · 模拟':'即将模拟写入 1 份材料','不会连接或更改任何实际知识库。',btn('isolation','隔离要求'),phase?'确认建库结果':'授权模拟写入')
+case 4:return trace(true)+actions(phase?'3 / 3 道演练题通过':'2 / 3 道演练题通过','仅演示验证过程，不能据此判断生产准确率。',btn('tests','复核三题'),phase?'确认演练验收':'调整重排并复测')
+case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核对交接范围与接收回执','企业治理层单独管理发布与停用。工作台只记录交接结果。')+split(panel('知识交接单 · 02',facts([['范围','交易席位专题 · 演练专用'],['语料版本','02 · 1 份材料 · 8 条节选'],['候选索引','交易席位 02 · 分片映射已核对'],['验收结果','3 道示例题通过 · 模拟'],['限制','禁止用于正式服务'],['回退点','撤销本次候选关联']])+btn('export','查看语料清单')),panel('接收方 · 企业知识服务管理岗',badge(s===6?'已确认接收':phase===2?'回执已到 · 待核对':phase===1?'等待接收':'尚未提交',s!==6?'warn':'')+detail('接收凭据',phase===2||s===6?'模拟回执 GOV-02 · 接收方、专题、版本摘要及范围匹配。':'缺少匹配回执，第六步不能转绿。')+detail('服务状态','未发布。演练不开放任何员工查询权限。')))+(s===6?actions('全部完成 · 仅限模拟','实际验收需独立题集、真实身份和授权环境。',btn('restart','从收件重新演练'),''):actions('交接到企业治理层','本演练不会发送任何信息。','',['模拟提交交接单','模拟收到回执','核对回执并确认交付'][phase]))
+}}
+
+function render(){
+$('#app').innerHTML='<header><div class="word row">'+icon('library')+'数据治理工作台</div><nav aria-label="清洗视角" class="tabs">'+views.map((t,i)=>btn('view'+i,icon(['decision','batch','trace'][i])+t,s===1&&v===i?'active':'')).join('')+'</nav><div class="row"><small>模拟演练</small>'+btn('reset',icon('reset')+'重置','quiet')+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+'<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
+'<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
+'<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
+'<div class="note"><span class="over">'+icon('lock')+'隔离演练</span><p class="small">示例数据仅在本页流转。未连接模型或 WeKnora。</p>'+btn('restart','从收件开始')+'</div></aside>'+
+'<main><div class="pair"><div class="over">'+(s===6?'已交付版本':names[s])+'　/　'+(s===1?'第八条与第九条':s===4?'复测记录':'交易席位专题')+'</div>'+badge(hold?'待业务复核':s===6?'交接完成':s===1?'1 处待裁决':'模拟数据',s===1?'warn':'')+'</div>'+stage()+
+'<div class="notice">'+(s===1?'已模拟收件，顶部可切换三种工作视角。':'顶部可返回清洗阶段体验其他视角。')+'</div></main></div>'
+$('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
+}
+function show(title,body,footer=''){
+const m=$('#modal')
+m.innerHTML='<h2 id="mt">'+title+'</h2>'+body+'<hr><div class="controls">'+btn('close','返回')+footer+'</div>'
+m.showModal()
+}
+function move(to){s=to;phase=0;hold=false;render();window.scrollTo(0,0)}
+function back(to,view){if(to===s){v=view;render();return}
+show('重新演练这一步？','<p>本页将清除这一步和后续的模拟确认，真实资料不受影响。</p>',btn('go'+to+view,'重新演练','primary'))}
+const excerpts=['会员或境外特殊参与者增设交易席位，只增加交易通道。持仓限额、风险控制等管理要求保持不变。',e8,e9,'会员或境外特殊参与者停止使用增设的席位，或者交易所取消该增设席位，已缴使用费均不退还。','夜盘期间，交易所不受理席位的申请、变更或撤销。','每个交易席位最多允许两名出市代表进场。遇特殊情况，须取得交易所批准。','出市代表携带交易设备进入或离开交易大厅，须经交易所批准。','会员负责保管交易密码，并承担因密码泄露产生的后果。']
+document.addEventListener('click',ev=>{
+const id=ev.target.closest('button')?.dataset.act
+if(!id)return
+const n=Number(id.at(-1)),m=$('#modal')
+if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
+if(id.startsWith('step')){if(n<s)back(n,v);return}
+if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
+if(id.startsWith('read'))return show('第'+rows[n][0]+'条 · 试点节选释义','<p>'+excerpts[n]+'</p><small>内部演练材料，不作为制度原文使用。</small>')
+switch(id){
+case 'theme':document.body.classList.toggle('night');return
+case 'close':m.close();return
+case 'reset':all=false;v=0;move(1);return
+case 'restart':back(0,0);return
+case 'filter':all=!all;break
+case 'hold':hold=true;break
+case 'resume':hold=false;show('模拟业务复核意见','<p>两条义务的主体、触发时间不同，应按原有条号拆分。请经办人对照后确认。</p>');break
+case 'next':if((s===3||s===4)&&phase===0||s===5&&phase<2){phase++;render();window.scrollTo(0,0);return}
+if(!hold&&s<6)move(s+1);return
+case 'diff':return show('核对段落边界',detail('处理前 · 同一段','第八条　'+e8+'第九条　'+e9)+detail('处理后 · 段落一','第八条　'+e8)+detail('处理后 · 段落二','第九条　'+e9)+'<small>只在第九条前增加段落边界，不变更文字。</small>')
+case 'challenge':return show('只校验“10 个交易日”会漏掉什么？',detail('反例一 · 数值对，起算点错','把缴费时限写成交易所收件后的 10 个交易日，数值核对会通过，但条件错误。')+detail('反例二 · 结论对，依据错','写对了收到同意批复后的缴费期限，却引用只讲交易所批复的第八条。只评答案会漏掉问题。')+'<p>建议在缴费题中同时核查起算点与第九条的出处。</p>',btn('follow','查看错题路径','primary'))
+case 'follow':m.close();v=2;break
+case 'other':return show('同类排查 · 8 条节选',detail('同期限、不同主体','仅发现第八、九条这一组，已在当前复核范围。')+detail('排除 6 条','其余条款未同时命中相同期限与不同主体。没有应用任何批量更改。'))
+case 'export':return show('语料清单 · 02','<p>来源为大商所交易管理办法节选释义。独立保存条款结构、来源定位和拆分决定。模拟清单只读。</p>'+rows.map((r,i)=>'<p><b>第'+r[0]+'条</b>　'+excerpts[i]+'</p>').join(''))
+case 'overview':return show('交易席位专题 · 修订 02',detail('服务范围','为席位申请、批复、缴费等问题准备有出处的知识。节选不覆盖具体收费金额，须拒答。')+detail('语料交付 · '+(s>=3?'已定版':'未定版'),'1 份节选，8 条语料。第八、九条有混淆风险。依据、处理记录和结构字段随版本留存。')+detail('知识交付 · '+(s===6?'已交接':s>=4?'已模拟建库':'未建库'),'目标为隔离的 WeKnora 候选库。3 道演练题，覆盖易混义务和无依据问题。')+detail('当前责任人',hold?'业务复核人，等待条款边界意见。':s===6?'管理岗已模拟接收，未发布。':(s>=4?'知识负责人':'治理经办人')+' · '+names[s]))
+case 'isolation':return show('写入前检查',detail('候选可见范围','只允许指定治理和验收人员访问。无权身份检索、读取均须失败。')+detail('结果不明怎么办','暂停写入，按版本与摘要对账。查明前禁止重试。'))
+case 'ranking':return show('同一问题的排序对照',detail('初始召回','第 1 位为第八条，第 2 位为第九条。')+detail('重排后'+(phase?' · 模拟结果':' · 预期'),'第 1 位为第九条，第 2 位为第八条。正文和切分不变。'))
+case 'tests':return show('三题复核 · 演练结果',detail('批复期限 · 通过','自收件之日起 10 个交易日内批复。依据为第八条。')+detail('缴费期限 · '+(phase?'已修复':'失败'),phase?'收到同意批复后 10 个交易日内缴费并办理手续。依据为第九条。':'误用了第八条的起算点。')+detail('具体金额 · 正确拒答','本次节选未提供金额。'))
+}
+render()
+})
+render()
+</script>
+</body>
+</html>
