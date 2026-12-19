@@ -1,22 +1,24 @@
-# 智询办公插件设计与验收
+# Zhixun Office plugin design and acceptance
 
-评审 Word 工作台先读[产品需求文档](word/WORD-PRD.md)，按员工手中的材料、想完成的任务和可接受的结果核对范围。评审稿中的目标与已发布能力分开记录。
+English | [中文](README.zh.md)
 
-从 Word 模板中心新建开源引入评估时，先看[使用说明](word/templates/OPEN-SOURCE-REVIEW.md)。开发同类模板从[专业模板开发指南](word/WORD-TEMPLATE-DEVELOPMENT.md)开始。
+Start with the [Word workbench product requirements](word/WORD-PRD.md) to review the materials employees have, the tasks they need to complete and the results they can accept. The draft distinguishes proposed targets from released capabilities.
 
-| 要解决的问题 | 文档 |
+To start an open-source adoption assessment in the Word template center, read the [user guide](word/templates/OPEN-SOURCE-REVIEW.md). To add a similar template, see the [template development guide](word/WORD-TEMPLATE-DEVELOPMENT.md).
+
+| Task | Documentation |
 | --- | --- |
-| 三端如何分配权限、路由和执行职责 | [办公运行架构](architecture/OFFICE-ARCHITECTURE.md) |
-| 上传多份材料、处理大文件、控制模型输入 | [Word 材料写作实施方案](word/WORD-MATERIALS.md) |
-| 选区、修订、核对依据和原件保护 | [主笔辅助](word/WORD-COWRITING.md) |
-| 三端如何隐藏历史、全局检索、恢复上下文和切换模型 | [会话与模型选择](architecture/CONVERSATIONS.md) · [三端回访验收](verification/OFFICE-CONVERSATIONS.md) |
-| 表格重算、演示草稿、停止与恢复 | [Excel 与 PPT 的编辑及恢复](architecture/SHEETS-AND-SLIDES.md) |
-| 早期 Word 会话隔离与迁移 | [Word 历史验收](verification/WORD-SESSIONS.md) |
-| 上会材料如何生成对应文稿 | [开源引入评估](word/templates/OPEN-SOURCE-REVIEW.md) · [技术架构委员会纪要](word/templates/COMMITTEE-MINUTES.md) |
-| 哪些能力经过了实测 | [办公运行架构验收](verification/OFFICE-VERIFICATION.md) · [材料写作验收](verification/WORD-MATERIALS.md) |
+| Assign permissions, route requests and execute actions across the editors | [Office runtime architecture](architecture/OFFICE-ARCHITECTURE.md) |
+| Add multiple sources, process large files and limit model input | [Writing from sources in Word](word/WORD-MATERIALS.md) |
+| Work with selections, track changes, verify sources and protect originals | [Writing assistance](word/WORD-COWRITING.md) |
+| Hide history, search across editors, resume work and change models | [Conversations and model selection](architecture/CONVERSATIONS.md) · [Resuming work in all three editors](verification/OFFICE-CONVERSATIONS.md) |
+| Recalculate sheets, draft slides, stop and resume | [Editing and recovery in Excel and PowerPoint](architecture/SHEETS-AND-SLIDES.md) |
+| Check earlier Word session isolation and migration | [Word history checks](verification/WORD-SESSIONS.md) |
+| Draft reports and minutes from meeting materials | [Open-source adoption assessment](word/templates/OPEN-SOURCE-REVIEW.md) · [Technical Architecture Committee minutes](word/templates/COMMITTEE-MINUTES.md) |
+| Check which capabilities have been tested | [Office runtime verification](verification/OFFICE-VERIFICATION.md) · [Writing from sources verification](verification/WORD-MATERIALS.md) |
 
-## 维护边界
+## Maintaining these documents
 
-- 通用运行约束放在 `architecture/`。Word 跨模板规则放在 `word/`，每套模板只在 `word/templates/` 补充自己的业务规则。
-- 验收记录放在 `verification/`，标清版本、样本、结果和未覆盖项。测试数据和评分规则保留在[测试目录](../tests/word/templates/README.md)。
-- 母版、封皮和专属技能继续使用源码内的交付路径。源码与工作台的安装方式见[项目说明](../README.md)。
+- Keep shared runtime constraints in `architecture/` and cross-template Word rules in `word/`. Each template documents only its own business rules in `word/templates/`.
+- Record versions, samples, results and gaps in `verification/`. Keep test data and scoring rules in the [test directory](../tests/word/templates/).
+- Keep master files, covers and template-specific skills in their existing source locations. For source and workbench installation instructions, see the [project directory](../).
