@@ -17,6 +17,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
   const unbind = bindWriteCheck(currentEditor, async () => {
     const ctx = deps.getCtx()
     if(new URL(location.href).searchParams.get('zxSessions')==='1'&&!window.zxCheckTurn)throw Error('会话未就绪。')
+    await currentEditor.storage.aiScopeGuard.writing?.verifySources?.()
     await window.zxCheckTurn?.(true)
     if (ctx.editor !== currentEditor || !ctx.doc || ctx.saveInFlightRef.current ||
         currentEditor.view.composing || zxLoading()) throw Error('当前文档尚未就绪')

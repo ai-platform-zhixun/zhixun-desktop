@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {join,basename} from 'node:path'
+import {readFile,writeFile} from 'node:fs/promises'
+import {requireKw} from './dev-paths.mjs'
+import {nativePicker} from './native-picker.mjs'
+import {fileAction,goHome} from './office-actions.mjs'
+import {observeWordStream} from './word-author-test.mjs'
+
+const {Document,Paragraph,TextRun,Packer}=requireKw('docx')
+const sentence='项目组计划在 5 个系统中开展相关的测试工作，目前正在积极进行测试的准备工作。'
+const inherited='业务组目前正在进行 API 2 的测试工作，后续将对测试结果进行汇总。'
+const face=(eastAsia,ascii)=>({eastAsia,ascii,hAnsi:ascii,cs:ascii})
+async function fixture(){
+  const direct=face('仿宋','Arial')
+  const style=face('黑体','Courier New')
+  return Packer.toBuffer(new Document({
+    styles:{paragraphStyles:[{id:'TrialText',name:'TrialText',basedOn:'Normal',run:{font:style,size:30}}]},
+    sections:[{children:[
+      new Paragraph({children:[new TextRun('会前保留。'),new TextRun({text:sentence,font:direct,size:32}),new TextRun('会后保留。')]}),
+      new Paragraph({style:'TrialText',children:[new TextRun(inherited)]}),
+      new Paragraph({children:[new TextRun({text:'多种中文',font:direct}),new TextRun({text:'字体对照。',font:style})]})
+    ]}]
+  }))
+}
+
+export async function verifyWordFonts({page,selectText,out,replay}){
+  const id=randomUUID()
+  const source=join(out,'font-source-'+id+'.docx')
+  const saved=join(out,'font-saved-'+id+'.docx')
+  const bytes=await fixture()
+  await writeFile(source,bytes,{flag:'wx'})
+  const frame=page.frameLocator('iframe.zx-office-frame:visible')
+  const editor=frame.locator('.ProseMirror').first()
+  const open=async path=>{
+    await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(path)])
+    await editor.getByText('会前保留。',{exact:false}).first().waitFor({timeout:45000})
+  }
+  await open(source)
+  if(replay)await observeWordStream(editor,true)
+  const track=frame.locator('.ai-track-btn')
+  if(await track.getAttribute('aria-pressed')==='true')await track.click()
+  const original=await editor.innerText()
+  const card=frame.locator('.zx-evidence')
+  const toolbar=frame.locator('.zx-ask-group')
+  const font=()=>editor.evaluate(el=>{
+    const node=window.getSelection().anchorNode
+    if(!el.contains(node))throw Error('Selection no longer in document')
+    const style=getComputedStyle(node.nodeType===3?node.parentElement:node)
+    return [style.fontFamily,style.fontSize]
+  })
+  const choose=async phrase=>{
+    await selectText(editor,phrase)
+    await toolbar.waitFor()
+    return font()
+  }
+  const before=await choose(sentence)
+  await editor.screenshot({path:join(out,'font-before-'+id+'.png')})
+  await toolbar.getByText('润色',{exact:true}).click()
+  await card.waitFor()
+  await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
+  assert.equal(await editor.innerText(),original)
+  console.log('Font suggestion',await card.locator('strong').innerText())
+  await card.getByRole('button',{name:'采用'}).click({timeout:5000})
+  const edited=await editor.innerText()
+  assert.notEqual(edited,original)
+  const replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
+  assert.equal(edited,original.replace(sentence,replacement))
+  assert.deepEqual(await choose(replacement),before)
+  await page.keyboard.press('Control+z')
+  assert.equal(await editor.innerText(),original)
+  assert.deepEqual(await choose(sentence),before)
+  await page.keyboard.press('Control+y')
+  assert.equal(await editor.innerText(),edited)
+  console.log('PASS inline polish, undo and redo',before,replacement)
+  if(!replay){
+    const send=async prompt=>{
+      const input=frame.locator('.ai-dock textarea:visible').first()
+      await input.fill(prompt)
+      await input.press('Enter')
+      const writing=frame.locator('html[data-zx-writing]')
+      await writing.waitFor({state:'attached'})
+      await writing.waitFor({state:'detached',timeout:120000})
+    }
+    await choose('多种中文字体对照。')
+    await send('请润色选中的这段话。')
+    assert.equal(await editor.innerText(),edited)
+    const style=await choose(inherited)
+    await send('请直接润色选中的这句话，写得简洁清楚，保留 API 2。')
+    const next=await editor.innerText()
+    const phrase=next.split('会后保留。')[1].split('多种中文')[0].trim()
+    console.log('Chat font',style,phrase)
+    assert.notEqual(phrase,inherited)
+    assert.equal(next,edited.replace(inherited,phrase))
+    assert.deepEqual(await choose(phrase),style)
+  }
+  const expected=await editor.innerText()
+  await editor.screenshot({path:join(out,'font-after-'+id+'.png')})
+  await Promise.all([fileAction(page)('另存为'),nativePicker(saved)])
+  await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
+  await goHome(page)
+  await open(saved)
+  assert.equal(await editor.innerText(),expected)
+  assert.deepEqual(await choose(replacement),before)
+  assert.deepEqual(await readFile(source),bytes)
+  console.log('PASS font save/reopen',basename(saved))
+}

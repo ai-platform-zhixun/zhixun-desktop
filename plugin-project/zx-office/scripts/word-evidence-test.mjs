@@ -37,6 +37,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
   assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
+  if(process.argv.includes('--word-fonts')){
+    const {verifyWordFonts}=await import('./word-font-test.mjs')
+    return verifyWordFonts({page,selectText,out,replay})
+  }
   const repeat=process.argv.includes('--word-repeat')
   if(repeat||process.argv.includes('--word-manuscript')){
     const source=join(samples,'E-手写底稿.docx')
@@ -121,6 +125,11 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const probes=()=>editor.evaluate(()=>window.probes)
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
+  if(process.argv.includes('--word-minutes-scope')){
+    assert.ok(!replay&&draft,'Use --integrated --live --word-draft')
+    const {verifyMinutesScope}=await import('./word-minutes-test.mjs')
+    return verifyMinutesScope({page,frame,editor,home,selectText,out})
+  }
   if(draft){
     const uploads=[]
     try{

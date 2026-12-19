@@ -88,6 +88,8 @@ async function zxExecute(editor,call,setup,execute){
     change("skill: composeSkills('docs+files+skills', '', [","skill: proofSkill(()=>editorRef.current,composeSkills,'docs+files+skills', '', [")
     const busy='const [busy, setBusy] = useState(false)'
     change('          const finalText = notice.current || (truncated',`          const target=editorRef.current.storage.aiScopeGuard.only
+          if((target||editorRef.current.storage.aiScopeGuard.writing)&&!cancelled&&safeReply(baseText)!==baseText)
+            notice.current=lastMutation.current?'已修改，请核对正文。':safeReply(baseText)
           if(target&&!target.answer&&!lastMutation.current&&!cancelled){
             const current=editorRef.current.state
             if(target.doc!==current.doc||!target.selection.eq(current.selection)){
@@ -127,6 +129,11 @@ async function zxExecute(editor,call,setup,execute){
     }
     const read=selectionReadScope(instruction,zxOnly?'selected':previous?.read??zxReadScope)
     const strict=read==='selected'
+    const sourcesOnly=attachmentsOnly(displayInstruction)
+    if(sourcesOnly&&(strict||!zxAssist.enabled)){
+      zxScopeMessage('仅凭附件的请求需要启用写作附件并退出严格选区。')
+      return
+    }
     const intent=selection.empty?'':selectionIntent(instruction)
     if(!selection.empty&&!hasScopeSelection){
       zxScopeMessage('请选中可处理的文字，或取消选区。')
@@ -149,10 +156,10 @@ async function zxExecute(editor,call,setup,execute){
     change('    const zxOriginal=editorRef.current.state',`    const zxOriginal=editorRef.current.state
     zxLastScope.current={doc,selection,read}
     zxSetRead('nearby')`)
-    change('const sentAtts = attachmentsOverride ?? attachmentsRef.current','const sentAtts = strict?[]:attachmentsOverride ?? attachmentsRef.current')
-    change('const sentSkills = minutes.skills(', 'const sentSkills = strict?[]:minutes.skills(')
-    change('waitForFullContent(), refreshKbFiles()', 'waitForFullContent(), strict?undefined:refreshKbFiles()')
-    change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=strict?instruction:await withSkillBodies(instruction,sentSkills)')
+    change('const sentAtts = attachmentsOverride ?? attachmentsRef.current','const sentAtts = strict||sourcesOnly?[]:attachmentsOverride ?? attachmentsRef.current')
+    change('const sentSkills = minutes.skills(', 'const sentSkills = strict||sourcesOnly?[]:minutes.skills(')
+    change('waitForFullContent(), refreshKbFiles()', 'waitForFullContent(), strict||sourcesOnly?undefined:refreshKbFiles()')
+    change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=sourcesOnly?displayInstruction:strict?instruction:await withSkillBodies(instruction,sentSkills)')
     change('        return loop.run(prompt, images)',`        const job=zxJob.current
         try{
           const run=!strict&&zxAssist.enabled
@@ -166,11 +173,16 @@ async function zxExecute(editor,call,setup,execute){
             loop.reset()
             window.zxSelectionOnly=true
           }
-          if(zxAssist.used.current||run?.mode==='assessment')window.zxNoHistory=true
+          if(zxAssist.used.current||run?.mode==='assessment'||run?.sourcesOnly){
+            if(!zxUnified&&!strict)loop.reset()
+            window.zxNoHistory=true
+          }
           if(job&&run?.mode==='assessment')window.zxAssessment={run:job.run,data:run.assessment}
           if(!selection.empty){
             const {from,to}=selection
-            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,answer:intent==='answer'}
+            const mixed=intent==='edit'&&selection.$from.sameParent(selection.$to)&&mixedFonts(doc.slice(from,to).content.content)
+            if(mixed)zxScopeMessage('选区包含多种字体，仅提供对照建议。请分段选取后再修改。')
+            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,answer:intent==='answer'||mixed,mixed}
           }
           if(run)editor.storage.aiScopeGuard.writing=run
           return loop.run(prompt+(run?.context??''),images)
@@ -243,8 +255,8 @@ async function zxExecute(editor,call,setup,execute){
     change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
-      "import {answerOnly,requiresSelection} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
-      'import {selectionIntent,selectionReadScope} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
+      "import {attachmentsOnly,requiresSelection,safeReply} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
+      'import {selectionIntent,selectionReadScope,mixedFonts} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
       'import {useWordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code

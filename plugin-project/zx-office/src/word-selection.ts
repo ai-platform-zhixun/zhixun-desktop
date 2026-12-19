@@ -1,4 +1,4 @@
-import {answerOnly} from './word-draft.ts'
+import {answerOnly,operationText} from './word-draft.ts'
 import type {Node} from '@tiptap/pm/model'
 
 export type ReadScope='nearby'|'selected'|'document'
@@ -9,7 +9,7 @@ const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换
 const whole=/全文|全篇|整篇|整份|整个文档|所有段落/
 const reference=/(?:参考|结合|通读|参照|根据|对照|联系|依据|阅读|阅读完|读完)(?:一下)?(?:全文|全篇|整篇|整份|整个文档)/g
 export function selectionIntent(input:string){
-  const text=input.trim()
+  const text=operationText(input).trim()
   if(answerOnly(text)||/[?？]|(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(text))return 'answer'
   if(!change.test(text))return 'answer'
   if(whole.test(text.replace(reference,'')))return 'document'
@@ -21,6 +21,18 @@ export function selectionReadScope(input:string,choice:ReadScope):ReadScope{
   if(/(?:不要|不能|无需|勿|别|不必|不)(?:再|去)?(?:看|读|阅读|参考|结合|使用|通读)全文/.test(input))return 'nearby'
   const direct=input.trim().replace(/^(?:请帮我|请|帮我|麻烦)(?:先)?/,'')
   return choice==='document'||direct.search(reference)===0?'document':'nearby'
+}
+
+// The native inline writer inherits the first run. Never flatten different
+// script fonts or character styles when no mapping to the new text is known.
+export function mixedFonts(runs:readonly Node[]){
+  const styles=new Set<string>()
+  for(const node of runs){
+    if(!node.isText)continue
+    const attrs=node.marks.find(mark=>mark.type.name==='docTextStyle')?.attrs
+    styles.add(JSON.stringify([attrs?.font,attrs?.fontAscii,attrs?.eastAsiaFont,attrs?.csFont,attrs?.styleId,attrs?.charStyleId]))
+  }
+  return styles.size>1
 }
 
 type SelectedRange={from:number;to:number;startIndex:number;endIndex:number}

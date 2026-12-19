@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {materialContext,writingMode} from './word-draft.ts'
+import {attachmentsOnly,materialContext,minutesReview,minutesSlots,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -72,17 +72,31 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   async function prepare(instruction:string,original:typeof editor.state,tracking:boolean,bound?:string){
     if(reading.current)throw Error('正在处理附件，请稍后重试。')
     const mode=writingMode(instruction,minutes.active,!original.selection.empty)
+    const sourcesOnly=attachmentsOnly(instruction)
+    if(sourcesOnly){
+      if(!items.length)throw Error('请先添加本次允许使用的附件。')
+      if(mode!=='answer'||!original.selection.empty)throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
+      return {mode,sourcesOnly,context:materialContext(await loadAll())}
+    }
     if(original.selection.empty&&bound==='open-source-review'){
       const report=locate(original.doc)
       if(!report)throw Error('评估模板已变化')
       // The active run supplies the approved rules exactly once.
       return createReport(original.doc,report,instruction,await loadAll(),'',tracking,mode==='answer')
     }
+    if(mode==='minutes'&&!items.length)throw Error('请先添加纪要依据，或在核对单手动填写。')
     if(!items.length)return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
     const materials=await loadAll()
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
-    return {materials,mode,context:materialContext(materials),doc:original.doc,slots:minutes.review.slots}
+    const slots=mode==='minutes'?minutesSlots(instruction,minutes.review.slots):undefined
+    const review=mode==='answer'&&minutes.active?minutesReview(materials,minutes.review.slots):''
+    const context=materialContext(materials)+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
+    // Recheck file-backed tickets at the write boundary, after model latency.
+    const verifySources=async()=>{
+      for(const source of items)if(source.zxTicket)await read(source)
+    }
+    return {materials,mode,context,doc:original.doc,slots,instruction,verifySources}
   }
 
   const keyOf=(m:Source)=>'word:'+m.digest
