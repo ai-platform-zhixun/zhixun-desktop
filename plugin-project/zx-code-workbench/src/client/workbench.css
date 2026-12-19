@@ -133,8 +133,13 @@
 .ck-filters select { color: var(--ck-ink); }
 .ck-filters button { margin-left: auto; }
 .ck-evidence-empty { color: var(--ck-dim); margin: auto !important; padding: 16px; text-align: center; }
-.ck-graph { flex:1; min-height:355px; display:flex; flex-direction:column; }
-.ck-graph.ck-expanded { position:fixed; inset:12px; z-index:1000; box-shadow:0 0 0 24px #0c1525bf; }
+.ck-layouts { display:flex; align-self:flex-start; margin-bottom:8px; padding:3px; gap:2px; background:var(--ck-fill); border-radius:9px; }
+.ck-app .ck-layouts button { padding:4px clamp(6px,1cqw,14px); font-size:13px; border:1px solid transparent; background:transparent; color:var(--ck-dim); }
+.ck-app .ck-layouts button:is(:hover,[aria-pressed=true]) { background:var(--ck-pane); color:var(--ck-accent); border-color:var(--ck-line); }
+.ck-app .ck-layouts button[aria-pressed=true] { font-weight:600; box-shadow:0 1px 3px #0001; }
+.ck-layer > canvas,.ck-layer > div { position:absolute; inset:0; width:100%; height:100%; }
+.ck-graph { flex:1; min-height:405px; display:flex; flex-direction:column; }
+.ck-graph.ck-expanded { background:var(--ck-pane); border-radius:12px; padding:10px; position:fixed; inset:12px; z-index:1000; box-shadow:0 0 0 24px #0c1525bf; }
 .ck-map-scroll { position:relative; overflow:hidden; flex:1; min-height:355px; border-radius:10px;
   background:#0c1627; color:#daedff; cursor:grab; touch-action:none; user-select:none; isolation:isolate; }
 [data-theme="dark"] .ck-map-scroll, .dark .ck-map-scroll, [data-ds-dark-theme] .ck-map-scroll { background:#08101d; }
@@ -145,11 +150,11 @@
   background:#52cffa; transform:translate(-50%,-50%); padding:0; box-shadow:0 0 14px #29ceef80; }
 .ck-app .ck-map button[data-path=true]{ background:#ffe196; border-color:#ffedaf; }
 .ck-app .ck-map button[aria-current=true] { width:21px; height:21px; border:3px solid #74d6f8; background:#fff; z-index:2; }
-.ck-map button span { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); color:#f0f9ff;
+.ck-map button span { position:absolute; top:calc(100% + 18px); left:50%; transform:translate(-50%,-50%); pointer-events:none; color:#f0f9ff;
   font:600 12px/1.6 var(--ck-code); padding:1px 6px; border-radius:5px; border:1px solid #5c91aa; background:#11243be8;
   white-space:nowrap; max-width:clamp(78px,14cqw,190px); overflow:hidden; text-overflow:ellipsis; }
 .ck-map button:hover,.ck-map button:focus-visible { z-index:3; }
-.ck-map button:is(:hover,:focus-visible) span { display:block; max-width:270px; }
+.ck-map button:is(:hover,:focus-visible) span { display:block; max-width:270px !important; }
 .ck-map button[aria-current=true] span { background:#bdefff; color:#092238; border-color:#7fe6ff; }
 .ck-mode,.ck-zoom,.ck-find,.ck-key{position:absolute;font-size:13px;}
 .ck-map-scroll :is(.ck-mode,.ck-zoom,.ck-find) :is(input,button){color:#dbedff;border-color:#354966;background:#122137ed;padding:5px 9px}
@@ -168,7 +173,7 @@
 .ck-under p { max-height:5.1em; overflow:auto; }
 .ck-totals { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
 .ck-impact { user-select:text; }
-.ck-impact .ck-graph {height:clamp(355px,42vh,560px);}
+.ck-impact .ck-graph {height:clamp(405px,46vh,600px);}
 .ck-impact .ck-expanded {height:auto;}
 .ck-impact h3 {margin:18px 0 6px; font-size:15px; font-weight:600;}
 .ck-impact ul { margin:4px 0; padding-left:20px; }

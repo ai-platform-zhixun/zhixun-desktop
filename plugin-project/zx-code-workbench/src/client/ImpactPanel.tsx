@@ -1,31 +1,21 @@
 import {useMemo, useState} from 'react'
 import type {Detail, Impact} from '../shared/workbench.ts'
-import type {CallGraph} from '../shared/contracts.ts'
-import {Graph} from './Graph.tsx'
+import {Graph,type GraphOptions} from './Graph.tsx'
+import {impactSlice} from './graph-layout.ts'
 
-function trace(data:Impact, detail:Detail, current:string) {
-  const map=new Map(data.callers.map(r=>[r.symbol.uid,r]))
-  const nodes=[]
-  const edges:CallGraph['edges']=[]
-  for(let entry=map.get(current);entry;entry=map.get(entry.next)){
-    nodes.push(entry.symbol)
-    edges.push({sourceUid:entry.symbol.uid,targetUid:entry.next,type:'CALLS' as const,evidenceUid:entry.symbol.uid})
-  }
-  nodes.push(detail.source.symbol)
-  const graph={focusUid:detail.source.symbol.uid,nodes,edges,partial:false,truncated:false}
-  const all=new Map(detail.background.nodes.map(n=>[n.uid,n]))
-  for(const n of nodes)all.set(n.uid,n)
-  const background={...detail.background,nodes:[...all.values()]}
-  return {graph,background,path:nodes.map(n=>n.uid)}
-}
-
-export function ImpactPanel({data,detail,open,project,generation}:{data:Impact;detail:Detail;
+export function ImpactPanel({data,detail,open,project,generation,mode,changeMode}:GraphOptions & {data:Impact;detail:Detail;
   open(uid:string,line?:number):void;project:string;generation:string}){
   const [current,choose]=useState(data.callers.find(c=>c.depth===2)?.symbol.uid??data.callers[0]?.symbol.uid??'')
   const [filter,change]=useState('')
   const [count,limit]=useState(20)
   const focus=detail.source.symbol
-  const selection=useMemo(()=>trace(data,detail,current),[data,detail,current])
+  const selection=useMemo(()=>{
+    const {graph,path}=impactSlice(focus,data.callers,current)
+    const all=new Map(detail.background.nodes.map(n=>[n.uid,n]))
+    for(const n of graph.nodes)all.set(n.uid,n)
+    const chain=path.map(uid=>all.get(uid)!)
+    return {graph,path,chain,background:{...detail.background,nodes:[...all.values()]}}
+  },[data,detail,current,focus])
   const rows=data.callers.filter(c=>(c.symbol.name+' '+c.symbol.relativePath).toLowerCase().includes(filter.trim().toLowerCase()))
   function download(){
     const url=URL.createObjectURL(new Blob([JSON.stringify({project,generation,focus,...data},null,2)],{type:'application/json'}))
@@ -42,10 +32,10 @@ export function ImpactPanel({data,detail,open,project,generation}:{data:Impact;d
     </div>
     <p className="ck-muted">全部可达静态上游，已去重。运行时注册、外部调用和测试代码需另行检查。</p>
     {data.callers.length>0&&<>
-      <div className="ck-trace">{selection.graph.nodes.map((s,i)=><span key={s.uid}>
+      <div className="ck-trace">{selection.chain.map((s,i)=><span key={s.uid}>
         {i>0?' → ':''}<button onClick={()=>open(s.uid)} title={s.relativePath+':'+s.startLine}>{s.name}</button>
       </span>)}</div>
-      <Graph {...selection} onFocus={open}/>
+      <Graph mode={mode} changeMode={changeMode} {...selection} onFocus={open}/>
     </>}
     {data.review.length>0&&<section className="ck-review">
       <h3>待复核 · {data.review.length}</h3>

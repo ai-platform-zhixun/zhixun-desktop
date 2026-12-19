@@ -77,10 +77,36 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 if "--software" in sys.argv[2:]:
                     expect(page.locator(".ck-layer")).to_have_attribute("data-renderer","canvas")
                 capture("desktop")
+                requests = []
+                page.on("request", lambda req: requests.append(req.url) if req.method == "POST" else None)
+
+                def layouts(names):
+                    focus = page.locator(".ck-focus strong").inner_text()
+                    initial = len(requests)
+                    path = page.locator(".ck-trace button").all_text_contents()
+                    for label, mode in names:
+                        button = page.get_by_role("button", name=label, exact=True)
+                        button.click()
+                        expect(button).to_have_attribute("aria-pressed", "true")
+                        expect(page.locator(".ck-map-scroll")).to_have_attribute("data-layout", mode)
+                        expect(page.locator(".ck-focus strong")).to_have_text(focus)
+                        paths = page.locator(".ck-map svg path[marker-end]")
+                        assert paths.count() and paths.evaluate_all("els=>els.every(el=>/[QC]/i.test(el.getAttribute('d')))")
+                        assert page.locator(".ck-trace button").all_text_contents() == path
+                        if path:
+                            expect(page.locator(".ck-map button[data-path=true]")).to_have_count(len(path))
+                        if artifacts:
+                            prefix = "impact" if path else "calls"
+                            page.locator(".ck-graph").screenshot(path=artifacts / f"{prefix}-{mode}.png")
+                    assert len(requests) == initial
+
+                options = [("影响涟漪","ripple"),("环形弦图","chord"),("星群网络","cluster")]
+                layouts(options)
                 page.get_by_role("button",name="修改影响",exact=True).click()
                 ready()
                 expect(page.locator(".ck-impact-row").first).to_be_visible()
                 capture("impact")
+                layouts(options[1:]+options[:1])
                 with page.expect_download() as exported:
                     page.get_by_role("button",name="导出影响清单").click()
                 assert exported.value.suggested_filename.endswith(".json")

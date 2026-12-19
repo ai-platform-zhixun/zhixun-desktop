@@ -241,6 +241,14 @@ def first_run(page, shots):
     expect(panel.locator(".ck-impact-row").first).to_be_visible()
     panel.locator(".ck-impact-row").first.click()
     expect(panel.locator(".ck-trace button").last).to_have_text("loadSessionWorkbench")
+    path = panel.locator(".ck-trace button").all_text_contents()
+    for label in ("环形弦图", "星群网络", "影响涟漪"):
+        button = panel.get_by_role("button", name=label, exact=True)
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        assert panel.locator(".ck-trace button").all_text_contents() == path
+        expect(panel.locator(".ck-map button[data-path=true]")).to_have_count(len(path))
+    print("PASS all layouts preserve the active impact chain", flush=True)
     expect(panel.locator(".ck-layer canvas").first).to_be_attached()
     capture(page, shots, "impact")
     panel.get_by_role("button", name="调用图谱", exact=True).click()

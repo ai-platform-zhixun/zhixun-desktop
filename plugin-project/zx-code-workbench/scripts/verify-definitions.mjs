@@ -38,7 +38,7 @@ const examples = [
   ],
   [
     ['src/', 'admin-login-page', 'adminLoginPage'],
-    ['src/', 'software-updates', 'compareSoftwareVersions'],
+    ['src/', 'release-version', 'compareSoftwareVersions'],
     ['src/', 'employee-keys', 'createEmployeeKeys'],
     ['src/', 'server', 'createMarketServer'],
     ['src/', 'resources', 'loadApprovedResources'],

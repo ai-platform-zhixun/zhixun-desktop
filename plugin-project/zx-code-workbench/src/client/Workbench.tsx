@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {ImpactPanel} from './ImpactPanel.tsx'
 import type { CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
 import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, Detail, Impact, Topic, WorkbenchResponse } from '../shared/workbench.ts'
+import type {Layout} from './graph-layout.ts'
 import { Graph } from './Graph.tsx'
 
 type Result = Extract<WorkbenchResponse, { answer: string }>
@@ -96,6 +97,8 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   const [reading, setReading] = useState<Reading>({})
   const [detail, setDetail] = useState<Detail>()
   const [impact, setImpact] = useState<Impact>()
+  const [graphMode,setGraphMode]=useState<Layout>('cluster')
+  const [impactMode,setImpactMode]=useState<Layout>('ripple')
   const [tab, setTab] = useState<View>('graph')
   const [focus, setFocus] = useState<Focus>()
   const [history, setHistory] = useState<Focus[]>([])
@@ -332,7 +335,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             <strong>{symbol.name}</strong>
             <small>{symbol.relativePath}:{symbol.startLine}–{symbol.endLine}</small>
           </div>
-          {tab==='impact' && impact ? <ImpactPanel data={impact} detail={detail} project={project.name} generation={project.generation}
+          {tab==='impact' && impact ? <ImpactPanel mode={impactMode} changeMode={setImpactMode} data={impact} detail={detail} project={project.name} generation={project.generation}
             open={(id,line)=>inspect(id,'source',focus.direction,focus.depth,false,line)}/> : tab === 'graph' ? <>
             <div className="ck-filters">
               <label>方向 <select disabled={busy} value={focus.direction}
@@ -346,7 +349,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
               <button type="button" disabled={!previous || busy}
                 onClick={() => previous && inspect(previous.uid, 'graph', previous.direction, previous.depth, true)}>返回上个焦点</button>
             </div>
-            <Graph key={JSON.stringify(focus)} graph={detail.graph} background={detail.background} onFocus={uid => {
+            <Graph mode={graphMode} changeMode={setGraphMode} key={JSON.stringify(focus)} graph={detail.graph} background={detail.background} onFocus={uid => {
               if (busy) return
               if (uid === focus.uid) setTab('source')
               else inspect(uid, 'graph')
