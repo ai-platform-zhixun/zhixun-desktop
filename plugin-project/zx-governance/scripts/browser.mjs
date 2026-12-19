@@ -45,7 +45,13 @@ try{
   await click('建立演练索引')
   await click('开始评测')
   await see('判对')
+  await see('待判分')
   await shot('check',1360,false)
+  page.on('dialog',dialog=>dialog.accept())
+  await click('重新评测')
+  await see('改善 0 · 退步 0 · 持平 10 · 不可比 0')
+  await page.reload()
+  await see('改善 0 · 退步 0 · 持平 10 · 不可比 0')
   for(let i=0;i<10;i++){
     await click('判对')
     await see('已复核 '+(i+1)+' / 10')
@@ -67,7 +73,6 @@ try{
   await see('查询制度')
   // An optional, local challenge set exercises a blocked release through the same UI.
   if(process.env.ZX_GOV_CHALLENGE){
-    page.on('dialog',dialog=>dialog.accept())
     await click('恢复演练样本')
     await click('确认来源')
     await click('确认条款')
@@ -77,10 +82,20 @@ try{
     await click('建立演练索引')
     await click('开始评测')
     await see('判对')
+    await see('应拒未拒')
+    await click('仅看异常 11')
+    await shot('priority',1360,true)
+    await shot('priority-small',375,false)
+    assert.ok(await page.locator('ol [aria-current]').evaluate(node=>{
+      const r=node.getBoundingClientRect()
+      return r.left>=0 && r.right<=window.innerWidth
+    }),'窄屏应能看到当前治理步骤')
+    await page.setViewportSize({width:1360,height:840})
     for(let i=1;i<=28;i++){
       const correct=await page.getByRole('button',{name:'判对',exact:true}).isEnabled()
       await click(correct?'判对':'判错')
       await see('已复核 '+i+' / 28')
+      if(i===11)assert.equal(await page.getByRole('button',{name:'全部 28'}).getAttribute('aria-pressed'),'true')
     }
     await click('确认验收')
     await page.getByRole('alert').filter({hasText:'质量未达标'}).waitFor()

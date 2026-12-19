@@ -69,7 +69,23 @@
 .gov article strong,.gov .gv-evidence strong{color:var(--accent)}
 .gov details{padding:12px 0;color:var(--dim)}
 .gov summary{color:var(--accent)}
-.gov .gv-nums{margin:16px 0}
+.gov .gv-quality .gv-scores{padding-block:12px}
+.gov .gv-run{margin:16px 0 8px}
+.gov .gv-quality progress{width:100%;accent-color:var(--accent);height:8px}
+.gov .gv-filter{margin-top:12px}
+.gov .gv-filter button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.gov .gv-quality .gv-delta{padding:8px 0;border-bottom:1px solid var(--line)}
+.gov .gv-delta small{display:block;margin:8px 0}
+.gov .gv-delta button{margin:4px}
+.gov .gv-nums{margin:12px 0;max-height:124px;overflow:auto;padding:4px;gap:4px}
+.gov .gv-nums button{min-width:36px;padding:6px 8px}
+.gov .gv-quality .gv-problem{color:var(--danger)}
+.gov .gv-case{margin:16px 0 8px;align-items:baseline}
+.gov .gv-case h2{margin:0;flex:1 1 260px}
+.gov .gv-case strong{font-weight:500}
+.gov .gv-quality .gv-evidence{margin:8px 0}
+.gov .gv-quality .gv-evidence details{padding:8px 0 0}
+.gov .gv-quality .gv-tools+button{margin-top:16px}
 .gov .gv-nums [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
 .gov .gv-scores{display:flex;border-block:1px solid var(--line);padding:16px 0;gap:8px}
 .gov .gv-scores div{flex:1}

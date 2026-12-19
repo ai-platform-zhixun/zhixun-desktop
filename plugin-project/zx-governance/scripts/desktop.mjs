@@ -12,7 +12,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 const require=createRequire(import.meta.url)
 const {chromium}=require('../../../node_modules/.pnpm/playwright@1.61.1/node_modules/playwright')
 const root=resolve(import.meta.dirname,'../../..')
-const dir=await realpath(join(root,'apps/desktop/.desktop-build/governance-010/delivery'))
+const dir=await realpath(join(root,'apps/desktop/.desktop-build/governance-020/delivery'))
 const installer=join(dir,'DCE SUPER HARNESS.exe')
 const hash=createHash('sha256')
 for await(const bytes of createReadStream(installer))hash.update(bytes)
@@ -73,6 +73,9 @@ try{
   await see('确认来源')
   await shot('entry')
   for(const label of ['确认来源','确认条款','确认评测集','建立演练索引','开始评测'])await click(label)
+  await see('待判分')
+  await see('仅看异常 0')
+  await shot('review')
   for(let i=1;i<=10;i++){
     await click('判对')
     await see('已复核 '+i+' / 10')

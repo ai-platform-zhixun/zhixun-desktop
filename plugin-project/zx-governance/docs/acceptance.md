@@ -4,6 +4,19 @@
 
 治理员签收本机查询，授权团队掌握企业上线权限。库写入必须指向独立、最小可见范围的候选库。文档在 WeKnora 中可检索的时间可能早于工作台验收。验收人应在导入前使用无权限账号验证候选库不可见。若不通过，停止写入。修改服务路由、分块、索引、嵌入模型、重排器或同名模型版本，都应退回质量验收。发现授权或文档问题时先停用查询，并由库管理员撤销相应访问。
 
+## 从工作台导出复核清单
+
+在质量验收或知识服务页点击“导出评测记录”。在插件目录运行以下命令，使用本地导出文件生成独立 Markdown 清单。清单只用逐题记录重算指标，不读取导出文件中的汇总分，不含完整条款。问题、版本、判分点仍按原件密级保管。暂停时导出仅包含已测题，未知题目总数，不能据此签收。
+
+```powershell
+$out = 'D:/AI_Project_Dev/outputs/zx-governance-v020'
+node scripts/quality-report.ts "$out/52题待复核.json" "$out/复核-$([guid]::NewGuid()).md"
+```
+
+## 模拟接口回归
+
+在插件目录用 Node.js 24 依次执行 `npm.cmd run verify:browser` 和 `node scripts/remote-browser.mjs`。后一条命令启动本地 WeKnora 模拟服务和宿主模型替身，浏览器通过构建后的插件发送实际 HTTP 请求。用 25 道合成题检查六步辅助、第三题中途暂停、刷新续跑、两道故障题重测、导出记录与修改正文后撤回。只应写入一次、检索 53 次。模拟服务不连接企业地址，不验证企业模型质量。
+
 ## 怎样区分检索和回答问题
 
 | 现象 | 应先检查 | 回归用例 |
@@ -15,6 +28,8 @@
 | 答复超出单条原文 | 是否需要多个文件或表格才能下结论 | 不具备完整依据就转人工，另列多依据能力缺口 |
 
 ### 评分口径
+
+重测时检查中断续跑、退步题优先、人工评分清空及签收阻断。页面的改善和退步只统计选条是否符合标准的变化。两次均选错会记为持平，不能推断错误类型相同。未匹配的本轮题单列为不可比。
 
 每次冻结同一份原文、题库、知识库和模型配置。评测问题不作为知识入库。正例指定唯一完整依据。前五条召回率分母为所有正例，分子是正确条款进入前五的题数。准确率分母也是所有正例，分子是选中正确条款且人工核对要点后判对的题数。反例单独核对无依据拒答率。误拒正例仍计入正例分母，防止全部拒答获得高分。
 
@@ -36,7 +51,7 @@
 $ErrorActionPreference = 'Stop'
 $env:DSH_CLIENT_COMMIT_HASH = git rev-parse HEAD
 $root = (Get-Location).Path
-$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-010'
+$dir = Join-Path $root 'apps/desktop/.desktop-build/governance-020'
 $env:DSH_DESKTOP_TARGET_BUILD_DIR = Join-Path $dir 'build-locked'
 $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $dir 'plugins.json'
 $env:DSH_DESKTOP_GOVERNANCE_DRAWER = Join-Path $dir 'dsh-worktable-0.1.13.tgz'

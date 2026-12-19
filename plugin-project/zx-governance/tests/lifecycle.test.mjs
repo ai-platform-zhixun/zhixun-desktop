@@ -19,7 +19,7 @@ function source(filename) {
 test('the offline plugin and Cordis patch identify the same workbench', () => {
   const pkg = JSON.parse(source('package.json'))
   assert.equal(pkg.name, id)
-  assert.equal(pkg.version, '0.1.0')
+  assert.equal(pkg.version, '0.2.0')
   assert.deepEqual(load(source(pkg.dsh.bundle.patch)), [{ insert: [{ id, name: id, config: {} }] }])
   assert.equal(pkg.main, './dist/index.js')
   assert.equal(pkg.exports['./client'], './dist/client.js')

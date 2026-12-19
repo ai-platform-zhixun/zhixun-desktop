@@ -1,3 +1,4 @@
+import { snapshot } from './review.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { pilot, questions } from './pilot.ts'
@@ -50,6 +51,8 @@ function checkQuestions(state:State) {
   }
 }
 function clearAfter(state:State,index:number){
+  if(index === 0) delete state.previous
+  else if(index <= 4) state.previous = snapshot(state) ?? state.previous
   if(index===0){state.clauses=[];state.fingerprint=''}
   if(index<=3){state.doc='';state.kb='';state.status='idle'}
   if(index<=4){state.rows=[];state.engine=''}
@@ -145,6 +148,7 @@ export function openWorkbench(file:string, options:Options={}) {
           stage(2);s.questions=parseQuestions(input.questions);persist('保存评测题草稿');break
         case 'reset':
           ensure(s.status!=='writing','请先核对上次写入。')
+          delete s.previous
           Object.assign(s,initial(s.mode),{revision:s.revision,events:s.events})
           persist(remote?'新建实库任务，未删除远端文档':'恢复演练样本')
           break
@@ -195,10 +199,17 @@ export function openWorkbench(file:string, options:Options={}) {
         case 'evaluate':{
           stage(4)
           await verify()
-          if(input.restart===true)s.rows=[]
+          if(input.restart===true){
+            s.previous = snapshot(s) ?? s.previous
+            s.rows=[]
+          }
           ensure(s.rows.length<s.questions.length,'已完成全部评测。')
           const batch=remote?s.questions.slice(s.rows.length,s.rows.length+1):s.questions
-          for(const q of batch)s.rows.push({...q,...await answer(q.query),correct:null})
+          for (const q of batch) {
+            const result = await answer(q.query)
+            signal.throwIfAborted()
+            s.rows.push({...q,...result,correct:null})
+          }
           s.engine=engine
           persist('评测 '+s.rows.length+'/'+s.questions.length)
           break

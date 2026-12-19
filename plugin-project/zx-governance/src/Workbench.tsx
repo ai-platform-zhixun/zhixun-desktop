@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { metrics, type Question, type Source } from './corpus.ts'
+import { Evidence, Quality } from './Quality.tsx'
+import { compareRuns, nextReview, runBatch } from './review.ts'
 import { reviewPrompt, route, steps, tasks, type Answer, type Result, type State } from './shared.ts'
 
 const actions=['确认来源','确认条款','确认评测集','建立演练索引','确认验收','开通演练查询']
-const hints=['从授权材料中登记一份制度和一个版本。每条另起一行，保留原条号。','对照原件，逐条核对主体、期限、例外与上下文。前言和章节标题不参与检索。','每道题只对应一条完整依据。没有依据的问题选择「应拒答」。','先写入隔离候选库，待解析完成后核对远端正文。','分别核对召回依据与最终回答。未复核的正例暂计为未通过。','仅在本工作台内查询该版本。变更来源或模型后需重新验收。']
-const format=(ratio:number)=>(ratio*100).toFixed(1).replace(/\.0$/,'')+'%'
+const hints=['从授权材料中登记一份制度和一个版本。每条另起一行，保留原条号。','对照原件，逐条核对主体、期限、例外与上下文。前言和章节标题不参与检索。','每道题只对应一条完整依据。没有依据的问题选择「应拒答」。','先写入隔离候选库，待解析完成后核对远端正文。','先核对异常，再复核其余问题。每次重测保留上一轮选条结果。','仅在本工作台内查询该版本。变更来源或模型后需重新验收。']
 const errorText=(e:unknown)=>e instanceof Error?e.message:'操作失败，请刷新重试。'
 const blank=():Question=>({query:'',ref:'',expected:''})
-
-function Evidence({answer}:{answer:Answer}){
-  const selected=answer.hits.find(c=>c.ref===answer.answeredRef)
-  return <div className="gv-evidence">
-    {selected?<><strong>{selected.ref}</strong><p>{selected.text}</p></>:<p>本版资料没有足够依据，请转人工核实。</p>}
-    <details><summary>召回证据 · {answer.hits.length} 条</summary>
-      {answer.hits.map(c=><p key={c.ref}>{c.ref}　{c.text}</p>)}</details>
-  </div>
-}
 
 function readFile(file:File,done:(text:string)=>void,fail:(text:string)=>void){
   if(file.size>600000)return fail('文件超过 600 KB，请拆分后导入。')
@@ -25,7 +17,7 @@ function readFile(file:File,done:(text:string)=>void,fail:(text:string)=>void){
 
 function exportReport(s:State){
   const url=URL.createObjectURL(new Blob([JSON.stringify({scope:s.mode,source:s.source.title,version:s.source.version,
-    fingerprint:s.fingerprint,doc:s.doc,engine:s.engine,metrics:metrics(s.rows),rows:s.rows,events:s.events},null,2)],{type:'application/json'}))
+    fingerprint:s.fingerprint,doc:s.doc,engine:s.engine,previous:s.previous,delta:compareRuns(s),metrics:metrics(s.rows),rows:s.rows,events:s.events},null,2)],{type:'application/json'}))
   const link=document.createElement('a')
   link.href=url;link.download='governance-'+s.mode+'-'+s.fingerprint.slice(0,12)+'.json'
   link.click()
@@ -45,6 +37,8 @@ export function Workbench({onBack,onAsk}:Props){
   const [advice,setAdvice]=useState('')
   const [request,setRequest]=useState('')
   const [doc,setDoc]=useState('')
+  const paused=useRef(false)
+  const [batch,setBatch]=useState<'idle'|'running'|'pausing'>('idle')
   const [index,setIndex]=useState(0)
   const [prompt,setPrompt]=useState('')
   const controller=useRef<AbortController|null>(null)
@@ -76,15 +70,24 @@ export function Workbench({onBack,onAsk}:Props){
         if(action==='save')return
       }
       if(action==='ask')setAnswer(undefined)
+      if(action==='evaluate'&&current){
+        paused.current=false
+        setBatch('running')
+        await runBatch(current,fields.restart===true,async restart=>{
+          const {state:updated}=await send('evaluate',{restart})
+          setIndex(nextReview(updated.rows,compareRuns(updated)?.regressed))
+          return updated
+        },()=>paused.current||abort.signal.aborted)
+        return
+      }
       const output=await send(action,fields)
       const s=output.state
       if(output.answer)setAnswer(output.answer)
       if(output.advice)setAdvice(output.advice)
-      if(action==='grade')setIndex(Math.max(0,s.rows.findIndex(r=>r.correct===null)))
-      if(action==='evaluate'&&fields.restart)setIndex(0)
+      if(action==='grade')setIndex(nextReview(s.rows,compareRuns(s)?.regressed))
       if(['reset','load','new','pilot','confirm','reopen'].includes(action)){
         setView(Math.min(s.step,5));setSource(undefined);setQuestions(undefined);setPrompt('')
-        setAnswer(undefined);setQuery('');setAdvice('');setRequest('');setIndex(0);setDoc('')
+        setAnswer(undefined);setQuery('');setAdvice('');setRequest('');setIndex(nextReview(s.rows,compareRuns(s)?.regressed));setDoc('')
         scroll.current?.scrollTo(0,0)
       }
     }catch(e){if(!abort.signal.aborted){
@@ -96,7 +99,7 @@ export function Workbench({onBack,onAsk}:Props){
         }
         setError(errorText(e))
       }}
-    finally{if(controller.current===abort){controller.current=null;setBusy(false)}}
+    finally{if(controller.current===abort){controller.current=null;setBusy(false);setBatch('idle')}}
   }
   useEffect(()=>{
     void run('load')
@@ -105,7 +108,13 @@ export function Workbench({onBack,onAsk}:Props){
   useEffect(()=>{
     const nav=scroll.current?.parentElement?.querySelector('ol')
     const item=nav?.querySelector<HTMLElement>('[aria-current]')
-    if(nav&&item&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=item.getBoundingClientRect().left-nav.getBoundingClientRect().left+nav.scrollLeft-nav.clientWidth/3
+    if(!nav||!item)return
+    const reveal=()=>{
+      if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=item.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/3
+    }
+    const observer=new ResizeObserver(reveal)
+    observer.observe(nav)
+    return ()=>observer.disconnect()
   },[view,state?.mode])
   if(!state||!result)return <div className="gov"><p>{error||'正在读取工作记录'}</p><button disabled={busy} onClick={()=>run('load')}>刷新</button></div>
   const s=state
@@ -114,9 +123,7 @@ export function Workbench({onBack,onAsk}:Props){
   const qs=questions??s.questions
   const editing=s.step===view
   const active=Math.min(s.step,5)
-  const row=s.rows[index]
   const graded=s.rows.filter(r=>r.correct!==null).length
-  const score=metrics(s.rows)
   const review=reviewPrompt({...s,source:src,questions:qs},view,answer,request)
   const action=(!pilot&&view===3)?'确认入库':(!pilot&&view===5)?'开通本版查询':actions[view]
   function choose(next:number){
@@ -218,20 +225,9 @@ export function Workbench({onBack,onAsk}:Props){
           </fieldset>}
           <details open><summary>入库条款</summary>{s.clauses.map(c=><article key={c.ref}><strong>{c.ref}</strong><p>{c.text}</p></article>)}</details>
         </section>}
-        {view===4&&<section>
-          <div className="gv-scores">{[['前五条召回',score.recall],['回答正确',score.accuracy],['无依据拒答',score.refusal]].map(([label,value])=>
-            <div key={label}><small>{label}</small><strong>{s.rows.length?format(Number(value)):'未测'}</strong></div>)}</div>
-          <p>门槛依次为 95%、95%、100%。{pilot?'演练分数只用于检查流程。':'实库逐题执行，可中断后继续。'}</p>
-          <div className="gv-between"><span>已复核 {graded} / {qs.length}</span>
-            {editing&&<button disabled={busy} onClick={()=>s.rows.length<qs.length?run('evaluate'):window.confirm('重新评测将清除本次判分，继续？')&&run('evaluate',{restart:true})}>
-              {!s.rows.length?'开始评测':s.rows.length<qs.length?'评测下一题':'重新评测'}</button>}</div>
-          {row&&<><div className="gv-nums">{s.rows.map((r,i)=><button key={i} aria-label={'第 '+(i+1)+' 题'} aria-pressed={index===i} onClick={()=>setIndex(i)}>{i+1}{r.correct===null?'':r.correct?' ✓':' ×'}</button>)}</div>
-            <h2>{row.query}</h2><Evidence answer={row}/>
-            <p>参考 · {row.ref||'应拒答'}　{row.expected}</p>
-            {editing&&<div className="gv-tools"><button disabled={busy||row.answeredRef!==row.ref} onClick={()=>run('grade',{index,correct:true})}>判对</button>
-            <button disabled={busy} onClick={()=>run('grade',{index,correct:false})}>判错</button></div>}</>}
-          {!!s.rows.length&&<button onClick={()=>exportReport(s)}>导出评测记录</button>}
-        </section>}
+        {view===4&&<Quality state={s} busy={busy} index={index} select={setIndex} run={run}
+          running={batch!=='idle'} pausing={batch==='pausing'} pause={()=>{paused.current=true;setBatch('pausing')}}
+          onExport={()=>exportReport(s)}/>}
         {view===5&&<section>
           <h2>{pilot?'本机演练查询':'WeKnora 证据查询'}</h2>
           {s.step===6?<form onSubmit={e=>{e.preventDefault();void run('ask',{query})}}>

@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {openWorkbench} from '../src/workflow.ts'
 import {apply} from '../src/index.ts'
+import {runBatch,compareRuns} from '../src/review.ts'
 import {pilot} from '../src/pilot.ts'
 
 const source={title:'合成样品管理',version:'1',origin:'授权测试',text:'第一条 仓管员负责保管。\n第二条 销毁需要两人签字。'}
@@ -60,6 +61,34 @@ test('实库写入回执丢失时防重，人工关联后按原文验收和查�
   swap()
   await assert.rejects(send('ask',{query:'销毁'}),/撤回/)
   assert.equal((await send('load')).state.step,3)
+})
+
+test('批量评测中断后读取已完成进度，重测显示退步且不沿用旧评分',async t=>{
+  const {send,model}=fixture(t)
+  await send('new')
+  await send('edit',{source})
+  for(const step of [0,1])await send('confirm',{step})
+  await send('questions',{questions})
+  await send('confirm',{step:2})
+  await assert.rejects(send('ingest',{kb:'kb'}),/中断/)
+  await send('load')
+  await send('reconcile',{doc:'doc'})
+  await send('status')
+  const {state:start}=await send('confirm',{step:3})
+  const evaluate=async restart=>(await send('evaluate',{restart})).state
+  let n=0
+  const partial=await runBatch(start,false,evaluate,()=>n++===3)
+  assert.equal(partial.rows.length,3)
+  const {state:resume}=await send('load')
+  assert.equal(resume.rows.length,3)
+  const completed=await runBatch(resume,false,evaluate,()=>false)
+  assert.deepEqual(completed.rows.map(r=>r.query),questions.map(q=>q.query))
+  const {state:graded}=await send('grade',{index:0,correct:true})
+  model.generate=async()=> '1'
+  const rerun=await runBatch(graded,true,evaluate,()=>false)
+  assert.equal(compareRuns(rerun).regressed.length,15)
+  assert.ok(rerun.rows.every(r=>r.correct===null))
+  await assert.rejects(send('confirm',{step:4}),/复核/)
 })
 
 test('远端状态倒退后禁止继续签收',async t=>{

@@ -11,7 +11,7 @@ const {build}=createRequire(require.resolve('tsx'))('esbuild')
 const web=fileURLToPath(new URL('../../../apps/web/',import.meta.url))
 
 // Exercise the shipped host and client bundles, with a disposable profile and no external services.
-export async function preview(directory,profile,port=0){
+export async function preview(directory,profile,port=0,fixture){
   const {apply}=await import(pathToFileURL(join(directory,'dist/index.js')))
   const bundle=await readFile(join(directory,'dist/client.js'))
   const bootstrap=await build({stdin:{contents:`
@@ -29,8 +29,17 @@ export async function preview(directory,profile,port=0){
     `,resolveDir:web},write:false,bundle:true,define:{'process.env.NODE_ENV':'"production"'}})
   process.env.DSH_HOME=profile
   delete process.env.WEKNORA_API_KEY
+  delete process.env.WEKNORA_BASE_URL
+  delete process.env.ZX_GOVERNANCE_KB
+  // Only the automated test can supply a disposable loopback server and mock host.
+  if(fixture){
+    if(!Number.isInteger(fixture.port)||fixture.port<1||fixture.port>65535)throw Error('模拟端口无效')
+    process.env.WEKNORA_API_KEY=fixture.key
+    process.env.WEKNORA_BASE_URL='http://127.0.0.1:'+fixture.port
+    process.env.ZX_GOVERNANCE_KB='mock-kb'
+  }
   let handler,dispose
-  apply({get:id=>id==='profileContext'?{dir:profile}:id==='connection'?{fetch:{register:route=>{handler=route;return async()=>{}}}}:undefined,effect:f=>{dispose=f()}})
+  apply({get:id=>id==='profileContext'?{dir:profile}:id==='connection'?{fetch:{register:route=>{handler=route;return async()=>{}}}}:fixture?.host[id],effect:f=>{dispose=f()}})
   const token=randomUUID()
   const server=createServer(async(req,res)=>{
     try{
@@ -59,7 +68,7 @@ export async function preview(directory,profile,port=0){
   await once(server,'listening')
   return {url:'http://127.0.0.1:'+server.address().port,close:async()=>{server.close();server.closeAllConnections();await dispose()}}
 }
-if(import.meta.url===pathToFileURL(process.argv[1]).href){
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   await import('./build.mjs')
   const root=fileURLToPath(new URL('../',import.meta.url))
   const app=await preview(root,join(root,'dist','dev-profile'),Number(process.env.PORT||4187))
