@@ -8,6 +8,7 @@
 
 | 要解决的问题 | 文档 |
 | --- | --- |
+| 普通员工模拟使用纪要模板，哪些任务能完成，哪些问题须先修 | [Word 工作台首轮产品评测与问题清单](verification/WORD-ROUND-1.md) |
 | 三端如何分配权限、路由和执行职责 | [办公运行架构](architecture/OFFICE-ARCHITECTURE.md) |
 | 上传多份材料、处理大文件、控制模型输入 | [Word 材料写作实施方案](word/WORD-MATERIALS.md) |
 | 选区、修订、核对依据和原件保护 | [主笔辅助](word/WORD-COWRITING.md) |
