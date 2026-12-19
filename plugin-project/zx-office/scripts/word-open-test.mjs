@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path'
 import {fileAction,goHome,createFile} from './office-actions.mjs'
 import {nativePicker} from './native-picker.mjs'
 
-const require=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))
+const require=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))
 
 export async function seedWordRecovery(engine,file) {
   const recovery=join(engine,'docs-autosave',createHash('sha1').update(file).digest('hex').slice(0,16)+'.docx')

@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 
-const JSZip=createRequire(resolve(import.meta.dirname,'../../../../KnowWork-research/GenOffice-KW/package.json'))('jszip')
+const JSZip=createRequire(resolve(import.meta.dirname,'../../../../../AI_Project_Dev/KnowWork-research/GenOffice-KW/package.json'))('jszip')
 const dir=await mkdtemp(join(tmpdir(),'zx-preview-'))
 const profile=join(dir,'zx-office','word-preview')
 const home=process.env.DSH_HOME
