@@ -84,6 +84,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       // The active run supplies the approved rules exactly once.
       return createReport(original.doc,report,instruction,await loadAll(),'',tracking,mode==='answer')
     }
+    if(mode==='minutes'&&!minutes.active)throw Error('请先选中要修改的文字。当前文档没有可独立填写的纪要空位。')
     if(mode==='minutes'&&!items.length)throw Error('请先添加纪要依据，或在核对单手动填写。')
     if(!items.length)return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
     const materials=await loadAll()

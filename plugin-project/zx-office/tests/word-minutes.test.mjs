@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {modelEvents} from '../src/model.ts'
 import {readFileSync} from 'node:fs'
 import {identify,lines,evidenceScope,resolveFinding} from '../src/word-evidence.ts'
 import * as draft from '../src/word-draft.ts'
@@ -45,6 +46,56 @@ test('12 single-sentence review cannot reintroduce a superseded number',()=>{
   const result=resolveFinding(JSON.stringify({proposal:'A3',decision:'B4',status:'difference'}),selected,'原申请通过。')
   assert.doesNotMatch(result.replacement??'',/2 个系统/)
   assert.ok(result.quotes.some(q=>q.text.includes('听录错误')))
+})
+
+test('only match explicit agendas, even with an empty tool topic and a missing decision',()=>{
+  const empty={topic:'',report:'',decision:''}
+  const slots=['会议结论及意见']
+  const single={...g,pieces:g.pieces.slice(0,3)}
+  assert.equal(draft.minutesFields([f,single],empty,slots,'请只补青港检索扩容的决定').size,0)
+  assert.doesNotMatch(draft.minutesFields([f,g],empty,slots,'只补松桥的决定').get(slots[0]),/青港/)
+  assert.throws(()=>draft.minutesFields([f,g],{...empty,report:'运维组申请新增 5 个系统。'},['汇报情况'],'只补青港的汇报'))
+  assert.match(draft.minutesFields([f,g],{...empty,report:'运维组申请新增 3 个节点。'},['汇报情况'],'只补青港的汇报').get('汇报情况'),/3 个节点/)
+})
+test('unapproved corrections are never applied',()=>{
+  for(const word of ['未经主持人核准','尚未由主持人核准','待主持人核准']){
+    const change={...k,pieces:k.pieces.map(p=>({...p,text:p.text.replace('已由主持人核准',word)}))}
+    assert.equal(result([a,b,change]),undefined)
+  }
+})
+
+test('single-sentence evidence must match both the selected agenda and proposal line',()=>{
+  for(const [proposal,original] of [['F2','松桥日志归档试点同意在 5 个系统启用。'],['F3','松桥日志归档试点已通过。']]){
+    const review=resolveFinding(JSON.stringify({proposal,decision:'G4',status:'difference'}),[f,g],original)
+    assert.equal(review.replacement,undefined)
+  }
+})
+
+test('04 one authorized field requires one input and no unrelated draft data',()=>{
+  const keys=['汇报情况']
+  assert.deepEqual(draft.minutesTool(keys).inputSchema.required,['report'])
+  assert.deepEqual(Object.keys(draft.minutesTool(keys).inputSchema.properties),['report'])
+  assert.deepEqual([...draft.minutesFields([a,b],{report:input.report},keys).keys()],keys)
+  const resolution=['会议结论及意见']
+  assert.deepEqual(draft.minutesTool(resolution).inputSchema.required,['decision'])
+  const all=draft.minutesFields([f,g],{decision:'G3'},resolution,'分议题写入决定、责任人和期限')
+  assert.match(all.get(resolution[0]),/松桥.*青港/)
+  assert.equal(draft.minutesFields([f,g],{decision:'G3'},resolution,'分议题写入决定、责任人和期限').size,1)
+})
+
+test('a successful minutes tool is acknowledged without a second model draft',async()=>{
+  const output='已填写 1 处，未保存。已填写会议结论及意见。其他内容保留，停止调用工具。'
+  const collect=patch=>Array.fromAsync(modelEvents(undefined,{
+    system:'',zxRun:'bound',zxNoHistory:true,tools:[],messages:[
+      {role:'assistant',text:'',toolCalls:[{name:'draft_minutes',id:'a',input:{}}]},
+      {role:'tool',results:[{id:'a',output,...patch}]}
+    ]
+  },new AbortController().signal,{modelContext:id=>assert.equal(id,'bound')}))
+  const result=await collect({})
+  assert.deepEqual(result.map(e=>e.type),['delta','done'])
+  assert.match(result[0].text,/会议结论及意见.*未保存/)
+  assert.doesNotMatch(result[0].text,/停止调用/)
+  for(const patch of [{id:'b'},{isError:true},{output:'已保存。'}])assert.equal((await collect(patch))[0].type,'error')
 })
 
 test('09 distinguish fillable topic, missing meeting date and conflicting conclusions',()=>{

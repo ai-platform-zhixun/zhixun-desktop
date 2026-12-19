@@ -1,4 +1,4 @@
-import {meetingFacts} from './word-facts.ts'
+import {meetingFacts,namedTopics} from './word-facts.ts'
 
 export type Purpose='申请'|'勘误'|'会议记录'|'范例'|'待确认'
 export type Passage={id:string;location:string;text:string}
@@ -35,8 +35,8 @@ export function evidenceScope(items:Material[]){
 
 function matchingSummaries(proposals:Material[],records:Material[]){
   if(proposals.length!==1)return []
-  return records.flatMap(record=>record.pieces.filter(p=>
-    /^主持人(?:总结|小结)/.test(p.text)&&verifiedDecision([proposals[0],record],p)))
+  return records.flatMap(record=>meetingFacts([proposals[0],record]).decisions
+    .filter(d=>!d.conflict&&/[0-9]/.test(d.text)).map(d=>d.source))
 }
 
 export function evidenceRequest(original:string,items:Material[],rules:string[]){
@@ -74,6 +74,12 @@ export function resolveFinding(raw:string|null,items:Material[],original:string)
   if(!decision)return invalid
   const fact=verifiedDecision(items,decision)
   if(!fact)return invalid
+  const {topics}=meetingFacts(items)
+  if(topics.length>1){
+    const linked=namedTopics(topics,proposal.text)
+    const originalTopics=namedTopics(topics,original)
+    if(linked.length!==1||linked[0]!==fact.topic||originalTopics.some(t=>t!==fact.topic))return invalid
+  }
   const replacement='会议'+fact.text
   quotes.push(decision)
   if(fact.correction)quotes.push(fact.correction)

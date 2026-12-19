@@ -7,7 +7,7 @@ export type ReadScope='nearby'|'selected'|'document'
 // a write tool merely because the user highlighted a sentence.
 const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|扩写|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改一下|[仅只]改|replace_selection|replace_blocks/
 const whole=/全文|全篇|整篇|整份|整个文档|所有段落/
-const reference=/(?:参考|结合|通读|参照|根据|对照|联系|依据|阅读|阅读完|读完)(?:一下)?(?:全文|全篇|整篇|整份|整个文档)/g
+const reference=/(?:参考|结合|通读|参照|根据|对照|联系|依据|阅读|阅读完|读完|读)(?:一下)?(?:全文|全篇|整篇|整份|整个文档)/g
 export function selectionIntent(input:string){
   const text=operationText(input).trim()
   if(answerOnly(text)||/[?？]|(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(text))return 'answer'
@@ -17,7 +17,7 @@ export function selectionIntent(input:string){
 }
 
 export function selectionReadScope(input:string,choice:ReadScope):ReadScope{
-  if(choice==='selected'||/(?:仅|只)(?:读|阅读|参考|使用)(?:我)?(?:所选|选中|选区)/.test(input))return 'selected'
+  if(choice==='selected'||/(?:仅|只)(?:读|看|阅读|参考|使用)(?:我|当前)?(?:所选|选中|选区)/.test(input))return 'selected'
   if(/(?:不要|不能|无需|勿|别|不必|不)(?:再|去)?(?:看|读|阅读|参考|结合|使用|通读)全文/.test(input))return 'nearby'
   const direct=input.trim().replace(/^(?:请帮我|请|帮我|麻烦)(?:先)?/,'')
   return choice==='document'||direct.search(reference)===0?'document':'nearby'

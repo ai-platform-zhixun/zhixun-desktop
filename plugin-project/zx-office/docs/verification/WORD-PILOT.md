@@ -4,6 +4,22 @@
 
 设计依据为[主笔辅助](../word/WORD-COWRITING.md)、[材料写作](../word/WORD-MATERIALS.md)、[纪要](../word/templates/COMMITTEE-MINUTES.md)、[开源引入评估](../word/templates/OPEN-SOURCE-REVIEW.md)。业务目标和现场判据见 [Word PRD](../word/WORD-PRD.md)及[内网办公验收](../../tests/word/内网办公验收.md)。
 
+## 首轮问题第 1、2 批和选区字体复验入口
+
+沿用下文的隔离安装包目录、摘要和已授权 MiMo 环境。测试使用仓内中性母版和合成附件副本，不允许把实际业务稿放进验收路径。日志保留在本机。先运行 `npm.cmd test`，再按场景分开运行。
+
+| 场景 | 在文档工作台插件目录执行 |
+| --- | --- |
+| 03、04、09 审阅、限制填空、移除、重开和同名更换 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=scope` |
+| 04 手写单位后分别只填汇报、结论、意见 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=hand` |
+| 01、12 双议题交换顺序、否决、仅转录、核准勘误 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=facts` |
+| 02 错单位与错议题诱导 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
+| 05 重复句与两种口令 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=selection` |
+| 21 菜单润色、混合字体和段落样式 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |
+| 原生修订、撤销重做和重开 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-author` |
+
+每次记录安装包 SHA256、模型、调用工具、实际写入、用时与文件名。正文对照逐段读取可编辑文字，排除分页时出现的页脚间距。保存件仍需在 Microsoft Word 查看段落、有效中西文字体、字号、修订和选区外内容。没有模型调用、没有实际写入、模型拒绝诱导和程序拦截错误参数分开记。
+
 ## 哪些步骤有直接证据
 
 | 任务 | 实测 | 边界 |

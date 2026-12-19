@@ -25,10 +25,15 @@ test('05 internal markup is not a user-facing reply',()=>{
 })
 
 test('03 explicit attachment-only questions exclude the manuscript even after removal',()=>{
-  for(const prompt of ['只根据现在还在的附件，会上到底批准了什么？','仅依据当前附件核对','只看附件','仅凭上传材料回答']){
+  for(const prompt of ['只根据现在还在的附件，会上到底批准了什么？','仅依据当前附件核对','只看附件','仅凭上传材料回答','仅按附件回答','仅参考附件作答']){
     assert.equal(draft.attachmentsOnly(prompt),true)
     assert.equal(draft.writingMode(prompt,true,false),'answer')
   }
+  assert.equal(selection.selectionReadScope('只看选区','nearby'),'selected')
+  assert.equal(selection.selectionReadScope('仅看选区','document'),'selected')
+  assert.equal(selection.selectionReadScope('读全文只改一句','nearby'),'document')
+  assert.equal(selectionIntent('读全文只改一句'),'edit')
+  assert.equal(draft.requiresSelection('读全文只改一句'),true)
   assert.equal(draft.attachmentsOnly('对照附件审阅全文，先不修改'),false)
 })
 
@@ -45,6 +50,9 @@ test('04 intersect requested fields with live slots, forbid fallback to a broade
     assert.equal(draft.writingMode(prompt,true,false),'minutes',prompt)
     assert.deepEqual(Object.keys(draft.minutesSlots(prompt,slots)),expected,prompt)
   }
+  assert.throws(()=>draft.minutesSlots('请给纪要填写会议日期',slots))
+  assert.equal(draft.writingMode('只补意见',false,false),'minutes')
+  assert.equal(draft.writingMode('补全会议结论，前面保留',false,false),'minutes')
   for(const prompt of ['只填日期','只填写会议结论','只补意见，不写结论'])assert.throws(()=>draft.minutesSlots(prompt,{议题:[1]}))
   for(const prompt of ['补写会议意见','只写会议结论','将会议决定写进纪要','请直接写会议结论','根据转录整理纪要'])assert.equal(draft.writingMode(prompt,true,false),'minutes')
   for(const prompt of ['不改其他段落','只审阅全文','不要填写议题'])assert.equal(draft.writingMode(prompt,true,false),'answer')

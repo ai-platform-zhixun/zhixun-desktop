@@ -394,7 +394,11 @@ try {
       await page.locator('.zx-office').waitFor()
     }
     if(await page.locator('.zx-status').isVisible())await goHome(page)
-    await page.locator('.zx-create:enabled').waitFor()
+    // The embedded editor allows 35 seconds for a cold start.
+    await page.locator('.zx-create:enabled').waitFor({timeout:45000})
+    if(process.argv.includes('--word-minutes-scope')||process.argv.includes('--word-fonts')){
+      assert.deepEqual(await page.locator('.zx-warning:visible').allInnerTexts(),[])
+    }
     assert.equal(await page.locator('.zx-start aside button').filter({hasText:'AI 问答'}).count(),0)
     assert.equal(await page.locator('.zx-products,.zx-office>header').count(),0)
     if(product==='Word')return

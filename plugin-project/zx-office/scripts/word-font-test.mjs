@@ -73,6 +73,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await page.keyboard.press('Control+y')
   assert.equal(await editor.innerText(),edited)
   console.log('PASS inline polish, undo and redo',before,replacement)
+  let inheritedStyle,chatPhrase
   if(!replay){
     const send=async prompt=>{
       const input=frame.locator('.ai-dock textarea:visible').first()
@@ -85,14 +86,15 @@ export async function verifyWordFonts({page,selectText,out,replay}){
     await choose('多种中文字体对照。')
     await send('请润色选中的这段话。')
     assert.equal(await editor.innerText(),edited)
-    const style=await choose(inherited)
+    inheritedStyle=await choose(inherited)
     await send('请直接润色选中的这句话，写得简洁清楚，保留 API 2。')
     const next=await editor.innerText()
     const phrase=next.split('会后保留。')[1].split('多种中文')[0].trim()
-    console.log('Chat font',style,phrase)
+    chatPhrase=phrase
+    console.log('Chat font',inheritedStyle,phrase)
     assert.notEqual(phrase,inherited)
     assert.equal(next,edited.replace(inherited,phrase))
-    assert.deepEqual(await choose(phrase),style)
+    assert.deepEqual(await choose(phrase),inheritedStyle)
   }
   const expected=await editor.innerText()
   await editor.screenshot({path:join(out,'font-after-'+id+'.png')})
@@ -102,6 +104,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await open(saved)
   assert.equal(await editor.innerText(),expected)
   assert.deepEqual(await choose(replacement),before)
+  if(chatPhrase)assert.deepEqual(await choose(chatPhrase),inheritedStyle)
   assert.deepEqual(await readFile(source),bytes)
   console.log('PASS font save/reopen',basename(saved))
 }

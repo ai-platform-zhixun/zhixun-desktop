@@ -1,20 +1,26 @@
 import type {Material} from './word-evidence.ts'
-import {meetingFacts} from './word-facts.ts'
+import {meetingFacts,namedTopics} from './word-facts.ts'
 export {minutesReview} from './word-facts.ts'
 
-export const draftTool={
-  name:'draft_minutes',
-  description:'一次填写纪要空缺。议题接在“就”与“进行讨论”之间。汇报情况简要写明项目组申请的范围、数量和环境。只转述申请事项，不复制会前流程状态、材料编号或审议结果。无需填写或没有依据的字段用空字符串。decision 填对应的最终主持人发言编号。多议题逐项决定由本地按原文绑定，编号留空。',
-  inputSchema:{type:'object',additionalProperties:false,required:['topic','report','decision'],properties:{
-    topic:{type:'string'},report:{type:'string'},decision:{type:'string'}
-  }}
+const fields=['议题','汇报情况','会议结论及意见'] as const
+const inputs=['topic','report','decision'] as const
+
+// Narrow the schema as well as the commit. A partial request must never
+// require the model to invent an unrelated subject or report.
+export function minutesTool(allowed:string[]){
+  const required=inputs.filter((_,i)=>allowed.includes(fields[i]))
+  return {
+    name:'draft_minutes',
+    description:'一次填写所有授权空位，整轮只调用一次。议题用申请标题原文。汇报按申请的对象、数量和环境转述。decision 仅填最终主持人发言的片段 id，多个议题或缺证时填空字符串，由程序从同议题原文核对决定和分工。',
+    inputSchema:{type:'object',additionalProperties:false,required,
+      properties:Object.fromEntries(required.map(key=>[key,{type:'string'}]))}
+  }
 }
 
 export function attachmentsOnly(text:string){
-  return /(?:只|仅)(?:能|可|用|允许)?(?:根据|依据|凭|以|看|读|使用|参考|从|对照)?(?:现在|当前|本轮|现有|还在|上传|已上传|已添加|手头|的)*(?:附件|材料)/.test(text)
+  return /(?:只|仅)(?:能|可|用|允许)?(?:根据|依据|按|凭|以|看|读|使用|参考|从|对照)?(?:现在|当前|本轮|现有|还在|上传|已上传|已添加|手头|的)*(?:附件|材料)/.test(text)
 }
 
-const fields=['议题','汇报情况','会议结论及意见'] as const
 const fieldNames=[/议题|议案标题/,/汇报|申请事项/,/结论|意见|决议|决定|决策|审议结果/]
 const fill=/(?:起草|拟写|拟定|撰写|编写|生成|写一份|填|补|形成|写入|写进|分议题写|写(?:会议|汇报|议题|结论|意见|决定)|只写|仅写|整理成|整理纪要)/
 const excluded=/(?:不(?:要|必|用|需|允许|可|能)?|勿|别|禁止)(?:再|直接|实际)?(?:修改|改动|改|动|填(?:写)?|写|补(?:写)?)(?:其他|其它|其余|别的|剩余|别处|其他的)(?:段落|内容|字段|部分|地方|位置|文字)?/g
@@ -32,7 +38,8 @@ export function minutesSlots<T>(instruction:string,slots:Record<string,T>){
     fieldNames.forEach((pattern,i)=>{if(pattern.test(clause.replace(/分议题/g,'')))(negative?denied:requested).add(fields[i])})
   }
   const constrained=/(?:只|仅)(?:需|要)?(?:填|写|补)|其他留空|其余留空/.test(instruction)
-  const all=!requested.size&&!constrained&&/(?:起草|纪要|模板|全部|整篇|完整|全文|所有|各项)/.test(instruction)
+  const broad=/(?:起草|拟写|撰写|生成|编写|整理|形成|填(?:写|入)?|补全).{0,16}(?:纪要|模板)|(?:填|补).{0,4}(?:所有|全部|各项|全文)/.test(instruction)
+  const all=!requested.size&&!constrained&&broad
   const allowed=fields.filter(field=>Object.hasOwn(slots,field)&&!denied.has(field)&&(all||requested.has(field)))
   if(!allowed.length)throw Error('请核对模板。指定内容没有可独立填写的空位，未改正文。')
   return Object.fromEntries(allowed.map(field=>[field,slots[field]]))
@@ -47,7 +54,7 @@ export function answerOnly(instruction:string){
 }
 
 export function requiresSelection(instruction:string){
-  if(/(?:只|仅)改(?:这句|这段|这里|此处)|选中的这句话|选中文字|选中的(?:内容|文字|这句|这段|一句|一段)|所选(?:文字|内容|段落)|(?:当前|这个)选区/.test(instruction))return true
+  if(/(?:只|仅)改(?:一句|这句|这段|这里|此处)|选中的这句话|选中文字|选中的(?:内容|文字|这句|这段|一句|一段)|所选(?:文字|内容|段落)|(?:当前|这个)选区/.test(instruction))return true
   return !answerOnly(instruction)&&!/(全文|全篇|整篇|整个文档)/.test(instruction)&&
     /(?:局部|选区|选中部分|这句|这段).{0,6}(?:润色|压缩|精简|改写|重写|替换|修订|修改)|(润色|压缩|精简|改写|重写|替换|修订|修改)(?:一下)?(?:这段|这句|选中|选区|当前句|所选|划线|此处|它|这部分)|^(?:请|帮我|请帮我)?(?:润色|压缩|精简|改写)(?:一下)?[。！!]*$/.test(instruction.trim())
 }
@@ -55,7 +62,9 @@ export function requiresSelection(instruction:string){
 export function writingMode(instruction:string,template:boolean,selected:boolean){
   if(answerOnly(instruction)||attachmentsOnly(instruction)&&!fill.test(instruction))return 'answer'
   if(selected)return 'selection'
-  if(template&&fill.test(operationText(instruction)))return 'minutes'
+  const text=operationText(instruction)
+  const targeted=/(?:只|仅|请|帮我)?(?:填写|补写|补全|补|只写|只填|仅填)(?:【)?(?:会议)?(?:议题|意见|结论|汇报情况|决定)/.test(text)
+  if(targeted||template&&fill.test(text))return 'minutes'
   return 'normal'
 }
 
@@ -89,18 +98,21 @@ function validateReport(report:string,proposal:string){
 }
 
 export function minutesFields(items:Material[],input:Record<string,unknown>,allowed?:string[],instruction=''){
-  const {topic,report,decision}=input
+  const {topic='',report='',decision=''}=input
   if(typeof topic!=='string'||typeof report!=='string'||typeof decision!=='string')throw Error('请核对纪要字段。')
-  const {applications,decisions}=meetingFacts(items)
+  const {applications,decisions,topics}=meetingFacts(items)
   const outputs=new Map<string,string>()
   const wants=(key:string)=>!allowed||allowed.includes(key)
   const title=applications.length===1?applications[0].pieces[0]?.text:''
   const selected=decisions.find(d=>d.source.id===decision)
-  const multiple=new Set(decisions.map(d=>d.topic)).size>1
+  const multiple=topics.length>1
   const subject=topic.trim()
-  const targets=decisions.filter(d=>instruction.includes(d.topic))
-  if(selected&&(subject&&!subject.includes(selected.topic)||targets.length&&!targets.includes(selected)))
+  const requested=namedTopics(topics,instruction)
+  const allAgendas=/分议题|逐项|分别|各(?:项|议题)|所有议题/.test(instruction)
+  const specific=requested.length||allAgendas?requested:namedTopics(topics,subject)
+  if(selected&&(subject&&!subject.includes(selected.topic)||specific.length&&!specific.includes(selected.topic)))
     throw Error('结论与指定议题不匹配。')
+  const targets=decisions.filter(d=>specific.includes(d.topic))
   if(title&&(wants('议题')||wants('汇报情况'))){
     if(wants('议题')){
       if(!subject||subject.length<2||!title.includes(subject)||/批准|同意|通过|决定/.test(subject))
@@ -109,13 +121,14 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
     }
     if(wants('汇报情况')){
       const lines=applications[0].pieces.map(p=>p.text)
-      const relevant=multiple?lines.filter(line=>line.includes(subject)&&/申请|提请/.test(line)):lines
+      const relevant=multiple?lines.slice(1).filter(line=>specific.length===1&&line.includes(specific[0])&&/申请|提请/.test(line)):lines
+      if(!relevant.length)throw Error('汇报情况缺少唯一的同议题申请依据。')
       outputs.set('汇报情况',validateReport(report,relevant.join('\n')))
     }
   }else if(!allowed&&!title)throw Error('请核对议题的申请依据。')
   if(!wants('会议结论及意见')||decision&&!selected)return outputs
-  const agenda=targets.length?targets:decisions
-  const facts=agenda.filter(d=>!d.conflict&&(allowed||d===selected))
+  const agenda=multiple&&specific.length?targets:decisions
+  const facts=agenda.filter(d=>!d.conflict&&(allowed!==undefined||d===selected))
   if(facts.length){
     if(outputs.has('汇报情况')&&/(?:尚待|待[提交报]*|尚未|仍需|有待)(?:本次|会议|委员会|提交|进一步|上会|提请|进行|予以|经|的|\s)*(?:审议|审定|审查|表决|讨论)/.test(report))
       throw Error('本次会议已经形成结论。汇报情况仅转述项目组申请，请去掉会前待审状态并重试。')

@@ -28,7 +28,7 @@ function corrected(item:Decision,changes:Material[]):Decision{
   const related=changes.filter(m=>m.pieces[0]?.text.includes(item.topic))
   if(!related.length&&changes.every(m=>/^.+(?:会后)?勘误单/.test(m.pieces[0]?.text)))return item
   const [header,...lines]=related[0]?.pieces??[]
-  const approved=related.length===1&&/主持人核准/.test(header.text)&&/替代原记录/.test(header.text)
+  const approved=related.length===1&&/(?:^|[，,（(。\s])(?:已由主持人核准|经主持人核准|主持人已核准)[，,。)）\s]/.test(header.text)&&/替代原记录/.test(header.text)
   if(approved){
     for(const correction of lines){
       const match=/原记录“([^”]+)”中“(\d+\s*[^”\d]+)”系听录错误，更正为“(\d+\s*[^”\d]+)”/.exec(correction.text)
@@ -50,9 +50,24 @@ export function meetingFacts(items:Material[]){
   const records=items.filter(m=>m.purpose==='会议记录')
   const subjects=applications.map(m=>m.pieces[0]?.text??'')
   const candidates=records.flatMap(statements).filter(d=>!subjects.length||subjects.some(s=>s.includes(d.topic)))
-  const decisions=candidates.map(d=>candidates.filter(x=>x.topic===d.topic).length>1
+  const counts=new Map<string,number>()
+  for(const {topic} of candidates)counts.set(topic,(counts.get(topic)??0)+1)
+  const decisions=candidates.map(d=>counts.get(d.topic)!>1
     ?{...d,conflict:true}:corrected(d,corrections))
-  return {applications,decisions}
+  const subjectsByTitle=subjects.flatMap(title=>title.replace(/^关于/,'').split(/(?:的)?(?:上会报告|申请报告|申请[（(]|会议材料)/)[0].split(/[、及]/))
+  const topics=[...new Set([...subjectsByTitle,...decisions.map(d=>d.topic)])]
+    .filter(t=>t.length>=2&&!decisions.some(d=>d.topic!==t&&t.startsWith(d.topic)))
+  return {applications,decisions,topics}
+}
+
+// Resolve an abbreviation only if its prefix identifies one agenda unambiguously.
+export function namedTopics(topics:string[],text:string){
+  const exact=topics.filter(topic=>text.includes(topic))
+  if(exact.length)return exact
+  return topics.filter(topic=>{
+    const prefix=topic.slice(0,2)
+    return text.includes(prefix)&&topics.filter(t=>t.startsWith(prefix)).length===1
+  })
 }
 
 export function minutesReview(items:Material[],slots:Record<string,unknown>){
