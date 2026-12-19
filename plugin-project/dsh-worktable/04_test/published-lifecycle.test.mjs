@@ -48,11 +48,21 @@ test('published worktables follow main panel registration and release subscripti
     page.setDefaultTimeout(5000)
     await page.addScriptTag({ content: outputFiles[0].text })
     const office = page.getByRole('button', { name: '文档工作台' })
+    const governance = page.getByRole('button', { name: '数据治理工作台' })
     await page.getByRole('button', { name: '个人工作台' }).first().waitFor()
     assert.equal(await office.count(), 0)
+    assert.equal(await governance.count(), 0)
     for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.update(['zx-governance', 'unknown']))
+      await governance.first().waitFor()
+      assert.equal(await governance.count(), 2)
+      for (const entry of await governance.all()) {
+        await entry.click()
+        assert.deepEqual(await page.evaluate(() => window.selection), ['zx-governance', { collapseSidebar: true }])
+      }
       await page.evaluate(() => window.update(['zx-office', 'zx-visual-workbench', 'unknown']))
       await office.first().waitFor()
+      assert.equal(await governance.count(), 0)
       assert.equal(await office.count(), 2)
       await office.first().click()
       assert.deepEqual(await page.evaluate(() => window.selection), ['zx-office', { collapseSidebar: true }])

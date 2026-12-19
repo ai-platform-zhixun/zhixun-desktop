@@ -106,6 +106,14 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
     name: 'published.code.name',
     icon: <span style={{ fontFamily: 'monospace', fontSize: '0.75em' }}>&lt;/&gt;</span>,
   },
+  {
+    id: 'zx-governance',
+    name: 'published.governance.name',
+    icon: <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
+      <ellipse cx="9" cy="4.5" rx="6.5" ry="2.5" />
+      <path d="M2.5 4.5v10C2.5 16 5.4 17 9 17M15.5 4.5v5M2.5 9.5C2.5 11 5.4 12 9 12h1M11 15l2.2 2.2 4.8-5" />
+    </svg>,
+  },
 ]
 
 /** Bind the sidebar and sample panels to the host's main-panel selection. */
