@@ -1,5 +1,7 @@
 # AGENTS.md
 
+每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
+
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。
 
 所有设计与页面实现任务都先读取 `huashu-design` 和 `unslop`。新页面或重做信息结构由 `huashu-design` 主导设计方向、原型和层级，`unslop` 负责落实后的可读性与交互审查。优化现有页面由 `unslop` 主导，`huashu-design` 复核层级、版式和细节。沿用项目现有设计系统，交付前在实际客户端或相关预览入口核对受影响的界面状态。
