@@ -170,3 +170,9 @@ test('Excel readback never exposes text, redactions, invalid addresses or stale 
   run.record({mutated:false,zxReadback:noWrite})
   assert.equal(run.finish('建议核对数量','done'),'建议核对数量')
 })
+test('a repaired report reports the final write receipt and preserves failed attempts',()=>{
+  const run=new OfficeRun({kind:'docs',template:'open-source-review',rules:'',valid:async()=>true},'填表')
+  run.record({isError:true,mutated:false})
+  run.record({mutated:true,summary:'已更新 15 处，尚未保存。'})
+  assert.match(run.finish('已更新 15 处，尚未保存。','done'),/未成功.*已更新 15 处，尚未保存/)
+})

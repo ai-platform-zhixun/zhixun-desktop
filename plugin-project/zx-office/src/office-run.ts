@@ -3,7 +3,7 @@ import {profiles} from './office-policy.ts'
 
 type Tool={name:string}
 type Cell={address:string;value:unknown}
-type Execution={isError?:boolean;mutated?:boolean;zxReadback?:()=>Cell[]}
+type Execution={isError?:boolean;mutated?:boolean;summary?:string;zxReadback?:()=>Cell[]}
 
 // Use only authorized numeric cells in the final change notice. Never infer
 // related totals or render cell contents as Markdown.
@@ -49,6 +49,7 @@ export class OfficeRun{
   private changes=0
   private sheetRead?:()=>Cell[]
   private errors=0
+  private reportReceipt?:string
   private calls=0
   private seen=new Set<string>()
   constructor(deps:Dependencies,instruction:string){
@@ -86,9 +87,12 @@ export class OfficeRun{
   record(result:Execution){
     if(this.closed)return
     this.calls++
+    this.reportReceipt=undefined
     if(result.isError)this.errors++
     else if(result.mutated===true){
       this.changes++
+      if(this.deps.template==='open-source-review'&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(result.summary??''))
+        this.reportReceipt=result.summary
       if(this.deps.kind==='sheets')this.sheetRead=result.zxReadback
     }
   }
@@ -108,6 +112,8 @@ export class OfficeRun{
     if(read)return sheetResult(read,this.errors>0||status==='limited')
     if(!this.changes&&(wrote.test(text)||saved.test(text)))return '本轮没有收到编辑器的修改回执，请核对当前内容。'
     if(this.changes&&saved.test(text))return '编辑器已应用修改。请通过文件菜单确认保存状态。'
+    if(this.errors&&this.reportReceipt&&status==='done')
+      return '前次操作未成功。本次'+this.reportReceipt+'请核对实际改动和待核事项。'
     if(this.errors&&wrote.test(text))return '部分操作未成功，请核对编辑器中的实际修改。'
     return text
   }

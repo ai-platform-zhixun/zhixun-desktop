@@ -2,6 +2,7 @@ import type {Editor} from '@tiptap/core'
 import type {Node as Block} from '@tiptap/pm/model'
 import layout from './layout.json' with {type:'json'}
 import {orderedRevisions} from './revisions.ts'
+import {pairedPrerequisites} from './prerequisites.ts'
 import type {Material} from '../../word-evidence.ts'
 
 export const reviewSkill='开源技术准入评估'
@@ -67,23 +68,24 @@ export function locate(doc:Block):Row[]|undefined{
 
 const isBlank=(c:Cell)=>!c.value.trim()||c.value.includes('【')
 
-// Reorder only complete records on a fresh template. Any existing manual
-// content fixes the position of every row, even during an explicit rewrite.
-function orderNewHistory(rows:Row[],changes:Map<Cell,string>,materials:Material[]){
-  const history=rows.filter(row=>row.key.startsWith('T1R'))
-  const template=layout.find(item=>item.table===1)?.rows
-  if(!template||history.length!==template.length-1)return
+// Only complete rows of a fresh template can be reconciled. Manual edits
+// fix the position of every row, including during an explicit rewrite.
+function reconcileTable(table:1|13,rows:Row[],changes:Map<Cell,string>,materials:Material[]){
+  const target=rows.filter(row=>row.key.startsWith('T'+table+'R'))
+  const template=layout.find(item=>item.table===table)?.rows
+  if(!template||target.length!==template.length-1)return
   const records:string[][]=[]
-  for(const [i,row] of history.entries()){
-    if(row.cells.length!==5||row.cells.some((c,j)=>c.value.trim()!==template[i+1][j]))return
+  for(const [i,row] of target.entries()){
+    if(row.cells.length!==template[i+1].length||row.cells.some((c,j)=>c.value.trim()!==template[i+1][j]))return
     const values=row.cells.map(c=>changes.get(c)??'')
-    if(!values.some(Boolean))continue
+    if(table===1&&!values.some(Boolean))continue
     if(!values.every(Boolean))return
     records.push(values)
   }
-  const ordered=orderedRevisions(records,materials)
-  history.forEach((row,r)=>row.cells.forEach((cell,c)=>{
-    const value=ordered[r]?.[c]
+  const result=table===1?orderedRevisions(records,materials):pairedPrerequisites(materials,records.flat().join('\n'))
+  if(!result)return
+  target.forEach((row,r)=>row.cells.forEach((cell,c)=>{
+    const value=result[r]?.[c]
     if(value)changes.set(cell,value)
     else changes.delete(cell)
   }))
@@ -141,6 +143,8 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
     const key=row.key+(row.key.startsWith('T')?'C'+(column+1):'')
     const hint=[row.group,row.label,c.hint].filter((s,i,a)=>a.indexOf(s)===i).join(' ').replace(/[【】]/g,'')
       +(c.hint.includes(title)?'，填组件名，系统追加报告标题':'')
+      +(row.key.startsWith('T1R')?'，只取按日期排序的第'+row.key.slice(3)+'次登记原文，状态仅用 C、M 或 D，无该次登记则整行留空':'')
+      +(row.key.startsWith('T13R')?'，有两项启动前置任务时，本行只填第'+row.key.slice(4)+'项及对应人员，不能合并两项':'')
     const narrow=wanted.length===1&&row.key.startsWith('T4R')&&request.includes('峰值')
     pending.set(key,{c,hint:narrow?hint+'，仅校正原有峰值数字，保留原单位和原句，不扩写':hint,optional:!!row.optional})
   }
@@ -173,7 +177,8 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
       pending.delete(key)
     }
     if(errors.length)return failed('暂未写入。请只补齐剩余字段。精简到每格100字以内，去掉填报括号，勿虚构会议决定。'+errors.slice(0,10).join('、'))
-    orderNewHistory(all,changes,materials)
+    reconcileTable(1,all,changes,materials)
+    reconcileTable(13,all,changes,materials)
     if(!changes.size)return failed('没有需要修改的内容。')
     const tr=editor.state.tr
     for(const [c,v] of [...changes].sort(([a],[b])=>b.from-a.from)){
