@@ -1,10 +1,33 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useId, useMemo, useRef, useState} from 'react'
 import {DirectedGraph} from 'graphology'
 import {Sigma} from 'sigma'
 import type {CallGraph, CodeSymbol} from '../shared/contracts.ts'
 import {arrange, curve, placeLabels, views, type Point, type Layout} from './graph-layout.ts'
 
-const palette=['#38c6df','#7997ff','#ef75a4','#efb059','#40c695','#a788f2','#60baff']
+// Keep file groups in the same hue family across both themes.
+const themes={
+  light:{palette:['#007892','#4c60c4','#bc3b6c','#ad5c0b','#078168','#7951b8','#1871b9'],ring:'#547d91',opacity:.22},
+  dark:{palette:['#38c6df','#7997ff','#ef75a4','#efb059','#40c695','#a788f2','#60baff'],ring:'#85cedf',opacity:.28},
+}
+type Theme=keyof typeof themes
+
+// CSS resolves host preferences and system fallback once for all drawing layers.
+function useGraphTheme(view:React.RefObject<HTMLDivElement>){
+  const [theme,select]=useState<Theme>('light')
+  useLayoutEffect(()=>{
+    const element=view.current!
+    const sync=()=>select(getComputedStyle(element).getPropertyValue('--ck-scheme').trim()==='dark'?'dark':'light')
+    const media=window.matchMedia('(prefers-color-scheme: dark)')
+    const observer=new MutationObserver(sync)
+    for(let parent:HTMLElement|null=element.parentElement;parent;parent=parent.parentElement){
+      observer.observe(parent,{attributes:true,attributeFilter:['class','data-theme','data-ds-dark-theme','data-ds-theme-source']})
+    }
+    media.addEventListener('change',sync)
+    sync()
+    return ()=>{observer.disconnect();media.removeEventListener('change',sync)}
+  },[view])
+  return theme
+}
 const origin={x:0,y:0}
 export type GraphOptions={mode:Layout; changeMode(mode:Layout):void}
 
@@ -12,7 +35,7 @@ function layout(mode:Layout,graph:CallGraph,context:CallGraph,width:number,heigh
   const {positions,rings,center,depth}=arrange(mode,graph,context,width,height)
   const hub=mode==='chord'?center:undefined
   const network=new DirectedGraph()
-  const files=new Map<string,string>()
+  const files=new Map<string,number>()
   const degree=new Map<string,number>()
   const background=[]
   const foreground=new Map<string,Set<string>>()
@@ -22,7 +45,7 @@ function layout(mode:Layout,graph:CallGraph,context:CallGraph,width:number,heigh
     foreground.set(a,targets)
   }
   for(const n of context.nodes){
-    if(!files.has(n.relativePath))files.set(n.relativePath,palette[files.size%palette.length])
+    if(!files.has(n.relativePath))files.set(n.relativePath,files.size%themes.light.palette.length)
   }
   for(const {sourceUid:a,targetUid:b} of context.edges){
     degree.set(a,(degree.get(a)??0)+1)
@@ -34,66 +57,84 @@ function layout(mode:Layout,graph:CallGraph,context:CallGraph,width:number,heigh
   for(const node of context.nodes){
     const p=positions.get(node.uid)
     if(!p)continue
-    const color=files.get(node.relativePath)
+    const slot=files.get(node.relativePath)!
     const size=Math.min(6,1.65+Math.sqrt(degree.get(node.uid)??0)*.65)
-    network.addNode(node.uid,{x:p.x,y:-p.y,size,color})
+    network.addNode(node.uid,{x:p.x,y:-p.y,size,slot,color:themes.light.palette[slot]})
   }
   return {network,positions,background,rings,center,hub,depth}
 }
 
 type Scene = ReturnType<typeof layout>
 
-// Both renderers use one canvas for the curves. Sigma only paints the node layer.
-function Layer({scene,width,height}:{scene:Scene;width:number;height:number}){
+// Changing palette updates the existing renderer and keeps graph positions intact.
+function Layer({scene,width,height,theme}:{scene:Scene;width:number;height:number;theme:Theme}){
   const area=useRef<HTMLDivElement>(null)
   const backdrop=useRef<HTMLCanvasElement>(null)
-  useEffect(()=>{
+  const renderer=useRef<Sigma>()
+  const {network}=scene
+  useLayoutEffect(()=>{
     if(!width||!height)return
-    const {network,background,rings,center}=scene
+    const container=area.current!
+    try{
+      // Sigma can silently use experimental WebGL when the host disables WebGL2.
+      const probe=document.createElement('canvas').getContext('webgl2')
+      if(!probe)throw Error('WebGL2')
+      probe.getExtension('WEBGL_lose_context')?.loseContext()
+      const half=Math.min(width,height)/2
+      const sigma=new Sigma(network,container,{renderLabels:false,stagePadding:0,enableCameraPanning:false,enableCameraZooming:false})
+      renderer.current=sigma
+      sigma.setCustomBBox({x:[width/2-half,width/2+half],y:[-height/2-half,-height/2+half]})
+      container.parentElement!.dataset.renderer='sigma'
+    }catch{
+      renderer.current?.kill()
+      renderer.current=undefined
+      container.replaceChildren()
+      container.parentElement!.dataset.renderer='canvas'
+    }
+    return ()=>{
+      renderer.current?.kill()
+      renderer.current=undefined
+      container.replaceChildren()
+    }
+  },[network,width,height])
+
+  useLayoutEffect(()=>{
+    if(!width||!height)return
+    const {background,rings,center}=scene
+    const {palette,ring,opacity}=themes[theme]
+    network.updateEachNodeAttributes((_,node)=>({...node,color:palette[node.slot]}),{attributes:['color']})
     const canvas=backdrop.current!
     const ratio=window.devicePixelRatio||1
     canvas.width=width*ratio
     canvas.height=height*ratio
     const ctx=canvas.getContext('2d')!
     ctx.scale(ratio,ratio)
-    ctx.globalAlpha=.26
+    ctx.globalAlpha=opacity
     ctx.lineWidth=.9
     for(const {source,d} of background){
       ctx.strokeStyle=network.getNodeAttribute(source,'color')
       ctx.stroke(new Path2D(d))
     }
-    ctx.strokeStyle='#85cedf'
+    ctx.strokeStyle=ring
+    ctx.globalAlpha=.43
     ctx.setLineDash([3,5])
     for(const r of rings){
       ctx.beginPath()
       ctx.ellipse(center.x,center.y,r.x,r.y,0,0,Math.PI*2)
       ctx.stroke()
     }
-    const container=area.current!
-    let renderer:Sigma|undefined
-    try{
-      if(!document.createElement('canvas').getContext('webgl2'))throw Error('WebGL2')
-      const half=Math.min(width,height)/2
-      renderer=new Sigma(network,container,{renderLabels:false,stagePadding:0,enableCameraPanning:false,enableCameraZooming:false})
-      renderer.setCustomBBox({x:[width/2-half,width/2+half],y:[-height/2-half,-height/2+half]})
-      renderer.refresh()
-      container.parentElement!.dataset.renderer='sigma'
-    }catch{
-      renderer?.kill()
-      renderer=undefined
-      container.replaceChildren()
-      container.parentElement!.dataset.renderer='canvas'
+    if(renderer.current){
+      renderer.current.refresh()
+    }else{
       ctx.globalAlpha=1
       network.forEachNode((_,n)=>{
         ctx.beginPath();ctx.arc(n.x,-n.y,n.size,0,Math.PI*2)
         ctx.fillStyle=n.color;ctx.fill()
       })
     }
-    return ()=>{renderer?.kill();container.replaceChildren()}
-  },[scene,width,height])
+  },[scene,network,width,height,theme])
   return <div className="ck-layer"><canvas ref={backdrop}/><div ref={area}/></div>
 }
-
 const emptyPath:string[]=[]
 export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:GraphOptions & {graph:CallGraph;background:CallGraph;path?:string[];onFocus(uid:string):void}){
   const [zoom,scale]=useState(100),[offset,pan]=useState(origin)
@@ -101,6 +142,7 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
   const [query,search]=useState(''),[hover,point]=useState<CodeSymbol>()
   const [size,resize]=useState({width:0,height:0})
   const view=useRef<HTMLDivElement>(null),drag=useRef<Point>()
+  const theme=useGraphTheme(view)
   const marker=useId().replace(/:/g,'')
   const context=local||mode==='ripple'?graph:background
   const scene=useMemo(()=>layout(mode,graph,context,size.width,size.height),[mode,graph,context,size])
@@ -139,7 +181,7 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
           if(id!==mode){changeMode(id);reset();point(undefined)}
         }}>{views[id]}</button>)}
     </div>
-    <div className="ck-map-scroll" data-layout={mode} ref={view} onPointerDown={e=>{
+    <div className="ck-map-scroll" data-layout={mode} data-graph-theme={theme} ref={view} onPointerDown={e=>{
       if(e.button!==0||(e.target as Element).closest('button,input,summary,details'))return
       drag.current={x:e.clientX-offset.x,y:e.clientY-offset.y}
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -155,16 +197,23 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
       onPointerMoveCapture={e=>{if(drag.current && e.buttons)e.currentTarget.dataset.moved='yes'}}
       onLostPointerCapture={()=>{drag.current=undefined}} onPointerLeave={()=>point(undefined)}>
       <div className="ck-map" style={{transform:'translate('+offset.x+'px,'+offset.y+'px) scale('+zoom/100+')'}}>
-        <Layer scene={scene} {...size}/>
+        <Layer scene={scene} theme={theme} {...size}/>
         <svg aria-hidden="true" width="100%" height="100%">
-          <defs><marker id={marker} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#bdfaff"/></marker></defs>
+          <defs>{['edge','highlight'].map(kind=><marker key={kind} id={marker+kind}
+            markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6Z" fill={'var(--ck-map-'+kind+')'}/>
+          </marker>)}</defs>
           {graph.edges.map(({sourceUid:a,targetUid:b})=>{
             const p=positions.get(a),q=positions.get(b)
             if(!p||!q)return null
             const {d}=curve(p,q,hub,b===graph.focusUid?14:10)
             const hit=selected.has(a)&&path[path.indexOf(a)+1]===b
-            return <path key={JSON.stringify([a,b])} d={d}
-              stroke={hit?'#ffe599':'#80edff'} strokeWidth={hit?3:1.8} opacity={path.length&&!hit ? .35 : .94} fill="none" markerEnd={'url(#'+marker+')'}/>
+            const kind=hit?'highlight':'edge'
+            return <g key={JSON.stringify([a,b])} fill="none">
+              {hit&&<path d={d} stroke="var(--ck-map-base)" strokeWidth={6} opacity={.88}/>}
+              <path d={d} stroke={'var(--ck-map-'+kind+')'} strokeWidth={hit?3:1.8}
+                opacity={path.length&&!hit ? .44 : .96} markerEnd={'url(#'+marker+kind+')'}/>
+            </g>
           })}
         </svg>
         {graph.nodes.map(n=>{
@@ -174,7 +223,7 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
           const label=labels.get(n.uid)
           return <button type="button" key={n.uid} aria-current={focus} aria-label={n.name} data-path={selected.has(n.uid)}
             title={n.name+' · '+n.relativePath+':'+n.startLine}
-            style={{left:p.x,top:p.y,backgroundColor:focus||selected.has(n.uid)?undefined:network.getNodeAttribute(n.uid,'color')}} onClick={()=>onFocus(n.uid)}
+            style={{left:p.x,top:p.y,backgroundColor:focus||selected.has(n.uid)?undefined:themes[theme].palette[network.getNodeAttribute(n.uid,'slot')]}} onClick={()=>onFocus(n.uid)}
             onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))pan({x:(size.width/2-p.x)*zoom/100,y:(size.height/2-p.y)*zoom/100})}}>
             <span hidden={!label} style={label?{left:'calc(50% + '+(label.x-p.x)+'px)',top:'calc(50% + '+(label.y-p.y)+'px)',maxWidth:label.width}:undefined}>{n.name}</span></button>
         })}

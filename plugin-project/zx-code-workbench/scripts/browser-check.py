@@ -8,6 +8,9 @@ import json
 import re
 from hashlib import sha256
 
+sys.dont_write_bytecode = True
+from graph_theme import check_theme
+
 base = Path(__file__).resolve().parent.parent
 artifacts = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
 
@@ -77,6 +80,8 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 if "--software" in sys.argv[2:]:
                     expect(page.locator(".ck-layer")).to_have_attribute("data-renderer","canvas")
                 capture("desktop")
+                surface = page.locator(".ck-map-scroll")
+                check_theme(surface, "light")
                 requests = []
                 page.on("request", lambda req: requests.append(req.url) if req.method == "POST" else None)
 
@@ -95,12 +100,34 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                         assert page.locator(".ck-trace button").all_text_contents() == path
                         if path:
                             expect(page.locator(".ck-map button[data-path=true]")).to_have_count(len(path))
+                        if path:
+                            transform = page.locator(".ck-map").evaluate("el => el.style.transform")
+                            light = check_theme(surface, "light")
+                            canvas = page.locator(".ck-layer > canvas")
+                            original = canvas.evaluate("el => el.toDataURL()")
+                            page.get_by_role("button", name="深色主题").click()
+                            expect(surface).to_have_attribute("data-graph-theme","dark")
+                            dark = check_theme(surface, "dark")
+                            assert dark["edge"] != light["edge"]
+                            assert dark["group"] != light["group"]
+                            assert canvas.evaluate("(el, original) => el.toDataURL() !== original", original)
+                            assert page.locator(".ck-map").evaluate("el => el.style.transform") == transform
+                            assert page.locator(".ck-trace button").all_text_contents() == path
+                            if artifacts:
+                                page.locator(".ck-graph").screenshot(path=artifacts / f"impact-{mode}-dark.png")
+                            page.get_by_role("button", name="浅色主题").click()
+                            expect(surface).to_have_attribute("data-graph-theme","light")
+                            check_theme(surface, "light")
                         if artifacts:
                             prefix = "impact" if path else "calls"
                             page.locator(".ck-graph").screenshot(path=artifacts / f"{prefix}-{mode}.png")
                     assert len(requests) == initial
 
                 options = [("影响涟漪","ripple"),("环形弦图","chord"),("星群网络","cluster")]
+                # An explicit light preference wins even when Windows uses dark mode.
+                page.emulate_media(color_scheme="dark")
+                check_theme(surface, "light")
+                page.emulate_media(color_scheme="light")
                 layouts(options)
                 page.get_by_role("button",name="哪些模块之间耦合最多？",exact=True).click()
                 ready()
@@ -158,6 +185,17 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 page.get_by_role("button",name="调用图谱",exact=True).click()
                 page.get_by_role("button",name="扩大画布").click()
                 expect(page.locator(".ck-expanded")).to_be_visible()
+                page.get_by_role("button", name="放大图谱").click()
+                page.get_by_label("图内定位").fill("loadSessionWorkbench")
+                expect(page.locator(".ck-find button").first).to_be_visible()
+                page.evaluate("document.documentElement.dataset.theme='dark'")
+                expect(surface).to_have_attribute("data-graph-theme","dark")
+                check_theme(surface, "dark")
+                expect(page.get_by_role("button",name="重置图谱比例")).to_have_text("120%")
+                expect(page.get_by_label("图内定位")).to_have_value("loadSessionWorkbench")
+                page.evaluate("document.documentElement.dataset.theme='light'")
+                expect(surface).to_have_attribute("data-graph-theme","light")
+                page.get_by_role("button",name="重置图谱比例").click()
                 page.keyboard.press("Escape")
                 page.get_by_role("button",name="局部",exact=True).click()
                 expect(page.get_by_role("button",name="全景",exact=True)).to_be_visible()

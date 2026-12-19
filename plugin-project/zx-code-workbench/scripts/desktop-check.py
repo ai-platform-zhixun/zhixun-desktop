@@ -17,6 +17,9 @@ from urllib.request import urlopen
 from playwright.sync_api import Error, expect, sync_playwright
 import psutil
 
+sys.dont_write_bytecode = True
+from graph_theme import check_theme
+
 
 plugin = Path(__file__).resolve().parents[1]
 workspace = plugin.parents[1]
@@ -188,7 +191,8 @@ def check_layout(page, panel, shots):
         page.emulate_media(color_scheme=theme)
         if colors:
             expect(surface).not_to_have_css("background-color", colors["light"])
-        colors[theme] = surface.evaluate("el => getComputedStyle(el).backgroundColor")
+        expect(surface).to_have_attribute("data-graph-theme", theme)
+        colors[theme] = check_theme(surface, theme)["base"]
         for width, height in [(1920, 1080), (1440, 900), (1280, 800), (900, 820)]:
             page.set_viewport_size({"width": width, "height": height})
             page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
@@ -248,6 +252,12 @@ def first_run(page, shots):
         expect(button).to_have_attribute("aria-pressed", "true")
         assert panel.locator(".ck-trace button").all_text_contents() == path
         expect(panel.locator(".ck-map button[data-path=true]")).to_have_count(len(path))
+        surface = panel.locator(".ck-map-scroll")
+        for theme in ("dark", "light"):
+            page.emulate_media(color_scheme=theme)
+            expect(surface).to_have_attribute("data-graph-theme", theme)
+            check_theme(surface, theme)
+            assert panel.locator(".ck-trace button").all_text_contents() == path
     print("PASS all layouts preserve the active impact chain", flush=True)
     expect(panel.locator(".ck-layer canvas").first).to_be_attached()
     capture(page, shots, "impact")
