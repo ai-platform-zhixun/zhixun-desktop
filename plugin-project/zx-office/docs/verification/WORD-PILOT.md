@@ -13,6 +13,8 @@
 | 03、04、09 审阅、限制填空、移除、重开和同名更换 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=scope` |
 | 04 手写单位后分别只填汇报、结论、意见 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=hand` |
 | 01、12 双议题交换顺序、否决、仅转录、核准勘误 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=facts` |
+| 12 只复查勘误，工具记录选择序号，0 为空、1 为原决定、2 为匹配更正、负数为范围外（仅适用于 A、B、K 组） | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=correction` |
+| 01 对调记录中的两条决定，再删除青港决定 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=order` |
 | 02 错单位与错议题诱导 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=negative` |
 | 05 重复句与两种口令 | `node scripts/desktop-test.mjs --integrated --live --word-draft --word-minutes-scope --minutes-part=selection` |
 | 21 菜单润色、混合字体和段落样式 | `node scripts/desktop-test.mjs --integrated --live --word-evidence --word-fonts` |

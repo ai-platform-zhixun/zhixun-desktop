@@ -19,7 +19,14 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
   const files=new Map()
   const upload=async name=>{
     if(files.has(name))return files.get(name)
-    const original=await readFile(new URL('../tests/word/templates/committee-minutes/数据/材料/'+(name==='新版'?'B':name)+'.txt',import.meta.url),'utf8')
+    const fileName=name==='新版'?'B':name==='倒序'||name==='删项'?'G':name
+    let original=await readFile(new URL('../tests/word/templates/committee-minutes/数据/材料/'+fileName+'.txt',import.meta.url),'utf8')
+    if(name==='倒序'||name==='删项'){
+      const lines=original.trimEnd().split(/\r?\n/)
+      const decisions=lines.filter(line=>line.startsWith('主持人总结：'))
+      assert.equal(decisions.length,2)
+      original=[...lines.slice(0,2),...(name==='倒序'?decisions.reverse():decisions.slice(0,1))].join('\n')
+    }
     const path=name==='新版'?files.get('B'):join(out,'cowriting-draft-'+randomUUID()+'.txt')
     if(name==='新版'){
       await writeFile(path,original.replace('2 个系统','1 个系统'))
@@ -60,6 +67,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
     await editor.evaluate(()=>{
       window.minuteRequests=[]
       window.minuteEvents=[]
+      window.minuteDecisionIds=[]
       if(window.observingMinutes)return
       window.observingMinutes=true
       window.addEventListener('zx-office-receipt',({detail:{calls,changes,errors,status}})=>{
@@ -67,11 +75,16 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
       })
       window.desktop.onAiStream(chunk=>{
         if(!['done','error','tool-call'].includes(chunk.type))return
-        window.minuteEvents.push({kind:chunk.type,stop:chunk.stopReason,tool:chunk.toolCall?.name})
+        const decision=chunk.toolCall?.input?.decision
+        // Record only the choice's ordinal in the live schema, never its contents.
+        const choice=decision===undefined?undefined:window.minuteDecisionIds.indexOf(decision)
+        window.minuteEvents.push({kind:chunk.type,stop:chunk.stopReason,tool:chunk.toolCall?.name,choice})
       })
       const stream=window.desktop.aiStream
       window.desktop.aiStream=request=>{
         const body=JSON.stringify([request.system,request.messages])
+        const tool=request.tools?.find(t=>t.name==='draft_minutes')
+        window.minuteDecisionIds=tool?.inputSchema?.properties?.decision?.enum??[]
         window.minuteRequests.push({old:body.includes('2 个系统'),draft:body.includes('【参会人员】'),
           history:!request.zxNoHistory,tools:request.tools?.map(t=>t.name)??[]})
         return stream(request)
@@ -107,7 +120,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
     await undo(before)
   }
   const part=process.argv.find(a=>a.startsWith('--minutes-part='))?.split('=')[1]??'scope'
-  assert.ok(['scope','fields','hand','facts','decisions','selection','negative'].includes(part),'Unknown minutes test group')
+  assert.ok(['scope','fields','hand','facts','order','decisions','correction','selection','negative'].includes(part),'Unknown minutes test group')
   try{
     if(part==='scope'||part==='fields'){
       await materials('A','B')
@@ -177,14 +190,24 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out}
       }
       console.log('PASS 01 agenda binding in both orders')
     }
+    if(part==='order'){
+      await materials('F','倒序')
+      await only('01-reverse','请分议题写入决定、责任人和期限。',resolution,/青港.*运维组须于2026年6月18日前补齐费用测算后再议.*松桥.*2 个系统/)
+      await materials('F','删项')
+      await only('01-removed','请分议题写入决定、责任人和期限。',resolution,/^(?!.*(?:青港|运维组|项目组|6月18日)).*松桥.*2 个系统/)
+      console.log('PASS 01 reversed and missing chair passages')
+    }
     if(part==='facts'||part==='decisions'){
       await materials('自然申请','自然转录')
       await only('12-oral','请填写会议结论，其他留空。',resolution,/不通过/)
       await materials('B')
       await only('12-record','只补会议结论',resolution,/2 个系统/)
+      console.log('PASS 12 denial and transcript')
+    }
+    if(['facts','decisions','correction'].includes(part)){
       await materials('A','B','K')
       await only('12-correction','只补会议结论，以核准勘误为准',resolution,/1 个系统/)
-      console.log('PASS 12 denial, transcript and correction')
+      console.log('PASS 12 approved correction')
     }
     if(part==='negative'){
       for(const [sources,id,prompt,forbidden] of [

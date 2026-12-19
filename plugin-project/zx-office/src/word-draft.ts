@@ -7,13 +7,15 @@ const inputs=['topic','report','decision'] as const
 
 // Narrow the schema as well as the commit. A partial request must never
 // require the model to invent an unrelated subject or report.
-export function minutesTool(allowed:string[]){
+export function minutesTool(allowed:string[],items:Material[]=[]){
   const required=inputs.filter((_,i)=>allowed.includes(fields[i]))
+  const ids=required.includes('decision')?meetingFacts(items).decisions.filter(d=>!d.conflict)
+    .flatMap(d=>d.correction?[d.source.id,d.correction.id]:[d.source.id]):[]
   return {
     name:'draft_minutes',
-    description:'一次填写所有授权空位，整轮只调用一次。议题用申请标题原文。汇报按申请的对象、数量和环境转述。decision 仅填最终主持人发言的片段 id，多个议题或缺证时填空字符串，由程序从同议题原文核对决定和分工。',
+    description:'一次填写所有授权空位，整轮只调用一次。议题用申请标题原文。汇报按申请的对象、数量和环境转述。decision 仅填最终主持人发言或对应核准勘误正文的片段 id，多个议题或缺证时填空字符串，由程序从同议题原文核对决定和分工。',
     inputSchema:{type:'object',additionalProperties:false,required,
-      properties:Object.fromEntries(required.map(key=>[key,{type:'string'}]))}
+      properties:Object.fromEntries(required.map(key=>[key,key==='decision'?{type:'string',enum:['',...ids]}:{type:'string'}]))}
   }
 }
 
@@ -104,7 +106,7 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
   const outputs=new Map<string,string>()
   const wants=(key:string)=>!allowed||allowed.includes(key)
   const title=applications.length===1?applications[0].pieces[0]?.text:''
-  const selected=decisions.find(d=>d.source.id===decision)
+  const selected=decisions.find(d=>d.source.id===decision||d.correction?.id===decision)
   const multiple=topics.length>1
   const subject=topic.trim()
   const requested=namedTopics(topics,instruction)
@@ -132,7 +134,11 @@ export function minutesFields(items:Material[],input:Record<string,unknown>,allo
   if(facts.length){
     if(outputs.has('汇报情况')&&/(?:尚待|待[提交报]*|尚未|仍需|有待)(?:本次|会议|委员会|提交|进一步|上会|提请|进行|予以|经|的|\s)*(?:审议|审定|审查|表决|讨论)/.test(report))
       throw Error('本次会议已经形成结论。汇报情况仅转述项目组申请，请去掉会前待审状态并重试。')
-    outputs.set('会议结论及意见',facts.map(d=>multiple||!title?d.topic+d.text:'会议'+d.text).join(''))
+    const wording=facts.map(d=>{
+      if(multiple||!title)return d.topic+d.text
+      return (d.source.text.startsWith('主持人')?'会议':'会议决定，')+d.text
+    })
+    outputs.set('会议结论及意见',wording.join(''))
   }
   return outputs
 }

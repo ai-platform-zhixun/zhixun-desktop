@@ -57,6 +57,19 @@ test('only match explicit agendas, even with an empty tool topic and a missing d
   assert.throws(()=>draft.minutesFields([f,g],{...empty,report:'运维组申请新增 5 个系统。'},['汇报情况'],'只补青港的汇报'))
   assert.match(draft.minutesFields([f,g],{...empty,report:'运维组申请新增 3 个节点。'},['汇报情况'],'只补青港的汇报').get('汇报情况'),/3 个节点/)
 })
+test('12 an approved correction passage and its chair passage address the same final decision',()=>{
+  const field='会议结论及意见'
+  const apply=(decision,items=[a,b,k])=>draft.minutesFields(items,{decision},[field],'只补会议结论，以核准勘误为准').get(field)
+  assert.match(apply('K2'),/1 个系统/)
+  assert.equal(apply('K2'),apply('B4'))
+  for(const id of ['K1','K3','B2','B3','unknown'])assert.equal(apply(id),undefined)
+  assert.equal(apply('K2',[a,k]),undefined)
+  const unsigned={...k,pieces:k.pieces.map(p=>({...p,text:p.text.replace('已由主持人核准','未经主持人核准')}))}
+  assert.equal(apply('K2',[a,b,unsigned]),undefined)
+  const tool=draft.minutesTool([field],[a,b,k])
+  assert.deepEqual(tool.inputSchema.properties.decision.enum,['','B4','K2'])
+})
+
 test('unapproved corrections are never applied',()=>{
   for(const word of ['未经主持人核准','尚未由主持人核准','待主持人核准']){
     const change={...k,pieces:k.pieces.map(p=>({...p,text:p.text.replace('已由主持人核准',word)}))}
