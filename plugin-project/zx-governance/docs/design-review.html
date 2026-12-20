@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>数据治理工作台 · 建设与任务 · 设计演练</title>
+<title>数据治理工作台 · 项目对话与看板 · 设计演练</title>
 <style>
 *{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
 body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
@@ -616,6 +616,157 @@ dialog.tdrawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(530px
 @media(max-width:740px){.hBar .hTail small{display:block;font-size:11px}.hTail:has(.hAttention) small{display:none}.hTitle .hActions{gap:6px}}
 
 .hub .hPanel .hSub button{padding:3px 0;min-height:28px;font-size:13px;color:var(--quiet)}
+
+/* Project conversation and live views share a single workspace. */
+.duo{height:100dvh;display:flex;flex-direction:column;--gutter:clamp(20px,2.3vw,40px);--ink2:color-mix(in srgb,var(--t) 74%,var(--paper))}
+.duo .vTop{display:flex;align-items:center;gap:18px;padding:0 var(--gutter);height:64px;flex-shrink:0;background:var(--paper);border-bottom:1px solid var(--edge)}
+.vTop .hLogo{font-size:17px}
+.vTop .vProject{font-size:15px;color:var(--quiet);padding-left:18px;border-left:1px solid var(--edge)}
+.vTop .hTail small{display:block}
+.vLayout{flex:1;min-height:0;display:grid;grid-template-columns:clamp(408px,37%,640px) minmax(0,1fr)}
+.vChat{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--edge)}
+.vFeed{overflow:auto;overscroll-behavior:contain;flex:1;padding:clamp(24px,4.2vh,52px) var(--gutter) 12px;scrollbar-width:thin}
+.vIntro .dWave{width:68px;height:40px;margin:0 0 12px 0}
+.vKick{display:flex;align-items:center;gap:9px;color:var(--brand);font-size:14px;font-weight:600;margin-bottom:6px}
+.vKick .dWave{width:36px;height:22px;margin:0}
+.vIntro h1{font-size:clamp(22px,1.78vw,28px);letter-spacing:0;font-weight:600;margin:0 0 18px}
+.vIntro p,.vMsg{font-size:16px;line-height:1.84;overflow-wrap:anywhere;color:var(--ink2)}
+.vIntro strong{color:var(--t);font-weight:600}
+.vIntro p+p{margin-top:12px}
+.vIntro .vStart,.vMsg .vGo{color:var(--brand);background:var(--pale);border:1px solid var(--wash);font-size:14px;padding:9px 14px;margin-top:18px;gap:8px;min-height:42px}
+.vMsg{margin:19px 0 0;white-space:pre-wrap}
+.vMsg.me{width:fit-content;max-width:94%;margin-left:auto;background:var(--bg);padding:10px 16px;border-radius:16px 16px 3px 16px;color:var(--t)}
+.vMsg .vGo{margin:9px 8px 0 0;padding:7px 12px}
+.vMsg .vAI{display:flex;align-items:center;gap:7px;color:var(--brand);font-size:13px;font-weight:600;margin-bottom:4px}
+.vAI .dWave{width:34px;height:20px;margin:0}
+.vMsg .vMore{display:flex;flex-wrap:wrap;gap:0}
+.vCompose{padding:12px var(--gutter) 24px;flex-shrink:0}
+.vSuggestions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.vSuggestions:empty{display:none}
+.vSuggestions button{border-radius:20px;color:var(--ink2);padding:6px 12px;min-height:35px;font-size:13px}
+.vInputBox{border:1px solid color-mix(in srgb,var(--t) 23%,var(--paper));background:var(--paper);padding:14px 14px 12px 17px;border-radius:18px;box-shadow:0 3px 15px #15383509}
+.vInputBox:focus-within{border-color:var(--brand)}
+.duo #vInput{width:100%;max-width:100%;font:inherit;color:var(--t);font-size:16px;line-height:1.65;min-height:58px;background:none;border:0;resize:none;display:block;outline:none;box-shadow:none;padding:0}
+.vInputBox textarea::placeholder{color:var(--quiet)}
+.vInputBox .vTools{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+.vTools .hPlain{color:var(--quiet);font-size:13px;padding:6px 0}
+.vTools .primary{border-radius:50%;padding:9px;min-height:40px;width:40px}
+.vTools .primary svg{width:21px;height:21px}
+.vInputBox .vTag{max-width:100%;background:var(--wash);border:0;color:var(--brand);font-size:13px;padding:7px 11px;min-height:34px;margin-bottom:10px}
+.vTag span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vBoard{min-width:0;overflow:auto;padding:0 var(--gutter) 30px;scrollbar-width:thin}
+.vNav{display:flex;align-items:center;gap:20px;padding:16px 0 20px;position:sticky;top:0;background:color-mix(in srgb,var(--paper) 24%,var(--bg));z-index:3}
+.vNav .vTabs{display:flex;align-items:center;gap:24px}
+.vNav button{padding:5px 0;border:0;background:none;font-size:15px;color:var(--quiet);font-weight:500}
+.vNav .vTabs button{border-radius:0;border-bottom:3px solid transparent}
+.vNav .vTabs button.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+.vNav .vTabs button:hover{background:none}
+.vNav .vExpand{margin-left:auto;font-size:13px}
+.vNav svg{width:16px;height:16px}
+.vArea{max-width:1130px;margin:auto}
+.vHeading{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:0 0 14px}
+.vHeading strong{font-weight:600;font-size:18px;line-height:1.6}
+.vHeading small{font-size:13px;color:var(--quiet)}
+.vHeading .hPlain{font-size:13px;padding:4px 0;min-height:30px}
+.vArea .hSmallStage{display:none}
+.vArea .hHead,.duo .hRow{grid-template-columns:minmax(100px,1.35fr) repeat(6,minmax(40px,1fr)) minmax(122px,1.8fr);padding:0 18px}
+.vArea .hHead{font-size:13px;min-height:44px}
+.vArea .hHead span:last-child,.duo .hRow .hNext{padding-left:14px}
+.vArea .hTopic{flex-direction:column;align-items:start;gap:2px}.vArea .hTopic b{font-size:15px}
+.vArea .hTopic small{font-size:12px}
+.duo .hRow{min-height:60px}
+.duo .hRow .hNext{font-size:13px;line-height:1.45}
+.vArea .hNext svg{display:none}
+.vArea .hLamp.past i,.vArea .hLamp.now i{width:17px;height:17px}
+.vArea .hLamp.stalled i{width:18px;height:18px}
+.vArea .hLamp.future i{width:10px;height:10px}
+.vArea .vWork{margin-top:26px}
+.vArea .vLine{display:grid;grid-template-columns:minmax(0,1fr) 95px 85px 112px;align-items:center;gap:14px}
+.vArea .vLine+.vLine{border-top:1px solid var(--edge)}
+.vArea button.vLine{width:100%;min-height:62px;text-align:left;border-radius:0;border:0;justify-content:stretch;padding:10px 18px;font-size:14px;font-weight:400;background:none}
+.vLine>span{min-width:0;overflow-wrap:anywhere}
+.vLine>span:last-child{text-align:right}
+.vLine b{font-size:15px;font-weight:550}
+.vLine small{display:block;margin-top:3px;font-size:12px;color:var(--quiet)}
+.vLine .vOwner,.vLine .vDue{color:var(--ink2);font-size:13px}
+.vLine .vStatus{font-size:13px;color:var(--quiet)}
+.vStatus.vActive,.vStatus.vReady{color:var(--brand);font-weight:550}
+.vStatus.vDecision{color:var(--warn);font-weight:550}
+.vLine .vTrack{display:block;background:var(--edge);height:4px;margin-top:6px;border-radius:3px;overflow:hidden}
+.vLine .vTrack i{display:block;height:100%;background:var(--brand)}
+.vArea .vLine.chosen,.vArea .vCard.chosen{background:var(--pale);box-shadow:inset 3px 0 var(--brand)}
+.vLanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.vLane{min-width:0}
+.vLane h3{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:0 0 10px 4px}
+.vLane .vCard{width:100%;padding:16px;display:block;text-align:left;border-radius:12px;line-height:1.65;font-size:15px;margin:0 0 12px;overflow-wrap:anywhere}
+.vCard small{display:block;color:var(--quiet);font-weight:400;font-size:12px}
+.vCard b{display:block;margin:7px 0;font-weight:550}
+.vCard .vStatus{display:block;border-top:1px solid var(--edge);margin-top:12px;padding-top:8px;font-size:13px}
+.vDone{margin-top:12px;color:var(--quiet);font-size:14px}
+.vDone summary{cursor:pointer;margin:0 0 10px}
+.duo .vScore{display:grid;grid-template-columns:minmax(96px,1fr) 2.4fr 96px;text-align:left;align-items:center;gap:24px;padding:22px;width:100%;border:0;border-radius:0;font-size:15px;background:none}
+.vScore+.vScore{border-top:1px solid var(--edge)}
+.vScore small{display:block;font-weight:400}
+.vScore .vMeter{display:flex;gap:3px;min-height:19px}
+.vMeter i{flex:1;border-radius:3px;background:var(--action)}
+.vMeter i.fail{background:#d7893d}
+.vMeter.unset{border-radius:4px;background:var(--bg)}
+.vScore strong{text-align:right;font-weight:600}
+.vScore.chosen{box-shadow:inset 4px 0 var(--brand)}
+.vHint{font-size:13px;color:var(--quiet);margin-top:18px}
+.duo .vSwitch{display:none}
+@media(max-width:1210px){
+ .vLayout{grid-template-columns:minmax(365px,38%) minmax(0,1fr)}
+ .duo{--gutter:20px}
+ .vArea .hHead,.duo .hRow{grid-template-columns:82px repeat(6,minmax(36px,1fr)) 116px;padding:0 12px}
+ .vArea .hHead{font-size:12px}.vArea .hNext{font-size:12px}
+ .vNav .vTabs{gap:16px}.vNav button{font-size:14px}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 80px 62px 92px;gap:8px}
+ .vArea .vLine b{font-size:14px}.vLane .vCard{padding:12px}
+ .vIntro p,.vMsg{font-size:15px}
+}
+@media(min-width:801px) and (max-width:1020px){
+ .duo{--gutter:16px}.vLayout{grid-template-columns:345px minmax(0,1fr)}
+ .vArea .hHead,.duo .hRow{grid-template-columns:76px repeat(6,minmax(30px,1fr)) 92px;padding:0 10px}
+ .vArea .hHead span:not(:first-child):not(:last-child){width:2em;margin:auto}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 72px 90px}
+ .vLine .vDue{display:none}.vLanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vNav{gap:6px}.vNav .vTabs{gap:10px}
+ .duo .hRow .hNext{font-size:12px;padding-left:8px}
+}
+@media(max-width:800px){
+ .duo .vTop{height:56px;gap:10px}.duo .vTop .hLogo{font-size:15px;gap:6px}.vTop .vProject{font-size:13px;padding-left:10px}
+ .vTop .hTail small{font-size:12px}.vTop .hTail{gap:4px}
+ .vLayout{display:block}.vChat,.vBoard{height:100%;border:none}.vBoard{display:none}.vShow .vBoard{display:block}.vShow .vChat{display:none}
+ .duo .vSwitch{display:flex;border-bottom:1px solid var(--edge);background:var(--paper);justify-content:center;gap:22px}
+ .vSwitch button{background:none;border:0;border-radius:0;border-bottom:3px solid transparent;padding:6px 14px}
+ .duo:not(.vShow) .vSwitch button:first-child,.vShow .vSwitch button:last-child{border-color:var(--brand);color:var(--brand)}
+ .vFeed{padding-top:24px}.vIntro p,.vMsg{font-size:16px}
+ .vCompose{padding-bottom:16px}
+ .vArea .hHead{display:grid}
+ .duo .vArea .hRow .hTopic,.duo .vArea .hRow .hNext{grid-column:auto;grid-row:auto}
+ .vArea .hRow .hNext{justify-content:flex-start}
+ .vArea .hSmallStage{display:none}
+ .vArea .hLamp{height:32px}.vArea .hLamp:before{top:calc(50% - 1px)}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 76px 90px}.vLine .vDue{display:none}
+}
+@media(max-width:620px){
+ .duo{--gutter:16px}.duo .vTop .hLogo{font-size:0;gap:0}.vTop .vProject{border:none;padding:0;font-size:14px}
+ .vTop .hTail small{font-size:11px}
+ .vNav{gap:4px;padding:12px 0}.vNav .vTabs{gap:12px}.vNav .vExpand{font-size:12px}
+ .vArea .hHead{display:none}.duo .vArea .hRow{grid-template-columns:repeat(6,minmax(0,1fr));padding:8px 12px}
+ .duo .vArea .hRow .hTopic{grid-column:1/4;flex-direction:row;gap:6px;align-items:center}
+ .duo .vArea .hRow .hNext{grid-column:4/7;grid-row:1;justify-content:flex-end;padding-left:0}
+ .vArea .hSmallStage{display:block;font-size:11px;color:var(--quiet)}
+ .vArea .hLamp{height:44px;flex-direction:column;gap:4px}.vArea .hLamp:before{top:12px}
+ .vArea .hLamp.future i{margin:4px 0}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 88px}.vLine .vOwner{display:none}
+ .vArea button.vLine{padding:10px 12px}
+ .vLanes{display:block}.vLane .vCard{padding:12px 14px}
+ .duo .vScore{grid-template-columns:90px 1fr 68px;gap:10px;padding:16px 12px}
+ .vScore .vMeter{gap:1px}
+ .vHeading strong{font-size:16px}.vHeading{gap:6px}.vHeading small{font-size:12px}
+}
 </style>
 <body>
 <div id="app"></div>
@@ -701,11 +852,12 @@ case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核�
 }}
 
 function render(){
+if(screen==='duo'){vDraw();return}
 if(screen==='hub'){drawHub();return}
 if(screen==='desk'){drawDesk();return}
 if(screen!=='task'){drawBoard();return}
 if(s===1){drawStudio();return}
-$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='duo'?'项目对话':originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 '<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
 '<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
 '<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
@@ -733,7 +885,7 @@ document.addEventListener('click',ev=>{
 const id=ev.target.closest('button')?.dataset.act
 if(!id)return
 const n=Number(id.at(-1)),m=$('#modal')
-if(hubAction(id,m)||deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
+if(vAction(id,m)||hubAction(id,m)||deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
 if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
 if(id.startsWith('step')){if(n<s)back(n,v);return}
 if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
@@ -1116,7 +1268,7 @@ function editor(){
 function drawStudio(){
  room.lastEdit=''
  const names3=mobile()?['工作稿','对话','原件']:['协同编辑','专注对话','原件对照']
- $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
+ $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='duo'?'项目对话':originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
  '<nav class="tabs" aria-label="协同布局">'+names3.map((t,i)=>btn('cMode'+i,icon(['panes','talk','file'][i])+t,room.mode===i?'active':'')).join('')+'</nav><div class="row headkeys"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线模拟</small>'+btn('theme',icon('moon')+'<span class="minor">明暗</span>','quiet')+'</div></header>'+
  '<div class="sbody">'+conversation()+originalView()+editor()+'</div></div>'
  $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
@@ -1523,6 +1675,7 @@ function showRun(i){
  drawRunPanel()
 }
 function refreshRuns(){
+ if(screen==='duo')vPaint()
  if(screen==='hub')hRefresh()
  if(screen==='desk')refreshDesk()
  const badgeEl=$('#jobBadge'),dock=$('#jobDock')
@@ -1803,7 +1956,7 @@ const hAction=['拆分条文并拟题','准备复测清单','核查交割附件'
 const hHints=['两条期限容易混淆','2 道错题待排查','缺少引用的附表','待核对候选库权限','已完成交接']
 const hStatus=r=>({active:'AI 执行中 '+r.pos+'/'+r.steps.length,paused:'AI 已暂停',decision:'缺少附表，待决定',hold:'等待业务复核',review:['清洗稿待核对','复测清单待核对','补件单待核对'][r.i],done:'已验收',manual:'已交人工跟进'})[r.state]
 const hSubjectTasks=i=>allTasks(projects()).filter(t=>t.name===topics[i]&&t.version===rev[i])
-function hRow(p){
+function hRow(p,picked=p.i===hSubject){
  const i=p.i,r=hRun(i)
  const hint=hLive(r)?(r.state==='decision'?'':i===2?'缺附表 · ':i===1?'2 道错题 · ':'')+hStatus(r):!i&&(s!==1||hold)?p.task:hHints[i]
  const tone=hLive(r)?needsHuman(r)?'need':'live':p.blocked?'need':p.done?'live':''
@@ -1812,11 +1965,11 @@ function hRow(p){
  const label=name+' '+({past:'已确认',future:'未开始',stalled:'受阻',now:'进行中'})[cl]
  return '<span class="hLamp '+cl+'" title="'+label+'" aria-label="'+label+'"><i>'+(cl==='past'?icon('check'):cl==='stalled'?'!':'')+'</i><span class="hSmallStage">'+name.slice(0,2)+'</span></span>'
  }).join('')
- return '<button class="hRow '+(i===hSubject?'chosen':'')+'" aria-pressed="'+(i===hSubject)+'" data-act="hPick'+i+'"><span class="hTopic"><b>'+p.name+'</b><small>第 '+p.ver+' 版</small></span>'+dots+'<span class="hNext '+tone+'">'+esc(hint)+icon('arrow')+'</span></button>'
+ return '<button class="hRow '+(picked?'chosen':'')+'" aria-pressed="'+picked+'" data-act="hPick'+i+'"><span class="hTopic"><b>'+p.name+'</b><small>第 '+p.ver+' 版</small></span>'+dots+'<span class="hNext '+tone+'">'+esc(hint)+icon('arrow')+'</span></button>'
 }
 function hMatrix(){
  const ps=projects()
- return '<div class="hSheet"><div class="hHead">'+['建设专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')+'</div>'+(hMode===3?[ps[hSubject]]:ps).map(hRow).join('')+'</div>'
+ return '<div class="hSheet"><div class="hHead">'+['建设专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')+'</div>'+(hMode===3?[ps[hSubject]]:ps).map(p=>hRow(p)).join('')+'</div>'
 }
 function hJobs(){
  const i=hSubject,p=projects()[i],r=hRun(i),tasks=hSubjectTasks(i)
@@ -1885,7 +2038,7 @@ function hAlert(){
  return runs.length?btn('hAlert','待我处理 '+runs.length,'hAttention'):''
 }
 function drawHub(){
- $('#app').innerHTML='<div class="hub"><div class="hTop"><div class="hBar"><div class="hLogo">'+icon('dBook')+'数据治理</div><nav aria-label="看板导航">'+labels.map((l,i)=>btn('hNav'+i,l,i===(hMode===3?0:hMode)?'on':'')).join('')+'</nav><div class="hTail"><div id="hAlert" aria-live="polite">'+hAlert()+'</div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div></div></div><div class="hPage" role="main">'+hContent()+'</div><div id="dispatchError" role="alert"></div></div>'
+ $('#app').innerHTML='<div class="hub"><div class="hTop"><div class="hBar"><div class="hLogo">'+(vSession?btn('vBack','← 项目对话','hPlain'):icon('dBook')+'数据治理')+'</div><nav aria-label="看板导航">'+labels.map((l,i)=>btn('hNav'+i,l,i===(hMode===3?0:hMode)?'on':'')).join('')+'</nav><div class="hTail"><div id="hAlert" aria-live="polite">'+hAlert()+'</div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div></div></div><div class="hPage" role="main">'+hContent()+'</div><div id="dispatchError" role="alert"></div></div>'
 }
 function hRefresh(){
  if(screen!=='hub'||!$('.hPage'))return
@@ -1962,9 +2115,348 @@ function hubAction(id,m){
  }else return false
  return true
 }
-const hSession=['','#board','#work','#project'].includes(location.hash)
+const hSession=['','#talk','#flow','#metrics','#board','#work','#project'].includes(location.hash)
 if(hSession){screen='hub';resetRoom(true);room.prompt=''}
 
+
+
+/* The conversation is a controller. The panels read the existing records. */
+const vSession=['','#talk','#flow','#metrics'].includes(location.hash)
+const vState={tab:location.hash==='#flow'?1:location.hash==='#metrics'?2:0,show:location.hash==='#flow'||location.hash==='#metrics',ref:'',draft:'',log:[],seen:new Map(),step:1}
+const vTabs=['建设进度','任务看板','质量跟踪']
+const vPair='核查交割附件，同时准备错题复测清单'
+const vTopic=t=>t?topics.findIndex((n,i)=>n===t.name&&rev[i]===t.version):-1
+const vScope=()=>vState.ref?getTask(vState.ref):null
+const vFast=(id,label)=>btn('vSay:'+id,label,'vGo')
+const vExamples={both:vPair,seat:'把交易席位第八、九条拆开，比较切分并拟题',risk:'分析两道错题，准备复测清单',paper:'核查交割附件',limit:'先出补件单',status:'现在进展如何？',quality:'看看各专题的质量',list:'看全部任务',week:'把这项任务安排到下周',pause:'暂停这项任务',resume:'继续这项任务',open:'打开这项任务',ref:'这项任务进展如何？'}
+function vMessage(text,buttons=[],me=false){
+ vState.log.push({text,buttons,me})
+}
+function vNewRun(r){
+ if(r.state==='decision')vMessage('仓单交割缺少附表。正文引用了这份材料，收件目录里却没有。我已暂停提取办理条件。要先整理补件单吗？',['limit','inspect:2'])
+ if(r.state==='review')vMessage(['交易席位的清洗稿已备好。两条期限的起算点已分开，请核对后再签收。','风险控制的复测清单已备好。两道错题分别涉及适用对象和例外条件，原有成绩仍为 18/20。','补件单已整理好，尚未发送。收到附表之前，收件核验仍然受阻。'][r.i],['work:'+r.i])
+ if(r.state==='manual')vMessage(topics[r.i]+'的稿件已退回，修改意见保留在原任务里。',['record:'+r.key])
+ if(r.state==='done')vMessage(topics[r.i]+'的'+(r.i===2?'补件单已验收，仍在等附件。':'复测清单已验收，原始成绩未变。'))
+}
+function vSync(){
+ for(const i of [0,1,2]){
+ const r=runState(i),last=vState.seen.get(i)
+ if(r&&last!==r.state)vNewRun(r)
+ vState.seen.set(i,r?.state)
+ }
+ if(s!==vState.step){
+ vMessage('交易席位 · '+(changed||state(projects()[0])))
+ vState.step=s
+ }
+ if(vState.ref&&!vScope()){vState.ref='';vMessage('上一阶段的任务已结束，已解除引用。')}
+}
+function vLink(action){
+ const [kind,k]=action.split(':'),r=runState(Number(k))
+ if(kind==='work')return r&&r.state==='review'?btn('aiWork:'+k,['核对清洗稿','核对复测清单','核对补件单'][k],'vGo'):''
+ if(kind==='inspect')return hLive(r)&&!needsHuman(r)?btn('aiInspect:'+k,'查看'+topics[k]+'进度','vGo'):''
+ if(kind==='record')return getTask(k)?btn('tkCard:'+k,'查看任务','vGo'):''
+ if(kind==='limit')return runState(2)?.state==='decision'?vFast('limit','先出补件单'):''
+ return ''
+}
+function vIntro(){
+ if(vState.log.length)return '<div class="vIntro"><div class="vKick">'+dWave+'项目对话</div><p>当前有两处阻塞。仓单交割缺附表，风险控制有两道错题。</p></div>'
+ return '<div class="vIntro">'+dWave+'<h1>有两个专题需要先跟进</h1>'+
+ '<p><strong>仓单交割</strong>　正文提到一份附表，收件目录里没有。我可以先核对附件，确认缺了什么。</p>'+
+ '<p><strong>风险控制</strong>　20 道题中有 2 道没通过。我可以整理复测清单，保留已通过的 18 道题做回归。</p>'+
+ (!vState.ref&&!runState(1)&&!runState(2)?btn('vSay:both','两项一起安排'+icon('arrow'),'vStart'):'')+'</div>'
+}
+function vFeed(force=false){
+ const el=$('#vFeed')
+ if(!el)return
+ const latest=el.scrollHeight-el.clientHeight-el.scrollTop<64
+ const stamp=vState.ref+'|'+vState.log.length+'|'+openRuns().map(r=>r.state).join()
+ if(el.dataset.stamp===stamp&&!force)return
+ el.dataset.stamp=stamp
+ el.innerHTML=vIntro()+vState.log.map(x=>'<div class="vMsg '+(x.me?'me':'reply')+'">'+(x.me?'':'<div class="vAI">'+dWave+'治理助手</div>')+esc(x.text)+'<div class="vMore">'+x.buttons.map(vLink).join('')+'</div></div>').join('')
+ if(force||latest)el.scrollTop=el.scrollHeight
+}
+function vTools(){
+ const t=vScope(),r=t?attached(t):null,topic=vTopic(t)
+ const tag=t?btn('vClear',icon('file')+'<span>'+esc(t.name+' · '+t.title)+'</span> ×','vTag'):''
+ const canStart=t&&topic>=0&&hTarget(topic)&&t.key===hCurrent(topic)&&!hRun(topic)
+ const options=t?[canStart?['seat','risk','paper'][topic]:r?.state==='active'?'pause':r?.state==='paused'?'resume':'ref',t.stage===4?'open':'week','open']:['status',s===1&&!runState(0)?'seat':'list','quality']
+ const texts={risk:'准备复测清单',paper:'核查附件',status:'查进度',seat:'拆分交易席位条款',quality:'看质量',ref:'查这项进度',week:'改到下周',open:'打开任务',list:'看全部任务',pause:'暂停',resume:'继续执行'}
+ const suggestions=[...new Set(options)].map(k=>btn('vSay:'+k,texts[k])).join('')
+ if($('#vTag').innerHTML!==tag)$('#vTag').innerHTML=tag
+ if($('#vSuggest').innerHTML!==suggestions)$('#vSuggest').innerHTML=suggestions
+ $('#vInput').placeholder=t?'继续安排这项工作':'交代任务、调整计划，或问我进度'
+}
+function vList(){
+ return allTasks(projects()).sort((a,b)=>Number(!!attached(b))-Number(!!attached(a))||a.date-b.date||b.priority-a.priority||a.rank-b.rank)
+}
+function vStatus(t){
+ const r=attached(t)
+ const cl=r?.state==='active'?'vActive':t.stage===2?'vDecision':t.stage===3?'vReady':''
+ const label=r?.state==='decision'?'等你决定':r?.state==='active'?'AI 执行 '+r.pos+'/'+r.steps.length:r?.state==='paused'?'已暂停':lanes[t.stage]
+ return '<span class="vStatus '+cl+'">'+label+(r?.state==='active'?'<span class="vTrack"><i style="width:'+r.pos/r.steps.length*100+'%"></i></span>':'')+'</span>'
+}
+function vTask(t,card=false){
+ const label=esc(t.name)+(t.version?'　第 '+t.version+' 版':'')
+ const r=attached(t)
+ const sub=r?.state==='active'?stateText(r):r?.state==='decision'?'缺少附表':label
+ const owner=owners[t.owner],due=times[t.date]
+ const face=card?'<small>'+label+'</small><b>'+esc(t.title)+'</b><small>'+owner+'　'+due+'</small>'+(r?.state==='active'?'<small>'+esc(stateText(r))+'</small>':'')+(r||t.stage===2||t.stage===3?vStatus(t):''):
+ '<span><b>'+esc(t.title)+'</b><small>'+esc(sub)+'</small></span><span class="vOwner">'+owner+'</span><span class="vDue">'+due+'</span>'+vStatus(t)
+ return btn('vRef:'+t.key,face,(card?'vCard':'vLine')+(vState.ref===t.key?' chosen':''))
+}
+function vHeading(title,right=''){return '<div class="vHeading"><strong>'+title+'</strong>'+right+'</div>'}
+function vOverview(ps,tasks){
+ const shown=tasks.filter(t=>t.stage!==4).sort((a,b)=>Number(b.key===vState.ref)-Number(a.key===vState.ref)).slice(0,4)
+ const head=['专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')
+ return vHeading('建设看板','<small>'+ps.length+' 个专题　'+ps.filter(p=>p.blocked).length+' 个受阻　'+ps.filter(p=>p.done).length+' 个已交接</small>')+
+ '<div class="hSheet"><div class="hHead">'+head+'</div>'+ps.map(p=>hRow(p,vTopic(vScope())===p.i)).join('')+'</div>'+
+ '<div class="vWork">'+vHeading('近期任务',btn('vTab1','全部 '+tasks.length+' 项'+icon('arrow'),'hPlain'))+'<div class="hSheet">'+shown.map(t=>vTask(t)).join('')+'</div></div>'
+}
+function vKanban(tasks){
+ const groups=[['待开始',[0]],['进行中',[1]],['待处理',[2,3]]]
+ const done=tasks.filter(t=>t.stage===4)
+ return vHeading('任务看板','<small>'+tasks.length+' 项任务　'+done.length+' 项已完成</small>')+
+ '<div class="vLanes">'+groups.map(([name,stages])=>{
+ const list=tasks.filter(t=>stages.includes(t.stage))
+ return '<div class="vLane"><h3>'+name+' <small>'+list.length+'</small></h3>'+(list.map(t=>vTask(t,true)).join('')||'<small>暂无任务</small>')+'</div>'
+ }).join('')+'</div><details class="vDone" '+(vScope()?.stage===4?'open':'')+'><summary>已完成　'+done.length+'</summary><div class="hSheet">'+done.map(t=>vTask(t)).join('')+'</div></details>'
+}
+function vQuality(ps){
+ const measured=ps.filter(p=>p.qa)
+ return vHeading('质量跟踪','<small>'+measured.length+' 个专题已有演练成绩</small>')+'<div class="hSheet">'+ps.map(p=>{
+ const [pass,total]=p.qa||[0,0]
+ const meter=Array.from({length:total},(_,n)=>'<i class="'+(n>=pass?'fail':'')+'"></i>').join('')
+ return btn('hPick'+p.i,'<span>'+p.name+'<small>第 '+p.ver+' 版</small></span><span class="vMeter '+(total?'':'unset')+'">'+meter+'</span><strong>'+(total?pass+' / '+total:'未测')+'</strong>','vScore'+(vTopic(vScope())===p.i?' chosen':''))
+ }).join('')+'</div><p class="vHint">每格代表一道演练题。绿色为通过，橙色为未通过。准备复测清单不会改变得分。</p>'+
+ '<div class="vWork">'+vHeading('需要复查')+'<div class="hSheet">'+measured.filter(p=>p.qa[0]<p.qa[1]).map(p=>vTask(getTask(hCurrent(p.i)))).join('')+'</div></div>'
+}
+function vPaint(force=false){
+ if(screen!=='duo'||!$('#vArea'))return
+ vSync()
+ const focus=document.activeElement,host=$('#vArea'),active=host.contains(focus)?focus.dataset.act:null
+ const ps=projects(),tasks=vList(),opened=$('.vDone')?.open
+ host.innerHTML=[()=>vOverview(ps,tasks),()=>vKanban(tasks),()=>vQuality(ps)][vState.tab]()
+ if(opened&&$('.vDone'))$('.vDone').open=true
+ if(active)host.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
+ document.querySelectorAll('.vTabs button').forEach((b,i)=>{b.classList.toggle('on',i===vState.tab);b.setAttribute('aria-pressed',String(i===vState.tab))})
+ const count=openRuns().filter(needsHuman).length
+ $('#vMobile').textContent='面板'+(count?' · '+count+' 待处理':'')
+ vFeed(force);vTools()
+}
+function vDraw(){
+ $('#app').innerHTML='<div class="hub duo '+(vState.show?'vShow':'')+'"><div class="vTop"><div class="hLogo">'+icon('dBook')+'数据治理</div><div class="vProject">大商所制度试点</div><div class="hTail"><small>AI 离线演练，刷新后复位</small>'+dButton('theme','moon','切换深浅主题')+'</div></div>'+
+ '<div class="vSwitch">'+btn('vChat','项目对话')+btn('vShow','<span id="vMobile">面板</span>')+'</div>'+
+ '<div class="vLayout"><div class="vChat" role="region" aria-label="项目对话"><div class="vFeed" id="vFeed" role="log" aria-live="polite"></div>'+
+ '<div class="vCompose"><div class="vSuggestions" id="vSuggest"></div><div class="vInputBox"><div id="vTag"></div><textarea rows="2" maxlength="400" aria-label="安排或推进工作" id="vInput">'+esc(vState.draft)+'</textarea><div class="vTools">'+btn('vHelp',icon('dList')+'指令示例','hPlain')+dButton('vSend','dUp','发送','primary')+'</div></div></div></div>'+
+ '<div class="vBoard" role="region" aria-label="项目面板"><div class="vNav"><div class="vTabs">'+vTabs.map((t,i)=>btn('vTab'+i,t)).join('')+'</div>'+btn('vExpand',icon('panes')+'完整看板','vExpand')+'</div><div id="vArea" class="vArea"></div><div class="vHint">点选专题或任务，可在对话中接着安排。</div></div></div></div>'
+ vPaint(true)
+}
+
+function vSwitch(show){
+ vState.show=show
+ $('.duo').classList.toggle('vShow',show)
+ if(!show)$('#vFeed').scrollTop=$('#vFeed').scrollHeight
+}
+function vView(tab){
+ vState.tab=tab
+ $('.vBoard').scrollTop=0
+}
+function vPick(key){
+ const t=getTask(key)
+ if(!t)return
+ vState.ref=key
+ vSwitch(false)
+ vPaint()
+ $('#vInput').focus({preventScroll:true})
+}
+function vReport(ids,t){
+ if(t){
+ const r=attached(t)
+ vMessage(t.name+'的“'+t.title+'”由'+owners[t.owner]+'负责，安排在'+times[t.date]+'。'+(r?stateText(r):lanes[t.stage]+'。'+t.note),[r?(r.state==='review'?'work:':'inspect:')+r.i:'record:'+t.key]);return
+ }
+ const list=projects().filter(p=>!ids.length||ids.includes(p.i))
+ const runs=openRuns().filter(r=>!ids.length||ids.includes(r.i))
+ const overview=ids.length?'':'5 个专题中，'+list.filter(p=>p.done).length+' 个已交接，'+list.filter(p=>p.blocked).length+' 个受阻。'
+ const lines=list.filter(p=>ids.length||p.blocked||hLive(hRun(p.i))).map(p=>{
+ const r=hRun(p.i)
+ return p.name+'　'+(hLive(r)?stateText(r):p.why)
+ })
+ vMessage([overview,...lines].filter(Boolean).join('\n'),runs.map(r=>(r.state==='review'?'work:':'inspect:')+r.i))
+}
+function vIdentity(text){
+ const patterns=[/交易席位|席位|第[八九89]条|两条期限/,/风险控制|风控|错题|复测清单/,/仓单交割|交割|附件|附表|补件|缺件/,/会员管理/,/结算管理/]
+ return patterns.flatMap((p,i)=>p.test(text)?[i]:[])
+}
+function vDelegate(ids,text){
+ if(!ids.length)return vMessage('请说明要处理的专题，或先点面板里的一项任务。我可以核查交割附件、准备错题复测清单，或拆分交易席位条文。')
+ if(ids.some(i=>i>2))return vMessage('这次演练只支持交易席位、风险控制和仓单交割。没有启动任务。')
+ const matched=[/拆|分开|整理|切分|清洗|出题|拟题|反例|拒答|核验题|起算|对比|比较|分段/,/错题|复测|回归/,/附件|附表|补件|缺件/]
+ const generic=/按建议|按你的建议|交给你|一起处理|一起推进|同时处理|开始处理|处理这项|处理一下|这项任务/
+ if(!generic.test(text)&&ids.some(i=>!matched[i].test(text)))return vMessage('需要明确每个专题的动作。可以说“核查交割附件，同时准备错题复测清单”。这次尚未启动。')
+ if(ids.includes(0)&&!hRun(0)&&(s!==1||hold||room.paused||room.running||['a','b','rule'].some(k=>!room.fields[k].trim()))){
+ vMessage(s>1?'交易席位的清洗已经签收，未重开任务。':'交易席位的工作稿当前不能直接处理，先核对工作稿。本次未启动。',['record:'+hCurrent(0)]);return
+ }
+ const requests=ids.map(i=>{
+ const r=runState(i),prior=i?plans.findIndex(p=>p.from===i-1):-1
+ let goal=dPrompts[i]
+ if(i===0){
+ const parts=[/拆|整理|清洗|分段|分开/.test(text)?'拆开第八、九条':'',/比较|切分|对比/.test(text)?'比较切分方式':'',/出题|拟题|核验题/.test(text)?'拟题':'',/反例/.test(text)?'增加反例':'',/拒答/.test(text)?'增加金额拒答题':'',/起算/.test(text)?'核对起算点':''].filter(Boolean)
+ if(parts.length)goal=parts.join('，')
+ }
+ if(i===1&&text.includes('证据编号'))goal+='核对证据编号。'
+ if(i===2&&/补件单|补件清单|缺件清单/.test(text))goal='核对附件，仅整理补件单。'
+ return {i,r,prior,goal}
+ })
+ const messages=[],actions=[]
+ for(const {i,r,prior,goal} of requests){
+ if(r||prior>=0){
+ const key=r?.key||'p'+prior
+ const existing=getTask(key)
+ messages.push(topics[i]+'已有“'+existing.title+'”，'+(hLive(r)?stateText(r):lanes[existing.stage])+'。没有重复创建。')
+ actions.push(hLive(r)?(r.state==='review'?'work:':'inspect:')+i:'record:'+key);continue
+ }
+ choice=i;orders[i]=goal
+ const error={textContent:''}
+ assignGoal(error)
+ const started=runState(i)
+ if(!started){messages.push(error.textContent||'未启动，请先核对'+topics[i]+'的材料。');continue}
+ if(vState.ref===hCurrent(i))vState.ref=started.key
+ messages.push(topics[i]+'的任务已启动，面板会实时显示进度。')
+ if(ids.length===1)actions.push('inspect:'+i)
+ }
+ const n=requests.filter(x=>!x.r&&x.prior<0&&runState(x.i)).length
+ vMessage(n>1?'已安排 '+n+' 项工作。我会并行处理，需要你判断时再提醒。':messages.join('\n'),actions)
+}
+function vArrange(text,ids,t){
+ const people=owners.flatMap((name,i)=>i===0?/交给我|由我负责|指派给我/.test(text)?[i]:[]:text.includes(name)?[i]:[])
+ const dates=[/今天|今日/,/本周|这周/,/下周/].flatMap((p,i)=>p.test(text)?[i]:[])
+ if(people.length>1||dates.length>1||/明天|后天|下月|周[一二三四五六日天]|星期|月\d|[0-9]号/.test(text))return vMessage('一次只安排一个负责人和一个时间。演练可选今天、本周稍后或下周。没有修改。')
+ if(/转交|指派|交给|负责/.test(text)&&!people.length)return vMessage('请指定我、资料经办人、业务复核人或知识负责人。没有修改。')
+ const newTask=text.match(/(?:新建|创建|新增|添加)(?:一[项个])?(?:人工)?任务[：:\s，]*(.*)$/)
+ if(newTask){
+ const topic=ids.length===1?ids[0]:vTopic(t)
+ const title=newTask[1].split(/[，,。\n]/)[0].trim()
+ if(topic<0||ids.length>1||!title||title.length>42)return vMessage('请明确专题和任务名，例如“给交易席位新建任务：核对席位术语”。任务名最多 42 字。')
+ const duplicate=allTasks(projects()).find(x=>x.name===topics[topic]&&x.version===rev[topic]&&x.title===title)
+ if(duplicate)return vMessage('已经有同名任务，我保留了原安排。',['record:'+duplicate.key])
+ const owner=people[0]??0,date=dates[0]??0
+ const index=plans.push({kind:4,name:topics[topic],version:rev[topic],stage:0,title,note:'完成“'+title+'”，保留核对依据，提交人工验收。',owner,date,priority:0,events:['项目对话创建任务'],product:''})-1
+ vView(1);vState.ref='p'+index
+ vMessage('已在'+topics[topic]+'下新建“'+title+'”。'+owners[owner]+'负责，'+times[date]+'跟进。',['record:p'+index]);return
+ }
+ if(!people.length&&!dates.length)return vMessage('可以说“交给资料经办人，下周跟进”。')
+ let task=t
+ if(!task){
+ const matches=allTasks(projects()).filter(x=>x.stage!==4&&text.includes(x.title)&&(!ids.length||ids.includes(vTopic(x))))
+ if(matches.length===1)task=matches[0]
+ }
+ if(!task){vView(1);vMessage('请在任务看板点选要调整的那一项，再告诉我时间和负责人。我还没有改动排期。');return}
+ if(task.stage===4)return vMessage('已完成的任务不能改派。需要继续跟进时可以新建任务。')
+ const owner=people[0]??task.owner,date=dates[0]??task.date
+ if(task.owner!==owner||task.date!==date)tStore(task,{owner,date},'通过项目对话调整为'+owners[owner]+'，'+times[date])
+ vState.ref=task.key
+ if(vState.tab===2)vView(1)
+ vMessage('“'+task.title+'”已安排给'+owners[owner]+'，'+times[date]+'跟进。仅更新本页排期。',['record:'+task.key])
+}
+function vInterpret(text,m){
+ const t=vScope(),scope=vTopic(t)
+ let ids=vIdentity(text)
+ if(unsupportedGoal.test(text.replace(/改为(?:今天|下周|本周)/g,''))||/作废|跳过|清空|批准|通过验收|代为|不要|不用|不做|暂不|别再|不必/.test(text)){
+ vMessage('未作改动。当前只支持安排工作和处理草稿。签收请打开成果核对，发布和外发不可用。');return
+ }
+ if(t&&ids.some(i=>i!==scope))return vMessage('指令和当前引用的任务不一致，请先点引用旁的 × 解除，再安排其他专题。')
+ if(!ids.length&&scope>=0)ids=[scope]
+ if(!ids.length&&/反例|拒答题|拟题|拆分条款|清洗稿/.test(text))ids=[0]
+ if(/(?:同时|并且|顺便|另外|再帮我|然后|以及)/.test(text)&&text.split(/同时|并且|顺便|另外|再帮我|然后|以及/).filter(s=>s.trim()).some(s=>!vIdentity(s).length&&!/分开|拟题|出题|反例|拒答|切分|核对|分析|复测|清洗|拆|比较/.test(s)))return vMessage('其中有工作还不能对应到当前专题。请分开说明，这次没有启动。')
+ const editions=Array.from(text.matchAll(/(?:第\s*)?([\d〇零一二三四五六七八九十]+)\s*版|\b[Vv](\d+)\b/g),m=>Number(m[1]||m[2]))
+ if(editions.length&&(ids.length!==1||editions.some(n=>n!==Number(rev[ids[0]]))))return vMessage('版本与当前材料不一致，请点选面板中的对应版本。没有启动工作。')
+ if(/(查看|看|展示|打开|列出).*(质量|成绩|得分)|质量如何|通过率/.test(text)){
+ vView(2)
+ const scores=projects().filter(p=>p.qa&&(!ids.length||ids.includes(p.i))).map(p=>p.name+' '+p.qa.join('/'))
+ vMessage(scores.length?'已有演练成绩的专题为'+scores.join('、')+'。未测专题保留空值。':'本专题暂无成绩。');return
+ }
+ if(/(看|显示|列出|打开|展示).*(任务看板|全部任务|任务列表|所有任务)/.test(text)){vView(1);return vMessage('任务看板已更新。当前有 '+vList().filter(x=>x.stage!==4).length+' 项未完成工作。')}
+ if(/(看|显示|打开|展示).*(建设看板|建设进度)/.test(text)){vView(0);return vReport(ids,t)}
+ if(/进展|进度|做到哪|怎么样|情况如何|先做什么|卡在哪|有什么问题|哪些问题|进行到|有什么任务|怎么|是否|能否|可以吗|为什么|[？?]/.test(text)&&!/打开|查看/.test(text))return vReport(ids,t)
+ if(/打开|看一下|查看|核对成果/.test(text)){
+ const item=t||((ids.length===1)&&(getTask(hRun(ids[0])?.key||hCurrent(ids[0]))))
+ if(!item)return vMessage('请指定要打开的任务。')
+ const r=attached(item)
+ vMessage('已打开“'+item.title+'”。')
+ if(r)runAction((r.state==='review'?'aiWork:':'aiInspect:')+r.i,m)
+ else tInfo(item)
+ return
+ }
+ const pause=/暂停|先停/.test(text),resume=/继续|恢复|续跑/.test(text)
+ const consent=/^(好|好的|可以|行|同意|就这么办|按你说的做)[。！!]*$/.test(text)
+ const asked=vState.log.at(-2)?.buttons.includes('limit')&&runState(2)?.state==='decision'
+ if(consent&&asked&&!ids.length)ids=[2]
+ const list=/补件单|补件清单|缺件清单/.test(text)||consent&&asked
+ if(list&&runState(2)?.state==='decision'&&!pause&&ids.length===1&&ids[0]===2){
+ if(!consent&&!/整理|生成|先出|只出|出一|先做|仅做|准备|先列|继续|可以|同意|^出/.test(text))return vMessage('请明确是否只整理补件单。',['limit'])
+ runAction('aiLimit:2',m);vMessage('已缩小范围，只整理补件单。收件仍然受阻，我不会补写缺失内容。');return
+ }
+ if(pause||resume){
+ const options=openRuns().filter(r=>(!ids.length||ids.includes(r.i))&&r.state===(pause?'active':'paused'))
+ if(pause&&resume||options.length!==1||ids.length>1)return vMessage('请指定一项可以'+(pause?'暂停':'继续')+'的任务。'+(options.length?'可选'+options.map(r=>topics[r.i]).join('、')+'。':'当前没有匹配的任务。'))
+ const i=options[0].i
+ runAction((pause?'aiPause:':'aiResume:')+i,m)
+ vMessage(topics[i]+(pause?'已暂停，完成的步骤已保留。':'已从暂停处继续。'),['inspect:'+i]);return
+ }
+ if(/新建|创建|新增|添加|交给资料|交给业务|交给知识|交给我|指派|转交|负责|改期|改到|排到|下周|本周|这周|今日|明天|后天|安排到今天|今天跟进/.test(text))return vArrange(text,ids,t)
+ if(!ids.length&&/两项|这两件|两件事|两个专题/.test(text)&&/安排|处理|开始|推进|都做/.test(text)){vDelegate([1,2],vPair);return}
+ if(t&&!attached(t)&&(scope<0||t.key!==hCurrent(scope)))return vMessage('这是独立任务，可以调整排期、负责人或打开详情。委派专题任务前请解除引用。',['record:'+t.key])
+ if(ids.length===1&&ids[0]===0&&runState(0)?.state==='review'&&/再加|补一|追加|再补|增加/.test(text)&&/反例|拒答/.test(text)&&!/拆|比较|切分/.test(text)){
+ const example=text.includes('反例'),key=example?'qx':'qr'
+ if(room.examples.some(x=>x.id===key))return vMessage('工作稿中已有这道题，已保留原稿。',['work:0'])
+ if(['a','b','rule'].some(k=>!room.fields[k].trim()))return vMessage('请先在工作稿中补齐标题和核验要求。',['work:0'])
+ sendWork(example?'补一道易错反例':'补一道金额拒答题')
+ return vMessage('已继续处理这份清洗稿，保留手工修改和已有题目。')
+ }
+ if(!/核查|核对|检查|查一下|排查|分析|拆|分开|比较|对比|整理|准备|生成|处理|清洗|拟题|出题|复测|补件|切分|安排|推进|交给你|按建议|反例|拒答|查附件|查错题/.test(text))return vMessage('我还不能判断具体动作，未做改动。可以试“核查交割附件”或点开指令示例。')
+ vDelegate(ids,text)
+}
+
+function vSubmit(text,typed=false){
+ const goal=text.trim()
+ if(!goal){$('#vInput').focus();return}
+ if(typed){vState.draft='';$('#vInput').value=''}
+ vMessage(goal,[],true)
+ vInterpret(goal,$('#modal'))
+ vPaint(true)
+ if(screen==='duo'&&!$('#modal').open&&typed)$('#vInput').focus({preventScroll:true})
+}
+function vAction(id,m){
+ if(id==='vBack'){screen='duo';render();return true}
+ if(screen!=='duo')return false
+ if(id.startsWith('hPick')){
+ const i=Number(id.at(-1)),r=hRun(i)
+ vPick(hLive(r)?r.key:hCurrent(i))
+ }else if(id.startsWith('vRef:'))vPick(id.slice(5))
+ else if(id==='vClear'){vState.ref='';vPaint();$('#vInput').focus()}
+ else if(id==='vShow'||id==='vChat')vSwitch(id==='vShow')
+ else if(id.startsWith('vTab')){vView(Number(id.at(-1)));vPaint()}
+ else if(id==='vSend')vSubmit($('#vInput').value,true)
+ else if(id==='vSay:limit'){
+ const ref=vState.ref;vState.ref='';vSubmit(vExamples.limit);vState.ref=ref;vPaint()
+ }else if(id.startsWith('vSay:'))vSubmit(vExamples[id.slice(5)])
+ else if(id==='vExpand'){
+ const i=vTopic(vScope())
+ hSubject=i<0?0:i;hKey=vState.ref;hFilter=-1
+ hOpen(vState.tab)
+ }
+ else if(id==='vHelp')show('可直接试用的指令','<p>这三个专题使用固定材料模拟。点选一条示例可放入输入框，发送前仍可修改。</p><div class="controls">'+vSamples.map((t,i)=>btn('vSample:'+i,esc(t))).join('')+'</div>')
+ else if(id.startsWith('vSample:')){
+ m.close();vState.draft=vSamples[Number(id.slice(8))];$('#vInput').value=vState.draft;$('#vInput').focus()
+ }else return false
+ return true
+}
+const vSamples=[vPair,vExamples.seat,'暂停风险控制','继续风险控制','先出补件单','给交易席位新建任务：核对席位术语','交给资料经办人，下周跟进','现在进度如何？','看看各专题的质量']
+document.addEventListener('input',e=>{if(e.target.id==='vInput')vState.draft=e.target.value})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='vInput'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();vSubmit(e.target.value,true)}
+})
+if(vSession)screen='duo'
 
 render()
 </script>
