@@ -45,10 +45,11 @@ try {
         if (!$text.Contains('星桥组件') -or $text -notmatch '5\s*个系统' -or $text.Contains('纸舟')) { throw 'Unexpected scope' }
     }
     if ($Handoff) {
+        $counts = $text -replace '系统数量(?:为|是)\s*(\d+)\s*个', '$1 个系统'
         if (!$text.Contains('清岚组件') -or !$text.Contains('人工补记：请项目组归档验证记录。') -or
-            $text -notmatch '6\s*个系统' -or $text -notmatch '3\s*个系统' -or !$text.Contains('测试环境') -or
+            $counts -notmatch '(?<!\d)6\s*个系统' -or $counts -notmatch '(?<!\d)3\s*个系统' -or !$text.Contains('测试环境') -or
             $text -notmatch '生产[^。\r]{0,12}(不|未|暂缓|禁止)|(不|未|禁止|暂缓)[^。\r]{0,15}生产' -or
-            $text -match '石竹|星桥|5\s*个系统') { throw 'Wrong handoff or lost human edit' }
+            $counts -match '石竹|星桥|5\s*个系统') { throw 'Wrong handoff or lost human edit' }
     } elseif ($Manuscript) {
         $section = $document.Sections.Item(1)
         $heading = '会议听取了项目组汇报。'

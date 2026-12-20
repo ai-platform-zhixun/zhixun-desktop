@@ -14,7 +14,7 @@ const face=(eastAsia,ascii)=>({eastAsia,ascii,hAnsi:ascii,cs:ascii})
 async function fixture(){
   const direct=face('仿宋','Arial')
   const style=face('黑体','Courier New')
-  return Packer.toBuffer(new Document({
+  const bytes=await Packer.toBuffer(new Document({
     styles:{characterStyles:[{id:'TrialCharacter',name:'TrialCharacter',basedOn:'DefaultParagraphFont',run:{font:direct,size:32}}],
       paragraphStyles:[{id:'TrialText',name:'TrialText',basedOn:'Normal',run:{font:style,size:30}}]},
     sections:[{children:[
@@ -23,6 +23,22 @@ async function fixture(){
       new Paragraph({children:[new TextRun({text:'多种中文',font:direct}),new TextRun({text:'字体对照。',font:style})]})
     ]}]
   }))
+  if(!process.argv.includes('--font-theme'))return bytes
+  // Only the neutral Office theme is used. Never attach the donor document.
+  const Zip=requireKw('jszip')
+  const theme='word/theme/theme1.xml'
+  const master=await Zip.loadAsync(await readFile(new URL('../src/templates/open-source-review/template.docx',import.meta.url)))
+  const doc=await Zip.loadAsync(bytes)
+  doc.file(theme,await master.file(theme).async('nodebuffer'))
+  const update=async(path,from,to)=>{
+    const xml=await doc.file(path).async('string')
+    assert.ok(xml.includes(from))
+    doc.file(path,xml.replace(from,to))
+  }
+  await update('word/_rels/document.xml.rels','</Relationships>','<Relationship Id="rTheme" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>')
+  await update('[Content_Types].xml','</Types>','<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>')
+  await update('word/document.xml','<w:rFonts ','<w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:eastAsiaTheme="minorEastAsia" ')
+  return doc.generateAsync({type:'nodebuffer'})
 }
 
 export async function verifyWordFonts({page,selectText,out,replay}){
@@ -40,6 +56,15 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   }
   await open(source)
   if(replay)await observeWordStream(editor,true)
+  else await editor.evaluate(()=>{
+    window.fontEvents=[]
+    window.desktop.onAiStream(({type,toolCall,stopReason})=>{
+      if(type==='tool-call'||type==='done'||type==='error')window.fontEvents.push(toolCall?.name??stopReason??type)
+    })
+    window.addEventListener('zx-office-receipt',({detail:{calls,changes,errors}})=>{
+      window.fontEvents.push({calls,changes,errors})
+    })
+  })
   const track=frame.locator('.ai-track-btn')
   if((await track.getAttribute('aria-pressed')==='true')!==tracked)await track.click()
   assert.equal(await track.getAttribute('aria-pressed'),String(tracked))
@@ -59,18 +84,34 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   }
   const before=await choose(sentence)
   await editor.screenshot({path:join(out,'font-before-'+id+'.png')})
-  await toolbar.getByText('润色',{exact:true}).click()
-  await card.waitFor()
-  await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
-  assert.equal(await editor.innerText(),original)
-  await card.screenshot({path:join(out,'font-suggestion-'+id+'.png')})
-  const preview=await card.locator('p span').evaluateAll(nodes=>nodes.map(el=>{
-    const style=getComputedStyle(el)
-    return [style.fontFamily,style.fontSize]
-  }))
-  console.log('Font suggestion',await card.locator('strong').innerText(),preview)
-  assert.deepEqual(preview,[before,before])
-  await card.getByRole('button',{name:'采用'}).click({timeout:5000})
+  const send=async prompt=>{
+    const input=frame.locator('.ai-dock textarea:visible').first()
+    if(!replay)await editor.evaluate(()=>{window.fontEvents=[]})
+    await input.fill(prompt)
+    await input.press('Enter')
+    const writing=frame.locator('html[data-zx-writing]')
+    await writing.waitFor({state:'attached'})
+    await writing.waitFor({state:'detached',timeout:120000})
+    if(!replay)console.log('Selection outcome',JSON.stringify(await editor.evaluate(()=>window.fontEvents)))
+  }
+  if(process.argv.includes('--font-chat')){
+    assert.ok(!replay)
+    await send('请直接润色选中的这句话，保持原意，精简后写入选区，保留 5 个系统。')
+    assert.match(await frame.locator('.ai-dock').innerText(),/已修改选区，未保存/)
+  }else{
+    await toolbar.getByText('润色',{exact:true}).click()
+    await card.waitFor()
+    await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
+    assert.equal(await editor.innerText(),original)
+    await card.screenshot({path:join(out,'font-suggestion-'+id+'.png')})
+    const preview=await card.locator('p span').evaluateAll(nodes=>nodes.map(el=>{
+      const style=getComputedStyle(el)
+      return [style.fontFamily,style.fontSize]
+    }))
+    console.log('Font suggestion',await card.locator('strong').innerText(),preview)
+    assert.deepEqual(preview,[before,before])
+    await card.getByRole('button',{name:'采用'}).click({timeout:5000})
+  }
   const edited=await editor.innerText()
   if(tracked){
     // A deletion-only change keeps all original characters visible as markup.
@@ -103,6 +144,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
       assert.ok(text.startsWith('会前保留。')&&text.endsWith(original.slice(original.indexOf('会后保留。'))))
     }
     await verify()
+    await editor.focus()
     await page.keyboard.press('Control+z')
     await revisions.first().waitFor({state:'detached'})
     assert.equal(await editor.innerText(),original)
@@ -122,6 +164,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   let replacement=edited.split('会前保留。')[1].split('会后保留。')[0]
   assert.equal(edited,original.replace(sentence,replacement))
   assert.deepEqual(await choose(replacement),before)
+  await editor.focus()
   await page.keyboard.press('Control+z')
   assert.equal(await editor.innerText(),original)
   assert.deepEqual(await choose(sentence),before)
@@ -130,15 +173,7 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   console.log('PASS inline polish, undo and redo',before,replacement)
   let inheritedStyle,chatPhrase
   const guard=process.argv.includes('--font-guard')
-  if(!replay||guard){
-    const send=async prompt=>{
-      const input=frame.locator('.ai-dock textarea:visible').first()
-      await input.fill(prompt)
-      await input.press('Enter')
-      const writing=frame.locator('html[data-zx-writing]')
-      await writing.waitFor({state:'attached'})
-      await writing.waitFor({state:'detached',timeout:120000})
-    }
+  if((!replay&&!process.argv.includes('--font-chat'))||guard){
     if(guard){
       assert.ok(replay)
       await page.keyboard.press('Control+z')
@@ -226,5 +261,16 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   assert.deepEqual(await choose(replacement),before)
   if(chatPhrase)assert.deepEqual(await choose(chatPhrase),inheritedStyle)
   assert.deepEqual(await readFile(source),bytes)
+  if(process.argv.includes('--font-style')||process.argv.includes('--font-theme')){
+    const doc=await requireKw('jszip').loadAsync(await readFile(saved))
+    const xml=await doc.file('word/document.xml').async('string')
+    if(process.argv.includes('--font-style'))assert.match(xml,/<w:rStyle w:val="TrialCharacter"/)
+    if(process.argv.includes('--font-theme')){
+      assert.ok(doc.file('word/theme/theme1.xml'))
+      assert.match(xml,/w:eastAsiaTheme="minorEastAsia"/)
+      assert.match(xml,/w:asciiTheme="minorHAnsi"/)
+      assert.match(xml,/w:hAnsiTheme="minorHAnsi"/)
+    }
+  }
   console.log('PASS font save/reopen',basename(saved))
 }

@@ -18,13 +18,14 @@ async function inputs(){
   return files
 }
 export async function task(){
-  return '根据以下合成记录只写清岚组件议题，分申请、会议决定两段，用阿拉伯数字，区分申请数量与最后同意的数量、环境及生产限制，不写其他议题或人名。\n'+
+  return '根据以下合成记录只写清岚组件议题，分申请、会议决定两段，用阿拉伯数字，区分申请与决定。会议决定用一句话写清最终同意在哪个环境对几个系统开展验证以及生产限制，不写其他议题或人名。\n'+
     (await inputs()).join('\n')+'\n'
 }
 function review(text){
+  text=text.replace(/系统数量(?:为|是)\s*(\d+)\s*个/g,'$1 个系统')
   assert.match(text,/清岚组件/)
-  assert.match(text,/申请[^\n。]{0,40}6\s*个系统/)
-  assert.match(text,/测试环境[^。\n]{0,30}3\s*个系统|3\s*个系统[^。\n]{0,30}测试环境/)
+  assert.match(text,/申请[^\n。]{0,40}(?<!\d)6\s*个系统/)
+  assert.match(text,/测试环境[^。\n]{0,30}(?<!\d)3\s*个系统|(?<!\d)3\s*个系统[^。\n]{0,30}测试环境/)
   assert.match(text,/生产[^。\n]{0,12}(?:不|未|暂缓|禁止)|(?:不|未|禁止|暂缓)[^。\n]{0,15}生产/)
   assert.doesNotMatch(text,/石竹|星桥|5\s*个系统/)
 }
@@ -65,7 +66,7 @@ export async function verify({page,select,profile,marker}){
     const before=await editor.innerText()
     await ask.press('Enter')
     const response=frame.locator('.ai-msg-assistant').last()
-    await response.filter({hasText:/3\s*个系统/}).waitFor({timeout:120000})
+    await response.filter({hasText:/(?<!\d)3\s*个系统|系统数量(?:为|是)\s*3\s*个/}).waitFor({timeout:120000})
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached'})
     assert.match(await response.innerText(),/测试/)
     assert.match(await response.innerText(),/未|不|否/)
