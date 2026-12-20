@@ -508,3 +508,19 @@ test('the delivery coordinates choose the file, edits leave both the delivery an
     assert.equal(await readFile(copy.path,'utf8'),'edited')
   }finally{await rm(root,{recursive:true,force:true,maxRetries:5})}
 })
+
+test('only the sending user message displays file metadata, never a capability or model context',async t=>{
+  const {words,send}=fixture()
+  t.after(()=>words.close())
+  const attachments=[{name:'上会报告.docx',sizeBytes:577,zxTicket:'private',path:'D:/secret'}]
+  const first=await send('start',{attachments})
+  await send('finish',first)
+  const next=await send('start',{session:first.session})
+  assert.doesNotMatch(JSON.stringify(words.modelContext(next.run)),/上会报告|private|secret/)
+  await send('finish',next)
+  const {items}=await send('page',{session:first.session})
+  assert.deepEqual(items.filter(item=>item.attachments).map(item=>item.attachments),[
+    [{name:'上会报告.docx',sizeBytes:577,ext:'docx',path:'sent:0'}]
+  ])
+  await assert.rejects(send('start',{attachments:[{name:'D:/private.txt',sizeBytes:1}]}))
+})

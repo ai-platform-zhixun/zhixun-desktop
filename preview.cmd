@@ -1,5 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
+set "ZX_WORD_EVIDENCE=1"
 set "installer=%~dp0dist\dce-super-harness\DCE SUPER HARNESS.exe"
 if not exist "%installer%" (
   echo Windows installer is missing.

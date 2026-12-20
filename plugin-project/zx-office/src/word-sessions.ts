@@ -1,4 +1,5 @@
 /** Word owns the edit. The host Agent owns the only durable conversation. */
+import {checkFiles,limits} from './word-material-limits.ts'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type { StreamChunk } from '../../../packages/llm/llm/src/types.ts'
@@ -41,6 +42,7 @@ export type WordHost = {
 }
 type Scope = {workspace:string;doc:string;session:string}
 type Job = Scope & {
+  cards:string|null
   model?:ModelSelection
   id:string;agent:Agent;turn?:number;signal?:AbortSignal
   start:PromiseWithResolvers<boolean>;end:PromiseWithResolvers<boolean>
@@ -51,7 +53,20 @@ type Job = Scope & {
 const unavailable = '会话已删除、已归档或不属于当前工作区，请重新选择。'
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
 
-type Entry={doc:string;message:string;note:number;seq:number}
+type Entry={doc:string;message:string;note:number;seq:number;cards:string|null}
+
+// Display metadata is never a file grant. Do not serialize native picker objects.
+function messageCards(input:unknown){
+  if(input===undefined)return null
+  if(!Array.isArray(input)||input.length>limits.files)throw Error('附件列表无效。')
+  if(!input.length)return null
+  return JSON.stringify(input.map((file,i)=>{
+    const {name,sizeBytes}=file??{}
+    if(typeof name!=='string'||name.length>300||/[\\/:<>\x00-\x1f]/.test(name))throw Error('附件名称无效。')
+    checkFiles([{name,sizeBytes}])
+    return {name,sizeBytes,ext:name.split('.').pop()!.toLowerCase(),path:'sent:'+i}
+  }))
+}
 const noteLabel='\n\n已确认的任务摘要：\n'
 function transcript(session:Session,entries:Entry[],doc:string,shared:boolean,showNote=false):Line[]{
   const turns=new Map(entries.map(row=>[row.message,row]))
@@ -63,6 +78,7 @@ function transcript(session:Session,entries:Entry[],doc:string,shared:boolean,sh
     if(m.role==='user'){
       const entry=turns.get(m.id)
       include=entry?entry.doc===doc:!(shared&&text.startsWith('Word · '))
+      if(include&&showNote&&entry?.cards)return [{role:m.role,text,attachments:JSON.parse(entry.cards)} as Line]
       if(entry?.note&&!showNote)text=text.slice(0,-entry.note-noteLabel.length)
     }
     return include&&text?[{role:m.role,text}]:[]
@@ -116,6 +132,8 @@ export class WordSessions {
       workspace TEXT NOT NULL, doc TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
       seq INTEGER NOT NULL, note INTEGER NOT NULL, PRIMARY KEY(workspace,session,message)
     )`)
+    if(!this.db.prepare('PRAGMA table_info(word_turns)').all().some(row=>row.name==='cards'))
+      this.db.exec('ALTER TABLE word_turns ADD COLUMN cards TEXT')
     host.on('agent/pre-step',async(step,next)=>{
       const job=this.jobs.get(step.agent.session.id)
       if(job && step.agent===job.agent && step.messages.some(m=>m.id===job.id)){
@@ -135,8 +153,8 @@ export class WordSessions {
     host.on('session/event',(session,event)=>{
       const job=this.jobs.get(session.id)
       if(job && session===job.agent.session && event.type==='user/message' && event.data.id===job.id){
-        this.db.prepare('INSERT OR IGNORE INTO word_turns VALUES(?,?,?,?,?,?)')
-          .run(job.workspace,job.doc,job.session,job.id,event.seq,job.noteLength)
+        this.db.prepare('INSERT OR IGNORE INTO word_turns(workspace,doc,session,message,seq,note,cards) VALUES(?,?,?,?,?,?,?)')
+          .run(job.workspace,job.doc,job.session,job.id,event.seq,job.noteLength,job.cards)
       }
       if(job && session===job.agent.session && event.type==='turn/end' && (job.turn===undefined||job.turn===event.data.turn)){
         this.release(job,job.streaming && !job.signal?.aborted)
@@ -241,7 +259,7 @@ export class WordSessions {
   /** Session references only. Re-read a confirmed note from its original event after compaction. */
   private async history(scope:Scope,agent:Agent,signal:AbortSignal,display=false){
     const {workspace,doc,session}=scope
-    const entries=this.db.prepare('SELECT doc,message,seq,note FROM word_turns WHERE workspace=? AND session=? ORDER BY seq')
+    const entries=this.db.prepare('SELECT doc,message,seq,note,cards FROM word_turns WHERE workspace=? AND session=? ORDER BY seq')
       .all(workspace,session) as Entry[]
     const shared=!!this.db.prepare('SELECT 1 FROM links WHERE workspace=? AND session=? AND doc<>?').get(workspace,session,doc)
     const lines=transcript(agent.session,entries,doc,shared,display)
@@ -325,7 +343,7 @@ export class WordSessions {
     else this.choices.delete(kind)
     return {current:choice??catalog.default,groups:catalog.groups,failures:catalog.failures.map(({id,name})=>({id,name,message:'模型目录暂不可用'}))}
   }
-  private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous='',previousWorkspace=scope.workspace){
+  private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous='',previousWorkspace=scope.workspace,cards:string|null=null){
     const {workspace,doc}=scope
     const controller=this.host.get('sessionController')
     let {session}=scope
@@ -359,7 +377,7 @@ export class WordSessions {
     this.linked({workspace,doc,session})
     if(note)this.linked({workspace:previousWorkspace,doc,session:previous})
     if(agent.status!=='idle'||this.jobs.has(session))throw Error('这条会话正在回复，请稍后再发。')
-    const job:Job={workspace,doc,session,agent,lines:old.lines,note:note||old.note,noteLength:note.length,id:randomUUID(),streaming:false,settling:false,
+    const job:Job={cards,workspace,doc,session,agent,lines:old.lines,note:note||old.note,noteLength:note.length,id:randomUUID(),streaming:false,settling:false,
       update:Promise.withResolvers(),preview:'',start:Promise.withResolvers(),end:Promise.withResolvers(),reply:Promise.withResolvers(),
       timer:setTimeout(()=>this.cancel(job),30000)}
     this.jobs.set(session,job)
@@ -431,7 +449,7 @@ export class WordSessions {
       const {note='',previous='',previousWorkspace=workspace}=value
       if(typeof previousWorkspace!=='string')throw Error('来源会话不可用。')
       if(typeof note!=='string'||note.length>1600||typeof previous!=='string')throw Error('任务摘要无效。')
-      const job=await this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous,previousWorkspace)
+      const job=await this.begin(scope,name.replace(/[\r\n]/g,' '),text.trim(),signal,note.trim(),previous,previousWorkspace,messageCards(value.attachments))
       this.remember({...scope,session:job.session})
       return job
     }

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import type {Editor} from '@tiptap/core'
 import {useWordSuggestion} from './word-suggestion.tsx'
-import type {useCommittee} from './committee-panel.tsx'
+import type {useCommittee} from './committee.ts'
 import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
@@ -11,7 +11,7 @@ import {attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,wr
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
   workspace:string;session:string;tracking:boolean;commit:(from:number,to:number,value:string,turn:string)=>boolean}
-type Source={name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number;chars?:number}
+type Source={sent?:boolean;name:string;digest:string;file?:File;zxTicket?:string;sizeBytes?:number;chars?:number}
 const lengthOf=(m:Material)=>m.pieces.reduce((n,p)=>n+p.text.length+1,-1)
 
 export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,only,manual,minutes,workspace,session,tracking,commit}:Props){
@@ -21,7 +21,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   const revision=useRef(0)
   const previous=useRef<{workspace:string;path:string}>()
   const names=minutes.skills('核对依据',manual)
-  const policy=JSON.stringify([filePath,workspace,session,names,minutes.checked,minutes.enabled])
+  const policy=JSON.stringify([filePath,workspace,session,names,minutes.enabled])
   const {view,clear,tell}=useWordSuggestion({
     editor,enabled,only,busy,tracking,policy,names,commit,
     load:async()=>{
@@ -49,7 +49,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     return result
   }
   async function bind(next:Source[]){
-    if(filePath)await request('sources-bind',{ids:next.flatMap(m=>m.zxTicket?[m.zxTicket]:[])})
+    if(filePath)await request('sources-bind',{ids:next.flatMap(m=>m.sent&&m.zxTicket?[m.zxTicket]:[])})
   }
   useEffect(()=>{
     if(!enabled)return
@@ -62,7 +62,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       if(!filePath||!workspace)return
       if(firstSave)return bind(items)
       const saved:Source[]=await request('sources-list')
-      if(alive){setItems(saved);if(saved.length)used.current=true}
+      if(alive){setItems(saved.map(m=>({...m,sent:true})));if(saved.length)used.current=true}
     }
     void restore().catch(()=>{if(alive)tell('无法恢复写作附件，请重新添加。')})
       .finally(()=>{if(alive)reading.current=false})
@@ -85,15 +85,16 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       return createReport(original.doc,report,instruction,await loadAll(),'',tracking,mode==='answer')
     }
     if(mode==='minutes'&&!minutes.active)throw Error('请先选中要修改的文字。当前文档没有可独立填写的纪要空位。')
-    if(mode==='minutes'&&!items.length)throw Error('请先添加纪要依据，或在核对单手动填写。')
-    if(!items.length)return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
+    if(!items.length&&mode!=='minutes'&&!(mode==='answer'&&minutes.active))return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
     const materials=await loadAll()
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
     const plan=mode==='minutes'?planMinutes(materials,instruction,minutes.review.slots):undefined
     if(plan?.conflict)return {mode:'answer',sourcesOnly:true,context:materialContext(materials)+'\n本轮仅说明未写入原因。'+plan.conflict}
     const review=mode==='answer'&&minutes.active?minutesReview(materials,minutes.review.slots):''
-    const context=plan?.local?'':materialContext(materials,mode==='minutes')+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
+    const findings=mode==='answer'&&minutes.active?minutes.review.findings.map(f=>f.message).join('、'):''
+    const context=plan?.local?'':(materials.length?materialContext(materials,mode==='minutes'):'')+
+      (findings?'\n仅在用户询问缺项或校核时说明，空位不等于错误。'+findings:'')+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
     // Recheck file-backed tickets at the write boundary, after model latency.
     const verifySources=async()=>{
       for(const source of items)if(source.zxTicket)await read(source)
@@ -113,7 +114,7 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const current=revision.current
     void bind(next).then(()=>{
       if(current===revision.current)setItems(next)
-      if(!filePath&&item.zxTicket)void request('sources-release',{id:item.zxTicket}).catch(()=>{})
+      if((!filePath||!item.sent)&&item.zxTicket)void request('sources-release',{id:item.zxTicket}).catch(()=>{})
     }).catch(()=>tell('移除失败，请重试。')).finally(()=>{reading.current=false})
     return true
   }
@@ -131,8 +132,6 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
         const source=file instanceof File?{name:file.name,digest:m.digest,sizeBytes:file.size,file}:file
         return {...source,chars:lengthOf(m)}
       },async source=>lengthOf(await read(source)))
-      if(current!==revision.current)return
-      await bind(next)
       if(current!==revision.current)return
       setItems(next)
       used.current=true
@@ -159,6 +158,21 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     }
   })
 
-  const cards=items.map(m=>({name:items.some(n=>n!==m&&n.name===m.name)?m.digest.slice(0,6)+' · '+m.name:m.name,path:keyOf(m),ext:m.name.split('.').pop()?.toLowerCase(),sizeBytes:m.sizeBytes}))
-  return {view,cards,enabled,add,remove,prepare,used,reading}
+  // A message consumes pending chips, not the document's read access.
+  async function accepted(cards:{path:string}[]){
+    const keys=new Set(cards.map(c=>c.path))
+    const next=items.map(m=>keys.has(keyOf(m))?{...m,sent:true}:m)
+    setItems(next)
+    try{await bind(next)}catch{tell('附件仅在本次打开期间可用，重开后请重新添加。')}
+  }
+  const label=(m:Source)=>items.some(n=>n!==m&&n.name===m.name)?m.digest.slice(0,6)+' · '+m.name:m.name
+  const cards=items.filter(m=>!m.sent).map(m=>({name:label(m),path:keyOf(m),ext:m.name.split('.').pop()!.toLowerCase(),sizeBytes:m.sizeBytes!}))
+  const sent=items.filter(m=>m.sent)
+  const fileActions=sent.length>0&&<div style={{overflowY:'auto',maxHeight:'24vh'}}>
+    {sent.map(m=><button key={keyOf(m)} type="button" className="ai-plus-item" role="menuitem"
+      disabled={busy||only} title={'后续不再使用 '+label(m)} onClick={()=>remove(keyOf(m))}>
+      <span className="ai-plus-item-text" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>停止使用 {label(m)}</span>
+    </button>)}
+  </div>
+  return {view,cards,accepted,fileActions,enabled,add,remove,prepare,used,reading}
 }

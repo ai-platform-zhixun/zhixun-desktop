@@ -23,7 +23,39 @@ const labels:Record<string,RegExp>={
 }
 const explicit=/^(年度|期号|总期号|份数)[：:为]\s*(\d+)(?:年|期|份)?(?=[，。；\s]|$)/
 
-export function confirmedDetails(items:Material[],topics:string[]){
+// Parse whole employee clauses only. Quoted material, speculation and
+// narrative decisions are not a source of administrative authorization.
+export function spokenDetails(instruction:string){
+  const fields=new Map<string,string[]>()
+  const add=(key:string,value:string)=>fields.set(key,[...fields.get(key)??[],value])
+  // Ambiguous descriptions and references are not literal field values.
+  const indirect=/请|待|暂|不|谁|按原|原样|保持|如前|同上|如上|见附|见上|根据|稍后|保留|另行|未确|未明|未核|尚未|原记录|核实|原文|需要|修改|填写|空缺|留空|确认|同意|是否|负责|安排|建议|结论|吗$/
+  if(/[“”「」"‘’]|(?:有人|建议|例如|假设|如果|可能|据说|据称|转述|原话|举例|或许|尚未|不要采纳|材料中|附件中)/.test(instruction))return fields
+  for(const part of instruction.split(/[，,。；;\n]/)){
+    const clause=part.trim().replace(/^(?:我(?:已)?确认|已确认|确认如下|请(?:补充|填写|填入|补上))[:：]?\s*/,'').replace(/\s+/g,'')
+    if(/待定|待确认|不确定|待核|未知|未定|或者|或|不填|不改|不动/.test(clause))continue
+    const date=/^(会议日期|开会时间|会议|编发日期)?[是为在：:]?((?:\d{4}年)?\d{1,2}月\d{1,2}日)(开的会|开的|开会|召开)?$/.exec(clause)
+    if(date&&(date[1]||date[3]))add(date[1]==='编发日期'?'编发日期':'会议日期',date[2])
+    const issue=/^(?:期号[是为：:]?)?(?:(\d{4})年)?第(\d+)期(?:[（(]总第(\d+)期[）)])?$/.exec(clause)
+    if(issue){
+      if(issue[1])add('年度',issue[1])
+      add('期号',issue[2])
+      if(issue[3])add('总期号',issue[3])
+    }
+    const number=/^(年度|总期号|期号|总第|份数|共印)[是为：:]?(\d+)(?:年|期|份)?$/.exec(clause)
+    if(number)add(number[1]==='总第'?'总期号':number[1]==='共印'?'份数':number[1],number[2])
+    const person=/^(主持人|记录人|打字人|校对人|单位|编发单位)[是为：:]?([\p{Script=Han}·]{2,32})$/u.exec(clause)
+    if(person&&!indirect.test(person[2])&&
+       (person[1].endsWith('单位')||person[2].length<=6))add(person[1].endsWith('单位')?'单位':person[1],person[2])
+    const role=/^(?:由)?([\p{Script=Han}·]{2,6})(主持|记录)$/u.exec(clause)
+    if(role&&!indirect.test(role[1])&&!/会议|人员|原始|转录|材料/.test(role[1]))add(role[2]+'人',role[1])
+    const list=/^(参会人员|分送范围)[是为：:]([\p{Script=Han}·、（）]{2,400})$/u.exec(clause)
+    if(list&&!indirect.test(list[2]))add(list[1],list[2])
+  }
+  return fields
+}
+
+export function confirmedDetails(items:Material[],topics:string[],spoken=new Map<string,string[]>()){
   const values=new Map<string,string>()
   const conflicts=new Set<string>()
   const accept=(key:string,raw:string)=>{
@@ -47,5 +79,6 @@ export function confirmedDetails(items:Material[],topics:string[]){
       }
     }
   }
+  for(const [key,entries] of spoken)for(const value of entries)accept(key,value)
   return {values,conflicts}
 }

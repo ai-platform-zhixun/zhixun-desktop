@@ -5,7 +5,7 @@ import {grammarState,setGrammarFindings,ignoreGrammarFinding,applyGrammarSuggest
 import {fetchSynonyms} from 'zx:synonyms'
 import {clearAiScope} from 'zx:guard'
 import {layoutAuditNote,sectionOfBlock,textColumnWidthTwips,DEFAULT_TEXT_WIDTH_TWIPS} from 'zx:layout'
-import {fillMinutes} from './committee-panel.tsx'
+import {fillMinutes} from './committee.ts'
 import {minutesTool} from './word-draft.ts'
 import {guardDocumentTool} from './write-guard.ts'
 import './word-proof.css'

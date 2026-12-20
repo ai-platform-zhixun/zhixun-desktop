@@ -178,7 +178,11 @@ async function zxExecute(editor,call,setup,execute){
     change('    const zxOriginal=editorRef.current.state',`    const zxOriginal=editorRef.current.state
     zxLastScope.current={doc,selection,read}
     zxSetRead('nearby')`)
-    change('const sentAtts = attachmentsOverride ?? attachmentsRef.current','const sentAtts = strict||sourcesOnly?[]:attachmentsOverride ?? attachmentsRef.current')
+    change('const sentAtts = attachmentsOverride ?? attachmentsRef.current',`const sentAtts = strict||sourcesOnly?[]:attachmentsOverride ?? attachmentsRef.current
+    const zxMessageFiles=strict||attachmentsOverride?[]:zxAssist.cards
+    const zxEcho=[...sentAtts,...zxMessageFiles]`)
+    change('...(sentAtts.length > 0 ? { attachments: sentAtts } : {})','...(zxEcho.length ? {attachments:zxEcho} : {})')
+    change('onAddFile={() => void pickAttachments()}','onAddFile={() => void pickAttachments()} fileActions={zxAssist.fileActions}')
     change('const sentSkills = minutes.skills(', 'const sentSkills = strict||sourcesOnly?[]:minutes.skills(')
     change('waitForFullContent(), refreshKbFiles()', 'waitForFullContent(), strict||sourcesOnly?undefined:refreshKbFiles()')
     change('const prompt=await withSkillBodies(instruction,sentSkills)', 'const prompt=sourcesOnly?displayInstruction:strict?instruction:await withSkillBodies(instruction,sentSkills)')

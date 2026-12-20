@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {wordPacks,validateCatalog} from '../src/office-skills.ts'
 validateCatalog()
 const packs=wordPacks({})
-const panel=JSON.stringify(fileURLToPath(new URL('../src/committee-panel.tsx',import.meta.url)).replaceAll('\\','/'))
+const committee=JSON.stringify(fileURLToPath(new URL('../src/committee.ts',import.meta.url)).replaceAll('\\','/'))
 const local=process.env.ZX_MINUTES_LOCAL_SHA256
 export const bytes=readFileSync(new URL(local?'../.evidence/committee-minutes.docx':'../src/skills/committee-minutes/assets/template.docx',import.meta.url))
 const reviewSha=process.env.ZX_REVIEW_LOCAL_SHA256
@@ -61,8 +61,7 @@ export function withCommittee(file,source,replace){
       'const zxPacks='+JSON.stringify(packs)+'\n'+source
     change('const sentSkills = attachSkills ? attachedSkillsRef.current : []',
       'const sentSkills = minutes.skills(instruction,attachSkills ? attachedSkillsRef.current : [])')
-    change('      <div ref={logRef} className="ai-chat"', '      {minutes.active&&<CommitteePanel editor={editor} minutes={minutes} busy={busy} tracking={trackChanges}/>}\n      <div ref={logRef} className="ai-chat"')
-    source='import {CommitteePanel,useCommittee} from '+panel+'\n'+source
+    source='import {useCommittee} from '+committee+'\n'+source
   }
   return source
 }

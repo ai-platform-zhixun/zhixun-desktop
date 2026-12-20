@@ -30,6 +30,14 @@ export function validate(field:string,value:string){
   return ''
 }
 
+export function rosterWarning(names:string[]){
+  // Count list entries, dropping department labels before parenthesised groups.
+  // This is a pagination warning only. Never rewrite or truncate the roster.
+  const people=names.flatMap(line=>line.replace(/\s/g,'').replace(/^参加[：:]/,'')
+    .replace(/[^、,，;；()（）]+[（(]/g,'、').split(/[、,，;；）)]+/).filter(Boolean))
+  return people.length>20?'参加名单可能超过 20 人，请逐人核对并检查分页和末栏':''
+}
+
 export function inspect(lines:Line[]){
   const findings:Finding[]=[]
   const slots:Record<string,Finding[]>=Object.create(null)
@@ -79,11 +87,8 @@ export function inspect(lines:Line[]){
   for(const [key,label] of [['Chair','主持'],['Attendees','参加'],['Record','记录'],['Copies','分送']] as const)
     check(key,new RegExp('^'+label+'[：:].+'),'请核对'+label+'栏')
   const attendees=groups.get('Attendees')??[]
-  // Count list entries, dropping department labels before parenthesised groups.
-  // This is a pagination warning only. Never rewrite or truncate the roster.
-  const people=attendees.flatMap(line=>line.text.replace(/\s/g,'').replace(/^参加[：:]/,'')
-    .replace(/[^、,，;；()（）]+[（(]/g,'、').split(/[、,，;；）)]+/).filter(Boolean))
-  if(people.length>20)report(attendees[0],'参加名单可能超过 20 人，请逐人核对并检查分页和末栏')
+  const warning=rosterWarning(attendees.map(line=>line.text))
+  if(warning)report(attendees[0],warning)
   check('Print',/^打字[：:].+校对[：:].+共印[：:](?:【份数】|0|[1-9]\d*)份$/,'请核对打字、校对和印数')
   const brief=groups.get('Brief')?.[0],chair=groups.get('Chair')?.[0]
   if(brief&&chair){

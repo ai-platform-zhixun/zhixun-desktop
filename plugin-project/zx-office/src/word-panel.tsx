@@ -80,14 +80,14 @@
     zxSaving.current=zxCall({op:abort?'cancel':'finish',workspace,session,run,doc,text,mutated})
       .then(()=>{}).catch(e=>{if(!abort)zxError(e)})
   }
-  async function zxBegin(instruction:string,pending:{aborted:boolean},generation:number,original:typeof editor.state.doc,range:typeof editor.state.selection){
+  async function zxBegin(instruction:string,pending:{aborted:boolean},generation:number,original:typeof editor.state.doc,range:typeof editor.state.selection,attachments:AttachmentMeta[]){
     const bound=zxBound.current
     if(!bound)throw Error('请先选择会话。')
     await zxSaving.current
     if(pending.aborted||generation!==currentDocGeneration()||bound!==zxBound.current)return
     const name=bound.path.split(/[\\/]/).pop()||'未命名文档'
     const result=await zxCall<{run:string;session:string}>({
-      op:'start',...bound,name,text:instruction
+      op:'start',...bound,name,text:instruction,attachments
     })
     const {session,run}=result
     const scope={...bound,session,run}

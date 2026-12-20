@@ -17,7 +17,10 @@ export function withWordSessions(source,replace){
     }`)
   after('    const pending = { aborted: false }','    const zxOriginal=editorRef.current.state')
   after('        await Promise.all([waitForFullContent(), refreshKbFiles()])',`        if(zxUnified&&pendingSendRef.current===pending&&!pending.aborted){
-          try{await zxBegin(displayInstruction,pending,generation,zxOriginal.doc,zxOriginal.selection)}
+          try{
+            await zxBegin(displayInstruction,pending,generation,zxOriginal.doc,zxOriginal.selection,zxMessageFiles)
+            if(zxJob.current&&zxMessageFiles.length)await zxAssist.accepted(zxMessageFiles)
+          }
           catch(e){
             if(pendingSendRef.current!==pending)return
             pendingSendRef.current=null

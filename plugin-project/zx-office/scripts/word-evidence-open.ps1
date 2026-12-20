@@ -42,6 +42,11 @@ try {
         if ($document.Revisions.Count) { throw 'Rejection left revisions' }
     } elseif ($Draft) {
         $expected = '会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。'
+        if (!$text.Contains('2026年11月18日') -or !$text.Contains('云桥技术中心') -or
+            ([regex]::Matches($text,'方甲')).Count -ne 2 -or !$text.Contains('陈乙') -or
+            ($text -replace '\s','') -notmatch '2026年第9期（总第104期）' -or !$text.Contains('【编发日期】')) {
+            throw 'Missing dialogue fields or unauthorized replacement'
+        }
         if (!$text.Contains('星桥组件') -or $text -notmatch '5\s*个系统' -or $text.Contains('纸舟')) { throw 'Unexpected scope' }
     }
     if ($Handoff) {

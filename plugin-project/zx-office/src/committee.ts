@@ -1,11 +1,10 @@
 import React,{useEffect,useState} from 'react'
 import type {Editor} from '@tiptap/core'
 import {askOffice,type Catalog} from './skill-request.ts'
-import {inspect,prefix,sections,skillName,validate,type Line,type Key,type Finding} from './skills/committee-minutes/scripts/check.ts'
+import {inspect,prefix,sections,skillName,validate,type Line,type Key} from './skills/committee-minutes/scripts/check.ts'
 import {currentTemplate} from './skill-request.ts'
 import {declined} from './office-policy.ts'
 import {isMinutes} from './word-profile.ts'
-import './committee.css'
 
 function readLines(editor:Editor){
   const lines:Line[]=[]
@@ -61,7 +60,6 @@ export function fillMinutes(editor:Editor,slots:ReturnType<typeof inspect>['slot
 export function useCommittee(editor:Editor){
   const [revision,refresh]=useState(0)
   const [enabled,setEnabled]=useState<boolean>()
-  const [checked,setChecked]=useState(true)
   const active=React.useMemo(()=>isMinutes(editor.state.doc),[editor,revision])
   useEffect(()=>{
     const update=()=>refresh(n=>n+1)
@@ -81,51 +79,8 @@ export function useCommittee(editor:Editor){
   const review=React.useMemo(()=>inspect(active?readLines(editor):[]),[editor,active,revision])
   function skills(instruction:string,manual:string[]){
     const selected=manual.filter(name=>!declined(instruction,name)&&name!==skillName)
-    if(!active||currentTemplate()!=='committee-minutes'||!checked||!enabled||declined(instruction,skillName))return selected
+    if(!active||currentTemplate()!=='committee-minutes'||!enabled||declined(instruction,skillName))return selected
     return Array.from(new Set([skillName,...selected]))
   }
-  return {active,review,skills,checked,enabled,setChecked}
-}
-
-export function CommitteePanel({editor,minutes,busy,tracking}:{
-  editor:Editor;minutes:ReturnType<typeof useCommittee>;busy:boolean;tracking:boolean
-}){
-  const [open,toggle]=useState(false)
-  const [notice,tell]=useState('')
-  const {findings,slots}=minutes.review
-  function go(issue:Finding){
-    if(!issue.from)return
-    editor.chain().focus().setTextSelection({from:issue.from,to:issue.to}).scrollIntoView().run()
-  }
-  function submit(e:React.FormEvent<HTMLFormElement>){
-    e.preventDefault()
-    const form=e.currentTarget
-    const values=new FormData(form)
-    if(busy||tracking||!editor.isEditable||editor.view.composing)return tell('请先结束写作、修订或只读状态')
-    try{
-      const count=fillMinutes(editor,slots,values)
-      form.reset()
-      tell('已填写 '+count+' 处，可在正文中撤销')
-    }catch(err){tell(err instanceof Error?err.message:'填写失败')}
-  }
-  return <section className="zx-minutes" aria-label="委员会纪要">
-    <button type="button" className="zx-minutes-open" aria-expanded={open} onClick={()=>toggle(!open)}>
-      <strong>纪要校核</strong><span>{findings.length?findings.length+' 项待核':'请复核会议原始记录'} {open?'收起':'展开'}</span>
-    </button>
-    <div hidden={!open} className="zx-minutes-list">
-      {minutes.enabled?<label><input type="checkbox" checked={minutes.checked} onChange={e=>minutes.setChecked(e.target.checked)}/> 自动使用纪要技能</label>:
-        <p>{minutes.enabled===undefined?'正在核对技能权限':'纪要技能未启用，可在本机填写与校核'}</p>}
-      <p>仅填空缺，保留已写内容。结论须以会议记录为准。</p>
-      <form onSubmit={submit} onInput={()=>tell('')}>
-        {findings.map((issue,i)=><div className="zx-minutes-row" key={issue.field??issue.message+i}>
-          <button type="button" disabled={!issue.from} title="定位到正文" onClick={()=>go(issue)}>{issue.field||issue.message}</button>
-          {issue.field&&<input aria-label={issue.field} name={issue.field} autoComplete="off" maxLength={4000}
-            placeholder={issue.field.endsWith('日期')?'如 2027年3月15日':slots[issue.field].length>1?'同时填写两处':'待确认'}/>}
-        </div>)}
-        {!!Object.keys(slots).length&&<button type="submit" disabled={busy||tracking}>填写到正文</button>}
-        {tracking&&<p>修订模式下请直接在正文修改</p>}
-        <p role="status">{notice}</p>
-      </form>
-    </div>
-  </section>
+  return {active,review,skills,enabled}
 }

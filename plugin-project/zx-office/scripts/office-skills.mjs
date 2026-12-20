@@ -6,6 +6,9 @@ const prefix='import {askOffice,type Catalog} from '+bridge+'\n'
 export function withOfficeSkills(file,source,replace){
   const change=(a,b)=>{source=replace(source,a,b)}
   if(file.endsWith('/packages/ui/src/AiSkillsMenu.tsx')){
+    change('  onAddFile,','  onAddFile, fileActions,')
+    change('  readonly onAddFile?:','  readonly fileActions?: React.ReactNode\n  readonly onAddFile?:')
+    change('              <div className="ai-plus-sep" />','              {fileActions}\n              <div className="ai-plus-sep" />')
     change("  const showSkills = useCallback(() => {",`  const [settings,setSettings]=useState(false)
   const [hidden,setHidden]=useState<string[]>([])
   const [busy,setBusy]=useState(false)

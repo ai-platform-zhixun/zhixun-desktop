@@ -1,5 +1,5 @@
-import {minuteFields,validate} from './skills/committee-minutes/scripts/check.ts'
-import {confirmedDetails,logistics,narrative} from './skills/committee-minutes/scripts/confirmation.ts'
+import {minuteFields,rosterWarning,validate} from './skills/committee-minutes/scripts/check.ts'
+import {confirmedDetails,logistics,narrative,spokenDetails} from './skills/committee-minutes/scripts/confirmation.ts'
 import type {Material} from './word-evidence.ts'
 import {applicationSubject,meetingFacts,minutesSourceScope,namedTopics} from './word-facts.ts'
 export {minutesReview} from './word-facts.ts'
@@ -23,7 +23,7 @@ const excluded=/(?:不(?:要|必|用|需|允许|可|能)?|勿|别|禁止)(?:再|
 
 // An exclusion narrows an explicit edit. It grants no write on its own.
 export function operationText(text:string){
-  return text.replace(excluded,'')
+  return text.replace(excluded,'').replace(/(?:其他|其它|其余|别的)(?:内容|部分|字段|位置|地方)?(?:都|先)?(?:不|别|不要)(?:改动|动|改|写|填)/g,'')
 }
 
 const fieldNames:Record<string,RegExp>={
@@ -31,7 +31,7 @@ const fieldNames:Record<string,RegExp>={
   期号:/(?<!总)期号/,参会人员:/参会人员|参加人员|参会名单|参加名单/,记录人:/记录人|记录员/,
   分送范围:/分送/,打字人:/打字/,校对人:/校对/,份数:/份数|印数|共印/
 }
-function requestedFields(instruction:string){
+function requestedFields(instruction:string,spoken=spokenDetails(instruction)){
   const requested=new Set<string>(),denied=new Set<string>()
   const text=operationText(instruction)
   for(const clause of text.split(/[，,。；;\n]/)){
@@ -48,6 +48,7 @@ function requestedFields(instruction:string){
   }
   const constrained=/(?:只|仅)(?:需|要)?(?:填|写|补)|其他留空|其余留空/.test(text)
   const broad=/(?:起草|拟写|撰写|编写|生成|写一份|整理|形成|弄个?|合成|填(?:写|入)?|补全).{0,20}(?:纪要|模板)|(?:填|补|写入).{0,6}(?:所有|全部|各项|全文|已确定)|(?:已确定|已确认).{0,8}(?:填入|写入)/.test(text)
+  if(spoken.size&&!requested.size&&!constrained&&!broad)for(const name of spoken.keys())requested.add(name)
   const all=!requested.size&&!constrained&&broad
   return minuteFields.filter(field=>!denied.has(field)&&(all||requested.has(field)))
 }
@@ -60,9 +61,10 @@ export function minutesSlots<T>(instruction:string,slots:Record<string,T>){
 export function answerOnly(instruction:string){
   const operation=operationText(instruction)
   if(!operation.replace(/[，,。；;！!\s]/g,''))return true
+  if(/(?:哪些|什么).{0,10}(?:没填|未填|缺少|需(?:要)?补|待核)|(?:还缺|缺少|还差|需(?:要)?补).{0,6}(?:哪些|什么)|(?:列出|查看|看看).{0,6}(?:空位|待填项|缺项)/.test(operation))return true
   const text=/(?:起草|撰写|编写|生成|补全|填写|补齐).{0,12}(?:纪要|模板|会务)/.test(operation)
     ?operation.replace(/(?:不要|勿|不)填写(?:议题|汇报情况|会议结论|份数|主持人|参会人员|会议日期|编发日期|单位|年度|总?期号|分送范围|打字人|校对人|记录人)(?=[，,。；;！!]|$)/g,''):operation
-  return /(?:只|仅)(?:需|要)?(?:回答|分析|讨论|建议|审阅|检查|核对|校核|给出|给建议)|(?:不要|不必|无需|禁止|不|勿)(?:直接|实际)?(?:改|修|写|动|填|生成)|[?？]$/.test(text.trim())
+  return /(?:只|仅)(?:需|要)?(?:回答|分析|讨论|建议|审阅|检查|核对|校核|给出|给建议|告诉我)|(?:不要|不必|无需|禁止|不|勿)(?:直接|实际)?(?:改|修|写|动|填|生成)|[?？]$/.test(text.trim())
 }
 
 export function requiresSelection(instruction:string){
@@ -81,6 +83,7 @@ export function writingMode(instruction:string,template:boolean,selected:boolean
   if(selected)return 'selection'
   const text=operationText(instruction)
   const targeted=/(?:只|仅|请|帮我)?(?:填写|补写|补全|补|只写|只填|仅填)(?:【)?(?:会议)?(?:议题|意见|结论|汇报情况|决定)/.test(text)
+  if(template&&/(?:我(?:已)?确认|其他|其余|其它)/.test(instruction)&&spokenDetails(instruction).size)return 'minutes'
   if(targeted||template&&fill.test(text))return 'minutes'
   return 'normal'
 }
@@ -197,7 +200,8 @@ function singleApplication(item:Material){
 // administrative fields have source-bound values. They share one transaction.
 export function planMinutes<T extends unknown[]>(items:Material[],instruction:string,available:Record<string,T>){
   const {applications,topics,decisions}=meetingFacts(items)
-  const {values:confirmed,conflicts}=confirmedDetails(items,topics)
+  const spoken=spokenDetails(instruction)
+  const {values:confirmed,conflicts}=confirmedDetails(items,topics,spoken)
   const open=Object.keys(minutesSlots(instruction,available))
   const title=applications.length===1?applications[0].pieces[0]?.text:''
   const known=new Map<string,string>()
@@ -216,7 +220,8 @@ export function planMinutes<T extends unknown[]>(items:Material[],instruction:st
       continue
     }
     if(conflicts.has(key)){
-      notes.push(key+'无效或有冲突，待核实。')
+      const partial=spoken.get(key)?.some(value=>/^\d+月\d+日$/.test(value))
+      notes.push(partial?'请确认'+key+'的年份，暂未填写。':'请确认'+key+'，当前值无效或有冲突，暂未填写。')
       continue
     }
     if(key==='汇报情况'&&title&&(topics.length===1||namedTopics(topics,instruction).length===1)){
@@ -243,6 +248,8 @@ export function planMinutes<T extends unknown[]>(items:Material[],instruction:st
   }
   const keys=[...known.keys(),...(generate?['汇报情况']:[])]
   const slots=Object.fromEntries(keys.map(k=>[k,available[k]]))
+  const warning=rosterWarning([known.get('参会人员')??''])
+  if(warning)notes.push(warning+'。')
   const notice=conflict||notes.join('')
   return {
     slots,notice,conflict,local:!generate,keys,

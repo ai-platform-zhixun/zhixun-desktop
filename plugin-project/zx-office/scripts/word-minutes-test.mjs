@@ -8,7 +8,7 @@ import {nativePicker} from './native-picker.mjs'
 // Run only with the isolated approved model. Observe actual outbound requests
 // without logging the credential, whole prompts or private profile contents.
 export async function verifyMinutesScope({page,frame,editor,home,selectText,out,replay}){
-  await frame.locator('.zx-minutes').waitFor()
+  assert.equal(await frame.locator('.zx-minutes').count(),0)
   if(replay)await editor.evaluate(()=>{
     const listeners=new Set()
     window.desktop.onAiStream=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
@@ -32,7 +32,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
     window.desktop.aiStreamCancel=async()=>{}
   })
   const panel=frame.locator('.ai-dock')
-  const chips=panel.locator('.ai-attachment-card')
+  const chips=panel.locator('.ai-attachments .ai-attachment-card')
   // Pagination inserts/removes a spacer after the footer on focus. Compare
   // editable paragraph contents, not page furniture.
   const text=()=>editor.evaluate(el=>Array.from(el.querySelectorAll('p'),p=>p.textContent).join('\n'))
@@ -64,6 +64,15 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
     return path
   }
   const materials=async(...names)=>{
+    const plus=panel.locator('.ai-plus-btn:visible').first()
+    await plus.click()
+    const active=panel.getByRole('menuitem',{name:/停止使用/})
+    while(await active.count()){
+      const last=active.nth(await active.count()-1)
+      await last.click()
+      await last.waitFor({state:'detached'})
+    }
+    await plus.click()
     while(await chips.count()){
       const last=chips.last()
       const count=await chips.count()
@@ -174,7 +183,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
     await undo(before)
   }
   const part=process.argv.find(a=>a.startsWith('--minutes-part='))?.split('=')[1]??'scope'
-  assert.ok(['scope','fields','hand','facts','order','decisions','correction','selection','negative','complete','staged','daily','logistics','failures'].includes(part),'Unknown minutes test group')
+  assert.ok(['dialogue','scope','fields','hand','facts','order','decisions','correction','selection','negative','complete','staged','daily','logistics','failures'].includes(part),'Unknown minutes test group')
   try{
     const full='请把会议材料和经办人确认单合成完整纪要拟稿，授权填写全部明确字段，保留原模板和保管提示，交我复核。'
     const check=async count=>{
@@ -187,6 +196,31 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       assert.match(value,/5\s*个系统/)
       assert.match(value,/仅同意在测试环境对 2 个系统.*未批准接入生产环境.*另行审议/)
       assert.doesNotMatch(value,/林某|99份|9 个系统|待本次会议审议|已签发/)
+    }
+    if(part==='dialogue'){
+      const ask='会议是2026年11月18日开的，方甲主持，陈乙记录，其他不动。'
+      await send('dialogue-no-upload',ask)
+      await check(3)
+      assert.equal(await text(),blank.replace('【会议日期】','2026年11月18日').replaceAll('【主持人】','方甲').replace('【记录人】','陈乙'))
+      await undo(blank)
+      await send('dialogue-partial','我确认会议日期为12月18日，其他先别动')
+      await check(0)
+      assert.match(await panel.innerText(),/年份/)
+      assert.equal(await text(),blank)
+      await send('dialogue-conflict','主持人方甲，主持人李乙，请填主持人')
+      await check(0)
+      assert.equal(await text(),blank)
+      await materials('A')
+      await send('dialogue-file','请只填写议题')
+      await check(1)
+      assert.equal(await chips.count(),0)
+      assert.equal(await panel.locator('.ai-msg-user .ai-attachment-card').count(),1)
+      await materials('B')
+      await send('dialogue-second','请只补会议结论')
+      await check(1)
+      assert.equal(await chips.count(),0)
+      assert.equal(await panel.locator('.ai-msg-user .ai-attachment-card').count(),2)
+      console.log('PASS conversational details without uploads, undo, clarification, conflict and source replacement')
     }
     if(part==='complete'||part==='staged'){
       let before=blank
@@ -247,10 +281,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       assert.ok(actual.includes('手写单位')&&actual.includes('平台组：'+roster+'，应用组：陈戊、何己'))
       assert.ok(actual.includes('【汇报情况】')&&actual.includes(resolution))
       assert.equal(actual.split('周甲').length,3)
-      const toggle=frame.locator('.zx-minutes-open')
-      if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click()
-      await frame.getByText(/参加名单可能超过 20 人/).waitFor()
-      await toggle.click()
+      await panel.getByText(/参加名单可能超过 20 人/).last().waitFor()
       await save('long')
       await undo(manuscript)
       console.log('PASS manual unit preserved, full grouped roster and long list warning')
@@ -328,7 +359,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       await home.getByRole('button',{name:'最近文件',exact:true}).click()
       await home.locator('.zx-file').filter({hasText:basename(path)}).click()
       await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
-      await chips.first().waitFor()
+      await panel.locator('.ai-msg-historic .ai-attachment-card').first().waitFor()
       await ask('03-reopen')
       await materials('A','新版')
       await ask('03-replaced')

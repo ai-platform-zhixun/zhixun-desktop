@@ -7,14 +7,11 @@ import {copyFile} from 'node:fs/promises'
 
 // Only the neutral, synthetic fixture can exercise a development model.
 export async function verifyMinutesLive({page,frame,editor,neutral,out}){
-  const box=frame.locator('.zx-minutes')
+  const dock=frame.locator('.ai-dock:visible').first()
   await editor.getByText(/【单位】技术架构委员会/).first().waitFor()
   const original=await editor.innerText()
   assert.match(original,/【单位】技术架构委员会/)
-  await box.locator('.zx-minutes-open').click()
-  await box.getByText('自动使用纪要技能').waitFor()
-  assert.ok(await box.getByRole('checkbox').isChecked())
-  await box.locator('.zx-minutes-open').click()
+  assert.equal(await dock.locator('.zx-minutes').count(),0)
   const input=frame.locator('.ai-dock textarea:visible').first()
   const ask=async text=>{
     const answers=frame.locator('.ai-msg-assistant')
@@ -39,12 +36,12 @@ export async function verifyMinutesLive({page,frame,editor,neutral,out}){
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   await copyFile(neutral,join(out,'synthetic-committee-live.docx'))
   await click('新建')
-  await box.waitFor({state:'detached'})
+  await editor.getByText(/【议题】/).first().waitFor({state:'detached'})
   await goHome(page)
   await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
   await page.locator('.zx-docs button').filter({hasText:basename(neutral)}).first().click()
   await editor.getByText(/会议决定补充验证材料后再议/).first().waitFor()
-  await box.waitFor()
+  assert.equal(await dock.locator('.zx-minutes').count(),0)
   console.log('PASS live neutral minutes discussion, edit, save and reopen')
 }
 
@@ -72,48 +69,47 @@ export async function verifyMinutes({page,out,app}){
   await ed.waitFor()
   assert.match(await ed.innerText(),/【议题】/)
   await page.locator('.zx-status').getByText('未保存').waitFor()
-  const box=frame.locator('.zx-minutes')
-  await box.locator('.zx-minutes-open').click()
-  await box.getByText('自动使用纪要技能').waitFor()
-  assert.equal(await box.getByRole('checkbox').isChecked(),true)
-  const count=await box.getByRole('textbox').count()
-  assert.ok(count===15||count===16)
-  await box.getByRole('textbox',{name:'会议日期'}).fill('2027年2月29日')
-  await box.getByRole('button',{name:'填写到正文'}).click()
-  await box.getByText(/请输入有效日期/).waitFor()
+  const dock=frame.locator('.ai-dock:visible').first()
+  await dock.waitFor()
+  assert.equal(await dock.locator('.zx-minutes').count(),0)
   assert.match(await ed.innerText(),/【会议日期】/)
   if(app){
     for(const [width,colorScheme] of [[860,'dark'],[1250,'light']]){
       await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,850),width)
       await page.emulateMedia({colorScheme})
       await page.waitForTimeout(220)
-      await box.screenshot({path:join(out,'minutes-'+width+'.png'),scale:'css'})
-      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await dock.screenshot({path:join(out,'minutes-'+width+'.png'),scale:'css'})
+      assert.ok(await dock.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        return Array.from(el.querySelectorAll('.ai-chat,textarea,button')).every(node=>{
+          const b=node.getBoundingClientRect()
+          return !b.width||b.left>=rect.left-1&&b.right<=rect.right+1
+        })
+      }))
     }
   }
-  const info={年度:'2027',期号:'3',总期号:'9',编发日期:'2027年3月16日',会议日期:'2027年3月15日',主持人:'测试甲',议题:'合成数据校核方案',汇报情况:'项目组汇报了测试计划。',会议结论及意见:'经讨论，会议决定补充验证材料后再议。',参会人员:'测试组（测试甲、测试乙）',记录人:'测试乙',分送范围:'存档',打字人:'测试丙',校对人:'测试乙',份数:'0'}
-  if(await box.getByRole('textbox',{name:'单位',exact:true}).count())info.单位='示例单位'
-  // Exercise the full 20-person pilot range without shortening any department or name.
-  const groups=['系统开发组','业务管理组','技术支持组','应用测试组','数据分析组']
-  const people=[...'甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉'].map((id,i)=>i?'测试员'+id:info.主持人)
-  info.参会人员=groups.map((group,i)=>'合成测试'+group+'（'+people.slice(i*4,i*4+4).join('、')+'）').join('、')
-  await box.getByRole('textbox',{name:'会议日期'}).fill('')
-  const roster=box.getByRole('textbox',{name:'参会人员',exact:true})
-  const extra=info.参会人员.replace('测试员酉','测试员酉、测试员戌')
-  await roster.fill(extra)
-  await box.getByRole('button',{name:'填写到正文'}).click()
-  await box.getByText(/超过 20 人/).waitFor()
-  assert.ok((await ed.innerText()).includes(extra))
-  await ed.focus()
+  // Ordinary manual editing must work without a model or a template form.
+  const replaceChair=async value=>{
+    await ed.evaluate(el=>{
+      const text=Array.from(el.querySelectorAll('p')).find(p=>p.textContent.includes('【主持人】')&&p.textContent.includes('：'))
+      if(!text)throw Error('缺少主持栏')
+      const walker=document.createTreeWalker(text,NodeFilter.SHOW_TEXT)
+      for(let node=walker.nextNode();node;node=walker.nextNode()){
+        const offset=node.textContent.indexOf('【主持人】')
+        if(offset<0)continue
+        el.focus()
+        window.getSelection().setBaseAndExtent(node,offset,node,offset+5)
+        return
+      }
+      throw Error('未找到主持人占位符')
+    })
+    await page.keyboard.insertText(value)
+    await ed.getByText(value,{exact:false}).first().waitFor()
+  }
+  await replaceChair('测试甲')
   await page.keyboard.press('Control+z')
-  await roster.waitFor()
-  await box.getByText(/超过 20 人/).waitFor({state:'detached'})
-  console.log('PASS 21 attendees preserved, pagination warning and single undo')
-  for(const [key,value] of Object.entries(info))await box.getByRole('textbox',{name:key,exact:true}).fill(value)
-  await box.getByRole('button',{name:'填写到正文'}).click()
-  await box.getByText(/已填写/).waitFor()
-  assert.equal((await ed.innerText()).match(/测试甲/g)?.length,3)
-  await box.getByText('请复核会议原始记录',{exact:false}).waitFor()
+  await ed.getByText('测试甲',{exact:false}).first().waitFor({state:'detached'})
+  await replaceChair('测试甲')
   if(app){
     const input=frame.locator('.ai-dock textarea:visible').first()
     await input.evaluate(()=>{
@@ -131,8 +127,7 @@ export async function verifyMinutes({page,out,app}){
       })
     })
     for(let turn=1;turn<=2;turn++){
-      if(turn===2)await box.getByRole('checkbox').uncheck()
-      await input.fill('只讨论会议意见，不写入。')
+      await input.fill((turn===2?'不使用技术架构委员会会议纪要技能。':'')+'只讨论会议意见，不写入。')
       await input.press('Enter')
       await frame.getByText('本地模拟回执'+turn,{exact:false}).first().waitFor()
     }
@@ -142,15 +137,13 @@ export async function verifyMinutes({page,out,app}){
   await Promise.all([click('另存为'),nativePicker(target)])
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   await click('新建')
-  await box.waitFor({state:'detached'})
+  await ed.getByText(/测试甲/).first().waitFor({state:'detached'})
   await goHome(page)
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(target)}).click()
-  await ed.getByText(/测试计划/).first().waitFor()
-  assert.ok((await ed.innerText()).includes(info.参会人员))
-  await box.getByText('请复核会议原始记录',{exact:false}).waitFor()
-  await box.locator('.zx-minutes-open').click()
-  await box.getByText('自动使用纪要技能').waitFor()
+  await ed.getByText(/测试甲/).first().waitFor()
+  assert.match(await ed.innerText(),/【主持人】/)
+  assert.equal(await dock.locator('.zx-minutes').count(),0)
   if(app){
     // Edit only the chair line by hand. The body occurrence must remain untouched.
     const selected=await ed.evaluate(el=>{
@@ -168,7 +161,8 @@ export async function verifyMinutes({page,out,app}){
     })
     assert.equal(selected,'测试甲')
     await page.keyboard.insertText('测试丁')
-    await box.getByText('正文与主持栏姓名需核对').waitFor()
+    await ed.getByText(/测试丁/).first().waitFor()
+    assert.match(await ed.innerText(),/【主持人】/)
     await goHome(page)
     await home.locator('.wh-quick').getByRole('button',{name:skillName,exact:true}).click()
     await home.getByRole('alert').filter({hasText:'请先保存'}).waitFor()
