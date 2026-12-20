@@ -10,6 +10,7 @@
 | 改一条连线怎样发现分户错误或重复计数 | [语义模型画布](DATA-WORKBENCH-PRD.md#语义模型画布) · [改线前后对照](DATA-WORKBENCH-PRD.md#一次改线应看到什么) |
 | 样本查证与真实源库查询各能回答什么 | [虚拟知识图谱](DATA-WORKBENCH-PRD.md#虚拟知识图谱) · [独立试点](DATA-WORKBENCH-PRD.md#目录和虚拟查询的独立试点) |
 | OpenMetadata、KnowFlow Analytics 和智询现有工作台分别能提供什么 | [复用与自研清单](DATA-WORKBENCH-PRD.md#复用与自研清单) |
+| 哪些地方直接改开源项目，怎么验证确实复用了实现 | [开源实现与改造边界](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现) |
 | 已有目录的单位如何减少重复建模 | [离线交接与对账](DATA-WORKBENCH-PRD.md#已有目录怎样交给工作台) |
 | 怎样判断接入平台是否值得 | [试点对照与决策条件](DATA-WORKBENCH-PRD.md#怎样判定复用值得继续) |
 | 一张可信的数据语义图需要哪些证据 | [从三张表到一张语义图](DATA-WORKBENCH-PRD.md#从三张表到一张语义图) |
