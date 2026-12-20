@@ -170,14 +170,20 @@
     const first=prior&&!prior.path&&path
     // Capture the saved identity while the file is current. A subsequent new
     // document cancels rendering, not the link for an already completed save.
+    // New/open remounts AiPanel. Its local ref cannot order the next panel's
+    // lookup after this save. Share only the pending bind for the same file.
+    const bindings=window.zxFirstSaves??=new Map<string,Promise<void>>()
     if(first){
-      zxSaving.current=Promise.all([zxSaving.current,window.desktop.zxHistory({op:'document',file:path})])
+      const pending=Promise.all([zxSaving.current,window.desktop.zxHistory({op:'document',file:path})])
         .then(async([,doc])=>{
           await zxCall({...prior,path,doc,op:'bind',previous:prior.doc,firstSave:true})
         }).catch(()=>zxReport('已保存文件，未能关联原对话。请核对本文历史。'))
+      zxSaving.current=pending
+      bindings.set(path,pending)
+      void pending.then(()=>{if(bindings.get(path)===pending)bindings.delete(path)})
     }
     try{
-      await zxSaving.current
+      await Promise.all([zxSaving.current,bindings.get(path)])
       if(seq!==zxSeq.current)return
       const space=await zxCall<ZxSpace>({op:'workspace'})
       if(seq!==zxSeq.current)return

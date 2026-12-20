@@ -232,10 +232,15 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       assert.equal(await panel.locator('.ai-msg-user .ai-attachment-card').count(),2)
       if(replay){
         await page.evaluate(()=>{window.delaySaveReceipt=true})
-        await save('fast-switch')
+        const saved=await save('fast-switch')
         await click('新建')
-        await page.waitForFunction(()=>window.boundAfterSave,null,{timeout:5500})
-        console.log('PASS first-save history survives immediate switch with delayed receipt')
+        await frame.locator('.ProseMirror:visible').filter({hasText:/^\s*$/}).first().waitFor()
+        await goHome(page)
+        await home.getByRole('button',{name:'最近文件',exact:true}).click()
+        await home.locator('.zx-file').filter({hasText:basename(saved)}).click()
+        await editor.getByText('仅同意在测试环境',{exact:false}).first().waitFor()
+        await page.waitForFunction(()=>window.reopenedAfterSave,null,{timeout:5500})
+        console.log('PASS first-save history read after immediate new and reopen with delayed receipt')
       }
       console.log('PASS conversational details without uploads, undo, clarification, conflict and source replacement')
     }

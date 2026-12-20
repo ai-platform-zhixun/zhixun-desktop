@@ -524,3 +524,33 @@ test('only the sending user message displays file metadata, never a capability o
   ])
   await assert.rejects(send('start',{attachments:[{name:'D:/private.txt',sizeBytes:1}]}))
 })
+
+test('reopening a just-saved file waits for that binding across panel remounts only',async()=>{
+  const {stripTypeScriptTypes}=await import('node:module')
+  const panel=await readFile(new URL('../src/word-panel.tsx',import.meta.url),'utf8')
+  const load=panel.slice(panel.indexOf('  async function zxLoad('),panel.indexOf('  useEffect(',panel.indexOf('  async function zxLoad(')))
+  const mount=new Function('window','filePath','prior','zxCall',stripTypeScriptTypes(`
+    const zxSeq={current:0},zxBound={current:prior},zxSaving={current:Promise.resolve()}
+    const lastAttachmentsRef={},lastScopeRef={},lastInstructionRef={}
+    const zxShowHistory=()=>{},zxReport=()=>{},zxLoadingChange=()=>{},zxSetEarlier=()=>{}
+    const zxSelect=()=>{},zxSetRows=()=>{},newChat=()=>{},setInput=()=>{},zxSetSpace=()=>{}
+    const zxRead=async()=>{},zxError=e=>{throw e}
+    ${load}
+  `)+'\nreturn zxLoad()')
+  const window={desktop:{zxHistory:async({file})=>file}}
+  const wait=Promise.withResolvers(),started=Promise.withResolvers(),listed=[]
+  const call=async({op,doc})=>{
+    if(op==='bind'){started.resolve();await wait.promise}
+    if(op==='workspace')return {workspace:'one'}
+    if(op==='list'){listed.push(doc);return {rows:[]}}
+  }
+  const saving=mount(window,'memo.docx',{doc:'draft',path:'',workspace:'one',session:''},call)
+  await started.promise
+  const reopening=mount(window,'memo.docx',null,call)
+  await mount(window,'other.docx',null,call)
+  assert.deepEqual(listed,['other.docx'])
+  wait.resolve()
+  await Promise.all([saving,reopening])
+  assert.deepEqual(listed,['other.docx','memo.docx','memo.docx'])
+  assert.equal(window.zxFirstSaves.size,0)
+})

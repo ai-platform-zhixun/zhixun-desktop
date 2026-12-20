@@ -103,7 +103,10 @@ try {
         if(window.checkWordSessions){
           if(input.op==='documentWorkspace')return Response.json({value:'fixture'})
           if(input.op==='documentSessions')return Response.json({value:sessions.get(input.doc)??[]})
-          if(input.op==='page')return Response.json({value:{items:[],earlier:0}})
+          if(input.op==='page'){
+            if(input.doc===window.boundAfterSave)window.reopenedAfterSave=true
+            return Response.json({value:{items:[],earlier:0}})
+          }
           if(['officeRoute','officeDiscover'].includes(input.op))return Response.json({value:[]})
           if(input.op==='start'){
             const session=input.session||crypto.randomUUID()
@@ -113,7 +116,7 @@ try {
           if(input.op==='saved'&&window.delaySaveReceipt)await new Promise(resolve=>setTimeout(resolve,1600))
           if(input.op==='bind'){
             sessions.set(input.doc,sessions.get(input.previous)??[])
-            window.boundAfterSave=input.firstSave&&sessions.get(input.doc).length>0
+            if(input.firstSave&&sessions.get(input.doc).length)window.boundAfterSave=input.doc
           }
           if(['check','finish','cancel','bind','saved','progress'].includes(input.op))return Response.json({value:true})
         }
