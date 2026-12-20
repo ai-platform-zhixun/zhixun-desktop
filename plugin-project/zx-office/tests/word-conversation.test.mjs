@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {writingMode,planMinutes} from '../src/word-draft.ts'
+import {asksMissingFields,writingMode,planMinutes} from '../src/word-draft.ts'
 import {minuteFields} from '../src/skills/committee-minutes/scripts/check.ts'
 
 const slots=Object.fromEntries(minuteFields.map(k=>[k,k==='主持人'?[1,2]:[1]]))
@@ -27,4 +27,9 @@ test('questions are read-only without punctuation and placeholders never become 
   for(const text of ['还有哪些没填','帮我看看还缺什么','纪要还缺哪些信息','请列出待填项','只说说哪些地方需要补'])assert.equal(writingMode(text,true,false),'answer',text)
   for(const word of ['未确定','按原样','按原记录','稍后补','暂缺','请示领导','同上','见附件','原样保留','待核实','不详','保持原状','是谁','需要核实','由谁担任'])assert.deepEqual(values('请填写会务，主持人'+word),{},word)
   assert.deepEqual(values('请填写会务，主持人方甲，记录人陈乙，会议日期为2026年11月18日'),{主持人:'方甲',记录人:'陈乙',会议日期:'2026年11月18日'})
+})
+
+test('a pure missing-field question does not intercept source reviews or writes',()=>{
+  for(const text of ['还有哪些没填','请列出待填项','帮我看看这份纪要还缺什么？','会议纪要还有哪些字段没填写'])assert.ok(asksMissingFields(text),text)
+  for(const text of ['根据附件看看还缺什么','请列出待填项的依据','还有哪些没填，帮我补上','我想看看会议记录'])assert.ok(!asksMissingFields(text),text)
 })

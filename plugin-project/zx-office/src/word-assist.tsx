@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
+import {asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -77,6 +77,11 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       if(!items.length)throw Error('请先添加本次允许使用的附件。')
       if(mode!=='answer'||!original.selection.empty)throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
       return {mode,sourcesOnly,context:materialContext(await loadAll())}
+    }
+    if(original.selection.empty&&minutes.active&&mode==='answer'&&asksMissingFields(instruction)){
+      const fields=minutes.review.findings.flatMap(f=>f.field?[f.field]:[])
+      const reply=fields.length?'还需填写'+fields.join('、')+'。':'未发现待填占位符，请核对正文。'
+      return {mode,context:'',turn:{local:true,canWrite:false,end:()=>reply}}
     }
     if(original.selection.empty&&bound==='open-source-review'){
       const report=locate(original.doc)

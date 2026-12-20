@@ -58,7 +58,14 @@ export function minutesSlots<T>(instruction:string,slots:Record<string,T>){
   return Object.fromEntries(allowed.map(field=>[field,slots[field]]))
 }
 
+// The editor already knows the empty fields. A simple inventory is independent
+// of the evidence, model, and previous turns. Leave broader reviews to chat.
+export function asksMissingFields(text:string){
+  return /^(?:请|请帮我|帮我)?(?:看看|告诉我|列出|只告诉我)?(?:这份|当前)?(?:会议纪要|纪要|模板|文档)?(?:还有哪些(?:字段|内容|信息|地方)?(?:还)?(?:没|未)填(?:写)?|还缺(?:哪些|什么)(?:信息|内容|字段)?|待填项|哪些(?:字段|内容|信息|地方)?还(?:没|未)填(?:写)?)[？?。！!]*$/.test(text.replace(/\s/g,''))
+}
+
 export function answerOnly(instruction:string){
+  if(asksMissingFields(instruction))return true
   const operation=operationText(instruction)
   if(!operation.replace(/[，,。；;！!\s]/g,''))return true
   if(/(?:哪些|什么).{0,10}(?:没填|未填|缺少|需(?:要)?补|待核)|(?:还缺|缺少|还差|需(?:要)?补).{0,6}(?:哪些|什么)|(?:列出|查看|看看).{0,6}(?:空位|待填项|缺项)/.test(operation))return true
