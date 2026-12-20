@@ -168,11 +168,25 @@ export async function verifyWord({page,live,installerHash,nativePicker}){
         await editor.evaluate((_editor,{skill_marker,material_marker})=>{
           window.wordSuiteRequests=[]
           const stream=window.desktop.aiStream
+          const active=new Map()
+          window.desktop.onAiStream(chunk=>{
+            const row=active.get(chunk.requestId)
+            if(!row)return
+            if(chunk.zxBatch)row.batches.push(chunk.zxBatch)
+            if(chunk.type==='tool-call')row.calls++
+            if(chunk.type==='done'||chunk.type==='error'){
+              row.end=chunk.stopReason||chunk.type
+              active.delete(chunk.requestId)
+            }
+          })
           window.desktop.aiStream=request=>{
             const messages=JSON.stringify(request.zxAssessment??request.messages)
             window.wordSuiteRequests.push({tools:request.tools?.map(t=>t.name),isolated:!!request.zxNoHistory,
               skill:!!skill_marker&&request.system?.includes(skill_marker),
               attached:!!material_marker&&messages.includes(material_marker)})
+            const row=window.wordSuiteRequests.at(-1)
+            Object.assign(row,{calls:0,batches:[]})
+            active.set(request.requestId,row)
             return stream(request)
           }
         },spec)

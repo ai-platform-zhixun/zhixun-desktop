@@ -116,3 +116,14 @@ test('minutes stream signals live progress without exposing partial tool argumen
     {type:'done',stopReason:'tool_calls'}
   ])
 })
+
+test('a read-only model refusal exposes only its classification and terminates without a success event',async()=>{
+  const host={get:name=>name==='llm'?{async *stream(){
+    yield {type:'finish',reason:{kind:'error',failure:{code:'forbidden',status:403,message:'private content'}}}
+  }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+  const result=await Array.fromAsync(modelEvents(host,{system:'核对',messages:[],tools:[]},new AbortController().signal))
+  assert.equal(result.length,1)
+  assert.equal(result[0].type,'error')
+  assert.match(result[0].error,/拒绝.*403/)
+  assert.doesNotMatch(JSON.stringify(result),/private content/)
+})

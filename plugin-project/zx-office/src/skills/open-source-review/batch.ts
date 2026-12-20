@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 // Separate model requests share only the current task and its authorised sources.
 // Collect all results before issuing one guarded editor command.
 type Tool={name:string;description:string;inputSchema:Record<string,unknown>}
-type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;retryable?:boolean;zxTruncated?:boolean;zxActivity?:string}
+type Event={type:string;text?:string;toolCall?:{name:string;input:Record<string,unknown>};error?:string;retryable?:boolean;zxTruncated?:boolean;zxActivity?:string;zxBatch?:Record<string,string|number|boolean>}
 export function batches(tool:Tool){
   const entries=Object.entries(tool.inputSchema.properties??{})
   if(entries.length<=24||entries.length>160)return [tool]
@@ -52,32 +52,61 @@ export async function* generateAssessment(tool:Tool,signal:AbortSignal,
   const fields:Record<string,unknown>=Object.create(null)
   const active=new Map<number,Promise<{i:number;next:IteratorResult<Event>}>>()
   async function* request(part:Tool,depth=0):AsyncGenerator<Event>{
-    // Retry only a transient failure before this part has yielded any fields.
-    // A retry must never dispatch an extra edit or re-run completed siblings.
+    // Stage a part until the stream ends cleanly. Never replay a completed sibling.
+    let staged=false
     for(let attempt=0;attempt<2;attempt++){
-      let retry=false,received=false
       abort.throwIfAborted()
+      const keys=Object.keys(part.inputSchema.properties??{})
+      const received:Record<string,unknown>=Object.create(null)
+      const started=Date.now()
+      let failure:Event|undefined
+      let progress=false
       for await(const event of generate(part,abort)){
-        if(!received&&event.type==='error'&&event.zxTruncated&&depth<2&&Object.keys(part.inputSchema.properties??{}).length>1){
-          // No partial arguments were accepted. Keep the same concurrency slot.
+        abort.throwIfAborted()
+        if(event.type==='error'){failure=event;break}
+        if(event.toolCall){
+          const call=event.toolCall
+          if(call.name!==part.name)throw Error('模型返回了未授权的工具。')
+          for(const key of keys)if(Object.hasOwn(call.input,key)){
+            if(Object.hasOwn(received,key)&&received[key]!==call.input[key]){
+              yield {type:'error',error:'同一字段出现不同内容，请核对后重试。'}
+              return
+            }
+            received[key]=call.input[key]
+          }
+        }
+        if(event.text?.trim()||event.zxActivity||event.toolCall){
+          progress=true
+          yield {type:'ping',zxActivity:'arguments'}
+        }
+      }
+      abort.throwIfAborted()
+      const missing=keys.filter(key=>!Object.hasOwn(received,key))
+      const count=keys.length-missing.length
+      if(process.env.ZX_WORD_EVIDENCE==='1'){
+        yield {type:'ping',zxBatch:{first:keys[0],expected:keys.length,received:count,progress,attempt,depth,
+          ms:Date.now()-started,end:failure?.zxTruncated?'truncated':failure?'interrupted':missing.length?'missing':'complete'}}
+      }
+      if(failure){
+        if(!count&&failure.zxTruncated&&depth<2&&keys.length>1){
           for(const subset of halves(part))yield* request(subset,depth+1)
           return
         }
-        if(event.toolCall){
-          received=true
-          const call=event.toolCall
-          const allowed=Object.keys(part.inputSchema.properties??{}).filter(key=>Object.hasOwn(call.input,key))
-          yield {...event,toolCall:{...call,input:Object.fromEntries(allowed.map(key=>[key,call.input[key]]))}}
-          continue
-        }
-        if(!attempt&&!received&&event.type==='error'&&event.retryable){
-          retry=true
-          break
-        }
-        yield event
+        if(attempt||count||!failure.retryable){yield failure;return}
+        await delay(1500,undefined,{signal:abort})
+        continue
       }
-      if(!retry)return
-      await delay(1500,undefined,{signal:abort})
+      if(count){
+        staged=true
+        yield {type:'tool-call',toolCall:{name:part.name,input:received}}
+      }
+      if(!missing.length)return
+      if(attempt){
+        yield {type:'error',error:staged?'模型未返回完整字段，原文未改。请缩小填写范围后重试。':'模型没有返回要求填写的字段，原文未改。请指定章节重试。'}
+        return
+      }
+      const properties=Object.fromEntries(Object.entries(part.inputSchema.properties??{}).filter(([k])=>missing.includes(k)))
+      part={...part,inputSchema:{...part.inputSchema,properties,required:missing}}
     }
   }
   const streams=parts.map(part=>request(part)[Symbol.asyncIterator]())
@@ -95,15 +124,11 @@ export async function* generateAssessment(tool:Tool,signal:AbortSignal,
       }
       const e=next.value as Event
       if(e.type==='error'){yield {type:'error' as const,error:e.error||'生成中断，原文未改。'};return}
-      if(e.toolCall?.name===tool.name){
-        for(const key of Object.keys(parts[i].inputSchema.properties??{})){
-          if(Object.hasOwn(e.toolCall.input,key))fields[key]=e.toolCall.input[key]
-        }
-      }
-      if(e.text?.trim()||e.zxActivity||e.toolCall)yield {type:'ping' as const,zxActivity:'arguments' as const}
+      if(e.toolCall)Object.assign(fields,e.toolCall.input)
+      else if(e.type==='ping')yield e
       advance(i)
     }
-    if(!Object.keys(fields).length){
+    if(!Object.keys(fields).length||Object.keys(tool.inputSchema.properties??{}).some(key=>!Object.hasOwn(fields,key))){
       yield {type:'error' as const,error:'模型没有返回要求填写的字段，原文未改。请指定章节重试。'}
       return
     }

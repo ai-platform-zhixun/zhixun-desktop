@@ -25,7 +25,7 @@ import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {protectWriting} from '../scripts/writing.mjs'
 
-test('a progressing read-only assessment may pass 180 s but silence still cancels it',async t=>{
+async function transportFixture(t){
   const file='/packages/agent-core/src/electron-transport.ts'
   const source=readFileSync(kwSource(file),'utf8')
   const ts=protectWriting(file,source.replaceAll('\r\n','\n'),(text,from,to)=>text.replace(from,()=>to))
@@ -38,6 +38,11 @@ test('a progressing read-only assessment may pass 180 s but silence still cancel
     onStream(fn){listener=fn;return ()=>events.push('detach')},
     start({requestId}){id=requestId},cancel:()=>events.push('cancel')
   })
+  return {events,transport,emit:chunk=>listener({...chunk,requestId:id})}
+}
+
+test('a progressing read-only assessment may pass 180 s but silence still cancels it',async t=>{
+  const {events,transport,emit}=await transportFixture(t)
   globalThis.zxWordRun='assessment'
   globalThis.zxNoHistory=true
   try{
@@ -46,7 +51,7 @@ test('a progressing read-only assessment may pass 180 s but silence still cancel
     })
     for(let i=0;i<5;i++){
       t.mock.timers.tick(40_000)
-      listener({requestId:id,type:'delta',text:'审阅中'})
+      emit({type:'delta',text:'审阅中'})
     }
     assert.deepEqual(events,[])
     t.mock.timers.tick(45_000)
@@ -112,4 +117,53 @@ test('concurrency is bounded and a failed branch cannot deliver a partial edit',
   assert.equal(active,0)
   assert.equal(events.at(-1).type,'error')
   assert.ok(events.every(e=>e.type!=='tool-call'))
+})
+
+test('a missing cell is retried in isolation and an incomplete retry cannot dispatch',async()=>{
+  const command=tool([['P1','基本信息'],['P2','基本信息']])
+  for(const complete of [false,true]){
+    const calls=[]
+    const events=await Array.fromAsync(generateAssessment(command,new AbortController().signal,async function*(part){
+      calls.push(Object.keys(part.inputSchema.properties))
+      const input=calls.length===1?{P1:'已收'}:complete?{P2:'补齐',P1:'覆盖'}:{}
+      yield {type:'tool-call',toolCall:{name:part.name,input}}
+    }))
+    assert.deepEqual(calls,[['P1','P2'],['P2']])
+    if(complete)assert.deepEqual({...events.at(-2).toolCall.input},{P1:'已收',P2:'补齐'})
+    else assert.equal(events.at(-1).type,'error')
+    assert.equal(events.filter(e=>e.type==='tool-call').length,Number(complete))
+  }
+})
+test('truncation splits only the affected calls, and a broken or cancelled response never commits',async()=>{
+  const command=tool([['P1','基本信息'],['P2','基本信息']])
+  for(const state of ['truncated','broken','aborted']){
+    const cancel=new AbortController()
+    const result=Array.fromAsync(generateAssessment(command,cancel.signal,async function*(part){
+      const keys=Object.keys(part.inputSchema.properties)
+      if(state==='truncated'&&keys.length>1){yield {type:'error',zxTruncated:true};return}
+      yield {type:'tool-call',toolCall:{name:part.name,input:Object.fromEntries(keys.map(k=>[k,'写入']))}}
+      if(state==='broken')yield {type:'error',retryable:true}
+      if(state==='aborted')cancel.abort()
+    }))
+    if(state==='aborted')await assert.rejects(result,{name:'AbortError'})
+    else assert.equal((await result).filter(e=>e.type==='tool-call').length,state==='truncated'?1:0)
+  }
+})
+
+test('an idle minutes request expires at 45 seconds and ignores late tool output',async t=>{
+  const {events,transport,emit}=await transportFixture(t)
+  globalThis.zxWordRun='minutes'
+  try{
+    transport.stream({system:'',messages:[],tools:[{name:'draft_minutes'}]},{
+      onError:error=>events.push(error),onDelta:()=>{},onToolCall:()=>events.push('tool'),onDone:()=>events.push('done')
+    })
+    t.mock.timers.tick(44_000)
+    emit({type:'ping',zxActivity:'arguments'})
+    t.mock.timers.tick(44_000)
+    emit({type:'ping'})
+    assert.deepEqual(events,[])
+    t.mock.timers.tick(1000)
+    emit({type:'tool-call',toolCall:{id:'late',name:'draft_minutes',input:{}}})
+    assert.deepEqual(events,['detach','timeout','cancel'])
+  }finally{delete globalThis.zxWordRun}
 })

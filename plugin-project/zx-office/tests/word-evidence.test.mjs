@@ -20,6 +20,10 @@ test('only original sentence and active primary sources go to the model',()=>{
   assert.ok(!request.user.includes('上期'))
   assert.equal(JSON.parse(request.user).原句,original)
   assert.deepEqual(JSON.parse(request.user).同议题总结编号,['b2'])
+  const reversed=JSON.parse(evidenceRequest(original,[b,c,a],[]).user)
+  assert.deepEqual(reversed.申请数量片段编号,['a1'])
+  assert.deepEqual(reversed.同议题总结编号,['b2'])
+  assert.deepEqual(reversed.材料.map(m=>m.用途),['申请','会议记录'])
   assert.deepEqual(JSON.parse(evidenceRequest(original,[a,c],[]).user).同议题总结编号,[])
   const result=check([b,c,a])
   assert.equal(result.replacement,'会议仅同意在测试环境对 4 个系统开展验证，未批准接入生产环境。')
@@ -91,4 +95,14 @@ test('late chair summaries retain source positions and conflicting records are b
     assert.deepEqual(resolveFinding(null,[a,b],original).quotes,[])
   }
   assert.throws(()=>evidenceScope([source('long','申请'+'申请'.repeat(35000))]),/未送交模型/)
+})
+
+test('a contradictory pair still names both sources when transport fails, never a suggestion',()=>{
+  const records=[a,b,{...b,pieces:b.pieces.map(p=>({...p,id:'x'+p.id,text:p.text.replace('4 个系统','3 个系统')}))}]
+  for(const reason of ['超过 90 秒','输出超限','模型访问被拒绝','连接中断']){
+    const result=resolveFinding(null,records,original,reason)
+    assert.ok(result.reason.includes(reason))
+    assert.equal(result.quotes.length,2)
+    assert.equal(result.replacement,undefined)
+  }
 })

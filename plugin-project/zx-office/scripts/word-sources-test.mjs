@@ -117,6 +117,10 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   await page.keyboard.insertText(draft)
   await editor.getByText(draft,{exact:false}).first().waitFor()
   const before=await editor.innerText()
+  if(!replay&&process.argv.includes('--word-mimo-pro')){
+    const {selectWordTestModel}=await import('./model-test.mjs')
+    await selectWordTestModel(frame,'MiMo-V2.6-Pro')
+  }
   const audit=()=>editor.evaluate(()=>window.audit)
   const composer=frame.locator('.ai-dock textarea:visible').first()
   await composer.fill('请局部润色这段话。')
@@ -129,12 +133,15 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   const card=frame.locator('.zx-evidence')
   const adopt=card.getByRole('button',{name:'采用'})
   const ask=async(text,action)=>{
+    const start=performance.now()
+    const calls=(await audit()).length
     await selectText(editor,text)
     await frame.locator('.zx-ask-group').getByRole('button',{name:action,exact:true}).click()
     await card.waitFor()
     await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
     let status=await card.locator('strong').innerText()
-    console.log(action,status)
+    console.log('First response',action,status,Math.round(performance.now()-start)+'ms','calls',(await audit()).length-calls)
+    if(action==='核对依据')assert.ok(status.includes('仅核对长材料中的关键片段'))
     if(/失败|未收到|中断/.test(status)){
       assert.equal(await editor.innerText(),before)
       assert.equal(await adopt.count(),0)
@@ -200,6 +207,20 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   await card.getByText('忽略').click()
   assert.equal(await editor.innerText(),before)
   console.log('PASS correct source-supported decision left unchanged')
+  if(!replay){
+    const path=join(out,'boundaries-'+randomUUID()+'.docx')
+    await Promise.all([fileAction(page)('另存为'),nativePicker(path)])
+    await page.locator('.zx-status').getByText(basename(path),{exact:false}).first().waitFor()
+    const saved=await digest(path)
+    await fileAction(page)('新建')
+    await goHome(page)
+    await Promise.all([page.getByRole('button',{name:'打开本地文件'}).click(),nativePicker(path)])
+    await editor.getByText(incorrect,{exact:false}).first().waitFor()
+    assert.equal(await editor.innerText(),before)
+    assert.equal(await chips.count(),0)
+    assert.equal(await digest(path),saved)
+    console.log('PASS unchanged manuscript reopened without temporary drops',basename(path),saved)
+  }
 }
 
 export async function repeatWordChecks({page,source,files,out,selectText,replay}){
@@ -222,9 +243,33 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
       assert.equal(await chips.count(),0)
       await editor.evaluate(()=>{
         const api=window.desktop,stream=api.aiStream
+        const timings=new Map()
+        const detach=api.onAiStream(chunk=>{
+          const probe=timings.get(chunk.requestId)
+          if(!probe)return
+          const {row}=probe
+          if(chunk.type==='delta'){
+            row.firstMs??=Math.round(performance.now()-probe.start)
+            row.chars+=chunk.text.length
+            if(row.chars<=4096)probe.text+=chunk.text
+          }
+          if(chunk.type==='done'||chunk.type==='error'){
+            row.end=chunk.stopReason||chunk.type
+            if(chunk.type==='done'&&row.chars<=4096){
+              try{
+                const reply=JSON.parse(probe.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1'))
+                const input=JSON.parse(probe.input)
+                row.refs=['proposal','decision'].map((key,i)=>!reply[key]?'empty':
+                  input[i?'同议题总结编号':'申请数量片段编号']?.includes(reply[key])?'matched':'other')
+              }catch{row.refs='invalid'}
+            }
+            timings.delete(chunk.requestId)
+          }
+        })
         // A live workbench can keep the same iframe across multiple documents.
         const inputs=[]
         window.finishAudit=()=>{
+          detach()
           api.aiStream=stream
           delete window.finishAudit
           return inputs
@@ -233,12 +278,17 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
           const {messages,tools}=req
           inputs.push({selectedOnly:messages.length===1&&!/OLD-718|云帆组件|请项目组跟踪|听取了项目组/.test(messages[0].text),
             readOnly:!req.zxRun&&!tools.length})
+          const row=inputs.at(-1)
+          row.chars=0
+          row.end='cancelled'
+          timings.set(req.requestId,{row,input:messages[0].text,text:'',start:performance.now()})
           return stream(req)
         }
       })
       await dropFiles(editor,Array.from(order,key=>data['ABCD'.indexOf(key)]))
       await chips.nth(order.length-1).waitFor()
       await selectText(editor,'会议同意按申请范围上线。',true)
+      const started=performance.now()
       await frame.locator('.zx-ask-group').getByText('核对依据').click()
       const card=frame.locator('.zx-evidence')
       await card.waitFor()
@@ -252,7 +302,7 @@ export async function repeatWordChecks({page,source,files,out,selectText,replay}
         adopt===1&&result.includes('会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境。')
       const inputs=await editor.evaluate(()=>window.finishAudit())
       const valid=checks&&!/中断|失败/.test(status)&&inputs.length===1&&inputs[0].selectedOnly&&inputs[0].readOnly
-      console.log('R03',group,i+1,order,valid?'PASS':'FAIL',status,{checks,inputs})
+      console.log('R03',group,i+1,order,valid?'PASS':'FAIL',status,Math.round(performance.now()-started)+'ms',JSON.stringify({checks,inputs}))
       if(!valid)failures.push(group+'-'+(i+1))
       assert.equal(await editor.innerText(),original)
       assert.equal(await digest(copy),await digest(source))

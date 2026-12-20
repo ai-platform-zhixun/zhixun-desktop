@@ -49,6 +49,7 @@ async function suggest(job:Job){
   const settings=await api.getAiSettings()
   signal.throwIfAborted()
   const requestId=crypto.randomUUID()
+  let interruption=''
   const raw=await new Promise<string|null>(resolve=>{
     let value=''
     const finish=()=>{
@@ -56,31 +57,39 @@ async function suggest(job:Job){
       clearTimeout(timer)
       signal.removeEventListener('abort',cancel)
     }
-    const cancel=()=>{
+    const stop=(reason:string)=>{
+      interruption=reason
       finish()
       void api.aiStreamCancel(requestId).catch(()=>{})
       resolve(null)
     }
-    const timer=setTimeout(cancel,90000)
+    const cancel=()=>stop('请求已取消。')
+    const timer=setTimeout(()=>stop('等待超过 90 秒。'),90000)
     const off=api.onAiStream(chunk=>{
       if(chunk.requestId!==requestId)return
       if(chunk.type==='delta'){
         value+=chunk.text
-        if(value.length>4096)cancel()
+        if(value.length>4096)stop('回复超过 4096 字符。')
       }else if(chunk.type==='done'&&chunk.stopReason==='stop'){
         finish()
         resolve(value)
-      }else if(chunk.type!=='reasoning'&&chunk.type!=='ping')cancel()
+      }else if(chunk.type==='error'){
+        const detail=chunk.error||''
+        stop(/拒绝|401|403/.test(detail)?'模型访问被拒绝。':/超时/.test(detail)?'模型服务超时。':
+          /受限|429/.test(detail)?'模型请求受限。':'未收到完整回复。')
+      }else if(chunk.type!=='reasoning'&&chunk.type!=='ping'){
+        stop(chunk.type==='done'&&chunk.stopReason==='max_tokens'?'回复达到输出上限。':'未收到完整回复。')
+      }
     })
     signal.addEventListener('abort',cancel,{once:true})
-    void api.aiStream({requestId,settings,system,messages:[{role:'user',text:user}],tools:[]}).catch(cancel)
+    void api.aiStream({requestId,settings,system,messages:[{role:'user',text:user}],tools:[]}).catch(()=>stop('模型连接中断。'))
   })
   signal.throwIfAborted()
   if(action!=='核对依据'){
     if(raw===null)throw Error('生成中断')
     return resolveLanguage(raw,original,action)
   }
-  const result=resolveFinding(raw,selected,original)
+  const result=resolveFinding(raw,selected,original,interruption)
   if(limited)result.reason='仅核对长材料中的关键片段。'+result.reason
   return result
 }

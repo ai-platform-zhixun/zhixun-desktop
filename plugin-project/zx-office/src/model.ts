@@ -45,7 +45,7 @@ function history(messages:Turn[],target:Target) {
 }
 
 // Provider messages may contain request content. Only expose classified failures and HTTP status.
-function slideFailure(code:string,status?:number) {
+function modelFailure(code:string,status?:number) {
   const reason=status===401||status===403?'模型访问被拒绝，请检查账号权限。':
     status===429?'模型请求受限，请稍后重试。':
     status && status>=500?'模型服务暂时不可用。':
@@ -54,7 +54,7 @@ function slideFailure(code:string,status?:number) {
     /abort/i.test(code)?'模型服务中止了本次请求。':
     /network|connect|fetch/i.test(code)?'模型连接中断，请检查连接。':'模型未能完成本次请求。'
   return {type:'error',error:reason+(status?' (HTTP '+status+')':''),
-    retryable:status===429||!!(status&&status>=500)||/timeout|network|connect/i.test(code)}
+    retryable:status===429||!!(status&&status>=500)||/timeout|timed_out|network|connect|fetch/i.test(code)}
 }
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
@@ -172,9 +172,8 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
       completed.add(chunk.index)
     } else if(chunk.type==='finish') {
       if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
-        if(!input.zxSlides&&!input.zxRun)throw Error('model failed')
         const failure=chunk.reason.failure
-        yield slideFailure(chunk.reason.kind==='aborted'?'aborted':failure.code,failure.status)
+        yield modelFailure(chunk.reason.kind==='aborted'?'aborted':failure.code,failure.status)
         return
       }
       stopReason=chunk.reason.kind.replaceAll('-','_')
@@ -182,7 +181,6 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
     }
   }
   if(!finished) {
-    if(!input.zxSlides&&!input.zxRun) throw Error('incomplete')
     yield {type:'error',error:'模型响应提前中断，未收到结束标记。',retryable:true}
     return
   }
@@ -193,7 +191,12 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
   for(const [index,call] of calls) {
     if(!tools.some(t=>t.name===call.name)||!call.id) throw Error('unexpected tool')
     if(!completed.has(index) && stopReason==='max_tokens') continue
-    const args=JSON.parse(call.arguments||'{}')
+    let args
+    try{args=JSON.parse(call.arguments||'{}')}catch(error){
+      if(!input.zxAssessment)throw error
+      yield {type:'error',zxTruncated:true,error:'模型返回的字段不完整，未提交编辑。'}
+      return
+    }
     if(!args||Array.isArray(args)||typeof args!=='object') throw Error('tool arguments')
     yield {type:'tool-call',toolCall:{id:call.id,name:call.name,input:args}}
   }
@@ -260,7 +263,7 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       if(!res.destroyed&&!res.writableEnded) {
         const failure=slides||assessment ? error instanceof SyntaxError ?
           {type:'error',error:'模型返回的工具参数格式不完整。'} :
-          slideFailure(error instanceof Error?error.name:'unknown') :
+          modelFailure(error instanceof Error?error.name:'unknown') :
           {type:'error',error:'智询模型调用失败，请检查默认模型及连接。'}
         res.write(JSON.stringify(failure)+'\n')
       }
