@@ -49,6 +49,7 @@ function modelFailure(code:string,status?:number) {
   const reason=status===401||status===403?'模型访问被拒绝，请检查账号权限。':
     status===429?'模型请求受限，请稍后重试。':
     status && status>=500?'模型服务暂时不可用。':
+    code==='MALFORMED_RESPONSE'?'模型返回的操作格式不完整，请核对正文后重试。':
     /context|length/i.test(code)?'内容超过模型上限，请精简材料或减少页数。':
     /timeout|timed_out/i.test(code)?'模型服务响应超时。':
     /abort/i.test(code)?'模型服务中止了本次请求。':
@@ -162,7 +163,7 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
     } else if(chunk.type==='tool-call-delta') {
-      if((input.zxSlides||input.zxRun&&tools.some(t=>t.name==='fill_assessment'||t.name==='draft_minutes'))&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
+      if((input.zxSlides||input.zxRun)&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
       const old=calls.get(chunk.index)
       calls.set(chunk.index,{name:chunk.name||old?.name||'',id:chunk.id||old?.id||'',arguments:(old?.arguments??'')+chunk.argumentsDelta})
     } else if(chunk.type==='block-end') {

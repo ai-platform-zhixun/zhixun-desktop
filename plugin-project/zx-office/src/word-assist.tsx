@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
+import {paragraphRequest,asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -71,12 +71,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
 
   async function prepare(instruction:string,original:typeof editor.state,tracking:boolean,bound?:string){
     if(reading.current)throw Error('正在处理附件，请稍后重试。')
-    const mode=writingMode(instruction,minutes.active,!original.selection.empty)
+    const doc=original.doc
+    const blank=doc.childCount===1&&doc.firstChild?.type.name==='docParagraph'&&doc.firstChild.content.size===0
+    const mode=writingMode(instruction,minutes.active,!original.selection.empty,blank)
     const sourcesOnly=attachmentsOnly(instruction)
     if(sourcesOnly){
       if(!items.length)throw Error('请先添加本次允许使用的附件。')
       if(mode!=='answer'||!original.selection.empty)throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
-      return {mode,sourcesOnly,context:materialContext(await loadAll())}
+      return {mode,sourcesOnly,context:materialContext(await loadAll(),minutes.active)}
     }
     if(original.selection.empty&&minutes.active&&mode==='answer'&&asksMissingFields(instruction)){
       const fields=minutes.review.findings.flatMap(f=>f.field?[f.field]:[])
@@ -89,22 +91,24 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       // The active run supplies the approved rules exactly once.
       return createReport(original.doc,report,instruction,await loadAll(),'',tracking,mode==='answer')
     }
-    if(mode==='minutes'&&!minutes.active)throw Error('请先选中要修改的文字。当前文档没有可独立填写的纪要空位。')
-    if(!items.length&&mode!=='minutes'&&!(mode==='answer'&&minutes.active))return mode==='answer'||mode==='selection'?{mode,context:''}:undefined
+    if(mode==='unlocated')throw Error('请先选中要补写的内容，或说明要新写一段。')
+    const paragraph=mode==='normal'&&blank&&!minutes.active?paragraphRequest(instruction):undefined
+    const readBody=mode==='answer'&&!blank&&!minutes.active&&original.selection.empty
+    if(!paragraph&&!items.length&&mode!=='minutes'&&!(mode==='answer'&&minutes.active))return mode==='answer'||mode==='selection'?{mode,readBody,doc,context:''}:undefined
     const materials=await loadAll()
     if(mode==='minutes'&&bound!=='committee-minutes')throw Error('纪要写作技能未启用')
     if(mode==='minutes'&&tracking)throw Error('请关闭修订后填写模板，或选中文字进行修订。')
     const plan=mode==='minutes'?planMinutes(materials,instruction,minutes.review.slots):undefined
-    if(plan?.conflict)return {mode:'answer',sourcesOnly:true,context:materialContext(materials)+'\n本轮仅说明未写入原因。'+plan.conflict}
+    if(plan?.conflict)return {mode:'answer',sourcesOnly:true,context:materialContext(materials,true)+'\n本轮仅说明未写入原因。'+plan.conflict}
     const review=mode==='answer'&&minutes.active?minutesReview(materials,minutes.review.slots):''
     const findings=mode==='answer'&&minutes.active?minutes.review.findings.map(f=>f.message).join('、'):''
-    const context=plan?.local?'':(materials.length?materialContext(materials,mode==='minutes'):'')+
+    const context=plan?.local?'':(materials.length?materialContext(plan?.reportSources??materials,minutes.active):'')+
       (findings?'\n仅在用户询问缺项或校核时说明，空位不等于错误。'+findings:'')+(review?'\n本地核对结果，请区分空位和材料缺失。\n'+review:'')
     // Recheck file-backed tickets at the write boundary, after model latency.
     const verifySources=async()=>{
       for(const source of items)if(source.zxTicket)await read(source)
     }
-    return {mode,context,doc:original.doc,slots:plan?.slots,verifySources,
+    return {mode,context,paragraph,readBody,doc,slots:plan?.slots,verifySources,
       turn:plan?minutesTurn(plan,materials.map(m=>m.digest.slice(0,12))):undefined}
   }
 

@@ -215,7 +215,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
   const sha=await digest(saved)
   await click('新建')
-  await frame.locator('.zx-minutes').waitFor({state:'detached'})
+  await frame.locator('.ProseMirror:visible').filter({hasText:/^\s*$/}).first().waitFor()
   await goHome(page)
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(saved)}).click()

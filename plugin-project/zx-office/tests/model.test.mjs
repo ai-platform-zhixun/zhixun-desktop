@@ -96,23 +96,23 @@ test('shared engine has no independent web search, cloud authentication or Zoter
   }
 })
 
-test('minutes stream signals live progress without exposing partial tool arguments',async()=>{
+for(const tool of ['draft_minutes','write_document'])test(tool+' signals live progress without exposing partial tool arguments',async()=>{
   const host={get(name){
     if(name==='agentDefaultModel')return {currentSelection:()=>({provider:'local',model:'mock'})}
     if(name==='llm')return {async *stream(){
       for(const argumentsDelta of ['{"topic":','  ','"测试"}']){
-        yield {type:'tool-call-delta',index:0,id:'1',name:'draft_minutes',argumentsDelta}
+        yield {type:'tool-call-delta',index:0,id:'1',name:tool,argumentsDelta}
       }
       yield {type:'finish',reason:{kind:'tool-calls'}}
     }}
   }}
   const input={zxRun:'draft',zxNoHistory:true,system:'',messages:[{role:'user',text:'起草纪要'}],
-    tools:[{name:'draft_minutes',description:'填写纪要',inputSchema:{type:'object'}}]}
+    tools:[{name:tool,description:'填写纪要',inputSchema:{type:'object'}}]}
   const words={modelContext:()=>({session:'synthetic'})}
   const events=await Array.fromAsync(modelEvents(host,input,new AbortController().signal,words))
   assert.deepEqual(events,[
     {type:'ping',zxActivity:'arguments'},{type:'ping',zxActivity:'arguments'},
-    {type:'tool-call',toolCall:{id:'1',name:'draft_minutes',input:{topic:'测试'}}},
+    {type:'tool-call',toolCall:{id:'1',name:tool,input:{topic:'测试'}}},
     {type:'done',stopReason:'tool_calls'}
   ])
 })
@@ -126,4 +126,15 @@ test('a read-only model refusal exposes only its classification and terminates w
   assert.equal(result[0].type,'error')
   assert.match(result[0].error,/拒绝.*403/)
   assert.doesNotMatch(JSON.stringify(result),/private content/)
+})
+
+test('incomplete provider parameters explain that no tool ran without leaking the failed payload',async()=>{
+  const host={get:name=>name==='llm'?{async *stream(){
+    yield {type:'tool-call-delta',index:0,id:'1',name:'insert_content',argumentsDelta:'{"text":"private'}
+    yield {type:'finish',reason:{kind:'error',failure:{code:'MALFORMED_RESPONSE',message:'private details'}}}
+  }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+  const result=await Array.fromAsync(modelEvents(host,{system:'起草',messages:[],tools:[]},new AbortController().signal))
+  assert.equal(result.length,1)
+  assert.match(result[0].error,/格式不完整/)
+  assert.doesNotMatch(JSON.stringify(result),/private/)
 })

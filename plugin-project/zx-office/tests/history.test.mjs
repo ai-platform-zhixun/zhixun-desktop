@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { stripTypeScriptTypes } from 'node:module'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -162,4 +163,41 @@ test('incompatible material storage cannot overwrite links or break draft recove
     try{assert.equal(db.prepare('SELECT legacy FROM word_sources_v1').get()?.legacy,'preserve')}
     finally{db.close()}
   }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
+test('changing saved links preserves unrelated pending attachment tickets without persisting them',async()=>{
+  const src=readFileSync(new URL('../src/history-main.ts',import.meta.url),'utf8')
+  const fixture=`
+    import {randomUUID as zxTicket} from 'node:crypto'
+    import {basename} from 'node:path'
+    const zxLimits={files:12}
+    const current={file:'draft.docx',hash:'ok',id:'doc'}
+    const zxDocs=new Map([[7,current]])
+    const docDiskStates=new Map([[7,new Map([[current.file,current]])]])
+    let links=[]
+    function zxHistory(){return {setSourceLinks:(key,next)=>links=next,sourceLinks:()=>links}}
+    async function zxSourceBytes(path){return {identity:path,digest:path,bytes:Buffer.from(path)}}
+    ${src.slice(src.indexOf('type ZxLink='),src.indexOf('async function zxSourceBytes'))}
+    ${src.slice(src.indexOf('async function zxSourceRequest'),src.indexOf('function zxRegisterHistory'))}
+    export {zxGrant,zxSourceRequest}
+  `
+  const {zxGrant,zxSourceRequest}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(fixture)).toString('base64'))
+  const draft=randomUUID()
+  const request=(op,args={},workspace='one')=>zxSourceRequest(7,'draft.docx',{op:'sources-'+op,draft,workspace,...args})
+  const pick=path=>zxGrant(7,{path,identity:path,digest:path})
+  const sent=pick('sent'),keep=pick('keep'),drop=pick('drop')
+  await request('read',{id:sent})
+  await request('bind',{ids:[sent]})
+  for(const id of [keep,drop])await request('read',{id})
+  await request('bind',{ids:[sent]})
+  await request('release',{id:drop})
+  assert.deepEqual((await request('list')).map(m=>m.name),['sent'])
+  await request('bind',{ids:[]})
+  await assert.rejects(request('read',{id:sent}),/失效/)
+  await assert.rejects(request('read',{id:drop}),/失效/)
+  await assert.rejects(request('read',{id:keep},'other'),/失效/)
+  assert.equal(await request('read',{id:keep}),Buffer.from('keep').toString('base64'))
+  assert.deepEqual(await request('list'),[])
+  await request('bind',{ids:[keep]})
+  assert.deepEqual((await request('list')).map(m=>m.name),['keep'])
 })

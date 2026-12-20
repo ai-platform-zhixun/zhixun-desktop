@@ -51,8 +51,8 @@ test('04 intersect requested fields with live slots, forbid fallback to a broade
     assert.deepEqual(Object.keys(draft.minutesSlots(prompt,slots)),expected,prompt)
   }
   assert.deepEqual(draft.minutesSlots('请给纪要填写会议日期',slots),{})
-  assert.equal(draft.writingMode('只补意见',false,false),'minutes')
-  assert.equal(draft.writingMode('补全会议结论，前面保留',false,false),'minutes')
+  assert.equal(draft.writingMode('只补意见',false,false),'unlocated')
+  assert.equal(draft.writingMode('补全会议结论，前面保留',false,false),'unlocated')
   for(const prompt of ['只填日期','只填写会议结论','只补意见，不写结论'])assert.deepEqual(draft.minutesSlots(prompt,{议题:[1]}),{})
   for(const prompt of ['补写会议意见','只写会议结论','将会议决定写进纪要','请直接写会议结论','根据转录整理纪要'])assert.equal(draft.writingMode(prompt,true,false),'minutes')
   for(const prompt of ['不改其他段落','只审阅全文','不要填写议题'])assert.equal(draft.writingMode(prompt,true,false),'answer')

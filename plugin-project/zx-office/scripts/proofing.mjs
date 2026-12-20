@@ -231,13 +231,14 @@ async function zxExecute(editor,call,setup,execute){
     change('          <AiPanelSideButton',`          {zxProof.button}
           <AiPanelSideButton`)
     change("              {t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}",
-      "              {hasScopeSelection?'处理选中文字':t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}")
+      "              {hasScopeSelection?'处理选中文字':zxMinutesStart?'根据材料起草纪要':t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}")
     change("              {t(docEmpty ? 'aiEmptyDraftBody1' : 'aiEmptyBody1')}",
-      "              {hasScopeSelection?'提问不改正文，改写只限选区。':<>"+
+      "              {hasScopeSelection?'提问不改正文，改写只限选区。':zxMinutesStart?'点＋添加上会报告和会议记录，再说要填写或核对的内容。':<>"+
       "{t(docEmpty ? 'aiEmptyDraftBody1' : 'aiEmptyBody1')}")
     change("{t(docEmpty ? 'aiEmptyDraftBody2' : 'aiEmptyBody2')}", "{t(docEmpty ? 'aiEmptyDraftBody2' : 'aiEmptyBody2')}</>}")
     change('{(docEmpty ? DRAFT_STARTER_PROMPTS : EDIT_STARTER_PROMPTS).map((p) => (',`{(hasScopeSelection
                 ?['润色选中文字','精简选中文字，保留关键事实','解释选中文字','只给选中文字的修改建议']
+                :zxMinutesStart?['根据材料起草纪要，填入当前模板','核对会议决定的依据，先不改正文','还有哪些没填']
                 :(docEmpty?DRAFT_STARTER_PROMPTS:EDIT_STARTER_PROMPTS).map(p=>t(p))
               ).map((p) => (`)
     change('                    setInput(t(p))','                    setInput(p)')
@@ -260,6 +261,7 @@ async function zxExecute(editor,call,setup,execute){
     commit:(from,to,value,zxTurn)=>zxAdoptText(editor,from,to,value,
       trackChangesRef.current?{author:aiRevisionAuthor(),zxTurn}:undefined,closeHistory),
     draft:zxDraft,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
+  const zxMinutesStart=zxAssist.enabled&&minutes.active&&minutes.enabled&&!zxOnly
   const zxCards=[...attachments,...zxAssist.cards]
   if (!open) {`)
     change('  const pickAttachments = async () => mergeAttachments(await window.desktop.pickAttachments())',`  const pickAttachments = async () => {

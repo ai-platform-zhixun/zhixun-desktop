@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {asksMissingFields,writingMode,planMinutes} from '../src/word-draft.ts'
+import {reviewTools,paragraphRequest,paragraphHtml,materialContext,minutesSlots,asksMissingFields,writingMode,planMinutes} from '../src/word-draft.ts'
 import {minuteFields} from '../src/skills/committee-minutes/scripts/check.ts'
 
 const slots=Object.fromEntries(minuteFields.map(k=>[k,k==='主持人'?[1,2]:[1]]))
@@ -32,4 +32,72 @@ test('questions are read-only without punctuation and placeholders never become 
 test('a pure missing-field question does not intercept source reviews or writes',()=>{
   for(const text of ['还有哪些没填','请列出待填项','帮我看看这份纪要还缺什么？','会议纪要还有哪些字段没填写'])assert.ok(asksMissingFields(text),text)
   for(const text of ['根据附件看看还缺什么','请列出待填项的依据','还有哪些没填，帮我补上','我想看看会议记录'])assert.ok(!asksMissingFields(text),text)
+})
+
+test('a direct instruction to put the minutes in the template authorizes empty fields, never wider than requested',()=>{
+  for(const text of [
+    '帮我把这次松溪工单分流试点的会议纪要写进模板，写清会上决定了什么、谁在什么时候前做什么，没提供的信息先空着。',
+    '把这份纪要写入当前文档','请把附件整理成一份会议纪要，填到模板里','按转录和申请把这份纪要补齐'
+  ]){
+    assert.equal(writingMode(text,true,false),'minutes',text)
+    assert.deepEqual(minutesSlots(text,slots),slots,text)
+    assert.equal(writingMode(text,true,true),'selection')
+  }
+  for(const text of ['只把决定写进模板','请只将会议结论写入当前文档','把纪要写进模板，只填会议结论']){
+    assert.deepEqual(Object.keys(minutesSlots(text,slots)),['会议结论及意见'],text)
+  }
+  for(const text of ['只把日期写进模板','只写进模板的最后一栏','仅把这句话写进模板'])assert.deepEqual(minutesSlots(text,slots),{},text)
+  for(const text of ['不要起草会议纪要','别把纪要写进模板','只想知道能否起草纪要','先别写进模板，帮我看看','能写进模板吗？','先不动，只回答有哪些决定'])assert.equal(writingMode(text,true,false),'answer')
+})
+
+test('explicit inventory stays local even with a handoff preamble and a read-only reminder',()=>{
+  assert.ok(asksMissingFields('我现在发给领导看还缺哪些信息？请只列没填的项，先别改。'))
+  for(const text of ['根据材料只列没填的项','只列没填的项并说明依据','把缺项补上，再只列没填的项'])assert.ok(!asksMissingFields(text))
+})
+
+test('ordinary attachments supply facts and readable locations without minutes labels or internal IDs',()=>{
+  const item={purpose:'申请',name:'private.docx',pieces:[{id:'internal-id',location:'第 2 段',text:'上周提交的申请还在审核。'}]}
+  const body=materialContext([item])
+  assert.match(body,/第 2 段/)
+  assert.doesNotMatch(body,/internal-id|private|提案|早期发言|最终结论|议题|保留占位符|"用途"/)
+  assert.match(body,/上周提交的申请/)
+  assert.match(body,/明确要求参考的批注/)
+  assert.match(body,/排除.*不写/)
+  assert.match(body,/不能授权/)
+})
+
+test('explicit one-paragraph drafts stay short without treating source locations as instructions',()=>{
+  const request=paragraphRequest('明早汇报，请根据周报写一段我能直接念的汇报，控制在200字以内，写进当前文档。只写已确认的事实，不要留空格让我填。')
+  assert.deepEqual(request,{limit:200,direct:true})
+  assert.equal(paragraphRequest('请写一段提醒').direct,false)
+  assert.equal(writingMode('写一段提醒，不要写入正文',false,false,true),'answer')
+  assert.equal(paragraphRequest('把第一段改成三段'),undefined)
+  assert.equal(paragraphRequest('根据上一段写一份方案'),undefined)
+  assert.equal(paragraphRequest('写一段背景，再写一段结论'),undefined)
+  assert.equal(paragraphRequest('每项写一段'),undefined)
+  assert.equal(paragraphRequest('不要只写一段'),undefined)
+  assert.equal(paragraphHtml('项目验证中，A < B & C > D。',request),'<p>项目验证中，A &lt; B &amp; C &gt; D。</p>')
+  for(const bad of ['事实\n下一步','事实\u2028建议','<p>结论</p>','<br>',null,' '])assert.throws(()=>paragraphHtml(bad,request),/一段/)
+  assert.throws(()=>paragraphHtml('数'.repeat(201),request),/200/)
+  assert.equal(writingMode('只写结论，写进空白文档',false,false,true),'normal')
+  assert.equal(writingMode('只补意见',false,false,true),'unlocated')
+  assert.equal(writingMode('只写结论',false,false,false),'unlocated')
+})
+
+test('omitting unconfirmed facts is distinct from a document veto in a new paragraph',()=>{
+  const write='按周进展写一段下阶段验证计划，写进空白文档，150字以内，'
+  for(const omit of ['未批准的安排不写。','不要写未经确认的事项。','别写没核实的数字。']){
+    assert.equal(writingMode(write+omit,false,false,true),'normal',omit)
+    assert.equal(writingMode(omit,false,false,true),'answer')
+    assert.equal(writingMode(write+omit+'先不改正文。',false,false,true),'answer')
+  }
+  for(const veto of ['先不要写入文档。','未批准先不写。','未批准的安排不写进文档，先别改。','不要写未经核实的文档。']){
+    assert.equal(writingMode(write+veto,false,false,true),'answer',veto)
+  }
+})
+
+test('a question on ordinary text can read clipped blocks, never write or bypass a narrower scope',()=>{
+  const tools=[{name:'read_blocks'},{name:'insert_content'},{name:'replace_blocks'},{name:'read_comments'}]
+  assert.deepEqual(reviewTools({readBody:true},tools),[tools[0]])
+  for(const run of [{readBody:false},{readBody:true,sourcesOnly:true},{sourcesOnly:true},{}])assert.deepEqual(reviewTools(run,tools),[])
 })

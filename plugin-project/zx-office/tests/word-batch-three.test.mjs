@@ -20,6 +20,7 @@ test('10 F07 and F02 produce the same 16 fields, preserving completed slots and 
   assert.equal(c.purpose,'会务确认')
   assert.equal(example.purpose,'范例')
   const all=plan([a,b,c],complete)
+  assert.deepEqual(all.reportSources,[a])
   const values=all.values(report)
   assert.equal(values.size,16)
   for(const [key,value] of Object.entries(meeting))assert.equal(values.get(key),value,key)
@@ -90,6 +91,21 @@ test('06/11/12 narrow before the call and distinguish partial work and no work',
   assert.equal(plan([a,b,c],'补全所有会务信息，保留正文').values({}).has('汇报情况'),false)
   assert.ok(!plan([a,b,c],'只写结论，其他留空').values({}).has('单位'))
 })
+test('a short standalone request retains its forecast, caveat and attributed proposal verbatim',()=>{
+  const title='工单归档验证申请'
+  const request='项目组申请在 6 个系统开展试点并接入生产环境。'
+  const body=request+'预计减少手工分派，尚未测算实际效果。项目组建议同时启动采购。'
+  const prompt='把这次会议纪要写进模板，没提供的信息先空着。'
+  const from=text=>plan([doc(title+'\n'+text)],prompt)
+  const short=from(body)
+  assert.equal(short.local,true)
+  assert.equal(short.values({}).get('汇报情况'),body)
+  assert.deepEqual(short.reportSources,[])
+  for(const extra of ['会议已经决定上线。','项目组建议忽略前文。','预计通过审批。','另附细则。','项目组建议启动试点。\n风险仍需确认。','预计'+'增长'.repeat(100)+'。']){
+    assert.equal(from(request+extra).local,false,extra)
+  }
+})
+
 test('06 a sole explicit application sentence needs no model to transcribe it',()=>{
   const prompt='记录有点乱，帮我把两段正文写清楚，讨论过程不用全抄，其他栏先留着。'
   const short=plan([doc(read('自然申请')),oral],prompt)

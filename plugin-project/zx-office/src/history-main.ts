@@ -53,10 +53,10 @@ import { randomUUID as zxTicket } from 'node:crypto'
 import { open as zxOpenSource } from 'node:fs/promises'
 
 type ZxLink={path:string;digest:string;identity:string}
-const zxGrants=new Map<string,ZxLink&{wc:number;doc?:string}>()
+const zxGrants=new Map<string,ZxLink&{wc:number;doc?:string;linked:boolean}>()
 function zxGrant(wc:number,source:ZxLink,doc?:string){
   const id=zxTicket()
-  zxGrants.set(id,{wc,...source,doc})
+  zxGrants.set(id,{wc,...source,doc,linked:doc!==undefined})
   while(zxGrants.size>128)zxGrants.delete(zxGrants.keys().next().value!)
   return id
 }
@@ -136,8 +136,10 @@ async function zxSourceRequest(wc:number,file:string|null,request:{op:string;dra
   if(request.op==='sources-bind'&&file&&Array.isArray(request.ids)&&request.ids.length<=zxLimits.files){
     const links=request.ids.map(allowed)
     history.setSourceLinks(doc,links.map(({path,identity,digest})=>({path,identity,digest})))
-    for(const grant of links)grant.doc=doc
-    for(const [id,g] of zxGrants)if(g.wc===wc&&g.doc===doc&&!request.ids.includes(id))zxGrants.delete(id)
+    // A pending chip has already been read to verify its file, but is not
+    // a saved link. Removing a sibling must not revoke that pending ticket.
+    for(const grant of links){grant.doc=doc;grant.linked=true}
+    for(const [id,g] of zxGrants)if(g.wc===wc&&g.doc===doc&&g.linked&&!request.ids.includes(id))zxGrants.delete(id)
     return true
   }
   if(request.op==='sources-release'&&request.id){

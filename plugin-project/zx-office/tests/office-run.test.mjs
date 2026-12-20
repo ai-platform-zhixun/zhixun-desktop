@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {officeSkills,validateCatalog,wordPacks} from '../src/office-skills.ts'
 import {discoverOffice,routeOffice} from '../src/office-route.ts'
 import {boundProfile,profiles} from '../src/office-policy.ts'
-import {OfficeRun,readOnlyRequest} from '../src/office-run.ts'
+import {OfficeRun,readOnlyRequest,missingInsert} from '../src/office-run.ts'
 import {OfficeSkillAccess} from '../src/skill-access.ts'
 import {bindWordTemplates,currentTemplate} from '../src/skill-request.ts'
 import {wordProfile} from '../src/word-profile.ts'
@@ -175,4 +175,12 @@ test('a repaired report reports the final write receipt and preserves failed att
   run.record({isError:true,mutated:false})
   run.record({mutated:true,summary:'已更新 15 处，尚未保存。'})
   assert.match(run.finish('已更新 15 处，尚未保存。','done'),/未成功.*已更新 15 处，尚未保存/)
+})
+
+test('a claimed insertion without a tool can request correction, never replay an attempted write',()=>{
+  assert.match(missingInsert('已写入当前文档。',[]),/insert_content/)
+  assert.equal(missingInsert('请确认期限。',[]),null)
+  assert.match(missingInsert('服务一组试用已完成，二组待开权限。',[],true),/insert_content/)
+  assert.equal(missingInsert('只在对话里给稿。',[{ok:false}],true),null)
+  for(const ok of [true,false])assert.equal(missingInsert('内容已写入。',[{name:'insert_content',ok}]),null)
 })

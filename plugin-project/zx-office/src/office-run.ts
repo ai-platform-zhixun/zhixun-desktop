@@ -37,6 +37,13 @@ export function readOnlyRequest(text:string){
 const wrote=/(?:已(?:经)?|成功)(?:为你|为您|帮你|帮您|完成|全部|成功|直接|将.{1,22}?)?(?:写入|修改|更改|更新|插入|填入|填写|替换|删除|添加|应用|改为|调整|新增|创建了工作表)|(?:文档|正文|表格|单元格|幻灯片|工作簿)已完成|(?:have |successfully )(?:updated|edited|inserted|modified|deleted|applied)\b/i
 const saved=/(?:已(?:经)?|成功)(?:为你|为您|完成|成功)?(?:保存|另存|写入磁盘)|(?:文件|文档|工作簿|演示文稿)保存成功|(?:have |successfully )saved\b/i
 
+// GenOffice allows one corrective turn. Never retry an attempted edit here.
+export function missingInsert(text:string,executed:readonly unknown[],direct=false){
+  return !executed.length&&(direct||wrote.test(text)||saved.test(text))
+    ?'尚未执行写入。若材料足够，请调用 insert_content 提交本轮要求的一段纯文字。否则说明缺少什么，不得声称已写入或保存。'
+    :null
+}
+
 // One user submission can span several model turns. The model sees only a
 // snapshot of the current tools. Execution intersects it with the live set.
 export class OfficeRun{

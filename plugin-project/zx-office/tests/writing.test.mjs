@@ -88,6 +88,17 @@ test('native IPC ends idle requests even with pings, cancels once and ignores la
   events.length=0
   globalThis.zxWordRun='fixture'
   try{
+    start([{name:'write_document'}])
+    t.mock.timers.tick(40_000)
+    emit('reasoning','thinking')
+    t.mock.timers.tick(40_000)
+    emit('ping',undefined,'arguments')
+    t.mock.timers.tick(40_000)
+    assert.deepEqual(events,[])
+    emit('reasoning',' ')
+    emit('ping')
+    t.mock.timers.tick(5_000)
+    assert.deepEqual(events.splice(0),['detach','timeout','cancel'])
     start([{name:'draft_minutes'}])
     t.mock.timers.tick(40_000)
     emit('reasoning','reading the supplied material')
