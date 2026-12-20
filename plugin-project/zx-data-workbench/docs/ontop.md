@@ -1,6 +1,6 @@
 # Ontop 从表生成本体、虚拟查询与智询复用评估
 
-2026-12-20 · 源码与合成库实测 · [数据知识工作台 PRD](DATA-WORKBENCH-PRD.md) · [OpenMetadata 对照](openmetadata.md) · [KnowFlow Analytics 对照](feasibility.md)
+2026-12-20 · 源码与合成库实测 · [业务本体工作台 PRD](DATA-WORKBENCH-PRD.md) · [OpenMetadata 对照](openmetadata.md) · [KnowFlow Analytics 对照](feasibility.md)
 
 ## 结论与决策
 

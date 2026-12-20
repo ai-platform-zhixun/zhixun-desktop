@@ -1,6 +1,6 @@
-# OpenMetadata 源码研究与数据知识工作台复用建议
+# OpenMetadata 源码研究与业务本体工作台复用建议
 
-2026-12-20 · 选型研究 · 对应[数据知识工作台 PRD](DATA-WORKBENCH-PRD.md)与[可行性对照](feasibility.md)。仅记录技术证据和产品建议，未决定部署或授权开发。
+2026-12-20 · 选型研究 · 对应[业务本体工作台 PRD](DATA-WORKBENCH-PRD.md)与[可行性对照](feasibility.md)。仅记录技术证据和产品建议，未决定部署或授权开发。
 
 ## 结论先行
 
