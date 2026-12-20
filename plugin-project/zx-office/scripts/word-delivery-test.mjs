@@ -17,6 +17,19 @@ async function saveAs(page,out,label){
   return file
 }
 
+export async function verifyToc({page,out}){
+  await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
+  const home=page.locator('.wh-home')
+  await home.locator('.wh-categories').getByText('技术评估').click()
+  await home.locator('.wh-preview').click()
+  await home.getByRole('button',{name:'使用模板'}).click()
+  const frame=page.frameLocator('iframe.zx-office-frame:visible')
+  await frame.locator('.ProseMirror').first().getByText('背景与引入必要性',{exact:false}).first().waitFor({timeout:40000})
+  await saveAs(page,out,'report-toc')
+  await frame.getByText(/更新整个目录/).first().waitFor({timeout:3000})
+  console.log('PASS dynamic TOC delivery reminder')
+}
+
 async function held(path,work){
   const child=spawn('pwsh',['-NoProfile','-Command',
     '$ErrorActionPreference="Stop";$s=[IO.File]::Open($env:ZX_LOCK_FILE,"Open","Read","Read");try{[Console]::WriteLine("ready");[Console]::ReadLine()|Out-Null}finally{$s.Dispose()}'],

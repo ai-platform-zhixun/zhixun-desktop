@@ -19,6 +19,12 @@ export function withTurnReview(file, code, replace) {
     const failure=/t\('appSaveFailed', \{ error: (result\.error(?: \?\? '')?|String\(err\)) \}\)/g
     if(code.match(failure)?.length!==8)throw Error('Unexpected Word save failure paths')
     code=code.replace(failure,'saveFailure($1)')
+    change("    if (!auto) showToast(t('appSaved'))",`    if (!auto) {
+      let toc=false
+      docSnapshot.forEach(node=>{if(node.attrs.fieldDisplay?.kind==='tocLine')toc=true})
+      showToast(toc?tocReminder:t('appSaved'))
+    }
+    if(savedPath)window.dispatchEvent(new CustomEvent('zx-word:saved',{detail:savedPath}))`)
     // Creating a blank file must never record the old document as a deletion.
     change(`    ctx.editor.commands.setContent(
       blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)) as never,
@@ -33,7 +39,6 @@ export function withTurnReview(file, code, replace) {
       ? await zxLoadTurns(ctx.editor, incoming, result.path, result.hash) : incoming
     if (generation !== openGeneration) return 'superseded'
     setContentPhased(phasedHostFor(ctx), withTurns)`)
-    after("    if (!auto) showToast(t('appSaved'))","    if(savedPath)window.dispatchEvent(new CustomEvent('zx-word:saved',{detail:savedPath}))")
     change('    ctx.setDocCss(docStyleCss(reparsed))', `    if (savedPath && !doc.encrypted) zxRememberTurns(savedPath, editor.state.doc)
     ctx.setDocCss(docStyleCss(reparsed))`)
     return code + '\n' + readFileSync(new URL('../src/turn-save.ts', import.meta.url), 'utf8')

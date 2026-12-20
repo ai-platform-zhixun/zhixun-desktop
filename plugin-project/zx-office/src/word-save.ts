@@ -10,3 +10,5 @@ export function saveFailure(error:unknown){
     return '存储空间不足，保存失败。'+retained+'请释放空间后重试，或另存到其他位置。'
   return '保存失败。'+retained+'请核对文件和保存位置，或另存为副本。'
 }
+
+export const tocReminder='已保存。交付前请在 Word 中右键点击目录，选择“更新域”和“更新整个目录”，核对页码后保存。'

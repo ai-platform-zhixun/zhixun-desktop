@@ -39,6 +39,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
   assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
+  if(process.argv.includes('--word-toc')){
+    const {verifyToc}=await import('./word-delivery-test.mjs')
+    return verifyToc({page,out})
+  }
   if(process.argv.includes('--word-fonts')){
     const {verifyWordFonts}=await import('./word-font-test.mjs')
     return verifyWordFonts({page,selectText,out,replay})
