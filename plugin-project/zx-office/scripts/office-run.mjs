@@ -29,12 +29,14 @@ export function withOfficeRun(file,source,replace){
   change('            if ((retryEmpty || retryDrop) && !this.cancelled) {',`            if(this.zxMinutes)error=this.zxMinutes.end(/超时|timeout/i.test(error)?'timeout':'failed')
             if (!this.zxMinutes && (retryEmpty || retryDrop) && !this.cancelled) {`)
   change('    const toolCalls = this.toolCalls',`    const toolCalls = this.toolCalls
+    if(this.options.zxEditor==='docs'&&this.options.skill.zxSelectionEdit&&
+      (toolCalls.filter(call=>call.name==='replace_selection').length>1||this.turnStopReason==='max_tokens'))toolCalls.length=0
     if(this.zxMinutes&&!this.cancelled){
       if(toolCalls.length>1||toolCalls.some(call=>call.name!=='draft_minutes')||this.turnStopReason==='max_tokens')
         toolCalls.length=0
       if(!toolCalls.length)this.turnText=this.zxMinutes.end()
     }`)
-  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes){
+  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes||(this.options.zxEditor==='docs'&&this.options.skill.zxSelectionEdit)){
       this.toolCalls=[]
       return this.finishTurn()
     }

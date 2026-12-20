@@ -5,13 +5,16 @@ export type ReadScope='nearby'|'selected'|'document'
 
 // Fail closed for ambiguous selection prompts. A question should never grant
 // a write tool merely because the user highlighted a sentence.
-const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|扩写|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改一下|[仅只]改|replace_selection|replace_blocks/
+const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改一下|[仅只]改|replace_selection|replace_blocks/
 const whole=/全文|全篇|整篇|整份|整个文档|所有段落/
 const reference=/(?:参考|结合|通读|参照|根据|对照|联系|依据|阅读|阅读完|读完|读)(?:一下)?(?:全文|全篇|整篇|整份|整个文档)/g
+export function expandsSelection(input:string){
+  return /扩写|展开|扩充|补充细节|丰富内容/.test(operationText(input))
+}
 export function selectionIntent(input:string){
   const text=operationText(input).trim()
   if(answerOnly(text)||/[?？]|(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(text))return 'answer'
-  if(!change.test(text))return 'answer'
+  if(!change.test(text)&&!expandsSelection(text))return 'answer'
   if(whole.test(text.replace(reference,'')))return 'document'
   return 'edit'
 }
@@ -30,9 +33,15 @@ export function mixedFonts(runs:readonly Node[]){
   for(const node of runs){
     if(!node.isText)continue
     const attrs=node.marks.find(mark=>mark.type.name==='docTextStyle')?.attrs
-    styles.add(JSON.stringify([attrs?.font,attrs?.fontAscii,attrs?.eastAsiaFont,attrs?.csFont,attrs?.styleId,attrs?.charStyleId]))
+    styles.add(JSON.stringify([attrs?.font,attrs?.fontAscii,attrs?.eastAsiaFont,attrs?.csFont,attrs?.styleId,attrs?.sizeHalfPoints,attrs?.themeRFonts,attrs?.charSpacingTwips,attrs?.charScalePct,
+      node.marks.filter(m=>m.type.name!=='docTextStyle').map(m=>[m.type.name,m.attrs])]))
   }
   return styles.size>1
+}
+
+export function editReceipt(changed:boolean,reason?:string){
+  if(changed)return '已修改选区，未保存。请核对正文。'
+  return '选区未修改。'+(reason||'没有可应用的修改，请核对选区和要求。')
 }
 
 type SelectedRange={from:number;to:number;startIndex:number;endIndex:number}

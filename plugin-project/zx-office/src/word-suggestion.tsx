@@ -13,7 +13,7 @@ type Options={
   commit:(from:number,to:number,value:string,turn:string)=>boolean
 }
 type Job={
-  action:Action;start:number;end:number;original:string;style:string;uniform:boolean
+  action:Action;start:number;end:number;original:string;style:string;uniform:boolean;preview?:React.CSSProperties
   abort:AbortController;materials:Material[];rules:string[];result?:Finding;retry?:boolean
 }
 
@@ -30,7 +30,13 @@ function capture(editor:Editor,from:number,to:number){
   }
   const original=doc.textBetween(from,to)
   if(!original.trim())return
-  return {start:from,end:to,original,uniform:runs.childCount===1,
+  const uniform=runs.childCount===1
+  const {node}=editor.view.domAtPos(from,1)
+  const element=node.nodeType===Node.TEXT_NODE?node.parentElement:node as Element
+  const rendered=uniform&&element?getComputedStyle(element):undefined
+  const preview=rendered?{fontFamily:rendered.fontFamily,fontSize:rendered.fontSize,
+    fontWeight:rendered.fontWeight,fontStyle:rendered.fontStyle,letterSpacing:rendered.letterSpacing}:undefined
+  return {start:from,end:to,original,uniform,preview,
     style:JSON.stringify([a.parent.type.name,a.parent.attrs.styleId,a.parent.attrs.numId,runs.toJSON()])}
 }
 
@@ -241,7 +247,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
     <aside className="zx-evidence" aria-label={job?.action??'写作提示'} tabIndex={-1} ref={card}
       onMouseDown={e=>e.preventDefault()}>
       <strong role="status">{notice||job?.result?.reason||'正在'+job?.action}</strong>
-      {job&&<p>原句　{job.original}</p>}
+      {job&&<p>原句　<span style={job.preview}>{job.original}</span></p>}
       {job?.result?.quotes.map(q=>{
         const m=job.materials.find(i=>i.pieces.includes(q))!
         const index=m.pieces.indexOf(q)
@@ -250,7 +256,7 @@ export function useWordSuggestion({editor,enabled,only,busy,tracking,policy,name
         </details>
       })}
       {job?.result?.replacement&&<>
-        <p><b>建议　</b>{job.result.replacement}</p>
+        <p><b>建议　</b><span style={job.preview}>{job.result.replacement}</span></p>
         {!job.uniform?<p>选区包含多种格式，仅供对照。</p>:tracking&&<p>采用后将保留修订，供审阅。</p>}
       </>}
       <footer>

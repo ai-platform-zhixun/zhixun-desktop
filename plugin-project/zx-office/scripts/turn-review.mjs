@@ -8,6 +8,11 @@ export function withTurnReview(file, code, replace) {
   if (!file.includes('/apps/docs/src/renderer/')) return code
   const change = (from, to) => { code = replace(code, from, to) }
   const after = (from, extra) => change(from, from + '\n' + extra)
+  if (file.endsWith('/ai/inherit-formatting.ts')) {
+    // The pinned converter now serializes these modeled attributes. Keep rawRPr
+    // (which may carry revision IDs) on its original run only.
+    change("  'fontAscii',\n  'csFont',","  'fontAscii',\n  'eastAsiaFont',\n  'themeRFonts',\n  'charSpacingTwips',\n  'csFont',")
+  }
   if (file.endsWith('/file-actions.ts')) {
     // Creating a blank file must never record the old document as a deletion.
     change(`    ctx.editor.commands.setContent(

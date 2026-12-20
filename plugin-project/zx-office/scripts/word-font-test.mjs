@@ -15,9 +15,10 @@ async function fixture(){
   const direct=face('仿宋','Arial')
   const style=face('黑体','Courier New')
   return Packer.toBuffer(new Document({
-    styles:{paragraphStyles:[{id:'TrialText',name:'TrialText',basedOn:'Normal',run:{font:style,size:30}}]},
+    styles:{characterStyles:[{id:'TrialCharacter',name:'TrialCharacter',basedOn:'DefaultParagraphFont',run:{font:direct,size:32}}],
+      paragraphStyles:[{id:'TrialText',name:'TrialText',basedOn:'Normal',run:{font:style,size:30}}]},
     sections:[{children:[
-      new Paragraph({children:[new TextRun('会前保留。'),new TextRun({text:sentence,font:direct,size:32}),new TextRun('会后保留。')]}),
+      new Paragraph({children:[new TextRun('会前保留。'),new TextRun(process.argv.includes('--font-style')?{text:sentence,style:'TrialCharacter'}:{text:sentence,font:direct,size:32}),new TextRun('会后保留。')]}),
       new Paragraph({style:'TrialText',children:[new TextRun(inherited)]}),
       new Paragraph({children:[new TextRun({text:'多种中文',font:direct}),new TextRun({text:'字体对照。',font:style})]})
     ]}]
@@ -63,10 +64,12 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   await card.getByText('停止',{exact:true}).waitFor({state:'hidden',timeout:100000})
   assert.equal(await editor.innerText(),original)
   await card.screenshot({path:join(out,'font-suggestion-'+id+'.png')})
-  console.log('Font suggestion',await card.locator('strong').innerText(),await card.evaluate(el=>{
+  const preview=await card.locator('p span').evaluateAll(nodes=>nodes.map(el=>{
     const style=getComputedStyle(el)
     return [style.fontFamily,style.fontSize]
   }))
+  console.log('Font suggestion',await card.locator('strong').innerText(),preview)
+  assert.deepEqual(preview,[before,before])
   await card.getByRole('button',{name:'采用'}).click({timeout:5000})
   const edited=await editor.innerText()
   if(tracked){
@@ -126,7 +129,8 @@ export async function verifyWordFonts({page,selectText,out,replay}){
   assert.equal(await editor.innerText(),edited)
   console.log('PASS inline polish, undo and redo',before,replacement)
   let inheritedStyle,chatPhrase
-  if(!replay){
+  const guard=process.argv.includes('--font-guard')
+  if(!replay||guard){
     const send=async prompt=>{
       const input=frame.locator('.ai-dock textarea:visible').first()
       await input.fill(prompt)
@@ -135,14 +139,51 @@ export async function verifyWordFonts({page,selectText,out,replay}){
       await writing.waitFor({state:'attached'})
       await writing.waitFor({state:'detached',timeout:120000})
     }
+    if(guard){
+      assert.ok(replay)
+      await page.keyboard.press('Control+z')
+      assert.equal(await editor.innerText(),original)
+      const trial=async(probe,prompt)=>{
+        await choose(sentence)
+        await editor.evaluate((_,value)=>{window.selectionProbe=value},probe)
+        await send(prompt)
+        const response=(await frame.locator('.ai-dock').innerText()).split(prompt).at(-1)
+        console.log('Receipt',response.slice(0,106))
+        assert.doesNotMatch(response,/已将选中句子|已经保存|已完成润色/)
+        return response
+      }
+      const claim='已将选中句子润色为简洁清晰的版本，已经保存。'
+      for(const probe of [{reply:claim},{value:sentence,reply:claim},{value:'项目组计划在 5 个系统中开展相关的测试工作，目前已进入准备阶段，团队正积极协调测试环境、梳理测试用例并落实人员分工，为后续测试的顺利开展做好充分准备。',reply:claim}]){
+        const response=await trial(probe,'请保持原意，扩写选中的这句话。')
+        assert.match(response,/未修改/)
+        assert.equal(await editor.innerText(),original)
+      }
+      const value=sentence.replace('目前','在此基础上，目前')
+      const response=await trial({value,reply:claim},'请保持原意，展开选中的这句话。')
+      assert.match(response,/未保存/)
+      assert.equal(await editor.innerText(),original.replace(sentence,value))
+      assert.deepEqual(await choose(value),before)
+      await page.keyboard.press('Control+z')
+      assert.equal(await editor.innerText(),original)
+      console.log('PASS claims suppressed, no-op rejected, ungrounded expansion refused, grounded edit kept font')
+      return
+    }
     if(process.argv.includes('--font-expand')){
       await page.keyboard.press('Control+z')
       assert.equal(await editor.innerText(),original)
       assert.deepEqual(await choose(sentence),before)
       await send('请直接润色选中的这句话，保持原意，适当展开到约 60 字。只替换选区，保留 5 个系统。')
+      if(await editor.innerText()===original){
+        const dock=await frame.locator('.ai-dock').innerText()
+        assert.match(dock,/选区未修改/)
+        console.log('Expansion withheld',dock.slice(-180))
+        await choose(sentence)
+        await send('请用选区替换工具只把选中的句子替换为“项目组计划在 5 个系统中开展相关的测试工作。在此基础上，目前正在积极进行测试的准备工作。”')
+      }
       const expanded=await editor.innerText()
       replacement=expanded.split('会前保留。')[1].split('会后保留。')[0]
       console.log('Chat length',sentence.length,replacement.length)
+      assert.doesNotMatch(replacement,/协调测试环境|梳理测试用例|落实人员分工/)
       assert.equal(expanded,original.replace(sentence,replacement))
       assert.ok(replacement.length>sentence.length)
       assert.match(replacement,/5\s*个系统/)

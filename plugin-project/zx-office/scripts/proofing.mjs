@@ -36,6 +36,27 @@ export function withProofing(file,code,replace){
     change("onAiPreset(t('appSynonymsPrompt', { text: synonymText }))","showSynonyms(editor,synonymText,from,to,menu.x,menu.y)")
     return 'import {showSynonyms} from '+entry+'\n'+code
   }
+  if(file.endsWith('/ai/tools.ts')){
+    // Check native parsed text, not raw tool HTML. Keep all existing marks on
+    // plain-language edits and refuse changes before the first transaction.
+    change('      replaceInlineRange(editor, range.from, range.to, nodes, track)',`      const only=editor.storage.aiScopeGuard.only
+      if(only?.edit){
+        const text=nodes.map(n=>n.textContent).join('')
+        const original=doc.textBetween(range.from,range.to)
+        const reason=original===text?'原句没有变化。':only.polish&&nodes.some(n=>!n.isText)
+          ?'请选择普通文字。':only.polish?rewriteWarning(original,text,only.expand):''
+        if(reason){
+          only.reason=reason
+          return fail(t('aiSumReplaceSelection'),reason)
+        }
+        if(only.polish&&anchor?.isText){
+          const marks=anchor.marks.filter(m=>!REVISION_MARK_TYPES.has(m.type.name))
+          nodes.splice(0,nodes.length,schema.text(text,marks))
+        }
+      }
+      replaceInlineRange(editor, range.from, range.to, nodes, track)`)
+    return 'import {rewriteWarning} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
+  }
   if(file.endsWith('/ai/docs-skill.ts')){
     change('      return buildDocContext(',`      const only=editor.storage.aiScopeGuard.only
       if(only){
@@ -88,15 +109,16 @@ async function zxExecute(editor,call,setup,execute){
     change("skill: composeSkills('docs+files+skills', '', [","skill: proofSkill(()=>editorRef.current,composeSkills,'docs+files+skills', '', [")
     const busy='const [busy, setBusy] = useState(false)'
     change('          const finalText = notice.current || (truncated',`          const target=editorRef.current.storage.aiScopeGuard.only
-          if((target||editorRef.current.storage.aiScopeGuard.writing)&&!cancelled&&safeReply(baseText)!==baseText)
+          if(!target?.edit&&(target||editorRef.current.storage.aiScopeGuard.writing)&&!cancelled&&safeReply(baseText)!==baseText)
             notice.current=lastMutation.current?'已修改，请核对正文。':safeReply(baseText)
-          if(target&&!target.answer&&!lastMutation.current&&!cancelled){
+          if(target?.edit&&!cancelled){
             const current=editorRef.current.state
-            if(target.doc!==current.doc||!target.selection.eq(current.selection)){
+            const changed=!!lastMutation.current&&lastMutation.current!==target.doc
+            if(!changed&&(target.doc!==current.doc||!target.selection.eq(current.selection))){
               notice.current='原文或选区已变化，未修改正文。请重新选择后发送。'
               unsafeReplay.current=true
-            }else if(!notice.current&&!truncated){
-              notice.current='选区未修改。'+(baseText?'以下是模型答复：\\n'+baseText:'请重新发送。')
+            }else if(!notice.current){
+              notice.current=editReceipt(changed,target.reason)
             }
           }
           const finalText = notice.current || (truncated`)
@@ -181,8 +203,13 @@ async function zxExecute(editor,call,setup,execute){
           if(!selection.empty){
             const {from,to}=selection
             const mixed=intent==='edit'&&selection.$from.sameParent(selection.$to)&&mixedFonts(doc.slice(from,to).content.content)
-            if(mixed)zxScopeMessage('选区包含多种字体，仅提供对照建议。请分段选取后再修改。')
-            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,answer:intent==='answer'||mixed,mixed}
+            if(mixed)zxScopeMessage('选区格式不一致，请分段选取后再修改。')
+            const expand=expandsSelection(displayInstruction)
+            const polish=expand||/润色|压缩|精简|缩短|保持原意|保留原意/.test(displayInstruction)
+            const unsafeBlock=expand&&!selection.$from.sameParent(selection.$to)
+            editor.storage.aiScopeGuard.only={doc,selection,from,to,read,edit:intent==='edit',expand,polish,
+              answer:intent==='answer'||mixed||unsafeBlock,mixed,reason:mixed?'选区格式不一致，请分段修改。':
+                unsafeBlock?'请逐段选择需要展开的原文。':undefined}
           }
           if(run)editor.storage.aiScopeGuard.writing=run
           return loop.run(prompt+(run?.context??''),images)
@@ -256,7 +283,7 @@ async function zxExecute(editor,call,setup,execute){
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
       "import {attachmentsOnly,requiresSelection,safeReply} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
-      'import {selectionIntent,selectionReadScope,mixedFonts} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
+      'import {selectionIntent,selectionReadScope,mixedFonts,editReceipt,expandsSelection} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
       'import {useWordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }
   return code

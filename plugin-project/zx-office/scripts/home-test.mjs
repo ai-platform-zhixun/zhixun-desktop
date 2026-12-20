@@ -74,7 +74,7 @@ try {
         return ()=>{}
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
-  await page.evaluate(([url,tasks,minutes])=>{window.checkTasks=tasks;window.checkMinutes=minutes;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks'),process.argv.includes('--word-minutes-scope')])
+  await page.evaluate(([url,tasks,minutes])=>{window.checkTasks=tasks;window.checkMinutes=minutes;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks'),process.argv.includes('--word-minutes-scope')||process.argv.includes('--font-guard')||process.argv.includes('--word-layout')])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{

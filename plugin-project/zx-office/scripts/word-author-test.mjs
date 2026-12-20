@@ -31,13 +31,21 @@ export async function observeWordStream(editor,replay){
       const emit=chunk=>listeners.forEach(fn=>fn({...chunk,requestId}))
       const mode=window.testMode
       const respond=()=>{
+        if(window.selectionProbe){
+          const {value,reply}=window.selectionProbe
+          if(reply)emit({type:'delta',text:reply})
+          if(value)emit({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'replace_selection',input:{html:value}}})
+          emit({type:'done',stopReason:value?'tool_calls':'stop'})
+          return
+        }
         const original=JSON.parse(messages[0].text).原句
         const value=mode==='unchanged'?original:mode==='delete-only'?original.replace('相关的',''):
           system.includes('只压缩')?compact:polish
         emit({type:'delta',text:JSON.stringify({text:mode==='quantity'?value.replace('5','8'):value})})
         emit({type:'done',stopReason:'stop'})
       }
-      if(mode==='hold')window.late=respond
+      if(window.selectionProbe)setTimeout(respond,250)
+      else if(mode==='hold')window.late=respond
       else if(mode==='offline')return Promise.reject(Error('offline'))
       else if(mode==='empty')emit({type:'done',stopReason:'stop'})
       else if(mode==='error'){

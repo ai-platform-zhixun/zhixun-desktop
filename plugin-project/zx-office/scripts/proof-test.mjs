@@ -160,7 +160,7 @@ export async function verifyProof({page,frame,editor,composer,out}){
   await editor.evaluate(()=>window.finishSelection())
   await busy.waitFor({state:'detached',timeout:8000})
   await frame.locator('.ai-chat').getByText(/未修改.*重新选择/).first().waitFor({timeout:3000})
-  assert.equal(await editor.evaluate(()=>window.sent.length),2)
+  assert.equal(await editor.evaluate(()=>window.sent.length),1)
   assert.match(await editor.innerText(),/交付地点：上海/)
   assert.match(await editor.innerText(),/付款/)
   const first=await editor.evaluate(()=>window.sent[0])

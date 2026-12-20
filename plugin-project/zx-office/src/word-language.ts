@@ -23,6 +23,19 @@ function protectedTerms(text:string){
   return terms.map(term=>/^[+-]?\d/.test(term)?term.replace(/\s/g,''):term)
 }
 
+// A rewrite can clarify wording. It cannot turn an intention into an event.
+// For expansion require the original content in order, with only connective
+// wording added. Additional facts need an explicit source-backed edit.
+export function rewriteWarning(original:string,text:string,expand:boolean){
+  if(JSON.stringify(protectedTerms(text))!==JSON.stringify(protectedTerms(original)))
+    return '数字、专名或限定条件有变化，请核实后重新措辞。'
+  if(expand||text.length>original.length){
+    const core=(value:string)=>value.replace(/在此基础上|也就是说|换言之|具体而言|其中|此外|同时|并且|\s|[，,。；;：:、]/gu,'')
+    if(core(original)!==core(text))return '扩写内容超出原句可核实的范围。请补充已确认的事实，或只调整措辞。'
+  }
+  return ''
+}
+
 export function resolveLanguage(raw:string,original:string,action:LanguageAction):Finding{
   const invalid:Finding={reason:'未收到完整的单句建议，请重试。',quotes:[]}
   let result
@@ -32,7 +45,7 @@ export function resolveLanguage(raw:string,original:string,action:LanguageAction
   if(!text||text.length>500||text.length>original.length*2+20||/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069<>]/u.test(text))return invalid
   if(text===original)return {reason:'原句可以保留。',quotes:[]}
   if(action==='压缩'&&text.length>=original.length)return {reason:'未能在保留原意的前提下缩短原句。',quotes:[]}
-  if(JSON.stringify(protectedTerms(text))!==JSON.stringify(protectedTerms(original)))
-    return {reason:'数字、专名或限定条件有变化，请核实后重新措辞。',quotes:[]}
+  const warning=rewriteWarning(original,text,false)
+  if(warning)return {reason:warning,quotes:[]}
   return {reason:action==='压缩'?'压缩建议 · 减少 '+(original.length-text.length)+' 字':'润色建议',quotes:[],replacement:text}
 }

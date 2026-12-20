@@ -98,6 +98,19 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
       onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
       async aiStream({requestId,messages}){
         const send=chunk=>listeners.forEach(fn=>fn({...chunk,requestId}))
+        if(window.splitDecision){
+          const input=window.splitDecision
+          delete window.splitDecision
+          send({type:'tool-call',toolCall:{id:crypto.randomUUID(),name:'replace_blocks',input}})
+          send({type:'done',stopReason:'tool_calls'})
+          window.splitDone=true
+          return
+        }
+        if(window.splitDone){
+          send({type:'delta',text:'请核对结论。'})
+          send({type:'done',stopReason:'stop'})
+          return
+        }
         const tools=['replace_selection','add_comment','set_format']
         if(injected<tools.length){
           send({type:'tool-call',toolCall:{name:tools[injected++]}})
@@ -127,6 +140,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const probes=()=>editor.evaluate(()=>window.probes)
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
+  if(process.argv.includes('--word-layout')){
+    const {verifyMinutesDelivery}=await import('./word-delivery-test.mjs')
+    return verifyMinutesDelivery({page,frame,editor,selectText,out,home,replay})
+  }
   if(process.argv.includes('--word-minutes-scope')){
     assert.ok(replay||draft,'Use --integrated --live --word-draft')
     const {verifyMinutesScope}=await import('./word-minutes-test.mjs')

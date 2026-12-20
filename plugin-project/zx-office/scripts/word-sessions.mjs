@@ -36,12 +36,12 @@ export function withWordSessions(source,replace){
         }
         return loop.run(prompt, images)`)
   after("          if (!cancelled) window.dispatchEvent(new Event('ai-docs-run-done'))",`          if(zxUnified){
-            const receipt=lastMutation.current?'已应用，未保存。':''
+            const receipt=lastMutation.current&&!editorRef.current.storage.aiScopeGuard.only?.edit?'已应用，未保存。':''
             const failed=runToolsRef.current.some(tool=>tool.isError)?'部分操作未完成，请核对文档。':''
             zxEnd([finalText,failed,receipt].filter(Boolean).join('\\n\\n'),cancelled&&!notice.current&&!receipt)
           }`)
   change('        onText: (text) => patchLastAssistant({ text }),',
-    '        onText: (text) => { patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
+    '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
   after('        onError: (error) => {',`          if(zxUnified)zxEnd(editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')??(lastMutation.current?'生成失败，已有修改未保存。':'生成失败，请重试。'))`)
   change('import { IconNewChat, IconSidebarCollapse }','import { IconClock, IconNewChat, IconSidebarCollapse }')
   change('          {(chat.length > 0 || historicChat.length > 0) && (',`          {zxUnified&&zxHistoryButton()}
