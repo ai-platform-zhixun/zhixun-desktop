@@ -35,8 +35,23 @@ export async function verify({page,select,profile,marker}){
   const editor=frame.locator('.ProseMirror').first()
   const original=join(profile,'local-data/workspaces/DCE-SUPER-HARNESS/default-workspace',marker+'.md')
   const initial=await readFile(original)
-  review(initial.toString())
-  review(await editor.innerText())
+  const paragraphs=()=>editor.evaluate(el=>{
+    const lines=[]
+    el.editor.state.doc.descendants(n=>{if(n.isTextblock&&n.textContent.trim())lines.push(n.textContent)})
+    return lines
+  })
+  const markdown=initial.toString()
+  const draft=await paragraphs()
+  review(markdown)
+  review(draft.join('\n'))
+  const clean=text=>text.replace(/^[#>\s*-]+/gm,'').replace(/[\s*_`]/g,'')
+  const counts=text=>[6,3].map(n=>Array.from(text.matchAll(new RegExp('(?<!\\d)'+n+'\\s*个系统','g'))).length)
+  const originalCounts=counts(markdown)
+  const result={markdown,draft,originalCounts,draftCounts:counts(draft.join('\n'))}
+  const record=join(out,marker+'-handoff.json')
+  await writeFile(record,JSON.stringify(result,null,2))
+  assert.equal(clean(draft.join('\n')),clean(markdown),'Markdown to Word changed the body')
+  assert.deepEqual(result.draftCounts,originalCounts)
   console.log('PASS main chat generated F/G minutes, deliverable card and editable unsaved Word draft')
   const click=fileAction(page)
   const chip=frame.locator('.ai-attachment-card')
@@ -110,6 +125,10 @@ export async function verify({page,select,profile,marker}){
     await editor.getByText(note,{exact:false}).first().waitFor()
     await frame.locator('.ai-panel-header [aria-label="历史会话"]:enabled').waitFor()
     review(await editor.innerText())
+    const reopened=await paragraphs()
+    await writeFile(record,JSON.stringify({...result,reopened,delivered},null,2))
+    assert.deepEqual(reopened,[...draft,note],'Save As or reopening changed the minutes')
+    console.log('PASS unchanged through conversion and reopening, application and decision counts',originalCounts)
     assert.equal(await chip.count(),0)
     assert.equal(await frame.locator('.ai-msg-historic').count(),0)
     await attach()
@@ -126,6 +145,7 @@ export async function verify({page,select,profile,marker}){
     assert.deepEqual(await readFile(source),transcript)
     await inputs()
     console.log('PASS Save As, reopened separate copy, no inherited chat or material, originals unchanged',delivered)
+    assert.ok(originalCounts.every(n=>n<=1),'Repeated quantity already in the main chat document')
   }finally{await unlink(source)}
 }
 

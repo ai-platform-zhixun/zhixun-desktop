@@ -17,6 +17,55 @@ async function saveAs(page,out,label){
   return file
 }
 
+// Isolate a failed cell and its correction inside one real editor turn.
+// Only the model responses are synthetic. The template, tool and receipt are real.
+async function verifyReportRepair(frame){
+  const composer=frame.locator('.ai-dock textarea:visible').first()
+  const editor=frame.locator('.ProseMirror').first()
+  const before=await editor.evaluate(el=>el.editor.state.doc.textContent)
+  await composer.evaluate(el=>{
+    const api=window.desktop
+    const listeners=new Set(),requests=[]
+    window.reportProbe={requests,receipts:[]}
+    window.addEventListener('zx-office-receipt',event=>window.reportProbe.receipts.push(event.detail))
+    api.onAiStream=fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
+    api.aiStream=async({requestId,tools})=>{
+      const send=chunk=>listeners.forEach(fn=>fn({...chunk,requestId}))
+      const tool=tools?.find(t=>t.name==='fill_assessment')
+      if(!tool){
+        send({type:'delta',text:'请核对填写结果。'})
+        send({type:'done',stopReason:'stop'})
+        return
+      }
+      const keys=Object.keys(tool.inputSchema.properties)
+      requests.push(keys)
+      const values={P6:'旧流程需要人工核对。',P7:requests.length===1?'现在需引入组件。':'建议提请审议，通过后方可试用。',P8:'按原始清单逐项验证。'}
+      send({type:'tool-call',toolCall:{name:tool.name,id:crypto.randomUUID(),
+        input:Object.fromEntries(keys.map(k=>[k,values[k]]))}})
+      send({type:'done',stopReason:'tool_calls'})
+    }
+    const dataTransfer=new DataTransfer()
+    dataTransfer.items.add(new File(['尚未审议。旧流程需要人工核对。请按原始清单逐项验证。'],'合成需求.txt',{type:'text/plain'}))
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}))
+  })
+  await frame.locator('.ai-attachment-card').first().waitFor()
+  await composer.fill('只填写背景与引入必要性，其他部分保持原样。')
+  await composer.press('Enter')
+  await frame.locator('.ai-msg-assistant').filter({hasText:'前次操作未成功'}).last().waitFor({timeout:30000})
+  const {requests,receipts}=await editor.evaluate(()=>window.reportProbe)
+  assert.deepEqual(requests,[['P6','P7','P8'],['P7']])
+  const receipt=receipts.at(-1)
+  assert.equal(receipt.errors,1)
+  assert.equal(receipt.changes,1)
+  const after=await editor.evaluate(el=>el.editor.state.doc.textContent)
+  assert.match(after,/建议提请审议，通过后方可试用/)
+  assert.doesNotMatch(after,/现在需引入组件/)
+  await frame.getByText(/本次已更新 3 处，尚未保存/).first().waitFor()
+  await editor.evaluate(el=>el.editor.commands.undo())
+  assert.equal(await editor.evaluate(el=>el.editor.state.doc.textContent),before)
+  console.log('PASS controlled repair, one rejected cell, one receipt and one undo')
+}
+
 export async function verifyToc({page,out}){
   await page.locator('.zx-actions nav').getByText('文字',{exact:true}).click()
   const home=page.locator('.wh-home')
@@ -28,6 +77,7 @@ export async function verifyToc({page,out}){
   await saveAs(page,out,'report-toc')
   await frame.getByText(/更新整个目录/).first().waitFor({timeout:3000})
   console.log('PASS dynamic TOC delivery reminder')
+  if(process.argv.includes('--repair-receipt'))await verifyReportRepair(frame)
 }
 
 async function held(path,work){

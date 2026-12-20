@@ -26,8 +26,8 @@ function reconcile(rows:string[][],date:Date,materials:Material[]){
       for(const [,year,month,day,name,action,ver,note] of entries){
         if(version!==ver||codes.get(action)!==status||year&&Number(year)!==date.getUTCFullYear()||
            Number(month)!==date.getUTCMonth()+1||Number(day)!==date.getUTCDate())continue
-        const author=rows.find(row=>row[4]===name)
-        const description=rows.find(row=>row[2]===note||row[2].startsWith(note+'，'))
+        const author=rows.find(row=>row[4]===name||row[4]===name+' '+status)
+        const description=rows.find(row=>row[2]===note||rows.length>1&&row[2].startsWith(note+'，'))
         if(!author||!description)return
         if(verified&&(verified[4]!==name||verified[2]!==note))return
         verified=[version,status,note,when,name]
@@ -52,7 +52,9 @@ export function orderedRevisions(rows:string[][],materials:Material[]){
     if(merged.has(values))continue
     const group=entries.filter(e=>e.date.getTime()===date.getTime()&&
       e.values[0]===values[0]&&statusCode(e.values[1])===statusCode(values[1])).map(e=>e.values)
-    const resolved=group.length>1?reconcile(group,date,materials):undefined
+    // A model may repeat the status in the author cell even for a single row.
+    const repeatedStatus=values[4].endsWith(' '+statusCode(values[1]))
+    const resolved=group.length>1||repeatedStatus?reconcile(group,date,materials):undefined
     if(resolved)for(const row of group)merged.add(row)
     result.push(resolved??values)
   }

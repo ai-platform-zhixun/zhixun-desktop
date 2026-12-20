@@ -2,6 +2,7 @@ import type {Editor} from '@tiptap/core'
 import type {Node as Block} from '@tiptap/pm/model'
 import layout from './layout.json' with {type:'json'}
 import {orderedRevisions} from './revisions.ts'
+import {reportRecords} from './records.ts'
 import {pairedPrerequisites} from './prerequisites.ts'
 import type {Material} from '../../word-evidence.ts'
 
@@ -137,12 +138,16 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
   const evidence=materials.filter(m=>m.purpose!=='范例').map(m=>[m.name,m.pieces.map(p=>p.text).join('\n')])
   const current=all.filter(r=>r.cells.some(c=>!isBlank(c))).map(r=>[r.key,r.label,...r.cells.map(c=>c.value)])
   const assessment={已填原文:current,本次附件:evidence}
+  const records=reportRecords(materials)
   const pending=new Map<string,{c:Cell;hint:string;optional:boolean}>()
   for(const row of wanted)for(const [i,c] of row.cells.entries()){
     const column=all.find(r=>r.key===row.key)?.cells.indexOf(c)??i
     const key=row.key+(row.key.startsWith('T')?'C'+(column+1):'')
-    const hint=[row.group,row.label,c.hint].filter((s,i,a)=>a.indexOf(s)===i).join(' ').replace(/[【】]/g,'')
+    const instruction=c.hint.replace('注明数据来源及统计周期','注明原始来源和实测记录日期，无统计周期不得推算')
+      .replace('说明为什么现在需要引入','说明为何现在提请审议，仅建议满足前置条件后按申请范围试用')
+    const hint=[row.group,row.label,instruction].filter((s,i,a)=>a.indexOf(s)===i).join(' ').replace(/[【】]/g,'')
       +(c.hint.includes(title)?'，填组件名，系统追加报告标题':'')
+      +(key==='P6'&&records.opening?'，本段须含附件指定的人工核定原句，保留句末标点，不能移到后文或表格':'')
       +(row.key.startsWith('T1R')?'，只取按日期排序的第'+row.key.slice(3)+'次登记原文，状态仅用 C、M 或 D，无该次登记则整行留空':'')
       +(row.key.startsWith('T13R')?'，有两项启动前置任务时，本行只填第'+row.key.slice(4)+'项及对应人员，不能合并两项':'')
     const narrow=wanted.length===1&&row.key.startsWith('T4R')&&request.includes('峰值')
@@ -163,7 +168,7 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
     const errors:string[]=[]
     for(const [key,item] of pending){
       const {c,optional}=item
-      const supplied=fields[key]
+      const supplied=(isBlank(c)?records.index(key):undefined)??fields[key]
       const raw=typeof supplied==='string'?supplied.replace(/[\t\r\n]+/g,' ').trim():supplied
       if(optional&&(raw===undefined||raw==='')||!isBlank(c)&&raw===''){pending.delete(key);continue}
       if(typeof raw!=='string'||!raw.trim()||raw.length>(key.startsWith('T')?280:400)||/【|】|[\u0000-\u001f]|<\w+>|(?:会议|委员会)已(?:同意|批准|决定)/.test(raw)){
@@ -171,6 +176,9 @@ export function createReport(doc:Block,all:Row[],request:string,materials:Materi
         continue
       }
       const value=raw.trim()
+      const issue=key==='P6'&&records.opening&&!value.includes(records.opening)
+        ?'首段缺少附件指定的人工核定原句，请逐字保留含标点的原句':records.invalid(value)
+      if(issue){errors.push(key+'（'+issue+'）');continue}
       if(c.hint.includes(title)&&value===title){errors.push(key);continue}
       const v=c.hint.includes(title)&&!value.includes(title)?value+' '+title:value
       if(v!==c.value)changes.set(c,v)

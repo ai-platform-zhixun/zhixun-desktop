@@ -63,7 +63,7 @@ try {
     document.body.append(container)
     const root=createRoot(container)
     apply({layout:{selectPanel:(panel,options)=>{window.selection={panel,options}}},effect:f=>f(),
-      ...(window.checkTasks||window.checkMinutes?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
+      ...(window.checkTasks||window.checkWordSessions?{get:()=>({list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}})}:{}),
       slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
         if(key==='zx-office')root.render(createElement(C))
         if(id==='zx-office-reply'){
@@ -74,7 +74,12 @@ try {
         return ()=>{}
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
-  await page.evaluate(([url,tasks,minutes])=>{window.checkTasks=tasks;window.checkMinutes=minutes;window.fetch=async()=>Response.json({url})},[url,process.argv.includes('--tasks'),process.argv.includes('--word-minutes-scope')||process.argv.includes('--font-guard')||process.argv.includes('--word-layout')])
+  const sessionTest=['--word-minutes-scope','--font-guard','--word-layout','--repair-receipt'].some(flag=>process.argv.includes(flag))
+  await page.evaluate(([url,tasks,sessions])=>{
+    window.checkTasks=tasks
+    window.checkWordSessions=sessions
+    window.fetch=async()=>Response.json({url})
+  },[url,process.argv.includes('--tasks'),sessionTest])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -95,7 +100,7 @@ try {
       const sessions=new Map()
       window.fetch=async(url,init)=>{
         const input=JSON.parse(init?.body||'{}')
-        if(window.checkMinutes){
+        if(window.checkWordSessions){
           if(input.op==='documentWorkspace')return Response.json({value:'fixture'})
           if(input.op==='documentSessions')return Response.json({value:sessions.get(input.doc)??[]})
           if(input.op==='page')return Response.json({value:{items:[],earlier:0}})

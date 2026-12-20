@@ -130,6 +130,16 @@ test('uncertain dates and partially filled rows keep their positions on a fresh 
   assert.deepEqual(fillHistory(fixture(),[later,invalid,earlier]),[later,invalid,earlier])
   assert.deepEqual(fillHistory(fixture(),[later,incomplete,earlier]),[later,incomplete,earlier])
 })
+test('a status suffix is removed from the author only when the registration proves it',()=>{
+  const register='7 月 5 日郑乙修订 V1.2（补充审查）。'
+  const row=['V1.2','M','补充审查','2026-07-05','郑乙 M']
+  assert.deepEqual(fillHistory(fixture(),[row],[register])[0],[...row.slice(0,4),'郑乙'])
+  for(const sources of [[],[register,register.replace('郑乙','周甲')],[register.replace('补充审查','其他')]]){
+    assert.deepEqual(fillHistory(fixture(),[row],sources)[0],row)
+  }
+  const different=[...row.slice(0,4),'郑乙 C']
+  assert.deepEqual(fillHistory(fixture(),[different],[register])[0],different)
+})
 test('revision conflicts require a uniquely attributed source entry, never a guessed author',()=>{
   const first=['V1.1','C','起草方案','2026年7月1日','林甲']
   const change=['V1.2','M','补充审查','2026年7月5日','郑乙']
@@ -168,4 +178,66 @@ test('two launch requirements bind deliverables to independent reviewers on an e
   assert.ok(undo(editor.state,editor.view.dispatch))
   assert.ok(editor.state.doc.eq(initial))
   assert.match(fill([text,text.replace('韩甲','方乙')])[0],/待核事项/)
+})
+
+test('the opening paragraph must preserve the uniquely designated sentence, including punctuation',()=>{
+  const sentence='请先核对清单，缺页不受理。'
+  const material=(s,purpose='申请')=>({name:'说明',purpose,pieces:[{text:'人工核定句为“'+s+'”在第一章保留原句。'}]})
+  const editor=fixture(),doc=editor.state.doc
+  const rows=locate(doc).filter(r=>['P6','P7'].includes(r.key))
+  const run=createReport(doc,rows,'填写必要性',[material(sentence),material('样例。','范例')],'',false)
+  assert.equal(run.apply(editor,{P6:'仍需核对。',P7:sentence}).mutated,false)
+  assert.ok(editor.state.doc.eq(doc))
+  assert.deepEqual(run.tools()[0].inputSchema.required,['P6'])
+  assert.equal(run.apply(editor,{P6:sentence.slice(0,-1)}).mutated,false)
+  assert.equal(run.apply(editor,{P6:'现状。'+sentence}).mutated,true)
+  assert.equal(locate(editor.state.doc).find(r=>r.key==='P6').cells[0].value,'现状。'+sentence)
+})
+test('dated records are not a testing period, and an index contains only unique source locations',()=>{
+  const editor=fixture(),doc=editor.state.doc
+  const rows=locate(doc).filter(r=>r.key==='P6'||r.key==='P7'||r.key.startsWith('T12R'))
+  const material=(id,title,day)=>({name:id+'.txt',purpose:'待确认',pieces:[{text:id+' '+title+'，2027年8月'+day+'日\n测值 123 MiB，费用 456 元。'}]})
+  const sources=[{name:'申请.txt',purpose:'申请',pieces:[{text:'尚未开会。'}]},material('X4','同机对照与切回记录',16),material('X1','需求及选型记录',9),material('X5','试点管理安排',18)]
+  const run=createReport(doc,rows,'填写完整报告',sources,'',false)
+  const fields=Object.fromEntries(run.tools()[0].inputSchema.required.map(k=>[k,'待核']))
+  const result=run.apply(editor,{...fields,P6:'8月9日至8月16日同机实测。',P7:'故现在需引入系统。',T12R1C1:'123 MiB',T12R5C1:'456 元'})
+  assert.equal(result.mutated,false)
+  assert.deepEqual(run.tools()[0].inputSchema.required,['P6','P7'])
+  assert.ok(run.apply(editor,{P6:'8月16日同机对照，123 MiB。',P7:'建议提请审议，满足前提后方可试用。'}).mutated)
+  const index=locate(editor.state.doc).filter(r=>r.key.startsWith('T12R')).map(r=>r.cells[0].value)
+  assert.match(index[0],/X1.*需求及选型记录.*8月9日.*X1.txt/)
+  assert.match(index[4],/X4.*8月16日.*X4.txt.*X5.*8月18日.*X5.txt/)
+  assert.doesNotMatch(index.join(''),/MiB|456/)
+})
+test('a missing test date cannot be borrowed from demand, nor can a prerequisite imply approval',()=>{
+  for(const status of ['均未完成','前者已完成，后者未完成','均已完成']){
+    const editor=fixture(),doc=editor.state.doc
+    const rows=locate(doc).filter(r=>r.key==='P6'||r.key==='P49')
+    const materials=[{name:'甲.txt',purpose:'待确认',pieces:[{text:'X1 需求及选型记录，2027年8月9日\n复核事项'+status+'，尚未审议。'}]}]
+    const run=createReport(doc,rows,'填写完整报告',materials,'',false)
+    assert.equal(run.apply(editor,{P6:'8月9日进行同机测试。',P49:'已获批准，可以立即启动。'}).mutated,false)
+    assert.ok(editor.state.doc.eq(doc))
+  }
+})
+
+test('each prerequisite keeps its own state and a meeting is still required after both are complete',()=>{
+  for(const [one,two] of [['未完成','未完成'],['已完成','未完成'],['已完成','已完成']]){
+    const editor=fixture(),doc=editor.state.doc
+    const rows=locate(doc).filter(r=>r.key==='P7'||r.key==='P49'||r.key.startsWith('T13R'))
+    const tasks=[['留证','巡检单','甲组，8月18日前','乙复核，'+one],['核查','许可证','丙组，8月18日前','丁复核，'+two]]
+    const text='尚未审议。'+tasks.map(row=>row.join('，')).join('。')
+    const run=createReport(doc,rows,'填写完整报告',[{name:'任务清单.txt',purpose:'待确认',pieces:[{text}]}],'',false)
+    const suggestion='提请审议，限隔离断网环境试用四周，仅读合成文件，不接生产。'
+    const fields={P7:'建议满足启动条件后试用，尚未审议。',P49:'已获批准。'}
+    for(const [i,row] of tasks.entries())for(const [j,value] of row.entries())fields['T13R'+(i+1)+'C'+(j+1)]=value
+    assert.equal(run.apply(editor,fields).mutated,false)
+    assert.ok(editor.state.doc.eq(doc))
+    assert.deepEqual(run.tools()[0].inputSchema.required,['P49'])
+    assert.ok(run.apply(editor,{P49:suggestion}).mutated)
+    const after=locate(editor.state.doc)
+    assert.deepEqual(after.filter(r=>r.key.startsWith('T13R')).map(r=>r.cells.map(c=>c.value)),tasks)
+    assert.equal(after.find(r=>r.key==='P49').cells[0].value,suggestion)
+    assert.ok(undo(editor.state,editor.view.dispatch))
+    assert.ok(editor.state.doc.eq(doc))
+  }
 })
