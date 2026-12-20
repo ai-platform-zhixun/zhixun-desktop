@@ -21,7 +21,7 @@ type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
 type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:Assessment}
-type WordLookup=Pick<WordSessions,'modelContext'>&Partial<Pick<WordSessions,'assessmentProgress'>>
+type WordLookup=Pick<WordSessions,'modelContext'>&Partial<Pick<WordSessions,'assessmentProgress'|'editorModel'>>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
 function history(messages:Turn[],target:Target) {
@@ -233,12 +233,13 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       let lastProgress=0
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       res.flushHeaders()
-      let fixed:Target|undefined
+      const kind=input.zxEditor??(slides?'slides':input.zxModelTurn?'sheets':'docs')
+      if(kind!=='docs'&&kind!=='slides'&&kind!=='sheets')throw Error('Invalid editor')
+      let fixed:Target|undefined=input.zxRun===undefined?words?.editorModel?.(kind):undefined
       if(input.zxModelTurn!==undefined&&input.zxRun===undefined){
-        if(typeof input.zxModelTurn!=='string'||!/^[-a-f0-9]{36}$/.test(input.zxModelTurn))throw Error('Invalid turn')
-        const kind=slides?'slides':'sheets'
+        if(kind==='docs'||typeof input.zxModelTurn!=='string'||!/^[-a-f0-9]{36}$/.test(input.zxModelTurn))throw Error('Invalid turn')
         const previous=turns.get(kind)
-        fixed=previous&&previous.id===input.zxModelTurn?previous.target:host?.get('agentDefaultModel')?.currentSelection()
+        fixed=previous&&previous.id===input.zxModelTurn?previous.target:fixed??host?.get('agentDefaultModel')?.currentSelection()
         if(fixed)turns.set(kind,{id:input.zxModelTurn,target:fixed})
       }
       for await (const event of modelEvents(host,input,signal,words,fixed)) {

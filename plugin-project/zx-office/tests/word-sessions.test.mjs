@@ -21,7 +21,8 @@ function fixture(path=':memory:'){
         const log=[]
         const session={id,deriveMessages:()=>log}
         let abort
-        const agent={session,status:'idle',cancel(){abort.abort()},
+        let model
+        const agent={session,status:'idle',model:{current:()=>model,select:value=>{model=value}},cancel(){abort.abort()},
           async followup(message){
             agent.status='running'
             abort=new AbortController()
@@ -73,37 +74,33 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   const {words,send,agents,groups,services,updates}=fixture()
   t.after(()=>words.close())
   const first={provider:'host',model:'a'},second={provider:'gateway',model:'b'}
-  let preferred=first
-  const writes=[]
   const idle=Promise.withResolvers()
   const controller=services.sessionController
-  controller.modelCatalog=async()=>({managedSelection:true,default:preferred,
-    groups:[first,second].map(({provider,model})=>({id:provider,name:provider,models:[{id:model,name:model}]})),
+  const groupsReady=[first,second].map(({provider,model})=>({id:provider,name:provider,models:[{id:model,name:model}]}))
+  controller.modelCatalog=async()=>({managedSelection:true,default:first,groups:groupsReady,
     failures:[{id:'offline',name:'local',message:'private endpoint'}]})
-  controller.setManagedModel=async({sessionId,provider,model})=>{
-    if(sessionId&&agents.get(sessionId).status!=='idle')await idle.promise
-    writes.push(sessionId)
-    preferred={provider,model}
-    if(sessionId)agents.get(sessionId).model={current:()=>({provider,model})}
-    return {selected:preferred}
-  }
+  controller.setManagedModel=()=>assert.fail('must not update the host default')
+  services.llm={resolveCallConfig:async()=>({})}
   const select=(selection,other={})=>send('officeModels',{kind:'docs',selection,...other})
-  for(const kind of ['docs','sheets','slides']){
-    const snapshot=await select(second,{kind})
-    assert.deepEqual(snapshot.current,second)
-    assert.doesNotMatch(JSON.stringify(snapshot),/private endpoint/)
-  }
+  const snapshot=await select(second)
+  assert.deepEqual(snapshot.current,second)
+  assert.doesNotMatch(JSON.stringify(snapshot),/private endpoint/)
   assert.equal(agents.size,0)
+  assert.deepEqual((await select(undefined,{kind:'sheets'})).current,first)
+  await select(second,{kind:'sheets'})
+  assert.deepEqual((await select(undefined,{kind:'slides'})).current,first)
+  assert.deepEqual((await select(undefined,{kind:'sheets'})).current,second)
+  assert.deepEqual((await select(undefined)).current,second)
   const job=await send('start')
-  await send('finish',{...job,text:'收到'})
   const {session}=job
-  agents.get(session).model={current:()=>second}
+  assert.deepEqual(words.modelContext(job.run).model,second)
+  await send('finish',{...job,text:'收到'})
+  agents.get(session).whenIdle=async()=>{if(agents.get(session).status!=='idle')await idle.promise}
   await assert.rejects(select(first,{session,doc:randomUUID()}))
   await assert.rejects(select(first,{session,kind:'sheets'}))
   await assert.rejects(select({provider:'host',model:'b'}))
   assert.deepEqual((await select(first,{session})).current,first)
-  assert.deepEqual(writes,[undefined,undefined,undefined,session])
-  assert.deepEqual(updates.at(-1),['llm/models-updated','host'])
+  assert.deepEqual(updates,[])
   const active=await send('start',{session})
   await select(second,{kind:'slides'})
   const queued=select(second,{session})
@@ -111,7 +108,7 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   const host={get:name=>name==='llm'?{async *stream(options){
     streams.push([options.provider,options.model,options.sessionId])
     yield {type:'finish',reason:{kind:'stop'}}
-  }}:{currentSelection:()=>preferred}}
+  }}:{currentSelection:()=>first}}
   for(let i=0;i<2;i++)await Array.fromAsync(modelEvents(host,{system:'',messages:[],zxRun:active.run,zxNoHistory:true},AbortSignal.timeout(1500),words))
   assert.deepEqual(streams,[['host','a',session],['host','a',session]])
   assert.deepEqual((await select(undefined,{session})).current,first)
@@ -119,9 +116,36 @@ test('managed model switch is lazy, scoped to linked Word history and pinned to 
   idle.resolve()
   assert.deepEqual((await queued).current,second)
   assert.deepEqual((await select(undefined,{session})).current,second)
+  assert.deepEqual((await select(undefined,{doc:randomUUID()})).current,first)
+  assert.deepEqual((await select(undefined)).current,first)
+  await select(second)
+  groupsReady.pop()
+  await assert.rejects(send('start'),/模型/)
+  assert.equal(agents.size,1)
   groups.finance.sessionIds=[]
   await assert.rejects(select(second,{session}))
 })
+test('a draft keeps its model on first save, rejects a cancelled switch and never changes another document',async t=>{
+  const {words,doc,send,agents,services}=fixture()
+  t.after(()=>words.close())
+  const pick=model=>({provider:'host',model})
+  const saved=randomUUID()
+  const abort=new AbortController()
+  services.sessionController.modelCatalog=async()=>({managedSelection:true,default:pick('a'),failures:[],
+    groups:[{id:'host',models:[{id:'a'},{id:'b'}]}]})
+  services.llm={resolveCallConfig:async({model})=>{if(model==='a')abort.abort()}}
+  await send('officeModels',{kind:'docs',selection:pick('b')})
+  await send('bind',{previous:doc,doc:saved,firstSave:true})
+  await assert.rejects(words.request({workspace:'finance',op:'officeModels',kind:'docs',doc:saved,
+    selection:pick('a')},abort.signal),{name:'AbortError'})
+  assert.deepEqual((await send('officeModels',{kind:'docs'})).current,pick('a'))
+  assert.deepEqual((await send('officeModels',{kind:'docs',doc:saved})).current,pick('b'))
+  assert.equal(agents.size,0)
+  const job=await send('start',{doc:saved})
+  assert.deepEqual(words.modelContext(job.run).model,pick('b'))
+  await send('finish',{...job,doc:saved,text:'已核对'})
+})
+
 test('only the active assessment run can refresh the session timer and completion revokes it',async t=>{
   const {words,send}=fixture()
   t.after(()=>words.close())

@@ -12,18 +12,21 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
   const picker=active.locator('.zx-model button[aria-haspopup=menu]:visible').first()
   const trigger=name=>active.locator('.zx-model button:enabled').filter({hasText:name}).first()
   const flash='MiMo-V2.6-Flash',pro='MiMo-V2.6-Pro'
-  const expected=[flash,pro,'dsv4','qwen3.8-27b','qwen35-9b'].sort()
+  let expected
   let firstMenu=true
   const change=async name=>{
     const options=active.getByRole('menuitemradio')
     for(let attempt=0;attempt<2;attempt++){
       if(await picker.getAttribute('aria-expanded')!=='true')await picker.click()
       if(!await options.first().isVisible())await active.getByRole('menuitem',{name:/模型/}).click()
-      await options.nth(expected.length-1).waitFor()
+      await options.first().waitFor()
       // Focus can move back to a newly mounted grid and dismiss the first popup.
       if(await options.filter({hasText:name}).first().isVisible())break
     }
-    assert.deepEqual((await options.allTextContents()).map(t=>t.trim()).sort(),expected)
+    const available=(await options.allTextContents()).map(t=>t.trim()).sort()
+    assert.ok(available.includes(flash)&&available.includes(pro))
+    expected??=available
+    assert.deepEqual(available,expected)
     if(firstMenu){
       const menu=await active.locator('[data-menu-material]:visible').first().boundingBox()
       const footer=await active.locator('.ai-input-footer:visible').first().boundingBox()
@@ -85,10 +88,10 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
     console.log('PASS real Word turn headers changed from Pro to Flash')
   }
   await select('Excel')
-  await trigger(live?flash:pro).waitFor()
-  await change('qwen35-9b')
+  await trigger(flash).waitFor()
+  await change(pro)
   await select('PPT')
-  await trigger('qwen35-9b').waitFor()
+  await trigger(flash).waitFor()
   await change(pro)
   await select('Word')
   await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
@@ -123,6 +126,8 @@ export async function verifyDesktopModels({page,frame,live,select,recent,expandS
   await back()
   if(live){
     const main=page.locator('[data-composer-card] button[aria-haspopup=menu]').filter({hasText:/MiMo-V2\.6/}).first()
+    await main.filter({hasText:flash}).waitFor()
+    console.log('PASS Excel and PPT switched independently, host default remained Flash')
     await main.click()
     await page.getByRole('menuitem',{name:/模型/}).first().click()
     const catalog=page.getByRole('menu',{name:'模型',exact:true})

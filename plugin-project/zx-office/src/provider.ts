@@ -3,11 +3,11 @@ const zxModelPort = Number(process.env.ZX_MODEL_PORT)
 const zxSecret = process.env.ZX_MODEL_SECRET
 delete process.env.ZX_MODEL_SECRET
 const zxStreams = new Map<string,AbortController>()
-async function zxModel(request: AiStreamRequest, signal:AbortSignal, send:(chunk:AiStreamChunk)=>void) {
-  const {requestId,system,messages,tools,maxTokens,zxModelTurn,zxRun,zxSlides,zxSelectionOnly,zxNoHistory,zxAssessment}=request as AiStreamRequest & {zxModelTurn?:string;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:unknown}
+async function zxModel(request: AiStreamRequest & {zxEditor?:string}, signal:AbortSignal, send:(chunk:AiStreamChunk)=>void) {
+  const {requestId,system,messages,tools,maxTokens,zxEditor,zxModelTurn,zxRun,zxSlides,zxSelectionOnly,zxNoHistory,zxAssessment}=request as AiStreamRequest & {zxEditor?:string;zxModelTurn?:string;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:unknown}
   const response=await fetch('http://127.0.0.1:'+zxModelPort+'/model',{
     method:'POST',headers:{authorization:'Bearer '+zxSecret,'content-type':'application/json'},
-    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens,zxModelTurn,zxRun,zxSlides,zxSelectionOnly,zxNoHistory,zxAssessment})
+    redirect:'error',signal,body:JSON.stringify({system,messages,tools,maxTokens,zxEditor,zxModelTurn,zxRun,zxSlides,zxSelectionOnly,zxNoHistory,zxAssessment})
   })
   if(!response.ok||!response.body)throw Error('智询模型连接失败')
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -51,12 +51,12 @@ export function registerAiIpc():void {
     finally {unwatch();if(zxStreams.get(id)===controller)zxStreams.delete(id)}
   })
   ipcMain.handle('ai:stream-cancel',(event,requestId:string)=>zxStreams.get(event.sender.id+':'+requestId)?.abort())
-  ipcMain.handle('ai:chat',async(event,request:AiChatRequest)=>{
+  ipcMain.handle('ai:chat',async(event,request:AiChatRequest & {zxEditor?:string})=>{
     const controller=new AbortController()
     const unwatch=abortOnDestroyed(event.sender,controller)
     let content='',error=''
     try {
-      await zxModel({requestId:'chat',settings:request.settings,system:request.system,messages:[{role:'user',text:request.user}]},
+      await zxModel({requestId:'chat',zxEditor:request.zxEditor,settings:request.settings,system:request.system,messages:[{role:'user',text:request.user}]},
         controller.signal,c=>{if(c.type==='delta')content+=c.text??'';if(c.type==='error')error=c.error??'模型请求失败'})
       return error?{ok:false,error}:{ok:true,content}
     } catch {return {ok:false,error:'智询模型连接中断，请重试。'}}

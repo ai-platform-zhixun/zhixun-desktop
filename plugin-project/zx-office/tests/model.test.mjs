@@ -7,15 +7,16 @@ import { randomUUID } from 'node:crypto'
 
 test('a multi-step workbook and deck each retain their initial host model until the next send',async t=>{
   let model='first'
+  const selected={}
   const routes=[]
   const bridge=await startModelBridge({get:name=>name==='llm'?{async *stream(request){
     routes.push(request.model)
     yield {type:'finish',reason:{kind:'stop'}}
-  }}:{currentSelection:()=>({provider:'host',model})}})
+  }}:{currentSelection:()=>({provider:'host',model})}},{editorModel:kind=>selected[kind]})
   t.after(()=>bridge.close())
-  const send=async(zxModelTurn,zxSlides=false)=>{
+  const send=async(zxModelTurn,zxSlides=false,zxEditor)=>{
     const res=await fetch('http://127.0.0.1:'+bridge.port+'/model',{method:'POST',
-      headers:{authorization:'Bearer '+bridge.secret},body:JSON.stringify({zxModelTurn,zxSlides,
+      headers:{authorization:'Bearer '+bridge.secret},body:JSON.stringify({zxModelTurn,zxSlides,zxEditor,
         messages:[],system:'',model:'ignored',provider:'ignored'})})
     assert.equal(JSON.parse(await res.text()).type,'done')
   }
@@ -27,7 +28,17 @@ test('a multi-step workbook and deck each retain their initial host model until 
   await send(book)
   await send(deck,true)
   await send(randomUUID())
-  assert.deepEqual(routes,['first','second','first','second','third'])
+  selected.sheets={provider:'host',model:'book-only'}
+  await send(randomUUID())
+  await send(randomUUID(),true)
+  selected.slides={provider:'host',model:'deck-only'}
+  await send(randomUUID(),true)
+  await send(undefined)
+  selected.docs={provider:'host',model:'doc-only'}
+  await send(undefined,false,'sheets')
+  await send(undefined,false,'slides')
+  await send(undefined,false,'docs')
+  assert.deepEqual(routes,['first','second','first','second','third','book-only','third','deck-only','third','book-only','deck-only','doc-only'])
 })
 
 test('host resolves each selection, maps editor tools, does not share a session or provider credentials',async()=>{

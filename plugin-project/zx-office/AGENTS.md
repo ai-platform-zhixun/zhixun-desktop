@@ -1,5 +1,9 @@
 # zx-office 文档工作台
 
+- Word、Excel、PPT 供一名员工独立处理本地文件。认证、模型配置和正式部署沿用宿主。验收以本人在本地创建、编辑、另存、用目标办公软件复核为准。覆盖本地只读、文件占用、外部修改和恢复。另行开展的部署验证和用户研究不作为本地操作前提。
+- 桌面专项验收用 `node scripts/desktop-test.mjs --integrated --live --models` 等对应命令，仅依赖被测办公插件和宿主。装有数图与代码知识工作台的整合预览追加 `--workbenches` 验证跨工作台切换。仅联测需要配置代码知识仓库。
+- 隔离工作树执行 PPT 原生写入前，检查工作树 `apps/desktop/.desktop-build/targets/win-x64/runtime/primary-runtime/dependencies/python/python.exe`。文稿校验依赖配套离线运行时，缺失时复用已验证的本机版本，不跳过校验。运行三端历史回访专项前，先用 `node scripts/native-test.mjs --sheets` 和 `node scripts/native-test.mjs --slides --review-edits` 生成合成文件。
+
 - v0.29.4 起三个编辑器的会话默认不展示在外部对话历史。全局搜索使用 uiWorkspace 贡献的工作台入口，点结果按文件和会话归属回到编辑器。保留普通聊天来源和原生历史，不另存消息副本。先运行 `npm.cmd test`、`node scripts/native-test.mjs --sessions --history`，再用隔离整合安装包执行 `node scripts/desktop-test.mjs --integrated --models --live`，验证隐藏、搜索、回访及模型。回访不覆盖未保存修改，不绕过归档、文件或选区检查。
 
 - 三端助手遵循[办公插件运行架构](docs/architecture/OFFICE-ARCHITECTURE.md)。新增内置技能时同时更新 `src/office-policy.ts` 和 `src/office-skills.ts`。模板规则仅供匹配的编辑器本轮使用。通用目录、自动发现、按名读取、历史和工具回执均不得带出专属正文。保护原生编辑器的写入和撤销检查。运行 `node --test tests/office-run.test.mjs tests/office-demand.test.mjs tests/office-route.test.mjs`。共用运行机制变更后离线重建三端和宿主，执行 `node scripts/native-test.mjs --skills --demand --run-policy`，再分别追加 `--sheets` 和 `--slides`。模板切换验证见[验收记录](docs/verification/OFFICE-VERIFICATION.md)。
@@ -49,7 +53,7 @@
 - Word 沿用原生正文标记和删除、格式气球。审阅窗格提供按轮折叠和逐条、整轮处理，左侧只保留对话。智询文字按本轮标识分组，不按作者、时间或快照猜测。文件路径与摘要都匹配时才恢复本机分组。用 node scripts/native-test.mjs --turn 回放 .evidence/人机同写-保留修订.docx 的合成正文，检查人工修订、单条处理后整轮操作、两轮隔离、拒绝、撤销、接受、保存重开。追加 --show 打开独立演示。桌面验收用 node scripts/desktop-test.mjs --turn --live，保持 MCP 关闭。
 - 只调整本机桌面预览版页面时，Word 用 npm.cmd run preview:docs，Excel 用 npm.cmd run preview:sheets。单独编译，保留旧入口和资源，切换页面入口，无需打包安装。不要强退正在使用的客户端。审阅改动运行 node scripts/native-test.mjs --turn --review-focus，检查原文高亮、跨屏定位、气泡按钮和右键处理替换及保存重开。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --turn --review-focus。
 - 修订气泡底色依据正文实际纸张边界绘制，气泡排布保留正文内容区范围。时间与审批按钮在同一行切换。只允许同一轮内唯一、相邻且无冲突的删除与插入在气泡中一起处理，使用当前文档的修订对象。审阅窗格保留逐条和整轮处理。涉及修订区分页时，运行 node scripts/native-test.mjs --markup-pages，用三页样本检查段间、段内分页，核对深浅页面和 70%、100%、150% 缩放下的边缘偏差不超过 1 像素。
-- Word、Excel 和 PPT 在发送键旁复用智询原生 ModelSelect、宿主 modelCatalog 和 setManagedModel。新对话选模型不创建会话，已有 Word 会话只对当前文件授权的会话切换。运行 `node scripts/native-test.mjs --models`，分别追加 `--sheets` 和 `--slides` 核对模型菜单及键盘交互。运行 `node scripts/native-test.mjs --composer` 及追加 `--sheets` 的版本，检查深浅主题、禁用、发送、停止和文档历史。每次递增版本先核对该版本的 XLSX 引擎与剪贴板助手，缺失时按 README 离线准备。
+- Word、Excel 和 PPT 在发送键旁复用智询原生 ModelSelect、宿主 modelCatalog 和模型可用性检查。禁止从办公插件调用会改写宿主默认值的 setManagedModel 或 selectModel。Word 首发前只暂存当前文档选择，既有会话只改有权操作的当前会话。Excel 和 PPT 各自临时选择，编辑器之间不得串用。运行 `node scripts/native-test.mjs --models`，分别追加 `--sheets` 和 `--slides` 核对模型菜单及键盘交互。运行 `node scripts/native-test.mjs --composer` 及追加 `--sheets` 的版本，检查深浅主题、禁用、发送、停止和文档历史。每次递增版本先核对该版本的 XLSX 引擎与剪贴板助手，缺失时按 README 离线准备。
 - Word 正文和修订气泡在确认编辑器接管右键后才阻止桌面原生菜单，保留聊天输入框的系统菜单。运行 node scripts/native-test.mjs --context-menu 检查选区、连续右键、取消和输入框，运行 node scripts/native-test.mjs --markup-pages 检查气泡。桌面预览空闲时运行 node scripts/desktop-test.mjs --published --context-menu，用独立测试目录验证两种主题下的单行和跨行选区。
 - 从 v0.3.5 开始，Word 仅允许一份活动文档，保留同一文档内拆分。停用版本历史和邮件合并，保留旧数据、原生异常恢复、旧对话与审阅分组。覆盖工具栏、快捷键、预加载接口和 AI 工具。运行 node scripts/desktop-test.mjs --published --single --ribbon 检查桌面版，--markup-pages 检查标尺和正文两端偏差均不超过 1 像素。
 - MCP 关闭也包括搜索库内部匿名 Parallel MCP 备用调用。引擎构建后检查 Word、Sheets、shell 主程序均不含 search.parallel.ai/mcp 或 parallelMcpSearch。网络检查区分渲染页、主进程和外部程序。

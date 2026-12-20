@@ -9,7 +9,8 @@ import { personalPreferences, taskBrief, visibleText, type Line, type Message, t
 type Session = { id:string; deriveMessages():readonly Message[] }
 type Agent = {
   status:string; session:Session
-  model:{current():ModelSelection|undefined}
+  model:{current():ModelSelection|undefined;select(value:ModelSelection):void}
+  whenIdle():Promise<void>
   followup(message:Message):void
   cancel(reason:{kind:'user'}):void
 }
@@ -17,7 +18,7 @@ type Step = {agent:Agent;messages:Message[];turn:number;signal:AbortSignal;model
 type Decision = {kind:string}
 type Summary = {sessionId:string; updatedAt?:number; projections?:{values:{title?:string}}}
 export type WordHost = {
-  emit(name:'llm/models-updated',provider:string):void
+  get(name:'llm'):{resolveCallConfig(selection:ModelSelection):Promise<unknown>}
   get(name:'mnemonMemory'):unknown
   get(name:'sessionQuery'):{readEvent(input:object,signal:AbortSignal):Promise<{target:{type:string;data:Message}}>}
   get(name:'workspaceRegistry'):{
@@ -28,7 +29,6 @@ export type WordHost = {
   }
   get(name:'sessionController'):{
     modelCatalog():Promise<ModelCatalog>
-    setManagedModel(input:ModelSelection & {sessionId?:string}):Promise<{selected:ModelSelection}>
     create(input:{sessionId:string;workspaceId:string}):Promise<{sessionId:string}>
     rename(input:{sessionId:string;title:string}):Promise<unknown>
     resolveAgent(id:string):Promise<{agent:Agent}|{error:unknown}>
@@ -100,6 +100,9 @@ export class WordSessions {
   private readonly jobs=new Map<string,Job>()
   private readonly edits=new Map<string,Scope>()
   private readonly host:WordHost
+  // One active editor per kind. Only Word has durable, document-bound agents.
+  private readonly choices=new Map<'docs'|'sheets'|'slides',ModelSelection>()
+  private draft?:{workspace:string;doc:string;model:ModelSelection}
   constructor(host:WordHost,path:string){
     this.host=host
     this.db=new DatabaseSync(path)
@@ -157,6 +160,8 @@ export class WordSessions {
   close(){
     for(const job of this.jobs.values())this.cancel(job)
     this.edits.clear()
+    this.choices.clear()
+    this.draft=undefined
     this.db.close()
   }
   private members(workspace:string){
@@ -267,37 +272,58 @@ export class WordSessions {
     const preferences=this.host.get('mnemonMemory')?personalPreferences(job.agent.session.deriveMessages()):''
     return {lines:job.lines,session:job.session,note:job.note,preferences,model:job.model}
   }
-  /** Blank editors change the managed default without creating a session. */
+  editorModel(kind:'docs'|'sheets'|'slides'){
+    return this.choices.get(kind)
+  }
+  private pendingModel(workspace:string,doc:string){
+    const draft=this.draft
+    return draft&&draft.workspace===workspace&&draft.doc===doc?draft:undefined
+  }
+  private async available(selection:unknown,catalog:ModelCatalog,signal:AbortSignal){
+    if(!selection||typeof selection!=='object'||!('provider' in selection)||!('model' in selection))throw Error('请选择可用模型。')
+    const {provider,model}=selection
+    if(!catalog.managedSelection||typeof provider!=='string'||typeof model!=='string'||
+      !catalog.groups.some(group=>group.id===provider&&group.models.some(item=>item.id===model)))throw Error('模型已不可用，请重新选择。')
+    try{await this.host.get('llm').resolveCallConfig({provider,model})}
+    catch{throw Error('无法切换模型，请核对可用模型后重试。')}
+    signal.throwIfAborted()
+    return {provider,model}
+  }
   private async models(input:Record<string,unknown>,signal:AbortSignal){
     const {kind,workspace,doc,session,selection}=input
     if(kind!=='docs'&&kind!=='sheets'&&kind!=='slides')throw Error('编辑器不可用。')
     let scope:Scope|undefined
-    if(session!==undefined&&session!==''){
-      if(kind!=='docs'||typeof session!=='string'||typeof workspace!=='string'||typeof doc!=='string'||!uuid.test(doc))throw Error(unavailable)
-      scope={workspace,doc,session}
-      this.linked(scope)
-    }
-    const controller=this.host.get('sessionController')
-    const catalog=await controller.modelCatalog()
-    if(!catalog.managedSelection)throw Error('当前智询未启用受管模型。')
-    const agent=scope?await this.agent(scope):undefined
+    if(kind==='docs'&&typeof workspace==='string'&&typeof doc==='string'&&uuid.test(doc)){
+      if(session!==undefined&&typeof session!=='string')throw Error(unavailable)
+      scope={workspace,doc,session:session??''}
+      if(scope.session)this.linked(scope)
+      else this.members(workspace)
+    }else if(session!==undefined&&session!=='')throw Error(unavailable)
+    const agent=scope?.session?await this.agent(scope):undefined
+    if(agent&&selection!==undefined)await agent.whenIdle()
     signal.throwIfAborted()
-    let current:ModelCatalog['default']=agent?.model.current()??catalog.default
-    if(selection!==undefined){
-      if(!selection||typeof selection!=='object'||!('provider' in selection)||!('model' in selection))throw Error('请选择可用模型。')
-      const {provider,model}=selection
-      if(typeof provider!=='string'||typeof model!=='string'||
-        !catalog.groups.some(group=>group.id===provider&&group.models.some(item=>item.id===model)))throw Error('模型已不可用，请重新选择。')
-      if(scope)this.linked(scope)
-      // The editor can finish before the host flushes the reply. setManagedModel waits for idle.
-      try{
-        const result=await controller.setManagedModel({provider,model,...(scope?{sessionId:scope.session}:{})})
-        current=result.selected
-      }catch{throw Error('无法切换模型，请检查账号设置后重试。')}
-      this.host.emit('llm/models-updated',current.provider)
+    const catalog=await this.host.get('sessionController').modelCatalog()
+    if(!catalog.managedSelection)throw Error('当前智询未启用受管模型。')
+    let choice=this.choices.get(kind)
+    if(scope){
+      if(scope.session)this.linked(scope)
+      choice=agent?agent.model.current():this.pendingModel(scope.workspace,scope.doc)?.model
     }
-    if(scope)this.linked(scope)
-    return {current,groups:catalog.groups,failures:catalog.failures.map(({id,name})=>({id,name,message:'模型目录暂不可用'}))}
+    if(selection!==undefined){
+      choice=await this.available(selection,catalog,signal)
+      if(agent&&scope){
+        this.linked(scope)
+        if(agent.status!=='idle')throw Error('当前回复尚未结束，请稍后重试。')
+        agent.model.select(choice)
+      }else if(scope){
+        this.members(scope.workspace)
+        this.draft={workspace:scope.workspace,doc:scope.doc,model:choice}
+      }
+    }
+    signal.throwIfAborted()
+    if(choice)this.choices.set(kind,choice)
+    else this.choices.delete(kind)
+    return {current:choice??catalog.default,groups:catalog.groups,failures:catalog.failures.map(({id,name})=>({id,name,message:'模型目录暂不可用'}))}
   }
   private async begin(scope:Scope,name:string,text:string,signal:AbortSignal,note='',previous='',previousWorkspace=scope.workspace){
     const {workspace,doc}=scope
@@ -307,7 +333,13 @@ export class WordSessions {
       if(!previous||session&&(previous!==session||previousWorkspace!==workspace))throw Error('请选择当前文档的来源会话。')
       this.linked({workspace:previousWorkspace,doc,session:previous})
     }
+    let initial:ModelSelection|undefined
     if(!session){
+      const pending=this.pendingModel(workspace,doc)
+      if(pending){
+        initial=await this.available(pending.model,await controller.modelCatalog(),signal)
+        if(pending!==this.draft)throw Error('已切换模型，请重新发送。')
+      }
       this.members(workspace)
       session=randomUUID()
       const created=await controller.create({workspaceId:workspace,sessionId:session})
@@ -318,6 +350,10 @@ export class WordSessions {
     }
     const agent=await this.agent({workspace,doc,session})
     if(agent.status!=='idle'||this.jobs.has(session))throw Error('这条会话正在回复，请稍后再发。')
+    if(initial){
+      agent.model.select(initial)
+      this.draft=undefined
+    }
     const old=await this.history({workspace,doc,session},agent,signal)
     signal.throwIfAborted()
     this.linked({workspace,doc,session})
@@ -372,6 +408,7 @@ export class WordSessions {
       if(value.firstSave===true && typeof value.previous==='string'&&uuid.test(value.previous)){
         const previous=value.previous
         const active=this.members(workspace)
+        if(this.draft?.doc===previous&&this.draft.workspace===workspace)this.draft.doc=doc
         for(const row of this.db.prepare('SELECT session FROM links WHERE workspace=? AND doc=?').all(workspace,previous)){
           if(typeof row.session==='string'&&active.has(row.session))this.link(workspace,doc,row.session)
         }

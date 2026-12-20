@@ -96,7 +96,8 @@ export async function verifySlides({page,app,out,engine,live}){
             const json=JSON.stringify(page)
             const cut=json.indexOf('},{')+2
             emit({type:'delta',text:json.slice(0,cut)})
-            await new Promise(resolve=>{window.zxDraftContinue=resolve})
+            // Pause only the first preview for the screenshot. A layout retry is a separate request.
+            if(!window.zxDraftContinue)await new Promise(resolve=>{window.zxDraftContinue=resolve})
             emit({type:'delta',text:json.slice(cut)})
           }else if(messages.some(message=>message.role==='tool')){
             emit({type:'delta',text:'已追加复盘页。'})

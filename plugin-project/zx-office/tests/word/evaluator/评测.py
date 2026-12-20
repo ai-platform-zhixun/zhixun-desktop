@@ -476,7 +476,7 @@ def manual(path: Path, data: Record, key: str, file: str) -> Record:
     require(isinstance(proof, list) and proof, "需要本地证据文件")
     hashes = 现场.receipt(path, proof)
     if key == "U14" and row["status"] == "通过":
-        require(len(set(hashes.values())) >= 2, "接收端请提供复核和再编辑证据")
+        require(len(set(hashes.values())) >= 2, "请提供 Word 复核前后的两份文件")
     save(path / f"{key}.json", {"result": row, "proof": hashes})
     return {"id": key, "status": row["status"]}
 

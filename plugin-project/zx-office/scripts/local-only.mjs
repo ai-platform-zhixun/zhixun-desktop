@@ -109,6 +109,7 @@ const SIDECAR_BIN = join(APPS_ROOT, 'sheets', 'native', 'xlsx-engine', 'target',
       if (/^(?:home:|mcp:|zotero:|slides:font-download|pdf:|shell:open-external|web-share:start)/i.test(channel) ||
           /^ai:/.test(channel) && !['ai:get-settings','ai:stream','ai:stream-cancel','ai:chat','ai:save-style-template','ai:list-style-templates','ai:load-style-template'].includes(channel))
         throw Error('此功能未开放')
+      if (channel==='ai:stream'||channel==='ai:chat')args[0]={...args[0],zxEditor:appOfTab(ctx.tab)}
       const override = invokeOverrides[channel]`)
   }
   if(file.endsWith('/apps/slides/src/main/ai-ipc.ts')){

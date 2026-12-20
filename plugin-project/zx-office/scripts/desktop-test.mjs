@@ -151,7 +151,8 @@ try {
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
   const isolatedIdentity = integrated || process.argv.includes('--sessions') || process.argv.includes('--deck')
-  if (skipKey || isolatedIdentity) env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
+  const crossWorkbench = integrated && process.argv.includes('--workbenches')
+  if (crossWorkbench) env.ZX_CODE_WORKBENCH_REPO ??= await realpath(join(root,'../zhixun-server'))
   if (skipKey) {
     // This profile has no credentials, identity server or model service.
     env.ZHIXUN_MARKET_URL='http://127.0.0.1:1'
@@ -317,33 +318,31 @@ try {
     await locator.screenshot({path:join(import.meta.dirname,'../.evidence/drawer-'+version+'-'+label+'.png')})
   }
   await entry.waitFor()
-  if (integrated && !process.argv.includes('--word-oss')) {
+  if (crossWorkbench) {
     for(const name of ['个人工作台','数图工作台','代码知识工作台','文档工作台']){
       const button=drawer.getByRole('button',{name:new RegExp(name)})
       await button.first().waitFor()
       assert.equal(await button.count(),1)
     }
-    if(process.argv.includes('--workbenches')){
-      const original=await sidebarWidth()
-      assert.ok(original>0)
-      const personal=drawer.getByRole('button',{name:/个人工作台/})
-      await enterWorkbench(personal)
-      await page.locator('.dsh-wt_publishedPage').waitFor()
-      await page.locator('.dsh-wt_publishedBack').click()
-      await entry.waitFor()
-      assert.equal(await sidebarWidth(),original)
-      await enterWorkbench(drawer.getByRole('button',{name:/数图工作台/}))
-      await page.locator('.vw-gallery-sidebar').waitFor()
-      await expandSidebar.click()
-      await personal.waitFor()
-      assert.equal(await sidebarWidth(),original)
-      await enterWorkbench(personal)
-      await page.locator('.dsh-wt_publishedPage').waitFor()
-      await page.locator('.dsh-wt_publishedBack').click()
-      await entry.waitFor()
-      assert.equal(await sidebarWidth(),original)
-      console.log('PASS personal and visual workbenches, manual reveal, switch, re-entry and exit')
-    }
+    const original=await sidebarWidth()
+    assert.ok(original>0)
+    const personal=drawer.getByRole('button',{name:/个人工作台/})
+    await enterWorkbench(personal)
+    await page.locator('.dsh-wt_publishedPage').waitFor()
+    await page.locator('.dsh-wt_publishedBack').click()
+    await entry.waitFor()
+    assert.equal(await sidebarWidth(),original)
+    await enterWorkbench(drawer.getByRole('button',{name:/数图工作台/}))
+    await page.locator('.vw-gallery-sidebar').waitFor()
+    await expandSidebar.click()
+    await personal.waitFor()
+    assert.equal(await sidebarWidth(),original)
+    await enterWorkbench(personal)
+    await page.locator('.dsh-wt_publishedPage').waitFor()
+    await page.locator('.dsh-wt_publishedBack').click()
+    await entry.waitFor()
+    assert.equal(await sidebarWidth(),original)
+    console.log('PASS personal and visual workbenches, manual reveal, switch, re-entry and exit')
     await enterWorkbench(drawer.getByRole('button',{name:/代码知识工作台/}))
     await page.locator('.ck-app').waitFor()
     if(process.argv.includes('--models')||process.argv.some(arg=>arg.startsWith('--word-'))){
