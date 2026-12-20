@@ -36,7 +36,9 @@ export function withOfficeRun(file,source,replace){
         toolCalls.length=0
       if(!toolCalls.length)this.turnText=this.zxMinutes.end()
     }`)
-  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes||(this.options.zxEditor==='docs'&&this.options.skill.zxSelectionEdit)){
+  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes||(this.options.zxEditor==='docs'&&(this.options.skill.zxSelectionEdit||
+        (this.options.skill.zxParagraph&&turnMutated)))){
+      if(this.options.skill.zxParagraph)this.turnText=''
       this.toolCalls=[]
       return this.finishTurn()
     }
@@ -52,7 +54,7 @@ export function withOfficeRun(file,source,replace){
   change('      const execution = raced','      const execution = raced\n      this.zxRun?.record(execution)')
   change('      this.dropTurnLimitNote()\n      // Models often',`      this.dropTurnLimitNote()
       if(this.zxRun){
-        const verified=this.zxRun.finish(this.turnText,this.cancelled?'cancelled':this.finalizing||this.turnStopReason==='max_tokens'?'limited':'done')
+        const verified=this.zxRun.finish(this.turnText,this.cancelled?'cancelled':this.finalizing||this.turnStopReason==='max_tokens'?'limited':'done',this.options.skill.zxParagraph)
         if(verified!==this.turnText){
           this.turnText=verified
           events?.onText?.(verified)

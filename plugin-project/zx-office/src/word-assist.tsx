@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {paragraphRequest,asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
+import {paragraphRequest,briefEvidence,slotTarget,referenceMaterials,asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -77,8 +77,9 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const sourcesOnly=attachmentsOnly(instruction)
     if(sourcesOnly){
       if(!items.length)throw Error('请先添加本次允许使用的附件。')
-      if(mode!=='answer'||!original.selection.empty)throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
-      return {mode,sourcesOnly,context:materialContext(await loadAll(),minutes.active)}
+      if(mode!=='answer')throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
+      const materials=await loadAll()
+      return {mode,sourcesOnly,references:referenceMaterials(materials,minutes.active),context:materialContext(materials,minutes.active)}
     }
     if(original.selection.empty&&minutes.active&&mode==='answer'&&asksMissingFields(instruction)){
       const fields=minutes.review.findings.flatMap(f=>f.field?[f.field]:[])
@@ -108,7 +109,13 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const verifySources=async()=>{
       for(const source of items)if(source.zxTicket)await read(source)
     }
-    return {mode,context,paragraph,readBody,doc,slots:plan?.slots,verifySources,
+    const {from,to}=original.selection
+    const slot=mode==='selection'&&materials.length&&/(?:选中文字|选中的文字|选区)(?:直接)?替换(?:成|为)(?:一|1)段/.test(instruction)
+      &&slotTarget(doc.textBetween(from,to,'\n'))
+      ?briefEvidence(materials,instruction):undefined
+    const brief=paragraph&&materials.length?{...paragraph,...briefEvidence(materials,instruction)}:paragraph
+    const references=mode==='answer'&&materials.length?referenceMaterials(materials,minutes.active):undefined
+    return {mode,context,slot,paragraph:brief,references,readBody,doc,slots:plan?.slots,verifySources,
       turn:plan?minutesTurn(plan,materials.map(m=>m.digest.slice(0,12))):undefined}
   }
 

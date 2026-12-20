@@ -15,6 +15,12 @@ export const capabilities=[
 ] as const satisfies readonly {id:string;editor:Editor;name:string;template?:string;uses?:readonly string[];tool?:string}[]
 
 export const profiles=capabilities.filter(item=>'template' in item)
+// One tool may serve multiple registered templates. Undeclared templates
+// cannot borrow another template's grant through the registry order.
+export function permitsTool(kind:Editor,template:string|undefined,name:string,
+  grants:readonly {tool:string;template:string}[]=profiles){
+  return !grants.some(p=>p.tool===name)||kind==='docs'&&grants.some(p=>p.tool===name&&p.template===template)
+}
 export type Profile=typeof profiles[number]
 export type Binding={id:string;version:string}
 export type Pack=Binding&{body:string;description:string}

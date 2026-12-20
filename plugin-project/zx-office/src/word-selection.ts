@@ -13,8 +13,13 @@ export function expandsSelection(input:string){
 }
 export function selectionIntent(input:string){
   const text=operationText(input).trim()
-  if(answerOnly(text)||/[?？]|(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(text))return 'answer'
-  if(!change.test(text)&&!expandsSelection(text))return 'answer'
+  // A labelled brief describes content, never the authority to edit. Keep
+  // prohibitions and whole-document requests in scope for the entire input.
+  const task=text.split(/(?:^|[。；;\n])\s*(?:写作说明|写作要求|写作规则)\s*[:：]/,1)[0]
+  if(answerOnly(text)||answerOnly(task)||/(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)/.test(text))return 'answer'
+  const intent=/(?:把|将)?(?:选中文字|选中的文字|选区)(?:直接)?替换(?:成|为)/.test(task)?task:text
+  if(/[?？]|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(intent))return 'answer'
+  if(!change.test(task)&&!expandsSelection(task)&&!/^(?:Translate|Polish) the selected\b/i.test(task))return 'answer'
   if(whole.test(text.replace(reference,'')))return 'document'
   return 'edit'
 }

@@ -146,7 +146,7 @@ try {
     !/KEY|TOKEN|SECRET|PASSWORD|^DSH_|^NODE_OPTIONS$|^ELECTRON_RUN_AS_NODE$/i.test(key)))
   if (live) env.MIMO_API_KEY = process.env.MIMO_API_KEY
   const handoff=process.argv.includes('--word-handoff')
-  if(handoff||process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')||process.argv.includes('--word-oss')&&live){
+  if(handoff||process.argv.includes('--word-review')||process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')||process.argv.includes('--word-oss')&&live){
     assert.ok(integrated&&live,'Use the isolated candidate and approved model')
     env.ZX_WORD_EVIDENCE='1'
   }else delete env.ZX_WORD_EVIDENCE
@@ -491,6 +491,11 @@ try {
     await select('Word')
     const {verifyFallback}=await import('./word-handoff-test.mjs')
     await verifyFallback(page)
+    assert.equal(await digest(),expected)
+  }else if(process.argv.includes('--word-review')){
+    const {verifyWordReview}=await import('./word-review-test.mjs')
+    await select('Word')
+    await verifyWordReview(page)
     assert.equal(await digest(),expected)
   }else if(process.argv.includes('--word-evidence')||process.argv.includes('--word-draft')){
     const {verifyWordEvidence}=await import('./word-evidence-test.mjs')

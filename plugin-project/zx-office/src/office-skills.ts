@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
-import {capabilities,profileFor,type Pack} from './office-policy.ts'
+import {wordTemplates} from './word-templates.ts'
+import {capabilities,profiles,profileFor,type Pack} from './office-policy.ts'
 import {readFileSync} from 'node:fs'
 import {businessSkill} from './report-evidence.ts'
 import {visualSkill} from './report-style.ts'
@@ -49,7 +50,16 @@ const packs:Pack[]=bundled.docs.flatMap(([name,description,body])=>{
 export function wordPacks(config:OfficeConfig){
   return packs.filter(pack=>allowed(config.skills?.docs?.bundled,capabilities.find(c=>c.id===pack.id)!.name))
 }
-export function validateCatalog(){
+export function validateCatalog(templates=wordTemplates){
+  const registered=new Set(templates.map(t=>t.id))
+  if(registered.size!==templates.length||new Set(templates.map(t=>t.title.trim())).size!==templates.length)
+    throw Error('模板标识或名称重复')
+  for(const template of templates){
+    const matches=profiles.filter(p=>p.template===template.id)
+    if(!template.title.trim()||matches.length!==1||!matches[0].tool||!packs.some(pack=>pack.id===matches[0].id))
+      throw Error('模板缺少唯一有效的技能绑定')
+  }
+  if(profiles.some(p=>!registered.has(p.template)))throw Error('技能缺少模板入口')
   const names=new Set<string>(),ids=new Set<string>()
   for(const item of capabilities){
     if(names.has(item.name)||ids.has(item.id))throw Error('内置技能标识重复')

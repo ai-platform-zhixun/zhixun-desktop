@@ -419,7 +419,14 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
     const writing=frame.locator('html[data-zx-writing]')
     await composer.press('Enter')
     try{
-      await writing.waitFor({state:'attached',timeout:15000})
+      // An exact local excerpt may finish before the first animation frame.
+      await editor.evaluate(async()=>{
+        for(let i=0;i<150;i++){
+          if(window.draftReceipt||document.documentElement.hasAttribute('data-zx-writing'))return
+          await new Promise(resolve=>setTimeout(resolve,100))
+        }
+        throw Error('未启动写作，也没有本地执行回执')
+      })
       await writing.waitFor({state:'detached',timeout:180000})
     }finally{
       const receipt=await editor.evaluate(()=>{const r=window.draftReceipt;delete window.draftReceipt;return r})
@@ -508,7 +515,7 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
     window.desktop.aiStream=request=>{
       const body=JSON.stringify(request.messages)
       window.sent.push({strict:!!request.zxSelectionOnly,noHistory:!!request.zxNoHistory,
-        onlySelection:!body.includes('【参会人员】'),report:body.includes('申请事项'),minutes:body.includes('委员甲'),
+        selectedDecision:body.includes('会议仅同意'),onlySelection:!body.includes('【参会人员】'),report:body.includes('申请事项'),minutes:body.includes('委员甲'),
         tools:(request.tools??[]).map(t=>t.name)})
       return stream(request)
     }
@@ -560,6 +567,10 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   assert.equal(await chips.count(),2)
   const offset=(await requests()).length
   await send('只回答当前附件中的项目组申请涉及几个系统，不改正文。')
+  const answer=await panel.locator('.ai-msg-assistant').last().innerText()
+  assert.match(answer,/5\s*个|五个/)
+  assert.doesNotMatch(answer,/会议决定|2\s*个系统|两个系统/)
+  assert.ok((await requests()).slice(offset).every(r=>!r.selectedDecision))
   await panel.getByRole('button',{name:'新对话',exact:true}).click()
   await panel.locator('.ai-msg-user').first().waitFor({state:'detached'})
   assert.equal(await chips.count(),0)

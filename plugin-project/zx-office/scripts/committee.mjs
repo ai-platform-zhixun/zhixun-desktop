@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 
+import {wordTemplates} from '../src/word-templates.ts'
 import {wordPacks,validateCatalog} from '../src/office-skills.ts'
 validateCatalog()
 const packs=wordPacks({})
@@ -12,6 +13,13 @@ const reviewSha=process.env.ZX_REVIEW_LOCAL_SHA256
 export const reviewMaster=readFileSync(new URL(reviewSha?'../.evidence/open-source-review.docx':'../src/templates/open-source-review/template.docx',import.meta.url))
 if(reviewSha&&createHash('sha256').update(reviewMaster).digest('hex')!==reviewSha.toLowerCase())throw Error('本地开源评估母版摘要不匹配')
 if(local&&createHash('sha256').update(bytes).digest('hex')!==local.toLowerCase())throw Error('本地纪要母版摘要不匹配')
+
+const masters=new Map([['committee-minutes',bytes],['open-source-review',reviewMaster]])
+for(const {id} of wordTemplates){
+  const content=masters.get(id)
+  if(!content||content.readUInt32LE(0)!==0x04034b50||!content.includes('word/document.xml'))
+    throw Error('缺少有效的 Word 母版 '+id)
+}
 
 export function withCommittee(file,source,replace){
   const change=(from,to)=>{source=replace(source,from,to)}

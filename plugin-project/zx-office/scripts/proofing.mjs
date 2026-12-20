@@ -4,6 +4,83 @@ const entry=JSON.stringify(resolve(import.meta.dirname,'../src/word-proof.tsx').
 export function withProofing(file,code,replace){
   if(!file.includes('/apps/docs/src/renderer/'))return code
   const change=(a,b)=>{code=replace(code,a,b)}
+  if(file.endsWith('/apps/docs/src/renderer/App.tsx')){
+    change('  AI_REWRITE_ACK_KEY,\n','')
+    const start=code.indexOf('  // Review > Editor,')
+    const end=code.indexOf('  // "has unsaved changes"',start)
+    if(start<0||end<0)throw Error('Missing Word proofread action')
+    change(code.slice(start,end),`  const runAiProofread = useCallback(() => {
+    const ed=editorRef.current
+    if(!ed||ed.isDestroyed||!ed.state.doc.textContent.trim())return
+    setShowAi(true)
+    setAiPresetRaw({text:'',nonce:Date.now(),proof:{doc:ed.state.doc,selection:ed.state.selection}})
+  }, [])
+
+`)
+    change("      // Word's Editor / Translate start working as soon as they're clicked",
+      '      if(text===null)return runAiProofread()')
+  }
+  if(file.endsWith('/apps/docs/src/renderer/components/ribbon-tabs.tsx')){
+    // Retain the native language menu and icon assets. Review keeps Word spelling.
+    const cut=(from,to)=>{
+      const start=code.indexOf(from),end=code.indexOf(to,start+1)
+      if(start<0||end<0)throw Error('Missing ribbon boundary '+from)
+      const part=code.slice(start,end)
+      change(part,'')
+      return part
+    }
+    change('  hostOwnsAi,\n','')
+    cut('/** One-time "AI rewrites','export type { BalloonMode')
+    cut('  // One-time acknowledgement before','  return (\n    <>\n      {/* Word: Proofing')
+    change('      {/* Word: Proofing (Editor) sits leftmost */}\n','')
+    cut('          <button\n            className="rb-big"\n            disabled={!hasDoc}\n            data-tip={`${t(\'ribbonEditorTip\')}', '          <button\n            className={`rb-big ${spellcheck')
+    const start=code.indexOf('data-tip={`${t(\'ribbonTranslateTip\')}')
+    if(start<0)throw Error('Missing translation menu')
+    const block=code.slice(code.lastIndexOf('      <div className="ribbon-group">',start),code.indexOf('      <div className="ribbon-group">',start))
+    change(block,'')
+    code=code.replaceAll('${aiCreditNote()}','')
+    if(/aiCreditNote|confirmAiRewrite|hasRangeSelection/.test(code))throw Error('Obsolete review actions remain')
+    const menu=block.slice(block.indexOf('<div className="rb-split-wrap">'),block.indexOf('\n        </div>'))
+      .replace('className="rb-big"','className="rb-big ai-entry"')
+      .replace('disabled={!hasDoc}','disabled={disabled}')
+      .replace('data-tip={`${t(\'ribbonTranslateTip\')}${aiCreditNote()}`}','data-tip={t("ribbonTranslateTip")}')
+      .replace("t('ribbonTranslate')","label")
+      .replace('hasRangeSelection()', '!editor.state.selection.empty')
+      .replace('confirmAiRewrite()', "window.confirm(t('ribbonAiRewriteConfirm'))")
+    code+=`
+export function WordReviewActions({editor,disabled,dropdown,setDropdown,onAiPreset}){
+  const {lang,t}=useI18n()
+  const zh=lang.startsWith('zh')
+  const label=zh?'AI 翻译':'AI Translate'
+  const proof=zh?'AI 校对':'AI Proofread'
+  return <>
+    <button className="rb-big ai-entry" disabled={disabled} data-tip={proof+' · F7'} onClick={()=>onAiPreset(null)}>
+      <span className="rb-big-icon"><span className="ai-feature-icon" aria-hidden="true">
+        <img src={iconEditor} width={22} height={22} alt="" />
+      </span></span>
+      <span>{proof}</span>
+    </button>
+    ${menu}
+  </>
+}
+`
+  }
+  if(file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')){
+    change('  ReviewTab,','  ReviewTab, WordReviewActions,')
+    const polish="                  <span>{t('aiPolishBtn')}</span>\n                </button>"
+    change(polish,polish+`
+                <WordReviewActions editor={editor} disabled={docEmpty} dropdown={dropdown}
+                  setDropdown={setDropdown} onAiPreset={onAiPreset} />`)
+  }
+  if(/\/apps\/docs\/src\/renderer\/i18n\/ribbon\/[\w-]+\.ts$/.test(file)){
+    const zh=/\/zh(-TW)?\.ts$/.test(file)
+    if(!code.includes('ribbonAiCreditNote:'))return code
+    const start=code.indexOf('  ribbonAiCreditNote:')
+    const end=code.indexOf('  ribbonTabHome:',start)
+    if(start<0||end<0)throw Error('Missing rewrite confirmation')
+    change(code.slice(start,end),'  ribbonAiRewriteConfirm: '+JSON.stringify(zh?
+      '将翻译并替换全文，修改会保留为修订。要继续吗？':'Translate and replace the entire document with tracked changes?')+',\n')
+  }
   if(file.endsWith('/components/AiAskPopover.tsx')){
     // A local selection belongs to one send. Never enqueue it for a later cursor position.
     change('  const hostAi = hostOwnsAi()', '  const hostAi = hostOwnsAi() || !editor.state.selection.empty')
@@ -41,21 +118,28 @@ export function withProofing(file,code,replace){
     // plain-language edits and refuse changes before the first transaction.
     change('      replaceInlineRange(editor, range.from, range.to, nodes, track)',`      const only=editor.storage.aiScopeGuard.only
       if(only?.edit){
-        const text=nodes.map(n=>n.textContent).join('')
+        let text=nodes.map(n=>n.textContent).join('')
         const original=doc.textBetween(range.from,range.to)
+        const slot=editor.storage.aiScopeGuard.writing?.slot
+        if(slot){
+          try{text=slotText(original,text,slot)}catch(error){
+            only.reason=error.message
+            return fail(t('aiSumReplaceSelection'),only.reason)
+          }
+        }
         const reason=original===text?'原句没有变化。':only.polish&&nodes.some(n=>!n.isText)
           ?'请选择普通文字。':only.polish?rewriteWarning(original,text,only.expand):''
         if(reason){
           only.reason=reason
           return fail(t('aiSumReplaceSelection'),reason)
         }
-        if(only.polish&&anchor?.isText){
+        if((only.polish||slot)&&anchor?.isText&&nodes.every(n=>n.isText)){
           const marks=anchor.marks.filter(m=>!REVISION_MARK_TYPES.has(m.type.name))
           nodes.splice(0,nodes.length,schema.text(text,marks))
         }
       }
       replaceInlineRange(editor, range.from, range.to, nodes, track)`)
-    return 'import {rewriteWarning} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
+    return 'import {slotText} from '+entry.replace('word-proof.tsx','word-draft.ts')+'\nimport {rewriteWarning} from '+entry.replace('word-proof.tsx','word-language.ts')+'\n'+code
   }
   if(file.endsWith('/ai/docs-skill.ts')){
     change('      return buildDocContext(',`      const only=editor.storage.aiScopeGuard.only
@@ -109,6 +193,11 @@ async function zxExecute(editor,call,setup,execute){
     change("skill: composeSkills('docs+files+skills', '', [","skill: proofSkill(()=>editorRef.current,composeSkills,'docs+files+skills', '', [")
     const busy='const [busy, setBusy] = useState(false)'
     change('          const finalText = notice.current || (truncated',`          const target=editorRef.current.storage.aiScopeGuard.only
+          const references=editorRef.current.storage.aiScopeGuard.writing?.references
+          if(references&&!cancelled&&!notice.current){
+            const checked=checkedReply(baseText,references)
+            if(checked!==baseText)notice.current=checked
+          }
           if(!target?.edit&&(target||editorRef.current.storage.aiScopeGuard.writing)&&!cancelled&&safeReply(baseText)!==baseText)
             notice.current=lastMutation.current?'已修改，请核对正文。':safeReply(baseText)
           if(target?.edit&&!cancelled){
@@ -128,7 +217,8 @@ async function zxExecute(editor,call,setup,execute){
   const zxLastScope=useRef(null)
   const zxPreviousStrict=useRef(false)
   const [zxScopeNotice,zxScopeMessage]=useState('')
-  const zxProof=useWordProof(editor,busy||zxOnly,zxScopeNotice,()=>zxScopeMessage(''))
+  const zxProof=useWordProof(editor,busy,zxScopeNotice,()=>zxScopeMessage(''),
+    (from,to,value)=>zxAdoptText(editor,from,to,value,{author:'智询',zxTurn:crypto.randomUUID()},closeHistory))
   useEffect(()=>{
     const reset=()=>{zxSetRead('nearby');zxScopeMessage('')}
     reset()
@@ -204,7 +294,7 @@ async function zxExecute(editor,call,setup,execute){
             window.zxNoHistory=true
           }
           if(job&&run?.mode==='assessment')window.zxAssessment={run:job.run,data:run.assessment}
-          if(!selection.empty){
+          if(!selection.empty&&!sourcesOnly){
             const {from,to}=selection
             const mixed=intent==='edit'&&selection.$from.sameParent(selection.$to)&&mixedFonts(doc.slice(from,to).content.content)
             if(mixed)zxScopeMessage('选区格式不一致，请分段选取后再修改。')
@@ -216,6 +306,8 @@ async function zxExecute(editor,call,setup,execute){
                 unsafeBlock?'请逐段选择需要展开的原文。':undefined}
           }
           if(run)editor.storage.aiScopeGuard.writing=run
+          editor.storage.aiScopeGuard.review=!!doc.textContent.trim()&&run?.mode!=='minutes'&&run?.mode!=='assessment'&&
+            /润色|翻译|译成|译为|精简|压缩|扩写|polish|translate/i.test(displayInstruction)
           return loop.run(prompt+(run?.context??''),images)
         }catch(err){
           if(zxJob.current!==job)return
@@ -228,8 +320,12 @@ async function zxExecute(editor,call,setup,execute){
     change('      {zxUnified&&zxControls()}',`      {zxUnified&&zxControls()}
       {zxAssist.view}
       {zxProof.view}`)
-    change('          <AiPanelSideButton',`          {zxProof.button}
-          <AiPanelSideButton`)
+    change('    if (!preset) return',`    if (!preset) return
+    if(preset.proof){
+      if(zxOnly&&preset.proof.selection.empty)zxScopeMessage('请先选中要校对的文字。')
+      else void zxProof.proof(preset.proof)
+      return
+    }`)
     change("              {t(docEmpty ? 'aiEmptyDraftTitle' : 'aiEmptyTitle')}",
       "              {hasScopeSelection?'处理选中文字':zxMinutesStart?'根据材料起草纪要':docEmpty?(zxCards.length?'根据材料起草':'起草新文稿'):t('aiEmptyTitle')}")
     change("              {t(docEmpty ? 'aiEmptyDraftBody1' : 'aiEmptyBody1')}",
@@ -259,7 +355,7 @@ async function zxExecute(editor,call,setup,execute){
     change('  if (!open) {',`  const zxAssist=useWordAssist({editor,filePath,only:zxOnly,busy:busy||zxProof.checking,manual:attachedSkills,minutes,
     workspace:zxSpace?.workspace??'',session:zxId,tracking:trackChanges,
     commit:(from,to,value,zxTurn)=>zxAdoptText(editor,from,to,value,
-      trackChangesRef.current?{author:aiRevisionAuthor(),zxTurn}:undefined,closeHistory),
+      {author:'智询',zxTurn},closeHistory),
     draft:zxDraft,expandPanel:onExpand,enabled:zxUnified&&new URL(location.href).searchParams.get('zxEvidence')==='1'})
   const zxMinutesStart=zxAssist.enabled&&minutes.active&&minutes.enabled&&!zxOnly
   const zxCards=[...attachments,...zxAssist.cards]
@@ -288,7 +384,7 @@ async function zxExecute(editor,call,setup,execute){
     change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')
     change('        <GensparkMark size={22} />\n      </button>', '        <GensparkMark size={22} />\n      </button></>')
     return "import {closeHistory} from '@tiptap/pm/history'\nimport {zxAdoptText} from './protocol'\n"+
-      "import {attachmentsOnly,requiresSelection,safeReply} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
+      "import {attachmentsOnly,requiresSelection,safeReply,checkedReply,interruptedWrite} from "+entry.replace('word-proof.tsx','word-draft.ts')+"\nimport {useWordAssist} from "+entry.replace('word-proof.tsx','word-assist.tsx')+"\n"+
       'import {selectionIntent,selectionReadScope,mixedFonts,editReceipt,expandsSelection} from '+entry.replace('word-proof.tsx','word-selection.ts')+'\n'+
       'import {useWordProof,proofSkill,clearSelectionRun} from '+entry+'\n'+code
   }

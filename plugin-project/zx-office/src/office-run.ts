@@ -1,5 +1,5 @@
 import type {Editor} from './office-skills.ts'
-import {profiles} from './office-policy.ts'
+import {permitsTool} from './office-policy.ts'
 
 type Tool={name:string}
 type Cell={address:string;value:unknown}
@@ -68,8 +68,7 @@ export class OfficeRun{
     return (this.readOnly?'\n本轮只读，仅说明发现或建议，不修改文件。':'')+this.deps.rules
   }
   private allowed(name:string){
-    const owner=profiles.find(p=>p.tool===name)
-    if(owner&&(this.deps.kind!=='docs'||owner.template!==this.deps.template))return false
+    if(!permitsTool(this.deps.kind,this.deps.template,name))return false
     return !this.readOnly||name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name)
   }
   offer<T extends Tool>(tools:readonly T[]){
@@ -103,7 +102,7 @@ export class OfficeRun{
       if(this.deps.kind==='sheets')this.sheetRead=result.zxReadback
     }
   }
-  finish(text:string,status:'done'|'cancelled'|'failed'|'limited'){
+  finish(text:string,status:'done'|'cancelled'|'failed'|'limited',paragraph=false){
     if(this.closed)return text
     const read=this.sheetRead
     this.sheetRead=undefined
@@ -116,6 +115,7 @@ export class OfficeRun{
     if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('zx-office-receipt',{detail:receipt}))
     if(status==='cancelled'||status==='failed')return text
     if(this.blocked)return this.changes?'权限或模板已变化，后续操作已停止。请核对已有修改。':'权限或模板已变化，本轮未写入，请重新发送。'
+    if(paragraph&&this.deps.kind==='docs'&&this.changes===1&&status==='done')return '正文已写入，请核对后保存。'
     if(read)return sheetResult(read,this.errors>0||status==='limited')
     if(!this.changes&&(wrote.test(text)||saved.test(text)))return '本轮没有收到编辑器的修改回执，请核对当前内容。'
     if(this.changes&&saved.test(text))return '编辑器已应用修改。请通过文件菜单确认保存状态。'

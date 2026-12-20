@@ -1,5 +1,7 @@
 # zx-office 文档工作台
 
+- Word 校对和翻译复用开始页 AI 组与已有建议侧栏。修改校对、选区或修订时运行 `node scripts/native-test.mjs --proof`，再以隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --word-review`。用 Word 打开输出副本，核对智询署名、手写不被连带追踪、接受与拒绝的正文及选区外文字。启动条件同现有集成验收。模板与共享工具的接入检查见[专业模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。
+
 - Word、Excel、PPT 供一名员工独立处理本地文件。认证、模型配置和正式部署沿用宿主。验收以本人在本地创建、编辑、另存、用目标办公软件复核为准。覆盖本地只读、文件占用、外部修改和恢复。另行开展的部署验证和用户研究不作为本地操作前提。
 - 桌面专项验收用 `node scripts/desktop-test.mjs --integrated --live --models` 等对应命令，仅依赖被测办公插件和宿主。装有数图与代码知识工作台的整合预览追加 `--workbenches` 验证跨工作台切换。仅联测需要配置代码知识仓库。
 - 隔离工作树执行 PPT 原生写入前，检查工作树 `apps/desktop/.desktop-build/targets/win-x64/runtime/primary-runtime/dependencies/python/python.exe`。文稿校验依赖配套离线运行时，缺失时复用已验证的本机版本，不跳过校验。运行三端历史回访专项前，先用 `node scripts/native-test.mjs --sheets` 和 `node scripts/native-test.mjs --slides --review-edits` 生成合成文件。

@@ -39,13 +39,21 @@ export function withWordSessions(source,replace){
         }
         return loop.run(prompt, images)`)
   after("          if (!cancelled) window.dispatchEvent(new Event('ai-docs-run-done'))",`          if(zxUnified){
-            const receipt=lastMutation.current&&!editorRef.current.storage.aiScopeGuard.only?.edit?'已应用，未保存。':''
-            const failed=runToolsRef.current.some(tool=>tool.isError)?'部分操作未完成，请核对文档。':''
+            const complete=!!lastMutation.current&&editorRef.current.storage.aiScopeGuard.writing?.paragraph&&!cancelled
+            const receipt=!complete&&lastMutation.current&&!editorRef.current.storage.aiScopeGuard.only?.edit?'已应用，未保存。':''
+            const failed=!complete&&runToolsRef.current.some(tool=>tool.isError)?'部分操作未完成，请核对文档。':''
             zxEnd([finalText,failed,receipt].filter(Boolean).join('\\n\\n'),cancelled&&!notice.current&&!receipt)
           }`)
   change('        onText: (text) => patchLastAssistant({ text }),',
-    '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
-  after('        onError: (error) => {',`          if(zxUnified)zxEnd(editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')??(lastMutation.current?'生成失败，已有修改未保存。':'生成失败，请重试。'))`)
+    '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
+  after('        onError: (error) => {',`          const outcome=editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')||
+            interruptedWrite(lastMutation.current,editorRef.current.state.doc,runSnapshotRef.current)
+          if(zxUnified)zxEnd(outcome||'生成失败，请重试。')
+          if(outcome){
+            patchLastAssistant(last=>({text:outcome,streaming:false,tools:last.tools?.filter(t=>!t.running),snapshot:runSnapshotRef.current??undefined}))
+            setBusy(false)
+            return
+          }`)
   change('import { IconNewChat, IconSidebarCollapse }','import { IconClock, IconNewChat, IconSidebarCollapse }')
   change('          {(chat.length > 0 || historicChat.length > 0) && (',`          {zxUnified&&zxHistoryButton()}
           {(zxUnified || chat.length > 0 || historicChat.length > 0) && (`)
