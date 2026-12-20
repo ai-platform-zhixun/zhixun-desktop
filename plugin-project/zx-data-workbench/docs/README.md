@@ -1,25 +1,23 @@
-# 数据知识工作台
+# 业务本体工作台
 
-2026-12-21 · [第四版 PRD 评审稿](DATA-WORKBENCH-PRD.md)。数据建模、业务建模、知识抽取、图谱探索、知识验证共用一个项目和一套业务本体。可以先定义业务、先给表、先核材料，也可从问题与用例起步。兼容宿主只安装本工作台即可完成本地任务，跨工作台联动单独验收。当前目录只收录文档，没有可安装插件。
+简称“本体工作台”，原名“数据知识工作台”。[第五版 PRD 评审稿](DATA-WORKBENCH-PRD.md)于 2026-12-21 更新。先连接一套获准的数据库，AI 提出业务对象、关系与规则，员工补齐定义，用独立凭证验证，再保存可随业务演进的版本。兼容智询宿主仅安装本工作台即可完成本职任务。
 
-**2026-12-21 独立整合验证。** 原单文件版保留。新增的本机目录版贯通 KnowFlow 画布与指标试算、OpenMetadata 快照校验、OWL 草稿和 Ontop 样本查询。见[操作证据与边界](canvas-pilot.md#整合验证与未覆盖项)。源码样品、可执行文件与验收截图只留在开发资料目录。尚未发布正式插件。
+**当前进度**　正式插件尚未开发。独立研究样品已跑过 KnowFlow 画布与试算、OpenMetadata 快照、OWL 草稿和 Ontop 样本查询。AI 只验证过模拟接口。详见[操作证据与边界](canvas-pilot.md#整合验证与未覆盖项)。沿用原技术目录，便于从旧文档访问。
 
-| 想了解什么 | 阅读入口 |
+| 评审问题 | 阅读入口 |
 | --- | --- |
-| 五种模式怎样开始、切换和保存 | [入口与流程](DATA-WORKBENCH-PRD.md#五种工作模式) · [六表贯通案例](DATA-WORKBENCH-PRD.md#一项业务问题如何走完工作台) |
-| 哪些内容只维护一次，怎样避免定义和实例混用 | [共用业务本体](DATA-WORKBENCH-PRD.md#一个项目如何共用一套业务本体) · [变更与重验](DATA-WORKBENCH-PRD.md#一次确认锁定哪些依据) |
-| 哪些组件有实测依据，哪些需要先试接 | [开源复用决策](DATA-WORKBENCH-PRD.md#哪些能力能直接用) · [TrustGraph 适配限制](DATA-WORKBENCH-PRD.md#知识抽取的开源适配边界) · [两项组件试验](DATA-WORKBENCH-PRD.md#两项开源组件试验) |
-| 先做哪些功能，如何验收五种模式 | [分期边界](DATA-WORKBENCH-PRD.md#首期边界与成果) · [A18–A27](DATA-WORKBENCH-PRD.md#五种模式与共用本体的新增验收) |
-| 交给谁使用，拿到哪些成果，怎样验收 | [产品需求文档](DATA-WORKBENCH-PRD.md) |
-| 只安装本工作台能完成什么 | [独立运行的验收边界](DATA-WORKBENCH-PRD.md#独立运行的验收边界) · [可选联动单独验收](DATA-WORKBENCH-PRD.md#可选联动单独验收) |
-| 如何从表得到客户、订单和归属关系 | [自动构建业务本体](DATA-WORKBENCH-PRD.md#自动构建业务本体) |
-| 改一条连线怎样发现分户错误或重复计数 | [语义模型画布](DATA-WORKBENCH-PRD.md#语义模型画布) · [改线前后对照](DATA-WORKBENCH-PRD.md#一次改线应看到什么) |
-| 样本查证与真实源库查询各能回答什么 | [虚拟知识图谱](DATA-WORKBENCH-PRD.md#虚拟知识图谱) · [独立试点](DATA-WORKBENCH-PRD.md#目录和虚拟查询的独立试点) |
-| OpenMetadata、KnowFlow Analytics 和智询现有工作台分别能提供什么 | [复用与自研清单](DATA-WORKBENCH-PRD.md#复用与自研清单) |
-| 哪些地方直接改开源项目，怎么验证确实复用了实现 | [开源实现与改造边界](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现) |
-| 已有目录的单位如何减少重复建模 | [离线交接与对账](DATA-WORKBENCH-PRD.md#已有目录怎样交给工作台) |
-| 怎样判断接入平台是否值得 | [试点对照与决策条件](DATA-WORKBENCH-PRD.md#怎样判定复用值得继续) |
-| 一张可信的数据语义图需要哪些证据 | [从三张表到一张语义图](DATA-WORKBENCH-PRD.md#从三张表到一张语义图) |
+| 员工如何从一套陌生库开始 | [首期成果](DATA-WORKBENCH-PRD.md#首期边界与成果) · [六步操作](DATA-WORKBENCH-PRD.md#一项业务问题如何走完工作台) · [读取范围](DATA-WORKBENCH-PRD.md#从数据库取得可复核的事实) |
+| 多张表怎样归纳成一个客户 | [AI 归纳](DATA-WORKBENCH-PRD.md#自动构建业务本体) · [业务专家复核](DATA-WORKBENCH-PRD.md#人工补充和验证) · [语义模型画布](DATA-WORKBENCH-PRD.md#语义模型画布) |
+| 换系统以后哪些成果还能用 | [定义与绑定](DATA-WORKBENCH-PRD.md#一个项目如何共用一套业务本体) · [换源验收](DATA-WORKBENCH-PRD.md#换一套业务系统还剩下什么) |
+| 哪些开源实现先改，哪些留待试点 | [适配清单及源码](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现) · [选型实验](ONTOLOGY-SCENARIOS.md#两项开源组件试验) |
+| 五种模式怎样独立运行和扩展 | [单台运行](DATA-WORKBENCH-PRD.md#独立运行的验收边界) · [后续模式](DATA-WORKBENCH-PRD.md#五种工作模式的演进) · [可选联动](ONTOLOGY-SCENARIOS.md#可选联动单独验收) |
+| 如何发现总额正确、归属错误 | [三表反例](DATA-WORKBENCH-PRD.md#从三张表到一张语义图) · [六表样本](DATA-WORKBENCH-PRD.md#六表验收数据) |
+| 如何判断 AI 是否真正减少返工 | [F1–F10 验收与价值试点](DATA-WORKBENCH-PRD.md#如何验收和决定是否继续) · [原有场景库](ONTOLOGY-SCENARIOS.md) |
+
+## 研究依据
+
+| 研究问题 | 证据 |
+| --- | --- |
 | KnowWork 如何建模，开源代码和同类产品各自证明了什么 | [可行性与产品对照](feasibility.md) |
 | OpenMetadata 如何构建本体、血缘和知识图谱，智询先复用哪些能力 | [源码研究与复用建议](openmetadata.md) |
 | Ontop 能自动生成哪些本体内容，虚拟查询何时会算错 | [源码、合成库实测与选型建议](ontop.md) |
