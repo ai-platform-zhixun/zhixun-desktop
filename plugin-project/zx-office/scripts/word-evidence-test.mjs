@@ -487,7 +487,7 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   await editor.getByText('会议仅同意',{exact:false}).first().waitFor()
   assert.ok((await body()).includes(summary))
   assert.equal(await body(),filled)
-  await panel.locator('.ai-msg-historic .ai-attachment-card').nth(1).waitFor()
+  await panel.locator('.ai-msg-historic .ai-attachment-card').nth(1).waitFor({state:'attached'})
   await panel.screenshot({path:join(out,'draft-reopened.png')})
   assert.equal(await panel.locator('.ai-attachments .ai-attachment-card').count(),0)
   assert.equal(await digest(saved),sha)

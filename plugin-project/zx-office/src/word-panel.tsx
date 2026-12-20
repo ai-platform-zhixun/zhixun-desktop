@@ -166,6 +166,16 @@
     lastAttachmentsRef.current=[]
     lastScopeRef.current=null
     lastInstructionRef.current=''
+    const path=filePath||''
+    const first=prior&&!prior.path&&path
+    // Capture the saved identity while the file is current. A subsequent new
+    // document cancels rendering, not the link for an already completed save.
+    if(first){
+      zxSaving.current=Promise.all([zxSaving.current,window.desktop.zxHistory({op:'document',file:path})])
+        .then(async([,doc])=>{
+          await zxCall({...prior,path,doc,op:'bind',previous:prior.doc,firstSave:true})
+        }).catch(()=>zxReport('已保存文件，未能关联原对话。请核对本文历史。'))
+    }
     try{
       await zxSaving.current
       if(seq!==zxSeq.current)return
@@ -174,18 +184,13 @@
       zxSetSpace(space)
       const {workspace}=space
       if(!workspace)return
-      const path=filePath||''
       const doc=path?await window.desktop.zxHistory({op:'document',file:path}):zxDraft
       if(seq!==zxSeq.current)return
       const scope={workspace,doc,path,session:''}
-      const first=prior&&!prior.path&&path&&prior.workspace===workspace
-      if(first){
-        await zxCall({...scope,op:'bind',previous:prior.doc,session:prior.session,firstSave:true})
-      }
       const {rows,source}=await zxCall<{rows:ZxRow[];source?:string}>({...scope,op:'list'})
       if(seq!==zxSeq.current)return
       zxSetRows(rows)
-      const selected=source??pick??(first?prior.session:rows.find(row=>row.lastUsed)?.id??rows[0]?.id??'')
+      const selected=source??pick??(first&&prior.workspace===workspace?prior.session:rows.find(row=>row.lastUsed)?.id??rows[0]?.id??'')
       zxSelect(selected)
       scope.session=selected
       if(selected){

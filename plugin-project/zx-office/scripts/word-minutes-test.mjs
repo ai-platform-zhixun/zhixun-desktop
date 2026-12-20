@@ -220,6 +220,13 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       await check(1)
       assert.equal(await chips.count(),0)
       assert.equal(await panel.locator('.ai-msg-user .ai-attachment-card').count(),2)
+      if(replay){
+        await page.evaluate(()=>{window.delaySaveReceipt=true})
+        await save('fast-switch')
+        await click('新建')
+        await page.waitForFunction(()=>window.boundAfterSave,null,{timeout:5500})
+        console.log('PASS first-save history survives immediate switch with delayed receipt')
+      }
       console.log('PASS conversational details without uploads, undo, clarification, conflict and source replacement')
     }
     if(part==='complete'||part==='staged'){

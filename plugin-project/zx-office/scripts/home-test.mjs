@@ -110,7 +110,11 @@ try {
             sessions.set(input.doc,[{id:session,workspace:'fixture',title:'试写'}])
             return Response.json({value:{session,run:crypto.randomUUID()}})
           }
-          if(input.op==='bind')sessions.set(input.doc,sessions.get(input.previous)??[])
+          if(input.op==='saved'&&window.delaySaveReceipt)await new Promise(resolve=>setTimeout(resolve,1600))
+          if(input.op==='bind'){
+            sessions.set(input.doc,sessions.get(input.previous)??[])
+            window.boundAfterSave=input.firstSave&&sessions.get(input.doc).length>0
+          }
           if(['check','finish','cancel','bind','saved','progress'].includes(input.op))return Response.json({value:true})
         }
         return input.op==='officeSkills'?Response.json({value:await window.fixtureSkill(input.name)}):previous(url,init)
