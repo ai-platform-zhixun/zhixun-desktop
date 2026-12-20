@@ -50,3 +50,31 @@ export function askRecovery(port:MessagePort, name:string, newer:boolean) {
   try { modal.showModal() } catch { cancel() }
   return cancel
 }
+
+/** The home view is visible while its editor is hidden. Escape never authorizes a save. */
+export function askBeforeNew(name:string){
+  return new Promise<'save'|'copy'|'cancel'>(resolve=>{
+    const modal=document.createElement('dialog')
+    modal.className='zx-reply-dialog zx-recovery-dialog'
+    const title=document.createElement('strong')
+    title.textContent='保存当前修改？'
+    modal.setAttribute('aria-label',title.textContent)
+    const detail=document.createElement('p')
+    detail.textContent='“'+name+'”有未保存的修改。另存为可以保留原文件。'
+    const actions=document.createElement('div')
+    for(const [action,label] of [['cancel','取消'],['copy','另存为并新建'],['save','保存并新建']]){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent=label
+      button.onclick=()=>modal.close(action)
+      actions.append(button)
+    }
+    modal.append(title,detail,actions)
+    modal.onclose=()=>{
+      modal.remove()
+      resolve(modal.returnValue==='save'||modal.returnValue==='copy'?modal.returnValue:'cancel')
+    }
+    document.body.append(modal)
+    try{modal.showModal()}catch{modal.remove();resolve('cancel')}
+  })
+}

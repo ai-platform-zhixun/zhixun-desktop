@@ -8,6 +8,7 @@ import { version } from './version.mjs'
 import { singleDocument, singleDocumentPreload } from './single-document.mjs'
 import { withMindMap } from './mind-map.mjs'
 import { withWordSessions } from './word-sessions.mjs'
+import {withWordStart} from './word-start.mjs'
 import { withHistory } from './history.mjs'
 import {withDisk} from './disk.mjs'
 import { withProofing } from './proofing.mjs'
@@ -98,6 +99,7 @@ const adapter = {
     }
     source = singleDocument(file,source,replace)
     source = withCommittee(file,source,replace)
+    source = withWordStart(file,source,replace)
     source = withHistory(file,source,replace)
     source = withDisk(file,source,replace)
     if(!file.endsWith('/AiPanel.tsx'))source=withProofing(file,source,replace)
@@ -290,7 +292,9 @@ for (const app of ['docs','sheets','slides','shell']) {
       }
       else {
         const hook='    writeRecoveryCopy: (path, data) => ipcRenderer.invoke("docs:write-recovery", path, data),'
-        await writeFile(output,replace(localPreload(singleDocumentPreload(await readFile(input,'utf8'),replace),'docs'),hook,hook+`
+        const code=replace(await readFile(input,'utf8'),'saveDocxNew: (defaultName, data) => ipcRenderer.invoke("docs:save-new", defaultName, data)',
+          'saveDocxNew: (defaultName, data, draft) => ipcRenderer.invoke("docs:save-new", defaultName, data, draft)')
+        await writeFile(output,replace(localPreload(singleDocumentPreload(code,replace),'docs'),hook,hook+`
     zxCatalog: () => ipcRenderer.invoke("docs:zx-catalog"),
     zxDisk: path => ipcRenderer.invoke("docs:zx-disk",path),
     zxPick: () => ipcRenderer.invoke("docs:zx-pick"),

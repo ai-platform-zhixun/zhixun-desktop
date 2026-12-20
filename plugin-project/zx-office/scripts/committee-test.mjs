@@ -186,7 +186,7 @@ export async function verifyMinutes({page,out,app}){
     assert.match(await ed.innerText(),/【主持人】/)
     await goHome(page)
     await home.locator('.wh-quick').getByRole('button',{name:skillName,exact:true}).click()
-    await home.getByRole('alert').filter({hasText:'请先保存'}).waitFor()
+    await page.getByRole('dialog',{name:'保存当前修改？'}).getByRole('button',{name:'取消'}).click()
     await home.locator('.wh-resume').click()
     assert.match(await ed.innerText(),/测试丁/)
   }

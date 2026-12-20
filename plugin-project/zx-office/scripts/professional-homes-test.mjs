@@ -1,4 +1,5 @@
 import {join} from 'node:path'
+import {verifyWordStart} from './word-start-test.mjs'
 import assert from 'node:assert/strict'
 import {goHome} from './office-actions.mjs'
 
@@ -24,15 +25,7 @@ export async function professionalHomes(page,app,out){
       const body=page.frameLocator('iframe.zx-office-frame:visible').locator('.ProseMirror').first()
       await body.waitFor()
       assert.equal((await body.innerText()).trim(),'')
-      await body.focus()
-      await page.keyboard.type('NEW-DOC')
-      await page.locator('.zx-status').getByText('未保存').waitFor()
-      await goHome(page)
-      await home.locator('.wh-quick').getByRole('button',{name:'技术架构委员会会议纪要',exact:true}).click()
-      await home.getByRole('alert').filter({hasText:'请先保存'}).waitFor()
-      await home.locator('.wh-resume').click()
-      assert.match(await body.innerText(),/NEW-DOC/)
-      console.log('PASS first visit, blank document, dirty protection and return to the same draft')
+      await verifyWordStart({page,out,home,click,body})
       return
     }
     for(const [width,scheme] of [[390,'light'],[610,'dark'],[1024,'dark'],[1440,'light']]){

@@ -1,4 +1,5 @@
 // Added to the pinned GenOffice renderer at build time for the local zx-office preview.
+import { showToast as zxToast } from './components/toast-bus'
 import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
 import { registerAiBusy } from './editor/ai-busy'
@@ -53,6 +54,32 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         if(document.documentElement.hasAttribute('data-zx-writing'))throw Error('请等待智询写作完成。')
         return !window.dispatchEvent(new CustomEvent('zx-compose',{detail:data.key,cancelable:true}))
       }
+      case 'prepare-new': {
+        if(ctx.saveInFlightRef.current||editor.view.composing||zxLoading()||
+          document.documentElement.hasAttribute('data-zx-writing'))throw Error('请等待当前文档处理完成。')
+        if((ctx.doc.filePath||'')!==(data.path||''))throw Error('当前文档已经切换，请重新选择。')
+        if(!zxDirty(ctx))return true
+        const draft=!ctx.doc.filePath
+        if(!draft&&data.choice!=='save'&&data.choice!=='copy')throw Error('文档有新的修改，请重新选择保存方式。')
+        const ok=draft?await save(ctx,false,true,undefined,undefined,true):await save(ctx,data.choice==='copy')
+        if(!ok){
+          if(data.choice==='copy')throw Error('未完成另存，当前稿件已保留。')
+          throw Error('保存失败，当前稿件已保留。请继续编辑并另存为。')
+        }
+        // The native save can succeed with a stale snapshot. Wait for the new
+        // file identity, then recheck unsaved edits before permitting a swap.
+        await new Promise(resolve=>setTimeout(resolve,0))
+        const live=deps.getCtx()
+        if(!live.doc?.filePath||live.editor!==editor||live.saveIncompleteRef.current||zxDirty(live)||
+          live.saveInFlightRef.current||editor.view.composing||zxLoading()||document.documentElement.hasAttribute('data-zx-writing'))
+          throw Error('文档仍有未保存的修改，请继续编辑后重试。')
+        if(draft){
+          const files=await window.desktop.getRecentFiles()
+          if(!files.includes(live.doc.filePath))throw Error('草稿已保存，但最近文件未更新。请继续编辑并另存到指定位置。')
+          zxToast('上一份文稿已存为本机草稿，可从“最近文件”打开。')
+        }
+        return true
+      }
       case 'draft': {
         const text=data.text
         if(zxDirty(ctx)||ctx.saveInFlightRef.current||editor.view.composing||zxLoading()||
@@ -62,17 +89,20 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         // Use text nodes only. Markup from conversations must never become executable HTML.
         const palette={notice:'B32625',report:'214A80',research:'116861',plain:'222222'}
         const tone=typeof data.tone==='string'&&Object.hasOwn(palette,data.tone)?palette[data.tone as keyof typeof palette]:undefined
-        const content=text.split(/\r?\n/).map(line=>{
+        const blocks=text.split(/\r?\n/).map(line=>{
           const heading=/^(#{1,6})\s+(.+)$/.exec(line)
-          const value=heading?heading[2]:line.replace(/^[-*]\s+/,'• ')
-          const {schema}=editor.state
-          const node=heading?schema.nodes.docHeading:schema.nodes.docParagraph
-          if(tone&&heading){
-            const level=heading[1].length
+          return heading?{type:'docHeading',attrs:{level:heading[1].length},value:heading[2]}:
+            {type:'docParagraph',attrs:{},value:line.replace(/^[-*]\s+/,'• ')}
+        })
+        const {schema}=editor.state
+        const content=formatDraft(blocks,!tone).map(({type,attrs,value})=>{
+          const node=schema.nodes[type]
+          if(tone&&type==='docHeading'){
+            const level=Number(attrs.level)
             const style=schema.marks.docTextStyle.create({bold:true,color:level>1&&tone===palette.notice?palette.plain:tone})
             return node.createChecked({level,align:level===1?'center':'left'},schema.text(value,[style]))
           }
-          return node.createChecked(heading?{level:heading[1].length}:null,value?schema.text(value):null)
+          return node.createChecked(attrs,value?schema.text(value):null)
         })
         if(!await deps.create())throw Error('已取消新建草稿。')
         // Let React commit the new file identity before using the live context.

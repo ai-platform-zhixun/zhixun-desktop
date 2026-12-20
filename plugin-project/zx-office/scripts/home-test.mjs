@@ -260,7 +260,7 @@ try {
   await page.getByText('未保存',{exact:true}).waitFor()
   await click('文档首页')
   await click('新建 Word 文档')
-  await page.getByText(/当前文档尚未保存/).waitFor()
+  await page.getByRole('dialog',{name:'保存当前修改？'}).getByRole('button',{name:'取消'}).click()
   await page.locator('.zx-resume[data-kind=docs]').click()
   assert.match(await editor.innerText(),/handwritten/)
   console.log('PASS: favorite, filter, search, open recent, dirty guard, resume')

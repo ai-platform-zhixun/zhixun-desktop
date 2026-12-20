@@ -9,7 +9,7 @@ import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
 import wordHomeStyles from './word-home.css'
 import type {WordTemplate} from './word-templates'
-import { askRecovery } from './recovery-dialog'
+import { askRecovery, askBeforeNew } from './recovery-dialog'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces','uiWorkspace']
@@ -191,7 +191,7 @@ export class OfficeView {
       const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(Error('未收到编辑结果，请先核对文档当前状态'))
-      }, ['save','save-as','open','new','recent','catalog-open','pick'].includes(op) ? 300000 : 15000)
+      }, ['save','save-as','prepare-new','open','new','recent','catalog-open','pick'].includes(op) ? 300000 : 15000)
       this.pending.set(id,{resolve: value => resolve(value as T),reject,timer})
       this.frame.contentWindow.postMessage({ type:'zx-office:request', id, op, ...args },new URL(this.url).origin)
     })
@@ -320,6 +320,13 @@ export function apply(ctx: Context) {
           opening=true
           if(preview&&editor.problem&&!editor.hasSession)await editor.start()
           await editor.ensure()
+          if(action==='new'&&!file&&editor.kind==='docs'&&editor.hasSession){
+            const {dirty,path,name,writing}=editor.state
+            if(writing)throw Error('请等待智询写作完成，或先停止生成。')
+            const choice=dirty&&path?await askBeforeNew(name):undefined
+            if(choice==='cancel')return
+            if(!await editor.request<boolean>('prepare-new',{choice,path}))return
+          }
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
           const ok=template&&action==='new'&&editor.kind==='docs'
             ?await editor.request<boolean>('draft',template.id==='committee-minutes'||template.id==='open-source-review'?{master:template.id}:{text:template.text,tone:template.tone})
