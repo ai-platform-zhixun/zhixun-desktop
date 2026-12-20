@@ -42,3 +42,12 @@ test('expansion cannot invent facts or return a success message in place of an e
   assert.equal(language.resolveLanguage(JSON.stringify({text:unverified}),source,'润色').replacement,undefined)
   assert.match(selection.editReceipt(false),/未修改/)
 })
+test('08 hide file paths and raw errors while preserving distinct recovery actions',async()=>{
+  const {saveFailure}=await import('../src/word-save.ts')
+  for(const [code,expected] of [['EBUSY',/占用.*关闭.*另存/],['EACCES',/权限.*另存/],['ENOSPC',/空间/],['unexpected',/另存/]]){
+    const message=saveFailure(new Error(code+' C:\\private\\draft.docx'))
+    assert.match(message,expected)
+    assert.match(message,/保留/)
+    assert.doesNotMatch(message,/private|EBUSY|EACCES|ENOSPC|C:\\/)
+  }
+})

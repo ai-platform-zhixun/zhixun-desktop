@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0)
+param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0, [switch]$Cancel)
 $ErrorActionPreference='Stop'
 $lab = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\.evidence')).Path
 $target = [IO.Path]::GetFullPath($Path)
@@ -48,6 +48,10 @@ public static class OfficeDialog {
 }
 "@
 $hwnd=[IntPtr]$dlg[0].Current.NativeWindowHandle
+if($Cancel){
+  if(-not [OfficeDialog]::PostMessage($hwnd,273,[IntPtr]2,[IntPtr]::Zero)){throw 'Cancel failed'}
+  exit 0
+}
 $box=[OfficeDialog]::GetDlgItem($hwnd,1148)
 $ok=[OfficeDialog]::GetDlgItem($hwnd,1)
 if ($box -eq [IntPtr]::Zero -and $ok -ne [IntPtr]::Zero) {

@@ -140,7 +140,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   const probes=()=>editor.evaluate(()=>window.probes)
   const track=frame.locator('.ai-track-btn')
   if(await track.getAttribute('aria-pressed')==='true')await track.click()
-  if(process.argv.includes('--word-layout')){
+  if(process.argv.includes('--word-layout')||process.argv.includes('--word-lock')){
     const {verifyMinutesDelivery}=await import('./word-delivery-test.mjs')
     return verifyMinutesDelivery({page,frame,editor,selectText,out,home,replay})
   }

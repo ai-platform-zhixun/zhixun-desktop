@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {randomUUID,createHash} from 'node:crypto'
 import {join,basename} from 'node:path'
 import {readFile} from 'node:fs/promises'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
 import {fileAction,goHome} from './office-actions.mjs'
 import {nativePicker} from './native-picker.mjs'
 
@@ -13,6 +15,18 @@ async function saveAs(page,out,label){
   await dirty(page).waitFor({state:'hidden'})
   console.log('Saved',basename(file),await digest(file))
   return file
+}
+
+async function held(path,work){
+  const child=spawn('pwsh',['-NoProfile','-Command',
+    '$ErrorActionPreference="Stop";$s=[IO.File]::Open($env:ZX_LOCK_FILE,"Open","Read","Read");try{[Console]::WriteLine("ready");[Console]::ReadLine()|Out-Null}finally{$s.Dispose()}'],
+    {windowsHide:true,env:{...process.env,ZX_LOCK_FILE:path}})
+  const done=once(child,'close')
+  try{
+    const [data]=await Promise.race([once(child.stdout,'data'),done])
+    assert.equal(String(data).trim(),'ready')
+    await work()
+  }finally{child.stdin.end('\n');await done}
 }
 
 export async function verifyMinutesDelivery({page,editor,frame,selectText,out,home,replay}){
@@ -58,4 +72,44 @@ export async function verifyMinutesDelivery({page,editor,frame,selectText,out,ho
     console.log('PASS split decision and correction, originals retained')
     return
   }
+  await replace('【单位】','合成一部')
+  const file=await saveAs(page,out,'lock-original')
+  const blocked=async(expected,pattern=/占用.*(关闭|解除).*另存/)=>{
+    const hash=await digest(file)
+    await click('保存')
+    await frame.getByText(pattern).first().waitFor()
+    const status=(await frame.locator('body').innerText()).split('\n').filter(s=>/占用|未能保存|保存失败|无法保存/.test(s)).join()
+    console.log('Save status',status.replace(/[a-z]:[\\/].*/i,'[path]').slice(0,125))
+    assert.match(status,pattern)
+    assert.doesNotMatch(status,/EBUSY|EPERM|[a-z]:[\\/]/i)
+    assert.equal(await digest(file),hash)
+    await dirty(page).waitFor()
+    assert.ok((await editor.innerText()).includes(expected))
+  }
+  await replace('合成一部','合成二部')
+  await held(file,()=>blocked('合成二部'))
+  await click('保存')
+  await dirty(page).waitFor({state:'hidden'})
+  const retry=await digest(file)
+  await reopen(file,'合成二部')
+  await replace('合成二部','合成三部')
+  let copy
+  await held(file,async()=>{
+    await blocked('合成三部')
+    await Promise.all([click('另存为'),nativePicker(file,true)])
+    await dirty(page).waitFor()
+    copy=await saveAs(page,out,'lock-copy')
+  })
+  assert.equal(await digest(file),retry)
+  await reopen(copy,'合成三部')
+  console.log('PASS locked retry, cancel and save copy, original unchanged')
+  await reopen(file,'合成二部')
+  await replace('合成二部','合成四部')
+  const {chmod}=await import('node:fs/promises')
+  await chmod(file,0o444)
+  try{await blocked('合成四部',/权限.*另存/)}finally{await chmod(file,0o600)}
+  assert.equal(await digest(file),retry)
+  const alternate=await saveAs(page,out,'denied-copy')
+  await reopen(alternate,'合成四部')
+  console.log('PASS read-only destination, alternate save and reopen')
 }

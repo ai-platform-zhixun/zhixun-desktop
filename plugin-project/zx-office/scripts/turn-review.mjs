@@ -14,6 +14,11 @@ export function withTurnReview(file, code, replace) {
     change("  'fontAscii',\n  'csFont',","  'fontAscii',\n  'eastAsiaFont',\n  'themeRFonts',\n  'charSpacingTwips',\n  'csFont',")
   }
   if (file.endsWith('/file-actions.ts')) {
+    const saveUi=readFileSync(new URL('../src/word-save.ts',import.meta.url),'utf8')
+    code+='\n'+saveUi
+    const failure=/t\('appSaveFailed', \{ error: (result\.error(?: \?\? '')?|String\(err\)) \}\)/g
+    if(code.match(failure)?.length!==8)throw Error('Unexpected Word save failure paths')
+    code=code.replace(failure,'saveFailure($1)')
     // Creating a blank file must never record the old document as a deletion.
     change(`    ctx.editor.commands.setContent(
       blocksToPmDoc(parsed.blocks, readSections(parsed), pmDocOptions(parsed)) as never,
