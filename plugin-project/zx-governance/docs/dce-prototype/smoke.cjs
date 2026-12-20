@@ -1,0 +1,62 @@
+const {pathToFileURL}=require('node:url')
+const path=require('node:path')
+const dst=path.resolve(process.argv[2])
+const {chromium}=require(require('node:path').resolve(__dirname,'../../../..')+'/node_modules/.pnpm/playwright@1.61.1/node_modules/playwright')
+const assert=require('node:assert/strict')
+;(async()=>{
+const browser=await chromium.launch({executablePath:process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-win64/chrome-headless-shell.exe'})
+try{
+await Promise.all((process.env.WIDTHS||'1440,1100,780,375').split(',').map(Number).map(async width=>{
+let page=await browser.newPage({viewport:{width,height:width>1200?960:860},deviceScaleFactor:1,offline:true,reducedMotion:'reduce'})
+page.setDefaultTimeout(6000)
+const errors=[]
+page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+const act=id=>page.locator('[data-act="'+id+'"]').filter({visible:true}).first().click()
+const shot=(name,fullPage=false)=>page.screenshot({path:path.join(dst,name+'.png'),fullPage})
+const check=async()=>{assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[])}
+const has=async text=>assert((await page.locator('body').innerText()).includes(text),text)
+await page.goto(pathToFileURL(path.join(dst,'workbench.html')).href)
+const ev=fn=>page.evaluate(fn)
+const wait=fn=>page.waitForFunction(fn,null,{timeout:14500})
+
+const click=async id=>{await act(id);await check()}
+const send=async s=>{await page.fill('#composer',s);await page.press('#composer','Enter')}
+await page.waitForTimeout(260);await check();await shot('home-'+width)
+await click('start')
+await click('pause');await has('已暂停');await click('resume')
+await page.waitForSelector('[data-act="sign-0"]');await page.waitForTimeout(280);if(width===1440||width===375)await shot('receipt-'+width)
+await click('sign-0')
+for(const n of [9,30,34]){
+ await page.waitForSelector('[data-act="accept-'+n+'"]')
+ if(n===30&&width===1440)await shot('clean-'+width)
+ await click('accept-'+n)
+}
+await click('sign-1')
+await click('sign-2')
+await click('sign-3')
+await page.waitForSelector('[data-act="compare"]')
+await has('第九条');await has('第八条')
+await page.waitForTimeout(280);if([1440,375].includes(width))await shot('diagnosis-'+width)
+await click('compare')
+await has('修复 1 题');await click('broad')
+await has('新增错误 1 题')
+assert(await page.locator('[data-act="adopt"]').isDisabled())
+if(width===1440)await shot('comparison-'+width)
+await click('broad')
+await has('新增错误 0 题')
+await click('adopt')
+await click('nav-5')
+await click('sample-0')
+await has('参考答复')
+await click('sample-1');await has('第九条')
+await click('sample-3');await has('拦截')
+await click('sample-0')
+await click('theme');await page.waitForTimeout(350);if([1100,375].includes(width))await shot('service-'+width)
+await click('home')
+await page.reload()
+await has('4 / 6')
+await check()
+console.log('Pass',width);await page.close()
+}))
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
