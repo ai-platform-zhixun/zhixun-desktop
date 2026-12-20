@@ -2,7 +2,7 @@
 <html lang="zh-Hans">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>数据治理工作台 · AI 工作区 · 设计演练</title>
+<title>数据治理工作台 · 建设与任务 · 设计演练</title>
 <style>
 *{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
 body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
@@ -485,6 +485,137 @@ dialog.tdrawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(530px
  .dWave{width:76px;height:46px}
 }
 @media(max-width:510px){.dTry svg{display:none}.dTry button{font-size:12px;padding:8px 9px}.desk .dCenter{padding-top:5vh}.dTop>span{font-size:12px}}
+
+/* 建设进度和任务共用的协作区 */
+.hub{--edge:color-mix(in srgb,var(--t) 11%,var(--paper));--quiet:color-mix(in srgb,var(--t) 70%,var(--paper));--pale:color-mix(in srgb,var(--wash) 46%,var(--paper));background:color-mix(in srgb,var(--paper) 24%,var(--bg));min-height:100dvh;line-height:1.55}
+.hub button{font-weight:500;min-height:40px;border-radius:8px}
+.hub .hPlain{border:0;color:var(--brand);background:none;padding:7px 9px}
+.hub .hPlain:hover{background:var(--wash)}
+.hub .hTop{background:var(--paper);border-bottom:1px solid var(--edge)}
+.hBar,.hPage{width:min(1250px,100% - 80px);margin:auto}
+.hBar,.hBar nav,.hLogo,.hActions,.hTitle,.hTail,.hSub,.hBand,.hStats,.hLinks{display:flex;align-items:center;gap:12px}
+.hBar{min-height:64px;gap:40px}
+.hLogo{font-size:17px;font-weight:600;gap:10px}
+.hLogo svg{width:26px;height:26px;color:var(--brand)}
+.hBar nav{align-self:stretch;gap:26px}
+.hBar nav button{height:100%;border-radius:0;border:0;border-bottom:3px solid transparent;padding:3px 3px 0;color:var(--quiet);font-size:15px;background:none}
+.hBar nav button.on{font-weight:600;color:var(--brand);border-color:var(--brand)}
+.hTail{margin-left:auto;gap:8px}.hTail small{color:var(--quiet)}
+.hTail button{border:0;background:none;min-width:40px}
+.hTail .hAttention{color:var(--warn);background:var(--warm)}
+.hPage{padding:28px 0 48px}
+.hTitle,.hBand,.hSub{justify-content:space-between}
+.hTitle{margin-bottom:20px}
+.hTitle h1{font-size:27px;margin:0;line-height:1.45;letter-spacing:0;font-weight:600}
+.hTitle .hStats{gap:16px;font-size:14px;color:var(--quiet);margin-top:6px}
+.hStats span{display:inline-flex;align-items:center;gap:6px}
+.hStats span+span:before{content:'';height:13px;border-left:1px solid var(--edge);margin-right:10px}
+.hub .hActions{gap:8px;flex-wrap:wrap}
+.hub .hActions .primary{padding:10px 16px}
+.hSheet,.hSplit,.hPanel{background:var(--paper);border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+.hHead,.hub .hRow{display:grid;grid-template-columns:minmax(135px,1.25fr) repeat(6,minmax(67px,.84fr)) minmax(235px,2.45fr);align-items:center;text-align:center;gap:0;width:100%;padding:0 24px;line-height:1.4}
+.hHead{font-size:13px;color:var(--quiet);height:44px}
+.hHead span:first-child,.hHead span:last-child{text-align:left}
+.hHead span:last-child,.hRow .hNext{padding-left:32px}
+.hub .hRow{border:none;border-radius:0;min-height:56px;border-top:1px solid var(--edge);font-size:14px;font-weight:400}
+.hub .hRow.chosen{background:var(--pale);box-shadow:inset 4px 0 var(--brand)}
+.hub .hRow:hover:not(:disabled){background:var(--wash);color:var(--t)}
+.hTopic,.hNext,.hTaskLabel{display:flex;align-items:center;text-align:left;gap:9px}
+.hTopic b{font-size:16px;font-weight:600}
+.hTopic small,.hTask small,.hList small{color:var(--quiet);font-variant-numeric:tabular-nums}
+.hLamp{position:relative;display:flex;align-items:center;justify-content:center;height:32px}
+.hLamp:before{content:'';position:absolute;width:100%;left:-50%;height:2px;background:var(--edge)}
+.hLamp:first-of-type:before,.hRow .hLamp:nth-child(2):before{display:none}
+.hLamp.past:before,.hLamp.now:before,.hLamp.stalled:before{background:color-mix(in srgb,var(--brand) 52%,var(--paper))}
+.hLamp i{position:relative;z-index:1;display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid color-mix(in srgb,var(--t) 21%,var(--paper));font-style:normal}
+.hLamp i svg{width:13px;height:13px;stroke-width:3}
+.hLamp.past i{background:var(--action);border:0;width:19px;height:19px;color:white}
+.hLamp.now i{border-color:var(--brand);width:18px;height:18px;background:var(--brand);box-shadow:inset 0 0 0 4px var(--paper)}
+.hLamp.stalled i{background:var(--warm);border-color:var(--warn);color:var(--warn);font-size:13px;font-weight:600;width:20px;height:20px}
+.hNext{color:var(--quiet);font-size:14px;justify-content:space-between}
+.hNext svg{width:15px;height:15px;stroke-width:2}
+.hNext.need{color:var(--warn)}.hNext.live,.chosen .hTopic b,.hTask .live{color:var(--brand);font-weight:550}
+.hBand{margin:24px 0 12px}
+.hBand h2,.hSub h2{font-size:18px;font-weight:600;letter-spacing:0}
+.hBand small{font-size:13px;font-weight:400;margin-left:12px}
+.hSplit{display:grid;grid-template-columns:35% minmax(0,1fr)}
+.hList{padding:12px;border-right:1px solid var(--edge)}
+.hub .hJob{width:100%;display:flex;align-items:center;text-align:left;gap:12px;justify-content:space-between;border:none;padding:12px 14px;background:none;color:var(--t)}
+.hJob .hTaskLabel{gap:9px;min-width:0;overflow-wrap:anywhere}
+.hub .hJob.pick,.hub .hJob:hover{background:var(--pale);color:var(--brand)}
+.hJob .hTaskLabel:before,.hLane h2:before{content:'';border:2px solid var(--muted);width:10px;height:10px;border-radius:50%;box-sizing:border-box;flex-shrink:0}
+.hJob .st1:before,.hLane .st1:before{background:var(--blue);border-color:var(--blue)}
+.hJob .st2:before,.hLane .st2:before{background:var(--warn);border-color:var(--warn)}
+.hJob .st3:before,.hLane .st3:before{border-color:var(--brand)}
+.hJob .st4:before,.hLane .st4:before{background:var(--brand);border-color:var(--brand)}
+.hJob small{white-space:nowrap}
+.hList .hPlain{margin-top:6px}
+.hPanel{padding:20px 28px 24px;min-width:0}
+.hSplit .hPanel{border:none;border-radius:0}
+.hSub{font-size:14px;color:var(--brand);font-weight:600;min-height:28px}
+.hSub .dWave{margin:0;width:44px;height:27px;stroke-width:1.6}
+.hSub .hLinks{gap:9px}
+.hPanel h3{font-size:20px;margin:9px 0 5px;line-height:1.5;font-weight:600;letter-spacing:0}
+.hPanel p{font-size:15px;color:var(--quiet);line-height:1.75;overflow-wrap:anywhere}
+.hPanel .hActions{margin-top:16px}
+.hPanel .hProof{display:flex;gap:8px 32px;flex-wrap:wrap;line-height:1.7;color:var(--quiet);font-size:14px}
+.hProof b{color:var(--brand);font-weight:600}
+.hPanel .hProgress{max-width:490px;margin-top:12px}
+.hPanel .hAnswer{white-space:pre-wrap;font-size:14px;line-height:1.8;overflow-wrap:anywhere;margin-top:10px}
+.hLanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.hLane{min-width:0;padding-top:4px}
+.hLane h2{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:600;margin:0 0 14px 4px}
+.hLane small{font-size:13px;font-weight:400}
+.hTask{padding:16px;background:var(--paper);border:1px solid var(--edge);border-radius:12px;margin-bottom:12px;overflow-wrap:anywhere}
+.hTask .hTaskName{font-size:16px;text-align:left;justify-content:flex-start;width:100%;padding:4px 0;margin:4px 0 8px;border:0;font-weight:600}
+.hTask .hTaskName:hover{color:var(--brand);background:transparent;text-decoration:underline}
+.hTask .hMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--quiet);font-size:13px}
+.hTask .hPlain{display:flex;width:100%;justify-content:flex-start;text-align:left;padding:10px 0 0;margin-top:12px;border-top:1px solid var(--edge);border-radius:0;line-height:1.6}
+.hTask .hPlain.need{color:var(--warn)}
+.hTask .hPlain:hover{background:none;text-decoration:underline}
+.hProjectTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.hProjectTabs button{background:none;border:1px solid transparent}
+.hProjectTabs .on{background:var(--paper);color:var(--brand);border-color:var(--edge);font-weight:600}
+.hPage .hNote{margin:14px 0;color:var(--quiet);font-size:14px}
+.hPage .hSmallStage{display:none}
+.hub #dispatchError{color:var(--warn)}
+@media(max-width:1120px){
+ .hBar,.hPage{width:calc(100% - 48px)}.hHead,.hub .hRow{padding:0 16px;grid-template-columns:130px repeat(6,minmax(60px,1fr)) minmax(202px,2.1fr)}
+ .hHead span:last-child,.hRow .hNext{padding-left:16px}
+ .hLanes{gap:10px}.hTask{padding:12px}.hPanel{padding:18px 20px}.hBar{gap:22px}.hBar nav{gap:14px}
+ .hTitle h1{font-size:24px}
+}
+@media(max-width:930px){
+ .hHead,.hub .hRow{grid-template-columns:114px repeat(6,minmax(0,1fr)) 175px;padding:0 12px}
+ .hTopic{gap:6px}.hTopic b{font-size:15px}.hHead,.hNext{font-size:12px}
+ .hBar,.hPage{width:calc(100% - 32px)}.hTail small{display:none}
+ .hLanes{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hSplit{grid-template-columns:37% minmax(0,1fr)}.hList{padding:8px}.hList .hJob{padding:10px}
+}
+@media(max-width:740px){
+ .hBar{flex-wrap:wrap;gap:0;min-height:0;padding-top:6px}.hLogo{font-size:16px}
+ .hBar nav{order:3;width:100%;justify-content:space-between;height:46px;gap:8px}.hBar nav button{font-size:14px}
+ .hTitle,.hBand{align-items:flex-start;flex-wrap:wrap;gap:10px}.hTitle{margin-bottom:14px}.hTitle .hStats{gap:8px;font-size:13px}.hStats span+span:before{margin-right:2px}
+ .hTitle h1{font-size:22px}.hPage{padding-top:16px}.hTitle .hActions button{padding:8px 12px}.hBand h2{font-size:17px}
+ .hHead{display:none}.hub .hRow{grid-template-columns:repeat(6,minmax(0,1fr));padding:9px 14px;row-gap:4px}.hub .hRow:first-of-type{border:none}
+ .hRow .hTopic{grid-column:1/4}.hRow .hNext{grid-row:1;grid-column:4/7;justify-content:flex-end;font-size:13px;gap:3px;padding:0}
+ .hLamp{height:26px}.hPage .hSmallStage{display:block;font-size:11px;color:var(--quiet);text-align:center}
+ .hLamp{height:42px;flex-direction:column;gap:4px}.hLamp:before{top:11px}.hLamp i{margin:4px 0}.hLamp.past i,.hLamp.now i,.hLamp.stalled i{margin:0}
+ .hSplit{display:flex;flex-direction:column}.hList{border-right:0;border-bottom:1px solid var(--edge)}.hPanel{padding:18px 16px}.hPanel p{font-size:16px}
+ .hLanes{grid-template-columns:repeat(2,minmax(0,1fr))}.hActions,.hLinks{flex-wrap:wrap}.hBand{margin-top:16px}
+ .hBand small{margin-left:8px}.hBand .hActions{gap:0}.hBand button{padding:5px 8px}.hSub{gap:6px}
+ .hTask{padding:14px}.hTask .hTaskName{min-height:32px}
+}
+@media(max-width:530px){.hLanes{display:block}.hLane h2{margin:10px 0}.hTitle .hActions button{font-size:13px}.hTail{gap:0}.hTopic small{font-size:12px}.hRow .hNext svg{display:none}}
+
+.hTask .hBack{display:block;font-size:13px;color:var(--quiet);padding:0;min-height:24px;border:0;text-align:left}
+.hTask .hBack:hover{background:none;color:var(--brand);text-decoration:underline}
+.hLamp.past{color:var(--brand)}
+.hub .hTitle .hActions .hPlain{font-size:14px}
+.hub .hTask .hPlain{min-height:42px}
+@media(max-width:740px){.hBar .hTail small{display:block;font-size:11px}.hTail:has(.hAttention) small{display:none}.hTitle .hActions{gap:6px}}
+
+.hub .hPanel .hSub button{padding:3px 0;min-height:28px;font-size:13px;color:var(--quiet)}
 </style>
 <body>
 <div id="app"></div>
@@ -570,10 +701,11 @@ case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核�
 }}
 
 function render(){
+if(screen==='hub'){drawHub();return}
 if(screen==='desk'){drawDesk();return}
 if(screen!=='task'){drawBoard();return}
 if(s===1){drawStudio();return}
-$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 '<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
 '<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
 '<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
@@ -601,7 +733,7 @@ document.addEventListener('click',ev=>{
 const id=ev.target.closest('button')?.dataset.act
 if(!id)return
 const n=Number(id.at(-1)),m=$('#modal')
-if(deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
+if(hubAction(id,m)||deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
 if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
 if(id.startsWith('step')){if(n<s)back(n,v);return}
 if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
@@ -688,7 +820,7 @@ let briefs=[
  ['项安排',list.length,'今天可做',list.filter(j=>!j.group).length,'等待协作',list.filter(j=>j.group===2).length,'已完成',list.filter(j=>j.group===3).length],
  ['个专题',ps.length,'已测',count(p=>p.qa),'未测',count(p=>!p.qa),'有错题',count(p=>p.qa&&p.qa[0]!==p.qa[1])]
 ][index]
-$('#app').innerHTML='<header><div class="word row">'+btn('deskHome','← AI 工作区','quiet')+'</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+$('#app').innerHTML='<header><div class="word row">'+btn('deskHome',hSession?'← 返回看板':'← AI 工作区','quiet')+'</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
 (screen==='plan'?taskPage(ps):'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+(s===1&&!hold&&!room.running?btn('delegate',icon('star')+'交给 AI','draftbtnBoard'):'')+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
 '<div class="brief"><span><b>'+briefs[1]+'</b> '+briefs[0]+'</span>'+[2,4,6].map(i=>'<span>'+briefs[i]+' <b>'+briefs[i+1]+'</b></span>').join('')+'</div>'+
 '<div id="jobDock">'+dockContent()+'</div>'+(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,taskPage,quality][index](ps)+
@@ -717,7 +849,7 @@ if(pendingIdea!==null){rec.from=pendingIdea;if(plans.some(x=>x.from===pendingIde
 if(msg){$('#err').textContent=msg;return}
 clearFilters();tasksView.mode=0
 if(editing<0)plans.push(rec);else plans[editing]=rec
-$('#modal').close();screen='plan';changed=rec.name+' · '+rec.title+' 已排入'+times[rec.date]+'。建设进度未变。';render();window.scrollTo(0,0)
+$('#modal').close();if(screen==='hub'){hMode=1;hFilter=-1}else screen='plan';changed=rec.name+' · '+rec.title+' 已排入'+times[rec.date]+'。建设进度未变。';render();window.scrollTo(0,0)
 }
 function ask(){
 show('与 AI 共拟核验要求','<p>围绕第八、九条，我建议把责任人、起算条件和条款出处一起核对。</p>'+
@@ -984,7 +1116,7 @@ function editor(){
 function drawStudio(){
  room.lastEdit=''
  const names3=mobile()?['工作稿','对话','原件']:['协同编辑','专注对话','原件对照']
- $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
+ $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
  '<nav class="tabs" aria-label="协同布局">'+names3.map((t,i)=>btn('cMode'+i,icon(['panes','talk','file'][i])+t,room.mode===i?'active':'')).join('')+'</nav><div class="row headkeys"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线模拟</small>'+btn('theme',icon('moon')+'<span class="minor">明暗</span>','quiet')+'</div></header>'+
  '<div class="sbody">'+conversation()+originalView()+editor()+'</div></div>'
  $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
@@ -1115,7 +1247,7 @@ function allTasks(ps){
  const rows=ps.map(p=>{
  const key='s'+p.i+'-'+p.step,meta=taskMeta.get(key)||{}
  const co=p.i===0&&s===1
- const stage=p.done?4:p.waiting?2:co?(room.paused||!room.prepared||room.stale||room.running?1:3):p.i===3?0:p.i===0&&[2,5].includes(s)?3:1
+ const stage=p.done?4:p.waiting?2:co&&hSession&&!room.started?0:co?(room.paused||!room.prepared||room.stale||room.running?1:3):p.i===3?0:p.i===0&&[2,5].includes(s)?3:1
  const title=co?'核对两条期限':p.task
  let note=p.why
  if(co&&!hold)note=room.running?'正在处理第 02 版节选，已有人工修改会保留。':room.paused?'AI 执行已暂停，已保留完成的步骤。':room.stale?'已修改工作稿，需要重新核验题目。':room.prepared?'核对批复和缴费的起算点，确认两条独立成段。':'已带入 8 条节选，等待你布置任务。'
@@ -1160,7 +1292,7 @@ function taskBody(){
 function taskPage(ps){
  const f=tasksView,all=allTasks(ps),count=st=>all.filter(t=>t.stage===st).length
  return '<main class="deck board"><div class="pair"><div><div class="over">大商所制度试点　/　授权范围</div><h1>任务看板</h1><div class="tstats"><span>全部 <b>'+all.length+'</b> 项</span><span>今天未完成 <b>'+all.filter(t=>!t.date&&t.stage!==4).length+'</b></span><span>等待协作 <b>'+count(2)+'</b></span><span>待验收 <b>'+count(3)+'</b></span></div></div><div class="row">'+btn('tkSuggest',icon('star')+'AI 跟进建议')+btn('tkNew','＋ 新建任务','primary')+'</div></div>'+
- dispatchForm()+'<div id="jobDock">'+dockContent()+'</div><div class="ttools"><nav class="tabs" aria-label="任务视图">'+['看板','工作计划','清单'].map((n,i)=>btn('tkMode:'+i,icon(['panes','batch','file'][i])+n,f.mode===i?'active':'')).join('')+'</nav>'+
+ (hSession?'':dispatchForm()+'<div id="jobDock">'+dockContent()+'</div>')+'<div class="ttools"><nav class="tabs" aria-label="任务视图">'+['看板','工作计划','清单'].map((n,i)=>btn('tkMode:'+i,icon(['panes','batch','file'][i])+n,f.mode===i?'active':'')).join('')+'</nav>'+
  '<div class="tfilters"><input type="search" id="tQuery" aria-label="搜索任务" placeholder="搜索任务" value="'+esc(f.query)+'"><select aria-label="专题" id="tTopic">'+taskOptions([['','全部专题'],...[...new Set(all.map(t=>t.name))].map(n=>[n,n])],f.topic)+'</select><select aria-label="负责人" id="tOwner">'+taskOptions([[-1,'全部负责人'],...owners.map((v,i)=>[i,i===0?'我负责的':v])],f.owner)+'</select><select aria-label="筛选范围" id="tFilter">'+taskOptions(['全部任务','今天未完成','优先处理','待验收','等待协作'].map((t,i)=>[i,t]),f.filter)+'</select>'+link('tkClear','重置')+'<small id="tFound" role="status">'+filteredTasks().length+' 项</small></div></div>'+
  (changed?'<p role="status" class="details free">'+esc(changed)+'</p>':'')+
  '<div id="tBody">'+taskBody()+'</div><p class="notice">点开卡片看交付物和处理记录。独立任务可拖动，建设阶段须在工作区确认。数据仅供演练，刷新复位。</p></main>'
@@ -1391,6 +1523,7 @@ function showRun(i){
  drawRunPanel()
 }
 function refreshRuns(){
+ if(screen==='hub')hRefresh()
  if(screen==='desk')refreshDesk()
  const badgeEl=$('#jobBadge'),dock=$('#jobDock')
  if(badgeEl)badgeEl.innerHTML=badgeContent()
@@ -1424,14 +1557,14 @@ function advanceRun(r){
  }
  if(r.pos===r.steps.length){
  r.state='review'
- updateIndependent(r,3,step[1],{product:taskIdeas[r.i-1].draft,wait:''});return
+ updateIndependent(r,3,step[1],{product:taskIdeas[r.i-1].draft+(r.i===1&&r.goal.includes('证据编号')?'\n核对记录　适用对象、例外条件两项均未提供证据编号。':''),wait:''});return
  }
  updateIndependent(r,1,step[1]);advanceRun(r)
  },2200)
 }
 const unsupportedGoal=/发布|上传|删|覆盖|发给|发送|入库|写库|写入|开通|代签|签收|自动确认|停用|取消|不要|禁止|改原文|改成|改为/
-function assignGoal(){
- const i=choice,t=orders[i].trim(),error=$('#dispatchError')
+function assignGoal(error=$('#dispatchError')){
+ const i=choice,t=orders[i].trim()
  const reject=msg=>{error.textContent=msg}
  if(!t)return reject('先写明这次要交付什么。')
  if(unsupportedGoal.test(t))return reject('本页仅演练草稿任务，无法执行该要求。请核对指令。')
@@ -1458,6 +1591,7 @@ function assignGoal(){
  if(ind<0)plans.push({kind:4,name:topics[i],version:rev[i],from:i-1,title:idea.title,note:idea.note,owner:0,priority:1,date:0,events:[],product:'',stage:0})
  const allowList=i===2&&/补件单|补件清单|缺件清单/.test(t)
  const steps=runSteps[i].map(pair=>pair.slice())
+ if(i===1&&t.includes('证据编号'))steps.splice(3,0,['核对证据编号','两道错题均缺原始证据编号，已列为待补项。'])
  if(allowList)steps[2][1]='已按委派整理缺件清单。未假设附表存在，未发送。'
  const r={key:'p'+idx,i,steps,pos:0,state:'active',goal:t,allowList}
  agentRuns.set(i,r)
@@ -1655,7 +1789,182 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&$('.dOpen')&&!$('#modal').open)deskAction('dMenu',$('#modal'))
 })
 document.addEventListener('submit',e=>{if(e.target.id==='dForm'){e.preventDefault();submitDesk()}})
-if(['','#desk','#brief','#focus'].includes(location.hash))screen='desk'
+if(['#desk','#brief','#focus'].includes(location.hash))screen='desk'
+
+/* Both boards use the original project, task and run records. */
+let hMode=location.hash==='#work'?1:location.hash==='#project'?3:0
+let hSubject=0,hFilter=-1,hKey='',hOrder=dPrompts.slice()
+const hNames=['建设看板','任务看板','质量跟踪','专题工作']
+const hCurrent=i=>'s'+i+'-'+projects()[i].step
+const hRun=i=>i<3?runState(i):null
+const hTarget=i=>i<3&&(i!==0||s===1&&!hold)
+const hLive=r=>r&&!['done','manual'].includes(r.state)
+const hAction=['拆分条文并拟题','准备复测清单','核查交割附件']
+const hHints=['两条期限容易混淆','2 道错题待排查','缺少引用的附表','待核对候选库权限','已完成交接']
+const hStatus=r=>({active:'AI 执行中 '+r.pos+'/'+r.steps.length,paused:'AI 已暂停',decision:'缺少附表，待决定',hold:'等待业务复核',review:['清洗稿待核对','复测清单待核对','补件单待核对'][r.i],done:'已验收',manual:'已交人工跟进'})[r.state]
+const hSubjectTasks=i=>allTasks(projects()).filter(t=>t.name===topics[i]&&t.version===rev[i])
+function hRow(p){
+ const i=p.i,r=hRun(i)
+ const hint=hLive(r)?(r.state==='decision'?'':i===2?'缺附表 · ':i===1?'2 道错题 · ':'')+hStatus(r):!i&&(s!==1||hold)?p.task:hHints[i]
+ const tone=hLive(r)?needsHuman(r)?'need':'live':p.blocked?'need':p.done?'live':''
+ const dots=names.map((name,n)=>{
+ const cl=n<p.step?'past':n>p.step?'future':p.blocked?'stalled':'now'
+ const label=name+' '+({past:'已确认',future:'未开始',stalled:'受阻',now:'进行中'})[cl]
+ return '<span class="hLamp '+cl+'" title="'+label+'" aria-label="'+label+'"><i>'+(cl==='past'?icon('check'):cl==='stalled'?'!':'')+'</i><span class="hSmallStage">'+name.slice(0,2)+'</span></span>'
+ }).join('')
+ return '<button class="hRow '+(i===hSubject?'chosen':'')+'" aria-pressed="'+(i===hSubject)+'" data-act="hPick'+i+'"><span class="hTopic"><b>'+p.name+'</b><small>第 '+p.ver+' 版</small></span>'+dots+'<span class="hNext '+tone+'">'+esc(hint)+icon('arrow')+'</span></button>'
+}
+function hMatrix(){
+ const ps=projects()
+ return '<div class="hSheet"><div class="hHead">'+['建设专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')+'</div>'+(hMode===3?[ps[hSubject]]:ps).map(hRow).join('')+'</div>'
+}
+function hJobs(){
+ const i=hSubject,p=projects()[i],r=hRun(i),tasks=hSubjectTasks(i)
+ const chosen=tasks.find(t=>t.key===hKey)||tasks.find(t=>t.key===r?.key&&hLive(r))||tasks[0]
+ const list=tasks.map(t=>{
+ const run=attached(t)
+ const state=run?.state==='decision'?'待决定':run?.state==='paused'?'已暂停':lanes[t.stage]
+ return btn('hJob:'+t.key,'<span class="hTaskLabel st'+t.stage+'">'+esc(t.title)+'</span><small>'+state+'</small>','hJob '+(chosen.key===t.key?'pick':''))
+ }).join('')
+ const heading='<div class="hBand"><h2>'+p.name+'<small>'+tasks.length+' 项任务</small></h2><div class="hActions">'+(hMode===3?btn('hNav0','回到全局','hPlain'):btn('hNav3','专注此专题','hPlain'))+btn('hOnly','在任务看板查看'+icon('arrow'),'hPlain')+'</div></div>'
+ return heading+'<div class="hSplit"><div class="hList">'+list+btn('hCreate','＋  添加任务','hPlain')+'</div><div class="hPanel" aria-live="polite">'+hPanel(p,chosen)+'</div></div>'
+}
+function hPanel(p,t){
+ const i=p.i,r=hRun(i),run=attached(t)
+ const inScope=t.key===hCurrent(i)&&hTarget(i)
+ const headline=(name,ai=true)=>'<div class="hSub"><span class="hLinks">'+(ai?dWave:icon('file'))+name+'</span>'+(t.stage===4?'':btn('tkAssign:'+t.key,'调整安排','hPlain'))+'</div>'
+ const summary=(title,body,actions)=>'<h3>'+esc(title)+'</h3>'+body+'<div class="hActions">'+actions+'</div>'
+ if(run){
+ const more=btn('aiInspect:'+i,'执行记录','hPlain')
+ const name=headline('AI 协作')
+ if(run.state==='decision')return name+summary('缺少附表，是否先整理补件单？','<p>正文引用了附表，收件目录里没有。我已暂停提取办理条件，补件单不会自动发出。</p>',btn('aiLimit:2','仅整理补件单','primary')+more)
+ if(run.state==='review'){
+ const body=i?'<div class="hAnswer">'+esc(t.product)+'</div>':'<p>'+esc(room.stale?'检索标题有改动，请重新核对题目。':'两条期限已分开，保留原句和条号。'+(room.examples.length?'另有 '+room.examples.length+' 道候选题待核对。':''))+'</p>'
+ return name+summary(hStatus(run),body,btn('aiWork:'+i,i?'核对成果或退回':'打开清洗稿','primary')+more)
+ }
+ if(run.state==='active'||run.state==='paused'){
+ const paused=run.state==='paused'
+ return name+summary(stateText(run),'<p>'+esc(run.goal)+'</p><div class="hProgress">'+progressBar(run)+'</div>',btn((paused?'aiResume:':'aiPause:')+i,paused?'继续执行':'暂停',paused?'primary':'')+more)
+ }
+ }
+ if(inScope&&!r){
+ const title=['两条都写了“10 个交易日”，起算点不同','20 道题中，2 道没通过','正文提到的附表不在收件目录里'][i]
+ const proof=['<div class="hProof"><span>第八条　<b>交易所收件</b>后批复</span><span>第九条　<b>申请方收到批复</b>后缴费</span></div>','<p>错题分别涉及适用对象和例外条件。建议保留已通过的 18 题一起回归，先列出需核对的依据。</p>','<p>先核对正文引用和附件目录。如果确实缺件，等你决定是否只准备补件单。</p>'][i]
+ return headline('AI 建议')+summary(title,proof,btn('hGo'+i,icon('star')+hAction[i],'primary')+btn('hTune'+i,'调整要求','hPlain')+(i===0?btn('diff','对照条文','hPlain'):btn('open'+i,'查看依据','hPlain')))
+ }
+ const origin=t.key===hCurrent(i)
+ const info=origin?p.why:t.reason||t.product||t.wait||t.note
+ const follow=origin&&r&&i>0?btn('hJob:'+r.key,'查看关联任务','hPlain'):''
+ return headline(t.stage===4?'完成记录':'任务要求',false)+summary(t.title,'<p>'+esc(info)+'</p>',btn(origin?'open'+i:'tkCard:'+t.key,t.stage===4?'查看记录':origin?'打开专题':'处理任务','primary')+follow)
+}
+function hCards(){
+ const rows=allTasks(projects()).filter(t=>hFilter<0||t.name===topics[hFilter]&&t.version===rev[hFilter])
+ return '<div class="hLanes">'+lanes.map((label,n)=>{
+ const list=rows.filter(t=>t.stage===n)
+ const cards=list.map(t=>{
+ const i=topics.indexOf(t.name),r=attached(t)
+ const can=i>=0&&t.key===hCurrent(i)&&hTarget(i)&&!hRun(i)
+ const extra=r?btn('hTrack'+r.i,icon('star')+hStatus(r),'hPlain '+(needsHuman(r)?'need':'live')):can?btn('hGo'+i,icon('star')+'AI '+hAction[i],'hPlain'):i>=0&&t.key===hCurrent(i)&&hRun(i)?btn('hTrack'+i,'查看关联任务','hPlain'):''
+ const topic=i>=0&&t.version===rev[i]?btn('hFrom'+i,esc(t.name)+' · '+t.version+' 版','hBack'):'<small>'+esc(t.name)+'</small>'
+ return '<div class="hTask" data-task="'+t.key+'">'+topic+btn('tkCard:'+t.key,esc(t.title),'hTaskName')+'<div class="hMeta"><span>'+owners[t.owner]+'</span><span>'+(n===4?'已完成':times[t.date])+'</span></div>'+extra+'</div>'
+ }).join('')
+ return '<div class="hLane"><h2 class="st'+n+'">'+label+'<small>'+list.length+'</small></h2>'+(cards||'<small>暂无任务</small>')+'</div>'
+ }).join('')+'</div>'
+}
+
+function hContent(){
+ const ps=projects(),p=ps[hSubject]
+ const filters=hMode===1||hMode===3?'<div class="hProjectTabs">'+(hMode===1?btn('hAll','全部专题',hFilter<0?'on':''):'')+topics.map((name,i)=>btn('hTab'+i,name,(hMode===1?hFilter:hSubject)===i?'on':'')).join('')+'</div>':''
+ const title=['大商所制度试点','任务看板','质量跟踪',p.name+' · 第 '+p.ver+' 版'][hMode]
+ const stats=hMode===0?'<div class="hStats"><span>'+topics.length+' 个专题</span><span>'+ps.filter(p=>p.blocked).length+' 个受阻</span><span>'+ps.filter(p=>p.done).length+' 个已交接</span></div>':''
+ const actions=hMode===1?btn('hManage','排期与筛选')+btn('hDelegate',icon('star')+'交给 AI','hPlain')+btn('hCreate','＋ 新建任务','primary'):hMode===0?btn('hMaterial',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary'):hMode===2?btn('hNav0','回到建设看板','hPlain'):''
+ return '<div class="hTitle"><div><h1>'+title+'</h1>'+stats+'</div><div class="hActions">'+actions+'</div></div>'+filters+(changed?'<div class="hNote" role="status">'+esc(changed)+'</div>':'')+(hMode===1?hCards():hMode===2?quality(ps):hMatrix()+hJobs())+'<div class="hNote">离线演练，刷新后复位。'+(hMode===2?'演练分数不代表生产质量。':'')+'</div>'
+}
+function hAlert(){
+ const runs=openRuns().filter(needsHuman)
+ return runs.length?btn('hAlert','待我处理 '+runs.length,'hAttention'):''
+}
+function drawHub(){
+ $('#app').innerHTML='<div class="hub"><div class="hTop"><div class="hBar"><div class="hLogo">'+icon('dBook')+'数据治理</div><nav aria-label="看板导航">'+labels.map((l,i)=>btn('hNav'+i,l,i===(hMode===3?0:hMode)?'on':'')).join('')+'</nav><div class="hTail"><div id="hAlert" aria-live="polite">'+hAlert()+'</div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div></div></div><div class="hPage" role="main">'+hContent()+'</div><div id="dispatchError" role="alert"></div></div>'
+}
+function hRefresh(){
+ if(screen!=='hub'||!$('.hPage'))return
+ const focus=document.activeElement,action=focus.closest('.hub')?focus.dataset.act:null
+ $('.hPage').innerHTML=hContent()
+ $('#hAlert').innerHTML=hAlert()
+ if(action)document.querySelector('.hub [data-act="'+action+'"]')?.focus({preventScroll:true})
+}
+function hOpen(view,detail=false){
+ screen='hub';hMode=view;changed='';render()
+ if(detail) $('.hBand')?.scrollIntoView({block:'nearest'})
+ else window.scrollTo(0,0)
+ if(detail&&innerWidth<=740)$('.hBand')?.scrollIntoView({block:'start'})
+}
+function hAssign(i,custom,m){
+ if(!hTarget(i)||hRun(i))return
+ const text=custom?$('#hGoal').value:dPrompts[i]
+ const invalid=topics.some((n,k)=>i!==k&&text.includes(n))||[/复测|附表|补件|错题/,/附表|交割|补件|清洗/,/复测|错题|清洗/][i].test(text)
+ if(custom&&(invalid||Array.from(text.matchAll(/(?:第\s*)?([\d〇零一二三四五六七八九十]+)\s*版|\b[Vv](\d+)\b/g)).some(x=>Number(x[1]||x[2])!==Number(rev[i])))){
+ $('#hError').textContent='只能处理本专题当前版本，请分开委派。';return
+ }
+ choice=i;orders[i]=text;hOrder[i]=text
+ const error=custom?$('#hError'):$('#dispatchError');error.textContent=''
+ const inBoard=hMode===1
+ hSubject=i;hKey=''
+ assignGoal(error)
+ if(error.textContent){if(!custom)show('暂时无法委派','<p>'+esc(error.textContent)+'</p>',btn('open'+i,'打开专题'));return}
+ if(!hRun(i)){if(custom&&$('#hError'))$('#hError').textContent='未执行，请核对任务要求。';return}
+ if(custom)m.close()
+ if(inBoard&&hFilter>=0)hFilter=i
+ hRefresh()
+ if(!inBoard&&innerWidth<=740)$('.hPanel')?.scrollIntoView({block:'nearest'})
+}
+function hubAction(id,m){
+ const i=Number(id.at(-1))
+ if(id==='deskHome'&&hSession){hOpen(hMode);return true}
+ if(screen!=='hub'||!id.startsWith('h'))return false
+ if(id.startsWith('hNav'))hOpen(i)
+ else if(id==='hOnly'){hFilter=hSubject;hOpen(1)}
+ else if(id==='hAll'){m.close();hFilter=-1;hOpen(1)}
+ else if(id==='hManage'){clearFilters();if(hFilter>=0)tasksView.topic=topics[hFilter];tasksView.mode=1;screen='plan';render();window.scrollTo(0,0)}
+ else if(id==='hDelegate'){
+ const options=scenarios.map((x,k)=>{
+ if(hFilter>=0&&hFilter!==k)return ''
+ const r=hRun(k)
+ if(r)return btn('hTrack'+k,x.name+' · '+hStatus(r))
+ return hTarget(k)?btn('hTune'+k,x.name+' · '+hAction[k]):''
+ }).join('')
+ show('交给 AI',options?'<p>选择当前专题任务，可先调整交付要求。</p><div class="controls">'+options+'</div>':'<p>当前筛选范围没有可委派的演练任务。可切换到全部专题查看。</p>',options?'':btn('hAll','全部专题'))
+ }
+ else if(id==='hCreate')planForm(4,-1,hMode===1?Math.max(0,hFilter):hSubject)
+ else if(id==='hMaterial')planForm(1,-1,hSubject)
+ else if(id.startsWith('hTab')){
+ if(hMode===1)hFilter=i
+ else{hSubject=i;hKey=''}
+ hOpen(hMode)
+  }else if(id.startsWith('hTrack')){
+ m.close()
+ const r=hRun(i)
+ if(r){hSubject=i;hKey=r.key;if(hLive(r))showRun(i);else tInfo(getTask(r.key))}
+ }else if(id.startsWith('hPick')||id.startsWith('hFrom')){
+ hSubject=i;hKey=''
+ hOpen(id.startsWith('hPick')?hMode:0,!id.startsWith('hFrom'))
+ }else if(id.startsWith('hJob:')){
+ hKey=id.slice(5);hRefresh()
+ if(innerWidth<=740)$('.hPanel')?.scrollIntoView({block:'nearest'})
+ }else if(id.startsWith('hTune')){
+ m.close();show('调整要求 · '+dTitle(i),'<p>'+['支持按条拆分、比较切分、拟题、增加反例或金额拒答题。','可加入“核对证据编号”，仅列待核项，不改成绩。','如需直接生成补件单，可写“仅整理补件单”。'][i]+'</p>'+input('交付要求','hGoal',hOrder[i],true)+'<p id="hError" role="alert" class="turgent"></p>',btn('hSubmit'+i,'交给 AI','primary'))
+ }else if(id.startsWith('hGo')||id.startsWith('hSubmit'))hAssign(i,id.startsWith('hSubmit'),m)
+ else if(id==='hAlert'){
+ const runs=openRuns().filter(needsHuman)
+ if(runs.length===1){hSubject=runs[0].i;hKey=runs[0].key;if(hMode===1)showRun(hSubject);else hOpen(0,true)}
+ else showRun(-1)
+ }else return false
+ return true
+}
+const hSession=['','#board','#work','#project'].includes(location.hash)
+if(hSession){screen='hub';resetRoom(true);room.prompt=''}
+
 
 render()
 </script>

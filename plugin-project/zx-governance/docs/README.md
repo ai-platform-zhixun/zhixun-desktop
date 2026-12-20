@@ -2,10 +2,10 @@
 
 ## 专岗工作台设计讨论
 
-- [打开 AI 工作区](design-review.html)。浏览器直接打开，无需安装。默认页可以直接交代任务。试“核查附件”并发送，遇到缺件可决定只出补件单。试“拆分条文”可在结果中改检索标题，按新标题拟题，再打开清洗稿签收。仅三个演练专题，使用本页规则模拟 AI、执行进度和提醒，刷新后清空。
-- 另外两个讨论入口为[接班简报](design-review.html#brief)和[条文核对](design-review.html#focus)。[原建设看板](design-review.html#classic)与[任务看板](design-review.html#tasks)仍可由左侧进入。
+- [打开建设看板](design-review.html)。浏览器直接打开，无需安装。选“仓单交割”，点“核查交割附件”，再从顶部切换任务看板，点“缺少附表，待决定”继续。补件单验收不会解除收件阻塞。选“交易席位”可拆分条文并拟题，进入工作稿核对、签收后进度更新。
+- [任务看板](design-review.html#work)可以直接委派或调整要求，从任务卡查看进度，进入“排期与筛选”管理安排。[专注此专题](design-review.html#project)可单独核对一个专题。请在同一个页面内切换以保留演练进度。
 
-- 管理视图支持排期、安排跟进、接收成果和退回重做。顶部可返回 AI 工作区。
+- 对照入口保留[修订 06](design-review.html#desk)、[原建设看板](design-review.html#classic)和[原任务看板](design-review.html#tasks)。AI 仅支持三个预设专题，使用本页规则模拟执行与提醒，刷新后清空。
 - [产品需求与岗位验收](governance-prd.md)说明使用人、交付物、质量与效率目标。
 - [整体设计与能力分工](workbench-design.md)说明六步决定、WeKnora 复用、AI 介入、交接与纠错。
 
