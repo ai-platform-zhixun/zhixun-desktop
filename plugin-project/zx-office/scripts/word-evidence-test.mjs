@@ -38,7 +38,7 @@ async function selectText(editor,text,last=false){
 export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   const neutral=resolve(import.meta.dirname,'../src/skills/committee-minutes/assets/template.docx')
-  assert.equal(await digest(neutral),'589fc8b9d60b0f4a23e46ab2e270b8f2308258bc080b3223e15896e0fce76001')
+  assert.equal(await digest(neutral),'9ac88b77aacbc1a990470fb96a4435c6d6f9f985ce65b7dde81e321ef5fe70a5')
   if(process.argv.includes('--word-toc')){
     const {verifyToc}=await import('./word-delivery-test.mjs')
     return verifyToc({page,out})

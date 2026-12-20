@@ -1,4 +1,4 @@
-"""Check the v0.28 committee master or a directly saved copy without exporting its text."""
+"""Check the committee master or a directly saved copy without exporting its text."""
 import argparse
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -60,7 +60,7 @@ def check(path: Path) -> list[str]:
             for rp in footer.iter(W + "rPr"):
                 expect(rp, "sz", label, val="28")
                 expect(rp, "rFonts", label, ascii="SimSun")
-        required = {"Board", "Title", "Brief", "Resolution", "Chair", "Attendees", "Record"}
+        required = {"Board", "Title", "Brief", "Resolution", "Chair", "Attendees", "Record", "Copies", "Print"}
         seen = set()
         for p in body.findall(W + "p"):
             pp = p.find(W + "pPr")
@@ -71,6 +71,14 @@ def check(path: Path) -> list[str]:
             if key not in required:
                 continue
             heading = key in ("Board", "Title")
+            if key in ("Record", "Copies", "Print"):
+                indent = pp.find(W + "ind")
+                if indent is not None and any(v != "0" for v in indent.attrib.values()):
+                    issues.append(key + " · 末栏缩进须与版心对齐")
+                borders = pp.find(W + "pBdr")
+                expect(borders, "bottom", key + " 末栏分隔线", val="single")
+                if key != "Print":
+                    expect(borders, "between", key + " 末栏分隔线", val="single")
             if key == "Record":
                 expect(pp, "spacing", "参加人员与记录栏间距", before="4200")
                 expect(pp, "keepNext", "记录栏与分送栏同页")

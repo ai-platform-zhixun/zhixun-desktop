@@ -73,6 +73,26 @@ export async function verifyMinutes({page,out,app}){
   await dock.waitFor()
   assert.equal(await dock.locator('.zx-minutes').count(),0)
   assert.match(await ed.innerText(),/【会议日期】/)
+  const checkClosing=async()=>{
+    const starts=await ed.evaluate(async el=>{
+      await document.fonts.ready
+      return ['记录：','分送：','打字：'].map(label=>{
+        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+        for(let node=walker.nextNode();node;node=walker.nextNode()){
+          if(!node.data.startsWith(label))continue
+          const range=document.createRange()
+          range.setStart(node,0)
+          range.setEnd(node,1)
+          const rect=range.getBoundingClientRect()
+          if(rect.width)return rect.left
+        }
+        throw Error('未找到末栏 '+label)
+      })
+    })
+    assert.ok(Math.max(...starts)-Math.min(...starts)<=1,'纪要末栏起点不齐 '+starts)
+    console.log('PASS closing labels aligned',starts)
+  }
+  await checkClosing()
   if(app){
     for(const [width,colorScheme] of [[860,'dark'],[1250,'light']]){
       await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,850),width)
@@ -142,6 +162,7 @@ export async function verifyMinutes({page,out,app}){
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(target)}).click()
   await ed.getByText(/测试甲/).first().waitFor()
+  await checkClosing()
   assert.match(await ed.innerText(),/【主持人】/)
   assert.equal(await dock.locator('.zx-minutes').count(),0)
   if(app){

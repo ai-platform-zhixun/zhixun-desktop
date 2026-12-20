@@ -42,6 +42,19 @@ def footer(even: bool) -> bytes:
     return E.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def align_closing(props: E.Element, key: str):
+    # Align labels and paragraph borders with the text area, regardless of sample indents.
+    indent = props.find(W + "ind")
+    if indent is not None:
+        props.remove(indent)
+    if key in ("Record", "Copies"):
+        # Word merges matching borders on adjacent paragraphs without a between rule.
+        borders = props.find(W + "pBdr")
+        bottom = borders.find(W + "bottom")
+        if borders.find(W + "between") is None:
+            E.SubElement(borders, W + "between", bottom.attrib)
+
+
 def build(source: Path, output: Path, local: bool):
     with ZipFile(source) as archive:
         xml = archive.read("word/document.xml")
@@ -109,6 +122,8 @@ def build(source: Path, output: Path, local: bool):
                 pp.remove(pp.find(W + "jc"))
             node(pp, "ind", left="1920", hanging="1280")
             node(pp, "jc", val="left")
+        if key in ("Record", "Copies", "Print"):
+            align_closing(pp, key)
         if index == 12:
             # Reserve room above the closing block for eight lines of grouped names.
             spacing.set(W + "before", "4200")
