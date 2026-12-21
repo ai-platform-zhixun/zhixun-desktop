@@ -3,6 +3,7 @@
 export type SheetAuthority =
   | {kind:'read'|'edit'|'newSheets'|'chart'|'selection'}
   | {kind:'cell';address:string}
+  | {kind:'merge';append:boolean}
 
 export function sheetAuthority(instruction:string):SheetAuthority{
   const text=instruction.normalize('NFKC').split(/参考材料[（(]|附件内容[:：]/)[0].replace(/\s+/g,'')
@@ -10,13 +11,19 @@ export function sheetAuthority(instruction:string):SheetAuthority{
   if(!text||/只读|仅供审阅|不改表|不写入|只(?:需|要)?(?:回答|回复|读|看|检查|核对|分析|列出|给出|查询|查账)|仅(?:回答|回复|检查|核对|分析|列出|查询)|(?:等|待|经)(?:我|本人)?确认|确认后再|先别|如何|怎么(?:样)?(?:改|修|合并|生成|新建|操作|做|画|删除|设置)|能否|是否可以|修改建议|建议怎么|操作步骤|read[- ]?only|donot(?:edit|change|modify|write)/i.test(text))return read
   if(/(?:能不能|可不可以|吗[?。]?$|[?]$|确认前|不(?:进行|做任何|做|要做任何)修改|仅查看|只核查|请说明|解释一下)/.test(text))return read
   // A noun such as 修改记录 or 合并单元格 in an inspection is not a request to edit.
-  if(/^(?:请|帮我|请帮我)?(?:检查|核查|查看|分析|看看|说明|核对|查询|统计)/.test(text)&&
+  if(/^(?:请|帮我|请帮我)?(?:检查|核查|查看|分析|看看|说明|核对|比对|对比|比较|查询|统计)/.test(text)&&
     !/(?:并|再|然后|同时|接着|顺便|[，,。;])(?:请|帮我|直接)?(?:把|将|改|修|写入|创建|新建|删除|添加|生成|清理|在新|填入|合并|替换|标记|标红|调整)/.test(text))return read
   const newSheets=/(?:新建|新增|创建|添加|插入)(?:一张|一个)?[^,。;]{0,12}(?<!图)表(?!格)|(?:在|到|于|另建)(?:一张|一个)?新(?:工作)?表/.test(text)
   // Exclusions such as “不要修改其他单元格” constrain an explicit edit.
   const actions=text.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:再|直接|实际)?(?:动|改动?|修改|更改|写入|编辑)(?:其他|其它|其余)[^,。;]*/g,'')
   const remaining=newSheets?actions.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:动|改动?|修改|更改|写入|编辑)(?:原|源)(?:工作)?(?:表|数据)/g,''):actions
-  if(/(?:不要|不用|禁止|不得|请勿|无需|不允许|不能|别|不可|暂不|不做)(?:再|直接|实际|自动|任何|执行|进行|做|对[^,。;]{1,12}){0,2}(?:动|改|修|添|更新|编辑|写(?!死)|操作|删|替换|新建|导入|合并|创建|更改|更动|生成|绘制|制图|调整|排序|清空|清除|筛选|移动|新增|插入|填|设置|去重|美化|做任何)/.test(remaining))return read
+  if(/(?:不要|不用|禁止|不得|请勿|无需|不允许|不能|(?<!分)别|不可|暂不|不做)(?:再|直接|实际|自动|任何|执行|进行|做|对[^,。;]{1,12}){0,2}(?:动|改|修|添|更新|编辑|写(?!死)|操作|删|替换|新建|导入|合并|创建|更改|更动|生成|绘制|制图|调整|排序|清空|清除|筛选|移动|新增|插入|填|设置|去重|美化|做任何)/.test(remaining))return read
+  // Merging files does not authorize arbitrary cell edits or rewriting a source.
+  if(/附件|工作簿|文件|多表|多份|[两二三四五六七八九十\d]+份/.test(actions)&&
+    /导入|追加|拼接|合并(?!单元格|区域|建议|方案)/.test(actions)&&
+    !/合并单元格|合并区域|如何|能不能|是否|能否|建议|步骤|方案/.test(actions)){
+    return {kind:'merge',append:/按行|纵向|上下拼接|追加|一张|同一[个张]?表|合并明细|合成一[个张]?表/.test(actions)}
+  }
   if(newSheets)return {kind:'newSheets'}
   if(/(?:生成|创建|新建|绘制|插入|制作|画|做).{0,16}(?:图表|柱形图|柱状图|折线图|饼图|张图)|制图/.test(actions))return {kind:'chart'}
   if(!/(?:修改|只改|仅改|改为|改成|更改|修复|修正|纠正|写入|填入|填写|填充|设置|设为|更新|替换|删除|清空|清除|清理|新建|新增|创建|生成|制作|建立|整理成|合并|导入|插入|添加|移动|重命名|调整|美化|排序|筛选|拆分|去重|转为|转换|计算并|标记|标红|加粗|冻结|编辑|粘贴|复制|绘制|重做|撤销|^(?:edit|write|update|create|change|add|insert|delete|set|fix|merge))/i.test(actions))return read
@@ -47,7 +54,7 @@ const reportOps=new Set(['set_cell','set_formula','set_range','fill_range','form
 
 export function permitsSheetBatch(grant:SheetAuthority,ops:readonly Operation[],original:ReadonlySet<string>,
   active:string,selection:string){
-  if(grant.kind==='read'||!ops.length)return false
+  if(grant.kind==='read'||grant.kind==='merge'||!ops.length)return false
   if(grant.kind==='edit')return true
   return ops.every(op=>{
     if(grant.kind==='newSheets')return op.op==='add_sheet'||

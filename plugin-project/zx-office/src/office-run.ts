@@ -4,7 +4,7 @@ import {permitsTool} from './office-policy.ts'
 
 type Tool={name:string}
 type Cell={address:string;value:unknown}
-type Execution={isError?:boolean;mutated?:boolean;summary?:string;zxReadback?:()=>Cell[]}
+type Execution={isError?:boolean;mutated?:boolean;summary?:string;zxReadback?:()=>Cell[];zxSourceReceipt?:string}
 
 // Use only authorized numeric cells in the final change notice. Never infer
 // related totals or render cell contents as Markdown.
@@ -27,7 +27,7 @@ type Dependencies={
 }
 const readTools:Record<Editor,Set<string>>={
   docs:new Set(['get_document_context','read_blocks','read_comments','read_notes','read_revisions','list_styles']),
-  sheets:new Set(['get_workbook_context','read_cells','read_formats','read_range','read_sheet_features','find_cells','aggregate_range','trace_precedents','trace_dependents','load_guide']),
+  sheets:new Set(['get_workbook_context','read_cells','read_formats','read_range','read_sheet_features','find_cells','aggregate_range','trace_precedents','trace_dependents','load_guide','compare_attached_workbooks']),
   slides:new Set(['read_slide','list_style_templates'])
 }
 
@@ -35,7 +35,7 @@ export function readOnlyRequest(text:string){
   return /(?:^|[，,。；;！!\s])(?:请)?(?:只读|仅供审阅|只(?:需|要)?(?:回复|回答|给出建议|列出问题|检查|分析|核对|审阅)|仅(?:回复|回答|检查|核对|审阅))|(?:不要|禁止|不得|不允许|无需|别)(?:直接|实际)?(?:修改|改动|改写|写入|编辑|更改|操作)(?:正文|原文|文档|文件|表格|工作簿|幻灯片|演示文稿|内容|数据|[，。！；,;!\s]|$)/.test(text)
 }
 
-const wrote=/(?:已(?:经)?|成功)(?:为你|为您|帮你|帮您|完成|全部|成功|直接|将.{1,22}?)?(?:写入|修改|更改|更新|插入|填入|填写|替换|删除|添加|应用|改为|调整|新增|创建了工作表)|(?:文档|正文|表格|单元格|幻灯片|工作簿)已完成|(?:have |successfully )(?:updated|edited|inserted|modified|deleted|applied)\b/i
+const wrote=/(?:已(?:经)?|成功)(?:为你|为您|帮你|帮您|完成|全部|成功|直接|将.{1,22}?)?(?:合并|导入|写入|修改|更改|更新|插入|填入|填写|替换|删除|添加|应用|改为|调整|新增|创建了工作表)|(?:文档|正文|表格|单元格|幻灯片|工作簿)已完成|(?:have |successfully )(?:updated|edited|inserted|modified|deleted|applied)\b/i
 const saved=/(?:已(?:经)?|成功)(?:为你|为您|完成|成功)?(?:保存|另存|写入磁盘)|(?:文件|文档|工作簿|演示文稿)保存成功|(?:have |successfully )saved\b/i
 
 // GenOffice allows one corrective turn. Never retry an attempted edit here.
@@ -59,6 +59,7 @@ export class OfficeRun{
   private sheetRead?:()=>Cell[]
   private errors=0
   private reportReceipt?:string
+  private sourceReceipt?:string
   private calls=0
   private seen=new Set<string>()
   constructor(deps:Dependencies,instruction:string){
@@ -74,6 +75,8 @@ export class OfficeRun{
     if(!permitsTool(this.deps.kind,this.deps.template,name))return false
     if(name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name))return true
     if(this.readOnly)return false
+    if(this.sheet&&name==='merge_attached_workbooks')return this.sheet.kind==='merge'
+    if(this.sheet?.kind==='merge')return false
     return !this.sheet||this.sheet.kind==='edit'||name==='propose_operations'
   }
   offer<T extends Tool>(tools:readonly T[]){
@@ -95,12 +98,15 @@ export class OfficeRun{
     if(!allowed())return denied
     return invoke()
   }
+  get hasSourceReceipt(){return !!this.sourceReceipt}
   record(result:Execution){
     if(this.closed)return
     this.calls++
     this.reportReceipt=undefined
     if(result.isError)this.errors++
-    else if(result.mutated===true){
+    if(this.sheet&&result.zxSourceReceipt&&(!this.changes||result.mutated))this.sourceReceipt=result.zxSourceReceipt
+    if(result.mutated===true&&(!result.isError||result.zxSourceReceipt)){
+      if(!result.zxSourceReceipt)this.sourceReceipt=undefined
       this.changes++
       if(this.deps.template==='open-source-review'&&/^已更新 [1-9]\d* 处，尚未保存。$/.test(result.summary??''))
         this.reportReceipt=result.summary
@@ -118,6 +124,7 @@ export class OfficeRun{
     const receipt={id:this.id,editor:this.deps.kind,readOnly:this.readOnly,calls:this.calls,
       changes:this.changes,errors:this.errors,status:this.blocked?'revoked':status}
     if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('zx-office-receipt',{detail:receipt}))
+    if(this.sourceReceipt)return this.sourceReceipt
     if(status==='cancelled'||status==='failed')return text
     if(this.blocked)return this.changes?'权限或模板已变化，后续操作已停止。请核对已有修改。':'权限或模板已变化，本轮未写入，请重新发送。'
     if(paragraph&&this.deps.kind==='docs'&&this.changes===1&&status==='done')return '正文已写入，请核对后保存。'

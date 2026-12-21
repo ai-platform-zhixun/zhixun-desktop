@@ -36,7 +36,14 @@ export function withOfficeRun(file,source,replace){
         toolCalls.length=0
       if(!toolCalls.length)this.turnText=this.zxMinutes.end()
     }`)
-  change('    // Bad-input retries hit the cap:',`    if(this.zxMinutes||(this.options.zxEditor==='docs'&&(this.options.skill.zxSelectionEdit||
+  change('    // Bad-input retries hit the cap:',`    // The local source receipt is already the final answer. Another transport
+    // round can time out and mask a completed comparison or a partial import.
+    if(this.zxRun?.hasSourceReceipt){
+      this.turnText=''
+      this.toolCalls=[]
+      return this.finishTurn()
+    }
+    if(this.zxMinutes||(this.options.zxEditor==='docs'&&(this.options.skill.zxSelectionEdit||
         (this.options.skill.zxParagraph&&turnMutated)))){
       if(this.options.skill.zxParagraph)this.turnText=''
       this.toolCalls=[]

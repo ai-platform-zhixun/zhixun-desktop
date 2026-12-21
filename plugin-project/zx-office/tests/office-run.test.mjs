@@ -222,3 +222,19 @@ test('explicit worksheet edits remain available',()=>{
     assert.equal(run.readOnly,false,prompt)
   }
 })
+
+test('attachment permissions and receipts cannot be expanded by a generic edit or invented reply',()=>{
+  const all=tools('compare_attached_workbooks','merge_attached_workbooks','propose_operations','create_document')
+  const inspect=new OfficeRun({...deps,kind:'sheets'},'只读核对六份附件')
+  assert.deepEqual(inspect.offer(all),tools('compare_attached_workbooks'))
+  const edit=new OfficeRun({...deps,kind:'sheets'},'整理并调整表头')
+  assert.ok(!edit.offer(all).some(t=>t.name==='merge_attached_workbooks'))
+  const merge=new OfficeRun({...deps,kind:'sheets'},'请把附件按行合并')
+  assert.deepEqual(merge.offer(all),tools('compare_attached_workbooks','merge_attached_workbooks'))
+  assert.equal(merge.hasSourceReceipt,false)
+  merge.record({mutated:true,zxSourceReceipt:'新增一张，尚未保存。'})
+  assert.equal(merge.hasSourceReceipt,true)
+  merge.record({isError:true,zxSourceReceipt:'重复调用。'})
+  assert.equal(merge.finish('已保存','done'),'新增一张，尚未保存。')
+  assert.match(inspect.finish('已导入','done'),/没有收到/)
+})

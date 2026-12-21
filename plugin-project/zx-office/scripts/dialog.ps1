@@ -1,9 +1,22 @@
-param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0, [switch]$Cancel)
+param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0, [switch]$Cancel, [switch]$Attendance)
 $ErrorActionPreference='Stop'
 $lab = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\.evidence')).Path
+if($Attendance){
+  $corpus=Get-Item -LiteralPath (Join-Path $lab 'attendance-e03') -Force
+  if($corpus.LinkType -or !$corpus.PSIsContainer){throw 'Invalid synthetic source directory'}
+  $names=$Path.Split('|')
+  if($names.Count -gt 6){throw 'Too many test files'}
+  $target=($names|ForEach-Object {
+    if($_ -notmatch '^(00-考勤基准|0[1-5]-部门考勤|旧缓存|未缓存|工时明细|除零|损坏)\.xlsx$'){throw 'Unexpected workbook'}
+    $source=Get-Item -LiteralPath (Join-Path $corpus.FullName $_) -Force
+    if($source.LinkType -or $source.DirectoryName -ne $corpus.FullName){throw 'Invalid synthetic workbook'}
+    '"'+$source.FullName+'"'
+  }) -join ' '
+}else{
 $target = [IO.Path]::GetFullPath($Path)
 if ([IO.Path]::GetDirectoryName($target) -ne $lab -or ([IO.Path]::GetFileName($target) -notmatch '^(?:cowriting-draft|handoff)-[a-f0-9-]{36}\.txt$' -and [IO.Path]::GetExtension($target) -notin @('.docx','.xlsx','.pptx','.mm','.xmind','.png','.svg'))) {
   throw 'Only synthetic office and mind map samples under .evidence are supported'
+}
 }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { kwSource } from './dev-paths.mjs'
+import {sheetSources} from './sheets-sources.mjs'
 const taskSource=JSON.stringify(fileURLToPath(new URL('../src/sheet-tasks.ts',import.meta.url)).replaceAll('\\','/'))
 const authoritySource=JSON.stringify(fileURLToPath(new URL('../src/sheet-authority.ts',import.meta.url)).replaceAll('\\','/'))
 const source=name=>readFileSync(new URL('../src/sheets-'+name+'.ts',import.meta.url),'utf8')
@@ -9,6 +10,7 @@ const editor=source('editor')
 
 /** Build against the pinned KnowWork source without editing its checkout. */
 export function withSheets(file,code,replace,brand){
+  if(file.includes('/apps/sheets/src/renderer/'))code=sheetSources(file,code,replace)
   const change=(from,to)=>{code=replace(code,from,to)}
   if(file.endsWith('/apps/sheets/src/main/sheets-main.ts')){
     change('ipcMain.handle(IPC_CHANNELS.selectWorkbook, async (event) => {',`ipcMain.handle('zx-sheets:list',event=>{
