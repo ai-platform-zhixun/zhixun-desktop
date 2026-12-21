@@ -33,7 +33,7 @@
 
 ### E01　一个金额在各入口一致
 
-- [ ] 在 scripts/sheets-test.mjs 复现新建、另存、关闭、重开、修改依赖值、再次保存。先写失败测试，再追踪编辑器状态、保存请求、XLSX 内部公式和缓存、宿主读取。对照有缓存的插行样本，排除旧文件和非本轮数据。
+- [x] 在 scripts/sheets-test.mjs 复现新建、另存、关闭、重开、修改依赖值、再次保存。先写失败测试，再追踪编辑器状态、保存请求、XLSX 内部公式和缓存、宿主读取。对照有缓存的插行样本，排除旧文件和非本轮数据。
 - [ ] 对比手工输入、AI 修改、立即保存和计算完成后保存。检查 scripts/sheets.mjs、src/sheets-editor.ts、引擎保存路径、宿主 apps/desktop/resources/office-reader/query-workbook.py 和 packages/document/tool-office。根据首次出现差异的层修复，避免为单个公式硬编码。
 - [ ] 覆盖依赖链、跨表、空结果、旧缓存、错误公式、手动计算、外链和不支持的函数。已有宿主重算能力只在授权副本上使用。缺证据时指出受影响位置并保留可手工另存状态。
 - [ ] 复验真实桌面与 Excel。在主聊实际提问，在附件导入、查询与侧栏分别核对同一版本。保存前后核对受影响区域与文件摘要，原件或只读样本不得改变。正确样本必须读出 120 和 85。
@@ -59,6 +59,8 @@
 - [ ] 校验带前导零的编码、日期、目标为零、逾期、超支、取消单、汇总范围和单位。用独立逐行统计与工作簿公式交叉核对。若需修改默认口径，回到 PRD 记录差异。
 
 ### E06　智能制图
+
+[逐图问句、固定数值和异常样本](../../verification/EXCEL-EVALUATION.md#e06-智能制图用例)按 G01 至 G09 执行。
 
 - [ ] **先验手动与自然语言两条路径。** 复用 scripts/sheets-analysis.mjs 和 scripts/excel-analysis.ps1。先用“把销售明细里已完成的订单按区域画张图”，不在员工问句中写工具名、单元格坐标或执行步骤。再用受控指令分离模型和引擎问题。记录选区、口径、分组、公式、图例和原始行。
 - [ ] **助手入口。** 在 scripts/professional-homes-test.mjs 中先测窄窗口、空白表、已有选区、已有草稿与切换文件。在 src/sheet-tasks.ts 和 scripts/sheets.mjs 复用现有预填逻辑。智能制图不自动发送、不在欢迎页增加任务框。没有数据时提示选择数据，已有明确指令时避免重复确认。
@@ -100,6 +102,9 @@
 
 ```powershell
 npm.cmd test
+node scripts/native-test.mjs --sheets --formula-cache
+node scripts/native-test.mjs --sheets --formula-cache --ai-edit
+node scripts/native-test.mjs --sheets --formula-cache --save-race
 node scripts/home-test.mjs --tasks
 node scripts/home-test.mjs --tasks --word-home
 node scripts/native-test.mjs --sheets --rapid --conflict --review-edits

@@ -53,6 +53,10 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       console.log('PASS spreadsheet draft chat persisted on first save, hidden on switch and restored after restart')
       return
     }
+    if(process.argv.includes('--formula-cache')){
+      const {verifyFormulaCache}=await import('./sheets-cache-test.mjs')
+      return await verifyFormulaCache({grid,title,page,click,out,frame})
+    }
     if(process.argv.includes('--analysis')){
       const {verifyAnalysis}=await import('./sheets-analysis.mjs')
       return await verifyAnalysis({page,frame,grid,title,click,out,live})

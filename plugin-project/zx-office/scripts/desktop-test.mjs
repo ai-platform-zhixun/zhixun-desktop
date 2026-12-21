@@ -14,6 +14,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { nativePicker } from './native-picker.mjs'
+import {savedAmount} from './sheets-cache-test.mjs'
 import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
@@ -664,6 +665,7 @@ try {
     await Promise.all([action('另存为'),nativePicker(target)])
     const saved=page.locator('.zx-book-title').filter({hasText:name})
     await saved.waitFor()
+    assert.deepEqual(await savedAmount(target),{formula:'B2*20',cached:'80'})
     await action('新建')
     await saved.waitFor({state:'hidden'})
     await goHome(page)
@@ -746,6 +748,7 @@ try {
       }
       await action('保存')
       await page.locator('.zx-book-title').getByText('未保存').waitFor({state:'hidden'})
+      assert.deepEqual(await savedAmount(target),{formula:'B2*20',cached:'120'})
       await action('新建')
       await saved.waitFor({state:'hidden'})
       await action('最近工作簿')

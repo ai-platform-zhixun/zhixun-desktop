@@ -199,22 +199,24 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     }`)
     change('      return handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)',`      const state=lazyWorkbookRef.current
       const runtime=univerRef.current
-      if(state&&runtime&&journalSize(state.editJournal)>0&&
-        (state.file.visuals.some(v=>v.kind==='chart')||state.editJournal.visualAdds.some(v=>v.kind==='chart'))){
-        const revision=zxEditVersion.current
-        try{
-          // The input mutation can precede the formula engine's first calculation by a debounce.
-          if(state.formulaMode&&!isManualCalculation(runtime)){
-            await runtime.univerAPI.getFormula().onCalculationResultApplied(8000)
-          }
-          await zxFlushCharts(visualSyncContext())
-          if(state!==lazyWorkbookRef.current||revision!==zxEditVersion.current||editingCellRef.current){
-            if(mode!=='recovery')setMessage('刷新图表时工作簿有新修改，请再次保存。')
+      if(state&&runtime&&journalSize(state.editJournal)>0){
+        const charts=state.file.visuals.some(v=>v.kind==='chart')||state.editJournal.visualAdds.some(v=>v.kind==='chart')
+        const automatic=state.formulaMode&&!isManualCalculation(runtime)
+        // The save request snapshots live formula caches before the file picker opens.
+        // Wait even in workbooks without charts, including the first save of a new formula.
+        if(automatic||charts){
+          const revision=zxEditVersion.current
+          try{
+            if(automatic)await runtime.univerAPI.getFormula().onCalculationResultApplied(8000)
+            if(charts)await zxFlushCharts(visualSyncContext())
+          }catch{
+            if(mode!=='recovery')setMessage(charts?'图表计算尚未完成，请核对来源后重试。':'公式计算尚未完成，请稍后再次保存。')
             return {ok:false}
           }
-        }catch{
-          if(mode!=='recovery')setMessage('图表计算尚未完成，请核对来源后重试。')
-          return {ok:false}
+          if(state!==lazyWorkbookRef.current||revision!==zxEditVersion.current||editingCellRef.current){
+            if(mode!=='recovery')setMessage('计算期间工作簿有新修改，请再次保存。')
+            return {ok:false}
+          }
         }
       }
       const result=await handleSaveImpl(saveContext(), mode, quiet, explicitTarget, defaultName)
