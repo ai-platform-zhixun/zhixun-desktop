@@ -1,7 +1,7 @@
 import {execFile} from 'node:child_process'
 import {mkdirSync,existsSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {join,isAbsolute} from 'node:path'
-import {name,route,system,initial,materials,validate,type Project} from './domain.ts'
+import {name,route,system,initial,materials,validate,EvidenceError,type Project} from './domain.ts'
 export {name}
 export const inject=['connection']
 type Model={id:string,generate:(system:string,input:string,signal:AbortSignal)=>Promise<string>}
@@ -82,7 +82,10 @@ export function createService(dir:string,getModel:()=>Model|undefined){
         try{
           const concepts=validate(JSON.parse(raw.trim().replace(/^```(?:json)?/i,'').replace(/```$/,'')),project.tables)
           return ok({concepts,model:model.id})
-        }catch{throw new Notice('模型返回的表、字段或格式未通过检查，已保留原稿。')}
+        }catch(error){
+          const reason=error instanceof EvidenceError?error.message:'模型返回的格式无法解析。'
+          throw new Notice(reason+'已保留原稿。可点「开始归纳」重试，或关闭后手工整理。')
+        }
       }
       if(action==='save'){
         let concepts

@@ -5,8 +5,8 @@ import {resolve} from 'node:path'
 import {createService} from '../dist/index.js'
 const token=randomBytes(24).toString('hex')
 const live=process.env.ZX_ONTO_SAMPLE_AI==='1'&&process.env.MIMO_API_KEY
-const service=createService(resolve('.work/preview'),()=>live?{id:'MiMo · 仅内置合成样本',async generate(system,input,signal){
-  const r=await fetch('https://token-plan-cn.xiaomimimo.com/v1/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+process.env.MIMO_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:'mimo-v2.6-flash',messages:[{role:'system',content:system},{role:'user',content:input}],thinking:{type:'disabled'}})})
+const service=createService(resolve('.work',process.env.ZX_ONTO_PORT?'preview-'+Number(process.env.ZX_ONTO_PORT):'preview'),()=>live?{id:'MiMo · 仅内置合成样本',async generate(system,input,signal){
+  const r=await fetch('https://token-plan-cn.xiaomimimo.com/v1/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+process.env.MIMO_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:'mimo-v2.6-flash',temperature:0,messages:[{role:'system',content:system},{role:'user',content:input}],thinking:{type:'disabled'}})})
   if(!r.ok)throw Error('model')
   return (await r.json()).choices[0].message.content
 }}:undefined)
@@ -16,6 +16,7 @@ const server=createServer(async(req,res)=>{
   if(req.headers.host!==host)return end(403)
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
+  if(req.url==='/favicon.ico')return end(204)
   if(req.url==='/'){
     res.setHeader('Content-Type','text/html; charset=utf-8')
     res.setHeader('Set-Cookie','zx_onto='+token+'; HttpOnly; SameSite=Strict')

@@ -11,9 +11,10 @@ Windows x64 开发验证包。安装后从智询工作台列表打开。只允�
 Windows x64 选择兼容的智询开发版，在主页面的工作台列表中打开“业务本体工作台”。未显示时先展开“更多工作台”。图标为三个相连的蓝、绿、紫节点。开发包随附读取引擎。运行时不要求其他工作台、外部 Python 或单独启动目录服务。
 
 1. 载入六表样本，或使用仅有读取权限的本机 PostgreSQL 账号输入数据库、模式和表名。也可导入 OpenMetadata Table 精简快照。换源成功会覆盖当前草稿。
-2. 有宿主模型时预览要提交的结构，确认后开始归纳。对比对象名、定义、来源与角色。没有模型时用规则草稿手工完成。
-3. 选择一个对象，在右侧修改定义和关系。可将客户档案并入客户。切换“来源表”查看主键和实际外键。业务关系均是候选。
-4. 保存并重开。只有内置样本启用固定公式核对。比较 code 与 id 两条路径，确认客户 A 和 B 的金额是否与凭证相符。
+2. 导入只生成结构草稿。点击“AI 归纳”预览要提交的结构，点“开始归纳”才发送。已有项目从“使用指南”回看流程，已采纳过建议时点“再次归纳”。无模型时点“手工整理”。
+3. 对照 AI 建议和原稿，选择“保留原稿”或“采纳为草稿”。采纳会整组替换，保存前点“撤回采纳”可回到采纳前的状态。校验失败时保留原稿，可在确认页重新发起或关闭后手工调整。
+4. 选择一个对象，在右侧修改定义和关系。可将客户档案并入客户。切换“来源表”查看主键和实际外键。业务关系均是候选。
+5. 保存并重开。只有内置样本启用固定公式核对。比较 code 与 id 两条路径，确认客户 A 和 B 的金额是否与凭证相符。
 
 ## 开发环境
 
@@ -32,6 +33,25 @@ npm.cmd run dev
 
 预览默认在本机 4179 端口打开服务，浏览器访问本机回环地址即可。预览与智询客户端使用相同组件和后端，分别保存草稿。默认关闭独立预览模型。在隔离环境设置 ZX_ONTO_SAMPLE_AI=1 且进程有已授权的 MIMO_API_KEY 时，只可对内置合成样本启用该预览模型。正式客户端通过宿主选取模型，插件不读取模型密钥。预览时可运行 `python -X utf8 tests/browser.py`。该脚本会替换本机预览草稿，仅限测试环境。
 
+使用已安装 Playwright 和 Edge 的本机测试环境，从本模块另开终端复验引导。先选择未使用的端口，避免读到以前的草稿。下列命令使用隔离的合成样本，不调用模型。
+
+```powershell
+$env:ZX_ONTO_PORT = '4191'
+$env:ZX_ONTO_SAMPLE_AI = '0'
+$preview = Start-Process -FilePath node -ArgumentList 'scripts/preview.mjs' -WindowStyle Hidden -PassThru
+try {
+  Start-Sleep -Seconds 2
+  if ($preview.HasExited) { throw '无法启动测试预览' }
+  python -X utf8 tests/guide.py --port $env:ZX_ONTO_PORT
+  if ($LASTEXITCODE) { throw '引导验收失败' }
+} finally {
+  if (-not $preview.HasExited) { $preview.Kill() }
+  Remove-Item Env:ZX_ONTO_PORT, Env:ZX_ONTO_SAMPLE_AI
+}
+```
+
+有开发授权和模型凭据时将上述开关改为 1 并在测试命令末尾加 `--live`。脚本先在浏览器模拟一次结构校验失败，随后重试一次真实模型。预期输出 PASS 和请求顺序。
+
 ## 构建与复验 Windows 候选包
 
 从本模块运行以下命令。生成隔离预装清单并沿用客户端的正式打包脚本。本测试目录不作正式发布用途。
@@ -39,7 +59,7 @@ npm.cmd run dev
 ```powershell
 npm.cmd run pilot
 Set-Location ../..
-$pilot = Join-Path (Get-Location) 'apps/desktop/.desktop-build/ontology-010'
+$pilot = Join-Path (Get-Location) 'apps/desktop/.desktop-build/ontology-012'
 $env:DSH_DESKTOP_PLUGINS_MANIFEST = "$pilot/plugins.json"
 $env:DSH_DESKTOP_ONTOLOGY_DRAWER = "$pilot/dsh-worktable-0.1.13.tgz"
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR = "$pilot/delivery"
