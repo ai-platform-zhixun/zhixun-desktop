@@ -103,3 +103,20 @@ test('an explicit slot replacement writes only its content and keeps the short b
   assert.throws(()=>draft.paragraphHtml('权限还没办，验证无法完成。',brief),/推断/)
   assert.equal(draft.paragraphHtml('验证无法完成。',{source:'验证无法完成。'}),'<p>验证无法完成。</p>')
 })
+
+test('a prohibited wording in a brief differs from prohibiting an edit',()=>{
+  const task='把选中文字替换成一段汇报，直接写入。写作说明：计划不能写成“目前按计划在”。'
+  assert.equal(selectionIntent(task),'edit')
+  assert.equal(selectionIntent(task+'不能改正文。'),'answer')
+  assert.equal(selectionIntent(task+'不要写。'),'answer')
+  assert.equal(selectionIntent('不能写成“汇报”。'),'answer')
+  assert.equal(selectionIntent('只解释选中文字。写作说明：不能写成“批准”。'),'answer')
+  assert.equal(selectionIntent('把选中文字替换成一段汇报。写作说明：不能写成正文。'),'answer')
+})
+
+test('a minutes question confined to the proposal excludes a selected decision',()=>{
+  const question='只回答当前上会报告的申请数量，不改正文。'
+  assert.equal(draft.attachmentsOnly(question,true),true)
+  assert.equal(draft.attachmentsOnly(question,false),false)
+  assert.equal(draft.attachmentsOnly('对照当前上会报告和正文的数量。',true),false)
+})

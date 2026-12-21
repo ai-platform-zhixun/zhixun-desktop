@@ -14,8 +14,12 @@ export function minutesTool(local:boolean){
   }
 }
 
-export function attachmentsOnly(text:string){
-  return /(?:只|仅)(?:回答|说明|核对|告诉我)(?:当前|本轮|现有|上传的|已添加的)?(?:附件|材料)(?:中|里|内|的)/.test(text)||
+export function proposalOnly(text:string){
+  return /(?:只|仅)(?:回答|说明|核对|根据|依据|查看|看)(?:当前|本轮|已上传的)?(?:上会报告|申请报告)(?:中|里|内|的)/.test(text)
+}
+
+export function attachmentsOnly(text:string,minutes=false){
+  return minutes&&proposalOnly(text)||/(?:只|仅)(?:回答|说明|核对|告诉我)(?:当前|本轮|现有|上传的|已添加的)?(?:附件|材料)(?:中|里|内|的)/.test(text)||
     /(?:只|仅)(?:能|可|用|允许)?(?:根据|依据|按|凭|以|看|读|使用|参考|从|对照)?(?:现在|当前|本轮|现有|还在|上传|已上传|已添加|手头|的)*(?:附件|材料)/.test(text)
 }
 
@@ -151,7 +155,7 @@ export function writingMode(instruction:string,template:boolean,selected:boolean
   const intent=blank&&!template&&!selected&&paragraphRequest(operation)
     ?operation.replace(/(^|[，,。；;])(?:请)?(?:不写|别写|不要写)?(?:未经?|没)(?:批准|核实|确认|证实)的(?:安排|事项|数据|数字|事实|内容)(?:不写|别写|不要写)?(?=[，,。；;！!]|$)/g,'$1')
     :operation
-  if(answerOnly(intent)||attachmentsOnly(instruction)&&!fill.test(instruction))return 'answer'
+  if(answerOnly(intent)||attachmentsOnly(instruction,template)&&!fill.test(instruction))return 'answer'
   if(selected)return 'selection'
   const text=operationText(instruction)
   const targeted=/(?:只|仅|请|帮我)?(?:填写|补写|补全|补|只写|只填|仅填)(?:【)?(?:会议)?(?:议题|意见|结论|汇报情况|决定)/.test(text)

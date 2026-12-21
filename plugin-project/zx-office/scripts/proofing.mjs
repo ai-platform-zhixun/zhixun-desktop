@@ -241,7 +241,7 @@ async function zxExecute(editor,call,setup,execute){
     }
     const read=selectionReadScope(instruction,zxOnly?'selected':previous?.read??zxReadScope)
     const strict=read==='selected'
-    const sourcesOnly=attachmentsOnly(displayInstruction)
+    const sourcesOnly=attachmentsOnly(displayInstruction,minutes.active)
     if(sourcesOnly&&(strict||!zxAssist.enabled)){
       zxScopeMessage('仅凭附件的请求需要启用写作附件并退出严格选区。')
       return

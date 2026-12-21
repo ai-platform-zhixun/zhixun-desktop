@@ -6,7 +6,7 @@ import type {Material} from './word-evidence.ts'
 import {addSources,checkFiles,checkTotal,MaterialError} from './word-material-limits.ts'
 import {readMaterial} from './word-materials.ts'
 import {locate,createReport} from './skills/open-source-review/report.ts'
-import {paragraphRequest,briefEvidence,slotTarget,referenceMaterials,asksMissingFields,attachmentsOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
+import {paragraphRequest,briefEvidence,slotTarget,referenceMaterials,asksMissingFields,attachmentsOnly,proposalOnly,materialContext,minutesReview,minutesTurn,planMinutes,writingMode} from './word-draft.ts'
 
 type Props={editor:Editor;filePath?:string;only:boolean;busy:boolean;manual:string[];minutes:ReturnType<typeof useCommittee>
   enabled:boolean;draft:string;expandPanel?:()=>void
@@ -74,11 +74,14 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
     const doc=original.doc
     const blank=doc.childCount===1&&doc.firstChild?.type.name==='docParagraph'&&doc.firstChild.content.size===0
     const mode=writingMode(instruction,minutes.active,!original.selection.empty,blank)
-    const sourcesOnly=attachmentsOnly(instruction)
+    const sourcesOnly=attachmentsOnly(instruction,minutes.active)
     if(sourcesOnly){
       if(!items.length)throw Error('请先添加本次允许使用的附件。')
       if(mode!=='answer')throw Error('请先取消选区，单独询问附件，或明确允许读取待修改的正文。')
-      const materials=await loadAll()
+      const all=await loadAll()
+      const materials=minutes.active&&proposalOnly(instruction)
+        ?all.filter(m=>m.purpose==='申请'||m.purpose==='勘误'):all
+      if(!materials.length)throw Error('请先添加上会报告。')
       return {mode,sourcesOnly,references:referenceMaterials(materials,minutes.active),context:materialContext(materials,minutes.active)}
     }
     if(original.selection.empty&&minutes.active&&mode==='answer'&&asksMissingFields(instruction)){

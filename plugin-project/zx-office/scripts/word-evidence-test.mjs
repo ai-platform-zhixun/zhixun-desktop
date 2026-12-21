@@ -580,7 +580,7 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   const after=(await requests()).slice(offset)
   assert.ok((await requests()).length>next)
   console.log('After removal in original and new chats',after)
-  assert.ok(after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.tools.length))
+  assert.ok(after.every(r=>r.noHistory&&r.report&&!r.minutes&&!r.selectedDecision&&!r.tools.length))
   assert.equal(await body(),before)
   assert.deepEqual(await Promise.all(uploads.map(digest)),expected)
   assert.equal(await digest(saved),sha)
