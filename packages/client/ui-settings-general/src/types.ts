@@ -1,4 +1,17 @@
-/** Type-only Electron update declarations shared by the settings UI and Desktop compatibility checks. */
+/** Desktop settings shared by the shell and the native settings page. */
+export interface PersonalSnapshot {
+  readonly version: string
+  readonly temporary: boolean
+  readonly soul: string
+  readonly agents: string
+}
+
+/** The caller cannot select a storage path or an employee. */
+export interface PersonalBridge {
+  read(): Promise<PersonalSnapshot>
+  save(edit: { version: string; file: 'SOUL.md' | 'AGENTS.md'; text: string }): Promise<PersonalSnapshot>
+  onIdentityChange(listener: () => void): () => void
+}
 
 /** Classified failure copy selected by the Web locale without exposing raw updater diagnostics. */
 export type DesktopUpdateFailureKind =

@@ -39,6 +39,8 @@ zhixun-desktop/
 | 数据治理怎样从演练切换到实库 | [治理设计](docs/superpowers/specs/2026-12-19-governance-design.md) · [集成边界](plugin-project/zx-governance/docs/integration.md) · [验收记录](plugin-project/zx-governance/docs/acceptance.md) |
 | 哪些版本已进入员工环境 | [预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)决定构建输入。[服务端发布和终端验收](https://github.com/ai-platform-zhixun/zhixun-server/blob/main/docs/client-release-flow.zh.md)说明如何核对渠道目标与设备清单。 |
 
+[我的智询](docs/zhixun-personal.md)说明个人称呼、风格和工作规范的入口、隔离与验收。
+
 ## 功能交付验收
 
 每次交付新增、修改或删除功能时，将设计同步列为验收项。改变用户可见行为的修复、配置默认值和兼容策略也适用。开发人员更新现行设计，验收人员逐项比对操作结果及失败路径。设计缺失时先补建并接入索引，旧方案注明替代范围和现行入口。

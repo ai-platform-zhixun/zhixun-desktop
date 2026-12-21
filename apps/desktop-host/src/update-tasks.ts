@@ -23,24 +23,47 @@ export function hasDesktopActiveTasks(liveAgents: ReturnType<Context['agents']['
 /**
  * Register update admission on the owning Host context.
  * @param ctx - Booted Desktop profile context; disposal removes the request listener.
+ * @param protectIdentity - On the employee desktop, exclude credential replacement during live or pending work.
  * @returns Task inspector whose lock refuses new API requests, drains admitted requests, and rechecks work.
  */
-export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect' | 'lock' | 'unlock') => Promise<boolean> {
+export function installDesktopUpdateTaskControl(ctx: Context, protectIdentity = false): (action: 'inspect' | 'lock' | 'unlock') => Promise<boolean> {
+  let replacingKey = false
+  let admittingWork = 0
   let locked = false
   let lockGeneration = 0
   let stopped = false
   ctx.effect(() => () => { stopped = true })
   const pendingRequests = new Set<Promise<void>>()
-  ctx.on('connection/request', async (_request, response, next) => {
+  ctx.on('connection/request', async (request, response, next) => {
     if (locked) {
       response.writeHead(503)
       response.end()
       return
     }
+    // Block the credential write itself, not the settings lookup that precedes it.
+    const path = protectIdentity ? request.url?.split('?')[0] : undefined
+    const changesKey = path === '/api/credentials/set'
+    const startsWork = path === '/api/session/prompt'
+    if (changesKey || startsWork) {
+      const agents = ctx.get('agents')
+      const jobs = ctx.get('jobs')
+      if (replacingKey || (changesKey && (admittingWork > 0 || !agents || !jobs || hasDesktopActiveTasks(agents.list(), jobs)))) {
+        response.writeHead(409)
+        response.end()
+        return
+      }
+      if (changesKey) replacingKey = true
+      if (startsWork) admittingWork++
+    }
     const finished = Promise.withResolvers<void>()
     pendingRequests.add(finished.promise)
     try { await next() }
-    finally { pendingRequests.delete(finished.promise); finished.resolve() }
+    finally {
+      if (changesKey) replacingKey = false
+      if (startsWork) admittingWork--
+      pendingRequests.delete(finished.promise)
+      finished.resolve()
+    }
   })
   return async (action) => {
     if (stopped) throw new Error('desktop update: Host is stopping')

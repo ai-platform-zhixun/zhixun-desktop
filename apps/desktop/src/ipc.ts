@@ -26,6 +26,9 @@ export const DESKTOP_IPC = {
   employeeKeyReveal: 'dsh-desktop:employee-key-reveal',
   employeeKeySave: 'dsh-desktop:employee-key-save',
   employeeIdentityRead: 'dsh-desktop:employee-identity-read',
+  personalRead: 'dsh-desktop:personal-read',
+  personalSave: 'dsh-desktop:personal-save',
+  personalIdentityChange: 'dsh-desktop:personal-identity-change',
   bootFailed: 'dsh-desktop:boot-failed',
   browserAcquire: 'dsh-desktop:browser-acquire',
   browserRelease: 'dsh-desktop:browser-release',
@@ -120,6 +123,7 @@ export interface DshDesktopProductApi {
     reveal(): Promise<string | null>
     save(value: string): Promise<{ ok: boolean }>
   }
+  readonly personal?: import('@deepseek-ai/dsh-client-ui-settings-general/types').PersonalBridge
   readonly employeeIdentity?: {
     status(): Promise<EmployeeIdentityStatus>
   }

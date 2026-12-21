@@ -17,6 +17,7 @@ import { installDesktopQuitInspection } from './quit-inspection.ts'
 import { installPlatformSessionPublisher } from './platform-session.ts'
 import { installOperationDiagnostics } from './operation-diagnostics.ts'
 import { readEmployeeKey } from './employee-key.ts'
+import { installPersonalPrompt } from './personal-prompt.ts'
 import { installManagedSettings, PERSONAL_SETTINGS } from './managed-settings.ts'
 import { applyMarketEmergency, waitForMarketSupervision } from './enterprise-market/control.ts'
 
@@ -166,10 +167,11 @@ async function main(): Promise<void> {
   const { ctx } = await application
   if (profileOverlay !== undefined) {
     installManagedSettings(ctx)
+    installPersonalPrompt(ctx)
     await ctx.get('agentDefaultModel')?.restoreManagedPreference()
   }
   installOperationDiagnostics(ctx, record => send({ type: 'plugin-operation', record }), 32, runId)
-  control.updateTasks = installDesktopUpdateTaskControl(ctx)
+  control.updateTasks = installDesktopUpdateTaskControl(ctx, profileOverlay !== undefined)
   control.quitInspection = installDesktopQuitInspection(ctx)
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })

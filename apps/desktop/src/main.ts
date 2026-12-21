@@ -80,6 +80,7 @@ import { configureDesktopPilot, isDesktopPilotPreview } from './desktop-pilot.ts
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
 import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
 import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
+import { PersonalSettings } from './personal-settings.ts'
 
 const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
@@ -462,6 +463,21 @@ async function main(): Promise<void> {
   const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
   await identity.restore()
   let workspaceAdmission: 'required' | 'verified' | 'preview' = desktopPilot ? 'required' : 'verified'
+  const personal = new PersonalSettings(join(app.getPath('userData'), 'personal'), safeStorage)
+  async function personalOwner() {
+    if (!desktopPilot || savingEmployeeKey || workspaceAdmission === 'required') throw new Error('Sign in required')
+    if (workspaceAdmission === 'preview') return { id: 'preview', temporary: true }
+    const host = backend.host
+    const id = identity.personalOwner(await host?.revealEmployeeKey() ?? null)
+    if (!id || savingEmployeeKey || host !== backend.host) throw new Error('Personal identity unavailable')
+    return { id, temporary: false }
+  }
+  async function readPersonalSettings() {
+    const owner = await personalOwner()
+    const result = await personal.read(owner)
+    if (savingEmployeeKey || owner.id !== (await personalOwner()).id) throw new Error('Personal identity changed')
+    return result
+  }
   const openMarket = (credential: string | undefined) => prepareDesktopMarket({
     resources: process.resourcesPath,
     deploymentDigest,
@@ -662,7 +678,7 @@ async function main(): Promise<void> {
           segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
         })
         operationJournal.enqueue(JSON.stringify(record))
-      })
+      }, desktopPilot ? readPersonalSettings : undefined)
     return {
       start: async () => {
         const ready = await host.start()
@@ -816,9 +832,16 @@ async function main(): Promise<void> {
       await checkingEmployeeIdentity
       const host = welcomeBackend
       if (host === undefined || quitting || shuttingDown) return { ok: false }
+      if (workspaceAdmission !== 'required') {
+        const activity = await backend.host?.inspectQuit().catch(() => undefined)
+        if (!activity || activity.activeTasks) return { ok: false }
+      }
       const saved = await identity.signIn(key, async () =>
         welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
-      if (saved.ok) workspaceAdmission = 'verified'
+      if (saved.ok) {
+        workspaceAdmission = 'verified'
+        mainWindow?.webContents.send(DESKTOP_IPC.personalIdentityChange)
+      }
       return saved
     } finally {
       savingEmployeeKey = false
@@ -1200,6 +1223,17 @@ async function main(): Promise<void> {
     return (await readWelcomeState()).hasApiKey
   })
   if (desktopPilot) {
+    ipcMain.handle(DESKTOP_IPC.personalRead, (event) => {
+      assertProductSender(event)
+      return readPersonalSettings()
+    })
+    ipcMain.handle(DESKTOP_IPC.personalSave, async (event, edit: unknown) => {
+      assertProductSender(event)
+      const owner = await personalOwner()
+      const result = await personal.save(owner, edit)
+      if (owner.id !== (await personalOwner()).id) throw new Error('Personal identity changed')
+      return result
+    })
     ipcMain.handle(DESKTOP_IPC.employeeIdentityRead, (event) => {
       assertProductSender(event)
       return refreshEmployeeIdentity()
