@@ -40,7 +40,6 @@
 .checks label { padding: 3px 0; }
 .page input { margin: 0; flex: none; accent-color: var(--dsw-alias-state-business-primary); }
 .page summary { cursor: pointer; }
-.page pre { white-space: pre-wrap; user-select: text; font: inherit; }
 @container (max-width: 545px) {
   .grid, .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -106,3 +105,17 @@
 }
 .page .primary:hover:enabled { background: var(--dsw-alias-button-primary-hover); }
 .page [role="alert"] { margin-top: 8px; }
+.visibility { margin-right: auto; }
+.comparison {
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+}
+.page pre {
+  margin: 6px 0;
+  max-height: 10em;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  user-select: text;
+}

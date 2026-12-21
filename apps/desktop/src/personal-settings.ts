@@ -1,4 +1,4 @@
-/** Encrypted, account-bound cache. Only approved selection IDs are sent to the directory. */
+/** Encrypted, account-bound cache. Old local notes need an explicit edit before upload. */
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,9 +13,12 @@ interface Storage {
 type Member = { id: string; memberId: string; origin: string; key: string; name: string }
 type Owner = Member | { id: 'preview' }
 type Selection = Pick<PersonalDraft, 'style' | 'rules'>
-type Remote = Selection & { identity: PersonalIdentity; revision: string }
-type Cache = PersonalDraft & { revision: string; identity?: PersonalIdentity; pending: boolean; conflict?: Remote; reviewed: boolean }
-const defaults = (): Cache => ({ style: 'balanced', rules: [], supplement: '', revision: '0', pending: false, reviewed: false })
+type Remote = PersonalDraft & { identity: PersonalIdentity; revision: string }
+type Cache = PersonalDraft & {
+  revision: string; identity?: PersonalIdentity; pending: boolean; conflict?: Remote; reviewed: boolean
+  scope: 'account'; localSupplement?: string; pendingSupplement?: boolean
+}
+const defaults = (): Cache => ({ scope: 'account', style: 'balanced', rules: [], supplement: '', revision: '0', pending: false, reviewed: false })
 const styles: Record<PersonalStyle, string> = {
   balanced: '', concise: '简洁直接，减少客套。', professional: '专业严谨，准确使用术语，区分事实与判断。',
   friendly: '亲切自然，使用通俗语言。', analytical: '深入分析，多角度解释原因。', critical: '主动质疑假设，指出盲点和反例。',
@@ -31,31 +34,34 @@ function valid(value: unknown): value is Selection {
     && value.rules.length <= 9 && value.rules.every(id => typeof id === 'string' && Object.hasOwn(rules, id))
     && new Set(value.rules).size === value.rules.length
 }
+function validSupplement(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 3600 && !value.includes('\0') && value.isWellFormed()
+}
 function validateEdit(value: unknown): asserts value is PersonalEdit {
   if (!valid(value) || !('version' in value) || typeof value.version !== 'string'
-    || !('supplement' in value) || typeof value.supplement !== 'string' || value.supplement.length > 3600
-    || value.supplement.includes('\0') || !value.supplement.isWellFormed()
+    || !('supplement' in value) || !validSupplement(value.supplement)
     || ('resolve' in value && value.resolve !== 'local' && value.resolve !== 'remote')
     || Object.keys(value).some(key => !['style', 'rules', 'supplement', 'version', 'resolve'].includes(key))) {
     throw new Error('Invalid preference edit')
   }
 }
-function same(a: Selection, b: Selection) {
+function sameSelections(a: Selection, b: Selection) {
   return a.style === b.style && a.rules.length === b.rules.length && a.rules.every(key => b.rules.includes(key))
 }
 function accept(cache: Cache, remote: Remote): Cache {
-  const { conflict: _conflict, ...kept } = cache
+  const { conflict: _conflict, pendingSupplement: _pending, ...kept } = cache
+  if (kept.localSupplement && (remote.supplement === kept.localSupplement || remote.supplement.endsWith('\n' + kept.localSupplement))) delete kept.localSupplement
   return { ...kept, ...remote, pending: false }
 }
 function parseRemote(value: unknown, memberId: string): Remote {
   const row = value as Remote & { id?: string }
-  if (!row || row.id !== memberId || !valid(row) || typeof row.revision !== 'string' || !row.revision
+  if (!row || row.id !== memberId || !valid(row) || !validSupplement(row.supplement) || typeof row.revision !== 'string' || !row.revision
     || !row.identity || !['name', 'company', 'department', 'title', 'category', 'salutation'].every(field => {
       const text = row.identity?.[field as keyof PersonalIdentity]
       return typeof text === 'string' && text.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(text)
     }) || !/^[\p{L}\p{M}\p{N} .·（）()'-]{0,24}$/u.test(row.identity.salutation)) throw new Error('Invalid employee profile')
   const { name, company, department, title, category, salutation } = row.identity
-  return { style: row.style, rules: row.rules, revision: row.revision, identity: { name, company, department, title, category, salutation } }
+  return { style: row.style, rules: row.rules, supplement: row.supplement, revision: row.revision, identity: { name, company, department, title, category, salutation } }
 }
 export function personalInstructions(snapshot: PersonalSnapshot) {
   return { salutation: snapshot.identity?.salutation ?? '', soul: styles[snapshot.style],
@@ -92,7 +98,16 @@ export class PersonalSettings {
     const text = await this.decrypt(owner, 'preferences')
     if (!text) return defaults()
     const data = JSON.parse(text) as Cache
-    if (!valid(data) || typeof data.supplement !== 'string' || typeof data.revision !== 'string') throw new Error('Damaged cache')
+    if (!valid(data) || !validSupplement(data.supplement) || typeof data.revision !== 'string'
+      || (data.localSupplement !== undefined && !validSupplement(data.localSupplement))) throw new Error('Damaged cache')
+    if (data.scope !== 'account') {
+      // Earlier caches may have queued style changes. Never attach their private text to a retry.
+      if (data.supplement) data.localSupplement = data.supplement
+      data.supplement = ''
+      data.scope = 'account'
+      delete data.pendingSupplement
+      delete data.conflict
+    }
     return data
   }
   private async persist(owner: Owner, data: Cache) {
@@ -105,17 +120,30 @@ export class PersonalSettings {
     const response = await this.request(owner.origin + '/v1/market/me/preferences', {
       headers: { authorization: 'Bearer ' + owner.key, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(3000), redirect: 'error',
-      ...(edit ? { method: 'PUT', body: JSON.stringify({ id: owner.memberId, revision: edit.revision, style: edit.style, rules: edit.rules }) } : {}),
+      ...(edit ? { method: 'PUT', body: JSON.stringify({
+        id: owner.memberId, revision: edit.revision, style: edit.style, rules: edit.rules,
+        ...(edit.pendingSupplement ? { supplement: edit.supplement } : {}),
+      }) } : {}),
     }).catch(() => undefined)
     if (!response || response.status >= 500) return 'offline'
     if (response.status === 404) return 'unsupported'
     if (response.status === 409 && edit) return 'conflict'
+    if (response.status === 400 && edit?.pendingSupplement) {
+      // Older servers reject the additional field. Keep the edit pending through the upgrade.
+      const state = await this.exchange(owner)
+      if (state === 'unsupported' || state === 'offline') return state
+    }
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) this.denied.add(owner.id)
       throw new Error('Personal preference request rejected')
     }
     try {
-      const preferences = parseRemote(await response.json(), owner.memberId)
+      const row = await response.json()
+      if (row && typeof row === 'object' && !('supplement' in row)) {
+        parseRemote({ ...row, supplement: '' }, owner.memberId)
+        return 'unsupported'
+      }
+      const preferences = parseRemote(row, owner.memberId)
       this.denied.delete(owner.id)
       return preferences
     } catch {
@@ -132,7 +160,8 @@ export class PersonalSettings {
     if (typeof remote === 'string') status = remote
     else {
       this.refreshed.set(owner.id, Date.now())
-      if (current.pending && !same(current, remote)) {
+      if (current.pending && (!sameSelections(current, remote)
+        || (current.pendingSupplement && current.supplement !== remote.supplement))) {
         data = { ...current, identity: remote.identity, conflict: remote }
       } else data = accept(current, remote)
     }
@@ -151,6 +180,8 @@ export class PersonalSettings {
     const identity = data.identity ?? ('memberId' in owner
       ? { name: owner.name, company: '', department: '', category: '', title: '', salutation: '' } : undefined)
     return { version, style: data.style, rules: data.rules, supplement: data.supplement,
+      ...(data.localSupplement ? { localSupplement: data.localSupplement } : {}),
+      ...(data.conflict ? { remote: { style: data.conflict.style, rules: data.conflict.rules, supplement: data.conflict.supplement } } : {}),
       ...(identity ? { identity } : {}), ...(legacy ? { legacy } : {}),
       sync: data.conflict ? 'conflict' : status === 'unsupported' ? status : data.pending ? 'pending' : status }
   }
@@ -180,8 +211,9 @@ export class PersonalSettings {
       const snapshot = await this.snapshot(owner, current, 'offline')
       if (input.version !== snapshot.version || Boolean(current.conflict) !== Boolean(input.resolve)) throw new Error('Stale personal settings')
       const supplement = input.supplement.trim()
+      const pendingSupplement = Boolean(current.pendingSupplement || supplement !== current.supplement || input.resolve === 'local')
       let next: Cache = { ...current, style: input.style, rules: input.rules, supplement, reviewed: true,
-        pending: 'memberId' in owner && (current.pending || !same(input, current)) }
+        pendingSupplement, pending: 'memberId' in owner && (current.pending || pendingSupplement || !sameSelections(input, current)) }
       if (current.conflict) {
         if (input.resolve === 'remote') next = accept(next, current.conflict)
         else {

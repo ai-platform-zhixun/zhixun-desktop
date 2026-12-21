@@ -6,10 +6,10 @@ import type { PersonalBridge, PersonalSnapshot } from '../src/types.ts'
 afterEach(cleanup)
 const initial: PersonalSnapshot = { version: '1', style: 'balanced', rules: [], supplement: '', sync: 'synced',
   identity: { name: '张明', salutation: '张总', company: '集团', title: '总监', category: '管理', department: '财务部' } }
-function setup() {
+function setup(snapshot = initial) {
   let change = () => {}
   const bridge: PersonalBridge = {
-    read: vi.fn(async () => initial),
+    read: vi.fn(async () => snapshot),
     save: vi.fn(async edit => ({ ...initial, ...edit, version: '2' })),
     onIdentityChange(listener) { change = listener; return () => {} },
   }
@@ -47,4 +47,20 @@ it('clears old drafts when identity changes, retries a read and exposes a choice
   fireEvent.click(screen.getByText('重新加载'))
   fireEvent.click(await screen.findByText('采用服务端设置'))
   expect(bridge.save).toHaveBeenCalledWith(expect.objectContaining({ resolve: 'remote' }))
+})
+
+it('marks visibility, requires an explicit edit before sharing a legacy note and shows a remote conflict', async () => {
+  const { bridge, change } = setup({ ...initial, localSupplement: '以前只存本机' })
+  await screen.findByText('管理员可见')
+  fireEvent.click(screen.getByText('旧版本机补充'))
+  fireEvent.click(screen.getByText('填入补充'))
+  expect(bridge.save).not.toHaveBeenCalled()
+  expect(screen.getByDisplayValue('以前只存本机')).toBeTruthy()
+  fireEvent.click(screen.getByText('保存设置'))
+  await screen.findByText('已保存')
+  expect(bridge.save).toHaveBeenCalledWith(expect.objectContaining({ supplement: '以前只存本机' }))
+  vi.mocked(bridge.read).mockResolvedValueOnce({ ...initial, sync: 'conflict', remote: { style: 'critical', rules: ['formula'], supplement: '来自另一台电脑' } })
+  await act(async () => change())
+  expect(await screen.findByText('来自另一台电脑')).toBeTruthy()
+  expect((screen.getByLabelText('自定义补充') as HTMLTextAreaElement).disabled).toBe(true)
 })

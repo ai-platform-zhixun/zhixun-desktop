@@ -80,6 +80,7 @@ export function PersonalSection({ personal }: { personal: PersonalBridge }) {
   const dirty = snapshot.style !== draft.style || snapshot.supplement !== draft.supplement
     || draft.rules.length !== snapshot.rules.length || draft.rules.some(rule => !snapshot.rules.includes(rule))
   const conflict = snapshot.sync === 'conflict'
+  const withLocal = [draft.supplement, snapshot.localSupplement].filter(Boolean).join('\n')
   return <div className={css.page}>
     <div className={css.heading}>
       <h2>我的智询</h2>
@@ -106,19 +107,37 @@ export function PersonalSection({ personal }: { personal: PersonalBridge }) {
         </label>)}
       </div>
     </fieldset>
-    <div className={css.heading}><label htmlFor={id}>自定义补充</label><span>{draft.supplement.length} / 3600</span></div>
+    <div className={css.heading}>
+      <label htmlFor={id}>自定义补充</label>
+      {snapshot.sync !== 'preview' && <span className={css.visibility}>管理员可见</span>}
+      <span>{draft.supplement.length} / 3600</span>
+    </div>
+    {snapshot.localSupplement && <details>
+      <summary>旧版本机补充</summary>
+      <pre>{snapshot.localSupplement}</pre>
+      <button type="button" disabled={saving || conflict || withLocal.length > 3600 || draft.supplement.includes(snapshot.localSupplement)}
+        onClick={() => update({ supplement: withLocal })}>{draft.supplement ? '追加到补充' : '填入补充'}</button>
+    </details>}
     {snapshot.legacy && <details><summary>旧版偏好</summary>
       <pre>{snapshot.legacy}</pre>
     </details>}
-    <textarea id={id} rows={4} maxLength={3600} spellCheck={false} value={draft.supplement} disabled={saving}
+    <textarea id={id} rows={4} maxLength={3600} spellCheck={false} value={draft.supplement} disabled={saving || conflict}
       onChange={event => update({ supplement: event.currentTarget.value })} />
+    {conflict && snapshot.remote && <div className={css.comparison}>
+      <strong>服务端设置</strong>
+      <div>{[
+        styles.find(([value]) => value === snapshot.remote?.style)?.[1],
+        ...rules.filter(([key]) => snapshot.remote?.rules.includes(key)).map(([, label]) => label),
+      ].join(' · ')}</div>
+      <pre>{snapshot.remote.supplement || '无自定义补充'}</pre>
+    </div>}
     {failed && <p role="alert">保存失败。重新加载会丢弃修改。{retry}</p>}
     <div className={css.actions}>
       {conflict ? <>
         <button type="button" disabled={saving} onClick={() => void save(draft, 'remote')}>采用服务端设置</button>
         <button type="button" disabled={saving} className={css.primary} onClick={() => void save(draft, 'local')}>保留本机设置</button>
       </> : confirm ? <>
-        <span>清空补充并恢复默认设置？</span>
+        <span>{snapshot.sync === 'preview' ? '恢复默认设置？' : '清空账号补充并恢复默认设置？'}</span>
         <button type="button" onClick={() => setConfirm(false)}>取消</button>
         <button type="button" className={css.primary} onClick={() => void save(defaults)}>确认恢复</button>
       </> : <>

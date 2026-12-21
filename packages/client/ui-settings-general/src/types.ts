@@ -1,4 +1,4 @@
-/** Only style and rule identifiers cross the employee preferences API. */
+/** Account preferences share one revision. Legacy text stays local until explicitly adopted. */
 export type PersonalStyle = 'balanced' | 'concise' | 'professional' | 'friendly' | 'analytical' | 'critical'
 export type PersonalRule = 'conclusion' | 'sources' | 'formula' | 'table' | 'risks' | 'recommend' | 'clarify' | 'steps' | 'review'
 export interface PersonalIdentity {
@@ -19,6 +19,8 @@ export interface PersonalSnapshot extends PersonalDraft {
   sync: 'preview' | 'synced' | 'offline' | 'pending' | 'conflict' | 'unsupported'
   identity?: PersonalIdentity
   legacy?: string
+  localSupplement?: string
+  remote?: PersonalDraft
 }
 export interface PersonalEdit extends PersonalDraft {
   version: string

@@ -16,7 +16,7 @@ async function setup() {
   dirs.push(dir)
   const owner = { id: 'a'.repeat(64), memberId: 'u', name: '员工', origin: 'https://test.invalid', key: 'credential' }
   const remote = { id: 'u', identity: { name: '员工', title: '总监', category: '管理', company: '集团', department: '总部', salutation: '王总' },
-    style: 'balanced', rules: [], revision: '0' }
+    style: 'balanced', rules: [], supplement: '', revision: '0' }
   const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
     if (init?.body) {
       const edit = JSON.parse(String(init.body))
@@ -28,8 +28,8 @@ async function setup() {
   const create = () => new PersonalSettings(dir, crypto, fetcher)
   return { dir, owner, remote, fetcher, create, settings: create() }
 }
-const edit = { style: 'concise', rules: ['formula'], supplement: '只在本机的备注' }
-it('syncs only selections, separates the company salutation, protects against a stale user and preserves private text', async () => {
+const edit = { style: 'concise', rules: ['formula'], supplement: '按周汇总' }
+it('syncs a supplement and selections separately from the enterprise salutation', async () => {
   const { dir, owner, fetcher, settings, create } = await setup()
   const first = await settings.read(owner)
   expect(first.identity?.salutation).toBe('王总')
@@ -37,7 +37,7 @@ it('syncs only selections, separates the company salutation, protects against a 
   await expect(settings.save({ ...owner, id: 'b'.repeat(64) }, change)).rejects.toThrow()
   const saved = await settings.save(owner, change)
   const write = fetcher.mock.calls.find(([, init]) => init?.body)
-  expect(JSON.parse(String(write?.[1]?.body))).toEqual({ id: 'u', revision: '0', style: 'concise', rules: ['formula'] })
+  expect(JSON.parse(String(write?.[1]?.body))).toEqual({ id: 'u', revision: '0', ...edit })
   expect(saved.sync).toBe('synced')
   await expect(settings.save(owner, change)).rejects.toThrow()
   expect(await create().read(owner)).toMatchObject(edit)
@@ -50,19 +50,21 @@ it('syncs only selections, separates the company salutation, protects against a 
   await writeFile(file, 'broken')
   await expect(create().read(owner)).rejects.toThrow()
 })
-it('queues offline selection and resolves conflicts explicitly without losing the local note', async () => {
+it('shows both versions of a conflict and applies the selected server note', async () => {
   const { owner, settings, fetcher, remote, create } = await setup()
   const first = await settings.read(owner)
   fetcher.mockRejectedValueOnce(new Error('offline'))
   expect((await settings.save(owner, { version: first.version, ...edit })).sync).toBe('pending')
   remote.revision = '2'
   remote.style = 'critical'
+  remote.supplement = '另一台电脑'
   const second = create()
   const conflict = await second.read(owner)
   expect(conflict.sync).toBe('conflict')
   expect(remote.style).toBe('critical')
+  expect(conflict.remote?.supplement).toBe('另一台电脑')
   expect(await second.save(owner, { version: conflict.version, ...edit, resolve: 'remote' })).toMatchObject({
-    style: 'critical', supplement: edit.supplement, sync: 'synced',
+    style: 'critical', supplement: '另一台电脑', sync: 'synced',
   })
   fetcher.mockRejectedValueOnce(new Error('offline'))
   expect(await create().read(owner)).toMatchObject({ style: 'critical', sync: 'offline' })
@@ -94,6 +96,7 @@ it('keeps offline edits, retries on reconnect and cannot use the cache after a d
   await settings.save(owner, { ...edit, version: first.version })
   const recovered = await create().read(owner)
   expect(recovered.sync).toBe('synced')
+  expect(remote.supplement).toBe(edit.supplement)
   expect(remote.style).toBe('concise')
   fetcher.mockResolvedValueOnce(new Response(null, { status: 401 }))
   await expect(settings.save(owner, { ...edit, style: 'critical', version: recovered.version })).rejects.toThrow()
@@ -113,4 +116,42 @@ it('supports a legacy server, handles simultaneous remote edits and explicitly k
   expect(kept.sync).toBe('synced')
   expect(remote.style).toBe('concise')
   expect(kept.supplement).toBe(edit.supplement)
+})
+
+it('syncs supplement-only changes, including a clear, across independent encrypted caches', async () => {
+  const { settings, owner, remote, fetcher } = await setup()
+  const other = new PersonalSettings((await setup()).dir, crypto, fetcher)
+  const first = await settings.read(owner)
+  const note = { style: first.style, rules: first.rules, supplement: '每月汇总\n按部门分列' }
+  await settings.save(owner, { version: first.version, ...note })
+  expect(remote.supplement).toBe(note.supplement)
+  const second = await other.read(owner)
+  expect(second.supplement).toBe(note.supplement)
+  expect((await other.instructions(owner)).agents).toContain(note.supplement)
+  await other.save(owner, { ...note, supplement: '', version: second.version })
+  expect((await settings.read(owner)).supplement).toBe('')
+})
+
+it('keeps previously private text for review even with queued selections, never uploads it in the background', async () => {
+  const { settings, owner, dir, fetcher, remote } = await setup()
+  await mkdir(join(dir, owner.id))
+  remote.supplement = '服务端已有'
+  const old = { ...edit, revision: '0', pending: true, reviewed: true }
+  await writeFile(join(dir, owner.id, 'preferences.enc'), crypto.encryptString(owner.id + '\npreferences\n' + JSON.stringify(old)))
+  const loaded = await settings.read(owner)
+  expect(loaded.localSupplement).toBe(edit.supplement)
+  expect(loaded.supplement).toBe('服务端已有')
+  expect(JSON.stringify(fetcher.mock.calls)).not.toContain(edit.supplement)
+  expect((await settings.save(owner, { ...edit, version: loaded.version })).localSupplement).toBeUndefined()
+  expect(remote.supplement).toBe(edit.supplement)
+})
+
+it('does not mistake an old server response for a request to erase a note', async () => {
+  const { settings, owner, fetcher, remote } = await setup()
+  const first = await settings.read(owner)
+  const saved = await settings.save(owner, { ...edit, version: first.version })
+  fetcher.mockResolvedValueOnce(Response.json({ ...remote, supplement: undefined }))
+  expect(await settings.read(owner)).toMatchObject({ sync: 'unsupported', supplement: saved.supplement })
+  fetcher.mockResolvedValueOnce(Response.json({ ...remote, supplement: 5 }))
+  await expect(settings.read(owner)).rejects.toThrow()
 })
