@@ -49,6 +49,7 @@ export async function mountWordFixture(file:string,profile:string){
   let route:(request:Request)=>Promise<Response>
   let dispose:()=>Promise<void>
   const services={
+    llm:host.llm,
     connection:{fetch:{register(input:{fetch:(request:Request)=>Promise<Response>}){
       route=input.fetch
       return async()=>{}

@@ -124,7 +124,10 @@ export function withComposer(file, code, replace) {
   }
   if (file.endsWith('/renderer/styles.css')) {
     const old = required(code, /(\/\* icon-only enter key:[^]*?\.ai-send-btn\.ai-stop-btn:hover \{[^}]*\})/)
-    return replace(code, old, css)
+    const lockedModel = file.includes('/docs/') ? `
+.zx-model button[aria-haspopup="menu"]:disabled { color:var(--dsw-alias-label-secondary); opacity:1; }
+.zx-model button[aria-haspopup="menu"]:disabled svg { visibility:hidden; }` : ''
+    return replace(code, old, css + lockedModel)
   }
   if (!/\/ai\/Ai(Chat)?Panel\.tsx$/.test(file)) return code
   const change = (from, to = '') => { code = replace(code, from, to) }
@@ -133,10 +136,13 @@ export function withComposer(file, code, replace) {
   change('              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}\n')
   change('  AiModelPicker,\n  type AiModelPickerBridge,\n')
   change(required(code, /(const MODEL_BRIDGE: AiModelPickerBridge = \{[^]*?\n\}\n\n)/))
-  const props = file.includes('/docs/') ? 'key={zxLoadingList?"loading":zxId} scope={zxBound.current} locked={busy || zxLoadingList || (zxUnified && !zxBound.current)}' :
-    file.includes('/sheets/') ? 'locked={aiBusy}' : 'locked={busy}'
+  // First send assigns a session ID to the same Word binding. Keep its selected
+  // model until zxLoad actually switches document or conversation.
+  const modelPicker = file.includes('/docs/')
+    ? '{(!zxUnified || zxBound.current) && <OfficeModelPicker key={zxSeq.current} scope={zxBound.current} locked={busy || zxLoadingList} />}'
+    : '<OfficeModelPicker locked={'+(file.includes('/sheets/')?'aiBusy':'busy')+'} />'
   change('              <AiModelPicker bridge={MODEL_BRIDGE} lang={lang} />\n',
-    '              <OfficeModelPicker '+props+' />\n')
+    '              '+modelPicker+'\n')
   code='import { OfficeModelPicker } from '+picker+'\n'+code
   change(required(code, /(import sendEnterOn [^\n]+\nimport sendEnterOff [^\n]+\nimport sendStop [^\n]+\n)/))
   if(file.includes('/apps/slides/')){
