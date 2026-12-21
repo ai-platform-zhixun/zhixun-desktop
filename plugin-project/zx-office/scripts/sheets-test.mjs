@@ -98,7 +98,12 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       const url=await service.start(origin)
       if(process.argv.includes('--home-recovery')){
         await restartHome(url)
-        await page.locator('.zx-docs .zx-file').filter({hasText:'可恢复'}).first().click()
+        await page.locator('.zx-actions nav').getByText('表格',{exact:true}).click()
+        await page.getByRole('button',{name:'最近文件',exact:true}).click()
+        const recovery=page.locator('.sh-home .zx-file').filter({hasText:'可恢复'}).first()
+        await recovery.waitFor()
+        assert.equal(await recovery.locator('..').locator('.zx-star').count(),0)
+        await recovery.click()
         await page.locator('.zx-sheets footer').waitFor()
       }else{
         await page.evaluate(url=>{window.officeUrl=url},url)
@@ -109,7 +114,7 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       }
       await frame.locator('.recovery-dialog button.primary-action').click()
       for(let i=0;i<60;i++){
-        if(await sheet(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getRange('A1').getValue()==='ZX-RECOVER'))break
+        if(await sheet(()=>window.__genofficeDebug?.univerAPI?.getActiveWorkbook()?.getActiveSheet()?.getRange('A1').getValue()==='ZX-RECOVER'))break
         await page.waitForTimeout(150)
       }
       const data=await sheet(()=>{

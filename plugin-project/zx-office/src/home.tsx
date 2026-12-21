@@ -3,7 +3,8 @@ export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
 import {WordHome,WordPaper} from './word-home'
 import {matchesWordTemplate,wordTemplates,type WordTemplate} from './word-templates'
-import {Stationery,Slide,Sheet,cells} from './home-art'
+import {SheetsHome,SheetPreview} from './sheets-home'
+import {Stationery,Slide} from './home-art'
 import {kinds,pages,titles,modes,examples,templates,instruction,type Draft,type Page} from './home-tasks.ts'
 
 export const labels={docs:'Word 文档',sheets:'Excel 工作簿',slides:'PPT 演示文稿'} as const
@@ -28,12 +29,8 @@ function loadStars():string[]{
 function Preview({kind,index}:{kind:Kind;index:number}){
   if(kind==='docs')return <WordPaper item={wordTemplates[index]}/>
   if(kind==='slides')return <Slide title={templates.slides[index][0]} theme={index} sub="示例版式"/>
-  return <Sheet data={sheetSamples[index]}/>
+  return <SheetPreview index={index}/>
 }
-const sheetSamples=[cells,
-  [['账单号','应收','实收','差额'],['A001','200','180','20'],['A002','150','150','0'],['A003','130','125','5'],['合计','480','455','25']],
-  [['项目','负责人','节点','进度'],['调研','林晓','12/01','100%'],['方案','周宁','12/08','90%'],['试点','沈安','12/18','50%'],['验收','陈言','12/30','10%']],
-  [['科目','预算','已用','结余'],['研发','200','148','52'],['运营','150','132','18'],['管理','130','95','35'],['合计','480','375','105']]]
 function pinRequest(page:Page,toggle=false){
   const detail={page,toggle,pinned:false}
   const event=new CustomEvent('zx-office:shortcut',{detail,cancelable:true})
@@ -72,23 +69,23 @@ function OfficeShortcuts({nav,busy}:Pick<HomeProps,'nav'|'busy'>){
     </button>)}
   </section>
 }
-function Tasks({page:kind,draft,update,nav,enter,busy}:{page:'sheets'|'slides';draft:Draft;update:(value:Partial<Draft>)=>void;nav:(value:Page)=>void;enter:HomeProps['enter'];busy:boolean}){
+function Tasks({page:kind,draft,update,nav,enter,busy}:{page:'slides';draft:Draft;update:(value:Partial<Draft>)=>void;nav:(value:Page)=>void;enter:HomeProps['enter'];busy:boolean}){
   const [materials,setMaterials]=useState(!!draft.material)
   const [warning,warn]=useState('')
   const options=templates[kind]
   const chosen=options[draft.template]
-  const useFile=kind==='sheets'?draft.mode!==3:draft.mode===2
+  const useFile=draft.mode===2
   function submit(){
     if(!draft.text.trim()&&!draft.material.trim()&&!chosen?.length){warn('请写下要求或选择一个任务模板。');return}
     warn('')
     enter(useFile?'open':'new',kind,undefined,instruction(kind,draft))
   }
   return <section className={'zx-task zx-task-'+kind}>
-    <h1>{kind==='sheets'?'要处理哪些数据？':'这次想汇报什么？'}</h1>
+    <h1>这次想汇报什么？</h1>
     <div className="zx-task-body">
       <div className="zx-task-fields">
         <div className="zx-modes">{modes[kind].map((label,i)=><button key={label} aria-pressed={draft.mode===i} onClick={()=>{update({mode:i});warn('')}}>{label}</button>)}</div>
-        {kind==='slides'&&draft.mode!==2&&<div className="zx-modes">
+        {draft.mode!==2&&<div className="zx-modes">
           <select aria-label="汇报对象" value={draft.audience} onChange={e=>update({audience:e.target.value})}>{['经营班子','部门同事','合作伙伴','全体员工'].map(s=><option key={s}>{s}</option>)}</select>
           <select aria-label="演示页数" value={draft.count} onChange={e=>update({count:Number(e.target.value)})}>{[4,6,8,10,12,16,20].map(n=><option key={n} value={n}>{n} 页</option>)}</select>
         </div>}
@@ -138,14 +135,18 @@ export function Home(p:HomeProps){
   }
   const blocked=p.busy||p.starting||!p.ready
   const sessions=p.sessions.filter(item=>matches(item.kind)&&!p.recent.some(f=>f.current&&f.kind===item.kind))
+  const professional=page==='docs'||page==='sheets'
   const navigation=<><div className="zx-brand-row">
     <button title="返回智询" aria-label="返回智询" onClick={p.back} disabled={p.busy}><Icon id="back" size={18}/></button>
-    <strong>{page==='docs'?<><Doc kind="docs"/>Word 工作台</>:<><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</>}</strong></div>
-    <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{page==='docs'&&v==='templates'?'全部办公模板':titles[v]}</button>)}</nav>
+    <strong>{professional?<><Doc kind={page}/>{page==='docs'?'Word':'Excel'} 工作台</>:<><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</>}</strong></div>
+    <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{professional&&v==='templates'?'全部办公模板':titles[v]}</button>)}</nav>
     <span className="zx-gap">{p.starting&&<span className="zx-loading" role="status">正在加载编辑器</span>}</span>
     <Pin page={page}/></>
-  if(page==='docs')return <WordHome {...p} recent={rows} navigation={navigation} flagged={flagged} toggle={toggle}
-    error={fail||p.error} reload={()=>{setFail('');p.reload()}}/>
+  if(professional){
+    const Start=page==='docs'?WordHome:SheetsHome
+    return <Start {...p} page={page} recent={rows} navigation={navigation} flagged={flagged} toggle={toggle}
+      error={fail||p.error} reload={()=>{setFail('');p.reload()}}/>
+  }
   return <div className="zx-start">
     <div className="zx-actions">
       {navigation}
@@ -182,7 +183,7 @@ export function Home(p:HomeProps){
     <div className="zx-scroll"><main>
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}
         <button onClick={()=>{setFail('');p.reload()}}>刷新</button></div>}
-      {page==='templates'?<Shelf pick={(kind,i)=>{update(kind,{template:i,mode:kind==='sheets'?3:0});p.nav(kind)}}/>:<>
+      {page==='templates'?<Shelf pick={(kind,i)=>{update(kind,{template:i,mode:0});p.nav(kind)}}/>:<>
       {page==='home'?<OfficeShortcuts nav={p.nav} busy={p.busy}/>:
         <Tasks key={page} page={page} draft={p.drafts[page]} update={v=>update(page,v)} nav={p.nav} enter={p.enter} busy={blocked}/>}
       {!!sessions.length&&<section className="zx-sessions" aria-label="继续编辑">

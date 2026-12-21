@@ -29,7 +29,7 @@
 
 - v0.27.0 起，技术架构委员会纪要走原生 DOCX 新建。通用母版、Skill、体例、正反例和校核脚本在 `src/skills/committee-minutes`。本地单位版只用 `.evidence/committee-minutes.docx`，构建 docs 前提供已核对的 `ZX_MINUTES_LOCAL_SHA256`，禁止提交原件、真实名称版本和历史人名。运行 `node --test tests/committee.test.mjs`、`node scripts/home-test.mjs --committee`、`node scripts/home-test.mjs --tasks --word-home`。候选桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home --committee`，仅在获准隔离环境另跑 `--integrated --live --committee-live`，此路径限定使用仓库中的中性合成样本。详见 [委员会纪要](docs/word/templates/COMMITTEE-MINUTES.md)。
 
-- v0.24.1 起，办公首页和 Word 欢迎页都不挂载对话或任务输入控件。办公首页直接展示三类工作台入口与文件列表。表格和演示专业页保留任务输入。运行 `node scripts/home-test.mjs`，桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home` 核对。
+- v0.24.1 起，办公首页和 Word 欢迎页都不挂载对话或任务输入控件。办公首页直接展示三类工作台入口与文件列表。当时表格和演示专业页保留任务输入。自 0.29.42 起，表格与文字共用文件入口，任务示例和材料输入在工作簿助手。新建与模板预填不得自动发送。执行 node scripts/home-test.mjs --tasks，并复测 --tasks --word-home。运行 `node scripts/home-test.mjs`，桌面用 `node scripts/desktop-test.mjs --skip-key --homes --drawer --word-home` 核对。
 
 - v0.24.0 起，文字欢迎页只提供模板和文件操作，助手在编辑器内使用。常用模板直接创建可编辑草稿，模板库先预览再创建。保留当前未保存文档和最近文件的恢复路径。时间只使用实际访问记录。运行 `node scripts/home-test.mjs --tasks --word-home` 和 `node scripts/home-test.mjs --tasks`，候选桌面加 `--homes --drawer` 验收。
 

@@ -77,7 +77,7 @@
 .zx-sample .cover{display:block;background:white;border-radius:5px;box-shadow:0 4px 12px #25458113}
 .zx-library .zx-sample .wh-paper{width:94px}
 .zx-sample .sheet{width:100%;border-radius:8px;overflow:hidden;border:1px solid var(--border);font-size:12px;background:var(--paper)}
-.zx-sample table{border-spacing:0;width:100%;table-layout:fixed;text-align:right}
+.zx-sample table{font:inherit;color:inherit;font-variant-numeric:tabular-nums;border-spacing:0;width:100%;table-layout:fixed;text-align:right}
 .zx-sample tbody tr:first-child td{font-size:11px}
 .zx-start .zx-brand-row strong{display:flex;align-items:center;gap:7px}
 .zx-sample :is(td,th){padding:9px 3px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);font-weight:400}

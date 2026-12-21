@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-
+import { fileURLToPath } from 'node:url'
+const taskSource=JSON.stringify(fileURLToPath(new URL('../src/sheet-tasks.ts',import.meta.url)).replaceAll('\\','/'))
 const source=name=>readFileSync(new URL('../src/sheets-'+name+'.ts',import.meta.url),'utf8')
 const main=source('main')
 const editor=source('editor')
@@ -232,8 +233,23 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     if(start<0||end<start)throw Error('Unknown spreadsheet logo')
     return code.slice(0,start)+'export function GensparkMark({size=18}:{size?:number}){return <img width={size} height={size} src="'+brand+'" alt="" draggable={false} />}'+code.slice(end+2)
   }
+  if(file.endsWith('/apps/sheets/src/renderer/styles.css'))code+=`
+.zx-sheet-prompts{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.zx-sheet-prompts button{background:none;border:0;border-radius:5px;padding:5px 6px;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer}
+.zx-sheet-prompts button:hover,.zx-sheet-prompts button:focus-visible{background:color-mix(in srgb,currentColor 8%,transparent);color:var(--text-primary)}
+`
   if(file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx'))change('<strong>Genspark AI</strong>','<strong>智询</strong>')
   if(file.endsWith('/apps/sheets/src/renderer/ai/AiChatPanel.tsx')){
+    code='import {sheetTasks,sheetExample} from '+taskSource+'\n'+code
+    change('        <AiComposer',`        {!aiBusy && !prompt && (
+          <div className="zx-sheet-prompts" role="group" aria-label="表格任务示例">
+            {sheetTasks.map(([label,example],i)=><button key={label} type="button" title={example}
+              onClick={()=>{onPromptChange(sheetExample(i));inputRef.current?.focus()}}>{label}</button>)}
+          </div>
+        )}
+        <AiComposer`)
+    change("placeholder={t(hasContent ? 'aiComposerPlaceholder' : 'aiComposerPlaceholderBuild')}",
+      'placeholder={hasContent ? "输入要求或粘贴参考材料" : "描述要建的表格，或粘贴参考材料"}')
     change('          Genspark\n','          智询\n')
     change('  readonly scope?: AiScopeQuoteData | undefined','  readonly zxScopeKey?: string\n  readonly scope?: AiScopeQuoteData | undefined')
   }

@@ -104,3 +104,25 @@
   .wh-tabs button{font-size:13px;flex-direction:column}
   .wh-home .zx-actions nav button{padding:5px}
 }
+
+.sh-home .wh-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+@container(max-width:1140px){
+  .sh-home .wh-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:570px){
+  .sh-home .wh-gallery{grid-template-columns:1fr}
+}
+.sh-home .wh-mat.zx-sample{padding:12px;min-height:0}
+.sh-home .wh-gallery .sheet{font-size:clamp(12px,1cqw,14px)}
+.sh-home .wh-gallery :is(th,td){padding:7px 2px}
+.sh-home .wh-gallery tbody tr:first-child td{height:46px;line-height:14px;padding-block:4px}
+.sh-home .wh-quick .wh-blank{aspect-ratio:1}
+.sh-home .wh-quick .zx-doc-icon{flex:none;width:23px;height:28px}
+.sh-home .wh-dialog p{line-height:1.6;color:var(--muted)}
+.sh-home .wh-dialog h2{margin:0}
+.sh-home .sh-recover{font-size:12px;font-weight:500;color:light-dark(#955600,#f9c575)}
+@container(max-width:800px){
+  .sh-home .wh-quick.wh-active button:nth-child(n+3) svg{display:none}
+  .sh-home .wh-quick button{font-size:13px}
+  .sh-home .wh-quick .wh-resume{justify-content:flex-start}
+}

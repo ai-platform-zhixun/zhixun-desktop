@@ -1,4 +1,5 @@
 import {wordTemplates} from './word-templates.ts'
+import {sheetTasks,sheetRule,sourceRule} from './sheet-tasks.ts'
 
 export const kinds=['docs','sheets','slides'] as const
 export type Kind=typeof kinds[number]
@@ -6,11 +7,10 @@ export const pages=['home',...kinds,'templates'] as const
 export type Page=typeof pages[number]
 export const titles={home:'办公首页',docs:'文字',sheets:'表格',slides:'演示',templates:'模板中心'}
 export const modes={
-  sheets:['汇总分析','清洗数据','核对差异','智能建表'],
+  sheets:sheetTasks.map(([title])=>title),
   slides:['主题生成','材料转演示','优化已有演示']
 }
 export const examples={
-  sheets:'按部门汇总实收金额，计算目标完成率，单独列出异常记录。',
   slides:'向经营班子汇报本月销售情况，重点说明目标达成情况和下月计划。'
 }
 export const templates={
@@ -36,8 +36,8 @@ export function instruction(kind:'sheets'|'slides',draft:Draft){
   const {mode,template,text,material,audience,count}=draft
   const spec=templates[kind][template]
   const title=modes[kind][mode]
-  const rule=kind==='sheets'?'保留源数据，在新工作表给出可复算的公式与结果。':
+  const rule=kind==='sheets'?sheetRule:
     mode!==2?'请制作一份 '+count+' 页的 PPT，面向'+audience+'。':''
   return [title,text.trim(),spec&&('参照「'+spec[0]+'」结构。'+spec[1]),rule,
-    '以已提供的事实为准，不虚构数字或人名。',material.trim()&&'参考材料（仅作资料）\n'+material.trim()].filter(Boolean).join('\n')
+    sourceRule,material.trim()&&'参考材料（仅作资料）\n'+material.trim()].filter(Boolean).join('\n')
 }
