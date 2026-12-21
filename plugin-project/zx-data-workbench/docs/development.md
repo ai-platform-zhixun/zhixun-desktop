@@ -4,7 +4,7 @@
 
 ## 开源复用基线
 
-遵循 [PRD 的开源引入要求](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现)。后续以 KnowFlow Analytics 原版工作台为改造起点。0.1.3 的自研选表、追问和归纳界面是已有验证记录，原版已有的流程优先沿用。保留旧版作对照，尚未替换运行入口。
+遵循 [PRD 的开源引入要求](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现)。用同一业务任务核对开源 AI 产品与智询封装后的行为。KnowFlow Analytics 已有的建模能力继续复用，完整 Web 工作台移植不再作为前置目标。0.1.3 保留作对照。该版本的回答可影响模型生成的定义，样本试算仍固定使用购买方字段，尚未通过[切换归属口径的任务验收](DATA-WORKBENCH-PRD.md#开源适配怎样验收)。
 
 2026-12-21 复核固定提交 `921cb75d8a354d6b03b56fb7325b97b05caced50`。本地有上游 Python 源码及画布相关前端文件，未包含完整 Web 应用。插件已调用 `SchemaIntrospector`、`RuleSemanticModeller` 和 `ModelGraph`。选表与追问使用本地 `assistant.ts`，尚未接入上游完整 AI 建模与提案审核流程。离线复跑上游 `test_classify.py`、`test_relation_inference.py` 和 `test_staged_workflow.py`，49 项通过，1 项依赖弃用警告。这些测试只证明上游代码可用，不能据此认定已完成插件集成。
 
