@@ -58,6 +58,7 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelP
   // Entries can unmount underneath the requested id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
+  const zhixun = document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
   const titleId = useId()
 
   const panel = useRef<HTMLDivElement>(null)
@@ -105,7 +106,7 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelP
             <span className={css.hiddenLabel}>{renderSlot('settings.close', {})}</span>
           </button>
         </div>
-        <div className={css.options}>
+        <div className={css.options} data-zhixun-settings={zhixun ? active : undefined}>
           {active !== undefined && renderSlot('settings.section', { close: onClose }, { only: active })}
         </div>
       </div>

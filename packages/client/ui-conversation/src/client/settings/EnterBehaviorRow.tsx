@@ -45,7 +45,7 @@ export function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t }: EnterBehavio
     <div className={css.row}>
       <div className={css.rowText}>
         <div className={css.title}>{t('settings.enter.title')}</div>
-        <div className={css.desc}>{t('settings.enter.description')}</div>
+        <div className={css.desc} data-settings-description="">{t('settings.enter.description')}</div>
       </div>
       <Menu
         open={open}

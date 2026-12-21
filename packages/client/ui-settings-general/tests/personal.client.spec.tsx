@@ -16,9 +16,14 @@ function setup() {
   render(<PersonalSection personal={bridge} />)
   return { bridge, change: () => change() }
 }
-it('shows read-only identity, six styles, nine rules, saves as one edit and confirms reset', async () => {
+it('shows choices without identity or persistent guidance, saves as one edit and confirms reset', async () => {
   const { bridge } = setup()
-  await screen.findByText(/张总/)
+  await screen.findByLabelText('自定义补充')
+  expect(screen.queryByText(/张总|张明|财务部|集团|企业统一维护|已同步|示例|仅本机|可多选|根据问题|铺垫|随对话|偏好会/)).toBeNull()
+  expect(screen.getByLabelText('自定义补充').getAttribute('placeholder')).toBeNull()
+  expect(screen.getAllByRole('radio').map(item => item.parentElement?.textContent?.trim())).toEqual([
+    '默认均衡', '简洁直接', '专业严谨', '亲切自然', '深度分析', '批判思考',
+  ])
   expect(screen.getAllByRole('radio')).toHaveLength(6)
   expect(screen.getAllByRole('checkbox')).toHaveLength(9)
   fireEvent.click(screen.getByLabelText(/简洁直接/))

@@ -26,7 +26,7 @@ export function DesktopChannelRow({ useChannel, select, t }:
   return <div className={css.row} role="group" aria-label={t('desktop.channel.title')}>
     <div className={css.rowText}>
       <div className={css.title}>{t('desktop.channel.title')}</div>
-      {!state?.locked && <div className={css.description}>{t('desktop.channel.description')}</div>}
+      {!state?.locked && <div className={css.description} data-settings-description="">{t('desktop.channel.description')}</div>}
       {(failed || state?.error !== undefined) && <div role="alert">{t(failed ? 'desktop.channel.readError' : 'desktop.channel.error')}</div>}
     </div>
     {state?.locked ? <span>{t('desktop.channel.stable')}</span> : <Menu open={open} onClose={() => { setOpen(false) }} portal align="end"

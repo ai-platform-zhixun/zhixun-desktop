@@ -374,12 +374,29 @@ describe('SettingsPanel close paths', () => {
 })
 
 describe('SettingsPanel navigation', () => {
+  it('limits the Zhixun presentation to the selected desktop settings section', () => {
+    const meta = document.createElement('meta')
+    meta.name = 'dsh-desktop-pilot-version'
+    meta.content = '0.1.0'
+    document.head.appendChild(meta)
+    try {
+      mount()
+      openPanel()
+      const options = screen.getByTestId('section-general').closest('[data-zhixun-settings]')
+      expect(options?.getAttribute('data-zhixun-settings')).toBe('general')
+      fireEvent.click(screen.getByRole('button', { name: 'Models' }))
+      expect(options?.getAttribute('data-zhixun-settings')).toBe('models')
+    } finally {
+      meta.remove()
+    }
+  })
+
   it('projects rows, marks the first active, and renders only that section', () => {
     mount()
     openPanel()
     expect(screen.getByRole('button', { name: 'General' }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('button', { name: 'Models' }).getAttribute('aria-current')).toBeNull()
-    expect(screen.getByTestId('section-general')).toBeTruthy()
+    expect(screen.getByTestId('section-general').closest('[data-zhixun-settings]')).toBeNull()
   })
 
   it('gives every section a nav glyph, distinct for the ids the shell knows', () => {

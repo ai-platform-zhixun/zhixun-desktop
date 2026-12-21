@@ -4,6 +4,14 @@ import { expect, it } from 'vitest'
 
 const css = readFileSync(new URL('../src/client/SettingsRoot.module.css', import.meta.url), 'utf8')
 
+it('targets desktop guidance without suppressing invalid editor feedback or skill content', () => {
+  expect(css).toContain('.options[data-zhixun-settings] [data-settings-description]')
+  expect(css).toContain("[class$='_commitModelDesc']")
+  expect(css).toContain("[class~='dssm-field']")
+  expect(css).not.toContain('_openWithHint')
+  expect(css).not.toContain('dssm-skill-desc')
+})
+
 it('keeps the indicator carrier full-width without inspecting account state', () => {
   expect(css).toMatch(/\.triggerRow\s*\{[^}]*width: 100%;[^}]*margin: 4px 0;/)
   expect(css).not.toContain('data-signed-out')

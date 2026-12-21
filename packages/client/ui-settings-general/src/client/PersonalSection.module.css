@@ -1,4 +1,5 @@
 .page {
+  container-type: inline-size;
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
   line-height: 1.55;
@@ -8,23 +9,14 @@
   font-size: 18px;
   line-height: 26px;
   font-weight: 600;
-  margin: 0 0 6px;
+  margin: 0;
 }
 .page p {
   color: var(--dsw-alias-label-secondary);
   margin: 0;
 }
-.page { container-type: inline-size; }
-.identity {
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
-  padding: 6px 0 12px;
-  margin-bottom: 10px;
-}
-.identity strong { font-size: 15px; }
-.identity p { margin-bottom: 4px; }
-.page fieldset { border: 0; padding: 0; margin: 16px 0; min-width: 0; }
+.page fieldset { border: 0; padding: 0; margin: 20px 0 24px; min-width: 0; }
 .page legend { padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
-.page legend span { margin-left: 4px; font-weight: 400; }
 .grid, .checks {
   display: grid;
   gap: 8px;
@@ -38,14 +30,14 @@
 }
 .grid .style {
   border: 1px solid var(--dsw-alias-border-l2);
-  padding: 9px;
+  padding: 10px 12px;
   border-radius: var(--dsw-radius-md);
 }
 .grid .style:has(:checked) {
   border-color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-interactive-bg-hover);
 }
-.grid small { display: block; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.checks label { padding: 3px 0; }
 .page input { margin: 0; flex: none; accent-color: var(--dsw-alias-state-business-primary); }
 .page summary { cursor: pointer; }
 .page pre { white-space: pre-wrap; user-select: text; font: inherit; }
@@ -86,7 +78,6 @@
   font: inherit;
   user-select: text;
 }
-.page textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
 .page button {
   border: 0;
   border-radius: var(--dsw-radius-md);
