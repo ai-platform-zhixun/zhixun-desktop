@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkWordPaper} from './word-theme-test.mjs'
 import {randomUUID} from 'node:crypto'
 import {copyFile,mkdir,unlink} from 'node:fs/promises'
 import {join,basename} from 'node:path'
@@ -51,8 +52,7 @@ export async function verifyWordReview(page){
   const group=button('AI 校对').locator('..')
   for(const theme of ['dark','light']){
     await page.emulateMedia({colorScheme:theme})
-    await frame.locator('html').evaluate((el,value)=>{el.dataset.theme=value;el.dataset.docTheme=value},theme)
-    await wait(350)
+    await checkWordPaper(frame,theme)
     await group.screenshot({path:join(out,'review-'+theme+'.png')})
   }
   await editor.evaluate(()=>{
@@ -72,6 +72,11 @@ export async function verifyWordReview(page){
   }
   await select(original)
   await button('AI 校对').click()
+  await checkWordPaper(frame,'light')
+  const sheet=await frame.locator('.doc-page').first().boundingBox()
+  await page.screenshot({path:join(out,'proof-paper.png'),clip:{
+    x:sheet.x,y:sheet.y,width:Math.min(580,sheet.width),height:Math.min(240,sheet.height)
+  }})
   const result=panel.locator('article').or(panel.getByRole('status').filter({hasNotText:'正在校对'})).first()
   await result.waitFor({timeout:90000})
   assert.ok(await panel.locator('article').count(),await panel.innerText())

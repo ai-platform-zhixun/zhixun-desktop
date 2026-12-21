@@ -55,7 +55,6 @@ export async function verifyMindMap({page,frame,editor,click,file,out,recent}){
       for(const [theme,width] of [['dark',1024],['light',1440]]){
         await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false})
         await page.emulateMedia({colorScheme:theme})
-        await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
         await page.waitForTimeout(350)
         assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
         await dialog.screenshot({path:join(out,'map-'+theme+'.png')})

@@ -29,7 +29,6 @@ export async function verifyUnified({app,page,out,restarted=false}){
     if(!restarted){
       const scheme=kind==='sheets'?'dark':'light'
       await page.emulateMedia({colorScheme:scheme})
-      await frame.locator('html').evaluate((el,theme)=>{el.dataset.theme=theme},scheme)
       await page.waitForTimeout(250)
       assert.ok(await toggle.evaluate(el=>el.getBoundingClientRect().bottom<=45),'Wrapped control at 760px '+product)
       await toggle.click()

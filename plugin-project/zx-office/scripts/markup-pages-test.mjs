@@ -39,7 +39,6 @@ export async function verifyMarkupPages({app,page,frame,editor,out}) {
   const failures = []
   for(const [theme,width,zoom] of [['dark',1410,100],['light',1100,70],['dark',1550,150]]) {
     await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,880),width)
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t;el.dataset.docTheme=t},theme)
     await page.emulateMedia({colorScheme:theme})
     await page.waitForTimeout(850)
     await frame.locator('input.zoom-slider').evaluate((el,z)=>{

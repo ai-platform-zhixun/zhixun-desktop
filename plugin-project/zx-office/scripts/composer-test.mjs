@@ -43,7 +43,6 @@ export async function verifyComposer({app, page, frame, out, click, recent, prof
   for(const [theme,width,color] of [['light',1410,'rgb(65, 118, 230)'],['dark',1100,'rgb(122, 170, 255)']]) {
     await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,850),width)
     await page.emulateMedia({colorScheme:theme})
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     for(const enabled of [false,true]) {
       await box.fill(enabled?prompt:'')
       await page.mouse.move(1,1)

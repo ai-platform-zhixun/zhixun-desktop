@@ -868,7 +868,6 @@ try {
       assert.equal(await list.getByRole('button').count(),2)
       assert.equal(await list.getByText(/旧版记录|确认任务摘要|接续对话/).count(),0)
       for(const theme of ['dark','light']){
-        await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
         await page.emulateMedia({colorScheme:theme})
         await frame.locator('.ai-dock').first().screenshot({path:resolve(import.meta.dirname,'../.evidence/auto-desktop-history-'+theme+'.png')})
       }

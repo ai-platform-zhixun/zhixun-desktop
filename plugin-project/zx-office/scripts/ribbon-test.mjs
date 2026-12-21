@@ -24,7 +24,6 @@ export async function verifyRibbon({app, page, frame, editor, out}) {
     }, width)
     await page.waitForFunction(w => Math.abs(innerWidth - w) < 3, width)
     await page.emulateMedia({ colorScheme:theme })
-    await frame.locator('html').evaluate((el, scheme) => { el.dataset.theme = scheme },theme)
     await page.waitForTimeout(320)
   }
   const capture = async (name, edge) => {

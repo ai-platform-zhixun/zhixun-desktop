@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkWordPaper} from './word-theme-test.mjs'
 import {join} from 'node:path'
 
 // The original IPC remains connected. Observe only booleans for this synthetic document.
@@ -115,11 +116,10 @@ export async function verifyProof({page,frame,editor,composer,out}){
   }
   const dock=frame.locator('.ai-dock')
   const savedWidth=await dock.evaluate(el=>el.style.width)
-  for(const [theme,width] of [['light',360],['dark',300]]){
+  for(const [theme,width] of [['dark',300],['light',360]]){
     await dock.evaluate((el,w)=>el.style.setProperty('width',w+'px','important'),width)
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t;el.dataset.docTheme=t},theme)
     await page.emulateMedia({colorScheme:theme})
-    await page.waitForTimeout(250)
+    await checkWordPaper(frame,theme)
     await dock.screenshot({path:join(out,'scope-'+theme+'.png')})
     assert.ok(await read.evaluate(el=>el.getBoundingClientRect().right<=el.closest('.ai-dock').getBoundingClientRect().right))
   }

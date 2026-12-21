@@ -302,7 +302,6 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   if(!live){
     await submit('请在最后一段后另加一句“双方另行复核。”',2)
     await page.emulateMedia({colorScheme:'dark'})
-    await frame.locator('html').evaluate(el=>{el.dataset.theme='dark'})
     if(app)await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1100,810))
     await page.waitForTimeout(750)
     await checkPane()
@@ -432,7 +431,6 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
     assert.equal(await editor.innerText(),before)
     console.log('PASS plain block rewrite tracks the location alone and preserves paragraph')
     await page.emulateMedia({colorScheme:'light'})
-    await frame.locator('html').evaluate(el=>{el.dataset.theme='light'})
     if(app){
       await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(1400,900))
       await page.waitForFunction(()=>window.innerWidth>1350)

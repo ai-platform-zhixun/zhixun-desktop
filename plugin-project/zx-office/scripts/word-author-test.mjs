@@ -164,7 +164,7 @@ export async function verifyWordAuthor({page,frame,editor,target,home,replay,sel
   try{
     for(const [width,theme] of [[880,'dark'],[1440,'light']]){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:830,deviceScaleFactor:1,mobile:false})
-      await frame.locator('html').evaluate((el,t)=>el.dataset.theme=t,theme)
+      await page.emulateMedia({colorScheme:theme})
       await card.screenshot({path:join(out,'author-'+theme+'.png')})
       assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth))
     }

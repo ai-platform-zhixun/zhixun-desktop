@@ -275,7 +275,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   try{
     for(const width of [1024,1440])for(const theme of ['dark','light']){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:false})
-      await frame.locator('html').evaluate((el,t)=>el.dataset.theme=t,theme)
+      await page.emulateMedia({colorScheme:theme})
       assert.equal(await card.count(),1)
       await card.screenshot({path:join(out,'cowriting-'+width+'-'+theme+'.png')})
       assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth))

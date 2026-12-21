@@ -211,7 +211,6 @@ export async function verifyModels({page,app,out,kind}){
       win.setContentSize(w,850)
     },width)
     await page.emulateMedia({colorScheme:theme})
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await picker.click()
     await frame.getByRole('menuitem',{name:/模型/}).click()
     const search=frame.getByPlaceholder('搜索模型…')

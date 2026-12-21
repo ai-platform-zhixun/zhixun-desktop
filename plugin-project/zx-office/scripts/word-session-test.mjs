@@ -50,7 +50,6 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   try{
     for(const [width,theme] of [[1024,'dark'],[1440,'light']]){
       await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false})
-      await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
       await page.emulateMedia({colorScheme:theme})
       await header.screenshot({path:join(out,'auto-session-'+theme+'.png'),timeout:5000})
       assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
@@ -92,7 +91,6 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   await open()
   assert.equal(await menu.locator('[data-session]').count(),1)
   for(const theme of ['dark','light']){
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t},theme)
     await page.emulateMedia({colorScheme:theme})
     await menu.screenshot({path:join(out,'auto-history-'+theme+'.png')})
     assert.ok(await menu.evaluate(el=>el.scrollWidth<=el.clientWidth+1))

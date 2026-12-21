@@ -61,7 +61,6 @@ export async function verifyContextMenu({app,page,frame,editor,composer,out}) {
   for (const [theme,width] of [['light',1410],['dark',1080]]) {
     if (app) await app.evaluate(({BrowserWindow},w)=>BrowserWindow.getAllWindows()[0].setContentSize(w,840),width)
     else await page.setViewportSize({width,height:960})
-    await frame.locator('html').evaluate((el,t)=>{el.dataset.theme=t;el.dataset.docTheme=t},theme)
     await page.emulateMedia({colorScheme:theme})
     await page.waitForTimeout(800)
     const text=await textBox(paragraph)
