@@ -18,7 +18,7 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
   try{
     await grid.waitFor({timeout:30000})
     await title.filter({hasText:/xlsx/i}).waitFor({timeout:15000})
-    await page.waitForTimeout(1200)
+    if(!process.argv.includes('--formula-cache'))await page.waitForTimeout(1200)
     console.log('Opened',await title.innerText(),(await frame.locator('body').innerText()).slice(0,200))
     assert.match(await frame.locator('.ai-panel-title').innerText(),/智询/)
     if(process.argv.includes('--composer')){

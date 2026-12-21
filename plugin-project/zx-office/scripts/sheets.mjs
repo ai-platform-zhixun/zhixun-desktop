@@ -99,7 +99,21 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     const worksheet = frozen ? workbook?.getSheetBySheetId(frozen.sheetId) : workbook?.getActiveSheet()
     if (!workbook || !worksheet)`)
   }
+  if(file.endsWith('/apps/sheets/src/renderer/formula-stream-hold.ts'))code+=`
+/** The engine may report "nothing started" while the importer still holds dirty ranges. */
+export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<void> {
+  const hold = states.get(runtime)
+  const deadline = performance.now() + 8000
+  do {
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) throw new Error('Formula calculation did not settle before saving')
+    await runtime.univerAPI.getFormula().onCalculationResultApplied(remaining)
+  } while (hold && (hold.timer !== null || hold.vetoed || hold.fullRecalc ||
+    Date.now() - hold.lastChunkAt < FORMULA_STREAM_HOLD_MS))
+}
+`
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
+    change('import { installFormulaStreamHold }', 'import { installFormulaStreamHold, zxWaitForSaveCalculation }')
     const start=code.indexOf('  useEffect(() => {\n    const handlers = mcpSheetHandlersRef')
     const end=code.indexOf('  /// Re-renders the floating visuals',start)
     if(start<0||end<start||!code.slice(start,end).includes('installSheetsMcpBridge'))throw Error('Unknown Sheets bridge')
@@ -207,7 +221,7 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
         if(automatic||charts){
           const revision=zxEditVersion.current
           try{
-            if(automatic)await runtime.univerAPI.getFormula().onCalculationResultApplied(8000)
+            if(automatic)await zxWaitForSaveCalculation(runtime)
             if(charts)await zxFlushCharts(visualSyncContext())
           }catch{
             if(mode!=='recovery')setMessage(charts?'图表计算尚未完成，请核对来源后重试。':'公式计算尚未完成，请稍后再次保存。')
