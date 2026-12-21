@@ -133,13 +133,29 @@ try {
     await page.getByLabel('搜索文档').fill('missing')
     assert.equal(await row.count(),0)
     await page.getByLabel('搜索文档').fill('contract')
-    await row.click()
-    await row.getByText('正在打开').waitFor({timeout:1500})
-    assert.ok(await row.isDisabled())
+    const loading=page.getByRole('status').filter({hasText:'正在加载编辑器'})
+    await loading.waitFor({timeout:1800})
+    for(const button of [row,page.locator('.zx-create').first(),page.getByRole('button',{name:'打开本地文件'})]){
+      assert.ok(await button.isDisabled())
+      await button.evaluate(el=>el.click())
+    }
+    for(const [width,colorScheme] of [[1150,'light'],[635,'dark']]){
+      await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,740),width)
+      await page.emulateMedia({colorScheme})
+      await page.waitForTimeout(240)
+      const bounds=await loading.boundingBox()
+      assert.ok(bounds.width>20&&bounds.x>=0&&bounds.x+bounds.width<=width)
+      await page.screenshot({path:join(out,'recent-loading-'+colorScheme+'.png'),clip:{x:0,y:0,width,height:390},scale:'css'})
+    }
     await page.evaluate(()=>window.startOffice())
+    await loading.waitFor({state:'hidden'})
+    assert.ok(await row.isEnabled())
+    assert.equal(await page.locator('iframe.zx-office-frame:visible').count(),0)
+    assert.equal(await page.getByText('正在打开',{exact:true}).count(),0)
+    await row.click()
     await page.frameLocator('iframe.zx-office-frame:visible').getByText('30 天内付款。',{exact:true}).first().waitFor()
     assert.equal(await page.locator('iframe.zx-office-frame').count(),1)
-    console.log('PASS searchable recent list and queued click before editor startup')
+    console.log('PASS searchable recent list, disabled actions during startup and explicit open after readiness')
   }else if(process.argv.includes('--open-source-review')){
     const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
     await verifyOpenSourceReview({page,nativePicker,out,app})

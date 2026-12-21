@@ -15,7 +15,7 @@ export function pathId(file:Recent|string|undefined){
 }
 type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;progress?:string}
 export type HomeProps={
-  recent:Recent[]; openingKey?:string; ready:boolean; busy:boolean; error:string; sessions:Session[]
+  recent:Recent[]; openingKey?:string; ready:boolean; starting:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent,prompt?:string,template?:WordTemplate)=>void
   page:Page;nav:(page:Page)=>void; drafts:Record<Kind,Draft>
   reload():void; back():void
@@ -136,13 +136,14 @@ export function Home(p:HomeProps){
     try{localStorage.setItem(starKey,JSON.stringify(next));setStars(next);setFail('')}
     catch{setFail('无法保存收藏，请检查本地存储。')}
   }
-  const blocked=p.busy||!p.ready
+  const blocked=p.busy||p.starting||!p.ready
   const sessions=p.sessions.filter(item=>matches(item.kind)&&!p.recent.some(f=>f.current&&f.kind===item.kind))
   const navigation=<><div className="zx-brand-row">
     <button title="返回智询" aria-label="返回智询" onClick={p.back} disabled={p.busy}><Icon id="back" size={18}/></button>
     <strong>{page==='docs'?<><Doc kind="docs"/>Word 工作台</>:<><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</>}</strong></div>
     <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{page==='docs'&&v==='templates'?'全部办公模板':titles[v]}</button>)}</nav>
-    <span className="zx-gap"/><Pin page={page}/></>
+    <span className="zx-gap">{p.starting&&<span className="zx-loading" role="status">正在加载编辑器</span>}</span>
+    <Pin page={page}/></>
   if(page==='docs')return <WordHome {...p} recent={rows} navigation={navigation} flagged={flagged} toggle={toggle}
     error={fail||p.error} reload={()=>{setFail('');p.reload()}}/>
   return <div className="zx-start">
@@ -171,7 +172,7 @@ export function Home(p:HomeProps){
               items[(current+(e.key==='ArrowDown'?1:items.length-1))%items.length]?.focus()
             }
           }}>
-          {(Object.keys(labels) as Kind[]).map(kind=><button key={kind} role="menuitem" onClick={()=>{picker.current?.hidePopover();p.enter('new',kind)}}>
+          {(Object.keys(labels) as Kind[]).map(kind=><button key={kind} role="menuitem" disabled={blocked} onClick={()=>{picker.current?.hidePopover();p.enter('new',kind)}}>
             <Doc kind={kind}/>{labels[kind]}
           </button>)}
         </div>
@@ -186,7 +187,7 @@ export function Home(p:HomeProps){
         <Tasks key={page} page={page} draft={p.drafts[page]} update={v=>update(page,v)} nav={p.nav} enter={p.enter} busy={blocked}/>}
       {!!sessions.length&&<section className="zx-sessions" aria-label="继续编辑">
         <h2>继续编辑</h2>
-        {sessions.map(item=><button className="zx-resume" key={item.kind} data-kind={item.kind} disabled={p.busy} onClick={()=>p.enter('resume',item.kind)}>
+        {sessions.map(item=><button className="zx-resume" key={item.kind} data-kind={item.kind} disabled={p.busy||p.starting} onClick={()=>p.enter('resume',item.kind)}>
           <Doc kind={item.kind}/><b>{item.name}</b><small>{item.writing?item.progress||'智询处理中':item.dirty?'未保存':labels[item.kind]}</small>
         </button>)}
       </section>}
@@ -199,12 +200,12 @@ export function Home(p:HomeProps){
         </aside>
         <label><Icon id="search" size={16}/><input type="search" placeholder="搜索文件名和路径" aria-label="搜索文档" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
       </div>
-      <div className="zx-docs" aria-busy={!p.ready||p.busy}>
+      <div className="zx-docs" aria-busy={blocked}>
         {files.map(f=><div key={f.key}>
           <button className={'zx-file'+(f.current?' zx-resume':'')} data-kind={f.kind} disabled={blocked}
             onClick={()=>p.enter('recent',f.kind,f)} title={f.folder+'\\'+f.name}>
             <Doc kind={f.kind}/><span><b>{f.name}</b><small>{f.folder}</small></span>
-            {p.openingKey===f.key?<small role="status">正在打开</small>:f.recovery?<small>可恢复</small>:f.current&&<small>{p.sessions.find(item=>item.kind===f.kind)?.dirty?'未保存':'正在编辑'}</small>}
+            {p.openingKey===f.key?<small>正在打开</small>:f.recovery?<small>可恢复</small>:f.current&&<small>{p.sessions.find(item=>item.kind===f.kind)?.dirty?'未保存':'正在编辑'}</small>}
           </button>
           {!f.recovery&&<button className="zx-star" aria-label={(flagged(f)?'取消收藏 ':'收藏 ')+f.name} aria-pressed={flagged(f)} onClick={()=>toggle(f)}><Icon id="star"/></button>}
         </div>)}

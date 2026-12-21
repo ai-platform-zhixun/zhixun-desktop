@@ -269,6 +269,8 @@ export function apply(ctx: Context) {
     const [reload,refresh]=useState(0)
     const [,render]=useState(0)
     const view=kind?views[kind]:null
+    const docs=views.docs
+    const starting=!docs.state.ready&&!docs.problem
     function show(next:Kind|null){
       setPreview(undefined)
       selected=next
@@ -291,14 +293,19 @@ export function apply(ctx: Context) {
         setFiles([])
         setIssue(err instanceof Error?err.message:'读取最近文件失败')
       }).finally(()=>{if(live)setReady(true)})
-      if(!views.docs.url&&!views.docs.problem)void views.docs.start()
+      void docs.ensure().catch(err=>{
+        if(!live||docs.state.ready||docs.problem)return
+        // A renderer that never reports readiness must leave a retry path.
+        docs.problem=err instanceof Error?err.message:'编辑器启动失败'
+        notify()
+      })
       return ()=>{
         live=false
         for(const editor of all)editor.changes.removeEventListener('state',notify)
       }
     },[view,reload])
     async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate){
-      if(running)return
+      if(running||starting)return
       running=true
       setOpeningKey(file?.key)
       navigation.dispatchEvent(new Event('change'))
@@ -306,8 +313,7 @@ export function apply(ctx: Context) {
       let opening=false
       try{
         if(action==='open'){
-          await views.docs.ensure()
-          const picked=await views.docs.request<Recent|null>('pick')
+          const picked=await docs.request<Recent|null>('pick')
           if(!picked)return
           if(prompt&&picked.kind!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
           file=picked
@@ -353,11 +359,11 @@ export function apply(ctx: Context) {
     }
     if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
-    const unavailable=views.docs.problem
+    const unavailable=docs.problem
     const recent=unavailable?files.filter(row=>!row.recovery):files
     return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home page={page} nav={navigate} drafts={drafts} ready={ready} busy={busy} openingKey={openingKey}
+        <Home page={page} nav={navigate} drafts={drafts} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}
           recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}

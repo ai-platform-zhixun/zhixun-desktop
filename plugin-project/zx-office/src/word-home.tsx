@@ -57,7 +57,7 @@ function Resume({p,now}:{p:Props;now:number}){
   if(!file&&!active)return null
   const name=active?.name||file?.name
   const status=active?.writing?active.progress||'正在写作':active?.dirty?'未保存':visitLabel(file?.visitedAt,now)||(active?'正在编辑':'最近打开')
-  return <button className="wh-resume" disabled={p.busy||(!p.ready&&!active)} title={file?file.folder+'\\'+name:name}
+  return <button className="wh-resume" disabled={p.busy||p.starting||(!p.ready&&!active)} title={file?file.folder+'\\'+name:name}
     onClick={()=>active?p.enter('resume','docs'):p.enter('recent','docs',file)}>
     <Doc kind="docs"/><span><span><Icon id="resume" size={16}/>继续编辑<small>{file&&p.openingKey===file.key?'正在打开':status}</small></span><b>{name}</b></span>
   </button>
@@ -75,7 +75,7 @@ export function WordHome(p:Props){
   const [editing,edit]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const [confirmRemove,confirm]=useState(false)
-  const blocked=p.busy||!p.ready
+  const blocked=p.busy||p.starting||!p.ready
   const current=p.drafts.docs
   useEffect(()=>{
     const id=setInterval(()=>tick(Date.now()),30000)
@@ -148,7 +148,7 @@ export function WordHome(p:Props){
           <select value={folder} onChange={e=>choose(e.target.value)} aria-label="按文件夹筛选">
             <option value="">全部文件夹</option>{Array.from(new Set(p.recent.map(f=>f.folder))).map(path=><option key={path}>{path}</option>)}
           </select></div>}
-        <div className="zx-docs">{files.map(f=><div key={f.key}>
+        <div className="zx-docs" aria-busy={blocked}>{files.map(f=><div key={f.key}>
           <button className="zx-file" disabled={blocked} title={f.folder+'\\'+f.name} onClick={()=>p.enter('recent','docs',f)}>
             <Doc kind="docs"/><span><b>{f.name}</b><small>{f.folder}</small></span>
             <small>{p.openingKey===f.key?'正在打开':f.current?p.sessions.find(s=>s.kind==='docs')?.dirty?'未保存':'正在编辑':visitLabel(f.visitedAt,now)}</small>
