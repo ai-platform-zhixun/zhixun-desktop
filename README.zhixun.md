@@ -35,7 +35,7 @@ zhixun-desktop/
 | 如何验证文件编辑结果 | [办公设计目录](plugin-project/zx-office/docs/README.md) · [Excel 与 PPT 的编辑及恢复](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) |
 | 数图作品怎样组织和验收 | [产品设计](plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [画布验收](plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md) |
 | 代码知识如何部署、撤权和回滚 | [工程交付索引](plugin-project/zx-code-workbench/docs/README.md) · [部署与回滚](plugin-project/zx-code-workbench/docs/部署与回滚.md) |
-| 怎样从数据库归纳业务对象并验证关系与规则 | [业务本体工作台 PRD](plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md)处于需求评审阶段，尚无可安装插件。 |
+| 怎样从数据库归纳业务对象并验证关系与规则 | [业务本体工作台 PRD](plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md) · [开发版运行和验收](plugin-project/zx-data-workbench/README.md)。0.1.0 仅供隔离测试，正式版未预装。 |
 | 数据治理怎样从演练切换到实库 | [治理设计](docs/superpowers/specs/2026-12-19-governance-design.md) · [集成边界](plugin-project/zx-governance/docs/integration.md) · [验收记录](plugin-project/zx-governance/docs/acceptance.md) |
 | 哪些版本已进入员工环境 | [预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)决定构建输入。[服务端发布和终端验收](https://github.com/ai-platform-zhixun/zhixun-server/blob/main/docs/client-release-flow.zh.md)说明如何核对渠道目标与设备清单。 |
 
