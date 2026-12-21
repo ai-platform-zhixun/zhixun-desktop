@@ -1,4 +1,5 @@
 import {wordSample, kw, requireKw as require} from './dev-paths.mjs'
+import {installOfficeLookup} from './office-lookup-fixture.mjs'
 import {createFile,fileAction} from './office-actions.mjs'
 import { OfficeService } from '../dist/index.js'
 import { readFile, mkdtemp, rm, writeFile, mkdir, copyFile } from 'node:fs/promises'
@@ -81,18 +82,17 @@ try {
         }
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
-  await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+  await installOfficeLookup(page,service.profile,url)
   if(process.argv.includes('--fallback')){
-    const {catalog}=await import('../src/catalog.ts')
     const {previewParts}=await import('../src/read-only.ts')
     const profile=join(temp,'engine')
-    await page.exposeFunction('peek',input=>input.op==='fallbackCatalog'?catalog(profile):previewParts(profile,input.file,require('yauzl')))
+    await page.exposeFunction('peek',input=>previewParts(profile,input.file,require('yauzl')))
     await page.evaluate(()=>{
       const start=window.fetch
       window.fetch=async (_url,init)=>{
         const input=JSON.parse(init.body)
-        if(input.op)return Response.json({value:await window.peek(input)})
-        return window.retryOffice?start():Response.json({error:'编辑器启动失败'},{status:503})
+        if(input.op==='readOnly')return Response.json({value:await window.peek(input)})
+        return input.op||window.retryOffice?start(_url,init):Response.json({error:'编辑器启动失败'},{status:503})
       }
     })
   }
@@ -146,7 +146,7 @@ try {
     assert.notEqual(new URL(url).port,new URL(next).port)
     app=await launch()
     const second=await app.firstWindow()
-    await second.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
+    await installOfficeLookup(second,folder,next)
     await second.addScriptTag({content:fixture.outputFiles[0].text})
     await verifyUnified({app,page:second,out,restarted:true})
   }else if(slides&&process.argv.includes('--ppt-actions')){
@@ -165,7 +165,7 @@ try {
     const {verifySheets}=await import('./sheets-test.mjs')
     const restartHome=async next=>{
       await page.reload()
-      await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},next)
+      await installOfficeLookup(page,service.profile,next)
       await page.addScriptTag({content:fixture.outputFiles[0].text})
     }
     await verifySheets({page,app,out,click,service,origin,restartHome,live:process.argv.includes('--live')})

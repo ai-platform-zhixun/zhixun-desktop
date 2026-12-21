@@ -1,4 +1,5 @@
 import {wordSample, kw, requireKw as require} from './dev-paths.mjs'
+import {installOfficeLookup} from './office-lookup-fixture.mjs'
 import {fileAction} from './office-actions.mjs'
 import {professionalHomes} from './professional-homes-test.mjs'
 import {nativePicker} from './native-picker.mjs'
@@ -75,11 +76,12 @@ try {
       }}})
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   const sessionTest=['--word-minutes-scope','--font-guard','--word-layout','--repair-receipt'].some(flag=>process.argv.includes(flag))
-  await page.evaluate(([url,tasks,sessions])=>{
+  const cold=process.argv.includes('--cold-recent')
+  await installOfficeLookup(page,join(temp,'engine'),url,cold)
+  await page.evaluate(([tasks,sessions])=>{
     window.checkTasks=tasks
     window.checkWordSessions=sessions
-    window.fetch=async()=>Response.json({url})
-  },[url,process.argv.includes('--tasks'),sessionTest])
+  },[process.argv.includes('--tasks'),sessionTest])
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
   const verifyHome=async()=>{
@@ -124,7 +126,21 @@ try {
       }
     })
   }
-  if(process.argv.includes('--open-source-review')){
+  if(cold){
+    const row=page.locator('.zx-docs .zx-file').filter({hasText:'contract.docx'})
+    await row.waitFor({timeout:4000})
+    assert.equal(await page.locator('iframe.zx-office-frame').count(),0)
+    await page.getByLabel('搜索文档').fill('missing')
+    assert.equal(await row.count(),0)
+    await page.getByLabel('搜索文档').fill('contract')
+    await row.click()
+    await row.getByText('正在打开').waitFor({timeout:1500})
+    assert.ok(await row.isDisabled())
+    await page.evaluate(()=>window.startOffice())
+    await page.frameLocator('iframe.zx-office-frame:visible').getByText('30 天内付款。',{exact:true}).first().waitFor()
+    assert.equal(await page.locator('iframe.zx-office-frame').count(),1)
+    console.log('PASS searchable recent list and queued click before editor startup')
+  }else if(process.argv.includes('--open-source-review')){
     const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
     await verifyOpenSourceReview({page,nativePicker,out,app})
   }else if(evidence||process.argv.includes('--committee')){

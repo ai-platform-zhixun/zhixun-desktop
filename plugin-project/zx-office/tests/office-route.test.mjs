@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {routeOffice} from '../src/office-route.ts'
-import {officeAddress} from '../src/office-start.ts'
+import {officeAddress,recentFiles} from '../src/office-start.ts'
 
 function fixture(reply){
   const calls=[]
@@ -75,4 +75,19 @@ test('shared skills require explicit approval and fresh model and user permissio
   assert.deepEqual(await run(),[])
   config.skills.slides.shared=[]
   assert.deepEqual(await run(),[])
+})
+
+test('recent files use the authenticated host without starting an editor, including after a transient route miss',async()=>{
+  const origin='dsh-app://app'
+  const rows=[{kind:'sheets',name:'恢复.xlsx',recovery:true},{kind:'docs',name:'月报.docx'}]
+  let calls=0
+  const result=await recentFiles(origin,async(url,req)=>{
+    assert.equal(url,'api/zx-office')
+    assert.deepEqual(JSON.parse(req.body),{origin,op:'catalog'})
+    return ++calls===1?new Response(null,{status:404}):Response.json({value:rows})
+  },async()=>{})
+  assert.equal(calls,2)
+  assert.deepEqual(result,rows)
+  await assert.rejects(recentFiles(origin,async()=>new Response(null,{status:403}),async()=>assert.fail('denial retried')),/访问权限/)
+  await assert.rejects(recentFiles(origin,async()=>Response.json({url:'unexpected'})),/最近文件/)
 })

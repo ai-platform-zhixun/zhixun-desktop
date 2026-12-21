@@ -1,12 +1,12 @@
 import {useState,useEffect} from 'react'
 import type {Recent} from './home'
 
-export async function previewRequest<T>(op:'fallbackCatalog'|'readOnly',file?:Recent):Promise<T>{
+async function previewParts(file:Recent):Promise<Part[]>{
   const r=await fetch('api/zx-office',{method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({op,file,origin:location.origin}),signal:AbortSignal.timeout(12000)})
+    body:JSON.stringify({op:'readOnly',file,origin:location.origin}),signal:AbortSignal.timeout(12000)})
   const result=await r.json()
   if(!r.ok||!Array.isArray(result.value))throw Error(result.error||'当前文件无法预览。')
-  return result.value as T
+  return result.value
 }
 
 type Part={name:string;xml:string}
@@ -48,7 +48,7 @@ export function ReadOnly({file,back,retry,busy,issue}:{file:Recent;back():void;r
   const [body,setBody]=useState('正在读取正文')
   useEffect(()=>{
     let active=true
-    void previewRequest<Part[]>('readOnly',file).then(readText).then(text=>{if(active)setBody(text)})
+    void previewParts(file).then(readText).then(text=>{if(active)setBody(text)})
       .catch(e=>{if(active)setBody(e instanceof Error?e.message:'无法预览。')})
     return ()=>{active=false}
   },[file])

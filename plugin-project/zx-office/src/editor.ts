@@ -116,7 +116,6 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         if(!editor.state.doc.textContent.trim())throw Error('写入草稿失败。')
         return true
       }
-      case 'catalog': return window.desktop.zxCatalog()
       case 'show-chat':
         window.dispatchEvent(new Event('zx-show-chat'))
         return true

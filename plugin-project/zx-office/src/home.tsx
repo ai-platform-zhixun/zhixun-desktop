@@ -15,7 +15,7 @@ export function pathId(file:Recent|string|undefined){
 }
 type Session={kind:Kind;name:string;dirty:boolean;writing?:boolean;path?:string;progress?:string}
 export type HomeProps={
-  recent:Recent[]; ready:boolean; busy:boolean; error:string; sessions:Session[]
+  recent:Recent[]; openingKey?:string; ready:boolean; busy:boolean; error:string; sessions:Session[]
   enter:(action:'new'|'open'|'resume'|'recent',kind?:Kind,file?:Recent,prompt?:string,template?:WordTemplate)=>void
   page:Page;nav:(page:Page)=>void; drafts:Record<Kind,Draft>
   reload():void; back():void
@@ -204,7 +204,7 @@ export function Home(p:HomeProps){
           <button className={'zx-file'+(f.current?' zx-resume':'')} data-kind={f.kind} disabled={blocked}
             onClick={()=>p.enter('recent',f.kind,f)} title={f.folder+'\\'+f.name}>
             <Doc kind={f.kind}/><span><b>{f.name}</b><small>{f.folder}</small></span>
-            {f.recovery?<small>可恢复</small>:f.current&&<small>{p.sessions.find(item=>item.kind===f.kind)?.dirty?'未保存':'正在编辑'}</small>}
+            {p.openingKey===f.key?<small role="status">正在打开</small>:f.recovery?<small>可恢复</small>:f.current&&<small>{p.sessions.find(item=>item.kind===f.kind)?.dirty?'未保存':'正在编辑'}</small>}
           </button>
           {!f.recovery&&<button className="zx-star" aria-label={(flagged(f)?'取消收藏 ':'收藏 ')+f.name} aria-pressed={flagged(f)} onClick={()=>toggle(f)}><Icon id="star"/></button>}
         </div>)}

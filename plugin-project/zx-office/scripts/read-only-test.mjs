@@ -1,7 +1,7 @@
 import {requireKw} from './dev-paths.mjs'
 import {apply} from '../dist/index.js'
 import {chooseFile} from '../src/catalog.ts'
-import {mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
@@ -27,6 +27,17 @@ try{
     }))
     return {status:r.status,...await r.json()}
   }
+  const unauthenticated=await route(new Request('http://127.0.0.1/api/zx-office',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op:'catalog',origin:'dsh-app://app'})
+  }))
+  assert.equal(unauthenticated.status,403)
+  await mkdir(join(profile,'sheets-autosave'),{recursive:true})
+  await writeFile(join(profile,'sheets-autosave','unsaved-new.json'),JSON.stringify([join(dir,'draft.xlsx')]))
+  const [draft]=(await call('catalog')).value
+  assert.equal(draft.recovery,true)
+  assert.equal((await call('readOnly',draft)).status,409)
+  console.log('PASS authenticated recent list and recovery excluded from read-only preview')
   for(const [ext,part,list] of [
     ['docx','word/document.xml','recent.json'],
     ['xlsx','xl/worksheets/sheet1.xml','zx-sheets-recent.json'],
@@ -45,7 +56,7 @@ try{
     assert.equal((await call('readOnly',{...pick,name:'other.'+ext})).status,409)
     assert.deepEqual((await call('readOnly',pick)).value,[{name:part,xml:'<t>测试</t>'}])
     await writeFile(join(profile,list),JSON.stringify([path]))
-    const row=(await call('fallbackCatalog')).value.find(x=>x.name===pick.name)
+    const row=(await call('catalog')).value.find(x=>x.name===pick.name)
     assert.deepEqual((await call('readOnly',row)).value,[{name:part,xml:'<t>测试</t>'}])
     await store('<!DOCTYPE t><t>拒绝实体</t>')
     assert.equal((await call('readOnly',row)).status,409)

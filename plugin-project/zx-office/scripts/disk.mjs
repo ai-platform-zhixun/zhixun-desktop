@@ -3,7 +3,7 @@ const disk=JSON.stringify(resolve(import.meta.dirname,'../src/disk.ts').replaceA
 export function withDisk(file,code,replace){
   const change=(from,to)=>{code=replace(code,from,to)}
   if(file.endsWith('/apps/docs/src/main/docs-main.ts')){
-    const hook="  ipcMain.handle('docs:zx-catalog',()=>zxCatalog(app.getPath('userData')))"
+    const hook="  ipcMain.handle('docs:zx-resolve',(_,key:string)=>zxResolve(app.getPath('userData'),'docs',key))"
     change(hook,hook+"\n  ipcMain.handle('docs:zx-disk',(_,path)=>zxDisk(app.getPath('userData'),path))")
     change('    docDiskStates.set(wcId, states)','    docDiskStates.set(wcId, states)\n    zxTrack(filePath,hash)')
   }else if(file.endsWith('/apps/sheets/src/main/sheets-main.ts')){

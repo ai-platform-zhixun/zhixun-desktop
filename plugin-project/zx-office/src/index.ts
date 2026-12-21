@@ -146,7 +146,7 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
             if(!desktop&&!local)return reply({error:'来源不可用。'},403)
             const signal=AbortSignal.any([request.signal,lifetime.signal])
             try{
-              if(op==='fallbackCatalog')return reply({value:catalog(profile).filter(row=>!row.recovery)})
+              if(op==='catalog')return reply({value:catalog(profile)})
               if(['historyIds','historyOpen','historySearch'].includes(op)){
                 return reply({value:await conversationHistory(profile,ctx,words,input,signal)})
               }

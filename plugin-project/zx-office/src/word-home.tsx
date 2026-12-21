@@ -59,7 +59,7 @@ function Resume({p,now}:{p:Props;now:number}){
   const status=active?.writing?active.progress||'正在写作':active?.dirty?'未保存':visitLabel(file?.visitedAt,now)||(active?'正在编辑':'最近打开')
   return <button className="wh-resume" disabled={p.busy||(!p.ready&&!active)} title={file?file.folder+'\\'+name:name}
     onClick={()=>active?p.enter('resume','docs'):p.enter('recent','docs',file)}>
-    <Doc kind="docs"/><span><span><Icon id="resume" size={16}/>继续编辑<small>{status}</small></span><b>{name}</b></span>
+    <Doc kind="docs"/><span><span><Icon id="resume" size={16}/>继续编辑<small>{file&&p.openingKey===file.key?'正在打开':status}</small></span><b>{name}</b></span>
   </button>
 }
 
@@ -151,13 +151,13 @@ export function WordHome(p:Props){
         <div className="zx-docs">{files.map(f=><div key={f.key}>
           <button className="zx-file" disabled={blocked} title={f.folder+'\\'+f.name} onClick={()=>p.enter('recent','docs',f)}>
             <Doc kind="docs"/><span><b>{f.name}</b><small>{f.folder}</small></span>
-            <small>{f.current?p.sessions.find(s=>s.kind==='docs')?.dirty?'未保存':'正在编辑':visitLabel(f.visitedAt,now)}</small>
+            <small>{p.openingKey===f.key?'正在打开':f.current?p.sessions.find(s=>s.kind==='docs')?.dirty?'未保存':'正在编辑':visitLabel(f.visitedAt,now)}</small>
           </button>
           <button className="zx-star" aria-pressed={p.flagged(f)} aria-label={(p.flagged(f)?'取消收藏 ':'收藏 ')+f.name} onClick={()=>p.toggle(f)}><Icon id="star"/></button>
         </div>)}</div>
       </>}
       {!(tab!==1&&results.length)&&!((tab===1||tab===2)&&files.length)&&<p className="wh-empty">
-        {query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?'点击模板或文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
+        {tab===1&&!p.ready?'正在读取最近文件':query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?'点击模板或文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
       </p>}
     </main></div>
     <dialog className={selected?.id==='open-source-review'?'wh-dialog wh-report-dialog':'wh-dialog'} ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>

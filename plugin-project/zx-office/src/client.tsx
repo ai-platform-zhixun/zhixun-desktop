@@ -1,10 +1,10 @@
 import { officeRequest, wordClient, type WordClient } from './word-client'
-import { officeAddress } from './office-start'
+import { officeAddress, recentFiles } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
 import { FilePanel } from './sheets'
-import {ReadOnly,previewRequest} from './preview'
+import {ReadOnly} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
 import wordHomeStyles from './word-home.css'
@@ -256,6 +256,7 @@ export function apply(ctx: Context) {
     const [,update]=useState(0)
     const kind=selected
     const [files,setFiles]=useState<Recent[]>([])
+    const [openingKey,setOpeningKey]=useState<string>()
     const [preview,setPreview]=useState<Recent>()
     const [issue,setIssue]=useState('')
     const busy=running
@@ -281,20 +282,16 @@ export function apply(ctx: Context) {
       let live=true
       const notify=()=>{if(live)render(n=>n+1)}
       for(const editor of all)editor.changes.addEventListener('state',notify)
-      void (async()=>{
-        try{
-          await views.docs.ensure()
-          if(!live)return
-          const rows=await views.docs.request<Recent[]>('catalog')
-          if(live)setFiles(rows)
-        }catch(err){
-          const saved=await previewRequest<Recent[]>('fallbackCatalog').catch(()=>[])
-          if(live){
-            setFiles(saved)
-            setIssue(saved.length?'编辑器暂不可用，点击最近文件可只读预览。':err instanceof Error?err.message:'读取最近文件失败')
-          }
-        }finally{if(live)setReady(true)}
-      })()
+      // The host owns the local ledgers. Loading the Word frame in parallel
+      // keeps the picker and disk monitor warm without delaying the list.
+      void recentFiles(location.origin).then(rows=>{
+        if(live)setFiles(rows)
+      },err=>{
+        if(!live)return
+        setFiles([])
+        setIssue(err instanceof Error?err.message:'读取最近文件失败')
+      }).finally(()=>{if(live)setReady(true)})
+      if(!views.docs.url&&!views.docs.problem)void views.docs.start()
       return ()=>{
         live=false
         for(const editor of all)editor.changes.removeEventListener('state',notify)
@@ -303,11 +300,13 @@ export function apply(ctx: Context) {
     async function enter(action:'new'|'open'|'recent'|'resume',target:Kind='docs',file?:Recent,prompt?:string,template?:WordTemplate){
       if(running)return
       running=true
+      setOpeningKey(file?.key)
       navigation.dispatchEvent(new Event('change'))
       setIssue('')
       let opening=false
       try{
         if(action==='open'){
+          await views.docs.ensure()
           const picked=await views.docs.request<Recent|null>('pick')
           if(!picked)return
           if(prompt&&picked.kind!==target)throw Error('所选文件类型与当前任务不符，请重新选择。')
@@ -350,14 +349,17 @@ export function apply(ctx: Context) {
         if(opening&&file&&!file.recovery&&!views[file.kind].state.dirty&&!views[file.kind].state.writing)setPreview(file)
         setIssue(err instanceof Error?err.message:'操作失败')
       }
-      finally{running=false;navigation.dispatchEvent(new Event('change'))}
+      finally{setOpeningKey(undefined);running=false;navigation.dispatchEvent(new Event('change'))}
     }
     if(preview&&!view)return <ReadOnly file={preview} issue={issue} busy={busy}
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
+    const unavailable=views.docs.problem
+    const recent=unavailable?files.filter(row=>!row.recovery):files
     return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home page={page} nav={navigate} drafts={drafts} ready={ready} busy={busy} error={issue} back={()=>ctx.layout.selectPanel(null)}
-          recent={files.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
+        <Home page={page} nav={navigate} drafts={drafts} ready={ready} busy={busy} openingKey={openingKey}
+          error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}
+          recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}
           enter={enter} reload={()=>{setIssue('');if(views.docs.problem)void views.docs.start();refresh(n=>n+1)}}/>
       </section>

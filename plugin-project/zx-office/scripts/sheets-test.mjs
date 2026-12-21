@@ -101,7 +101,7 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
         await page.locator('.zx-docs .zx-file').filter({hasText:'可恢复'}).first().click()
         await page.locator('.zx-sheets footer').waitFor()
       }else{
-        await page.evaluate(url=>{window.fetch=async()=>Response.json({url})},url)
+        await page.evaluate(url=>{window.officeUrl=url},url)
         await click('重新连接')
         await page.locator('.zx-sheets .zx-draft').waitFor({timeout:25000})
         await click('最近工作簿')

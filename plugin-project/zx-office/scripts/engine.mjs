@@ -295,7 +295,6 @@ for (const app of ['docs','sheets','slides','shell']) {
         const code=replace(await readFile(input,'utf8'),'saveDocxNew: (defaultName, data) => ipcRenderer.invoke("docs:save-new", defaultName, data)',
           'saveDocxNew: (defaultName, data, draft) => ipcRenderer.invoke("docs:save-new", defaultName, data, draft)')
         await writeFile(output,replace(localPreload(singleDocumentPreload(code,replace),'docs'),hook,hook+`
-    zxCatalog: () => ipcRenderer.invoke("docs:zx-catalog"),
     zxDisk: path => ipcRenderer.invoke("docs:zx-disk",path),
     zxPick: () => ipcRenderer.invoke("docs:zx-pick"),
     zxResolve: key => ipcRenderer.invoke("docs:zx-resolve",key),

@@ -29,12 +29,11 @@ export function withCatalog(file,source,replace){
     change('  const recovery = await maybeRecoverDocBytes(filePath, plainBytes)',
       '  const recovery = await maybeRecoverDocBytes(filePath, plainBytes)\n  if (!recovery) return null')
     source="import {webDispatchTab,serveWebDialog} from '../../../shell/src/web/web-dialogs'\n"+source
-    source='import {catalog as zxCatalog,chooseFile as zxPick,resolveFile as zxResolve,noteRecent as zxNote} from '+modulePath+'\n'+source
+    source='import {chooseFile as zxPick,resolveFile as zxResolve,noteRecent as zxNote} from '+modulePath+'\n'+source
     const start='function pushRecent(filePath: string): void {'
     change(start,start+"\n  zxNote(app.getPath('userData'),filePath)")
     const hook="  ipcMain.handle('docs:recent', () => readJson<string[]>(RECENT_PATH(), []))"
     change(hook,hook+`
-  ipcMain.handle('docs:zx-catalog',()=>zxCatalog(app.getPath('userData')))
   ipcMain.handle('docs:zx-resolve',(_,key:string)=>zxResolve(app.getPath('userData'),'docs',key))
   ipcMain.handle('docs:zx-pick',async event=>{
     const picked=await openDialog(event,{
