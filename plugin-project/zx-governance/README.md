@@ -1,5 +1,7 @@
 # 智询数据治理工作台 v0.2.0
 
+运行 `node scripts/desktop.mjs` 通过验收并退出预览后，按[测试安装包保留规则](../../docs/pilot-installer-retention.md)核对本工作台的版本交付目录。额外回滚包用 `.keep` 固定。
+
 在 Windows x64 智询中选装。打开「数据治理工作台」，从公开制度演练或实库治理进入。默认不连接外部服务。演练使用[大商所八条节选释义](docs/pilot.md)，可恢复样本。实库使用单独的[本机 WeKnora 候选库](docs/weknora.md)。未配置时可保存和审核语料，禁止模拟入库回执。
 
 ## 治理员操作

@@ -10,7 +10,7 @@ const protectedNames = new Set([
 ])
 const markerName = '.zhixun-pilot-owner.json'
 
-async function directoryIdentity(path: string): Promise<string> {
+export async function directoryIdentity(path: string): Promise<string> {
   const entry = await lstat(path, { bigint: true })
   if (!entry.isDirectory() || entry.isSymbolicLink() || relative(path, await realpath(path)) !== '') {
     throw new Error('Untrusted build directory: ' + path)
@@ -28,7 +28,7 @@ async function checkContents(path: string): Promise<void> {
   }
 }
 
-async function assertIdle(path: string): Promise<void> {
+export async function assertIdle(path: string): Promise<void> {
   if (process.platform !== 'win32') return
   const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
   // Pass the literal path as data. Never interpolate a caller-supplied target into PowerShell.

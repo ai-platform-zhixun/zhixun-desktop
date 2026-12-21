@@ -8,6 +8,7 @@ import {createRequire} from 'node:module'
 import {createServer} from 'node:net'
 import {dirname,join,resolve} from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
+import {acceptTestInstaller} from '../../../apps/desktop/scripts/installer-retention.ts'
 
 const require=createRequire(import.meta.url)
 const {chromium}=require('../../../node_modules/.pnpm/playwright@1.61.1/node_modules/playwright')
@@ -118,3 +119,4 @@ try{
   assert.equal(dirname(await realpath(profile)),dir)
   await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:400})
 }
+await acceptTestInstaller(root,installer,expected)

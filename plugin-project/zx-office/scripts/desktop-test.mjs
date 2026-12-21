@@ -15,6 +15,7 @@ import assert from 'node:assert/strict'
 import { version } from './version.mjs'
 import { nativePicker } from './native-picker.mjs'
 import { captureOfficeBuild } from '../../../apps/desktop/scripts/pilot-cleanup.ts'
+import { acceptTestInstaller } from '../../../apps/desktop/scripts/installer-retention.ts'
 
 const root = resolve(import.meta.dirname,'../../..')
 const {chromium} = requireKw('playwright')
@@ -1104,3 +1105,4 @@ if (cleanup) {
   assert.equal(await digest(),expected,'Office installer changed during acceptance')
   await cleanup()
 }
+if (!process.argv.includes('--published')) await acceptTestInstaller(root,installer,expected)
