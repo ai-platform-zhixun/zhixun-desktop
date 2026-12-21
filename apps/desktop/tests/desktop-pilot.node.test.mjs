@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -65,6 +66,20 @@ test('delivery publishes exact installer bytes and retains the prior file when t
   }
 })
 
+test('runtime inspection does not load the live CLI output during another build', () => {
+  const url = new URL('../../desktop-host/src/cli.ts', import.meta.url)
+  const script = `
+    import { registerHooks } from 'node:module'
+    registerHooks({ resolve(name, context, next) {
+      if (name === '@deepseek-ai/dsh/lib/bin.js') throw Error('CLI rebuild in progress')
+      return next(name, context)
+    } })
+    const { runtimeArchivePath } = await import(${JSON.stringify(url.href)})
+    if (!runtimeArchivePath('app.asar/dsh')) throw Error('Archive not detected')
+  `
+  execFileSync(process.execPath, ['--input-type=module', '-e', script], { windowsHide: true, stdio: 'pipe' })
+})
+
 test('preview can resolve its archiver after transient installer output is unavailable', async () => {
   const root = mkdtempSync(join(tmpdir(), 'desktop-pilot-archiver-'))
   try {
@@ -74,6 +89,12 @@ test('preview can resolve its archiver after transient installer output is unava
     mkdirSync(join(artifacts, '.nsis-directory-installer'), { recursive: true })
     writeFileSync(transient, 'archiver bytes')
     assert.equal(await desktopPilotPreviewArchiver(tools, artifacts), transient)
+    await publishDesktopPilotPreviewArchiver(transient, tools)
+    const cached = join(tools, '7za.exe')
+    const original = lstatSync(cached, { bigint: true })
+    await publishDesktopPilotPreviewArchiver(transient, tools)
+    assert.equal(lstatSync(cached, { bigint: true }).ino, original.ino, 'an active identical archiver must not be replaced')
+    writeFileSync(cached, 'outdated')
     await publishDesktopPilotPreviewArchiver(transient, tools)
     rmSync(transient)
     assert.equal(await desktopPilotPreviewArchiver(tools, artifacts), join(tools, '7za.exe'))
@@ -278,9 +299,10 @@ test('the local desktop document serves the enterprise title and icon only for i
     writeFileSync(join(root, 'index.html'), '<html><head><title>Original</title><link rel="icon" href="/old.svg"></head></html>')
     const request = new Request('dsh-app://app/')
     const text = await (await serveWebDocument(request, root, {
-      name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '员工', version: '0.1.0',
+      name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '员工', version: '0.1.0', locale: 'zh-CN',
     })).text()
     assert.match(text, /<title>DCE SUPER HARNESS<\/title>/u)
+    assert.match(text, /name="dsh-desktop-locale" content="zh-CN"/u)
     assert.match(text, /name="dsh-desktop-product" content="DCE SUPER HARNESS"/u)
     assert.match(text, /rel="icon"[^>]+href="\/icon.png"/u)
     assert.match(text, /name="dsh-desktop-product-mark" content="\/mark.gif"/u)
