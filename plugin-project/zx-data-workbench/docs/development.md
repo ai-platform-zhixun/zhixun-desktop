@@ -2,6 +2,12 @@
 
 [产品需求](DATA-WORKBENCH-PRD.md) · Windows 开发验证 · 非预装插件
 
+## 开源复用基线
+
+遵循 [PRD 的开源引入要求](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现)。后续以 KnowFlow Analytics 原版工作台为改造起点。0.1.3 的自研选表、追问和归纳界面是已有验证记录，原版已有的流程优先沿用。保留旧版作对照，尚未替换运行入口。
+
+2026-12-21 复核固定提交 `921cb75d8a354d6b03b56fb7325b97b05caced50`。本地有上游 Python 源码及画布相关前端文件，未包含完整 Web 应用。插件已调用 `SchemaIntrospector`、`RuleSemanticModeller` 和 `ModelGraph`。选表与追问使用本地 `assistant.ts`，尚未接入上游完整 AI 建模与提案审核流程。离线复跑上游 `test_classify.py`、`test_relation_inference.py` 和 `test_staged_workflow.py`，49 项通过，1 项依赖弃用警告。这些测试只证明上游代码可用，不能据此认定已完成插件集成。
+
 ## 已确定的范围
 
 从智询主页面启动独立选装的业务本体工作台。先复用 KnowFlow Analytics 读取数据库与规则建模，沿用 OpenMetadata 离线结构，单独验证 Ontologiq 的身份和关联检查。用真实模型、可修改草稿和独立订单凭证验证流程。开发授权限于合成数据与隔离环境。
