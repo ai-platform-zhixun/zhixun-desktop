@@ -2,6 +2,8 @@
 
 2026-12-21 · 产品选型研究 · [工作台目录](README.md) · [现行需求](DATA-WORKBENCH-PRD.md#开源适配怎样验收) · [0.1.3 对照](development.md)
 
+**已决定采用 QwenPaw-Data。** [现行服务端方案](https://github.com/ai-platform-zhixun/zhixun-server/blob/research/qwenpaw-mcp-20261221/docs/qwenpaw-data.zh.md)取代以下候选排序与后续选型建议。其他项目仅保留作研究对照。
+
 ## 选型结论
 
 **优先用 [QwenPaw-Data 原版](qwenpaw-data.md)验证智询封装，再用 Helix Foundry 对照业务本体生成。** QwenPaw-Data 有官方嵌入界面和对话纠正写图机制，先验证个人语义能否经审核变为团队共用的可执行关系。Helix Foundry 把接库、目标描述、生成中追问、回答后续建、版本、图和问数做在一个产品里。代价是同步数据、运行多个服务，且核心生成引擎的完整公开构建链还未确认。若要求所有核心组件可从公开源码重建，或只准读结构，暂时不能据此立项封装。

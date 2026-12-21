@@ -2,6 +2,8 @@
 
 [返回开源 AI 产品选型](ai-products.md) · [工作台需求](DATA-WORKBENCH-PRD.md#开源适配怎样验收)
 
+**现行决定**　采用[服务端完整部署与官方应用嵌入](https://github.com/ai-platform-zhixun/zhixun-server/blob/research/qwenpaw-mcp-20261221/docs/qwenpaw-data.zh.md)。本页保留对原版的核查，下载与部署仍暂停。反馈卡对复合关系的限制列入 [F12 验收](DATA-WORKBENCH-PRD.md#首期验收清单)。
+
 2026-12-21 增补。**值得优先跑原版，重点验证能否把用户在问数时的纠正，长期用于本体建模。** 对智询而言，它有官方嵌入入口、中文分析与语义管理 UI、用户确认机制。没有充分证据表明一句话就能改写团队共用的业务对象、角色和复合关联规则。独立引入指只依赖兼容宿主与自身配套服务，无须另装 QwenPaw 或其他智询工作台。
 
 **证据范围**　[正式版 v2.0.0](https://github.com/agentscope-ai/QwenPaw-Data/releases/tag/v2.0.0) 于 2026-11-30 发布。核对了 PyPI 的 Console、Host Core、Context、CLI 四个 2.0.0 wheel 的发布元数据，均要求 Python 3.11 以上。源码固定在 [dcba4a47](https://github.com/agentscope-ai/QwenPaw-Data/tree/dcba4a476d6504cbd7b1d17cf2d710f582322442)，与发布版[相差 10 次提交](https://github.com/agentscope-ai/QwenPaw-Data/compare/v2.0.0...dcba4a476d6504cbd7b1d17cf2d710f582322442)，本次核对的 Python 逻辑不在差异中。主线有[尚未发版的前端依赖修复](https://github.com/agentscope-ai/QwenPaw-Data/blob/dcba4a476d6504cbd7b1d17cf2d710f582322442/CHANGELOG.md#L7-L12)。上游采用 [Apache 2.0](https://github.com/agentscope-ai/QwenPaw-Data/blob/v2.0.0/LICENSE)，打包需核对 [NOTICE](https://github.com/agentscope-ai/QwenPaw-Data/blob/v2.0.0/NOTICE)、图数据库、容器和其他依赖。未安装候选或运行完整服务。
@@ -39,4 +41,4 @@
 | 使用独立关系类型 `object_relationship` | 转换函数拒绝不支持的卡片类型 |
 | 为指标卡追加 `join_keys` | 校验返回 `extra_forbidden`。仅证明该接口没有这个结构化字段，其他配置或 SQL 仍可能表达复合关联 |
 
-**不应把上述结果计作完整建模通过。** 先以[六表任务](ai-products.md#5-建议用一个原版任务决定是否封装)运行 QwenPaw-Data。分两次分别只给表结构、再给获准的历史 SQL 和业务文档，比较人工补充量。用全新会话、第二用户、正式发布后再查询三次，区分会话记忆、个人语义和团队定义。既要看到 A 100、B 200 与 B 300 之间的变化，还要能解释 `company + code` 的绑定、查到对象和角色、拒绝错误变更并恢复旧版。若只完成个人问数和口径积累，保留它在智能分析方面的评价，业务本体建模仍按 Helix 路线对照。
+**不应把上述结果计作完整建模通过。** 先以[六表任务](ai-products.md#5-建议用一个原版任务决定是否封装)运行 QwenPaw-Data。分两次分别只给表结构、再给获准的历史 SQL 和业务文档，比较人工补充量。用全新会话、第二用户、正式发布后再查询三次，区分会话记忆、个人语义和团队定义。既要看到 A 100、B 200 与 B 300 之间的变化，还要能解释 `company + code` 的绑定、查到对象和角色、拒绝错误变更并恢复旧版。若只完成个人问数和口径积累，记录无法表达的具体关系，先验证原生语义配置，再评估官方扩展接口。
