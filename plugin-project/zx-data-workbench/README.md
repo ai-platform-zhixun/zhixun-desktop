@@ -6,6 +6,8 @@ Windows x64 开发验证包。安装后从智询工作台列表打开。只允�
 
 ## 使用
 
+本机已有候选包时可运行 [preview-desktop.cmd](preview-desktop.cmd)。脚本启动该候选包，不替换默认桌面快捷方式。
+
 Windows x64 选择兼容的智询开发版，在主页面的工作台列表中打开“业务本体工作台”。未显示时先展开“更多工作台”。图标为三个相连的蓝、绿、紫节点。开发包随附读取引擎。运行时不要求其他工作台、外部 Python 或单独启动目录服务。
 
 1. 载入六表样本，或使用仅有读取权限的本机 PostgreSQL 账号输入数据库、模式和表名。也可导入 OpenMetadata Table 精简快照。换源成功会覆盖当前草稿。
@@ -29,6 +31,21 @@ npm.cmd run dev
 ```
 
 预览默认在本机 4179 端口打开服务，浏览器访问本机回环地址即可。预览与智询客户端使用相同组件和后端，分别保存草稿。默认关闭独立预览模型。在隔离环境设置 ZX_ONTO_SAMPLE_AI=1 且进程有已授权的 MIMO_API_KEY 时，只可对内置合成样本启用该预览模型。正式客户端通过宿主选取模型，插件不读取模型密钥。预览时可运行 `python -X utf8 tests/browser.py`。该脚本会替换本机预览草稿，仅限测试环境。
+
+## 构建与复验 Windows 候选包
+
+从本模块运行以下命令。生成隔离预装清单并沿用客户端的正式打包脚本。本测试目录不作正式发布用途。
+
+```powershell
+npm.cmd run pilot
+Set-Location ../..
+$pilot = Join-Path (Get-Location) 'apps/desktop/.desktop-build/ontology-010'
+$env:DSH_DESKTOP_PLUGINS_MANIFEST = "$pilot/plugins.json"
+$env:DSH_DESKTOP_ONTOLOGY_DRAWER = "$pilot/dsh-worktable-0.1.13.tgz"
+$env:DSH_DESKTOP_PILOT_DELIVERY_DIR = "$pilot/delivery"
+pnpm.cmd run package:desktop:win:x64:pilot
+node plugin-project/zx-data-workbench/scripts/desktop.mjs
+```
 
 ## 构建输入
 
