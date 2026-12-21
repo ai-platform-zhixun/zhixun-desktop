@@ -636,6 +636,9 @@ try {
     const grid=sheet.locator('#univer-container')
     const action=fileAction(page)
     assert.match(await sheet.locator('.ai-panel-title').innerText(),/智询/)
+    await sheet.locator('.ai-starter').filter({hasText:'跟踪各部门材料报送情况'}).waitFor()
+    assert.equal(await sheet.locator('.ai-starter').count(),5)
+    await sheet.locator('.ai-chat-empty').screenshot({path:resolve(import.meta.dirname,'../.evidence/starters-desktop.png'),scale:'css'})
     const name='desktop-'+Date.now()+'.xlsx'
     const target=resolve(import.meta.dirname,'../.evidence',name)
     await grid.evaluate(()=>{
@@ -680,11 +683,11 @@ try {
       await home.locator('.zx-file').filter({hasText:name}).click()
       await saved.waitFor()
       const input=sheet.locator('.ai-composer textarea:visible').first()
-      await sheet.getByRole('button',{name:'清洗数据',exact:true}).click()
-      assert.match(await input.inputValue(),/^清洗数据/)
+      await sheet.getByRole('button',{name:'清理重复和缺失数据',exact:true}).click()
+      assert.match(await input.inputValue(),/重复.*缺失/)
       await goHome(page)
       await home.locator('.wh-resume').filter({hasText:name}).click()
-      assert.match(await input.inputValue(),/^清洗数据/)
+      assert.match(await input.inputValue(),/重复.*缺失/)
       await input.fill('')
       await goHome(page)
       await tabs.getByText('办公首页',{exact:true}).click()
@@ -757,7 +760,14 @@ try {
       await sheet.locator('.copilot').getByText(/仅修改 B2/).first().waitFor()
       for(let i=0;i<45&&(await read())[3]!==120;i++)await wait(200)
       assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
+      assert.equal(await sheet.locator('.ai-starter').count(),0)
       console.log('PASS installed Excel live edit, recalc 120, history and recent reopen')
+      if(process.argv.includes('--starters')){
+        const {verifyWeeklyPlan}=await import('./sheets-starters-test.mjs')
+        await action('新建')
+        await saved.waitFor({state:'hidden'})
+        await verifyWeeklyPlan({page,frame:sheet,grid,out:resolve(import.meta.dirname,'../.evidence'),click:action})
+      }
     }
     if(process.argv.includes('--analysis')){
       const {verifyAnalysis}=await import('./sheets-analysis.mjs')

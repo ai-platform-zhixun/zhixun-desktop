@@ -49,7 +49,7 @@ export function SheetsHome(p:FileHomeProps){
   }
   function create(index:number){
     preview(undefined)
-    p.enter('new','sheets',undefined,instruction('sheets',{...blank(),mode:3,template:index}))
+    p.enter('new','sheets',undefined,instruction('sheets',{...blank(),template:index}))
   }
   const results=catalog.filter(({title,description})=>
     (state.tab!==2||stars?.includes(title))&&(title+description).includes(state.query.trim()))

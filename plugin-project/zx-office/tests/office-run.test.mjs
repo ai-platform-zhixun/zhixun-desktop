@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {officeSkills,validateCatalog,wordPacks} from '../src/office-skills.ts'
 import {discoverOffice,routeOffice} from '../src/office-route.ts'
 import {boundProfile,profiles} from '../src/office-policy.ts'
+import {blankSheetStarters,dataSheetStarters,selectionStarters} from '../src/sheet-tasks.ts'
 import {OfficeRun,readOnlyRequest,missingInsert} from '../src/office-run.ts'
 import {OfficeSkillAccess} from '../src/skill-access.ts'
 import {bindWordTemplates,currentTemplate} from '../src/skill-request.ts'
@@ -183,4 +184,15 @@ test('a claimed insertion without a tool can request correction, never replay an
   assert.match(missingInsert('服务一组试用已完成，二组待开权限。',[],true),/insert_content/)
   assert.equal(missingInsert('只在对话里给稿。',[{ok:false}],true),null)
   for(const ok of [true,false])assert.equal(missingInsert('内容已写入。',[{name:'insert_content',ok}]),null)
+})
+
+test('spreadsheet analysis and checks use read-only authorization, including selection shortcuts',()=>{
+  const readOnly=new Set(['分析数据趋势和异常','核对数据和公式错误','AI 分析','AI 校验'])
+  for(const [label,request] of [...blankSheetStarters,...dataSheetStarters,...selectionStarters]){
+    const run=new OfficeRun({...deps,kind:'sheets'},request)
+    const offered=tools('read_cells','apply_plan')
+    assert.deepEqual(run.offer(offered),readOnly.has(label)?tools('read_cells'):offered,label)
+    readOnly.delete(label)
+  }
+  assert.equal(readOnly.size,0)
 })

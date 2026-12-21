@@ -9,7 +9,7 @@ To start an open-source adoption assessment in the Word template center, read th
 | Task | Documentation |
 | --- | --- |
 | Start or resume a workbook and prepare a task | [Excel welcome page requirements](sheets/EXCEL-PRD.md) · [Verification in the desktop app and Microsoft Excel](verification/EXCEL-HOME.md) |
-| Excel business scenarios, charts and priorities | [Implementation plan](superpowers/plans/2026-12-21-excel-evaluation.md) · [Evaluation log](verification/EXCEL-EVALUATION.md) |
+| Excel business scenarios, charts and priorities | [Implementation plan](superpowers/plans/2026-12-21-excel-evaluation.md) · [Assistant starters](superpowers/plans/2026-12-21-excel-starters.md) · [Evaluation log](verification/EXCEL-EVALUATION.md) |
 | Review the first simulated employee tasks, failures and retest criteria | [Word workbench evaluation](verification/WORD-ROUND-1.md) |
 | Assign permissions, route requests and execute actions across the editors | [Office runtime architecture](architecture/OFFICE-ARCHITECTURE.md) |
 | Add multiple sources, process large files and limit model input | [Writing from sources in Word](word/WORD-MATERIALS.md) |

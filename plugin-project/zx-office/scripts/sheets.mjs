@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { kwSource } from './dev-paths.mjs'
 const taskSource=JSON.stringify(fileURLToPath(new URL('../src/sheet-tasks.ts',import.meta.url)).replaceAll('\\','/'))
 const source=name=>readFileSync(new URL('../src/sheets-'+name+'.ts',import.meta.url),'utf8')
 const main=source('main')
@@ -113,6 +114,28 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
 }
 `
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
+    // Even a new empty book has a backing XLSX. Inspect live cells without
+    // serializing the workbook, and account for rows still outside the grid.
+    const contentStart=code.indexOf('      // A file opened from disk always counts as having content.')
+    const contentEnd=code.indexOf('    })\n  }, [])',contentStart)
+    const content=code.slice(contentStart,contentEnd)
+    if(contentStart<0||!content.includes('snapshot.sheets'))throw Error('Unknown workbook content check')
+    change(content,`      const state=lazyWorkbookRef.current
+      if(state && !state.flags.preloadComplete && workbookCellCounts(state.file.sheets).valueCells>0)return true
+      const workbook=univerRef.current?.univerAPI.getActiveWorkbook()
+      if(!workbook)return false
+      return workbook.getSheets().some(sheet=>{
+        let found=false
+        sheet.getSheet().getCellMatrix().forValue((_row,_column,cell)=>{
+          if(cell?.f || cell?.p || (cell?.v!=null && String(cell.v)!=='')){
+            found=true
+            return false
+          }
+          return undefined
+        })
+        return found
+      })
+`)
     change('import { installFormulaStreamHold }', 'import { installFormulaStreamHold, zxWaitForSaveCalculation }')
     const start=code.indexOf('  useEffect(() => {\n    const handlers = mcpSheetHandlersRef')
     const end=code.indexOf('  /// Re-renders the floating visuals',start)
@@ -249,21 +272,51 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
     if(start<0||end<start)throw Error('Unknown spreadsheet logo')
     return code.slice(0,start)+'export function GensparkMark({size=18}:{size?:number}){return <img width={size} height={size} src="'+brand+'" alt="" draggable={false} />}'+code.slice(end+2)
   }
-  if(file.endsWith('/apps/sheets/src/renderer/styles.css'))code+=`
-.zx-sheet-prompts{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
-.zx-sheet-prompts button{background:none;border:0;border-radius:5px;padding:5px 6px;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer}
-.zx-sheet-prompts button:hover,.zx-sheet-prompts button:focus-visible{background:color-mix(in srgb,currentColor 8%,transparent);color:var(--text-primary)}
+  if(file.endsWith('/apps/sheets/src/renderer/styles.css')){
+    const word=readFileSync(kwSource('apps/docs/src/renderer/styles.css'),'utf8')
+    const start=word.indexOf('.ai-starter-list {')
+    const end=word.indexOf('/* Chat messages',start)
+    if(start<0||end<start||!word.slice(start,end).includes('.ai-starter:active'))throw Error('Unknown Word starter style')
+    code+='\n'+word.slice(start,end)+`
+.ai-starter{max-width:100%;white-space:normal}
+.ai-starter:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ai-ask-chip:disabled{opacity:.55;cursor:default}
 `
-  if(file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx'))change('<strong>Genspark AI</strong>','<strong>智询</strong>')
+  }
+  if(file.endsWith('/apps/sheets/src/renderer/ExcelShell.tsx')){
+    change('<strong>Genspark AI</strong>','<strong>智询</strong>')
+    change('aiSelectionAskAnchor && aiScopeRange && !aiBusy && (','aiSelectionAskAnchor && aiScopeRange && !aiBusy && !prompt && (')
+  }
+  if(file.endsWith('/apps/sheets/src/renderer/ai/AiSelectionAsk.tsx')){
+    code='import {selectionStarters} from '+taskSource+'\n'+code
+    change("const askLabel = t('aiAskBtn')","const askLabel = 'AI 助手'")
+    const start=code.indexOf('      <div className="ai-ask-pop-chips">')
+    const end=code.indexOf('      <div className="ai-ask-pop-foot">',start)
+    if(start<0||end<start||!code.slice(start,end).includes('aiCheckPrompt'))throw Error('Unknown selection starters')
+    change(code.slice(start,end),`      <div className="ai-ask-pop-chips">
+        {selectionStarters.map(([label,example])=>
+          <button key={label} type="button" className="ai-ask-chip" title={example}
+            disabled={!!text && !selectionStarters.some(([,value])=>text===value)}
+            onClick={()=>{setText(example);inputRef.current?.focus()}}>{label}</button>)}
+      </div>
+`)
+  }
   if(file.endsWith('/apps/sheets/src/renderer/ai/AiChatPanel.tsx')){
-    code='import {sheetTasks,sheetExample} from '+taskSource+'\n'+code
-    change('        <AiComposer',`        {!aiBusy && !prompt && (
-          <div className="zx-sheet-prompts" role="group" aria-label="表格任务示例">
-            {sheetTasks.map(([label,example],i)=><button key={label} type="button" title={example}
-              onClick={()=>{onPromptChange(sheetExample(i));inputRef.current?.focus()}}>{label}</button>)}
-          </div>
-        )}
-        <AiComposer`)
+    code='import {blankSheetStarters,dataSheetStarters} from '+taskSource+'\n'+code
+    change("{t(hasContent ? 'aiEmptyTitle' : 'aiEmptyBuildTitle')}",
+      "{hasContent ? '让 AI 帮你分析和处理数据' : '让 AI 帮你创建表格'}")
+    change(`              {t(hasContent ? 'aiEmptyBodyLine1' : 'aiEmptyBuildBody')}
+            </div>`,`              {hasContent
+                ? <>可以直接提问，也可以描述修改要求。<br/>选中单元格后，优先处理所选区域。</>
+                : <>描述你需要的表格，<br/>也可以添加附件，让 AI 帮你整理。</>}
+            </div>
+            {!aiBusy && !prompt && (
+              <div className="ai-starter-list" role="group" aria-label="表格任务示例">
+                {(hasContent ? dataSheetStarters : blankSheetStarters).map(([label,example])=>
+                  <button key={label} type="button" className="ai-starter" title={example}
+                    onClick={()=>{onPromptChange(example);inputRef.current?.focus()}}>{label}</button>)}
+              </div>
+            )}`)
     change("placeholder={t(hasContent ? 'aiComposerPlaceholder' : 'aiComposerPlaceholderBuild')}",
       'placeholder={hasContent ? "输入要求或粘贴参考材料" : "描述要建的表格，或粘贴参考材料"}')
     change('          Genspark\n','          智询\n')

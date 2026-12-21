@@ -131,11 +131,17 @@ export async function professionalHomes(page,app,out){
     const frame=page.frameLocator('iframe.zx-sheets-frame:visible')
     const request=frame.locator('.ai-composer textarea:visible').first()
     await request.waitFor()
-    await frame.locator('.ai-composer').screenshot({path:join(out,'sheet-prompts.png'),scale:'css'})
-    for(const mode of ['汇总分析','清洗数据','核对差异','智能建表']){
-      await frame.getByRole('button',{name:mode,exact:true}).click()
-      assert.ok((await request.inputValue()).includes(mode))
-      assert.equal(await frame.locator('.zx-sheet-prompts').count(),0)
+    const starters=frame.locator('.ai-chat-empty .ai-starter')
+    await starters.first().waitFor({timeout:5000})
+    await frame.locator('.ai-chat-empty').screenshot({path:join(out,'starters-blank.png'),scale:'css'})
+    assert.equal(await frame.locator('.zx-sheet-prompts').count(),0)
+    const labels=['制定本周工作计划','制作会议签到表','跟踪各部门材料报送情况','建立问题整改台账','把附件内容整理成表格']
+    assert.deepEqual(await starters.allTextContents(),labels)
+    for(const [index,phrase] of ['工作计划','会议签到','材料报送','问题整改','附件'].entries()){
+      await starters.nth(index).click()
+      assert.ok((await request.inputValue()).includes(phrase))
+      assert.ok(await request.evaluate(el=>el===document.activeElement))
+      assert.equal(await starters.count(),0)
       await request.fill('')
     }
     await request.fill('合成材料 0001')

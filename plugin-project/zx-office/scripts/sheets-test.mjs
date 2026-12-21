@@ -21,6 +21,11 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
     if(!process.argv.includes('--formula-cache'))await page.waitForTimeout(1200)
     console.log('Opened',await title.innerText(),(await frame.locator('body').innerText()).slice(0,200))
     assert.match(await frame.locator('.ai-panel-title').innerText(),/智询/)
+    if(process.argv.includes('--starters')){
+      const {verifyStarters,verifyWeeklyPlan}=await import('./sheets-starters-test.mjs')
+      if(live&&!process.argv.includes('--starter-chart'))return await verifyWeeklyPlan({page,frame,grid,out,click})
+      return await verifyStarters({page,app,grid,frame,out,live,click})
+    }
     if(process.argv.includes('--composer')){
       const {verifyComposer}=await import('./composer-test.mjs')
       await verifyComposer({app,page,frame,out,sheets:true})
@@ -50,6 +55,9 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       await title.filter({hasText:name}).waitFor()
       await grid.waitFor({timeout:30000})
       await answer.waitFor()
+      assert.equal(await frame.locator('.ai-starter').count(),0)
+      await frame.getByRole('button',{name:'新对话',exact:true}).click()
+      await frame.locator('.ai-starter').first().waitFor()
       console.log('PASS spreadsheet draft chat persisted on first save, hidden on switch and restored after restart')
       return
     }

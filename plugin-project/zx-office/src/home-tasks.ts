@@ -1,5 +1,5 @@
 import {wordTemplates} from './word-templates.ts'
-import {sheetTasks,sheetRule,sourceRule} from './sheet-tasks.ts'
+import {sheetRule,sourceRule} from './sheet-tasks.ts'
 
 export const kinds=['docs','sheets','slides'] as const
 export type Kind=typeof kinds[number]
@@ -7,7 +7,6 @@ export const pages=['home',...kinds,'templates'] as const
 export type Page=typeof pages[number]
 export const titles={home:'办公首页',docs:'文字',sheets:'表格',slides:'演示',templates:'模板中心'}
 export const modes={
-  sheets:sheetTasks.map(([title])=>title),
   slides:['主题生成','材料转演示','优化已有演示']
 }
 export const examples={
@@ -35,7 +34,7 @@ export function blank():Draft{
 export function instruction(kind:'sheets'|'slides',draft:Draft){
   const {mode,template,text,material,audience,count}=draft
   const spec=templates[kind][template]
-  const title=modes[kind][mode]
+  const title=kind==='sheets'?'智能建表':modes[kind][mode]
   const rule=kind==='sheets'?sheetRule:
     mode!==2?'请制作一份 '+count+' 页的 PPT，面向'+audience+'。':''
   return [title,text.trim(),spec&&('参照「'+spec[0]+'」结构。'+spec[1]),rule,
