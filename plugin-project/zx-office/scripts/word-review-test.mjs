@@ -72,10 +72,9 @@ export async function verifyWordReview(page){
   }
   await select(original)
   await button('AI 校对').click()
-  await panel.locator('article').first().waitFor({timeout:90000}).catch(async error=>{
-    console.log('Proof result',await panel.allInnerTexts())
-    throw error
-  })
+  const result=panel.locator('article').or(panel.getByRole('status').filter({hasNotText:'正在校对'})).first()
+  await result.waitFor({timeout:90000})
+  assert.ok(await panel.locator('article').count(),await panel.innerText())
   const candidate=panel.locator('article div button').filter({hasText:/门/}).first()
   assert.equal(await editor.locator('.doc-del,.doc-ins').count(),0)
   await candidate.waitFor({timeout:4000})
@@ -100,12 +99,13 @@ export async function verifyWordReview(page){
   await page.keyboard.insertText('周五交报告。周六不办公。')
   await select('周五交报告。')
   await translate()
-  await editor.locator('.doc-ins').first().waitFor({timeout:90000}).catch(async error=>{
+  await page.waitForTimeout(1300)
+  await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:90000})
+  await editor.locator('.doc-ins').first().waitFor({timeout:5000}).catch(async error=>{
     await dock.screenshot({path:join(out,'translation-error.png')})
     console.log('Translation result',await dock.innerText(),await editor.innerText())
     throw error
   })
-  await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:90000})
   assert.match(await editor.innerText(),/周六不办公。/)
   assert.match((await editor.locator('.doc-ins').allTextContents()).join(''),/report/i)
   await save('translate')
