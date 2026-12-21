@@ -392,3 +392,75 @@ it('distinguishes unused DOCX declarations from fonts needed by actual preview c
     read: async () => ({ bytes, version: 'v1' }) } })
   expect(result.missingFonts).toEqual(used)
 })
+
+const chineseBytes = zipSync({
+  'word/document.xml': strToU8('<document><rFonts eastAsia="示例仿宋"/><rFonts eastAsia="示例黑体"/></document>'),
+  'word/fontTable.xml': strToU8('<fonts><font name="示例仿宋"><altName val="Local Alias"/></font><font name="闲置宋体"/></fonts>'),
+})
+const chineseRequest: OfficeKitRequest = { ...request, source: { ...request.source, bytes: chineseBytes.length,
+  read: async () => ({ bytes: chineseBytes, version: 'v1' }) } }
+
+function missingChinese(): void {
+  render.mockImplementationOnce(async ({ outputPath }) => {
+    await writeFile(outputPath, pdf)
+    return { backend: 'native', missingFonts: ['示例仿宋', '示例黑体', '闲置宋体'] }
+  })
+}
+
+it('matches missing Chinese fonts on the same unchanged input and caches only the final preview', async () => {
+  const provider = await mount()
+  const matched = Buffer.from('%PDF-1.7\nmatched\n%%EOF\n')
+  const original = Uint8Array.from(chineseBytes)
+  missingChinese()
+  render.mockImplementationOnce(async ({ inputPath, outputPath }) => {
+    expect(Uint8Array.from(await readFile(inputPath))).toEqual(original)
+    await writeFile(outputPath, matched)
+    return { backend: 'native', missingFonts: [] }
+  })
+  const result = await provider.convert(chineseRequest)
+  expect(result.pdf).toEqual(Uint8Array.from(matched))
+  expect(result.missingFonts).toEqual(['示例仿宋', '示例黑体'])
+  expect(chineseBytes).toEqual(original)
+  expect(kit.create.mock.calls[1]?.[0]?.fontFallbacks?.[0]?.slice(0, 3)).toEqual(['示例仿宋', 'Local Alias', 'FangSong'])
+  expect(kit.create.mock.calls[1]?.[0]?.fontFallbacks?.[1]?.slice(0, 2)).toEqual(['示例黑体', 'SimHei'])
+  expect(kit.create.mock.calls[1]?.[0]?.fontFallbacks?.flat()).not.toContain('闲置宋体')
+  expect(dispose).toHaveBeenCalledOnce()
+  expect((await provider.convert(chineseRequest)).pdf).toEqual(result.pdf)
+  expect(render).toHaveBeenCalledTimes(2)
+})
+
+it('retains the usable preview if local font matching fails', async () => {
+  const provider = await mount()
+  missingChinese()
+  render.mockRejectedValueOnce(new Error('unavailable font'))
+  const result = await provider.convert(chineseRequest)
+  expect(render).toHaveBeenCalledTimes(2)
+  expect(result.pdf).toEqual(Uint8Array.from(pdf))
+  expect(result.missingFonts).toEqual(['示例仿宋', '示例黑体'])
+  expect(dispose).toHaveBeenCalledOnce()
+})
+
+it('respects explicit font preferences including an empty list', async () => {
+  const provider = await mount({ fontFallbacks: [] })
+  missingChinese()
+  await provider.convert(chineseRequest)
+  expect(render).toHaveBeenCalledOnce()
+  expect(kit.create).toHaveBeenCalledOnce()
+})
+
+it('cancels a running font retry instead of returning a stale first rendering', async () => {
+  const provider = await mount()
+  const controller = new AbortController()
+  const entered = Promise.withResolvers<void>()
+  missingChinese()
+  render.mockImplementationOnce(async (_, signal) => {
+    entered.resolve()
+    await new Promise<void>(resolve => signal?.addEventListener('abort', () => resolve(), { once: true }))
+    throw new Error('cancelled')
+  })
+  const pending = provider.convert(chineseRequest, controller.signal)
+  await entered.promise
+  controller.abort()
+  await expect(pending).rejects.toBeDefined()
+  await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce())
+})

@@ -13,7 +13,7 @@ import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { resolveKitModule } from './locate.ts'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import { previewMissingFonts } from './preview-fonts.ts'
+import { previewFonts } from './preview-fonts.ts'
 import { OfficeKitError } from './errors.ts'
 import { OfficeKitGeneration, type OfficeSourceKey } from './identity.ts'
 import type {
@@ -389,10 +389,17 @@ export class OfficeKit extends TypertRemoteService {
       const inputPath = join(directory, `source.${request.extension}`)
       await writeFile(inputPath, bytes, { flag: 'wx', mode: 0o600, signal })
       signal.throwIfAborted()
+      const started = performance.now()
       const output = await this.runEngine(converter, inputPath, directory, request.operation, signal)
       signal.throwIfAborted()
       if (output.kind === 'pdf' && request.extension === 'docx' && output.missingFonts.length) {
-        return { ...output, missingFonts: previewMissingFonts(bytes, output.missingFonts) }
+        const { missingFonts, preferences } = previewFonts(bytes, output.missingFonts)
+        const timeoutMs = Math.floor(this.config.timeoutMs - (performance.now() - started))
+        if (preferences.length && this.options.fontFallbacks === undefined && timeoutMs > 0) {
+          const pdf = await this.matchPreviewFonts(inputPath, directory, preferences, timeoutMs, signal)
+          if (pdf) return { kind: 'pdf', pdf, missingFonts }
+        }
+        return { ...output, missingFonts }
       }
       return output
     } catch (cause) {
@@ -409,6 +416,33 @@ export class OfficeKit extends TypertRemoteService {
     } finally {
       try { if (directory !== undefined) await rm(directory, { recursive: true, force: true }) }
       finally { slot.busy = false }
+    }
+  }
+
+  /** Retry only a usable DOCX preview. Document-specific preferences must never leak to the pooled converter. */
+  private async matchPreviewFonts(
+    inputPath: string, directory: string, preferences: string[][], timeoutMs: number, signal: AbortSignal,
+  ): Promise<Uint8Array | undefined> {
+    try {
+      signal.throwIfAborted()
+      const { createConverter, resolveEnginePackage } = await this.loadKit()
+      // Explicit groups replace Kit defaults. Keep Latin and general CJK fallbacks for mixed documents.
+      const fontFallbacks = [...preferences, ['Calibri', 'Carlito'], ['Calibri Light', 'Carlito', 'Calibri'],
+        ['Cambria', 'Caladea'], ['sans-serif', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Microsoft YaHei', 'Noto Sans CJK SC'],
+        ['serif', 'Times New Roman', 'Liberation Serif', 'SimSun', 'Noto Serif CJK SC'],
+        ['monospace', 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', 'NSimSun']]
+      const converter = await createConverter({ ...this.options, resolveEnginePackage, fontFallbacks,
+        timeoutMs: Math.min(timeoutMs, 5_000) })
+      try {
+        const outputPath = join(directory, 'matched.pdf')
+        await converter.render({ inputPath, outputPath }, signal)
+        return await this.readFile(outputPath, 'pdf', signal)
+      } finally {
+        await converter.dispose()
+      }
+    } catch {
+      signal.throwIfAborted()
+      return undefined
     }
   }
 
