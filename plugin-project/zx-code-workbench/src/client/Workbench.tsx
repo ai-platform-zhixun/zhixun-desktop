@@ -4,18 +4,22 @@ import type { CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
 import type { Exchange, ModuleView, Note, ProjectChoice, ProjectView, Detail, Impact, Topic, WorkbenchResponse } from '../shared/workbench.ts'
 import {answerChain, buildEvidence, refersToNode} from './graph-answer.ts'
 import {impactSlice, type Layout} from './graph-layout.ts'
+import { BuildBoard, type Operation } from './BuildBoard.tsx'
+import { Conversation, type Native } from './Conversation.tsx'
+import { Wiki, Handoff } from './Knowledge.tsx'
+import type { Board } from '../shared/workbench.ts'
 import { Graph } from './Graph.tsx'
 
 type Result = Extract<WorkbenchResponse, { answer: string }>
-type View = 'graph' | 'source' | 'impact'
+type View = 'graph' | 'source' | 'impact' | 'wiki'
 type Focus = { uid: string; direction: Direction; depth: Depth; line?:number }
 type Draft = { title: string; text: string; symbol: CodeSymbol; generation: string }
 type Editor = { question: string; draft?: Draft }
 type Reading = { topic?: Topic; note?: Note; module?: ModuleView; submitted?: string; result?: Result }
-type Props = { exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }
+type Props = { native?: Native; exchange: Exchange; onBack(): void; onAsk?(question: string): boolean }
 
 const examples = {
-  desktop: ['从对话历史找回以前做的图，在哪里校验修订号？','修改 loadSessionWorkbench 会影响哪些功能？','哪些模块之间耦合最多？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
+  desktop: ['Excel 和 PPT 的文件名怎么搜索？','从对话历史找回以前做的图，在哪里校验修订号？','修改 loadSessionWorkbench 会影响哪些功能？','哪些模块之间耦合最多？', 'Word 长对话如何保留上下文？', '工作台抽屉怎么固定入口？'],
   server: ['员工配置怎么回退？', '插件审批确认走哪段代码？', 'MCP 目录从哪里读取？'],
   generic: [],
 }
@@ -93,7 +97,11 @@ type WorkspaceProps = Props & {
   pendingDrafts: boolean
 }
 
-function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject, editor, edit, pendingDrafts }: WorkspaceProps) {
+function Workspace({ native, exchange, onBack, onAsk, projectId, choices, selectProject, editor, edit, pendingDrafts }: WorkspaceProps) {
+  const [mode,setMode]=useState<'build'|'use'>('build')
+  const [board,setBoard]=useState<Board>()
+  const [chat,setChat]=useState(false)
+  const [handoff,setHandoff]=useState('')
   const [project, setProject] = useState<ProjectView>()
   const [reading, setReading] = useState<Reading>({})
   const [detail, setDetail] = useState<Detail>()
@@ -134,6 +142,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   }
 
   function reset(next: Reading) {
+    setHandoff('')
     setReading(next)
     setDetail(undefined)
     setImpact(undefined)
@@ -147,6 +156,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   async function lookup(signal: AbortSignal, generation: string, next: Focus, target: View = 'graph', path?:string[]) {
     const data = await exchange<Detail>({ action: 'inspect', projectId, generation, ...next,edge:path?.length===2?path:undefined }, signal)
     signal.throwIfAborted()
+    setHandoff('')
     setFocus(next)
     setImpact(undefined)
     setDetail(data)
@@ -168,19 +178,41 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
     void perform('正在核对全部上游调用',signal=>showImpact(focus.uid,project.generation,signal))
   }
 
-  function load(refresh = false) {
-    void perform(refresh ? '正在更新索引' : '正在读取本地源码，首次建立索引可能需要几分钟。', async signal => {
-      const next = await exchange<ProjectView>({ action: refresh ? 'refresh' : 'project', projectId }, signal)
+  function manage(action:Operation,initial=false) {
+    const labels={status:'正在核对项目版本',prepare:'正在生成候选，首次分析可能需要几分钟',verify:'正在验证源码引用与调用关系',activate:'正在复核源码并启用'}
+    void perform(labels[action], async signal=>{
+      let next:Board
+      try {
+        next=await exchange<Board>({action,projectId,candidateId:board?.candidate?.id ?? ''},signal)
+        if (action==='prepare' && next.candidate) {
+          signal.throwIfAborted()
+          setBoard(next)
+          setPending(labels.verify)
+          next=await exchange<Board>({action:'verify',projectId,candidateId:next.candidate.id},signal)
+        }
+      } catch (error) {
+        if (action==='activate' && !signal.aborted) {
+          const current=await exchange<Board>({action:'status',projectId},signal)
+          signal.throwIfAborted()
+          setBoard(current)
+        }
+        throw error
+      }
       signal.throwIfAborted()
-      setProject(next)
+      setBoard(next)
+      if (next.stale) setHandoff('')
+      if (initial && next.project && !next.candidate && !next.stale) setMode('use')
+      if (next.project?.generation===project?.generation) return
+      setProject(next.project)
       reset({})
-      const entry = next.topics[0]?.evidence[0] ?? next.modules[0]?.entry
-      if (entry) await lookup(signal, next.generation, { uid: entry.uid, ...initialFilters })
+      if (!next.project) {setMode('build');return}
+      const entry=next.project.topics[0]?.evidence[0] ?? next.project.modules[0]?.entry
+      if (entry) await lookup(signal,next.project.generation,{uid:entry.uid,...initialFilters})
     })
   }
 
   useEffect(() => {
-    load()
+    manage('status',true)
     return () => active.current?.abort()
   }, [exchange, projectId])
 
@@ -261,6 +293,43 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
   const summary=(matched || (topic && topic.evidence[0]?.uid===symbol?.uid))?answer:detail?.summary
   const followUp=[submitted,summary?.slice(0,1600),context,'请按源码复核以上依据，区分已确认的调用和待验证的影响。'].filter(Boolean).join('\n\n')
   const selection = submitted ?? topic?.title ?? note?.title ?? (module && '模块概览')
+  const buildPrompt=[
+    '请帮我复核 '+choices.find(c=>c.id===projectId)?.name+' 的知识建设。仅根据以下统计指出缺失证据和下一步人工抽查项，不要改动文件。',
+    ...(board?.candidate?.tasks.map(t=>t.label+' · '+t.evidence) ?? ['尚未生成候选，请给出建设前的检查清单。']),
+    ...(board?.candidate?.checks ?? []),
+    project && '已启用索引 '+project.generation,
+  ].filter(Boolean).join('\n')
+  const prompt=mode==='build'?buildPrompt:board?.stale?'当前版本已过期，请先核实源码。\n'+followUp:followUp
+  const assistant=<>
+    <details className="ck-context"><summary>查看将提供给 AI 的依据</summary><p>{prompt}</p></details>
+    {native ? <Conversation key={mode} native={native} exchange={exchange} projectId={projectId} mode={mode} prompt={prompt}/>
+      : <><p className="ck-muted">当前环境没有嵌入式智询会话。可在本地完成建设、检索与验证。</p>
+        {onAsk && <button disabled={pendingDrafts} onClick={()=>{if(!onAsk(prompt))setError('无法填入当前会话，请先处理已有草稿。')}}>在智询会话中复核</button>}
+      </>}
+  </>
+  function enhance() {
+    setMode('use')
+    if (symbol && project && !draft) edit({...editor,draft:{symbol,generation:project.generation,title:symbol.name,text:''}})
+  }
+  function transfer() {
+    if (!detail || !project || !symbol) return
+    setHandoff('')
+    void perform('正在整理影响范围',async signal=>{
+      const data=await exchange<Impact>({action:'handoff',projectId,uid:symbol.uid,generation:project.generation},signal)
+      signal.throwIfAborted()
+      const callers=data.callers.slice(0,12).map(c=>'- '+c.depth+' 层 · '+c.symbol.name+' '+c.symbol.relativePath+':'+c.symbol.startLine)
+      setHandoff([
+        '任务目标 '+(submitted ?? '复核 '+symbol.name+' 的实现及变更风险'),
+        '项目 ID '+projectId,context,
+        project.topics.find(t=>t.evidence.some(s=>s.uid===symbol.uid))?.summary,
+        '直接调用方 '+data.direct+' · 间接 '+(data.callers.length-data.direct)+' · 上游文件 '+data.files,
+        ...callers,data.callers.length>12?'仅列前 12 个调用方，请复查完整影响范围。':'',
+        ...data.review.slice(0,5).map(s=>'待复核 '+s.relativePath+':'+s.line),
+        '回归建议 '+data.checks.join(' '),
+        '请先核对项目和索引与当前工作区是否匹配。确认修改范围和不应改变的行为，给出最小变更与验证方案，未授权前不要写文件。'
+      ].filter(Boolean).join('\n'))
+    })
+  }
   const starters = project && examples[project.kind]
   return <>
     <header className="ck-header">
@@ -269,27 +338,35 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
       <select aria-label="选择项目" value={projectId} onChange={event => selectProject(event.target.value)}>
         {choices.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
+      <div className="ck-tabs ck-modes">
+        <button aria-pressed={mode==='build'} onClick={()=>setMode('build')}>建设</button>
+        <button aria-pressed={mode==='use'} disabled={!project} onClick={()=>setMode('use')}>使用</button>
+      </div>
       {project && <details className="ck-index-stats">
         <summary>{project.files.toLocaleString()} 个文件 · {project.symbols.toLocaleString()} 个符号 · {project.calls.toLocaleString()} 条静态调用</summary>
         <div>
-          <p>CodeGraph {project.engine.version} 已分析 {project.engine.files} 个文件，TypeScript 复核调用。SDK 提取 {project.engine.calls} 条调用记录，已匹配 {project.engine.matched} 处，补充 {project.engine.added} 处。</p>
+          <p>{project.engine.name} {project.engine.version} 已分析 {project.engine.files} 个文件，TypeScript 复核调用。SDK 提取 {project.engine.calls} 条调用记录，已匹配 {project.engine.matched} 处，补充 {project.engine.added} 处。</p>
           <p>建库方式　{project.cached?'已核对源码并复用快照':'本次重新分析'}</p>
           <p>源码范围　{scope[project.kind]}</p>
           <p>索引版本　{project.generation}</p>
           <p>知识目录　{project.knowledgeDir}</p>
         </div>
       </details>}
-      <button type="button" className="ck-refresh" disabled={busy} onClick={() => load(Boolean(project))}>
-        {project ? '更新索引' : '重新读取'}
+      <button type="button" className="ck-refresh" disabled={busy} onClick={() => manage('status',!board)}>
+        {project ? '检查更新' : '重新读取'}
       </button>
     </header>
     {pending && <p role="status" className="ck-status">{pending}</p>}
     {error && <p role="alert" className="ck-error">{error}</p>}
-    {project && <div className="ck-areas" aria-busy={busy}>
+    {board?.stale && project && <div className="ck-status">正在阅读已启用的旧版，源码已变化。请到建设页更新，交接前重新核对。</div>}
+    {mode==='build' && board && <BuildBoard board={{...board,project}} busy={busy} run={manage} enhance={enhance} assistant={assistant}/>}
+    {mode==='use' && project && <div className={'ck-areas'+(chat?' ck-chat-open':'')} aria-busy={busy}>
       <section ref={main} className="ck-main" aria-label="查找和阅读项目知识">
         {project.unreadableNotes > 0 && <p className="ck-error">有 {project.unreadableNotes} 条笔记无法读取，原文件已保留。</p>}
         <form className="ck-search" onSubmit={event => { event.preventDefault(); search(question) }}>
-          <label htmlFor="ck-question">项目问答</label>
+          <div className="ck-ask-heading"><label htmlFor="ck-question">项目问答</label>
+            {native && <button type="button" aria-pressed={chat} onClick={()=>setChat(!chat)}>{chat?'收起对话':'智询 AI'}</button>}
+          </div>
           {module && <div className="ck-scope">
             <span>仅搜 <strong>{module.name}</strong></span>
             <button type="button" disabled={busy} aria-label="清除模块范围" onClick={() => setReading({})}>全项目</button>
@@ -298,6 +375,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             onChange={event => edit({ ...editor, question: event.target.value })} />
             <button type="submit" className="ck-primary" disabled={busy || !question.trim()}>检索</button></div>
         </form>
+        {chat && native && <div className="ck-chat">{assistant}</div>}
         {!selection && starters && starters.length > 0 && <div className="ck-starters" aria-label="试试这些问题">
           {starters.map(item => <button type="button" key={item} disabled={busy} onClick={() => search(item)}>{item}</button>)}
         </div>}
@@ -325,7 +403,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
               <span>{item.name}</span><small>{item.relativePath}:{item.startLine}</small>
             </button>)}
           </div>}
-          {onAsk && submitted && <div>
+          {onAsk && !native && submitted && <div>
             {context && <details className="ck-context"><summary>查看随问题附带的图谱依据</summary><p>{context}</p></details>}
             <button type="button" disabled={busy} onClick={() => {
             if (pendingDrafts && !window.confirm('仍有未保存的知识草稿。确定放弃并返回会话？')) return
@@ -337,15 +415,20 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
         <div className="ck-evidence-title">
           <div className="ck-tabs" aria-label="证据视图">
             <button type="button" aria-pressed={tab === 'graph'} onClick={() => setTab('graph')}>调用图谱</button>
+            <button type="button" disabled={!detail} aria-pressed={tab==='wiki'} onClick={()=>setTab('wiki')}>Wiki</button>
             <button type="button" disabled={!detail||busy} aria-pressed={tab==='impact'} onClick={impactView}>修改影响</button>
             <button type="button" disabled={!detail} aria-pressed={tab === 'source'} onClick={() => setTab('source')}>源码</button>
           </div>
+          <div className="ck-tabs">
+          {symbol && <button disabled={busy || board?.stale} onClick={transfer}>交给 Coding Agent</button>}
           {symbol && !draft && <button type="button" disabled={busy} onClick={() => edit({ ...editor, draft: {
             title: (refs[0]?.uid === symbol.uid && (topic ?? result?.topic)?.title) || symbol.name,
             text: [matched?submitted:undefined,summary?.slice(0,2100),context].filter(Boolean).join('\n\n').slice(0,6000),
             symbol, generation: project.generation,
           } })}>保存知识</button>}
+          </div>
         </div>
+        {handoff && <Handoff initial={handoff} close={()=>setHandoff('')}/>}
         {draft && <form className="ck-save" onSubmit={event => { event.preventDefault(); save() }}>
           <small>引用 {draft.symbol.name} · {draft.symbol.relativePath}:{draft.symbol.startLine}</small>
           <label>标题<input value={draft.title} required disabled={busy} maxLength={120}
@@ -369,7 +452,7 @@ function Workspace({ exchange, onBack, onAsk, projectId, choices, selectProject,
             <button disabled={busy} onClick={()=>search('修改它会影响哪些功能？',symbol)}>分析影响</button>
             <button disabled={busy} onClick={()=>search('这个节点有哪些跨文件依赖？',symbol)}>跨文件依赖</button>
           </div>
-          {tab==='impact' && impact && selectedImpact ? <ImpactPanel selected={selectedImpact} current={caller} choose={chooseCaller} mode={impactMode} changeMode={setImpactMode} data={impact} detail={detail} project={project.name} generation={project.generation}
+          {tab==='wiki' ? <Wiki project={project} symbol={symbol} inspect={uid=>inspect(uid,'source')}/> : tab==='impact' && impact && selectedImpact ? <ImpactPanel selected={selectedImpact} current={caller} choose={chooseCaller} mode={impactMode} changeMode={setImpactMode} data={impact} detail={detail} project={project.name} generation={project.generation}
             open={(id,line)=>inspect(id,'source',focus.direction,focus.depth,false,line)}/> : tab === 'graph' ? <>
             <div className="ck-filters">
               <label>方向 <select disabled={busy} value={focus.direction}

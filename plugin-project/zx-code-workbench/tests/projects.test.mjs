@@ -131,6 +131,8 @@ test('scope is applied before the candidate limit and cannot leak unrelated resu
   for(let i=0;i<14;i++) await writeFile(join(roots[0],'src',i+'.ts'),'export function read(){}')
   await writeFile(join(roots[0],'packages/protocol/src/index.ts'),'export function read(){}')
   const {projects:[{id}]}=await call('projects')
+  await call('search',id,{question:'read'},409)
+  await call('project',id)
   const response=await call('search',id,{question:'read',module:'packages/protocol'})
   assert.equal(response.candidates[0].name,'read')
   assert.deepEqual([...new Set(response.candidates.map(c=>c.relativePath))],['packages/protocol/src/index.ts'])

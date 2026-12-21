@@ -2,12 +2,14 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Depth, Direction } from '../shared/contracts.ts'
-import type { Note } from '../shared/workbench.ts'
+import type { Candidate, Note } from '../shared/workbench.ts'
 import { loadCallGraph } from './graph.ts'
 import { analyze, explain, surroundings } from './impact.ts'
-import { indexServer } from './project-index.ts'
+import { engines } from './engines.ts'
+import { describeCandidate, verifyIndex } from './verification.ts'
+import { indexServer, snapshot } from './project-index.ts'
 import { answerQuestion } from './answer.ts'
-import { ensureLocalDir, publishIndex, moduleName } from './knowledge.ts'
+import { cachedStructure, ensureLocalDir, publishIndex, moduleName } from './knowledge.ts'
 import { WorkbenchError } from './errors.ts'
 export { WorkbenchError } from './errors.ts'
 
@@ -21,29 +23,98 @@ export function createWorkbench(root: string, storage: string) {
   type Index = Awaited<ReturnType<typeof indexServer>> & Awaited<ReturnType<typeof publishIndex>>
   const notesRoot = join(storage, createHash('sha256').update(root).digest('hex'))
   let active: Index | undefined
-  let building: Promise<Index> | undefined
+  type Raw = Awaited<ReturnType<typeof indexServer>>
+  let pending: { index:Raw; view:Candidate } | undefined
+  let sourceHash: string | undefined
+  let stale = false
+  let writing = false
   let closed = false
 
-  async function current(refresh = false) {
-    if (closed) throw new WorkbenchError(503, '工作台已停用。')
-    if (building) return building
-    if (active && !refresh) return active
-    building = (async () => {
+  function guard(signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (closed) throw new WorkbenchError(503,'工作台已停用。')
+  }
+
+  function discard() {
+    pending?.index.search.close()
+    pending = undefined
+  }
+
+  async function view(index: Index) {
+    return { generation:index.generation, files:index.files, symbols:index.symbols.size, calls:index.callCount,
+      topics:index.topics, ...await allNotes(), modules:index.modules, name:index.name,
+      cached:index.cached, kind:index.kind, knowledgeDir:index.knowledgeDir, engine:index.engine }
+  }
+
+  async function switchIndex(index:Raw, signal?:AbortSignal) {
+    guard(signal)
+    const info = await publishIndex(index,root,notesRoot,()=>!closed && !signal?.aborted)
+    guard()
+    active?.search.close()
+    active = {...index,...info}
+    sourceHash = index.generation
+    stale = false
+  }
+
+  async function manage(action:string, id:unknown, signal?:AbortSignal) {
+    if (writing) throw new WorkbenchError(409,'项目正在处理，请稍后重试。')
+    writing = true
+    try {
       await ensureLocalDir(storage)
       await ensureLocalDir(notesRoot)
-      const index = await indexServer(root,notesRoot)
-      try {
-        const info = await publishIndex(index, root, notesRoot, () => !closed)
-        if (closed) throw new WorkbenchError(503,'工作台已停用。')
-        active?.search.close()
-        active = { ...index, ...info }
-        return active
-      } catch (error) {
-        index.search.close()
-        throw error
+      guard(signal)
+      if (action === 'status') {
+        const pointer = await lstat(join(notesRoot,'current.json')).catch((error:NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') throw error
+        })
+        if (pointer || active) {
+          const data = await snapshot(root)
+          stale = data.generation !== sourceHash
+          if (!active) {
+            const restored = await cachedStructure(notesRoot,data.sources,data.generation,data.kind)
+            if (restored) {
+              try {
+                verifyIndex(restored)
+                await switchIndex(restored,signal)
+              } catch (error) { restored.search.close(); throw error }
+            }
+          }
+        }
+      } else if (action === 'prepare' || action === 'refresh' || action === 'project') {
+        if (action === 'project' && active) return view(active)
+        if (pending && action !== 'prepare') throw new WorkbenchError(409,'请先完成当前候选的验证与启用。')
+        discard()
+        const index = await indexServer(root,notesRoot)
+        try {
+          guard(signal)
+          stale = !!active && sourceHash !== index.generation
+          if (action === 'prepare') pending = {index,view:describeCandidate(index)}
+          else {
+            verifyIndex(index)
+            await switchIndex(index,signal)
+            return view(active!)
+          }
+        } catch (error) { index.search.close(); throw error }
+      } else {
+        if (!pending || id !== pending.view.id) throw new WorkbenchError(409,'候选已失效，请重新建设。')
+        if (action === 'verify') {
+          pending.view.checks = verifyIndex(pending.index)
+          pending.view.verified = true
+        } else {
+          if (!pending.view.verified) throw new WorkbenchError(409,'请先验证候选。')
+          const { generation } = await snapshot(root)
+          guard(signal)
+          if (generation !== pending.index.generation) {
+            discard()
+            stale = generation !== sourceHash
+            throw new WorkbenchError(409,'源码已变化，请重新建设。')
+          }
+          await switchIndex(pending.index,signal)
+          pending = undefined
+        }
       }
-    })().finally(() => { building = undefined })
-    return building
+      return { engines:engines.list(), stale, candidate:pending?.view, project:active && await view(active) }
+    } finally { writing = false }
   }
 
   async function allNotes() {
@@ -70,17 +141,16 @@ export function createWorkbench(root: string, storage: string) {
 
   return {
     async dispatch(body: Record<string, unknown>, signal?: AbortSignal) {
+      guard(signal)
       const action = body.action
-      if (!['project', 'refresh', 'search', 'inspect', 'impact', 'save'].some(option => option === action)) {
+      if (typeof action === 'string' && ['status','prepare','verify','activate','project','refresh'].includes(action)) {
+        return manage(action, body.candidateId, signal)
+      }
+      if (!['search', 'inspect', 'impact', 'handoff', 'save'].some(option => option === action)) {
         throw new WorkbenchError(400, '无法识别工作台操作。')
       }
-      const index = await current(action === 'refresh')
-      signal?.throwIfAborted()
-      if (action === 'project' || action === 'refresh') {
-        return { generation: index.generation, files: index.files, symbols: index.symbols.size, calls: index.callCount,
-          topics: index.topics, ...await allNotes(), modules:index.modules, name:index.name,
-          cached:index.cached, kind:index.kind, knowledgeDir:index.knowledgeDir, engine:index.engine }
-      }
+      const index = active
+      if (!index) throw new WorkbenchError(409,'还没有已启用的知识，请先打开建设页。')
       if (action === 'search') {
         const question = required(body.question, 400)
         const scope = body.module === undefined ? undefined : required(body.module,500)
@@ -95,6 +165,14 @@ export function createWorkbench(root: string, storage: string) {
       if (body.generation !== index.generation) throw new WorkbenchError(409, '索引已更新，请重新检索后继续。')
       const symbol = index.symbols.get(required(body.uid, 1000))
       if (!symbol) throw new WorkbenchError(404, '当前索引找不到这个符号。')
+      if (action === 'handoff') {
+        const current = await snapshot(root)
+        guard(signal)
+        if (index !== active) throw new WorkbenchError(409,'索引已切换，请重新检索。')
+        stale = current.generation !== sourceHash
+        if (stale) throw new WorkbenchError(409,'源码已变化，请检查更新，重新建设后再交接。')
+        return analyze(index,symbol)
+      }
       if (action === 'impact') return analyze(index,symbol)
       if (action === 'inspect') {
         if (![1, 2, 3].some(depth => depth === body.depth)
@@ -140,7 +218,7 @@ export function createWorkbench(root: string, storage: string) {
       closed = true
       active?.search.close()
       active = undefined
-      await building?.catch(()=>undefined)
+      discard()
     },
   }
 }

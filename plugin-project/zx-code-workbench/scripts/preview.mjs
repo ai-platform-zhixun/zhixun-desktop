@@ -41,7 +41,9 @@ apply({
   logger: { warn: message => console.error(message) },
   effect: setup => disposers.push(setup()),
 }, {
-  projects: values.repo ? [values.repo] : [root, fileURLToPath(new URL('../../../../zhixun-server', import.meta.url))],
+  projects: values.test && values.storage && !values.repo && (await import('node:fs')).existsSync(values.storage+'/sources/zhixun-desktop')
+    ? ['zhixun-desktop','zhixun-server'].map(name=>values.storage+'/sources/'+name)
+    : values.repo ? [values.repo] : [root, fileURLToPath(new URL('../../../../zhixun-server', import.meta.url))],
   storageDir: values.storage ?? process.env.ZX_CODE_WORKBENCH_STORAGE
     ?? fileURLToPath(new URL('../../../../../AI_Project_Dev/knowledge', import.meta.url)),
 })

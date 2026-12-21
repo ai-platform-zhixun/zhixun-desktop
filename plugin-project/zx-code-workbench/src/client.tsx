@@ -1,4 +1,5 @@
 import { useRef, type ReactElement } from 'react'
+import { ConversationSlot, slot, type Native } from './client/Conversation.tsx'
 import { Workbench } from './client/Workbench.tsx'
 import styles from './client/workbench.css'
 import { PANEL_ID, ROUTE, type Exchange } from './shared/workbench.ts'
@@ -60,10 +61,18 @@ export function apply(ctx: ClientContext) {
       ctx.layout.selectPanel(null)
       return true
     }
-    return <Workbench exchange={exchange} onBack={() => ctx.layout.selectPanel(null)}
+    const native = props.SessionProvider && props.renderSlot && conversation?.input &&
+      sessions?.binding && typeof (sessions as Partial<Native['sessions']>).retain === 'function'
+      ? {Provider:props.SessionProvider,render:props.renderSlot,sessions,input:conversation.input} as Native : undefined
+    return <Workbench native={native} exchange={exchange} onBack={() => ctx.layout.selectPanel(null)}
       {...(conversation?.input && sessions ? { onAsk: ask } : {})} />
   }
-  ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel)), '代码知识工作台主面板')
+  ctx.effect(() => ctx.slots.inject('main', () => {
+    const stopPanel=ctx.slots.register({name:'main',key:PANEL_ID,children:{[slot]:{kind:'single',scope:'session'}}},Panel)
+    const stopChild=ctx.slots.inject(slot,()=>ctx.slots.register({name:slot},
+      props=><ConversationSlot {...props as unknown as Parameters<typeof ConversationSlot>[0]} />))
+    return ()=>{stopChild?.();stopPanel()}
+  }), '代码知识工作台主面板')
   ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => {
     let dispose: (() => void) | undefined
     function sync() {

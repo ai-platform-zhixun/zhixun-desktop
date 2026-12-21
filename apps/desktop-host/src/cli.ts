@@ -2,7 +2,6 @@
 
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { existsSync } from 'node:fs'
-import { runCli } from '@deepseek-ai/dsh/lib/bin.js'
 
 /**
  * Locate the archive containing a packaged runtime.
@@ -20,6 +19,8 @@ export function runtimeArchivePath(runtimeDir: string): string | undefined {
  * @returns Completion of the selected CLI command; profile plugins own their process lifetime.
  */
 export async function runDesktopCli(supportDir: string): Promise<void> {
+  // Archive inspection also imports this module while another build can be replacing the CLI bundle.
+  const { runCli } = await import('@deepseek-ai/dsh/lib/bin.js')
   const managed = existsSync(join(supportDir, '..', 'desktop-pilot.patch.yml'))
   await runCli({
     manageDesktopProfile: !managed,

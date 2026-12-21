@@ -25,6 +25,7 @@ async function send(body) {
 const cases = [
   [
     ['从对话历史找回以前做的图，在哪里校验修订号？','visual-history','loadSessionWorkbench'],
+    ['Excel 和 PPT 的文件名怎么搜索？','office-search','conversationHistory'],
     ['Word 长对话如何保留上下文？','word-history','editorHistory'],
     ['工作台抽屉怎么固定入口？','drawer','pin'],
     ['桌面端强制更新策略','desktop-policy','resolveDesktopPolicyConfig'],
@@ -42,7 +43,13 @@ try {
   assert.equal(projects.length,2)
   for (const [i,{id:projectId,name}] of projects.entries()) {
     const start=Date.now()
-    const info=await send({action:'project',projectId})
+    const initial=await send({action:'status',projectId})
+    assert.equal(initial.project,undefined)
+    assert.deepEqual(initial.engines.map(e=>e.state),['active','reserved','reserved'])
+    const {candidate}=await send({action:'prepare',projectId})
+    const candidateId=candidate.id
+    assert.equal((await send({action:'verify',projectId,candidateId})).candidate.verified,true)
+    const {project:info}=await send({action:'activate',projectId,candidateId})
     assert.equal(info.engine.name,'CodeGraph')
     assert(info.engine.files>0 && info.engine.matched>0)
     console.log('Engine',info.engine)

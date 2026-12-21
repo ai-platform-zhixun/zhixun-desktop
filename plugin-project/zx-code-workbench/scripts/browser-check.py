@@ -33,6 +33,8 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
             (output/rel).parent.mkdir(parents=True)
             (output/rel).write_bytes(content)
             (output/'current.json').write_text(json.dumps(meta),encoding='utf8')
+    if "--reuse" not in sys.argv[2:]:
+        subprocess.run(["node","scripts/acceptance-source.mjs",storage],cwd=base,check=True)
     preview = subprocess.Popen(
         ["node", "scripts/preview.mjs", "--test", "--storage", storage],
         cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
@@ -56,7 +58,8 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
 
                 def ready(timeout=320_000):
                     expect(page.get_by_role("status")).to_have_count(0, timeout=timeout)
-                    expect(page.get_by_role("alert")).to_have_count(0)
+                    if page.get_by_role("alert").count():
+                        raise AssertionError(page.get_by_role("alert").first.inner_text())
 
                 def capture(name):
                     if artifacts:
@@ -73,13 +76,63 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 expect(page.get_by_role("heading", name="代码知识工作台")).to_be_visible()
                 projects = page.get_by_label("选择项目")
                 expect(projects.locator("option")).to_have_count(2)
+                def build_project(name):
+                    ready()
+                    page.get_by_role("button", name="建设", exact=True).click()
+                    if "--reuse" not in sys.argv[2:]:
+                        expect(page.get_by_role("button",name="使用",exact=True)).to_be_disabled()
+                    page.get_by_role("button", name="开始建设", exact=True).click()
+                    ready()
+                    expect(page.locator(".ck-task")).to_have_count(7)
+                    expect(page.get_by_role("button",name="启用此版本")).to_be_enabled()
+                    expect(page.locator(".ck-checks")).to_contain_text("双向追溯")
+                    capture(name+"-verified")
+                    page.get_by_role("button", name="启用此版本", exact=True).click()
+                    ready()
+                    page.get_by_role("button", name="使用", exact=True).click()
+                    ready()
+                build_project("desktop")
                 expect(page.locator(".ck-graph")).to_be_visible(timeout=320_000)
+                page.get_by_role("button", name="Wiki", exact=True).click()
+                expect(page.locator(".ck-wiki")).to_contain_text("loadSessionWorkbench")
+                page.get_by_role("button", name="交给 Coding Agent", exact=True).click()
+                ready()
+                expect(page.get_by_label("任务上下文")).to_have_value(re.compile("索引 [a-f0-9]{64}"))
+                copy = page.get_by_role("button",name="复制上下文",exact=True)
+                assert copy.evaluate("el=>getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'")
+                task = page.get_by_label("任务上下文")
+                text = task.input_value()
+                assert "sessionNavigation.ts:79" in text and "上游文件" in text and "回归建议" in text
+                assert "stored.revisionId !== revisionId" not in text
+                capture("handoff")
+                # Exercise copy without changing the developer's system clipboard.
+                page.evaluate("""Object.defineProperty(navigator,'clipboard',{configurable:true,
+                    value:{writeText:async (value)=>{window.copiedTask=value}}})""")
+                task.fill(text + "\n仅评审，不写文件。")
+                copy.click()
+                assert page.evaluate("window.copiedTask") == task.input_value()
+                page.evaluate("delete navigator.clipboard")
+                page.get_by_role("button", name="关闭交接").click()
+                page.get_by_role("button", name="调用图谱", exact=True).click()
                 ready()
                 expect(page.locator(".ck-map button[aria-current=false]").first).to_be_visible()
                 print("renderer",page.locator(".ck-layer").get_attribute("data-renderer"),flush=True)
                 if "--software" in sys.argv[2:]:
                     expect(page.locator(".ck-layer")).to_have_attribute("data-renderer","canvas")
                 capture("desktop")
+                page.get_by_role("button",name="Excel 和 PPT 的文件名怎么搜索？").click()
+                ready()
+                expect(page.locator(".ck-focus strong")).to_have_text("conversationHistory")
+                expect(page.locator(".ck-answer-chain")).to_contain_text("match")
+                page.get_by_role("button",name="Wiki",exact=True).click()
+                expect(page.locator(".ck-wiki")).to_contain_text("保留 PPT")
+                capture("office-wiki")
+                page.get_by_role("button",name="修改影响",exact=True).click()
+                ready()
+                expect(page.locator(".ck-impact")).to_contain_text("Excel")
+                page.get_by_role("navigation",name="项目知识").get_by_role("button",name="从会话历史找回数图").click()
+                ready()
+                page.get_by_role("button",name="收起",exact=True).click()
                 surface = page.locator(".ck-map-scroll")
                 check_theme(surface, "light")
                 requests = []
@@ -248,6 +301,7 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 page.get_by_label("知识正文").fill("仅在桌面项目保留本段草稿。")
                 projects.select_option(index=1)
                 expect(page.get_by_label("知识正文")).to_have_count(0)
+                build_project("server")
                 expect(page.get_by_role("button", name="员工配置怎么回退？")).to_be_visible(timeout=60_000)
                 ready()
                 page.get_by_role("button", name="员工配置怎么回退？").click()
@@ -314,13 +368,16 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 page.route("**/api/zx-code-workbench", lambda route: route.fulfill(
                     status=503, json={"error": "测试模拟索引更新失败"}
                 ), times=1)
-                page.get_by_role("button", name="更新索引").click()
+                page.get_by_role("button", name="检查更新").click()
                 expect(page.get_by_role("alert")).to_contain_text("测试模拟索引更新失败")
                 expect(page.locator(".ck-note-text")).to_contain_text("重新校验资源")
                 capture("simulated-refresh-error")
-                page.get_by_role("button", name="更新索引").click()
+                page.get_by_role("button", name="检查更新").click()
                 ready()
                 expect(page.get_by_role("button", name="员工配置回退复核")).to_be_visible()
+                expect(page.locator(".ck-note-text")).to_contain_text("重新校验资源")
+                expect(page.locator(".ck-snippet")).to_be_visible()
+                page.get_by_role("button",name="调用图谱",exact=True).click()
                 for width in (1280, 1000, 900, 620, 375):
                     page.set_viewport_size({"width": width, "height": 820})
                     page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")

@@ -17,7 +17,11 @@ try {
   for (const {id} of projects) {
     const start = Date.now()
     const request = (action, params={})=>service.dispatch({action,projectId:id,...params},signal)
-    const {name,kind,files,symbols,calls,topics,modules,generation,knowledgeDir}=await request('project')
+    const {candidate}=await request('prepare')
+    const candidateId=candidate.id
+    await request('verify',{candidateId})
+    const {project}=await request('activate',{candidateId})
+    const {name,kind,files,symbols,calls,topics,modules,generation,knowledgeDir}=project
     console.log(JSON.stringify({name,kind,files,symbols,calls,topics:topics.length,modules:modules.length,generation,knowledgeDir,ms:Date.now()-start}))
     if (kind === 'desktop' || kind === 'server') {
       const question = kind === 'desktop' ? '从对话历史找回以前做的图，在哪里校验修订号？' : '员工配置怎么回退？'

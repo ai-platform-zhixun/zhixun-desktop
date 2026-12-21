@@ -1,7 +1,7 @@
 /** Shared local delivery path for the Windows package and its acceptance preview. */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream, existsSync } from 'node:fs'
-import { access, copyFile, mkdir, rename, rm } from 'node:fs/promises'
+import { access, copyFile, lstat, mkdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
 export function desktopPilotDeliveryInstaller(
@@ -32,7 +32,14 @@ export async function publishDesktopPilotInstaller(source: string, destination: 
 }
 
 export async function publishDesktopPilotPreviewArchiver(source: string, previewTools: string): Promise<void> {
-  await publishVerifiedFile(source, join(previewTools, '7za.exe'))
+  const destination = join(previewTools, '7za.exe')
+  // Windows locks the shared executable while a different pilot is extracting its installer.
+  const cached = await lstat(destination).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (cached?.isFile() && !cached.isSymbolicLink() &&
+    await desktopPilotInstallerHash(destination) === await desktopPilotInstallerHash(source)) return
+  await publishVerifiedFile(source, destination)
 }
 
 export async function desktopPilotPreviewArchiver(previewTools: string, unsignedArtifacts: string): Promise<string> {

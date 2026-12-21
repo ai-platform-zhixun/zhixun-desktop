@@ -112,7 +112,7 @@ def preview(playwright, installer, sha, profile, storage, shots):
     }
     env.update(DSH_PREVIEW_DEBUG_PORT=str(port), DSH_TELEMETRY_DISABLED="1",
                ZHIXUN_MARKET_URL="http://127.0.0.1:1", ZX_CODE_WORKBENCH_STORAGE=storage,
-               ZX_CODE_WORKBENCH_PROJECTS=json.dumps([str(p) for p in projects]))
+               ZX_CODE_WORKBENCH_PROJECTS=json.dumps([str(Path(storage)/"sources"/p.name) for p in projects]))
     with tempfile.TemporaryFile(mode="w+b") as log:
         process = subprocess.Popen(
             ["node", "--import", "tsx", "apps/desktop/scripts/preview-pilot.ts",
@@ -156,11 +156,26 @@ def preview(playwright, installer, sha, profile, storage, shots):
 
 
 def ready(panel):
-    expect(panel.get_by_role("status")).to_have_count(0, timeout=320_000)
-    expect(panel.get_by_role("alert")).to_have_count(0)
+    expect(panel.locator(":scope > .ck-status[role=status]")).to_have_count(0, timeout=320_000)
+    expect(panel.locator(":scope > .ck-error[role=alert]")).to_have_count(0)
 
 
-def open_workbench(page):
+def ensure_knowledge(panel, page=None, shots=None):
+    ready(panel)
+    if panel.get_by_role("button", name="使用", exact=True).is_disabled():
+        expect(panel.locator(".ck-assistant [data-composer-input]").first).to_be_visible(timeout=30_000)
+        panel.get_by_role("button", name="开始建设", exact=True).click()
+        ready(panel)
+        expect(panel.locator(".ck-checks")).to_contain_text("双向追溯")
+        if page and shots:
+            capture(page, shots, "native-build")
+        panel.get_by_role("button", name="启用此版本").click()
+        ready(panel)
+        panel.get_by_role("button", name="使用", exact=True).click()
+    ready(panel)
+
+
+def open_workbench(page, shots=None):
     composer = page.locator("[data-composer-input][contenteditable=true]:visible").first
     if not composer.is_visible():
         page.get_by_role("button", name=re.compile("^(新建会话|New session)$", re.I)).first.click()
@@ -176,6 +191,7 @@ def open_workbench(page):
     selector = panel.get_by_label("选择项目")
     expect(selector.locator("option")).to_have_count(2)
     expect(selector.locator("option:checked")).to_contain_text("zhixun-desktop")
+    ensure_knowledge(panel, page, shots)
     expect(panel.locator(".ck-graph, [role=alert]").first).to_be_visible(timeout=320_000)
     ready(panel)
     expect(panel.locator(".ck-graph")).to_be_visible()
@@ -238,7 +254,7 @@ def check_graph(page, panel):
 
 
 def first_run(page, shots):
-    panel = open_workbench(page)
+    panel = open_workbench(page, shots)
     check_layout(page, panel, shots)
     panel.get_by_role("button", name="修改 loadSessionWorkbench 会影响哪些功能？").click()
     ready(panel)
@@ -294,6 +310,7 @@ def first_run(page, shots):
     expect(panel.get_by_role("heading", name=title)).to_be_visible()
     print("PASS desktop module, answer, revision comparison and saved knowledge", flush=True)
     panel.get_by_label("选择项目").select_option(index=1)
+    ensure_knowledge(panel)
     server = panel.get_by_role("button", name="员工配置怎么回退？")
     expect(server).to_be_visible(timeout=320_000)
     ready(panel)
@@ -312,9 +329,9 @@ def first_run(page, shots):
     ready(panel)
     panel.locator(".ck-citations").get_by_role("button", name=re.compile("applyRollback")).click()
     expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
-    panel.get_by_role("button", name="更新索引").click()
+    panel.get_by_role("button", name="检查更新").click()
     ready(panel)
-    expect(panel.locator(".ck-graph")).to_be_visible()
+    expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
     panel.get_by_role("button", name="返回智询会话").click()
     expect(panel).to_have_count(0)
     expect(page.locator("[data-composer-input][contenteditable=true]:visible").first).to_be_visible()
@@ -331,13 +348,13 @@ def second_run(page, shots):
     panel = open_workbench(page)
     panel.get_by_role("button", name=question).click()
     ready(panel)
-    panel.get_by_text("查看随问题附带的图谱依据", exact=True).click()
-    expect(panel.locator(".ck-context")).to_contain_text("sessionNavigation.ts:79")
+    panel.get_by_role("button", name="智询 AI",exact=True).click()
+    panel.get_by_text("查看将提供给 AI 的依据",exact=True).click()
     expect(panel.locator(".ck-context")).to_contain_text("调用链")
-    panel.get_by_role("button", name="在智询会话中追问").click()
-    expect(panel).to_have_count(0)
-    expect(page.locator("[data-composer-input][contenteditable=true]:visible").first).to_contain_text(question)
-    draft = page.locator("[data-composer-input][contenteditable=true]:visible").first
+    panel.get_by_role("button", name="把当前依据填入草稿").click()
+    draft = panel.locator("[data-composer-input][contenteditable=true]:visible").first
+    expect(draft).to_contain_text(question)
+    capture(page, shots, "native-draft")
     expect(draft).to_contain_text("sessionNavigation.ts:79")
     expect(draft).to_contain_text("调用链")
     expect(draft).not_to_contain_text("stored.revisionId !== revisionId")
@@ -353,6 +370,7 @@ def main():
     print(platform.platform(), "Installer SHA256", sha, flush=True)
     with (tempfile.TemporaryDirectory(prefix="dce-preview-acceptance-", dir=installer.parent) as profile,
           tempfile.TemporaryDirectory(prefix="zx-code-storage-") as storage, sync_playwright() as playwright):
+        subprocess.run(["node",str(plugin/"scripts/acceptance-source.mjs"),storage],check=True)
         for run in (first_run, second_run):
             with preview(playwright, installer, sha, profile, storage, shots) as page:
                 run(page, shots)

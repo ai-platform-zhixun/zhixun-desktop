@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs
 import { basename, dirname, join, resolve } from 'node:path'
 import type { indexServer } from './project-index.ts'
 import type { ModuleView } from '../shared/workbench.ts'
+import { engines } from './engines.ts'
 import { WorkbenchError } from './errors.ts'
 import { createSymbolSearch } from './retrieval.ts'
 import { desktopTopics, serverTopics } from './topics.ts'
@@ -34,7 +35,7 @@ export function moduleName(path: string) {
   return src > 0 ? parts.slice(0,src).join('/') : parts[0]!
 }
 
-function groupModules(index: Index) {
+export function groupModules(index: Index) {
   const groups = new Map<string,ModuleView>()
   const files = new Set<string>()
   const rank = (uid: string) => {
@@ -81,7 +82,7 @@ async function guide(dir: string, body: string) {
 
 export async function publishDirectory(storage:string, projects:Iterable<{id:string;name:string}>) {
   await ensureLocalDir(storage)
-  const lines = ['# 项目知识目录','','从工作台打开项目后生成对应的导览。点击项目名查看专题、模块和源码依据。','']
+  const lines = ['# 项目知识目录','','启用项目知识后生成对应的导览。点击项目名查看专题、模块和源码依据。','']
   for (const {id,name} of projects) {
     lines.push('- [`'+plain(name)+'`]('+id+'/README.md) · 目录 `'+id+'`')
   }
@@ -99,14 +100,15 @@ export async function cachedStructure(dir:string, sources:Map<string,string>, ge
   }
   try{
     const pointer=JSON.parse(await read(join(dir,'current.json'),4096))
-    if(pointer.projectId!==projectId || pointer.sourceHash!==generation || pointer.format!==3 ||
+    if(pointer.projectId!==projectId || pointer.sourceHash!==generation || pointer.format!==4 || pointer.pipeline!==engines.pipeline ||
        typeof pointer.generation!=='string' ||
        !/^[a-f0-9]{64}$/.test(pointer.generation))return
     const bytes=await read(join(dir,'snapshots',pointer.generation,'graph.json'),128*1024*1024)
     if(createHash('sha256').update(bytes).digest('hex')!==pointer.sha256)return
     const graph=JSON.parse(bytes)
     if(graph.generation!==pointer.generation || graph.sourceHash!==generation || graph.projectId!==projectId ||
-      graph.engine.version!=='1.6.7'||graph.engine.name!=='CodeGraph')return
+      graph.engine.id!==engines.require().id || graph.engine.version!==engines.require().version ||
+      graph.engine.name!==engines.require().name || pointer.generation!==generationFor(projectId,generation,graph.topics))return
     const lines=new Map([...sources].map(([name,code])=>[name.slice(6),code.split(/\r?\n/)]))
     const symbols=new Map<string,CodeSymbol>(), calls=new Map<string,{incoming:Set<string>;outgoing:Set<string>}>()
     const searchable=graph.symbols.map((s:CodeSymbol)=>{
@@ -133,12 +135,16 @@ export async function cachedStructure(dir:string, sources:Map<string,string>, ge
   }catch{return}
 }
 
+function generationFor(projectId:string, sourceHash:string, topics:Topic[]) {
+  return createHash('sha256').update(engines.pipeline+':'+projectId+':'+sourceHash)
+    .update(JSON.stringify(topics)).digest('hex')
+}
+
 /** Immutable generation files are visible to readers only after the current pointer changes. */
 export async function publishIndex(index: Index, root:string, dir:string, active:()=>boolean) {
   const projectId = basename(dir)
   const name = basename(root)
-  const generation = createHash('sha256').update('knowledge-v3:'+index.engine.version+':'+projectId+':'+index.generation)
-    .update(JSON.stringify(index.topics)).digest('hex')
+  const generation = generationFor(projectId,index.generation,index.topics)
   const modules = groupModules(index)
   await ensureLocalDir(dir)
   const snapshots = join(dir,'snapshots')
@@ -148,7 +154,7 @@ export async function publishIndex(index: Index, root:string, dir:string, active
   if(index.cached)return {generation,modules,knowledgeDir:dir,name,kind:index.kind}
   const overview = [
     '# '+plain(name)+' · 项目知识', '',
-    '索引 '+generation, '', 'CodeGraph '+index.engine.version+' 与 TypeScript 联合分析。待复核位置只按名称匹配，不计入调用。','',
+    '索引 '+generation, '', index.engine.name+' '+index.engine.version+' 与 TypeScript 联合分析。待复核位置只按名称匹配，不计入调用。','',
     index.files+' 个源文件，'+index.symbols.size+' 个符号，'+index.callCount+' 条直接静态调用。动态分派和运行时注册可能缺失。', '',
     '## 功能与依据','',
     ...index.topics.flatMap(topic=>['### '+topic.title,'',topic.summary,'',
@@ -162,7 +168,7 @@ export async function publishIndex(index: Index, root:string, dir:string, active
     symbols:Array.from(index.symbols.values()),
     calls:Array.from(index.calls,([uid,links]) => [uid,Array.from(links.outgoing)]).filter(([,targets])=>targets!.length)})
   const digest = createHash('sha256').update(graph).digest('hex')
-  const pointer = JSON.stringify({schema:1,format:3,sourceHash:index.generation,projectId,generation,name,sha256:digest},null,2)
+  const pointer = JSON.stringify({schema:1,format:4,pipeline:engines.pipeline,sourceHash:index.generation,projectId,generation,name,sha256:digest},null,2)
   const current = join(dir,'current.json')
   const prior = await lstat(current).catch((e:NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') throw e })
   if (prior && (!prior.isFile() || prior.isSymbolicLink() || prior.size > 4096 ||
