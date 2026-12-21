@@ -402,9 +402,20 @@ try {
     assert.equal(await page.locator('.zx-products,.zx-office>header').count(),0)
     if(product==='Word')return
     const kind=product==='PPT'?'slides':'sheets'
-    const resume=page.locator('.zx-resume[data-kind='+kind+']')
-    if(await resume.count())await resume.first().click()
-    else await createFile(page,kind)
+    const tabs=page.locator('.zx-actions nav')
+    if(kind==='sheets'&&process.argv.includes('--homes')&&!process.argv.includes('--slides')){
+      await tabs.getByText('表格',{exact:true}).click()
+      const home=page.locator('.sh-home')
+      await home.locator('.zx-create:enabled').waitFor()
+      const resume=home.locator('.wh-resume')
+      if(await resume.count())await resume.click()
+      else await home.getByRole('button',{name:'空白工作簿',exact:true}).click()
+    }else{
+      await tabs.getByText('办公首页',{exact:true}).click()
+      const resume=page.locator('.zx-resume[data-kind='+kind+']')
+      if(await resume.count())await resume.first().click()
+      else await createFile(page,kind)
+    }
     await page.locator('.zx-'+kind+' footer').waitFor({timeout:35000})
   }
   const checkCounters=async(frame,kind)=>{

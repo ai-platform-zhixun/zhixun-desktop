@@ -52,6 +52,7 @@ export async function verifyWordStart({page,out,home,click,body}){
   await home.locator('.wh-quick').getByRole('button',{name:'技术架构委员会会议纪要',exact:true}).click()
   await body.getByText(/【会议日期】/).first().waitFor({timeout:6500})
   assert.doesNotMatch(await body.innerText(),/三项检查/)
+  await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
   await goHome(page)
   await click('空白文档')
   await body.waitFor()
@@ -106,6 +107,9 @@ export async function verifyWordStart({page,out,home,click,body}){
   await input.press('Enter')
   await body.getByText(/检查范围/).first().waitFor({timeout:10000})
   await frame.locator('html[data-zx-writing]').waitFor({state:'detached'})
+  // The host receives editor status independently. Match the employee's visible save state.
+  await page.locator('.zx-status').getByText('未保存',{exact:true}).waitFor()
+  await page.locator('.zx-status [data-zx-writing]').waitFor({state:'detached'})
   const rows=await body.evaluate(el=>Array.from(el.querySelectorAll('p,h1,h2,h3')).map(p=>{
     const css=getComputedStyle(p.querySelector('span')??p)
     return [css.fontFamily.split(',')[0],Math.round(parseFloat(css.fontSize)*.75)]
