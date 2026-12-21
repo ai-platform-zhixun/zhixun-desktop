@@ -2,6 +2,8 @@
 
 [产品需求](docs/DATA-WORKBENCH-PRD.md) · [开发与验收](docs/development.md)
 
+本文只说明 0.1.3 的隔离验证。现行方向为[服务端运行 QwenPaw-Data，客户端独立封装](docs/development.md#服务端方案的客户端封装计划)。以下命令不能启动新方案。
+
 Windows x64 开发验证包。安装后从智询工作台列表打开。只允许合成材料，不用于生产。
 
 ## 使用

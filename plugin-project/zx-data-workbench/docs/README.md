@@ -1,6 +1,8 @@
 # 业务本体工作台
 
-[业务本体工作台 PRD](DATA-WORKBENCH-PRD.md)集中维护产品范围、操作流程与验收条件。先连接一套获准的数据库，AI 提出业务对象、关系与规则，员工补齐定义，用独立凭证验证，再保存可随业务演进的版本。兼容智询宿主仅安装本工作台即可完成本职任务。
+[业务本体工作台 PRD](DATA-WORKBENCH-PRD.md)集中维护产品范围、操作流程与验收条件。先连接一套获准的数据库，AI 提出业务对象、关系与规则，员工补齐定义，用独立凭证验证，再保存可随业务演进的版本。企业在内网提供本台配套服务，员工在兼容宿主只安装本工作台即可。
+
+**已选方案**　[QwenPaw-Data 上游能力和边界](qwenpaw-data.md) · [服务端部署与授权](https://github.com/ai-platform-zhixun/zhixun-server/blob/research/qwenpaw-server-20261221/docs/qwenpaw-data.zh.md) · [客户端封装与验收](development.md#服务端方案的客户端封装计划)。原版尚未部署，以下 0.1.3 为历史基准。
 
 **当前进度**　[开发版与运行步骤](../README.md) · [设计、实施与验收](development.md)。0.1.3 在 [连接时从业务问题选表](DATA-WORKBENCH-PRD.md#连接时从业务问题选表建模时追问)，导入后可确认字段口径，下一轮归纳沿用回答。独立开发环境已验证本机 PostgreSQL、OpenMetadata 表结构、真实模型和人工修订。宿主授权、生产数据和完整生命周期按验收记录判断。[研究样品](canvas-pilot.md#整合验证与未覆盖项)仅作为选型依据。
 
@@ -13,7 +15,7 @@
 | 哪些开源实现先改，哪些留待试点 | [适配清单及源码](DATA-WORKBENCH-PRD.md#优先改造哪些开源实现) · [选型实验](DATA-WORKBENCH-PRD.md#按收益逐个试接的组件) |
 | 工作台怎样独立运行，五种模式如何扩展 | [单台运行](DATA-WORKBENCH-PRD.md#独立运行的验收边界) · [后续模式](DATA-WORKBENCH-PRD.md#五种工作模式的演进) · [可选联动](DATA-WORKBENCH-PRD.md#可选联动) |
 | 如何发现总额正确、归属错误 | [三表反例](DATA-WORKBENCH-PRD.md#从三张表到一张语义图) · [六表样本](DATA-WORKBENCH-PRD.md#六表验收数据) |
-| 如何判断 AI 是否真正减少返工 | [F1–F10 验收与价值试点](DATA-WORKBENCH-PRD.md#如何验收和决定是否继续) · [易漏判情形](DATA-WORKBENCH-PRD.md#容易漏判的验收情形) |
+| 如何判断 AI 是否真正减少返工 | [F1–F13 验收与价值试点](DATA-WORKBENCH-PRD.md#如何验收和决定是否继续) · [易漏判情形](DATA-WORKBENCH-PRD.md#容易漏判的验收情形) |
 
 ## 研究依据
 
