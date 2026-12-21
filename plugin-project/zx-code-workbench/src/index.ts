@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { conversations } from './host/conversation.ts'
 import { ROUTE } from './shared/workbench.ts'
 import { WorkbenchError } from './host/errors.ts'
 import { configuredRoots, projectCatalog, type HostConfig } from './host/projects.ts'
@@ -24,7 +25,8 @@ export function apply(ctx: Context, config: HostConfig = {}) {
   const connection = ctx.get('connection') as ConnectionFace
   const storage = config.storageDir ?? process.env.ZX_CODE_WORKBENCH_STORAGE
     ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'zx-code-workbench', 'knowledge')
-  const service = projectCatalog(configuredRoots(config), storage)
+  const home = join(process.env.DSH_HOME || join(homedir(),'.dsh'),'zx-code-workbench','sessions')
+  const service = projectCatalog(configuredRoots(config), storage, conversations(ctx,home))
   const lifetime = new AbortController()
   function json(value: unknown, status = 200) {
     return Response.json(value, { status, headers: { 'cache-control': 'no-store' } })

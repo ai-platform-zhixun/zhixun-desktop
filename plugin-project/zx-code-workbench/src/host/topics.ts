@@ -73,6 +73,14 @@ export const desktopTopics = [
     terms: ['未读', '会话状态', '未读提醒', '待处理交互', 'publishStatus', 'completionUnread'],
     refs: [[sessions, 'publishStatus'], [sessions, 'sameSessionStatus']],
   },
+  {
+    id: 'office-search',
+    title: '办公搜索与文件名匹配',
+    summary: 'Excel 与 PPT 从 conversationHistory 进入 match。它先查编辑器标签和文件名，再查用户与助手的可见消息。若只改 Excel 文件名匹配，应限制在 sheets 的文件名分支，保留 PPT、正文和 Word 原有行为。',
+    terms: ['办公搜索','搜索','文件名','Excel','PPT','全角','conversationHistory'],
+    refs: [['plugin-project/zx-office/src/conversation-history.ts','conversationHistory'],
+      ['plugin-project/zx-office/src/conversation-history.ts','match']],
+  },
 ] as const
 
 /** Starter topics are available only after their source references resolve. */

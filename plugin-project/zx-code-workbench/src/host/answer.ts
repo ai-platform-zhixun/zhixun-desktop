@@ -10,6 +10,7 @@ type Index = Awaited<ReturnType<typeof indexServer>>
 const intents: Record<string, [RegExp, RegExp]> = {
   'visual-history': [/数图|图表|做的图|作品|修订号/, /会话|对话|历史|找回|校验|打开|恢复/],
   drawer: [/抽屉|工作台/, /固定|快捷入口|顺序|置顶/],
+  'office-search': [/办公|excel|ppt|文件名/, /搜索|查找|检索|全角|匹配/],
   'word-history': [/word|文档|文字/, /上下文|长对话|早期对话|任务摘要/],
   'desktop-policy': [/更新/, /强制|策略|轮询|退避|地址/],
   'session-status': [/会话|未读/, /状态|提醒|待处理|通知/],

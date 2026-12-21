@@ -6,6 +6,7 @@ import { moduleName } from './knowledge.ts'
 type Index = Awaited<ReturnType<typeof indexServer>>
 const regression:Record<string,string[]> = {
   'visual-history':['从历史会话和画廊打开同一作品，核对版本。','验证修订号不一致、缺失作品和取消加载。'],
+  'office-search':['分别回归 Excel、PPT 的文件名命中与未命中。','核对消息正文、空查询和 Word 历史搜索未受影响。'],
   configuration:['分别执行审批通过与拒绝，核对员工生效配置。','模拟历史资源缺失，确认失败后原配置仍可读取。'],
   drawer:['独立启用工作台后检查入口与快捷方式。','调整固定顺序，重启后核对顺序。'],
   market:['检查重复审批、权限不足与制品版本变化。'],
@@ -27,7 +28,7 @@ export function analyze(index:Index, focus:CodeSymbol):Impact {
       files.add(symbol.relativePath)
       modules.add(moduleName(symbol.relativePath))
       if(!depth) direct++
-      callers.push({symbol,depth:depth+1,next:uid,origin:index.origins.get(source)?.has(uid)?'CodeGraph':'TypeScript'})
+      callers.push({symbol,depth:depth+1,next:uid,origin:index.origins.get(source)?.has(uid)?index.engine.name:'TypeScript'})
       queue.push({uid:source,depth:depth+1})
     }
   }

@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { WorkbenchError } from './errors.ts'
 import type { CodeSymbol, IndexedSymbol } from '../shared/contracts.ts'
 import type { Topic, Site, EngineInfo } from '../shared/workbench.ts'
-import { structure } from './structure.ts'
+import { engines } from './engines.ts'
 import { cachedStructure } from './knowledge.ts'
 import { createSymbolSearch } from './retrieval.ts'
 import { desktopTopics, serverTopics, type TopicDefinition } from './topics.ts'
@@ -62,7 +62,7 @@ function declarationName(node: ts.Node): string | undefined {
 }
 
 /** Discover only supported source layouts. No compiler lookup may consult the real file system. */
-async function snapshot(root: string) {
+export async function snapshot(root: string) {
   const sources = new Map<string, string>()
   const directories = new Set<string>(['/repo'])
   const packages = new Map<string, string | undefined>()
@@ -167,8 +167,9 @@ export async function indexServer(configuredRoot: string, storage?:string) {
     if(cached)return cached
   }
   // Only the historical comparison harness runs a bare compiler without the SDK.
-  const sdk = storage ? await structure(sources,storage) : undefined
-  const engine:EngineInfo = {name:'CodeGraph',version:'1.6.7',files:sdk?.files??0,
+  const adapter = engines.require()
+  const sdk = storage ? await adapter.analyze(sources,storage) : undefined
+  const engine:EngineInfo = {id:adapter.id,name:adapter.name,version:adapter.version,files:sdk?.files??0,
     nodes:sdk?.nodes??0,calls:sdk?.calls.length??0,matched:0,added:0}
   const settings: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,

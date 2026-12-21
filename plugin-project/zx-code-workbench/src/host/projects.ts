@@ -90,7 +90,8 @@ function openProject(root: string, storage: string) {
   }
 }
 
-export function projectCatalog(roots: string[], storage: string) {
+export function projectCatalog(roots: string[], storage: string,
+  openConversation?: (projectId:string, name:string, mode:unknown)=>Promise<{sessionId:string}>) {
   const services = new Map<string, ReturnType<typeof openProject>>()
   let closed = false
   async function available() {
@@ -127,6 +128,10 @@ export function projectCatalog(roots: string[], storage: string) {
       const id = body.projectId ?? (catalog.size === 1 ? catalog.keys().next().value : undefined)
       const project = typeof id === 'string' && catalog.get(id)
       if (!project) throw new WorkbenchError(403, '该项目未授权或已不可用。')
+      if (body.action === 'conversation') {
+        if (!openConversation) throw new WorkbenchError(503,'智询会话服务未连接。')
+        return openConversation(project.id,project.name,body.mode)
+      }
       let service = services.get(project.id)
       services.delete(project.id)
       if (!service || service.closed) {
@@ -140,7 +145,7 @@ export function projectCatalog(roots: string[], storage: string) {
       }
       services.set(project.id, service)
       const result = await service.dispatch(body, signal)
-      if (body.action === 'project' || body.action === 'refresh') {
+      if (body.action === 'project' || body.action === 'refresh' || body.action === 'activate') {
         await publishDirectory(storage,catalog.values())
       }
       return result

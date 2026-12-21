@@ -21,8 +21,32 @@ export interface Note {
 
 export interface ProjectChoice { id: string; name: string }
 
+export interface EngineDescriptor {
+  id: 'codegraph' | 'gitnexus' | 'codewiki'
+  name: string
+  capability: 'structure' | 'path' | 'wiki'
+  state: 'active' | 'reserved'
+  version?: string
+}
+
+export interface Candidate {
+  id: string
+  tasks: { label: string; evidence: string }[]
+  verified: boolean
+  checks: string[]
+  cached: boolean
+}
+
+export interface Board {
+  engines: EngineDescriptor[]
+  project?: ProjectView
+  candidate?: Candidate
+  stale: boolean
+}
+
 export interface EngineInfo {
-  name: 'CodeGraph'
+  id: EngineDescriptor['id']
+  name: string
   version: string
   files: number
   nodes: number
@@ -86,14 +110,17 @@ export interface SearchResult {
 }
 
 export type WorkbenchRequest = { action: 'projects' } | ({ projectId: string } & (
+  | { action: 'conversation'; mode:'build'|'use' }
+  | { action: 'status' | 'prepare' }
+  | { action: 'verify' | 'activate'; candidateId: string }
   | { action: 'project' | 'refresh' }
   | { action: 'search'; question: string; sessionId?: string; module?: string; uid?: string; generation?: string }
   | { action: 'inspect'; generation: string; uid: string; direction: Direction; depth: Depth; line?:number; edge?:string[] }
-  | { action: 'impact'; generation: string; uid: string }
+  | { action: 'impact'|'handoff'; generation: string; uid: string }
   | { action: 'save'; generation: string; uid: string; title: string; text: string }
 ))
 
-export type WorkbenchResponse = {projects: ProjectChoice[]} | ProjectView | SearchResult
+export type WorkbenchResponse = {projects: ProjectChoice[]} | {sessionId:string} | Board | ProjectView | SearchResult
   | Detail | Impact | { note: Note }
 
 export type Exchange = <T extends WorkbenchResponse>(body: WorkbenchRequest, signal?: AbortSignal) => Promise<T>

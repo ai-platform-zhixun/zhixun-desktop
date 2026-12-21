@@ -34,7 +34,7 @@ const examples = [
     [office, 'recovery-dialog', 'askRecovery'],
     [office, 'skill-request', 'bindWordTemplates'],
     [office, 'office-policy', 'boundProfile'],
-    [office, 'word-evidence', 'chairConclusion'],
+    [office, 'word-evidence', 'evidenceScope'],
   ],
   [
     ['src/', 'admin-login-page', 'adminLoginPage'],

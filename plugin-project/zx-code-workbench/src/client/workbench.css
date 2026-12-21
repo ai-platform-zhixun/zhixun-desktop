@@ -1,12 +1,12 @@
 .ck-app {
   --ck-scheme: light;
   --ck-ink: var(--dsw-alias-label-primary, #202b33);
-  --ck-dim: var(--dsw-alias-label-secondary, #58666e);
-  --ck-base: var(--color-bg, #f9faf8);
+  --ck-dim: var(--dsw-alias-label-secondary, #59667b);
+  --ck-base: var(--color-bg, #f7f8fc);
   --ck-pane: var(--color-surface, #fff);
-  --ck-line: var(--color-border, #dfe5e1);
-  --ck-fill: #eef3ef;
-  --ck-accent: #25634f;
+  --ck-line: var(--color-border, #e3e7ef);
+  --ck-fill: #edf1ff;
+  --ck-accent: #3255c5;
   --ck-accent-ink: #fff;
   --ck-edge: #739488;
   --ck-danger: #922d27;
@@ -20,16 +20,16 @@
 }
 .dark .ck-app, [data-theme="dark"] .ck-app, [data-ds-theme-source="dark"] .ck-app, [data-ds-dark-theme] .ck-app {
   --ck-scheme: dark;
-  --ck-ink: #e1e9e4; --ck-dim: #a2b4ab; --ck-base: #151c19;
-  --ck-pane: #1b2420; --ck-line: #36443d; --ck-fill: #26352e;
-  --ck-accent: #95d6b8; --ck-accent-ink: #11241b; --ck-edge: #85b19d; --ck-danger: #ffaaa0;
+  --ck-ink: #e6ebf4; --ck-dim: #adb9cc; --ck-base: #141923;
+  --ck-pane: #1b2230; --ck-line: #323e53; --ck-fill: #263454;
+  --ck-accent: #a9beff; --ck-accent-ink: #101935; --ck-edge: #85b19d; --ck-danger: #ffaaa0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-ds-theme-source="light"]):not(.light) .ck-app {
     --ck-scheme: dark;
-    --ck-ink: #e1e9e4; --ck-dim: #a2b4ab; --ck-base: #151c19;
-    --ck-pane: #1b2420; --ck-line: #36443d; --ck-fill: #26352e;
-    --ck-accent: #95d6b8; --ck-accent-ink: #11241b; --ck-edge: #85b19d; --ck-danger: #ffaaa0;
+    --ck-ink: #e6ebf4; --ck-dim: #adb9cc; --ck-base: #141923;
+    --ck-pane: #1b2230; --ck-line: #323e53; --ck-fill: #263454;
+    --ck-accent: #a9beff; --ck-accent-ink: #101935; --ck-edge: #85b19d; --ck-danger: #ffaaa0;
   }
 }
 .ck-app {
@@ -44,13 +44,13 @@
 .ck-app *, .ck-app *::before, .ck-app *::after { box-sizing: border-box; }
 .ck-app :is(h1, h2, h3, h4, strong) { font-weight: 500; }
 .ck-app :is(h1, h2, h3, h4, p) { margin: 0; }
-.ck-app :is(button, input, textarea, select) {
+.ck-app :is(button, input, textarea, select):where(:not(.ck-native *)) {
   color: inherit; font: inherit; border: 1px solid var(--ck-line); background: var(--ck-pane); border-radius: 7px;
   min-width: 0; padding: 5px 10px;
 }
 .ck-app button, .ck-app select, .ck-app summary { cursor: pointer; }
 .ck-app button { transition: background-color 140ms ease, border-color 140ms ease; }
-.ck-app button:hover:not(:disabled) { background: var(--ck-fill); }
+.ck-app button:hover:not(:disabled):where(:not(.ck-native *)) { background: var(--ck-fill); }
 .ck-app button:disabled, .ck-app select:disabled { opacity: .6; cursor: default; }
 .ck-app :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--ck-accent); outline-offset: 2px; }
 .ck-app small, .ck-muted, .ck-app input::placeholder, .ck-app textarea::placeholder { color: var(--ck-dim); font-size: 13px; }
@@ -92,7 +92,7 @@
 .ck-scope strong { color: var(--ck-accent); font-family: var(--ck-code); }
 .ck-scope button { flex: none; padding: 3px 8px; }
 .ck-starters { display: grid; gap: 2px; margin-top: 12px; }
-.ck-app .ck-starters button, .ck-app .ck-library-item, .ck-app .ck-close, .ck-app .ck-tabs button {
+.ck-app .ck-starters button, .ck-app .ck-library-item, .ck-app .ck-close, .ck-app .ck-tabs button:where(:not(.ck-primary)) {
   text-align: left; background: transparent; border-color: transparent;
 }
 .ck-app .ck-starters button { color: var(--ck-accent); padding: 4px 6px; margin-inline: -6px; }
@@ -253,4 +253,44 @@
   .ck-filters select, .ck-filters button { padding-inline: 5px; }
   .ck-map button span { max-width:126px; }
   .ck-key { font-size:11px; }
+}
+
+.ck-build { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr); background:var(--ck-pane); }
+.ck-board, .ck-assistant { padding:clamp(18px,2.3cqw,36px); overflow:auto; min-width:0; }
+.ck-assistant { border-left:1px solid var(--ck-line); display:flex; flex-direction:column; gap:16px; background:var(--ck-base); }
+.ck-board-head, .ck-ask-heading, .ck-chat-actions { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+.ck-board-head h2, .ck-assistant h3 { font-size:20px; letter-spacing:.02em; }
+.ck-board-head p, .ck-handoff p, .ck-checks p { color:var(--ck-dim); font-size:13px; margin-top:5px; }
+.ck-progress { display:flex; gap:8px; margin:26px 0 8px; color:var(--ck-dim); font-size:13px; }
+.ck-progress span { flex:1; border-top:3px solid var(--ck-line); padding-top:6px; }
+.ck-progress span[data-on=true] { border-color:var(--ck-accent); color:var(--ck-accent); }
+.ck-tasks { margin:12px 0; padding:0; }
+.ck-task { display:grid; grid-template-columns:28px 90px 1fr 50px; align-items:center; gap:10px; min-height:54px; padding:10px 0; border-bottom:1px solid var(--ck-line); }
+.ck-task span { color:var(--ck-dim); font:12px var(--ck-code); }
+.ck-task span:last-child { text-align:right; color:var(--ck-accent); font-size:13px; font-family:inherit; }
+.ck-enhance { margin:26px 0; }
+.ck-enhance h3 { font-size:17px; }
+.ck-checks { padding:14px 18px; color:var(--ck-accent); background:var(--ck-fill); border-radius:8px; }
+.ck-engines { font-size:13px; color:var(--ck-dim); }
+.ck-engines p { margin:8px 0; }
+.ck-wiki, .ck-handoff { padding:16px 0; }
+.ck-wiki article, .ck-handoff { border-bottom:1px solid var(--ck-line); margin-bottom:18px; }
+.ck-wiki article { padding:12px 0; }
+.ck-wiki p { line-height:1.85; margin:10px 0; }
+.ck-handoff textarea { width:100%; margin:12px 0; resize:vertical; }
+.ck-app .ck-modes button[aria-pressed=true] { font-weight:600; }
+.ck-ask-heading { margin-bottom:12px; }
+.ck-search .ck-ask-heading label { margin:0; }
+.ck-chat { height:480px; display:flex; flex-direction:column; gap:10px; padding-top:10px; }
+.ck-native { display:flex; flex-direction:column; min-height:300px; flex:1; }
+.ck-chat-open .ck-main { max-height:80cqh; }
+.ck-assistant .ck-context p, .ck-chat .ck-context p { max-height:180px; overflow:auto; white-space:pre-wrap; }
+@container (max-width:900px) {
+  .ck-build { display:block; overflow:auto; }
+  .ck-assistant { border-left:none; border-top:1px solid var(--ck-line); }
+}
+@container (max-width:550px) {
+  .ck-task { grid-template-columns:20px 1fr 60px; gap:4px 8px; }
+  .ck-task small { grid-area:2 / 2 / 3 / 4; }
+  .ck-app .ck-modes button { padding-inline:6px; }
 }
