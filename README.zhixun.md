@@ -39,7 +39,7 @@ zhixun-desktop/
 | 数据治理怎样从演练切换到实库 | [治理设计](docs/superpowers/specs/2026-12-19-governance-design.md) · [集成边界](plugin-project/zx-governance/docs/integration.md) · [验收记录](plugin-project/zx-governance/docs/acceptance.md) |
 | 哪些版本已进入员工环境 | [预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)决定构建输入。[服务端发布和终端验收](https://github.com/ai-platform-zhixun/zhixun-server/blob/main/docs/client-release-flow.zh.md)说明如何核对渠道目标与设备清单。 |
 
-[我的智询](docs/zhixun-personal.md)说明个人称呼、风格和工作规范的入口、隔离与验收。
+[我的智询](docs/zhixun-personal.md)说明企业称呼、个人预设、跨设备同步和离线恢复。
 
 ## 功能交付验收
 

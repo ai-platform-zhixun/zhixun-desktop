@@ -466,11 +466,17 @@ async function main(): Promise<void> {
   const personal = new PersonalSettings(join(app.getPath('userData'), 'personal'), safeStorage)
   async function personalOwner() {
     if (!desktopPilot || savingEmployeeKey || workspaceAdmission === 'required') throw new Error('Sign in required')
-    if (workspaceAdmission === 'preview') return { id: 'preview', temporary: true }
+    if (workspaceAdmission === 'preview') return { id: 'preview' } as const
     const host = backend.host
-    const id = identity.personalOwner(await host?.revealEmployeeKey() ?? null)
-    if (!id || savingEmployeeKey || host !== backend.host) throw new Error('Personal identity unavailable')
-    return { id, temporary: false }
+    const member = identity.personalMember(await host?.revealEmployeeKey() ?? null)
+    if (!member || savingEmployeeKey || host !== backend.host) throw new Error('Personal identity unavailable')
+    return member
+  }
+  async function personalForChat() {
+    const owner = await personalOwner()
+    const instructions = await personal.instructions(owner)
+    if (owner.id !== (await personalOwner()).id) throw new Error('Personal identity changed')
+    return instructions
   }
   async function readPersonalSettings() {
     const owner = await personalOwner()
@@ -678,7 +684,7 @@ async function main(): Promise<void> {
           segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
         })
         operationJournal.enqueue(JSON.stringify(record))
-      }, desktopPilot ? readPersonalSettings : undefined)
+      }, desktopPilot ? personalForChat : undefined)
     return {
       start: async () => {
         const ready = await host.start()
@@ -840,6 +846,7 @@ async function main(): Promise<void> {
         welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
       if (saved.ok) {
         workspaceAdmission = 'verified'
+        setImmediate(() => { void readPersonalSettings().catch(() => undefined) })
         mainWindow?.webContents.send(DESKTOP_IPC.personalIdentityChange)
       }
       return saved
@@ -1835,7 +1842,10 @@ async function main(): Promise<void> {
         identity.status(await host?.revealEmployeeKey() ?? null))()
         .catch((): EmployeeIdentityStatus => ({ status: 'unavailable' }))
       if (isQuitting() || backend.host !== host) return
-      if (verified.status === 'signed-in' || verified.status === 'offline') workspaceAdmission = 'verified'
+      if (verified.status === 'signed-in' || verified.status === 'offline') {
+        workspaceAdmission = 'verified'
+        if (verified.status === 'signed-in') void readPersonalSettings().catch(() => undefined)
+      }
       if (verified.status === 'rejected' || verified.status === 'unavailable' || verified.status === 'unconfigured') {
         pendingWelcomeNotice = verified.status
       }

@@ -25,6 +25,13 @@ function parseMember(value: unknown): Member | undefined {
 export class EmployeeSignIn {
   private current: SavedIdentity | undefined
 
+  personalMember(key: string | null) {
+    const id = this.personalOwner(key)
+    const current = this.current
+    if (!id || !current || !key) return undefined
+    return { id, memberId: current.member.id, name: current.member.name, origin: current.origin, key }
+  }
+
   /** Stable storage namespace for the verified member, including a matching offline login. */
   personalOwner(key: string | null): string | undefined {
     const current = this.current
