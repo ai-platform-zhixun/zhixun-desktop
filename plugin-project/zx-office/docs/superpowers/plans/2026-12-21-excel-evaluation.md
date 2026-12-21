@@ -33,16 +33,23 @@
 
 ### E01　一个金额在各入口一致
 
+本轮先修主聊查询的信任边界。对照 GenOffice 的按需读取、范围聚合及溯源，将常量列和依赖公式的统计区分开。宿主只对同一授权文件的临时快照调用已有 OfficeKit，复用区域编辑器的公式与缓存比对，保留原始工作表、表头及行号。按源数据、计算结果和原件摘要交叉验证。手动模式、外部引用或核验失败返回位置，不发放含疑问金额的汇总和导出。授权和文件有效期不变。
+
 - [x] 在 scripts/sheets-test.mjs 复现新建、另存、关闭、重开、修改依赖值、再次保存。先写失败测试，再追踪编辑器状态、保存请求、XLSX 内部公式和缓存、宿主读取。对照有缓存的插行样本，排除旧文件和非本轮数据。
 - [x] 对比手工输入、AI 修改、立即保存和计算完成后保存。检查 scripts/sheets.mjs、src/sheets-editor.ts、引擎保存路径、宿主 apps/desktop/resources/office-reader/query-workbook.py 和 packages/document/tool-office。根据首次出现差异的层修复，避免为单个公式硬编码。
-- [ ] 覆盖依赖链、跨表、空结果、旧缓存、错误公式、手动计算、外链和不支持的函数。已有宿主重算能力只在授权副本上使用。缺证据时指出受影响位置并保留可手工另存状态。
+- [x] 覆盖依赖链、跨表、空结果、旧缓存、错误公式、手动计算、外链和不支持的函数。已有宿主重算能力只在授权副本上使用。缺证据时指出受影响位置并保留可手工另存状态。
 - [x] 复验快速保存涉及的真实桌面路径与 Excel。核对文件内部、宿主查询模块和 Excel 重算。合成桌面样本 120 和原生插行样本 85 均一致。
-- [ ] 在主聊实际提问，在附件导入、查询与侧栏分别核对同一版本。保存前后核对受影响区域与文件摘要，原件或只读样本不得改变。补齐外来文件与旧缓存对照，记录宿主侧配套范围后再评审 E01。
+- [x] 在主聊实际提问、对照工具回执和工作区侧栏的同一份旧缓存样本。保存、重开与 Excel 独立核对文件摘要。需 0.29.48 配套宿主。
+- [ ] 在 E03 接续同一份样本的附件导入与转值核查，补齐外来文件与长表性能后再评审 E01。
 
 ### E02　只读与可写操作分离
 
-- [ ] 从 tests/office-run.test.mjs 和 src/office-run.ts 重放九种已发现问法，扩展否定、局部授权和先查再写。工具枚举和执行两次检查。核实聚合、追踪没有写入副作用后允许只读使用。只改表格相关逻辑，保留 Word 和演示现有保护。
-- [ ] 改进 src/sheet-tasks.ts 的查账示例，避免默认新建结果表。模拟实际写入尝试、附件合并、过期授权、跨表越权、切换工作簿和用户中途改值。检查无授权时不产生修改日志、脏标记或保存，允许写入时只写指定对象。
+沿用 GenOffice 的 aggregate_range、trace_precedents、trace_dependents 和既有脱敏校验。仅对表格按员工本轮意图收紧权限。禁止修改时不暴露写入、合并、改变选区等工具，工具调用时重检。明确的局部改动和新建结果表单列用例。
+
+- [x] 从 tests/office-run.test.mjs 和 src/office-run.ts 重放九种已发现问法，扩展否定、局部授权和先查再写。工具枚举和执行两次检查。核实聚合、追踪没有写入副作用后允许只读使用。只改表格相关逻辑，保留 Word 和演示现有保护。
+- [x] 核对 src/sheet-tasks.ts 的查账示例已要求只读，模拟写入、附件合并和跨表越权。
+- [x] 用户中途手改后拒绝旧提案，重新授权写入、定位与撤销。
+- [ ] 继续覆盖过期授权和切换工作簿。检查无授权时不产生修改日志、脏标记或保存，允许写入时只写指定对象。
 
 ### E03　附件合并和回执
 
@@ -112,8 +119,10 @@ node scripts/native-test.mjs --sheets --rapid --conflict --review-edits
 node scripts/native-test.mjs --sheets --recover-book
 node scripts/native-test.mjs --sheets --composer
 node scripts/native-test.mjs --sheets --analysis
+node scripts/native-test.mjs --sheets --analysis --immediate
+node scripts/native-test.mjs --sheets --authority
 node scripts/portable-test.mjs
-node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --live --single
+node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --authority --query-cache --live --single
 ```
 
 逐项按“先失败 → 查明原因 → 最小修复 → 自测 → 独立桌面与 Excel 复验 → 记录未覆盖项”推进。每次关联 PRD、验收表与设计同步检查。版本升级和并入主分支前重新核对并行任务，禁止覆盖未提交改动。

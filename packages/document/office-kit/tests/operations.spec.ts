@@ -185,6 +185,19 @@ it.each([
   else expect(call).not.toHaveProperty('sheet')
 })
 
+it('keeps a query recalculation private and does not lend writable cache bytes', async () => {
+  const provider = await mount()
+  converter.recalculate.mockImplementationOnce(async ({ outputPath }) => {
+    await writeFile(outputPath, XLSX)
+    return { backend: 'native', missingFonts: [] }
+  })
+  const first = await provider.recalculateForQuery(source())
+  expect(Buffer.from(first)).toEqual(XLSX)
+  first.fill(0)
+  expect(Buffer.from(await provider.recalculateForQuery(source()))).toEqual(XLSX)
+  expect(converter.recalculate).toHaveBeenCalledTimes(1)
+})
+
 it('recalculates a workbook into the requested format', async () => {
   const provider = await mount()
   converter.recalculate.mockImplementationOnce(async ({ outputPath }) => {

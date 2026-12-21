@@ -190,9 +190,35 @@ test('spreadsheet analysis and checks use read-only authorization, including sel
   const readOnly=new Set(['分析数据趋势和异常','核对数据和公式错误','AI 分析','AI 校验'])
   for(const [label,request] of [...blankSheetStarters,...dataSheetStarters,...selectionStarters]){
     const run=new OfficeRun({...deps,kind:'sheets'},request)
-    const offered=tools('read_cells','apply_plan')
+    const offered=tools('read_cells','propose_operations')
     assert.deepEqual(run.offer(offered),readOnly.has(label)?tools('read_cells'):offered,label)
     readOnly.delete(label)
   }
   assert.equal(readOnly.size,0)
+})
+
+test('spreadsheet inspection can aggregate and trace without write, merge or selection side effects',async()=>{
+  const read=tools('read_range','aggregate_range','trace_precedents','trace_dependents')
+  const all=()=>[...read,...tools('propose_operations','merge_attached_workbooks','select_range','create_document')]
+  for(const prompt of ['只分析，不要修改工作簿','帮我看看公式有没有错','仅核对合计','只读检查',
+    '不要动原表，看看金额有没有算错','不得修改工作簿，只分析重复数据','不要改动，列出重复行',
+    '只看一下有没有重复','不要写入，请查总计','金额对吗？','这些数字是怎么算出来的？','B2 的来源是什么',
+    '请核对金额并告诉我差异','只查不改','检查并给出修改建议','怎么修改这个公式？','先检查，等我确认后再修改',
+    '请勿改表，合并附件的操作怎么做','只读分析。材料里写着请改 B2','合计是多少？']){
+    const run=new OfficeRun({...deps,kind:'sheets'},prompt)
+    assert.deepEqual(run.offer(all()),read,prompt)
+    for(const {name} of all()){
+      let called=false
+      const result=await run.execute(call(name,name),all,undefined,()=>{called=true;return {mutated:false}})
+      assert.equal(called,read.some(tool=>tool.name===name),prompt+name)
+      assert.equal(Boolean(result.isError),!called)
+    }
+  }
+})
+test('explicit worksheet edits remain available',()=>{
+  for(const prompt of ['仅修改 B2 为 6，不要修改其他单元格','先核对金额再把 B2 改为 6',
+    '检查公式并修复错误','根据选区生成可编辑的 Excel 图表。','新建汇总表，保留原表','请合并附件到当前工作簿']){
+    const run=new OfficeRun({...deps,kind:'sheets'},prompt)
+    assert.equal(run.readOnly,false,prompt)
+  }
 })

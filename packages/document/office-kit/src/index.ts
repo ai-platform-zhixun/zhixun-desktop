@@ -257,6 +257,15 @@ export class OfficeKit extends TypertRemoteService {
     return this.saveFile(output, await this.queue.read({ extension, priority: 'foreground', source, operation: { kind: 'recalculate', format } }, signal), signal)
   }
 
+  /** Recalculate an authorized XLSX snapshot without creating a retained deliverable. */
+  async recalculateForQuery(source: OfficeRecalculationRequest['source'], signal?: AbortSignal): Promise<Uint8Array> {
+    const result = await this.queue.read({
+      extension: 'xlsx', priority: 'foreground', source, operation: { kind: 'recalculate', format: 'xlsx' },
+    }, signal)
+    signal?.throwIfAborted()
+    return new Uint8Array(result.data)
+  }
+
   private async saveFile(
     output: OfficeOutputTarget, result: Extract<OfficeOperationOutput, { kind: 'file' }>,
     signal: AbortSignal | undefined,

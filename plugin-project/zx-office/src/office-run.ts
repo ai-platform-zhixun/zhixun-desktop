@@ -1,3 +1,4 @@
+import {sheetAuthority,type SheetAuthority} from './sheet-authority.ts'
 import type {Editor} from './office-skills.ts'
 import {permitsTool} from './office-policy.ts'
 
@@ -26,7 +27,7 @@ type Dependencies={
 }
 const readTools:Record<Editor,Set<string>>={
   docs:new Set(['get_document_context','read_blocks','read_comments','read_notes','read_revisions','list_styles']),
-  sheets:new Set(['get_workbook_context','read_cells','read_formats','read_range','read_sheet_features','find_cells']),
+  sheets:new Set(['get_workbook_context','read_cells','read_formats','read_range','read_sheet_features','find_cells','aggregate_range','trace_precedents','trace_dependents','load_guide']),
   slides:new Set(['read_slide','list_style_templates'])
 }
 
@@ -49,6 +50,7 @@ export function missingInsert(text:string,executed:readonly unknown[],direct=fal
 export class OfficeRun{
   readonly id=crypto.randomUUID()
   readonly readOnly:boolean
+  private readonly sheet?:SheetAuthority
   private deps:Dependencies
   private issued=new Set<string>()
   private closed=false
@@ -61,7 +63,8 @@ export class OfficeRun{
   private seen=new Set<string>()
   constructor(deps:Dependencies,instruction:string){
     this.deps=deps
-    this.readOnly=readOnlyRequest(instruction)
+    if(deps.kind==='sheets')this.sheet=sheetAuthority(instruction)
+    this.readOnly=this.sheet?this.sheet.kind==='read':readOnlyRequest(instruction)
   }
   get system(){
     if(this.closed||this.blocked)return ''
@@ -69,7 +72,9 @@ export class OfficeRun{
   }
   private allowed(name:string){
     if(!permitsTool(this.deps.kind,this.deps.template,name))return false
-    return !this.readOnly||name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name)
+    if(name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name))return true
+    if(this.readOnly)return false
+    return !this.sheet||this.sheet.kind==='edit'||name==='propose_operations'
   }
   offer<T extends Tool>(tools:readonly T[]){
     const next=this.closed||this.blocked?[]:tools.filter(t=>this.allowed(t.name))

@@ -391,6 +391,8 @@ def merge_formula_caches(source, calculated, destination, selected_sheet, select
                 changed |= set_cache(cell, formula, cache)
                 status = "unverified" if cache is None else "errors" if cache[0] == "e" else "verified"
                 receipt[status] += 1
+                if status != "verified" and len(receipt.setdefault("issues", [])) < 8:
+                    receipt["issues"].append(f"{sheet.get('name')}!{address}")
                 if part == selected_part and len(receipt["selectedResults"]) < 200:
                     row, column = coordinates(address)
                     if top <= row <= bottom and left <= column <= right:

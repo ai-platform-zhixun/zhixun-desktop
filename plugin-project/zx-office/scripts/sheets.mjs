@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { kwSource } from './dev-paths.mjs'
 const taskSource=JSON.stringify(fileURLToPath(new URL('../src/sheet-tasks.ts',import.meta.url)).replaceAll('\\','/'))
+const authoritySource=JSON.stringify(fileURLToPath(new URL('../src/sheet-authority.ts',import.meta.url)).replaceAll('\\','/'))
 const source=name=>readFileSync(new URL('../src/sheets-'+name+'.ts',import.meta.url),'utf8')
 const main=source('main')
 const editor=source('editor')
@@ -114,6 +115,17 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
 }
 `
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
+    code='import {sheetAuthority,permitsSheetBatch} from '+authoritySource+'\n'+code
+    change('    return proposeOperationsImpl(planContext(), operations, summary)',`    const grant=zxSheetGrant.current
+    if(zxRun.current.changed)return {ok:false,error:zxConflict}
+    if(!grant||!zxRun.current.active||grant.book!==lazyWorkbookRef.current||
+      !permitsSheetBatch(grant.authority,operations,grant.original,grant.active,grant.range)){
+      return {ok:false,error:'操作超出本轮授权。请只处理指定的单元格或新建的结果表。'}
+    }
+    return proposeOperationsImpl(planContext(), operations, summary)`)
+    change('    const outcome = runDeterministicPlan(instruction)',`    const outcome = sheetAuthority(instruction).kind==='edit'
+      ? runDeterministicPlan(instruction)
+      : {text:'当前模型不可用，未执行操作。请稍后重试，或继续手动编辑。',isError:true}`)
     // Even a new empty book has a backing XLSX. Inspect live cells without
     // serializing the workbook, and account for rows still outside the grid.
     const contentStart=code.indexOf('      // A file opened from disk always counts as having content.')
@@ -192,6 +204,9 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
     change('let selected = await window.desktopApi.selectWorkbook()', 'let selected = await window.desktopApi.selectWorkbook(choice)')
     change('  const [aiBusy, setAiBusy] = useState(false)',`  const [aiBusy, setAiBusy] = useState(false)
   const zxRun=useRef({active:false,changed:false,applying:false})
+  const zxSheetGrant=useRef<{
+    authority:ReturnType<typeof sheetAuthority>;original:Set<string>;active:string;range:string;book:LazyWorkbookState
+  }|null>(null)
   // The inline undo button targets the current top of Univer's shared undo stack.
   // Once another command intervenes, the old batch no longer owns those steps.
   const zxEditVersion=useRef(0)
@@ -205,9 +220,15 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
   const zxConflict='工作簿已被手动修改，智询已停止写入。请重新选择单元格后再试。'`)
     change('    runStartingRef.current = true',`    if(workbookOpeningRef.current||!lazyWorkbookRef.current||saveGateRef.current.busy)return
     zxExpireUndo()
+    const workbook=univerRef.current?.univerAPI.getActiveWorkbook()
+    if(!workbook)return
+    const selected=aiScopeDismissed?null:aiScope
+    zxSheetGrant.current={authority:sheetAuthority(instruction),book:lazyWorkbookRef.current,
+      original:new Set(workbook.getSheets().map(sheet=>sheet.getSheetId())),
+      active:selected?.sheetId??workbook.getActiveSheet().getSheetId(),range:selected?.a1??''}
     zxRun.current={active:true,changed:false,applying:false}
     runStartingRef.current = true`)
-    change('    const applies = aiApplyPromisesRef.current','    zxRun.current.active=false\n    if(zxRun.current.changed)setMessage(zxConflict)\n    const applies = aiApplyPromisesRef.current')
+    change('    const applies = aiApplyPromisesRef.current','    zxRun.current.active=false\n    zxSheetGrant.current=null\n    if(zxRun.current.changed)setMessage(zxConflict)\n    const applies = aiApplyPromisesRef.current')
     change('          const finalText = truncated','          const finalText = zxRun.current.changed ? zxConflict : truncated')
     change('  function handleNewChat(): void {',`  function handleNewChat(): void {
     if(zxRun.current.active){setMessage('请先停止生成。');return}`)

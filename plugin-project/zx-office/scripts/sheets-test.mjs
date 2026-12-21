@@ -21,6 +21,10 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
     if(!process.argv.includes('--formula-cache'))await page.waitForTimeout(1200)
     console.log('Opened',await title.innerText(),(await frame.locator('body').innerText()).slice(0,200))
     assert.match(await frame.locator('.ai-panel-title').innerText(),/智询/)
+    if(process.argv.includes('--authority')){
+      const {verifySheetAuthority}=await import('./sheets-authority-test.mjs')
+      return await verifySheetAuthority({page,frame,grid,title,out,click,live})
+    }
     if(process.argv.includes('--starters')){
       const {verifyStarters,verifyWeeklyPlan}=await import('./sheets-starters-test.mjs')
       if(live&&!process.argv.includes('--starter-chart'))return await verifyWeeklyPlan({page,frame,grid,out,click})

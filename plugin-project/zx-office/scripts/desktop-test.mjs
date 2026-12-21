@@ -233,7 +233,7 @@ try {
     console.log('PASS preview entered with blank key, no backend and no stored credential')
   }
   page.setDefaultTimeout(20000)
-  let memoryCode
+  let memoryCode,desktopCacheSource
   if(process.argv.includes('--memory')){
     assert.ok(live&&process.argv.includes('--sessions'))
     // A fresh welcome profile may not have initialized its automatic workspace yet.
@@ -752,6 +752,7 @@ try {
       await action('保存')
       await page.locator('.zx-book-title').getByText('未保存').waitFor({state:'hidden'})
       assert.deepEqual(await savedAmount(target),{formula:'B2*20',cached:'120'})
+      desktopCacheSource=target
       await action('新建')
       await saved.waitFor({state:'hidden'})
       await action('最近工作簿')
@@ -762,6 +763,13 @@ try {
       assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
       assert.equal(await sheet.locator('.ai-starter').count(),0)
       console.log('PASS installed Excel live edit, recalc 120, history and recent reopen')
+      if(process.argv.includes('--authority')){
+        const {verifySheetAuthority}=await import('./sheets-authority-test.mjs')
+        await action('新建')
+        await saved.waitFor({state:'hidden'})
+        await verifySheetAuthority({page,frame:sheet,grid,title:page.locator('.zx-book-title'),
+          out:resolve(import.meta.dirname,'../.evidence'),click:action,live})
+      }
       if(process.argv.includes('--starters')){
         const {verifyWeeklyPlan}=await import('./sheets-starters-test.mjs')
         await action('新建')
@@ -781,6 +789,11 @@ try {
     await goHome(page)
     await action('返回智询')
     await page.locator('.zx-sheets-frame').waitFor({state:'hidden'})
+    if(process.argv.includes('--query-cache')){
+      assert.ok(integrated&&live&&desktopCacheSource)
+      const {verifyChatCache}=await import('./sheets-authority-test.mjs')
+      await verifyChatCache(page,desktopCacheSource,profile)
+    }
     if(!await entry.isVisible())await drawer.getByRole('button',{name:/^(工作台|Worktable)$/}).click()
     console.log('PASS desktop Excel, selection, return, native save as, open, formula 80',name)
   }

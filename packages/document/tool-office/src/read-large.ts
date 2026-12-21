@@ -8,6 +8,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FileAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { FsError } from '@deepseek-ai/dsh-fs'
+import { OfficeKitError, OfficeSourceKey } from '@deepseek-ai/dsh-office-kit'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-tool-present/types'
 import { defineTool, type ToolActivationContext, type ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -100,6 +101,38 @@ async function inStaging<T>(ctx: Context, root: string, run: (directory: string)
   }
 }
 
+interface WorkbookReport extends Record<string, unknown> {
+  formulaCheck?: { status: string; locations: string[]; message?: string }
+}
+
+/** Only the private snapshot already authorized by sourceFile may be recalculated. */
+async function querySnapshot(ctx: Context, exec: ToolExecution, python: string, command: string[],
+  sourceKey: string, workbook: string, size: number, stage: string): Promise<WorkbookReport> {
+  const result = JSON.parse(await invoke(exec, python, command)) as WorkbookReport
+  if (result.formulaCheck?.status !== 'needsRecalculation') return result
+  const kit = ctx.get('officeKit')
+  if (kit !== undefined) {
+    try {
+      const bytes = await kit.recalculateForQuery({
+        key: OfficeSourceKey(sourceKey), version: sourceKey, bytes: size,
+        async read(signal, limit) {
+          if (size > limit) throw new OfficeKitError('input-too-large', 'Workbook exceeds the calculation limit')
+          return { bytes: await readFile(workbook, { signal }), version: sourceKey }
+        },
+      }, exec.signal)
+      const calculated = join(stage, 'recalculated.xlsx')
+      await writeFile(calculated, bytes, { signal: exec.signal, flag: 'wx' })
+      return JSON.parse(await invoke(exec, python, [...command, '--calculated', calculated])) as WorkbookReport
+    } catch (error) {
+      exec.signal.throwIfAborted()
+      ctx.logger.warn('Workbook formula verification failed (%s)', error instanceof Error ? error.name : 'unknown')
+    }
+  }
+  result.formulaCheck.status = 'blocked'
+  result.formulaCheck.message = '无法核验公式结果，未统计或导出。请在 Excel 中检查所列位置。'
+  return result
+}
+
 interface Segment { location: string; text: string; truncated?: boolean; status?: 'no-text-layer' }
 interface ScopeFilter { column: string; value: string | number }
 
@@ -126,7 +159,7 @@ export function registerLargeOfficeReads(ctx: Context, runtime: string, when: (c
   })
   ctx.tools.register(defineTool({
     name: 'office_workbook_query',
-    description: 'Analyze every matching row of an uploaded XLSX. Query the records table with a read-only SQLite SELECT; original headers are column names, _sheet and _row give the exact source location. Omit query for file schema; supply output to deliver a new XLSX/CSV. In follow-ups use the same workbook and carry forward previous filters.',
+    description: 'Analyze every matching row of an uploaded XLSX. Query the records table with a read-only SQLite SELECT; original headers are column names, _sheet and _row give the exact source location. Omit query for file schema; supply output to deliver a new XLSX/CSV. In follow-ups use the same workbook and carry forward previous filters. If formulaCheck is blocked, report the affected cells and reason. Never answer from saved caches or claim an export.',
     parameters: {
       input,
       headerRow: { type: 'integer', description: 'First row with table headers. Defaults to row 1.' },
@@ -171,8 +204,9 @@ export function registerLargeOfficeReads(ctx: Context, runtime: string, when: (c
         }
         const output = args.output === undefined ? undefined : join(stage, args.output)
         if (output !== undefined) command.push('--export', output)
-        const report = JSON.parse(await invoke(exec, python, command)) as Record<string, unknown>
+        const report = await querySnapshot(ctx, exec, python, command, sourceKey, workbook, source.bytes.byteLength, stage)
         report.file = source.name
+        if (report.formulaCheck && report.formulaCheck.status !== 'verified') return { data: JSON.stringify(report) }
         if (output !== undefined && destination !== undefined && args.output !== undefined) {
           const current = await exportDirectory(ctx, exec, source.cwd, args.output)
           if (current.targetKey !== destination.targetKey) throw new FsError('The workspace changed during export', 'FS_SANDBOX_DENIED')

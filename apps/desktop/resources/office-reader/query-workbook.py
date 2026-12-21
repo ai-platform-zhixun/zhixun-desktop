@@ -1,10 +1,12 @@
-"""Query stored Excel values and export source-located results without changing the workbook."""
+"""Query authorized Excel snapshots. Never aggregate an unverified formula cache."""
 
 import argparse
 import csv
 import datetime
 import json
 import re
+import runpy
+import tempfile
 import sqlite3
 import sys
 import time
@@ -67,15 +69,61 @@ def to_value(cell):
     return value
 
 
-def populate(connection, source, header_row):
+class FormulaCheck:
+    """Collect affected SQL columns, with bounded examples for the employee."""
+
+    def __init__(self):
+        self.columns = {}
+        self.locations = []
+        self.count = 0
+        self.reason = None
+        self.needed = False
+
+    def record(self, cell, sheet, column):
+        address = f"{sheet}!{cell.coordinate}"
+        self.columns.setdefault(column.lower(), address)
+        if len(self.locations) < 8:
+            self.locations.append(address)
+        self.count += 1
+        if cell.data_type == "e":
+            self.reason = f"{address} 存在错误值，无法可靠统计。"
+        elif not isinstance(cell.value, str) or re.search(
+                r"\[[^]]+\][^!]*!|\b(?:WEBSERVICE|RTD|DDE|STOCKHISTORY)\s*\(|\|[^!]+!", cell.value, re.I):
+            self.reason = f"{address} 依赖外部数据或特殊公式，需在 Excel 中核对。"
+
+    def requires(self, name):
+        if name and name.lower() in self.columns:
+            self.needed = True
+            address = self.columns[name.lower()]
+            if address not in self.locations:
+                self.locations[-1] = address
+            return True
+        return False
+
+    def report(self):
+        status = "blocked" if self.reason else "needsRecalculation"
+        return {"status": status, "locations": self.locations, "count": self.count,
+                "message": self.reason or "公式结果尚未核验，请重算授权副本。不能以旧缓存、空值或零作答。"}
+
+
+def populate(connection, source, header_row, check):
     inspect_archive(source)
-    source_book = load_workbook(source, read_only=True, data_only=True, keep_links=False)
+    # On the first pass retain formula identities, including formulas without
+    # cached values. Only a verified copy may be opened in data_only mode.
+    source_book = load_workbook(source, read_only=True, data_only=check is None, keep_links=False)
     sheets = []
     fields = {}
     total_rows = 0
     query_table = 'CREATE TABLE records ("_sheet" TEXT NOT NULL, "_row" INTEGER NOT NULL)'
     connection.execute(query_table)
     try:
+        if check is not None:
+            if getattr(source_book.calculation, "calcMode", None) == "manual":
+                check.reason = "工作簿启用了手动计算，请在 Excel 中核对后提供已确认的数值。"
+            with zipfile.ZipFile(source) as archive:
+                if any(name.startswith(("xl/externalLinks/", "xl/queryTables/")) or
+                       name in ("xl/connections.xml", "xl/vbaProject.bin") for name in archive.namelist()):
+                    check.reason = "工作簿含外部依赖或宏，未自动重算，请在 Excel 中核对。"
         for sheet in source_book.worksheets:
             if sheet.sheet_state != "visible":
                 continue
@@ -84,6 +132,9 @@ def populate(connection, source, header_row):
             header = next(iterator, ())
             if len(header) > MAX_COLUMNS:
                 raise ValueError(f"Too many columns in {sheet.title}")
+            for cell in header:
+                if cell.data_type in ("f", "e"):
+                    raise ValueError(f"{sheet.title}!{cell.coordinate} 表头包含公式或错误，请指定固定表头行。")
             keys = column_keys([cell.value for cell in header])
             if not keys:
                 continue
@@ -102,7 +153,13 @@ def populate(connection, source, header_row):
             for source_row, cells in enumerate(iterator, header_row + 1):
                 if any(cell.value is not None for cell in cells[len(keys):]):
                     raise ValueError(f"Missing column headers in {sheet.title}, row {source_row}")
-                values = [to_value(cell) for cell in cells[:len(keys)]]
+                values = []
+                for key, cell in zip(keys, cells):
+                    if check is not None and cell.data_type in ("f", "e"):
+                        check.record(cell, sheet.title, key)
+                        values.append(None)
+                    else:
+                        values.append(to_value(cell))
                 errors += sum(cell.data_type == "e" for cell in cells)
                 if all(cell.value is None for cell in cells):
                     continue
@@ -175,14 +232,40 @@ def export_rows(path, columns, rows):
 
 
 def summarize(args):
+    check = FormulaCheck()
+    result = run_query(args, args.source, check)
+    if not check.needed:
+        return result
+    result["formulaCheck"] = check.report()
+    calculated = getattr(args, "calculated", None)
+    if check.reason or not calculated:
+        return result
+    # The host supplies its private recalculation of the exact authorized bytes.
+    # Keep the original layout, identifiers and literal cells, accepting only
+    # matching formula definitions from the engine output.
+    merge = runpy.run_path(str(Path(__file__).with_name("edit-office-region.py")))["merge_formula_caches"]
+    with tempfile.TemporaryDirectory(prefix="office-query-") as directory:
+        merged = Path(directory) / "verified.xlsx"
+        receipt = merge(args.source, calculated, merged, result["sheets"][0]["sheet"], "A1")
+        if receipt["unverified"] or receipt["errors"] or receipt["verified"] < check.count:
+            result["formulaCheck"].update(status="blocked", locations=receipt.get("issues") or check.locations,
+                                          message="重算结果有错误、缺失或公式发生变化，未统计或导出。请在 Excel 中核对。")
+            return result
+        verified = run_query(args, merged, None)
+        verified["formulaCheck"] = {"status": "verified", "count": receipt["verified"]}
+        return verified
+
+
+def run_query(args, source, check):
     started = time.monotonic()
     if not 1 <= args.header_row <= 100:
         raise ValueError("Header row must be between 1 and 100")
     with closing(sqlite3.connect(":memory:")) as connection:
         connection.execute("PRAGMA temp_store=MEMORY")
-        sheets, total = populate(connection, args.source, args.header_row)
+        sheets, total = populate(connection, source, args.header_row, check)
         result = {"file": args.source.name, "sheets": sheets, "rowsScanned": total,
-                  "valueSource": "Stored values including cached formula results; empty values and formula errors are null."}
+                  "valueSource": "Source values; saved formula caches are not trusted." if check is not None
+                  else "Source values and matching recalculated formulas from an authorized snapshot."}
         if args.scope_file is not None:
             scope = json.loads(args.scope_file.read_text(encoding="utf-8-sig"))
             exposed = {"_sheet", "_row", *(key for sheet in sheets for key in sheet["columns"])}
@@ -192,6 +275,8 @@ def summarize(args):
                    or item["column"] not in exposed or not isinstance(item["value"], (str, int, float))
                    for item in scope):
                 raise ValueError("Scope contains an unknown column or unsupported value")
+            if check is not None and any(check.requires(item["column"]) for item in scope):
+                return result
             predicates = " AND ".join(quote(item["column"]) + " IS ?" for item in scope)
             connection.execute("DELETE FROM records WHERE NOT (" + predicates + ")", [item["value"] for item in scope])
             result["rowsInScope"] = connection.execute("SELECT COUNT(*) FROM records").fetchone()[0]
@@ -200,9 +285,19 @@ def summarize(args):
             if len(args.query) > 4000:
                 raise ValueError("Query is longer than 4,000 characters")
             deadline = time.monotonic() + 8
-            connection.set_authorizer(authorize)
+            def guard(operation, first, second, database, trigger):
+                if check is not None and operation == sqlite3.SQLITE_READ and check.requires(second):
+                    return sqlite3.SQLITE_DENY
+                return authorize(operation, first, second, database, trigger)
+
+            connection.set_authorizer(guard)
             connection.set_progress_handler(lambda: int(time.monotonic() >= deadline), 8000)
-            cursor = connection.execute(args.query)
+            try:
+                cursor = connection.execute(args.query)
+            except sqlite3.DatabaseError:
+                if check is not None and check.needed:
+                    return result
+                raise
             columns = [item[0] for item in cursor.description]
             if len(columns) > MAX_COLUMNS:
                 raise ValueError("Query returned too many columns")
@@ -227,6 +322,7 @@ def main():
     parser.add_argument("--query-file", type=Path)
     parser.add_argument("--scope-file", type=Path)
     parser.add_argument("--export", type=Path)
+    parser.add_argument("--calculated", type=Path, help="Host-generated recalculation of this snapshot")
     args = parser.parse_args()
     if args.export is not None and args.query_file is None:
         parser.error("--export requires --query-file")

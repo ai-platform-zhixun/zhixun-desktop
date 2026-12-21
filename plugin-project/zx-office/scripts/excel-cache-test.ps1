@@ -14,35 +14,30 @@ $formula=if($orders){'=SUM(D2:D4)'}else{'=B2*20'}
 $expected=if($orders){85}else{120}
 $query=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..\..\apps\desktop\resources\office-reader\query-workbook.py").Path
 
-# Use the host's own query path before Excel opens the file. Never persist a recalculated cache.
+# Inspect the original independently. The query accepts only a separately recalculated copy.
 $probe=@'
 import argparse, json, runpy, sys
 from pathlib import Path
 from zipfile import ZipFile
 from xml.etree import ElementTree
 
-source, query, cell = sys.argv[1:]
+source, query, cell, calculated = sys.argv[1:]
 with ZipFile(source) as archive:
     root = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
     target = root.find(f'.//{{*}}c[@r="{cell}"]')
     cache = target.findtext("{*}v")
     formula = target.findtext("{*}f")
 sql = 'SELECT _sheet, _row, "金额" FROM records WHERE _row=' + cell[1:]
-result = runpy.run_path(query)["summarize"](argparse.Namespace(
-    source=Path(source), header_row=1, query=sql, scope_file=None, export=None))
+summarize = runpy.run_path(query)["summarize"]
+args = argparse.Namespace(source=Path(source), header_row=1, query=sql, scope_file=None, export=None)
+assert summarize(args)["formulaCheck"]["status"] == "needsRecalculation"
+args.calculated = Path(calculated)
+result = summarize(args)
+assert result["formulaCheck"]["status"] == "verified", result.get("formulaCheck")
 row, = result["rows"]
 print(json.dumps(dict(cached=cache, formula=formula, queried=row[2])))
 '@
-# Pass the script as UTF-8 to Python on both English and Chinese Windows.
-$previousEncoding=$OutputEncoding
-try {
-  $OutputEncoding=[Text.UTF8Encoding]::new($false)
-  $json=$probe | & $Python -X utf8 -B - $file.FullName $query $address
-  if ($LASTEXITCODE) {throw 'Workbook query failed'}
-  $read=$json | ConvertFrom-Json
-} finally {
-  $OutputEncoding=$previousEncoding
-}
+$calculated=Join-Path $root ("recalculated-"+[guid]::NewGuid().ToString('N')+".xlsx")
 $excel=$books=$book=$sheets=$sheet=$cell=$null
 try {
   $excel=New-Object -ComObject Excel.Application
@@ -53,13 +48,26 @@ try {
   $book=$books.Open($file.FullName,0,$true)
   if (!$book.ReadOnly) {throw 'Expected a read-only workbook'}
   $excel.CalculateFullRebuild()
+  $book.SaveCopyAs($calculated)
+  $previousEncoding=$OutputEncoding
+  try {
+    $OutputEncoding=[Text.UTF8Encoding]::new($false)
+    $json=$probe | & $Python -X utf8 -B - $file.FullName $query $address $calculated
+    if ($LASTEXITCODE) {throw 'Workbook query failed'}
+    $read=$json | ConvertFrom-Json
+  } finally {
+    $OutputEncoding=$previousEncoding
+  }
   $sheets=$book.Worksheets
   $sheet=$sheets.Item(1)
   $cell=$sheet.Range($address)
   $result=[ordered]@{File=$Sample; SHA256=$hash; Version=$excel.Version; Cell=$address; Formula=$cell.Formula
     Excel=$cell.Value2; Cached=$read.cached; Query=$read.queried; Expected=$expected}
 } finally {
-  try {if($book){$book.Close($false)}} finally {
+  try {
+    if($book){$book.Close($false)}
+  } finally {
+    if(Test-Path -LiteralPath $calculated){Remove-Item -LiteralPath $calculated}
     if($excel){$excel.Quit()}
     foreach($item in @($cell,$sheet,$sheets,$book,$books,$excel)){
       if($null -ne $item){[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($item)}

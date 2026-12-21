@@ -33,6 +33,7 @@ zhixun-desktop/
 | --- | --- |
 | 从哪里进入办公编辑器，怎样接着上次的工作 | [会话、搜索与模型](plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) · [三端回访验收](plugin-project/zx-office/docs/verification/OFFICE-CONVERSATIONS.md) |
 | 如何验证文件编辑结果 | [办公设计目录](plugin-project/zx-office/docs/README.md) · [Excel 与 PPT 的编辑及恢复](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) |
+| 主聊如何核对 Excel 公式 | [授权副本重算与只读核对](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md#公式查询与只读授权) · 使用配套客户端的查询工具及 OfficeKit。仅更新插件无法改变旧客户端读取缓存的行为。 |
 | 数图作品怎样组织和验收 | [产品设计](plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) · [画布验收](plugin-project/zx-visual-workbench/docs/CANVAS-ACCEPTANCE.md) |
 | 代码知识如何部署、撤权和回滚 | [工程交付索引](plugin-project/zx-code-workbench/docs/README.md) · [部署与回滚](plugin-project/zx-code-workbench/docs/部署与回滚.md) |
 | 怎样从数据库归纳业务规则，供主会话和工作台查询 | [业务本体工作台 PRD](plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md) · [开发版运行和验收](plugin-project/zx-data-workbench/README.md)。[两种入口](plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md#主会话和工作台怎样共用知识)。0.1.3 仅供隔离对照。[QwenPaw-Data 服务端与独立客户端方案](plugin-project/zx-data-workbench/docs/development.md#服务端方案的客户端封装计划)待实施，未预装。 |
