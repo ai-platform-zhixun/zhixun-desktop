@@ -86,7 +86,7 @@ describe('main panel selection', () => {
     const { store, actions } = createLayoutStore().create()
     const layout = () => store.getSnapshot().layoutInfo
     actions.setSidebar(360)
-    for (const id of ['wt-development-sample', 'zx-code-workbench', 'zx-governance', 'zx-visual-workbench', 'zx-office']) {
+    for (const id of ['wt-development-sample', 'zx-code-workbench', 'zx-governance', 'zx-data-workbench', 'zx-visual-workbench', 'zx-office']) {
       const workbench = id as MainPanelId
       actions.selectPanel(workbench)
       expect(layout().panelSidebarOpen, id).toBe(false)

@@ -1,0 +1,4 @@
+- insert:
+    - id: zx-data-workbench
+      name: zx-data-workbench
+      config: {}

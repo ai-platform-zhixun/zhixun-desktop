@@ -1,0 +1,38 @@
+# 业务本体工作台
+
+[产品需求](docs/DATA-WORKBENCH-PRD.md) · [开发与验收](docs/development.md)
+
+Windows x64 开发验证包。安装后从智询工作台列表打开。只允许合成材料，不用于生产。
+
+## 使用
+
+Windows x64 选择兼容的智询开发版，在主页面的工作台列表中打开“业务本体工作台”。未显示时先展开“更多工作台”。图标为三个相连的蓝、绿、紫节点。开发包随附读取引擎。运行时不要求其他工作台、外部 Python 或单独启动目录服务。
+
+1. 载入六表样本，或使用仅有读取权限的本机 PostgreSQL 账号输入数据库、模式和表名。也可导入 OpenMetadata Table 精简快照。换源成功会覆盖当前草稿。
+2. 有宿主模型时预览要提交的结构，确认后开始归纳。对比对象名、定义、来源与角色。没有模型时用规则草稿手工完成。
+3. 选择一个对象，在右侧修改定义和关系。可将客户档案并入客户。切换“来源表”查看主键和实际外键。业务关系均是候选。
+4. 保存并重开。只有内置样本启用固定公式核对。比较 code 与 id 两条路径，确认客户 A 和 B 的金额是否与凭证相符。
+
+## 开发环境
+
+本机已具备 Node.js 24、Windows x64、Python 3.13、智询仓库依赖和预先核验的本地开源构建输入。构建不拉取网络资源。代码不依赖相邻插件的源码或服务。
+
+```powershell
+Set-Location D:\AI_Project\zhixun-desktop\plugin-project\zx-data-workbench
+$env:ZX_ONTO_RESOURCES='D:\AI_Project_Dev\智询设计\数据知识工作台原型'
+pwsh -File scripts/worker.ps1
+npm.cmd run pack:release
+node ../../node_modules/typescript/bin/tsc -p tsconfig.json
+npm.cmd test
+node tests/integration.mjs
+npm.cmd run dev
+```
+
+预览默认在本机 4179 端口打开服务，浏览器访问本机回环地址即可。预览与智询客户端使用相同组件和后端，分别保存草稿。默认关闭独立预览模型。在隔离环境设置 ZX_ONTO_SAMPLE_AI=1 且进程有已授权的 MIMO_API_KEY 时，只可对内置合成样本启用该预览模型。正式客户端通过宿主选取模型，插件不读取模型密钥。预览时可运行 `python -X utf8 tests/browser.py`。该脚本会替换本机预览草稿，仅限测试环境。
+
+## 构建输入
+
+- 本地工具目录沿用固定版本的 KnowFlow Analytics Python 源码、ModelGraph、布局、画布样式、UI 适配及 JS 依赖锁。上游提交 921cb75d8a354d6b03b56fb7325b97b05caced50。构建时适配节点图例与多行定义高度。运行时不加载旧研究程序。
+- OpenMetadata 6818e729e4f0ff4f9cc59d7b128f64ae9a440627 的离线 Schema 子集以本地核验文件为准。目录中的表只接受已裁剪且通过校验的结构。快照中的描述、行数据、扩展约束不进入本体。
+- Ontologiq 5a087250f5ee0c7ab354d27fbafd53694a8ec366 的 packages/core/src/ontologiq/data_tests.py 存于工具目录 ontology-dev。scripts/prepare.py 检查 SHA-256 并提取三个 SQL 检查及其必要辅助函数。检查只供合成测试。PostgreSQL 适配使用工具目录 ontology-dev/pg 中的 psycopg 3.3.10 二进制驱动。
+- 构建资源按本机开发资料规则单独存放。新机器须先取得该离线构建输入，Git 检出本身不能重建程序。正式分发前还需完成传递依赖许可清单、签名与升级验收。

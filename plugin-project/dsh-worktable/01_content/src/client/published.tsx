@@ -107,6 +107,16 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
     icon: <span style={{ fontFamily: 'monospace', fontSize: '0.75em' }}>&lt;/&gt;</span>,
   },
   {
+    id: 'zx-data-workbench',
+    name: 'published.ontology.name',
+    icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
+      <path d="M12 5 5 18h14L12 5Z" fill="none" stroke="#4084B2" strokeWidth="2.2" strokeLinejoin="round"/>
+      <rect x="8" y="1" width="8" height="8" rx="2" fill="#3478E5"/>
+      <circle cx="5" cy="18" r="4" fill="#00AA96"/>
+      <circle cx="19" cy="18" r="4" fill="#8266DC"/>
+    </svg>,
+  },
+  {
     id: 'zx-governance',
     name: 'published.governance.name',
     icon: <svg width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block' }}>
