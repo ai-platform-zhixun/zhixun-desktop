@@ -16,6 +16,12 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     })
     await page.waitForTimeout(800)
     const box = await locator.boundingBox()
+    if (name.startsWith('busy-')) {
+      box.x -= 90
+      box.width += 100
+      box.y -= 8
+      box.height += 60
+    }
     if (name.startsWith('partial')) {
       box.y = Math.max(0,box.y - 50)
       box.height += 100
@@ -31,7 +37,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
   await html.evaluate(() => {
     const listeners = new Set()
     const mock = window.writerTest = {
-      attempts: 0, cancelled: 0, requestId: '', mode: '',
+      attempts: 0, cancelled: 0, followupTools: 0, requestId: '', mode: '',
       send(chunk, requestId = mock.requestId) {
         for (const listener of listeners) listener({requestId, ...chunk})
       },
@@ -45,13 +51,13 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
       async aiStream({requestId, messages, tools}) {
         mock.requestId = requestId
         const send = chunk => mock.send(chunk, requestId)
-        // Once the selection moves, the next model call no longer has a write tool.
+        // A stale selection may stop the loop immediately. No later request may have tools.
         if (mock.mode === 'changed-selection') {
           if (!document.documentElement.hasAttribute('data-test-await-tool')) {
             if (tools.some(tool=>tool.name==='replace_selection')) document.documentElement.setAttribute('data-test-await-tool','')
             return
           }
-          mock.followupTools=tools.length
+          mock.followupTools+=tools?.length??0
           send({type:'delta',text:'未执行修改。'})
           send({type:'done'})
           return
@@ -125,6 +131,17 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
     await page.keyboard.press('Shift+ArrowRight')
     await send('changed-selection')
     await frame.locator('html[data-test-await-tool]').waitFor({state:'attached'})
+    const label=frame.locator('.ai-busy-label').filter({hasText:'智询处理中'}).first()
+    for(const scheme of ['dark','light']){
+      await page.emulateMedia({colorScheme:scheme})
+      await frame.locator(scheme==='dark'?'.ai-busy-layer.dark':'.ai-busy-layer:not(.dark)').first().waitFor()
+      await label.waitFor({timeout:4000})
+      const colors=await label.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color])
+      assert.deepEqual(colors,scheme==='dark'
+        ? ['rgb(87, 40, 24)','rgb(255, 213, 185)']
+        : ['rgb(255, 227, 209)','rgb(134, 45, 19)'],scheme+' Word busy label')
+      await capture(label,'busy-'+scheme)
+    }
     await editor.focus()
     await page.keyboard.press('Control+End')
     await html.evaluate(()=>{
@@ -133,6 +150,7 @@ export async function verifyRecovery({app, page, frame, editor, composer, click,
       mock.send({type:'done'})
     })
     await done()
+    await label.waitFor({state:'hidden',timeout:4000})
     assert.equal(await html.evaluate(()=>window.writerTest.followupTools),0)
     assert.equal(await attempts(),0)
     assert.equal(await editor.innerText(),initial)

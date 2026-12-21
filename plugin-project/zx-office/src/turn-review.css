@@ -1,3 +1,18 @@
+/* Word paints this overlay outside the document. Follow the paper, even when
+   the user chooses a paper colour independently of the toolbar theme. */
+.ai-busy-frame {
+  --ai-busy-tag: #ffe3d1;
+  --ai-busy-tag-text: #862d13;
+  --ai-busy-line: rgb(221 77 21 / 62%);
+  --ai-busy-fill: rgb(252 111 31 / 8%);
+}
+.ai-busy-layer.dark .ai-busy-frame {
+  --ai-busy-tag: #572818;
+  --ai-busy-tag-text: #ffd5b9;
+  --ai-busy-line: rgb(255 155 87 / 75%);
+  --ai-busy-fill: rgb(255 155 87 / 11%);
+}
+
 .review-pane .review-pane-summary {
   grid-template-columns: repeat(3, auto max-content);
   gap: 3px 6px;
