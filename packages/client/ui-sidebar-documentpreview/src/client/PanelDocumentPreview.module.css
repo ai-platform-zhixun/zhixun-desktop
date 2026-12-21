@@ -1,0 +1,39 @@
+.panel {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 100%;
+  min-width: min(290px, 95vw);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base);
+  border-inline-start: 1px solid var(--dsw-alias-border-subtle);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  min-height: 42px;
+}
+
+.header strong {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.error {
+  margin: 16px;
+}

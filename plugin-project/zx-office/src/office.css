@@ -116,17 +116,3 @@
 .zx-office .zx-status [role=status]{min-height:0;padding:0;background:none;border:0}
 .zx-word-open{font:inherit;font-size:12px;white-space:nowrap;cursor:pointer;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:6px;padding:4px 8px}
 .zx-word-open:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
-
-.zx-attachment-preview{position:absolute;inset-block:0;right:0;z-index:3;min-width:min(290px,95vw);border-left:1px solid var(--border);background:var(--paper)}
-.zx-attachment-preview.zx-floating{position:fixed;width:min(420px,95vw)}
-.zx-attachment-preview :is(header,footer){display:flex;align-items:center;gap:8px;padding:10px 14px}
-.zx-attachment-preview header{border-bottom:1px solid var(--border)}
-.zx-attachment-preview header div{flex:1;min-width:0}
-.zx-attachment-preview strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
-.zx-attachment-preview small{display:block;margin-top:4px;color:var(--muted);font-size:12px}
-.zx-attachment-preview header button{font-size:22px;line-height:1}
-.zx-attachment-preview article{flex:1;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;padding:18px 6%;user-select:text;overscroll-behavior:contain}
-.zx-attachment-preview article img{display:block;margin:auto;max-width:none}
-.zx-attachment-preview :is([role=status],[role=alert]){padding:20px;line-height:1.7;color:var(--muted)}
-.zx-attachment-preview footer{border-top:1px solid var(--border);justify-content:center}
-.zx-attachment-preview footer button{font-variant-numeric:tabular-nums;font-size:14px}

@@ -32,9 +32,12 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
   })
   useEffect(()=>{revision.current++},[policy,only,busy])
   const request=(op:string,data={})=>window.desktop.zxHistory({op,draft,workspace,file:filePath||null,...data})
+  const readTicket=async(id:string)=>Uint8Array.from(atob(await request('sources-read',{id})),c=>c.charCodeAt(0)).buffer
+  async function sourceFile(source:Source){
+    return source.file??new File([await readTicket(source.zxTicket!)],source.name)
+  }
   async function read(source:Source){
-    const file=source.file??new File([Uint8Array.from(atob(await request('sources-read',{id:source.zxTicket})),c=>c.charCodeAt(0))],source.name)
-    const m=await readMaterial(file,filePath)
+    const m=await readMaterial(await sourceFile(source),filePath)
     if(m.digest!==source.digest)throw Error('附件已变化，请重新添加。')
     return m
   }
@@ -142,8 +145,8 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       const {port1,port2}=new MessageChannel()
       preview.current={path:card.path,port:port1}
       parent.postMessage({type:'zx-word:preview',name:card.name},host!,[port2])
-      void previewContent(card,items,read,image,window.desktop.readAttachment)
-        .then(content=>port1.postMessage(content))
+      void previewContent(card,items,async source=>(await sourceFile(source)).arrayBuffer(),image,readTicket,window.desktop.readAttachment)
+        .then(content=>port1.postMessage(content,'data' in content?[content.data]:[]))
         .catch(()=>port1.postMessage({error:true}))
     }
     return <button type="button" className="zx-attachment-open" aria-label={'预览 '+card.name}

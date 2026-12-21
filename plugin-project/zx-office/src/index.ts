@@ -12,6 +12,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
 import {catalog} from './catalog.ts'
+import {renderAttachment,type PreviewEngine} from './attachment-render.ts'
 import {previewParts} from './read-only.ts'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -21,6 +22,7 @@ declare const OFFICE_VERSION: string
 export const name = 'zx-office'
 export const inject = ['connection']
 type Host = ModelHost & WordHost & DeliveryHost & {
+  get(service:'officeKit'):PreviewEngine|undefined
   get(service:'skills'):SkillRegistry|undefined
   get(service: 'connection'): { fetch: { register(route: {
     path: string; methods: ['POST']; requestBody: 'buffered'; fetch(request: Request): Promise<Response>
@@ -150,6 +152,7 @@ export function apply(ctx: Host,config:OfficeConfig={}) {
               if(['historyIds','historyOpen','historySearch'].includes(op)){
                 return reply({value:await conversationHistory(profile,ctx,words,input,signal)})
               }
+              if(op==='renderAttachment')return reply({value:await renderAttachment(ctx.get('officeKit'),input,signal)})
               if(op==='readOnly')return reply({value:await previewParts(profile,input.file,(await import('yauzl')).default)})
               if(op==='officeSkills')return reply({value:await officeSkills(config,ctx.get('skills'),input.kind,input.name)})
               if(op==='officeDiscover')return reply({value:await discoverOffice(config,ctx.get('skills'),input,signal)})

@@ -2,17 +2,19 @@
 import { useLayoutEffect } from 'react'
 import type { HostObservable, InjectFace, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { PanelDocument } from '../panel-document.ts'
 import type { SidebarSessionViewSnapshot } from '../session-views.ts'
 import type {} from '../contract/slots.ts'
 import css from './SidebarRight.module.css'
 
 /** Root-only retained Session targets and their committed mount lifetimes. */
 export interface RightbarRootInjected {
-  readonly hooks: { readonly views: HostObservable<readonly SidebarSessionViewSnapshot[]> }
+  readonly hooks: { readonly views: HostObservable<readonly SidebarSessionViewSnapshot[]>; readonly preview: HostObservable<PanelDocument | undefined> }
+  readonly closeLabel: () => string
   readonly mountView: (reference: SessionReference) => () => void
 }
 
-type RootProps = PropsRuntime<'rightbar'> & PropsRenderSlots<'rightbar.session'> & InjectFace<RightbarRootInjected>
+type RootProps = PropsRuntime<'rightbar'> & PropsRenderSlots<'rightbar.session' | 'rightbar.document'> & InjectFace<RightbarRootInjected>
 
 function SessionView({ view, visible, SessionProvider, renderSlot, mountView, width, viewportWidth, canShow }:
   Pick<RootProps, 'SessionProvider' | 'renderSlot' | 'mountView' | 'width' | 'viewportWidth' | 'canShow'>
@@ -32,7 +34,11 @@ function SessionView({ view, visible, SessionProvider, renderSlot, mountView, wi
  * @returns the foreground and retained background Sidebars.
  */
 export function RightbarRoot({ usePanelInfo, useViews, ...props }: RootProps) {
-  const visible = usePanelInfo(info => info.activePanelId === null)
+  const panel = usePanelInfo(info => info.activePanelId)
+  const visible = panel === null
+  const preview = props.usePreview(value => value)
   const views = useViews(value => value)
-  return <>{views.map(view => <SessionView key={view.sessionId} {...props} view={view} visible={visible} />)}</>
+  return <>
+    {preview && preview.panel === panel && props.renderSlot('rightbar.document', { preview, closeLabel: props.closeLabel() })}
+    {views.map(view => <SessionView key={view.sessionId} {...props} view={view} visible={visible} />)}</>
 }

@@ -39,6 +39,7 @@ import { apply as registerPdf } from './pdf/index.ts'
 import { apply as registerCode } from './code/index.ts'
 import { apply as registerOffice } from './office/index.ts'
 import { apply as registerExcel } from './excel/index.ts'
+import { PanelDocumentPreview } from './PanelDocumentPreview.tsx'
 import { Config } from '../config.ts'
 
 // Values stay package-private unless another package needs them; the plugin
@@ -129,4 +130,8 @@ export function apply(ctx: ClientContext): void {
   registerOffice(ctx, config.office)
   registerExcel(ctx, config.excel)
   registerCode(ctx)
+  ctx.effect(() => ctx.slots.inject('rightbar.document', () => ctx.slots.register({
+    name: 'rightbar.document', locale: 'sidebarPdf',
+    inject: () => ({ imageText: ctx.locale.bind('sidebarImage'), officeText: ctx.locale.bind('sidebarOffice') }),
+  }, PanelDocumentPreview)), 'ui-sidebar-documentpreview: foreground panel documents')
 }

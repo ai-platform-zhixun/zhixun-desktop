@@ -3,7 +3,7 @@ import { officeAddress, recentFiles } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
-import {AttachmentSidebar,type SidebarLayout} from './attachment-sidebar'
+import {openAttachment,type PanelPreview} from './attachment-bridge'
 import { FilePanel } from './sheets'
 import {ReadOnly} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
@@ -15,7 +15,8 @@ import { askRecovery, askBeforeNew } from './recovery-dialog'
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces','uiWorkspace']
 type Context = WordClient & {
-  layout: SidebarLayout & { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
+  get(service:'sidebarPanelPreview'):PanelPreview|undefined
+  layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
     register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
@@ -268,6 +269,17 @@ export function apply(ctx: Context) {
     const [openingKey,setOpeningKey]=useState<string>()
     const [preview,setPreview]=useState<Recent>()
     const [issue,setIssue]=useState('')
+    useEffect(()=>{
+      if(kind!=='docs')return
+      let close:(()=>void)|undefined
+      views.docs.onPreview=(name,port)=>{
+        const service=ctx.get?.('sidebarPanelPreview')
+        if(!service?.open){port.close();setIssue('请更新智询客户端后再预览附件。');return}
+        try{close=openAttachment(service,name,port)}
+        catch{setIssue('请返回文档工作台重试。')}
+      }
+      return ()=>{views.docs.onPreview=undefined;close?.()}
+    },[kind])
     const busy=running
     useEffect(()=>{
       const notify=()=>update(n=>n+1)
@@ -370,8 +382,7 @@ export function apply(ctx: Context) {
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
     const unavailable=docs.problem
     const recent=unavailable?files.filter(row=>!row.recovery):files
-    return view?<><FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>
-      {view.kind==='docs'&&<AttachmentSidebar view={view} layout={ctx.layout}/>}</>:
+    return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
         <Home page={page} nav={navigate} drafts={drafts} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}

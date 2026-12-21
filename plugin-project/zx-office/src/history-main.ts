@@ -92,7 +92,18 @@ async function zxIssueSources(wc:number,files:AttachmentAddResult){
       rejected:[...files.rejected,error instanceof Error?error.message:'附件超限。']}
   }
   for(const meta of files.accepted){
-    if(!/\.(docx|txt)$/i.test(meta.name)){accepted.push(meta);continue}
+    if(!/\.(docx|txt)$/i.test(meta.name)){
+      // Other formats keep their existing send path. Only a picker grant can expose a binary preview.
+      if(/\.(pdf|xlsx?|pptx?|doc)$/i.test(meta.name)&&meta.sizeBytes<=zxLimits.bytes){
+        try{
+          const {identity,digest}=await zxSourceBytes(meta.path)
+          accepted.push({...meta,zxPreviewTicket:zxGrant(wc,{path:meta.path,identity,digest})})
+          continue
+        }catch{ /* Picking a readable text extract must not depend on binary preview. */ }
+      }
+      accepted.push(meta)
+      continue
+    }
     try{
       const {identity,digest}=await zxSourceBytes(meta.path)
       const ticket=zxGrant(wc,{path:meta.path,identity,digest})
