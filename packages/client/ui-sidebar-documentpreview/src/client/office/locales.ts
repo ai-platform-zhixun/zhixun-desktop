@@ -5,7 +5,7 @@ export const zh = {
   retry: '重试',
   viewMissingFonts: '缺失 {count} 种字体，点击查看',
   missingFontsTitle: '缺失的字体',
-  missingFontsDescription: '本次预览无法使用以下字体，预览中的文字和排版可能与原文档不同。',
+  missingFontsDescription: '本机预览无法使用以下字体，字形或分页可能与原件不同。原文件未改动。',
   missingFontsCount: '{count} 种字体',
   closeDetails: '关闭字体详情',
   unavailable: 'Office 预览不可用。请在工作区所在的主机上启用文档预览服务。',

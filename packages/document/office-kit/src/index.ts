@@ -13,6 +13,7 @@ import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { resolveKitModule } from './locate.ts'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { previewMissingFonts } from './preview-fonts.ts'
 import { OfficeKitError } from './errors.ts'
 import { OfficeKitGeneration, type OfficeSourceKey } from './identity.ts'
 import type {
@@ -390,6 +391,9 @@ export class OfficeKit extends TypertRemoteService {
       signal.throwIfAborted()
       const output = await this.runEngine(converter, inputPath, directory, request.operation, signal)
       signal.throwIfAborted()
+      if (output.kind === 'pdf' && request.extension === 'docx' && output.missingFonts.length) {
+        return { ...output, missingFonts: previewMissingFonts(bytes, output.missingFonts) }
+      }
       return output
     } catch (cause) {
       signal.throwIfAborted()

@@ -2,6 +2,7 @@
 import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { strToU8, zipSync } from 'fflate'
 import { Context } from '@deepseek-ai/cordis'
 import type { Converter, ConverterOptions } from '@deepseek-ai/libreoffice-kit'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
@@ -364,4 +365,30 @@ it('joins every converter disposal before reporting an engine cleanup failure', 
     await cleanupEntered.promise
     expect(disposed).toBe(false)
   } finally { cleanupRelease.resolve(undefined); await closing }
+})
+
+it('distinguishes unused DOCX declarations from fonts needed by actual preview content', async () => {
+  const provider = await mount()
+  const bytes = zipSync({
+    'word/document.xml': strToU8('<document><pStyle val="Title"/><rFonts ascii="Body"/><tblStyle val="Grid"/></document>'),
+    'word/header1.xml': strToU8('<x:hdr xmlns:x="urn:word"><x:rStyle x:val="Logo"/></x:hdr>'),
+    'word/footer1.xml': strToU8('<ftr><rFonts eastAsia="Footer"/></ftr>'),
+    'word/fontTable.xml': strToU8('<fonts><font name="Unused"/></fonts>'),
+    'word/styles.xml': strToU8(`<styles>
+      <style styleId="Idle"><rFonts ascii="Courier"/></style>
+      <style styleId="Title"><basedOn val="Base"/></style>
+      <style styleId="Base"><rFonts eastAsia="Title font"/></style>
+      <style styleId="Normal" default="1"><rFonts hAnsi="Default"/></style>
+      <style styleId="Logo"><rFonts ascii="Header"/></style>
+      <style styleId="Grid"><rFonts ascii="Table"/></style>
+    </styles>`),
+  })
+  const used = ['Body', 'Title font', 'Default', 'Header', 'Footer', 'Table', 'Unknown']
+  render.mockImplementationOnce(async ({ outputPath }) => {
+    await writeFile(outputPath, pdf)
+    return { backend: 'native', missingFonts: ['Unused', 'Courier', ...used] }
+  })
+  const result = await provider.convert({ ...request, source: { ...request.source, bytes: bytes.length,
+    read: async () => ({ bytes, version: 'v1' }) } })
+  expect(result.missingFonts).toEqual(used)
 })

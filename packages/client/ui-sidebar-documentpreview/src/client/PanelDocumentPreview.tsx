@@ -1,15 +1,15 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, FileTypeIcon, classifyFileType } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, FileTypeIcon, IconCloseOutlineRegular, classifyFileType } from '@deepseek-ai/dsh-client-ui-primitives'
 import { FontNotice } from './office/FontNotice.tsx'
 import { TextPages } from './text/TextBody.tsx'
 import { LoadedImage } from './image/ImageBody.tsx'
 import { ZoomViewport, zoomSurfaceClass } from './zoom/ZoomViewport.tsx'
 import { FIT_WIDTH, type ZoomPreference } from './zoom/types.ts'
 import { LoadingIndicator } from './LoadingIndicator.tsx'
+import { LazyPdfReader } from './pdf/LazyPdfBody.tsx'
 import css from './PanelDocumentPreview.module.css'
 
-const PdfReader = lazy(async () => ({ default: (await import('./pdf/pdf.tsx')).PdfReader }))
 type Props = PropsRuntime<'rightbar.document'> & PropsLocale<'sidebarPdf'> & {
   readonly imageText: PropsLocale<'sidebarImage'>['t']
   readonly officeText: PropsLocale<'sidebarOffice'>['t']
@@ -43,14 +43,14 @@ function Document({ preview, closeLabel, imageText, officeText, t }: Props): Rea
       <FileTypeIcon kind={classifyFileType(name)} size={18} />
       <strong title={name}>{name}</strong>
       {content?.kind === 'pdf' && content.missingFonts && <FontNotice fonts={content.missingFonts} t={officeText} />}
-      <Button size="sm" aria-label={closeLabel} title={closeLabel} onClick={close}>×</Button>
+      <Button variant="outline" className={css.close} icon={<IconCloseOutlineRegular />} onClick={close}>{closeLabel}</Button>
     </header>
     <div className={css.body}>
       {content === undefined ? loading : content === null ?
         <p role="alert" className={css.error}>{officeText('invalid')}</p> :
         content.kind === 'unavailable' ? <p role="alert" className={css.error}>{content.message}</p> :
         content.kind === 'pdf' ? <Suspense fallback={loading}>
-          <PdfReader data={content.data} view={{ page, zoom }} pageVisible={setPage} setPreference={setZoom}
+          <LazyPdfReader data={content.data} view={{ page, zoom }} pageVisible={setPage} setPreference={setZoom}
             signal={signal} scrollportRef={scrollport} ZoomViewport={ZoomViewport} zoomSurfaceClass={zoomSurfaceClass}
             t={t} loading={loading} />
         </Suspense> : content.kind === 'image' ?

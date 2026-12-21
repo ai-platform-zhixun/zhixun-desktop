@@ -28,6 +28,11 @@
   font-weight: 500;
 }
 
+.close {
+  flex: none;
+  white-space: nowrap;
+}
+
 .body {
   flex: 1;
   min-height: 0;
