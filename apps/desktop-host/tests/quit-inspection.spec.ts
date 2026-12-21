@@ -5,6 +5,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionActivity } from '@deepseek-ai/dsh-workspace'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installDesktopQuitInspection } from '../src/quit-inspection.ts'
+import { installDesktopUpdateTaskControl } from '../src/update-tasks.ts'
 
 type AgentState = { id: SessionId; status: 'idle' | 'running'; inbox: { nextTurn: object[]; nextStep: object[] } }
 
@@ -56,6 +57,30 @@ beforeEach(() => {
 })
 
 afterEach(async () => { await ctx.fiber.dispose() })
+
+it('keeps employee changes and interactive work mutually exclusive on the pilot', async () => {
+  installDesktopUpdateTaskControl(ctx, true)
+  async function invoke(url: string, work: () => Promise<void> = async () => {}) {
+    let status = 200
+    await ctx.waterfall('connection/request', { url, method: 'POST' } as never, {
+      writeHead: (code: number) => { status = code }, end: () => {},
+    } as never, work)
+    return status
+  }
+  const key = '/api/credentials/set'
+  const prompt = '/api/session/prompt'
+  agents.push(agent('busy', 'running'))
+  expect(await invoke(key)).toBe(409)
+  agents.length = 0
+  const queued = agent('queued')
+  queued.inbox.nextTurn.push({})
+  agents.push(queued)
+  expect(await invoke(key)).toBe(409)
+  agents.length = 0
+  expect(await invoke(prompt, async () => { expect(await invoke(key)).toBe(409) })).toBe(200)
+  expect(await invoke(key, async () => { expect(await invoke(prompt)).toBe(409) })).toBe(200)
+  expect(await invoke(prompt)).toBe(200)
+})
 
 describe('Desktop Host quit inspection', () => {
   it('reports neither active nor scheduled work for idle loaded sessions', async () => {

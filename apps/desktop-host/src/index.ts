@@ -171,7 +171,7 @@ async function main(): Promise<void> {
     await ctx.get('agentDefaultModel')?.restoreManagedPreference()
   }
   installOperationDiagnostics(ctx, record => send({ type: 'plugin-operation', record }), 32, runId)
-  control.updateTasks = installDesktopUpdateTaskControl(ctx)
+  control.updateTasks = installDesktopUpdateTaskControl(ctx, profileOverlay !== undefined)
   control.quitInspection = installDesktopQuitInspection(ctx)
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })

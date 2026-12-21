@@ -65,7 +65,7 @@ export const zh: Record<AccountKey, string> = {
   employeeKeySaving: '正在验证并保存…',
   employeeKeySaved: 'KEY 已更新',
   employeeKeyReadFailed: '无法读取当前 KEY。',
-  employeeKeySaveFailed: '无法验证或保存新 KEY。请检查 KEY 和网络后重试。',
+  employeeKeySaveFailed: '无法保存新 KEY。请等待运行和排队的任务结束，检查 KEY 和网络后重试。',
   modelSignInRequired: '当前模型暂不可用，请登录后再试',
   sessionExpired: '登录信息已失效，请重新登录',
   ...onboardingZh,

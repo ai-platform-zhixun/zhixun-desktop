@@ -83,8 +83,8 @@ export function PersonalSection({ personal }: { personal: PersonalBridge }) {
   </div>
   return <div className={css.page}>
     <h2>我的智询</h2>
-    <p>{snapshot.temporary ? '预览模式 · 仅本次运行有效，退出后清除。' : '仅保存在本机，适用于你的普通对话。'}
-      偏好会随提问发送给模型，请勿填写敏感信息。</p>
+    <p>{snapshot.temporary ? '预览模式下退出即清除临时设置。' : '设置仅保存在本机，适用于普通对话。'}
+      已使用的偏好会发送给模型并随对话保留，请勿填写敏感信息。</p>
     {documents.map(doc => {
       const field = doc.key
       const draft = drafts[field]

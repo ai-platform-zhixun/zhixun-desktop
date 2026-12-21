@@ -832,6 +832,10 @@ async function main(): Promise<void> {
       await checkingEmployeeIdentity
       const host = welcomeBackend
       if (host === undefined || quitting || shuttingDown) return { ok: false }
+      if (workspaceAdmission !== 'required') {
+        const activity = await backend.host?.inspectQuit().catch(() => undefined)
+        if (!activity || activity.activeTasks) return { ok: false }
+      }
       const saved = await identity.signIn(key, async () =>
         welcomeBackend === host && !quitting && !shuttingDown && (await host.save(key)).ok)
       if (saved.ok) {
