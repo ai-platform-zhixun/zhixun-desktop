@@ -39,11 +39,15 @@ def capture(page, shots, name):
         page.locator(".ck-app").screenshot(path=shots / f"desktop-{name}.png", timeout=5000, animations="disabled")
 
 
+class PreviewStopped(RuntimeError):
+    pass
+
+
 def find_workspace(playwright, process, endpoint):
     skipped = False
     for _ in range(150):
         if process.poll() is not None:
-            raise RuntimeError("Preview stopped before opening its renderer.")
+            raise PreviewStopped("Preview stopped before opening its renderer.")
         try:
             with urlopen(endpoint + "/json/list", timeout=1) as ready:
                 targets = [tab["url"] for tab in json.load(ready) if tab["type"] == "page"]
@@ -122,7 +126,13 @@ def preview(playwright, installer, sha, profile, storage, shots):
         page = None
         completed = False
         try:
-            page = find_workspace(playwright, process, endpoint)
+            try:
+                page = find_workspace(playwright, process, endpoint)
+            except PreviewStopped as failure:
+                log.seek(0)
+                if "已有预览在运行" in log.read().decode("utf-8", errors="replace"):
+                    raise PreviewStopped("已有预览在运行") from failure
+                raise
             log.seek(0)
             assert sha in log.read().decode("utf-8", errors="replace").lower()
             page.set_default_timeout(15_000)
@@ -370,7 +380,20 @@ def second_run(page, shots):
     assert draft.evaluate("(el, old) => el === old", original)
     area = panel.locator(".ck-assistant").bounding_box()
     assert area["x"] > panel.locator(".ck-map-scroll").bounding_box()["x"]
-    assert draft.bounding_box()["y"] + draft.bounding_box()["height"] <= area["y"] + area["height"] + 1
+    # The editable content can be taller than its scrollport. Its card and
+    # controls must fit, and the final line must be reachable by scrolling.
+    card = panel.locator(".ck-native [data-composer-card]:visible").first
+    box = card.bounding_box()
+    for axis, dimension in (("x","width"), ("y","height")):
+        assert box[axis] >= area[axis] - 1, (box, area)
+        assert box[axis] + box[dimension] <= area[axis] + area[dimension] + 1, (box, area)
+    assert draft.evaluate("""el => {
+        const port = el.closest('[data-input-scroll]')
+        port.scrollTop = port.scrollHeight
+        const fits = el.getBoundingClientRect().bottom <= port.getBoundingClientRect().bottom + 2
+        port.scrollTop = 0
+        return fits
+    }""")
     capture(page, shots, "native-draft")
     page.emulate_media(color_scheme="dark")
     expect(panel.locator(".ck-map-scroll")).to_have_attribute("data-graph-theme", "dark")
@@ -398,8 +421,17 @@ def main():
           tempfile.TemporaryDirectory(prefix="zx-code-storage-") as storage, sync_playwright() as playwright):
         subprocess.run(["node",str(plugin/"scripts/acceptance-source.mjs"),storage],check=True)
         for run in (first_run, second_run):
-            with preview(playwright, installer, sha, profile, storage, shots) as page:
-                run(page, shots)
+            # Another pilot may acquire the desktop lock during extraction.
+            for attempt in range(3):
+                try:
+                    with preview(playwright, installer, sha, profile, storage, shots) as page:
+                        run(page, shots)
+                    break
+                except PreviewStopped as failure:
+                    if attempt == 2 or "已有预览在运行" not in str(failure):
+                        raise
+                    print("Desktop lock acquired elsewhere. Keeping the same isolated profile for retry.", flush=True)
+                    time.sleep(2)
             assert digest(installer) == sha, "Installer changed during the test."
             snapshots = list(Path(storage).glob("*/current.json"))
             assert len(snapshots) == 2, "Missing or unexpected project snapshot."
