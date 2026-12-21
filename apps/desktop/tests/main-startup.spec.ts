@@ -955,6 +955,22 @@ describe('desktop main startup', () => {
     expect(console.error).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'overlay unavailable' }))
   })
 
+  it('credits packaged HarmonyOS Sans in the Windows pilot About dialog', async () => {
+    harness.pilot.active = true
+    vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue(['zh-CN'])
+    const resourcesPath = join(harness.app.getPath('userData'), 'resources')
+    vi.stubGlobal('process', { ...process, resourcesPath })
+    mkdirSync(join(resourcesPath, 'office-fonts'), { recursive: true })
+    writeFileSync(join(resourcesPath, 'office-fonts', 'LICENSE.txt'), 'test license')
+    await readyForUpdate()
+    const [about] = applicationMenuItems()
+    ;(about!.click as () => void)()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
+      detail: expect.stringContaining('本软件使用 HarmonyOS Sans Fonts\nCopyright 2021 Huawei Device Co., Ltd.'),
+    }))
+  })
+
   it.each([
     ['zh-CN', '关于智询', '智询', '版本 v0.1.0', '退出'],
     ['en-US', 'About DCE SUPER HARNESS', 'DCE SUPER HARNESS', 'Version v0.1.0', 'Exit'],
