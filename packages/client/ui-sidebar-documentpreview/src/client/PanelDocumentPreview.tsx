@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { OwnerOf, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, FileTypeIcon, IconCloseOutlineRegular, classifyFileType } from '@deepseek-ai/dsh-client-ui-primitives'
 import { FontNotice } from './office/FontNotice.tsx'
 import { TextPages } from './text/TextBody.tsx'
@@ -10,7 +10,7 @@ import { LoadingIndicator } from './LoadingIndicator.tsx'
 import { LazyPdfReader } from './pdf/LazyPdfBody.tsx'
 import css from './PanelDocumentPreview.module.css'
 
-type Props = PropsRuntime<'rightbar.document'> & PropsLocale<'sidebarPdf'> & {
+type Props = OwnerOf<'rightbar.document'> & PropsLocale<'sidebarPdf'> & {
   readonly imageText: PropsLocale<'sidebarImage'>['t']
   readonly officeText: PropsLocale<'sidebarOffice'>['t']
 }
