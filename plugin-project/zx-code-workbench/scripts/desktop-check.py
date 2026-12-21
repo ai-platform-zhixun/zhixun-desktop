@@ -197,6 +197,7 @@ def open_workbench(page, shots=None):
     expect(panel.locator(".ck-graph")).to_be_visible()
     print(panel.locator(".ck-index-stats summary").inner_text(), flush=True)
     print(f"PASS initial desktop graph in {time.monotonic() - started:.2f}s", flush=True)
+    panel.get_by_role("button", name="项目问答", exact=True).click()
     return panel
 
 
@@ -255,7 +256,10 @@ def check_graph(page, panel):
 
 def first_run(page, shots):
     panel = open_workbench(page, shots)
+    panel.get_by_role("button", name="智询 AI", exact=True).click()
+    expect(panel.locator(".ck-native [data-composer-input]").first).to_be_visible(timeout=30_000)
     check_layout(page, panel, shots)
+    panel.get_by_role("button", name="项目问答", exact=True).click()
     panel.get_by_role("button", name="修改 loadSessionWorkbench 会影响哪些功能？").click()
     ready(panel)
     expect(panel.locator(".ck-impact-row").first).to_be_visible()
@@ -311,6 +315,7 @@ def first_run(page, shots):
     print("PASS desktop module, answer, revision comparison and saved knowledge", flush=True)
     panel.get_by_label("选择项目").select_option(index=1)
     ensure_knowledge(panel)
+    panel.get_by_role("button", name="项目问答", exact=True).click()
     server = panel.get_by_role("button", name="员工配置怎么回退？")
     expect(server).to_be_visible(timeout=320_000)
     ready(panel)
@@ -354,7 +359,28 @@ def second_run(page, shots):
     panel.get_by_role("button", name="把当前依据填入草稿").click()
     draft = panel.locator("[data-composer-input][contenteditable=true]:visible").first
     expect(draft).to_contain_text(question)
+    original = draft.element_handle()
+    panel.get_by_role("button", name="侧栏移到右侧").click()
+    panel.get_by_role("button", name="收起侧栏").click()
+    expect(panel.locator(".ck-assistant")).to_be_hidden()
+    panel.get_by_role("button", name="展开侧栏").click()
+    panel.get_by_role("button", name="项目问答", exact=True).click()
+    panel.get_by_role("button", name="智询 AI", exact=True).click()
+    expect(draft).to_contain_text(question)
+    assert draft.evaluate("(el, old) => el === old", original)
+    area = panel.locator(".ck-assistant").bounding_box()
+    assert area["x"] > panel.locator(".ck-map-scroll").bounding_box()["x"]
+    assert draft.bounding_box()["y"] + draft.bounding_box()["height"] <= area["y"] + area["height"] + 1
     capture(page, shots, "native-draft")
+    page.emulate_media(color_scheme="dark")
+    expect(panel.locator(".ck-map-scroll")).to_have_attribute("data-graph-theme", "dark")
+    check_theme(panel.locator(".ck-map-scroll"), "dark")
+    capture(page, shots, "native-draft-dark")
+    page.emulate_media(color_scheme="light")
+    before = draft.inner_text()
+    panel.get_by_role("button", name="把当前依据填入草稿").click()
+    expect(panel.locator(".ck-chat .ck-error")).to_contain_text("原草稿已保留")
+    assert draft.inner_text() == before
     expect(draft).to_contain_text("sessionNavigation.ts:79")
     expect(draft).to_contain_text("调用链")
     expect(draft).not_to_contain_text("stored.revisionId !== revisionId")

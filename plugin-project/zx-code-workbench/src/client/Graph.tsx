@@ -1,4 +1,5 @@
 import {useEffect, useLayoutEffect, useId, useMemo, useRef, useState} from 'react'
+import { Icon } from './Icon.tsx'
 import {DirectedGraph} from 'graphology'
 import {Sigma} from 'sigma'
 import type {CallGraph, CodeSymbol} from '../shared/contracts.ts'
@@ -6,8 +7,8 @@ import {arrange, curve, placeLabels, views, type Point, type Layout} from './gra
 
 // Keep file groups in the same hue family across both themes.
 const themes={
-  light:{palette:['#007892','#4c60c4','#bc3b6c','#ad5c0b','#078168','#7951b8','#1871b9'],ring:'#547d91',opacity:.22},
-  dark:{palette:['#38c6df','#7997ff','#ef75a4','#efb059','#40c695','#a788f2','#60baff'],ring:'#85cedf',opacity:.28},
+  light:{palette:['#008aa5','#5367dc','#d6447a','#b86b10','#08957a','#8452cc','#2682cc'],ring:'#547d91',opacity:.25},
+  dark:{palette:['#38c6df','#7997ff','#ef75a4','#efb059','#40c695','#a788f2','#60baff'],ring:'#85cedf',opacity:.34},
 }
 type Theme=keyof typeof themes
 
@@ -136,7 +137,7 @@ function Layer({scene,width,height,theme}:{scene:Scene;width:number;height:numbe
   return <div className="ck-layer"><canvas ref={backdrop}/><div ref={area}/></div>
 }
 const emptyPath:string[]=[]
-export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:GraphOptions & {graph:CallGraph;background:CallGraph;path?:string[];onFocus(uid:string):void}){
+export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode,controls}:GraphOptions & {controls?:React.ReactNode;graph:CallGraph;background:CallGraph;path?:string[];onFocus(uid:string):void}){
   const [zoom,scale]=useState(100),[offset,pan]=useState(origin)
   const [wide,expand]=useState(false),[local,limit]=useState(false)
   const [query,search]=useState(''),[hover,point]=useState<CodeSymbol>()
@@ -175,11 +176,14 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
     return found
   }
   return <div className={'ck-graph'+(wide?' ck-expanded':'')}>
+    <div className="ck-map-bar">
     <div className="ck-layouts" role="group" aria-label="图谱布局">
       {(Object.keys(views) as Layout[]).map(id=><button type="button" key={id}
         aria-pressed={mode===id} onClick={()=>{
           if(id!==mode){changeMode(id);reset();point(undefined)}
-        }}>{views[id]}</button>)}
+        }}><Icon name={id} size={15}/>{views[id]}</button>)}
+    </div>
+    {controls}
     </div>
     <div className="ck-map-scroll" data-layout={mode} data-graph-theme={theme} ref={view} onPointerDown={e=>{
       if(e.button!==0||(e.target as Element).closest('button,input,summary,details'))return
@@ -228,18 +232,18 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode}:
             <span hidden={!label} style={label?{left:'calc(50% + '+(label.x-p.x)+'px)',top:'calc(50% + '+(label.y-p.y)+'px)',maxWidth:label.width}:undefined}>{n.name}</span></button>
         })}
       </div>
-      <div className="ck-find">
+      <div className="ck-find"><Icon name="search" size={15}/>
         <input aria-label="图内定位" placeholder="定位文件或符号" value={query} onChange={e=>search(e.target.value)}/>
         {query&&<div>{hits.length?hits.map(n=><button key={n.uid} title={n.relativePath} onClick={()=>{search('');onFocus(n.uid)}}>{n.name} · {n.relativePath.split('/').pop()}:{n.startLine}</button>):'图中无匹配，请用项目检索'}</div>}
       </div>
       <div className="ck-mode">
         {mode!=='ripple'&&<button onClick={()=>{limit(!local);reset()}}>{local?'全景':'局部'}</button>}
-        <button aria-label={wide?'还原画布':'扩大画布'} onClick={()=>{expand(!wide);reset()}}>{wide?'还原':'放大'}</button>
+        <button aria-label={wide?'还原画布':'扩大画布'} onClick={()=>{expand(!wide);reset()}}><Icon name={wide?'close':'expand'} size={16}/></button>
       </div>
       <div className="ck-zoom">
-        <button aria-label="放大图谱" disabled={zoom>=300} onClick={()=>scale(zoom+20)}>＋</button>
+        <button aria-label="放大图谱" disabled={zoom>=300} onClick={()=>scale(zoom+20)}><Icon name="plus"/></button>
         <button aria-label="重置图谱比例" onClick={reset}>{zoom}%</button>
-        <button aria-label="缩小图谱" disabled={zoom<=40} onClick={()=>scale(zoom-20)}>−</button>
+        <button aria-label="缩小图谱" disabled={zoom<=40} onClick={()=>scale(zoom-20)}><Icon name="minus"/></button>
       </div>
       <div className="ck-key">{hover?hover.name+' · '+hover.relativePath+':'+hover.startLine:
         context.nodes.length+' 个符号 · '+(scene.background.length+graph.edges.length)+' 条调用 · '+

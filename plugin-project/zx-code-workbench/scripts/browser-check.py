@@ -119,6 +119,20 @@ with tempfile.TemporaryDirectory(prefix="zx-code-browser-") as storage:
                 print("renderer",page.locator(".ck-layer").get_attribute("data-renderer"),flush=True)
                 if "--software" in sys.argv[2:]:
                     expect(page.locator(".ck-layer")).to_have_attribute("data-renderer","canvas")
+                dock = page.locator(".ck-assistant")
+                surface = page.locator(".ck-map-scroll")
+                focus_id = page.locator(".ck-focus strong").inner_text()
+                assert surface.bounding_box()["height"] >= .60 * page.locator(".ck-areas").bounding_box()["height"]
+                assert dock.bounding_box()["x"] < surface.bounding_box()["x"]
+                page.get_by_role("button",name="侧栏移到右侧").click()
+                assert dock.bounding_box()["x"] > surface.bounding_box()["x"]
+                width = surface.bounding_box()["width"]
+                page.get_by_role("button",name="收起侧栏").click()
+                expect(dock).to_be_hidden()
+                assert surface.bounding_box()["width"] > width
+                page.get_by_role("button",name="展开侧栏").click()
+                page.get_by_role("button",name="侧栏移到左侧").click()
+                expect(page.locator(".ck-focus strong")).to_have_text(focus_id)
                 capture("desktop")
                 page.get_by_role("button",name="Excel 和 PPT 的文件名怎么搜索？").click()
                 ready()

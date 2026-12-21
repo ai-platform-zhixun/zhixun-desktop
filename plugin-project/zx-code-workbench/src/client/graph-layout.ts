@@ -88,12 +88,16 @@ export function arrange(mode:Layout, graph:CallGraph, context:CallGraph, width:n
     let group=0
     for(const members of groups.values()){
       const index=group++
-      const hub=polar(index*golden+.65,.46+.48*Math.sqrt(index/groups.size))
+      // Spread small files out to the perimeter. Keep larger neighbourhoods distinct.
+      const phase=index*golden+.65
+      const radius=.35+.66*Math.sqrt(index/groups.size)
+      const hub=polar(phase,radius)
+      const scale=Math.min(.34,.07+.026*Math.sqrt(members.length))
       members.forEach((n,i)=>{
         if(depth.has(n.uid))return
         const angle=i*golden+index, spread=Math.min(1,Math.sqrt((i+1)/members.length))
-        const x=hub.x+Math.cos(angle)*spread*rx*.27
-        const y=hub.y+Math.sin(angle)*spread*ry*.32
+        const x=hub.x+Math.cos(angle)*spread*rx*scale
+        const y=hub.y+Math.sin(angle)*spread*ry*scale*1.2
         positions.set(n.uid,{x:Math.min(width-6,Math.max(6,x)),y:Math.min(height-8,Math.max(8,y))})
       })
     }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Icon } from './Icon.tsx'
 import type { Exchange } from '../shared/workbench.ts'
 
 export const slot = 'zx-code-workbench.conversation'
@@ -30,9 +31,10 @@ export function ConversationSlot({useSession,renderFactorySlot}:{
   })}</>
 }
 
-export function Conversation({native,exchange,projectId,mode,prompt}:{
-  native:Native;exchange:Exchange;projectId:string;mode:'build'|'use';prompt:string
+export function Conversation({native,exchange,projectId,mode,prompt,subject,source}:{
+  native:Native;exchange:Exchange;projectId:string;mode:'build'|'use';prompt:string;subject:string;source?:string
 }) {
+  const [expanded,setExpanded]=useState(false)
   const [reference,setReference]=useState<Reference>()
   const [error,setError]=useState('')
   const [attempt,retry]=useState(0)
@@ -58,12 +60,20 @@ export function Conversation({native,exchange,projectId,mode,prompt}:{
   function insert() {
     const binding=reference && sessions.binding(reference.sessionId)
     const applied=binding && input.requestDraftInitialization(binding,{prompt,whenDraftExists:'keep'})==='applied'
+    if(applied)setExpanded(false)
     setError(applied ? '' : '无法填入，原草稿已保留。请先处理已有内容。')
   }
   return <>
-    <div className="ck-chat-actions">
-      <button disabled={!prompt} onClick={insert}>把当前依据填入草稿</button>
-      <small>确认后再发送</small>
+    <div className="ck-binding">
+      <div className="ck-target"><Icon name={mode==='build'?'stack':'code'} size={17}/><strong title={subject}>{subject}</strong></div>
+      {source && <div className="ck-reference" title={source}>{source}</div>}
+      <details className="ck-context" open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)}>
+        <summary>查看将提供给 AI 的依据</summary><p>{prompt}</p>
+      </details>
+      <div className="ck-chat-actions">
+        <button disabled={!prompt} onClick={insert}><Icon name="plus" size={15}/>把当前依据填入草稿</button>
+        <small>确认后再发送</small>
+      </div>
     </div>
     {error && <p className="ck-error">{error}</p>}
     <div className="ck-native"><Provider session={reference}>{render(slot,{})}</Provider></div>
