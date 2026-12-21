@@ -278,9 +278,10 @@ test('the local desktop document serves the enterprise title and icon only for i
     writeFileSync(join(root, 'index.html'), '<html><head><title>Original</title><link rel="icon" href="/old.svg"></head></html>')
     const request = new Request('dsh-app://app/')
     const text = await (await serveWebDocument(request, root, {
-      name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '员工', version: '0.1.0',
+      name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '员工', version: '0.1.0', locale: 'zh-CN',
     })).text()
     assert.match(text, /<title>DCE SUPER HARNESS<\/title>/u)
+    assert.match(text, /name="dsh-desktop-locale" content="zh-CN"/u)
     assert.match(text, /name="dsh-desktop-product" content="DCE SUPER HARNESS"/u)
     assert.match(text, /rel="icon"[^>]+href="\/icon.png"/u)
     assert.match(text, /name="dsh-desktop-product-mark" content="\/mark.gif"/u)

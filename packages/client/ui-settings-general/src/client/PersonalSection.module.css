@@ -1,0 +1,83 @@
+.page {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.page h2 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.page p {
+  color: var(--dsw-alias-label-secondary);
+  margin: 0;
+}
+.page section {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+.page section:last-of-type { border-bottom: 0; }
+.heading, .actions, .examples {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.heading {
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.heading label { font-size: 15px; font-weight: 600; }
+.page span {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.page textarea {
+  display: block;
+  resize: vertical;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 86px;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 1px solid var(--dsw-alias-border-l3);
+  color: inherit;
+  background: var(--dsw-alias-settings-card-fill);
+  font: inherit;
+  user-select: text;
+}
+.page textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
+.page button {
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  padding: 5px 10px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.page button:hover:enabled { background: var(--dsw-alias-interactive-bg-hover); }
+.page button:focus-visible, .page textarea:focus {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+.page button:disabled { cursor: default; opacity: .5; }
+.examples button {
+  font-size: 12px;
+  padding: 3px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+}
+.examples span { margin-left: auto; }
+.actions { margin-top: 12px; }
+.actions span { margin-right: auto; }
+.page .primary {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  min-width: 62px;
+}
+.page .primary:hover:enabled { background: var(--dsw-alias-button-primary-hover); }
+.page [role="alert"] { margin-top: 8px; }

@@ -25,6 +25,13 @@ function parseMember(value: unknown): Member | undefined {
 export class EmployeeSignIn {
   private current: SavedIdentity | undefined
 
+  /** Stable storage namespace for the verified member, including a matching offline login. */
+  personalOwner(key: string | null): string | undefined {
+    const current = this.current
+    if (!key || !current || current.fingerprint !== createHash('sha256').update(key).digest('hex')) return undefined
+    return createHash('sha256').update(JSON.stringify([current.origin, current.member.id])).digest('hex')
+  }
+
   constructor(private readonly origin: string | undefined, private readonly file: string, private readonly storage: SecureStorage,
     private readonly request: typeof fetch = fetch) {}
 

@@ -34,6 +34,9 @@ it('uses only the configured Account Key and keeps a matching verified name avai
     expect(requests.at(-1)).toBe(`Bearer ${key}`)
     mode = 'online'
     expect(await initial.status(key)).toEqual({ status: 'signed-in', name: '智询测试' })
+    const owner = initial.personalOwner(key)
+    expect(owner).toMatch(/^[a-f0-9]{64}$/u)
+    expect(initial.personalOwner(otherKey)).toBeUndefined()
     expect(storage.decryptString(await readFile(file)).includes(key)).toBe(false)
     const recovered = new EmployeeSignIn(origin, file, storage, request)
     await recovered.restore()
@@ -42,10 +45,12 @@ it('uses only the configured Account Key and keeps a matching verified name avai
     expect(await recovered.status(otherKey)).toEqual({ status: 'unavailable' })
     expect(requests.at(-1)).toBe(`Bearer ${otherKey}`)
     expect(await recovered.status(key)).toEqual({ status: 'offline', name: '智询测试' })
+    expect(recovered.personalOwner(key)).toBe(owner)
     mode = 'online'
     expect(await recovered.status(key)).toEqual({ status: 'signed-in', name: '智询测试' })
     mode = 'revoked'
     expect(await recovered.status(key)).toEqual({ status: 'rejected' })
+    expect(recovered.personalOwner(key)).toBeUndefined()
     const restarted = new EmployeeSignIn(origin, file, storage, request)
     await restarted.restore()
     mode = 'offline'

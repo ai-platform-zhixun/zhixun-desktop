@@ -234,6 +234,7 @@ export class DesktopHostProcess {
 
     private readonly onPlatformSession?: (session: PlatformSession | null) => void,
     private readonly onPluginOperation?: (record: PluginOperationRecord) => void,
+    private readonly readPersonal?: () => Promise<{ soul: string; agents: string }>,
   ) {}
 
   /**
@@ -267,6 +268,16 @@ export class DesktopHostProcess {
     child.stderr?.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-MAX_HOST_DIAGNOSTIC_CHARS) })
     child.stdout?.pipe(process.stdout)
     child.on('message', (message: unknown) => {
+      if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'personal-request') {
+        if (!('id' in message) || !Number.isSafeInteger(message.id)) return
+        const { id } = message
+        const reply = (value?: { soul: string; agents: string }) => {
+          if (child.connected) child.send({ type: 'personal-response', id, value }, () => {})
+        }
+        if (this.readPersonal) void this.readPersonal().then(reply, () => reply())
+        else reply()
+        return
+      }
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'plugin-operation') {
         const record = 'record' in message ? parsePluginOperationRecord(message.record) : undefined
         if (record !== undefined && record.runId === this.runId) {

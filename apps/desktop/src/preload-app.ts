@@ -23,6 +23,15 @@ function createProductApi(): DshDesktopProductApi {
         reveal: () => ipcRenderer.invoke(DESKTOP_IPC.employeeKeyReveal) as Promise<string | null>,
         save: (value: string) => ipcRenderer.invoke(DESKTOP_IPC.employeeKeySave, value) as Promise<{ ok: boolean }>,
       },
+      personal: {
+        read: () => ipcRenderer.invoke(DESKTOP_IPC.personalRead),
+        save: edit => ipcRenderer.invoke(DESKTOP_IPC.personalSave, edit),
+        onIdentityChange: listener => {
+          const changed = () => { listener() }
+          ipcRenderer.on(DESKTOP_IPC.personalIdentityChange, changed)
+          return () => { ipcRenderer.removeListener(DESKTOP_IPC.personalIdentityChange, changed) }
+        },
+      },
       employeeIdentity: {
         status: () => ipcRenderer.invoke(DESKTOP_IPC.employeeIdentityRead),
       },
