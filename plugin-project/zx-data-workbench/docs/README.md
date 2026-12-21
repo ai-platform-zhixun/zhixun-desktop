@@ -6,6 +6,7 @@
 
 | 评审问题 | 阅读入口 |
 | --- | --- |
+| 哪些开源 AI 产品能直接封装 | [原版助手、源码边界与切换客户角色的实测基准](ai-products.md) |
 | 员工如何从一套陌生库开始 | [首期成果](DATA-WORKBENCH-PRD.md#首期边界与成果) · [六步操作](DATA-WORKBENCH-PRD.md#一项业务问题如何走完工作台) · [读取范围](DATA-WORKBENCH-PRD.md#从数据库取得可复核的事实) |
 | 多张表怎样归纳成一个客户 | [AI 归纳](DATA-WORKBENCH-PRD.md#自动构建业务本体) · [业务专家复核](DATA-WORKBENCH-PRD.md#人工补充和验证) · [语义模型画布](DATA-WORKBENCH-PRD.md#语义模型画布) |
 | 换系统以后哪些成果还能用 | [定义与绑定](DATA-WORKBENCH-PRD.md#一个项目如何共用一套业务本体) · [换源验收](DATA-WORKBENCH-PRD.md#换一套业务系统还剩下什么) |
