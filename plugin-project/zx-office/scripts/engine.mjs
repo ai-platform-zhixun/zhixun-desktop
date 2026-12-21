@@ -205,7 +205,15 @@ const adapter = {
         },[aiPanelKey])
       `)
       const withReset=replace(top,'    setAiPanelKey,','    setAiPanelKey: (next) => { setAiPresetRaw(null); setAiPanelKey(next) },')
-      return replace(withReset, 'return installMcpBridge({', `return installZxOffice({ open: () => openFile(), create: () => newFile(), recent: path => openRecent(path),
+      return replace(withReset, 'return installMcpBridge({', `return installZxOffice({ create: () => newFile(), open: async (path,confirm) => {
+          if(!confirm)return openRecent(path)
+          const candidate=await (path?window.desktop.openDocxPath(path):window.desktop.openDocx())
+          if(!candidate)return false
+          if(replacesDocument(candidate)&&!await confirm(candidate.path))return false
+          const outcome=await loadFile(candidate)
+          if(outcome!=='ok'&&outcome!=='password')throw Error('未能打开文档，当前稿件已保留。')
+          return true
+        },
         fromMaster: async id=>await window.desktop.confirmDocumentReplace() && !!await newFileImpl(fileCtxRef.current,id),`) +
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
@@ -329,6 +337,7 @@ for (const app of ['docs','sheets','slides','shell']) {
     zxDisk: path => ipcRenderer.invoke("docs:zx-disk",path),
     zxPick: () => ipcRenderer.invoke("docs:zx-pick"),
     zxResolve: key => ipcRenderer.invoke("docs:zx-resolve",key),
+    zxDiscardRecovery: path => ipcRenderer.invoke("docs:zx-discard-recovery",path),
     zxSaveMap: request => ipcRenderer.invoke("docs:zx-save-map", request),
     zxHistory: request => ipcRenderer.invoke("docs:zx-history", request),`))
       }

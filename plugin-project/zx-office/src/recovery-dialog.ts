@@ -51,30 +51,42 @@ export function askRecovery(port:MessagePort, name:string, newer:boolean) {
   return cancel
 }
 
-/** The home view is visible while its editor is hidden. Escape never authorizes a save. */
-export function askBeforeNew(name:string){
-  return new Promise<'save'|'copy'|'cancel'>(resolve=>{
+type SwitchChoice='save'|'copy'|'discard'|'cancel'
+
+/** The home view is visible while its editor is hidden. Only an explicit button can discard. */
+export function askBeforeSwitch(name:string,mode:'new'|'open'|'untitled'){
+  return new Promise<SwitchChoice>(resolve=>{
     const modal=document.createElement('dialog')
     modal.className='zx-reply-dialog zx-recovery-dialog'
     const title=document.createElement('strong')
     title.textContent='保存当前修改？'
     modal.setAttribute('aria-label',title.textContent)
     const detail=document.createElement('p')
-    detail.textContent='“'+name+'”有未保存的修改。另存为可以保留原文件。'
+    detail.id='zx-switch-detail'
+    modal.setAttribute('aria-describedby',detail.id)
+    detail.textContent='“'+name+'”有未保存的修改。'+(mode==='new'?'另存为可以保留原文件。':
+      '选择“不保存”将放弃这些修改，打开另一份文档。')
     const actions=document.createElement('div')
-    for(const [action,label] of [['cancel','取消'],['copy','另存为并新建'],['save','保存并新建']]){
-      const button=document.createElement('button')
-      button.type='button'
-      button.textContent=label
-      button.onclick=()=>modal.close(action)
-      actions.append(button)
+    function button(action:SwitchChoice,label:string){
+      const node=document.createElement('button')
+      node.type='button'
+      node.textContent=label
+      node.onclick=()=>modal.close(action)
+      actions.append(node)
     }
+    button('cancel','取消')
+    if(mode!=='new')button('discard','不保存')
+    if(mode!=='untitled')button('copy',mode==='new'?'另存为并新建':'另存为')
+    button('save',mode==='new'?'保存并新建':'保存')
     modal.append(title,detail,actions)
+    const timer=window.setTimeout(()=>modal.close('cancel'),230000)
     modal.onclose=()=>{
+      clearTimeout(timer)
       modal.remove()
-      resolve(modal.returnValue==='save'||modal.returnValue==='copy'?modal.returnValue:'cancel')
+      const choice=modal.returnValue
+      resolve(choice==='save'||choice==='copy'||choice==='discard'?choice:'cancel')
     }
     document.body.append(modal)
-    try{modal.showModal()}catch{modal.remove();resolve('cancel')}
+    try{modal.showModal()}catch{clearTimeout(timer);modal.remove();resolve('cancel')}
   })
 }

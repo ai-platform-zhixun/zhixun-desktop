@@ -1,8 +1,11 @@
+import {wordSample} from './dev-paths.mjs'
+import {nativePicker} from './native-picker.mjs'
 import {fileAction} from './office-actions.mjs'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises'
 
 export async function verifySingleDocument({page,frame,editor,profile,out}) {
   const host=page.locator('.zx-office')
@@ -35,12 +38,21 @@ export async function verifySingleDocument({page,frame,editor,profile,out}) {
   await page.keyboard.press('Control+Home')
   await page.keyboard.type('KEEP-')
   await host.getByText('未保存',{exact:true}).waitFor()
-  for(const name of ['新建','打开']){
-    await action(name)
-    await host.getByText(/当前文档尚未保存/).first().waitFor()
-    assert.match(await editor.innerText(),/KEEP-30/)
-    await one()
-  }
+  const dir=join(import.meta.dirname,'../.evidence')
+  const sample=join(dir,randomUUID()+'.docx')
+  await mkdir(dir,{recursive:true})
+  await copyFile(wordSample,sample,1)
+  try{
+    for(const name of ['新建','打开']){
+      if(name==='打开')await Promise.all([action(name),nativePicker(sample)])
+      else await action(name)
+      const prompt=page.getByRole('dialog',{name:'保存当前修改？'})
+      if(name==='打开')await prompt.getByRole('button',{name:'不保存'}).waitFor({timeout:5000})
+      await prompt.getByRole('button',{name:'取消'}).click({timeout:5000})
+      assert.match(await editor.innerText(),/KEEP-30/)
+      await one()
+    }
+  }finally{await unlink(sample)}
   await page.waitForTimeout(2500)
   const db=new DatabaseSync(join(profile,'zx-versions.sqlite'),{readOnly:true})
   try { assert.equal(db.prepare('SELECT COUNT(*) AS n FROM versions').get().n,0) }

@@ -10,7 +10,7 @@ import {blank,pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
 import wordHomeStyles from './word-home.css'
 import type {WordTemplate} from './word-templates'
-import { askRecovery, askBeforeNew } from './recovery-dialog'
+import { askRecovery, askBeforeSwitch } from './recovery-dialog'
 
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces','uiWorkspace']
@@ -43,6 +43,13 @@ export class OfficeView {
   onHome: (() => void) | undefined
   readonly changes=new EventTarget()
   hasSession=false
+  async prepareNew(){
+    const {dirty,path,name,writing}=this.state
+    if(writing)throw Error('请等待智询写作完成，或先停止生成。')
+    const choice=dirty&&path?await askBeforeSwitch(name,'new'):undefined
+    if(choice==='cancel')return false
+    return this.request<boolean>('prepare-new',{choice,path})
+  }
   async ensure(){
     if(!this.url&&!this.problem)await this.start()
     if(this.problem)throw Error(this.problem)
@@ -102,6 +109,15 @@ export class OfficeView {
         }
         return officeRequest(input)
       })().then(value=>port.postMessage({value}),err=>port.postMessage({error:err.message})).finally(()=>port.close())
+      return
+    }
+    if(data?.type==='zx-office:switch'&&this.kind==='docs'&&e.ports.length===1){
+      const port=e.ports[0]!
+      const answer=async()=>{
+        if(!this.pending.has(data.id))return 'cancel'
+        return askBeforeSwitch(String(data.name).slice(0,260),data.named?'open':'untitled')
+      }
+      void answer().then(choice=>port.postMessage(choice)).finally(()=>port.close())
       return
     }
     if(data?.type==='zx-office:recover' && (this.kind==='docs'||this.kind==='slides') && e.ports.length===1){
@@ -346,17 +362,11 @@ export function apply(ctx: Context) {
           opening=true
           if(preview&&editor.problem&&!editor.hasSession)await editor.start()
           await editor.ensure()
-          if(action==='new'&&!file&&editor.kind==='docs'&&editor.hasSession){
-            const {dirty,path,name,writing}=editor.state
-            if(writing)throw Error('请等待智询写作完成，或先停止生成。')
-            const choice=dirty&&path?await askBeforeNew(name):undefined
-            if(choice==='cancel')return
-            if(!await editor.request<boolean>('prepare-new',{choice,path}))return
-          }
+          if(action==='new'&&!file&&editor.kind==='docs'&&editor.hasSession&&!await editor.prepareNew())return
           const op=file?(editor.kind==='sheets'?'recent':'catalog-open'):'new'
           const ok=template&&action==='new'&&editor.kind==='docs'
             ?await editor.request<boolean>('draft',template.id==='committee-minutes'||template.id==='open-source-review'?{master:template.id}:{text:template.text,tone:template.tone})
-            :await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key})
+            :await editor.request<boolean|'prompt'|'cancelled'>(op,{key:file?.key,interactive:op==='catalog-open'&&editor.kind==='docs'})
           if(ok==='cancelled')return
           deferred=ok==='prompt'
           if(!ok)throw Error(file?'无法打开文件，请检查文件位置和格式。':'新建失败，请重试。')

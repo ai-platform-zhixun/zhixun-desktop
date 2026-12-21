@@ -4,7 +4,7 @@ import { isDocDirty as zxDirty } from './doc-dirty'
 import { selectionForHost } from './host-bridge'
 import { registerAiBusy } from './editor/ai-busy'
 
-export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>; create():Promise<boolean>; fromMaster(id:'committee-minutes'|'open-source-review'):Promise<boolean>; recent(path:string):Promise<boolean> }): () => void {
+export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefined,confirm?:(target:string)=>Promise<boolean>):Promise<boolean>; create():Promise<boolean>; fromMaster(id:'committee-minutes'|'open-source-review'):Promise<boolean> }): () => void {
   const origin = new URL(location.href).searchParams.get('zxHost')
   if (!origin || (origin !== 'dsh-app://app' && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) || parent === window) return () => {}
   // Keep the same editor throughout the session. Validate a write against
@@ -40,6 +40,37 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
     const next = JSON.stringify(state)
     if (next !== previous) { previous = next; publish({ state }) }
   }
+  async function saveBeforeSwitch(choice:unknown,draft=false){
+    const ctx=deps.getCtx()
+    const editor=ctx.editor
+    if(!editor||!ctx.doc)throw Error('文档尚未就绪')
+    const ok=draft?await save(ctx,false,true,undefined,undefined,true):await save(ctx,choice==='copy'||!ctx.doc.filePath)
+    if(!ok){
+      if(choice==='copy'||!draft&&!ctx.doc.filePath)throw Error('未完成另存，当前稿件已保留。')
+      throw Error('保存失败，当前稿件已保留。请继续编辑并另存为。')
+    }
+    // The native save can succeed with a stale snapshot. Wait for the new
+    // file identity, then recheck unsaved edits before permitting a swap.
+    await new Promise(resolve=>setTimeout(resolve,0))
+    const live=deps.getCtx()
+    if(!live.doc?.filePath||live.editor!==editor||live.saveIncompleteRef.current||zxDirty(live)||
+      live.saveInFlightRef.current||editor.view.composing||zxLoading()||document.documentElement.hasAttribute('data-zx-writing'))
+      throw Error('文档仍有未保存的修改，请继续编辑后重试。')
+    if(draft){
+      const files=await window.desktop.getRecentFiles()
+      if(!files.includes(live.doc.filePath))throw Error('草稿已保存，但最近文件未更新。请继续编辑并另存到指定位置。')
+      zxToast('上一份文稿已存为本机草稿，可从“最近文件”打开。')
+    }
+  }
+  function askSwitch(id:unknown,name:string,named:boolean){
+    return new Promise<unknown>(resolve=>{
+      const {port1,port2}=new MessageChannel()
+      const finish=(choice:unknown)=>{clearTimeout(timer);port1.close();resolve(choice)}
+      const timer=setTimeout(()=>finish('cancel'),240000)
+      port1.onmessage=e=>finish(e.data)
+      parent.postMessage({type:'zx-office:switch',id,name,named},origin!,[port2])
+    })
+  }
   async function command(data: Record<string, unknown>) {
     const ctx = deps.getCtx()
     if (!ctx.editor || !ctx.doc || disposed) throw Error('文档尚未就绪')
@@ -61,23 +92,7 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         if(!zxDirty(ctx))return true
         const draft=!ctx.doc.filePath
         if(!draft&&data.choice!=='save'&&data.choice!=='copy')throw Error('文档有新的修改，请重新选择保存方式。')
-        const ok=draft?await save(ctx,false,true,undefined,undefined,true):await save(ctx,data.choice==='copy')
-        if(!ok){
-          if(data.choice==='copy')throw Error('未完成另存，当前稿件已保留。')
-          throw Error('保存失败，当前稿件已保留。请继续编辑并另存为。')
-        }
-        // The native save can succeed with a stale snapshot. Wait for the new
-        // file identity, then recheck unsaved edits before permitting a swap.
-        await new Promise(resolve=>setTimeout(resolve,0))
-        const live=deps.getCtx()
-        if(!live.doc?.filePath||live.editor!==editor||live.saveIncompleteRef.current||zxDirty(live)||
-          live.saveInFlightRef.current||editor.view.composing||zxLoading()||document.documentElement.hasAttribute('data-zx-writing'))
-          throw Error('文档仍有未保存的修改，请继续编辑后重试。')
-        if(draft){
-          const files=await window.desktop.getRecentFiles()
-          if(!files.includes(live.doc.filePath))throw Error('草稿已保存，但最近文件未更新。请继续编辑并另存到指定位置。')
-          zxToast('上一份文稿已存为本机草稿，可从“最近文件”打开。')
-        }
+        await saveBeforeSwitch(data.choice,draft)
         return true
       }
       case 'draft': {
@@ -146,16 +161,45 @@ export function installZxOffice(deps: McpBridgeDeps & { open():Promise<boolean>;
         if (data.op === 'recent' && !path) throw Error('最近文档列表已更新，请重新选择。')
         if (path && path === ctx.doc.filePath&&!data.reload) return true
         if (document.documentElement.hasAttribute('data-zx-writing')) throw Error('请等待智询写作完成，或先停止生成。')
-        if (zxDirty(ctx)) throw Error('当前文档尚未保存，请先继续编辑并保存，再切换文件。')
+        const interactive=data.op==='open'||data.op==='catalog-open'&&data.interactive===true
+        if (!interactive&&zxDirty(ctx)) throw Error('请先保存当前文档，再切换文件。')
         snapshot = undefined
         if (data.op === 'new') return deps.create()
-        if (data.op === 'open') return deps.open()
         let cancelled = false
         const cancel = () => { cancelled = true }
         window.addEventListener('zx-recovery-cancel',cancel)
         try {
-          if (await deps.recent(path!)) return true
-          if (cancelled) return 'cancelled'
+          let discard:string|undefined
+          const confirm=async(target:string)=>{
+            const current=deps.getCtx()
+            const doc=current.doc
+            const before=editor.state.doc
+            const check=()=>{
+              const live=deps.getCtx()
+              if(disposed||!doc||live.doc!==doc||live.editor!==editor||before!==editor.state.doc||
+                live.saveInFlightRef.current||editor.view.composing||zxLoading()||document.documentElement.hasAttribute('data-zx-writing'))
+                throw Error('当前文档正在处理或已变化，请稍后重新打开。')
+            }
+            check()
+            if(doc.filePath===target){cancelled=true;return false}
+            if(!zxDirty(current))return true
+            const choice=await askSwitch(data.id,doc.fileName,!!doc.filePath)
+            if(choice!=='save'&&choice!=='copy'&&choice!=='discard'){cancelled=true;return false}
+            check()
+            if(choice==='discard')discard=doc.filePath
+            else {
+              await saveBeforeSwitch(choice)
+              // Save As may have replaced the picked file after it was read.
+              if(deps.getCtx().doc?.filePath===target){cancelled=true;return false}
+            }
+            return true
+          }
+          if (await deps.open(path,interactive?confirm:undefined)){
+            // Only remove recovery after a successful replacement, never on a failed parse.
+            if(discard&&discard!==path)await window.desktop.zxDiscardRecovery(discard)
+            return true
+          }
+          if (cancelled||data.op==='open') return 'cancelled'
           throw Error('未能打开文档，请检查文件位置或重新选择。')
         } finally { window.removeEventListener('zx-recovery-cancel',cancel) }
       }

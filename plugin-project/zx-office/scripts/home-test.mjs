@@ -156,6 +156,9 @@ try {
     await page.frameLocator('iframe.zx-office-frame:visible').getByText('30 天内付款。',{exact:true}).first().waitFor()
     assert.equal(await page.locator('iframe.zx-office-frame').count(),1)
     console.log('PASS searchable recent list, disabled actions during startup and explicit open after readiness')
+  }else if(process.argv.includes('--word-switch')){
+    const {verifyWordSwitch}=await import('./word-switch-test.mjs')
+    await verifyWordSwitch({page,out,engine:join(temp,'engine')})
   }else if(process.argv.includes('--open-source-review')){
     const {verifyOpenSourceReview}=await import('./open-source-review-test.mjs')
     await verifyOpenSourceReview({page,nativePicker,out,app})

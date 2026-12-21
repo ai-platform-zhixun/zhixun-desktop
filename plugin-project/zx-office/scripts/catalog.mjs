@@ -34,6 +34,9 @@ export function withCatalog(file,source,replace){
     change(start,start+"\n  zxNote(app.getPath('userData'),filePath)")
     const hook="  ipcMain.handle('docs:recent', () => readJson<string[]>(RECENT_PATH(), []))"
     change(hook,hook+`
+  ipcMain.handle('docs:zx-discard-recovery',(event,path:string)=>{
+    if(typeof path==='string'&&canDocWrite(event.sender.id,path))clearRecoveryCopy(path)
+  })
   ipcMain.handle('docs:zx-resolve',(_,key:string)=>zxResolve(app.getPath('userData'),'docs',key))
   ipcMain.handle('docs:zx-pick',async event=>{
     const picked=await openDialog(event,{
