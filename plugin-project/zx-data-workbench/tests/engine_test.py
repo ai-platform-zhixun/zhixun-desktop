@@ -24,6 +24,16 @@ class Pipeline(unittest.TestCase):
         self.assertFalse(bad['passed'])
         self.assertRaises(ValueError, run, {'action':'verify','key':'other'})
 
+    def test_directory(self):
+        names = run({'action':'sampleNames'})['names']
+        self.assertEqual(names, ['allocations','customer_profiles','customers','order_lines','orders','payments'])
+        subset = run({'action':'sample', 'tables':['orders','order_lines']})
+        self.assertEqual({t['name'] for t in subset['tables']}, {'orders','order_lines'})
+        self.assertRaises(ValueError,run,{'action':'sample','tables':[]})
+        self.assertRaises(ValueError,run,{'action':'sample','tables':['unknown']})
+        self.assertRaises(ValueError,run,{'action':'discover','schema':'pg_catalog'})
+        self.assertRaises(ValueError,run,{'action':'discover','schema':'public','prefix':'a%'})
+
     def test_checks(self):
         self.assertEqual(check_lab(),[1,1,1])
         self.assertRaises(ValueError,run,{'action':'scan','schema':'bad;select','tables':['x']})

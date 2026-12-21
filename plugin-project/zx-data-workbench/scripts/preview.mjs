@@ -3,10 +3,14 @@ import {randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {createService} from '../dist/index.js'
+import {system as inferencePrompt} from '../src/domain.ts'
+// The sample provider sometimes mirrors one link on both objects. Teach direction without repairing its output.
+const example='请按以下完整的合法示例输出业务对象数组，示例只用于说明格式。假设来源为 member 和 receipt，收据的两列分别记录付款人与领取人，输出为 [{"name":"会员","tables":["member"],"definition":"会员主体","roles":[]},{"name":"收据","tables":["receipt"],"definition":"收款事件","roles":[{"label":"付款人","target":"member","field":"receipt.payer_id"},{"label":"领取人","target":"member","field":"receipt.recipient_id"}]}]。每一条关系在来源对象的 roles 里写且只写一次。被引用的目标对象不写反向关系。绝对不能让 target 指向当前对象自己的 tables。对有疑虑的关系，宁愿将 roles 设为空数组，保留对象。不要输出示例中的表。'
 const token=randomBytes(24).toString('hex')
 const live=process.env.ZX_ONTO_SAMPLE_AI==='1'&&process.env.MIMO_API_KEY
 const service=createService(resolve('.work',process.env.ZX_ONTO_PORT?'preview-'+Number(process.env.ZX_ONTO_PORT):'preview'),()=>live?{id:'MiMo · 仅内置合成样本',async generate(system,input,signal){
-  const r=await fetch('https://token-plan-cn.xiaomimimo.com/v1/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+process.env.MIMO_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:'mimo-v2.6-flash',temperature:0,messages:[{role:'system',content:system},{role:'user',content:input}],thinking:{type:'disabled'}})})
+  const instructions=system.startsWith(inferencePrompt)?system+example:system
+  const r=await fetch('https://token-plan-cn.xiaomimimo.com/v1/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+process.env.MIMO_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:'mimo-v2.6-flash',temperature:0,messages:[{role:'system',content:instructions},{role:'user',content:input}],thinking:{type:'disabled'}})})
   if(!r.ok)throw Error('model')
   return (await r.json()).choices[0].message.content
 }}:undefined)
