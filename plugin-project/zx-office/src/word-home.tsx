@@ -1,12 +1,10 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
-import {Icon,Doc} from './home-icons'
-import type {HomeProps,Recent} from './home'
-import {categories,matchesWordTemplate,personalTemplate,visitLabel,wordTemplates,type WordTemplate} from './word-templates'
+import {useEffect,useRef,useState} from 'react'
+import {Icon} from './home-icons'
+import {FileHome,useFileSearch,type FileHomeProps} from './file-home'
+import {categories,matchesWordTemplate,personalTemplate,wordTemplates,type WordTemplate} from './word-templates'
 
-const tabs=[['模板中心','grid'],['最近文件','clock'],['我的收藏','star'],['我的模板','folder']] as const
 const storageKey='zx-office.word-templates.v1'
 type Library={stars:string[];mine:WordTemplate[]}
-type Props=HomeProps&{navigation:ReactNode;flagged:(file:Recent)=>boolean;toggle:(file:Recent)=>void}
 
 function readLibrary():Library{
   try{
@@ -51,40 +49,17 @@ export function WordPaper({item}:{item:WordTemplate}){
   </span>
 }
 
-function Resume({p,now}:{p:Props;now:number}){
-  const active=p.sessions.find(s=>s.kind==='docs')
-  const file=active?p.recent.find(f=>f.current):p.recent[0]
-  if(!file&&!active)return null
-  const name=active?.name||file?.name
-  const status=active?.writing?active.progress||'正在写作':active?.dirty?'未保存':visitLabel(file?.visitedAt,now)||(active?'正在编辑':'最近打开')
-  return <button className="wh-resume" disabled={p.busy||p.starting||(!p.ready&&!active)} title={file?file.folder+'\\'+name:name}
-    onClick={()=>active?p.enter('resume','docs'):p.enter('recent','docs',file)}>
-    <Doc kind="docs"/><span><span><Icon id="resume" size={16}/>继续编辑<small>{file&&p.openingKey===file.key?'正在打开':status}</small></span><b>{name}</b></span>
-  </button>
-}
-
-export function WordHome(p:Props){
-  const [tab,select]=useState(0)
+export function WordHome(p:FileHomeProps){
+  const state=useFileSearch()
+  const {tab,query,search}=state
   const [category,filter]=useState('全部')
-  const [query,search]=useState('')
-  const [folder,choose]=useState('')
-  const [now,tick]=useState(Date.now)
   const [library,store]=useState<Library|null>(()=>{try{return readLibrary()}catch{return null}})
   const [error,warn]=useState('')
-  const [selected,preview]=useState<WordTemplate>()
+  const [selected,preview]=useState<WordTemplate|undefined>(()=>wordTemplates[p.initialTemplate??-1])
   const [editing,edit]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const [confirmRemove,confirm]=useState(false)
   const blocked=p.busy||p.starting||!p.ready
-  const current=p.drafts.docs
-  useEffect(()=>{
-    const id=setInterval(()=>tick(Date.now()),30000)
-    return ()=>clearInterval(id)
-  },[])
-  useEffect(()=>{
-    const item=wordTemplates[current.template]
-    if(item){current.template=-1;preview(item)}
-  },[current])
   useEffect(()=>{
     if(selected||editing)dialog.current?.showModal()
     else dialog.current?.close()
@@ -101,36 +76,20 @@ export function WordHome(p:Props){
     }catch{warn('无法保存，请检查本地存储空间。');return false}
   }
   const {stars=[],mine=[]}=library||{}
-  const matches=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const results=(tab===3?mine:tab===2?[...wordTemplates,...mine].filter(t=>stars.includes(t.id)):
     wordTemplates.filter(t=>category==='全部'||category===t.category)).filter(t=>matchesWordTemplate(t,query))
-  const files=p.recent.filter(f=>(tab!==2||p.flagged(f))&&(!folder||f.folder===folder)&&matches(f.folder+'\\'+f.name))
-  const hasResume=p.sessions.some(s=>s.kind==='docs')||p.recent.length>0
   const master=selected&&masterPreview(selected.id)
   const use=(item:WordTemplate)=>{
     close()
     p.enter('new','docs',undefined,undefined,item)
   }
-  const label=['搜索模板','搜索最近文件','搜索收藏','搜索我的模板'][tab]
   const issue=error||p.error||(!library?'无法读取个人模板，请检查本地存储。':'')
-  return <div className="zx-start wh-home">
-    <div className="zx-actions">{p.navigation}
-      <label className="wh-search"><Icon id="search" size={16}/><input type="search" aria-label={label} placeholder={label} value={query} onChange={e=>search(e.target.value)}/></label>
-      <button className="zx-create" disabled={blocked} aria-label="打开本地文件" onClick={()=>p.enter('open')}><Icon id="folder"/>打开文件</button>
-    </div>
-    <div className="zx-scroll"><main>
-      {issue&&<div className="zx-warning" role="alert">{issue}<button onClick={()=>{warn('');p.reload();try{store(readLibrary())}catch{store(null)}}}>刷新</button></div>}
-      <h2>常用</h2>
-      <div className={'wh-quick'+(hasResume?' wh-active':'')}>
-        <button disabled={blocked} onClick={()=>p.enter('new','docs')}><span className="wh-blank"><Icon id="plus" size={22}/></span>空白文档</button>
-        <Resume p={p} now={now}/>
-        {wordTemplates.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
+  return <FileHome p={p} state={state} issue={issue} hasResults={!!results.length}
+      reload={()=>{warn('');p.reload();try{store(readLibrary())}catch{store(null)}}}
+      quick={wordTemplates.map(item=><button key={item.id} title={item.title} aria-label={item.title} disabled={blocked} onClick={()=>use(item)}>
           <WordPaper item={item}/>{item.id==='committee-minutes'?'技委会纪要':item.id==='open-source-review'?'开源引入':item.title}
         </button>)}
-      </div>
-      <div className="wh-tabs" role="group" aria-label="文档导航">
-        {tabs.map(([name,icon],i)=><button key={name} aria-pressed={tab===i} onClick={()=>{select(i);search('');choose('')}}><Icon id={icon} size={20}/>{name}</button>)}
-      </div>
+    >
       {tab===0&&categories.length>2&&<div className="wh-categories">{categories.map(name=><button key={name} aria-pressed={category===name} onClick={()=>filter(name)}>{name}</button>)}</div>}
       {tab===3&&<button className="wh-add" disabled={!library} onClick={()=>edit(true)}><Icon id="plus"/>新建个人模板</button>}
       {tab!==1&&!!results.length&&<div className="wh-gallery">{results.map(item=>{
@@ -143,23 +102,6 @@ export function WordHome(p:Props){
             onClick={()=>save({mine,stars:starred?stars.filter(id=>id!==item.id):[item.id,...stars]})}><Icon id="star"/></button>
         </div>
       })}</div>}
-      {(tab===1||tab===2)&&<>
-        {!!p.recent.length&&<div className="wh-files"><h2>{tab===1?'最近打开':'收藏的文件'}</h2>
-          <select value={folder} onChange={e=>choose(e.target.value)} aria-label="按文件夹筛选">
-            <option value="">全部文件夹</option>{Array.from(new Set(p.recent.map(f=>f.folder))).map(path=><option key={path}>{path}</option>)}
-          </select></div>}
-        <div className="zx-docs" aria-busy={blocked}>{files.map(f=><div key={f.key}>
-          <button className="zx-file" disabled={blocked} title={f.folder+'\\'+f.name} onClick={()=>p.enter('recent','docs',f)}>
-            <Doc kind="docs"/><span><b>{f.name}</b><small>{f.folder}</small></span>
-            <small>{p.openingKey===f.key?'正在打开':f.current?p.sessions.find(s=>s.kind==='docs')?.dirty?'未保存':'正在编辑':visitLabel(f.visitedAt,now)}</small>
-          </button>
-          <button className="zx-star" aria-pressed={p.flagged(f)} aria-label={(p.flagged(f)?'取消收藏 ':'收藏 ')+f.name} onClick={()=>p.toggle(f)}><Icon id="star"/></button>
-        </div>)}</div>
-      </>}
-      {!(tab!==1&&results.length)&&!((tab===1||tab===2)&&files.length)&&<p className="wh-empty">
-        {tab===1&&!p.ready?'正在读取最近文件':query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?'点击模板或文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
-      </p>}
-    </main></div>
     <dialog className={selected?.id==='open-source-review'?'wh-dialog wh-report-dialog':'wh-dialog'} ref={dialog} onCancel={close} aria-label={editing?'新建个人模板':'模板预览'}>
       {editing?<form onSubmit={event=>{
         event.preventDefault()
@@ -192,5 +134,5 @@ export function WordHome(p:Props){
         <button onClick={close}>取消</button><button disabled={blocked} onClick={()=>use(selected)}>使用模板</button></footer>
       </>}
     </dialog>
-  </div>
+  </FileHome>
 }

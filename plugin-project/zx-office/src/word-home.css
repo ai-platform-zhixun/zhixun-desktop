@@ -104,3 +104,19 @@
   .wh-tabs button{font-size:13px;flex-direction:column}
   .wh-home .zx-actions nav button{padding:5px}
 }
+
+.sh-home .wh-tabs{justify-content:flex-start;gap:24px}
+.wh-quick>.wh-resume .zx-doc-icon,.ph-home .wh-quick .zx-doc-icon{width:24px;height:28px;flex:none}
+.sh-home .wh-quick{grid-template-columns:minmax(0,310px)}
+.sh-home .wh-quick.wh-active{grid-template-columns:1fr 1.75fr}
+.wh-recover{font-size:12px;color:var(--accent)}
+.ph-home .wh-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))}
+.ph-home .wh-preview>span:last-child{padding-right:4px}
+.ph-home .cover{display:block;border-radius:4px;background:#fff}
+.ph-home .wh-dialog{width:min(480px,90vw)}
+.ph-home .wh-dialog p{line-height:1.65}
+@container(max-width:740px){
+  .ph-home .wh-quick.wh-active{grid-template-columns:1fr 1.5fr}
+  .ph-home .wh-quick button{white-space:normal}
+  .ph-home .wh-quick .zx-doc-icon{display:none}
+}

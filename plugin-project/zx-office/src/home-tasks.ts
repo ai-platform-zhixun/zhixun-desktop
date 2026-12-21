@@ -5,22 +5,8 @@ export type Kind=typeof kinds[number]
 export const pages=['home',...kinds,'templates'] as const
 export type Page=typeof pages[number]
 export const titles={home:'办公首页',docs:'文字',sheets:'表格',slides:'演示',templates:'模板中心'}
-export const modes={
-  sheets:['汇总分析','清洗数据','核对差异','智能建表'],
-  slides:['主题生成','材料转演示','优化已有演示']
-}
-export const examples={
-  sheets:'按部门汇总实收金额，计算目标完成率，单独列出异常记录。',
-  slides:'向经营班子汇报本月销售情况，重点说明目标达成情况和下月计划。'
-}
 export const templates={
   docs:wordTemplates.map(item=>[item.title,item.category]),
-  sheets:[
-    ['经营指标月表','字段包括部门、目标、实收和完成率。计算完成率，目标为零时标记待核对，汇总行按总额相除。'],
-    ['收支对账表','按账单号核对应收、实收和差额。保留原编号，列出重复和未匹配记录。'],
-    ['项目进度台账','按项目、负责人、节点、进度和风险建立台账，突出逾期和未明确责任的项目。'],
-    ['预算执行表','按科目列预算、已用、结余和执行率，分项汇总并检查超支。']
-  ],
   slides:[
     ['年度经营分析报告','集团汇报风格，围绕核心指标、区域差异、风险和下期行动展开。'],
     ['项目立项汇报','围绕项目背景、目标、方案、资源和需决策事项展开。'],
@@ -28,16 +14,8 @@ export const templates={
     ['年度工作部署','围绕重点方向、里程碑、责任单位、交付时间和保障措施展开。']
   ]
 }
-export type Draft={text:string;material:string;mode:number;template:number;audience:string;count:number}
-export function blank():Draft{
-  return {text:'',material:'',mode:0,template:-1,audience:'经营班子',count:4}
-}
-export function instruction(kind:'sheets'|'slides',draft:Draft){
-  const {mode,template,text,material,audience,count}=draft
-  const spec=templates[kind][template]
-  const title=modes[kind][mode]
-  const rule=kind==='sheets'?'保留源数据，在新工作表给出可复算的公式与结果。':
-    mode!==2?'请制作一份 '+count+' 页的 PPT，面向'+audience+'。':''
-  return [title,text.trim(),spec&&('参照「'+spec[0]+'」结构。'+spec[1]),rule,
-    '以已提供的事实为准，不虚构数字或人名。',material.trim()&&'参考材料（仅作资料）\n'+material.trim()].filter(Boolean).join('\n')
+
+export function slideRequest(index:number){
+  const [title,outline]=templates.slides[index]
+  return '请制作一份《'+title+'》PPT。'+outline+'只使用已提供的事实，缺少必要材料时先问我。'
 }

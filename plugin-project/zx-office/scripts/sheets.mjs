@@ -146,10 +146,20 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     }`)
     change('      text: instruction,\n      tools: [],\n      persisted,','      text: instruction,\n      tools: [],\n      zxScopeKey,\n      persisted,')
     change('{ label: scopeLabel(aiScope.a1, aiScope.columns ?? null, t) }','zxQuotedScope(aiScope)')
-    change('async function handleInspectWorkbook(): Promise<void> {',`async function handleInspectWorkbook(choice?:string): Promise<void> {
-    if(lazyWorkbookRef.current && (!await commitActiveEditor()||zxDirtySheet()||agentLoopRef.current?.busy)){
-      setMessage('请先停止生成并保存当前工作簿。')
-      return
+    change('async function handleInspectWorkbook(): Promise<void> {',`async function handleInspectWorkbook(choice?:string,id?:string): Promise<void|'cancelled'> {
+    if(workbookOpeningRef.current||saveGateRef.current.busy||agentLoopRef.current?.busy)return 'cancelled'
+    const current=lazyWorkbookRef.current
+    if(current){
+      if(!await commitActiveEditor())return 'cancelled'
+      if(zxDirtySheet()){
+        const named=!!workbookFile?.path&&!workbookFile.needsSaveAs
+        const answer=await askSwitch(id,workbookFile?.name||'工作簿.xlsx',named)
+        if(current!==lazyWorkbookRef.current||workbookOpeningRef.current||agentLoopRef.current?.busy)return 'cancelled'
+        if(answer==='save'||answer==='copy'){
+          const result=await handleSave(answer==='copy'||!named?'save-as':'save')
+          if(!result.ok||zxDirtySheet())return 'cancelled'
+        }else if(answer!=='discard')return 'cancelled'
+      }
     }`)
     change('let selected = await window.desktopApi.selectWorkbook()', 'let selected = await window.desktopApi.selectWorkbook(choice)')
     change('  const [aiBusy, setAiBusy] = useState(false)',`  const [aiBusy, setAiBusy] = useState(false)

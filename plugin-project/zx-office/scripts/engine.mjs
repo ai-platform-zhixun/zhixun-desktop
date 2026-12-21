@@ -47,7 +47,8 @@ const { build } = await import(pathToFileURL(join(kw,'node_modules/electron-vite
 // resource there so the browser never needs access to the parent scheme.
 const brand = 'data:image/png;base64,' + (await readFile(resolve(plugin,'../../apps/desktop/resources/dce-harness/icon.png'))).toString('base64')
 import {localOnly,localPreload} from './local-only.mjs'
-const bridge = await readFile(join(plugin,'src/editor.ts'), 'utf8')
+const switchChoice = await readFile(join(plugin,'src/switch-choice.ts'),'utf8')
+const bridge = switchChoice + await readFile(join(plugin,'src/editor.ts'), 'utf8')
 function replace(text, original, substitution) {
   assert.equal(text.split(original).length, 2, 'GenOffice hook changed: ' + original)
   return text.replace(original, () => substitution)
@@ -79,6 +80,7 @@ const adapter = {
     source = withSlideReview(file,source,replace)
     source = canvasDraft(file,source,replace)
     source = withSheets(file,source,replace,brand)
+    if(/\/apps\/(sheets|slides)\/src\/renderer\/App\.tsx$/.test(file))source+='\n'+switchChoice
     source = withSheetReview(file,source,replace)
     source = withCatalog(file,source,replace)
     source = withComposer(file,source,replace)

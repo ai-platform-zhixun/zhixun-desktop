@@ -1,7 +1,7 @@
   // Within the pinned Sheets App. Reuse its active editor, journal and save gate.
   const zxHandlers=useRef<{
     status:()=>object
-    request:(op:string,key?:string)=>Promise<unknown>
+    request:(op:string,key?:string,id?:string)=>Promise<unknown>
   }|null>(null)
   function zxDirtySheet(){
     const state=lazyWorkbookRef.current
@@ -31,7 +31,7 @@
       path:workbookFile&&!workbookFile.needsSaveAs?workbookFile.path:'',
       scope:zxTarget?.a1??'',sheet:zxScopeName(zxTarget),
     }),
-    request:async(op,key)=>{
+    request:async(op,key,id)=>{
       if(op==='list')return window.desktopApi.zxList()
       if(op==='chat-id')return chatRefIdsRef.current
       if(op==='show-chat'){
@@ -48,16 +48,16 @@
       }
       if(op==='new'||op==='recent'||op==='open'){
         if(op==='recent'&&(!key||!/^[0-9a-f]{64}$/.test(key)))throw Error('请重新选择工作簿。')
-        if(!await commitActiveEditor()||zxDirtySheet())throw Error('当前工作簿尚未保存，请先保存再切换。')
+
         const previous=lazyWorkbookRef.current
-        const opening=handleInspectWorkbook(op==='new'?'new':op==='recent'?key:undefined)
+        const opening=handleInspectWorkbook(op==='new'?'new':op==='recent'?key:undefined,id)
         if(op!=='recent'){
-          await opening
+          if(await opening==='cancelled')return 'cancelled'
           return previous!==lazyWorkbookRef.current
         }
         const prompt=new Promise<'prompt'>(resolve=>{zxPrompt.current=()=>resolve('prompt')})
         try{
-          return await Promise.race([opening.then(()=>previous!==lazyWorkbookRef.current),prompt])
+          return await Promise.race([opening.then(result=>result==='cancelled'?'cancelled':previous!==lazyWorkbookRef.current),prompt])
         }finally{zxPrompt.current=null}
       }
       if(op==='save'||op==='save-as'){
@@ -87,7 +87,7 @@
       handled.add(id)
       if(handled.size>256)handled.delete(handled.values().next().value!)
       try{
-        const value=await zxHandlers.current!.request(op,key)
+        const value=await zxHandlers.current!.request(op,key,id)
         publish()
         send({id,value})
       }
