@@ -27,6 +27,7 @@ import {upstreamModules} from './upstream.mjs'
 import {canvasDraft} from './canvas-draft.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
+const fontEntry=JSON.stringify(join(plugin,'src/office-fonts.ts').replaceAll('\\','/'))
 const runtime = join(plugin, 'runtime','native-brand-'+version)
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: kw, encoding: 'utf8' }).trim()
 assert.equal(commit, 'c5fe4804f1f54c0a79defd3c9160983946ee7359')
@@ -197,7 +198,25 @@ const adapter = {
         '\nimport { installZxOffice } from "./mcp-bridge"\n'
     }
     if (file.endsWith('/apps/docs/src/renderer/mcp-bridge.ts')) return source + '\n' + bridge
+    if (/\/apps\/(docs|sheets|slides)\/src\/renderer\/system-fonts\.ts$/.test(file)) {
+      const code=replace(source,'queryFamilies().then((families) => {',
+        `queryFamilies().then((available) => {
+    const families=editorFonts(available,!!document.getElementById('zx-office-fonts'))`)
+      // A denied local-font query can be retried on a later user gesture.
+      return 'import {editorFonts} from '+fontEntry+'\n'+(file.includes('/apps/docs/')?
+        replace(code,'    if (families) {','    if (available) {'):code)
+    }
     if (file.endsWith('/apps/shell/src/web/static.ts')) {
+      source='import {fontAsset,fontStyle} from '+fontEntry+'\n'+source
+      source=replace(source,'body = injectIntoHtml(body as string, injectionFor(app), reqHost)',
+        'body = injectIntoHtml(body as string, fontStyle(!!process.env.DSH_OFFICE_FONT_DIR) + injectionFor(app), reqHost)')
+      const pathname='  const pathname = decodeURIComponent(url.pathname)'
+      source=replace(source,pathname,pathname+`
+  const font=fontAsset(pathname)
+  if (font && process.env.DSH_OFFICE_FONT_DIR) {
+    serveFile(res,join(process.env.DSH_OFFICE_FONT_DIR,font),'fonts','',req.headers['if-none-match'])
+    return true
+  }`)
       // DSH uses a secure custom scheme. Scope the local session to its top-level site.
       return replace(source, 'HttpOnly; SameSite=Strict', 'HttpOnly; SameSite=None; Secure; Partitioned')
     }

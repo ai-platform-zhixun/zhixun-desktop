@@ -44,3 +44,8 @@ it('favors the intended writing style and ignores unreferenced styles', () => {
   expect(previewFonts(bytes, [...names, 'Courier']).preferences.map(group => group[1]))
     .toEqual(['SimSun', 'KaiTi', 'Microsoft YaHei', 'FangSong'])
 })
+
+it('keeps the original HarmonyOS family and prefers the bundled Simplified Chinese faces for its aliases', () => {
+  const { preferences } = previewFonts(pack('<document><rFonts eastAsia="鸿蒙黑体"/><t>正文</t></document>'), ['鸿蒙黑体'])
+  expect(preferences[0]?.slice(0, 2)).toEqual(['鸿蒙黑体', 'HarmonyOS Sans SC'])
+})

@@ -25,6 +25,7 @@ import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { prepareOfficeFonts } from './office-font-resources.mjs'
 import { officeReaderResources } from './office-reader-resources.mjs'
 import { basicOfficeOverlay } from './basic-office-overlay.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
@@ -88,6 +89,7 @@ export function createElectronBuilderConfig(
   const basicOffice = edition === 'basic-office'
   // The local preview uses the same readers but keeps the host's configured models.
   const previewReaders = edition === 'integrated-preview' && env.DSH_DESKTOP_UNSIGNED === '1'
+  const officeFonts = basicOffice || previewReaders ? prepareOfficeFonts(env, buildPaths.root) : undefined
   const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
   const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
@@ -196,6 +198,7 @@ export function createElectronBuilderConfig(
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
       ...(basicOffice || previewReaders ? officeReaderResources() : []),
+      ...(officeFonts ? [officeFonts] : []),
       ...(pilot === undefined ? [] : [{
         from: selectedPilotOverlay,
         to: 'desktop-pilot.patch.yml',

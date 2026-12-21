@@ -469,6 +469,7 @@ it.runIf(process.platform === 'win32')('indexes user-installed Windows fonts alo
   const userFonts = join(home, 'Microsoft', 'Windows', 'Fonts')
   vi.stubEnv('DSH_ZHIXUN_NO_C_WORK', '1')
   vi.stubEnv('DSH_ZHIXUN_USER_FONTS', userFonts)
+  vi.stubEnv('DSH_OFFICE_FONT_DIR', join(home, 'office-fonts'))
   vi.stubEnv('ProgramFiles', join(home, 'Programs'))
   onTestFinished(() => { vi.unstubAllEnvs() })
   const provider = await mount()
@@ -476,5 +477,6 @@ it.runIf(process.platform === 'win32')('indexes user-installed Windows fonts alo
   const options = kit.create.mock.calls[0]?.[0]
   expect(options?.fontDirectories).toEqual(expect.arrayContaining([userFonts,
     join(process.env.SystemRoot!, 'Fonts'), join(home, 'Programs', 'Microsoft Office', 'root', 'vfs', 'Fonts', 'private')]))
+  expect(options?.fontDirectories?.at(-1)).toBe(join(home, 'office-fonts'))
   expect(options?.fontMetadataCacheDirectory).toBeUndefined()
 })

@@ -8,7 +8,7 @@ import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -598,13 +598,17 @@ async function main(): Promise<void> {
   }
   // Copy comes from the same locale as the update prompts so the dialog
   // chrome and its content never mix languages.
+  const officeFonts = desktopPilot && app.isPackaged && existsSync(join(process.resourcesPath, 'office-fonts', 'LICENSE.txt'))
+    ? join(process.resourcesPath, 'office-fonts') : undefined
   const showAbout = async (): Promise<void> => {
     const { title, product, detail } = desktopPilot ? employeeAboutMessages(locale) : {
       title: locale.messages.aboutMenu,
       product: locale.messages.aboutProduct,
       detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
     }
-    await ordinaryMessageBox({ type: 'info', title, message: product, detail,
+    const fontNotice = locale.id === 'zh-CN' ? '本软件使用 HarmonyOS Sans Fonts' : 'This software uses HarmonyOS Sans Fonts'
+    await ordinaryMessageBox({ type: 'info', title, message: product,
+      detail: officeFonts ? `${detail}\n\n${fontNotice}\nCopyright 2021 Huawei Device Co., Ltd.` : detail,
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
@@ -674,6 +678,7 @@ async function main(): Promise<void> {
         ...inheritedMarket,
         DSH_CLIENT_VERSION: desktopClientVersion(),
         DSH_DESKTOP_PROFILE_OVERLAY: desktopPilot ? join(process.resourcesPath, 'desktop-pilot.patch.yml') : undefined,
+        DSH_OFFICE_FONT_DIR: officeFonts,
         DSH_OFFICE_ENGINE: desktopPilot && app.isPackaged ? '1' : undefined,
         ZHIXUN_MARKET_POLICY_FILE: enterpriseMarket?.policyFile ?? '',
         ZHIXUN_MARKET_RUNTIME_SESSION: enterpriseMarket?.runtimeSessionId ?? '',

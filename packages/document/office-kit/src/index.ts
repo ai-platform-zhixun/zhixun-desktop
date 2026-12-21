@@ -132,6 +132,7 @@ function desktopFontDirectories(): string[] | undefined {
   for (const base of [env.ProgramFiles, env['ProgramFiles(x86)']]) {
     if (base && isAbsolute(base)) roots.push(join(base, 'Microsoft Office', 'root', 'vfs', 'Fonts', 'private'))
   }
+  if (env.DSH_OFFICE_FONT_DIR && isAbsolute(env.DSH_OFFICE_FONT_DIR)) roots.push(env.DSH_OFFICE_FONT_DIR)
   return [...new Set(roots)]
 }
 

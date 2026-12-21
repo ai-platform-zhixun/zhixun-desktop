@@ -114,6 +114,9 @@ export function previewFonts(bytes: Uint8Array, missing: string[]): { missingFon
 // Prefer a specific style over its suffix (e.g. FangSong is not a Song face).
 function localFamilies(name: string, family: string | undefined, chinese: boolean): string[] {
   const key = name.normalize('NFKC').replace(/[\s_-]/gu, '').toLowerCase()
+  if (/^(鸿蒙黑体|鸿蒙字体|harmonyossans)(sc|cn)?$/.test(key)) {
+    return ['HarmonyOS Sans SC', 'Microsoft YaHei', 'Source Han Sans SC', 'Noto Sans CJK SC']
+  }
   if (/仿宋|fangsong/.test(key)) return ['FangSong', 'STFangsong', 'SimSun', 'Noto Serif CJK SC']
   if (/楷|kaiti|stkai|fzkai/.test(key)) return ['KaiTi', 'STKaiti', 'Kaiti SC', 'SimSun']
   if (/雅黑|yahei|苹方|pingfang|思源黑|sourcehansans(sc|cn)|notosans(cjk)?(sc|cn)/.test(key)) {

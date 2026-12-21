@@ -80,6 +80,8 @@ export class OfficeService {
     for (const [key,value] of Object.entries(process.env)) {
       if (/^(systemroot|windir|temp|tmp|appdata|localappdata|programfiles(\(x86\))?|programdata|userprofile|homedrive|homepath|path|comspec|username|systemdrive|pathext|processor_architecture|number_of_processors)$/i.test(key)) env[key] = value
     }
+    const fonts=process.env.DSH_OFFICE_FONT_DIR
+    if(fonts)env.DSH_OFFICE_FONT_DIR=fonts
     const bridge = await startModelBridge(this.host,this.words)
     if(this.closed){bridge.close();throw Error('预览已退出')}
     const runtimeRoot=this.electron?join(import.meta.dirname,'../../../apps/desktop/.desktop-build/targets/win-x64'):join(process.execPath,'..','resources')
