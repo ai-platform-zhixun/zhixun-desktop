@@ -6,7 +6,7 @@ export function Guide({model,home=false}:{model:string,home?:boolean}){
     {home&&<><h1>从数据表建立业务本体</h1>
       <p>把系统里的表和字段，整理成业务人员能看懂的对象、含义和关系。</p></>}
     <ol className="zo-steps">
-      <li><Database/><div><b>1　导入数据表</b><p>连接测试库或载入样本。先读表名、字段和键，生成结构草稿。</p></div></li>
+      <li><Database/><div><b>1　导入数据表</b><p>不知道选哪些表？先写目标，让助手推荐。也可直接载入样本。</p></div></li>
       <li><Sparkles/><div><b>2　让 AI 归纳</b><p>点「AI 归纳」或「再次归纳」。AI 建议哪些表可以合并，解释对象和角色。</p></div></li>
       <li><Check/><div><b>3　人工核对并保存</b><p>选择对象，在右侧改定义和关系。保存后，可用样本凭证核对订单。</p></div></li>
     </ol>
@@ -22,20 +22,22 @@ export function Guide({model,home=false}:{model:string,home?:boolean}){
   </section>
 }
 
-export function Inputs({p,model,start}:{p:Project,model:string,start:()=>void}){
+export function Inputs({p,model,start,ask=false}:{p:Project,model:string,start:()=>void,ask?:boolean}){
   return <>
-    <div className="zo-note"><strong>AI 会为这 {p.tables.length} 张表建议业务对象、定义和关系</strong>
-      <p>它会比较表的主键和关联，寻找可以归并的表，区分同一对象的不同角色。状态码、金额口径等要由您核实。</p>
+    <div className="zo-note"><strong>{ask?'请助手找出下一个需要您判断的问题':'AI 会为这 '+p.tables.length+' 张表建议业务对象、定义和关系'}</strong>
+      <p>{ask?'模型将根据结构和已确认的回答寻找歧义。回答时会显示对应的来源字段。':'它会比较表的主键和关联，寻找可以归并的表，区分同一对象的不同角色。状态码、金额口径等要由您核实。'}</p>
       <small>使用模型　{model}</small>
     </div>
+    {p.scope&&<div><b>将发送业务目标</b>　{p.scope.goal}{p.scope.question&&<p>{p.scope.question}　{p.scope.answer}</p>}</div>}
+    {!!p.rules?.length&&<div><b>将发送已确认的回答</b>{p.rules.map((r,i)=><p key={i}>{r.question}　{r.rule} · {r.field}</p>)}</div>}
     <b>请确认这些结构信息可以发送</b>
     <div className="zo-evidence">{p.tables.map(t=><div key={t.name}>
       <b>{t.name}</b><span>{t.columns.map(c=>c.name).join('、')}</span>
     </div>)}</div>
-    <small>包含表名、字段名、类型、主键、外键和可能的扩展表关系。不会发送业务行、密码、注释或您写的业务说明。</small>
+    <small>包含表名、字段名、类型、主键、外键和可能的扩展表关系。不会发送业务行、密码、注释或手写的对象定义。</small>
     <details><summary>查看发送给模型的完整结构</summary><pre>{JSON.stringify(materials(p.tables),null,2)}</pre></details>
     <div className="zo-actions"><small>仅生成建议，采纳前不改动草稿。</small>
-    <button className="zo-primary" onClick={start}><Sparkles/>开始归纳</button></div>
+    <button className="zo-primary" onClick={start}><Sparkles/>{ask?'请助手提问':'开始归纳'}</button></div>
   </>
 }
 

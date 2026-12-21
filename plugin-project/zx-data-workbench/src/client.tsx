@@ -1,5 +1,7 @@
 import {useEffect,useState,useRef} from 'react'
 import {Database,Network,ChevronLeft,Sparkles,Check,Plus,Table2,Save,FolderOpen,GitMerge,ArrowUpRight,X} from 'lucide-react'
+import {Connection} from './Connection.tsx'
+import {sampleModel,clue,type Question} from './assistant.ts'
 import {Graph} from './Graph.tsx'
 import {name,route,initial,type Project,type Concept} from './domain.ts'
 import styles from './style.css'
@@ -33,7 +35,7 @@ export function apply(ctx:any){
     return ()=>{stop();remove?.()}
   }),'本体备用入口')
 }
-const labels:Record<string,string>={sample:'订单与回款 · SQLite',scan:'本机 PostgreSQL',catalog:'OpenMetadata 快照'}
+const labels:Record<string,string>={sample:'订单与回款 · SQLite',subset:'订单样本 · 已选范围',scan:'本机 PostgreSQL',catalog:'OpenMetadata 快照'}
 export function Workbench({back}:{back:()=>void}){
   const [p,set]=useState<Project>(),[model,setModel]=useState(''),[dirty,mark]=useState(false)
   const [raw,source]=useState(false),[index,select]=useState(0),[modal,show]=useState(''),[busy,task]=useState('正在打开')
@@ -42,21 +44,25 @@ export function Workbench({back}:{back:()=>void}){
   const [manual,manualMode]=useState(false)
   const editor=useRef<HTMLInputElement>(null)
   const controller=useRef<AbortController|null>(null)
+  const [assistant,enableAssistant]=useState(false)
+  const [question,setQuestion]=useState<{id:string,question:Question}>()
   const group=p?.concepts[index]
   async function request(action:string,args:any={}){
     const abort=new AbortController()
     controller.current=abort
-    task(action==='infer'?'AI 正在比较表和字段，生成对象与关系建议':action==='save'?'正在保存草稿':action==='verify'?'正在复算订单':'正在读取')
+    task(action==='advise'?'助手正在比较表名和业务目标':action==='ask'?'助手正在查找需要确认的业务问题':action==='infer'?'AI 正在比较表和字段，生成对象与关系建议':action==='save'?'正在保存草稿':action==='verify'?'正在复算订单':'正在读取')
     fail('')
     try{
       const r=await fetch(route,{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({action,revision:p?.revision??0,...args})})
       const data=await r.json()
       if(!r.ok||data.error)throw Error(data.error||'请求未完成。')
-      if(action==='load')setModel(data.model??'')
+      if(['discover','sampleNames','advise'].includes(action))return data
+      if(action==='ask'){setQuestion(data);show('question');return}
+      if(action==='load'){enableAssistant(data.assistant===true);setModel(data.model??'')}
       if(data.project){
         set(data.project);mark(false);result(undefined)
         remember(undefined);suggest(undefined)
-        if(action!=='save'){select(0);source(false);manualMode(false)}
+        if(!['save','resolve','forget'].includes(action)){select(0);source(false);manualMode(false)}
       }
       if(action==='infer'){suggest(data.concepts);show('compare')}
       else if(action==='verify'){result(data);show('report')}
@@ -71,19 +77,21 @@ export function Workbench({back}:{back:()=>void}){
   }
   function open(id:string){fail('');show(id)}
   const save=()=>request('save',{concepts:p?.concepts,key:p?.key,model:p?.model})
-  const ready=!!model&&(model!=='MiMo · 仅内置合成样本'||p?.source==='sample')
+  const ready=!!model&&(model!==sampleModel||p?.source==='sample'||p?.source==='subset')
+  const hint=p&&!p.rules?.length?clue(p.tables):''
   const label=ready?'':'未连接模型'
   const pristine=p&&!p.model&&!dirty&&JSON.stringify(p.concepts)===JSON.stringify(initial(p.tables))
-  const aiStatus=proposal&&!before?'已生成 AI 建议，尚未采纳':p?.model?'已采纳 AI 建议':pristine?'尚未调用 AI':'手工草稿'
+  const aiStatus=proposal&&!before?'已生成 AI 建议，尚未采纳':p?.model?'已采纳 AI 建议':pristine?(p.scope||p.rules?.length?'尚未归纳业务对象':'尚未调用 AI'):'手工草稿'
   function editManually(){manualMode(true);editor.current?.focus()}
-  const titles:Record<string,string>={guide:'使用指南',input:'选择数据来源',scan:'读取本机 PostgreSQL',catalog:'导入 OpenMetadata',infer:'确认模型输入',compare:'审核 AI 建议',edit:'修改关系与来源',report:'独立凭证核对',verify:'核对订单归属'}
+  const titles:Record<string,string>={guide:'使用指南',input:'选择数据来源',scan:'连接 PostgreSQL',demo:'体验 AI 选表',ask:'确认提问范围',question:'确认业务规则',catalog:'导入 OpenMetadata',infer:'确认模型输入',compare:'审核 AI 建议',edit:'修改关系与来源',report:'独立凭证核对',verify:'核对订单归属'}
   const fields=group?.tables.flatMap(n=>p!.tables.find(t=>t.name===n)!.columns.map(c=>n+'.'+c.name))??[]
   const targets=p?.tables.filter(t=>!group?.tables.includes(t.name))??[]
-  const inputs=<div className="zo-choices">
+  const inputs=<><div className="zo-choices">
     <button aria-label="载入六表样本" className="zo-primary" onClick={()=>request('sample')}><Network/><b>载入六表样本</b><small>首次体验，无需配置数据库</small></button>
-    <button aria-label="连接 PostgreSQL" onClick={()=>open('scan')}><Database/><b>连接 PostgreSQL</b><small>本机测试库 · 只读结构</small></button>
+    <button aria-label="连接 PostgreSQL" onClick={()=>open('scan')}><Database/><b>连接 PostgreSQL</b><small>只读连接 · 按目标选表</small></button>
     <button aria-label="导入目录快照" onClick={()=>open('catalog')}><FolderOpen/><b>导入目录快照</b><small>OpenMetadata · JSON</small></button>
   </div>
+    {assistant&&<button className="zo-demo" onClick={()=>open('demo')}><Sparkles/>体验 AI 选表<span>用订单样本，从业务问题开始</span></button>}</>
   const feedback=<>{error&&<div role="alert">{error}</div>}{busy&&<div className="zo-message" role="status">{busy}… <button onClick={()=>controller.current?.abort()}>取消</button></div>}</>
   return <main className="zx-onto">
     <header><button aria-label="返回会话" onClick={back}><ChevronLeft/></button>{logo}<strong>业务本体工作台</strong>
@@ -104,7 +112,7 @@ export function Workbench({back}:{back:()=>void}){
           report?(report.passed?'凭证与金额相符，其他定义仍待复核。':'购买方归属有误，请在右侧修改关联键后保存。'):
           proposal?'查看建议与原稿的差异，再决定是否采用。':
           p.model||!pristine?(p.source==='sample'?'检查订单的购买方和收货方。可核对订单凭证，或重新生成建议。':'点击对象查看依据，修改后保存。'):
-          manual?'选择对象，填写业务含义，检查关系后保存。':'目前只读了表结构。点击「AI 归纳」，让模型建议如何合并表、区分角色。'}</span>
+          manual?'选择对象，填写业务含义，检查关系后保存。':'已读取表结构。点击「AI 归纳」，让模型建议如何合并表、区分角色。'}</span>
       </div>
       {before?<button disabled={!!busy} onClick={()=>{
         set(before.project);mark(before.dirty);select(before.index);result(undefined);remember(undefined)
@@ -115,6 +123,14 @@ export function Workbench({back}:{back:()=>void}){
         {!dirty&&!pristine&&p.source==='sample'&&<button disabled={!!busy} onClick={()=>request('verify')}>核对凭证</button>}
       </>}
     </section>}
+    {assistant&&p&&group&&<div className="zo-helper">
+      <Sparkles/><div><strong>{p.scope?.goal||'本体助手'}</strong>
+        {p.scope?.question&&<span>{p.scope.question}　{p.scope.answer}</span>}
+        <span>{dirty?'保存后可以继续追问。':hint||((p.rules?.length??0)>0?'已确认 '+p.rules!.length+' 条业务规则，可在右侧核对。':ready?'请助手查找仍需确认的业务问题。':'请核对右侧的来源字段与对象定义。')}</span>
+      </div>
+      {ready&&<button disabled={dirty||!!busy||!!proposal} onClick={()=>open('ask')}>{p.rules?.length?'继续追问':'请 AI 找疑点'}</button>}
+      {proposal&&!dirty&&<button onClick={()=>suggest(undefined)}>放弃建议</button>}
+    </div>}
     {p&&group&&<div className="zo-body">
       <aside><b>{pristine?'初始表结构':'业务对象'}　{p.concepts.length}</b>
       {p.concepts.map((c,i)=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}><Network/>{c.name}<small>{c.tables.length}</small></button>)}
@@ -130,6 +146,11 @@ export function Workbench({back}:{back:()=>void}){
       <aside className="zo-detail">
         <b>对象定义</b><label>业务名称<input ref={editor} value={group.name} maxLength={100} onChange={e=>change({name:e.target.value})}/></label>
         <label>业务含义与待核事项<textarea rows={4} value={group.definition} maxLength={800} placeholder="补充业务定义、口径或例外" onChange={e=>change({definition:e.target.value})}/></label>
+        {!!p.rules?.length&&<details open><summary>已确认的业务规则 · {p.rules.length}</summary>
+          {p.rules.map((r,i)=><div key={i} className="zo-rule">
+            <small>{r.question}</small><strong>{r.rule}</strong><small>{r.field}</small>
+            <button disabled={dirty||!!busy||!!proposal} onClick={()=>request('forget',{index:i})}>撤销这条回答</button><small>仅移除该条规则，已有定义需另行检查。</small>
+          </div>)}</details>}
         <b>来源证据</b>{group.tables.map(n=><details key={n}><summary>{n}</summary>{p.tables.find(t=>t.name===n)?.columns.map(f=><small key={f.name}>{f.pk?'主键 · ':''}{f.name}　{f.type}</small>)}</details>)}
         <b>业务关系</b>{ambiguous(group)&&<small role="alert">多个角色共用同一字段，请核对引用方向与来源列。</small>}{group.roles.map((r,i)=><div key={i}>{r.label} → {p.concepts.find(c=>c.tables.includes(r.target))?.name}<small>{r.field}</small></div>)}
         <button onClick={()=>open('edit')}><GitMerge/>修改关系与来源</button>
@@ -141,16 +162,18 @@ export function Workbench({back}:{back:()=>void}){
       <header><strong>{titles[modal]}</strong><button className="zo-push" aria-label="关闭" disabled={!!busy} onClick={()=>open('')}><X/></button></header>
       {feedback}
       <fieldset disabled={!!busy}>
-      {['scan','input','catalog'].includes(modal)&&p&&<p>成功导入会替换本机当前草稿及未保存修改。请先确认。</p>}
+      {['scan','demo','input','catalog'].includes(modal)&&p&&<p>成功导入会替换本机当前草稿及未保存修改。请先确认。</p>}
       {modal==='guide'&&<Guide model={model}/>}
       {modal==='input'&&inputs}
-      {modal==='scan'&&<form onSubmit={e=>{
-        e.preventDefault()
-        const values=Object.fromEntries(new FormData(e.currentTarget))
-        void request('scan',{...values,tables:String(values.tables).trim().split(/[,，\s]+/)})
-      }}><p>仅访问 127.0.0.1 上指定的表，不读取业务行。请使用只读账号。</p>
-        {Object.entries({port:'端口',database:'数据库',schema:'模式',user:'用户名',password:'密码',tables:'表名，以逗号分隔'}).map(([k,t])=><label key={k}>{t}<input name={k} type={k==='password'?'password':'text'} required autoComplete="off" defaultValue={k==='port'?'5432':k==='schema'?'public':''}/></label>)}
-        <button className="zo-primary">读取选定表</button></form>}
+      {(modal==='scan'||modal==='demo')&&<Connection legacy={!assistant} demo={modal==='demo'} model={model} request={request} clear={()=>fail('')}/>}
+      {modal==='ask'&&p&&<Inputs p={p} model={model} ask start={()=>request('ask',{model})}/>}
+      {modal==='question'&&p&&question&&<>
+        <div className="zo-note"><small>本体助手 · 请选择符合业务的说法</small><strong>{question.question.question}</strong></div>
+        {question.question.options.map((option,i)=><button key={i} className="zo-option" onClick={()=>request('resolve',{id:question.id,index:i})}>
+          <b>{option.rule}</b><code>{option.field}</code></button>)}
+        <small>点选即保存到本体草稿的业务规则。不会改动数据库、字段绑定或对账公式。</small>
+        <div className="zo-actions"><button onClick={()=>open('')}>暂不回答</button></div>
+      </>}
       {modal==='catalog'&&<><p>限含 tables 或 data 数组的单来源目录，最多 40 张表、450 KB。只保留表名、显示名、列名和类型。</p><input type="file" accept=".json" onChange={async e=>{
         const file=e.target.files?.[0];if(!file)return
         try{if(file.size>450000)throw Error();await request('catalog',{data:JSON.parse(await file.text())})}catch{fail('文件过大或 JSON 无效。')}

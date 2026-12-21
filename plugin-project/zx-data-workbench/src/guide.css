@@ -59,3 +59,32 @@
 .zx-onto .zo-map{gap:5px}
 .zx-onto .zo-pair{flex-wrap:wrap}
 }
+.zx-onto .zo-demo{padding:10px 14px;color:var(--accent);border:1px solid var(--line);width:100%;background:var(--bg);margin-bottom:8px;white-space:normal;flex-wrap:wrap}
+.zx-onto .zo-demo span{color:var(--dim);font-size:13px}
+.zx-onto .zo-connect{display:flex;flex-direction:column;gap:14px;overflow:visible;padding:0}
+.zx-onto .zo-connect p{margin:5px 0;overflow-wrap:anywhere}
+.zx-onto .zo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.zx-onto .zo-grid input{width:100%}
+.zx-onto .zo-check{flex-direction:row;gap:10px;align-items:center;cursor:pointer;color:var(--ink)}
+.zx-onto .zo-check input{flex:none;accent-color:var(--accent);height:16px;width:16px}
+.zx-onto .zo-answers{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px}
+.zx-onto .zo-answers b,.zx-onto .zo-connect .zo-actions strong{margin-right:auto}
+.zx-onto .zo-answers button[aria-pressed=true]{border-color:var(--accent);background:var(--paper)}
+.zx-onto .zo-tablelist{max-height:236px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.zx-onto .zo-tablelist label{padding:9px;overflow-wrap:anywhere}
+.zx-onto .zo-tablelist label:hover{background:var(--soft)}
+.zx-onto .zo-tablelist label+label{border-top:1px solid var(--line)}
+.zx-onto .zo-tablelist code{min-width:28%;font-size:13px}
+.zx-onto .zo-connect .zo-actions:first-child{position:static;border-top:0;padding-top:0;border-bottom:1px solid var(--line)}
+.zx-onto .zo-helper{display:flex;align-items:center;padding:9px 20px;gap:12px;font-size:13px;flex-wrap:wrap;flex:none;border-bottom:1px solid var(--line)}
+.zx-onto .zo-helper svg{width:17px;height:17px;color:var(--accent)}
+.zx-onto .zo-helper>div{flex:1 0 240px;overflow-wrap:anywhere}
+.zx-onto .zo-helper span{margin-left:12px;color:var(--dim)}
+.zx-onto .zo-option,.zx-onto .zo-rule{display:flex;align-items:flex-start;flex-direction:column;gap:6px;padding:12px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.zx-onto .zo-option code{color:var(--accent)}
+.zx-onto .zo-rule{background:var(--bg);margin-top:8px}
+@container(max-width:620px){
+.zx-onto .zo-grid{grid-template-columns:1fr 1fr}
+.zx-onto .zo-answers input{width:100%}
+.zx-onto .zo-helper span{display:block;margin:0}
+}

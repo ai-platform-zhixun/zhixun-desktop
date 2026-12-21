@@ -56,26 +56,41 @@ def sample():
     return engine
 
 
+def accessible(engine, schema, *, prefix='', selected=None):
+    # Resolve names directly in the selected namespace. Never fetch rows, comments or statistics.
+    with engine.connect() as con:
+        if con.exec_driver_sql('SHOW transaction_read_only').scalar_one() != 'on':
+            raise ValueError('需要只读会话。')
+        condition = "c.relname = ANY(:names)" if selected else "left(c.relname,length(:prefix))=:prefix"
+        params = dict(s=schema, names=selected) if selected else dict(s=schema, prefix=prefix)
+        result = con.execute(text("""
+            SELECT c.relname FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
+            WHERE n.nspname=:s AND c.relkind IN ('r','p')
+            AND c.relname ~ '^[a-zA-Z_][a-zA-Z_0-9]{0,62}$'
+            AND has_schema_privilege(n.oid,'USAGE') AND has_table_privilege(c.oid,'SELECT')
+            AND NOT has_table_privilege(c.oid,'INSERT,UPDATE,DELETE,TRUNCATE')
+            AND NOT has_any_column_privilege(c.oid,'INSERT,UPDATE')
+            AND """ + condition + " ORDER BY c.relname LIMIT 201"), params)
+        names = list(result.scalars())
+        if len(names) > 200:
+            raise ValueError('一次最多列出 200 张表，请填写更具体的表名前缀。')
+        if not names or selected and set(names) != set(selected):
+            raise ValueError('请核对模式、选表范围及只读权限。没有找到可用的普通表。')
+        return names
+
+
 def describe(engine, schema, names):
     inspector = inspect(engine)
     if engine.dialect.name == 'postgresql':
-        with engine.connect() as con:
-            if con.exec_driver_sql('SHOW transaction_read_only').scalar_one() != 'on':
-                raise ValueError('需要只读会话。')
-            for table in names:
-                # Use PostgreSQL privilege checks before passing the explicit scope to KnowFlow.
-                ok = con.execute(text("""SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_class c
-                     JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
-                     WHERE n.nspname=:s AND c.relname=:t AND c.relkind IN ('r','p')
-                     AND has_schema_privilege(n.oid,'USAGE') AND has_table_privilege(c.oid,'SELECT')
-                     AND NOT has_table_privilege(c.oid,'INSERT,UPDATE,DELETE,TRUNCATE'))"""),
-                                 dict(s=schema, t=table)).scalar_one()
-                if not ok:
-                    raise ValueError('请核对选表范围，使用仅获所选表读取权限的账号。')
+        accessible(engine, schema, selected=names)
         snap = SchemaIntrospector(engine).scan(schemas=[schema], selected_tables={schema:names})
     else:
+        available = inspector.get_table_names(schema=schema)
+        if not set(names).issubset(available):
+            raise ValueError('请选择已有的样本表。')
         tables = tuple(SchemaIntrospector._read_table(inspector, schema, t, 'table')
-                       for t in inspector.get_table_names(schema=schema))
+                       for t in (names or available))
         snap = SchemaSnapshot.create(database_name='sample', tables=tables, captured_at=datetime.now(UTC))
     if sum(len(t.columns) for t in snap.tables) > 500:
         raise ValueError('一次最多 500 列，请缩小范围。')
@@ -139,12 +154,19 @@ def run(req):
     action = req['action']
     if action == 'catalog':
         tables = catalog(req['data'])
-    elif action in ('scan','sample','verify'):
-        if action == 'scan':
-            schema = identifier(req['schema'])
+    elif action in ('scan','sample','verify','discover','sampleNames'):
+        names = []
+        if action == 'scan' or action == 'sample' and 'tables' in req:
+            if not isinstance(req.get('tables'), list) or not 1 <= len(req['tables']) <= 40:
+                raise ValueError('请选择 1 至 40 张业务表。')
             names = [identifier(x) for x in req['tables']]
-            if not 0<len(names)<=40 or len(set(names))!=len(names) or schema.startswith('pg_'):
-                raise ValueError('请选择 1 至 40 张不同的业务表。')
+            if len(set(names)) != len(names):
+                raise ValueError('请选择不同的业务表。')
+        if action in ('scan','discover'):
+            schema = identifier(req['schema'])
+            if schema.lower().startswith('pg_') or schema.lower() == 'information_schema':
+                raise ValueError('请指定业务模式。')
+            prefix = identifier(req['prefix']) if req.get('prefix') else ''
             port = int(req['port'])
             if not 1024<=port<=65535:
                 raise ValueError('请检查本机数据库端口。')
@@ -153,8 +175,12 @@ def run(req):
             engine = create_engine(url,connect_args={'connect_timeout':4,'options':
                 '-c default_transaction_read_only=on -c statement_timeout=8000 -c lock_timeout=1500 -c search_path=pg_catalog'})
         else:
-            engine, schema, names = sample(), 'main', []
+            engine, schema = sample(), 'main'
         try:
+            if action == 'discover':
+                return dict(names=accessible(engine, schema, prefix=prefix))
+            if action == 'sampleNames':
+                return dict(names=sorted(inspect(engine).get_table_names()))
             if action == 'verify':
                 return verify(engine, req['key'])
             tables = describe(engine,schema,names)
