@@ -132,6 +132,13 @@ const adapter = {
         return <img src="${brand}" width={size} height={size} style={{display:'block',objectFit:'contain'}} alt="" aria-hidden="true" draggable={false}/>
       }` + source.slice(end+2)
     }
+    if (file.endsWith('/apps/docs/src/renderer/text-layout/font-rules/css-chains.ts')) {
+      const marker='  const byFace = standInFontFamily(font) ?? substituteFontFamily(font)'
+      return 'import {officeFallback} from '+fontEntry+'\n'+replace(source,marker,`
+  const fallback=typeof document!=='undefined'&&officeFallback(declared,document.getElementById('zx-office-fonts')?.dataset.faces??'')
+  if(fallback&&!isFontAvailable(declared))return cssChain(font,...fallback,CJK_SERIF)+',serif'
+`+marker)
+    }
     // Word uses separate predicates for rFonts selection and East Asian layout.
     if (file.endsWith('/apps/docs/src/renderer/font-list.ts') || file.endsWith('/apps/docs/src/renderer/text-layout/face-info.ts')) {
       const predicate=file.endsWith('/font-list.ts')?'EAST_ASIAN_FONT_RE.test':'CJK_FAMILY_RE.test'
@@ -206,7 +213,7 @@ const adapter = {
     if (/\/apps\/(docs|sheets|slides)\/src\/renderer\/system-fonts\.ts$/.test(file)) {
       const code=replace(source,'queryFamilies().then((families) => {',
         `queryFamilies().then((available) => {
-    const families=editorFonts(available,!!document.getElementById('zx-office-fonts'))`)
+    const families=editorFonts(available,document.getElementById('zx-office-fonts')?.dataset.faces??'')`)
       // A denied local-font query can be retried on a later user gesture.
       return 'import {editorFonts} from '+fontEntry+'\n'+(file.includes('/apps/docs/')?
         replace(code,'    if (families) {','    if (available) {'):code)
@@ -214,7 +221,7 @@ const adapter = {
     if (file.endsWith('/apps/shell/src/web/static.ts')) {
       source='import {fontAsset,fontStyle} from '+fontEntry+'\n'+source
       source=replace(source,'body = injectIntoHtml(body as string, injectionFor(app), reqHost)',
-        'body = injectIntoHtml(body as string, fontStyle(!!process.env.DSH_OFFICE_FONT_DIR) + injectionFor(app), reqHost)')
+        'body = injectIntoHtml(body as string, fontStyle(file=>!!process.env.DSH_OFFICE_FONT_DIR&&existsSync(join(process.env.DSH_OFFICE_FONT_DIR,file))) + injectionFor(app), reqHost)')
       const pathname='  const pathname = decodeURIComponent(url.pathname)'
       source=replace(source,pathname,pathname+`
   const font=fontAsset(pathname)

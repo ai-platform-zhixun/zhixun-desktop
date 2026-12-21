@@ -49,3 +49,14 @@ it('keeps the original HarmonyOS family and prefers the bundled Simplified Chine
   const { preferences } = previewFonts(pack('<document><rFonts eastAsia="鸿蒙黑体"/><t>正文</t></document>'), ['鸿蒙黑体'])
   expect(preferences[0]?.slice(0, 2)).toEqual(['鸿蒙黑体', 'HarmonyOS Sans SC'])
 })
+
+it('selects matching Chinese fallback styles without hiding missing-font warnings', () => {
+  const names = ['仿宋体_GB2312', '楷体_GB2312', '方正小标宋简体', '黑体']
+  const bytes = pack(`<document>${names.map(name => `<rFonts eastAsia="${name}"/>`).join('')}</document>`)
+  const { preferences, missingFonts } = previewFonts(bytes, names)
+  expect(missingFonts).toEqual(names)
+  expect(preferences[0]?.slice(0, 4)).toEqual([names[0], 'FangSong', 'STFangsong', 'Insomnia FangSong Book'])
+  expect(preferences[1]?.slice(0, 5)).toEqual([names[1], 'KaiTi', 'STKaiti', 'Kaiti SC', 'LXGW WenKai GB'])
+  expect(preferences[2]).toContain('Source Han Serif SC')
+  expect(preferences[3]).toContain('HarmonyOS Sans SC')
+})

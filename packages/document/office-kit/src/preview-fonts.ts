@@ -117,18 +117,18 @@ function localFamilies(name: string, family: string | undefined, chinese: boolea
   if (/^(鸿蒙黑体|鸿蒙字体|harmonyossans)(sc|cn)?$/.test(key)) {
     return ['HarmonyOS Sans SC', 'Microsoft YaHei', 'Source Han Sans SC', 'Noto Sans CJK SC']
   }
-  if (/仿宋|fangsong/.test(key)) return ['FangSong', 'STFangsong', 'SimSun', 'Noto Serif CJK SC']
-  if (/楷|kaiti|stkai|fzkai/.test(key)) return ['KaiTi', 'STKaiti', 'Kaiti SC', 'SimSun']
+  if (/仿宋|fangsong/.test(key)) return ['FangSong', 'STFangsong', 'Insomnia FangSong Book', 'Insomnia FangSong', 'SimSun', 'Source Han Serif SC', 'Noto Serif CJK SC']
+  if (/楷|kaiti|stkai|fzkai|lxgwwenkai/.test(key)) return ['KaiTi', 'STKaiti', 'Kaiti SC', 'LXGW WenKai GB', 'SimSun', 'Source Han Serif SC']
   if (/雅黑|yahei|苹方|pingfang|思源黑|sourcehansans(sc|cn)|notosans(cjk)?(sc|cn)/.test(key)) {
     return ['Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'SimHei']
   }
-  if (/黑|heiti|simhei|fzhei/.test(key)) return ['SimHei', 'Microsoft YaHei', 'STHeiti', 'Noto Sans CJK SC']
+  if (/黑|heiti|simhei|fzhei/.test(key)) return ['SimHei', 'Microsoft YaHei', 'STHeiti', 'HarmonyOS Sans SC', 'Noto Sans CJK SC']
   if (/宋|simsun|songti|fz.*song|sourcehanserif(sc|cn)|notoserif(cjk)?(sc|cn)|[简体汉]/.test(key)) {
-    return ['SimSun', 'STSong', 'Songti SC', 'Noto Serif CJK SC']
+    return ['SimSun', 'STSong', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC']
   }
   if (family === 'modern') return ['Courier New', 'Liberation Mono', 'NSimSun']
   if (family === 'swiss') return chinese ? ['Microsoft YaHei', 'SimHei'] : ['Arial', 'Liberation Sans']
-  if (chinese) return ['SimSun', 'STSong', 'Noto Serif CJK SC']
+  if (chinese) return ['SimSun', 'STSong', 'Source Han Serif SC', 'Noto Serif CJK SC']
   if (family === 'roman') return ['Times New Roman', 'Liberation Serif']
   return []
 }
