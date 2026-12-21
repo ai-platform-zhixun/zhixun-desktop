@@ -132,6 +132,11 @@ const adapter = {
         return <img src="${brand}" width={size} height={size} style={{display:'block',objectFit:'contain'}} alt="" aria-hidden="true" draggable={false}/>
       }` + source.slice(end+2)
     }
+    // Word uses separate predicates for rFonts selection and East Asian layout.
+    if (file.endsWith('/apps/docs/src/renderer/font-list.ts') || file.endsWith('/apps/docs/src/renderer/text-layout/face-info.ts')) {
+      const predicate=file.endsWith('/font-list.ts')?'EAST_ASIAN_FONT_RE.test':'CJK_FAMILY_RE.test'
+      return 'import {isOfficeCjkFont} from '+fontEntry+'\n'+replace(source,'return '+predicate,'return isOfficeCjkFont(name) || '+predicate)
+    }
     if (file.endsWith('/apps/docs/src/renderer/components/Ribbon.tsx')) {
       const cutout = "      {pictureDialog === 'cutout' && imageDataUrl && ("
       const ribbon = replace(source,cutout,'      <RibbonEdgeScroll />\n'+cutout)

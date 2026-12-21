@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {editorFonts,fontAsset,fontStyle} from '../src/office-fonts.ts'
+import {editorFonts,fontAsset,fontStyle,isOfficeCjkFont} from '../src/office-fonts.ts'
 
 test('only a host with bundled fonts adds HarmonyOS Sans SC and preserves system faces',()=>{
   const system=['SimSun','Noto Sans CJK SC']
@@ -21,5 +21,14 @@ test('two local faces use fixed authenticated URLs without exposing arbitrary fi
   }
   for(const path of ['/__office-fonts/../foo','/__office-fonts/LICENSE.txt','/__office-fonts/Regular.ttf/other']){
     assert.equal(fontAsset(path),undefined)
+  }
+})
+
+test('Word recognizes the Chinese family for layout and the DOCX East Asian font slot',()=>{
+  for(const name of ['HarmonyOS Sans SC','harmonyos sans sc','HarmonyOS Sans SC Bold']){
+    assert.ok(isOfficeCjkFont(name))
+  }
+  for(const name of ['HarmonyOS Sans','Arial','HarmonyOS Sans SC Latin']){
+    assert.equal(isOfficeCjkFont(name),false)
   }
 })

@@ -18,3 +18,7 @@ export function editorFonts(system:readonly string[]|null,enabled:boolean){
   const names=system??[]
   return enabled&&!names.some(name=>name.toLowerCase()===family.toLowerCase())?[family,...names]:names
 }
+
+export function isOfficeCjkFont(name:string){
+  return /^HarmonyOS Sans SC(?: Regular| Bold)?$/i.test(name.normalize('NFKC'))
+}
