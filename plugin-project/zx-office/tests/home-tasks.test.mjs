@@ -3,14 +3,17 @@ import assert from 'node:assert/strict'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
-import {templates,slideRequest} from '../src/home-tasks.ts'
+import {pages,titles,slideExamples,slideRequest} from '../src/home-tasks.ts'
 import {delivery} from '../src/word-delivery.ts'
 import {resolveFile} from '../src/catalog.ts'
 
-test('Only Word masters and clearly marked presentation examples remain',()=>{
-  assert.equal('sheets' in templates,false)
-  assert.equal(templates.slides.length,4)
-  for(const [index,[name]] of templates.slides.entries()){
+test('Office navigation contains the home and three editors only',()=>{
+  assert.deepEqual(pages.map(page=>titles[page]),['办公首页','文字','表格','演示'])
+})
+
+test('Presentation examples draft a request without adding defaults',()=>{
+  assert.equal(slideExamples.length,4)
+  for(const [index,[name]] of slideExamples.entries()){
     const body=slideRequest(index)
     assert.ok(body.includes(name))
     assert.doesNotMatch(body,/经营班子|4 页|参考材料/)

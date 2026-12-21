@@ -422,12 +422,12 @@ function testPublishedDrawer() {
   panels.set('zx-office', () => null)
   publish()
   for (const wide of [true, false]) {
-    for (const title of ['published.office.name', 'published.docs']) {
-      click(buttons(wide).find(button => button.props.title === title))
-      assert(activePanelId === 'zx-office', 'document entry did not open its host panel')
-      click(buttons(wide).find(button => button.props.title === 'published.office.name'))
-      assert(activePanelId === null, 'document entry did not restore the conversation')
-    }
+    assert(buttons(wide).length === 2, 'legacy document shortcut survived alongside personal and office entries')
+    const office = () => buttons(wide).find(button => button.props.title === 'published.office.name')
+    click(office())
+    assert(activePanelId === 'zx-office', 'document entry did not open its host panel')
+    click(office())
+    assert(activePanelId === null, 'document entry did not restore the conversation')
   }
   assert(values.get(projectsKey) === storedProjects, 'published drawer rewrote existing projects')
   console.log('published drawer passed: fixed catalog, panel navigation and persistent folding')

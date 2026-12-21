@@ -11,7 +11,6 @@ export const css = xtermCss + '\n' + [
   '.dsh-wt_orderDialog::backdrop{background:#10162444}.dsh-wt_orderDialog small{display:block;margin:8px 0 12px;font-size:12px;opacity:.8}',
   '.dsh-wt_orderDialog>div{padding:6px 0;flex-wrap:wrap}.dsh-wt_orderDialog>div[draggable]{cursor:grab;border-bottom:1px solid #80808030}.dsh-wt_orderDialog .dsh-wt_itemName{flex:1;margin-inline:6px}',
   '.dsh-wt_orderDialog button{font-size:14px;min-width:28px;min-height:28px}.dsh-wt_orderDialog button:disabled{opacity:.35;cursor:default}.dsh-wt_arrange:hover,.dsh-wt_orderDialog button:hover:enabled{background:#80808022}',
-  '.dsh-wt_pinIcon{display:grid;place-items:center;color:white;width:17px;height:18px;font:500 12px system-ui;border-radius:4px}',
   // 区块整体
   '.dsh-wt_section{box-sizing:border-box;display:flex;flex-direction:column;gap:6px;width:100%;padding:0}',
   '.dsh-wt_float{min-width:176px;max-width:264px;background:var(--dsw-alias-bg-base,#0b0e14);border:1px solid var(--dsw-alias-border-l2,#3a4150);border-radius:10px;padding:8px;box-shadow:var(--dsw-shadow-lv2,0 8px 24px rgba(0,0,0,.4))}',

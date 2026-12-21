@@ -82,18 +82,20 @@ export async function professionalHomes(page,app,out){
     for(const [width,scheme] of [[610,'dark'],[1024,'light'],[1440,'dark']]){
       await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,820),width)
       await page.emulateMedia({colorScheme:scheme})
-      for(const [index,label] of ['办公首页','文字','表格','演示','模板中心'].entries()){
+      for(const [index,label] of ['办公首页','文字','表格','演示'].entries()){
         await activate(label)
+        assert.deepEqual(await page.locator('.zx-actions nav button').allTextContents(),['办公首页','文字','表格','演示'])
         await page.waitForTimeout(130)
         assert.ok(await page.locator('.zx-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth),'overflow '+width+' '+label)
         await page.locator('.zx-start').screenshot({path:join(out,'tasks-'+width+'-'+index+'.png'),scale:'css'})
       }
     }
-    await page.locator('.zx-modes').getByRole('button',{name:'文字',exact:true}).click()
-    assert.equal(await page.locator('.zx-library button').count(),2)
-    assert.equal(await page.locator('.zx-library .wh-minutes').count(),2)
+    await activate('文字')
+    const gallery=page.locator('.wh-gallery')
+    assert.equal(await gallery.locator('.wh-preview').count(),2)
+    assert.equal(await gallery.locator('.wh-minutes').count(),2)
     await page.getByLabel('搜索模板').fill('会议纪要')
-    await page.locator('.zx-library button').click()
+    await gallery.locator('.wh-preview').click()
     await page.getByRole('dialog',{name:'模板预览'}).getByText('技术架构委员会会议纪要',{exact:true}).waitFor()
     await page.getByRole('button',{name:'取消',exact:true}).click()
     await activate('办公首页')
@@ -112,10 +114,8 @@ export async function professionalHomes(page,app,out){
     await slides.getByLabel('搜索起草示例').fill('立项')
     await slides.locator('.wh-preview').click()
     await slides.getByRole('button',{name:'取消'}).click()
-    await activate('模板中心')
-    assert.equal(await page.locator('.zx-library button').count(),6)
-    assert.doesNotMatch(await page.locator('.zx-shelf').innerText(),/经营指标月表|收支对账表|项目进度台账|预算执行表/)
-    await page.locator('.zx-library button').filter({hasText:'阶段工作复盘'}).click()
+    await slides.getByLabel('搜索起草示例').fill('阶段工作复盘')
+    await slides.locator('.wh-preview').click()
     await page.getByRole('dialog',{name:'起草示例'}).getByText('带入助手',{exact:true}).click()
     const frame=page.frameLocator('iframe.zx-office-frame:visible')
     const composer=frame.locator('.ai-dock textarea:visible').first()

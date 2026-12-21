@@ -5,7 +5,7 @@ import {visitLabel} from './word-templates'
 
 const tabs=[['模板中心','grid'],['最近文件','clock'],['我的收藏','star'],['我的模板','folder']] as const
 export type FileHomeProps=Omit<HomeProps,'page'>&{
-  page:'sheets'|'docs'|'slides';initialTemplate?:number;navigation:ReactNode;flagged:(file:Recent)=>boolean;toggle:(file:Recent)=>void
+  page:'sheets'|'docs'|'slides';navigation:ReactNode;flagged:(file:Recent)=>boolean;toggle:(file:Recent)=>void
 }
 export function useFileSearch(initial=0){
   const [tab,select]=useState(initial)

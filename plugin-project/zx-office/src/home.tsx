@@ -1,12 +1,12 @@
 import {Icon,Doc} from './home-icons'
 export {Icon} from './home-icons'
 import { useEffect, useRef, useState } from 'react'
-import {WordHome,WordPaper} from './word-home'
-import {matchesWordTemplate,wordTemplates,type WordTemplate} from './word-templates'
+import {WordHome} from './word-home'
+import type {WordTemplate} from './word-templates'
 import {WorkbookHome} from './file-home'
 import {PresentationHome} from './presentation-home'
-import {Stationery,Slide} from './home-art'
-import {kinds,pages,titles,templates,type Page} from './home-tasks.ts'
+import {Stationery} from './home-art'
+import {kinds,pages,titles,type Page} from './home-tasks.ts'
 
 export const labels={docs:'Word 文档',sheets:'Excel 工作簿',slides:'PPT 演示文稿'} as const
 export type Kind=keyof typeof labels
@@ -27,44 +27,6 @@ function identity(f:Recent){return (f.folder+'/'+f.name).toLowerCase()}
 function loadStars():string[]{
   try{const a=JSON.parse(localStorage.getItem(starKey)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}
 }
-function pinRequest(page:Page,toggle=false){
-  const detail={page,toggle,pinned:false}
-  const event=new CustomEvent('zx-office:shortcut',{detail,cancelable:true})
-  return window.dispatchEvent(event)?undefined:detail.pinned
-}
-function Pin({page}:{page:Page}){
-  const [pinned,set]=useState<boolean>()
-  useEffect(()=>{
-    const sync=()=>set(pinRequest(page))
-    sync()
-    window.addEventListener('dsh-worktable:order',sync)
-    return ()=>window.removeEventListener('dsh-worktable:order',sync)
-  },[page])
-  if(page==='home'||pinned===undefined)return null
-  return <button className="zx-pin" aria-pressed={pinned} title={pinned?'取消固定':'固定到工作台抽屉'} onClick={()=>set(pinRequest(page,true))}>
-    <svg width="15" height="15" viewBox="0 0 20 20" fill={pinned?'currentColor':'none'} stroke="currentColor" strokeWidth="1.5"><path d="M10 3l7 7-2 1-3 1-2 4-6-6 4-2 1-3Z M7 13l-5 5"/></svg>{pinned?'已固定':'固定'}
-  </button>
-}
-function Shelf({pick}:{pick:(kind:'docs'|'slides',index:number)=>void}){
-  const [type,setType]=useState<'all'|'docs'|'slides'>('all')
-  const [query,search]=useState('')
-  const sections=(['docs','slides'] as const).filter(kind=>type==='all'||kind===type).map(kind=>({
-    kind,items:templates[kind].map(([title,description],index)=>({title,description,index})).filter(item=>
-      kind==='docs'?matchesWordTemplate(wordTemplates[item.index],query):(item.title+item.description).includes(query.trim()))
-  })).filter(section=>section.items.length)
-  return <section className="zx-shelf">
-    <div className="zx-list-head"><h2>模板与起草示例</h2><label><Icon id="search"/><input type="search" aria-label="搜索模板" placeholder="搜索模板或示例" value={query} onChange={e=>search(e.target.value)}/></label></div>
-    <div className="zx-modes">{(['all','docs','slides'] as const).map(v=><button key={v} aria-pressed={type===v} onClick={()=>setType(v)}>{v==='all'?'全部':titles[v]}</button>)}</div>
-    {sections.map(({kind,items})=><section key={kind}>
-      <h3>{kind==='docs'?'Word 文档模板':'PPT 起草示例'}</h3>
-      <div className="zx-library">{items.map(({title,description,index})=><button key={title} title={description} onClick={()=>pick(kind,index)}>
-        <div className="zx-sample" aria-hidden="true">{kind==='docs'?<WordPaper item={wordTemplates[index]}/>:<Slide title={title} theme={index} sub="起草示例"/>}</div>
-        <span><Doc kind={kind}/>{title}</span>
-      </button>)}</div>
-    </section>)}
-    {!sections.length&&<p>没有匹配的模板或示例</p>}
-  </section>
-}
 function OfficeShortcuts({nav,busy}:Pick<HomeProps,'nav'|'busy'>){
   return <section aria-label="选择办公工作台" className="zx-cards">
     {kinds.map((kind,i)=><button key={kind} disabled={busy} className={'zx-card-'+kind} onClick={()=>nav(kind)}>
@@ -74,8 +36,6 @@ function OfficeShortcuts({nav,busy}:Pick<HomeProps,'nav'|'busy'>){
 }
 export function Home(p:HomeProps){
   const page=p.page
-  const [initialTemplate,setTemplate]=useState<number>()
-  useEffect(()=>{if(page!=='templates')setTemplate(undefined)},[page])
   useEffect(()=>{setSection('recent');setFilter('')},[page])
   const matches=(kind:Kind)=>page==='home'||page===kind
   const rows=p.recent.filter(row=>matches(row.kind))
@@ -96,17 +56,17 @@ export function Home(p:HomeProps){
   }
   const blocked=p.busy||p.starting||!p.ready
   const sessions=p.sessions.filter(item=>matches(item.kind)&&!p.recent.some(f=>f.current&&f.kind===item.kind))
-  const professional=page!=='home'&&page!=='templates'
+  const professional=page!=='home'
   const navigation=<><div className="zx-brand-row">
     <button title="返回智询" aria-label="返回智询" onClick={p.back} disabled={p.busy}><Icon id="back" size={18}/></button>
     <strong>{professional?<><Doc kind={page}/>{{docs:'Word',sheets:'Excel',slides:'PPT'}[page]} 工作台</>:<><img className="zx-brand" src="/icon.png" alt="" draggable={false}/>智询</>}</strong></div>
-    <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{page==='docs'&&v==='templates'?'全部办公模板':titles[v]}</button>)}</nav>
+    <nav aria-label="文档工作台">{pages.map(v=><button key={v} disabled={p.busy} aria-current={v===page?'page':undefined} onClick={()=>p.nav(v)}>{titles[v]}</button>)}</nav>
     <span className="zx-gap">{p.starting&&<span className="zx-loading" role="status">正在加载编辑器</span>}</span>
-    <Pin page={page}/></>
+  </>
   if(professional){
     const EditorHome=page==='docs'?WordHome:page==='sheets'?WorkbookHome:PresentationHome
     return <EditorHome {...p} page={page} recent={rows} navigation={navigation} flagged={flagged} toggle={toggle}
-      error={fail||p.error} initialTemplate={initialTemplate} reload={()=>{setFail('');p.reload()}}/>
+      error={fail||p.error} reload={()=>{setFail('');p.reload()}}/>
   }
   return <div className="zx-start">
     <div className="zx-actions">
@@ -142,7 +102,6 @@ export function Home(p:HomeProps){
     <div className="zx-scroll"><main>
       {(fail||p.error)&&<div className="zx-warning" role="alert">{fail||p.error}
         <button onClick={()=>{setFail('');p.reload()}}>刷新</button></div>}
-      {page==='templates'?<Shelf pick={(kind,i)=>{setTemplate(i);p.nav(kind)}}/>:<>
       <OfficeShortcuts nav={p.nav} busy={p.busy}/>
       {!!sessions.length&&<section className="zx-sessions" aria-label="继续编辑">
         <h2>继续编辑</h2>
@@ -171,7 +130,6 @@ export function Home(p:HomeProps){
         {!files.length&&<div className="zx-empty"><Icon id="page" size={38}/>
           {query?'没有匹配的文档':!p.ready?'正在读取最近文件':section==='stars'?'点击文件旁的星标即可收藏':'暂无最近文件'}</div>}
       </div>
-      </>}
     </main></div>
   </div>
 }
