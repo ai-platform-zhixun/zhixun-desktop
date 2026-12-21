@@ -464,3 +464,17 @@ it('cancels a running font retry instead of returning a stale first rendering', 
   await expect(pending).rejects.toBeDefined()
   await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce())
 })
+
+it.runIf(process.platform === 'win32')('indexes user-installed Windows fonts alongside system and private Office fonts in the isolated desktop', async () => {
+  const userFonts = join(home, 'Microsoft', 'Windows', 'Fonts')
+  vi.stubEnv('DSH_ZHIXUN_NO_C_WORK', '1')
+  vi.stubEnv('DSH_ZHIXUN_USER_FONTS', userFonts)
+  vi.stubEnv('ProgramFiles', join(home, 'Programs'))
+  onTestFinished(() => vi.unstubAllEnvs())
+  const provider = await mount()
+  await provider.convert(request)
+  const options = kit.create.mock.calls[0]?.[0]
+  expect(options?.fontDirectories).toEqual(expect.arrayContaining([userFonts,
+    join(process.env.SystemRoot!, 'Fonts'), join(home, 'Programs', 'Microsoft Office', 'root', 'vfs', 'Fonts', 'private')]))
+  expect(options?.fontMetadataCacheDirectory).toBeUndefined()
+})

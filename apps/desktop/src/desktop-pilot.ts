@@ -85,6 +85,10 @@ export function configureDesktopPilot(manifest: unknown, application: DesktopPil
   environment.TMP = paths.temp
   environment.TMPDIR = paths.temp
   environment.APPDATA = paths.roaming
+  // Preserve only the installed font root. Application data and caches still belong to the pilot.
+  const local = environment.LOCALAPPDATA
+  if (local && isAbsolute(local)) environment.DSH_ZHIXUN_USER_FONTS = join(local, 'Microsoft', 'Windows', 'Fonts')
+  else delete environment.DSH_ZHIXUN_USER_FONTS
   environment.LOCALAPPDATA = paths.local
   environment.DSH_PERMISSION_MODE = 'workspace-write'
   environment.DSH_TELEMETRY_DISABLED = '1'

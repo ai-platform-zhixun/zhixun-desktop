@@ -119,6 +119,22 @@ interface LoadedKit extends KitModule {
 
 const KIT_INSTALL_HINT = 'This deployment does not provide LibreOffice Kit; install or enable it as this deployment requires, then retry.'
 
+// Redirecting LOCALAPPDATA for desktop isolation hides per-user installations.
+// Explicit roots disable Kit's implicit Office discovery, so retain those roots too.
+function desktopFontDirectories(): string[] | undefined {
+  const env = process.env
+  const userFonts = env.DSH_ZHIXUN_USER_FONTS
+  if (process.platform !== 'win32' || env.DSH_ZHIXUN_NO_C_WORK !== '1' || !userFonts || !isAbsolute(userFonts)) return
+  const roots = [join(env.SystemRoot ?? 'C:\\Windows', 'Fonts'), userFonts]
+  if (env.LOCALAPPDATA && isAbsolute(env.LOCALAPPDATA)) {
+    roots.push(join(env.LOCALAPPDATA, 'Microsoft', 'Windows', 'Fonts'), join(env.LOCALAPPDATA, 'Microsoft', 'FontCache'))
+  }
+  for (const base of [env.ProgramFiles, env['ProgramFiles(x86)']]) {
+    if (base && isAbsolute(base)) roots.push(join(base, 'Microsoft Office', 'root', 'vfs', 'Fonts', 'private'))
+  }
+  return [...new Set(roots)]
+}
+
 interface Slot {
   busy: boolean
   converter?: Promise<Converter>
@@ -149,7 +165,7 @@ export class OfficeKit extends TypertRemoteService {
     if (config.fontDirectories?.some(path => !isAbsolute(path))) throw new Error('fontDirectories must contain absolute paths.')
     if (config.maxSourceBytes < config.maxInputBytes) throw new Error('maxSourceBytes must be at least maxInputBytes.')
     if (!isAbsolute(config.outputDirectory)) throw new Error('outputDirectory must be an absolute path.')
-    const { fontDirectories, fontFallbacks, timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
+    const { fontDirectories = desktopFontDirectories(), fontFallbacks, timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
       maxArchiveEntries, maxUncompressedBytes, maxFontFiles, maxFontFileBytes, maxLoadedFontBytes } = config
     this.options = { timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
       maxArchiveEntries, maxUncompressedBytes, maxFontFiles, maxFontFileBytes, maxLoadedFontBytes,

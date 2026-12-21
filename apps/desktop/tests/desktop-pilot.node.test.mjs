@@ -114,7 +114,8 @@ test('pilot runtime isolates Electron, session and Harness paths while the offic
       setAppUserModelId: (value) => dataPaths.set('appId', value),
     }
     const originalHome = join(root, 'official-dsh-home')
-    const environment = { DSH_HOME: originalHome, DSH_PERMISSION_MODE: 'danger-full-access' }
+    const originalLocal = join(root, 'WindowsLocal')
+    const environment = { DSH_HOME: originalHome, DSH_PERMISSION_MODE: 'danger-full-access', LOCALAPPDATA: originalLocal }
     assert.equal(configureDesktopPilot({ name: '@deepseek-ai/dsh-desktop' }, app, environment), undefined)
     assert.equal(dataPaths.size, 0)
     assert.equal(environment.DSH_HOME, originalHome)
@@ -132,6 +133,9 @@ test('pilot runtime isolates Electron, session and Harness paths while the offic
     assert.equal(environment.TEMP, join(root, 'local-data', 'temp'))
     assert.equal(dataPaths.get('crashDumps'), join(root, 'local-data', 'crash'))
     assert.equal(environment.DSH_ZHIXUN_NO_C_WORK, '1')
+    assert.equal(environment.LOCALAPPDATA, join(root, 'local-data', 'local'))
+    assert.equal(environment.DSH_ZHIXUN_USER_FONTS, join(originalLocal, 'Microsoft', 'Windows', 'Fonts'))
+    assert.equal(existsSync(originalLocal), false)
     if (process.platform === 'win32') {
       assert.throws(() => configureDesktopPilot(pilot.metadata, { ...app, getPath: () => 'C:\\DCE SUPER HARNESS.exe' }, {}), /C 盘/u)
     }
