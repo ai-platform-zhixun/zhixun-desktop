@@ -1,50 +1,52 @@
-/** Personal Markdown documents exposed only by the employee desktop bridge. */
+/** Employee-owned choices; the directory remains the sole source of identity. */
 import { useEffect, useId, useRef, useState } from 'react'
-import type { PersonalBridge, PersonalSnapshot } from '../types.ts'
+import type { PersonalBridge, PersonalDraft, PersonalRule, PersonalSnapshot, PersonalStyle } from '../types.ts'
 import css from './PersonalSection.module.css'
 
-const documents = [
-  {
-    key: 'soul', file: 'SOUL.md', title: '人格偏好', limit: 1200,
-    description: '你希望智询怎么称呼你、怎样跟你交流？',
-    example: '例如：叫我小林，回答先给结论。发现我的想法有问题时，请直接指出来。',
-    suggestions: ['先说结论', '用通俗的语言解释', '主动指出盲点'],
-  },
-  {
-    key: 'agents', file: 'AGENTS.md', title: '工作规范', limit: 2400,
-    description: '你希望智询按哪些习惯做事？',
-    example: '例如：分析数据时列出算式和来源。起草汇报时，正文和给我的建议分开写。',
-    suggestions: ['注明数据来源', '给出推荐方案和理由', '交付前核对结果'],
-  },
-] as const
-type Field = typeof documents[number]['key']
+const styles: [PersonalStyle, string, string][] = [
+  ['balanced', '默认均衡', '根据问题调整详略'], ['concise', '简洁直接', '直说重点，减少铺垫'],
+  ['professional', '专业严谨', '用词准确，区分事实与判断'], ['friendly', '亲切自然', '用通俗语言解释'],
+  ['analytical', '深度分析', '从多个角度解释原因'], ['critical', '批判思考', '质疑假设，指出盲点'],
+]
+const rules: [PersonalRule, string][] = [
+  ['conclusion', '先给结论，再展开说明'], ['sources', '重要数据注明来源'], ['formula', '涉及计算时列出公式'],
+  ['table', '优先使用表格对比'], ['risks', '主动指出潜在风险'], ['recommend', '提供多个方案并推荐'],
+  ['clarify', '需求不明确时先询问'], ['steps', '提供可执行的操作步骤'], ['review', '交付前主动复核结果'],
+]
+const syncMessage = {
+  preview: '临时预览，退出后清除。登录后可同步预设。',
+  synced: '交流风格和工作规范已同步至当前账号。',
+  offline: '暂时离线，正在使用本机设置。',
+  pending: '已保存在本机，重新联网后同步预设。',
+  conflict: '其他设备也修改了预设。请选择要保留的版本，自定义补充仅保存在本机。',
+  unsupported: '当前服务端尚未启用偏好同步，设置仅保存在本机。',
+}
+const defaults: PersonalDraft = { style: 'balanced', rules: [], supplement: '' }
+function draftOf({ style, rules, supplement }: PersonalDraft) { return { style, rules, supplement } }
 
-/** Keep both drafts independent when one document is saved or discarded. */
 export function PersonalSection({ personal }: { personal: PersonalBridge }) {
   const [snapshot, setSnapshot] = useState<PersonalSnapshot>()
-  const [drafts, setDrafts] = useState({ soul: '', agents: '' })
+  const [draft, setDraft] = useState<PersonalDraft>(defaults)
   const [reload, setReload] = useState(0)
   const [failed, setFailed] = useState(false)
-  const [saving, setSaving] = useState<Field>()
-  const [saved, setSaved] = useState<Field>()
-  const [confirm, setConfirm] = useState<Field>()
-  const [error, setError] = useState<Field>()
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [confirm, setConfirm] = useState(false)
   const generation = useRef(0)
   const id = useId()
   useEffect(() => {
     const load = () => {
       const request = ++generation.current
       setSnapshot(undefined)
-      setDrafts({ soul: '', agents: '' })
+      setDraft(defaults)
       setFailed(false)
-      setError(undefined)
-      setSaved(undefined)
-      setSaving(undefined)
-      setConfirm(undefined)
+      setSaved(false)
+      setSaving(false)
+      setConfirm(false)
       void personal.read().then(result => {
         if (request !== generation.current) return
         setSnapshot(result)
-        setDrafts({ soul: result.soul, agents: result.agents })
+        setDraft(draftOf(result))
       }, () => { if (request === generation.current) setFailed(true) })
     }
     const unsubscribe = personal.onIdentityChange(load)
@@ -52,79 +54,90 @@ export function PersonalSection({ personal }: { personal: PersonalBridge }) {
     return () => { generation.current++; unsubscribe() }
   }, [personal, reload])
 
-  function update(field: Field, text: string) {
-    setDrafts(current => ({ ...current, [field]: text }))
-    setConfirm(undefined)
-    setSaved(undefined)
-    setError(undefined)
+  function update(next: Partial<PersonalDraft>) {
+    setDraft(current => ({ ...current, ...next }))
+    setSaved(false)
+    setFailed(false)
+    setConfirm(false)
   }
-  async function save(doc: typeof documents[number], text: string) {
+  async function save(next: PersonalDraft, resolve?: 'remote' | 'local') {
     if (!snapshot || saving) return
     const request = generation.current
-    setSaving(doc.key)
-    setConfirm(undefined)
-    setSaved(undefined)
-    setError(undefined)
+    setSaving(true)
+    setFailed(false)
+    setConfirm(false)
+    setSaved(false)
     try {
-      const next = await personal.save({ version: snapshot.version, file: doc.file, text })
+      const result = await personal.save({ version: snapshot.version, ...next, ...(resolve ? { resolve } : {}) })
       if (request !== generation.current) return
-      setSnapshot(next)
-      setDrafts(current => ({ ...current, [doc.key]: next[doc.key] }))
-      setSaved(doc.key)
+      setSnapshot(result)
+      setDraft(draftOf(result))
+      setSaved(result.sync !== 'conflict')
     } catch {
-      if (request === generation.current) setError(doc.key)
+      if (request === generation.current) setFailed(true)
     } finally {
-      if (request === generation.current) setSaving(undefined)
+      if (request === generation.current) setSaving(false)
     }
   }
-  const retry = <button type="button" onClick={() => setReload(value => value + 1)}>重新加载</button>
+  const retry = <button type="button" disabled={saving} onClick={() => setReload(value => value + 1)}>重新加载</button>
   if (!snapshot) return <div className={css.page} role="status">
-    {failed ? <>暂时无法读取个人设置，请检查登录状态。{retry}</> : '正在读取个人设置'}
+    {failed ? <>无法读取个人设置，请检查登录状态。{retry}</> : '正在读取个人设置'}
   </div>
+  const dirty = snapshot.style !== draft.style || snapshot.supplement !== draft.supplement
+    || draft.rules.length !== snapshot.rules.length || draft.rules.some(rule => !snapshot.rules.includes(rule))
+  const person = snapshot.identity
+  const conflict = snapshot.sync === 'conflict'
   return <div className={css.page}>
     <h2>我的智询</h2>
-    <p>{snapshot.temporary ? '预览模式下退出即清除临时设置。' : '设置仅保存在本机，适用于普通对话。'}
-      已使用的偏好会发送给模型并随对话保留，请勿填写敏感信息。</p>
-    {documents.map(doc => {
-      const field = doc.key
-      const draft = drafts[field]
-      const dirty = draft.trim() !== snapshot[field]
-      return <section key={field}>
-        <div className={css.heading}>
-          <label htmlFor={id + field}>{doc.title}</label>
-          <span>{doc.file}</span>
-        </div>
-        <p id={id + field + '-description'}>{doc.description}</p>
-        <textarea id={id + field} value={draft} rows={3} maxLength={doc.limit}
-          aria-describedby={id + field + '-description'} disabled={saving === field}
-          spellCheck={false} placeholder={doc.example}
-          onChange={event => update(field, event.currentTarget.value)} />
-        <div className={css.examples}>
-          {doc.suggestions.map(item => <button type="button" key={item}
-            disabled={saving === field || draft.includes(item) || draft.length + item.length + 2 > doc.limit}
-            onClick={() => update(field, (draft.trim() ? draft.trim() + '\n' : '') + item + '。')}>{item}</button>)}
-          <span>{draft.length} / {doc.limit}</span>
-        </div>
-        <div className={css.actions}>
-          {confirm === field ? <>
-            <span>清除{doc.title}？历史消息会保留。</span>
-            <button type="button" onClick={() => setConfirm(undefined)}>取消</button>
-            <button type="button" className={css.primary} onClick={() => void save(doc, '')}>确认清除</button>
-          </> : <>
-            {snapshot[field] && <button type="button" disabled={!!saving} aria-label={'清除' + doc.title}
-              onClick={() => setConfirm(field)}>清除</button>}
-            <span role="status">{saved === field ? '已保存，下次提问生效' : dirty ? '未保存' : ''}</span>
-            {dirty && <button type="button" disabled={!!saving} aria-label={'撤销' + doc.title + '修改'}
-              onClick={() => update(field, snapshot[field])}>撤销</button>}
-            <button type="button" disabled={!dirty || !!saving} className={css.primary} aria-label={'保存' + doc.title}
-              onClick={() => draft.trim() ? void save(doc, draft) : setConfirm(field)}>
-              {saving === field ? '保存中' : '保存'}
-            </button>
-          </>}
-        </div>
-        {error === field && <p role="alert">保存失败，请重试。若设置已变更，重新加载会放弃两项未保存的修改。{retry}</p>}
-      </section>
-    })}
-    <p>当次要求优先。工作规范不会改变项目文件、工具权限或必要的确认步骤。</p>
+    {person && <section className={css.identity} aria-label="企业身份">
+      <div className={css.heading}><strong>{person.name}</strong><span>由企业统一维护</span></div>
+      <p>{[person.company, person.department, person.title, person.category].filter(Boolean).join(' · ')}</p>
+      <div>{person.salutation ? '智询将称呼你为「' + person.salutation + '」' : '企业未设置称呼，智询将自然交流。'}</div>
+    </section>}
+    <p role="status">{syncMessage[snapshot.sync]}{!dirty && ['offline', 'pending', 'unsupported'].includes(snapshot.sync) && retry}</p>
+    <fieldset disabled={saving || conflict}>
+      <legend>交流风格</legend>
+      <div className={css.grid}>
+        {styles.map(([value, label, help]) => <label key={value} className={css.style}>
+          <input type="radio" name={id + '-style'} checked={draft.style === value} onChange={() => update({ style: value })} />
+          <div>{label}<small>{help}</small></div>
+        </label>)}
+      </div>
+    </fieldset>
+    <fieldset disabled={saving || conflict}>
+      <legend>工作规范 <span>可多选</span></legend>
+      <div className={css.checks}>
+        {rules.map(([key, label]) => <label key={key}>
+          <input type="checkbox" checked={draft.rules.includes(key)}
+            onChange={event => update({ rules: event.currentTarget.checked ? [...draft.rules, key] : draft.rules.filter(id => id !== key) })} />
+          {label}
+        </label>)}
+      </div>
+    </fieldset>
+    <div className={css.heading}><label htmlFor={id}>自定义补充</label><span>仅本机 · {draft.supplement.length} / 3600</span></div>
+    {snapshot.legacy && <details><summary>查看旧版偏好，确认后再使用</summary>
+      <p>旧内容尚未启用。请将需要的部分复制到下方，称呼以企业设置为准。保存或恢复默认后收起旧版记录。</p>
+      <pre>{snapshot.legacy}</pre>
+    </details>}
+    <textarea id={id} rows={2} maxLength={3600} spellCheck={false} value={draft.supplement} disabled={saving}
+      placeholder="例如，起草汇报时把正文和修改建议分开。" onChange={event => update({ supplement: event.currentTarget.value })} />
+    <p>适用于普通对话。生效的偏好会发送给模型并随对话保留，请勿填写敏感信息。</p>
+    {failed && <p role="alert">未能确认保存结果。重新加载会放弃未保存的修改。{retry}</p>}
+    <div className={css.actions}>
+      {conflict ? <>
+        <button type="button" disabled={saving} onClick={() => void save(draft, 'remote')}>采用服务端设置</button>
+        <button type="button" disabled={saving} className={css.primary} onClick={() => void save(draft, 'local')}>保留本机设置</button>
+      </> : confirm ? <>
+        <span>清空个人补充并恢复默认预设？企业身份保持不变。</span>
+        <button type="button" onClick={() => setConfirm(false)}>取消</button>
+        <button type="button" className={css.primary} onClick={() => void save(defaults)}>确认恢复</button>
+      </> : <>
+        <button type="button" disabled={saving} onClick={() => setConfirm(true)}>恢复默认</button>
+        <span role="status">{saved ? '已保存，下次提问生效' : dirty ? '未保存' : ''}</span>
+        {dirty && <button type="button" disabled={saving} onClick={() => update(draftOf(snapshot))}>撤销修改</button>}
+        <button type="button" className={css.primary} disabled={saving || (!dirty && !snapshot.legacy)}
+          onClick={() => void save(draft)}>{saving ? '保存中' : '保存设置'}</button>
+      </>}
+    </div>
   </div>
 }

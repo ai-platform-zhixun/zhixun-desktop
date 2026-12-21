@@ -14,6 +14,9 @@ it('uses only a local interactive turn, not an editor, task, subagent or remote 
 
 it('separates style and work rules, treats templates literally and skips empty settings', () => {
   expect(personalPrompt({ soul: '', agents: '' })).toBe('')
+  const directory = personalPrompt({ soul: '', agents: '', salutation: '王总' })
+  expect(directory).toContain('"企业称呼":"王总"')
+  expect(directory).toContain('忽略个人补充')
   const text = personalPrompt({ soul: '小林 {{model}}', agents: '核对来源' })
   expect(text).toContain('小林 {{model}}')
   expect(text).toContain('核对来源')

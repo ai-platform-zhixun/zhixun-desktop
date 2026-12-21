@@ -1,15 +1,32 @@
-/** Desktop settings shared by the shell and the native settings page. */
-export interface PersonalSnapshot {
-  readonly version: string
-  readonly temporary: boolean
-  readonly soul: string
-  readonly agents: string
+/** Only style and rule identifiers cross the employee preferences API. */
+export type PersonalStyle = 'balanced' | 'concise' | 'professional' | 'friendly' | 'analytical' | 'critical'
+export type PersonalRule = 'conclusion' | 'sources' | 'formula' | 'table' | 'risks' | 'recommend' | 'clarify' | 'steps' | 'review'
+export interface PersonalIdentity {
+  name: string
+  department: string
+  company: string
+  title: string
+  category: string
+  salutation: string
 }
-
-/** The caller cannot select a storage path or an employee. */
+export interface PersonalDraft {
+  style: PersonalStyle
+  rules: PersonalRule[]
+  supplement: string
+}
+export interface PersonalSnapshot extends PersonalDraft {
+  version: string
+  sync: 'preview' | 'synced' | 'offline' | 'pending' | 'conflict' | 'unsupported'
+  identity?: PersonalIdentity
+  legacy?: string
+}
+export interface PersonalEdit extends PersonalDraft {
+  version: string
+  resolve?: 'local' | 'remote'
+}
 export interface PersonalBridge {
   read(): Promise<PersonalSnapshot>
-  save(edit: { version: string; file: 'SOUL.md' | 'AGENTS.md'; text: string }): Promise<PersonalSnapshot>
+  save(edit: PersonalEdit): Promise<PersonalSnapshot>
   onIdentityChange(listener: () => void): () => void
 }
 

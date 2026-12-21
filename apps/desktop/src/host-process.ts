@@ -234,7 +234,7 @@ export class DesktopHostProcess {
 
     private readonly onPlatformSession?: (session: PlatformSession | null) => void,
     private readonly onPluginOperation?: (record: PluginOperationRecord) => void,
-    private readonly readPersonal?: () => Promise<{ soul: string; agents: string }>,
+    private readonly readPersonal?: () => Promise<{ soul: string; agents: string; salutation: string }>,
   ) {}
 
   /**
@@ -271,7 +271,7 @@ export class DesktopHostProcess {
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'personal-request') {
         if (!('id' in message) || !Number.isSafeInteger(message.id)) return
         const { id } = message
-        const reply = (value?: { soul: string; agents: string }) => {
+        const reply = (value?: { soul: string; agents: string; salutation: string }) => {
           if (child.connected) child.send({ type: 'personal-response', id, value }, () => {})
         }
         if (this.readPersonal) void this.readPersonal().then(reply, () => reply())

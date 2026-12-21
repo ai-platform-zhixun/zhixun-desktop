@@ -14,12 +14,48 @@
   color: var(--dsw-alias-label-secondary);
   margin: 0;
 }
-.page section {
-  padding: 20px 0;
+.page { container-type: inline-size; }
+.identity {
   border-bottom: 1px solid var(--dsw-alias-border-l2);
+  padding: 6px 0 12px;
+  margin-bottom: 10px;
 }
-.page section:last-of-type { border-bottom: 0; }
-.heading, .actions, .examples {
+.identity strong { font-size: 15px; }
+.identity p { margin-bottom: 4px; }
+.page fieldset { border: 0; padding: 0; margin: 16px 0; min-width: 0; }
+.page legend { padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+.page legend span { margin-left: 4px; font-weight: 400; }
+.grid, .checks {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.grid label, .checks label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.grid .style {
+  border: 1px solid var(--dsw-alias-border-l2);
+  padding: 9px;
+  border-radius: var(--dsw-radius-md);
+}
+.grid .style:has(:checked) {
+  border-color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.grid small { display: block; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.page input { margin: 0; flex: none; accent-color: var(--dsw-alias-state-business-primary); }
+.page summary { cursor: pointer; }
+.page pre { white-space: pre-wrap; user-select: text; font: inherit; }
+@container (max-width: 545px) {
+  .grid, .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 346px) {
+  .grid, .checks { grid-template-columns: 1fr; }
+}
+.heading, .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -40,7 +76,7 @@
   resize: vertical;
   box-sizing: border-box;
   width: 100%;
-  min-height: 86px;
+  min-height: 62px;
   margin: 10px 0 8px;
   padding: 10px 12px;
   border-radius: var(--dsw-radius-md);
@@ -66,13 +102,11 @@
   outline-offset: 1px;
 }
 .page button:disabled { cursor: default; opacity: .5; }
-.examples button {
-  font-size: 12px;
-  padding: 3px 8px;
-  border: 1px solid var(--dsw-alias-border-l2);
+.actions {
+  margin-top: 12px;
+  padding: 8px 0;
+  justify-content: flex-end;
 }
-.examples span { margin-left: auto; }
-.actions { margin-top: 12px; }
 .actions span { margin-right: auto; }
 .page .primary {
   background: var(--dsw-alias-button-primary-fill);
