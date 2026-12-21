@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
 export async function verifyWordSessions({page,frame,editor,click,recent,live,out,fixture,memoryCode}){
+  const contract=fixture?page.locator('.zx-docs button').filter({hasText:'contract.docx'}).first():recent
+  const newDocument=async()=>{
+    await click('新建')
+    await page.locator('.zx-current').filter({hasText:'未命名'}).waitFor()
+  }
   const bar=frame.locator('.zx-word-sessions')
   const header=frame.locator('.ai-panel-header')
   const history=header.getByRole('button',{name:'历史会话'})
@@ -32,9 +37,33 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     const error=await bar.locator('[role=alert]').textContent({timeout:220}).catch(()=>null)
     if(error)throw Error(error)
   }
-  const submit=async (text,expect=/收到/)=>{
+  const submit=async (text,expect=/收到/,checkFirst=false)=>{
+    if(checkFirst)await prompt.evaluate(()=>{
+      const api=window.desktop
+      const stream=api.aiStream
+      api.aiStream=async request=>{
+        api.aiStream=stream
+        await new Promise(resolve=>{window.zxResumeFirst=resolve})
+        delete window.zxResumeFirst
+        return stream.call(api,request)
+      }
+    })
     await prompt.fill(text)
     await prompt.press('Enter')
+    if(checkFirst){
+      const picker=frame.locator('.zx-model button[aria-haspopup=menu]:visible').first()
+      try{
+        const panel=await (await prompt.elementHandle()).ownerFrame()
+        await panel.waitForFunction(()=>!!window.zxResumeFirst)
+        await frame.locator('.ai-stop-btn:enabled').first().waitFor()
+        for(const theme of ['dark','light']){
+          await page.emulateMedia({colorScheme:theme})
+          await frame.locator('.ai-input-footer:visible').first().screenshot({path:join(out,'word-first-model-'+theme+'.png')})
+          assert.ok(await picker.isDisabled())
+          assert.equal((await picker.innerText()).trim(),'备用模型')
+        }
+      }finally{await prompt.evaluate(()=>window.zxResumeFirst?.())}
+    }
     try{
       await frame.locator('.ai-msg-assistant').last().or(bar.getByRole('alert')).first().waitFor({state:'attached',timeout:40000})
       await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:120000})
@@ -85,7 +114,8 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await change('备用模型')
     assert.equal(await current(),'')
   }
-  await submit(one)
+  await submit(one,/收到/,!!fixture)
+  if(fixture)await model.getByText('备用模型').waitFor()
   const id=await current()
   assert.ok(id)
   await open()
@@ -120,18 +150,18 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await page.evaluate(key=>window.historyProvider.open(key),id)
     assert.equal(await current(),id)
     await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
-    await click('新建')
+    await newDocument()
     await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
     await page.evaluate(key=>window.historyProvider.open(key),second)
     await editor.getByText(/30 天内付款/).first().waitFor()
     assert.equal(await current(),second)
     console.log('PASS global search restored the exact Word conversation in the same and a different document')
   }
-  await click('新建')
+  await newDocument()
   await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
   await click('文档首页')
   if(fixture)await page.locator('.zx-actions nav').getByText('办公首页',{exact:true}).click()
-  await recent.click()
+  await contract.click()
   await editor.getByText(/30 天内付款/).first().waitFor()
   await waitReady()
   assert.equal(await current(),second)
@@ -143,10 +173,10 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
   if(fixture)await model.getByText('备用模型').waitFor()
   await frame.locator('.ai-msg-historic').filter({hasText:one}).first().waitFor()
   assert.equal(await frame.locator('.ai-msg-historic').filter({hasText:two}).count(),0)
-  await click('新建')
+  await newDocument()
   await editor.getByText(/30 天内付款/).first().waitFor({state:'detached'})
   await click('文档首页')
-  await recent.click()
+  await contract.click()
   await editor.getByText(/30 天内付款/).first().waitFor()
   await waitReady()
   assert.equal(await current(),id)
@@ -195,7 +225,7 @@ export async function verifyWordSessions({page,frame,editor,click,recent,live,ou
     await click('保存')
     await page.getByText('未保存',{exact:true}).waitFor({state:'hidden'})
     await fixture.saved()
-    await click('新建')
+    await newDocument()
     await editor.getByText(/苏州/).first().waitFor({state:'detached'})
     await click('文档首页')
     await page.getByRole('group',{name:'文档导航'}).getByRole('button',{name:'最近文件',exact:true}).click()
