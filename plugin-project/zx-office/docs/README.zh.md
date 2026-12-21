@@ -9,6 +9,7 @@
 | 要解决的问题 | 文档 |
 | --- | --- |
 | 表格欢迎页、工作簿回访和任务输入 | [Excel 工作台需求](sheets/EXCEL-PRD.md) · [桌面与 Microsoft Excel 验收](verification/EXCEL-HOME.md) |
+| Excel 业务评测、智能制图和优先级 | [优化开发计划](superpowers/plans/2026-12-21-excel-evaluation.md) · [逐项验收](verification/EXCEL-EVALUATION.md) |
 | 普通员工模拟使用纪要模板，哪些任务能完成，哪些问题须先修 | [Word 工作台首轮产品评测与问题清单](verification/WORD-ROUND-1.md) |
 | 三端如何分配权限、路由和执行职责 | [办公运行架构](architecture/OFFICE-ARCHITECTURE.md) |
 | 上传多份材料、处理大文件、控制模型输入 | [Word 材料写作实施方案](word/WORD-MATERIALS.md) |
