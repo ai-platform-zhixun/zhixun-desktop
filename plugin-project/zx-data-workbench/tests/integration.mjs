@@ -41,7 +41,16 @@ try{
     await call({...db,revision:1,tables:['missing_table']},409)
     assert.ok(!(await readFile(join(dir,'draft.json'),'utf8')).includes(db.password))
   }
+  const original=await readFile(join(dir,'draft.json'),'utf8')
+  const duplicate=project.concepts.map((concept,i)=>i?concept:project.concepts[1])
+  service=createService(dir,()=>({id:'invalid',async generate(){return JSON.stringify(duplicate)}}))
+  const rejected=await call({action:'infer',revision:1,model:'invalid'},409)
+  assert.match(rejected.error,/重复.*保留原稿.*重试/)
+  assert.equal(await readFile(join(dir,'draft.json'),'utf8'),original)
+  assert.deepEqual((await call({action:'load'})).project,project)
+  service=createService(dir,()=>gateway)
   const {concepts}=await call({action:'infer',revision:1,model:'synthetic'})
+  assert.equal(await readFile(join(dir,'draft.json'),'utf8'),original)
   console.log('model groups',concepts.map(c=>c.tables.join('+')))
   const orders=concepts.find(c=>c.tables.includes('orders'))
   orders.name='订单'

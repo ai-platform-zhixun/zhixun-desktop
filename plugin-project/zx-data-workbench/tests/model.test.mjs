@@ -14,3 +14,13 @@ test('no rows, passwords or comments in model input',()=>{
   assert.ok(!JSON.stringify(input).includes('secret'))
   assert.equal(initial(tables).length,2)
 })
+test('merged tables cannot reappear or reference another object’s source column',()=>{
+  const source=[...tables,{...tables[0],name:'orders'}]
+  const merged={name:'客户',tables:['customers','customer_profiles'],definition:'',roles:[]}
+  const order={name:'订单',tables:['orders'],definition:'',roles:[]}
+  const duplicate={...merged,tables:['customers']}
+  const reverse={...merged,roles:[{label:'下单',field:'orders.id',target:'orders'}]}
+  assert.throws(()=>validate([duplicate,merged,order],source),/重复/)
+  assert.throws(()=>validate([reverse,order],source),/来源/)
+  assert.equal(validate([merged,order],source).length,2)
+})
