@@ -3,6 +3,7 @@ import { officeAddress, recentFiles } from './office-start'
 import { useEffect, useState } from 'react'
 import { Home, pathId, type Recent, type Kind } from './home'
 import styles from './office.css'
+import {AttachmentSidebar,type SidebarLayout} from './attachment-sidebar'
 import { FilePanel } from './sheets'
 import {ReadOnly} from './preview'
 import {blank,pages,type Page} from './home-tasks.ts'
@@ -14,7 +15,7 @@ import { askRecovery, askBeforeNew } from './recovery-dialog'
 export const name = 'zx-office'
 export const inject = ['slots','layout','workspaces','uiWorkspace']
 type Context = WordClient & {
-  layout: { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
+  layout: SidebarLayout & { selectPanel(panel: string | null, options?: { collapseSidebar?: boolean }): void }
   slots: {
     inject(name: string, register: () => () => void): () => void
     register(options:{name:'deliverables.file.actions';id:string},component:ReturnType<typeof wordClient>['Action']):()=>void
@@ -37,6 +38,7 @@ export class OfficeView {
   problem = ''
   active: HTMLElement | undefined
   onChange: (() => void) | undefined
+  onPreview?: (name:string,port:MessagePort)=>void
   onHome: (() => void) | undefined
   readonly changes=new EventTarget()
   hasSession=false
@@ -79,6 +81,13 @@ export class OfficeView {
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
+    if(data?.type==='zx-word:preview'){
+      const port=e.ports[0]
+      if(this.kind==='docs'&&this.active&&!this.frame.hidden&&this.onPreview&&port&&
+         typeof data.name==='string'&&data.name.length<=300&&!/[\\/]/.test(data.name))this.onPreview(data.name,port)
+      else port?.close()
+      return
+    }
     if(data?.type==='zx-office:models'&&e.ports.length===1){
       const port=e.ports[0]!
       const {selection,session,workspace,doc}=data
@@ -361,7 +370,8 @@ export function apply(ctx: Context) {
       back={()=>{setIssue('');setPreview(undefined)}} retry={()=>enter('recent',preview.kind,preview)}/>
     const unavailable=docs.problem
     const recent=unavailable?files.filter(row=>!row.recovery):files
-    return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
+    return view?<><FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>
+      {view.kind==='docs'&&<AttachmentSidebar view={view} layout={ctx.layout}/>}</>:
       <section className="zx-office" aria-label="文档工作台">
         <Home page={page} nav={navigate} drafts={drafts} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}

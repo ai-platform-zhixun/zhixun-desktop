@@ -175,6 +175,16 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     await ime.send('Input.insertText',{text:paragraph})
   }finally{await ime.detach()}
   await editor.getByText(paragraph,{exact:false}).first().waitFor()
+  const accepted=()=>editor.evaluate(el=>{
+    const copy=el.cloneNode(true)
+    copy.querySelectorAll('.doc-del,.page-gap').forEach(node=>node.remove())
+    return copy.textContent
+  })
+  const initial=await accepted()
+  async function checkAdoption(){
+    await editor.locator('.doc-del').first().waitFor({state:'attached'})
+    assert.equal(await accepted(),initial.replace(sentence,suggestion))
+  }
   const original=await editor.innerText()
   const panel=frame.locator('.ai-dock')
   const card=frame.locator('.zx-evidence')
@@ -186,7 +196,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     return trigger
   }
   assert.equal(await frame.locator('.zx-minutes').count(),0)
-  await frame.getByRole('button',{name:'校对全文',exact:true}).waitFor()
+  await frame.getByRole('button',{name:'AI 校对',exact:true}).waitFor()
   assert.equal((await probes()).length,0)
   console.log('PASS synthetic keyboard input without automatic stream')
   assert.equal(await frame.locator('.zx-materials').count(),0)
@@ -210,7 +220,23 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   for(const f of files)await chip(basename(f)).waitFor()
   assert.equal(await editor.innerText(),original)
   await panel.screenshot({path:join(out,'cowriting-materials.png')})
-  console.log('PASS A01 drag to composer, unchanged target')
+  const preview=page.getByRole('complementary',{name:'附件预览'})
+  const input=panel.locator('textarea:visible').first()
+  await input.fill('草稿无需发送')
+  for(const [i,text] of ['项目组申请','主持人总结'].entries()){
+    await chip(basename(files[i])).getByRole('button',{name:/预览/}).click()
+    await preview.locator('article').filter({hasText:text}).waitFor()
+    assert.equal(await preview.locator('strong').innerText(),basename(files[i]))
+    await preview.getByLabel('放大预览').click()
+    assert.equal(await preview.getByLabel('重置预览比例').innerText(),'120%')
+  }
+  await preview.getByLabel('关闭附件预览').click()
+  await preview.waitFor({state:'detached'})
+  assert.equal(await input.inputValue(),'草稿无需发送')
+  await input.fill('')
+  assert.equal(await editor.innerText(),original)
+  assert.equal((await probes()).length,0)
+  console.log('PASS A01 drag, switch DOCX/TXT previews, zoom, preserve draft and target')
   const strict=frame.getByLabel('本次参考范围')
   const trigger=await choose()
   await strict.selectOption('selected')
@@ -256,7 +282,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     assert.equal(await editor.innerText(),original)
     console.log('PASS B01 injected replacement, comment, formatting rejected')
   }
-  await chip('B-会议转录.txt').locator('button').click()
+  await chip('B-会议转录.txt').locator('.zx-attachment-open').click()
+  await preview.locator('article').waitFor()
+  await chip('B-会议转录.txt').locator('.ai-attachment-thumb-remove').click()
+  await preview.waitFor({state:'detached'})
   await chip('B-会议转录.txt').waitFor({state:'detached'})
   await run(false,0)
   await card.getByText(/缺少可核实/).waitFor()
@@ -286,6 +315,18 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     for(let p=el;p;p=p.parentElement)if(p.scrollHeight>p.clientHeight)offsets.push(p.scrollTop)
     return offsets
   })
+  // Wait for the iframe to finish repaginating after restoring the native viewport.
+  await editor.evaluate(()=>document.fonts.ready.then(()=>new Promise(resolve=>{
+    let size='',stable=0,frames=0
+    function sample(){
+      const current=[innerWidth,innerHeight,document.querySelector('.ProseMirror').getBoundingClientRect().top].join(',')
+      stable=current===size?stable+1:0
+      size=current
+      if(stable>=10||++frames>=120)resolve()
+      else requestAnimationFrame(sample)
+    }
+    sample()
+  })))
   const before=await scroll()
   await page.keyboard.press('F6')
   assert.ok(await card.evaluate(el=>el===document.activeElement))
@@ -301,7 +342,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     await frame.locator('.ai-dock.collapsed').waitFor({state:'attached'})
     await run(true,0)
     await card.getByText('采用').click()
-    await editor.getByText(suggestion,{exact:false}).first().waitFor()
+    await checkAdoption()
     await page.keyboard.press('Control+z')
     await editor.getByText(paragraph,{exact:false}).first().waitFor()
     assert.equal(await editor.innerText(),original)
@@ -351,8 +392,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   }
   const count=(await probes()).length
   await card.getByText('采用').click()
-  await editor.getByText(suggestion,{exact:false}).first().waitFor()
-  assert.equal(await editor.innerText(),original.replace(sentence,suggestion))
+  await checkAdoption()
   assert.equal((await probes()).length,count)
   await page.keyboard.press('Control+z')
   await editor.getByText(paragraph,{exact:false}).first().waitFor()
@@ -360,7 +400,7 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   assert.deepEqual(await Promise.all(files.map(digest)),expected)
   console.log('PASS E01 C02 B02 D03 collapsed assistant, apply once, undo once, both originals intact')
   await page.keyboard.press('Control+y')
-  await editor.getByText(suggestion,{exact:false}).first().waitFor()
+  await checkAdoption()
   const saved=join(out,'cowriting-'+randomUUID()+'.docx')
   const click=fileAction(page)
   await Promise.all([click('另存为'),nativePicker(saved)])
@@ -371,15 +411,18 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
   await goHome(page)
   await home.getByRole('button',{name:'最近文件',exact:true}).click()
   await home.locator('.zx-file').filter({hasText:basename(saved)}).click()
-  await editor.getByText(suggestion,{exact:false}).first().waitFor()
-  assert.ok((await editor.innerText()).includes(paragraph.replace(sentence,suggestion)))
+  await checkAdoption()
+  assert.ok((await accepted()).includes(paragraph.replace(sentence,suggestion)))
   assert.equal(await digest(saved),sha)
   console.log('PASS native save as, fresh document and reopen SHA256',sha)
 }
 
 async function contextCheck(editor,frame){
   const position=await editor.evaluate(el=>{
-    const rect=getSelection().getRangeAt(0).getClientRects()[0]
+    const range=getSelection().getRangeAt(0)
+    // With larger body fonts the selected line may sit below the visible page.
+    range.startContainer.parentElement.scrollIntoView({block:'center',behavior:'instant'})
+    const rect=range.getClientRects()[0]
     const bounds=el.getBoundingClientRect()
     return {x:rect.left+rect.width/2-bounds.left-el.clientLeft,y:rect.top+rect.height/2-bounds.top-el.clientTop}
   })
@@ -495,6 +538,10 @@ async function verifyDraft({page,frame,editor,home,probes,uploads}){
   assert.ok((await body()).includes(summary))
   assert.equal(await body(),filled)
   await panel.locator('.ai-msg-historic .ai-attachment-card').nth(1).waitFor({state:'attached'})
+  await panel.locator('.ai-msg-historic .zx-attachment-open').nth(1).click()
+  const preview=page.getByRole('complementary',{name:'附件预览'})
+  await preview.locator('article').filter({hasText:'主持人总结'}).waitFor()
+  await preview.getByLabel('关闭附件预览').click()
   await panel.screenshot({path:join(out,'draft-reopened.png')})
   assert.equal(await panel.locator('.ai-attachments .ai-attachment-card').count(),0)
   assert.equal(await digest(saved),sha)

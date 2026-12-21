@@ -365,7 +365,7 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       assert.equal(written,blank.replace(resolution,'会议仅同意在测试环境对 2 个系统开展验证，未批准接入生产环境，扩大范围须另行审议。'))
       const path=await save('03')
       await materials('A','B')
-      await chips.last().locator('button').click()
+      await chips.last().locator('.ai-attachment-thumb-remove').click()
       await chips.nth(1).waitFor({state:'detached'})
       const ask=async id=>{
         const calls=await send(id,'只根据现在还在的附件，会上到底批准了什么？')

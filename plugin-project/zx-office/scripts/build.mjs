@@ -17,7 +17,7 @@ await build({ ...common, entryPoints:['src/index.ts'], outfile:'dist/index.js', 
   target:'node24', define:{ OFFICE_VERSION: JSON.stringify(version) } })
 if (!process.argv.includes('--host')) {
   await build({ ...common, entryPoints:['src/client.tsx'], outfile:'dist/client.js', platform:'browser', format:'cjs',
-    target:'es2022', define:(await import('./minutes-pages.mjs')).minutesPages, jsx:'automatic', external:['react','react/jsx-runtime'], loader:{ '.css':'text' },
+    target:'es2022', define:(await import('./minutes-pages.mjs')).minutesPages, jsx:'automatic', external:['react','react-dom','react/jsx-runtime'], loader:{ '.css':'text' },
     banner:{ js:"window.__ModuleLoader__.load({ id:'zx-office', factory(require) {const module={exports:{}};const exports=module.exports;" },
     footer:{ js:'return module.exports; } });' } })
   await mkdir(join(root,'release'),{ recursive:true })

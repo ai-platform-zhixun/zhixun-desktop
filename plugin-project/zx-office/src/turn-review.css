@@ -187,3 +187,7 @@
 
 /* Keep the selection and its AI shortcut alive while the document menu owns the pointer. */
 .app:has(.ctx-menu) .ai-ask-trigger { display: none }
+
+.ai-dock .zx-attachment-open{position:absolute;inset:0;border:0;padding:0;border-radius:inherit;cursor:pointer;background:transparent}
+.ai-dock .zx-attachment-open:is(:hover,:focus-visible){outline:2px solid var(--accent,#4087ec);outline-offset:-2px}
+.ai-dock .ai-attachment-thumb-remove{z-index:1}

@@ -181,7 +181,7 @@ export async function verifyWordBoundaries({page,frame,editor,selectText,out,fil
   }
   const remove=async()=>{
     for(let n=await chips.count();n>0;n--){
-      await chips.last().locator('button').click()
+      await chips.last().locator('.ai-attachment-thumb-remove').click()
       await chips.nth(n-1).waitFor({state:'detached'})
     }
   }

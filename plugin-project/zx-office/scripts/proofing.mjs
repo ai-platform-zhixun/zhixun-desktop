@@ -2,8 +2,17 @@ import {resolve} from 'node:path'
 const entry=JSON.stringify(resolve(import.meta.dirname,'../src/word-proof.tsx').replaceAll('\\','/'))
 
 export function withProofing(file,code,replace){
-  if(!file.includes('/apps/docs/src/renderer/'))return code
   const change=(a,b)=>{code=replace(code,a,b)}
+  if(file.endsWith('/packages/ui/src/ai-attachments.tsx')){
+    change('  previews,','  previews, previewButton,')
+    change('  previews: Record<string, string>', '  previews: Record<string, string>\n  previewButton?:(a:AiAttachmentLike,image?:string)=>React.ReactNode')
+    for(const kind of ['thumb','card']){
+      const span='className="ai-attachment-'+kind+'" title={a.name}>'
+      change(span,span+'{previewButton?.(a,previews[a.path])}')
+    }
+    return code
+  }
+  if(!file.includes('/apps/docs/src/renderer/'))return code
   if(file.endsWith('/apps/docs/src/renderer/App.tsx')){
     change('  AI_REWRITE_ACK_KEY,\n','')
     const start=code.indexOf('  // Review > Editor,')
@@ -378,7 +387,13 @@ async function zxExecute(editor,call,setup,execute){
     change('hasScopeSelection || attachments.length','hasScopeSelection || zxCards.length')
     change('                {attachments.length > 0 && (','                {zxCards.length > 0 && (')
     change('                    {attachments.map((a) =>','                    {zxCards.map((a) =>')
-    change('className="ai-attachment-card" data-tip={a.path}', 'className="ai-attachment-card" data-tip={a.path.startsWith("word:")?a.name:a.path}')
+    for(const kind of ['thumb','card']){
+      const span='className="ai-attachment-'+kind+'"'
+      change(span+' data-tip={a.path}>',span+' data-tip={a.name}>{zxAssist.previewButton(a,attachmentPreviews[a.path])}')
+    }
+    const echo='<SentAttachments atts={entry.attachments} previews={attachmentPreviews} />'
+    if(code.split(echo).length!==3)throw Error('Word attachment echo changed')
+    code=code.replaceAll(echo,echo.replace(' />',' previewButton={zxAssist.previewButton} />'))
     change('{formatAttachmentSize(a.sizeBytes)}','{a.sizeBytes?formatAttachmentSize(a.sizeBytes):"写作附件"}')
     change('    if (hideRail) return null','    if (hideRail) return zxAssist.view')
     change('      <button\n        className="ai-rail"','      <>{zxAssist.view}<button\n        className="ai-rail"')

@@ -64,7 +64,8 @@ function messageCards(input:unknown){
     const {name,sizeBytes}=file??{}
     if(typeof name!=='string'||name.length>300||/[\\/:<>\x00-\x1f]/.test(name))throw Error('附件名称无效。')
     checkFiles([{name,sizeBytes}])
-    return {name,sizeBytes,ext:name.split('.').pop()!.toLowerCase(),path:'sent:'+i}
+    const path=typeof file.path==='string'&&/^word:[0-9a-f]{64}$/.test(file.path)?file.path:'sent:'+i
+    return {name,sizeBytes,ext:name.split('.').pop()!.toLowerCase(),path}
   }))
 }
 const noteLabel='\n\n已确认的任务摘要：\n'

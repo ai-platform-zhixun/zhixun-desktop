@@ -512,15 +512,17 @@ test('the delivery coordinates choose the file, edits leave both the delivery an
 test('only the sending user message displays file metadata, never a capability or model context',async t=>{
   const {words,send}=fixture()
   t.after(()=>words.close())
-  const attachments=[{name:'上会报告.docx',sizeBytes:577,zxTicket:'private',path:'D:/secret'}]
+  const key='word:'+'b'.repeat(64)
+  const attachments=[{name:'上会报告.docx',sizeBytes:577,zxTicket:'private',path:'D:/secret'},
+    {name:'记录.txt',sizeBytes:35,zxTicket:'private',path:key}]
   const first=await send('start',{attachments})
   await send('finish',first)
   const next=await send('start',{session:first.session})
-  assert.doesNotMatch(JSON.stringify(words.modelContext(next.run)),/上会报告|private|secret/)
+  assert.doesNotMatch(JSON.stringify(words.modelContext(next.run)),/上会报告|private|secret|word:b{64}/)
   await send('finish',next)
   const {items}=await send('page',{session:first.session})
   assert.deepEqual(items.filter(item=>item.attachments).map(item=>item.attachments),[
-    [{name:'上会报告.docx',sizeBytes:577,ext:'docx',path:'sent:0'}]
+    [{name:'上会报告.docx',sizeBytes:577,ext:'docx',path:'sent:0'},{name:'记录.txt',sizeBytes:35,ext:'txt',path:key}]
   ])
   await assert.rejects(send('start',{attachments:[{name:'D:/private.txt',sizeBytes:1}]}))
 })
