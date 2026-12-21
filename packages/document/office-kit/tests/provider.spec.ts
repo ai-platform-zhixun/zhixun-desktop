@@ -470,7 +470,7 @@ it.runIf(process.platform === 'win32')('indexes user-installed Windows fonts alo
   vi.stubEnv('DSH_ZHIXUN_NO_C_WORK', '1')
   vi.stubEnv('DSH_ZHIXUN_USER_FONTS', userFonts)
   vi.stubEnv('ProgramFiles', join(home, 'Programs'))
-  onTestFinished(() => vi.unstubAllEnvs())
+  onTestFinished(() => { vi.unstubAllEnvs() })
   const provider = await mount()
   await provider.convert(request)
   const options = kit.create.mock.calls[0]?.[0]
