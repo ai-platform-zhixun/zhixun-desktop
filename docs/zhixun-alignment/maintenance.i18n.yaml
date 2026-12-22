@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for maintenance.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/maintenance.md
+/maintaining-the-customization-ledger:
+  en: 384d9151000ec6b7
+  zh: a71f6529118f4181
+/maintaining-the-customization-ledger/each-delivery:
+  en: 8440aa236b90ab1c
+  zh: 018406ff8b08ad14
+/maintaining-the-customization-ledger/fields-and-scope:
+  en: 9d56741ff6260301
+  zh: 222b041eb40ab216
+/maintaining-the-customization-ledger/read-only-coverage-check:
+  en: d57251e5f807af48
+  zh: 8ce33ef341aacf6c

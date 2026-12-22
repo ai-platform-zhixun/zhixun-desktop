@@ -1,0 +1,134 @@
+# 宿主接口清单
+
+[English](host-interfaces.md) | 中文
+
+[总目录](README.zh.md) · [台账](customization-ledger.yaml) · [底座定制清单](base-customizations.zh.md) · [插件能力清单](plugin-capabilities.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
+
+按提供方和使用方核对实际接入。宿主项涵盖桌面服务与内部调用。插件项由插件提供或注册。联动项要验证服务缺席时的退路。装配项只确认清单关系。网页与服务项分别核验浏览器和后端。开发项仍需配套版本。这里列出的内部方法不自动成为公开 SDK 承诺。
+
+使用方沿关联编号查需求和复验。重点检查注册、调用、失败和释放。H012 当前只保存一个提供方，后注册覆盖先注册，先到者退出不得清空新提供方。H019 是抽屉插件能力，不能要求其他工作台依赖它。H030 的独立首页仍待验。企业市场的管理 MCP 与编辑器内部工具分别授权。
+
+查法为明细编号 → 原台账编号 → 需求、版本和复验。路径首段为台账中的仓库别名。定位列可在源码内搜索。最后一列的检查动作均为复验要求，实测结论查[验收记录](verification.zh.md)。
+
+## 启动、身份和模型
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H001 | C01 D03 | 宿主 | `desktop/apps/desktop-host/src/index.ts` | `loadProfileDirectory` | 宿主按 bundles 与个人设置加载受管配置，缺清单拒绝启动 |
+| H002 | C01 A11 | 宿主 | `desktop/apps/desktop-host/src/managed-settings.ts` | `registerInvocationGuard` | 网关向守卫传端点和参数，受管拒绝不依赖界面 |
+| H003 | A01 A09 | 宿主 | `desktop/apps/desktop/src/ipc.ts` | `employeeKey` | 主窗口可选 read、reveal、save，错误不回显到日志 |
+| H004 | A09 S01 | 宿主 | `desktop/apps/desktop/src/ipc.ts` | `employeeIdentity` | 主窗口调用 status，登出后清除旧权限 |
+| H005 | A09 C02 | 宿主 | `desktop/apps/desktop-host/src/employee-key.ts` | `readEmployeeKey` | 宿主提供员工凭据读取，缺失按空值处理 |
+| H006 | A10 S01 | 宿主 | `desktop/packages/client/ui-settings-general/src/types.ts` | `PersonalBridge` | 设置调用 read、save、onIdentityChange，切人注销监听，冲突不得静默覆盖 |
+| H007 | A10 C03 | 宿主 | `desktop/apps/desktop-host/src/index.ts` | `installPersonalPrompt` | 宿主向执行侧安装个人提示，切身份检查旧内容消失 |
+| H008 | C02 | 宿主 | `desktop/apps/desktop-host/src/index.ts` | `restoreManagedPreference` | 启动恢复受管偏好，核对撤权和空目录 |
+| H009 | C02 A03 | 宿主 | `desktop/packages/client/ui-model-selection/src/client/service.ts` | `setManagedModel` | 选择器传 sessionId、provider、model，复验拒绝与下一轮实际调用 |
+
+## 会话与文件历史
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H010 | A03 A06 | 宿主 | `desktop/packages/client/ui-chat/src/client/apply.ts` | `sessions.fork` | 消息菜单传会话和序号，创建回调接收子 ID，失败不跳转 |
+| H011 | A05 A06 | 宿主 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `uiWorkspace.deleteSession` | 确认后才传会话 ID，失败核对原件与搜索 |
+| H012 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/navigation.ts` | `registerWorkbenchHistory` | 办公注册并获得释放函数，当前单槽覆盖，测先注册方退出不误清后者 |
+| H013 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `sessionIds` | 提供隐藏集合给主聊投影，核对不删除会话 |
+| H014 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `search` | 查询、取消信号、上限返回带 key 的结果，允许无 sessionId |
+| H015 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `open` | 按不透明 key 回访，缺失时禁止同名替代 |
+
+## 面板、抽屉和独立入口
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H016 | A02 P01 P07 P11 P12 P13 P14 | 宿主 | `desktop/packages/client/ui-layout/src/client/service.ts` | `selectPanel` | 工作台传主面板 ID 或 null，检查切换前未保存内容 |
+| H017 | A02 P01 | 宿主 | `desktop/packages/client/ui-layout/src/client/service.ts` | `panelInfo` | 抽屉读当前面板并订阅，关闭释放 |
+| H018 | P01 A02 | 宿主 | `desktop/plugin-project/dsh-worktable/01_content/src/client/index.tsx` | `sidebar.footer.action` | 抽屉占用底部动作槽，停用后移除入口 |
+| H019 | P01 P11 P12 P13 P14 | 插件 | `desktop/plugin-project/dsh-worktable/01_content/src/client/index.tsx` | `worktableDrawer` | 抽屉提供 hasPanel，属于可选插件服务。无抽屉时测各自入口 |
+| H020 | P11 P01 | 联动 | `desktop/plugin-project/zx-visual-workbench/src/client.ts` | `sidebar.panellist` | 无抽屉接管时数图注册侧栏序号 42，热切换验去重 |
+| H021 | P12 P01 U03 | 联动 | `desktop/plugin-project/zx-code-workbench/src/client.tsx` | `internal/service` | 监听服务变化，代码侧栏序号 43，卸载要释放 |
+| H022 | P13 P01 U02 | 联动 | `desktop/plugin-project/zx-governance/src/client.tsx` | `internal/service` | 治理侧栏序号 44，抽屉装卸时只保留一处 |
+| H023 | P14 P01 | 联动 | `desktop/plugin-project/zx-data-workbench/src/client.tsx` | `internal/service` | 本体侧栏序号 45，核对单装和动态切换 |
+
+## 侧栏、技能和记忆
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H024 | P02 A08 | 插件 | `desktop/plugin-project/dsh-better-sidebar-original/src/client/index.tsx` | `betterSidebar` | 侧栏服务由插件发布，消费前查可用性，卸载勿保留旧实例 |
+| H025 | P03 A11 | 联动 | `desktop/plugin-project/dsh-context/src/client.ts` | `configForms` | 上下文按表单服务接入设置，缺服务验命令路径 |
+| H026 | P04 C03 | 插件 | `desktop/plugin-project/dsh-skills-manager-original/src/client.ts` | `skills/catalog-invalidated` | 技能变更通知目录失效，查停用后下一次调用 |
+| H027 | P05 C03 | 装配 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 依赖随包来源与策略，逐个核对注册与离线加载，接口细节待实测 |
+
+## 文件操作与办公运行时
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H028 | P07 A08 | 宿主 | `desktop/plugin-project/zx-office/src/client.tsx` | `deliverables.file.actions` | 主聊成果文件动作交给办公，释放槽后重开不重复 |
+| H029 | P07 A03 | 宿主 | `desktop/plugin-project/zx-office/src/client.tsx` | `conversation.chat.assistant-actions` | 挂载回答动作，停用不破坏原回答 |
+| H030 | P07 A05 | 宿主 | `desktop/plugin-project/zx-office/src/client.tsx` | `main` | 办公按 zx-office 面板注册，单装验文件入口，抽屉缺席时首页入口待验 |
+| H031 | P07 A08 | 联动 | `desktop/plugin-project/zx-office/src/client.tsx` | `sidebarPanelPreview` | 按可选服务增强，缺失仍需验证本职任务 |
+| H032 | P07 P08 P09 P10 U01 | 插件 | `plugin/plugins/zx-office/src/index.ts` | `/api/zx-office` | 办公通过 POST JSON 调用，检查来源、不缓存、取消和非授权请求 |
+| H033 | P07 P08 P09 P10 U01 | 插件 | `plugin/plugins/zx-office/src/word-client.tsx` | `officeRequest` | 请求合并取消信号与 35000 毫秒超时，失败保留编辑 |
+
+## 专业工作台接入
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H034 | P11 | 插件 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `session/event` | 数图订阅会话，检查项目归属和卸载释放 |
+| H035 | P11 | 插件 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `connection.fetch.register` | 持久化路由未挂载有告警，单独验证保存 |
+| H036 | P12 U03 | 插件 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `connection.fetch.register` | 代码服务注册 POST，核对项目边界和终止任务 |
+| H037 | P13 U02 | 插件 | `desktop/plugin-project/zx-governance/src/index.ts` | `connection.fetch.register` | 治理 POST 要求 JSON，拒绝过大请求，检查失败不写库 |
+| H038 | P13 U02 | 联动 | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | 传 prompt 并保持现有草稿，未应用时不强写 |
+| H039 | P14 | 插件 | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `fetch.register` | 样品 POST 绑定本机身份目录，未获身份返回 403，退出取消 |
+
+## 更新、租约与管理
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H040 | D02 S03 | 宿主 | `desktop/apps/desktop/src/ipc.ts` | `updates` | 更新桥只读状态、打开和订阅，产品页不得指定包地址和授权 |
+| H041 | D02 S03 | 服务 | `desktop/apps/desktop/src/enterprise-market/protocol/runtime-lease.ts` | `verifyRuntimeLease` | 验租约有效性和离线到期，按服务端协议复核 |
+| H042 | D02 S03 | 服务 | `server/src/upgrade-policy.ts` | `pluginUpgradePath` | 策略和回执核对设备、序列、版本及终端结果 |
+| H043 | S04 C04 | 服务 | `server/src/admin-mcp.ts` | `adminMcpPath` | 管理路径只按管理权限验，不能推定工作台内 MCP 开放 |
+
+## 企业市场 CatalogService
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H044 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `browse` | 返回目录，查身份、离线和授权 |
+| H045 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `listSkills` | 传取消信号，核对部分列表与错误 |
+| H046 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `installApproved` | 传批准安装请求，校验签名和终端结果 |
+| H047 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `listInstalled` | 返回本机状态，核对版本和是否启用 |
+| H048 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `changeInstalled` | 传受管变更，复查禁用后保留数据 |
+| H049 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `installSkill` | 传批准请求及取消信号，查安装状态 |
+| H050 | P06 D02 S02 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `uninstallSkill` | 传批准请求返回布尔值，检查撤销 |
+| H051 | P06 D02 S04 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `manageMcp` | 只接受批准动作，独立核对工作台限制 |
+| H052 | P06 D02 S04 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `previewConfiguration` | 预览可为空，检查不落地 |
+| H053 | P06 D02 S04 | 插件 | `desktop/plugin-project/zx-market/src/local-host.ts` | `confirmConfiguration` | 确认请求后检查生效范围及失败恢复 |
+
+## 网页主站和 SDK
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H054 | W01 W06 | 网页 | `web/zhixun/src/app/verified-identity.mjs` | `verifyIdentity` | 浏览器验证身份再恢复管理入口，过期撤权，Linux 后端待验 |
+| H055 | W07 | 网页 | `web/zhixun/src/plugins/host.jsx` | `pluginHost` | 按当前身份装配插件，换人释放旧实例 |
+| H056 | W07 | 网页 | `web/zhixun/src/plugins/installed-directory.mjs` | `installedDirectory` | 按授权读取目录，取消时终止 |
+| H057 | W07 | 网页 | `web/zhixun/src/plugins/workbench-access.mjs` | `openStaticAccess` | 按作用域和请求 ID 启动静态访问，查超时 |
+| H058 | W07 | 网页 | `web/zhixun/src/plugins/workbench-access.mjs` | `validateBootstrap` | 验证引导与访问范围，拒绝错误来源 |
+| H059 | W07 | 网页 | `web/zhixun/src/plugins/workbench-http.mjs` | `installWorkbenchHttp` | 请求代理默认不放行本机模式，查解绑和非授权地址 |
+| H060 | W07 W08 | 网页 | `web/zhixun/src/plugins/chat-access.mjs` | `registerChatAccess` | 问答访问绑定工作台 ID 和取消信号，撤权清除 |
+| H061 | W02 W03 W04 W07 | 网页 | `web/zhixun/src/plugins/chat-commands.mjs` | `chatCommands` | 核对发送、轮次及撤权归属，旧结果不得跨人 |
+| H062 | W07 W08 | 网页 | `web/zhixun/src/plugins/chat-result-source.mjs` | `installHostResultSource` | 按主站身份绑定业务结果，开关关闭时不加载 |
+| H063 | W07 W08 | 网页 | `web/sdk/web-sdk/src/adapters/workbench/bridge.mjs` | `connectWorkbench` | 连接传 appId、instanceId 和宿主来源，拒绝过期实例 |
+| H064 | W08 | 网页 | `web/sdk/web-sdk/src/bridge/index.mjs` | `getToken` | 按取消信号取凭据，过期时停止，不写日志 |
+| H065 | W08 | 网页 | `web/sdk/web-sdk/src/bridge/index.mjs` | `getEnvironment` | 读环境快照，复核换人后内容 |
+| H066 | W08 | 网页 | `web/sdk/web-sdk/src/bridge/index.mjs` | `subscribeEnvironment` | 订阅环境变更，卸载时清理 |
+| H067 | W08 | 网页 | `web/sdk/web-sdk/src/bridge/index.mjs` | `probeEnvironment` | 指定宿主来源探测，查来源不符 |
+
+## 配套协议和开发增量
+
+| 明细 | 台账 | 归属 | 源码路径 | 定位或声明值 | 行为和复验 |
+| --- | --- | --- | --- | --- | --- |
+| H068 | U01 U06 | 开发 | `server/packages/protocol/src/office.ts` | `OFFICE_PROTOCOL_VERSION` | 协议常量 1，分别核对三编辑器和 edit、preview 权限 |
+| H069 | U01 U06 | 开发 | `server/src/office/access.ts` | `sameOfficePrincipal` | 独立核对组织和主体，拒绝跨用户访问 |
+| H070 | U01 U06 | 开发 | `plugin/plugins/zx-office/src/office-start.ts` | `createOfficeWebSession` | 按启动信息建会话，测超时和越权，未确认生产 |
+| H071 | U01 U06 | 开发 | `plugin/plugins/zx-office/src/office-start.ts` | `exchangeOfficeWebTicket` | 票据换标签页证明，核对过期、撤销和来源 |
+| H072 | S05 S03 | 服务 | `server/src/store.ts` | `parseTerminalVersions` | 治理服务按终端上报解析插件版本，缺项不得写成已安装 |
+| H073 | P07 U01 A05 | 开发 | `plugin/plugins/zx-office/src/history-client.ts` | `@zx-build/dsh` | 历史提供方类型引用宿主内部路径，核对别名、构建和真实宿主，未证实公开契约 |

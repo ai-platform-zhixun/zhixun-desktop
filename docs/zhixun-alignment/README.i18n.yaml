@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/README.md
+/zhixun-customizations:
+  en: 01c680bb74f5dc0b
+  zh: 96d39d3bdee7bdad
+/zhixun-customizations/where-to-start:
+  en: cf7a538ade45a87f
+  zh: f9b6a0f1848d8afa
+/zhixun-customizations/two-ways-to-search:
+  en: 15a7d24e45477455
+  zh: 53d98ca10aa2480b
+/zhixun-customizations/record-ownership:
+  en: 91f26752a648a49f
+  zh: 959f5e47a10d7d90

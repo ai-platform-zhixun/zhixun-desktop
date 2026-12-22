@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for plugin-contracts.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/plugin-contracts.md
+/plugin-packaging-and-interfaces:
+  en: bccccd81b03abfd8
+  zh: 5fd21b2d267aa813
+/plugin-packaging-and-interfaces/host-responsibilities:
+  en: 75c024dc455e616e
+  zh: 881d32888b7579be
+/plugin-packaging-and-interfaces/delivery-relationships:
+  en: 3051e450447e882c
+  zh: 4f3304a847d18f75

@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for base-customizations.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/base-customizations.md
+/base-customizations:
+  en: 2741c49379957022
+  zh: 58d2ef78ab4a0e5a
+/base-customizations/pilot-components:
+  en: 3ec20251a1a439a6
+  zh: 71bb779ac09836b8
+/base-customizations/development-model-catalog-and-protocol:
+  en: 6d9a2ccf8851481e
+  zh: 9b37e74b432b2914
+/base-customizations/defaults-and-managed-options:
+  en: b28fd71385eb4fed
+  zh: cab512b7ee1e5f62
+/base-customizations/personal-settings-allowlist:
+  en: 66e0299a10eca5fb
+  zh: 64e40e20d4f5433b
+/base-customizations/host-rejection-rules:
+  en: 66e798b391ef4d30
+  zh: 1c3e6ea6c89183d9
+/base-customizations/startup-directories-and-assembly:
+  en: 41d98f016e12c222
+  zh: 1dafb1544aa560ab
+/base-customizations/application-menus-and-setting-styles:
+  en: 8626e3ce191309cb
+  zh: 762b280ad23723e6
+/base-customizations/identity-settings-and-windows:
+  en: 12d957f9823bccd2
+  zh: 58f67093332e46b8
+/base-customizations/entry-points-sidebar-and-sessions:
+  en: 1c6e75da28d871e6
+  zh: 876dfd7ec46b1d96
+/base-customizations/chat-preferences-and-office-scenes:
+  en: 76b2bafa19406a95
+  zh: 381eb93f16d68df6
+/base-customizations/session-storage-and-previews:
+  en: e4e866d5fdf0d395
+  zh: 263f21e5ad9ba84a
+/base-customizations/office-tools-execution-and-delivery:
+  en: cedfeaa7bb408a26
+  zh: c06c39945d848fe3
+/base-customizations/web-options-and-product-patch:
+  en: 9897a14b40e0d6ac
+  zh: 2ccec245b33410f1
+/base-customizations/governance-and-local-changes:
+  en: 45066c02effbe95e
+  zh: 137acd092c1ebceb
+/base-customizations/engineering-and-missing-snapshots:
+  en: b983b93ff290cbf4
+  zh: 041f3e2262c290e7
+/base-customizations/personal-settings-and-account-entry:
+  en: 488f4aacec922126
+  zh: db7506ec4fd3be5c
+/base-customizations/storage-office-and-permissions:
+  en: 002995815b0b457a
+  zh: bf34fd962844cc35
+/base-customizations/web-and-office-service-parameters:
+  en: 8aeffc98e621e79a
+  zh: 9b4d4eea2d04f191
