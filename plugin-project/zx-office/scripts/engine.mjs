@@ -322,6 +322,7 @@ for (const app of ['docs','sheets','slides','shell']) {
         '    openPptxPath:', '    localPageDraft: op => ipcRenderer.invoke("slides:local-page-draft",op),\n    zxResolve: key => ipcRenderer.invoke("slides:zx-resolve",key),\n    openPptxPath:'))
       else if(file==='preload-sheets.js'){
         let code=replace(await readFile(input,'utf8'),'    async selectWorkbook() {',`    zxList: () => ipcRenderer.invoke("zx-sheets:list"),
+    zxAttachment: (op, id) => ipcRenderer.invoke("zx-sheets:attachment", op, id),
     async selectWorkbook(choice) {`)
         code=replace(code,'ipcRenderer.invoke(IPC_CHANNELS.selectWorkbook);','ipcRenderer.invoke(IPC_CHANNELS.selectWorkbook, choice);')
         // The pinned preload omits fields from the WorkbookFile schema. Without
@@ -331,6 +332,8 @@ for (const app of ['docs','sheets','slides','shell']) {
       ...typeof input.unsavedNew === "boolean" ? { unsavedNew:input.unsavedNew } : {},
       ...typeof input.automaticRecoveryDisabled === "boolean" ? { automaticRecoveryDisabled:input.automaticRecoveryDisabled } : {},
       ...typeof input.passwordProtected === "boolean" ? { passwordProtected:input.passwordProtected } : {},`)
+        code=replace(code,'return { path: meta.path, name: meta.name, ext: meta.ext, sizeBytes: meta.sizeBytes };',
+          'return { path: meta.path, name: meta.name, ext: meta.ext, sizeBytes: meta.sizeBytes, ...(typeof meta.zxPreviewTicket==="string"?{zxPreviewTicket:meta.zxPreviewTicket}:{}) };')
         await writeFile(output,localPreload(code,'sheets'))
       }
       else {

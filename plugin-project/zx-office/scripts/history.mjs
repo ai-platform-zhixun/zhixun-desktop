@@ -41,6 +41,7 @@ export function withHistory(file,code,replace) {
         catch { console.warn('Word conversation was not copied to the new file') }`)
     return code+"\nimport ZxMapZip from 'jszip'\nimport {mapFile as zxMapFile} from "+JSON.stringify(source('mind-map-file.ts'))+
       '\nimport { checkFiles as zxCheckFiles, limits as zxLimits } from '+JSON.stringify(source('word-material-limits.ts'))+
+      '\nimport { readSourceBytes as zxSourceBytes } from '+JSON.stringify(source('attachment-source.ts'))+
       '\nimport { WordHistory } from '+store+
       '\nimport { historyProtection } from '+protection+
       "\nimport { app as zxApp } from 'electron'\n" +

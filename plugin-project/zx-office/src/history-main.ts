@@ -50,7 +50,6 @@ function zxForkChat(wcId: number, file: unknown, target: string) {
 }
 
 import { randomUUID as zxTicket } from 'node:crypto'
-import { open as zxOpenSource } from 'node:fs/promises'
 
 type ZxLink={path:string;digest:string;identity:string}
 const zxGrants=new Map<string,ZxLink&{wc:number;doc?:string;linked:boolean}>()
@@ -59,28 +58,6 @@ function zxGrant(wc:number,source:ZxLink,doc?:string){
   zxGrants.set(id,{wc,...source,doc,linked:doc!==undefined})
   while(zxGrants.size>128)zxGrants.delete(zxGrants.keys().next().value!)
   return id
-}
-
-async function zxSourceBytes(path:string,target?:string){
-  const fd=await zxOpenSource(path,'r')
-  try{
-    const stat=await fd.stat({bigint:true})
-    if(!stat.isFile()||!stat.ino||stat.nlink!==1n||stat.size>BigInt(zxLimits.bytes)||stat.size<1n)throw Error('附件不可用。')
-    if(target){
-      const active=await zxStat(target,{bigint:true})
-      if(active.dev===stat.dev&&active.ino===stat.ino)throw Error('不能引用本文。')
-    }
-    const data=Buffer.alloc(Number(stat.size)+1)
-    let offset=0
-    while(offset<data.length){
-      const {bytesRead}=await fd.read(data,offset,data.length-offset,offset)
-      if(!bytesRead)break
-      offset+=bytesRead
-    }
-    if(offset!==Number(stat.size))throw Error('文件正在变化。')
-    const bytes=data.subarray(0,offset)
-    return {bytes,identity:[stat.dev,stat.ino,stat.birthtimeNs].join('-'),digest:sha256Hex(bytes)}
-  }finally{await fd.close()}
 }
 
 async function zxIssueSources(wc:number,files:AttachmentAddResult){

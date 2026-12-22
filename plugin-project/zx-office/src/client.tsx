@@ -89,9 +89,9 @@ export class OfficeView {
   private receive = (e: MessageEvent) => {
     if (!this.url || e.source !== this.frame.contentWindow || e.origin !== new URL(this.url).origin) return
     const data = e.data
-    if(data?.type==='zx-word:preview'){
+    if(data?.type==='zx-office:preview'||this.kind==='docs'&&data?.type==='zx-word:preview'){
       const port=e.ports[0]
-      if(this.kind==='docs'&&this.active&&!this.frame.hidden&&this.onPreview&&port&&
+      if((this.kind==='docs'||this.kind==='sheets')&&this.active&&!this.frame.hidden&&this.onPreview&&port&&e.ports.length===1&&
          typeof data.name==='string'&&data.name.length<=300&&!/[\\/]/.test(data.name))this.onPreview(data.name,port)
       else port?.close()
       return
@@ -285,15 +285,15 @@ export function apply(ctx: Context) {
     const [preview,setPreview]=useState<Recent>()
     const [issue,setIssue]=useState('')
     useEffect(()=>{
-      if(kind!=='docs')return
+      if(kind!=='docs'&&kind!=='sheets')return
       let close:(()=>void)|undefined
-      views.docs.onPreview=(name,port)=>{
+      views[kind].onPreview=(name,port)=>{
         const service=ctx.get?.('sidebarPanelPreview')
         if(!service?.open){port.close();setIssue('请更新智询客户端后再预览附件。');return}
         try{close=openAttachment(service,name,port)}
         catch{setIssue('请返回文档工作台重试。')}
       }
-      return ()=>{views.docs.onPreview=undefined;close?.()}
+      return ()=>{views[kind].onPreview=undefined;close?.()}
     },[kind])
     const busy=running
     useEffect(()=>{

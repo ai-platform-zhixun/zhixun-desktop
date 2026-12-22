@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
-import {previewContent,type Card} from './attachment-preview.ts'
+import {useAttachmentPreview} from './attachment-button.tsx'
+import {previewContent} from './attachment-preview.ts'
 import type {Editor} from '@tiptap/core'
 import {useWordSuggestion} from './word-suggestion.tsx'
 import type {useCommittee} from './committee.ts'
@@ -126,32 +127,10 @@ export function useWordAssist({enabled,draft,expandPanel,editor,filePath,busy,on
       turn:plan?minutesTurn(plan,materials.map(m=>m.digest.slice(0,12))):undefined}
   }
 
-  // Each click owns a separate channel. A late read cannot replace the next card.
-  const preview=useRef<{path:string;port:MessagePort}>()
-  function dismiss(path?:string){
-    const current=preview.current
-    if(!current||(path&&path!==current.path))return
-    current.port.postMessage(null)
-    current.port.close()
-    preview.current=undefined
-  }
+  const {previewButton,dismiss}=useAttachmentPreview((card,image)=>
+    previewContent(card,items,async source=>(await sourceFile(source)).arrayBuffer(),image,readTicket,window.desktop.readAttachment),
+    only?()=>tell('仅读选区时不读取附件。'):undefined)
   useEffect(()=>()=>dismiss(),[filePath,draft,workspace,session,only])
-  function previewButton(card:Card,image?:string){
-    const host=new URL(location.href).searchParams.get('zxHost')
-    if(!host||window===parent)return null
-    function open(){
-      if(only){tell('仅读选区时不读取附件。');return}
-      dismiss()
-      const {port1,port2}=new MessageChannel()
-      preview.current={path:card.path,port:port1}
-      parent.postMessage({type:'zx-word:preview',name:card.name},host!,[port2])
-      void previewContent(card,items,async source=>(await sourceFile(source)).arrayBuffer(),image,readTicket,window.desktop.readAttachment)
-        .then(content=>port1.postMessage(content,'data' in content?[content.data]:[]))
-        .catch(()=>port1.postMessage({error:true}))
-    }
-    return <button type="button" className="zx-attachment-open" aria-label={'预览 '+card.name}
-      onMouseDown={event=>event.preventDefault()} onClick={open}/>
-  }
   const keyOf=(m:Source)=>'word:'+m.digest
   function remove(path:string){
     dismiss(path)

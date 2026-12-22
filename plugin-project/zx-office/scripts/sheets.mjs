@@ -27,6 +27,19 @@ export function withSheets(file,code,replace,brand){
       const lines = canWrap ? categoryTickLines(label, labelWidth, charUnits) : [label]`)
   }
   if(file.endsWith('/apps/sheets/src/main/sheets-main.ts')){
+    code='import {sheetPreviewGrants} from '+JSON.stringify(fileURLToPath(new URL('../src/sheet-preview-grants.ts',import.meta.url)).replaceAll('\\','/'))+'\n'+code
+    change('    return collectAttachments(selection.filePaths)',`    const files=collectAttachments(selection.filePaths)
+    const grants=sheetPreviewGrants(sessionFor(event))
+    return {...files,accepted:await grants.issue(files.accepted)}`)
+    change('  ipcMain.handle(IPC_CHANNELS.filesPick,',`  ipcMain.handle('zx-sheets:attachment',(event,op,id)=>{
+    const grants=sheetPreviewGrants(sessionFor(event))
+    if(op==='clear'){grants.clear();return true}
+    if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('无效预览凭据。')
+    if(op==='release'){grants.release(id);return true}
+    if(op==='read')return grants.read(id).catch(()=>{throw Error('原件已变化或不可用，请重新添加。')})
+    throw Error('无效预览操作。')
+  })
+  ipcMain.handle(IPC_CHANNELS.filesPick,`)
     change('ipcMain.handle(IPC_CHANNELS.selectWorkbook, async (event) => {',`ipcMain.handle('zx-sheets:list',event=>{
     sessionFor(event)
     return zxBooks().map(({path,...row})=>row)
@@ -189,7 +202,11 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
     setMessage(t('appNewConversation'))
   }
 
-  function zxResetBookChat(): void {`)
+  function zxResetBookChat(): void {
+    void window.desktopApi.zxAttachment('clear').catch(()=>{})`)
+    change('  function handleRemoveAttachment(path: string): void {',`  function handleRemoveAttachment(path: string): void {
+    const id=attachmentsRef.current.find(a=>a.path===path)?.zxPreviewTicket
+    if(id)void window.desktopApi.zxAttachment('release',id).catch(()=>{})`)
     change("    lazyPreviewRef.current = null\n    setMessage(t('appNewConversation'))","    lazyPreviewRef.current = null")
     change('    if (opts?.continueChat) chatContinuesRef.current = true',`    if (opts?.continueChat) chatContinuesRef.current = true
     else if (workbookFile) {
@@ -332,6 +349,11 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
     return code.slice(0,start)+'export function GensparkMark({size=18}:{size?:number}){return <img width={size} height={size} src="'+brand+'" alt="" draggable={false} />}'+code.slice(end+2)
   }
   if(file.endsWith('/apps/sheets/src/renderer/styles.css')){
+    code+=`
+.copilot .zx-attachment-open{position:absolute;inset:0;z-index:1;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
+.copilot .zx-attachment-open:is(:hover,:focus-visible){outline:2px solid var(--accent,#4087ec);outline-offset:-2px}
+.copilot .ai-attachment-thumb-remove{z-index:2}
+`
     const word=readFileSync(kwSource('apps/docs/src/renderer/styles.css'),'utf8')
     const start=word.indexOf('.ai-starter-list {')
     const end=word.indexOf('/* Chat messages',start)
@@ -361,6 +383,21 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
 `)
   }
   if(file.endsWith('/apps/sheets/src/renderer/ai/AiChatPanel.tsx')){
+    const previewSource=file=>JSON.stringify(fileURLToPath(new URL('../src/'+file,import.meta.url)).replaceAll('\\','/'))
+    code='import {useAttachmentPreview} from '+previewSource('attachment-button.tsx')+'\nimport {sheetPreviewContent} from '+previewSource('attachment-preview.ts')+'\n'+code
+    change('  const chatRef = useRef<HTMLDivElement | null>(null)',`  const {previewButton,dismiss}=useAttachmentPreview((card,image)=>
+    sheetPreviewContent(card,image,async id=>Uint8Array.from(atob(await window.desktopApi.zxAttachment('read',id)),c=>c.charCodeAt(0)).buffer))
+  useEffect(()=>{if(!attachments.length&&!chat.length&&!historicChat.length)dismiss()},[attachments,chat,historicChat])
+  const chatRef = useRef<HTMLDivElement | null>(null)`)
+    const echo='<SentAttachments atts={entry.attachments} previews={attachmentPreviews} />'
+    const chip='data-tip={attachment.path}\n                      >'
+    const remove='onClick={() => onRemoveAttachment(attachment.path)}'
+    for(const part of [echo,chip,remove])if(code.split(part).length!==3)throw Error('Unknown Excel attachment markup: '+part)
+    code=code.replaceAll(echo,echo.replace(' />',' previewButton={previewButton} />'))
+      .replaceAll(chip,'data-tip={attachment.name}>{previewButton(attachment,attachmentPreviews[attachment.path])}')
+      .replaceAll(remove,'onClick={() => {dismiss(attachment.path);onRemoveAttachment(attachment.path)}}')
+    // Stored paths are metadata, not permission to read old image files.
+    change('      ...historicChat.flatMap((m) => m.attachments ?? []),','')
     code='import {blankSheetStarters,dataSheetStarters} from '+taskSource+'\n'+code
     change("{t(hasContent ? 'aiEmptyTitle' : 'aiEmptyBuildTitle')}",
       "{hasContent ? '让 AI 帮你分析和处理数据' : '让 AI 帮你创建表格'}")

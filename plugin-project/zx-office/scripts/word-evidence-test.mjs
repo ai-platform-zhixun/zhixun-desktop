@@ -237,6 +237,10 @@ export async function verifyWordEvidence({page,replay=false,draft=false}){
     assert.equal(await editor.innerText(),original)
     assert.equal((await probes()).length,0)
     console.log('PASS native DOCX and TXT preview without sending or editing')
+    if(process.argv.includes('--attachment-preview')){
+      assert.deepEqual(await Promise.all(files.map(digest)),expected)
+      return
+    }
   }
   console.log('PASS A01 drag to composer, unchanged target')
   const strict=frame.getByLabel('本次参考范围')

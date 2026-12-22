@@ -177,7 +177,7 @@ test('changing saved links preserves unrelated pending attachment tickets withou
     let links=[]
     function zxHistory(){return {setSourceLinks:(key,next)=>links=next,sourceLinks:()=>links}}
     async function zxSourceBytes(path){return {identity:path,digest:path,bytes:Buffer.from(path)}}
-    ${src.slice(src.indexOf('type ZxLink='),src.indexOf('async function zxSourceBytes'))}
+    ${src.slice(src.indexOf('type ZxLink='),src.indexOf('async function zxIssueSources'))}
     ${src.slice(src.indexOf('async function zxSourceRequest'),src.indexOf('function zxRegisterHistory'))}
     export {zxGrant,zxSourceRequest}
   `

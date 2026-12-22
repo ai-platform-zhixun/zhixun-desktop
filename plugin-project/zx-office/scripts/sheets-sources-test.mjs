@@ -1,13 +1,14 @@
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {readFile} from 'node:fs/promises'
+import {createHash,randomUUID} from 'node:crypto'
+import {readFile,writeFile,unlink} from 'node:fs/promises'
 import {nativePicker} from './native-picker.mjs'
 
 export async function verifySources({page,frame,grid,title,out,click,live,app}){
   const tasks=process.argv.includes('--tasks')
   const hr=tasks&&process.argv.includes('--hr')
   const staff=process.argv.includes('--staff')
+  const preview=staff&&process.argv.includes('--attachment-preview')
   let dir=join(out,staff?'staff':hr?'training-e56':tasks?'tasks-e56':'attendance-e03')
   let expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   const reports=Array.from({length:5},(_,i)=>'0'+(i+1)+'-部门考勤.xlsx')
@@ -42,13 +43,13 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
   const input=frame.locator('.ai-composer textarea:visible').first()
   const attach=async names=>{
     const files=names.map(n=>join(dir,n))
-    if(!live)await grid.evaluate((_,files)=>{
+    if(!live&&!preview)await grid.evaluate((_,files)=>{
       const api=window.desktopApi
       api.pickAttachments=()=>api.addAttachmentPaths(files)
     },files)
     await frame.locator('.ai-composer .ai-plus > button').first().click({timeout:5000})
     const add=frame.locator('.ai-plus-pop .ai-plus-item').first()
-    await Promise.all([add.click({timeout:5000}),live?nativePicker(files):Promise.resolve()])
+    await Promise.all([add.click({timeout:5000}),live||preview?nativePicker(files):Promise.resolve()])
     await frame.locator('.ai-attachments .ai-attachment-card').nth(files.length-1).waitFor({timeout:12000})
     console.log('Attached',names.length)
   }
@@ -107,6 +108,7 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     console.log('PASS saved and reopened',name)
   }
   if(staff){
+    if(preview&&live)await checkPreviewVariants({dir,frame,page,input})
     const names=['人力核查','待核明细','培训覆盖']
     await attach(expected.files)
     const check=async write=>{
@@ -118,7 +120,61 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
       for(const [key,n] of Object.entries(expected.counts))assert.match(answer,new RegExp(key+'.*待核 '+n+' 项'))
       assert.ok(answer.includes('整人未报 '+expected.labels['整人未报']+' 人'))
     }
+    const panel=page.locator('[data-panel-document]')
+    const open=async (area,name)=>{
+      const button=frame.locator(area).getByRole('button',{name:'预览 '+name,exact:true})
+      await button.click({timeout:6500})
+      if(!live){
+        await page.waitForFunction(name=>window.previewProbe?.name===name,name,{timeout:10000})
+        assert.equal(await page.evaluate(()=>window.previewProbe.hash),expected.sha256[name])
+      }else{
+        await panel.locator('strong').filter({hasText:name}).waitFor({timeout:7500})
+        await panel.locator('[data-pdf-page="1"] canvas, [role="alert"]').first().waitFor({timeout:48000})
+        assert.equal(await panel.locator('[role="alert"]').count(),0,await panel.innerText())
+        await panel.locator('[data-pdf-page="1"] canvas').first().waitFor()
+        assert.ok(await panel.locator('canvas').first().evaluate(c=>c.width>0&&c.height>0))
+      }
+      console.log('PASS preview',area,name)
+    }
+    if(preview){
+      await input.fill('预览附件时保留草稿')
+      await open('.ai-attachments',expected.files[0])
+      if(live){
+        const scale=panel.getByRole('button',{name:'选择缩放比例',exact:true})
+        const current=await scale.innerText()
+        await panel.getByRole('button',{name:'放大',exact:true}).click()
+        await scale.filter({hasText:current}).waitFor({state:'hidden',timeout:5000})
+        console.log('PASS zoom',current,await scale.innerText())
+        await panel.screenshot({path:join(out,'excel-preview-sidebar.png'),scale:'css'})
+      }
+      await open('.ai-attachments',expected.files[2])
+      const last=frame.locator('.ai-attachments .ai-attachment-card:has(button[aria-label="预览 '+expected.files[2]+'"])')
+      await last.locator('.ai-attachment-thumb-remove').click({timeout:6000})
+      if(live)await panel.waitFor({state:'detached'})
+      else await page.waitForFunction(()=>window.previewProbe===null)
+      assert.equal(await input.inputValue(),'预览附件时保留草稿')
+      assert.equal(await grid.evaluate(()=>window.sourceAudit.receipts.length),0)
+      assert.deepEqual(await sheets(),base)
+      await checkHashes()
+      assert.equal(await frame.locator('.ai-attachments .zx-attachment-open').count(),2)
+      await attach([expected.files[2]])
+      await frame.locator('.ai-attachments .zx-attachment-open').nth(2).waitFor()
+      console.log('PASS switch, removal, draft, no send, source hashes')
+    }
+    const before=await frame.locator('.ai-attachments .zx-attachment-open').count()
     await check(false)
+    if(preview){
+      const after=await frame.locator('.ai-msg-attachments .zx-attachment-open').count()
+      console.log('Attachment preview buttons before/after',before,after)
+      assert.deepEqual([before,after],[3,3])
+      await open('.ai-msg-attachments',expected.files[0])
+      if(live){
+        await panel.getByRole('button',{name:'关闭',exact:true}).click()
+        await panel.waitFor({state:'detached'})
+      }
+      assert.equal(await grid.evaluate(()=>window.sourceAudit.receipts.length),1)
+      assert.deepEqual(await sheets(),base)
+    }
     await check(true)
     if(!live){
       await undo()
@@ -331,4 +387,68 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
   await finance(inspect,standard)
   await finance(report,standard,true)
   await save('reconcile',['匹配明细','差异清单','双方核平'])
+}
+
+// Standalone tests have no client sidebar or PDF converter. Check bytes at the real bridge boundary.
+export function installPreviewFixture(){
+  const fetch=window.fetch
+  window.fetch=async (url,init)=>{
+    const input=JSON.parse(init.body)
+    if(input.op!=='renderAttachment')return fetch(url,init)
+    const bytes=Uint8Array.from(atob(input.content),ch=>ch.charCodeAt(0))
+    const hash=await crypto.subtle.digest('SHA-256',bytes)
+    return Response.json({value:{pdf:btoa(String.fromCharCode(...new Uint8Array(hash))),missingFonts:[]}})
+  }
+  window.zxPreviewHost=key=>key==='sidebarPanelPreview'?{
+    open(panel,name,read){
+      if(panel!=='zx-office')throw Error('Wrong preview owner')
+      const controller=new AbortController()
+      const probe={}
+      window.previewProbe=probe
+      void read(controller.signal).then(result=>{
+        probe.name=name
+        probe.hash=result.data&&Array.from(result.data,n=>n.toString(16).padStart(2,'0')).join('')
+      })
+      return ()=>{
+        controller.abort()
+        if(window.previewProbe===probe)window.previewProbe=null
+      }
+    }
+  }:undefined
+}
+
+async function checkPreviewVariants({dir,frame,page,input}){
+  const prefix='模拟预览-'+randomUUID()
+  const csv=prefix+'.csv',png=prefix+'.png'
+  const preview=page.locator('[data-panel-document]')
+  const chip=name=>frame.locator('.ai-attachments').getByRole('button',{name:'预览 '+name,exact:true})
+  const temporary=[]
+  try{
+    const sample='工号,部门\n00001,模拟一部'
+    const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+    for(const [name,data] of [[csv,sample],[png,image]]){
+      const path=join(dir,name)
+      await writeFile(path,data,{flag:'wx'})
+      temporary.push(path)
+    }
+    await input.fill('临时草稿')
+    await frame.locator('.ai-composer .ai-plus > button').first().click()
+    await Promise.all([frame.locator('.ai-plus-pop .ai-plus-item').first().click(),nativePicker(temporary)])
+    await chip(csv).click()
+    await preview.locator('[data-textpreview-plain]').filter({hasText:'模拟一部'}).waitFor()
+    await chip(png).click()
+    await preview.locator('[data-image-preview]').waitFor()
+    await writeFile(temporary[0],sample.replace('一部','二部'))
+    await chip(csv).click()
+    await preview.getByRole('alert').filter({hasText:'重新添加'}).waitFor()
+    for(const name of [csv,png]){
+      await chip(name).locator('..').locator('.ai-attachment-thumb-remove').click()
+      await chip(name).waitFor({state:'detached'})
+    }
+    await preview.waitFor({state:'detached'})
+    assert.equal(await input.inputValue(),'临时草稿')
+    console.log('PASS CSV, PNG, equal-size rewrite refused, no draft loss')
+  }finally{
+    await Promise.all(temporary.map(path=>unlink(path)))
+  }
 }

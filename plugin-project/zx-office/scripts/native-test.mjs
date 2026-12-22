@@ -71,7 +71,7 @@ try {
     container.style='height:100vh'
     document.body.append(container)
     const root=createRoot(container)
-    apply({...window.zxMock,layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
+    const ctx={...window.zxMock,layout:{selectPanel:()=>{window.returned=true}},effect:f=>f(),
       slots:{inject:(_n,f)=>f(),register:({key,id},C)=>{
         if(key==='zx-office')root.render(createElement(C))
         if(window.zxMock&&id==='zx-office'){
@@ -80,7 +80,9 @@ try {
           document.body.appendChild(card)
           createRoot(card).render(createElement(C,{actionUrl:'api/present.open?sessionId='+window.zxSource+'&seq=1&index=0',available:true}))
         }
-      }}})
+      }}}
+    apply(ctx)
+    if(window.zxPreviewHost)ctx.get=window.zxPreviewHost
     `,resolveDir:resolve(import.meta.dirname,'..')},bundle:true,jsx:'automatic',nodePaths:[join(kw,'node_modules')],define:(await import('./minutes-pages.mjs')).minutesPages,loader:{'.css':'text'},write:false})
   await installOfficeLookup(page,service.profile,url)
   if(process.argv.includes('--fallback')){
@@ -110,6 +112,10 @@ try {
     })
     await page.evaluate(({url,source})=>{window.zxTestUrl=url+'&zxSessions=1';window.zxSource=source},{url,source:wordFixture.source})
     await page.evaluate(mockWordHost)
+  }
+  if(process.argv.includes('--attachment-preview')){
+    const {installPreviewFixture}=await import('./sheets-sources-test.mjs')
+    await page.evaluate(installPreviewFixture)
   }
   await page.addScriptTag({content:fixture.outputFiles[0].text})
   const click=fileAction(page)
