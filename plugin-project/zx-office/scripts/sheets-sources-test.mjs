@@ -141,12 +141,19 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
       await open('.ai-attachments',expected.files[0])
       if(live){
         const scale=panel.getByRole('button',{name:'选择缩放比例',exact:true})
+        await scale.waitFor()
+        const viewport=await panel.locator('[data-document-zoom-frame]').boundingBox()
+        assert.ok(viewport)
+        // The host reveals its floating controls on mouse movement in the bottom 72 px.
+        await page.mouse.move(viewport.x+viewport.width/2,viewport.y+viewport.height-18,{steps:8})
         const current=await scale.innerText()
         await panel.getByRole('button',{name:'放大',exact:true}).click()
         await scale.filter({hasText:current}).waitFor({state:'hidden',timeout:5000})
         console.log('PASS zoom',current,await scale.innerText())
+        await panel.locator('[data-pdf-page="1"] canvas').first().waitFor()
         await panel.screenshot({path:join(out,'excel-preview-sidebar.png'),scale:'css'})
       }
+      await open('.ai-attachments',expected.files[1])
       await open('.ai-attachments',expected.files[2])
       const last=frame.locator('.ai-attachments .ai-attachment-card:has(button[aria-label="预览 '+expected.files[2]+'"])')
       await last.locator('.ai-attachment-thumb-remove').click({timeout:6000})
@@ -167,7 +174,7 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
       const after=await frame.locator('.ai-msg-attachments .zx-attachment-open').count()
       console.log('Attachment preview buttons before/after',before,after)
       assert.deepEqual([before,after],[3,3])
-      await open('.ai-msg-attachments',expected.files[0])
+      for(const name of expected.files)await open('.ai-msg-attachments',name)
       if(live){
         await panel.getByRole('button',{name:'关闭',exact:true}).click()
         await panel.waitFor({state:'detached'})
