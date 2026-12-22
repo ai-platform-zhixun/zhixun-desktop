@@ -5,10 +5,10 @@ import {visitLabel} from './word-templates'
 
 const tabs=[['模板中心','grid'],['最近文件','clock'],['我的收藏','star'],['我的模板','folder']] as const
 export type FileHomeProps=Omit<HomeProps,'page'>&{
-  page:'sheets'|'docs';navigation:ReactNode;flagged:(file:Recent)=>boolean;toggle:(file:Recent)=>void
+  page:'sheets'|'docs'|'slides';navigation:ReactNode;flagged:(file:Recent)=>boolean;toggle:(file:Recent)=>void
 }
-export function useFileSearch(){
-  const [tab,select]=useState(0)
+export function useFileSearch(initial=0){
+  const [tab,select]=useState(initial)
   const [query,search]=useState('')
   const [folder,choose]=useState('')
   const [now,tick]=useState(Date.now)
@@ -24,7 +24,7 @@ function Resume({p,now}:{p:FileHomeProps;now:number}){
   const file=active?p.recent.find(f=>f.current):p.recent.find(f=>!f.recovery)
   if(!file&&!active)return null
   const name=active?.name||file?.name
-  const status=active?.writing?active.progress||(p.page==='sheets'?'处理中':'正在写作'):active?.dirty?'未保存':visitLabel(file?.visitedAt,now)||(active?'正在编辑':'最近打开')
+  const status=active?.writing?active.progress||(p.page==='docs'?'正在写作':'处理中'):active?.dirty?'未保存':visitLabel(file?.visitedAt,now)||(active?'正在编辑':'最近打开')
   return <button className="wh-resume" data-kind={p.page} disabled={p.busy||p.starting||(!p.ready&&!active)} title={file?file.folder+'\\'+name:name}
     onClick={()=>active?p.enter('resume',p.page):p.enter('recent',p.page,file)}>
     <Doc kind={p.page}/><span><span><Icon id="resume" size={16}/>继续编辑<small>{file&&p.openingKey===file.key?'正在打开':status}</small></span><b>{name}</b></span>
@@ -32,18 +32,20 @@ function Resume({p,now}:{p:FileHomeProps;now:number}){
 }
 
 export function FileHome({p,state,quick,children,hasResults,issue,reload}:{
-  p:FileHomeProps;state:ReturnType<typeof useFileSearch>;quick:ReactNode;children:ReactNode
+  p:FileHomeProps;state:ReturnType<typeof useFileSearch>;quick:ReactNode;children?:ReactNode
   hasResults:boolean;issue:string;reload:()=>void
 }){
   const {tab,select,query,search,folder,choose,now}=state
   const blocked=p.busy||p.starting||!p.ready
   const sheets=p.page==='sheets'
+  const slides=p.page==='slides'
+  const blank=sheets?'空白工作簿':slides?'空白演示文稿':'空白文档'
   const matches=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
   const files=p.recent.filter(f=>(tab!==2||(!f.recovery&&p.flagged(f)))&&(!folder||f.folder===folder)&&matches(f.folder+'\\'+f.name))
   const hasResume=p.sessions.some(s=>s.kind===p.page)||p.recent.some(f=>!f.recovery)
   const recovery=sheets&&p.recent.some(f=>f.recovery)
-  const label=['搜索模板','搜索最近文件','搜索收藏','搜索我的模板'][tab]
-  return <div className={sheets?"zx-start wh-home sh-home":"zx-start wh-home"}>
+  const label=[slides?'搜索起草示例':'搜索模板','搜索最近文件','搜索收藏','搜索我的模板'][tab]
+  return <div className={'zx-start wh-home '+(sheets?'sh-home':slides?'ph-home':'')}>
     <div className="zx-actions">{p.navigation}
       <label className="wh-search"><Icon id="search" size={16}/><input type="search" aria-label={label} placeholder={label} value={query} onChange={e=>search(e.target.value)}/></label>
       <button className="zx-create" disabled={blocked} aria-label="打开本地文件" onClick={()=>p.enter('open')}><Icon id="folder"/>打开文件</button>
@@ -52,12 +54,12 @@ export function FileHome({p,state,quick,children,hasResults,issue,reload}:{
       {issue&&<div className="zx-warning" role="alert">{issue}<button onClick={reload}>刷新</button></div>}
       <h2>常用</h2>
       <div className={'wh-quick'+(hasResume?' wh-active':'')}>
-        <button disabled={blocked} onClick={()=>p.enter('new',p.page)}><span className="wh-blank"><Icon id="plus" size={22}/></span>{sheets?"空白工作簿":"空白文档"}</button>
+        <button disabled={blocked} onClick={()=>p.enter('new',p.page)}><span className="wh-blank"><Icon id="plus" size={22}/></span>{blank}</button>
         <Resume p={p} now={now}/>
         {quick}
       </div>
       <div className="wh-tabs" role="group" aria-label="文档导航">
-        {tabs.slice(0,sheets?3:4).map(([name,icon],i)=><button key={name} aria-pressed={tab===i} onClick={()=>{select(i);search('');choose('')}}><Icon id={icon} size={20}/>{name}{i===1&&recovery&&<small className="sh-recover" aria-hidden="true">可恢复</small>}</button>)}
+        {tabs.map(([name,icon],i)=>((sheets&&i===0)||(p.page!=='docs'&&i===3))?null:<button key={name} aria-pressed={tab===i} onClick={()=>{select(i);search('');choose('')}}><Icon id={icon} size={20}/>{i===0&&slides?'起草示例':name}{i===1&&recovery&&<small className="wh-recover" aria-hidden="true">可恢复</small>}</button>)}
       </div>
       {children}
       {(tab===1||tab===2)&&<>
@@ -74,8 +76,13 @@ export function FileHome({p,state,quick,children,hasResults,issue,reload}:{
         </div>)}</div>
       </>}
       {!(tab!==1&&hasResults)&&!((tab===1||tab===2)&&files.length)&&<p className="wh-empty">
-        {tab===1&&!p.ready?'正在读取最近文件':query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?'点击模板或文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
+        {tab===1&&!p.ready?'正在读取最近文件':query?'没有匹配的结果':tab===1?'暂无最近文件':tab===2?p.page==='docs'?'点击模板或文件旁的星标即可收藏':'点击文件旁的星标即可收藏':'将常用的标题和正文保存为个人模板，在本机重复使用。'}
       </p>}
     </main></div>
   </div>
+}
+
+export function WorkbookHome(p:FileHomeProps){
+  const state=useFileSearch(1)
+  return <FileHome p={p} state={state} quick={null} hasResults={false} issue={p.error} reload={p.reload}/>
 }

@@ -154,7 +154,7 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
     })
     await title.getByText('未保存').waitFor()
     await click('新建')
-    await page.getByText(/请先保存再切换/).waitFor()
+    await page.getByRole('dialog',{name:'保存当前修改？'}).getByText('取消',{exact:true}).click()
     const target=join(out,'orders-'+Date.now()+'.xlsx')
     await Promise.all([click('另存为'),nativePicker(target)])
     await title.filter({hasText:'orders-'}).waitFor()

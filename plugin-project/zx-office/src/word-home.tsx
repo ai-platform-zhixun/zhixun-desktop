@@ -40,7 +40,7 @@ function ReviewPreview({pages,labels,label}:{pages:string[];labels:string[];labe
   </section>
 }
 
-export function WordPaper({item}:{item:WordTemplate}){
+function WordPaper({item}:{item:WordTemplate}){
   const master=masterPreview(item.id)
   if(master)return <img className="wh-paper wh-minutes" src={master.pages[0]} alt=""/>
   return <span className="wh-paper wh-plain" aria-hidden="true">
@@ -60,11 +60,6 @@ export function WordHome(p:FileHomeProps){
   const dialog=useRef<HTMLDialogElement>(null)
   const [confirmRemove,confirm]=useState(false)
   const blocked=p.busy||p.starting||!p.ready
-  const current=p.drafts.docs
-  useEffect(()=>{
-    const item=wordTemplates[current.template]
-    if(item){current.template=-1;preview(item)}
-  },[current])
   useEffect(()=>{
     if(selected||editing)dialog.current?.showModal()
     else dialog.current?.close()

@@ -91,7 +91,8 @@ export function FilePanel({view,monitor,home,issue}:{view:OfficeView;monitor:Off
       }
       setBooks(undefined)
       if(docs&&op==='new'&&!await view.prepareNew())return
-      const ok=docs&&op==='save-as'?await view.request<boolean>('save',{as:true}):await view.request<boolean>(op,{key})
+      const ok=docs&&op==='save-as'?await view.request<boolean>('save',{as:true}):await view.request<boolean|'cancelled'>(op,{key})
+      if(ok==='cancelled')return
       if(docs){
         if(op.startsWith('save'))setNotice(ok?'已保存':'未保存，请查看编辑器提示。')
         return

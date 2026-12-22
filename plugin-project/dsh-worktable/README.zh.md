@@ -1,5 +1,7 @@
 # dsh-worktable 🖥️
 
+智询本地版见[文档工作台单入口与旧排序兼容](docs/office-entry.md)。
+
 <p align="center"><a href="README.md"><b>English</b></a> · 简体中文</p>
 
 **DeepSeek Harness 的 agent 项目工作台**——侧边栏「应用抽屉」把每个项目变成可停靠的窗口，再加一个实时监控所有项目的内置「控制室」。

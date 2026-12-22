@@ -2,8 +2,8 @@
   const zxRunning = useRef(() => false) as {current:()=>boolean; label?:()=>string; chat?:()=>unknown}
   const zxChanging = useRef(false)
   const zxPaths = useRef(new Map<string,string>())
-  const zxAction = useRef<(op:string,key?:string)=>Promise<unknown>>(async()=>false)
-  zxAction.current = async (op,key) => {
+  const zxAction = useRef<(op:string,key?:string,id?:string)=>Promise<unknown>>(async()=>false)
+  zxAction.current = async (op,key,id) => {
     if(op==='chat-id')return zxRunning.chat?.()??null
     if(op==='show-chat'){setShowAi(true);return true}
     if (op === 'list') {
@@ -28,8 +28,16 @@
     try {
       if(op==='save-as'||(op==='save'&&!path)) return await fileActions.saveAsWithName(()=>ctxRef.current,null)
       if(op==='save')return await save()
-      if(dirty || editingActiveRef.current || notesDraftRef.current || await window.slidesApi.isDirty())
-        throw Error('当前演示文稿尚未保存，请先保存再切换。')
+      if(editingActiveRef.current)throw Error('请先结束当前文字编辑。')
+      if(notesDraftRef.current)await flushNotes()
+      if(dirty||notesDraftRef.current||await window.slidesApi.isDirty()){
+        const answer=await askSwitch(id,path?baseName(path):'未命名演示文稿',!!path)
+        if(zxRunning.current()||ctxRef.current.path!==path)return 'cancelled'
+        if(answer==='save'||answer==='copy'){
+          const saved=answer==='copy'?await fileActions.saveAsWithName(()=>ctxRef.current,null):await save()
+          if(!saved||notesDraftRef.current||await window.slidesApi.isDirty())return 'cancelled'
+        }else if(answer!=='discard')return 'cancelled'
+      }
       if(op==='new')return !!await newBlank()
       if(op!=='catalog-open'&&op!=='recent'&&op!=='open')throw Error('未知演示文稿操作。')
       const file=op==='catalog-open'?await window.slidesApi.zxResolve(key):key&&zxPaths.current.get(key)
@@ -64,7 +72,7 @@
       if(typeof id!=='string'||handled.has(id))return
       handled.add(id)
       if(handled.size>256)handled.delete(handled.values().next().value!)
-      try{send({id,value:await zxAction.current(op,key)})}
+      try{send({id,value:await zxAction.current(op,key,id)})}
       catch(error){send({id,error:error instanceof Error?error.message:'演示文稿操作失败'})}
       publish()
     }

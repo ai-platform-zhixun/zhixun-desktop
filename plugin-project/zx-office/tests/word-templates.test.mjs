@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {categories,matchesWordTemplate,personalTemplate,visitLabel,wordTemplates} from '../src/word-templates.ts'
-import {templates} from '../src/home-tasks.ts'
 
-test('Word shortcuts and both catalogs use the same deployed master',()=>{
+test('The writing homepage lists deployed Word masters',()=>{
   assert.deepEqual(wordTemplates.map(item=>item.id),['committee-minutes','open-source-review'])
   assert.deepEqual(categories,['全部','会议管理','技术评估'])
-  assert.deepEqual(templates.docs,[['技术架构委员会会议纪要','会议管理'],['技术管理委员-开源引入模板','技术评估']])
+  assert.deepEqual(wordTemplates.map(t=>[t.title,t.category]),[['技术架构委员会会议纪要','会议管理'],['技术管理委员-开源引入模板','技术评估']])
   for(const query of ['开源评估','开源引入','技委会','技术架构委员会'])assert.ok(matchesWordTemplate(wordTemplates[1],query))
   assert.match(wordTemplates[0].text,/^【注意保管】\n# 技术架构委员会\n# 会议纪要/)
 })

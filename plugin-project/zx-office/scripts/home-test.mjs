@@ -156,6 +156,9 @@ try {
     await page.frameLocator('iframe.zx-office-frame:visible').getByText('30 天内付款。',{exact:true}).first().waitFor()
     assert.equal(await page.locator('iframe.zx-office-frame').count(),1)
     console.log('PASS searchable recent list, disabled actions during startup and explicit open after readiness')
+  }else if(process.argv.includes('--home-switch')){
+    const {verifyHomeSwitch}=await import('./home-switch-test.mjs')
+    await verifyHomeSwitch({page,out})
   }else if(process.argv.includes('--legacy-marks')){
     const {verifyLegacyMarks}=await import('./legacy-marks-test.mjs')
     await verifyLegacyMarks({page,out})

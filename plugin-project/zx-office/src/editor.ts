@@ -62,15 +62,6 @@ export function installZxOffice(deps: McpBridgeDeps & { open(path:string|undefin
       zxToast('上一份文稿已存为本机草稿，可从“最近文件”打开。')
     }
   }
-  function askSwitch(id:unknown,name:string,named:boolean){
-    return new Promise<unknown>(resolve=>{
-      const {port1,port2}=new MessageChannel()
-      const finish=(choice:unknown)=>{clearTimeout(timer);port1.close();resolve(choice)}
-      const timer=setTimeout(()=>finish('cancel'),240000)
-      port1.onmessage=e=>finish(e.data)
-      parent.postMessage({type:'zx-office:switch',id,name,named},origin!,[port2])
-    })
-  }
   async function command(data: Record<string, unknown>) {
     const ctx = deps.getCtx()
     if (!ctx.editor || !ctx.doc || disposed) throw Error('文档尚未就绪')

@@ -6,7 +6,7 @@ import styles from './office.css'
 import {openAttachment,type PanelPreview} from './attachment-bridge'
 import { FilePanel } from './sheets'
 import {ReadOnly} from './preview'
-import {blank,pages,type Page} from './home-tasks.ts'
+import {pages,type Page} from './home-tasks.ts'
 import homeStyles from './home.css'
 import wordHomeStyles from './word-home.css'
 import type {WordTemplate} from './word-templates'
@@ -111,10 +111,10 @@ export class OfficeView {
       })().then(value=>port.postMessage({value}),err=>port.postMessage({error:err.message})).finally(()=>port.close())
       return
     }
-    if(data?.type==='zx-office:switch'&&this.kind==='docs'&&e.ports.length===1){
+    if(data?.type==='zx-office:switch'&&e.ports.length===1){
       const port=e.ports[0]!
       const answer=async()=>{
-        if(!this.pending.has(data.id))return 'cancel'
+        if(!this.pending.has(data.id)&&!(data.id===undefined&&this.active&&!this.frame.hidden&&this.kind!=='docs'))return 'cancel'
         return askBeforeSwitch(String(data.name).slice(0,260),data.named?'open':'untitled')
       }
       void answer().then(choice=>port.postMessage(choice)).finally(()=>port.close())
@@ -241,7 +241,6 @@ export function apply(ctx: Context) {
   },'文档工作台编辑器')
   let selected:Kind|null=null
   let page:Page='home'
-  const drafts={docs:blank(),sheets:blank(),slides:blank()}
   let running=false
   const navigation=new EventTarget()
   const publish=()=>window.dispatchEvent(new CustomEvent('zx-office:page',{detail:selected??(page==='home'?'':page)}))
@@ -394,7 +393,7 @@ export function apply(ctx: Context) {
     const recent=unavailable?files.filter(row=>!row.recovery):files
     return view?<FilePanel key={view.kind} view={view} monitor={views.docs} home={()=>show(null)} issue={issue}/>:
       <section className="zx-office" aria-label="文档工作台">
-        <Home page={page} nav={navigate} drafts={drafts} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
+        <Home page={page} nav={navigate} ready={ready} starting={starting} busy={busy} openingKey={openingKey}
           error={issue||(unavailable&&recent.length?'编辑器暂不可用，点击最近文件可只读预览。':unavailable)} back={()=>ctx.layout.selectPanel(null)}
           recent={recent.map(row=>({...row,current:!row.recovery&&views[row.kind].hasSession&&pathId(row)===pathId(views[row.kind].state.path)}))}
           sessions={all.filter(v=>v.hasSession).map(v=>({kind:v.kind,...v.state}))}

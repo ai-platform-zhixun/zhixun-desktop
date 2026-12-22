@@ -39,7 +39,7 @@ export async function verifySlides({page,app,out,engine,live}){
     await notes.blur()
     await title.getByText('未保存').waitFor()
     await click('新建')
-    await bar.getByText(/尚未保存/).waitFor()
+    await page.getByRole('dialog',{name:'保存当前修改？'}).getByText('取消',{exact:true}).click()
     assert.equal(await notes.inputValue(),'ZX-MANUAL-01')
     await frame.locator('.thumb').first().click()
     await page.keyboard.press('Control+m')

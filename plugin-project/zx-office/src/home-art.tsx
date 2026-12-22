@@ -225,36 +225,3 @@ export function Slide({
     </svg>
   );
 }
-export const cells = [
-  ["部门", "目标（万元）", "实收（万元）", "完成率"],
-  ["华东区", "120", "132", "110%"],
-  ["华南区", "100", "95", "95%"],
-  ["华北区", "80", "88", "110%"],
-  ["合计", "300", "315", "105%"],
-];
-export function Sheet({ data = cells }: { data?: string[][] }) {
-  return (
-    <div className="sheet">
-      <table>
-        <thead>
-          <tr>
-            <th></th>
-            {data[0].map((_, i) => (
-              <th key={i}>{String.fromCharCode(65 + i)}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((row, i) => (
-            <tr key={i}>
-              <th>{i + 1}</th>
-              {row.map((v, j) => (
-                <td key={j}>{v}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}

@@ -154,8 +154,6 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
     }, [])
     const entries = model.items.slice(0, more ? undefined : 4)
     const [active, setActive] = useState(() => layout.panelInfo.getSnapshot().activePanelId)
-    const shortcut = 'zx-office/' + officePage
-    const activeId = active === 'zx-office' && entries.some(item => item.id === shortcut) ? shortcut : active
     const [expanded, setExpanded] = useState(() => {
       try {
         return localStorage.getItem(collapsedPreference) !== '1'
@@ -172,11 +170,6 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
     }, [])
     const select = (id: string | null) => layout.selectPanel(id, id === null ? undefined : { collapseSidebar: true })
     const toggle = (id: string) => {
-      if (id.startsWith('zx-office/')) {
-        window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: id.slice('zx-office/'.length) }))
-        select('zx-office')
-        return
-      }
       if (id === 'zx-office' && officePage && layout.panelInfo.getSnapshot().activePanelId === id) {
         window.dispatchEvent(new CustomEvent('zx-office:navigate', { detail: 'home' }))
         return
@@ -221,8 +214,8 @@ export function createPublishedViews(layout: PublishedLayout, slots: MainPanelRo
               key={id}
               type="button"
               className={wide ? 'dsh-wt_layout' : 'dsh-wt_railBtn'}
-              data-on={activeId === id}
-              aria-pressed={activeId === id}
+              data-on={active === id}
+              aria-pressed={active === id}
               onContextMenu={e => { e.preventDefault(); setManage(true) }}
               aria-label={wide ? undefined : t(name)}
               title={t(name)}

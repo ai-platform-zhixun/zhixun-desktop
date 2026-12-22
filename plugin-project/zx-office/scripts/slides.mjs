@@ -159,7 +159,35 @@ export function withSlides(file, code, replace, brand, ribbonEntry, ribbonStyles
       return <img src="${brand}" width={size} height={size} alt="" draggable={false}/>
     }`)
   }
+  if(file.includes('/i18n/ribbon/')){
+    code=code.replace(/^  ribbon(?:AiCreditNote|AiRewriteConfirm|SetUpShow|NotSupported):.*(?:\n    .*)*\n/gm,'')
+    if(file.endsWith('/zh.ts')){
+      change("ribbonSpellCheck: '拼写检查'", "ribbonSpellCheck: '检查并修正'")
+      change("ribbonTranslate: '翻译'", "ribbonTranslate: '翻译本页'")
+    }
+  }
   if (file.endsWith('/components/Ribbon.tsx')) {
+    // The local assistant has no consumer billing flow. Keep the existing
+    // action scopes in the buttons and tips, without persisting blanket consent.
+    const omit=(from,to)=>{
+      const start=code.indexOf(from)
+      const end=code.indexOf(to,start+from.length)
+      if(start<0||end<0)throw Error('Unexpected presentation ribbon at '+from)
+      change(code.slice(start,end),'')
+    }
+    change('  hostOwnsAi,\n','')
+    change('  IconSetupShow,\n','')
+    omit('/** One-time "AI rewrites','const TRANSITIONS:')
+    omit('function DisabledBig(', '/** per-tab priority')
+    omit('  // One-time acknowledgement before whole-document','  // Format buttons use onMouseDown')
+    change(`              <DisabledBig icon={<IconSetupShow size={BIG} />} label={t('ribbonSetUpShow')} />\n`,'')
+    for(const key of ['ribbonSpellCheckTip','ribbonTranslateTip']){
+      change("data-tip={`${t('"+key+"')}${aiCreditNote(t)}`}","data-tip={t('"+key+"')}")
+    }
+    change("if (confirmAiRewrite()) onAiPreset(t('ribbonSpellCheckPrompt'))","onAiPreset(t('ribbonSpellCheckPrompt'))")
+    change(`                          if (confirmAiRewrite()) {
+                            onAiPreset(t('ribbonTranslatePrompt', { lang: t(lang) }))
+                          }`, "                          onAiPreset(t('ribbonTranslatePrompt', { lang: t(lang) }))")
     const body = '      <div className="ribbon-body" data-ribbon-body="" ref={bodyRef}>'
     change(body, '      <RibbonEdgeScroll />\n'+body)
     code='import { RibbonEdgeScroll } from '+ribbonEntry+'\n'+code

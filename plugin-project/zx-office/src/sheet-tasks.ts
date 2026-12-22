@@ -1,7 +1,4 @@
 // Starters only fill an editable draft. Templates keep their own rules.
-export const sheetRule = '保留源数据，在新工作表给出可复算的公式与结果。'
-export const sourceRule = '以已提供的事实为准，不虚构数字或人名。'
-
 export const blankSheetStarters = [
   ['制定本周工作计划', '请制作本周工作计划表，列出工作事项、负责人、截止日期、预期成果和进展。未提供的内容留空。'],
   ['制作会议签到表', '请制作可打印的会议签到表，预留会议名称、时间、地点，设置序号、部门、姓名和签名栏，留出手写空间。'],
