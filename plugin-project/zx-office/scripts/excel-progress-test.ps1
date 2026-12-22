@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidatePattern('^(progress|training|charts|limits|task-template|task-template-hr)-\d+\.xlsx$')][string]$Sample)
+param([Parameter(Mandatory)][ValidatePattern('^(staff|progress|training|charts|limits|task-template|task-template-hr)-\d+\.xlsx$')][string]$Sample)
 $ErrorActionPreference='Stop'
 $lab=(Resolve-Path -LiteralPath "$PSScriptRoot\..\.evidence").Path
 $file=Get-Item -LiteralPath (Join-Path $lab $Sample)
@@ -18,7 +18,37 @@ try{
   $sheets=$book.Worksheets
   $result=[ordered]@{version=$excel.Version;file=$Sample;sha256=$hash}
   $hr=$Sample.StartsWith('training-')
-  if($hr -or $Sample.StartsWith('progress-')){
+  if($Sample.StartsWith('staff-')){
+    $expected=Get-Content -LiteralPath "$lab\staff\expected.json" -Raw -Encoding utf8|ConvertFrom-Json -AsHashtable
+    $summary=$sheets.Item('人力核查')
+    $people=$sheets.Item('培训覆盖')
+    $source=$sheets.Item('待核明细')
+    $totals=$summary.UsedRange.Value2
+    $coverage=$people.UsedRange.Value2
+    $issues=$source.UsedRange.Value2
+    if($totals.GetLength(0) -ne 4 -or $issues.GetLength(0) -ne 1+$expected.issues.Count -or
+       $coverage.GetLength(0) -ne 1+$expected.coverage.Count){throw 'Unexpected row count'}
+    for($i=2;$i -le 4;$i++){
+      if($totals[$i,4] -ne $expected.counts[$totals[$i,1]]){throw "Mismatch on summary row $i"}
+    }
+    $result.people=$expected.coverage.Count
+    $result.issues=$expected.issues.Count
+    for($i=2;$i -le $coverage.GetLength(0);$i++){
+      if($coverage[$i,1] -isnot [string]){throw "Numeric personnel ID at $i"}
+      for($j=1;$j -le 8;$j++){
+        if([string]$coverage[$i,$j] -cne [string]$expected.coverage[$i-2][$j-1]){throw "Mismatch at $i,$j"}
+      }
+    }
+    $actual=for($i=2;$i -le $issues.GetLength(0);$i++){
+      @($issues[$i,1],$issues[$i,2],$issues[$i,3],$issues[$i,4],$issues[$i,7],$issues[$i,8]) -join '|'
+    }
+    $planned=$expected.issues|ForEach-Object {$_ -join '|'}
+    if(Compare-Object -ReferenceObject $planned -DifferenceObject $actual -CaseSensitive){throw 'Issue or source mismatch'}
+    $cell=$people.Range('H2')
+    $cell.Value2='人工复核'
+    if($cell.Value2 -cne '人工复核'){throw 'Unable to edit copy in memory'}
+    $result.editable=$true
+  }elseif($hr -or $Sample.StartsWith('progress-')){
     $source=$sheets.Item('任务明细')
     $summary=$sheets.Item('部门进度')
     $objects=$summary.ChartObjects()

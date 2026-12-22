@@ -2,7 +2,7 @@
 // reader, sheet naming, command writer, and lazy workbook journal.
 const installed=new WeakMap<LazyWorkbookState,Map<string,Set<string>>>()
 type BatchOptions={
-  keys?:string[]|'reconcile'|'tasks'
+  keys?:string[]|'reconcile'|'tasks'|'staff'
   chart?:Parameters<typeof taskSummary>[2]
   people?:boolean
   verifyTasks?:(ids:string[],plan:ReturnType<typeof taskSummary>)=>Promise<void>
@@ -60,7 +60,7 @@ export async function mergeSourcesIntoCurrent(
     assertCurrent()
     const taken=new Set<string>(workbook.getSheets().map(s=>s.getSheetName()))
     const tasks=options.keys==='tasks'?taskSummary(tables,dedupeSheetName('任务明细',taken),options.chart??'none',options.people):undefined
-    const result=options.keys==='tasks'?tasks:options.keys==='reconcile'?reconcile(tables,!!options.report)
+    const result=options.keys==='staff'?staffAudit(tables,!!options.report):options.keys==='tasks'?tasks:options.keys==='reconcile'?reconcile(tables,!!options.report)
       :options.keys?compareTables(tables,options.keys,!!options.report):undefined
     if(result&&!options.report){
       const {message}=result

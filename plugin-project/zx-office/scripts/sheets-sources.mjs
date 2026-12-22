@@ -21,7 +21,7 @@ export function sheetSources(file,code,replace){
     change('read it with read_attachment first','use the dedicated spreadsheet comparison/merge tools for tabular batches, otherwise read it with read_attachment first')
   }
   if(file.endsWith('/renderer/merge-workbooks.ts')){
-    code='import {taskSummary} from '+path('task-summary')+'\nimport {reconcile} from '+path('reconcile')+'\nimport {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
+    code='import {staffAudit} from '+path('staff-audit')+'\nimport {taskSummary} from '+path('task-summary')+'\nimport {reconcile} from '+path('reconcile')+'\nimport {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
     change('  readonly cellCount: number','  readonly formulaCount: number\n  readonly cellCount: number')
     change('): Promise<ImportedSheet> {','  assertCurrent:()=>void,\n): Promise<ImportedSheet> {\n  let formulaCount=0')
     change('    for (const cell of result.cells) {',`    assertCurrent()
@@ -71,6 +71,8 @@ export function sheetSources(file,code,replace){
             const tasks=grant.authority.kind==='tasks'
             if(tasks!==(keys==='tasks'))throw Error('本轮未授权任务汇总。')
             if(tasks&&isManualCalculation(runtime))throw Error('请先开启自动计算，再生成进度汇总。')
+            const staff=grant.authority.kind==='report'&&grant.authority.report==='staff'
+            if(grant.authority.kind!=='read'&&staff!==(keys==='staff'))throw Error('本轮未授权人力核查表。')
             const report=tasks||grant.authority.kind==='report'
             if(report&&(grant.authority.report==='reconcile')!==(keys==='reconcile'))throw Error('本轮未授权此类报表。')
             const before=undoStackDepth(runtime)

@@ -5,7 +5,7 @@ export type SheetAuthority =
   | {kind:'cell';address:string}
   | {kind:'tasks';people?:true;chart:'none'|'auto'|'column'|'bar'|'unsupported'}
   | {kind:'merge';append:boolean}
-  | {kind:'report';report:'difference'|'reconcile'}
+  | {kind:'report';report:'difference'|'reconcile'|'staff'}
 
 export function sheetAuthority(instruction:string):SheetAuthority{
   const text=instruction.normalize('NFKC').split(/参考材料[（(]|附件内容[:：]/)[0].replace(/\s+/g,'')
@@ -31,6 +31,10 @@ export function sheetAuthority(instruction:string):SheetAuthority{
       :!draw?'none':/条形|横向|横条/.test(actions)?'bar':/柱状|柱形/.test(actions)?'column':'auto'
     const people=/逐人|每人|按工号|按人员|按员工|人员进度/.test(actions)
     return people?{kind:'tasks',chart,people:true}:{kind:'tasks',chart}
+  }
+  if(/人力核查表|人事核查表/.test(actions)){
+    if(/是否|可否|建议|怎么|先不|不想|不需|不必|先看|暂缓|请勿|不要|禁止|暂不|不用|无需|仅供|不生成/.test(remaining))return read
+    return /(?:生成|创建|新建|制作)(?:一张|一份)?(?:人力|人事)核查表/.test(actions)?{kind:'report',report:'staff'}:read
   }
   const report=actions.match(/(?:新建|新增|生成|创建|输出到|写入|制作|另建)(?:一张|新的?|三张|一份)?(?:工作表|表格)?(?:附件|考勤|应收)?(对账结果表|对账报表|核平表|差异清单|差异明细表)/)
   if(report&&!/能否|是否|可否|怎么|如何|建议|仅查看|先看|暂缓|不必|不需要|请勿|不要|禁止|暂不|不用|无需/.test(remaining))

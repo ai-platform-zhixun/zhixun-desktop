@@ -88,3 +88,5 @@
 - 本地候选使用 node scripts/candidate.mjs，同步读取 dsh-worktable/01_content/package.json 的实际版本。0.29.51 与抽屉 0.1.13 联测，使用同版本离线包，保持正式预装清单不变。桌面验收带 --homes --drawer，核对管理窗口只有文档工作台总入口，旧的文字、表格、演示、模板中心固定项不出现。
 
 - E05/E06 先用桌面配套 Python 运行 `python -I -X utf8 -B scripts/task-sample.py --hr`。人力部合成样本在 .evidence/training-e56。用 `node scripts/native-test.mjs --sheets --sources --tasks --hr --check-labels` 核对重复、整批撤销、公式重算和中文标签。去掉 --hr 可回归演练报送，先用同一生成器不带 --hr 生成样本。工具栏制图用 `node scripts/native-test.mjs --sheets --chart-types`，追加 --chart-limit 测 2000 格边界。隔离客户端带 --integrated --sheets --review-edits --sources --tasks --hr --chart-types --check-labels --live --single。仅使用合成文件与隔离身份。用相同 Python 命令追加实测培训结果与空表两个路径逐行核对，再将两个文件名分别传给 scripts/excel-progress-test.ps1 的 -Sample，用 Excel 只读复算。检测到其他 Excel 实例时等待，不强退。
+
+- 人力三场景使用原 E03 和 E05 合成输入，在配套 Python 执行 `python -I -X utf8 -B scripts/staff-sample.py` 生成独立副本。原生回归 `node scripts/native-test.mjs --sheets --sources --staff`，客户端 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --sources --staff --live --single`。将另存文件路径追加给同一个 Python 命令全量比对，文件名传给 `scripts/excel-progress-test.ps1 -Sample` 用 Excel 重读。隔离环境仅限合成材料，样本、实测工作簿、审计和证据不提交。

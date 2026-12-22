@@ -7,7 +7,8 @@ import {nativePicker} from './native-picker.mjs'
 export async function verifySources({page,frame,grid,title,out,click,live,app}){
   const tasks=process.argv.includes('--tasks')
   const hr=tasks&&process.argv.includes('--hr')
-  let dir=join(out,hr?'training-e56':tasks?'tasks-e56':'attendance-e03')
+  const staff=process.argv.includes('--staff')
+  let dir=join(out,staff?'staff':hr?'training-e56':tasks?'tasks-e56':'attendance-e03')
   let expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   const reports=Array.from({length:5},(_,i)=>'0'+(i+1)+'-部门考勤.xlsx')
   const checkHashes=async()=>{
@@ -52,11 +53,11 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     console.log('Attached',names.length)
   }
   const ask=async(prompt,keys=null)=>{
-    console.log('Start',keys==='tasks'?'tasks':keys==='finance'?'reconcile':keys?'compare':'merge')
+    console.log('Start',keys==='staff'?'staff':keys==='tasks'?'tasks':keys==='finance'?'reconcile':keys?'compare':'merge')
     const start=Date.now()
     const count=await grid.evaluate((_,keys)=>{
       const audit=window.sourceAudit
-      audit.next=keys==='tasks'?{name:'summarize_tasks',input:{}}:keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
+      audit.next=keys==='staff'?{name:'audit_staff_records',input:{}}:keys==='tasks'?{name:'summarize_tasks',input:{}}:keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
       return audit.receipts.length
     },keys)
     await input.fill(prompt)
@@ -104,6 +105,27 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     assert.deepEqual(await sheets(),[...base,...names])
     await checkHashes()
     console.log('PASS saved and reopened',name)
+  }
+  if(staff){
+    const names=['人力核查','待核明细','培训覆盖']
+    await attach(expected.files)
+    const check=async write=>{
+      const instruction=write?'请根据刚才三份附件生成人力核查表。':'只读进行人力核查，核对花名册与部门报送、考勤与请假出差、年度培训覆盖，列出待核数量。'
+      const {answer,receipt}=await ask(instruction,'staff')
+      assert.equal(receipt.errors,0)
+      assert.equal(receipt.changes,Number(write))
+      assert.deepEqual(await sheets(),write?[...base,...names]:base)
+      for(const [key,n] of Object.entries(expected.counts))assert.match(answer,new RegExp(key+'.*待核 '+n+' 项'))
+      assert.ok(answer.includes('整人未报 '+expected.labels['整人未报']+' 人'))
+    }
+    await check(false)
+    await check(true)
+    if(!live){
+      await undo()
+      await check(true)
+    }
+    await save('staff',names)
+    return
   }
   if(tasks){
     const prompt=hr?'根据这批附件生成培训进度汇总表，保留明细和来源，按工号逐人汇总应办、已完成、未完成和待核，按部门对比各状态件数并画张图。':'将本次各部门报送的附件生成任务进度汇总表，保留任务明细和来源，按部门比较各状态件数并画张图。'
