@@ -112,6 +112,32 @@ export async function insights({page,title,out,grid,click,ask,frame,app}){
       await page.waitForTimeout(300)
       console.log('Scope',await title.innerText())
       await title.getByText(address,{exact:true}).waitFor({timeout:8000})
+      if(process.argv.includes('--plot-guards')){
+        const count=()=>grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheets().length)
+        if(i===0){
+          await run(prompt)
+          assert.equal(await count(),2)
+          await frame.locator('.ai-undo-btn').last().click({timeout:6000})
+          for(let j=0;j<40&&(await count())!==1;j++)await page.waitForTimeout(150)
+          assert.equal(await count(),1)
+          console.log('PASS chart undo')
+          continue
+        }
+        const [cell,value,reason]=i===3?['B21',-20,/负数/]:i===4?['B26',-70,/负数/]:
+          i===6?['A39','交期（天）',/单位|尺度/]:i===7?['C44',0,/目标/]:[]
+        if(!cell)continue
+        await grid.evaluate((_,[cell,value])=>{
+          window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange(cell).setValue(value)
+        },[cell,value])
+        await page.waitForTimeout(450)
+        assert.match(await run(prompt,1),reason)
+        assert.equal(await count(),1)
+        if(i===7){
+          console.log('PASS negative values, inconsistent units and zero targets left no extra sheets')
+          return
+        }
+        continue
+      }
       const answer=await run(prompt)
       assert.match(answer,/插入图表/)
       const read=await grid.evaluate(()=>{
@@ -173,6 +199,58 @@ export async function insights({page,title,out,grid,click,ask,frame,app}){
     await check('全表合计差异分钟',oracle.total)
     await check('仅华东',oracle.east)
     await check('仅三月',oracle.march)
+    if(process.argv.includes('--interrupt-query')){
+      // Stop an in-flight chunk before any result sheet may be created.
+      const startDelayed=async()=>{
+        await grid.evaluate(()=>{
+          const api=window.desktopApi
+          const read=api.readWorkbookRange
+          const audit=window.sourceAudit
+          audit.waiting=false
+          api.readWorkbookRange=async request=>{
+            api.readWorkbookRange=read
+            audit.waiting=true
+            await new Promise(resolve=>{audit.resume=resolve})
+            return read.call(api,request)
+          }
+        })
+        const pending=ask('绘制按日趋势','insights')
+        await grid.evaluate(async()=>{
+          const end=Date.now()+9000
+          while(!window.sourceAudit.waiting){
+            if(Date.now()>end)throw Error('Scan did not start')
+            await new Promise(r=>setTimeout(r,50))
+          }
+        })
+        return {pending}
+      }
+      const resume=()=>grid.evaluate(()=>window.sourceAudit.resume())
+      const update=async value=>{
+        await grid.evaluate((_,n)=>{
+          const sheet=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+          sheet.getRange('I2').setValue(n)
+        },value)
+        await page.waitForTimeout(300)
+      }
+      const cancelled=await startDelayed()
+      await frame.locator('.ai-stop-btn').first().click({timeout:5000})
+      await resume()
+      assert.equal((await cancelled.pending).receipt.changes,0)
+      await title.getByText('智询处理中').waitFor({state:'hidden',timeout:8000})
+      const raced=await startDelayed()
+      await update(-57)
+      await resume()
+      const {receipt}=await raced.pending
+      assert.equal(receipt.changes,0)
+      assert.deepEqual(await grid.evaluate(()=>{
+        const wb=window.__genofficeDebug.univerAPI.getActiveWorkbook()
+        return [wb.getSheets().length,wb.getActiveSheet().getRange('I2').getRawValues()[0][0]]
+      }),[2,-57])
+      await check('全表合计差异分钟',oracle.total+20)
+      assert.equal(hash(await readFile(stem+'.xlsx')),oracle.sha256)
+      console.log('PASS cancelled scan, concurrent edit retained, unsaved delta and source digest')
+      return
+    }
     const path=stem+'-'+Date.now()+'.csv'
     const [message]=await Promise.all([run('导出本次差异'),nativePicker(path)])
     assert.ok(message.includes('匹配 '+oracle.count+' 行'))
