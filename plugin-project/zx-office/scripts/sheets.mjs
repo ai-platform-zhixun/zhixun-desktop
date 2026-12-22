@@ -117,7 +117,7 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
 }
 `
   if(file.endsWith('/apps/sheets/src/renderer/App.tsx')){
-    code='import {sheetAuthority,permitsSheetBatch} from '+authoritySource+'\n'+code
+    code='import {awaitSheetSave} from '+JSON.stringify(fileURLToPath(new URL('../src/sheet-save.ts',import.meta.url)).replaceAll('\\','/'))+'\nimport {sheetAuthority,permitsSheetBatch} from '+authoritySource+'\n'+code
     change('    return proposeOperationsImpl(planContext(), operations, summary)',`    const grant=zxSheetGrant.current
     if(zxRun.current.changed)return {ok:false,error:zxConflict}
     if(!grant||!zxRun.current.active||grant.book!==lazyWorkbookRef.current||

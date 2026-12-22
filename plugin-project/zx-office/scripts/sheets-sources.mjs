@@ -21,7 +21,7 @@ export function sheetSources(file,code,replace){
     change('read it with read_attachment first','use the dedicated spreadsheet comparison/merge tools for tabular batches, otherwise read it with read_attachment first')
   }
   if(file.endsWith('/renderer/merge-workbooks.ts')){
-    code='import {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
+    code='import {reconcile} from '+path('reconcile')+'\nimport {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
     change('  readonly cellCount: number','  readonly formulaCount: number\n  readonly cellCount: number')
     change('): Promise<ImportedSheet> {','  assertCurrent:()=>void,\n): Promise<ImportedSheet> {\n  let formulaCount=0')
     change('    for (const cell of result.cells) {',`    assertCurrent()
@@ -40,7 +40,7 @@ export function sheetSources(file,code,replace){
     change(section(code,'export interface MergeSourcesResult','/** Ribbon entry point:'),
       replace(core,'      // @genoffice-command-bands',replace(writer,'width: width.width,','value: width.width,'))+'\n')
     change('  paths: string[],\n): Promise<MergeSourcesResult> {','  paths: string[],\n  options:BatchOptions,\n) {')
-    change('  if (workbookStructureLocked(deps.lazyWorkbookRef.current)) {','  if (!options.keys&&workbookStructureLocked(deps.lazyWorkbookRef.current)) {')
+    change('  if (workbookStructureLocked(deps.lazyWorkbookRef.current)) {','  if ((!options.keys||options.report)&&workbookStructureLocked(deps.lazyWorkbookRef.current)) {')
     change('  return mergeSourcesIntoCurrent(deps, sources)',`  if(sources.length!==paths.length){
     await Promise.all(sources.map(file=>window.desktopApi.closeWorkbook(file.sessionId).catch(()=>{})))
     throw Error('有附件未能打开，未处理本批。')
@@ -57,18 +57,20 @@ export function sheetSources(file,code,replace){
             const valid=()=>grant&&grant===zxSheetGrant.current&&run===zxRun.current&&run.active&&!run.changed&&
               grant.book===lazyWorkbookRef.current&&!editingCellRef.current&&!saveGateRef.current.busy
             if(!runtime||!valid()||!keys&&grant.authority.kind!=='merge')throw Error('未获本轮合并授权。')
+            const report=grant.authority.kind==='report'
+            if(report&&(grant.authority.report==='reconcile')!==(keys==='reconcile'))throw Error('本轮未授权此类报表。')
             const before=undoStackDepth(runtime)
             const result=await mergeAttachedWorkbooks({runtime,lazyWorkbookRef,setMessage},paths,{
-              keys:keys??undefined,append:grant.authority.kind==='merge'&&grant.authority.append,
+              report,keys:keys??undefined,append:grant.authority.kind==='merge'&&grant.authority.append,
               valid,signal,applying:value=>{run.applying=value}
             })
             if(result.importedSheets>0){
               const undoSteps=undoStackDepth(runtime)-before
-              if(undoSteps>0&&valid()){
+              if(undoSteps>0&&undoSteps===result.commands&&valid()){
                 zxUndo.current=true
                 patchLastAssistant(entry=>({...entry,autoApplied:{opCount:result.importedSheets,undoSteps}}))
                 result.message+='可在下一次编辑前撤销本批。'
-              }else result.message+='请核对新增表后再保存。'
+              }else result.message=result.message.replace('请先撤销本批再重试。','')+'无法确认整批撤销范围，请核对新增表后再保存。'
             }
             return result
           },

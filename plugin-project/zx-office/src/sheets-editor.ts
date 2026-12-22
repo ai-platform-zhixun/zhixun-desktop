@@ -39,6 +39,10 @@
         return true
       }
       if(aiBusy||runStartingRef.current||agentLoopRef.current?.busy)throw Error('请等待智询完成，或先停止生成。')
+      if(saveGateRef.current.busy&&(op==='save'||op==='save-as')){
+        const ready=await awaitSheetSave(saveGateRef.current,()=>workbookOpeningRef.current?null:lazyWorkbookRef.current)
+        if(!ready||runStartingRef.current||agentLoopRef.current?.busy)throw Error('当前工作簿或保存状态已变化，请核对后重试。')
+      }
       if(workbookOpeningRef.current||saveGateRef.current.busy)throw Error('正在打开或保存工作簿，请稍后再试。')
       if(op==='compose' && typeof key==='string' && key.trim() && key.length<=16000){
         if(prompt.trim() && prompt!==key)throw Error('助手已有未发送内容，请先处理。')

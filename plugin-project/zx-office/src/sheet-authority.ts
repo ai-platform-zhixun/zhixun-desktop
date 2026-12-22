@@ -4,6 +4,7 @@ export type SheetAuthority =
   | {kind:'read'|'edit'|'newSheets'|'chart'|'selection'}
   | {kind:'cell';address:string}
   | {kind:'merge';append:boolean}
+  | {kind:'report';report:'difference'|'reconcile'}
 
 export function sheetAuthority(instruction:string):SheetAuthority{
   const text=instruction.normalize('NFKC').split(/参考材料[（(]|附件内容[:：]/)[0].replace(/\s+/g,'')
@@ -18,6 +19,10 @@ export function sheetAuthority(instruction:string):SheetAuthority{
   const actions=text.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:再|直接|实际)?(?:动|改动?|修改|更改|写入|编辑)(?:其他|其它|其余)[^,。;]*/g,'')
   const remaining=newSheets?actions.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:动|改动?|修改|更改|写入|编辑)(?:原|源)(?:工作)?(?:表|数据)/g,''):actions
   if(/(?:不要|不用|禁止|不得|请勿|无需|不允许|不能|(?<!分)别|不可|暂不|不做)(?:再|直接|实际|自动|任何|执行|进行|做|对[^,。;]{1,12}){0,2}(?:动|改|修|添|更新|编辑|写(?!死)|操作|删|替换|新建|导入|合并|创建|更改|更动|生成|绘制|制图|调整|排序|清空|清除|筛选|移动|新增|插入|填|设置|去重|美化|做任何)/.test(remaining))return read
+  const report=actions.match(/(?:新建|新增|生成|创建|输出到|写入|制作|另建)(?:一张|新的?|三张|一份)?(?:工作表|表格)?(?:附件|考勤|应收)?(对账结果表|对账报表|核平表|差异清单|差异明细表)/)
+  if(report&&!/能否|是否|可否|怎么|如何|建议|仅查看|先看|暂缓|不必|不需要|请勿|不要|禁止|暂不|不用|无需/.test(remaining))
+    return {kind:'report',report:/对账|核平/.test(report[1])||/应收|银行流水/.test(actions)?'reconcile':'difference'}
+  if(/对账结果表|对账报表|差异清单|差异明细表|核平表/.test(actions)&&!newSheets)return read
   // Merging files does not authorize arbitrary cell edits or rewriting a source.
   if(/附件|工作簿|文件|多表|多份|[两二三四五六七八九十\d]+份/.test(actions)&&
     /导入|追加|拼接|合并(?!单元格|区域|建议|方案)/.test(actions)&&
@@ -54,7 +59,7 @@ const reportOps=new Set(['set_cell','set_formula','set_range','fill_range','form
 
 export function permitsSheetBatch(grant:SheetAuthority,ops:readonly Operation[],original:ReadonlySet<string>,
   active:string,selection:string){
-  if(grant.kind==='read'||grant.kind==='merge'||!ops.length)return false
+  if(grant.kind==='read'||grant.kind==='merge'||grant.kind==='report'||!ops.length)return false
   if(grant.kind==='edit')return true
   return ops.every(op=>{
     if(grant.kind==='newSheets')return op.op==='add_sheet'||

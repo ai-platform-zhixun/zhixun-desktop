@@ -238,3 +238,13 @@ test('attachment permissions and receipts cannot be expanded by a generic edit o
   assert.equal(merge.finish('已保存','done'),'新增一张，尚未保存。')
   assert.match(inspect.finish('已导入','done'),/没有收到/)
 })
+
+test('report requests cannot grant direct edits, merge or a different report',()=>{
+  const offered=tools('reconcile_receivables','compare_attached_workbooks','merge_attached_workbooks','propose_operations')
+  for(const [prompt,expected] of [['请生成对账结果表','reconcile_receivables'],['按工号生成差异清单','compare_attached_workbooks']]){
+    const run=new OfficeRun({...deps,kind:'sheets'},prompt)
+    assert.deepEqual(run.offer(offered),tools(expected))
+  }
+  const query=new OfficeRun({...deps,kind:'sheets'},'只读核对应收与流水')
+  assert.deepEqual(query.offer(offered),tools('reconcile_receivables','compare_attached_workbooks'))
+})

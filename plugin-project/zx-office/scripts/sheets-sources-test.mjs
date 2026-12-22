@@ -5,8 +5,8 @@ import {readFile} from 'node:fs/promises'
 import {nativePicker} from './native-picker.mjs'
 
 export async function verifySources({page,frame,grid,title,out,click,live}){
-  const dir=join(out,'attendance-e03')
-  const expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
+  let dir=join(out,'attendance-e03')
+  let expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   const reports=Array.from({length:5},(_,i)=>'0'+(i+1)+'-部门考勤.xlsx')
   const checkHashes=async()=>{
     for(const [name,hash] of Object.entries(expected.sha256))
@@ -50,11 +50,11 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
     console.log('Attached',names.length)
   }
   const ask=async(prompt,keys=null)=>{
-    console.log('Start',keys?'compare':'merge')
+    console.log('Start',keys==='finance'?'reconcile':keys?'compare':'merge')
     const start=Date.now()
     const count=await grid.evaluate((_,keys)=>{
       const audit=window.sourceAudit
-      audit.next=keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
+      audit.next=keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
       return audit.receipts.length
     },keys)
     await input.fill(prompt)
@@ -123,6 +123,13 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
   for(const phrase of ['15500 行','15501 行','一致 15496 项','未匹配 2 项','多报 1 项','内容不同 1 项','重复键 1 组','空键 1 行'])
     assert.ok(compared.answer.includes(phrase),phrase)
   console.log('PASS full comparison')
+  if(process.argv.includes('--reconcile')){
+    const diff=await ask('请按工号、日期比对刚才六份考勤附件，以第一份为基准，生成差异清单。',['工号','日期'])
+    assert.equal(diff.receipt.changes,1)
+    assert.deepEqual(await sheets(),[...base,'差异清单'])
+    await undo()
+    console.log('PASS attendance report undo')
+  }
   await attach(reports)
   const merge='将本次添加的五份部门考勤附件按表头对齐，按行合并成一张新工作表，保留重复行和来源。'
   const added=await ask(merge)
@@ -137,19 +144,50 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
     assert.equal(retry.receipt.changes,0)
     assert.deepEqual(await sheets(),[...base,'合并明细'])
   }
-  const name='attendance-'+Date.now()+'.xlsx'
-  const target=join(out,name)
-  const start=Date.now()
-  await Promise.all([click('另存为'),nativePicker(target)])
-  await title.filter({hasText:name}).waitFor({timeout:90000})
-  await dirty.waitFor({state:'hidden'})
-  console.log('Saved',name,Date.now()-start)
+  const save=async(prefix,names)=>{
+    const name=prefix+'-'+Date.now()+'.xlsx'
+    const target=join(out,name)
+    const start=Date.now()
+    await Promise.all([click('另存为'),nativePicker(target)])
+    await title.filter({hasText:name}).waitFor({timeout:90000})
+    await dirty.waitFor({state:'hidden'})
+    console.log('Saved',name,Date.now()-start)
+    await click('新建')
+    await title.filter({hasText:name}).waitFor({state:'hidden'})
+    await click('最近工作簿')
+    await page.locator('dialog .zx-file').filter({hasText:name}).click()
+    await title.filter({hasText:name}).waitFor({timeout:65000})
+    assert.deepEqual(await sheets(),[...base,...names])
+    await checkHashes()
+    console.log('PASS saved and reopened',name)
+  }
+  await save('attendance',['合并明细'])
+  if(!process.argv.includes('--reconcile'))return
   await click('新建')
-  await title.filter({hasText:name}).waitFor({state:'hidden'})
-  await click('最近工作簿')
-  await page.locator('dialog .zx-file').filter({hasText:name}).click()
-  await title.filter({hasText:name}).waitFor({timeout:65000})
-  assert.deepEqual(await sheets(),[...base,'合并明细'])
+  await title.filter({hasText:'attendance-'}).waitFor({state:'hidden'})
+  dir=join(out,'finance-e04')
+  expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   await checkHashes()
-  console.log('PASS saved and reopened',name)
+  const report='请用刚才添加的应收台账和银行流水生成对账结果表，包含匹配明细、差异清单和双方核平。'
+  const inspect='只读核对本次应收台账和银行流水，按账单号、币种和期间核对，列出两侧余额和异常。'
+  const finance=async(prompt,summary,write=false)=>{
+    const {receipt,answer}=await ask(prompt,'finance')
+    assert.equal(receipt.changes,write?1:0)
+    assert.equal(receipt.readOnly,!write)
+    assert.match(answer,summary)
+    assert.deepEqual(await sheets(),write?[...base,'匹配明细','差异清单','双方核平']:base)
+  }
+  if(!live){
+    await attach(['应收台账.xlsx','待核流水.xlsx'])
+    await finance(inspect,/不完整/)
+    await attach(['应收台账.xlsx','更正流水.xlsx'])
+    await finance(report,/匹配 139\.99.*未收 60\.01/,true)
+    await undo()
+    console.log('PASS invalid amount, duplicate, corrected balance and undo')
+  }
+  await attach(['应收台账.xlsx','银行流水.xlsx'])
+  const standard=/应收 200\.00.*净收 149\.00.*匹配 140\.00.*未收 60\.00.*未匹配 9\.00/
+  await finance(inspect,standard)
+  await finance(report,standard,true)
+  await save('reconcile',['匹配明细','差异清单','双方核平'])
 }

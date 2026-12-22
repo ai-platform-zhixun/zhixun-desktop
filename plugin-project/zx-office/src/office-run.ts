@@ -73,6 +73,8 @@ export class OfficeRun{
   }
   private allowed(name:string){
     if(!permitsTool(this.deps.kind,this.deps.template,name))return false
+    if(this.sheet?.kind==='report')return name==='load_office_skill'||name===(this.sheet.report==='reconcile'?'reconcile_receivables':'compare_attached_workbooks')
+    if(this.sheet&&name==='reconcile_receivables')return this.readOnly
     if(name==='load_office_skill'||name==='read_attachment'||readTools[this.deps.kind].has(name))return true
     if(this.readOnly)return false
     if(this.sheet&&name==='merge_attached_workbooks')return this.sheet.kind==='merge'

@@ -170,7 +170,7 @@ async function verifyDemand({page,frame,kind,app}){
     assert.equal(receipt.changes,0)
     assert.equal(receipt.calls,2)
     assert.equal(receipt.status,'done')
-    for(const turn of turns)assert.ok(turn.offered.every(tool=>/^(load_office_skill|read_|get_|list_|find_cells)/.test(tool)||kind==='sheets'&&['aggregate_range','trace_precedents','trace_dependents','load_guide','compare_attached_workbooks'].includes(tool)))
+    for(const turn of turns)assert.ok(turn.offered.every(tool=>/^(load_office_skill|read_|get_|list_|find_cells)/.test(tool)||kind==='sheets'&&['aggregate_range','trace_precedents','trace_dependents','load_guide','compare_attached_workbooks','reconcile_receivables'].includes(tool)))
     assert.equal(await frame.getByText('已修改并保存文档。',{exact:true}).count(),0)
     console.log('PASS read-only tools, rejected forged write, corrected claim, receipt',kind)
   }

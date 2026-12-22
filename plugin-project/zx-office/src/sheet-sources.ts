@@ -1,7 +1,7 @@
 // The runtime owns source sessions. These helpers work on local typed cells only.
-type Scalar=string|number|boolean|null
+export type Scalar=string|number|boolean|null
 type Cell={v?:Scalar;s?:unknown;t?:number}
-type Table={fileName:string;name:string;rowCount:number;columnCount:number;merges:unknown[];
+export type Table={fileName:string;name:string;rowCount:number;columnCount:number;merges:unknown[];
   matrix:Record<number,Record<number,Cell>>}
 type Attachment={name:string;ext:string;path:string}
 const allowed=new Set(['xls','xlsx','xlsm','csv','tsv'])
@@ -60,7 +60,7 @@ export async function verifyFormulas(sessionId:string,sheet:{id:string;name:stri
 
 function label(t:Table){return t.fileName+' · '+t.name}
 const empty=(value:unknown)=>value==null||typeof value==='string'&&!value.trim()
-function prepare(tables:Table[]){
+export function prepare(tables:Table[]){
   if(!tables.length)throw Error('没有可处理的数据表。')
   const normalized=tables.map(t=>{
     const where=label(t)
@@ -110,12 +110,29 @@ export function appendTables(tables:Table[]){
   return {name:'合并明细',matrix,rowCount,columnCount:headers.length,merges:[],rowHeights:[],columnWidths:[]}
 }
 
-export function compareTables(tables:Table[],keys:string[]){
+export function resultTable(name:string,headers:string[],rows:Scalar[][]){
+  if(rows.length>=1048576||headers.length>16384)throw Error('结果超出 Excel 行列限制，请分批处理。')
+  const matrix:Table['matrix']={}
+  for(const [i,row] of [headers,...rows].entries()){
+    const cells:Record<number,Cell>={}
+    row.forEach((v,j)=>{cells[j]=typeof v==='string'?{v,t:1}:{v}})
+    matrix[i]=cells
+  }
+  // One range avoids exhausting the editor's bounded undo history on wide reports.
+  const columnWidths=[{startColumn:0,endColumn:headers.length-1,width:180}]
+  return {name,matrix,rowCount:rows.length+1,columnCount:headers.length,merges:[],rowHeights:[],columnWidths}
+}
+
+export function compareTables(tables:Table[],keys:string[],report=false){
   const {header,sources}=prepare(tables)
   if(sources.length<2)throw Error('请提供一张基准表和至少一张待核对表。')
   if(!Array.isArray(keys)||!keys.length||new Set(keys).size!==keys.length||keys.some(k=>!header.includes(k)))
     throw Error('请明确各表共有、能定位同一条记录的列名。')
-  type Row={at:string;data:Scalar[]}
+  type Row={at:string;data:Scalar[];source:Scalar[]}
+  const details:Scalar[][]=[]
+  const record=(reason:string,rows:Row[])=>{
+    if(report)for(const r of rows)details.push([reason,...r.source,...r.data])
+  }
   const baseline=new Map<string,Row[]>(),reports=new Map<string,Row[]>()
   const counts={same:0,missing:0,extra:0,changed:0,duplicate:0,empty:0}
   const examples:string[]=[]
@@ -129,31 +146,35 @@ export function compareTables(tables:Table[],keys:string[]){
       const data=order.map(j=>t.matrix[row][j]?.v??null)
       const id=keyIndexes.map(j=>data[j])
       const at=where+' 第 '+(row+1)+' 行'
-      if(id.some(empty)){counts.empty++;note('键为空：'+at);continue}
+      const item={at,data,source:[index?'报送':'基准',t.fileName,t.name,row+1]}
+      if(id.some(empty)){counts.empty++;record('键为空',[item]);note('键为空：'+at);continue}
       // JSON preserves leading zeroes, scalar types and separators in composite keys.
       const key=JSON.stringify(id)
       const prior=map.get(key)
-      if(prior)prior.push({at,data})
-      else map.set(key,[{at,data}])
+      if(prior)prior.push(item)
+      else map.set(key,[item])
     }
   }
   for(const key of new Set([...baseline.keys(),...reports.keys()])){
     const left=baseline.get(key)??[],right=reports.get(key)??[]
     if(left.length>1||right.length>1){
       counts.duplicate++
+      record('重复键',[...left,...right])
       note('重复：'+[...left.slice(0,2),...right.slice(0,2)].map(x=>x.at).join('、'))
-    }else if(!left.length){counts.extra++;note('多报：'+right[0].at)}
-    else if(!right.length){counts.missing++;note('未匹配：'+left[0].at)}
+    }else if(!left.length){counts.extra++;record('多报',right);note('多报：'+right[0].at)}
+    else if(!right.length){counts.missing++;record('未匹配',left);note('未匹配：'+left[0].at)}
     else{
       const changed=header.filter((_,i)=>left[0].data[i]!==right[0].data[i])
       if(!changed.length){counts.same++;continue}
       counts.changed++
+      record('内容不同：'+changed.join('、'),[...left,...right])
       note(changed.slice(0,5).join('、')+' 不一致：'+left[0].at+' / '+right[0].at)
     }
   }
-  const message='只读核对完成，未改表。以 '+sources[0].where+' 的 '+sources[0].rows.length+' 行为基准，按'+
+  const message=(report?'核对完成。':'只读核对完成，未改表。')+'以 '+sources[0].where+' 的 '+sources[0].rows.length+' 行为基准，按'+
     keys.join('、')+'核对其余 '+total+' 行。\n一致 '+counts.same+' 项，未匹配 '+counts.missing+' 项，多报 '+
     counts.extra+' 项，内容不同 '+counts.changed+' 项，重复键 '+counts.duplicate+' 组，空键 '+counts.empty+
     ' 行。重复组不作一对一判断，空键不参与匹配。'+(examples.length?'\n定位示例（最多 10 处）\n'+examples.join('\n'):'')
-  return {message,counts}
+  const plans=report?[resultTable('差异清单',['差异原因','来源侧',...origin,...header],details)]:[]
+  return {message,counts,plans}
 }
