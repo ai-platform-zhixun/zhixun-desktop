@@ -65,14 +65,16 @@ export class OfficeRun{
   constructor(deps:Dependencies,instruction:string){
     this.deps=deps
     if(deps.kind==='sheets')this.sheet=sheetAuthority(instruction)
-    this.readOnly=this.sheet?this.sheet.kind==='read':readOnlyRequest(instruction)
+    this.readOnly=this.sheet?this.sheet.kind==='read'||this.sheet.kind==='analysis'&&this.sheet.action==='query':readOnlyRequest(instruction)
   }
   get system(){
     if(this.closed||this.blocked)return ''
+    if(this.sheet?.kind==='analysis')return this.deps.rules+'\n当前只允许一个工具 analyze_sheet。请立即调用一次，参数为 {}，无需其他读取、编辑或解释。本机将按本轮原话验证授权并显示结果。'
     return (this.readOnly?'\n本轮只读，仅说明发现或建议，不修改文件。':'')+this.deps.rules
   }
   private allowed(name:string){
     if(!permitsTool(this.deps.kind,this.deps.template,name))return false
+    if(name==='analyze_sheet'||this.sheet?.kind==='analysis')return this.sheet?.kind==='analysis'&&name==='analyze_sheet'
     if(name==='summarize_tasks'||this.sheet?.kind==='tasks')return name==='summarize_tasks'&&this.sheet?.kind==='tasks'
     if(name==='audit_staff_records'||this.sheet?.kind==='report'&&this.sheet.report==='staff')
       return name==='audit_staff_records'&&!!this.sheet&&(this.readOnly||this.sheet.kind==='report'&&this.sheet.report==='staff')

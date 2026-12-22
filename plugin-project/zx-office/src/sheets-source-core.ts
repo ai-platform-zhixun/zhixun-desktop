@@ -2,6 +2,7 @@
 // reader, sheet naming, command writer, and lazy workbook journal.
 const installed=new WeakMap<LazyWorkbookState,Map<string,Set<string>>>()
 type BatchOptions={
+  local?:{table:ImportedSheet;verify:(sheetId:string)=>Promise<void>;message:string}
   keys?:string[]|'reconcile'|'tasks'|'staff'
   chart?:Parameters<typeof taskSummary>[2]
   people?:boolean
@@ -30,7 +31,8 @@ export async function mergeSourcesIntoCurrent(
   }
   try{
     assertCurrent()
-    if(!state||!workbook||!sources.length)throw Error('未找到可用的表格。')
+    if(options.local&&workbookStructureLocked(state))throw Error('工作簿结构受保护。')
+    if(!state||!workbook||!sources.length&&!options.local)throw Error('未找到可用的表格。')
     if(new Set(sources.map(f=>f.sha256)).size!==sources.length)
       throw Error('存在内容相同的附件，请去除重复文件后重试。')
     const remembered=installed.get(state)??new Map<string,Set<string>>()
@@ -67,8 +69,8 @@ export async function mergeSourcesIntoCurrent(
       setMessage('附件核对完成，未修改工作簿。')
       return {message,importedSheets:0}
     }
-    if(!tables.length)throw Error('未找到工作表。')
-    const planned=result?.plans??(options.append?[appendTables(tables)]:tables)
+    if(!tables.length&&!options.local)throw Error('未找到工作表。')
+    const planned=options.local?[options.local.table]:result?.plans??(options.append?[appendTables(tables)]:tables)
     const commandService=runtime.univer.__getInjector().get(ICommandService)
     const unitId=workbook.getId()
     const batch=new Set<string>()
@@ -102,6 +104,15 @@ export async function mergeSourcesIntoCurrent(
       // @genoffice-command-bands
       complete++
     }
+    if(options.local){
+      assertCurrent()
+      await options.local.verify([...created.keys()][0])
+      commands++
+      assertCurrent()
+      const message=options.local.message+'已在“'+[...created.values()][0]+'”插入图表，尚未保存。'
+      setMessage(message)
+      return {message,commands,importedSheets:complete}
+    }
     if(tasks){
       assertCurrent()
       if(!options.verifyTasks)throw Error('需要核对汇总公式。')
@@ -123,8 +134,8 @@ export async function mergeSourcesIntoCurrent(
   }catch(error){
     if(!created.size)throw error
     const names=[...created.values()]
-    const message='导入中断，已完成 '+complete+' 张。已新增：'+names.join('、')+'。'+
-      (names.length>complete?'最后一张可能不完整。':options.keys==='tasks'?'汇总或图表未通过核验。':'')+'尚未保存，请先撤销本批再重试。'
+    const message=(options.local?'制图中断，已完成 ':'导入中断，已完成 ')+complete+' 张。已新增：'+names.join('、')+'。'+
+      (names.length>complete?'最后一张可能不完整。':options.local||options.keys==='tasks'?'汇总或图表未通过核验。':'')+'尚未保存，请先撤销本批再重试。'
     setMessage(message)
     return {message,commands,importedSheets:names.length,partial:true}
   }finally{

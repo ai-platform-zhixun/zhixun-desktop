@@ -9,14 +9,15 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
   const hr=tasks&&process.argv.includes('--hr')
   const staff=process.argv.includes('--staff')
   const preview=staff&&process.argv.includes('--attachment-preview')
+  const insights=process.argv.includes('--insights')
   let dir=join(out,staff?'staff':hr?'training-e56':tasks?'tasks-e56':'attendance-e03')
-  let expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
+  let expected=insights?null:JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   const reports=Array.from({length:5},(_,i)=>'0'+(i+1)+'-部门考勤.xlsx')
   const checkHashes=async()=>{
     for(const [name,hash] of Object.entries(expected.sha256))
       assert.equal(createHash('sha256').update(await readFile(join(dir,name))).digest('hex'),hash,name)
   }
-  await checkHashes()
+  if(!insights)await checkHashes()
   await grid.evaluate((_,live)=>{
     const audit=window.sourceAudit={receipts:[],calls:[]}
     window.addEventListener('zx-office-receipt',event=>audit.receipts.push(event.detail))
@@ -58,7 +59,7 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     const start=Date.now()
     const count=await grid.evaluate((_,keys)=>{
       const audit=window.sourceAudit
-      audit.next=keys==='staff'?{name:'audit_staff_records',input:{}}:keys==='tasks'?{name:'summarize_tasks',input:{}}:keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
+      audit.next=keys==='insights'?{name:'analyze_sheet',input:{}}:keys==='staff'?{name:'audit_staff_records',input:{}}:keys==='tasks'?{name:'summarize_tasks',input:{}}:keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
       return audit.receipts.length
     },keys)
     await input.fill(prompt)
@@ -78,6 +79,7 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     if(!live)assert.equal(await grid.evaluate(()=>!!window.sourceAudit.unexpectedContinuation),false)
     return {answer,receipt}
   }
+  if(insights)return (await import('./sheets-insights-test.mjs')).insights({page,title,out,grid,click,ask,frame,app})
   const sheets=()=>grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheets().map(s=>s.getSheetName()))
   const base=await sheets()
   const dirty=title.getByText('未保存',{exact:true})

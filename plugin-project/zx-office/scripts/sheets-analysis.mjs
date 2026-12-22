@@ -122,7 +122,8 @@ export async function verifyAnalysis({page,frame,grid,title,click,out,live}){
   await title.screenshot({path:join(out,'analysis-scope.png'),scale:'css'})
   if(!live)await installMock(grid)
   const composer=frame.locator('.ai-composer textarea:visible').first()
-  await composer.fill(instruction)
+  const natural=process.argv.includes('--natural')
+  await composer.fill(natural?'把销售明细里已完成的订单按区域画张图。':instruction)
   const active=title.getByText('智询处理中')
   const started=live?active.waitFor():null
   await composer.press('Enter')
@@ -164,7 +165,7 @@ export async function verifyAnalysis({page,frame,grid,title,click,out,live}){
   await verifyChart(target,150)
   await reopen()
   await verify(150)
-  await frame.locator('.copilot').getByText(/保留原始数据/).first().waitFor()
+  await frame.locator('.copilot').getByText(natural?/销售明细里已完成/:/保留原始数据/).first().waitFor()
   await focus('区域汇总')
   await focus('销售 明细')
   await grid.evaluate(()=>{window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheetByName('销售 明细').getRange('C2').setValue(140)})

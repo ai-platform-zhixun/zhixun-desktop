@@ -1,7 +1,9 @@
+import {queryAction} from './sheet-query.ts'
 // The employee's instruction is the only source of write authority. Never
 // inspect tool arguments, workbook content or an attached skill for intent.
 export type SheetAuthority =
   | {kind:'read'|'edit'|'newSheets'|'chart'|'selection'}
+  | {kind:'analysis';action:'query'|'export'|'daily'|'plot';text:string}
   | {kind:'cell';address:string}
   | {kind:'tasks';people?:true;chart:'none'|'auto'|'column'|'bar'|'unsupported'}
   | {kind:'merge';append:boolean}
@@ -9,6 +11,8 @@ export type SheetAuthority =
 
 export function sheetAuthority(instruction:string):SheetAuthority{
   const text=instruction.normalize('NFKC').split(/参考材料[（(]|附件内容[:：]/)[0].replace(/\s+/g,'')
+  const request=queryAction(text)
+  if(request)return {kind:'analysis',action:request,text}
   const read={kind:'read'} as const
   if(!text||/只读|仅供审阅|不改表|不写入|只(?:需|要)?(?:回答|回复|读|看|检查|核对|分析|列出|给出|查询|查账)|仅(?:回答|回复|检查|核对|分析|列出|查询)|(?:等|待|经)(?:我|本人)?确认|确认后再|先别|如何|怎么(?:样)?(?:改|修|合并|生成|新建|操作|做|画|删除|设置)|能否|是否可以|修改建议|建议怎么|操作步骤|read[- ]?only|donot(?:edit|change|modify|write)/i.test(text))return read
   if(/(?:能不能|可不可以|吗[?。]?$|[?]$|确认前|不(?:进行|做任何|做|要做任何)修改|仅查看|只核查|请说明|解释一下)/.test(text))return read
@@ -47,6 +51,12 @@ export function sheetAuthority(instruction:string):SheetAuthority{
     return {kind:'merge',append:/按行|纵向|上下拼接|追加|一张|同一[个张]?表|合并明细|合成一[个张]?表/.test(actions)}
   }
   if(newSheets)return {kind:'newSheets'}
+  if(/画|绘|制图|做张图|做一张图|用柱形和折线|图表|饼图|柱状图|柱形图|折线图|面积图|雷达图|散点图|条形图|环形图|组合图/.test(actions)){
+    if(/先不|不用|不做|无需|不画|禁止|不得|别绘|不允许|别画|不想|不必|不需|不制图|是否|如何|怎么|建议|暂不|不要|请勿|可否|能否|吗|[?]/.test(remaining))return read
+    if(!/附件|选区绘制成|新建|修改|删除|改图|已有|更换|改为|换成|图表类型|替换|调整|(?:[A-Z]+\d+):[A-Z]+\d+/.test(actions)&&
+       /(?:画|绘制|制作|生成|创建|做|插入).*(?:按|排名|趋势|占比|条形|折线|柱形|柱状|面积|饼|环形|散点|雷达|组合|累计)|按.+(?:画|绘制|做).*(?:图|排名)|用(?:条形|折线|面积|饼|环形|散点|雷达|组合)图(?:看|展示|表示|比较)|用柱形和折线/.test(actions))
+      return {kind:'analysis',action:'plot',text}
+  }
   if(/(?:生成|创建|新建|绘制|插入|制作|画|做).{0,16}(?:图表|柱形图|柱状图|条形图|折线图|面积图|饼图|环形图|散点图|雷达图|组合图|张图)|制图/.test(actions))return {kind:'chart'}
   if(!/(?:修改|只改|仅改|改为|改成|更改|修复|修正|纠正|写入|填入|填写|填充|设置|设为|更新|替换|删除|清空|清除|清理|新建|新增|创建|生成|制作|建立|整理成|合并|导入|插入|添加|移动|重命名|调整|美化|排序|筛选|拆分|去重|转为|转换|计算并|标记|标红|加粗|冻结|编辑|粘贴|复制|绘制|重做|撤销|^(?:edit|write|update|create|change|add|insert|delete|set|fix|merge))/i.test(actions))return read
   if(/(?:有没有|是否|有无|为什么|为何|哪些|哪里|谁|何时|能不能|吗[?。]?$|[?]$)/.test(actions))return read
@@ -76,7 +86,7 @@ const reportOps=new Set(['set_cell','set_formula','set_range','fill_range','form
 
 export function permitsSheetBatch(grant:SheetAuthority,ops:readonly Operation[],original:ReadonlySet<string>,
   active:string,selection:string){
-  if(grant.kind==='read'||grant.kind==='tasks'||grant.kind==='merge'||grant.kind==='report'||!ops.length)return false
+  if(grant.kind==='analysis'||grant.kind==='read'||grant.kind==='tasks'||grant.kind==='merge'||grant.kind==='report'||!ops.length)return false
   if(grant.kind==='edit')return true
   return ops.every(op=>{
     if(grant.kind==='newSheets')return op.op==='add_sheet'||

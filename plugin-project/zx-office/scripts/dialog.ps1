@@ -15,7 +15,7 @@ if($Attendance){
   }) -join ' '
 }else{
 $target = [IO.Path]::GetFullPath($Path)
-if ([IO.Path]::GetDirectoryName($target) -ne $lab -or ([IO.Path]::GetFileName($target) -notmatch '^(?:cowriting-draft|handoff)-[a-f0-9-]{36}\.txt$' -and [IO.Path]::GetExtension($target) -notin @('.docx','.xlsx','.pptx','.mm','.xmind','.png','.svg'))) {
+if ([IO.Path]::GetDirectoryName($target) -ne $lab -or ([IO.Path]::GetFileName($target) -notmatch '^large-(60000|100000)-[0-9]{13}\.csv$' -and [IO.Path]::GetFileName($target) -notmatch '^(?:cowriting-draft|handoff)-[a-f0-9-]{36}\.txt$' -and [IO.Path]::GetExtension($target) -notin @('.docx','.xlsx','.pptx','.mm','.xmind','.png','.svg'))) {
   throw 'Only synthetic office and mind map samples under .evidence are supported'
 }
 }
@@ -44,7 +44,8 @@ if($processes.Count -ne 1){throw 'Expected exactly one zx-office editor process'
 $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$processes[0].ProcessId)
 $scope = [System.Windows.Automation.TreeScope]
 $root = [System.Windows.Automation.AutomationElement]::RootElement
-for ($i=0;$i -lt 32;$i++) {
+$polls=if($target -match 'large-(60000|100000)-[0-9]{13}\.csv$'){240}else{32}
+for ($i=0;$i -lt $polls;$i++) {
   $dlg = @($root.FindAll($scope::Children,$condition) | Where-Object { $_.Current.ClassName -eq '#32770' -and $_.Current.IsEnabled })
   if($dlg.Count -eq 1 -and !$dlg[0].Current.IsOffscreen -and $dlg[0].Current.Name) {break}
   Start-Sleep -Milliseconds 250

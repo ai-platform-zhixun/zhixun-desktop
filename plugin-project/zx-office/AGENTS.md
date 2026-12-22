@@ -1,6 +1,7 @@
 # zx-office 文档工作台
 
 - Excel 首屏与选区助手验收在本目录运行 `node scripts/home-test.mjs --tasks`、`node scripts/native-test.mjs --sheets --starters` 和 `node scripts/native-test.mjs --sheets --composer`。在隔离环境为 --starters 追加 --live 验证周计划，另加 --starter-chart 验证选区制图。仅用合成数据。客户端用 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --starters --live --single`。用 Microsoft Excel 只读核对另存的表头、公式和图表系列，关闭不保存。见[评测记录](docs/verification/EXCEL-EVALUATION.md)。
+- Excel 智能制图和追问用离线 Python（含 openpyxl）运行 `scripts/large-sample.py` 生成本地样本。运行 `node scripts/native-test.mjs --sheets --analysis --natural --live` 和 `node scripts/native-test.mjs --sheets --sources --insights`。桌面测试用 `node scripts/desktop-test.mjs --integrated --homes --drawer --sheets --review-edits --sources --insights --live --single`。只读核对保存件用 `scripts/excel-analysis.ps1` 和 `scripts/excel-insights.ps1`，参数为 `-Sample` 加本轮合成文件名。样本和日志只放在 .evidence。更新 Sheets 保存协议时要同步构建 shell，`npm.cmd run engine -- sheets` 已包含该环节。
 
 - Word 校对和翻译复用开始页 AI 组与已有建议侧栏。修改校对、选区或修订时运行 `node scripts/native-test.mjs --proof`，再以隔离候选包运行 `node scripts/desktop-test.mjs --integrated --live --word-review`。用 Word 打开输出副本，核对智询署名、手写不被连带追踪、接受与拒绝的正文及选区外文字。启动条件同现有集成验收。模板与共享工具的接入检查见[专业模板开发指南](docs/word/WORD-TEMPLATE-DEVELOPMENT.md)。
 

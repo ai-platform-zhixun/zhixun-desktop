@@ -12,6 +12,28 @@ const editor=source('editor')
 export function withSheets(file,code,replace,brand){
   if(file.includes('/apps/sheets/src/renderer/'))code=sheetSources(file,code,replace)
   const change=(from,to)=>{code=replace(code,from,to)}
+  // Keep the first category at the top of ranked horizontal bars. This
+  // opt-in flag follows the native visual through the journal and save.
+  if(file.endsWith('/apps/sheets/src/renderer/edit-journal.ts')){
+    const axis='        ...(visual.chart.valueAxis === undefined ? {} : { valueAxis: visual.chart.valueAxis }),'
+    change(axis,axis+'\n        ...(chartType==="bar"&&visual.chart.yAxis?.reversed?{reverseCategories:true}:{}),')
+  }
+  if(file.endsWith('/apps/sheets/src/shared/desktop-api.ts')){
+    const label='        dataLabelFormat: z.string().max(64).optional(),'
+    change(label,label+'\n        reverseCategories: z.boolean().optional(),')
+  }
+  if(file.endsWith('/packages/xlsx-gateway/src/gateway/xlsx-drawing-add.ts')){
+    change('export interface ChartAdd {','export interface ChartAdd {\n  readonly reverseCategories?: boolean')
+    change('  const isScatter = chart.chartType', '  const reversed=chart.chartType==="bar"&&chart.reverseCategories\n  const isScatter = chart.chartType')
+    const axis='          `<c:catAx><c:axId val="${axCat}"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +\n'
+    change('\n'+axis,'\n'+axis.replace('minMax',"${reversed?'maxMin':'minMax'}"))
+    const close='\n          `<c:delete val="0"/><c:axPos val="l"/>${gridlines}${valTitle}<c:crossAx val="${axCat}"/></c:valAx>`\n  const legend'
+    // The native reader assigns axes by axPos. A horizontal rank has
+    // categories on the left and values on the bottom, even after reopen.
+    const category='\n          `<c:delete val="0"/><c:axPos val="b"/>${catTitle}<c:crossAx val="${axVal}"/></c:catAx>` +'
+    change(category,category.replace('val="b"', "val=\"${reversed?'l':'b'}\""))
+    change(close,close.replace('val="l"', "val=\"${reversed?'b':'l'}\"").replace('</c:valAx>', "${reversed?'<c:crosses val=\"max\"/>':''}</c:valAx>"))
+  }
   if(file.endsWith('/apps/sheets/src/renderer/WorkbookVisuals.tsx')){
     // The horizontal axis estimates Latin advances. Full-width category
     // labels need a complete em, including when we budget wrapped lines.
@@ -258,6 +280,7 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
     }`)
     change('let selected = await window.desktopApi.selectWorkbook()', 'let selected = await window.desktopApi.selectWorkbook(choice)')
     change('  const [aiBusy, setAiBusy] = useState(false)',`  const [aiBusy, setAiBusy] = useState(false)
+  const zxRecoveryTick=useRef<null|(()=>void)>(null)
   const zxRun=useRef({active:false,changed:false,applying:false})
   const zxSheetGrant=useRef<{
     authority:ReturnType<typeof sheetAuthority>;original:Set<string>;active:string;range:string;book:LazyWorkbookState
@@ -283,7 +306,15 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
       active:selected?.sheetId??workbook.getActiveSheet().getSheetId(),range:selected?.a1??''}
     zxRun.current={active:true,changed:false,applying:false}
     runStartingRef.current = true`)
-    change('    const applies = aiApplyPromisesRef.current','    zxRun.current.active=false\n    zxSheetGrant.current=null\n    if(zxRun.current.changed)setMessage(zxConflict)\n    const applies = aiApplyPromisesRef.current')
+    // The 30s recovery copy uses the same save gate as manual save. Queue
+    // its tick across local analysis so it cannot snapshot half a new table
+    // or impersonate an employee edit. Re-check the normal recovery policy.
+    change("      void handleSaveRef.current('recovery')", `      if(zxRun.current.active&&zxSheetGrant.current?.authority.kind==='analysis'){
+        zxRecoveryTick.current=tick
+        return
+      }
+      void handleSaveRef.current('recovery')`)
+    change('    const applies = aiApplyPromisesRef.current','    zxRun.current.active=false\n    const deferred=zxRecoveryTick.current\n    zxRecoveryTick.current=null\n    if(deferred)queueMicrotask(deferred)\n    zxSheetGrant.current=null\n    if(zxRun.current.changed)setMessage(zxConflict)\n    const applies = aiApplyPromisesRef.current')
     change('          const finalText = truncated','          const finalText = zxRun.current.changed ? zxConflict : truncated')
     change('  function handleNewChat(): void {',`  function handleNewChat(): void {
     if(zxRun.current.active){setMessage('请先停止生成。');return}`)

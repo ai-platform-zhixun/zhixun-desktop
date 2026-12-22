@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 
 const path=name=>JSON.stringify(fileURLToPath(new URL('../src/'+name+'.ts',import.meta.url)).replaceAll('\\','/'))
+const analysisRuntime=readFileSync(new URL('../src/sheets-analysis-runtime.ts',import.meta.url),'utf8')
 const core=readFileSync(new URL('../src/sheets-source-core.ts',import.meta.url),'utf8')
 function section(code,start,end){
   const a=code.indexOf(start),b=code.indexOf(end,a)
@@ -55,10 +56,14 @@ export function sheetSources(file,code,replace){
     change('    columns: op.columns,\n    values,\n  })\n  pushVisualAddUndo(ctx, runtime, state, visual)',
       '    columns: op.columns,\n    values,\n  })\n'+
       '  if(taskGuard&&!taskGuard())throw Error("汇总已变化，请重新核对。")\n'+
-      '  pushVisualAddUndo(ctx, runtime, state, taskGuard&&visual.chart?{...visual,chart:{...visual.chart,dataLabels:"none"}}:visual)')
+      '  pushVisualAddUndo(ctx, runtime, state, taskGuard&&visual.chart?{...visual,chart:{...visual.chart,dataLabels:"none",...op.zxStyle}}:visual)')
   }
   if(file.endsWith('/renderer/App.tsx')){
-    code="import {insertAiChartVisual as zxTaskChart} from './visual-actions'\n"+code
+    code='import {chartPlan as zxChartPlan,dailyPlan as zxDailyPlan} from '+path('sheet-chart')+'\n'+
+      'import {scopeLabel as zxScopeLabel,queryTable as zxQueryTable,queryCsv as zxQueryCsv} from '+path('sheet-query')+'\n'+
+      'import {scanSheet as zxScanSheet} from '+path('sheet-scan')+'\n'+
+      "import {mergeSourcesIntoCurrent as zxWrite} from './merge-workbooks'\n"+
+      "import {insertAiChartVisual as zxTaskChart} from './visual-actions'\n"+code
     change('        createFilesSkill(availableAttachments),','        createFilesSkill(()=>zxBatch.current),')
     change(section(code,'          getAttachments: availableAttachments,','        }),\n        createSearchSkill()'),`          getAttachments:()=>zxBatch.current,
           run:async(paths,keys,signal)=>{
@@ -68,6 +73,9 @@ export function sheetSources(file,code,replace){
             const valid=()=>grant&&grant===zxSheetGrant.current&&run===zxRun.current&&run.active&&!run.changed&&
               grant.book===lazyWorkbookRef.current&&!editingCellRef.current&&!saveGateRef.current.busy
             if(!runtime||!valid()||!keys&&grant.authority.kind!=='merge')throw Error('未获本轮合并授权。')
+            const analysis=keys==='analysis'
+            if(analysis!==(grant.authority.kind==='analysis'))throw Error('未获本轮分析授权。')
+            ${analysisRuntime}
             const tasks=grant.authority.kind==='tasks'
             if(tasks!==(keys==='tasks'))throw Error('本轮未授权任务汇总。')
             if(tasks&&isManualCalculation(runtime))throw Error('请先开启自动计算，再生成进度汇总。')
@@ -76,7 +84,7 @@ export function sheetSources(file,code,replace){
             const report=tasks||grant.authority.kind==='report'
             if(report&&(grant.authority.report==='reconcile')!==(keys==='reconcile'))throw Error('本轮未授权此类报表。')
             const before=undoStackDepth(runtime)
-            const result=await mergeAttachedWorkbooks({runtime,lazyWorkbookRef,setMessage},paths,{
+            const result=analysis?await analyze():await mergeAttachedWorkbooks({runtime,lazyWorkbookRef,setMessage},paths,{
               report,keys:keys??undefined,append:grant.authority.kind==='merge'&&grant.authority.append,
               chart:tasks?grant.authority.chart:undefined,
               people:tasks&&grant.authority.people,
@@ -118,9 +126,10 @@ export function sheetSources(file,code,replace){
             return result
           },
 `)
-    change('  const sentAttachmentsRef = useRef<readonly AttachmentMeta[]>([])',`  const zxBatch=useRef<readonly AttachmentMeta[]>([])
+    change('  const sentAttachmentsRef = useRef<readonly AttachmentMeta[]>([])',`  const zxQuery=useRef<ReturnType<typeof zxQueryTable>["scope"] & {session:string}|undefined>(undefined)
+  const zxBatch=useRef<readonly AttachmentMeta[]>([])
   const sentAttachmentsRef = useRef<readonly AttachmentMeta[]>([])`)
-    change('    sentAttachmentsRef.current = []','    sentAttachmentsRef.current = []\n    zxBatch.current=[]')
+    change('    sentAttachmentsRef.current = []','    sentAttachmentsRef.current = []\n    zxBatch.current=[]\n    zxQuery.current=undefined')
     change('    runStartingRef.current = true',`    if(sentAttachments.length)zxBatch.current=[...sentAttachments]
     runStartingRef.current = true`)
   }
