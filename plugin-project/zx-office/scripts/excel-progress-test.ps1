@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidatePattern('^(progress|training|charts|task-template|task-template-hr)-\d+\.xlsx$')][string]$Sample)
+param([Parameter(Mandatory)][ValidatePattern('^(progress|training|charts|limits|task-template|task-template-hr)-\d+\.xlsx$')][string]$Sample)
 $ErrorActionPreference='Stop'
 $lab=(Resolve-Path -LiteralPath "$PSScriptRoot\..\.evidence").Path
 $file=Get-Item -LiteralPath (Join-Path $lab $Sample)
@@ -58,6 +58,20 @@ try{
         (@($chart.SeriesCollection(2).Values) -join ',') -ne '15,33,51,69,86'){throw 'Training links'}
     }elseif($result.after -ne 215 -or ($result.series -join ',') -ne '65,58,51,41,0' -or
         (@($chart.SeriesCollection(2).Values) -join ',') -ne '22,21,26,30,0'){throw 'Chart not linked'}
+  }elseif($Sample.StartsWith('limits-')){
+    $source=$sheets.Item(1)
+    $objects=$source.ChartObjects()
+    if($objects.Count -ne 1){throw 'Unexpected number of charts'}
+    $chart=$objects.Item(1).Chart
+    $series=$chart.SeriesCollection(1)
+    $cell=$source.Range('B1000')
+    $result.points=@($series.Values).Count
+    $result.last=@($series.Values)[-1]
+    if($result.points -ne 999 -or $result.last -ne 999 -or $cell.Value2 -ne 999){throw 'Last point missing'}
+    $cell.Value2=1001.0
+    $excel.CalculateFull()
+    $result.changed=@($series.Values)[-1]
+    if($result.changed -ne 1001){throw 'Last point did not update'}
   }elseif($Sample.StartsWith('task-template-')){
     $source=$sheets.Item(1)
     $range=if($Sample.StartsWith('task-template-hr')){'A1:G1'}else{'A1:F1'}

@@ -82,6 +82,10 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
   const undo=async()=>{
     await frame.locator('.copilot .ai-undo-btn').last().click({timeout:5000})
     for(let i=0;i<45&&(await sheets()).length>base.length;i++)await page.waitForTimeout(140)
+    if((await sheets()).length!==base.length){
+      const remaining=await frame.locator('.copilot .ai-undo-btn').count()
+      console.log('Undo did not restore the initial sheet set',remaining,await title.innerText())
+    }
     assert.deepEqual(await sheets(),base)
   }
   const save=async(prefix,names)=>{
@@ -292,8 +296,12 @@ export async function verifySources({page,frame,grid,title,out,click,live,app}){
     await attach(['应收台账.xlsx','待核流水.xlsx'])
     await finance(inspect,/不完整/)
     await attach(['应收台账.xlsx','更正流水.xlsx'])
-    await finance(report,/匹配 139\.99.*未收 60\.01/,true)
-    await undo()
+    const attempts=process.argv.includes('--repeat-undo')?10:1
+    for(let attempt=1;attempt<=attempts;attempt++){
+      await finance(report,/匹配 139\.99.*未收 60\.01/,true)
+      await undo()
+      if(attempts>1)console.log('PASS report undo',attempt)
+    }
     console.log('PASS invalid amount, duplicate, corrected balance and undo')
   }
   await attach(['应收台账.xlsx','银行流水.xlsx'])

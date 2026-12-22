@@ -1,5 +1,6 @@
 """Synthetic drill preparation, training and follow-up records for E05/E06."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from hashlib import sha256
 from json import dumps, loads
 import sys
@@ -22,8 +23,8 @@ if HR:
 SIZE = 300 if HR else 120
 
 
-def generate():
-    OUT.mkdir(exist_ok=False)
+def generate(directory: Path):
+    # Leave the previous inputs untouched after a failed generation.
     result = {"sha256": {}, "counts": [], "files": []}
     for k in range(7):
         wb = Workbook()
@@ -45,15 +46,6 @@ def generate():
             dv.add("D2:D1001")
             counts = [0] * 6
             for j in range(0 if k == 6 else SIZE):
-                state = STATES[(j * 7 + k) % 11 % 4]
-                if j < 12 * (4-k):
-                    state = STATES[0]
-                if j == 0 and k == 0:
-                    state = STATES[1]
-                if j == 119:
-                    state = None if k % 2 == 0 else "待补证"
-                if k == 4:
-                    state = STATES[3]
                 if HR:
                     person, course = divmod(j, 3)
                     code = (person * 37 + course * 13 + k * 5) % 100
@@ -64,6 +56,16 @@ def generate():
                         state = "已取消"
                     if person == 99 and course == 2:
                         state = None if k % 2 == 0 else "待补证"
+                else:
+                    state = STATES[(j * 7 + k) % 11 % 4]
+                    if j < 12 * (4-k):
+                        state = STATES[0]
+                    if j == 0 and k == 0:
+                        state = STATES[1]
+                    if j == 119:
+                        state = None if k % 2 == 0 else "待补证"
+                    if k == 4:
+                        state = STATES[3]
                 s = STATES.index(state) if state in STATES else -1
                 counts[[0, 1, 2, 4, 3][s]] += 1
                 counts[5] += int(s != 3)
@@ -82,7 +84,7 @@ def generate():
                     ws["B121"] = "0001"
             ws.auto_filter.ref = ws.dimensions
             name = f"{k+1:02}-" + (LABELS[k] if k < 5 else "重复编号" if k == 5 else "空白填报表") + ".xlsx"
-            target = OUT / name
+            target = directory / name
             wb.save(target)
             result["sha256"][name] = sha256(target.read_bytes()).hexdigest()
             if k < 5:
@@ -90,7 +92,7 @@ def generate():
                 result["counts"].append(counts)
         finally:
             wb.close()
-    (OUT / "expected.json").write_text(dumps(result, ensure_ascii=False), encoding="utf8")
+    (directory / "expected.json").write_text(dumps(result, ensure_ascii=False), encoding="utf8")
 
 
 def sources():
@@ -192,7 +194,11 @@ def check(path, template):
 
 if __name__ == "__main__":
     if not OUT.exists():
-        generate()
+        with TemporaryDirectory(dir=OUT.parent, prefix="training-input-") as stage:
+            folder = Path(stage) / "samples"
+            folder.mkdir()
+            generate(folder)
+            folder.rename(OUT)
     spec = sources()
     print(spec["counts"])
     if len(sys.argv) > 1:
