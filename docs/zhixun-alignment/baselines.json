@@ -1,0 +1,30 @@
+{
+  "capturedAt": "2026-12-22T19:00:41+08:00",
+  "desktop": {
+    "directory": "zhixun-desktop",
+    "reference": "3babc803ac16ac1e63529fb31af8f901d3620f44",
+    "snapshot": null,
+    "version": "0.2.2-rc.5",
+    "react": "18.3.1",
+    "targetDsh": "0.3.0-rc.2",
+    "targetReact": "19.3.1"
+  },
+  "web": {
+    "directory": "zhixun-web",
+    "branch": "release-0.0.1",
+    "commit": "c9d271c4ca7b4921489c765f951e9dcf726fefc5",
+    "submodule": "9c4c950c8036b934b7681d5f11bc38f7bd115069",
+    "react": "18.3.1",
+    "browser": "chrome86"
+  },
+  "upstream": {
+    "tag": "dsh-v0.3.0-rc.2",
+    "version": "0.3.0-rc.2",
+    "commit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+    "tree": "9b84a48b023148cdd088045346d0829b2f43b9cd"
+  },
+  "plugin": {
+    "directory": "zhixun-plugin",
+    "firstCommit": null
+  }
+}

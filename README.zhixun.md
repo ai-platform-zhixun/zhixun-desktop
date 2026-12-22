@@ -31,6 +31,7 @@ zhixun-desktop/
 
 | 需要做的判断 | 设计与证据 |
 | --- | --- |
+| Web 与桌面端按哪个版本对齐，哪些差异尚未验证 | [匹配实施方案](docs/superpowers/plans/2026-12-22-zhixun-alignment.md) · [版本基线与复核方法](docs/zhixun-alignment/baselines.md) |
 | 从哪里进入办公编辑器，怎样接着上次的工作 | [会话、搜索与模型](plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) · [三端回访验收](plugin-project/zx-office/docs/verification/OFFICE-CONVERSATIONS.md) |
 | 如何验证文件编辑结果 | [办公设计目录](plugin-project/zx-office/docs/README.md) · [Excel 与 PPT 的编辑及恢复](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) |
 | 主聊如何核对 Excel 公式 | [授权副本重算与只读核对](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md#公式查询与只读授权) · 使用配套客户端的查询工具及 OfficeKit。仅更新插件无法改变旧客户端读取缓存的行为。 |
