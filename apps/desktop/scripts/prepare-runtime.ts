@@ -1,9 +1,9 @@
 /** Prepare Desktop resources and publish their versions after every preparation stage succeeds. */
 
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { downloadArtifact } from '@electron/get'
 import extractZip from 'extract-zip'
@@ -23,8 +23,19 @@ type DesktopTarget = ReturnType<typeof desktopTargetPlatform>
 async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string> {
   const require = createRequire(import.meta.url)
   const { version } = require('electron/package.json') as { version: string }
+  const offline = process.env.DSH_DESKTOP_OFFLINE === '1'
   const archive = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'download:electron',
-    () => downloadArtifact({ version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads }))
+    () => downloadArtifact({
+      version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads,
+      ...(offline ? {
+        checksums: require('electron/checksums.json') as Record<string, string>,
+        downloader: {
+          async download() {
+            throw new Error(`desktop runtime: Electron ${version} ${platform}/${arch} is missing from the verified local cache`)
+          },
+        },
+      } : {}),
+    }))
   rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'extract:electron', () => extractZip(archive, { dir: BUILD_PATHS.electron }))
   const executable = preparedElectronExecutable(BUILD_PATHS.electron, platform)
@@ -51,6 +62,14 @@ function prepareCli({ platform, arch }: DesktopTarget): void {
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { 'defer-primary-runtime-smoke': { type: 'boolean', default: false } } })
   const target = desktopTargetPlatform(resolveDesktopBuildTarget())
+  const source = process.env.DSH_DESKTOP_PILOT_PRIMARY_RUNTIME_DIR
+  if (source !== undefined) {
+    if (!isAbsolute(source)) throw new Error('desktop pilot: the local runtime directory must be absolute')
+    const offset = relative(RUNTIME_ROOT, realpathSync(source))
+    if (offset === '' || (!isAbsolute(offset) && offset !== '..' && !offset.startsWith(`..${sep}`))) {
+      throw new Error('desktop pilot: the local runtime directory must be outside the build output')
+    }
+  }
   rmSync(RUNTIME_ROOT, { recursive: true, force: true })
   mkdirSync(RUNTIME_ROOT, { recursive: true })
   const preparePrimary = () => packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:primary-runtime',

@@ -3,7 +3,8 @@
  * @module @deepseek-ai/dsh-working-directory
  */
 
-import { isAbsolute } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { isAbsolute, normalize, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
@@ -15,6 +16,14 @@ import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { WorkingDirectoryError } from './error.ts'
 
 export type * from './types.ts'
+function onlyLocalWorkDrives(): boolean {
+  return process.platform === 'win32' && process.env.DSH_ZHIXUN_NO_C_WORK === '1'
+}
+
+function isWorkPath(path: string): boolean {
+  return !onlyLocalWorkDrives() || /^[a-bd-z]:[\\/]/iu.test(normalize(path))
+}
+
 export { WorkingDirectoryError, type WorkingDirectoryErrorCode } from './error.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -116,8 +125,9 @@ export class WorkingDirectoryService extends Service {
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'workingDirectory')
-    const directory = config.defaultDirectory ?? process.cwd()
+    const directory = process.env.DSH_ZHIXUN_WORKSPACE_DIR ?? config.defaultDirectory ?? process.cwd()
     if (!isAbsolute(directory)) throw new Error('working-directory: defaultDirectory must be absolute')
+    if (!isWorkPath(directory)) throw new Error('智询的默认工作目录必须位于非 C 盘。')
     this.defaultDirectory = directory
   }
 
@@ -161,7 +171,8 @@ export class WorkingDirectoryService extends Service {
    * default when none is recorded.
    */
   get(session: Session): string {
-    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+    const recorded = this.workingDirectoryProjectionHandle.stateOf(session)
+    return recorded !== null && isWorkPath(recorded) ? recorded : this.defaultDirectory
   }
 
   /**
@@ -188,6 +199,7 @@ export class WorkingDirectoryService extends Service {
     return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
       const current = this.get(agent.session)
       const target = await this.ctx.fs.resolve(current, { signal: control })
+      if (onlyLocalWorkDrives()) await this.assertResolvedWorkPath(this.ctx.fs.processPath(target))
       const info = await this.ctx.fs.stat(target, control)
       control.throwIfAborted()
       agent.ctx.fiber.assertActive()
@@ -197,7 +209,8 @@ export class WorkingDirectoryService extends Service {
         }
         return current
       }
-      const original = agent.session.header.cwd ?? this.defaultDirectory
+      const recorded = agent.session.header.cwd
+      const original = recorded && isWorkPath(recorded) ? recorded : this.defaultDirectory
       const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
         `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
         'WORKING_DIRECTORY_UNAVAILABLE',
@@ -239,11 +252,26 @@ export class WorkingDirectoryService extends Service {
       'WORKING_DIRECTORY_NOT_FOUND',
     ),
   ): Promise<string> {
+    if (!isWorkPath(resolve(cwd, path))) {
+      throw new WorkingDirectoryError('请选择非 C 盘的本地工作目录。', 'WORKING_DIRECTORY_INVALID')
+    }
     const target = await this.ctx.fs.resolve(path, { cwd, signal })
     const info = await this.ctx.fs.stat(target, signal)
     signal.throwIfAborted()
     if (info?.type !== 'directory') throw missing()
-    return this.ctx.fs.processPath(target)
+    const physical = this.ctx.fs.processPath(target)
+    await this.assertResolvedWorkPath(physical)
+    return physical
+  }
+
+  private async assertResolvedWorkPath(path: string): Promise<void> {
+    if (!onlyLocalWorkDrives()) return
+    if (!isWorkPath(path)) throw new WorkingDirectoryError('请选择非 C 盘的本地工作目录。', 'WORKING_DIRECTORY_INVALID')
+    const canonical = await realpath(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return path
+      throw error
+    })
+    if (!isWorkPath(canonical)) throw new WorkingDirectoryError('工作目录链接指向 C 盘或非本地路径。', 'WORKING_DIRECTORY_INVALID')
   }
 
   private commit(agent: Agent, directory: string, recovered: boolean, signal: AbortSignal): void {

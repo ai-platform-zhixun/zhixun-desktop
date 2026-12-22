@@ -5,17 +5,28 @@ import { extname, resolve, sep } from 'node:path'
 const MIME: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.gif': 'image/gif',
 }
 const BOOT = '<script>globalThis.__DSH_BOOT_READY__ = Promise.withResolvers()</script>'
+
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
 
 /**
  * Read an application-owned static asset; the index waits for asynchronous Host injections.
  * @param request - Local application request.
  * @param root - Packaged Web dist directory.
+ * @param brand - Optional product names, local user label, and display version for the pilot document.
  * @returns Static response, or a missing/invalid path response.
  */
-export async function serveWebDocument(request: Request, root: string): Promise<Response> {
+export async function serveWebDocument(request: Request, root: string, brand?: {
+  readonly name: string
+  readonly localName: string
+  readonly localUserName: string
+  readonly version: string
+  readonly locale: string
+}): Promise<Response> {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405 })
   const url = new URL(request.url)
   let pathname: string
@@ -28,8 +39,23 @@ export async function serveWebDocument(request: Request, root: string): Promise<
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Response(null, { status: 404 })
     throw error
   }
-  const content = pathname === '/' || pathname === '/index.html'
-    ? body.toString().replace('<head>', '<head>' + BOOT) : new Uint8Array(body)
+  let content: string | Uint8Array<ArrayBuffer> = new Uint8Array(body)
+  if (pathname === '/' || pathname === '/index.html') {
+    content = body.toString().replace('<head>', '<head>' + BOOT)
+    if (brand !== undefined) {
+      const name = escapeHtml(brand.name)
+      const localName = escapeHtml(brand.localName)
+      content = content.replace(/<title>[^<]*<\/title>/iu, () => `<title>${name}</title>`)
+        .replace(/<link\s+rel="icon"[^>]*>/giu, '')
+        .replace('</head>', () => `<meta name="dsh-desktop-product" content="${name}">`
+          + `<meta name="dsh-desktop-locale" content="${escapeHtml(brand.locale)}">`
+          + `<meta name="dsh-desktop-product-local-name" content="${localName}">`
+          + `<meta name="dsh-desktop-local-user" content="${escapeHtml(brand.localUserName)}">`
+          + `<meta name="dsh-desktop-pilot-version" content="${escapeHtml(brand.version)}">`
+          + '<link rel="icon" type="image/png" href="/icon.png">'
+          + '<meta name="dsh-desktop-product-mark" content="/mark.gif"></head>')
+    }
+  }
   return new Response(request.method === 'HEAD' ? null : content, {
     headers: { 'content-type': MIME[extname(target)] ?? 'application/octet-stream' },
   })

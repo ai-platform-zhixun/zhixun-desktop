@@ -5,7 +5,7 @@
  * failure is reported with the API name, the exact Win32 code, the formatted
  * system text, and the affected path.
  *
- * Each grant applies three edits in ONE SetNamedSecurityInfoW call: the
+ * A grant applies three edits together: the
  * capability-SID allow ACE, a Deny ACE that removes the ambient
  * `FILE_DELETE_CHILD` right from the world SID, and a Low no-write-up
  * mandatory label ({@link buildLowLabelAcl}). The deny is what keeps one
@@ -13,6 +13,8 @@
  * the parent directory's `FILE_DELETE_CHILD` right, which the token's
  * write-restricted intersection does not reach, and every granted root carries
  * the Low label that clears the integrity check.
+ * When an owner can edit the DACL but lacks WRITE_OWNER, the final update
+ * replaces a temporary owner ACE at the same time.
  *
  * Concurrency: grants are read-merge-write against the directory's CURRENT
  * DACL, and the whole get-merge-set sequence runs under a per-path exclusive
@@ -27,6 +29,7 @@ import { dirname, join } from 'node:path'
 
 import { allocOverlapped, allocPtrSlot, decodePtr, decodeUint8At, decodeUint16At, decodeUint32At, getTempPath, isInvalidHandle, isNullPtr, ptrAddress, sameSidAt, throwLastError, throwWin32 } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
+import { isCurrentProcessUser } from './token.ts'
 import * as abi from './win32-abi.ts'
 
 /**
@@ -136,23 +139,30 @@ export function withPathLock<T>(api: Win32Bindings, path: string, action: () => 
  * corrupts the heap (verified the hard way).
  * @param api - the binding table.
  * @param path - the directory whose DACL and label are read.
- * @returns the current explicit DACL and label ACL (null when the directory carries none) plus their owning descriptor.
+ * @returns the current owner, DACL and label ACL plus their owning descriptor.
  */
-function readCurrentSecurity(
-  api: Win32Bindings,
-  path: string,
-): { oldAcl: NativePtr | null; labelAcl: NativePtr | null; descriptor: NativePtr | null } {
+interface DirectorySecurity {
+  owner: NativePtr | null
+  oldAcl: NativePtr | null
+  labelAcl: NativePtr | null
+  descriptor: NativePtr | null
+}
+
+function readCurrentSecurity(api: Win32Bindings, path: string, handle?: NativePtr): DirectorySecurity {
   const ownerSlot = allocPtrSlot()
   const groupSlot = allocPtrSlot()
   const daclSlot = allocPtrSlot()
   const saclSlot = allocPtrSlot()
   const descriptorSlot = allocPtrSlot()
-  const readResult = api.getNamedSecurityInfoW(
-    path, abi.SE_FILE_OBJECT, abi.DACL_SECURITY_INFORMATION | abi.LABEL_SECURITY_INFORMATION,
-    ownerSlot, groupSlot, daclSlot, saclSlot, descriptorSlot,
-  )
-  if (readResult !== abi.ERROR_SUCCESS) throwWin32(api, 'GetNamedSecurityInfoW', readResult, path)
-  return { oldAcl: decodePtr(daclSlot), labelAcl: decodePtr(saclSlot), descriptor: decodePtr(descriptorSlot) }
+  const information = abi.OWNER_SECURITY_INFORMATION | abi.DACL_SECURITY_INFORMATION | abi.LABEL_SECURITY_INFORMATION
+  const slots = [ownerSlot, groupSlot, daclSlot, saclSlot, descriptorSlot] as const
+  const readResult = handle === undefined
+    ? api.getNamedSecurityInfoW(path, abi.SE_FILE_OBJECT, information, ...slots)
+    : api.getSecurityInfo(handle, abi.SE_FILE_OBJECT, information, ...slots)
+  if (readResult !== abi.ERROR_SUCCESS) {
+    throwWin32(api, handle === undefined ? 'GetNamedSecurityInfoW' : 'GetSecurityInfo', readResult, path)
+  }
+  return { owner: decodePtr(ownerSlot), oldAcl: decodePtr(daclSlot), labelAcl: decodePtr(saclSlot), descriptor: decodePtr(descriptorSlot) }
 }
 
 /**
@@ -210,59 +220,174 @@ function hasExactLabel(labelAcl: NativePtr, lowLabelSidPtr: NativePtr): boolean 
  */
 type LabelEdit = { kind: 'apply'; acl: NativePtr } | { kind: 'clear' } | { kind: 'keep' }
 
-/**
- * Shared tail of grantWrite and revokeWrite: merge `entries` into `oldAcl`
- * (null = no explicit DACL yet; SetEntriesInAclW builds one from scratch),
- * free the descriptor before applying the merged ACL, apply the merged DACL
- * together with the label edit in one SetNamedSecurityInfoW call, then free
- * every ACL this call owns — checking each call and reporting with the
- * caller's label. The entry count derives from the buffer, so a grant can
- * carry its capability ACE and its ambient-delete deny in one merge.
- * @param api - the binding table.
- * @param path - the directory the DACL and label edits apply to.
- * @param entries - packed EXPLICIT_ACCESS_W records to merge (grant, deny, or revoke).
- * @param oldAcl - the current explicit DACL (from {@link readCurrentSecurity}).
- * @param labelEdit - the label change to apply alongside the DACL.
- * @param descriptor - the descriptor allocation owning `oldAcl`.
- * @param label - the caller's name for error details.
- */
-function mergeAndApply(
-  api: Win32Bindings,
-  path: string,
-  entries: Buffer,
-  oldAcl: NativePtr | null,
-  labelEdit: LabelEdit,
-  descriptor: NativePtr | null,
-  label: string,
-): void {
+/** Merge a DACL without consuming the caller's original security descriptor. */
+function mergeAcl(api: Win32Bindings, entries: Buffer, oldAcl: NativePtr | null, detail: string): NativePtr {
   const newAclSlot = allocPtrSlot()
   const mergeResult = api.setEntriesInAclW(entries.length / abi.EXPLICIT_ACCESS_W_SIZE, entries, oldAcl, newAclSlot)
   if (mergeResult !== abi.ERROR_SUCCESS) {
-    if (descriptor !== null) api.localFree(descriptor) // frees the ACL block too
-    if (labelEdit.kind === 'apply') api.localFree(labelEdit.acl)
-    throwWin32(api, 'SetEntriesInAclW', mergeResult, `${label}(${path})`)
+    throwWin32(api, 'SetEntriesInAclW', mergeResult, detail)
   }
   const newAcl = decodePtr(newAclSlot)
   if (newAcl === null) {
-    if (descriptor !== null) api.localFree(descriptor)
-    if (labelEdit.kind === 'apply') api.localFree(labelEdit.acl)
-    throwWin32(api, 'SetEntriesInAclW', api.getLastError(), `${label}(${path}): null new ACL`)
+    throwWin32(api, 'SetEntriesInAclW', api.getLastError(), `${detail}: null new ACL`)
   }
+  return newAcl
+}
 
-  // The descriptor block (oldAcl included) is dead after the merge — free it
-  // before applying, exactly like the POC.
-  const freedDescriptor = descriptor !== null ? api.localFree(descriptor) : null
-  const applyResult = api.setNamedSecurityInfoW(
+function setDirectorySecurity(api: Win32Bindings, path: string, acl: NativePtr, edit: LabelEdit): number {
+  return api.setNamedSecurityInfoW(
     path, abi.SE_FILE_OBJECT,
-    labelEdit.kind === 'keep' ? abi.DACL_SECURITY_INFORMATION : abi.DACL_SECURITY_INFORMATION | abi.LABEL_SECURITY_INFORMATION,
-    null, null, newAcl, labelEdit.kind === 'apply' ? labelEdit.acl : null,
+    edit.kind === 'keep' ? abi.DACL_SECURITY_INFORMATION : abi.DACL_SECURITY_INFORMATION | abi.LABEL_SECURITY_INFORMATION,
+    null, null, acl, edit.kind === 'apply' ? edit.acl : null,
   )
-  const freedNew = api.localFree(newAcl)
-  const freedLabel = labelEdit.kind === 'apply' ? api.localFree(labelEdit.acl) : null
-  if (applyResult !== abi.ERROR_SUCCESS) throwWin32(api, 'SetNamedSecurityInfoW', applyResult, `${label}(${path})`)
-  if (freedDescriptor !== null && !isNullPtr(freedDescriptor)) throwLastError(api, 'LocalFree', `${label}(${path}) descriptor`)
-  if (!isNullPtr(freedNew)) throwLastError(api, 'LocalFree', `${label}(${path}) new ACL`)
-  if (freedLabel !== null && !isNullPtr(freedLabel)) throwLastError(api, 'LocalFree', `${label}(${path}) label ACL`)
+}
+
+function deniesWriteOwner(acl: NativePtr): boolean {
+  const denyTypes = [
+    abi.ACCESS_DENIED_ACE_TYPE, abi.ACCESS_DENIED_OBJECT_ACE_TYPE,
+    abi.ACCESS_DENIED_CALLBACK_ACE_TYPE, abi.ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE,
+  ]
+  const size = decodeUint16At(acl, 2)
+  const count = decodeUint16At(acl, 4)
+  let offset = abi.ACL_HEADER_SIZE
+  for (let index = 0; index < count; index++) {
+    if (offset + 8 > size) return true
+    const aceSize = decodeUint16At(acl, offset + 2)
+    if (aceSize < 8 || offset + aceSize > size) return true
+    if ((decodeUint8At(acl, offset + 1) & abi.INHERIT_ONLY_ACE) === 0
+      && denyTypes.includes(decodeUint8At(acl, offset))
+      && (decodeUint32At(acl, offset + 4) & (abi.WRITE_OWNER | abi.GENERIC_ALL)) !== 0) return true
+    offset += aceSize
+  }
+  return false
+}
+
+function missingWriteOwner(api: Win32Bindings, path: string): boolean {
+  const handle = api.createFileW(
+    path, abi.WRITE_OWNER, abi.FILE_SHARE_READ | abi.FILE_SHARE_WRITE | abi.FILE_SHARE_DELETE,
+    null, abi.OPEN_EXISTING, abi.FILE_FLAG_BACKUP_SEMANTICS, null,
+  )
+  if (isInvalidHandle(handle)) return api.getLastError() === abi.ERROR_ACCESS_DENIED
+  if (api.closeHandle(handle) === 0) throwLastError(api, 'CloseHandle', `WRITE_OWNER probe for ${path}`)
+  return false
+}
+
+function withOpenDirectory<T>(
+  api: Win32Bindings, path: string, rights: number, shareDelete: boolean, action: (handle: NativePtr) => T,
+): T {
+  const handle = api.createFileW(
+    path, rights, abi.FILE_SHARE_READ | abi.FILE_SHARE_WRITE | (shareDelete ? abi.FILE_SHARE_DELETE : 0), null,
+    abi.OPEN_EXISTING, abi.FILE_FLAG_BACKUP_SEMANTICS | abi.FILE_FLAG_OPEN_REPARSE_POINT, null,
+  )
+  if (isInvalidHandle(handle)) throwLastError(api, 'CreateFileW', path)
+  try {
+    return action(handle)
+  } finally {
+    if (api.closeHandle(handle) === 0) throwLastError(api, 'CloseHandle', path)
+  }
+}
+
+function fileInformation(
+  api: Win32Bindings, handle: NativePtr, information: number, size: number, path: string,
+): Buffer {
+  const data = Buffer.alloc(size)
+  if (api.getFileInformationByHandleEx(handle, information, data, size) === 0) {
+    throwLastError(api, 'GetFileInformationByHandleEx', path)
+  }
+  return data
+}
+
+/**
+ * An owner can change the DACL even when it lacks WRITE_OWNER for the label.
+ * Temporarily allow only the verified host user to set labels in this tree.
+ * Existing descendants need that right for Windows to propagate the combined
+ * DACL and label. The directory handles pin the target for update and rollback.
+ */
+function applyWithTemporaryOwnerRight(
+  api: Win32Bindings, path: string, entries: Buffer, edit: Exclude<LabelEdit, { kind: 'keep' }>, detail: string,
+): boolean {
+  return withOpenDirectory(api, path, abi.GENERIC_READ | abi.WRITE_DAC, false, (directory) => {
+    const attributes = fileInformation(api, directory, abi.FileAttributeTagInfo, abi.FILE_ATTRIBUTE_TAG_INFO_SIZE, path).readUInt32LE(0)
+    if ((attributes & (abi.FILE_ATTRIBUTE_DIRECTORY | abi.FILE_ATTRIBUTE_REPARSE_POINT)) !== abi.FILE_ATTRIBUTE_DIRECTORY) return false
+    const identity = fileInformation(api, directory, abi.FileIdInfo, abi.FILE_ID_INFO_SIZE, path)
+    const { owner, oldAcl, descriptor } = readCurrentSecurity(api, path, directory)
+    let finalAcl: NativePtr | null = null
+    let temporary: NativePtr | null = null
+    try {
+      if (owner === null || oldAcl === null || !isCurrentProcessUser(api, owner) || deniesWriteOwner(oldAcl)) return false
+      finalAcl = mergeAcl(api, entries, oldAcl, detail)
+      temporary = mergeAcl(api, buildExplicitAccess(owner, abi.GRANT_ACCESS, abi.WRITE_OWNER), oldAcl, detail)
+      applyPinnedDirectorySecurity(api, directory, path, identity, oldAcl, temporary, finalAcl, edit, detail)
+      return true
+    } finally {
+      const freed = [descriptor, finalAcl, temporary].map(acl => acl === null ? null : api.localFree(acl))
+      if (freed.some(value => !isNullPtr(value))) throwLastError(api, 'LocalFree', `ACLs for ${detail}`)
+    }
+  })
+}
+
+function applyPinnedDirectorySecurity(
+  api: Win32Bindings, directory: NativePtr, path: string, identity: Buffer,
+  original: NativePtr, temporary: NativePtr, finalAcl: NativePtr, edit: Exclude<LabelEdit, { kind: 'keep' }>, detail: string,
+): void {
+  let committed = false
+  try {
+    const staged = api.setSecurityInfo(directory, abi.SE_FILE_OBJECT, abi.DACL_SECURITY_INFORMATION, null, null, temporary, null)
+    if (staged !== abi.ERROR_SUCCESS) throwWin32(api, 'SetSecurityInfo', staged, `temporary WRITE_OWNER for ${detail}`)
+    const access = abi.GENERIC_READ | abi.WRITE_DAC | abi.WRITE_OWNER
+    withOpenDirectory(api, path, access, true, (writer) => {
+      if (!identity.equals(fileInformation(api, writer, abi.FileIdInfo, abi.FILE_ID_INFO_SIZE, path))) {
+        throw new Error(`Directory changed while applying security for ${detail}`)
+      }
+      const result = api.setSecurityInfo(
+        writer, abi.SE_FILE_OBJECT, abi.DACL_SECURITY_INFORMATION | abi.LABEL_SECURITY_INFORMATION,
+        null, null, finalAcl, edit.kind === 'apply' ? edit.acl : null,
+      )
+      if (result !== abi.ERROR_SUCCESS) throwWin32(api, 'SetSecurityInfo', result, detail)
+      committed = true
+    })
+  } catch (error) {
+    if (!committed) {
+      try {
+        const rollback = api.setSecurityInfo(
+          directory, abi.SE_FILE_OBJECT, abi.DACL_SECURITY_INFORMATION, null, null, original, null,
+        )
+        if (rollback !== abi.ERROR_SUCCESS) throwWin32(api, 'SetSecurityInfo', rollback, `restore DACL for ${detail}`)
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], `Could not apply security or restore the DACL for ${detail}`)
+      }
+    }
+    throw error
+  }
+}
+
+/** Apply the final security descriptor and release every ACL allocation we own. */
+function mergeAndApply(
+  api: Win32Bindings, path: string, entries: Buffer, security: DirectorySecurity, edit: LabelEdit, label: string,
+): void {
+  const { owner, oldAcl, descriptor } = security
+  const detail = `${label}(${path})`
+  let newAcl: NativePtr | null = null
+  let freedDescriptor: NativePtr | null
+  let freedNew: NativePtr | null
+  let freedLabel: NativePtr | null
+  try {
+    newAcl = mergeAcl(api, entries, oldAcl, detail)
+    const result = setDirectorySecurity(api, path, newAcl, edit)
+    if (result !== abi.ERROR_SUCCESS) {
+      if (result !== abi.ERROR_ACCESS_DENIED || edit.kind === 'keep' || owner === null || oldAcl === null
+        || !missingWriteOwner(api, path) || !applyWithTemporaryOwnerRight(api, path, entries, edit, detail)) {
+        throwWin32(api, 'SetNamedSecurityInfoW', result, detail)
+      }
+    }
+  } finally {
+    freedDescriptor = descriptor === null ? null : api.localFree(descriptor)
+    freedNew = newAcl === null ? null : api.localFree(newAcl)
+    freedLabel = edit.kind === 'apply' ? api.localFree(edit.acl) : null
+  }
+  if (!isNullPtr(freedDescriptor)) throwLastError(api, 'LocalFree', `${detail} descriptor`)
+  if (!isNullPtr(freedNew)) throwLastError(api, 'LocalFree', `${detail} new ACL`)
+  if (!isNullPtr(freedLabel)) throwLastError(api, 'LocalFree', `${detail} label ACL`)
 }
 
 /**
@@ -365,9 +490,9 @@ function hasForeignGrant(oldAcl: NativePtr, sidPtr: NativePtr): boolean {
  * identical descriptor across the whole tree (eager inheritance; minutes on
  * large workspaces). Otherwise read-merge-write, so pre-existing explicit ACEs
  * survive (same shape as {@link revokeWrite}). Runs under the per-path lock.
- * The directory must be owned by the caller AND grant WRITE_OWNER (the label
- * lives in the SACL; owner-implicit rights cover only READ_CONTROL and
- * WRITE_DAC) — a Full-control workspace satisfies both.
+ * The label needs WRITE_OWNER in addition to WRITE_DAC for the capability
+ * ACE. When necessary, the caller can temporarily acquire WRITE_OWNER on a
+ * directory it owns and whose ACL does not deny that right.
  * @param api - the binding table.
  * @param path - the directory whose DACL and label gain the grant (the workspace or temp root).
  * @param sidPtr - the capability SID the ACE names.
@@ -382,7 +507,8 @@ export function grantWrite(
   worldSidPtr: NativePtr,
 ): void {
   withPathLock(api, path, () => {
-    const { oldAcl, labelAcl, descriptor } = readCurrentSecurity(api, path)
+    const security = readCurrentSecurity(api, path)
+    const { oldAcl, labelAcl, descriptor } = security
     if (oldAcl !== null && labelAcl !== null
       && hasExactGrant(oldAcl, sidPtr) && hasExactDeny(oldAcl, worldSidPtr)
       && hasExactLabel(labelAcl, lowLabelSidPtr)) {
@@ -408,7 +534,7 @@ export function grantWrite(
         buildExplicitAccess(worldSidPtr, abi.DENY_ACCESS, abi.FILE_DELETE_CHILD, abi.CONTAINER_INHERIT_ACE),
         buildExplicitAccess(sidPtr, abi.GRANT_ACCESS, abi.GRANT_MASK),
       ]),
-      oldAcl, { kind: 'apply', acl: label }, descriptor, 'grantWrite',
+      security, { kind: 'apply', acl: label }, 'grantWrite',
     )
   })
 }
@@ -430,7 +556,8 @@ export function grantWrite(
  */
 export function revokeWrite(api: Win32Bindings, path: string, sidPtr: NativePtr): boolean {
   return withPathLock(api, path, () => {
-    const { oldAcl, descriptor } = readCurrentSecurity(api, path)
+    const security = readCurrentSecurity(api, path)
+    const { oldAcl, descriptor } = security
     if (oldAcl === null) {
       if (descriptor !== null) {
         const freed = api.localFree(descriptor)
@@ -439,9 +566,9 @@ export function revokeWrite(api: Win32Bindings, path: string, sidPtr: NativePtr)
       return false
     }
     mergeAndApply(
-      api, path, buildExplicitAccess(sidPtr, abi.REVOKE_ACCESS, 0), oldAcl,
+      api, path, buildExplicitAccess(sidPtr, abi.REVOKE_ACCESS, 0), security,
       hasForeignGrant(oldAcl, sidPtr) ? { kind: 'keep' } : { kind: 'clear' },
-      descriptor, 'revokeWrite',
+      'revokeWrite',
     )
     return true
   })

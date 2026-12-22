@@ -49,6 +49,7 @@ import type {
   SessionRenameValue,
   SessionSelectModelRequest,
   SessionSelectModelValue,
+  SessionSetManagedModelRequest,
   SessionUpdateQueueRequest,
   SessionUpdateQueueValue,
   SessionRequestId,
@@ -191,6 +192,33 @@ export class SessionCommandController {
         )
       }
     })
+  }
+
+  /** Save a model on an allowed managed route and select it for the current Session. */
+  async setManagedModel(request: SessionSetManagedModelRequest): Promise<SessionSelectModelValue> {
+    const defaults = this.ctx.agentDefaultModel
+    if (!defaults.acceptsManagedPreference) throw new RemoteError('gateway/internal', 'Managed model selection is unavailable.', {})
+    const selected = { provider: request.provider ?? defaults.currentSelection().provider, model: request.model }
+    if (!defaults.allowsManagedProvider(selected.provider)) {
+      throw new RemoteError('session/model-unavailable', 'The provider is unavailable.', selected)
+    }
+    const agent = request.sessionId === undefined ? undefined : await this.resolveAgent(request.sessionId)
+    const save = async (): Promise<SessionSelectModelValue> => {
+      try {
+        await this.requireModel(selected)
+        await this.ctx.llm.resolveCallConfig(selected)
+        // Keep the route of any in-flight turn, including its tool continuations.
+        await agent?.whenIdle()
+        await defaults.saveSelection(selected)
+        await agent?.whenIdle()
+        agent?.model.select(selected)
+        return { selected }
+      } catch (error: unknown) {
+        if (remoteErrorOf(error) !== undefined) throw error
+        throw new RemoteError('session/model-unavailable', 'Could not select this model.', selected)
+      }
+    }
+    return agent === undefined ? save() : this.agents.serializeImageAdmission(agent, save)
   }
 
   /**

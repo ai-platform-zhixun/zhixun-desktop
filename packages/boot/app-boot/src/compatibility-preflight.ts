@@ -94,7 +94,9 @@ function preflight(
   if (profile === undefined) return { rows, blocked: false }
   if (parentURL === undefined) throw new Error('Profile compatibility preflight requires a resolution base')
   // A damaged permission file authorizes nothing, but it must not stop the profile from starting.
-  const { exemptions, warnings } = readProfileCompatibility(profile.dir)
+  const { exemptions, warnings } = profile.managed === undefined
+    ? readProfileCompatibility(profile.dir)
+    : { exemptions: {}, warnings: [] }
   for (const warning of warnings) process.stderr.write(`${warning}\n`)
   const includes = new Set<string>()
   /** Only a compatibility conflict denies a row; every other failure keeps the Loader's own diagnosis. */

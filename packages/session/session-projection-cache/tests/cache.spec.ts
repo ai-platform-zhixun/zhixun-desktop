@@ -258,6 +258,16 @@ afterEach(async () => {
 })
 
 describe('SessionProjectionCache write policy', () => {
+  it('removes the checkpoint and ignores a late deleted-Session write', async () => {
+    const { ctx, root, cache } = await harness()
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('deleted-checkpoint') })
+    await cache.write(session)
+    expect(await storedRows(root, session.id)).toBeDefined()
+    await cache.forgetDeletedSession(session.id)
+    await cache.write(session)
+    expect(await storedRows(root, session.id)).toBeUndefined()
+  })
+
   it('writes a durable checkpoint at turn/end (mandatory point)', async () => {
     const { ctx, root } = await harness()
     // The interval cannot substitute for the mandatory turn/end trigger.

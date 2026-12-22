@@ -75,6 +75,7 @@ export const StreamableHttpSchema = z.object({
   serverName: z.string().required().pattern(SERVER_NAME_PATTERN),
   url: z.string().required(),
   headers: z.dict(String).default({}),
+  rejectRedirects: z.boolean(),
   toolCallTimeoutMs: z.number().default(DEFAULT_TOOL_CALL_TIMEOUT_MS),
   startupTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS),
   closeTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(DEFAULT_CLOSE_TIMEOUT_MS),

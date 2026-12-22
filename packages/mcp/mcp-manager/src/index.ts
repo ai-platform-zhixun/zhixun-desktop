@@ -183,7 +183,11 @@ export default class McpServerManager extends TypertRemoteService {
    * @throws when the name is taken, the entry is invalid, or the manager is disposed.
    */
   register(name: string, entry: McpServerRegistration): () => void {
-    const resolved = ServerEntrySchema({ ...entry, enabled: true })
+    const { rejectRedirects, ...input } = entry
+    if (rejectRedirects && input.transport !== 'streamable-http') {
+      throw new Error('mcp-manager: redirect refusal requires an HTTP transport')
+    }
+    const resolved: ResolvedEntry = { ...ServerEntrySchema({ ...input, enabled: true }), ...(rejectRedirects ? { rejectRedirects } : {}) }
     const dispose = this.ctx.effect(() => {
       if (this.stopped) throw new Error('mcp-manager: the manager is disposed')
       if (Object.hasOwn(this.config.servers.get(), name) || this.registrations.has(name)) {
@@ -657,6 +661,7 @@ export default class McpServerManager extends TypertRemoteService {
       url: entry.url,
       headers: { ...entry.headers },
       ...shared,
+      ...(entry.rejectRedirects ? { rejectRedirects: true, expandTemplates: false } : {}),
     }, path)
   }
 }

@@ -1,0 +1,28 @@
+# For an internal deployment, replace the rows with these IDs in the bundled
+# apps/desktop/resources/desktop-pilot.patch.yml before building the installer.
+# Employees enter their LiteLLM-issued Key in the welcome or Account Key settings.
+- id: llm-pi-ai
+  config:
+    providers:
+      dce-litellm:
+        displayName: 企业模型
+        api: openai-completions
+        baseURL: http://172.55.209.31:8780/v1
+        apiKeyEnv: DCE_LITELLM_API_KEY
+        listModelsWithoutKey: true
+        models:
+          - id: dsv4
+            name: dsv4
+          - id: qwen3.8-27b
+            name: qwen3.8-27b
+          - id: qwen35-9b
+            name: qwen35-9b
+- id: agent-default-model
+  config:
+    provider: dce-litellm
+    model: dsv4
+    managedPreferenceFile: selected-model.json
+- id: ui-model-selection
+  disabled: false
+- id: ui-settings-models
+  disabled: true

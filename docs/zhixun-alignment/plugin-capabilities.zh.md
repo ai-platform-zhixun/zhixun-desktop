@@ -2,6 +2,8 @@
 
 [English](plugin-capabilities.md) | 中文
 
+本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [底座定制清单](base-customizations.zh.md) · [宿主接口清单](host-interfaces.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
 
 从 P01 至 P14 查 12 个源码目录。预装指标准清单选中的包族，随包指同一制品或依赖。选装指未列入标准清单，仍要核对实际可分发范围。联动须可缺省。运行与偏好记录源码声明。原版指另有企业适配的参考实现。开发和样品不推断已部署。涉及 U 的行含本地增量，先对照版本页。
@@ -209,3 +211,8 @@
 | K153 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ELECTRON` | 显式引擎优先，检查嵌入模式及缺失错误 |
 | K154 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_FONT_DIR` | 有值才传入字体目录，测离线回退 |
 | K155 | P08 U01 | 开发 | `plugin/plugins/zx-office/src/word-selection.ts` | `ReadScope` | 迁移后复验选区范围、混排和时间限定词，不能推断已含各分支修复 |
+| K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 四个原包的宿主范围不含目标版，侧栏另有导入迁移。隔离组装后仍须验收，未改原包 |
+| K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 |
+| K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 |
+| K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选启用新宿主，复查旧数据及条目隔离 |
+| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体候选启用新宿主，单独检查 Windows 离线 worker |

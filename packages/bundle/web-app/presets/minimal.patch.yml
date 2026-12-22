@@ -11,7 +11,15 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a helpful software engineer assistant.
+              prefix: !!js >-
+                (() => {
+                  const prompt = ctx.get('systemPrompt');
+                  if (prompt?.hasCustomHarnessIdentity) return "{{harness_identity}}";
+                  const product = prompt?.productName;
+                  return product && product !== 'DeepSeek Harness'
+                    ? "You are a helpful software engineer assistant in " + product + ". When introducing yourself, use this product identity."
+                    : "You are a helpful software engineer assistant.";
+                })()
               complete: true
               includeRuntimeContext: false
           - id: tool-fs

@@ -12,7 +12,7 @@ LangString decompressionFailed ${LANG_ENGLISH} "Payload extraction failed"
 !macroend
 !ifdef SOURCE_DLL
   LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
-  !include "..\..\installer\strings.nsh"
+  !include "${STRINGS_FILE}"
   !define DSH_INSTALLER_LOG_DIR "${REPORT_DIR}"
   !include "..\..\scripts\installer.nsh"
 !else

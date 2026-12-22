@@ -255,6 +255,34 @@
   }
 }
 
+/* Keep setting values, errors, confirmations and user content in the desktop UI. */
+.options[data-zhixun-settings] [data-settings-description] {
+  display: none;
+}
+
+/* The installed sidebar and skills plugins predate data-settings-description.
+   Their secondary dialogs are portalled to body, outside the options column. */
+.options[data-zhixun-settings='better-sidebar'] :is(
+  [class$='_intro'], [class$='_versionBadge'], [class$='_desc'], [class$='_groupHint'],
+  [class$='_cardDesc'], [class$='_orderDesc']
+),
+body:has(.options[data-zhixun-settings='better-sidebar']) [role='dialog'][class*='_popupDialog'] :is(
+  p[class*='_description_'], [class$='_desc'], [class$='_commitModelDesc']
+),
+.options[data-zhixun-settings='skills-manager'] [class~='dssm-cat-note'],
+body:has(.options[data-zhixun-settings='skills-manager']) [role='dialog'] [class~='dssm-form'] [class~='dssm-help'] {
+  display: none;
+}
+
+/* Examples in labelled fields only. Search and unlabelled editor fields keep their names. */
+.options[data-zhixun-settings='better-sidebar'] textarea[class$='_cssTextArea']::placeholder,
+body:has(.options[data-zhixun-settings='better-sidebar']) [role='dialog'][class*='_popupDialog']
+  :is([class$='_patternsAdd'], [class$='_typedInput']) input::placeholder,
+body:has(.options[data-zhixun-settings='skills-manager']) [role='dialog'] [class~='dssm-field']
+  :is(input, textarea)::placeholder {
+  opacity: 0;
+}
+
 /* Options area (figma Options 501:29983): pad (24,0,24,24), scrolls. */
 .options {
   grid-area: options;

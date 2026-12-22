@@ -92,6 +92,41 @@ it('lets other plugins open sign-in from a click and withdraws the entry on unlo
   expect(c.ctx.get('accountSignIn')).toBeUndefined()
 }, 60_000)
 
+withoutAccountAccess('lists the pilot key above General in the native account seat without a platform account', async ({ start }) => {
+  vi.stubGlobal('dshDesktop', { employeeKey: { read: vi.fn(), save: vi.fn() } })
+  const c = await start()
+  const sections = c.ctx.slots.entries('settings.section')
+  const keys = sections.filter(entry => entry.options.id === 'account')
+  expect(keys).toHaveLength(1)
+  expect(resolveSlotLabel(keys[0]!.options.label)).toBe('Account Key')
+  expect(sections.indexOf(keys[0]!)).toBeLessThan(sections.findIndex(entry => entry.options.id === 'general'))
+}, 60_000)
+
+it('uses the original Account Key as the only credential entry when employee identity is available', async ({ start }) => {
+  const employeeKey = { read: vi.fn(), save: vi.fn() }
+  const employeeIdentity = { status: vi.fn() }
+  vi.stubGlobal('dshDesktop', { employeeKey, employeeIdentity })
+  const c = await start()
+  const sections = c.ctx.slots.entries('settings.section')
+  const accountKeySection = sections.find(entry => entry.options.id === 'account')!
+
+  expect(resolveSlotLabel(accountKeySection.options.label)).toBe('Account Key')
+  expect(injectedOf(accountKeySection)).toEqual({ employeeKey })
+  expect(sections.some(entry => entry.options.id === 'employee-model-key' || entry.options.id === 'enterprise-sign-in')).toBe(false)
+  expect(c.ctx.slots.entries('settings.launcher')[0]!.inject!()).toMatchObject({ employeeIdentity })
+}, 60_000)
+
+it('keeps the employee key and launcher free of official account onboarding and quota screens', async ({ start }) => {
+  vi.stubGlobal('dshDesktop', { employeeKey: { read: vi.fn(), save: vi.fn() } })
+  const c = await start()
+  expect(c.ctx.slots.entries('settings.launcher')).toHaveLength(1)
+  expect(c.ctx.slots.entries('settings.section').some(entry => entry.options.id === 'account')).toBe(true)
+  expect(c.ctx.slots.entries('settings.models.sign-in')).toHaveLength(0)
+  expect(quotaNoticeEntry(c)).toBeUndefined()
+  expect(platformHostEntry(c)).toBeUndefined()
+  expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-onboarding')).toBe(false)
+}, 60_000)
+
 it('claims account balance notices from the frame-wide quota chain and declines generic quota', async ({ start }) => {
   vi.stubGlobal('dshDesktop', {})
   const c = await start()

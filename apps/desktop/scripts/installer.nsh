@@ -2,6 +2,10 @@
 !include "${__FILEDIR__}\restart-banner.nsh"
 !include "FileFunc.nsh"
 !define INSTALLER_SOURCE_DIR "${__FILEDIR__}\..\installer"
+; The Windows pilot builds its installer assets in a private directory per run.
+!if /FileExists "$%DSH_DESKTOP_TARGET_BUILD_DIR%\installer-ui\strings.nsh"
+  !define /ifndef INSTALLER_BUILD_DIR "$%DSH_DESKTOP_TARGET_BUILD_DIR%\installer-ui"
+!endif
 !define /ifndef INSTALLER_BUILD_DIR "${__FILEDIR__}\..\.desktop-build\targets\win-x64\installer-ui"
 
 ManifestDPIAware true
@@ -45,6 +49,14 @@ ManifestDPIAware true
   !insertmacro setInstallModePerUser
   StrCpy $hasPerMachineInstallation 0
   StrCpy $hasPerUserInstallation 1
+  !ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
+    ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    StrCpy $1 $0 2
+    ${If} $0 == ""
+    ${OrIf} $1 == "C:"
+      StrCpy $INSTDIR "${DCE_HARNESS_DEFAULT_INSTALL_DIR}"
+    ${EndIf}
+  !endif
   StrCpy $InstallerPath $INSTDIR
   StrCpy $InstallerTheme "auto"
   ${GetParameters} $0
@@ -96,7 +108,11 @@ ManifestDPIAware true
 !macro customUnInstall
   Call un.BeginCleanup
   Call un.CleanRegistration
-  Call un.CleanData
+  !ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
+    Call un.PreservePilotData
+  !else
+    Call un.CleanData
+  !endif
 !macroend
 
 !macro customPageAfterChangeDir

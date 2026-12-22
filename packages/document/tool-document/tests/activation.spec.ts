@@ -109,6 +109,21 @@ async function callable(ctx: Context, agent: Agent): Promise<string[]> {
 }
 
 describe('Office skill admission', () => {
+  it('scopes Zhixun document readers to the authorized Agent after skill invocation', async () => {
+    vi.stubEnv('DSH_ZHIXUN_SKILL_LIBRARY', '1')
+    vi.stubEnv('DSH_PRIMARY_RUNTIME', tmpdir())
+    onTestFinished(() => { vi.unstubAllEnvs() })
+    const { ctx, agent } = await harness([response()])
+    const other = (await ctx.agents.create({ sessionId: brandString<SessionId>(randomUUID()) })).agent
+    expect(ctx.tools.get('office_pdf_read', agent)).toBeUndefined()
+    await turn(agent, '/office')
+    for (const name of ['office_pdf_read', 'office_workbook_query']) {
+      expect(ctx.tools.get(name, agent)?.name).toBe(name)
+      expect(ctx.tools.get(name, other)).toBeUndefined()
+    }
+    expect(ctx.tools.get('office_edit_xlsx', agent)?.name).toBe('office_edit_xlsx')
+  })
+
   it.each(SKILLS)('admits all tools on the step after the model loads %s', async (name) => {
     const { agent, adapter } = await harness([response('skill', { name }), response()])
     await turn(agent)

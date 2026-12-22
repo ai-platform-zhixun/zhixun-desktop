@@ -3,7 +3,7 @@ import { officePackageDirectories } from '../../../scripts/libreoffice-packages.
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
 import { X509Certificate } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
@@ -22,17 +22,23 @@ import {
   scrubWindowsSigningEnvironment,
 } from './windows-sign.mjs'
 import {
-  resolveDesktopAutoUpdateConfig,
+  resolveDesktopAutoUpdateConfig, resolveEnterpriseDesktopUpdateFeed,
   resolveDesktopUpdateChannel,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
+import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { prepareOfficeFonts } from './office-font-resources.mjs'
+import { officeReaderResources } from './office-reader-resources.mjs'
+import { basicOfficeOverlay } from './basic-office-overlay.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
+import { readEnterpriseMarketPackageSettings, writeEnterpriseMarketResource } from './enterprise-market-deployment.mjs'
+import { marketDeploymentDigest, serializeMarketDeployment } from '../src/enterprise-market/deployment.ts'
 import {
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
@@ -53,7 +59,6 @@ export function createElectronBuilderConfig(
   hostArch = process.arch,
   preparedRuntime = undefined,
 ) {
-  const appId = resolveDesktopAppId(env)
   const targetPlatform = env.DSH_DESKTOP_TARGET_PLATFORM
   const resolvedPlatform = targetPlatform ?? hostPlatform
   const resolvedArch = env.DSH_DESKTOP_TARGET_ARCH ?? hostArch
@@ -61,6 +66,13 @@ export function createElectronBuilderConfig(
     throw new Error('desktop package: DSH_DESKTOP_UNSIGNED must be 0 or 1')
   }
   const unsigned = env.DSH_DESKTOP_UNSIGNED === '1'
+  const pilot = resolveDesktopPilotPackage(env, resolvedPlatform, unsigned)
+  const enterpriseUpdate = pilot !== undefined && !unsigned && env.DSH_DESKTOP_ENTERPRISE_UPDATE === '1'
+  const enterpriseFeed = enterpriseUpdate ? resolveEnterpriseDesktopUpdateFeed(env, resolvedPlatform, resolvedArch) : undefined
+  const marketDeployment = enterpriseUpdate ? readEnterpriseMarketPackageSettings(env) : undefined
+  const appId = pilot?.appId ?? resolveDesktopAppId(env)
+  const pilotAssets = pilot === undefined ? undefined : fileURLToPath(new URL('../resources/dce-harness/', import.meta.url))
+  const windowsIcon = pilotAssets === undefined ? fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)) : join(pilotAssets, 'icon.ico')
   const skipNotarization = env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION === '1'
   if (env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION)) {
     throw new Error('desktop package: DSH_DESKTOP_MACOS_SKIP_NOTARIZATION must be 0 or 1')
@@ -68,11 +80,20 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
-  const policy = !packagesWindows && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
+  const policy = enterpriseFeed ? { origin: enterpriseFeed.origin, allowedPageOrigins: [enterpriseFeed.origin], authentication: 'anonymous' }
+    : pilot !== undefined || (!packagesWindows && unsigned) ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
+  const edition = pilot !== undefined && resolvedPlatform === 'win32' && env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined
+    ? JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition : undefined
+  const basicOffice = edition === 'basic-office'
+  // The local preview uses the same readers but keeps the host's configured models.
+  const previewReaders = edition === 'integrated-preview' && env.DSH_DESKTOP_UNSIGNED === '1'
+  const officeFonts = basicOffice || previewReaders ? prepareOfficeFonts(env, buildPaths.root) : undefined
+  const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
+  const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
   let primaryRuntimeDestination
   let dshDestination
@@ -108,7 +129,7 @@ export function createElectronBuilderConfig(
   if (windowsSigner !== undefined) {
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
-  const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
+  const update = unsigned ? undefined : enterpriseFeed ?? resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
@@ -117,31 +138,48 @@ export function createElectronBuilderConfig(
   const packaged = resolveDesktopBuildCommit(env)
   return {
     appId,
-    protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
+    protocols: pilot?.protocols ?? [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
     extraMetadata: {
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
+      ...pilot?.metadata,
+      ...(marketDeployment === undefined ? {} : { dshEnterpriseMarketDeploymentDigest: marketDeploymentDigest(serializeMarketDeployment(marketDeployment)) }),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
-    productName: 'DeepSeek Harness',
+    productName: pilot?.productName ?? 'DeepSeek Harness',
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: enterpriseUpdate ? 'DCE SUPER HARNESS-${version}.exe'
+      : pilot?.installerName ?? `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,
     electronFuses: { runAsNode: true },
     beforeBuild: async () => {
       if (resolvedPlatform !== 'win32') return true
+      if (basicOffice) {
+        await mkdir(join(buildPaths.root, 'basic-office'), { recursive: true })
+        const original = await readFile(pilotOverlay, 'utf8')
+        await writeFile(selectedPilotOverlay, basicOfficeOverlay(original, {
+          baseURL: env.ZHIXUN_LITELLM_BASE_URL,
+          model: env.ZHIXUN_LITELLM_MODEL,
+        }))
+      }
       await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         fileURLToPath(new URL('./prepare-windows-installer.ps1', import.meta.url)),
-        '-OutputDirectory', join(buildPaths.root, 'installer-ui')], {
+        '-OutputDirectory', join(buildPaths.root, 'installer-ui'),
+        ...(pilotAssets === undefined ? [] : ['-BrandAssetsDirectory', pilotAssets])], {
         env: scrubWindowsSigningEnvironment(env), windowsHide: true,
       })
-      await writeFile(join(buildPaths.root, 'installer-ui', 'strings.nsh'), renderInstallerStrings(readInstallerLocales()), 'utf8')
+      const defaultInstallDirectory = pilot === undefined ? ''
+        : `!define DCE_HARNESS_DEFAULT_INSTALL_DIR "${pilot.defaultInstallDirectory}"\n`
+      const releaseVersionKey = enterpriseFeed === undefined ? '' :
+        (await import('./enterprise-installer-version-key.mjs')).enterpriseInstallerVersionKey(buildPaths.dsh, enterpriseFeed.channel)
+      await writeFile(join(buildPaths.root, 'installer-ui', 'strings.nsh'),
+        defaultInstallDirectory + renderInstallerStrings(readInstallerLocales(), pilot?.productName) + releaseVersionKey, 'utf8')
       if (windowsSigner !== undefined) {
         await windowsSigner({ path: join(buildPaths.root, 'installer-ui', 'window-frame.dll'), hash: 'sha256', isNest: false })
       }
@@ -171,9 +209,16 @@ export function createElectronBuilderConfig(
     asarUnpack: unpack,
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
-      { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
+      ...(basicOffice || previewReaders ? officeReaderResources() : []),
+      ...(officeFonts ? [officeFonts] : []),
+      ...(pilot === undefined ? [] : [{
+        from: selectedPilotOverlay,
+        to: 'desktop-pilot.patch.yml',
+      }]),
+      ...(pilotAssets === undefined ? [] : [{ from: join(pilotAssets, 'mark.gif'), to: 'mark.gif' }]),
+      { from: pilotAssets === undefined ? windowsIcon : join(pilotAssets, 'icon.png'), to: 'icon.png' },
       // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
-      ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
+      ...(packagesWindows ? [{ from: pilotAssets === undefined ? fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)) : windowsIcon, to: 'tray.ico' }] : []),
     ],
     mac: {
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
@@ -217,6 +262,7 @@ export function createElectronBuilderConfig(
     afterPack: async context => {
       const { verifyDesktopRuntime } = await import('../lib/types/runtime-tree.js')
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+      if (marketDeployment !== undefined) await writeEnterpriseMarketResource(resourcesDir, marketDeployment)
       if (resolvedPlatform === 'darwin' && update !== undefined) {
         await writeMacOSAppUpdateConfig(resourcesDir, resolveMacOSAppUpdateFeed(context.packager.config.publish),
           context.packager.appInfo.updaterCacheDirName)
@@ -255,7 +301,7 @@ export function createElectronBuilderConfig(
       )
     },
     win: {
-      icon: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)),
+      icon: windowsIcon,
       forceCodeSigning: !unsigned,
       signtoolOptions: {
         sign: windowsSigner,
@@ -274,6 +320,7 @@ export function createElectronBuilderConfig(
       target: ['AppImage'],
     },
     nsis: {
+      ...(pilotAssets === undefined ? {} : { installerIcon: windowsIcon, uninstallerIcon: windowsIcon }),
       uninstallDisplayName: '${productName}',
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
@@ -283,7 +330,7 @@ export function createElectronBuilderConfig(
       allowElevation: false,
       allowToChangeInstallationDirectory: false,
       installerLanguages: readInstallerLocales().map(locale => locale.id),
-      differentialPackage: true,
+      differentialPackage: pilot === undefined,
     },
     detectUpdateChannel: false,
     publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],

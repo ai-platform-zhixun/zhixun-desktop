@@ -27,13 +27,15 @@ English | [中文](README.zh.md)
 
 The shipped Web bundle mounts this plugin as its `harness-dev-context` row. Disable that row in a profile patch when the agent should not learn the harness checkout or GUI URL. The plugin takes no configuration and activates only where every injected service exists: `systemPrompt`, `sessionProjections`, and the `webApp` service of the Web runtime, so `--help` and non-Web compositions never mount it.
 
+The current checkout and interface guidance use `productName` from the [system prompt configuration](../../core/system-prompt/README.md#configure-the-prompt). A custom product name applies to new requests from earlier Sessions too. Their existing events stay intact.
+
 ### What the model gets
 
 Two system-prompt sections explain that the checkout differs from the working directory and that "this page" means this GUI, together with the GUI update contract. Two runtime-context lines state the current values: the installation root four directories above this package, and the Web GUI's advertised URL from `webApp.getAdvertisedUrl()`, the same value as `DSH_WEB_URL` and the startup URL. Runtime context follows the shared snapshot rules: an unchanged value adds nothing, and a changed one appends a snapshot before the step's input instead of rewriting earlier messages.
 
 ### Sessions from earlier releases
 
-Earlier releases embedded both values in the system prompt. When a Session's latest nonempty system prompt still contains those exact paragraphs, the sections repeat them verbatim, old values included, so upgrading and later port or checkout changes leave that Session's prompt byte-identical; the runtime-context lines still give the current values. Text that only resembles an earlier paragraph receives the current guidance.
+Earlier releases embedded both values in the system prompt. With the default product name, a Session whose latest nonempty system prompt still contains those exact paragraphs receives them verbatim, old values included. The runtime-context lines give the current values. Text that only resembles an earlier paragraph receives the current guidance.
 
 -----
 

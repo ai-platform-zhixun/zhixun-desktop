@@ -2,6 +2,8 @@
 
 English | [中文](host-interfaces.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Base customizations](base-customizations.md) · [Plugin capabilities](plugin-capabilities.md) · [Versions](versions.md) · [Maintenance](maintenance.md)
 
 Check providers and consumers against current code. Host covers desktop services and internal calls. Plugins provide or register plugin entries. Optional integration requires a fallback check. Assembly only establishes manifest relationships. Verify Web and service entries per environment. Pending entries require matching versions. Internal methods carry no implicit public SDK guarantee.
@@ -132,3 +134,6 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | H071 | U01 U06 | Pending | `plugin/plugins/zx-office/src/office-start.ts` | `exchangeOfficeWebTicket` | Exchange ticket for tab proof and test expiry, revocation and origin |
 | H072 | S05 S03 | Service | `server/src/store.ts` | `parseTerminalVersions` | Parse reported versions. Never infer missing installations |
 | H073 | P07 U01 A05 | Pending | `plugin/plugins/zx-office/src/history-client.ts` | `@zx-build/dsh` | History type uses an internal host path. Verify alias, build and runtime before treating it as public |
+| H074 | P02 D03 A06 | Host | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `@deepseek-ai/dsh-session-store` | Resolve foldSurface from the store and isSurfaceEligibleType from Session types. Stop on an unexpected input |
+| H075 | P11 C03 | Host | `desktop/packages/core/tools/src/contracts.ts` | `normalizeArguments` | Normalize before policy, preserve original calls, expose sibling names only and reject simultaneous confirmation and delivery |
+| H076 | B01 B03 | Host | `desktop/packages/document/tool-document/src/index.ts` | `enableReaders` | Only the active Office session receives the reader tools |

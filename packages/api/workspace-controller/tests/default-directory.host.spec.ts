@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NativeCommandRunner } from '@deepseek-ai/dsh-native-command'
-import { defaultWorkspaceDirectory, validateDocumentsDirectory } from '../src/default-directory.ts'
+import { defaultWorkspaceDirectory, validateDefaultWorkspaceParentName, validateDocumentsDirectory } from '../src/default-directory.ts'
 
 describe('system Documents directory', () => {
   it.each([
@@ -19,6 +19,17 @@ describe('system Documents directory', () => {
     await expect(defaultWorkspaceDirectory('/documents', new AbortController().signal, { platform: 'linux', run }))
       .resolves.toBe('/documents/deepseek-harness/default-workspace')
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it('places the product folder in the Windows account Documents directory', async () => {
+    const run: NativeCommandRunner = async () => ({ stdout: 'D:\\Documents\r\n', stderr: '' })
+    await expect(defaultWorkspaceDirectory(undefined, new AbortController().signal, {
+      platform: 'win32', run, parentName: 'DCE SUPER HARNESS',
+    })).resolves.toBe('D:\\Documents\\DCE SUPER HARNESS\\default-workspace')
+  })
+
+  it.each(['', '..', 'a/b', 'a\\b', 'NUL.txt', 'folder.'])('rejects an unsafe product folder name %j', (name) => {
+    expect(() => validateDefaultWorkspaceParentName(name)).toThrow('valid folder name')
   })
 
   it.each(['', '\r\n', '/home/a\n'])('rejects an unavailable XDG directory %j', async (stdout) => {

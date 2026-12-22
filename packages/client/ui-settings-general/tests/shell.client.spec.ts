@@ -48,6 +48,15 @@ const PRODUCT_ONBOARDING: readonly { id: string; order: number }[] = [
 ]
 
 describe('ui-settings-general shell', () => {
+  it('places the desktop personal section immediately after general settings', async ({ start }) => {
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, personal: { read: vi.fn(), save: vi.fn(), onIdentityChange: vi.fn() } })
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const client = await start()
+    const rows = injectedOf(client).hooks.sections.getSnapshot()
+    expect(rows.map(row => row.id)).toEqual(['general', 'my-zhixun', 'models', 'agent-presets'])
+    expect(rows[1]?.label).toBe('我的智询')
+  }, COLD_BOOT_TIMEOUT_MS)
+
   it('shares one carrier subscription between both update locations and releases it on unload', async ({ start }) => {
     const initial = Promise.withResolvers<DesktopUpdatePresentation>()
     let publish: ((state: DesktopUpdatePresentation) => void) | undefined

@@ -1,0 +1,37 @@
+/* Local palette for light worktable pages. The upstream dShell CSS stays intact. */
+:root:has(> body > .dshell-theme-light) { color-scheme: light; }
+body:has(> .dshell-theme-light) { background: #f4f6fa; }
+
+.dshell-theme-light {
+  color-scheme: light;
+  --dsw-alias-bg-base: #f4f6fa;
+  --dsw-alias-fill-l1: #fff;
+  --dsw-alias-label-primary: #20252f;
+  --dsw-alias-label-secondary: #4f5b70;
+  --dsw-alias-label-tertiary: #596579;
+  --dsw-alias-border-l1: #d7dee9;
+  --dsw-alias-border-l2: #a5b1c3;
+  --dsw-alias-state-accent-primary: #245bb4;
+  --dshell-chart-track: #e3e8f0;
+  --dshell-chart-green: #1a7445;
+  --dshell-chart-blue: #245bb4;
+  --dshell-chart-amber: #985700;
+  --dshell-chart-teal: #0d766f;
+  --dshell-chart-purple: #7143b4;
+  --dshell-chart-slate: #55637a;
+  --dshell-chart-pink: #a2336f;
+  --dshell-chart-orange: #984b12;
+  --dshell-chart-trend: #20252f;
+  --dshell-chart-threshold: #8b4800;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+}
+
+.dshell-theme-light .dshell-donutCenter { background: var(--dsw-alias-fill-l1); }
+.dshell-theme-light .dshell-badgeDone { color: var(--dshell-chart-green); border-color: #b3d3bf; }
+.dshell-theme-light .dshell-badgeWait { color: var(--dshell-chart-amber); border-color: #e0c6a4; }
+.dshell-theme-light .dshell-badgeDone::before,
+.dshell-theme-light .dshell-badgeWait::before { background: currentColor; box-shadow: none; }
+.dshell-theme-light .dshell-statDelta { color: var(--dshell-chart-green); }
+.dshell-theme-light .dshell-progress { background: var(--dshell-chart-track); }
+.dshell-theme-light .dshell-progressBar { background: var(--dshell-chart-green); }

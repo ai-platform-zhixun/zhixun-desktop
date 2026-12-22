@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { DESKTOP_HOST_RUNTIME_FILES, DESKTOP_PACKAGES_DIR } from '../src/core-package-set.ts'
 import {
   assertDesktopHostPackageFiles,
+  assertOfflinePlugin,
   prepareDesktopPackageSet,
   selectDesktopPackageClosure,
   type PackedDesktopPackage,
@@ -14,6 +15,21 @@ import {
 function packed(name: string, manifest: Record<string, unknown> = {}): PackedDesktopPackage {
   return { tarball: `${name}.tgz`, manifest: { name, version: '1.0.0', ...manifest } }
 }
+
+describe('offline plugin delivery', () => {
+  it('rejects runtime package locators and installation hooks on plugins and companion archives', () => {
+    for (const hook of ['install', 'preinstall', 'postinstall', 'prepare']) {
+      expect(() => assertOfflinePlugin({ scripts: { [hook]: 'node setup.js' } })).toThrow(/installation hook/)
+    }
+    for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      for (const locator of ['https://cdn.invalid/editor.tgz', 'file:../local', 'git+https://example.invalid/lib', 'latest']) {
+        expect(() => assertOfflinePlugin({ [section]: { editor: locator } })).toThrow(/local version/)
+      }
+    }
+    expect(() => assertOfflinePlugin({ scripts: { build: 'node build.mjs' },
+      dependencies: { editor: '1.0.0+zx.1' }, peerDependencies: { react: '18.3.1', host: '*' } })).not.toThrow()
+  })
+})
 
 describe('desktop package-set selection', () => {
   afterEach(() => {
@@ -67,6 +83,24 @@ describe('desktop package-set selection', () => {
     expect(() => selectDesktopPackageClosure(new Map([
       ['@deepseek-ai/dsh', packed('@deepseek-ai/dsh')],
     ]), { platform: 'win32', arch: 'x64' })).toThrow(/omit @deepseek-ai\/dsh-desktop-host/u)
+  })
+
+  it('selects the approved local workbench only when it is a Windows pilot build input', () => {
+    const available = new Map<string, PackedDesktopPackage>([
+      ['@deepseek-ai/dsh', packed('@deepseek-ai/dsh', { version: '0.2.2-rc.5' })],
+      ['@deepseek-ai/dsh-desktop-host', packed('@deepseek-ai/dsh-desktop-host')],
+      ['@zhixun/dev-workbench', packed('@zhixun/dev-workbench', {
+        version: '0.33.0', engines: { dsh: '0.2.2-rc.5' },
+        dsh: { bundle: { patch: './cordis.patch.yml' } },
+      })],
+    ])
+    const windows = { platform: 'win32', arch: 'x64' } as const
+    expect(selectDesktopPackageClosure(available, windows).map(item => item.manifest.name))
+      .not.toContain('@zhixun/dev-workbench')
+    expect(selectDesktopPackageClosure(available, windows, ['@zhixun/dev-workbench']).map(item => item.manifest.name))
+      .toContain('@zhixun/dev-workbench')
+    expect(() => selectDesktopPackageClosure(available, { platform: 'darwin', arch: 'arm64' }, ['@zhixun/dev-workbench']))
+      .toThrow(/Windows x64/)
   })
 
   it('leaves independently published Office packages to npm resolution', () => {

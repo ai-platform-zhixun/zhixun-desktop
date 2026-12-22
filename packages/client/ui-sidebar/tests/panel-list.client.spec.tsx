@@ -337,6 +337,31 @@ describe('sidebar global panels', () => {
 describe('sidebar launcher pins', () => {
   const PINS_KEY = 'dsh.slot.manual-order.sidebar.panellist.v1'
 
+  it('keeps skills and schedules in the desktop pilot and opens other panels from More', async () => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    document.head.append(marker)
+    try {
+      const { runtime, locale, layout, view } = await bench()
+      await mountPanels(runtime, locale)
+      await mountPanel(runtime, { id: SCHEDULES, heading: 'Automation content', label: 'Automation', order: 0 })
+      await mountPanel(runtime, { id: 'skills-manager' as MainPanelId, heading: 'Skills content', label: 'Skills', order: 30 })
+      await mountProbeActions(runtime)
+      const navigation = within(await view.findByRole('navigation', { name: 'Global panels' }))
+      expect(navigation.getAllByRole('button').map(row => row.getAttribute('aria-label'))).toEqual(['Skills', 'Automation', 'More'])
+      fireEvent.click(navigation.getByRole('button', { name: 'More' }))
+      const menu = within(view.getByRole('menu'))
+      expect(menu.getByRole('menuitem', { name: 'Pin Alpha panel' })).toBeTruthy()
+      expect(menu.getByRole('menuitem', { name: 'Unpin Skills' })).toBeTruthy()
+      fireEvent.click(menu.getByRole('menuitem', { name: 'Open Alpha panel' }))
+      expect(layout.selectPanel).toHaveBeenLastCalledWith(ALPHA)
+      expect(navigation.queryByRole('button', { name: 'Alpha panel' })).toBeNull()
+      expect(menu.getByRole('menuitem', { name: 'Open Alpha panel' }).getAttribute('aria-current')).toBe('page')
+    } finally {
+      marker.remove()
+    }
+  })
+
   it('ignores stored unpinned panels and shows all registered launchers', async () => {
     localStorage.setItem(PINS_KEY, JSON.stringify({ unpinned: [ALPHA, BETA, PLUGINS, 'removed-plugin'] }))
     const { runtime, locale, view } = await bench()

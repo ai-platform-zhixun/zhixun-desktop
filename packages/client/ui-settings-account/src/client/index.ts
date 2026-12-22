@@ -19,10 +19,11 @@ import { authorizeUrlWithTheme } from './authorize-url.ts'
 import { BrowserLogin } from './browser-login.ts'
 import { AccountOnboarding } from './AccountOnboarding.tsx'
 import { AccountPlatformHost, type AccountPlatformHostInjected } from './AccountPlatformHost.tsx'
-import { AccountMenu } from './AccountMenu.tsx'
+import { AccountMenu, type EmployeeIdentityBridge } from './AccountMenu.tsx'
 import { AccountNotices } from './AccountNotices.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
+import { EmployeeKeySection, type EmployeeKeyBridge } from './EmployeeKeySection.tsx'
 import { accountClientMetadata } from './client-metadata.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type AccountKey } from './locales.ts'
 import { AccountQuotaNotice, type AccountQuotaNoticeInjected } from './AccountQuotaNotice.tsx'
@@ -59,12 +60,17 @@ export const inject = [
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
+  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
+  const employeeKey = dshDesktop?.employeeKey
+  const showDesktopOnboarding = desktop && employeeKey === undefined
+  const localUserName = desktop && typeof document !== 'undefined'
+    ? document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-local-user"]')?.content : undefined
   ctx.effect(() => ctx.locale.register('settings.account', { en, zh, ja, es, fr, de, ru, pt }), 'account: dictionaries')
   const t = ctx.locale.bind('settings.account')
   const page = globalThis as Partial<Record<typeof CONTACT_CONFIG_GLOBAL, unknown>>
   const config = ContactConfig(page[CONTACT_CONFIG_GLOBAL] ?? {})
   let snapshot: AccountSnapshot = {
-    view: undefined, details: undefined, avatar: undefined, failed: false, loginVisible: false, desktopOnboardingVisible: desktop,
+    view: undefined, details: undefined, avatar: undefined, failed: false, loginVisible: false, desktopOnboardingVisible: showDesktopOnboarding,
   }
   // Desktop main opens the authorization page natively; a plain browser opens it in a tab it owns.
   const browser = new BrowserLogin(url => authorizeUrlWithTheme(url, ctx.theme.getTheme().active.colorScheme))
@@ -265,7 +271,23 @@ export function apply(ctx: Context): void {
       throw result.error
     },
   }
-  if (desktop) {
+  const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
+  const employeeIdentity = dshDesktop?.employeeIdentity
+  const launcherOperations = launcherName === undefined && employeeIdentity === undefined
+    ? operations
+    : { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
+        ...(employeeIdentity === undefined ? {} : { employeeIdentity }) }
+  ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
+    name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
+  }, AccountMenu)))
+  if (employeeKey !== undefined) {
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section', id: 'account', order: -10, label: () => t('employeeKeyNav'),
+      locale: 'settings.account', inject: () => ({ employeeKey }),
+    }, EmployeeKeySection))
+    return
+  }
+  if (showDesktopOnboarding) {
     const controller = new DesktopOnboardingController(
       ctx.configForms.get<OnboardingSettings>(DESKTOP_ONBOARDING_NAMESPACE),
       ctx.configForms.get<{ transcriptView?: TranscriptViewMode | null; performanceUsage: 'compact' | 'detailed' }>('ui-chat'),
@@ -320,9 +342,6 @@ export function apply(ctx: Context): void {
       }),
     }, AccountPlatformHost))
   }
-  ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
-    name: 'settings.launcher', locale: 'settings.account', inject: () => operations,
-  }, AccountMenu)))
   ctx.remoteAccess.whenAccess('account/watch', () => {
     const withdraw = ctx.reflect.provide('accountSignIn', { open: () => { void operations.start().catch((_shownInDialog: unknown) => {
       // start() already published loginFailed, which the sign-in dialog renders for this attempt.

@@ -8,6 +8,9 @@
     "src"
   ],
   "references": [
+    { "path": "../../sandbox/sandbox-policy" },
+    { "path": "../../deliverables/tool-present" },
+    { "path": "../../core/system-prompt" },
     {
       "path": "../../util/brand"
     },

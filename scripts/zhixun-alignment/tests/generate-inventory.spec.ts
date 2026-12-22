@@ -9,7 +9,7 @@ test('tracks both ends of renames, excludes plugins and accounts for upstream de
     ['apps/after', 'renamed', true], ['apps/x', 'modified', true],
     ['package.json', 'modified', false], ['packages/y', 'added', false], ['vendor/z', 'deleted', false],
   ])
-  assert.equal(rows[0].from, 'apps/before')
-  assert.equal(rows[2].scope, 'build')
+  assert.equal(rows[0]!.from, 'apps/before')
+  assert.equal(rows[2]!.scope, 'build')
   assert.throws(() => classify('M\0', ''))
 })

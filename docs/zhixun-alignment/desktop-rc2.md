@@ -1,0 +1,74 @@
+# Zhixun Desktop migration to the Web base
+
+English | [中文](desktop-rc2.zh.md)
+
+[Customization index](README.md)
+
+[Plan](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/upgrade/desktop-web-rc2-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)
+
+The 2026-12-22 migration preserves Desktop behavior at the backup cutoff on `upgrade/desktop-web-rc2-20261222`. Source changes, automated checks, acceptance and release are separate decisions. The existing checkout, default branch and installed client remain in place.
+
+## Compare and recover
+
+| Reference | Evidence |
+| --- | --- |
+| Previous Desktop | DSH 0.2.2-rc.5. Repository start `c824dee70`. The local snapshot `2fcdad785` on `backup/pre-web-rc2-20261222` includes working changes. Shared Office has a separate backup |
+| Web | `release-0.0.1` commit `c9d271c4c` pins DSH `9c4c950c8`. The root tree matches official commit `3c8592f54` at `9b84a48b023148cdd088045346d0829b2f43b9cd` |
+| Clean Desktop | `641b09b2e` shares that tree. Desktop uses React 19.3.1. The separate Web build preserves React 18 and Chrome 86 support |
+| Changes | Use `git diff --stat 641b09b2e HEAD -- apps packages vendor` for new customizations and `git diff 2fcdad785 HEAD -- plugin-project` for the frozen Desktop plugins on the original machine. See [baselines](baselines.json) |
+
+The local `zhixun-desktop-archives/pre-web-alignment-20261222-2147` archive includes source snapshots, working changes, preinstalled inputs and the previous installer. Follow its README to check hashes. The installer SHA256 is `e956780c4ff5207320c90f043adce568ce35cce1c795527317ed43e57d42b895`. Run the candidate with isolated data. If it fails, stop it, keep logs and use the existing installation. Do not point the previous client at candidate data or restore Git history without authorization.
+
+## Scope and acceptance
+
+- The [62 entries](customization-ledger.yaml) retain the original 652 Desktop paths. The new [288 base](base-customizations.md), [160 plugin](plugin-capabilities.md) and [76 Host](host-interfaces.md) items total 524. `targetMoves` maps relocated sources. `targetOnly` marks additions. A locator check proves presence only.
+- Test employee switching across enterprise login, managed model defaults, MCP redirects, personal settings, history and workspaces. Check unauthorized calls, identity isolation and recovery after a failed exit.
+- Office migrated to `tool-document`. Check general Office, Word, Excel and PowerPoint skills with synthetic materials. Open results from cards and the sidebar, save a copy, reopen, cancel and exercise corrupt and read-only files. Compare original hashes. Visual Workbench uses the native registry with normalization before authorization. Verify mixed batch rejection, project switching, saving and reopening.
+- Test each workbench independently through installation, launch and removal, then verify optional integrations. Separate the pilot from development versions. See [patches](upstream-patches.yaml) for affected paths, tests and removal criteria.
+
+## Windows verification
+
+Use Node 24.24.0 and pnpm 11.28.5. Prepare the offline store, [pinned plugin archives](../../apps/desktop/config/windows-packaging/pilot-inputs.json), shared Office project and plugin builds. Start a fresh PowerShell session in this checkout. Check missing inputs against the cache and use the locked Electron version.
+
+```powershell
+$env:ZHIXUN_OFFICE_SOURCE = 'D:\AI_Project\zhixun-plugin\plugins\zx-office'
+$env:DSH_DESKTOP_PLUGIN_ROOT = Join-Path $PWD 'plugin-project'
+node scripts/link-office.mjs
+pnpm.cmd install --offline --frozen-lockfile
+pnpm.cmd run build:artifacts
+pnpm.cmd run build:desktop
+pnpm.cmd run typecheck
+node scripts/zhixun-alignment/verify-baselines.ts
+node scripts/zhixun-alignment/verify-ledger.ts
+node scripts/zhixun-alignment/verify-upstream.ts
+node --test scripts/zhixun-alignment/tests/*.spec.ts
+node --test apps/desktop/tests/*.test.mjs
+node scripts/verify-workbench-lifecycle.mjs
+node --import tsx scripts/zhixun-alignment/verify-bundles.mjs
+```
+
+Before `pnpm.cmd run package:desktop:win:x64:pilot` prepare Electron 44.11.5, Node 24.22.3, offline Python packages and the .NET SDK and NuGet dependencies for Windows helpers. The pilot pins Office 0.21.8 and Worktable 0.1.12. Temporary candidates require specific names, versions and SHA256 hashes. The old sidebar uses the new split Session interfaces. Archives stay intact and the Host still checks compatibility.
+
+## Integrated preview variants
+
+Prepare Skills Manager 0.1.3 and offline dependencies, then run npm.cmd run pack:release in Code Workbench and Visual Workbench. Both previews add those workbenches. The integrated preview retains the pilot Office and Worktable versions. The frozen variant also needs the original Office 0.30.0 and Worktable 0.1.13 archives. Do not substitute later shared builds. Host import and client entry checks do not exercise rendering or user actions.
+
+```powershell
+$folder = Join-Path $PWD 'apps/desktop/.desktop-build/integration-evidence'
+try {
+  $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $folder 'preview-plugins.json'
+  node scripts/zhixun-preview-manifest.mjs $env:DSH_DESKTOP_PLUGINS_MANIFEST
+  node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --integrated
+  $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $folder 'frozen-plugins.json'
+  node scripts/zhixun-preview-manifest.mjs $env:DSH_DESKTOP_PLUGINS_MANIFEST --frozen
+  node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --integrated --frozen
+} finally {
+  Remove-Item Env:DSH_DESKTOP_PLUGINS_MANIFEST -ErrorAction SilentlyContinue
+}
+```
+
+## Acceptance status
+
+All eight build gates and five type checks passed. Across 91 files, 2,693 tests passed and seven were skipped. The 25 patch groups cover 440 paths. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.
+
+On Windows the Web source replay, 575 tests, type check and build passed. Desktop compiled. See individual plugin READMEs for tests. Suites overlap. Windows installer, employee login, real office applications, light and dark themes, window sizes, internal models and production browser access to Linux remain pending. Record evidence separately against the [parity cases](parity-cases.md) before confirming feature equivalence. Unreleased.

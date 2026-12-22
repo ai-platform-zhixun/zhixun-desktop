@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/base-customizations.md
 /base-customizations:
-  en: 2741c49379957022
-  zh: 58d2ef78ab4a0e5a
+  en: 51f21d7824fd387d
+  zh: b51ae063fc333ae4
 /base-customizations/pilot-components:
   en: 3ec20251a1a439a6
   zh: 71bb779ac09836b8
@@ -39,8 +39,8 @@
   en: e4e866d5fdf0d395
   zh: 263f21e5ad9ba84a
 /base-customizations/office-tools-execution-and-delivery:
-  en: cedfeaa7bb408a26
-  zh: c06c39945d848fe3
+  en: fe37cc7a405c2b97
+  zh: f11917098e0b4100
 /base-customizations/web-options-and-product-patch:
   en: 9897a14b40e0d6ac
   zh: 2ccec245b33410f1
@@ -57,5 +57,5 @@
   en: 002995815b0b457a
   zh: bf34fd962844cc35
 /base-customizations/web-and-office-service-parameters:
-  en: 8aeffc98e621e79a
-  zh: 9b4d4eea2d04f191
+  en: abcd0b6a041dcec5
+  zh: 79805700b0db5f75

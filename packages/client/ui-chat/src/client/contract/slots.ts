@@ -66,6 +66,8 @@ export interface TurnTailOwnerProps {
 /** Owner currency of finalized-assistant actions. */
 export interface AssistantActionOwnerProps {
   messageId: MessageId
+  /** Visible prose of this completed reply only, without tool calls or reasoning. */
+  getReplyText?: () => string
 }
 
 /** Owner currency of durable user-message actions. */
@@ -372,6 +374,8 @@ export interface ChatViewInjected {
 
 /** Session-owned node sources shared with the view, plus the flow's connection state. */
 export type ChatFlowDataInjected = Pick<ChatViewInjected, 'keyedHooks'> & {
+  /** The desktop pilot supplies its own running mark. */
+  readonly desktopPilot?: boolean
   hooks: Pick<ChatViewInjected['hooks'], 'presentation'> & {
     /** Client connection lifecycle; the running clock pauses while it is not connected. */
     connectionState: ConnectionStateSource

@@ -27,6 +27,7 @@ import { SessionRenameDialog } from '../src/client/session-actions/RenameSession
 import { RowActionToast } from '../src/client/session-actions/RowActionToast.tsx'
 import type { ArchiveToastInjected, ToastDisplayInjected } from '../src/client/contract/toast.ts'
 import { WorkspacePicker } from '../src/client/WorkspacePicker.tsx'
+import type { StartupSessionRowInjected } from '../src/client/settings/StartupSessionRow.tsx'
 import { FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
 import { UNGROUPED_KEY } from '../src/client/tree.ts'
 import { SECTION_HOOK_CONTEXT, SECTION_INJECT } from './section-scroller.client.ts'
@@ -163,6 +164,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
   const directoryPicker = { pick: pickDirectory }
   Object.assign(new TestRemote(ctx), { directoryPicker })
   ctx.provide('remote.directoryPicker', directoryPicker as never)
+  ctx.provide('remote.session', { delete: vi.fn(async () => ({ ok: true, value: { deleted: true } })) } as never)
   const locale = new LocaleRuntime(ctx)
   // These specs assert the shipped Chinese copy. There is no jsdom `window`
   // in this lane, so browser-language detection never runs and the locale
@@ -187,8 +189,8 @@ type RowListName = typeof MENU_ITEM | typeof ROW_ACTION | 'shell.overlay'
 
 /** Declare any subset of the holes with a single root registration ('root' is a single slot); the overlay is a list. */
 function declare(slots: SlotRegistry, ...names: HoleName[]): () => void {
-  const children = Object.fromEntries([...names, 'contextMenu.content', 'contextMenu.icon'].map(name => [
-    name, { kind: name === 'shell.overlay' ? 'list' : name.startsWith('contextMenu.') ? 'keyed' : 'single', scope: 'root',
+  const children = Object.fromEntries([...names, 'contextMenu.content', 'contextMenu.icon', 'settings.general.item'].map(name => [
+    name, { kind: name === 'shell.overlay' || name === 'settings.general.item' ? 'list' : name.startsWith('contextMenu.') ? 'keyed' : 'single', scope: 'root',
       ...name === 'contextMenu.icon' ? { inline: true } : {},
       ...name === 'sidebar.workspaces' ? { inject: SECTION_INJECT } : {} },
   ]))
@@ -241,9 +243,39 @@ const settled = (): Promise<void> => new Promise((resolve) => { setTimeout(resol
 describe('ui-workspace apply', () => {
   it('declares the services it drives', () => {
     expect(inject).toEqual(['contextMenus',
-      'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'layout', 'shortcuts', 'remoteAccess',
+      'slots', 'sessions', 'workspaces', 'locale', 'remote', 'remote.directoryPicker', 'remote.session', 'layout', 'shortcuts', 'remoteAccess',
       'uiSession', 'uiSession.sessionStatus',
     ])
+  })
+
+  it('contributes the startup-page preference row with the saved-Session default', async () => {
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    declare(b.slots)
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+
+    const row = b.slots.entries('settings.general.item').find(candidate => candidate.options.id === 'startup-session')!
+    expect(row.options).toMatchObject({ id: 'startup-session', order: 18 })
+    expect(row.locale).toBe('workspace')
+    const face = faceOf(row) as StartupSessionRowInjected
+    expect(face.hooks.startupSession.getSnapshot()).toBe('last-session')
+    face.setStartupSession('welcome')
+    expect(face.hooks.startupSession.getSnapshot()).toBe('welcome')
+  })
+
+  it('defaults the branded Desktop startup-page row to the welcome page', async () => {
+    vi.stubGlobal('document', {
+      querySelector: (selector: string) => selector.includes('dsh-desktop-pilot-version') ? {} : null,
+    })
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    declare(b.slots)
+    await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+
+    const row = b.slots.entries('settings.general.item').find(candidate => candidate.options.id === 'startup-session')!
+    const face = faceOf(row) as StartupSessionRowInjected
+    expect(face.hooks.startupSession.getSnapshot()).toBe('welcome')
   })
 
   it('publishes the Workspace access Hook over the remoteAccess service', async () => {

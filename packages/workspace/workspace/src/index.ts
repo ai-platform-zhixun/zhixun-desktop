@@ -356,25 +356,44 @@ export class WorkspaceRegistry extends Service {
    * requested directory's own final segment — not the canonical one, so a
    * symlink at that path does not retitle the Workspace after its target.
    * After resolution, caller cancellation does not roll back creation or registration.
+   * @param replaceDefault - optional deployment rule for replacing a registered default while retaining its records.
    * @returns the initialized Workspace, or undefined when automatic creation is ineligible.
    */
-  initializeDefault(resolveDirectory: () => Promise<string>): Promise<Workspace | undefined> {
+  initializeDefault(
+    resolveDirectory: () => Promise<string>,
+    replaceDefault?: (current: Workspace) => Promise<boolean>,
+  ): Promise<Workspace | undefined> {
     return this.enqueueOperation(async () => {
       const state = this.requireState()
-      if (state.defaultWorkspaceId !== undefined) return this.entities.get(state.defaultWorkspaceId)
+      if (state.defaultWorkspaceId !== undefined) {
+        const current = this.entities.get(state.defaultWorkspaceId)
+        if (current === undefined || replaceDefault === undefined || !await replaceDefault(current)) return current
+        const path = await resolveDirectory()
+        return this.createCanonical(await this.prepareDefaultDirectory(path), defaultWorkspaceTitle(path), true)
+      }
       const sessions = this.ctx.get('sessions')
       if (sessions === undefined) throw new Error('default Workspace initialization requires the Session store')
       if (state.workspaceIds.length > 0 || state.archivedSessionIds.length > 0
         || sessions.list().length > 0 || (await this.listStoredHeaders()).length > 0) return undefined
 
       const path = await resolveDirectory()
-      if (!fullyQualifiedWorkspacePath(path)) throw new TypeError(`Workspace path is not fully qualified: '${path}'`)
-      await mkdir(path, { recursive: true })
-      const canonical = await realpathNormalize(path)
+      const canonical = await this.prepareDefaultDirectory(path)
       // A Session can start outside the registry queue while directory preparation awaits I/O.
       if ((await this.listStoredHeaders()).length > 0 || sessions.list().length > 0) return undefined
       return this.createCanonical(canonical, defaultWorkspaceTitle(path), true)
     })
+  }
+
+  private async prepareDefaultDirectory(path: string): Promise<string> {
+    if (!fullyQualifiedWorkspacePath(path)) throw new TypeError(`Workspace path is not fully qualified: '${path}'`)
+    await mkdir(path, { recursive: true })
+    return await realpathNormalize(path)
+  }
+
+  /** Registered automatic workspace, independent of list order and foreground sessions. */
+  get defaultWorkspaceId(): WorkspaceId | undefined {
+    const id = this.requireState().defaultWorkspaceId
+    return id !== undefined && this.entities.has(id) ? id : undefined
   }
 
   /**
@@ -555,6 +574,29 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
+   * Forget a Session after its persistence has been removed.
+   * @param sessionId - deleted Session identity.
+   * @returns settlement of the workspace membership and pin cleanup.
+   */
+  forgetDeletedSession(sessionId: SessionId): Promise<void> {
+    return this.enqueueOperation(async () => {
+      for (const entity of this.entities.values()) await entity.detachSession(sessionId)
+      const state = this.requireState()
+      if (state.archivedSessionIds.includes(sessionId) || state.pinnedSessionIds.includes(sessionId)) {
+        await this.setState({
+          ...state,
+          archivedSessionIds: state.archivedSessionIds.filter(id => id !== sessionId),
+          pinnedSessionIds: state.pinnedSessionIds.filter(id => id !== sessionId),
+        })
+      }
+      this.headers.delete(sessionId)
+      this.sessionPaths.delete(sessionId)
+      this.missingSessionPaths.delete(sessionId)
+      this.invalidSessionPaths.delete(sessionId)
+    })
+  }
+
+  /**
    * The registry-global pin set: sessions surfaced ahead of every unpinned
    * session on grouping surfaces. Pinning never touches workspace accounting.
    * @returns Session ids in pin order (most recently pinned first).
@@ -663,7 +705,12 @@ export class WorkspaceRegistry extends Service {
 
   private async createCanonical(canonical: string, title?: string, firstUse = false): Promise<WorkspaceEntity> {
     for (const entity of this.entities.values()) {
-      if (entity.path === canonical) return entity
+      if (entity.path !== canonical) continue
+      const state = this.requireState()
+      if (firstUse && state.defaultWorkspaceId !== entity.id) {
+        await this.setState({ ...state, defaultWorkspaceId: entity.id })
+      }
+      return entity
     }
 
     const workspaceName = title ?? defaultWorkspaceTitle(canonical)

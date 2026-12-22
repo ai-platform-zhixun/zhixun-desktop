@@ -14,8 +14,8 @@ import {
   sessionFormatCatalog,
 } from '@deepseek-ai/dsh-session-format-catalog'
 import { readdirSync, type Dirent } from 'node:fs'
-import { open, mkdir, readdir, realpath, link, rm, stat, truncate } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { open, mkdir, readdir, realpath, link, rename, rm, stat, truncate } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { scheduler } from 'node:timers/promises'
 import { createHash, randomBytes } from 'node:crypto'
@@ -78,6 +78,7 @@ export type { JsonlCompression } from './format.ts'
  * log, so the memo only needs the sessions in flight between those steps.
  */
 const COLD_LOG_MEMO_MAX_ENTRIES = 2
+const PENDING_DELETIONS = '.pending-session-deletions'
 
 const DEFAULT_COMPRESSION: JsonlCompression = 'zstd'
 /**
@@ -586,6 +587,57 @@ export class JsonlSessionPersistence extends SessionPersistence {
    */
   flush(): Promise<void> {
     return this.tracker.flushAll()
+  }
+
+  /**
+   * Hide all generations together under the write lease before removing their bytes.
+   * @param id - the Session to remove.
+   * @returns whether a Session or an interrupted deletion was removed.
+   */
+  override async deleteSession(id: SessionId): Promise<boolean> {
+    await this.ensureRootEncoding()
+    this.tracker.claimWrite(id)
+    let lease: SessionWriteLease | undefined
+    try {
+      const source = await this.findLog(id)
+      const pendingRoot = join(this.root, PENDING_DELETIONS)
+      const pending = join(pendingRoot, createHash('sha256').update(id).digest('hex'))
+      const pendingPath = await realpath(pending).catch((error: unknown) => {
+        if (isENOENT(error)) return undefined
+        throw error
+      })
+      if (source === undefined && pendingPath === undefined) return false
+      await mkdir(pendingRoot, { recursive: true, mode: 0o700 })
+      const root = await realpath(this.root)
+      await this.assertDeletionDirectory(root, pendingRoot)
+      if (pendingPath !== undefined) {
+        if (pendingPath !== join(root, relative(this.root, pending))) {
+          throw new Error('session deletion: pending directory resolves outside its assigned path')
+        }
+        await rm(pendingPath, { recursive: true, force: true })
+      }
+      if (source === undefined) return true
+
+      const directory = dirname(source.sourcePath)
+      await this.assertDeletionDirectory(root, directory)
+      lease = await this.acquireLease(id, undefined, directory)
+      const selected = await this.resolveGenerationInDirectory(directory)
+      if (selected === undefined || await this.readGenerationHeader(selected, id) === undefined) return false
+      await rename(directory, pending)
+      this.coldLogMemo.delete(id)
+      this.migrationPreparations.get(id)?.controller.abort()
+      await rm(pending, { recursive: true, force: true })
+      return true
+    } finally {
+      try { await lease?.release() } finally { this.tracker.releaseClaim(id) }
+    }
+  }
+
+  /** Validate a directory against its canonical location under the persistence root. */
+  private async assertDeletionDirectory(root: string, directory: string): Promise<void> {
+    if (await realpath(directory) !== join(root, relative(this.root, directory))) {
+      throw new Error('session deletion: refusing a redirected artifact directory')
+    }
   }
 
   /**
@@ -1798,7 +1850,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       signal?.throwIfAborted()
       const entries = await readdir(this.root, { withFileTypes: true })
       signal?.throwIfAborted()
-      return entries.filter(e => e.isDirectory()).map(e => join(this.root, e.name))
+      return entries.filter(e => e.isDirectory() && e.name !== PENDING_DELETIONS).map(e => join(this.root, e.name))
     } catch (error) {
       // Only an absent root means no sessions; rethrow every other I/O failure.
       if (isENOENT(error)) return []
@@ -1832,7 +1884,13 @@ export class JsonlSessionPersistence extends SessionPersistence {
     readonly generations: Promise<ResolvedJsonlGeneration[]>
   } {
     const generations = this.listGenerations()
-    this.rootEncodingCheck = generations.then(() => {})
+    this.rootEncodingCheck = generations.then(async () => {
+      try {
+        await this.finishInterruptedDeletions()
+      } catch (error: unknown) {
+        if (!isENOENT(error)) this.ctx.logger.warn('session deletion: interrupted cleanup failed: %s', error)
+      }
+    })
     return { checked: this.rootEncodingCheck, generations }
   }
 
@@ -1854,6 +1912,24 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await checked
     signal?.throwIfAborted()
     return await generations
+  }
+
+  /** Retry removal of directories already taken out of the Session catalog. */
+  private async finishInterruptedDeletions(): Promise<void> {
+    const directory = join(this.root, PENDING_DELETIONS)
+    const root = await realpath(this.root)
+    await this.assertDeletionDirectory(root, directory)
+    const entries = await readdir(directory, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^[a-f0-9]{64}$/u.test(entry.name)) continue
+      const pending = join(directory, entry.name)
+      try {
+        await this.assertDeletionDirectory(root, pending)
+        await rm(pending, { recursive: true, force: true })
+      } catch (error: unknown) {
+        if (!isENOENT(error)) this.ctx.logger.warn('session deletion: pending artifact cleanup failed: %s', error)
+      }
+    }
   }
 
   private async rejectLegacyFlatArtifact(

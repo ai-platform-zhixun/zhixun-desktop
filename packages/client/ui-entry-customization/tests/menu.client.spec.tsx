@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The plugin fills each region's More menu with the discovery and Creator actions. */
 import type { Context } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { useState } from 'react'
@@ -29,7 +29,7 @@ function content(overrides: Partial<ContentProps> = {}) {
   const callbacks = {
     onOpen: vi.fn<ContentProps['onOpen']>(), onPinnedChange: vi.fn<ContentProps['onPinnedChange']>(),
     onDismiss: vi.fn<ContentProps['onDismiss']>(), browsePlugins: vi.fn<ContentProps['browsePlugins']>(),
-    createPlugin: vi.fn<ContentProps['createPlugin']>(),
+    createPlugin: vi.fn<NonNullable<ContentProps['createPlugin']>>(),
   }
   const props = {
     entries: [{ id: 'notes', label: 'Notes', pinned: true }, { id: 'tasks', label: 'Tasks', pinned: false }],
@@ -179,6 +179,25 @@ async function bench(
 }
 
 describe('More menu registrations', () => {
+  it('registers only the enterprise desktop sidebar menu, with managed controls hidden', async () => {
+    const pilotMarker = document.createElement('meta')
+    pilotMarker.name = 'dsh-desktop-pilot-version'
+    document.head.append(pilotMarker)
+    onTestFinished(() => { pilotMarker.remove() })
+    const b = await bench()
+    expect(b.runtime.slots.entries('sidebar.panellist.actions').map(entry => entry.options.id)).toEqual(['entry-customization'])
+    expect(b.runtime.slots.entries('conversation.session.header.views.actions')).toEqual([])
+    expect(b.runtime.slots.entries('sidebar.right.tab.guide.actions')).toEqual([])
+    const menu = within(b.view.getByRole('menu', { name: 'sidebar.panellist.actions' }))
+    expect(menu.queryByRole('menuitem', { name: 'Create your plugin' })).toBeNull()
+    expect(menu.queryByRole('menuitem', { name: 'Browse other plugins' })).toBeNull()
+    const rows = content({ fixedSidebarLayout: true })
+    expect(rows.view.getAllByRole('menuitem').map(row => row.textContent)).toEqual(['Tasks'])
+    fireEvent.click(rows.view.getByRole('menuitem', { name: 'Tasks' }))
+    expect(rows.onOpen).toHaveBeenCalledExactlyOnceWith('tasks')
+    expect(rows.onPinnedChange).not.toHaveBeenCalled()
+  })
+
   it('shows plugin discovery only while the Plugins page navigation is present', async () => {
     const b = await bench('en', { navigation: false })
     const sidebar = () => within(b.view.getByRole('menu', { name: 'sidebar.panellist.actions' }))

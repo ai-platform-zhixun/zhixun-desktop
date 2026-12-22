@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/host-interfaces.md
 /host-interfaces:
-  en: 25d7172dda70bddd
-  zh: cdeb7a08c3052a38
+  en: 43979d0faab49b50
+  zh: 90b51d5a2ca08060
 /host-interfaces/startup-identity-and-models:
   en: 1f67342f03e3a50f
   zh: c2998d871c7cb662
@@ -33,5 +33,5 @@
   en: 426518c3ec30a598
   zh: 2a07497d373dd5f4
 /host-interfaces/protocols-and-pending-work:
-  en: a5513c14b907a112
-  zh: ff9965c7f3fb0e5c
+  en: d8a62e81a8a9764d
+  zh: 14c14818c96520ee

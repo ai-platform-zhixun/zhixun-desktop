@@ -2,6 +2,8 @@
 
 [English](host-interfaces.md) | 中文
 
+本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [底座定制清单](base-customizations.zh.md) · [插件能力清单](plugin-capabilities.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
 
 按提供方和使用方核对实际接入。宿主项涵盖桌面服务与内部调用。插件项由插件提供或注册。联动项要验证服务缺席时的退路。装配项只确认清单关系。网页与服务项分别核验浏览器和后端。开发项仍需配套版本。这里列出的内部方法不自动成为公开 SDK 承诺。
@@ -132,3 +134,6 @@
 | H071 | U01 U06 | 开发 | `plugin/plugins/zx-office/src/office-start.ts` | `exchangeOfficeWebTicket` | 票据换标签页证明，核对过期、撤销和来源 |
 | H072 | S05 S03 | 服务 | `server/src/store.ts` | `parseTerminalVersions` | 治理服务按终端上报解析插件版本，缺项不得写成已安装 |
 | H073 | P07 U01 A05 | 开发 | `plugin/plugins/zx-office/src/history-client.ts` | `@zx-build/dsh` | 历史提供方类型引用宿主内部路径，核对别名、构建和真实宿主，未证实公开契约 |
+| H074 | P02 D03 A06 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `@deepseek-ai/dsh-session-store` | 侧栏从会话存储读取 foldSurface，从会话类型读取 isSurfaceEligibleType，导入形状变化时停止 |
+| H075 | P11 C03 | 宿主 | `desktop/packages/core/tools/src/contracts.ts` | `normalizeArguments` | 可选工具参数转换在审批前运行，保留原请求，只传同批工具名，确认和交付不能同时执行 |
+| H076 | B01 B03 | 宿主 | `desktop/packages/document/tool-document/src/index.ts` | `enableReaders` | 办公技能启用当前会话的读取工具。另一个会话不得继承 |

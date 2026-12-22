@@ -1,7 +1,7 @@
 /** Public dsh commands using the immutable runtime carried by the Desktop installation. */
 
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
-import { runCli } from '@deepseek-ai/dsh/lib/bin.js'
+import { existsSync } from 'node:fs'
 
 /**
  * Locate the archive containing a packaged runtime.
@@ -19,8 +19,12 @@ export function runtimeArchivePath(runtimeDir: string): string | undefined {
  * @returns Completion of the selected CLI command; profile plugins own their process lifetime.
  */
 export async function runDesktopCli(supportDir: string): Promise<void> {
+  // Archive inspection also imports this module while another build can be replacing the CLI bundle.
+  const { runCli } = await import('@deepseek-ai/dsh/lib/bin.js')
+  const managed = existsSync(join(supportDir, '..', 'desktop-pilot.patch.yml'))
   await runCli({
-    manageDesktopProfile: true,
+    manageDesktopProfile: !managed,
+    disablePluginManagement: managed,
     packageManager: {
       command: process.execPath,
       args: ['--expose-internals', join(supportDir, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')],

@@ -76,6 +76,12 @@ export class ModelDirectoryResolver extends Service {
     const directory = new ModelDirectory(
       (selection) => {
         const address = sessions.subagentAddress(sessionId)
+        if (address === undefined && this.catalog.store.getSnapshot().value?.managedSelection === true) {
+          return this.ctx.remote.session.setManagedModel({ sessionId, provider: selection.provider, model: selection.model }).then(result => {
+            if (result.ok) this.catalog.refresh()
+            return result
+          })
+        }
         return address === undefined
           ? this.ctx.remote.session.selectModel({ sessionId, ...selection })
           : this.ctx.remote.subagents.selectModelByUser({

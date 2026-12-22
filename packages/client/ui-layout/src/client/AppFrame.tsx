@@ -192,7 +192,9 @@ export function AppFrame({
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
   const drawer = sidebarOccupied && viewport < SIDEBAR_DRAWER_BREAKPOINT && !windowsTitlebar
   const centeredSidebar = foldedLandscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT
-  const sidebarCollapsed = !sidebarOccupied || (narrow ? !layoutInfo.narrowExpanded : layoutInfo.sidebar === 0)
+  const sidebarCollapsed = !sidebarOccupied || (layoutInfo.panelSidebarOpen === null
+    ? (narrow ? !layoutInfo.narrowExpanded : layoutInfo.sidebar === 0)
+    : !layoutInfo.panelSidebarOpen)
   const drawerOpen = drawer && !sidebarCollapsed
   // Entering drawer mode from a collapsed rail hides the backing immediately.
   const [sidebarTransition, setSidebarTransition] = useState({ drawer, collapsed: sidebarCollapsed, instant: true })
@@ -240,12 +242,18 @@ export function AppFrame({
   const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
   const previousViewport = useRef(viewport)
+  // A workbench must start at full width on its first paint, including when
+  // switching from another workbench with a manually expanded sidebar.
+  const previousPanelSidebar = useRef(layoutInfo.panelSidebarOpen)
+  const instantCollapse = layoutInfo.panelSidebarOpen === false && previousPanelSidebar.current !== false
   // Arm the transition before child layout effects measure the new column widths.
-  const animateTracks = previousViewport.current === viewport && (animating > 0 || previousToggle.current !== trackToggle)
+  const animateTracks = !instantCollapse && previousViewport.current === viewport
+    && (animating > 0 || previousToggle.current !== trackToggle)
   useLayoutEffect(() => {
     const viewportChanged = previousViewport.current !== viewport
     previousViewport.current = viewport
-    if (viewportChanged) {
+    previousPanelSidebar.current = layoutInfo.panelSidebarOpen
+    if (viewportChanged || instantCollapse) {
       previousToggle.current = trackToggle
       setAnimating(0)
       return
@@ -253,7 +261,7 @@ export function AppFrame({
     if (previousToggle.current === trackToggle) return
     previousToggle.current = trackToggle
     setAnimating(token => token + 1)
-  }, [trackToggle, viewport])
+  }, [trackToggle, viewport, instantCollapse, layoutInfo.panelSidebarOpen])
   useEffect(() => {
     if (animating === 0) return
     const frame = frameRef.current
@@ -279,7 +287,8 @@ export function AppFrame({
   const onRightbarDrag = useCallback((dx: number) => {
     actions.setRightbar(rightbarBase.current - dx)
   }, [actions])
-  const productTitle = process.env.DSH_CLIENT_TITLE ?? t('brand.localBuild')
+  const productTitle = document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-product"]')?.content
+    ?? process.env.DSH_CLIENT_TITLE ?? t('brand.localBuild')
   // The rendered template lets the grid solve the squeeze natively: the centre
   // declares its protected minimum and the right column bids up to the clamped
   // preference, so a window resize lands in the same layout pass as the frame

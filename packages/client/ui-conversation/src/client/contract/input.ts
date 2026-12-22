@@ -275,6 +275,8 @@ export type DraftInitializationResult = 'applied' | 'preserved' | 'blocked'
  * paste/…) stay InputBar-private and never ride this face.
  */
 export interface InputActions {
+  /** Select an office scene for the next submitted chat message. */
+  selectOfficeScene?: (scene: import('../input/office-scenes.ts').OfficeScene | undefined) => void
   /**
    * Insert one nonblank quote.
    * @param text - selected text; the sent message carries it as a Markdown blockquote.
@@ -317,6 +319,7 @@ export type ConsumeTokenGuard = ConsumeTokenRequest['guard']
 
 /** Published input state (the currency; per-session). */
 export interface InputState {
+  readonly officeScene?: import('../input/office-scenes.ts').OfficeScene
   /** Clipboard-text projection of the editor document (chips expanded to their clipboard form). */
   readonly draft: string
   /** Ordered runtime-only attachment ids; browser objects stay in ConversationController. */

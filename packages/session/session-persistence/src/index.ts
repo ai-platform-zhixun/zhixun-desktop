@@ -197,6 +197,14 @@ export abstract class SessionPersistence extends Service {
   abstract open(id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions): Promise<SessionHandle>
 
   /**
+   * Permanently remove every stored generation of an idle Session.
+   * @param id - the stored Session identity.
+   * @returns whether any artifacts were removed.
+   * @throws {SessionAlreadyOwnedError} while a writer holds the Session.
+   */
+  deleteSession?(id: SessionId): Promise<boolean>
+
+  /**
    * Flush every active write handle owned by this service instance in one
    * durability barrier: each handle's routed live events drain durably and
    * its session materializes, exactly as that handle's own

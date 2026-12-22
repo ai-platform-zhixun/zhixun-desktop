@@ -47,7 +47,7 @@ describe('desktop release metadata', () => {
 const coordinators: InstanceType<typeof DesktopUpdateCoordinator>[] = []
 afterEach(() => { for (const item of coordinators.splice(0)) item.dispose() })
 
-function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version = '1.1.0-alpha.1', discard?: (updater: AppUpdater) => Promise<void>) {
+function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version = '1.1.0-alpha.1', discard?: (updater: AppUpdater) => Promise<void>, managed = false) {
   const events = new EventEmitter()
   const checkForUpdates = vi.fn(async () => ({
     isUpdateAvailable: true,
@@ -63,16 +63,67 @@ function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version 
   const beforeRestart = vi.fn(async () => true)
   const downloadResult = vi.fn()
   const states: DesktopUpdateState[] = []
+  const backgroundFailures: DesktopUpdateState[] = []
   const updater = Object.assign(events, { checkForUpdates, downloadUpdate, quitAndInstall }) as unknown as AppUpdater
   const coordinator = new DesktopUpdateCoordinator(
-    (state) => { states.push(state); return state },
-    beforeRestart, updater, () => true, () => version, downloadResult, channel, discard,
+    (state, background) => { states.push(state); if (background) backgroundFailures.push(state); return state },
+    beforeRestart, updater, () => true, () => version, downloadResult, channel, discard, undefined, () => managed,
   )
   coordinators.push(coordinator)
-  return { coordinator, updater, events, states, checkForUpdates, downloadUpdate, quitAndInstall, beforeRestart, downloadResult }
+  return { coordinator, updater, events, states, backgroundFailures, checkForUpdates, downloadUpdate, quitAndInstall, beforeRestart, downloadResult }
 }
 
 describe('desktop update coordinator', () => {
+  const silent = { isUpdateAvailable: true, updateInfo: { version: '1.1.0-rc.2', sha512: 'pinned', zhixunInstallOnQuit: true } }
+
+  it('downloads a managed stable update and installs only on authorized exit without restarting', async () => {
+    const f = fixture('stable', undefined, undefined, true)
+    f.checkForUpdates.mockResolvedValue(silent)
+    expect((await f.coordinator.check()).phase).toBe('ready')
+    expect(f.quitAndInstall).not.toHaveBeenCalled()
+    f.beforeRestart.mockResolvedValueOnce(false)
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+    expect(f.quitAndInstall).not.toHaveBeenCalled()
+    expect(await f.coordinator.installOnQuit()).toBe(true)
+    expect(f.beforeRestart).toHaveBeenCalledWith(true)
+    expect(f.quitAndInstall).toHaveBeenCalledWith(true, false)
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+  })
+
+  it('ignores silent installation on unmanaged clients, nightly builds, and manual checks', async () => {
+    for (const [channel, managed, manual] of [['stable', false, false], ['nightly', true, false], ['stable', true, true]] as const) {
+      const f = fixture(channel, undefined, undefined, managed)
+      f.checkForUpdates.mockResolvedValue(silent)
+      expect((await f.coordinator.check(manual)).phase).toBe('available')
+      expect(f.downloadUpdate).not.toHaveBeenCalled()
+      expect(await f.coordinator.installOnQuit()).toBe(false)
+    }
+  })
+
+  it('records background download failures without a modal and allows a manual retry', async () => {
+    const f = fixture('stable', undefined, undefined, true)
+    f.checkForUpdates.mockResolvedValue(silent)
+    f.downloadUpdate.mockRejectedValueOnce(new Error('offline'))
+    const state = await f.coordinator.check()
+    expect(state.phase).toBe('error')
+    expect(f.backgroundFailures).toEqual([state])
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+    expect((await f.coordinator.download('1.1.0-rc.2')).phase).toBe('ready')
+  })
+
+  it('skips an exit install when the server withdrew the policy or the file changed', async () => {
+    const f = fixture('stable', undefined, undefined, true)
+    f.checkForUpdates.mockResolvedValueOnce(silent)
+    await f.coordinator.check()
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+    const changed = { ...silent, updateInfo: { ...silent.updateInfo, sha512: 'different' } }
+    f.checkForUpdates.mockResolvedValueOnce(changed)
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+    f.checkForUpdates.mockRejectedValueOnce(new Error('offline'))
+    expect(await f.coordinator.installOnQuit()).toBe(false)
+    expect(f.quitAndInstall).not.toHaveBeenCalled()
+  })
+
   it.each(['stop-failed', 'fullscreen-timeout'] as const)('keeps safe %s diagnostics separate and clears them on an explicit retry', async (kind) => {
     const f = fixture()
     await f.coordinator.check()

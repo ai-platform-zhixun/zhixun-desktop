@@ -35,11 +35,13 @@ export class DesktopUpdateOverlays {
   /**
    * @param parent - Native owner; its caption remains operable.
    * @param preload - Isolated shell preload.
+   * @param fullWindow - Optional opaque onboarding surface with its own preload arguments.
    * @returns Document attached inside the owner, without showing or activating a native window.
    */
-  create(parent: UpdateOwner, preload: string): DesktopUpdateOverlay {
+  create(parent: UpdateOwner, preload: string, fullWindow?: { readonly backgroundColor: string; readonly additionalArguments: string[] }): DesktopUpdateOverlay {
     const view = new WebContentsView({ webPreferences: {
       preload, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
+      ...fullWindow === undefined ? {} : { additionalArguments: fullWindow.additionalArguments },
     } })
     const ownerContents = parent.webContents
     const contents = view.webContents
@@ -48,7 +50,7 @@ export class DesktopUpdateOverlays {
     input.active++; input.revision++
     const resize = (): void => {
       const { width, height } = parent.getContentBounds()
-      const top = process.platform === 'win32' ? WINDOWS_TITLEBAR_HEIGHT : 0
+      const top = process.platform === 'win32' && fullWindow === undefined ? WINDOWS_TITLEBAR_HEIGHT : 0
       view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
     }
     const focus = (): void => {
@@ -67,7 +69,7 @@ export class DesktopUpdateOverlays {
         if (parent.isFocused()) ownerContents.focus()
       }
     }
-    view.setBackgroundColor('#00000000')
+    view.setBackgroundColor(fullWindow?.backgroundColor ?? '#00000000')
     parent.contentView.addChildView(view)
     resize()
     parent.on('resize', resize)

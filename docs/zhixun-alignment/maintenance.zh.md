@@ -2,6 +2,8 @@
 
 [English](maintenance.md) | 中文
 
+本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [按功能查](product-capabilities.zh.md) · [设计同步规则](../../README.zhixun.md#功能交付验收)
 
 ## 每轮交付

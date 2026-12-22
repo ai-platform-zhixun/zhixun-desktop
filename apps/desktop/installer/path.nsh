@@ -14,6 +14,12 @@ Function ${PREFIX}InstallerValidatePath
         Return
     ${EndIf}
     StrCpy $0 $InstallerPath 3
+    !ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
+        StrCpy $7 $InstallerPath 2
+        ${If} $7 == "C:"
+            Return
+        ${EndIf}
+    !endif
     System::Call 'kernel32::GetDriveTypeW(w r0) i.r1'
     ${If} $1 != 3
         Return

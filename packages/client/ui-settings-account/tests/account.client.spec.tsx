@@ -204,6 +204,28 @@ it.each([en, zh])('offers settings, contact and sign-in from the signed-out acco
   expect(operations.contactUs).toHaveBeenCalledOnce()
 })
 
+it.each([
+  ['employee-01', true], ['employee-01', false], ['', true],
+] as const)('opens Settings directly for local user "%s" with wide=%s', async (localUserName, wide) => {
+  const openSettings = vi.fn()
+  const operations = operationsOf({ status: 'signed-out', attempt: null })
+  const { AccountMenu } = await import('../src/client/AccountMenu.tsx')
+  render(<AccountMenu {...({} as GlobalStandardProps)} {...operations} settingsOpen={false} localUserName={localUserName}
+    useAccount={selector => selector(operations.hooks.account.getSnapshot())}
+    useTheme={selector => selector(themeOf('light'))} wide={wide}
+    openOnboarding={() => {}} openSettings={openSettings} t={key => en[key as AccountKey]} />)
+
+  const label = localUserName || en.settings
+  const trigger = screen.getByRole('button', { name: label })
+  expect(trigger.textContent).toBe(wide ? label : '')
+  expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+  expect(trigger.querySelectorAll('[data-icon="dsw-icon-settings-outline-medium"]')).toHaveLength(1)
+  if (localUserName) expect(trigger.getAttribute('aria-description')).toBe('Open settings')
+  fireEvent.click(trigger)
+  expect(openSettings).toHaveBeenCalledExactlyOnceWith()
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
 it.each([true, false])('keeps the account inset local through sign-in changes with wide=%s', async (wide) => {
   const { AccountMenu } = await import('../src/client/AccountMenu.tsx')
   let operations = operationsOf({ status: 'signed-out', attempt: null })

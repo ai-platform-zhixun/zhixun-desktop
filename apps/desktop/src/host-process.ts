@@ -3,9 +3,12 @@
 import { spawn, type ChildProcess, type Serializable } from 'node:child_process'
 import { DesktopParentAuthentication } from './parent-authentication.ts'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import type { PlatformSession } from '@deepseek-ai/dsh-deepseek-account'
 import { desktopNodeEnvironment } from './node-environment.ts'
+import { marketPolicyApplicationSchema, type MarketPolicyApplication } from './enterprise-market/sync.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 
 /** The parts of a spawned Host process a {@link DesktopHostChannel} uses; a `ChildProcess` satisfies it. */
@@ -66,7 +69,16 @@ type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | {
   readonly activeTasks: boolean
   readonly scheduledTasks: boolean
   readonly error?: string
-}
+} | {
+  readonly type: 'employee-key-reveal'
+  readonly requestId: number
+  readonly value: string | null
+  readonly error?: never
+} | (MarketPolicyApplication & {
+  readonly type: 'market-apply-emergency'
+  readonly requestId: number
+  readonly error?: string
+})
 
 /** Correlated answer to one shell control request. */
 type DesktopHostControlResponse = Extract<DesktopHostEvent, { readonly requestId: number }>
@@ -93,6 +105,20 @@ function isOwnedHostUrl(value: unknown): value is string {
   } catch (_invalidUrl) {
     return false
   }
+}
+
+interface MarketProcessJob {
+  activeProcessCount(): number
+  terminate(): void
+  close(): void
+}
+
+async function resolveMarketProcessJob(runtimeDir: string): Promise<(pid: number) => MarketProcessJob> {
+  // Resolve the process primitives and native Koffi dependency from the packaged DSH runtime.
+  const url = pathToFileURL(join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh-win32-process', 'lib', 'index.js'))
+  const runtime = await import(url.href) as { attachProcessJob?: (pid: number) => MarketProcessJob }
+  if (typeof runtime.attachProcessJob !== 'function') throw new Error('enterprise market: Windows Job support is missing from the Desktop runtime')
+  return runtime.attachProcessJob
 }
 
 function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
@@ -139,6 +165,12 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     case 'quit-inspection':
       return Number.isSafeInteger(candidate.requestId) && typeof candidate.activeTasks === 'boolean'
         && typeof candidate.scheduledTasks === 'boolean' && (candidate.error === undefined || typeof candidate.error === 'string')
+    case 'employee-key-reveal':
+      return Number.isSafeInteger(candidate.requestId) && candidate.error === undefined
+        && (candidate.value === null || typeof candidate.value === 'string')
+    case 'market-apply-emergency':
+      return Number.isSafeInteger(candidate.requestId) && marketPolicyApplicationSchema.safeParse(candidate).success
+        && (candidate.error === undefined || typeof candidate.error === 'string')
     default:
       return false
   }
@@ -192,6 +224,8 @@ export class DesktopHostFatalError extends Error {
 
 /** Launch configuration and Main-process listeners for one Desktop Host. */
 export interface DesktopHostProcessOptions {
+  /** Read only the current employee's personal chat settings for managed sessions. */
+  readonly readPersonal?: (() => Promise<{ soul: string; agents: string; salutation: string }>) | undefined
   /** Loopback inspector port for workspace development. */
   readonly inspectPort?: number | undefined
   /** Environment inherited by the Host and its plugin subprocesses. Defaults to the current process environment. */
@@ -224,6 +258,9 @@ export class DesktopHostProcess {
     this.readyReject = reject
   })
   private exitPromise: Promise<void> | undefined
+  private rootExitPromise: Promise<void> | undefined
+  private marketJob: MarketProcessJob | undefined
+  private marketJobCompletion: Promise<boolean> | undefined
   private stderr = ''
   private failureReported = false
   private stopping = false
@@ -253,6 +290,11 @@ export class DesktopHostProcess {
    */
   async start(): Promise<DesktopHostReady> {
     if (this.child !== undefined) return this.readyPromise
+    const supervise = Boolean((this.options.environment ?? process.env).ZHIXUN_MARKET_POLICY_FILE)
+    if (supervise && process.platform !== 'win32') throw new Error('enterprise market: the supervised Host requires Windows')
+    const attach = supervise ? await resolveMarketProcessJob(this.runtimeDir) : undefined
+    if (this.child !== undefined) return this.readyPromise
+    if (this.stopping) throw new Error('dsh desktop host stopped during startup')
     const entry = join(this.runtimeDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js')
     const { inspectPort, primaryRuntime, packageManager, frameReceiverPath, environment = process.env, channels = [] } = this.options
     const child = spawn(this.node, [
@@ -267,7 +309,7 @@ export class DesktopHostProcess {
       ...(frameReceiverPath === undefined ? [] : ['--frame-receiver-path', frameReceiverPath]),
     ], {
       cwd: this.projectDir,
-      env: desktopNodeEnvironment(this.node, undefined, environment),
+      env: desktopNodeEnvironment(this.node, undefined, { ...environment, ZHIXUN_MARKET_SUPERVISED: supervise ? '1' : undefined }),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     })
     this.child = child
@@ -279,6 +321,16 @@ export class DesktopHostProcess {
       stopping: () => this.stopping,
     }))
     child.on('message', (message: unknown) => {
+      if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'personal-request') {
+        if (!('id' in message) || !Number.isSafeInteger(message.id)) return
+        const { id } = message
+        const reply = (value?: { soul: string; agents: string; salutation: string }) => {
+          if (child.connected) child.send({ type: 'personal-response', id, value }, () => {})
+        }
+        if (this.options.readPersonal) void this.options.readPersonal().then(reply, () => reply())
+        else reply()
+        return
+      }
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'plugin-operation') {
         const record = 'record' in message ? parsePluginOperationRecord(message.record) : undefined
         if (record !== undefined && record.runId === this.runId) {
@@ -322,11 +374,15 @@ export class DesktopHostProcess {
       else if (message.type === 'fatal') this.fail(new DesktopHostFatalError(message.message, message.diagnostic))
       else {
         const request = this.controlRequests.get(message.requestId)
-        if (message.error === undefined) request?.resolve(message)
+        if (message.error === undefined || message.type === 'market-apply-emergency') request?.resolve(message)
         else request?.reject(new Error(message.error))
       }
     })
     child.once('error', (error) => { this.fail(error) })
+    if (supervise) this.rootExitPromise = new Promise<void>((resolve) => {
+      child.once('exit', () => { resolve() })
+      child.once('error', () => { resolve() })
+    })
     this.exitPromise = new Promise<void>((resolve) => {
       child.once('close', (code) => {
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
@@ -335,6 +391,18 @@ export class DesktopHostProcess {
         resolve()
       })
     })
+    if (attach !== undefined) {
+      try {
+        if (child.pid === undefined) throw new Error('enterprise market: Host process is unavailable for supervision')
+        this.marketJob = attach(child.pid)
+        child.send({ type: 'market-supervision-ready' }, (error) => {
+          if (error !== null) this.fail(error)
+        })
+      } catch (error) {
+        this.fail(error instanceof Error ? error : new Error('enterprise market: could not supervise Host', { cause: error }))
+        child.kill('SIGTERM')
+      }
+    }
     return this.readyPromise
   }
 
@@ -361,6 +429,33 @@ export class DesktopHostProcess {
     return { activeTasks: response.activeTasks, scheduledTasks: response.scheduledTasks }
   }
 
+  /** Resolve the pilot gateway credential through the private child channel. */
+  async revealEmployeeKey(): Promise<string | null> {
+    const response = await this.control({ type: 'employee-key-reveal' }, 5_000,
+      'desktop: employee key request timed out', 'desktop employee key')
+    if (response.type !== 'employee-key-reveal') throw new Error('desktop: unexpected employee key response')
+    return response.value
+  }
+
+  /**
+   * @param mode Hot isolation, deadline enforcement, or startup verification after the old Job is confirmed empty.
+   * @returns The Host's verified policy sequence and per-version shutdown targets.
+   */
+  async applyMarketPolicy(mode: 'hot' | 'restarted' | 'lease-expired' = 'hot'): Promise<MarketPolicyApplication> {
+    const response = await this.control({ type: 'market-apply-emergency' }, mode === 'lease-expired' ? 2_000 : 12_000,
+      'enterprise market: Host policy response timed out', 'enterprise market')
+    if (response.type !== 'market-apply-emergency') throw new Error('enterprise market: unexpected Host policy response')
+    let stopped = response.stopped
+    if (mode !== 'restarted' && stopped && response.targets.length > 0 && this.marketJob !== undefined) {
+      try { stopped = this.marketJob.activeProcessCount() === 1 }
+      catch (error) {
+        console.warn('enterprise market: Host Job accounting is unavailable', error)
+        stopped = false
+      }
+    }
+    return { sequence: response.sequence, stopped, targets: response.targets }
+  }
+
   /**
    * @param address - Session-scoped file reference.
    * @param signal - preparation cancellation.
@@ -376,7 +471,8 @@ export class DesktopHostProcess {
 
   private async control(
     request: { readonly type: 'update-tasks'; readonly action: 'inspect' | 'lock' | 'unlock' } | { readonly type: 'quit-inspection' }
-      | { readonly type: 'file-drag-resource'; readonly address: string },
+      | { readonly type: 'file-drag-resource'; readonly address: string } | { readonly type: 'employee-key-reveal' }
+      | { readonly type: 'market-apply-emergency' },
     deadlineMs: number, deadlineMessage: string, operation: string, signal?: AbortSignal,
   ): Promise<DesktopHostControlResponse> {
     const child = this.child
@@ -410,28 +506,53 @@ export class DesktopHostProcess {
   /**
    * Request teardown and await child exit, escalating termination when needed.
    * @param requireGraceful - Reject update handoff after forced termination or unsuccessful child exit.
+   * @param terminateMarketJob - Terminate the Windows Job without waiting for plugin teardown at authorization expiry.
    * @returns Completion of owned process teardown. DesktopHostUncleanExitError confirms exit but refuses installation;
    * other failures do not confirm exit.
    */
-  async stop(requireGraceful = false): Promise<void> {
+  async stop(requireGraceful = false, terminateMarketJob = false): Promise<void> {
+    this.stopping = true
     const child = this.child
     if (child === undefined) return
-    this.stopping = true
     this.options.onPlatformSession?.(null)
-    if (child.connected) child.send({ type: 'shutdown' }, (error) => { if (error !== null) this.fail(error) })
+    const force = terminateMarketJob && this.marketJob !== undefined
+    if (!force && child.connected) child.send({ type: 'shutdown' }, (error) => { if (error !== null) this.fail(error) })
     const exited = this.exitPromise ?? Promise.resolve()
-    const graceful = await exitsWithin(exited, 10_000)
-    if (!graceful) child.kill('SIGTERM')
-    if (!await exitsWithin(exited, 5_000)) {
-      child.kill('SIGKILL')
+    const graceful = !force && await exitsWithin(this.rootExitPromise ?? exited, 10_000)
+    let forced = false
+    if (this.marketJob !== undefined) {
+      this.marketJobCompletion ??= this.drainMarketJob(this.marketJob)
+      forced = await this.marketJobCompletion
+      if (!await exitsWithin(exited, 5_000)) throw new Error('enterprise market: Host pipes did not close after Job termination')
+    } else {
+      if (!graceful) child.kill('SIGTERM')
       if (!await exitsWithin(exited, 5_000)) {
-        throw new Error('dsh desktop host did not exit after SIGKILL')
+        child.kill('SIGKILL')
+        if (!await exitsWithin(exited, 5_000)) {
+          throw new Error('dsh desktop host did not exit after SIGKILL')
+        }
       }
     }
     this.child = undefined
-    if (requireGraceful && (!graceful || child.exitCode !== 0 || !this.shutdownCompleted)) {
+    if (requireGraceful && (!graceful || forced || child.exitCode !== 0 || !this.shutdownCompleted)) {
       // This diagnostic reaches expandable UI; arbitrary plugin stderr can contain credentials.
-      throw new DesktopHostUncleanExitError(`desktop update: Host did not complete graceful task teardown (exit ${String(child.exitCode)}, signal ${String(child.signalCode)}, shutdown acknowledged ${String(this.shutdownCompleted)}, graceful deadline exceeded ${String(!graceful)})`)
+      throw new DesktopHostUncleanExitError(`desktop update: Host did not complete graceful task teardown (exit ${String(child.exitCode)}, signal ${String(child.signalCode)}, shutdown acknowledged ${String(this.shutdownCompleted)}, graceful deadline exceeded ${String(!graceful)}, Job terminated ${String(forced)})`)
+    }
+  }
+
+  private async drainMarketJob(job: MarketProcessJob): Promise<boolean> {
+    try {
+      if (job.activeProcessCount() === 0) return false
+      job.terminate()
+      const deadline = performance.now() + 5_000
+      while (job.activeProcessCount() !== 0) {
+        if (performance.now() >= deadline) throw new Error('enterprise market: Windows Job did not become empty')
+        await delay(25)
+      }
+      return true
+    } finally {
+      // Closing an unconfirmed Job still triggers kill-on-close. The rejected completion cannot authorize a restart.
+      job.close()
     }
   }
 

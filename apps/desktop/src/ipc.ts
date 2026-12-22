@@ -23,6 +23,13 @@ export const DESKTOP_IPC = {
   enterWorkspace: 'dsh-desktop:enter-workspace',
   onboardingActive: 'dsh-desktop:onboarding-active',
   onboardingApiKey: 'dsh-desktop:onboarding-api-key',
+  employeeKeyRead: 'dsh-desktop:employee-key-read',
+  employeeKeyReveal: 'dsh-desktop:employee-key-reveal',
+  employeeKeySave: 'dsh-desktop:employee-key-save',
+  employeeIdentityRead: 'dsh-desktop:employee-identity-read',
+  personalRead: 'dsh-desktop:personal-read',
+  personalSave: 'dsh-desktop:personal-save',
+  personalIdentityChange: 'dsh-desktop:personal-identity-change',
   bootFailed: 'dsh-desktop:boot-failed',
   browserAcquire: 'dsh-desktop:browser-acquire',
   browserRelease: 'dsh-desktop:browser-release',
@@ -50,6 +57,16 @@ export const DESKTOP_IPC = {
   sharedTextureImported: 'dsh-desktop:shared-texture-imported',
   sharedTextureReleased: 'dsh-desktop:shared-texture-released',
 } as const
+
+/** Enables the credential settings bridge in the pilot's main window. */
+export const EMPLOYEE_KEY_ARGUMENT = '--dsh-desktop-employee-key'
+
+/** Safe display metadata for the configured employee gateway credential. */
+export interface EmployeeKeyInfo {
+  readonly configured: boolean
+  readonly writable: boolean
+  readonly masked?: string
+}
 
 /** Desktop release update state rendered by desktop-owned UI. */
 export type DesktopUpdatePreparationFailureKind = 'stop-failed' | 'tasks-changed' | 'tasks-unavailable' | 'fullscreen-timeout'
@@ -94,6 +111,10 @@ export interface DesktopUpdatePresentation {
   readonly configurationError?: DesktopChannelState['error']
 }
 
+export type EmployeeIdentityStatus =
+  | { status: 'signed-in' | 'offline'; name: string }
+  | { status: 'signed-out' | 'unconfigured' | 'rejected' | 'unavailable' }
+
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
 export interface DshDesktopProductApi {
   readonly fileActions: DesktopFileActions
@@ -102,6 +123,15 @@ export interface DshDesktopProductApi {
   readonly fileDrag: DesktopFileDrag
   readonly keyboard: DesktopKeyboardApi
   readonly shortcuts: DesktopShortcutsApi
+  readonly employeeKey?: {
+    read(): Promise<EmployeeKeyInfo>
+    reveal(): Promise<string | null>
+    save(value: string): Promise<{ ok: boolean }>
+  }
+  readonly personal?: import('@deepseek-ai/dsh-client-ui-settings-general/types').PersonalBridge
+  readonly employeeIdentity?: {
+    status(): Promise<EmployeeIdentityStatus>
+  }
   /**
    * Local machine description for the feedback questionnaire.
    * @returns `name=value` fields separated by `; `, with no hostname, user name, or serial number.

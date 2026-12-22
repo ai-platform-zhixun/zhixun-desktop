@@ -2,6 +2,8 @@
 
 English | [中文](maintenance.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Features](product-capabilities.md) · [Design checks](../../README.zhixun.md#功能交付验收)
 
 ## Each delivery

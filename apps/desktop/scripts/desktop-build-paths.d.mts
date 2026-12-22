@@ -41,6 +41,7 @@ export function resolveDesktopBuildTarget(
  * @returns Target paths plus shared download and package caches.
  */
 export function desktopTargetBuildPaths(target: DesktopBuildTarget, environment?: NodeJS.ProcessEnv): DesktopTargetBuildPaths
+export const WINDOWS_PILOT_PREVIEW_TOOLS: string
 
 /**
  * Return the platform and architecture of the payload one release target prepares.

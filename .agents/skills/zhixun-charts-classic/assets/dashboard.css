@@ -1,0 +1,28 @@
+.dshell-page { width: min(100%, 1340px); margin-inline: auto; padding: 24px clamp(14px, 3vw, 34px) 30px; gap: 16px; }
+.dshell-pageHeader { display: grid; gap: 7px; }
+.dshell-pageHeader .dshell-title { font-size: 22px; }
+.dshell-badges, .dshell-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.dshell-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.dshell-panels > .dshell-card { margin-top: 0; min-width: 0; display: grid; align-content: start; gap: 10px; }
+.dshell-panels > .dshell-panelWide { grid-column: 1 / -1; }
+.dshell-panelTitle { margin: 0; font-size: 14px; font-weight: 600; }
+.dshell-panelText p { margin: 0 0 6px; }
+.dshell-panelText p:last-child { margin-bottom: 0; }
+.dshell-listItemTitle { min-width: 0; }
+.dshell-progressList { display: grid; gap: 9px; }
+.dshell-progressLabel { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+.dshell-tableScroll { min-width: 0; overflow: auto; }
+.dshell-tableScroll .dshell-table { min-width: 360px; }
+.dshell-kvRow { overflow-wrap: anywhere; }
+.dshell-bottomNote { margin: 0; padding-block: 5px; }
+.dshell-filter { width: min(100%, 280px); }
+.dshell-chart { width: 100%; min-width: 0; height: 240px; }
+.dshell-page :focus-visible { outline: 2px solid var(--dsw-alias-state-accent-primary, #4f8ef7); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .dshell-pageHeader .dshell-title { font-size: 19px; }
+  .dshell-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 385px) {
+  .dshell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+

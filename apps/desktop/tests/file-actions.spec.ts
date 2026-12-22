@@ -9,7 +9,8 @@ import { installFileActions } from '../src/file-actions.ts'
 import { DESKTOP_IPC } from '../src/ipc.ts'
 
 const electron = vi.hoisted(() => ({
-  app: { getPath: vi.fn() }, ipcMain: { handle: vi.fn() }, session: { defaultSession: { on: vi.fn() } },
+  app: { getPath: vi.fn() }, dialog: { showSaveDialog: vi.fn() },
+  ipcMain: { handle: vi.fn() }, session: { defaultSession: { on: vi.fn() } },
 }))
 vi.mock('electron', () => electron)
 const roots: string[] = []
@@ -28,6 +29,7 @@ function harness(root: string) {
   owners.push(owner)
   const assertOwner = vi.fn(() => owner as never)
   electron.app.getPath.mockReturnValue(root)
+  electron.dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(root, 'chosen.gif') })
   installFileActions(assertOwner)
   const event = {} as IpcMainInvokeEvent
   const invoke = async (channel: string, value: unknown): Promise<unknown> => {
@@ -41,7 +43,7 @@ function harness(root: string) {
       getURLChain: () => [url],
       getFilename: () => 'original.gif', getMimeType: () => mime, getSavePath: () => destination,
       setSavePath: vi.fn((path: string) => { destination = path }),
-      setSaveDialogOptions: vi.fn(), cancel: vi.fn(),
+      cancel: vi.fn(),
     })
     const willDownload = electron.session.defaultSession.on.mock.calls[0]![1] as
       (event: object, item: object, contents: object) => void
@@ -92,14 +94,24 @@ it.each(['cancelled', 'interrupted'] as const)('reports native %s without a comp
 
 it('uses the native save dialog and waits for completion before reporting success', async () => {
   const root = await directory(), f = harness(root)
-  const pending = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', name: 'photo.png', mode: 'saveAs' })
+  const pending = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', name: 'photo.png', mediaType: 'image/jpeg', mode: 'saveAs' })
+  expect(electron.dialog.showSaveDialog).toHaveBeenCalledWith(f.owner, { defaultPath: join(root, 'photo.jpg'), properties: ['showOverwriteConfirmation', 'createDirectory'] })
+  await Promise.resolve()
   const download = f.item('image/jpeg')
-  expect(download.setSavePath).not.toHaveBeenCalled()
-  expect(download.setSaveDialogOptions).toHaveBeenCalledWith({ defaultPath: join(root, 'photo.jpg'), properties: ['showOverwriteConfirmation', 'createDirectory'] })
-  download.emit('done', {}, 'cancelled')
-  await expect(pending).resolves.toEqual({ status: 'cancelled' })
+  expect(download.setSavePath).toHaveBeenCalledWith(join(root, 'chosen.gif'))
+  download.emit('done', {}, 'completed')
+  await expect(pending).resolves.toEqual({ status: 'saved', path: join(root, 'chosen.gif') })
   f.assertOwner.mockImplementation(() => { throw new Error('Rejected owner') })
   await expect(f.invoke(DESKTOP_IPC.fileSave, {})).rejects.toThrow('Rejected owner')
+})
+
+it('does not fetch or write a file when the native dialog is cancelled', async () => {
+  const root = await directory(), f = harness(root)
+  electron.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: undefined })
+  await expect(f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', mode: 'saveAs' }))
+    .resolves.toEqual({ status: 'cancelled' })
+  expect(f.owner.webContents.downloadURL).not.toHaveBeenCalled()
+  expect(await readdir(root)).toEqual([])
 })
 
 it('cancels pending downloads when the owning document changes', async () => {
@@ -118,10 +130,11 @@ it('matches overlapping downloads of the same source to their captured requests'
   const first = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', name: 'first.gif', mode: 'download' })
   const firstUrl = f.owner.webContents.downloadURL.mock.lastCall![0]
   const second = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', name: 'second.gif', mode: 'saveAs' })
+  await Promise.resolve()
   const secondItem = f.item()
   const firstItem = f.item('image/gif', firstUrl)
   expect(firstItem.setSavePath).toHaveBeenCalledWith(join(root, 'first.gif'))
-  expect(secondItem.setSaveDialogOptions.mock.lastCall?.[0]).toMatchObject({ defaultPath: join(root, 'second.gif') })
+  expect(secondItem.setSavePath).toHaveBeenCalledWith(join(root, 'chosen.gif'))
   secondItem.emit('done', {}, 'cancelled')
   firstItem.emit('done', {}, 'completed')
   await expect(first).resolves.toMatchObject({ status: 'saved' })
@@ -152,10 +165,15 @@ it('retires timed-out downloads and cancels items arriving after their window cl
 
 it('allows the native save dialog to remain open beyond the download startup deadline', async () => {
   vi.useFakeTimers(); vi.stubEnv('DSH_DESKTOP_FILE_DOWNLOAD_TIMEOUT_MS', '1000')
-  const f = harness(await directory())
+  const root = await directory(), f = harness(root)
+  const dialogResult = Promise.withResolvers<{ canceled: boolean; filePath: string }>()
+  electron.dialog.showSaveDialog.mockReturnValueOnce(dialogResult.promise)
   const pending = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', mode: 'saveAs' })
-  const download = f.item()
   await vi.advanceTimersByTimeAsync(2000)
+  expect(f.owner.webContents.downloadURL).not.toHaveBeenCalled()
+  dialogResult.resolve({ canceled: false, filePath: join(root, 'selected.gif') })
+  await Promise.resolve()
+  const download = f.item()
   expect(download.cancel).not.toHaveBeenCalled()
   download.emit('done', {}, 'completed')
   await expect(pending).resolves.toMatchObject({ status: 'saved' })
@@ -187,6 +205,7 @@ it('aborts original-image reads on window navigation and releases lifecycle list
 it('preserves pending downloads across iframe and same-document navigation', async () => {
   const root = await directory(), f = harness(root)
   const pending = f.invoke(DESKTOP_IPC.fileSave, { url: 'https://images.example/a', mode: 'saveAs' })
+  await Promise.resolve()
   const download = f.item()
   f.owner.webContents.emit('did-start-navigation', {}, 'https://example.org', false, false)
   f.owner.webContents.emit('did-start-navigation', {}, 'dsh-app://app/#tab', true, true)

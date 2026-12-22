@@ -108,6 +108,26 @@ Function un.FinishCleanup
   ${EndIf}
 FunctionEnd
 
+!ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
+Function un.PreservePilotData
+  System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR\local-data") i.r0'
+  ${If} $0 == -1
+    Return
+  ${EndIf}
+  System::Call 'ole32::CoCreateGuid(g .r0) i .r1'
+  ${If} $1 == 0
+    System::Call 'kernel32::MoveFileExW(w "$INSTDIR\local-data", w "$INSTDIR.data-$0", i 0) i.r1'
+  ${Else}
+    StrCpy $1 0
+  ${EndIf}
+  ${If} $1 == 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(INSTALLER_PATH_WRITABLE)" /SD IDOK
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+FunctionEnd
+!endif
+
 ; The helper refuses unsafe roots, the installation and the Harness home, and never descends into reparse points;
 ; failed auxiliary removals are recorded while other siblings continue.
 Function un.RemoveData

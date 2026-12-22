@@ -184,8 +184,8 @@ export function applyChildComposition(
   parent: Agent | undefined,
   composition: ChildComposition,
 ): void | Promise<void> {
-  if (composition.agentPreset !== undefined) {
-    const presets = childCtx.get('agentPresets')
+  const presets = childCtx.get('agentPresets')
+  if (composition.agentPreset !== undefined || (parent === undefined && presets?.isFixed === true)) {
     if (presets === undefined) {
       throw new SubagentError('selecting a child agent preset requires the agent-presets service', 'PRESET_UNAVAILABLE')
     }
@@ -193,7 +193,7 @@ export function applyChildComposition(
       applyChildOverrides(childCtx, composition)
     })
   }
-  if (parent !== undefined) childCtx.get('agentPresets')?.composeFrom(childCtx, parent.ctx)
+  if (parent !== undefined) presets?.composeFrom(childCtx, parent.ctx)
   applyChildOverrides(childCtx, composition)
 }
 

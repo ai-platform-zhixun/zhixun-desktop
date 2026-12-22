@@ -35,6 +35,20 @@ async function fixture(config?: (root: string) => WorkingDirectoryConfig) {
 }
 
 describe('Session working directories', () => {
+  it.runIf(process.platform === 'win32' && !/^c:/iu.test(tmpdir()))('uses the non-C default for restored sessions and refuses changing to C', async () => {
+    await using f = await fixture(root => ({ defaultDirectory: root }))
+    vi.stubEnv('DSH_ZHIXUN_NO_C_WORK', '1')
+    try {
+      const legacy = await createLiveSession(f.ctx, { id: brandString<SessionId>('legacy-c-session'), meta: { cwd: 'C:\\old-workspace' } })
+      expect(f.ctx.workingDirectory.get(legacy)).toBe(f.root)
+      await expect(f.ctx.workingDirectory.set(f.agent, 'C:\\old-workspace')).rejects.toMatchObject({
+        code: 'WORKING_DIRECTORY_INVALID',
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('keeps origin metadata and other Sessions independent while logging the changed directory', async () => {
     await using f = await fixture()
     const child = join(f.root, 'child')

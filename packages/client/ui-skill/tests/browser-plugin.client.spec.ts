@@ -379,13 +379,13 @@ describe('catalog cache', () => {
     expect(payloads[2]).toEqual({ sessionId: 's1' })
   })
 
-  it('connection/reset clears every cached session', async () => {
+  it.each(['connection/reset', 'skills/catalog-invalidated'] as const)('%s clears every cached session', async event => {
     const { list, payloads } = countingList()
     const { ctx, source } = await bench(list)
     await source.candidates(proj('s1'), req(''))
     await source.candidates(proj('s2'), req(''))
     expect(payloads).toHaveLength(2)
-    ctx.emit('connection/reset')
+    ctx.emit(event)
     await source.candidates(proj('s1'), req(''))
     await source.candidates(proj('s2'), req(''))
     expect(payloads).toHaveLength(4)

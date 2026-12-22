@@ -168,6 +168,14 @@ export function SidebarRoot({
   const unpinned = useEntryPins(ids => ids)
   const activePanelId = usePanelInfo(info => info.activePanelId)
   const hasEntryActions = useEntryActions(registered => registered)
+  const desktopPilot = document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
+  const isPinned = (id: string): boolean => desktopPilot
+    ? id === 'dsh-market-pro' || id === 'skills-manager' || id === 'dceh-skills' || id === 'schedules'
+    : id === FIXED_PANEL_ID || !unpinned.includes(id)
+  const launchers = panels.filter(({ id }) => !hasEntryActions || isPinned(id))
+  if (desktopPilot && hasEntryActions) {
+    launchers.sort((a, b) => Number(a.id === 'schedules') - Number(b.id === 'schedules'))
+  }
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   // A page whose access snapshot excludes starting a Session offers no New Session affordance.
@@ -393,7 +401,7 @@ export function SidebarRoot({
         >
           {panels.length > 0 && (
             <nav className={css.panelList} aria-label={t('panels.label')}>
-              {panels.filter(({ id }) => id === FIXED_PANEL_ID || !hasEntryActions || !unpinned.includes(id)).map(({ id, label }) => (
+              {launchers.map(({ id, label }) => (
                 <PanelRow
                   key={id}
                   id={id}
@@ -401,7 +409,7 @@ export function SidebarRoot({
                   wide={wide}
                   unpinLabel={t('panels.unpin', { name: label })}
                   unpinTooltip={t('panels.unpinTooltip')}
-                  canUnpin={hasEntryActions && id !== FIXED_PANEL_ID}
+                  canUnpin={hasEntryActions && !desktopPilot && id !== FIXED_PANEL_ID}
                   setPinned={setPinned}
                   usePanelInfo={usePanelInfo}
                   selectPanel={selectPanel}
@@ -409,12 +417,12 @@ export function SidebarRoot({
                   renderFactorySlot={renderFactorySlot}
                 />
               ))}
-              {hasEntryActions && (
+              {hasEntryActions && (!desktopPilot || launchers.length < panels.length) && (
                 <PanelMoreMenu
                   wide={wide}
                   label={t('panels.more')}
                   entries={panels.filter(({ id }) => id !== FIXED_PANEL_ID)
-                    .map(({ id, label }) => ({ id, label, pinned: !unpinned.includes(id), active: id === activePanelId }))}
+                    .map(({ id, label }) => ({ id, label, pinned: isPinned(id), active: id === activePanelId }))}
                   onOpen={openPanel}
                   onPinnedChange={setPinned}
                   trackEntryClick={trackEntryClick}

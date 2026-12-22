@@ -28,6 +28,7 @@ import type { RightbarOwnerProps } from '@deepseek-ai/dsh-client-ui-layout/clien
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { PaneId, TabId, TabRecord } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { SlotHookFactory } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PanelDocument } from '../panel-document.ts'
 import type { TabHookContext } from '../tab-info.ts'
 import type { SidebarRightKey } from '../locales.ts'
 import type { SidebarRightNavigationParams, SidebarRightResourceParams, SidebarRightTabParamsFor } from './params.ts'
@@ -39,6 +40,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 
   interface SlotMap {
+    /** Pending or sent document supplied by the foreground workbench. */
+    'rightbar.document': {
+      kind: 'single'
+      scope: 'root'
+      owner: { readonly preview: PanelDocument; readonly closeLabel: string }
+    }
     /** Session content selected by the root-scoped right Sidebar controller. */
     'rightbar.session': {
       kind: 'single'

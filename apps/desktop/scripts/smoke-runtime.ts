@@ -1,5 +1,6 @@
 /** Boot the materialized target runtime without access to a user's Harness profile. */
 
+import { rejects } from 'node:assert/strict'
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -77,14 +78,21 @@ export function apply(ctx) {
     const runCli = (args: string[]) => promisify(execFile)(node,
       ['--expose-internals', cli, 'plugin', '--profile', 'desktop', ...args],
       { cwd: home, env: { ...hostEnvironment, ELECTRON_RUN_AS_NODE: '1' }, timeout: 120_000, windowsHide: true })
-    await runCli(['add', `file:${installedPlugin}`, '--offline', '--ignore-scripts'])
+    const addPlugin = ['add', `file:${installedPlugin}`, '--offline', '--ignore-scripts']
     const installedEntry = join(profile, 'node_modules', installedName, 'index.js')
-    if (readFileSync(installedEntry, 'utf8') !== readFileSync(join(installedPlugin, 'index.js'), 'utf8')) {
-      throw new Error('desktop runtime: CLI did not install the local plugin')
+    if (existsSync(join(resourcesRuntime, '..', 'desktop-pilot.patch.yml'))) {
+      await rejects(() => runCli(addPlugin), /managed exclusively by the Electron application/u)
+      if (existsSync(installedEntry)) throw new Error('desktop pilot: CLI installed an unmanaged plugin')
+      console.log('desktop pilot: CLI rejected employee plugin installation')
+    } else {
+      await runCli(addPlugin)
+      if (readFileSync(installedEntry, 'utf8') !== readFileSync(join(installedPlugin, 'index.js'), 'utf8')) {
+        throw new Error('desktop runtime: CLI did not install the local plugin')
+      }
+      await runCli(['remove', installedName])
+      if (existsSync(installedEntry)) throw new Error('desktop runtime: CLI did not remove the local plugin')
+      console.log('desktop runtime: CLI offline plugin installation and removal passed')
     }
-    await runCli(['remove', installedName])
-    if (existsSync(installedEntry)) throw new Error('desktop runtime: CLI did not remove the local plugin')
-    console.log('desktop runtime: CLI offline plugin installation and removal passed')
     const primary = join(resourcesRuntime, 'primary-runtime')
     const dependencies = workspaceDependencyPaths(primary, await readPrimaryRuntime(primary))
     await promisify(execFile)(dependencies.python, ['-I', '-B',

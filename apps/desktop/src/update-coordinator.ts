@@ -27,6 +27,7 @@ export class DesktopUpdateCoordinator {
   private switchTail: Promise<void> = Promise.resolve()
   private cancellation: UpdateCheckResult['cancellationToken']
   private configurationError: 'startup' | 'cleanup' | undefined
+  private silentTarget: { version: string; sha512: string } | undefined
   private checkOperation: Promise<DesktopUpdateState> | undefined
   private downloadOperation: Promise<DesktopUpdateState> | undefined
   private installOperation: Promise<DesktopUpdateState> | undefined
@@ -61,8 +62,8 @@ export class DesktopUpdateCoordinator {
    * @param feedState - Samples current settings config generation, unlock status, and bundled dsh version for feed headers.
    */
   constructor(
-    private readonly publish: (state: DesktopUpdateState) => DesktopUpdateState,
-    private readonly beforeRestart: () => Promise<boolean>,
+    private readonly publish: (state: DesktopUpdateState, background?: boolean) => DesktopUpdateState,
+    private readonly beforeRestart: (onExit: boolean) => Promise<boolean>,
     private readonly updater: AppUpdater = autoUpdater,
     private readonly enabled: () => boolean = () => app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
     private readonly currentVersion: () => string = () => app.getVersion(),
@@ -74,6 +75,7 @@ export class DesktopUpdateCoordinator {
       readonly unlocked: boolean
       readonly bundledDshVersion?: string
     },
+    private readonly allowSilent: () => boolean = () => false,
   ) {
     if (updater === autoUpdater) {
       // electron-updater omits this internal transport property from its public declarations.
@@ -170,7 +172,7 @@ export class DesktopUpdateCoordinator {
   }
 
   /**
-   * Check metadata without downloading, joining any current check.
+   * Join the current check. Only scheduled checks can trigger a managed background download.
    * @param manual - Whether a failed check must remain visible in the status indicator.
    * @returns The check result, including a silent automatic failure when applicable.
    */
@@ -179,9 +181,12 @@ export class DesktopUpdateCoordinator {
     if (this.configurationError !== undefined || this.switching > 0
       || this.downloadOperation !== undefined || this.installOperation !== undefined || this.downloaded) return this.current
     if (!manual && this.current.phase === 'error' && this.current.failedOperation === 'download') return this.current
+    const revision = this.generation
     this.checkOperation ??= Promise.resolve().then(() => this.doCheck())
       .finally(() => { this.checkOperation = undefined })
     const result = await this.checkOperation
+    if (!manual && revision === this.generation && result.phase === 'available' && result.version
+      && this.silentTarget?.version === result.version && this.allowSilent()) return this.startDownload(result.version, revision, true)
     if (manual && result.phase === 'error') this.setState(result)
     return result
   }
@@ -191,7 +196,11 @@ export class DesktopUpdateCoordinator {
    * @param revision - Revision captured by the download confirmation; omitted uses the current target.
    * @returns Download readiness or failure, without authorizing installation.
    */
-  async download(version: string, revision = this.generation): Promise<DesktopUpdateState> {
+  download(version: string, revision = this.generation): Promise<DesktopUpdateState> {
+    return this.startDownload(version, revision, false)
+  }
+
+  private async startDownload(version: string, revision: number, background: boolean): Promise<DesktopUpdateState> {
     this.assertLive()
     if (revision !== this.generation || this.configurationError !== undefined || this.switching > 0) return this.current
     if (this.downloaded || this.installOperation !== undefined) return this.current
@@ -214,10 +223,33 @@ export class DesktopUpdateCoordinator {
         if (generation !== this.generation || this.disposed) return this.current
         this.release = { kind: 'checked', version }
         this.downloadResult?.(false, error instanceof DesktopUpdatePreparationError ? error.kind : 'download_failed')
-        return this.setState(this.failure(error, 'download'))
+        return this.setState(this.failure(error, 'download'), background)
       }
     }).finally(() => { this.downloadOperation = undefined })
     return this.downloadOperation
+  }
+
+  /** Recheck consent and artifact identity before handing off an approved normal quit. */
+  async installOnQuit(): Promise<boolean> {
+    const target = this.silentTarget
+    if (!target || this.disposed || this.switching || this.installOperation || this.downloadOperation
+      || this.release.kind !== 'downloaded' || this.current.phase !== 'ready' || this.candidate !== target.version
+      || this.channel !== 'stable' || !this.allowSilent()) return false
+    const revision = this.generation
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    try {
+      const result = await Promise.race([this.updater.checkForUpdates(), new Promise<null>(resolve => {
+        timeout = setTimeout(() => resolve(null), 2500)
+      })])
+      const info = result?.updateInfo as (UpdateInfo & { zhixunInstallOnQuit?: unknown }) | undefined
+      if (!result?.isUpdateAvailable || info?.zhixunInstallOnQuit !== true || info.version !== target.version
+        || info.sha512 !== target.sha512 || !this.allowSilent() || revision !== this.generation || this.disposed
+        || this.installOperation || this.switching) return false
+      return (await this.prepareInstallation(target.version, revision, true)).phase === 'installing'
+    } catch {
+      // A failed or unavailable feed must never block normal exit or authorize a stale release.
+      return false
+    } finally { clearTimeout(timeout) }
   }
 
   /**
@@ -226,7 +258,11 @@ export class DesktopUpdateCoordinator {
    * @param revision - Revision captured when the confirmation began; omitted uses the current target.
    * @returns Installation handoff or a recoverable preparation error.
    */
-  async install(version: string, revision = this.generation): Promise<DesktopUpdateState> {
+  install(version: string, revision = this.generation): Promise<DesktopUpdateState> {
+    return this.prepareInstallation(version, revision, false)
+  }
+
+  private async prepareInstallation(version: string, revision: number, onExit: boolean): Promise<DesktopUpdateState> {
     this.assertLive()
     if (revision !== this.generation) return this.current
     if (this.configurationError !== undefined || this.switching > 0) throw new Error('desktop update: channel selection is not ready')
@@ -234,10 +270,10 @@ export class DesktopUpdateCoordinator {
     this.installOperation ??= Promise.resolve().then(async () => {
       this.setState({ phase: 'installing', version })
       try {
-        if (!await this.beforeRestart()) return this.setState({ phase: 'ready', version })
+        if (!await this.beforeRestart(onExit)) return this.setState({ phase: 'ready', version })
         this.assertLive()
         this.release = { kind: 'handed-off', version }
-        this.updater.quitAndInstall(true, true)
+        this.updater.quitAndInstall(true, !onExit)
         return this.current
       } catch (error) {
         if (this.current.phase === 'error' && this.current.failedOperation === 'install') return this.current
@@ -265,10 +301,10 @@ export class DesktopUpdateCoordinator {
     if (this.disposed) throw new Error('desktop update: coordinator is disposed')
   }
 
-  private setState(state: DesktopUpdateState): DesktopUpdateState {
+  private setState(state: DesktopUpdateState, background = false): DesktopUpdateState {
     if (!this.disposed) {
       this.current = state
-      this.publish(state)
+      this.publish(state, background)
     }
     return state
   }
@@ -295,11 +331,15 @@ export class DesktopUpdateCoordinator {
       const result = await this.updater.checkForUpdates()
       if (generation !== this.generation || this.disposed) return this.current
       if (result === null) throw new Error('desktop update: no check result was returned')
+      this.silentTarget = undefined
       this.cancellation = result.cancellationToken
       const version = result.updateInfo.version
       if (valid(version) === null) throw new Error('desktop update: feed version is invalid')
       this.release = result.isUpdateAvailable && gt(version, this.currentVersion())
         ? { kind: 'checked', version } : { kind: 'none' }
+      const info = result.updateInfo as UpdateInfo & { zhixunInstallOnQuit?: unknown }
+      if (this.candidate && this.channel === 'stable' && this.allowSilent()
+        && info.zhixunInstallOnQuit === true && info.sha512) this.silentTarget = { version, sha512: info.sha512 }
       return this.setState(this.candidate === undefined ? { phase: 'idle' } : { phase: 'available', version })
     } catch (error) {
       if (generation !== this.generation || this.disposed) return this.current

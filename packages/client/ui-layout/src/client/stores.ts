@@ -4,7 +4,7 @@
  * and saves its width preferences.
  */
 import { defineStore, type EngineStoreHandle, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { MainPanelId } from './service.ts'
+import type { MainPanelId, PanelSelectionOptions } from './service.ts'
 import {
   clampWidth, RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN,
   SIDEBAR_AUTO_COLLAPSE, SIDEBAR_DEFAULT, SIDEBAR_DRAWER_BREAKPOINT, SIDEBAR_MAX, SIDEBAR_MIN,
@@ -12,6 +12,12 @@ import {
 
 /** localStorage key of the saved sidebar and right panel widths. */
 export const LAYOUT_WIDTHS_STORAGE_KEY = 'dsh.layout.widths'
+
+// Artifact cards, fallback launchers and older plugins can select a workbench
+// directly without going through the drawer or passing presentation options.
+const workbenchPanels = new Set<string>([
+  'zx-office', 'wt-development-sample', 'zx-visual-workbench', 'zx-code-workbench', 'zx-governance', 'zx-data-workbench',
+])
 
 /**
  * Layout preferences. Only the sidebar and right panel widths survive a
@@ -28,6 +34,8 @@ type LayoutState = {
 
 type LayoutInfo = {
   sidebar: number
+  /** Sidebar visibility local to a panel that opens with its sidebar collapsed. */
+  panelSidebarOpen: boolean | null
   /** Last positive frame measurement; window width bootstraps the first render. */
   viewportWidth: number
   narrowExpanded: boolean
@@ -61,7 +69,7 @@ type LayoutInfo = {
  * return type); drift fails assignability at the defineStore call.
  */
 type LayoutActions = {
-  selectPanel: (draft: LayoutState, panelId: MainPanelId | null) => void
+  selectPanel: (draft: LayoutState, panelId: MainPanelId | null, options?: PanelSelectionOptions) => void
   retainMainPanels: (draft: LayoutState, panelIds: readonly string[]) => void
   setSidebar: (draft: LayoutState, px: number) => void
   toggleSidebar: (draft: LayoutState) => void
@@ -113,6 +121,7 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
       panelInfo: { activePanelId: null },
       layoutInfo: {
         sidebar: widths.sidebar,
+        panelSidebarOpen: null,
         viewportWidth: window.innerWidth,
         narrowExpanded: false,
         rightbar: widths.rightbar,
@@ -123,13 +132,18 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
       },
     }),
     actions: {
-      selectPanel: (d, panelId: MainPanelId | null) => {
+      selectPanel: (d, panelId: MainPanelId | null, options?: PanelSelectionOptions) => {
+        if (d.panelInfo.activePanelId !== panelId) {
+          const collapse = panelId !== null && (workbenchPanels.has(panelId) || options?.collapseSidebar === true)
+          d.layoutInfo.panelSidebarOpen = collapse ? false : null
+        }
         d.panelInfo.activePanelId = panelId
         if (d.layoutInfo.viewportWidth < SIDEBAR_DRAWER_BREAKPOINT) d.layoutInfo.narrowExpanded = false
       },
       retainMainPanels: (d, panelIds: readonly string[]) => {
         if (d.panelInfo.activePanelId !== null && !panelIds.includes(d.panelInfo.activePanelId)) {
           d.panelInfo.activePanelId = null
+          d.layoutInfo.panelSidebarOpen = null
         }
       },
       setSidebar: (d, px: number) => {
@@ -140,7 +154,8 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
       // untouched, so re-widening restores the pre-squeeze layout.
       toggleSidebar: (d) => {
         d.layoutInfo.rightbarInstant = false
-        if (d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE) d.layoutInfo.narrowExpanded = !d.layoutInfo.narrowExpanded
+        if (d.layoutInfo.panelSidebarOpen !== null) d.layoutInfo.panelSidebarOpen = !d.layoutInfo.panelSidebarOpen
+        else if (d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE) d.layoutInfo.narrowExpanded = !d.layoutInfo.narrowExpanded
         else d.layoutInfo.sidebar = d.layoutInfo.sidebar === 0 ? SIDEBAR_DEFAULT : 0
       },
       // Crossing the breakpoint in either direction drops the override: the
@@ -162,7 +177,10 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
         if (!d.layoutInfo.rightbarShown || d.layoutInfo.rightbarTrack !== track || d.layoutInfo.rightbarFullscreen !== fullscreen) {
           d.layoutInfo.rightbarInstant = d.layoutInfo.rightbarFullscreen && !fullscreen
         }
-        if (!d.layoutInfo.rightbarShown && d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE) d.layoutInfo.narrowExpanded = false
+        if (!d.layoutInfo.rightbarShown && d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE) {
+          d.layoutInfo.narrowExpanded = false
+          if (d.layoutInfo.panelSidebarOpen !== null) d.layoutInfo.panelSidebarOpen = false
+        }
         d.layoutInfo.rightbar ??= Math.max(RIGHTBAR_MIN, Math.round(d.layoutInfo.viewportWidth * RIGHTBAR_DEFAULT_RATIO))
         d.layoutInfo.rightbarShown = true
         d.layoutInfo.rightbarTrack = track

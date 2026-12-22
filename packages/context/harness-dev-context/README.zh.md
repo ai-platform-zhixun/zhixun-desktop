@@ -27,13 +27,15 @@ kind: "package-reference"
 
 随附的 Web bundle 以 `harness-dev-context` 行挂载此插件。不希望 agent 得知 harness checkout 或 GUI URL 时，在 profile patch 中禁用该行。插件不接受配置，只在每个注入服务都存在时激活：`systemPrompt`、`sessionProjections`，以及 Web 运行时的 `webApp` 服务，因此 `--help` 与非 Web 组合永远不会挂载它。
 
+当前 checkout 和界面说明使用[系统提示词配置](../../core/system-prompt/README.zh.md#configure-the-prompt)中的 `productName`。自定义产品名称也适用于早期会话发出的新请求，已有事件保留原文。
+
 ### 模型得到什么
 
 两个系统提示词段落说明 checkout 与工作目录不同、「this page」指此 GUI，并给出 GUI 的更新约定。两行运行时上下文给出当前值：本包上方四层目录处的安装根，以及 `webApp.getAdvertisedUrl()` 给出的 Web GUI 公告 URL，与 `DSH_WEB_URL` 和启动 URL 相同。运行时上下文遵循共享的快照规则：值不变不追加内容，值变化时在本步输入之前追加一份快照，而不是改写更早的消息。
 
 ### 早期版本的会话
 
-早期版本把两个值都嵌在系统提示词里。会话最新的非空系统提示词仍含那两段原文时，两个段落会原样重复它们（包括旧值），因此升级以及之后更换端口或 checkout 都不会改变该会话提示词的任何字节；运行时上下文行仍给出当前值。只是看起来像早期段落的文本会得到当前说明。
+早期版本把两个值都嵌在系统提示词里。使用默认产品名称时，如果会话最新的非空系统提示词仍含那两段原文，会继续收到原文和其中的旧值。运行时上下文行提供当前值。仅与早期段落相似的文本会得到当前说明。
 
 -----
 

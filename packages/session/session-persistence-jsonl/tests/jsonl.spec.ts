@@ -1,8 +1,9 @@
 import { type MessageId, createMessage } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 import { Context } from '@deepseek-ai/cordis'
-import { appendFile, mkdtemp, mkdir, open, rm, readFile, writeFile, readdir, stat, symlink, utimes } from 'node:fs/promises'
+import { appendFile, mkdtemp, mkdir, rename, open, rm, readFile, writeFile, readdir, stat, symlink, utimes } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -1443,6 +1444,46 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     await ctx.plugin(JsonlSessionPersistence, { root, compression: 'none' })
   })
   afterEach(async () => { await ctx.fiber.dispose() })
+
+  it('removes all generations of an idle Session without touching a sibling', async () => {
+    const target = meta('delete-target', '/work')
+    const sibling = meta('delete-sibling', '/work')
+    await writeLog(ctx.sessionPersistence, target, oneTurnLog())
+    await writeLog(ctx.sessionPersistence, sibling, oneTurnLog())
+    const older = generationLogPath(root, target.cwd, target.id, SESSION_FORMAT_VERSION - 1, 'none')
+    await writeFile(older, 'superseded generation')
+    const writer = await ctx.sessionPersistence.open(target.id, 'write')
+    await expect(ctx.sessionPersistence.deleteSession!(target.id)).rejects.toMatchObject({ name: 'SessionAlreadyOwnedError' })
+    await writer.close()
+
+    await expect(ctx.sessionPersistence.deleteSession!(target.id)).resolves.toBe(true)
+    await expect(ctx.sessionPersistence.deleteSession!(target.id)).resolves.toBe(false)
+    await expect(stat(older)).rejects.toMatchObject({ code: 'ENOENT' })
+    const reopened = new Context()
+    await reopened.plugin(JsonlSessionPersistence, { root, compression: 'none' })
+    try {
+      expect((await reopened.sessionPersistence.list()).map(row => row.header.id)).toEqual([sibling.id])
+    } finally {
+      await reopened.fiber.dispose()
+    }
+  })
+
+  it('finishes a staged deletion on the next startup', async () => {
+    const target = meta('interrupted-delete', '/work')
+    await writeLog(ctx.sessionPersistence, target, oneTurnLog())
+    const staging = join(root, '.pending-session-deletions')
+    await mkdir(staging)
+    const pending = join(staging, createHash('sha256').update(target.id).digest('hex'))
+    await rename(sessionDir(root, target.cwd, target.id), pending)
+    const reopened = new Context()
+    await reopened.plugin(JsonlSessionPersistence, { root, compression: 'none' })
+    try {
+      expect(await reopened.sessionPersistence.list()).toEqual([])
+      await expect(stat(pending)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await reopened.fiber.dispose()
+    }
+  })
 
   it('lazy materialization: create() writes no file until the first append', async () => {
     const m = meta('lazy', '/work')

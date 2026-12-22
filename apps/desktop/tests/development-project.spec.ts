@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { prepareDevelopmentProject } from '../scripts/development-project.ts'
+import { assertDesktopPilotPluginIdentity, resolveDesktopPilotPlugins } from '../scripts/pilot-preinstalled-plugins.ts'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import { DesktopProjectManager } from '../src/project-manager.ts'
 import { resolveDesktopPaths } from '../src/paths.ts'
@@ -31,6 +32,38 @@ afterEach(() => {
 })
 
 describe('desktop development project', () => {
+  it('accepts an upstream Host range covering the pinned Desktop release', () => {
+    const plugin = {
+      name: 'upstream-extension', version: '1.0.0', source: 'upstream', tarball: 'extension.tgz',
+      patch: 'bundle.yml', files: ['bundle.yml'],
+    }
+    const manifest = {
+      name: plugin.name, version: plugin.version, engines: { dsh: '>=0.2.2-rc.3 <0.3.0' },
+      dsh: { bundle: { patch: './bundle.yml' } },
+    }
+    expect(() => assertDesktopPilotPluginIdentity(plugin, manifest, '0.2.2-rc.5')).not.toThrow()
+    expect(() => assertDesktopPilotPluginIdentity(plugin, manifest, '0.1.6')).toThrow(/Host version/u)
+  })
+
+  it('accepts an independent plugin from a deployment manifest and rejects escaping paths', () => {
+    const root = temporaryRoot()
+    const manifest = join(root, 'desktop-plugin-manifest.json')
+    const repo = join(root, 'host-repo')
+    const plugin = {
+      name: '@internal/extension', version: '1.0.0', directory: 'plugins/packages/extension',
+      artifact: 'dist/extension.tgz', patch: 'bundle.yml', files: ['lib/client.js'],
+    }
+    const env = { DSH_DESKTOP_PLUGINS_MANIFEST: manifest }
+    writeFileSync(manifest, JSON.stringify({ schemaVersion: 1, plugins: [plugin] }))
+    expect(resolveDesktopPilotPlugins(repo, env)).toEqual([{
+      name: plugin.name, version: plugin.version, patch: plugin.patch, files: ['bundle.yml', 'lib/client.js'],
+      source: join(root, 'plugins', 'packages', 'extension'),
+      tarball: join(root, 'plugins', 'packages', 'extension', 'dist', 'extension.tgz'),
+    }])
+    writeFileSync(manifest, JSON.stringify({ schemaVersion: 1, plugins: [{ ...plugin, directory: '../outside' }] }))
+    expect(() => resolveDesktopPilotPlugins(repo, env)).toThrow(/invalid preinstalled plugin entry/u)
+  })
+
   it('includes declared workspace packages missing from the hoist directory in the runtime inventory', () => {
     const root = temporaryRoot()
     const cli = join(root, 'cli')

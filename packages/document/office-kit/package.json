@@ -67,6 +67,8 @@
     "@deepseek-ai/dsh-brand": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",
     "@deepseek-ai/dsh-subprocess": "workspace:*",
+    "fflate": "^0.8.3",
+    "saxes": "6.0.0",
     "zod": "4.6.6",
     "@deepseek-ai/dsh-home-paths": "workspace:*"
   }

@@ -17,7 +17,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
 import clsx from 'clsx'
 import {
-  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Toast, Tooltip,
+  focusWithoutRing, IconDataOutlineRegular, IconDeliverDocRegular, IconEditOutlineRegular, IconSearchOutlineRegular, IconUploadOutlineRegular, IconUsersOutlineRegular, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Toast, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 // Type-only: the `useMobile` standard prop merge.
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
@@ -37,11 +37,20 @@ import {
   keepDraftFocus, revealDraftSelection,
 } from '../input/editor/view-binding.ts'
 import { resolveSubmitMode } from '../input/submission-policy.ts'
+import { OFFICE_SCENES, OFFICE_SCENE_GUIDANCE, type OfficeScene } from '../input/office-scenes.ts'
 import { attachmentErrorText, imageSizeText } from '../image-labels.ts'
 import { IMAGE_MEDIA_TYPES, isImageMediaType } from '../service.ts'
 import { ContextMeter } from './ContextMeter.tsx'
 import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
+
+const officeSceneIcons = {
+  '创作文档': IconEditOutlineRegular,
+  '研读资料': IconSearchOutlineRegular,
+  '分析数据': IconDataOutlineRegular,
+  '制作 PPT': IconDeliverDocRegular,
+  '整理会议': IconUsersOutlineRegular,
+} satisfies Record<OfficeScene, typeof IconEditOutlineRegular>
 
 export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 
@@ -56,6 +65,9 @@ export const InputBar = memo(function InputBar({
   placeholder, accessory,
 }: InputBarProps) {
   const input = useInput(s => s)
+  const showOfficeScenes = variant === 'hero' && occurrence === 'main'
+    && typeof document !== 'undefined'
+    && document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-product-local-name"]')?.content === '智询'
   const notice = useNotices(s => s)
   const busyEnter = useBusyEnter(s => s)
   const stopKeys = useStopShortcut(keys => keys)
@@ -428,7 +440,19 @@ export const InputBar = memo(function InputBar({
     return translated !== hintKey ? translated : rawHint
   })()
 
-  const placeholderText = placeholder ?? (disabled
+  const sceneGuide = showOfficeScenes && !locked && !promptDenied && input?.officeScene !== undefined
+    ? OFFICE_SCENE_GUIDANCE[input.officeScene]
+    : undefined
+  const scenePlaceholder = sceneGuide === undefined ? undefined : `${sceneGuide.materials}\n例如，${sceneGuide.example}`
+  const showSceneActions = sceneGuide !== undefined && editable && !claimActive
+  const canUploadSceneFile = canAcceptDrop && subagent === null
+  const fillSceneExample = (): void => {
+    if (!showSceneActions || draft !== '' || editor === null || editor.isComposing() || inputActions === undefined) return
+    if (inputActions.insertText(sceneGuide.example, inputActions.captureInsertion())) {
+      focusDraftEditor(editor, revealSelection)
+    }
+  }
+  const placeholderText = scenePlaceholder ?? placeholder ?? (disabled
     ? t('placeholder.unavailable')
   // The steer hint deliberately outranks the plan placeholder:
   // while it shows, the whole-queue gesture is genuinely available
@@ -453,6 +477,30 @@ export const InputBar = memo(function InputBar({
           {notice.text}
         </div>
       )}
+      {showOfficeScenes && (
+        <div className={css.officeScenes} role="group" aria-label="办公场景">
+          {OFFICE_SCENES.map(scene => {
+            const Icon = officeSceneIcons[scene]
+            const pressed = input?.officeScene === scene
+            return (
+              <button
+                key={scene}
+                type="button"
+                className={css.officeScene}
+                aria-pressed={pressed}
+                disabled={!editable || promptDenied}
+                onClick={event => {
+                  inputActions?.selectOfficeScene?.(pressed ? undefined : scene)
+                  if (event.detail > 0 && editor !== null) focusDraftEditor(editor, revealSelection)
+                }}
+              >
+                <Icon size={15} aria-hidden />
+                {scene}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {/* Trigger clicks land on the card, not the editor: the toolbar row's
           disabled controls swallow clicks otherwise (the CSS state disarms
           their pointer events), so the WHOLE capsule is the pick target.
@@ -461,7 +509,7 @@ export const InputBar = memo(function InputBar({
       <div
         ref={cardRef}
         tabIndex={-1}
-        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}
+        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger, scenePlaceholder !== undefined && css.cardOfficeScene)}
         data-composer-card
         onClick={workspaceTrigger ? onRequestWorkspace : undefined}
         onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
@@ -504,7 +552,7 @@ export const InputBar = memo(function InputBar({
           workspacePickerOpen={workspacePickerOpen}
           onWorkspaceKeyDown={onWorkspaceKeyDown}
           hint={hint}
-          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+          showPlaceholder={draft === '' && !claimActive && (attachments.length === 0 || scenePlaceholder !== undefined)}
         />
         <div ref={rowRef} className={css.row}>
           <div className={css.tools} hidden={activity}>
@@ -531,6 +579,21 @@ export const InputBar = memo(function InputBar({
               hidden
               onChange={onPickFiles}
             />
+            {showSceneActions && (canUploadSceneFile || draft === '') && (
+              <div className={css.sceneActions}>
+                {canUploadSceneFile && (
+                  <button type="button" className={css.sceneAction} onClick={() => fileInputRef.current?.click()}>
+                    <IconUploadOutlineRegular size={14} aria-hidden />
+                    上传材料
+                  </button>
+                )}
+                {draft === '' && (
+                  <button type="button" className={css.sceneAction} onClick={fillSceneExample}>
+                    填入示例
+                  </button>
+                )}
+              </div>
+            )}
             <div className={css.modes}>
               {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
               {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}

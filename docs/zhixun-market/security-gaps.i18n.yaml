@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for security-gaps.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-market/security-gaps.md
+/zhixun-market-enterprise-authorization-and-installation-acceptance:
+  en: 802566cd4099ab4e
+  zh: e523cd58d79d81eb
+/zhixun-market-enterprise-authorization-and-installation-acceptance/development-identity:
+  en: bd9f2c046a1b2825
+  zh: 9f6dbc1d771f6198
+/zhixun-market-enterprise-authorization-and-installation-acceptance/configuration-confirmation-and-emergency-withdrawal:
+  en: abdd2c9f7f69d7b0
+  zh: 6fff52877823fd75
+/zhixun-market-enterprise-authorization-and-installation-acceptance/offline-runtime-authorization:
+  en: a37a2e007efc48a2
+  zh: acc412b668d840ae
+/zhixun-market-enterprise-authorization-and-installation-acceptance/installation-acceptance:
+  en: 5b1b961758cd1b16
+  zh: 0d79a12909e40603

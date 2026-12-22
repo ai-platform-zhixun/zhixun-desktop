@@ -334,6 +334,7 @@ export interface DirectoryRegistrationHandle {
  * API, interceptable via the `llm/stream` waterfall.
  */
 export class LlmRuntime extends TypertRemoteService {
+  private readonly adapterSignals = new WeakMap<GenerateOptions, AbortSignal>()
   private adapters = new Map<string, AdapterRegistration>()
   private directory = new Map<string, LlmConfigurableProvider>()
   private discoveries = new Map<
@@ -1056,6 +1057,17 @@ export class LlmRuntime extends TypertRemoteService {
   }
 
   /**
+   * Apply a middleware-owned cancellation signal at adapter dispatch. The
+   * original request and its turn signal stay available to other middleware.
+   * @param options - the exact request received by the stream middleware.
+   * @param signal - additional cancellation for this adapter call only.
+   */
+  setAdapterStreamSignal(options: GenerateOptions, signal: AbortSignal): void {
+    const previous = this.adapterSignals.get(options) ?? options.signal
+    this.adapterSignals.set(options, previous === undefined ? signal : AbortSignal.any([previous, signal]))
+  }
+
+  /**
    * Final adapter boundary. Adapter selection, dispatch, iterator construction,
    * and iteration failures become one terminal failure chunk. Middleware and
    * downstream consumer failures remain thrown plugin or consumer errors.
@@ -1064,8 +1076,15 @@ export class LlmRuntime extends TypertRemoteService {
     options: GenerateOptions,
     prepared?: PreparedDispatch,
   ): AsyncGenerator<StreamChunk> {
+    const adapterSignal = this.adapterSignals.get(options)
+    if (adapterSignal !== undefined) {
+      this.adapterSignals.delete(options)
+      const adapterOptions = { ...options, signal: adapterSignal }
+      options = Object.isFrozen(options) ? deepFreeze(adapterOptions) : adapterOptions
+    }
     let iterator: AsyncIterator<StreamChunk>
     try {
+      adapterSignal?.throwIfAborted()
       const registration = prepared?.registration ?? this.registration(options.provider)
       const adapter = registration.adapter
       let modelInfo: LlmResolvedModelInfo

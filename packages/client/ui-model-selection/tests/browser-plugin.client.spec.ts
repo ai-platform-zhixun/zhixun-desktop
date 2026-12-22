@@ -71,7 +71,7 @@ const GROUPS = [{
 }]
 
 /** Boot the plugin over fake faces + a stateful fake host (current moves on selectModel). */
-async function bench(locale: 'zh' | 'en' = 'zh') {
+async function bench(locale: 'zh' | 'en' = 'zh', managed = false) {
   const ctx = new Context()
   let defaultSelection: ModelSelection = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }
   let selected = defaultSelection
@@ -103,6 +103,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
       return Promise.resolve({
         ok: true as const,
         value: {
+          ...(managed ? { managedSelection: true } : {}),
           default: defaultSelection,
           routableProviders: routable ? ['deepseek-official'] : [],
           groups: routable ? groups : [],
@@ -111,8 +112,15 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
       })
     },
   }
+  const setManagedModel = vi.fn(async (payload: { sessionId: SessionId; model: string }) => {
+    selected = { provider: defaultSelection.provider, model: payload.model }
+    defaultSelection = selected
+    projections.get(payload.sessionId)?.apply('modelSelection', { lastUsed: null, next: selected }, SessionSeq(++seq))
+    return { ok: true as const, value: { selected } }
+  })
   const sessionRemote = {
-    selectModel: async (payload: SessionSelectModelRequest) => {
+    setManagedModel,
+    selectModel: async (payload: { sessionId: SessionId; provider: string; model: string; reasoningEffort?: string }) => {
       calls.select += 1
       lastSelection = payload
       const result = await acceptSelection(payload)
@@ -208,7 +216,7 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
     return { ...handle, projection }
   }
   return {
-    ctx, fiber, mint, calls, remote, track,
+    ctx, fiber, mint, calls, remote, track, setManagedModel,
     contribution: () => contribution!,
     popup: (): PopupSelectSpec => {
       const ui = contribution!.ui
@@ -238,6 +246,22 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
 const projection = (id: string) => ({ sessionId: sid(id) })
 
 describe('ui-model-selection dual entry', () => {
+  it('sends the picked provider and model for a managed composer and refreshes the default', async () => {
+    const b = await bench('zh', true)
+    b.mint('owned')
+    const directory = b.ctx.modelDirectories.directoryFor(sid('owned'))
+    await directory.load()
+    const face = b.seat().inject!(sid('owned'))
+    await face.select({
+      provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'high',
+    })
+    expect(b.setManagedModel).toHaveBeenCalledExactlyOnceWith({ sessionId: sid('owned'), provider: 'deepseek-official', model: 'deepseek-v4-pro' })
+    expect(b.calls.select).toBe(0)
+    b.mint('blank', true)
+    const blank = await b.ctx.modelDirectories.directoryFor(sid('blank')).load()
+    expect(blank.current?.model).toBe('deepseek-v4-pro')
+  })
+
   it('carries writer contention to the model seat and localizes the command failure', async () => {
     const b = await bench()
     b.mint('owned')

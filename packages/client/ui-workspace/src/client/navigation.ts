@@ -1,6 +1,7 @@
 /** Workspace archive and directory UI capability. */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
+import type { WorkbenchHistory } from './workbench-history.ts'
 import type { AccessEffect, RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
 import type { ClientRemote, DirectoryListing, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
@@ -19,17 +20,36 @@ import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import type {
   IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import { DEFAULT_WORKSPACE_DIRECTORY } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
 import { RecentSessionViews } from './recent-views.ts'
+import type { StartupSession } from './settings/startup-session.ts'
 import type { WorkspaceViewStoreActions } from './stores.ts'
 
 interface MainSelection {
   readonly sessionId?: SessionId
   readonly subagentAddress?: SubagentAddress
+}
+
+function defaultWorkspaceLocation(path: string): { documents: string; parent: string } | undefined {
+  const parts = path.replaceAll('\\', '/').toLowerCase().split('/')
+  if (parts.pop() !== DEFAULT_WORKSPACE_DIRECTORY) return undefined
+  const parent = parts.pop()
+  const documents = parts.join('/')
+  return parent && documents ? { documents, parent } : undefined
+}
+
+function legacyDesktopDocuments(path: string): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const product = document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-product"]')?.content
+  if (!product) return undefined
+  const location = defaultWorkspaceLocation(path)
+  if (location?.parent === 'deepseek-harness' || location?.parent === product.toLowerCase()) return location.documents
+  return undefined
 }
 
 /** Content preparation and Agent preset for the Session a Workspace flow opens. */
@@ -40,11 +60,13 @@ export interface StartSessionOptions extends DraftInitializationOptions {
 
 /** Workspace archive and directory operations consumed by Client UI domains. */
 export interface UiWorkspace {
+  /** Publish a file-backed history provider for the lifetime of its plugin. */
+  registerWorkbenchHistory(source: WorkbenchHistory): () => void
   /**
    * Select a Session and show its Conversation as one UI navigation action.
    * @param target - known Session identity or durable direct-parent subagent address to display.
    */
-  openSession(target: SessionTarget): void
+  openSession(target: SessionTarget, options?: { readonly preservePanel?: boolean }): void
   /**
    * Connect a Workspace and open its Session unless a later navigation supersedes it.
    * @param workspaceId - target Workspace.
@@ -173,6 +195,15 @@ export class DirectoryBrowseError extends Error {
 
 /** Implements Workspace archive and directory UI operations. */
 class UiWorkspaceService extends Service implements UiWorkspace {
+  readonly workbenchHistory = createSnapshotStore<WorkbenchHistory | undefined>(undefined)
+
+  registerWorkbenchHistory(source: WorkbenchHistory): () => void {
+    this.workbenchHistory.set(source)
+    return () => {
+      if (this.workbenchHistory.getSnapshot() === source) this.workbenchHistory.set(undefined)
+    }
+  }
+
   /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
   private readonly connecting = new Map<WorkspaceId, {
     readonly agentPreset: string | undefined
@@ -195,6 +226,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * @param notify - show one notice through the Workspace notice channel.
    * @param recentViewLimit - Host-synced count of recently viewed Sessions needing no attention kept
    * besides the main-view Session; absent until a value arrives, and followed while it changes.
+   * @param startupSession - reads the page startup selection opens: the saved Session or the
+   * welcome page's blank Session.
    */
   constructor(
     ctx: Context,
@@ -204,6 +237,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder' | 'placeForkOrder'>,
     private readonly notify: (toast: RowToast) => void,
     recentViewLimit: ObservableSnapshot<number | undefined>,
+    private readonly startupSession: () => StartupSession = () => 'last-session',
   ) {
     super(ctx, 'uiWorkspace')
     this.recentViews = new RecentSessionViews(sessions, workspaces, ctx.uiSession.sessionStatus, recentViewLimit)
@@ -306,8 +340,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
-  openSession(target: SessionTarget): void {
-    this.replaceMain(target, this.lifetime.signal, 'reveal')
+  openSession(target: SessionTarget, options?: { readonly preservePanel?: boolean }): void {
+    this.replaceMain(target, this.lifetime.signal, options?.preservePanel === true ? 'preserve' : 'reveal')
   }
 
   openWorkspace(
@@ -420,6 +454,27 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     if (this.mainReference?.sessionId === sessionId) this.clearMain()
   }
 
+  /**
+   * Delete a confirmed Session and leave its main panel when it is selected.
+   * @param sessionId - confirmed Session identity.
+   * @returns whether the Host deleted it, requires the work to stop, or reported another failure.
+   */
+  async deleteSession(sessionId: SessionId): Promise<'deleted' | 'active' | 'failed' | 'cleanup'> {
+    const result = await this.ctx.remote.session.delete({ sessionId })
+    if (!result.ok) {
+      const { error } = result
+      if (error.code === 'session/delete-cleanup-failed') {
+        if (this.mainReference?.sessionId === sessionId) this.clearMain()
+        return 'cleanup'
+      }
+      const active = error.code === 'session/writer-held'
+        || (error.code === 'session/agent-busy' && error.details.reason === 'active-work')
+      return active ? 'active' : 'failed'
+    }
+    if (this.mainReference?.sessionId === sessionId) this.clearMain()
+    return 'deleted'
+  }
+
   async unarchiveSession(sessionId: SessionId): Promise<void> {
     await this.workspaces.unarchiveSession(sessionId)
   }
@@ -505,8 +560,14 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
+  /**
+   * Open the startup destination: the saved selection or, when the welcome
+   * page is elected, the first eligible blank of the most recent Workspace.
+   * The welcome page still publishes its blank to `dsh.sessions.current`, so
+   * other packages keep reading the Session the main view shows.
+   */
   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
-    const saved = this.selection.getSnapshot()
+    const saved: MainSelection = this.startupSession() === 'welcome' ? {} : this.selection.getSnapshot()
     if (saved.subagentAddress !== undefined) {
       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
       return
@@ -514,18 +575,31 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
     const workspace = summary === undefined ? undefined
       : workspaces.items.find(item => item.sessionIds.includes(summary.id))
+    const recent = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
+    const startupWorkspace = workspaces.items.find(item => item.workspaceId === recent)
+    const legacyDocuments = startupWorkspace === undefined ? undefined : legacyDesktopDocuments(startupWorkspace.path)
+    if (legacyDocuments !== undefined) {
+      const navigation = this.beginRestoration()
+      const prepared = await this.initializeDefaultWorkspace(navigation)
+      if (navigation.aborted) return
+      if (prepared !== undefined && prepared.workspaceId !== startupWorkspace?.workspaceId
+        && defaultWorkspaceLocation(prepared.path)?.documents === legacyDocuments) {
+        const sessionId = await this.createInWorkspace(prepared, {})
+        if (!navigation.aborted) this.replaceMain(sessionId, navigation, 'preserve')
+        return
+      }
+    }
     if (summary !== undefined && (!summary.blank || workspace === undefined)) {
       this.replaceMain(summary.id, this.lifetime.signal, 'preserve')
       return
     }
-    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
-    this.restorationNavigation = navigation
+    const navigation = this.beginRestoration()
     let sessionId: SessionId | undefined
     if (summary !== undefined && workspace !== undefined && summary.cwd === workspace.path
       && !workspaces.archivedSessionIds.includes(summary.id)) {
       sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
     }
-    let target = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
+    let target = recent
     if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
       const prepared = await this.initializeDefaultWorkspace(navigation)
       if (navigation.aborted) return
@@ -535,6 +609,12 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     if (sessionId !== undefined && !navigation.aborted) {
       this.replaceMain(sessionId, navigation, 'preserve')
     }
+  }
+
+  private beginRestoration(): AbortSignal {
+    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
+    this.restorationNavigation = navigation
+    return navigation
   }
 
   private async initializeDefaultWorkspace(signal: AbortSignal): Promise<WorkspaceView | undefined> {

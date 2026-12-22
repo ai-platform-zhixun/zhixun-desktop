@@ -202,3 +202,16 @@ it('keeps the file header when an edit resets the first override to the inherite
   await ctx.configEditor.edit(row('base'), (_current, inherited) => inherited)
   expect(read()).toBe(TEMPLATE)
 })
+
+it('reads and edits only the installation layer and admitted preferences in a managed profile', async () => {
+  const { ctx, row, read } = await editorProfile({
+    managed: true, bundle: [{ id: 'personal', name: PROBE, config: { label: 'initial' } }],
+    home: 'invalid: [', patch: '- id: personal\n  config: { label: local }\n',
+  })
+  expect(ctx.configEditor.configuration()[0]).toMatchObject({
+    inherited: { label: 'initial' }, override: { label: 'local' },
+  })
+  await ctx.configEditor.edit(row('personal'), () => ({ label: 'changed' }))
+  expect(read()).toContain('changed')
+  expect(ctx.configEditor.configuration()[0]?.override).toMatchObject({ label: 'changed' })
+})

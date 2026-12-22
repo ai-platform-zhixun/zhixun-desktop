@@ -33,7 +33,7 @@ kind: "package-reference"
 
 ### 配置
 
-插件要求 `targetWords` 与 `targetCjkCharacters`，外加共享的[执行控制](../session-title-llm/README.zh.md#configuration)：`maxInputBytes`、`maxOutputTokens`、`timeoutMs`，以及可选成对的 `provider`/`model` 路由。同时省略二者，会继承当前已记录主请求的确切路由；同时设置二者，则让标题生成使用独立路由。生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-session-title-first-prompt-llm)是每个受支持字段的穷尽式真源。
+插件要求 `targetWords`、`targetCjkCharacters` 和共享的[执行控制](../session-title-llm/README.zh.md#configuration)。同时省略 `provider` 和 `model` 会沿用已记录的主请求路由，同时设置二者会使用独立路由。通过 `guidance` 可向标题模型的系统提示追加部署说明。完整字段见[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-session-title-first-prompt-llm)。
 
 ### 失败与恢复
 

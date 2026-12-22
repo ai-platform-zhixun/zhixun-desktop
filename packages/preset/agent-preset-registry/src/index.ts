@@ -54,6 +54,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
   static inject = ['loader', 'sessionProjections', 'agents']
   static Config = z.object({
     default: z.string(),
+    fixed: z.boolean().default(false),
     selectedDefault: z.string().volatile(),
   })
   private agentPresetProjectionHandle!: ProjectionHandle<string | null>
@@ -81,6 +82,9 @@ export class AgentPresetRegistry extends TypertRemoteService {
     ctx.on('agent/status', ({ agent, status }) => { if (status === 'running') this.recordComposition(agent) })
   }
 
+  /** Whether the deployment restricts every new binding to the default. */
+  get isFixed(): boolean { return this.config.fixed === true }
+
   /**
    * Record the preset an Agent is composed under when its Session's log names none, so
    * the turn about to start runs under a logged composition. The agent event dispatch
@@ -94,11 +98,11 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   /** Default preset for a subsequently created session; undefined when the deployment configures none. */
-  get defaultId(): string | undefined { return this.config.selectedDefault.get() ?? this.config.default }
+  get defaultId(): string | undefined { return this.isFixed ? this.config.default : this.config.selectedDefault.get() ?? this.config.default }
 
   /** The requested preset, or the default for a caller that names none. */
   private requested(id: string | undefined): string {
-    const wanted = id ?? this.defaultId
+    const wanted = this.isFixed ? this.defaultId : id ?? this.defaultId
     if (wanted === undefined) {
       throw new RemoteError('agent-preset/no-default', 'No default agent preset is configured. Specify a preset or configure `default`.', {
         available: [...this.definitions.keys()],
@@ -123,6 +127,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
   async register(definition: PresetDefinition): Promise<() => Promise<void>> {
     const context = this.ctx
     if (!definition.id.trim()) throw new Error('Preset id must not be empty')
+    if (this.isFixed && definition.id !== this.defaultId) return () => Promise.resolve()
     if (this.definitions.has(definition.id)) throw new Error(`Duplicate agent preset: ${definition.id}`)
     const record: Definition = { config: definition, context, ready: Promise.resolve() }
     this.definitions.set(definition.id, record)
@@ -402,15 +407,16 @@ export class AgentPresetRegistry extends TypertRemoteService {
    */
   @Remote('select')
   async select(agent: Agent, agentPreset: string): Promise<string> {
+    const target = this.requested(agentPreset)
     const turn = (this.switches.get(agent.id) ?? Promise.resolve()).then(async () => {
       const boundary = this.owner.agents.turnBoundaryOf(agent.session)
       if (boundary.openTurnStartSeq !== null || this.selectableProjectionHandle.stateOf(agent.session) === 'started') {
         throw new RemoteError('agent-preset/locked', 'This session has already started', { sessionId: agent.id, agentPreset })
       }
-      const current = this.definitions.get(agentPreset)?.generation
+      const current = this.definitions.get(target)?.generation
       if (current !== undefined && this.generationFor(agent.ctx) === current
-        && this.agentPresetProjectionHandle.stateOf(agent.session) === agentPreset) return agentPreset
-      const preset = await this.recompose(agent.ctx, agentPreset)
+        && this.agentPresetProjectionHandle.stateOf(agent.session) === target) return target
+      const preset = await this.recompose(agent.ctx, target)
       agent.session.append('agent-preset/selected', { agentPreset: preset.id })
       return preset.id
     })

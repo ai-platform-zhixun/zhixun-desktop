@@ -19,7 +19,7 @@ Find changes to upstream DSH, source locations, verified versions and records to
 | Can plugins run independently? | Check [plugin boundaries](plugin-contracts.md) and the [workbench lifecycle](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md) |
 | What passed? | The [verification log](verification.md) separates past evidence, current findings, candidates and releases |
 | How do I record a change or retirement? | Follow the [maintenance procedure](maintenance.md) |
-| What needs review if an upgrade is approved? | See the [upgrade review](upgrade-runbook.md). The [earlier plan](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md) is suspended for upgrades |
+| What changed and how can I compare? | [Desktop migration](desktop-rc2.md) · [Next review](upgrade-runbook.md) |
 
 ## Two ways to search
 

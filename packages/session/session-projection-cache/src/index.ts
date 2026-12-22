@@ -127,6 +127,7 @@ export class SessionProjectionCache extends Service {
 
   private table?: KvTable<SessionId, CheckpointRecord>
   private readonly dirty = new Map<Session, DirtyState>()
+  private readonly forgotten = new Set<SessionId>()
 
   constructor(ctx: Context, public config: Config) {
     super(ctx, 'sessionProjectionCache')
@@ -235,6 +236,17 @@ export class SessionProjectionCache extends Service {
     )
   }
 
+  /**
+   * Remove the checkpoint after durable Session deletion. Late writes from
+   * an old observation cannot republish the row.
+   * @param id - deleted Session identity.
+   * @returns when the checkpoint row has been durably removed.
+   */
+  async forgetDeletedSession(id: SessionId): Promise<void> {
+    this.forgotten.add(id)
+    await this.requireTable().delete(id)
+  }
+
   // --- write-behind (throttle + mandatory points) ---
 
   private installWritePath(): void {
@@ -264,6 +276,7 @@ export class SessionProjectionCache extends Service {
     // the store, would leave the seed-derived values (the title) unreadable
     // on the cold list. The creation write captures the seed-derived cut.
     this.ctx.on('session/created', (session: Session) => {
+      this.forgotten.delete(session.id)
       void this.flushSoft(session, 'create')
     })
 
@@ -316,6 +329,7 @@ export class SessionProjectionCache extends Service {
 
   /** Replace one session's stored record with its log identity and a detached snapshot of `rows`. */
   private async put(id: SessionId, identity: CheckpointIdentity, rows: CheckpointRows): Promise<void> {
+    if (this.forgotten.has(id)) return
     const detached = snapshotJsonValue(rows)
     if (detached === undefined) {
       throw new TypeError('projection checkpoint is not losslessly JSON-serializable (a unit state violates the plain-JSON contract)')

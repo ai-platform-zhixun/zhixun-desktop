@@ -10,6 +10,10 @@ const locale = process.argv.find(argument => argument.startsWith(prefix))?.slice
 if (locale === undefined) throw new Error('desktop welcome: missing window locale')
 const api: WelcomeApi = {
   ...resolveDesktopLocale(locale),
+  employeeKey: process.argv.includes('--dsh-welcome-employee-key'),
+  previewSkip: process.argv.includes('--dsh-welcome-preview-skip'),
+  initialWorkspaceLoading: process.argv.includes('--dsh-welcome-workspace-loading'),
+  embedded: process.argv.includes('--dsh-welcome-embedded'),
   analytics: async (eventName, attributes) => {
     if (await api.analyticsEnabled()) await ipcRenderer.invoke(WELCOME_IPC.analytics, eventName, attributes)
   },

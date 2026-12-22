@@ -22,6 +22,13 @@ body {
   --dsw-font-family-brand: 'Montserrat', var(--dsw-font-family);
 }
 
+@media (prefers-color-scheme: light) {
+  /* Keep standalone employee sign-in opaque without changing the workspace loading overlay. */
+  #root:has(> .welcome[data-employee-key]:not([data-embedded-welcome])) {
+    --welcome-tint: #f4f7fb;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   body {
     --dsw-alias-label-primary: #f9fafb;
@@ -86,11 +93,41 @@ body {
   padding: 24px 48px 76px;
 }
 
+.welcome[data-embedded-welcome] {
+  width: min(100%, 600px);
+  max-height: 664px;
+  align-self: center;
+  margin-block: auto;
+}
+
 .welcome > .tagline,
 .welcome > .key-form,
 .welcome > #auth-page {
   grid-row: 2;
   grid-column: 1;
+}
+
+.workspace-loading {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding-bottom: 44px;
+  font-family: var(--dsw-font-family);
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+}
+
+.workspace-loading p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-loading svg, .workspace-loading svg * { animation: none; }
 }
 
 .brand {
@@ -100,6 +137,33 @@ body {
   height: 40px;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+.employee-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 20px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.employee-brand-name {
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: #0f1115;
+  color: #fff;
+  font-family: var(--dsw-font-family-brand);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.welcome[data-employee-key] > .tagline {
+  max-width: 100%;
+  color: var(--dsw-alias-label-primary);
+  white-space: normal;
 }
 
 .tagline {

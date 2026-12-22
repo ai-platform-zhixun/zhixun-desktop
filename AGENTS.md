@@ -6,6 +6,8 @@
 
 智询客户端及插件遵循 Superpowers 研发流程。执行者独立查证并写全方案，自行确定场景、优先级、交互细节、技术路径和验收指标。只请用户决策尚未明确的目标、重大范围、资源或授权边界，附推荐与取舍，已确认方向不重复询问。新产品、新工作台和重大功能先查员工场景与现状证据，编写或更新产品需求文档，明确范围、输入、预期结果、禁止行为、失败恢复和可测标准，参见[Word 工作台需求](plugin-project/zx-office/docs/word/WORD-PRD.md)。需求评审后比较交互与技术方案，设计评审后写实施计划并按授权执行。可测试行为先写失败用例，再实现、回归、审查和业务验收，最后备份、清理。需求变化只重审受影响部分。优化补差异，缺陷查根因并回归，文案间距微调直接验证，研究结论单列。
 
+独立升级分支的原树、定制范围和验收状态见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。变更 apps、packages 或 vendor 时，在 [upstream-patches.yaml](docs/zhixun-alignment/upstream-patches.yaml) 同步具体路径、撤销条件与可执行测试。历史路径迁移登记在台账 targetMoves，新版独有编号登记在 targetOnly。组装前核对预装输入的 SHA256，运行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs`。候选包不得写入原版目录或员工数据。
+
 每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出在独立分支适配 Web 锁定的 DSH 0.3.0-rc.2。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
 
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。

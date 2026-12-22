@@ -32,12 +32,15 @@ export interface Config extends SessionTitleLlmConfig {
   readonly targetWords: number
   /** Target character count for Chinese, Japanese, or Korean titles. */
   readonly targetCjkCharacters: number
+  /** Additional deployment guidance for the title model. */
+  readonly guidance?: string
 }
 
 /** Loader schema for this provider's required execution controls and title-length targets. */
 export const Config: z<Config> = z.object({
   targetWords: z.number().step(1).min(1).required(),
   targetCjkCharacters: z.number().step(1).min(1).required(),
+  guidance: z.string().min(1),
   maxInputBytes: SessionTitleLlmConfigFields.maxInputBytes,
   maxOutputTokens: SessionTitleLlmConfigFields.maxOutputTokens,
   timeoutMs: SessionTitleLlmConfigFields.timeoutMs,
@@ -49,6 +52,7 @@ export const Config: z<Config> = z.object({
 interface ResolvedConfig extends ResolvedSessionTitleLlmConfig {
   readonly targetWords: number
   readonly targetCjkCharacters: number
+  readonly guidance?: string
 }
 
 /** Validate one positive title-length target. */
@@ -65,11 +69,12 @@ function assertTarget(name: 'targetWords' | 'targetCjkCharacters', value: number
  * @returns immutable provider policy.
  */
 function resolveConfig(config: Config): ResolvedConfig {
-  const { targetWords, targetCjkCharacters, ...execution } = config
+  const { targetWords, targetCjkCharacters, guidance, ...execution } = config
   return {
     ...resolveSessionTitleLlmConfig(execution),
     targetWords: assertTarget('targetWords', targetWords),
     targetCjkCharacters: assertTarget('targetCjkCharacters', targetCjkCharacters),
+    ...(guidance === undefined ? {} : { guidance }),
   }
 }
 
@@ -87,6 +92,7 @@ function systemPrompt(config: ResolvedConfig): string {
     'Use the language of the messages.',
     `Aim for about ${config.targetWords} words in non-CJK languages or ${config.targetCjkCharacters} CJK characters.`,
     'If the messages give little to name, still return a short best-effort title, such as Greeting, instead of explaining.',
+    ...(config.guidance === undefined ? [] : [config.guidance]),
   ].join('\n')
 }
 

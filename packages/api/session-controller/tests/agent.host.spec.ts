@@ -19,6 +19,7 @@ import {
   ApiSessionAgentController,
   ApiSessionCwdConflict,
 } from '../src/agent.ts'
+import { installSessionDeletion } from '../src/session-deletion.ts'
 import { attachStoredSession, installSessionReadTestServices, mountTestPersistence, storeSession } from './test-remote.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -100,6 +101,51 @@ describe('ApiSession identity failures', () => {
 })
 
 describe('ApiSession Agent lookup and recovery', () => {
+  it('refuses active work before deleting a local Session record', async () => {
+    const { ctx, agents } = await harness()
+    const meta = header('confirmed-delete')
+    const remove = vi.fn(async () => true)
+    const forget = vi.fn(async () => {})
+    const removeProjection = vi.fn(async () => {})
+    let active = true
+    await storeSession(ctx, meta)
+    vi.spyOn(ctx.sessionPersistence, 'deleteSession').mockImplementation(remove)
+    ctx.provide('workspaceRegistry', { forgetDeletedSession: forget } as never)
+    ctx.provide('sessionProjectionCache', { forgetDeletedSession: removeProjection } as never)
+    ctx.on('workspace/session-activity', async (_request, next) => active
+      ? [{ kind: 'turn', id: meta.id }]
+      : await next())
+
+    const deletion = await installSessionDeletion(ctx, agents)
+    await expect(deletion.delete(meta.id)).rejects.toMatchObject({ code: 'session/agent-busy' })
+    expect(remove).not.toHaveBeenCalled()
+    active = false
+    await deletion.delete(meta.id)
+    expect(remove).toHaveBeenCalledExactlyOnceWith(meta.id)
+    expect(forget).toHaveBeenCalledExactlyOnceWith(meta.id)
+    expect(removeProjection).toHaveBeenCalledExactlyOnceWith(meta.id)
+  })
+
+  it('reports incomplete derived-data cleanup after the log is gone and allows a retry', async () => {
+    const { ctx, agents } = await harness()
+    const id = brandString<SessionId>('retry-delete-cleanup')
+    const remove = vi.fn(async () => true)
+    const forget = vi.fn(async () => {})
+    const clearCache = vi.fn(async () => {}).mockRejectedValueOnce(new Error('cache unavailable'))
+    vi.spyOn(ctx.sessionPersistence, 'deleteSession').mockImplementation(remove)
+    ctx.provide('workspaceRegistry', { forgetDeletedSession: forget } as never)
+    ctx.provide('sessionProjectionCache', { forgetDeletedSession: clearCache } as never)
+    const removed = vi.fn()
+    ctx.on('api-session/removed', removed)
+    const deletion = await installSessionDeletion(ctx, agents)
+
+    await expect(deletion.delete(id)).rejects.toMatchObject({ code: 'session/delete-cleanup-failed' })
+    expect(remove).toHaveBeenCalledExactlyOnceWith(id)
+    expect(removed).toHaveBeenCalledExactlyOnceWith(id)
+    await expect(deletion.delete(id)).resolves.toBeUndefined()
+    expect(clearCache).toHaveBeenCalledTimes(2)
+  })
+
   it('resumes directly from a retained observation and rejects an invalid observed header', async () => {
     const { ctx, agents } = await harness()
     const meta = header('observed-resume')

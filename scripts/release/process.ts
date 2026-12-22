@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 export interface RunOptions {
   readonly cwd?: string
   readonly env?: NodeJS.ProcessEnv
+  readonly maxBuffer?: number
 }
 
 /** What a command produced, for a caller that decides what a failure means. */
@@ -30,7 +31,9 @@ export interface CommandResult {
  * @returns The exit status and captured streams.
  */
 export function attempt(command: string, args: readonly string[], options: RunOptions = {}): CommandResult {
-  const result = spawnSync(command, [...args], { cwd: options.cwd, env: options.env, encoding: 'utf8' })
+  const result = spawnSync(command, [...args], {
+    cwd: options.cwd, env: options.env, encoding: 'utf8', maxBuffer: options.maxBuffer,
+  })
   if (result.error !== undefined) throw result.error
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }

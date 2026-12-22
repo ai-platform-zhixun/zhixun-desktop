@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "name": "zhixun_sidebar",
+      "version": "0.1.3",
+      "directory": "dsh-better-sidebar-original",
+      "artifact": "release/zhixun_sidebar-0.1.3.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "LICENSE", "dist/index.js", "dist/client.js", "dist/client-editor.js",
+        "dist/client-locale.js", "dist/client-mermaid.js", "dist/client-terminal.js"
+      ]
+    },
+    {
+      "name": "@michengai/dsh-skills-manager",
+      "version": "0.1.0",
+      "directory": "dsh-skills-manager-original",
+      "artifact": "release/michengai-dsh-skills-manager-0.1.0.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "LICENSE", "dist/index.js", "dist/desktop-library.js", "dist/client.js", "dist/skill-icons.js",
+        "dist/assets/icon.svg", "dist/assets/locale/zh.json",
+        "dist/assets/library/general/material-check/SKILL.md", "dist/assets/library/general/meeting-notes/SKILL.md",
+        "dist/assets/library/general/weekly-review/SKILL.md", "dist/assets/library/general/executive-brief/SKILL.md",
+        "dist/assets/library/general/table-reconciliation/SKILL.md", "dist/assets/library/general/data-summary-charts/SKILL.md",
+        "dist/assets/library/general/evidence-evaluation/SKILL.md", "dist/assets/library/general/work-plan-milestones/SKILL.md",
+        "dist/assets/library/general/team-communication/SKILL.md", "dist/assets/library/general/policy-process-draft/SKILL.md",
+        "dist/assets/library/general/document-delivery-check/SKILL.md", "dist/assets/library/general/batch-document-conversion/SKILL.md",
+        "dist/assets/library/general/structured-data-delivery/SKILL.md", "dist/assets/library/general/offline-html-delivery/SKILL.md",
+        "dist/assets/library/general/data-quality-check/SKILL.md", "dist/assets/library/general/table-clean-merge/SKILL.md",
+        "dist/assets/library/general/metric-delta-analysis/SKILL.md", "dist/assets/library/general/synthetic-test-data/SKILL.md"
+      ],
+      "dependencyArtifacts": ["release/fflate-0.8.3.tgz"]
+    },
+    {
+      "name": "dsh-worktable",
+      "version": "0.1.12",
+      "directory": "dsh-worktable",
+      "artifact": "release/dsh-worktable-0.1.12.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "dsh.plugin.json", "lib/index.js", "lib/client.js"]
+    },
+    {
+      "name": "zx-office",
+      "version": "0.21.8",
+      "directory": "zx-office",
+      "artifact": "release/zx-office-0.21.8.tgz",
+      "patch": "cordis.patch.yml",
+      "files": [
+        "dist/index.js", "dist/client.js", "dist/LICENSE", "dist/NOTICE",
+        "dist/engine/shell/out/main/local-only.cjs", "dist/engine/shell/out/main/index.js",
+        "dist/engine/docs/out/renderer/index.html", "dist/engine/sheets/out/renderer/index.html",
+        "dist/engine/slides/out/renderer/index.html",
+        "dist/engine/sheets/native/xlsx-engine/target/release/xlsx-sidecar.exe",
+        "dist/engine/sheets/native/win-clipboard-helper/target/release/win-clipboard-helper.exe"
+      ]
+    },
+    {
+      "name": "dsh-mnemon",
+      "version": "0.5.45",
+      "directory": "zx-mnemon",
+      "artifact": "release/dsh-mnemon-0.5.45.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "dist/index.js", "dist/client.js"],
+      "dependencyArtifacts": [
+        "release/dsh-mnemon-source-runtime-0.5.19-zx.2.tgz",
+        "release/dsh-mnemon-source-documents-0.6.0-zx.2.tgz",
+        "release/dsh-mnemon-strategy-default-three-tier-0.5.13-zx.1.tgz"
+      ]
+    },
+    {
+      "name": "dsh-market-pro",
+      "version": "0.1.1",
+      "directory": "dsh-market-pro",
+      "artifact": "release/dsh-market-pro-0.1.1.tgz",
+      "patch": "cordis.patch.yml",
+      "files": ["LICENSE", "LICENSE.zod", "dist/index.js", "dist/client.js", "dist/resources/manifest.json"]
+    }
+  ]
+}

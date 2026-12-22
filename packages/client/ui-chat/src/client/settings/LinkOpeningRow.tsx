@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { LinkOpening } from '../../chat-settings.ts'
-import { PreferenceRow } from './PreferenceRow.tsx'
+import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 /** Registration-side link-opening preference. */
 export interface LinkOpeningRowInjected {

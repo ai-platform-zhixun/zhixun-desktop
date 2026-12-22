@@ -19,14 +19,16 @@ import type {
  */
 async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
   const defaultSelection = ctx.agentDefaultModel.currentSelection()
-  const providers = ctx.llm.listProviders()
+  const managedSelection = ctx.agentDefaultModel.acceptsManagedPreference
+  const providers = ctx.llm.listProviders().filter(provider =>
+    !managedSelection || ctx.agentDefaultModel.allowsManagedProvider(provider.id))
   const catalog = await Promise.all(providers.map(async (provider) => {
     try {
       const models = await ctx.llm.listModels(provider.id)
       const entries = await Promise.all(models.map(async (model) => {
         const resolved = await ctx.llm.resolveModelInfo(provider.id, model.id)
         let reasoning: ModelReasoning | undefined
-        if (resolved.reasoning !== undefined) {
+        if (!managedSelection && resolved.reasoning !== undefined) {
           reasoning = {
             efforts: resolved.reasoning.efforts.map(effort => ({
               id: effort.id,
@@ -64,6 +66,7 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
   const groups = catalog.flatMap(item => item.kind === 'group' ? [item.group] : [])
     .filter(group => group.models.length > 0)
   return {
+    ...(managedSelection ? { managedSelection: true } : {}),
     default: { ...defaultSelection },
     routableProviders: groups.map(group => group.id),
     groups,

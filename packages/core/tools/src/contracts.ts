@@ -55,6 +55,11 @@ export interface ToolGuidance {
 
 /** A registered tool: its schema plus the execution function. */
 export interface ToolDefinition extends ToolSchema {
+  /**
+   * Adapt a detached model argument value for this definition before host routing, approval and guards.
+   * The original call remains in the Session. A failure refuses execution. No sibling arguments are exposed.
+   */
+  normalizeArguments?(args: unknown, batchNames: readonly string[]): unknown
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition
   /**
@@ -247,6 +252,8 @@ export type ToolExecutionToken = symbol & { readonly [toolExecutionTokenBrand]: 
  * callers do not choose that token.
  */
 export interface ToolExecutionInput {
+  /** Tool names in this model batch, in call order. Absent for a standalone execution. */
+  readonly batchNames?: readonly string[]
   readonly callId: ToolCallId
   /**
    * Root model-requested call owning this execution tree. Callers omit it for

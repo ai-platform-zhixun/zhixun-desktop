@@ -207,9 +207,14 @@ export class ToolExecutionPipeline {
     const capturedProjector = visible?.projectContent?.bind(visible)
     let args: { readonly value: unknown } | { readonly error: unknown }
     try {
-      const detached = snapshotJsonValue(exec.arguments)
+      let detached = snapshotJsonValue(exec.arguments)
       if (detached === undefined) {
         throw new TypeError('tool execution arguments must be losslessly JSON-serializable')
+      }
+      if (visible?.normalizeArguments !== undefined) {
+        const names = exec.batchNames ?? Object.freeze([name])
+        detached = snapshotJsonValue(visible.normalizeArguments(deepFreeze(detached), names))
+        if (detached === undefined) throw new TypeError('normalized arguments must be losslessly JSON-serializable')
       }
       args = { value: deepFreeze(detached) }
     } catch (error: unknown) {

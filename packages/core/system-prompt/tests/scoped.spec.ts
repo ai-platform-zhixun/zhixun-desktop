@@ -40,6 +40,21 @@ function scopeKeyOf(scope: Scope): ScopeKey {
 }
 
 describe('scoped sections', () => {
+  it('retains the configured harness identity when a scoped persona replaces the deployment persona', async () => {
+    const identity = 'You are the AI assistant in 智询 (DCE SUPER HARNESS).'
+    const ctx = await mount({ harnessIdentity: identity, personaPrefix: 'Global persona.' })
+    const scope = await mintScope(ctx, 'child')
+    try {
+      scope.ctx.systemPrompt.section({ name: 'deployment:persona-prefix', order: 0, text: 'Scoped persona.' })
+      scope.ctx.systemPrompt.section({ name: 'deployment:persona-suffix', order: 10200, text: '' })
+      expect(renderPrompt(await ctx.systemPrompt.assemble({ scope: scopeKeyOf(scope) })))
+        .toBe(`${identity}\n\nScoped persona.`)
+    } finally {
+      await scope.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
   it.each([true, false])('prefers the scoped definition with global-first=%s', async (globalFirst) => {
     const ctx = await mount()
     const scope = await mintScope(ctx, 'child')

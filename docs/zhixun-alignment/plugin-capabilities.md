@@ -2,6 +2,8 @@
 
 English | [中文](plugin-capabilities.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Base customizations](base-customizations.md) · [Host interfaces](host-interfaces.md) · [Versions](versions.md) · [Maintenance](maintenance.md)
 
 Use P01 through P14 for 12 source directories. Bundle means a package family in the standard manifest. Included means a dependency or shared artifact. Separate means unlisted, subject to distribution checks. Optional links must be dispensable. Runtime and preference rows describe code. Original refers to reference code with a separate enterprise adapter. Verify pending and sample work independently. Check versions for any U reference.
@@ -209,3 +211,8 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | K153 | P07 U01 | Pending | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ELECTRON` | Check explicit Electron override and missing engine |
 | K154 | P07 U01 | Pending | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_FONT_DIR` | Forward font directory when set and test offline fallback |
 | K155 | P08 U01 | Pending | `plugin/plugins/zx-office/src/word-selection.ts` | `ReadScope` | Retest selection scope, mixed formatting and time qualifiers after migration |
+| K156 | D03 P01 P02 P04 P05 P07 | Bundle | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | Four original host ranges exclude the target and sidebar imports moved. Test the derived bundles separately and retain the originals |
+| K157 | P11 | Optional | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | Bind a native registry only for the project or gallery agent. Recheck access across sessions |
+| K158 | P12 U03 | Optional | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | Release the React 19 graph reference so the view can mount again |
+| K159 | P13 U02 | Optional | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | Admit the new Host for governance. Recheck existing records and isolation |
+| K160 | P14 | Optional | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | Admit the new Host for ontology. Verify the offline Windows worker separately |

@@ -20,7 +20,8 @@
  * prewarms the session's key; a preset switch drops that one key (the
  * catalog is the preset's, and a blank session may switch after the warm);
  * plugin-manager/changed clears everything — a manager operation may add or
- * remove providers any session's catalog reads; connection/reset clears
+ * remove providers any session's catalog reads. Local skill editors emit
+ * skills/catalog-invalidated after saving a change. Connection/reset clears
  * everything — the host catalog may differ across generations. A shared
  * in-flight fetch deliberately outlives any single menu interaction: closing
  * the menu must not kill the prewarm other consumers will hit, so it carries
@@ -53,6 +54,13 @@ import { SkillReference, type SkillReferenceInjected } from './SkillReference.ts
 import { skillReferenceRule } from './user-text-rules.ts'
 export type {} from './user-text-rules.ts'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type SkillKey } from './locales.ts'
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /** Drop cached browser catalogs after a local skill change has committed. @mode emit */
+    'skills/catalog-invalidated'(): void
+  }
+}
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -252,6 +260,7 @@ export function apply(ctx: ClientContext): void {
   // naming what changed, and a switched plugin may register providers in the
   // global layer every session reads, so each one drops every cached catalog.
   ctx.remote.$on('plugin-manager/changed', clearAll)
+  ctx.on('skills/catalog-invalidated', clearAll)
   ctx.on('connection/reset', clearAll)
   ctx.effect(() => {
     const unregister = inputTriggers.registerSource(source)

@@ -2,6 +2,8 @@
 
 English | [中文](upgrade-runbook.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Maintenance](maintenance.md) · [Earlier plan](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)
 
 **Compare the frozen desktop snapshot with Web DSH 0.3.0-rc.2.** Work in the isolated checkout. Historical recovery and production release require separate authorization.

@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-tool-exec-host'
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { officeSceneSkillNames } from './office-scenes.ts'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -219,7 +220,8 @@ export function apply(ctx: Context, config: Config = {}): void {
   ): Promise<PreStepDecision> => {
     const decision = await next()
     if (decision.kind === 'reject') return decision
-    const names = invokedSkillNames(messages).filter(name => !excludedSkills.has(name))
+    const sceneNames = process.env.DSH_ZHIXUN_SKILL_LIBRARY === '1' ? officeSceneSkillNames(messages) : new Set<string>()
+    const names = [...new Set([...sceneNames, ...invokedSkillNames(messages)])].filter(name => !excludedSkills.has(name))
     if (names.length === 0) return decision
     signal.throwIfAborted()
     const lookup = await lookupFor(agent, signal)
@@ -231,7 +233,11 @@ export function apply(ctx: Context, config: Config = {}): void {
       // gesture was never a claim this boundary recognizes. The check sits
       // on the loaded definition — the single lookup that produces what is
       // actually injected.
-      if (skill === undefined || !isUserInvocable(skill) || !usable(lookup, skill)) continue
+      if (skill === undefined || !usable(lookup, skill)) continue
+      if (sceneNames.has(name)) {
+        const provider = name === 'office' || name.startsWith('office-') ? 'dsh-office' : 'zhixun-office-scenes'
+        if (skill.provider !== provider) continue
+      } else if (!isUserInvocable(skill)) continue
       const source: SkillInvocationSource = { kind: 'skill-invocation', name, form: 'instructions' }
       injections.push(createUserMessage({
         content: [{ type: 'text', text: renderSkillContent({ ...skill, ...located(skill.resourceBase) }) }],

@@ -8,9 +8,9 @@ import {
   desktopBuildRecordFilename,
   resolveDesktopAutoUpdateConfig,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
-import { desktopArtifactOutput, desktopTargetBuildPaths, type DesktopBuildTarget } from './desktop-build-paths.mjs'
+import { desktopArtifactOutput, desktopTargetBuildPaths, WINDOWS_PILOT_PREVIEW_TOOLS, type DesktopBuildTarget } from './desktop-build-paths.mjs'
 import { packageMacOSArtifacts, type DesktopPrepackagedArtifact } from './package-macos.ts'
-import { loadDesktopPackageEnvironment, localUnsignedPackageEnvironment, validateDesktopPackageEnvironment } from './desktop-package-environment.mjs'
+import { loadDesktopPackageEnvironment, localUnsignedPackageEnvironment, localWindowsPilotPackageEnvironment, validateDesktopPackageEnvironment } from './desktop-package-environment.mjs'
 import { createPackagingRun, recordPackagingEvent } from './packaging-run.mjs'
 import { withWindowsSigningStage } from './windows-signing-stage.mjs'
 import { prepareWindowsSignatureCacheDirectory, resolveWindowsSignatureCacheDirectory } from './windows-signature-cache-directory.mjs'
@@ -26,6 +26,9 @@ import { desktopBuildCommitEnvironment, readDesktopBuildCommit, resolveDesktopBu
 import { requireDesktopToolchain } from './desktop-toolchain-preflight.ts'
 import { nativeBuildEnvironment } from './native-package-builds.mjs'
 import { withMacOSNotarizationProxy } from './macos-notarization-proxy.ts'
+import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
+import { withPilotWorkspace } from './pilot-cleanup.ts'
+import { desktopPilotDeliveryInstaller, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from './pilot-delivery.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
@@ -203,6 +206,8 @@ interface DesktopPackageInvocation {
   readonly directory: boolean
   readonly prepareOnly: boolean
   readonly unsigned: boolean
+  readonly pilot?: true
+  readonly enterpriseUpdate?: true
   readonly skipNotarization: boolean
   readonly check: boolean
   /** Build identifier to publish under, when this build does not publish the product version. */
@@ -236,6 +241,8 @@ export function parseDesktopPackageInvocation(
       dir: { type: 'boolean', default: false },
       'prepare-only': { type: 'boolean', default: false },
       unsigned: { type: 'boolean', default: false },
+      pilot: { type: 'boolean', default: false },
+      'enterprise-update': { type: 'boolean', default: false },
       'skip-notarization': { type: 'boolean', default: false },
       check: { type: 'boolean', default: false },
       'build-version': { type: 'string' },
@@ -243,8 +250,14 @@ export function parseDesktopPackageInvocation(
   })
   if (positionals.length > 1) throw new Error('desktop package: expected at most one target')
   const name = positionals[0] ?? hostTargetName(hostPlatform, hostArch)
-  if (values.unsigned && values['prepare-only']) throw new Error('desktop package: --unsigned cannot use --prepare-only')
-  if (values['skip-notarization'] && (!name.startsWith('mac-') || values.unsigned || values['prepare-only'])) {
+  if (values.pilot && name !== 'win-x64') throw new Error('desktop package: --pilot requires the win-x64 target')
+  const enterpriseUpdate = values['enterprise-update']
+  if (enterpriseUpdate && (name !== 'win-x64' || values.unsigned || values.pilot || values['prepare-only'])) {
+    throw new Error('desktop package: --enterprise-update requires the signed Windows x64 build')
+  }
+  const unsigned = values.unsigned || values.pilot
+  if (unsigned && values['prepare-only']) throw new Error('desktop package: --unsigned cannot use --prepare-only')
+  if (values['skip-notarization'] && (!name.startsWith('mac-') || unsigned || values['prepare-only'])) {
     throw new Error('desktop package: --skip-notarization requires a signed macOS build, without --prepare-only')
   }
   const requestedBuildVersion = values['build-version']?.trim()
@@ -255,7 +268,9 @@ export function parseDesktopPackageInvocation(
     target: resolveDesktopPackageTarget(name, hostPlatform, hostArch),
     directory: values.dir,
     prepareOnly: values['prepare-only'],
-    unsigned: values.unsigned,
+    unsigned,
+    ...(values.pilot ? { pilot: true } : {}),
+    ...(enterpriseUpdate ? { enterpriseUpdate: true } : {}),
     skipNotarization: values['skip-notarization'],
     check: values.check,
     requestedBuildVersion,
@@ -331,6 +346,9 @@ async function resolveRequestedBuildVersion(
   environment: NodeJS.ProcessEnv,
 ): Promise<string> {
   const requested = invocation.requestedBuildVersion
+  if (invocation.enterpriseUpdate) {
+    return resolveDesktopBuildVersion({ ...environment, [DESKTOP_BUILD_VERSION_ENV]: requested }, productVersion)
+  }
   if (requested === undefined) return productVersion
   if (requested !== AUTOMATIC_BUILD_VERSION) return validateDesktopBuildVersion(requested, productVersion)
   if (invocation.target.name === 'linux-x64') throw new Error('desktop package: Linux local builds require an explicit build version for version overrides')
@@ -350,11 +368,17 @@ async function main(): Promise<void> {
   if (invocation.skipNotarization) {
     process.stdout.write('desktop package: skipping notarization and stapling; internal debugging only, not qualified for distribution or update publishing\n')
   }
-  const environment = (target.platform !== 'win32' && invocation.unsigned)
+  const environment = invocation.pilot ? localWindowsPilotPackageEnvironment()
+    : (target.platform !== 'win32' && invocation.unsigned)
     ? localUnsignedPackageEnvironment()
     : loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
       unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
     })
+  if (invocation.enterpriseUpdate) {
+    environment.DSH_DESKTOP_ENTERPRISE_UPDATE = '1'
+    environment.DSH_DESKTOP_PILOT = '1'
+    environment.DSH_DESKTOP_APP_ID = resolveDesktopPilotPackage(environment, 'win32', false)?.appId
+  }
   const productVersion = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   // Release settings come from the selected configuration files, so the version this run publishes is an
   // argument; the environment variable below only carries it to the child processes that build.
@@ -424,6 +448,23 @@ export async function packageTarget(
   invocation: DesktopPackageInvocation,
   environment: NodeJS.ProcessEnv,
   run: ReturnType<typeof createPackagingRun> | undefined,
+): Promise<void> {
+  if (invocation.pilot && !invocation.directory && !invocation.prepareOnly) {
+    const paths = desktopTargetBuildPaths(invocation.target.name, environment)
+    // The fallback delivery must remain outside the private staging directory.
+    return withPilotWorkspace(paths.root, workspace => buildTarget(invocation, {
+      ...environment,
+      DSH_DESKTOP_TARGET_BUILD_DIR: workspace,
+    }, run, paths.unsignedArtifacts))
+  }
+  return buildTarget(invocation, environment, run)
+}
+
+async function buildTarget(
+  invocation: DesktopPackageInvocation,
+  environment: NodeJS.ProcessEnv,
+  run: ReturnType<typeof createPackagingRun> | undefined,
+  pilotDeliveryRoot?: string,
 ): Promise<void> {
   const { target } = invocation
   const execute = (args: readonly string[], env: NodeJS.ProcessEnv, cwd: string = APP_ROOT) => runPnpm(args, env, cwd, run)
@@ -590,8 +631,18 @@ export async function packageTarget(
     await execute(['exec', 'tsx', 'scripts/smoke-packaged-runtime.ts',
       ...(invocation.unsigned ? ['--unsigned'] : []), ...(invocation.skipNotarization ? ['--skip-notarization'] : [])], targetEnv)
   }
-  if (!invocation.directory && !invocation.unsigned && !invocation.skipNotarization) {
+  if (!invocation.directory && !invocation.unsigned && !invocation.skipNotarization && !invocation.enterpriseUpdate) {
     writeReleaseRecord(target, electronBuilderEnv, buildPaths.artifacts)
+  }
+  if (invocation.pilot && !invocation.directory) {
+    const pilot = resolveDesktopPilotPackage(targetEnv, target.platform, invocation.unsigned)
+    if (pilot === undefined) throw new Error('desktop package: Windows pilot metadata is missing')
+    const destination = desktopPilotDeliveryInstaller(REPOSITORY_ROOT, pilotDeliveryRoot ?? artifactsRoot, pilot.installerName, targetEnv)
+    await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'pilot:delivery', async () => {
+      await publishDesktopPilotPreviewArchiver(join(artifactsRoot, '.nsis-directory-installer', '7za.exe'), WINDOWS_PILOT_PREVIEW_TOOLS)
+      const hash = await publishDesktopPilotInstaller(join(artifactsRoot, pilot.installerName), destination)
+      console.log(`desktop pilot installer: ${destination}\nSHA256 ${hash}`)
+    })
   }
   if (journal) recordPackagingEvent(journal, { type: 'artifacts', directory: artifactsRoot })
 }

@@ -10,7 +10,7 @@ import { en, zh } from '../src/client/locales.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { provideSessionStatus } from './session-status.client.ts'
 
-function bench() {
+function bench(deleteEnabled = false) {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   const registry = new MenuRegistry(vi.fn())
@@ -33,10 +33,13 @@ function bench() {
   ctx.provide('remoteAccess', { source: (_kind: string, _id: string, action: string) => access(action) } as never)
   const actions = { pinSession: vi.fn(), unpinSession: vi.fn(), archiveSession: vi.fn(), unarchiveSession: vi.fn(),
     forkSession: vi.fn(), requestSessionRename: vi.fn(), copySessionId: vi.fn(async () => {}), markSession: vi.fn() }
-  const fiber = ctx.plugin({ apply: (plugin: Context) => { registerSessionMenus(plugin, actions) } })
+  const requestSessionDelete = vi.fn()
+  const fiber = ctx.plugin({ apply: (plugin: Context) => {
+    registerSessionMenus(plugin, deleteEnabled ? { ...actions, requestSessionDelete } : actions)
+  } })
   const target = { kind: 'session' as const, value: { sessionId: brandString<SessionId>('background'), displayTitle: 'Background' } }
   const open = () => registry.resolve(target)
-  return { ctx, fiber, registry, locale, list, status, access, actions, target, open }
+  return { ctx, fiber, registry, locale, list, status, access, actions, target, open, requestSessionDelete }
 }
 
 it('preserves built-in order, groups, icons, command identities, and captured action targets', async () => {
@@ -74,6 +77,21 @@ it('preserves built-in order, groups, icons, command identities, and captured ac
   expect(archive.commandId).toBeUndefined()
   restore.select(archive.id)
   expect(b.actions.unarchiveSession).toHaveBeenCalledWith('background')
+})
+
+it('puts deletion last, captures the selected title, and respects delete permission', async () => {
+  const b = bench(true)
+  await b.fiber.await()
+  const menu = b.open()
+  expect(menu.source.getSnapshot().at(-1)).toMatchObject({
+    id: 'session.delete/delete', label: 'Delete session', danger: true,
+  })
+  menu.select('session.delete/delete')
+  expect(b.requestSessionDelete).toHaveBeenCalledExactlyOnceWith(b.target.value)
+  b.access('session/delete').set(false)
+  const restricted = b.open()
+  expect(restricted.source.getSnapshot().some(item => item.id === 'session.delete/delete')).toBe(false)
+  restricted.dispose()
 })
 
 it('reacts to permission and locale updates, prevents withdrawn actions, and disposes subscriptions', async () => {

@@ -29,6 +29,8 @@ export const inject = ['slots', 'locale', 'uiWorkspace']
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register('entryCustomization', { en, zh, ja, es, fr, de, ru, pt }))
   const t = ctx.locale.bind('entryCustomization')
+  const desktopPilot = typeof document !== 'undefined'
+    && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
   // The Plugins page provides its navigation only while the current Peer may use it.
   const pluginNavigation = createSnapshotStore(false)
   ctx.inject(['pluginNavigation'], (scope: Context) => {
@@ -39,22 +41,24 @@ export function apply(ctx: Context): void {
   })
   const injected = (region: EntryRegion): EntryMenuInjected => ({
     region,
+    ...(desktopPilot ? { fixedSidebarLayout: true } : {}),
     hooks: { pluginNavigation },
     browsePlugins: () => {
       ctx.get('productAnalytics')?.track('more_menu_item_click', { region, action: 'browse_plugins' })
       ctx.get('pluginNavigation')?.openList()
     },
-    createPlugin: () => {
+    ...(desktopPilot ? {} : { createPlugin: () => {
       ctx.get('productAnalytics')?.track('more_menu_item_click', { region, action: 'create_plugin' })
       ctx.uiWorkspace.startSession(undefined, {
         agentPreset: 'cordis', prompt: t(`createPrompt.${region}`), whenDraftExists: 'append',
       })
-    },
+    } }),
   })
   ctx.slots.inject('sidebar.panellist.actions', () => ctx.slots.register({
     name: 'sidebar.panellist.actions', id: 'entry-customization', locale: 'entryCustomization',
     inject: () => injected('sidebar'),
   }, EntryMenuContent))
+  if (desktopPilot) return
   ctx.slots.inject('conversation.session.header.views.actions', () => ctx.slots.register({
     name: 'conversation.session.header.views.actions', id: 'entry-customization', locale: 'entryCustomization',
     inject: () => injected('conversation'),

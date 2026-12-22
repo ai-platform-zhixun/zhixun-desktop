@@ -1,0 +1,74 @@
+# 智询桌面升级到 Web 同版底座
+
+[English](desktop-rc2.md) | 中文
+
+[定制目录](README.zh.md)
+
+[对齐方案](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/upgrade/desktop-web-rc2-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)
+
+**2026-12-22 的目标是保留备份时点的桌面功能，升级分支为 `upgrade/desktop-web-rc2-20261222`。** 本记录区分源码适配、自动化回归、现场验收和发布。未替换主分支、原工作区或员工安装。
+
+## 比对和回退
+
+| 比对对象 | 固定证据 |
+| --- | --- |
+| 旧桌面 | 原生 0.2.2-rc.5。仓库起点 `c824dee70`，本地 `backup/pre-web-rc2-20261222` 的 `2fcdad785` 另含冻结的工作区增量。公共办公源码单独备份 |
+| Web | `release-0.0.1` 的 `c9d271c4c` 锁定 DSH `9c4c950c8`。与官方 `3c8592f54` 的根树都为 `9b84a48b023148cdd088045346d0829b2f43b9cd` |
+| 纯桌面起点 | `641b09b2e` 同一根树。桌面保留 React 19.3.1，Web 保留 React 18 和 Chrome 86 适配。两端分别构建 |
+| 迁移差异 | `git diff --stat 641b09b2e HEAD -- apps packages vendor` 查看新版上的定制。`git diff 2fcdad785 HEAD -- plugin-project` 在原机核对冻结的桌面插件。完整出处见[基线](baselines.json) |
+
+本机留档 `zhixun-desktop-archives/pre-web-alignment-20261222-2147` 含各仓源码、未提交状态、预装归档和旧安装包。比对前按目录内 README 验证摘要。旧安装包 SHA256 为 `e956780c4ff5207320c90f043adce568ce35cce1c795527317ed43e57d42b895`。新版本使用独立数据目录。异常时停止候选实例，继续使用原客户端，保留候选日志。不得把新版数据目录直接交给旧版或自行恢复 Git 历史。
+
+## 迁移范围和判据
+
+- 旧版 [62 项台账](customization-ledger.yaml)和 652 条桌面路径保留原始归属。新版 [288 项底座](base-customizations.zh.md)、[160 项插件](plugin-capabilities.zh.md)、[76 项宿主](host-interfaces.zh.md)合计 524 条。`targetMoves` 说明迁移位置，`targetOnly` 标记新增项。路径核查只能证明实现位置存在。
+- 企业登录、受管模型、默认值、MCP 重定向、个人设置、历史和工作区按员工隔离。验收须切换员工，检查未授权工具不能运行，模型与旧对话不可跨身份带入。错误退出后再打开，检查撤销与恢复。
+- 原办公工具迁到 `tool-document`，核对 Word、Excel、PPT 三项专项技能和通用技能。使用合成材料检查成果卡、侧栏、另存、重开、损坏文件、只读与取消，核对原件摘要。数图移到原生工具注册表，先规范参数再走授权。测试拒绝混合批次、切换项目及保存后重开。
+- 每个工作台单独安装、启动和卸载，再验联动。默认预装与开发增量分别核对。底座路径、测试、保留原因与撤销条件见[补丁登记](upstream-patches.yaml)。
+
+## Windows 复核
+
+本机 Node 24.24.0、pnpm 11.28.5。先准备锁文件对应的离线缓存、[预装包及摘要](../../apps/desktop/config/windows-packaging/pilot-inputs.json)、公共办公工程和各插件的构建产物。在升级目录用全新 PowerShell 运行。缺少依赖先核对缓存，禁止误用旧版 Electron。
+
+```powershell
+$env:ZHIXUN_OFFICE_SOURCE = 'D:\AI_Project\zhixun-plugin\plugins\zx-office'
+$env:DSH_DESKTOP_PLUGIN_ROOT = Join-Path $PWD 'plugin-project'
+node scripts/link-office.mjs
+pnpm.cmd install --offline --frozen-lockfile
+pnpm.cmd run build:artifacts
+pnpm.cmd run build:desktop
+pnpm.cmd run typecheck
+node scripts/zhixun-alignment/verify-baselines.ts
+node scripts/zhixun-alignment/verify-ledger.ts
+node scripts/zhixun-alignment/verify-upstream.ts
+node --test scripts/zhixun-alignment/tests/*.spec.ts
+node --test apps/desktop/tests/*.test.mjs
+node scripts/verify-workbench-lifecycle.mjs
+node --import tsx scripts/zhixun-alignment/verify-bundles.mjs
+```
+
+运行 `pnpm.cmd run package:desktop:win:x64:pilot` 前须备齐 Electron 44.11.5、锁定的 Node 24.22.3、Python 离线包和 Windows 原生助手的 .NET SDK 与 NuGet 依赖。正式清单使用办公 0.21.8、容器 0.1.12。仅对登记的包名、版本和 SHA256 生成临时候选包，旧侧栏适配拆分后的 Session 接口，原归档保持不变。候选包仍需通过宿主兼容性检查。
+
+## 两种集成预览
+
+先准备技能管理 0.1.3 及离线依赖，在代码知识和数图工程执行 npm.cmd run pack:release。两种预览均含这两个工作台。默认预览沿用正式办公和容器版本，冻结预览另需办公 0.30.0 和容器 0.1.13 的原始归档。不要直接替换为公共仓库后续产物。宿主导入和客户端入口检查不覆盖渲染或实际调用。
+
+```powershell
+$folder = Join-Path $PWD 'apps/desktop/.desktop-build/integration-evidence'
+try {
+  $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $folder 'preview-plugins.json'
+  node scripts/zhixun-preview-manifest.mjs $env:DSH_DESKTOP_PLUGINS_MANIFEST
+  node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --integrated
+  $env:DSH_DESKTOP_PLUGINS_MANIFEST = Join-Path $folder 'frozen-plugins.json'
+  node scripts/zhixun-preview-manifest.mjs $env:DSH_DESKTOP_PLUGINS_MANIFEST --frozen
+  node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --integrated --frozen
+} finally {
+  Remove-Item Env:DSH_DESKTOP_PLUGINS_MANIFEST -ErrorAction SilentlyContinue
+}
+```
+
+## 验收进度
+
+新版构建 8 项、类型检查 5 项通过。91 个测试文件中 2,693 项通过、7 项跳过。25 组底座补丁覆盖 440 条路径。默认预装 6 个插件、10 个归档的摘要与布局通过，宿主导入和客户端入口可解析。
+
+Windows 本机 Web 锁定源码复核、575 项测试、类型检查和构建通过。桌面构建通过，插件测试见各自 README。测试套件有交叉，不累计为功能覆盖率。Windows 新安装包、现场登录、真实办公应用打开、深浅主题与窗口宽度、内网模型以及真实浏览器连接 Linux 后端仍待验收。按[双端用例](parity-cases.zh.md)分别留证后才可判断功能等价。未发布。

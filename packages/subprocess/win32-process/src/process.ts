@@ -11,6 +11,7 @@ import {
   decodePtr,
   decodeUint32,
   encodeStartupInfo,
+  extendWin32ProcessBindings,
   isNullPtr,
   throwLastError,
   throwWin32,
@@ -358,6 +359,55 @@ function createKillOnCloseJob(api: Win32ProcessBindings): NativePtr {
   return job
 }
 
+/** Unnamed Windows Job with exclusive termination and accounting ownership. */
+export interface AttachedProcessJob {
+  /** @returns Current number of active processes in the Job. */
+  activeProcessCount(): number
+  /** Terminate all remaining Job members. */
+  terminate(): void
+  /** Release the handle, terminating remaining members if any. */
+  close(): void
+}
+
+/**
+ * Assign a startup-gated process to a kill-on-close Job without replacing its inherited IPC.
+ * @param pid The caller's own newly started process, with application code gated until assignment.
+ * @returns The Job owner, which must close its handle.
+ */
+export function attachProcessJob(pid: number): AttachedProcessJob {
+  const api = extendWin32ProcessBindings(({ bind, kernel32 }) => ({
+    openProcess: bind(kernel32, 'OpenProcess', 'void *', ['uint32', 'int', 'uint32']) as (access: number, inherit: number, pid: number) => NativePtr,
+  }))
+  const process = api.openProcess(0x0100 | 0x0001, 0, pid) // PROCESS_SET_QUOTA | PROCESS_TERMINATE
+  if (isNullPtr(process)) throwLastError(api, 'OpenProcess', 'startup-gated Job member')
+  let job: NativePtr
+  let pending: NativePtr | undefined
+  try {
+    try {
+      job = pending = createKillOnCloseJob(api)
+      if (api.assignProcessToJobObject(job, process) === 0) throwLastError(api, 'AssignProcessToJobObject', 'startup-gated Job member')
+    } finally {
+      closeHandleChecked(api, process, 'startup-gated process')
+    }
+  } catch (error) {
+    if (pending !== undefined) {
+      try { closeHandleChecked(api, pending, 'unusable startup Job') }
+      catch (closeError) { throw new AggregateError([error, closeError], 'Job attachment and cleanup failed') }
+    }
+    throw error
+  }
+  let closed = false
+  return {
+    activeProcessCount: () => jobActiveProcessCount(api, job),
+    terminate: () => { terminateJob(api, job, 1) },
+    close: () => {
+      if (closed) return
+      closeHandleChecked(api, job, 'attached process Job')
+      closed = true
+    },
+  }
+}
+
 interface ProcessStandardHandles {
   stdin: NativePtr
   stdout: NativePtr
@@ -607,6 +657,10 @@ export function pollProcessExit(api: Win32ProcessBindings, process: NativePtr): 
  * @returns true once the Job reports zero active processes.
  */
 export function isJobEmpty(api: Win32ProcessBindings, job: NativePtr): boolean {
+  return jobActiveProcessCount(api, job) === 0
+}
+
+function jobActiveProcessCount(api: Win32ProcessBindings, job: NativePtr): number {
   const information = Buffer.alloc(abi.JOBOBJECT_BASIC_ACCOUNTING_SIZE)
   if (api.queryInformationJobObject(
     job,
@@ -617,7 +671,7 @@ export function isJobEmpty(api: Win32ProcessBindings, job: NativePtr): boolean {
   ) === 0) {
     throwLastError(api, 'QueryInformationJobObject', 'active process count')
   }
-  return information.readUInt32LE(abi.JOBOBJECT_BASIC_ACCOUNTING_ACTIVE_PROCESSES_OFFSET) === 0
+  return information.readUInt32LE(abi.JOBOBJECT_BASIC_ACCOUNTING_ACTIVE_PROCESSES_OFFSET)
 }
 
 /**

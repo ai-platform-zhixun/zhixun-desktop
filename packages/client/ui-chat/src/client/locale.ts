@@ -232,6 +232,13 @@ export const zh = {
 /** Chat dictionary key union. */
 export type ChatKey = keyof typeof zh
 
+/** Chinese running status for the Zhixun desktop deployment. */
+export const zhDesktopPilot = {
+  ...zh,
+  'chat.deepDiving': '智询工作中',
+  'chat.deepDivingFor': '智询工作中，用时 {duration} ···',
+} satisfies Record<ChatKey, string>
+
 /** English dictionary, checked against the Chinese key set. */
 export const en = {
   'message.stepProcess.thinking': 'Analyzing the request',

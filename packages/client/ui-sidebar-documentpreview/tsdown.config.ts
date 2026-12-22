@@ -163,7 +163,8 @@ function sourcePreview(config: UserConfig, onLicenses: (banner: string) => void)
             load(id) {
               return id === unusedGrammar ? 'throw new Error("ui-sidebar-documentpreview: this grammar is not bundled")' : null
             },
-          }, withoutPlugin(config.plugins, 'dsh-client-style-factory'), {
+          // The outer factory compiles the stylesheet imports retained by this intermediate build.
+          }, withoutPlugin(withoutPlugin(config.plugins, 'dsh-client-style-factory'), 'dsh-client-bundle-externals'), {
             name: 'dsh-source-preview-dependencies',
             async resolveId(specifier, importer) {
               // Keep embedded dependencies visible to the outer license analysis.

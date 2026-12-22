@@ -133,6 +133,26 @@ function requestSystemPrompts(request: GenerateOptions | undefined): string[] {
 }
 
 describe('harness-dev-context', () => {
+  it('uses the configured product name in both prompt sections and runtime context', async () => {
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+    provideWebServices(ctx)
+    const productName = '智询 (DCE SUPER HARNESS)'
+    await mountAgentLoopTestDependencies(ctx, { systemPrompt: { productName } })
+    await ctx.plugin(HarnessDevContext)
+
+    const assembly = await ctx.systemPrompt.assemble()
+    const prompt = renderPrompt(assembly)
+    expect(prompt).toContain(`The runtime context names the ${productName} implementation checkout.`)
+    expect(prompt).toContain(`You are interacting with the user through the ${productName} application interface`)
+    expect(prompt).not.toContain('DeepSeek Harness')
+    expect(prompt).not.toMatch(/\bdsh web\b|__DSH_BOOT__/u)
+    const runtime = renderContextSnapshot(assembly)
+    expect(runtime).toContain(`Current ${productName} implementation checkout:`)
+    expect(runtime).toContain(`Current ${productName} application interface URL: "http://127.0.0.1:4567".`)
+    expect(runtime).not.toContain('DeepSeek Harness')
+  })
+
   it('registers value-free sections and reports the checkout and Web GUI URL as runtime context', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())

@@ -5,11 +5,23 @@ import { posix, win32 } from 'node:path'
 import { runNativeCommand, type NativeCommandRunner } from '@deepseek-ai/dsh-native-command'
 import { DEFAULT_WORKSPACE_DIRECTORY } from './default-workspace.ts'
 
-/** Platform observations replaceable in directory-resolution tests. */
-interface DocumentsDirectoryInternals {
+/** Default product folder for deployments that use the stock layout. */
+export const DEFAULT_WORKSPACE_PARENT_NAME = 'deepseek-harness'
+
+/** First-use product folder and replaceable platform observations. */
+interface DefaultWorkspaceDirectoryOptions {
+  readonly parentName?: string
   readonly platform?: NodeJS.Platform
   readonly home?: string
   readonly run?: NativeCommandRunner
+}
+
+/** Keep a configured product folder to one portable directory name. */
+export function validateDefaultWorkspaceParentName(name: string): void {
+  if (name.length === 0 || name.trim() !== name || name.endsWith('.') || /[<>:"/\\|?*\x00-\x1f]/u.test(name)
+    || /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu.test(name)) {
+    throw new Error('Default Workspace parent must be a valid folder name')
+  }
 }
 
 /**
@@ -31,20 +43,20 @@ export function validateDocumentsDirectory(directory: string, platform: NodeJS.P
  * Resolve the first-use directory on the Host without creating files.
  * @param documentsDirectory - explicit deployment override for the system Documents directory.
  * @param signal - caller lifetime and lookup deadline.
- * @param internals - platform facts and native command runner.
+ * @param options - configured product folder, platform facts, and native command runner.
  * @returns the absolute candidate path.
  */
 export async function defaultWorkspaceDirectory(
   documentsDirectory: string | undefined,
   signal: AbortSignal,
-  internals: DocumentsDirectoryInternals = {},
+  options: DefaultWorkspaceDirectoryOptions = {},
 ): Promise<string> {
-  const platform = internals.platform ?? process.platform
+  const platform = options.platform ?? process.platform
   const paths = platform === 'win32' ? win32 : posix
   signal.throwIfAborted()
   let directory = documentsDirectory
   if (directory === undefined) {
-    const run = internals.run ?? runNativeCommand
+    const run = options.run ?? runNativeCommand
     let stdout: string
     switch (platform) {
       case 'darwin':
@@ -68,11 +80,11 @@ export async function defaultWorkspaceDirectory(
     }
     directory = stdout.replace(/[\r\n]+$/, '')
     // XDG reports the home directory when this user directory is disabled.
-    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === (internals.home ?? homedir()))) {
+    if (directory === '' || (platform === 'linux' && paths.normalize(directory) === (options.home ?? homedir()))) {
       throw new Error('system Documents directory is unavailable')
     }
   }
   directory = validateDocumentsDirectory(directory, platform)
   signal.throwIfAborted()
-  return paths.join(directory, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
+  return paths.join(directory, options.parentName ?? DEFAULT_WORKSPACE_PARENT_NAME, DEFAULT_WORKSPACE_DIRECTORY)
 }

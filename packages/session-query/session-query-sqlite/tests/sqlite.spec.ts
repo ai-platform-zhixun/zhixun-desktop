@@ -1222,6 +1222,33 @@ describe('SQLite reconciliation and source lifecycle', () => {
       .rejects.toThrow(expectCode('SESSION_QUERY_SOURCE_CONFLICT'))
   })
 
+  it('removes a deleted Session from the persisted index before the next search', async () => {
+    const path = await temporaryPath()
+    const deleted = header('purged-index')
+    const neighbor = header('retained-index')
+    TestPersistence.reset([
+      { meta: deleted, events: messageEvents('delete this needle') },
+      { meta: neighbor, events: messageEvents('retain this needle') },
+    ])
+    const ctx = await liveContext({ path })
+    try {
+      await ctx.plugin(TestPersistence)
+      await ctx.sessionQuery.searchSessions({ query: 'needle' })
+      TestPersistence.entries.delete(deleted.id)
+      await ctx.sessionQuery.forgetDeletedSession!(deleted.id)
+
+      const db = new DatabaseSync(path)
+      try {
+        expect(db.prepare('SELECT id FROM persisted_sessions').all()).toEqual([{ id: neighbor.id }])
+        expect(db.prepare('SELECT session_id FROM persisted_docs WHERE session_id = ?').all(deleted.id)).toEqual([])
+      } finally {
+        db.close()
+      }
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('preserves unchanged persisted generations while reconciling new, changed, and deleted rows', { timeout: 20_000 }, async () => {
     const path = await temporaryPath()
     const unchanged = header('unchanged')

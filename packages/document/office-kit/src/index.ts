@@ -17,6 +17,7 @@ import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { resolveKitModule } from './locate.ts'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { previewFonts } from './preview-fonts.ts'
 import { OfficeKitError } from './errors.ts'
 import type { OfficeKitGeneration, OfficeSourceKey } from './identity.ts'
 import type {
@@ -165,6 +166,23 @@ interface LoadedKit {
 
 const KIT_INSTALL_HINT = 'This deployment does not provide LibreOffice Kit; install or enable it as this deployment requires, then retry.'
 
+// Redirecting LOCALAPPDATA for desktop isolation hides per-user installations.
+// Explicit roots disable Kit's implicit Office discovery, so retain those roots too.
+function desktopFontDirectories(): string[] | undefined {
+  const env = process.env
+  const userFonts = env.DSH_ZHIXUN_USER_FONTS
+  if (process.platform !== 'win32' || env.DSH_ZHIXUN_NO_C_WORK !== '1' || !userFonts || !isAbsolute(userFonts)) return
+  const roots = [join(env.SystemRoot ?? 'C:\\Windows', 'Fonts'), userFonts]
+  if (env.LOCALAPPDATA && isAbsolute(env.LOCALAPPDATA)) {
+    roots.push(join(env.LOCALAPPDATA, 'Microsoft', 'Windows', 'Fonts'), join(env.LOCALAPPDATA, 'Microsoft', 'FontCache'))
+  }
+  for (const base of [env.ProgramFiles, env['ProgramFiles(x86)']]) {
+    if (base && isAbsolute(base)) roots.push(join(base, 'Microsoft Office', 'root', 'vfs', 'Fonts', 'private'))
+  }
+  if (env.DSH_OFFICE_FONT_DIR && isAbsolute(env.DSH_OFFICE_FONT_DIR)) roots.push(env.DSH_OFFICE_FONT_DIR)
+  return [...new Set(roots)]
+}
+
 interface Slot {
   busy: boolean
   converter?: Promise<Converter>
@@ -200,7 +218,7 @@ export class OfficeKit extends TypertRemoteService {
       if (new Set(renderers).size !== renderers.length) throw new Error(`renderers.${type} must not repeat a renderer.`)
     }
     if (config.renderers.office.includes('poppler')) throw new Error('renderers.office must not include poppler, which renders only pdf.')
-    const { fontDirectories, fontFallbacks, timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
+    const { fontDirectories = desktopFontDirectories(), fontFallbacks, timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
       maxArchiveEntries, maxUncompressedBytes, maxFontFiles, maxFontFileBytes, maxLoadedFontBytes } = config
     this.options = { timeoutMs, maxInputBytes, maxOutputBytes, maxImageResolution,
       maxArchiveEntries, maxUncompressedBytes, maxFontFiles, maxFontFileBytes, maxLoadedFontBytes,
@@ -336,6 +354,15 @@ export class OfficeKit extends TypertRemoteService {
   async recalculate(request: OfficeRecalculationRequest, signal?: AbortSignal): Promise<OfficeFileResult> {
     const { extension, source, format, output } = request
     return this.saveFile(output, await this.queue.read({ extension, priority: 'foreground', source, operation: { kind: 'recalculate', format } }, signal), signal)
+  }
+
+  /** Recalculate an authorized XLSX snapshot without creating a retained deliverable. */
+  async recalculateForQuery(source: OfficeRecalculationRequest['source'], signal?: AbortSignal): Promise<Uint8Array> {
+    const result = await this.queue.read({
+      extension: 'xlsx', priority: 'foreground', source, operation: { kind: 'recalculate', format: 'xlsx' },
+    }, signal)
+    signal?.throwIfAborted()
+    return new Uint8Array(result.data)
   }
 
   private async saveFile(
@@ -562,8 +589,18 @@ export class OfficeKit extends TypertRemoteService {
       const inputPath = join(directory, `source.${request.extension}`)
       await writeFile(inputPath, bytes, { flag: 'wx', mode: 0o600, signal })
       signal.throwIfAborted()
+      const started = performance.now()
       const output = await this.runEngine(converter, inputPath, directory, request.operation, signal)
       signal.throwIfAborted()
+      if (output.kind === 'pdf' && request.extension === 'docx' && output.missingFonts.length) {
+        const { missingFonts, preferences } = previewFonts(bytes, output.missingFonts)
+        const timeoutMs = Math.floor(this.config.timeoutMs - (performance.now() - started))
+        if (preferences.length && this.options.fontFallbacks === undefined && timeoutMs > 0) {
+          const pdf = await this.matchPreviewFonts(inputPath, directory, preferences, timeoutMs, signal)
+          if (pdf) return { kind: 'pdf', pdf, missingFonts }
+        }
+        return { ...output, missingFonts }
+      }
       return output
     } catch (cause) {
       signal.throwIfAborted()
@@ -596,6 +633,33 @@ export class OfficeKit extends TypertRemoteService {
       signal.throwIfAborted()
       if (cause instanceof OfficeKitError) throw cause
       throw new OfficeKitError('failed', 'Poppler rendering failed.', { cause })
+    }
+  }
+
+  /** Retry only a usable DOCX preview. Document-specific preferences must never leak to the pooled converter. */
+  private async matchPreviewFonts(
+    inputPath: string, directory: string, preferences: string[][], timeoutMs: number, signal: AbortSignal,
+  ): Promise<Uint8Array | undefined> {
+    try {
+      signal.throwIfAborted()
+      const { module: { createConverter }, resolveEnginePackage } = await this.loadKit()
+      // Explicit groups replace Kit defaults. Keep Latin and general CJK fallbacks for mixed documents.
+      const fontFallbacks = [...preferences, ['Calibri', 'Carlito'], ['Calibri Light', 'Carlito', 'Calibri'],
+        ['Cambria', 'Caladea'], ['sans-serif', 'Arial', 'Liberation Sans', 'DejaVu Sans', 'Microsoft YaHei', 'Noto Sans CJK SC'],
+        ['serif', 'Times New Roman', 'Liberation Serif', 'SimSun', 'Noto Serif CJK SC'],
+        ['monospace', 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', 'NSimSun']]
+      const converter = await createConverter({ ...this.options, resolveEnginePackage, fontFallbacks,
+        timeoutMs: Math.min(timeoutMs, 5_000) })
+      try {
+        const outputPath = join(directory, 'matched.pdf')
+        await converter.render({ inputPath, outputPath }, signal)
+        return await this.readFile(outputPath, 'pdf', signal)
+      } finally {
+        await converter.dispose()
+      }
+    } catch {
+      signal.throwIfAborted()
+      return undefined
     }
   }
 

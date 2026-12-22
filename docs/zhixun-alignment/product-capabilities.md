@@ -2,6 +2,8 @@
 
 English | [中文](product-capabilities.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Versions and risks](versions.md) · [Scenarios](parity-cases.md)
 
 Search by name or symptom. Look up IDs in the ledger. The first column points to sources, notes or tests. Tests describe intended coverage. See the [verification log](verification.md) for actual results. Update both the ledger and this index together.

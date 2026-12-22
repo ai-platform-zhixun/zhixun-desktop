@@ -3,7 +3,10 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { LoadingIndicator } from '../LoadingIndicator.tsx'
 import type { PdfBodyProps } from './pdf.tsx'
 
-const LoadedPdfBody = lazy(async () => ({ default: (await import('./pdf.tsx')).PdfBody }))
+const loadPdf = () => import('./pdf.tsx')
+const LoadedPdfBody = lazy(async () => ({ default: (await loadPdf()).PdfBody }))
+/** Standalone workbench reader, sharing the Session's deferred PDF chunk. */
+export const LazyPdfReader = lazy(async () => ({ default: (await loadPdf()).PdfReader }))
 
 /**
  * Suspend while the package-local PDF chunk arrives.

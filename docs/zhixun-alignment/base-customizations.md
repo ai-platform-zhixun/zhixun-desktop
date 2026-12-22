@@ -2,6 +2,8 @@
 
 English | [中文](base-customizations.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Plugin capabilities](plugin-capabilities.md) · [Host interfaces](host-interfaces.md) · [Versions](versions.md) · [Maintenance](maintenance.md)
 
 Look up the current desktop base and supporting services by action. Rows describe 0.2.2-rc.5 behavior. An isolated checkout targets 0.3.0-rc.2. Web tracks release-0.0.1 separately. Each row covers a setting, condition or behavior. Configure selects a value, disable stops a component, service or action, hide or block limits an entry, modify changes a flow, add introduces a capability and replace delegates to Zhixun. Check upstream before inferring original defaults.
@@ -265,7 +267,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F194 | B01 | Modify | `desktop/packages/document/tool-office/src/index.ts` | `office_workbook_query` | Verify workbook queries, cell addresses and formulas |
 | F195 | B02 | Add | `desktop/packages/document/office-kit/src/index.ts` | `DSH_ZHIXUN_USER_FONTS` | Test local fonts under Windows drive restrictions offline |
 | F196 | B03 D03 | Configure | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `pluginVersions` | Check six basic pins including skills 0.1.3 separately from standard 0.1.0 |
-| F197 | B03 | Configure | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `officeVersions` | Verify office 0.1.9 and office-docx, office-pptx and office-xlsx 0.1.0 |
+| F197 | B03 | Configure | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `officeVersions` | From 0.1.9 and 0.1.0 to office 0.1.10 and office-docx, office-pptx and office-xlsx 0.1.1. Check hashes |
 | F198 | C03 | Modify | `desktop/packages/skill/tool-workspace-dependencies/src/mimo-media.ts` | `media` | Test media dependency failure |
 | F199 | C03 | Modify | `desktop/packages/subagent/subagent/src/child-agent.ts` | `child` | Check child context, tool scope and identity |
 | F200 | C04 | Modify | `desktop/packages/mcp/mcp-manager/src/index.ts` | `enabled` | Check managed server enablement and connection tests separately |
@@ -383,3 +385,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F282 | U06 | Configure | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_EDITOR_ORIGIN` | Pending listener requires both editor and app origins |
 | F283 | U06 | Configure | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WORKSPACE_ID` | Pending workspace defaults to default. Verify isolation |
 | F284 | U06 | Configure | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WEB_CONFIG` | Reject unknown subjects in optional document and instance mappings |
+| F285 | C02 C01 A10 | Disable | `desktop/apps/desktop-host/src/managed-settings.ts` | `models/initializeDefaultModel` | Reject new default-model writes while retaining the F083 guard |
+| F286 | C01 A10 | Hide | `desktop/packages/boot/config-editor/src/index.ts` | `context.managed ? []` | Ignore home patches in managed profiles and persist admitted preferences |
+| F287 | D03 | Verify | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `verifiedBytes` | Reject a pilot input with a mismatched digest |
+| F288 | T02 A08 | Verify | `desktop/packages/client/tsdown.client.ts` | `dsh-client-bundle-externals` | Check declared modules and emitted chunks in the final client factory. The outer build handles source preview CSS |

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -13,6 +13,8 @@ import {
   verifyDesktopCorePackageSet,
   type DesktopCorePackageRecord,
 } from '../src/core-package-set.ts'
+import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
+import { createRuntimeProjectMetadata } from '../src/project-manager.ts'
 
 const roots: string[] = []
 
@@ -57,6 +59,42 @@ afterEach(() => {
 })
 
 describe('desktop core package set', () => {
+  it('activates only the externally selected product bundles from the package set', () => {
+    const { root, dsh, base, host } = packageSetProject()
+    const approved = record('@internal/alpha', 'alpha.tgz', Buffer.from('alpha'))
+    const dependency = record('@internal/dependency', 'dependency.tgz', Buffer.from('dependency'))
+    writeFileSync(join(root, DESKTOP_PACKAGES_DIR, approved.file), 'alpha')
+    writeFileSync(join(root, DESKTOP_PACKAGES_DIR, dependency.file), 'dependency')
+    writeFileSync(join(root, DESKTOP_PACKAGE_SET_FILE), JSON.stringify({
+      schemaVersion: 1,
+      packages: [dsh, base, host, approved, dependency],
+      preinstalledBundles: [approved.name],
+    }))
+    createRuntimeProjectMetadata(root, {
+      schemaVersion: 1, version: '1.2.3', hostProtocolVersion: DESKTOP_HOST_PROTOCOL_VERSION,
+      nodeVersion: '24.17.0', pnpmVersion: '11.7.0',
+    })
+    const profile = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+    expect(profile.dsh.profile.bundles).toContain(approved.name)
+    expect(profile.dsh.profile.bundles).not.toContain(dependency.name)
+    expect(profile.dependencies[dependency.name]).toBe('file:./desktop-packages/dependency.tgz')
+  })
+
+  it.each([
+    { names: ['@internal/missing'] },
+    { names: ['@deepseek-ai/dsh'] },
+    { names: ['@internal/alpha', '@internal/alpha'] },
+  ])(
+    'rejects undeclared, reserved, or duplicate preinstalled bundle roots',
+    ({ names }) => {
+      const { dsh, base, host } = packageSetProject()
+      const approved = record('@internal/alpha', 'alpha.tgz', Buffer.from('alpha'))
+      expect(() => parseDesktopCorePackageSet({
+        schemaVersion: 1, packages: [dsh, base, host, approved], preinstalledBundles: names,
+      })).toThrow(/preinstalled bundle/u)
+    },
+  )
+
   it('pins the direct dsh dependency and every internal package to local tarballs', () => {
     const { root } = packageSetProject()
     const packageSet = verifyDesktopCorePackageSet(root, '1.2.3')

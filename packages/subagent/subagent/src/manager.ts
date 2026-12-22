@@ -1017,15 +1017,19 @@ export class SubagentManager {
       inputs.signal.throwIfAborted()
       let structured: StructuredAttachment | undefined
       const setup = async (childCtx: Context, child: Agent): Promise<void> => {
+        const presets = childCtx.get('agentPresets')
+        const requested = inputs.composition.agentPreset
+        const fixed = presets?.isFixed === true
+        if (requested !== undefined) {
+          await applyChildComposition(childCtx, create?.parent, inputs.composition)
+          const bound = presets?.composedPreset(childCtx) ?? requested
+          if (create !== undefined || (fixed && presets?.presetForSession(child.session) !== bound)) {
+            child.session.append('agent-preset/selected', { agentPreset: bound })
+          }
+        }
         // Only fresh creation appends the descriptor and delegated policy after
         // the inherited marker; a cold resume replays those persisted events.
-        if (inputs.composition.agentPreset !== undefined) {
-          await applyChildComposition(childCtx, create?.parent, inputs.composition)
-        }
         if (create !== undefined) {
-          if (inputs.composition.agentPreset !== undefined) {
-            child.session.append('agent-preset/selected', { agentPreset: inputs.composition.agentPreset })
-          }
           child.session.append('subagent/descriptor', create.descriptor)
           child.session.append('model/selection', create.initialModel)
           appendDelegatedPolicyOverrides(child.session, create.delegatedPolicies)
@@ -1035,7 +1039,7 @@ export class SubagentManager {
           }
           await workingDirectory.set(child, create.cwd, inputs.signal)
         }
-        if (inputs.composition.agentPreset === undefined) await applyChildComposition(childCtx, create?.parent, inputs.composition)
+        if (requested === undefined) await applyChildComposition(childCtx, create?.parent, inputs.composition)
         if (inputs.outputSchema !== undefined) {
           structured = attachStructuredRuntime(childCtx, inputs.outputSchema, () =>
             child.inbox.nextStep.length === 0

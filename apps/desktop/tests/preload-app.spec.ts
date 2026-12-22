@@ -42,6 +42,21 @@ it('exposes onboarding size activation to the application document', async () =>
   expect(electron.ipcRenderer.send.mock.calls).toEqual([[DESKTOP_IPC.onboardingActive, true], [DESKTOP_IPC.onboardingActive, false]])
 })
 
+it.each([true, false])('exposes employee credential operations only in the pilot product window (%s)', async (pilot) => {
+  vi.stubGlobal('process', { ...process, isMainFrame: true, argv: pilot ? ['--dsh-desktop-employee-key'] : [] })
+  vi.stubGlobal('location', new URL('dsh-app://app/'))
+  await import('../src/preload-app.ts')
+  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
+  if (!pilot) { expect(api).not.toHaveProperty('employeeKey'); return }
+  expect(api.employeeKey).toBeDefined()
+  await api.employeeKey!.read()
+  await api.employeeKey!.reveal()
+  await api.employeeKey!.save('fixture-key')
+  expect(electron.ipcRenderer.invoke.mock.calls).toEqual([
+    [DESKTOP_IPC.employeeKeyRead], [DESKTOP_IPC.employeeKeyReveal], [DESKTOP_IPC.employeeKeySave, 'fixture-key'],
+  ])
+})
+
 it('routes original-file requests through the trusted application bridge', async () => {
   vi.stubGlobal('location', new URL('dsh-app://app/'))
   await import('../src/preload-app.ts')
@@ -173,14 +188,16 @@ it('moves welcome-entry focus to the document without changing keyboard tab orde
   } finally { dom.window.close() }
 })
 
-it.each(['win32', 'darwin'] as const)('installs the embedded mandatory UI only in the Windows app document (%s)', async (platform) => {
-  vi.stubGlobal('process', { ...process, platform })
+it.each([
+  ['win32', false], ['win32', true], ['darwin', true],
+] as const)('installs the embedded mandatory UI only with configured Windows policy (%s, %s)', async (platform, configured) => {
+  vi.stubGlobal('process', { ...process, platform, argv: configured ? ['electron', '--dsh-mandatory-overlay'] : ['electron'] })
   for (const url of ['dsh-app://app/', 'dsh-app://shell/mandatory-update.html', 'https://example.com/']) {
     vi.resetModules()
     vi.mocked(installMandatoryUpdateOverlay).mockClear()
     vi.stubGlobal('location', new URL(url))
     await import('../src/preload-app.ts')
-    expect(installMandatoryUpdateOverlay).toHaveBeenCalledTimes(platform === 'win32' && url === 'dsh-app://app/' ? 1 : 0)
+    expect(installMandatoryUpdateOverlay).toHaveBeenCalledTimes(configured && platform === 'win32' && url === 'dsh-app://app/' ? 1 : 0)
   }
 })
 

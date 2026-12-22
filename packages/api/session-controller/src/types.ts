@@ -137,6 +137,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     }
     'session/projections-unavailable': Record<string, never>
     'session/writer-held': { readonly sessionId: SessionId }
+    'session/delete-cleanup-failed': { readonly sessionId: SessionId }
     'session/agent-busy': { readonly reason: string }
     'session/invalid-time-zone': { readonly value: string }
     'session/workspace-attach-failed': { readonly sessionId: SessionId; readonly workspaceId: string }
@@ -237,6 +238,14 @@ export interface SessionSelectModelValue {
   readonly selected: ModelSelection
 }
 
+/** Model selected for a managed gateway. */
+export interface SessionSetManagedModelRequest {
+  /** Managed route ID. Omission uses the current default provider. */
+  readonly provider?: string
+  readonly model: string
+  readonly sessionId?: SessionId
+}
+
 /** Session rename request. */
 export interface SessionRenameRequest {
   readonly sessionId: SessionId
@@ -247,6 +256,16 @@ export interface SessionRenameRequest {
 export interface SessionRenameValue {
   readonly title: string
   readonly seq: number
+}
+
+/** Identity of a Session to delete permanently. */
+export interface SessionDeleteRequest {
+  readonly sessionId: SessionId
+}
+
+/** Successful deletion or a retry for a Session that is already gone. */
+export interface SessionDeleteValue {
+  readonly deleted: true
 }
 
 /** Session fork request. */

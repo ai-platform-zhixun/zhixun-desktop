@@ -9,8 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 import { DESKTOP_IPC, type DesktopUpdateState } from '../src/ipc.ts'
-import { WELCOME_IPC } from '../src/welcome-api.ts'
 import { MANDATORY_IPC } from '../src/mandatory-update-ipc.ts'
+import { WELCOME_IPC } from '../src/welcome-api.ts'
 import { DesktopHostFatalError, DesktopHostUncleanExitError } from '../src/host-process.ts'
 import { en, zh } from '../src/locale.ts'
 import { DesktopUpdatePreparationError } from '../src/update-error.ts'
@@ -98,6 +98,8 @@ const harness = await vi.hoisted(async () => {
       insertCSS: vi.fn(async () => 'blur'),
       removeInsertedCSS: vi.fn(async () => {}),
       openDevTools: vi.fn(),
+      executeJavaScript: vi.fn<(script: string) => Promise<unknown>>().mockResolvedValue(undefined),
+      setBackgroundThrottling: vi.fn(),
       getURL: () => this.urls.at(-1) ?? '',
       mainFrame: { url: '' },
       getZoomFactor: () => 1,
@@ -116,6 +118,7 @@ const harness = await vi.hoisted(async () => {
     readonly moveTop = vi.fn()
     readonly setAlwaysOnTop = vi.fn()
     readonly restore = vi.fn()
+    readonly minimize = vi.fn()
     readonly setSize = vi.fn()
     readonly getBounds = vi.fn(() => ({ x: 0, y: 0, width: 800, height: 700 }))
     readonly setMinimumSize = vi.fn()
@@ -137,12 +140,12 @@ const harness = await vi.hoisted(async () => {
     isEnabled() { return this.enabled }
     focused = true
     isFocused() { return this.focused }
-    async loadFile() {}
     async loadURL(url: string) {
       this.urls.push(url)
       this.webContents.mainFrame.url = url
       if (url === 'dsh-app://app/') navigated.resolve()
     }
+    async loadFile(path: string) { await this.loadURL(`file:///${path}`) }
     static getAllWindows() { return windows.filter(window => !window.destroyed) }
     setMenu() {}
     getContentBounds() { return { x: 0, y: 0, width: 900, height: 650 } }
@@ -163,6 +166,7 @@ const harness = await vi.hoisted(async () => {
       views.push(this)
       Object.assign(this.webContents, {
         loadURL: (url: string) => this.loadURL(url),
+        loadFile: (path: string) => this.loadFile(path),
         close: () => { this.destroy(); this.webContents.emit('destroyed') },
       })
     }
@@ -170,7 +174,8 @@ const harness = await vi.hoisted(async () => {
   class FakeHost {
     readonly updateTasks = vi.fn(async (_action: 'inspect' | 'lock' | 'unlock') => false)
     readonly inspectQuit = vi.fn(async () => ({ activeTasks: false, scheduledTasks: false }))
-    url = 'http://127.0.0.1:3080/'
+    readonly revealEmployeeKey = vi.fn(async (): Promise<string | null> => 'employee-key-fixture')
+    url = 'http://127.0.0.1:3080/?token=test'
     fetch = vi.fn(async () => Response.json({ hasApiKey: true, writable: true, localePreference: null, themePreference: 'system' }))
     readonly ready = deferred()
     readonly exited = deferred()
@@ -230,10 +235,11 @@ const harness = await vi.hoisted(async () => {
   }
   const backgroundNotice = { close: vi.fn((hide: () => void) => { hide() }), dispose: vi.fn(), markerPath: undefined as string | undefined }
   const shellDialog = { isOpen: false, focus: vi.fn() }
+  const pilot = { active: false, preview: false, localPreview: false }
   return {
     failWindow(error: Error) { windowFailure = error },
     windows, views, hosts, handlers, app, FakeWindow, FakeView, FakeHost, powerMonitor, nativeTheme, analytics,
-    trays, FakeTray, backgroundNotice, shellDialog,
+    trays, FakeTray, backgroundNotice, shellDialog, pilot,
     menu, popup, socketHeaders: vi.fn(), connectWelcome: vi.fn(), removeLegacyHostCookies: vi.fn(async () => {}), hostCookies: {},
     loginShell, readLoginShell, updateCheck, updateDownload, updateInstall,
     platformDispose,
@@ -293,6 +299,9 @@ const harness = await vi.hoisted(async () => {
       trays.length = 0
       backgroundNotice.markerPath = undefined
       shellDialog.isOpen = false
+      pilot.active = false
+      pilot.preview = false
+      pilot.localPreview = false
       powerMonitor.removeAllListeners()
       app.isPackaged = true
       windowFailure = undefined
@@ -346,6 +355,7 @@ vi.mock('electron', () => ({
     removeHandler: (channel: string) => { harness.handlers.delete(channel) },
   },
   Menu: { setApplicationMenu: harness.menu.setApplicationMenu, buildFromTemplate: harness.menu },
+  safeStorage: { isEncryptionAvailable: () => false, encryptString: vi.fn(), decryptString: vi.fn() },
   session: { defaultSession: {
     on: vi.fn(), cookies: harness.hostCookies,
     setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), webRequest: { onBeforeSendHeaders: harness.socketHeaders },
@@ -360,12 +370,29 @@ vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
   readonly close = harness.backgroundNotice.close
   readonly dispose = harness.backgroundNotice.dispose
 } }))
+vi.mock('../src/desktop-pilot.ts', () => ({
+  configureDesktopPilot: () => harness.pilot.active ? 'DCE SUPER HARNESS' : undefined,
+  isDesktopPilotPreview: () => harness.pilot.localPreview,
+}))
+
+function testManifestJson(): string {
+  return JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
+    dshDesktopPilotPreview: harness.pilot.preview, dshDesktopUpdateChannel: harness.packageChannel,
+    ...(process.env.DSH_TEST_ENTERPRISE_MANIFEST === '1' ? { dshEnterpriseMarketDeploymentDigest: 'fixture' } : {}) })
+}
+
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>()
+  return { ...original, readFileSync: (path: Parameters<typeof original.readFileSync>[0], options?: Parameters<typeof original.readFileSync>[1]) => {
+    if (path === join('desktop-test-app', 'package.json') && options === 'utf8') return testManifestJson()
+    return original.readFileSync(path, options)
+  } }
+})
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>()
   return { ...original, readFile: vi.fn((path: Parameters<typeof original.readFile>[0], encoding?: 'utf8') => {
     if (path === join('desktop-test-app', 'package.json')) {
-      return Promise.resolve(JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
-        dshDesktopUpdateChannel: harness.packageChannel }))
+      return Promise.resolve(testManifestJson())
     }
     return encoding === undefined ? original.readFile(path) : original.readFile(path, encoding)
   }) }
@@ -447,6 +474,17 @@ vi.mock('../src/platform-view.ts', async importOriginal => ({
     close() {}
     closeAndWait(): Promise<void> { return harness.platformCloseAndWait() }
     dispose(): Promise<void> { return harness.platformDispose() }
+  },
+}))
+vi.mock('../src/enterprise-market/employee-sign-in.ts', () => ({
+  EmployeeSignIn: class {
+    async restore() {}
+    async status(key: string | null) {
+      return key === null ? { status: 'signed-out' } : { status: 'signed-in', name: 'Verified fixture' }
+    }
+    async signIn(key: string, save: () => Promise<boolean>) {
+      return key === 'employee-key-fixture' ? { ok: await save() } : { ok: false, reason: 'rejected' }
+    }
   },
 }))
 vi.mock('../src/welcome-backend.ts', () => ({
@@ -614,6 +652,17 @@ describe('desktop main startup', () => {
     expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable', unlocked: true })
   })
 
+  it('keeps an enterprise desktop on the production channel despite a saved development choice', async () => {
+    harness.app.isPackaged = true
+    vi.stubEnv('DSH_TEST_ENTERPRISE_MANIFEST', '1')
+    const directory = join(harness.app.getPath('userData'), 'desktop')
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'settings.json'), JSON.stringify({ updates: { channel: 'nightly' } }))
+    await readyForUpdate()
+    expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable', locked: true })
+    expect(await invoke(DESKTOP_IPC.updatesChannelSet, 'app', 'nightly')).toMatchObject({ kind: 'unchanged', state: { channel: 'stable', locked: true } })
+  })
+
   it('reports a corrupt document without replacing it or pretending a UI save succeeded', async () => {
     await readyForUpdate()
     const path = join(harness.app.getPath('userData'), 'desktop', 'settings.json')
@@ -745,6 +794,17 @@ describe('desktop main startup', () => {
     expect(await invoke(DESKTOP_IPC.updatesChannelGet, 'app')).toMatchObject({ channel: 'stable', unlocked: false })
     expect(harness.handlers.get(MANDATORY_IPC.status)!(owned)).toMatchObject({ policy: { blocking: true } })
     expect(harness.updateDownload).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('matches the Windows overlay preload to the policy handlers (configured: %s)', async (configured) => {
+    vi.stubGlobal('process', { ...process, platform: 'win32' })
+    if (configured) harness.embeddedPolicy = { origin: 'https://policy.example.com', allowedPageOrigins: ['https://downloads.example.com'] }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 0, data: { biz_code: 0 } })))
+    await readyForUpdate()
+    expect(harness.windows[0]!.options).toMatchObject({ webPreferences: {
+      additionalArguments: configured ? ['--dsh-mandatory-overlay'] : [],
+    } })
+    expect(harness.handlers.has(MANDATORY_IPC.status)).toBe(configured)
   })
 
   it('checks mandatory policy immediately after a successful channel switch', async () => {
@@ -977,6 +1037,39 @@ describe('desktop main startup', () => {
     ;(about!.click as () => void)()
     await vi.advanceTimersByTimeAsync(0)
     expect(console.error).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'overlay unavailable' }))
+  })
+
+  it('credits packaged HarmonyOS Sans in the Windows pilot About dialog', async () => {
+    harness.pilot.active = true
+    vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue(['zh-CN'])
+    const resourcesPath = join(harness.app.getPath('userData'), 'resources')
+    vi.stubGlobal('process', { ...process, resourcesPath })
+    mkdirSync(join(resourcesPath, 'office-fonts'), { recursive: true })
+    writeFileSync(join(resourcesPath, 'office-fonts', 'LICENSE.txt'), 'test license')
+    await readyForUpdate()
+    const [about] = applicationMenuItems()
+    ;(about!.click as () => void)()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
+      detail: expect.stringContaining('本软件使用 HarmonyOS Sans Fonts\nCopyright 2021 Huawei Device Co., Ltd.'),
+    }))
+  })
+
+  it.each([
+    ['zh-CN', '关于智询', '智询', '版本 v0.1.0', '退出'],
+    ['en-US', 'About DCE SUPER HARNESS', 'DCE SUPER HARNESS', 'Version v0.1.0', 'Exit'],
+  ] as const)('limits the Windows pilot application menu to About and Exit in %s', async (locale, title, product, detail, exit) => {
+    harness.pilot.active = true
+    vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue([locale])
+    await readyForUpdate()
+
+    const items = applicationMenuItems()
+    expect(items).toEqual([{ label: title, click: expect.any(Function) }, { label: exit, role: 'quit' }])
+    ;(items[0]!.click as () => void)()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(harness.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: 'info', title, message: product, detail,
+    }))
   })
 
   it.each(['missing-file', 'missing-field', 'disabled'] as const)('suppresses every test auth dialog for %s while continuing update checks', async (configuration) => {
@@ -1622,7 +1715,7 @@ describe('desktop main startup', () => {
     harness.hosts[0]!.url = `${protocol}//127.0.0.1:3080/`
     harness.hosts[0]!.ready.resolve()
     await Promise.resolve(invoke(DESKTOP_IPC.boot))
-    expect(harness.connectWelcome).toHaveBeenCalledWith(`${protocol}//127.0.0.1:3080/`, 'dsh-desktop-session=test-private')
+    expect(harness.connectWelcome).toHaveBeenCalledWith(`${protocol}//127.0.0.1:3080/`, 'dsh-desktop-session=test-private', undefined, false)
     expect(harness.removeLegacyHostCookies).toHaveBeenCalledWith(harness.hostCookies, `${protocol}//127.0.0.1:3080/`)
     const handler = harness.socketHeaders.mock.calls[0]![1] as (
       details: { url: string; webContentsId: number; requestHeaders: Record<string, string> },
@@ -1667,6 +1760,22 @@ describe('desktop main startup', () => {
     harness.hosts.at(-1)!.fetch.mockResolvedValueOnce(Response.json({ hasApiKey: false }))
     await expect(handler(event)).resolves.toBe(false)
     await expect(handler({ ...event, sender: {} })).rejects.toThrow()
+  })
+
+  it('reveals the employee key only for the owned pilot application top frame', async () => {
+    harness.pilot.active = true
+    await readyForUpdate()
+    const sender = harness.windows[0]!.webContents
+    const handler = harness.handlers.get(DESKTOP_IPC.employeeKeyReveal)!
+    const read = harness.hosts.at(-1)!.revealEmployeeKey
+    read.mockClear()
+    await expect(handler({ sender, senderFrame: { url: sender.mainFrame.url } })).rejects.toThrow('unowned renderer')
+    await expect(handler({ sender: {}, senderFrame: sender.mainFrame })).rejects.toThrow('unowned renderer')
+    expect(read).not.toHaveBeenCalled()
+    await expect(handler({ sender, senderFrame: sender.mainFrame })).resolves.toBe('employee-key-fixture')
+    expect(read).toHaveBeenCalledExactlyOnceWith()
+    read.mockRejectedValueOnce(new Error('private Host detail'))
+    await expect(handler({ sender, senderFrame: sender.mainFrame })).resolves.toBeNull()
   })
 
   it('enlarges only an active onboarding window and keeps its size after completion', async () => {
@@ -1769,13 +1878,19 @@ describe('desktop main startup', () => {
     expect(harness.openExternal).not.toHaveBeenCalled()
   })
 
-  async function readyForUpdate() {
+  async function readyForUpdate(hasApiKey = true) {
     await import('../src/main.ts')
     await harness.preparing.promise
     harness.prepared.resolve()
     await harness.hostStarted.promise
+    if (!hasApiKey) {
+      if (harness.pilot.active) harness.hosts[0]!.revealEmployeeKey.mockResolvedValue(null)
+      harness.hosts[0]!.fetch.mockImplementation(async () => Response.json({
+        hasApiKey: false, writable: true, localePreference: null, themePreference: 'system',
+      }))
+    }
     harness.hosts[0]!.ready.resolve()
-    await harness.navigated.promise
+    if (!harness.pilot.active || hasApiKey) await harness.navigated.promise
     return harness.hosts[0]!
   }
 
@@ -1873,6 +1988,139 @@ describe('desktop main startup', () => {
     const relabels = harness.trays[0]!.setContextMenu.mock.calls.length
     harness.ipcOn.mock.calls.find(call => call[0] === DESKTOP_IPC.localeChanged)![1]({ sender: window.webContents, senderFrame: window.webContents.mainFrame }, 'zh')
     expect(harness.trays[0]!.setContextMenu.mock.calls.length).toBe(relabels + 1)
+  })
+
+  it('keeps the same DCE window covered until the workspace paints', async () => {
+    harness.pilot.active = true
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    const window = harness.windows[0]!
+    window.visible = false
+    const painted = Promise.withResolvers<void>()
+    window.webContents.executeJavaScript.mockReturnValueOnce(painted.promise)
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    harness.hosts[0]!.ready.resolve()
+    await harness.navigated.promise
+    await expect(Promise.resolve(invoke(DESKTOP_IPC.boot))).resolves.toMatchObject({ streamBaseUrl: 'http://127.0.0.1:3080' })
+    await vi.waitFor(() => expect(window.webContents.executeJavaScript).toHaveBeenCalledOnce())
+    expect(harness.windows).toHaveLength(1)
+    expect(harness.views[0]?.urls[0]).toMatch(/welcome\.html$/u)
+    expect(window.contentView.addChildView).toHaveBeenCalledWith(harness.views[0])
+    expect(window.show).toHaveBeenCalledOnce()
+    expect(window.webContents.setBackgroundThrottling).toHaveBeenCalledExactlyOnceWith(false)
+    painted.resolve()
+    await vi.waitFor(() => expect(window.contentView.removeChildView).toHaveBeenCalledWith(harness.views[0]))
+    expect(window.webContents.setBackgroundThrottling.mock.calls).toEqual([[false], [true]])
+    expect(window.show).toHaveBeenCalledOnce()
+  })
+
+  it('uses the installed welcome decision even when an obsolete preview flag is present', async () => {
+    harness.pilot.active = true
+    harness.pilot.preview = true
+    await readyForUpdate()
+    await vi.waitFor(() => expect(harness.windows[0]!.show).toHaveBeenCalledOnce())
+    expect(harness.windows).toHaveLength(1)
+  })
+
+  it('admits the local preview without promoting the user to a signed-in employee', async () => {
+    vi.stubEnv('ZHIXUN_MARKET_URL', 'http://127.0.0.1:4318')
+    harness.pilot.active = true
+    harness.pilot.localPreview = true
+    const host = await readyForUpdate(false)
+    await vi.waitFor(() => { expect(harness.handlers.has(WELCOME_IPC.skip)).toBe(true) })
+    const [workspace, welcome] = harness.windows
+    const skip = harness.handlers.get(WELCOME_IPC.skip)!
+    const sender = welcome!.webContents
+    await expect(skip({ sender, senderFrame: { url: sender.mainFrame.url } })).rejects.toThrow('unowned frame')
+    expect(workspace!.show).not.toHaveBeenCalled()
+    host.revealEmployeeKey.mockClear()
+    await skip({ sender, senderFrame: sender.mainFrame })
+    expect(workspace!.show).toHaveBeenCalledOnce()
+    expect(welcome!.isDestroyed()).toBe(true)
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toEqual({ status: 'signed-out' })
+    expect(host.revealEmployeeKey).not.toHaveBeenCalled()
+    expect(await invoke(DESKTOP_IPC.boot)).toMatchObject({ streamBaseUrl: 'http://127.0.0.1:3080' })
+    expect(await invoke(DESKTOP_IPC.employeeKeySave, 'app', 'incorrect-key')).toMatchObject({ ok: false })
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toEqual({ status: 'signed-out' })
+    // Do not switch identity during active work. Retry when the Host reports it is idle.
+    host.inspectQuit.mockResolvedValueOnce({ activeTasks: true, scheduledTasks: false })
+    expect(await invoke(DESKTOP_IPC.employeeKeySave, 'app', 'employee-key-fixture')).toEqual({ ok: false })
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toEqual({ status: 'signed-out' })
+    host.revealEmployeeKey.mockResolvedValue('employee-key-fixture')
+    // Save while idle, then a task starts before the deferred market refresh. Keep the existing Host.
+    host.inspectQuit.mockResolvedValueOnce({ activeTasks: false, scheduledTasks: false })
+      .mockResolvedValue({ activeTasks: true, scheduledTasks: false })
+    expect(await invoke(DESKTOP_IPC.employeeKeySave, 'app', 'employee-key-fixture')).toEqual({ ok: true })
+    expect(await invoke(DESKTOP_IPC.employeeIdentityRead, 'app')).toMatchObject({ status: 'signed-in' })
+    host.inspectQuit.mockResolvedValue({ activeTasks: false, scheduledTasks: false })
+  })
+
+  it('opens the standalone DCE welcome before attaching the loading page to the workspace window', async () => {
+    harness.pilot.active = true
+    await readyForUpdate(false)
+    await vi.waitFor(() => expect(harness.windows).toHaveLength(2))
+    const [workspace, welcome] = harness.windows
+    expect(welcome!.options).toMatchObject({ width: 600, height: 700, resizable: false })
+    expect(workspace!.show).not.toHaveBeenCalled()
+    expect(workspace!.urls).not.toContain('dsh-app://app/')
+    expect(workspace!.contentView.addChildView).not.toHaveBeenCalled()
+    expect(harness.handlers.has(WELCOME_IPC.skip)).toBe(false)
+    const save = harness.handlers.get(WELCOME_IPC.saveApiKey)!
+    const event = { sender: welcome!.webContents, senderFrame: welcome!.webContents.mainFrame }
+    await expect(save(event, 'incorrect-key')).resolves.toEqual({ ok: false, reason: 'rejected' })
+    expect(workspace!.show).not.toHaveBeenCalled()
+    const painted = Promise.withResolvers<void>()
+    workspace!.webContents.executeJavaScript.mockReturnValueOnce(painted.promise)
+    const enter = Promise.resolve(save(event, 'employee-key-fixture'))
+    await vi.waitFor(() => expect(workspace!.webContents.executeJavaScript).toHaveBeenCalledOnce())
+    expect(workspace!.contentView.addChildView).toHaveBeenCalledWith(harness.views[0])
+    expect(workspace!.show).toHaveBeenCalledOnce()
+    expect(welcome!.hide).toHaveBeenCalledOnce()
+    expect(welcome!.isDestroyed()).toBe(false)
+    painted.resolve()
+    await enter
+    expect(welcome!.isDestroyed()).toBe(true)
+    expect(workspace!.contentView.removeChildView).toHaveBeenCalledWith(harness.views[0])
+    expect(workspace!.show).toHaveBeenCalledOnce()
+  })
+
+  it('opens account authorization from the DCE workspace after employee onboarding', async () => {
+    harness.pilot.active = true
+    await readyForUpdate(false)
+    await vi.waitFor(() => expect(harness.windows).toHaveLength(2))
+    const welcome = harness.windows[1]!
+    const authorizeUrl = 'https://platform.deepseek.com/dsh/authorize?state=workspace-login'
+    const state: AccountView = {
+      status: 'signed-out', links: { usageUrl: 'https://platform.deepseek.com/usage', topUpUrl: 'https://platform.deepseek.com/top_up' },
+      attempt: { id: 'workspace-login' as NonNullable<AccountView['attempt']>['id'], phase: 'waiting-browser', authorizeUrl },
+    }
+    harness.publishAccount(state)
+    expect(harness.openExternal).not.toHaveBeenCalled()
+    await Promise.resolve(harness.handlers.get(WELCOME_IPC.saveApiKey)!({ sender: welcome.webContents, senderFrame: welcome.webContents.mainFrame }, 'employee-key-fixture'))
+    harness.publishAccount(state)
+    harness.publishAccount(state)
+    expect(harness.openExternal).toHaveBeenCalledExactlyOnceWith(`${authorizeUrl}&theme=light`)
+  })
+
+  it.each([0, 1, -1])('handles the DCE close choice without treating dismissal as a choice (%s)', async (response) => {
+    harness.pilot.active = true
+    const host = await readyWorkspace()
+    const window = harness.windows[0]!
+    await vi.waitFor(() => expect(window.contentView.removeChildView).toHaveBeenCalledOnce())
+    const choice = Promise.withResolvers<Electron.MessageBoxReturnValue>()
+    harness.dialog.showMessageBox.mockReturnValueOnce(choice.promise)
+    window.close()
+    window.close()
+    expect(harness.dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      buttons: ['Exit', 'Minimize to taskbar'], defaultId: 1, cancelId: -1,
+    }))
+    expect(window.isDestroyed()).toBe(false)
+    choice.resolve({ response, checkboxChecked: false })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(window.minimize).toHaveBeenCalledTimes(response === 1 ? 1 : 0)
+    expect(harness.app.quit.mock.calls.length > 0).toBe(response === 0)
+    if (response !== 0) expect(host.stop).not.toHaveBeenCalled()
   })
 
   it('hides a macOS owner with a mandatory view without quitting or stopping the Host', async () => {
@@ -2519,7 +2767,7 @@ describe('desktop main startup', () => {
     expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
       message: 'Tasks are still in progress', buttons: ['Stop tasks and update', 'Update later'],
     }))
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })
@@ -2621,7 +2869,7 @@ describe('desktop main startup', () => {
     expect(host.stop).not.toHaveBeenCalled()
     cleanup.resolve()
     await host.stopping.promise
-    expect(host.stop).toHaveBeenCalledWith(true)
+    expect(host.stop).toHaveBeenCalledWith(true, false)
     host.exited.resolve()
     await expect(preparing).resolves.toBe(true)
   })

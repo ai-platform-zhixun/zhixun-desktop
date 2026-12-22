@@ -43,6 +43,8 @@ The artwork values are fixed and the row takes no configuration. This is built-i
 
 A deployment with its own identity leaves this package out and composes another package that occupies the sidebar slots and the `conversation.hero.frame` layer — and the hero-mark slot, which this package leaves on its fallback. Occupying a slot is the only composition route; the artwork identity is not configurable.
 
+The branded Zhixun Desktop supplies the sidebar identity, the full-color hero mark, and the fixed Chinese greeting through the brand slots. The hero mark plays the same transparent animation as the sidebar and uses the still application icon when reduced motion is enabled.
+
 -----
 
 <a id="understand-the-implementation"></a>

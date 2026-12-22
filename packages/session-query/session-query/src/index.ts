@@ -186,6 +186,13 @@ export abstract class SessionQueryEngine extends Service {
   ): Promise<SessionEventSearchPage>
 
   /**
+   * Remove derived search data after the Session log has been deleted.
+   * @param sessionId - deleted Session identity.
+   * @returns when the backend's cached records are removed.
+   */
+  forgetDeletedSession?(sessionId: SessionId): Promise<void>
+
+  /**
    * List the complete logical corpus using live-preferred records.
    * @param signal - optional cancellation for persistence listing.
    * @returns deterministic newest-first cloned session records.

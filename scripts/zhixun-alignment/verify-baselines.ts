@@ -52,7 +52,7 @@ function desktopReact(lock: string, version: string) {
   const importer = lock.split(/\r?\n  apps\/desktop:\r?\n/)[1]?.split(/\r?\n  \S/)[0]
   assert(importer, 'pnpm-lock.yaml apps/desktop')
   for (const name of ['react', 'react-dom']) {
-    const dependency = importer.split('      ' + name + ':')[1]?.split(/\r?\n      \S/)[0]
+    const dependency: string | undefined = importer.split('      ' + name + ':')[1]?.split(/\r?\n      \S/)[0]
     assert.equal(dependency?.match(/version: ([\d.]+)/)?.[1], version, 'apps/desktop ' + name)
   }
 }

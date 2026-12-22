@@ -29,7 +29,7 @@ export function DeveloperToolsRow({ useDeveloperTools, setEnabled, t }:
   return <div className={css.row}>
     <div>
       <div className={css.title}>{t('developerTools.title')}</div>
-      <div className={css.description}>{t('developerTools.description')}</div>
+      <div className={css.description} data-settings-description="">{t('developerTools.description')}</div>
       {failed && <div role="alert">{t('developerTools.error')}</div>}
     </div>
     <Switch checked={enabled} disabled={busy} label={t('developerTools.title')}

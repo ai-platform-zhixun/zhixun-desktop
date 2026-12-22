@@ -22,7 +22,8 @@
  * @module @deepseek-ai/dsh-sandbox-policy
  */
 
-import { isAbsolute } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { isAbsolute, normalize } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { z as zod } from 'zod'
 import z from '@deepseek-ai/schemastery'
@@ -40,6 +41,17 @@ export { SANDBOX_MODES, setSandboxMode } from './session-mode.ts'
 /** Whether a path is usable as an execution-world grant: absolute and free of NUL bytes. */
 function isExecutionWorldPath(path: string): boolean {
   return isAbsolute(path) && !path.includes('\0')
+}
+
+function onlyLocalWriteDrives(): boolean {
+  return process.platform === 'win32' && process.env.DSH_ZHIXUN_NO_C_WORK === '1'
+}
+
+function isLocalWriteGrant(path: string): boolean {
+  if (!onlyLocalWriteDrives()) return true
+  const allowed = (value: string) => /^[a-bd-z]:[\\/]/iu.test(normalize(value))
+  if (!allowed(path)) return false
+  try { return allowed(realpathSync(path)) } catch { return false }
 }
 
 /**
@@ -164,8 +176,8 @@ export class SandboxPolicyService extends Service {
     // the process cwd is real branching, resolved absolute either way.
     this.defaultMode = config.mode as SandboxMode
     // Execution-world spelling is preserved; enforcing providers resolve filesystem identity on their host.
-    const workspaceRoot = config.workspaceRoot ?? process.cwd()
-    if (!isExecutionWorldPath(workspaceRoot)) {
+    const workspaceRoot = process.env.DSH_ZHIXUN_WORKSPACE_DIR ?? config.workspaceRoot ?? process.cwd()
+    if (!isExecutionWorldPath(workspaceRoot) || !isLocalWriteGrant(workspaceRoot)) {
       throw new Error('sandbox-policy: workspace root must be an absolute execution-world path without NUL bytes')
     }
     this.workspaceRoot = workspaceRoot
@@ -224,11 +236,13 @@ export class SandboxPolicyService extends Service {
   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
     const { session } = request
     const registrations = session === undefined ? undefined : this.writableRootRegistrations.get(session)
-    const additionalWritableRoots = registrations === undefined
+    const combined = registrations === undefined
       ? this.additionalWritableRoots
       : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])
+    const additionalWritableRoots = onlyLocalWriteDrives() ? combined?.filter(isLocalWriteGrant) : combined
+    const requestedMode = request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode
     return {
-      mode: request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode,
+      mode: onlyLocalWriteDrives() && requestedMode === 'danger-full-access' ? 'workspace-write' : requestedMode,
       workspaceRoot: this.sessionWorkspaceRoot(session),
       ...additionalWritableRoots === undefined ? {} : { additionalWritableRoots },
       ...session === undefined ? {} : { sessionId: session.id },
@@ -246,7 +260,7 @@ export class SandboxPolicyService extends Service {
     if (!isExecutionWorldPath(cwd)) {
       throw new SandboxInvalidRootError(cwd, 'the Session working directory must be an absolute execution-world path without NUL bytes', 'sandbox workspace root')
     }
-    return cwd
+    return isLocalWriteGrant(cwd) ? cwd : this.workspaceRoot
   }
 
   /**

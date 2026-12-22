@@ -8,7 +8,9 @@
  * @module @deepseek-ai/dsh-tool-document
  */
 
-import { basename } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
+import { registerLargeOfficeReads } from './read-large.ts'
+import { registerXlsxEdit } from './edit-xlsx.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -93,7 +95,7 @@ const DOCUMENT_TOOL_NAMES: readonly string[] = ['document_render', 'document_con
  * Tool names whose declaration in a Session's request header adds the tools for a resumed or forked Agent. The
  * `office_*` names are the earlier names of these tools, so Sessions recorded before the rename get the tools too.
  */
-const DECLARED_TOOL_NAMES: readonly string[] = [...DOCUMENT_TOOL_NAMES, 'office_render', 'office_convert', 'office_recalculate']
+const DECLARED_TOOL_NAMES: readonly string[] = [...DOCUMENT_TOOL_NAMES, 'office_render', 'office_convert', 'office_recalculate', 'office_workbook_query', 'office_pdf_read']
 
 const RENDER_PARAMETERS = {
   input: { type: 'string', required: true, description: 'Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified.' },
@@ -158,7 +160,16 @@ function fileOutput<const Operation extends 'convert' | 'recalculate', const For
 export function apply(ctx: Context, config: Config): void {
   const skills = new Set(config.activationSkills)
   const tools = new AgentToolRegistry()
-  const add = (agent: Agent): void => { tools.set(agent, DOCUMENT_TOOL_NAMES) }
+  const runtime = process.env.DSH_PRIMARY_RUNTIME
+  let enableReaders: ((agent: Agent) => void) | undefined
+  if (process.env.DSH_ZHIXUN_SKILL_LIBRARY === '1' && runtime && isAbsolute(runtime)) {
+    registerXlsxEdit(ctx, runtime)
+    enableReaders = registerLargeOfficeReads(ctx, runtime)
+  }
+  const add = (agent: Agent): void => {
+    tools.set(agent, DOCUMENT_TOOL_NAMES)
+    enableReaders?.(agent)
+  }
   ctx.on('tools/result', (exec, result) => {
     if (exec.agent === undefined || exec.name !== 'skill' || result.isError) return
     const args = exec.arguments

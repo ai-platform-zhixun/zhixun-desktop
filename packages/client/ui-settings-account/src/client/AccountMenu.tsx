@@ -1,7 +1,7 @@
 /** Sidebar account launcher and locally authoritative sign-out action. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Toast, Menu, IconEllipsisOutlineMedium, IconPaperPlaneOutlineRegular, IconSettingsOutlineRegular, IconUserOutlineRegular,
+  Toast, Menu, Tooltip, IconUserOutlineMedium, IconSettingsOutlineMedium, IconEllipsisOutlineMedium, IconPaperPlaneOutlineRegular, IconSettingsOutlineRegular, IconUserOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountSectionInjected } from './AccountSection.tsx'
@@ -13,7 +13,15 @@ import type {} from './account-ui.ts'
 import css from './AccountMenu.module.css'
 
 /** Account launcher composed by the settings shell. */
-export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsLocale<'settings.account'> & InjectFace<AccountSectionInjected>
+export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsLocale<'settings.account'> & InjectFace<AccountSectionInjected> & {
+  /** When present, opens Settings directly. Empty names use the Settings label. */
+  readonly localUserName?: string
+  readonly employeeIdentity?: EmployeeIdentityBridge
+}
+
+export interface EmployeeIdentityBridge {
+  status(): Promise<{ status: 'signed-in' | 'offline'; name: string } | { status: 'signed-out' | 'unconfigured' | 'rejected' | 'unavailable' }>
+}
 
 /** The signed-in label stays empty while the profile loads.
  * @param props - sidebar geometry, settings navigation and account operations.
@@ -22,7 +30,7 @@ export type AccountMenuProps = PropsRuntime<'settings.launcher'> & PropsLocale<'
 export function AccountMenu({
   subscribeSessionExpired, subscribeModelSignInRequired, wide, settingsShortcut, openSettings, openOnboarding, settingsOpen,
   useAccount, useTheme, signOut, hasRunningAccountTasks, refreshAccount,
-  contactUs, showLogin, start, cancel, avatarFailed, t,
+  contactUs, showLogin, start, cancel, avatarFailed, localUserName, employeeIdentity, t,
 }: AccountMenuProps) {
   // The launcher outlives the panel, so a false-to-true edge is one Settings entry:
   // re-renders, section switches and tab switches inside one open must not read again.
@@ -65,10 +73,37 @@ export function AccountMenu({
   const closeSignIn = useCallback((): void => { showLogin(false) }, [showLogin])
   const signInWithApiKey = useCallback((): void => { showLogin(false); openOnboarding('deepseek-official') }, [openOnboarding, showLogin])
   const closeSignOut = useCallback((): void => { setSignOutImpact(undefined) }, [])
-  return <div className={css.root} data-inset={signedIn && wide}>
+  const openAccount = useCallback(() => { openSettings('account') }, [openSettings])
+  const [employeeName, setEmployeeName] = useState<string>()
+  useEffect(() => {
+    if (!employeeIdentity) return
+    let active = true
+    const refresh = () => void employeeIdentity.status().then(state => {
+      if (active) setEmployeeName('name' in state ? state.name : undefined)
+    }).catch(() => undefined)
+    refresh()
+    const timer = setInterval(refresh, 30_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [employeeIdentity])
+  const launcherName = employeeIdentity ? employeeName ?? t('signIn') : localUserName
+  const showIdentity = employeeIdentity ? employeeName !== undefined : localUserName === undefined ? signedIn : localUserName !== ''
+  return <div className={css.root} data-inset={showIdentity && wide}>
     {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={dismissSignInNotice} />}
     {expiryNotice && <Toast text={t('sessionExpired')} onDone={dismissExpiryNotice} />}
-    <Menu open={open} side="top" portal autoFocus className={css.anchor} listClassName={signedIn ? undefined : css.signedOutMenu}
+    {launcherName !== undefined
+      ? <Tooltip label={t('openSettings')} disabled={settingsOpen} portal>
+        <button type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!showIdentity}
+          aria-label={launcherName || t('settings')} aria-description={launcherName ? t('openSettings') : undefined}
+          aria-haspopup="dialog" aria-expanded={settingsOpen} aria-keyshortcuts={settingsShortcut?.aria}
+          onClick={() => { if (employeeIdentity) openAccount(); else openSettings() }}>
+          {wide && showIdentity
+            ? <span className={css.avatar}><IconUserOutlineMedium size={16} /></span>
+            : <IconSettingsOutlineMedium size={16} />}
+          {wide && <span className={css.label}>{launcherName || t('settings')}</span>}
+          {wide && showIdentity && <IconSettingsOutlineMedium className={css.trailingSettings} size={16} />}
+        </button>
+      </Tooltip>
+      : <Menu open={open} side="top" portal autoFocus className={css.anchor} listClassName={signedIn ? undefined : css.signedOutMenu}
       anchor={<button ref={trigger} type="button" className={css.trigger} data-collapsed={!wide} data-signed-out={!signedIn} aria-label={t('menu')}
         aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(value => !value) }}>
         {signedIn
@@ -86,7 +121,7 @@ export function AccountMenu({
           : [{ id: 'signin', label: t('signIn'), icon: <IconUserOutlineRegular size={14} /> }]),
       ]}
       onClose={closeMenu}
-      onSelect={selectMenuItem} />
+      onSelect={selectMenuItem} />}
     {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}
       start={start} cancel={cancel} t={t}
       close={closeSignIn} useApiKey={signInWithApiKey} />}

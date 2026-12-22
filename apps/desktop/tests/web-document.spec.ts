@@ -20,11 +20,29 @@ it('serves the Web entry and assets without starting or contacting a Host', asyn
   vi.stubGlobal('fetch', fetch)
   const response = await serveWebDocument(new Request('dsh-app://app/'), root)
   const html = await response.text()
+  expect(html).not.toContain('dsh-desktop-local-user')
+  expect(html).not.toContain('dsh-desktop-pilot-version')
   expect(html.indexOf('Promise.withResolvers()')).toBeLessThan(html.indexOf('assets/entry.js'))
   expect(await (await serveWebDocument(new Request('dsh-app://app/assets/entry.js'), root)).text()).toContain('entryLoaded')
   expect(fetch).not.toHaveBeenCalled()
   expect((await serveWebDocument(new Request('dsh-app://app/%2e%2e%2fprivate'), root)).status).toBe(403)
   expect((await serveWebDocument(new Request('dsh-app://app/missing.js'), root)).status).toBe(404)
+})
+
+it('passes the pilot identity and animated mark to the client with escaped local account text', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desktop-brand-'))
+  roots.push(root)
+  await writeFile(join(root, 'index.html'), '<html><head><title>Harness</title></head><body></body></html>')
+  const response = await serveWebDocument(new Request('dsh-app://app/'), root, {
+    name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '甲"&<乙>', version: '0.1.0', locale: 'zh-CN',
+  })
+  const html = await response.text()
+  expect(html).toContain('<title>DCE SUPER HARNESS</title>')
+  expect(html).toContain('<meta name="dsh-desktop-locale" content="zh-CN">')
+  expect(html).toContain('<meta name="dsh-desktop-product-local-name" content="智询">')
+  expect(html).toContain('<meta name="dsh-desktop-local-user" content="甲&quot;&amp;&lt;乙&gt;">')
+  expect(html).toContain('<meta name="dsh-desktop-pilot-version" content="0.1.0">')
+  expect(html).toContain('<meta name="dsh-desktop-product-mark" content="/mark.gif">')
 })
 
 it('forwards upload bytes and cancellation with Host credentials while keeping the response streaming', async () => {

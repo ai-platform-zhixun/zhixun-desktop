@@ -2,9 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { connectDesktopWelcome } from '../src/welcome-backend.ts'
 
-function transport(preference?: string) {
+function transport(preference?: string, models = [{ id: 'employee-model' }]) {
   const keys = new Map<string, string>()
-  const namespaces = [
+  const namespaces: { ns: string; value: Record<string, unknown> }[] = [
     { ns: 'llm-deepseek', value: { apiKeyEnv: 'CUSTOM_DEEPSEEK_KEY' } },
     { ns: 'llm-pi-ai', value: { profiles: { example: { apiKeyEnv: 'EXAMPLE_API_KEY' } } } },
     { ns: 'locale', value: preference === undefined ? {} : { preference } },
@@ -19,10 +19,12 @@ function transport(preference?: string) {
     if (method === 'account/getState') value = { links: { usageUrl: 'http://localhost/usage', topUpUrl: 'http://localhost/top_up' }, status: 'signed-out', attempt: null }
     else if (method === 'settings/describe') value = { namespaces }
     else if (method === 'llm/listConfigurableProviders') value = [{ settingsNs: 'llm-pi-ai', settingsPath: ['profiles', 'example'] }]
+    else if (method === 'llm/discoverModels') value = models
     else if (method === 'productAnalytics/enabled') value = true
     else if (method === 'productAnalytics/report') value = undefined
     else if (method === 'credentials/set') keys.set(payload.args.ref, payload.args.value)
-    else value = Object.fromEntries(payload.args.refs.map(ref => [ref, { configured: keys.has(ref), writable: true }]))
+    else value = Object.fromEntries(payload.args.refs.map(ref => [ref, { configured: keys.has(ref), writable: true,
+      ...(keys.has(ref) ? { masked: `••••${keys.get(ref)!.slice(-4)}`, value: keys.get(ref) } : {}) }]))
     return Response.json({ type: 'server-response', rpcId, result: { ok: true, value } })
   })
   return { send, keys, namespaces }
@@ -32,6 +34,62 @@ const url = 'http://127.0.0.1:19387/'
 const cookie = 'dsh-auth-fixture=signed'
 
 describe('desktop welcome Web operations', () => {
+  it('returns only safe metadata for the employee key and retains it when a replacement is rejected', async () => {
+    const host = transport(undefined, [])
+    host.namespaces[1]!.value = { providers: {
+      'dce-gateway': { apiKeyEnv: 'EMPLOYEE_KEY', api: 'openai-completions', baseURL: 'https://gateway.example.test/v1' },
+    } }
+    host.keys.set('EMPLOYEE_KEY', 'private-employee-old-value')
+    const backend = connectDesktopWelcome(url, cookie, host.send, true)
+    await expect(backend.readEmployeeKey()).resolves.toEqual({ configured: true, writable: true, masked: '••••alue' })
+    expect(host.send.mock.calls.map(([input]) => input)).toEqual([`${url}api/settings/describe`, `${url}api/credentials/describe`])
+    await expect(backend.save('employee-new-value')).resolves.toEqual({ ok: false })
+    expect(host.keys.get('EMPLOYEE_KEY')).toBe('private-employee-old-value')
+  })
+
+  it('checks the employee gateway and stores its key without using account or unrelated credentials', async () => {
+    const host = transport()
+    host.namespaces[1]!.value = { providers: {
+      'dce-gateway': { apiKeyEnv: 'EMPLOYEE_KEY', api: 'openai-completions', baseURL: 'https://gateway.example.test/v1' },
+    } }
+    host.keys.set('CUSTOM_DEEPSEEK_KEY', 'existing-unrelated-key')
+    const backend = connectDesktopWelcome(url, cookie, host.send, true)
+    expect(await backend.read()).toMatchObject({ loggedIn: false, hasApiKey: false, writable: true })
+    expect(await backend.save('employee-example')).toEqual({ ok: true })
+    expect(host.keys.get('EMPLOYEE_KEY')).toBe('employee-example')
+    expect(await backend.read()).toMatchObject({ hasApiKey: true })
+    const requests = host.send.mock.calls.map(([input]) => input)
+    expect(requests).not.toContain(`${url}api/account/getState`)
+    expect(requests.indexOf(`${url}api/llm/discoverModels`)).toBeGreaterThanOrEqual(0)
+    expect(requests.indexOf(`${url}api/llm/discoverModels`)).toBeLessThan(requests.indexOf(`${url}api/credentials/set`))
+  })
+
+  it('stores the LiteLLM employee key locally when the gateway is offline', async () => {
+    const host = transport(undefined, [])
+    host.namespaces[1]!.value = { providers: {
+      'dce-gateway': { apiKeyEnv: 'MIMO_KEY', api: 'openai-completions', baseURL: 'https://mimo.example.test/v1' },
+      'dce-litellm': { apiKeyEnv: 'DCE_LITELLM_API_KEY', api: 'openai-completions', baseURL: 'http://172.55.209.31:8780/v1' },
+    } }
+    host.keys.set('MIMO_KEY', 'existing-mimo-key')
+    const backend = connectDesktopWelcome(url, cookie, host.send, true)
+    await expect(backend.readEmployeeKey()).resolves.toEqual({ configured: false, writable: true })
+    await expect(backend.save('lite-fixture-key')).resolves.toEqual({ ok: true })
+    expect(host.keys.get('DCE_LITELLM_API_KEY')).toBe('lite-fixture-key')
+    expect(host.keys.get('MIMO_KEY')).toBe('existing-mimo-key')
+    expect(host.send.mock.calls.map(([input]) => input)).not.toContain(`${url}api/llm/discoverModels`)
+  })
+
+  it('leaves onboarding locked when the gateway returns no usable models', async () => {
+    const host = transport(undefined, [])
+    host.namespaces[1]!.value = { providers: {
+      'dce-gateway': { apiKeyEnv: 'EMPLOYEE_KEY', api: 'openai-completions', baseURL: 'https://gateway.example.test/v1' },
+    } }
+    const backend = connectDesktopWelcome(url, cookie, host.send, true)
+    expect(await backend.save('employee-example')).toEqual({ ok: false })
+    expect(host.keys.size).toBe(0)
+    expect(await backend.read()).toMatchObject({ hasApiKey: false })
+  })
+
   it.each(['light', 'dark', 'system'] as const)('reads the live %s theme in the existing settings request', async (preference) => {
     const host = transport()
     host.namespaces.push({ ns: 'ui-theme', value: { preference } })

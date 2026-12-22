@@ -315,8 +315,12 @@ function compareToolNames(a: ToolSchema, b: ToolSchema): number {
 
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.personaPrefix} for its contract). */
 export interface Config {
-  /** Include the fixed DeepSeek Harness identity before the deployment persona (default true). */
+  /** Include the harness identity before the deployment persona (default true). */
   includeHarnessIdentity?: boolean
+  /** Product name used by the identity and prompt contributors. Defaults to DeepSeek Harness. */
+  productName?: string
+  /** Literal product identity shown to the model. The default identifies the configured product. */
+  harnessIdentity?: string
   /** Include optional runtime-context snapshots in model history (default true); required context remains. */
   includeRuntimeContext?: boolean
   /**
@@ -488,11 +492,15 @@ class PromptLayer implements ScopeLayer {
   }
 }
 
+const DEFAULT_PRODUCT_NAME = 'DeepSeek Harness'
+
 /** Registry service for the prompt inputs assembled before each model step. */
 export class SystemPrompt extends Service {
   static inject = ['sessionProjections']
   static Config = z.object({
     includeHarnessIdentity: z.boolean().default(true),
+    productName: z.string().min(1).default(DEFAULT_PRODUCT_NAME),
+    harnessIdentity: z.string().min(1),
     includeRuntimeContext: z.boolean().default(true),
     personaPrefix: z.string().default('').volatile(),
     personaSuffix: z.string().default('').volatile(),
@@ -511,16 +519,26 @@ export class SystemPrompt extends Service {
   private readonly sessionSources = new WeakMap<Session, Map<string, SectionRegistration[]>>()
   /** Initialized before dependent plugins activate. */
   private admission!: ProjectionHandle<SectionAdmissions>
+  /** Deployment product name for model-facing descriptions. */
+  readonly productName: string
+  /** Whether the deployment supplied an enabled literal identity for complete personas to reuse. */
+  readonly hasCustomHarnessIdentity: boolean
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'systemPrompt')
+    this.productName = config.productName ?? DEFAULT_PRODUCT_NAME
+    this.hasCustomHarnessIdentity = (config.includeHarnessIdentity ?? true) && config.harnessIdentity !== undefined
     this.toolOrder = validateToolOrder(config.toolOrder)
+    if (this.hasCustomHarnessIdentity) {
+      this.variable('harness_identity', () => config.harnessIdentity)
+    }
     // Keep harness-owned openers independent of the selected loop plugin.
     if (config.includeHarnessIdentity ?? true) {
       this.section({
         name: 'harness:identity',
         order: this.getSectionOrder('HARNESS_IDENTITY'),
-        text: 'You are an AI agent powered by DeepSeek Harness.',
+        text: config.harnessIdentity ?? `You are an AI agent powered by ${this.productName}.`,
+        interpolate: false,
       })
     }
     this.section({

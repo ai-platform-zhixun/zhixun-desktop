@@ -18,7 +18,7 @@ import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -35,6 +35,7 @@ function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium size={16} />
   if (id === 'models') return <IconDataOutlineMedium size={16} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium size={16} />
+  if (id === 'plugins' || id === 'my-zhixun') return <IconPersonalizationOutlineMedium size={16} />
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium size={16} />
   if (id === 'remote-connection') return <IconRemoteConnectionOutlineMedium size={16} />
   return <IconSettingsOutlineMedium size={16} />
@@ -63,6 +64,7 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
   // Entries can unmount underneath the wanted id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === wanted)?.id ?? rows[0]?.id
+  const zhixun = document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null
   const titleId = useId()
 
   const panel = useRef<HTMLDivElement>(null)
@@ -109,7 +111,7 @@ function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect
             <span className={css.hiddenLabel}>{renderSlot('settings.close', {})}</span>
           </button>
         </div>
-        <div className={css.options}>
+        <div className={css.options} data-zhixun-settings={zhixun ? active : undefined}>
           {active !== undefined && renderFactorySlot('settings.section.view', { id: active, close: onClose })}
         </div>
       </div>

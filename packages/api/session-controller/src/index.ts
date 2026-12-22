@@ -25,6 +25,7 @@ import { ApiSessionList } from './list.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
+import { installSessionDeletion, type SessionDeletionExtension } from './session-deletion.ts'
 import type {
   SessionAttachmentRequest,
   SessionAttachmentValue,
@@ -33,6 +34,8 @@ import type {
   SessionControlFrame,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDeleteRequest,
+  SessionDeleteValue,
   SessionFollowFrame,
   SessionFollowRequest,
   SessionForkRequest,
@@ -49,6 +52,7 @@ import type {
   SessionSearchValue,
   SessionSelectModelRequest,
   SessionSelectModelValue,
+  SessionSetManagedModelRequest,
   SessionProjectionsRequest,
   SessionProjectionsValue,
   SessionUpdateQueueRequest,
@@ -104,6 +108,7 @@ export class SessionController extends TypertRemoteService {
   private webController!: WebController
 
   private agents!: ApiSessionAgentController
+  private deletion!: SessionDeletionExtension
   private commands!: SessionCommandController
   private controlState!: SessionControlController
   private listState!: ApiSessionList
@@ -157,10 +162,10 @@ export class SessionController extends TypertRemoteService {
       ctx.emit('api-session/added', this.listState.summaryFor(session))
     })
     ctx.on('session/disposed', (session) => {
-      ctx.emit('api-session/removed', session.id)
+      if (!this.agents.isDeleting(session.id)) ctx.emit('api-session/removed', session.id)
     })
     const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
-      if (ctx.sessions.get(agent.id) === agent.session) {
+      if (!this.agents.isDeleting(agent.id) && ctx.sessions.get(agent.id) === agent.session) {
         ctx.emit('api-session/added', this.listState.summaryFor(agent.session))
       }
     }
@@ -176,6 +181,7 @@ export class SessionController extends TypertRemoteService {
       if (event.type !== 'user/message' || event.data.source.kind !== 'user') return
       ctx.emit('api-session/activity', session.id, event.time)
     })
+    this.deletion = await installSessionDeletion(ctx, this.agents)
   }
 
   /**
@@ -250,6 +256,12 @@ export class SessionController extends TypertRemoteService {
     return this.commands.selectModel(request)
   }
 
+  /** Apply an approved model name to the current Session and future Sessions. */
+  @Remote
+  setManagedModel(request: SessionSetManagedModelRequest): Promise<SessionSelectModelValue> {
+    return this.commands.setManagedModel(request)
+  }
+
   /**
    * Rename one Session after explicitly resuming it.
    * @param request - Session identity and proposed title.
@@ -258,6 +270,22 @@ export class SessionController extends TypertRemoteService {
   @Remote('rename')
   rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
     return this.commands.rename(request)
+  }
+
+  /**
+   * Permanently delete a local Session after verifying that its work is idle.
+   * @param request - confirmed Session identity.
+   * @returns successful deletion acknowledgement.
+   */
+  @Remote('delete')
+  async delete(request: SessionDeleteRequest): Promise<SessionDeleteValue> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('remote-access/denied', 'Only the owner may delete a Session.', {
+        action: 'session/delete', reason: 'owner-required',
+      })
+    }
+    await this.deletion.delete(request.sessionId)
+    return { deleted: true }
   }
 
   /**

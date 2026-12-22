@@ -1,5 +1,6 @@
 /** Bundled Office workflows and filesystem resources for document authoring and operations. */
 
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import { BUNDLED_SKILL_RANK, type SkillCandidate } from '@deepseek-ai/dsh-skill'
 import { parse as parseYaml } from 'yaml'
 
-const SKILL_NAMES = ['office'] as const
+const SKILL_NAMES = ['office', 'office-docx', 'office-pptx', 'office-xlsx'] as const
 
 /**
  * Python source for Office scripts: `'workspace-dependencies'` directs the model to the bundled interpreter and libraries
@@ -110,7 +111,9 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
   ctx.skills.registerProvider(control => ({
     name: 'dsh-office',
     async list(options) {
-      const reads = await Promise.all(SKILL_NAMES.map(async skillName => ({ skillName, read: await readSkill(skillName, options.signal) })))
+      // A managed selection can omit individual specialist files. Never fall back to unselected copies.
+      const names = SKILL_NAMES.filter(name => name === 'office' || existsSync(join(assetRoot, name, 'SKILL.md')))
+      const reads = await Promise.all(names.map(async skillName => ({ skillName, read: await readSkill(skillName, options.signal) })))
       const candidates: SkillCandidate[] = []
       for (const { skillName, read } of reads) {
         if (read.kind === 'failed') continue

@@ -1416,6 +1416,19 @@ function clientConfig(
           + '(type-only imports are erased and never reach this gate)',
         )
       },
+    }, {
+      name: 'dsh-client-bundle-externals',
+      generateBundle(_options, bundle) {
+        // An unresolved import may turn into a require that the client module table cannot satisfy.
+        for (const output of Object.values(bundle)) {
+          if (output.type !== 'chunk') continue
+          for (const specifier of [...output.imports, ...output.dynamicImports]) {
+            const local = specifier.startsWith('./') ? specifier.slice(2) : specifier
+            if (Object.hasOwn(bundle, local) || isRequested(specifier)) continue
+            throw new Error('client bundle (' + id + '): unresolved or undeclared external "' + specifier + '" in ' + output.fileName)
+          }
+        }
+      },
     }, providedExternal.plugin, tscSourceMapPlugin(), asyncChunkRequirePlugin(entryFileName, provided), isolation.plugin, {
       name: 'dsh-client-style-factory',
       renderChunk(code, chunk) {

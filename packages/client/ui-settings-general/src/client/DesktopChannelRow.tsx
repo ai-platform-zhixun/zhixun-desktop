@@ -31,10 +31,10 @@ export function DesktopChannelRow({ useChannel, select, t }:
   return <div className={css.row} role="group" aria-label={t('desktop.channel.title')}>
     <div className={css.rowText}>
       <div className={css.title}>{t('desktop.channel.title')}</div>
-      <div className={css.description}>{t('desktop.channel.description')}</div>
+      {!state?.locked && <div className={css.description} data-settings-description="">{t('desktop.channel.description')}</div>}
       {(failed || state?.error !== undefined) && <div role="alert">{t(failed ? 'desktop.channel.readError' : 'desktop.channel.error')}</div>}
     </div>
-    <Menu open={open} onClose={closeMenu} portal align="end"
+    {state?.locked ? <span>{t('desktop.channel.stable')}</span> : <Menu open={open} onClose={closeMenu} portal align="end"
       selectedId={channel ?? ''}
       items={[{ id: 'stable', label: t('desktop.channel.stable') }, { id: 'develop', label: t('desktop.channel.develop') },
         ...(state?.unlocked === true ? [{ id: 'nightly', label: t('desktop.channel.nightly') }] : [])]}
@@ -45,7 +45,7 @@ export function DesktopChannelRow({ useChannel, select, t }:
         {channel === undefined || channel === null
           ? t('desktop.channel.unavailable') : t(`desktop.channel.${channel}`)}
         {busy ? <IconLoadingOutlineRegular className={css.spinner} /> : <IconChevronDownOutlineRegular className={css.chevron} />}
-      </button>} />
+      </button>} />}
   </div>
 }
 

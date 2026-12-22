@@ -1561,6 +1561,72 @@ export interface DesktopLocale {
   readonly messages: DesktopMessages
 }
 
+/** Both wordmarks appear in the employee welcome logo. */
+export const employeeWelcomeBrand = { zh: '智询', en: 'DCE SUPER HARNESS' } as const
+
+/** Version shown in the employee desktop's own UI. */
+export const employeeDesktopVersion = '0.1.0'
+
+/** Localized About dialog copy for the employee desktop. */
+export function employeeAboutMessages(locale: DesktopLocale) {
+  const version = `v${employeeDesktopVersion}`
+  const product = locale.id === 'zh-CN' ? employeeWelcomeBrand.zh : employeeWelcomeBrand.en
+  return {
+    product,
+    title: locale.id === 'zh-CN' ? `关于${product}` : `About ${product}`,
+    detail: locale.id === 'zh-CN' ? `版本 ${version}` : `Version ${version}`,
+  }
+}
+
+/** Status text shown while the desktop workspace is preparing. */
+export function workspaceLoadingLabel(locale: DesktopLocale): string {
+  return locale.id === 'zh-CN' ? '插件加载中' : 'Loading plugins…'
+}
+
+/** Localized close choices for the Windows employee workspace. */
+export function employeeCloseMessages(locale: DesktopLocale) {
+  return locale.id === 'zh-CN' ? {
+    title: '关闭智询', message: '选择关闭窗口后的操作。最小化到任务栏后，正在运行的任务会继续。',
+    exit: '直接退出', minimize: '最小化到任务栏',
+  } : {
+    title: 'Close DCE SUPER HARNESS', message: 'Minimize to the taskbar to keep running tasks active, or exit the app.',
+    exit: 'Exit', minimize: 'Minimize to taskbar',
+  }
+}
+
+/** Apply the employee welcome copy in Chinese or English over the shell locale. */
+export function employeeWelcomeLocale(locale: DesktopLocale): DesktopLocale {
+  const chinese = locale.id === 'zh-CN'
+  const brand = chinese ? employeeWelcomeBrand.zh : employeeWelcomeBrand.en
+  return { ...locale, messages: { ...locale.messages,
+    welcomeTitle: brand,
+    welcomeBrand: `${employeeWelcomeBrand.zh} ${employeeWelcomeBrand.en}`,
+    welcomeTaglineBefore: chinese ? zh.welcomeTaglineBefore : en.welcomeTaglineBefore,
+    welcomeTaglineBrand: brand,
+    welcomeTaglineAfter: '',
+    welcomeDescription: chinese ? '拥抱智能时代，创造无限可能' : 'Embrace the intelligent era. Create endless possibilities.',
+    welcomeApiKey: chinese ? '添加员工Key' : 'Add employee key',
+    welcomeKeyTitle: chinese ? '添加员工Key' : 'Add employee key',
+    welcomeKeyDescription: chinese ? '输入员工Key，连接模型网关' : 'Enter your employee key to connect to the model gateway.',
+    welcomeKeyPlaceholder: chinese ? '输入员工Key' : 'Enter employee key',
+    welcomeKeySave: chinese ? zh.welcomeKeySave : en.welcomeKeySave,
+    welcomeKeyLater: chinese ? '跳过' : 'Skip',
+    welcomeKeyBack: chinese ? '返回' : 'Back',
+    welcomeKeyBlank: chinese ? '请输入员工Key' : 'Enter your employee key.',
+    welcomeKeyInvalid: chinese ? '请输入员工Key本身，无需引号、空格或变量名' : 'Enter the key without quotes, spaces, or a variable name.',
+    welcomeKeyFailed: chinese ? '无法保存员工 Key，请重试。' : 'Could not save your employee key. Try again.',
+  } }
+}
+
+export function employeeVerificationMessage(locale: DesktopLocale, failure: import('./welcome-api.ts').EmployeeVerificationFailure): string {
+  const chinese = locale.id === 'zh-CN'
+  switch (failure) {
+    case 'rejected': return chinese ? '员工 Key 无效或已停用，请核对后重试。' : 'This employee key is invalid or disabled. Check it and try again.'
+    case 'unavailable': return chinese ? '暂时无法连接员工验证服务，请检查网络后重试。' : 'The employee verification service is unreachable. Check your connection and try again.'
+    case 'unconfigured': return chinese ? '员工验证服务尚未配置，请联系管理员。' : 'Employee verification is not configured. Contact your administrator.'
+  }
+}
+
 /** Resolve Electron's locale to one shipped Desktop dictionary. */
 export function resolveDesktopLocale(locale: string): DesktopLocale {
   const primary = locale.toLowerCase().split('-')[0]

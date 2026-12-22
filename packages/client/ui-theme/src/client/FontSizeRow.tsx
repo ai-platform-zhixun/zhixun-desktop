@@ -53,7 +53,7 @@ export function FontSizeRow({ t, role, setFontSize, useStore, expander }: FontSi
     <div className={css.row}>
       <div className={css.rowText}>
         <div className={css.title}>{t(`fontSize.${role}.title`)}</div>
-        <div className={css.desc}>{t(`fontSize.${role}.description`)}</div>
+        <div className={css.desc} data-settings-description="">{t(`fontSize.${role}.description`)}</div>
       </div>
       <div className={css.control}>
         <div className={css.stepper}>

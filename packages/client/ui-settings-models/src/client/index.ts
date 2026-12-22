@@ -18,6 +18,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the ctx.remote merge and the forwarded-event key face
 // (settings/credentials invalidations ride the allowlist) into this program.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import { ManagedModelsSection, managedEn, managedZh, type ManagedModelsProps } from './ManagedModelsSection.tsx'
 import { ModelsSection } from './ModelsSection.tsx'
 import type { ModelsSectionInjected } from './ModelsSection.tsx'
 import { DeepSeekOnboardingDialog } from './DeepSeekOnboardingDialog.tsx'
@@ -40,6 +43,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** The Models page + product-onboarding copy. */
     'settings.models': ModelsKey
+    'settings.managedModels': keyof typeof managedEn
   }
 }
 
@@ -89,6 +93,36 @@ export function apply(ctx: ClientContext, config: SyncedConfig<ModelsConfig>): v
     subscribe: listener => config.credentialOnboarding.subscribe(listener),
   }
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-models: copy dictionaries')
+  if (config.managedSelection.get() === true) {
+    ctx.effect(() => ctx.locale.register('settings.managedModels', { en: managedEn, zh: managedZh }), 'ui-settings-models: managed dictionaries')
+    const t = ctx.locale.bind('settings.managedModels')
+    const managed: ManagedModelsProps = {
+      t,
+      async load() {
+        const result = await ctx.remote.models.catalog()
+        if (!result.ok) throw new Error('Could not load managed models.')
+        const { groups, default: current } = result.value
+        return { model: current.model, options: groups.find(group => group.id === current.provider)?.models ?? [] }
+      },
+      async save(model) {
+        const list = ctx.get('sessions')?.list.getSnapshot()
+        const current = Object.values(list?.byId ?? {}).find(session => (session.retainedBy.mainView ?? 0) > 0)
+        const result = await ctx.remote.session.setManagedModel({
+          model,
+          ...(current === undefined ? {} : { sessionId: current.id }),
+        })
+        if (!result.ok) throw new Error('Could not save the model.')
+      },
+    }
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section',
+      id: 'models',
+      order: 10,
+      label: () => t('title'),
+      inject: () => managed,
+    }, ManagedModelsSection))
+    return
+  }
 
   const schema = createSettingsSchemaOperations(ctx.settingsSchema)
   // Bound once here, where the Remote namespaces are declared in this plugin's

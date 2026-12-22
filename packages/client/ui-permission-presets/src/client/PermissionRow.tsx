@@ -89,7 +89,7 @@ export function PermissionRow({ load, select, usePermission, t }: PermissionRowP
       <div className={css.row}>
         <div className={css.rowText}>
           <div className={css.title}>{t('title')}</div>
-          <div className={css.desc} role={state.error === null ? undefined : 'alert'}>{description}</div>
+          <div className={css.desc} data-settings-description={state.error === null ? '' : undefined} role={state.error === null ? undefined : 'alert'}>{description}</div>
         </div>
         <Menu
           open={open}

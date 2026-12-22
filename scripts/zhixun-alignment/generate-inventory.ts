@@ -10,7 +10,7 @@ function parse(raw: string) {
   assert.equal(parts.pop(), '')
   const changes = []
   for (let i = 0; i < parts.length;) {
-    const code = parts[i++][0] as keyof typeof kinds
+    const code = parts[i++]?.[0] as keyof typeof kinds
     assert(Object.hasOwn(kinds, code))
     const from = code === 'R' ? parts[i++] : undefined
     const path = parts[i++]

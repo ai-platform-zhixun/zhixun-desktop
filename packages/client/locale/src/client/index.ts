@@ -594,8 +594,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // so the render machinery can synthesize the `t` standard seat.
   ctx.slots.installLocale(locale)
 
-  const store = createLanguageRowStore()
-  let bound: BoundActions<typeof store> | undefined
+  let bound: BoundActions<ReturnType<typeof createLanguageRowStore>> | undefined
   const sync = (): void => {
     const snapshot = locale.getSnapshot()
     syncDocumentLanguage(snapshot)
@@ -610,6 +609,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // (browser detection, or a stored preference adopted after activation), so
   // state it once at activation rather than waiting for the first change.
   sync()
+  if (typeof document !== 'undefined' && document.querySelector('meta[name="dsh-desktop-pilot-version"]') !== null) return
+
+  const store = createLanguageRowStore()
   const injected = (actions: BoundActions<typeof store>): LanguageRowInjected => {
     bound = actions
     // Re-sync from the getter so no event is lost between registration and

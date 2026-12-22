@@ -29,6 +29,17 @@ for (const r of rows) {
 }
 
 const details = new Map()
+const targetOnly = new Set(ledger.targetOnly)
+const targetMoves = ledger.targetMoves
+const targetText = file => {
+  assert.ok(!/(^\/|\\\\|:|(^|\/)\.\.(\/|$))/.test(file), file)
+  const actual = realpathSync(resolve(file))
+  const root = file.startsWith('plugin-project/zx-office/')
+    ? realpathSync(resolve(rootDir,ledger.scopes.plugin,'plugins/zx-office')) : realpathSync(process.cwd())
+  const rel = relative(root,actual)
+  assert.ok(!isAbsolute(rel) && !rel.startsWith('..'),file)
+  return readFileSync(actual,'utf8')
+}
 const {join, resolve, relative, isAbsolute} = require('node:path')
 const {realpathSync} = require('node:fs')
 const detailPages = {F:'base-customizations', K:'plugin-capabilities', H:'host-interfaces'}
@@ -91,7 +102,14 @@ for (const [prefix, page] of Object.entries(detailPages)) {
     for (const ref of refs) assert.ok(rows.some(r=>r.id===ref),id+' '+ref)
     const [repo,...parts] = path.split('/')
     const file = parts.join('/')
-    const content = sourceText(repo,file)
+    const moved = targetMoves[id]
+    if (repo==='desktop') {
+      const current = targetText(moved?.file ?? file)
+      if (file!=='apps/desktop/resources/desktop-pilot.patch.yml') {
+        assert.ok(current.toLowerCase().includes((moved?.term ?? term).toLowerCase()),'target '+id+' '+file)
+      }
+    } else assert.ok(!targetOnly.has(id) && !moved, id)
+    const content = targetOnly.has(id) ? targetText(file) : sourceText(repo,file)
     if (file!=='apps/desktop/resources/desktop-pilot.patch.yml') {
       assert.ok(content.toLowerCase().includes(term.toLowerCase()), id+' '+file)
     }
@@ -102,6 +120,7 @@ for (const r of rows) {
   assert.ok(Array.isArray(r.details) && r.details.length,r.id)
   equalSet(r.details,[...details].filter(([,d])=>d.refs.includes(r.id)).map(([id])=>id))
 }
+for (const id of [...targetOnly, ...Object.keys(targetMoves)]) assert.ok(details.has(id), id)
 const overlay = 'apps/desktop/resources/desktop-pilot.patch.yml'
 const actual = []
 function expand(key, value) {
@@ -116,13 +135,14 @@ function expand(key, value) {
     actual.push(key+'='+label)
   }
 }
-for (const {id,...fields} of load(sourceText('desktop',overlay))) expand(id,fields)
+assert.deepEqual(load(targetText(overlay)),load(sourceText('desktop',overlay)),'Target pilot overlay differs from the recorded baseline')
+for (const {id,...fields} of load(targetText(overlay))) expand(id,fields)
 const documented = [...details.values()].filter(d=>d.file===overlay).map(d=>d.term)
 assert.ok(JSON.stringify(actual.sort())===JSON.stringify(documented.sort()),'Check pilot overlay fields locally')
 const guard = 'apps/desktop-host/src/managed-settings.ts'
-const allow = sourceText('desktop',guard).split('PERSONAL_SETTINGS: readonly string[] = [')[1].split(']')[0]
+const allow = targetText(guard).split('PERSONAL_SETTINGS: readonly string[] = [')[1].split(']')[0]
 equalSet([...allow.matchAll(/'([^']+)'/g)].map(m=>m[1]),[...details].filter(([id,d])=>id.startsWith('F') && d.file===guard && !d.term.includes('/')).map(([,d])=>d.term))
-const actions = sourceText('desktop',guard).split('const SETTINGS_WRITES')[1].split('return undefined')[0]
+const actions = targetText(guard).split('const SETTINGS_WRITES')[1].split('return undefined')[0]
 equalSet([...actions.matchAll(/'([a-zA-Z]+\/[a-zA-Z]*)'/g)].map(m=>m[1]),[...details].filter(([id,d])=>id.startsWith('F') && d.file===guard && d.term.includes('/')).map(([,d])=>d.term))
 console.log('OK',details.size,'details',actual.length,'pilot fields',rows.reduce((n,r)=>n+r.details.length,0),'links')
 return known

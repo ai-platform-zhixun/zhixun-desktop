@@ -632,7 +632,7 @@
 
 .scrollFade {
   position: absolute;
-  inset-inline: 0;
+  inset-inline: 0 var(--dsh-scrollbar-width);
   bottom: 0;
   height: 24px;
   background: linear-gradient(to bottom, transparent, var(--dsw-specific-sidebar-fill));

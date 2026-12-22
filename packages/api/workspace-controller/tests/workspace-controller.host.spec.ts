@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { type SessionId } from '@deepseek-ai/dsh-session'
@@ -56,7 +56,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-async function harness(options: { systemDocuments?: boolean } = {}) {
+async function harness(options: { systemDocuments?: boolean; defaultWorkspaceParentName?: string; legacyDefaultWorkspaceParentName?: string } = {}) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-workspace-controller-')))
   tempDirs.push(root)
   const ctx = new Context()
@@ -77,7 +77,11 @@ async function harness(options: { systemDocuments?: boolean } = {}) {
     resources: { register: vi.fn(() => dispose) },
   } as never)
   new RemoteAccessService(ctx)
-  const controller = new WorkspaceController(ctx, options.systemDocuments === true ? {} : { documentsDirectory: root })
+  const controller = new WorkspaceController(ctx, {
+    ...(options.systemDocuments === true ? {} : { documentsDirectory: root }),
+    ...(options.defaultWorkspaceParentName === undefined ? {} : { defaultWorkspaceParentName: options.defaultWorkspaceParentName }),
+    ...(options.legacyDefaultWorkspaceParentName === undefined ? {} : { legacyDefaultWorkspaceParentName: options.legacyDefaultWorkspaceParentName }),
+  })
   return { controller, ctx, root, storageDomain }
 }
 
@@ -623,12 +627,42 @@ describe('WorkspaceController follow', () => {
 })
 
 describe('first-use Remote', () => {
-  it('reuses an initialized Workspace without looking up system Documents', async () => {
-    const { controller, ctx, root } = await harness({ systemDocuments: true })
-    const workspace = await ctx.workspaceRegistry.initializeDefault(async () => root)
+  it.each([false, true])('replaces a saved legacy default and keeps its registration when the brand directory was already registered: %s', async (preRegistered) => {
+    const { controller, ctx, root } = await harness({
+      defaultWorkspaceParentName: 'DCE SUPER HARNESS', legacyDefaultWorkspaceParentName: 'deepseek-harness',
+    })
+    const oldPath = join(root, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
+    const nextPath = join(root, 'DCE SUPER HARNESS', DEFAULT_WORKSPACE_DIRECTORY)
+    const legacy = await ctx.workspaceRegistry.initializeDefault(async () => oldPath)
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('legacy-conversation'), meta: { cwd: oldPath } })
+    await legacy!.attachSession(session.id)
+    const existing = preRegistered ? await ctx.workspaceRegistry.create(stageDir(root, join('DCE SUPER HARNESS', DEFAULT_WORKSPACE_DIRECTORY))) : undefined
+    const signal = new AbortController().signal
+    const next = await controller.initializeDefault(signal)
+    expect(next?.workspace.path).toBe(nextPath)
+    if (existing !== undefined) expect(next?.workspace.workspaceId).toBe(existing.id)
+    expect(ctx.workspaceRegistry.get(legacy!.id)).toMatchObject({ path: oldPath, sessionIds: [session.id] })
+    expect(session.header.cwd).toBe(oldPath)
+    expect(existsSync(oldPath)).toBe(true)
+    expect(await controller.initializeDefault(signal)).toEqual(next)
+  })
+
+  it('reuses the old default Workspace after rebasing first-use creation to the product folder', async () => {
+    const { controller, ctx, root } = await harness({ systemDocuments: true, defaultWorkspaceParentName: 'DCE SUPER HARNESS' })
+    const oldPath = join(root, 'deepseek-harness', DEFAULT_WORKSPACE_DIRECTORY)
+    const workspace = await ctx.workspaceRegistry.initializeDefault(async () => oldPath)
     const signal = AbortSignal.abort()
     await expect(controller.initializeDefault(signal))
-      .resolves.toMatchObject({ workspace: { workspaceId: workspace!.id, path: root, title: basename(root) } })
+      .resolves.toMatchObject({ workspace: { workspaceId: workspace!.id, path: oldPath, title: DEFAULT_WORKSPACE_DIRECTORY } })
+    expect(existsSync(join(root, 'DCE SUPER HARNESS'))).toBe(false)
+  })
+
+  it('creates the default Workspace under the configured product folder on fresh profiles', async () => {
+    const { controller, root } = await harness({ defaultWorkspaceParentName: 'DCE SUPER HARNESS' })
+    const path = join(root, 'DCE SUPER HARNESS', DEFAULT_WORKSPACE_DIRECTORY)
+    await expect(controller.initializeDefault(new AbortController().signal))
+      .resolves.toMatchObject({ workspace: { path, title: DEFAULT_WORKSPACE_DIRECTORY } })
+    expect(existsSync(path)).toBe(true)
   })
 
   it('returns a durable Workspace named after its fixed directory without allocating a Session', async () => {

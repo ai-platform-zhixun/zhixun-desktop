@@ -1,5 +1,7 @@
 /** Workspace command implementation and stable Remote failure mapping. */
 
+import { realpath } from 'node:fs/promises'
+import { win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -51,6 +53,12 @@ export class WorkspaceCommands {
   create(request: WorkspaceCreateRequest): Promise<WorkspaceCreateValue> {
     return this.enqueue(async () => {
       try {
+        if (process.platform === 'win32' && process.env.DSH_ZHIXUN_NO_C_WORK === '1') {
+          const isLocalWorkDrive = (path: string) => /^[a-bd-z]:[\\/]/iu.test(win32.normalize(path))
+          if (!isLocalWorkDrive(request.path) || !isLocalWorkDrive(await realpath(request.path))) {
+            throw new RemoteError('workspace/invalid-path', '请选择非 C 盘的本地工作区目录。', { path: request.path })
+          }
+        }
         const existing = await this.ctx.workspaceRegistry.resolveByPath(request.path)
         if (existing !== undefined) {
           return { workspace: workspaceView(existing), created: false }

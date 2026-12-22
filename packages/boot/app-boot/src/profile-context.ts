@@ -1,6 +1,6 @@
 /** Launcher-owned profile locations and composition inputs. */
 import { join } from 'node:path'
-import { composeEntries, loadProfileDirectory, PROFILE_PATCH_FILENAME, type Profile } from './profile.ts'
+import { composeEntries, loadProfileDirectory, managedProfilePatches, PROFILE_PATCH_FILENAME, type ManagedProfile, type Profile } from './profile.ts'
 import { loadOptionalPatches, loadOverlayPatches } from './index.ts'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 
@@ -25,6 +25,8 @@ export interface ProfileContext {
   readonly startedBundles: readonly string[]
   /** Absolute command-line overlay files in argv order, read on every composition and applied above profile and home patches. */
   readonly overlayPaths: readonly string[]
+  /** When present, only installation bundles and approved personal configuration can be composed. */
+  readonly managed?: ManagedProfile
   /** Launch-time DSH_TELEMETRY_DISABLED value; any non-empty value opts out. */
   readonly telemetryDisabledEnv: string | undefined
 }
@@ -61,7 +63,9 @@ export function resolveTelemetryPatch(disabledEnv: string | undefined, hasRow: b
  * @returns Bundle patches in application order.
  */
 export function readBundlePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
-  const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, { userLayer: false })
+  const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, {
+    userLayer: false, managed: context.managed,
+  })
   return profile.layers.flatMap(layer => layer.patches)
 }
 
@@ -73,10 +77,14 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
+  const profilePatches = initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []
+  const managed = context.managed
   const patches = structuredClone([
     ...readBundlePatches(binName, context, initialProfile),
-    ...(initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []),
-    ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
+    ...(managed === undefined ? [
+      ...profilePatches,
+      ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
+    ] : managedProfilePatches(profilePatches, managed)),
     ...context.overlayPaths.flatMap(path => loadOverlayPatches(binName, path)),
   ])
   const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,

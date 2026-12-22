@@ -35,6 +35,8 @@ import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client
 import { compareGroupOrder } from './group-order.ts'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
+import { PersonalSection } from './PersonalSection.tsx'
+import type { PersonalBridge } from '../types.ts'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
 import type { DesktopUpdateBridge } from '../types.ts'
 import { DesktopChannelSource, type DesktopChannelSnapshot } from './desktop-channel-source.ts'
@@ -86,6 +88,8 @@ export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settin
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  const pilotVersion = typeof document === 'undefined'
+    ? undefined : document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-pilot-version"]')?.content
   ctx.slots.inject('settings.general.group.display.item', () => ctx.slots.register({
     name: 'settings.general.group.display.item', id: 'developer-tools', order: 15, locale: NS,
     inject: (): DeveloperToolsRowInjected => ({
@@ -112,6 +116,7 @@ export function apply(ctx: ClientContext): void {
     inject: (): CurrentVersionRowInjected => {
       const desktopChannel = channel
       return {
+        ...(pilotVersion === undefined ? {} : { displayVersion: 'v ' + pilotVersion }),
         hooks: { channel: desktopChannel?.store ?? inactiveChannel },
         ...(desktopChannel === undefined ? {} : { unlock: () => desktopChannel.unlockNightly() }),
       }
@@ -123,7 +128,7 @@ export function apply(ctx: ClientContext): void {
   const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
   ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
   const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
-  if (channelBridge !== undefined) {
+  if (pilotVersion === undefined && channelBridge !== undefined) {
     const desktopChannel = new DesktopChannelSource(channelBridge)
     channel = desktopChannel
     ctx.effect(() => () => { desktopChannel.dispose() }, 'ui-settings-general: desktop channel')
@@ -178,7 +183,7 @@ export function apply(ctx: ClientContext): void {
     children: { 'settings.general.group.updates.item': { kind: 'list', scope: 'root' } },
   }, UpdatesGroup))
   // The shared ConfigForm mirror updates after document commits and reconnects.
-  const documentController = ctx.remote.$host.isLoopback
+  const documentController = pilotVersion === undefined && ctx.remote.$host.isLoopback
     ? new SettingsDocumentStore(ctx, ctx.configForms.describe())
     : undefined
   const documentInjected = documentController === undefined
@@ -353,6 +358,13 @@ export function apply(ctx: ClientContext): void {
       } } }
     },
   }, GeneralSection))
+  const personal = (globalThis as typeof globalThis & { dshDesktop?: { personal?: PersonalBridge } }).dshDesktop?.personal
+  if (personal) {
+    ctx.slots.inject('settings.section', () => ctx.slots.register({
+      name: 'settings.section', id: 'my-zhixun', order: 5, label: () => '我的智询',
+      inject: () => ({ personal }),
+    }, PersonalSection))
+  }
   // The page's module system applies no plugin update from another Host release; this dialog offers the reload.
   const releasePromptInjected = (): HostReleasePromptInjected => ({
     dismissRelease: () => { ctx.modules.entries.dismissRelease() },

@@ -79,6 +79,7 @@ export {
   resolveProfileDir,
   writeProfileManifest,
   type Profile,
+  type ManagedProfile,
   type ProfileLayer,
   type SkippedBundle,
   type ProfileManifest,

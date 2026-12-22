@@ -37,21 +37,17 @@ const HARNESS_SOURCE = 'harness:source'
 const WEB_SURFACE = 'app:web-surface'
 
 const HARNESS_SOURCE_GUIDANCE = 'The checkout location and current working directory are separate values and may differ; '
-  + 'never infer the working directory from the checkout path. Use pwd to determine the current working directory. '
-  + 'Use this checkout only to inspect or extend DSH itself.'
-
-const HARNESS_SOURCE_PROMPT = `The runtime context names the DeepSeek Harness implementation checkout. ${HARNESS_SOURCE_GUIDANCE}`
+  + 'never infer the working directory from the checkout path. Use pwd to determine the current working directory.'
 
 const WEB_SURFACE_GUIDANCE = 'When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean this GUI. '
   + 'The browser provides no implicit DOM, route, or screenshot context. '
   + 'The client-plugin HMR receiver is active, but client-plugin changes reload without a refresh only while '
   + '`pnpm run dev:web` is also running from this same checkout to rebuild their bundles; verify that watcher before promising automatic updates. '
   + 'Every other change — the apps/web shell and plain packages — requires rebuilding the affected Web artifacts and verifying this existing URL after a page refresh. '
-  + 'Starting another server does not update this GUI. '
-  + 'The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__. '
-  + 'Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.'
+  + 'Starting another server does not update this GUI.'
 
-const WEB_SURFACE_PROMPT = `You are interacting with the user through the DeepSeek Harness Web GUI whose URL the runtime context names. ${WEB_SURFACE_GUIDANCE}`
+const WEB_SERVER_GUIDANCE = 'Do not start a replacement server unless the user asks; if one is needed, '
+  + 'use a managed background job and verify its exact URL.'
 
 /**
  * Fixed text around the value in each paragraph that embedded it, frozen as
@@ -138,6 +134,16 @@ const ADMITS_NOTHING: LegacyPrompt = { source: null, web: null }
  * @returns after the projection reader and prompt registrations are ready.
  */
 export async function apply(ctx: Context): Promise<void> {
+  const { productName } = ctx.systemPrompt
+  const originalBrand = productName === 'DeepSeek Harness'
+  const surface = `${productName} ${originalBrand ? 'Web GUI' : 'application interface'}`
+  const sourcePrompt = `The runtime context names the ${productName} implementation checkout. ${HARNESS_SOURCE_GUIDANCE} `
+    + `Use this checkout only to inspect or extend ${originalBrand ? 'DSH' : productName} itself.`
+  const bootstrap = originalBrand
+    ? 'The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__.'
+    : 'The running application supplies the boot configuration for the frontend bundle.'
+  const surfacePrompt = `You are interacting with the user through the ${surface} whose URL the runtime context names. `
+    + `${WEB_SURFACE_GUIDANCE} ${bootstrap} ${WEB_SERVER_GUIDANCE}`
   const legacyPromptProjectionHandle = await ctx.sessionProjections.register({
     key: LEGACY_PROMPT,
     stateVersion: 2,
@@ -146,7 +152,7 @@ export async function apply(ctx: Context): Promise<void> {
     apply: foldLegacyPrompt,
   })
   const admitted = (context: AssembleContext): LegacyPrompt => {
-    const session = context.agent?.session
+    const session = originalBrand ? context.agent?.session : undefined
     return session === undefined ? ADMITS_NOTHING : legacyPromptProjectionHandle.stateOf(session)
   }
   // The checkout and the Web GUI are on this machine, which an Agent whose only machine is a selected execution host
@@ -159,7 +165,7 @@ export async function apply(ctx: Context): Promise<void> {
     name: HARNESS_SOURCE,
     order: ctx.systemPrompt.getSectionOrder('HARNESS_SOURCE'),
     interpolate: false,
-    text: context => admitted(context).source ?? HARNESS_SOURCE_PROMPT,
+    text: context => admitted(context).source ?? sourcePrompt,
     retirement: 'The harness-development instructions no longer apply.',
   })
   ctx.systemPrompt.context({
@@ -168,14 +174,14 @@ export async function apply(ctx: Context): Promise<void> {
     interpolate: false,
     text: (context) => {
       if (!onThisMachine(context)) return ''
-      return `Current DeepSeek Harness implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`
+      return `Current ${productName} implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`
     },
   })
   ctx.systemPrompt.section({
     name: WEB_SURFACE,
     order: ctx.systemPrompt.getSectionOrder('WEB_SURFACE'),
     interpolate: false,
-    text: context => admitted(context).web ?? WEB_SURFACE_PROMPT,
+    text: context => admitted(context).web ?? surfacePrompt,
     retirement: 'The Web-client development instructions no longer apply.',
   })
   ctx.systemPrompt.context({
@@ -184,7 +190,7 @@ export async function apply(ctx: Context): Promise<void> {
     interpolate: false,
     text: (context) => {
       if (!onThisMachine(context)) return ''
-      return `Current DeepSeek Harness Web GUI URL: ${JSON.stringify(ctx.webApp.getAdvertisedUrl())}.`
+      return `Current ${surface} URL: ${JSON.stringify(ctx.webApp.getAdvertisedUrl())}.`
     },
   })
 }

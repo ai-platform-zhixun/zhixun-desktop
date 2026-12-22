@@ -27,7 +27,12 @@ export function directoryInstallSection(source) {
 !macroundef uninstallOldVersion
 !macro uninstallOldVersion ROOT_KEY
   !insertmacro readReg $R4 "\${ROOT_KEY}" "\${INSTALL_REGISTRY_KEY}" InstallLocation
+  StrCpy $R5 ""
+  !ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
+    StrCpy $R5 $R4 2
+  !endif
   \${If} $R4 == $INSTDIR
+  \${OrIf} $R5 == "C:"
     StrCpy $R0 0
     ClearErrors
   \${Else}

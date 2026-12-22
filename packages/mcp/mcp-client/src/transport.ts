@@ -42,7 +42,7 @@ export function createTransport(config: Config, fetch?: FetchLike, authProvider?
     case 'streamable-http':
       return new StreamableHTTPClientTransport(
         new URL(config.url),
-        { requestInit: { headers: config.headers }, ...fetch === undefined ? {} : { fetch },
+        { requestInit: { headers: config.headers, ...(config.rejectRedirects ? { redirect: 'error' as const } : {}) }, ...fetch === undefined ? {} : { fetch },
           ...authProvider === undefined ? {} : { authProvider, onInsufficientScope: 'throw' },
         },
       )

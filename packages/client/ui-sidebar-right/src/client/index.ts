@@ -41,6 +41,7 @@ import { GuideTitle } from './tabs/guide/GuideTitle.tsx'
 import { ExpandButton } from './shell/ExpandButton.tsx'
 import { RightbarSeat, type SidebarRightInjected } from './shell/SidebarRight.tsx'
 import { closeWithPaneFocus, openWithPaneFocus } from './shell/close-focus.ts'
+import { createPanelDocuments } from './panel-document.ts'
 import { RightbarRoot, type RightbarRootInjected } from './shell/RightbarRoot.tsx'
 import { SidebarSessionViews } from './session-views.ts'
 import { createSidebarRightController, type SidebarRightController } from './service.ts'
@@ -95,6 +96,8 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Right-Sidebar navigation and presentation face. */
     sidebarRight: SidebarRightController
+    /** Open an authorized document without leaving the selected main panel. */
+    sidebarPanelPreview: Pick<ReturnType<typeof createPanelDocuments>, 'open'>
     /** Right-Sidebar tab-type registry (stage one of a tab type's registration). */
     sidebarRightTabs: SidebarRightTabRegistry
   }
@@ -126,6 +129,10 @@ export function apply(ctx: ClientContext): void {
     return () => { unsubscribe(); views.dispose() }
   }, 'ui-sidebar-right: retained Session views')
   const layout: ILayout = ctx.layout
+  const documents = createPanelDocuments(
+    () => layout.panelInfo.getSnapshot().activePanelId,
+    open => open ? layout.openRightbar(true, false) : layout.closeRightbar(),
+  )
   // The automatic fullscreen rule as the seats last rendered it: the frame
   // hands them its width as owner props, and every seat reports the same rule.
   let autoFullscreen = false
@@ -171,6 +178,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => {
     const sync = (): void => {
       const selected = views.source.getSnapshot().find(view => view.selected)
+      documents.sync()
       show(layout.panelInfo.getSnapshot().activePanelId === null ? selected?.sessionId : undefined)
     }
     const unsubscribeViews = views.source.subscribe(sync)
@@ -184,11 +192,14 @@ export function apply(ctx: ClientContext): void {
   }, 'ui-sidebar-right: on-screen Session')
   const disposeRegistry = ctx.reflect.provide('sidebarRightTabs', tabs)
   const disposeService = ctx.reflect.provide('sidebarRight', controller)
+  const disposePreview = ctx.reflect.provide('sidebarPanelPreview', { open: documents.open })
   // Registered first, so it tears down last: the faces outlive every seat and
   // type that reaches for them. provide()'s disposer settles asynchronously;
   // teardown is synchronous fire-and-forget, matching ui-layout's root entry.
   // Unloading aborts every tab occurrence, which releases every pin.
   ctx.effect(() => () => {
+    documents.current.getSnapshot()?.close()
+    void disposePreview()
     controller.tabDomain.dispose()
     void disposeService()
     void disposeRegistry()
@@ -236,9 +247,10 @@ export function apply(ctx: ClientContext): void {
     const disposeSeat = ctx.slots.inject('rightbar', function* () {
       yield ctx.slots.register({
         name: 'rightbar',
-        children: { 'rightbar.session': { kind: 'single', scope: 'session' } },
+        children: { 'rightbar.session': { kind: 'single', scope: 'session' }, 'rightbar.document': { kind: 'single', scope: 'root' } },
         inject: (): RightbarRootInjected => ({
-          hooks: { views: views.source },
+          hooks: { views: views.source, preview: documents.current },
+          closeLabel: () => t('menu.close'),
           mountView: reference => views.mount(reference),
         }),
       }, RightbarRoot)

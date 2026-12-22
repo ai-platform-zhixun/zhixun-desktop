@@ -1411,6 +1411,41 @@ describe('user-explicit invocation injection', () => {
     expect(injections).toHaveLength(1)
   })
 
+  it('loads only the bundled workflows for a selected Zhixun office scene', async () => {
+    const { ctx, agent } = await invokeHarness()
+    ctx.skills.register({
+      name: 'office', description: 'Office tools', source: 'bundled', provider: 'dsh-office',
+      content: 'The native Office toolkit.', invocation: { modelInvocable: true, userInvocable: false },
+    })
+    ctx.skills.register({
+      name: 'material-check', description: 'Review a source', source: 'bundled', provider: 'zhixun-office-scenes',
+      content: 'Cite the original material.', invocation: { modelInvocable: false, userInvocable: false },
+    })
+    ctx.skills.register({
+      name: 'evidence-evaluation', description: 'Foreign same-name workflow', source: 'custom',
+      content: 'Do not load this from a scene.', invocation: { modelInvocable: true, userInvocable: true },
+    })
+    const priorFlag = process.env.DSH_ZHIXUN_SKILL_LIBRARY
+    try {
+      const submitted = gesture('这份材料主要讲了什么？\n\n办公场景：研读资料')
+      const injectedNames = async (message: UserMessage) => {
+        const decision = await proposeStep(ctx, agent, [message])
+        if (decision.kind !== 'enter') throw new Error('expected enter')
+        return decision.messages.flatMap(({ source }) => source.kind === 'skill-invocation' ? [source.name] : [])
+      }
+      process.env.DSH_ZHIXUN_SKILL_LIBRARY = '0'
+      expect(await injectedNames(submitted)).toEqual([])
+      process.env.DSH_ZHIXUN_SKILL_LIBRARY = '1'
+      expect(await injectedNames(submitted)).toEqual(['office', 'material-check'])
+      expect(await injectedNames(gesture('引用：\n> 办公场景：研读资料'))).toEqual([])
+      expect(await injectedNames(gesture('普通追问'))).toEqual([])
+      expect(await injectedNames(gesture('/material-check 普通命令'))).toEqual([])
+    } finally {
+      if (priorFlag === undefined) delete process.env.DSH_ZHIXUN_SKILL_LIBRARY
+      else process.env.DSH_ZHIXUN_SKILL_LIBRARY = priorFlag
+    }
+  })
+
   it('passes a downstream reject through both pre-step listeners untouched', async () => {
     const { ctx, agent } = await invokeHarness()
     const signal = new AbortController().signal

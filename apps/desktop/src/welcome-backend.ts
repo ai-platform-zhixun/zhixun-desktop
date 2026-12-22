@@ -3,6 +3,7 @@ import type { ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/typ
 
 import { randomUUID } from 'node:crypto'
 import { desktopAccountBackend, type DesktopAccountBackend } from './account-backend.ts'
+import type { EmployeeKeyInfo } from './ipc.ts'
 
 /** Metadata needed before the native entry or workspace becomes visible. */
 export interface WelcomeState {
@@ -23,10 +24,12 @@ export interface DesktopWelcomeBackend {
   report(event: ProductEvent): Promise<void>
   /** @returns Configured-key presence and the shared language and theme preferences, without credential values. */
   read(): Promise<WelcomeState>
+  /** @returns The employee credential's status and masked preview. */
+  readEmployeeKey(): Promise<EmployeeKeyInfo>
   /** @returns The saved UI language without account or provider requests. */
   readLocalePreference(): Promise<string | null>
   /**
-   * @param apiKey - User-entered official provider key.
+   * @param apiKey - User-entered key for the selected welcome provider.
    * @returns A safe write outcome without provider diagnostics.
    */
   save(apiKey: string): Promise<{ ok: boolean }>
@@ -36,17 +39,35 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function employeeGateway(namespaces: unknown[]) {
+  const namespace = namespaces.find(item => record(item) && item.ns === 'llm-pi-ai')
+  const providers = record(namespace) && record(namespace.value) ? namespace.value.providers : undefined
+  if (!record(providers)) return undefined
+  const liteLLM = providers['dce-litellm'] !== undefined
+  const provider = liteLLM ? 'dce-litellm' : 'dce-gateway'
+  const route = providers[provider]
+  if (!record(route) || typeof route.apiKeyEnv !== 'string' || typeof route.baseURL !== 'string'
+    || (route.api !== 'openai-completions' && route.api !== 'openai-responses' && route.api !== 'anthropic-messages')) return undefined
+  const endpoint = URL.parse(route.baseURL)
+  // Only the bundled enterprise LiteLLM endpoint is approved for HTTP.
+  if (endpoint === null || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return undefined
+  if (endpoint.protocol !== 'https:' && !(liteLLM && endpoint.href === 'http://172.55.209.31:8780/v1')) return undefined
+  return { ref: route.apiKeyEnv, provider, baseURL: route.baseURL, api: route.api, validateBeforeSave: !liteLLM }
+}
+
 /**
  * Connect the native HTTP client to the Desktop Host; every request sends `cookie` explicitly and uses no cookie jar.
  * @param hostUrl - URL of the running Desktop Host; only its origin is used.
  * @param cookie - Desktop-private authentication header for this owned Host.
  * @param send - HTTP client for Host requests.
+ * @param employeeKey - restrict startup and credential writes to the configured DCE gateway.
  * @returns metadata reads and write-only credential operations over standard RPC.
  */
 export function connectDesktopWelcome(
   hostUrl: string,
   cookie: string,
   send: (input: string, init?: RequestInit) => Promise<Response> = fetch,
+  employeeKey = false,
 ): DesktopWelcomeBackend {
   const origin = new URL(hostUrl).origin
   const invoke = async (
@@ -69,15 +90,32 @@ export function connectDesktopWelcome(
     return envelope.result.value
   }
   const account = desktopAccountBackend(origin, invoke, cookie)
-  const settingsAndReference = async () => {
+  const readNamespaces = async (): Promise<unknown[]> => {
     const settings = await invoke({ namespace: 'settings', method: 'describe', args: {} })
     if (!record(settings) || !Array.isArray(settings.namespaces)) throw new Error('desktop welcome: missing settings namespaces')
-    const official: unknown = settings.namespaces.find((item: unknown) => record(item) && item.ns === 'llm-deepseek')
-    if (official === undefined) return { settings: { namespaces: settings.namespaces }, ref: undefined }
+    return settings.namespaces
+  }
+  const describeEmployeeKey = async (namespaces: unknown[]): Promise<EmployeeKeyInfo> => {
+    const ref = employeeGateway(namespaces)?.ref
+    if (ref === undefined) return { configured: false, writable: false }
+    const states = await invoke({ namespace: 'credentials', method: 'describe', args: { refs: [ref] } })
+    const state = record(states) ? states[ref] : undefined
+    if (!record(state) || typeof state.configured !== 'boolean' || typeof state.writable !== 'boolean') {
+      throw new Error('desktop welcome: missing employee credential metadata')
+    }
+    return {
+      configured: state.configured,
+      writable: state.writable,
+      ...(state.configured && typeof state.masked === 'string' ? { masked: state.masked } : {}),
+    }
+  }
+  const officialReference = (namespaces: unknown[]): string | undefined => {
+    const official = namespaces.find(item => record(item) && item.ns === 'llm-deepseek')
+    if (official === undefined) return undefined
     if (!record(official) || !record(official.value) || typeof official.value.apiKeyEnv !== 'string') {
       throw new Error('desktop welcome: missing official DeepSeek credential reference')
     }
-    return { settings: { namespaces: settings.namespaces }, ref: official.value.apiKeyEnv }
+    return official.value.apiKeyEnv
   }
   const localePreference = (namespaces: unknown[]): string | null => {
     const locale: unknown = namespaces.find((item: unknown) => record(item) && item.ns === 'locale')
@@ -96,10 +134,16 @@ export function connectDesktopWelcome(
     return 'system'
   }
   const read = async (): Promise<WelcomeState> => {
-    const { settings, ref } = await settingsAndReference()
+    const namespaces = await readNamespaces()
+    if (employeeKey) {
+      const state = await describeEmployeeKey(namespaces)
+      return { loggedIn: false, hasApiKey: state.configured,
+        writable: state.writable, localePreference: localePreference(namespaces),
+        themePreference: themePreference(namespaces) }
+    }
+    const ref = officialReference(namespaces)
     const providers = await invoke({ namespace: 'llm', method: 'listConfigurableProviders', args: {} })
     if (!Array.isArray(providers)) throw new Error('desktop welcome: invalid provider directory')
-    const namespaces = settings.namespaces
     const refs = providers.flatMap((provider: unknown) => {
       if (!record(provider) || typeof provider.settingsNs !== 'string' || !Array.isArray(provider.settingsPath)) {
         throw new Error('desktop welcome: invalid provider settings address')
@@ -132,6 +176,10 @@ export function connectDesktopWelcome(
   return {
     account,
     read,
+    async readEmployeeKey() {
+      if (!employeeKey) throw new Error('desktop welcome: employee credential settings unavailable')
+      return describeEmployeeKey(await readNamespaces())
+    },
     async analyticsEnabled() {
       const enabled = await invoke({ namespace: 'productAnalytics', method: 'enabled', args: {} }, AbortSignal.timeout(1000))
       if (typeof enabled !== 'boolean') throw new Error('desktop analytics: invalid collection policy')
@@ -139,15 +187,21 @@ export function connectDesktopWelcome(
     },
     async report(event) { await invoke({ namespace: 'productAnalytics', method: 'report', args: { event } }, AbortSignal.timeout(1000)) },
     async readLocalePreference() {
-      const settings = await invoke({ namespace: 'settings', method: 'describe', args: {} })
-      if (!record(settings) || !Array.isArray(settings.namespaces)) throw new Error('desktop welcome: missing settings namespaces')
-      return localePreference(settings.namespaces)
+      return localePreference(await readNamespaces())
     },
     async save(apiKey) {
       if (!/^[\x21-\x7e]+$/.test(apiKey)) return { ok: false }
       try {
-        const { ref } = await settingsAndReference()
+        const namespaces = await readNamespaces()
+        const gateway = employeeKey ? employeeGateway(namespaces) : undefined
+        const ref = employeeKey ? gateway?.ref : officialReference(namespaces)
         if (ref === undefined) return { ok: false }
+        if (gateway?.validateBeforeSave) {
+          const models = await invoke({ namespace: 'llm', method: 'discoverModels', args: { settingsNs: 'llm-pi-ai', request: {
+            provider: gateway.provider, baseURL: gateway.baseURL, api: gateway.api, apiKey,
+          } } }, AbortSignal.timeout(8000))
+          if (!Array.isArray(models) || models.length === 0) return { ok: false }
+        }
         await invoke({ namespace: 'credentials', method: 'set', args: { ref, value: apiKey } })
         return { ok: true }
       } catch {

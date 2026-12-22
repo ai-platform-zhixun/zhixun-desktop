@@ -36,10 +36,14 @@ export const LUA_TOKEN = 0x4
 export const WRITE_RESTRICTED = 0x8
 /** WELL_KNOWN_SID_TYPE value for Everyone. */
 export const WinWorldSid = 1
+/** TOKEN_INFORMATION_CLASS value for the process's user SID. */
+export const TokenUser = 1
 /** TOKEN_INFORMATION_CLASS value for token groups. */
 export const TokenGroups = 2
 /** TOKEN_INFORMATION_CLASS value for the token default DACL. */
 export const TokenDefaultDacl = 6
+/** SECURITY_INFORMATION flag selecting the owner SID. */
+export const OWNER_SECURITY_INFORMATION = 0x00000001
 /** SECURITY_INFORMATION flag selecting the DACL. */
 export const DACL_SECURITY_INFORMATION = 0x00000004
 /** SECURITY_INFORMATION flag selecting the mandatory integrity label. */
@@ -87,16 +91,25 @@ export const REVOKE_ACCESS = 4
 export const SUB_CONTAINERS_AND_OBJECTS_INHERIT = 0x3
 /** ACE inheritance flag for child containers only (directories; files do not inherit). */
 export const CONTAINER_INHERIT_ACE = 0x2
+/** ACE applies to descendants, not to its current object. */
+export const INHERIT_ONLY_ACE = 0x08
 /** Legacy Win32 maximum path character count used by GetTempPathW. */
 export const MAX_PATH = 260
 /** Successful Win32 status code. */
 export const ERROR_SUCCESS = 0
+/** A Win32 access check rejected the requested rights. */
+export const ERROR_ACCESS_DENIED = 5
 /** Win32 error reported when an immediate byte-range lock cannot be obtained. */
 export const ERROR_LOCK_VIOLATION = 33
 /** Generic read access bit. */
 export const GENERIC_READ = 0x80000000
 /** Generic write access bit. */
 export const GENERIC_WRITE = 0x40000000
+/** Generic access includes permission to write an object's owner and label. */
+export const GENERIC_ALL = 0x10000000
+/** Access required to change the mandatory integrity label. */
+export const WRITE_OWNER = 0x00080000
+export const WRITE_DAC = 0x00040000
 /** CreateFile share-read flag. */
 export const FILE_SHARE_READ = 0x00000001
 /** CreateFile share-write flag. */
@@ -105,6 +118,18 @@ export const FILE_SHARE_WRITE = 0x00000002
 export const FILE_SHARE_DELETE = 0x00000004
 /** CreateFile disposition that opens or creates the file. */
 export const OPEN_ALWAYS = 4
+/** CreateFile disposition that opens an existing object. */
+export const OPEN_EXISTING = 3
+/** Allow CreateFile to open a directory. */
+export const FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+export const FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
+export const FILE_ATTRIBUTE_DIRECTORY = 0x00000010
+export const FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400
+/** FILE_INFO_BY_HANDLE_CLASS values and output sizes. */
+export const FileAttributeTagInfo = 9
+export const FILE_ATTRIBUTE_TAG_INFO_SIZE = 8
+export const FileIdInfo = 18
+export const FILE_ID_INFO_SIZE = 24
 /** LockFileEx exclusive-lock flag. */
 export const LOCKFILE_EXCLUSIVE_LOCK = 0x2
 /** LockFileEx immediate-failure flag. */
@@ -113,6 +138,9 @@ export const LOCKFILE_FAIL_IMMEDIATELY = 0x1
 export const ACCESS_ALLOWED_ACE_TYPE = 0
 /** ACE type for a denied-access entry (shares the allowed ACE's Mask/SID layout). */
 export const ACCESS_DENIED_ACE_TYPE = 1
+export const ACCESS_DENIED_OBJECT_ACE_TYPE = 6
+export const ACCESS_DENIED_CALLBACK_ACE_TYPE = 10
+export const ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE = 12
 /** Maximum SID sub-authority count. */
 export const SID_MAX_SUB_AUTHORITIES = 15
 /** ACE flag marking inherited entries. */

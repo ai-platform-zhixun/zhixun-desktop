@@ -1,9 +1,11 @@
 /** Select and copy the local npm tarball closures that supply Desktop dsh and its private Host. */
 
+import { withCandidatePlugins } from './pilot-candidate.ts'
 import { createHash } from 'node:crypto'
 import {
   constants,
   copyFileSync,
+  existsSync,
   globSync,
   mkdirSync,
   readFileSync,
@@ -12,8 +14,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { validRange } from 'semver'
 import * as yaml from 'js-yaml'
 import {
   DESKTOP_HOST_PACKAGE,
@@ -26,6 +29,11 @@ import {
 import { capture } from '../../../scripts/release/process.ts'
 import { tarballFiles } from '../../../scripts/release/tarball.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
+import {
+  assertDesktopPilotPluginIdentity,
+  resolveDesktopPilotPlugins,
+  type ResolvedDesktopPilotPlugin,
+} from './pilot-preinstalled-plugins.ts'
 
 const DSH_PACKAGE = '@deepseek-ai/dsh'
 const ROOT_PACKAGES = [DSH_PACKAGE, DESKTOP_HOST_PACKAGE] as const
@@ -66,11 +74,13 @@ function dependencyNames(manifest: Readonly<Record<string, unknown>>, section: s
  * Reads the repository workspace manifest and package manifests to distinguish required local packages from npm-resolved externals.
  * @param available - Packed packages indexed by package name.
  * @param target - Platform and architecture of the installer payload.
+ * @param preinstalled - Approved local bundles that the Windows pilot must include.
  * @returns Selected packages sorted by name.
  */
 export function selectDesktopPackageClosure(
   available: ReadonlyMap<string, PackedDesktopPackage>,
   target: ReturnType<typeof desktopTargetPlatform>,
+  preinstalled: readonly string[] = [],
 ): PackedDesktopPackage[] {
   const workspace = yaml.load(readFileSync(join(REPOSITORY_ROOT, 'pnpm-workspace.yaml'), 'utf8')) as { packages: string[] }
   const workspaceNames = new Set(globSync(workspace.packages.map(pattern => `${pattern}/package.json`), { cwd: REPOSITORY_ROOT })
@@ -99,7 +109,29 @@ export function selectDesktopPackageClosure(
     if (!available.has(name)) throw new Error(`desktop package set: packed inputs omit ${name}`)
     visit(name)
   }
+  if (preinstalled.length > 0 && (target.platform !== 'win32' || target.arch !== 'x64')) {
+    throw new Error('desktop package set: preinstalled plugins require the Windows x64 pilot')
+  }
+  for (const name of preinstalled) visit(name)
   return [...selected.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, packed]) => packed)
+}
+
+/** Plugin installation is file-only. Never hand plugin hooks or remote locators to pnpm. */
+export function assertOfflinePlugin(manifest: Readonly<Record<string, unknown>>): void {
+  const scripts = manifest.scripts
+  for (const hook of ['preinstall', 'install', 'postinstall', 'prepare', 'preprepare', 'postprepare']) {
+    if (scripts && typeof scripts === 'object' && Object.hasOwn(scripts, hook)) {
+      throw new Error(`desktop package set: ${String(manifest.name)} has forbidden installation hook ${hook}`)
+    }
+  }
+  for (const section of [...REQUIRED_DEPENDENCY_SECTIONS, OPTIONAL_DEPENDENCY_SECTION]) {
+    for (const name of dependencyNames(manifest, section)) {
+      const range = (manifest[section] as Record<string, unknown>)[name]
+      if (typeof range !== 'string' || !range.trim() || !validRange(range)) {
+        throw new Error(`desktop package set: ${String(manifest.name)} requires a local version of ${name}`)
+      }
+    }
+  }
 }
 
 function packedManifest(tarball: string): Record<string, unknown> {
@@ -147,11 +179,45 @@ export function assertDesktopHostPackageFiles(files: readonly string[]): void {
  * @param inputs - Release tarball directories.
  * @param output - Destination package-set directory.
  * @param target - Platform and architecture of the installer payload.
+ * @param preinstalled - Approved local bundles and tarball locations.
  */
 export function prepareDesktopPackageSet(
   inputs: readonly string[], output: string, target: ReturnType<typeof desktopTargetPlatform>,
+  preinstalled?: readonly ResolvedDesktopPilotPlugin[],
 ): void {
-  const selected = selectDesktopPackageClosure(packedPackages(inputs), target)
+  const available = packedPackages(inputs)
+  for (const plugin of preinstalled ?? []) {
+    if (!isAbsolute(plugin.tarball) || !plugin.tarball.endsWith('.tgz') || !existsSync(plugin.tarball)) {
+      throw new Error(`desktop package set: ${plugin.name} requires an existing absolute local .tgz: ${plugin.tarball}`)
+    }
+    const manifest = packedManifest(plugin.tarball)
+    assertOfflinePlugin(manifest)
+    assertDesktopPilotPluginIdentity(plugin, manifest, available.get(DSH_PACKAGE)?.manifest.version)
+    if (available.has(plugin.name)) {
+      throw new Error(`desktop package set: duplicate packed package ${plugin.name}`)
+    }
+    const files = new Set(tarballFiles(plugin.tarball))
+    for (const file of plugin.files) {
+      if (!files.has(`package/${file}`)) throw new Error(`desktop package set: ${plugin.name} tarball omits ${file}`)
+    }
+    available.set(plugin.name, { tarball: plugin.tarball, manifest })
+    for (const tarball of plugin.dependencyArtifacts ?? []) {
+      if (!isAbsolute(tarball) || !tarball.endsWith('.tgz') || !existsSync(tarball)) {
+        throw new Error(`desktop package set: ${plugin.name} dependency artifact is missing: ${tarball}`)
+      }
+      const dependency = packedManifest(tarball)
+      assertOfflinePlugin(dependency)
+      const name = dependency.name
+      const requirements = manifest.dependencies as Record<string, unknown> | undefined
+      if (typeof name !== 'string' || typeof dependency.version !== 'string'
+        || requirements?.[name] !== dependency.version || available.has(name)) {
+        throw new Error(`desktop package set: invalid pinned dependency for ${plugin.name}: ${tarball}`)
+      }
+      available.set(name, { tarball, manifest: dependency })
+    }
+  }
+  const preinstalledBundles = preinstalled?.map(plugin => plugin.name)
+  const selected = selectDesktopPackageClosure(available, target, preinstalledBundles)
   const host = selected.find(packed => packed.manifest.name === DESKTOP_HOST_PACKAGE)
   if (host === undefined) throw new Error(`desktop package set: selected closure omits ${DESKTOP_HOST_PACKAGE}`)
   assertDesktopHostPackageFiles(tarballFiles(host.tarball))
@@ -176,7 +242,7 @@ export function prepareDesktopPackageSet(
       integrity: `sha512-${createHash('sha512').update(body).digest('base64')}`,
     }
   })
-  const packageSet = parseDesktopCorePackageSet({ schemaVersion: 1, packages: records })
+  const packageSet = parseDesktopCorePackageSet({ schemaVersion: 1, packages: records, preinstalledBundles })
   writeFileSync(join(output, DESKTOP_PACKAGE_SET_FILE), `${JSON.stringify(packageSet, undefined, 2)}\n`, { mode: 0o600 })
 }
 
@@ -188,12 +254,37 @@ function main(): void {
     buildPaths.packedLandlock,
   ]
   const { values } = parseArgs({
-    options: { from: { type: 'string', multiple: true }, out: { type: 'string' } },
+    options: {
+      from: { type: 'string', multiple: true },
+      out: { type: 'string' },
+      'check-plugin': { type: 'string', multiple: true },
+    },
     allowPositionals: false,
   })
+  if (values['check-plugin']) {
+    if (values.from || values.out) throw new Error('check-plugin cannot be combined with package assembly')
+    for (const file of values['check-plugin']) {
+      const manifest = packedManifest(resolve(file))
+      assertOfflinePlugin(manifest)
+      console.log(`PASS offline dependency declarations: ${String(manifest.name)}@${String(manifest.version)}`)
+    }
+    return
+  }
   const inputs = (values.from ?? defaultInputs).map(path => resolve(REPOSITORY_ROOT, path))
   const output = values.out === undefined ? buildPaths.packageSet : resolve(REPOSITORY_ROOT, values.out)
-  prepareDesktopPackageSet(inputs, output, desktopTargetPlatform(resolveDesktopBuildTarget()))
+  const pilot = process.env.DSH_DESKTOP_PILOT === '1'
+  if (process.env.DSH_DESKTOP_PLUGINS_MANIFEST !== undefined && !pilot) {
+    throw new Error('desktop package set: the preinstalled plugin manifest requires the enterprise pilot')
+  }
+  const preinstalled = pilot ? resolveDesktopPilotPlugins(REPOSITORY_ROOT) : undefined
+  const target = desktopTargetPlatform(resolveDesktopBuildTarget())
+  if (preinstalled) {
+    withCandidatePlugins(preinstalled, plugins => prepareDesktopPackageSet(inputs, output, target, plugins), {
+      custom: !!process.env.DSH_DESKTOP_PLUGINS_MANIFEST,
+    })
+  } else {
+    prepareDesktopPackageSet(inputs, output, target, preinstalled)
+  }
   console.log(`desktop package set: prepared ${output}`)
 }
 

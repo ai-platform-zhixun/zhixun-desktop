@@ -7,7 +7,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
@@ -63,6 +63,31 @@ async function policyContext(ctx: Context, activeSession: Session): Promise<stri
 }
 
 describe('SandboxPolicyService', () => {
+  it.runIf(process.platform === 'win32' && !/^c:/iu.test(tmpdir()))('keeps a restored C-drive session and its writable grants off C', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'zhixun-sandbox-'))
+    const previous = Object.fromEntries(['DSH_ZHIXUN_NO_C_WORK', 'DSH_ZHIXUN_WORKSPACE_DIR'].map(name => [name, process.env[name]]))
+    vi.stubEnv('DSH_ZHIXUN_NO_C_WORK', '1')
+    vi.stubEnv('DSH_ZHIXUN_WORKSPACE_DIR', root)
+    try {
+      const ctx = await mounted({ mode: 'workspace-write', additionalWritableRoots: ['C:\\old-grant', root] })
+      try {
+        const legacy = await session(ctx, 'legacy-c-session', 'C:\\old-workspace')
+        expect(ctx.sandboxPolicy.resolve({ session: legacy, mode: 'danger-full-access' })).toEqual({
+          mode: 'workspace-write', workspaceRoot: root, additionalWritableRoots: [root], sessionId: 'legacy-c-session',
+        })
+      } finally {
+        await ctx.fiber.dispose()
+      }
+    } finally {
+      vi.unstubAllEnvs()
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('defaults to read-only under the process cwd', async () => {
     const ctx = await mounted()
     expect(ctx.sandboxPolicy.defaultMode).toBe('read-only')

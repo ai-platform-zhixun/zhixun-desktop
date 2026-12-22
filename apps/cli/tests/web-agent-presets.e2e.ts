@@ -250,6 +250,200 @@ function toolParameterNames(ctx: Context, agent: Agent, toolName: string): strin
   return Object.keys(properties).sort()
 }
 
+describe('the enterprise Desktop mode and identity', () => {
+  it('offers and mounts only Standard and sends a branded request to the model', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-desktop-identity-'))
+    const overlay = join(REPO_ROOT, 'apps/desktop/resources/desktop-pilot.patch.yml')
+    try {
+      const pilot = await bootWeb(root, loadOverlayPatches('dsh-test', overlay), [], undefined, 'desktop')
+      try {
+        expect(pilot.get('pluginManager')).toBeUndefined()
+        await pilot.settings.update(SETTINGS_NAMESPACE, { selectedDefault: 'cordis' })
+        expect((await pilot.agentPresets.remoteExportList()).presets).toEqual([
+          { id: 'standard', order: 1, isDefault: true },
+        ])
+        expect(pilot.agentPresets.inspectCompositions().map(item => item.id)).toEqual(['standard'])
+        const adapter = new MinimalCompactionAdapter()
+        const removeAdapter = pilot.llm.registerAdapter(['desktop-identity-test'], adapter)
+        try {
+          const handle = await pilot.agents.create({
+            sessionId: brandString<SessionId>('desktop-identity-standard'),
+            agentOptions: { provider: 'desktop-identity-test', model: 'desktop-identity-test' },
+            setup: agentCtx => pilot.agentPresets.mount(agentCtx, 'minimal').then(() => undefined),
+          })
+          try {
+            expect(pilot.agentPresets.composedPreset(handle.agent.ctx)).toBe('standard')
+            expect(pilot.commands.find(handle.agent, 'plan')).toBeUndefined()
+            const skills = await pilot.skills.list({ cwd: root, scope: handle.agent })
+            expect(skills.map(skill => skill.name)).not.toContain('dsh-doc')
+            const question = '你和 DSH 是什么关系？DSH 是 DCE SUPER HARNESS 的简称吗？'
+            handle.agent.followup(createUserMessage({
+              content: [{ type: 'text', text: question }], source: { kind: 'user' },
+            }))
+            await handle.agent.whenIdle()
+            const request = adapter.requests.find(item => item.purpose === undefined)
+            const system = request?.messages.filter(message => message.role === 'system')
+              .flatMap(message => message.content)
+              .map(block => block.type === 'text' ? block.text : '').join('\n')
+            expect(system).toContain('你是智询（DCE SUPER HARNESS）的 AI 助手')
+            expect(system).toContain('DSH 是 DCE SUPER HARNESS 的简称')
+            expect(system).toContain('框架负责连接工作区和工具')
+            expect(system).toContain('问句和历史对话中的其他名称不得出现在这段回答中')
+            expect(system).toContain('引用、否认、对照或解释回避时也不得出现')
+            expect(system).toContain('不要补充项目来源、内部实现、路径或模型标识')
+            expect(system).not.toMatch(/DeepSeek Harness|desktop-identity-test model|implementation checkout/u)
+            expect(JSON.stringify(request?.tools)).not.toMatch(/DeepSeek Harness|\bDSH\b|plugin_manager/u)
+            expect(request?.messages.some(message => message.role === 'user'
+              && message.content.some(block => block.type === 'text' && block.text === question))).toBe(true)
+            await vi.waitFor(() => {
+              const titleRequest = adapter.requests.find(item => item.purpose === 'session-title')
+              expect(titleRequest?.system).toContain('DSH is a valid abbreviation for DCE SUPER HARNESS')
+            })
+          } finally {
+            await handle.dispose()
+          }
+        } finally {
+          await removeAdapter()
+        }
+      } finally {
+        await pilot.fiber.dispose()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reopens a stored nonstandard conversation under Standard', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-desktop-legacy-preset-'))
+    const overlay = join(REPO_ROOT, 'apps/desktop/resources/desktop-pilot.patch.yml')
+    try {
+      const pilot = await bootWeb(root, loadOverlayPatches('dsh-test', overlay), [], undefined, 'desktop')
+      try {
+        const sessionId = brandString<SessionId>('desktop-legacy-preset')
+        const old = await pilot.agents.create({ sessionId, meta: { cwd: root, agentPreset: 'cordis' } })
+        const retained = createUserMessage({
+          content: [{ type: 'text', text: '这条对话应当在升级后保留。' }], source: { kind: 'user' },
+        })
+        old.agent.session.append('user/message', retained, { surfaceOp: 'append' })
+        await old.dispose()
+        const lookup = pilot.typert.lookups.get('agent')
+        if (lookup === undefined) throw new Error('Missing Session activation lookup')
+        await lookup.resolve(sessionId)
+        const restored = pilot.agents.get(sessionId)
+        if (restored === undefined) throw new Error('Restored Session was not published')
+        expect(restored.session.header.agentPreset).toBe('cordis')
+        expect(pilot.agentPresets.composedPreset(restored.ctx)).toBe('standard')
+        expect(pilot.agentPresets.presetForSession(restored.session)).toBe('standard')
+        expect(restored.session.deriveMessages()).toContainEqual(retained)
+      } finally {
+        await pilot.fiber.dispose()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('enterprise Desktop model preferences', () => {
+  it('selects all configured LiteLLM aliases without a credential or a connection', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-desktop-litellm-'))
+    const overlay = join(REPO_ROOT, 'apps/desktop/resources/desktop-pilot.patch.yml')
+    const patches = loadOverlayPatches('dsh-test', overlay)
+    const models = ['dsv4', 'qwen3.8-27b', 'qwen35-9b']
+    const provider = 'dce-litellm'
+    try {
+      const host = await bootWeb(root, patches, [], undefined, 'desktop')
+      try {
+        const sessions = host.sessionController
+        const catalog = await host.modelController.catalog()
+        expect(catalog.default).toEqual({ provider: 'dce-gateway', model: 'mimo-v2.6-pro' })
+        expect(catalog.groups.find(group => group.id === provider)?.models.map(model => model.id)).toEqual(models)
+        const { sessionId } = await sessions.create({ cwd: root })
+        for (const model of models) {
+          await expect(sessions.setManagedModel({ sessionId, provider, model })).resolves.toEqual({ selected: { provider, model } })
+          expect(host.agents.get(sessionId)?.model.current()).toMatchObject({ provider, model })
+        }
+        const later = await sessions.create({ cwd: root })
+        expect(host.agents.get(later.sessionId)?.model.current()).toMatchObject({ provider, model: 'qwen35-9b' })
+      } finally {
+        await host.fiber.dispose()
+      }
+      const restarted = await bootWeb(root, patches, [], undefined, 'desktop')
+      try {
+        await restarted.agentDefaultModel.restoreManagedPreference()
+        expect(restarted.agentDefaultModel.currentSelection()).toEqual({ provider, model: 'qwen35-9b' })
+      } finally {
+        await restarted.fiber.dispose()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('applies a managed model to the next request, new Sessions, and the restarted Host', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-desktop-models-'))
+    const provider = 'model-settings-test'
+    const first = 'dsv4', second = 'qwen3.8-27b', third = 'qwen35-9b'
+    const overlay = join(REPO_ROOT, 'apps/desktop/resources/desktop-pilot.patch.yml')
+    const patches = [
+      ...loadOverlayPatches('dsh-test', overlay),
+      { id: 'agent-default-model', config: { provider, model: first, managedPreferenceFile: 'selected-model.json' } },
+    ]
+    const adapter = new class extends MinimalCompactionAdapter {
+      override listModels() {
+        return Promise.resolve([first, second, third].map(id => ({ provider, id, name: id })))
+      }
+    }()
+    try {
+      const host = await bootWeb(root, patches, [], undefined, 'desktop')
+      try {
+        const remove = host.llm.registerAdapter([provider], adapter)
+        try {
+          const sessions = host.sessionController
+          const { sessionId } = await sessions.create({ cwd: root })
+          const current = host.agents.get(sessionId)
+          if (current === undefined) throw new Error('Session did not start')
+          const send = async (text: string) => {
+            current.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+            await current.whenIdle()
+          }
+          await send('First turn')
+          const catalog = await host.modelController.catalog()
+          expect(catalog.managedSelection).toBe(true)
+          expect(catalog.groups.map(group => group.models.map(model => model.name))).toEqual([[first, second, third]])
+          await expect(sessions.setManagedModel({ model: 'unsupported', sessionId })).rejects.toThrow()
+          expect(host.agentDefaultModel.currentSelection().model).toBe(first)
+          await sessions.setManagedModel({ model: second, sessionId })
+          await send('Next turn')
+          expect(adapter.requests.filter(request => request.purpose === undefined).map(request => request.model))
+            .toEqual([first, second])
+          const later = await sessions.create({ cwd: root })
+          expect(host.agents.get(later.sessionId)?.model.current()).toMatchObject({ provider, model: second })
+          expect(JSON.parse(await readFile(join(root, 'profiles', 'desktop', 'selected-model.json'), 'utf8'))).toBe(second)
+        } finally {
+          await remove()
+        }
+      } finally {
+        await host.fiber.dispose()
+      }
+      const restarted = await bootWeb(root, patches, [], undefined, 'desktop')
+      try {
+        const remove = restarted.llm.registerAdapter([provider], adapter)
+        try {
+          await restarted.agentDefaultModel.restoreManagedPreference()
+          expect(restarted.agentDefaultModel.currentSelection()).toEqual({ provider, model: second })
+        } finally {
+          await remove()
+        }
+      } finally {
+        await restarted.fiber.dispose()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
 let ctx: Context
 beforeAll(async () => {
   ctx = await bootWeb(await mkdtemp(join(tmpdir(), 'dsh-web-presets-')))
@@ -482,8 +676,11 @@ describe('the shipped Web composition', () => {
       expect(assembly.sections).toEqual([
         { name: 'deployment:persona-prefix', order: 0, text: MINIMAL_PROMPT, complete: true },
       ])
-      expect(assembly.tools.map(tool => tool.name)).toEqual(['bash', 'read_image'])
-      expect(assembly.tools.find(tool => tool.name === 'bash')?.description).toBe(MINIMAL_BASH_DESCRIPTION)
+      const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
+      expect(assembly.tools.map(tool => tool.name)).toEqual([shell, 'read_image', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update', 'working_directory'])
+      const shellDescription = assembly.tools.find(tool => tool.name === shell)?.description
+      if (shell === 'pwsh') expect(shellDescription).toMatch(/^Run commands in a PowerShell shell/u)
+      else expect(shellDescription).toBe(MINIMAL_BASH_DESCRIPTION)
       expect(ctx.commands.find(handle.agent, 'goal')).toBeUndefined()
       // serviceFor reports preset-owned providers; unisolated consumers inherit the host fs.
       expect(ctx.agentPresets.serviceFor(handle.agent, 'fs')).toBeUndefined()

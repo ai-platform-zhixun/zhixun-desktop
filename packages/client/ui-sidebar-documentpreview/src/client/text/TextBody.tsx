@@ -1,6 +1,6 @@
 /** Plain source display for files without a more specific document renderer. */
 import type { ReactNode } from 'react'
-import type { DocumentPreviewProps } from '../document/contract.ts'
+import type { DocumentPreviewProps, DocumentTextPage } from '../document/contract.ts'
 import { linesOf } from './lines.ts'
 import css from '../TextPreview.module.css'
 
@@ -10,9 +10,17 @@ export function TextBody({ content, useTabInfo }: DocumentPreviewProps): ReactNo
   const params = tab.navigation.params
   const target = params !== undefined && 'line' in params ? params.line : undefined
   if (content.kind !== 'text') return null
+  return <TextPages pages={content.pages} target={target} />
+}
+
+/** Plain document pages without a navigation or Session dependency. */
+export function TextPages({ pages, target }: {
+  pages: readonly DocumentTextPage[]
+  target?: number | undefined
+}): ReactNode {
   return (
     <div className={css.textDocument} data-textpreview-plain>
-      {content.pages.map(page => (
+      {pages.map(page => (
         <pre key={page.offset} className={css.page} data-textpreview-page={page.offset}>
           {linesOf(page).map((text, index) => {
             const number = page.offset + index

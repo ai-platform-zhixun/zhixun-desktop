@@ -20,6 +20,7 @@ it.each(['system-bin', undefined])('dispatches with bundled pnpm when PATH is %s
 
   expect(runCli).toHaveBeenCalledExactlyOnceWith({
     manageDesktopProfile: true,
+    disablePluginManagement: false,
     packageManager: {
       command: process.execPath,
       args: ['--expose-internals', join(support, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')],

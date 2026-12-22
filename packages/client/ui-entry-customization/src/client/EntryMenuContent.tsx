@@ -14,6 +14,8 @@ export type EntryRegion = 'sidebar' | 'conversation' | 'rightbar'
 export interface EntryMenuInjected {
   /** Region of this registration; selects analytics attributes and the Creator prompt. */
   readonly region: EntryRegion
+  /** Enterprise desktop navigation uses a fixed set of shortcuts. */
+  readonly fixedSidebarLayout?: boolean
   readonly hooks: {
     /** Whether the Plugins page navigation service is present; the discovery row shows only while it is. */
     readonly pluginNavigation: HostObservable<boolean>
@@ -21,7 +23,7 @@ export interface EntryMenuInjected {
   /** Open the Plugins main list. */
   readonly browsePlugins: () => void
   /** Start a Creator draft with this region's prompt without sending it. */
-  readonly createPlugin: () => void
+  readonly createPlugin?: () => void
 }
 
 // The three region owners declare the same fields; the sidebar's slot names them.
@@ -36,8 +38,9 @@ type EntryMenuEntry = EntryMenuContentProps['entries'][number]
  * @param props - the entry, its region, and the region's dismissal, open, pin, and icon rendering.
  * @returns the entry row.
  */
-function EntryMenuRow({ entry, region, onDismiss, onOpen, onPinnedChange, t, renderFactorySlot }: {
+function EntryMenuRow({ entry, region, canPin, onDismiss, onOpen, onPinnedChange, t, renderFactorySlot }: {
   readonly entry: EntryMenuEntry
+  readonly canPin: boolean
   readonly region: EntryRegion
   readonly onDismiss: EntryMenuContentProps['onDismiss']
   readonly onOpen: EntryMenuContentProps['onOpen']
@@ -59,7 +62,7 @@ function EntryMenuRow({ entry, region, onDismiss, onOpen, onPinnedChange, t, ren
         {entry.active === true && <IconCheckOutlineRegular size={16} className={css.activeMark} />}
       </span>
     </MenuItemButton>
-    {region === 'sidebar' && <span className={css.pinAnchor}>
+    {canPin && <span className={css.pinAnchor}>
       <Tooltip label={t('pinTooltip')} side="bottom" align="end" delayMs={500} portal>
         <Button size="sm" role="menuitem" className={css.pinButton} aria-label={t('pin', { name: entry.label })}
           onClick={pin}>
@@ -76,22 +79,23 @@ function EntryMenuRow({ entry, region, onDismiss, onOpen, onPinnedChange, t, ren
  * @returns Menu rows for the region's More menu.
  */
 export function EntryMenuContent({
-  entries, onOpen, onPinnedChange, region, onDismiss, usePluginNavigation, browsePlugins, createPlugin, t, renderFactorySlot,
+  entries, onOpen, onPinnedChange, region, fixedSidebarLayout, onDismiss, usePluginNavigation, browsePlugins, createPlugin, t, renderFactorySlot,
 }: EntryMenuContentProps) {
   const moreEntries = region === 'sidebar' ? entries.filter(entry => !entry.pinned) : region === 'conversation' ? entries : []
-  const browsable = usePluginNavigation(present => present)
+  const canPin = region === 'sidebar' && !fixedSidebarLayout
+  const browsable = usePluginNavigation(present => present) && !fixedSidebarLayout
   const install = useCallback((): void => { onDismiss(); browsePlugins() }, [browsePlugins, onDismiss])
-  const create = useCallback((): void => { onDismiss(); createPlugin() }, [createPlugin, onDismiss])
+  const create = useCallback((): void => { onDismiss(); createPlugin?.() }, [createPlugin, onDismiss])
   return <>
-    {moreEntries.map(entry => <EntryMenuRow key={entry.id} entry={entry} region={region} onDismiss={onDismiss}
+    {moreEntries.map(entry => <EntryMenuRow key={entry.id} entry={entry} region={region} canPin={canPin} onDismiss={onDismiss}
       onOpen={onOpen} onPinnedChange={onPinnedChange} t={t} renderFactorySlot={renderFactorySlot} />)}
     {browsable && <MenuItemButton separatorBefore={moreEntries.length > 0} icon={<IconPluginPinwheelOutlineRegular size={16} />}
       onSelect={install}>
       {t('install')}
     </MenuItemButton>}
-    <MenuItemButton icon={<IconPlusOutlineRegular size={16} />} separatorBefore={!browsable && moreEntries.length > 0}
+    {!fixedSidebarLayout && createPlugin !== undefined && <MenuItemButton icon={<IconPlusOutlineRegular size={16} />} separatorBefore={!browsable && moreEntries.length > 0}
       onSelect={create}>
       {t('create')}
-    </MenuItemButton>
+    </MenuItemButton>}
   </>
 }

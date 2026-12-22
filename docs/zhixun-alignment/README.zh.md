@@ -19,7 +19,7 @@
 | 插件能否独立运行、依赖谁 | [插件装配与接口边界](plugin-contracts.zh.md)与[工作台生命周期](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md) |
 | 哪些实际通过了 | [验收记录](verification.zh.md)，区分历史证据、当前采集、候选包和上线结果 |
 | 新增、修改、退役时怎么登记 | [维护约定与核查命令](maintenance.zh.md) |
-| 如果以后批准升级，先查什么 | [升级前复核](upgrade-runbook.zh.md)，原[匹配方案](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)中的升级步骤暂停 |
+| 新版改了什么，如何比对 | [桌面升级记录](desktop-rc2.zh.md) · [下一轮复核](upgrade-runbook.zh.md) |
 
 ## 两种查法
 

@@ -263,6 +263,35 @@ describe('ui-settings-general apply', () => {
     expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-channel-toast')).toBe(false)
   })
 
+  it('keeps a compact General section on the Windows pilot', async ({ mock, start }) => {
+    const marker = document.createElement('meta')
+    marker.name = 'dsh-desktop-pilot-version'
+    marker.content = '0.1.0'
+    document.head.append(marker)
+    const readChannel = vi.fn<DesktopChannelBridge['get']>(async () => ({
+      channel: 'nightly', unlocked: true, changing: false,
+    }))
+    const channels: DesktopChannelBridge = {
+      get: readChannel, unlockNightly: vi.fn(), set: vi.fn<DesktopChannelBridge['set']>(), subscribe: () => () => {},
+    }
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, updates: {
+      status: async () => ({ phase: 'idle' }), subscribe: () => () => {}, channels,
+    } })
+    onTestFinished(() => { marker.remove(); vi.unstubAllGlobals() })
+
+    const { c } = await client(mock, start, true)
+    expect(c.ctx.locale.getSnapshot().active).toBe('zh')
+    expect(ownEntries(c, 'settings.action')).toEqual([])
+    const rows = c.ctx.slots.entries('settings.general.item')
+    expect(rows.map(row => row.options.id)).not.toContain('language')
+    const updates = c.ctx.slots.entries('settings.general.group.updates.item')
+    expect(updates.map(row => row.options.id)).not.toContain('desktop-update-channel')
+    expect(readChannel).not.toHaveBeenCalled()
+    const version = updates.find(row => row.options.id === 'current-version')?.inject?.()
+    expect(version).toMatchObject({ displayVersion: 'v 0.1.0' })
+    expect(version).not.toHaveProperty('unlock')
+  }, COLD_BOOT_TIMEOUT_MS)
+
   it('the nav label thunk follows the active locale without re-registration', async ({ mock, start }) => {
     const { c, settings } = await client(mock, start)
     const english = localeView('en', 1)

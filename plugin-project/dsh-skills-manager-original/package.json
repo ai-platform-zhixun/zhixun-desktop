@@ -1,0 +1,109 @@
+{
+  "name": "@michengai/dsh-skills-manager",
+  "version": "0.1.0",
+  "description": "智询本地技能管理",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "MichengAI"
+  },
+  "type": "module",
+  "packageManager": "pnpm@11.22.0",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json",
+    "./icon": "./dist/assets/icon.svg",
+    "./locale/*.json": "./dist/assets/locale/*.json"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/assets",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zhixun.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ],
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "build:office": "node scripts/build-office-baseline.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/zhixun-offline.test.mjs test/api-base.test.mjs test/core-test.mjs test/route-lifecycle.test.mjs test/zhixun-library.test.mjs",
+    "verify": "npm run build && npm test && node test/build-test.mjs && node test/pack-test.mjs",
+    "pack:check": "npm pack --dry-run --json",
+    "prepack": "npm run typecheck && npm run build",
+    "test:compat": "node scripts/test-host-compatibility.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1 <5.0.0",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-host-webserver": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-session": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-skill": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-skill-office": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-web-app": ">=0.2.2-rc.1 <0.3.0-0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.0-alpha.2",
+    "@deepseek-ai/dsh-client-locale": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-slots": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-host-webserver": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-scope": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-session": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-skill": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-skill-office": "link:../../packages/skill/skill-office",
+    "@deepseek-ai/dsh-tools": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-web-app": "0.2.3-alpha.3",
+    "@types/node": "22.20.4",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "esbuild": "0.25.0",
+    "react": "^18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.9.3",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "skill",
+    "skills",
+    "agent",
+    "agent-skills",
+    "ai-agent",
+    "cordis"
+  ],
+  "dependencies": {
+    "fflate": "0.8.3"
+  },
+  "icon": "./dist/assets/icon.svg"
+}

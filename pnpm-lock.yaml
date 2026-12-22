@@ -989,6 +989,18 @@ importers:
 
   apps/desktop-host:
     dependencies:
+      '@deepseek-ai/dsh-settings':
+        specifier: 'workspace:*'
+        version: link:../../packages/settings/settings
+      '@deepseek-ai/dsh-credentials':
+        specifier: 'workspace:*'
+        version: link:../../packages/credentials/credentials
+      '@deepseek-ai/dsh-api-gateway':
+        specifier: 'workspace:*'
+        version: link:../../packages/api/gateway
+      '@deepseek-ai/dsh-agent-default-model':
+        specifier: 'workspace:*'
+        version: link:../../packages/core/agent-default-model
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../vendor/cordis
@@ -1038,9 +1050,6 @@ importers:
       '@deepseek-ai/dsh-agent-loop-testkit':
         specifier: workspace:*
         version: link:../../packages/test-support/agent-loop-testkit
-      '@deepseek-ai/dsh-api-gateway':
-        specifier: workspace:*
-        version: link:../../packages/api/gateway
       '@deepseek-ai/dsh-api-remote-access':
         specifier: workspace:*
         version: link:../../packages/api/remote-access
@@ -7460,6 +7469,12 @@ importers:
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
     devDependencies:
+      '@deepseek-ai/dsh-client-ui-session':
+        specifier: 'workspace:*'
+        version: link:../ui-session
+      '@deepseek-ai/dsh-api-session-controller':
+        specifier: 'workspace:*'
+        version: link:../../api/session-controller
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
@@ -8748,6 +8763,9 @@ importers:
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
     devDependencies:
+      '@deepseek-ai/dsh-client-ui-settings':
+        specifier: 'workspace:*'
+        version: link:../ui-settings
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
@@ -10774,6 +10792,9 @@ importers:
 
   packages/core/agent-default-model:
     dependencies:
+      '@deepseek-ai/dsh-atomic-write':
+        specifier: 'workspace:*'
+        version: link:../../util/atomic-write
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
@@ -11393,6 +11414,12 @@ importers:
 
   packages/document/office-kit:
     dependencies:
+      saxes:
+        specifier: 6.0.0
+        version: 6.0.0
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
@@ -11446,6 +11473,12 @@ importers:
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
     devDependencies:
+      '@deepseek-ai/dsh-tool-present':
+        specifier: 'workspace:*'
+        version: link:../../deliverables/tool-present
+      '@deepseek-ai/dsh-sandbox-policy':
+        specifier: 'workspace:*'
+        version: link:../../sandbox/sandbox-policy
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis

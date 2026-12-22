@@ -71,6 +71,8 @@ export async function executeToolBatch(input: ToolBatchInput, pipeline: ToolExec
       },
     }))
 
+    const batchNames = Object.freeze(planned.map(({ exec }) => exec.name))
+    for (const call of planned) call.exec = { ...call.exec, batchNames }
     let next = 0
     let concluded = false
     while (next < planned.length) {

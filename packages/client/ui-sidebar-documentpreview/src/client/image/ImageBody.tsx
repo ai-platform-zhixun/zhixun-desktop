@@ -122,15 +122,15 @@ export function ImageBody(props: ImageBodyProps): ReactNode {
 }
 
 /** SVG stays in the browser's static image mode because its bytes only reach an img Blob URL. */
-function LoadedImage({
+export function LoadedImage({
   url, name, file, resourceAddress, preference, onPreference, labels, signal, scrollportRef, t, fileDrag, contextMenuProps,
 }: {
-  readonly contextMenuProps: ContextMenuTriggerProps
-  readonly fileDrag: ImageBodyInjected['fileDrag']
+  readonly contextMenuProps?: ContextMenuTriggerProps
+  readonly fileDrag?: ImageBodyInjected['fileDrag']
   readonly url: string
   readonly name: string
-  readonly file: File
-  readonly resourceAddress: string
+  readonly file?: File
+  readonly resourceAddress?: string
   readonly preference: ZoomPreference
   readonly onPreference: (preference: ZoomPreference) => void
   readonly labels: ZoomLabels
@@ -150,6 +150,12 @@ function LoadedImage({
     setState('ready')
   }, [])
   const handleError = useCallback((): void => { setState('failed') }, [])
+  const imageProps = {
+    ref: attachImage, className: css.image, src: url, alt: t('preview', { name }),
+    decoding: 'async' as const, referrerPolicy: 'no-referrer' as const,
+    onLoad: handleLoad,
+    onError: handleError,
+  }
   return <ZoomViewport
     preference={preference}
     intrinsicWidth={width}
@@ -164,21 +170,10 @@ function LoadedImage({
       {state === 'failed' && <p className={css.status} role="alert">{t('failed')}</p>}
       <div className={`${css.surface} ${zoomSurfaceClass}`} data-document-zoom-surface
         style={{ '--document-zoom-width': `${width ?? 0}px` } as CSSProperties} hidden={state !== 'ready'}>
-        <DraggableImage
-          fileDrag={fileDrag}
-          {...contextMenuProps}
-          resourceAddress={resourceAddress}
-          ref={attachImage}
-          className={css.image}
-          src={url}
-          alt={t('preview', { name })}
-          decoding="async"
-          name={name}
-          original={file}
-          referrerPolicy="no-referrer"
-          onLoad={handleLoad}
-          onError={handleError}
-        />
+        {file && fileDrag && resourceAddress ? <DraggableImage
+          {...imageProps} {...contextMenuProps} fileDrag={fileDrag} resourceAddress={resourceAddress}
+          name={name} original={file}
+        /> : <img {...imageProps} draggable={false} />}
       </div>
     </div>
   </ZoomViewport>

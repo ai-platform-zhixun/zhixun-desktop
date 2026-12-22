@@ -325,6 +325,36 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     })
   }
 
+  /**
+   * Clear the deleted Session's documents and invalidate outstanding search cursors.
+   * @param sessionId - deleted Session identity.
+   * @returns when the index transaction commits.
+   */
+  override async forgetDeletedSession(sessionId: SessionId): Promise<void> {
+    if (this.config.openAt === 'never') return
+    await this._serialized(undefined, async () => {
+      await this._ensureReady(undefined)
+      const db = this._requireDb()
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const persisted = db.prepare('SELECT 1 FROM persisted_sessions WHERE id = ?').get(sessionId) !== undefined
+        const live = db.prepare('SELECT 1 FROM temp.live_sessions WHERE id = ?').get(sessionId) !== undefined
+        if (persisted) {
+          this._deleteSession('persisted', sessionId)
+          db.exec('UPDATE search_state SET global_generation = global_generation + 1 WHERE singleton = 1')
+        }
+        if (live) this._deleteSession('live', sessionId)
+        db.exec('COMMIT')
+        if (persisted || live) this._globalGeneration += 1
+      } catch (error: unknown) {
+        try { db.exec('ROLLBACK') } catch (rollback: unknown) {
+          throw new AggregateError([error, rollback], 'Session search cleanup and rollback failed')
+        }
+        throw error
+      }
+    })
+  }
+
   /** Close the database after every accepted operation reaches quiescence. */
   close(): Promise<void> {
     this._closePromise ??= this._close()

@@ -2,6 +2,8 @@
 
 English | [中文](verification.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Versions](versions.md) · [Scenarios](parity-cases.md)
 
 ## 2026-12-22 inventory

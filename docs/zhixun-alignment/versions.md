@@ -2,6 +2,8 @@
 
 English | [中文](versions.zh.md)
 
+Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+
 [Index](README.md) · [Features](product-capabilities.md) · [Verification](verification.md)
 
 ## Reference versions

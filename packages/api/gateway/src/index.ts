@@ -37,6 +37,7 @@ import {
 import type {
   InvokeRemoteRequest,
   PendingRemoteEventInfo,
+  RemoteInvocationGuard,
   TypertGateway,
   TypertGatewayErrorCode,
   TypertGatewayWireStream,
@@ -235,6 +236,7 @@ export class TypertGatewayService extends Service implements TypertGateway {
   }
 
   private srcClaims: ReadonlySet<string> | undefined
+  private readonly invocationGuards = new Set<RemoteInvocationGuard>()
   private remoteEvents: RegisteredRemoteEventSource | undefined
   private readonly remoteEventClients = new Map<RemoteEventClientId, RemoteEventClient>()
   private readonly pendingRemoteEvents = new Map<RemoteEventId, PendingRemoteEvent>()
@@ -299,6 +301,12 @@ export class TypertGatewayService extends Service implements TypertGateway {
         }
       }, 'api-gateway: application readiness')
     })
+  }
+
+  /** Install a guard shared by all Remote carriers and owner calls. */
+  registerInvocationGuard(guard: RemoteInvocationGuard): () => void {
+    this.invocationGuards.add(guard)
+    return () => { this.invocationGuards.delete(guard) }
   }
 
   /**
@@ -798,6 +806,14 @@ export class TypertGatewayService extends Service implements TypertGateway {
         throw new RemoteError('remote-access/denied', `remote access: ${endpoint}: access denied (${decision.reason})`, {
           action: endpoint,
           reason: decision.reason,
+        })
+      }
+    }
+    for (const guard of this.invocationGuards) {
+      const reason = await guard(endpoint, validated)
+      if (reason !== undefined) {
+        throw new RemoteError('remote-access/denied', `remote access: ${endpoint}: access denied (${reason})`, {
+          action: endpoint, reason,
         })
       }
     }

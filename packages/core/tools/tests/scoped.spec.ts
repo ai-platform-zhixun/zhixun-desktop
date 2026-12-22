@@ -751,3 +751,27 @@ describe('scoped execution dispatch', () => {
     ]))
   })
 })
+
+it('passes only detached normalized arguments through policy, preserving the model call and batch snapshot', async () => {
+  const ctx = await mount()
+  try {
+    const seen: unknown[] = []
+    const normalizer = vi.fn((args: unknown, names: readonly string[]) => {
+      expect(Object.isFrozen(names)).toBe(true)
+      expect(names).toEqual(['draft', 'confirm'])
+      return { design: JSON.parse((args as { design: string }).design) }
+    })
+    ctx.tools.register({ ...tool('draft'), normalizeArguments: normalizer })
+    ctx.tools.register(tool('confirm'))
+    ctx.tools.guard(exec => { seen.push(exec.arguments) })
+    const raw = JSON.stringify({ design: JSON.stringify({ region: 'a' }) })
+    const calls = [
+      { type: 'tool-call' as const, name: 'draft', id: brandString<ToolCallId>('a'), arguments: raw },
+      { type: 'tool-call' as const, name: 'confirm', id: brandString<ToolCallId>('b'), arguments: '{}' },
+    ]
+    await ctx.tools.execute({ calls, signal: testToolSignal })
+    expect(normalizer).toHaveBeenCalledOnce()
+    expect(seen).toEqual([{ design: { region: 'a' } }, {}])
+    expect(calls[0]?.arguments).toBe(raw)
+  } finally { await ctx.fiber.dispose() }
+})

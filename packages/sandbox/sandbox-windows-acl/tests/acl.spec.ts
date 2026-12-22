@@ -26,6 +26,9 @@ const isWin32 = process.platform === 'win32'
 
 /** FILE_READ_DATA (winnt.h line ~5895): the harmless mask the explicit test ACE grants. */
 const FILE_READ_DATA = 0x0001
+const OWNER_SECURITY_INFORMATION = 0x00000001
+const PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+const WRITE_OWNER = 0x00080000
 
 /** koffi SID layout: revision@0, subAuthorityCount@1, identifierAuthority@2 (6 bytes, big-endian), subAuthority@8. */
 const SID_STRUCT = koffi.struct('DSH_ACL_SPEC_SID', {
@@ -202,6 +205,39 @@ function readTypedAces(api: Win32Bindings, path: string): TypedAce[] {
   }
 }
 
+function setOwnerAccess(api: Win32Bindings, dir: string, mask: number, explicitDeny = false): string {
+  const ownerSlot = allocPtrSlot()
+  const descriptorSlot = allocPtrSlot()
+  const readStatus = api.getNamedSecurityInfoW(
+    dir, abi.SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION,
+    ownerSlot, allocPtrSlot(), allocPtrSlot(), allocPtrSlot(), descriptorSlot,
+  )
+  expect(readStatus).toBe(0)
+  const owner = decodePtr(ownerSlot)!
+  const descriptor = decodePtr(descriptorSlot)!
+  const aclSlot = allocPtrSlot()
+  try {
+    const allow = buildExplicitAccess(owner, abi.GRANT_ACCESS, mask)
+    const entries = explicitDeny
+      ? Buffer.concat([buildExplicitAccess(owner, abi.DENY_ACCESS, WRITE_OWNER, 0), allow])
+      : allow
+    expect(api.setEntriesInAclW(entries.length / abi.EXPLICIT_ACCESS_W_SIZE, entries, null, aclSlot)).toBe(0)
+    const acl = decodePtr(aclSlot)!
+    try {
+      expect(api.setNamedSecurityInfoW(
+        dir, abi.SE_FILE_OBJECT,
+        (abi.DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION) >>> 0,
+        null, null, acl, null,
+      )).toBe(0)
+    } finally {
+      api.localFree(acl)
+    }
+    return sidString(koffi.decode(owner, SID_STRUCT) as SidLayout)
+  } finally {
+    api.localFree(descriptor)
+  }
+}
+
 describe.skipIf(!isWin32)('ACL editing', () => {
   const scratchDirs: string[] = []
   afterEach(() => {
@@ -213,6 +249,96 @@ describe.skipIf(!isWin32)('ACL editing', () => {
     scratchDirs.push(dir)
     return dir
   }
+
+  it('grants and revokes confined writes on an ordinary caller-owned directory without giving its owner persistent WRITE_OWNER', async () => {
+    const api = await win32()
+    const dir = scratch()
+    const ownerSid = setOwnerAccess(api, dir, abi.FILE_ALL_ACCESS & ~WRITE_OWNER)
+    const child = join(dir, 'existing-child')
+    mkdirSync(child)
+    const lowSid = lowLabelSid(api)
+    const world = worldSid(api)
+    const capabilitySid = sidFromString(api, 'S-1-4-4242-31')
+    const ownerAccess = () => readTypedAces(api, dir).filter(ace => ace.sid === ownerSid)
+    const before = ownerAccess()
+    try {
+      expect(before).toHaveLength(1)
+      expect(before[0]!.mask & WRITE_OWNER).toBe(0)
+      grantWrite(api, dir, capabilitySid, lowSid, world)
+      expect(ownerAccess()).toEqual(before)
+      expect(readLabelAces(api, dir)).toEqual([
+        { sid: 'S-1-16-4096', mask: abi.SYSTEM_MANDATORY_LABEL_NO_WRITE_UP },
+      ])
+      expect(readTypedAces(api, dir).some(ace => ace.sid === 'S-1-4-4242-31' && ace.mask === abi.GRANT_MASK)).toBe(true)
+      expect(readTypedAces(api, child)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ sid: 'S-1-4-4242-31', mask: abi.GRANT_MASK }),
+      ]))
+      expect(readTypedAces(api, child).filter(ace => ace.sid === ownerSid)
+        .every(ace => (ace.mask & WRITE_OWNER) === 0)).toBe(true)
+      expect(revokeWrite(api, dir, capabilitySid)).toBe(true)
+      expect(ownerAccess()).toEqual(before)
+      expect(readLabelAces(api, dir)).toEqual([])
+    } finally {
+      api.localFree(capabilitySid)
+      api.localFree(world)
+      api.localFree(lowSid)
+    }
+  })
+
+  it('preserves an existing WRITE_OWNER denial and does not provision a write grant', async () => {
+    const api = await win32()
+    const dir = scratch()
+    setOwnerAccess(api, dir, abi.FILE_ALL_ACCESS & ~WRITE_OWNER, true)
+    const before = readTypedAces(api, dir)
+    const capabilitySid = sidFromString(api, 'S-1-4-4242-32')
+    const lowSid = lowLabelSid(api)
+    const world = worldSid(api)
+    const apply = vi.spyOn(api, 'setNamedSecurityInfoW')
+    try {
+      expect(() => grantWrite(api, dir, capabilitySid, lowSid, world)).toThrow(/Win32 5/)
+      expect(apply).toHaveBeenCalledTimes(1)
+      expect(readTypedAces(api, dir)).toEqual(before)
+      expect(readLabelAces(api, dir)).toEqual([])
+    } finally {
+      apply.mockRestore()
+      api.localFree(capabilitySid)
+      api.localFree(world)
+      api.localFree(lowSid)
+    }
+  })
+
+  it('restores the original DACL when the label update fails after a temporary WRITE_OWNER grant', async () => {
+    const api = await win32()
+    const dir = scratch()
+    const ownerSid = setOwnerAccess(api, dir, abi.FILE_ALL_ACCESS & ~WRITE_OWNER)
+    const before = readTypedAces(api, dir)
+    const child = join(dir, 'existing-child')
+    mkdirSync(child)
+    const beforeChild = readTypedAces(api, child)
+    const capabilitySid = sidFromString(api, 'S-1-4-4242-33')
+    const lowSid = lowLabelSid(api)
+    const world = worldSid(api)
+    const applySecurity = api.setSecurityInfo
+    const apply = vi.spyOn(api, 'setSecurityInfo').mockImplementation((...args) => {
+      if ((args[2] & abi.LABEL_SECURITY_INFORMATION) !== 0) {
+        expect(readTypedAces(api, child).some(ace => ace.sid === ownerSid && (ace.mask & WRITE_OWNER) !== 0)).toBe(true)
+        return 87
+      }
+      return applySecurity(...args)
+    })
+    try {
+      expect(() => grantWrite(api, dir, capabilitySid, lowSid, world)).toThrow(/Win32 87/)
+      expect(apply).toHaveBeenCalledTimes(3)
+      expect(readTypedAces(api, dir)).toEqual(before)
+      expect(readTypedAces(api, child)).toEqual(beforeChild)
+      expect(readLabelAces(api, dir)).toEqual([])
+    } finally {
+      apply.mockRestore()
+      api.localFree(capabilitySid)
+      api.localFree(world)
+      api.localFree(lowSid)
+    }
+  })
 
   it('the ambient-delete deny inherits to subdirectories only, never onto files', async () => {
     // FILE_DELETE_CHILD is meaningless on a file and 0x40 is part of
@@ -339,6 +465,7 @@ describe.skipIf(!isWin32)('ACL editing', () => {
   it('grantWrite is idempotent: a second grant over the standing exact ACE, deny, and label skips the SetNamedSecurityInfoW apply (no eager full-tree re-propagation)', async () => {
     const api = await win32()
     const dir = scratch()
+    setOwnerAccess(api, dir, abi.FILE_ALL_ACCESS)
     const capabilitySid = sidFromString(api, 'S-1-4-4242-2')
     const lowSid = lowLabelSid(api)
     const world = worldSid(api)

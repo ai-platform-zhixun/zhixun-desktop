@@ -2,6 +2,8 @@
 
 [English](base-customizations.md) | 中文
 
+本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [插件能力清单](plugin-capabilities.zh.md) · [宿主接口清单](host-interfaces.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
 
 按动作查底座和配套服务。本表记录 DSH 0.2.2-rc.5 上的原行为，独立检出正在适配 0.3.0-rc.2。Web 单独跟踪 release-0.0.1。每行是一处配置、控制条件或需要复核的行为。配置指选值，关闭指停用组件、服务或调用，屏蔽指限制界面或某一入口，修改指改变流程，新增指补充能力，替换指由智询接管。动作描述智询当前做法。没有官方逐行证据时，不能反推原版默认值。
@@ -265,7 +267,7 @@
 | F194 | B01 | 修改 | `desktop/packages/document/tool-office/src/index.ts` | `office_workbook_query` | 工作簿查询，复核原表地址与公式 |
 | F195 | B02 | 新增 | `desktop/packages/document/office-kit/src/index.ts` | `DSH_ZHIXUN_USER_FONTS` | Windows 受限目录模式下复用有效本机字体路径，查离线显示 |
 | F196 | B03 D03 | 配置 | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `pluginVersions` | 基础办公单列六包，技能管理要求 0.1.3，须与标准清单 0.1.0 分开验证 |
-| F197 | B03 | 配置 | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `officeVersions` | office 为 0.1.9，office-docx、office-pptx、office-xlsx 各为 0.1.0，核对摘要 |
+| F197 | B03 | 配置 | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `officeVersions` | 旧版 0.1.9 和 0.1.0。新版 office 0.1.10，office-docx、office-pptx、office-xlsx 各为 0.1.1，核对摘要 |
 | F198 | C03 | 修改 | `desktop/packages/skill/tool-workspace-dependencies/src/mimo-media.ts` | `media` | 媒体工具依赖，复查不可用时错误 |
 | F199 | C03 | 修改 | `desktop/packages/subagent/subagent/src/child-agent.ts` | `child` | 子任务上下文，核对工具和身份范围 |
 | F200 | C04 | 修改 | `desktop/packages/mcp/mcp-manager/src/index.ts` | `enabled` | 按服务器启停，分别验证普通连接和独立测试 |
@@ -383,3 +385,7 @@
 | F282 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_EDITOR_ORIGIN` | 开发监听要求编辑器与主站来源齐全，缺项报错 |
 | F283 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WORKSPACE_ID` | 开发工作区缺省 default，测隔离 |
 | F284 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WEB_CONFIG` | 可选配置映射文档和实例，引用未知主体应终止 |
+| F285 | C02 C01 A10 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `models/initializeDefaultModel` | 拒绝新模型默认值写入，保留 F083 旧入口限制 |
+| F286 | C01 A10 | 屏蔽 | `desktop/packages/boot/config-editor/src/index.ts` | `context.managed ? []` | 受管配置编辑器忽略个人主目录补丁，允许保存白名单偏好 |
+| F287 | D03 | 校验 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `verifiedBytes` | 试点输入与锁定摘要不符时拒绝组装 |
+| F288 | T02 A08 | 校验 | `desktop/packages/client/tsdown.client.ts` | `dsh-client-bundle-externals` | 只允许已声明模块或实际生成的分块。源码预览的中间 CSS 留给外层打包检查 |

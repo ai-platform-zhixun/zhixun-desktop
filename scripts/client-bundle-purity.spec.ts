@@ -158,6 +158,22 @@ const unusedRequire = Object.assign((specifier: string): never => {
   asset: (reference: string): string => reference,
 })
 
+describe('client factory dependency resolution', () => {
+  it('rejects a missing inline dependency before emitting a factory', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-client-inline-missing-'))
+    onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
+    const entry = join(root, 'lib/types/client/index.js')
+    mkdirSync(dirname(entry), { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: REQUESTING_PACKAGE, type: 'module' }))
+    writeFileSync(entry, "export { brandString } from '@deepseek-ai/dsh-brand'\n")
+    const [config] = clientConfigs(root)
+    if (config === undefined) throw new Error('client config missing')
+
+    await expect(clientChunkOutput(root, config, 'client.js'))
+      .rejects.toThrow(/unresolved or undeclared external "@deepseek-ai\/dsh-brand"/)
+  })
+})
+
 describe('statically linked client build modes', () => {
   it.each([
     { label: 'defaults to production', mode: undefined, expectedMode: 'production', frozen: false },

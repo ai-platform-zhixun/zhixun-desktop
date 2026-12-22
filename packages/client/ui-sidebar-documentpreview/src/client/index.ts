@@ -45,6 +45,7 @@ import { apply as registerExcel } from './excel/index.ts'
 import type { SyncedConfig } from '@deepseek-ai/dsh-client-config/types'
 import type { DocumentPreviewConfig } from '../types.ts'
 import { EXCEL_DEFAULTS, OFFICE_DEFAULTS } from '../defaults.ts'
+import { PanelDocumentPreview } from './PanelDocumentPreview.tsx'
 
 // Values stay package-private unless another package needs them; the plugin
 // surface is `apply`, `inject`, and the store factory another registration may
@@ -157,6 +158,10 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title', key: summaryId, locale: 'documentMarkdown',
   }, SummaryTitle)), 'ui-sidebar-documentpreview: summary title')
+  ctx.effect(() => ctx.slots.inject('rightbar.document', () => ctx.slots.register({
+    name: 'rightbar.document', locale: 'sidebarPdf',
+    inject: () => ({ imageText: ctx.locale.bind('sidebarImage'), officeText: ctx.locale.bind('sidebarOffice') }),
+  }, PanelDocumentPreview)), 'ui-sidebar-documentpreview: foreground panel documents')
 }
 
 export type { OfficeBodyProps } from './office/OfficeBody.tsx'

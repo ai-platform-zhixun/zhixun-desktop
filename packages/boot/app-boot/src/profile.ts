@@ -98,6 +98,13 @@ export interface Profile {
   patches: PatchOptions[]
   /** Selected bundles that contributed no layer, in `dsh.profile.bundles` order, with why. */
   skippedBundles: SkippedBundle[]
+  managed?: ManagedProfile
+}
+
+/** Installation-selected bundles and profile rows whose personal configuration can be saved. */
+export interface ManagedProfile {
+  bundles: readonly string[]
+  settings: readonly string[]
 }
 
 /** A selected bundle the profile could not load, or whose own DSH requirements the profile does not exempt. */
@@ -418,20 +425,24 @@ export async function createRuntimeResolution(
 ): Promise<ProfileRuntimeResolution> {
   const { installAnchor, profile, home = resolveDshHome() } = options
   const profilesDir = join(home, PROFILES_DIR)
-  const manifest = readOptionalProfileManifest(profile)
+  const managed = profile?.managed
+  const userProfile = managed === undefined ? profile : undefined
+  const manifest = readOptionalProfileManifest(userProfile)
   const { packageNames, packageDirs, declarers, versions } = collectInstallationScopePackages(
     installAnchor, new Set(profile?.skippedBundles.map(skipped => skipped.packageName)),
   )
   const profileDeclarers = new Map<string, string>()
   const profileVersions = new Map<string, string | undefined>()
-  const localPackageNames = profile === undefined ? [] : installedProfilePackageNames(profile, manifest)
+  const localPackageNames = userProfile === undefined ? [] : installedProfilePackageNames(userProfile, manifest)
   const profilePackages: ReadonlyMap<string, string> = profile === undefined
     ? new Map<string, string>()
-    : collectProfileScopePackages(profile, packageNames, profileDeclarers, profileVersions)
-  const linkedRoots = profile === undefined ? [] : linkedProfileRoots(profile, profilesDir)
+    : managed === undefined
+      ? collectProfileScopePackages(profile, packageNames, profileDeclarers, profileVersions)
+      : dependencyClosure(profile.layers.map(layer => join(layer.packageDir, 'package.json')), packageNames, profileDeclarers, profileVersions)
+  const linkedRoots = userProfile === undefined ? [] : linkedProfileRoots(userProfile, profilesDir)
   const bundlePlugins = profile === undefined ? { plugins: [], warnings: [] } : mergeBundlePlugins(profile)
   // The Promise return type is the pre-stable API; construction has no asynchronous step.
-  return await Promise.resolve(new ProfileRuntimeResolution({ installAnchor, profileDir: profile?.dir, home }, {
+  return await Promise.resolve(new ProfileRuntimeResolution({ installAnchor, profileDir: profile?.dir, home, managed }, {
     profilesDir,
     profileDir: profile?.dir,
     localPackageNames: Object.freeze(localPackageNames),
@@ -443,7 +454,7 @@ export async function createRuntimeResolution(
       })),
       ...[...profilePackages].map(([name, packageDir]) => Object.freeze({
         name, packageDir, version: profileVersions.get(name),
-        declarer: profileDeclarers.get(name) as string, scope: 'profile' as const,
+        declarer: profileDeclarers.get(name) as string, scope: managed === undefined ? 'profile' : 'installation',
       })),
     ]),
     bundlePlugins: Object.freeze(bundlePlugins.plugins),
@@ -520,6 +531,7 @@ interface ResolutionSource {
   installAnchor: string
   home: string
   profileDir: string | undefined
+  managed?: ManagedProfile | undefined
 }
 
 /**
@@ -561,10 +573,10 @@ export class ProfileRuntimeResolution implements RuntimeResolution {
    * @returns a new resolution for the latest generation.
    */
   computeLatestResolution(): Promise<ProfileRuntimeResolution> {
-    const { installAnchor, home, profileDir } = this.#source
+    const { installAnchor, home, profileDir, managed } = this.#source
     return createRuntimeResolution({
       installAnchor, home,
-      ...profileDir === undefined ? {} : { profile: loadProfileDirectory('dsh', profileDir, installAnchor) },
+      ...profileDir === undefined ? {} : { profile: loadProfileDirectory('dsh', profileDir, installAnchor, { managed }) },
     })
   }
 }
@@ -764,6 +776,26 @@ export function resolveBundleDir(
   )
 }
 
+/** Keep only plain configuration values for the deployment's editable rows.
+ * @param patches Parsed user-profile patches.
+ * @param managed The installation's bundle and personal-settings policy.
+ * @returns Configuration-only patches admitted by that policy.
+ */
+export function managedProfilePatches(patches: readonly PatchOptions[], managed: ManagedProfile): PatchOptions[] {
+  return patches.flatMap((patch) => {
+    if (patch.id === undefined || !managed.settings.includes(patch.id) || patch.insert !== undefined
+      || !Object.hasOwn(patch, 'config') || !isPlainConfig(patch.config)) return []
+    return [{ id: patch.id, config: patch.config }]
+  })
+}
+
+function isPlainConfig(value: unknown, seen = new Set<object>()): boolean {
+  if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) return true
+  if (typeof value !== 'object' || '__jsExpr' in value || seen.has(value)) return false
+  seen.add(value)
+  return Object.values(value).every(item => isPlainConfig(item, seen))
+}
+
 /**
  * Load an already initialized profile directory without resolving it through
  * the shared Harness home. This is used by application-owned profiles whose
@@ -775,24 +807,28 @@ export function resolveBundleDir(
  * @param binName - the diagnostic prefix on thrown errors.
  * @param dir - absolute profile package directory.
  * @param installAnchor - absolute path of the owning dsh app's package.json.
- * @param options - `userLayer: false` skips reading `cordis.patch.yml`.
+ * @param options - Skip the user patch or use an installation-managed composition with personal settings only.
  * @returns the successfully loaded bundle layers and optional user patch layer.
  */
 export function loadProfileDirectory(
   binName: string,
   dir: string,
   installAnchor: string,
-  options: { userLayer?: boolean } = {},
+  options: { userLayer?: boolean; managed?: ManagedProfile | undefined } = {},
 ): Profile {
+  const { managed } = options
   const manifest = dropRetiredBundles(dir, migrateCuaBundle(dir, readProfileManifest(binName, dir),
     () => resolveBundleDir(binName, '@deepseek-ai/dsh-web-app', installAnchor, dir)))
-  const bundles = manifest.dsh?.profile?.bundles ?? []
+  const bundles = managed?.bundles ?? manifest.dsh?.profile?.bundles ?? []
   const layers: ProfileLayer[] = []
   const skippedBundles: SkippedBundle[] = []
-  const exemptions = bundles.length === 0 ? {} : readProfileVersionExemptions(dir)
+  const exemptions = managed !== undefined || bundles.length === 0 ? {} : readProfileVersionExemptions(dir)
   for (const packageName of bundles) {
     try {
-      const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
+      const packageDir = managed === undefined
+        ? resolveBundleDir(binName, packageName, installAnchor, dir)
+        : packageDirFromAnchor(installAnchor, packageName)
+      if (packageDir === undefined) throw new Error(`Bundle ${JSON.stringify(packageName)} is missing from the installation`)
       const bundleManifest = readProfileManifest(binName, packageDir)
       const bundle = bundleManifest.dsh?.bundle
       if (bundle === undefined) {
@@ -813,7 +849,9 @@ export function loadProfileDirectory(
   const patches = options.userLayer !== false && existsSync(patchPath)
     ? loadOverlayPatches(binName, patchPath)
     : []
-  return { name: basename(dir), dir, layers, patchPath, patches, skippedBundles }
+  return { name: basename(dir), dir, layers, patchPath, skippedBundles, ...(managed === undefined
+    ? { patches }
+    : { patches: managedProfilePatches(patches, managed), managed }) }
 }
 
 /**

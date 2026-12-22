@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for implementation-plan.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-market/implementation-plan.md
+/zhixun-enterprise-market-implementation-plan:
+  en: 3ad72ff4c708d47b
+  zh: 8a5dfa0da60ac497
+/zhixun-enterprise-market-implementation-plan/goal-and-scope:
+  en: 74deac8a50b519c6
+  zh: d513b34b1a733480
+/zhixun-enterprise-market-implementation-plan/project-ownership-and-reuse:
+  en: 1183aeda7dfdef8c
+  zh: d3b1007bccca2d16
+/zhixun-enterprise-market-implementation-plan/server-technology-and-linux-deployment:
+  en: e889a24acbf79ee3
+  zh: 6f1d18b8bf5a83e5
+/zhixun-enterprise-market-implementation-plan/emergency-withdrawal-and-ordinary-configuration:
+  en: 9aca6feae7965b8d
+  zh: 9007bce1436d22ec
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance:
+  en: 424715ab43357082
+  zh: 8462a9c5f4f902f2
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-0-pin-the-existing-baseline-and-first-interfaces:
+  en: 117e7277440fd606
+  zh: da3e22400ea095a6
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-1-deliver-the-enterprise-market-and-emergency-withdrawal:
+  en: 798275ba571cda20
+  zh: 0a4db4b34394b843
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-2-deliver-ordinary-enterprise-configuration:
+  en: c7a5fd9364e230d3
+  zh: 88f4617dcab06740
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-3-add-client-monitoring:
+  en: e9b37659bface306
+  zh: 64c4c94542e69a94
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-4-add-ai-administration-and-mcp:
+  en: be42c6e862a2841b
+  zh: 6f5eb340e3ac1bf4
+/zhixun-enterprise-market-implementation-plan/delivery-stages-and-acceptance/stage-5-complete-acceptance:
+  en: fba778521cf62c3c
+  zh: 0e83ac9b2e92ff6a
+/zhixun-enterprise-market-implementation-plan/production-release-checklist:
+  en: 9f39eb92b0b0d987
+  zh: 44c9d96a1ab0fa45

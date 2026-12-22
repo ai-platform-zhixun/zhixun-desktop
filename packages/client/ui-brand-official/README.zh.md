@@ -43,6 +43,8 @@ kind: "package-reference"
 
 自有身份的部署不组合本包，而是组合另一个占据侧栏 slot 和 `conversation.hero.frame` 层——以及本包留给回退的首屏标志 slot——的包。占据 slot 是唯一的组合路径；品牌图形身份不可配置。
 
+智询桌面版通过品牌插槽提供侧栏标识、彩色首屏标志和固定中文欢迎语。首屏标志播放与侧栏相同的透明动图，开启减少动态效果后显示静态应用图标。
+
 -----
 
 <a id="understand-the-implementation"></a>

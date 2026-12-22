@@ -9,7 +9,7 @@ interface RecoveryOperations {
   messages(): DesktopMessages
   show(options: MessageBoxOptions): Promise<MessageBoxReturnValue>
   stop(): Promise<void>
-  disablePlugins(): Promise<void>
+  disablePlugins?(): Promise<void>
   exit(): void
   restart(): void
   /** Reveal an existing report in the system file manager; reject if it is no longer available. */
@@ -76,9 +76,9 @@ export class DesktopFatalRecovery {
     let message = messages.fatalSummary
     for (;;) {
       const addressInUse = /\blisten EADDRINUSE\b/u.test(detail)
-      const buttons = addressInUse
-        ? [messages.exitApplication, messages.restartApplication]
-        : [messages.exitApplication, messages.restartApplication, messages.disableThirdPartyPlugins]
+      const buttons = [messages.exitApplication, messages.restartApplication]
+      const disablePlugins = addressInUse ? undefined : this.operations.disablePlugins
+      const pluginButton = disablePlugins === undefined ? undefined : buttons.push(messages.disableThirdPartyPlugins) - 1
       const reportButton = this.reportState.kind === 'failed' ? undefined : buttons.length
       if (reportButton !== undefined) buttons.push(messages.getDiagnosticReport)
       const { response } = await this.operations.show({
@@ -113,7 +113,7 @@ export class DesktopFatalRecovery {
       }
       try {
         await this.operations.stop()
-        if (response === 2) await this.operations.disablePlugins()
+        if (response === pluginButton) await disablePlugins?.()
         this.operations.restart()
         return
       } catch (failure) {

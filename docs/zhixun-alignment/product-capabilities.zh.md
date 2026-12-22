@@ -2,6 +2,8 @@
 
 [English](product-capabilities.md) | 中文
 
+本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+
 [返回总目录](README.zh.md) · [定制台账](customization-ledger.yaml) · [版本与风险](versions.zh.md) · [跨端核对](parity-cases.zh.md)
 
 先按名称或现象查下表。编号定位到台账条目，首列指向对应源码、说明或测试。测试文件说明覆盖意图，实测结论见[验收记录](verification.zh.md)。下表是台账的阅读索引，同次修改需核对两处。

@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.5/published-zhixun-worktables/guide.md
+/:
+  en: 5d4e94a889d918f3
+  zh: ed2f74933de544c6
+/the-zhixun-drawer-shows-bundled-worktables:
+  en: defee79f5a189ca2
+  zh: 80ecfef12c4c534b
+/the-zhixun-drawer-shows-bundled-worktables/change:
+  en: e7015683c4130b80
+  zh: 39c43cd03cc68ed4
+/the-zhixun-drawer-shows-bundled-worktables/migration:
+  en: d2c7e2e6a67910d8
+  zh: 6aedba7f0f6175f7

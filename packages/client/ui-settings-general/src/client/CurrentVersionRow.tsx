@@ -9,6 +9,7 @@ const UNLOCK_CLICKS_REQUIRED = 5
 
 /** Channel observation and optional Desktop unlock action injected into CurrentVersionRow. */
 export interface CurrentVersionRowInjected {
+  displayVersion?: string
   hooks: { channel: DesktopChannelSource['store'] }
   unlock?: () => Promise<void>
 }
@@ -24,7 +25,7 @@ export type CurrentVersionRowProps =
  * @param props - runtime share, localized copy, and channel observation with optional Desktop unlock controls.
  * @returns the current release label and confirmation modal, or nothing when build metadata is absent.
  */
-export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowProps) {
+export function CurrentVersionRow({ t, useChannel, unlock, displayVersion }: CurrentVersionRowProps) {
   const snapshot = useChannel(value => value)
   const [clicks, setClicks] = useState(0)
   const [confirming, setConfirming] = useState(false)
@@ -35,7 +36,7 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
     if (unlock === undefined) return
     void unlock()
   }, [unlock])
-  const version = process.env.DSH_CLIENT_VERSION
+  const version = displayVersion ?? process.env.DSH_CLIENT_VERSION
   if (version === undefined) return null
   const state = snapshot.state
   const canUnlock = unlock !== undefined

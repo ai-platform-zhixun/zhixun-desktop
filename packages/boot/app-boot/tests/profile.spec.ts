@@ -94,6 +94,45 @@ it('skips an unsupported saved bundle before composing any runtime overrides and
   expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
 })
 
+it('uses only bundled plugins and personal configuration in a managed profile', async () => {
+  const anchor = stageInstallation({ preinstalled: { patch: '- insert: [{ id: approved, name: preinstalled }]' } })
+  const home = tmp()
+  const dir = join(home, 'desktop')
+  const userPackage = join(dir, 'node_modules', 'user-plugin')
+  initProfile(dir, ['user-plugin'])
+  mkdirSync(userPackage, { recursive: true })
+  writeFileSync(join(userPackage, 'package.json'), JSON.stringify({
+    name: 'user-plugin', version: '0.0.0', dsh: { bundle: { patch: 'cordis.patch.yml' } },
+  }))
+  writeFileSync(join(userPackage, 'cordis.patch.yml'), '- insert: [{ id: user-plugin, name: user-plugin }]')
+  const manifest = readProfileManifest('test', dir)
+  writeProfileManifest(dir, { ...manifest, dependencies: { 'user-plugin': '0.0.0' } })
+  writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- insert: [{ id: home-plugin, name: user-plugin }]')
+  writeFileSync(join(dir, PROFILE_PATCH_FILENAME), [
+    '- id: locale', '  name: user-plugin', '  disabled: true', '  config: { language: zh-CN }',
+    '- id: locale', '  config: { language: !!js "false" }',
+    '- id: approved', '  disabled: true',
+    '- insert: [{ id: profile-plugin, name: user-plugin }]',
+  ].join('\n'))
+  const managed = { bundles: ['preinstalled', 'user-plugin'], settings: ['locale'] }
+  const profile = loadProfileDirectory('test', dir, anchor, { managed })
+  expect(profile.layers.map(layer => layer.packageName)).toEqual(['preinstalled'])
+  expect(profile.skippedBundles.map(bundle => bundle.packageName)).toEqual(['user-plugin'])
+  const context = {
+    name: 'desktop', dir, installAnchor: anchor, patchPath: profile.patchPath, home, cwd: dir, managed,
+    startedBundles: ['preinstalled'], overlayPaths: [], telemetryDisabledEnv: undefined,
+  }
+  const patches = [...profile.layers.flatMap(layer => layer.patches), { id: 'locale', config: { language: 'zh-CN' } }]
+  expect(readProfilePatches('test', context, profile)).toEqual(patches)
+  expect(readProfilePatches('test', context)).toEqual(patches)
+  const resolution = await createRuntimeResolution({ installAnchor: anchor, profile, home })
+  expect(resolution.localPackageNames).toEqual([])
+  expect(resolution.entries).toContainEqual(expect.objectContaining({ name: 'preinstalled', scope: 'installation' }))
+  expect(resolution.entries.some(entry => entry.name === 'user-plugin')).toBe(false)
+  expect(await resolution.computeLatestResolution()).toEqual(resolution)
+  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['user-plugin'])
+})
+
 /** Represent one resolved external bundle as a loaded profile layer. */
 function stageProfile(home: string, name: string, bundleAnchor: string): Profile {
   const dir = resolveProfileDir(name, home)

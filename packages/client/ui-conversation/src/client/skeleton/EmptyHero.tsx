@@ -65,7 +65,7 @@ export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }
 export interface HeroShellProps {
   /** The owner's locale seat, passed down as a plain prop. */
   t: HeroTranslate
-  /** Authorized renderer for the hero brand-mark slot. */
+  /** Authorized renderer for the hero branding slots. */
   renderSlot: ConversationContentProps['renderSlot']
   /** Text shown instead of the default headline and preview badge. */
   headline?: string | undefined
@@ -153,9 +153,10 @@ export function HeroShell({ t, renderSlot, headline, children }: HeroShellProps)
             })}
           </span>
           <span className={css.titleGroup}>
-            {/* Own element: keeps the headline text addressable apart from the badge. */}
-            <span>{headline ?? t('hero.headline')}</span>
-            {headline === undefined && <span className={css.previewBadge}>{t('hero.preview')}</span>}
+            {renderSlot('conversation.hero.brand.title', {}, { fallback: <>
+              <span>{headline ?? t('hero.headline')}</span>
+              {headline === undefined && <span className={css.previewBadge}>{t('hero.preview')}</span>}
+            </> })}
           </span>
         </div>
         <div className={css.body}>

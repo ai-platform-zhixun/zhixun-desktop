@@ -2,13 +2,16 @@
 
 import { resolveMacOSSignatureCacheDirectory } from './macos-signature-cache-directory.mjs'
 import { packagingStep } from './packaging-step.mjs'
+import { createPilotWorkspace } from './pilot-cleanup.ts'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, relative, resolve } from 'node:path'
+import { delimiter, dirname, join, relative, resolve } from 'node:path'
 import { desktopNodeEnvironment } from '../src/node-environment.ts'
+import { officeAssetFilter, prepareOfficeInventory } from './prepare-office-inventory.ts'
 import { createRuntimeProjectMetadata } from '../src/project-manager.ts'
+import { readProfileManifest } from '@deepseek-ai/dsh-app-boot'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import { parseDesktopRelease, type DesktopRelease } from '../src/release.ts'
 import {
@@ -43,7 +46,9 @@ import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
 const DSH_OUTPUT_ROOT = BUILD_PATHS.dsh
-const BUILD_ROOT = mkdtempSync(join(tmpdir(), 'dsh-desktop-runtime-'))
+const pilotRuntime = process.platform === 'win32' && process.env.DSH_DESKTOP_PILOT === '1'
+  ? await createPilotWorkspace(tmpdir(), 'dsh-desktop-runtime-') : undefined
+const BUILD_ROOT = pilotRuntime?.path ?? mkdtempSync(join(tmpdir(), 'dsh-desktop-runtime-'))
 const STORE_ROOT = BUILD_PATHS.pnpmStore
 const RUNTIME_ROOT = BUILD_PATHS.runtime
 const PNPM_BUILD_STATE = BUILD_PATHS.dshPnpm
@@ -87,11 +92,15 @@ function runPnpm(args: readonly string[]): Promise<void> {
       PNPM,
       `--config.registry=${registry}`,
       `--config.store-dir=${STORE_ROOT}`,
+      ...(process.env.DSH_DESKTOP_PILOT === '1'
+        ? [`--config.cache-dir=${join(dirname(STORE_ROOT), 'pnpm-metadata')}`]
+        : []),
       '--config.verify-store-integrity=true',
       '--config.package-import-method=copy',
       '--config.enable-global-virtual-store=false',
       `--config.userconfig=${userConfig}`,
       command,
+      ...(process.env.DSH_DESKTOP_OFFLINE === '1' || process.env.DSH_DESKTOP_PILOT === '1' ? ['--offline'] : []),
       ...commandArgs,
     ], {
       cwd: BUILD_ROOT,
@@ -130,6 +139,10 @@ async function main(): Promise<void> {
     const patches = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:stage-packages', async () => {
       copyFileSync(join(PACKAGE_SET_ROOT, DESKTOP_PACKAGE_SET_FILE), join(BUILD_ROOT, DESKTOP_PACKAGE_SET_FILE))
       cpSync(join(PACKAGE_SET_ROOT, DESKTOP_PACKAGES_DIR), join(BUILD_ROOT, DESKTOP_PACKAGES_DIR), { recursive: true })
+      if (process.env.DSH_DESKTOP_PILOT === '1'
+        && readDesktopCorePackageSet(BUILD_ROOT, release.version).preinstalledBundles === undefined) {
+        throw new Error('desktop pilot: rebuild the package set to include its preinstalled plugin selection')
+      }
       createRuntimeProjectMetadata(BUILD_ROOT, release)
       return prepareRuntimePatches(BUILD_ROOT, resolve(APP_ROOT, '..', '..'))
     })
@@ -150,9 +163,10 @@ async function main(): Promise<void> {
     const officeEngine = selectOfficeEngine(officeManifest, target)
     mkdirSync(DSH_OUTPUT_ROOT, { recursive: true })
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:materialize-modules', async () => {
+      const includeAsset = officeAssetFilter(BUILD_ROOT)
       cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
         recursive: true, dereference: true,
-        filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
+        filter: source => includeAsset(source) && desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
       })
       if (targetName === 'linux-x64') {
         await downloadRuntimeNpmPackage({
@@ -165,6 +179,8 @@ async function main(): Promise<void> {
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({
       name: '@deepseek-ai/dsh-desktop-runtime', private: true, version: release.version, type: 'module',
       dependencies: Object.fromEntries(packageSet.packages.map(entry => [entry.name, entry.version])),
+      dsh: readProfileManifest('dsh', BUILD_ROOT).dsh,
+      zhixunOfficeSkills: prepareOfficeInventory(DSH_OUTPUT_ROOT, process.env.DSH_DESKTOP_PLUGINS_MANIFEST),
     }, undefined, 2)}\n`)
     for (const file of DESKTOP_HOST_RUNTIME_FILES) {
       if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', DESKTOP_HOST_PACKAGE, file))) {
@@ -204,13 +220,15 @@ async function main(): Promise<void> {
     throw error
   } finally {
     let cleaned = false
-    const cleanup = (): void => {
-      try { rmSync(BUILD_ROOT, { recursive: true, force: true }) }
-      finally { rmSync(PNPM_BUILD_STATE, { recursive: true, force: true }) }
+    const cleanup = async (): Promise<void> => {
+      try {
+        if (pilotRuntime) await pilotRuntime.dispose()
+        else rmSync(BUILD_ROOT, { recursive: true, force: true })
+      } finally { rmSync(PNPM_BUILD_STATE, { recursive: true, force: true }) }
       cleaned = true
     }
-    try { await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cleanup', async () => cleanup()) }
-    finally { if (!cleaned) cleanup() }
+    try { await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:cleanup', cleanup) }
+    finally { if (!cleaned) await cleanup() }
   }
 }
 

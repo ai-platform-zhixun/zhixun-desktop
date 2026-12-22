@@ -1,15 +1,12 @@
 ---
 name: office
-description: Create, read, edit, and validate Word, PowerPoint, and Excel files; render Office files and PDFs; convert or recalculate. Load first to enable document_render, document_convert, document_recalculate.
+description: Create, read, edit, render, and validate Word, Excel, PowerPoint and PDF files. Load to enable document tools, large workbook queries and PDF excerpts.
 ---
 
 # Office tasks
 
 `document_render`, `document_convert`, and `document_recalculate` become available on the next step; if one is missing later, load `office` again. Bundled Python includes `pypdf` for existing PDFs.
-
-- python-docx, python-pptx, and openpyxl cannot open legacy `.doc`, `.ppt`, or `.xls` files; convert them with `document_convert` first.
-- Word: change text inside runs; assigning `paragraph.text` drops the paragraph's run formatting. Chinese, Japanese, and Korean text needs a `w:eastAsia` font in addition to `run.font.name`.
-- PowerPoint: python-pptx cannot measure whether text fits its box; render changed slides to check overflow and overlap.
-- Excel: openpyxl writes formulas without calculated values; use `document_recalculate` when results must show. Writing a pandas DataFrame over an existing workbook drops its other sheets, formulas, and formatting.
-
-Keep the original file unless the user asks to replace it.
+Keep source files intact. Preserve Word runs and East Asian fonts. Render slides to check overflow.
+python-docx, python-pptx, and openpyxl cannot open legacy `.doc`, `.ppt`, or `.xls` files; convert them with `document_convert` first.
+Use `office_pdf_read` and `office_workbook_query` for excerpts. If supplied, read the absolute `officeGuide` path and use the returned `officeReader` paths.
+For ordinary text and cell value edits in a fixed selection use `office_edit_xlsx`. Preserve other sheets. openpyxl writes formulas without calculated values; use `document_recalculate` when results must show. Check `--formula-cache` in the guide.

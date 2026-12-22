@@ -42,7 +42,7 @@ export function PreferenceRow({ title, description, value, selectedLabel, option
     <div className={css.row}>
       <div className={css.rowText}>
         <div className={css.title}>{title}</div>
-        <div className={css.desc}>{description}</div>
+        <div className={css.desc} data-settings-description="">{description}</div>
       </div>
       <Menu
         open={open}

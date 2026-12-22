@@ -17,6 +17,8 @@ import type { McpOAuthConfigInput, ReconnectConfig } from '@deepseek-ai/dsh-mcp-
  * would not.
  */
 export interface McpManagedServerEntry {
+  /** Pin requests to the configured HTTP endpoint for enterprise credentials. */
+  rejectRedirects?: boolean
   /** Optional OAuth configuration; each entry owns a distinct stable credential key, and the MCP client host resolves the rest. */
   oauth?: McpOAuthConfigInput
   /** Which transport the instance uses. */
