@@ -155,7 +155,25 @@ def check(path):
         assert [r[2] for r in summary] == [500, 15500, 1500]
         assert {r[0]: r[3] for r in summary} == data["counts"]
         assert values("培训覆盖") == data["coverage"]
-        issues = sorted(r[:4] + r[6:] for r in values("待核明细"))
+        # Verify both displayed values independently of staff and source coordinates.
+        pairs = {
+            "人员漏报": ("部门1", "未报"), "人员重复": ("唯一报送", "部门1"),
+            "部门不符": ("部门3", "部门1"), "离职仍报": ("已离职", "部门1"),
+            "名册外人员": ("不在名册", "部门2"), "无审批记录": ("请假", "未报"),
+            "审批中": ("请假", "审批中"), "审批冲突": ("请假", "出差"),
+            "考勤与审批不符": ("出差", "缺卡"), "缺卡待核": ("核实记录", "缺卡"),
+            "整人未报": ("应训", "未报"), "漏报课程": ("应训", "未报"),
+        }
+        source = load_workbook(OUT / FILES[2], read_only=True)
+        try:
+            courses = {(r[1], r[2]): r[3] or "" for r in source["培训记录"].iter_rows(min_row=2, values_only=True)}
+        finally:
+            source.close()
+        details = values("待核明细")
+        for _, reason, code, key, target, actual, ref, _ in details:
+            pair = pairs[reason] if reason in pairs else ("已完成", courses[code, key])
+            assert (target, actual) == pair, (ref, reason)
+        issues = sorted(r[:4] + r[6:] for r in details)
         expected = sorted(data["issues"])
         if issues != expected:
             raise ValueError((len(issues), len(expected), next(((a, b) for a, b in zip(issues, expected) if a != b), None)))
