@@ -19,6 +19,13 @@ try{
   const pinned=await json(resolve(plugins,'../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'))
   assert.deepEqual(entry('zx-office'),pinned.plugins.find(p=>p.name==='zx-office'))
   Object.assign(entry('zx-office'),{version,artifact:'release/zx-office-'+version+'.tgz'})
+  // The office home and drawer share the single-entry contract. Pair the
+  // candidate with the local drawer version, leaving the release pins intact.
+  const drawer=entry('dsh-worktable')
+  const pkg=await json(join(plugins,drawer.directory,'01_content/package.json'))
+  assert.equal(pkg.name,drawer.name)
+  assert.match(pkg.version,/^\d+\.\d+\.\d+$/)
+  Object.assign(drawer,{version:pkg.version,artifact:'release/'+drawer.name+'-'+pkg.version+'.tgz'})
   delete entry('@michengai/dsh-skills-manager').artifactOverride
   const add=async(name,files,dependencyArtifacts=[])=>{
     const {version}=await json(join(plugins,name,'package.json'))
