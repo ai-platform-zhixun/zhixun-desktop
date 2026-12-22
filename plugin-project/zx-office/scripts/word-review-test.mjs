@@ -10,6 +10,15 @@ import {version} from './version.mjs'
 // Synthetic text only. Exercise employee phrasing through the live chat composer.
 async function verifyEditFlow({editor,dock,frame,save,wait}){
   const track=dock.locator('.ai-track-btn')
+  await editor.evaluate(()=>{
+    window.flowEvents=[]
+    window.desktop.onAiStream(({type,toolCall,stopReason})=>{
+      if(['tool-call','done','error'].includes(type))window.flowEvents.push(toolCall?.name??stopReason??type)
+    })
+    window.addEventListener('zx-office-receipt',({detail:{calls,changes,errors}})=>{
+      window.flowEvents.push({calls,changes,errors})
+    })
+  })
   const composer=dock.locator('textarea:visible').first()
   async function write(name,task,paragraphs,tracked=false){
     if(await track.getAttribute('aria-pressed')==='true')await track.click()
@@ -40,6 +49,7 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
     await composer.press('Enter')
     await dock.locator('.ai-msg-user').nth(n).waitFor({timeout:15000})
     await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:240000})
+    console.log('Selection outcome',name,JSON.stringify(await editor.evaluate(()=>window.flowEvents.splice(0))))
     await wait(500)
     const result=await editor.evaluate(el=>{
       const doc=el.editor.state.doc
