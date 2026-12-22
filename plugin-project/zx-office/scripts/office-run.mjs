@@ -34,7 +34,7 @@ export function withOfficeRun(file,source,replace){
             if (!this.zxMinutes && (retryEmpty || retryDrop) && !this.cancelled) {`)
   change('    const toolCalls = this.toolCalls',`    const toolCalls = this.toolCalls
     if(this.options.zxEditor==='docs'&&this.options.skill.zxSelectionEdit&&
-      (toolCalls.filter(call=>call.name==='replace_selection').length>1||this.turnStopReason==='max_tokens'))toolCalls.length=0
+      (toolCalls.filter(call=>call.name===this.options.skill.tools[0]?.name).length>1||this.turnStopReason==='max_tokens'))toolCalls.length=0
     if(this.zxMinutes&&!this.cancelled){
       if(toolCalls.length>1||toolCalls.some(call=>call.name!=='draft_minutes')||this.turnStopReason==='max_tokens')
         toolCalls.length=0

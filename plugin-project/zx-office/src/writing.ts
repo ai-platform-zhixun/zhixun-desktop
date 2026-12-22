@@ -49,6 +49,10 @@ export function writingFailure(error:string){
   if(/429|quota|额度|限流|请求受限/i.test(error))return '模型请求受限，请稍后重试。原文已保留。'
   if(/timeout|timed out|超时/i.test(error))return '等待正文超时，未写入新内容。请稍后重试。'
   if(/network|connect|ECONNRESET|fetch failed|网络|连接中断|响应提前中断/i.test(error))return '接收正文时连接中断，未写入新内容。请检查连接后重试。'
+  if(/404|模型或服务地址不可用/.test(error))return '当前模型或服务地址不可用，请核对模型设置或重新选择。'
+  if(/操作格式不完整/.test(error))return '模型返回的操作格式不完整，未执行修改。'
+  if(/超过模型上限/.test(error))return '内容超过模型上限，请精简材料或缩小处理范围。'
+  if(/服务暂时不可用/.test(error))return '模型服务暂时不可用，请稍后重试。'
   if(error==='error'||/格式异常|无有效正文/.test(error))return writingNotice.invalid
   return writingNotice.failed
 }

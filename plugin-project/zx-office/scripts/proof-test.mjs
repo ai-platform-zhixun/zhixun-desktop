@@ -153,6 +153,12 @@ export async function verifyProof({page,frame,editor,composer,out}){
   await busy.waitFor({state:'detached'})
   assert.deepEqual(await editor.evaluate(()=>window.sent.at(-1).tools.map(t=>t.name)),['replace_selection'])
   assert.equal(await editor.innerText(),original)
+  assert.equal(await editor.evaluate(()=>window.sent.length),3,'one corrective request, no unbounded replays')
+  await send('直接改到选区')
+  await page.waitForTimeout(500)
+  await busy.waitFor({state:'detached'})
+  assert.match(JSON.stringify(await editor.evaluate(()=>window.sent.at(-1).messages)),/把选区改为南京/)
+  assert.equal(await editor.innerText(),original)
   await editor.evaluate(()=>{delete window.replyOnly})
   console.log('PASS plain reply without a tool call explicitly marked as unapplied')
   const delayedEdit=async()=>{

@@ -87,6 +87,7 @@ export function answerOnly(instruction:string){
 }
 
 export function requiresSelection(instruction:string){
+  if(/(?:改到|写入)选区|^(?:请)?合(?:并|成)(?:为|成)?(?:一|1)段[。！!]*$/.test(instruction.trim()))return true
   if(/(?:只|仅)改(?:一句|这句|这段|这里|此处)|选中的这句话|选中文字|选中的(?:内容|文字|这句|这段|一句|一段)|所选(?:文字|内容|段落)|(?:当前|这个)选区/.test(instruction))return true
   return !answerOnly(instruction)&&!/(全文|全篇|整篇|整个文档)/.test(instruction)&&
     /(?:局部|选区|选中部分|这句|这段).{0,6}(?:润色|压缩|精简|改写|重写|替换|修订|修改)|(润色|压缩|精简|改写|重写|替换|修订|修改)(?:一下)?(?:这段|这句|选中|选区|当前句|所选|划线|此处|它|这部分)|^(?:请|帮我|请帮我)?(?:润色|压缩|精简|改写)(?:一下)?[。！!]*$/.test(instruction.trim())
@@ -380,7 +381,8 @@ export function planMinutes<T extends unknown[]>(items:Material[],instruction:st
     if(value&&!validate(key,value))known.set(key,value)
     else missing.push(key)
   }
-  if(missing.length)notes.push('缺少可核实的同议题依据，未填'+missing.join('、')+'。')
+  if(open.length&&!items.length&&!spoken.size)notes.push('请添加上会报告和会议记录，或直接说明已确认的会务信息。')
+  else if(missing.length)notes.push('缺少可核实的同议题依据，未填'+missing.join('、')+'。')
   const keys=[...known.keys(),...(generate?['汇报情况']:[])]
   const slots=Object.fromEntries(keys.map(k=>[k,available[k]]))
   const warning=rosterWarning([known.get('参会人员')??''])

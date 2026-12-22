@@ -48,7 +48,7 @@ export function withWordSessions(source,replace){
     '        onText: (text) => { if(editorRef.current.storage.aiScopeGuard.only?.edit||editorRef.current.storage.aiScopeGuard.writing?.references)return; patchLastAssistant({ text }); if(zxUnified)zxStream(text) },')
   after('        onError: (error) => {',`          const outcome=editorRef.current.storage.aiScopeGuard.writing?.turn?.end('failed')||
             interruptedWrite(lastMutation.current,editorRef.current.state.doc,runSnapshotRef.current)
-          if(zxUnified)zxEnd(outcome||'生成失败，请重试。')
+          if(zxUnified)zxEnd(outcome||writingFailure(error))
           if(outcome){
             patchLastAssistant(last=>({text:outcome,streaming:false,tools:last.tools?.filter(t=>!t.running),snapshot:runSnapshotRef.current??undefined}))
             setBusy(false)

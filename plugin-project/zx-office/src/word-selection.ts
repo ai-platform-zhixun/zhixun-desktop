@@ -1,11 +1,12 @@
 import {answerOnly,operationText} from './word-draft.ts'
+import type {Selection} from '@tiptap/pm/state'
 import type {Node} from '@tiptap/pm/model'
 
 export type ReadScope='nearby'|'selected'|'document'
 
 // Fail closed for ambiguous selection prompts. A question should never grant
 // a write tool merely because the user highlighted a sentence.
-const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改一下|[仅只]改|replace_selection|replace_blocks/
+const change=/润色|改写|修改|重写|替换|改成|改为|改得|换成|换个说法|更改|缩写|精简|缩短|压缩|删减|删除|优化|修订|修正|纠正|更正|统一|调整|翻译|译成|译为|补充|补全|完善|重排|整理|改(?:一下|下|到|进)|概括(?:为|成)|合(?:并|成)(?:为|成)?(?:一|1)段|[仅只]改|replace_selection|replace_blocks/
 const whole=/全文|全篇|整篇|整份|整个文档|所有段落/
 const reference=/(?:参考|结合|通读|参照|根据|对照|联系|依据|阅读|阅读完|读完|读)(?:一下)?(?:全文|全篇|整篇|整份|整个文档)/g
 export function expandsSelection(input:string){
@@ -15,17 +16,25 @@ export function selectionIntent(input:string){
   const text=operationText(input).trim()
   // A labelled brief describes content, never the authority to edit. Keep
   // prohibitions and whole-document requests in scope for the entire input.
-  const task=text.split(/(?:^|[。；;\n])\s*(?:写作说明|写作要求|写作规则)\s*[:：]/,1)[0]
+  const task=text.split(/(?:^|[。；;\n]|(?<=[?？]))\s*(?:写作说明|写作要求|写作规则)\s*[:：]/,1)[0]
   const replace=/(?:把|将)?(?:选中文字|选中的文字|选区)(?:直接)?替换(?:成|为)/.test(task)
   // A quoted wording ban limits the replacement. Keep the quote itself and
   // any surrounding edit prohibitions visible to the safety checks.
   const authority=replace?task+text.slice(task.length).replace(/(?:不能|不要|不可|不允许|别|禁止)写成(?=\s*(?:“[^”\n]+”|"[^"\n]+"))/g,''):text
   if(answerOnly(authority)||answerOnly(task)||/(?:别|先不|不需|不可|不能|不允许)(?:直接|实际)?(?:改|修|写|动|填)|只(?:给|看|说|提|输出)/.test(authority))return 'answer'
-  const intent=replace?task:text
-  if(/[?？]|解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(intent))return 'answer'
-  if(!change.test(task)&&!expandsSelection(task)&&!/^(?:Translate|Polish) the selected\b/i.test(task))return 'answer'
+  // A question may precede a distinct command. Only its trailing clause
+  // can grant write access. Prohibitions above still apply to both clauses.
+  const intent=task.split(/[?？]/).at(-1)!.trim()
+  if(/解释|什么意思|如何|怎么|为何|为什么|是否|能否|可否|建议|有什么问题|分析一下|检查一下/.test(intent))return 'answer'
+  if(!change.test(intent)&&!expandsSelection(intent)&&!/^(?:Translate|Polish) the selected\b/i.test(intent))return 'answer'
   if(whole.test(text.replace(reference,'')))return 'document'
   return 'edit'
+}
+
+type PendingEdit={doc:Node;selection:Selection;binding:unknown;task:string;read:ReadScope}
+export function resumeEdit(input:string,last:PendingEdit|null,doc:Node,selection:Selection,binding:unknown){
+  if(!/^(?:请)?(?:继续|直接改到选区|直接写入选区)[。！!]*$/.test(input.trim()))return
+  return last?.task&&last.binding===binding&&last.doc===doc&&last.selection.eq(selection)?last:null
 }
 
 export function selectionReadScope(input:string,choice:ReadScope):ReadScope{
@@ -35,15 +44,13 @@ export function selectionReadScope(input:string,choice:ReadScope):ReadScope{
   return choice==='document'||direct.search(reference)===0?'document':'nearby'
 }
 
-// The native inline writer inherits the first run. Never flatten different
-// script fonts or character styles when no mapping to the new text is known.
+// Route mixed selections through the diff writer so unchanged characters keep
+// their original run instead of inheriting the first character's styling.
 export function mixedFonts(runs:readonly Node[]){
   const styles=new Set<string>()
   for(const node of runs){
     if(!node.isText)continue
-    const attrs=node.marks.find(mark=>mark.type.name==='docTextStyle')?.attrs
-    styles.add(JSON.stringify([attrs?.font,attrs?.fontAscii,attrs?.eastAsiaFont,attrs?.csFont,attrs?.styleId,attrs?.sizeHalfPoints,attrs?.themeRFonts,attrs?.charSpacingTwips,attrs?.charScalePct,
-      node.marks.filter(m=>m.type.name!=='docTextStyle').map(m=>[m.type.name,m.attrs])]))
+    styles.add(JSON.stringify(node.marks.map(mark=>[mark.type.name,mark.attrs])))
   }
   return styles.size>1
 }

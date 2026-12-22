@@ -7,6 +7,63 @@ import {fileAction} from './office-actions.mjs'
 import {nativePicker} from './native-picker.mjs'
 import {version} from './version.mjs'
 
+// Synthetic text only. Exercise employee phrasing through the live chat composer.
+async function verifyEditFlow({editor,dock,frame,save,wait}){
+  const track=dock.locator('.ai-track-btn')
+  const composer=dock.locator('textarea').first()
+  async function write(name,task,paragraphs,tracked=false){
+    if(await track.getAttribute('aria-pressed')==='true')await track.click()
+    await editor.focus()
+    await editor.evaluate((el,paragraphs)=>{
+      const {state,view}=el.editor
+      const {schema}=state
+      const blocks=paragraphs.map(parts=>schema.nodes.docParagraph.create(null,parts.map((text,i)=>{
+        const font=i?'仿宋':'黑体'
+        const style=schema.marks.docTextStyle.create({font,eastAsiaFont:font,sizeHalfPoints:32})
+        return schema.text(text,i?[style]:[style,schema.marks.bold.create()])
+      })))
+      view.dispatch(state.tr.replaceWith(0,state.doc.content.size,blocks))
+    },paragraphs)
+    if(tracked)await track.click()
+    await editor.evaluate(el=>el.editor.commands.setTextSelection({from:1,to:el.editor.state.doc.content.size-1}))
+    await frame.getByLabel('本次参考范围').waitFor()
+    await wait(500)
+    const before=await editor.evaluate(el=>el.editor.state.doc.textContent)
+    const n=await dock.locator('.ai-msg-user').count()
+    await composer.fill(task)
+    await composer.press('Enter')
+    await dock.locator('.ai-msg-user').nth(n).waitFor({timeout:15000})
+    await frame.locator('html[data-zx-writing]').waitFor({state:'detached',timeout:240000})
+    await wait(500)
+    const result=await editor.evaluate(el=>{
+      const doc=el.editor.state.doc
+      const fonts=new Set()
+      let text=''
+      doc.descendants(node=>{
+        if(!node.isText||node.marks.some(m=>m.type.name==='del'))return
+        text+=node.text
+        fonts.add(node.marks.find(m=>m.type.name==='docTextStyle')?.attrs.eastAsiaFont)
+      })
+      return {text,fonts:[...fonts],paragraphs:doc.childCount}
+    })
+    console.log(name,JSON.stringify(result),(await dock.innerText()).slice(-150))
+    assert.notEqual(result.text,before)
+    assert.match(await dock.innerText(),/已修改选区/)
+    if(name==='numbered')assert.match(result.text,/一、.+二、/s)
+    if(name==='merged')assert.equal(result.paragraphs,1)
+    if(tracked){
+      assert.ok(result.fonts.includes('仿宋')&&result.fonts.includes('黑体'))
+      assert.ok(await editor.locator('.doc-ins,.doc-del').count())
+    }
+    await save(name)
+    console.log('PASS',name)
+  }
+  const items=[['数据核对。','请各部门对目前已经收集到的数据逐项开展核对工作，确保数据核对工作按时完成。'],['结果反馈。','请在周五之前把核对的结果反馈给项目组，以便项目组汇总核对结果。']]
+  await write('numbered','现在写的太复杂了，能概括一些么？按照一、二、这种模式改下',items)
+  await write('merged','合成一段',items)
+  await write('mixed','润色选中的内容，使表达更清晰流畅',[['工作安排：','请各部门对相关数据认真地进行核对，并于周五将核对的结果进行上报。']],true)
+}
+
 export async function verifyWordReview(page){
   const out=join(import.meta.dirname,'../.evidence','word-review-'+version+'-'+Date.now())
   await mkdir(out,{recursive:true})
@@ -45,6 +102,7 @@ export async function verifyWordReview(page){
   }
   await editor.waitFor({timeout:60000})
   await dock.locator('.ai-track-btn').waitFor()
+  if(process.argv.includes('--word-flow'))return verifyEditFlow({editor,dock,frame,save,wait})
   const original='请各部们认真核对数据。'
   await editor.focus()
   await page.keyboard.insertText(original+'周五提交报告。')

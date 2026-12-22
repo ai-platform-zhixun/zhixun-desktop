@@ -108,6 +108,27 @@ function zxTrackBreak(tr: Editor['state']['tr'], offset: number, node: ProseMirr
     if (!own) tr.addMark(from, to, del.create({ author: track.author, date, zxTurn: track.zxTurn ?? null }))
     tr.setSelection(TextSelection.create(tr.doc, at, at + inserted))`)
     return code + '\n' + readFileSync(new URL('../src/turn-diff.ts', import.meta.url), 'utf8') + `
+// Map replacements to their original runs. Keep untouched marks in the document,
+// and apply the same offsets for tracked and direct edits in one transaction.
+export function zxReplaceStyled(editor:Editor,from:number,to:number,text:string,track?:AiTrack) {
+  const {doc,tr}=editor.state
+  const edits=zxTextEdits(doc.textBetween(from,to),text)
+  const attrs=track&&{author:track.author,date:revisionDate(),zxTurn:track.zxTurn??null}
+  const ins=attrs&&editor.schema.marks.ins.create(attrs)
+  const del=attrs&&editor.schema.marks.del.create(attrs)
+  for(const edit of edits.reverse()){
+    const start=from+edit.from,end=from+edit.to
+    const anchor=doc.resolve(Math.min(start,to-1)).nodeAfter
+    if(!anchor?.isText)throw Error('原文格式已变化。')
+    if(del&&start<end)tr.addMark(start,end,del)
+    if(!del&&start<end)tr.delete(start,end)
+    if(edit.text)tr.insert(ins?end:start,editor.schema.text(edit.text,ins?[...anchor.marks,ins]:anchor.marks))
+  }
+  if(!tr.docChanged)return
+  tr.setSelection(TextSelection.create(tr.doc,from,tr.mapping.map(to,1)))
+  editor.view.dispatch(tr.setMeta(TRACK_IGNORE,true))
+}
+
 function zxInlineEdits(editor: Editor, from: number, to: number, nodes: ProseMirrorNode[],
   track: AiTrack, date: string, inline: boolean, tr = editor.state.tr) {
   if (!track.zxTurn || from >= to || !nodes.length) return false
