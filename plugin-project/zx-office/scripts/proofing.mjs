@@ -13,6 +13,26 @@ export function withProofing(file,code,replace){
     return code
   }
   if(!file.includes('/apps/docs/src/renderer/'))return code
+  if(file.endsWith('/ai/zx-grammar.ts')){
+    change('Report grammar problems only:', '检查明确的中文错别字、同音误用和语法错误。Also report')
+    change('Do not report spelling mistakes, style or matters of taste.', 'Do not report style preferences or rewrite correct text.')
+    // A broken response is an unfinished check. Only a parsed [] is a clean result.
+    change(`  if (open === -1 || close < open) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(content.slice(open, close + 1))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(parsed)) return []`, `  if (open === -1 || close < open) throw Error('Incomplete proofreading response')
+  const parsed = JSON.parse(content.slice(open, close + 1))`)
+    change('      suggestions,\n    })\n  }\n  return out', `      suggestions,
+    })
+  }
+  if (parsed.length && !out.length) throw Error('Invalid proofreading items')
+  return out`)
+    return code
+  }
   if(file.endsWith('/apps/docs/src/renderer/App.tsx')){
     change('  AI_REWRITE_ACK_KEY,\n','')
     const start=code.indexOf('  // Review > Editor,')
