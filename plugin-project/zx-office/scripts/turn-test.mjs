@@ -205,6 +205,12 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await writeFile(join(out,'turn-'+label+'-mixed.docx'),await readFile(file))
   assert.doesNotMatch(pendingXml,/zxTurn/)
   assert.match(pendingXml,/w:author="智询"/)
+  if(!live){
+    const paragraphs=pendingXml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)
+    const breaks=paragraphs.flatMap((p,i)=>/<w:rPr><w:ins [^>]*w:author="智询"[^>]*\/>/.test(p)?[i]:[])
+    assert.deepEqual(breaks,[2,3,4,5,6,7,8,9],
+      'Track the eight preceding breaks, never the permanent final paragraph mark')
+  }
   await first.waitFor()
   assert.equal(await editor.innerText(),before)
   console.log('PASS saved pending revisions without private turn IDs')
@@ -448,6 +454,7 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   await capture('rejected')
   const rejected=await save()
   assert.match(rejected,/w:author="人工编辑"/)
+  assert.equal(rejected.match(/<w:p(?:\s|>)/g)?.length,3,'Rejecting AI must restore exactly three paragraphs')
   assert.doesNotMatch(rejected,/w:author="智询"|验收细则|归档完毕/)
   await writeFile(join(out,'turn-'+label+'-rejected.docx'),await readFile(file))
   await editor.focus()
