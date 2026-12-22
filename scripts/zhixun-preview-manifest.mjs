@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process'
+import {linkOffice} from './link-office.mjs'
 // Assemble from the current host's pilot list, never a previous build directory.
 import { readFile, mkdir, writeFile, access, realpath, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +14,7 @@ const json = async file => JSON.parse(await readFile(file, 'utf8'))
 const version = async name => (await json(join(plugins, name, 'package.json'))).version
 
 export async function previewManifest() {
+  linkOffice()
   const base = await json(join(plugins, 'dsh-skills-manager-original/release/office-baseline/plugins.json'))
   const market = base.plugins.find(item => item.name === 'dsh-market-pro')
   const marketVersion = await version('dsh-market-pro')
@@ -35,7 +38,12 @@ export async function previewManifest() {
   assert.deepEqual(entries.get(memory.name), memory, 'Rebuild the Office baseline for the pinned Mnemon dependencies')
   for (const name of ['dsh-worktable', 'zx-office']) {
     const pinned = pilot.plugins.find(item => item.name === name)
-    assert.ok(pinned && pinned.version === await version(name === 'dsh-worktable' ? name + '/01_content' : name))
+    assert.ok(pinned, 'Missing pinned plugin ' + name)
+    // Development versions can advance while the preinstalled pair stays pinned.
+    const archive = join(plugins, pinned.directory, pinned.artifact)
+    const shipped = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json'], {encoding:'utf8',windowsHide:true}))
+    assert.equal(shipped.name, name)
+    assert.equal(shipped.version, pinned.version)
     assert.deepEqual(entries.get(name), pinned, 'Rebuild the Office baseline for ' + name)
   }
   const skills = entries.get('@michengai/dsh-skills-manager')

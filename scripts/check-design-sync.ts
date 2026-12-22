@@ -6,6 +6,8 @@ function git(...args: string[]): string {
 
 // Each workbench owns its design. The shell and shared packages use the client design.
 function scope(path: string): string {
+  // The old project is now a checkout-local junction. Its migration design lives in the desktop repository.
+  if (path === 'docs/zhixun-office.md') return 'plugin-project/zx-office'
   return path.match(/^plugin-project\/[^/]+/)?.[0] ?? '客户端'
 }
 

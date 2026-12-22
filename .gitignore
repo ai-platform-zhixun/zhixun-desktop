@@ -69,3 +69,6 @@ native/system/test/bin/
 !/.vscode/
 /.vscode/*
 !/.vscode/launch.json
+
+# 本机兼容入口指向独立公共插件仓库。see scripts/link-office.mjs
+/plugin-project/zx-office

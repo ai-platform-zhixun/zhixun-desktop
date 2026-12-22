@@ -14,6 +14,8 @@ $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $pluginProjects = Join-Path $root 'plugin-project'
 $target = Join-Path $root 'apps/desktop/.desktop-build/targets/win-x64'
 $previous = @{}
+& node (Join-Path $PSScriptRoot 'link-office.mjs')
+if ($LASTEXITCODE -ne 0) { throw '检查同级 zhixun-plugin 中的文档工作台' }
 
 function Set-BuildEnvironment([string] $Name, [string] $Value) {
     if (-not $previous.ContainsKey($Name)) {
