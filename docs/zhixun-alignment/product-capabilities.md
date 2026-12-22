@@ -6,6 +6,8 @@ English | [中文](product-capabilities.zh.md)
 
 Search by name or symptom. Look up IDs in the ledger. The first column points to sources, notes or tests. Tests describe intended coverage. See the [verification log](verification.md) for actual results. Update both the ledger and this index together.
 
+**Find details.** Search [base customizations](base-customizations.md), [plugin capabilities](plugin-capabilities.md) and [host interfaces](host-interfaces.md) for a parent ID. Ledger details list reverse links. One feature may span several registers and one interface may serve several features.
+
 ## Employee access and chat
 
 | ID and feature | Implementation or change | What to check |

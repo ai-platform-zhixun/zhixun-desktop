@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for plugin-capabilities.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/plugin-capabilities.md
+/plugin-capabilities:
+  en: 9666fcb167f3b14d
+  zh: a8e09c2a53adf79f
+/plugin-capabilities/workbench-access-and-packaging:
+  en: 98e542334b09a0b2
+  zh: 80268de18cacc566
+/plugin-capabilities/context-defaults:
+  en: e625d205c1b70078
+  zh: 3a57cd40e74dac16
+/plugin-capabilities/memory-lite-configuration:
+  en: 4128776e1d4c322a
+  zh: 90d1e7e8a4d2613d
+/plugin-capabilities/office-startup-and-local-channels:
+  en: c8d17841c282cc38
+  zh: 038c1da2ce67faea
+/plugin-capabilities/three-editors:
+  en: 7b1d0d90c9e09833
+  zh: f0ee060b719a8c3a
+/plugin-capabilities/specialist-workbenches-and-runtimes:
+  en: 1b251a30f1c7c6a3
+  zh: 0234d924e6268a79
+/plugin-capabilities/sidebar-preferences-and-limits:
+  en: 3ffa9904bec6125c
+  zh: 8f546dfea464d4de
+/plugin-capabilities/skills-market-and-office-build:
+  en: 57b9b1870c662dfa
+  zh: fa598c8fb8581703
+/plugin-capabilities/governance-and-code-work-in-progress:
+  en: 3e8c955d7f770e92
+  zh: 1bc632f5f2e17611

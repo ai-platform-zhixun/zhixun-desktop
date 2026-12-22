@@ -13,7 +13,7 @@ The inventory captures committed code and local changes on 2026-12-22. Verify de
 | Upstream desktop | [dsh-v0.2.2-rc.5](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb), root tree `6ec0fcdcaf38bdf8ffa6675e30b036dc104a1ece` | The earliest Zhixun commit already includes customizations. Use upstream to establish the starting point |
 | Zhixun desktop | [Recorded source tree](upstream-diff.json), DSH 0.2.2-rc.5 and React 18.3.1 | Four commits since the [previous baseline](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/zhixun-alignment/baselines.md) affect only 20 paths under zx-office. Local work continues |
 | Web | [Recorded release-0.0.1 revision](https://github.com/ai-platform-zhixun/ai-web/tree/c9d271c4ca7b4921489c765f951e9dcf726fefc5), site package 0.1.0, React 18.3.1 | DSH submodule 9c4c950 matches upstream 0.3.0-rc.2, root tree 9b84a48. Retain Chrome 86 support. This applies to Web only |
-| Shared plugins | zhixun-plugin rules, folders and compatibility matrix | No first commit or remote at capture. Plugin sources remain in desktop plugin-project. Dual host support requires separate verification |
+| Shared plugins | zhixun-plugin rules, folders and compatibility matrix | No first commit or remote at capture. At first capture plugins lived under desktop plugin-project. See the Office migration below. Dual host support requires separate verification |
 | Enterprise service | Local `fff53c98d`, one commit ahead of the tracked main | Governance implementation and protocols. Upload unconfirmed. Use local paths for S records and check the ai-web Java service separately |
 
 ## Desktop differences from upstream
@@ -57,5 +57,7 @@ The [integration script](../../scripts/zhixun-preview-manifest.mjs#L37) checks t
 First establish a recoverable combination from the actual installer digest and enclosed manifest. Then choose candidate archives for the relevant changes. Verify identity, dependencies, installation, startup, reopening and rollback. Never change a version just to bypass a check. This inventory preserves the existing versions.
 
 ## Work in progress
+
+**Office migration observation.** The parallel branch `feat/office-dual-host` appeared during classification. Desktop tree `4b36445a0647554d0bb1354627bd6d10ea46135a` declares Office 0.29.64. The local `desktop/plugin-project/zx-office` junction points to `plugin/plugins/zx-office`, which declares 0.30.0. See U01, K152 through K155 and H073. Keep the old path for the initial inventory and count the junction once. Verify delivery, host type references, bundle pins and both hosts separately. These versions refer to the plugin. Desktop DSH remains 0.2.2-rc.5.
 
 U records capture local paths only. Desktop had 132 modified or untracked paths, including 44 for Office, 48 for governance, 28 for code knowledge and 12 for cleanup, governance docs and other work. The server had another 23. Track cross-repository interfaces, prototypes and tests separately from releases. Follow the [maintenance procedure](maintenance.md) to reconcile subsequent work. Recheck Git for current counts.

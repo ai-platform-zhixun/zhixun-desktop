@@ -4,10 +4,13 @@ English | [中文](README.zh.md)
 
 Find changes to upstream DSH, source locations, verified versions and records to update. **Desktop stays on 0.2.2-rc.5. The 0.3 upgrade is on hold.** The 2026-12-22 inventory separates committed code from work in progress.
 
+**Start with the three registers.** Look up [base customizations](base-customizations.md), [plugin capabilities](plugin-capabilities.md) and [host interfaces](host-interfaces.md) to separate host behavior, plugin responsibilities and their connections. Follow parent IDs for requirements, versions and verification.
+
 ## Where to start
 
 | Question | Reference |
 | --- | --- |
+| Is native plugin management disabled? | Compare F010 through F014, F085 and F086 with enterprise paths K017, K018 and H044 through H053 |
 | What changed for employees? | Search the [feature index](product-capabilities.md) by name, symptom or ID |
 | Which problem and files does a change cover? | Search the [ledger](customization-ledger.yaml) by ID or repository path for the requirement, behavior, evidence and checks |
 | Which files changed, appeared or disappeared? | Look up paths in the [upstream comparison](upstream-diff.json) at the recorded revisions, then search the ledger |

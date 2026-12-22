@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for host-interfaces.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/host-interfaces.md
+/host-interfaces:
+  en: 25d7172dda70bddd
+  zh: cdeb7a08c3052a38
+/host-interfaces/startup-identity-and-models:
+  en: 1f67342f03e3a50f
+  zh: c2998d871c7cb662
+/host-interfaces/conversations-and-file-history:
+  en: 1f266e6428a0ef5e
+  zh: c50bed553c8b3b70
+/host-interfaces/panels-drawer-and-standalone-access:
+  en: 6bcbfe3b555c966c
+  zh: e1a036cce3277e78
+/host-interfaces/sidebar-skills-and-memory:
+  en: 617a0dd85115e7e8
+  zh: f02925d3b133aead
+/host-interfaces/file-actions-and-office-runtime:
+  en: be5f8ea6d816768f
+  zh: f2af1a1e8f4e9be3
+/host-interfaces/specialist-workbenches:
+  en: 4bcf8059b1aafcaa
+  zh: 14dd23456f6bdec5
+/host-interfaces/updates-leases-and-administration:
+  en: 5893549c4083c097
+  zh: dab282b846d929e3
+/host-interfaces/enterprise-market-catalogservice:
+  en: 8a418bb67cf57f6a
+  zh: 784d7c193a55afc9
+/host-interfaces/web-application-and-sdk:
+  en: 426518c3ec30a598
+  zh: 2a07497d373dd5f4
+/host-interfaces/protocols-and-pending-work:
+  en: a5513c14b907a112
+  zh: ff9965c7f3fb0e5c

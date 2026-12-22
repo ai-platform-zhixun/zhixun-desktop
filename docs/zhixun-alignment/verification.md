@@ -6,6 +6,8 @@ English | [中文](verification.zh.md)
 
 ## 2026-12-22 inventory
 
+**Register checks.** The 62 entries link to 284 base, 155 plugin and 73 host or supporting interface rows, totaling 512 details with 769 relationships. The pilot overlay has 69 fields including 26 component disabled flags. Checked personal writes and managed actions. Six in-memory mutations failed as expected, covering a missing link, unknown ID, reversed switch, missing allowlist row, wrong interface parent and changed denied prefix. See [maintenance](maintenance.md). Static consistency only. No upgrade, installer, cross-host or production permission tests.
+
 | Scope | Evidence and findings | Open checks |
 | --- | --- | --- |
 | Desktop files | Mapped all 607 paths differing between upstream and the recorded desktop tree. Checked plugin directories, package metadata, bundle versions and pending paths | Verify behavior, especially storage, permissions, missing snapshots and compiled output |

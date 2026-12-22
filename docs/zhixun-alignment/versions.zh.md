@@ -13,7 +13,7 @@
 | 桌面原版 | [dsh-v0.2.2-rc.5](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb)，根树 `6ec0fcdcaf38bdf8ffa6675e30b036dc104a1ece` | 追溯定制起点。智询首次提交已带定制，不能作为原版 |
 | 智询桌面 | [本次桌面源码树](upstream-diff.json)，DSH 0.2.2-rc.5、React 18.3.1 | 与[上轮对齐基线](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/zhixun-alignment/baselines.md) 相比，新增 4 个提交，仅影响 zx-office 下 20 个路径。桌面工作区未冻结 |
 | Web | [release-0.0.1 对应提交](https://github.com/ai-platform-zhixun/ai-web/tree/c9d271c4ca7b4921489c765f951e9dcf726fefc5)，主站包 0.1.0，React 18.3.1 | DSH 子模块 9c4c950，官方清单对应 0.3.0-rc.2，根树 9b84a48。保留 Chrome 86。此版本仅描述 Web 现状 |
-| 公共插件 | zhixun-plugin 的规则、目录和兼容矩阵 | 采集时没有首个提交及远端。正式插件源码仍在桌面 plugin-project。没有插件因本次登记自动获得双端支持 |
+| 公共插件 | zhixun-plugin 的规则、目录和兼容矩阵 | 采集时没有首个提交及远端。首次盘点时正式插件源码在桌面 plugin-project，办公迁移另见下文。没有插件因本次登记自动获得双端支持 |
 | 企业服务 | 本地 `fff53c98d`，本地 main 领先跟踪引用 1 个提交 | 治理侧实现与服务协议。该提交未确认已上传，S 组证据按本机相对路径查询。ai-web 的 Java 业务服务独立核验 |
 
 ## 桌面原版差异
@@ -57,5 +57,7 @@
 先按实际安装包摘要和随包清单确认回退组合，再按业务改动选择候选归档，复验包身份、依赖、预装、启动、回访与回退。不得仅改版本号跳过校验。本次保留现状。
 
 ## 开发增量
+
+**办公迁移观察。** 清单细化时并行分支 `feat/office-dual-host` 已出现。桌面源码树 `4b36445a0647554d0bb1354627bd6d10ea46135a` 中办公包为 0.29.64。工作区 `desktop/plugin-project/zx-office` 通过目录联接指向 `plugin/plugins/zx-office`，后者声明 0.30.0。新路径对应 U01、K152 至 K155、H073。旧路径用于追溯首次盘点，同一联接不能计作两份插件。须复核迁移交付、宿主类型引用、预装清单和两个宿主的兼容证据。这里的版本号属于插件，桌面 DSH 仍为 0.2.2-rc.5。
 
 U 组记录盘点前的本地路径，不是内容备份。办公 44、治理 48、代码知识 28、宿主清理与治理文档等其他 12，共 132 条，含已修改和未跟踪文件。服务端另有 23 条。跨仓开发中的接口、原型和测试与已发布版本分开。后续开发按[维护约定](maintenance.zh.md)结转，不能用旧路径数断言当前目录无变化。

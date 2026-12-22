@@ -8,6 +8,7 @@ webBranch: "release-0.0.1"
 scopes: {"desktop":"zhixun-desktop","web":"zhixun-web","server":"zhixun-server","plugin":"zhixun-plugin"}
 entries:
   - id: "A01"
+    details: [F057, F058, F087, F136, F137, F138, F139, H003]
     title: "启动与智询品牌"
     category: "员工使用"
     repo: "desktop"
@@ -46,6 +47,7 @@ entries:
       - "packages/client/ui-brand-official/src/client/index.ts"
       - "packages/client/ui-brand-official/tests/browser-plugin.client.spec.tsx"
   - id: "A02"
+    details: [F013, F014, F015, F112, F113, F114, F115, F116, F117, F133, F134, F148, F149, F150, F151, F152, F153, F154, F155, F156, F157, F170, F171, F172, H016, H017, H018]
     title: "外壳和入口"
     category: "员工使用"
     repo: "desktop"
@@ -80,6 +82,7 @@ entries:
       - "packages/client/ui-theme/src/client/FontFamilyRow.tsx"
       - "packages/client/ui-theme/src/client/FontSizeRow.tsx"
   - id: "A03"
+    details: [F019, F020, F072, F162, F165, F166, F167, F168, F169, K022, H009, H010, H029]
     title: "消息、分支与轮尾"
     category: "员工使用"
     repo: "desktop"
@@ -108,6 +111,7 @@ entries:
       - "A06"
       - "W04"
   - id: "A04"
+    details: [F073, F173, F174, F175, F176, F177, F178, F179]
     title: "首问和办公场景"
     category: "员工使用"
     repo: "desktop"
@@ -134,6 +138,7 @@ entries:
       - "C03"
       - "W02"
   - id: "A05"
+    details: [F065, F066, F094, F154, F158, F159, F160, F161, K020, H011, H012, H013, H014, H015, H030, H073]
     title: "工作区和历史入口"
     category: "员工使用"
     repo: "desktop"
@@ -193,6 +198,7 @@ entries:
       - "packages/workspace/workspace/src/index.ts"
       - "packages/workspace/workspace/tests/workspace.spec.ts"
   - id: "A06"
+    details: [F059, F060, F061, F062, F063, F064, F159, F160, F180, F181, F182, F183, F272, F273, H010, H011]
     title: "会话持久化与删除"
     category: "员工使用"
     repo: "desktop"
@@ -232,6 +238,7 @@ entries:
       - "packages/session/working-directory/src/index.ts"
       - "packages/session/working-directory/tests/working-directory.spec.ts"
   - id: "A07"
+    details: [F184, F185, F186]
     title: "侧栏大表预览"
     category: "员工使用"
     repo: "desktop"
@@ -250,6 +257,7 @@ entries:
       - "packages/client/ui-sidebar-documentpreview/src/client/excel/parse.ts"
       - "packages/client/ui-sidebar-documentpreview/src/client/excel/worker.ts"
   - id: "A08"
+    details: [F016, F187, F188, F189, F190, F191, K021, H024, H028, H031]
     title: "文件卡和右栏"
     category: "员工使用"
     repo: "desktop"
@@ -290,6 +298,7 @@ entries:
       - "W05"
       - "P07"
   - id: "A09"
+    details: [F090, F139, F140, F141, F270, F271, H003, H004, H005]
     title: "员工身份与换 Key"
     category: "员工使用"
     repo: "desktop"
@@ -314,6 +323,7 @@ entries:
       - "packages/client/ui-settings-account/tests/apply.client.spec.ts"
       - "packages/client/ui-settings-account/tests/employee-key.client.spec.tsx"
   - id: "A10"
+    details: [F102, F142, F253, F254, F255, F256, F257, F258, F259, F260, F261, F262, F263, F264, F265, F266, F267, F268, F269, H006, H007]
     title: "我的智询"
     category: "员工使用"
     repo: "desktop"
@@ -337,6 +347,7 @@ entries:
       - "S01"
       - "A09"
   - id: "A11"
+    details: [F009, F017, F021, F022, F023, F024, F025, F026, F068, F069, F070, F074, F075, F078, F079, F080, F081, F084, F118, F119, F120, F121, F122, F123, F124, F125, F126, F127, F128, F129, F130, F131, F132, F143, F144, F145, F146, F147, F270, K009, H002, H025]
     title: "设置可见范围"
     category: "员工使用"
     repo: "desktop"
@@ -361,6 +372,7 @@ entries:
       - "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
       - "packages/client/ui-settings-general/tests/shell.client.spec.ts"
   - id: "B01"
+    details: [F106, F192, F193, F194, F274, F275, F276]
     title: "办公文件读取与定点修改"
     category: "办公基础"
     repo: "desktop"
@@ -386,6 +398,7 @@ entries:
       - "packages/document/tool-office/src/read-large.ts"
       - "packages/document/tool-office/tsconfig.json"
   - id: "B02"
+    details: [F096, F107, F191, F195]
     title: "办公字体与离线资源"
     category: "办公基础"
     repo: "desktop"
@@ -410,6 +423,7 @@ entries:
       - "packages/document/office-kit/tests/preview-fonts.spec.ts"
       - "packages/document/office-kit/tests/provider.spec.ts"
   - id: "B03"
+    details: [F093, F103, F104, F105, F110, F174, F175, F176, F177, F178, F196, F197]
     title: "办公技能与随包清单"
     category: "办公基础"
     repo: "desktop"
@@ -435,6 +449,7 @@ entries:
       - "packages/skill/skill-office/tests/skill-office.spec.ts"
       - "packages/skill/tool-skill/src/office-scenes.ts"
   - id: "C01"
+    details: [F001, F002, F003, F004, F005, F006, F007, F008, F009, F010, F011, F012, F013, F014, F015, F016, F019, F020, F021, F022, F023, F024, F025, F026, F055, F056, F067, F070, F071, F072, F073, F074, F075, F076, F077, F078, F079, F080, F081, F082, F083, F084, F085, F086, F092, F098, F099, F100, F102, H001, H002]
     title: "企业启动配置和标准模式"
     category: "智能执行"
     repo: "desktop"
@@ -468,6 +483,7 @@ entries:
       - "packages/preset/agent-preset-registry/src/preset.ts"
       - "packages/preset/agent-preset-registry/src/session.ts"
   - id: "C02"
+    details: [F017, F018, F027, F028, F029, F030, F031, F032, F033, F034, F035, F036, F037, F038, F039, F040, F041, F042, F043, F044, F045, F046, F047, F048, F049, F050, F051, F052, F053, F054, F068, F069, F082, F083, F110, F163, F164, H005, H008, H009]
     title: "模型目录与受管网关"
     category: "智能执行"
     repo: "desktop"
@@ -511,6 +527,7 @@ entries:
       - "packages/llm/llm/src/index.ts"
       - "packages/llm/llm/tests/service.spec.ts"
   - id: "C03"
+    details: [F005, F011, F057, F058, F059, F060, F061, F062, F063, F064, F093, F103, F173, F179, F198, F199, K012, H007, H026, H027]
     title: "提示、技能和子任务"
     category: "智能执行"
     repo: "desktop"
@@ -543,6 +560,7 @@ entries:
       - "packages/subagent/subagent/src/child-agent.ts"
       - "packages/subagent/subagent/src/manager.ts"
   - id: "C04"
+    details: [F200, F201, F202, H043]
     title: "MCP 与端点范围"
     category: "智能执行"
     repo: "desktop"
@@ -567,6 +585,7 @@ entries:
       - "packages/mcp/mcp-manager/src/index.ts"
       - "packages/mcp/mcp-manager/tests/manager.spec.ts"
   - id: "D01"
+    details: [F071, F094, F095, F097, F203, F204, F277, F278]
     title: "Windows 权限与进程"
     category: "桌面治理"
     repo: "desktop"
@@ -594,6 +613,7 @@ entries:
       - "packages/subprocess/win32-process/src/index.ts"
       - "packages/subprocess/win32-process/src/process.ts"
   - id: "D02"
+    details: [F012, F108, F109, F111, F205, F206, F207, F279, K017, K018, H040, H041, H042, H044, H045, H046, H047, H048, H049, H050, H051, H052, H053]
     title: "市场同步与客户端更新"
     category: "桌面治理"
     repo: "desktop"
@@ -634,6 +654,7 @@ entries:
       - "S03"
       - "P06"
   - id: "D03"
+    details: [F010, F085, F086, F099, F100, F101, F196, F208, F209, K001, K008, K011, K013, K019, H001]
     title: "预装和运行时装配"
     category: "桌面治理"
     repo: "desktop"
@@ -659,6 +680,7 @@ entries:
       - "P07"
       - "U04"
   - id: "D04"
+    details: [F087, F088, F089, F090, F091, F092, F111, F112, F113, F114, F115, F116, F117, F133, F134, F135, F210]
     title: "Windows 安装与故障恢复"
     category: "桌面治理"
     repo: "desktop"
@@ -735,6 +757,7 @@ entries:
       - "apps/desktop/tests/preview-pilot-data.node.test.mjs"
       - "apps/desktop/tsdown.config.ts"
   - id: "T01"
+    details: [F247]
     title: "编译产物追溯"
     category: "工程支撑"
     repo: "desktop"
@@ -803,6 +826,7 @@ entries:
       - "packages/test-support/session-snapshot/src/workspace.js"
       - "packages/test-support/session-snapshot/src/workspace.js.map"
   - id: "T02"
+    details: [F248]
     title: "宿主自带 Web 入口"
     category: "工程支撑"
     repo: "desktop"
@@ -822,6 +846,7 @@ entries:
       - "packages/client/web/src/boot-page.ts"
       - "packages/client/web/tests/boot-page.client.spec.ts"
   - id: "T03"
+    details: [F249]
     title: "工程与设计检查"
     category: "工程支撑"
     repo: "desktop"
@@ -848,6 +873,7 @@ entries:
       - "scripts/verify-offline-archives.py"
       - "scripts/zhixun-workspace.ps1"
   - id: "T04"
+    details: [F250]
     title: "开发用图表技能"
     category: "工程支撑"
     repo: "desktop"
@@ -895,6 +921,7 @@ entries:
       - ".agents/skills/zhixun-charts-compact/tests/browser.test.mjs"
       - ".agents/skills/zhixun-charts-compact/tests/render.test.mjs"
   - id: "T05"
+    details: [F251]
     title: "历史测试快照缺项"
     category: "工程支撑"
     repo: "desktop"
@@ -911,6 +938,7 @@ entries:
       - "snapshots/session/worktree/workspace.expected/.agents/worktrees/isolated/tracked.txt"
       - "snapshots/web/changed-files-turn/workspace.expected/app.local"
   - id: "T06"
+    details: [F252]
     title: "项目规则与产品文档"
     category: "工程支撑"
     repo: "desktop"
@@ -974,6 +1002,7 @@ entries:
       - "docs/zhixun-personal.md"
       - "docs/zhixun-workbench-lifecycle.md"
   - id: "P01"
+    details: [K001, K002, K003, K004, K005, K006, K007, H016, H017, H018, H019, H020, H021, H022, H023]
     title: "工作台抽屉"
     category: "工作台和插件"
     repo: "desktop"
@@ -991,6 +1020,7 @@ entries:
       - "plugin-project/dsh-worktable/01_content/src/client/published.tsx"
     plugins: ["plugin-project/dsh-worktable"]
   - id: "P02"
+    details: [F076, F119, F120, F121, F122, F123, F124, F125, F126, F129, F130, F131, K008, K009, K106, K107, K108, K109, K110, K111, K112, K113, K114, K115, K116, K117, K118, K119, K120, K121, K122, K123, K124, K125, K126, K127, K128, K129, K130, K131, H024]
     title: "智询侧栏"
     category: "工作台和插件"
     repo: "desktop"
@@ -1008,6 +1038,7 @@ entries:
       - "plugin-project/dsh-better-sidebar-original/src/client.ts"
     plugins: ["plugin-project/dsh-better-sidebar-original"]
   - id: "P03"
+    details: [F077, K010, K024, K025, K026, K027, K028, K029, K030, K031, K032, K033, K034, K035, K036, K037, H025]
     title: "智询上下文"
     category: "工作台和插件"
     repo: "desktop"
@@ -1025,6 +1056,7 @@ entries:
       - "plugin-project/dsh-context/src/client.ts"
     plugins: ["plugin-project/dsh-context"]
   - id: "P04"
+    details: [F127, F128, F132, K011, K012, K132, K133, K134, K135, K136, H026]
     title: "个人与通用技能"
     category: "工作台和插件"
     repo: "desktop"
@@ -1042,6 +1074,7 @@ entries:
       - "plugin-project/dsh-skills-manager-original/src/client.ts"
     plugins: ["plugin-project/dsh-skills-manager-original"]
   - id: "P05"
+    details: [K013, K014, K015, K016, K038, K039, K040, K041, K042, K043, K044, K045, K046, K047, K048, K049, H027]
     title: "记忆管理 Lite"
     category: "工作台和插件"
     repo: "desktop"
@@ -1058,6 +1091,7 @@ entries:
       - "plugin-project/zx-mnemon/VERIFICATION.md"
     plugins: ["plugin-project/zx-mnemon"]
   - id: "P06"
+    details: [K017, K018, K137, K138, K139, K140, K141, H044, H045, H046, H047, H048, H049, H050, H051, H052, H053]
     title: "员工企业市场"
     category: "工作台和插件"
     repo: "desktop"
@@ -1084,6 +1118,7 @@ entries:
       - "D02"
       - "S02"
   - id: "P07"
+    details: [K003, K019, K020, K021, K022, K023, K050, K051, K052, K053, K054, K055, K056, K057, K058, K059, K060, K061, K062, K063, K064, K065, K066, K067, K068, K069, K070, K071, K072, K073, K074, K075, K076, K077, K104, K142, K143, K144, K145, K152, K153, K154, H012, H013, H014, H015, H016, H028, H029, H030, H031, H032, H033, H073]
     title: "文档工作台与文件回访"
     category: "工作台和插件"
     repo: "desktop"
@@ -1113,6 +1148,7 @@ entries:
       - "A05"
       - "U01"
   - id: "P08"
+    details: [K078, K079, K080, K081, K082, K083, K084, K155, H032, H033]
     title: "Word 写作与修订"
     category: "工作台和插件"
     repo: "desktop"
@@ -1131,6 +1167,7 @@ entries:
       - "plugin-project/zx-office/src/word-save.ts"
       - "plugin-project/zx-office/src/word-delivery.ts"
   - id: "P09"
+    details: [K085, K086, K087, H032, H033]
     title: "Excel 数据核对"
     category: "工作台和插件"
     repo: "desktop"
@@ -1147,6 +1184,7 @@ entries:
       - "plugin-project/zx-office/src/sheets-editor.ts"
       - "plugin-project/zx-office/src/sheet-changes.ts"
   - id: "P10"
+    details: [K088, K089, K090, K091, H032, H033]
     title: "PPT 制作与恢复"
     category: "工作台和插件"
     repo: "desktop"
@@ -1163,6 +1201,7 @@ entries:
       - "plugin-project/zx-office/src/slides-activity.tsx"
       - "plugin-project/zx-office/src/slides-recovery.ts"
   - id: "P11"
+    details: [K004, K092, K093, H016, H019, H020, H034, H035]
     title: "数图工作台"
     category: "工作台和插件"
     repo: "desktop"
@@ -1180,6 +1219,7 @@ entries:
       - "plugin-project/zx-visual-workbench/src/client.ts"
     plugins: ["plugin-project/zx-visual-workbench"]
   - id: "P12"
+    details: [K005, K094, K095, K096, K097, K151, H016, H019, H021, H036]
     title: "代码知识工作台"
     category: "工作台和插件"
     repo: "desktop"
@@ -1196,6 +1236,7 @@ entries:
       - "plugin-project/zx-code-workbench/src/index.ts"
     plugins: ["plugin-project/zx-code-workbench"]
   - id: "P13"
+    details: [K006, K098, K099, K100, K146, K147, K148, K149, K150, H016, H019, H022, H037, H038]
     title: "数据治理工作台"
     category: "工作台和插件"
     repo: "desktop"
@@ -1212,6 +1253,7 @@ entries:
       - "plugin-project/zx-governance/src/index.ts"
     plugins: ["plugin-project/zx-governance"]
   - id: "P14"
+    details: [K007, K101, K102, K103, H016, H019, H023, H039]
     title: "业务本体与问数"
     category: "工作台和插件"
     repo: "desktop"
@@ -1228,6 +1270,7 @@ entries:
       - "plugin-project/zx-data-workbench/src/index.ts"
     plugins: ["plugin-project/zx-data-workbench"]
   - id: "W01"
+    details: [F211, F212, F213, F214, F232, H054]
     title: "网页登录和身份恢复"
     category: "Web 业务"
     repo: "web"
@@ -1246,6 +1289,7 @@ entries:
       - "zhixun/src/platform/api.mjs"
       - "zhixun/src/platform/runtime-config.mjs"
   - id: "W02"
+    details: [F233, H061]
     title: "网页草稿与附件"
     category: "Web 业务"
     repo: "web"
@@ -1293,6 +1337,7 @@ entries:
       - "packages/client/ui-model-selection/src/client/ModelSelect.module.css"
       - "packages/client/ui-model-selection/src/client/ModelSelect.tsx"
   - id: "W03"
+    details: [F220, H061]
     title: "网页消息、审批和图表"
     category: "Web 业务"
     repo: "web"
@@ -1369,6 +1414,7 @@ entries:
       - "packages/client/ui-user-questions/src/client/question-reply.ts"
       - "packages/session-query/session-log-export/src/client/copy-controller.ts"
   - id: "W04"
+    details: [F219, F234, H061]
     title: "网页历史、分支与分栏"
     category: "Web 业务"
     repo: "web"
@@ -1398,6 +1444,7 @@ entries:
       - "packages/client/ui-workspace/src/client/rows/Rows.tsx"
       - "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css"
   - id: "W05"
+    details: [F230, F231]
     title: "网页文件与授权预览"
     category: "Web 业务"
     repo: "web"
@@ -1478,6 +1525,7 @@ entries:
       - "packages/client/ui-sidebar-documentpreview/src/client/pdf/runtime.ts"
       - "packages/client/ui-sidebar-documentpreview/src/client/pdf/text.ts"
   - id: "W06"
+    details: [F215, F235, F280, F281, H054]
     title: "网页个人配置与技能"
     category: "Web 业务"
     repo: "web"
@@ -1517,6 +1565,7 @@ entries:
       - "packages/client/ui-theme/src/client/FontSizeRow.module.css"
       - "packages/client/ui-theme/src/client/locales.ts"
   - id: "W07"
+    details: [F216, F217, F218, F222, F223, F224, F225, F226, F227, F228, F229, H055, H056, H057, H058, H059, H060, H061, H062, H063]
     title: "网页工作台与插件"
     category: "Web 业务"
     repo: "web"
@@ -1572,6 +1621,7 @@ entries:
       - "W08"
       - "P01"
   - id: "W08"
+    details: [F218, F221, H060, H062, H063, H064, H065, H066, H067]
     title: "Web 问答 SDK"
     category: "Web 业务"
     repo: "web"
@@ -1647,6 +1697,7 @@ entries:
       - "sdk/web-sdk/src/ui/sidebar.jsx"
       - "sdk/web-sdk/src/ui/slot-names.mjs"
   - id: "W09"
+    details: [F213, F214, F236]
     title: "网页外壳与内核适配"
     category: "Web 业务"
     repo: "web"
@@ -1723,6 +1774,7 @@ entries:
       - "packages/client/web/src/boot-page.ts"
       - "packages/client/web/src/boot.ts"
   - id: "S01"
+    details: [F237, H004, H006]
     title: "组织身份和个人设置"
     category: "企业服务"
     repo: "server"
@@ -1744,6 +1796,7 @@ entries:
       - "src/employee-keys.ts"
       - "src/employee-personal.ts"
   - id: "S02"
+    details: [F238, H044, H045, H046, H047, H048, H049, H050]
     title: "资源市场和审批"
     category: "企业服务"
     repo: "server"
@@ -1776,6 +1829,7 @@ entries:
       - "src/resources.ts"
       - "src/skill-import.ts"
   - id: "S03"
+    details: [F239, H040, H041, H042, H072]
     title: "客户端发布与监控"
     category: "企业服务"
     repo: "server"
@@ -1803,6 +1857,7 @@ entries:
       - "src/upgrade-policy.ts"
       - "src/windows-client-builder.ts"
   - id: "S04"
+    details: [F240, H043, H051, H052, H053]
     title: "配置、场景与管理 MCP"
     category: "企业服务"
     repo: "server"
@@ -1821,6 +1876,7 @@ entries:
       - "src/console/zhixun-admin-mcp.js"
       - "src/console/zhixun-configuration.js"
   - id: "S05"
+    details: [F241, H072]
     title: "治理服务与存储"
     category: "企业服务"
     repo: "server"
@@ -1849,6 +1905,7 @@ entries:
       - "src/server.ts"
       - "src/store.ts"
   - id: "U01"
+    details: [K050, K051, K052, K053, K054, K055, K056, K057, K058, K059, K060, K061, K062, K063, K064, K065, K066, K067, K068, K069, K070, K071, K072, K073, K074, K075, K076, K077, K078, K079, K080, K090, K091, K104, K105, K142, K143, K144, K145, K152, K153, K154, K155, H032, H033, H068, H069, H070, H071, H073]
     title: "办公双运行环境增量"
     category: "开发增量"
     repo: "desktop"
@@ -1905,6 +1962,7 @@ entries:
       - "plugin-project/zx-office/tests/runtime-mode.test.mjs"
       - "plugin-project/zx-office/tests/web-session.test.mjs"
   - id: "U02"
+    details: [K098, K099, K100, K146, K147, K148, K149, K150, H022, H037, H038]
     title: "语料清洗与治理增量"
     category: "开发增量"
     repo: "desktop"
@@ -1967,6 +2025,7 @@ entries:
       - "plugin-project/zx-governance/tests/library.test.mjs"
       - "plugin-project/zx-governance/tests/triage.test.mjs"
   - id: "U03"
+    details: [K094, K095, K096, K097, K151, H021, H036]
     title: "项目入口与代码探索增量"
     category: "开发增量"
     repo: "desktop"
@@ -2007,6 +2066,7 @@ entries:
       - "plugin-project/zx-code-workbench/src/client/network.ts"
       - "plugin-project/zx-code-workbench/tests/explorer.test.mjs"
   - id: "U04"
+    details: [F244, F245]
     title: "试点安装包保留增量"
     category: "开发增量"
     repo: "desktop"
@@ -2023,6 +2083,7 @@ entries:
       - "apps/desktop/tests/installer-retention.spec.ts"
       - "docs/pilot-installer-retention.md"
   - id: "U05"
+    details: [F246]
     title: "对齐资料与校验工具"
     category: "开发增量"
     repo: "desktop"
@@ -2041,6 +2102,7 @@ entries:
       - "scripts/zhixun-alignment/tests/verify-baselines.spec.ts"
       - "scripts/zhixun-alignment/verify-baselines.ts"
   - id: "U06"
+    details: [F242, F243, F282, F283, F284, K105, H068, H069, H070, H071]
     title: "服务端办公增量"
     category: "开发增量"
     repo: "server"

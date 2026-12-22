@@ -19,5 +19,5 @@ English | [中文](plugin-contracts.zh.md)
 
 - One plugin may have multiple source directories. P06 bundles the market UI and Host adapter. P07 through P10 share a package. Verify documents, sheets and slides separately.
 - Interactions between independent workbenches are optional. P11 charts must work without Office. P12 isolates projects and excludes personal indexes and notes from packages. Separate P13 rehearsals from live data. Check P14 permissions for its workbench and main chat separately.
-- The shared repository has no completed migrations. Use tested claims in `zhixun-plugin/docs/compatibility.md`. Shared modules use public host capabilities. Avoid relative imports from another host. Browsers lack Windows Host file and subprocess privileges.
+- See [versions](versions.md) for the Office migration. Dual host support remains pending. Use tested claims in `zhixun-plugin/docs/compatibility.md`. Shared modules use public host capabilities. Avoid relative imports from another host. Browsers lack Windows Host file and subprocess privileges.
 - Record host and revision, package and version, archive digest, identity and data scope, offline resources, standalone results, optional integrations, upgrade and rollback. Retain a recoverable combination. Claim support only after loading on the actual host.
