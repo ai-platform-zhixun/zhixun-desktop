@@ -1,0 +1,61 @@
+# 版本、覆盖范围和未决差异
+
+[English](versions.md) | 中文
+
+[总目录](README.zh.md) · [功能索引](product-capabilities.zh.md) · [验收记录](verification.zh.md)
+
+## 以哪份代码为准
+
+本次记录 2026-12-22 采集的已提交代码与开发增量。开发位置、预装输入、验收包、上线版本必须分别核实。当前没有足够证据确定员工正在使用的安装包摘要和生产 Web 版本。
+
+| 对象 | 按什么核查 | 结论 |
+| --- | --- | --- |
+| 桌面原版 | [dsh-v0.2.2-rc.5](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb)，根树 `6ec0fcdcaf38bdf8ffa6675e30b036dc104a1ece` | 追溯定制起点。智询首次提交已带定制，不能作为原版 |
+| 智询桌面 | [本次桌面源码树](upstream-diff.json)，DSH 0.2.2-rc.5、React 18.3.1 | 与[上轮对齐基线](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/zhixun-alignment/baselines.md) 相比，新增 4 个提交，仅影响 zx-office 下 20 个路径。桌面工作区未冻结 |
+| Web | [release-0.0.1 对应提交](https://github.com/ai-platform-zhixun/ai-web/tree/c9d271c4ca7b4921489c765f951e9dcf726fefc5)，主站包 0.1.0，React 18.3.1 | DSH 子模块 9c4c950，官方清单对应 0.3.0-rc.2，根树 9b84a48。保留 Chrome 86。此版本仅描述 Web 现状 |
+| 公共插件 | zhixun-plugin 的规则、目录和兼容矩阵 | 采集时没有首个提交及远端。正式插件源码仍在桌面 plugin-project。没有插件因本次登记自动获得双端支持 |
+| 企业服务 | 本地 `fff53c98d`，本地 main 领先跟踪引用 1 个提交 | 治理侧实现与服务协议。该提交未确认已上传，S 组证据按本机相对路径查询。ai-web 的 Java 业务服务独立核验 |
+
+## 桌面原版差异
+
+[差异清单](upstream-diff.json) 固定两份源码树。相同 Git 子树直接略过，其余按同路径比较条目模式和对象 ID。迁移或改名可能拆成删增，必须查调用和测试后判定。文件级结果不能直接证明业务差异、冲突数量或迁移成本。
+
+| 范围 | 修改 | 新增 | 原路径缺失 | 合计 |
+| --- | ---: | ---: | ---: | ---: |
+| core · apps、packages、vendor | 339 | 162 | 0 | 501 |
+| build · 根构建配置、scripts、.github | 7 | 9 | 0 | 16 |
+| support · 说明、规则、编辑器配置、图表技能及测试快照 | 5 | 81 | 4 | 90 |
+| 合计 | 351 | 252 | 4 | 607 |
+
+核心中 apps 155、packages 346，vendor 与旧版相同。新增文件中 56 个为 14 组有源映射的编译产物。支持项含 35 个图表技能和共用资源路径、46 个 docs 路径、4 个根文档、1 个编辑器配置和 4 个缺失快照。缺失原因待核，不执行恢复。此统计截止于上述提交，不包含本轮新增文档。
+
+[台账](customization-ledger.yaml) 的 A、B、C、D、T 组为上述 607 条路径各指定一个主查入口。P 组按独立插件源码目录及关键文件登记。W 组登记主站 src 的 198 个文件、SDK src 的 63 个文件和产品补丁里的 116 个 DSH 路径。S 组登记服务端 src 与 packages/protocol/src 的 66 个文件。外部依赖、发布制品、截图、测试附件和知识索引不按功能计数。路径登记表示已定位，逐项行为以测试及验收为准。
+
+## 插件版本逐项核对
+
+列名中的源码为桌面 本次基准，工作区为本次开始时本地 package.json，清单为 [pilot-preinstalled-plugins.json](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)。点击目录查看其包声明。只有预装列描述该 Windows 清单，其余选装、开发预览、基础办公和生产制品分别确认。
+
+| 编号与用途 | 源码目录 | 包名 | 源码 | 工作区 | 清单 |
+| --- | --- | --- | --- | --- | --- |
+| P01 · 抽屉、面板、快捷入口 | [dsh-worktable](../../plugin-project/dsh-worktable/01_content/package.json) | `dsh-worktable` | 0.1.13 | 0.1.13 | 0.1.12 |
+| P02 · 侧栏工具和文件 | [dsh-better-sidebar-original](../../plugin-project/dsh-better-sidebar-original/package.json) | `zhixun_sidebar` | 0.1.3 | 0.1.3 | 0.1.3 |
+| P03 · 上下文用量 | [dsh-context](../../plugin-project/dsh-context/package.json) | `zx-context` | 0.90.2 | 0.90.2 | 未列入 |
+| P04 · 技能库和个人调用策略 | [dsh-skills-manager-original](../../plugin-project/dsh-skills-manager-original/package.json) | `@michengai/dsh-skills-manager` | 0.1.0 | 0.1.0 | 0.1.0 |
+| P05 · 记忆 Lite | [zx-mnemon](../../plugin-project/zx-mnemon/package.json) | `dsh-mnemon` | 0.5.45 | 0.5.45 | 0.5.45 |
+| P06 · 企业市场界面和 Host | [dsh-market-pro](../../plugin-project/dsh-market-pro/package.json) | `dsh-market-pro` | 0.1.1 | 0.1.1 | 0.1.1 |
+| P06 · 企业市场界面和 Host | [zx-market](../../plugin-project/zx-market/package.json) | `zx-market` | 0.1.0 | 0.1.0 | 随 dsh-market-pro |
+| P07 · 文字、表格、演示 | [zx-office](../../plugin-project/zx-office/package.json) | `zx-office` | 0.29.63 | 0.29.54 | 0.21.8 |
+| P11 · 单图、图组、看板 | [zx-visual-workbench](../../plugin-project/zx-visual-workbench/package.json) | `zx-visual-workbench` | 1.8.124 | 1.8.124 | 未列入 |
+| P12 · 项目知识和图谱 | [zx-code-workbench](../../plugin-project/zx-code-workbench/package.json) | `zx-code-workbench` | 0.6.1 | 0.7.1 | 未列入 |
+| P13 · 候选库与复核 | [zx-governance](../../plugin-project/zx-governance/package.json) | `zx-governance` | 0.2.0 | 0.6.0 | 未列入 |
+| P14 · 业务本体隔离样品 | [zx-data-workbench](../../plugin-project/zx-data-workbench/package.json) | `zx-data-workbench` | 0.1.3 | 0.1.3 | 未列入 |
+
+### 当前整合预览的阻碍
+
+[整合脚本](../../scripts/zhixun-preview-manifest.mjs#L37) 依次检查工作台抽屉和文档工作台。已观察到第一个断言失败，抽屉源码 0.1.13 与清单 0.1.12 不同。办公另有三份版本，不能把源码版本或候选验收自动认作预装版本。[基础办公选择器](../../apps/desktop/scripts/create-basic-office-manifest.mjs) 另有技能包约束，不能混用标准清单与基础办公清单。
+
+先按实际安装包摘要和随包清单确认回退组合，再按业务改动选择候选归档，复验包身份、依赖、预装、启动、回访与回退。不得仅改版本号跳过校验。本次保留现状。
+
+## 开发增量
+
+U 组记录盘点前的本地路径，不是内容备份。办公 44、治理 48、代码知识 28、宿主清理与治理文档等其他 12，共 132 条，含已修改和未跟踪文件。服务端另有 23 条。跨仓开发中的接口、原型和测试与已发布版本分开。后续开发按[维护约定](maintenance.zh.md)结转，不能用旧路径数断言当前目录无变化。

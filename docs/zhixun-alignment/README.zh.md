@@ -1,0 +1,37 @@
+# 智询定制目录
+
+[English](README.md) | 中文
+
+查智询相对原生 DSH 改过什么、源码在哪里、哪些版本验证过，以及下次改动要同步哪些记录。**桌面仍用 0.2.2-rc.5，0.3 升级暂停。** 2026-12-22 首次登记以已提交版本为参照，未提交工作另列。
+
+## 从问题进入
+
+| 想知道什么 | 从哪里查 |
+| --- | --- |
+| 员工使用的功能改了什么 | [功能索引](product-capabilities.zh.md)，按名称、现象或编号搜索 |
+| 当时解决什么问题、涉及哪些文件 | [定制台账](customization-ledger.yaml)，搜索编号或仓库相对路径，再看同一条目的需求、行为、来源和复验要求 |
+| 具体哪个文件相对官方新增、修改或缺失 | [原版差异](upstream-diff.json)，固定在采集提交，按路径反查台账 |
+| 哪些是开发中版本，哪些在安装清单里 | [版本、覆盖范围和未决差异](versions.zh.md)，含 12 个插件目录及预览阻碍 |
+| 为什么桌面有、网页没有 | [跨端能力对照](parity-cases.zh.md)，按同一员工场景拆分宿主和后端责任 |
+| 插件能否独立运行、依赖谁 | [插件装配与接口边界](plugin-contracts.zh.md)与[工作台生命周期](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md) |
+| 哪些实际通过了 | [验收记录](verification.zh.md)，区分历史证据、当前采集、候选包和上线结果 |
+| 新增、修改、退役时怎么登记 | [维护约定与核查命令](maintenance.zh.md) |
+| 如果以后批准升级，先查什么 | [升级前复核](upgrade-runbook.zh.md)，原[匹配方案](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)中的升级步骤暂停 |
+
+## 两种查法
+
+**从用户问题查。** 例如“为什么文档对话在主聊历史里找不到”。先查 A05 工作区及历史过滤，再看 P07 文件回访与 [办公会话规则](../../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md)。用文件名和关键词搜索，核对结果回到对应编辑器与原件。主聊产生的文件还要保留原会话归属。文件不可访问时不能用同名文件替代。
+
+**从源码查。** 例如修改 `packages/client/ui-chat/src/client/apply.ts`，在台账查到 A03，再核对关联的工作区、持久化和 Web 历史。PowerShell 在桌面仓库根目录运行以下命令，已有 Node 24 和仓库锁定的 js-yaml 即可。
+
+```powershell
+node -e "const fs=require('node:fs'),yaml=require('js-yaml');const q=process.argv[1];const list=yaml.load(fs.readFileSync('docs/zhixun-alignment/customization-ledger.yaml','utf8')).entries;const hits=list.filter(x=>JSON.stringify(x).includes(q));for(const x of hits)console.log(x.id,x.title,x.behavior,x.evidence);if(!hits.length)process.exitCode=1" "packages/client/ui-chat/src/client/apply.ts"
+```
+
+也可以用 `rg -n 'A03|会话|ui-chat/src/client/apply.ts' docs/zhixun-alignment`。关键词未命中时再查父目录、包名及模块文档。缺少登记时先补依据，不能据此判定功能不存在。
+
+## 目录职责
+
+台账是编号和路径的权威记录，模块文档是业务规则的权威记录。A 为员工入口，B 为办公基础，C 为智能执行，D 为桌面治理，P 为插件，W 为网页，S 为企业服务，T 为工程支撑，U 为采集时的开发增量。首次共 62 项，包含支撑项和增量，不能换算成已交付功能数。Web 的 Java 服务、桌面 Host、企业治理服务分别记录。
+
+重大方向由用户决定。定制台账中的建议、测试文件存在和历史方案都不授予开发、迁移、数据恢复或正式发布权限。

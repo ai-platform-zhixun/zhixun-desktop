@@ -31,6 +31,8 @@ zhixun-desktop/
 
 | 需要做的判断 | 设计与证据 |
 | --- | --- |
+| 智询改了什么，按文件或功能如何查询 | [智询定制目录](docs/zhixun-alignment/README.zh.md) · [功能索引](docs/zhixun-alignment/product-capabilities.zh.md) · [维护约定](docs/zhixun-alignment/maintenance.zh.md) |
+| 两端各自支持什么，哪些尚未验收 | [版本与风险](docs/zhixun-alignment/versions.zh.md) · [跨端核对](docs/zhixun-alignment/parity-cases.zh.md) · [验收记录](docs/zhixun-alignment/verification.zh.md) |
 | 从哪里进入办公编辑器，怎样接着上次的工作 | [会话、搜索与模型](plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) · [三端回访验收](plugin-project/zx-office/docs/verification/OFFICE-CONVERSATIONS.md) |
 | 如何验证文件编辑结果 | [办公设计目录](plugin-project/zx-office/docs/README.md) · [Excel 与 PPT 的编辑及恢复](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) |
 | 主聊如何核对 Excel 公式 | [授权副本重算与只读核对](plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md#公式查询与只读授权) · 使用配套客户端的查询工具及 OfficeKit。仅更新插件无法改变旧客户端读取缓存的行为。 |

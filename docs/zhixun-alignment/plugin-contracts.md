@@ -1,0 +1,23 @@
+# Plugin packaging and interfaces
+
+English | [中文](plugin-contracts.zh.md)
+
+[Index](README.md) · [Versions and packages](versions.md) · [Independent operation](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md#独立运行与可选联动)
+
+## Host responsibilities
+
+| Boundary | References | Development and verification requirements |
+| --- | --- | --- |
+| Desktop assembly | [Package set](../../apps/desktop/src/product-bundles.ts), [bundle manifest](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) | Check package name, plugin ID, version, exports, Cordis declarations, entry, resources and offline dependencies. Record build input, runtime load and installed version separately |
+| Drawer and main panel | [Published panel entry](../../plugin-project/dsh-worktable/01_content/src/client/published.tsx), [lifecycle](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md) | Show only registered, authorized entries. Check subscriptions and unsaved work on close, switch, disable and uninstall. Removing a shortcut preserves work |
+| Conversation history | [Workbench history](../../packages/client/ui-workspace/src/client/workbench-history.ts), [Office conversations](../../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) | Dedicated conversations belong to the edited object. Results may lack a regular chat ID. Return by stable identifier, never by filename alone |
+| Models, skills and files | [My Zhixun](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-personal.md), [document workbench](../../plugin-project/zx-office/docs/README.md) | The host supplies identity, model catalog and permissions. Local selection preserves global defaults. Keep inputs read-only, confirm output saves and disable MCP in workbenches |
+| Resource admission | [Enterprise market](../zhixun-market/implementation-plan.md), [market Host](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-market/README.md) | Separate catalog, signed artifacts, deployment policies and receipts. Preserve data on disable. Check employee market and general plugin management independently |
+| Web pages and chat | [Plugin integration](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/docs/web-plugins.md), [SDK](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/sdk/web-sdk/docs/api.md) | Load by identity catalog and restricted channels. Distinguish static sites, native plugins, development manifests and SDK. Stop requests and release instances on identity expiry |
+
+## Delivery relationships
+
+- One plugin may have multiple source directories. P06 bundles the market UI and Host adapter. P07 through P10 share a package. Verify documents, sheets and slides separately.
+- Interactions between independent workbenches are optional. P11 charts must work without Office. P12 isolates projects and excludes personal indexes and notes from packages. Separate P13 rehearsals from live data. Check P14 permissions for its workbench and main chat separately.
+- The shared repository has no completed migrations. Use tested claims in `zhixun-plugin/docs/compatibility.md`. Shared modules use public host capabilities. Avoid relative imports from another host. Browsers lack Windows Host file and subprocess privileges.
+- Record host and revision, package and version, archive digest, identity and data scope, offline resources, standalone results, optional integrations, upgrade and rollback. Retain a recoverable combination. Claim support only after loading on the actual host.
