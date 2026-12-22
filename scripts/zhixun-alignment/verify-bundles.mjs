@@ -1,7 +1,7 @@
 /** Load the Windows pilot candidates against the built target CLI without starting any employee services. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -24,7 +24,24 @@ if (custom) {
 } else {
   assert(!process.env.DSH_DESKTOP_PLUGINS_MANIFEST, 'Run against the default pilot manifest')
 }
-const plugins = resolveDesktopPilotPlugins(root)
+// Filter before extraction. Disabling the other workbenches after loading them
+// would leave their assets and their registrations available to the target.
+const isolation = process.argv.slice(2).filter(arg => arg === '--alone' || arg.startsWith('--alone='))
+assert(isolation.length <= 1 && !isolation.includes('--alone'), 'Provide one --alone=plugin-name')
+const alone = isolation[0]?.slice('--alone='.length)
+const selected = resolveDesktopPilotPlugins(root)
+if (alone !== undefined) {
+  assert(['zx-office', 'zx-governance', 'zx-data-workbench', 'zx-visual-workbench', 'zx-code-workbench'].includes(alone), 'Unknown workbench')
+  assert(selected.some(plugin => plugin.name === alone), 'Choose a manifest containing ' + alone)
+}
+const keep = new Set([alone, 'zhixun_sidebar', 'dsh-worktable'])
+const plugins = alone ? selected.filter(plugin => keep.has(plugin.name)) : selected
+if (alone) assert.deepEqual(new Set(plugins.map(plugin => plugin.name)), keep, 'Incomplete standalone manifest')
+function standaloneAsset(owner, manifest) {
+  return owner === 'zx-visual-workbench' && manifest.name === 'zx-visual-workbench-echarts-samples'
+    && manifest.version === '1.0.0' && !manifest.dsh
+}
+
 const scratch = mkdtempSync(join(root, 'apps/cli/.pilot-probe-'))
 try {
   // The app provides its dependencies through node_modules. These packages are hoisted only in the installed product.
@@ -44,6 +61,10 @@ try {
       for (const archive of [plugin.tarball, ...plugin.dependencyArtifacts ?? []]) {
         const manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json'], { encoding: 'utf8', windowsHide: true }))
         assertOfflinePlugin(manifest)
+        if (alone && archive !== plugin.tarball) {
+          // Visual's offline chart samples are data, not an independently activated bundle.
+          assert(standaloneAsset(plugin.name, manifest), 'Unexpected dependency in single-workbench test')
+        }
         if (archive === plugin.tarball) assertDesktopPilotPluginIdentity(plugin, manifest, version)
         assert.match(manifest.name, /^(@[\w-]+\/)?[\w-]+$/)
         assert(!names.has(manifest.name))
@@ -65,15 +86,27 @@ try {
     console.log('OK', plugin.name, plugin.version, 'Host import and client entry')
   }
   if (process.argv.includes('--browser')) {
+    const sample = join(scratch, 'sample-repo')
+    if (plugins.some(plugin => plugin.name === 'zx-code-workbench')) {
+      mkdirSync(join(sample, 'src'), { recursive: true })
+      writeFileSync(join(sample, 'src/total.ts'), 'export function total(a: number, b: number) { return a + b }\n')
+      writeFileSync(join(sample, 'src/report.ts'), "import { total } from './total'\nexport function report() { return total(3, 4) }\n")
+    }
+    const environment = Object.fromEntries(Object.entries(process.env)
+      .filter(([name]) => !/^(WEKNORA_|ZX_GOVERNANCE_|ZX_CODE_WORKBENCH_)/i.test(name)))
     execFileSync(process.execPath, [
       join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--retry', '0',
       '--config', 'vitest.web.config.ts', 'apps/web/tests/zhixun-pilot.e2e.ts',
     ], {
       cwd: root, stdio: 'inherit', windowsHide: true,
       env: {
-        ...process.env, DSH_SNAPSHOT: 'replay', DSH_HOME: join(scratch, 'home'), DSH_TELEMETRY_DISABLED: '1',
+        ...environment, DSH_SNAPSHOT: 'replay', DSH_HOME: join(scratch, 'home'), DSH_TELEMETRY_DISABLED: '1',
         // Match the desktop-host launcher's managed overlay switch.
         DSH_ZHIXUN_SKILL_LIBRARY: '1',
+        // Never index a developer's authorized projects in this disposable profile.
+        ZX_CODE_WORKBENCH_PROJECTS: JSON.stringify([sample]), ZX_CODE_WORKBENCH_REPO: sample,
+        ZX_CODE_WORKBENCH_STORAGE: join(scratch, 'knowledge'),
+        ZHIXUN_PILOT_ALONE: alone ?? '',
         ZHIXUN_PILOT_FROZEN: process.argv.includes('--frozen') ? '1' : '0',
         ZHIXUN_PILOT_BUNDLES: JSON.stringify(plugins.map(plugin => join(modules, plugin.name))),
       },

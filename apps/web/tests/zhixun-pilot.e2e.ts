@@ -19,7 +19,10 @@ const fixture = process.env.ZHIXUN_PILOT_BUNDLES
 it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench drawer', async () => {
   const dirs = JSON.parse(fixture!) as string[]
   const names = dirs.map(dir => basename(dir))
-  expect(names).toEqual(expect.arrayContaining(['dsh-mnemon', 'dsh-worktable', 'zx-office', 'dsh-skills-manager']))
+  const alone = process.env.ZHIXUN_PILOT_ALONE
+  if (alone) {
+    expect([...names].sort()).toEqual([alone, 'dsh-worktable', 'zhixun_sidebar'].sort())
+  } else expect(names).toEqual(expect.arrayContaining(['dsh-mnemon', 'dsh-worktable', 'zx-office', 'dsh-skills-manager']))
   const scaffold = await launchWebScaffold({
     firstUse: true,
     requireAllEntries: true,
@@ -148,43 +151,71 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await button.click()
     await expect.poll(() => group.locator('[aria-pressed=true]').count()).toBe(0)
   }
-  // Memory is scoped to the disposable profile, with no model or external identity.
-  const memoryName = /^(智询记忆管理|Zhixun Memory)$/u
-  const memory = page.getByRole('button', { name: memoryName }).filter({ visible: true }).first()
-  if (await memory.isVisible()) await memory.click()
-  else {
-    await page.getByRole('button', { name: /^(更多|More)$/i }).first().click()
-    await page.getByRole('menuitem', { name: memoryName }).click()
+  if (!alone) {
+    // Memory is scoped to the disposable profile, with no model or external identity.
+    const memoryName = /^(智询记忆管理|Zhixun Memory)$/u
+    const memory = page.getByRole('button', { name: memoryName }).filter({ visible: true }).first()
+    if (await memory.isVisible()) await memory.click()
+    else {
+      await page.getByRole('button', { name: /^(更多|More)$/i }).first().click()
+      await page.getByRole('menuitem', { name: memoryName }).click()
+    }
+    const canvas = page.getByTestId('mnemon-canvas')
+    await page.getByTestId('zx-memory-status').locator('[data-state="done"]').first().waitFor()
+    await page.getByRole('tab', { name: /Personal memory|Runtime memory|个人记忆|运行时记忆/iu }).first().click()
+    await canvas.getByRole('button', { name: /^(Add memory|添加记忆)$/iu }).click()
+    const preference = '测试偏好是先给结论，再给两条依据。'
+    await page.getByRole('textbox', { name: /Runtime memory content|运行时记忆内容/iu }).last().fill(preference)
+    await page.getByRole('button', { name: /(?:Save to|保存到)/iu }).last().click()
+    await page.getByRole('menuitem', { name: /^(User profile|用户画像)$/iu }).last().click()
+    await page.getByRole('button', { name: /^(Add|添加)$/iu }).last().click()
+    await canvas.getByText(preference, { exact: true }).waitFor()
+    await page.getByRole('button', { name: /^(Back to chat|Back to session|返回对话|返回会话)$/iu }).first().click()
   }
-  const canvas = page.getByTestId('mnemon-canvas')
-  await page.getByTestId('zx-memory-status').locator('[data-state="done"]').first().waitFor()
-  await page.getByRole('tab', { name: /Personal memory|Runtime memory|个人记忆|运行时记忆/iu }).first().click()
-  await canvas.getByRole('button', { name: /^(Add memory|添加记忆)$/iu }).click()
-  const preference = '测试偏好是先给结论，再给两条依据。'
-  await page.getByRole('textbox', { name: /Runtime memory content|运行时记忆内容/iu }).last().fill(preference)
-  await page.getByRole('button', { name: /(?:Save to|保存到)/iu }).last().click()
-  await page.getByRole('menuitem', { name: /^(User profile|用户画像)$/iu }).last().click()
-  await page.getByRole('button', { name: /^(Add|添加)$/iu }).last().click()
-  await canvas.getByText(preference, { exact: true }).waitFor()
-  await page.getByRole('button', { name: /^(Back to chat|Back to session|返回对话|返回会话)$/iu }).first().click()
   const office = drawer.getByRole('button', { name: /文档工作台|Document workbench/ })
-  if (!await office.isVisible()) await drawer.getByRole('button', { name: /^(工作台|Worktable)$/ }).click()
-  expect(await office.count()).toBe(1)
   const personal = drawer.getByRole('button', { name: /个人工作台|Personal worktable/ })
+  if (!await personal.isVisible()) await drawer.getByRole('button', { name: /^(工作台|Worktable)$/ }).click()
+  const hasOffice = names.includes('zx-office')
+  expect(await office.count()).toBe(hasOffice ? 1 : 0)
   await personal.click()
   await page.locator('.dsh-wt_publishedPage').waitFor()
   await page.locator('.dsh-wt_publishedBack').click()
-  await office.waitFor()
+  await personal.waitFor()
   if (names.includes('zx-visual-workbench')) {
     await drawer.getByRole('button', { name: /数图工作台|Visual Workbench/ }).click()
-    await page.locator('.vw-gallery-sidebar').waitFor()
+    const gallery = page.locator('.vw-gallery-sidebar')
+    await gallery.waitFor()
+    if (alone) {
+      const action = (name: string) => page.getByRole('button', { name, exact: true }).click()
+      await action('制作一个看板')
+      const layouts = page.locator('.zx-studio-template-grid .zx-studio-template')
+      await layouts.first().waitFor()
+      await action('纵版')
+      await layouts.first().click()
+      await action('另存为我的模板')
+      await page.getByLabel('模板名称').fill('隔离验收看板')
+      await action('保存模板')
+      await page.getByText('已保存为我的模板。', { exact: true }).waitFor()
+    }
     await page.getByRole('button', { name: /^(打开侧边栏|展开侧边栏|展开侧栏|Open sidebar|Expand sidebar)$/i }).first().click()
     await personal.click()
     await page.locator('.dsh-wt_publishedBack').click()
   }
   if (names.includes('zx-code-workbench')) {
     await drawer.getByRole('button', { name: /代码知识工作台|Code knowledge workbench/ }).click()
-    await page.locator('.ck-app').waitFor()
+    const code = page.locator('.ck-app')
+    await code.waitFor()
+    if (alone) {
+      const repo = code.locator('.cx-repos button').filter({ hasText: 'sample-repo' })
+      await repo.click()
+      await code.getByRole('button', { name: '开始建设' }).click()
+      await code.getByRole('button', { name: '启用此版本' }).click({ timeout: 30_000 })
+      await code.locator('.cx-mode:enabled').waitFor()
+      await code.getByRole('button', { name: '返回智询会话' }).first().click()
+      await code.waitFor({ state: 'hidden' })
+      await drawer.getByRole('button', { name: /代码知识工作台|Code knowledge workbench/ }).click()
+      await repo.getByText('2 个文件').waitFor()
+    }
     await page.getByRole('button', { name: '返回智询会话' }).first().click()
     await page.locator('.ck-app').waitFor({ state: 'hidden' })
   }
@@ -192,6 +223,28 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await drawer.getByRole('button', { name: /数据治理工作台|Data governance workbench/ }).click()
     const desk = page.locator('.gov')
     await desk.getByText('数据治理工作台', { exact: true }).waitFor()
+    if (alone) {
+      const choose = (name: string) => desk.getByRole('button', { name, exact: true }).first().click()
+      await choose('公开制度演练')
+      await choose('确认来源')
+      await desk.getByText('确认条款', { exact: true }).waitFor()
+      expect(await desk.locator('.gv-parsed article').count()).toBe(8)
+      for (const step of ['确认条款', '确认评测集', '建立演练索引', '开始评测']) await choose(step)
+      // This local rehearsal exercises the ten review transitions, not the answer quality.
+      for (let i = 1; i <= 10; i++) {
+        await choose('判对')
+        await desk.getByText('已复核 ' + i + ' / 10').first().waitFor()
+      }
+      await choose('确认验收')
+      await choose('开通演练查询')
+      const query = desk.getByPlaceholder('输入制度问题')
+      await query.fill('交易密码泄露的后果谁承担？')
+      await choose('查询制度')
+      await desk.getByText(/第二十六条/).first().waitFor()
+      await query.fill('今天天气如何')
+      await choose('查询制度')
+      await desk.getByText('本版资料没有足够依据，请转人工核实。').first().waitFor()
+    }
     await desk.getByRole('button', { name: '返回智询' }).click()
     await desk.waitFor({ state: 'hidden' })
   }
@@ -202,6 +255,13 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await desk.locator('.zo-next').getByText(/6 张表/).waitFor({ timeout: 45_000 })
     await desk.getByRole('button', { name: '返回会话' }).click()
     await desk.waitFor({ state: 'hidden' })
+  }
+  if (!hasOffice) {
+    expect(officeCalls.size).toBe(0)
+    expect(officeErrors).toEqual([])
+    expect(warnings).toEqual([])
+    expect(pageErrors).toEqual([])
+    return
   }
   await office.click()
   await page.locator('.zx-office').waitFor({ state: 'visible', timeout: 15_000 })

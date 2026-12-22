@@ -579,7 +579,7 @@
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
   reason: 预装和运行时装配。发布包包含可追溯、可独立使用的插件组合。预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档。以 SHA256 核对预装输入并单独生成候选包。
   upstreamIssue: 智询本地需求 D03，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐项核对清单和摘要，版本错配应停止；恢复匹配组合后独立启用、撤权和重新加载
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载
   tests:
     - apps/desktop/tests/core-package-set.spec.ts
     - apps/desktop/tests/pilot-candidate.spec.ts

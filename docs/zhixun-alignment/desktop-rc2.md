@@ -92,6 +92,20 @@ Run `pnpm.cmd run build:web` and point `DSH_PLAYWRIGHT_EXECUTABLE_PATH` at an in
 - Windows, Chromium 1217 and the Electron 44.7.0 preview engine loaded empty history and the model catalog. Word accepted text in a new draft, Excel rendered a new grid and PowerPoint showed the notes field. All three returned to Office home. Checked conversation and Office home at 1200 × 760 dark and 1440 × 900 light. No files were saved or live models used. Opening in installed Office applications, system clipboard interoperability and Electron 44.11.5 are pending.
 - Use `modelController.catalog()` for model selection. Treat a missing first-use history directory as empty and propagate permission and other errors. Adapt both archives to asynchronous Electron 44 clipboard methods and test image, HTML and slide markers in memory.
 
+### Workbench isolation
+
+The five full manifests include other workbenches. On 2026-12-23 we added isolated runs. Use `verify-bundles.mjs --browser` with the corresponding manifest above and the flags below. Verify the source manifest before extracting only the sidebar, drawer and target workbench. Each test starts a fresh Host. Code uses synthetic source files and Governance uses no enterprise connection. Visual includes one additional offline chart sample archive. A missing target, unknown name or missing name must fail.
+
+| Manifest | Additional flags | Windows Chromium checks |
+| --- | --- | --- |
+| Integrated | `--integrated --alone=zx-visual-workbench` | Start a dashboard from the welcome page and save a built-in portrait layout as a personal template |
+| Integrated | `--integrated --alone=zx-code-workbench` | Build, validate and activate an index for two TypeScript files. Reopen and check the two-file count |
+| Frozen development | `--integrated --frozen --alone=zx-office` | Use the preview engine above. Read empty history and the model catalog, create files in three editors, type a synthetic Word draft and return |
+| Governance | `--workbench=zx-governance --alone=zx-governance` | The rehearsal produced eight clauses and exercised ten review actions. It returned clause 26 and refused an unrelated query. Scripted judgments do not measure answer quality |
+| Ontology | `--workbench=zx-data-workbench --alone=zx-data-workbench` | Load six tables and return from the offline demo. Enterprise QwenPaw-Data requires separate acceptance |
+
+These probes cover independent activation and the listed local tasks. Packaged restart, upgrade, revocation, removal, reinstallation, data retention and complete offline workflows remain open under the workbench lifecycle `docs/zhixun-workbench-lifecycle.md`.
+
 ## Acceptance status
 
 All eight build gates and five type checks passed. Across 91 files, 2,697 tests passed and seven were skipped. The 25 patch groups cover 442 paths. Desktop scripts passed 31 checks and skipped three. Office and Worktable passed offline installation, reinstallation, session isolation and legacy retention. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.

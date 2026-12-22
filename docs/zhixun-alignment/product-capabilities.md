@@ -49,7 +49,7 @@ Search by name or symptom. Look up IDs in the ledger. The first column points to
 | --- | --- | --- |
 | [D01 Windows permissions](../../packages/sandbox/sandbox-windows-acl/src/acl.ts) | Sandbox, ACLs, tokens, native calls, subprocesses and permission settings changed. Review individual policies | Use normal accounts on writable and read-only paths. Cancel and check process exit, writes and files |
 | [D02 Market sync and updates](../../docs/zhixun-market/operations.md) | Startup and sync use protocols, signatures, leases and receipts. Update coordinator prompts mandatory updates | Check invalid signatures, emergency disable, disconnection, failed updates, restart, receipts and recovery |
-| [D03 Plugin assembly](../../scripts/zhixun-preview-manifest.mjs) | Manifest, core packages, product bundle and preview serve distinct roles. Preview compares pins, sources and archives | Check digests and stop mismatches. With matched versions test independent enable, revoke and reload |
+| [D03 Plugin assembly](../../scripts/zhixun-preview-manifest.mjs) | Manifest, core packages, product bundle and preview serve distinct roles. Preview compares pins, sources and archives | Check manifests and digests. Stop on version mismatch. Test each workbench with only the sidebar and drawer before integration, revocation and reload |
 | [D04 Installation and recovery](../../apps/desktop/scripts/package-target.ts) | Windows assembly covers launcher, Host, IPC, directories, runtime preparation, isolated preview and cleanup | Use one candidate to install, fail startup, retry, uninstall and roll back. Preserve user folders and active packages |
 
 ## Workbenches and plugins
