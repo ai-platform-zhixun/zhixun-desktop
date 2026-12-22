@@ -1,4 +1,4 @@
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { TabMenuContent } from './shell/TabMenuContent.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
@@ -41,7 +41,6 @@ import { GuideTitle } from './tabs/guide/GuideTitle.tsx'
 import { ExpandButton } from './shell/ExpandButton.tsx'
 import { RightbarSeat, type SidebarRightInjected } from './shell/SidebarRight.tsx'
 import { closeWithPaneFocus, openWithPaneFocus } from './shell/close-focus.ts'
-import { createPanelDocuments } from './panel-document.ts'
 import { RightbarRoot, type RightbarRootInjected } from './shell/RightbarRoot.tsx'
 import { SidebarSessionViews } from './session-views.ts'
 import { createSidebarRightController, type SidebarRightController } from './service.ts'
@@ -51,7 +50,7 @@ import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { GUIDE_ID, guideDefinition } from './tabs/guide/definition.ts'
 import { createGuidePins } from './tabs/guide/guide-pins.ts'
 import { guideTabInfoFactory, tabInfoFactory } from './tab-info.ts'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import { defaultSeed } from './contract/seed.ts'
 
 export type { SidebarRightTarget } from './focus.ts'
@@ -60,7 +59,7 @@ export type { GuideBodyProps, GuideInjected } from './tabs/guide/GuideBody.tsx'
 export type { ExpandButtonProps } from './shell/ExpandButton.tsx'
 export type { SidebarRightState, SurfaceState } from './stores.ts'
 export type {
-  ISidebarRight, SidebarRightOpenResourceOptions, SidebarRightOpenTabOptions,
+  ISidebarRight, SidebarRightOpenContentOptions, SidebarRightOpenResourceOptions, SidebarRightOpenTabOptions,
   SidebarRightPlacement, SidebarRightCloseHandler, SurfaceActions,
 } from './service.ts'
 export type {
@@ -77,7 +76,7 @@ export type {
   SidebarRightTabParams, SidebarRightTabParamsFor, SidebarRightTabParamsMap,
 } from './contract/params.ts'
 // The layout ids and rectangle the navigation face takes, so a caller needs no import from the kit.
-export type { FloatRect, PaneId, TabId, TabRecord } from '@deepseek-ai/dsh-client-ui-dockkit'
+export type { FloatRect, PaneId, TabId, TabRecord } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 export type { PinResource, SidebarRightNavigator, TabOccurrence, SidebarRightOccurrenceId } from './tab-domain.ts'
 export type { SidebarRightKey } from './locales.ts'
 export type { OpenContentIntent } from './stores.ts'
@@ -86,15 +85,16 @@ export type { SidebarRightOpenTab } from './tab-inventory.ts'
 /** This package's copy namespace. */
 const NS = 'sidebarRight'
 
-/** Required browser services: the slot registry, the frame's panel actions, copy, and the resource model. */
-export const inject = ['contextMenus', 'slots', 'layout', 'locale', 'resources', 'sessions', 'uiSession', 'shortcuts']
+/**
+ * Required browser services: the slot registry, the frame's panel actions, copy, the resource model, and the
+ * `uiResponsive` owner of the expand button's `useMobile` prop.
+ */
+export const inject = ['contextMenus', 'slots', 'layout', 'locale', 'resources', 'sessions', 'uiSession', 'shortcuts', 'uiResponsive']
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** Right-Sidebar navigation and presentation face. */
     sidebarRight: SidebarRightController
-    /** Open an authorized document without leaving the selected main panel. */
-    sidebarPanelPreview: Pick<ReturnType<typeof createPanelDocuments>, 'open'>
     /** Right-Sidebar tab-type registry (stage one of a tab type's registration). */
     sidebarRightTabs: SidebarRightTabRegistry
   }
@@ -126,10 +126,6 @@ export function apply(ctx: ClientContext): void {
     return () => { unsubscribe(); views.dispose() }
   }, 'ui-sidebar-right: retained Session views')
   const layout: ILayout = ctx.layout
-  const documents = createPanelDocuments(
-    () => layout.panelInfo.getSnapshot().activePanelId,
-    open => open ? layout.openRightbar(true, false) : layout.closeRightbar(),
-  )
   // The automatic fullscreen rule as the seats last rendered it: the frame
   // hands them its width as owner props, and every seat reports the same rule.
   let autoFullscreen = false
@@ -175,7 +171,6 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => {
     const sync = (): void => {
       const selected = views.source.getSnapshot().find(view => view.selected)
-      documents.sync()
       show(layout.panelInfo.getSnapshot().activePanelId === null ? selected?.sessionId : undefined)
     }
     const unsubscribeViews = views.source.subscribe(sync)
@@ -189,14 +184,11 @@ export function apply(ctx: ClientContext): void {
   }, 'ui-sidebar-right: on-screen Session')
   const disposeRegistry = ctx.reflect.provide('sidebarRightTabs', tabs)
   const disposeService = ctx.reflect.provide('sidebarRight', controller)
-  const disposePreview = ctx.reflect.provide('sidebarPanelPreview', { open: documents.open })
   // Registered first, so it tears down last: the faces outlive every seat and
   // type that reaches for them. provide()'s disposer settles asynchronously;
   // teardown is synchronous fire-and-forget, matching ui-layout's root entry.
   // Unloading aborts every tab occurrence, which releases every pin.
   ctx.effect(() => () => {
-    documents.current.getSnapshot()?.close()
-    void disposePreview()
     controller.tabDomain.dispose()
     void disposeService()
     void disposeRegistry()
@@ -244,10 +236,9 @@ export function apply(ctx: ClientContext): void {
     const disposeSeat = ctx.slots.inject('rightbar', function* () {
       yield ctx.slots.register({
         name: 'rightbar',
-        children: { 'rightbar.session': { kind: 'single', scope: 'session' }, 'rightbar.document': { kind: 'single', scope: 'root' } },
+        children: { 'rightbar.session': { kind: 'single', scope: 'session' } },
         inject: (): RightbarRootInjected => ({
-          hooks: { views: views.source, preview: documents.current },
-          closeLabel: () => t('menu.close'),
+          hooks: { views: views.source },
           mountView: reference => views.mount(reference),
         }),
       }, RightbarRoot)

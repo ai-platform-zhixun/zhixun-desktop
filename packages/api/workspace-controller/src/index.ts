@@ -1,22 +1,19 @@
 /** Host Workspace Remote owner: explicit commands and reconnect-safe state. */
 
-import { basename, dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceCommands } from './commands.ts'
 import { DirectoryPickerController } from './directory-picker.ts'
 import { WorkspaceFeed, workspaceView } from './feed.ts'
-import {
-  DEFAULT_WORKSPACE_PARENT_NAME, defaultWorkspaceDirectory, validateDefaultWorkspaceParentName, validateDocumentsDirectory,
-} from './default-directory.ts'
-import { DEFAULT_WORKSPACE_DIRECTORY } from './default-workspace.ts'
+import { defaultWorkspaceDirectory, validateDocumentsDirectory } from './default-directory.ts'
 import type {
   WorkspaceArchiveSessionRequest,
   WorkspaceArchiveValue,
+  WorkspaceArchiveAllSessionsRequest,
+  WorkspaceArchiveAllSessionsValue,
   WorkspaceBaseline,
   WorkspaceCreateRequest,
   WorkspaceCreateValue,
@@ -42,18 +39,12 @@ export { DirectoryPickerController } from './directory-picker.ts'
 export interface Config {
   /** Override the system Documents directory with a fully qualified path. */
   documentsDirectory?: string
-  /** Product folder under Documents for first-use Workspace creation. */
-  defaultWorkspaceParentName?: string
-  /** Former product folder eligible for replacing the saved automatic default. */
-  legacyDefaultWorkspaceParentName?: string
-  /** Former product folders eligible for replacing the saved automatic default. */
-  legacyDefaultWorkspaceParentNames?: string[]
   /** Maximum duration of the operating system's Documents lookup. */
   documentsLookupTimeoutMs?: number
 }
 
 /** Directory policy after schema defaults have been applied. */
-type ResolvedConfig = Config & { defaultWorkspaceParentName: string; documentsLookupTimeoutMs: number }
+type ResolvedConfig = Config & { documentsLookupTimeoutMs: number }
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -68,14 +59,10 @@ export class WorkspaceController extends TypertRemoteService {
 
   static Config: z<Config, ResolvedConfig> = z.object({
     documentsDirectory: z.string(),
-    defaultWorkspaceParentName: z.string().default(DEFAULT_WORKSPACE_PARENT_NAME),
-    legacyDefaultWorkspaceParentName: z.string(),
-    legacyDefaultWorkspaceParentNames: z.array(z.string()),
     documentsLookupTimeoutMs: z.natural().min(1).default(10_000),
   })
 
   private readonly config: ResolvedConfig
-  private readonly legacyDefaultParents: readonly string[]
   private readonly commands: WorkspaceCommands
   private readonly feed: WorkspaceFeed
 
@@ -88,12 +75,6 @@ export class WorkspaceController extends TypertRemoteService {
     ctx.typert.resources.register('workspace', { field: 'workspaceId' })
     this.config = WorkspaceController.Config(config)
     if (this.config.documentsDirectory !== undefined) validateDocumentsDirectory(this.config.documentsDirectory)
-    validateDefaultWorkspaceParentName(this.config.defaultWorkspaceParentName)
-    const { legacyDefaultWorkspaceParentName, legacyDefaultWorkspaceParentNames = [] } = this.config
-    this.legacyDefaultParents = legacyDefaultWorkspaceParentName === undefined
-      ? legacyDefaultWorkspaceParentNames
-      : [legacyDefaultWorkspaceParentName, ...legacyDefaultWorkspaceParentNames]
-    this.legacyDefaultParents.forEach(validateDefaultWorkspaceParentName)
     this.commands = new WorkspaceCommands(ctx)
     this.feed = new WorkspaceFeed(ctx)
     // This package is the Loader entry for both Remote owners it hosts: the
@@ -114,34 +95,20 @@ export class WorkspaceController extends TypertRemoteService {
   }
 
   /**
-   * Initialize or reuse the automatic Workspace. A configured former product
-   * directory can be replaced as the default while keeping its registration,
-   * path, and Sessions available.
+   * Initialize or reuse the default Workspace during first-use startup. The
+   * directory name is fixed, so the Host never renames or relocates an
+   * existing default; its initial title is that same name, which browser
+   * consumers label in the reader's language.
    * @param signal - caller lifetime; cancels native directory lookup.
    * @returns the durable Workspace, or undefined when first-use initialization is ineligible; creates no Session or message.
    */
   @Remote('initializeDefault')
   async initializeDefault(signal: AbortSignal): Promise<WorkspaceValue | undefined> {
-    let directory: Promise<string> | undefined
-    const resolveDirectory = () => directory ??= defaultWorkspaceDirectory(
-      process.env.DSH_ZHIXUN_WORKSPACE_DIR ?? this.config.documentsDirectory,
-      AbortSignal.any([signal, AbortSignal.timeout(this.config.documentsLookupTimeoutMs)]),
-      { parentName: this.config.defaultWorkspaceParentName },
-    )
-    const pathKey = (path: string): string => process.platform === 'win32' ? path.toLowerCase() : path
-    const pilotStorage = process.env.DSH_ZHIXUN_WORKSPACE_DIR !== undefined
-    const workspace = await this.ctx.workspaceRegistry.initializeDefault(resolveDirectory, !pilotStorage && this.legacyDefaultParents.length === 0 ? undefined : async (current) => {
-      if (pilotStorage && process.platform === 'win32' && !/^[a-bd-z]:[\\/]/iu.test(current.path)) return true
-      const parent = pathKey(basename(dirname(current.path)))
-      const legacy = this.legacyDefaultParents.find(name => pathKey(name) === parent)
-      if (legacy === undefined || pathKey(basename(current.path)) !== DEFAULT_WORKSPACE_DIRECTORY) return false
-      const path = join(dirname(dirname(await resolveDirectory())), legacy, DEFAULT_WORKSPACE_DIRECTORY)
-      if (pathKey(current.path) === pathKey(path)) return true
-      const canonical = await realpathNormalize(path).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-        throw error
-      })
-      return canonical !== undefined && pathKey(current.path) === pathKey(canonical)
+    const workspace = await this.ctx.workspaceRegistry.initializeDefault(async () => {
+      const timeout = AbortSignal.timeout(this.config.documentsLookupTimeoutMs)
+      return await defaultWorkspaceDirectory(
+        this.config.documentsDirectory, AbortSignal.any([signal, timeout]),
+      )
     })
     return workspace === undefined ? undefined : { workspace: workspaceView(workspace) }
   }
@@ -204,6 +171,20 @@ export class WorkspaceController extends TypertRemoteService {
   @Remote('unarchiveSession')
   unarchiveSession(request: WorkspaceUnarchiveSessionRequest): Promise<WorkspaceArchiveValue> {
     return this.commands.unarchiveSession(request)
+  }
+
+  /**
+   * Hide every unarchived Session of one Workspace from grouping surfaces,
+   * keeping the Workspace. Refused as `workspace/sessions-active` without a
+   * write while any of them has running work.
+   * @param request - Workspace identity.
+   * @returns the complete resulting archive set and the Sessions this call archived.
+   */
+  @Remote('archiveAllSessions')
+  archiveAllSessions(
+    request: WorkspaceArchiveAllSessionsRequest,
+  ): Promise<WorkspaceArchiveAllSessionsValue> {
+    return this.commands.archiveAllSessions(request)
   }
 
   /**

@@ -4,38 +4,19 @@ import type { FileSaveResult } from '@deepseek-ai/dsh-client-ui-file-actions/typ
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopShortcutInput, ShortcutConfigSnapshot, ShortcutSaveResult } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { DESKTOP_IPC, EMPLOYEE_KEY_ARGUMENT, SCHEME, type DshDesktopProductApi, type DesktopUpdatePresentation, type EmployeeKeyInfo } from './ipc.ts'
+import { DESKTOP_IPC, SCHEME, type DshDesktopProductApi, type DesktopUpdatePresentation } from './ipc.ts'
 import { PLATFORM_IPC } from './platform-ipc.ts'
 import { markDocumentPlatform, syncWindowFullscreen } from './preload-platform.ts'
 import { syncNativeTheme } from './preload-theme.ts'
 import { syncWindowsAppearance } from './preload-windows.ts'
 import { installMandatoryUpdateOverlay } from './preload-mandatory-overlay.ts'
-import { MANDATORY_OVERLAY_ARGUMENT } from './mandatory-update-ipc.ts'
 import { createDesktopBrowserBridge } from './preload-browser.ts'
 import type { FileDragHandle } from '@deepseek-ai/dsh-util-file-drag'
+import { createSharedTextureClientExport } from './shared-texture/preload.ts'
 
 function createProductApi(): DshDesktopProductApi {
   return {
     protocolVersion: 1,
-    ...(process.argv.includes(EMPLOYEE_KEY_ARGUMENT) ? {
-      employeeKey: {
-        read: () => ipcRenderer.invoke(DESKTOP_IPC.employeeKeyRead) as Promise<EmployeeKeyInfo>,
-        reveal: () => ipcRenderer.invoke(DESKTOP_IPC.employeeKeyReveal) as Promise<string | null>,
-        save: (value: string) => ipcRenderer.invoke(DESKTOP_IPC.employeeKeySave, value) as Promise<{ ok: boolean }>,
-      },
-      personal: {
-        read: () => ipcRenderer.invoke(DESKTOP_IPC.personalRead),
-        save: edit => ipcRenderer.invoke(DESKTOP_IPC.personalSave, edit),
-        onIdentityChange: listener => {
-          const changed = () => { listener() }
-          ipcRenderer.on(DESKTOP_IPC.personalIdentityChange, changed)
-          return () => { ipcRenderer.removeListener(DESKTOP_IPC.personalIdentityChange, changed) }
-        },
-      },
-      employeeIdentity: {
-        status: () => ipcRenderer.invoke(DESKTOP_IPC.employeeIdentityRead),
-      },
-    } : {}),
     fileActions: {
       save: request => ipcRenderer.invoke(DESKTOP_IPC.fileSave, request) as Promise<FileSaveResult>,
       readClipboardImage: url => ipcRenderer.invoke(DESKTOP_IPC.clipboardImageRead, url) as
@@ -85,10 +66,12 @@ function createProductApi(): DshDesktopProductApi {
         return () => { ipcRenderer.off(DESKTOP_IPC.shortcutsChanged, handle) }
       },
     },
+    textures: createSharedTextureClientExport(ipcRenderer),
     updates: {
       channels: {
         get: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelGet) as Promise<DesktopChannelState>,
         set: channel => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelSet, channel) as Promise<DesktopChannelChangeResult>,
+        unlockNightly: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelUnlock) as Promise<DesktopChannelChangeResult>,
         subscribe(listener) {
           const handle = (_event: Electron.IpcRendererEvent, state: DesktopChannelState): void => { listener(state) }
           ipcRenderer.on(DESKTOP_IPC.updatesChannelChanged, handle)
@@ -107,6 +90,10 @@ function createProductApi(): DshDesktopProductApi {
 }
 
 if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
+  // Chromium commits about:blank without Electron's cancellable navigation events.
+  navigation.addEventListener('navigate', (event) => {
+    if (new URL(event.destination.url).protocol === 'about:') event.preventDefault()
+  })
   contextBridge.exposeInMainWorld('dshOnboarding', {
     hasApiKey: () => ipcRenderer.invoke(DESKTOP_IPC.onboardingApiKey) as Promise<boolean>,
     setActive: (active: boolean) => { ipcRenderer.send(DESKTOP_IPC.onboardingActive, active) },
@@ -120,7 +107,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
     else body.setAttribute('tabindex', previous)
   })
   syncWindowsAppearance()
-  if (process.platform === 'win32' && process.argv.includes(MANDATORY_OVERLAY_ARGUMENT)) installMandatoryUpdateOverlay()
+  if (process.platform === 'win32') installMandatoryUpdateOverlay()
   contextBridge.exposeInMainWorld('__DSH_DIRECTORY_PICKER__', {
     pick: () => ipcRenderer.invoke(DESKTOP_IPC.directoryPick) as Promise<string | null>,
   })

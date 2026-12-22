@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { DatabaseSync } from 'node:sqlite'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import z from '@deepseek-ai/schemastery'
 import type { Session, SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type SessionPersistence from '@deepseek-ai/dsh-session-persistence'
@@ -20,7 +21,6 @@ import SessionQueryEngine, {
   SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE,
   SESSION_QUERY_READ_WINDOW_MAX,
   SessionQueryError,
-  SessionSearchCursor,
   assertSessionHeadersCompatible,
   buildSessionEventSearchDocuments,
   readColdSessionLog,
@@ -201,7 +201,7 @@ interface CursorPayload {
 
 /** Concrete SQLite owner of the combined `ctx.sessionQuery` service. */
 export class SqliteSessionQueryEngine extends SessionQueryEngine {
-  static override inject = ['sessions']
+  static override inject = ['sessions', 'sessionProjections']
 
   static Config: z<Config> = z.object({
     path: z.string().required(),
@@ -261,7 +261,8 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   }
 
   /** Open eagerly only when activation owns the configured readiness boundary. */
-  protected async [Service.init](): Promise<void> {
+  protected override async [Service.init](): Promise<void> {
+    await super[Service.init]()
     if (this.config.openAt === 'startup') await this._ensureReady(undefined)
   }
 
@@ -324,36 +325,6 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     })
   }
 
-  /**
-   * Clear the deleted Session's documents and invalidate outstanding search cursors.
-   * @param sessionId - deleted Session identity.
-   * @returns when the index transaction commits.
-   */
-  override async forgetDeletedSession(sessionId: SessionId): Promise<void> {
-    if (this.config.openAt === 'never') return
-    await this._serialized(undefined, async () => {
-      await this._ensureReady(undefined)
-      const db = this._requireDb()
-      db.exec('BEGIN IMMEDIATE')
-      try {
-        const persisted = db.prepare('SELECT 1 FROM persisted_sessions WHERE id = ?').get(sessionId) !== undefined
-        const live = db.prepare('SELECT 1 FROM temp.live_sessions WHERE id = ?').get(sessionId) !== undefined
-        if (persisted) {
-          this._deleteSession('persisted', sessionId)
-          db.exec('UPDATE search_state SET global_generation = global_generation + 1 WHERE singleton = 1')
-        }
-        if (live) this._deleteSession('live', sessionId)
-        db.exec('COMMIT')
-        if (persisted || live) this._globalGeneration += 1
-      } catch (error: unknown) {
-        try { db.exec('ROLLBACK') } catch (rollback: unknown) {
-          throw new AggregateError([error, rollback], 'Session search cleanup and rollback failed')
-        }
-        throw error
-      }
-    })
-  }
-
   /** Close the database after every accepted operation reaches quiescence. */
   close(): Promise<void> {
     this._closePromise ??= this._close()
@@ -379,7 +350,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     if (this._ready !== undefined) {
       try {
         await this._ready
-      } catch {
+      } catch (_openFailed) {
         // Opening already closed a partially-created handle; disposal only waits.
       }
     }
@@ -503,7 +474,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
           /* v8 ignore next 5 -- ROLLBACK failure requires a SQLite double fault; the original failure remains actionable. */
           try {
             db.exec('ROLLBACK')
-          } catch {
+          } catch (_rollbackFailed) {
             // The original SQLite failure remains the actionable cause.
           }
         }
@@ -1003,7 +974,7 @@ function page<Row, Item>(
 }
 
 function encodeCursor(payload: CursorPayload): SessionSearchCursorValue {
-  return SessionSearchCursor(Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url'))
+  return brandString<SessionSearchCursorValue>(Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url'))
 }
 
 function decodeCursor(

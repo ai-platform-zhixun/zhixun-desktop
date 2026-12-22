@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { authenticateWebHost, forwardWebRequest, removeLegacyHostCookies, serveWebDocument } from '../src/web-document.ts'
+import { forwardWebRequest, removeLegacyHostCookies, serveWebDocument } from '../src/web-document.ts'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -20,8 +20,6 @@ it('serves the Web entry and assets without starting or contacting a Host', asyn
   vi.stubGlobal('fetch', fetch)
   const response = await serveWebDocument(new Request('dsh-app://app/'), root)
   const html = await response.text()
-  expect(html).not.toContain('dsh-desktop-local-user')
-  expect(html).not.toContain('dsh-desktop-pilot-version')
   expect(html.indexOf('Promise.withResolvers()')).toBeLessThan(html.indexOf('assets/entry.js'))
   expect(await (await serveWebDocument(new Request('dsh-app://app/assets/entry.js'), root)).text()).toContain('entryLoaded')
   expect(fetch).not.toHaveBeenCalled()
@@ -29,42 +27,21 @@ it('serves the Web entry and assets without starting or contacting a Host', asyn
   expect((await serveWebDocument(new Request('dsh-app://app/missing.js'), root)).status).toBe(404)
 })
 
-it('passes the pilot identity and animated mark to the client with escaped local account text', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'desktop-brand-'))
-  roots.push(root)
-  await writeFile(join(root, 'index.html'), '<html><head><title>Harness</title></head><body></body></html>')
-  const response = await serveWebDocument(new Request('dsh-app://app/'), root, {
-    name: 'DCE SUPER HARNESS', localName: '智询', localUserName: '甲"&<乙>', version: '0.1.0', locale: 'zh-CN',
-  })
-  const html = await response.text()
-  expect(html).toContain('<title>DCE SUPER HARNESS</title>')
-  expect(html).toContain('<meta name="dsh-desktop-locale" content="zh-CN">')
-  expect(html).toContain('<meta name="dsh-desktop-product-local-name" content="智询">')
-  expect(html).toContain('<meta name="dsh-desktop-local-user" content="甲&quot;&amp;&lt;乙&gt;">')
-  expect(html).toContain('<meta name="dsh-desktop-pilot-version" content="0.1.0">')
-  expect(html).toContain('<meta name="dsh-desktop-product-mark" content="/mark.gif">')
-})
-
-it('requires the Host authentication exchange and retains only its cookie value', async () => {
-  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 303, headers: { 'set-cookie': 'session=owned; HttpOnly; SameSite=Strict' } }))
-    .mockResolvedValueOnce(new Response('unauthorized', { status: 401 }))
-  vi.stubGlobal('fetch', fetch)
-  expect(await authenticateWebHost('http://127.0.0.1:1234/?token=owned')).toBe('session=owned')
-  await expect(authenticateWebHost('http://127.0.0.1:1234/')).rejects.toThrow('authentication failed')
-})
-
 it('forwards upload bytes and cancellation with Host credentials while keeping the response streaming', async () => {
   const body = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('stream')); controller.close() } })
   const fetch = vi.fn().mockResolvedValue(new Response(body, { headers: { 'content-encoding': 'gzip', 'set-cookie': 'private' } }))
   vi.stubGlobal('fetch', fetch)
   const request = new Request('dsh-app://app/api/upload?name=file', {
-    method: 'POST', body: 'upload bytes', headers: { origin: 'dsh-app://app', cookie: 'untrusted' },
+    method: 'POST', body: 'upload bytes',
+    headers: { origin: 'dsh-app://app', cookie: 'untrusted', host: 'untrusted', 'sec-fetch-site': 'cross-site', accept: 'text/plain' },
   })
-  const response = await forwardWebRequest(request, 'http://127.0.0.1:1234/?token=secret', 'session=owned')
+  const response = await forwardWebRequest(request, 'http://127.0.0.1:1234/', 'dsh-desktop-session=owned')
   const [target, init] = fetch.mock.calls[0] as [URL, RequestInit]
   expect(target.href).toBe('http://127.0.0.1:1234/api/upload?name=file')
-  expect(new Headers(init.headers).get('cookie')).toBe('session=owned')
-  expect(new Headers(init.headers).get('origin')).toBeNull()
+  expect(new Headers(init.headers).get('cookie')).toBe('dsh-desktop-session=owned')
+  for (const name of ['origin', 'host', 'sec-fetch-site']) expect(new Headers(init.headers).get(name)).toBeNull()
+  expect(new Headers(init.headers).get('accept')).toBe('text/plain')
+  expect(request.headers.get('cookie')).toBe('untrusted')
   expect(init.signal).toBe(request.signal)
   expect(init.body).toBe(request.body)
   expect(response.headers.get('set-cookie')).toBeNull()

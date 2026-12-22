@@ -18,7 +18,7 @@ function div(className: string | undefined, text?: string): HTMLDivElement {
 export class BootPage {
   private readonly root: HTMLDivElement
   private readonly card: HTMLDivElement
-  private readonly failureTitle: string
+  private readonly wordmark: HTMLDivElement
   private readonly spinner: HTMLDivElement
   private readonly hint: HTMLDivElement
   private readonly states = new Map<string, LoaderEntryState>()
@@ -34,16 +34,11 @@ export class BootPage {
     this.root = div(css.boot)
     this.root.dataset.dshBoot = ''
     this.card = div(css.card)
-    // The locale plugin is itself still loading. Use the shell's startup language.
-    const language = document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-locale"]')?.content ?? navigator.language
-    const chinese = /^zh(?:-|$)/iu.test(language)
-    this.failureTitle = chinese ? '插件加载失败' : 'Failed to load plugins'
-    this.card.lang = chinese ? 'zh-CN' : 'en'
+    this.wordmark = div(css.wordmark, 'HARNESS')
     this.spinner = div(css.spinner)
     this.spinner.dataset.dshBootSpinner = ''
-    this.hint = div(css.hint, chinese ? '插件加载中' : 'Loading plugins…')
-    this.hint.setAttribute('role', 'status')
-    this.card.append(this.spinner, this.hint)
+    this.hint = div(css.hint, 'Loading plugins…')
+    this.card.append(this.wordmark, this.spinner, this.hint)
     this.root.append(this.card)
     container.append(this.root)
     this.updateProgress()
@@ -84,21 +79,20 @@ export class BootPage {
     this.root.remove()
   }
 
-  /** Swap the loading status and diagnostic report without restarting the spinner on progress. */
+  /** Redraw the state-dependent content below the wordmark. */
   private render(): void {
     const failed = [...this.states].filter(([, state]) => state === 'failed').map(([id]) => id)
     if (this.failure === undefined && failed.length === 0) {
       if (this.spinner.parentElement !== this.card) {
-        this.card.replaceChildren(this.spinner, this.hint)
+        this.card.replaceChildren(this.wordmark, this.spinner, this.hint)
       }
       return
     }
     const report = div(css.failed)
-    report.setAttribute('role', 'alert')
-    report.append(div(css.failedTitle, this.failureTitle))
+    report.append(div(css.failedTitle, 'Failed to load plugins'))
     for (const id of failed) report.append(div(css.failedItem, id))
     if (this.failure !== undefined) report.append(div(css.failedItem, this.failure))
-    this.card.replaceChildren(report)
+    this.card.replaceChildren(this.wordmark, report)
   }
 
   /** Grow the rotating arc monotonically as loader entries activate. */

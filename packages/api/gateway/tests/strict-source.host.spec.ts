@@ -60,26 +60,6 @@ it('validates source dispatch with the ordinary local Registry before invoking t
   expect(service.calls).toBe(1)
 })
 
-it('enforces deployment guards for owner calls before invoking the Service and disposes them with their owner', async () => {
-  const { ctx, service } = await setup()
-  ctx.typert.register(contribution)
-  const scope = ctx.plugin({
-    apply(owner) {
-      owner.effect(() => ctx.typertGateway.registerInvocationGuard((endpoint, args) =>
-        endpoint === 'items/read' && JSON.stringify(args.request) === '{"title":"managed"}' ? 'managed-setting' : undefined))
-    },
-  })
-  await scope
-  const read = (title: string) => ctx.typertGateway.invoke({
-    namespace: 'items', method: 'read', args: { request: { title } }, peer: ownerPeer(ctx),
-  })
-  await expect(read('managed')).rejects.toMatchObject({ code: 'remote-access/denied', details: { reason: 'managed-setting' } })
-  expect(service.calls).toBe(0)
-  await expect(read('personal')).resolves.toBe('personal')
-  await scope.dispose()
-  await expect(read('managed')).resolves.toBe('managed')
-})
-
 it('allows limited source fallback without recovering erased object constraints', async () => {
   const { ctx, service } = await setup()
   await expect(ctx.typertGateway.invoke({ namespace: 'items', method: 'read', args: { request: { title: 'ready', extra: true } }, peer: ownerPeer(ctx) }))

@@ -1,6 +1,6 @@
 /** Running Turn clock isolated from the transcript's render cycle. */
 import { memo, useEffect, useState } from 'react'
-import { TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ChatViewSlotProps } from '../contract/slots.ts'
 import { formatRunDuration, LIVE_RUN_CLOCK_INTERVAL_MS } from './message-chrome.ts'
 import { RunningWhaleTail } from './RunningWhaleTail.tsx'
@@ -13,7 +13,6 @@ interface RunningStatusProps {
   readonly paused: boolean
   /** Keep the slot without showing or announcing the status: the Session stopped before its Turn closed. */
   readonly holding?: boolean
-  readonly desktopPilot?: boolean
   readonly t: ChatViewSlotProps['t']
 }
 
@@ -23,7 +22,7 @@ interface RunningStatusProps {
  * @returns the blue running indicator; mount while the Session is running, or holding its slot hidden until the
  * Turn's actions row replaces it.
  */
-export const RunningStatus = memo(function RunningStatus({ startTime, paused, holding = false, desktopPilot = false, t }: RunningStatusProps) {
+export const RunningStatus = memo(function RunningStatus({ startTime, paused, holding = false, t }: RunningStatusProps) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (startTime === undefined || paused || holding) return
@@ -41,9 +40,8 @@ export const RunningStatus = memo(function RunningStatus({ startTime, paused, ho
       )}
       <span className={css.runningDivider} aria-hidden="true" />
       <span className={css.runningContent}>
-        {desktopPilot ? <img className={css.runningLogo} src="/icon.png" width={16} height={16} alt="" />
-          : <RunningWhaleTail />}
-        <TextShimmer active={!holding && !desktopPilot} className={css.runningText}>{label}</TextShimmer>
+        <RunningWhaleTail />
+        <TextShimmer active={!holding} className={css.runningText}>{label}</TextShimmer>
       </span>
     </div>
   )

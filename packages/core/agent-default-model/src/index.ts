@@ -4,16 +4,14 @@
  * @module @deepseek-ai/dsh-agent-default-model
  */
 import type {} from '@deepseek-ai/dsh-settings'
-import { readFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
 
 import type { Volatile } from '@deepseek-ai/cordis'
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { ModelSelection } from '@deepseek-ai/dsh-agent'
-import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-config-editor'
 
 declare module '@deepseek-ai/cordis' {
@@ -31,10 +29,6 @@ export interface Config {
   model: Volatile<string>
   /** Adapter-owned reasoning effort; omission follows the provider default. */
   reasoningEffort: Volatile<string | undefined>
-  /** Profile-relative filename for the managed model preference. */
-  managedPreferenceFile?: string
-  /** Additional routes allowed in the managed model picker alongside the configured default provider. */
-  managedProviders?: string[]
 }
 
 /** Project stored settings onto the Agent-facing selection type. */
@@ -44,7 +38,7 @@ function selection(settings: { provider: string; model: string; reasoningEffort?
     model: settings.model,
     ...settings.reasoningEffort === undefined
       ? {}
-      : { reasoningEffort: ReasoningEffortId(settings.reasoningEffort) },
+      : { reasoningEffort: brandString<ReasoningEffortId>(settings.reasoningEffort) },
   }
 }
 
@@ -54,14 +48,11 @@ function selection(settings: { provider: string; model: string; reasoningEffort?
  */
 export class AgentDefaultModelConfig extends Service {
   private saves: Promise<void> = Promise.resolve()
-  private preferredSelection: ModelSelection | undefined
 
   static Config = z.object({
     provider: z.string().required().volatile(),
     model: z.string().required().volatile(),
     reasoningEffort: z.string().volatile(),
-    managedPreferenceFile: z.string().min(1),
-    managedProviders: z.array(z.string().min(1).required()),
   })
 
   constructor(private readonly ownerContext: Context, private config: Config) {
@@ -75,57 +66,11 @@ export class AgentDefaultModelConfig extends Service {
    * @returns a detached provider, model, and optional reasoning selection.
    */
   currentSelection(): ModelSelection {
-    if (this.preferredSelection !== undefined && this.allowsManagedProvider(this.preferredSelection.provider)) {
-      return { ...this.preferredSelection }
-    }
     const reasoningEffort = this.config.reasoningEffort.get()
     return selection({
       provider: this.config.provider.get(), model: this.config.model.get(),
       ...reasoningEffort === undefined ? {} : { reasoningEffort },
     })
-  }
-
-  /** Whether a deployment accepts a model-name preference on a managed route. */
-  get acceptsManagedPreference(): boolean { return this.config.managedPreferenceFile !== undefined }
-
-  /**
-   * @param provider - configured provider route to check.
-   * @returns whether that route is allowed in the managed picker.
-   */
-  allowsManagedProvider(provider: string): boolean {
-    return provider === this.config.provider.get() || this.config.managedProviders?.includes(provider) === true
-  }
-
-  private preferencePath(): string | undefined {
-    const file = this.config.managedPreferenceFile
-    if (file === undefined) return undefined
-    if (basename(file) !== file || file === '.' || file === '..') throw new Error('Expected a profile preference filename.')
-    const editor = this.ctx.get('configEditor')
-    if (editor === undefined) throw new Error('Managed model preferences require a profile.')
-    return join(dirname(editor.documentPath), file)
-  }
-
-  /** Restore a saved model when the managed route still advertises it. Call after adapters mount. */
-  async restoreManagedPreference(): Promise<void> {
-    const path = this.preferencePath()
-    if (path === undefined) return
-    try {
-      const preferred: unknown = JSON.parse(await readFile(path, 'utf8'))
-      const stored = typeof preferred === 'string'
-        ? { provider: this.config.provider.get(), model: preferred }
-        : preferred
-      if (typeof stored !== 'object' || stored === null
-        || !('provider' in stored) || typeof stored.provider !== 'string'
-        || !('model' in stored) || typeof stored.model !== 'string'
-        || !this.allowsManagedProvider(stored.provider)) return
-      const { provider, model } = stored
-      const models = await this.ctx.get('llm')?.listModels(provider)
-      if (models?.some(item => item.id === model)) this.preferredSelection = { provider, model }
-    } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-        this.ctx.logger.warn('Could not restore the model preference.')
-      }
-    }
   }
 
   /**
@@ -136,23 +81,6 @@ export class AgentDefaultModelConfig extends Service {
    * @returns fulfillment after the optional profile write settles.
    */
   async saveSelection(next: ModelSelection): Promise<void> {
-    const preferenceFile = this.preferencePath()
-    if (preferenceFile !== undefined) {
-      if (!this.allowsManagedProvider(next.provider) || next.reasoningEffort !== undefined) {
-        throw new Error('Select a model on an allowed managed provider route.')
-      }
-      const { provider, model } = next
-      const saved = this.saves.then(async () => {
-        const models = await this.ctx.get('llm')?.listModels(provider)
-        if (!models?.some(item => item.id === model)) throw new Error('The model is unavailable.')
-        const stored = provider === this.config.provider.get() ? model : { provider, model }
-        await writeFileAtomic(preferenceFile, JSON.stringify(stored) + '\n', { mode: 0o600 })
-        this.preferredSelection = { provider, model }
-      })
-      this.saves = saved.catch(() => {})
-      await saved
-      return
-    }
     const entry = this.ownerContext.fiber.entry
     if (entry === undefined) return
     const editor = this.ctx.get('configEditor')

@@ -1,7 +1,6 @@
 /** Workspace archive and directory UI capability. */
 
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { WorkbenchHistory } from './workbench-history.ts'
 import type { AccessEffect, RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
 import type { ClientRemote, DirectoryListing, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import type {
@@ -14,40 +13,23 @@ import type {
 } from '@deepseek-ai/dsh-api-session-controller/client'
 // Type-only: pulls the `agentPreset` Session projection value into this program.
 import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import type {
   IWorkspaces, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { DEFAULT_WORKSPACE_DIRECTORY } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
-import type { StartupSession } from './settings/startup-session.ts'
+import { RecentSessionViews } from './recent-views.ts'
 import type { WorkspaceViewStoreActions } from './stores.ts'
 
 interface MainSelection {
   readonly sessionId?: SessionId
   readonly subagentAddress?: SubagentAddress
-}
-
-function defaultWorkspaceLocation(path: string): { documents: string; parent: string } | undefined {
-  const parts = path.replaceAll('\\', '/').toLowerCase().split('/')
-  if (parts.pop() !== DEFAULT_WORKSPACE_DIRECTORY) return undefined
-  const parent = parts.pop()
-  const documents = parts.join('/')
-  return parent && documents ? { documents, parent } : undefined
-}
-
-function legacyDesktopDocuments(path: string): string | undefined {
-  if (typeof document === 'undefined') return undefined
-  const product = document.querySelector<HTMLMetaElement>('meta[name="dsh-desktop-product"]')?.content
-  if (!product) return undefined
-  const location = defaultWorkspaceLocation(path)
-  if (location?.parent === 'deepseek-harness' || location?.parent === product.toLowerCase()) return location.documents
-  return undefined
 }
 
 /** Content preparation and Agent preset for the Session a Workspace flow opens. */
@@ -58,13 +40,11 @@ export interface StartSessionOptions extends DraftInitializationOptions {
 
 /** Workspace archive and directory operations consumed by Client UI domains. */
 export interface UiWorkspace {
-  /** Publish a file-backed history provider for the lifetime of its plugin. */
-  registerWorkbenchHistory(source: WorkbenchHistory): () => void
   /**
    * Select a Session and show its Conversation as one UI navigation action.
    * @param target - known Session identity or durable direct-parent subagent address to display.
    */
-  openSession(target: SessionTarget, options?: { readonly preservePanel?: boolean }): void
+  openSession(target: SessionTarget): void
   /**
    * Connect a Workspace and open its Session unless a later navigation supersedes it.
    * @param workspaceId - target Workspace.
@@ -84,13 +64,13 @@ export interface UiWorkspace {
    * Fork a Session without changing the current selection.
    * @param sessionId - source Session.
    * @param onCreated - observer before the optional child-title update.
-   * @param options - optional permission to start source migration; omission preserves the Host default.
+   * @param options - optional migration permission (omission keeps the Host default) and inclusive event cut.
    * @returns the child SessionId after creation and inherited-title increment.
    */
   forkSession(
     sessionId: SessionId,
     onCreated?: (childId: SessionId) => void,
-    options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration'>,
+    options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration' | 'atSeq'>,
   ): Promise<SessionId>
   /**
    * Resolve the Session for a new conversation in a Workspace: navigation names the first reusable
@@ -135,6 +115,13 @@ export interface UiWorkspace {
    * @param sessionId - Session to unpin.
    */
   unpinSession(sessionId: SessionId): Promise<void>
+  /**
+   * Archive every unarchived Session of one Workspace and clear the current
+   * selection when it is among them. Archives nothing while any of them runs.
+   * @param workspaceId - Workspace whose Sessions are archived.
+   * @returns the Sessions this call archived, in Workspace order.
+   */
+  archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[]>
   /**
    * Open the Host-native directory picker.
    * @returns the selected directory, or null when cancelled.
@@ -186,15 +173,6 @@ export class DirectoryBrowseError extends Error {
 
 /** Implements Workspace archive and directory UI operations. */
 class UiWorkspaceService extends Service implements UiWorkspace {
-  readonly workbenchHistory = createSnapshotStore<WorkbenchHistory | undefined>(undefined)
-
-  registerWorkbenchHistory(source: WorkbenchHistory): () => void {
-    this.workbenchHistory.set(source)
-    return () => {
-      if (this.workbenchHistory.getSnapshot() === source) this.workbenchHistory.set(undefined)
-    }
-  }
-
   /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
   private readonly connecting = new Map<WorkspaceId, {
     readonly agentPreset: string | undefined
@@ -205,6 +183,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     {}, { persist: { name: 'dsh.sessions.current' } },
   )
   private mainReference: SessionReference | undefined
+  private readonly recentViews: RecentSessionViews
   private restorationNavigation: AbortSignal | undefined
 
   /**
@@ -214,27 +193,30 @@ class UiWorkspaceService extends Service implements UiWorkspace {
    * @param sessions - pure Session Controller.
    * @param view - the browser's viewing-store write set (one instance shared with its registration).
    * @param notify - show one notice through the Workspace notice channel.
-   * @param startupSession - reads the page startup selection opens: the saved Session or the
-   * welcome page's blank Session.
+   * @param recentViewLimit - Host-synced count of recently viewed Sessions needing no attention kept
+   * besides the main-view Session; absent until a value arrives, and followed while it changes.
    */
   constructor(
     ctx: Context,
     private readonly directoryPicker: ClientRemote['directoryPicker'],
     private readonly workspaces: IWorkspaces,
     private readonly sessions: ISessions,
-    private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder'>,
+    private readonly view: Pick<WorkspaceViewStoreActions, 'pinSessionOrder' | 'placeForkOrder'>,
     private readonly notify: (toast: RowToast) => void,
-    private readonly startupSession: () => StartupSession = () => 'last-session',
+    recentViewLimit: ObservableSnapshot<number | undefined>,
   ) {
     super(ctx, 'uiWorkspace')
+    this.recentViews = new RecentSessionViews(sessions, workspaces, ctx.uiSession.sessionStatus, recentViewLimit)
     ctx.effect(() => {
       const stop = this.watchNavigation()
+      const stopRecentViews = this.recentViews.start()
       return () => {
         stop()
         this.lifetime.abort()
         const reference = this.mainReference
         this.mainReference = undefined
         reference?.release()
+        stopRecentViews()
       }
     }, 'ui-workspace: Workspace navigation policy')
   }
@@ -324,8 +306,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
-  openSession(target: SessionTarget, options?: { readonly preservePanel?: boolean }): void {
-    this.replaceMain(target, this.lifetime.signal, options?.preservePanel === true ? 'preserve' : 'reveal')
+  openSession(target: SessionTarget): void {
+    this.replaceMain(target, this.lifetime.signal, 'reveal')
   }
 
   openWorkspace(
@@ -358,14 +340,34 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   async forkSession(
     sessionId: SessionId,
     onCreated?: (childId: SessionId) => void,
-    options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration'>,
+    options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration' | 'atSeq'>,
   ): Promise<SessionId> {
     return this.sessions.fork({
       sessionId,
       increaseTitle: true,
-      ...onCreated === undefined ? {} : { onCreated },
+      onCreated: (childId) => {
+        onCreated?.(childId)
+        this.placeFork(childId, sessionId)
+      },
       ...options?.allowMigration === undefined ? {} : { allowMigration: options.allowMigration },
+      ...options?.atSeq === undefined ? {} : { atSeq: options.atSeq },
     })
+  }
+
+  /**
+   * Save a Manual fork child directly above its source in each order that lists the source:
+   * the source's group or Ungrouped, and the flat list. An order that already saves the child keeps
+   * its position. Owner disposal or a pending Workspace list suppresses the write.
+   */
+  private placeFork(childId: SessionId, sourceId: SessionId): void {
+    const { items, pinnedSessionIds, archivedSessionIds, phase } = this.workspaces.list.getSnapshot()
+    if (this.lifetime.signal.aborted || phase !== 'ready') return
+    this.view.placeForkOrder(
+      childId,
+      sourceId,
+      pinOrderAccounts(items, sourceId),
+      pinOrderSource(items, this.sessions.list.getSnapshot(), { pinnedSessionIds, archivedSessionIds }),
+    )
   }
 
   startSession(workspaceId?: WorkspaceId, options?: StartSessionOptions): void {
@@ -418,29 +420,15 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     if (this.mainReference?.sessionId === sessionId) this.clearMain()
   }
 
-  /**
-   * Delete a confirmed Session and leave its main panel when it is selected.
-   * @param sessionId - confirmed Session identity.
-   * @returns whether the Host deleted it, requires the work to stop, or reported another failure.
-   */
-  async deleteSession(sessionId: SessionId): Promise<'deleted' | 'active' | 'failed' | 'cleanup'> {
-    const result = await this.ctx.remote.session.delete({ sessionId })
-    if (!result.ok) {
-      const { error } = result
-      if (error.code === 'session/delete-cleanup-failed') {
-        if (this.mainReference?.sessionId === sessionId) this.clearMain()
-        return 'cleanup'
-      }
-      const active = error.code === 'session/writer-held'
-        || (error.code === 'session/agent-busy' && error.details.reason === 'active-work')
-      return active ? 'active' : 'failed'
-    }
-    if (this.mainReference?.sessionId === sessionId) this.clearMain()
-    return 'deleted'
-  }
-
   async unarchiveSession(sessionId: SessionId): Promise<void> {
     await this.workspaces.unarchiveSession(sessionId)
+  }
+
+  async archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[]> {
+    const archived = await this.workspaces.archiveAllSessions(workspaceId)
+    const current = this.mainReference?.sessionId
+    if (current !== undefined && archived.includes(current)) this.clearMain()
+    return archived
   }
 
   async pinSession(sessionId: SessionId): Promise<void> {
@@ -517,14 +505,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
   }
 
-  /**
-   * Open the startup destination: the saved selection or, when the welcome
-   * page is elected, the first eligible blank of the most recent Workspace.
-   * The welcome page still publishes its blank to `dsh.sessions.current`, so
-   * other packages keep reading the Session the main view shows.
-   */
   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
-    const saved: MainSelection = this.startupSession() === 'welcome' ? {} : this.selection.getSnapshot()
+    const saved = this.selection.getSnapshot()
     if (saved.subagentAddress !== undefined) {
       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
       return
@@ -532,31 +514,18 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
     const workspace = summary === undefined ? undefined
       : workspaces.items.find(item => item.sessionIds.includes(summary.id))
-    const recent = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
-    const startupWorkspace = workspaces.items.find(item => item.workspaceId === recent)
-    const legacyDocuments = startupWorkspace === undefined ? undefined : legacyDesktopDocuments(startupWorkspace.path)
-    if (legacyDocuments !== undefined) {
-      const navigation = this.beginRestoration()
-      const prepared = await this.initializeDefaultWorkspace(navigation)
-      if (navigation.aborted) return
-      if (prepared !== undefined && prepared.workspaceId !== startupWorkspace?.workspaceId
-        && defaultWorkspaceLocation(prepared.path)?.documents === legacyDocuments) {
-        const sessionId = await this.createInWorkspace(prepared, {})
-        if (!navigation.aborted) this.replaceMain(sessionId, navigation, 'preserve')
-        return
-      }
-    }
     if (summary !== undefined && (!summary.blank || workspace === undefined)) {
       this.replaceMain(summary.id, this.lifetime.signal, 'preserve')
       return
     }
-    const navigation = this.beginRestoration()
+    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
+    this.restorationNavigation = navigation
     let sessionId: SessionId | undefined
     if (summary !== undefined && workspace !== undefined && summary.cwd === workspace.path
       && !workspaces.archivedSessionIds.includes(summary.id)) {
       sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
     }
-    let target = recent
+    let target = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
     if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
       const prepared = await this.initializeDefaultWorkspace(navigation)
       if (navigation.aborted) return
@@ -566,12 +535,6 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     if (sessionId !== undefined && !navigation.aborted) {
       this.replaceMain(sessionId, navigation, 'preserve')
     }
-  }
-
-  private beginRestoration(): AbortSignal {
-    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
-    this.restorationNavigation = navigation
-    return navigation
   }
 
   private async initializeDefaultWorkspace(signal: AbortSignal): Promise<WorkspaceView | undefined> {
@@ -596,6 +559,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     const previous = this.mainReference
     this.mainReference = undefined
     this.selection.set({})
+    this.recentViews.show(undefined)
     previous?.release()
     this.ctx.layout.selectPanel(null)
   }
@@ -607,7 +571,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     beforeOpen?: (sessionId: SessionId) => void,
   ): void {
     signal.throwIfAborted()
-    const reference = this.sessions.retain(target, { source: 'mainView' })
+    const reference = this.sessions.retain(target, { source: 'mainView', facets: { conversation: true } })
     try {
       signal.throwIfAborted()
       beforeOpen?.(reference.sessionId)
@@ -628,6 +592,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     }
     const previous = this.mainReference
     this.mainReference = reference
+    // Both main references are held here, so the previous Session moves to the recent views without a gap.
+    this.recentViews.show(reference.sessionId)
     previous?.release()
     if (panel === 'reveal') this.ctx.layout.selectPanel(null)
   }

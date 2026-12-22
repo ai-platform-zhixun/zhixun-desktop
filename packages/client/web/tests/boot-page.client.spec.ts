@@ -2,10 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { BootPage } from '../src/boot-page.ts'
 
-afterEach(() => {
-  document.body.innerHTML = ''
-  document.head.querySelector('meta[name="dsh-desktop-locale"]')?.remove()
-})
+afterEach(() => { document.body.innerHTML = '' })
 
 function mount() {
   const el = document.createElement('div')
@@ -17,21 +14,8 @@ describe('BootPage', () => {
   it('draws the loading skeleton before any plugin state arrives', () => {
     const { el } = mount()
     expect(el.firstElementChild?.getAttribute('data-dsh-boot')).toBe('')
-    expect(el.textContent).toBe('Loading plugins…')
-  })
-
-  it('uses the desktop language before plugins start, including failure and recovery', () => {
-    const locale = document.createElement('meta')
-    locale.name = 'dsh-desktop-locale'
-    locale.content = 'zh-CN'
-    document.head.append(locale)
-    const { el, page } = mount()
-    expect(el.textContent).toBe('插件加载中')
-    page.setState('test-plugin', 'failed')
-    expect(el.textContent).toBe('插件加载失败test-plugin')
-    expect(el.querySelector('[data-dsh-boot-spinner]')).toBeNull()
-    page.setState('test-plugin', 'active')
-    expect(el.querySelector('[role="status"]')?.textContent).toBe('插件加载中')
+    expect(el.textContent).toContain('HARNESS')
+    expect(el.textContent).toContain('Loading plugins…')
   })
 
   it('keeps loading while entries are active or loading', () => {

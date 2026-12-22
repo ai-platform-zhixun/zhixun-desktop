@@ -2,8 +2,6 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { installProxyFromEnvironment } from '@deepseek-ai/dsh-http-proxy'
-import { Config } from '../src/index.ts'
-import { createTransport } from '../src/transport.ts'
 
 let seen: string[] = []
 let proxy: Server
@@ -39,33 +37,5 @@ describe('mcp streamable-http egress', () => {
     const t = new StreamableHTTPClientTransport(new URL('http://mcp-probe.invalid/mcp'))
     const observed = await observe(() => t.send({ jsonrpc: '2.0', id: 1, method: 'ping' }))
     expect(observed.join('|')).toContain('mcp-probe.invalid')
-  })
-
-  it('refuses redirects only for explicitly pinned connections', async () => {
-    let requestsAtRedirectTarget = 0
-    const redirect = createServer((request, response) => {
-      if (request.url === '/mcp') response.writeHead(307, { location: '/redirected' }).end()
-      else {
-        requestsAtRedirectTarget++
-        response.writeHead(202).end()
-      }
-    })
-    await new Promise<void>(resolve => redirect.listen(0, '127.0.0.1', resolve))
-    const address = redirect.address()
-    if (!address || typeof address === 'string') throw new Error('The redirect fixture did not bind a TCP port')
-    const url = `http://127.0.0.1:${address.port}/mcp`
-    const config = { transport: 'streamable-http', serverName: 'redirect-test', url } as const
-    const message = { jsonrpc: '2.0', method: 'ping', id: 1 } as const
-    const pinned = createTransport(Config({ ...config, rejectRedirects: true }))
-    const regular = createTransport(Config(config))
-    try {
-      await expect(pinned.send(message)).rejects.toThrow()
-      expect(requestsAtRedirectTarget).toBe(0)
-      await regular.send(message)
-      expect(requestsAtRedirectTarget).toBe(1)
-    } finally {
-      await Promise.all([pinned.close(), regular.close()])
-      await new Promise<void>(resolve => { redirect.close(() => resolve()); redirect.closeAllConnections() })
-    }
   })
 })

@@ -1,7 +1,0 @@
-# Bilingual-pair consistency record for baseline.md (docs/i18n/README.md): per heading
-# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
-# After editing either side, bring the other along and re-record with:
-#   pnpm run verify-translation-pairing --write docs/zhixun-market/local-preview/baseline.md
-/zhixun-market-local-preview-baseline:
-  en: 65ddf1aa5993ca04
-  zh: 2a681e17a3a75631

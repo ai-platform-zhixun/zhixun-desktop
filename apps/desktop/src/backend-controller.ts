@@ -18,8 +18,8 @@ function errorState(failure: unknown): DesktopBackendState {
 export interface DesktopBackendHost {
   /** @returns Readiness after the child accepts application requests. */
   start(): Promise<unknown>
-  /** @param terminateMarketJob - Isolate the supervised process tree without waiting for plugin teardown. */
-  stop(terminateMarketJob?: boolean): Promise<void>
+  /** @returns Completion of child exit. */
+  stop(): Promise<void>
 }
 
 interface Attempt<Host> {
@@ -99,17 +99,16 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
 
   /**
    * Stop pending preparation and the child before allowing another start.
-   * @param terminateMarketJob - Isolate the supervised process tree without waiting for plugin teardown.
    * @returns Completion of pending work and child exit; rejects if cleanup fails.
    */
-  stop(terminateMarketJob = false): Promise<void> {
+  stop(): Promise<void> {
     if (this.stopping !== undefined) return this.stopping
     const attempt = this.attempt
     if (attempt !== undefined) attempt.cancelled = true
     if (!this.closed) this.update({ phase: 'starting' })
     const pending = this.pending
     const stopping = Promise.allSettled([
-      attempt === undefined ? Promise.resolve() : this.cleanup(attempt, terminateMarketJob),
+      attempt === undefined ? Promise.resolve() : this.cleanup(attempt),
       pending,
     ]).then((results) => {
       const cleanup = results[0]
@@ -129,9 +128,9 @@ export class DesktopBackendController<Host extends DesktopBackendHost> {
     return this.stop()
   }
 
-  private cleanup(attempt: Attempt<Host>, terminateMarketJob = false): Promise<void> {
+  private cleanup(attempt: Attempt<Host>): Promise<void> {
     if (attempt.cleanup === undefined) {
-      attempt.cleanup = Promise.resolve().then(async () => { await attempt.host?.stop(terminateMarketJob) })
+      attempt.cleanup = Promise.resolve().then(async () => { await attempt.host?.stop() })
     }
     return attempt.cleanup
   }

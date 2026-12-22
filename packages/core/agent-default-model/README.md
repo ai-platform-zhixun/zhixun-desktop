@@ -54,7 +54,7 @@ const selection = ctx.agentDefaultModel.currentSelection()
 await ctx.agentDefaultModel.saveSelection({ provider, model, reasoningEffort: 'high' })
 ```
 
-The ordinary profile path uses the configuration editor. A deployment can set `managedPreferenceFile` to store the selected model name in a separate profile file, with the deployment provider kept fixed. The managed path validates the name against the provider catalog. After adapters mount, `restoreManagedPreference()` restores a saved model that is still available.
+Without a configuration editor, `saveSelection()` is a no-op. The service does not validate catalog membership; the consumer opening a model request owns availability diagnostics.
 
 -----
 

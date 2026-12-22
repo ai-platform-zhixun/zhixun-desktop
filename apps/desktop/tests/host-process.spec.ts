@@ -1,12 +1,17 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import * as childProcess from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError, QUIT_INSPECTION_DEADLINE_MS } from '../src/host-process.ts'
+import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError, QUIT_INSPECTION_DEADLINE_MS, type DesktopHostChannel } from '../src/host-process.ts'
 import { OperationJournal } from '../src/operation-journal.ts'
 import { readOperationHistory } from '../src/operation-history.ts'
 import { renderCrashReport } from '../src/crash-report.ts'
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>()
+  return { ...original, spawn: vi.fn(original.spawn) }
+})
 
 const roots: string[] = []
 const hosts: DesktopHostProcess[] = []
@@ -15,6 +20,15 @@ const HTTP_HOST = `
 import { createServer } from 'node:http'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+let authenticationReceived = false
+let receivedSecret = ''
+let listening = false
+let published = false
+const publishReady = () => {
+  if (!authenticationReceived || !listening || published) return
+  published = true
+  process.send({ type: 'ready', url: 'http://127.0.0.1:' + server.address().port + '/' })
+}
 const server = createServer((request, response) => {
   if (request.url === '/fatal') {
     process.send({ type: 'fatal', message: 'plugin unavailable' })
@@ -28,12 +42,17 @@ const server = createServer((request, response) => {
     return
   }
   response.setHeader('content-type', 'application/json')
-  response.end(JSON.stringify({runtime: process.argv[2], profile: process.argv[3], cwd: process.cwd(), nodePath: process.env.NODE_PATH, registry: process.env.NPM_CONFIG_REGISTRY, nodeOptions: process.env.NODE_OPTIONS, runAsNode: process.env.ELECTRON_RUN_AS_NODE, internals: process.execArgv.includes('--expose-internals')}))
+  response.end(JSON.stringify({runtime: process.argv[2], profile: process.argv[3], cwd: process.cwd(), nodePath: process.env.NODE_PATH, registry: process.env.NPM_CONFIG_REGISTRY, nodeOptions: process.env.NODE_OPTIONS, runAsNode: process.env.ELECTRON_RUN_AS_NODE, internals: process.execArgv.includes('--expose-internals'), privateAuth: authenticationReceived && /^[A-Za-z0-9_-]{43}$/.test(receivedSecret) && !JSON.stringify(process.argv).includes(receivedSecret) && !JSON.stringify(process.env).includes(receivedSecret)}))
 })
-server.listen(0, '127.0.0.1', () => {
-  process.send({ type: 'ready', url: 'http://127.0.0.1:' + server.address().port + '/?token=fixture' })
-})
+server.listen(0, '127.0.0.1', () => { listening = true; publishReady() })
 process.on('message', message => {
+  if (message.type === 'desktop-auth') {
+    if (authenticationReceived || !/^[A-Za-z0-9_-]{43}$/.test(message.secret)) throw new Error('invalid authentication handoff')
+    authenticationReceived = true
+    receivedSecret = message.secret
+    publishReady()
+    return
+  }
   if (message.type === 'file-drag-cancel') {
     process.send({ type: 'file-drag-resource', requestId: message.requestId, resource: null })
     return
@@ -53,21 +72,10 @@ process.on('message', message => {
     process.send({ type: 'update-tasks', requestId: message.requestId, active: message.action === 'lock' })
     return
   }
-  if (message.type === 'employee-key-reveal') {
-    const hasArguments = Object.keys(message).some(key => key !== 'type' && key !== 'requestId')
-    process.send({ type: 'employee-key-reveal', requestId: message.requestId,
-      value: hasArguments ? null : 'employee-key-fixture' })
-    return
-  }
   if (message.type === 'quit-inspection') {
     // Ids divisible by three never answer; the others report scheduled work for odd ids.
     if (message.requestId % 3 === 0) return
     process.send({ type: 'quit-inspection', requestId: message.requestId, activeTasks: false, scheduledTasks: message.requestId % 2 === 1 })
-    return
-  }
-  if (message.type === 'market-apply-emergency') {
-    process.send({ type: 'market-apply-emergency', requestId: message.requestId, sequence: 4,
-      stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }], error: 'stop unconfirmed' })
     return
   }
   if (message.type !== 'shutdown') return
@@ -77,6 +85,7 @@ process.on('message', message => {
   })
   server.closeAllConnections()
 })
+process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
 `
 
 function projectWithHost(source = HTTP_HOST): string {
@@ -92,7 +101,7 @@ function projectWithHost(source = HTTP_HOST): string {
 function hostProcess(
   runtime: string, profile = runtime, onFailure?: (error: Error) => void, environment = process.env,
 ): DesktopHostProcess {
-  const host = new DesktopHostProcess(process.execPath, runtime, profile, undefined, environment, onFailure)
+  const host = new DesktopHostProcess(process.execPath, runtime, profile, { environment, onFailure })
   hosts.push(host)
   return host
 }
@@ -103,59 +112,13 @@ afterEach(async () => {
 })
 
 describe('desktop host process', () => {
-  it.skipIf(process.platform !== 'win32')('gates startup and drains detached market descendants before supervised stop resolves', async () => {
-    const childSource = `require('node:http').createServer((_,response) => response.end('descendant')).listen(0,'127.0.0.1',function(){ console.log(this.address().port) })`
-    const runtime = projectWithHost(`
-import { spawn } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-const project = process.argv[3]
-if (process.env.ZHIXUN_MARKET_SUPERVISED !== '1') throw new Error('Host is not supervised')
-process.on('message', message => {
-  if (message.type === 'market-supervision-ready') {
-    if (existsSync(join(project, 'supervision-accepted'))) throw new Error('Unexpected duplicate startup acknowledgment')
-    writeFileSync(join(project, 'supervision-accepted'), '')
-    const child = spawn(process.execPath, ['-e', ${JSON.stringify(childSource)}], { detached: true, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
-    child.stdout.once('data', bytes => {
-      child.stdout.destroy()
-      child.unref()
-      process.send({ type: 'ready', url: 'http://127.0.0.1:' + String(bytes).trim() + '/' })
-    })
-  }
-  if (message.type === 'market-apply-emergency') process.send({ type: 'market-apply-emergency', requestId: message.requestId,
-    sequence: 2, stopped: true, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
-  if (message.type === 'shutdown') process.send({ type: 'shutdown-complete' }, () => process.disconnect())
-})
-`)
-    const nativeModule = join(runtime, 'node_modules', '@deepseek-ai', 'dsh-win32-process')
-    mkdirSync(join(nativeModule, 'lib'), { recursive: true })
-    writeFileSync(join(nativeModule, 'package.json'), '{"type":"module"}\n')
-    const source = pathToFileURL(join(import.meta.dirname, '../../../packages/subprocess/win32-process/src/index.ts')).href
-    writeFileSync(join(nativeModule, 'lib', 'index.js'), `export { attachProcessJob } from ${JSON.stringify(source)}\n`)
-    const host = hostProcess(runtime, runtime, undefined, { ...process.env, ZHIXUN_MARKET_POLICY_FILE: join(runtime, 'policy.json') })
-    const ready = await host.start()
-    expect(await (await fetch(ready.url)).text()).toBe('descendant')
-    expect(await host.applyMarketPolicy()).toEqual({ sequence: 2, stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
-    await host.stop()
-    await expect(fetch(ready.url)).rejects.toThrow(/fetch failed/)
-  })
-
-  it('preserves withdrawal targets when the Host cannot confirm isolation', async () => {
-    const host = hostProcess(projectWithHost())
-    await host.start()
-    expect(await host.applyMarketPolicy()).toEqual({ sequence: 4, stopped: false, targets: [{ pluginId: 'reports', version: '1.0.0' }] })
-  })
-
-  it('reveals the employee key through a private request with no caller-supplied credential reference', async () => {
-    const host = hostProcess(projectWithHost())
-    await host.start()
-    expect(await host.revealEmployeeKey()).toBe('employee-key-fixture')
-  })
-
   it('retains the announced run identity when startup fails before readiness', async () => {
     const runtime = projectWithHost(`
+process.once('message', message => {
+  if (message.type !== 'desktop-auth') throw new Error('expected authentication')
+  process.send({ type: 'fatal', message: 'profile startup failed', diagnostic: 'required plugin failed' }, () => process.disconnect())
+})
 process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
-process.send({ type: 'fatal', message: 'profile startup failed', diagnostic: 'required plugin failed' }, () => process.disconnect())
 `)
     const host = hostProcess(runtime)
     const failure: unknown = await host.start().catch((error: unknown) => error)
@@ -172,7 +135,10 @@ process.send({ type: 'fatal', message: 'profile startup failed', diagnostic: 're
     const failed = Promise.withResolvers<Error>()
     const runtime = projectWithHost(`
 process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
-process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' }, () => { ${trigger} })
+process.once('message', message => {
+  if (message.type !== 'desktop-auth') throw new Error('expected authentication')
+  process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' }, () => { ${trigger} })
+})
 `)
     const host = hostProcess(runtime, runtime, failed.resolve)
     await host.start()
@@ -207,8 +173,7 @@ ${HTTP_HOST}`)
     const journal = new OperationJournal(directory, { recordBytes: 4096, segmentBytes: 8192, queuedBytes: 8192 })
     onTestFinished(async () => { await journal.close() })
     const sink = vi.fn(value => journal.enqueue(JSON.stringify(value)))
-    const first = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env,
-      undefined, undefined, undefined, undefined, sink)
+    const first = new DesktopHostProcess(process.execPath, runtime, runtime, { onPluginOperation: sink })
     hosts.push(first)
     await first.start()
     await first.stop()
@@ -220,8 +185,9 @@ ${HTTP_HOST}`)
     const warning = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const failure = vi.fn()
-      const second = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env,
-        failure, undefined, undefined, undefined, () => { throw new Error('sink unavailable') })
+      const second = new DesktopHostProcess(process.execPath, runtime, runtime, {
+        onFailure: failure, onPluginOperation() { throw new Error('sink unavailable') },
+      })
       hosts.push(second)
       await second.start()
       expect(await second.updateTasks('inspect')).toBe(false)
@@ -257,6 +223,46 @@ ${HTTP_HOST}`)
     await host.start()
     await expect(host.resolveDragResource('invalid')).rejects.toThrow('invalid IPC event')
   })
+
+  it('offers Host messages to attached channels before shell events and lets a channel reply or fail the Host', async () => {
+    const runtime = projectWithHost(`
+      process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
+      process.on('message', message => {
+        if (message.type === 'desktop-auth') process.send({ type: 'echo', value: 1 })
+        if (message.type === 'echo') {
+          if (message.value !== 2) throw new Error('unexpected echo reply')
+          process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })
+        }
+        if (message.type === 'shutdown') process.send({ type: 'echo', value: 'late' }, () => process.send({ type: 'shutdown-complete' }, () => process.disconnect()))
+      })
+    `)
+    const received: unknown[] = []
+    const stopping: boolean[] = []
+    const channel: DesktopHostChannel = {
+      attach(child, link) {
+        return (message) => {
+          if ((message as { type?: unknown }).type !== 'echo') return false
+          received.push(message)
+          stopping.push(link.stopping())
+          if (child.connected) child.send({ type: 'echo', value: 2 })
+          return true
+        }
+      },
+    }
+    const host = new DesktopHostProcess(process.execPath, runtime, runtime, { channels: [channel] })
+    hosts.push(host)
+    expect((await host.start()).url).toBe('http://127.0.0.1:3080/')
+    await host.stop(true)
+    expect(received).toEqual([{ type: 'echo', value: 1 }, { type: 'echo', value: 'late' }])
+    expect(stopping).toEqual([false, true])
+
+    const failing: DesktopHostChannel = { attach: (_child, link) => () => { link.fail(new Error('channel refused the Host')); return true } }
+    const refused = new DesktopHostProcess(process.execPath, projectWithHost("process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })"),
+      runtime, { channels: [failing] })
+    hosts.push(refused)
+    await expect(refused.start()).rejects.toThrow('channel refused the Host')
+  })
+
   it('correlates task inspections and admission changes over private IPC', async () => {
     const host = hostProcess(projectWithHost())
     await expect(host.updateTasks('inspect')).rejects.toThrow('Host is unavailable')
@@ -285,8 +291,9 @@ ${HTTP_HOST}`)
     'process.exit(0)',
   ])('refuses installation when exit lacks successful teardown acknowledgement: %s', async (exit) => {
     const host = hostProcess(projectWithHost(`
-      process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })
+      process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
       process.on('message', message => {
+        if (message.type === 'desktop-auth') process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })
         if (message.type === 'shutdown') process.stderr.write('token=fixture-secret', () => { ${exit} })
       })
     `))
@@ -299,12 +306,90 @@ ${HTTP_HOST}`)
     await expect(host.stop()).resolves.toBeUndefined()
   })
 
-  it('returns the Web authentication URL and waits for graceful shutdown', async () => {
+  it('rejects readiness before the private authentication handoff', async () => {
+    const host = hostProcess(projectWithHost("process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })"))
+    await expect(host.start()).rejects.toThrow('authentication handoff')
+  })
+
+  it.each([
+    'https://example.test/',
+    'http://127.0.0.1:3080/?token=untrusted',
+    'http://user:password@127.0.0.1:3080/',
+    'http://127.0.0.1:3080/other',
+  ])('rejects an unexpected ready address before using a credential: %s', async (url) => {
+    const host = hostProcess(projectWithHost(`
+process.on('message', message => {
+  if (message.type === 'desktop-auth') process.send({ type: 'ready', url: ${JSON.stringify(url)} })
+})
+process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
+`))
+    await expect(host.start()).rejects.toThrow('invalid IPC event')
+  })
+
+  it('provides a private per-child authentication Cookie with the ordinary ready address', async () => {
+    const source = `
+import { randomUUID } from 'node:crypto'
+process.on('message', message => {
+  if (message.type === 'desktop-auth') {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(message.secret)) throw new Error('invalid credential')
+    process.send({ type: 'ready', url: 'http://127.0.0.1:3080/', injections: [] })
+  }
+  if (message.type === 'shutdown') process.send({ type: 'shutdown-complete' }, () => process.disconnect())
+})
+process.send({ type: 'starting', runId: randomUUID() })
+`
+    const runtime = projectWithHost(source)
+    const first = await hostProcess(runtime).start()
+    const second = await hostProcess(runtime).start()
+    expect(first.url).toBe('http://127.0.0.1:3080/')
+    expect(first.authenticationCookie).toMatch(/^dsh-desktop-session=[A-Za-z0-9_-]{43}$/)
+    expect(first.authenticationCookie).not.toBe(second.authenticationCookie)
+    expect(first.injections).toEqual([])
+  })
+
+  it('sends the credential once even when the child repeats starting', async () => {
+    const source = HTTP_HOST.replace("process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })",
+      "process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' }); process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })")
+    const host = hostProcess(projectWithHost(source))
+    const ready = await host.start()
+    expect((await fetch(ready.url)).status).toBe(200)
+    await host.stop(true)
+  })
+
+  it('reports a credential-free failure when the private IPC send fails', async () => {
+    const realSpawn = (await vi.importActual<typeof import('node:child_process')>('node:child_process')).spawn
+    let secret = ''
+    vi.mocked(childProcess.spawn).mockImplementationOnce((...args) => {
+      const child = Reflect.apply(realSpawn, childProcess, args)
+      const send = child.send.bind(child)
+      vi.spyOn(child, 'send').mockImplementation((message, ...rest) => {
+        if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'desktop-auth') {
+          secret = 'secret' in message ? String(message.secret) : ''
+          const callback = rest.at(-1)
+          if (typeof callback !== 'function') throw new Error('missing send callback')
+          callback(new Error(`failed message ${secret}`))
+          return false
+        }
+        return Reflect.apply(send, child, [message, ...rest])
+      })
+      return child
+    })
+    const failures: Error[] = []
+    const host = hostProcess(projectWithHost(), undefined, error => failures.push(error))
+    await expect(host.start()).rejects.toThrow('authentication handoff failed')
+    await host.stop()
+    expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(failures).toHaveLength(1)
+    expect(String(failures[0])).not.toContain(secret)
+  })
+
+  it('returns the ordinary Host URL and waits for graceful shutdown', async () => {
     const runtime = projectWithHost()
     const failure = vi.fn()
     const host = hostProcess(runtime, runtime, failure)
     const ready = await host.start()
-    expect(new URL(ready.url).searchParams.get('token')).toBe('fixture')
+    expect(new URL(ready.url).search).toBe('')
+    expect(ready.authenticationCookie).toMatch(/^dsh-desktop-session=[A-Za-z0-9_-]{43}$/)
     expect(await host.start()).toEqual(ready)
     expect((await fetch(ready.url)).status).toBe(200)
     await host.stop()
@@ -313,15 +398,19 @@ ${HTTP_HOST}`)
     expect(failure).not.toHaveBeenCalled()
   })
 
-  it('passes external dependencies and package-manager paths to the Host', async () => {
+  it('passes external dependencies, package-manager paths and the named receiver path to the Host', async () => {
     const runtime = projectWithHost(HTTP_HOST.replace('runtime: process.argv[2]',
-      'pnpm: process.argv[5], nodeBin: process.argv[6], primaryRuntime: process.argv[4], runtime: process.argv[2]'))
+      'receiverArgs: process.argv.slice(7), pnpm: process.argv[5], nodeBin: process.argv[6], primaryRuntime: process.argv[4], runtime: process.argv[2]'))
     const primaryRuntime = join(runtime, 'external-primary-runtime')
-    const host = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env,
-      undefined, primaryRuntime, { pnpm: join(runtime, 'pnpm.mjs'), nodeBin: join(runtime, 'bin') })
+    const receiverPath = join(runtime, 'Desktop resources', 'frame-forwarding.node')
+    const host = new DesktopHostProcess(process.execPath, runtime, runtime, {
+      primaryRuntime, frameReceiverPath: receiverPath, packageManager: { pnpm: join(runtime, 'pnpm.mjs'), nodeBin: join(runtime, 'bin') },
+    })
     hosts.push(host)
     const { url } = await host.start()
-    expect(await (await fetch(url)).json()).toMatchObject({ primaryRuntime, pnpm: join(runtime, 'pnpm.mjs'), nodeBin: join(runtime, 'bin') })
+    expect(await (await fetch(url)).json()).toMatchObject({
+      primaryRuntime, pnpm: join(runtime, 'pnpm.mjs'), nodeBin: join(runtime, 'bin'), receiverArgs: ['--frame-receiver-path', receiverPath],
+    })
   })
 
   it('reports a fatal event after readiness once', async () => {
@@ -333,7 +422,7 @@ ${HTTP_HOST}`)
     await expect.poll(() => failure.mock.calls.length).toBe(1)
     await host.stop()
     expect(failure).toHaveBeenCalledTimes(1)
-    expect(failure).toHaveBeenCalledWith(new Error('plugin unavailable'))
+    expect(failure).toHaveBeenCalledWith(expect.objectContaining({ message: 'plugin unavailable', hostRunId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' }))
   })
 
   it('reports a child crash after readiness with its stderr diagnostic', async () => {
@@ -343,7 +432,7 @@ ${HTTP_HOST}`)
     const { url } = await host.start()
     await fetch(new URL('/crash', url))
     await expect.poll(() => failure.mock.calls.length).toBe(1)
-    expect(failure).toHaveBeenCalledWith(new Error('dsh desktop host exited with 7: plugin crashed'))
+    expect(failure).toHaveBeenCalledWith(expect.objectContaining({ message: 'dsh desktop host exited with 7: plugin crashed', hostRunId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' }))
   })
 
   it('retains only recent diagnostics from a noisy child', async () => {
@@ -373,13 +462,14 @@ ${HTTP_HOST}`)
     })
     const { url } = await host.start()
     const response = await fetch(url)
-    expect(await response.json()).toEqual({ runtime, profile, cwd: realpathSync(profile), nodePath: '/custom', registry: 'https://registry.example.test/', nodeOptions: '--no-warnings', runAsNode: '1', internals: true })
+    expect(await response.json()).toEqual({ runtime, profile, cwd: realpathSync(profile), nodePath: '/custom', registry: 'https://registry.example.test/', nodeOptions: '--no-warnings', runAsNode: '1', internals: true, privateAuth: true })
   })
 
   it.each([
     ["process.send({ type: 'fatal', message: 'startup failed' }); process.disconnect()", 'startup failed'],
     ["process.send({ type: 'ready', url: 4 })", 'invalid IPC event'],
     ["process.send({ type: 'fatal', message: 'startup failed', diagnostic: 42 })", 'invalid IPC event'],
+    ["process.send({ type: 'shared-texture', requestId: 1, request: { op: 'probe' } })", 'invalid IPC event'],
     ['process.exit(0)', 'host stopped'],
   ])('rejects startup when the child fails before readiness: %s', async (source, message) => {
     const host = hostProcess(projectWithHost(source))
@@ -403,7 +493,7 @@ ${HTTP_HOST}`)
 it.each([null, 'stable-account'])('carries Platform identity %s over private IPC and clears credentials on shutdown', async (userId) => {
   const runtime = projectWithHost(HTTP_HOST.replace("process.send({ type: 'ready'", "process.send({ type: 'platform-session', session: { origin: 'https://platform.deepseek.com', userId: " + JSON.stringify(userId) + ", token: 'fixture-secret', embeddedPageDist: 'feat/test' } }); process.send({ type: 'ready'"))
   const changed = vi.fn()
-  const host = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env, undefined, undefined, undefined, changed)
+  const host = new DesktopHostProcess(process.execPath, runtime, runtime, { onPlatformSession: changed })
   hosts.push(host)
   await host.start()
   expect(changed).toHaveBeenCalledWith({ origin: 'https://platform.deepseek.com', userId, token: 'fixture-secret', embeddedPageDist: 'feat/test' })
@@ -416,7 +506,7 @@ it.each([undefined, '', 7])('rejects malformed Platform account identity %s on p
   const runtime = projectWithHost(HTTP_HOST.replace("process.send({ type: 'ready'",
     `process.send({ type: 'platform-session', session: ${JSON.stringify(session)} }); process.send({ type: 'ready'`))
   const changed = vi.fn()
-  const host = new DesktopHostProcess(process.execPath, runtime, runtime, undefined, process.env, undefined, undefined, undefined, changed)
+  const host = new DesktopHostProcess(process.execPath, runtime, runtime, { onPlatformSession: changed })
   hosts.push(host)
   await expect(host.start()).rejects.toThrow('invalid IPC event')
   expect(changed.mock.calls).toEqual([[null]])

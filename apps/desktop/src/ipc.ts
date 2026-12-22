@@ -7,6 +7,7 @@ import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-c
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
 import type { DesktopFileDrag } from '@deepseek-ai/dsh-util-file-drag'
+import type { SharedTextureClientExport } from '@deepseek-ai/dsh-shared-texture/types'
 
 /** IPC channel names kept private to the desktop application bundle. */
 export const DESKTOP_IPC = {
@@ -22,13 +23,6 @@ export const DESKTOP_IPC = {
   enterWorkspace: 'dsh-desktop:enter-workspace',
   onboardingActive: 'dsh-desktop:onboarding-active',
   onboardingApiKey: 'dsh-desktop:onboarding-api-key',
-  employeeKeyRead: 'dsh-desktop:employee-key-read',
-  employeeKeyReveal: 'dsh-desktop:employee-key-reveal',
-  employeeKeySave: 'dsh-desktop:employee-key-save',
-  employeeIdentityRead: 'dsh-desktop:employee-identity-read',
-  personalRead: 'dsh-desktop:personal-read',
-  personalSave: 'dsh-desktop:personal-save',
-  personalIdentityChange: 'dsh-desktop:personal-identity-change',
   bootFailed: 'dsh-desktop:boot-failed',
   browserAcquire: 'dsh-desktop:browser-acquire',
   browserRelease: 'dsh-desktop:browser-release',
@@ -43,6 +37,7 @@ export const DESKTOP_IPC = {
   localeChanged: 'dsh-desktop:locale-changed',
   updatesChannelGet: 'dsh-desktop:updates-channel-get',
   updatesChannelSet: 'dsh-desktop:updates-channel-set',
+  updatesChannelUnlock: 'dsh-desktop:updates-channel-unlock',
   updatesChannelChanged: 'dsh-desktop:updates-channel-changed',
   updatesStatus: 'dsh-desktop:updates-status',
   updatesOpen: 'dsh-desktop:updates-open',
@@ -51,17 +46,10 @@ export const DESKTOP_IPC = {
   windowFullscreen: 'dsh-desktop:window-fullscreen',
   windowsAppearance: 'dsh-desktop:windows-appearance',
   windowsMenu: 'dsh-desktop:windows-menu',
+  sharedTexture: 'dsh-desktop:shared-texture',
+  sharedTextureImported: 'dsh-desktop:shared-texture-imported',
+  sharedTextureReleased: 'dsh-desktop:shared-texture-released',
 } as const
-
-/** Enables the credential settings bridge in the pilot's main window. */
-export const EMPLOYEE_KEY_ARGUMENT = '--dsh-desktop-employee-key'
-
-/** Safe display metadata for the configured employee gateway credential. */
-export interface EmployeeKeyInfo {
-  readonly configured: boolean
-  readonly writable: boolean
-  readonly masked?: string
-}
 
 /** Desktop release update state rendered by desktop-owned UI. */
 export type DesktopUpdatePreparationFailureKind = 'stop-failed' | 'tasks-changed' | 'tasks-unavailable' | 'fullscreen-timeout'
@@ -106,10 +94,6 @@ export interface DesktopUpdatePresentation {
   readonly configurationError?: DesktopChannelState['error']
 }
 
-export type EmployeeIdentityStatus =
-  | { status: 'signed-in' | 'offline'; name: string }
-  | { status: 'signed-out' | 'unconfigured' | 'rejected' | 'unavailable' }
-
 /** Product documents cannot supply update versions, package URLs, or installation authorization. */
 export interface DshDesktopProductApi {
   readonly fileActions: DesktopFileActions
@@ -118,20 +102,16 @@ export interface DshDesktopProductApi {
   readonly fileDrag: DesktopFileDrag
   readonly keyboard: DesktopKeyboardApi
   readonly shortcuts: DesktopShortcutsApi
-  readonly employeeKey?: {
-    read(): Promise<EmployeeKeyInfo>
-    reveal(): Promise<string | null>
-    save(value: string): Promise<{ ok: boolean }>
-  }
-  readonly personal?: import('@deepseek-ai/dsh-client-ui-settings-general/types').PersonalBridge
-  readonly employeeIdentity?: {
-    status(): Promise<EmployeeIdentityStatus>
-  }
   /**
    * Local machine description for the feedback questionnaire.
    * @returns `name=value` fields separated by `; `, with no hostname, user name, or serial number.
    */
   deviceInfo(): Promise<string>
+  /**
+   * Textures the Desktop Host presents in this window; see {@link SharedTextureClientExport}. Desktop-internal: frame
+   * forwarding consumes it for the document's whole life, so plugins use frame forwarding instead.
+   */
+  readonly textures: SharedTextureClientExport
   readonly updates: {
     readonly channels: DesktopChannelBridge
     status(): Promise<DesktopUpdatePresentation>

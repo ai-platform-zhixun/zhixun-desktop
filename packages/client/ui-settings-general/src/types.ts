@@ -1,36 +1,4 @@
-/** Account preferences share one revision. Legacy text stays local until explicitly adopted. */
-export type PersonalStyle = 'balanced' | 'concise' | 'professional' | 'friendly' | 'analytical' | 'critical'
-export type PersonalRule = 'conclusion' | 'sources' | 'formula' | 'table' | 'risks' | 'recommend' | 'clarify' | 'steps' | 'review'
-export interface PersonalIdentity {
-  name: string
-  department: string
-  company: string
-  title: string
-  category: string
-  salutation: string
-}
-export interface PersonalDraft {
-  style: PersonalStyle
-  rules: PersonalRule[]
-  supplement: string
-}
-export interface PersonalSnapshot extends PersonalDraft {
-  version: string
-  sync: 'preview' | 'synced' | 'offline' | 'pending' | 'conflict' | 'unsupported'
-  identity?: PersonalIdentity
-  legacy?: string
-  localSupplement?: string
-  remote?: PersonalDraft
-}
-export interface PersonalEdit extends PersonalDraft {
-  version: string
-  resolve?: 'local' | 'remote'
-}
-export interface PersonalBridge {
-  read(): Promise<PersonalSnapshot>
-  save(edit: PersonalEdit): Promise<PersonalSnapshot>
-  onIdentityChange(listener: () => void): () => void
-}
+/** Type-only Electron update declarations shared by the settings UI and Desktop compatibility checks. */
 
 /** Classified failure copy selected by the Web locale without exposing raw updater diagnostics. */
 export type DesktopUpdateFailureKind =
@@ -74,14 +42,13 @@ export interface DesktopUpdateView {
 }
 
 /** Shell-owned channel choices exposed through the isolated preload. */
-export type DesktopUpdateChannel = 'nightly' | 'stable'
+export type DesktopUpdateChannel = 'nightly' | 'stable' | 'develop'
 
 /** Current runtime selection and application status; failure never implies a successful switch. */
 export interface DesktopChannelState {
   readonly channel: DesktopUpdateChannel | null
-  readonly packagedChannel: DesktopUpdateChannel
+  readonly unlocked: boolean
   readonly changing: boolean
-  readonly locked?: boolean
   readonly error?: 'read' | 'format' | 'channel' | 'cleanup'
 }
 
@@ -99,6 +66,8 @@ export interface DesktopChannelBridge {
    * @returns The resulting selection or failure; it does not authorize installation.
    */
   set(channel: DesktopUpdateChannel): Promise<DesktopChannelChangeResult>
+  /** @returns The result of explicitly confirming nightly eligibility and selecting nightly. */
+  unlockNightly(): Promise<DesktopChannelChangeResult>
   /**
    * @param listener - Receives changes made from any Desktop window.
    * @returns Removes this window's subscription.

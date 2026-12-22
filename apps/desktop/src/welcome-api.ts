@@ -17,13 +17,11 @@ export const WELCOME_IPC = {
   takeNotice: 'dsh-welcome:take-notice',
 } as const
 
-export type EmployeeVerificationFailure = 'rejected' | 'unavailable' | 'unconfigured'
-
 /** Credential writes return a safe outcome without exposing Host diagnostics. */
-export type WelcomeSaveResult = { readonly ok: true } | { readonly ok: false; readonly reason?: EmployeeVerificationFailure }
+export type WelcomeSaveResult = { readonly ok: true } | { readonly ok: false }
 
 /** One-time notification retained by the main process until Welcome receives it. */
-export type WelcomeNotice = 'session-expired' | EmployeeVerificationFailure
+export type WelcomeNotice = 'session-expired'
 
 type WelcomeEventName = 'auth_page_view' | 'auth_page_click' | 'api_key_save_click'
 
@@ -43,7 +41,7 @@ export interface WelcomeOperations {
   copySignInLink(id: SignInAttemptId): Promise<void>
 
   /**
-   * Store the configured provider's key before entering the workspace.
+   * Store the official provider's key before entering the workspace.
    * @param value - validated, trimmed API key.
    * @returns whether the write completed, without private error details.
    */
@@ -57,14 +55,6 @@ export interface WelcomeOperations {
 
 /** The renderer receives localized copy, login operations, and safe account snapshots. */
 export type WelcomeApi = DesktopLocale & WelcomeOperations & {
-  /** Show the employee gateway instead of account onboarding. */
-  readonly employeeKey?: boolean
-  /** Local workspace only, for this preview launch. */
-  readonly previewSkip?: boolean
-  /** Starts on the loading page when the shell can enter the workspace without new credentials. */
-  readonly initialWorkspaceLoading?: boolean
-  /** Uses the existing workspace window as the native host. */
-  readonly embedded?: boolean
   /** @param listener - safe account snapshot recipient. @returns subscription disposer. */
   onAccountState(listener: (state: AccountView) => void): () => void
 }

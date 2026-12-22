@@ -1,5 +1,5 @@
 /** Trusted-window Chromium downloads and clipboard fallback reads. */
-import { app, dialog, ipcMain, session } from 'electron'
+import { app, ipcMain, session } from 'electron'
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import { closeSync, openSync, rmSync } from 'node:fs'
 import { extname, join } from 'node:path'
@@ -39,7 +39,6 @@ export function installFileActions(
     event: IpcMainInvokeEvent
     owner: BrowserWindow
     request: ReturnType<typeof saveRequest>
-    destination: string | undefined
     finish: (result: FileSaveResult | Error) => void
     started: () => void
     item?: Electron.DownloadItem
@@ -54,14 +53,14 @@ export function installFileActions(
     let reserved: string | undefined
     try {
       assertOwner(entry.event)
-      if (entry.destination !== undefined) {
-        item.setSavePath(entry.destination)
+      const name = resolveDragFileName({
+        name: entry.request.name ?? item.getFilename(),
+        mediaType: item.getMimeType() || entry.request.mediaType || '',
+      })
+      let destination = join(app.getPath('downloads'), name)
+      if (entry.request.mode === 'saveAs') {
+        item.setSaveDialogOptions({ defaultPath: destination, properties: ['showOverwriteConfirmation', 'createDirectory'] })
       } else {
-        const name = resolveDragFileName({
-          name: entry.request.name ?? item.getFilename(),
-          mediaType: item.getMimeType() || entry.request.mediaType || '',
-        })
-        let destination = join(app.getPath('downloads'), name)
         const extension = extname(destination)
         const stem = destination.slice(0, destination.length - extension.length)
         for (let index = 0; ; index++) {
@@ -98,21 +97,9 @@ export function installFileActions(
     }
   })
   const downloadTimeoutMs = resolveDurationMs(process.env, 'DSH_DESKTOP_FILE_DOWNLOAD_TIMEOUT_MS', 300_000)
-  ipcMain.handle(DESKTOP_IPC.fileSave, async (event, value: unknown): Promise<FileSaveResult> => {
+  ipcMain.handle(DESKTOP_IPC.fileSave, (event, value: unknown): Promise<FileSaveResult> => {
     const owner = assertOwner(event)
     const request = saveRequest(value)
-    let destination: string | undefined
-    if (request.mode === 'saveAs') {
-      const name = resolveDragFileName({ name: request.name ?? 'download', mediaType: request.mediaType ?? '' })
-      // Choose the path before starting Chromium's download so its download settings cannot bypass the dialog.
-      const selected = await dialog.showSaveDialog(owner, {
-        defaultPath: join(app.getPath('downloads'), name),
-        properties: ['showOverwriteConfirmation', 'createDirectory'],
-      })
-      if (selected.canceled || !selected.filePath || owner.isDestroyed()) return { status: 'cancelled' }
-      assertOwner(event)
-      destination = selected.filePath
-    }
     // Fragments do not change the fetched resource; each native request has its own completion identity.
     request.url.hash = `dsh-download=${randomUUID()}`
     const url = request.url.href
@@ -139,7 +126,7 @@ export function installFileActions(
         finish(new Error('File download timed out'))
         item?.cancel()
       }, downloadTimeoutMs)
-      pending.set(url, { event, owner, request, destination, finish, started: () => { clearTimeout(timer) } })
+      pending.set(url, { event, owner, request, finish, started: () => { clearTimeout(timer) } })
       owner.once('closed', cancel)
       contents.on('did-start-navigation', navigate)
       try { contents.downloadURL(url) }

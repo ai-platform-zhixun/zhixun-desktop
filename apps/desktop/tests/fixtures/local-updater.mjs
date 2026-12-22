@@ -18,7 +18,6 @@ import { DesktopMandatoryUpdateWindow } from '../../lib/types/mandatory-update-w
 import { DesktopUpdatePreparationError } from '../../lib/types/update-error.js'
 import { DesktopUpdateHttpExecutor } from '../../lib/types/updates/electron-updater/http-executor.js'
 import { DesktopUpdateOverlays } from '../../lib/types/update-overlay.js'
-import { MANDATORY_OVERLAY_ARGUMENT } from '../../lib/types/mandatory-update-ipc.js'
 import { qualifyUpdateDialogs } from './update-dialogs.mjs'
 
 const root = process.env.DSH_LOCAL_UPDATE_TEST_ROOT
@@ -197,7 +196,6 @@ async function main() {
         const failure = await f.coordinator.download(available.version)
         assert.equal(failure.phase, 'error')
         assert.equal(failure.failedOperation, 'download')
-        assert.equal(failure.downloadFailure, 'space')
         assert.match(failure.message, /ENOSPC/)
         assert.ok(written > 0 && written < server.payload.length, 'The fault must follow a partial file write')
         assert.equal(f.updater.installerPath, null)
@@ -212,7 +210,7 @@ async function main() {
       assert.ok(!cache.some(file => file.endsWith('.exe') || file.endsWith('update-info.json')), 'Partial bytes must not remain installable')
       const presentation = presentDesktopUpdate(f.coordinator.state)
       assert.equal(presentation.phase, 'error')
-      assert.equal(presentation.failure, 'download-space')
+      assert.equal(presentation.failure, 'download')
       assert.equal((await f.coordinator.download(available.version)).phase, 'ready')
       assert.deepEqual(await readFile(f.updater.installerPath), server.payload)
       assert.equal(f.installations.length, 0)
@@ -237,10 +235,8 @@ async function main() {
         const mime = path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html'
         return new Response(await readFile(new URL(`${path === 'design-platform.css' ? '../../lib/welcome' : '../../renderer'}/${path}`, import.meta.url)), { headers: { 'content-type': mime } })
       })
-      const parent = new BrowserWindow({ show: true, width: 900, height: 650, webPreferences: {
-        preload: fileURLToPath(new URL('../../lib/preload-app.cjs', import.meta.url)), sandbox: true, contextIsolation: true,
-        additionalArguments: [MANDATORY_OVERLAY_ARGUMENT],
-      } })
+      const parent = new BrowserWindow({ show: true, width: 900, height: 650, webPreferences: { preload: fileURLToPath(new URL('../../lib/preload-app.cjs', import.meta.url)), sandbox: true, contextIsolation: true } })
+      await parent.loadURL('dsh-app://app/')
       const f = await fixture('hold-download')
       const config = resolveDesktopPolicyConfig({ origin: server.url, allowedPageOrigins: ['https://downloads.example.com'],
         intervalMs: 600_000, timeoutMs: 1000 }, true)
@@ -270,14 +266,12 @@ async function main() {
       clipboard.writeText = async value => { copied.push(value); copyComplete.resolve() }
       clipboard.readText = async () => copied.at(-1)
       try {
-        await parent.loadURL('dsh-app://app/')
         server.policy('force')
         await policy.check('launch')
         const window = modal.confirmationWindow
         assert.ok(window)
         const contents = process.platform === 'win32' ? await mandatoryFrame(parent)
           : parent.contentView.children.at(-1).webContents
-        const captureContents = process.platform === 'win32' ? parent.webContents : contents
         assert.equal(window.isModal(), false)
         assert.equal(parent.isEnabled(), true)
         contents.on('console-message', event => { console.log('mandatory renderer:', event.message) })
@@ -303,11 +297,11 @@ async function main() {
         assert.equal(window.isDestroyed(), false)
         assert.equal(f.installations.length, 0)
         await contents.executeJavaScript("document.getElementById('page').click()")
-        await until(`document.getElementById('browser-message').textContent === ${JSON.stringify(messages.mandatoryPageFailed)}`)
+        await until("document.getElementById('browser-message').textContent.includes('无法打开浏览器')")
         assert.deepEqual(opened, ['https://downloads.example.com/desktop'])
         await contents.executeJavaScript("document.getElementById('copy').click()")
         await copyComplete.promise
-        await until(`document.getElementById('copy').textContent === ${JSON.stringify(messages.mandatoryCopied)}`)
+        await until("document.getElementById('copy').textContent === '已复制链接'")
         assert.deepEqual(copied, opened)
         await f.coordinator.check()
         modal.sync()
@@ -331,10 +325,10 @@ async function main() {
         })`)
         assert.deepEqual(snapshot, JSON.parse(await readFile(new URL('../expected/mandatory-update-zh.json', import.meta.url), 'utf8')))
         await contents.executeJavaScript("document.getElementById('later').click()")
-        await until(`document.getElementById('update').textContent === ${JSON.stringify(messages.mandatoryContinue)} && !document.getElementById('update').disabled`)
+        await until("document.getElementById('update').textContent === '继续安装更新' && !document.getElementById('update').disabled")
         assert.equal(f.installations.length, 0)
         let capture
-        try { capture = await captureContents.capturePage() }
+        try { capture = await contents.capturePage() }
         catch (error) { screenshot = { captured: false, reason: String(error) } }
         if (capture !== undefined) {
           await writeFile(join(root, 'mandatory-update.png'), capture.toPNG())
@@ -357,7 +351,7 @@ async function main() {
             assert.equal(await contents.executeJavaScript("document.getElementById('technical-details-label').click(); document.getElementById('technical-details').open"), true)
           }
           const name = expanded ? 'mandatory-error-expanded.png' : 'mandatory-error-collapsed.png'
-          await writeFile(join(root, name), (await captureContents.capturePage()).toPNG())
+          await writeFile(join(root, name), (await contents.capturePage()).toPNG())
           dialogScreenshots.push(name)
         }
         assert.equal(policy.state.blocking, true)

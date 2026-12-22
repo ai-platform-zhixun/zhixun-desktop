@@ -81,15 +81,6 @@ export interface Win32Bindings extends Win32ProcessBindings {
     sacl: NativePtr,
     descriptor: NativePtr,
   ): number
-  getSecurityInfo(
-    handle: NativePtr, objectType: number, information: number, owner: NativePtr, group: NativePtr,
-    dacl: NativePtr, sacl: NativePtr, descriptor: NativePtr,
-  ): number
-  setSecurityInfo(
-    handle: NativePtr, objectType: number, information: number, owner: null, group: null,
-    dacl: NativePtr, sacl: NativePtr | null,
-  ): number
-  getFileInformationByHandleEx(handle: NativePtr, informationClass: number, data: Buffer, size: number): number
   getTempPathW(length: number, buffer: Buffer): number
   setEnvironmentVariableW(name: string, value: string): number
   setConsoleCtrlHandler(handler: null, add: number): number
@@ -270,15 +261,6 @@ function bindings(): Win32Bindings {
     ]),
     getNamedSecurityInfoW: bind(advapi32, 'GetNamedSecurityInfoW', 'uint32', [
       'str16', 'int', 'uint32', PPVOID, PPVOID, PPVOID, PPVOID, PPVOID,
-    ]),
-    getSecurityInfo: bind(advapi32, 'GetSecurityInfo', 'uint32', [
-      PVOID, 'int', 'uint32', PPVOID, PPVOID, PPVOID, PPVOID, PPVOID,
-    ]),
-    setSecurityInfo: bind(advapi32, 'SetSecurityInfo', 'uint32', [
-      PVOID, 'int', 'uint32', PVOID, PVOID, PVOID, PVOID,
-    ]),
-    getFileInformationByHandleEx: bind(kernel32, 'GetFileInformationByHandleEx', 'int', [
-      PVOID, 'int', PVOID, 'uint32',
     ]),
     getTempPathW: bind(kernel32, 'GetTempPathW', 'uint32', ['uint32', PVOID]),
     setEnvironmentVariableW: bind(kernel32, 'SetEnvironmentVariableW', 'int', ['str16', 'str16']),

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import { RunningStatus } from '../src/client/chat/RunningStatus.tsx'
-import { zh, zhDesktopPilot } from '../src/client/locale.ts'
+import { zh } from '../src/client/locale.ts'
 
 const t = makeTranslate(zh, commonZh)
 
@@ -24,21 +24,6 @@ function statusHarness(startTime?: number) {
 }
 
 describe('RunningStatus', () => {
-  it('shows the packaged color logo beside the desktop pilot running status and clock', () => {
-    const translate = makeTranslate(zhDesktopPilot, commonZh)
-    const view = render(<RunningStatus startTime={1_000} paused={false} desktopPilot t={translate} />)
-    expect(view.container.querySelector('[data-chat-running] svg')).toBeNull()
-    expect(view.container.querySelector('[data-chat-running] img')?.getAttribute('src')).toBe('/icon.png')
-    expect(view.container.querySelector('[data-chat-running] img')?.getAttribute('alt')).toBe('')
-    expect(view.container.querySelector('[data-chat-running] > :last-child')?.textContent)
-      .toBe('智询工作中，用时 4秒 ···')
-    expect(view.container.querySelector('[data-shimmer-text]')).toBeNull()
-    expect(view.getByRole('status').textContent).toBe('智询工作中')
-    act(() => { vi.advanceTimersByTime(3_000) })
-    expect(view.container.querySelector('[data-chat-running] > :last-child')?.textContent)
-      .toBe('智询工作中，用时 7秒 ···')
-  })
-
   it('waits for an open Turn start before allocating its clock', () => {
     const view = statusHarness()
     expect(view.content()?.textContent).toBe('深度求索中')

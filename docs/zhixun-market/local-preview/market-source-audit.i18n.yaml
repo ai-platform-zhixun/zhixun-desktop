@@ -1,7 +1,0 @@
-# Bilingual-pair consistency record for market-source-audit.md (docs/i18n/README.md): per heading
-# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
-# After editing either side, bring the other along and re-record with:
-#   pnpm run verify-translation-pairing --write docs/zhixun-market/local-preview/market-source-audit.md
-/dsh-market-pro-source-audit:
-  en: 5c1d4cbece6b06b3
-  zh: 88f1f645c73ad5fd

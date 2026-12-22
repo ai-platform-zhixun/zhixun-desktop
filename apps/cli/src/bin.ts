@@ -16,8 +16,6 @@ import type { RunProfileOptions } from './profile-boot.ts'
 export type RunCliOptions = Pick<RunProfileOptions, 'packageManager'> & {
   /** Permit plugin commands for Desktop's existing profile; reserved for its installed carrier. */
   manageDesktopProfile?: boolean
-  /** Whether this carrier disables plugin management commands. */
-  disablePluginManagement?: boolean
 }
 
 /**
@@ -27,10 +25,13 @@ export type RunCliOptions = Pick<RunProfileOptions, 'packageManager'> & {
  */
 export async function runCli(options: RunCliOptions = {}): Promise<void> {
   const version = getDshRuntimeVersion()
-  const { manageDesktopProfile, disablePluginManagement, ...profileOptions } = options
+  const { manageDesktopProfile, ...profileOptions } = options
   const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
 
   switch (invocation.mode) {
+    case 'exit':
+      process.exitCode = invocation.exitCode
+      return
     case 'profile': {
       const { runProfile } = await import('./profile-boot.ts')
       try {
@@ -50,9 +51,8 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
       break
     }
     case 'plugin': {
-      if (disablePluginManagement === true) throw new Error('Plugin management is managed by your organization.')
       const { runPlugin } = await import('./plugin.ts')
-      process.exit(await runPlugin(invocation.profile, invocation.args, options.packageManager))
+      process.exitCode = await runPlugin(invocation.profile, invocation.args, options.packageManager)
       break
     }
     case 'dump-config': {

@@ -1,11 +1,10 @@
 /** Desktop welcome presentation; account and credential operations stay in the preload. */
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/src/Toast.tsx'
-import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/src/StateDot.tsx'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { SyntheticEvent } from 'react'
+import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/src/client/Toast.tsx'
+import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/src/client/StateDot.tsx'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
 import type { WelcomeApi } from '../welcome-api.ts'
-import { employeeVerificationMessage, employeeWelcomeBrand, employeeWelcomeLocale, workspaceLoadingLabel } from '../locale.ts'
 
 type Page = 'entry' | 'key' | 'account'
 
@@ -16,28 +15,11 @@ type Page = 'entry' | 'key' | 'account'
  * @returns welcome pages with fixed bottom actions.
  */
 export function Welcome({ api }: { api: WelcomeApi }) {
-  useEffect(() => {
-    document.documentElement.lang = api.id
-    document.title = api.initialWorkspaceLoading ? workspaceLoadingLabel(api)
-      : (api.employeeKey ? employeeWelcomeLocale(api) : api).messages.welcomeTitle
-  }, [api])
-  if (api.initialWorkspaceLoading) return <>
-    <div className="titlebar" aria-hidden="true" />
-    <main className="workspace-loading" aria-labelledby="workspace-loading-title">
-      <StateDot state="ongoing" size={24} />
-      <p id="workspace-loading-title" role="status">{workspaceLoadingLabel(api)}</p>
-    </main>
-  </>
-  return <SignIn api={api} />
-}
-
-function SignIn({ api }: { api: WelcomeApi }) {
-  const { employeeKey } = api
-  const { messages: m } = employeeKey ? employeeWelcomeLocale(api) : api
+  const { messages: m } = api
   const [expiryNotice, setExpiryNotice] = useState(false)
   const [page, setPage] = useState<Page>('entry')
   const pageRef = useRef<Page>('entry')
-  const visiblePage = useRef<Page>(page)
+  const visiblePage = useRef<Page>('entry')
   const [attempt, setAttempt] = useState<AccountView['attempt']>(null)
   const attemptRef = useRef<AccountView['attempt']>(null)
   const [starting, setStarting] = useState(false)
@@ -47,8 +29,6 @@ function SignIn({ api }: { api: WelcomeApi }) {
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [skipping, setSkipping] = useState(false)
-  const canSkip = !employeeKey || api.previewSkip === true
   const busyRef = useRef(false)
   const mounted = useRef(true)
   const revision = useRef(0)
@@ -61,7 +41,6 @@ function SignIn({ api }: { api: WelcomeApi }) {
     setPage(next)
   }
   function showAccount(state: AccountView) {
-    if (employeeKey) return
     if (pageRef.current === 'key' || (state.attempt === null && pageRef.current === 'entry')) return
     attemptRef.current = state.attempt
     setAttempt(state.attempt)
@@ -72,14 +51,11 @@ function SignIn({ api }: { api: WelcomeApi }) {
 
   useEffect(() => {
     mounted.current = true
+    document.documentElement.lang = api.id
+    document.title = m.welcomeTitle
     const takeNotice = (): void => {
       void api.takeNotice().then((notice) => {
-        if (!mounted.current || notice === undefined) return
-        if (notice === 'session-expired') setExpiryNotice(true)
-        else if (employeeKey) {
-          navigate('key')
-          setError(employeeVerificationMessage(api, notice))
-        }
+        if (mounted.current && notice === 'session-expired') setExpiryNotice(true)
       }).catch((_closedChannel: unknown) => {
         // A closed Welcome IPC channel must not interrupt the sign-in page.
       })
@@ -91,7 +67,7 @@ function SignIn({ api }: { api: WelcomeApi }) {
       showAccount(state)
     })
     return () => { mounted.current = false; stop() }
-  }, [api])
+  }, [api, m.welcomeTitle])
 
   useEffect(() => {
     if (page === 'entry' && visiblePage.current !== 'entry') void api.analytics?.('auth_page_view', {})
@@ -109,7 +85,7 @@ function SignIn({ api }: { api: WelcomeApi }) {
     return () => { clearTimeout(timer) }
   }, [copyFeedback])
 
-  async function saveKey(event: FormEvent) {
+  async function saveKey(event: SyntheticEvent) {
     event.preventDefault()
     if (busyRef.current) return
     void api.analytics?.('api_key_save_click', {})
@@ -127,7 +103,7 @@ function SignIn({ api }: { api: WelcomeApi }) {
       const result = await api.saveApiKey(value)
       if (!mounted.current) return
       if (result.ok) setDraft('')
-      else setError(result.reason === undefined ? m.welcomeKeyFailed : employeeVerificationMessage(api, result.reason))
+      else setError(m.welcomeKeyFailed)
     } catch {
       if (mounted.current) setError(m.welcomeKeyFailed)
     } finally {
@@ -136,11 +112,9 @@ function SignIn({ api }: { api: WelcomeApi }) {
     }
   }
   async function skip() {
-    if (!canSkip || busyRef.current) return
+    if (busyRef.current) return
     busyRef.current = true
-    setSkipping(true)
     setBusy(true)
-    setError('')
     try {
       await api.skip()
       if (mounted.current) setDraft('')
@@ -148,7 +122,7 @@ function SignIn({ api }: { api: WelcomeApi }) {
       if (mounted.current) setError(m.welcomeContinueFailed)
     } finally {
       busyRef.current = false
-      if (mounted.current) { setBusy(false); setSkipping(false) }
+      if (mounted.current) setBusy(false)
     }
   }
   async function start() {
@@ -168,14 +142,15 @@ function SignIn({ api }: { api: WelcomeApi }) {
     if (cancelling || attemptRef.current === null) return
     setCancelling(true)
     const current = ++revision.current
+    let state: AccountView | undefined
     try {
-      const state = await api.cancelSignIn(attemptRef.current.id)
-      if (mounted.current && revision.current === current) showAccount(state)
-    } catch {
+      state = await api.cancelSignIn(attemptRef.current.id)
+    } catch (_cancelFailed) {
       // The current attempt remains visible so cancellation can be retried.
     } finally {
       if (mounted.current) setCancelling(false)
     }
+    if (state !== undefined && mounted.current && revision.current === current) showAccount(state)
   }
   async function copyLink() {
     const current = attemptRef.current
@@ -196,16 +171,13 @@ function SignIn({ api }: { api: WelcomeApi }) {
     : waiting ? m.welcomeAuthWaiting : phase === 'expired' ? m.welcomeAuthExpired
       : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging
   const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'
+  const dismissExpiry = useCallback((): void => { setExpiryNotice(false) }, [])
 
   return <>
-    {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={() => { setExpiryNotice(false) }} />}
-    {page === 'entry' && error !== '' && <Toast text={error} onDone={() => { setError('') }} />}
+    {expiryNotice && <Toast text={m.welcomeSessionExpired} onDone={dismissExpiry} />}
     <div className="titlebar" aria-hidden="true" />
-    <main className="welcome" data-employee-key={employeeKey || undefined} data-embedded-welcome={api.embedded || undefined} aria-labelledby={heading}>
-      {employeeKey ? <div className="employee-brand" role="img" aria-label={m.welcomeBrand}>
-        <img src="../../icon.png" width="32" height="32" alt="" draggable={false} />
-        <span lang="zh-CN">{employeeWelcomeBrand.zh}</span><span lang="en" className="employee-brand-name">{employeeWelcomeBrand.en}</span>
-      </div> : <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />}
+    <main className="welcome" aria-labelledby={heading}>
+      <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />
       <div id="tagline" className="tagline" hidden={page !== 'entry'}>
         <h1 id="welcome-heading"><span>{m.welcomeTaglineBefore}</span><em>{m.welcomeTaglineBrand}</em><span>{m.welcomeTaglineAfter}</span></h1>
         <p id="welcome-description">{m.welcomeDescription}</p>
@@ -216,10 +188,7 @@ function SignIn({ api }: { api: WelcomeApi }) {
           <label className="visually-hidden" htmlFor="key-input">{m.welcomeKeyPlaceholder}</label>
           <input ref={input} id="key-input" type="password" autoComplete="new-password" autoCapitalize="off" spellCheck={false} required
             aria-describedby="key-description key-error" aria-invalid={error !== ''} placeholder={m.welcomeKeyPlaceholder}
-            value={draft} disabled={busy} onChange={(event) => {
-              setDraft(event.target.value)
-              setError('')
-            }} />
+            value={draft} disabled={busy} onChange={(event) => { setDraft(event.target.value); setError('') }} />
           <p id="key-error" className="key-error" role="alert" hidden={error === ''}>{error}</p>
         </div>
       </form>
@@ -242,18 +211,12 @@ function SignIn({ api }: { api: WelcomeApi }) {
           onClick={() => { void cancel() }}>{m.welcomeAuthCancel}</button>
       </div>
       <div id="entry-actions" className="actions" hidden={page !== 'entry'}>
-        {!employeeKey && <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>}
-        <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
-        {employeeKey && canSkip && <button id="preview-skip" className="secondary" type="button" disabled={busy}
-          onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>}
+        <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>
+        <button ref={keyButton} id="api-key" className="secondary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
       </div>
       <div id="key-actions" className="actions" hidden={page !== 'key'}>
-        <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>
-          {employeeKey && busy && !skipping ? (api.id === 'zh-CN' ? '正在验证员工 Key' : 'Verifying employee key') : m.welcomeKeySave}
-        </button>
-        {canSkip && <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>
-          {employeeKey && skipping ? (api.id === 'zh-CN' ? '正在进入本地预览' : 'Opening local preview') : m.welcomeKeyLater}
-        </button>}
+        <button id="save-key" className="primary" type="submit" form="key-form" disabled={busy || draft.trim() === ''}>{m.welcomeKeySave}</button>
+        <button id="skip-key" className="secondary" type="button" disabled={busy} onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>
         <button id="back-to-login" className="back" type="button" disabled={busy} onClick={() => {
           if (busyRef.current) return
           setDraft(''); setError(''); focusEntry.current = true; navigate('entry')

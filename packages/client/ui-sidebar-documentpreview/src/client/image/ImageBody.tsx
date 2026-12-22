@@ -1,9 +1,9 @@
 /** Complete image bytes rendered in a shared zoom viewport. */
 import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { DraggableImage } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
+import { DraggableImage } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { bindImagePan } from './pan.ts'
-import type { PropsLocale, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { pathPartsOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { DocumentPreviewProps } from '../document/contract.ts'
 import { LoadingIndicator } from '../LoadingIndicator.tsx'
@@ -29,7 +29,7 @@ type ImageMediaType = typeof IMAGE_MEDIA_TYPES[keyof typeof IMAGE_MEDIA_TYPES]
 
 /** Image-only operations injected alongside the shared zoom lifecycle. */
 export interface ImageBodyInjected extends ZoomInjected {
-  readonly fileDrag: import('@deepseek-ai/dsh-client-ui-primitives').FileDragActions
+  readonly fileDrag: import('@deepseek-ai/dsh-client-ui-primitives/client').FileDragActions
 }
 
 /** Standard document props plus the image renderer's dictionary. */
@@ -122,15 +122,15 @@ export function ImageBody(props: ImageBodyProps): ReactNode {
 }
 
 /** SVG stays in the browser's static image mode because its bytes only reach an img Blob URL. */
-export function LoadedImage({
+function LoadedImage({
   url, name, file, resourceAddress, preference, onPreference, labels, signal, scrollportRef, t, fileDrag, contextMenuProps,
 }: {
-  readonly contextMenuProps?: ContextMenuTriggerProps
-  readonly fileDrag?: ImageBodyInjected['fileDrag']
+  readonly contextMenuProps: ContextMenuTriggerProps
+  readonly fileDrag: ImageBodyInjected['fileDrag']
   readonly url: string
   readonly name: string
-  readonly file?: File
-  readonly resourceAddress?: string
+  readonly file: File
+  readonly resourceAddress: string
   readonly preference: ZoomPreference
   readonly onPreference: (preference: ZoomPreference) => void
   readonly labels: ZoomLabels
@@ -138,19 +138,18 @@ export function LoadedImage({
   readonly scrollportRef: ImageBodyProps['scrollportRef']
   readonly t: ImageBodyProps['t']
 }): ReactNode {
-  const releasePan = useRef<() => void>()
+  const releasePan = useRef<() => void>(undefined)
   const attachImage = useCallback((image: HTMLImageElement | null): void => {
     releasePan.current?.()
     releasePan.current = image === null ? undefined : bindImagePan(image)
   }, [])
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [width, setWidth] = useState<number>()
-  const imageProps = {
-    ref: attachImage, className: css.image, src: url, alt: t('preview', { name }),
-    decoding: 'async' as const, referrerPolicy: 'no-referrer' as const,
-    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => { setWidth(event.currentTarget.naturalWidth); setState('ready') },
-    onError: () => { setState('failed') },
-  }
+  const handleLoad = useCallback((event: SyntheticEvent<HTMLImageElement>): void => {
+    setWidth(event.currentTarget.naturalWidth)
+    setState('ready')
+  }, [])
+  const handleError = useCallback((): void => { setState('failed') }, [])
   return <ZoomViewport
     preference={preference}
     intrinsicWidth={width}
@@ -165,10 +164,21 @@ export function LoadedImage({
       {state === 'failed' && <p className={css.status} role="alert">{t('failed')}</p>}
       <div className={`${css.surface} ${zoomSurfaceClass}`} data-document-zoom-surface
         style={{ '--document-zoom-width': `${width ?? 0}px` } as CSSProperties} hidden={state !== 'ready'}>
-        {file && fileDrag && resourceAddress ? <DraggableImage
-          {...imageProps} {...contextMenuProps} fileDrag={fileDrag} resourceAddress={resourceAddress}
-          name={name} original={file}
-        /> : <img {...imageProps} draggable={false} />}
+        <DraggableImage
+          fileDrag={fileDrag}
+          {...contextMenuProps}
+          resourceAddress={resourceAddress}
+          ref={attachImage}
+          className={css.image}
+          src={url}
+          alt={t('preview', { name })}
+          decoding="async"
+          name={name}
+          original={file}
+          referrerPolicy="no-referrer"
+          onLoad={handleLoad}
+          onError={handleError}
+        />
       </div>
     </div>
   </ZoomViewport>

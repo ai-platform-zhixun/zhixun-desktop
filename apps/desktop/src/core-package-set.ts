@@ -1,4 +1,4 @@
-/** Verified local npm package set for the Desktop runtime and preinstalled bundles. */
+/** Signed local npm package set that supplies the Desktop-owned dsh runtime and private Host. */
 
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
@@ -17,6 +17,7 @@ export const DESKTOP_HOST_PACKAGE = '@deepseek-ai/dsh-desktop-host'
 export const DESKTOP_HOST_RUNTIME_FILES = [
   'lib/index.js',
   'lib/cli.js',
+  'cordis.patch.yml',
 ] as const
 
 /** One immutable npm tarball in the Desktop core package set. */
@@ -28,11 +29,10 @@ export interface DesktopCorePackageRecord {
   readonly integrity: string
 }
 
-/** Complete package closure for dsh, its private Desktop Host, and selected product bundles. */
+/** Complete union of the first-party package closures rooted at dsh and its private Desktop Host. */
 export interface DesktopCorePackageSet {
   readonly schemaVersion: 1
   readonly packages: readonly DesktopCorePackageRecord[]
-  readonly preinstalledBundles?: readonly string[]
 }
 
 const PACKAGE_NAME_PATTERN = /^(?:@[a-z0-9][a-z0-9._~-]*\/[a-z0-9][a-z0-9._~-]*|[a-z0-9][a-z0-9._~-]*)$/u
@@ -91,14 +91,7 @@ export function parseDesktopCorePackageSet(
       throw new Error(`desktop package set: ${name}@${entry.version} does not match Desktop ${expectedReleaseVersion}`)
     }
   }
-  const bundles = value.preinstalledBundles
-  if (bundles === undefined) return { schemaVersion: 1, packages }
-  if (!Array.isArray(bundles) || !bundles.every((name): name is string =>
-    typeof name === 'string' && names.has(name) && !RELEASE_PACKAGES.some(reserved => name === reserved))
-    || new Set(bundles).size !== bundles.length) {
-    throw new Error('desktop package set: invalid preinstalled bundle selection')
-  }
-  return { schemaVersion: 1, packages, preinstalledBundles: bundles }
+  return { schemaVersion: 1, packages }
 }
 
 /** Read and structurally validate one profile's core package descriptor. */

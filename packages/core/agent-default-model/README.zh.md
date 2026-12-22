@@ -54,7 +54,7 @@ const selection = ctx.agentDefaultModel.currentSelection()
 await ctx.agentDefaultModel.saveSelection({ provider, model, reasoningEffort: 'high' })
 ```
 
-普通 profile 通过配置编辑器保存模型。部署可以设置 `managedPreferenceFile`，在 profile 下的独立文件中保存所选模型名，提供方由部署固定。受管模式按提供方目录校验模型名称。适配器挂载后，`restoreManagedPreference()` 恢复仍可用的已保存模型。
+没有配置编辑器时，`saveSelection()` 不执行写入。此服务不验证目录成员资格；发起模型请求的消费者负责可用性诊断。
 
 -----
 

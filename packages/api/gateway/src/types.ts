@@ -156,12 +156,6 @@ export interface TypertGateway {
   readonly wireStream: TypertGatewayWireStream
 
   /**
-   * Check a validated invocation, including owner calls, before resolving its target.
-   * @returns a disposer. Return a public denial reason from the guard to refuse a call.
-   */
-  registerInvocationGuard(guard: RemoteInvocationGuard): () => void
-
-  /**
    * Check for an active owner Client event stream, the only kind that can answer forwarded waterfalls.
    * @returns whether an owner stream is open and has not been cancelled.
    */
@@ -196,10 +190,6 @@ export interface TypertGateway {
    */
   stream(request: InvokeRemoteRequest): Promise<AsyncIterable<unknown>>
 }
-
-/** Optional deployment admission applied after the ordinary peer policy. */
-export type RemoteInvocationGuard = (endpoint: string, args: Readonly<Record<string, unknown>>) =>
-  string | undefined | Promise<string | undefined>
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

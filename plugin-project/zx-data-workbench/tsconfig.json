@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "target": "ESNext", "module": "NodeNext", "strict": true, "skipLibCheck": true,
-    "noEmit": true, "allowImportingTsExtensions": true, "types": ["node", "react"],
-    "jsx": "react-jsx"
-  },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
-}

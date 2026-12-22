@@ -1,7 +1,0 @@
-# Bilingual-pair consistency record for design.md (docs/i18n/README.md): per heading
-# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
-# After editing either side, bring the other along and re-record with:
-#   pnpm run verify-translation-pairing --write docs/zhixun-market/local-preview/design.md
-/zhixun-market-local-preview-design:
-  en: 5c5b2cfdc5a774f4
-  zh: 197260c2f5dfa3d2

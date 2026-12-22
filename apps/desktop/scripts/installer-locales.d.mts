@@ -20,7 +20,6 @@ export function readInstallerLocales(directory?: string): InstallerLocale[]
 /**
  * Generate NSIS LangString declarations from validated resources.
  * @param locales - All configured languages or one isolated native-test language.
- * @param productName - Branded product name for this installer variant.
  * @returns UTF-8 NSIS source with literal text escaped.
  */
-export function renderInstallerStrings(locales: InstallerLocale[], productName?: string): string
+export function renderInstallerStrings(locales: InstallerLocale[]): string

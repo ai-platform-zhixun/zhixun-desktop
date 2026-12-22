@@ -28,8 +28,7 @@ export interface PackedIdentity {
  */
 export function tarballFiles(tarball: string): string[] {
   // GNU tar reads the colon in a Windows drive path as a remote-host separator, so tar runs beside the tarball.
-  return capture('tar', ['-tzf', basename(tarball)], { cwd: dirname(tarball), maxBuffer: 16 * 1024 * 1024 })
-    .split(/\r?\n/u).filter(line => line !== '')
+  return capture('tar', ['-tzf', basename(tarball)], { cwd: dirname(tarball) }).split(/\r?\n/u).filter(line => line !== '')
 }
 
 /**

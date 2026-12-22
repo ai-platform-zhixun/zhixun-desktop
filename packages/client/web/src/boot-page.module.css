@@ -3,6 +3,7 @@
 .boot {
   --dsh-boot-label-primary: #0f1115;
   --dsh-boot-label-secondary: #61666b;
+  --dsh-boot-label-tertiary: #81858c;
   --dsh-boot-border: rgb(0 0 0 / 10%);
   --dsh-boot-brand: #0f1115;
 
@@ -15,6 +16,7 @@
 :global(body[data-ds-dark-theme]) .boot {
   --dsh-boot-label-primary: #f9fafb;
   --dsh-boot-label-secondary: #cfd3d6;
+  --dsh-boot-label-tertiary: #adb2b8;
   --dsh-boot-border: rgb(255 255 255 / 12%);
   --dsh-boot-brand: #f9fafb;
 }
@@ -26,12 +28,18 @@
   gap: 16px;
 }
 
-.hint {
-  font-family: var(--dsw-font-family, 'Segoe UI', 'Microsoft YaHei', sans-serif);
+.wordmark {
   font-size: 16px;
   line-height: 24px;
-  font-weight: 400;
-  color: var(--dsw-alias-label-secondary, var(--dsh-boot-label-secondary));
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--dsw-alias-label-primary, var(--dsh-boot-label-primary));
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary, var(--dsh-boot-label-tertiary));
 }
 
 .spinner {
@@ -60,10 +68,6 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
 }
 
 .failed {

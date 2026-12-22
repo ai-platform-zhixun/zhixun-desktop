@@ -5,7 +5,6 @@ Var dshNewDirectory
 Var dshOldDirectory
 Var dshOldMoved
 Var dshNewMoved
-Var dshDataMoved
 Var dshDirectoryError
 Var dshDirectorySource
 Var dshDirectoryDestination
@@ -108,7 +107,6 @@ Var dshRecoveryStopped
   StrCpy $dshOldDirectory "$INSTDIR.old-$0"
   StrCpy $dshOldMoved ""
   StrCpy $dshNewMoved ""
-  StrCpy $dshDataMoved ""
   StrCpy $dshDirectoryError 0
   StrCpy $dshRestoreError 0
   StrCpy $dshRecoveryStopped ""
@@ -149,18 +147,6 @@ FunctionEnd
 ; Only directories created or renamed by this installer are removed during rollback.
 Function dshRollbackDirectories
   SetOutPath $PLUGINSDIR
-  ${If} $dshDataMoved == "1"
-    StrCpy $dshDirectorySource "$dshNewDirectory\local-data"
-    ${If} $dshNewMoved == "1"
-      StrCpy $dshDirectorySource "$dshFinalDirectory\local-data"
-    ${EndIf}
-    !insertmacro dshDirectoryOperation "$dshDirectorySource" "$dshOldDirectory\local-data" $dshRestoreError "restore-data"
-    ${If} $dshRestoreError != 0
-      StrCpy $dshRecoveryStopped "1"
-      Return
-    ${EndIf}
-    StrCpy $dshDataMoved ""
-  ${EndIf}
   ${If} $dshNewMoved == "1"
     RMDir /r "\\?\$dshFinalDirectory"
     StrCpy $dshNewMoved ""
@@ -199,21 +185,6 @@ Function dshPromoteDirectories
       Return
     ${EndIf}
     StrCpy $dshOldMoved "1"
-    !ifdef DCE_HARNESS_DEFAULT_INSTALL_DIR
-      System::Call 'kernel32::GetFileAttributesW(w "$dshOldDirectory\local-data") i.r0'
-      ${If} $0 != -1
-        StrCpy $dshDirectorySource "$dshOldDirectory\local-data"
-        StrCpy $dshDirectoryDestination "$dshNewDirectory\local-data"
-        !insertmacro dshDirectoryOperation "$dshDirectorySource" "$dshDirectoryDestination" $dshDirectoryError "preserve-data"
-        ${If} $dshDirectoryError != 0
-          Call dshRollbackDirectories
-          !insertmacro dshReportDirectoryFailure
-          SetErrors
-          Return
-        ${EndIf}
-        StrCpy $dshDataMoved "1"
-      ${EndIf}
-    !endif
   ${Else}
     ; NSIS can create the destination before the install section starts.
     StrCpy $dshDirectorySource $dshFinalDirectory
@@ -245,7 +216,6 @@ Function dshPromoteDirectories
 FunctionEnd
 
 !macro dshFinishDirectories
-  StrCpy $dshDataMoved ""
   StrCpy $dshNewMoved ""
   ${If} $dshOldMoved == "1"
     RMDir /r "\\?\$dshOldDirectory"

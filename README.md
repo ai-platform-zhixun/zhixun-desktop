@@ -1,24 +1,77 @@
-# 智询桌面客户端 · DCE SUPER HARNESS
+# DeepSeek Harness
 
-本仓库用于智询 Windows x64 桌面客户端的开发、调试和离线打包，包含 Electron 客户端、桌面宿主及侧栏、上下文、技能管理、记忆管理四个预装插件。
+English | [中文](README.zh.md)
 
-## 开发与预览
+DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
 
-- [开发与交付指南](README.zhixun.md)说明依赖准备、编译、调试及安装包验收。
-- [Windows 打包说明](apps/desktop/packaging/README.zh.md)说明安装包与运行时的构建方式。
-- 生成 Windows 安装包后，双击 [preview.cmd](preview.cmd)，选择 `1 启动`，预览当前工作区生成的安装包。
+It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
 
-## 源码位置
+Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 
-| 目录 | 内容 |
-| --- | --- |
-| [apps/desktop](apps/desktop/) | Electron 桌面端和 Windows 打包 |
-| [apps/desktop-host](apps/desktop-host/) | 桌面宿主 |
-| [packages](packages/) | 宿主共用模块 |
-| [plugin-project](plugin-project/) | 四个预装插件及后续插件工程 |
+## Developer preview
 
-插件源码位于各工程的 `src/`，离线 `.tgz` 归档生成到各自的 `release/`。安装包生成到 `dist/dce-super-harness/`。实际预装的插件版本见 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)。
+DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
 
-## 上游与许可证
+Review the [safety notice](SAFETY.md) before running the project.
 
-智询基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 构建。项目许可见 [LICENSE](LICENSE)，第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## Run
+
+### Run from `npm`
+
+Install `Node.js`, then run:
+
+```sh
+npx @deepseek-ai/dsh web
+```
+
+The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser for a local launch. An SSH launch only prints the host URL because the SSH client or editor owns the local forwarded address. Pass `--no-open` to run the server without opening a browser. See [Web UI guide](docs/user/guide/index.md).
+
+### Run from source
+
+To run from a repository checkout:
+
+```sh
+git clone https://github.com/deepseek-ai/deepseek-harness.git
+cd deepseek-harness
+pnpm install
+pnpm run build
+pnpm dsh web
+```
+
+`pnpm run build` prepares the repository artifacts. `pnpm dsh web` uses those built artifacts without rebuilding.
+
+## Community and support
+
+- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
+- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
+- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Development
+
+Start with the [development guide](docs/development.md) and [architecture documentation](docs/architecture.md).
+
+`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table.
+
+For agents, follow [AGENTS.md](AGENTS.md).
+
+## Citation
+
+```bibtex
+@misc{deepseek-harness2026,
+  title={DeepSeek Harness: Everything is a Plugin},
+  author={DeepSeek-AI},
+  year={2026},
+  publisher={GitHub},
+  howpublished={\url{https://github.com/deepseek-ai/deepseek-harness}},
+}
+```
+
+## License
+
+[MIT](LICENSE)
+
+Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

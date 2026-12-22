@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-sandbox-windows-acl/token
  */
 
-import { allocBytes, allocPtrSlot, allocUint32, decodePtr, decodePtrAt, decodeUint32, encodeUint32, isNullPtr, ptrAddress, sameSidAt, throwLastError, throwWin32 } from './ffi.ts'
+import { allocBytes, allocPtrSlot, allocUint32, decodePtr, decodePtrAt, decodeUint32, encodeUint32, isNullPtr, ptrAddress, throwLastError, throwWin32 } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
 import { buildExplicitAccess } from './acl.ts'
 import * as abi from './win32-abi.ts'
@@ -18,20 +18,16 @@ import * as abi from './win32-abi.ts'
  * handle is obtained through a real OpenProcess handle because the
  * GetCurrentProcess() pseudo-handle is not addressable through koffi).
  * @param api - the binding table.
- * @param access - the token rights required by the caller.
  * @returns the opened token handle.
  */
-export function openCurrentProcessToken(
-  api: Win32Bindings,
-  access = abi.TOKEN_QUERY | abi.TOKEN_DUPLICATE | abi.TOKEN_ADJUST_DEFAULT | abi.TOKEN_ASSIGN_PRIMARY,
-): NativePtr {
+export function openCurrentProcessToken(api: Win32Bindings): NativePtr {
   const processHandle = api.openProcess(abi.PROCESS_QUERY_INFORMATION, 0, process.pid)
   if (isNullPtr(processHandle)) throwLastError(api, 'OpenProcess', `pid ${process.pid}`)
 
   const tokenSlot = allocPtrSlot()
   const opened = api.openProcessToken(
     processHandle,
-    access,
+    abi.TOKEN_QUERY | abi.TOKEN_DUPLICATE | abi.TOKEN_ADJUST_DEFAULT | abi.TOKEN_ASSIGN_PRIMARY,
     tokenSlot,
   )
   if (opened === 0) {
@@ -43,25 +39,6 @@ export function openCurrentProcessToken(
   const token = decodePtr(tokenSlot)
   if (token === null) throwWin32(api, 'OpenProcessToken', api.getLastError(), 'null token handle')
   return token
-}
-
-/** Compare a directory's owner with the current process user, without treating group ownership as user ownership. */
-export function isCurrentProcessUser(api: Win32Bindings, owner: NativePtr): boolean {
-  const token = openCurrentProcessToken(api, abi.TOKEN_QUERY)
-  try {
-    const neededSlot = allocUint32()
-    api.getTokenInformation(token, abi.TokenUser, null, 0, neededSlot)
-    const needed = decodeUint32(neededSlot)
-    if (needed < abi.SID_AND_ATTRIBUTES_SIZE) throwLastError(api, 'GetTokenInformation', 'TokenUser size query')
-    const user = Buffer.alloc(needed)
-    if (api.getTokenInformation(token, abi.TokenUser, user, user.length, neededSlot) === 0) {
-      throwLastError(api, 'GetTokenInformation', 'TokenUser')
-    }
-    const sid = decodePtrAt(user, 0)
-    return sid !== null && sameSidAt(sid, 0, owner, 0)
-  } finally {
-    if (api.closeHandle(token) === 0) throwLastError(api, 'CloseHandle', 'TokenUser process token')
-  }
 }
 
 /**

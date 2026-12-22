@@ -92,15 +92,6 @@ describe('desktop welcome window', () => {
     expect(window.show).toHaveBeenCalledOnce()
   })
 
-  it('uses the branded ICO as the native Windows welcome icon', () => {
-    const icon = '/desktop-resources/tray.ico'
-    const locale = resolveDesktopLocale('zh-CN')
-    const mode = { employeeKey: true, icon }
-    expect(welcomeWindowOptions('win32', locale, mode).icon).toBe(icon)
-    expect(welcomeWindowOptions('darwin', locale, mode).icon).toBeUndefined()
-    expect(welcomeWindowOptions('win32', locale).icon).toBeUndefined()
-  })
-
   it('destroys a window whose document fails to load', async () => {
     const window = createWindow()
     window.loadFile.mockRejectedValue(new Error('missing welcome document'))
@@ -149,18 +140,6 @@ describe('desktop welcome window', () => {
     expect(copySignInLink).toHaveBeenCalledExactlyOnceWith('attempt')
     window.once.mock.calls[0]![1]()
     expect(electron.handlers.size).toBe(0)
-  })
-
-  it('does not register the skip channel for the packaged employee welcome', async () => {
-    const window = createWindow()
-    electron.create.mockReturnValue(window)
-    const skip = vi.fn(operations.skip)
-    const saveApiKey = vi.fn(operations.saveApiKey)
-    await openWelcomeWindow(resolveDesktopLocale('zh-CN'), { ...operations, skip, saveApiKey }, { employeeKey: true })
-    expect(electron.handlers.has(WELCOME_IPC.skip)).toBe(false)
-    expect(skip).not.toHaveBeenCalled()
-    expect(saveApiKey).not.toHaveBeenCalled()
-    window.once.mock.calls[0]![1]()
   })
 
   it('does not show a superseded window when its delayed document finishes loading', async () => {

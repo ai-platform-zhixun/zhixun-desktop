@@ -27,15 +27,13 @@ English | [中文](README.zh.md)
 
 The shipped Web bundle mounts this plugin as its `harness-dev-context` row. Disable that row in a profile patch when the agent should not learn the harness checkout or GUI URL. The plugin takes no configuration and activates only where every injected service exists: `systemPrompt`, `sessionProjections`, and the `webApp` service of the Web runtime, so `--help` and non-Web compositions never mount it.
 
-The current checkout and interface guidance use `productName` from the [system prompt configuration](../../core/system-prompt/README.md#configure-the-prompt). A custom product name applies to new requests from earlier Sessions too. Their existing events stay intact.
-
 ### What the model gets
 
 Two system-prompt sections explain that the checkout differs from the working directory and that "this page" means this GUI, together with the GUI update contract. Two runtime-context lines state the current values: the installation root four directories above this package, and the Web GUI's advertised URL from `webApp.getAdvertisedUrl()`, the same value as `DSH_WEB_URL` and the startup URL. Runtime context follows the shared snapshot rules: an unchanged value adds nothing, and a changed one appends a snapshot before the step's input instead of rewriting earlier messages.
 
 ### Sessions from earlier releases
 
-Earlier releases embedded both values in the system prompt. With the default product name, a Session whose latest nonempty system prompt still contains those exact paragraphs receives them verbatim, old values included. The runtime-context lines give the current values. Text that only resembles an earlier paragraph receives the current guidance.
+Earlier releases embedded both values in the system prompt. When a Session's latest nonempty system prompt still contains those exact paragraphs, the sections repeat them verbatim, old values included, so upgrading and later port or checkout changes leave that Session's prompt byte-identical; the runtime-context lines still give the current values. Text that only resembles an earlier paragraph receives the current guidance.
 
 -----
 
@@ -68,9 +66,8 @@ Activation awaits the projection handle before registering both sections and bot
 <a id="further-exploration"></a>
 ## Further Exploration
 
-Read these pages when the package-level contract is not enough. They move from the decision record to the services this plugin reads.
+Read these pages when the package-level contract is not enough. They cover the services this plugin reads and sibling context packages.
 
-- [Process-specific values as runtime context](../../../.agents/notes/implemented/bug-fix/2026-10-11-process-specific-prompt-values-in-runtime-context.md) — why the values left the system prompt and how earlier Sessions stay stable.
 - [Session projections subsystem](../../../docs/subsystems/session-projection.md) — the projection contract the earlier-format state uses.
 - [Web app bundle](../../bundle/web-app/README.md) — the `webApp` service and the row that mounts this plugin.
 - [Context group map](../README.md) — sibling request-context packages.
@@ -84,7 +81,7 @@ Read these pages when the package-level contract is not enough. They move from t
 
 #### What the model sees
 
-Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below.
+Two system-prompt paragraphs at first-party orders 10000 and 10100, after reusable instructions, and two runtime-context lines at context orders 200 and 210. A Session admitted under an earlier release sees its own earlier paragraphs instead of the two below. An Agent whose only machine is a selected execution host, because `ctx.toolExecHosts` reports that the model cannot switch hosts, receives neither runtime-context line, since both name this machine.
 
 ##### System-prompt paragraphs
 
@@ -119,6 +116,7 @@ These limits describe what the stability guarantee covers. They are current pack
 - **Two paragraphs only** — other system-prompt text that changes between releases still rewrites the first system message on routes without in-history prompt updates.
 - **Earlier values stay** — an earlier-format Session keeps its old checkout path and URL in the system prompt for its whole lifetime; only the later runtime-context lines are current.
 - **Mixed releases** — a release without this package rewrites the first system message of a Session started with it, so every checkout that serves a shared `DSH_HOME` needs this package before they alternate.
+- **Paragraphs on another machine** — while a selected execution host is the Agent's only machine, the two system-prompt paragraphs still refer to the checkout and Web GUI URL that the runtime context no longer names; removing them would rewrite the Session's system prompt on every host selection.
 - **Optional values** — the two runtime-context lines are optional, so a custom persona that sets `includeRuntimeContext: false` without `complete: true` keeps the sections that point at values its requests never carry. The shipped `minimal` persona sets both.
 - **Sessions without the sections** — a Session created while `surfaceContext: false` hid both paragraphs has neither in its log, so the first resumed request adds the new sections and rewrites the first system message on routes without in-history prompt updates.
 - **One earlier wording** — the projection recognizes the paragraphs as the release immediately before this package rendered them; a Session holding an older wording gets the current guidance.
