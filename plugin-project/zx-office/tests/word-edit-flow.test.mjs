@@ -5,6 +5,19 @@ import {requiresSelection,planMinutes,minutesTurn} from '../src/word-draft.ts'
 
 import {writingFailure} from '../src/writing.ts'
 
+import {rewriteWarning} from '../src/word-language.ts'
+
+test('polishing must not move an action to before or after its scheduled date',()=>{
+  for(const when of ['周五','星期一','12月18日','三月十日']){
+    const source='请于'+when+'将核对的结果进行上报。'
+    assert.equal(rewriteWarning(source,'请于'+when+'上报核对结果。',false),'')
+    for(const suffix of ['前','后','之前','以后']){
+      assert.match(rewriteWarning(source,'请于'+when+suffix+'上报核对结果。',false),/限定条件/)
+      assert.match(rewriteWarning('请于'+when+suffix+'将核对的结果进行上报。','请于'+when+'上报核对结果。',false),/限定条件/)
+    }
+  }
+})
+
 const rewrite='现在写的太复杂了，能概括一些么？按照一、二、这种模式改下'
 test('a subsequent explicit instruction can follow a question',()=>{
   for(const task of [rewrite,'合成一段','合并成一段','把这段概括成三点','直接改到选区'])

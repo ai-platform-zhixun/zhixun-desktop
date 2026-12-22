@@ -52,6 +52,7 @@ async function verifyEditFlow({editor,dock,frame,save,wait}){
     if(name==='numbered')assert.match(result.text,/一、.+二、/s)
     if(name==='merged')assert.equal(result.paragraphs,1)
     if(tracked){
+      assert.match(result.text,/周五(?![之以]?[前后])/)
       assert.ok(result.fonts.includes('仿宋')&&result.fonts.includes('黑体'))
       assert.ok(await editor.locator('.doc-ins,.doc-del').count())
     }
