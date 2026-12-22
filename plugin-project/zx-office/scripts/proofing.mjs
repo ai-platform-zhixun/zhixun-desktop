@@ -311,12 +311,12 @@ async function zxExecute(editor,call,setup,execute){
     if(zxAssist.enabled&&zxAssist.reading.current){zxScopeMessage('正在处理附件，请稍后发送。');return}
     zxScopeMessage('')`)
     change('    const zxOriginal=editorRef.current.state',`    const zxOriginal=editorRef.current.state
-    zxLastScope.current={doc,selection,read,binding:zxBound.current,task:''}
+    const carry=intent==='edit'&&!zxEcho.length&&!zxAssist.cards.length&&!sourcesOnly&&!sentSkills.length
+    zxLastScope.current={doc,selection,read,binding:zxBound.current,task:carry?request:''}
     zxSetRead('nearby')`)
     change('const sentAtts = attachmentsOverride ?? attachmentsRef.current',`const sentAtts = strict||sourcesOnly?[]:attachmentsOverride ?? attachmentsRef.current
     const zxMessageFiles=strict||attachmentsOverride?[]:zxAssist.cards
-    const zxEcho=[...sentAtts,...zxMessageFiles]
-    if(intent==='edit'&&!zxEcho.length&&!zxAssist.cards.length&&!sourcesOnly)zxLastScope.current.task=request`)
+    const zxEcho=[...sentAtts,...zxMessageFiles]`)
     change('...(sentAtts.length > 0 ? { attachments: sentAtts } : {})','...(zxEcho.length ? {attachments:zxEcho} : {})')
     change('onAddFile={() => void pickAttachments()}','onAddFile={() => void pickAttachments()} fileActions={zxAssist.fileActions}')
     change('const sentSkills = minutes.skills(', 'const sentSkills = strict||sourcesOnly?[]:minutes.skills(')

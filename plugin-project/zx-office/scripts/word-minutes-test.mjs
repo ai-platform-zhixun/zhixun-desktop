@@ -198,6 +198,10 @@ export async function verifyMinutesScope({page,frame,editor,home,selectText,out,
       assert.doesNotMatch(value,/林某|99份|9 个系统|待本次会议审议|已签发/)
     }
     if(part==='dialogue'){
+      await send('no-evidence','根据材料起草纪要，填入当前模板')
+      await check(0)
+      assert.match(await panel.innerText(),/添加上会报告和会议记录/)
+      assert.equal(await text(),blank)
       const ask='会议是2026年11月18日开的，方甲主持，陈乙记录，其他不动。'
       await send('dialogue-no-upload',ask)
       await check(3)
