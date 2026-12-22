@@ -172,3 +172,18 @@ test('Excel arguments count as activity without publishing model parameters',asy
   assert.equal(result[1].errorCode,'malformed')
   assert.doesNotMatch(JSON.stringify(result),/private/)
 })
+
+test('unknown model, access, idle connection and invalid response have distinct safe messages',async()=>{
+  for(const [code,pattern] of [['UNKNOWN_MODEL',/重新选择/],['ACCOUNT_TOKEN_INVALID',/权限/],
+    ['STREAM_CLOSED',/连接中断/],['MALFORMED_RESPONSE',/本批未执行/]]){
+    const host={get:name=>name==='llm'?{async *stream(){
+      yield {type:'finish',reason:{kind:'error',failure:{code,message:'private details'}}}
+    }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+    const events=await Array.fromAsync(modelEvents(host,{messages:[],system:''},new AbortController().signal))
+    assert.equal(events.length,1)
+    assert.equal(events[0].type,'error')
+    assert.match(events[0].error,pattern)
+    assert.doesNotMatch(JSON.stringify(events),/private/)
+    assert.equal(events[0].errorCode==='malformed',code==='MALFORMED_RESPONSE')
+  }
+})

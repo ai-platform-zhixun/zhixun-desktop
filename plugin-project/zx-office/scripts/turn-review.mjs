@@ -56,6 +56,16 @@ export function withTurnReview(file, code, replace) {
     const mark = '.create({ author: track.author, date })'
     if (code.split(mark).length !== 7) throw Error('Tracked AI text hooks changed')
     code = code.replaceAll(mark, '.create({ author: track.author, date, zxTurn: track.zxTurn ?? null })')
+    // A tracked text run alone leaves an empty line on rejection in Word.
+    // Mark only blocks created here, never an inline edit or a human paragraph.
+    change('    let offset = to\n    for (const node of pmNodes) {', `    let offset = to
+    for (const node of pmNodes) {
+      if (track.zxTurn && TRACKABLE_TYPES.has(node.type.name))
+        tr.setNodeMarkup(offset, undefined, { ...node.attrs, paraMarkIns: JSON.stringify({ author: track.author, date }) })`)
+    change('editor.schema.nodeFromJSON({ ...n, attrs: { ...n.attrs, aiChanged: false } }),',
+      `editor.schema.nodeFromJSON({ ...n, attrs: { ...n.attrs, aiChanged: false,
+        ...(track.zxTurn ? { paraMarkIns: JSON.stringify({ author: track.author, date }) } : {}),
+      } }),`)
     // Preserve the native structural rewrite for mixed formatting and embedded objects.
     after('    const inserted = tracked.reduce((size, n) => size + n.nodeSize, 0)',
       '    if (zxInlineEdits(editor, from, to, tracked, track, date, false)) return true')
@@ -195,7 +205,24 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
     after('          const delMark = delType.create({', '            zxTurn,')
     code = code.replaceAll('m.type === insType && m.attrs.author === author',
       'm.type === insType && m.attrs.author === author && (m.attrs.zxTurn ?? null) === zxTurn')
-    after('export interface RevisionRange {', '  zxTurn?: string')
+    after('export interface RevisionRange {', '  zxTurn?: string\n  zxInsertedParagraph?: boolean')
+    // Keep the Word paragraph mark and its complete insertion one decision
+    // after reopening, even when the local conversation has been cleared.
+    change('  return out.sort((a, b) => a.from - b.from)', `  const inserted = new Map(out.filter(r => r.kind === 'ins' && r.author === '智询' && !r.overlapped)
+      .map(r => [r.from, r] as const))
+  return out.filter(r => {
+    if (r.kind !== 'paraMarkIns' || r.author !== '智询' || !r.date) return true
+    const text = inserted.get(r.from + 1)
+    if (!text || text.to !== r.to - 1 || text.date !== r.date) return true
+    text.zxInsertedParagraph = true
+    return false
+  }).sort((a, b) => a.from - b.from)`)
+    after('    if (from >= to) continue\n    const removeText = mode === \'accept\' ? textKind !== \'ins\' : textKind !== \'del\'', `    if (r.zxInsertedParagraph) {
+      const start = tr.doc.resolve(from)
+      if (from === start.start() && to === start.end() && start.parent.attrs.paraMarkIns)
+        tr.setNodeMarkup(start.before(), undefined, { ...start.parent.attrs, paraMarkIns: null })
+    }`)
+
     after("      const author = String(src.attrs.author ?? '')", '      const zxTurn = src.attrs.zxTurn ?? undefined')
     after('            r.kind === kind &&', '            r.zxTurn === zxTurn &&')
     after('          ...(src.attrs.date ? { date: String(src.attrs.date) } : {}),','          ...(zxTurn ? { zxTurn } : {}),')

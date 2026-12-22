@@ -215,9 +215,11 @@ export async function verifyModels({page,app,out,kind}){
       win.setContentSize(w,850)
     },width)
     await page.emulateMedia({colorScheme:theme})
-    await picker.click()
-    await frame.getByRole('menuitem',{name:/模型/}).click()
     const search=frame.getByPlaceholder('搜索模型…')
+    await picker.click()
+    const models=frame.getByRole('menuitem',{name:/模型/})
+    await models.or(search).first().waitFor()
+    if(!await search.isVisible())await models.click()
     await search.waitFor()
     const menu=frame.locator('[data-menu-material]:visible').first()
     const footer=frame.locator('.ai-input-footer:visible').first()
@@ -240,7 +242,7 @@ export async function verifyModels({page,app,out,kind}){
     }else{
       assert.equal(await frame.getByRole('menuitemradio',{name:'内网推理模型'}).getAttribute('aria-checked'),'true')
       await search.press('Escape')
-      await frame.getByRole('menuitem').press('Escape')
+      if(await picker.getAttribute('aria-expanded')==='true')await frame.getByRole('menuitem').first().press('Escape')
       assert.equal(await picker.getAttribute('aria-expanded'),'false')
     }
   }
