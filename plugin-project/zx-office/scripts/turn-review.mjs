@@ -200,7 +200,27 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
     after('            r.kind === kind &&', '            r.zxTurn === zxTurn &&')
     after('          ...(src.attrs.date ? { date: String(src.attrs.date) } : {}),','          ...(zxTurn ? { zxTurn } : {}),')
   }
-  if (file.endsWith('/styles.css')) return code + '\n' + css
+  // Keep aiChanged in the document model for old snapshots. A pending format
+  // change still needs its mark for the review pane, navigation and DOCX export.
+  if (file.endsWith('/editor/para-layout-spec.ts')) {
+    change("  if (node.attrs.aiChanged) classes.push('ai-changed')\n", '')
+  }
+  if (file.endsWith('/styles.css')) {
+    change(`/* AI diff highlight */
+.doc-page .ai-changed {
+  background: var(--ai-highlight);
+  box-shadow: -3px 0 0 var(--ai-highlight-border);
+}
+`, '')
+    change(`/* run-level format revision (w:rPrChange): amber underline hint */
+.has-rpr-change {
+  text-decoration: underline wavy var(--docs-paper-rpr);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+`, '')
+    return code.replace(/^ +--(?:ai-highlight(?:-border)?|docs-paper-rpr):[^;]+;\n/gm, '') + '\n' + css
+  }
   if (file.endsWith('/ai/AiPanel.tsx')) {
     after("  const instructionRef = useRef('')", "  const zxTurn = useRef('')")
     after('    runToolsRef.current = []', '    zxTurn.current = crypto.randomUUID()')

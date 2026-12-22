@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {checkWordPaper} from './word-theme-test.mjs'
+import {checkRevisionDisplay,checkWordPaper} from './word-theme-test.mjs'
 import {randomUUID} from 'node:crypto'
 import {copyFile,mkdir,unlink} from 'node:fs/promises'
 import {join,basename} from 'node:path'
@@ -53,6 +53,7 @@ export async function verifyWordReview(page){
   for(const theme of ['dark','light']){
     await page.emulateMedia({colorScheme:theme})
     await checkWordPaper(frame,theme)
+    await checkRevisionDisplay(editor)
     await group.screenshot({path:join(out,'review-'+theme+'.png')})
   }
   await editor.evaluate(()=>{

@@ -2,6 +2,12 @@
 
 适用于 zx-office 的 Word、Excel、PPT。沿用智询四层架构。本文描述本轮目标、实现约束和验收方法，实测边界另见 [验收记录](../verification/OFFICE-VERIFICATION.md)。
 
+## Word 修订显示（0.29.59）
+
+正文以修订记录为准。段落即使带有旧的 AI 变动标记，也不再渲染整段底色或黄色竖线。字符格式修订保留作者、原格式、审阅定位和接受或拒绝操作，取消专用波浪线。文字增删、拼写与语法提示、原文高亮、底纹和下划线各沿用自己的机制。保存保留待审修订，不自动接受。
+
+[显示适配](../../scripts/turn-review.mjs)只改变 Word 渲染。运行 [校对回归](../../scripts/proof-test.mjs) 与 [客户端审阅](../../scripts/word-review-test.mjs) 核对深浅主题，另用 Microsoft Word 检查保存副本的修订、接受及拒绝结果。见[验收计划](../superpowers/plans/2026-12-22-word-revision-display.md)。
+
 ## 文件首页和 PPT 审阅（0.29.50）
 
 [抽屉](../../../dsh-worktable/01_content/src/client/drawer-order.tsx)从 0.1.13 起只列一个文档工作台。读取旧顺序时跳过办公子页，保留其余工作台的相对位置和暂时未启用的条目。调整排序后写回。办公插件不再提供固定子页操作。点击已打开的文档工作台可从专业页回到办公首页。
