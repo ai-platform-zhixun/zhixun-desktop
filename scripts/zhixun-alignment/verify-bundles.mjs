@@ -64,6 +64,21 @@ try {
     assert(existsSync(local.resolve(plugin.name + '/client')))
     console.log('OK', plugin.name, plugin.version, 'Host import and client entry')
   }
+  if (process.argv.includes('--browser')) {
+    execFileSync(process.execPath, [
+      join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--retry', '0',
+      '--config', 'vitest.web.config.ts', 'apps/web/tests/zhixun-pilot.e2e.ts',
+    ], {
+      cwd: root, stdio: 'inherit', windowsHide: true,
+      env: {
+        ...process.env, DSH_SNAPSHOT: 'replay', DSH_HOME: join(scratch, 'home'), DSH_TELEMETRY_DISABLED: '1',
+        // Match the desktop-host launcher's managed overlay switch.
+        DSH_ZHIXUN_SKILL_LIBRARY: '1',
+        ZHIXUN_PILOT_FROZEN: process.argv.includes('--frozen') ? '1' : '0',
+        ZHIXUN_PILOT_BUNDLES: JSON.stringify(plugins.map(plugin => join(modules, plugin.name))),
+      },
+    })
+  }
   console.log('Host', version, 'plugins', plugins.length, 'archives', names.size)
 } finally {
   rmSync(scratch, { recursive: true, force: true })

@@ -9,8 +9,8 @@
   en: 8be7e553298c232e
   zh: 647b5b3b03197ef9
 /zhixun-desktop-migration-to-the-web-base/scope-and-acceptance:
-  en: 505864787f6ee12d
-  zh: 94a4229e2044e3a1
+  en: fe63793184a71827
+  zh: a7d8d760f1a4a8a2
 /zhixun-desktop-migration-to-the-web-base/windows-verification:
   en: 28d441a67b78282b
   zh: 5d2d30133605e021
@@ -20,6 +20,12 @@
 /zhixun-desktop-migration-to-the-web-base/host-and-browser-regression:
   en: c1fcbb9ad2ea9355
   zh: 4838949d9dca8a7f
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression/desktop-plugin-activation:
+  en: ce41007066ed1162
+  zh: ac8fb64b93f76d6d
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression/office-editor-and-recovery:
+  en: 84484bdbb2e0807a
+  zh: 7a87c8baad48c113
 /zhixun-desktop-migration-to-the-web-base/acceptance-status:
-  en: 50824b95c2319d00
-  zh: 8a754256f22e9b62
+  en: 815addb837feaf01
+  zh: 2e34fedb7cdc4373

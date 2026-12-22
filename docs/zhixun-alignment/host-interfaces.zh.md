@@ -137,3 +137,7 @@
 | H074 | P02 D03 A06 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `@deepseek-ai/dsh-session-store` | 侧栏从会话存储读取 foldSurface，从会话类型读取 isSurfaceEligibleType，导入形状变化时停止 |
 | H075 | P11 C03 | 宿主 | `desktop/packages/core/tools/src/contracts.ts` | `normalizeArguments` | 可选工具参数转换在审批前运行，保留原请求，只传同批工具名，确认和交付不能同时执行 |
 | H076 | B01 B03 | 宿主 | `desktop/packages/document/tool-document/src/index.ts` | `enableReaders` | 办公技能启用当前会话的读取工具。另一个会话不得继承 |
+| H077 | P05 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `ctx[Context.root]` | 记忆库按 Cordis 根上下文识别同一宿主，设置导入状态不能串到独立应用实例。激活失败阻断验收 |
+| H078 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `modelController` | 文档工作台 0.30.0 的模型列表和待发送草稿均读取宿主模型目录。插件选择不修改默认值 |
+| H079 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `resolveByPath` | 首次读取尚未创建的办公目录时允许返回空历史。权限错误继续上报，写入仍校验工作区归属 |
+| H080 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `ClipboardItem` | 两种办公候选用 Electron 44 异步读写图片、HTML、文本与演示对象标记。菜单先查格式，保留对象来源核对 |

@@ -21,7 +21,7 @@
 
 ## 迁移范围和判据
 
-- 旧版 [62 项台账](customization-ledger.yaml)和 652 条桌面路径保留原始归属。新版 [288 项底座](base-customizations.zh.md)、[160 项插件](plugin-capabilities.zh.md)、[76 项宿主](host-interfaces.zh.md)合计 524 条。`targetMoves` 说明迁移位置，`targetOnly` 标记新增项。路径核查只能证明实现位置存在。
+- 旧版 [62 项台账](customization-ledger.yaml)和 652 条桌面路径保留原始归属。新版 [288 项底座](base-customizations.zh.md)、[161 项插件](plugin-capabilities.zh.md)、[80 项宿主](host-interfaces.zh.md)合计 529 条。`targetMoves` 说明迁移位置，`targetOnly` 标记新增项。路径核查只能证明实现位置存在。
 - 企业登录、受管模型、默认值、MCP 重定向、个人设置、历史和工作区按员工隔离。验收须切换员工，检查未授权工具不能运行，模型与旧对话不可跨身份带入。错误退出后再打开，检查撤销与恢复。
 - 原办公工具迁到 `tool-document`，核对 Word、Excel、PPT 三项专项技能和通用技能。使用合成材料检查成果卡、侧栏、另存、重开、损坏文件、只读与取消，核对原件摘要。数图移到原生工具注册表，先规范参数再走授权。测试拒绝混合批次、切换项目及保存后重开。
 - 每个工作台单独安装、启动和卸载，再验联动。默认预装与开发增量分别核对。底座路径、测试、保留原因与撤销条件见[补丁登记](upstream-patches.yaml)。
@@ -73,8 +73,27 @@ try {
 - 执行 `pnpm.cmd run build:web`，在已有浏览器环境指定 `DSH_PLAYWRIGHT_EXECUTABLE_PATH` 并设 `DSH_SNAPSHOT=replay`，运行 `pnpm.cmd exec vitest run --config vitest.web.config.ts apps/web/tests/enterprise-workspace-migration.e2e.ts`。本机 Chromium 1217 缓存的两个旧目录迁移场景通过。该浏览器运行的是桌面仓库中的测试前端。
 - 从治理工作台执行 `npm.cmd run pack:offline`、`npm.cmd run verify:pilot`，或从业务本体执行 `npm.cmd run pack:release`、`npm.cmd run pilot`。分别把输出目录中的 plugins.json 设为 `DSH_DESKTOP_PLUGINS_MANIFEST`，在仓库根目录执行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-governance` 或将参数换成 `--workbench=zx-data-workbench`。两种清单各 7 个插件、11 个归档，布局、宿主导入和客户端入口检查通过。退出终端后再运行默认预装检查。
 
+### 桌面插件真实启动复核
+
+2026-12-23 在 Windows 本机使用 Chromium 1217 和隔离测试身份，加载桌面品牌标记、桌面配置和清单中的实际插件包。开启受管技能库，保留固定标准模式，禁止从浏览器连接外部站点。只要有一个已选择插件未激活，测试就失败。此项使用临时宿主、回放模式和合成数据，不需要员工密钥。
+
+先执行 `pnpm.cmd run build:web`，将 `DSH_PLAYWRIGHT_EXECUTABLE_PATH` 指向本机已安装的 Chromium。给上面的 `verify-bundles.mjs` 命令加 `--browser` 即可分别复核。运行默认清单时清空 `DSH_DESKTOP_PLUGINS_MANIFEST`，集成预览、冻结开发和单工作台则保留各自的清单及参数。用例见[浏览器测试](../../apps/web/tests/zhixun-pilot.e2e.ts)。
+
+- 首轮检查发现原始记忆插件以旧属性读取根上下文。候选组装改用新版 Cordis 的 `Context.root` 符号，主插件及三个配套服务一起通过启动检查。未修改原包。
+- 默认预装、集成、冻结开发、治理和业务本体五种清单均验证了首个会话创建、五个办公场景的示例填入与取消、唤起材料选择器后取消、写入合成个人偏好、个人工作台返回以及文档工作台首页打开。集成与冻结开发另验数图和代码知识切换。
+- 治理清单测试打开和返回。并行运行时一次首会话等待超过 15 秒，单独复测两次通过。单独为包含全部插件的首次加载设置 45 秒上限，保留失败断言。业务本体此前内嵌旧 React DOM，导致入口消失。改用宿主 React 和 React DOM 后加载六表样本并返回成功。
+- 浏览器模拟测试保留桌面部署的预设限制。旧测试默认预设会清除固定模式，导致会话请求未启用的插件管理服务。此项修正位于测试环境，生产模式未放开安装权限。
+
+### 办公编辑器与异常恢复
+
+- 两种办公包均按原始 SHA256 校验，在隔离目录按[候选组装逻辑](../../apps/desktop/scripts/pilot-candidate-office.ts)生成衍生包。文本结构变化则停止组装。公共插件发布兼容版本后，先复验再撤销相应转换。
+- 预装 0.21.8 只支持内置引擎。未设置 `DSH_OFFICE_ELECTRON` 时，浏览器测试核对缺少桌面引擎的 503 提示、新建不可用及刷新后再次请求。修复前查询结束即启用新建，现要求引擎就绪。内嵌引擎成功路径仍需在打包后的客户端验证。
+- 冻结开发 0.30.0 使用上文的冻结清单。仅在隔离测试进程将 `DSH_OFFICE_ELECTRON` 设为本机预览 Electron 可执行文件的绝对路径，执行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --integrated --frozen --browser`。测试结束清除该变量。可选 `ZHIXUN_PILOT_SCREENSHOTS` 指向本机证据目录。宿主配置与回放数据不变，只允许测试站点和由这次启动返回的编辑器回环地址。
+- 实测 Windows、Chromium 1217 和预览引擎 Electron 44.7.0。首次查询空历史和模型目录成功，Word 新建并输入合成草稿，Excel 新建后显示表格画布，PPT 新建后显示备注输入框，均可返回。核对 1200 × 760 深色和 1440 × 900 浅色下的会话及办公首页。未保存文件，未调用真实模型。未测 Office 应用打开、系统剪贴板跨应用粘贴或目标 Electron 44.11.5。
+- 新版模型目录从 `modelController.catalog()` 读取。仅首次历史查找的目录缺失视为空值，权限和其他错误继续上报。Electron 44 的剪贴板异步接口用于两种办公包，图片、HTML 和演示对象标记用内存剪贴板回归。
+
 ## 验收进度
 
-新版构建 8 项、类型检查 5 项通过。91 个测试文件中 2,693 项通过、7 项跳过。25 组底座补丁覆盖 440 条路径。桌面脚本 31 项通过、3 项跳过。办公和容器的离线安装、重装、会话隔离与旧数据保留通过。默认预装 6 个插件、10 个归档的摘要与布局通过，宿主导入和客户端入口可解析。
+新版构建 8 项、类型检查 5 项通过。91 个测试文件中 2,697 项通过、7 项跳过。25 组底座补丁覆盖 442 条路径。桌面脚本 31 项通过、3 项跳过。办公和容器的离线安装、重装、会话隔离与旧数据保留通过。默认预装 6 个插件、10 个归档的摘要与布局通过，宿主导入和客户端入口可解析。
 
-Windows 本机 Web 锁定源码复核、575 项测试、类型检查和构建通过。桌面构建通过，插件测试见各自 README。测试套件有交叉，不累计为功能覆盖率。Windows 新安装包、现场登录、真实办公应用打开、深浅主题与窗口宽度、内网模型以及真实浏览器连接 Linux 后端仍待验收。按[双端用例](parity-cases.zh.md)分别留证后才可判断功能等价。未发布。
+Windows 本机 Web 锁定源码复核、575 项测试、类型检查和构建通过。桌面构建通过，插件测试见各自 README。测试套件有交叉，不累计为功能覆盖率。Windows 新安装包、现场登录、真实办公应用打开、安装版深浅主题与窗口宽度、内网模型以及真实浏览器连接 Linux 后端仍待验收。按[双端用例](parity-cases.zh.md)分别留证后才可判断功能等价。未发布。

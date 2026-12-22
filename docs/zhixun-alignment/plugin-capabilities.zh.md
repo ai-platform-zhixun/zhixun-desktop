@@ -215,4 +215,5 @@
 | K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 |
 | K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 |
 | K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 |
-| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体候选在新宿主使用锁定的 0.1.13 容器，单独检查 Windows 离线 worker |
+| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体使用 0.1.13 容器并复用宿主 React 和 React DOM。独立装载六表样本并返回，Windows 离线 worker 另验 |
+| K161 | P07 D03 | 运行 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeHome` | 预装办公 0.21.8 必须等查询结束且引擎就绪才允许新建。启动失败时保留错误和刷新按钮 |

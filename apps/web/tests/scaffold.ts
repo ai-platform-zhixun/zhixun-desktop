@@ -308,6 +308,8 @@ export interface WebScaffold {
 
 /** Options for {@link launchWebScaffold}. */
 export interface LaunchOptions {
+  /** Fail on inactive optional plugins when the caller requires every selected bundle. */
+  requireAllEntries?: boolean
   /** Override the developer-tools preference; omitted uses the shipped default. */
   developerTools?: boolean
   /** Enable the real Open In rows with deterministic launch-environment facts. */
@@ -461,7 +463,7 @@ async function cleanupScaffoldWorld(ctx: Context, workspaceCwd: string, persiste
   const failures: unknown[] = []
   await Promise.resolve(ctx.fiber.dispose()).catch((error: unknown) => failures.push(error))
   await rm(overlayPath, { force: true }).catch((error: unknown) => failures.push(error))
-  await rm(workspaceCwd, { recursive: true, force: true }).catch((error: unknown) => failures.push(error))
+  await rm(workspaceCwd, { recursive: true, force: true, maxRetries: 4 }).catch((error: unknown) => failures.push(error))
   await rm(persistenceRoot, { recursive: true, force: true }).catch((error: unknown) => failures.push(error))
   return failures
 }
@@ -568,7 +570,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     persistenceRoot = await mkdtemp(join(tmpdir(), 'dsh-web-e2e-sessions-'))
   } catch (error) {
     const failures: unknown[] = [error]
-    await rm(workspaceCwd, { recursive: true, force: true }).catch((cleanupError: unknown) => failures.push(cleanupError))
+    await rm(workspaceCwd, { recursive: true, force: true, maxRetries: 4 }).catch((cleanupError: unknown) => failures.push(cleanupError))
     restoreSkillRootEnvironment()
     if (failures.length > 1) throw new AggregateError(failures, 'web scaffold temp-root setup failed')
     throw error
@@ -619,7 +621,10 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       ? []
       : [{ id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } }],
     ...extraOverlayPatches,
-    { id: 'agent-preset-registry', config: { default: 'standard' } },
+    // A deployment may fix Standard and remove the plugin manager. Replacing its
+    // config would re-enable the preset's manager tool without its required service.
+    ...extraOverlayPatches.some(row => row.id === 'agent-preset-registry' && row.config !== undefined)
+      ? [] : [{ id: 'agent-preset-registry', config: { default: 'standard' } }],
     { id: 'session-persistence-jsonl', config: { root: persistenceRoot } },
     // Content search is enabled here although the shipped bundles default it
     // off (`openAt: never`, pinned by apps/cli/tests/lazy-search-startup):
@@ -849,7 +854,8 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     await ctx.plugin(Loader)
     await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext))
     await ctx.loader.await()
-    await auditStartupEntries(ctx, 'web e2e scaffold')
+    const rejectInactive = (line: string): never => { throw new Error(line) }
+    await auditStartupEntries(ctx, 'web e2e scaffold', options.requireAllEntries ? rejectInactive : undefined)
     const advertised = new URL(ctx.webApp.getAdvertisedUrl())
     const entries: WebEntryUrl[] = []
     ctx.emit(ctx.webServer, 'webserver/entry-url', advertised.href, entries)

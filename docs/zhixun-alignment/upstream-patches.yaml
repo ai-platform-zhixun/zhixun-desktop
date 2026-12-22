@@ -584,9 +584,11 @@
     - apps/desktop/tests/core-package-set.spec.ts
     - apps/desktop/tests/pilot-candidate.spec.ts
     - apps/desktop/tests/prepare-package-set.spec.ts
+    - apps/web/tests/zhixun-pilot.e2e.ts
   paths:
     - apps/desktop/config/windows-packaging/pilot-inputs.json
     - apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json
+    - apps/desktop/scripts/pilot-candidate-office.ts
     - apps/desktop/scripts/pilot-candidate.ts
     - apps/desktop/scripts/pilot-preinstalled-plugins.ts
     - apps/desktop/scripts/prepare-package-set.ts
@@ -595,6 +597,7 @@
     - apps/desktop/tests/core-package-set.spec.ts
     - apps/desktop/tests/pilot-candidate.spec.ts
     - apps/desktop/tests/prepare-package-set.spec.ts
+    - apps/web/tests/zhixun-pilot.e2e.ts
 - id: D04
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
   reason: Windows 安装与故障恢复。升级和卸载不影响员工数据或并行预览。桌面启动器、Host、IPC、安装目录、运行时准备、隔离预览与清理脚本按 Windows 流程装配

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { c, x } from 'tar'
 import { expect, it } from 'vitest'
 import { frozenPair, buildCandidate, withCandidatePlugins } from '../scripts/pilot-candidate.ts'
@@ -54,4 +55,89 @@ it('keeps the development pair separate from approved installer inputs', () => {
   ])
   expect(original.map(item => item.version)).toEqual(['0.21.8', '0.1.12', '1'])
   expect(() => frozenPair(original.slice(1))).toThrow(/incomplete/)
+})
+
+it('uses the shared application root in Mnemon and rejects unknown root access patterns', () => {
+  const root = mkdtempSync(join(tmpdir(), 'pilot-mnemon-'))
+  try {
+    const file = join(root, 'memory.tgz')
+    const pkg = join(root, 'package')
+    mkdirSync(join(pkg, 'dist'), { recursive: true })
+    const plugin = { name: 'dsh-mnemon', version: '0.5.45', patch: 'cordis.patch.yml', files: [], source: root, tarball: file }
+    const original = { name: plugin.name, version: plugin.version, engines: { dsh: '0.2.2-rc.5' } }
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify(original))
+    const prepare = (body: string) => {
+      writeFileSync(join(pkg, 'dist/index.js'), 'import { Context } from "@deepseek-ai/cordis";\n' + body)
+      c({ cwd: root, file, sync: true, gzip: true }, ['package'])
+      return buildCandidate(plugin, root, createHash('sha256').update(readFileSync(file)).digest('hex'))
+    }
+    expect(() => prepare('const root = ctx;')).toThrow(/Mnemon Cordis root/)
+    const candidate = prepare('const root = ctx.root ?? ctx;')
+    const out = join(root, 'out')
+    mkdirSync(out)
+    x({ file: candidate.tarball, cwd: out, sync: true })
+    expect(readFileSync(join(out, 'package/dist/index.js'), 'utf8')).toContain('const root = ctx[Context.root];')
+    expect(readFileSync(join(pkg, 'dist/index.js'), 'utf8')).toContain('const root = ctx.root ?? ctx;')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('rejects unknown Office bundles and only treats a missing first-use workspace as empty', async () => {
+  const { adaptOfficeHost, adaptOfficeEngine } = await import('../scripts/pilot-candidate-office.ts')
+  expect(() => adaptOfficeHost('unsupported')).toThrow(/Office/)
+  expect(() => adaptOfficeEngine('unsupported')).toThrow(/Office/)
+  const host = adaptOfficeHost([
+    'this.host.get("sessionController").modelCatalog()',
+    'p.modelCatalog()',
+    'e.get("workspaceRegistry").resolveByPath($(t,"..","workspace"))',
+  ].join(';'))
+  expect(host.match(/get\("modelController"\)\.catalog\(\)/gu)).toHaveLength(2)
+  expect(host).not.toContain('.modelCatalog()')
+  expect(host).toContain('err.code === "ENOENT"')
+  expect(host).toContain('throw err')
+})
+
+it('round trips Office markers and image with HTML atomically using an in-memory Electron 44 clipboard', async () => {
+  const { officeClipboardSource } = await import('../scripts/pilot-candidate-office.ts')
+  class Item {
+    readonly types: string[]
+    readonly data: Record<string, string | Blob>
+    constructor(data: Record<string, string | Blob>) { this.types = Object.keys(data); this.data = data }
+    async getType(type: string) { return new Blob([this.data[type]!]) }
+  }
+  let items: Item[] = []
+  const electronDialog = {
+    ClipboardItem: Item,
+    clipboard: {
+      read: async () => items,
+      write: async (next: Item[]) => { items = next },
+    },
+    nativeImage: { createFromBuffer: (bytes: Buffer) => bytes, createEmpty: () => null },
+  }
+  const clipboard = runInNewContext(officeClipboardSource + ';zxClipboard', { Buffer, Blob, electronDialog })
+  const marker = 'io.genoffice.slides.elements'
+  const token = Buffer.from('local-test-token')
+  await clipboard.writeBuffer(marker, token)
+  expect(await clipboard.readBuffer(marker)).toEqual(token)
+  expect(await clipboard.readImage()).toBeNull()
+  const image = Buffer.from([137, 80, 78, 71])
+  await clipboard.write({ image: { toPNG: () => image }, html: '<img alt="测试">' })
+  expect(items).toHaveLength(1)
+  expect(await clipboard.readImage()).toEqual(image)
+  expect(await clipboard.readHTML()).toBe('<img alt="测试">')
+  expect(await clipboard.readBuffer(marker)).toHaveLength(0)
+})
+
+it('keeps Office 0.21.8 creation disabled until both the lookup and editor are ready', async () => {
+  const { adaptOfficeHome } = await import('../scripts/pilot-candidate-office.ts')
+  const props = adaptOfficeHome('({\n        drafts,\n        ready,\n        busy,\n})')
+  const enabled = (ready: boolean, engine: boolean, problem = '') => runInNewContext(props, {
+    ready, drafts: [], busy: false, views: { docs: { state: { ready: engine }, problem } },
+  }).ready
+  expect(enabled(true, false)).toBe(false)
+  expect(enabled(true, true, 'offline')).toBe(false)
+  expect(enabled(false, true)).toBe(false)
+  expect(enabled(true, true)).toBe(true)
+  expect(() => adaptOfficeHome('changed')).toThrow(/Office/)
 })
