@@ -1,6 +1,6 @@
 // The runtime owns source sessions. These helpers work on local typed cells only.
 export type Scalar=string|number|boolean|null
-type Cell={v?:Scalar;s?:unknown;t?:number}
+type Cell={v?:Scalar;f?:string;s?:unknown;t?:number}
 export type Table={fileName:string;name:string;rowCount:number;columnCount:number;merges:unknown[];
   matrix:Record<number,Record<number,Cell>>}
 type Attachment={name:string;ext:string;path:string}

@@ -2,13 +2,13 @@ param([Parameter(Mandatory)][string]$Path, [int]$OwnerPid = 0, [switch]$Cancel, 
 $ErrorActionPreference='Stop'
 $lab = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\.evidence')).Path
 if($Attendance){
-  $group=if($Path -match '^(应收台账|银行流水|更正流水|待核流水)\.xlsx'){'finance-e04'}else{'attendance-e03'}
+  $group=if($Path -match '^(应收台账|银行流水|更正流水|待核流水)\.xlsx'){'finance-e04'}elseif($Path -match '^0[1-5]-模拟(交易服务|结算支持|交割服务|技术支持|综合管理)组'){'training-e56'}elseif($Path -match '^0[1-5]-模拟'){'tasks-e56'}else{'attendance-e03'}
   $corpus=Get-Item -LiteralPath (Join-Path $lab $group) -Force
   if($corpus.LinkType -or !$corpus.PSIsContainer){throw 'Invalid synthetic source directory'}
   $names=$Path.Split('|')
   if($names.Count -gt 6){throw 'Too many test files'}
   $target=($names|ForEach-Object {
-    if($_ -notmatch '^(00-考勤基准|0[1-5]-部门考勤|旧缓存|未缓存|工时明细|除零|损坏|应收台账|银行流水|更正流水|待核流水)\.xlsx$'){throw 'Unexpected workbook'}
+    if($_ -notmatch '^(0[1-5]-模拟(综合协调|运行保障|会员服务|培训组织|资料归档|交易服务|结算支持|交割服务|技术支持|综合管理)组|00-考勤基准|0[1-5]-部门考勤|旧缓存|未缓存|工时明细|除零|损坏|应收台账|银行流水|更正流水|待核流水)\.xlsx$'){throw 'Unexpected workbook'}
     $source=Get-Item -LiteralPath (Join-Path $corpus.FullName $_) -Force
     if($source.LinkType -or $source.DirectoryName -ne $corpus.FullName){throw 'Invalid synthetic workbook'}
     '"'+$source.FullName+'"'

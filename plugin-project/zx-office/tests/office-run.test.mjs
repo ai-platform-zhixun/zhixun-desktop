@@ -248,3 +248,11 @@ test('report requests cannot grant direct edits, merge or a different report',()
   const query=new OfficeRun({...deps,kind:'sheets'},'只读核对应收与流水')
   assert.deepEqual(query.offer(offered),tools('reconcile_receivables','compare_attached_workbooks'))
 })
+
+test('task report only exposes the scoped native operation',()=>{
+  const all=tools('summarize_tasks','reconcile_receivables','compare_attached_workbooks','merge_attached_workbooks','propose_operations')
+  const run=new OfficeRun({...deps,kind:'sheets'},'请将附件生成任务进度汇总表并画张图')
+  assert.deepEqual(run.offer(all),tools('summarize_tasks'))
+  for(const text of ['只读汇总任务进度','生成差异清单','修改 A1 为 5'])
+    assert.equal(new OfficeRun({...deps,kind:'sheets'},text).offer(all).some(t=>t.name==='summarize_tasks'),false)
+})

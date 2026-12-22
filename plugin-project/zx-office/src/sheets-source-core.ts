@@ -2,7 +2,10 @@
 // reader, sheet naming, command writer, and lazy workbook journal.
 const installed=new WeakMap<LazyWorkbookState,Map<string,Set<string>>>()
 type BatchOptions={
-  keys?:string[]|'reconcile'
+  keys?:string[]|'reconcile'|'tasks'
+  chart?:Parameters<typeof taskSummary>[2]
+  people?:boolean
+  verifyTasks?:(ids:string[],plan:ReturnType<typeof taskSummary>)=>Promise<void>
   report?:boolean
   append?:boolean
   signal?:AbortSignal
@@ -55,7 +58,9 @@ export async function mergeSourcesIntoCurrent(
       }
     }
     assertCurrent()
-    const result=options.keys==='reconcile'?reconcile(tables,!!options.report)
+    const taken=new Set<string>(workbook.getSheets().map(s=>s.getSheetName()))
+    const tasks=options.keys==='tasks'?taskSummary(tables,dedupeSheetName('任务明细',taken),options.chart??'none',options.people):undefined
+    const result=options.keys==='tasks'?tasks:options.keys==='reconcile'?reconcile(tables,!!options.report)
       :options.keys?compareTables(tables,options.keys,!!options.report):undefined
     if(result&&!options.report){
       const {message}=result
@@ -64,7 +69,6 @@ export async function mergeSourcesIntoCurrent(
     }
     if(!tables.length)throw Error('未找到工作表。')
     const planned=result?.plans??(options.append?[appendTables(tables)]:tables)
-    const taken=new Set<string>(workbook.getSheets().map(s=>s.getSheetName()))
     const commandService=runtime.univer.__getInjector().get(ICommandService)
     const unitId=workbook.getId()
     const batch=new Set<string>()
@@ -98,11 +102,20 @@ export async function mergeSourcesIntoCurrent(
       // @genoffice-command-bands
       complete++
     }
+    if(tasks){
+      assertCurrent()
+      if(!options.verifyTasks)throw Error('需要核对汇总公式。')
+      await options.verifyTasks([...created.keys()],tasks)
+      if(tasks.visual)commands++
+      assertCurrent()
+    }
     const names=[...created.values()]
     const size=options.append?'，共 '+(planned[0].rowCount-1)+' 行明细（保留重复行）':''
     const converted=formulas?'已将 '+formulas+' 个来源公式按本地重算值导入，不再联动。':'未转换公式。'
     const mapping=options.append||result?'':tables.map((t,i)=>t.fileName+' · '+t.name+' → '+names[i]).join('\n')+'\n'
-    const message=result?result.message+'\n已新增：'+names.join('、')+'。结果为本次核对快照，尚未保存。'+
+    const message=result?result.message+'\n已新增：'+names.join('、')+(tasks?
+      '。'+(tasks.visual?'已按部门插入'+(tasks.visual.chartType==='bar'?'条形图':'柱形图')+'。':'')+
+      '修改本批明细状态可更新汇总。新增行或部门请重新汇总。尚未保存。':'。结果为本次核对快照，尚未保存。')+
       (formulas?'已在本地重算 '+formulas+' 个来源公式。':'')+'原件未修改。':'已从 '+sources.length+' 份附件新增 '+names.length+' 张工作表'+size+'，尚未保存。\n'+
       (options.append?'新表：'+names[0]+'，末三列标明来源。\n':mapping)+converted+'原件未修改。'
     setMessage(message)
@@ -111,7 +124,7 @@ export async function mergeSourcesIntoCurrent(
     if(!created.size)throw error
     const names=[...created.values()]
     const message='导入中断，已完成 '+complete+' 张。已新增：'+names.join('、')+'。'+
-      (names.length>complete?'最后一张可能不完整。':'')+'尚未保存，请先撤销本批再重试。'
+      (names.length>complete?'最后一张可能不完整。':options.keys==='tasks'?'汇总或图表未通过核验。':'')+'尚未保存，请先撤销本批再重试。'
     setMessage(message)
     return {message,commands,importedSheets:names.length,partial:true}
   }finally{

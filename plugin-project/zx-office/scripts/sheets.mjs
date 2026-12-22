@@ -12,6 +12,20 @@ const editor=source('editor')
 export function withSheets(file,code,replace,brand){
   if(file.includes('/apps/sheets/src/renderer/'))code=sheetSources(file,code,replace)
   const change=(from,to)=>{code=replace(code,from,to)}
+  if(file.endsWith('/apps/sheets/src/renderer/WorkbookVisuals.tsx')){
+    // The horizontal axis estimates Latin advances. Full-width category
+    // labels need a complete em, including when we budget wrapped lines.
+    change('    const charUnits = CHAR_EM * catFont',`    const wideLabel = (label: string) => /[\\u2e80-\\u9fff\\uac00-\\ud7af\\uf900-\\ufaff\\uff01-\\uff60]/u.test(label)
+    const charUnits = categories.some(wideLabel) ? catFont : CHAR_EM * catFont`)
+    change('      const lines = canWrap ? categoryTickLines(label, labelWidth, charUnits) : [label]',`      if(wideLabel(label)){
+        const chars=Array.from(label)
+        if(chars.length<=budget)return [label]
+        const tail=canWrap?chars.slice(budget):chars
+        const last=tail.length<=budget?tail.join(''):tail.slice(0,budget-1).join('')+'…'
+        return canWrap?[chars.slice(0,budget).join(''),last]:[last]
+      }
+      const lines = canWrap ? categoryTickLines(label, labelWidth, charUnits) : [label]`)
+  }
   if(file.endsWith('/apps/sheets/src/main/sheets-main.ts')){
     change('ipcMain.handle(IPC_CHANNELS.selectWorkbook, async (event) => {',`ipcMain.handle('zx-sheets:list',event=>{
     sessionFor(event)
@@ -30,7 +44,19 @@ export function withSheets(file,code,replace,brand){
     change('    // The file on disk now carries these edits','    if (!csvInPlace) zxNoteBook(targetPath)\n    // The file on disk now carries these edits')
     return code+'\n'+main
   }
+  if(file.endsWith('/packages/xlsx-gateway/src/domain/chart-visual.ts')){
+    // The range reader caps a chart at 2000 cells. Each series can travel
+    // through the desktop API with at most 1000 points. Never cache a prefix.
+    change('const MAX_CHART_ROWS = 500','const MAX_CHART_ROWS = 1000')
+    change('  const body = (hasHeaderRow ? grid.slice(1) : grid).slice(0, MAX_CHART_ROWS)',
+      '  const body = hasHeaderRow ? grid.slice(1) : grid\n  if(body.length>MAX_CHART_ROWS)return null')
+    change('  const body = source.slice(1, MAX_CHART_ROWS + 1)',
+      '  const body = source.slice(1)\n  if(body.length>MAX_CHART_ROWS)throw Error("单个系列超过 1000 个点，请先汇总。")')
+  }
   if(file.endsWith('/apps/sheets/src/renderer/univer-sync.ts')){
+    change("    throw new Error(t('appRangeTooManyCells', { range, max: 2000 }))\n  if (state.formulaMode)",
+      "    throw new Error(t('appRangeTooManyCells', { range, max: 2000 }))\n"+
+      "  if(Math.max(bounds.endRow-bounds.startRow,bounds.endColumn-bounds.startColumn)>=1000)throw Error('单个方向最多选择 1000 格，请先汇总或缩小范围。')\n  if (state.formulaMode)")
     // Univer treats a style-only setValues on a formula cell as a formula deletion.
     // Replay the current formula, including shared-formula IDs, with each style patch.
     change('    // The set-range-values mutation merges style patches',`    const prior=(entry.styleReset||entry.style)?worksheet.getSheet().getCellRaw(entry.row,entry.column):null

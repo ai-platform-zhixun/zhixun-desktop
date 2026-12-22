@@ -748,6 +748,13 @@ try {
       assert.deepEqual(await read(),['ZX-DESK',6,'=B2*20',120])
       assert.equal(await sheet.locator('.ai-starter').count(),0)
       console.log('PASS installed Excel live edit, recalc 120, history and recent reopen')
+      if(process.argv.includes('--chart-types')){
+        const {verifyChartTypes}=await import('./sheets-chart-types.mjs')
+        await action('新建')
+        await saved.waitFor({state:'hidden'})
+        await verifyChartTypes({page,frame:sheet,grid,title:page.locator('.zx-book-title'),
+          out:resolve(import.meta.dirname,'../.evidence'),click:action})
+      }
       if(process.argv.includes('--sources')){
         assert.ok(integrated&&live,'Use the authorized synthetic desktop fixture')
         const {verifySources}=await import('./sheets-sources-test.mjs')

@@ -4,8 +4,10 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {nativePicker} from './native-picker.mjs'
 
-export async function verifySources({page,frame,grid,title,out,click,live}){
-  let dir=join(out,'attendance-e03')
+export async function verifySources({page,frame,grid,title,out,click,live,app}){
+  const tasks=process.argv.includes('--tasks')
+  const hr=tasks&&process.argv.includes('--hr')
+  let dir=join(out,hr?'training-e56':tasks?'tasks-e56':'attendance-e03')
   let expected=JSON.parse(await readFile(join(dir,'expected.json'),'utf8'))
   const reports=Array.from({length:5},(_,i)=>'0'+(i+1)+'-部门考勤.xlsx')
   const checkHashes=async()=>{
@@ -50,11 +52,11 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
     console.log('Attached',names.length)
   }
   const ask=async(prompt,keys=null)=>{
-    console.log('Start',keys==='finance'?'reconcile':keys?'compare':'merge')
+    console.log('Start',keys==='tasks'?'tasks':keys==='finance'?'reconcile':keys?'compare':'merge')
     const start=Date.now()
     const count=await grid.evaluate((_,keys)=>{
       const audit=window.sourceAudit
-      audit.next=keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
+      audit.next=keys==='tasks'?{name:'summarize_tasks',input:{}}:keys==='finance'?{name:'reconcile_receivables',input:{}}:keys?{name:'compare_attached_workbooks',input:{keys}}:{name:'merge_attached_workbooks',input:{}}
       return audit.receipts.length
     },keys)
     await input.fill(prompt)
@@ -81,6 +83,132 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
     await frame.locator('.copilot .ai-undo-btn').last().click({timeout:5000})
     for(let i=0;i<45&&(await sheets()).length>base.length;i++)await page.waitForTimeout(140)
     assert.deepEqual(await sheets(),base)
+  }
+  const save=async(prefix,names)=>{
+    const name=prefix+'-'+Date.now()+'.xlsx'
+    const target=join(out,name)
+    const start=Date.now()
+    await Promise.all([click('另存为'),nativePicker(target)])
+    await title.filter({hasText:name}).waitFor({timeout:90000})
+    await dirty.waitFor({state:'hidden'})
+    console.log('Saved',name,Date.now()-start)
+    await click('新建')
+    await title.filter({hasText:name}).waitFor({state:'hidden'})
+    await click('最近工作簿')
+    await page.locator('dialog .zx-file').filter({hasText:name}).click()
+    await title.filter({hasText:name}).waitFor({timeout:65000})
+    assert.deepEqual(await sheets(),[...base,...names])
+    await checkHashes()
+    console.log('PASS saved and reopened',name)
+  }
+  if(tasks){
+    const prompt=hr?'根据这批附件生成培训进度汇总表，保留明细和来源，按工号逐人汇总应办、已完成、未完成和待核，按部门对比各状态件数并画张图。':'将本次各部门报送的附件生成任务进度汇总表，保留任务明细和来源，按部门比较各状态件数并画张图。'
+    const names=hr?['任务明细','部门进度','人员进度']:['任务明细','部门进度']
+    if(!live){
+      await attach(['06-重复编号.xlsx'])
+      const bad=await ask(prompt,'tasks')
+      assert.match(bad.answer,/重复/)
+      assert.equal(bad.receipt.changes,0)
+      assert.deepEqual(await sheets(),base)
+    }
+    if(live){
+      const request=hr?'请在当前空白工作表的 A1:G1 写入员工培训跟踪台账表头，依次为部门、工号、姓名、培训状态、课程编号、课程名称、计划完成日期。加粗表头并调整列宽，下方留空。':'请在当前空白工作表的 A1:F1 写入应急演练准备情况报送台账的表头，依次为部门、任务编号、任务名称、状态、计划完成日期、批次。设置表头样式，适当加宽列。下方留空供各组填写。'
+      await input.fill(request)
+      await input.press('Enter')
+      const busy=title.getByText('智询处理中')
+      await busy.waitFor()
+      await busy.waitFor({state:'hidden',timeout:160000})
+      const data=await grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getRange('A1:G2').getRawValues())
+      assert.deepEqual(data[0].slice(0,hr?7:6),hr?['部门','工号','姓名','培训状态','课程编号','课程名称','计划完成日期']:['部门','任务编号','任务名称','状态','计划完成日期','批次'])
+      assert.ok(data[1].every(v=>v==null||v===''))
+      await save(hr?'task-template-hr':'task-template',[])
+      await click('新建')
+      await title.filter({hasText:'task-template-'}).waitFor({state:'hidden'})
+    }
+    await attach(expected.files)
+    const run=async()=>{
+      const result=await ask(prompt,'tasks')
+      assert.equal(result.receipt.changes,1)
+      assert.match(result.answer,/条形图/)
+      assert.deepEqual(await sheets(),[...base,...names])
+    }
+    await run()
+    if(!live){
+      await undo()
+      await run()
+    }
+    const report=async(changed)=>{
+      const rows=structuredClone(expected.counts)
+      if(changed){rows[0][0]++;rows[0][1]--}
+      rows.push(rows.reduce((a,r)=>a.map((n,j)=>n+r[j]),[0,0,0,0,0,0]))
+      for(let retry=0;retry<65;retry++){
+        const cells=await grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook()
+          .getSheetByName('部门进度').getRange('B2:H7').getRawValues())
+        if(cells[0][0]===rows[0][0]&&cells[5][0]===rows[5][0]){
+          for(const [i,row] of rows.entries()){
+            assert.deepEqual(cells[i].slice(0,6),row)
+            if(row[5])assert.ok(Math.abs(cells[i][6]-row[0]/row[5])<1e-9)
+            else assert.ok(cells[i][6]==null||cells[i][6]==='')
+          }
+          if(hr){
+            const {first,missing}=await grid.evaluate(()=>{
+              const rows=window.__genofficeDebug.univerAPI.getActiveWorkbook()
+                .getSheetByName('人员进度').getRange('A2:H501').getRawValues()
+              return {first:rows.slice(0,1),missing:rows.filter(r=>r.some(v=>v==null)).length}
+            })
+            if(missing||first[0][7]!== (changed?'已完成':'需跟进')){
+              if(retry===64)throw Error('Still missing '+missing+' staff rows')
+              await page.waitForTimeout(180)
+              continue
+            }
+            assert.deepEqual(first[0].slice(3),changed?[3,3,0,0,'已完成']:[3,2,1,0,'需跟进'])
+            console.log('PASS first employee',first[0][7])
+          }
+          console.log('PASS progress',JSON.stringify(rows[5]))
+          return
+        }
+        await page.waitForTimeout(180)
+      }
+      throw Error('Department totals did not refresh')
+    }
+    await report(false)
+    await grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheetByName('任务明细').getRange('D2').setValue('已完成'))
+    await report(true)
+    const shot=async label=>{
+      const active=()=>grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet().getSheetName())
+      for(let i=0;i<6&&await active()!=='部门进度';i++){
+        await grid.getByText('部门进度',{exact:true}).last().click()
+        await page.waitForTimeout(550)
+      }
+      assert.equal(await active(),'部门进度')
+      await page.waitForTimeout(900)
+      const labels=await frame.locator('svg text').evaluateAll(nodes=>nodes.filter(n=>n.textContent.startsWith('模拟')&&n.getBoundingClientRect().width)
+        .map(n=>[n.textContent,Math.round(n.getBoundingClientRect().left-n.ownerSVGElement.getBoundingClientRect().left)]))
+      console.log('Chart label insets',JSON.stringify(labels))
+      if(process.argv.includes('--check-labels')){
+        assert.ok(labels.length>=5&&labels.every(([,left])=>left>=0))
+      }
+      const area=await grid.boundingBox()
+      await page.screenshot({path:join(out,(hr?'training-':'progress-')+label+'.png'),clip:{...area,width:Math.min(area.width,910),height:Math.min(area.height,640)},scale:'css'})
+    }
+    await shot('changed')
+    await save(hr?'training':'progress',names)
+    await report(true)
+    await shot('reopen')
+    if(app&&process.argv.includes('--progress-layouts')){
+      for(const colorScheme of ['light','dark']){
+        await page.emulateMedia({colorScheme})
+        for(const width of [610,1024,1440]){
+          await app.evaluate(({BrowserWindow},width)=>BrowserWindow.getAllWindows()[0].setContentSize(width,940),width)
+          await page.waitForTimeout(400)
+          const area=await grid.boundingBox()
+          assert.ok(area&&area.width>100)
+          console.log('Layout',colorScheme,width,await page.evaluate(()=>innerWidth),Math.round(area.width))
+          await shot(colorScheme+'-'+width)
+        }
+      }
+    }
+    return
   }
   if(!live&&!process.argv.includes('--large-only')){
     await attach(['工时明细.xlsx','除零.xlsx'])
@@ -143,23 +271,6 @@ export async function verifySources({page,frame,grid,title,out,click,live}){
     assert.match(retry.answer,/已在本工作簿中导入/)
     assert.equal(retry.receipt.changes,0)
     assert.deepEqual(await sheets(),[...base,'合并明细'])
-  }
-  const save=async(prefix,names)=>{
-    const name=prefix+'-'+Date.now()+'.xlsx'
-    const target=join(out,name)
-    const start=Date.now()
-    await Promise.all([click('另存为'),nativePicker(target)])
-    await title.filter({hasText:name}).waitFor({timeout:90000})
-    await dirty.waitFor({state:'hidden'})
-    console.log('Saved',name,Date.now()-start)
-    await click('新建')
-    await title.filter({hasText:name}).waitFor({state:'hidden'})
-    await click('最近工作簿')
-    await page.locator('dialog .zx-file').filter({hasText:name}).click()
-    await title.filter({hasText:name}).waitFor({timeout:65000})
-    assert.deepEqual(await sheets(),[...base,...names])
-    await checkHashes()
-    console.log('PASS saved and reopened',name)
   }
   await save('attendance',['合并明细'])
   if(!process.argv.includes('--reconcile'))return

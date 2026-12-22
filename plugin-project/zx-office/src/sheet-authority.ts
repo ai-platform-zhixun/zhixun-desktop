@@ -3,6 +3,7 @@
 export type SheetAuthority =
   | {kind:'read'|'edit'|'newSheets'|'chart'|'selection'}
   | {kind:'cell';address:string}
+  | {kind:'tasks';people?:true;chart:'none'|'auto'|'column'|'bar'|'unsupported'}
   | {kind:'merge';append:boolean}
   | {kind:'report';report:'difference'|'reconcile'}
 
@@ -19,6 +20,18 @@ export function sheetAuthority(instruction:string):SheetAuthority{
   const actions=text.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:再|直接|实际)?(?:动|改动?|修改|更改|写入|编辑)(?:其他|其它|其余)[^,。;]*/g,'')
   const remaining=newSheets?actions.replace(/(?:不要|别|禁止|不得|请勿|无需|不允许)(?:动|改动?|修改|更改|写入|编辑)(?:原|源)(?:工作)?(?:表|数据)/g,''):actions
   if(/(?:不要|不用|禁止|不得|请勿|无需|不允许|不能|(?<!分)别|不可|暂不|不做)(?:再|直接|实际|自动|任何|执行|进行|做|对[^,。;]{1,12}){0,2}(?:动|改|修|添|更新|编辑|写(?!死)|操作|删|替换|新建|导入|合并|创建|更改|更动|生成|绘制|制图|调整|排序|清空|清除|筛选|移动|新增|插入|填|设置|去重|美化|做任何)/.test(remaining))return read
+  // Only a written task roll-up can consume the whole attachment batch.
+  const tasks=/(?:任务|事项|报送|演练|整改|培训)/.test(actions)&&
+    /(?:生成|新建|制作|创建|做一张|整理成|汇总成|形成)[^,。;]{0,20}(?:进度汇总表|任务汇总表|报送汇总表|任务进度表|部门汇总表|事项汇总表|整改汇总表|演练汇总表|培训汇总表)/.test(actions)
+  if(tasks){
+    if(/是否|可否|建议|怎么|仅查看|先不|不想|不需|不必|别做|别生成|不做|先看|暂缓|请勿|不要|禁止|暂不|不用|无需|仅供|不生成/.test(remaining))return read
+    const draw=/(?:画|绘制|生成|制作|插入|添加|创建|配|做)[^,。;]{0,10}图|制图/.test(actions)&&!/不画|不制图/.test(actions)
+    const filtered=/选区|当前表|本工作表|只处理|仅处理|只取|仅取|只合并|仅合并|仅统计|只统计|筛选|只看|排除|仅限|只汇总|只用|仅用|按月|按周|逾期|趋势|排名|前\d+/.test(actions)
+    const chart=filtered||draw&&/折线|饼|环形|散点|面积|雷达|组合|堆叠|按完成率|完成率图|完成率的|完成率画|按比例|占比/.test(actions)?'unsupported'
+      :!draw?'none':/条形|横向|横条/.test(actions)?'bar':/柱状|柱形/.test(actions)?'column':'auto'
+    const people=/逐人|每人|按工号|按人员|按员工|人员进度/.test(actions)
+    return people?{kind:'tasks',chart,people:true}:{kind:'tasks',chart}
+  }
   const report=actions.match(/(?:新建|新增|生成|创建|输出到|写入|制作|另建)(?:一张|新的?|三张|一份)?(?:工作表|表格)?(?:附件|考勤|应收)?(对账结果表|对账报表|核平表|差异清单|差异明细表)/)
   if(report&&!/能否|是否|可否|怎么|如何|建议|仅查看|先看|暂缓|不必|不需要|请勿|不要|禁止|暂不|不用|无需/.test(remaining))
     return {kind:'report',report:/对账|核平/.test(report[1])||/应收|银行流水/.test(actions)?'reconcile':'difference'}
@@ -30,7 +43,7 @@ export function sheetAuthority(instruction:string):SheetAuthority{
     return {kind:'merge',append:/按行|纵向|上下拼接|追加|一张|同一[个张]?表|合并明细|合成一[个张]?表/.test(actions)}
   }
   if(newSheets)return {kind:'newSheets'}
-  if(/(?:生成|创建|新建|绘制|插入|制作|画|做).{0,16}(?:图表|柱形图|柱状图|折线图|饼图|张图)|制图/.test(actions))return {kind:'chart'}
+  if(/(?:生成|创建|新建|绘制|插入|制作|画|做).{0,16}(?:图表|柱形图|柱状图|条形图|折线图|面积图|饼图|环形图|散点图|雷达图|组合图|张图)|制图/.test(actions))return {kind:'chart'}
   if(!/(?:修改|只改|仅改|改为|改成|更改|修复|修正|纠正|写入|填入|填写|填充|设置|设为|更新|替换|删除|清空|清除|清理|新建|新增|创建|生成|制作|建立|整理成|合并|导入|插入|添加|移动|重命名|调整|美化|排序|筛选|拆分|去重|转为|转换|计算并|标记|标红|加粗|冻结|编辑|粘贴|复制|绘制|重做|撤销|^(?:edit|write|update|create|change|add|insert|delete|set|fix|merge))/i.test(actions))return read
   if(/(?:有没有|是否|有无|为什么|为何|哪些|哪里|谁|何时|能不能|吗[?。]?$|[?]$)/.test(actions))return read
   const target=actions.match(/(?:修改|写入|更新|更改|把|将|只改|仅改)(?:单元格)?(\$?[A-Z]{1,3}\$?[1-9]\d*)(?![\dA-Z:])/i)
@@ -59,7 +72,7 @@ const reportOps=new Set(['set_cell','set_formula','set_range','fill_range','form
 
 export function permitsSheetBatch(grant:SheetAuthority,ops:readonly Operation[],original:ReadonlySet<string>,
   active:string,selection:string){
-  if(grant.kind==='read'||grant.kind==='merge'||grant.kind==='report'||!ops.length)return false
+  if(grant.kind==='read'||grant.kind==='tasks'||grant.kind==='merge'||grant.kind==='report'||!ops.length)return false
   if(grant.kind==='edit')return true
   return ops.every(op=>{
     if(grant.kind==='newSheets')return op.op==='add_sheet'||

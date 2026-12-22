@@ -21,7 +21,7 @@ export function sheetSources(file,code,replace){
     change('read it with read_attachment first','use the dedicated spreadsheet comparison/merge tools for tabular batches, otherwise read it with read_attachment first')
   }
   if(file.endsWith('/renderer/merge-workbooks.ts')){
-    code='import {reconcile} from '+path('reconcile')+'\nimport {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
+    code='import {taskSummary} from '+path('task-summary')+'\nimport {reconcile} from '+path('reconcile')+'\nimport {appendTables,compareTables,verifyFormulas} from '+path('sheet-sources')+'\n'+code
     change('  readonly cellCount: number','  readonly formulaCount: number\n  readonly cellCount: number')
     change('): Promise<ImportedSheet> {','  assertCurrent:()=>void,\n): Promise<ImportedSheet> {\n  let formulaCount=0')
     change('    for (const cell of result.cells) {',`    assertCurrent()
@@ -47,7 +47,18 @@ export function sheetSources(file,code,replace){
   }
   return mergeSourcesIntoCurrent(deps,sources,options)`)
   }
+  if(file.endsWith('/renderer/visual-actions.ts')){
+    // Keep the standard renderer, undo and XLSX journal. Four adjacent value
+    // labels would collide, and the exact values are already in the table.
+    change('  op: AddChartOperation,\n): Promise<void> {',
+      '  op: AddChartOperation,\n  taskGuard?:()=>boolean,\n): Promise<void> {')
+    change('    columns: op.columns,\n    values,\n  })\n  pushVisualAddUndo(ctx, runtime, state, visual)',
+      '    columns: op.columns,\n    values,\n  })\n'+
+      '  if(taskGuard&&!taskGuard())throw Error("汇总已变化，请重新核对。")\n'+
+      '  pushVisualAddUndo(ctx, runtime, state, taskGuard&&visual.chart?{...visual,chart:{...visual.chart,dataLabels:"none"}}:visual)')
+  }
   if(file.endsWith('/renderer/App.tsx')){
+    code="import {insertAiChartVisual as zxTaskChart} from './visual-actions'\n"+code
     change('        createFilesSkill(availableAttachments),','        createFilesSkill(()=>zxBatch.current),')
     change(section(code,'          getAttachments: availableAttachments,','        }),\n        createSearchSkill()'),`          getAttachments:()=>zxBatch.current,
           run:async(paths,keys,signal)=>{
@@ -57,11 +68,41 @@ export function sheetSources(file,code,replace){
             const valid=()=>grant&&grant===zxSheetGrant.current&&run===zxRun.current&&run.active&&!run.changed&&
               grant.book===lazyWorkbookRef.current&&!editingCellRef.current&&!saveGateRef.current.busy
             if(!runtime||!valid()||!keys&&grant.authority.kind!=='merge')throw Error('未获本轮合并授权。')
-            const report=grant.authority.kind==='report'
+            const tasks=grant.authority.kind==='tasks'
+            if(tasks!==(keys==='tasks'))throw Error('本轮未授权任务汇总。')
+            if(tasks&&isManualCalculation(runtime))throw Error('请先开启自动计算，再生成进度汇总。')
+            const report=tasks||grant.authority.kind==='report'
             if(report&&(grant.authority.report==='reconcile')!==(keys==='reconcile'))throw Error('本轮未授权此类报表。')
             const before=undoStackDepth(runtime)
             const result=await mergeAttachedWorkbooks({runtime,lazyWorkbookRef,setMessage},paths,{
               report,keys:keys??undefined,append:grant.authority.kind==='merge'&&grant.authority.append,
+              chart:tasks?grant.authority.chart:undefined,
+              people:tasks&&grant.authority.people,
+              verifyTasks:async(ids,plan)=>{
+                const sheetId=ids[1]
+                const book=runtime.univerAPI.getActiveWorkbook()
+                const sheet=book?.getSheetBySheetId(sheetId)
+                if(!sheet||!valid())throw Error(zxConflict)
+                await zxWaitForSaveCalculation(runtime)
+                const rows=sheet.getRange('B2:H'+(plan.expected.length+1)).getRawValues()
+                for(const [i,counts] of plan.expected.entries()){
+                  const cells=rows[i]
+                  const ratio=counts[5]?counts[0]/counts[5]:null
+                  if(!cells||counts.some((n,j)=>cells[j]!==n)||
+                    (ratio===null?cells[6]!=null&&cells[6]!=='':typeof cells[6]!=='number'||Math.abs(cells[6]-ratio)>1e-9))
+                    throw Error('汇总公式尚未核平。')
+                }
+                if(plan.people.length){
+                  const tracking=book.getSheetBySheetId(ids[2])?.getRange('D2:H'+(plan.people.length+1)).getRawValues()
+                  if(!tracking||plan.people.some((row,i)=>row.some((v,j)=>tracking[i]?.[j]!==v)))
+                    throw Error('人员进度尚未核平。')
+                }
+                if(!valid()||signal?.aborted)throw Error(zxConflict)
+                run.applying=true
+                try{book.setActiveSheet(sheet)}finally{run.applying=false}
+                if(plan.visual)await zxTaskChart(visualContext(),runtime,grant.book,
+                  {op:'add_chart',sheetId,...plan.visual},()=>valid()&&!signal?.aborted)
+              },
               valid,signal,applying:value=>{run.applying=value}
             })
             if(result.importedSheets>0){
