@@ -167,3 +167,49 @@ export async function verifyChatCache(page,target,profile){
   assert.ok((await readFile(fixture)).equals(file.buffer))
   await page.locator('[data-sidebar-right-toggle]:visible').first().click()
 }
+
+// A damaged continuation can follow a successful write. Replaying the whole
+// message would duplicate the edit and potentially discard the user's undo.
+export async function verifyInterruptedBatch({frame,grid,title}){
+  await grid.evaluate(()=>{
+    const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+    ws.getRange('A1:B2').setValues([['类别','金额'],['办公',120]])
+    const listeners=new Set()
+    window.steps=[]
+    Object.assign(window.desktopApi,{
+      onAiStream(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+      async aiStream({requestId,zxModelTurn}){
+        const send=c=>listeners.forEach(fn=>fn({requestId,...c}))
+        window.steps.push(zxModelTurn)
+        if(window.steps.length===1){
+          send({type:'tool-call',toolCall:{id:'new',name:'propose_operations',input:{summary:'建立分类汇总',
+            operations:[{op:'add_sheet',name:'分类汇总',rows:60,columns:8}]}}})
+          send({type:'done'})
+        }else send({type:'error',errorCode:'malformed',error:'模型返回的操作格式不完整，本批未执行。'})
+      }
+    })
+  })
+  const draft=frame.locator('.ai-composer textarea:visible').first()
+  await frame.locator('.ai-starter').filter({hasText:'按类别汇总数据'}).click()
+  await draft.press('Enter')
+  const assistant=frame.locator('.ai-msg-assistant').last()
+  await assistant.filter({hasText:'格式不完整'}).waitFor({timeout:18000})
+  await title.getByText('智询处理中').waitFor({state:'hidden'})
+  const check=()=>grid.evaluate(()=>({steps:window.steps,sheets:window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheets().map(ws=>ws.getSheetName())}))
+  const result=await check()
+  console.log('Interrupted batch',result,await assistant.innerText())
+  assert.equal(result.sheets.length,2)
+  assert.equal(result.sheets[1],'分类汇总')
+  assert.equal(await frame.locator('.ai-msg-undelivered').count(),0)
+  assert.match(await assistant.innerText(),/部分修改已应用/)
+  assert.doesNotMatch(await assistant.innerText(),/已完成/)
+  assert.equal(result.steps.length,3)
+  assert.ok(result.steps[0]&&new Set(result.steps).size===1)
+  await assistant.getByRole('button',{name:'撤销',exact:true}).click()
+  await grid.evaluate(async()=>{
+    for(let i=0;i<60&&window.__genofficeDebug.univerAPI.getActiveWorkbook().getSheets().length>1;i++)
+      await new Promise(resolve=>setTimeout(resolve,50))
+  })
+  assert.equal((await check()).sheets.length,1)
+  console.log('PASS interrupted follow-up did not replay a write, undo removed only the new sheet')
+}

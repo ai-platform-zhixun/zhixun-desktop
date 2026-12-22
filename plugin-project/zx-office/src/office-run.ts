@@ -69,6 +69,8 @@ export class OfficeRun{
   }
   get system(){
     if(this.closed||this.blocked)return ''
+    if(this.sheet?.kind==='newSheets')return this.deps.rules+
+      '\n只在新建的工作表写入。先读取源表数据，再单独执行 add_sheet，随后用 get_workbook_context 查询新表 ID，使用该 ID 分批写入数据和公式。建表并不代表已写入内容，不得重复建表。'
     return (this.readOnly?'\n本轮只读，仅说明发现或建议，不修改文件。':'')+this.deps.rules
   }
   private allowed(name:string){

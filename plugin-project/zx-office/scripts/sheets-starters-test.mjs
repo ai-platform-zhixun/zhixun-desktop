@@ -109,6 +109,7 @@ export async function verifyStarters({page,app,grid,frame,out,live,click}){
 
 // Send an unmodified starter in a clean workbook, after explicitly pressing Enter.
 export async function verifyWeeklyPlan({page,frame,grid,out,click}){
+  if(process.argv.includes('--summary'))return verifySummary({page,frame,grid,out,click})
   const title=page.locator('.zx-book-title')
   const draft=frame.locator('.ai-composer textarea:visible').first()
   await frame.locator('.ai-starter').filter({hasText:'制定本周工作计划'}).click()
@@ -128,4 +129,37 @@ export async function verifyWeeklyPlan({page,frame,grid,out,click}){
   await Promise.all([click('另存为'),nativePicker(join(out,name))])
   await title.filter({hasText:name}).waitFor()
   console.log('PASS saved weekly plan',name)
+}
+
+async function verifySummary({page,frame,grid,out,click}){
+  const title=page.locator('.zx-book-title')
+  const draft=frame.locator('.ai-composer textarea:visible').first()
+  const source=[['类别','金额'],['办公',120],['差旅',80],['办公',30],['差旅',20]]
+  await grid.evaluate((_,data)=>{
+    const ws=window.__genofficeDebug.univerAPI.getActiveWorkbook().getActiveSheet()
+    ws.getRange('A1:B5').setValues(data)
+    window.addEventListener('zx-office-receipt',e=>{window.receipt=e.detail})
+  },source)
+  await frame.locator('.ai-starter').filter({hasText:'按类别汇总数据'}).click()
+  console.log('Summary request',await draft.inputValue())
+  await draft.press('Enter')
+  const busy=title.getByText('智询处理中')
+  await busy.waitFor()
+  await busy.waitFor({state:'hidden',timeout:200000})
+  await page.waitForTimeout(800)
+  const sheets=await grid.evaluate(()=>window.__genofficeDebug.univerAPI.getActiveWorkbook()
+    .getSheets().map(ws=>({name:ws.getSheetName(),values:ws.getRange('A1:F10').getValues(),formulas:ws.getRange('A1:F10').getFormulas()})))
+  console.log('Summary receipt',JSON.stringify(await grid.evaluate(()=>window.receipt)))
+  console.log('Summary answer',(await frame.locator('.ai-msg').allInnerTexts()).join(' ').slice(-450))
+  console.log('Summary workbook',sheets.map(ws=>[ws.name,ws.values.flat().filter(v=>v!=null),ws.formulas.flat().filter(Boolean)]))
+  assert.equal(sheets.length,2)
+  assert.deepEqual(sheets[0].values.slice(0,5).map(row=>row.slice(0,2)),source)
+  const cells=sheets[1].values.flat()
+  for(const value of [100,150,250])assert.ok(cells.includes(value),'Missing subtotal or total '+value)
+  assert.ok(sheets[1].formulas.flat().filter(Boolean).length>=3,'Expected recalculable subtotals and total')
+  assert.equal(await frame.locator('.ai-msg-undelivered').count(),0)
+  const name='summary-'+Date.now()+'.xlsx'
+  await Promise.all([click('另存为'),nativePicker(join(out,name))])
+  await title.filter({hasText:name}).waitFor()
+  console.log('PASS saved summary',name)
 }

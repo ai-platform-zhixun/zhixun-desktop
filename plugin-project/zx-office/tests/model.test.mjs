@@ -138,3 +138,37 @@ test('incomplete provider parameters explain that no tool ran without leaking th
   assert.match(result[0].error,/格式不完整/)
   assert.doesNotMatch(JSON.stringify(result),/private/)
 })
+
+test('a corrupt second call cannot dispatch the first call or expose arguments',async()=>{
+  const host={get:name=>name==='llm'?{async *stream(){
+    for(const [index,args] of ['{}','{"private"'].entries())
+      yield {type:'block-end',index,block:{type:'tool-call',name:'edit',id:String(index),arguments:args}}
+    yield {type:'finish',reason:{kind:'tool-calls'}}
+  }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+  const result=await Array.fromAsync(modelEvents(host,{system:'',messages:[],tools:[{name:'edit'}]},new AbortController().signal))
+  assert.deepEqual(result.map(x=>x.type),['error'])
+  assert.match(result[0].error,/格式不完整/)
+  assert.doesNotMatch(result[0].error,/private|正文/)
+})
+
+test('a truncated batch is not executed, even if an earlier operation finished',async()=>{
+  const host={get:name=>name==='llm'?{async *stream(){
+    yield {type:'block-end',index:0,block:{type:'tool-call',id:'1',name:'edit',arguments:'{}'}}
+    yield {type:'tool-call-delta',index:1,id:'2',name:'edit',argumentsDelta:'{"private"'}
+    yield {type:'finish',reason:{kind:'max-tokens'}}
+  }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+  const result=await Array.fromAsync(modelEvents(host,{system:'',messages:[],tools:[{name:'edit'}]},new AbortController().signal))
+  assert.deepEqual(result.map(x=>x.type),['error'])
+  assert.match(result[0].error,/上限/)
+})
+
+test('Excel arguments count as activity without publishing model parameters',async()=>{
+  const host={get:name=>name==='llm'?{async *stream(){
+    yield {type:'tool-call-delta',index:0,id:'1',name:'edit',argumentsDelta:'{"private":'}
+    yield {type:'finish',reason:{kind:'error',failure:{code:'MALFORMED_RESPONSE'}}}
+  }}:{currentSelection:()=>({provider:'host',model:'test'})}}
+  const result=await Array.fromAsync(modelEvents(host,{zxModelTurn:randomUUID(),system:'',messages:[],tools:[{name:'edit'}]},new AbortController().signal))
+  assert.deepEqual(result[0],{type:'ping',zxActivity:'arguments'})
+  assert.equal(result[1].errorCode,'malformed')
+  assert.doesNotMatch(JSON.stringify(result),/private/)
+})

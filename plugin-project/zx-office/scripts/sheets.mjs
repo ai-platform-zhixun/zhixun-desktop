@@ -12,6 +12,10 @@ const editor=source('editor')
 export function withSheets(file,code,replace,brand){
   if(file.includes('/apps/sheets/src/renderer/'))code=sheetSources(file,code,replace)
   const change=(from,to)=>{code=replace(code,from,to)}
+  if(file.endsWith('/apps/sheets/src/renderer/i18n/ai/zh.ts')){
+    change("aiWorkedSteps: '已完成 · {n} 个步骤'", "aiWorkedSteps: '操作记录 · {n} 个步骤'")
+    change("aiUndelivered: '未发送成功'", "aiUndelivered: '本轮未完成'")
+  }
   if(file.endsWith('/apps/sheets/src/renderer/WorkbookVisuals.tsx')){
     // The horizontal axis estimates Latin advances. Full-width category
     // labels need a complete em, including when we budget wrapped lines.
@@ -137,6 +141,19 @@ async function zxSyncNow(ctx: VisualSyncContext): Promise<void> {`)
     change('    void runChartDataSync(ctx)','    void runChartDataSync(ctx).catch(()=>ctx.setMessage("图表数据刷新失败，请核对来源后重试。"))')
   }
   if(file.endsWith('/apps/sheets/src/renderer/ai/workbook-readers.ts')){
+    // File metadata predates unsaved input. Include the same journal cells
+    // and bulk fills as aggregate_range without scanning the entire grid.
+    change('        const extent = lazySheetScreenExtent(state, sheet.getSheetId())', `        const id=sheet.getSheetId()
+        const extent=lazySheetScreenExtent(state,id)??{rows:0,columns:0}
+        for(const cell of state.editJournal.cells.get(id)?.values()??[]){
+          if(!cell.hasValue)continue
+          extent.rows=Math.max(extent.rows,cell.row+1)
+          extent.columns=Math.max(extent.columns,cell.column+1)
+        }
+        for(const fill of state.editJournal.bulkConstantFills.get(id)??[]){
+          extent.rows=Math.max(extent.rows,fill.endRow+1)
+          extent.columns=Math.max(extent.columns,fill.endColumn+1)
+        }`)
     // Default reads and the context's sheetId must agree with the frozen selection.
     change("  if (state) {\n    const worksheet = workbook?.getActiveSheet()\n    if (!workbook || !worksheet)",`  if (state) {
     const worksheet = frozen ? workbook?.getSheetBySheetId(frozen.sheetId) : workbook?.getActiveSheet()
@@ -213,6 +230,14 @@ export async function zxWaitForSaveCalculation(runtime: UniverRuntime): Promise<
       zxResetBookChat()
       setPrompt('')
     }`)
+    // On a failed continuation the model context is rolled back, but the
+    // workbook is not. Never offer a replay of an already applied batch.
+    change('        onError: (error) => {\n          setMessage(error)',`        onError: (error) => {
+          const applied=runMutatedRef.current
+          if(applied)error='部分修改已应用，后续操作未完成。'+error+' 请核对修改明细，继续处理剩余内容或撤销。'
+          setMessage(error)`)
+    change("                next[i] = { ...entry, undelivered: true }",
+      "                if(!applied)next[i] = { ...entry, undelivered: true }")
     // After an edit the terminal answer comes from the workbook. Do not
     // stream speculative recalculations while that read-back is pending.
     change('        onText: (text) => {','        onText: (text) => {\n          if(runMutatedRef.current)return')

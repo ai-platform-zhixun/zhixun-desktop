@@ -227,7 +227,14 @@ export function zxAlignMarkupPaper(wrap: HTMLElement, zoom: number) {
     change('trackChangesRef.current ? { author: aiRevisionAuthor() } : undefined',
       "trackChangesRef.current || editorRef.current.storage.aiScopeGuard.review ? { author:'智询', zxTurn: zxTurn.current } : undefined")
   }
+  if (file.endsWith('/editor/revision-filters.ts')) {
+    code+= '\n'+readFileSync(new URL('../src/review-format.ts',import.meta.url),'utf8')
+    after('  excerpt: string','  formatChange?: string')
+    after('    index,', "    formatChange: rev.kind === 'rPrChange' && !rev.story ? formatSummary(doc.nodeAt(rev.from)?.marks ?? []) : undefined,")
+  }
   if (file.endsWith('/components/ReviewingPane.tsx')) {
+    change('      {e.excerpt && <div className="review-row-text">{e.excerpt}</div>}',`      {e.formatChange && <div className="review-row-text">{e.formatChange}</div>}
+      {e.excerpt && <div className="review-row-text">{e.excerpt}</div>}`)
     // Keep the upstream summary, author legend, ReviewRow and keyboard controls.
     after('export function ReviewingPane({', '  zxDoc, onZxReview,')
     after('  entries: ReviewEntry[]', '  zxDoc: ZxDoc | null\n  onZxReview: ZxReview')

@@ -26,6 +26,10 @@ export function withOfficeRun(file,source,replace){
       this.handle = this.options.transport.stream(`)
   change('            this.toolCalls.push(call)',`            this.zxMinutes?.mark('arguments')
             this.toolCalls.push(call)`)
+  // Retry only the current transport turn, before any of its calls were dispatched.
+  change('          onError: (error) => {','          onError: (error, code) => {')
+  change('              error.includes(TOOL_ARGS_DROP_MARK) &&',
+    "              (error.includes(TOOL_ARGS_DROP_MARK) || code==='malformed') &&")
   change('            if ((retryEmpty || retryDrop) && !this.cancelled) {',`            if(this.zxMinutes)error=this.zxMinutes.end(/超时|timeout/i.test(error)?'timeout':'failed')
             if (!this.zxMinutes && (retryEmpty || retryDrop) && !this.cancelled) {`)
   change('    const toolCalls = this.toolCalls',`    const toolCalls = this.toolCalls
@@ -52,7 +56,8 @@ export function withOfficeRun(file,source,replace){
 
     // Bad-input retries hit the cap:`)
   change('          messages: [...this.history],','          zxModelTurn: this.zxModelTurn,\n          messages: [...this.history],')
-  change('            this.options.skill.systemPrompt +',`            this.options.skill.systemPrompt + (this.zxRun?.system??'') +`)
+  change('            this.options.skill.systemPrompt +',`            this.options.skill.systemPrompt + (this.zxRun?.system??'') +
+            (retriesUsed?'请基于已执行的工具结果继续，只提交下一步未完成的操作，参数使用完整 JSON 对象并缩小批次。':'') +`)
   change('tools: this.finalizing ? [] : this.options.skill.tools,',
     'tools: this.finalizing ? [] : this.zxRun ? this.zxRun.offer(this.options.skill.tools) : this.options.skill.tools,')
   change('          skill.executeTool(call, this.abortController?.signal),',`          this.zxRun

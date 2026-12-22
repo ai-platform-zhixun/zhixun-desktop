@@ -20,7 +20,7 @@ type Call = { id:string; name:string; input:Record<string,unknown> }
 type Turn = {role:'user';text:string;images?:unknown[]} |
   {role:'assistant';text:string;reasoning?:string;toolCalls?:Call[]} |
   {role:'tool';results:{id:string;output:string;isError?:boolean}[]}
-type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:Assessment}
+type Request = {system:string;messages:Turn[];tools?:Tool[];maxTokens?:number;zxModelTurn?:string;zxRun?:string;zxSlides?:boolean;zxSelectionOnly?:boolean;zxNoHistory?:boolean;zxAssessment?:Assessment}
 type WordLookup=Pick<WordSessions,'modelContext'>&Partial<Pick<WordSessions,'assessmentProgress'|'editorModel'>>
 const blocked = new Set(['web_search','image_search','analyze_media','insert_image','generate_image','create_document'])
 const textBlock = (text:string) => ({type:'text' as const,text})
@@ -46,16 +46,18 @@ function history(messages:Turn[],target:Target) {
 
 // Provider messages may contain request content. Only expose classified failures and HTTP status.
 function modelFailure(code:string,status?:number) {
-  const reason=status===401||status===403?'模型访问被拒绝，请检查账号权限。':
-    status===429?'模型请求受限，请稍后重试。':
+  const reason=status===401||status===403||/^(AUTH|ACCOUNT_SIGN_IN_REQUIRED|ACCOUNT_TOKEN_INVALID|INVALID_CREDENTIAL|MISSING_CREDENTIAL)$/.test(code)?'模型访问被拒绝，请检查账号权限。':
+    status===404||/^(UNKNOWN_MODEL|MODEL_UNSUPPORTED|INVALID_MODEL_INFO|INVALID_CONFIG|NO_ADAPTER)$/.test(code)?'当前模型或服务地址不可用，请核对模型设置或重新选择。':
+    status===429||code==='RATE_LIMIT'?'模型请求受限，请稍后重试。':
     status && status>=500?'模型服务暂时不可用。':
-    code==='MALFORMED_RESPONSE'?'模型返回的操作格式不完整，请核对正文后重试。':
-    /context|length/i.test(code)?'内容超过模型上限，请精简材料或减少页数。':
+    code==='MALFORMED_RESPONSE'?'模型返回的操作格式不完整，本批未执行。':
+    code==='EMPTY_RESPONSE'?'模型未返回内容，请稍后重试。':
+    /context|length/i.test(code)?'内容超过模型上限，请精简材料或缩小处理范围。':
     /timeout|timed_out/i.test(code)?'模型服务响应超时。':
     /abort/i.test(code)?'模型服务中止了本次请求。':
-    /network|connect|fetch/i.test(code)?'模型连接中断，请检查连接。':'模型未能完成本次请求。'
-  return {type:'error',error:reason+(status?' (HTTP '+status+')':''),
-    retryable:status===429||!!(status&&status>=500)||/timeout|timed_out|network|connect|fetch/i.test(code)}
+    /network|connect|fetch|stream_closed|transport/i.test(code)?'模型连接中断，请检查连接。':'模型未能完成本次请求。'
+  return {type:'error',...(code==='MALFORMED_RESPONSE'&&!status?{errorCode:'malformed'}:{}),error:reason+(status?' (HTTP '+status+')':''),
+    retryable:status===429||!!(status&&status>=500)||/timeout|timed_out|network|connect|fetch|stream_closed|transport/i.test(code)}
 }
 
 // Session routing, memory and model selection are resolved on the host, never from editor settings.
@@ -113,7 +115,6 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
     name:t.name,description:t.description,parameters:t.inputSchema
   }))
   const calls=new Map<number,{id:string;name:string;arguments:string}>()
-  const completed=new Set<number>()
   const deltas=new Set<number>()
   let stopReason='stop'
   let finished=false
@@ -163,14 +164,13 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
       deltas.add(chunk.index)
       yield {type:chunk.type==='text-delta'?'delta':'reasoning',text:chunk.text}
     } else if(chunk.type==='tool-call-delta') {
-      if((input.zxSlides||input.zxRun)&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
+      if((input.zxSlides||input.zxRun||input.zxModelTurn)&&chunk.argumentsDelta.trim()) yield {type:'ping',zxActivity:'arguments'}
       const old=calls.get(chunk.index)
       calls.set(chunk.index,{name:chunk.name||old?.name||'',id:chunk.id||old?.id||'',arguments:(old?.arguments??'')+chunk.argumentsDelta})
     } else if(chunk.type==='block-end') {
       const b=chunk.block
       if(b.type==='tool-call') calls.set(chunk.index,b)
       if(!deltas.has(chunk.index) && (b.type==='text'||b.type==='reasoning')) yield {type:b.type==='text'?'delta':'reasoning',text:b.text}
-      completed.add(chunk.index)
     } else if(chunk.type==='finish') {
       if(chunk.reason.kind==='error'||chunk.reason.kind==='aborted'){
         const failure=chunk.reason.failure
@@ -189,18 +189,31 @@ async function* singleTurn(host:ModelHost|undefined,input:Request, signal:AbortS
     yield {type:'error',zxTruncated:true,error:'本批模型输出达到上限，未提交编辑。请缩小本轮填写或核对范围。'}
     return
   }
-  for(const [index,call] of calls) {
-    if(!tools.some(t=>t.name===call.name)||!call.id) throw Error('unexpected tool')
-    if(!completed.has(index) && stopReason==='max_tokens') continue
+  // The editor executes a batch only after all calls are complete. Never
+  // pass the first edit through when the next one is truncated or invalid.
+  if(stopReason==='max_tokens'&&calls.size){
+    yield {type:'error',error:'模型输出达到上限，本批未执行。请缩小处理范围。'}
+    return
+  }
+  if(!calls.size&&stopReason==='tool_calls'){
+    yield modelFailure('MALFORMED_RESPONSE')
+    return
+  }
+  const batch:Call[]=[]
+  const ids=new Set<string>()
+  for(const call of calls.values()){
     let args
-    try{args=JSON.parse(call.arguments||'{}')}catch(error){
-      if(!input.zxAssessment)throw error
-      yield {type:'error',zxTruncated:true,error:'模型返回的字段不完整，未提交编辑。'}
+    try{args=JSON.parse(call.arguments||'{}')}catch{args=null}
+    if(!tools.some(t=>t.name===call.name)||!call.id||ids.has(call.id)||
+      !args||Array.isArray(args)||typeof args!=='object'){
+      yield input.zxAssessment?{type:'error',zxTruncated:true,error:'模型返回的字段不完整，未提交编辑。'}:
+        modelFailure('MALFORMED_RESPONSE')
       return
     }
-    if(!args||Array.isArray(args)||typeof args!=='object') throw Error('tool arguments')
-    yield {type:'tool-call',toolCall:{id:call.id,name:call.name,input:args}}
+    ids.add(call.id)
+    batch.push({id:call.id,name:call.name,input:args})
   }
+  for(const toolCall of batch)yield {type:'tool-call',toolCall}
   yield {type:'done',stopReason}
 }
 
@@ -218,7 +231,7 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
     const signal=controller.signal
     let slides=false,assessment=false
     const deadline=setTimeout(()=>{
-      if(slides&&!res.destroyed&&res.headersSent&&!res.writableEnded)
+      if(!res.destroyed&&res.headersSent&&!res.writableEnded)
         res.end(JSON.stringify({type:'error',error:'连续 3 分钟未收到模型进展，请重试。',retryable:false})+'\n')
       controller.abort()
     },180_000)
@@ -248,7 +261,7 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       }
       for await (const event of modelEvents(host,input,signal,words,fixed)) {
         signal.throwIfAborted()
-        if((slides||assessment) && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
+        if((slides||assessment||kind==='sheets') && (event.type==='tool-call'||('zxActivity' in event&&event.zxActivity==='arguments')||
           ('text' in event && event.text?.trim()))){
           deadline.refresh()
           // A large report can outlive the session's ten-minute inactivity timer.
@@ -262,10 +275,9 @@ export async function startModelBridge(host?:ModelHost,words?:WordLookup) {
       }
     } catch (error) {
       if(!res.destroyed&&!res.writableEnded) {
-        const failure=slides||assessment ? error instanceof SyntaxError ?
-          {type:'error',error:'模型返回的工具参数格式不完整。'} :
-          modelFailure(error instanceof Error?error.name:'unknown') :
-          {type:'error',error:'智询模型调用失败，请检查默认模型及连接。'}
+        const code=error instanceof Error&&'code' in error&&typeof error.code==='string'?error.code:
+          error instanceof SyntaxError?'MALFORMED_RESPONSE':error instanceof Error?error.name:'unknown'
+        const failure=modelFailure(code)
         res.write(JSON.stringify(failure)+'\n')
       }
     } finally { clearTimeout(deadline);res.end() }

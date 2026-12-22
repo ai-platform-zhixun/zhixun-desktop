@@ -456,6 +456,10 @@ export async function verifyTurn({app,page,frame,editor,composer,click,recent,ou
   assert.equal(await editor.innerText(),before)
   assert.deepEqual([...new Set(await count())],['人工编辑'])
   await manual.waitFor()
+  assert.deepEqual(await editor.evaluate(el=>({
+    focus:CSS.highlights.has('zx-review'),
+    flagged:el.editor.state.doc.children.some(node=>node.attrs.aiChanged)
+  })),{focus:false,flagged:false})
   await capture('accepted')
   const saved=await save()
   assert.doesNotMatch(saved,/zxTurn|<w:(?:ins|del)\b[^>]*w:author="智询"/)

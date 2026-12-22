@@ -20,7 +20,7 @@ export function protectWriting(file, source, replace) {
     // longer IPC watchdog for lost events, without imposing a total deadline.
     change('export interface IpcTransportOptions<S> {','export interface IpcTransportOptions<S> {\n  zxSlides?: boolean')
     change('const settle = () => {', `const zxReport = globalThis.zxWordRun && request.tools?.some(t=>t.name==='fill_assessment')
-      const trackProgress = options.zxSlides || !!globalThis.zxWordRun
+      const trackProgress = options.zxSlides || !!request.zxModelTurn || !!globalThis.zxWordRun
       const zxAssessmentReview = globalThis.zxWordRun && globalThis.zxNoHistory && !request.tools?.length && request.system?.includes('为技术架构委员会起草会前评估')
       const deadline = options.zxSlides || zxReport ? undefined : setTimeout(expire, zxAssessmentReview ? 900_000 : 180_000)
       function expire() {
@@ -43,6 +43,8 @@ export function protectWriting(file, source, replace) {
           if (chunk.text?.trim()) armSilence()`)
     change("if (chunk.type === 'reasoning') {\n          armSilence()",`if (chunk.type === 'reasoning') {
           if (trackProgress && chunk.text?.trim()) armSilence()`)
+    change('                      : (chunk.error ?? options.unknownErrorText()),',
+      '                      : (chunk.error ?? options.unknownErrorText()),\n            chunk.errorCode,')
     // Ignore legacy usage messages explicitly. Unknown events reset the idle timer.
     change(`if (chunk.type === 'usage') {
           armSilence()
@@ -165,7 +167,11 @@ export function protectWriting(file, source, replace) {
           }
           if (lastMutation.current && lastMutation.current !== editorRef.current.state.doc)
             concurrentEdit.current = true`)
-  append('            if (!trackChangesRef.current) clearAiHighlights(true)\n          }', `          if (execution.mutated) {
+  // A temporary paragraph flag is independent of native pending revisions.
+  replaceSection('            // tracking off: accept immediately', '          // mind maps ride', `            clearAiHighlights(true)
+          }
+`)
+  append('            clearAiHighlights(true)\n          }', `          if (execution.mutated) {
             unsafeReplay.current = true
             lastMutation.current = editorRef.current.state.doc
             if (runSnapshotRef.current && !concurrentEdit.current)

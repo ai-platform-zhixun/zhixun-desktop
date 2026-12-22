@@ -87,17 +87,17 @@
 
 @media screen {
   ::highlight(zx-review) {
-    background-color: #ffdf7d;
+    background-color: #dbeafe;
     color: #172338;
   }
   .rev-balloon .doc-del-marker.zx-review-marker {
-    border-left-color: #ad5800;
-    box-shadow: 0 0 0 3px #ffca52;
+    border-left-color: #497dcc;
+    box-shadow: 0 0 0 2px #8bb8ff;
   }
   .app .rev-bubble.zx-review-bubble {
-    background: #ffdf7d;
+    background: #dbeafe;
     color: #172338;
-    outline: 2px solid #d99119;
+    outline: 1px solid #6997dd;
     outline-offset: 2px;
   }
   .app .rev-bubble.zx-review-bubble :is(.rev-bubble-when, .rev-bubble-author, .rev-bubble-text) {

@@ -29,6 +29,10 @@ export async function verifySheets({page,app,out,click,service,origin,restartHom
       const {verifySources}=await import('./sheets-sources-test.mjs')
       return await verifySources({page,frame,grid,title,out,click,live,app})
     }
+    if(process.argv.includes('--writeback')){
+      const {verifyInterruptedBatch}=await import('./sheets-authority-test.mjs')
+      return verifyInterruptedBatch({frame,grid,title})
+    }
     if(process.argv.includes('--authority')){
       const {verifySheetAuthority}=await import('./sheets-authority-test.mjs')
       return await verifySheetAuthority({page,frame,grid,title,out,click,live})
