@@ -214,5 +214,5 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | K156 | D03 P01 P02 P04 P05 P07 | Bundle | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | Four original host ranges exclude the target and sidebar imports moved. Test the derived bundles separately and retain the originals |
 | K157 | P11 | Optional | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | Bind a native registry only for the project or gallery agent. Recheck access across sessions |
 | K158 | P12 U03 | Optional | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | Release the React 19 graph reference so the view can mount again |
-| K159 | P13 U02 | Optional | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | Admit the new Host for governance. Recheck existing records and isolation |
-| K160 | P14 | Optional | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | Admit the new Host for ontology. Verify the offline Windows worker separately |
+| K159 | P13 U02 | Optional | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | Run Governance with pinned Worktable 0.1.13 on the new Host. Recheck existing records and isolation |
+| K160 | P14 | Optional | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | Run Ontology with pinned Worktable 0.1.13 on the new Host. Verify the offline Windows worker separately |

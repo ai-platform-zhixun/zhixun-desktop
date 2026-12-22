@@ -1,5 +1,7 @@
 # 业务本体工作台开发与验收
 
+[桌面 0.3.0-rc.2 升级复测](../../../docs/zhixun-alignment/desktop-rc2.zh.md)　独立候选通过 scripts/zhixun-workbench-manifest.mjs 校验并复用容器 0.1.13 的冻结归档，保留正式预装 0.1.12。单独加入 zx-data-workbench 后 7 个插件及 11 个归档通过布局、宿主导入和客户端入口验证。未完成新版 Windows 安装验收。
+
 [产品需求](DATA-WORKBENCH-PRD.md) · Windows 开发验证 · 非预装插件
 
 ## 服务端方案的客户端封装计划

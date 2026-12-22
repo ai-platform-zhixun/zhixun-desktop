@@ -395,6 +395,7 @@
   upstreamIssue: 智询本地需求 C01，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。旧预设会话保留消息，重启后不出现被停用入口；检查隔离环境网络请求
   tests:
+    - apps/cli/tests/web-agent-presets.e2e.ts
     - packages/boot/app-boot/tests/profile.spec.ts
     - packages/boot/config-editor/tests/profile-rows.spec.ts
   paths:
@@ -671,6 +672,7 @@
   upstreamIssue: 智询本地需求 T02，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。按不同宿主分别检查启动和旧工作区，不能用本组测试代替浏览器联调
   tests:
+    - apps/web/tests/enterprise-workspace-migration.e2e.ts
     - packages/client/web/tests/boot-page.client.spec.ts
     - scripts/client-bundle-purity.spec.ts
   paths:

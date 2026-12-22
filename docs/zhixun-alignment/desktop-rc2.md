@@ -51,7 +51,7 @@ Before `pnpm.cmd run package:desktop:win:x64:pilot` prepare Electron 44.11.5, No
 
 ## Integrated preview variants
 
-Prepare Skills Manager 0.1.3 and offline dependencies, then run npm.cmd run pack:release in Code Workbench and Visual Workbench. Both previews add those workbenches. The integrated preview retains the pilot Office and Worktable versions. The frozen variant also needs the original Office 0.30.0 and Worktable 0.1.13 archives. Do not substitute later shared builds. Host import and client entry checks do not exercise rendering or user actions.
+Prepare Skills Manager 0.1.3 and offline dependencies, then run npm.cmd run pack:release in Code Workbench and Visual Workbench. Both previews add those workbenches. The integrated preview retains the pilot Office and Worktable versions. The frozen variant also needs the original Office 0.30.0 and Worktable 0.1.13 archives. Do not substitute later shared builds. Each variant passed layout, Host import and client entry checks for eight plugins and thirteen archives. These checks do not exercise rendering or user actions.
 
 ```powershell
 $folder = Join-Path $PWD 'apps/desktop/.desktop-build/integration-evidence'
@@ -67,8 +67,14 @@ try {
 }
 ```
 
+## Host and browser regression
+
+- Run `pnpm.cmd exec vitest run --retry 0 --config vitest.e2e.config.ts apps/cli/tests/web-agent-presets.e2e.ts`. All 55 checks passed, covering enterprise Standard mode, branded prompts, managed model selection, new sessions, switching and Host restart. No live model calls were made. Desktop uses its own remote-config dependency. Tests distinguish PowerShell and Bash and use a synthetic value for search registration.
+- Run `pnpm.cmd run build:web`, set `DSH_PLAYWRIGHT_EXECUTABLE_PATH` to an existing browser and `DSH_SNAPSHOT=replay`, then run `pnpm.cmd exec vitest run --config vitest.web.config.ts apps/web/tests/enterprise-workspace-migration.e2e.ts`. Both legacy directory cases passed with the local Chromium build 1217 against the Desktop repository test frontend.
+- In Governance run `npm.cmd run pack:offline` and `npm.cmd run verify:pilot`. For Ontology run `npm.cmd run pack:release` and `npm.cmd run pilot`. Set `DSH_DESKTOP_PLUGINS_MANIFEST` to the respective output plugins.json and run `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-governance` from the repository root or use `--workbench=zx-data-workbench`. Each manifest passed layout, Host import and client entry checks for seven plugins and eleven archives. Start a fresh shell before checking the default pilot.
+
 ## Acceptance status
 
-All eight build gates and five type checks passed. Across 91 files, 2,693 tests passed and seven were skipped. The 25 patch groups cover 440 paths. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.
+All eight build gates and five type checks passed. Across 91 files, 2,693 tests passed and seven were skipped. The 25 patch groups cover 440 paths. Desktop scripts passed 31 checks and skipped three. Office and Worktable passed offline installation, reinstallation, session isolation and legacy retention. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.
 
 On Windows the Web source replay, 575 tests, type check and build passed. Desktop compiled. See individual plugin READMEs for tests. Suites overlap. Windows installer, employee login, real office applications, light and dark themes, window sizes, internal models and production browser access to Linux remain pending. Record evidence separately against the [parity cases](parity-cases.md) before confirming feature equivalence. Unreleased.

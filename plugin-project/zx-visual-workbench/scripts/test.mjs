@@ -252,4 +252,7 @@ execFileSync(process.execPath, ['--test', ...files.map(file => join(work, file))
   stdio: 'inherit',
   env: { ...process.env, NODE_PATH: [reactModules, join(worktree, 'node_modules')].join(delimiter) },
 })
+execFileSync(process.execPath, [join(pluginRoot, 'scripts/validate-templates.mjs')], {
+  cwd: pluginRoot, stdio: 'inherit', windowsHide: true,
+})
 console.log('tests passed:', files.join(', '))

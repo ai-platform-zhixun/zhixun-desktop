@@ -12,12 +12,15 @@ import { assertOfflinePlugin } from '../../apps/desktop/scripts/prepare-package-
 
 const root = resolve(import.meta.dirname, '../..')
 const version = JSON.parse(readFileSync(join(root, 'apps/cli/package.json'), 'utf8')).version
-const custom = process.argv.includes('--integrated')
+const workbench = process.argv.find(arg => arg.startsWith('--workbench='))?.slice('--workbench='.length)
+const custom = process.argv.includes('--integrated') || workbench !== undefined
 if (custom) {
-  const { previewManifest } = await import('../zhixun-preview-manifest.mjs')
   const path = process.env.DSH_DESKTOP_PLUGINS_MANIFEST
-  assert(path, 'Provide the generated integrated preview manifest')
-  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), await previewManifest({ frozen: process.argv.includes('--frozen') }))
+  assert(path, 'Provide the generated preview manifest')
+  const expected = workbench !== undefined
+    ? await (await import('../zhixun-workbench-manifest.mjs')).workbenchManifest(workbench)
+    : await (await import('../zhixun-preview-manifest.mjs')).previewManifest({ frozen: process.argv.includes('--frozen') })
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), expected)
 } else {
   assert(!process.env.DSH_DESKTOP_PLUGINS_MANIFEST, 'Run against the default pilot manifest')
 }
@@ -48,6 +51,9 @@ try {
         const cwd = join(modules, manifest.name)
         mkdirSync(cwd, { recursive: true })
         x({ file: archive, cwd, sync: true, strip: 1, strict: true })
+        if (archive === plugin.tarball) {
+          for (const file of plugin.files) assert(existsSync(join(cwd, file)), plugin.name + ' missing ' + file)
+        }
       }
     }
   }, { custom })

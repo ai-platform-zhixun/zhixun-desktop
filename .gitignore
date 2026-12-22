@@ -74,6 +74,7 @@ native/system/test/bin/
 /plugin-project/*/dist/
 /plugin-project/*/release/
 /plugin-project/*/.zx-mnemon-stage-*/
+/plugin-project/zx-visual-workbench/.tmp-test/
 !/.vscode/
 /.vscode/*
 !/.vscode/launch.json

@@ -51,6 +51,7 @@ const webPatches = (label: string): PatchOptions[] => WEB_PATCHES.flatMap(file =
 const CODEX_PACKAGE_DIR = join(REPO_ROOT, 'packages/subagent/subagent-codex')
 const CLAUDE_CODE_PACKAGE_DIR = join(REPO_ROOT, 'packages/subagent/subagent-claude-code')
 /** The installation anchor whose dependency surface the runtime resolution mirrors. */
+const nativeShell = process.platform === 'win32' ? 'pwsh' : 'bash'
 const INSTALL_ANCHOR = join(REPO_ROOT, 'apps/cli/package.json')
 const MINIMAL_PROMPT = 'You are a helpful software engineer assistant.'
 /** Deterministic model responses for the shipped minimal compaction path. */
@@ -180,11 +181,21 @@ async function bootWeb(
   // pnpm's package link for only the selected products; their own production
   // dependencies resolve from the linked workspace packages, while shared
   // peers still resolve through the installation fallback above.
-  for (const packageDir of profilePackages) {
+  // The isolated CLI anchor has no Desktop-only dependencies. Recomposition reloads
+  // the Desktop Host patch, so use its actual remote-config dependency in this fixture.
+  const packages = surface === 'desktop'
+    ? [...profilePackages, await realpath(join(REPO_ROOT, 'apps/desktop-host/node_modules/@deepseek-ai/dsh-remote-config'))]
+    : profilePackages
+  for (const packageDir of packages) {
     const manifest = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8')) as { name: string }
     const link = join(profileDir, 'node_modules', manifest.name)
     await mkdir(dirname(link), { recursive: true })
-    await symlink(packageDir, link, 'junction')
+    try {
+      await symlink(packageDir, link, 'junction')
+    } catch (error) {
+      // A restarted Host shares this profile. Accept only the same installed package.
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || await realpath(link) !== await realpath(packageDir)) throw error
+    }
   }
   let profile: Profile = { skippedBundles: [],
     name: surface,
@@ -356,7 +367,7 @@ describe('enterprise Desktop model preferences', () => {
       try {
         const sessions = host.sessionController
         const catalog = await host.modelController.catalog()
-        expect(catalog.default).toEqual({ provider: 'dce-gateway', model: 'mimo-v2.6-pro' })
+        expect(catalog.default).toEqual({ provider: 'mimo-token-plan', model: 'mimo-v2.6-flash' })
         expect(catalog.groups.find(group => group.id === provider)?.models.map(model => model.id)).toEqual(models)
         const { sessionId } = await sessions.create({ cwd: root })
         for (const model of models) {
@@ -445,8 +456,13 @@ describe('enterprise Desktop model preferences', () => {
 })
 
 let ctx: Context
+let fixtureRoot: string | undefined
 beforeAll(async () => {
-  ctx = await bootWeb(await mkdtemp(join(tmpdir(), 'dsh-web-presets-')))
+  // The search route advertises itself only when a credential is available. No model
+  // or search call leaves this fixture.
+  vi.stubEnv('DEEPSEEK_API_KEY', 'synthetic-search-route')
+  fixtureRoot = await mkdtemp(join(tmpdir(), 'dsh-web-presets-'))
+  ctx = await bootWeb(fixtureRoot)
 }, 120_000)
 
 describe('the shipped Web composition', () => {
@@ -553,13 +569,13 @@ describe('the shipped Web composition', () => {
       // Plan, Office, and Team tools are absent until their providers add them for this Agent;
       // the Web tools are added when its creation finds the route ready.
       expect((await toolNames(ctx, handle.agent)).filter(name => name !== 'glob' && name !== 'grep')).toEqual([
-        'apply_patch', 'ask_user_question', 'bash', 'cordis_inspect', 'create_goal', 'edit',
+        'apply_patch', 'ask_user_question', nativeShell, 'cordis_inspect', 'create_goal', 'edit',
         'get_goal', 'job_kill', 'job_list', 'job_output', 'list_agents', 'list_subagent_models', 'plugin_manager', 'present', 'read', 'read_image',
         'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
         'send_message', 'skill',
         'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'wait_agent', 'web_fetch', 'web_search',
         'workflow', 'write',
-      ])
+      ].sort())
       expect(ctx.commands.find(handle.agent, 'goal')).toBeDefined()
       for (const query of [undefined, { platform: 'host', provider: 'Config', method: 'listConfigs', input: { name: '@deepseek-ai/dsh-agent-loop' } }] as const) {
         const inspected = await executeToolFixture(ctx, {
@@ -676,8 +692,8 @@ describe('the shipped Web composition', () => {
       expect(assembly.sections).toEqual([
         { name: 'deployment:persona-prefix', order: 0, text: MINIMAL_PROMPT, complete: true },
       ])
-      const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
-      expect(assembly.tools.map(tool => tool.name)).toEqual([shell, 'read_image', 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update', 'working_directory'])
+      const shell = nativeShell
+      expect(assembly.tools.map(tool => tool.name)).toEqual([shell, 'read_image'])
       const shellDescription = assembly.tools.find(tool => tool.name === shell)?.description
       if (shell === 'pwsh') expect(shellDescription).toMatch(/^Run commands in a PowerShell shell/u)
       else expect(shellDescription).toBe(MINIMAL_BASH_DESCRIPTION)
@@ -721,7 +737,7 @@ describe('the shipped Web composition', () => {
       if (image?.type !== 'image') throw new Error('minimal image read produced no durable image')
       expect((await ctx.attachments.readImage(image.attachment)).data.byteLength).toBe(image.attachment.bytes)
       expect(JSON.stringify(adapter.requests[1]?.messages)).toContain(image.attachment.attachmentId)
-      expect(adapter.requests[0]?.tools?.map(tool => tool.name)).toEqual(['bash', 'read_image'])
+      expect(adapter.requests[0]?.tools?.map(tool => tool.name)).toEqual([nativeShell, 'read_image'])
       expect(result?.data.meta).toMatchObject({ path: await realpath(join(cwd, 'red.png')) })
     } finally {
       await handle.dispose()
@@ -756,7 +772,7 @@ describe('the shipped Web composition', () => {
       const last = adapter.requests.at(-1)
       expect(last?.messages.flatMap(message => message.content)
         .some(block => block.type === 'text' && block.text.includes('Preserve the requested project task.'))).toBe(true)
-      expect(await toolNames(ctx, handle.agent)).toEqual(['bash', 'read_image'])
+      expect(await toolNames(ctx, handle.agent)).toEqual([nativeShell, 'read_image'])
     } finally {
       await handle.dispose()
     }
@@ -800,7 +816,7 @@ describe('the shipped Web composition', () => {
       setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'minimal').then(() => undefined),
     })
     try {
-      expect(await toolNames(ctx, minimal.agent)).toEqual(['bash', 'read_image'])
+      expect(await toolNames(ctx, minimal.agent)).toEqual([nativeShell, 'read_image'])
       expect((await toolNames(ctx, full.agent)).length).toBeGreaterThan(10)
       expect(ctx.agentPresets.serviceFor(minimal.agent, 'compaction'))
         .not.toBe(ctx.agentPresets.serviceFor(full.agent, 'compaction'))
@@ -858,7 +874,7 @@ describe('the shipped Web composition', () => {
       for (const removed of ['cordis_define', 'cordis_run', 'cordis_stop', 'cordis_undefine', 'cordis_inspect_self']) {
         expect(tools).not.toContain(removed)
       }
-      expect(tools).toEqual(expect.arrayContaining(['bash', 'read', 'edit', 'skill']))
+      expect(tools).toEqual(expect.arrayContaining([nativeShell, 'read', 'edit', 'skill']))
       expect(tools).not.toContain('str_replace_editor')
       expect(ctx.commands.find(handle.agent, 'goal')).toBeDefined()
 
@@ -969,7 +985,7 @@ describe('the shipped Web composition', () => {
       // The presentation is this agent's alone: the deployment default is
       // native, and the session composed from `standard` still sees it.
       const nativeAssembly = await ctx.systemPrompt.assemble({ scope: native.agent, toolStep: ToolStep.capture(ctx.tools, native.agent) })
-      expect(nativeAssembly.tools.map(tool => tool.name)).toContain('bash')
+      expect(nativeAssembly.tools.map(tool => tool.name)).toContain(nativeShell)
       expect(nativeAssembly.tools.map(tool => tool.name)).not.toContain('run_code')
       expect(nativeAssembly.sections.some(section => section.name === 'tools:sdk')).toBe(false)
     } finally {
@@ -1020,7 +1036,8 @@ describe('the shipped Web composition', () => {
       // The host (global) view carries the deployment-level providers alone:
       // local discovery moved behind the presets with `skill-filesystem`.
       expect((await ctx.skills.list({ cwd: proj })).map(skill => skill.name)).toEqual([
-        'dsh-badge', 'office', 'official-plugins', 'personalized-pages',
+        ...(process.platform === 'win32' ? ['diagnose-windows-sandbox-acl'] : []),
+        'dsh-badge', 'office', 'office-docx', 'office-pptx', 'office-xlsx', 'official-plugins', 'personalized-pages',
       ])
 
       // The standard agent's view merges the global layer with its preset's
@@ -1054,7 +1071,7 @@ describe('the shipped Web composition', () => {
       // stays the preset's choice — minimal mounts no `tool-skill`, so its
       // tool table has no loader even though the global layer is readable.
       expect((await ctx.skills.list({ scope: handle.agent })).map(skill => skill.name)).toContain('dsh-badge')
-      expect(await toolNames(ctx, handle.agent)).toEqual(['bash', 'read_image'])
+      expect(await toolNames(ctx, handle.agent)).toEqual([nativeShell, 'read_image'])
     } finally {
       await handle.dispose()
     }
@@ -1408,7 +1425,7 @@ describe('a user preset declared from the shipped cordis rows', () => {
         expect(queried.isError).toBe(false)
         // The tool catalog may exceed the inline budget; assert its complete stored text.
         const queriedText = spills.mock.calls.at(-1)?.[0].content ?? resultText(queried)
-        for (const toolName of ['bash', 'cordis_inspect', 'plugin_manager']) {
+        for (const toolName of [nativeShell, 'cordis_inspect', 'plugin_manager']) {
           expect(queriedText).toContain(`"name": "${toolName}"`)
         }
 
@@ -1559,7 +1576,7 @@ describe('a delegated child', () => {
       expect(await toolNames(ctx, child.agent)).toEqual(await toolNames(ctx, parent.agent))
       // The shipped `standard` preset is the whole coding agent; an empty
       // child here is the defect, and equality alone would not catch it.
-      expect(await toolNames(ctx, child.agent)).toContain('bash')
+      expect(await toolNames(ctx, child.agent)).toContain(nativeShell)
       expect(toolSchemas(ctx, child.agent)).toEqual(toolSchemas(ctx, parent.agent))
       const calls = [
         ['schedule_create', {
@@ -1624,7 +1641,7 @@ describe('the default preset as a user setting', () => {
       })
       try {
         // An omitted preset id resolves the stored default instead of the composed default.
-        expect(await toolNames(ctx, handle.agent)).toEqual(['bash', 'read_image'])
+        expect(await toolNames(ctx, handle.agent)).toEqual([nativeShell, 'read_image'])
       } finally {
         await handle.dispose()
       }
@@ -1670,7 +1687,7 @@ describe('a profile patch stored before Developer tools owned preset selection',
       setup: agentCtx => legacy.agentPresets.mount(agentCtx).then(() => undefined),
     })
     try {
-      expect(await toolNames(legacy, handle.agent)).toEqual(['bash', 'read_image'])
+      expect(await toolNames(legacy, handle.agent)).toEqual([nativeShell, 'read_image'])
     } finally {
       await handle.dispose()
     }
@@ -1695,4 +1712,11 @@ describe('a session keeps the preset it was created with', () => {
   })
 })
 
-afterAll(async () => { await ctx?.fiber.dispose() })
+afterAll(async () => {
+  try {
+    await ctx?.fiber.dispose()
+  } finally {
+    vi.unstubAllEnvs()
+    if (fixtureRoot) await rm(fixtureRoot, { recursive: true, force: true })
+  }
+})

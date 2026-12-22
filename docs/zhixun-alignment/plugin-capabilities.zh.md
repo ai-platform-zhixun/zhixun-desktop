@@ -214,5 +214,5 @@
 | K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 四个原包的宿主范围不含目标版，侧栏另有导入迁移。隔离组装后仍须验收，未改原包 |
 | K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 |
 | K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 |
-| K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选启用新宿主，复查旧数据及条目隔离 |
-| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体候选启用新宿主，单独检查 Windows 离线 worker |
+| K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 |
+| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体候选在新宿主使用锁定的 0.1.13 容器，单独检查 Windows 离线 worker |

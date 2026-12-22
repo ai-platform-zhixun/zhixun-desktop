@@ -1,6 +1,6 @@
 # zx-visual-workbench
 
-[桌面 0.3.0-rc.2 候选适配](../../docs/zhixun-alignment/desktop-rc2.zh.md)　原生对话工具使用会话作用域的 NativeToolRegistry 和 ToolStep，先规范参数再检查权限，保留原始模型记录。首次离线打包自动创建 release 目录。两组测试共通过 224 项，跳过 12 项。新版整机独立运行及可选联动待验收。
+[桌面 0.3.0-rc.2 候选适配](../../docs/zhixun-alignment/desktop-rc2.zh.md)　原生对话工具使用会话作用域的 NativeToolRegistry 和 ToolStep，先规范参数再检查权限，保留原始模型记录。首次离线打包自动创建 release 目录。原子写入使用宿主 dsh-llm 公开导出的同一 HarnessError。npm.cmd test 现在同时核对 8 个内置模板的 31 个组件，待绑定组件使用独立示意行和映射，正式数据源保持空白。两组测试共通过 224 项，跳过 12 项。新版整机独立运行及可选联动待验收。
 
 数图工作台用于制作单图、图组和业务看板。欢迎页「用图看数据」提供三个制作入口，右侧显示人力资源看板示例。单图打开原生制图会话，图组进入组件多选，看板可从模板或空白画布开始。
 

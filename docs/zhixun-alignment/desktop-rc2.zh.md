@@ -51,7 +51,7 @@ node --import tsx scripts/zhixun-alignment/verify-bundles.mjs
 
 ## 两种集成预览
 
-先准备技能管理 0.1.3 及离线依赖，在代码知识和数图工程执行 npm.cmd run pack:release。两种预览均含这两个工作台。默认预览沿用正式办公和容器版本，冻结预览另需办公 0.30.0 和容器 0.1.13 的原始归档。不要直接替换为公共仓库后续产物。宿主导入和客户端入口检查不覆盖渲染或实际调用。
+先准备技能管理 0.1.3 及离线依赖，在代码知识和数图工程执行 npm.cmd run pack:release。两种预览均含这两个工作台。默认预览沿用正式办公和容器版本，冻结预览另需办公 0.30.0 和容器 0.1.13 的原始归档。不要直接替换为公共仓库后续产物。两种清单各 8 个插件、13 个归档，布局、宿主导入和客户端入口检查通过。检查不覆盖渲染或实际调用。
 
 ```powershell
 $folder = Join-Path $PWD 'apps/desktop/.desktop-build/integration-evidence'
@@ -67,8 +67,14 @@ try {
 }
 ```
 
+## 宿主与浏览器回归
+
+- 在本目录执行 `pnpm.cmd exec vitest run --retry 0 --config vitest.e2e.config.ts apps/cli/tests/web-agent-presets.e2e.ts`。55 项通过。覆盖企业标准模式、品牌提示、受管模型选择、新会话、切换和宿主重启。无真实模型调用。桌面使用自带的 remote-config 依赖。测试按系统区分 PowerShell 和 Bash，使用合成值检查搜索路由注册。
+- 执行 `pnpm.cmd run build:web`，在已有浏览器环境指定 `DSH_PLAYWRIGHT_EXECUTABLE_PATH` 并设 `DSH_SNAPSHOT=replay`，运行 `pnpm.cmd exec vitest run --config vitest.web.config.ts apps/web/tests/enterprise-workspace-migration.e2e.ts`。本机 Chromium 1217 缓存的两个旧目录迁移场景通过。该浏览器运行的是桌面仓库中的测试前端。
+- 从治理工作台执行 `npm.cmd run pack:offline`、`npm.cmd run verify:pilot`，或从业务本体执行 `npm.cmd run pack:release`、`npm.cmd run pilot`。分别把输出目录中的 plugins.json 设为 `DSH_DESKTOP_PLUGINS_MANIFEST`，在仓库根目录执行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-governance` 或将参数换成 `--workbench=zx-data-workbench`。两种清单各 7 个插件、11 个归档，布局、宿主导入和客户端入口检查通过。退出终端后再运行默认预装检查。
+
 ## 验收进度
 
-新版构建 8 项、类型检查 5 项通过。91 个测试文件中 2,693 项通过、7 项跳过。25 组底座补丁覆盖 440 条路径。默认预装 6 个插件、10 个归档的摘要与布局通过，宿主导入和客户端入口可解析。
+新版构建 8 项、类型检查 5 项通过。91 个测试文件中 2,693 项通过、7 项跳过。25 组底座补丁覆盖 440 条路径。桌面脚本 31 项通过、3 项跳过。办公和容器的离线安装、重装、会话隔离与旧数据保留通过。默认预装 6 个插件、10 个归档的摘要与布局通过，宿主导入和客户端入口可解析。
 
 Windows 本机 Web 锁定源码复核、575 项测试、类型检查和构建通过。桌面构建通过，插件测试见各自 README。测试套件有交叉，不累计为功能覆盖率。Windows 新安装包、现场登录、真实办公应用打开、深浅主题与窗口宽度、内网模型以及真实浏览器连接 Linux 后端仍待验收。按[双端用例](parity-cases.zh.md)分别留证后才可判断功能等价。未发布。
