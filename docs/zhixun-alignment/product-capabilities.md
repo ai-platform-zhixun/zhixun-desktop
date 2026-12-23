@@ -2,7 +2,7 @@
 
 English | [中文](product-capabilities.zh.md)
 
-A01, P07 and D03 cover packaged branding, titles and runtime dependencies. Optional P03 guides and P14 profile isolation were fixed. All 17 targeted checks ran. C01 traffic attribution is open. See [Desktop migration](desktop-rc2.md).
+A01, P07 and D03 cover packaged branding, titles and runtime dependencies. Optional P03 guides and P14 profile isolation were fixed. All 17 targeted checks ran. C01 traffic came from the Host configuration poller. F295 disables it separately. See [Desktop migration](desktop-rc2.md).
 
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Versions and risks](versions.md) · [Scenarios](parity-cases.md)
 
@@ -38,7 +38,7 @@ Search by name or symptom. Look up IDs in the ledger. The first column points to
 
 | ID and feature | Implementation or change | What to check |
 | --- | --- | --- |
-| [C01 Standard mode](../../apps/desktop/resources/desktop-pilot.patch.yml) | Pilot fixes standard mode and disables other presets, generic plugin management and selected telemetry. CLI and startup read configuration | Preserve old messages, check hidden entries after restart and inspect isolated network activity |
+| [C01 Standard mode](../../apps/desktop/resources/desktop-pilot.patch.yml) | The pilot fixes standard mode and disables other presets, generic plugin management and selected telemetry. RC2 Desktop separately disables the public configuration poller | Verify old messages and entries on restart. Check the telemetry switch, remote configuration service and isolated startup traffic separately |
 | [C02 Models and gateway](../../packages/client/ui-settings-models/src/client/ManagedModelsSection.tsx) | Deployment supplies defaults and preferences. Client shows managed models. Gateway and adapters validate configuration | Check actual models on next turn and new chat, revocation, empty catalogs and local overrides |
 | [C03 Prompts and subtasks](../../packages/skill/tool-skill/src/office-scenes.ts) | Prompts support deployment identity. Skills handle Office, workspace dependencies and media. Subtasks and development context changed | Compare tools for direct input, quotes and subtasks. Retry after disabling without unauthorized materials |
 | [C04 MCP and endpoints](../../packages/mcp/mcp-client/tests/egress.spec.ts) | Management, transport, outbound checks and viewer classification changed. Workbenches disable MCP | Check permitted chat endpoints, blocked addresses, redirects and workbenches. Reject unauthorized fallback |

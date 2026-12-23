@@ -120,7 +120,23 @@ The extracted application reports Windows file version 0.3.0-rc.2. Using the pre
 
 The isolated profile had no employee verification service and an empty enterprise catalog. In-place installation, migration of user data, full rollback and enterprise distribution remain untested. The original shortcut and data are unchanged.
 
-## Targeted desktop checks on 2026-12-23
+## F098 connection attribution and F295 configuration policy on 2026-12-23
+
+Compared against the isolated Windows preview at 7c3bacd49. Despite F098 setting `DSH_TELEMETRY_DISABLED=1`, the [Desktop Host](../../apps/desktop-host/cordis.patch.yml) enables remote-config by default. After reading the cache it issues GET independently of telemetry. Success schedules a refresh after about 20 minutes. Retries use 2, 5, 10, 20 and then 30 minutes with 10% jitter.
+
+| Scenario | Evidence |
+| --- | --- |
+| Instrumented original | The same Host process requested, resolved and connected. Lines 91 and 329 of `@deepseek-ai/dsh-remote-config/lib/index.js` led to `GET https://harness.deepseek.com/api/v0/config`. The local proxy mapping matched the earlier `198.18.0.86:443`. Avoid pinning policy to this address. The cache recommended stable and disabled automatic experimental plugin activation |
+| Request scope | The [request](../../packages/boot/remote-config/src/request.ts) includes no chat, file or request body. The fixed endpoint can receive an anonymous installation identifier and a SHA-256 digest of an account ID when available. Mock tests cover both account states. No identifiers were logged, so their actual presence in this request remains unconfirmed |
+| Same cache | Switching the diagnostic copy to the pilot patch kept settings and agent presets active. remoteConfig was absent, no public configuration request was observed and the cache timestamp remained unchanged. This service cannot schedule refreshes or retries while absent |
+| Packaged cold start | An initial run exited normally after about 38 seconds for an unknown reason. It was excluded from the timed result. A fresh directory and unmodified application yielded 1260 TCP samples of the process tree over 149.94 seconds. No non-loopback connections observed and no remote configuration cache created |
+| Packaged cached restart | Reused only the earlier public configuration response. No non-loopback connections observed across 467 samples over 55.01 seconds. Cache bytes and timestamp were unchanged. Both runs displayed Zhixun and exited normally |
+
+F295 disables the component in the [pilot overlay](../../apps/desktop/resources/desktop-pilot.patch.yml). This applies to Zhixun Desktop loading that overlay. The upstream component, authorized models, enterprise updates, separate plugins, public Host interfaces and standalone Web remain unchanged. Startup sampling does not cover every protocol, user action or time. The earlier 108-second trace lacks per-connection attribution.
+
+Start with an empty test profile, then restart with a configuration cache. Set `ZHIXUN_DESKTOP_TEST_RESOURCES` to the running package resources and run `node --test apps/desktop/tests/desktop-pilot.node.test.mjs`. Check for one disabling entry in source and package and confirm the merged Host entry stays disabled. Check actual connections and cache creation or changes separately. Unsigned Windows package SHA256 is `3774afdad3284d4387406e8407718c8271e9369e8e5031f98d384e1ef245c420`. Passed 36 packaged checks, 372 related tests, two enterprise Desktop tests and the combined eight-plugin startup. This supersedes the pending F098 finding below. No production release.
+
+## Targeted desktop checks on 2026-12-23 (historical results)
 
 Compared with e11ebf33a. The unsigned Windows x64 isolated preview uses DSH 0.3.0-rc.2, product 0.1.0 and frozen Office 0.30.0. Installer SHA256 is `d143a8d0475e387e8b78c201be757acc5047bafd447f9f932ace4b39a56a30e3`. The Host used its embedded renderer. Standalone Web, shared plugin sources and existing user data were untouched. No release.
 

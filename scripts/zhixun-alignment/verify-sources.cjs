@@ -135,8 +135,14 @@ function expand(key, value) {
     actual.push(key+'='+label)
   }
 }
-assert.deepEqual(load(targetText(overlay)),load(sourceText('desktop',overlay)),'Target pilot overlay differs from the recorded baseline')
-for (const {id,...fields} of load(targetText(overlay))) expand(id,fields)
+// F295 is the only extra RC2 overlay entry. Preserve all historical values and their order.
+const pilot = load(targetText(overlay))
+const baseline = load(sourceText('desktop',overlay))
+const beforeAnalytics = baseline.findIndex(row => row.id === 'product-analytics')
+assert.ok(beforeAnalytics >= 0, 'Missing pilot analytics anchor')
+baseline.splice(beforeAnalytics, 0, {id: 'remote-config', disabled: true})
+assert.deepEqual(pilot, baseline, 'Unexpected target pilot overlay change beyond F295')
+for (const {id,...fields} of pilot) expand(id,fields)
 const documented = [...details.values()].filter(d=>d.file===overlay).map(d=>d.term)
 assert.ok(JSON.stringify(actual.sort())===JSON.stringify(documented.sort()),'Check pilot overlay fields locally')
 const guard = 'apps/desktop-host/src/managed-settings.ts'

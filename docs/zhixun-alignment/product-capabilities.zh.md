@@ -2,7 +2,7 @@
 
 [English](product-capabilities.md) | 中文
 
-A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八语说明和 P14 身份隔离已修复，均为选装。17 条专项均已执行，C01 的外连仍待归因。详见[桌面升级记录](desktop-rc2.zh.md)。
+A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八语说明和 P14 身份隔离已修复，均为选装。17 条专项均已执行。C01 外连已定位为底座配置轮询，F295 单独停用。详见[桌面升级记录](desktop-rc2.zh.md)。
 
 [返回总目录](README.zh.md) · [定制台账](customization-ledger.yaml) · [版本与风险](versions.zh.md) · [跨端核对](parity-cases.zh.md)
 
@@ -38,7 +38,7 @@ A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八
 
 | 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
 | --- | --- | --- |
-| [C01 企业启动配置和标准模式](../../apps/desktop/resources/desktop-pilot.patch.yml) | 试点配置固定 standard，停用其他预设入口、通用插件管理和多项遥测，CLI 与启动逻辑共同读取配置 | 旧预设会话保留消息，重启后不出现被停用入口；检查隔离环境网络请求 |
+| [C01 企业启动配置和标准模式](../../apps/desktop/resources/desktop-pilot.patch.yml) | 试点固定 standard，停用其他预设入口、通用插件管理和多项遥测。RC2 桌面另行停用底座的公网远程配置轮询 | 检查旧会话消息与重启后的入口。分开核对遥测开关、远程配置服务及隔离启动流量 |
 | [C02 模型目录与受管网关](../../packages/client/ui-settings-models/src/client/ManagedModelsSection.tsx) | 部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置 | 切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值 |
 | [C03 提示、技能和子任务](../../packages/skill/tool-skill/src/office-scenes.ts) | 系统提示支持部署身份，技能工具处理办公场景、工作区依赖与媒体，子任务及开发上下文存在定制 | 核对直接输入、引用和子任务的可见工具，停用后重新发起任务，避免带入未授权资料 |
 | [C04 MCP 与端点范围](../../packages/mcp/mcp-client/tests/egress.spec.ts) | 改动覆盖 MCP 管理、客户端传输、外连测试和查看端端点分类。工作台内 MCP 按产品规则关闭 | 分别验证主聊许可端点、禁止地址、重定向和工作台入口；失败时不降级到未授权地址 |

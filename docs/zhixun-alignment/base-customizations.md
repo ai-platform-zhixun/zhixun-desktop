@@ -21,6 +21,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F003 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-ptc.disabled=true` | Disable PTC and check switching |
 | F004 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-cordis.disabled=true` | Disable the Cordis preset and check creation |
 | F005 | C01 C03 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `harness-dev-context.disabled=true` | Omit developer context and inspect prompt sources |
+| F295 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `remote-config.disabled=true` | Override the Host default on RC2 pilot Desktop to stop startup fetch, retry and refresh. Verify service absence and connections on cold start and restart with cache. |
 | F006 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `product-analytics.disabled=true` | Disable product analytics and inspect launch events |
 | F007 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `desktop-product-telemetry.disabled=true` | Disable desktop telemetry and inspect requests |
 | F008 | C01 | Disable | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-telemetry-otel.disabled=true` | Disable session OTEL and check exports |
@@ -138,7 +139,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F095 | D01 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_NO_C_WORK` | Set to 1 and test workspace and sandbox drive restrictions |
 | F096 | B02 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_USER_FONTS` | Preserve only valid original user font paths |
 | F097 | D01 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_PERMISSION_MODE` | Use workspace-write and test out-of-scope writes |
-| F098 | C01 | Disable | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | Force 1 in pilot mode and verify the Host environment. Track non-loopback connections separately until attributed. |
+| F098 | C01 | Disable | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | Force 1 and check the Host environment. Verify the independent F295 poller and other traffic separately. |
 | F099 | C01 D03 | Configure | `desktop/apps/desktop/src/main.ts` | `DSH_DESKTOP_PROFILE_OVERLAY` | Check actual bundled overlay for pilot launches |
 | F100 | D03 C01 | Modify | `desktop/apps/desktop-host/src/index.ts` | `bundledPlugins` | Require nonempty bundled plugins with overlay |
 | F101 | D03 | Disable | `desktop/apps/desktop-host/src/index.ts` | `packageManager` | Skip this package manager on managed launch and test enterprise installs |

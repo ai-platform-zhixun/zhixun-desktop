@@ -397,11 +397,13 @@
     - packages/skill/tool-skill/src/office-scenes.ts
 - id: C01
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 企业启动配置和标准模式。旧会话继续使用受管工具集合。试点配置固定 standard，停用其他预设入口、通用插件管理和多项遥测，CLI 与启动逻辑共同读取配置
+  reason: 企业启动配置和标准模式。旧会话继续使用受管工具集合。试点固定 standard，停用其他预设入口、通用插件管理和多项遥测。RC2 桌面另行停用底座的公网远程配置轮询
   upstreamIssue: 智询本地需求 C01，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。旧预设会话保留消息，重启后不出现被停用入口；检查隔离环境网络请求
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。检查旧会话消息与重启后的入口。分开核对遥测开关、远程配置服务及隔离启动流量
   tests:
     - apps/cli/tests/web-agent-presets.e2e.ts
+    - apps/desktop/tests/desktop-pilot.node.test.mjs
+    - packages/boot/remote-config/tests/loader.spec.ts
     - packages/boot/app-boot/tests/profile.spec.ts
     - packages/boot/config-editor/tests/profile-rows.spec.ts
   paths:

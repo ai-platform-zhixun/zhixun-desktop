@@ -21,6 +21,7 @@
 | F003 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-ptc.disabled=true` | 停用 PTC，确认不可切入 |
 | F004 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-cordis.disabled=true` | 停用 Cordis 预设，复查创建入口 |
 | F005 | C01 C03 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `harness-dev-context.disabled=true` | 停用开发上下文，检查提示来源 |
+| F295 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `remote-config.disabled=true` | RC2 智询桌面覆盖 Host 默认启用项，阻止启动拉取、重试和定期刷新。冷启动与已有缓存重启均检查服务未注册及目标连接。 |
 | F006 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `product-analytics.disabled=true` | 停用产品分析，查启动事件 |
 | F007 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `desktop-product-telemetry.disabled=true` | 停用桌面产品遥测，查运行请求 |
 | F008 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-telemetry-otel.disabled=true` | 停用会话 OTEL，查新会话导出 |
@@ -138,7 +139,7 @@
 | F095 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_NO_C_WORK` | 设为 1，查 Windows 工作区和沙箱两处路径限制 |
 | F096 | B02 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_USER_FONTS` | 重定向前只保存有效用户字体路径，缺失则清除 |
 | F097 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_PERMISSION_MODE` | 设 workspace-write，测试目录外写入拒绝 |
-| F098 | C01 | 关闭 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | 试点强制置 1 并实查宿主进程。分开记录开关值和非回环连接，目的未知时保留待查。 |
+| F098 | C01 | 关闭 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | 试点强制置 1 并核对宿主环境。另验独立的 F295 远程配置及其他实际连接。 |
 | F099 | C01 D03 | 配置 | `desktop/apps/desktop/src/main.ts` | `DSH_DESKTOP_PROFILE_OVERLAY` | 仅试点传入打包补丁，检查实际打包内容 |
 | F100 | D03 C01 | 修改 | `desktop/apps/desktop-host/src/index.ts` | `bundledPlugins` | 存在覆盖文件时要求随包清单非空，缺失即停止 |
 | F101 | D03 | 关闭 | `desktop/apps/desktop-host/src/index.ts` | `packageManager` | 受管启动不注入此包管理器，另验企业安装 |

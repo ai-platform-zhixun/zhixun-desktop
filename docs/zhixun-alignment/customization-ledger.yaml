@@ -6,7 +6,7 @@ web: "c9d271c4ca7b4921489c765f951e9dcf726fefc5"
 server: "fff53c98ddc6b8cddd6450154431f051b0a88dd0"
 webBranch: "release-0.0.1"
 scopes: {"desktop":"zhixun-desktop","web":"zhixun-web","server":"zhixun-server","plugin":"zhixun-plugin"}
-targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164]
+targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295]
 targetMoves:
   F192: {"file": "packages/document/tool-document/src/index.ts"}
   F193: {"file": "packages/document/tool-document/src/index.ts"}
@@ -459,15 +459,15 @@ entries:
       - "packages/skill/skill-office/tests/skill-office.spec.ts"
       - "packages/skill/tool-skill/src/office-scenes.ts"
   - id: "C01"
-    details: [F001, F002, F003, F004, F005, F006, F007, F008, F009, F010, F011, F012, F013, F014, F015, F016, F019, F020, F021, F022, F023, F024, F025, F026, F055, F056, F067, F070, F071, F072, F073, F074, F075, F076, F077, F078, F079, F080, F081, F082, F083, F084, F085, F086, F092, F098, F099, F100, F102, H001, H002, F285, F286]
+    details: [F001, F002, F003, F004, F005, F006, F007, F008, F009, F010, F011, F012, F013, F014, F015, F016, F019, F020, F021, F022, F023, F024, F025, F026, F055, F056, F067, F070, F071, F072, F073, F074, F075, F076, F077, F078, F079, F080, F081, F082, F083, F084, F085, F086, F092, F098, F099, F100, F102, H001, H002, F285, F286, F295]
     title: "企业启动配置和标准模式"
     category: "智能执行"
     repo: "desktop"
     targetOwner: "桌面运行时"
-    status: "F098 宿主禁用值为 1，存在非回环 TCP，外连尚待归因"
+    status: "F098 已定位桌面 Host 的远程配置 GET。F295 已停用该服务，成品冷启动及带旧缓存重启未观察到非回环 TCP"
     requirement: "旧会话继续使用受管工具集合"
-    behavior: "试点配置固定 standard，停用其他预设入口、通用插件管理和多项遥测，CLI 与启动逻辑共同读取配置"
-    verification: "旧预设会话保留消息，重启后不出现被停用入口；检查隔离环境网络请求"
+    behavior: "试点固定 standard，停用其他预设入口、通用插件管理和多项遥测。RC2 桌面另行停用底座的公网远程配置轮询"
+    verification: "检查旧会话消息与重启后的入口。分开核对遥测开关、远程配置服务及隔离启动流量"
     disposition: "config"
     evidence: "apps/desktop/resources/desktop-pilot.patch.yml"
     paths:

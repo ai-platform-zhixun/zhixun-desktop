@@ -301,6 +301,29 @@ test('the pilot creates its default Workspace under a product folder without spa
   assert.deepEqual(config?.legacyDefaultWorkspaceParentNames, ['deepseek-harness', 'DCE SUPER HARNESS'])
 })
 
+test('the managed pilot explicitly disables the Desktop Host remote configuration poller', async () => {
+  const source = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
+  const resources = process.env.ZHIXUN_DESKTOP_TEST_RESOURCES
+  for (const file of resources ? [source, join(resources, 'desktop-pilot.patch.yml')] : [source]) {
+    const patch = load(readFileSync(file, 'utf8'))
+    assert.deepEqual(patch.filter(entry => entry.id === 'remote-config'), [
+      { id: 'remote-config', disabled: true },
+    ], file)
+  }
+  // The packaged check also verifies the effective Host row using the built profile loader.
+  if (resources) {
+    const { composeEntries, loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
+    const host = fileURLToPath(new URL('../../desktop-host/cordis.patch.yml', import.meta.url))
+    const entries = composeEntries([
+      loadOverlayPatches('pilot', host),
+      loadOverlayPatches('pilot', join(resources, 'desktop-pilot.patch.yml')),
+    ])
+    const pollers = entries.filter(entry => entry.name === '@deepseek-ai/dsh-remote-config')
+    assert.equal(pollers.length, 1)
+    assert.equal(pollers[0].disabled, true)
+  }
+})
+
 test('the pilot turns off official API Session Log upload and removes the control', () => {
   const patch = load(readFileSync(new URL('../resources/desktop-pilot.patch.yml', import.meta.url), 'utf8'))
   assert.equal(patch.find(entry => entry.id === 'session-log-deepseek')?.config?.enabled, false)
