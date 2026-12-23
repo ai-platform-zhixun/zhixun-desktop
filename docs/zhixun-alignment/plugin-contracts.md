@@ -2,7 +2,7 @@
 
 English | [中文](plugin-contracts.zh.md)
 
-**F297 · K183 · H085**  The frozen desktop dsh-mnemon 0.5.45 appends sections after host registration checks. RC2 copies each order into system/message. An absent value becomes undefined and the store rejects the event. The desktop copy assigns 148, 149 and 150 to history, strategy and routing, preserving the declared routing slot and conditional omissions. The archive, memory data, permissions and strict host checks remain intact.
+**F297 · K183 · H077 · H085**  Desktop P05 is retired. Exclude dsh-mnemon from preloads, development selections, bundled dependencies and the local market. Remove Cordis root and prompt ordering adapters, memory sources and the three-tier strategy. Keep strict host validation and historical data.
 
 [Index](README.md) · [Versions and packages](versions.md) · [Independent operation](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md#独立运行与可选联动)
 

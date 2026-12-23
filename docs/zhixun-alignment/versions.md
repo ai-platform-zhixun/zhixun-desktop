@@ -4,9 +4,9 @@ English | [中文](versions.zh.md)
 
 **Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
 
-**F296 / F297 · Local Windows preview**  Default package SHA256 `1350fb696be34a59ca7ea916083926c054df03ed361e94597504e174bb4e08b2`, rollback `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`. Process FileVersion identifies the base. Settings shows product version 0.1.0. The 0.2.2-rc.5 entries below are historical.
+**F296 / F297 · Local Windows preview**  Default package SHA256 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`, rollback `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`. Process FileVersion identifies the base. Settings shows product version 0.1.0. The 0.2.2-rc.5 entries below are historical.
 
-**Shared register · 2026-12-23**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
 

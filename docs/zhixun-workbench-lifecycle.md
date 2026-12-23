@@ -85,7 +85,7 @@
 | [代码知识工作台](../plugin-project/zx-code-workbench/docs/部署与回滚.md)选装 | 使用获准的项目、离线引擎和分项目知识目录。源码、索引和笔记不随插件分发。 | 停用入口与撤销源码访问分开处理。重启核对项目身份和索引代次，撤权检查导出副本。 |
 | [数据治理工作台](../plugin-project/zx-governance/README.md)选装 | 演练可离线使用。实库需配置获准的 WeKnora 候选库，任务按员工配置隔离。 | 停用保留任务。恢复后核对库、文档版本和授权。本工作台的验收通过不授予企业发布权限。 |
 
-交付范围以[预装清单](../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)及签名制品为准。记忆管理 Lite 预装，智询上下文选装。[整合预览](../scripts/zhixun-preview-manifest.mjs)可加入试点插件，但会校验抽屉和办公插件的清单、基线及源码版本。版本不一致时先确认构建目标，按[办公插件说明](../plugin-project/zx-office/README.md)使用对应的候选环境，不直接改写正式清单。
+交付范围以[预装清单](../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)及签名制品为准。RC2 自 2026-12-24 起退役记忆管理 Lite。标准版、开发预览和本地市场均不再安装该插件与三个配套包，保留既有用户数据。智询上下文仍为选装。[整合预览](../scripts/zhixun-preview-manifest.mjs)可加入试点插件，但会校验抽屉和办公插件的清单、基线及源码版本。版本不一致时先确认构建目标，按[办公插件说明](../plugin-project/zx-office/README.md)使用对应的候选环境，不直接改写正式清单。
 
 预览可见、独立归档检查通过、正式渠道发布和终端核验分别记录。桌面启动器只加载客户端内同版本的受信办公引擎。更新引擎时需配套更新客户端。
 

@@ -2,13 +2,23 @@
 
 English | [中文](verification.zh.md)
 
-**Shared register · 2026-12-23**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+## Desktop memory retirement on 2026-12-24
+
+P05, D03 · F297, K013–K016, K038–K049, K156, K183, H027, H077, H085. Starting at `ef3ec80e9`. Exclude dsh-mnemon, dsh-mnemon-source-runtime, dsh-mnemon-source-documents and dsh-mnemon-strategy-default-three-tier from Windows x64 desktop and future upgrades. Remove digest approvals, build tasks, market eligibility, Cordis and ordering adapters. Keep historical archives, rollback and user data. Earlier chat repair is historical.
+
+`node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs` now checks retirement. Standard has 5 plugins and 6 archives, frozen preview has 7 plugins and 9 archives. Other frozen inputs are identical. Both desktop integrations passed alongside 30 candidate and assembly tests and 14 alignment tests. Offline archives passed. The additional source layout check lacks sidebar dist/index.js. The sidebar was not rebuilt. Existing lint findings remain.
+
+Windows preview SHA256 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`. With ZHIXUN_DESKTOP_TEST_RESOURCES set, the check detected memory in the previous package and confirmed its absence from dependencies, runtime, archive and local market in the new one. All 36 packaged tests passed. A clean profile created no memory directory. MiMo answered 123, then 456 after a restart restored the session and draft. Welcome mode opened a different blank session. The previous More menu and memory entry disappeared in the existing profile. Its original chat resumed from 321 to 654, retaining earlier errors and prompts. A new chat returned 789. New conversations in both profiles recorded no memory sections. Digests of content and timestamps matched for all 10 original memory files.
+
+Local isolated evidence in `AI_Project_Dev/outputs/desktop-web-rc2-20261222/retire-memory-20261224`. Local Windows preview only, unreleased. Employee data, production market and Web were outside this test.
 
 ## Desktop chat persistence fix on 2026-12-23
 
 D03, P05 · F297 · K183 · H085　Windows x64, DSH 0.3.0-rc.2, development branch `upgrade/desktop-web-rc2-20261222`, starting commit `4b2a49685`. In an isolated profile after skipping sign-in, the previous RC2 package `3774afdad328` failed on first send with `session event "system/message" carries non-JSON-serializable data`. The turn ended in error before any system message or model request. See [plugin contracts](plugin-contracts.md) and [upgrade checks](upgrade-runbook.md).
 
-Run `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs` with the local frozen dsh-mnemon 0.5.45 and actual RC2 store. The original rejected full guidance, no strategy and disabled routing. No view succeeded. The candidate wrote one event in each case. All 8 candidate tests, 14 desktop alignment tests and 36 packaged tests passed. Frozen checks covered 8 plugins and 13 archives. Packaging also required declaring the existing optional third ledger verification argument without changing runtime logic.
+The previous revision ran `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs` with the local frozen dsh-mnemon 0.5.45 and actual RC2 store. The original rejected full guidance, no strategy and disabled routing. No view succeeded. The candidate wrote one event in each case. All 8 candidate tests, 14 desktop alignment tests and 36 packaged tests passed. Frozen checks covered 8 plugins and 13 archives. Packaging also required declaring the existing optional third ledger verification argument without changing runtime logic.
 
 Default Windows preview SHA256 `1350fb696be34a59ca7ea916083926c054df03ed361e94597504e174bb4e08b2`. In an isolated profile MiMo-V2.6-Flash answered 123 and then 456 when asked to add 3 to each digit. Under F158 last session, a full restart restored the ID, two turns and draft. Following up returned 789. The decompressed journal recorded orders 148, 149 and 150 for history, strategy and routing, with three completed turns. Restarting in welcome mode opened a different blank session with no previous draft. After promotion, a new synthetic message in the original failed session returned 321. The earlier error remained and the new turn completed.
 

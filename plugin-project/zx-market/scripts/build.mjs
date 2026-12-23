@@ -23,7 +23,6 @@ const approvedPlugins = {
   zhixun_sidebar: ['zhixun-sidebar', '智询侧栏', '界面与体验', '通过侧栏打开智询能力并管理常用入口。'],
   'zx-context': ['zx-context', '智询上下文', '会话辅助', '查看当前会话的上下文构成、用量、历史记录与变化。'],
   '@michengai/dsh-skills-manager': ['zhixun-skills', '智询技能中心', '办公与工作流', '浏览和管理智询技能库以及个人技能。'],
-  'dsh-mnemon': ['dsh-mnemon', '智询记忆', '会话辅助', '管理会话记忆与相关文档。'],
   'dsh-worktable': ['dsh-worktable', '智询工作台', '办公与工作流', '打开智询内置工作台及常用业务工具。'],
 }
 const pluginIcons = new Set(['zhixun_sidebar', 'zx-context', '@michengai/dsh-skills-manager'])

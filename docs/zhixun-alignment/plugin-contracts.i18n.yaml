@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/plugin-contracts.md
 /plugin-packaging-and-interfaces:
-  en: 80cd06d179175820
-  zh: 3b176fe0c8f81699
+  en: a500abc164dc0531
+  zh: f9c5a6c31ce99128
 /plugin-packaging-and-interfaces/host-responsibilities:
   en: deaf53408748dbb1
   zh: 31cab08d5fccfaa7

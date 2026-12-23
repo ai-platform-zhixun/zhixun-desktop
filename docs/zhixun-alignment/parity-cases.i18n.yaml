@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/parity-cases.md
 /desktop-and-web-scenarios:
-  en: f635aa4cd1b297a1
-  zh: 3bb45d935ba35a68
+  en: b2ebbd0cc1568364
+  zh: e77a6f28555b7fe4
 /desktop-and-web-scenarios/shared-paths:
   en: 28cc1325e8ebfbd9
   zh: 89490431916c0843

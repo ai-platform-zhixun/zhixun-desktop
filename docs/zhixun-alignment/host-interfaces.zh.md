@@ -57,7 +57,7 @@
 | H024 | P02 A08 | 插件 | `desktop/plugin-project/dsh-better-sidebar-original/src/client/index.tsx` | `betterSidebar` | 侧栏服务由插件发布，消费前查可用性，卸载勿保留旧实例 | 面板与可选抽屉服务 | 适配服务出现、缺席和释放 | 定位 · 单装再加载抽屉，卸载后核对订阅 |
 | H025 | P03 A11 | 联动 | `desktop/plugin-project/dsh-context/src/client.ts` | `configForms` | 上下文按表单服务接入设置，缺服务验命令路径 | 上下文配置表单 | 逐键适配表单和默认值 | 定位 · 提交再重开表单 |
 | H026 | P04 C03 | 插件 | `desktop/plugin-project/dsh-skills-manager-original/src/client.ts` | `skills/catalog-invalidated` | 技能变更通知目录失效，查停用后下一次调用 | 技能目录失效事件 | 映射通知及取消订阅 | 定位 · 变更技能并检查仅刷新一次 |
-| H027 | P05 C03 | 装配 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 依赖随包来源与策略，逐个核对注册与离线加载，接口细节待实测 | 记忆依赖装配接口 | 保留来源和策略注册顺序 | 定位 · 逐一移除依赖模拟离线启动 |
+| H027 | P05 C03 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 历史行为已停用。依赖随包来源与策略，逐个核对注册与离线加载，接口细节待实测 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
 
 ## 文件操作与办公运行时
 
@@ -137,8 +137,8 @@
 | H074 | P02 D03 A06 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `@deepseek-ai/dsh-session-store` | 侧栏从会话存储读取 foldSurface，从会话类型读取 isSurfaceEligibleType，导入形状变化时停止 | RC2 · 会话存储类型导入 | 锁定导出形状及折叠语义 | 定位 · 编译并比较各会话类型的折叠结果 |
 | H075 | P11 C03 | 宿主 | `desktop/packages/core/tools/src/contracts.ts` | `normalizeArguments` | 可选工具参数转换在审批前运行，保留原请求，只传同批工具名，确认和交付不能同时执行 | RC2 · 工具入参规范化 | 映射新参数结构和非法值分支 | 定位 · 回放缺失及错误类型参数 |
 | H076 | B01 B03 | 宿主 | `desktop/packages/document/tool-document/src/index.ts` | `enableReaders` | 办公技能启用当前会话的读取工具。另一个会话不得继承 | RC2 · 会话级读取开关 | 按会话重绑读取权限 | 定位 · 两会话反向设置并列举工具 |
-| H077 | P05 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `ctx[Context.root]` | 记忆库按 Cordis 根上下文识别同一宿主，设置导入状态不能串到独立应用实例。激活失败阻断验收 | RC2 · 根上下文识别 | 保留实例级隔离与激活失败处理 | 定位 · 同根与异根实例对照导入 |
-| H085 | P05 D03 | 宿主 | `desktop/packages/core/system-prompt/src/admission.ts` | `order: section.order` | 记忆中间件向宿主提供数值顺序。会话存储拒绝含 undefined 的 system/message，不增加权限。失败不推进序号，修复后重新发送 | RC2 · 沿用宿主严格写入校验 | 迁移时核对事件结构和回放，禁止放宽校验 | 定位 · 原包有视图时序号为 0，修复包四例均为 1 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| H077 | P05 D03 | 退役 | `desktop/apps/desktop/scripts/prepare-package-set.ts` | `assertDesktopPackageAllowed` | 撤销 ctx[Context.root] 适配。检查实际归档身份和依赖名，命中退役包即停止，不改用户数据 | RC2 · 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 旧清单、改名包和传递依赖均须拒绝 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| H085 | P05 D03 | 退役 | `desktop/packages/core/system-prompt/src/admission.ts` | `order: section.order` | 保留宿主严格校验，移除记忆中间件。历史消息可回放，新系统消息不再追加记忆提示段 | RC2 · 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
 | H078 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `modelController` | 文档工作台 0.30.0 的模型列表和待发送草稿均读取宿主模型目录。插件选择不修改默认值 | RC2 · 办公模型控制器 | 沿用宿主目录与插件局部选择 | 定位 · 切换后复查宿主默认模型 |
 | H079 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `resolveByPath` | 首次读取尚未创建的办公目录时允许返回空历史。权限错误继续上报，写入仍校验工作区归属 | RC2 · 文件历史定位 | 保留首次打开与历史恢复 | 定位 · 首开、重开并检查重复记录 |
 | H080 | P07 D03 | 宿主 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `ClipboardItem` | 两种办公候选用 Electron 44 异步读写图片、HTML、文本与演示对象标记。菜单先查格式，保留对象来源核对 | RC2 · 宿主剪贴板适配 | 核查 Electron 可用接口与回退 | 定位 · 模拟接口存在、缺失和拒绝 |

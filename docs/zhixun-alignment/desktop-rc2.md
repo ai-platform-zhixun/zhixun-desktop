@@ -2,7 +2,7 @@
 
 English | [中文](desktop-rc2.zh.md)
 
-**F297 · K183 · H085**  The default package now supplies ordered memory sections. Previously failed sessions accept new messages and retain historical errors. See [chat acceptance](verification.md) for the hash and results. F296 and F098 describe earlier builds.
+**F297 · K183 · H077 · H085**  On 2026-12-24 desktop retired Memory Lite and three companions. The standard package has 5 plugins and integrated and frozen previews have 7 each. Earlier chat and plugin checks are historical. [Acceptance](verification.md)
 
 **Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
 

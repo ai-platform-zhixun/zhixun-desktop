@@ -2,7 +2,7 @@
 
 [English](plugin-contracts.md) | 中文
 
-**F297 · K183 · H085**  桌面冻结的 dsh-mnemon 0.5.45 在宿主完成注册校验后追加提示段。RC2 将每段 order 原样写入 system/message。缺失值成为 undefined，存储拒绝整条事件。仅桌面候选副本给历史、策略和路由分别赋值 148、149 和 150，沿用插件的路由位置。无视图、无策略或禁用路由时仍按原条件省略。原归档、记忆数据、权限和宿主严格校验不变。
+**F297 · K183 · H077 · H085**  桌面 P05 已退役。预装、开发选择、配套归档及本地市场均排除 dsh-mnemon。已删除 Cordis 根上下文和系统提示补序适配，不再注册来源和三层策略。宿主继续严格校验事件，历史数据原地保留。
 
 [总目录](README.zh.md) · [精确版本与包名](versions.zh.md) · [工作台独立运行要求](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-workbench-lifecycle.md#独立运行与可选联动)
 

@@ -2,11 +2,11 @@
 
 [English](product-capabilities.md) | 中文
 
-**F297 · K183 · H085**  桌面聊天与本地记忆共用一条消息写入路径。D03 限定候选包转换，P05 负责提示顺序，宿主校验事件后才持久化。见[验收记录](verification.zh.md)。
+**F297 · K183 · H077 · H085**  桌面 P05 已退役。后续版本不再安装记忆管理 Lite 及三个配套包。保留历史会话、既有本地数据和宿主事件校验。[验收记录](verification.zh.md)
 
 D04、D02、P12 · F296　**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。 原应用包未重编。新启动器在相邻服务目录缺失时通过 Git 公共目录定位开发市场公钥和代码工作台项目，保留显式配置。仅变更桌面开发入口和基线，插件装配、宿主接口、员工安装和 Web 均未变。
 
-**统一台账 · 2026-12-23**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+**统一台账 · 2026-12-24**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
 
 正式预装 0.21.8、RC2 冻结开发 0.30.0 和公共办公开发候选分别核对。 [0.30.16 双端构建](office-dual-0.30.16.zh.md) · [0.30.17 独立构建](office-independent-0.30.17.zh.md) · [验收后清理](office-retention.zh.md)
 
@@ -68,7 +68,7 @@ A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八
 | [P02 智询侧栏](../../plugin-project/dsh-better-sidebar-original/cordis.patch.yml) | 预装的 zhixun_sidebar 有独立侧栏服务和编辑、预览资源。原版插件目录中的功能说明不能证明企业包全部开放 | 按实际预装包检查入口、只读文件、离开与重开，禁用扩展不能影响原件 |
 | [P03 智询上下文](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/dsh-context/README.md) | 源码目录 dsh-context，包名 zx-context，保留旧配置身份及 /context 入口。预装清单未列此包 | 独立安装后检查使用量和旧偏好，停用后主对话仍可用 |
 | [P04 个人与通用技能](../../plugin-project/dsh-skills-manager-original/README.zhixun.md) | 技能管理接入宿主设置，保留技能分类、导入与调用策略；基础办公有独立批准清单 | 检查个人导入、停用和手动调用，切换账号后无越权资源，记录实际清单版本 |
-| [P05 记忆管理 Lite](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-mnemon/README.md) | 精简版移除 Git 同步和公开更新，区分个人记忆、工作区记忆及按需检索。与 Web 个人记忆分开 | 跨工作区检索、停用再启用并检查存储隔离，疑似凭据不得作为示例入库 |
+| [P05 记忆管理 Lite](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-mnemon/README.md) | RC2 退役记忆管理 Lite，主包和三个配套包均不再安装。保留历史会话和已有本地数据，不再加载记忆提供方 | 检查标准、集成和冻结清单及成品，旧清单须拒绝，侧栏和更多菜单无记忆入口。验证历史会话续聊与新消息无记忆注入 |
 | [P06 员工企业市场](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-market/README.md) | dsh-market-pro 提供界面，zx-market 是同一预装制品的 Host 适配。签名、目录与停用由宿主和服务协同 | 换部门、签名无效、指定版本下线和回执失败时逐项核对，恢复不复活已撤权版本 |
 | [P07 文档工作台与文件回访](../../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) | 文字、表格和演示各编辑一个目标文件，材料只读。文件身份关联专属会话，选模型不改宿主默认，另含思维导图卡片与文件处理 | 从主聊打开成果、关闭、全局搜索、重开及另存；占用、只读、原件缺失时保持工作副本和归属 |
 | [P08 Word 写作与修订](../../plugin-project/zx-office/docs/verification/WORD-PILOT.md) | 提供选区辅助、模板写作、来源与校对、修订处理、保存。已提交的办公版本涉及段落标记与中文校对修复 | 混合人工与模型修订，分别接受和拒绝，保存后用 Word 核对；区分无错与响应不完整 |

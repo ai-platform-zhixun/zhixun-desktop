@@ -6,7 +6,7 @@
 
 桌面默认入口 `DCE SUPER HARNESS` 运行新版根目录的 `preview.cmd --direct`。手动执行 `preview.cmd --menu` 才显示菜单。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
-桌面记忆插件、系统提示和会话写入变更须复核 F297、K183、H085。运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，再用隔离的成品配置验收首条消息、追问、重启与历史失败会话重试。保留原始插件归档及严格事件校验。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
+桌面 P05 自 2026-12-24 退役。所有新版、预览、办公版、市场及后续升级禁止安装 dsh-mnemon、两种来源和默认三层策略，不构建或恢复其提示适配。保留用户已有数据和历史会话。复核 F297、K183、H077、H085，运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，成品验收设置 ZHIXUN_DESKTOP_TEST_RESOURCES 指向 resources 后再运行。检查新配置与原有配置的入口、聊天和重启。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
 
 本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project/zhixun-desktop`。
 
@@ -38,7 +38,7 @@ RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers
 
 智询插件对员工显示 `vX.Y.Z`，npm 清单和制品名使用 `X.Y.Z`。从旧的带构建后缀版本升级时递增补丁版本并重新构建归档，历史制品保留原始版本身份。
 
-智询正式版预装智询侧栏、智询市场、智询技能中心、工作台抽屉、文档工作台和智询记忆管理 Lite（含三个离线配套包）。个人工作台随抽屉交付。智询上下文和数图工作台由员工选装。首批内置插件从 `v0.1.0` 起编号，通过更高版本的客户端安装包从旧预览版本迁移。
+智询正式版预装智询侧栏、智询市场、智询技能中心、工作台抽屉和文档工作台。个人工作台随抽屉交付。智询上下文和数图工作台由员工选装。首批内置插件从 `v0.1.0` 起编号，通过更高版本的客户端安装包从旧预览版本迁移。
 
 本工作区创建的临时目录用完后须清除。验收脚本须在 `finally` 中关闭并等待本轮启动的进程，核对脚本创建的临时目录的绝对路径，再清除目录。需要保留的验收记录先转存到本地构建工作区。
 

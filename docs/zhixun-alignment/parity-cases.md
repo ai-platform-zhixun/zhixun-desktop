@@ -10,7 +10,7 @@ Compare the user outcomes below while allowing host differences. IDs refer to th
 | --- | --- | --- | --- |
 | Sign-in and switching | A01, A09, S01 | W01 | Sign in, switch and sign out with two isolated test identities. Clear old permissions, files and subscriptions. Use employee keys on desktop and local login or IAM on Web |
 | Account preferences | A10, A11 | W06 | Save, cancel, disconnect, create conflicts and sign in again. Identify account, device and tab scope. Web memory alone cannot establish desktop synchronization |
-| Models, skills and memory | C02, C03, P04, P05 | W02, W06 | Enable, disable, switch and revoke. Inspect the next actual call. Desktop memory uses local and workspace boundaries. Web relies on server identity |
+| Models, skills and memory | C02, C03, P04, P05 | W02, W06 | Enable, disable, switch and revoke. Inspect the next actual call. Desktop P05 is retired. Check for no entry or injection. Verify Web identity separately |
 | Input and answers | A03, A04, B03 | W02, W03 | Check initial prompts, drafts, paste, attachments, stop, timeout, follow-up and retry. Keep input and avoid duplicate output. Check desktop Office and Web charts separately |
 | History and branching | A03, A05, A06 | W04 | Branch from an answer, reopen and find the parent. Verify focus, references, attachments and duplicate names. Each host stores its own history. Live sync is unspecified |
 | Files and Office | A07, A08, B01, P07 to P10 | W05 | Check text, tables, pagination and recovery with one synthetic document. Test desktop editing and Save As separately from authorized Web preview and download |

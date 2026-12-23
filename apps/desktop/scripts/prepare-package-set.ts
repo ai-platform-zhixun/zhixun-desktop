@@ -30,6 +30,7 @@ import { capture } from '../../../scripts/release/process.ts'
 import { tarballFiles } from '../../../scripts/release/tarball.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import {
+  assertDesktopPackageAllowed,
   assertDesktopPilotPluginIdentity,
   resolveDesktopPilotPlugins,
   type ResolvedDesktopPilotPlugin,
@@ -118,6 +119,7 @@ export function selectDesktopPackageClosure(
 
 /** Plugin installation is file-only. Never hand plugin hooks or remote locators to pnpm. */
 export function assertOfflinePlugin(manifest: Readonly<Record<string, unknown>>): void {
+  assertDesktopPackageAllowed(manifest.name)
   const scripts = manifest.scripts
   for (const hook of ['preinstall', 'install', 'postinstall', 'prepare', 'preprepare', 'postprepare']) {
     if (scripts && typeof scripts === 'object' && Object.hasOwn(scripts, hook)) {
@@ -126,6 +128,7 @@ export function assertOfflinePlugin(manifest: Readonly<Record<string, unknown>>)
   }
   for (const section of [...REQUIRED_DEPENDENCY_SECTIONS, OPTIONAL_DEPENDENCY_SECTION]) {
     for (const name of dependencyNames(manifest, section)) {
+      assertDesktopPackageAllowed(name)
       const range = (manifest[section] as Record<string, unknown>)[name]
       if (typeof range !== 'string' || !range.trim() || !validRange(range)) {
         throw new Error(`desktop package set: ${String(manifest.name)} requires a local version of ${name}`)

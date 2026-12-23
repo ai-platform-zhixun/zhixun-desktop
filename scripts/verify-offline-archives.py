@@ -183,15 +183,14 @@ def verify_desktop_manifest(require_layout=False):
             if require_layout and Path(file).parts[0] != "release":
                 raise ValueError(f"{file} must be stored under release/")
             verify_input(source / file)
-            dependency = verify_archive(
-                source / file,
-                require_layout=require_layout and plugin["name"] == "dsh-mnemon",
-            )
+            dependency = verify_archive(source / file)
             if dependency["name"] in selected_names:
                 raise ValueError(f"duplicate preinstalled package: {dependency['name']}")
             if package.get("dependencies", {}).get(dependency["name"]) != dependency["version"]:
                 raise ValueError(f"{file} differs from the plugin's pinned dependency")
             selected_names.add(dependency["name"])
+    if any(re.match(r"^dsh-mnemon(?:-|$)", name, re.I) for name in selected_names):
+        raise ValueError("retired desktop memory package")
     return len(selected_names)
 
 

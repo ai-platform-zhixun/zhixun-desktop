@@ -9,7 +9,7 @@ export function desktopPilotDeliveryInstaller(
 ): string {
   const checkoutParent = dirname(repository)
   const siblingRoot = basename(checkoutParent) === '.worktrees' ? resolve(checkoutParent, '..', '..') : checkoutParent
-  const bundledPlugins = existsSync(join(repository, 'plugin-project', 'zx-mnemon', 'package.json'))
+  const bundledPlugins = existsSync(join(repository, 'plugin-project', 'dsh-better-sidebar-original', 'package.json'))
   const workspace = bundledPlugins ? repository
     : basename(siblingRoot).toLowerCase() === 'tools' ? dirname(siblingRoot) : undefined
   const localDistribution = workspace === undefined ? stagingDirectory : join(workspace, 'dist', 'dce-super-harness')

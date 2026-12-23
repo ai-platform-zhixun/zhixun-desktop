@@ -28,11 +28,11 @@
 | K010 | P03 | 选装 | `desktop/plugin-project/dsh-context/cordis.patch.yml` | `dsh-context` | 保留旧配置身份，包名 zx-context，核对独立安装及命令 | 侧栏与可选包装配 | 保留旧 ID、去重和缺包回退 | 定位 · 用重复 ID 和缺包启动 |
 | K011 | P04 D03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/cordis.patch.yml` | `skills-manager` | 标准与基础办公锁版单列，复核安装包技能目录 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
 | K012 | P04 C03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `isLoopbackHost` | 核对本机访问边界、个人导入与禁用 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
-| K013 | P05 D03 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 记忆 Lite 组，核对配套依赖完整及重复加载 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
-| K183 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/src/index.js` | `applyMemoryViewGuidance` | 记忆 Lite 0.5.45 在有视图时追加历史 148、可选策略 149 和启用的路由 150。无视图不追加，无需其他工作台 | RC2 · 候选副本补 order | 换包复核路由声明和条件，保留原出现顺序 | 定位 · 比对全开、无策略、关闭路由和无视图 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
-| K014 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-runtime` | 运行时来源，检查按需查询 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
-| K015 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-documents` | 文档来源，测跨工作区隔离 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
-| K016 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-strategy-default-three-tier` | 默认三层策略，核对停用后检索 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K013 | P05 D03 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 历史行为已停用。记忆 Lite 组，核对配套依赖完整及重复加载 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K183 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/src/index.js` | `applyMemoryViewGuidance` | 历史行为已停用。记忆 Lite 0.5.45 在有视图时追加历史 148、可选策略 149 和启用的路由 150。无视图不追加，无需其他工作台 | RC2 · 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K014 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-runtime` | 历史行为已停用。运行时来源，检查按需查询 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K015 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-documents` | 历史行为已停用。文档来源，测跨工作区隔离 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K016 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-strategy-default-three-tier` | 历史行为已停用。默认三层策略，核对停用后检索 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
 | K017 | P06 D02 | 预装 | `desktop/plugin-project/dsh-market-pro/cordis.patch.yml` | `dsh-market-pro` | 企业市场界面，检查当前身份目录和无授权状态 | 企业市场适配 | 跟踪实际装入的提供方 | 定位 · 枚举最终包与命令提供方 |
 | K018 | P06 D02 | 随包 | `desktop/plugin-project/zx-market/cordis.patch.yml` | `zx-market` | 市场 Host 适配与界面同制品，复验签名和撤销 | 企业市场适配 | 跟踪实际装入的提供方 | 定位 · 枚举最终包与命令提供方 |
 | K019 | P07 D03 | 预装 | `desktop/plugin-project/zx-office/cordis.patch.yml` | `zx-office` | 一包承载三类编辑器，核实包身份和单装入口 | 办公包身份与装配 | 分别锁定预装和开发版本 | 定位 · 比对归档 ID、版本和摘要 |
@@ -64,18 +64,18 @@
 
 | 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| K038 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `storageScope` | 工作区范围设为 workspaces，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K039 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `runtimeUserScope` | 运行用户范围设为 global，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K040 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `userLimitBytes` | 用户字节上限设为 8192，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K041 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `memoryLimitBytes` | 记忆字节上限设为 2500，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K042 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `lifecycleEnabled` | 生命周期设为 true，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K043 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `recallMode` | 按引导检索设为 guided，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K044 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writebackMode` | 自动回写设为 off，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K045 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writeEnabled` | 允许写入设为 true，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K046 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `idleReview` | 空闲复核设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K047 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `embedding` | 向量化设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K048 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `turnBar` | 轮次操作栏设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
-| K049 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `saveAction` | 保存动作设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K038 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `storageScope` | 历史行为已停用。工作区范围设为 workspaces，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K039 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `runtimeUserScope` | 历史行为已停用。运行用户范围设为 global，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K040 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `userLimitBytes` | 历史行为已停用。用户字节上限设为 8192，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K041 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `memoryLimitBytes` | 历史行为已停用。记忆字节上限设为 2500，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K042 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `lifecycleEnabled` | 历史行为已停用。生命周期设为 true，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K043 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `recallMode` | 历史行为已停用。按引导检索设为 guided，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K044 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writebackMode` | 历史行为已停用。自动回写设为 off，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K045 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writeEnabled` | 历史行为已停用。允许写入设为 true，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K046 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `idleReview` | 历史行为已停用。空闲复核设为 false，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K047 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `embedding` | 历史行为已停用。向量化设为 false，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K048 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `turnBar` | 历史行为已停用。轮次操作栏设为 false，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
+| K049 | P05 | 退役 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `saveAction` | 历史行为已停用。保存动作设为 false，分别复核作用域与实际操作 | 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 检查三类清单、成品依赖、运行时和市场均无记忆包 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
 
 ## 办公启动与本地通道
 
@@ -212,7 +212,7 @@
 | K153 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ELECTRON` | 显式引擎优先，检查嵌入模式及缺失错误 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
 | K154 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_FONT_DIR` | 有值才传入字体目录，测离线回退 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
 | K155 | P08 U01 | 开发 | `plugin/plugins/zx-office/src/word-selection.ts` | `ReadScope` | 迁移后复验选区范围、混排和时间限定词，不能推断已含各分支修复 | Word 材料与选区处理 | 迁移只读材料和编辑范围 | 定位 · 比较选区外文字及材料摘要 |
-| K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 四个原包的宿主范围不含目标版，侧栏另有导入迁移。隔离组装后仍须验收，未改原包 | RC2 · 候选依赖固定 | 重锁候选版本与兼容范围 | 定位 · 核对实际解析版本 |
+| K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 预装候选不含已退役的记忆主包和三项依赖。P05 仅存历史关联，保留其他插件的兼容与摘要检查 | RC2 · 候选依赖固定 | 重锁候选版本与兼容范围 | 定位 · 核对实际解析版本 |
 | K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 | RC2 · 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
 | K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 | RC2 · 图实例引用释放 | 适配 React 引用生命周期 | 定位 · 挂载、卸载再挂载检查旧引用 |
 | K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 | RC2 · 候选容器依赖 | 按宿主兼容范围重锁容器 | 定位 · 核对容器版本及跨条目隔离 |

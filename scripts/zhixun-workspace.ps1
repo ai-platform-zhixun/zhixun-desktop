@@ -65,7 +65,6 @@ try {
             Invoke-WorkspaceCommand $office 'npm.cmd' @('run', 'pack:offline')
             Invoke-WorkspaceCommand $office 'node' @('scripts/portable-test.mjs', '--packaged')
             Invoke-WorkspaceCommand $root 'node' @('scripts/verify-workbench-lifecycle.mjs')
-            Invoke-WorkspaceCommand (Join-Path $pluginProjects 'zx-mnemon') 'node' @('scripts/build.mjs')
             Invoke-WorkspaceCommand (Join-Path $pluginProjects 'dsh-market-pro') 'node' @('scripts/build.mjs', '--pack')
             Invoke-WorkspaceCommand $root 'python' @('scripts/verify-offline-archives.py', '--desktop', '--layout')
         }

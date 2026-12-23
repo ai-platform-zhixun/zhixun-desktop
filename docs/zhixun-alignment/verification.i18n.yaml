@@ -3,11 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/verification.md
 /verification-log:
-  en: f89b145fa56de144
-  zh: e06d6e94c8200189
+  en: edac47e3c2dd464a
+  zh: 90a2911f5f442360
+/verification-log/desktop-memory-retirement-on-2026-12-24:
+  en: 75d8c60b487385b0
+  zh: 7005fad510c40935
 /verification-log/desktop-chat-persistence-fix-on-2026-12-23:
-  en: db4c956931830c60
-  zh: 2ee63f865747470e
+  en: f39bea55303a4a46
+  zh: 6056fa01f1ecb2ff
 /verification-log/earlier-default-launcher-switch:
   en: 02edc8be2bdc8084
   zh: e90105d49f221a1b

@@ -13,6 +13,8 @@ pnpm dsh web --patch apps/web/tests/pin-browse-picker.overlay.yml --patch apps/d
 
 在客户端侧栏选择「插件 · 技能」。本地预览的插件页读取 Windows 预装清单中的批准归档，技能页提供智询技能库和 Office Skill，MCP 页呈现空目录。Windows 构建使用预装清单中固定的 Market Pro 归档。仓库的 `scripts/zhixun-workspace.ps1 -Action Plugins` 同时构建市场归档和校验预装清单。 [Windows 预装清单](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)
 
+自 2026-12-24 起，桌面 P05 已退役。本地市场不再收录 `dsh-mnemon` 和配套来源、策略。重新生成目录时仅从现行预装清单和市场批准名单的交集取包。保留已有用户数据。成品验收在桌面仓库根目录将 `ZHIXUN_DESKTOP_TEST_RESOURCES` 指向预览 resources，运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，核对市场资源清单、应用归档和宿主依赖。
+
 ```powershell
 node --test plugin-project/zx-market/test/local.test.ts
 node plugin-project/zx-market/scripts/build.mjs --pack

@@ -51,46 +51,10 @@ function packDirectory(cwd: string, original: string): string {
   return file
 }
 
-// Mnemon ships two independent React consumers. The third dependency is a strategy with no renderer.
-function prepareDependency(file: string, scratch: string, custom: boolean): string {
+function prepareDependency(file: string, custom: boolean): string {
   const sha = inputs.sha256[basename(file)]
-  if (sha && ['dsh-mnemon-source-documents-0.6.0-zx.2.tgz', 'dsh-mnemon-source-runtime-0.5.19-zx.2.tgz'].includes(basename(file))) {
-    const cwd = unpackVerified(file, scratch, sha)
-    const path = join(cwd, 'package/package.json')
-    const manifest = JSON.parse(readFileSync(path, 'utf8'))
-    if (manifest.peerDependencies?.react !== '^18.2.0') throw new Error('Desktop pilot: unexpected Mnemon peer')
-    manifest.zhixunCandidate = { sourceSha256: sha, originalPeers: { ...manifest.peerDependencies } }
-    manifest.peerDependencies.react = DESKTOP_PILOT_REACT
-    writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n')
-    return packDirectory(cwd, file)
-  }
   if (!custom || sha) verifiedBytes(file, sha)
   return file
-}
-
-// The frozen Mnemon middleware adds three sections after the Host has checked its
-// registered sections. RC2 persists their order. Keep the plugin's routing slot (150)
-// and put its history and optional strategy immediately before it, in legacy order.
-function adaptMnemonPrompt(js: string): string {
-  const start = 'function applyMemoryViewGuidance('
-  const end = 'function registerGuidance('
-  const begin = js.indexOf(start)
-  const finish = js.indexOf(end, begin)
-  if (begin < 0 || begin !== js.lastIndexOf(start) || finish < 0) {
-    throw new Error('Desktop pilot: unexpected Mnemon prompt assembly')
-  }
-  let body = js.slice(begin, finish)
-  if (/\border\s*:/.test(body) || body.split('sections.push({').length !== 4) {
-    throw new Error('Desktop pilot: unexpected Mnemon prompt fields')
-  }
-  for (const [name, order] of [
-    ['"mnemon:snapshot-history"', 148], ['STRATEGY_SECTION_NAME', 149], ['GUIDANCE_SECTION_NAME', 150],
-  ] as const) {
-    const field = 'name: ' + name + ','
-    if (body.split(field).length !== 2) throw new Error('Desktop pilot: unexpected Mnemon prompt section ' + name)
-    body = body.replace(field, field + ' order: ' + order + ',')
-  }
-  return js.slice(0, begin) + body + js.slice(finish)
 }
 
 /** Only repackage a reviewed local input. Never modify the original archive or grant runtime exemptions. */
@@ -142,17 +106,6 @@ export function buildCandidate(
       writeFileSync(host, adaptOfficeHost(readFileSync(host, 'utf8')))
     }
   }
-  // ProfileMnemonSettings tracks pending imports once per application. Cordis rc.2 moved
-  // the shared root to a symbol. Access by string attempts to inject an unknown service.
-  if (plugin.name === 'dsh-mnemon') {
-    const entry = join(cwd, 'package/dist/index.js')
-    const js = readFileSync(entry, 'utf8')
-    const legacy = 'const root = ctx.root ?? ctx;'
-    if (js.split(legacy).length !== 2 || !js.includes('import { Context } from "@deepseek-ai/cordis";')) {
-      throw new Error('Desktop pilot: unexpected Mnemon Cordis root access')
-    }
-    writeFileSync(entry, adaptMnemonPrompt(js.replace(legacy, 'const root = ctx[Context.root];')))
-  }
   writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n')
   return { ...plugin, tarball: packDirectory(cwd, plugin.tarball) }
 }
@@ -166,7 +119,7 @@ export function withCandidatePlugins(
     assemble(plugins.map(plugin => {
       const reviewed = inputs.candidates[plugin.name + '@' + plugin.version]
       const candidate = plugin.dependencyArtifacts ? {
-        ...plugin, dependencyArtifacts: plugin.dependencyArtifacts.map(file => prepareDependency(file, scratch, custom)),
+        ...plugin, dependencyArtifacts: plugin.dependencyArtifacts.map(file => prepareDependency(file, custom)),
       } : plugin
       if (reviewed) return buildCandidate(candidate, scratch, inputs.sha256[reviewed]!)
       // A development manifest may add native rc.2 plugins. They still pass the Host identity

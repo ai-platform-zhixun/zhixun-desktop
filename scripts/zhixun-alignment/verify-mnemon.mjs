@@ -1,87 +1,46 @@
-/** Check the pinned desktop Mnemon archive against the actual RC2 admission and session store. */
+/** Regression gate for desktop memory retirement. Run with the packaged resources for acceptance. */
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
-import { x } from 'tar'
-import { buildCandidate } from '../../apps/desktop/scripts/pilot-candidate.ts'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
 import { resolveDesktopPilotPlugins } from '../../apps/desktop/scripts/pilot-preinstalled-plugins.ts'
-import { assembleSystemAdmission } from '../../packages/core/system-prompt/src/admission.ts'
-import SessionStore from '../../packages/core/session-store/src/index.ts'
-import { MemorySessionDataService, createUnpublishedSession } from '../../packages/test-support/agent-loop-testkit/src/index.ts'
-import { Context } from '../../vendor/cordis/src/index.ts'
+import { previewManifest } from '../zhixun-preview-manifest.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
-const plugin = resolveDesktopPilotPlugins(root).find(item => item.name === 'dsh-mnemon')
-assert(plugin, 'Missing Mnemon in the selected desktop manifest')
-const inputs = JSON.parse(readFileSync(join(root, 'apps/desktop/config/windows-packaging/pilot-inputs.json'), 'utf8'))
-const pinned = inputs.candidates[plugin.name + '@' + plugin.version]
-assert.equal(basename(plugin.tarball), pinned)
-const digest = () => createHash('sha256').update(readFileSync(plugin.tarball)).digest('hex')
-assert.equal(digest(), inputs.sha256[pinned])
+const desktop = join(root, 'apps/desktop')
+const standard = resolveDesktopPilotPlugins(root, {})
+const integrated = await previewManifest()
+const frozen = await previewManifest({ frozen: true })
+const retired = /(?:dsh|zx)-mnemon/iu
+const inputs = readFileSync(join(desktop, 'config/windows-packaging/pilot-inputs.json'), 'utf8')
+assert(!retired.test(inputs), 'Retired memory package present in inputs')
 
-// Only read the archived function after the candidate builder verified the pinned digest.
-// Stub the text constants. No account, memory database, network, or actual prompt is needed.
-function guidance(file, cwd) {
-  mkdirSync(cwd)
-  x({ cwd, file, strict: true, sync: true }, ['package/dist/index.js'])
-  const js = readFileSync(join(cwd, 'package/dist/index.js'), 'utf8')
-  const start = js.indexOf('function withoutMemoryViewContext(')
-  const end = js.indexOf('function registerGuidance(', start)
-  assert(start >= 0 && end > start, 'Review Mnemon prompt boundaries')
-  return runInNewContext(js.slice(start, end) + ';applyMemoryViewGuidance', {
-    SNAPSHOT_GUIDANCE: 'history', GUIDANCE_SECTION_NAME: 'mnemon:routing',
-    STRATEGY_SECTION_NAME: 'mnemon:strategy', RUNTIME_MEMORY_CONTEXT_NAME: 'runtime',
-  }, { timeout: 1000 })
-}
-
-const cases = [
-  ['full', { guidance: { system: 'policy' } }, true, [148, 149, 150]],
-  ['no-strategy', {}, true, [148, 150]],
-  ['routing-off', {}, false, [148]],
-  ['no-view', undefined, true, []],
-]
-
-async function check(ctx, label, apply) {
-  for (const [scenario, view, routing, orders] of cases) {
-    const prompt = apply({ sections: [{ name: 'host', order: 10, text: 'fixture' }], contexts: [] }, view, routing)
-    const sections = Array.from(prompt.sections, ({ name, text, order }) => ({
-      kind: 'active', name, order, text: text.trim(), replacement: undefined, complete: false,
-    }))
-    const result = assembleSystemAdmission({ sections: [], complete: false, needsRebuild: false }, sections)
-    assert.equal(result.kind, 'append')
-    assert.equal(result.messages.length, 1)
-    const message = result.messages[0]
-    const session = await createUnpublishedSession(ctx, { id: 'memory-' + label + '-' + scenario })
-    const append = () => session.append('system/message', message, { surfaceOp: 'append' })
-    if (label === 'original' && view !== undefined) {
-      assert.throws(append, /session event "system\/message" carries non-JSON-serializable data/)
-      assert.equal(session.seq, 0)
-    } else {
-      assert.deepEqual(message.source.sections.map(section => section.order), [10, ...orders])
-      append()
-      assert.equal(session.seq, 1)
-      assert.equal(session.surface.nodes.length, 1)
+for (const [edition, plugins] of [['standard', standard], ['integrated', integrated.plugins], ['frozen', frozen.plugins]]) {
+  const expected = ['zhixun_sidebar', '@michengai/dsh-skills-manager', 'dsh-worktable', 'zx-office', 'dsh-market-pro']
+  if (edition !== 'standard') expected.push('zx-code-workbench', 'zx-visual-workbench')
+  assert.deepEqual(plugins.map(p => p.name).sort(), expected.sort())
+  for (const plugin of plugins) {
+    for (const file of [plugin.artifact ?? plugin.tarball, ...(plugin.dependencyArtifacts ?? [])]) {
+      assert(!retired.test(file), 'Retired memory package present in file')
     }
-    console.log('OK', label, scenario, 'events', session.seq)
   }
+  console.log('OK', edition, plugins.length, 'plugins')
 }
 
-const scratch = mkdtempSync(join(tmpdir(), 'zhixun-mnemon-'))
-try {
-  const candidate = buildCandidate(plugin, scratch, inputs.sha256[pinned])
-  const ctx = new Context()
-  try {
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionStore)
-    await check(ctx, 'original', guidance(join(dirname(candidate.tarball), 'original.tgz'), join(scratch, 'original')))
-    await check(ctx, 'candidate', guidance(candidate.tarball, join(scratch, 'candidate')))
-    assert.equal(digest(), inputs.sha256[pinned])
-  } finally {
-    await ctx.fiber.dispose()
-  }
-} finally {
-  rmSync(scratch, { recursive: true, force: true, maxRetries: 4 })
+const resources = process.env.ZHIXUN_DESKTOP_TEST_RESOURCES
+if (resources) {
+  const { readAsar } = createRequire(join(desktop, 'package.json'))('app-builder-lib/out/asar/asar.js')
+  const archive = await readAsar(join(resources, 'app.asar'))
+  const pkg = await archive.readJson(join('dsh', 'package.json'))
+  const runtime = await archive.readJson(join('dsh', 'desktop-runtime.json'))
+  assert(pkg.dependencies['dsh-worktable'] && pkg.dependencies['zx-office'])
+  assert(!retired.test(JSON.stringify(pkg)), 'Retired memory package present in desktop package manifest')
+  assert(!retired.test(JSON.stringify(runtime)), 'Retired memory package present in runtime descriptor')
+  assert(!retired.test(JSON.stringify(archive.header.files.dsh.files.node_modules)), 'Retired memory package present in archive module index')
+  const market = await archive.readJson(join('dsh', 'node_modules', 'dsh-market-pro', 'dist', 'resources', 'manifest.json'))
+  assert(Array.isArray(market.resources))
+  assert(!retired.test(JSON.stringify(market)), 'Retired memory package present in local market')
+  console.log('OK packaged dependencies, runtime, archive entries and local market')
+} else {
+  console.log('Packaged check skipped. Set ZHIXUN_DESKTOP_TEST_RESOURCES to the running preview resources.')
 }

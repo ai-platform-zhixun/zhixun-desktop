@@ -19,10 +19,11 @@ const fixture = process.env.ZHIXUN_PILOT_BUNDLES
 it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench drawer', async () => {
   const dirs = JSON.parse(fixture!) as string[]
   const names = dirs.map(dir => basename(dir))
+  expect(names.filter(name => /^dsh-mnemon(?:-|$)/iu.test(name))).toEqual([])
   const alone = process.env.ZHIXUN_PILOT_ALONE
   if (alone) {
     expect([...names].sort()).toEqual([alone, 'dsh-worktable', 'zhixun_sidebar'].sort())
-  } else expect(names).toEqual(expect.arrayContaining(['dsh-mnemon', 'dsh-worktable', 'zx-office', 'dsh-skills-manager']))
+  } else expect(names).toEqual(expect.arrayContaining(['dsh-worktable', 'zx-office', 'dsh-skills-manager']))
   const scaffold = await launchWebScaffold({
     firstUse: true,
     requireAllEntries: true,
@@ -151,26 +152,15 @@ it.runIf(fixture)('activates the Desktop pilot bundles and renders the workbench
     await button.click()
     await expect.poll(() => group.locator('[aria-pressed=true]').count()).toBe(0)
   }
-  if (!alone) {
-    // Memory is scoped to the disposable profile, with no model or external identity.
-    const memoryName = /^(智询记忆管理|Zhixun Memory)$/u
-    const memory = page.getByRole('button', { name: memoryName }).filter({ visible: true }).first()
-    if (await memory.isVisible()) await memory.click()
-    else {
-      await page.getByRole('button', { name: /^(更多|More)$/i }).first().click()
-      await page.getByRole('menuitem', { name: memoryName }).click()
-    }
-    const canvas = page.getByTestId('mnemon-canvas')
-    await page.getByTestId('zx-memory-status').locator('[data-state="done"]').first().waitFor()
-    await page.getByRole('tab', { name: /Personal memory|Runtime memory|个人记忆|运行时记忆/iu }).first().click()
-    await canvas.getByRole('button', { name: /^(Add memory|添加记忆)$/iu }).click()
-    const preference = '测试偏好是先给结论，再给两条依据。'
-    await page.getByRole('textbox', { name: /Runtime memory content|运行时记忆内容/iu }).last().fill(preference)
-    await page.getByRole('button', { name: /(?:Save to|保存到)/iu }).last().click()
-    await page.getByRole('menuitem', { name: /^(User profile|用户画像)$/iu }).last().click()
-    await page.getByRole('button', { name: /^(Add|添加)$/iu }).last().click()
-    await canvas.getByText(preference, { exact: true }).waitFor()
-    await page.getByRole('button', { name: /^(Back to chat|Back to session|返回对话|返回会话)$/iu }).first().click()
+  // Check both sidebar placements using the actual desktop plugin set.
+  const memoryName = /^(智询记忆管理|Zhixun Memory)$/u
+  expect(await page.getByRole('button', { name: memoryName }).count()).toBe(0)
+  expect(await page.getByTestId('mnemon-canvas').count()).toBe(0)
+  const more = page.getByRole('button', { name: /^(更多|More)$/i }).first()
+  if (await more.isVisible()) {
+    await more.click()
+    expect(await page.getByRole('menuitem', { name: memoryName }).count()).toBe(0)
+    await page.keyboard.press('Escape')
   }
   const office = drawer.getByRole('button', { name: /文档工作台|Document workbench/ })
   const personal = drawer.getByRole('button', { name: /个人工作台|Personal worktable/ })

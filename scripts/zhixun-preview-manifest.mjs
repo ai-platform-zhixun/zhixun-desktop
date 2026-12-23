@@ -16,6 +16,8 @@ const version = async name => (await json(join(plugins, name, 'package.json'))).
 export async function previewManifest({ frozen = false } = {}) {
   linkOffice()
   const base = await json(join(plugins, 'dsh-skills-manager-original/release/office-baseline/plugins.json'))
+  // The historical Office fixture includes a retired plugin. Keep the fixture immutable.
+  base.plugins = base.plugins.filter(item => item.name !== 'dsh-mnemon')
   const market = base.plugins.find(item => item.name === 'dsh-market-pro')
   const marketVersion = await version('dsh-market-pro')
   Object.assign(market, { version: marketVersion, artifact: 'release/dsh-market-pro-' + marketVersion + '.tgz' })
@@ -33,9 +35,6 @@ export async function previewManifest({ frozen = false } = {}) {
   const entries = new Map(selected.plugins.map(item => [item.name, item]))
   assert.equal(entries.size, selected.plugins.length)
   const pilot = await json(join(repo, 'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'))
-  const memory = pilot.plugins.find(item => item.name === 'dsh-mnemon')
-  assert.ok(memory && memory.version === await version('zx-mnemon'), 'Check the pinned Mnemon Lite release')
-  assert.deepEqual(entries.get(memory.name), memory, 'Rebuild the Office baseline for the pinned Mnemon dependencies')
   for (const name of ['dsh-worktable', 'zx-office']) {
     const pinned = pilot.plugins.find(item => item.name === name)
     assert.ok(pinned, 'Missing pinned plugin ' + name)

@@ -9,7 +9,6 @@ const pluginVersions = new Map([
   ['dsh-worktable', '0.1.12'],
   ['zx-office', '0.21.8'],
   ['dsh-market-pro', '0.1.1'],
-  ['dsh-mnemon', '0.5.45'],
 ])
 const officeVersions = new Map([
   ['office', '0.1.10'],

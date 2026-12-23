@@ -6,7 +6,8 @@ import { runInNewContext } from 'node:vm'
 import { c, x } from 'tar'
 import { expect, it } from 'vitest'
 import { frozenPair, buildCandidate, withCandidatePlugins } from '../scripts/pilot-candidate.ts'
-import { assertDesktopPilotPluginIdentity } from '../scripts/pilot-preinstalled-plugins.ts'
+import { assertOfflinePlugin } from '../scripts/prepare-package-set.ts'
+import { assertDesktopPilotPluginIdentity, resolveDesktopPilotPlugins } from '../scripts/pilot-preinstalled-plugins.ts'
 
 it('keeps the signed-off source intact, binds the candidate to one Host and rejects substituted inputs', () => {
   const root = mkdtempSync(join(tmpdir(), 'pilot-fixture-'))
@@ -60,51 +61,20 @@ it('keeps the development pair separate from approved installer inputs', () => {
   expect(() => frozenPair(original.slice(1))).toThrow(/incomplete/)
 })
 
-it('adapts the Mnemon root and orders memory instructions only on verified legacy shapes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'pilot-mnemon-'))
+it('excludes retired memory plugins from defaults, custom manifests and renamed offline bundles', () => {
+  const root = mkdtempSync(join(tmpdir(), 'pilot-retired-'))
   try {
-    const file = join(root, 'memory.tgz')
-    const pkg = join(root, 'package')
-    mkdirSync(join(pkg, 'dist'), { recursive: true })
-    const plugin = { name: 'dsh-mnemon', version: '0.5.45', patch: 'cordis.patch.yml', files: [], source: root, tarball: file }
-    const original = { name: plugin.name, version: plugin.version, engines: { dsh: '0.2.2-rc.5' } }
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify(original))
-    const prepare = (body: string) => {
-      writeFileSync(join(pkg, 'dist/index.js'), 'import { Context } from "@deepseek-ai/cordis";\n' + body)
-      c({ cwd: root, file, sync: true, gzip: true }, ['package'])
-      return buildCandidate(plugin, root, createHash('sha256').update(readFileSync(file)).digest('hex'))
+    const file = join(root, 'manifest.json')
+    for (const name of ['dsh-mnemon', 'dsh-mnemon-source-runtime', 'dsh-mnemon-source-documents', 'dsh-mnemon-strategy-default-three-tier']) {
+      const entry = { name, version: '1.0.0', patch: 'patch.yml', directory: 'fixture', artifact: 'release/other.tgz', files: [] }
+      writeFileSync(file, JSON.stringify({ schemaVersion: 1, plugins: [entry] }))
+      expect(() => resolveDesktopPilotPlugins(root, { DSH_DESKTOP_PLUGINS_MANIFEST: file })).toThrow(/retired/)
+      expect(() => { assertOfflinePlugin({ name }) }).toThrow(/retired/)
+      expect(() => { assertOfflinePlugin({ name: 'other', dependencies: { [name]: '1.0.0' } }) }).toThrow(/retired/)
     }
-    expect(() => prepare('const root = ctx;')).toThrow(/Mnemon Cordis root/)
-    const rootAccess = 'const root = ctx.root ?? ctx;'
-    const memory = readFileSync(new URL('../../../plugin-project/zx-mnemon/src/index.js', import.meta.url), 'utf8')
-    const guidance = memory.slice(memory.indexOf('function applyMemoryViewGuidance('), memory.indexOf('function registerGuidance('))
-    const input = [rootAccess, guidance, 'function registerGuidance() {}'].join('\n')
-    expect(() => prepare(rootAccess)).toThrow(/Mnemon prompt/)
-    expect(() => prepare(input.replace('name: STRATEGY_SECTION_NAME,', 'name: "unknown",'))).toThrow(/Mnemon prompt/)
-    expect(() => prepare(input.replace('name: GUIDANCE_SECTION_NAME,', 'name: GUIDANCE_SECTION_NAME, order: 3,'))).toThrow(/Mnemon prompt/)
-    const candidate = prepare(input)
-    const out = join(root, 'out')
-    mkdirSync(out)
-    x({ file: candidate.tarball, cwd: out, sync: true })
-    const js = readFileSync(join(out, 'package/dist/index.js'), 'utf8')
-    expect(js).toContain('const root = ctx[Context.root];')
-    const source = js.slice(js.indexOf('function applyMemoryViewGuidance('), js.indexOf('function registerGuidance('))
-    const apply = runInNewContext(source + ';applyMemoryViewGuidance', {
-      SNAPSHOT_GUIDANCE: 'history', GUIDANCE_SECTION_NAME: 'mnemon:routing', STRATEGY_SECTION_NAME: 'mnemon:strategy',
-      withoutMemoryViewContext: (assembly: unknown) => assembly,
-    }) as (assembly: { sections: { name: string; order: number; text: string }[] },
-      view: { guidance?: { system: string } } | undefined, routing: boolean) => typeof assembly
-    const initial = { sections: [{ name: 'host', order: 10, text: 'host' }] }
-    const view = { guidance: { system: 'policy' } }
-    const full = apply(initial, view, true)
-    expect(full.sections.map(s => [s.name, s.order])).toEqual([
-      ['host', 10], ['mnemon:snapshot-history', 148], ['mnemon:strategy', 149], ['mnemon:routing', 150],
-    ])
-    expect(apply(full, view, true).sections).toEqual(full.sections)
-    expect(apply(initial, {}, false).sections.map(s => s.name)).toEqual(['host', 'mnemon:snapshot-history'])
-    expect(apply(initial, undefined, true).sections).toEqual(initial.sections)
-    expect(JSON.parse(JSON.stringify(full))).toEqual(full)
-    expect(readFileSync(join(pkg, 'dist/index.js'), 'utf8')).toContain(guidance)
+    const plugins = resolveDesktopPilotPlugins(root, {})
+    expect(plugins).toHaveLength(5)
+    expect(JSON.stringify(plugins)).not.toMatch(/mnemon/i)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
