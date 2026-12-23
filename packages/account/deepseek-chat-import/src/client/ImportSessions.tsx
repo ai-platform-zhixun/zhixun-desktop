@@ -136,7 +136,7 @@ export function ImportSessionsRow(props: ImportSessionsRowProps) {
     <div className={css.row}>
       <div className={css.rowText}>
         <div className={css.rowTitle}>{t('settings.title')}</div>
-        <div className={css.rowDescription}>{t('settings.description')}</div>
+        <div className={css.rowDescription} data-settings-description>{t('settings.description')}</div>
       </div>
       <button type="button" className={css.rowAction} onClick={openDialog}>{t('settings.action')}</button>
       {dialog !== null && <ImportDialog {...props} maxSessions={dialog.maxSessions} onClose={closeDialog} />}

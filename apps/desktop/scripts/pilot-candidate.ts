@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { c, x } from 'tar'
-import { adaptOfficeEngine, adaptOfficeHome, adaptOfficeHost } from './pilot-candidate-office.ts'
+import { adaptOfficeBrand, adaptOfficeEngine, adaptOfficeHome, adaptOfficeHost } from './pilot-candidate-office.ts'
 import type { ResolvedDesktopPilotPlugin } from './pilot-preinstalled-plugins.ts'
 
 const inputs = JSON.parse(readFileSync(new URL('../config/windows-packaging/pilot-inputs.json', import.meta.url), 'utf8')) as {
@@ -71,6 +71,8 @@ export function buildCandidate(
       const home = join(cwd, 'package/dist/client.js')
       writeFileSync(home, adaptOfficeHome(readFileSync(home, 'utf8')))
     } else if (plugin.version === '0.30.0') {
+      const home = join(cwd, 'package/dist/client.js')
+      writeFileSync(home, adaptOfficeBrand(readFileSync(home, 'utf8')))
       const host = join(cwd, 'package/dist/index.js')
       writeFileSync(host, adaptOfficeHost(readFileSync(host, 'utf8')))
     }

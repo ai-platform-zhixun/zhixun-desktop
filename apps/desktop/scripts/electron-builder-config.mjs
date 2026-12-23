@@ -90,7 +90,7 @@ export function createElectronBuilderConfig(
     ? JSON.parse(readFileSync(env.DSH_DESKTOP_PLUGINS_MANIFEST, 'utf8')).edition : undefined
   const basicOffice = edition === 'basic-office'
   // The local preview uses the same readers but keeps the host's configured models.
-  const previewReaders = edition === 'integrated-preview' && env.DSH_DESKTOP_UNSIGNED === '1'
+  const previewReaders = unsigned && (edition === 'integrated-preview' || edition === 'frozen-development')
   const officeFonts = basicOffice || previewReaders ? prepareOfficeFonts(env, buildPaths.root) : undefined
   const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
   const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay

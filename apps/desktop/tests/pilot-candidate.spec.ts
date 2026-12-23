@@ -141,3 +141,14 @@ it('keeps Office 0.21.8 creation disabled until both the lookup and editor are r
   expect(enabled(true, true)).toBe(true)
   expect(() => adaptOfficeHome('changed')).toThrow(/Office/)
 })
+
+it('uses the Desktop employee icon only for the frozen Office homepage', async () => {
+  const { adaptOfficeBrand } = await import('../scripts/pilot-candidate-office.ts')
+  const icon = readFileSync(new URL('../resources/dce-harness/icon.png', import.meta.url)).toString('base64')
+  const prefix = '// src/assets/icon.png\nvar icon_default = "data:image/png;base64,'
+  const template = 'var template = "data:image/png;base64,QUJD";'
+  const input = prefix + 'QUJD";'
+  expect(adaptOfficeBrand(template + input)).toBe(template + prefix + icon + '";')
+  expect(() => adaptOfficeBrand(template)).toThrow(/Office/)
+  expect(() => adaptOfficeBrand(input + input)).toThrow(/Office/)
+})

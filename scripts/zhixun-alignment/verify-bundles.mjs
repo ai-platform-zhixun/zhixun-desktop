@@ -72,6 +72,12 @@ try {
         const cwd = join(modules, manifest.name)
         mkdirSync(cwd, { recursive: true })
         x({ file: archive, cwd, sync: true, strip: 1, strict: true })
+        if (manifest.name === 'zx-office' && manifest.version === '0.30.0') {
+          const icon = readFileSync(new URL('../../apps/desktop/resources/dce-harness/icon.png', import.meta.url)).toString('base64')
+          const client = readFileSync(join(cwd, 'dist/client.js'), 'utf8')
+          const mark = /var icon_default = "data:image\/png;base64,([^"]+)";/.exec(client)
+          assert(mark && mark[1] === icon, 'Office homepage must use the Desktop employee brand')
+        }
         if (archive === plugin.tarball) {
           for (const file of plugin.files) assert(existsSync(join(cwd, file)), plugin.name + ' missing ' + file)
         }

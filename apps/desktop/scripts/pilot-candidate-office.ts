@@ -1,8 +1,19 @@
+import { readFileSync } from 'node:fs'
+
 // Only for the two SHA256-pinned Windows archives. Retire once Office ships a native rc.2 bundle.
 function rewrite(js: string, from: string, to: string, count = 1): string {
   const parts = js.split(from)
   if (parts.length !== count + 1) throw new Error('Desktop pilot: unexpected Office code at ' + from)
   return parts.join(to)
+}
+
+/** Use the same employee mark as the Desktop shell in the approved 0.30.0 archive. */
+export function adaptOfficeBrand(js: string): string {
+  const image = /(\/\/ src\/assets\/icon\.png\nvar icon_default = "data:image\/png;base64,)[A-Za-z0-9+/]+=*";/g
+  const matches = Array.from(js.matchAll(image))
+  if (matches.length !== 1) throw new Error('Desktop pilot: unexpected Office home brand binding')
+  const icon = readFileSync(new URL('../resources/dce-harness/icon.png', import.meta.url)).toString('base64')
+  return js.replace(image, (_, prefix: string) => prefix + icon + '";')
 }
 
 export function adaptOfficeHome(js: string): string {

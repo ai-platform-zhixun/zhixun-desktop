@@ -217,3 +217,4 @@
 | K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 |
 | K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体使用 0.1.13 容器并复用宿主 React 和 React DOM。独立装载六表样本并返回，Windows 离线 worker 另验 |
 | K161 | P07 D03 | 运行 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeHome` | 预装办公 0.21.8 必须等查询结束且引擎就绪才允许新建。启动失败时保留错误和刷新按钮 |
+| K162 | A01 P07 D03 | 品牌 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeBrand` | 仅对已固定摘要的办公 0.30.0 首页使用智询桌面图标。图标绑定缺失或重复时拒绝组装，复验深浅主题与三个编辑器 |

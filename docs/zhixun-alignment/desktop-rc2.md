@@ -120,7 +120,26 @@ The extracted application reports Windows file version 0.3.0-rc.2. Using the pre
 
 The isolated profile had no employee verification service and an empty enterprise catalog. In-place installation, migration of user data, full rollback and enterprise distribution remain untested. The original shortcut and data are unchanged.
 
-## Acceptance status
+## Desktop review on 2026-12-23
+
+The revised Windows x64 preview supersedes the previous candidate for testing. It is 569,535,811 bytes with SHA256 `f42fc285a104285dd24358b39e6ec91ffaa3bbc786e76b771388c4257c22b4b3`. The base is 0.3.0-rc.2, the product is 0.1.0 and frozen Office is 0.30.0. It is unsigned, uninstalled and unreleased. The existing installation and user profile remain separate.
+
+Of 62 entries, 47 concern Desktop. Nine Web and six server entries are listed for reference. All 529 previous details and five additions are accounted for. The primary evidence for 470 desktop and shared Office details covers UI (65), host (52), files (11), optional plugins (20), automated checks (121), package inspection (168), source location only (17) and one optional plugin failure linked to 16 details. The other 64 Web, cross-platform and server details are out of scope. These many-to-many links and partial checks do not give a pass rate. The local audit folder contains the per-item report and screenshots in `audit/index.html`. Raw logs stay local.
+
+| References | Finding and change | Evidence and limits |
+| --- | --- | --- |
+| A01, P07, D03 · K162 | Frozen Office embedded an old home image. Only the approved candidate copy receives the desktop icon.png. Assembly requires a unique binding | The displayed image matched the packaged SHA256 at 1280×822 dark and 946×693 light. All three editors opened blank files and returned. They blocked primary and auxiliary HTTP and HTTPS clicks while preserving local anchors. The Sheets and Slides internal titles still contain GenOffice. Visible text and button hints in these views did not |
+| A11 · F289, F290 | Mark the two missing description elements in recommendation and import settings for the managed stylesheet | Both old brand descriptions disappeared. The details popup, import button and DeepSeek source remain. Five settings sections, expanded fonts, six styles and nine preferences were checked. Visibility does not grant or revoke access |
+| B01, B02, D03 · F291, F292 | The packaging rule recognized only integrated-preview. Both unsigned previews now select the readers and font inputs. The standard rule is unchanged | Inspected actual readers, PDF.js, revision tools and fonts. Synthetic fixtures cover DOCX, XLSX, PPTX, PDF, CSV, TXT and bad inputs. Revision checks apply to supported formats only |
+| P03 · K010, K024–K037, H025 | Optional Context ships README.md alone. Seven other locale dictionaries reference omitted guides. Shared tests passed 89 and failed one at packageMeta.spec.ts line 47 | The same issue affects the evidence for 16 rows. Context is absent from this bundle. Review localized content and archive contents before shipping. Tests and original promotional materials were left intact |
+
+The 25 patch groups cover 446 paths. Across 93 test files, 2,710 passed and seven were skipped. Five type checks passed. All 35 desktop script tests passed against the final package without skips. Digests matched for eight plugin manifests and four key scripts. Checked 69 pilot fields, memory overrides and sidebar defaults. These checks do not establish runtime permissions, network traffic or migrated preferences. Isolated sidebar source tests required mapping the split Session interface. The candidate used the actual packaging adapter. No host interface changed. Continue checks against the [interface inventory](host-interfaces.md).
+
+Set `ZHIXUN_OFFICE_TEST_RESOURCES` to the running preview's resources folder, `ZHIXUN_OFFICE_TEST_SAMPLE_PDF` to a synthetic PDF satisfying the assertions and `DSH_DESKTOP_OFFICE_FONT_ARCHIVE` to the verified font archive. Run `node --test apps/desktop/tests/*.test.mjs` and check both failures and skips. The shortcut opened and exited with isolated data. Restart and draft evidence above belongs to the initial build. Installation, rollback, migration, employee identity, internal models, enterprise catalog, external office applications and dependency declarations remain pending. Web and shared plugin sources were untouched.
+
+Read-only desktop tree and snapshot checks passed. The full verify-baselines.ts check stopped because the current Web branch feat/office-history-web differs from release-0.0.1. No Web branch switch, Web test or baseline change was performed.
+
+## Earlier acceptance results
 
 All eight build gates and five type checks passed. Across 91 files, 2,697 tests passed and seven were skipped. The 25 patch groups cover 442 paths. Desktop scripts passed 31 checks and skipped three. Office and Worktable passed offline installation, reinstallation, session isolation and legacy retention. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.
 

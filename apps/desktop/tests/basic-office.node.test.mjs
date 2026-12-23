@@ -84,3 +84,23 @@ test('packaged Office revision confines changes to the selected region', {
   assert.ok([python, editor, fixture].every(existsSync))
   execFileSync(python, ['-X', 'utf8', fixture, editor], { windowsHide: true, timeout: 25_000, stdio: 'pipe' })
 })
+
+test('both unsigned Windows previews ship the office readers without changing the standard edition', async t => {
+  const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+  const { writeFile } = await import('node:fs/promises')
+  const root = await mkdtemp(join(tmpdir(), 'zhixun-reader-build-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const file = join(root, 'manifest.json')
+  for (const edition of ['frozen-development', 'integrated-preview', 'standard']) {
+    await writeFile(file, JSON.stringify({ edition }))
+    const config = createElectronBuilderConfig({
+      DSH_DESKTOP_UNSIGNED: '1', DSH_DESKTOP_PILOT: '1',
+      DSH_DESKTOP_TARGET_BUILD_DIR: root, DSH_DESKTOP_PLUGINS_MANIFEST: file,
+    }, 'win32', 'x64')
+    const entries = config.extraResources.map(entry => entry.to)
+    for (const suffix of ['', '/pdfjs']) {
+      assert.equal(entries.includes('runtime/primary-runtime/dependencies/office-reader' + suffix),
+        edition !== 'standard', edition + suffix)
+    }
+  }
+})

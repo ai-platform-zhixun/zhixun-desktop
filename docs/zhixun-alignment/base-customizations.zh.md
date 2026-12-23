@@ -389,3 +389,7 @@
 | F286 | C01 A10 | 屏蔽 | `desktop/packages/boot/config-editor/src/index.ts` | `context.managed ? []` | 受管配置编辑器忽略个人主目录补丁，允许保存白名单偏好 |
 | F287 | D03 | 校验 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `verifiedBytes` | 试点输入与锁定摘要不符时拒绝组装 |
 | F288 | T02 A08 | 校验 | `desktop/packages/client/tsdown.client.ts` | `dsh-client-bundle-externals` | 只允许已声明模块或实际生成的分块。源码预览的中间 CSS 留给外层打包检查 |
+| F289 | A11 | 屏蔽 | `desktop/packages/client/ui-action-cards/src/client/SettingsRow.tsx` | `data-settings-description` | 仅在智询设置隐藏个性化推荐的常驻说明，复核开关、详情按钮和失败反馈 |
+| F290 | A11 | 屏蔽 | `desktop/packages/account/deepseek-chat-import/src/client/ImportSessions.tsx` | `data-settings-description` | 智询不显示旧产品的导入说明，保留 DeepSeek 来源、导入按钮和错误反馈 |
+| F291 | B01 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `frozen-development` | Windows 未签名集成与冻结预览均携带办公读取、局部修改和 PDF.js，标准清单不自动加入，按实际交付文件复测 |
+| F292 | B02 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `prepareOfficeFonts` | 两种未签名预览按相同条件核验可选本地字体。核对授权文件、缺包和损坏，不能安装到系统 |

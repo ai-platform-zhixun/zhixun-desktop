@@ -2,7 +2,7 @@
 
 [English](product-capabilities.md) | 中文
 
-D03 的 Windows x64 冻结候选包已通过隔离预览和启动页重启检查，正式安装与员工登录待验收。本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+A01、A11、B01、B02、P07、D03 已复验冻结候选包的办公图标、设置说明、读取器和字体。P03 选装说明清单测试失败。证据边界、历史与待验收项见[桌面升级记录](desktop-rc2.zh.md)。
 
 [返回总目录](README.zh.md) · [定制台账](customization-ledger.yaml) · [版本与风险](versions.zh.md) · [跨端核对](parity-cases.zh.md)
 

@@ -8,6 +8,8 @@
 
 独立升级分支的原树、定制范围和验收状态见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。变更 apps、packages 或 vendor 时，在 [upstream-patches.yaml](docs/zhixun-alignment/upstream-patches.yaml) 同步具体路径、撤销条件与可执行测试。历史路径迁移登记在台账 targetMoves，新版独有编号登记在 targetOnly。组装前核对预装输入的 SHA256，运行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs`。候选包不得写入原版目录或员工数据。涉及预装插件、工作台入口或受管技能时，按升级记录为对应清单运行带 `--browser` 的验证，检查首个会话及全部插件激活。工作台改动先在对应清单上添加 `--alone=插件名`，确认只解包侧栏、抽屉和目标工作台，业务操作通过后再去掉该参数复测联动。办公 0.21.8 验证缺少嵌入引擎时的提示、禁用及刷新。冻结开发 0.30.0 另用隔离的 DSH_OFFICE_ELECTRON 验收三种编辑器，预览进程退出后清除覆盖。Windows 整机、真实模型和生产环境分别验收。
 
+桌面候选包按[逐项验收记录](docs/zhixun-alignment/desktop-rc2.zh.md)核对装配前后摘要、实际图标及独立预览。使用最终包的 resources、合成 PDF 和核准字体归档设置 ZHIXUN_OFFICE_TEST_RESOURCES、ZHIXUN_OFFICE_TEST_SAMPLE_PDF、DSH_DESKTOP_OFFICE_FONT_ARCHIVE，执行 node --test apps/desktop/tests/*.test.mjs。分别报告失败、跳过和仅源码核对的项目。
+
 每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出在独立分支适配 Web 锁定的 DSH 0.3.0-rc.2。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
 
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。

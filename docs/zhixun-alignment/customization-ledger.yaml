@@ -6,7 +6,7 @@ web: "c9d271c4ca7b4921489c765f951e9dcf726fefc5"
 server: "fff53c98ddc6b8cddd6450154431f051b0a88dd0"
 webBranch: "release-0.0.1"
 scopes: {"desktop":"zhixun-desktop","web":"zhixun-web","server":"zhixun-server","plugin":"zhixun-plugin"}
-targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161]
+targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292]
 targetMoves:
   F192: {"file": "packages/document/tool-document/src/index.ts"}
   F193: {"file": "packages/document/tool-document/src/index.ts"}
@@ -18,12 +18,12 @@ targetMoves:
   H010: {"term": "ctx.uiWorkspace.forkSession"}
 entries:
   - id: "A01"
-    details: [F057, F058, F087, F136, F137, F138, F139, H003]
+    details: [F057, F058, F087, F136, F137, F138, F139, H003, K162]
     title: "启动与智询品牌"
     category: "员工使用"
     repo: "desktop"
     targetOwner: "桌面宿主"
-    status: "有实现依据，验收另查"
+    status: "隔离预览已核对办公图标和窗口，真实账号待验"
     requirement: "员工首次进入时能辨认企业客户端并看到验证进度"
     behavior: "Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配"
     verification: "首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口"
@@ -357,12 +357,12 @@ entries:
       - "S01"
       - "A09"
   - id: "A11"
-    details: [F009, F017, F021, F022, F023, F024, F025, F026, F068, F069, F070, F074, F075, F078, F079, F080, F081, F084, F118, F119, F120, F121, F122, F123, F124, F125, F126, F127, F128, F129, F130, F131, F132, F143, F144, F145, F146, F147, F270, K009, H002, H025]
+    details: [F009, F017, F021, F022, F023, F024, F025, F026, F068, F069, F070, F074, F075, F078, F079, F080, F081, F084, F118, F119, F120, F121, F122, F123, F124, F125, F126, F127, F128, F129, F130, F131, F132, F143, F144, F145, F146, F147, F270, K009, H002, H025, F289, F290]
     title: "设置可见范围"
     category: "员工使用"
     repo: "desktop"
     targetOwner: "桌面宿主"
-    status: "有实现依据，验收另查"
+    status: "五个设置分区与两处说明已复测，二级弹窗待验"
     requirement: "员工看到当前值和能执行的操作"
     behavior: "设置外壳收敛常驻说明，处理版本、渠道与开发工具行，保留授权、错误和冲突反馈"
     verification: "检查普通员工设置及二级弹窗，权限不足不显示越权操作，离线状态可辨"
@@ -382,12 +382,12 @@ entries:
       - "packages/client/ui-settings-general/tests/settings-root.client.spec.tsx"
       - "packages/client/ui-settings-general/tests/shell.client.spec.ts"
   - id: "B01"
-    details: [F106, F192, F193, F194, F274, F275, F276, H076]
+    details: [F106, F192, F193, F194, F274, F275, F276, H076, F291]
     title: "办公文件读取与定点修改"
     category: "办公基础"
     repo: "desktop"
     targetOwner: "桌面办公工具"
-    status: "有实现依据，验收另查"
+    status: "候选包读取和局部修改样本通过，真实办公应用待验"
     requirement: "对话分析大文件并只回写指定位置"
     behavior: "宿主随包提供读取、工作簿查询、区域编辑工具，接入大文件读取与限定位置的 XLSX 修订"
     verification: "合成大表逐步筛选、导出、按原地址定点修改，检查非目标单元格和公式；越界拒绝写入"
@@ -408,12 +408,12 @@ entries:
       - "packages/document/tool-office/src/read-large.ts"
       - "packages/document/tool-office/tsconfig.json"
   - id: "B02"
-    details: [F096, F107, F191, F195]
+    details: [F096, F107, F191, F195, F292]
     title: "办公字体与离线资源"
     category: "办公基础"
     repo: "desktop"
     targetOwner: "桌面办公工具"
-    status: "有实现依据，验收另查"
+    status: "候选字体和异常归档已核对，离线排版待验"
     requirement: "无公网时仍可识别字体替代和查看文档"
     behavior: "桌面打包准备办公字体与阅读资源，office-kit 提供预览字体支持，许可与安装范围独立核对"
     verification: "缺字体时核对提示与回退，另存后检查字体声明和原件，不向公网补下载"
@@ -664,12 +664,12 @@ entries:
       - "S03"
       - "P06"
   - id: "D03"
-    details: [F010, F085, F086, F099, F100, F101, F196, F208, F209, K001, K008, K011, K013, K019, H001, F287, K156, H074, H077, H078, H079, H080, K161]
+    details: [F010, F085, F086, F099, F100, F101, F196, F208, F209, K001, K008, K011, K013, K019, H001, F287, K156, H074, H077, H078, H079, H080, K161, K162, F291, F292]
     title: "预装和运行时装配"
     category: "桌面治理"
     repo: "desktop"
     targetOwner: "桌面发布与治理"
-    status: "五个工作台已分别在临时宿主运行，RC2 冻结候选包通过隔离启动与两种启动页复测，安装版生命周期待验收"
+    status: "冻结候选包 8 个插件已核对，安装迁移待验"
     requirement: "发布包包含可追溯、可独立使用的插件组合"
     behavior: "预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档"
     verification: "逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载"
@@ -1053,7 +1053,7 @@ entries:
     category: "工作台和插件"
     repo: "desktop"
     targetOwner: "桌面插件"
-    status: "有实现依据，验收另查"
+    status: "选装清单本地化测试失败，当前候选未预装"
     requirement: "核对当前对话的上下文使用情况"
     behavior: "源码目录 dsh-context，包名 zx-context，保留旧配置身份及 /context 入口。预装清单未列此包"
     verification: "独立安装后检查使用量和旧偏好，停用后主对话仍可用"
@@ -1128,12 +1128,12 @@ entries:
       - "D02"
       - "S02"
   - id: "P07"
-    details: [K003, K019, K020, K021, K022, K023, K050, K051, K052, K053, K054, K055, K056, K057, K058, K059, K060, K061, K062, K063, K064, K065, K066, K067, K068, K069, K070, K071, K072, K073, K074, K075, K076, K077, K104, K142, K143, K144, K145, K152, K153, K154, H012, H013, H014, H015, H016, H028, H029, H030, H031, H032, H033, H073, K156, H078, H079, H080, K161]
+    details: [K003, K019, K020, K021, K022, K023, K050, K051, K052, K053, K054, K055, K056, K057, K058, K059, K060, K061, K062, K063, K064, K065, K066, K067, K068, K069, K070, K071, K072, K073, K074, K075, K076, K077, K104, K142, K143, K144, K145, K152, K153, K154, H012, H013, H014, H015, H016, H028, H029, H030, H031, H032, H033, H073, K156, H078, H079, H080, K161, K162]
     title: "文档工作台与文件回访"
     category: "工作台和插件"
     repo: "desktop"
     targetOwner: "桌面插件"
-    status: "有实现依据，验收另查"
+    status: "冻结办公首页与三个空白编辑器已复测，真实文件待验"
     requirement: "在一个面板内从最近文件、模板或聊天成果开始工作"
     behavior: "文字、表格和演示各编辑一个目标文件，材料只读。文件身份关联专属会话，选模型不改宿主默认，另含思维导图卡片与文件处理"
     verification: "从主聊打开成果、关闭、全局搜索、重开及另存；占用、只读、原件缺失时保持工作副本和归属"
