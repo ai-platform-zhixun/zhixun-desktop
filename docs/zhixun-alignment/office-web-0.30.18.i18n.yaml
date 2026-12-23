@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record for office-web-0.30.18.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/office-web-0.30.18.md
+/document-workbench-0-30-18-single-user-native-web-service:
+  en: 920604b5b8c2948e
+  zh: d7567cd7734bd95e
