@@ -35,6 +35,8 @@
 
 ## 插件版本逐项核对
 
+2026-12-23 RC2 选装复测使用 P03 zx-context 0.90.3 和 P14 zx-data-workbench 0.1.5。两者未加入冻结预装。下表保留采集时版本。
+
 列名中的源码为桌面 本次基准，工作区为本次开始时本地 package.json，清单为 [pilot-preinstalled-plugins.json](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)。点击目录查看其包声明。只有预装列描述该 Windows 清单，其余选装、开发预览、基础办公和生产制品分别确认。
 
 | 编号与用途 | 源码目录 | 包名 | 源码 | 工作区 | 清单 |

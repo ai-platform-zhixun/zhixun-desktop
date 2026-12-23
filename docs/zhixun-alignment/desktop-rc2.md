@@ -120,7 +120,40 @@ The extracted application reports Windows file version 0.3.0-rc.2. Using the pre
 
 The isolated profile had no employee verification service and an empty enterprise catalog. In-place installation, migration of user data, full rollback and enterprise distribution remain untested. The original shortcut and data are unchanged.
 
-## Desktop review on 2026-12-23
+## Targeted desktop checks on 2026-12-23
+
+Compared with e11ebf33a. The unsigned Windows x64 isolated preview uses DSH 0.3.0-rc.2, product 0.1.0 and frozen Office 0.30.0. Installer SHA256 is `d143a8d0475e387e8b78c201be757acc5047bafd447f9f932ace4b39a56a30e3`. The Host used its embedded renderer. Standalone Web, shared plugin sources and existing user data were untouched. No release.
+
+All 17 previously source-only checks ran at the levels below. Four new rows F293, F294, K163 and K164 bring the total to 538. Of these, 474 concern Desktop or shared Office and 64 are outside scope. The local acceptance-17/index.html retains both rounds of evidence.
+
+| ID | Scenario | Result and boundary |
+| --- | --- | --- |
+| F093 | Offline skills | A synthetic file survived pilot reinitialization. The packaged CLI separately listed and loaded bundled Office skills. |
+| F096 | User font path | Initialization kept valid absolute paths and cleared stale values on missing or relative input. |
+| F098 | Telemetry and connections | The pilot forced 0 to 1 and the Host inherited 1. Both traces showed non-loopback TCP. Destination service and purpose remain unknown. |
+| F101 | Managed package manager | With isolated boot IPC the Host omitted its package manager only in managed mode. The packaged CLI rejected employee installation. |
+| F133 | DevTools entry | The packaged window had no menu. Sending F12 opened DevTools as currently specified. This is a visibility rule only. |
+| F135 | Startup recovery | A simulated preload failure in pilot startup offered only exit, restart and diagnostics. Disabling plugins was absent. |
+| F166 | Turn actions | Chat rendering tests exercised actions during generation, on stop and on completion without a live model. |
+| F198 | Media errors | A mock MiMo transport checked bad files, unsupported formats and the 24 MiB boundary. Invalid input was withheld. |
+| F199 | Child permissions | Nested in-process tasks exercised parent tool scope, identity propagation and denial. |
+| F210 | Installation and data | Compiled and ran the NSIS path and preservation functions. Fresh D paths passed. C, occupied and ACL-denied paths failed. Synthetic local-data survived. Full uninstall remains untested. |
+| F247 | Compiler outputs | In-memory legacy compilation reproduced 56 outputs across 14 groups after newline normalization. RC2 matched 20 and changed 36. Checked 28 maps. |
+| F250 | Chart licenses | Both chart styles rendered offline at 720 and 1280 in both themes without overflow or requests. Traced classic MIT and the compact reference to Apache-2.0. |
+| F251 | Snapshot inputs | The snapshot reader found three session inputs and one renderer fixture in the desktop tree. All matched the clean base. No history was restored. |
+| F252 | Documentation and launch | Corrected launch and index references. All 1,372 local targets across 58 files resolved using the workspace mapping. External URLs were excluded. |
+| K104 | Office build target | The shared build selector defaulted to Windows and required explicit Linux selection. Invalid and overlapping paths and conflicting inputs were rejected. No Web build ran. |
+| H015 | File conversation history | Shared Office tests reopened a specific non-recent session and rejected stale bindings, revoked ownership and forged paths. Frozen UI replay remains separate. |
+| H039 | Profile switch and disposal | Reproduced B reading the first profile's draft. Sample 0.1.5 isolates profiles, cancels requests on switch or exit and returns 403 without identity. Six tests and standalone and combined Host runs passed. |
+
+F098 recorded nine non-loopback observations across 291 samples in about 108 seconds. During a second 32-second run with 310 samples the flagged Host had 45 established observations to one mapped address on port 443. Observations do not count requests. Correlate process, service and trigger in an isolated network before deciding policy. These traces establish neither telemetry transmission nor network isolation.
+
+- D03, F293, K162 and K163 cover eight frozen plugins and 13 archives. Approved candidate copies retain original peer declarations and source checksums while binding Host, React and nested archives. The final runtime lock passed `pnpm peers check`. The actual Office icon matched Desktop. Sheets and Slides displayed 智询表格 and 智询演示. Word retained its filename. Two isolated launches exited and 35 resource tests passed.
+- Optional P03 and K164 passed 90 shared tests for zx-context 0.90.3. All eight dictionaries resolved the correct packaged guide. This closes the single manifest defect linked to 16 rows. Individual preferences need separate checks. P14 and H039 used sandbox 0.1.5. Neither optional plugin joined the preset. Office, code, visualization and the sandbox ran separately and in combined Host checks with synthetic data.
+- U04 and F294 hardened build cleanup after packaging. A change in marker identity, timestamps, length or content digest for files up to 1 MiB preserves the output, including same-length replacement. This build-only change did not require another installer.
+- All five type checks passed. Across 99 files 3,005 tests passed and eight were skipped. An overlapping targeted run passed 241 tests. An extra file hit EPERM creating a Windows symlink and is excluded from the 99. WSL exercised the same snapshot implementation for files, bytes, empty directories and symlinks. Windows link permission, complete installation, migration and rollback, enterprise accounts and networks and full Office file flows remain open. The read-only workspace baseline still detects a separate Web branch mismatch.
+
+## Desktop review on 2026-12-23 (previous round, retained for comparison)
 
 The revised Windows x64 preview supersedes the previous candidate for testing. It is 569,535,811 bytes with SHA256 `f42fc285a104285dd24358b39e6ec91ffaa3bbc786e76b771388c4257c22b4b3`. The base is 0.3.0-rc.2, the product is 0.1.0 and frozen Office is 0.30.0. It is unsigned, uninstalled and unreleased. The existing installation and user profile remain separate.
 

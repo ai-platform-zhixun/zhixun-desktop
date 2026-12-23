@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { c, x } from 'tar'
-import { adaptOfficeBrand, adaptOfficeEngine, adaptOfficeHome, adaptOfficeHost } from './pilot-candidate-office.ts'
+import { DESKTOP_PILOT_REACT } from '../src/core-package-set.ts'
+import { adaptOfficeTitle, adaptOfficeBrand, adaptOfficeEngine, adaptOfficeHome, adaptOfficeHost } from './pilot-candidate-office.ts'
 import type { ResolvedDesktopPilotPlugin } from './pilot-preinstalled-plugins.ts'
 
 const inputs = JSON.parse(readFileSync(new URL('../config/windows-packaging/pilot-inputs.json', import.meta.url), 'utf8')) as {
@@ -35,22 +36,57 @@ function verifiedBytes(file: string, approved: string | undefined): Buffer {
   return bytes
 }
 
-/** Only repackage a reviewed local input. Never modify the original archive or grant runtime exemptions. */
-export function buildCandidate(
-  plugin: ResolvedDesktopPilotPlugin, scratch: string, approved: string,
-): ResolvedDesktopPilotPlugin {
-  const bytes = verifiedBytes(plugin.tarball, approved)
+function unpackVerified(file: string, scratch: string, approved: string): string {
+  const bytes = verifiedBytes(file, approved)
   const cwd = mkdtempSync(join(scratch, 'source-'))
   const source = join(cwd, 'original.tgz')
   writeFileSync(source, bytes, { flag: 'wx' })
   x({ cwd, file: source, sync: true, strict: true })
+  return cwd
+}
+
+function packDirectory(cwd: string, original: string): string {
+  const file = join(cwd, basename(original))
+  c({ cwd, file, sync: true, strict: true, portable: true, gzip: true, noMtime: true }, ['package'])
+  return file
+}
+
+// Mnemon ships two independent React consumers. The third dependency is a strategy with no renderer.
+function prepareDependency(file: string, scratch: string, custom: boolean): string {
+  const sha = inputs.sha256[basename(file)]
+  if (sha && ['dsh-mnemon-source-documents-0.6.0-zx.2.tgz', 'dsh-mnemon-source-runtime-0.5.19-zx.2.tgz'].includes(basename(file))) {
+    const cwd = unpackVerified(file, scratch, sha)
+    const path = join(cwd, 'package/package.json')
+    const manifest = JSON.parse(readFileSync(path, 'utf8'))
+    if (manifest.peerDependencies?.react !== '^18.2.0') throw new Error('Desktop pilot: unexpected Mnemon peer')
+    manifest.zhixunCandidate = { sourceSha256: sha, originalPeers: { ...manifest.peerDependencies } }
+    manifest.peerDependencies.react = DESKTOP_PILOT_REACT
+    writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n')
+    return packDirectory(cwd, file)
+  }
+  if (!custom || sha) verifiedBytes(file, sha)
+  return file
+}
+
+/** Only repackage a reviewed local input. Never modify the original archive or grant runtime exemptions. */
+export function buildCandidate(
+  plugin: ResolvedDesktopPilotPlugin, scratch: string, approved: string,
+): ResolvedDesktopPilotPlugin {
+  const cwd = unpackVerified(plugin.tarball, scratch, approved)
   const path = join(cwd, 'package/package.json')
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
   if (manifest.name !== plugin.name || manifest.version !== plugin.version || typeof manifest.engines?.dsh !== 'string') {
     throw new Error('Desktop pilot: inconsistent input ' + plugin.name)
   }
   manifest.engines.dsh = '0.3.0-rc.2'
-  manifest.zhixunCandidate = { sourceSha256: approved }
+  // Keep the source constraints for provenance. Only digest-approved candidate copies
+  // target this exact desktop Host and renderer. Leave unrelated peer ranges intact.
+  const originalPeers = { ...manifest.peerDependencies }
+  for (const name of Object.keys(originalPeers)) {
+    if (name.startsWith('@deepseek-ai/dsh-')) manifest.peerDependencies[name] = manifest.engines.dsh
+    if (name === 'react' || name === 'react-dom') manifest.peerDependencies[name] = DESKTOP_PILOT_REACT
+  }
+  manifest.zhixunCandidate = { sourceSha256: approved, originalPeers }
   // The frozen sidebar predates the split of Session definitions and the store. Only the verified
   // desktop build input has this exact import. Never add a Store dependency to the Session package.
   if (plugin.name === 'zhixun_sidebar') {
@@ -73,6 +109,10 @@ export function buildCandidate(
     } else if (plugin.version === '0.30.0') {
       const home = join(cwd, 'package/dist/client.js')
       writeFileSync(home, adaptOfficeBrand(readFileSync(home, 'utf8')))
+      for (const editor of ['sheets', 'slides'] as const) {
+        const file = join(cwd, 'package/dist/engine', editor, 'out/renderer/index.html')
+        writeFileSync(file, adaptOfficeTitle(readFileSync(file, 'utf8'), editor))
+      }
       const host = join(cwd, 'package/dist/index.js')
       writeFileSync(host, adaptOfficeHost(readFileSync(host, 'utf8')))
     }
@@ -89,9 +129,7 @@ export function buildCandidate(
     writeFileSync(entry, js.replace(legacy, 'const root = ctx[Context.root];'))
   }
   writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n')
-  const tarball = join(cwd, basename(plugin.tarball))
-  c({ cwd, file: tarball, sync: true, strict: true, portable: true, gzip: true, noMtime: true }, ['package'])
-  return { ...plugin, tarball }
+  return { ...plugin, tarball: packDirectory(cwd, plugin.tarball) }
 }
 
 export function withCandidatePlugins(
@@ -102,16 +140,15 @@ export function withCandidatePlugins(
   try {
     assemble(plugins.map(plugin => {
       const reviewed = inputs.candidates[plugin.name + '@' + plugin.version]
-      for (const file of plugin.dependencyArtifacts ?? []) {
-        const sha = inputs.sha256[basename(file)]
-        if (!custom || sha) verifiedBytes(file, sha)
-      }
-      if (reviewed) return buildCandidate(plugin, scratch, inputs.sha256[reviewed]!)
+      const candidate = plugin.dependencyArtifacts ? {
+        ...plugin, dependencyArtifacts: plugin.dependencyArtifacts.map(file => prepareDependency(file, scratch, custom)),
+      } : plugin
+      if (reviewed) return buildCandidate(candidate, scratch, inputs.sha256[reviewed]!)
       // A development manifest may add native rc.2 plugins. They still pass the Host identity
       // and compatibility checks in prepareDesktopPackageSet, without any engine rewrite.
       const sha = inputs.sha256[basename(plugin.tarball)]
       if (!custom || sha) verifiedBytes(plugin.tarball, sha)
-      return plugin
+      return candidate
     }))
   } finally {
     rmSync(scratch, { recursive: true, force: true })

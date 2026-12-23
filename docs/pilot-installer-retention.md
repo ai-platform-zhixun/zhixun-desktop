@@ -31,3 +31,5 @@
 1. 用临时目录模拟连续三次验收和保护条件，验证不会误删其他目录和用户文件。
 2. 在验收结束且清理预览后，复核安装包 SHA-256，写入本机验收记录。删除前复查目录、文件身份、引用和占用，仅删除合格的旧版 EXE。
 3. 在客户端根目录运行 `pnpm exec vitest run apps/desktop/tests/installer-retention.spec.ts apps/desktop/tests/pilot-cleanup.spec.ts apps/desktop/tests/package-target-stages.spec.ts`。核对已有打包、验收退出和失败保护。
+
+办公分段构建清理（U04、F294）在登记和回收时核对标记文件的设备、文件编号、创建与变更时间、写入时间和大小。对不超过 1 MiB 的文件再比对 SHA256。发现替换、状态无法确认或路径变化时保留构建目录。此项不改变安装包的保留数量。

@@ -35,7 +35,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | H012 | A05 P07 | Host | `desktop/packages/client/ui-workspace/src/client/navigation.ts` | `registerWorkbenchHistory` | Office gets disposer. Single slot replaces older source. Test disposal order |
 | H013 | A05 P07 | Host | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `sessionIds` | Provide hidden IDs to sidebar projection. Preserve sessions |
 | H014 | A05 P07 | Host | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `search` | Accept query, signal and limit. Return keyed hits with optional sessionId |
-| H015 | A05 P07 | Host | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `open` | Open by opaque key. Never substitute a same-name file |
+| H015 | A05 P07 | Host | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `open` | Reopen by opaque key. Never substitute names on missing or revoked bindings. Test shared and frozen versions separately. |
 
 ## Panels, drawer and standalone access
 
@@ -79,7 +79,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | H036 | P12 U03 | Plugin | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `connection.fetch.register` | Check code POST scope and cancellation |
 | H037 | P13 U02 | Plugin | `desktop/plugin-project/zx-governance/src/index.ts` | `connection.fetch.register` | Check governance JSON type and size. Avoid writes on failure |
 | H038 | P13 U02 | Optional | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | Pass prompt with keep policy. Do not overwrite existing draft |
-| H039 | P14 | Plugin | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `fetch.register` | Bind sample POST to profile, return 403 without it and cancel on exit |
+| H039 | P14 | Plugin | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `fetch.register` | Use only the active profile for sample POST. Cancel old requests on switch and disposal. Return 403 without identity. Verify B cannot read drafts from A. |
 
 ## Updates, leases and administration
 

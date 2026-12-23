@@ -138,7 +138,7 @@
 | F095 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_NO_C_WORK` | 设为 1，查 Windows 工作区和沙箱两处路径限制 |
 | F096 | B02 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_USER_FONTS` | 重定向前只保存有效用户字体路径，缺失则清除 |
 | F097 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_PERMISSION_MODE` | 设 workspace-write，测试目录外写入拒绝 |
-| F098 | C01 | 关闭 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | 设为 1，核对运行时实际出站请求 |
+| F098 | C01 | 关闭 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | 试点强制置 1 并实查宿主进程。分开记录开关值和非回环连接，目的未知时保留待查。 |
 | F099 | C01 D03 | 配置 | `desktop/apps/desktop/src/main.ts` | `DSH_DESKTOP_PROFILE_OVERLAY` | 仅试点传入打包补丁，检查实际打包内容 |
 | F100 | D03 C01 | 修改 | `desktop/apps/desktop-host/src/index.ts` | `bundledPlugins` | 存在覆盖文件时要求随包清单非空，缺失即停止 |
 | F101 | D03 | 关闭 | `desktop/apps/desktop-host/src/index.ts` | `packageManager` | 受管启动不注入此包管理器，另验企业安装 |
@@ -336,7 +336,7 @@
 | F248 | T02 | 修改 | `desktop/apps/web/tests/enterprise-workspace-migration.e2e.ts` | `workspace` | 内置 Web 工作区迁移单测，另验独立网页 |
 | F249 | T03 | 新增 | `desktop/scripts/check-design-sync.ts` | `--staged` | 区分暂存与整轮设计核查，测试漏文档样例 |
 | F250 | T04 | 新增 | `desktop/.agents/shared/chart-catalog/catalog.json` | `chart` | 开发图表资源单列，核对两类技能与许可 |
-| F251 | T05 | 修改 | `desktop/snapshots/AGENTS.md` | `snapshot` | 四个缺失快照查测试引用，原因未核实，保留现状 |
+| F251 | T05 | 修改 | `desktop/snapshots/AGENTS.md` | `snapshot` | 旧树相对官方缺少四项。RC2 已读出四项并逐项匹配干净底座，不恢复历史文件。 |
 | F252 | T06 | 修改 | `desktop/README.zhixun.md` | `定制` | 产品文档与规则入口，核对失效引用 |
 
 ## 我的智询和账号入口
@@ -393,3 +393,5 @@
 | F290 | A11 | 屏蔽 | `desktop/packages/account/deepseek-chat-import/src/client/ImportSessions.tsx` | `data-settings-description` | 智询不显示旧产品的导入说明，保留 DeepSeek 来源、导入按钮和错误反馈 |
 | F291 | B01 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `frozen-development` | Windows 未签名集成与冻结预览均携带办公读取、局部修改和 PDF.js，标准清单不自动加入，按实际交付文件复测 |
 | F292 | B02 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `prepareOfficeFonts` | 两种未签名预览按相同条件核验可选本地字体。核对授权文件、缺包和损坏，不能安装到系统 |
+| F293 | D03 | 装配 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `originalPeers` | 仅重写已核准摘要的候选副本和内嵌归档。保留来源与原依赖，按 RC2 和 React 19.3.1 绑定。用成品运行时锁文件核对 peer 依赖。 |
+| F294 | U04 | 保护 | `desktop/apps/desktop/scripts/pilot-cleanup.ts` | `markerIdentity` | 仅回收本次办公构建目录。标记文件身份、时间、长度或不超过 1 MiB 的内容发生变化时保留，覆盖等长替换。 |

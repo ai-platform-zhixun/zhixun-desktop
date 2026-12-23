@@ -112,13 +112,14 @@ it('reclaims Office intermediate files after acceptance and keeps replacement bu
   expect(existsSync(payload)).toBe(true)
   await rename(join(target, 'runtime'), join(target, 'prior'))
   await file(runtime, 'replacement')
-  await writeFile(changed, 'rebuilt')
+  // A same-length replacement can land in the same timestamp tick.
+  await writeFile(changed, 'next')
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
   await cleanup()
   expect(warning).toHaveBeenCalledTimes(2)
   expect(existsSync(payload)).toBe(false)
   expect(await readFile(runtime, 'utf8')).toBe('replacement')
-  expect(await readFile(changed, 'utf8')).toBe('rebuilt')
+  expect(await readFile(changed, 'utf8')).toBe('next')
   for (const path of [exe, profile, join(target, 'package.log')]) expect(existsSync(path)).toBe(true)
 })
 

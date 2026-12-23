@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "智询 RC2 · 主进程",
+      "request": "attach",
+      "type": "node",
+      "address": "127.0.0.1",
+      "port": 9229,
+      "sourceMaps": true
+    },
+    {
+      "name": "智询 RC2 · 宿主进程",
+      "request": "attach",
+      "type": "node",
+      "address": "127.0.0.1",
+      "port": 9230,
+      "sourceMaps": true
+    },
+    {
+      "name": "智询 RC2 · 渲染进程",
+      "request": "attach",
+      "type": "pwa-chrome",
+      "address": "127.0.0.1",
+      "port": 9222,
+      "sourceMaps": true,
+      "webRoot": "${workspaceFolder}"
+    }
+  ]
+}

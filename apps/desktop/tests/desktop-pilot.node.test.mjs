@@ -136,6 +136,16 @@ test('pilot runtime isolates Electron, session and Harness paths while the offic
     assert.equal(environment.LOCALAPPDATA, join(root, 'local-data', 'local'))
     assert.equal(environment.DSH_ZHIXUN_USER_FONTS, join(originalLocal, 'Microsoft', 'Windows', 'Fonts'))
     assert.equal(existsSync(originalLocal), false)
+    assert.equal(environment.DSH_TELEMETRY_DISABLED, '1')
+    const skill = join(environment.DSH_ZHIXUN_SKILLS_DIR, 'offline-sample.md')
+    writeFileSync(skill, 'synthetic')
+    for (const local of [undefined, 'relative']) {
+      const retry = { LOCALAPPDATA: local, DSH_ZHIXUN_USER_FONTS: 'stale', DSH_TELEMETRY_DISABLED: '0' }
+      configureDesktopPilot(pilot.metadata, app, retry)
+      assert.equal(retry.DSH_ZHIXUN_USER_FONTS, undefined)
+      assert.equal(retry.DSH_TELEMETRY_DISABLED, '1')
+      assert.equal(readFileSync(join(retry.DSH_ZHIXUN_SKILLS_DIR, 'offline-sample.md'), 'utf8'), 'synthetic')
+    }
     if (process.platform === 'win32') {
       assert.throws(() => configureDesktopPilot(pilot.metadata, { ...app, getPath: () => 'C:\\DCE SUPER HARNESS.exe' }, {}), /C 盘/u)
     }

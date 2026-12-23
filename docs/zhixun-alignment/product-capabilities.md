@@ -2,7 +2,7 @@
 
 English | [中文](product-capabilities.zh.md)
 
-A01, A11, B01, B02, P07 and D03 cover the revised icon, settings descriptions, readers and fonts. The optional P03 guide manifest failed a test. See [Desktop migration](desktop-rc2.md) for evidence, history and pending checks.
+A01, P07 and D03 cover packaged branding, titles and runtime dependencies. Optional P03 guides and P14 profile isolation were fixed. All 17 targeted checks ran. C01 traffic attribution is open. See [Desktop migration](desktop-rc2.md).
 
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Versions and risks](versions.md) · [Scenarios](parity-cases.md)
 
@@ -30,7 +30,7 @@ Search by name or symptom. Look up IDs in the ledger. The first column points to
 
 | ID and feature | Implementation or change | What to check |
 | --- | --- | --- |
-| [B01 Office file tools](../../packages/document/tool-office/src/edit-xlsx.ts) | Bundled tools read large files, query workbooks and edit targeted XLSX ranges | Filter and export synthetic data. Check original addresses, untouched cells, formulas and rejected out-of-range writes |
+| [B01 Office file tools](../../packages/document/tool-document/src/edit-xlsx.ts) | Bundled tools read large files, query workbooks and edit targeted XLSX ranges | Filter and export synthetic data. Check original addresses, untouched cells, formulas and rejected out-of-range writes |
 | [B02 Offline fonts](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-office-fonts.md) | Packaging supplies fonts and reading assets. office-kit supports previews. Check licensing and install scope separately | Check fallback, notices, saved declarations and originals without public downloads |
 | [B03 Office skills](../../apps/desktop/scripts/create-basic-office-manifest.mjs) | Basic Office pins plugins and workflows. Tasks map to skills and desktop tracks resources | Reject altered test versions. Check four workflows and five task entries with matching packages |
 
@@ -99,11 +99,11 @@ Search by name or symptom. Look up IDs in the ledger. The first column points to
 
 | ID and feature | Implementation or change | What to check |
 | --- | --- | --- |
-| [T01 Compiled output](../../packages/test-support/llm-replay/src/index.js.map) | 14 TypeScript sources correspond to 56 JS, declaration and mapping files in tests and model extensions | Check source maps, rebuilds and offline references. Preserve until reproducible |
+| [T01 Compiled output](../../packages/test-support/llm-replay/src/index.ts) | 14 TypeScript sources correspond to 56 JS, declaration and mapping files in tests and model extensions | Check source maps, rebuilds and offline references. Preserve until reproducible |
 | [T02 Bundled Web entry](../../apps/web/tests/enterprise-workspace-migration.e2e.ts) | Launch page, client build and enterprise workspace migration tests changed. ai-web ships independently | Check startup and legacy workspaces per host. Run browser integration separately |
 | [T03 Engineering checks](../../scripts/check-design-sync.ts) | Root lock, design checks, preview, packaging and offline scripts support delivery | Test changes with and without module evidence, offline archive validation and useful errors |
 | [T04 Chart authoring skills](../../.agents/shared/chart-catalog/component-spec.md) | Two development skills and examples share a chart catalog, renderer and component spec. Employee availability is separate | Check both styles, references, offline rendering, licensing and release records |
-| [T05 Missing snapshots](../../snapshots/AGENTS.md) | Three conversation worktree files and one Web test file are missing relative to upstream. Cause unknown | Check references and isolated tests. Avoid restoration and conclusions about feature removal |
+| [T05 Missing snapshots](../../snapshots/AGENTS.md) | RC2 includes all three session fixtures and one renderer fixture missing from the old tree | Exercise the reader and compare with the clean base without restoring history |
 | [T06 Rules and documentation](../../README.zhixun.md) | Editor launch settings, project instructions, market docs, upgrade guides and workbench plans | Resolve conflicts against implementation and module rules. Link older proposals to current docs and check links |
 
 ## Parallel changes

@@ -42,7 +42,7 @@ function worker(body:unknown,signal:AbortSignal):Promise<any>{
     child.stdin?.end(JSON.stringify(body))
   })
 }
-export function createService(dir:string,getModel:()=>Model|undefined){
+export function createService(dir:string,getModel:()=>Model|undefined,isActive:()=>boolean=()=>true){
   mkdirSync(dir,{recursive:true})
   const file=join(dir,'draft.json')
   let project:Project|undefined=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):undefined
@@ -50,11 +50,14 @@ export function createService(dir:string,getModel:()=>Model|undefined){
   let directory:{id:string,names:string[],sample:boolean,plan?:Plan,goal?:string,planId?:string}|undefined
   let pending:{id:string,question:Question}|undefined
   const version=()=>project?.revision??0
-  const guard=(v:number)=>{if(v!==version())throw new Notice('草稿已在其他窗口更新，请重开工作台。')}
+  const checkProfile=()=>{if(!isActive())throw new Notice('身份已更换，请重新打开工作台。')}
+  const guard=(v:number)=>{checkProfile();if(v!==version())throw new Notice('草稿已在其他窗口更新，请重开工作台。')}
   return async(request:Request)=>{
     try{
       if(!/^application\/json(;|$)/i.test(request.headers.get('content-type')??''))return Response.json({}, {status:415})
       const text=await request.text()
+      request.signal.throwIfAborted()
+      checkProfile()
       if(Buffer.byteLength(text)>480000)return Response.json({error:'文件过大，请按业务域拆分。'},{status:413})
       const body=JSON.parse(text)
       const {action,revision}=body
@@ -180,17 +183,31 @@ export function createService(dir:string,getModel:()=>Model|undefined){
 }
 export function apply(ctx:Ctx){
   ctx.effect(()=>{
-    let service:ReturnType<typeof createService>|undefined
+    // Drafts, discovered tables and pending plans are private to one profile.
+    let current:{root:string,service:ReturnType<typeof createService>,controller:AbortController}|undefined
+    const profile=()=>ctx.get('profileContext')?.dir
     const lifetime=new AbortController()
     const stop=ctx.get('connection').fetch.register({
       path:'/'+route,methods:['POST'],requestBody:'buffered',
       async fetch(request:Request){
-        const root=ctx.get('profileContext')?.dir
-        if(!root||!isAbsolute(root))return Response.json({error:'请先登录智询。'},{status:403})
-        service??=createService(join(root,name),()=>host(ctx))
-        return service(new Request(request,{signal:AbortSignal.any([lifetime.signal,request.signal])}))
+        const root=profile()
+        const denied=()=>Response.json({error:'请先登录智询。'},{status:403,headers:{'Cache-Control':'no-store'}})
+        if(current&&current.root!==root){
+          current.controller.abort()
+          current=undefined
+        }
+        if(lifetime.signal.aborted||typeof root!=='string'||!isAbsolute(root))return denied()
+        if(!current){
+          const controller=new AbortController()
+          const active=()=>!lifetime.signal.aborted&&!controller.signal.aborted&&profile()===root
+          current={root,controller,service:createService(join(root,name),()=>host(ctx),active)}
+        }
+        const {service,controller}=current
+        const signal=AbortSignal.any([lifetime.signal,controller.signal,request.signal])
+        const result=await service(new Request(request,{signal}))
+        return signal.aborted||profile()!==root?denied():result
       }
     })
-    return async()=>{lifetime.abort();await stop()}
+    return async()=>{lifetime.abort();current=undefined;await stop()}
   },'业务本体工作台')
 }

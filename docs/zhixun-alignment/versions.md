@@ -35,6 +35,8 @@ Groups A, B, C, D and T in the [ledger](customization-ledger.yaml) assign one pr
 
 ## Plugin versions
 
+RC2 tested optional P03 zx-context 0.90.3 and P14 zx-data-workbench 0.1.5 on 2026-12-23. Neither joined the frozen preset. The table preserves the initial inventory.
+
 Source refers to the recorded desktop tree. Local refers to package.json at capture. Bundle uses [pilot-preinstalled-plugins.json](../../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json). Directory links open package metadata. Verify optional installs, development previews, basic Office and production artifacts separately from this Windows manifest.
 
 | ID and purpose | Directory | Package | Source | Local | Bundle |

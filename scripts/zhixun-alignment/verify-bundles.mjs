@@ -1,5 +1,7 @@
 /** Load the Windows pilot candidates against the built target CLI without starting any employee services. */
 import assert from 'node:assert/strict'
+import { satisfies } from 'semver'
+import { DESKTOP_PILOT_REACT } from '../../apps/desktop/src/core-package-set.ts'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -61,6 +63,14 @@ try {
       for (const archive of [plugin.tarball, ...plugin.dependencyArtifacts ?? []]) {
         const manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json'], { encoding: 'utf8', windowsHide: true }))
         assertOfflinePlugin(manifest)
+        for (const [peer, range] of Object.entries(manifest.peerDependencies ?? {})) {
+          if (peer === 'react' || peer === 'react-dom') {
+            assert(satisfies(DESKTOP_PILOT_REACT, range), `${manifest.name} requires ${peer} ${range}`)
+          }
+          if (peer.startsWith('@deepseek-ai/dsh-')) {
+            assert(satisfies(version, range, { includePrerelease: true }), `${manifest.name} requires ${peer} ${range}`)
+          }
+        }
         if (alone && archive !== plugin.tarball) {
           // Visual's offline chart samples are data, not an independently activated bundle.
           assert(standaloneAsset(plugin.name, manifest), 'Unexpected dependency in single-workbench test')
@@ -77,6 +87,10 @@ try {
           const client = readFileSync(join(cwd, 'dist/client.js'), 'utf8')
           const mark = /var icon_default = "data:image\/png;base64,([^"]+)";/.exec(client)
           assert(mark && mark[1] === icon, 'Office homepage must use the Desktop employee brand')
+          for (const [app, title] of [['sheets', '智询表格'], ['slides', '智询演示']]) {
+            const html = readFileSync(join(cwd, 'dist/engine', app, 'out/renderer/index.html'), 'utf8')
+            assert(html.includes(`<title>${title}</title>`), 'Invalid Office editor title for ' + app)
+          }
         }
         if (archive === plugin.tarball) {
           for (const file of plugin.files) assert(existsSync(join(cwd, file)), plugin.name + ' missing ' + file)

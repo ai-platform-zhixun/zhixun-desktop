@@ -7,6 +7,12 @@ function rewrite(js: string, from: string, to: string, count = 1): string {
   return parts.join(to)
 }
 
+// Match the exact HTML title, never editor content, filenames or model instructions.
+export function adaptOfficeTitle(html: string, editor: 'sheets' | 'slides'): string {
+  const [from, to] = editor === 'sheets' ? ['GenOffice Sheets', '智询表格'] : ['GenOffice Slides', '智询演示']
+  return rewrite(html, `<title>${from}</title>`, `<title>${to}</title>`)
+}
+
 /** Use the same employee mark as the Desktop shell in the approved 0.30.0 archive. */
 export function adaptOfficeBrand(js: string): string {
   const image = /(\/\/ src\/assets\/icon\.png\nvar icon_default = "data:image\/png;base64,)[A-Za-z0-9+/]+=*";/g

@@ -15,7 +15,9 @@ it('keeps the signed-off source intact, binds the candidate to one Host and reje
     const pkg = join(root, 'package')
     mkdirSync(pkg)
     const plugin = { name: 'fixture', version: '1.0.0', patch: 'bundle.yml', files: [], source: root, tarball: file }
-    const original = { name: plugin.name, version: plugin.version, engines: { dsh: '0.2.2-rc.5' }, dsh: { bundle: { patch: 'bundle.yml' } } }
+    const original = { name: plugin.name, version: plugin.version, peerDependencies: {
+      '@deepseek-ai/dsh-tools': '^0.2.2', react: '^18', other: '^1',
+    }, engines: { dsh: '0.2.2-rc.5' }, dsh: { bundle: { patch: 'bundle.yml' } } }
     writeFileSync(join(pkg, 'package.json'), JSON.stringify(original))
     writeFileSync(join(pkg, 'client.js'), 'export const value = 1')
     c({ cwd: root, file, sync: true, gzip: true }, ['package'])
@@ -36,6 +38,7 @@ it('keeps the signed-off source intact, binds the candidate to one Host and reje
     x({ file: result.tarball, cwd: out, sync: true })
     const value = JSON.parse(readFileSync(join(out, 'package/package.json'), 'utf8'))
     expect(readFileSync(join(out, 'package/client.js'), 'utf8')).toEqual('export const value = 1')
+    expect(value.peerDependencies).toEqual({ '@deepseek-ai/dsh-tools': target, react: '19.3.1', other: '^1' })
     expect(() => assertDesktopPilotPluginIdentity(plugin, value, target)).not.toThrow()
     expect(() => assertDesktopPilotPluginIdentity(plugin, value, '0.3.0-rc.3')).toThrow()
   } finally {
@@ -151,4 +154,13 @@ it('uses the Desktop employee icon only for the frozen Office homepage', async (
   expect(adaptOfficeBrand(template + input)).toBe(template + prefix + icon + '";')
   expect(() => adaptOfficeBrand(template)).toThrow(/Office/)
   expect(() => adaptOfficeBrand(input + input)).toThrow(/Office/)
+})
+
+it('brands the two frozen editor titles and refuses missing or duplicate bindings', async () => {
+  const { adaptOfficeTitle } = await import('../scripts/pilot-candidate-office.ts')
+  const sheets = '<title>GenOffice Sheets</title>'
+  expect(adaptOfficeTitle(sheets, 'sheets')).toBe('<title>智询表格</title>')
+  expect(adaptOfficeTitle('<title>GenOffice Slides</title>', 'slides')).toBe('<title>智询演示</title>')
+  expect(() => adaptOfficeTitle(sheets, 'slides')).toThrow(/title/)
+  expect(() => adaptOfficeTitle(sheets + sheets, 'sheets')).toThrow(/title/)
 })

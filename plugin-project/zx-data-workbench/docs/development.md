@@ -1,5 +1,7 @@
 # 业务本体工作台开发与验收
 
+2026-12-23 · 0.1.5 · H039 / P14　服务只持有当前身份的草稿、表与待确认方案。切换或退出立即中止旧请求，下次访问按当前身份目录重建。未取得绝对目录返回 403。用 node --test tests/profile.test.mjs 复验两份合成草稿、退出与取消。独立选装，不随冻结办公包交付。
+
 [桌面 0.3.0-rc.2 升级复测](../../../docs/zhixun-alignment/desktop-rc2.zh.md)　独立候选通过 scripts/zhixun-workbench-manifest.mjs 校验并复用容器 0.1.13 的冻结归档，保留正式预装 0.1.12。单独加入 zx-data-workbench 后 7 个插件及 11 个归档通过布局、宿主导入和客户端入口验证。未完成新版 Windows 安装验收。
 
 [产品需求](DATA-WORKBENCH-PRD.md) · Windows 开发验证 · 非预装插件

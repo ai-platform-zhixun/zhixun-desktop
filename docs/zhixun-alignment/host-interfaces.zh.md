@@ -35,7 +35,7 @@
 | H012 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/navigation.ts` | `registerWorkbenchHistory` | 办公注册并获得释放函数，当前单槽覆盖，测先注册方退出不误清后者 |
 | H013 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `sessionIds` | 提供隐藏集合给主聊投影，核对不删除会话 |
 | H014 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `search` | 查询、取消信号、上限返回带 key 的结果，允许无 sessionId |
-| H015 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `open` | 按不透明 key 回访，缺失时禁止同名替代 |
+| H015 | A05 P07 | 宿主 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `open` | 按不透明 key 回访，缺失或撤权时不得用同名文件替代。共享实现与冻结版分开验。 |
 
 ## 面板、抽屉和独立入口
 
@@ -79,7 +79,7 @@
 | H036 | P12 U03 | 插件 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `connection.fetch.register` | 代码服务注册 POST，核对项目边界和终止任务 |
 | H037 | P13 U02 | 插件 | `desktop/plugin-project/zx-governance/src/index.ts` | `connection.fetch.register` | 治理 POST 要求 JSON，拒绝过大请求，检查失败不写库 |
 | H038 | P13 U02 | 联动 | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | 传 prompt 并保持现有草稿，未应用时不强写 |
-| H039 | P14 | 插件 | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `fetch.register` | 样品 POST 绑定本机身份目录，未获身份返回 403，退出取消 |
+| H039 | P14 | 插件 | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `fetch.register` | 样品 POST 只使用当前身份目录。切换身份与退出时取消旧请求，缺身份返回 403。复验 B 不可见 A 的草稿。 |
 
 ## 更新、租约与管理
 

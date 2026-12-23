@@ -10,6 +10,8 @@
 
 桌面候选包按[逐项验收记录](docs/zhixun-alignment/desktop-rc2.zh.md)核对装配前后摘要、实际图标及独立预览。使用最终包的 resources、合成 PDF 和核准字体归档设置 ZHIXUN_OFFICE_TEST_RESOURCES、ZHIXUN_OFFICE_TEST_SAMPLE_PDF、DSH_DESKTOP_OFFICE_FONT_ARCHIVE，执行 node --test apps/desktop/tests/*.test.mjs。分别报告失败、跳过和仅源码核对的项目。
 
+RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers check`、成品图标和三个编辑器标题。P03 逐种语言从实际归档读取说明，H039 测试切换身份和退出取消。F098 分开记录宿主的遥测开关、实际连接及用途，未归因时不得认定无外连。F210 分开记录函数验收和系统级卸载。
+
 每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出在独立分支适配 Web 锁定的 DSH 0.3.0-rc.2。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
 
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。

@@ -3135,6 +3135,22 @@ describe('desktop main startup', () => {
     expect(writeCrashReport).toHaveBeenCalledWith(harness.app.getPath('logs'), expect.objectContaining({ source: 'renderer' }))
   })
 
+  it('keeps diagnostics and restart but excludes plugin reset on a managed pilot failure', async () => {
+    harness.pilot.active = true
+    await readyForUpdate()
+    const shown = Promise.withResolvers<MessageBoxOptions>()
+    harness.dialog.showMessageBox.mockImplementationOnce((options: MessageBoxOptions) => {
+      shown.resolve(options)
+      return Promise.resolve({ response: 0 })
+    })
+    harness.windows.find(window => window.webContents.listenerCount('preload-error') > 0)!
+      .webContents.emit('preload-error', {}, 'preload-app.cjs', new Error('runtime resources missing'))
+    await vi.advanceTimersByTimeAsync(1_000)
+    const dialog = await shown.promise
+    expect(dialog.detail).toContain('runtime resources missing')
+    expect(dialog.buttons).toEqual(['Exit', 'Restart', 'Get diagnostic report'])
+  })
+
   it('offers all recovery choices when resources fail before the Host starts', async () => {
     await import('../src/main.ts')
     await harness.preparing.promise

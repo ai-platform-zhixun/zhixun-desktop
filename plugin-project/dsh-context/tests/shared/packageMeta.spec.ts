@@ -38,13 +38,16 @@ describe('package meta localization', () => {
       assert.equal(typeof parsed.meta?.description, 'string', `${name}: meta.description`)
       const detail = parsed.meta?.detail
       assert.ok(typeof detail === 'string', `${name}: meta.detail`)
-      assert.equal(detail, name === 'zh.json' ? 'README.md' : `README_${name.slice(0, -5)}.md`, `${name}: meta.detail`)
-      await readFile(detail, 'utf8')
+      assert.equal(detail, `guides/README_${name.slice(0, -5)}.md`, `${name}: meta.detail`)
+      const guide = await readFile(detail, 'utf8')
+      assert.ok(guide.includes('/context') && guide.includes(parsed.meta.description as string))
+      assert.doesNotMatch(guide, /DeepSeek Harness|https?:/i)
     }
     assert.equal(manifest.exports['./locale/*.json'], './dist/assets/locale/*.json', 'the locale exports pattern')
     assert.equal(manifest.exports['./package.json'], './package.json', 'the meta reader resolves the manifest itself')
     assert.ok(manifest.files.includes('dist/assets'), 'the dictionaries ship')
-    assert.ok(manifest.files.includes('README*.md'), 'the localized READMEs ship')
+    assert.ok(manifest.files.includes('guides/README_*.md'), 'the localized READMEs ship')
+    assert.ok(!manifest.files.includes('README*.md'), 'upstream promotional guides stay out of the archive')
   })
 
   test('every localized dictionary translates the complete English meta shape', async () => {

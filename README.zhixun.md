@@ -71,7 +71,7 @@ zhixun-desktop/
 Design-unchanged: plugin-project/zx-office/docs/architecture/CONVERSATIONS.md | 仅复用内部索引查询，文件归属和搜索结果保持一致
 ```
 
-暂存检查无法读取尚未提交的声明，须在提交后以完整范围复核。提交声明不适用于功能变化。无依据时检查返回 1，基线无效或范围为空时返回 2。[GitHub 检查](.github/workflows/design-sync.yml)覆盖面向 main 的合并请求和推送到 main 的整批改动。直接推送的结果在推送后产生，交付前仍应在本机核对。
+暂存检查无法读取尚未提交的声明，须在提交后以完整范围复核。提交声明不适用于功能变化。无依据时检查返回 1，基线无效或范围为空时返回 2。独立升级检出未提供原版 design-sync 工作流。交付前须执行本机暂存和完整差异检查，保留命令输出。
 
 ## 企业市场文档
 

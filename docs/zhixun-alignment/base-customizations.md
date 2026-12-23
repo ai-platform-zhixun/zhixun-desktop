@@ -138,7 +138,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F095 | D01 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_NO_C_WORK` | Set to 1 and test workspace and sandbox drive restrictions |
 | F096 | B02 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_USER_FONTS` | Preserve only valid original user font paths |
 | F097 | D01 | Configure | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_PERMISSION_MODE` | Use workspace-write and test out-of-scope writes |
-| F098 | C01 | Disable | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | Set to 1 and inspect runtime egress |
+| F098 | C01 | Disable | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | Force 1 in pilot mode and verify the Host environment. Track non-loopback connections separately until attributed. |
 | F099 | C01 D03 | Configure | `desktop/apps/desktop/src/main.ts` | `DSH_DESKTOP_PROFILE_OVERLAY` | Check actual bundled overlay for pilot launches |
 | F100 | D03 C01 | Modify | `desktop/apps/desktop-host/src/index.ts` | `bundledPlugins` | Require nonempty bundled plugins with overlay |
 | F101 | D03 | Disable | `desktop/apps/desktop-host/src/index.ts` | `packageManager` | Skip this package manager on managed launch and test enterprise installs |
@@ -336,7 +336,7 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F248 | T02 | Modify | `desktop/apps/web/tests/enterprise-workspace-migration.e2e.ts` | `workspace` | Test bundled workspace migration separately from ai-web |
 | F249 | T03 | Add | `desktop/scripts/check-design-sync.ts` | `--staged` | Check staged and delivery scope with missing docs |
 | F250 | T04 | Add | `desktop/.agents/shared/chart-catalog/catalog.json` | `chart` | Verify both development chart skills and licensing |
-| F251 | T05 | Modify | `desktop/snapshots/AGENTS.md` | `snapshot` | Inspect four missing snapshots without restoration |
+| F251 | T05 | Modify | `desktop/snapshots/AGENTS.md` | `snapshot` | All four missing legacy fixtures were read in RC2 and matched the clean base without restoration. |
 | F252 | T06 | Modify | `desktop/README.zhixun.md` | `定制` | Check product docs and rule links |
 
 ## Personal settings and account entry
@@ -393,3 +393,5 @@ Follow detail IDs to parent IDs for requirements, versions and checks. Paths sta
 | F290 | A11 | Hide | `desktop/packages/account/deepseek-chat-import/src/client/ImportSessions.tsx` | `data-settings-description` | Hide the legacy import description in employee settings. Keep the DeepSeek source, import action and errors |
 | F291 | B01 D03 | Package | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `frozen-development` | Include Office readers, region edits and PDF.js in both unsigned Windows preview editions. Keep the standard edition unchanged. Test the delivered files |
 | F292 | B02 D03 | Package | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `prepareOfficeFonts` | Apply the same verification to optional local fonts in both unsigned previews. Check licenses, missing and corrupt archives without system installation |
+| F293 | D03 | Package | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `originalPeers` | Adapt only approved copies and nested archives. Preserve provenance and original peers. Verify RC2 and React 19.3.1 against the packaged runtime lock. |
+| F294 | U04 | Protect | `desktop/apps/desktop/scripts/pilot-cleanup.ts` | `markerIdentity` | Retain Office build output on changed marker identity, timestamps, length or content up to 1 MiB. Exercise same-length replacement. |

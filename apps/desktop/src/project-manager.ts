@@ -16,6 +16,7 @@ import {
 import { join } from 'node:path'
 import {
   DESKTOP_HOST_PACKAGE,
+  DESKTOP_PILOT_REACT,
   desktopCorePackageOverrides,
   verifyDesktopCorePackageSet,
 } from './core-package-set.ts'
@@ -141,7 +142,10 @@ export function createRuntimeProjectMetadata(projectDir: string, release: Deskto
     name: PROJECT_NAME,
     private: true,
     version: '0.0.0',
-    dependencies: desktopCorePackageOverrides(packageSet),
+    dependencies: {
+      ...desktopCorePackageOverrides(packageSet),
+      ...(packageSet.preinstalledBundles?.length ? { react: DESKTOP_PILOT_REACT, 'react-dom': DESKTOP_PILOT_REACT } : {}),
+    },
     dsh: { profile: { bundles: [...new Set([...DESKTOP_BUNDLES, ...(packageSet.preinstalledBundles ?? [])])] } },
   }
   writeJson(join(projectDir, 'package.json'), manifest)
