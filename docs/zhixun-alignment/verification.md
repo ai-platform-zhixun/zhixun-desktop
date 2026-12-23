@@ -4,6 +4,12 @@ English | [中文](verification.zh.md)
 
 **Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
+## Desktop launch menu and loopback on 2026-12-24
+
+F296 · Changed the local shortcut from minimized direct launch to a normal menu window. Running its saved target and arguments showed 1 as the default. Option 0 exited cleanly. Reset was not executed. Regression coverage includes explicit menu, implicit menu and direct launch. The package, plugin selection and host interfaces are unchanged.
+
+The isolated Windows x64 preview used package hash prefix 9a0ab9c9c498. Electron file version was 0.3.0-rc.2. Its profiles/desktop child owned the logged listener at 127.0.0.1:61010. The port varies. The upstream desktop also uses a local host and forwards startup output. Do not share tokenized URLs. This does not verify all outbound traffic.
+
 ## Desktop memory retirement on 2026-12-24
 
 P05, D03 · F297, K013–K016, K038–K049, K156, K183, H027, H077, H085. Starting at `ef3ec80e9`. Exclude dsh-mnemon, dsh-mnemon-source-runtime, dsh-mnemon-source-documents and dsh-mnemon-strategy-default-three-tier from Windows x64 desktop and future upgrades. Remove digest approvals, build tasks, market eligibility, Cordis and ordering adapters. Keep historical archives, rollback and user data. Earlier chat repair is historical.

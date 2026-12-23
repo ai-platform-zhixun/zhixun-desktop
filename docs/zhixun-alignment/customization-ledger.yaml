@@ -11,7 +11,7 @@ catalog:
   desktopDevelopment:
     dsh: "0.3.0-rc.2"
     branch: "upgrade/desktop-web-rc2-20261222"
-    launcher: "preview.cmd --direct"
+    launcher: "preview.cmd --menu"
     installer: "dist/dce-super-harness/DCE SUPER HARNESS.exe"
     promotedSha256: "9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d"
     rollbackDsh: "0.2.2-rc.5"

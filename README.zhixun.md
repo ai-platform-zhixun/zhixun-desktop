@@ -185,7 +185,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 
 也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的预装插件、品牌和模型装配，启动同一份产品预览。
 
-桌面默认入口 `DCE SUPER HARNESS` 运行新版根目录的 `preview.cmd --direct`。手动执行 `preview.cmd --menu` 才显示菜单。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
+桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
 桌面 P05 自 2026-12-24 退役。所有新版、预览、办公版、市场及后续升级禁止安装 dsh-mnemon、两种来源和默认三层策略，不构建或恢复其提示适配。保留用户已有数据和历史会话。复核 F297、K183、H077、H085，运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，成品验收设置 ZHIXUN_DESKTOP_TEST_RESOURCES 指向 resources 后再运行。检查新配置与原有配置的入口、聊天和重启。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
 

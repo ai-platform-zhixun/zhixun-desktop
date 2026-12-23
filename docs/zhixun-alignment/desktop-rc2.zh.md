@@ -6,7 +6,7 @@
 
 **桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
 
-桌面 `DCE SUPER HARNESS` 直接执行新版 `preview.cmd --direct`。如需菜单，在新版根目录执行 `preview.cmd --menu`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式即可返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
+桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式并按回车返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
 
 D04、D02、P12 · F296　原应用包未重编。新启动器在相邻服务目录缺失时通过 Git 公共目录定位开发市场公钥和代码工作台项目，保留显式配置。仅变更桌面开发入口和基线，插件装配、宿主接口、员工安装和 Web 均未变。 [桌面切换验收](verification.zh.md)
 

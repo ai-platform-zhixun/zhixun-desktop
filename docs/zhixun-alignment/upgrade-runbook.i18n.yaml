@@ -3,5 +3,5 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/upgrade-runbook.md
 /review-before-an-upgrade:
-  en: 91c36a26db4b69b4
-  zh: 85c0384f41d08eac
+  en: 9a7397fb8dbe0dab
+  zh: d08be34fe4649f19

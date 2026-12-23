@@ -40,6 +40,9 @@ void test('F296 linked preview uses local delivery and respects explicit setting
     assert.deepEqual(run(['--direct'], {}), [
       'repo=' + server, 'key=' + key, 'args=--installer "' + installer + '"',
     ])
+    assert.deepEqual(run(['--menu'], {}), [
+      'repo=' + server, 'key=' + key, 'args=--menu --installer "' + installer + '"',
+    ])
     assert.deepEqual(run([], { ZX_CODE_WORKBENCH_REPO: 'selected', ZHIXUN_MARKET_URL: 'http://localhost' }), [
       'repo=selected', 'key=', 'args=--menu --installer "' + installer + '"',
     ])
