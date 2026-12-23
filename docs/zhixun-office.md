@@ -17,3 +17,7 @@
 [本轮台账](zhixun-alignment/office-dual-0.30.16.zh.md)对应 P07、P09、U01。公共插件 feat/office-dual-host 的 160296f3846462c562ae96b8e2c28a7efa87ab9b 配套 ai-web fb22d56。双包回归与归档表格程序对照通过。开发机在公共插件目录执行 npm.cmd run pack:all，再执行 node tests/xlsx-pair.mjs 和 npm.cmd run verify:dual -- --office。桌面正式预装未改。
 
 运行 node tests/preview-web.mjs 0.30.16 可在独立浏览器试用单用户文件操作。测试页面使用模拟 Java 和简化界面内核，不代表已通过完整 DSH Web 或生产授权验收。打印已按用户要求排除。
+
+## 单用户开发候选 0.30.17
+
+2026-12-23，P07、P09、U01，K169 至 K173 和 H083、H084。[独立内核对应台账](zhixun-alignment/office-independent-0.30.17.zh.md)。先取公共插件 feat/office-dual-host 的 6764c3cc2e6488c25728d410b24ad4be8d955672，旧桌面路径仍联接唯一源码。打包无需桌面仓、Web 仓或三个外部办公工程。首次执行 npm.cmd run setup:engine 配置离线依赖，再执行 npm.cmd run pack:all。企业模板与工具链按公共工程 docs/architecture/OFFICE-INDEPENDENT.md 准备。实际宿主验收与隔离构建分开。正式预装和发布状态未变。
