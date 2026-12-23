@@ -60,7 +60,7 @@ it('keeps the development pair separate from approved installer inputs', () => {
   expect(() => frozenPair(original.slice(1))).toThrow(/incomplete/)
 })
 
-it('uses the shared application root in Mnemon and rejects unknown root access patterns', () => {
+it('adapts the Mnemon root and orders memory instructions only on verified legacy shapes', () => {
   const root = mkdtempSync(join(tmpdir(), 'pilot-mnemon-'))
   try {
     const file = join(root, 'memory.tgz')
@@ -75,12 +75,36 @@ it('uses the shared application root in Mnemon and rejects unknown root access p
       return buildCandidate(plugin, root, createHash('sha256').update(readFileSync(file)).digest('hex'))
     }
     expect(() => prepare('const root = ctx;')).toThrow(/Mnemon Cordis root/)
-    const candidate = prepare('const root = ctx.root ?? ctx;')
+    const rootAccess = 'const root = ctx.root ?? ctx;'
+    const memory = readFileSync(new URL('../../../plugin-project/zx-mnemon/src/index.js', import.meta.url), 'utf8')
+    const guidance = memory.slice(memory.indexOf('function applyMemoryViewGuidance('), memory.indexOf('function registerGuidance('))
+    const input = [rootAccess, guidance, 'function registerGuidance() {}'].join('\n')
+    expect(() => prepare(rootAccess)).toThrow(/Mnemon prompt/)
+    expect(() => prepare(input.replace('name: STRATEGY_SECTION_NAME,', 'name: "unknown",'))).toThrow(/Mnemon prompt/)
+    expect(() => prepare(input.replace('name: GUIDANCE_SECTION_NAME,', 'name: GUIDANCE_SECTION_NAME, order: 3,'))).toThrow(/Mnemon prompt/)
+    const candidate = prepare(input)
     const out = join(root, 'out')
     mkdirSync(out)
     x({ file: candidate.tarball, cwd: out, sync: true })
-    expect(readFileSync(join(out, 'package/dist/index.js'), 'utf8')).toContain('const root = ctx[Context.root];')
-    expect(readFileSync(join(pkg, 'dist/index.js'), 'utf8')).toContain('const root = ctx.root ?? ctx;')
+    const js = readFileSync(join(out, 'package/dist/index.js'), 'utf8')
+    expect(js).toContain('const root = ctx[Context.root];')
+    const source = js.slice(js.indexOf('function applyMemoryViewGuidance('), js.indexOf('function registerGuidance('))
+    const apply = runInNewContext(source + ';applyMemoryViewGuidance', {
+      SNAPSHOT_GUIDANCE: 'history', GUIDANCE_SECTION_NAME: 'mnemon:routing', STRATEGY_SECTION_NAME: 'mnemon:strategy',
+      withoutMemoryViewContext: (assembly: unknown) => assembly,
+    }) as (assembly: { sections: { name: string; order: number; text: string }[] },
+      view: { guidance?: { system: string } } | undefined, routing: boolean) => typeof assembly
+    const initial = { sections: [{ name: 'host', order: 10, text: 'host' }] }
+    const view = { guidance: { system: 'policy' } }
+    const full = apply(initial, view, true)
+    expect(full.sections.map(s => [s.name, s.order])).toEqual([
+      ['host', 10], ['mnemon:snapshot-history', 148], ['mnemon:strategy', 149], ['mnemon:routing', 150],
+    ])
+    expect(apply(full, view, true).sections).toEqual(full.sections)
+    expect(apply(initial, {}, false).sections.map(s => s.name)).toEqual(['host', 'mnemon:snapshot-history'])
+    expect(apply(initial, undefined, true).sections).toEqual(initial.sections)
+    expect(JSON.parse(JSON.stringify(full))).toEqual(full)
+    expect(readFileSync(join(pkg, 'dist/index.js'), 'utf8')).toContain(guidance)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -68,6 +68,31 @@ function prepareDependency(file: string, scratch: string, custom: boolean): stri
   return file
 }
 
+// The frozen Mnemon middleware adds three sections after the Host has checked its
+// registered sections. RC2 persists their order. Keep the plugin's routing slot (150)
+// and put its history and optional strategy immediately before it, in legacy order.
+function adaptMnemonPrompt(js: string): string {
+  const start = 'function applyMemoryViewGuidance('
+  const end = 'function registerGuidance('
+  const begin = js.indexOf(start)
+  const finish = js.indexOf(end, begin)
+  if (begin < 0 || begin !== js.lastIndexOf(start) || finish < 0) {
+    throw new Error('Desktop pilot: unexpected Mnemon prompt assembly')
+  }
+  let body = js.slice(begin, finish)
+  if (/\border\s*:/.test(body) || body.split('sections.push({').length !== 4) {
+    throw new Error('Desktop pilot: unexpected Mnemon prompt fields')
+  }
+  for (const [name, order] of [
+    ['"mnemon:snapshot-history"', 148], ['STRATEGY_SECTION_NAME', 149], ['GUIDANCE_SECTION_NAME', 150],
+  ] as const) {
+    const field = 'name: ' + name + ','
+    if (body.split(field).length !== 2) throw new Error('Desktop pilot: unexpected Mnemon prompt section ' + name)
+    body = body.replace(field, field + ' order: ' + order + ',')
+  }
+  return js.slice(0, begin) + body + js.slice(finish)
+}
+
 /** Only repackage a reviewed local input. Never modify the original archive or grant runtime exemptions. */
 export function buildCandidate(
   plugin: ResolvedDesktopPilotPlugin, scratch: string, approved: string,
@@ -126,7 +151,7 @@ export function buildCandidate(
     if (js.split(legacy).length !== 2 || !js.includes('import { Context } from "@deepseek-ai/cordis";')) {
       throw new Error('Desktop pilot: unexpected Mnemon Cordis root access')
     }
-    writeFileSync(entry, js.replace(legacy, 'const root = ctx[Context.root];'))
+    writeFileSync(entry, adaptMnemonPrompt(js.replace(legacy, 'const root = ctx[Context.root];')))
   }
   writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n')
   return { ...plugin, tarball: packDirectory(cwd, plugin.tarball) }

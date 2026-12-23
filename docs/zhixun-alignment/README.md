@@ -6,7 +6,7 @@ English | [中文](README.zh.md)
 
 The desktop shortcut `DCE SUPER HARNESS` runs `preview.cmd --direct` from the new checkout. Run `preview.cmd --menu` there for the menu. To compare versions, exit fully, open `智询 0.2.2-rc.5 回滚与对照` and choose 1. Exit again and use the default shortcut to return to RC2. Each checkout has its own `dist/dce-super-harness/preview/local-data`. Old sessions, settings and employee keys are not copied automatically.
 
-**Shared register · 2026-12-23**  62 parents, 562 details and 888 links. Base F001–F296, plugins K001–K182, host H001–H084. The 512 original rows are joined by 28 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-23**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
 

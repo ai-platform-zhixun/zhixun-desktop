@@ -187,6 +187,8 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 
 桌面默认入口 `DCE SUPER HARNESS` 运行新版根目录的 `preview.cmd --direct`。手动执行 `preview.cmd --menu` 才显示菜单。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
+桌面记忆插件、系统提示和会话写入变更须复核 F297、K183、H085。运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，再用隔离的成品配置验收首条消息、追问、重启与历史失败会话重试。保留原始插件归档及严格事件校验。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
+
 深浅色模式都从欢迎页点「添加员工Key」进入登录表单。点「返回」清空草稿并回到欢迎页。切换主题时保留当前步骤和输入。桌面预览版在两页都可以点「跳过」。无需连接员工验证服务即可使用本地工作区。跳过只对本次运行生效，不会保存输入框内的 Key。需要企业服务时，从左下角「登录」验证员工 Key。正式安装版保持原有登录要求。
 
 ```powershell

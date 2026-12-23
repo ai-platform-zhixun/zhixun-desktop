@@ -2,6 +2,8 @@
 
 English | [中文](desktop-rc2.zh.md)
 
+**F297 · K183 · H085**  The default package now supplies ordered memory sections. Previously failed sessions accept new messages and retain historical errors. See [chat acceptance](verification.md) for the hash and results. F296 and F098 describe earlier builds.
+
 **Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
 
 The desktop shortcut `DCE SUPER HARNESS` runs `preview.cmd --direct` from the new checkout. Run `preview.cmd --menu` there for the menu. To compare versions, exit fully, open `智询 0.2.2-rc.5 回滚与对照` and choose 1. Exit again and use the default shortcut to return to RC2. Each checkout has its own `dist/dce-super-harness/preview/local-data`. Old sessions, settings and employee keys are not copied automatically.

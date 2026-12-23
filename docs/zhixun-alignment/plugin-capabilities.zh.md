@@ -29,6 +29,7 @@
 | K011 | P04 D03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/cordis.patch.yml` | `skills-manager` | 标准与基础办公锁版单列，复核安装包技能目录 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
 | K012 | P04 C03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `isLoopbackHost` | 核对本机访问边界、个人导入与禁用 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
 | K013 | P05 D03 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 记忆 Lite 组，核对配套依赖完整及重复加载 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K183 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/src/index.js` | `applyMemoryViewGuidance` | 记忆 Lite 0.5.45 在有视图时追加历史 148、可选策略 149 和启用的路由 150。无视图不追加，无需其他工作台 | RC2 · 候选副本补 order | 换包复核路由声明和条件，保留原出现顺序 | 定位 · 比对全开、无策略、关闭路由和无视图 (`desktop/scripts/zhixun-alignment/verify-mnemon.mjs`) |
 | K014 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-runtime` | 运行时来源，检查按需查询 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
 | K015 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-documents` | 文档来源，测跨工作区隔离 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
 | K016 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-strategy-default-three-tier` | 默认三层策略，核对停用后检索 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |

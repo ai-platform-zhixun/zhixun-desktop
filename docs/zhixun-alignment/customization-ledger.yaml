@@ -13,16 +13,16 @@ catalog:
     branch: "upgrade/desktop-web-rc2-20261222"
     launcher: "preview.cmd --direct"
     installer: "dist/dce-super-harness/DCE SUPER HARNESS.exe"
-    promotedSha256: "3774afdad3284d4387406e8407718c8271e9369e8e5031f98d384e1ef245c420"
+    promotedSha256: "1350fb696be34a59ca7ea916083926c054df03ed361e94597504e174bb4e08b2"
     rollbackDsh: "0.2.2-rc.5"
     rollbackSha256: "23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c"
-  highWater: {F: 296, K: 182, H: 84}
+  highWater: {F: 297, K: 183, H: 85}
   migrations:
     - {branch: feat/office-dual-host, from: K162, to: K180, original: adaptOfficeBrand, moved: xlsx-windows}
     - {branch: feat/office-dual-host, from: K163, to: K181, original: adaptOfficeTitle, moved: sourceHash}
     - {branch: feat/office-dual-host, from: K164, to: K182, original: "guides/README_*.md", moved: buildLinuxSheets}
   officeIncrements: [K165, K166, K167, K168, K169, K170, K171, K172, K173, K174, K175, K176, K177, K178, K179, K180, K181, K182, H081, H082, H083, H084]
-targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295, F296]
+targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295, F296, F297, K183, H085]
 targetMoves:
   F192: {"file": "packages/document/tool-document/src/index.ts"}
   F193: {"file": "packages/document/tool-document/src/index.ts"}
@@ -680,12 +680,12 @@ entries:
       - "S03"
       - "P06"
   - id: "D03"
-    details: [F010, F085, F086, F099, F100, F101, F196, F208, F209, F287, F291, F292, F293, K001, K008, K011, K013, K019, K156, K161, K162, K163, H001, H074, H077, H078, H079, H080]
+    details: [F010, F085, F086, F099, F100, F101, F196, F208, F209, F287, F291, F292, F293, F297, K001, K008, K011, K013, K019, K156, K161, K162, K163, H001, H074, H077, H078, H079, H080, H085]
     title: "预装和运行时装配"
     category: "桌面治理"
     repo: "desktop"
     targetOwner: "桌面发布与治理"
-    status: "成品预装、运行时依赖和受管启动已验，安装迁移待验"
+    status: "成品预装、运行时依赖和受管启动已验，安装迁移待验。RC2 记忆提示排序与消息写入见 F297、K183、H085 及验收记录"
     requirement: "发布包包含可追溯、可独立使用的插件组合"
     behavior: "预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档"
     verification: "逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载"
@@ -1101,12 +1101,12 @@ entries:
       - "plugin-project/dsh-skills-manager-original/src/client.ts"
     plugins: ["plugin-project/dsh-skills-manager-original"]
   - id: "P05"
-    details: [K013, K014, K015, K016, K038, K039, K040, K041, K042, K043, K044, K045, K046, K047, K048, K049, K156, H027, H077]
+    details: [F297, K013, K014, K015, K016, K038, K039, K040, K041, K042, K043, K044, K045, K046, K047, K048, K049, K156, K183, H027, H077, H085]
     title: "记忆管理 Lite"
     category: "工作台和插件"
     repo: "desktop"
     targetOwner: "桌面插件"
-    status: "有实现依据，验收另查"
+    status: "有实现依据，验收另查。RC2 记忆提示排序与消息写入见 F297、K183、H085 及验收记录"
     requirement: "按用户和工作区保存本地记忆"
     behavior: "精简版移除 Git 同步和公开更新，区分个人记忆、工作区记忆及按需检索。与 Web 个人记忆分开"
     verification: "跨工作区检索、停用再启用并检查存储隔离，疑似凭据不得作为示例入库"

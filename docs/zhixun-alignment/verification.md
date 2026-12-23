@@ -2,13 +2,25 @@
 
 English | [中文](verification.zh.md)
 
-**Shared register · 2026-12-23**  62 parents, 562 details and 888 links. Base F001–F296, plugins K001–K182, host H001–H084. The 512 original rows are joined by 28 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-23**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+## Desktop chat persistence fix on 2026-12-23
+
+D03, P05 · F297 · K183 · H085　Windows x64, DSH 0.3.0-rc.2, development branch `upgrade/desktop-web-rc2-20261222`, starting commit `4b2a49685`. In an isolated profile after skipping sign-in, the previous RC2 package `3774afdad328` failed on first send with `session event "system/message" carries non-JSON-serializable data`. The turn ended in error before any system message or model request. See [plugin contracts](plugin-contracts.md) and [upgrade checks](upgrade-runbook.md).
+
+Run `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs` with the local frozen dsh-mnemon 0.5.45 and actual RC2 store. The original rejected full guidance, no strategy and disabled routing. No view succeeded. The candidate wrote one event in each case. All 8 candidate tests, 14 desktop alignment tests and 36 packaged tests passed. Frozen checks covered 8 plugins and 13 archives. Packaging also required declaring the existing optional third ledger verification argument without changing runtime logic.
+
+Default Windows preview SHA256 `1350fb696be34a59ca7ea916083926c054df03ed361e94597504e174bb4e08b2`. In an isolated profile MiMo-V2.6-Flash answered 123 and then 456 when asked to add 3 to each digit. Under F158 last session, a full restart restored the ID, two turns and draft. Following up returned 789. The decompressed journal recorded orders 148, 149 and 150 for history, strategy and routing, with three completed turns. Restarting in welcome mode opened a different blank session with no previous draft. After promotion, a new synthetic message in the original failed session returned 321. The earlier error remained and the new turn completed.
+
+Local evidence in `AI_Project_Dev/outputs/desktop-web-rc2-20261222/chat-event-20261223` includes chat.jsonl, events.jsonl, before-session.json and recovery.jsonl. Desktop preview only. Employee data, production identity and Web were outside this check. Unreleased.
+
+## Earlier default launcher switch
 
 D04, D02, P12 · F296　The application package was reused. If the adjacent server is absent, the launcher uses the Git common directory to find the development market public key and code project. Explicit settings take priority. Plugin packaging, host interfaces, employee installations and Web are unchanged.
 
 Windows x64. The default shortcut opened a responsive Zhixun window with file version 0.3.0-rc.2. Four child processes referenced the new profile and none referenced the old one. The rollback shortcut was byte-identical to the original and its package hash was unchanged. The launcher regression and 20 packaged tests passed. Temporary extractions were released after exit. The old user profile and live server operations were left untested.
 
-F158 was exercised across full restarts in an isolated profile. With a prior turn, last session restored its ID and synthetic draft, while welcome opened a different blank session. With only an unsent draft and no turn, welcome can reuse that blank session and show its draft. A synthetic message after skipping sign-in produced a system/message serialization error. Model response remains unverified and the error needs separate investigation.
+F158 was exercised across full restarts in an isolated profile. With a prior turn, last session restored its ID and synthetic draft, while welcome opened a different blank session. With only an unsent draft and no turn, welcome can reuse that blank session and show its draft. A synthetic message after skipping sign-in produced a system/message serialization error. The later F297 check above covers repair and model response.
 
 Scope. Both registers have 562 details and 888 parent links. All 14 desktop alignment tests passed. The full workspace check still fails on the local Web branch mismatch. Web remained unchanged. Repository-wide documentation checks also report type comparisons, word budgets, historical links, missing translations and generated catalogs. The focused results cover only this switch.
 

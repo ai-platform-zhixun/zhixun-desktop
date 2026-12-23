@@ -2,6 +2,8 @@
 
 [English](desktop-rc2.md) | 中文
 
+**F297 · K183 · H085**  本机默认包已更新。记忆提示补齐顺序，原失败会话可继续发送，历史错误保留。安装包摘要和实测结果见[聊天验收](verification.zh.md)。下文 F296 和 F098 的包与测试仅代表当时版本。
+
 **桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
 
 桌面 `DCE SUPER HARNESS` 直接执行新版 `preview.cmd --direct`。如需菜单，在新版根目录执行 `preview.cmd --menu`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式即可返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
