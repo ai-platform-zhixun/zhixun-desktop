@@ -1,0 +1,10 @@
+# Bilingual-pair consistency record for office-retention.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/office-retention.md
+/document-workbench-cleanup-ledger-for-both-build-targets:
+  en: ebd5b97fba9839ca
+  zh: 96361a02911de60c
+/document-workbench-cleanup-ledger-for-both-build-targets/local-verification-on-2026-12-23:
+  en: cd5110ec02046a8a
+  zh: 3296b6f9fca40e05
