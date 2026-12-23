@@ -2,7 +2,7 @@
 
 English | [中文](product-capabilities.zh.md)
 
-Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
+The frozen D03 Windows x64 candidate passed isolated preview and startup preference checks across restarts. Installation and employee login remain pending. Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
 
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Versions and risks](versions.md) · [Scenarios](parity-cases.md)
 

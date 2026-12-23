@@ -106,8 +106,22 @@ The five full manifests include other workbenches. On 2026-12-23 we added isolat
 
 These probes cover independent activation and the listed local tasks. Packaged restart, upgrade, revocation, removal, reinstallation, data retention and complete offline workflows remain open under the workbench lifecycle `docs/zhixun-workbench-lifecycle.md`.
 
+## Windows x64 candidate on 2026-12-23
+
+D03 covers eight plugins and thirteen archives from the frozen snapshot, including Office 0.30.0 and Worktable 0.1.13. The pilot defaults and the existing installation remain unchanged. DSH is at 0.3.0-rc.2. The employee UI still shows product version 0.1.0. Changes to shared Office after the snapshot are excluded.
+
+The build used Electron 44.11.5, bundled Node 24.22.3, pypdf 6.21.4, .NET SDK 10.0.405 and VS 2022 Build Tools. Offline metadata was completed from local packages and locked digests. Native helpers compiled, document round trips passed and the runtime dependencies installed offline.
+
+Running `pnpm peers check` against the generated runtime lock reported 19 DSH package version mismatches and missing React and React DOM peers across Skills Manager, Memory, Sidebar, Code Workbench, Office and Visual Workbench. Original declarations remain intact. Verify the modules supplied by the host, standalone loading and actions for each workbench before release. This evidence update changes no base switches, plugin capabilities or host interfaces.
+
+The unsigned Windows x64 pilot from `a8c556fc6` is 500,233,999 bytes. SHA256 `f017cff31a0fbe00059feb20e75098d8098722d2c8042b197e16765a8114098a` matched the delivered file and all four isolated preview launches. The packaged runtime passed offline test plugin installation and removal, Office skill loading, DOCX, XLSX and PPTX conversion to PDF, image rendering and recalculation.
+
+The extracted application reports Windows file version 0.3.0-rc.2. Using the preview-only Skip action, we checked the sidebar, Personal Workbench, sample dashboard, repository picker, memory management, plugin and skill pages, and the toolbar and editable area of a blank Word document. After full exits, Last session restored the same session with an unsent synthetic draft. Welcome opened a different session without that draft. No content was sent to a model.
+
+The isolated profile had no employee verification service and an empty enterprise catalog. In-place installation, migration of user data, full rollback and enterprise distribution remain untested. The original shortcut and data are unchanged.
+
 ## Acceptance status
 
 All eight build gates and five type checks passed. Across 91 files, 2,697 tests passed and seven were skipped. The 25 patch groups cover 442 paths. Desktop scripts passed 31 checks and skipped three. Office and Worktable passed offline installation, reinstallation, session isolation and legacy retention. The six pilot plugins and ten archives passed digest and layout checks. Host modules imported and client entries resolved.
 
-On Windows the Web source replay, 575 tests, type check and build passed. Desktop compiled. See individual plugin READMEs for tests. Suites overlap. Windows installer, employee login, real office applications, packaged window sizes and themes, internal models and production browser access to Linux remain pending. Record evidence separately against the [parity cases](parity-cases.md) before confirming feature equivalence. Unreleased.
+On Windows the Web source replay, 575 tests, type check and build passed. Desktop compiled. See individual plugin READMEs for tests. Suites overlap. Installed Windows client, employee login, real office applications, packaged window sizes and themes, internal models and production browser access to Linux remain pending. Record evidence separately against the [parity cases](parity-cases.md) before confirming feature equivalence. Unreleased.
