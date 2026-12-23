@@ -11,3 +11,9 @@
 ## 兼容检查
 
 同一轮先运行 `node scripts/link-office.mjs`、`node scripts/verify-workbench-lifecycle.mjs`，并在公共工程核对离线包、首页、三个原生编辑器和 Windows 安装候选。客户端与插件分别执行设计同步检查。原目录的删除按此迁移说明核对；预装机制仍由[工作台生命周期规范](zhixun-workbench-lifecycle.md)约束。
+
+## 单用户开发候选 0.30.16
+
+[本轮台账](zhixun-alignment/office-dual-0.30.16.zh.md)对应 P07、P09、U01。公共插件 feat/office-dual-host 的 160296f3846462c562ae96b8e2c28a7efa87ab9b 配套 ai-web fb22d56。双包回归与归档表格程序对照通过。开发机在公共插件目录执行 npm.cmd run pack:all，再执行 node tests/xlsx-pair.mjs 和 npm.cmd run verify:dual -- --office。桌面正式预装未改。
+
+运行 node tests/preview-web.mjs 0.30.16 可在独立浏览器试用单用户文件操作。测试页面使用模拟 Java 和简化界面内核，不代表已通过完整 DSH Web 或生产授权验收。打印已按用户要求排除。
