@@ -3,59 +3,59 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/base-customizations.md
 /base-customizations:
-  en: 51f21d7824fd387d
-  zh: b51ae063fc333ae4
+  en: 2161e8f45ddac304
+  zh: c947de565e1410ca
 /base-customizations/pilot-components:
-  en: 19ce04d4510e6370
-  zh: b6f929344f2f6f85
+  en: 1c26fe68a54ba7ff
+  zh: db2f5f07169659ea
 /base-customizations/development-model-catalog-and-protocol:
-  en: 6d9a2ccf8851481e
-  zh: 9b37e74b432b2914
+  en: d2df5930c8d6dd04
+  zh: 4c1ab7bdce2fa4b7
 /base-customizations/defaults-and-managed-options:
-  en: b28fd71385eb4fed
-  zh: cab512b7ee1e5f62
+  en: 6c658503ef4e8a59
+  zh: 739f99d112fe600d
 /base-customizations/personal-settings-allowlist:
-  en: 66e0299a10eca5fb
-  zh: 64e40e20d4f5433b
+  en: df73374723ce8b3e
+  zh: 4442205a251da940
 /base-customizations/host-rejection-rules:
-  en: 66e798b391ef4d30
-  zh: 1c3e6ea6c89183d9
+  en: a1ed9b8290844b8b
+  zh: a8fcd553d6b290a8
 /base-customizations/startup-directories-and-assembly:
-  en: 7ccf0b96fce0d038
-  zh: 903c551b4cd3764f
+  en: 99cb1fe4356b055e
+  zh: 7152ef1148ce418d
 /base-customizations/application-menus-and-setting-styles:
-  en: 8626e3ce191309cb
-  zh: 762b280ad23723e6
+  en: b2f214afaa722a5e
+  zh: 7f2bb990d8d743c2
 /base-customizations/identity-settings-and-windows:
-  en: 12d957f9823bccd2
-  zh: 58f67093332e46b8
+  en: 66705f5a3d98a46e
+  zh: 98e43a8e4ed66e52
 /base-customizations/entry-points-sidebar-and-sessions:
-  en: 1c6e75da28d871e6
-  zh: 876dfd7ec46b1d96
+  en: 6377ce7c6acfb088
+  zh: 3d2e3810624d4bfd
 /base-customizations/chat-preferences-and-office-scenes:
-  en: 76b2bafa19406a95
-  zh: 381eb93f16d68df6
+  en: 953347b522a72279
+  zh: bceb72ab2592d408
 /base-customizations/session-storage-and-previews:
-  en: e4e866d5fdf0d395
-  zh: 263f21e5ad9ba84a
+  en: abd3254cfd177aaa
+  zh: 7d6ae2f78dd09bde
 /base-customizations/office-tools-execution-and-delivery:
-  en: fe37cc7a405c2b97
-  zh: f11917098e0b4100
+  en: 5bdc598c37e061f2
+  zh: 630edb083511770b
 /base-customizations/web-options-and-product-patch:
-  en: 9897a14b40e0d6ac
-  zh: 2ccec245b33410f1
+  en: d240c23ce66e146d
+  zh: 19eb33cbe045c11e
 /base-customizations/governance-and-local-changes:
-  en: 45066c02effbe95e
-  zh: 137acd092c1ebceb
+  en: 9801439218af3084
+  zh: afac4f59493cbad5
 /base-customizations/engineering-and-missing-snapshots:
-  en: 3453962d55c7e1d9
-  zh: 50200d17c272c8da
+  en: 7e9ba6e151d9896a
+  zh: 93b91173b2487ef0
 /base-customizations/personal-settings-and-account-entry:
-  en: 488f4aacec922126
-  zh: db7506ec4fd3be5c
+  en: 97fd93ca328ffcba
+  zh: 656a07dc5431c736
 /base-customizations/storage-office-and-permissions:
-  en: 002995815b0b457a
-  zh: bf34fd962844cc35
+  en: 7e9da664680a512a
+  zh: 54ee7a5163120c5c
 /base-customizations/web-and-office-service-parameters:
-  en: 82ca946e2bae5cd0
-  zh: f9aab9072443993d
+  en: fafde27313950584
+  zh: 037b7cf85350785b

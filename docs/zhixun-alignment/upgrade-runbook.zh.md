@@ -2,6 +2,10 @@
 
 [English](upgrade-runbook.md) | 中文
 
+**统一台账 · 2026-12-23**　62 个主项，561 条明细，885 个双向关联。底座 F001–F295，插件 K001–K182，宿主 H001–H084。原有 512 条、RC2 新增 27 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+
+先导出升级前清单，再对照新原版。逐行决定原生等价、重放配置、迁移修改、重装插件、适配接口或退役，并在继承列写明原因。检查每条明细的自动化目标和相关用例。缺用例的项保留待验状态。最后按原用户场景复测，区分预装包、候选包和实际运行环境。下文是首次升级的历史步骤。
+
 本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
 
 [总目录](README.zh.md) · [维护约定](maintenance.zh.md) · [原方案](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)

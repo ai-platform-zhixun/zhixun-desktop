@@ -12,6 +12,10 @@
 
 RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers check`、成品图标和三个编辑器标题。P03 逐种语言从实际归档读取说明，H039 测试切换身份和退出取消。F098、F295 分开复验遥测、远程配置和实际外连。将 ZHIXUN_DESKTOP_TEST_RESOURCES 指向成品 resources 运行桌面脚本，核对 remote-config.disabled=true。冷启动及带旧缓存重启时检查 Host 服务、DNS 与非回环连接，未观测到流量不推定全部功能离线。F210 分开记录函数验收和系统级卸载。
 
+每次开发先查统一台账，交付时同步三张中英文清单的实现方式、升级继承方式和自动化验证方式。按开关、屏蔽入口、调用限制、底座修改、插件和宿主接口逐项记录条件与取值、源码路径和定位词、迁移或退出依据、可执行检查及行为断言。缺用例须标明待测场景。源码定位、测试通过、整机验收与发布分别记录。无影响的清单说明依据。
+
+按 catalog.highWater 分配新号，保留退役号。跨分支先按来源和定位词查 catalog.migrations，禁止全局改号。同步主项 details、明细反向引用、版本、升级路径及验收记录。桌面仓根目录运行 node scripts/zhixun-alignment/catalog.ts 和 node --test scripts/zhixun-alignment/tests/catalog.spec.ts。两份桌面检出共存时用 catalog.ts --compare 加另一份根目录核对，RC2 检出另运行 node scripts/zhixun-alignment/verify-ledger.ts。检查失败或证据缺失时标明差异，不得宣称通过。
+
 每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出在独立分支适配 Web 锁定的 DSH 0.3.0-rc.2。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
 
 本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。

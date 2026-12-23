@@ -38,3 +38,7 @@
 - 桌面受管设置、员工 Key、市场、发布与监控对应 S01 至 S05。治理服务的协议源在 `zhixun-server/packages/protocol/src`，不能从桌面副本反推线上协议。
 - Web 的登录、会话、消息、审批及文件授权由 [Java 业务接口契约](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/docs/handoffs/2026-11-26-zhixun-web-baseline.md) 描述。当前工作区没有该 Java 服务的完整实现。不得用治理服务或模拟接口替代生产验收。
 - 办公运行环境 U01、U06 与已提交的桌面办公能力分开。未验证的网关、实例、权限、写入和异常恢复保持待验收。
+
+## 公共办公开发记录
+
+**P07、P09、U01**　K167 用同一合成工作簿验证两端引擎。正确计算值为 15，输入从 5 改为 9 后应变为 27。另查前导零、错误值和原件。打印按用户决定排除。

@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record for office-independent-0.30.17.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/office-independent-0.30.17.md
+/document-workbench-0-30-17-independent-build-ledger:
+  en: 0086930846e7ed9d
+  zh: 6efbba61c473c4f6

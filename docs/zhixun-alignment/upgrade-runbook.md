@@ -2,6 +2,10 @@
 
 English | [中文](upgrade-runbook.zh.md)
 
+**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+Export the current catalog and compare the new upstream release. For each row record upstream equivalence, configuration replay, patch migration, plugin reinstall, interface adaptation or retirement with rationale. Check regression targets and related tests. Keep gaps pending. Repeat user scenarios for each preload, candidate and runtime. The steps below describe the first upgrade.
+
 Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
 
 [Index](README.md) · [Maintenance](maintenance.md) · [Earlier plan](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/alignment/web-release-0.0.1-20261222/docs/superpowers/plans/2026-12-22-zhixun-alignment.md)

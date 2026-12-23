@@ -3,35 +3,38 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/host-interfaces.md
 /host-interfaces:
-  en: 43979d0faab49b50
-  zh: 90b51d5a2ca08060
+  en: 15c172bbe26aad8a
+  zh: 4c3de362bec516b5
 /host-interfaces/startup-identity-and-models:
-  en: 1f67342f03e3a50f
-  zh: c2998d871c7cb662
+  en: a458ed3641743298
+  zh: 6a4b8091bd13cb8d
 /host-interfaces/conversations-and-file-history:
-  en: b44f3d5e1d672b6e
-  zh: f9d51dfb2f267322
+  en: 557ce5172d569f61
+  zh: ec12b2ec8fba8f09
 /host-interfaces/panels-drawer-and-standalone-access:
-  en: 6bcbfe3b555c966c
-  zh: e1a036cce3277e78
+  en: 55515ffa98b62a42
+  zh: a50714aedd5f3bc3
 /host-interfaces/sidebar-skills-and-memory:
-  en: 617a0dd85115e7e8
-  zh: f02925d3b133aead
+  en: 27dbeacb5d5e26d1
+  zh: 2b1e94fdcfe588c1
 /host-interfaces/file-actions-and-office-runtime:
-  en: be5f8ea6d816768f
-  zh: f2af1a1e8f4e9be3
+  en: c07946c837ac5664
+  zh: c08a62dd28d15286
 /host-interfaces/specialist-workbenches:
-  en: 0c7a7b8e48a3a747
-  zh: 04ad7d332cf3a41a
+  en: 2ad773e0f520ea09
+  zh: b70d4603bd5f54d0
 /host-interfaces/updates-leases-and-administration:
-  en: 5893549c4083c097
-  zh: dab282b846d929e3
+  en: 3f47ea5ac454f7a5
+  zh: ab6986d2047229f6
 /host-interfaces/enterprise-market-catalogservice:
-  en: 8a418bb67cf57f6a
-  zh: 784d7c193a55afc9
+  en: 56bb33a764be5de3
+  zh: 7c7b0ca1be61306f
 /host-interfaces/web-application-and-sdk:
-  en: 426518c3ec30a598
-  zh: 2a07497d373dd5f4
+  en: c4e8b4b84ddb556f
+  zh: 1c973be8adc6d502
 /host-interfaces/protocols-and-pending-work:
-  en: 1956505107eeeede
-  zh: 00a69b86cfa4e387
+  en: fef6f7f3ca4a2532
+  zh: c27ab39e03a65eb9
+/host-interfaces/shared-office-development-changes:
+  en: 7136cd051eeb2ba1
+  zh: 92d352aeded57aa9

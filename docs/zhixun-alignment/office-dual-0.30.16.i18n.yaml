@@ -1,0 +1,7 @@
+# Bilingual-pair consistency record for office-dual-0.30.16.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/office-dual-0.30.16.md
+/document-workbench-0-30-16-ledger-update:
+  en: e1ec0b57d8f8a863
+  zh: e5d12bd610456dfc

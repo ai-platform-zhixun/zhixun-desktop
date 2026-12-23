@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/versions.md
 /versions-coverage-and-open-discrepancies:
-  en: 02e5fdfdd9a2d77f
-  zh: bd94a4d6c4e55c76
+  en: c09c9aaf87758d2f
+  zh: 1b645b0039cb3fbe
 /versions-coverage-and-open-discrepancies/reference-versions:
   en: a213ed5ef009b68e
   zh: e7f17d4062349cf6
@@ -20,3 +20,6 @@
 /versions-coverage-and-open-discrepancies/work-in-progress:
   en: 0106ce12dced8a27
   zh: 68b80c34b94b5701
+/versions-coverage-and-open-discrepancies/shared-office-development-records:
+  en: ca1a2d44de4f2903
+  zh: b0871daa534e058e

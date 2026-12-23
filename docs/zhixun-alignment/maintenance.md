@@ -2,9 +2,42 @@
 
 English | [中文](maintenance.zh.md)
 
+## Shared IDs and upgrade inheritance
+
+On 2026-12-23 the merged register contains 62 parents and 561 details. Parents carry requirements, versions and acceptance. Rows cover implementation, inheritance and automation. A detail may have multiple parents. Desktop branches share IDs, rows and migrations while keeping distinct trees, historical differences and acceptance evidence.
+
+| Former feat/office-dual-host ID | Former locator | Shared ID | Retained RC2 meaning |
+| --- | --- | --- | --- |
+| K162 | xlsx-windows | K180 | K162 Office branding adaptOfficeBrand |
+| K163 | sourceHash | K181 | K163 Sheets and Slides titles adaptOfficeTitle |
+| K164 | buildLinuxSheets | K182 | K164 Localized context guides guides/README_*.md |
+
+Resolve historical references by branch and locator. Avoid global replacement. Only the three former Office build records moved. catalog.migrations preserves aliases, catalog.officeIncrements identifies Office additions, targetOnly marks RC2 additions and targetMoves records updated paths and symbols. Allocate the next ID above catalog.highWater for that series, update both ledgers and compare branches. Keep retired rows with replacement, version and rationale.
+
+1. Record mechanism, condition, value and source for each switch, entry, guard and change. Separate UI visibility from access. Identify plugin installation, provider, caller and teardown.
+2. Check upstream behavior for each row. Replay configuration, verify standalone plugins, adapt interfaces and port required native changes. Retire replaced changes after equivalence tests. Keep path and symbol moves in the ledger.
+3. Field, Config and Source cover 70 pilot fields, 18 managed keys or invocation rules and 473 source locators respectively. Deployment parameters and long prompts get presence checks only. Text after the dot gives the regression target. Parentheses point to related scripts. Add executable assertions or state gaps and scenarios on every change. Record runtime environment, commands, results and evidence separately by version.
+
+Use Node 24 and the pinned js-yaml in either desktop root to look up details and parents. When both worktrees exist, compare the other root.
+
+```powershell
+node scripts/zhixun-alignment/catalog.ts --id K180
+node scripts/zhixun-alignment/catalog.ts --id P07
+node scripts/zhixun-alignment/catalog.ts --compare 'D:/AI_Project/zhixun-desktop'
+node --test scripts/zhixun-alignment/tests/catalog.spec.ts
+```
+
+Omit arguments to check this copy. --json exports Chinese rows with parents, migrations and scope. Run node scripts/zhixun-alignment/verify-ledger.ts from the RC2 root for full local source and pinned object checks. Resolve test paths by ledger alias with desktop pointing to RC2. Review assertions then run node --test for .test.mjs or pnpm exec vitest run for .spec.ts in the owning repo. Use module instructions for standalone fixtures.
+
 Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
 
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Features](product-capabilities.md) · [Design checks](../../README.zhixun.md#功能交付验收)
+
+Run this command in the RC2 root to check historical paths, reverse links and shared details across both worktrees. The two baselines cover 652 and 607 desktop paths respectively.
+
+```powershell
+node scripts/zhixun-alignment/verify-ledger.ts --compare 'D:/AI_Project/zhixun-desktop'
+```
 
 ## Each delivery
 

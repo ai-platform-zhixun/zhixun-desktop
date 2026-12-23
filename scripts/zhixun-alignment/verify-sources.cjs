@@ -2,8 +2,8 @@ const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {execFileSync} = require('node:child_process')
 const {load} = require('js-yaml')
-const read = name => readFileSync('docs/zhixun-alignment/' + name, 'utf8')
-exports.verifySources = function verifySources(ledger, source) {
+exports.verifySources = function verifySources(ledger, source, docs = 'docs/zhixun-alignment') {
+const read = name => readFileSync(require('node:path').join(docs,name), 'utf8')
 const rootDir = require('node:path').resolve(execFileSync('git',['rev-parse','--git-common-dir'],{encoding:'utf8'}).trim(),'../..')
 const known = new Set()
 const index = read('product-capabilities.zh.md')
@@ -42,6 +42,7 @@ const targetText = file => {
 }
 const {join, resolve, relative, isAbsolute} = require('node:path')
 const {realpathSync} = require('node:fs')
+const checkedTests = new Set()
 const detailPages = {F:'base-customizations', K:'plugin-capabilities', H:'host-interfaces'}
 const unquote = value => {
   assert.match(value, /^\x60[^\x60]+\x60$/)
@@ -88,10 +89,17 @@ console.log('OK',rows.length,'entries',source.entries.length,'desktop paths',pat
 for (const [prefix, page] of Object.entries(detailPages)) {
   const records = ext => read(page + ext).split(/\r?\n/).filter(s => /^\| [A-Z]\d/.test(s)).map(s => {
     const cells = s.split('|').slice(1,-1).map(x=>x.trim())
-    assert.ok(cells.length===6 && cells.every(Boolean),page)
+    assert.ok(cells.length===9 && cells.every(Boolean),page)
     const [id, parents, action, path, locator] = cells
     assert.ok(id.startsWith(prefix) && /^[FKH]\d{3,}$/.test(id), id)
-    return [id,parents,unquote(path),unquote(locator)]
+    const test = cells[8].match(/\(`((?:plugin|desktop)\/[^`]+)`\)$/)?.[1]
+    if (test && !checkedTests.has(test)) {
+      checkedTests.add(test)
+      const [owner,...segments] = test.split('/')
+      if (owner === 'desktop') targetText(segments.join('/'))
+      else sourceText(owner,segments.join('/'))
+    }
+    return [id,parents,unquote(path),unquote(locator),test]
   })
   const primary = records('.zh.md')
   assert.deepEqual(primary,records('.md'))

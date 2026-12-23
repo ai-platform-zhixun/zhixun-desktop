@@ -2,7 +2,7 @@
 
 [English](plugin-capabilities.md) | 中文
 
-本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
+**统一编号。** 下表同时收录历史底座、RC2 新增项与公共办公开发增量。首列编号可用 [维护命令](maintenance.zh.md) 查询适用范围。字段表示核对试点配置，配置表示比对宿主允许和拒绝清单，定位表示只查源码路径和定位词。点号后是行为回归目标，括号内为相关测试文件。实际覆盖和通过情况查[验收记录](verification.zh.md)。
 
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [底座定制清单](base-customizations.zh.md) · [宿主接口清单](host-interfaces.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
 
@@ -14,209 +14,232 @@
 
 ## 工作台入口与交付关系
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K001 | P01 D03 | 预装 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `createPublishedViews` | 按已发布项与可用主面板交集显示，未安装不应空跳 |
-| K002 | P01 | 随包 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `wt-development-sample` | 内置示例面板，单验个人工作台 |
-| K003 | P01 P07 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-office` | 抽屉识别办公入口，检查重入及无抽屉时文件入口 |
-| K004 | P01 P11 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `visualWorkbenchId` | 数图入口须匹配主面板，检查单装 |
-| K005 | P01 P12 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `codeWorkbenchId` | 代码入口随主面板，核对卸载 |
-| K006 | P01 P13 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-governance` | 治理入口核对撤权与重复注册 |
-| K007 | P01 P14 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-data-workbench` | 样品入口不证明生产问数可用 |
-| K008 | P02 D03 | 预装 | `desktop/plugin-project/dsh-better-sidebar-original/cordis.patch.yml` | `disabled` | 已有同包其他已启用 ID 时停用本行，检查侧栏只装一次 |
-| K009 | P02 A11 | 预装 | `desktop/plugin-project/dsh-better-sidebar-original/src/client/index.tsx` | `betterSidebar` | 侧栏服务和文件预览，验证只读及停用后原件 |
-| K010 | P03 | 选装 | `desktop/plugin-project/dsh-context/cordis.patch.yml` | `dsh-context` | 保留旧配置身份，包名 zx-context，核对独立安装及命令 |
-| K011 | P04 D03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/cordis.patch.yml` | `skills-manager` | 标准与基础办公锁版单列，复核安装包技能目录 |
-| K012 | P04 C03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `isLoopbackHost` | 核对本机访问边界、个人导入与禁用 |
-| K013 | P05 D03 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 记忆 Lite 组，核对配套依赖完整及重复加载 |
-| K014 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-runtime` | 运行时来源，检查按需查询 |
-| K015 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-documents` | 文档来源，测跨工作区隔离 |
-| K016 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-strategy-default-three-tier` | 默认三层策略，核对停用后检索 |
-| K017 | P06 D02 | 预装 | `desktop/plugin-project/dsh-market-pro/cordis.patch.yml` | `dsh-market-pro` | 企业市场界面，检查当前身份目录和无授权状态 |
-| K018 | P06 D02 | 随包 | `desktop/plugin-project/zx-market/cordis.patch.yml` | `zx-market` | 市场 Host 适配与界面同制品，复验签名和撤销 |
-| K019 | P07 D03 | 预装 | `desktop/plugin-project/zx-office/cordis.patch.yml` | `zx-office` | 一包承载三类编辑器，核实包身份和单装入口 |
-| K020 | P07 A05 | 预装 | `plugin/plugins/zx-office/src/history-client.ts` | `registerWorkbenchHistory` | 文件独立回访，同名、缺失和主聊成果分别测 |
-| K021 | P07 A08 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `deliverables.file.actions` | 打开文件成果和另存，核对原件摘要 |
-| K022 | P07 A03 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `conversation.chat.assistant-actions` | 回答操作挂载及移除，测重开不重复 |
-| K023 | P07 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `sidebarPanelPreview` | 可选预览服务，缺失时测主编辑入口 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K001 | P01 D03 | 预装 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `createPublishedViews` | 按已发布项与可用主面板交集显示，未安装不应空跳 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K002 | P01 | 随包 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `wt-development-sample` | 内置示例面板，单验个人工作台 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K003 | P01 P07 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-office` | 抽屉识别办公入口，检查重入及无抽屉时文件入口 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K004 | P01 P11 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `visualWorkbenchId` | 数图入口须匹配主面板，检查单装 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K005 | P01 P12 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `codeWorkbenchId` | 代码入口随主面板，核对卸载 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K006 | P01 P13 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-governance` | 治理入口核对撤权与重复注册 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K007 | P01 P14 | 联动 | `desktop/plugin-project/dsh-worktable/01_content/src/client/published.tsx` | `zx-data-workbench` | 样品入口不证明生产问数可用 | 已发布面板注册 | 按工作台 ID 迁移发现规则 | 定位 · 单装、停用及卸载后枚举面板 |
+| K008 | P02 D03 | 预装 | `desktop/plugin-project/dsh-better-sidebar-original/cordis.patch.yml` | `disabled` | 已有同包其他已启用 ID 时停用本行，检查侧栏只装一次 | 侧栏与可选包装配 | 保留旧 ID、去重和缺包回退 | 定位 · 用重复 ID 和缺包启动 |
+| K009 | P02 A11 | 预装 | `desktop/plugin-project/dsh-better-sidebar-original/src/client/index.tsx` | `betterSidebar` | 侧栏服务和文件预览，验证只读及停用后原件 | 侧栏与可选包装配 | 保留旧 ID、去重和缺包回退 | 定位 · 用重复 ID 和缺包启动 |
+| K010 | P03 | 选装 | `desktop/plugin-project/dsh-context/cordis.patch.yml` | `dsh-context` | 保留旧配置身份，包名 zx-context，核对独立安装及命令 | 侧栏与可选包装配 | 保留旧 ID、去重和缺包回退 | 定位 · 用重复 ID 和缺包启动 |
+| K011 | P04 D03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/cordis.patch.yml` | `skills-manager` | 标准与基础办公锁版单列，复核安装包技能目录 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
+| K012 | P04 C03 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `isLoopbackHost` | 核对本机访问边界、个人导入与禁用 | 技能管理与来源限制 | 保留回环地址判定 | 定位 · 比较本机及非本机请求 |
+| K013 | P05 D03 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-bundle` | 记忆 Lite 组，核对配套依赖完整及重复加载 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K014 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-runtime` | 运行时来源，检查按需查询 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K015 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-source-documents` | 文档来源，测跨工作区隔离 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K016 | P05 | 随包 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `mnemon-strategy-default-three-tier` | 默认三层策略，核对停用后检索 | 记忆来源与策略装配 | 按来源重锁依赖和策略 | 定位 · 离线枚举来源，交叉读取两个工作区 |
+| K017 | P06 D02 | 预装 | `desktop/plugin-project/dsh-market-pro/cordis.patch.yml` | `dsh-market-pro` | 企业市场界面，检查当前身份目录和无授权状态 | 企业市场适配 | 跟踪实际装入的提供方 | 定位 · 枚举最终包与命令提供方 |
+| K018 | P06 D02 | 随包 | `desktop/plugin-project/zx-market/cordis.patch.yml` | `zx-market` | 市场 Host 适配与界面同制品，复验签名和撤销 | 企业市场适配 | 跟踪实际装入的提供方 | 定位 · 枚举最终包与命令提供方 |
+| K019 | P07 D03 | 预装 | `desktop/plugin-project/zx-office/cordis.patch.yml` | `zx-office` | 一包承载三类编辑器，核实包身份和单装入口 | 办公包身份与装配 | 分别锁定预装和开发版本 | 定位 · 比对归档 ID、版本和摘要 |
+| K020 | P07 A05 | 预装 | `plugin/plugins/zx-office/src/history-client.ts` | `registerWorkbenchHistory` | 文件独立回访，同名、缺失和主聊成果分别测 | 办公历史和成果入口 | 按宿主注册契约重新挂接 | 定位 · 单装打开历史和成果，再卸载 (`plugin/plugins/zx-office/tests/conversation-history.test.mjs`) |
+| K021 | P07 A08 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `deliverables.file.actions` | 打开文件成果和另存，核对原件摘要 | 办公历史和成果入口 | 按宿主注册契约重新挂接 | 定位 · 单装打开历史和成果，再卸载 |
+| K022 | P07 A03 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `conversation.chat.assistant-actions` | 回答操作挂载及移除，测重开不重复 | 办公历史和成果入口 | 按宿主注册契约重新挂接 | 定位 · 单装打开历史和成果，再卸载 |
+| K023 | P07 | 预装 | `desktop/plugin-project/zx-office/src/client.tsx` | `sidebarPanelPreview` | 可选预览服务，缺失时测主编辑入口 | 办公历史和成果入口 | 按宿主注册契约重新挂接 | 定位 · 单装打开历史和成果，再卸载 |
 
 ## 上下文默认值
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K024 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultPlacement` | 放置位置，检查 hide，默认 all，验证旧偏好 |
-| K025 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultGranularity` | 统计粒度，默认 step，验证旧偏好 |
-| K026 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultTimelineMode` | 时间线，默认 total，验证旧偏好 |
-| K027 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultDeltaBase` | 增量基准，默认 step，验证旧偏好 |
-| K028 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultToolSort` | 工具排序，默认 count，验证旧偏好 |
-| K029 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultFileSort` | 文件排序，默认 lines，验证旧偏好 |
-| K030 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `insightsEntry` | 洞察入口，默认 show，验证旧偏好 |
-| K031 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `overviewAutoSteps` | 自动概览步长，另测 off，默认 100，验证旧偏好 |
-| K032 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultOverviewRange` | 概览范围，默认 30d，验证旧偏好 |
-| K033 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `fleetTab` | 集群标签，默认 show，验证旧偏好 |
-| K034 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `sessionPanelCard` | 会话卡，默认 show，验证旧偏好 |
-| K035 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `balanceSource` | 余额来源，默认 account，验证旧偏好 |
-| K036 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `promptPrefix` | 提示前缀，默认 ""，验证旧偏好 |
-| K037 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `promptSuffix` | 提示后缀，默认 ""，验证旧偏好 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K024 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultPlacement` | 放置位置，检查 hide，默认 all，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K025 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultGranularity` | 统计粒度，默认 step，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K026 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultTimelineMode` | 时间线，默认 total，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K027 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultDeltaBase` | 增量基准，默认 step，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K028 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultToolSort` | 工具排序，默认 count，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K029 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultFileSort` | 文件排序，默认 lines，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K030 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `insightsEntry` | 洞察入口，默认 show，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K031 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `overviewAutoSteps` | 自动概览步长，另测 off，默认 100，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K032 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `defaultOverviewRange` | 概览范围，默认 30d，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K033 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `fleetTab` | 集群标签，默认 show，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K034 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `sessionPanelCard` | 会话卡，默认 show，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K035 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `balanceSource` | 余额来源，默认 account，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K036 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `promptPrefix` | 提示前缀，默认 ""，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
+| K037 | P03 | 选装 | `desktop/plugin-project/dsh-context/src/host/config.ts` | `promptSuffix` | 提示后缀，默认 ""，验证旧偏好 | 上下文插件偏好 | 迁移配置键，保留用户覆盖 | 定位 · 对比空配置与旧偏好下的显示 |
 
 ## 记忆 Lite 装配参数
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K038 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `storageScope` | 工作区范围设为 workspaces，分别复核作用域与实际操作 |
-| K039 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `runtimeUserScope` | 运行用户范围设为 global，分别复核作用域与实际操作 |
-| K040 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `userLimitBytes` | 用户字节上限设为 8192，分别复核作用域与实际操作 |
-| K041 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `memoryLimitBytes` | 记忆字节上限设为 2500，分别复核作用域与实际操作 |
-| K042 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `lifecycleEnabled` | 生命周期设为 true，分别复核作用域与实际操作 |
-| K043 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `recallMode` | 按引导检索设为 guided，分别复核作用域与实际操作 |
-| K044 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writebackMode` | 自动回写设为 off，分别复核作用域与实际操作 |
-| K045 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writeEnabled` | 允许写入设为 true，分别复核作用域与实际操作 |
-| K046 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `idleReview` | 空闲复核设为 false，分别复核作用域与实际操作 |
-| K047 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `embedding` | 向量化设为 false，分别复核作用域与实际操作 |
-| K048 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `turnBar` | 轮次操作栏设为 false，分别复核作用域与实际操作 |
-| K049 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `saveAction` | 保存动作设为 false，分别复核作用域与实际操作 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K038 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `storageScope` | 工作区范围设为 workspaces，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K039 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `runtimeUserScope` | 运行用户范围设为 global，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K040 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `userLimitBytes` | 用户字节上限设为 8192，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K041 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `memoryLimitBytes` | 记忆字节上限设为 2500，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K042 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `lifecycleEnabled` | 生命周期设为 true，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K043 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `recallMode` | 按引导检索设为 guided，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K044 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writebackMode` | 自动回写设为 off，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K045 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `writeEnabled` | 允许写入设为 true，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K046 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `idleReview` | 空闲复核设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K047 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `embedding` | 向量化设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K048 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `turnBar` | 轮次操作栏设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
+| K049 | P05 | 预装 | `desktop/plugin-project/zx-mnemon/cordis.patch.yml` | `saveAction` | 保存动作设为 false，分别复核作用域与实际操作 | 记忆插件策略值 | 保留作用域及读写开关 | 定位 · 换用户对比默认值和实际读写 |
 
 ## 办公启动与本地通道
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K050 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `onboardingSeen` | 首次引导为 true，查启动后实际值 |
-| K051 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `mcpEnabled` | 工具协议开关为 false，查启动后实际值 |
-| K052 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `mcpBackground` | 后台工具服务为 false，查启动后实际值 |
-| K053 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `autoUpdateCheck` | 办公独立自动更新检查为 false，查启动后实际值 |
-| K054 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `autoSaveDefault` | 自动保存默认值为 false，查启动后实际值 |
-| K055 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_ALLOW_MCP` | 宿主传给引擎的工具许可为 0，查启动后实际值 |
-| K056 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_NO_SPARE_VIEW` | 不预建备用视图为 1，查启动后实际值 |
-| K057 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_LANG` | 办公语言为 zh-CN，查启动后实际值 |
-| K058 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `home:` | 本地版通道拒绝首页调用，复验报错和原件 |
-| K059 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `mcp:` | 本地版通道拒绝MCP调用，复验报错和原件 |
-| K060 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `zotero:` | 本地版通道拒绝文献调用，复验报错和原件 |
-| K061 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `slides:font-download` | 本地版通道拒绝演示字体下载调用，复验报错和原件 |
-| K062 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `pdf:` | 本地版通道拒绝独立PDF调用，复验报错和原件 |
-| K063 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `shell:open-external` | 本地版通道拒绝外部应用调用，复验报错和原件 |
-| K064 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `web-share:start` | 本地版通道拒绝网页共享调用，复验报错和原件 |
-| K065 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ENGINE` | 无独立 Electron 且值为 1 时用嵌入引擎，缺运行时应报错 |
-| K066 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_UNIFIED_WORD` | 有 host 时为 1，否则为 0，检查会话归属 |
-| K067 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_WORD_EVIDENCE` | 仅 host 且值为 1 开取证，默认关，隔离样本 |
-| K068 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_OFFICE_PYTHON` | 显式路径优先，否则取随包运行时，查离线读取 |
-| K069 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_USER_DATA` | 分配专用用户目录，查跨账号隔离 |
-| K070 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_TEST_DESKTOP_MANIFEST` | 仅独立 Electron 设置测试清单，查正式包 |
-| K071 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_ALLOW_MCP` | 引擎同时要求值 1 和已保存启用，验证旧偏好不能越权 |
-| K072 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `ai:get-settings` | AI 通道仅允许读取设置、流式与取消、对话和风格模板存列读，拒绝其余 |
-| K073 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `cloudProjectsStorePath` | 构建时移除云项目处理段，检查无独立云同步入口 |
-| K074 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `openGenTeam` | 去除团队跳转处理，查菜单 |
-| K075 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `applyMainProcessProxy` | 删除表格与演示对应代理初始化段，离线查请求 |
-| K076 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `watchGskApiKey` | 去除独立认证监听片段，验证沿用宿主身份 |
-| K077 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `zxLocalAnchor` | 普通及辅助点击拦截外链，核对本地内容 |
-| K078 | P08 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `imageOnlyHtml` | 阻止粘贴仅含网络图片的 HTML 下载，复验本地图片 |
-| K079 | P08 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `setShowLinkModal` | 移除插入链接弹窗，检查书签与交叉引用提示 |
-| K080 | P08 U01 | 运行 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `compareWithFile` | 对照限 DOCX 且不超过 512 MB，查取消和过期结果 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K050 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `onboardingSeen` | 首次引导为 true，查启动后实际值 | 本地办公初始偏好 | 区分首次默认与已有偏好 | 定位 · 对照首次启动与已有配置 |
+| K051 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `mcpEnabled` | 工具协议开关为 false，查启动后实际值 | 本地办公初始偏好 | 区分首次默认与已有偏好 | 定位 · 对照首次启动与已有配置 |
+| K052 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `mcpBackground` | 后台工具服务为 false，查启动后实际值 | 本地办公初始偏好 | 区分首次默认与已有偏好 | 定位 · 对照首次启动与已有配置 |
+| K053 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `autoUpdateCheck` | 办公独立自动更新检查为 false，查启动后实际值 | 本地办公初始偏好 | 区分首次默认与已有偏好 | 定位 · 对照首次启动与已有配置 |
+| K054 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `autoSaveDefault` | 自动保存默认值为 false，查启动后实际值 | 本地办公初始偏好 | 区分首次默认与已有偏好 | 定位 · 对照首次启动与已有配置 |
+| K055 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_ALLOW_MCP` | 宿主传给引擎的工具许可为 0，查启动后实际值 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K056 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_NO_SPARE_VIEW` | 不预建备用视图为 1，查启动后实际值 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K057 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_LANG` | 办公语言为 zh-CN，查启动后实际值 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K058 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `home:` | 本地版通道拒绝首页调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K059 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `mcp:` | 本地版通道拒绝MCP调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K060 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `zotero:` | 本地版通道拒绝文献调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K061 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `slides:font-download` | 本地版通道拒绝演示字体下载调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K062 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `pdf:` | 本地版通道拒绝独立PDF调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K063 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `shell:open-external` | 本地版通道拒绝外部应用调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K064 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `web-share:start` | 本地版通道拒绝网页共享调用，复验报错和原件 | 本地版通道拒绝 | 在新版通道处理处继续拒绝 | 定位 · 直调受限通道并检查无副作用 |
+| K065 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ENGINE` | 无独立 Electron 且值为 1 时用嵌入引擎，缺运行时应报错 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K066 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_UNIFIED_WORD` | 有 host 时为 1，否则为 0，检查会话归属 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K067 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_WORD_EVIDENCE` | 仅 host 且值为 1 开取证，默认关，隔离样本 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K068 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_OFFICE_PYTHON` | 显式路径优先，否则取随包运行时，查离线读取 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K069 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `GENOFFICE_USER_DATA` | 分配专用用户目录，查跨账号隔离 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K070 | P07 U01 | 运行 | `plugin/plugins/zx-office/src/index.ts` | `ZX_TEST_DESKTOP_MANIFEST` | 仅独立 Electron 设置测试清单，查正式包 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K071 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_ALLOW_MCP` | 引擎同时要求值 1 和已保存启用，验证旧偏好不能越权 | MCP 双条件授权 | 保留环境与用户偏好双重判断 | 定位 · 穷举两开关的四种组合 |
+| K072 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `ai:get-settings` | AI 通道仅允许读取设置、流式与取消、对话和风格模板存列读，拒绝其余 | 本地版构建裁剪 | 按新引擎复核允许的处理器 | 定位 · 列出实际处理器并监测外部调用 |
+| K073 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `cloudProjectsStorePath` | 构建时移除云项目处理段，检查无独立云同步入口 | 本地版构建裁剪 | 按新引擎复核允许的处理器 | 定位 · 列出实际处理器并监测外部调用 |
+| K074 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `openGenTeam` | 去除团队跳转处理，查菜单 | 本地版构建裁剪 | 按新引擎复核允许的处理器 | 定位 · 列出实际处理器并监测外部调用 |
+| K075 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `applyMainProcessProxy` | 删除表格与演示对应代理初始化段，离线查请求 | 本地版构建裁剪 | 按新引擎复核允许的处理器 | 定位 · 列出实际处理器并监测外部调用 |
+| K076 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `watchGskApiKey` | 去除独立认证监听片段，验证沿用宿主身份 | 本地版构建裁剪 | 按新引擎复核允许的处理器 | 定位 · 列出实际处理器并监测外部调用 |
+| K077 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `zxLocalAnchor` | 普通及辅助点击拦截外链，核对本地内容 | 外链和剪贴板限制 | 保留本地内容及外链拦截 | 定位 · 模拟本地与外部输入并捕获请求 |
+| K078 | P08 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `imageOnlyHtml` | 阻止粘贴仅含网络图片的 HTML 下载，复验本地图片 | 外链和剪贴板限制 | 保留本地内容及外链拦截 | 定位 · 模拟本地与外部输入并捕获请求 |
+| K079 | P08 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `setShowLinkModal` | 移除插入链接弹窗，检查书签与交叉引用提示 | 外链和剪贴板限制 | 保留本地内容及外链拦截 | 定位 · 模拟本地与外部输入并捕获请求 |
+| K080 | P08 U01 | 运行 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `compareWithFile` | 对照限 DOCX 且不超过 512 MB，查取消和过期结果 | 文档对照准入 | 保留格式、容量及取消判断 | 定位 · 测试超限、取消和过期结果 |
 
 ## 三个编辑器
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K081 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-materials.ts` | `readMaterial` | 添加只读材料，检查与目标隔离 |
-| K082 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-selection.ts` | `ReadScope` | 附近、选区、全文三个范围分开复验 |
-| K083 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-proof.tsx` | `useWordProof` | 中文校对和修订，核对不完整响应 |
-| K084 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-save.ts` | `saveFailure` | 保存失败保留修改，重新打开检查原件 |
-| K085 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-authority.ts` | `permitsSheetBatch` | 检查批量编辑是否超出已授权选区 |
-| K086 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-changes.ts` | `sheetChanges` | 按表与地址复核改前改后 |
-| K087 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-save.ts` | `awaitSheetSave` | 排队后核对同一本工作簿且无并发，测中途换表 |
-| K088 | P10 | 预装 | `desktop/plugin-project/zx-office/src/slides-activity.tsx` | `useSlideActivity` | 核对进度事件和中断 |
-| K089 | P10 | 预装 | `desktop/plugin-project/zx-office/src/slides-recovery.ts` | `chooseSlideDraft` | 关闭不消耗副本，选择后复查原件和副本是否变化 |
-| K090 | P10 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `fmb-download` | 移除字体下载按钮，核对本机字体 |
-| K091 | P10 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `appOfTab` | 非演示页拒绝演示通道，核对错误 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K081 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-materials.ts` | `readMaterial` | 添加只读材料，检查与目标隔离 | Word 材料与选区处理 | 迁移只读材料和编辑范围 | 定位 · 比较选区外文字及材料摘要 |
+| K082 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-selection.ts` | `ReadScope` | 附近、选区、全文三个范围分开复验 | Word 材料与选区处理 | 迁移只读材料和编辑范围 | 定位 · 比较选区外文字及材料摘要 |
+| K083 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-proof.tsx` | `useWordProof` | 中文校对和修订，核对不完整响应 | Word 材料与选区处理 | 迁移只读材料和编辑范围 | 定位 · 比较选区外文字及材料摘要 |
+| K084 | P08 | 预装 | `desktop/plugin-project/zx-office/src/word-save.ts` | `saveFailure` | 保存失败保留修改，重新打开检查原件 | 保存反馈与恢复 | 沿用完成信号与失败处理 | 定位 · 模拟占用、失败再试与重开 |
+| K085 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-authority.ts` | `permitsSheetBatch` | 检查批量编辑是否超出已授权选区 | 表格批量变更控制 | 映射批次授权与变更范围 | 定位 · 比较获准和未授权单元格 |
+| K086 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-changes.ts` | `sheetChanges` | 按表与地址复核改前改后 | 表格批量变更控制 | 映射批次授权与变更范围 | 定位 · 比较获准和未授权单元格 |
+| K087 | P09 | 预装 | `desktop/plugin-project/zx-office/src/sheet-save.ts` | `awaitSheetSave` | 排队后核对同一本工作簿且无并发，测中途换表 | 保存反馈与恢复 | 沿用完成信号与失败处理 | 定位 · 模拟占用、失败再试与重开 |
+| K088 | P10 | 预装 | `desktop/plugin-project/zx-office/src/slides-activity.tsx` | `useSlideActivity` | 核对进度事件和中断 | 演示活动及草稿恢复 | 迁移草稿选择和恢复条件 | 定位 · 中断重开并核对草稿归属 |
+| K089 | P10 | 预装 | `desktop/plugin-project/zx-office/src/slides-recovery.ts` | `chooseSlideDraft` | 关闭不消耗副本，选择后复查原件和副本是否变化 | 演示活动及草稿恢复 | 迁移草稿选择和恢复条件 | 定位 · 中断重开并核对草稿归属 |
+| K090 | P10 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `fmb-download` | 移除字体下载按钮，核对本机字体 | 演示字体入口裁剪 | 检查同类下载入口 | 定位 · 枚举按钮并检测字体请求 |
+| K091 | P10 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/local-only.mjs` | `appOfTab` | 非演示页拒绝演示通道，核对错误 | 编辑器类型分派 | 映射标签类型与编辑器 | 定位 · 切换三个编辑器并核对目标文件 |
 
 ## 专业工作台及双运行环境
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K092 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `session/event` | 单图会话和作品归属，测切换项目 |
-| K093 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/client.ts` | `registerPanel` | 单装后制作图组和看板，保存重开 |
-| K094 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_STORAGE` | 存储目录优先配置、再环境、最后宿主目录，复核项目隔离 |
-| K095 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_PROJECTS` | 显式项目列表优先，查未授权工作区不能追加 |
-| K096 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_REPO` | 单仓配置也锁定范围，核对切换和旧代次 |
-| K097 | P12 U03 | 开发 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `workspaceRegistry` | 无固定清单时才从工作区解析，复核探索结果归属 |
-| K098 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/src/index.ts` | `WEKNORA_BASE_URL` | 实库地址单独指定，查断网演练和误发布 |
-| K099 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/src/index.ts` | `ZX_GOVERNANCE_KB` | 指定候选库，切换后复核授权及历史结论 |
-| K100 | P13 U02 | 开发 | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | 辅助调查只初始化空草稿，查已有输入保留 |
-| K101 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `profileContext` | 样品要求已登录绝对目录，缺失时拒绝，主聊问数另验 |
-| K102 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/client.tsx` | `verify` | 凭证核对仅看样品条件，不能声明生产上线 |
-| K103 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/client.tsx` | `infer` | 推理和问数分别核对模型与访问范围 |
-| K104 | U01 P07 | 开发 | `plugin/plugins/zx-office/scripts/build-target.mjs` | `ZX_OFFICE_BUILD_TARGET` | 默认 windows-x64，另有 linux-x64，参数与环境冲突应拒绝 |
-| K105 | U01 U06 | 开发 | `plugin/plugins/zx-office/src/office-start.ts` | `officeWebBootstrap` | Web 启动、建会话和票据交换待联调，未确认生产接入 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K092 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/index.ts` | `session/event` | 单图会话和作品归属，测切换项目 | 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
+| K093 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/client.ts` | `registerPanel` | 单装后制作图组和看板，保存重开 | 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
+| K094 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_STORAGE` | 存储目录优先配置、再环境、最后宿主目录，复核项目隔离 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
+| K095 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_PROJECTS` | 显式项目列表优先，查未授权工作区不能追加 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
+| K096 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `ZX_CODE_WORKBENCH_REPO` | 单仓配置也锁定范围，核对切换和旧代次 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
+| K097 | P12 U03 | 开发 | `desktop/plugin-project/zx-code-workbench/src/index.ts` | `workspaceRegistry` | 无固定清单时才从工作区解析，复核探索结果归属 | 代码知识项目注册 | 保留项目 ID 和独立存储 | 定位 · 两项目交叉检索并拒绝越界仓库 |
+| K098 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/src/index.ts` | `WEKNORA_BASE_URL` | 实库地址单独指定，查断网演练和误发布 | 治理知识库及草稿适配 | 对齐数据源及草稿授权 | 定位 · 模拟无权限、离线和草稿初始化 |
+| K099 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/src/index.ts` | `ZX_GOVERNANCE_KB` | 指定候选库，切换后复核授权及历史结论 | 治理知识库及草稿适配 | 对齐数据源及草稿授权 | 定位 · 模拟无权限、离线和草稿初始化 |
+| K100 | P13 U02 | 开发 | `desktop/plugin-project/zx-governance/src/client.tsx` | `requestDraftInitialization` | 辅助调查只初始化空草稿，查已有输入保留 | 治理知识库及草稿适配 | 对齐数据源及草稿授权 | 定位 · 模拟无权限、离线和草稿初始化 |
+| K101 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/index.ts` | `profileContext` | 样品要求已登录绝对目录，缺失时拒绝，主聊问数另验 | 数据工作台样品流程 | 按身份重建样品配置 | 定位 · 模拟换号和凭证失效，检查隔离 |
+| K102 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/client.tsx` | `verify` | 凭证核对仅看样品条件，不能声明生产上线 | 数据工作台样品流程 | 按身份重建样品配置 | 定位 · 模拟换号和凭证失效，检查隔离 |
+| K103 | P14 | 样品 | `desktop/plugin-project/zx-data-workbench/src/client.tsx` | `infer` | 推理和问数分别核对模型与访问范围 | 数据工作台样品流程 | 按身份重建样品配置 | 定位 · 模拟换号和凭证失效，检查隔离 |
+| K104 | U01 P07 | 开发 | `plugin/plugins/zx-office/scripts/build-target.mjs` | `ZX_OFFICE_BUILD_TARGET` | 默认 windows-x64，另有 linux-x64，参数与环境冲突应拒绝 | 办公目标与启动适配 | 区分桌面与浏览器构建分支 | 定位 · 对照导出、启动参数与失败回退 (`plugin/plugins/zx-office/tests/runtime-mode.test.mjs`) |
+| K105 | U01 U06 | 开发 | `plugin/plugins/zx-office/src/office-start.ts` | `officeWebBootstrap` | Web 启动、建会话和票据交换待联调，未确认生产接入 | 办公目标与启动适配 | 区分桌面与浏览器构建分支 | 定位 · 对照导出、启动参数与失败回退 |
 
 ## 侧栏偏好和限制
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K106 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `listLimit` | 列表上限 · 1000，对照实际配置和旧档 |
-| K107 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `createTimeoutMs` | 创建超时毫秒 · 120000，对照实际配置和旧档 |
-| K108 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `autoOpenSubagent` | 自动展开子任务 · true，对照实际配置和旧档 |
-| K109 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `autoOpenJobs` | 自动展开任务 · true，对照实际配置和旧档 |
-| K110 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksViewMode` | 任务视图 · graph，对照实际配置和旧档 |
-| K111 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldSettled` | 折叠完成任务 · true，对照实际配置和旧档 |
-| K112 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldBranches` | 折叠分支 · true，对照实际配置和旧档 |
-| K113 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldIdle` | 折叠空闲任务 · true，对照实际配置和旧档 |
-| K114 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `jobsAutoCollapse` | 自动折叠任务 · true，对照实际配置和旧档 |
-| K115 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `mobileNoAutoOpen` | 移动端禁止自动展开 · true，对照实际配置和旧档 |
-| K116 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `mobileDefaultTree` | 移动端默认树 · true，对照实际配置和旧档 |
-| K117 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `agentOpenTools` | 智能体打开工具 · false，对照实际配置和旧档 |
-| K118 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `editorExplorer` | 编辑器资源管理器 · false，对照实际配置和旧档 |
-| K119 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `editorGitGutter` | 编辑器版本栏 · true，对照实际配置和旧档 |
-| K120 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `explorerExclude` | 排除规则 · EXPLORER_EXCLUDE_DEFAULTS，对照实际配置和旧档 |
-| K121 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `customCss` | 自定义样式字段 · string，对照实际配置和旧档 |
-| K122 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `htmlViewerNoSandbox` | 取消沙箱选项 · false，对照实际配置和旧档 |
-| K123 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `htmlViewerDefaultUnsafe` | 默认不安全模式 · false，对照实际配置和旧档 |
-| K124 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tabsEnabled` | 各标签未指定时启用 · {}，对照实际配置和旧档 |
-| K125 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `viewersEnabled` | 各查看器未指定时启用 · {}，对照实际配置和旧档 |
-| K126 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `pluginSettings` | 插件独立设置 · {}，对照实际配置和旧档 |
-| K127 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideRows` | 引导页最多行数 · 6，对照实际配置和旧档 |
-| K128 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideOrder` | 引导项排序 · []，对照实际配置和旧档 |
-| K129 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideHidden` | 逐入口隐藏规则 · {}，对照实际配置和旧档 |
-| K130 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideAlign` | 引导对齐 · center，对照实际配置和旧档 |
-| K131 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideTakeover` | 接管引导页 · true，对照实际配置和旧档 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K106 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `listLimit` | 列表上限 · 1000，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K107 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `createTimeoutMs` | 创建超时毫秒 · 120000，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K108 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `autoOpenSubagent` | 自动展开子任务 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K109 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `autoOpenJobs` | 自动展开任务 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K110 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksViewMode` | 任务视图 · graph，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K111 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldSettled` | 折叠完成任务 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K112 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldBranches` | 折叠分支 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K113 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tasksAutoFoldIdle` | 折叠空闲任务 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K114 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `jobsAutoCollapse` | 自动折叠任务 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K115 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `mobileNoAutoOpen` | 移动端禁止自动展开 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K116 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `mobileDefaultTree` | 移动端默认树 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K117 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `agentOpenTools` | 智能体打开工具 · false，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K118 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `editorExplorer` | 编辑器资源管理器 · false，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K119 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `editorGitGutter` | 编辑器版本栏 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K120 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `explorerExclude` | 排除规则 · EXPLORER_EXCLUDE_DEFAULTS，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K121 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `customCss` | 自定义样式字段 · string，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K122 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `htmlViewerNoSandbox` | 取消沙箱选项 · false，对照实际配置和旧档 | HTML 查看器安全开关 | 保留默认隔离和显式授权 | 定位 · 检查新旧偏好对应的沙箱属性 |
+| K123 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `htmlViewerDefaultUnsafe` | 默认不安全模式 · false，对照实际配置和旧档 | HTML 查看器安全开关 | 保留默认隔离和显式授权 | 定位 · 检查新旧偏好对应的沙箱属性 |
+| K124 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `tabsEnabled` | 各标签未指定时启用 · {}，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K125 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `viewersEnabled` | 各查看器未指定时启用 · {}，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K126 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `pluginSettings` | 插件独立设置 · {}，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K127 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideRows` | 引导页最多行数 · 6，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K128 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideOrder` | 引导项排序 · []，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K129 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideHidden` | 逐入口隐藏规则 · {}，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K130 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideAlign` | 引导对齐 · center，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
+| K131 | P02 | 偏好 | `desktop/plugin-project/dsh-better-sidebar-original/src/config.ts` | `guideTakeover` | 接管引导页 · true，对照实际配置和旧档 | 侧栏偏好配置 | 按动态 ID 保留显式覆盖 | 定位 · 重放未设置和已保存选项 |
 
 ## 技能、市场和办公构建
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K132 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/sidebar-entry` | 返回 both 且启用，核对宿主实际入口 |
-| K133 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/enable` | 按技能启用，查下一轮可见性 |
-| K134 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/disable` | 按技能停用，检查无原生来源回流 |
-| K135 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/delete` | 仅个人范围删除，验证共享来源受保护 |
-| K136 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/trash-restore` | 单验个人回收站恢复，避免覆盖 |
-| K137 | P06 | 随包 | `desktop/plugin-project/dsh-market-pro/scripts/build.mjs` | `zx-market` | 构建委托企业 Host，原版 Host 配置不代表制品有效值 |
-| K138 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `enabled` | 原版默认 true，查企业适配实际实现 |
-| K139 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `aiAssistantEnabled` | 原版默认 true，查企业制品是否提供 |
-| K140 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `telemetryEnabled` | 原版默认 true，不能据此断言有流量，查随包实现与出站 |
-| K141 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `featuredRandomEnabled` | 原版默认 true，查企业首页 |
-| K142 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_OWNER_PID` | 父进程退出时回收引擎，复核异常退出 |
-| K143 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_PARENT_ORIGIN` | 限制嵌入页面来源，拒绝未授权来源 |
-| K144 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/engine.mjs` | `installWebDialogPatch` | 对应桌面构建采用原生对话框，验证取消 |
-| K145 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/engine.mjs` | `serveWebApi` | 对应桌面替换段去除通用 Web API 兜底，查未授权调用 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K132 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/sidebar-entry` | 返回 both 且启用，核对宿主实际入口 | 技能管理路由 | 迁移路由与变更通知 | 定位 · 检查请求前后目录和拒绝分支 |
+| K133 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/enable` | 按技能启用，查下一轮可见性 | 技能管理路由 | 迁移路由与变更通知 | 定位 · 检查请求前后目录和拒绝分支 |
+| K134 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/disable` | 按技能停用，检查无原生来源回流 | 技能管理路由 | 迁移路由与变更通知 | 定位 · 检查请求前后目录和拒绝分支 |
+| K135 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/delete` | 仅个人范围删除，验证共享来源受保护 | 技能管理路由 | 迁移路由与变更通知 | 定位 · 检查请求前后目录和拒绝分支 |
+| K136 | P04 | 预装 | `desktop/plugin-project/dsh-skills-manager-original/src/index.ts` | `/trash-restore` | 单验个人回收站恢复，避免覆盖 | 技能管理路由 | 迁移路由与变更通知 | 定位 · 检查请求前后目录和拒绝分支 |
+| K137 | P06 | 随包 | `desktop/plugin-project/dsh-market-pro/scripts/build.mjs` | `zx-market` | 构建委托企业 Host，原版 Host 配置不代表制品有效值 | 企业市场适配 | 跟踪实际装入的提供方 | 定位 · 枚举最终包与命令提供方 |
+| K138 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `enabled` | 原版默认 true，查企业适配实际实现 | 原版市场参考值 | 对照企业提供方，不直接复制 | 定位 · 比较原版默认值与运行时生效值 |
+| K139 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `aiAssistantEnabled` | 原版默认 true，查企业制品是否提供 | 原版市场参考值 | 对照企业提供方，不直接复制 | 定位 · 比较原版默认值与运行时生效值 |
+| K140 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `telemetryEnabled` | 原版默认 true，不能据此断言有流量，查随包实现与出站 | 原版市场参考值 | 对照企业提供方，不直接复制 | 定位 · 比较原版默认值与运行时生效值 |
+| K141 | P06 | 原版 | `desktop/plugin-project/dsh-market-pro/src/index.ts` | `featuredRandomEnabled` | 原版默认 true，查企业首页 | 原版市场参考值 | 对照企业提供方，不直接复制 | 定位 · 比较原版默认值与运行时生效值 |
+| K142 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_OWNER_PID` | 父进程退出时回收引擎，复核异常退出 | 办公进程归属 | 保留父进程退出处理 | 定位 · 模拟父进程退出并检查释放 |
+| K143 | P07 U01 | 运行 | `plugin/plugins/zx-office/scripts/engine.mjs` | `ZX_PARENT_ORIGIN` | 限制嵌入页面来源，拒绝未授权来源 | 嵌入来源限制 | 映射获准来源 | 定位 · 分别发送同源和伪造来源消息 |
+| K144 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/engine.mjs` | `installWebDialogPatch` | 对应桌面构建采用原生对话框，验证取消 | 办公目标与启动适配 | 区分桌面与浏览器构建分支 | 定位 · 对照导出、启动参数与失败回退 |
+| K145 | P07 U01 | 屏蔽 | `plugin/plugins/zx-office/scripts/engine.mjs` | `serveWebApi` | 对应桌面替换段去除通用 Web API 兜底，查未授权调用 | 办公目标与启动适配 | 区分桌面与浏览器构建分支 | 定位 · 对照导出、启动参数与失败回退 |
 
 ## 治理和代码知识开发增量
 
-| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 |
-| --- | --- | --- | --- | --- | --- |
-| K146 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/cleaning.ts` | `checkDecision` | 清洗行决策与原件分开，检验非法选项 |
-| K147 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/cleaning.ts` | `finalize` | 核对确认和导出前未决项 |
-| K148 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/triage.ts` | `prioritize` | 分流优先级，核对复核后结果 |
-| K149 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/survey.ts` | `inspections` | 调查补件、范围例外、期限金额和待核段落，验失败回退 |
-| K150 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/assistant.ts` | `citations` | 核对助手引用归属和旧结论失效 |
-| K151 | U03 P12 | 开发 | `desktop/plugin-project/zx-code-workbench/src/shared/workbench.ts` | `explore` | 按 generation 和关键词查询，旧代次不得冒充最新 |
-| K152 | P07 U01 | 开发 | `plugin/plugins/zx-office/package.json` | `zx-office` | 公共仓迁移副本的包身份，按版本页核对，兼容性待验 |
-| K153 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ELECTRON` | 显式引擎优先，检查嵌入模式及缺失错误 |
-| K154 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_FONT_DIR` | 有值才传入字体目录，测离线回退 |
-| K155 | P08 U01 | 开发 | `plugin/plugins/zx-office/src/word-selection.ts` | `ReadScope` | 迁移后复验选区范围、混排和时间限定词，不能推断已含各分支修复 |
-| K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 四个原包的宿主范围不含目标版，侧栏另有导入迁移。隔离组装后仍须验收，未改原包 |
-| K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 |
-| K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 |
-| K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 |
-| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体使用 0.1.13 容器并复用宿主 React 和 React DOM。独立装载六表样本并返回，Windows 离线 worker 另验 |
-| K161 | P07 D03 | 运行 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeHome` | 预装办公 0.21.8 必须等查询结束且引擎就绪才允许新建。启动失败时保留错误和刷新按钮 |
-| K162 | A01 P07 D03 | 品牌 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeBrand` | 仅对已固定摘要的办公 0.30.0 首页使用智询桌面图标。图标绑定缺失或重复时拒绝组装，复验深浅主题与三个编辑器 |
-| K163 | A01 P07 D03 | 品牌 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeTitle` | 仅冻结候选 0.30.0 表格与演示页改用智询标题，原标签缺失或不唯一时阻止装配。核对实际编辑器标题。 |
-| K164 | P03 | 装配 | `desktop/plugin-project/dsh-context/package.json` | `guides/README_*.md` | 选装上下文的八种语言分别绑定本地说明。核对实际归档路径、介绍与 /context，不打入旧推广说明。 |
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K146 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/cleaning.ts` | `checkDecision` | 清洗行决策与原件分开，检验非法选项 | 治理流程与引用 | 保留决策记录与引用归属 | 定位 · 更新数据后复查旧决策和引用 |
+| K147 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/cleaning.ts` | `finalize` | 核对确认和导出前未决项 | 治理流程与引用 | 保留决策记录与引用归属 | 定位 · 更新数据后复查旧决策和引用 |
+| K148 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/triage.ts` | `prioritize` | 分流优先级，核对复核后结果 | 治理流程与引用 | 保留决策记录与引用归属 | 定位 · 更新数据后复查旧决策和引用 |
+| K149 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/survey.ts` | `inspections` | 调查补件、范围例外、期限金额和待核段落，验失败回退 | 治理流程与引用 | 保留决策记录与引用归属 | 定位 · 更新数据后复查旧决策和引用 |
+| K150 | U02 P13 | 开发 | `desktop/plugin-project/zx-governance/src/assistant.ts` | `citations` | 核对助手引用归属和旧结论失效 | 治理流程与引用 | 保留决策记录与引用归属 | 定位 · 更新数据后复查旧决策和引用 |
+| K151 | U03 P12 | 开发 | `desktop/plugin-project/zx-code-workbench/src/shared/workbench.ts` | `explore` | 按 generation 和关键词查询，旧代次不得冒充最新 | 知识代次检索 | 保留项目和代次过滤 | 定位 · 并存两个代次查询相同关键词 |
+| K152 | P07 U01 | 开发 | `plugin/plugins/zx-office/package.json` | `zx-office` | 公共仓迁移副本的包身份，按版本页核对，兼容性待验 | 办公包身份与装配 | 分别锁定预装和开发版本 | 定位 · 比对归档 ID、版本和摘要 |
+| K153 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_ELECTRON` | 显式引擎优先，检查嵌入模式及缺失错误 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K154 | P07 U01 | 开发 | `plugin/plugins/zx-office/src/index.ts` | `DSH_OFFICE_FONT_DIR` | 有值才传入字体目录，测离线回退 | 办公进程启动参数 | 按子进程映射变量和缺省分支 | 定位 · 捕获有值、缺失时的启动环境 |
+| K155 | P08 U01 | 开发 | `plugin/plugins/zx-office/src/word-selection.ts` | `ReadScope` | 迁移后复验选区范围、混排和时间限定词，不能推断已含各分支修复 | Word 材料与选区处理 | 迁移只读材料和编辑范围 | 定位 · 比较选区外文字及材料摘要 |
+| K156 | D03 P01 P02 P04 P05 P07 | 预装 | `desktop/apps/desktop/config/windows-packaging/pilot-inputs.json` | `candidates` | 四个原包的宿主范围不含目标版，侧栏另有导入迁移。隔离组装后仍须验收，未改原包 | RC2 · 候选依赖固定 | 重锁候选版本与兼容范围 | 定位 · 核对实际解析版本 |
+| K157 | P11 | 选装 | `desktop/plugin-project/zx-visual-workbench/src/host/project-conversation-native.ts` | `scoped.tools.setRoot` | 仅数图项目与画廊绑定新工具注册表，切换会话后重新判断权限 | RC2 · 数图面板及会话事件 | 重绑面板并限定工具范围 | 定位 · 切换项目、画廊和普通会话 |
+| K158 | P12 U03 | 选装 | `desktop/plugin-project/zx-code-workbench/src/client/Graph.tsx` | `useRef<Sigma` | React 19 按图实例释放引用，卸载后允许重新挂载 | RC2 · 图实例引用释放 | 适配 React 引用生命周期 | 定位 · 挂载、卸载再挂载检查旧引用 |
+| K159 | P13 U02 | 选装 | `desktop/plugin-project/zx-governance/package.json` | `0.3.0-rc.2` | 治理工作台候选在新宿主使用锁定的 0.1.13 容器，复查旧数据及条目隔离 | RC2 · 候选容器依赖 | 按宿主兼容范围重锁容器 | 定位 · 核对容器版本及跨条目隔离 |
+| K160 | P14 | 选装 | `desktop/plugin-project/zx-data-workbench/package.json` | `0.3.0-rc.2` | 业务本体使用 0.1.13 容器并复用宿主 React 和 React DOM。独立装载六表样本并返回，Windows 离线 worker 另验 | RC2 · 候选容器依赖 | 按宿主兼容范围重锁容器 | 定位 · 核对容器版本及跨条目隔离 |
+| K161 | P07 D03 | 运行 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeHome` | 预装办公 0.21.8 必须等查询结束且引擎就绪才允许新建。启动失败时保留错误和刷新按钮 | RC2 · 冻结办公资源适配 | 对齐新版匹配点，失配时停止 | 定位 · 解包检查首页、品牌和各编辑器标题 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| K162 | A01 P07 D03 | 品牌 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeBrand` | 仅对已固定摘要的办公 0.30.0 首页使用智询桌面图标。图标绑定缺失或重复时拒绝组装，复验深浅主题与三个编辑器 | RC2 · 冻结办公资源适配 | 对齐新版匹配点，失配时停止 | 定位 · 解包检查首页、品牌和各编辑器标题 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| K163 | A01 P07 D03 | 品牌 | `desktop/apps/desktop/scripts/pilot-candidate-office.ts` | `adaptOfficeTitle` | 仅冻结候选 0.30.0 表格与演示页改用智询标题，原标签缺失或不唯一时阻止装配。核对实际编辑器标题。 | RC2 · 冻结办公资源适配 | 对齐新版匹配点，失配时停止 | 定位 · 解包检查首页、品牌和各编辑器标题 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| K164 | P03 | 装配 | `desktop/plugin-project/dsh-context/package.json` | `guides/README_*.md` | 选装上下文的八种语言分别绑定本地说明。核对实际归档路径、介绍与 /context，不打入旧推广说明。 | RC2 · 多语言指南装配 | 按语言清单同步指南 | 定位 · 枚举八份指南及相对路径 (`desktop/plugin-project/dsh-context/tests/shared/packageMeta.spec.ts`) |
+
+## 公共办公开发增量
+
+| 明细 | 台账 | 装配或范围 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K165 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/build-linux.mjs` | `xlsxPair` | 单独指定的 Linux 程序可用于调试，不得代替双端构建。核对构建清单的三项摘要。 | 公共办公 · 双端制品摘要核对 | 按同一源码重建并分别锁定程序 | 定位 · 替换源码或一端程序，应拒绝配对 (`plugin/plugins/zx-office/tests/xlsx-build.test.mjs`) |
+| K166 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/verify-packages.mjs` | `verifyPair` | 复算归档内 Windows、Linux 程序摘要以及本地源码摘要。独立复测旧归档按原记录。 | 公共办公 · 双端制品摘要核对 | 按同一源码重建并分别锁定程序 | 定位 · 替换源码或一端程序，应拒绝配对 (`plugin/plugins/zx-office/tests/xlsx-build.test.mjs`) |
+| K167 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/tests/xlsx-pair.mjs` | `recalc_cells` | 跑合成活页簿，核对文本前导零、过时缓存、改值重算、错误及原件不变。 | 公共办公 · 合成工作簿重算 | 沿用两端统一样本 | 定位 · 比对前导零、错误、缓存与原件摘要 (`plugin/plugins/zx-office/tests/xlsx-pair.mjs`) |
+| K168 | P07 U01 | 开发 | `plugin/plugins/zx-office/tests/preview-web.mjs` | `zhixun-office-preview` | Windows 试用窗口只装目标 Web 包。临时身份、独立 Linux 目录、无真实模型，关闭时退出进程并保留用户文件。 | 公共办公 · 临时预览进程 | 保留临时身份和独立目录 | 定位 · 关闭预览并检查进程与用户文件 |
+| K169 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/dev-paths.mjs` | `../engine` | 所有产品构建从插件内的唯一工作区解析编辑器与依赖。旧桌面目录继续联接，缺少离线输入时停止。 | 公共办公 · 编辑器源码与构建输入 | 从插件工作区重建并刷新输入摘要 | 定位 · 变更一项输入检查旧产物失效 |
+| K170 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/engine-sources.mjs` | `verifySources` | 冻结的 GenOffice 模块、KnowWork 工具和本地 UI 片段按摘要复验，修改后须重新评审。 | 公共办公 · 编辑器源码与构建输入 | 从插件工作区重建并刷新输入摘要 | 定位 · 变更一项输入检查旧产物失效 |
+| K171 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/engine.mjs` | `build-web-preloads.mjs` | 从源码构建浏览器通信和三个编辑器的预加载，桌面与 Linux 使用同代资源。 | 公共办公 · 编辑器源码与构建输入 | 从插件工作区重建并刷新输入摘要 | 定位 · 变更一项输入检查旧产物失效 |
+| K172 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/pack-inputs.mjs` | `third-party` | 内核、依赖锁、第三方目录、模板和构建脚本变化均使原打包结果失效。 | 公共办公 · 编辑器源码与构建输入 | 从插件工作区重建并刷新输入摘要 | 定位 · 变更一项输入检查旧产物失效 |
+| K173 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/upstream.mjs` | `third-party/sheetjs` | 表格解析使用包内 SheetJS 0.20.3，保留浏览器本地读写范围。 | 公共办公 · 本地 SheetJS 依赖 | 核对锁版及本地读写范围 | 定位 · 离线读写工作簿并检查版本 |
+| K174 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/verify-web.mjs` | `ZX_OFFICE_TEST_ARCHIVES` | 独立 Web 验收通过并释放临时目录后执行。指定包目录、双端子验收及单编辑器调试不触发。 | 公共办公 · 验收后清理条件 | 保留成功、退出、摘要一致条件 | 定位 · 模拟失败、占用和摘要变化，断言保留 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K175 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/verify-dual.mjs` | `await finish?.()` | 双端整轮最后一次归档复核后清理一次。配对历史包和任一步失败都跳过。 | 公共办公 · 验收后清理条件 | 保留成功、退出、摘要一致条件 | 定位 · 模拟失败、占用和摘要变化，断言保留 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K176 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/desktop-test.mjs` | `finishRuntime` | 仅本机候选包预览退出且安装包摘要不变时执行。保留发布版与外部整合包。 | 公共办公 · 验收后清理条件 | 保留成功、退出、摘要一致条件 | 定位 · 模拟失败、占用和摘要变化，断言保留 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K177 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/runtime-retention.mjs` | `rollbackVersion` | 用验收报告摘要确定上一通过版本。无历史回执时保留最近的较低双端版本。保留当前版、更新版本及固定版本。 | 公共办公 · 回滚版本选择 | 按验收回执保留恢复点 | 定位 · 用有无回执的版本序列复核 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K178 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/runtime-retention.mjs` | `async function retire` | 只按同版本归档的相对路径和 SHA-256 回收双端构建副本。保留发布物、Linux 清单、离线依赖与证据。 | 公共办公 · 归档与引用保护 | 保留哈希及引用检查 | 定位 · 用引用、链接和变更副本测试跳过 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K179 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/runtime-retention.mjs` | `async function references` | 检查验收脚本和文档中的运行目录引用。存在 .keep、占用、链接、文件变化或核查异常时保留，清理异常不改变验收结论。 | 公共办公 · 归档与引用保护 | 保留哈希及引用检查 | 定位 · 用引用、链接和变更副本测试跳过 (`plugin/plugins/zx-office/tests/runtime-retention.test.mjs`) |
+| K180 | P07 U01 | 开发 | `plugin/plugins/zx-office/scripts/pack-all.mjs` | `xlsx-windows` | 统一入口 pack:all 先构建 Windows，再将源码和程序摘要传给 WSL，任一构建失败立即退出。 | 公共办公 · 双端打包入口 | 保持 Windows 在前及摘要传递 (feat/office-dual-host K162 → K180) | 定位 · 模拟第一步失败，禁止继续构建 |
+| K181 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/xlsx-build.mjs` | `sourceHash` | 比较原生工程文件、锁和配置。排除 target，拒绝链接和中途修改。 | 公共办公 · 双端制品摘要核对 | 按同一源码重建并分别锁定程序 (feat/office-dual-host K163 → K181) | 定位 · 替换源码或一端程序，应拒绝配对 (`plugin/plugins/zx-office/tests/xlsx-build.test.mjs`) |
+| K182 | P07 P09 U01 | 开发 | `plugin/plugins/zx-office/scripts/xlsx-build.mjs` | `buildLinuxSheets` | Linux 同源构建强制离线，锁定依赖，仅接受本次 Cargo 报告的唯一表格程序。 | 公共办公 · Linux 表格离线编译 | 按锁文件重建原生程序 (feat/office-dual-host K164 → K182) | 定位 · 缺少离线输入时应失败 (`plugin/plugins/zx-office/tests/xlsx-build.test.mjs`) |

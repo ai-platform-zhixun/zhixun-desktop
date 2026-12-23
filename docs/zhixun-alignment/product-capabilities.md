@@ -2,6 +2,10 @@
 
 English | [中文](product-capabilities.zh.md)
 
+**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
+
 A01, P07 and D03 cover packaged branding, titles and runtime dependencies. Optional P03 guides and P14 profile isolation were fixed. All 17 targeted checks ran. C01 traffic came from the Host configuration poller. F295 disables it separately. See [Desktop migration](desktop-rc2.md).
 
 [Index](README.md) · [Ledger](customization-ledger.yaml) · [Versions and risks](versions.md) · [Scenarios](parity-cases.md)
@@ -118,3 +122,11 @@ These groups reflect the workspace at capture. For uncommitted evidence check th
 | **U04 Installer retention** · `docs/pilot-installer-retention.md` | Series, acceptance, references and retention markers govern candidates. Affects cleanup and workbench tests | Check isolated failures, active packages, long-term markers and rollback points |
 | **U05 Earlier comparison** · `docs/zhixun-alignment/baselines.md` | Earlier branch preserves plans and checks. Local copies were uncommitted. Passing these checks cannot freeze desktop | Compare branches, submodules and pins. Detect a wrongly selected branch |
 | **U06 Server Office changes** · `packages/protocol/src/office.ts` | Pending protocol, gateway, access, document, instance, listener, proxy and WebSocket changes. Deployment and production integration unknown | Reject cross-user and unauthorized requests. Check ownership and instance release on retry. Protect originals |
+
+## Shared Office development records
+
+**P07, P09, U01 update**  K180 through K182, K165 through K168 and H081 through H082 cover shared builds, Excel parity and the single-user Web trial. The legacy development path links to the shared project. Preinstallation remains separately pinned.
+
+**P07, P09, U01**  [K169 to K173, H083 and H084](office-independent-0.30.17.md). Local engine builds retain existing desktop and Web entry points.
+
+**P07, P09, U01**  [K174 to K179](office-retention.md) cover post-acceptance cleanup. Only older build copies verified byte for byte against the packages are eligible.

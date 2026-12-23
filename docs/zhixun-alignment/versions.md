@@ -2,6 +2,10 @@
 
 English | [中文](versions.zh.md)
 
+**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
+
 Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
 
 [Index](README.md) · [Features](product-capabilities.md) · [Verification](verification.md)
@@ -65,3 +69,9 @@ First establish a recoverable combination from the actual installer digest and e
 **Office migration observation.** The parallel branch `feat/office-dual-host` appeared during classification. Desktop tree `4b36445a0647554d0bb1354627bd6d10ea46135a` declares Office 0.29.64. The local `desktop/plugin-project/zx-office` junction points to `plugin/plugins/zx-office`, which declares 0.30.0. See U01, K152 through K155 and H073. Keep the old path for the initial inventory and count the junction once. Verify delivery, host type references, bundle pins and both hosts separately. These versions refer to the plugin. Desktop DSH remains 0.2.2-rc.5.
 
 U records capture local paths only. Desktop had 132 modified or untracked paths, including 44 for Office, 48 for governance, 28 for code knowledge and 12 for cleanup, governance docs and other work. The server had another 23. Track cross-repository interfaces, prototypes and tests separately from releases. Follow the [maintenance procedure](maintenance.md) to reconcile subsequent work. Recheck Git for current counts.
+
+## Shared Office development records
+
+**P07, P09, U01**  Single-user candidate 0.30.16 with ai-web fb22d56. K180 through K182, K165 through K168, H081 and H082. Install the matching Linux service before the Web package. Install the desktop package independently. Preinstall stays at 0.21.8.
+
+**P07, P09, U01**  [K169 to K173, H083 and H084](office-independent-0.30.17.md). Shared plugin 0.30.17 is a development candidate for ai-web fb22d56. Deploy the matching Linux service before installing the Web plugin. Preinstall stays at 0.21.8.

@@ -2,6 +2,16 @@
 
 English | [中文](verification.zh.md)
 
+**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+This update covers documentation and tooling. Both languages match across worktrees and three former IDs were migrated. RC2 source checks cover 70 pilot fields, 18 managed rules and 473 locators. 112 rows include related test paths. File existence alone cannot establish behavior coverage. Desktop end-to-end and Web acceptance were outside this round.
+
+Windows, Node 24. The verify-ledger.ts --compare run checked 652 and 607 desktop paths respectively. Both worktrees passed 14 translation pairs each. RC2 passed 13 alignment tests and 20 desktop-pilot.node.test.mjs tests. Vitest passed managed-settings (3), main-startup (209), pilot-candidate (8) and pilot-cleanup (5). The separate packageMeta.spec.ts run under plugin-project/dsh-context passed 4 tests. The legacy worktree passed 10 alignment checks including overlapping cases, counted separately.
+
+The desktop 0.3.0-rc.2 upstream tree and frozen snapshot matched their pins. The full verify-baselines.ts check failed because the local Web branch feat/office-history-web differs from release-0.0.1. The Web worktree and branch were left unchanged.
+
+Older entries retain counts from their respective snapshots.
+
 Historical evidence remains here. The [Desktop 0.3.0-rc.2 migration](desktop-rc2.md) records the new scope, checks and outstanding acceptance.
 
 2026-12-23　The isolated Host and Chromium ran the pilot, integrated, frozen development, Governance and Ontology manifests on Windows. Tests covered Office scenarios and saving synthetic memory. See [results and scope](desktop-rc2.md). Installer and production checks remain open.
@@ -34,3 +44,9 @@ These results come from the [earlier comparison](https://github.com/ai-platform-
 ## Adding results
 
 Append the ID, date, requirement, repository and revision, artifact version and digest, host and backend, test identity type, synthetic input, steps, expectation, observation, recovery, evidence location and gaps. Append retests while keeping earlier failures and versions. Keep sensitive material, complete logs, user data and raw screenshots in controlled local storage.
+
+## Shared Office development records
+
+**P07, P09, U01**  K180 through K182, K165 through K168, H081 and H082. Both 0.30.16 executables returned 15 and 27 from one XLSX. Text, boolean, error and original file checks passed. The trial used the actual Web package and Linux engine with mock Java and a partial kernel. Full host, enterprise identity and deployment remain unverified. F209 preinstall and host checks are unchanged.
+
+**P07, P09, U01**  [K169 to K173, H083 and H084](office-independent-0.30.17.md). See the incremental record for the independent build, three file types and paired archives. F209, preinstall and authorization entry points remain unchanged. Enterprise identity and independent Linux deployment still require acceptance.

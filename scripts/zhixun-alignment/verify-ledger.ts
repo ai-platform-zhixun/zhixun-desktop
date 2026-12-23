@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 import { load } from 'js-yaml'
 import inventory from '../../docs/zhixun-alignment/upstream-diff.json' with { type: 'json' }
 
@@ -33,9 +35,22 @@ export function check(rows: Row[], paths: string[], known: Set<string>) {
 }
 
 if (import.meta.main) {
-  const ledger = load(readFileSync('docs/zhixun-alignment/customization-ledger.yaml','utf8')) as {desktopTree:string,entries:Row[]}
-  assert.equal(ledger.desktopTree,inventory.desktopTree)
+  const { values } = parseArgs({ options: { compare: { type: 'string' } } })
   const { verifySources } = await import('./verify-sources.cjs')
-  const known = verifySources(ledger,inventory)
-  check(ledger.entries,inventory.entries.map(x=>x.path),known)
+  const { readCatalog, validateCatalog, checkPair } = await import('./catalog.ts')
+  const catalog = readCatalog()
+  validateCatalog(catalog)
+  function verify(root: string, snapshot: typeof inventory) {
+    const docs = join(root, 'docs/zhixun-alignment')
+    const ledger = load(readFileSync(join(docs, 'customization-ledger.yaml'), 'utf8')) as {desktopTree:string,entries:Row[]}
+    assert.equal(ledger.desktopTree, snapshot.desktopTree)
+    const known = verifySources(ledger, snapshot, docs)
+    check(ledger.entries, snapshot.entries.map(x => x.path), known)
+  }
+  verify(process.cwd(), inventory)
+  if (values.compare) {
+    checkPair(catalog, readCatalog(values.compare))
+    const diff = join(values.compare, 'docs/zhixun-alignment/upstream-diff.json')
+    verify(values.compare, JSON.parse(readFileSync(diff, 'utf8')))
+  }
 }

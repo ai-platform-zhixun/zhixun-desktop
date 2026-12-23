@@ -3,32 +3,35 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/plugin-capabilities.md
 /plugin-capabilities:
-  en: 0508b262cda422ca
-  zh: 65179bd5c391bd31
+  en: eae395320c2537a9
+  zh: 6dda3834cf019d17
 /plugin-capabilities/workbench-access-and-packaging:
-  en: 98e542334b09a0b2
-  zh: 80268de18cacc566
+  en: 956ad6719d3decd0
+  zh: ac9b57013aed1e28
 /plugin-capabilities/context-defaults:
-  en: e625d205c1b70078
-  zh: 3a57cd40e74dac16
+  en: 01347b2b45bae19d
+  zh: b1d9f829d53c9b80
 /plugin-capabilities/memory-lite-configuration:
-  en: 4128776e1d4c322a
-  zh: 90d1e7e8a4d2613d
+  en: 7a5c9ae04a39dc6c
+  zh: 3158a02f33735962
 /plugin-capabilities/office-startup-and-local-channels:
-  en: c8d17841c282cc38
-  zh: 038c1da2ce67faea
+  en: 87b1a0075d049163
+  zh: 0822ff91160e25fd
 /plugin-capabilities/three-editors:
-  en: 7b1d0d90c9e09833
-  zh: f0ee060b719a8c3a
+  en: f8a6269be8d802ca
+  zh: 5dcc9c00d7a5e24a
 /plugin-capabilities/specialist-workbenches-and-runtimes:
-  en: 1b251a30f1c7c6a3
-  zh: 0234d924e6268a79
+  en: 212c51ad336decd0
+  zh: 4160e2acf1ec3725
 /plugin-capabilities/sidebar-preferences-and-limits:
-  en: 3ffa9904bec6125c
-  zh: 8f546dfea464d4de
+  en: e579365d22065131
+  zh: 4fc4634aa248b185
 /plugin-capabilities/skills-market-and-office-build:
-  en: 57b9b1870c662dfa
-  zh: fa598c8fb8581703
+  en: 5fc50ff0ae07006a
+  zh: c15382fdc289fd66
 /plugin-capabilities/governance-and-code-work-in-progress:
-  en: 7ffc71cc3348b018
-  zh: 8853ac83ea0408e6
+  en: a5a8df88681396d4
+  zh: 6e44e18cf05b9b68
+/plugin-capabilities/shared-office-development-changes:
+  en: c588e780bb901c32
+  zh: b3029d5e32da24fd

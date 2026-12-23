@@ -2,9 +2,42 @@
 
 [English](maintenance.md) | 中文
 
+## 统一编号与升级继承
+
+2026-12-23 合并后，62 个主项关联 561 条明细。主项管需求、版本和验收，三张清单的明细管实现、继承和自动化。每项只分配一个明细号，可关联多个主项。两条桌面线共用编号、明细和迁移关系，各自保留源码树、历史差异和实测结论。
+
+| 旧分支 feat/office-dual-host | 旧定位词 | 统一编号 | RC2 同号保留用途 |
+| --- | --- | --- | --- |
+| K162 | xlsx-windows | K180 | K162 办公首页品牌 adaptOfficeBrand |
+| K163 | sourceHash | K181 | K163 表格和演示标题 adaptOfficeTitle |
+| K164 | buildLinuxSheets | K182 | K164 上下文多语言指南 guides/README_*.md |
+
+历史引用先查分支和定位词。禁用全局替换。仅旧分支办公打包三项改号。账内 catalog.migrations 保存来源，catalog.officeIncrements 标记公共办公增量。targetOnly 标记 RC2 新增项，targetMoves 保留新版路径和符号。新号按 catalog.highWater 同类最大值加一，更新两份台账并核对分支差异。退役仍留原行，写清替代、版本与退出依据。
+
+1. 按每个开关、入口、限制和修改分别写明实现机制、条件、取值及代码定位。界面隐藏和直接调用权限分开。分别注明插件装配及宿主提供方、调用方和释放路径。
+2. 升级时逐行对照原生能力。能用配置的重放配置，能由插件完成的复验独立安装，接口变动先改适配，必须保留的原生差异逐处迁移。原生已覆盖的功能在等价测试通过后登记退出。把路径和定位词的变化写回台账。
+3. 自动化列的字段、配置、定位分别代表 70 个试点字段、18 个受管设置键或调用规则、473 个源码定位。字段对部署参数和长提示只核验存在。点号后是本行需要验证的行为，括号标出相关脚本。每次改动都补充可执行断言或明确缺口和待测场景。现场验收独立按版本记录环境、命令、结果和证据。
+
+使用 Node 24 和仓库锁定的 js-yaml，在任一桌面仓根目录查明细、主项和两份清单差异。两份检出共存时传入另一份根目录。
+
+```powershell
+node scripts/zhixun-alignment/catalog.ts --id K180
+node scripts/zhixun-alignment/catalog.ts --id P07
+node scripts/zhixun-alignment/catalog.ts --compare 'D:/AI_Project/zhixun-desktop'
+node --test scripts/zhixun-alignment/tests/catalog.spec.ts
+```
+
+省略参数可检查本份清单。--json 导出中文明细，包含关联主项、迁移和范围。全量源码核查在 RC2 检出根目录执行 node scripts/zhixun-alignment/verify-ledger.ts。它只读取本机源码与锁定对象。用例文件路径按台账仓库别名解析，desktop 指 RC2。对照用例断言后，从对应仓执行 node --test 加 .test.mjs 路径，或 pnpm exec vitest run 加 .spec.ts 路径。单独的夹具脚本按模块验收文档运行。
+
 本页保留历史依据。新版的版本边界、复核命令和待验收项见[桌面 0.3.0-rc.2 升级记录](desktop-rc2.zh.md)。
 
 [总目录](README.zh.md) · [台账](customization-ledger.yaml) · [按功能查](product-capabilities.zh.md) · [设计同步规则](../../README.zhixun.md#功能交付验收)
+
+在 RC2 根目录执行以下命令，同时核对两个检出的历史路径、反向引用和统一明细。历史参照分别为 652 和 607 条桌面路径。
+
+```powershell
+node scripts/zhixun-alignment/verify-ledger.ts --compare 'D:/AI_Project/zhixun-desktop'
+```
 
 ## 每轮交付
 

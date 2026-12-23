@@ -38,3 +38,7 @@ A requirement can span different files. The [desktop branch action](../../packag
 - S01 through S05 cover managed settings, employee keys, market, publishing and monitoring. Governance protocols live in `zhixun-server/packages/protocol/src`. Verify the deployed version independently of desktop copies.
 - The [Java service contract](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/docs/handoffs/2026-11-26-zhixun-web-baseline.md) describes Web login, conversations, messages, approvals and file access. The full Java implementation is absent here. Production tests require the real backend. Governance and mocks cannot establish production behavior.
 - Keep U01 and U06 runtime work separate from committed desktop Office. Gateway, instance, permission, write and recovery checks remain pending where evidence is missing.
+
+## Shared Office development records
+
+**P07, P09, U01**  K167 checks both engines with one synthetic workbook. Expect 15 initially and 27 when input changes from 5 to 9. Check leading zeros, errors and source integrity. Printing is out of scope by request.

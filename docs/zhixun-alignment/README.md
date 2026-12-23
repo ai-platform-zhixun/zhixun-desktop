@@ -2,6 +2,10 @@
 
 English | [中文](README.zh.md)
 
+**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
+
 Find changes to upstream DSH, source locations, verified versions and records to update. **The current 0.2.2-rc.5 workspace is frozen for comparison. An isolated branch targets 0.3.0-rc.2.** The 2026-12-22 inventory separates committed code from work in progress.
 
 **Start with the three registers.** Look up [base customizations](base-customizations.md), [plugin capabilities](plugin-capabilities.md) and [host interfaces](host-interfaces.md) to separate host behavior, plugin responsibilities and their connections. Follow parent IDs for requirements, versions and verification.
