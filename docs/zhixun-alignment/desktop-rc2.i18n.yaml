@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/desktop-rc2.md
 /zhixun-desktop-migration-to-the-web-base:
-  en: 0ee18af8e3f51532
-  zh: 0926e999fbef7ade
+  en: 1d67292573cd158d
+  zh: 11cb843d5bc5eb53
 /zhixun-desktop-migration-to-the-web-base/compare-and-recover:
   en: 8be7e553298c232e
   zh: 647b5b3b03197ef9

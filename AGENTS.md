@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## 桌面开发基线
+
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
+
+桌面默认入口 `DCE SUPER HARNESS` 运行新版根目录的 `preview.cmd --direct`。手动执行 `preview.cmd --menu` 才显示菜单。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
+
+本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project/zhixun-desktop`。
+
 智询客户端和插件所有新建、修改的页面均不放常驻说明、操作教程、重复副标题、身份摘要或解释性占位示例。用简短的字段名、选项名和动作表达用途。保留用户内容、当前值、必要状态、错误与恢复操作，以及授权和危险操作确认。验收时检查主界面、展开项和弹窗，深浅主题、宽窄窗口均须核对。
 
 业务本体工作台（`plugin-project/zx-data-workbench`）采用 QwenPaw-Data 服务端部署，独立选装客户端封装官方对话和 DataBridge 应用。先在原版验证数据接入、建模、图谱和持续纠正，再用相同任务验证智询。优先沿用上游界面、工具、身份委托和测试，按实测缺口适配。不把员工 Key 传给上游，不把旧开发包样本试算当成原版验收。 专家发布的业务知识供主会话和工作台分别使用。主会话由宿主接入受管问数工具，无需安装本台。插件内使用上游原生对话，不注册 MCP。两入口分别授权和验收。
@@ -16,9 +24,9 @@ RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers
 
 按 catalog.highWater 分配新号，保留退役号。跨分支先按来源和定位词查 catalog.migrations，禁止全局改号。同步主项 details、明细反向引用、版本、升级路径及验收记录。桌面仓根目录运行 node scripts/zhixun-alignment/catalog.ts 和 node --test scripts/zhixun-alignment/tests/catalog.spec.ts。两份桌面检出共存时用 catalog.ts --compare 加另一份根目录核对，RC2 检出另运行 node scripts/zhixun-alignment/verify-ledger.ts。检查失败或证据缺失时标明差异，不得宣称通过。
 
-每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出在独立分支适配 Web 锁定的 DSH 0.3.0-rc.2。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
+每次开发按[定制维护约定](docs/zhixun-alignment/maintenance.zh.md)查编号并同步[台账](docs/zhixun-alignment/customization-ledger.yaml)、功能索引、[底座定制清单](docs/zhixun-alignment/base-customizations.zh.md)、[插件能力清单](docs/zhixun-alignment/plugin-capabilities.zh.md)和[宿主接口清单](docs/zhixun-alignment/host-interfaces.zh.md)、模块文档与验收证据。每个开关、屏蔽入口、权限限制及行为修改分别登记条件、取值、源码和复验。双向关联编号，核对插件单装、宿主调用及退出，按维护约定运行只读核查。未受影响的清单说明依据。无行为变化写明原因，删除保留去向。此检出为默认桌面开发线。每轮运行 node --test scripts/zhixun-alignment/tests/*.spec.ts 和 scripts/zhixun-alignment 下的 verify-baselines.ts、verify-ledger.ts、verify-upstream.ts。原工作区与用户数据保留作比较。每次功能交付执行[设计同步验收](README.zhixun.md#功能交付验收)。按工作台分别核对现行设计、代码与实测，交付前运行 `node scripts/check-design-sync.ts --base` 加本轮变更前的提交号。缺少对应设计或未解释差异时不得标记完成。涉及服务端的行为同步核对两仓。
 
-本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在相邻的 `zhixun-server` 工作区维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。
+本目录对应 GitHub `ai-platform-zhixun/zhixun-desktop`。智询服务端在 `D:/AI_Project/zhixun-server` 维护。提交前检查暂存内容，保留源码和构建输入，凭据、ACL 恢复记录及生成制品留在本地。
 
 所有设计与页面实现先读 `huashu-design` 和 `unslop`。新页面或重做信息结构时，前者主导方向、原型和层级，后者复核可读性与交互。优化现有页面时，后者主导，前者复核层级、版式与细节。沿用现有设计系统，交付前在实际客户端或预览入口核对受影响的界面状态。
 

@@ -2,7 +2,17 @@
 
 English | [中文](verification.zh.md)
 
-**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-23**  62 parents, 562 details and 888 links. Base F001–F296, plugins K001–K182, host H001–H084. The 512 original rows are joined by 28 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+
+D04, D02, P12 · F296　The application package was reused. If the adjacent server is absent, the launcher uses the Git common directory to find the development market public key and code project. Explicit settings take priority. Plugin packaging, host interfaces, employee installations and Web are unchanged.
+
+Windows x64. The default shortcut opened a responsive Zhixun window with file version 0.3.0-rc.2. Four child processes referenced the new profile and none referenced the old one. The rollback shortcut was byte-identical to the original and its package hash was unchanged. The launcher regression and 20 packaged tests passed. Temporary extractions were released after exit. The old user profile and live server operations were left untested.
+
+F158 was exercised across full restarts in an isolated profile. With a prior turn, last session restored its ID and synthetic draft, while welcome opened a different blank session. With only an unsent draft and no turn, welcome can reuse that blank session and show its draft. A synthetic message after skipping sign-in produced a system/message serialization error. Model response remains unverified and the error needs separate investigation.
+
+Scope. Both registers have 562 details and 888 parent links. All 14 desktop alignment tests passed. The full workspace check still fails on the local Web branch mismatch. Web remained unchanged. Repository-wide documentation checks also report type comparisons, word budgets, historical links, missing translations and generated catalogs. The focused results cover only this switch.
+
+## Historical checks at catalog unification
 
 This update covers documentation and tooling. Both languages match across worktrees and three former IDs were migrated. RC2 source checks cover 70 pilot fields, 18 managed rules and 473 locators. 112 rows include related test paths. File existence alone cannot establish behavior coverage. Desktop end-to-end and Web acceptance were outside this round.
 

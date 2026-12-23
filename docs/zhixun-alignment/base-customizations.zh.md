@@ -133,6 +133,7 @@
 | F089 | D04 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_DESKTOP_PREVIEW_ROOT` | 预览根缺失时终止，复核真实路径和盘符 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
 | F090 | D04 A09 | 修改 | `desktop/apps/desktop/src/desktop-pilot.ts` | `dshDesktopReleasePreviewData` | 本机预览入口另查临时程序、目录和归属记录，正式包不得借用 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
 | F091 | D04 | 修改 | `desktop/apps/desktop/src/desktop-pilot.ts` | `desktopPilotDataPaths` | 用户、会话、临时、日志和崩溃目录按 local-data 分开，复核重启 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F296 | D04 D02 P12 | 配置 | `desktop/preview.cmd` | `server_root` | 快捷方式直接启动本检出交付包。优先相邻服务目录，缺失时从关联检出解析服务目录。保留显式项目及市场设置，旧版数据分离 | RC2 · 启动脚本解析 Git 公共目录 | 更新默认检出时核对交付路径、工作目录、开发服务和独立数据目录，保留旧入口 | 定位 · 用带空格的检出路径检查直启、菜单、显式配置与交付包路径 (`desktop/scripts/zhixun-alignment/tests/preview-entry.spec.ts`) |
 | F092 | C01 D04 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_HOME` | 使用试点 home，检查与普通配置隔离 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
 | F093 | B03 C03 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_SKILLS_DIR` | 技能目录用试点路径，核对离线资源 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
 | F094 | A05 D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_WORKSPACE_DIR` | 工作区用试点目录，查默认位置 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
@@ -214,7 +215,7 @@
 | F155 | A02 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.sort` | 有入口动作时计划任务排后，核对切换 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
 | F156 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `canUnpin` | 禁用取消置顶，核对固定项保持 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
 | F157 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.length` | 仅有可展开余项才显示试点更多菜单，查全部固定时消失 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
-| F158 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/settings/startup-session.ts` | `defaultStartupSession` | 试点默认 welcome，其他默认 last-session，查已有偏好 | 启动会话选择 | 保留欢迎页与历史回退顺序 | 定位 · 重启有无历史的配置 |
+| F158 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/settings/startup-session.ts` | `defaultStartupSession` | 试点默认 welcome，其他默认 last-session，查已有偏好 | 启动会话选择 | 保留欢迎页与历史回退顺序 | 定位 · 分别用已有轮次和仅有草稿的空会话重启，检查会话 ID 与输入框 |
 | F159 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `requestSessionDelete` | 试点提供删除请求，检查重复点击 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
 | F160 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `workspace.session-delete` | 试点注册删除确认弹窗，核对取消不删文件 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
 | F161 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `historyRows` | 主聊过滤工作台历史投影，核对搜索和原始数据 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |

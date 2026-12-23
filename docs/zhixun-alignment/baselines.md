@@ -1,6 +1,8 @@
 # Web 与桌面端版本基线
 
-这是首次 Web 参照的历史记录。[当前定制版本与范围](versions.zh.md)单独登记桌面后续提交和开发增量。本轮在独立分支升级到 Web 锁定的 DSH 0.3.0-rc.2。旧工作区及安装包保留。快照和纯上游树见 [机器记录](baselines.json)，下表为首次核查记录。
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
+
+这是首次 Web 参照的历史记录。[当前定制版本与范围](versions.zh.md)单独登记桌面后续提交和开发增量。当前桌面开发基线为 DSH 0.3.0-rc.2。旧工作区及安装包保留。快照和纯上游树见 [机器记录](baselines.json)，下表为首次核查记录。
 
 2026-12-22 用户确定 Web 按 [release-0.0.1](https://github.com/ai-platform-zhixun/ai-web/tree/release-0.0.1) 对齐。以[本轮提交](https://github.com/ai-platform-zhixun/ai-web/commit/c9d271c4ca7b4921489c765f951e9dcf726fefc5)复核差异。完整提交号见[版本记录](baselines.json)，后续工作见[实施方案](../superpowers/plans/2026-12-22-zhixun-alignment.md)。
 

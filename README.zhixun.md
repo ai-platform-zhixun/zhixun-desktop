@@ -1,8 +1,12 @@
 # 智询 Windows 开发与交付工作区
 
-本分支采用 DSH 0.3.0-rc.2。原有安装和开发记录供对照，新版环境、命令、验收与退出方式见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
 
-此仓库包含 DSH `0.2.2-rc.5` 的 Windows 宿主源码、构建工具和智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)
+本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project/zhixun-desktop`。
+
+本分支为智询桌面唯一开发基线，采用 DSH 0.3.0-rc.2。原有安装和开发记录供对照，新版环境、命令、验收与退出方式见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。
+
+此仓库包含 DSH `0.3.0-rc.2` 的 Windows 宿主源码、构建工具和智询预装插件。Windows 安装包与插件归档在本地生成，源码与锁文件随仓库维护。 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)
 
 ```text
 zhixun-desktop/
@@ -25,7 +29,7 @@ zhixun-desktop/
 
 源码随所属工程维护。Electron 桌面端在 `apps/desktop/src/`，桌面宿主在 `apps/desktop-host/src/`，宿主共用的模块在 `packages/<分组>/<包>/src/`。附件中的 `src/` 是各插件工程下的源码目录。
 
-企业市场的 Host 集成位于 `apps/desktop-host/src/enterprise-market/`，服务端位于同级本地工程 `../zhixun-server/`。开发目录和交付边界见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
+企业市场的 Host 集成位于 `apps/desktop-host/src/enterprise-market/`，服务端位于 `D:/AI_Project/zhixun-server/`。开发目录和交付边界见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
 ## 设计与实施状态
 
@@ -78,8 +82,8 @@ Design-unchanged: plugin-project/zx-office/docs/architecture/CONVERSATIONS.md | 
 | 使用场景 | 入口 |
 | --- | --- |
 | 日常操作与一线排障 | [企业市场运维与排障](docs/zhixun-market/operations.zh.md) |
-| 管理台功能、真实数据与 Mock 范围 | [管理后台实现与启用范围](../zhixun-server/docs/console-capabilities.zh.md) |
-| 服务启停、发布、备份与恢复 | [zhixun-server 使用说明](../zhixun-server/README.md) |
+| 管理台功能、真实数据与 Mock 范围 | [管理后台实现与启用范围](../../AI_Project/zhixun-server/docs/console-capabilities.zh.md) |
+| 服务启停、发布、备份与恢复 | [zhixun-server 使用说明](../../AI_Project/zhixun-server/README.md) |
 | 固定内网 IP、签名打包与升级 | [企业签名包操作说明](apps/desktop/packaging/README.zh.md#enterprise-windows-release) |
 | 已验收内容与正式发布待办 | [实施方案](docs/zhixun-market/implementation-plan.zh.md#production-release-checklist) · [企业准入验收](docs/zhixun-market/security-gaps.zh.md) |
 
@@ -181,7 +185,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 
 也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的预装插件、品牌和模型装配，启动同一份产品预览。
 
-Windows 桌面的 `DCE SUPER HARNESS` 快捷方式指向本工作区的 [preview.cmd](preview.cmd)。双击后显示预览菜单，按回车或输入 `1` 启动，输入 `2` 进入清空预览数据的确认步骤，输入 `0` 取消。只有输入 `RESET` 确认后才会移走预览数据并保留本机备份。运行 `preview.cmd --menu` 也可打开菜单，运行 `preview.cmd --direct` 可跳过菜单直接启动。
+桌面默认入口 `DCE SUPER HARNESS` 运行新版根目录的 `preview.cmd --direct`。手动执行 `preview.cmd --menu` 才显示菜单。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
 深浅色模式都从欢迎页点「添加员工Key」进入登录表单。点「返回」清空草稿并回到欢迎页。切换主题时保留当前步骤和输入。桌面预览版在两页都可以点「跳过」。无需连接员工验证服务即可使用本地工作区。跳过只对本次运行生效，不会保存输入框内的 Key。需要企业服务时，从左下角「登录」验证员工 Key。正式安装版保持原有登录要求。
 

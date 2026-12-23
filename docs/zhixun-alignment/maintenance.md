@@ -2,9 +2,13 @@
 
 English | [中文](maintenance.zh.md)
 
+**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
+
+Keep current IDs in the RC2 ledger. Mirror records only in the old checkout. Before replacing the default package, verify catalog.desktopDevelopment, both hashes, launchers, separate data roots and cleanup.
+
 ## Shared IDs and upgrade inheritance
 
-On 2026-12-23 the merged register contains 62 parents and 561 details. Parents carry requirements, versions and acceptance. Rows cover implementation, inheritance and automation. A detail may have multiple parents. Desktop branches share IDs, rows and migrations while keeping distinct trees, historical differences and acceptance evidence.
+On 2026-12-23 the merged register contains 62 parents and 562 details. Parents carry requirements, versions and acceptance. Rows cover implementation, inheritance and automation. A detail may have multiple parents. Desktop branches share IDs, rows and migrations while keeping distinct trees, historical differences and acceptance evidence.
 
 | Former feat/office-dual-host ID | Former locator | Shared ID | Retained RC2 meaning |
 | --- | --- | --- | --- |
@@ -16,7 +20,7 @@ Resolve historical references by branch and locator. Avoid global replacement. O
 
 1. Record mechanism, condition, value and source for each switch, entry, guard and change. Separate UI visibility from access. Identify plugin installation, provider, caller and teardown.
 2. Check upstream behavior for each row. Replay configuration, verify standalone plugins, adapt interfaces and port required native changes. Retire replaced changes after equivalence tests. Keep path and symbol moves in the ledger.
-3. Field, Config and Source cover 70 pilot fields, 18 managed keys or invocation rules and 473 source locators respectively. Deployment parameters and long prompts get presence checks only. Text after the dot gives the regression target. Parentheses point to related scripts. Add executable assertions or state gaps and scenarios on every change. Record runtime environment, commands, results and evidence separately by version.
+3. Field, Config and Source cover 70 pilot fields, 18 managed keys or invocation rules and 474 source locators respectively. Deployment parameters and long prompts get presence checks only. Text after the dot gives the regression target. Parentheses point to related scripts. Add executable assertions or state gaps and scenarios on every change. Record runtime environment, commands, results and evidence separately by version.
 
 Use Node 24 and the pinned js-yaml in either desktop root to look up details and parents. When both worktrees exist, compare the other root.
 

@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/maintenance.md
 /maintaining-the-customization-ledger:
-  en: 5640a384cc0db128
-  zh: e91ad331d3c2476b
+  en: 3faaefcf6238d81b
+  zh: a7e4ca77cb1da1d1
 /maintaining-the-customization-ledger/shared-ids-and-upgrade-inheritance:
-  en: 120fd751bfc415c4
-  zh: c249bafef83ae8b7
+  en: 7ff2eeb1aae27b7e
+  zh: 27b7914efd54ecc0
 /maintaining-the-customization-ledger/each-delivery:
   en: 8440aa236b90ab1c
   zh: 018406ff8b08ad14

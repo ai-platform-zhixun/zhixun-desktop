@@ -1,4 +1,4 @@
-# 入口与字段约定见 README.zh.md。disposition 是后续复核建议，独立升级中，验收另记。
+# 入口见 README.zh.md。desktopTree 保留本检出的历史参照，当前开发基线见 catalog.desktopDevelopment。
 schema: 1
 asOf: "2026-12-22"
 desktopTree: "c0094bb99841b92dbae41d4d83626ea69fb4d279"
@@ -8,13 +8,21 @@ webBranch: "release-0.0.1"
 scopes: {"desktop":"zhixun-desktop","web":"zhixun-web","server":"zhixun-server","plugin":"zhixun-plugin"}
 catalog:
   asOf: "2026-12-23"
-  highWater: {F: 295, K: 182, H: 84}
+  desktopDevelopment:
+    dsh: "0.3.0-rc.2"
+    branch: "upgrade/desktop-web-rc2-20261222"
+    launcher: "preview.cmd --direct"
+    installer: "dist/dce-super-harness/DCE SUPER HARNESS.exe"
+    promotedSha256: "3774afdad3284d4387406e8407718c8271e9369e8e5031f98d384e1ef245c420"
+    rollbackDsh: "0.2.2-rc.5"
+    rollbackSha256: "23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c"
+  highWater: {F: 296, K: 182, H: 84}
   migrations:
     - {branch: feat/office-dual-host, from: K162, to: K180, original: adaptOfficeBrand, moved: xlsx-windows}
     - {branch: feat/office-dual-host, from: K163, to: K181, original: adaptOfficeTitle, moved: sourceHash}
     - {branch: feat/office-dual-host, from: K164, to: K182, original: "guides/README_*.md", moved: buildLinuxSheets}
   officeIncrements: [K165, K166, K167, K168, K169, K170, K171, K172, K173, K174, K175, K176, K177, K178, K179, K180, K181, K182, H081, H082, H083, H084]
-targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295]
+targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295, F296]
 targetMoves:
   F192: {"file": "packages/document/tool-document/src/index.ts"}
   F193: {"file": "packages/document/tool-document/src/index.ts"}
@@ -631,7 +639,7 @@ entries:
       - "packages/subprocess/win32-process/src/index.ts"
       - "packages/subprocess/win32-process/src/process.ts"
   - id: "D02"
-    details: [F012, F108, F109, F111, F205, F206, F207, F279, K017, K018, H040, H041, H042, H044, H045, H046, H047, H048, H049, H050, H051, H052, H053]
+    details: [F012, F108, F109, F111, F205, F206, F207, F279, K017, K018, H040, H041, H042, H044, H045, H046, H047, H048, H049, H050, H051, H052, H053, F296]
     title: "市场同步与客户端更新"
     category: "桌面治理"
     repo: "desktop"
@@ -698,8 +706,9 @@ entries:
       - "P07"
       - "U04"
   - id: "D04"
-    details: [F087, F088, F089, F090, F091, F092, F111, F112, F113, F114, F115, F116, F117, F133, F134, F135, F210]
+    details: [F087, F088, F089, F090, F091, F092, F111, F112, F113, F114, F115, F116, F117, F133, F134, F135, F210, F296]
     title: "Windows 安装与故障恢复"
+    previewEvidence: "verification.zh.md"
     category: "桌面治理"
     repo: "desktop"
     targetOwner: "桌面发布与治理"
@@ -1237,7 +1246,7 @@ entries:
       - "plugin-project/zx-visual-workbench/src/client.ts"
     plugins: ["plugin-project/zx-visual-workbench"]
   - id: "P12"
-    details: [K005, K094, K095, K096, K097, K151, K158, H016, H019, H021, H036]
+    details: [K005, K094, K095, K096, K097, K151, K158, H016, H019, H021, H036, F296]
     title: "代码知识工作台"
     category: "工作台和插件"
     repo: "desktop"

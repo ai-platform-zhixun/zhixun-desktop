@@ -9,14 +9,21 @@ if not exist "%installer%" (
   exit /b 1
 )
 
-if not defined ZX_CODE_WORKBENCH_REPO if exist "%~dp0..\zhixun-server\src\server.ts" for %%I in ("%~dp0..\zhixun-server") do set "ZX_CODE_WORKBENCH_REPO=%%~fI"
+rem A linked checkout can live outside the workspace that owns the development server.
+set "server_root=%~dp0..\zhixun-server"
+if not exist "%server_root%\." if exist "%~dp0.git" if not exist "%~dp0.git\HEAD" (
+  for /f "delims=" %%G in ('git -C "%~dp0." rev-parse "--path-format=absolute" --git-common-dir 2^>nul') do (
+    for %%I in ("%%G\..\..\zhixun-server") do set "server_root=%%~fI"
+  )
+)
+if not defined ZX_CODE_WORKBENCH_REPO if exist "%server_root%\src\server.ts" for %%I in ("%server_root%") do set "ZX_CODE_WORKBENCH_REPO=%%~fI"
 
 rem Use the sibling development market only when no explicit market configuration is set.
 if defined ZHIXUN_MARKET_URL goto launch
 if defined ZHIXUN_MARKET_TOKEN goto launch
 if defined ZHIXUN_MARKET_ORGANIZATION_ID goto launch
 if defined ZHIXUN_MARKET_PUBLIC_KEY_FILE goto launch
-set "market_public_key=%~dp0..\zhixun-server\.local\market-dev\development-signing-public-key.pem"
+set "market_public_key=%server_root%\.local\market-dev\development-signing-public-key.pem"
 if not exist "%market_public_key%" goto launch
 for %%I in ("%market_public_key%") do set "ZHIXUN_MARKET_PUBLIC_KEY_FILE=%%~fI"
 set "ZHIXUN_MARKET_URL=http://127.0.0.1:4318"

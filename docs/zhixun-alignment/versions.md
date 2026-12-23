@@ -2,7 +2,11 @@
 
 English | [中文](versions.zh.md)
 
-**Shared register · 2026-12-23**  62 parents, 561 details and 885 links. Base F001–F295, plugins K001–K182, host H001–H084. The 512 original rows are joined by 27 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
+
+**F296 · Local Windows preview**  Default package SHA256 `3774afdad3284d4387406e8407718c8271e9369e8e5031f98d384e1ef245c420`, rollback `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`. Process FileVersion identifies the base. Settings shows product version 0.1.0. The 0.2.2-rc.5 entries below are historical.
+
+**Shared register · 2026-12-23**  62 parents, 562 details and 888 links. Base F001–F296, plugins K001–K182, host H001–H084. The 512 original rows are joined by 28 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
 
@@ -60,7 +64,7 @@ Source refers to the recorded desktop tree. Local refers to package.json at capt
 
 ### Preview blocker
 
-The [integration script](../../scripts/zhixun-preview-manifest.mjs#L37) checks the drawer before the document workbench. Its first assertion failed because source 0.1.13 differs from manifest 0.1.12. Office also has three versions. Only the manifest identifies the intended bundle. The [basic Office selector](../../apps/desktop/scripts/create-basic-office-manifest.mjs) has separate skill constraints. Keep the two manifests distinct.
+The [integration script](../../scripts/zhixun-preview-manifest.mjs) checks the drawer before the document workbench. Its first assertion failed because source 0.1.13 differs from manifest 0.1.12. Office also has three versions. Only the manifest identifies the intended bundle. The [basic Office selector](../../apps/desktop/scripts/create-basic-office-manifest.mjs) has separate skill constraints. Keep the two manifests distinct.
 
 First establish a recoverable combination from the actual installer digest and enclosed manifest. Then choose candidate archives for the relevant changes. Verify identity, dependencies, installation, startup, reopening and rollback. Never change a version just to bypass a check. This inventory preserves the existing versions.
 
