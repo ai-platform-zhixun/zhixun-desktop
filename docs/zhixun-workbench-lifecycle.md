@@ -2,14 +2,14 @@
 
 ## P15 人力画像工作台
 
-Windows RC2 的独立候选将 zx-hr-profile 0.1.1 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+Windows RC2 的独立候选将 zx-hr-profile 0.1.2 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
 
 从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
 
 ```powershell
 $env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
-$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.1.tgz').Path
-$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-011'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.2.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-012'
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
 node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
 pnpm.cmd run package:desktop:win:x64:pilot
@@ -17,7 +17,7 @@ pnpm.cmd run package:desktop:win:x64:pilot
 
 单工作台包仅用于独立验证。综合候选按本机 F304、F305 流程构建。scripts/zhixun-development-preview.d.mts 声明组合函数和环境输出，防止主机编译时丢失预览清单类型。配套检查 node --test scripts/zhixun-alignment/tests/development-preview.spec.ts。
 
-在插件目录调用 node scripts/desktop-test.mjs，依次传入桌面仓绝对路径、候选 EXE 路径和 SHA256。首页单击直接进入，顶部首项智询控制左侧栏。AI 趋势与 AI 对比分别展示周工时和同口径差异。核对换对象清空问题、左下角、双主题、组织四维、员工五维、双模式、问题定位与退出。详细边界见公共仓 plugins/zx-hr-profile/docs/plan.md。
+在插件目录调用 node scripts/desktop-test.mjs，依次传入桌面仓绝对路径、候选 EXE 路径和 SHA256。首页单击直接进入，顶部首项智询控制左侧栏。0.1.2 沿用双主题卡片布局，维度标签在右栏，工时展示对比箭头，员工总览显示项目节点。核对 Windows 独立窗口与综合包时分别留证。AI 趋势与 AI 对比分别展示周工时和同口径差异。核对换对象清空问题、左下角、双主题、组织四维、员工五维、双模式、问题定位与退出。详细边界见公共仓 plugins/zx-hr-profile/docs/plan.md。
 
 [业务本体工作台开发验证](../plugin-project/zx-data-workbench/docs/development.md)使用 `zx-data-workbench` 标识。主面板注册后才显示节点图标与入口，通过宿主直达或抽屉打开均请求收起侧栏。仅开发候选包启用，正式预装清单不变。 [服务端方案](../plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md#独立运行的验收边界)尚未交付。
 
