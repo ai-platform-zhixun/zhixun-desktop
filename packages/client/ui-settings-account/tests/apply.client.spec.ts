@@ -102,6 +102,15 @@ withoutAccountAccess('lists the pilot key above General in the native account se
   expect(sections.indexOf(keys[0]!)).toBeLessThan(sections.findIndex(entry => entry.options.id === 'general'))
 }, 60_000)
 
+it('labels the research launcher without mounting employee credentials', async ({ start }) => {
+  vi.stubGlobal('dshDesktop', { researchEdition: true, employeeKey: {}, employeeIdentity: { status: vi.fn() } })
+  const c = await start()
+  expect(c.ctx.slots.entries('settings.section').some(entry => entry.options.id === 'account')).toBe(false)
+  const launcher = c.ctx.slots.entries('settings.launcher')[0]!.inject!()
+  expect(launcher).toMatchObject({ localUserName: '研发版' })
+  expect(launcher).not.toHaveProperty('employeeIdentity')
+}, 60_000)
+
 it('uses the original Account Key as the only credential entry when employee identity is available', async ({ start }) => {
   const employeeKey = { read: vi.fn(), save: vi.fn() }
   const employeeIdentity = { status: vi.fn() }

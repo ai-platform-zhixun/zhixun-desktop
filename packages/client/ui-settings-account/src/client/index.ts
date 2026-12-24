@@ -60,7 +60,7 @@ export const inject = [
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
-  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
+  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { researchEdition?: boolean; employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
   const employeeKey = dshDesktop?.employeeKey
   const showDesktopOnboarding = desktop && employeeKey === undefined
   const localUserName = desktop && typeof document !== 'undefined'
@@ -271,8 +271,9 @@ export function apply(ctx: Context): void {
       throw result.error
     },
   }
-  const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
-  const employeeIdentity = dshDesktop?.employeeIdentity
+  const research = dshDesktop?.researchEdition === true
+  const launcherName = research ? '研发版' : employeeKey === undefined ? localUserName : localUserName ?? ''
+  const employeeIdentity = research ? undefined : dshDesktop?.employeeIdentity
   const launcherOperations = launcherName === undefined && employeeIdentity === undefined
     ? operations
     : { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
@@ -280,6 +281,7 @@ export function apply(ctx: Context): void {
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
   }, AccountMenu)))
+  if (research) return
   if (employeeKey !== undefined) {
     ctx.slots.inject('settings.section', () => ctx.slots.register({
       name: 'settings.section', id: 'account', order: -10, label: () => t('employeeKeyNav'),

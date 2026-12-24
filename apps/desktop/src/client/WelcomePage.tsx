@@ -245,8 +245,8 @@ function SignIn({ api }: { api: WelcomeApi }) {
       </div>
       <div id="entry-actions" className="actions" hidden={page !== 'entry'}>
         {!employeeKey && <button id="sign-in" className="primary" type="button" onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }}>{m.welcomeSignIn}</button>}
-        <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>
-        {employeeKey && canSkip && <button id="preview-skip" className="secondary" type="button" disabled={busy}
+        {!api.researchEdition && <button ref={keyButton} id="api-key" className={employeeKey ? 'primary' : 'secondary'} type="button" disabled={busy} onClick={() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }}>{m.welcomeApiKey}</button>}
+        {employeeKey && canSkip && <button id="preview-skip" ref={api.researchEdition ? keyButton : undefined} className={api.researchEdition ? 'primary' : 'secondary'} type="button" disabled={busy}
           onClick={() => { void skip() }}>{m.welcomeKeyLater}</button>}
       </div>
       <div id="key-actions" className="actions" hidden={page !== 'key'}>

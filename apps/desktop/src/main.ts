@@ -10,7 +10,8 @@ import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { prepareResearchModel } from './research-model.ts'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -87,7 +88,10 @@ const packagedManifest: unknown = app.isPackaged
   ? JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8'))
   : undefined
 // Read the launch context before pilot setup consumes the preview environment.
-const previewSkip = isDesktopPilotPreview(packagedManifest, app, process.env)
+const researchEdition = typeof packagedManifest === 'object' && packagedManifest !== null
+  && 'dshDesktopPilot' in packagedManifest && packagedManifest.dshDesktopPilot === true
+  && 'dshResearchEdition' in packagedManifest && packagedManifest.dshResearchEdition === true
+const previewSkip = researchEdition || isDesktopPilotPreview(packagedManifest, app, process.env)
 const desktopProductName = configureDesktopPilot(packagedManifest, app, process.env)
 const desktopPilot = desktopProductName !== undefined
 const desktopBrand = desktopProductName === undefined ? undefined : {
@@ -465,7 +469,13 @@ async function main(): Promise<void> {
   const activeProject = paths.profile
   const deploymentDigest = typeof packagedManifest === 'object' && packagedManifest !== null && 'dshEnterpriseMarketDeploymentDigest' in packagedManifest
     ? packagedManifest.dshEnterpriseMarketDeploymentDigest : undefined
-  const identityOrigin = desktopPilot
+  const research = researchEdition
+    ? prepareResearchModel(dirname(app.getPath('exe')), process.resourcesPath, app.getPath('userData')) : undefined
+  if (research?.invalid) await dialog.showMessageBox({
+    type: 'warning', message: '无法读取 model.json，当前仅可使用本地功能。',
+    detail: '请检查程序旁的 model.json，填写 baseURL、model 和 apiKey，保存后重启研发版。',
+  })
+  const identityOrigin = desktopPilot && !researchEdition
     ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
   const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
   await identity.restore()
@@ -495,7 +505,7 @@ async function main(): Promise<void> {
     resources: process.resourcesPath,
     deploymentDigest,
     directory: join(app.getPath('userData'), 'enterprise-market'),
-    environment: desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
+    environment: researchEdition ? {} : desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
     onError: error => { console.warn('enterprise market configuration unavailable', error) },
   })
   let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(undefined)
@@ -692,7 +702,8 @@ async function main(): Promise<void> {
         ...environment,
         ...inheritedMarket,
         DSH_CLIENT_VERSION: desktopClientVersion(),
-        DSH_DESKTOP_PROFILE_OVERLAY: desktopPilot ? join(process.resourcesPath, 'desktop-pilot.patch.yml') : undefined,
+        DSH_DESKTOP_PROFILE_OVERLAY: research?.path ?? (desktopPilot ? join(process.resourcesPath, 'desktop-pilot.patch.yml') : undefined),
+        ...(research ? { DSH_RESEARCH_API_KEY: research.key } : {}),
         DSH_OFFICE_FONT_DIR: officeFonts,
         DSH_OFFICE_ENGINE: desktopPilot && app.isPackaged ? '1' : undefined,
         ZHIXUN_MARKET_POLICY_FILE: enterpriseMarket?.policyFile ?? '',
@@ -871,7 +882,7 @@ async function main(): Promise<void> {
     return checkingEmployeeIdentity
   }
   const saveEmployeeKey = async (key: string): Promise<WelcomeSaveResult> => {
-    if (welcomeBackend === undefined || savingEmployeeKey) return { ok: false }
+    if (researchEdition || welcomeBackend === undefined || savingEmployeeKey) return { ok: false }
     savingEmployeeKey = true
     try {
       await checkingEmployeeIdentity
@@ -997,6 +1008,7 @@ async function main(): Promise<void> {
   const policyConfig = resolveDesktopPolicyConfig(policyInput, !app.isPackaged)
   const appPreloadArguments = process.platform === 'win32' && policyConfig !== undefined ? [MANDATORY_OVERLAY_ARGUMENT] : []
   if (desktopPilot) appPreloadArguments.push(EMPLOYEE_KEY_ARGUMENT)
+  if (researchEdition) appPreloadArguments.push('--dsh-research-edition')
   const lockEnterpriseChannel = app.isPackaged && typeof deploymentDigest === 'string'
   const defaultChannel = typeof manifest === 'object' && manifest !== null
     && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
@@ -1915,7 +1927,7 @@ async function main(): Promise<void> {
             if (!enteredWorkspace && workspaceAdmission === 'preview') workspaceAdmission = 'required'
           }
         },
-      }, { employeeKey: desktopPilot, previewSkip, icon: windowIconPath })
+      }, { employeeKey: desktopPilot, previewSkip, researchEdition, icon: windowIconPath })
       const window = welcomeWindow
       window.once('closed', () => {
         if (desktopPilot) return
@@ -1946,7 +1958,7 @@ async function main(): Promise<void> {
     writeDesktopLocaleCache(app.getPath('userData'), locale.id)
     windowsLanguage = locale.id
     refreshApplicationMenu()
-    if (workspaceAdmission === 'required') {
+    if (workspaceAdmission === 'required' && !researchEdition) {
       const host = backend.host
       const verified = await (async (): Promise<EmployeeIdentityStatus> =>
         identity.status(await host?.revealEmployeeKey() ?? null))()

@@ -13,6 +13,7 @@ const welcomePreload = fileURLToPath(new URL('./preload-welcome.cjs', import.met
 interface WelcomeWindowMode {
   readonly employeeKey?: boolean
   readonly previewSkip?: boolean
+  readonly researchEdition?: boolean
   readonly icon?: string | undefined
 }
 
@@ -75,6 +76,7 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
       additionalArguments: [
         `--dsh-welcome-locale=${locale.id}`,
         ...mode.employeeKey ? ['--dsh-welcome-employee-key'] : [],
+        ...mode.researchEdition ? ['--dsh-research-edition'] : [],
         ...mode.employeeKey && mode.previewSkip ? ['--dsh-welcome-preview-skip'] : [],
       ],
       nodeIntegration: false,

@@ -22,7 +22,7 @@ function mockPalette(initialDark = false) {
 }
 
 function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotice | undefined>>().mockResolvedValue(undefined),
-  employeeKey = false, initialWorkspaceLoading = false, previewSkip = false) {
+  employeeKey = false, initialWorkspaceLoading = false, previewSkip = false, researchEdition = false) {
   cleanup()
   const stopAccount = vi.fn()
   const api = {
@@ -36,6 +36,7 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
     ...resolveDesktopLocale(language),
     employeeKey,
     previewSkip,
+    researchEdition,
     initialWorkspaceLoading,
     saveApiKey: vi.fn<(value: string) => Promise<WelcomeSaveResult>>().mockResolvedValue({ ok: true }),
     skip: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
@@ -62,6 +63,14 @@ function mount(language = 'zh-CN', takeNotice = vi.fn<() => Promise<WelcomeNotic
 }
 
 describe('desktop welcome presentation', () => {
+  it('offers only Skip in the file-configured research edition', async () => {
+    const view = mount('zh-CN', undefined, true, false, true, true)
+    expect(screen.queryByRole('button', { name: '添加员工Key' })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '跳过' })) })
+    expect(view.api.skip).toHaveBeenCalledOnce()
+    expect(view.api.saveApiKey).not.toHaveBeenCalled()
+  })
+
   it.each(['light', 'dark'])('offers preview skip at both steps in %s mode and clears the draft on back', async (theme) => {
     mockPalette(theme === 'dark')
     const view = mount('zh-CN', undefined, true, false, true)

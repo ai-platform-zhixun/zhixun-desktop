@@ -18,6 +18,7 @@ import { createSharedTextureClientExport } from './shared-texture/preload.ts'
 function createProductApi(): DshDesktopProductApi {
   return {
     protocolVersion: 1,
+    ...(process.argv.includes('--dsh-research-edition') ? { researchEdition: true } : {}),
     ...(process.argv.includes(EMPLOYEE_KEY_ARGUMENT) ? {
       employeeKey: {
         read: () => ipcRenderer.invoke(DESKTOP_IPC.employeeKeyRead) as Promise<EmployeeKeyInfo>,

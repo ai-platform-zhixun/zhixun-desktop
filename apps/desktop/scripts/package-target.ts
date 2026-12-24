@@ -207,6 +207,7 @@ interface DesktopPackageInvocation {
   readonly prepareOnly: boolean
   readonly unsigned: boolean
   readonly pilot?: true
+  readonly research?: true
   readonly enterpriseUpdate?: true
   readonly skipNotarization: boolean
   readonly check: boolean
@@ -242,6 +243,7 @@ export function parseDesktopPackageInvocation(
       'prepare-only': { type: 'boolean', default: false },
       unsigned: { type: 'boolean', default: false },
       pilot: { type: 'boolean', default: false },
+      research: { type: 'boolean', default: false },
       'enterprise-update': { type: 'boolean', default: false },
       'skip-notarization': { type: 'boolean', default: false },
       check: { type: 'boolean', default: false },
@@ -250,6 +252,9 @@ export function parseDesktopPackageInvocation(
   })
   if (positionals.length > 1) throw new Error('desktop package: expected at most one target')
   const name = positionals[0] ?? hostTargetName(hostPlatform, hostArch)
+  if (values.research && (!values.pilot || !values.dir || values['prepare-only'])) {
+    throw new Error('desktop package: --research requires --pilot --dir')
+  }
   if (values.pilot && name !== 'win-x64') throw new Error('desktop package: --pilot requires the win-x64 target')
   const enterpriseUpdate = values['enterprise-update']
   if (enterpriseUpdate && (name !== 'win-x64' || values.unsigned || values.pilot || values['prepare-only'])) {
@@ -270,6 +275,7 @@ export function parseDesktopPackageInvocation(
     prepareOnly: values['prepare-only'],
     unsigned,
     ...(values.pilot ? { pilot: true } : {}),
+    ...(values.research ? { research: true } : {}),
     ...(enterpriseUpdate ? { enterpriseUpdate: true } : {}),
     skipNotarization: values['skip-notarization'],
     check: values.check,
@@ -374,6 +380,7 @@ async function main(): Promise<void> {
     : loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
       unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
     })
+  environment.DSH_DESKTOP_RESEARCH = invocation.research ? '1' : '0'
   if (invocation.enterpriseUpdate) {
     environment.DSH_DESKTOP_ENTERPRISE_UPDATE = '1'
     environment.DSH_DESKTOP_PILOT = '1'

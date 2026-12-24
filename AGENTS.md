@@ -128,6 +128,8 @@ RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers
 
 企业市场沿用 DCE SUPER HARNESS 的桌面入口和独立插件工程结构。新增模块的归属与验收见 [企业市场实施方案](docs/zhixun-market/implementation-plan.zh.md)。
 
+Windows x64 独立研发 ZIP 只用 `pnpm.cmd run package:desktop:win:x64:pilot --dir --research` 生成。按[独立研发包](docs/zhixun-alignment/research-edition.zh.md)用 scripts/zhixun-research-zip.mjs 归档未启动的目录。研发包从 EXE 同级 model.json 读取模型，跳过后左下显示“研发版”，保持未登录。禁止打包个人密钥、local-data 或将该模式用于员工安装。下列普通安装及本机预览规则不变。
+
 智询员工只通过原有「账号KEY」配置凭据。Host 保存的同一把 Key 用于模型网关和后台成员识别。左下角「登录」打开原有设置项。深浅色登录共用 12 月 12 日的两步流程和文案。欢迎页点「添加员工Key」进入输入页，返回时清空草稿，切换主题保留当前步骤和输入。浅色两页固定为不透明冷白 `#F4F7FB`，深色保留原生窗口材质。仅由 preview-pilot 启动的独立桌面预览在两页显示「跳过」。本次预览按未登录处理，不写凭据、不获得企业市场授权。允许从原入口验证并保存 Key。正式安装版仍按员工身份校验。验收时在 plugin-project/zx-office 使用候选包目录和哈希运行 `node scripts/desktop-test.mjs --integrated --skip-key --sessions --host-roundtrip`，确认无后端可进入、凭据为空，另测登录与市场授权。
 
 智询后台断开时保留「插件 · 技能」入口及本机资源操作。企业安装、更新、重新启用、连接和场景确认等待后台恢复，Host 继续执行已验签的禁用与运行授权。联调使用回环代理切断测试客户端的企业请求，核对已打开的安装对话框、技能库和重试恢复。

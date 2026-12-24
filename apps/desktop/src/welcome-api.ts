@@ -61,6 +61,7 @@ export type WelcomeApi = DesktopLocale & WelcomeOperations & {
   readonly employeeKey?: boolean
   /** Local workspace only, for this preview launch. */
   readonly previewSkip?: boolean
+  readonly researchEdition?: boolean
   /** Starts on the loading page when the shell can enter the workspace without new credentials. */
   readonly initialWorkspaceLoading?: boolean
   /** Uses the existing workspace window as the native host. */

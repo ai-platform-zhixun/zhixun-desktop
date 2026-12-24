@@ -2,7 +2,8 @@ import { readInstallerLocales, renderInstallerStrings } from './installer-locale
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
 import { X509Certificate } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dump, load } from 'js-yaml'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,7 +94,16 @@ export function createElectronBuilderConfig(
   const previewReaders = unsigned && (edition === 'integrated-preview' || edition === 'frozen-development')
   const officeFonts = basicOffice || previewReaders ? prepareOfficeFonts(env, buildPaths.root) : undefined
   const pilotOverlay = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
-  const selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
+  const research = pilot !== undefined && unsigned && env.DSH_DESKTOP_RESEARCH === '1'
+  let selectedPilotOverlay = basicOffice ? join(buildPaths.root, 'basic-office', 'desktop-pilot.patch.yml') : pilotOverlay
+  if (research) {
+    // Ship only non-model policies. The executable constructs both model entries from model.json.
+    const entries = load(readFileSync(selectedPilotOverlay, 'utf8'))
+    const policies = entries.filter(entry => !['llm-pi-ai', 'agent-default-model'].includes(entry.id))
+    if (policies.length !== entries.length - 2) throw new Error('desktop research: unexpected model overlay')
+    selectedPilotOverlay = join(buildPaths.root, 'research.patch.yml')
+    writeFileSync(selectedPilotOverlay, dump(policies))
+  }
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
   let primaryRuntimeDestination
   let dshDestination
@@ -143,6 +153,7 @@ export function createElectronBuilderConfig(
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
       ...pilot?.metadata,
+      ...(research ? { dshResearchEdition: true } : {}),
       ...(marketDeployment === undefined ? {} : { dshEnterpriseMarketDeploymentDigest: marketDeploymentDigest(serializeMarketDeployment(marketDeployment)) }),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },

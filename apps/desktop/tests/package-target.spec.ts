@@ -9,6 +9,14 @@ import {
 } from '../scripts/package-target.ts'
 
 describe('desktop package target', () => {
+  it('restricts research builds to unsigned Windows pilot directories', () => {
+    const parse = (...args: string[]) => parseDesktopPackageInvocation(['win-x64', ...args], 'win32', 'x64')
+    expect(parse('--pilot', '--dir', '--research')).toMatchObject({ unsigned: true, research: true })
+    expect(parse('--pilot', '--dir')).not.toHaveProperty('research')
+    expect(() => parse('--pilot', '--research')).toThrow(/--pilot --dir/u)
+    expect(() => parse('--dir', '--research')).toThrow(/--pilot --dir/u)
+  })
+
   it('selects matching runtime and electron-builder architectures', () => {
     expect(resolveDesktopPackageTarget('mac-arm64', 'darwin', 'arm64')).toMatchObject({
       platform: 'darwin', arch: 'arm64', builderPlatform: '--mac', builderArch: '--arm64',

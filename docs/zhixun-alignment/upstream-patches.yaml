@@ -260,10 +260,11 @@
     - packages/client/ui-sidebar-right/tests/panel-document.client.spec.ts
 - id: A09
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 员工身份与换 Key。使用企业身份进入桌面并控制账号切换。欢迎窗、账户设置、企业市场登录和 Host 员工 Key 处理联动，认证失败需保留纠错入口
+  reason: 员工身份与换 Key。使用企业身份进入桌面并控制账号切换。欢迎窗、账户设置、企业市场登录和 Host 员工 Key 处理联动，认证失败需保留纠错入口。研发包跳过后保持未登录，侧栏显示研发版
   upstreamIssue: 智询本地需求 A09，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。错误、撤销和更换 Key 后重启，核对原账号权限不延续、日志无凭据
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。错误、撤销和更换 Key 后重启，核对原账号权限不延续、日志无凭据。升级复验研发包跳过后保持未登录，侧栏显示研发版
   tests:
+    - apps/desktop/tests/welcome-renderer.client.spec.tsx
     - apps/desktop/tests/employee-sign-in.spec.ts
     - packages/client/ui-settings-account/tests/account.client.spec.tsx
     - packages/client/ui-settings-account/tests/apply.client.spec.ts
@@ -429,15 +430,18 @@
     - packages/preset/agent-preset-registry/src/session.ts
 - id: C02
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 模型目录与受管网关。员工从获准模型中选择下一轮使用项。部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置
+  reason: 模型目录与受管网关。员工从获准模型中选择下一轮使用项。部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置。独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退
   upstreamIssue: 智询本地需求 C02，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值。升级复验独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退
   tests:
+    - apps/desktop/tests/research-model.node.test.mjs
     - packages/api/gateway/tests/strict-source.host.spec.ts
     - packages/client/ui-model-selection/tests/browser-plugin.client.spec.ts
     - packages/client/ui-settings-models/tests/apply.client.spec.ts
     - packages/llm/llm/tests/service.spec.ts
   paths:
+    - apps/desktop/tests/research-model.node.test.mjs
+    - apps/desktop/src/research-model.ts
     - apps/desktop/config/windows-packaging/pilot-gateway.patch.example.yml
     - packages/api/gateway/src/index.ts
     - packages/api/gateway/src/types.ts
@@ -585,10 +589,11 @@
     - apps/desktop/tests/update-coordinator.spec.ts
 - id: D03
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 预装和运行时装配。发布包包含可追溯、可独立使用的插件组合。预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档。以 SHA256 核对预装输入并单独生成候选包。两种未签名预览均装入办公读取工具并校验可选字体，标准版不变。冻结办公 0.30.0 首页沿用桌面智询标识，办公包原生提供一致标识后撤销此适配。冻结版表格、演示标题随候选副本修正。保留原始 peer 声明并对齐宿主 RC2 和 React 19.3.1，检查最终运行时锁文件。F297、K183、H077、H085 拒绝退役记忆主包、配套包和依赖，保留本地数据。
+  reason: 预装和运行时装配。发布包包含可追溯、可独立使用的插件组合。预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档。以 SHA256 核对预装输入并单独生成候选包。两种未签名预览均装入办公读取工具并校验可选字体，标准版不变。冻结办公 0.30.0 首页沿用桌面智询标识，办公包原生提供一致标识后撤销此适配。冻结版表格、演示标题随候选副本修正。保留原始 peer 声明并对齐宿主 RC2 和 React 19.3.1，检查最终运行时锁文件。F297、K183、H077、H085 拒绝退役记忆主包、配套包和依赖，保留本地数据。。独立研发包只允许 --pilot --dir --research，交付前核对成品
   upstreamIssue: 智询本地需求 D03，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载。上游具备同等禁装策略后，须复验旧清单拒绝、成品无记忆包和历史会话续聊。
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载。上游具备同等禁装策略后，须复验旧清单拒绝、成品无记忆包和历史会话续聊。。升级复验独立研发包只允许 --pilot --dir --research，交付前核对成品
   tests:
+    - apps/desktop/tests/package-target.spec.ts
     - scripts/zhixun-alignment/verify-mnemon.mjs
     - apps/desktop/tests/basic-office.node.test.mjs
     - apps/desktop/tests/office-font-resources.node.test.mjs
@@ -597,6 +602,7 @@
     - apps/desktop/tests/prepare-package-set.spec.ts
     - apps/web/tests/zhixun-pilot.e2e.ts
   paths:
+    - apps/desktop/tests/package-target.spec.ts
     - apps/desktop/config/windows-packaging/pilot-inputs.json
     - apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json
     - apps/desktop/scripts/pilot-candidate-office.ts
