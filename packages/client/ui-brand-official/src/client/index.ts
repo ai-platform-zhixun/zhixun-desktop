@@ -7,8 +7,8 @@ import { PixelWhale } from './home-whale/PixelWhale.tsx'
 import { OfficialBrandMark, OfficialBrandName } from './Brand.tsx'
 import { DesktopBrandMark, DesktopBrandName, DesktopHeroMark, DesktopHeroTitle } from './DesktopBrand.tsx'
 
-/** Required service: the UI slot registry. */
-export const inject = ['slots']
+/** Required services: the UI slot registry, and `theme`, whose owner publishes the `useTheme` prop the whale reads. */
+export const inject = ['slots', 'theme']
 
 /**
  * Supply sidebar branding and the standard home decoration.

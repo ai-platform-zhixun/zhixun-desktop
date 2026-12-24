@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+// The Windows pilot client and its preinstalled bundles must use the same React release.
+export const DESKTOP_PILOT_REACT = '19.3.1'
+
 /** Descriptor copied beside every Desktop profile's local core tarballs. */
 export const DESKTOP_PACKAGE_SET_FILE = 'desktop-packages.json'
 
@@ -17,6 +20,7 @@ export const DESKTOP_HOST_PACKAGE = '@deepseek-ai/dsh-desktop-host'
 export const DESKTOP_HOST_RUNTIME_FILES = [
   'lib/index.js',
   'lib/cli.js',
+  'cordis.patch.yml',
 ] as const
 
 /** One immutable npm tarball in the Desktop core package set. */

@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react'
 import { ConversationSlot, slot, type Native } from './client/Conversation.tsx'
 import { Workbench } from './client/Workbench.tsx'
+import explorer from './client/explorer.css'
 import styles from './client/workbench.css'
 import { PANEL_ID, ROUTE, type Exchange } from './shared/workbench.ts'
 
@@ -38,7 +39,7 @@ export function apply(ctx: ClientContext) {
   ctx.effect(() => {
     const element = document.createElement('style')
     element.dataset.zxCodeWorkbench = 'styles'
-    element.textContent = styles
+    element.textContent = styles+'\n'+explorer
     document.head.append(element)
     return () => element.remove()
   }, '代码知识工作台样式')
@@ -64,7 +65,7 @@ export function apply(ctx: ClientContext) {
     const native = props.SessionProvider && props.renderSlot && conversation?.input &&
       sessions?.binding && typeof (sessions as Partial<Native['sessions']>).retain === 'function'
       ? {Provider:props.SessionProvider,render:props.renderSlot,sessions,input:conversation.input} as Native : undefined
-    return <Workbench native={native} exchange={exchange} onBack={() => ctx.layout.selectPanel(null)}
+    return <Workbench picker={props.renderFactorySlot as Parameters<typeof Workbench>[0]['picker']} native={native} exchange={exchange} onBack={() => ctx.layout.selectPanel(null)}
       {...(conversation?.input && sessions ? { onAsk: ask } : {})} />
   }
   ctx.effect(() => ctx.slots.inject('main', () => {

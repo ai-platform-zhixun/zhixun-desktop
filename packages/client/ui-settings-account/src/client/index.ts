@@ -20,6 +20,7 @@ import { BrowserLogin } from './browser-login.ts'
 import { AccountOnboarding } from './AccountOnboarding.tsx'
 import { AccountPlatformHost, type AccountPlatformHostInjected } from './AccountPlatformHost.tsx'
 import { AccountMenu, type EmployeeIdentityBridge } from './AccountMenu.tsx'
+import { AccountNotices } from './AccountNotices.tsx'
 import { createPlatformPages, type PlatformPages } from './platform-pages.ts'
 import { AccountSection, type AccountSnapshot, type AccountSectionInjected } from './AccountSection.tsx'
 import { EmployeeKeySection, type EmployeeKeyBridge } from './EmployeeKeySection.tsx'
@@ -38,16 +39,28 @@ export type { AccountSnapshot } from './AccountSection.tsx'
 export type { AccountKey } from './locales.ts'
 export type { AccountUi, AccountUiState, AccountNotificationsOwnerProps } from './account-ui.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap { 'settings.account': AccountKey }
 }
 
-/** Services required by account settings. */
-export const inject = ['slots', 'locale', 'remote', 'remote.account', 'remote.session', 'theme', 'configForms', 'remoteAccess']
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    /** Cross-plugin entry to the account sign-in dialog; present while this Peer may watch the account. */
+    accountSignIn: {
+      /** Show the sign-in dialog and start a browser attempt; call it from the user's click so the tab can preopen. */
+      open(): void
+    }
+  }
+}
+
+/** Services required by account settings; `uiResponsive` owns the desktop introduction's `useMediaQuery` prop. */
+export const inject = [
+  'slots', 'locale', 'remote', 'remote.account', 'remote.models', 'theme', 'configForms', 'remoteAccess', 'uiResponsive',
+]
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
-  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
+  const { dshDesktop } = globalThis as typeof globalThis & { dshDesktop?: { researchEdition?: boolean; employeeKey?: EmployeeKeyBridge; employeeIdentity?: EmployeeIdentityBridge } }
   const employeeKey = dshDesktop?.employeeKey
   const showDesktopOnboarding = desktop && employeeKey === undefined
   const localUserName = desktop && typeof document !== 'undefined'
@@ -145,7 +158,7 @@ export function apply(ctx: Context): void {
         ctx.emit('account-ui/change', snapshot, reset)
         if (initialize) void (async () => {
           try {
-            const initialized = await ctx.remote.session.initializeDefaultModel()
+            const initialized = await ctx.remote.models.initializeDefaultModel()
             if (!initialized.ok) console.error('[deepseek-account] default model initialization failed', { reason: 'refused' })
           } catch (_error) {
             console.error('[deepseek-account] default model initialization failed', { reason: 'disconnected' })
@@ -225,10 +238,6 @@ export function apply(ctx: Context): void {
         getSnapshot: () => snapshot,
         subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
       },
-      theme: {
-        getSnapshot: () => ctx.theme.getTheme(),
-        subscribe: listener => ctx.on('theme/change', listener),
-      },
     },
     async start() {
       publish({ ...snapshot, loginVisible: true, loginFailed: false })
@@ -262,16 +271,17 @@ export function apply(ctx: Context): void {
       throw result.error
     },
   }
-  const launcherName = employeeKey === undefined ? localUserName : localUserName ?? ''
-  const employeeIdentity = dshDesktop?.employeeIdentity
+  const research = dshDesktop?.researchEdition === true
+  const launcherName = research ? '研发版' : employeeKey === undefined ? localUserName : localUserName ?? ''
+  const employeeIdentity = research ? undefined : dshDesktop?.employeeIdentity
   const launcherOperations = launcherName === undefined && employeeIdentity === undefined
     ? operations
     : { ...operations, ...(launcherName === undefined ? {} : { localUserName: launcherName }),
         ...(employeeIdentity === undefined ? {} : { employeeIdentity }) }
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account', inject: () => launcherOperations,
-    children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },
   }, AccountMenu)))
+  if (research) return
   if (employeeKey !== undefined) {
     ctx.slots.inject('settings.section', () => ctx.slots.register({
       name: 'settings.section', id: 'account', order: -10, label: () => t('employeeKeyNav'),
@@ -334,6 +344,16 @@ export function apply(ctx: Context): void {
       }),
     }, AccountPlatformHost))
   }
+  ctx.remoteAccess.whenAccess('account/watch', () => {
+    const withdraw = ctx.reflect.provide('accountSignIn', { open: () => { void operations.start().catch((_shownInDialog: unknown) => {
+      // start() already published loginFailed, which the sign-in dialog renders for this attempt.
+    }) } })
+    return () => { void withdraw() }
+  })
+  ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.notice', () => ctx.slots.register({
+    name: 'settings.notice', inject: () => operations,
+    children: { 'settings.launcher.notifications': { kind: 'single', scope: 'root' } },
+  }, AccountNotices)))
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.section', () => {
     let unregister: (() => void) | undefined
     const update = () => {

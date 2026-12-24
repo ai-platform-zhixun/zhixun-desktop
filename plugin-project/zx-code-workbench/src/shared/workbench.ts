@@ -19,7 +19,8 @@ export interface Note {
   savedAt: string
 }
 
-export interface ProjectChoice { id: string; name: string }
+export interface ProjectChoice { id: string; name: string; metrics?: { files:number; symbols:number; calls:number; updated:number } }
+export interface Explorer { files:string[]; matches:CodeSymbol[] }
 
 export interface EngineDescriptor {
   id: 'codegraph' | 'gitnexus' | 'codewiki'
@@ -109,8 +110,9 @@ export interface SearchResult {
   path?: string[]
 }
 
-export type WorkbenchRequest = { action: 'projects' } | ({ projectId: string } & (
+export type WorkbenchRequest = { action: 'projects' } | {action:'connect';workspaceId:string} | ({ projectId: string } & (
   | { action: 'conversation'; mode:'build'|'use' }
+  | {action:'explore';generation:string;term?:string}
   | { action: 'status' | 'prepare' }
   | { action: 'verify' | 'activate'; candidateId: string }
   | { action: 'project' | 'refresh' }
@@ -120,7 +122,7 @@ export type WorkbenchRequest = { action: 'projects' } | ({ projectId: string } &
   | { action: 'save'; generation: string; uid: string; title: string; text: string }
 ))
 
-export type WorkbenchResponse = {projects: ProjectChoice[]} | {sessionId:string} | Board | ProjectView | SearchResult
+export type WorkbenchResponse = {projects: ProjectChoice[];canConnect?:boolean} | ProjectChoice | Explorer | {sessionId:string} | Board | ProjectView | SearchResult
   | Detail | Impact | { note: Note }
 
 export type Exchange = <T extends WorkbenchResponse>(body: WorkbenchRequest, signal?: AbortSignal) => Promise<T>

@@ -1,4 +1,4 @@
-/** Shared local delivery path for the Windows package and its acceptance preview. */
+/** The interactive preview reads the active delivery. Builds produce separate candidates. */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, createReadStream, existsSync } from 'node:fs'
 import { access, copyFile, lstat, mkdir, rename, rm } from 'node:fs/promises'
@@ -9,11 +9,18 @@ export function desktopPilotDeliveryInstaller(
 ): string {
   const checkoutParent = dirname(repository)
   const siblingRoot = basename(checkoutParent) === '.worktrees' ? resolve(checkoutParent, '..', '..') : checkoutParent
-  const bundledPlugins = existsSync(join(repository, 'plugin-project', 'zx-mnemon', 'package.json'))
+  const bundledPlugins = existsSync(join(repository, 'plugin-project', 'dsh-better-sidebar-original', 'package.json'))
   const workspace = bundledPlugins ? repository
     : basename(siblingRoot).toLowerCase() === 'tools' ? dirname(siblingRoot) : undefined
   const localDistribution = workspace === undefined ? stagingDirectory : join(workspace, 'dist', 'dce-super-harness')
-  const directory = env.DSH_DESKTOP_PILOT_DELIVERY_DIR ?? localDistribution
+  return desktopPilotCandidateInstaller(localDistribution, installerName, env)
+}
+
+/** Keep unreviewed builds outside the active shortcut and the disposable build workspace. */
+export function desktopPilotCandidateInstaller(
+  persistentOutput: string, installerName: string, env: NodeJS.ProcessEnv = process.env,
+): string {
+  const directory = env.DSH_DESKTOP_PILOT_DELIVERY_DIR ?? persistentOutput
   if (!isAbsolute(directory) || directory.includes('\0')) {
     throw new Error('desktop pilot: DSH_DESKTOP_PILOT_DELIVERY_DIR must be an absolute directory')
   }

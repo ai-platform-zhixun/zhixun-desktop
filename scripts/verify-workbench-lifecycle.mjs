@@ -1,3 +1,4 @@
+import {linkOffice} from './link-office.mjs'
 /** Exercise the approved archives in a disposable offline npm project and employee profile. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -11,6 +12,7 @@ import { pathToFileURL } from 'node:url'
 
 const root = resolve(import.meta.dirname, '..')
 const inventory = JSON.parse(await readFile(join(root, 'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json')))
+linkOffice()
 const entries = ['dsh-worktable', 'zx-office'].map(name => inventory.plugins.find(item => item.name === name))
 const archives = entries.map(item => join(root, 'plugin-project', item.directory, item.artifact))
 const npm = process.env.npm_execpath?.endsWith('npm-cli.js') ? process.env.npm_execpath

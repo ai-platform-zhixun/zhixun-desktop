@@ -70,7 +70,7 @@ export function installPersonalPrompt(ctx: Context): void {
     const assembly = await next()
     if (!agent || !modelSelection || !['dce-litellm', 'mimo-token-plan'].includes(modelSelection.provider)) return assembly
     const text = await turns.get(agent)?.text
-    if (text) assembly.sections.push({ name: 'desktop:personal', text, interpolate: false })
+    if (text) assembly.sections.push({ name: 'desktop:personal', order: Math.max(0, ...assembly.sections.map(section => section.order)) + 1, text, interpolate: false })
     return assembly
   })
 }

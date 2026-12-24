@@ -7,8 +7,8 @@ import { test } from 'node:test'
 
 const require = createRequire(import.meta.url)
 const modules = resolve(import.meta.dirname, '../../../node_modules/.pnpm')
-const reactPath = resolve(modules, 'react@18.3.1/node_modules/react')
-const domPath = resolve(modules, 'react-dom@18.3.1_react@18.3.1/node_modules/react-dom')
+const reactPath = resolve(modules, 'node_modules/react')
+const domPath = resolve(modules, 'node_modules/react-dom')
 const esbuild = require(resolve(modules, 'esbuild@0.28.2/node_modules/esbuild'))
 const React = require(reactPath)
 const { renderToStaticMarkup } = require(resolve(domPath, 'server'))

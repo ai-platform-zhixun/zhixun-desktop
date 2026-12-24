@@ -35,7 +35,7 @@ interface LiveState {
 
 /** The `ctx.modelDirectories` session model-selection service. */
 export class ModelDirectoryResolver extends Service {
-  static inject = ['sessions', 'remote', 'remote.session']
+  static inject = ['sessions', 'remote', 'remote.session', 'remote.models', 'remote.subagents']
 
   private readonly live: LiveState = { directories: new WeakMapWithValues() }
   private readonly catalog: ModelCatalogDirectory
@@ -74,15 +74,22 @@ export class ModelDirectoryResolver extends Service {
     const existing = live.directories.get(binding)
     if (existing !== undefined) return existing
     const directory = new ModelDirectory(
-      { selectModel: async request => {
-        const remote = this.ctx.remote.session
-        if (this.catalog.store.getSnapshot().value?.managedSelection !== true) return remote.selectModel(request)
-        const result = await remote.setManagedModel({ sessionId: request.sessionId, provider: request.provider, model: request.model })
-        if (result.ok) this.catalog.refresh()
-        return result
-      } },
+      (selection) => {
+        const address = sessions.subagentAddress(sessionId)
+        if (address === undefined && this.catalog.store.getSnapshot().value?.managedSelection === true) {
+          return this.ctx.remote.session.setManagedModel({ sessionId, provider: selection.provider, model: selection.model }).then(result => {
+            if (result.ok) this.catalog.refresh()
+            return result
+          })
+        }
+        return address === undefined
+          ? this.ctx.remote.session.selectModel({ sessionId, ...selection })
+          : this.ctx.remote.subagents.selectModelByUser({
+            childSessionId: sessionId, ...selection,
+          })
+      },
       sessionId,
-      () => sessions.subagentAddress(sessionId) === undefined,
+      () => sessions.subagentAddress(sessionId),
       this.catalog,
       binding.session.projections.faceOf('modelSelection'),
       () => binding.session.getSnapshot().blank,

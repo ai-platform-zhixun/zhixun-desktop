@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for product-capabilities.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/product-capabilities.md
+/zhixun-feature-index:
+  en: 5e85c0ddc257779a
+  zh: a84eb4a0c858bdf8
+/zhixun-feature-index/employee-access-and-chat:
+  en: ea78e3d58abf01df
+  zh: c809697d242f98f9
+/zhixun-feature-index/office-foundations:
+  en: 78ddcd8317de1558
+  zh: 61a25e362fbd8b9e
+/zhixun-feature-index/models-and-execution:
+  en: 56e48c27da4d77d6
+  zh: 8493a90836e42717
+/zhixun-feature-index/enterprise-desktop-and-delivery:
+  en: 89fae004f23dd835
+  zh: f5772b933b383398
+/zhixun-feature-index/workbenches-and-plugins:
+  en: 232dedf8e8e40188
+  zh: 1248a902269c7a2c
+/zhixun-feature-index/web-site-and-sdk:
+  en: d0eb804f04938943
+  zh: 7e9ef07cf2ad2dc1
+/zhixun-feature-index/enterprise-services:
+  en: ee47e7ef66c59f7b
+  zh: 74373d2f5a186e04
+/zhixun-feature-index/engineering-support:
+  en: 0acee8b8743c74ab
+  zh: baff08474b7beb66
+/zhixun-feature-index/parallel-changes:
+  en: c0db3cb20d9b5085
+  zh: 5ec2f006174b2875
+/zhixun-feature-index/shared-office-development-records:
+  en: e007a10e89f08f11
+  zh: 7c52b7725199f831

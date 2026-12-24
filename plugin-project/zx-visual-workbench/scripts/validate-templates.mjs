@@ -20,18 +20,8 @@ for (const file of files) {
   const doc = JSON.parse(readFileSync(join(templatesDir, file), 'utf8'))
   const at = message => errors.push(`${file}: ${message}`)
   const blockIds = new Set()
-  const sourceIds = new Set((doc.dataSources ?? []).map(source => source.id))
-  for (const source of doc.dataSources ?? []) {
-    for (const row of source.rows) {
-      for (const key of Object.keys(row)) {
-        if (!(key in row)) at(`data source ${source.id} row missing ${key}`)
-      }
-    }
-  }
-  const columnsOf = sourceId => {
-    const source = (doc.dataSources ?? []).find(entry => entry.id === sourceId)
-    return new Set(source === undefined ? [] : [...source.fields ?? [], ...source.rows.flatMap(row => Object.keys(row))])
-  }
+  const sources = new Map((doc.dataSources ?? []).map(source => [source.id, source]))
+  if (sources.size !== (doc.dataSources ?? []).length) at('duplicate data source id')
   for (const page of doc.pages ?? []) {
     for (const block of page.blocks ?? []) {
       if (blockIds.has(block.id)) at(`duplicate block id ${block.id}`)
@@ -41,10 +31,28 @@ for (const file of files) {
         at(`unknown componentId ${block.componentId} in ${block.id}`)
         continue
       }
-      if (!sourceIds.has(block.binding.sourceId)) at(`block ${block.id} references unknown source ${block.binding.sourceId}`)
+      const source = sources.get(block.binding.sourceId)
+      if (!source) {
+        at('block ' + block.id + ' references unknown source ' + block.binding.sourceId)
+        continue
+      }
+      const pending = source.classification === 'pending'
+      if (pending !== Boolean(block.binding.pending)) at('inconsistent binding state for ' + block.id)
+      if (pending && (source.rows.length || Object.keys(block.binding.mapping).length)) {
+        at('pending block ' + block.id + ' contains bound data')
+      }
+      // A draft keeps its synthetic rows and role mapping separate from the empty data source.
+      const example = pending ? block.draftExample : undefined
+      if (pending && (!example?.rows?.length || !example.mapping)) {
+        at('pending block ' + block.id + ' has no complete example')
+        continue
+      }
+      const mapping = example?.mapping ?? block.binding.mapping
+      const rows = example?.rows ?? source.rows
       const fields = new Set(definition.fields.map(field => field.key))
-      const columns = columnsOf(block.binding.sourceId)
-      for (const [role, column] of Object.entries(block.binding.mapping)) {
+      const columns = new Set(rows.flatMap(row => Object.keys(row)))
+      if (!pending) for (const key of source.fields ?? []) columns.add(key)
+      for (const [role, column] of Object.entries(mapping)) {
         if (column === undefined) continue
         if (!fields.has(role)) at(`block ${block.id} maps undeclared field key "${role}" for ${block.componentId} (declared: ${[...fields].join(',')})`)
         for (const name of String(column).split(/[,，、]/u)) {
@@ -52,7 +60,7 @@ for (const file of files) {
         }
       }
       for (const field of definition.fields) {
-        if (field.required && block.binding.mapping[field.key] === undefined) {
+        if (field.required && !String(mapping[field.key] ?? '').trim()) {
           at(`block ${block.id} misses required field "${field.key}" for ${block.componentId}`)
         }
       }

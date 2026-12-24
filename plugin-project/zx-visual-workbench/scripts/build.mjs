@@ -50,8 +50,13 @@ await esbuild.build({
   external,
   loader: { '.md': 'text' },
   plugins: [{
-    name: 'packaged-spreadsheet',
+    name: 'desktop-host-imports',
     setup(build) {
+      // The bundled atomic writer imports HarnessError. Use its identical public re-export
+      // from the declared Host peer, since the CLI does not expose dsh-error directly.
+      build.onResolve({ filter: /^@deepseek-ai\/dsh-error$/ }, () => ({
+        path: '@deepseek-ai/dsh-llm', external: true,
+      }))
       build.onResolve({ filter: /^xlsx$/ }, () => ({ path: './spreadsheet.js', external: true }))
     },
   }],
@@ -130,7 +135,7 @@ try {
     format: 'cjs',
     jsx: 'automatic',
     plugins: [echartsGLResolver],
-    alias: { react: join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules/react') },
+    alias: { react: join(worktree, 'node_modules/.pnpm/node_modules/react') },
     define: { 'process.env.NODE_ENV': '"production"' },
   })
   const { registry, draftComponentVariants, galleryComponentCategories, galleryVariantPreview, findGallerySampleUsage, gallerySampleLinks,
@@ -220,6 +225,7 @@ if (values.pack === true) {
   const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
   if (!existsSync(npmCli)) throw new Error('Run npm run pack:release to supply the npm CLI')
   const release = join(pluginRoot, 'release')
+  mkdirSync(release, { recursive: true })
   const pack = cwd => execFileSync(process.execPath, [npmCli, 'pack', '--offline', '--ignore-scripts', '--pack-destination', release], {
     cwd,
     stdio: 'inherit',

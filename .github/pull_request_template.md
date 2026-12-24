@@ -6,13 +6,14 @@
 
 ## Changes
 
-### 设计同步验收
-
-- [ ] 已按模块列出现行设计链接及对应行为。无设计变化时注明依据和具体原因。
-- [ ] 已核对入口、默认值、权限、失败恢复和跨仓兼容。已更新受影响的索引与版本状态。
-- [ ] 已检查完整交付范围。下方列明验证环境、结果、未覆盖项和发布状态。
+<!-- Interface changes、Behavior changes、Module responsibilities and dependencies、Public-facing impact 四项；没有就写 None。 -->
 
 ## Testing
+
+<!-- 测试结论：一两句话写明验证了什么、哪些没有验证。 -->
+
+<details>
+<summary>Test design and entries</summary>
 
 <!-- 测试设计 -->
 
@@ -22,6 +23,8 @@
   <summary>Proof</summary>
 
   </details>
+
+</details>
 
 ## AI Usage
 

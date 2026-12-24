@@ -1,7 +1,7 @@
 /** Launcher-owned profile locations and composition inputs. */
 import { join } from 'node:path'
 import { composeEntries, loadProfileDirectory, managedProfilePatches, PROFILE_PATCH_FILENAME, type ManagedProfile, type Profile } from './profile.ts'
-import { loadOptionalPatches } from './index.ts'
+import { loadOptionalPatches, loadOverlayPatches } from './index.ts'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 
 /** Application-owned package manager executable; environment applies only to package operations. */
@@ -23,10 +23,10 @@ export interface ProfileContext {
   readonly home: string
   /** Bundle packages used to start this process, before any persisted edits. */
   readonly startedBundles: readonly string[]
+  /** Absolute command-line overlay files in argv order, read on every composition and applied above profile and home patches. */
+  readonly overlayPaths: readonly string[]
   /** When present, only installation bundles and approved personal configuration can be composed. */
   readonly managed?: ManagedProfile
-  /** Parsed command-line overlays, applied above profile and home patches. */
-  readonly overlays: readonly PatchOptions[]
   /** Launch-time DSH_TELEMETRY_DISABLED value; any non-empty value opts out. */
   readonly telemetryDisabledEnv: string | undefined
 }
@@ -69,11 +69,12 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
   return profile.layers.flatMap(layer => layer.patches)
 }
 
-/** Read current bundle and user layers with the launch-time overlays.
+/** Read current bundle, user, and command-line overlay layers.
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
  * @param initialProfile Already loaded startup profile; omitted reads the current files.
  * @returns Detached ordered patches; this function does not update the Loader.
+ * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
   const profilePatches = initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []
@@ -84,7 +85,7 @@ export function readProfilePatches(binName: string, context: ProfileContext, ini
       ...profilePatches,
       ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
     ] : managedProfilePatches(profilePatches, managed)),
-    ...context.overlays,
+    ...context.overlayPaths.flatMap(path => loadOverlayPatches(binName, path)),
   ])
   const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
     composeEntries([patches]).some(row => row.id === TELEMETRY_ROW_ID))

@@ -1,5 +1,7 @@
 # 业务本体工作台
 
+[桌面 0.3.0-rc.2 候选适配](../../docs/zhixun-alignment/desktop-rc2.zh.md)　在新版桌面声明 React 19 兼容，保留本机离线资源和独立 Python 工作进程。5 项测试与构建通过。新版整机独立运行及可选联动待验收。
+
 [产品需求](docs/DATA-WORKBENCH-PRD.md) · [开发与验收](docs/development.md)
 
 本文只说明 0.1.3 的隔离验证。现行方向为[服务端运行 QwenPaw-Data，客户端独立封装](docs/development.md#服务端方案的客户端封装计划)。以下命令不能启动新方案。

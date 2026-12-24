@@ -65,7 +65,6 @@ test('the base-office manifest includes the four built-in Office workflows used 
     'dsh-worktable': '0.1.12',
     'zx-office': '0.21.8',
     'dsh-market-pro': '0.1.1',
-    'dsh-mnemon': '0.5.45',
   }
   const input = join(root, 'plugins.json')
   const output = join(root, 'base-office.json')

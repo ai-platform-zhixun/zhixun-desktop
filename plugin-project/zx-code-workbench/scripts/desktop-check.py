@@ -172,7 +172,9 @@ def ready(panel):
 
 def ensure_knowledge(panel, page=None, shots=None):
     ready(panel)
-    if panel.get_by_role("button", name="使用", exact=True).is_disabled():
+    expect(panel.locator(".cx-body")).to_be_visible(timeout=320_000)
+    if panel.locator(".ck-board").is_visible() and panel.locator(".cx-mode").is_disabled():
+        panel.locator(".cx-ai").click()
         expect(panel.locator(".ck-assistant [data-composer-input]").first).to_be_visible(timeout=30_000)
         panel.get_by_role("button", name="开始建设", exact=True).click()
         ready(panel)
@@ -183,6 +185,8 @@ def ensure_knowledge(panel, page=None, shots=None):
         ready(panel)
         panel.get_by_role("button", name="使用", exact=True).click()
     ready(panel)
+    if not panel.locator(".ck-assistant").is_visible():
+        panel.locator(".cx-ai").click()
 
 
 def open_workbench(page, shots=None):
@@ -198,13 +202,17 @@ def open_workbench(page, shots=None):
     started = time.monotonic()
     entry.click()
     panel = page.locator(".ck-app")
+    expect(panel.locator(".cx-repos button")).to_have_count(2)
+    if shots:
+        capture(page,shots,"home")
+    panel.locator(".cx-repos button").first.click()
     selector = panel.get_by_label("选择项目")
-    expect(selector.locator("option")).to_have_count(2)
+    expect(selector.locator("option")).to_have_count(3)
     expect(selector.locator("option:checked")).to_contain_text("zhixun-desktop")
     ensure_knowledge(panel, page, shots)
-    expect(panel.locator(".ck-graph, [role=alert]").first).to_be_visible(timeout=320_000)
+    expect(panel.locator(".cx-map, [role=alert]").first).to_be_visible(timeout=320_000)
     ready(panel)
-    expect(panel.locator(".ck-graph")).to_be_visible()
+    expect(panel.locator(".cx-map")).to_be_visible()
     print(panel.locator(".ck-index-stats summary").inner_text(), flush=True)
     print(f"PASS initial desktop graph in {time.monotonic() - started:.2f}s", flush=True)
     panel.get_by_role("button", name="项目问答", exact=True).click()
@@ -212,61 +220,74 @@ def open_workbench(page, shots=None):
 
 
 def check_layout(page, panel, shots):
-    surface = panel.locator(".ck-map-scroll")
-    colors = {}
+    surface = panel.locator(".cx-map")
+    panel.get_by_role("button", name="收起侧栏").click()
     for theme in ("light", "dark"):
         page.emulate_media(color_scheme=theme)
-        if colors:
-            expect(surface).not_to_have_css("background-color", colors["light"])
-        expect(surface).to_have_attribute("data-graph-theme", theme)
-        colors[theme] = check_theme(surface, theme)["base"]
-        for width, height in [(1920, 1080), (1440, 900), (1280, 800), (900, 820)]:
-            page.set_viewport_size({"width": width, "height": height})
-            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
+        expect(surface).to_have_attribute("data-graph-theme",theme)
+        for width, height in [(1920,1080),(1440,900),(1280,800),(900,820)]:
+            page.set_viewport_size({"width":width,"height":height})
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
             expect(surface).to_be_visible()
-            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), (theme, width)
-            if width in {1440, 900}:
-                capture(page, shots, f"{theme}-{width}")
-    page.set_viewport_size({"width": 1440, "height": 900})
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), (theme,width)
+            if width in {1440,900}:
+                capture(page,shots,f"{theme}-{width}")
+    page.set_viewport_size({"width":1440,"height":900})
+    panel.locator(".cx-ai").click()
+    capture(page,shots,"native-chat")
     page.emulate_media(color_scheme="light")
-    print("PASS both themes and 1920, 1440, 1280, 900px renderer widths", colors, flush=True)
+    print("PASS both themes and 1920, 1440, 1280, 900px renderer widths",flush=True)
 
 
-def check_graph(page, panel):
+def check_graph(page,panel):
+    panel.get_by_role("button",name="过滤器").click()
     panel.get_by_label("深度").select_option("2")
     ready(panel)
     panel.get_by_label("方向").select_option("downstream")
     ready(panel)
-    expect(panel.locator(".ck-map svg path[marker-end]").first).to_be_attached()
-    view = panel.locator(".ck-map-scroll")
-    view.scroll_into_view_if_needed()
-    origin = view.locator("button[aria-current=true]")
-    start = origin.bounding_box()
-    bounds = view.bounding_box()
-    page.mouse.move(bounds["x"] + 12, bounds["y"] + 12)
+    panel.get_by_role("button",name="顺序布局").click()
+    view=panel.locator(".cx-map")
+    expect(view).to_have_attribute("data-layout","sequence")
+    def bitmap():
+        page.wait_for_timeout(180)
+        return view.evaluate("el=>el.toDataURL()")
+    start=bitmap()
+    bounds=view.bounding_box()
+    page.mouse.move(bounds["x"]+12,bounds["y"]+12)
     page.mouse.down()
-    page.mouse.move(bounds["x"] + 72, bounds["y"] + 60, steps=8)
+    page.mouse.move(bounds["x"]+72,bounds["y"]+60,steps=8)
     page.mouse.up()
-    assert origin.bounding_box()["x"] > start["x"] + 50
-    panel.get_by_role("button", name="放大图谱").click()
-    reset = panel.get_by_role("button", name="重置图谱比例")
-    expect(reset).to_have_text("120%")
-    reset.click()
-    assert abs(origin.bounding_box()["x"] - start["x"]) < 1
-    target = panel.locator(".ck-map button[aria-current=false]").first
-    symbol = target.get_attribute("aria-label")
-    assert symbol and symbol != "applyRollback"
-    target.click()
-    expect(panel.locator(".ck-focus strong")).to_have_text(symbol)
-    panel.get_by_role("button", name="返回上个焦点").click()
-    expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
+    assert bitmap()!=start
+    panel.get_by_role("button",name="放大",exact=True).click()
+    assert bitmap()!=start
+    panel.get_by_role("button",name="适应画布").click()
+    assert bitmap()==start
+    point=view.evaluate("""el=>{
+        const c=el.getContext('2d'), pixels=c.getImageData(0,0,el.width,el.height).data
+        for(let i=0;i<pixels.length;i+=4){
+            if(Math.abs(pixels[i]-59)<4&&Math.abs(pixels[i+1]-130)<4&&Math.abs(pixels[i+2]-246)<4&&pixels[i+3]>=70){
+                const x=(i/4%el.width)*el.clientWidth/el.width
+                const y=Math.floor(i/4/el.width)*el.clientHeight/el.height
+                if(y>60&&y<el.clientHeight-72&&x<el.clientWidth-64)return {x,y:y+3}
+            }
+        }
+    }""")
+    assert point
+    view.click(position=point)
     ready(panel)
-    print("PASS downstream graph, depth, pan, zoom, reset, focus and return", flush=True)
+    expect(panel.locator(".ck-snippet")).to_be_visible()
+    panel.locator(".ck-return").click()
+    ready(panel)
+    panel.get_by_role("button",name="浏览器",exact=True).click()
+    panel.locator(".ck-citations button").first.click()
+    ready(panel)
+    expect(panel.locator(".ck-snippet")).to_contain_text("applyRollback")
+    print("PASS downstream graph, depth, pan, zoom, reset, click and return",flush=True)
 
 
 def first_run(page, shots):
     panel = open_workbench(page, shots)
-    panel.get_by_role("button", name="智询 AI", exact=True).click()
+    panel.locator(".ck-assistant").get_by_role("button", name="智询 AI", exact=True).click()
     expect(panel.locator(".ck-native [data-composer-input]").first).to_be_visible(timeout=30_000)
     check_layout(page, panel, shots)
     panel.get_by_role("button", name="项目问答", exact=True).click()
@@ -291,7 +312,7 @@ def first_run(page, shots):
     print("PASS all layouts preserve the active impact chain", flush=True)
     expect(panel.locator(".ck-layer canvas").first).to_be_attached()
     capture(page, shots, "impact")
-    panel.get_by_role("button", name="调用图谱", exact=True).click()
+    panel.get_by_role("button", name="收起检查器", exact=True).click()
     panel.get_by_role("button", name="收起", exact=True).click()
     module_name = "plugin-project/zx-visual-workbench"
     panel.get_by_label("筛选模块").fill(module_name)
@@ -303,7 +324,7 @@ def first_run(page, shots):
     panel.get_by_label("搜索代码").fill("loadSessionWorkbench")
     panel.get_by_role("button", name="检索", exact=True).click()
     ready(panel)
-    expect(panel.locator(".ck-focus strong")).to_have_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-citations")).to_contain_text("loadSessionWorkbench")
     expect(panel.locator(".ck-scope")).to_contain_text(module_name)
     refs = panel.locator(".ck-citation small").all_text_contents()
     assert refs and all(ref.startswith(module_name + "/src/") for ref in refs)
@@ -313,7 +334,7 @@ def first_run(page, shots):
     panel.get_by_role("button", name=question).click()
     ready(panel)
     expect(panel.locator(".ck-answer-text")).to_contain_text("loadSessionWorkbench")
-    expect(panel.locator(".ck-focus strong")).to_have_text("loadSessionWorkbench")
+    expect(panel.locator(".ck-citations")).to_contain_text("loadSessionWorkbench")
     capture(page, shots, "answer")
     panel.locator(".ck-citations").get_by_role("button", name=re.compile("loadSessionWorkbench")).click()
     expect(panel.locator(".ck-snippet")).to_contain_text("stored.revisionId !== revisionId")
@@ -331,7 +352,8 @@ def first_run(page, shots):
     ready(panel)
     expect(panel.get_by_text(title)).to_have_count(0)
     server.click()
-    expect(panel.locator(".ck-focus strong")).to_have_text("applyRollback")
+    expect(panel.locator(".ck-citations")).to_contain_text("applyRollback")
+    ready(panel)
     check_graph(page, panel)
     capture(page, shots, "server")
     panel.get_by_role("button", name="修改影响", exact=True).click()
@@ -340,10 +362,11 @@ def first_run(page, shots):
     panel.locator(".ck-review button").first.click()
     expect(panel.locator(".ck-line-hit")).to_contain_text("configuration.applyRollback")
     capture(page, shots, "review")
-    panel.get_by_role("button", name="返回上个焦点").click()
+    panel.locator(".ck-return").click()
     ready(panel)
     panel.locator(".ck-citations").get_by_role("button", name=re.compile("applyRollback")).click()
     expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
+    panel.locator(".cx-header [aria-label=设置]").click()
     panel.get_by_role("button", name="检查更新").click()
     ready(panel)
     expect(panel.locator(".ck-snippet")).to_contain_text("configuration-artifact-changed")
@@ -363,23 +386,24 @@ def second_run(page, shots):
     panel = open_workbench(page)
     panel.get_by_role("button", name=question).click()
     ready(panel)
-    panel.get_by_role("button", name="智询 AI",exact=True).click()
+    panel.locator(".ck-assistant").get_by_role("button", name="智询 AI",exact=True).click()
     panel.get_by_text("查看将提供给 AI 的依据",exact=True).click()
     expect(panel.locator(".ck-context")).to_contain_text("调用链")
     panel.get_by_role("button", name="把当前依据填入草稿").click()
     draft = panel.locator("[data-composer-input][contenteditable=true]:visible").first
     expect(draft).to_contain_text(question)
     original = draft.element_handle()
-    panel.get_by_role("button", name="侧栏移到右侧").click()
+    panel.locator(".cx-header [aria-label=设置]").click()
+    panel.get_by_role("button", name="侧栏移到左侧").click()
     panel.get_by_role("button", name="收起侧栏").click()
     expect(panel.locator(".ck-assistant")).to_be_hidden()
-    panel.get_by_role("button", name="展开侧栏").click()
+    panel.locator(".cx-ai").click()
     panel.get_by_role("button", name="项目问答", exact=True).click()
-    panel.get_by_role("button", name="智询 AI", exact=True).click()
+    panel.locator(".ck-assistant").get_by_role("button", name="智询 AI", exact=True).click()
     expect(draft).to_contain_text(question)
     assert draft.evaluate("(el, old) => el === old", original)
     area = panel.locator(".ck-assistant").bounding_box()
-    assert area["x"] > panel.locator(".ck-map-scroll").bounding_box()["x"]
+    assert area["x"] < panel.locator(".cx-map").bounding_box()["x"]
     # The editable content can be taller than its scrollport. Its card and
     # controls must fit, and the final line must be reachable by scrolling.
     card = panel.locator(".ck-native [data-composer-card]:visible").first
@@ -396,8 +420,7 @@ def second_run(page, shots):
     }""")
     capture(page, shots, "native-draft")
     page.emulate_media(color_scheme="dark")
-    expect(panel.locator(".ck-map-scroll")).to_have_attribute("data-graph-theme", "dark")
-    check_theme(panel.locator(".ck-map-scroll"), "dark")
+    expect(panel.locator(".cx-map")).to_have_attribute("data-graph-theme", "dark")
     capture(page, shots, "native-draft-dark")
     page.emulate_media(color_scheme="light")
     before = draft.inner_text()

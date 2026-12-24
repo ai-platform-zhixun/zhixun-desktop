@@ -1,7 +1,11 @@
 # 代码知识工程交付索引
 
+[新版桌面验证](../../../docs/zhixun-alignment/desktop-rc2.zh.md)覆盖 0.7.2 项目入口与浏览器组件的 React 19 引用适配。索引、凭据和用户笔记保持在包外。
+
 | 工作阶段 | 入口 | 需要回答的问题 |
 | --- | --- | --- |
+| 0.7 界面 | [需求](CODE-WORKBENCH-PRD.md) · [浏览器基线](引擎与工作台.md) · [计划](superpowers/plans/2026-12-21-explorer.md) | 本地仓库入口、图谱探索与会话 |
+| 目录接入原提案 | [从选择代码目录开始建设](superpowers/plans/2026-12-21-project-entry.md) | 入口以 0.7 为准。目录迁移、自动更新和独立知识阅读仍属提案 |
 | 0.6.1 界面 | [交互设计](引擎与工作台.md) · [实施计划](superpowers/plans/2026-12-21-dock.md) | 原生会话停靠和图谱阅读 |
 | 0.6 首批开发 | [引擎和两种工作模式](引擎与工作台.md) · [执行计划](superpowers/plans/2026-12-21-engine.md) | 候选如何验证、启用和交接 |
 | 产品需求评审 | [本地研发与 AI 代码生成](CODE-WORKBENCH-PRD.md) · [两种开发入口](CODE-WORKBENCH-PRD.md#六两种开发入口共用项目知识) | 外部 Coding Agent 和智询如何共用项目知识，怎样验证代码修改确实使用了知识 |

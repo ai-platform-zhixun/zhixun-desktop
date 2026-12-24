@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for research-edition.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/research-edition.md
+/standalone-windows-research-edition:
+  en: 168c48013b5a70bc
+  zh: 5043631929ea2533
+/standalone-windows-research-edition/scope-and-acceptance:
+  en: a3474d9fd5aefcd7
+  zh: e196d5c8cf4f175c
+/standalone-windows-research-edition/building-and-upgrading:
+  en: 3b8be1c4f45a53db
+  zh: c6e58ace8e493b65
+/standalone-windows-research-edition/verification:
+  en: 00c07eaf309793bb
+  zh: ec7f7f3ad0cc09a2

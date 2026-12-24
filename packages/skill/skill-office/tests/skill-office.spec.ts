@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -20,13 +20,12 @@ const workspacePython = 'Follow an explicit user or applicable AGENTS.md require
 const names = ['office', 'office-docx', 'office-pptx', 'office-xlsx']
 
 describe('bundled Office skills', () => {
-  it('keeps the unified Office workflow and format references within their context budgets', async () => {
+  it('keeps the description and the complete body within the context budgets', async () => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillOffice)
-      const catalog = await ctx.skills.list()
-      expect(catalog.map(skill => skill.name)).toEqual(names)
+      expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(names)
       const route = (await ctx.skills.get('office'))!
       expect(route.description).toMatch(/Word, Excel, PowerPoint and PDF/)
       expect(route.content).toContain('absolute `officeGuide` path')
@@ -37,16 +36,21 @@ describe('bundled Office skills', () => {
       expect(route.content).toContain('For ordinary text and cell value edits')
       expect(route.content).not.toMatch(/Load `office-(?:docx|pptx|xlsx)`/u)
       expect(Math.ceil(route.description.length / 4)).toBeLessThanOrEqual(50)
-      expect(Math.ceil(route.content.length / 4)).toBeLessThanOrEqual(1200)
-      for (const [name, previousTokens] of [['office-docx', 1688], ['office-pptx', 1879], ['office-xlsx', 2330]] as const) {
-        const skill = (await ctx.skills.get(name))!
-        expect(Math.ceil(skill.content.length / 4)).toBeLessThanOrEqual(Math.floor(previousTokens * 0.7))
-        expect(skill.content).not.toMatch(/read_image/)
-        expect(skill.content).not.toContain('dsoffice')
-        expect(skill.content).toContain('`office_render`')
-        expect(skill.content).toContain('"Content and structure checks passed; visual inspection was not completed." or "内容与结构检查通过；视觉检查未完成。"')
-      }
     } finally { await ctx.fiber.dispose() }
+    for (const pythonEnvironment of ['workspace-dependencies', 'user'] as const) {
+      const scoped = new Context()
+      try {
+        await scoped.plugin(SkillRegistry)
+        await scoped.plugin(SkillOffice, { pythonEnvironment })
+        const content = (await scoped.skills.get('office'))!.content
+        expect(Math.ceil(content.length / 4), pythonEnvironment).toBeLessThanOrEqual(350)
+      } finally { await scoped.fiber.dispose() }
+    }
+  })
+
+  it('packages the Office entry and the three document workflows', async () => {
+    expect(await readdir(assets)).toEqual(names)
+    expect(await readdir(join(assets, 'office'))).toEqual(['SKILL.md'])
   })
 
   it('loads each packaged body and removes all candidates on disposal', async () => {
@@ -63,8 +67,7 @@ describe('bundled Office skills', () => {
         expect(loaded?.resourceBase).toEqual({ kind: 'directory', path: join(assets, skill.name).split(sep).join('/') })
         const raw = await readFile(join(assets, skill.name, 'SKILL.md'), 'utf8')
         const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
-        const expected = skill.name === 'office' ? body : `${body}\n\n## Python environment\n\n${workspacePython}`
-        expect(loaded?.content).toBe(expected)
+        expect(loaded?.content).toBe(`${body}\n\n## Python environment\n\n${workspacePython}`)
       }
       await fiber.dispose()
       expect(await ctx.skills.list()).toEqual([])
@@ -109,9 +112,9 @@ describe('bundled Office skills', () => {
       await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
       await ctx.loader.await()
       expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(names)
-      const loaded = await ctx.skills.get('office-xlsx')
-      expect(loaded?.resourceBase).toEqual({ kind: 'directory', path: join(external, 'office-xlsx').split(sep).join('/') })
-      const raw = await readFile(join(external, 'office-xlsx', 'SKILL.md'), 'utf8')
+      const loaded = await ctx.skills.get('office')
+      expect(loaded?.resourceBase).toEqual({ kind: 'directory', path: join(external, 'office').split(sep).join('/') })
+      const raw = await readFile(join(external, 'office', 'SKILL.md'), 'utf8')
       const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim()
       expect(loaded?.content).toBe(`${body}\n\n## Python environment\n\n${workspacePython}`)
     } finally {
@@ -124,17 +127,14 @@ describe('bundled Office skills', () => {
     ['defaults to', undefined, workspacePython],
     ['accepts', 'user', userPython],
     ['accepts', 'workspace-dependencies', workspacePython],
-  ] as const)('%s the %s Python environment for Python workflows only', async (_verb, pythonEnvironment, section) => {
+  ] as const)('%s the %s Python environment at the end of the office skill', async (_verb, pythonEnvironment, section) => {
     const ctx = new Context()
     try {
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillOffice, pythonEnvironment === undefined ? {} : { pythonEnvironment })
-      for (const name of ['office-docx', 'office-pptx', 'office-xlsx']) {
-        const content = (await ctx.skills.get(name))!.content
-        expect(content).toContain(`\n\n## Python environment\n\n${section}`)
-        expect(content).not.toContain(section === userPython ? workspacePython : userPython)
-      }
-      expect((await ctx.skills.get('office'))!.content).not.toContain('## Python environment')
+      const content = (await ctx.skills.get('office'))!.content
+      expect(content.endsWith(`\n\n## Python environment\n\n${section}`)).toBe(true)
+      expect(content).not.toContain(section === userPython ? workspacePython : userPython)
     } finally { await ctx.fiber.dispose() }
   })
 
@@ -152,10 +152,10 @@ describe('bundled Office skills', () => {
     try {
       await cp(assets, root, { recursive: true })
       const body = '# Office instructions\n\ndescription: instruction text'
-      await writeFile(join(root, 'office-docx', 'SKILL.md'), `---\n${header}\n---\n\n${body}\n`.replaceAll('\n', newline))
+      await writeFile(join(root, 'office', 'SKILL.md'), `---\n${header}\n---\n\n${body}\n`.replaceAll('\n', newline))
       await ctx.plugin(SkillRegistry)
       await ctx.plugin(SkillOffice, { assetRoot: root })
-      const skill = await ctx.skills.get('office-docx')
+      const skill = await ctx.skills.get('office')
       expect(skill?.description).toBe(description)
       expect(skill?.content).toBe(`${body.replaceAll('\n', newline)}\n\n## Python environment\n\n${workspacePython}`)
     } finally {
@@ -183,42 +183,40 @@ describe('bundled Office skills', () => {
       ctx.logger.exporter({ levels: { default: 2 }, export: ({ type, args }) => { if (type === 'warn') warnings.push(String(args[0])) } })
       await ctx.plugin(SkillRegistry)
       await cp(assets, root, { recursive: true })
-      const docx = join(root, 'office-docx', 'SKILL.md')
-      const original = await readFile(docx, 'utf8')
-      const remaining = names.filter(name => name !== 'office-docx')
+      const skillFile = join(root, 'office', 'SKILL.md')
+      const original = await readFile(skillFile, 'utf8')
       const catalog = async () => {
         const snapshot = await ctx.skills.snapshot()
         return { complete: snapshot.complete, names: snapshot.skills.map(skill => skill.name) }
       }
-      await rm(docx)
+      await rm(skillFile)
       let fiber = await ctx.plugin(SkillOffice, { assetRoot: root })
-      expect(await catalog()).toEqual({ complete: true, names: remaining })
-      expect((await ctx.skills.get('office-xlsx'))?.content).toContain('openpyxl')
-      expect(warnings).toEqual([expect.stringMatching(/^skill-office: skill "office-docx" is unavailable: Error: ENOENT.*SKILL\.md/u)])
+      expect(await catalog()).toEqual({ complete: true, names: names.slice(1) })
+      expect(warnings).toEqual([expect.stringMatching(/^skill-office: skill "office" is unavailable: Error: ENOENT.*SKILL\.md/u)])
       await fiber.dispose()
       const invalid: [content: string, failure: string][] = [
         ['# Missing frontmatter\ndescription: body text\n', 'has no YAML frontmatter'],
-        ...['', 'null', 'scalar', 'name: office-docx', 'description: 3', 'description: ""']
+        ...['', 'null', 'scalar', 'name: office', 'description: 3', 'description: ""']
           .map((header): [string, string] => [`---\n${header}\n---\n# Instructions\n`, 'has no description']),
         // YAML parse errors carry their own codes; they persist like other invalid metadata.
         ['---\ndescription: [unclosed\n---\n# Instructions\n', 'YAMLParseError'],
       ]
       for (const [content, failure] of invalid) {
-        await writeFile(docx, content)
+        await writeFile(skillFile, content)
         fiber = await ctx.plugin(SkillOffice, { assetRoot: root })
-        expect(await catalog()).toEqual({ complete: true, names: remaining })
+        expect(await catalog()).toEqual({ complete: true, names: names.slice(1) })
         expect(warnings.at(-1)).toContain(failure)
         await fiber.dispose()
       }
-      await writeFile(docx, original)
+      await writeFile(skillFile, original)
       const registerProvider = vi.spyOn(ctx.skills, 'registerProvider')
       await ctx.plugin(SkillOffice, { assetRoot: root })
       expect(await catalog()).toEqual({ complete: true, names })
       const reported = warnings.length
-      await rm(docx)
-      expect(await ctx.skills.get('office-docx')).toBeUndefined()
+      await rm(skillFile)
+      expect(await ctx.skills.get('office')).toBeUndefined()
       expect(warnings).toHaveLength(reported + 1)
-      expect(await catalog()).toEqual({ complete: true, names: remaining })
+      expect(await catalog()).toEqual({ complete: true, names: names.slice(1) })
       expect(warnings).toHaveLength(reported + 1)
       const provider = registerProvider.mock.calls[0]![0]({ signal: new AbortController().signal, invalidate: () => {} })
       await expect(provider.list({ signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' })
@@ -237,11 +235,11 @@ describe('bundled Office skills', () => {
       await cp(assets, root, { recursive: true })
       await ctx.plugin(SkillOffice, { assetRoot: root })
       expect((await ctx.skills.snapshot()).complete).toBe(true)
-      await writeFile(join(root, 'office-docx', 'SKILL.md'), '---\ndescription: [unclosed\n---\n# Instructions\n')
-      expect(await ctx.skills.get('office-docx')).toBeUndefined()
+      await writeFile(join(root, 'office', 'SKILL.md'), '---\ndescription: [unclosed\n---\n# Instructions\n')
+      expect(await ctx.skills.get('office')).toBeUndefined()
       const snapshot = await ctx.skills.snapshot()
       expect({ complete: snapshot.complete, names: snapshot.skills.map(skill => skill.name) })
-        .toEqual({ complete: true, names: names.filter(name => name !== 'office-docx') })
+        .toEqual({ complete: true, names: names.slice(1) })
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
@@ -257,28 +255,28 @@ describe('bundled Office skills', () => {
     try {
       await ctx.plugin(SkillRegistry)
       await cp(assets, root, { recursive: true })
-      const docx = join(root, 'office-docx', 'SKILL.md')
+      const skillFile = join(root, 'office', 'SKILL.md')
       const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
       const read = vi.mocked(readFile)
       let failRead = true
       try {
-        read.mockImplementation((path, options) => path === docx && failRead
+        read.mockImplementation((path, options) => path === skillFile && failRead
           // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Exercise primitive read failures.
           ? Promise.reject(error) : actual.readFile(path, options))
         await ctx.plugin(SkillOffice, { assetRoot: root })
         const incomplete = await ctx.skills.snapshot()
         expect({ complete: incomplete.complete, names: incomplete.skills.map(skill => skill.name) })
-          .toEqual({ complete: false, names: names.filter(name => name !== 'office-docx') })
+          .toEqual({ complete: false, names: names.slice(1) })
         failRead = false
         const recovered = await ctx.skills.snapshot()
         expect({ complete: recovered.complete, names: recovered.skills.map(skill => skill.name) })
           .toEqual({ complete: true, names })
         failRead = true
-        await expect(ctx.skills.get('office-docx')).rejects.toBe(error)
+        await expect(ctx.skills.get('office')).rejects.toBe(error)
       } finally {
         read.mockReset()
       }
-      expect((await ctx.skills.get('office-docx'))?.content).toContain('python-docx')
+      expect((await ctx.skills.get('office'))?.content).toContain('# Office tasks')
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
@@ -291,23 +289,23 @@ describe('bundled Office skills', () => {
     try {
       await ctx.plugin(SkillRegistry)
       await cp(assets, root, { recursive: true })
-      const docx = join(root, 'office-docx', 'SKILL.md')
-      const original = await readFile(docx, 'utf8')
+      const skillFile = join(root, 'office', 'SKILL.md')
+      const original = await readFile(skillFile, 'utf8')
       const catalog = async () => {
         const snapshot = await ctx.skills.snapshot()
         return { complete: snapshot.complete, names: snapshot.skills.map(skill => skill.name) }
       }
-      await rm(docx)
+      await rm(skillFile)
       // Reading a directory fails with EISDIR, standing in for a lock or permission error.
-      await mkdir(docx)
+      await mkdir(skillFile)
       await ctx.plugin(SkillOffice, { assetRoot: root })
-      expect(await catalog()).toEqual({ complete: false, names: names.filter(name => name !== 'office-docx') })
-      await rm(docx, { recursive: true })
-      await writeFile(docx, original)
+      expect(await catalog()).toEqual({ complete: false, names: names.slice(1) })
+      await rm(skillFile, { recursive: true })
+      await writeFile(skillFile, original)
       expect(await catalog()).toEqual({ complete: true, names })
-      await rm(docx)
-      await mkdir(docx)
-      await expect(ctx.skills.get('office-docx')).rejects.toMatchObject({ code: 'EISDIR' })
+      await rm(skillFile)
+      await mkdir(skillFile)
+      await expect(ctx.skills.get('office')).rejects.toMatchObject({ code: 'EISDIR' })
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
@@ -320,18 +318,13 @@ it('directs Office operations to dedicated tools without executable paths', asyn
   try {
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillOffice)
-    for (const name of names) {
-      const content = (await ctx.skills.get(name))!.content
-      expect(content).toContain('If `office_render`, `office_convert`, or `office_recalculate` is not in your tools, load `office` with `skill`; they appear next step.')
-      expect(content).not.toMatch(
-        /operation:|`office` tool|office-render|office-recalculate|office-export-pdf|LibreOffice Kit CLI|--output-dir|"<node>"/u,
-      )
-    }
     const route = (await ctx.skills.get('office'))!.content
-    for (const instruction of ['`office_render`', '`office_recalculate`', '`office_convert` with `format`', '`format: "xlsx"` or `"ods"`']) expect(route).toContain(instruction)
-    expect((await ctx.skills.get('office-xlsx'))!.content).toContain('`office_recalculate` with `format: "xlsx"`')
-    for (const [format, legacy, library] of [['docx', 'doc', 'python-docx'], ['xlsx', 'xls', 'openpyxl'], ['pptx', 'ppt', 'python-pptx']]) {
-      expect((await ctx.skills.get(`office-${format}`))!.content).toContain(`${library} cannot read legacy \`.${legacy}\` files. Use \`office_convert\` with \`format: "${format}"\`, copy the result into the workspace, then edit the copy.`)
-    }
+    expect(route).toContain('`document_render`, `document_convert`, and `document_recalculate` become available on the next step; if one is missing later, load `office` again.')
+    expect(route).toContain('Bundled Python includes `pypdf` for existing PDFs.')
+    expect(route).toContain('python-docx, python-pptx, and openpyxl cannot open legacy `.doc`, `.ppt`, or `.xls` files; convert them with `document_convert` first.')
+    expect(route).toContain('openpyxl writes formulas without calculated values; use `document_recalculate` when results must show.')
+    expect(route).not.toMatch(
+      /operation:|`office` tool|office-render|office-recalculate|office-export-pdf|LibreOffice Kit CLI|--output-dir|"<node>"|`[a-z]+\.md`/u,
+    )
   } finally { await ctx.fiber.dispose() }
 })

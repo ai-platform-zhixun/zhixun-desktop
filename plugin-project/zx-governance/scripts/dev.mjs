@@ -59,7 +59,9 @@ export async function preview(directory,profile,port=0,fixture){
         let body=''
         req.setEncoding('utf8')
         for await(const chunk of req){body+=chunk;if(body.length>500000){res.writeHead(413).end();return}}
-        const response=await handler.fetch(new Request(url,{method:'POST',headers:{'content-type':req.headers['content-type']??''},body}))
+        const abort=new AbortController()
+        res.once('close',()=>{if(!res.writableEnded)abort.abort()})
+        const response=await handler.fetch(new Request(url,{method:'POST',signal:abort.signal,headers:{'content-type':req.headers['content-type']??''},body}))
         res.writeHead(response.status,{'content-type':'application/json'}).end(await response.text())
       }else res.writeHead(404).end()
     }catch{res.writeHead(500).end()}

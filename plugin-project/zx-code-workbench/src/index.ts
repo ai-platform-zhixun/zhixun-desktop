@@ -26,7 +26,14 @@ export function apply(ctx: Context, config: HostConfig = {}) {
   const storage = config.storageDir ?? process.env.ZX_CODE_WORKBENCH_STORAGE
     ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'zx-code-workbench', 'knowledge')
   const home = join(process.env.DSH_HOME || join(homedir(),'.dsh'),'zx-code-workbench','sessions')
-  const service = projectCatalog(configuredRoots(config), storage, conversations(ctx,home))
+  // Explicit deployment allowlists take precedence over workspace selection.
+  const fixed=config.projects!==undefined || config.repoRoot!==undefined ||
+    process.env.ZX_CODE_WORKBENCH_PROJECTS!==undefined || process.env.ZX_CODE_WORKBENCH_REPO!==undefined
+  const resolveWorkspace=(id:string)=>{
+    const registry=ctx.get('workspaceRegistry') as {get(id:string):{path:string}|undefined}|undefined
+    return registry?.get(id)?.path
+  }
+  const service = projectCatalog(configuredRoots(config), storage, conversations(ctx,home),fixed?undefined:resolveWorkspace)
   const lifetime = new AbortController()
   function json(value: unknown, status = 200) {
     return Response.json(value, { status, headers: { 'cache-control': 'no-store' } })

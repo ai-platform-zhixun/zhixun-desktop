@@ -168,7 +168,7 @@ export async function publishIndex(index: Index, root:string, dir:string, active
     symbols:Array.from(index.symbols.values()),
     calls:Array.from(index.calls,([uid,links]) => [uid,Array.from(links.outgoing)]).filter(([,targets])=>targets!.length)})
   const digest = createHash('sha256').update(graph).digest('hex')
-  const pointer = JSON.stringify({schema:1,format:4,pipeline:engines.pipeline,sourceHash:index.generation,projectId,generation,name,sha256:digest},null,2)
+  const pointer = JSON.stringify({schema:1,format:4,pipeline:engines.pipeline,sourceHash:index.generation,projectId,generation,name,sha256:digest,metrics:{files:index.files,symbols:index.symbols.size,calls:index.callCount}},null,2)
   const current = join(dir,'current.json')
   const prior = await lstat(current).catch((e:NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') throw e })
   if (prior && (!prior.isFile() || prior.isSymbolicLink() || prior.size > 4096 ||

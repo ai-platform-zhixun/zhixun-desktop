@@ -9,7 +9,7 @@ export const PERSONAL_SETTINGS: readonly string[] = [
 ]
 const SETTINGS_WRITES = new Set(['settings/update', 'settings/replace', 'settings/mutate'])
 const MANAGED_ACTIONS = new Set([
-  'settings/openSettingsDocument', 'session/selectModel', 'session/initializeDefaultModel', 'agentPresets/select',
+  'settings/openSettingsDocument', 'session/selectModel', 'session/initializeDefaultModel', 'models/initializeDefaultModel', 'agentPresets/select',
 ])
 /** Admit personal preferences and reject plugin management on the Desktop Host.
  * @param ctx The running Desktop Host context.

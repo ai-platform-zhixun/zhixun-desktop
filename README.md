@@ -1,24 +1,17 @@
-# 智询桌面客户端 · DCE SUPER HARNESS
+# Zhixun Desktop · DCE SUPER HARNESS
 
-本仓库用于智询 Windows x64 桌面客户端的开发、调试和离线打包，包含 Electron 客户端、桌面宿主及侧栏、上下文、技能管理、记忆管理四个预装插件。
+English | [中文](README.zh.md)
 
-## 开发与预览
+This Windows x64 development branch targets the same DSH 0.3.0-rc.2 tree as Web release-0.0.1. See the [migration record](docs/zhixun-alignment/desktop-rc2.md) for verification and outstanding checks. The installed version remains unchanged.
 
-- [开发与交付指南](README.zhixun.md)说明依赖准备、编译、调试及安装包验收。
-- [Windows 打包说明](apps/desktop/packaging/README.zh.md)说明安装包与运行时的构建方式。
-- 生成 Windows 安装包后，双击 [preview.cmd](preview.cmd)，选择 `1 启动`，预览当前工作区生成的安装包。
+## Development and preview
 
-## 源码位置
+The [development guide](README.zhixun.md) covers local dependencies, debugging and packaging. The [Windows build guide](apps/desktop/packaging/README.md) describes runtime assembly. Once an installer is available, open [preview.cmd](preview.cmd) and select option 1.
 
-| 目录 | 内容 |
-| --- | --- |
-| [apps/desktop](apps/desktop/) | Electron 桌面端和 Windows 打包 |
-| [apps/desktop-host](apps/desktop-host/) | 桌面宿主 |
-| [packages](packages/) | 宿主共用模块 |
-| [plugin-project](plugin-project/) | 四个预装插件及后续插件工程 |
+## Source and packages
 
-插件源码位于各工程的 `src/`，离线 `.tgz` 归档生成到各自的 `release/`。安装包生成到 `dist/dce-super-harness/`。实际预装的插件版本见 [Windows 预装清单](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)。
+[Desktop](apps/desktop/) contains Electron and packaging. [Desktop Host](apps/desktop-host/) and the [shared packages](packages/) run the application. The [plugin projects](plugin-project/) provide local extensions. Link the shared Office project before building. The [pilot manifest](apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json) pins six plugins. Their offline archives live under each project's `release/` directory.
 
-## 上游与许可证
+## License
 
-智询基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 构建。项目许可见 [LICENSE](LICENSE)，第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Based on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -12,10 +12,10 @@ test('gallery examples bundle light and dark offline PNGs at the same declared a
     bundle: true, format: 'esm', write: false,
   })
   const { galleryExamples } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
-  assert.equal(galleryExamples.length, 16)
-  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 16)
+  assert.equal(galleryExamples.length, 17)
+  assert.equal(new Set(galleryExamples.map(example => example.id)).size, 17)
   assert.deepEqual(new Set(galleryExamples.map(example => example.category)), new Set(['people', 'business', 'project', 'overview', 'compare', 'mix', 'delivery', 'workforce']))
-  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 12)
+  assert.equal(galleryExamples.filter(example => example.kind === 'template').length, 13)
   const portraits = galleryExamples.filter(example => example.ratio < 1 / 1.2)
   assert.deepEqual(portraits.map(entry => entry.id), ['demo-sales-review'])
   const images = new Set()
@@ -37,5 +37,5 @@ test('gallery examples bundle light and dark offline PNGs at the same declared a
     assert.deepEqual(dimensions[0], dimensions[1])
     assert.equal(example.sessionId, example.kind === 'own' ? `${example.category}-session` : undefined)
   }
-  assert.equal(images.size, 32)
+  assert.equal(images.size, galleryExamples.length * 2)
 })

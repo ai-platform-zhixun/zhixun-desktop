@@ -37,7 +37,7 @@ test('the narrow component picker supports keyboard tabs, purpose search, previe
     bundle: true,
     jsx: 'automatic',
     write: false,
-    nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths: [join(modules, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
   })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath })

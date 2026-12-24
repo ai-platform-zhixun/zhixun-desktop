@@ -1,8 +1,8 @@
 /** General Settings row for the page the client opens at startup. */
 
-import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives'
+import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { WorkspaceKey } from '../locales.ts'
 import type { StartupSession } from './startup-session.ts'

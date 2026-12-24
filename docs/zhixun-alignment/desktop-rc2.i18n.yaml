@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for desktop-rc2.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/desktop-rc2.md
+/zhixun-desktop-migration-to-the-web-base:
+  en: 58d0053c6ff39949
+  zh: 3cef614bfcad7548
+/zhixun-desktop-migration-to-the-web-base/compare-and-recover:
+  en: 8be7e553298c232e
+  zh: 647b5b3b03197ef9
+/zhixun-desktop-migration-to-the-web-base/scope-and-acceptance:
+  en: fe63793184a71827
+  zh: a7d8d760f1a4a8a2
+/zhixun-desktop-migration-to-the-web-base/windows-verification:
+  en: 28d441a67b78282b
+  zh: 5d2d30133605e021
+/zhixun-desktop-migration-to-the-web-base/integrated-preview-variants:
+  en: 1899d2b2ab415f6a
+  zh: 4c105f40d198b729
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression:
+  en: c1fcbb9ad2ea9355
+  zh: 4838949d9dca8a7f
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression/desktop-plugin-activation:
+  en: ce41007066ed1162
+  zh: ac8fb64b93f76d6d
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression/office-editor-and-recovery:
+  en: 84484bdbb2e0807a
+  zh: 7a87c8baad48c113
+/zhixun-desktop-migration-to-the-web-base/host-and-browser-regression/workbench-isolation:
+  en: dcd61891703fde7c
+  zh: 3f4d2d3f7ee7404e
+/zhixun-desktop-migration-to-the-web-base/windows-x64-candidate-on-2026-12-23:
+  en: b253794b53131040
+  zh: b1756fc84697411d
+/zhixun-desktop-migration-to-the-web-base/f098-connection-attribution-and-f295-configuration-policy-on-2026-12-23:
+  en: d1c91abebb8a2b69
+  zh: fe1e12dd27e740c9
+/zhixun-desktop-migration-to-the-web-base/targeted-desktop-checks-on-2026-12-23-historical-results:
+  en: 081f86b4bea86c10
+  zh: cb46f73c99764557
+/zhixun-desktop-migration-to-the-web-base/desktop-review-on-2026-12-23-previous-round-retained-for-comparison:
+  en: 3a62b7885e8727da
+  zh: 83226a96ff5f391a
+/zhixun-desktop-migration-to-the-web-base/earlier-acceptance-results:
+  en: a70f236d05c8c2a6
+  zh: 37708efd819ae040

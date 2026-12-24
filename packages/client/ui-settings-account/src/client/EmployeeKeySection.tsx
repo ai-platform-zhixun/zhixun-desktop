@@ -1,7 +1,7 @@
 /** Employee gateway credential settings for the desktop pilot. */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Button, IconEyeOffOutlineRegular, IconEyeOutlineRegular, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconEyeOffOutlineRegular, IconEyeOutlineRegular, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './AccountSection.module.css'
 
 interface EmployeeKeyInfo {

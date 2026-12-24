@@ -11,9 +11,9 @@ const require = createRequire(import.meta.url)
 const root = resolve(import.meta.dirname, '..')
 const store = resolve(root, '../../node_modules/.pnpm')
 const esbuild = require(join(store, 'esbuild@0.28.2/node_modules/esbuild/lib/main.js'))
-const reactPath = join(store, 'react@18.3.1/node_modules/react')
+const reactPath = join(store, 'node_modules/react')
 const { createElement } = require(reactPath)
-const { renderToStaticMarkup } = require(join(store, 'react-dom@18.3.1_react@18.3.1/node_modules/react-dom/server'))
+const { renderToStaticMarkup } = require(join(store, 'node_modules/react-dom/server'))
 const work = await mkdtemp(join(tmpdir(), 'zx-draft-composition-'))
 
 let source

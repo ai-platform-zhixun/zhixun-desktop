@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs'
 import { mkdtemp, realpath, rm, rmdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { acceptTestInstaller } from '../../../apps/desktop/scripts/installer-retention.ts'
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 const installer = resolve(process.argv[2] ?? join(repository, 'dist/dce-super-harness/DCE SUPER HARNESS.exe'))
@@ -34,9 +35,9 @@ async function run(file, args, { acceptTrailer = false, ...options } = {}) {
 }
 
 const root = await realpath(repository)
+const installerHash = await hash(installer)
 const temporary = await mkdtemp(join(root, 'zx-m0-runtime-'))
 try {
-  const installerHash = await hash(installer)
   // 7-Zip 'e' extracts only the selected member and ignores its archive directory.
   await run(archiver, ['e', '-y', '-bd', '-o' + temporary, installer, member], { acceptTrailer: true })
   const node = join(temporary, 'node.exe')
@@ -49,3 +50,4 @@ try {
   await rm(join(temporary, 'node.exe'), { force: true })
   await rmdir(temporary)
 }
+await acceptTestInstaller(root, installer, installerHash)

@@ -13,7 +13,7 @@ const themes={
 type Theme=keyof typeof themes
 
 // CSS resolves host preferences and system fallback once for all drawing layers.
-function useGraphTheme(view:React.RefObject<HTMLDivElement>){
+function useGraphTheme(view:React.RefObject<HTMLDivElement | null>){
   const [theme,select]=useState<Theme>('light')
   useLayoutEffect(()=>{
     const element=view.current!
@@ -71,7 +71,7 @@ type Scene = ReturnType<typeof layout>
 function Layer({scene,width,height,theme}:{scene:Scene;width:number;height:number;theme:Theme}){
   const area=useRef<HTMLDivElement>(null)
   const backdrop=useRef<HTMLCanvasElement>(null)
-  const renderer=useRef<Sigma>()
+  const renderer=useRef<Sigma | undefined>(undefined)
   const {network}=scene
   useLayoutEffect(()=>{
     if(!width||!height)return
@@ -142,7 +142,7 @@ export function Graph({graph,background,path=emptyPath,onFocus,mode,changeMode,c
   const [wide,expand]=useState(false),[local,limit]=useState(false)
   const [query,search]=useState(''),[hover,point]=useState<CodeSymbol>()
   const [size,resize]=useState({width:0,height:0})
-  const view=useRef<HTMLDivElement>(null),drag=useRef<Point>()
+  const view=useRef<HTMLDivElement>(null),drag=useRef<Point | undefined>(undefined)
   const theme=useGraphTheme(view)
   const marker=useId().replace(/:/g,'')
   const context=local||mode==='ripple'?graph:background

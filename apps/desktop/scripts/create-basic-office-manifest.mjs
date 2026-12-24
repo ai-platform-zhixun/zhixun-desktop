@@ -9,13 +9,12 @@ const pluginVersions = new Map([
   ['dsh-worktable', '0.1.12'],
   ['zx-office', '0.21.8'],
   ['dsh-market-pro', '0.1.1'],
-  ['dsh-mnemon', '0.5.45'],
 ])
 const officeVersions = new Map([
-  ['office', '0.1.9'],
-  ['office-docx', '0.1.0'],
-  ['office-pptx', '0.1.0'],
-  ['office-xlsx', '0.1.0'],
+  ['office', '0.1.10'],
+  ['office-docx', '0.1.1'],
+  ['office-pptx', '0.1.1'],
+  ['office-xlsx', '0.1.1'],
 ])
 const assets = fileURLToPath(new URL('../../../packages/skill/skill-office/assets/', import.meta.url))
 

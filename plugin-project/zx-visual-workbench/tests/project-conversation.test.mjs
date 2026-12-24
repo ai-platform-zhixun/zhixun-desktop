@@ -565,7 +565,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     import(pathToFileURL(resolve(root, '../../vendor/cordis/lib/index.js'))),
     import(pathToFileURL(join(core, 'system-prompt/lib/index.js'))),
     import(pathToFileURL(toolsPackage)),
-    import(pathToFileURL(join(core, 'tool-executor-native/lib/index.js'))),
+    import(pathToFileURL(join(core, 'tool-registry-native/lib/index.js'))),
     import(pathToFileURL(join(core, 'scope/lib/index.js'))),
     import(pathToFileURL(llmPackage)),
   ])
@@ -575,6 +575,10 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
   }, execute: async () => 'ok' })
   const signal = new AbortController().signal
   try {
+    for (const name of ['session-data-persisted', 'session-projection']) {
+      await ctx.plugin((await import(pathToFileURL(join(core, '../session', name, 'lib/index.js')))).default)
+    }
+    const { ToolStep } = await import(pathToFileURL(pipelinePackage))
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(Tools)
     await ctx.plugin(Native)
@@ -594,8 +598,17 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     const bound = await store.open('one')
     const galleryState = await gallery.open('首个图表', signal)
     const formerlyQueued = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '将首张卡片改成浅色主题' }] })
+    const emitEvent = (target, session, input) => {
+      const event = { ...input, seq: session.events.length }
+      session.events.push(event)
+      ctx.emit(target, 'session/event', session, event)
+    }
     const makeAgent = async (id, cwd, nextTurn = []) => {
-      const agent = { id, session: { id, header: { cwd } }, inbox: { nextStep: [], nextTurn } }
+      const agent = { id, session: {
+        id, header: { id, cwd }, events: [], inheritedEventCount: 0,
+        readonlyView() { return this },
+        snapshotEvents(from, to) { return this.events.slice(from, to) },
+      }, inbox: { nextStep: [], nextTurn } }
       await ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: owner => {
         agent.ctx = createScope(owner, agent).ctx
         agent.ctx.tools.register(declaration('local_terminal'))
@@ -608,14 +621,14 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     // Native Session creation emits agent/created before attaching workspace membership.
     const creatingGalleryAgent = await makeAgent('native-gallery-creating', galleryPath)
     const normal = await makeAgent('regular-session')
-    const projectToolSet = await ctx.tools.resolve({ agent: project, signal })
-    const galleryToolSet = await ctx.tools.resolve({ agent: galleryAgent, signal })
-    const creatingGalleryToolSet = await ctx.tools.resolve({ agent: creatingGalleryAgent, signal })
-    const normalToolSet = await ctx.tools.resolve({ agent: normal, signal })
-    const projectAssembly = await ctx.systemPrompt.assemble({ scope: project, toolSet: projectToolSet })
-    const galleryAssembly = await ctx.systemPrompt.assemble({ scope: galleryAgent, toolSet: galleryToolSet })
-    const creatingGalleryAssembly = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolSet: creatingGalleryToolSet })
-    const normalAssembly = await ctx.systemPrompt.assemble({ scope: normal, toolSet: normalToolSet })
+    const projectToolSet = ToolStep.capture(ctx.tools, project)
+    const galleryToolSet = ToolStep.capture(ctx.tools, galleryAgent)
+    const creatingGalleryToolSet = ToolStep.capture(ctx.tools, creatingGalleryAgent)
+    const normalToolSet = ToolStep.capture(ctx.tools, normal)
+    const projectAssembly = await ctx.systemPrompt.assemble({ scope: project, toolStep: projectToolSet })
+    const galleryAssembly = await ctx.systemPrompt.assemble({ scope: galleryAgent, toolStep: galleryToolSet })
+    const creatingGalleryAssembly = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolStep: creatingGalleryToolSet })
+    const normalAssembly = await ctx.systemPrompt.assemble({ scope: normal, toolStep: normalToolSet })
     const workbenchTools = ['visual_workbench', 'visual_workbench_catalog']
     assert.deepEqual(projectAssembly.tools.map(tool => tool.name).sort(), workbenchTools)
     const galleryTools = ['ask_user_question', ...workbenchTools]
@@ -651,7 +664,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     })
     try {
       await ctx.tools.execute({ calls: [{ type: 'tool-call', id: 'serialized-design', name: 'visual_workbench', arguments: raw }],
-        agent: galleryAgent, toolSet: galleryToolSet, signal, log: { turn: 1, step: 1 } })
+        agent: galleryAgent, toolStep: galleryToolSet, signal, log: { turn: 1, step: 1 } })
       assert.equal(savedEvents.find(event => event.type === 'tool/call')?.data.arguments, raw)
       assert.deepEqual(received, { kind: 'draft', design })
     } finally { stopWatching() }
@@ -799,7 +812,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-metric-question',
       arguments: supplierQuestion }), undefined)
     assert.equal(gallery.draftProgress(creatingGalleryAgent.session.id).question, '比较哪一个供应商指标？')
-    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
+    emitEvent(creatingTarget, creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
       toolCallId: 'supplier-metric-question', content: [{ type: 'text',
         text: JSON.stringify({ answers: [{ id: 'supplier-metric', selected: ['缺陷率'] }] }) }],
     } } })
@@ -814,7 +827,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.equal(ctx.tools.checkGuards({ name: 'ask_user_question', agent: creatingGalleryAgent, callId: 'supplier-period',
       arguments: { questions: [{ id: 'supplier-period', question: '缺陷率要比较哪一个统计期间？',
         options: [{ label: '本月' }, { label: '本季度' }] }] } }), undefined)
-    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
+    emitEvent(creatingTarget, creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 2, message: {
       toolCallId: 'supplier-period', content: [{ type: 'text',
         text: JSON.stringify({ answers: [{ id: 'supplier-period', selected: [], custom: '最近八周' }] }) }],
     } } })
@@ -825,8 +838,8 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     const warehouseSignal = new AbortController().signal
     const creatingId = creatingGalleryAgent.session.id
     ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: warehouse, turn: 3 })
-    const beforeChoice = await ctx.tools.resolve({ agent: creatingGalleryAgent, signal: warehouseSignal })
-    const promptBefore = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolSet: beforeChoice })
+    const beforeChoice = ToolStep.capture(ctx.tools, creatingGalleryAgent)
+    const promptBefore = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolStep: beforeChoice })
     assert.deepEqual(promptBefore.tools.map(item => item.name), ['ask_user_question'])
     await ctx.waterfall(creatingTarget, 'agent/pre-step', { agent: creatingGalleryAgent, turn: 3, step: 1,
       signal: warehouseSignal, messages: [warehouse], modelSelection }, async () => ({ kind: 'enter', messages: [warehouse] }))
@@ -837,14 +850,14 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     assert.deepEqual(JSON.parse(askCall.arguments).questions[0].options.map(item => item.label), ['全体员工', '只算上岗的'])
     assert.equal(gallery.draftStatus(creatingId), undefined)
     assert.throws(() => gallery.runDraft(creatingId, {}, warehouseSignal, () => assert.fail('unexpected write')))
-    ctx.emit(creatingTarget, 'session/event', creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 3, message: {
+    emitEvent(creatingTarget, creatingGalleryAgent.session, { type: 'tool/result', data: { turn: 3, message: {
       toolCallId: askCall.id, content: [{ type: 'text', text: JSON.stringify({
         answers: [{ id: 'visual-draft-choice', selected: ['只算上岗的'] }],
       }) }],
     } } })
     assert.equal(gallery.draftTurnFor(creatingId).intent.confirmedFocus, '只算上岗的')
-    const afterChoice = await ctx.tools.resolve({ agent: creatingGalleryAgent, signal: warehouseSignal })
-    const promptAfter = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolSet: afterChoice })
+    const afterChoice = ToolStep.capture(ctx.tools, creatingGalleryAgent)
+    const promptAfter = await ctx.systemPrompt.assemble({ scope: creatingGalleryAgent, toolStep: afterChoice })
     assert.ok(promptAfter.tools.some(tool => tool.name === 'visual_workbench'))
     const explore = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '我们托育中心想做点东西，先给我几个方向选，别画。' }] })
     ctx.emit(creatingTarget, 'agent/inbox/claimed', { agent: creatingGalleryAgent, message: explore, turn: 4 })
@@ -888,8 +901,8 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
 
     const consult = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '怎么用这些组件做出差统计？' }] })
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: consult, turn: 4 })
-    const consultToolSet = await ctx.tools.resolve({ agent: galleryAgent, signal })
-    const consultAssembly = await ctx.systemPrompt.assemble({ scope: galleryAgent, toolSet: consultToolSet })
+    const consultToolSet = ToolStep.capture(ctx.tools, galleryAgent)
+    const consultAssembly = await ctx.systemPrompt.assemble({ scope: galleryAgent, toolStep: consultToolSet })
     assert.deepEqual(consultAssembly.tools.map(tool => tool.name), ['visual_workbench_catalog'])
     assert.ok(ctx.tools.checkGuards({ name: 'visual_workbench', agent: galleryAgent }))
 
@@ -934,7 +947,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       const afterSave = await stream()
       assert.equal(afterSave.some(chunk => chunk.type === 'text-delta' && chunk.text.includes('已保存')), saved)
       assert.equal(gallery.draftStatus(galleryAgent.session.id).receipt?.revisionId, saved ? 'saved-single-chart' : undefined)
-      ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
+      emitEvent(galleryTarget, galleryAgent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
     }
 
     const sessionId = galleryAgent.session.id
@@ -946,7 +959,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     await gallery.setDraftTarget(sessionId, first)
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: queued, turn: 3 })
     assert.deepEqual(gallery.draftTurnFor(sessionId).target, second)
-    ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
+    emitEvent(galleryTarget, galleryAgent.session, { type: 'turn/end', data: { turn: 3, reason: { kind: 'completed' } } })
 
     const canvas = { ...second, selectedBlockIds: ['first-card'], blocks: [], sources: [] }
     await gallery.setCanvas(sessionId, canvas)
@@ -958,7 +971,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
     ctx.emit(galleryTarget, 'agent/inbox/inserted', { agent: galleryAgent, message: initial })
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: initial, turn: 4 })
     assert.equal(gallery.turnScopeConflict(sessionId), true)
-    ctx.emit(galleryTarget, 'session/event', galleryAgent.session, { type: 'turn/end', data: { turn: 4, reason: { kind: 'completed' } } })
+    emitEvent(galleryTarget, galleryAgent.session, { type: 'turn/end', data: { turn: 4, reason: { kind: 'completed' } } })
     assert.equal(gallery.turnScopeConflict(sessionId), false)
     assert.equal(gallery.canvasForTurn(sessionId).pageId, 'first')
     // Both native surfaces use the working copy even when the configured provider is unavailable.
@@ -974,8 +987,8 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       const publish = (ids, revision) => store.canvas.prepare(ownerId, doc.id, 'history', 'first', ids,
         { doc, revision, clientId }, 50_000).commit()
       const token = publish([], 1)
-      const tools = await ctx.tools.resolve({ agent, signal })
-      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: tools })
+      const tools = ToolStep.capture(ctx.tools, agent)
+      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolStep: tools })
       const parameters = assembly.tools.find(tool => tool.name === 'visual_workbench').parameters
       assert.deepEqual(parameters.properties.kind.enum, ['edit'])
       assert.ok(parameters.properties.actions)
@@ -1014,7 +1027,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       assert.equal(result.doc.pages[0].blocks[0].props.orientation, 'horizontal')
       assert.equal(result.doc.pages[0].blocks[0].height, 281)
       assert.equal(result.doc.pages[0].blocks[1].props.orientation, undefined)
-      ctx.emit(target, 'session/event', agent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
+      emitEvent(target, agent.session, { type: 'turn/end', data: { turn, reason: { kind: 'completed' } } })
       assert.equal(store.canvas.turn(ownerId), undefined)
       const reviewToken = publish(['first-card'], 2)
       const review = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: '评审一下，先别改' }] })
@@ -1030,7 +1043,7 @@ test('native Agent scope exposes workbench tools only in bound projects and the 
       const checked = await store.canvas.result(ownerId, clientId, reviewToken, undefined, AbortSignal.timeout(500))
       assert.equal(checked.kind, 'review')
       assert.deepEqual(checked.doc, doc)
-      ctx.emit(target, 'session/event', agent.session, { type: 'turn/end', data: { turn: turn + 1, reason: { kind: 'completed' } } })
+      emitEvent(target, agent.session, { type: 'turn/end', data: { turn: turn + 1, reason: { kind: 'completed' } } })
       store.canvas.release(ownerId, clientId)
     }
     ctx.emit(galleryTarget, 'agent/inbox/claimed', { agent: galleryAgent, message: formerlyQueued, turn: 5 })

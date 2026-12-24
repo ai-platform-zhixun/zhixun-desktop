@@ -1,0 +1,400 @@
+# 底座定制清单
+
+[English](base-customizations.md) | 中文
+
+**统一编号。** 下表同时收录历史底座、RC2 新增项与公共办公开发增量。首列编号可用 [维护命令](maintenance.zh.md) 查询适用范围。字段表示核对试点配置，配置表示比对宿主允许和拒绝清单，定位表示只查源码路径和定位词。点号后是行为回归目标，括号内为相关测试文件。实际覆盖和通过情况查[验收记录](verification.zh.md)。
+
+[总目录](README.zh.md) · [台账](customization-ledger.yaml) · [插件能力清单](plugin-capabilities.zh.md) · [宿主接口清单](host-interfaces.zh.md) · [版本](versions.zh.md) · [维护与核查](maintenance.zh.md)
+
+按动作查底座和配套服务。本表记录 DSH 0.2.2-rc.5 上的原行为，独立检出正在适配 0.3.0-rc.2。Web 单独跟踪 release-0.0.1。每行是一处配置、控制条件或需要复核的行为。配置指选值，关闭指停用组件、服务或调用，屏蔽指限制界面或某一入口，修改指改变流程，新增指补充能力，替换指由智询接管。动作描述智询当前做法。没有官方逐行证据时，不能反推原版默认值。
+
+试点补丁按 id 展开。disabled 为 true 表示停用该组件。ui 组件停用仅证明对应入口不装配，后台准入另查 F070 至 F086。带 [deployment] 的字段只记存在性，避免复制环境值。[product] 与 [titles] 表示原文件的身份和标题指令。配置覆盖顺序以实际打包产物复核。F174 至 F178 对照场景匹配结果，仍需核验技能是否已获准。
+
+查法为明细编号 → 原台账编号 → 需求、版本和复验。路径首段为台账中的仓库别名。定位列可在源码内搜索。最后一列的检查动作均为复验要求，实测结论查[验收记录](verification.zh.md)。
+
+## 试点组件启停
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F001 | C01 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-standard.disabled=false` | 启用标准预设，启动后核对实际预设 | 预设装载开关 | 按预设 ID 重放启停值 | 字段 · 枚举新建与恢复会话的预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F002 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-minimal.disabled=true` | 停用精简预设，复查原会话可读 | 预设装载开关 | 按预设 ID 重放启停值 | 字段 · 枚举新建与恢复会话的预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F003 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-ptc.disabled=true` | 停用 PTC，确认不可切入 | 预设装载开关 | 按预设 ID 重放启停值 | 字段 · 枚举新建与恢复会话的预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F004 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `preset-cordis.disabled=true` | 停用 Cordis 预设，复查创建入口 | 预设装载开关 | 按预设 ID 重放启停值 | 字段 · 枚举新建与恢复会话的预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F005 | C01 C03 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `harness-dev-context.disabled=true` | 停用开发上下文，检查提示来源 | 预设装载开关 | 按预设 ID 重放启停值 | 字段 · 枚举新建与恢复会话的预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F295 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `remote-config.disabled=true` | RC2 智询桌面覆盖 Host 默认启用项，阻止启动拉取、重试和定期刷新。冷启动与已有缓存重启均检查服务未注册及目标连接。 | RC2 · 远程配置组件开关 | 按组件 ID 禁用，独立保留 F098 | 字段 · 检查覆盖顺序，捕获启动后配置外连 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F006 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `product-analytics.disabled=true` | 停用产品分析，查启动事件 | 数据采集组件开关 | 映射新版采集入口并维持禁用 | 字段 · 拦截启动和空闲上报 |
+| F007 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `desktop-product-telemetry.disabled=true` | 停用桌面产品遥测，查运行请求 | 数据采集组件开关 | 映射新版采集入口并维持禁用 | 字段 · 拦截启动和空闲上报 |
+| F008 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-telemetry-otel.disabled=true` | 停用会话 OTEL，查新会话导出 | 数据采集组件开关 | 映射新版采集入口并维持禁用 | 字段 · 拦截启动和空闲上报 |
+| F009 | C01 A11 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-session-log.disabled=true` | 不装入会话日志设置页，单独查底层记录 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F010 | C01 D03 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `plugin-manager.disabled=true` | 停用原生插件管理器，核对企业插件仍装配 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F011 | C01 C03 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `tool-plugin-manager.disabled=true` | 不提供通用插件管理工具，查模型工具目录 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F012 | C01 D02 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `plugin-market.disabled=true` | 停用原生市场服务，另验企业市场 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F013 | A02 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-plugin-market.disabled=true` | 不挂载原生市场界面，检查侧栏 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F014 | A02 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-plugin-manager.disabled=true` | 不挂载插件管理界面，检查菜单 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F015 | A02 C01 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `entry-customization.disabled=false` | 保留入口定制组件，实际操作受固定布局限制 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F016 | A08 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-sidebar-browser.disabled=true` | 不挂载侧栏浏览器，另查文件预览及浏览器桥 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F017 | A11 C02 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-models.disabled=true` | 不装入原生模型设置页，查模型选择仍可用 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F018 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-model-selection.disabled=false` | 保留模型选择，核实下一轮调用 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F019 | C01 A03 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-agent-preset.disabled=true` | 不展示预设切换器，另查宿主拒绝 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F020 | C01 A03 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-plan.disabled=true` | 不装入计划界面，勿推断底层执行停用 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F021 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-plugins.disabled=true` | 屏蔽插件设置页，检查设置栏 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F022 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-plugin-inventory.disabled=true` | 屏蔽插件清单设置，另查企业目录 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F023 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-shell.disabled=true` | 屏蔽 Shell 设置，另验命令权限 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F024 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-agent-loop.disabled=true` | 屏蔽执行循环设置，复查受管值 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F025 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-subagent.disabled=true` | 屏蔽子任务设置，另验子任务调用 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F026 | A11 C01 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-web-search.disabled=true` | 屏蔽网页搜索设置，另查检索与网络权限 | 组件装载开关 | 按组件 ID 对照新版注册点 | 字段 · 对比注册表与可见入口，单测直接调用 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+
+## 开发模型目录与协议
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F027 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.displayName=MiMo Token Plan` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F028 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.api=openai-completions` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F029 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.baseURL=[deployment]` | 只核对部署注入与缺失处理，不记录地址和凭据 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F030 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.apiKeyEnv=[deployment]` | 只核对部署注入与缺失处理，不记录地址和凭据 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F031 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.listModelsWithoutKey=true` | 允许无 Key 列目录，调用权限另验 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F032 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.compat.thinkingFormat=deepseek` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F033 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.compat.requiresReasoningContentOnAssistantMessages=true` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F034 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-pro].id=mimo-v2.6-pro` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F035 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-pro].name=MiMo-V2.6-Pro` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F036 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-pro].input=text, image` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F037 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-flash].id=mimo-v2.6-flash` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F038 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-flash].name=MiMo-V2.6-Flash` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F039 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.mimo-token-plan.models[mimo-v2.6-flash].input=text, image` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F040 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.displayName=企业模型` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F041 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.api=openai-completions` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F042 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.baseURL=[deployment]` | 只核对部署注入与缺失处理，不记录地址和凭据 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F043 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.apiKeyEnv=[deployment]` | 只核对部署注入与缺失处理，不记录地址和凭据 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F044 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.listModelsWithoutKey=true` | 允许无 Key 列目录，调用权限另验 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F045 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[dsv4].id=dsv4` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F046 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[dsv4].name=dsv4` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F047 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[qwen3.8-27b].id=qwen3.8-27b` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F048 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[qwen3.8-27b].name=qwen3.8-27b` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F049 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[qwen35-9b].id=qwen35-9b` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F050 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `llm-pi-ai.config.providers.dce-litellm.models[qwen35-9b].name=qwen35-9b` | 开发模型目录，核对提供方、能力和授权 | 模型提供方配置 | 按提供方和模型 ID 合并，部署值外置 | 字段 · 模拟目录加载及请求序列化 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+
+## 默认值与受管配置
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F051 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-default-model.config.provider=mimo-token-plan` | 核对默认选择、受管范围与重启恢复 | 受管模型默认值 | 迁移选项及已有偏好 | 字段 · 重启后比对选择与请求 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F052 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-default-model.config.model=mimo-v2.6-flash` | 核对默认选择、受管范围与重启恢复 | 受管模型默认值 | 迁移选项及已有偏好 | 字段 · 重启后比对选择与请求 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F053 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-default-model.config.managedPreferenceFile=selected-model.json` | 核对默认选择、受管范围与重启恢复 | 受管模型默认值 | 迁移选项及已有偏好 | 字段 · 重启后比对选择与请求 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F054 | C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-default-model.config.managedProviders=dce-litellm` | 核对默认选择、受管范围与重启恢复 | 受管模型默认值 | 迁移选项及已有偏好 | 字段 · 重启后比对选择与请求 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F055 | C01 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-preset-registry.config.default=standard` | 锁定标准模式，检查新旧会话 | 固定预设配置 | 同步默认值及选择限制 | 字段 · 尝试切换并读取实际预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F056 | C01 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `agent-preset-registry.config.fixed=true` | 锁定标准模式，检查新旧会话 | 固定预设配置 | 同步默认值及选择限制 | 字段 · 尝试切换并读取实际预设 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F057 | C03 A01 | 替换 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `system-prompt.config.productName=智询 (DCE SUPER HARNESS)` | 使用智询身份，核对名称与身份问答 | 产品身份注入 | 映射名称及提示模板 | 字段 · 核对渲染名称和匿名提示快照 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F058 | C03 A01 | 替换 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `system-prompt.config.harnessIdentity=[product]` | 使用智询身份，核对名称与身份问答 | 产品身份注入 | 映射名称及提示模板 | 字段 · 核对渲染名称和匿名提示快照 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F059 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.targetWords=5` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F060 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.targetCjkCharacters=10` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F061 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.maxInputBytes=4096` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F062 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.maxOutputTokens=4096` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F063 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.timeoutMs=60000` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F064 | A06 C03 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-title-llm.config.guidance=[titles]` | 核对标题生成、限制和失败回退 | 标题策略参数 | 按新版单位换算限制 | 字段 · 回放中英文、超长及超时输入 |
+| F065 | A05 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `workspace-controller.config.defaultWorkspaceParentName=DCE-SUPER-HARNESS` | 查新目录及旧名称兼容，勿重复创建 | 工作区命名配置 | 保留旧名映射和新建默认值 | 字段 · 用新旧目录验证无重复创建 |
+| F066 | A05 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `workspace-controller.config.legacyDefaultWorkspaceParentNames=deepseek-harness, DCE SUPER HARNESS` | 查新目录及旧名称兼容，勿重复创建 | 工作区命名配置 | 保留旧名映射和新建默认值 | 字段 · 用新旧目录验证无重复创建 |
+| F067 | C01 | 关闭 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `session-log-deepseek.config.enabled=false` | 关闭该日志提供方，另查本地会话持久化 | 会话记录开关 | 迁移写入侧开关 | 字段 · 对比对话前后日志增量 |
+| F068 | A11 C02 | 屏蔽 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-models.config.credentialOnboarding=false` | 关闭原生凭据引导声明，员工 Key 走独立入口 | 凭据与选模策略 | 沿用受管入口策略 | 字段 · 对比首次登录和已配置状态 |
+| F069 | A11 C02 | 配置 | `desktop/apps/desktop/resources/desktop-pilot.patch.yml` | `ui-settings-models.config.managedSelection=true` | 声明受管模型页参数，组件停用时单独验证目录来源 | 凭据与选模策略 | 沿用受管入口策略 | 字段 · 对比首次登录和已配置状态 |
+
+## 个人设置可写范围
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F070 | A11 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `locale` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F071 | D01 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `permission` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F072 | A03 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `ui-chat` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F073 | A04 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `ui-conversation` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F074 | A11 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `ui-settings` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F075 | A11 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `ui-theme` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F076 | P02 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `better-sidebar` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F077 | P03 C01 | 配置 | `desktop/apps/desktop-host/src/managed-settings.ts` | `dsh-context` | 个人写入白名单。用有效偏好试写，另验入口可见性 | 设置可写白名单 | 逐键映射，未知键默认拒绝 | 配置 · 成对提交合法键和越界键 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+
+## 宿主拒绝条件
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F078 | C01 A11 | 修改 | `desktop/apps/desktop-host/src/managed-settings.ts` | `settings/update` | 只放行白名单命名空间，缺失或越界应返回受管错误 | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F079 | C01 A11 | 修改 | `desktop/apps/desktop-host/src/managed-settings.ts` | `settings/replace` | 只放行白名单命名空间，缺失或越界应返回受管错误 | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F080 | C01 A11 | 修改 | `desktop/apps/desktop-host/src/managed-settings.ts` | `settings/mutate` | 只放行白名单命名空间，缺失或越界应返回受管错误 | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F081 | A11 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `settings/openSettingsDocument` | 受管宿主拒绝该远程动作，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F082 | C02 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `session/selectModel` | 受管宿主拒绝该远程动作，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F083 | C02 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `session/initializeDefaultModel` | 受管宿主拒绝该远程动作，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F084 | A11 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `agentPresets/select` | 受管宿主拒绝该远程动作，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F085 | D03 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `pluginManager/` | 受管宿主拒绝此前缀的全部远程调用，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F086 | D03 C01 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `pluginMarket/` | 受管宿主拒绝此前缀的全部远程调用，验证 managed-by-organization | 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+
+## 启动、目录及宿主装配
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F087 | D04 A01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `dshDesktopPilot` | 仅清单为 true 且身份合法时初始化试点，错误标识要阻断 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F088 | D04 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_DESKTOP_RELEASE_PREVIEW` | 值 1 切换预览目录，使用后清除环境标志 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F089 | D04 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_DESKTOP_PREVIEW_ROOT` | 预览根缺失时终止，复核真实路径和盘符 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F090 | D04 A09 | 修改 | `desktop/apps/desktop/src/desktop-pilot.ts` | `dshDesktopReleasePreviewData` | 本机预览入口另查临时程序、目录和归属记录，正式包不得借用 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F091 | D04 | 修改 | `desktop/apps/desktop/src/desktop-pilot.ts` | `desktopPilotDataPaths` | 用户、会话、临时、日志和崩溃目录按 local-data 分开，复核重启 | 预览模式与路径解析 | 迁移启动参数，隔离用户目录 | 定位 · 比较正常、预览、缺根目录三组路径 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F296 | D04 D02 P12 | 配置 | `desktop/preview.cmd` | `server_root` | 快捷方式以正常窗口显示菜单，回车或 1 启动本检出交付包，2 需 RESET 确认，0 取消。优先相邻服务目录，缺失时从关联检出解析服务目录。保留显式项目及市场设置，旧版数据分离 | RC2 · 启动脚本解析 Git 公共目录 | 更新默认检出时保留 --menu 和 WindowStyle=1，核对交付路径、工作目录、开发服务和独立数据目录，保留旧入口 | 定位 · 用带空格的检出路径检查直启、菜单、显式配置与交付包路径 (`desktop/scripts/zhixun-alignment/tests/preview-entry.spec.ts`) |
+| F092 | C01 D04 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_HOME` | 使用试点 home，检查与普通配置隔离 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F093 | B03 C03 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_SKILLS_DIR` | 技能目录用试点路径，核对离线资源 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F094 | A05 D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_WORKSPACE_DIR` | 工作区用试点目录，查默认位置 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F095 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_NO_C_WORK` | 设为 1，查 Windows 工作区和沙箱两处路径限制 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F096 | B02 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_ZHIXUN_USER_FONTS` | 重定向前只保存有效用户字体路径，缺失则清除 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F097 | D01 | 配置 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_PERMISSION_MODE` | 设 workspace-write，测试目录外写入拒绝 | 启动环境变量 | 映射子进程参数和目录规则 | 定位 · 捕获子进程环境并核对缺省值 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F098 | C01 | 关闭 | `desktop/apps/desktop/src/desktop-pilot.ts` | `DSH_TELEMETRY_DISABLED` | 试点强制置 1 并核对宿主环境。另验独立的 F295 远程配置及其他实际连接。 | 启动时关闭遥测 | 保留子进程传递，独立继承 F295 | 定位 · 断言禁用值并分别统计遥测与远程配置请求 (`desktop/apps/desktop/tests/desktop-pilot.node.test.mjs`) |
+| F099 | C01 D03 | 配置 | `desktop/apps/desktop/src/main.ts` | `DSH_DESKTOP_PROFILE_OVERLAY` | 仅试点传入打包补丁，检查实际打包内容 | 受管宿主初始化 | 移植覆盖装载顺序与缺失处理 | 定位 · 对比有无覆盖文件及空清单启动 |
+| F100 | D03 C01 | 修改 | `desktop/apps/desktop-host/src/index.ts` | `bundledPlugins` | 存在覆盖文件时要求随包清单非空，缺失即停止 | 受管宿主初始化 | 移植覆盖装载顺序与缺失处理 | 定位 · 对比有无覆盖文件及空清单启动 |
+| F101 | D03 | 关闭 | `desktop/apps/desktop-host/src/index.ts` | `packageManager` | 受管启动不注入此包管理器，另验企业安装 | 受管宿主初始化 | 移植覆盖装载顺序与缺失处理 | 定位 · 对比有无覆盖文件及空清单启动 |
+| F102 | C01 A10 | 新增 | `desktop/apps/desktop-host/src/index.ts` | `installManagedSettings` | 覆盖文件存在时注册设置守卫、个人提示和模型恢复，查启动顺序 | 受管宿主初始化 | 移植覆盖装载顺序与缺失处理 | 定位 · 对比有无覆盖文件及空清单启动 |
+| F103 | B03 C03 | 配置 | `desktop/apps/desktop-host/src/index.ts` | `DSH_ZHIXUN_SKILL_LIBRARY` | 覆盖存在时设 1，检查标准技能库来源 | 受管宿主初始化 | 移植覆盖装载顺序与缺失处理 | 定位 · 对比有无覆盖文件及空清单启动 |
+| F104 | B03 | 关闭 | `desktop/packages/bundle/web-app/cordis.patch.yml` | `skill-office` | 智询技能库开启时停用原生办公技能行，验替代技能 | 随包技能筛选 | 按技能 ID 对齐打包入口 | 定位 · 解包并枚举实际技能 |
+| F105 | B03 | 关闭 | `desktop/packages/bundle/web-app/presets/standard.patch.yml` | `skill-filesystem` | 同条件禁用标准预设文件系统技能行，查重复注册 | 随包技能筛选 | 按技能 ID 对齐打包入口 | 定位 · 解包并枚举实际技能 |
+| F106 | B01 | 配置 | `desktop/apps/desktop/src/main.ts` | `DSH_OFFICE_ENGINE` | 仅打包试点设为 1，查嵌入启动与缺失报错 | 宿主进程参数 | 映射资源路径及会话生命周期 | 定位 · 模拟资源缺失与重启，核对传参 |
+| F107 | B02 | 配置 | `desktop/apps/desktop/src/main.ts` | `DSH_OFFICE_FONT_DIR` | 打包试点且许可文件存在才指定，查缺失回退 | 宿主进程参数 | 映射资源路径及会话生命周期 | 定位 · 模拟资源缺失与重启，核对传参 |
+| F108 | D02 | 配置 | `desktop/apps/desktop/src/main.ts` | `ZHIXUN_MARKET_POLICY_FILE` | 随市场运行环境传策略路径，缺失为空，检查准入 | 宿主进程参数 | 映射资源路径及会话生命周期 | 定位 · 模拟资源缺失与重启，核对传参 |
+| F109 | D02 | 配置 | `desktop/apps/desktop/src/main.ts` | `ZHIXUN_MARKET_RUNTIME_SESSION` | 传当前运行会话或空值，检查过期租约 | 宿主进程参数 | 映射资源路径及会话生命周期 | 定位 · 模拟资源缺失与重启，核对传参 |
+| F110 | C02 B03 | 替换 | `desktop/apps/desktop/scripts/basic-office-overlay.mjs` | `basicOfficeOverlay` | 基础办公只留 dce-litellm，默认首个或指定在册模型，拒绝非法网关 | 基础办公配置生成 | 重建受管网关白名单 | 定位 · 拒绝非法网关并验证首选模型 (`desktop/apps/desktop/tests/basic-office.node.test.mjs`) |
+| F111 | D02 D04 | 配置 | `desktop/apps/desktop/scripts/desktop-package-environment.mjs` | `DSH_DESKTOP_ENTERPRISE_UPDATE` | 按 1 分流企业更新构建，核对打包来源和更新策略 | 企业更新通道开关 | 保留签名及通道限制 | 定位 · 对比有效与无效签名 |
+
+## 应用菜单与设置样式
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F112 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `checkUpdatesMenu` | 试点应用菜单不含手动检查更新，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F113 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `cliCommandMenu` | 试点应用菜单不含CLI 管理，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F114 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `reloadPageMenu` | 试点应用菜单不含开发重载，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F115 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `restartAppHostMenu` | 试点应用菜单不含开发重启宿主，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F116 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `toggleDevToolsMenu` | 试点应用菜单不含开发工具菜单，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F117 | A02 D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `hideCommands` | 试点应用菜单不含隐藏窗口命令组，另测快捷键及其他入口 | 原生菜单过滤 | 按命令 ID 迁移过滤规则 | 定位 · 比较普通与试点菜单，另发快捷键 |
+| F118 | A11 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `data-settings-description` | 试点隐藏常驻设置说明，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F119 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_intro` | 试点隐藏侧栏简介，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F120 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_versionBadge` | 试点隐藏侧栏版本标，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F121 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_desc` | 试点隐藏侧栏及弹窗描述，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F122 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_groupHint` | 试点隐藏侧栏分组提示，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F123 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_cardDesc` | 试点隐藏侧栏卡片说明，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F124 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_orderDesc` | 试点隐藏侧栏排序说明，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F125 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_description_` | 试点隐藏侧栏弹窗段落，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F126 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_commitModelDesc` | 试点隐藏提交模型说明，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F127 | A11 P04 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `dssm-cat-note` | 试点隐藏技能分类注释，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F128 | A11 P04 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `dssm-help` | 试点隐藏技能表单帮助，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F129 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_cssTextArea` | 试点隐藏侧栏 CSS 示例，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F130 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_patternsAdd` | 试点隐藏匹配规则示例，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F131 | A11 P02 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `_typedInput` | 试点隐藏类型输入示例，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F132 | A11 P04 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/SettingsRoot.module.css` | `dssm-field` | 试点隐藏技能字段示例，确认用户值、错误和授权仍可见 | 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+
+## 身份、设置和窗口行为
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F133 | A02 D04 | 修改 | `desktop/apps/desktop/src/main.ts` | `windowsDevToolsShortcuts` | Windows 菜单隐藏开发工具项，仍声明 F12，实机复核快捷键 | 窗口快捷键处理 | 移植窗口级键位绑定 | 定位 · 菜单隐藏时派发 F12 |
+| F134 | A02 D04 | 关闭 | `desktop/apps/desktop/src/main.ts` | `setAsDefaultProtocolClient` | 试点不执行此处 dsh 协议注册，检查系统已有注册 | 协议注册条件 | 对照安装与启动注册点 | 定位 · 模拟系统注册接口并计数 |
+| F135 | D04 | 屏蔽 | `desktop/apps/desktop/src/main.ts` | `disablePlugins` | 试点不提供此故障恢复动作，另验恢复路径 | 启动失败恢复分支 | 保留受管插件恢复约束 | 定位 · 注入启动失败并检查恢复选项 (`desktop/apps/desktop/tests/main-startup.spec.ts`) |
+| F136 | A01 | 替换 | `desktop/apps/desktop/src/main.ts` | `employeeAboutMessages` | 替换关于窗口标题及详情，检查不泄露环境信息 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
+| F137 | A01 | 替换 | `desktop/apps/desktop/src/main.ts` | `/mark.gif` | 试点替换启动标识及图标路径，查加载失败 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
+| F138 | A01 | 替换 | `desktop/apps/desktop/src/web-document.ts` | `dsh-desktop-pilot-version` | 注入产品版本标记，核对品牌、主题和多入口判断一致 | 关于页资源替换 | 替换新版资源和版本来源 | 定位 · 解包核对图标、文案和版本 |
+| F139 | A01 A09 | 修改 | `desktop/apps/desktop/src/main.ts` | `workspaceAdmission` | 试点先验证员工身份，分开检查 required、verified 和 preview | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+| F140 | A09 | 新增 | `desktop/apps/desktop/src/main.ts` | `EMPLOYEE_KEY_ARGUMENT` | 只给试点主窗口预加载员工 Key 桥，检查非授权窗口 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+| F141 | A09 | 修改 | `desktop/packages/client/ui-settings-account/src/client/EmployeeKeySection.tsx` | `EmployeeKey` | 验证更换、失败及重登，不继承旧权限 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+| F142 | A10 | 新增 | `desktop/packages/client/ui-settings-general/src/client/index.ts` | `my-zhixun` | 注册我的智询，验证账号切换与离线冲突 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+| F143 | A11 | 屏蔽 | `desktop/packages/client/locale/src/client/index.ts` | `dsh-desktop-pilot-version` | 标记存在时跳过语言设置行，查既有语言仍生效 | 设置行注册条件 | 逐行核对受管分支和原生入口 | 定位 · 对照试点与普通版的行和持久化值 |
+| F144 | A11 | 替换 | `desktop/packages/client/ui-settings-general/src/client/index.ts` | `displayVersion` | 试点显示注入版本，查无值回退 | 设置行注册条件 | 逐行核对受管分支和原生入口 | 定位 · 对照试点与普通版的行和持久化值 |
+| F145 | A11 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/index.ts` | `channelBridge` | 试点不注册原生更新渠道行，另查更新策略 | 设置行注册条件 | 逐行核对受管分支和原生入口 | 定位 · 对照试点与普通版的行和持久化值 |
+| F146 | A11 | 屏蔽 | `desktop/packages/client/ui-settings-general/src/client/index.ts` | `documentController` | 试点不挂直接打开设置文件的控制器，查远程拒绝 | 设置行注册条件 | 逐行核对受管分支和原生入口 | 定位 · 对照试点与普通版的行和持久化值 |
+
+## 入口、侧栏与会话
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F147 | A11 | 修改 | `desktop/packages/client/ui-settings-general/src/client/index.ts` | `developerTools` | 代码工作视图仍有独立偏好，查持久化及预设仍锁定 | 设置行注册条件 | 逐行核对受管分支和原生入口 | 定位 · 对照试点与普通版的行和持久化值 |
+| F148 | A02 | 配置 | `desktop/packages/client/ui-entry-customization/src/client/index.ts` | `fixedSidebarLayout` | 试点固定布局，检查普通宿主默认布局 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F149 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx` | `browsable` | 固定布局下隐藏浏览插件，核对企业市场入口 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F150 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx` | `createPlugin` | 固定布局下隐藏创建插件，检查无创建草稿 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F151 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx` | `canPin` | 固定布局下不提供置顶动作，复查展开项 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F152 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/index.ts` | `conversation.session.header.views.actions` | 试点提前返回，跳过对话视图定制槽 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F153 | A02 | 屏蔽 | `desktop/packages/client/ui-entry-customization/src/client/index.ts` | `sidebar.right.tab.guide.actions` | 同一返回跳过右栏引导动作，检查右栏仍能打开 | 固定侧栏动作过滤 | 移植固定模式下的动作清单 | 定位 · 枚举固定与可编辑布局动作 |
+| F154 | A02 A05 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `isPinned` | 按 dsh-market-pro、skills-manager、dceh-skills、schedules 识别固定项，查缺插件 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
+| F155 | A02 | 修改 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.sort` | 有入口动作时计划任务排后，核对切换 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
+| F156 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `canUnpin` | 禁用取消置顶，核对固定项保持 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
+| F157 | A02 | 屏蔽 | `desktop/packages/client/ui-sidebar/src/client/SidebarRoot.tsx` | `launchers.length` | 仅有可展开余项才显示试点更多菜单，查全部固定时消失 | 固定项排序和折叠 | 迁移固定顺序与展开条件 | 定位 · 覆盖空列表、全固定、混合列表 |
+| F158 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/settings/startup-session.ts` | `defaultStartupSession` | 试点默认 welcome，其他默认 last-session，查已有偏好 | 启动会话选择 | 保留欢迎页与历史回退顺序 | 定位 · 分别用已有轮次和仅有草稿的空会话重启，检查会话 ID 与输入框 |
+| F159 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `requestSessionDelete` | 试点提供删除请求，检查重复点击 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F160 | A05 A06 | 新增 | `desktop/packages/client/ui-workspace/src/client/index.ts` | `workspace.session-delete` | 试点注册删除确认弹窗，核对取消不删文件 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F161 | A05 | 修改 | `desktop/packages/client/ui-workspace/src/client/workbench-history.ts` | `historyRows` | 主聊过滤工作台历史投影，核对搜索和原始数据 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F162 | A03 | 替换 | `desktop/packages/client/ui-chat/src/client/apply.ts` | `zhDesktopPilot` | 试点中文运行状态使用专门文案，检查非中文回退 | 运行状态本地化 | 迁移状态枚举与词条 | 定位 · 快照运行、停止、完成标签 |
+| F163 | C02 | 修改 | `desktop/packages/client/ui-model-selection/src/client/service.ts` | `setManagedModel` | 受管目录改走专用模型选择，普通目录走 selectModel | 模型偏好写入 | 迁移默认值与会话覆盖优先级 | 定位 · 切换模型后捕获下一轮参数 |
+| F164 | C02 | 屏蔽 | `desktop/packages/client/ui-model-selection/src/client/directory.ts` | `reasoningEffort` | 受管时不取普通推理强度默认值，查请求 | 模型偏好写入 | 迁移默认值与会话覆盖优先级 | 定位 · 切换模型后捕获下一轮参数 |
+
+## 对话、偏好与办公场景
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F165 | A03 | 修改 | `desktop/packages/client/ui-chat/src/client/apply.ts` | `forkAt` | 按消息序号分支并进入子会话，复查父子历史及附件 | 会话分支操作 | 改接 H010 并保留分支点 | 定位 · 核对分支截断与原会话不变 |
+| F166 | A03 | 修改 | `desktop/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx` | `TurnTailNodeView` | 轮尾动作在生成中、终止和完成后分别核对 | 轮尾操作渲染 | 按新版轮次状态重挂 | 定位 · 比较生成、终止和完成动作 |
+| F167 | A03 | 修改 | `desktop/packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx` | `LinkOpeningRow` | 链接打开偏好，试改后重启复核 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
+| F168 | A03 | 修改 | `desktop/packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx` | `PerformanceUsageRow` | 性能用量行，切换后查显示 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
+| F169 | A03 | 修改 | `desktop/packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx` | `TranscriptViewRow` | 记录视图偏好，查重开状态 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
+| F170 | A02 | 修改 | `desktop/packages/client/ui-theme/src/client/FontFamilyRow.tsx` | `FontFamilyRow` | 字体行，切换与回退后核对布局 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
+| F171 | A02 | 修改 | `desktop/packages/client/ui-theme/src/client/FontSizeRow.tsx` | `FontSizeRow` | 字号行，缩窄窗口后查控件 | 偏好设置组件 | 映射存储键与初始值 | 定位 · 改值重启并读取界面及存储 |
+| F172 | A02 | 修改 | `desktop/packages/client/ui-layout/src/client/AppFrame.tsx` | `AppFrame` | 外壳布局，复查主题和快捷键显示 | 应用外壳布局 | 迁移主题与快捷键容器 | 定位 · 快照深浅主题及键位提示 |
+| F173 | A04 C03 | 新增 | `desktop/packages/client/ui-conversation/src/client/input/office-scenes.ts` | `withOfficeScene` | 首问组装办公场景，取消选择应保留草稿 | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F174 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `创作文档` | office、office-docx、team-communication、weekly-review、policy-process-draft | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F175 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `研读资料` | office、material-check、evidence-evaluation | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F176 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `分析数据` | office、office-xlsx、table-clean-merge、table-reconciliation、data-summary-charts | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F177 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `制作 PPT` | office、executive-brief、office-pptx、document-delivery-check | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F178 | A04 B03 | 配置 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `整理会议` | office、meeting-notes、work-plan-milestones、office-docx | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+| F179 | A04 C03 | 修改 | `desktop/packages/skill/tool-skill/src/office-scenes.ts` | `officeSceneSkillNames` | 只匹配直接用户文本块末行，核对附件和引用不触发 | 办公场景路由 | 按场景和技能名重绑 | 定位 · 捕获点击后的会话参数与缺技能回退 |
+
+## 会话保存及文件预览
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F180 | A06 | 新增 | `desktop/packages/api/session-controller/src/session-deletion.ts` | `installSessionDeletion` | 会话删除扩展，检验并发、失败及恢复后不留假记录 | 会话存储清理 | 按新存储结构移植删除顺序 | 定位 · 删除后重载各存储并检查相邻会话 |
+| F181 | A06 | 修改 | `desktop/packages/session/session-persistence-jsonl/src/index.ts` | `JSONL` | 核对持久化与损坏恢复，细节待逐条验证 | 会话存储清理 | 按新存储结构移植删除顺序 | 定位 · 删除后重载各存储并检查相邻会话 |
+| F182 | A06 | 修改 | `desktop/packages/session/session-projection-cache/src/index.ts` | `projection` | 核对删除后的投影缓存，检查重启 | 会话存储清理 | 按新存储结构移植删除顺序 | 定位 · 删除后重载各存储并检查相邻会话 |
+| F183 | A06 | 修改 | `desktop/packages/session-query/session-query-sqlite/src/index.ts` | `SQLite` | 核对检索投影及删除后重查 | 会话存储清理 | 按新存储结构移植删除顺序 | 定位 · 删除后重载各存储并检查相邻会话 |
+| F184 | A07 | 配置 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/excel/large-xlsx.ts` | `PAGE_ROWS` | 每块 100 行，查第 100 与 101 行 | 大表格分页 | 重算页边界及行列限制 | 定位 · 跨页核对首末行列 |
+| F185 | A07 | 配置 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/excel/large-xlsx.ts` | `PAGE_COLUMNS` | 每块 40 列，查第 40 与 41 列 | 大表格分页 | 重算页边界及行列限制 | 定位 · 跨页核对首末行列 |
+| F186 | A07 | 新增 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/excel/large-xlsx.ts` | `LargeXlsx` | 大表分块读取，换表后拒绝旧结果 | 大表格分页 | 重算页边界及行列限制 | 定位 · 跨页核对首末行列 |
+| F187 | A08 | 修改 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/PanelDocumentPreview.tsx` | `PanelDocumentPreview` | 文件成果卡接入右栏，查连续切换和关闭 | 文档预览分派 | 按类型和资源重新绑定渲染器 | 定位 · 打开正常与损坏样本再切换文件 |
+| F188 | A08 | 修改 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.tsx` | `ImageBody` | 图片缩放与损坏恢复 | 文档预览分派 | 按类型和资源重新绑定渲染器 | 定位 · 打开正常与损坏样本再切换文件 |
+| F189 | A08 | 修改 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/text/TextBody.tsx` | `TextBody` | 文本加载与切换，检查旧内容释放 | 文档预览分派 | 按类型和资源重新绑定渲染器 | 定位 · 打开正常与损坏样本再切换文件 |
+| F190 | A08 | 修改 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/pdf/LazyPdfBody.tsx` | `LazyPdfBody` | PDF 延迟加载，验证取消 | 文档预览分派 | 按类型和资源重新绑定渲染器 | 定位 · 打开正常与损坏样本再切换文件 |
+| F191 | A08 B02 | 新增 | `desktop/packages/client/ui-sidebar-documentpreview/src/client/office/FontNotice.tsx` | `FontNotice` | 文档缺字提示，查清除和回退 | 文档预览分派 | 按类型和资源重新绑定渲染器 | 定位 · 打开正常与损坏样本再切换文件 |
+
+## 办公基础、执行与交付
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F192 | B01 | 新增 | `desktop/packages/document/tool-office/src/index.ts` | `registerXlsxEdit` | 智询技能库且主运行时为绝对路径才注册，复验修改范围 | 文档工具注册 | 迁入 tool-document，核对工具名 → `packages/document/tool-document/src/index.ts` | 定位 · 列出注册工具并调用合成工作簿 |
+| F193 | B01 | 新增 | `desktop/packages/document/tool-office/src/index.ts` | `registerLargeOfficeReads` | 同一条件且工具激活后可用，查无技能时行为 | 文档工具注册 | 迁入 tool-document，核对工具名 → `packages/document/tool-document/src/index.ts` | 定位 · 列出注册工具并调用合成工作簿 |
+| F194 | B01 | 修改 | `desktop/packages/document/tool-office/src/index.ts` | `office_workbook_query` | 工作簿查询，复核原表地址与公式 | 文档工具注册 | 迁入 tool-document，核对工具名 → `packages/document/tool-document/src/index.ts` | 定位 · 列出注册工具并调用合成工作簿 |
+| F195 | B02 | 新增 | `desktop/packages/document/office-kit/src/index.ts` | `DSH_ZHIXUN_USER_FONTS` | Windows 受限目录模式下复用有效本机字体路径，查离线显示 | 用户字体查找 | 映射用户字体目录 | 定位 · 有无字体时对照渲染 |
+| F196 | B03 D03 | 配置 | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `pluginVersions` | 基础办公单列六包，技能管理要求 0.1.3，须与标准清单 0.1.0 分开验证 | 随包版本清单 | 按插件 ID 重锁版本和摘要 | 定位 · 比对清单与解包版本 |
+| F197 | B03 | 配置 | `desktop/apps/desktop/scripts/create-basic-office-manifest.mjs` | `officeVersions` | 旧版 0.1.9 和 0.1.0。新版 office 0.1.10，office-docx、office-pptx、office-xlsx 各为 0.1.1，核对摘要 | 随包版本清单 | 按插件 ID 重锁版本和摘要 | 定位 · 比对清单与解包版本 |
+| F198 | C03 | 修改 | `desktop/packages/skill/tool-workspace-dependencies/src/mimo-media.ts` | `media` | 媒体工具依赖，复查不可用时错误 | 模型媒体适配 | 按最新协议映射媒体字段 | 定位 · 截取文本和图片请求体 |
+| F199 | C03 | 修改 | `desktop/packages/subagent/subagent/src/child-agent.ts` | `child` | 子任务上下文，核对工具和身份范围 | 子任务上下文传递 | 保留身份与工具范围 | 定位 · 比较父子任务可用工具 |
+| F200 | C04 | 修改 | `desktop/packages/mcp/mcp-manager/src/index.ts` | `enabled` | 按服务器启停，分别验证普通连接和独立测试 | MCP 连接与端点策略 | 按传输和端点重审授权 | 定位 · 模拟禁用、允许及拒绝的连接 |
+| F201 | C04 | 修改 | `desktop/packages/mcp/mcp-client/src/transport.ts` | `createTransport` | 区分传输路径，测试拒绝非法目的地 | MCP 连接与端点策略 | 按传输和端点重审授权 | 定位 · 模拟禁用、允许及拒绝的连接 |
+| F202 | C04 | 修改 | `desktop/packages/experimental/liveshare/src/endpoint-classification.ts` | `VIEWER_ENDPOINT_CLASSES` | 查看端端点分类，核对未授权动作 | MCP 连接与端点策略 | 按传输和端点重审授权 | 定位 · 模拟禁用、允许及拒绝的连接 |
+| F203 | D01 | 修改 | `desktop/packages/sandbox/sandbox-windows-acl/src/acl.ts` | `acl` | 核对 Windows ACL 授权及撤销，逐策略待验 | 写权限与凭证控制 | 保留授权、撤销及异常清理 | 定位 · 检查授权前后与失败后的写入结果 |
+| F204 | D01 | 修改 | `desktop/packages/sandbox/sandbox-windows-acl/src/token.ts` | `token` | 普通账号核对令牌边界 | 写权限与凭证控制 | 保留授权、撤销及异常清理 | 定位 · 检查授权前后与失败后的写入结果 |
+| F205 | D02 | 新增 | `desktop/apps/desktop/src/enterprise-market/startup.ts` | `prepareDesktopMarket` | 启动市场前核对部署来源和身份 | 企业市场启动与同步 | 迁移策略刷新和离线分支 | 定位 · 模拟断网、策略更新及恢复 |
+| F206 | D02 | 配置 | `desktop/apps/desktop/src/enterprise-market/sync.ts` | `MARKET_POLICY_POLL_MS` | 策略轮询常量 30000 毫秒，查断网回执 | 企业市场启动与同步 | 迁移策略刷新和离线分支 | 定位 · 模拟断网、策略更新及恢复 |
+| F207 | D02 | 新增 | `desktop/apps/desktop/src/mandatory-update-ipc.ts` | `mandatory` | 强制更新交互，失败后核对可恢复组合 | 强制更新判断 | 保留阻止跳过条件 | 定位 · 对照可选与强制更新 |
+| F208 | D03 | 修改 | `desktop/scripts/zhixun-preview-manifest.mjs` | `dsh-worktable` | 抽屉包固定版本不符时阻止整合预览 | 随包版本清单 | 按插件 ID 重锁版本和摘要 | 定位 · 比对清单与解包版本 |
+| F209 | D03 | 修改 | `desktop/scripts/zhixun-preview-manifest.mjs` | `zx-office` | 办公另查版本及归档，不能跳过前置断言 | 随包版本清单 | 按插件 ID 重锁版本和摘要 | 定位 · 比对清单与解包版本 |
+| F210 | D04 | 修改 | `desktop/apps/desktop/scripts/desktop-pilot.mjs` | `defaultInstallDirectory` | 默认 D 盘产品目录，复核无权限、卸载与保留用户数据 | 安装目录选择 | 保留默认盘与已有安装检测 | 定位 · 模拟有无目标盘及旧安装 |
+
+## Web 配置与产品补丁
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F211 | W01 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `authMode` | 默认 local，只接受 local 和 iam，测非法值 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F212 | W01 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `authRedirectUrl` | 仅 IAM 解析回跳，核对过期身份 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F213 | W01 W09 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `appBase` | 可选站点根目录，复核子路径刷新 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F214 | W01 W09 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `apiBaseUrl` | 默认 /api/，复核后端归属 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F215 | W06 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `managementUrl` | 默认空，配置时查同源路径及管理授权 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F216 | W07 | 关闭 | `web/zhixun/src/platform/runtime-config.mjs` | `developmentPluginManifest` | 默认 false，查关闭时不加载开发清单 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F217 | W07 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `developerWorkbench` | 显式 true 才传开发工作台标志，复核回环地址限定 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F218 | W07 W08 | 配置 | `web/zhixun/src/platform/runtime-config.mjs` | `chatResultSource` | 显式 true 才加载业务结果来源，撤权后复查 | 网页运行配置 | 独立对照部署参数与回退值 | 定位 · 注入缺省和覆盖配置，比较启动状态 |
+| F219 | W04 | 配置 | `web/zhixun/src/app/session.jsx` | `session-reference-preview` | 仅该模式启用会话引用拖动状态，查普通模式 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F220 | W03 | 屏蔽 | `web/zhixun/src/app/session.jsx` | `enableTrajectory` | 主站传 false，不注册轨迹，另查消息数据 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F221 | W08 | 屏蔽 | `web/sdk/web-sdk/src/ui/panel-runtime.jsx` | `enableTrajectory` | 嵌入问答也传 false，复查独立入口 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F222 | W07 | 屏蔽 | `web/zhixun/upstream/product.patch` | `showMoreMenu` | 侧栏更多设 false，贡献点仍在，检查残留入口 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F223 | W07 | 屏蔽 | `web/zhixun/upstream/product.patch` | `创建插件需要服务端` | 创建项禁用，复查提示和替代流程 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F224 | W07 | 屏蔽 | `web/zhixun/upstream/product.patch` | `AddPluginMenu t={t} disabled openInstall` | 无安装任务时禁用添加菜单，另查既有任务 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F225 | W07 | 修改 | `web/zhixun/upstream/product.patch` | `HIDDEN_BUNDLES` | 按 inventoryOnly、列出策略和安装状态过滤，查只读清单 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F226 | W07 | 屏蔽 | `web/zhixun/upstream/product.patch` | `pkg.inventoryOnly ? null` | 纯清单项隐藏来源，复验普通包来源 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F227 | W07 | 屏蔽 | `web/zhixun/upstream/product.patch` | `pkg.availability === 'missing'` | 纯清单、缺包或无行且报错时跳过明细，查失败提示 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F228 | W07 | 修改 | `web/zhixun/upstream/product.patch` | `pkg.readOnlyReason` | 核对只读、忙碌、清单及错误状态下的操作限制 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F229 | W07 | 修改 | `web/zhixun/src/plugins/workbench-plugin.jsx` | `workbench.enabled === false` | 核对停用与释放，不能仅凭隐藏判定已卸载 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F230 | W05 | 关闭 | `web/zhixun/src/files/preview/workbookTable.ts` | `ENABLE_AUTOFILL` | 预览配置关闭自动填充，核对原件不变 | 表格编辑与隐藏策略 | 保留隐私边界 | 定位 · 回放填充及隐藏页样本 |
+| F231 | W05 | 修改 | `web/zhixun/src/files/preview/workbook-preflight.worker.ts` | `veryHidden` | 隐藏及深度隐藏表不算可读表，测全隐藏工作簿 | 表格编辑与隐藏策略 | 保留隐私边界 | 定位 · 回放填充及隐藏页样本 |
+| F232 | W01 | 新增 | `web/zhixun/src/app/verified-identity.mjs` | `verifyIdentity` | 先验身份后恢复，测过期与切组织 | 网页身份与会话状态 | 按身份隔离旧状态 | 定位 · 换号重开，核对会话隔离 |
+| F233 | W02 | 修改 | `web/zhixun/src/conversation/composer/composer-draft.mjs` | `draft` | 核对输入撤销、引用与附件归属 | 网页身份与会话状态 | 按身份隔离旧状态 | 定位 · 换号重开，核对会话隔离 |
+| F234 | W04 | 新增 | `web/zhixun/src/conversation/branches.mjs` | `conversationBranches` | 分支后检查父会话、分栏与草稿 | 网页身份与会话状态 | 按身份隔离旧状态 | 定位 · 换号重开，核对会话隔离 |
+| F235 | W06 | 修改 | `web/zhixun/src/settings/management-entry.mjs` | `managementEntry` | 核对管理入口授权及撤权 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+| F236 | W09 | 修改 | `web/zhixun/upstream/product.patch` | `ui-sidebar` | 核对补丁重放、Chrome 86 和 React 18，独立于桌面 | 网页入口注册与显示条件 | 按入口分开核查显示与授权 | 定位 · 对照两种身份的入口及直接调用 |
+
+## 治理服务和本地增量
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F237 | S01 | 新增 | `server/src/employee-personal.ts` | `createPersonalDirectory` | 按组织和账号隔离个人补充，验管理员只读与审计 | 服务端市场策略与存储 | 核对接口版本和权限矩阵 | 定位 · 模拟普通用户、审批人和管理员 |
+| F238 | S02 | 新增 | `server/src/market-approvals.ts` | `approval` | 核对审批、下架和终端版本生效 | 服务端市场策略与存储 | 核对接口版本和权限矩阵 | 定位 · 模拟普通用户、审批人和管理员 |
+| F239 | S03 | 新增 | `server/src/upgrade-policy.ts` | `pluginUpgradePath` | 按设备复核升级策略、状态与回执 | 服务端市场策略与存储 | 核对接口版本和权限矩阵 | 定位 · 模拟普通用户、审批人和管理员 |
+| F240 | S04 | 新增 | `server/src/admin-mcp.ts` | `adminMcpPath` | 管理端 MCP 独立授权，复核未确认草稿不生效 | 服务端市场策略与存储 | 核对接口版本和权限矩阵 | 定位 · 模拟普通用户、审批人和管理员 |
+| F241 | S05 | 新增 | `server/src/store.ts` | `MarketStore` | 治理存储及终端版本，重启核对持久化 | 服务端市场策略与存储 | 核对接口版本和权限矩阵 | 定位 · 模拟普通用户、审批人和管理员 |
+| F242 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WEB` | 开发增量仅设 1 开监听，查关闭时原市场路由不变 | 服务端办公环境参数 | 映射来源、配置和租户范围 | 定位 · 检查缺参及跨来源拒绝 |
+| F243 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_APP_ORIGIN` | 核对独立办公来源配置，测错误来源拒绝 | 服务端办公环境参数 | 映射来源、配置和租户范围 | 定位 · 检查缺参及跨来源拒绝 |
+| F244 | U04 | 修改 | `desktop/apps/desktop/scripts/pilot-cleanup.ts` | `assertIdle` | 开发增量，清理前复核占用与归属 | 产物清理保护 | 迁移保留和占用判断 | 定位 · 用临时目录检查占用、保留和可删样本 |
+| F245 | U04 | 配置 | `desktop/apps/desktop/scripts/installer-retention.ts` | `.keep` | 开发增量，保留长期复测包及必要回退点 | 产物清理保护 | 迁移保留和占用判断 | 定位 · 用临时目录检查占用、保留和可删样本 |
+| F246 | U05 | 配置 | `desktop/scripts/zhixun-alignment/verify-baselines.ts` | `release-0.0.1` | 历史对齐工具，核对 Web 锁版，缺本地工具时列待查 | 版本锁定核查 | 更新已确认提交及树摘要 | 定位 · 比较匹配及漂移的提交 |
+
+## 工程支撑及快照缺项
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F247 | T01 | 新增 | `desktop/packages/llm/deepseek-llm-api-extensions/src/index.d.ts` | `index` | 编译声明及映射单列，复核 14 组输入后再判断 | 生成声明与源码映射 | 改查扩展注册类型 → `packages/llm/deepseek-llm-api-extensions/src/index.ts`, `DeepSeekLlmApiExtensionRegistry` | 定位 · 检查导出符号及类型引用 |
+| F248 | T02 | 修改 | `desktop/apps/web/tests/enterprise-workspace-migration.e2e.ts` | `workspace` | 内置 Web 工作区迁移单测，另验独立网页 | 工作区迁移回归 | 按新版存储格式更新样本 | 定位 · 回放旧工作区两次检查幂等 |
+| F249 | T03 | 新增 | `desktop/scripts/check-design-sync.ts` | `--staged` | 区分暂存与整轮设计核查，测试漏文档样例 | 设计同步检查 | 更新受控目录和文档关联 | 定位 · 构造缺文档和带文档的差异 |
+| F250 | T04 | 新增 | `desktop/.agents/shared/chart-catalog/catalog.json` | `chart` | 开发图表资源单列，核对两类技能与许可 | 图表许可清单 | 按实际依赖核对许可证 | 定位 · 比较依赖名和许可条目 |
+| F251 | T05 | 修改 | `desktop/snapshots/AGENTS.md` | `snapshot` | 旧树相对官方缺少四项。RC2 已读出四项并逐项匹配干净底座，不恢复历史文件。 | 上游快照核对 | 以干净目标树重建比对 | 定位 · 逐文件比较摘要及缺失项 |
+| F252 | T06 | 修改 | `desktop/README.zhixun.md` | `定制` | 产品文档与规则入口，核对失效引用 | 定制文档索引 | 保留新旧路径和链接 | 定位 · 解析文档相对链接 |
+
+## 我的智询和账号入口
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F253 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `balanced` | 风格单选，默认 balanced。默认均衡，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F254 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `concise` | 风格单选，默认 balanced。简洁直接，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F255 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `professional` | 风格单选，默认 balanced。专业严谨，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F256 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `friendly` | 风格单选，默认 balanced。亲切自然，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F257 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `analytical` | 风格单选，默认 balanced。深度分析，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F258 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `critical` | 风格单选，默认 balanced。批判思考，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F259 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `conclusion` | 工作规范，默认未选。先给结论，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F260 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `sources` | 工作规范，默认未选。注明数据来源，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F261 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `formula` | 工作规范，默认未选。列出公式，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F262 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `table` | 工作规范，默认未选。表格对比，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F263 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `risks` | 工作规范，默认未选。提示风险，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F264 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `recommend` | 工作规范，默认未选。比较并推荐方案，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F265 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `clarify` | 工作规范，默认未选。需求不明时先询问，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F266 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `steps` | 工作规范，默认未选。列出操作步骤，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F267 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `review` | 工作规范，默认未选。交付前复核，复核保存与同步 | 个人偏好枚举 | 保留存储键及旧选项值 | 定位 · 逐项选择、重启并比对提示 |
+| F268 | A10 | 配置 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `3600` | 补充默认空，最多 3600，测试合并本机内容和超限 | 个人文本长度限制 | 保持长度单位和边界 | 定位 · 测试 3599、3600、3601 |
+| F269 | A10 | 修改 | `desktop/packages/client/ui-settings-general/src/client/PersonalSection.tsx` | `conflict` | 冲突时不能普通保存，分别核对保留本机或采用服务端 | 偏好冲突处理 | 保留修订校验及恢复路径 | 定位 · 模拟并发编辑，核对无静默覆盖 |
+| F270 | A09 A11 | 替换 | `desktop/packages/client/ui-settings-account/src/client/index.ts` | `employeeKeyNav` | 员工桥存在时注册员工 Key 页并提前返回，检查原生页缺席 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+| F271 | A09 | 屏蔽 | `desktop/packages/client/ui-settings-account/src/client/index.ts` | `showDesktopOnboarding` | 桌面无员工桥才走原生引导，查首次登录 | 员工准入与导航 | 迁移身份状态与桥接参数 | 定位 · 回放未验证、已验证及预览身份 |
+
+## 存储、办公与权限边界
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F272 | A06 | 修改 | `desktop/packages/api/session-controller/src/session-deletion.ts` | `forgetDeletedSession` | 删除后清理投影、查询及工作区，测试局部失败 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F273 | A06 | 新增 | `desktop/packages/api/session-controller/src/session-deletion.ts` | `api-session/removed` | 移除事件带会话 ID，查重复及并发删除 | 会话删除事件与视图 | 对齐确认、通知和缓存失效 | 定位 · 回放取消与确认，重开核对历史 |
+| F274 | B01 | 配置 | `desktop/packages/document/tool-office/src/edit-xlsx.ts` | `maxWorkbookBytes` | 工作簿上限 32 MiB，测临界和拒绝写回 | 办公读取与大小限制 | 迁移至 tool-document 对应处理器 → `packages/document/tool-document/src/edit-xlsx.ts` | 定位 · 测试边界字节、超限及损坏文件 |
+| F275 | B01 | 配置 | `desktop/packages/document/tool-office/src/read-large.ts` | `maxBytes` | 大文件读取上限 32 MiB，测声明与实际不符 | 办公读取与大小限制 | 迁移至 tool-document 对应处理器 → `packages/document/tool-document/src/read-large.ts` | 定位 · 测试边界字节、超限及损坏文件 |
+| F276 | B01 | 新增 | `desktop/packages/document/tool-office/src/read-large.ts` | `office_pdf_read` | PDF 读取工具，查文本、损坏和超限 | 办公读取与大小限制 | 迁移至 tool-document 对应处理器 → `packages/document/tool-document/src/read-large.ts` | 定位 · 测试边界字节、超限及损坏文件 |
+| F277 | D01 | 修改 | `desktop/packages/sandbox/sandbox-windows-acl/src/acl.ts` | `grantWrite` | 授权后只在允许位置写入，测试普通账号 | 写权限与凭证控制 | 保留授权、撤销及异常清理 | 定位 · 检查授权前后与失败后的写入结果 |
+| F278 | D01 | 修改 | `desktop/packages/sandbox/sandbox-windows-acl/src/acl.ts` | `revokeWrite` | 撤销后禁止续写，核对取消与进程退出 | 写权限与凭证控制 | 保留授权、撤销及异常清理 | 定位 · 检查授权前后与失败后的写入结果 |
+| F279 | D02 | 修改 | `desktop/apps/desktop/src/enterprise-market/startup.ts` | `disabledMarketEnvironment` | 无配置、凭据缺失、配置错误分别查市场不可用及错误分类 | 企业市场启动与同步 | 迁移策略刷新和离线分支 | 定位 · 模拟断网、策略更新及恢复 |
+
+## 网页和办公服务参数
+
+| 明细 | 台账 | 动作 | 源码路径 | 定位或声明值 | 行为和复验 | 实现方式 | 升级继承方式 | 自动化验证方式 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| F280 | W06 | 配置 | `web/zhixun/src/skills/catalog.mjs` | `pageSize` | 个人技能每页 20，测跨页和集团技能合并 | 个人数据加载策略 | 保留分页或超时边界 | 定位 · 模拟空页、慢响应及重试 |
+| F281 | W06 | 配置 | `web/zhixun/src/settings/personal-memory.mjs` | `personalMemory` | 个人记忆超时默认 30000 毫秒，测取消和重试 | 个人数据加载策略 | 保留分页或超时边界 | 定位 · 模拟空页、慢响应及重试 |
+| F282 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_EDITOR_ORIGIN` | 开发监听要求编辑器与主站来源齐全，缺项报错 | 服务端办公环境参数 | 映射来源、配置和租户范围 | 定位 · 检查缺参及跨来源拒绝 |
+| F283 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WORKSPACE_ID` | 开发工作区缺省 default，测隔离 | 服务端办公环境参数 | 映射来源、配置和租户范围 | 定位 · 检查缺参及跨来源拒绝 |
+| F284 | U06 | 配置 | `server/src/office/enable.ts` | `ZHIXUN_OFFICE_WEB_CONFIG` | 可选配置映射文档和实例，引用未知主体应终止 | 服务端办公环境参数 | 映射来源、配置和租户范围 | 定位 · 检查缺参及跨来源拒绝 |
+| F285 | C02 C01 A10 | 关闭 | `desktop/apps/desktop-host/src/managed-settings.ts` | `models/initializeDefaultModel` | 拒绝新模型默认值写入，保留 F083 旧入口限制 | RC2 · 宿主调用拦截 | 按方法名追踪新旧调用方 | 配置 · 绕过界面调用并核对状态未被越权改写 (`desktop/apps/desktop-host/tests/managed-settings.spec.ts`) |
+| F286 | C01 A10 | 屏蔽 | `desktop/packages/boot/config-editor/src/index.ts` | `context.managed ? []` | 受管配置编辑器忽略个人主目录补丁，允许保存白名单偏好 | RC2 · 受管配置来源过滤 | 继续排除个人覆盖 | 定位 · 注入冲突的个人配置并读取生效值 |
+| F287 | D03 | 校验 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `verifiedBytes` | 试点输入与锁定摘要不符时拒绝组装 | RC2 · 包内容摘要校验 | 锁定实际包及摘要 | 定位 · 改写一个字节并断言拒绝 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| F288 | T02 A08 | 校验 | `desktop/packages/client/tsdown.client.ts` | `dsh-client-bundle-externals` | 只允许已声明模块或实际生成的分块。源码预览的中间 CSS 留给外层打包检查 | RC2 · 打包外部依赖核查 | 重算允许模块与分块 | 定位 · 注入未声明引用应失败 |
+| F289 | A11 | 屏蔽 | `desktop/packages/client/ui-action-cards/src/client/SettingsRow.tsx` | `data-settings-description` | 仅在智询设置隐藏个性化推荐的常驻说明，复核开关、详情按钮和失败反馈 | RC2 · 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F290 | A11 | 屏蔽 | `desktop/packages/account/deepseek-chat-import/src/client/ImportSessions.tsx` | `data-settings-description` | 智询不显示旧产品的导入说明，保留 DeepSeek 来源、导入按钮和错误反馈 | RC2 · 试点样式选择器 | 跟踪新版 DOM 标记，缩小隐藏范围 | 定位 · 断言提示可见性，保留值、错误和授权 |
+| F291 | B01 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `frozen-development` | Windows 未签名集成与冻结预览均携带办公读取、局部修改和 PDF.js，标准清单不自动加入，按实际交付文件复测 | RC2 · 冻结包组装与校验 | 按目标重建资源和依赖清单 | 定位 · 比较标准、集成及冻结解包内容 |
+| F292 | B02 D03 | 装配 | `desktop/apps/desktop/scripts/electron-builder-config.mjs` | `prepareOfficeFonts` | 两种未签名预览按相同条件核验可选本地字体。核对授权文件、缺包和损坏，不能安装到系统 | RC2 · 冻结包组装与校验 | 按目标重建资源和依赖清单 | 定位 · 比较标准、集成及冻结解包内容 |
+| F293 | D03 | 装配 | `desktop/apps/desktop/scripts/pilot-candidate.ts` | `originalPeers` | 仅重写已核准摘要的候选副本和内嵌归档。保留来源与原依赖，按 RC2 和 React 19.3.1 绑定。用成品运行时锁文件核对 peer 依赖。 | RC2 · 冻结包组装与校验 | 按目标重建资源和依赖清单 | 定位 · 比较标准、集成及冻结解包内容 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| F297 | D03 P05 | 退役 | `desktop/apps/desktop/scripts/pilot-preinstalled-plugins.ts` | `assertDesktopPackageAllowed` | 已移除 adaptMnemonPrompt 补序逻辑。标准和自定义清单均拒绝 dsh-mnemon 主包及同前缀配套包 | RC2 · 退役，保留历史依据 | 不再安装，不迁移插件配置或删除用户数据 | 定位 · 旧清单、改名包和传递依赖均须拒绝 (`desktop/apps/desktop/tests/pilot-candidate.spec.ts`) |
+| F294 | U04 | 保护 | `desktop/apps/desktop/scripts/pilot-cleanup.ts` | `markerIdentity` | 仅回收本次办公构建目录。标记文件身份、时间、长度或不超过 1 MiB 的内容发生变化时保留，覆盖等长替换。 | RC2 · 产物清理保护 | 迁移保留和占用判断 | 定位 · 用临时目录检查占用、保留和可删样本 (`desktop/apps/desktop/tests/pilot-cleanup.spec.ts`) |

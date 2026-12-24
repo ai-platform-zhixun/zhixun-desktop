@@ -102,6 +102,16 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
     </svg>,
   },
   {
+    id: 'zx-hr-profile',
+    name: 'published.hr.name',
+    icon: <svg width="1em" height="1em" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}>
+      <circle cx="16.5" cy="8" r="3.5" fill="#62cbb2"/>
+      <path d="M11 19a5.5 5.5 0 0 1 11 0Z" fill="#62cbb2"/>
+      <circle cx="9" cy="7" r="4" fill="#169873"/>
+      <path d="M1 20a8 8 0 0 1 16 0Z" fill="#169873"/>
+    </svg>,
+  },
+  {
     id: codeWorkbenchId,
     name: 'published.code.name',
     icon: <span style={{ fontFamily: 'monospace', fontSize: '0.75em' }}>&lt;/&gt;</span>,

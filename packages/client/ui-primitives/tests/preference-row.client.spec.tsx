@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives'
+import { PreferenceRow } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 afterEach(cleanup)
 

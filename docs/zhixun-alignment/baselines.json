@@ -1,0 +1,37 @@
+{
+  "capturedAt": "2026-12-22T21:47:00+08:00",
+  "desktop": {
+    "directory": "zhixun-desktop",
+    "reference": "c824dee703c90bb92ab015d9dd3ef6a58ee88814",
+    "snapshot": "2fcdad7852103e8ae125cb4f4a77e7ccad8ca0fd",
+    "version": "0.2.2-rc.5",
+    "react": "18.3.1",
+    "targetDsh": "0.3.0-rc.2",
+    "targetReact": "19.3.1",
+    "snapshotTree": "c0094bb99841b92dbae41d4d83626ea69fb4d279",
+    "cleanCommit": "641b09b2ed3e7275e16be8559fb80ab8cb24ea66",
+    "source": {
+      "tag": "dsh-v0.2.2-rc.5",
+      "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "tree": "6ec0fcdcaf38bdf8ffa6675e30b036dc104a1ece"
+    }
+  },
+  "web": {
+    "directory": "zhixun-web",
+    "branch": "release-0.0.1",
+    "commit": "c9d271c4ca7b4921489c765f951e9dcf726fefc5",
+    "submodule": "9c4c950c8036b934b7681d5f11bc38f7bd115069",
+    "react": "18.3.1",
+    "browser": "chrome86"
+  },
+  "upstream": {
+    "tag": "dsh-v0.3.0-rc.2",
+    "version": "0.3.0-rc.2",
+    "commit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+    "tree": "9b84a48b023148cdd088045346d0829b2f43b9cd"
+  },
+  "plugin": {
+    "directory": "zhixun-plugin",
+    "firstCommit": "2fe879488f50e73a164401ce7c62d66fe3cf9838"
+  }
+}

@@ -146,3 +146,33 @@ test('no supported source files reports the actionable reason to the host',async
   const response=await call('project',id,{},422)
   assert.match(response.error,/未找到可索引/)
 })
+
+test('explorer returns indexed paths and bounded symbol hits for the active generation', async t=>{
+  const {call}=await fixture(t)
+  const {projects:[{id}]}=await call('projects')
+  const {generation}=await call('project',id)
+  const info=await call('explore',id,{generation,term:'verifyToken'})
+  assert.ok((await call('explore',id,{generation})).files.includes('src/server.ts'))
+  assert.equal(info.matches[0].name,'verifyToken')
+  assert.ok(!JSON.stringify(info).includes('private source'))
+  await call('explore',id,{generation:'obsolete'},409)
+  await call('explore',id,{generation,term:123},400)
+  const {projects}=await call('projects')
+  assert.equal(projects[0].metrics.files,2)
+  assert.equal(projects[1].metrics,undefined)
+})
+
+test('only a host workspace ID can select a new repository and withdrawal takes effect',async t=>{
+  const {projectCatalog}=await import('../src/host/projects.ts')
+  const {roots,storageDir}=await fixture(t)
+  let allowed=true
+  const service=projectCatalog([],storageDir,undefined,id=>allowed&&id==='host-id'?roots[0]:undefined)
+  t.after(()=>service.close())
+  const send=body=>service.dispatch(body,new AbortController().signal)
+  assert.deepEqual((await send({action:'projects'})).projects,[])
+  await assert.rejects(send({action:'connect',workspaceId:roots[0]}),{status:403})
+  const {id}=await send({action:'connect',workspaceId:'host-id'})
+  assert.equal((await send({action:'projects'})).projects[0].id,id)
+  allowed=false
+  await assert.rejects(send({action:'status',projectId:id}),{status:403})
+})

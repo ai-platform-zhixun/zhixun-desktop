@@ -22,6 +22,7 @@ const kb='/api/v1/knowledge-bases/mock-kb'
 let writes=0,rerun=false
 const hold=Promise.withResolvers()
 const started=Promise.withResolvers()
+const preflight=Promise.withResolvers()
 const server=createServer(async(req,res)=>{
   try{
     assert.equal(req.headers['x-api-key'],key)
@@ -34,7 +35,7 @@ const server=createServer(async(req,res)=>{
     else if(req.url===kb+'/knowledge/manual'){
       writes++
       assert.equal(body.status,'publish')
-      assert.doesNotMatch(body.content,/样本|人工判分点/)
+      assert.doesNotMatch(body.content,/样本|人工判分点|仓发|页首文号/)
       document.metadata={content:body.content,status:'publish'}
       data=document
     }else if(req.url==='/api/v1/knowledge/mock-doc')data=document
@@ -54,9 +55,20 @@ const host={
   llm:{async *stream({messages,system}){
     const input=messages[0].content[0].text
     let text
-    if(system.startsWith('仅做数据质量分析')){
+    if(system.startsWith('提取制度登记字段')){
+      if(input.includes('检查门窗'))await preflight.promise
+      text=JSON.stringify({version:'仓发〔2026〕1号',effective:'虚构日期'})
+    }else if(system.startsWith('你是制度原文校对员')){
+      text=JSON.stringify([{line:1,action:'meta',reason:'页首文号'}])
+    }else if(system.startsWith('复核制度摘录')){
+      assert.equal(JSON.parse(input).evidence.length,1)
+      text=JSON.stringify([{item:1,quote:'检查门窗',advice:'核实值班范围'}])
+    }else if(system.startsWith('仅做数据质量分析')){
+      if(input.includes('这一行需要入库吗'))text='模拟逐段答复'
+      else{
       advice.push(input)
       text='模拟助手已复核第 '+advice.length+' 步'
+      }
     }else{
       const {query,candidates}=JSON.parse(input)
       if(input.includes('人工判分点')||candidates.length!==2)errors.push('选条输入不合规')
@@ -83,21 +95,76 @@ try{
   const click=name=>page.getByRole('button',{name,exact:true}).first().click()
   const see=text=>page.getByText(text,{exact:true}).first().waitFor()
   const assist=async step=>{
+    if(!await page.locator('.gov aside').isVisible())await click('智询助手')
     await click('请 AI 复核')
     await see('模拟助手已复核第 '+step+' 步')
   }
   await page.goto(app.url)
-  await click('实库治理')
+  await see('语料待办')
+  await page.getByRole('checkbox').check()
+  await page.locator('input[multiple]').setInputFiles([
+    {name:'另一份.txt',mimeType:'text/plain',buffer:Buffer.from('第一条 先登记。')},
+    {name:'合成预审.txt',mimeType:'text/plain',buffer:Buffer.from('仓发〔2026〕1号\n第一条 检查门窗。')}])
+  await see('停止 AI 预审')
+  await page.getByLabel('筛选语料').locator('option').filter({hasText:'全部 2'}).waitFor({state:'attached'})
+  await click('打开 另一份')
+  await see('确认来源')
+  assert.equal(await page.getByLabel('制度名称').inputValue(),'另一份')
+  await click('语料库')
+  await click('打开 合成预审')
+  await see('企业 AI 预审中，可继续核对原件')
+  assert.equal(await page.getByRole('button',{name:'AI 提取登记项'}).count(),0)
+  await page.getByLabel('来源记录').fill('复核中草稿')
+  preflight.resolve()
+  await see('填入版本 / 文号')
+  assert.equal(await page.getByLabel('来源记录').inputValue(),'复核中草稿')
+  await click('保存草稿')
+  await see('保存语料草稿')
+  await click('语料库')
+  await click('企业 AI 分析')
+  await page.getByLabel('这批语料要检查什么').fill('查找 门窗')
+  await click('开始检查')
+  await page.getByText('核实值班范围').first().waitFor()
+  await click('返回工作区')
+  console.log('通过 · 整批先收齐、按问题排序、后台预审、跨件操作、前台草稿保留')
+  await click('打开 合成预审')
+  await click('填入版本 / 文号')
+  await page.getByLabel('来源记录').fill('合成试验')
+  await click('确认来源')
+  await see('采用建议并预览')
+  await page.getByLabel('追问当前段落').fill('这一行需要入库吗')
+  await click('发送问题')
+  await page.locator('.gv-review-pane').getByText('模拟逐段答复',{exact:true}).waitFor()
+  assert.equal(await page.getByLabel('复核理由').inputValue(),'')
+  await see('待处理 1')
+  await click('新建治理任务')
   await see('WeKnora 已配置')
   await page.getByLabel('制度名称').fill('模拟仓库规定')
   await page.getByLabel('版本 / 文号').fill('合成版 1')
   await page.getByLabel('来源记录').fill('仅供测试')
-  await page.locator('#gov-body').fill('第一条 仓管员负责保管。\n第二条 销毁需要两人签字。')
+  await page.locator('#gov-body').fill('仓发〔2026〕1号\n第一条 仓管员负责保管。\n第二条 销毁需要两人签字。')
+  await click('智询助手')
+  const chat=page.getByLabel('给智询助手发消息')
+  await chat.fill('提取登记项')
+  await chat.press('Enter')
+  await click('填入版本 / 文号')
+  assert.equal(await page.getByLabel('版本 / 文号').inputValue(),'仓发〔2026〕1号')
+  assert.equal(await page.getByLabel('施行日期（选填）').inputValue(),'')
   await assist(1)
   await click('确认来源')
-  await see('确认条款')
+  await see('确认清洗稿')
+  await chat.fill('逐行诊断')
+  await click('发送')
+  await page.locator('.gv-thread .gv-ref').first().click()
+  await page.locator('.gv-annotated [data-gv-line="1"].gv-mark').waitFor()
+  await click('采用建议并预览')
+  await see('待处理 1')
+  assert.equal(await page.getByLabel('复核理由').inputValue(),'')
+  await page.getByLabel('复核理由').fill('核对页首文号')
+  await click('保存并看下一项')
+  await see('待处理 0')
   await assist(2)
-  await click('确认条款')
+  await click('确认清洗稿')
   await page.locator('input[accept=".json"]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(questions))})
   await see('25 道题 · 5 道拒答')
   await assist(3)
@@ -169,6 +236,7 @@ try{
   hold.resolve()
   server.close()
   server.closeAllConnections()
+  preflight.resolve()
   await browser?.close()
   await app?.close()
   const actual=await realpath(profile)

@@ -5,6 +5,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { packageTarget, parseDesktopPackageInvocation } from '../scripts/package-target.ts'
 import { captureOfficeBuild, createPilotWorkspace, withPilotWorkspace } from '../scripts/pilot-cleanup.ts'
 
+// The fake runner only exercises packaging stages. Never launch the machine's MSVC discovery here.
+vi.mock('../scripts/native-package-builds.mjs', () => ({
+  nativeBuildEnvironment: (arch: string, env: NodeJS.ProcessEnv) => ({ ...env, VSCMD_ARG_TGT_ARCH: arch }),
+}))
+
 vi.mock('../scripts/pilot-delivery.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/pilot-delivery.ts')>(),
   publishDesktopPilotPreviewArchiver: vi.fn(async () => {}),
@@ -69,7 +74,7 @@ it.each([false, true])('reclaims only the private build after pilot smoke, failu
   expect(smoke).toBe(true)
   expect(existsSync(stage)).toBe(false)
   expect(await readFile(output, 'utf8')).toBe(failure ? 'prior' : 'verified')
-  expect((await readdir(root)).sort()).toEqual(['acceptance.log', 'delivery', 'runtime'])
+  expect((await readdir(root)).sort()).toEqual(['acceptance.log', 'delivery', 'events.jsonl', 'runtime'])
 })
 
 it('keeps concurrent builds isolated and refuses a nested junction or protected data', async () => {
@@ -107,13 +112,14 @@ it('reclaims Office intermediate files after acceptance and keeps replacement bu
   expect(existsSync(payload)).toBe(true)
   await rename(join(target, 'runtime'), join(target, 'prior'))
   await file(runtime, 'replacement')
-  await writeFile(changed, 'rebuilt')
+  // A same-length replacement can land in the same timestamp tick.
+  await writeFile(changed, 'next')
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
   await cleanup()
   expect(warning).toHaveBeenCalledTimes(2)
   expect(existsSync(payload)).toBe(false)
   expect(await readFile(runtime, 'utf8')).toBe('replacement')
-  expect(await readFile(changed, 'utf8')).toBe('rebuilt')
+  expect(await readFile(changed, 'utf8')).toBe('next')
   for (const path of [exe, profile, join(target, 'package.log')]) expect(existsSync(path)).toBe(true)
 })
 

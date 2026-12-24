@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { realpath, stat } from 'node:fs/promises'
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
+import { lstat, readFile, realpath, stat } from 'node:fs/promises'
+import { join, basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { WorkbenchError } from './errors.ts'
 import { publishDirectory } from './knowledge.ts'
@@ -90,13 +90,28 @@ function openProject(root: string, storage: string) {
   }
 }
 
+async function readMetrics(storage:string,id:string){
+  const file=join(storage,id,'current.json')
+  try {
+    const info=await lstat(file)
+    if(!info.isFile()||info.size>4096||await realpath(file)!==file)return
+    const pointer=JSON.parse(await readFile(file,'utf8'))
+    if(pointer.projectId!==id || !pointer.metrics)return
+    const {files,symbols,calls}=pointer.metrics
+    if([files,symbols,calls].every(n=>Number.isSafeInteger(n)&&n>=0))return {files,symbols,calls,updated:info.mtimeMs}
+  } catch { /* Missing or damaged pointers are handled by the project status check. */ }
+}
+
 export function projectCatalog(roots: string[], storage: string,
-  openConversation?: (projectId:string, name:string, mode:unknown)=>Promise<{sessionId:string}>) {
+  openConversation?: (projectId:string, name:string, mode:unknown)=>Promise<{sessionId:string}>,
+  workspacePath?:(id:string)=>string|undefined) {
+  const connected=new Map<string,string>()
   const services = new Map<string, ReturnType<typeof openProject>>()
   let closed = false
   async function available() {
     if (!isLocal(storage)) throw new WorkbenchError(503, '请配置本机知识目录。')
-    const locations = await Promise.all(roots.map(async path => {
+    const selected=[...connected].flatMap(([id,path])=>workspacePath?.(id)===path?[path]:[])
+    const locations = await Promise.all([...roots,...selected].map(async path => {
       try {
         const root = await realpath(path)
         if (!isLocal(root) || !basename(root) || !(await stat(root)).isDirectory()) return
@@ -105,7 +120,7 @@ export function projectCatalog(roots: string[], storage: string,
       } catch { return }
     }))
     const catalog = new Map(locations.flatMap(item => item ? [[item.id,item] as const] : []))
-    if (!catalog.size) throw new WorkbenchError(503, '没有可用项目，请检查宿主授权的本机源码目录。')
+    if (!catalog.size && !workspacePath) throw new WorkbenchError(503, '没有可用项目，请检查宿主授权的本机源码目录。')
     const target = await realpath(storage).catch(() => resolve(storage))
     if (Array.from(catalog.values()).some(item => contains(item.root, target))) {
       throw new WorkbenchError(503, '知识目录必须位于源码目录之外。')
@@ -114,16 +129,29 @@ export function projectCatalog(roots: string[], storage: string,
   }
   return {
     async dispatch(body: Record<string,unknown>, signal: AbortSignal) {
+      if(body.action==='connect'){
+        signal.throwIfAborted()
+        if(closed)throw new WorkbenchError(503,'工作台已停用。')
+        const id=body.workspaceId
+        const path=typeof id==='string' && id.length<=256 ? workspacePath?.(id) : undefined
+        if(!isLocal(path)||typeof id!=='string'||connected.size>=100&&!connected.has(id))throw new WorkbenchError(403,'请选择已授权的本地工作区。')
+        const root=await realpath(path).catch(()=>undefined)
+        const store=await realpath(storage).catch(()=>resolve(storage))
+        if(!root||!isLocal(root)||!basename(root)||!(await stat(root)).isDirectory()||contains(root,store)||contains(store,root)
+          || workspacePath?.(id)!==path)throw new WorkbenchError(403,'工作区不可用或与知识目录重叠。')
+        connected.set(id,path)
+        return {id:createHash('sha256').update(root).digest('hex'),name:basename(root)}
+      }
       const catalog = await available()
       signal.throwIfAborted()
       if (closed) throw new WorkbenchError(503, '工作台已停用。')
       if (body.action === 'projects') {
         const counts = new Map<string,number>()
-        return {projects: Array.from(catalog.values(), ({id,name}) => {
+        return {canConnect:!!workspacePath, projects: await Promise.all(Array.from(catalog.values(), async ({id,name}) => {
           const count = (counts.get(name) ?? 0) + 1
           counts.set(name, count)
-          return {id, name: count === 1 ? name : name + ' · ' + id.slice(0,6)}
-        })}
+          return {id, name: count === 1 ? name : name + ' · ' + id.slice(0,6),metrics:await readMetrics(storage,id)}
+        }))}
       }
       const id = body.projectId ?? (catalog.size === 1 ? catalog.keys().next().value : undefined)
       const project = typeof id === 'string' && catalog.get(id)

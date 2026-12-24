@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for base-customizations.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/base-customizations.md
+/base-customizations:
+  en: 2161e8f45ddac304
+  zh: c947de565e1410ca
+/base-customizations/pilot-components:
+  en: 1c26fe68a54ba7ff
+  zh: db2f5f07169659ea
+/base-customizations/development-model-catalog-and-protocol:
+  en: d2df5930c8d6dd04
+  zh: 4c1ab7bdce2fa4b7
+/base-customizations/defaults-and-managed-options:
+  en: 6c658503ef4e8a59
+  zh: 739f99d112fe600d
+/base-customizations/personal-settings-allowlist:
+  en: df73374723ce8b3e
+  zh: 4442205a251da940
+/base-customizations/host-rejection-rules:
+  en: a1ed9b8290844b8b
+  zh: a8fcd553d6b290a8
+/base-customizations/startup-directories-and-assembly:
+  en: e210fa0416885b2c
+  zh: 6bdb43104f6f01fa
+/base-customizations/application-menus-and-setting-styles:
+  en: b2f214afaa722a5e
+  zh: 7f2bb990d8d743c2
+/base-customizations/identity-settings-and-windows:
+  en: 66705f5a3d98a46e
+  zh: 98e43a8e4ed66e52
+/base-customizations/entry-points-sidebar-and-sessions:
+  en: 962aa7d6cddbaa43
+  zh: 0dc39eaa07005a1b
+/base-customizations/chat-preferences-and-office-scenes:
+  en: 953347b522a72279
+  zh: bceb72ab2592d408
+/base-customizations/session-storage-and-previews:
+  en: abd3254cfd177aaa
+  zh: 7d6ae2f78dd09bde
+/base-customizations/office-tools-execution-and-delivery:
+  en: 5bdc598c37e061f2
+  zh: 630edb083511770b
+/base-customizations/web-options-and-product-patch:
+  en: d240c23ce66e146d
+  zh: 19eb33cbe045c11e
+/base-customizations/governance-and-local-changes:
+  en: 9801439218af3084
+  zh: afac4f59493cbad5
+/base-customizations/engineering-and-missing-snapshots:
+  en: 7e9ba6e151d9896a
+  zh: 93b91173b2487ef0
+/base-customizations/personal-settings-and-account-entry:
+  en: 97fd93ca328ffcba
+  zh: 656a07dc5431c736
+/base-customizations/storage-office-and-permissions:
+  en: 7e9da664680a512a
+  zh: 54ee7a5163120c5c
+/base-customizations/web-and-office-service-parameters:
+  en: 04dd207311c43930
+  zh: b632fee425e9b725

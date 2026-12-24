@@ -32,6 +32,28 @@ test('pilot metadata is rejected for a signed build or a non-Windows target', ()
   assert.throws(() => resolveDesktopPilotPackage(environment, 'darwin', true), /unsigned Windows/)
 })
 
+test('a workbench or standard pilot build cannot silently replace the active development preview', async () => {
+  const { desktopPilotCandidateInstaller } = await import('../scripts/pilot-delivery.ts')
+  const repository = join(tmpdir(), 'workspace', 'tools', 'dsh-zhixun')
+  const staging = join(tmpdir(), 'build-output', 'unsigned-artifacts')
+  const filename = 'DCE SUPER HARNESS.exe'
+  const active = desktopPilotDeliveryInstaller(repository, staging, filename, {})
+  const custom = { DSH_DESKTOP_PLUGINS_MANIFEST: join(tmpdir(), 'hr-profile', 'plugins.json') }
+  for (const env of [{}, custom]) {
+    const output = desktopPilotCandidateInstaller(staging, filename, env)
+    assert.equal(output, join(staging, filename))
+    assert.notEqual(output, active)
+    assert.equal(desktopPilotDeliveryInstaller(repository, staging, filename, env), active)
+  }
+  const target = join(tmpdir(), 'reviewed-candidate')
+  assert.equal(desktopPilotCandidateInstaller(staging, filename, {
+    ...custom, DSH_DESKTOP_PILOT_DELIVERY_DIR: target,
+  }), join(target, filename))
+  assert.throws(() => desktopPilotCandidateInstaller(staging, filename, {
+    DSH_DESKTOP_PILOT_DELIVERY_DIR: 'relative',
+  }), /absolute directory/u)
+})
+
 test('the workspace checkout and desktop worktree use one delivery path', () => {
   const root = join(tmpdir(), 'workspace')
   const repository = join(root, 'tools', 'dsh-zhixun')
@@ -136,6 +158,16 @@ test('pilot runtime isolates Electron, session and Harness paths while the offic
     assert.equal(environment.LOCALAPPDATA, join(root, 'local-data', 'local'))
     assert.equal(environment.DSH_ZHIXUN_USER_FONTS, join(originalLocal, 'Microsoft', 'Windows', 'Fonts'))
     assert.equal(existsSync(originalLocal), false)
+    assert.equal(environment.DSH_TELEMETRY_DISABLED, '1')
+    const skill = join(environment.DSH_ZHIXUN_SKILLS_DIR, 'offline-sample.md')
+    writeFileSync(skill, 'synthetic')
+    for (const local of [undefined, 'relative']) {
+      const retry = { LOCALAPPDATA: local, DSH_ZHIXUN_USER_FONTS: 'stale', DSH_TELEMETRY_DISABLED: '0' }
+      configureDesktopPilot(pilot.metadata, app, retry)
+      assert.equal(retry.DSH_ZHIXUN_USER_FONTS, undefined)
+      assert.equal(retry.DSH_TELEMETRY_DISABLED, '1')
+      assert.equal(readFileSync(join(retry.DSH_ZHIXUN_SKILLS_DIR, 'offline-sample.md'), 'utf8'), 'synthetic')
+    }
     if (process.platform === 'win32') {
       assert.throws(() => configureDesktopPilot(pilot.metadata, { ...app, getPath: () => 'C:\\DCE SUPER HARNESS.exe' }, {}), /C 盘/u)
     }
@@ -289,6 +321,29 @@ test('the pilot creates its default Workspace under a product folder without spa
   const config = patch.find(entry => entry.id === 'workspace-controller')?.config
   assert.equal(config?.defaultWorkspaceParentName, 'DCE-SUPER-HARNESS')
   assert.deepEqual(config?.legacyDefaultWorkspaceParentNames, ['deepseek-harness', 'DCE SUPER HARNESS'])
+})
+
+test('the managed pilot explicitly disables the Desktop Host remote configuration poller', async () => {
+  const source = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
+  const resources = process.env.ZHIXUN_DESKTOP_TEST_RESOURCES
+  for (const file of resources ? [source, join(resources, 'desktop-pilot.patch.yml')] : [source]) {
+    const patch = load(readFileSync(file, 'utf8'))
+    assert.deepEqual(patch.filter(entry => entry.id === 'remote-config'), [
+      { id: 'remote-config', disabled: true },
+    ], file)
+  }
+  // The packaged check also verifies the effective Host row using the built profile loader.
+  if (resources) {
+    const { composeEntries, loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
+    const host = fileURLToPath(new URL('../../desktop-host/cordis.patch.yml', import.meta.url))
+    const entries = composeEntries([
+      loadOverlayPatches('pilot', host),
+      loadOverlayPatches('pilot', join(resources, 'desktop-pilot.patch.yml')),
+    ])
+    const pollers = entries.filter(entry => entry.name === '@deepseek-ai/dsh-remote-config')
+    assert.equal(pollers.length, 1)
+    assert.equal(pollers[0].disabled, true)
+  }
 })
 
 test('the pilot turns off official API Session Log upload and removes the control', () => {

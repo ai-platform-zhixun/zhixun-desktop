@@ -1,11 +1,11 @@
 {
   "name": "zx-code-workbench",
-  "version": "0.6.1",
+  "version": "0.7.2",
   "description": "代码知识工作台",
   "type": "module",
   "engines": {
     "node": ">=24.9.0",
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.2"
   },
   "main": "./dist/index.js",
   "exports": { ".": "./dist/index.js", "./client": "./dist/client.js", "./package.json": "./package.json" },
@@ -18,7 +18,7 @@
       "@deepseek-ai/dsh-client-ui-session"
     ] }
   },
-  "peerDependencies": { "react": "18.3.1", "@deepseek-ai/cordis": "*" },
+  "peerDependencies": { "react": "18.3.1 || 19.3.1", "@deepseek-ai/cordis": "*" },
   "scripts": {
     "build": "node scripts/build.mjs",
     "pack:release": "node scripts/build.mjs --pack",

@@ -11,8 +11,8 @@ import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
 import { ToolCallId, isAgentLoopRequest, type RequestMessage, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
-import { projectToolSchema, type ToolExecutionInput } from '@deepseek-ai/dsh-tools'
-import { executeToolBatch, ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
+import { projectToolSchema, type ToolDefinition } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { NativeProjectConversations, ProjectConversationStore } from './project-conversations'
 import { latestGalleryDraft, sameHostPath, type DraftChoice, type GalleryDraftTarget, type GalleryTurnScope, type GalleryWorkspaceStore, type NativeGalleryConversations, type NativeGalleryWorkspace } from './gallery-workspace'
@@ -478,7 +478,6 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
           !supportsDraftView(registry.find(component => component.id === choice.componentId), choice.variant))) return undefined
         return { componentIds: undefined }
       }
-      const pendingConfirmation = new Set<ToolCallId>()
       const draftPrompt = () => {
         const run = draftTurn()
         const intent = run?.intent
@@ -806,34 +805,30 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
             })
           } })
       }
-      const pipeline = new class extends ToolExecutionPipeline {
-        override prepare(execution: ToolExecutionInput) {
-          if (project !== undefined || inCanvas() || execution.name !== 'visual_workbench' || !isRecord(execution.arguments)) {
-            return super.prepare(execution)
-          }
-          // The Session records the exact advertised call. Normalize only the inputs that reach the tool.
-          const raw = JSON.stringify(execution.arguments)
-          const run = draftTurn()
-          const args = normalizeDraftDesignArguments(raw, run?.intent.outlineOnly)
-          if (run?.target && isDraftBatchFill(run.intent.latestRequirement)) {
-            const allowed = new Set(['kind', 'views', 'charts', 'draftExamples', 'repairAreaId'])
-            const argumentsForBatch = Object.fromEntries(Object.entries(JSON.parse(args)).filter(([key]) => allowed.has(key)))
-            if (run.repair && argumentsForBatch.repairAreaId === undefined) {
-              const format = run.repair.input.views === undefined ? 'charts' : 'views'
-              const proposals = argumentsForBatch[format]
-              if (Array.isArray(proposals)) {
-                const repair = proposals.filter(item => isRecord(item) &&
-                  (item.areaId === run.repair?.areaId || proposals.length === 1 && item.areaId === undefined))
-                if (repair.length) return super.prepare({ ...execution, arguments: {
-                  ...argumentsForBatch, repairAreaId: run.repair.areaId, [format]: repair,
-                } })
+      const normalizeDraft = (value: unknown) => {
+        if (project !== undefined || inCanvas() || !isRecord(value)) return value
+        // The Session records the exact advertised call. Normalize only the inputs that reach the tool.
+        const raw = JSON.stringify(value)
+        const run = draftTurn()
+        const args = normalizeDraftDesignArguments(raw, run?.intent.outlineOnly)
+        if (run?.target && isDraftBatchFill(run.intent.latestRequirement)) {
+          const allowed = new Set(['kind', 'views', 'charts', 'draftExamples', 'repairAreaId'])
+          const argumentsForBatch = Object.fromEntries(Object.entries(JSON.parse(args)).filter(([key]) => allowed.has(key)))
+          if (run.repair && argumentsForBatch.repairAreaId === undefined) {
+            const format = run.repair.input.views === undefined ? 'charts' : 'views'
+            const proposals = argumentsForBatch[format]
+            if (Array.isArray(proposals)) {
+              const repair = proposals.filter(item => isRecord(item) &&
+                (item.areaId === run.repair?.areaId || proposals.length === 1 && item.areaId === undefined))
+              if (repair.length) return {
+                ...argumentsForBatch, repairAreaId: run.repair.areaId, [format]: repair,
               }
             }
-            return super.prepare({ ...execution, arguments: argumentsForBatch })
           }
-          return super.prepare(args === raw ? execution : { ...execution, arguments: JSON.parse(args) })
+          return argumentsForBatch
         }
-      }(scoped)
+        return args === raw ? value : JSON.parse(args)
+      }
       const allowsTool = (name: string) => {
         if (project !== undefined || inCanvas()) return PROJECT_TOOLS.has(name) || !!editor() && name === DRAFT_QUESTION_TOOL
         const run = draftTurn()
@@ -851,35 +846,54 @@ export function registerProjectConversationScope(ctx: Context, conversations: Pr
         const active = intent?.draft !== false || intent?.semantic === true
         return active && (name === 'visual_workbench' || name === DRAFT_QUESTION_TOOL && (run?.choice !== undefined || intent?.allowQuestion !== false))
       }
-      scoped.tools.setExecutor({
-        describe: definitions => {
-          const galleryDraft = inCanvas() ? undefined : draftSchema
-          const run = draftTurn()
-          const outlineOnly = run?.intent.outlineOnly === true
-          const compact = galleryDraft ? compactDraft() : undefined
-          return { schemas: definitions.filter(tool => allowsTool(tool.name)).map(tool => {
-            if (tool.name === 'visual_workbench' && editor()) return canvasToolSchema()
-            if (tool.name === DRAFT_ADVISOR_TOOL && compact) return compactAdvisorSchema(tool.name)
-            if (tool.name === galleryDraft?.name && outlineOnly) return outlineDraftToolSchema()
-            if (tool.name === galleryDraft?.name && run?.target && isDraftBatchFill(run.intent.latestRequirement)) return batchDraftToolSchema(run.repair)
-            if (tool.name === galleryDraft?.name) return compact?.componentIds
-              ? galleryDraftToolSchema(compact.componentIds, true) : galleryDraft
-            return projectToolSchema(tool, false)
-          }) }
-        },
-        execute: async input => {
-          const advising = input.calls.some(call => call.name === DRAFT_ADVISOR_TOOL)
-          const blocked = advising || input.calls.some(call => call.name === DRAFT_QUESTION_TOOL)
-            ? input.calls.filter(call => call.name === 'visual_workbench' || advising && call.name === DRAFT_QUESTION_TOOL) : []
-          for (const call of blocked) pendingConfirmation.add(call.id)
-          try { return await executeToolBatch(input, pipeline, () => 1) }
-          finally { for (const call of blocked) pendingConfirmation.delete(call.id) }
-        },
-      })
+      const schemaFor = (tool: ToolDefinition) => {
+        const galleryDraft = inCanvas() ? undefined : draftSchema
+        const run = draftTurn()
+        const outlineOnly = run?.intent.outlineOnly === true
+        const compact = galleryDraft ? compactDraft() : undefined
+        if (tool.name === 'visual_workbench' && editor()) return canvasToolSchema()
+        if (tool.name === DRAFT_ADVISOR_TOOL && compact) return compactAdvisorSchema(tool.name)
+        if (tool.name === galleryDraft?.name && outlineOnly) return outlineDraftToolSchema()
+        if (tool.name === galleryDraft?.name && run?.target && isDraftBatchFill(run.intent.latestRequirement)) return batchDraftToolSchema(run.repair)
+        if (tool.name === galleryDraft?.name) return compact?.componentIds
+          ? galleryDraftToolSchema(compact.componentIds, true) : galleryDraft
+        return projectToolSchema(tool, false)
+      }
+      // ToolStep checks definitions by identity. Reuse the projection only while the source and schema still match.
+      const current = new WeakMap<ToolDefinition, { key: string; definition: ToolDefinition }>()
+      const projectEntry = (tool: ToolDefinition) => {
+        const schema = schemaFor(tool)
+        const key = JSON.stringify(schema)
+        const cached = current.get(tool)
+        if (cached?.key === key) return cached.definition
+        const definition: ToolDefinition = {
+          ...tool, ...schema,
+          normalizeArguments(value, names) {
+            const advising = names.includes(DRAFT_ADVISOR_TOOL)
+            if (advising && tool.name === DRAFT_QUESTION_TOOL) {
+              throw new Error('表达方案通过校验后会由程序打开原生选项。请单独提交方案。')
+            }
+            if (tool.name === 'visual_workbench' && (advising || names.includes(DRAFT_QUESTION_TOOL))) {
+              throw new Error('请等待用户确认选项后再提交草稿。')
+            }
+            const args = tool.normalizeArguments ? tool.normalizeArguments(value, names) : value
+            return tool.name === 'visual_workbench' ? normalizeDraft(args) : args
+          },
+        }
+        current.set(tool, { key, definition })
+        return definition
+      }
+      scoped.tools.setRoot(new class extends NativeToolRegistry {
+        override getAll(scope?: Parameters<NativeToolRegistry['getAll']>[0]) {
+          return super.getAll(scope).filter(tool => allowsTool(tool.name)).map(projectEntry)
+        }
+        override get(name: string, scope?: Parameters<NativeToolRegistry['get']>[1]) {
+          const tool = super.get(name, scope)
+          return tool && allowsTool(name) ? projectEntry(tool) : undefined
+        }
+      }())
       scoped.tools.guard(execution => {
         if (!allowsTool(execution.name)) return { reason: '该工具不适用于当前数图对话。' }
-        if (pendingConfirmation.has(execution.callId)) return { reason: execution.name === DRAFT_QUESTION_TOOL
-          ? '表达方案通过校验后会由程序打开原生选项。请单独提交方案。' : '请等待用户确认选项后再提交草稿。' }
         if (execution.name !== DRAFT_QUESTION_TOOL) return undefined
         const turn = gallery?.draftTurnFor(agent.session.id)
         const localChoice = turn?.choice?.callId === execution.callId || canvasSessions.turn(ownerId)?.choice?.id === execution.callId

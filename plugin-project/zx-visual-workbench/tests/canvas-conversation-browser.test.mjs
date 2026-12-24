@@ -62,7 +62,7 @@ test('native gallery and project chat retain unsent input and accept replies onl
       loader: 'tsx', resolveDir: root,
     },
     bundle: true, jsx: 'automatic', write: false,
-    nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths: [join(modules, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' },
   })).outputFiles[0].text
   const browser = await chromium.launch({ executablePath })

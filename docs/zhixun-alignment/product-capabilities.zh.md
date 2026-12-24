@@ -1,0 +1,136 @@
+# 按功能查智询定制
+
+[English](product-capabilities.md) | 中文
+
+**F297 · K183 · H077 · H085**  桌面 P05 已退役。后续版本不再安装记忆管理 Lite 及三个配套包。保留历史会话、既有本地数据和宿主事件校验。[验收记录](verification.zh.md)
+
+D04、D02、P12 · F296　**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。 桌面入口显示启动菜单，回车或 1 启动新版。原应用包未重编。新启动器在相邻服务目录缺失时通过 Git 公共目录定位开发市场公钥和代码工作台项目，保留显式配置。仅变更桌面开发入口和基线，插件装配、宿主接口、员工安装和 Web 均未变。
+
+**统一台账 · 2026-12-24**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+
+正式预装 0.21.8、RC2 冻结开发 0.30.0 和公共办公开发候选分别核对。 [0.30.16 双端构建](office-dual-0.30.16.zh.md) · [0.30.17 独立构建](office-independent-0.30.17.zh.md) · [验收后清理](office-retention.zh.md)
+
+A01、P07、D03 已复验桌面成品标识、标题与运行时依赖。P03 八语说明和 P14 身份隔离已修复，均为选装。17 条专项均已执行。C01 外连已定位为底座配置轮询，F295 单独停用。详见[桌面升级记录](desktop-rc2.zh.md)。
+
+[返回总目录](README.zh.md) · [定制台账](customization-ledger.yaml) · [版本与风险](versions.zh.md) · [跨端核对](parity-cases.zh.md)
+
+先按名称或现象查下表。编号定位到台账条目，首列指向对应源码、说明或测试。测试文件说明覆盖意图，实测结论见[验收记录](verification.zh.md)。下表是台账的阅读索引，同次修改需核对两处。
+
+**查明细。** 在[底座定制清单](base-customizations.zh.md)、[插件能力清单](plugin-capabilities.zh.md)和[宿主接口清单](host-interfaces.zh.md)中搜索下表编号。台账的 details 字段列出全部反向关联。一个功能可跨多张清单，同一接口也可供多个功能使用。
+
+## 员工入口与对话
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [A01 启动与智询品牌](../../apps/desktop/src/client/WelcomePage.tsx) | Windows 欢迎窗读取员工验证状态，图标、深浅标识、卸载插图与主界面品牌分别装配 | 首次启动、错误凭据和重新验证后检查窗口状态，失败留在可重试入口 |
+| [A02 外壳和入口](../../packages/client/ui-layout/src/client/AppFrame.tsx) | 调整布局服务、入口菜单、字体与快捷键展示，设置行共用偏好控件 | 切换深浅色及字号、缩窄后再放宽，验证设置仍可操作且原状态保留 |
+| [A03 消息、分支与轮尾](../../packages/client/ui-chat/src/client/apply.ts) | 聊天入口按消息位置创建子会话，调整运行状态、轮尾动作、链接与对话显示设置 | 带附件从中间回答分支，关闭重开后检查父子历史和草稿，失败后可重试 |
+| [A04 首问和办公场景](../../packages/client/ui-conversation/src/client/input/office-scenes.ts) | 输入框和首页接入创作文档、研读资料、分析数据、制作 PPT、整理会议。场景选择关联技能，附件正文不应触发场景 | 逐一选择场景并取消，检查草稿和回车行为。引用相同字样不应自动选技能 |
+| [A05 工作区和历史入口](../../packages/client/ui-workspace/src/client/workbench-history.ts) | 工作区服务登记工作台历史提供方，主聊列表过滤工作台会话，搜索命中可用独立文件标识；默认目录兼容旧命名 | 按文件名和内容查找，核对回访归属。原件不存在时不打开另一文件，卸载后释放历史提供方 |
+| [A06 会话持久化与删除](../../packages/api/session-controller/src/session-deletion.ts) | 改动涉及会话目录、控制命令、标题、JSONL 持久化、投影缓存和 SQLite 查询。各存储格式的实际差异仍需逐行核对 | 用隔离副本续聊、重启、删除并重新搜索，核对会话与工作文件分离；损坏时保留原数据 |
+| [A07 侧栏大表预览](../../packages/client/ui-sidebar-documentpreview/src/client/excel/large-xlsx.ts) | 右栏增加大表解析、Worker 与分块渲染，分页常量为每块 100 行、40 列 | 跨块滚动、换表后返回和中途关闭，核对列号、公式显示及旧任务不覆盖新表 |
+| [A08 文件卡和右栏](../../packages/client/ui-sidebar-documentpreview/src/client/PanelDocumentPreview.tsx) | 文件动作连接右栏面板，适配图片、文本、PDF 延迟加载、Office 字体提示与面板插槽 | 连续打开两份文件、缩放、切换和重开，损坏文件允许关闭，原件摘要不变 |
+| [A09 员工身份与换 Key](../../apps/desktop/src/enterprise-market/employee-sign-in.ts) | 欢迎窗、账户设置、企业市场登录和 Host 员工 Key 处理联动，认证失败需保留纠错入口 | 错误、撤销和更换 Key 后重启，核对原账号权限不延续、日志无凭据 |
+| [A10 我的智询](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-personal.md) | 六种交流风格、九项工作规范与自定义补充按账号同步。正式补充管理员可见，预览仅在内存，企业身份由管理员维护 | 保存、清空、离线冲突、换账号、管理员只读查看，确认不串户且有审计 |
+| [A11 设置可见范围](../../packages/client/ui-settings-general/src/client/SettingsRoot.tsx) | 设置外壳收敛常驻说明，处理版本、渠道与开发工具行，保留授权、错误和冲突反馈 | 检查普通员工设置及二级弹窗，权限不足不显示越权操作，离线状态可辨 |
+
+## 办公基础能力
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [B01 办公文件读取与定点修改](../../packages/document/tool-document/src/edit-xlsx.ts) | 宿主随包提供读取、工作簿查询、区域编辑工具，接入大文件读取与限定位置的 XLSX 修订 | 合成大表逐步筛选、导出、按原地址定点修改，检查非目标单元格和公式；越界拒绝写入 |
+| [B02 办公字体与离线资源](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/docs/zhixun-office-fonts.md) | 桌面打包准备办公字体与阅读资源，office-kit 提供预览字体支持，许可与安装范围独立核对 | 缺字体时核对提示与回退，另存后检查字体声明和原件，不向公网补下载 |
+| [B03 办公技能与随包清单](../../apps/desktop/scripts/create-basic-office-manifest.mjs) | 基础办公清单锁定插件和办公工作流，场景映射技能名，桌面记录办公资源库存 | 篡改测试版本应阻止装配，恢复匹配包后核对四个工作流和五种场景各自入口 |
+
+## 模型与执行
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [C01 企业启动配置和标准模式](../../apps/desktop/resources/desktop-pilot.patch.yml) | 试点固定 standard，停用其他预设入口、通用插件管理和多项遥测。RC2 桌面另行停用底座的公网远程配置轮询 | 检查旧会话消息与重启后的入口。分开核对遥测开关、远程配置服务及隔离启动流量 |
+| [C02 模型目录与受管网关](../../packages/client/ui-settings-models/src/client/ManagedModelsSection.tsx) | 部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置 | 切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值 |
+| [C03 提示、技能和子任务](../../packages/skill/tool-skill/src/office-scenes.ts) | 系统提示支持部署身份，技能工具处理办公场景、工作区依赖与媒体，子任务及开发上下文存在定制 | 核对直接输入、引用和子任务的可见工具，停用后重新发起任务，避免带入未授权资料 |
+| [C04 MCP 与端点范围](../../packages/mcp/mcp-client/tests/egress.spec.ts) | 改动覆盖 MCP 管理、客户端传输、外连测试和查看端端点分类。工作台内 MCP 按产品规则关闭 | 分别验证主聊许可端点、禁止地址、重定向和工作台入口；失败时不降级到未授权地址 |
+
+## 企业桌面和交付
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [D01 Windows 权限与进程](../../packages/sandbox/sandbox-windows-acl/src/acl.ts) | 覆盖沙箱策略、Windows ACL、令牌、原生调用、子进程与权限设置行。逐条策略变化仍待复核 | 普通账号检查可写和只读目录，取消后核对进程退出、无越权写入且文件保留 |
+| [D02 市场同步与客户端更新](../../docs/zhixun-market/operations.zh.md) | 桌面市场启动与同步对接协议、签名校验、运行租约和回执，更新协调器负责强制更新提示 | 测试无效签名、紧急停用、断网、强制更新失败和重启，核对回执及可回退组合 |
+| [D03 预装和运行时装配](../../scripts/zhixun-preview-manifest.mjs) | 预装文件、核心包集合、产品 bundle 和预览清单各有职责；预览脚本比较固定版本、开发源码和归档 | 逐项核对清单和摘要，版本错配应停止。分别验证只装侧栏、抽屉和目标工作台的业务操作，再验联动、撤权和重新加载 |
+| [D04 Windows 安装与故障恢复](../../apps/desktop/scripts/package-target.ts) | 桌面启动器、Host、IPC、安装目录、运行时准备、隔离预览与清理脚本按 Windows 流程装配 | 同一候选包测试安装、启动失败、重试、卸载和回退，保留用户目录和仍在使用的测试包 |
+
+## 工作台与插件
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [P01 工作台抽屉](../../plugin-project/dsh-worktable/01_content/src/client/published.tsx) | 抽屉按发布面板装配，个人工作台提供交付示例。显示、置顶与排序取决于当前注册和版本 | 只启用一个工作台检查开关、重启和排序。移除快捷入口不能删除作品 |
+| [P02 智询侧栏](../../plugin-project/dsh-better-sidebar-original/cordis.patch.yml) | 预装的 zhixun_sidebar 有独立侧栏服务和编辑、预览资源。原版插件目录中的功能说明不能证明企业包全部开放 | 按实际预装包检查入口、只读文件、离开与重开，禁用扩展不能影响原件 |
+| [P03 智询上下文](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/dsh-context/README.md) | 源码目录 dsh-context，包名 zx-context，保留旧配置身份及 /context 入口。预装清单未列此包 | 独立安装后检查使用量和旧偏好，停用后主对话仍可用 |
+| [P04 个人与通用技能](../../plugin-project/dsh-skills-manager-original/README.zhixun.md) | 技能管理接入宿主设置，保留技能分类、导入与调用策略；基础办公有独立批准清单 | 检查个人导入、停用和手动调用，切换账号后无越权资源，记录实际清单版本 |
+| [P05 记忆管理 Lite](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-mnemon/README.md) | RC2 退役记忆管理 Lite，主包和三个配套包均不再安装。保留历史会话和已有本地数据，不再加载记忆提供方 | 检查标准、集成和冻结清单及成品，旧清单须拒绝，侧栏和更多菜单无记忆入口。验证历史会话续聊与新消息无记忆注入 |
+| [P06 员工企业市场](https://github.com/ai-platform-zhixun/zhixun-desktop/blob/main/plugin-project/zx-market/README.md) | dsh-market-pro 提供界面，zx-market 是同一预装制品的 Host 适配。签名、目录与停用由宿主和服务协同 | 换部门、签名无效、指定版本下线和回执失败时逐项核对，恢复不复活已撤权版本 |
+| [P07 文档工作台与文件回访](../../plugin-project/zx-office/docs/architecture/CONVERSATIONS.md) | 文字、表格和演示各编辑一个目标文件，材料只读。文件身份关联专属会话，选模型不改宿主默认，另含思维导图卡片与文件处理 | 从主聊打开成果、关闭、全局搜索、重开及另存；占用、只读、原件缺失时保持工作副本和归属 |
+| [P08 Word 写作与修订](../../plugin-project/zx-office/docs/verification/WORD-PILOT.md) | 提供选区辅助、模板写作、来源与校对、修订处理、保存。已提交的办公版本涉及段落标记与中文校对修复 | 混合人工与模型修订，分别接受和拒绝，保存后用 Word 核对；区分无错与响应不完整 |
+| [P09 Excel 数据核对](../../plugin-project/zx-office/docs/verification/EXCEL-EVALUATION.md) | 编辑器维护表格状态、来源、修改和保存。区分未保存数据、部分回写与成功保存，右栏预览单独处理 | 修改尚未保存的单元格再分析，抽查公式与原地址，部分失败不得报告整本成功 |
+| [P10 PPT 制作与恢复](../../plugin-project/zx-office/docs/architecture/SHEETS-AND-SLIDES.md) | 演示编辑器独立处理活动、进度和恢复，复用容器与文件保存流程 | 编辑后取消保存、模拟中断并恢复，另存后用目标应用检查页序、文字和对象可编辑性 |
+| [P11 数图工作台](../../plugin-project/zx-visual-workbench/docs/PRODUCT-DESIGN.md) | 单图制图会话、组件多选和看板制作入口分别组织，项目保存原始数据、作品和版本 | 独立创建、修改、切换项目、重开并回到原版本，不能用示例覆盖员工数据 |
+| [P12 代码知识工作台](../../plugin-project/zx-code-workbench/docs/CODE-WORKBENCH-PRD.md) | 知识目录与源码分离，按授权项目绑定。知识建设与使用、旧代次与新代次分开，工作区有额外探索界面 | 不接入对话服务检查离线查询；取消建设或失效时保留上一版，撤权后禁止继续读取 |
+| [P13 数据治理工作台](../../plugin-project/zx-governance/docs/weknora.md) | 离线演练与获准 WeKnora 候选库分开，任务及原件归属保留。清洗和助手增量另查 U02 | 无连接时能演练，实库切换核对版本与授权。撤权后不能以本地结果发布 |
+| [P14 业务本体与问数](../../plugin-project/zx-data-workbench/docs/development.md) | 现有插件是隔离样品。独立封装 QwenPaw-Data 和主会话受管问数为文档方向，分开授权，未确认正式部署 | 独立检查工作台和未安装工作台的主聊路径，核对数据范围、定义版本、身份委托和撤权 |
+
+## Web 主站与 SDK
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [W01 网页登录和身份恢复](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/tests/login-entry.test.mjs) | 本地登录与 IAM 分流，先校验身份再恢复当前标签页。Java 服务控制业务访问，Linux 后端待验 | 无效链接、过期、切组织、退出和返回时检查旧插件、订阅与登录状态清理 |
+| [W02 网页草稿与附件](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/src/conversation/composer/composer-draft.mjs) | 输入编辑和撤销由 DSH 承担，主站装配引用、文件规则与模型，SDK 提供资格和草稿逻辑 | 切换会话后核对选区、引用、附件归属，撤权后重新检查发送资格 |
+| [W03 网页消息、审批和图表](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/docs/architecture.md) | Java 记录投影为持久消息和轮次，追问与审批独立处理，正文可含图表和 Mermaid，主站轨迹开关与代码存在分开记录 | 模拟中断、重复事件、审批失效、图表异常，确保旧轮次不覆盖新消息，正文可继续阅读 |
+| [W04 网页历史、分支与分栏](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/scripts/verify-branches.cjs) | 历史读取、分支、未读、分栏和导航状态由主站及 SDK 组合。无证据表明与本机历史共用存储 | 父会话删除、失败重试、切栏和关闭恢复时检查草稿、焦点及会话归属 |
+| [W05 网页文件与授权预览](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/src/files/preview/preview.jsx) | Java 授权文件映射至右栏，按类型和文件结构加载文档、表格、幻灯片、PDF、图片和文本，耗时任务使用 Worker | 过期授权、坏包、超限大表、换文件和缩放时检查终止旧渲染，不泄露原件或旧内容 |
+| [W06 网页个人配置与技能](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/src/settings/site-settings.jsx) | 合并分页个人技能和获分配集团技能，各自按修订保存。个人记忆和管理入口使用网页身份 | 切账号、并发更改及失败重试，核对个人偏好、已授技能和管理权限，避免覆盖其他账号 |
+| [W07 网页工作台与插件](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/docs/web-plugins.md) | 主站解析已安装目录，按身份装卸原生或静态工作台，通过受限桥接连接问答。隐藏的更多入口不计作开放功能 | 关页和切身份后检查释放、无旧令牌或越权访问；验证开发清单默认关闭 |
+| [W08 Web 问答 SDK](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/sdk/web-sdk/docs/api.md) | 核心、服务适配与工作台通道分离，提供 DOM、React、Vue 绑定以及结果归属检查。仓内 host 路径不作为外部 API | 分别验证独立接入、工作台接入、拒绝过期结果、撤销及资源释放 |
+| [W09 网页外壳与内核适配](https://github.com/ai-platform-zhixun/ai-web/blob/c9d271c4ca7b4921489c765f951e9dcf726fefc5/zhixun/upstream/README.md) | 锁定 DSH 子模块和补丁，保留 React 18.3.1 与 Chrome 86 构建目标。布局、基础控件、手势、启动、主题有适配 | 重放补丁、核对依赖和构建，再分别在 Chrome 86 与现代浏览器验证交互和离线资源 |
+
+## 企业服务
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| **S01 组织身份和个人设置** · `zhixun-server/docs/employee-personal.md` | 管理登录、员工身份、个人补充和企业接入分权，管理端只读查看偏好。服务端与桌面设置配套 | 普通成员请求管理操作应被拒绝，换账号无交叉数据，管理员查看须有审计 |
+| **S02 资源市场和审批** · `zhixun-server/docs/console-capabilities.zh.md` | 处理上传、审核、版本、目录和分发策略。普通下架、精确版本紧急下线和整包禁用分别管理 | 用两部门、无效归档和过期版本试验审批、撤销与终端回执，不以目录出现替代安装结果 |
+| **S03 客户端发布与监控** · `zhixun-server/docs/client-release-flow.zh.md` | 服务端管理候选制品、版本、升级策略、心跳和运行租约；区分上传、待发布、发布和终端生效 | 验证拒绝无效包、分批发布、中断恢复与上一组合回退，核对实际终端版本 |
+| **S04 配置、场景与管理 MCP** · `zhixun-server/src/admin-mcp.ts` | 场景包、组织配置、管理接口和审批协议分开管理。管理 MCP 与员工工作台内 MCP 不共用权限 | 无授权或未确认的草稿不得生效，发布后按范围读取配置并验证回退 |
+| **S05 治理服务与存储** · `zhixun-server/docs/production-storage.zh.md` | 整合 Desktop Pro 控制台、服务入口、存储与共享协议，保留离线依赖。与 ai-web 所连 Java 业务接口分开核实 | 重启后核对配置与管理权限，隔离环境验证备份、恢复和数据完整性，禁止触碰生产数据 |
+
+## 工程支撑
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| [T01 编译产物追溯](../../packages/test-support/llm-replay/src/index.ts) | 14 份 TypeScript 对应 56 份 JS、声明及映射文件，涉及测试支持和模型扩展 | 逐份核对源映射、复现构建和离线引用，未证明可重建前保留原件 |
+| [T02 宿主自带 Web 入口](../../apps/web/tests/enterprise-workspace-migration.e2e.ts) | 涉及启动页、客户端构建和企业工作区迁移测试，独立 ai-web 另有发布流程 | 按不同宿主分别检查启动和旧工作区，不能用本组测试代替浏览器联调 |
+| [T03 工程与设计检查](../../scripts/check-design-sync.ts) | 根依赖锁、设计检查、预览入口、打包和离线校验脚本独立于员工功能 | 用有无模块依据的两组改动检查门禁，确认离线归档能复核、错误可定位 |
+| [T04 开发用图表技能](../../.agents/shared/chart-catalog/component-spec.md) | 共用图表目录、渲染器与组件规范，另有两种技能及示例；开发资料不等同于员工预装 | 核对两套风格的资源引用、离线渲染与许可，未登记发布不列为员工可用 |
+| [T05 历史测试快照缺项](../../snapshots/AGENTS.md) | 旧树少 3 个会话文件及 1 个网页测试夹具，RC2 四项均存在 | 运行快照读取器并比对干净底座，不恢复旧树 |
+| [T06 项目规则与产品文档](../../README.zhixun.md) | 汇集编辑器启动配置、项目规则、说明、市场文档、升级指南和专业工作台历史方案 | 新旧规则冲突先定位当前实现及所属模块，旧提案注明现行入口，检查链接 |
+
+## 并行开发增量
+
+本节按采集时工作区归类。尚未提交的证据只写仓库与相对路径，复查时先确认文件仍在。U05 另有历史备份。
+
+| 编号及功能 | 已查到的行为或修改 | 复验时要观察什么 |
+| --- | --- | --- |
+| **U01 办公双运行环境增量** · `plugin-project/zx-office/docs/verification/OFFICE-DUAL-RUNTIME.md` | 工作区涉及本机约束、运行模式、Linux 构建、Office 实例与会话。已提交包版本与工作区不同，不能用文件数判断先后 | 按同一候选包验证本地保存、重开、只读阻断和跨用户隔离，Linux 单独记录 |
+| **U02 语料清洗与治理增量** · `plugin-project/zx-governance/docs/governance-prd.md` | 工作区增加清洗、分流、调查和辅助分析入口，另有原型和生命周期说明。不能以原型推定已发布 | 更改原件后旧结论失效，复核记录保留，外部服务不可用时可退回人工处理 |
+| **U03 项目入口与代码探索增量** · `plugin-project/zx-code-workbench/tests/explorer.test.mjs` | 工作区更改项目入口、图谱画布、探索数据和浏览器检查，尚未随基准提交固定 | 切项目后检查索引代次与目录绑定，源码定位失败时保留原始问题 |
+| **U04 试点安装包保留增量** · `docs/pilot-installer-retention.md` | 候选包按系列、验收结果、引用及保留标记管理。影响桌面清理与多工作台测试脚本 | 用隔离安装包验证失败不淘汰、在用包不删除、长期复测标记和回退点保留 |
+| **U05 对齐资料与校验工具** · `docs/zhixun-alignment/baselines.md` | 先前备份分支中已有对齐方案及版本检查，采集时主工作区有未提交副本。工具通过不表示桌面已冻结 | 比较本地与记录的分支、子模块及锁版；误设其他分支须被识别 |
+| **U06 服务端办公增量** · `packages/protocol/src/office.ts` | 未提交路径涉及办公协议、网关、访问、文档、实例、监听、代理及 WebSocket，未确认已部署或接入网页生产环境 | 交叉用户和无授权请求须被拒绝，断线重试检查文件归属和实例释放，失败保护原件 |
+
+## 公共办公开发记录
+
+**P07、P09、U01 增量**　K180 至 K182、K165 至 K168、H081 和 H082 对应公共源码构建、Excel 双端核对和单用户 Web 试用。旧入口通过目录联接指向公共工程，正式预装另计。
+
+**P07、P09、U01**　[K169 至 K173、H083 和 H084](office-independent-0.30.17.zh.md)。独立内核构建保持原有桌面和 Web 入口。
+
+**P07、P09、U01**　[K174 至 K179](office-retention.zh.md) 记录双端验收后清理。仅回收已在发布包中逐字节核实的旧构建副本。

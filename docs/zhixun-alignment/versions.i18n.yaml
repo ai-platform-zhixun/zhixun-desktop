@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for versions.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/versions.md
+/versions-coverage-and-open-discrepancies:
+  en: 00514e6f2dc97de0
+  zh: 1bd8446d804d6425
+/versions-coverage-and-open-discrepancies/reference-versions:
+  en: a213ed5ef009b68e
+  zh: e7f17d4062349cf6
+/versions-coverage-and-open-discrepancies/desktop-differences-from-upstream:
+  en: 8ea14b0e8cfb7819
+  zh: 14b4b63d72b2fb34
+/versions-coverage-and-open-discrepancies/plugin-versions:
+  en: 810ccd0d0ac8e890
+  zh: ef466e8ede31c459
+/versions-coverage-and-open-discrepancies/plugin-versions/preview-blocker:
+  en: a9bbabca36c67b93
+  zh: 0da915929925c0ac
+/versions-coverage-and-open-discrepancies/work-in-progress:
+  en: 0106ce12dced8a27
+  zh: 68b80c34b94b5701
+/versions-coverage-and-open-discrepancies/shared-office-development-records:
+  en: ca1a2d44de4f2903
+  zh: b0871daa534e058e

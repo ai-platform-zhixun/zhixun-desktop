@@ -11,8 +11,8 @@ const plugin = fileURLToPath(new URL('../', import.meta.url))
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)
 const build = require(root + 'node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild')
-const react = root + 'node_modules/.pnpm/react@18.3.1/node_modules/react'
-const reactDom = require.resolve('react-dom/client', { paths: [root + 'plugin-project/zx-visual-workbench', root + 'packages/client/ui-primitives'] })
+const react = root + 'node_modules/.pnpm/node_modules/react'
+const reactDom = require.resolve('react-dom/client', { paths: [root + 'node_modules/.pnpm/node_modules'] })
 const bundle = await build.build({
   absWorkingDir: plugin, entryPoints: ['scripts/preview-client.tsx'], bundle: true, platform: 'browser', write: false,
   format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },

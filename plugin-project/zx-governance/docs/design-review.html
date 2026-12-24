@@ -1,0 +1,2464 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据治理工作台 · 项目对话与看板 · 设计演练</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f5f7f7;--paper:#fff;--t:#1a3036;--muted:#586b71;--line:#dae2e3;--brand:#006859;--action:#086857;--wash:#e3f3ed;--warn:#974710;--warm:#fff1d9;--blue:#255993;--sky:#e6f0ff;--sheet:#fcfbf7;--rail:#edf2f2;--ink:#14343a;margin:0;background:var(--bg);color:var(--t);font:15px/1.72 "Segoe UI","Microsoft YaHei",sans-serif}
+body.night{color-scheme:dark;--bg:#121b1e;--paper:#1b272a;--rail:#152124;--t:#e5efee;--muted:#afc0c4;--line:#34464a;--brand:#86dbc5;--action:#107361;--wash:#193f39;--warn:#ffd590;--warm:#443322;--sheet:#222b2b;--blue:#acccff;--sky:#263c57;--ink:#18383c}
+button{display:inline-flex;gap:7px;align-items:center;justify-content:center;cursor:pointer;font:inherit;font-size:14px;line-height:1.45;font-weight:550;padding:9px 14px;background:var(--paper);color:var(--t);border:1px solid var(--line);border-radius:7px}
+button:hover:not(:disabled){background:var(--wash);color:var(--brand);border-color:var(--brand)}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.57;cursor:default}
+button.primary{background:var(--action);color:white;border-color:transparent;padding:11px 20px}
+button.primary:hover:not(:disabled){background:#035446;color:white}
+button.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:7px}
+svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+header,.row,.pair,.controls,.tag,.steps button,.tabs,.foot{display:flex;align-items:center;gap:10px}
+header{background:var(--paper);height:70px;border-bottom:1px solid var(--line);padding:0 28px;justify-content:space-between}
+.word{font-size:18px;font-weight:650;white-space:nowrap}
+.word svg{width:27px;height:27px;color:var(--brand);stroke-width:2.2}
+.tabs{gap:3px;background:var(--rail);border-radius:9px;padding:4px}
+.tabs button{border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 17px}
+.tabs .active{background:var(--paper);color:var(--brand);box-shadow:0 1px 4px #1233; font-weight:650}
+.small,small,.over{font-size:13px;color:var(--muted)}
+.over{font-weight:600;display:flex;gap:7px;align-items:center}
+.nums,.over,td:first-child{font-variant-numeric:tabular-nums}
+.row,.controls,.pair,.foot{flex-wrap:wrap}
+.pair,.foot{justify-content:space-between}
+.layout{display:grid;grid-template-columns:233px minmax(0,1fr);min-height:calc(100vh - 70px)}
+aside{background:var(--rail);border-right:1px solid var(--line);padding:31px 20px}
+.project{margin:0 10px 25px;padding-bottom:23px;border-bottom:1px solid var(--line)}
+.project strong{display:block;font-size:19px; margin:3px 0 4px}
+.steps{position:relative;display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.steps:before{content:"";position:absolute;left:24px;top:22px;bottom:22px;width:1px;background:var(--line)}
+.steps button{position:relative;text-align:left;justify-content:flex-start;font-size:15px;gap:11px;padding:12px 9px;border-radius:8px;background:transparent;border-color:transparent;opacity:1}
+.steps button:disabled{color:var(--muted);font-weight:400}
+.steps .now{background:var(--paper);border-color:var(--line);color:var(--brand);font-weight:650}
+.steps small{margin-left:auto;color:var(--brand);font-size:12px}
+.seq{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--rail);border:1px solid var(--line);font:600 13px/1 "Segoe UI",sans-serif}
+.now .seq{background:var(--action);color:white}
+.done .seq{background:var(--wash);color:var(--brand);border:1px solid var(--brand)}
+.more{margin-top:12px}.more button{font-size:13px;padding:5px 10px;color:var(--brand)}.note{border-top:1px solid var(--line);margin:24px 10px 0;padding-top:20px}
+main{width:100%;max-width:1290px;padding:30px clamp(25px,3vw,54px);margin:0 auto;min-width:0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,2.1vw,32px);letter-spacing:-.035em;line-height:1.42;margin:10px 0 6px}
+h2{font-size:19px;line-height:1.5;margin-bottom:12px}
+h3{font-size:16px;line-height:1.6}
+p{margin:6px 0 14px}p:last-child{margin-bottom:0}
+.lead{color:var(--muted);margin-bottom:24px}
+.tag{display:inline-flex;gap:5px;font-size:13px;border-radius:5px;background:var(--wash);color:var(--brand);padding:3px 8px;font-weight:600}
+.warn{color:var(--warn);background:var(--warm)}
+.blue{color:var(--blue);background:var(--sky)}
+.green{color:var(--brand)}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:25px;min-width:0}
+.panel>.over:first-child,.panel>.pair:first-child{margin-bottom:16px}
+.paper{background:var(--sheet);position:relative;padding:0}
+.ribbon{padding:15px 22px;border-bottom:1px solid var(--line)}
+.sheet{padding:4px 30px 22px}
+.paper h2{font-family:"SimSun",serif;font-size:20px;margin:16px 0;text-align:center;letter-spacing:1px}
+.clause{font:17px/2 "STSong","SimSun",serif;padding:15px 0 16px;border-top:1px solid var(--line)}
+.clause b{margin-right:12px}
+mark{color:var(--warn);background:var(--warm);border-bottom:2px solid #d49a46;padding:1px 2px}
+mark.second{background:var(--wash);color:var(--brand);border-color:#4d9e87}
+.ai svg{color:var(--brand);width:21px;height:21px}
+.ai{font-weight:650;color:var(--brand)}
+.impact{border-left:3px solid var(--brand);padding:5px 0 5px 15px;margin:18px 0}
+.impact b{display:block;margin-bottom:4px}
+.impact p{font-size:14px;color:var(--muted)}
+.compare{margin:15px 0;display:grid;grid-template-columns:68px 1fr;gap:9px 11px;align-items:start}
+.compare small{padding-top:2px}
+.foot{margin-top:22px;background:var(--paper);border:1px solid var(--line);padding:16px 20px;border-radius:10px}
+.foot strong{display:block;font-size:15px}
+.foot small{display:block;margin-top:2px}
+.details{background:var(--wash);padding:16px 20px;margin-top:16px;border-radius:8px}
+.tablebox{overflow:auto;border-radius:10px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--paper);white-space:nowrap;text-align:left;font-size:14px}
+th{color:var(--muted);background:var(--rail);font-size:13px;font-weight:550}
+td,th{padding:13px 17px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}tr.sel{background:var(--wash);color:var(--brand)}
+td button{padding:5px 11px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0}
+.case{background:var(--ink);border-radius:12px;color:#f1fcfb;padding:23px 28px;margin:19px 0}
+.case small{color:#b6d9d6}.case h2{font-size:22px;margin:9px 0}.case b{color:#a3eed8}
+.trace{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px}
+.trace .panel{padding:20px}
+.trace p,.tablefoot{font-size:14px;color:var(--muted)}
+hr{height:1px;border:none;background:var(--line);margin:17px 0}
+.notice{margin-top:16px;color:var(--muted);font-size:14px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--t);width:min(500px,90%);padding:28px}
+dialog::backdrop{background:#12262e65}
+@media(max-width:1160px){
+.layout{grid-template-columns:194px minmax(0,1fr)}aside{padding:25px 10px}.panel:not(.paper){padding:19px}.sheet{padding:3px 20px 17px}.project strong{font-size:17px}
+header{padding:0 16px}.tabs button{padding:7px 10px}.split{gap:14px;grid-template-columns:1.1fr 1fr}.clause{font-size:16px}.word{font-size:16px}.foot{gap:14px}
+}
+@media(max-width:960px){
+.layout{display:block}aside{padding:13px 20px;border-bottom:1px solid var(--line)}.project,.steps,.project .over{display:flex;gap:10px;align-items:center;padding:0;border:none;margin:0}
+.steps{flex-direction:row;flex-wrap:wrap;gap:3px}.steps:before,.note,.steps small,.progress{display:none}.steps button{font-size:14px;padding:6px;gap:6px}.seq{width:23px;height:23px}
+header{display:flex;flex-wrap:wrap;height:auto;padding:10px 16px}.tabs{order:3;width:100%}.tabs button{flex:1}.project{margin-bottom:6px;flex-wrap:wrap}.more{margin:0}main{padding:22px}
+}
+@media(max-width:740px){.split,.trace{grid-template-columns:1fr}.word,.word svg{font-size:15px}.over{flex-wrap:wrap}main{padding:18px 14px}.tabs button{font-size:14px;padding:8px 2px}.tabs svg,.steps .seq,.wide{display:none}.steps .done{color:var(--brand);text-decoration:underline}.steps button{padding:5px}.row{gap:7px}.foot{padding:14px}.case{padding:20px}.controls button{padding:9px 12px}.ribbon{padding:12px 17px}.sheet{padding:1px 17px 12px}}
+@media(prefers-reduced-motion:no-preference){main{animation:enter .16s ease-out}@keyframes enter{from{transform:translateY(2px)}}}
+/* 建设看板 */
+.board{max-width:1540px;padding:30px clamp(24px,4vw,68px) 44px}
+.board h1{margin:0;font-size:29px}.board h2{margin:0;font-size:18px}
+.hubnav{display:flex;height:100%;gap:30px;align-items:stretch}
+.hubnav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:4px 2px 0;font-size:16px;color:var(--muted)}
+.hubnav button.active{color:var(--brand);border-color:var(--brand);font-weight:650}
+.hubnav button:hover:not(:disabled){background:none}
+.board .over{font-weight:500;font-size:14px}
+.brief{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
+.brief b{font-size:16px;color:var(--t)}
+.homegrid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(312px,1fr);gap:22px;margin:24px 0}
+.block{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:20px 23px;flex-wrap:wrap}
+.matrix{overflow:auto}
+.matrix table{table-layout:fixed;min-width:644px}
+.matrix th,.matrix td{padding:11px 0;text-align:center}
+.matrix th{font-weight:500;background:var(--bg);border-block:1px solid var(--line)}
+.matrix th:first-child,.matrix td:first-child{width:24%;text-align:left;padding-left:23px}
+.matrix th:last-child,.matrix td:last-child{width:19%;text-align:right;padding-right:23px}
+.matrix td{height:77px}
+.meter{position:relative}
+.meter:before{content:"";position:absolute;inset:50% 0 auto 0;height:2px;background:var(--line)}
+.meter:nth-child(2):before{left:50%}.meter:nth-last-child(2):before{right:50%}
+.meter.past:before{background:#5bac92}
+.dot{margin:auto;position:relative;display:grid;place-items:center;border:2px solid var(--line);border-radius:50%;height:16px;width:16px;background:var(--paper)}
+.past .dot,.doing .dot,.wait .dot{width:23px;height:23px;background:var(--action);border:0;color:white;box-shadow:0 0 0 4px var(--paper)}
+.dot svg{width:15px;height:15px;stroke-width:2.6}
+.doing .dot{background:var(--paper);border:2px solid var(--blue)}
+.doing .dot:before{content:"";width:9px;height:9px;background:var(--blue);border-radius:50%}
+.wait .dot{background:var(--warm);color:var(--warn);font-weight:700;border:1px solid currentColor}
+.linkbtn,.linkbtn:hover:not(:disabled){background:none;border:0;padding:0;color:var(--brand);font-size:14px;text-align:left}
+.linkbtn:hover:not(:disabled){text-decoration:underline}
+.subject{font-weight:650;color:var(--t);font-size:16px;display:block}
+.matrix small{display:block;margin-top:3px}
+.legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 23px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.legend>span{display:flex;gap:7px;align-items:center}
+.legend .dot{height:15px;width:15px;box-shadow:none;font-size:11px}
+.legend svg{width:11px}.legend .doing .dot:before{height:5px;width:5px}
+.focus{margin:0 20px 6px;background:var(--wash);padding:17px 18px;border-radius:9px}
+.focus p{font-size:14px;margin:5px 0 12px}
+.focus h3{margin-top:6px;font-size:17px}
+.focus button.primary{padding:9px 13px}
+.todo{padding:15px 0;margin:0 23px;border-bottom:1px solid var(--line)}
+.todo:last-child{border:none}
+.taskline{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.taskline button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.todo small,.tile small{display:block;line-height:1.55;margin-top:4px}
+.todo .linkbtn{color:var(--t);font-size:15px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.quick button{padding:16px 17px;justify-content:flex-start;gap:13px;text-align:left}
+.quick svg{height:23px;width:23px;color:var(--brand)}
+.quick b{display:block;font-size:15px}
+.quick small{font-weight:400;display:block;margin-top:4px}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}
+.kanban>section{min-width:0;background:var(--rail);border-radius:11px;padding:14px}
+.kanban h2{font-size:16px;padding:3px 4px 14px}
+.tile{padding:17px;margin-bottom:12px;overflow-wrap:anywhere}
+.tile h3{margin:6px 0}
+.tile .controls{margin-top:17px;justify-content:space-between}
+.qlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+.quality{padding:22px}
+.quality h2{margin:6px 0 10px}
+.quality p{color:var(--muted);font-size:14px}
+.scale{display:flex;gap:4px;margin:15px 0}
+.scale span{flex:1;border-radius:2px;background:var(--line);height:9px}
+.scale span.pass{background:#1c8a73}.scale span.fail{background:#d68736}
+label.field{display:block;font-size:14px;margin-top:14px;font-weight:600}
+.field input,.field select,.field textarea{display:block;width:100%;background:var(--paper);border:1px solid var(--line);color:var(--t);padding:10px;border-radius:6px;margin-top:4px;font-weight:400;font-family:inherit;font-size:15px;line-height:1.5}
+.field textarea{resize:vertical}
+#err{color:var(--warn);font-size:14px}
+.livework{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.livework .linkbtn{font-weight:650}.draftbtn{color:var(--brand);background:var(--wash);border-color:transparent;width:100%;justify-content:flex-start}
+.free{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1220px){.board{padding-inline:24px}.homegrid{gap:14px}.quick button{padding:14px 11px}.quick small{font-size:12px}.bhead{padding:18px}.todo{margin-inline:18px}.focus{margin-inline:14px}.kanban{gap:10px}.kanban>section{padding:10px}}
+@media(max-width:1040px){.homegrid{grid-template-columns:1fr}.quick,.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}.hubnav{gap:14px}}
+@media(max-width:960px){.hubnav{order:3;width:100%;height:44px;justify-content:space-around}.hubnav button{font-size:15px}}
+@media(max-width:740px){.board{padding:20px 14px}.kanban,.qlist{grid-template-columns:1fr}.board h1{font-size:24px}.quick button{align-items:start}.quick svg{display:none}.board .pair{gap:13px}.board .primary{padding:9px 12px}.hubnav{gap:8px}.matrix th:first-child,.matrix td:first-child{position:sticky;left:0;background:var(--paper);z-index:1;padding-left:12px;width:120px}.matrix table{min-width:540px}.matrix td:last-child,.matrix th:last-child{padding-right:10px}.legend{gap:12px;padding-inline:10px}.brief{gap:8px;font-size:14px}.word{font-size:15px}.navsmall{font-size:13px}.navsmall svg{display:none}}
+/* 任务协作 */
+.studio{height:100dvh;display:flex;flex-direction:column;background:var(--paper);--soft:color-mix(in srgb,var(--paper) 55%,var(--rail))}
+.studio header{flex-shrink:0;padding:0 24px;gap:14px;height:64px}
+.studio header h1{font-size:17px;letter-spacing:0;margin:0;padding-left:17px;border-left:1px solid var(--line)}
+.studio header .row{gap:13px}
+.studio .tabs{padding:3px;gap:1px}
+.studio .tabs button{padding:6px 12px;font-size:14px}
+.sbody{min-height:0;flex:1;display:grid;grid-template-columns:minmax(390px,37%) minmax(0,1fr)}
+.talk,.artifact,.original{display:flex;min-width:0;min-height:0;flex-direction:column}
+.talk{border-right:1px solid var(--line)}
+.artifact{background:var(--bg)}
+.scroll{min-height:0;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.sbar{min-height:59px;display:flex;align-items:center;justify-content:space-between;gap:9px;border-bottom:1px solid var(--line);padding:9px 24px;background:var(--paper);flex-wrap:wrap}
+.sbar h2{font-size:16px;margin:0;display:flex;align-items:center;gap:9px}
+.sbar .quiet{padding:5px 6px;font-size:13px}.studio .sbar .quiet:disabled{opacity:1;color:var(--muted);cursor:not-allowed}.studio .sbar .quiet:disabled svg{color:var(--muted)}.studio .sbar .quiet:disabled{background:var(--bg)}.draftbtnBoard{color:var(--brand)}
+.sbar svg,.chatwho svg{color:var(--brand)}
+.chatlog{padding:22px clamp(20px,2.15vw,40px) 18px}
+.assignment{padding:14px 17px 15px;border-radius:4px 13px 13px 13px;background:var(--soft);overflow-wrap:anywhere}
+.assignment b{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:500}
+.taskplan{margin:20px 0 14px;border-block:1px solid var(--line);padding:14px 0 16px}
+.taskplan .pair{margin-bottom:8px}
+.taskplan strong{font-size:14px}
+.todoitem{display:flex;gap:12px;align-items:center;font-size:14px;min-height:32px}
+.todoitem .tiny{width:17px;height:17px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);flex-shrink:0;font-size:11px}
+.tiny.check{color:var(--brand);background:var(--wash);border-color:transparent}
+.tiny.check svg{width:14px;height:14px;stroke-width:2.6}
+.tiny.run{color:var(--blue);border-color:var(--blue);font-weight:bold}
+.todoitem small{margin-left:auto}
+.chatwho{display:flex;align-items:center;gap:8px;margin:20px 0 6px;font-weight:650}
+.chatwho svg{height:21px;width:21px}
+.speech{line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble{margin:17px 0 9px 12%;padding:10px 15px;background:var(--soft);border-radius:12px 3px 12px 12px;width:fit-content;max-width:88%;margin-left:auto}
+.offer{width:100%;justify-content:space-between;text-align:left;margin:12px 0 0;background:var(--paper);border:1px solid var(--line);padding:11px 14px;font-size:14px}
+.offer svg{color:var(--brand)}
+.compose{padding:14px 22px 18px;background:var(--paper)}
+.suggestions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:11px}
+.suggestions button{font-size:13px;color:var(--brand);padding:6px 10px;font-weight:500}
+.writer{border:1px solid color-mix(in srgb,var(--line) 68%,var(--muted));border-radius:14px;padding:12px 13px 10px;box-shadow:0 3px 12px #13242b09}
+.writer:focus-within{border-color:var(--brand);box-shadow:0 0 0 2px var(--wash)}
+.writer textarea{border:none;outline:none;display:block;resize:none;width:100%;color:var(--t);font:inherit;background:transparent;line-height:1.6;min-height:59px}
+.writer textarea::placeholder{color:var(--muted)}
+.writer button.primary{padding:8px 12px;min-height:36px}
+.writer small{display:flex;align-items:center;gap:6px}
+.writer small svg{width:15px}
+.atabs{display:flex;align-self:stretch;gap:24px}
+.atabs button{border:none;border-radius:0;background:none;color:var(--muted);border-bottom:2px solid transparent;padding:0 1px;min-height:56px}
+.atabs button.active{border-color:var(--brand);color:var(--brand);font-weight:650}
+.artifact .sbar{padding-block:0}
+.surface{padding:24px clamp(21px,3vw,58px) 36px}
+.workpaper{max-width:870px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:clamp(22px,2.45vw,42px);box-shadow:0 2px 4px #17313c06}
+.workpaper h2{font-size:24px;line-height:1.4;margin:5px 0 8px;letter-spacing:-.02em}
+.workpaper .intro{color:var(--muted);font-size:14px;margin:0 0 18px}
+.manuscript{border-top:1px solid var(--line);padding:19px 0}
+.manuscript .pair{margin-bottom:6px}
+.refbtn{font-size:13px;color:var(--muted);font-weight:500}
+.refbtn svg{width:15px}
+.manuscript .quote{font:16px/1.95 "Microsoft YaHei",sans-serif;letter-spacing:.1px;margin:5px 0 0}
+.manuscript .quote b{font-weight:650;margin-right:8px}
+.editlab{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;font-weight:500}
+.editlab svg{width:15px;height:15px}
+.editbox{border:1px solid var(--line);background:var(--soft);color:var(--t);font:inherit;display:block;width:100%;border-radius:7px;line-height:1.6;padding:9px 12px;margin:7px 0 10px;resize:vertical}
+.editbox.headline{font-size:17px;font-weight:620;padding-block:7px}
+.editbox:focus{outline:2px solid var(--brand);outline-offset:1px;background:var(--paper)}
+.artfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 24px;border-top:1px solid var(--line);background:var(--paper)}
+.artfoot .controls{gap:8px}
+.artfoot .primary{padding:10px 17px}
+.artfoot small{font-size:13px}
+.pausebox{padding:12px 16px;background:var(--warm);color:var(--warn);border-radius:8px;margin:12px 0}
+.mode1 .sbody{display:flex;justify-content:center}
+.mode1 .talk{width:790px;border:none}
+.mode1 .artifact,.mode0 .original,.mode1 .original,.mode2 .talk{display:none}
+.mode2 .sbody{grid-template-columns:42% minmax(0,1fr)}
+.original{border-right:1px solid var(--line);background:var(--sheet)}
+.original .sheet{max-width:695px;margin:auto;padding:24px 35px}
+.original h2{text-align:center}
+.original .clause{font-size:16px;line-height:1.9}
+.comparecols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.comparecols>section{padding:18px;background:var(--soft);border-radius:8px}
+.comparecols>section+section{background:var(--wash)}
+.comparecols strong{font-size:16px}
+.outlinepiece{padding:10px 12px;border-left:3px solid var(--muted);background:var(--paper);font-size:14px;margin:13px 0}
+.comparecols>section+section .outlinepiece{border-color:var(--brand)}
+.sindex{margin-top:15px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
+.sindex summary{cursor:pointer;color:var(--muted)}
+.studio .subtle{font-size:13px;color:var(--muted)}
+#modal .impact p{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(min-width:1650px){.sbody{grid-template-columns:minmax(450px,35%) minmax(0,1fr)}.chatlog,.compose{padding-inline:clamp(38px,4vw,100px)}}
+@media(max-width:1160px){.sbody{grid-template-columns:39% minmax(0,1fr)}.sbar{padding-inline:16px}.atabs{gap:14px}.compose{padding:12px 16px}.chatlog{padding:18px 20px}.artfoot{padding:11px 16px}.surface{padding:16px}.workpaper{padding:22px}.studio header{padding-inline:13px}.studio .tabs button{padding:6px 9px}.studio .minor{display:none}.writer small{font-size:12px}}
+@media(max-width:960px){.studio header{height:auto;padding:9px 15px;gap:7px}.studio header h1{font-size:15px;padding-left:10px}.studio .tabs{order:3;width:100%}.studio .tabs button{flex:1}.sbody{grid-template-columns:41% minmax(0,1fr)}.studio .tabs svg{display:none}.artfoot small{display:none}.artfoot{justify-content:flex-end}.studio .sbar{min-height:48px}.workpaper h2{font-size:20px}.artfoot .controls{gap:6px}.atabs button{min-height:47px}.sbar .quiet{padding:3px}.atabs{gap:12px}.surface{padding:12px}.workpaper{padding:18px}.studio .shrink{display:none}.chatlog{padding:16px}.compose{padding:10px}.studio .headkeys{gap:4px}.suggestions button{font-size:12px;padding:5px 7px}.suggestions{gap:6px}.comparecols{grid-template-columns:1fr}}
+@media(max-width:740px){.studio .sbody{display:flex}.mode0 .talk,.mode2 .artifact{display:none}.sbody>*{width:100%}.studio header .row{gap:6px}.studio header{padding:7px 10px}.studio header .quiet{padding:4px;font-size:13px}.studio .tabs button{font-size:14px}.studio .tabs{order:3}.studio .headkeys small{display:none}.studio .sbar{gap:5px;padding-inline:13px}.compose{padding:12px}.artfoot{padding:9px 10px}.artfoot .primary{padding:9px 11px}.artfoot button{padding:8px 10px}.atabs{gap:11px}.atabs button{font-size:14px}.surface{padding:8px}.original .sheet{padding:20px}.studio header h1{font-size:14px}.manuscript .quote{font-size:15px}.workpaper .intro{font-size:13px}.workpaper{padding:16px}.workpaper h2{font-size:19px}.original .clause{font-size:15px}.studio .quiet svg{width:16px}.studio .sbar button{font-size:13px}}
+/* 任务管理 */
+.deck{max-width:1680px;padding:25px clamp(18px,2.8vw,52px)}
+.deck h1{font-size:28px;margin:0}
+.deck .tabs button{font-size:14px;padding:7px 12px}
+.deck .pair{gap:13px}
+.ttools,.tfilters,.tstats,.tstrip,.towner,.tname,.tbottom,.tchips{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ttools,.tstrip,.tbottom{justify-content:space-between}
+.ttools{margin:21px 0 17px;gap:13px}
+.tfilters select,.tfilters input,.tform select{border:1px solid var(--line);background:var(--paper);color:var(--t);font:inherit;font-size:14px;padding:8px 12px;min-height:38px;border-radius:7px}
+.tfilters select{max-width:170px}
+.tfilters input{width:160px}
+.tfilters input::placeholder{color:var(--muted)}
+.tfilters .linkbtn{font-size:13px}
+.tstats{font-size:14px;color:var(--muted);margin-top:6px;gap:16px}
+.tstats b{font-weight:650;color:var(--t)}
+.lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:13px}
+.lanes.agenda{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lane{background:var(--rail);padding:10px 10px 15px;border-radius:12px;min-width:0;min-height:430px;border:1px solid transparent}
+.lane.hover{border-color:var(--brand);background:var(--wash)}
+.tstrip{padding:4px 6px 13px;gap:6px}
+.tstrip h2{display:flex;align-items:center;gap:9px;font-size:15px;margin:0;line-height:1.8}
+.tstrip small{font-weight:450;font-size:14px}
+.tstrip button{padding:2px 6px;font-size:18px}
+.tstrip .linkbtn{font-size:13px}
+.lamp{width:11px;height:11px;border:1.6px solid var(--muted);border-radius:50%;display:inline-block;flex-shrink:0}
+.lamp.k1{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--rail)}
+.lamp.k2{border-color:#bb742e;background:#df9448;border-radius:3px;transform:rotate(45deg);width:10px;height:10px}
+.lamp.k3{background:#8366b2;border-color:#8366b2}
+.lamp.k4{background:var(--action);border-color:var(--action)}
+.tcard{background:var(--paper);border:1px solid var(--line);border-radius:9px;box-shadow:0 1px 2px #0c241412;overflow-wrap:anywhere;padding:15px 15px 13px;transition:border-color .13s ease;cursor:pointer}
+.tcard[draggable=true]{cursor:grab;user-select:none}.tcard[draggable=true] .tname>span:before{content:"⠿";font-size:15px;line-height:1;color:var(--muted);margin-right:5px}
+.tcard:hover,.tcard:focus-within{border-color:var(--brand)}
+.tcard+.tcard{margin-top:11px}
+.tname{justify-content:space-between;gap:5px;color:var(--muted);font-size:13px}
+.tname b{font-size:12px;font-weight:600}
+.tcard .ttitle,.tasklist .ttitle{font-size:16px;font-weight:650;color:var(--t);margin:10px 0 7px;line-height:1.55;max-width:100%;overflow-wrap:anywhere;display:block}
+.tcard p{font-size:14px;color:var(--muted);line-height:1.65;margin:0 0 12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.tcard .tlabel{font-size:13px;color:var(--brand);display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.tlabel svg{width:16px;height:16px}
+.tcard .stall{color:var(--warn)}
+.tbottom{padding-top:11px;border-top:1px solid var(--line);gap:7px}
+.tbottom small{font-size:13px;flex-shrink:0}
+.towner{font-size:13px;font-weight:500;gap:6px}
+.towner i{background:var(--wash);color:var(--brand);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:650;font-style:normal}
+.towner i.other{background:var(--sky);color:var(--blue)}
+.turgent{color:var(--warn)}
+.tquick{margin-top:12px;width:100%;padding:7px 6px;background:var(--wash);color:var(--brand);border-color:transparent}
+.tasklist td,.tasklist th{text-align:left;padding:14px}
+.tasklist .ttitle{font-size:15px;margin:0;max-width:320px;white-space:normal}
+.tasklist .tag{white-space:nowrap}
+.tasklist .tname{max-width:210px;white-space:normal}
+.lane .emptytask{display:block;padding:22px 4px;text-align:center;font-size:14px}
+.tcount{font-variant-numeric:tabular-nums}
+.tform{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tform .field{min-width:0}
+.tform select{padding:6px}
+dialog.tdrawer{margin:0 0 0 auto;max-height:100dvh;height:100dvh;width:min(530px,100%);max-width:100%;border:none;border-radius:0;padding:28px 28px 40px}
+.tdrawer h2{font-size:22px;line-height:1.5;margin:12px 0;overflow-wrap:anywhere}
+.tdrawer h3{margin:18px 0 8px}
+.tdrawer .pair{gap:7px}
+.tdrawer .entry{border-left:1px solid var(--line);padding:2px 0 12px 14px;font-size:14px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.tdrawer .entry:before{content:'';width:7px;height:7px;margin:0 10px 2px -18px;display:inline-block;border-radius:50%;background:var(--brand)}
+.tdrawer .details{margin:14px 0}
+.tdrawer .controls{margin-top:16px}
+.tdrawer .impact{margin:18px 0}
+.tdrawer .tform select{width:100%}
+.taiproposal{padding:15px 0;border-top:1px solid var(--line)}
+.taiproposal h3{margin:0 0 6px}
+.taiproposal p{font-size:14px;color:var(--muted)}
+.deck .notice{margin-top:14px}
+@media(max-width:1240px){.deck{padding-inline:16px}.lanes{gap:8px}.lane{padding:7px}.tcard{padding:12px}.tstrip h2{gap:6px}.tfilters{gap:6px}.tfilters input{width:140px}.tfilters select{padding:6px 8px}.deck .tabs button{padding-inline:9px}.tname{font-size:12px}.towner{gap:5px}}
+@media(max-width:1030px){.lanes,.lanes.agenda{grid-template-columns:repeat(3,minmax(0,1fr))}.lane{min-height:190px}.deck .tabs{width:auto;order:0}.ttools{gap:12px}.tfilters{flex:1 1 100%}}
+@media(max-width:740px){.lanes,.lanes.agenda{grid-template-columns:repeat(2,minmax(0,1fr))}.deck h1{font-size:23px}.deck{padding:16px 12px}.tfilters input{width:130px}.deck .tabs{width:100%}.tstrip h2{font-size:15px}.tfilters select{max-width:140px}.tcard .ttitle{font-size:16px}.tstats{gap:10px}.tdrawer{padding:19px}.deck .tabs button{padding-inline:4px}}
+@media(max-width:520px){.lanes,.lanes.agenda{grid-template-columns:1fr}.lane{min-height:70px}.tfilters{display:grid;grid-template-columns:1fr 1fr;width:100%}.tfilters select,.tfilters input{width:100%;max-width:none;min-width:0}.tcard{padding:15px}.tstrip{padding-bottom:9px}.tcard+.tcard{margin-top:9px}.deck .tabs button{font-size:14px}.tstats span{font-size:13px}.towner{font-size:14px}.tname{font-size:13px}}
+/* 在看板上委派与跟进 */
+.dispatch{margin-top:18px;border:1px solid color-mix(in srgb,var(--brand) 42%,var(--line));background:var(--paper);border-radius:12px;padding:13px 16px;box-shadow:0 2px 6px #14372c06}
+.dispatch form{display:flex;align-items:center;gap:13px}
+.dispatch:focus-within{box-shadow:0 0 0 2px var(--wash);border-color:var(--brand)}
+.dispatch select,.dispatch input{font:inherit;color:var(--t);min-width:0;background:transparent;outline:none}
+.dispatch select{padding:8px;border-radius:6px;border:1px solid var(--line);font-size:14px;background:var(--bg)}
+.dispatch input{border:0;flex:1;padding:9px 4px;min-width:140px}
+.dispatch form .primary{padding:10px 16px;white-space:nowrap}
+.dispatch .sub{margin-top:7px;font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dispatch .sub button{font-size:13px}
+.dispatch .sub span{margin-right:auto}
+#dispatchError{color:var(--warn);font-size:14px}
+.runner{margin:12px 0 4px;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rline{display:grid;grid-template-columns:minmax(165px,1fr) 1.5fr minmax(126px,.72fr) 110px;align-items:center;gap:16px;padding:13px 17px}
+.rline+.rline{border-top:1px solid var(--line)}
+.rline .row{font-size:14px;gap:7px}
+.rline .row svg{color:var(--brand)}
+.rline.alert{background:color-mix(in srgb,var(--warm) 45%,var(--paper))}
+.rline .status{color:var(--muted);font-size:14px}
+.rline.alert .status,.rline.alert svg{color:var(--warn)}
+.rline button{justify-self:end}
+.runbar{height:5px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.runbar i{display:block;height:100%;background:var(--brand);border-radius:6px}
+.barbox{font-size:13px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
+.aiChip{padding:6px 10px;color:var(--brand);background:var(--wash);border-color:transparent;white-space:nowrap}
+.aiChip.needs{background:var(--warm);color:var(--warn)}
+.flowlist{padding-left:0;list-style:none}
+.flowlist li{display:flex;align-items:flex-start;gap:12px;padding:11px 0}
+.flowlist li+li{border-top:1px solid var(--line)}
+.flowlist .idx{display:grid;place-items:center;font-size:13px;flex:0 0 25px;height:25px;border:1px solid var(--line);border-radius:50%;color:var(--muted)}
+.flowlist .ok .idx{color:var(--brand);background:var(--wash);border-color:transparent}
+.flowlist .active .idx{background:var(--action);color:white}
+.flowlist li small{display:block;margin-top:3px;white-space:pre-wrap}
+.flowlist .active strong{color:var(--brand)}
+.flowlist .later{color:var(--muted)}
+.flowlist li svg{width:15px}
+.aiNote{border-radius:8px;background:var(--warm);color:var(--warn);padding:15px;margin-top:14px}
+.aiNote p{font-size:14px}
+.aiNote .controls{margin-top:10px}
+.runbox{display:block;width:100%;text-align:left;margin-top:10px;white-space:normal}
+.runbox small{display:block;margin:4px 0}
+.runbox .row{justify-content:space-between}
+.agentCard{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.agentCard .barbox{margin-bottom:14px}
+.agentCard .tlabel{color:var(--brand)}
+#jobBadge:empty{display:none}
+@media(max-width:1050px){.rline{grid-template-columns:1fr 1.25fr 116px 95px;gap:10px}.dispatch input{font-size:14px}.studio #jobBadge button{font-size:12px}.studio header:has(.aiChip) .headkeys small{display:none}}
+@media(max-width:740px){.dispatch form{flex-wrap:wrap;gap:6px}.dispatch input{flex:1 0 100%;width:100%;order:3;border-top:1px solid var(--line)}.dispatch select{max-width:53%}.dispatch form .primary{padding:9px 10px;margin-left:auto}.dispatch{padding:10px}.dispatch .sub{margin:0;gap:5px}.dispatch .sub span{width:100%}.rline{grid-template-columns:1fr auto;padding:12px;gap:7px}.rline .status{grid-column:1/-1;grid-row:2}.rline .barbox{grid-row:3;grid-column:1/-1}.rline button{grid-row:1;grid-column:2}.aiChip{font-size:12px;padding:5px}.aiChip svg{display:none}header:has(.aiChip) .row>small{display:none}.studio header:has(.aiChip) h1{display:none}}
+
+
+/* Focused workspace. Keep the management views independent. */
+.desk{--soft:color-mix(in srgb,var(--t) 4%,var(--paper));--hair:color-mix(in srgb,var(--t) 11%,var(--paper));--dim:color-mix(in srgb,var(--t) 72%,var(--paper));display:grid;grid-template-columns:238px minmax(0,1fr);min-height:100dvh;background:var(--paper);line-height:1.65}
+.desk button{border:0;background:transparent;padding:8px 10px;font-weight:400;border-radius:9px;gap:9px}
+.desk button:hover:not(:disabled){background:var(--soft);color:var(--t)}
+.desk .dSide{background:var(--soft);display:flex;flex-direction:column;padding:21px 15px;gap:3px;min-width:0;border-right:1px solid var(--hair)}
+.dBrand{display:flex;gap:10px;align-items:center;padding:0 10px 26px;font-size:16px;font-weight:650;letter-spacing:.02em}
+.dBrand svg{width:25px;height:25px;stroke:var(--brand)}
+.dSide button{width:100%;justify-content:flex-start;line-height:1.6;gap:12px;padding:10px 12px}
+.dSide button svg{stroke-width:1.6}
+.desk .dSide button:hover,.desk button.dSelected{background:var(--hair)}
+.dSide button.dAdd{background:var(--paper);box-shadow:0 1px 3px #14343a0a;border:1px solid var(--hair);color:var(--brand);font-weight:600}
+.dSide small{display:block;padding:29px 12px 8px;color:var(--dim);font-size:12px}
+.dSide .dSessions button{align-items:baseline;margin:2px 0;gap:10px}
+.dSessions span{text-align:left}
+.dSessions em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:2px}
+.dSessions i{height:7px;width:7px;border-radius:50%;background:var(--brand)}
+.dSessions i.dAsk{background:#d88538}
+.desk .dFoot{margin-top:auto;padding:20px 10px 0;font-size:12px;color:var(--dim)}
+.dTop{height:68px;display:flex;align-items:center;gap:10px;padding:0 30px;font-size:14px;color:var(--dim)}
+.dTop>span{margin-right:auto}
+.dTop .dMenu{display:none}
+.desk button.dAlert{font-size:13px;background:var(--warm);color:var(--warn)}
+.desk .dCenter{margin:auto;width:min(730px,100% - 72px);padding:clamp(55px,13vh,165px) 0 80px}
+.dCenter h1{font-weight:550;font-size:clamp(28px,2.65vw,38px);letter-spacing:.005em;line-height:1.4;text-align:center;margin:13px 0 32px}
+.dWave{display:block;margin:0 auto;width:96px;height:55px;stroke:var(--brand);stroke-width:1.25}
+.dDeskForm{border:1px solid color-mix(in srgb,var(--t) 18%,var(--paper));border-radius:22px;padding:18px 16px 14px 21px;box-shadow:0 8px 32px #1733330a,0 2px 5px #1c343408}
+.dDeskForm:focus-within{border-color:var(--brand);box-shadow:0 5px 24px #08756311}
+.desk .dDeskForm textarea{font:inherit;font-size:17px;color:var(--t);display:block;background:transparent;width:100%;padding:0;border:none;box-shadow:none;outline:none;min-height:65px;resize:none;margin:0 0 7px}
+.dDeskForm textarea::placeholder{color:var(--dim)}
+.desk .dTools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dTools button{color:var(--dim);font-size:13px;margin-left:-9px}
+.desk button.dSend,.desk button.dPrimary{color:white;background:var(--action);font-weight:550}
+.desk button.dSend{padding:10px;border-radius:50%;margin:0}
+.dSend svg{width:21px;height:21px;stroke-width:2}
+.desk button.dPrimary{padding:11px 18px}
+.desk button.dPrimary:hover,.desk button.dSend:hover{background:#055448;color:white}
+.desk #dispatchError{color:var(--warn);font-size:14px;margin:0;padding:0}
+.desk #dispatchError:not(:empty){margin:12px 0}
+.dTry{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:18px 0 0}
+.dTry button{font-size:13px;border:1px solid var(--hair);border-radius:30px;padding:7px 14px;color:var(--dim)}
+.dTry svg{width:16px;height:16px;color:var(--brand)}
+.dFinding{margin:clamp(42px,8vh,90px) 8px 0;border-top:1px solid var(--hair);padding-top:24px}
+.dKicker{font-size:13px;color:var(--brand);font-weight:550;display:flex;align-items:center;gap:7px}
+.dFinding .dLead{margin:10px 0 3px;font-size:18px;font-weight:600}
+.dFinding p,.dEntry p,.dFocus p,.dReport p{color:var(--dim);line-height:1.9}
+.desk button.dText{color:var(--brand);padding:6px 0;font-weight:550;margin-top:7px}
+.desk button.dText:hover{background:none;text-decoration:underline}
+.desk .dEntry,.desk .dFocus,.desk .dReport{padding-top:clamp(30px,8vh,94px)}
+.dEntry h1,.dFocus h1,.dReport h1{text-align:left;font-size:clamp(24px,2.1vw,32px);margin:12px 0}
+.dReport .dWave,.dEntry .dWave{width:59px;height:38px;margin:0 0 18px}
+.dReport .dReportRow{display:block;width:100%;padding:22px 0;text-align:left;border-bottom:1px solid var(--hair);border-radius:0}
+.dReportRow strong{font-size:18px;font-weight:550;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.dReportRow span{color:var(--dim);font-size:15px}
+.dReport .dPrimary{margin-top:30px}
+.dFocus .dPaper{background:var(--sheet);border:1px solid var(--hair);border-radius:12px;padding:27px 32px;line-height:2;font-family:"Songti SC","SimSun",serif;font-size:18px;margin:24px 0}
+.dPaper section+section{margin-top:18px}
+.dPaper mark{background:var(--wash);color:var(--brand)}
+.dFocus .dPrimary{margin-top:20px}
+.dEntry .dPrompt{margin:0 0 42px auto;width:fit-content;max-width:86%;background:var(--soft);padding:14px 20px;border-radius:16px;overflow-wrap:anywhere;font-size:16px;white-space:pre-wrap}
+.dProduct{padding:18px 0;margin:18px 0 22px;line-height:2;border-block:1px solid var(--hair)}
+.dEdit{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dEdit #dNote{grid-column:1/-1;font-size:14px;color:var(--dim)}
+.dEdit input.editbox{width:100%;padding:10px;font-size:15px;font-weight:500;line-height:1.5}
+.dEntry details{margin-top:23px;font-size:14px;color:var(--dim)}
+.dEntry summary{cursor:pointer;width:fit-content}
+.dEntry .dActions{margin-top:22px}
+@media(max-width:580px){.dEdit{grid-template-columns:minmax(0,1fr)}}
+.dPlan{padding:17px 0 22px;margin:20px 0 0;border-top:1px solid var(--hair)}
+.dStep{display:flex;align-items:baseline;gap:14px;padding:9px 0;color:var(--dim);line-height:1.55}
+.dStep>span:first-child{font-size:13px;display:inline-flex;width:19px;justify-content:center;font-variant-numeric:tabular-nums}
+.dStep svg{width:16px;height:16px;color:var(--brand);position:relative;top:2px}
+.dStep.dCurrent{color:var(--brand);font-weight:600}
+.dStep.dCurrent svg{animation:dSpin 2.5s linear infinite}
+@keyframes dSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dStep.dCurrent svg{animation:none}}
+.dStep small{display:block;margin-top:4px}
+.dEntry .dActions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dActions button:not(.dPrimary){border:1px solid var(--hair);padding:10px 16px}
+@media(max-width:1000px){.desk{grid-template-columns:205px minmax(0,1fr)}.desk .dCenter{width:min(680px,100% - 48px)}}
+@media(max-width:800px){
+ .desk{display:block}.desk .dSide{display:none}.desk .dMenu{display:inline-flex}
+ .desk.dOpen .dSide{display:flex;position:fixed;inset:0 auto 0 0;width:min(80vw,285px);overflow:auto;z-index:22}
+ .dOpen .dVeil{position:fixed;inset:0;background:#10262542;z-index:21;border-radius:0;width:100%;height:100%}
+ .desk .dVeil:hover{background:#10262542}
+ .dTop{height:60px;gap:3px;padding:0 10px}.dTop>span{font-size:13px}
+ .dTop small{font-size:11px;white-space:nowrap}.dTop button{padding:7px}
+ .desk .dCenter{padding-top:7vh;width:min(670px,100% - 36px)}
+ .dCenter h1{font-size:25px;margin:12px 0 25px}
+ .dDeskForm{padding:15px 13px 12px 17px}.desk .dDeskForm textarea{font-size:16px}
+ .dTry{gap:6px}.dTry button{padding:7px 10px}
+ .dFinding{margin:42px 0 0}.dFinding .dLead{font-size:16px}
+ .dFocus .dPaper{padding:20px;font-size:16px}
+ .dWave{width:76px;height:46px}
+}
+@media(max-width:510px){.dTry svg{display:none}.dTry button{font-size:12px;padding:8px 9px}.desk .dCenter{padding-top:5vh}.dTop>span{font-size:12px}}
+
+/* 建设进度和任务共用的协作区 */
+.hub{--edge:color-mix(in srgb,var(--t) 11%,var(--paper));--quiet:color-mix(in srgb,var(--t) 70%,var(--paper));--pale:color-mix(in srgb,var(--wash) 46%,var(--paper));background:color-mix(in srgb,var(--paper) 24%,var(--bg));min-height:100dvh;line-height:1.55}
+.hub button{font-weight:500;min-height:40px;border-radius:8px}
+.hub .hPlain{border:0;color:var(--brand);background:none;padding:7px 9px}
+.hub .hPlain:hover{background:var(--wash)}
+.hub .hTop{background:var(--paper);border-bottom:1px solid var(--edge)}
+.hBar,.hPage{width:min(1250px,100% - 80px);margin:auto}
+.hBar,.hBar nav,.hLogo,.hActions,.hTitle,.hTail,.hSub,.hBand,.hStats,.hLinks{display:flex;align-items:center;gap:12px}
+.hBar{min-height:64px;gap:40px}
+.hLogo{font-size:17px;font-weight:600;gap:10px}
+.hLogo svg{width:26px;height:26px;color:var(--brand)}
+.hBar nav{align-self:stretch;gap:26px}
+.hBar nav button{height:100%;border-radius:0;border:0;border-bottom:3px solid transparent;padding:3px 3px 0;color:var(--quiet);font-size:15px;background:none}
+.hBar nav button.on{font-weight:600;color:var(--brand);border-color:var(--brand)}
+.hTail{margin-left:auto;gap:8px}.hTail small{color:var(--quiet)}
+.hTail button{border:0;background:none;min-width:40px}
+.hTail .hAttention{color:var(--warn);background:var(--warm)}
+.hPage{padding:28px 0 48px}
+.hTitle,.hBand,.hSub{justify-content:space-between}
+.hTitle{margin-bottom:20px}
+.hTitle h1{font-size:27px;margin:0;line-height:1.45;letter-spacing:0;font-weight:600}
+.hTitle .hStats{gap:16px;font-size:14px;color:var(--quiet);margin-top:6px}
+.hStats span{display:inline-flex;align-items:center;gap:6px}
+.hStats span+span:before{content:'';height:13px;border-left:1px solid var(--edge);margin-right:10px}
+.hub .hActions{gap:8px;flex-wrap:wrap}
+.hub .hActions .primary{padding:10px 16px}
+.hSheet,.hSplit,.hPanel{background:var(--paper);border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+.hHead,.hub .hRow{display:grid;grid-template-columns:minmax(135px,1.25fr) repeat(6,minmax(67px,.84fr)) minmax(235px,2.45fr);align-items:center;text-align:center;gap:0;width:100%;padding:0 24px;line-height:1.4}
+.hHead{font-size:13px;color:var(--quiet);height:44px}
+.hHead span:first-child,.hHead span:last-child{text-align:left}
+.hHead span:last-child,.hRow .hNext{padding-left:32px}
+.hub .hRow{border:none;border-radius:0;min-height:56px;border-top:1px solid var(--edge);font-size:14px;font-weight:400}
+.hub .hRow.chosen{background:var(--pale);box-shadow:inset 4px 0 var(--brand)}
+.hub .hRow:hover:not(:disabled){background:var(--wash);color:var(--t)}
+.hTopic,.hNext,.hTaskLabel{display:flex;align-items:center;text-align:left;gap:9px}
+.hTopic b{font-size:16px;font-weight:600}
+.hTopic small,.hTask small,.hList small{color:var(--quiet);font-variant-numeric:tabular-nums}
+.hLamp{position:relative;display:flex;align-items:center;justify-content:center;height:32px}
+.hLamp:before{content:'';position:absolute;width:100%;left:-50%;height:2px;background:var(--edge)}
+.hLamp:first-of-type:before,.hRow .hLamp:nth-child(2):before{display:none}
+.hLamp.past:before,.hLamp.now:before,.hLamp.stalled:before{background:color-mix(in srgb,var(--brand) 52%,var(--paper))}
+.hLamp i{position:relative;z-index:1;display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid color-mix(in srgb,var(--t) 21%,var(--paper));font-style:normal}
+.hLamp i svg{width:13px;height:13px;stroke-width:3}
+.hLamp.past i{background:var(--action);border:0;width:19px;height:19px;color:white}
+.hLamp.now i{border-color:var(--brand);width:18px;height:18px;background:var(--brand);box-shadow:inset 0 0 0 4px var(--paper)}
+.hLamp.stalled i{background:var(--warm);border-color:var(--warn);color:var(--warn);font-size:13px;font-weight:600;width:20px;height:20px}
+.hNext{color:var(--quiet);font-size:14px;justify-content:space-between}
+.hNext svg{width:15px;height:15px;stroke-width:2}
+.hNext.need{color:var(--warn)}.hNext.live,.chosen .hTopic b,.hTask .live{color:var(--brand);font-weight:550}
+.hBand{margin:24px 0 12px}
+.hBand h2,.hSub h2{font-size:18px;font-weight:600;letter-spacing:0}
+.hBand small{font-size:13px;font-weight:400;margin-left:12px}
+.hSplit{display:grid;grid-template-columns:35% minmax(0,1fr)}
+.hList{padding:12px;border-right:1px solid var(--edge)}
+.hub .hJob{width:100%;display:flex;align-items:center;text-align:left;gap:12px;justify-content:space-between;border:none;padding:12px 14px;background:none;color:var(--t)}
+.hJob .hTaskLabel{gap:9px;min-width:0;overflow-wrap:anywhere}
+.hub .hJob.pick,.hub .hJob:hover{background:var(--pale);color:var(--brand)}
+.hJob .hTaskLabel:before,.hLane h2:before{content:'';border:2px solid var(--muted);width:10px;height:10px;border-radius:50%;box-sizing:border-box;flex-shrink:0}
+.hJob .st1:before,.hLane .st1:before{background:var(--blue);border-color:var(--blue)}
+.hJob .st2:before,.hLane .st2:before{background:var(--warn);border-color:var(--warn)}
+.hJob .st3:before,.hLane .st3:before{border-color:var(--brand)}
+.hJob .st4:before,.hLane .st4:before{background:var(--brand);border-color:var(--brand)}
+.hJob small{white-space:nowrap}
+.hList .hPlain{margin-top:6px}
+.hPanel{padding:20px 28px 24px;min-width:0}
+.hSplit .hPanel{border:none;border-radius:0}
+.hSub{font-size:14px;color:var(--brand);font-weight:600;min-height:28px}
+.hSub .dWave{margin:0;width:44px;height:27px;stroke-width:1.6}
+.hSub .hLinks{gap:9px}
+.hPanel h3{font-size:20px;margin:9px 0 5px;line-height:1.5;font-weight:600;letter-spacing:0}
+.hPanel p{font-size:15px;color:var(--quiet);line-height:1.75;overflow-wrap:anywhere}
+.hPanel .hActions{margin-top:16px}
+.hPanel .hProof{display:flex;gap:8px 32px;flex-wrap:wrap;line-height:1.7;color:var(--quiet);font-size:14px}
+.hProof b{color:var(--brand);font-weight:600}
+.hPanel .hProgress{max-width:490px;margin-top:12px}
+.hPanel .hAnswer{white-space:pre-wrap;font-size:14px;line-height:1.8;overflow-wrap:anywhere;margin-top:10px}
+.hLanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.hLane{min-width:0;padding-top:4px}
+.hLane h2{display:flex;gap:9px;align-items:center;font-size:15px;font-weight:600;margin:0 0 14px 4px}
+.hLane small{font-size:13px;font-weight:400}
+.hTask{padding:16px;background:var(--paper);border:1px solid var(--edge);border-radius:12px;margin-bottom:12px;overflow-wrap:anywhere}
+.hTask .hTaskName{font-size:16px;text-align:left;justify-content:flex-start;width:100%;padding:4px 0;margin:4px 0 8px;border:0;font-weight:600}
+.hTask .hTaskName:hover{color:var(--brand);background:transparent;text-decoration:underline}
+.hTask .hMeta{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--quiet);font-size:13px}
+.hTask .hPlain{display:flex;width:100%;justify-content:flex-start;text-align:left;padding:10px 0 0;margin-top:12px;border-top:1px solid var(--edge);border-radius:0;line-height:1.6}
+.hTask .hPlain.need{color:var(--warn)}
+.hTask .hPlain:hover{background:none;text-decoration:underline}
+.hProjectTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.hProjectTabs button{background:none;border:1px solid transparent}
+.hProjectTabs .on{background:var(--paper);color:var(--brand);border-color:var(--edge);font-weight:600}
+.hPage .hNote{margin:14px 0;color:var(--quiet);font-size:14px}
+.hPage .hSmallStage{display:none}
+.hub #dispatchError{color:var(--warn)}
+@media(max-width:1120px){
+ .hBar,.hPage{width:calc(100% - 48px)}.hHead,.hub .hRow{padding:0 16px;grid-template-columns:130px repeat(6,minmax(60px,1fr)) minmax(202px,2.1fr)}
+ .hHead span:last-child,.hRow .hNext{padding-left:16px}
+ .hLanes{gap:10px}.hTask{padding:12px}.hPanel{padding:18px 20px}.hBar{gap:22px}.hBar nav{gap:14px}
+ .hTitle h1{font-size:24px}
+}
+@media(max-width:930px){
+ .hHead,.hub .hRow{grid-template-columns:114px repeat(6,minmax(0,1fr)) 175px;padding:0 12px}
+ .hTopic{gap:6px}.hTopic b{font-size:15px}.hHead,.hNext{font-size:12px}
+ .hBar,.hPage{width:calc(100% - 32px)}.hTail small{display:none}
+ .hLanes{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hSplit{grid-template-columns:37% minmax(0,1fr)}.hList{padding:8px}.hList .hJob{padding:10px}
+}
+@media(max-width:740px){
+ .hBar{flex-wrap:wrap;gap:0;min-height:0;padding-top:6px}.hLogo{font-size:16px}
+ .hBar nav{order:3;width:100%;justify-content:space-between;height:46px;gap:8px}.hBar nav button{font-size:14px}
+ .hTitle,.hBand{align-items:flex-start;flex-wrap:wrap;gap:10px}.hTitle{margin-bottom:14px}.hTitle .hStats{gap:8px;font-size:13px}.hStats span+span:before{margin-right:2px}
+ .hTitle h1{font-size:22px}.hPage{padding-top:16px}.hTitle .hActions button{padding:8px 12px}.hBand h2{font-size:17px}
+ .hHead{display:none}.hub .hRow{grid-template-columns:repeat(6,minmax(0,1fr));padding:9px 14px;row-gap:4px}.hub .hRow:first-of-type{border:none}
+ .hRow .hTopic{grid-column:1/4}.hRow .hNext{grid-row:1;grid-column:4/7;justify-content:flex-end;font-size:13px;gap:3px;padding:0}
+ .hLamp{height:26px}.hPage .hSmallStage{display:block;font-size:11px;color:var(--quiet);text-align:center}
+ .hLamp{height:42px;flex-direction:column;gap:4px}.hLamp:before{top:11px}.hLamp i{margin:4px 0}.hLamp.past i,.hLamp.now i,.hLamp.stalled i{margin:0}
+ .hSplit{display:flex;flex-direction:column}.hList{border-right:0;border-bottom:1px solid var(--edge)}.hPanel{padding:18px 16px}.hPanel p{font-size:16px}
+ .hLanes{grid-template-columns:repeat(2,minmax(0,1fr))}.hActions,.hLinks{flex-wrap:wrap}.hBand{margin-top:16px}
+ .hBand small{margin-left:8px}.hBand .hActions{gap:0}.hBand button{padding:5px 8px}.hSub{gap:6px}
+ .hTask{padding:14px}.hTask .hTaskName{min-height:32px}
+}
+@media(max-width:530px){.hLanes{display:block}.hLane h2{margin:10px 0}.hTitle .hActions button{font-size:13px}.hTail{gap:0}.hTopic small{font-size:12px}.hRow .hNext svg{display:none}}
+
+.hTask .hBack{display:block;font-size:13px;color:var(--quiet);padding:0;min-height:24px;border:0;text-align:left}
+.hTask .hBack:hover{background:none;color:var(--brand);text-decoration:underline}
+.hLamp.past{color:var(--brand)}
+.hub .hTitle .hActions .hPlain{font-size:14px}
+.hub .hTask .hPlain{min-height:42px}
+@media(max-width:740px){.hBar .hTail small{display:block;font-size:11px}.hTail:has(.hAttention) small{display:none}.hTitle .hActions{gap:6px}}
+
+.hub .hPanel .hSub button{padding:3px 0;min-height:28px;font-size:13px;color:var(--quiet)}
+
+/* Project conversation and live views share a single workspace. */
+.duo{height:100dvh;display:flex;flex-direction:column;--gutter:clamp(20px,2.3vw,40px);--ink2:color-mix(in srgb,var(--t) 74%,var(--paper))}
+.duo .vTop{display:flex;align-items:center;gap:18px;padding:0 var(--gutter);height:64px;flex-shrink:0;background:var(--paper);border-bottom:1px solid var(--edge)}
+.vTop .hLogo{font-size:17px}
+.vTop .vProject{font-size:15px;color:var(--quiet);padding-left:18px;border-left:1px solid var(--edge)}
+.vTop .hTail small{display:block}
+.vLayout{flex:1;min-height:0;display:grid;grid-template-columns:clamp(408px,37%,640px) minmax(0,1fr)}
+.vChat{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--edge)}
+.vFeed{overflow:auto;overscroll-behavior:contain;flex:1;padding:clamp(24px,4.2vh,52px) var(--gutter) 12px;scrollbar-width:thin}
+.vIntro .dWave{width:68px;height:40px;margin:0 0 12px 0}
+.vKick{display:flex;align-items:center;gap:9px;color:var(--brand);font-size:14px;font-weight:600;margin-bottom:6px}
+.vKick .dWave{width:36px;height:22px;margin:0}
+.vIntro h1{font-size:clamp(22px,1.78vw,28px);letter-spacing:0;font-weight:600;margin:0 0 18px}
+.vIntro p,.vMsg{font-size:16px;line-height:1.84;overflow-wrap:anywhere;color:var(--ink2)}
+.vIntro strong{color:var(--t);font-weight:600}
+.vIntro p+p{margin-top:12px}
+.vIntro .vStart,.vMsg .vGo{color:var(--brand);background:var(--pale);border:1px solid var(--wash);font-size:14px;padding:9px 14px;margin-top:18px;gap:8px;min-height:42px}
+.vMsg{margin:19px 0 0;white-space:pre-wrap}
+.vMsg.me{width:fit-content;max-width:94%;margin-left:auto;background:var(--bg);padding:10px 16px;border-radius:16px 16px 3px 16px;color:var(--t)}
+.vMsg .vGo{margin:9px 8px 0 0;padding:7px 12px}
+.vMsg .vAI{display:flex;align-items:center;gap:7px;color:var(--brand);font-size:13px;font-weight:600;margin-bottom:4px}
+.vAI .dWave{width:34px;height:20px;margin:0}
+.vMsg .vMore{display:flex;flex-wrap:wrap;gap:0}
+.vCompose{padding:12px var(--gutter) 24px;flex-shrink:0}
+.vSuggestions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.vSuggestions:empty{display:none}
+.vSuggestions button{border-radius:20px;color:var(--ink2);padding:6px 12px;min-height:35px;font-size:13px}
+.vInputBox{border:1px solid color-mix(in srgb,var(--t) 23%,var(--paper));background:var(--paper);padding:14px 14px 12px 17px;border-radius:18px;box-shadow:0 3px 15px #15383509}
+.vInputBox:focus-within{border-color:var(--brand)}
+.duo #vInput{width:100%;max-width:100%;font:inherit;color:var(--t);font-size:16px;line-height:1.65;min-height:58px;background:none;border:0;resize:none;display:block;outline:none;box-shadow:none;padding:0}
+.vInputBox textarea::placeholder{color:var(--quiet)}
+.vInputBox .vTools{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+.vTools .hPlain{color:var(--quiet);font-size:13px;padding:6px 0}
+.vTools .primary{border-radius:50%;padding:9px;min-height:40px;width:40px}
+.vTools .primary svg{width:21px;height:21px}
+.vInputBox .vTag{max-width:100%;background:var(--wash);border:0;color:var(--brand);font-size:13px;padding:7px 11px;min-height:34px;margin-bottom:10px}
+.vTag span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vBoard{min-width:0;overflow:auto;padding:0 var(--gutter) 30px;scrollbar-width:thin}
+.vNav{display:flex;align-items:center;gap:20px;padding:16px 0 20px;position:sticky;top:0;background:color-mix(in srgb,var(--paper) 24%,var(--bg));z-index:3}
+.vNav .vTabs{display:flex;align-items:center;gap:24px}
+.vNav button{padding:5px 0;border:0;background:none;font-size:15px;color:var(--quiet);font-weight:500}
+.vNav .vTabs button{border-radius:0;border-bottom:3px solid transparent}
+.vNav .vTabs button.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+.vNav .vTabs button:hover{background:none}
+.vNav .vExpand{margin-left:auto;font-size:13px}
+.vNav svg{width:16px;height:16px}
+.vArea{max-width:1130px;margin:auto}
+.vHeading{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:0 0 14px}
+.vHeading strong{font-weight:600;font-size:18px;line-height:1.6}
+.vHeading small{font-size:13px;color:var(--quiet)}
+.vHeading .hPlain{font-size:13px;padding:4px 0;min-height:30px}
+.vArea .hSmallStage{display:none}
+.vArea .hHead,.duo .hRow{grid-template-columns:minmax(100px,1.35fr) repeat(6,minmax(40px,1fr)) minmax(122px,1.8fr);padding:0 18px}
+.vArea .hHead{font-size:13px;min-height:44px}
+.vArea .hHead span:last-child,.duo .hRow .hNext{padding-left:14px}
+.vArea .hTopic{flex-direction:column;align-items:start;gap:2px}.vArea .hTopic b{font-size:15px}
+.vArea .hTopic small{font-size:12px}
+.duo .hRow{min-height:60px}
+.duo .hRow .hNext{font-size:13px;line-height:1.45}
+.vArea .hNext svg{display:none}
+.vArea .hLamp.past i,.vArea .hLamp.now i{width:17px;height:17px}
+.vArea .hLamp.stalled i{width:18px;height:18px}
+.vArea .hLamp.future i{width:10px;height:10px}
+.vArea .vWork{margin-top:26px}
+.vArea .vLine{display:grid;grid-template-columns:minmax(0,1fr) 95px 85px 112px;align-items:center;gap:14px}
+.vArea .vLine+.vLine{border-top:1px solid var(--edge)}
+.vArea button.vLine{width:100%;min-height:62px;text-align:left;border-radius:0;border:0;justify-content:stretch;padding:10px 18px;font-size:14px;font-weight:400;background:none}
+.vLine>span{min-width:0;overflow-wrap:anywhere}
+.vLine>span:last-child{text-align:right}
+.vLine b{font-size:15px;font-weight:550}
+.vLine small{display:block;margin-top:3px;font-size:12px;color:var(--quiet)}
+.vLine .vOwner,.vLine .vDue{color:var(--ink2);font-size:13px}
+.vLine .vStatus{font-size:13px;color:var(--quiet)}
+.vStatus.vActive,.vStatus.vReady{color:var(--brand);font-weight:550}
+.vStatus.vDecision{color:var(--warn);font-weight:550}
+.vLine .vTrack{display:block;background:var(--edge);height:4px;margin-top:6px;border-radius:3px;overflow:hidden}
+.vLine .vTrack i{display:block;height:100%;background:var(--brand)}
+.vArea .vLine.chosen,.vArea .vCard.chosen{background:var(--pale);box-shadow:inset 3px 0 var(--brand)}
+.vLanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.vLane{min-width:0}
+.vLane h3{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:0 0 10px 4px}
+.vLane .vCard{width:100%;padding:16px;display:block;text-align:left;border-radius:12px;line-height:1.65;font-size:15px;margin:0 0 12px;overflow-wrap:anywhere}
+.vCard small{display:block;color:var(--quiet);font-weight:400;font-size:12px}
+.vCard b{display:block;margin:7px 0;font-weight:550}
+.vCard .vStatus{display:block;border-top:1px solid var(--edge);margin-top:12px;padding-top:8px;font-size:13px}
+.vDone{margin-top:12px;color:var(--quiet);font-size:14px}
+.vDone summary{cursor:pointer;margin:0 0 10px}
+.duo .vScore{display:grid;grid-template-columns:minmax(96px,1fr) 2.4fr 96px;text-align:left;align-items:center;gap:24px;padding:22px;width:100%;border:0;border-radius:0;font-size:15px;background:none}
+.vScore+.vScore{border-top:1px solid var(--edge)}
+.vScore small{display:block;font-weight:400}
+.vScore .vMeter{display:flex;gap:3px;min-height:19px}
+.vMeter i{flex:1;border-radius:3px;background:var(--action)}
+.vMeter i.fail{background:#d7893d}
+.vMeter.unset{border-radius:4px;background:var(--bg)}
+.vScore strong{text-align:right;font-weight:600}
+.vScore.chosen{box-shadow:inset 4px 0 var(--brand)}
+.vHint{font-size:13px;color:var(--quiet);margin-top:18px}
+.duo .vSwitch{display:none}
+@media(max-width:1210px){
+ .vLayout{grid-template-columns:minmax(365px,38%) minmax(0,1fr)}
+ .duo{--gutter:20px}
+ .vArea .hHead,.duo .hRow{grid-template-columns:82px repeat(6,minmax(36px,1fr)) 116px;padding:0 12px}
+ .vArea .hHead{font-size:12px}.vArea .hNext{font-size:12px}
+ .vNav .vTabs{gap:16px}.vNav button{font-size:14px}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 80px 62px 92px;gap:8px}
+ .vArea .vLine b{font-size:14px}.vLane .vCard{padding:12px}
+ .vIntro p,.vMsg{font-size:15px}
+}
+@media(min-width:801px) and (max-width:1020px){
+ .duo{--gutter:16px}.vLayout{grid-template-columns:345px minmax(0,1fr)}
+ .vArea .hHead,.duo .hRow{grid-template-columns:76px repeat(6,minmax(30px,1fr)) 92px;padding:0 10px}
+ .vArea .hHead span:not(:first-child):not(:last-child){width:2em;margin:auto}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 72px 90px}
+ .vLine .vDue{display:none}.vLanes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vNav{gap:6px}.vNav .vTabs{gap:10px}
+ .duo .hRow .hNext{font-size:12px;padding-left:8px}
+}
+@media(max-width:800px){
+ .duo .vTop{height:56px;gap:10px}.duo .vTop .hLogo{font-size:15px;gap:6px}.vTop .vProject{font-size:13px;padding-left:10px}
+ .vTop .hTail small{font-size:12px}.vTop .hTail{gap:4px}
+ .vLayout{display:block}.vChat,.vBoard{height:100%;border:none}.vBoard{display:none}.vShow .vBoard{display:block}.vShow .vChat{display:none}
+ .duo .vSwitch{display:flex;border-bottom:1px solid var(--edge);background:var(--paper);justify-content:center;gap:22px}
+ .vSwitch button{background:none;border:0;border-radius:0;border-bottom:3px solid transparent;padding:6px 14px}
+ .duo:not(.vShow) .vSwitch button:first-child,.vShow .vSwitch button:last-child{border-color:var(--brand);color:var(--brand)}
+ .vFeed{padding-top:24px}.vIntro p,.vMsg{font-size:16px}
+ .vCompose{padding-bottom:16px}
+ .vArea .hHead{display:grid}
+ .duo .vArea .hRow .hTopic,.duo .vArea .hRow .hNext{grid-column:auto;grid-row:auto}
+ .vArea .hRow .hNext{justify-content:flex-start}
+ .vArea .hSmallStage{display:none}
+ .vArea .hLamp{height:32px}.vArea .hLamp:before{top:calc(50% - 1px)}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 76px 90px}.vLine .vDue{display:none}
+}
+@media(max-width:620px){
+ .duo{--gutter:16px}.duo .vTop .hLogo{font-size:0;gap:0}.vTop .vProject{border:none;padding:0;font-size:14px}
+ .vTop .hTail small{font-size:11px}
+ .vNav{gap:4px;padding:12px 0}.vNav .vTabs{gap:12px}.vNav .vExpand{font-size:12px}
+ .vArea .hHead{display:none}.duo .vArea .hRow{grid-template-columns:repeat(6,minmax(0,1fr));padding:8px 12px}
+ .duo .vArea .hRow .hTopic{grid-column:1/4;flex-direction:row;gap:6px;align-items:center}
+ .duo .vArea .hRow .hNext{grid-column:4/7;grid-row:1;justify-content:flex-end;padding-left:0}
+ .vArea .hSmallStage{display:block;font-size:11px;color:var(--quiet)}
+ .vArea .hLamp{height:44px;flex-direction:column;gap:4px}.vArea .hLamp:before{top:12px}
+ .vArea .hLamp.future i{margin:4px 0}
+ .vArea .vLine{grid-template-columns:minmax(0,1fr) 88px}.vLine .vOwner{display:none}
+ .vArea button.vLine{padding:10px 12px}
+ .vLanes{display:block}.vLane .vCard{padding:12px 14px}
+ .duo .vScore{grid-template-columns:90px 1fr 68px;gap:10px;padding:16px 12px}
+ .vScore .vMeter{gap:1px}
+ .vHeading strong{font-size:16px}.vHeading{gap:6px}.vHeading small{font-size:12px}
+}
+</style>
+<body>
+<div id="app"></div>
+<dialog id="modal" aria-labelledby="mt"></dialog>
+<script>
+const paths={
+ library:'M3 3h4v18H3z M10 3h4v18h-4z M17 4l4 16',
+ decision:'M3 4h18v16H3z M8 4v16 M12 12l2 2 4-5',
+ batch:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 4v16',
+ trace:'M3 5h5v5H3z M16 14h5v5h-5z M8 7h5a5 5 0 0 1 5 5v2',
+ moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+ reset:'M3 11a9 9 0 1 1 3 8 M3 4v7h7',
+ check:'M4 12l5 5L20 6',
+ star:'M10 3Q10 12 2 13Q10 13 10 22Q11 13 19 13Q11 12 10 3Z M18 2v6M15 5h6',
+ file:'M5 2h9l5 5v15H5z M14 2v6h5 M8 12h8M8 16h6',
+ arrow:'M4 12h16M14 6l6 6-6 6',lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3'
+}
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const $=s=>document.querySelector(s)
+const btn=(id,t,c='')=>'<button data-act="'+id+'" class="'+c+'">'+t+'</button>'
+const badge=(t,c='')=>'<span class="tag '+c+'">'+t+'</span>'
+const ai='<span class="row ai">'+icon('star')+'AI 复核建议</span>'
+const names=['收件核验','清洗复核','语料定版','候选建库','质量验收','交付确认']
+const views=['逐项裁决','整批核对','错题追溯']
+const file='大连商品交易所交易管理办法'
+const q='收到同意批复后，最迟什么时候缴费并办理手续？'
+const e8='交易所收到远程交易席位申请材料后，应在自收件之日起的10个交易日内批复。'
+const e9='会员或境外特殊参与者收到远程交易席位的同意批复后，须在10个交易日内向交易所缴纳使用费并办理相关手续。无故逾期，交易所可取消所申请的远程席位。'
+let s=1,v=0,phase=0,hold=false,all=false
+const source=()=>'<section class="panel paper"><div class="pair ribbon"><span class="over">'+icon('file')+'试点节选释义</span><small>只读</small></div><div class="sheet"><h2>'+file+'</h2><div class="clause"><b>第八条</b>'+e8.replace('自收件之日起','<mark>自收件之日起</mark>')+'</div><div class="clause"><b>第九条</b>'+e9.replace('收到远程交易席位的同意批复后','<mark class="second">收到远程交易席位的同意批复后</mark>')+'</div><div class="small">节选仅供界面演练，实际复核须查看获准原件。</div></div></section>'
+const lead=(a,b)=>'<h1>'+a+'</h1><p class="lead">'+b+'</p>'
+const split=(a,b)=>'<div class="split">'+a+b+'</div>'
+const panel=(title,body)=>'<section class="panel"><h2>'+title+'</h2>'+body+'</section>'
+const detail=(t,b)=>'<div class="impact"><b>'+t+'</b><p>'+b+'</p></div>'
+const facts=items=>'<div class="compare">'+items.map(([k,val])=>'<small>'+k+'</small><span>'+val+'</span>').join('')+'</div>'
+const actions=(title,caption,secondary,primary)=>'<div class="foot"><div><strong>'+title+'</strong><small>'+caption+'</small></div><div class="controls">'+secondary+(primary?btn('next',primary+icon('arrow'),'primary'):'')+'</div></div>'
+const questions=()=>detail('批复期限 · 第八条','由交易所自收件之日起算，核对批复义务。')+detail('缴费期限 · 第九条','由申请方收到同意批复后起算，同时核对办理手续的义务。')+detail('具体金额 · 应拒答','本次节选没有给出金额。')
+
+function decision(){
+return lead('两处“10 个交易日”，能合并吗？','清洗草稿把第八、九条并为一段。两条期限相同，承担义务的人和起算时间不同。')+
+split(source(),'<section class="panel"><div class="pair">'+ai+badge('影响 2 道题','warn')+'</div><h2>保留两个条款，分别标注起算点</h2>'+
+facts([['第八条','交易所收到申请材料 → 批复'],['第九条','申请方收到同意批复 → 缴费、办手续']])+
+'<hr><h3>合并后容易答错什么？</h3>'+detail(q,'误用第八条，就会把起算点提前到交易所收到申请时。')+
+'<div class="row">'+btn('diff','看处理前后')+btn('other','查同类风险')+btn('challenge','让 AI 举反例')+'</div><div class="livework">'+(requirement?'<div class="small free">核验草稿　'+esc(requirement)+'</div><div class="row">'+link('ask','与 AI 继续修改')+link('drop','移除草稿')+'</div>':btn('ask',icon('star')+'和 AI 一起写核验要求 '+icon('arrow'),'draftbtn'))+'</div></section>')
+}
+const rows=[
+['五','会员等','增设交易席位','持仓限额不变','已核对'],
+['八','交易所','收到申请材料','10 个交易日内批复','边界待核'],
+['九','会员等','收到同意批复','10 个交易日内缴费并办手续','边界待核'],
+['十四','会员等','停用增设席位','使用费不退','已核对'],
+['十六','交易所','夜盘期间','不受理变更等','已核对'],
+['十九','出市代表','进入交易大厅','人数及例外','已核对'],
+['二十三','出市代表','携设备进出','须经批准','已核对'],
+['二十六','会员','密码泄露','承担后果','已核对']]
+function batch(){
+return lead('逐条核对交易席位制度','按主体和触发条件展开同一份节选。高亮的两行在当前草稿中共用一个段落。')+
+'<div class="bar"><div class="row">'+badge('共 8 条')+badge('1 处错并','warn')+'</div>'+btn('filter',all?'只看待核条款':'展开全部 8 条')+'</div>'+
+'<div class="tablebox"><table><thead><tr>'+['条号','责任主体','触发条件','约束内容','复核状态','依据'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+
+rows.map((r,i)=>{let on=i===1||i===2;return !all&&!on?'':'<tr class="'+(on?'sel':'')+'">'+r.map((x,j)=>'<td>'+(j===4&&on?badge(hold?'等业务复核':x,'warn'):x)+'</td>').join('')+'<td>'+btn('read'+i,'查看')+'</td></tr>'}).join('')+
+'</tbody></table></div><div class="bar"><div>'+ai+'<p>这两条应分段。其他 6 条不变。</p></div>'+btn('diff','看处理前后')+'</div>'
+}
+function trace(test=false){
+let ok=test&&phase>0
+return lead(test?'核对答案里的起算点':'为什么答对了天数，仍然判错？',test?'同一候选库，固定三道题。检查重排前后的证据与完整回答。':'这是清洗阶段的构造反例。用它倒查错并可能造成的影响，尚未写入知识库。')+
+'<div class="case"><div class="pair"><small>'+(test?'候选复测 · 模拟结果':'草稿推演 · 构造错题')+'　/　缴费期限</small>'+badge(ok?'修复待签认':'关键条件错误',ok?'':'warn')+'</div><h2>'+q+'</h2><span>回答　'+(ok?'申请方应自<b>收到同意批复后</b> 10 个交易日内缴费并办理手续。':'应自<b>交易所收到申请材料之日</b>起 10 个交易日内缴费并办理手续。')+'</span><br><small>引用依据　'+(ok?'第九条 · 缴费与手续':'第八条 · 申请批复')+'</small></div>'+
+'<div class="trace">'+panel('01　答案', '<p>'+(ok?'期限和起算点均与第九条相符。':'期限相同，责任人和起算点混用了第八条的条件。')+'</p>'+badge(ok?'条件齐全':'起算点错误',ok?'':'warn'))+
+panel('02　'+(test?'实际命中模拟':'草稿段落'),'<p>'+(test?(ok?'重排后第九条在前，第八条仍可用于回答批复期限。':'两个条款都召回了，第八条排在第九条前面。'):'第八、九条在同一段，无法区分是收件还是收到批复。')+'</p>'+btn(test?'ranking':'diff',test?'看命中顺序':'看处理前后'))+
+panel('03　来源依据','<p>第九条明确规定，缴费的起算点是收到同意批复后。</p>'+btn('read2','查第九条'))+'</div>'+
+'<div class="details">'+ai+'<p>'+(test?(ok?'三题复跑完成。批复题保持正确，缴费题修复，金额题仍拒答。请逐题复核。':'先固定分片，只调整重排。检查缴费题能否修复，并确保批复题和拒答题没有退步。'):'先分开两条义务，再用一对容易混淆的问题验证处理效果。')+'</p></div>'
+}
+function cleaning(){
+return [decision,batch,trace][v]()+ (hold?actions('等待业务复核 · 清洗暂停','模拟退回原因已记录，恢复后重新核对。',btn('resume','模拟收到复核意见'),''):
+actions('仅调整条款边界，原文字句不变','确认后生成可复核的语料草稿。',btn('hold','转业务复核'),'分开两条并确认清洗'))
+}
+function stage(){
+switch(s){
+case 0:return lead('核对本次收件范围','本次演练限一份试点节选。其他制度和未提供的附件不进入本批。')+split(source(),panel('本批来源与用途',facts([['材料',file+' · 节选释义'],['用途','内部清洗演练，禁止用于实际业务'],['范围','1 份材料，8 条节选'],['版本','演练快照 01'],['授权','仅限本地模拟']])+ai+detail('需要保留两类期限','批复、缴费的适用主体不同，避免将其当作同一义务。')))+actions('收件范围已核对','演练中仅处理这份节选。','','确认收件')
+case 1:return cleaning()
+case 2:return lead('冻结这版语料和验收依据','先把语料交清楚。即使暂时不连接 WeKnora，这版材料也可以独立复核。')+split(panel('语料版本 · 02',facts([['本次变更','修正 1 处错并，第八、九条独立成段'],['来源映射','8 / 8 条可追溯 · 模拟'],['文档主题','交易席位'],['结构字段','责任主体、触发条件、期限、义务'],['复核记录','业务复核通过 · 模拟']])+btn('diff','复查变更')),panel('三道预设演练题 · 不计入工作稿',ai+(requirement?'<div class="details free"><b>已签工作稿与候选题（不计入预设演练）</b><br>'+esc(requirement)+'</div>':'')+questions()))+actions('题目和标准答案单独保存','AI 拟题，业务复核人确认适用依据。',btn('export','查看语料清单'),'确认语料定版')
+case 3:return lead(phase?'核对 WeKnora 返回的分片':'先预览，再写入隔离候选库',phase?'这里演示写入后回读的结果。真实场景须逐页取全，核对每条来源。':'以下为切分预览，尚未写库。写入后必须重新读取实际分片。')+split(panel(phase?'实际分片 · 模拟回读':'按条款标题切分 · 模拟预览',detail((phase?'片段 02':'预览 02')+'　/　第八条',e8)+detail((phase?'片段 03':'预览 03')+'　/　第九条',e9)),panel('隔离候选库 · 交易席位 02',facts([['语料版本','02 · 8 条'],['隔离验证','模拟无权账号不可见'],['写入状态',phase?'已模拟写入，解析完成':'未写入'],['来源对照',phase?'8 条已匹配，未发现缺段':'写入后核验']])+ai+detail('优先核对触发条件','第九条的主体、收到批复、期限和应办事项须能一起取回。')))+actions(phase?'回读完成 · 模拟':'即将模拟写入 1 份材料','不会连接或更改任何实际知识库。',btn('isolation','隔离要求'),phase?'确认建库结果':'授权模拟写入')
+case 4:return trace(true)+actions(phase?'3 / 3 道演练题通过':'2 / 3 道演练题通过','仅演示验证过程，不能据此判断生产准确率。',btn('tests','复核三题'),phase?'确认演练验收':'调整重排并复测')
+case 5:case 6:return lead(s===6?'六步已确认，演练版本已交接':'核对交接范围与接收回执','企业治理层单独管理发布与停用。工作台只记录交接结果。')+split(panel('知识交接单 · 02',facts([['范围','交易席位专题 · 演练专用'],['语料版本','02 · 1 份材料 · 8 条节选'],['候选索引','交易席位 02 · 分片映射已核对'],['验收结果','3 道示例题通过 · 模拟'],['限制','禁止用于正式服务'],['回退点','撤销本次候选关联']])+btn('export','查看语料清单')),panel('接收方 · 企业知识服务管理岗',badge(s===6?'已确认接收':phase===2?'回执已到 · 待核对':phase===1?'等待接收':'尚未提交',s!==6?'warn':'')+detail('接收凭据',phase===2||s===6?'模拟回执 GOV-02 · 接收方、专题、版本摘要及范围匹配。':'缺少匹配回执，第六步不能转绿。')+detail('服务状态','未发布。演练不开放任何员工查询权限。')))+(s===6?actions('全部完成 · 仅限模拟','实际验收需独立题集、真实身份和授权环境。',btn('restart','从收件重新演练'),''):actions('交接到企业治理层','本演练不会发送任何信息。','',['模拟提交交接单','模拟收到回执','核对回执并确认交付'][phase]))
+}}
+
+function render(){
+if(screen==='duo'){vDraw();return}
+if(screen==='hub'){drawHub();return}
+if(screen==='desk'){drawDesk();return}
+if(screen!=='task'){drawBoard();return}
+if(s===1){drawStudio();return}
+$('#app').innerHTML='<header><div class="word row">'+btn('return','← 返回'+(originBoard==='duo'?'项目对话':originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet navsmall')+'</div><div class="row">'+(s>=2&&signedWork?btn('cSigned',icon('file')+'查看已签清洗稿'):'<span class="over">交易席位 · 第 02 版</span>')+'</div><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>模拟演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+'<div class="layout"><aside><div class="project"><span class="over">制度知识库建设</span><strong>交易席位专题</strong><span class="small">大商所试点　/　修订 02</span><div class="more">'+btn('overview','查看专题全貌')+'</div></div>'+
+'<div class="pair progress"><span class="over">本版进度</span><small>'+s+' / 6 已确认</small></div>'+
+'<nav class="steps" aria-label="六步进度">'+names.map((t,i)=>'<button data-act="step'+i+'" '+(i>s?'disabled':'')+' class="'+(i<s?'done':i===s?'now':'')+'"><span class="seq">'+(i<s?icon('check'):i+1)+'</span>'+t+(i===s?'<small>'+(hold?'待复核':'当前')+'</small>':'')+'</button>').join('')+'</nav>'+
+'<div class="note"><span class="over">'+icon('lock')+'隔离演练</span><p class="small">示例数据仅在本页流转。未连接模型或 WeKnora。</p>'+btn('restart','从收件开始')+'</div></aside>'+
+'<main><div class="pair"><div class="over">'+(s===6?'已交付版本':names[s])+'　/　'+(s===1?'第八条与第九条':s===4?'复测记录':'交易席位专题')+'</div>'+badge(hold?'待业务复核':s===6?'交接完成':s===1?'1 处待裁决':'模拟数据',s===1?'warn':'')+'</div>'+stage()+
+'<div class="notice">'+(s===0?'确认收件后进入 AI 协同工作区。':'已签清洗稿只读。重新演练清洗将撤回后续模拟确认。')+'</div></main></div>'
+$('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
+}
+function show(title,body,footer=''){
+const m=$('#modal');m.classList.remove('tdrawer')
+m.innerHTML='<h2 id="mt">'+title+'</h2>'+body+'<hr><div class="controls">'+btn('close','返回')+footer+'</div>'
+m.showModal()
+}
+function move(to){
+if(to===0){requirement='';signedWork=null;resetRoom(false)}
+if(to===1){requirement='';signedWork=null;room.mode=0;room.tab=0}
+confirmed=confirmed.filter(i=>i<to)
+if(to===s+1&&!confirmed.includes(s))confirmed.push(s)
+changed=to>s?'交易席位 · '+names[s]+'已确认。'+(to===6?'本版已交接，尚未发布。':'下一步是'+names[to]+'。'):'交易席位已返回'+names[to]+'，后续进度需要重新确认。'
+s=to;phase=0;hold=false;render();window.scrollTo(0,0)}
+function back(to,view){if(to===s){v=view;render();return}
+show('重新演练这一步？','<p>本页将清除这一步和后续的模拟确认，真实资料不受影响。</p>',btn('go'+to+view,'重新演练','primary'))}
+const excerpts=['会员或境外特殊参与者增设交易席位，只增加交易通道。持仓限额、风险控制等管理要求保持不变。',e8,e9,'会员或境外特殊参与者停止使用增设的席位，或者交易所取消该增设席位，已缴使用费均不退还。','夜盘期间，交易所不受理席位的申请、变更或撤销。','每个交易席位最多允许两名出市代表进场。遇特殊情况，须取得交易所批准。','出市代表携带交易设备进入或离开交易大厅，须经交易所批准。','会员负责保管交易密码，并承担因密码泄露产生的后果。']
+document.addEventListener('click',ev=>{
+const id=ev.target.closest('button')?.dataset.act
+if(!id)return
+const n=Number(id.at(-1)),m=$('#modal')
+if(vAction(id,m)||hubAction(id,m)||deskAction(id,m)||runAction(id,m)||tAction(id,m)||handleCo(id,m)||boardAction(id,m))return
+if(id.startsWith('view')){if(s===1){v=n;render()}else back(1,n);return}
+if(id.startsWith('step')){if(n<s)back(n,v);return}
+if(id.startsWith('go')){m.close();v=n;move(Number(id[2]));return}
+if(id.startsWith('read'))return show('第'+rows[n][0]+'条 · 试点节选释义','<p>'+excerpts[n]+'</p><small>内部演练材料，不作为制度原文使用。</small>')
+switch(id){
+case 'theme':document.body.classList.toggle('night');return
+case 'close':m.close();return
+case 'restart':back(0,0);return
+case 'filter':all=!all;break
+case 'hold':hold=true;changed='交易席位 · 等待业务复核，清洗暂停。';break
+case 'resume':hold=false;changed='交易席位 · 已收到模拟复核意见。';show('模拟业务复核意见','<p>两条义务的主体、触发时间不同，应按原有条号拆分。请经办人对照后确认。</p>');break
+case 'next':if((s===3||s===4)&&phase===0||s===5&&phase<2){phase++;render();window.scrollTo(0,0);return}
+if(!hold&&s<6)move(s+1);return
+case 'diff':return show('核对段落边界',detail('处理前 · 同一段','第八条　'+e8+'第九条　'+e9)+detail('处理后 · 段落一','第八条　'+e8)+detail('处理后 · 段落二','第九条　'+e9)+'<small>只在第九条前增加段落边界，不变更文字。</small>')
+case 'challenge':return show('只校验“10 个交易日”会漏掉什么？',detail('反例一 · 数值对，起算点错','把缴费时限写成交易所收件后的 10 个交易日，数值核对会通过，但条件错误。')+detail('反例二 · 结论对，依据错','写对了收到同意批复后的缴费期限，却引用只讲交易所批复的第八条。只评答案会漏掉问题。')+'<p>建议在缴费题中同时核查起算点与第九条的出处。</p>',btn('follow','查看错题路径','primary'))
+case 'follow':m.close();v=2;break
+case 'other':return show('同类排查 · 8 条节选',detail('同期限、不同主体','仅发现第八、九条这一组，已在当前复核范围。')+detail('排除 6 条','其余条款未同时命中相同期限与不同主体。没有应用任何批量更改。'))
+case 'export':return show('语料清单 · 02','<p>来源为大商所交易管理办法节选释义。独立保存条款结构、来源定位和拆分决定。模拟清单只读。</p>'+rows.map((r,i)=>'<p><b>第'+r[0]+'条</b>　'+excerpts[i]+'</p>').join(''))
+case 'overview':return show('交易席位专题 · 修订 02',detail('服务范围','为席位申请、批复、缴费等问题准备有出处的知识。节选不覆盖具体收费金额，须拒答。')+detail('语料交付 · '+(s>=3?'已定版':'未定版'),'1 份节选，8 条语料。第八、九条有混淆风险。依据、处理记录和结构字段随版本留存。')+detail('知识交付 · '+(s===6?'已交接':s>=4?'已模拟建库':'未建库'),'目标为隔离的 WeKnora 候选库。3 道演练题，覆盖易混义务和无依据问题。')+detail('当前责任人',hold?'业务复核人，等待条款边界意见。':s===6?'管理岗已模拟接收，未发布。':(s>=4?'知识负责人':'治理经办人')+' · '+names[s]))
+case 'isolation':return show('写入前检查',detail('候选可见范围','只允许指定治理和验收人员访问。无权身份检索、读取均须失败。')+detail('结果不明怎么办','暂停写入，按版本与摘要对账。查明前禁止重试。'))
+case 'ranking':return show('同一问题的排序对照',detail('初始召回','第 1 位为第八条，第 2 位为第九条。')+detail('重排后'+(phase?' · 模拟结果':' · 预期'),'第 1 位为第九条，第 2 位为第八条。正文和切分不变。'))
+case 'tests':return show('三题复核 · 演练结果',detail('批复期限 · 通过','自收件之日起 10 个交易日内批复。依据为第八条。')+detail('缴费期限 · '+(phase?'已修复':'失败'),phase?'收到同意批复后 10 个交易日内缴费并办理手续。依据为第九条。':'误用了第八条的起算点。')+detail('具体金额 · 正确拒答','本次节选未提供金额。'))
+}
+render()
+})
+let confirmed=[]
+let screen='home',originBoard='home',requirement='',plans=[],editing=-1,kind=0,selected=0,backY=0,changed=''
+const modes=['home','plan','quality'],labels=['建设看板','任务看板','质量跟踪']
+const quickNames=['新建专题','接收材料','安排复测','登记反馈','新建任务']
+const quickText=['明确建设目标和交付物','登记新制度或修订附件','指定版本和问题范围','把错答转成改进任务']
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const link=(id,t,c='')=>btn(id,t,'linkbtn '+c)
+const times=['今天','本周稍后','下周']
+const seedDates=[0,0,1,1,0]
+const topics=['交易席位','风险控制','仓单交割','会员管理','结算管理']
+const rev=['02','03','01','02','04']
+const drafts=['列出需收集的制度、附件和适用范围。由经办人确认第一批材料。','比对来源和版本，检查附件是否齐全，生成待补清单。','固定候选版本和问题范围，比较答案、条款依据与拒答结果。','登记脱敏问题和出错版本。核对证据后形成回归题草稿。','列出需要核对的依据、交付物和未解决问题，保留处理结果。']
+const actionsForStage=['确认收件范围','核对两条期限','复核语料和核验要求','检查候选分片','核对缴费题的起算点','核对交接回执','查看交接记录']
+const workStatus=()=>hold?'等业务复核':actionsForStage[s]
+function projects(){
+return topics.map((name,i)=>{
+ const step=[s,4,0,3,6][i],blocked=[hold,true,true,false,false][i],done=step===6
+ const task=[workStatus(),'查明两道错题的原因','跟进缺失的附件','核对建库前置条件','查看交接凭据'][i]
+ const why=[hold?'等待业务复核人确认条款边界。':['确认授权和来源后再清洗。','第八、九条期限相同，起算点不同。','两条已分开，核验要求随草稿保留。','核对分片能否完整保留条件。','授权范围内复测 3 道演练题。','确认接收方和版本摘要匹配。','模拟回执已确认，未发布。'][s],
+ '20 道回归题有 2 道未通过，验收暂停。','缺少引用的附表，暂不能确认收件。','语料已定版，需验证候选库的隔离范围。','已交接第 04 版，发布状态待企业确认。'][i]
+ const qa=[s>4||s===4&&phase?[3,3]:s===4?[2,3]:null,[18,20],null,null,[12,12]][i]
+ return {name,i,step,blocked,done,task,why,qa,ver:rev[i],date:seedDates[i],waiting:blocked&&(i===0||i===2)}
+})
+}
+function mark(cls,label){return '<span class="'+cls+'" title="'+label+'"><span class="dot">'+(cls==='past'?icon('check'):cls==='wait'?'!':'')+'</span></span>'}
+function strip(p){
+ return names.map((n,i)=>{
+ const c=i<p.step?'past':i>p.step?'future':p.blocked?'wait':'doing'
+ const text=n+' · '+({past:'已确认',future:'未开始',wait:'受阻',doing:'进行中'})[c]
+ return '<td class="meter '+c+'" aria-label="'+text+'">'+mark(c,text)+'</td>'
+ }).join('')
+}
+const state=p=>p.done?'已交接':p.blocked?['等复核','需纠错','缺附件'][p.i]:names[p.step]
+function matrix(ps){
+ return '<section class="block"><div class="bhead"><h2>专题建设进度</h2>'+link('counts','统计口径')+'</div><div class="matrix"><table><thead><tr><th>建设专题</th>'+['收件','清洗','定版','建库','验收','交接'].map(n=>'<th>'+n+'</th>').join('')+'<th>当前状态</th></tr></thead><tbody>'+
+ ps.map(p=>'<tr><td>'+link('open'+p.i,p.name,'subject')+'<small>第 '+p.ver+' 版</small></td>'+strip(p)+'<td>'+link('open'+p.i,badge(state(p),p.blocked?'warn':p.done?'':'blue'))+'</td></tr>').join('')+
+ '</tbody></table></div><div class="legend">'+['已确认','进行中','受阻','未开始'].map((t,i)=>mark(['past','doing','wait','future'][i],t).replace('</span></span>','</span>'+t+'</span>')).join('')+'</div></section>'
+}
+function today(ps){
+ const list=taskJobs(ps).filter(item=>item.owner===0&&item.stage!==4),j=list[0]
+ if(!j)return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','任务看板 '+icon('arrow'))+'</div><div class="todo">暂无需要我跟进的任务。</div></section>'
+ return '<section class="block"><div class="bhead"><h2>我的安排</h2>'+link('plan','任务看板 '+icon('arrow'))+'</div>'+
+ '<div class="focus"><div class="row ai">'+icon('star')+(j.co&&j.stage===3?'AI 已备好复核材料':j.stage===2?'等待协作':j.stage===3?'待验收':'下一项工作')+'</div><h3 class="free">'+esc(j.name)+' · '+esc(j.title)+'</h3><p class="free">'+esc(j.note)+'</p>'+btn(j.open,j.co&&!hold?'与 AI 一起处理 '+icon('arrow'):j.rank<0?'查看任务':'进入任务','primary')+'</div>'+
+ list.slice(1,4).map(i=>'<div class="todo"><div class="taskline">'+link(i.open,esc(i.title))+'<small style="flex-shrink:0">'+(i.group===2?(i.rank===2?'待补件':'待协作'):i.group===3?'已完成':times[i.date])+'</small></div><small class="free">'+esc(i.name)+'</small></div>').join('')+'</section>'
+}
+function home(ps){
+return '<div class="homegrid">'+matrix(ps)+today(ps)+'</div><h2>发起工作</h2><div class="quick">'+quickNames.slice(0,4).map((n,i)=>btn('new'+i,icon(['library','file','trace','decision'][i])+'<span><b>'+n+'</b><small>'+quickText[i]+'</small></span>')).join('')+'</div>'
+}
+function quality(ps){
+return '<div class="qlist">'+ps.map(p=>{
+let qa=p.qa
+return '<section class="block quality"><div class="pair"><h2>'+p.name+' · 第 '+p.ver+' 版</h2>'+badge(qa?qa[0]===qa[1]?'本轮全通过':'有错题':'未测',qa?qa[0]===qa[1]?'':'warn':'blue')+'</div><strong>'+(qa?qa[0]+' / '+qa[1]+' 道通过':'尚无本版评测结果')+'</strong><div class="scale">'+Array.from({length:qa?qa[1]:1},(_,i)=>'<span class="'+(!qa?'':i<qa[0]?'pass':'fail')+'"></span>').join('')+'</div><p>'+p.why+'</p><div class="controls">'+link('open'+p.i,qa?'核对结果':'查看前置工作')+(qa?btn('test'+p.i,'安排复测'):'')+'</div></section>'
+}).join('')+'</div>'
+}
+function drawBoard(){
+const ps=projects(),list=taskJobs(ps),index=modes.indexOf(screen),count=cond=>ps.filter(cond).length
+let briefs=[
+ ['个专题',ps.length,'语料已定版',count(p=>p.step>=3),'建设受阻',count(p=>p.blocked),'已交接',count(p=>p.done)],
+ ['项安排',list.length,'今天可做',list.filter(j=>!j.group).length,'等待协作',list.filter(j=>j.group===2).length,'已完成',list.filter(j=>j.group===3).length],
+ ['个专题',ps.length,'已测',count(p=>p.qa),'未测',count(p=>!p.qa),'有错题',count(p=>p.qa&&p.qa[0]!==p.qa[1])]
+][index]
+$('#app').innerHTML='<header><div class="word row">'+btn('deskHome',hSession?'← 返回看板':'← AI 工作区','quiet')+'</div><nav aria-label="主导航" class="hubnav">'+labels.map((t,i)=>btn(modes[i],t,i===index?'active':'')).join('')+'</nav><div class="row"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线演练</small>'+btn('theme',icon('moon')+'<span class="wide">明暗</span>','quiet')+'</div></header>'+
+(screen==='plan'?taskPage(ps):'<main class="board"><div class="pair"><div><span class="over">大商所制度试点　/　我的建设范围</span><h1>'+['建设全景','安排下一步工作','逐版核对质量'][index]+'</h1></div><div class="row">'+(s===1&&!hold&&!room.running?btn('delegate',icon('star')+'交给 AI','draftbtnBoard'):'')+btn('new1',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary')+'</div></div>'+
+'<div class="brief"><span><b>'+briefs[1]+'</b> '+briefs[0]+'</span>'+[2,4,6].map(i=>'<span>'+briefs[i]+' <b>'+briefs[i+1]+'</b></span>').join('')+'</div>'+
+'<div id="jobDock">'+dockContent()+'</div>'+(changed?'<div class="details free" role="status">'+esc(changed)+'</div>':'')+[home,taskPage,quality][index](ps)+
+'<p class="notice">'+(index===2?'题量与难度不同，分专题查看。演练成绩不代表生产质量。':'示例专题和进度仅供讨论。计划保留在当前页面，刷新后复位。')+'</p></main>')
+$('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
+}
+
+const input=(title,id,val,area=false)=>'<label class="field">'+title+(area?'<textarea rows="3" maxlength="220" id="'+id+'">'+esc(val)+'</textarea>':'<input id="'+id+'" maxlength="42" value="'+esc(val)+'">')+'</label>'
+const pick=(title,id,opts,choice)=>'<label class="field">'+title+'<select id="'+id+'">'+opts.map((opt,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+esc(opt)+'</option>').join('')+'</select></label>'
+function planForm(type,i=-1,subject=0){
+ pendingIdea=null;kind=type;editing=i;let p=plans[i]
+ const task=p||{name:type===0?'':topics[subject],title:['','登记修订材料','复测本版问题','核查一条脱敏反馈',''][type],date:0,note:''}
+ show(p?'修改任务':type===4?'新建任务':quickNames[type]+' · 新建任务',
+ '<small>只安排工作，不会上传材料或启动评测。</small>'+
+ (type===0?input('专题名称','pname',task.name):pick('建设专题','pid',topics,topics.indexOf(task.name)))+
+ input('任务名称','ptitle',task.title)+pick('负责人','powner',owners,task.owner||0)+'<div class="tform">'+pick('安排时间','pdate',times,task.date)+pick('优先级','ppri',urgency,task.priority||0)+'</div>'+
+ '<div class="bar">'+ai+btn('draft','拟验收要求')+'</div>'+
+ input('验收要求，可修改','pnote',task.note,true)+'<p id="err" role="alert"></p>',
+ btn('saveplan',p?'保存调整':'创建任务','primary'))
+}
+function planName(){return kind?topics[Number($('#pid').value)]:$('#pname').value.trim()}
+function schedule(){
+const rec={kind,stage:0,product:'',events:['已创建任务'],owner:Number($('#powner').value),priority:Number($('#ppri').value),version:kind?rev[Number($('#pid').value)]:'',name:planName(),title:$('#ptitle').value.trim(),date:Number($('#pdate').value),note:$('#pnote').value.trim()}
+let msg=!rec.name||!rec.title||!rec.note?'请补充专题、目标和验收要求。':plans.some((p,i)=>i!==editing&&p.title===rec.title&&p.name===rec.name)?'已有相同安排，请打开原计划调整。':''
+if(pendingIdea!==null){rec.from=pendingIdea;if(plans.some(x=>x.from===pendingIdea))msg='已存在同一来源的跟进任务。'}
+if(msg){$('#err').textContent=msg;return}
+clearFilters();tasksView.mode=0
+if(editing<0)plans.push(rec);else plans[editing]=rec
+$('#modal').close();if(screen==='hub'){hMode=1;hFilter=-1}else screen='plan';changed=rec.name+' · '+rec.title+' 已排入'+times[rec.date]+'。建设进度未变。';render();window.scrollTo(0,0)
+}
+function ask(){
+show('与 AI 共拟核验要求','<p>围绕第八、九条，我建议把责任人、起算条件和条款出处一起核对。</p>'+
+pick('本次重点','intent',['防止引用错误','防止混淆起算时间','防止漏答办理事项'],0)+
+'<div class="bar"><small>仅用当前两条节选模拟</small>'+btn('rewrite','按重点重拟')+'</div>'+
+input('可直接修改核验要求','human',requirement||ideas[0],true)+'<p id="err" role="alert"></p>',btn('adopt','加入核验草稿','primary'))
+}
+const ideas=['缴费题即使答对 10 个交易日，引用第八条仍判错。须回到第九条核对起算点。','分别核对交易所收到申请材料与申请方收到同意批复两个时间点，混用即判错。','缴费题须同时回答缴纳使用费和办理相关手续，遗漏任一项均需复核。']
+function boardAction(id,m){
+ const last=Number(id.slice(-1))
+ if(modes.includes(id)){screen=id;changed='';render();window.scrollTo(0,0);return true}
+ if(id==='return'){
+ screen=originBoard;render();window.scrollTo(0,backY);return true
+ }
+ if(id.startsWith('log')){
+show('交易席位 · '+names[last],detail('已确认的事项',actionsForStage[last])+detail('第 02 版 · 演练结果',['已核对收件范围。','第八、九条已分开。'+(requirement?'工作稿为“'+esc(requirement)+'”':''),'语料已定版，核验要求独立保留。','模拟候选分片已核对。','演练题均通过，不能用作生产结论。'][last]))
+return true
+}
+if(id.startsWith('open')){
+ if(last===0){originBoard=screen;backY=window.scrollY;screen='task';changed='';render();window.scrollTo(0,0)}
+ else{
+ const p=projects()[last]
+ const extra=['','错题涉及例外条件和适用对象。建议先核对两个问题是否命中完整条款，保留原来通过的 18 题作回归。','先核对文内附表编号与实际附件目录，再向材料提供方确认缺件。','检查无权账号不可检索，并保存隔离证据。未经授权不能写入。','回执 GOV-04 已接收，12 道演练题通过。企业发布需另行确认。'][last]
+ show(p.name+' · 第 '+p.ver+' 版',badge(state(p),p.blocked?'warn':'')+detail(p.task,p.why)+detail(last===4?'模拟交接记录':'AI 建议的下一步',extra),btn(p.qa?'test'+last:'more'+last,p.qa?'安排复测':'拟跟进计划','primary'))
+ }return true
+ }
+ if(id==='create'){
+ show('计划做什么？','<p>选择一项工作，和 AI 一起确定交付物与验收要求。</p><div class="controls">'+quickNames.map((name,i)=>btn('new'+i,name)).join('')+'</div>');return true
+}
+if(id.startsWith('new')||id.startsWith('test')||id.startsWith('more')){m.close();if(id.startsWith('new'))planForm(last);else planForm(id.startsWith('test')?2:1,-1,last);return true}
+ if(id.startsWith('edit')){const i=Number(id.slice(4));planForm(plans[i].kind,i);return true}
+ if(id.startsWith('date')){selected=last;show('调整工作时间','<p>'+topics[last]+' · '+projects()[last].task+'</p>'+pick('跟进时间','due',times,seedDates[last]),btn('reschedule','保存时间','primary'));return true}
+ if(id==='reschedule'){seedDates[selected]=Number($('#due').value);changed=topics[selected]+'的跟进时间已调整为'+times[seedDates[selected]]+'。';m.close();render();return true}
+ if(id==='draft'){
+ if(!planName()||!$('#ptitle').value.trim()){$('#err').textContent='先写明专题和交付目标。';return true}
+ $('#err').textContent=''
+ const suggestion=planName()+' · '+$('#ptitle').value.trim()+'。'+drafts[kind]
+ let area=$('#pnote')
+ if(area.value.trim()&&area.value!==suggestion){$('#err').textContent='请先保留或清空已有内容。建议稿为“'+suggestion+'”';return true}
+ area.value=suggestion;return true
+ }
+ if(id==='saveplan'){schedule();return true}
+ if(id==='counts'){show('建设范围与统计口径',detail('专题和进度','每个获准专题只列当前目标版。已定版包含已交接专题。计划、改期、AI 草稿都不会点绿。')+detail('受阻和等待','验收有错题也算受阻，治理员仍可以排查。需要别人补件或复核的事项进入等待。')+detail('质量依据','只看当前版本最近一次可用结果。演练尚未接入真实服务。'));return true}
+ if(id==='ask'){ask();return true}
+ if(id==='rewrite'){$('#human').value=ideas[Number($('#intent').value)];return true}
+ if(id==='adopt'){
+ const t=$('#human').value.trim()
+ if(!t){$('#err').textContent='请填写要求，或返回放弃。';return true}
+ requirement=t;m.close();render();return true
+ }
+ if(id==='drop'){requirement='';render();return true}
+ return false
+}
+
+/* 交易席位演练的任务与共同工作稿 */
+Object.assign(paths,{
+ pen:'M4 16L16 4l4 4L8 20l-5 1z M14 6l4 4',
+ send:'M12 20V4M5 11l7-7 7 7',
+ talk:'M4 4h16v13H9l-5 4z M8 9h8 M8 13h5',
+ panes:'M3 4h18v16H3z M12 4v16',
+ log:'M4 11a8 8 0 1 1 2 7 M4 5v6h5 M12 8v5l3 1',
+ pause:'M8 5v14 M16 5v14'
+})
+const starter='按条款拆开第八、九条，比较两种切分，再拟核验题。'
+const titles=['远程交易席位申请的批复期限','收到批复后的缴费与办理期限']
+const policy='分别核对责任人、起算点和条款出处。答对天数但引错条款，仍判错。'
+const acts={read:'核对 8 条试点节选',split:'拆开第八、九条，保留原句',compare:'对比两种切分方式',quiz:'依据当前工作稿拟题',example:'补充容易答错的反例',refuse:'补一条金额拒答题',verify:'核对起算点与条款出处'}
+const cTabs=['语料稿','核验题','切分对照']
+const mobile=()=>matchMedia('(max-width:740px)').matches
+function makeRoom(blank=false){
+ return {mode:blank&&mobile()?1:0,tab:0,started:!blank,prepared:!blank,compared:false,
+ fields:{a:titles[0],b:titles[1],rule:policy},locked:{},examples:[],undo:[],rounds:[],
+ plan:blank?[]:['read','split'],pos:blank?0:2,running:false,paused:false,prompt:blank?starter:'',
+ updated:0,stale:false,notes:blank?[]:['接入工作计划 · 交易席位 02','核对 8 条节选，找到 1 处错并','工作稿已按第八、九条分段'],
+ history:blank?[]:[{role:'assignment',text:'核对两处“10 个交易日”，整理为可独立检索的语料。'},
+ {role:'reply',text:'我把两条分开了。第八条从交易所收到材料起算，第九条从申请方收到同意批复起算。\n\n我保留了原句，另拟了两个检索标题。你可以直接改标题，或让我用这版稿子出题，看看会不会混淆起算点。',target:0}],
+ notice:'',lastEdit:'',timer:0}
+}
+let room=makeRoom(), signedWork=null
+function resetRoom(blank){clearTimeout(room.timer);room=makeRoom(blank)}
+function activeEdit(){return room.running||hold}
+function ready(){
+ return room.prepared&&!room.running&&!room.paused&&!hold&&['a','b','rule'].every(k=>room.fields[k].trim())&&!room.stale&&room.examples.every(x=>room.fields[x.id].trim())
+}
+function blocker(){
+ if(hold)return '正在等待业务复核'
+ if(room.running)return 'AI 正在执行，可以暂停'
+ if(room.paused)return '执行已暂停，可继续或改派'
+ if(!room.prepared)return '先整理工作稿'
+ if(!['a','b','rule'].every(k=>room.fields[k].trim()))return '请补齐检索标题和核验要求'
+ if(room.examples.some(x=>!room.fields[x.id].trim()))return '请补齐空白题目'
+ if(room.stale)return '稿件有变动，请更新或复核题目'
+ return room.updated?'已保留本页修改':'原件只读，标题可编辑'
+}
+function record(text){room.notes.push(text)}
+function addMessage(role,text,target){room.history.push({role,text,target})}
+function goTab(tab){room.tab=tab;if(room.mode!==2||mobile())room.mode=0;render()}
+function keyName(key){return ({a:'第八条检索标题',b:'第九条检索标题',rule:'核验要求'})[key]||'核验题'}
+function field(key,name,rows=1){
+ const attr=' data-field="'+key+'" class="editbox '+(rows===1?'headline':'')+'" maxlength="'+(rows===1?55:320)+'" '+(activeEdit()?'readonly':'')
+ return '<label><span class="editlab">'+icon('pen')+name+(room.locked[key]?' · 人工修改':'')+'</span>'+
+ (rows===1?'<input'+attr+' value="'+esc(room.fields[key])+'">':'<textarea'+attr+' rows="'+rows+'">'+esc(room.fields[key])+'</textarea>')+'</label>'
+}
+function checkpoint(){
+ room.undo.push(structuredClone({fields:room.fields,locked:room.locked,examples:room.examples,stale:room.stale,prepared:room.prepared,compared:room.compared}))
+ if(room.undo.length>24)room.undo.shift()
+}
+function editDraft(key,value){
+ if(activeEdit()||room.fields[key]===value)return
+ if(room.lastEdit!==key){
+ checkpoint();room.lastEdit=key;room.updated++;record('你修改了'+keyName(key))
+ }
+ room.fields[key]=value;room.locked[key]=true
+ if(room.examples.length&&['a','b','rule'].includes(key))room.stale=true
+ const status=$('#saveflag')
+ if(status)status.textContent=blocker()
+ const undo=$('[data-act="cUndo"]')
+ if(undo)undo.disabled=false
+}
+function synopsis(){
+ return '第八条　'+room.fields.a+'\n第九条　'+room.fields.b+'\n核验要求　'+room.fields.rule+
+ room.examples.map((x,i)=>'\n问题 '+(i+1)+'　'+room.fields[x.id]+'\n判据　'+x.answer).join('')
+}
+function generate(kind){
+ const a=room.fields.a.trim(),b=room.fields.b.trim()
+ const tests=[
+ {id:'qa',text:a+'是多久，从哪一天起算？',answer:'第八条。交易所自收件之日起 10 个交易日内批复。'},
+ {id:'qb',text:b+'如何计算，需要办哪些手续？',answer:'第九条。收到同意批复后 10 个交易日内缴费并办理相关手续，节选未列手续明细。'},
+ {id:'qx',text:'能从交易所收到申请材料的当天算起，确定缴费截止时间吗？',answer:'不能。第八条规定批复期限，第九条规定缴费期限，二者起算条件不同。'},
+ {id:'qr',text:'远程席位具体收取多少使用费？',answer:'应拒答。本次节选未载金额，不能据期限推断。'}]
+ const chosen=kind==='quiz'?tests.slice(0,2):[tests[kind==='example'?2:3]]
+ for(const t of chosen){
+ if(!room.examples.some(x=>x.id===t.id))room.examples.push(t)
+ if(!room.locked[t.id])room.fields[t.id]=t.text
+ }
+ if(kind==='quiz')room.stale=room.stale&&room.examples.some(x=>room.locked[x.id])
+ room.tab=1
+}
+function runOne(a){
+ if(a==='read'){record('核对 8 条节选 · 同期限不同起算点 1 组');return}
+ if(a==='split'){room.prepared=true;room.tab=0;record('形成 2 个独立条款段，原句未改动');return}
+ if(a==='compare'){room.compared=true;room.tab=2;record('本地预演对照 · 同一段与按条分开，未写库');return}
+ if(a==='verify'){room.tab=0;record('核对依据 · 第八条收件，第九条收到同意批复');return}
+ generate(a);record(acts[a]+' · 共 '+room.examples.length+' 题，人工内容保留')
+}
+function finishRun(){
+ room.running=false
+ const last=room.plan.at(-1),target=room.tab,manual=room.examples.filter(x=>room.locked[x.id]).length
+ let message=last==='compare'?'合并时两项义务共用一个段落。按条拆开可以各自保留起算条件。对照稿已准备好，检索效果还需实库验证。':
+ last==='verify'?'第八条管交易所批复，第九条管申请方缴费。后者要等申请方收到同意批复才开始计算。核验时要同时检查日期和出处。':
+ last==='split'?'第八、九条已经分段。原句和条号都保留了。你可以修改检索标题，再让我按新标题拟题。':
+ '已按当前工作稿整理 '+room.examples.length+' 道题。'+(last==='example'?'新增检查“收件日能否作为缴费起算日”的反例。':last==='refuse'?'金额没有依据，预期应拒答。':'缴费题按“'+room.fields.b+'”核对。')
+ if(room.plan.includes('compare')&&last!=='compare')message+='\n切分对照也已保留，可在成果区查看。'
+ if(manual&&target===1)message+='\n保留了你改过的 '+manual+' 道题。'
+ if(room.stale)message+=' 请检查已有题目，确认仍适用。'
+ addMessage('reply',message,target);room.updated++;room.lastEdit='';syncSeat()
+}
+function tickRun(){
+ if(!room.running)return
+ if(room.pos>=room.plan.length){finishRun();return}
+ room.timer=setTimeout(()=>{
+ if(!room.running)return
+ const action=room.plan[room.pos++]
+ runOne(action);room.outputs[action]=room.notes.at(-1)
+ if(room.pos===room.plan.length){finishRun();return}
+ syncSeat();tickRun()
+ },room.boardRun?2200:1100)
+}
+function sendWork(text){
+ if(room.running||hold||!text.trim())return
+ const t=text.trim();if(screen==='task')room.prompt='';room.lastEdit='';room.proposal=null
+ addMessage('me',t)
+ const denied=/发布|删除|覆盖原|写入|直接入库|改原文|上传|开通|签收|自动确认/.test(t)
+ const compare=/切分|分片|对比|比较|切块|两种/.test(t)
+ const example=/反例|易错|混淆题|干扰/.test(t)
+ const refuse=/金额|拒答|费用多少/.test(t)
+ const quiz=/拟题|出题|生成题|核验题|验收题|测试题|测评题|设计问题|生成问题|继续|更新题|重拟|编题|回归题/.test(t)
+ const split=/拆|整理|清洗|分段|分条|按条|分开|建语料/.test(t)
+ const verify=/为什么|依据|起算|区别|哪一条|第八条|第九条/.test(t)
+ const rename=t.match(/第([八九89])条(?:的)?(?:检索)?标题(?:改成|改为|设为|换成)[“「"']?([^”」"'\n，。]{1,55})[”」"']?[。]?$/)
+ if(!denied&&room.prepared&&rename&&!/别|不要|禁止|取消|停止/.test(t)){
+ const key=/[八8]/.test(rename[1])?'a':'b'
+ const proposed=rename[2].trim()
+ if(proposed){
+ room.proposal={key,from:room.fields[key],to:proposed}
+ addMessage('reply','我只拟改检索标题，原句和条号都保留。请看修改前后。',0)
+ render();return
+ }
+ }
+ if(denied||/别|不要|禁止|取消|停止|改成|改为/.test(t.replaceAll('分别','').replaceAll('区别',''))||!(compare||example||refuse||quiz||split||verify)){
+ addMessage('reply',denied?'这一步只允许处理本页草稿，不能代你签收、写库或发布。未执行。':'这条要求超出演练范围，我没有更改工作稿。可以试试“比较两种切分，再拟核验题”或“加一道反例”。')
+ render();return
+ }
+ if([room.fields.a,room.fields.b,room.fields.rule].some(x=>!x.trim())){addMessage('reply','工作稿有空白项。请先补齐检索标题和核验要求。',0);render();return}
+ clearTimeout(room.timer);checkpoint()
+ room.plan=[]
+ if(!room.prepared||split)room.plan.push('read','split')
+ if(compare)room.plan.push('compare')
+ if(quiz)room.plan.push('quiz')
+ if(example)room.plan.push('example')
+ if(refuse)room.plan.push('refuse')
+ if(!room.plan.length)room.plan.push('verify')
+ room.tracked=true;room.order=t;room.outputs={};room.boardRun=screen!=='task'
+ room.started=true;room.pos=0;room.paused=false;room.running=true;record('委派 · '+t)
+ syncSeat();tickRun()
+}
+
+function planView(){
+ const active=room.running||room.paused
+ if(!room.plan.length)return ''
+ return '<section class="taskplan"><div class="pair"><strong>执行计划</strong>'+(active?link(room.running?'cPause':'cPlay',room.running?icon('pause')+'暂停':'继续执行'):'<small>AI 已完成 '+room.pos+' / '+room.plan.length+' 项</small>')+'</div>'+
+ room.plan.map((a,i)=>'<div class="todoitem"><span class="tiny '+(i<room.pos?'check':i===room.pos?'run':'')+'">'+(i<room.pos?icon('check'):i+1)+'</span>'+acts[a]+(i===room.pos?'<small>'+(room.running?'进行中':'已暂停')+'</small>':'')+'</div>').join('')+
+ '<div class="todoitem"><span class="tiny">'+(room.plan.length+1)+'</span>由你检查并确认清洗<small>'+(active?'待执行':'等你确认')+'</small></div></section>'
+}
+function proposal(){
+ const x=room.proposal
+ if(!x||activeEdit())return ''
+ return '<div class="details free"><b>'+keyName(x.key)+'</b><p>原稿　'+esc(x.from)+'<br>拟改　'+esc(x.to)+'</p><div class="row">'+btn('cAccept','采用到工作稿')+btn('cCancel','保留原稿')+'</div></div>'
+}
+function conversation(){
+ let entries=room.history.map((x,i)=>{
+ if(x.role==='assignment')return '<div class="assignment"><b>来自工作计划</b>'+esc(x.text)+'</div>'
+ if(x.role==='me')return '<div class="speech bubble">'+esc(x.text)+'</div>'
+ return '<div class="chatwho">'+icon('star')+'治理助手</div><div class="speech">'+esc(x.text)+'</div>'+(x.target!==undefined?btn('cTab'+x.target,'<span class="row">'+icon('file')+(x.target===0?'打开语料工作稿':x.target===1?'核验题草稿':'两种切分对照')+'</span>'+icon('arrow'),'offer'):'')
+ })
+ let after=room.history.findLastIndex(x=>x.role==='me'||x.role==='assignment')
+ if(room.plan.length)entries.splice(Math.max(0,after+1),0,planView())
+ const paused=room.paused?'<div class="pausebox">已停在第 '+(room.pos+1)+' 项。可以继续执行，或发新指令替换余下安排。</div>':''
+ const welcome='<div class="chatwho">'+icon('star')+'治理助手</div><div class="speech">已带入交易席位第 02 版的 8 条试点节选。我可以先核对易混条款，再把清洗稿、切分对照和核验题放在同一处。\n\n请修改下方任务，或直接发给我。演练中我只会改工作稿。</div>'
+ return '<section class="talk"><div class="sbar"><h2>'+icon('talk')+'任务对话</h2>'+link('cLog','执行记录 '+icon('log'),'refbtn')+'</div><div class="scroll chatlog" aria-live="polite">'+(!room.started?welcome:'')+entries.join('')+proposal()+paused+
+ (hold?'<div class="pausebox">已转业务复核，等待意见。收到意见后仍需由你确认。</div>':'')+'</div>'+
+ '<div class="compose">'+(!activeEdit()?'<div class="suggestions">'+(room.prepared?link('cDoCompare','比较两种切分')+link('cDoExample','补一道反例')+link('cRename','改标题')+link('cDoQuiz',room.examples.length?'更新题目':'按稿拟题'):link('cSample','使用示例任务'))+'</div>':'')+
+ '<div class="writer"><textarea id="instruction" rows="2" maxlength="400" aria-label="给 AI 布置任务" placeholder="告诉 AI 接下来怎么做，或直接修改工作稿" '+(hold?'disabled':'')+'>'+esc(room.prompt)+'</textarea><div class="pair"><small>'+icon('lock')+'仅在本页模拟</small>'+
+ (hold?btn('resume','模拟收到意见'):room.running?btn('cPause',icon('pause')+'暂停'):btn('cSend',room.paused?'改派':room.prompt.trim()?'发送':room.prepared?'让 AI 继续':'发送示例', 'primary'))+'</div></div></div></section>'
+}
+function originalView(){
+ return '<section class="original"><div class="sbar"><h2>'+icon('file')+'原始节选</h2>'+badge('只读')+'</div><div class="scroll"><div class="sheet"><h2>'+file+'</h2><p class="small">试点节选释义，不作为正式制度原文。</p>'+rows.map((r,i)=>'<div class="clause" id="origin'+i+'"><b>第'+r[0]+'条</b>'+excerpts[i].replace('自收件之日起','<mark>自收件之日起</mark>').replace('收到远程交易席位的同意批复后','<mark class="second">收到远程交易席位的同意批复后</mark>')+'</div>').join('')+'</div></div></section>'
+}
+function manuscript(){
+ if(!room.prepared)return '<div class="workpaper"><span class="over">'+icon('file')+'本次材料 · 8 条节选</span><h2>'+file+'</h2><p class="intro">交易席位专题　/　已签收　/　试点节选释义</p>'+
+ detail('待解决的问题','第八、九条在清洗草稿中连成一段。两条的期限相同，哪一个事件决定起算日？')+'<div class="clause"><b>第八条</b>'+e8+'<b>第九条</b>'+e9+'</div>'+
+ '<p class="small">发送任务后，这里会出现可编辑的清洗稿。原始节选保持只读。</p>'+link('cMode2','查看全部材料 '+icon('arrow'))+'</div>'
+ return '<div class="workpaper"><div class="pair"><span class="over">'+icon('file')+'交易管理办法（试点节选释义）</span>'+link('diff','看分段变化','refbtn')+'</div><h2>远程交易席位的两项期限</h2><p class="intro">检索标题可以直接改。下方保留节选原句，作为核对依据。</p>'+
+ [e8,e9].map((text,i)=>'<div class="manuscript">'+field(i?'b':'a',(i?'第九条':'第八条')+'检索标题')+'<p class="quote">'+text.replace('自收件之日起','<mark>自收件之日起</mark>').replace('收到远程交易席位的同意批复后','<mark class="second">收到远程交易席位的同意批复后</mark>')+'</p></div>').join('')+
+ '<div class="manuscript" style="padding-bottom:0">'+field('rule','核验要求（不进入制度正文）',2)+'</div></div>'
+}
+function questionPage(){
+ return '<div class="workpaper"><div class="over">'+icon('file')+'与入库正文分开保存</div><h2>核验题草稿</h2><p class="intro free">'+esc(room.fields.rule)+'</p>'+
+ (room.stale?'<div class="pausebox">工作稿已变。请重拟或核对题目，手改内容会保留。<div class="row">'+btn('cDoQuiz','更新题目')+btn('cReviewed','已逐题核对')+'</div></div>':'')+
+ (room.examples.length?room.examples.map((x,i)=>'<div class="manuscript">'+field(x.id,'问题 '+(i+1),2)+'<div class="free">'+esc(x.answer)+'</div></div>').join(''):'<p>还没有题目。可以先改检索标题，再让 AI 根据这版稿件生成核验题。</p>')+
+ (!activeEdit()?'<div class="controls">'+btn('cDoQuiz',room.examples.length?'按当前稿更新':'按当前稿拟题')+btn('cDoRefuse','补金额拒答题')+'</div>':'')+'</div>'
+}
+function contrastPage(){
+ return '<div class="workpaper"><div class="over">'+icon('trace')+'本地结构预演</div><h2>按段还是按条款切分？</h2>'+
+ (room.compared?'<div class="comparecols"><section><strong>原清洗稿 · 1 段</strong><div class="outlinepiece">第八条　收件后批复<br>第九条　批复后缴费</div><p>同一片段包含两个责任主体和两个起算点。</p></section><section><strong>按条款 · 2 段</strong><div class="outlinepiece free">第八条　'+esc(room.fields.a)+'</div><div class="outlinepiece free">第九条　'+esc(room.fields.b)+'</div><p>每段单独保留完整条件与义务。</p></section></div>'+detail('下一步怎样验证','用两道近似问题互作干扰，分别检查实际命中片段、回答里的主体和引用条号。')+'<p class="small">这是工作稿结构对照，未调用 WeKnora，不代表实际召回率。</p>'+btn('cDoQuiz','用这版稿子拟题'):'<p>比较错并草稿和拆分稿中的条款边界与起算条件。</p>'+btn('cDoCompare','让 AI 比较切分'))+'</div>'
+}
+function editor(){
+ return '<section class="artifact"><div class="sbar"><nav class="atabs" aria-label="工作成果">'+cTabs.map((t,i)=>btn('cTab'+i,t+(i===1&&room.examples.length?' '+room.examples.length:''),room.tab===i?'active':'')).join('')+'</nav><div class="row">'+btn('cUndo',icon('reset')+'撤销','quiet')+(room.mode===2?link('cMode0','回到对话','refbtn shrink'):link('cMode2','对照原件','refbtn shrink'))+'</div></div>'+
+ '<div class="scroll surface">'+[manuscript,questionPage,contrastPage][room.tab]()+'</div>'+
+ '<div class="artfoot"><small role="status" id="saveflag">'+blocker()+'</small><div class="controls">'+
+ (hold?btn('resume','模拟收到复核意见'):room.running?btn('cPause','暂停执行'):room.paused?btn('cPlay','继续执行','primary'):!room.prepared?btn('cMode1','专注布置任务 '+icon('arrow'),'primary'):btn('hold','转业务复核')+btn('cSign','确认清洗 '+icon('arrow'),'primary'))+
+ '</div></div></section>'
+}
+function drawStudio(){
+ room.lastEdit=''
+ const names3=mobile()?['工作稿','对话','原件']:['协同编辑','专注对话','原件对照']
+ $('#app').innerHTML='<div class="studio mode'+room.mode+'"><header><div class="row">'+btn('return','← '+(originBoard==='duo'?'项目对话':originBoard==='hub'?hNames[hMode]:originBoard==='desk'?'AI 工作区':labels[modes.indexOf(originBoard)]),'quiet')+'<h1>交易席位 <span class="minor">· 第 02 版</span></h1>'+link('cSteps','清洗复核 2/6','refbtn')+'</div>'+
+ '<nav class="tabs" aria-label="协同布局">'+names3.map((t,i)=>btn('cMode'+i,icon(['panes','talk','file'][i])+t,room.mode===i?'active':'')).join('')+'</nav><div class="row headkeys"><span id="jobBadge" aria-live="polite">'+badgeContent()+'</span><small>离线模拟</small>'+btn('theme',icon('moon')+'<span class="minor">明暗</span>','quiet')+'</div></header>'+
+ '<div class="sbody">'+conversation()+originalView()+editor()+'</div></div>'
+ $('[data-act="theme"]').setAttribute('aria-label','切换深浅主题')
+ const log=$('.chatlog');if(room.history.length>2||room.running||room.paused||hold)log.scrollTop=log.scrollHeight
+ $('[data-act="cUndo"]').disabled=activeEdit()||!room.undo.length
+ if(room.mode===2)$('#origin1').scrollIntoView({block:'nearest'})
+}
+
+function pauseWork(){
+ if(!room.running)return
+ clearTimeout(room.timer);room.running=false;room.paused=true
+ record('暂停 · 保留已执行的 '+room.pos+' 项')
+}
+function handleCo(id,m){
+ if(id==='delegate'&&s===1){
+ originBoard=screen;backY=window.scrollY;changed='';screen='task'
+ if(!room.updated&&!room.running&&!room.paused&&!hold&&!room.prompt&&room.history.length===2)resetRoom(true)
+ room.mode=mobile()?1:0;render();window.scrollTo(0,0);$('#instruction').focus();return true
+ }
+ if(id==='cSigned'&&s>=2&&signedWork){
+ show('已签清洗稿 · 交易席位 02',detail('条款和工作稿',esc(signedWork))+detail('第八条',e8)+detail('第九条',e9));return true
+ }
+ if(screen!=='task'||s!==1)return false
+ if(id==='hold'||id==='go00'){pauseWork();return false}
+ if(id==='cSteps'){
+ show('交易席位 · 第 02 版',names.map((name,i)=>'<div class="todoitem">'+badge(i===0?'已确认':i===1?'当前':'未开始',i===0?'':'blue')+name+'</div>').join('')+'<p class="small">只读试点节选，清洗确认后进入语料定版。</p>',btn('restart','从收件重新演练'))
+ return true
+ }
+ if(id==='restart')m.close()
+ if(id==='cLog'){
+ show('本次执行记录','<p class="small">仅当前页面，未调用真实模型和 WeKnora。</p>'+room.notes.map((note,i)=>'<p class="free">'+(i+1)+'　'+esc(note)+'</p>').join('')+(room.notes.length?'':'尚未执行任务。'));return true
+ }
+ if(id.startsWith('cMode')){room.mode=Number(id.at(-1));render();return true}
+ if(id.startsWith('cTab')){goTab(Number(id.at(-1)));return true}
+ if(id==='cAccept'||id==='cCancel'){
+ const x=room.proposal
+ if(!x||activeEdit())return true
+ room.proposal=null
+ if(id==='cCancel')addMessage('reply','保留当前稿，未采用建议。')
+ else if(x.from!==room.fields[x.key])addMessage('reply','标题已被修改，旧建议失效。请按最新标题重新布置任务。',0)
+ else{
+ editDraft(x.key,x.to);record('采用建议 · '+keyName(x.key));room.tab=0
+ addMessage('reply','已更新标题，原句没有变。可继续让我按新稿拟题。',0)
+ }
+ render();return true
+ }
+ if(id==='cRename'){room.prompt='把第九条标题改成“申请人收到批复后的缴费期限”';render();$('#instruction').focus();return true}
+ if(id==='cSample'){room.prompt=starter;render();$('#instruction').focus();return true}
+ if(id==='cPause'){pauseWork();render();return true}
+ if(id==='cPlay'){
+ if(room.paused&&!hold){
+ if(['a','b','rule'].some(k=>!room.fields[k].trim())){show('需要补齐草稿','<p>请填写两个检索标题和核验要求再继续。</p>');return true}
+ room.paused=false;room.running=true;record('从断点继续');render();tickRun()
+ }return true
+ }
+ if(id==='cSend'||id.startsWith('cDo')){
+ const text=({cDoCompare:'比较两种切分方式',cDoQuiz:'按当前工作稿拟题',cDoExample:'补一道易错反例',cDoRefuse:'加一道金额拒答题'})[id]||room.prompt.trim()||(room.paused?'':room.prepared?'按当前工作稿继续拟题':starter)
+ if(!text){handleCo('cPlay',m);return true}
+ sendWork(text);return true
+ }
+ if(id==='cUndo'){
+ if(!activeEdit()&&room.undo.length){
+ room.proposal=null;room.tracked=false
+ Object.assign(room,room.undo.pop());room.updated++;room.tab=0;room.paused=false;room.pos=0;room.plan=[]
+ record('撤销上次草稿变化');addMessage('reply','已撤销上次草稿变化，请以当前工作稿为准。',0);render()
+ }return true
+ }
+ if(id==='cReviewed'){
+ if(!activeEdit()&&room.examples.every(x=>room.fields[x.id].trim())){
+ room.stale=false;record('你复核了修改后的题目');render()
+ }else show('尚不能完成复核','<p>请等待当前执行结束，并补齐题目。</p>')
+ return true
+ }
+ if(id==='cSign'){
+ if(!ready()){show('还有一项需要处理','<p>'+blocker()+'</p>',btn(room.stale?'cGotoChecks':'cGotoText','打开相关草稿'));return true}
+ show('确认清洗结果',detail('两条独立成段，原句保留',esc(synopsis()))+
+ '<p class="small">确认后进入语料定版。题目另作候选，不会自动入库、计分或发布。</p>',
+ btn('cApprove','确认并进入定版','primary'));return true
+ }
+ if(id==='cGotoChecks'||id==='cGotoText'){m.close();goTab(id==='cGotoChecks'?1:0);return true}
+ if(id==='cApprove'){
+ if(!ready())return true
+ m.close();signedWork=synopsis();requirement=signedWork;record('经办人确认清洗');move(2);return true
+ }
+ if(id==='next')return true
+ return false
+}
+document.addEventListener('input',e=>{
+ if(s!==1||!(screen==='task'||screen==='desk'&&e.target.closest('.dEdit')))return
+ const t=e.target
+ if(t.id==='instruction'){
+ room.prompt=t.value;const send=$('[data-act="cSend"]')
+ if(send)send.textContent=t.value.trim()?(room.paused?'改派':'发送'):(room.paused?'继续执行':'让 AI 继续')
+ }
+ if(t.dataset.field)editDraft(t.dataset.field,t.value)
+})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='instruction'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+ e.preventDefault();if(room.prompt.trim()&&!room.running&&!hold)handleCo('cSend',$('#modal'))
+ }
+})
+window.matchMedia('(max-width:740px)').addEventListener('change',()=>{if(screen==='task'&&s===1)drawStudio()})
+if(location.hash==='#collab'||location.hash==='#assign'){
+ screen='task'
+ if(location.hash==='#assign')resetRoom(true)
+}
+/* 任务看板按卡片显示当前阶段及独立派工 */
+const lanes=['待开始','进行中','等待协作','待验收','已完成']
+const owners=['我','资料经办人','业务复核人','知识负责人']
+const urgency=['普通','优先']
+const taskMeta=new Map()
+const tasksView={mode:0,owner:-1,topic:'',query:'',filter:0}
+const taskIdeas=[
+ {source:1,title:'准备两道错题的复测清单',note:'分别列出适用对象、例外条件、预期条文和相邻回归题。保留原测试结果。',reason:'风险控制第 03 版有两道错题，正式复测前需先固定判断依据。',draft:'复测准备稿\n1. 适用对象题，逐项核对原文中的主体和限定条件。\n2. 例外题，独立标记例外条件及引用条款。\n3. 保留原有 18 道已通过问题，重排后一起回归。\n待补充两道错题的原始证据编号。'},
+ {source:2,title:'整理交割附件补件单',note:'核实引用位置、已收附件目录和待补材料，逐项列明来源与跟进人。',reason:'仓单交割在收件阶段发现引用附表缺失，需要资料经办人核实。',draft:'补件核对稿\n1. 记录正文中引用附表的位置。\n2. 对照收件目录核实附件编号和版本。\n3. 请资料经办人补充核实结果和可用来源。尚未发送。'}
+]
+function seeded(i,title,note,stage,owner,date,product='',wait='',priority=0){
+ return {kind:4,name:topics[i],title,note,stage,owner,date,product,wait,priority,events:['由工作计划转入任务看板'],version:rev[i],seed:true}
+}
+plans.push(
+ seeded(0,'整理席位术语表','对照申请、批复和缴费的常用问法，保留对应条号。',0,0,2),
+ seeded(3,'整理候选库检查单','列出无权账号检查、实际分片回读和版本比对三项。',1,3,1,'已列出隔离检查与分片回读，待补版本比对。'),
+ seeded(1,'核对例外条件','请业务复核人确认例外条款的适用范围。',2,0,0,'','等业务复核人核准适用范围。',1),
+ seeded(4,'复核结算问题清单','检查 12 道题的引用与拒答边界，供下轮回归使用。',3,2,1,'已将 12 道演练题按引用依据及拒答条件分类。请核对是否需要补充跨版本样例。'),
+ seeded(0,'登记制度来源','留存制度名称、来源与节选范围。',4,1,0,'已登记 8 条试点节选，仅限本页演练。')
+)
+function allTasks(ps){
+ const rows=ps.map(p=>{
+ const key='s'+p.i+'-'+p.step,meta=taskMeta.get(key)||{}
+ const co=p.i===0&&s===1
+ const stage=p.done?4:p.waiting?2:co&&hSession&&!room.started?0:co?(room.paused||!room.prepared||room.stale||room.running?1:3):p.i===3?0:p.i===0&&[2,5].includes(s)?3:1
+ const title=co?'核对两条期限':p.task
+ let note=p.why
+ if(co&&!hold)note=room.running?'正在处理第 02 版节选，已有人工修改会保留。':room.paused?'AI 执行已暂停，已保留完成的步骤。':room.stale?'已修改工作稿，需要重新核验题目。':room.prepared?'核对批复和缴费的起算点，确认两条独立成段。':'已带入 8 条节选，等待你布置任务。'
+ return {key,stage,title,note,name:p.name,version:p.ver,owner:[0,0,1,3,3][p.i],date:p.date,priority:p.i<3&&!p.done?1:0,open:'open'+p.i,rank:p.i,co,source:'建设阶段 · '+(names[p.step]||'已交接'),wait:p.waiting?p.why:'',events:[],...meta}
+ })
+ for(const i of confirmed.filter(i=>i<5)){
+ const meta=taskMeta.get('s0-'+i)||{}
+ rows.push({key:'l'+i,stage:4,title:actionsForStage[i],note:names[i]+'已签收，查看当时的处理结果。',name:topics[0],version:rev[0],owner:0,priority:0,date:0,open:'log'+i,rank:10+i,source:'建设阶段 · '+names[i],events:[],...meta})
+ }
+ return rows.concat(plans.map((p,i)=>({...p,key:'p'+i,ind:i,source:p.from!==undefined?'AI 跟进建议':p.seed?'原工作计划':'人工新建',open:'tkCard:p'+i,rank:-1-i})))
+}
+function getTask(key){return allTasks(projects()).find(t=>t.key===key)}
+function taskJobs(ps){
+ return allTasks(ps).map(t=>({...t,group:t.stage===4?3:t.stage===2?2:t.date?1:0})).sort((a,b)=>a.group-b.group||a.date-b.date||b.priority-a.priority||(a.rank===0?-1:b.rank===0?1:0))
+}
+function person(t){return '<span class="towner"><i class="'+(t.owner?'other':'')+'">'+['我','资','审','知'][t.owner]+'</i>'+owners[t.owner]+'</span>'}
+function taskCard(t){
+ const line=t.wait||t.reason||t.note
+ const run=attached(t),d=t.ind!==undefined&&t.stage!==4&&!run
+ const hint=t.co?(hold?'等待业务意见':room.paused?'AI 已暂停':room.stale?'题目待更新':room.prepared?'AI 已整理工作稿':'待委派'):t.from!==undefined?'来自 AI 建议':t.stage===3?'已有成果待核对':t.stage===4?'已归档':t.stage===2?'等待补充':t.stage===1&&t.product?'已有工作稿':''
+ return '<article class="tcard '+(run?'agentCard':'')+'" data-key="'+t.key+'" draggable="'+d+'"><div class="tname"><span>'+esc(t.name)+(t.version?'　'+t.version+' 版':'')+'</span>'+(t.priority&&t.stage!==4?'<b class="turgent">优先</b>':'')+'</div>'+
+ link('tkCard:'+t.key,esc(t.title),'ttitle')+'<p>'+esc(line)+'</p>'+
+ (run?'<div class="tlabel">'+icon('star')+esc(stateText(run))+'</div>'+progressBar(run):hint?'<div class="tlabel '+(t.stage===2?'stall':'')+'">'+(t.co||t.from!==undefined?icon('star'):icon(t.stage===4?'check':'file'))+hint+'</div>':'')+
+ '<div class="tbottom">'+person(t)+'<small>'+(t.stage===4?'已完成':times[t.date])+'</small></div>'+
+ (run?btn('aiInspect:'+run.i,needsHuman(run)?'去处理':'查看进度','tquick'):t.co?btn('open0',hold?'查看复核进展':'进入协同工作区 '+icon('arrow'),'tquick'):t.key==='s1-4'?btn(plans.some(p=>p.from===0)?'tkCard:p'+plans.findIndex(p=>p.from===0):'tkIdea:0',plans.some(p=>p.from===0)?'看复测准备任务':'拟复测任务 '+icon('star'),'tquick'):'')+'</article>'
+}
+function taskOptions(list,value){return list.map(([k,t])=>'<option value="'+esc(k)+'" '+(String(k)===String(value)?'selected':'')+'>'+esc(t)+'</option>').join('')}
+function filteredTasks(){
+ const f=tasksView
+ return allTasks(projects()).filter(t=>(f.owner<0||f.owner===t.owner)&&(!f.topic||f.topic===t.name)&&(!f.query||[t.title,t.name,t.note,t.wait].join(' ').toLowerCase().includes(f.query.toLowerCase()))&&(!f.filter||[false,t.date===0&&t.stage!==4,t.priority&&t.stage!==4,t.stage===3,t.stage===2][f.filter])).sort((a,b)=>b.priority-a.priority||a.date-b.date)
+}
+function taskBody(){
+ const list=filteredTasks(),mode=tasksView.mode
+ const total=$('#tFound');if(total)total.textContent=list.length+' 项'
+ if(!list.length)return '<div class="panel"><h2>没有符合条件的任务</h2>'+btn('tkClear','清除筛选')+'</div>'
+ if(mode===2)return '<div class="tablebox"><table class="tasklist"><thead><tr><th>任务及交付物</th><th>专题</th><th>状态</th><th>负责人</th><th>安排</th><th>优先级</th></tr></thead><tbody>'+list.map(t=>'<tr><td>'+link('tkCard:'+t.key,esc(t.title),'ttitle')+'</td><td class="free">'+esc(t.name)+'</td><td>'+badge(lanes[t.stage],t.stage===2?'warn':t.stage===4?'':'blue')+'</td><td>'+person(t)+'</td><td>'+(t.stage===4?'已归档':times[t.date])+'</td><td>'+urgency[t.priority]+'</td></tr>').join('')+'</tbody></table></div>'
+ return '<div class="lanes '+(mode===1?'agenda':'')+'">'+(mode?[...times,'已完成']:lanes).map((title,n)=>{
+ const subset=list.filter(t=>(mode?t.stage===4?3:t.date:t.stage)===n)
+ return '<section class="lane" data-lane="'+n+'"><div class="tstrip"><h2><span class="lamp k'+(mode?n===3?4:0:n)+'"></span>'+title+' <small>'+subset.length+'</small></h2>'+(n===0?btn('tkNew','＋','quiet'):'')+'</div>'+subset.map(t=>(mode?'<div class="over" style="margin:8px 3px">'+lanes[t.stage]+'</div>':'')+taskCard(t)).join('')+(!subset.length?'<small class="emptytask">暂无任务</small>':'')+'</section>'
+ }).join('')+'</div>'
+}
+function taskPage(ps){
+ const f=tasksView,all=allTasks(ps),count=st=>all.filter(t=>t.stage===st).length
+ return '<main class="deck board"><div class="pair"><div><div class="over">大商所制度试点　/　授权范围</div><h1>任务看板</h1><div class="tstats"><span>全部 <b>'+all.length+'</b> 项</span><span>今天未完成 <b>'+all.filter(t=>!t.date&&t.stage!==4).length+'</b></span><span>等待协作 <b>'+count(2)+'</b></span><span>待验收 <b>'+count(3)+'</b></span></div></div><div class="row">'+btn('tkSuggest',icon('star')+'AI 跟进建议')+btn('tkNew','＋ 新建任务','primary')+'</div></div>'+
+ (hSession?'':dispatchForm()+'<div id="jobDock">'+dockContent()+'</div>')+'<div class="ttools"><nav class="tabs" aria-label="任务视图">'+['看板','工作计划','清单'].map((n,i)=>btn('tkMode:'+i,icon(['panes','batch','file'][i])+n,f.mode===i?'active':'')).join('')+'</nav>'+
+ '<div class="tfilters"><input type="search" id="tQuery" aria-label="搜索任务" placeholder="搜索任务" value="'+esc(f.query)+'"><select aria-label="专题" id="tTopic">'+taskOptions([['','全部专题'],...[...new Set(all.map(t=>t.name))].map(n=>[n,n])],f.topic)+'</select><select aria-label="负责人" id="tOwner">'+taskOptions([[-1,'全部负责人'],...owners.map((v,i)=>[i,i===0?'我负责的':v])],f.owner)+'</select><select aria-label="筛选范围" id="tFilter">'+taskOptions(['全部任务','今天未完成','优先处理','待验收','等待协作'].map((t,i)=>[i,t]),f.filter)+'</select>'+link('tkClear','重置')+'<small id="tFound" role="status">'+filteredTasks().length+' 项</small></div></div>'+
+ (changed?'<p role="status" class="details free">'+esc(changed)+'</p>':'')+
+ '<div id="tBody">'+taskBody()+'</div><p class="notice">点开卡片看交付物和处理记录。独立任务可拖动，建设阶段须在工作区确认。数据仅供演练，刷新复位。</p></main>'
+}
+
+function tDrawer(title,body,foot='',back='close'){
+ const m=$('#modal')
+ m.classList.add('tdrawer')
+ m.innerHTML='<div class="pair"><span class="over">任务管理</span>'+btn('close','关闭 ×','quiet')+'</div><h2 id="mt">'+esc(title)+'</h2>'+body+'<p id="tError" class="turgent" role="alert"></p><hr><div class="controls">'+btn(back,'返回')+foot+'</div>'
+ if(!m.open)m.showModal()
+ m.scrollTop=0
+}
+function clearFilters(){Object.assign(tasksView,{owner:-1,topic:'',query:'',filter:0})}
+function updateTasks(message,reset=false){
+ $('#modal').close();changed=message
+ if(reset)clearFilters()
+ render()
+}
+function tInfo(t){
+ const run=attached(t)
+ if(run&&run.state!=='review'){showRun(run.i);return}
+ const direct=t.ind===undefined
+ const next=['开始处理','提交验收','解除等待','确认验收','已完成']
+ const foot=direct?btn('tkOpen:'+t.key,t.co?'进入协同工作区':t.stage===4?'查看成果':'打开专题任务','primary'):
+ t.stage!==4?btn('tkMove:'+t.key+':'+[1,3,1,4][t.stage],next[t.stage],'primary')+(t.stage===3?btn('tkMove:'+t.key+':1','退回重做'):[0,1].includes(t.stage)?btn('tkMove:'+t.key+':2','登记等待'):''):''
+ const notes=t.events.slice().reverse().map(text=>'<div class="entry">'+esc(text)+'</div>').join('')
+ tDrawer(t.title,'<div class="pair">'+badge(lanes[t.stage],t.stage===2?'warn':'blue')+'<small>'+esc(t.name)+(t.version?' · 第 '+t.version+' 版':'')+'</small></div>'+
+ facts([['负责人',owners[t.owner]],['安排',times[t.date]+'　'+urgency[t.priority]],['任务来源',t.source]])+
+ (t.stage!==4?btn('tkAssign:'+t.key,'调整负责人和时间'):'')+
+ detail(direct?'阶段要求':'验收要求',esc(t.note))+
+ (t.wait?'<div class="pausebox free">等待协作　'+esc(t.wait)+'</div>':'')+
+ (t.reason?detail('退回原因',esc(t.reason)):'')+
+ (t.product?detail('最近成果',esc(t.product)):'')+
+ (t.co?detail('AI 工作记录',esc(room.notes.slice(-3).join('\n')||'等待布置任务')):'')+
+ (direct&&t.stage!==4?'<p class="small">此卡随专题阶段更新，只有在原工作区确认才会完成。</p>':'')+
+ (t.stage===1&&!direct?btn('tkSave:'+t.key,'编辑工作稿'):'')+
+ (t.key==='s1-4'||t.key==='s2-0'?btn('tkSuggest',icon('star')+'拟跟进任务'):'')+
+ (notes?'<h3>处理记录</h3>'+notes:''),foot)
+}
+function tAssign(t){
+ tDrawer('调整任务安排','<p class="free">'+esc(t.title)+'</p>'+pick('负责人','tWho',owners,t.owner)+'<div class="tform">'+pick('跟进时间','tWhen',times,t.date)+pick('优先级','tPri',urgency,t.priority)+'</div><p class="small">仅更新当前任务，不发送通知或改变专题进度。</p>',btn('tkSet:'+t.key,'保存安排','primary'),'tkCard:'+t.key)
+}
+function tStore(t,values,entry){
+ const updated={...values,events:t.events.concat(entry)}
+ if(t.ind!==undefined)Object.assign(plans[t.ind],updated)
+ else taskMeta.set(t.key,{...taskMeta.get(t.key),...updated})
+}
+function tMove(t,to){
+ if(t.ind===undefined||t.stage===4||t.stage===to)return
+ const action=to===2?'登记等待':to===3?'提交验收':to===4?'确认验收':to===0?'退回待开始':t.stage===3?'退回重做':t.stage===2?'解除等待':'开始处理'
+ if(![[1,2],[0,2,3],[1],[1,4],[]][t.stage].includes(to)){
+ tDrawer('不能直接移到“'+lanes[to]+'”',detail('当前状态为'+lanes[t.stage],'请先打开任务，按当前状态提交成果、解决等待或请人验收。'),btn('tkCard:'+t.key,'查看任务','primary'));return
+ }
+ if(t.stage===0&&to===1||to===0){
+ tStore(t,{stage:to},action);updateTasks(t.title+' · '+action);return
+ }
+ const prompt=to===2?'等谁协作，缺什么材料或意见？':to===3?'提交成果或可核验的记录':to===4?'验收意见':to===5?'工作稿，可继续编辑':t.stage===3?'退回原因与修改要求':'已收到什么材料或意见？'
+ tDrawer(to===5?'编辑工作稿':action,'<p class="free">'+esc(t.title)+'</p>'+detail('验收要求',esc(t.note))+(t.reason?detail('退回原因',esc(t.reason)):'')+(t.product&&to!==3&&to!==5?detail('送验成果',esc(t.product)):'')+
+ (t.wait?detail('等待原因',esc(t.wait)):'')+
+ input(prompt,'tProof',to===3||to===5?t.product||'':'',true)+
+ (to===3||to===5?'<div class="controls">'+btn('tkDraft:'+t.key,icon('star')+'拟一份工作稿')+'</div>':'')+
+ (to===4?'<p class="small">以验收人身份演练。仅确认当前交付物，不更改知识库状态。</p>':''),btn('tkCommit:'+t.key+':'+to,to===5?'保存工作稿':action,'primary'),'tkCard:'+t.key)
+ $('#tProof').maxLength=1200;$('#tProof').rows=6
+}
+function tSuggestions(){
+ tDrawer('AI 跟进建议','<p class="small">根据当前专题里的错题和缺件拟定，选择后可修改任务和验收要求。</p>'+taskIdeas.map((x,i)=>{
+ const existing=plans.findIndex(p=>p.from===i)
+ return '<section class="taiproposal"><h3>'+esc(x.title)+'</h3><p>'+esc(x.reason)+'</p>'+detail('建议交付',esc(x.note))+(existing===-1?btn('tkIdea:'+i,'编辑后创建'):btn('tkCard:p'+existing,'查看已有任务'))+'</section>'
+ }).join(''))
+}
+let pendingIdea=null
+function tAction(id,m){
+ if(!id.startsWith('tk'))return false
+ const [a,k,v]=id.split(':'),t=k?getTask(k):null
+ if(t&&a==='tkCard'&&attached(t)){showRun(attached(t).i);return true}
+ if(a==='tkMode'){tasksView.mode=Number(k);changed='';render()}
+ if(a==='tkClear'){clearFilters();changed='';render()}
+ if(a==='tkNew'){planForm(4,-1,Math.max(0,topics.indexOf(tasksView.topic)))}
+ if(a==='tkSuggest')tSuggestions()
+ if(a==='tkIdea'){
+ const idea=taskIdeas[Number(k)];m.close();planForm(4,-1,idea.source);pendingIdea=Number(k)
+ $('#ptitle').value=idea.title;$('#pnote').value=idea.note;$('#pid').disabled=true;$('#ppri').value='1'
+ }
+ if(!t)return true
+ if(a==='tkCard')tInfo(t)
+ if(a==='tkOpen'){m.close();boardAction(t.open,m)}
+ if(a==='tkAssign')tAssign(t)
+ if(a==='tkSet'){
+ const owner=Number($('#tWho').value),date=Number($('#tWhen').value),priority=Number($('#tPri').value)
+ tStore(t,{owner,date,priority},'安排给'+owners[owner]+'，'+times[date]+'，'+urgency[priority])
+ updateTasks(t.title+' · 已更新安排')
+ }
+ if(a==='tkMove')tMove(t,Number(v))
+ if(a==='tkSave'&&t.stage===1){
+ const temp=plans[t.ind]
+ tDrawer('编辑工作稿',detail('验收要求',esc(t.note))+input('工作稿','tProof',temp.product||'',true)+btn('tkDraft:'+t.key,icon('star')+'拟一份工作稿'),btn('tkCommit:'+t.key+':5','保存工作稿','primary'),'tkCard:'+t.key)
+ $('#tProof').maxLength=1200;$('#tProof').rows=7
+ }
+ if(a==='tkDraft'){
+ const draft=taskIdeas[t.from]?.draft||'交付目标　'+t.title+'\n核对依据　'+t.note+'\n需补充实际处理结果、材料编号和复核结论。'
+ if($('#tProof').value.trim()){$('#tError').textContent='保留已有内容。建议稿如下\n'+draft;$('#tError').classList.add('free')}
+ else $('#tProof').value=draft
+ }
+ if(a==='tkCommit'){
+ const val=$('#tProof').value.trim(),to=Number(v)
+ if(!val){$('#tError').textContent='请补齐本次处理的记录。';return true}
+ const entry=(to===5?'保存工作稿':to===4?'验收通过':to===3?'送验':to===2?'登记等待':t.stage===3?'退回重做':'收到协作结果')+'　'+val
+ const patch={stage:to===5?1:to}
+ const run=attached(t)
+ if(run&&run.i!==0&&run.state==='review')run.state=to===4?'done':'manual'
+ if(to===5||to===3)patch.product=val
+ if(to===2)patch.wait=val
+ if(to===1)patch.wait=''
+ if(t.stage===3&&to===1)patch.reason=val
+ if(to===3)patch.reason=''
+ tStore(t,patch,entry)
+ updateTasks(t.title+' · '+(to===5?'已保存工作稿':lanes[to]))
+ }
+ return true
+}
+document.addEventListener('input',event=>{
+ if(event.target.id==='tQuery'){tasksView.query=event.target.value;$('#tBody').innerHTML=taskBody()}
+})
+document.addEventListener('change',event=>{
+ const k=({tOwner:'owner',tTopic:'topic',tFilter:'filter'})[event.target.id]
+ if(k){tasksView[k]=k==='topic'?event.target.value:Number(event.target.value);$('#tBody').innerHTML=taskBody()}
+})
+let dragging=''
+document.addEventListener('click',event=>{
+ if(event.target.closest('button'))return
+ const card=event.target.closest('.tcard')
+ if(card)tInfo(getTask(card.dataset.key))
+})
+document.addEventListener('dragstart',event=>{
+ const card=event.target.closest('.tcard')
+ if(!card||card.draggable!==true)return
+ dragging=card.dataset.key;event.dataTransfer.setData('text/plain',dragging)
+})
+document.addEventListener('dragover',event=>{
+ const col=event.target.closest('.lane')
+ if(col&&dragging){event.preventDefault();col.classList.add('hover')}
+})
+document.addEventListener('dragleave',event=>{
+ const col=event.target.closest('.lane');if(col&&!col.contains(event.relatedTarget))col.classList.remove('hover')
+})
+function clearDrag(){dragging='';document.querySelectorAll('.lane.hover').forEach(e=>e.classList.remove('hover'))}
+document.addEventListener('dragend',clearDrag)
+document.addEventListener('drop',event=>{
+ const col=event.target.closest('.lane')
+ if(!col||!dragging)return
+ event.preventDefault()
+ const task=getTask(dragging),to=Number(col.dataset.lane);clearDrag()
+ if(tasksView.mode===0)tMove(task,to)
+ else if(to<3){tStore(task,{date:to},'安排调整为'+times[to]);updateTasks('已改期到'+times[to]+'，任务状态不变。')}
+ else tInfo(task)
+})
+/* 委派只改本页草稿。进度归任务所有，视图订阅变化。 */
+const scenarios=[
+ {name:'交易席位',version:'02',title:'核对两条期限',sample:starter,scope:'8 条节选 · 支持分段、切分对照、拟题、反例与拒答题'},
+ {name:'风险控制',version:'03',title:'准备复测清单',sample:'分析两道错题，列出复测清单和回归范围。',scope:'20 道演练题 · 只做错题归类与复测准备'},
+ {name:'仓单交割',version:'01',title:'核查交割附件',sample:'核对交割材料里的附件，找出附表中的办理条件。',scope:'收件目录与附表引用 · 仅核查缺件，不补写缺失内容'}
+]
+const runSteps=[
+ [],
+ [['读取本版成绩','当前 18/20，未通过 2 道。'],['按失败原因归类','适用主体 1 道，例外条件 1 道。'],['确定回归范围','保留此前通过的 18 道题，与错题一起复测。'],['生成复测准备稿','已列明两类核对项及待补证据。实际评测成绩未变。']],
+ [['检查本批收件范围','已检查仓单交割第 01 版材料清单。'],['对照正文引用和已收附件','引用的附表不在本批附件目录中。'],['整理补件单','仅列出待核引用、附件编号和跟进人，未发送。']]
+]
+const agentRuns=new Map()
+let choice=0,orders=scenarios.map(x=>x.sample),runPanel=null
+function dispatchForm(){
+ return '<section class="dispatch"><form id="assignForm"><select id="assignTopic" aria-label="委派范围">'+scenarios.map((x,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+x.name+' · 第 '+x.version+' 版</option>').join('')+'</select>'+
+ '<input id="goal" maxlength="250" autocomplete="off" aria-label="交付目标" placeholder="描述需要 AI 交付的成果" value="'+esc(orders[choice])+'"><button class="primary" type="submit">'+icon('star')+'交给 AI</button></form>'+
+ '<div id="dispatchError" role="alert"></div><div class="sub"><span id="scope">'+scenarios[choice].scope+'</span>'+link('aiSample','填入示例')+'<small>本页模拟，切换视图继续执行</small></div></section>'
+}
+function runState(i){
+ if(i===0){
+ if(!room.tracked||s!==1)return null
+ const state=hold?'hold':room.paused?'paused':room.running?'active':'review'
+ return {i,key:'s0-1',state,goal:room.order,steps:room.plan.map(a=>[acts[a],room.outputs?.[a]||'已完成']),pos:room.pos}
+ }
+ return agentRuns.get(i)||null
+}
+const needsHuman=r=>r.state==='review'||r.state==='decision'
+function openRuns(){return [0,1,2].map(runState).filter(r=>r&&!['done','manual'].includes(r.state)).sort((a,b)=>Number(needsHuman(b))-Number(needsHuman(a)))}
+function stateText(r){
+ if(r.state==='active')return r.steps[r.pos][0]
+ if(r.state==='paused')return '已暂停，等待继续'
+ if(r.state==='decision')return '缺少附表，请决定是否先出补件单'
+ if(r.state==='hold')return '等待业务复核意见'
+ if(r.state==='review')return r.i===0?(room.stale?'请复核变化后的题目':'清洗稿待你确认'):r.i===1?'复测准备稿待你验收':'补件单待你验收'
+ return r.state==='done'?'已验收':'已转人工处理'
+}
+function progressBar(r){
+ return '<div class="barbox">已完成 '+r.pos+' / '+r.steps.length+' 步<div class="runbar"><i style="width:'+100*r.pos/r.steps.length+'%"></i></div></div>'
+}
+function badgeContent(){
+ const runs=openRuns(),n=runs.filter(needsHuman).length
+ return runs.length?btn('aiAll',icon('star')+(n?'待我处理 '+n:'AI 任务 '+runs.length),'aiChip'+(n?' needs':'')):''
+}
+function dockContent(){
+ const runs=openRuns()
+ if(!runs.length)return ''
+ return '<section class="runner" aria-label="AI 执行情况">'+runs.map(r=>'<div class="rline '+(needsHuman(r)?'alert':'')+'"><strong class="row">'+icon('star')+scenarios[r.i].name+'　'+scenarios[r.i].title+'</strong><span class="status">'+esc(stateText(r))+'</span>'+progressBar(r)+link('aiInspect:'+r.i,(needsHuman(r)?'去处理':'查看进度')+icon('arrow'))+'</div>').join('')+'</section>'
+}
+function drawRunPanel(){
+ const m=$('#modal')
+ if(runPanel===null||!m.open||!$('#runInside'))return
+ const el=$('#runInside'),r=runPanel<0?null:runState(runPanel)
+ const selected=document.activeElement?.dataset?.act
+ if(!r){
+ el.innerHTML=openRuns().map(x=>btn('aiInspect:'+x.i,'<span class="row">'+scenarios[x.i].name+' · '+scenarios[x.i].title+icon('arrow')+'</span><small>'+esc(stateText(x))+'</small>'+progressBar(x),'runbox')).join('')||'<p>当前没有需要跟进的委派。</p>'
+ }else{
+ const item=r.i?getTask(r.key):null
+ const rows=r.steps.map(([a,b],k)=>'<li class="'+(k<r.pos?'ok':k===r.pos?'active':'later')+'"><span class="idx">'+(k<r.pos?icon('check'):k+1)+'</span><div><strong>'+esc(a)+'</strong><small>'+esc(k<r.pos?b:k===r.pos?({paused:'已暂停',decision:'等待你决定',active:'正在执行'})[r.state]||'待处理':'待执行')+'</small></div></li>').join('')
+ let action=''
+ if(r.state==='decision')action='<div class="aiNote"><b>附表缺失，需要你决定</b><p>无法核对附表正文。我建议先整理补件单。收件仍保持阻塞，原材料不变。</p><div class="controls">'+btn('aiLimit:2','仅整理补件单','primary')+btn('close','稍后决定')+'</div></div>'
+ if(r.state==='review')action='<div class="details"><b>'+esc(stateText(r))+'</b><p class="free">'+esc(item?item.product:synopsis())+'</p></div>'
+ el.innerHTML='<div class="over">'+esc(scenarios[r.i].name)+'　/　第 '+scenarios[r.i].version+' 版　/　本页模拟</div><p class="free">'+esc(r.goal)+'</p>'+progressBar(r)+'<ol class="flowlist">'+rows+'</ol>'+action+
+ '<div class="controls">'+(r.state==='active'?btn('aiPause:'+r.i,icon('pause')+'暂停'):r.state==='paused'?btn('aiResume:'+r.i,'从断点继续','primary'):'')+
+ (r.i===0?btn('aiWork:0',r.state==='review'?'打开工作稿并核对':'进入协同工作区','primary'):r.state==='review'?btn('aiWork:'+r.i,'核对成果或退回','primary'):'')+'</div>'
+ }
+ if(selected)el.querySelector('[data-act="'+selected+'"]')?.focus({preventScroll:true})
+}
+function showRun(i){
+ runPanel=i
+ const m=$('#modal')
+ tDrawer(i<0?'AI 任务与提醒':scenarios[i].title,'<section id="runInside"></section>')
+ drawRunPanel()
+}
+function refreshRuns(){
+ if(screen==='duo')vPaint()
+ if(screen==='hub')hRefresh()
+ if(screen==='desk')refreshDesk()
+ const badgeEl=$('#jobBadge'),dock=$('#jobDock')
+ if(badgeEl)badgeEl.innerHTML=badgeContent()
+ if(dock)dock.innerHTML=dockContent()
+ if(screen==='plan'&&$('#tBody')&&!dragging){
+ $('#tBody').innerHTML=taskBody()
+ const list=allTasks(projects()),stats=$('.tstats')
+ if(stats){const counts=[list.length,list.filter(t=>!t.date&&t.stage!==4).length,list.filter(t=>t.stage===2).length,list.filter(t=>t.stage===3).length];stats.querySelectorAll('b').forEach((b,n)=>b.textContent=counts[n])}
+ }
+ if(screen==='home'&&$('.homegrid'))$('.homegrid').innerHTML=matrix(projects())+today(projects())
+ drawRunPanel()
+}
+function syncSeat(){
+ if(screen==='task'&&s===1)render()
+ refreshRuns()
+}
+function updateIndependent(r,stage,text,values={}){
+ const task=getTask(r.key)
+ tStore(task,{stage,...values},text)
+ refreshRuns()
+}
+function advanceRun(r){
+ if(r.state!=='active'||agentRuns.get(r.i)!==r)return
+ clearTimeout(r.timer)
+ r.timer=setTimeout(()=>{
+ if(r.state!=='active'||agentRuns.get(r.i)!==r)return
+ const step=r.steps[r.pos++]
+ if(r.i===2&&r.pos===2&&!r.allowList){
+ r.state='decision'
+ updateIndependent(r,2,step[1],{wait:'缺少附表，请决定是否仅生成补件单。'});return
+ }
+ if(r.pos===r.steps.length){
+ r.state='review'
+ updateIndependent(r,3,step[1],{product:taskIdeas[r.i-1].draft+(r.i===1&&r.goal.includes('证据编号')?'\n核对记录　适用对象、例外条件两项均未提供证据编号。':''),wait:''});return
+ }
+ updateIndependent(r,1,step[1]);advanceRun(r)
+ },2200)
+}
+const unsupportedGoal=/发布|上传|删|覆盖|发给|发送|入库|写库|写入|开通|代签|签收|自动确认|停用|取消|不要|禁止|改原文|改成|改为/
+function assignGoal(error=$('#dispatchError')){
+ const i=choice,t=orders[i].trim()
+ const reject=msg=>{error.textContent=msg}
+ if(!t)return reject('先写明这次要交付什么。')
+ if(unsupportedGoal.test(t))return reject('本页仅演练草稿任务，无法执行该要求。请核对指令。')
+ if(scenarios.some((x,n)=>n!==i&&t.includes(x.name)))return reject('目标涉及其他专题，请分开委派，或调整材料范围。')
+ if(![/对比|比较|切分|分段|拆|整理|清洗|按条|拟题|出题|核验题|验收题|测试题|反例|拒答|起算|依据/,/错题|复测|回归/,/附件|附表|缺件|补件/][i].test(t))return reject('超出该专题的演练范围，未启动。可以填入示例查看支持的任务。')
+ const prior=runState(i)
+ if(prior&&!['done','manual'].includes(prior.state)){
+ if(prior.goal!==t)return reject('同一范围已有委派，请先打开进度处理或在协同工作区改派。没有重复启动。')
+ showRun(i);return
+ }
+ if(i===0){
+ if(s!==1||hold)return reject('交易席位当前不在可操作的清洗阶段。')
+ if(['a','b','rule'].some(k=>!room.fields[k].trim()))return reject('请先在协同工作区补齐稿件空白项。')
+ if(room.running||room.paused)return reject('已有处理中的任务，请从原工作区继续。')
+ sendWork(t);return
+ }
+ const ind=plans.findIndex(x=>x.from===i-1)
+ if(ind>=0){
+ const p=plans[ind]
+ if(p.stage!==0||p.product||p.events.length>1){tInfo(getTask('p'+ind));return}
+ }
+ const idea=taskIdeas[i-1]
+ const idx=ind>=0?ind:plans.length
+ if(ind<0)plans.push({kind:4,name:topics[i],version:rev[i],from:i-1,title:idea.title,note:idea.note,owner:0,priority:1,date:0,events:[],product:'',stage:0})
+ const allowList=i===2&&/补件单|补件清单|缺件清单/.test(t)
+ const steps=runSteps[i].map(pair=>pair.slice())
+ if(i===1&&t.includes('证据编号'))steps.splice(3,0,['核对证据编号','两道错题均缺原始证据编号，已列为待补项。'])
+ if(allowList)steps[2][1]='已按委派整理缺件清单。未假设附表存在，未发送。'
+ const r={key:'p'+idx,i,steps,pos:0,state:'active',goal:t,allowList}
+ agentRuns.set(i,r)
+ updateIndependent(r,1,'已委派给 AI · '+t);advanceRun(r)
+}
+function runAction(id,m){
+ if(!id.startsWith('ai'))return false
+ const [a,num]=id.split(':'),i=Number(num),r=runState(i)
+ if(a==='aiSample'){orders[choice]=scenarios[choice].sample;$('#goal').value=orders[choice];$('#dispatchError').textContent='';$('#goal').focus()}
+ if(a==='aiAll')showRun(-1)
+ if(!r)return true
+ if(a==='aiInspect')showRun(i)
+ if(a==='aiWork'){
+ m.close()
+ if(i===0){if(screen!=='task')boardAction('open0',m);room.mode=0;render()}
+ else tInfo(getTask(r.key))
+ }
+ if(a==='aiPause'&&r.state==='active'){
+ if(i===0){pauseWork();syncSeat()}
+ else{clearTimeout(r.timer);r.state='paused';updateIndependent(r,1,'已暂停，保留完成项')}
+ }
+ if(a==='aiResume'&&r.state==='paused'){
+ if(i===0){
+ if(['a','b','rule'].some(k=>!room.fields[k].trim())){m.close();show('需要补齐草稿','<p>请打开协同工作区补齐检索标题和核验要求。</p>');return true}
+ room.paused=false;room.running=true;record('从断点继续');syncSeat();tickRun()
+ }else{r.state='active';updateIndependent(r,1,'继续执行');advanceRun(r)}
+ }
+ if(a==='aiLimit'&&r.state==='decision'){
+ r.state='active';updateIndependent(r,1,'已确认只整理补件单',{wait:''});advanceRun(r)
+ }
+ return true
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='assignTopic')return
+ choice=Number(e.target.value)
+ $('#scope').textContent=scenarios[choice].scope
+ $('#goal').value=orders[choice];$('#dispatchError').textContent=''
+})
+document.addEventListener('input',e=>{if(e.target.id==='goal'){orders[choice]=e.target.value;$('#dispatchError').textContent=''}})
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='assignForm')return
+ e.preventDefault();orders[choice]=$('#goal').value;$('#dispatchError').textContent='';assignGoal()
+})
+function attached(t){
+ const r=t.co?runState(0):t.from!==undefined?runState(t.from+1):null
+ return r&&r.key===t.key&&!['manual','done'].includes(r.state)?r:null
+}
+
+if(location.hash==='#tasks')screen='plan'
+
+
+// These views reuse the board's simulation and the same draft.
+Object.assign(paths,{
+ dBook:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15 M6 8l3 1M15 9l3-1',
+ dWrite:'M14 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-8 M10 11l9-9 3 3-9 9-4 1z',
+ dList:'M4 6l1 1 2-3 M11 6h10 M4 13l1 1 2-3 M11 13h10 M4 20l1 1 2-3 M11 20h10',
+ dChart:'M4 4v16h16 M8 15l4-6 4 3 5-8',dMenu:'M3 5h18M3 12h18M3 19h18',
+ dUp:'M12 20V4 M5 11l7-7 7 7',dFolder:'M2 7V4h7l3 3h10v13H2V7h10',
+ dSpin:'M21 12a9 9 0 1 1-9-9',dSplit:'M4 4h16v5H4z M4 15h16v5H4z',
+ dSearch:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+ dClip:'M20 11l-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7L9 16.4a2 2 0 0 1-2.8-2.8L14 6'
+})
+const dWave='<svg class="dWave" viewBox="0 0 104 60" aria-hidden="true">'+Array.from({length:16},(_,n)=>{
+ const x=4+n*1.1,y=31+12*Math.sin(n*.18)
+ return '<path d="M'+x+' '+y+' C '+(25+n*.6)+' '+(48-n*3.8)+' '+(25+n*2.6)+' '+(-19+n*5.2)+' 52 30 S '+(81-n*.8)+' '+(55-n*3.6)+' '+(100-n*1.1)+' '+(29-12*Math.sin(n*.18))+'"/>'
+}).join('')+'</svg>'
+const dPrompts=['交易席位，按条款拆开第八、九条，比较两种切分，再拟核验题和反例。','风险控制，'+scenarios[1].sample,'仓单交割，'+scenarios[2].sample]
+let dView=location.hash==='#brief'?'brief':location.hash==='#focus'?'focus':'new',dDraft='',dCurrent=0
+const dButton=(action,k,name,c='')=>'<button type="button" data-act="'+action+'" aria-label="'+name+'" title="'+name+'" class="'+c+'">'+icon(k)+'</button>'
+const dTitle=i=>scenarios[i].name+' · 第 '+scenarios[i].version+' 版'
+function dWelcome(){
+ const finding=s===1&&!hold&&!room.tracked
+ return dWave+'<h1>今天想交给我什么任务？</h1>'+
+ '<form class="dDeskForm" id="dForm"><textarea rows="2" id="dInput" maxlength="500" placeholder="说说你的目标，或从下面选一项工作" aria-label="交给 AI 的任务">'+esc(dDraft)+'</textarea>'+
+ '<div class="dTools"><button type="button" data-act="dSources">'+icon('dFolder')+'查看试点材料</button><button class="dSend" data-act="dSend" aria-label="交给 AI" title="交给 AI">'+icon('dUp')+'</button></div></form><div role="alert" id="dispatchError"></div>'+
+ '<div class="dTry">'+['拆分条文','分析错题','核查附件'].map((t,i)=>btn('dTry'+i,icon(['dSplit','dSearch','dClip'][i])+t)).join('')+'</div>'+
+ (finding?'<div class="dFinding"><div class="dKicker">'+icon('star')+'交易席位的清洗建议</div><div class="dLead">两条都写了“10 个交易日”，起算点却不同。</div><p>交易所从收到材料算起，申请方从收到同意批复算起。建议分开建语料，避免答混。</p>'+btn('dEvidence','对照第八、九条'+icon('arrow'),'dText')+'</div>':'')
+}
+function dBrief(){
+ const rows=['两个期限相同，但计时从不同事件开始。','20 题中有 2 题未通过，先核对适用对象和例外条件。','收件目录可能缺少正文提到的附表。']
+ return dWave+'<h1>今天先看这三份材料</h1><p>大商所制度试点 · 交接简报</p>'+scenarios.map((x,i)=>{
+ const r=runState(i)
+ return btn(r?'dRun'+i:i?'dTry'+i:'dEvidence','<strong>'+dTitle(i)+icon('arrow')+'</strong><span>'+esc(r?stateText(r):i===0&&s!==1?'清洗阶段已结束，打开本版工作稿。':rows[i])+'</span>','dReportRow')
+ }).join('')+btn('dNew','布置其他任务','dPrimary')
+}
+function dEvidence(){
+ const highlight=(t,key)=>t.replace(key,'<mark>'+key+'</mark>')
+ return '<div class="dKicker">'+icon('dBook')+dTitle(0)+' · 试点节选释义</div><h1>从哪天开始算这 10 个交易日？</h1>'+
+ '<div class="dPaper"><section><b>第八条</b>　'+highlight(e8,'自收件之日起')+'</section><section><b>第九条</b>　'+highlight(e9,'收到远程交易席位的同意批复后')+'</section></div>'+
+ '<div class="dKicker">'+icon('star')+'我的建议</div><p>分开保留批复义务和缴费义务。再用一道反例检查，系统会不会把交易所的收件日当成申请方缴费的起算日。</p>'+
+ (s===1&&!hold&&!room.tracked?btn('dTry0','用这个建议起草任务'+icon('arrow'),'dPrimary'):btn('open0','查看当前工作稿','dPrimary'))
+}
+function dProduct(i,r){
+ if(i!==0){
+ const product=getTask(r.key)?.product||''
+ return '<div class="dProduct">'+esc(product).split('\n').slice(1).join('<br>')+'</div>'
+ }
+ const tests=room.plan.at(-1)==='quiz'?room.examples.filter(x=>['qa','qb'].includes(x.id)):room.examples.slice(-1)
+ return '<div class="dProduct dEdit">'+field('a','第八条 · 检索标题')+field('b','第九条 · 检索标题')+
+ '<div id="dNote" role="status">'+(room.stale?'标题已改，请重新核对题目。':tests.length?tests.map(test=>'核验题 · '+esc(room.fields[test.id])).join('<br>'):'可直接修改标题，原句保持不变。')+'</div></div>'
+}
+function dFlow(){
+ const i=dCurrent,r=runState(i)
+ if(!r)return '<h1>'+dTitle(i)+'</h1><p>这项工作已离开清洗阶段，或已转回人工。</p>'+btn('open'+i,'查看专题','dText')
+ const waiting=r.state==='decision',ready=r.state==='review',working=r.state==='active'
+ const summary=waiting?'正文引用了附表，收件目录里没有这份材料。我已暂停提取办理条件。要先整理补件单吗？':
+ ready?[room.stale?'工作稿有改动，请核对原来的题目。':'第八条从交易所收件算起，第九条从申请方收到同意批复算起。请核对工作稿。','两道错题分别涉及适用对象和例外条件。保留原先答对的 18 题一起回归，尚未复测。','已列出需要核对的引用位置、附件版本和跟进人。未发送，也没有补写办理条件。'][i]:
+ working?'我会按下面的步骤处理，你可以先去做别的工作。':''
+ const title=waiting?'缺少附表，需要你决定':working?'正在'+stateText(r):stateText(r)
+ const steps=r.steps.map(([title,result],j)=>{
+ const ok=j<r.pos,now=working&&j===r.pos
+ return '<div class="dStep '+(now?'dCurrent':'')+'"><span>'+(ok?icon('check'):now?icon('dSpin'):String(j+1).padStart(2,'0'))+'</span><span>'+esc(title)+(ok&&result!==title?'<small>'+esc(result)+'</small>':'')+'</span></div>'
+ }).join('')
+ const extra=ready&&i===0?btn('dQuiz','按当前标题拟题'):''
+ const detailLog='<div class="dPlan">'+steps+'</div>'
+ const command=waiting?btn('aiLimit:'+i,'只整理补件单','dPrimary'):working?btn('aiPause:'+i,'暂停'):r.state==='paused'?btn('aiResume:'+i,'继续执行','dPrimary'):btn('aiWork:'+i,ready?['打开清洗稿','核对复测清单','查看补件单'][i]:'打开工作记录','dPrimary')
+ return '<div class="dPrompt">'+esc(r.goal)+'</div>'+dWave+'<div class="dKicker">'+dTitle(i)+'</div><h1>'+esc(title)+'</h1><p>'+summary+'</p>'+(ready?dProduct(i,r):waiting?'':detailLog)+'<div class="dActions">'+command+extra+(waiting?btn('dNew','稍后决定'):working||r.state==='paused'?btn('dNew','布置其他任务'):'')+'</div>'+((ready||waiting)?'<details><summary>查看执行记录</summary>'+detailLog+'</details>':'')
+}
+function refreshDesk(){
+ const sessions=$('#dSessions')
+ if(!sessions)return
+ const runs=openRuns(),alerts=runs.filter(r=>needsHuman(r)&&!(dView==='run'&&r.i===dCurrent))
+ $('#dNotify').innerHTML=alerts.length?btn('dAlert','待我处理 '+alerts.length,'dAlert'):''
+ sessions.innerHTML=(runs.length?'<small>正在跟进</small>':'')+runs.map(r=>btn('dRun'+r.i,'<i class="'+(needsHuman(r)?'dAsk':'')+'"></i><span>'+scenarios[r.i].title+'<em>'+esc(({decision:'待决定',review:'待核对',active:'进行中',paused:'已暂停',hold:'等待复核'})[r.state])+'</em></span>',dView==='run'&&r.i===dCurrent?'dSelected':'')).join('')+
+ (runs.some(r=>r.i===0)?'':'<small>最近打开</small>'+btn('open0',icon('file')+'交易席位 · 第 02 版'))
+ const flow=$('#dFlow')
+ if(flow){
+ const r=runState(dCurrent),key=r?[r.goal,r.state,r.pos].join('|'):'closed'
+ if(flow.dataset.run!==key){flow.dataset.run=key;flow.innerHTML=dFlow()}
+ }
+}
+function drawDesk(){
+ const view=dView==='run'?'<div id="dFlow" aria-live="polite"></div>':dView==='focus'?dEvidence():dView==='brief'?dBrief():dWelcome()
+ const style={run:'dEntry',brief:'dReport',focus:'dFocus',new:''}[dView]
+ $('#app').innerHTML='<div class="desk"><div class="dSide" role="navigation" aria-label="工作区"><div class="dBrand">'+icon('dBook')+'数据治理工作台</div>'+
+ btn('dNew',icon('dWrite')+'布置任务','dAdd')+'<small>项目管理</small>'+modes.map((m,i)=>btn(m,icon(['batch','dList','dChart'][i])+labels[i])).join('')+
+ '<div id="dSessions" class="dSessions"></div><div class="dFoot">刷新后清空本次演练</div></div><div><div class="dTop">'+dButton('dMenu','dMenu','展开导航','dMenu')+(dView!=='new'?dButton('dNew','dWrite','布置新任务','dMenu'):'')+'<span>大商所制度试点</span><div id="dNotify" aria-live="polite"></div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div>'+
+ '<div class="dCenter '+style+'" role="main">'+view+'</div></div></div>'
+ refreshDesk()
+}
+function toDesk(view){
+ screen='desk';dView=view;render();window.scrollTo(0,0)
+}
+function submitDesk(){
+ const goal=$('#dInput').value.trim(),error=$('#dispatchError')
+ error.textContent=''
+ if(!goal){error.textContent='先写下目标，或选择一项示例。';return}
+ const range=[/交易席位|席位|第[八九89]条|起算|切分|拆分条文/,/风险控制|错题|复测|回归/,/仓单交割|附表|附件|缺件|补件/]
+ if(unsupportedGoal.test(goal)){error.textContent='仅支持演练草稿，无法执行该要求。';return}
+ const found=range.flatMap((pattern,i)=>pattern.test(goal)?[i]:[])
+ if(found.length!==1){error.textContent=found.length?'涉及多个专题，请分开委派。':'请写明交易席位、风险控制或仓单交割，或选用下方示例。';return}
+ const i=found[0],prior=runState(i)
+ if(prior&&prior.goal===goal&&!['manual','done'].includes(prior.state)){dCurrent=i;toDesk('run');return}
+ if(i===0&&/别/.test(goal.replaceAll('分别','').replaceAll('区别',''))){error.textContent='演练无法确认这项限制，请明确要执行的动作。';return}
+ choice=i;orders[i]=goal;assignGoal()
+ if(error.textContent||$('#modal').open||runState(i)?.goal!==goal)return
+ dCurrent=i;dDraft='';toDesk('run')
+}
+function deskAction(id,m){
+ if(id==='deskHome'){toDesk(dView);return true}
+ if(id==='dQuiz'&&screen==='desk'&&runState(0)?.state==='review'){
+ if(['a','b','rule'].some(k=>!room.fields[k].trim())){$('#dNote').textContent='请先填写两个检索标题和核验要求。';return true}
+ sendWork('交易席位，按当前检索标题重新拟题，保留人工修改。');return true
+ }
+ if(screen!=='desk')return false
+ if(id==='dMenu'){
+ const shell=$('.desk')
+ if(shell.classList.toggle('dOpen'))shell.insertAdjacentHTML('beforeend','<button class="dVeil" data-act="dMenu" aria-label="收起导航"></button>')
+ else $('.dVeil')?.remove()
+ }else if(id==='dNew'){toDesk('new');$('#dInput').focus()}
+ else if(id==='dSources')show('本次可用的试点材料',scenarios.map((x,i)=>detail(dTitle(i),x.scope)+btn('dTry'+i,'带入示例')).join(''))
+ else if(id==='dEvidence')toDesk('focus')
+ else if(id==='dAlert'||id.startsWith('dRun')){
+ const r=id==='dAlert'?openRuns().find(r=>needsHuman(r)&&!(dView==='run'&&r.i===dCurrent)):runState(Number(id.at(-1)))
+ if(r){dCurrent=r.i;toDesk('run')}
+ }else if(id.startsWith('dTry')||id.startsWith('dReplace')){
+ m.close()
+ const i=Number(id.at(-1))
+ if(openRuns().some(r=>r.i===i)){dCurrent=i;toDesk('run');return true}
+ if(!i&&(s!==1||hold)){boardAction('open0',m);return true}
+ if(id.startsWith('dTry')&&dDraft.trim()&&dDraft!==dPrompts[i]&&!dPrompts.includes(dDraft)){
+ show('替换还没发送的任务？',detail('将带入示例',esc(dPrompts[i]))+'<p>返回可保留你写的内容。</p>',btn('dReplace'+i,'替换为示例','primary'));return true
+ }
+ dDraft=dPrompts[i];toDesk('new');$('#dInput').focus()
+ }else if(id==='dSend')submitDesk()
+ else return false
+ return true
+}
+document.addEventListener('input',e=>{
+ if(e.target.dataset.field&&$('#dNote'))$('#dNote').textContent=room.stale?'标题已改，请重新核对题目。':'修改已留在本页工作稿。'
+ if(e.target.id==='dInput'){dDraft=e.target.value;$('#dispatchError').textContent=''}
+})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='dInput'&&e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();submitDesk()}
+ if(e.key==='Escape'&&$('.dOpen')&&!$('#modal').open)deskAction('dMenu',$('#modal'))
+})
+document.addEventListener('submit',e=>{if(e.target.id==='dForm'){e.preventDefault();submitDesk()}})
+if(['#desk','#brief','#focus'].includes(location.hash))screen='desk'
+
+/* Both boards use the original project, task and run records. */
+let hMode=location.hash==='#work'?1:location.hash==='#project'?3:0
+let hSubject=0,hFilter=-1,hKey='',hOrder=dPrompts.slice()
+const hNames=['建设看板','任务看板','质量跟踪','专题工作']
+const hCurrent=i=>'s'+i+'-'+projects()[i].step
+const hRun=i=>i<3?runState(i):null
+const hTarget=i=>i<3&&(i!==0||s===1&&!hold)
+const hLive=r=>r&&!['done','manual'].includes(r.state)
+const hAction=['拆分条文并拟题','准备复测清单','核查交割附件']
+const hHints=['两条期限容易混淆','2 道错题待排查','缺少引用的附表','待核对候选库权限','已完成交接']
+const hStatus=r=>({active:'AI 执行中 '+r.pos+'/'+r.steps.length,paused:'AI 已暂停',decision:'缺少附表，待决定',hold:'等待业务复核',review:['清洗稿待核对','复测清单待核对','补件单待核对'][r.i],done:'已验收',manual:'已交人工跟进'})[r.state]
+const hSubjectTasks=i=>allTasks(projects()).filter(t=>t.name===topics[i]&&t.version===rev[i])
+function hRow(p,picked=p.i===hSubject){
+ const i=p.i,r=hRun(i)
+ const hint=hLive(r)?(r.state==='decision'?'':i===2?'缺附表 · ':i===1?'2 道错题 · ':'')+hStatus(r):!i&&(s!==1||hold)?p.task:hHints[i]
+ const tone=hLive(r)?needsHuman(r)?'need':'live':p.blocked?'need':p.done?'live':''
+ const dots=names.map((name,n)=>{
+ const cl=n<p.step?'past':n>p.step?'future':p.blocked?'stalled':'now'
+ const label=name+' '+({past:'已确认',future:'未开始',stalled:'受阻',now:'进行中'})[cl]
+ return '<span class="hLamp '+cl+'" title="'+label+'" aria-label="'+label+'"><i>'+(cl==='past'?icon('check'):cl==='stalled'?'!':'')+'</i><span class="hSmallStage">'+name.slice(0,2)+'</span></span>'
+ }).join('')
+ return '<button class="hRow '+(picked?'chosen':'')+'" aria-pressed="'+picked+'" data-act="hPick'+i+'"><span class="hTopic"><b>'+p.name+'</b><small>第 '+p.ver+' 版</small></span>'+dots+'<span class="hNext '+tone+'">'+esc(hint)+icon('arrow')+'</span></button>'
+}
+function hMatrix(){
+ const ps=projects()
+ return '<div class="hSheet"><div class="hHead">'+['建设专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')+'</div>'+(hMode===3?[ps[hSubject]]:ps).map(p=>hRow(p)).join('')+'</div>'
+}
+function hJobs(){
+ const i=hSubject,p=projects()[i],r=hRun(i),tasks=hSubjectTasks(i)
+ const chosen=tasks.find(t=>t.key===hKey)||tasks.find(t=>t.key===r?.key&&hLive(r))||tasks[0]
+ const list=tasks.map(t=>{
+ const run=attached(t)
+ const state=run?.state==='decision'?'待决定':run?.state==='paused'?'已暂停':lanes[t.stage]
+ return btn('hJob:'+t.key,'<span class="hTaskLabel st'+t.stage+'">'+esc(t.title)+'</span><small>'+state+'</small>','hJob '+(chosen.key===t.key?'pick':''))
+ }).join('')
+ const heading='<div class="hBand"><h2>'+p.name+'<small>'+tasks.length+' 项任务</small></h2><div class="hActions">'+(hMode===3?btn('hNav0','回到全局','hPlain'):btn('hNav3','专注此专题','hPlain'))+btn('hOnly','在任务看板查看'+icon('arrow'),'hPlain')+'</div></div>'
+ return heading+'<div class="hSplit"><div class="hList">'+list+btn('hCreate','＋  添加任务','hPlain')+'</div><div class="hPanel" aria-live="polite">'+hPanel(p,chosen)+'</div></div>'
+}
+function hPanel(p,t){
+ const i=p.i,r=hRun(i),run=attached(t)
+ const inScope=t.key===hCurrent(i)&&hTarget(i)
+ const headline=(name,ai=true)=>'<div class="hSub"><span class="hLinks">'+(ai?dWave:icon('file'))+name+'</span>'+(t.stage===4?'':btn('tkAssign:'+t.key,'调整安排','hPlain'))+'</div>'
+ const summary=(title,body,actions)=>'<h3>'+esc(title)+'</h3>'+body+'<div class="hActions">'+actions+'</div>'
+ if(run){
+ const more=btn('aiInspect:'+i,'执行记录','hPlain')
+ const name=headline('AI 协作')
+ if(run.state==='decision')return name+summary('缺少附表，是否先整理补件单？','<p>正文引用了附表，收件目录里没有。我已暂停提取办理条件，补件单不会自动发出。</p>',btn('aiLimit:2','仅整理补件单','primary')+more)
+ if(run.state==='review'){
+ const body=i?'<div class="hAnswer">'+esc(t.product)+'</div>':'<p>'+esc(room.stale?'检索标题有改动，请重新核对题目。':'两条期限已分开，保留原句和条号。'+(room.examples.length?'另有 '+room.examples.length+' 道候选题待核对。':''))+'</p>'
+ return name+summary(hStatus(run),body,btn('aiWork:'+i,i?'核对成果或退回':'打开清洗稿','primary')+more)
+ }
+ if(run.state==='active'||run.state==='paused'){
+ const paused=run.state==='paused'
+ return name+summary(stateText(run),'<p>'+esc(run.goal)+'</p><div class="hProgress">'+progressBar(run)+'</div>',btn((paused?'aiResume:':'aiPause:')+i,paused?'继续执行':'暂停',paused?'primary':'')+more)
+ }
+ }
+ if(inScope&&!r){
+ const title=['两条都写了“10 个交易日”，起算点不同','20 道题中，2 道没通过','正文提到的附表不在收件目录里'][i]
+ const proof=['<div class="hProof"><span>第八条　<b>交易所收件</b>后批复</span><span>第九条　<b>申请方收到批复</b>后缴费</span></div>','<p>错题分别涉及适用对象和例外条件。建议保留已通过的 18 题一起回归，先列出需核对的依据。</p>','<p>先核对正文引用和附件目录。如果确实缺件，等你决定是否只准备补件单。</p>'][i]
+ return headline('AI 建议')+summary(title,proof,btn('hGo'+i,icon('star')+hAction[i],'primary')+btn('hTune'+i,'调整要求','hPlain')+(i===0?btn('diff','对照条文','hPlain'):btn('open'+i,'查看依据','hPlain')))
+ }
+ const origin=t.key===hCurrent(i)
+ const info=origin?p.why:t.reason||t.product||t.wait||t.note
+ const follow=origin&&r&&i>0?btn('hJob:'+r.key,'查看关联任务','hPlain'):''
+ return headline(t.stage===4?'完成记录':'任务要求',false)+summary(t.title,'<p>'+esc(info)+'</p>',btn(origin?'open'+i:'tkCard:'+t.key,t.stage===4?'查看记录':origin?'打开专题':'处理任务','primary')+follow)
+}
+function hCards(){
+ const rows=allTasks(projects()).filter(t=>hFilter<0||t.name===topics[hFilter]&&t.version===rev[hFilter])
+ return '<div class="hLanes">'+lanes.map((label,n)=>{
+ const list=rows.filter(t=>t.stage===n)
+ const cards=list.map(t=>{
+ const i=topics.indexOf(t.name),r=attached(t)
+ const can=i>=0&&t.key===hCurrent(i)&&hTarget(i)&&!hRun(i)
+ const extra=r?btn('hTrack'+r.i,icon('star')+hStatus(r),'hPlain '+(needsHuman(r)?'need':'live')):can?btn('hGo'+i,icon('star')+'AI '+hAction[i],'hPlain'):i>=0&&t.key===hCurrent(i)&&hRun(i)?btn('hTrack'+i,'查看关联任务','hPlain'):''
+ const topic=i>=0&&t.version===rev[i]?btn('hFrom'+i,esc(t.name)+' · '+t.version+' 版','hBack'):'<small>'+esc(t.name)+'</small>'
+ return '<div class="hTask" data-task="'+t.key+'">'+topic+btn('tkCard:'+t.key,esc(t.title),'hTaskName')+'<div class="hMeta"><span>'+owners[t.owner]+'</span><span>'+(n===4?'已完成':times[t.date])+'</span></div>'+extra+'</div>'
+ }).join('')
+ return '<div class="hLane"><h2 class="st'+n+'">'+label+'<small>'+list.length+'</small></h2>'+(cards||'<small>暂无任务</small>')+'</div>'
+ }).join('')+'</div>'
+}
+
+function hContent(){
+ const ps=projects(),p=ps[hSubject]
+ const filters=hMode===1||hMode===3?'<div class="hProjectTabs">'+(hMode===1?btn('hAll','全部专题',hFilter<0?'on':''):'')+topics.map((name,i)=>btn('hTab'+i,name,(hMode===1?hFilter:hSubject)===i?'on':'')).join('')+'</div>':''
+ const title=['大商所制度试点','任务看板','质量跟踪',p.name+' · 第 '+p.ver+' 版'][hMode]
+ const stats=hMode===0?'<div class="hStats"><span>'+topics.length+' 个专题</span><span>'+ps.filter(p=>p.blocked).length+' 个受阻</span><span>'+ps.filter(p=>p.done).length+' 个已交接</span></div>':''
+ const actions=hMode===1?btn('hManage','排期与筛选')+btn('hDelegate',icon('star')+'交给 AI','hPlain')+btn('hCreate','＋ 新建任务','primary'):hMode===0?btn('hMaterial',icon('file')+'接收材料')+btn('create','＋ 新建计划','primary'):hMode===2?btn('hNav0','回到建设看板','hPlain'):''
+ return '<div class="hTitle"><div><h1>'+title+'</h1>'+stats+'</div><div class="hActions">'+actions+'</div></div>'+filters+(changed?'<div class="hNote" role="status">'+esc(changed)+'</div>':'')+(hMode===1?hCards():hMode===2?quality(ps):hMatrix()+hJobs())+'<div class="hNote">离线演练，刷新后复位。'+(hMode===2?'演练分数不代表生产质量。':'')+'</div>'
+}
+function hAlert(){
+ const runs=openRuns().filter(needsHuman)
+ return runs.length?btn('hAlert','待我处理 '+runs.length,'hAttention'):''
+}
+function drawHub(){
+ $('#app').innerHTML='<div class="hub"><div class="hTop"><div class="hBar"><div class="hLogo">'+(vSession?btn('vBack','← 项目对话','hPlain'):icon('dBook')+'数据治理')+'</div><nav aria-label="看板导航">'+labels.map((l,i)=>btn('hNav'+i,l,i===(hMode===3?0:hMode)?'on':'')).join('')+'</nav><div class="hTail"><div id="hAlert" aria-live="polite">'+hAlert()+'</div><small>AI 离线演练</small>'+dButton('theme','moon','切换深浅主题')+'</div></div></div><div class="hPage" role="main">'+hContent()+'</div><div id="dispatchError" role="alert"></div></div>'
+}
+function hRefresh(){
+ if(screen!=='hub'||!$('.hPage'))return
+ const focus=document.activeElement,action=focus.closest('.hub')?focus.dataset.act:null
+ $('.hPage').innerHTML=hContent()
+ $('#hAlert').innerHTML=hAlert()
+ if(action)document.querySelector('.hub [data-act="'+action+'"]')?.focus({preventScroll:true})
+}
+function hOpen(view,detail=false){
+ screen='hub';hMode=view;changed='';render()
+ if(detail) $('.hBand')?.scrollIntoView({block:'nearest'})
+ else window.scrollTo(0,0)
+ if(detail&&innerWidth<=740)$('.hBand')?.scrollIntoView({block:'start'})
+}
+function hAssign(i,custom,m){
+ if(!hTarget(i)||hRun(i))return
+ const text=custom?$('#hGoal').value:dPrompts[i]
+ const invalid=topics.some((n,k)=>i!==k&&text.includes(n))||[/复测|附表|补件|错题/,/附表|交割|补件|清洗/,/复测|错题|清洗/][i].test(text)
+ if(custom&&(invalid||Array.from(text.matchAll(/(?:第\s*)?([\d〇零一二三四五六七八九十]+)\s*版|\b[Vv](\d+)\b/g)).some(x=>Number(x[1]||x[2])!==Number(rev[i])))){
+ $('#hError').textContent='只能处理本专题当前版本，请分开委派。';return
+ }
+ choice=i;orders[i]=text;hOrder[i]=text
+ const error=custom?$('#hError'):$('#dispatchError');error.textContent=''
+ const inBoard=hMode===1
+ hSubject=i;hKey=''
+ assignGoal(error)
+ if(error.textContent){if(!custom)show('暂时无法委派','<p>'+esc(error.textContent)+'</p>',btn('open'+i,'打开专题'));return}
+ if(!hRun(i)){if(custom&&$('#hError'))$('#hError').textContent='未执行，请核对任务要求。';return}
+ if(custom)m.close()
+ if(inBoard&&hFilter>=0)hFilter=i
+ hRefresh()
+ if(!inBoard&&innerWidth<=740)$('.hPanel')?.scrollIntoView({block:'nearest'})
+}
+function hubAction(id,m){
+ const i=Number(id.at(-1))
+ if(id==='deskHome'&&hSession){hOpen(hMode);return true}
+ if(screen!=='hub'||!id.startsWith('h'))return false
+ if(id.startsWith('hNav'))hOpen(i)
+ else if(id==='hOnly'){hFilter=hSubject;hOpen(1)}
+ else if(id==='hAll'){m.close();hFilter=-1;hOpen(1)}
+ else if(id==='hManage'){clearFilters();if(hFilter>=0)tasksView.topic=topics[hFilter];tasksView.mode=1;screen='plan';render();window.scrollTo(0,0)}
+ else if(id==='hDelegate'){
+ const options=scenarios.map((x,k)=>{
+ if(hFilter>=0&&hFilter!==k)return ''
+ const r=hRun(k)
+ if(r)return btn('hTrack'+k,x.name+' · '+hStatus(r))
+ return hTarget(k)?btn('hTune'+k,x.name+' · '+hAction[k]):''
+ }).join('')
+ show('交给 AI',options?'<p>选择当前专题任务，可先调整交付要求。</p><div class="controls">'+options+'</div>':'<p>当前筛选范围没有可委派的演练任务。可切换到全部专题查看。</p>',options?'':btn('hAll','全部专题'))
+ }
+ else if(id==='hCreate')planForm(4,-1,hMode===1?Math.max(0,hFilter):hSubject)
+ else if(id==='hMaterial')planForm(1,-1,hSubject)
+ else if(id.startsWith('hTab')){
+ if(hMode===1)hFilter=i
+ else{hSubject=i;hKey=''}
+ hOpen(hMode)
+  }else if(id.startsWith('hTrack')){
+ m.close()
+ const r=hRun(i)
+ if(r){hSubject=i;hKey=r.key;if(hLive(r))showRun(i);else tInfo(getTask(r.key))}
+ }else if(id.startsWith('hPick')||id.startsWith('hFrom')){
+ hSubject=i;hKey=''
+ hOpen(id.startsWith('hPick')?hMode:0,!id.startsWith('hFrom'))
+ }else if(id.startsWith('hJob:')){
+ hKey=id.slice(5);hRefresh()
+ if(innerWidth<=740)$('.hPanel')?.scrollIntoView({block:'nearest'})
+ }else if(id.startsWith('hTune')){
+ m.close();show('调整要求 · '+dTitle(i),'<p>'+['支持按条拆分、比较切分、拟题、增加反例或金额拒答题。','可加入“核对证据编号”，仅列待核项，不改成绩。','如需直接生成补件单，可写“仅整理补件单”。'][i]+'</p>'+input('交付要求','hGoal',hOrder[i],true)+'<p id="hError" role="alert" class="turgent"></p>',btn('hSubmit'+i,'交给 AI','primary'))
+ }else if(id.startsWith('hGo')||id.startsWith('hSubmit'))hAssign(i,id.startsWith('hSubmit'),m)
+ else if(id==='hAlert'){
+ const runs=openRuns().filter(needsHuman)
+ if(runs.length===1){hSubject=runs[0].i;hKey=runs[0].key;if(hMode===1)showRun(hSubject);else hOpen(0,true)}
+ else showRun(-1)
+ }else return false
+ return true
+}
+const hSession=['','#talk','#flow','#metrics','#board','#work','#project'].includes(location.hash)
+if(hSession){screen='hub';resetRoom(true);room.prompt=''}
+
+
+
+/* The conversation is a controller. The panels read the existing records. */
+const vSession=['','#talk','#flow','#metrics'].includes(location.hash)
+const vState={tab:location.hash==='#flow'?1:location.hash==='#metrics'?2:0,show:location.hash==='#flow'||location.hash==='#metrics',ref:'',draft:'',log:[],seen:new Map(),step:1}
+const vTabs=['建设进度','任务看板','质量跟踪']
+const vPair='核查交割附件，同时准备错题复测清单'
+const vTopic=t=>t?topics.findIndex((n,i)=>n===t.name&&rev[i]===t.version):-1
+const vScope=()=>vState.ref?getTask(vState.ref):null
+const vFast=(id,label)=>btn('vSay:'+id,label,'vGo')
+const vExamples={both:vPair,seat:'把交易席位第八、九条拆开，比较切分并拟题',risk:'分析两道错题，准备复测清单',paper:'核查交割附件',limit:'先出补件单',status:'现在进展如何？',quality:'看看各专题的质量',list:'看全部任务',week:'把这项任务安排到下周',pause:'暂停这项任务',resume:'继续这项任务',open:'打开这项任务',ref:'这项任务进展如何？'}
+function vMessage(text,buttons=[],me=false){
+ vState.log.push({text,buttons,me})
+}
+function vNewRun(r){
+ if(r.state==='decision')vMessage('仓单交割缺少附表。正文引用了这份材料，收件目录里却没有。我已暂停提取办理条件。要先整理补件单吗？',['limit','inspect:2'])
+ if(r.state==='review')vMessage(['交易席位的清洗稿已备好。两条期限的起算点已分开，请核对后再签收。','风险控制的复测清单已备好。两道错题分别涉及适用对象和例外条件，原有成绩仍为 18/20。','补件单已整理好，尚未发送。收到附表之前，收件核验仍然受阻。'][r.i],['work:'+r.i])
+ if(r.state==='manual')vMessage(topics[r.i]+'的稿件已退回，修改意见保留在原任务里。',['record:'+r.key])
+ if(r.state==='done')vMessage(topics[r.i]+'的'+(r.i===2?'补件单已验收，仍在等附件。':'复测清单已验收，原始成绩未变。'))
+}
+function vSync(){
+ for(const i of [0,1,2]){
+ const r=runState(i),last=vState.seen.get(i)
+ if(r&&last!==r.state)vNewRun(r)
+ vState.seen.set(i,r?.state)
+ }
+ if(s!==vState.step){
+ vMessage('交易席位 · '+(changed||state(projects()[0])))
+ vState.step=s
+ }
+ if(vState.ref&&!vScope()){vState.ref='';vMessage('上一阶段的任务已结束，已解除引用。')}
+}
+function vLink(action){
+ const [kind,k]=action.split(':'),r=runState(Number(k))
+ if(kind==='work')return r&&r.state==='review'?btn('aiWork:'+k,['核对清洗稿','核对复测清单','核对补件单'][k],'vGo'):''
+ if(kind==='inspect')return hLive(r)&&!needsHuman(r)?btn('aiInspect:'+k,'查看'+topics[k]+'进度','vGo'):''
+ if(kind==='record')return getTask(k)?btn('tkCard:'+k,'查看任务','vGo'):''
+ if(kind==='limit')return runState(2)?.state==='decision'?vFast('limit','先出补件单'):''
+ return ''
+}
+function vIntro(){
+ if(vState.log.length)return '<div class="vIntro"><div class="vKick">'+dWave+'项目对话</div><p>当前有两处阻塞。仓单交割缺附表，风险控制有两道错题。</p></div>'
+ return '<div class="vIntro">'+dWave+'<h1>有两个专题需要先跟进</h1>'+
+ '<p><strong>仓单交割</strong>　正文提到一份附表，收件目录里没有。我可以先核对附件，确认缺了什么。</p>'+
+ '<p><strong>风险控制</strong>　20 道题中有 2 道没通过。我可以整理复测清单，保留已通过的 18 道题做回归。</p>'+
+ (!vState.ref&&!runState(1)&&!runState(2)?btn('vSay:both','两项一起安排'+icon('arrow'),'vStart'):'')+'</div>'
+}
+function vFeed(force=false){
+ const el=$('#vFeed')
+ if(!el)return
+ const latest=el.scrollHeight-el.clientHeight-el.scrollTop<64
+ const stamp=vState.ref+'|'+vState.log.length+'|'+openRuns().map(r=>r.state).join()
+ if(el.dataset.stamp===stamp&&!force)return
+ el.dataset.stamp=stamp
+ el.innerHTML=vIntro()+vState.log.map(x=>'<div class="vMsg '+(x.me?'me':'reply')+'">'+(x.me?'':'<div class="vAI">'+dWave+'治理助手</div>')+esc(x.text)+'<div class="vMore">'+x.buttons.map(vLink).join('')+'</div></div>').join('')
+ if(force||latest)el.scrollTop=el.scrollHeight
+}
+function vTools(){
+ const t=vScope(),r=t?attached(t):null,topic=vTopic(t)
+ const tag=t?btn('vClear',icon('file')+'<span>'+esc(t.name+' · '+t.title)+'</span> ×','vTag'):''
+ const canStart=t&&topic>=0&&hTarget(topic)&&t.key===hCurrent(topic)&&!hRun(topic)
+ const options=t?[canStart?['seat','risk','paper'][topic]:r?.state==='active'?'pause':r?.state==='paused'?'resume':'ref',t.stage===4?'open':'week','open']:['status',s===1&&!runState(0)?'seat':'list','quality']
+ const texts={risk:'准备复测清单',paper:'核查附件',status:'查进度',seat:'拆分交易席位条款',quality:'看质量',ref:'查这项进度',week:'改到下周',open:'打开任务',list:'看全部任务',pause:'暂停',resume:'继续执行'}
+ const suggestions=[...new Set(options)].map(k=>btn('vSay:'+k,texts[k])).join('')
+ if($('#vTag').innerHTML!==tag)$('#vTag').innerHTML=tag
+ if($('#vSuggest').innerHTML!==suggestions)$('#vSuggest').innerHTML=suggestions
+ $('#vInput').placeholder=t?'继续安排这项工作':'交代任务、调整计划，或问我进度'
+}
+function vList(){
+ return allTasks(projects()).sort((a,b)=>Number(!!attached(b))-Number(!!attached(a))||a.date-b.date||b.priority-a.priority||a.rank-b.rank)
+}
+function vStatus(t){
+ const r=attached(t)
+ const cl=r?.state==='active'?'vActive':t.stage===2?'vDecision':t.stage===3?'vReady':''
+ const label=r?.state==='decision'?'等你决定':r?.state==='active'?'AI 执行 '+r.pos+'/'+r.steps.length:r?.state==='paused'?'已暂停':lanes[t.stage]
+ return '<span class="vStatus '+cl+'">'+label+(r?.state==='active'?'<span class="vTrack"><i style="width:'+r.pos/r.steps.length*100+'%"></i></span>':'')+'</span>'
+}
+function vTask(t,card=false){
+ const label=esc(t.name)+(t.version?'　第 '+t.version+' 版':'')
+ const r=attached(t)
+ const sub=r?.state==='active'?stateText(r):r?.state==='decision'?'缺少附表':label
+ const owner=owners[t.owner],due=times[t.date]
+ const face=card?'<small>'+label+'</small><b>'+esc(t.title)+'</b><small>'+owner+'　'+due+'</small>'+(r?.state==='active'?'<small>'+esc(stateText(r))+'</small>':'')+(r||t.stage===2||t.stage===3?vStatus(t):''):
+ '<span><b>'+esc(t.title)+'</b><small>'+esc(sub)+'</small></span><span class="vOwner">'+owner+'</span><span class="vDue">'+due+'</span>'+vStatus(t)
+ return btn('vRef:'+t.key,face,(card?'vCard':'vLine')+(vState.ref===t.key?' chosen':''))
+}
+function vHeading(title,right=''){return '<div class="vHeading"><strong>'+title+'</strong>'+right+'</div>'}
+function vOverview(ps,tasks){
+ const shown=tasks.filter(t=>t.stage!==4).sort((a,b)=>Number(b.key===vState.ref)-Number(a.key===vState.ref)).slice(0,4)
+ const head=['专题',...names,'当前情况'].map(n=>'<span>'+n+'</span>').join('')
+ return vHeading('建设看板','<small>'+ps.length+' 个专题　'+ps.filter(p=>p.blocked).length+' 个受阻　'+ps.filter(p=>p.done).length+' 个已交接</small>')+
+ '<div class="hSheet"><div class="hHead">'+head+'</div>'+ps.map(p=>hRow(p,vTopic(vScope())===p.i)).join('')+'</div>'+
+ '<div class="vWork">'+vHeading('近期任务',btn('vTab1','全部 '+tasks.length+' 项'+icon('arrow'),'hPlain'))+'<div class="hSheet">'+shown.map(t=>vTask(t)).join('')+'</div></div>'
+}
+function vKanban(tasks){
+ const groups=[['待开始',[0]],['进行中',[1]],['待处理',[2,3]]]
+ const done=tasks.filter(t=>t.stage===4)
+ return vHeading('任务看板','<small>'+tasks.length+' 项任务　'+done.length+' 项已完成</small>')+
+ '<div class="vLanes">'+groups.map(([name,stages])=>{
+ const list=tasks.filter(t=>stages.includes(t.stage))
+ return '<div class="vLane"><h3>'+name+' <small>'+list.length+'</small></h3>'+(list.map(t=>vTask(t,true)).join('')||'<small>暂无任务</small>')+'</div>'
+ }).join('')+'</div><details class="vDone" '+(vScope()?.stage===4?'open':'')+'><summary>已完成　'+done.length+'</summary><div class="hSheet">'+done.map(t=>vTask(t)).join('')+'</div></details>'
+}
+function vQuality(ps){
+ const measured=ps.filter(p=>p.qa)
+ return vHeading('质量跟踪','<small>'+measured.length+' 个专题已有演练成绩</small>')+'<div class="hSheet">'+ps.map(p=>{
+ const [pass,total]=p.qa||[0,0]
+ const meter=Array.from({length:total},(_,n)=>'<i class="'+(n>=pass?'fail':'')+'"></i>').join('')
+ return btn('hPick'+p.i,'<span>'+p.name+'<small>第 '+p.ver+' 版</small></span><span class="vMeter '+(total?'':'unset')+'">'+meter+'</span><strong>'+(total?pass+' / '+total:'未测')+'</strong>','vScore'+(vTopic(vScope())===p.i?' chosen':''))
+ }).join('')+'</div><p class="vHint">每格代表一道演练题。绿色为通过，橙色为未通过。准备复测清单不会改变得分。</p>'+
+ '<div class="vWork">'+vHeading('需要复查')+'<div class="hSheet">'+measured.filter(p=>p.qa[0]<p.qa[1]).map(p=>vTask(getTask(hCurrent(p.i)))).join('')+'</div></div>'
+}
+function vPaint(force=false){
+ if(screen!=='duo'||!$('#vArea'))return
+ vSync()
+ const focus=document.activeElement,host=$('#vArea'),active=host.contains(focus)?focus.dataset.act:null
+ const ps=projects(),tasks=vList(),opened=$('.vDone')?.open
+ host.innerHTML=[()=>vOverview(ps,tasks),()=>vKanban(tasks),()=>vQuality(ps)][vState.tab]()
+ if(opened&&$('.vDone'))$('.vDone').open=true
+ if(active)host.querySelector('[data-act="'+active+'"]')?.focus({preventScroll:true})
+ document.querySelectorAll('.vTabs button').forEach((b,i)=>{b.classList.toggle('on',i===vState.tab);b.setAttribute('aria-pressed',String(i===vState.tab))})
+ const count=openRuns().filter(needsHuman).length
+ $('#vMobile').textContent='面板'+(count?' · '+count+' 待处理':'')
+ vFeed(force);vTools()
+}
+function vDraw(){
+ $('#app').innerHTML='<div class="hub duo '+(vState.show?'vShow':'')+'"><div class="vTop"><div class="hLogo">'+icon('dBook')+'数据治理</div><div class="vProject">大商所制度试点</div><div class="hTail"><small>AI 离线演练，刷新后复位</small>'+dButton('theme','moon','切换深浅主题')+'</div></div>'+
+ '<div class="vSwitch">'+btn('vChat','项目对话')+btn('vShow','<span id="vMobile">面板</span>')+'</div>'+
+ '<div class="vLayout"><div class="vChat" role="region" aria-label="项目对话"><div class="vFeed" id="vFeed" role="log" aria-live="polite"></div>'+
+ '<div class="vCompose"><div class="vSuggestions" id="vSuggest"></div><div class="vInputBox"><div id="vTag"></div><textarea rows="2" maxlength="400" aria-label="安排或推进工作" id="vInput">'+esc(vState.draft)+'</textarea><div class="vTools">'+btn('vHelp',icon('dList')+'指令示例','hPlain')+dButton('vSend','dUp','发送','primary')+'</div></div></div></div>'+
+ '<div class="vBoard" role="region" aria-label="项目面板"><div class="vNav"><div class="vTabs">'+vTabs.map((t,i)=>btn('vTab'+i,t)).join('')+'</div>'+btn('vExpand',icon('panes')+'完整看板','vExpand')+'</div><div id="vArea" class="vArea"></div><div class="vHint">点选专题或任务，可在对话中接着安排。</div></div></div></div>'
+ vPaint(true)
+}
+
+function vSwitch(show){
+ vState.show=show
+ $('.duo').classList.toggle('vShow',show)
+ if(!show)$('#vFeed').scrollTop=$('#vFeed').scrollHeight
+}
+function vView(tab){
+ vState.tab=tab
+ $('.vBoard').scrollTop=0
+}
+function vPick(key){
+ const t=getTask(key)
+ if(!t)return
+ vState.ref=key
+ vSwitch(false)
+ vPaint()
+ $('#vInput').focus({preventScroll:true})
+}
+function vReport(ids,t){
+ if(t){
+ const r=attached(t)
+ vMessage(t.name+'的“'+t.title+'”由'+owners[t.owner]+'负责，安排在'+times[t.date]+'。'+(r?stateText(r):lanes[t.stage]+'。'+t.note),[r?(r.state==='review'?'work:':'inspect:')+r.i:'record:'+t.key]);return
+ }
+ const list=projects().filter(p=>!ids.length||ids.includes(p.i))
+ const runs=openRuns().filter(r=>!ids.length||ids.includes(r.i))
+ const overview=ids.length?'':'5 个专题中，'+list.filter(p=>p.done).length+' 个已交接，'+list.filter(p=>p.blocked).length+' 个受阻。'
+ const lines=list.filter(p=>ids.length||p.blocked||hLive(hRun(p.i))).map(p=>{
+ const r=hRun(p.i)
+ return p.name+'　'+(hLive(r)?stateText(r):p.why)
+ })
+ vMessage([overview,...lines].filter(Boolean).join('\n'),runs.map(r=>(r.state==='review'?'work:':'inspect:')+r.i))
+}
+function vIdentity(text){
+ const patterns=[/交易席位|席位|第[八九89]条|两条期限/,/风险控制|风控|错题|复测清单/,/仓单交割|交割|附件|附表|补件|缺件/,/会员管理/,/结算管理/]
+ return patterns.flatMap((p,i)=>p.test(text)?[i]:[])
+}
+function vDelegate(ids,text){
+ if(!ids.length)return vMessage('请说明要处理的专题，或先点面板里的一项任务。我可以核查交割附件、准备错题复测清单，或拆分交易席位条文。')
+ if(ids.some(i=>i>2))return vMessage('这次演练只支持交易席位、风险控制和仓单交割。没有启动任务。')
+ const matched=[/拆|分开|整理|切分|清洗|出题|拟题|反例|拒答|核验题|起算|对比|比较|分段/,/错题|复测|回归/,/附件|附表|补件|缺件/]
+ const generic=/按建议|按你的建议|交给你|一起处理|一起推进|同时处理|开始处理|处理这项|处理一下|这项任务/
+ if(!generic.test(text)&&ids.some(i=>!matched[i].test(text)))return vMessage('需要明确每个专题的动作。可以说“核查交割附件，同时准备错题复测清单”。这次尚未启动。')
+ if(ids.includes(0)&&!hRun(0)&&(s!==1||hold||room.paused||room.running||['a','b','rule'].some(k=>!room.fields[k].trim()))){
+ vMessage(s>1?'交易席位的清洗已经签收，未重开任务。':'交易席位的工作稿当前不能直接处理，先核对工作稿。本次未启动。',['record:'+hCurrent(0)]);return
+ }
+ const requests=ids.map(i=>{
+ const r=runState(i),prior=i?plans.findIndex(p=>p.from===i-1):-1
+ let goal=dPrompts[i]
+ if(i===0){
+ const parts=[/拆|整理|清洗|分段|分开/.test(text)?'拆开第八、九条':'',/比较|切分|对比/.test(text)?'比较切分方式':'',/出题|拟题|核验题/.test(text)?'拟题':'',/反例/.test(text)?'增加反例':'',/拒答/.test(text)?'增加金额拒答题':'',/起算/.test(text)?'核对起算点':''].filter(Boolean)
+ if(parts.length)goal=parts.join('，')
+ }
+ if(i===1&&text.includes('证据编号'))goal+='核对证据编号。'
+ if(i===2&&/补件单|补件清单|缺件清单/.test(text))goal='核对附件，仅整理补件单。'
+ return {i,r,prior,goal}
+ })
+ const messages=[],actions=[]
+ for(const {i,r,prior,goal} of requests){
+ if(r||prior>=0){
+ const key=r?.key||'p'+prior
+ const existing=getTask(key)
+ messages.push(topics[i]+'已有“'+existing.title+'”，'+(hLive(r)?stateText(r):lanes[existing.stage])+'。没有重复创建。')
+ actions.push(hLive(r)?(r.state==='review'?'work:':'inspect:')+i:'record:'+key);continue
+ }
+ choice=i;orders[i]=goal
+ const error={textContent:''}
+ assignGoal(error)
+ const started=runState(i)
+ if(!started){messages.push(error.textContent||'未启动，请先核对'+topics[i]+'的材料。');continue}
+ if(vState.ref===hCurrent(i))vState.ref=started.key
+ messages.push(topics[i]+'的任务已启动，面板会实时显示进度。')
+ if(ids.length===1)actions.push('inspect:'+i)
+ }
+ const n=requests.filter(x=>!x.r&&x.prior<0&&runState(x.i)).length
+ vMessage(n>1?'已安排 '+n+' 项工作。我会并行处理，需要你判断时再提醒。':messages.join('\n'),actions)
+}
+function vArrange(text,ids,t){
+ const people=owners.flatMap((name,i)=>i===0?/交给我|由我负责|指派给我/.test(text)?[i]:[]:text.includes(name)?[i]:[])
+ const dates=[/今天|今日/,/本周|这周/,/下周/].flatMap((p,i)=>p.test(text)?[i]:[])
+ if(people.length>1||dates.length>1||/明天|后天|下月|周[一二三四五六日天]|星期|月\d|[0-9]号/.test(text))return vMessage('一次只安排一个负责人和一个时间。演练可选今天、本周稍后或下周。没有修改。')
+ if(/转交|指派|交给|负责/.test(text)&&!people.length)return vMessage('请指定我、资料经办人、业务复核人或知识负责人。没有修改。')
+ const newTask=text.match(/(?:新建|创建|新增|添加)(?:一[项个])?(?:人工)?任务[：:\s，]*(.*)$/)
+ if(newTask){
+ const topic=ids.length===1?ids[0]:vTopic(t)
+ const title=newTask[1].split(/[，,。\n]/)[0].trim()
+ if(topic<0||ids.length>1||!title||title.length>42)return vMessage('请明确专题和任务名，例如“给交易席位新建任务：核对席位术语”。任务名最多 42 字。')
+ const duplicate=allTasks(projects()).find(x=>x.name===topics[topic]&&x.version===rev[topic]&&x.title===title)
+ if(duplicate)return vMessage('已经有同名任务，我保留了原安排。',['record:'+duplicate.key])
+ const owner=people[0]??0,date=dates[0]??0
+ const index=plans.push({kind:4,name:topics[topic],version:rev[topic],stage:0,title,note:'完成“'+title+'”，保留核对依据，提交人工验收。',owner,date,priority:0,events:['项目对话创建任务'],product:''})-1
+ vView(1);vState.ref='p'+index
+ vMessage('已在'+topics[topic]+'下新建“'+title+'”。'+owners[owner]+'负责，'+times[date]+'跟进。',['record:p'+index]);return
+ }
+ if(!people.length&&!dates.length)return vMessage('可以说“交给资料经办人，下周跟进”。')
+ let task=t
+ if(!task){
+ const matches=allTasks(projects()).filter(x=>x.stage!==4&&text.includes(x.title)&&(!ids.length||ids.includes(vTopic(x))))
+ if(matches.length===1)task=matches[0]
+ }
+ if(!task){vView(1);vMessage('请在任务看板点选要调整的那一项，再告诉我时间和负责人。我还没有改动排期。');return}
+ if(task.stage===4)return vMessage('已完成的任务不能改派。需要继续跟进时可以新建任务。')
+ const owner=people[0]??task.owner,date=dates[0]??task.date
+ if(task.owner!==owner||task.date!==date)tStore(task,{owner,date},'通过项目对话调整为'+owners[owner]+'，'+times[date])
+ vState.ref=task.key
+ if(vState.tab===2)vView(1)
+ vMessage('“'+task.title+'”已安排给'+owners[owner]+'，'+times[date]+'跟进。仅更新本页排期。',['record:'+task.key])
+}
+function vInterpret(text,m){
+ const t=vScope(),scope=vTopic(t)
+ let ids=vIdentity(text)
+ if(unsupportedGoal.test(text.replace(/改为(?:今天|下周|本周)/g,''))||/作废|跳过|清空|批准|通过验收|代为|不要|不用|不做|暂不|别再|不必/.test(text)){
+ vMessage('未作改动。当前只支持安排工作和处理草稿。签收请打开成果核对，发布和外发不可用。');return
+ }
+ if(t&&ids.some(i=>i!==scope))return vMessage('指令和当前引用的任务不一致，请先点引用旁的 × 解除，再安排其他专题。')
+ if(!ids.length&&scope>=0)ids=[scope]
+ if(!ids.length&&/反例|拒答题|拟题|拆分条款|清洗稿/.test(text))ids=[0]
+ if(/(?:同时|并且|顺便|另外|再帮我|然后|以及)/.test(text)&&text.split(/同时|并且|顺便|另外|再帮我|然后|以及/).filter(s=>s.trim()).some(s=>!vIdentity(s).length&&!/分开|拟题|出题|反例|拒答|切分|核对|分析|复测|清洗|拆|比较/.test(s)))return vMessage('其中有工作还不能对应到当前专题。请分开说明，这次没有启动。')
+ const editions=Array.from(text.matchAll(/(?:第\s*)?([\d〇零一二三四五六七八九十]+)\s*版|\b[Vv](\d+)\b/g),m=>Number(m[1]||m[2]))
+ if(editions.length&&(ids.length!==1||editions.some(n=>n!==Number(rev[ids[0]]))))return vMessage('版本与当前材料不一致，请点选面板中的对应版本。没有启动工作。')
+ if(/(查看|看|展示|打开|列出).*(质量|成绩|得分)|质量如何|通过率/.test(text)){
+ vView(2)
+ const scores=projects().filter(p=>p.qa&&(!ids.length||ids.includes(p.i))).map(p=>p.name+' '+p.qa.join('/'))
+ vMessage(scores.length?'已有演练成绩的专题为'+scores.join('、')+'。未测专题保留空值。':'本专题暂无成绩。');return
+ }
+ if(/(看|显示|列出|打开|展示).*(任务看板|全部任务|任务列表|所有任务)/.test(text)){vView(1);return vMessage('任务看板已更新。当前有 '+vList().filter(x=>x.stage!==4).length+' 项未完成工作。')}
+ if(/(看|显示|打开|展示).*(建设看板|建设进度)/.test(text)){vView(0);return vReport(ids,t)}
+ if(/进展|进度|做到哪|怎么样|情况如何|先做什么|卡在哪|有什么问题|哪些问题|进行到|有什么任务|怎么|是否|能否|可以吗|为什么|[？?]/.test(text)&&!/打开|查看/.test(text))return vReport(ids,t)
+ if(/打开|看一下|查看|核对成果/.test(text)){
+ const item=t||((ids.length===1)&&(getTask(hRun(ids[0])?.key||hCurrent(ids[0]))))
+ if(!item)return vMessage('请指定要打开的任务。')
+ const r=attached(item)
+ vMessage('已打开“'+item.title+'”。')
+ if(r)runAction((r.state==='review'?'aiWork:':'aiInspect:')+r.i,m)
+ else tInfo(item)
+ return
+ }
+ const pause=/暂停|先停/.test(text),resume=/继续|恢复|续跑/.test(text)
+ const consent=/^(好|好的|可以|行|同意|就这么办|按你说的做)[。！!]*$/.test(text)
+ const asked=vState.log.at(-2)?.buttons.includes('limit')&&runState(2)?.state==='decision'
+ if(consent&&asked&&!ids.length)ids=[2]
+ const list=/补件单|补件清单|缺件清单/.test(text)||consent&&asked
+ if(list&&runState(2)?.state==='decision'&&!pause&&ids.length===1&&ids[0]===2){
+ if(!consent&&!/整理|生成|先出|只出|出一|先做|仅做|准备|先列|继续|可以|同意|^出/.test(text))return vMessage('请明确是否只整理补件单。',['limit'])
+ runAction('aiLimit:2',m);vMessage('已缩小范围，只整理补件单。收件仍然受阻，我不会补写缺失内容。');return
+ }
+ if(pause||resume){
+ const options=openRuns().filter(r=>(!ids.length||ids.includes(r.i))&&r.state===(pause?'active':'paused'))
+ if(pause&&resume||options.length!==1||ids.length>1)return vMessage('请指定一项可以'+(pause?'暂停':'继续')+'的任务。'+(options.length?'可选'+options.map(r=>topics[r.i]).join('、')+'。':'当前没有匹配的任务。'))
+ const i=options[0].i
+ runAction((pause?'aiPause:':'aiResume:')+i,m)
+ vMessage(topics[i]+(pause?'已暂停，完成的步骤已保留。':'已从暂停处继续。'),['inspect:'+i]);return
+ }
+ if(/新建|创建|新增|添加|交给资料|交给业务|交给知识|交给我|指派|转交|负责|改期|改到|排到|下周|本周|这周|今日|明天|后天|安排到今天|今天跟进/.test(text))return vArrange(text,ids,t)
+ if(!ids.length&&/两项|这两件|两件事|两个专题/.test(text)&&/安排|处理|开始|推进|都做/.test(text)){vDelegate([1,2],vPair);return}
+ if(t&&!attached(t)&&(scope<0||t.key!==hCurrent(scope)))return vMessage('这是独立任务，可以调整排期、负责人或打开详情。委派专题任务前请解除引用。',['record:'+t.key])
+ if(ids.length===1&&ids[0]===0&&runState(0)?.state==='review'&&/再加|补一|追加|再补|增加/.test(text)&&/反例|拒答/.test(text)&&!/拆|比较|切分/.test(text)){
+ const example=text.includes('反例'),key=example?'qx':'qr'
+ if(room.examples.some(x=>x.id===key))return vMessage('工作稿中已有这道题，已保留原稿。',['work:0'])
+ if(['a','b','rule'].some(k=>!room.fields[k].trim()))return vMessage('请先在工作稿中补齐标题和核验要求。',['work:0'])
+ sendWork(example?'补一道易错反例':'补一道金额拒答题')
+ return vMessage('已继续处理这份清洗稿，保留手工修改和已有题目。')
+ }
+ if(!/核查|核对|检查|查一下|排查|分析|拆|分开|比较|对比|整理|准备|生成|处理|清洗|拟题|出题|复测|补件|切分|安排|推进|交给你|按建议|反例|拒答|查附件|查错题/.test(text))return vMessage('我还不能判断具体动作，未做改动。可以试“核查交割附件”或点开指令示例。')
+ vDelegate(ids,text)
+}
+
+function vSubmit(text,typed=false){
+ const goal=text.trim()
+ if(!goal){$('#vInput').focus();return}
+ if(typed){vState.draft='';$('#vInput').value=''}
+ vMessage(goal,[],true)
+ vInterpret(goal,$('#modal'))
+ vPaint(true)
+ if(screen==='duo'&&!$('#modal').open&&typed)$('#vInput').focus({preventScroll:true})
+}
+function vAction(id,m){
+ if(id==='vBack'){screen='duo';render();return true}
+ if(screen!=='duo')return false
+ if(id.startsWith('hPick')){
+ const i=Number(id.at(-1)),r=hRun(i)
+ vPick(hLive(r)?r.key:hCurrent(i))
+ }else if(id.startsWith('vRef:'))vPick(id.slice(5))
+ else if(id==='vClear'){vState.ref='';vPaint();$('#vInput').focus()}
+ else if(id==='vShow'||id==='vChat')vSwitch(id==='vShow')
+ else if(id.startsWith('vTab')){vView(Number(id.at(-1)));vPaint()}
+ else if(id==='vSend')vSubmit($('#vInput').value,true)
+ else if(id==='vSay:limit'){
+ const ref=vState.ref;vState.ref='';vSubmit(vExamples.limit);vState.ref=ref;vPaint()
+ }else if(id.startsWith('vSay:'))vSubmit(vExamples[id.slice(5)])
+ else if(id==='vExpand'){
+ const i=vTopic(vScope())
+ hSubject=i<0?0:i;hKey=vState.ref;hFilter=-1
+ hOpen(vState.tab)
+ }
+ else if(id==='vHelp')show('可直接试用的指令','<p>这三个专题使用固定材料模拟。点选一条示例可放入输入框，发送前仍可修改。</p><div class="controls">'+vSamples.map((t,i)=>btn('vSample:'+i,esc(t))).join('')+'</div>')
+ else if(id.startsWith('vSample:')){
+ m.close();vState.draft=vSamples[Number(id.slice(8))];$('#vInput').value=vState.draft;$('#vInput').focus()
+ }else return false
+ return true
+}
+const vSamples=[vPair,vExamples.seat,'暂停风险控制','继续风险控制','先出补件单','给交易席位新建任务：核对席位术语','交给资料经办人，下周跟进','现在进度如何？','看看各专题的质量']
+document.addEventListener('input',e=>{if(e.target.id==='vInput')vState.draft=e.target.value})
+document.addEventListener('keydown',e=>{
+ if(e.target.id==='vInput'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();vSubmit(e.target.value,true)}
+})
+if(vSession)screen='duo'
+
+render()
+</script>
+</body>
+</html>

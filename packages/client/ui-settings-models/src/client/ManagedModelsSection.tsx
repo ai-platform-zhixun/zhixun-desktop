@@ -1,6 +1,6 @@
 /** Model-name preference for a deployment-managed gateway. */
 import { useEffect, useState } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import styles from './ModelsSection.module.css'
 
 export const managedEn = {

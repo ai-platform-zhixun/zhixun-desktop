@@ -1,5 +1,7 @@
 # dsh-worktable 🖥️
 
+Windows 候选 0.1.14 为独立插件 `zx-hr-profile` 增加人力画像工作台入口。注册主面板后显示，停用后移除，沿用抽屉排序与折叠设置。画像数据和界面由插件提供。
+
 智询本地版见[文档工作台单入口与旧排序兼容](docs/office-entry.md)。
 
 <p align="center"><a href="README.md"><b>English</b></a> · 简体中文</p>

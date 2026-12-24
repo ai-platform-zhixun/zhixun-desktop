@@ -146,7 +146,7 @@ export function createWorkbench(root: string, storage: string) {
       if (typeof action === 'string' && ['status','prepare','verify','activate','project','refresh'].includes(action)) {
         return manage(action, body.candidateId, signal)
       }
-      if (!['search', 'inspect', 'impact', 'handoff', 'save'].some(option => option === action)) {
+      if (!['explore', 'search', 'inspect', 'impact', 'handoff', 'save'].some(option => option === action)) {
         throw new WorkbenchError(400, '无法识别工作台操作。')
       }
       const index = active
@@ -163,6 +163,17 @@ export function createWorkbench(root: string, storage: string) {
         return answerQuestion(index, question, scope, anchor)
       }
       if (body.generation !== index.generation) throw new WorkbenchError(409, '索引已更新，请重新检索后继续。')
+      if (action === 'explore') {
+        const term = body.term === undefined ? '' : required(body.term,400).toLowerCase()
+        const matches=[]
+        if (term) {
+          for(const s of index.symbols.values()){
+            if (s.name.toLowerCase().includes(term) || s.relativePath.toLowerCase().includes(term)) matches.push(s)
+            if(matches.length===100) break
+          }
+        }
+        return {files:term?[]:[...index.lines.keys()].sort(),matches}
+      }
       const symbol = index.symbols.get(required(body.uid, 1000))
       if (!symbol) throw new WorkbenchError(404, '当前索引找不到这个符号。')
       if (action === 'handoff') {

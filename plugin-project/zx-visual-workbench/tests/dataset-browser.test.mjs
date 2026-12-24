@@ -56,7 +56,7 @@ test('D3 selection trial shows loss of batches, cancel is read only, apply prese
       }
       createRoot(document.querySelector('#root')).render(<App/>)
     ` },
-    nodePaths: [resolve(modules, 'react@18.3.1/node_modules'), resolve(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths: [resolve(modules, 'node_modules')],
     bundle: true, jsx: 'automatic', write: false, define: { 'process.env.NODE_ENV': '"production"' },
   })
   const browser = await chromium.launch({ executablePath, args: ['--disable-background-networking'] })
@@ -120,7 +120,7 @@ test('the portrait canvas switches same-name employees and reuses a sample datas
       createRoot(document.getElementById('root')).render(<App lang="zh" makeT={makeT} />)
       publishWorkbenchOpen({ doc, receipt: { sessionId: 'portrait', artifactId: doc.id, revisionId: 'v1', title: doc.name } })
     ` },
-    nodePaths: [resolve(modules, 'react@18.3.1/node_modules'), resolve(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths: [resolve(modules, 'node_modules')],
     bundle: true, jsx: 'automatic', write: false, define: { 'process.env.NODE_ENV': '"production"' },
   })
   const browser = await chromium.launch({ executablePath, args: ['--disable-background-networking'] })

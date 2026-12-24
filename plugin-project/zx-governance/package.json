@@ -1,12 +1,12 @@
 {
   "name": "zx-governance",
-  "version": "0.2.0",
+  "version": "0.6.1",
   "description": "数据治理工作台",
   "license": "MIT",
   "type": "module",
   "os": ["win32"],
   "cpu": ["x64"],
-  "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
+  "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0-0 || 0.3.0-rc.2" },
   "main": "./dist/index.js",
   "exports": { ".": "./dist/index.js", "./client": "./dist/client.js", "./package.json": "./package.json" },
   "files": ["dist/index.js", "dist/client.js", "cordis.patch.yml", "README.md", "LICENSE", "docs/pilot.md", "docs/weknora.md"],
@@ -21,7 +21,7 @@
       ]
     }
   },
-  "peerDependencies": { "react": "18.3.1", "@deepseek-ai/cordis": "4.1.0" },
+  "peerDependencies": { "react": "18.3.1 || 19.3.1", "@deepseek-ai/cordis": "4.1.0" },
   "scripts": {
     "build": "node scripts/build.mjs",
     "pack:offline": "node scripts/build.mjs --pack",

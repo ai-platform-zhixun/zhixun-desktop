@@ -65,7 +65,7 @@ test('every chart and diagram draws its bound sample with ECharts offline', {
       }
     ` },
     bundle: true, jsx: 'automatic', write: false,
-    nodePaths: [join(modules, 'react@18.3.1/node_modules'), join(modules, 'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths: [join(modules, 'node_modules')],
   })
   const script = result.outputFiles[0].text
   const browser = await chromium.launch({ executablePath, args: ['--enable-webgl', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

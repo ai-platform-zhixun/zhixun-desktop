@@ -25,7 +25,7 @@ test('studio imports a chart, reuses it in a linked group, and saves the board l
         renderStudioConversation={conversation} useWorkspaceHistory={() => undefined} />)
     `,loader:'tsx',resolveDir:plugin},
     bundle:true,write:false,jsx:'automatic',
-    nodePaths:[join(deps,'react@18.3.1/node_modules'),join(deps,'react-dom@18.3.1_react@18.3.1/node_modules')],
+    nodePaths:[join(deps,'node_modules')],
     define:{'process.env.NODE_ENV':'"production"'},
   })).outputFiles
   const browser = await chromium.launch({executablePath})

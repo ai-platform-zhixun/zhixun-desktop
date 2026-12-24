@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for verification.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/verification.md
+/verification-log:
+  en: edac47e3c2dd464a
+  zh: 90a2911f5f442360
+/verification-log/desktop-launch-menu-and-loopback-on-2026-12-24:
+  en: 67a6ee89c76aa1ff
+  zh: d05ea23ca309b514
+/verification-log/desktop-memory-retirement-on-2026-12-24:
+  en: 75d8c60b487385b0
+  zh: 7005fad510c40935
+/verification-log/desktop-chat-persistence-fix-on-2026-12-23:
+  en: f39bea55303a4a46
+  zh: 6056fa01f1ecb2ff
+/verification-log/earlier-default-launcher-switch:
+  en: 02edc8be2bdc8084
+  zh: e90105d49f221a1b
+/verification-log/historical-checks-at-catalog-unification:
+  en: 6e413cc98516505f
+  zh: 054b36f53b6c77b7
+/verification-log/2026-12-22-inventory:
+  en: 94e89c9f8aebbf5f
+  zh: 7dfa6f3b3a25427e
+/verification-log/prior-evidence:
+  en: 81a89371e65f324d
+  zh: d2a12b447a8a32f1
+/verification-log/adding-results:
+  en: 8ff10e74fa2be8d8
+  zh: 19822e21b65bfa2a
+/verification-log/shared-office-development-records:
+  en: 95dff2288e8628b1
+  zh: df2a7b6060cb4461

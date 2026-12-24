@@ -22,6 +22,13 @@ function isLocalPath(value: unknown): value is string {
   )
 }
 
+// Keep old manifests and embedded package archives from reintroducing retired plugins.
+export function assertDesktopPackageAllowed(name: unknown): void {
+  if (typeof name === 'string' && /^dsh-mnemon(?:-|$)/iu.test(name)) {
+    throw new Error('Desktop pilot: retired memory package ' + name)
+  }
+}
+
 /** A self-contained checkout finds its plugins locally; existing worktrees resolve their sibling plugins. */
 export function resolveDesktopPilotPlugins(
   repository: string, env: NodeJS.ProcessEnv = process.env,
@@ -29,7 +36,7 @@ export function resolveDesktopPilotPlugins(
   const checkoutParent = dirname(repository)
   const bundledPlugins = join(repository, 'plugin-project')
   const siblingRoot = basename(checkoutParent) === '.worktrees' ? resolve(checkoutParent, '..', '..') : checkoutParent
-  const defaultRoot = existsSync(join(bundledPlugins, 'zx-mnemon', 'package.json')) ? bundledPlugins : siblingRoot
+  const defaultRoot = existsSync(join(bundledPlugins, 'dsh-better-sidebar-original', 'package.json')) ? bundledPlugins : siblingRoot
   const pluginRoot = env.DSH_DESKTOP_PLUGIN_ROOT || defaultRoot
   if (!isAbsolute(pluginRoot)) throw new Error('Desktop pilot: DSH_DESKTOP_PLUGIN_ROOT must be an absolute path')
   const manifestPath = env.DSH_DESKTOP_PLUGINS_MANIFEST
@@ -58,6 +65,7 @@ export function resolveDesktopPilotPlugins(
         && (typeof plugin.artifactOverride !== 'string' || !/^DSH_DESKTOP_[A-Z0-9_]+$/u.test(plugin.artifactOverride)))) {
       throw new Error('Desktop pilot: invalid preinstalled plugin entry')
     }
+    assertDesktopPackageAllowed(plugin.name)
     if (names.has(plugin.name)) throw new Error(`Desktop pilot: duplicate preinstalled plugin ${plugin.name}`)
     names.add(plugin.name)
     const source = resolve(pluginRoot, plugin.directory)

@@ -1,8 +1,31 @@
 # 智询工作台插件接入与生命周期规范
 
+## P15 人力画像工作台
+
+Windows RC2 的独立候选将 zx-hr-profile 0.1.9 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+
+从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
+
+```powershell
+$env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.9.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-019'
+$env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
+node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
+pnpm.cmd run package:desktop:win:x64:pilot
+```
+
+单工作台包仅用于独立验证。综合候选按本机 F304、F305 流程构建。scripts/zhixun-development-preview.d.mts 声明组合函数和环境输出，防止主机编译时丢失预览清单类型。配套检查 node --test scripts/zhixun-alignment/tests/development-preview.spec.ts。
+
+在插件目录调用 node scripts/desktop-test.mjs，依次传入桌面仓绝对路径、候选 EXE 路径和 SHA256。首页单击直接进入，0.1.9 第一排保留返回首页与传统看板开关。首页切换员工和组织。画布默认概览，核对 AI 总述和九维概览图表，星光原地展开并打开智询，左栏 LinkedReading 逐字呈现同一条本地解读和三条相关追问。立即显示全部、收起、换维度、新建对话或进看板会停止旧输出。保留原有草稿，提问前无新增历史。点查看详情或卡片标题切到相应维度，末项全部信息按顺序展示各维总结与图表，第二排首项智询控制问答面板，后续工具和左侧智询常用问题随维度变化。核对总览及九维问题、专项图表、追问与历史回看，换维度和看板往返保留草稿。在曲线下方展开逐日记录，缺卡时折线断开。样式由插件内 workspace.css 和 report.css 独立提供。右侧资料栏填满可用高度，查看长图表时保持可见，短窗独立滚动，窄窗移至画布上方。检查员工任职、教育和组织团队分组。传统看板移除第二排、智询和分析。关闭开关恢复原维度和分析。配套公共插件 25c88b3。Windows 综合预览已验证，未向员工发布。核对 Windows 独立窗口与综合包时分别留证。AI 趋势展示每日上下班打卡，AI 对比使用完整人周。仅有一个完整周时不作跨周推断。核对换对象清空问题、左下角、双主题、组织四维、员工五维、双模式、问题定位与退出。详细边界见公共仓 plugins/zx-hr-profile/docs/plan.md。
+
+P15、K197 · Windows x64 综合预览按 [F304 与 F305](zhixun-alignment/windows-development.zh.md) 先组装八个插件再验收独立候选。仅人力画像 0.1.1 升至 0.1.9。核对两种主题、九维、智询展开和取消、追问与草稿、看板、返回主会话。复核文档首页、启动选项、退役模块和快捷方式。成品 SHA256 为 431400f63514caec552d930de591fdfe209bba882b19a88249afc7836debbf55。桌面预览通过原有 preview.cmd --menu 启动，未调整生产环境。
+
 [业务本体工作台开发验证](../plugin-project/zx-data-workbench/docs/development.md)使用 `zx-data-workbench` 标识。主面板注册后才显示节点图标与入口，通过宿主直达或抽屉打开均请求收起侧栏。仅开发候选包启用，正式预装清单不变。 [服务端方案](../plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md#独立运行的验收边界)尚未交付。
 
 适用于 Windows 客户端的预装、选装工作台及工作台抽屉。本文约定新插件和升级版本的验收要求，末节列出当前实现边界。
+
+文档工作台的唯一发布源迁至同级公共仓库。见[兼容入口与预装版本](zhixun-office.md)。
 
 ## 谁负责什么
 
@@ -83,7 +106,7 @@
 | [代码知识工作台](../plugin-project/zx-code-workbench/docs/部署与回滚.md)选装 | 使用获准的项目、离线引擎和分项目知识目录。源码、索引和笔记不随插件分发。 | 停用入口与撤销源码访问分开处理。重启核对项目身份和索引代次，撤权检查导出副本。 |
 | [数据治理工作台](../plugin-project/zx-governance/README.md)选装 | 演练可离线使用。实库需配置获准的 WeKnora 候选库，任务按员工配置隔离。 | 停用保留任务。恢复后核对库、文档版本和授权。本工作台的验收通过不授予企业发布权限。 |
 
-交付范围以[预装清单](../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)及签名制品为准。记忆管理 Lite 预装，智询上下文选装。[整合预览](../scripts/zhixun-preview-manifest.mjs)可加入试点插件，但会校验抽屉和办公插件的清单、基线及源码版本。版本不一致时先确认构建目标，按[办公插件说明](../plugin-project/zx-office/README.md)使用对应的候选环境，不直接改写正式清单。
+交付范围以[预装清单](../apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json)及签名制品为准。RC2 自 2026-12-24 起退役记忆管理 Lite。标准版、开发预览和本地市场均不再安装该插件与三个配套包，保留既有用户数据。智询上下文仍为选装。[整合预览](../scripts/zhixun-preview-manifest.mjs)可加入试点插件，但会校验抽屉和办公插件的清单、基线及源码版本。版本不一致时先确认构建目标，按[办公插件说明](../plugin-project/zx-office/README.md)使用对应的候选环境，不直接改写正式清单。
 
 预览可见、独立归档检查通过、正式渠道发布和终端核验分别记录。桌面启动器只加载客户端内同版本的受信办公引擎。更新引擎时需配套更新客户端。
 

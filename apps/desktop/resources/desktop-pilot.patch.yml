@@ -82,6 +82,9 @@
     legacyDefaultWorkspaceParentNames:
       - deepseek-harness
       - DCE SUPER HARNESS
+# The Desktop Host polls the public configuration endpoint independently of telemetry.
+- id: remote-config
+  disabled: true
 - id: product-analytics
   disabled: true
 - id: desktop-product-telemetry

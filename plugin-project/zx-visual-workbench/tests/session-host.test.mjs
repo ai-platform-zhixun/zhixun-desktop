@@ -664,11 +664,11 @@ test('employee list click distinguishes same-name employees and joins supplement
 
 test('DSH tool registry uses the execution Session attachment service and projects only replay coordinates', async t => {
   const { register, store, post, canvas } = await harness(t)
-  const [{ Context, Service }, { default: SystemPrompt }, { default: Tools, validateJsonSchemaValue }, { Session }] = await Promise.all([
+  const [{ Context, Service }, { default: SystemPrompt }, { default: Tools, validateJsonSchemaValue }, { MemorySessionDataService, createUnpublishedSession }] = await Promise.all([
     import(pathToFileURL(join(repository, 'vendor/cordis/lib/index.js'))),
     import(pathToFileURL(join(repository, 'packages/core/system-prompt/lib/index.js'))),
     import(pathToFileURL(toolsEntry)),
-    import(pathToFileURL(join(repository, 'packages/core/session/lib/index.js'))),
+    import(pathToFileURL(join(repository, 'packages/test-support/agent-loop-testkit/lib/index.js'))),
   ])
   const ctx = new Context()
   const bytes = Buffer.from('team,n\ninput-only-value,31\n')
@@ -679,7 +679,12 @@ test('DSH tool registry uses the execution Session attachment service and projec
     async *readFileStream(file, signal) { signal.throwIfAborted(); seen = file; yield bytes }
   }
   try {
+    await ctx.plugin(MemorySessionDataService)
+    for (const name of ['session-projection']) {
+      await ctx.plugin((await import(pathToFileURL(join(repository, 'packages/session', name, 'lib/index.js')))).default)
+    }
     await ctx.plugin(SystemPrompt)
+    await ctx.plugin(await import(pathToFileURL(join(repository, 'packages/core/tool-registry-native/lib/index.js'))))
     await ctx.plugin(Tools)
     await ctx.plugin(Attachments)
     await ctx.plugin({ inject: ['tools'], apply: scope => register(scope, store.storage, { canvas }) })
@@ -721,7 +726,7 @@ test('DSH tool registry uses the execution Session attachment service and projec
       assert.deepEqual(validateJsonSchemaValue(browse.output.schema, result, ''), [])
     }
     await assert.rejects(browse.execute({ view: 'configuration' }, {}), { code: 'bad-request' })
-    const session = Session.create('runtime-owner')
+    const session = await createUnpublishedSession(ctx, { id: 'runtime-owner' })
     session.append('user/message', { id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'file', attachment }] }, { surfaceOp: 'append' })
     const args = { kind: 'chart', source: { attachmentId: attachment.attachmentId }, charts: [{ componentId: donut.id, mapping: { category: 'team', value: 'n' } }], sessionId: 'untrusted-arg' }
     const value = await generate.execute(args, { agent: { session }, signal: new AbortController().signal })

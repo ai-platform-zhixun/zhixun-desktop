@@ -75,6 +75,7 @@ describe('desktop core package set', () => {
       nodeVersion: '24.17.0', pnpmVersion: '11.7.0',
     })
     const profile = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+    expect(profile.dependencies).toMatchObject({ react: '19.3.1', 'react-dom': '19.3.1' })
     expect(profile.dsh.profile.bundles).toContain(approved.name)
     expect(profile.dsh.profile.bundles).not.toContain(dependency.name)
     expect(profile.dependencies[dependency.name]).toBe('file:./desktop-packages/dependency.tgz')

@@ -11,7 +11,7 @@ it('keeps a visible, labeled close action while loading and after an attachment 
   const close = vi.fn()
   const preview = { id: 1, name: 'weekly.docx', panel: 'office', signal: new AbortController().signal, close,
     read: async () => ({ kind: 'unavailable' as const, message: 'File changed' }) }
-  const view = render(<PanelDocumentPreview preview={preview} closeLabel="关闭" t={makeTranslate(pdf)}
+  const view = render(<PanelDocumentPreview useDocumentPortal={() => ({ children }) => <>{children}</>} preview={preview} closeLabel="关闭" t={makeTranslate(pdf)}
     officeText={makeTranslate(office)} imageText={makeTranslate(image)} />)
   const button = screen.getByRole('button', { name: '关闭' })
   expect(button.textContent).toBe('关闭')

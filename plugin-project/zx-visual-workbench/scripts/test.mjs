@@ -15,8 +15,7 @@ const pluginRoot = resolve(import.meta.dirname, '..')
 const worktree = resolve(pluginRoot, '../..')
 const esbuildPath = join(worktree, 'node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js')
 const esbuild = createRequire(import.meta.url)(esbuildPath)
-const reactModules = join(worktree, 'node_modules/.pnpm/react@18.3.1/node_modules')
-const reactDomModules = join(worktree, 'node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules')
+const reactModules = join(worktree, 'node_modules/.pnpm/node_modules')
 const spreadsheetEntry = join(worktree, 'node_modules/.pnpm/xlsx@https+++cdn.sheetjs.com+xlsx-0.20.3+xlsx-0.20.3.tgz/node_modules/xlsx/xlsx.mjs')
 
 const work = join(pluginRoot, '.tmp-test')
@@ -148,7 +147,7 @@ test('render smoke: every component renders sample and empty data', () => {
 `
 let smokeAvailable = false
 try {
-  createRequire(join(reactDomModules, 'react-dom/package.json')).resolve('react-dom/server')
+  createRequire(join(reactModules, 'react-dom/package.json')).resolve('react-dom/server')
   smokeAvailable = true
 } catch {
   console.log('react-dom/server not resolvable; skipping render smoke tests')
@@ -251,6 +250,9 @@ const files = readdirSync(work).filter(file => file.endsWith('.test.cjs'))
 execFileSync(process.execPath, ['--test', ...files.map(file => join(work, file))], {
   cwd: work,
   stdio: 'inherit',
-  env: { ...process.env, NODE_PATH: [reactModules, reactDomModules, join(worktree, 'node_modules')].join(delimiter) },
+  env: { ...process.env, NODE_PATH: [reactModules, join(worktree, 'node_modules')].join(delimiter) },
+})
+execFileSync(process.execPath, [join(pluginRoot, 'scripts/validate-templates.mjs')], {
+  cwd: pluginRoot, stdio: 'inherit', windowsHide: true,
 })
 console.log('tests passed:', files.join(', '))

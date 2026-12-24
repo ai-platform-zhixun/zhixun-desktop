@@ -164,8 +164,13 @@ try {
     return result
   }
   ctx = new Context()
+  const runtimePackage = name => import(pathToFileURL(resolve(import.meta.dirname, '../../../packages', name, 'lib/index.js')))
+  const { ToolStep } = await import(pathToFileURL(resolve(import.meta.dirname, '../../../packages/core/tools/lib/pipeline.js')))
+  await ctx.plugin((await runtimePackage('session/session-data-persisted')).default)
+  await ctx.plugin((await runtimePackage('session/session-projection')).default)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(Tools)
+  await ctx.plugin(await runtimePackage('core/tool-registry-native'))
   await ctx.plugin(Llm)
   await ctx.plugin({ inject: ['tools'], apply: owner => {
     registerVisualWorkbenchTools(owner, artifacts, projects, gallery)
@@ -182,7 +187,7 @@ try {
       ? await gallery.open(name, signal) : await gallery.createSession(name, signal)
     if (template) await post('gallery-creation-context', { sessionId: id, components: [], templateId: template.id })
     const history = []
-    const agent = { id, session: { id, header: { cwd }, deriveMessages: () => history } }
+    const agent = { id, session: { id, header: { cwd }, readonlyView() { return this }, deriveMessages: () => history } }
     await ctx.plugin({ inject: ['tools', 'systemPrompt'], apply: owner => { agent.ctx = createScope(owner, agent).ctx } })
     await ctx.serial(scopeTarget(agent), 'agent/created', { agent, source: 'new', signal })
     return { agent, history, conversation: [], turn: 0 }
@@ -196,8 +201,8 @@ try {
     const message = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: prompt }] })
     const turnNumber = ++state.turn
     ctx.emit(scopeTarget(agent, agent), 'agent/inbox/claimed', { agent, message, turn: turnNumber })
-    const resolved = await ctx.tools.resolve({ agent, signal })
-    const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet: resolved, signal })
+    const resolved = ToolStep.capture(ctx.tools, agent)
+    const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolStep: resolved, signal })
     const intent = gallery.draftTurnFor(sessionId).intent
     const schema = assembly.tools.find(tool => tool.name === 'visual_workbench')?.parameters
     assert.equal(Boolean(schema), !intent.needsUserChoice && (intent.draft || intent.semantic === true), 'The model tool set follows the draft turn policy')

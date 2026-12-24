@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ToolDefinition, ToolRegistrationOptions, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { afterEach, expect, it, vi } from 'vitest'
 import { registerMiMoMedia } from '../src/mimo-media.ts'
 
@@ -11,13 +11,18 @@ afterEach(() => {
 function fixture(fileName = 'meeting.wav', declaredSize = 3) {
   const file = { attachmentId: 'fixture', name: fileName, bytes: declaredSize }
   const readFileStream = vi.fn(async function* () { yield new Uint8Array([1, 2, 3]) })
-  const register = vi.fn<(definition: ToolDefinition, options: ToolRegistrationOptions) => void>()
-  const mediaContext = { tools: { register }, attachments: { readFileStream } }
+  const include = vi.fn<(source: Pick<ToolRegistry, 'get' | 'getAll'>) => void>()
+  const on = vi.fn()
+  const mediaContext = { tools: { include }, attachments: { readFileStream }, on,
+    agents: { list: () => [] }, effect: (setup: () => unknown) => setup() }
   const ctx = { inject: (_keys: string[], setup: (value: typeof mediaContext) => void) => setup(mediaContext) }
   registerMiMoMedia(ctx as unknown as Context)
-  const [tool, options] = register.mock.calls[0]!
+  const registry = include.mock.calls[0]![0]
+  const tool = registry.get('analyze_mimo_media')!
   const signal = new AbortController().signal
+  const current = vi.fn(() => ({ provider: 'mimo-token-plan', model: 'mimo-v2.6-flash' }))
   const agent = {
+    model: { current },
     session: {
       snapshotEvents: () => [
         { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'file', attachment: file }] } },
@@ -28,7 +33,7 @@ function fixture(fileName = 'meeting.wav', declaredSize = 3) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ choices: [{ message: { content: 'fixture analysis' } }] }))
   vi.stubGlobal('fetch', fetch)
   vi.stubEnv('MIMO_API_KEY', 'test-key')
-  return { tool, options, execution, fetch, readFileStream }
+  return { tool, on, registry, current, execution, fetch, readFileStream }
 }
 
 it.each([
@@ -47,13 +52,19 @@ it.each([
 })
 
 it('only exposes media analysis to the configured direct MiMo model', async () => {
-  const { options, execution } = fixture()
-  const selection = { agent: execution.agent!, signal: execution.signal }
-  const when = options.when!
-  expect(await when({ ...selection, modelSelection: { provider: 'mimo-token-plan', model: 'mimo-v2.6-flash' } })).toBe(true)
-  expect(await when({ ...selection, modelSelection: { provider: 'dce-litellm', model: 'mimo-v2.6-flash' } })).toBe(false)
+  const { on, registry, current, execution, tool } = fixture()
+  const created = on.mock.calls.find(([event]) => event === 'agent/created')![1]
+  const visible = () => {
+    created({ agent: execution.agent })
+    return registry.get(tool.name, execution.agent!)
+  }
+  expect(visible()).toBe(tool)
+  current.mockReturnValue({ provider: 'dce-litellm', model: 'mimo-v2.6-flash' })
+  expect(visible()).toBeUndefined()
+  await expect(tool.execute({ file_name: 'meeting.wav', question: 'Check the recording.' }, execution)).rejects.toThrow('route is unavailable')
   vi.stubEnv('MIMO_API_KEY', '')
-  expect(await when({ ...selection, modelSelection: { provider: 'mimo-token-plan', model: 'mimo-v2.6-flash' } })).toBe(false)
+  current.mockReturnValue({ provider: 'mimo-token-plan', model: 'mimo-v2.6-flash' })
+  expect(visible()).toBeUndefined()
 })
 
 it('rejects a different filename, a non-media attachment, and over-limit media without transmission', async () => {

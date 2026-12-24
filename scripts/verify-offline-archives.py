@@ -4,6 +4,7 @@ import argparse
 from fnmatch import fnmatchcase
 import hashlib
 import json
+import os
 import re
 import sys
 import tarfile
@@ -12,7 +13,9 @@ from pathlib import Path
 
 MIB = 1024 * 1024
 WORKSPACE = Path(__file__).resolve().parents[1]
-PLUGIN_PROJECTS = WORKSPACE / "plugin-project"
+PLUGIN_PROJECTS = Path(os.environ.get("DSH_DESKTOP_PLUGIN_ROOT") or WORKSPACE / "plugin-project")
+if not PLUGIN_PROJECTS.is_absolute():
+    raise ValueError("DSH_DESKTOP_PLUGIN_ROOT must be an absolute plugin source directory")
 DESKTOP_MANIFEST = (
     WORKSPACE
     / "apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json"
@@ -109,6 +112,15 @@ def verify_archive(path, expected=None, required=(), require_layout=False, *, ru
     return manifest
 
 
+PINS = json.loads(DESKTOP_MANIFEST.with_name("pilot-inputs.json").read_text(encoding="utf-8"))
+
+
+def verify_input(path):
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != PINS["sha256"].get(path.name):
+            raise ValueError(f"{path.name}: unapproved SHA256")
+
+
 def verify_development_project(source, plugin):
     uses_worktable_layout = plugin["name"] == "dsh-worktable"
     if uses_worktable_layout:
@@ -117,8 +129,17 @@ def verify_development_project(source, plugin):
     runtime_dir = "lib" if uses_worktable_layout else "dist"
     manifest = json.loads((source / "package.json").read_text(encoding="utf-8"))
     identity = (manifest.get("name"), manifest.get("version"))
-    if identity != (plugin["name"], plugin["version"]):
+    key = f"{plugin['name']}@{plugin['version']}"
+    minimum = PINS["minimumDevelopmentVersions"].get(key)
+    current = identity[1]
+    # Only these two independently versioned source projects may advance beyond a verified archive.
+    advanced = (minimum is not None and isinstance(current, str)
+                and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", current)
+                and tuple(map(int, current.split("."))) >= tuple(map(int, minimum.split("."))))
+    if identity[0] != plugin["name"] or (current != plugin["version"] and not advanced):
         raise ValueError(f"{source.name}: root package.json has a different plugin identity")
+    if advanced:
+        print(f"{plugin['name']}: source {current}, preinstalled {plugin['version']}")
     for required in (build_script, "README.md", plugin["patch"]):
         if not (source / required).is_file():
             raise ValueError(f"{source.name}: missing {required}")
@@ -146,6 +167,7 @@ def verify_desktop_manifest(require_layout=False):
         if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", plugin["version"]):
             raise ValueError(f"{plugin['name']} must use an X.Y.Z release version")
         source = PLUGIN_PROJECTS / plugin["directory"]
+        verify_input(source / plugin["artifact"])
         runtime_dir = verify_development_project(source, plugin) if require_layout else "dist"
         if require_layout and Path(plugin["artifact"]).parts[0] != "release":
             raise ValueError(f"{plugin['name']} must use an archive under release/")
@@ -160,15 +182,15 @@ def verify_desktop_manifest(require_layout=False):
         for file in plugin.get("dependencyArtifacts", []):
             if require_layout and Path(file).parts[0] != "release":
                 raise ValueError(f"{file} must be stored under release/")
-            dependency = verify_archive(
-                source / file,
-                require_layout=require_layout and plugin["name"] == "dsh-mnemon",
-            )
+            verify_input(source / file)
+            dependency = verify_archive(source / file)
             if dependency["name"] in selected_names:
                 raise ValueError(f"duplicate preinstalled package: {dependency['name']}")
             if package.get("dependencies", {}).get(dependency["name"]) != dependency["version"]:
                 raise ValueError(f"{file} differs from the plugin's pinned dependency")
             selected_names.add(dependency["name"])
+    if any(re.match(r"^dsh-mnemon(?:-|$)", name, re.I) for name in selected_names):
+        raise ValueError("retired desktop memory package")
     return len(selected_names)
 
 

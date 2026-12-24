@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import type { OwnerOf, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, FileTypeIcon, IconCloseOutlineRegular, classifyFileType } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { GlobalStandardProps, OwnerOf, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, FileTypeIcon, IconCloseOutlineRegular, classifyFileType } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { FontNotice } from './office/FontNotice.tsx'
 import { TextPages } from './text/TextBody.tsx'
 import { LoadedImage } from './image/ImageBody.tsx'
@@ -10,7 +10,7 @@ import { LoadingIndicator } from './LoadingIndicator.tsx'
 import { LazyPdfReader } from './pdf/LazyPdfBody.tsx'
 import css from './PanelDocumentPreview.module.css'
 
-type Props = OwnerOf<'rightbar.document'> & PropsLocale<'sidebarPdf'> & {
+type Props = Pick<GlobalStandardProps, 'useDocumentPortal'> & OwnerOf<'rightbar.document'> & PropsLocale<'sidebarPdf'> & {
   readonly imageText: PropsLocale<'sidebarImage'>['t']
   readonly officeText: PropsLocale<'sidebarOffice'>['t']
 }
@@ -22,7 +22,8 @@ export function PanelDocumentPreview(props: Props): ReactNode {
   return <Document key={props.preview.id} {...props} />
 }
 
-function Document({ preview, closeLabel, imageText, officeText, t }: Props): ReactNode {
+function Document({ preview, closeLabel, imageText, officeText, t, useDocumentPortal }: Props): ReactNode {
+  const Portal = useDocumentPortal()
   const { name, signal, close, read } = preview
   const [content, setContent] = useState<Content | null>()
   const [zoom, setZoom] = useState<ZoomPreference>(FIT_WIDTH)
@@ -42,7 +43,7 @@ function Document({ preview, closeLabel, imageText, officeText, t }: Props): Rea
     <header className={css.header}>
       <FileTypeIcon kind={classifyFileType(name)} size={18} />
       <strong title={name}>{name}</strong>
-      {content?.kind === 'pdf' && content.missingFonts && <FontNotice fonts={content.missingFonts} t={officeText} />}
+      {content?.kind === 'pdf' && content.missingFonts && <FontNotice Portal={Portal} fonts={content.missingFonts} t={officeText} />}
       <Button variant="outline" className={css.close} icon={<IconCloseOutlineRegular />} onClick={close}>{closeLabel}</Button>
     </header>
     <div className={css.body}>

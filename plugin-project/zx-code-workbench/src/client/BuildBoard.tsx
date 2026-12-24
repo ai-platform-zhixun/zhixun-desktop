@@ -1,23 +1,6 @@
 import { Icon } from './Icon.tsx'
 import type { Board } from '../shared/workbench.ts'
 
-// A static mark for the three stages, independent of project metrics.
-function Blueprint(){
-  return <svg className="ck-blueprint" aria-hidden="true" viewBox="0 0 280 130" fill="none" stroke="currentColor">
-    <g opacity=".38">
-      <path d="M2 110 219 1M37 130 277 10M132 130 276 58M2 30 202 130M31 0 277 123M121 0 277 78"/>
-      <path d="M68 44 98 59M163 99l44 22M222 32l-36 18" strokeWidth="2"/>
-    </g>
-    {[36,18,0].map(n=><g key={n} transform={'translate(0 '+n+')'} strokeLinejoin="round">
-      <path d="m85 44 58-29 58 29v6l-58 29-58-29Z" fill="#264aba" stroke="#8ab3ff"/>
-      <path d="m85 44 58-29 58 29-58 29Z" fill={n?'#3357c5':'#527fff'} stroke="#accaff"/>
-      <path d="m91 51 4 2m3 1 4 2" stroke="#b4fffa" strokeWidth="2"/>
-    </g>)}
-    <path d="m132 37-18 1 6 10m41-8 6 10-18 1m3-20-21 26" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>
-    <g fill="#86ecea" stroke="none"><circle cx="68" cy="44" r="3"/><circle cx="222" cy="32" r="3"/><circle cx="207" cy="121" r="3"/></g>
-  </svg>
-}
-
 const taskIcons=['folder','branch','stack','ripple','wiki','search','link'] as const
 const steps = [
   ['项目结构','识别可分析的 JS、TS 和组件文件'],
@@ -41,7 +24,6 @@ export function BuildBoard({board,busy,run,enhance,name}:{
   return <div className="ck-build">
     <section aria-label="建设任务" className="ck-board">
       <div className="ck-banner">
-        <Blueprint/>
         <div className="ck-repo-title"><Icon name="branch"/>{name}</div>
         <h2>{complete?'项目知识已启用':ready?'验证通过，等待启用':candidate?'候选版本待验证':stale?'项目知识需要更新':'构建项目知识'}</h2>
         <p>{project ? '当前索引 '+project.generation.slice(0,10)+' · '+project.modules.length+' 个模块' :
@@ -75,7 +57,7 @@ export function BuildBoard({board,busy,run,enhance,name}:{
         <button disabled={busy||!project} onClick={enhance}><Icon name="plus"/>补充知识</button>
       </div>
       <details className="ck-engines"><summary>知识引擎 · {engines.find(e=>e.state==='active')?.name} + TypeScript</summary>
-        {engines.map(e=><p key={e.id}>{e.name} {e.version} · {{structure:'结构分析',path:'执行路径',wiki:'Wiki 草稿'}[e.capability]} · {e.state==='active'?'本地启用':'预留，未接入'}</p>)}
+        {engines.filter(e=>e.state==='active').map(e=><p key={e.id}>{e.name} {e.version} · {{structure:'结构分析',path:'执行路径',wiki:'Wiki 草稿'}[e.capability]} · 本地启用</p>)}
       </details>
     </section>
   </div>
