@@ -2,6 +2,12 @@
 
 ## P15 人力画像工作台
 
+### K197 · 维度工具栏与分区解读 0.1.14
+
+2026-12-25 · P15、K197。Windows 0.3.0-rc.2 综合开发预览人力画像 0.1.14，桌面基线 6d52c1799，公共插件 eae0731。组织四维 12 个和员工五维 14 个专属工具。按当前可见卡片给出区域短结论、依据和核查建议。独立窗口与综合包深浅主题逐个点击，输入 27 个主问题及九个变体，核对图表、统计子项、跨区域隔离、工时六态、员工切换和传统模式。单元测试 28 项通过。独立 Electron 以 MiMo 通用合成短语验证换图及过期回复，综合包未用密钥。复核八项版本、三轮启动、Word 首页、退役项和预览数据。F303 无底座改动，H089 至 H091 复用本机虚拟连接器，权限和模型边界不变。专属动作和解读使用本地规则。未验证任意自由问法、生产权限及用户模型。未发布。SHA256 ec47761dfb5f290b8d4098715d9ed4626f9d365ebd32edf0dfa3fbcb45afec63。
+
+在原独立装配基础上更新公共插件。regions.ts 定义业务动作与区域，Organization.tsx 实现智询联动。核验脚本 scripts/weknora-desktop.mjs，测试 tests/regions.test.mjs。沿用独立安装的 hr-studio-013.py。回退 0.1.13 不迁移数据。备份 backup/hr-regions-plugin-20261225，详见公共插件 plugins/zx-hr-profile/docs/regions.md。
+
 ### K197、H091 · 九维智能画布 0.1.13
 
 2026-12-25 · P15、K197、H089 至 H091。Windows 0.3.0-rc.2 开发预览人力画像 0.1.13，桌面基线 35764513a，公共插件 3a0d827。三级组织和员工检索、九维 27 组的提示词与局部换图、撤销、14 标签交集和专题复算。轮岗 135 人与累计 822 人按期间分列。资格与 360 交集 71 人。仅一个完整周。独立 Electron 验证 1280 与 1680 双主题、逐组追问、SVG 和 TXT 写出，合成通用问题实测 MiMo 学历环图、转表、下班走势和过期响应。综合包无密钥环境验证双主题、工时六态、换人及范围隔离、传统看板、八项版本、Word 首页、智询标识、退役项、三轮启动与本地数据保留。未验证生产身份授权、用户当前模型、系统另存对话框或跨快照迁移。仅本机虚拟快照，未发布。SHA256 b3eb96e024314797cc8d2c59ce7c8c3c17f3a8bc1b5ba0cdf164c90c48c5abcd。
@@ -30,14 +36,14 @@ H089 保留 connection.fetch 在 /api/zx-hr-profile/v1 的只读统计。H090 �
 
 ### 装配与既往记录
 
-Windows RC2 的独立候选将 zx-hr-profile 0.1.13 与 dsh-worktable 0.1.15 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+Windows RC2 的独立候选将 zx-hr-profile 0.1.14 与 dsh-worktable 0.1.15 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
 
 从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
 
 ```powershell
 $env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
-$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.13.tgz').Path
-$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-0113'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.14.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-0114'
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
 node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
 pnpm.cmd run package:desktop:win:x64:pilot
