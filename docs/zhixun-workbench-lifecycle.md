@@ -2,14 +2,24 @@
 
 ## P15 人力画像工作台
 
-Windows RC2 的独立候选将 zx-hr-profile 0.1.9 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+### K197 · 组织工时投入 0.1.10
+
+首页直达组织四维或员工五维。概览星光联动智询，详情按维度切换，全部信息通读。仅组织工时投入用组织按钮替代常驻资料栏。工时与打卡分开统计。日趋势、峰值解读、按星期换图、追加作息、交叉分析和本机专题恢复共享视图。看板隐藏所有 AI 控件。主入口仍由 H088 和 K196 提供。工时投入的组织按钮显示业务中心、负责人和团队对比。统计周期仅覆盖 11 个有效记录日和一个完整周。仅在本机保留固定样本的视图选项，员工信息、问句和数据不落盘。恢复默认时保留已保存专题，存储失败时保留当前画布。
+
+公共插件执行 npm.cmd run typecheck、npm.cmd test 和 npm.cmd run pack:release。用 scripts/desktop-test.mjs 传入 RC2、候选程序及实际 SHA256。scripts/hours-desktop.mjs 核对双主题六态、两条操作路径、重开、下钻与看板，见公共仓 plugins/zx-hr-profile/docs/hours.md。桌面 RC2 只更换开发预览，正式安装不变。
+
+2026-12-24 · P15、K197。组织画像的工时投入升级至 0.1.10，配套公共插件 188c697 和桌面基线 17eab57b7。默认画布、峰值解读、热力图、追加作息、与人员配置对比、保存专题并恢复默认均已在 Windows x64 综合预览验证。核对深浅主题、专题重开、九维及看板、智询标识、Word 首页、三次启动、八插件与退役项。相对替换前的 a174f800，代码知识 0.7.3 升到 0.7.4，人力画像 0.1.9 升到 0.1.10，其余六项版本保持一致。旧版程序有回退副本，试用数据逐文件核验一致。只更新本机开发预览，未向员工发布。成品 SHA256 `54cc537afea9722e55fcb6954bd75bfb91e582a9353d5e0834e2dfc9fca9aec0`。
+
+### 装配与既往记录
+
+Windows RC2 的独立候选将 zx-hr-profile 0.1.10 与 dsh-worktable 0.1.15 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
 
 从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
 
 ```powershell
 $env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
-$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.9.tgz').Path
-$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-019'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.10.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-0110'
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
 node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
 pnpm.cmd run package:desktop:win:x64:pilot
