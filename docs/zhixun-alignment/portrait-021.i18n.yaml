@@ -1,0 +1,10 @@
+# Bilingual-pair consistency record for portrait-021.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-021.md
+/work-hour-canvas-and-contextual-toolbar:
+  en: 379b9b4b27822eac
+  zh: b6490aa376528080
+/work-hour-canvas-and-contextual-toolbar/verification:
+  en: 3ddd840bee2c8e8c
+  zh: e7f303fe10e3fb61
