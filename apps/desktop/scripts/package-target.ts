@@ -28,7 +28,7 @@ import { nativeBuildEnvironment } from './native-package-builds.mjs'
 import { withMacOSNotarizationProxy } from './macos-notarization-proxy.ts'
 import { resolveDesktopPilotPackage } from './desktop-pilot.mjs'
 import { withPilotWorkspace } from './pilot-cleanup.ts'
-import { desktopPilotDeliveryInstaller, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from './pilot-delivery.ts'
+import { desktopPilotCandidateInstaller, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from './pilot-delivery.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
@@ -644,7 +644,7 @@ async function buildTarget(
   if (invocation.pilot && !invocation.directory) {
     const pilot = resolveDesktopPilotPackage(targetEnv, target.platform, invocation.unsigned)
     if (pilot === undefined) throw new Error('desktop package: Windows pilot metadata is missing')
-    const destination = desktopPilotDeliveryInstaller(REPOSITORY_ROOT, pilotDeliveryRoot ?? artifactsRoot, pilot.installerName, targetEnv)
+    const destination = desktopPilotCandidateInstaller(pilotDeliveryRoot ?? artifactsRoot, pilot.installerName, targetEnv)
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'pilot:delivery', async () => {
       await publishDesktopPilotPreviewArchiver(join(artifactsRoot, '.nsis-directory-installer', '7za.exe'), WINDOWS_PILOT_PREVIEW_TOOLS)
       const hash = await publishDesktopPilotInstaller(join(artifactsRoot, pilot.installerName), destination)
