@@ -1,6 +1,8 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.1.13'
-export const CHANGELOG_V030 = `更新公告 · v0.1.13
+export const CHANGELOG_VERSION = 'v0.1.14'
+export const CHANGELOG_V030 = `更新公告 · v0.1.14
+
+启用人力画像插件后，左下角工作台支持查看组织画像和员工画像。
 
 进入任一工作台时自动隐藏主页面的工作区。点击左上角的侧栏按钮可临时展开，返回主聊后恢复原来的状态。
 

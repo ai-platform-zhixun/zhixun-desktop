@@ -33,7 +33,7 @@ assert(isolation.length <= 1 && !isolation.includes('--alone'), 'Provide one --a
 const alone = isolation[0]?.slice('--alone='.length)
 const selected = resolveDesktopPilotPlugins(root)
 if (alone !== undefined) {
-  assert(['zx-office', 'zx-governance', 'zx-data-workbench', 'zx-visual-workbench', 'zx-code-workbench'].includes(alone), 'Unknown workbench')
+  assert(['zx-office', 'zx-governance', 'zx-data-workbench', 'zx-visual-workbench', 'zx-code-workbench', 'zx-hr-profile'].includes(alone), 'Unknown workbench')
   assert(selected.some(plugin => plugin.name === alone), 'Choose a manifest containing ' + alone)
 }
 const keep = new Set([alone, 'zhixun_sidebar', 'dsh-worktable'])

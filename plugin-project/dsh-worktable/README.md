@@ -1,5 +1,7 @@
 # dsh-worktable 🖥️
 
+Windows candidate 0.1.14 shows People Insights while the standalone `zx-hr-profile` panel is registered. Removing the panel hides the entry. The drawer retains ordering and collapse preferences, and the plugin owns the data and views.
+
 <p align="center"><b>English</b> · <a href="README.zh.md">简体中文</a></p>
 
 **An agent-project workbench for DeepSeek Harness** — a sidebar app drawer that turns every project into dockable windows, plus a built-in control room that watches them all in real time.

@@ -8,6 +8,10 @@ const root = resolve(import.meta.dirname, '..')
 const config = join(root, 'apps/desktop/config/windows-packaging')
 const json = async file => JSON.parse(await readFile(file, 'utf8'))
 const definitions = new Map([
+  ['zx-hr-profile', {
+    folder: 'hr-profile', override: 'DSH_DESKTOP_HR_DRAWER', drawer: '0.1.14',
+    shared: true, files: ['README.md'],
+  }],
   ['zx-governance', {
     folder: 'governance-060', override: 'DSH_DESKTOP_GOVERNANCE_DRAWER',
     files: ['LICENSE', 'docs/pilot.md', 'docs/weknora.md'],
@@ -21,11 +25,13 @@ const definitions = new Map([
 export async function workbenchManifest(name, write = false) {
   const spec = definitions.get(name)
   assert(spec, 'Unknown pilot workbench')
-  const plugin = join(root, 'plugin-project', name)
+  const plugin = spec.shared
+    ? resolve(process.env.ZHIXUN_PLUGIN_ROOT || join(root, '..', 'zhixun-plugin'), 'plugins', name)
+    : join(root, 'plugin-project', name)
   const selected = await json(join(config, 'pilot-preinstalled-plugins.json'))
   const pins = await json(join(config, 'pilot-inputs.json'))
   const entry = selected.plugins.find(p => p.name === 'dsh-worktable')
-  const version = pins.minimumDevelopmentVersions[entry.name + '@' + entry.version]
+  const version = spec.drawer ?? pins.minimumDevelopmentVersions[entry.name + '@' + entry.version]
   const file = pins.candidates[entry.name + '@' + version]
   assert(file && pins.sha256[file], 'Unregistered development drawer')
   const artifact = 'release/' + file
@@ -39,6 +45,7 @@ export async function workbenchManifest(name, write = false) {
   await realpath(join(plugin, archive))
   selected.plugins.push({
     name, version: pkg.version, directory: name, artifact: archive,
+    ...(spec.shared ? { artifactOverride: 'DSH_DESKTOP_HR_ARCHIVE' } : {}),
     patch: 'cordis.patch.yml', files: ['dist/index.js', 'dist/client.js', ...spec.files],
   })
   if (write) {
