@@ -1,0 +1,10 @@
+# Bilingual-pair consistency record for windows-development.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/windows-development.md
+/windows-desktop-development-preview:
+  en: 51b805a032e6a689
+  zh: 0d3a6c956e87aad3
+/windows-desktop-development-preview/assembly-and-acceptance:
+  en: 1a62f07653cbf1a2
+  zh: a7d46d60310b6bb7
