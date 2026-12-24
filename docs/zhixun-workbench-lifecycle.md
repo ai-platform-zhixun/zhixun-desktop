@@ -2,14 +2,14 @@
 
 ## P15 人力画像工作台
 
-Windows RC2 的独立候选将 zx-hr-profile 0.1.4 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+Windows RC2 的独立候选将 zx-hr-profile 0.1.5 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
 
 从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
 
 ```powershell
 $env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
-$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.4.tgz').Path
-$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-014'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.5.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-015'
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
 node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
 pnpm.cmd run package:desktop:win:x64:pilot
@@ -17,7 +17,7 @@ pnpm.cmd run package:desktop:win:x64:pilot
 
 单工作台包仅用于独立验证。综合候选按本机 F304、F305 流程构建。scripts/zhixun-development-preview.d.mts 声明组合函数和环境输出，防止主机编译时丢失预览清单类型。配套检查 node --test scripts/zhixun-alignment/tests/development-preview.spec.ts。
 
-在插件目录调用 node scripts/desktop-test.mjs，依次传入桌面仓绝对路径、候选 EXE 路径和 SHA256。首页单击直接进入，0.1.4 第一排切换员工或组织、全部信息、所属维度与传统看板，第二排首项智询控制问答面板。样式由插件内 workspace.css 独立提供。右侧资料栏填满可用高度，查看长图表时保持可见，短窗独立滚动，窄窗移至画布上方。检查员工任职、教育和组织团队分组。传统看板移除第二排、智询和分析。按维度返回。配套公共插件 3eddb68，独立 Windows Electron 已验证，综合包未更新。核对 Windows 独立窗口与综合包时分别留证。AI 趋势与 AI 对比分别展示周工时和同口径差异。核对换对象清空问题、左下角、双主题、组织四维、员工五维、双模式、问题定位与退出。详细边界见公共仓 plugins/zx-hr-profile/docs/plan.md。
+在插件目录调用 node scripts/desktop-test.mjs，依次传入桌面仓绝对路径、候选 EXE 路径和 SHA256。首页单击直接进入，0.1.5 第一排保留返回首页与传统看板开关。首页切换员工和组织。画布顶部选择全部信息或具体维度，第二排首项智询控制问答面板，后续工具随维度变化。工时范围在曲线下方选择。样式由插件内 workspace.css 独立提供。右侧资料栏填满可用高度，查看长图表时保持可见，短窗独立滚动，窄窗移至画布上方。检查员工任职、教育和组织团队分组。传统看板移除第二排、智询和分析。关闭开关恢复原维度和分析。配套公共插件 d970fdd，独立 Windows Electron 已验证，综合包未更新。核对 Windows 独立窗口与综合包时分别留证。AI 趋势与 AI 对比分别展示周工时和同口径差异。核对换对象清空问题、左下角、双主题、组织四维、员工五维、双模式、问题定位与退出。详细边界见公共仓 plugins/zx-hr-profile/docs/plan.md。
 
 [业务本体工作台开发验证](../plugin-project/zx-data-workbench/docs/development.md)使用 `zx-data-workbench` 标识。主面板注册后才显示节点图标与入口，通过宿主直达或抽屉打开均请求收起侧栏。仅开发候选包启用，正式预装清单不变。 [服务端方案](../plugin-project/zx-data-workbench/docs/DATA-WORKBENCH-PRD.md#独立运行的验收边界)尚未交付。
 
