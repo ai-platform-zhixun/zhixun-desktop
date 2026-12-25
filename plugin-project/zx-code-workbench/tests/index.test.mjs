@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import test from 'node:test'
 import { indexServer } from '../src/host/project-index.ts'
+import { answerQuestion } from '../src/host/answer.ts'
+import { publishIndex } from '../src/host/knowledge.ts'
 
 async function project(t, files) {
   const base = await realpath(tmpdir())
@@ -26,6 +28,49 @@ async function openIndex(t, root) {
   t.after(() => index.search.close())
   return index
 }
+
+test('the Office project resolves the filename matcher across files without following the desktop junction', async t => {
+  const office = await project(t, {
+    'src/conversation-history.ts': "import { match } from './history-match.ts'\nexport function conversationHistory() { return match() }",
+    'src/history-match.ts': 'export function match() { return true }',
+    'src/word-context.ts': 'function earlierContext() {}\nexport function editorHistory() { earlierContext() }',
+  })
+  const desktop = await project(t, {
+    'apps/desktop/src/main.ts': 'export function start() {}',
+    'plugin-project/dsh-worktable/01_content/src/client/drawer-order.tsx': 'function write() {}\nfunction move() { write() }',
+    'packages/client/ui-session-status/src/client/status.ts': 'function sameSessionStatus() {}\nclass Status { publishStatus() { sameSessionStatus() } }',
+  })
+  await symlink(office, join(desktop, 'plugin-project/zx-office'), 'junction')
+  const query = 'Excel 和 PPT 的文件名怎么搜索？'
+  const index = await openIndex(t, office)
+  const result = answerQuestion(index, query)
+  assert.equal(result.topic?.id, 'office-search')
+  assert.deepEqual(result.topic.evidence.map(s => [s.relativePath, s.name]), [
+    ['src/conversation-history.ts', 'conversationHistory'],
+    ['src/history-match.ts', 'match'],
+  ])
+  assert.equal(answerQuestion(index, 'Word 长对话如何保留上下文？').topic?.id, 'word-history')
+  const storage = await project(t, {})
+  await publishIndex(index, office, storage, () => true)
+  const reopened = await indexServer(office, storage)
+  t.after(() => reopened.search.close())
+  assert.equal(reopened.cached, true)
+  assert.deepEqual(answerQuestion(reopened, query).topic, result.topic)
+  const host = await openIndex(t, desktop)
+  assert.equal(answerQuestion(host, query).topic, undefined)
+  assert.equal(host.files, 3)
+  assert.equal(answerQuestion(host, '工作台抽屉怎么固定入口？').topic?.evidence[0].name, 'move')
+  assert.equal(answerQuestion(host, '会话状态与未读提醒').topic?.evidence[0].name, 'publishStatus')
+})
+
+test('matching Office filenames and symbols without a direct call do not establish a topic', async t => {
+  const root = await project(t, {
+    'src/conversation-history.ts': 'export function conversationHistory() {}',
+    'src/history-match.ts': 'export function match() {}',
+  })
+  const index = await openIndex(t, root)
+  assert.equal(answerQuestion(index, 'Excel 和 PPT 的文件名怎么搜索？').topic, undefined)
+})
 
 test('a nested anonymous callback owns its calls, not the outer function', async t => {
   const root=await project(t,{'src/view.ts':'function show(){}\nfunction View(){setTimeout(()=>show(), 5)}'})

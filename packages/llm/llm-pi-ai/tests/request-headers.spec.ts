@@ -14,6 +14,30 @@ afterEach(async () => {
   vi.unstubAllEnvs()
 })
 
+it('isolates standalone OpenCode Go requests while keeping conversation IDs and other routes intact', async () => {
+  const server = await mockServer(Array.from({ length: 4 }, () => ({ events: textEvents })))
+  vi.stubEnv('PI_HEADERS_KEY', 'fixture-key')
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(LlmRuntime)
+  const route = {
+    apiKeyEnv: 'PI_HEADERS_KEY', api: 'openai-completions' as const, baseURL: server.url,
+    models: [{ id: 'deepseek-v4.1-flash' }],
+  }
+  await ctx.plugin(PiAi, { providers: { 'opencode-go': route, gateway: route } })
+  const request = { provider: 'opencode-go', model: 'deepseek-v4.1-flash', messages: [] }
+  await assemble(ctx, request)
+  await assemble(ctx, request)
+  await assemble(ctx, { ...request, sessionId: brandString<SessionId>('chat-one') })
+  await assemble(ctx, { ...request, provider: 'gateway' })
+  const [first, second, chat, other] = server.headers.map(headers => headers['x-opencode-session'])
+  expect(first).toMatch(/^[a-f0-9-]{36}$/)
+  expect(second).toMatch(/^[a-f0-9-]{36}$/)
+  expect(second).not.toBe(first)
+  expect(chat).toBe('chat-one')
+  expect(other).toBeUndefined()
+})
+
 async function harness(baseURL: string, otherURL?: string, headers?: Record<string, string>): Promise<Context> {
   vi.stubEnv('PI_HEADERS_KEY', 'fixture-key')
   const ctx = new Context()

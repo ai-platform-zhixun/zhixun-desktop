@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react'
 import { ConversationSlot, slot, type Native } from './client/Conversation.tsx'
 import { Workbench } from './client/Workbench.tsx'
+import { CodeMark } from './client/Icon.tsx'
 import explorer from './client/explorer.css'
 import styles from './client/workbench.css'
 import { PANEL_ID, ROUTE, type Exchange } from './shared/workbench.ts'
@@ -83,7 +84,7 @@ export function apply(ctx: ClientContext) {
         dispose = undefined
       } else {
         dispose ??= ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 43, label: '代码知识工作台' },
-          () => <span aria-hidden="true">&lt;/&gt;</span>)
+          () => <CodeMark/>)
       }
     }
     const stop = ctx.on('internal/service', name => { if (name === 'worktableDrawer') sync() })

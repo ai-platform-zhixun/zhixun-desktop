@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
   color: var(--dsw-alias-label-primary);
   cursor: pointer;

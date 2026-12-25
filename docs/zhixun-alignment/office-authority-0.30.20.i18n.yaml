@@ -3,5 +3,5 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/office-authority-0.30.20.md
 /document-workbench-0-30-20-authorization-and-result-checks:
-  en: e3cecb780aac8aff
-  zh: 63771e823662ccc0
+  en: 8fdb1e8ef3386e9e
+  zh: ae81d3ea500887c5

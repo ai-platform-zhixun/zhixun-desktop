@@ -4,7 +4,7 @@ English | [中文](desktop-rc2.zh.md)
 
 **F297 · K183 · H077 · H085**  On 2026-12-24 desktop retired Memory Lite and three companions. The standard package has 5 plugins and integrated and frozen previews have 7 each. Earlier chat and plugin checks are historical. [Acceptance](verification.md)
 
-**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
+**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project/zhixun-desktop` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 at `D:/AI_Project_Dev/zhixun-desktop-legacy` for rollback and comparison only.
 
 The desktop shortcut `DCE SUPER HARNESS` runs `preview.cmd --menu` in a normal window. Enter or 1 starts the new Windows Desktop client. Option 2 requires RESET to back up and clear preview data before launch. Option 0 cancels. Use `preview.cmd --direct` only to skip the menu explicitly. To compare versions, exit fully, open `智询 0.2.2-rc.5 回滚与对照` and choose 1. Exit again, open the default shortcut and press Enter to return to RC2. Each checkout has its own `dist/dce-super-harness/preview/local-data`. Old sessions, settings and employee keys are not copied automatically.
 

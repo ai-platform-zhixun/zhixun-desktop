@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-advisory.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-advisory.md
+/p15-advisory-language-in-profile-readings:
+  en: 6e51b8940391df16
+  zh: 2c782983b9f38129
+/p15-advisory-language-in-profile-readings/implementation-and-upgrade:
+  en: 1e7598b02c81a228
+  zh: 44624d3afc005047
+/p15-advisory-language-in-profile-readings/verification:
+  en: ce16bd828bf13a08
+  zh: 1462e0467f2e7196

@@ -1,5 +1,67 @@
 # Windows desktop development preview
 
+2026-12-25 · Desktop main integrates RC2 with the P15 default build, the approved Office 0.30.21 archive, drawer 0.1.15, code workbench 0.7.4, typography and OpenCode Go. A04 and A10 scene and personal controls follow shared border, radius, keyboard focus and hover rules. Pre-merge checks cover 186 theme tests, the drawer, packaging, model routing and the code workbench. Build from the root pilot command, test eight plugins, model selection and 44 HR views in isolation and promote matching bytes only after acceptance. Keep local-data and retain the previous binary for rollback. Employee installation, shared Word sources, permissions and host contracts stay unchanged.
+
+P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
+
+P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.
+
+P15 · K198 · [Shared icons and department photos](portrait-faces.md) · 0.1.37-portraits.4 · e7b5fdb
+
+[P15 Organization startup](portrait-035.md) · 2026-12-25 · Windows RC2 development preview with HR 0.1.35 (d0c303c, checks e0734dd). Verified eight preloads, both HR bundles, twelve guides, nine example files, retired components, branding and Word home. With an isolated profile, the packaged client showed group metrics 588 ms after the first click and 77 ms on re-entry. No HR response had completed before opening the panel in this fast-click run. The branded loader appeared and no duplicate group read was observed. Single local observation excluding background preparation before opening. The preview.cmd --menu shortcut and the profile file list, sizes and timestamps were unchanged. Retained 0.1.32 for rollback. No production release. SHA256 df0c5e40ea07f79376c19508eb23bfb880e2d731e2a4b7933cc76fd0a08eeba2
+
+[P15 Organization and workload views](portrait-032.md) · 2026-12-25 · The Windows RC2 development preview includes HR 0.1.32 (0ebbb80). Checks covered eight preloads, HR client and server files, twelve methods, retired modules, branding and Word home. The isolated packaged client exercised branches, role filters, opening a person and returning, and switching workload measures. The shortcut retains preview.cmd --menu. File paths, sizes and modification times under the preview profile were unchanged. The previous 0.1.29 build is retained. Concurrent 0.1.33 work is outside this build. No production release. SHA256 91536584fccb5dd958cf0d57e64ad55349fd0ef94bbcd46743432190369b5de7
+
+[A02 · P15 · Desktop typography and HR profiles 0.1.29](portrait-029.md)
+
+Windows 0.3.0-rc.2 combined development preview with compact typography and HR 0.1.29 (plugin 2804436). Checked eight preloads, retired components, Word home and Zhixun branding. Verified default font sizes, directory, rotations, department, employee return and reopening in the packaged desktop. One local directory test took 418 ms on entry and 70 ms on reopening. Retained the previous preview and user directory. SHA256 818d198dd081b45d98e202f2ec384eefcf7dd7be23514097d28157126bc87975
+
+[P15 · Employee directory and shared snapshots 0.1.27](portrait-027.md)
+
+The Windows 0.3.0-rc.2 combined development preview includes HR 0.1.27 (plugin 963f535). Verified eight preloads, HR entry and script digests, Word home and branding, retired component checks, employee directory, pending rotations, department filter and employee roundtrip. Retained the prior build and user directory. SHA256 7a4d98e6e059c35733fd2df7719098551b4cdbd193e8aaf1419081d85100717b
+
+[P15 · Traditional boards and intelligent analysis cards 0.1.26](portrait-026.md)
+
+The Windows 0.3.0-rc.2 combined development preview includes HR 0.1.26 (plugin d362e39). Verified eight preloads, HR entry and script digests, Word home and branding, retired component checks, boards and theme switching. Retained the prior build and user directory. SHA256 f0b90b19d7fe6b8e28732e2380ff9ac38bb33606f86b369dc02169a7c9bd2951
+
+[P15 · Insights layout and default model instructions 0.1.25](portrait-025.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.25, plugin a280dc5. Verified desktop entry, boards in both themes, rings, heat map, matrix, navigation, workday bands and on-demand behavior. Preview and user data verified. Unreleased. SHA256 d8a7d2aaa2c857fe830ee7028ecf8cc9c56acad51e2f517c13f1ddd9d7cbe19a
+
+[P15 · HR data canvases and chat 0.1.24](portrait-024.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.24, plugin ca458bd. Verified desktop entry, boards in both themes, rings, matrix, navigation, workday bands and on-demand behavior. Preview and user data verified. Unreleased. SHA256 bbf2089dca56215c38bf1e1f0256ef2c51e6fde7f1c8b00bda8879287312da91
+
+[P15 · Streaming data answers and compact charts 0.1.23](portrait-023.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.23, plugin 23382a6. Passed eight package versions, retirement check, Word home, employee overview in both themes, model generation with citations, organization generation and topic application, work-hour recomputation, table switching and undo, and three launches. Verified preview and preserved user data. Unreleased. SHA256 8a20747280686836f3d768c2f34a355d95eb39a9e6e1bd93bb3437ec156d84de
+
+[P15 · Computed analysis across nine dimensions 0.1.22](portrait-022.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.22, plugin 2fdeb97. Passed eight package versions, retirement check, Word home, employee overview in both themes, model generation with citations, organization generation and topic application, work-hour recomputation, table switching and undo, and three launches. Verified preview and preserved user data. Unreleased. SHA256 a6735bbe086927c9bed8c45431f98bb469c01076d133a823436f0d6918d2f820
+
+[P15 · Work-hour analysis and contextual toolbar 0.1.21](portrait-021.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.21, plugin 25011e1. Passed eight package versions, retirement check, Word home, employee overview in both themes, model generation with citations, organization generation and topic application, work-hour recomputation, table switching and undo, and three launches. Verified preview and preserved user data. Unreleased. SHA256 cf4e83f06072840626cfc37fb80b7ad1545c5a5ac803785cb23ef6753647d94b
+
+[P15 · Employee overview and evidence 0.1.17](portrait-017.md)
+
+Windows 0.3.0-rc.2 combined development preview HR 0.1.17, plugin ce7612a. Passed eight package versions, retirement check, Word home, employee overview in both themes, model generation with citations, organization generation and topic application, and three launches. Verified preview and preserved user data. Unreleased. SHA256 42e4018f194d30a737294555a102252f55ff02820ac9f1a4db927deebdaa155b
+
+[P15 · Organizational navigation, hours and generation 0.1.15–0.1.16](portrait-015.md)
+
+2026-12-25 · Combined Windows preview HR 0.1.16, plugin a52b935. Passed desktop selection and Flash generation with chart application, local regression under both themes and three launch rounds. Preserved user data. Not released. SHA256 3bfe19aecc1b01fca22ae74ff4ff9ff94d84c51215c71ee7fbcd7937cc624095
+
+2026-12-25 · P15, K197. Windows RC2 preview HR 0.1.14, desktop 6d52c1799 and plugin eae0731. Tested all 12 organization and 14 employee tools, 27 typed questions, nine variations, series, area explanations, isolation, hours states, employee switching and traditional mode in both desktop themes. 28 tests passed. Independent Electron checked synthetic MiMo prompts and stale replies. Combined checks without keys covered eight versions, Word home, retirement, restarts and local data. No change to F303 shell or H089 to H091 access. Local rules run scoped actions. Production access, arbitrary language and the user model remain untested. Unreleased. SHA256 ec47761dfb5f290b8d4098715d9ed4626f9d365ebd32edf0dfa3fbcb45afec63.
+
+2026-12-25 · P15, K197, H089 to H091. Windows RC2 development preview with HR 0.1.13, desktop 35764513a and plugin 3a0d827. Tested scoped prompts, charts and undo across 27 groups in nine dimensions, employee lookup, cohorts and replay. Rotation counts 135 and 822 have different periods. The qualification and assessment intersection is 71. Only one full week. Independent Electron tested both themes at 1280 and 1680, SVG and TXT downloads, MiMo on synthetic phrases and stale responses. The combined build without keys checked both themes, six hours states, scope isolation, traditional dashboard, eight plugin versions, Word home, brand, retired components, three starts and local data preservation. Local virtual snapshot only. Production access, user model, native save dialogs and cross-snapshot migration untested. Unreleased. SHA256 b3eb96e024314797cc8d2c59ce7c8c3c17f3a8bc1b5ba0cdf164c90c48c5abcd.
+
+2026-12-24 · P15, K197, H089, H090. Windows RC2 development preview with HR 0.1.12, desktop base ac22def98 and plugin 2d841d0. Ten organization cards support contextual prompts, buttons and follow-ups. Isolated Electron with MiMo verified ring, table, clock-out trend and cancellation on synthetic prompts. Reject repeated objects. The combined build ran without keys. Checked education, status, assessments, hours, three levels, two themes, topics, employee demo, dashboard, eight plugin versions, Word home, brand, retired components, restarts and local data integrity. Local virtual snapshot only. Current user model untested. SHA256 c41af5e9d07ba8e0b17229c3a540297ff6c0403275794f1580a9b996b04d2066.
+
+2026-12-24 · P15, K197, H089. Windows RC2 development preview, desktop base 7352d975f and plugin 9ef81ed. HR 0.1.11 is the only change among eight plugin versions. Checked local WeKnora data at three levels, six views, topics by scope, both themes, employee demo, dashboard, Word home, brand, retirement, three startups and local data integrity. Virtual snapshot only. SHA256 08a8c3cdcb7737584d71d347bf7fc922ed93192146dad4a3650432d6db4edb2f.
+
+2026-12-24 · P15, K197. The Windows x64 RC2 combined preview uses desktop 17eab57b7 and HR plugin 188c697. Verified default hours, peak reading, weekday heatmap, an additional clock-out trend, staffing comparisons and local saved views in both themes. Checked reopening topics, all nine dimensions, dashboard isolation, branding, Word home, three isolated launches, eight plugins and retired module exclusion. Compared with a174f800, Code Knowledge moved from 0.7.3 to 0.7.4 and HR from 0.1.9 to 0.1.10. Six other versions stayed the same. Kept a rollback copy and verified local preview data file hashes. Development preview only. SHA256 `54cc537afea9722e55fcb6954bd75bfb91e582a9353d5e0834e2dfc9fca9aec0`.
+
 English | [中文](windows-development.zh.md)
 
 F304, F305 · D03, D04 · 2026-12-24

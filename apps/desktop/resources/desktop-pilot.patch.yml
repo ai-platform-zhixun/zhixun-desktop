@@ -1,4 +1,4 @@
-# The development desktop uses MiMo by default and also offers the employee LiteLLM gateway.
+# The development desktop uses MiMo by default and also offers OpenCode Go and the employee LiteLLM gateway.
 - id: llm-pi-ai
   config:
     providers:
@@ -18,6 +18,16 @@
           - id: mimo-v2.6-flash
             name: MiMo-V2.6-Flash
             input: [text, image]
+      opencode-go:
+        displayName: OpenCode Go
+        api: openai-completions
+        baseURL: https://opencode.ai/inference/go/openai/v1
+        apiKeyEnv: OPENCODE_API_KEY
+        listModelsWithoutKey: true
+        models:
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            input: [text, image]
       dce-litellm:
         displayName: 企业模型
         api: openai-completions
@@ -36,7 +46,7 @@
     provider: mimo-token-plan
     model: mimo-v2.6-flash
     managedPreferenceFile: selected-model.json
-    managedProviders: [dce-litellm]
+    managedProviders: [dce-litellm, opencode-go]
 - id: agent-preset-registry
   config:
     default: standard

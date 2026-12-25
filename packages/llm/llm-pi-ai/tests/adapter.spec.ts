@@ -211,7 +211,7 @@ describe('PiAiAdapter provider routing', () => {
 
     expect(server.paths).toEqual(['/v1/chat/completions', '/v1/chat/completions'])
     expect(server.headers[0]?.['x-opencode-session']).toBe('opencode-session')
-    expect(server.headers[1]).not.toHaveProperty('x-opencode-session')
+    expect(server.headers[1]?.['x-opencode-session']).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
   })
 
   it('uses a dynamic request effort and reports unsupported efforts before network I/O', async () => {

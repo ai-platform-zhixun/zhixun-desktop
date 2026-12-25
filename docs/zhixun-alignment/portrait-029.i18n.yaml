@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-029.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-029.md
+/desktop-type-sizes-and-hr-profiles-0-1-29:
+  en: dd8347fc3d839a98
+  zh: b26321959928c741
+/desktop-type-sizes-and-hr-profiles-0-1-29/scope-and-acceptance:
+  en: 2d36bc667ad70eac
+  zh: a5dd41cd1ab9b863
+/desktop-type-sizes-and-hr-profiles-0-1-29/development-record:
+  en: ac63a94d09f11554
+  zh: ba9c7e5f6cbe7c90

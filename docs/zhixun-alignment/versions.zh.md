@@ -1,14 +1,34 @@
 # 版本、覆盖范围和未决差异
 
+P15 · K197、K198 · [双概览和九维](portrait-nine.zh.md) · 0.1.39-portraits.5 · 80ec4ff · Windows 综合预览已更新。桌面快捷方式经启动菜单进入组织概览，隔离验收通过全部 44 种页面组合。
+
+P15 · K197 · [员工与组织专项功能栏](portrait-ribbon.zh.md) · Windows 默认预览 0.1.39-portraits.5，插件 80ec4ff 含 7977831。11 个按钮正常亮度，点击不执行操作。未发布。
+
+P15 · K198 · [男、女通用头像和部门照片](portrait-faces.zh.md) · 0.1.37-portraits.4 · e7b5fdb
+
+2026-12-24 · P12 代码知识插件 0.7.4 独立归档通过办公搜索和 Word 上下文复验，详见[记录](../../plugin-project/zx-code-workbench/docs/CODE-WORKBENCH-PRD.md)。本轮综合预览已含 0.7.4，正式预装和员工版本不变。
+
 F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Windows pilot 默认装配九维画像，正式预装不变。
+
+2026-12-24 Windows x64 本地预览 · 桌面 93a92e114，公共插件 1c8a5b5，文档工作台 0.30.21。F296、K194、K195 实测通过。先验独立候选再替换默认程序，SHA256 `03225b61d3ddc1eb9b0bba1a23f3fac6930c68d30733148dfb76998abc7de821`。原 0.30.20 文件摘要 `8634d5dda817a524ee9bb0104690badf1b8c3c581123d6a7ffdaa4208c0ccd0b`，已留存供回滚。对照七个插件，只有办公版本变化。办公首页图片与智询标识逐字节核对，深浅色及返回首页通过。核对三种专业页图标、四个打包标题和退役记忆包禁装。预览数据校验一致。未更改正式预装，未发布。
+
+P07–P10 K194–K195 · [文档工作台 0.30.21 智询标识](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md)。双端首页共享本地图标，编辑器标题由插件构建。升级复验摘要和标题，冻结旧包保留 K162、K163。底座及宿主接口未变。
+
+A09 · C02 · D03 · F298–F301 · H087　[Windows 独立研发包](research-edition.zh.md)　RC2，文档工作台 0.30.20，独立 ZIP，未发布。
+
+P07–P10 K190–K193 · [公共办公 0.30.20 操作权限](../../plugin-project/zx-office/docs/verification/OFFICE-AUTHORITY.md)。只读禁写，原生工具按本轮授权执行。升级复验回放和保存。底座、宿主接口、预装不变，生产待验。
+
+P07 K188、P08 K189 · [公共办公 0.30.19 开发验证](../../plugin-project/zx-office/docs/verification/WORD-FONT-PICKER.md)。Windows 文件框临时置前。明确的选区字体要求直接设置字符格式，原文不变。升级复验取消、选区漂移、修订和另存重开。底座、宿主接口和预装不变，RC2 隔离整机专项通过，生产待验。
+
+P07、P09、U01 · 0.30.18 单用户候选。K184 至 K187 和 H086 记录 Windows 与 Linux x64 引擎、原生程序和 DSH 托管。先校验服务归档，再配置 ZX_OFFICE_BUNDLE 并安装同版 Web 包。桌面预装和底座不变。 [部署设计与验收](../../../../AI_Project/zhixun-plugin/plugins/zx-office/docs/architecture/SINGLE-USER-WEB.md)
 
 [English](versions.md) | 中文
 
-**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
+**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project/zhixun-desktop` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 位于 `D:/AI_Project_Dev/zhixun-desktop-legacy`，只供回滚和对照。
 
-**F296 / F297 · 本机 Windows 预览**　默认包 SHA256 为 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`，旧包为 `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`。底座版本看进程的 FileVersion，设置页显示产品版本 0.1.0。下方 0.2.2-rc.5 记录为历史参照。
+**F296 / F297 · 本机 Windows 预览**　2026-12-24 换位前后，默认目录实际文件均为办公 0.30.20 验收包 `8634d5dda817a524ee9bb0104690badf1b8c3c581123d6a7ffdaa4208c0ccd0b`。两版菜单和隔离启动通过，退出后临时目录已释放。未替换安装包。上次登记的默认包 SHA256 为 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`，旧包为 `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`。底座版本看进程的 FileVersion，设置页显示产品版本 0.1.0。下方 0.2.2-rc.5 记录为历史参照。
 
-**统一台账 · 2026-12-24**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+**统一台账 · 2026-12-24**　63 个主项，590 条明细，936 个双向关联。底座 F001–F305，插件 K001–K197，宿主 H001–H088。原有 512 条、RC2 新增 41 条、公共办公新增 35 条、公共人力新增 2 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
 
 正式预装 0.21.8、RC2 冻结开发 0.30.0 和公共办公开发候选分别核对。 [0.30.16 双端构建](office-dual-0.30.16.zh.md) · [0.30.17 独立构建](office-independent-0.30.17.zh.md) · [验收后清理](office-retention.zh.md)
 

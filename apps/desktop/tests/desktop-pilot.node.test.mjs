@@ -238,7 +238,7 @@ test('the pilot leaves the workspace enabled and defaults to the independent MiM
   }
   assert.deepEqual(entries.get('agent-default-model')?.config, {
     provider: 'mimo-token-plan', model: 'mimo-v2.6-flash', managedPreferenceFile: 'selected-model.json',
-    managedProviders: ['dce-litellm'],
+    managedProviders: ['dce-litellm', 'opencode-go'],
   })
 })
 
@@ -297,7 +297,25 @@ test('the development picker registers LiteLLM alongside the MiMo default', () =
   assert.deepEqual(lite.models.map(model => model.id), ['dsv4', 'qwen3.8-27b', 'qwen35-9b'])
   const defaults = patch.find(entry => entry.id === 'agent-default-model')?.config
   assert.equal(defaults?.provider, 'mimo-token-plan')
-  assert.deepEqual(defaults?.managedProviders, ['dce-litellm'])
+  assert.deepEqual(defaults?.managedProviders, ['dce-litellm', 'opencode-go'])
+})
+
+test('the development picker offers DeepSeek V4.1 Flash over OpenCode Go without changing the default', () => {
+  const source = fileURLToPath(new URL('../resources/desktop-pilot.patch.yml', import.meta.url))
+  const resources = process.env.ZHIXUN_DESKTOP_TEST_RESOURCES
+  for (const file of resources ? [source, join(resources, 'desktop-pilot.patch.yml')] : [source]) {
+    const patch = load(readFileSync(file, 'utf8'))
+    const providers = patch.find(entry => entry.id === 'llm-pi-ai')?.config?.providers
+    assert.deepEqual(providers['opencode-go'], {
+      displayName: 'OpenCode Go', api: 'openai-completions',
+      baseURL: 'https://opencode.ai/inference/go/openai/v1', apiKeyEnv: 'OPENCODE_API_KEY',
+      listModelsWithoutKey: true,
+      models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', input: ['text', 'image'] }],
+    })
+    const defaults = patch.find(entry => entry.id === 'agent-default-model').config
+    assert.deepEqual(defaults.managedProviders, ['dce-litellm', 'opencode-go'])
+    assert.deepEqual([defaults.provider, defaults.model], ['mimo-token-plan', 'mimo-v2.6-flash'])
+  }
 })
 
 test('the internal LiteLLM deployment uses its exact model aliases and the employee Key route', () => {

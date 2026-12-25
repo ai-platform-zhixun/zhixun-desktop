@@ -1,3 +1,11 @@
+export function CodeMark({size=20}:{size?:number}) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" fill="none" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{display:'block'}}>
+    <rect width="20" height="20" rx="4.5" fill="#5555D9"/>
+    <path d="M6 6.8 2.8 10 6 13.2M14 6.8l3.2 3.2-3.2 3.2" stroke="#fff"/>
+    <path d="M11.4 4.8 8.6 15.2" stroke="#82F5EB"/>
+  </svg>
+}
+
 const strokes = {
   file:'M6 3h8l5 5v13H5V3zm8 0v6h5m-9 4-2 2 2 2m4-4 2 2-2 2',
   open:'M3 18V5h7l2 3h7v3M3 19l3-8h16l-3 8Z',

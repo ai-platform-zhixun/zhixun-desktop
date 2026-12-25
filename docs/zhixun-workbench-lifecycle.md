@@ -1,15 +1,53 @@
 # 智询工作台插件接入与生命周期规范
 
+## P01、P12 · K005 代码知识入口
+
+综合预览使用抽屉 0.1.15 和代码知识 0.7.3。抽屉按原面板键显示 20 像素 SVG，备用入口和工作台内部的 CodeMark 由代码插件独立提供。更新时保留工作台 ID 和用户排序。用抽屉的 `npm.cmd run test:sidebar` 复核两种宽度下的图标、开关与卸载，再按[桌面综合预览](zhixun-alignment/windows-development.zh.md)验证实际安装包。底座和宿主接口无变更。
+
 ## P15 人力画像工作台
 
-Windows RC2 的独立候选将 zx-hr-profile 0.1.9 与 dsh-worktable 0.1.14 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
+### K197 · 维度工具栏与分区解读 0.1.14
+
+2026-12-25 · P15、K197。Windows 0.3.0-rc.2 综合开发预览人力画像 0.1.14，桌面基线 6d52c1799，公共插件 eae0731。组织四维 12 个和员工五维 14 个专属工具。按当前可见卡片给出区域短结论、依据和核查建议。独立窗口与综合包深浅主题逐个点击，输入 27 个主问题及九个变体，核对图表、统计子项、跨区域隔离、工时六态、员工切换和传统模式。单元测试 28 项通过。独立 Electron 以 MiMo 通用合成短语验证换图及过期回复，综合包未用密钥。复核八项版本、三轮启动、Word 首页、退役项和预览数据。F303 无底座改动，H089 至 H091 复用本机虚拟连接器，权限和模型边界不变。专属动作和解读使用本地规则。未验证任意自由问法、生产权限及用户模型。未发布。SHA256 ec47761dfb5f290b8d4098715d9ed4626f9d365ebd32edf0dfa3fbcb45afec63。
+
+在原独立装配基础上更新公共插件。regions.ts 定义业务动作与区域，Organization.tsx 实现智询联动。核验脚本 scripts/weknora-desktop.mjs，测试 tests/regions.test.mjs。沿用独立安装的 hr-studio-013.py。回退 0.1.13 不迁移数据。备份 backup/hr-regions-plugin-20261225，详见公共插件 plugins/zx-hr-profile/docs/regions.md。
+
+### K197、H091 · 九维智能画布 0.1.13
+
+2026-12-25 · P15、K197、H089 至 H091。Windows 0.3.0-rc.2 开发预览人力画像 0.1.13，桌面基线 35764513a，公共插件 3a0d827。三级组织和员工检索、九维 27 组的提示词与局部换图、撤销、14 标签交集和专题复算。轮岗 135 人与累计 822 人按期间分列。资格与 360 交集 71 人。仅一个完整周。独立 Electron 验证 1280 与 1680 双主题、逐组追问、SVG 和 TXT 写出，合成通用问题实测 MiMo 学历环图、转表、下班走势和过期响应。综合包无密钥环境验证双主题、工时六态、换人及范围隔离、传统看板、八项版本、Word 首页、智询标识、退役项、三轮启动与本地数据保留。未验证生产身份授权、用户当前模型、系统另存对话框或跨快照迁移。仅本机虚拟快照，未发布。SHA256 b3eb96e024314797cc8d2c59ce7c8c3c17f3a8bc1b5ba0cdf164c90c48c5abcd。
+
+H091 在 H089 的 connection.fetch 路由按互斥的索引、查找词或工号读取专用虚拟快照，18 秒超时。H090 只选择部分组织图表的动作。数据与解读留在本机，切换时清空，失败不补示例。配套连接器 hr-studio-013.py 另装并校验摘要。按顺序部署插件及连接器，再验综合包，回退时配套恢复。公共插件备份 backup/hr-studio-plugin-20261225，详见 plugins/zx-hr-profile/docs/studio.md 及 scripts/verify-studio.mjs、scripts/desktop-test.mjs。
+
+### K197、H090 · 组织子画布 0.1.12
+
+2026-12-24 · P15、K197、H089、H090。Windows 0.3.0-rc.2 开发预览人力画像 0.1.12，桌面基线 ac22def98，公共插件 2d841d0。组织四维的十张子画布支持连续追问、快捷操作和问句胶囊。核对集团学历 594 / 1532、人员状态、测评、两周周二工时和局部切图。独立 Electron 使用固定通用问题实测 MiMo，核对学历环图、转表、下班趋势和过期响应。模型可能返回重复对象，拒绝执行。综合包在无密钥隔离环境实测双主题、三级范围、工时六态、员工演示和传统看板，核对八项版本、Word 首页、智询标识、退役项、三轮启动和替换前后本地数据。未验证用户当前模型配置。仅桌面虚拟快照，未发布。SHA256 c41af5e9d07ba8e0b17229c3a540297ff6c0403275794f1580a9b996b04d2066。
+
+H089 保留 connection.fetch 在 /api/zx-hr-profile/v1 的只读统计。H090 同一路由只接受卡片枚举和最多八个公开词。semantic.ts 调用可选的 agentDefaultModel 与 llm.stream，15 秒超时，切换和停用取消，未配置模型时支持本地词表。canvas.ts 校验图形和动作，数字从当前快照计算。运行 npm test、scripts/verify-canvas-model.mjs 和 scripts/desktop-test.mjs。详见公共插件 plugins/zx-hr-profile/docs/canvas.md。
+
+### K197、H089 · WeKnora 组织画像 0.1.11
+
+2026-12-24 · P15、K197、H089。Windows 0.3.0-rc.2 开发预览更新人力画像 0.1.11。基线 7352d975f，公共插件 9ef81ed。综合包核对八个插件，仅人力画像版本变化。实测 WeKnora 集团、本部及交易部，工时六态、深浅主题、专题隔离、员工演示、传统看板和返回。核对 Word 首页、智询标识、退役项、三轮启动和替换前后本地数据。仅虚拟快照，本机只读，不向员工发布。SHA256 08a8c3cdcb7737584d71d347bf7fc922ed93192146dad4a3650432d6db4edb2f。
+
+宿主通过 connection.fetch 提供 POST /api/zx-hr-profile/v1。只接受固定快照两级以内索引。宿主校验本机单装的 hr-source.py 摘要，使用当前 Windows 用户的内部容器连接。MCP 查询四维，日班只读汇总，凭据不出容器。断开后清空，停用时释放路由。个人仍为独立演示。运行公共插件 scripts/verify-weknora.mjs 与 scripts/desktop-test.mjs，见 plugins/zx-hr-profile/docs/weknora.md。取代下方 0.1.10 的固定组织样本。
+
+### K197 · 组织工时投入 0.1.10
+
+首页直达组织四维或员工五维。概览星光联动智询，详情按维度切换，全部信息通读。仅组织工时投入用组织按钮替代常驻资料栏。工时与打卡分开统计。日趋势、峰值解读、按星期换图、追加作息、交叉分析和本机专题恢复共享视图。看板隐藏所有 AI 控件。主入口仍由 H088 和 K196 提供。工时投入的组织按钮显示业务中心、负责人和团队对比。统计周期仅覆盖 11 个有效记录日和一个完整周。仅在本机保留固定样本的视图选项，员工信息、问句和数据不落盘。恢复默认时保留已保存专题，存储失败时保留当前画布。
+
+公共插件执行 npm.cmd run typecheck、npm.cmd test 和 npm.cmd run pack:release。用 scripts/desktop-test.mjs 传入 RC2、候选程序及实际 SHA256。scripts/hours-desktop.mjs 核对双主题六态、两条操作路径、重开、下钻与看板，见公共仓 plugins/zx-hr-profile/docs/hours.md。桌面 RC2 只更换开发预览，正式安装不变。
+
+2026-12-24 · P15、K197。组织画像的工时投入升级至 0.1.10，配套公共插件 188c697 和桌面基线 17eab57b7。默认画布、峰值解读、热力图、追加作息、与人员配置对比、保存专题并恢复默认均已在 Windows x64 综合预览验证。核对深浅主题、专题重开、九维及看板、智询标识、Word 首页、三次启动、八插件与退役项。相对替换前的 a174f800，代码知识 0.7.3 升到 0.7.4，人力画像 0.1.9 升到 0.1.10，其余六项版本保持一致。旧版程序有回退副本，试用数据逐文件核验一致。只更新本机开发预览，未向员工发布。成品 SHA256 `54cc537afea9722e55fcb6954bd75bfb91e582a9353d5e0834e2dfc9fca9aec0`。
+
+### 装配与既往记录
+
+Windows RC2 的独立候选将 zx-hr-profile 0.1.14 与 dsh-worktable 0.1.15 配套使用。F302 对应直达收起侧栏，F303 对应隔离候选，K196、K197 和 H088 对应抽屉、独立插件与可选注册。插件停用后清理入口。无需其他业务工作台，保留原生侧栏回退。正式预装不变。
 
 从公共仓 plugins/zx-hr-profile 执行 npm.cmd run pack:release。按 Windows 离线构建环境设置依赖后，在桌面仓执行下列命令。验收使用单独的数据目录，保留现有预览。
 
 ```powershell
 $env:DSH_DESKTOP_PLUGINS_MANIFEST=(node --input-type=module -e "import {workbenchManifest} from './scripts/zhixun-workbench-manifest.mjs';await workbenchManifest('zx-hr-profile',true)")+'\plugins.json'
-$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.9.tgz').Path
-$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-019'
+$env:DSH_DESKTOP_HR_ARCHIVE=(Resolve-Path '../zhixun-plugin/plugins/zx-hr-profile/release/zx-hr-profile-0.1.14.tgz').Path
+$env:DSH_DESKTOP_TARGET_BUILD_DIR=Join-Path (Get-Location) 'apps/desktop/.desktop-build/targets/hr-profile-0114'
 $env:DSH_DESKTOP_PILOT_DELIVERY_DIR=Join-Path $env:DSH_DESKTOP_TARGET_BUILD_DIR 'delivery'
 node --import tsx scripts/zhixun-alignment/verify-bundles.mjs --workbench=zx-hr-profile --alone=zx-hr-profile
 pnpm.cmd run package:desktop:win:x64:pilot

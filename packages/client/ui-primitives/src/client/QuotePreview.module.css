@@ -16,7 +16,7 @@
   display: block;
   padding: 8px 10px;
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -40,7 +40,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
 }
 

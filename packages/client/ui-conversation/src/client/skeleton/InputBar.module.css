@@ -54,8 +54,8 @@
   gap: 6px;
   min-height: 32px;
   padding: 4px 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 20px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-xl);
   background: var(--dsw-specific-input-major);
   color: var(--dsw-alias-label-secondary);
   font: inherit;
@@ -65,9 +65,11 @@
   cursor: pointer;
 }
 
-.officeScene:hover:enabled {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
+@media (hover: hover) {
+  .officeScene:hover:enabled {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 .officeScene[aria-pressed="true"] {
@@ -77,7 +79,7 @@
 }
 
 .officeScene:focus-visible {
-  outline: 2px solid currentColor;
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
 
@@ -121,7 +123,7 @@
      mirror, and backdrop all inherit from here, so the three layers stay in
      step); the line height keeps the default 10px leading via the shared px
      delta. */
-  font-size: var(--dsh-content-font-size, 14px);
+  font-size: var(--dsh-content-font-size, 13px);
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
   /* Elevated surface in dark, same as the menus: the draft scrollport inside
      scrolls once the composer hits its height cap, so the thumb takes the l2
@@ -134,7 +136,7 @@
 
 @media (pointer: coarse) {
   .card {
-    font-size: max(16px, var(--dsh-content-font-size, 14px));
+    font-size: max(16px, var(--dsh-content-font-size, 13px));
   }
 }
 
@@ -444,14 +446,17 @@
   cursor: pointer;
 }
 
-.sceneAction:hover,
-.sceneAction:focus-visible {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
+@media (hover: hover) {
+  .sceneAction:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 .sceneAction:focus-visible {
-  outline: 2px solid currentColor;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
 

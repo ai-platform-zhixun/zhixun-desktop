@@ -5,6 +5,11 @@ const {load} = require('js-yaml')
 exports.verifySources = function verifySources(ledger, source, docs = 'docs/zhixun-alignment') {
 const read = name => readFileSync(require('node:path').join(docs,name), 'utf8')
 const rootDir = require('node:path').resolve(execFileSync('git',['rev-parse','--git-common-dir'],{encoding:'utf8'}).trim(),'../..')
+// Historical locators follow the legacy worktree even when RC2 is the primary checkout.
+const legacyTree = execFileSync('git', ['worktree','list','--porcelain','-z'], {encoding:'utf8'})
+  .split('\0\0').map(record => record.split('\0'))
+  .find(fields => fields.includes('branch refs/heads/feat/office-dual-host'))
+  ?.find(field => field.startsWith('worktree '))?.slice('worktree '.length)
 const known = new Set()
 const index = read('product-capabilities.zh.md')
 const rows = ledger.entries
@@ -51,7 +56,7 @@ const unquote = value => {
 const sourceText = (repo, file) => {
   assert.ok(Object.hasOwn(ledger.scopes,repo))
   assert.ok(!/(^\/|\\|:|(^|\/)\.\.(\/|$))/.test(file))
-  const root = realpathSync(resolve(rootDir,ledger.scopes[repo]))
+  const root = realpathSync(repo === 'desktop' && legacyTree ? legacyTree : resolve(rootDir,ledger.scopes[repo]))
   const path = realpathSync(join(root,file))
   const alias = repo==='desktop' && file.startsWith('plugin-project/zx-office/')
   const allowed = alias ? [root,realpathSync(resolve(rootDir,ledger.scopes.plugin,'plugins/zx-office'))] : [root]
@@ -143,13 +148,21 @@ function expand(key, value) {
     actual.push(key+'='+label)
   }
 }
-// F295 is the only extra RC2 overlay entry. Preserve all historical values and their order.
+// RC2 adds F295, F306–F313 and extends F054. Keep checking the rest against the legacy overlay.
 const pilot = load(targetText(overlay))
 const baseline = load(sourceText('desktop',overlay))
 const beforeAnalytics = baseline.findIndex(row => row.id === 'product-analytics')
 assert.ok(beforeAnalytics >= 0, 'Missing pilot analytics anchor')
 baseline.splice(beforeAnalytics, 0, {id: 'remote-config', disabled: true})
-assert.deepEqual(pilot, baseline, 'Unexpected target pilot overlay change beyond F295')
+const go = baseline.find(entry => entry.id === 'llm-pi-ai').config.providers
+assert.ok(!Object.hasOwn(go, 'opencode-go'), 'Review F306–F313 if the historical provider list changes')
+go['opencode-go'] = {
+  displayName: 'OpenCode Go', api: 'openai-completions', baseURL: 'https://opencode.ai/inference/go/openai/v1',
+  apiKeyEnv: 'OPENCODE_API_KEY', listModelsWithoutKey: true,
+  models: [{id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', input: ['text', 'image']}],
+}
+baseline.find(entry => entry.id === 'agent-default-model').config.managedProviders.push('opencode-go')
+assert.deepEqual(pilot, baseline, 'Unexpected target pilot overlay change beyond F295, F054 and F306–F313')
 for (const {id,...fields} of pilot) expand(id,fields)
 const documented = [...details.values()].filter(d=>d.file===overlay).map(d=>d.term)
 assert.ok(JSON.stringify(actual.sort())===JSON.stringify(documented.sort()),'Check pilot overlay fields locally')

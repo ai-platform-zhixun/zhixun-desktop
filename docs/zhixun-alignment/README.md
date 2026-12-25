@@ -1,14 +1,56 @@
 # Zhixun customizations
 
+C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
+
+P15 · [HR briefings by dimension](portrait-brief.md) 0.1.39 bundled skills 8c293a8 · 0.1.38 · 54c9c43 local demo. · 4e70e89 + aee1a0f
+
+P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.
+
+P15 · K198 · [Shared icons and department photos](portrait-faces.md) · 0.1.37-portraits.4 · e7b5fdb
+
+P15 · [Scope and reading checks](portrait-037.md) [0.1.39 overviews and nine dimensions](portrait-nine.md) · 80ec4ff reuses K198 portraits. See layered-check.mjs. · 0.1.37 · 8b92499
+
+P15 · [Three-paragraph readings](portrait-sections.md) 0.1.37-sections.1 independent candidate. · c4b5ab3
+
+P15 · [Assignments and development](portrait-decision.md) 0.1.37-decision.1 independent candidate. · 1560905
+
+P15 · [Layered profiles and fixed snapshots](portrait-036.md) · 0.1.36 · 7fa1391
+
+[P15 Advisory wording](portrait-advisory.md) · Windows standalone candidate 1f44441.
+
+[P15 Organization startup 0.1.35](portrait-035.md) · d0c303c
+
+[P15 People Insights examples 0.1.34](portrait-034.md) · Standalone Windows candidate 3a8e5d4.
+
+[P15 People Insights reading guides 0.1.33](portrait-033.md) · Standalone Windows candidate f9856c8.
+
+[P15 Organization network 0.1.32](portrait-032.md) · 0ebbb80
+
+[P15 Nine People Insights methods 0.1.31](portrait-031.md) · Standalone Windows candidate 2470be3.
+
+[People Insights 0.1.30 readings](portrait-030.md) · Shared plugin 57e176e, standalone Windows candidate. Default preview unchanged.
+
 F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+
+[P15 People Insights](plugin-capabilities.md) is included in the combined Windows RC2 preview.
+
+P07–P10 K194–K195 · [Zhixun branding in Office 0.30.21](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md). Both clients share a local home mark. Recheck the digest and editor titles on upgrades. K162 and K163 remain for frozen archives. Base and host APIs are unchanged.
+
+A09 · C02 · D03 · F298–F301 · H087　[Standalone Windows research edition](research-edition.md)　Skip opens the local workspace. Set the model in model.json.
+
+P07–P10 K190–K193 · [Document workbench 0.30.20 authorization and result checks](office-authority-0.30.20.md). Now active in the local RC2 default preview. Preinstalled versions are unchanged.
+
+P07 K188 and P08 K189 · [Word 0.30.19 selection formatting and Windows file picker ledger](office-word-0.30.19.md). Isolated candidate only. Preinstalled versions are unchanged.
+
+P07, P09, U01 · Single-user candidate 0.30.18. K184 through K187 and H086 cover Windows and Linux x64 engines, native programs and DSH lifecycle. Verify the archive, configure ZX_OFFICE_BUNDLE and install the matching Web package. Desktop preinstallation and base are unchanged. [Deployment and acceptance](../../../../AI_Project/zhixun-plugin/plugins/zx-office/docs/architecture/SINGLE-USER-WEB.md)
 
 English | [中文](README.zh.md)
 
-**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
+**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project/zhixun-desktop` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 at `D:/AI_Project_Dev/zhixun-desktop-legacy` for rollback and comparison only.
 
 The desktop shortcut `DCE SUPER HARNESS` runs `preview.cmd --menu` in a normal window. Enter or 1 starts the new Windows Desktop client. Option 2 requires RESET to back up and clear preview data before launch. Option 0 cancels. Use `preview.cmd --direct` only to skip the menu explicitly. To compare versions, exit fully, open `智询 0.2.2-rc.5 回滚与对照` and choose 1. Exit again, open the default shortcut and press Enter to return to RC2. Each checkout has its own `dist/dce-super-harness/preview/local-data`. Old sessions, settings and employee keys are not copied automatically.
 
-**Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-25**  63 parents, 594 details and 940 links. Base F001–F305, plugins K001–K198, host H001–H091. The 512 original rows are joined by 41 RC2, 35 Office and 6 shared HR additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
 

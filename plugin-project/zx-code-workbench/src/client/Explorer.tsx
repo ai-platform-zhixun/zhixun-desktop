@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import type {CodeSymbol} from '../shared/contracts.ts'
 import type {Exchange,Explorer,ProjectChoice} from '../shared/workbench.ts'
-import {Icon} from './Icon.tsx'
+import {CodeMark,Icon} from './Icon.tsx'
 
 export type Picker=(slot:string,props:object)=>ReactNode
 
@@ -31,7 +31,7 @@ export function RepositoryHome({projects,connect,picker,select,back,exchange,loa
   return <div className="cx-home">
     <button className="cx-return" aria-label="返回智询会话" onClick={back}><Icon name="back"/></button>
     <section className="cx-landing">
-      <div className="cx-sign"><Icon name="ai" size={14}/>智询 · 代码知识</div>
+      <div className="cx-sign"><CodeMark size={18}/>智询 · 代码知识</div>
       <h1>选择仓库</h1>
       <p>选择一个已索引仓库开始探索，或分析一个新仓库。</p>
       {!loaded&&!error&&<p role="status">正在读取项目列表</p>}

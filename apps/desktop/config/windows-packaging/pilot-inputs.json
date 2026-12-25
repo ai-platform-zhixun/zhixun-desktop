@@ -1,5 +1,6 @@
 {
   "sha256": {
+    "dsh-worktable-0.1.15.tgz": "84b28e40de4bf92c1372f819a7eeef3c66f84ea02fb6332b2fc4ece8b5b408b6",
     "dsh-worktable-0.1.14.tgz": "185e9692d73474bc2e7534544a60785a859ff7e41801eec6028ac43df910c377",
     "zhixun_sidebar-0.1.3.tgz": "6aec685d967c1233d0d431052171aa2735db8f7bbb31fa3be17c2b3b6a91043f",
     "dsh-market-pro-0.1.1.tgz": "a6fa2fa89132a5cbe564617692fb9bf46df94a72a1aa7061fec9a3d3fec3a5ff",
@@ -16,6 +17,7 @@
     "zx-office@0.21.8": "0.30.0"
   },
   "candidates": {
+    "dsh-worktable@0.1.15": "dsh-worktable-0.1.15.tgz",
     "dsh-worktable@0.1.14": "dsh-worktable-0.1.14.tgz",
     "zhixun_sidebar@0.1.3": "zhixun_sidebar-0.1.3.tgz",
     "@michengai/dsh-skills-manager@0.1.0": "michengai-dsh-skills-manager-0.1.0.tgz",

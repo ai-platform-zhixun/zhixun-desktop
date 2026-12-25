@@ -5,15 +5,17 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readFile } from 'node:fs/promises'
 
-const [sandbox, desktop, server] = process.argv.slice(2)
+const [sandbox] = process.argv.slice(2)
 assert.equal(sandbox, process.cwd())
+const names = ['zhixun-desktop','zhixun-server','zx-office']
+const roots = names.map(name=>resolve(sandbox,'sources',name))
 const {apply} = await import(pathToFileURL(resolve(sandbox,'dist/index.js')))
 let handle, cleanup
 apply({
   get: () => ({fetch:{register(route){handle=route.fetch; return async()=>{} }}}),
   logger:{warn:console.warn},
   effect(start){cleanup=start()},
-},{projects:[desktop,server],storageDir:resolve(sandbox,'knowledge')})
+},{projects:roots,storageDir:resolve(sandbox,'knowledge')})
 async function send(body) {
   const response=await handle(new Request('http://localhost/',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
@@ -25,9 +27,7 @@ async function send(body) {
 const cases = [
   [
     ['从对话历史找回以前做的图，在哪里校验修订号？','visual-history','loadSessionWorkbench'],
-    ['Excel 和 PPT 的文件名怎么搜索？','office-search','conversationHistory'],
-    ['Word 长对话如何保留上下文？','word-history','editorHistory'],
-    ['工作台抽屉怎么固定入口？','drawer','pin'],
+    ['工作台抽屉怎么固定入口？','drawer','move'],
     ['桌面端强制更新策略','desktop-policy','resolveDesktopPolicyConfig'],
     ['会话状态与未读提醒','session-status','publishStatus'],
   ],
@@ -37,10 +37,15 @@ const cases = [
     ['MCP 目录从哪里读取？','resource','resourceCatalog'],
     ['客户端版本与更新','updates','softwareClient'],
   ],
+  [
+    ['Excel 和 PPT 的文件名怎么搜索？','office-search','conversationHistory'],
+    ['Word 长对话如何保留上下文？','word-history','editorHistory'],
+  ],
 ]
 try {
   const {projects}=await send({action:'projects'})
-  assert.equal(projects.length,2)
+  assert.deepEqual(projects.map(p=>p.name),names)
+  assert.equal(new Set(projects.map(p=>p.id)).size,names.length)
   for (const [i,{id:projectId,name}] of projects.entries()) {
     const start=Date.now()
     const initial=await send({action:'status',projectId})
@@ -60,7 +65,7 @@ try {
       assert.equal(result.candidates[0].name,symbol)
       const {uid,relativePath,startLine,endLine}=result.candidates[0]
       const inspected=await send({action:'inspect',uid,projectId,generation:info.generation,depth:1,direction:'both'})
-      const code=await readFile(resolve(i===0?desktop:server,relativePath),'utf8')
+      const code=await readFile(resolve(roots[i],relativePath),'utf8')
       assert.equal(inspected.source.text,code.split(/\r?\n/).slice(startLine-1,Math.min(endLine,startLine+45)).join('\n'))
       const cli=JSON.parse(execFileSync(process.execPath,['scripts/query.mjs',info.knowledgeDir,uid],{encoding:'utf8'}))
       assert.equal(cli.generation,info.generation)
@@ -71,6 +76,12 @@ try {
       assert.equal(chain.at(-1).uid,uid)
       for(let j=1;j<chain.length;j++){
         assert.equal(impact.callers.find(c=>c.symbol.uid===chain[j-1].uid)?.next,chain[j].uid)
+      }
+      if(key==='office-search'){
+        const [entry,matcher]=result.topic.evidence
+        assert.deepEqual([entry.relativePath,matcher.relativePath,matcher.name],
+          ['src/conversation-history.ts','src/history-match.ts','match'])
+        assert.ok(inspected.graph.edges.some(e=>e.sourceUid===entry.uid && e.targetUid===matcher.uid))
       }
       if(key==='visual-history'){
         const binding={action:'search',projectId,generation:info.generation,uid}
@@ -87,7 +98,7 @@ try {
       assert(inspected.background.nodes.length<=520)
       console.log('PASS',key,relativePath,startLine,endLine)
     }
-    await verifyDefinitions(i, i===0 ? desktop : server, (question,module)=>send({action:'search',question,projectId,module}))
+    await verifyDefinitions(i, roots[i], (question,module)=>send({action:'search',question,projectId,module}))
     if (i===0) {
       for (const question of ['工作台抽屉的背景色是什么？','对话历史怎么找回之前编辑的文档？']) {
         const result=await send({action:'search',projectId,question})

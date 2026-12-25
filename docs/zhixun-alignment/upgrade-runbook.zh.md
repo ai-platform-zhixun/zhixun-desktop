@@ -1,14 +1,22 @@
 # 升级前复核
 
+P07–P10 K194–K195 · [文档工作台 0.30.21 智询标识](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md)。双端首页共享本地图标，编辑器标题由插件构建。升级复验摘要和标题，冻结旧包保留 K162、K163。底座及宿主接口未变。
+
+A09 · C02 · D03 · F298–F301 · H087　[Windows 独立研发包](research-edition.zh.md)　只向研发包迁移。复验空配置、修改后重启和员工版隔离。
+
+P07–P10 K190–K193 · [公共办公 0.30.20 操作权限](../../plugin-project/zx-office/docs/verification/OFFICE-AUTHORITY.md)。只读禁写，原生工具按本轮授权执行。升级复验回放和保存。底座、宿主接口、预装不变，生产待验。
+
+P07 K188、P08 K189 · [公共办公 0.30.19 开发验证](../../plugin-project/zx-office/docs/verification/WORD-FONT-PICKER.md)。Windows 文件框临时置前。明确的选区字体要求直接设置字符格式，原文不变。升级复验取消、选区漂移、修订和另存重开。底座、宿主接口和预装不变，RC2 隔离整机专项通过，生产待验。
+
 [English](upgrade-runbook.md) | 中文
 
 **F297 · K183 · H077 · H085**  桌面禁止回装记忆主包、运行时来源、文档来源和默认三层策略。运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs` 核对三类清单。设置 ZHIXUN_DESKTOP_TEST_RESOURCES 指向成品 resources 后重跑，核对应用归档、运行时和本地市场。旧清单或重命名的禁装包须失败。用空配置和原有配置验收两处入口消失、新会话不注入记忆、历史会话可续聊及本地数据保持不变。
 
-**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
+**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project/zhixun-desktop` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 位于 `D:/AI_Project_Dev/zhixun-desktop-legacy`，只供回滚和对照。
 
 桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式并按回车返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
 
-**统一台账 · 2026-12-24**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+**统一台账 · 2026-12-24**　62 个主项，583 条明细，925 个双向关联。底座 F001–F301，插件 K001–K195，宿主 H001–H087。原有 512 条、RC2 新增 36 条、公共办公新增 35 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
 
 先导出升级前清单，再对照新原版。逐行决定原生等价、重放配置、迁移修改、重装插件、适配接口或退役，并在继承列写明原因。检查每条明细的自动化目标和相关用例。缺用例的项保留待验状态。最后按原用户场景复测，区分预装包、候选包和实际运行环境。下文是首次升级的历史步骤。
 

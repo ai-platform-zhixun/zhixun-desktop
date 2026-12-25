@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-decision.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-decision.md
+/p15-work-assignments-and-staff-development:
+  en: 8627b7501e39c0fa
+  zh: f05272a3b8f56966
+/p15-work-assignments-and-staff-development/implementation-and-upgrade:
+  en: 5f480e027acb1ce6
+  zh: eca95bc020dd86bd
+/p15-work-assignments-and-staff-development/verification:
+  en: 87675208d6417ad1
+  zh: d216c55b3e0ac9ea

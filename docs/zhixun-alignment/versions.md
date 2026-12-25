@@ -1,14 +1,34 @@
 # Versions, coverage and open discrepancies
 
+P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
+
+P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.
+
+P15 · K198 · [Shared icons and department photos](portrait-faces.md) · 0.1.37-portraits.4 · e7b5fdb
+
+2026-12-24 · P12 Code Knowledge 0.7.4 passed the standalone archive checks for Office search and Word context. See [results](../../plugin-project/zx-code-workbench/docs/CODE-WORKBENCH-PRD.md). The integrated desktop preview now contains 0.7.4. The standard preset and employee release are unchanged.
+
 F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+
+2026-12-24 Windows x64 local preview · Desktop 93a92e114 and plugin 1c8a5b5, Office 0.30.21. F296, K194 and K195 passed. Tested the isolated candidate before replacing the default executable. SHA256 `03225b61d3ddc1eb9b0bba1a23f3fac6930c68d30733148dfb76998abc7de821`. Retained 0.30.20 with digest `8634d5dda817a524ee9bb0104690badf1b8c3c581123d6a7ffdaa4208c0ccd0b` for rollback. Only Office changed version among the seven plugins. Verified the exact home mark, both themes, return navigation, three file type icons, four packaged page titles and the retired memory package exclusion. Preview data hashes matched. Standard preinstallation and releases are unchanged.
+
+P07–P10 K194–K195 · [Zhixun branding in Office 0.30.21](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md). Both clients share a local home mark. Recheck the digest and editor titles on upgrades. K162 and K163 remain for frozen archives. Base and host APIs are unchanged.
+
+A09 · C02 · D03 · F298–F301 · H087　[Standalone Windows research edition](research-edition.md)　RC2, Office 0.30.20, standalone ZIP, unpublished.
+
+P07–P10 K190–K193 · [Office 0.30.20 operation permissions](../../plugin-project/zx-office/docs/verification/OFFICE-AUTHORITY.md). Read requests deny writes. Preserve native tools and per-run checks on upgrade. Verify replay and saving. Base, host API and preinstall unchanged. Production pending.
+
+P07 K188 and P08 K189 · [Office 0.30.19 development checks](../../plugin-project/zx-office/docs/verification/WORD-FONT-PICKER.md). Windows raises the native picker briefly. Explicit font requests change only the selected runs. Retest cancellation, stale ranges, tracking and reopening after upgrades. No base, host API or preinstall changes. Focused RC2 preview checks passed. Production remains open.
+
+P07, P09, U01 · Single-user candidate 0.30.18. K184 through K187 and H086 cover Windows and Linux x64 engines, native programs and DSH lifecycle. Verify the archive, configure ZX_OFFICE_BUNDLE and install the matching Web package. Desktop preinstallation and base are unchanged. [Deployment and acceptance](../../../../AI_Project/zhixun-plugin/plugins/zx-office/docs/architecture/SINGLE-USER-WEB.md)
 
 English | [中文](versions.zh.md)
 
-**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project_Dev/zhixun-desktop-rebuild` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 for rollback and comparison only.
+**Desktop development and default preview**  Since 2026-12-23, use `D:/AI_Project/zhixun-desktop` on `upgrade/desktop-web-rc2-20261222` for DSH 0.3.0-rc.2. Keep 0.2.2-rc.5 at `D:/AI_Project_Dev/zhixun-desktop-legacy` for rollback and comparison only.
 
-**F296 / F297 · Local Windows preview**  Default package SHA256 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`, rollback `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`. Process FileVersion identifies the base. Settings shows product version 0.1.0. The 0.2.2-rc.5 entries below are historical.
+**F296 / F297 · Local Windows preview**  Before and after the 2026-12-24 move, the default directory held the Office 0.30.20 acceptance package `8634d5dda817a524ee9bb0104690badf1b8c3c581123d6a7ffdaa4208c0ccd0b`. Both menus and isolated launches passed. Temporary directories were released on exit. Neither package was replaced. Previously recorded default SHA256 `9a0ab9c9c4981698d8e2e94d64ee4b63738e292dae1ce9a66c375f8152d3cc5d`, rollback `23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c`. Process FileVersion identifies the base. Settings shows product version 0.1.0. The 0.2.2-rc.5 entries below are historical.
 
-**Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-24**  63 parents, 590 details and 936 links. Base F001–F305, plugins K001–K197, host H001–H088. The 512 original rows are joined by 41 RC2, 35 Office and 2 shared HR additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 Review the 0.21.8 preload, frozen RC2 development package 0.30.0 and shared Office candidates separately. [0.30.16 paired builds](office-dual-0.30.16.md) · [0.30.17 independent builds](office-independent-0.30.17.md) · [Post-test retention](office-retention.md)
 

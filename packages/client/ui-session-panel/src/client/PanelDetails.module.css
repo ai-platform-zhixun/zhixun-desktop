@@ -11,7 +11,7 @@
 
 .title {
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
   overflow-wrap: anywhere;
 }
