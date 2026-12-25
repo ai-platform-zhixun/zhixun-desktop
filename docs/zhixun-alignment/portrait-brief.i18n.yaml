@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-brief.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-brief.md
+/p15-hr-briefings-by-dimension:
+  en: 9411c6b6c0b9e0b1
+  zh: 9b9aa31745bdcf68
+/p15-hr-briefings-by-dimension/assessment-and-evidence:
+  en: 1df2c1685e129593
+  zh: 8787729233eeee1b
+/p15-hr-briefings-by-dimension/0-1-39-bundled-skills:
+  en: 73cb09b774c1a026
+  zh: be30d90c4ee2f5cd
