@@ -30,3 +30,5 @@ Use the system SDK when available. Offline machines can configure an absolute of
 ## Windows verification
 
 2026-12-25 · Windows x64 checkout bdf6c0da6 based on desktop main f56b701f0, shared plugin 80ec4ff. The normal root command built eight plugins. All 11 gates passed. Installer SHA256 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`. Verified packaged versions, code digests, 21 resources and retired plugin exclusion. The isolated desktop passed branding, three Office home screens, both roles for both levels on two overviews and nine dimensions (44 combinations), readings, six department portraits, department hours and return to the roster. The generic avatar path passed manifest assembly for eight plugins only. Build host Node 24.22.2 emitted an engine warning. Packaged runtime 24.22.3. The active binary and data were preserved. No business data, online model or Linux checks. Unreleased.
+
+[Local HR data in 0.1.49](portrait-local-data.md) supplies the current integrated candidate. The launcher detects the shared plugin data directory. The archive contains its README.

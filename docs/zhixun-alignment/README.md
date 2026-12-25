@@ -1,5 +1,7 @@
 # Zhixun customizations
 
+P15 · [Local files 0.1.49](portrait-local-data.md)
+
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
 
 P15 · K200 · [Standalone insights](portrait-insight.md) · 0.1.48 · 27408ab

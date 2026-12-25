@@ -12,14 +12,15 @@ void test('F296 linked preview uses local delivery and respects explicit setting
   try {
     const checkout = join(root, 'new checkout')
     const server = join(root, 'workspace', 'zhixun-server')
+    const data = join(root, 'workspace', 'zhixun-plugin', 'plugins', 'zx-hr-profile', 'data')
     const key = join(server, '.local', 'market-dev', 'development-signing-public-key.pem')
     const gitDir = join(root, 'workspace', 'desktop', '.git')
     const env = Object.fromEntries(Object.entries(process.env)
-      .filter(([name]) => !/^(GIT_|ZHIXUN_MARKET_|ZX_CODE_WORKBENCH_REPO$)/i.test(name)))
+      .filter(([name]) => !/^(GIT_|ZHIXUN_MARKET_|ZHIXUN_HR_DATA_DIR$|ZX_CODE_WORKBENCH_REPO$)/i.test(name)))
     mkdirSync(dirname(gitDir), { recursive: true })
     execFileSync('git', ['init', '-q', '--separate-git-dir', gitDir, checkout], { env, windowsHide: true })
     const installer = join(checkout, 'dist', 'dce-super-harness', 'DCE SUPER HARNESS.exe')
-    for (const file of [join(server, 'src', 'server.ts'), key, installer]) {
+    for (const file of [join(server, 'src', 'server.ts'), join(data, 'hr-profile.duckdb'), key, installer]) {
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, '')
     }
@@ -30,6 +31,7 @@ void test('F296 linked preview uses local delivery and respects explicit setting
       '@echo off',
       'echo repo=%ZX_CODE_WORKBENCH_REPO%',
       'echo key=%ZHIXUN_MARKET_PUBLIC_KEY_FILE%',
+      'echo data=%ZHIXUN_HR_DATA_DIR%',
       'echo args=%*',
       'exit /b 0',
     ].join('\r\n'))
@@ -38,13 +40,15 @@ void test('F296 linked preview uses local delivery and respects explicit setting
         cwd: checkout, env: { ...env, ...overrides }, windowsHide: true, encoding: 'utf8',
       }).trim().split(/\r?\n/)
     assert.deepEqual(run(['--direct'], {}), [
-      'repo=' + server, 'key=' + key, 'args=--installer "' + installer + '"',
+      'repo=' + server, 'key=' + key, 'data=' + data, 'args=--installer "' + installer + '"',
     ])
     assert.deepEqual(run(['--menu'], {}), [
-      'repo=' + server, 'key=' + key, 'args=--menu --installer "' + installer + '"',
+      'repo=' + server, 'key=' + key, 'data=' + data, 'args=--menu --installer "' + installer + '"',
     ])
-    assert.deepEqual(run([], { ZX_CODE_WORKBENCH_REPO: 'selected', ZHIXUN_MARKET_URL: 'http://localhost' }), [
-      'repo=selected', 'key=', 'args=--menu --installer "' + installer + '"',
+    const selectedData = join(root, 'selected HR data')
+    assert.deepEqual(run([], { ZX_CODE_WORKBENCH_REPO: 'selected', ZHIXUN_MARKET_URL: 'http://localhost',
+      ZHIXUN_HR_DATA_DIR: selectedData }), [
+      'repo=selected', 'key=', 'data=' + selectedData, 'args=--menu --installer "' + installer + '"',
     ])
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 4 })

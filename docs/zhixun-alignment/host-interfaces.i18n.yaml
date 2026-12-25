@@ -6,35 +6,35 @@
   en: 15c172bbe26aad8a
   zh: 4c3de362bec516b5
 /host-interfaces/startup-identity-and-models:
-  en: 801dac1dbf0665cb
-  zh: 513324f6caa121eb
+  en: 6448b9a906b5ef93
+  zh: fdd003b7a0928e32
 /host-interfaces/conversations-and-file-history:
-  en: 557ce5172d569f61
-  zh: ec12b2ec8fba8f09
+  en: 9e25cf29399bda69
+  zh: 491a37d1c394ffc4
 /host-interfaces/panels-drawer-and-standalone-access:
-  en: 55515ffa98b62a42
-  zh: a50714aedd5f3bc3
+  en: bc5fa5409ca75a14
+  zh: 38f9916ac4495227
 /host-interfaces/sidebar-skills-and-memory:
-  en: 475e7993fb42120a
-  zh: dc0bf616c2c07f06
+  en: 055ca9b72df8fad9
+  zh: b10c4b2fedf3f243
 /host-interfaces/file-actions-and-office-runtime:
-  en: c07946c837ac5664
-  zh: c08a62dd28d15286
+  en: 9df58cd910330c3d
+  zh: 239130dcccc5a652
 /host-interfaces/specialist-workbenches:
-  en: 2ad773e0f520ea09
-  zh: b70d4603bd5f54d0
+  en: 9e8a2b9e56f5efbd
+  zh: 847ebd8915826ff6
 /host-interfaces/updates-leases-and-administration:
-  en: 3f47ea5ac454f7a5
-  zh: ab6986d2047229f6
+  en: 5ec275bf3444c012
+  zh: 682366d8e2dc6f27
 /host-interfaces/enterprise-market-catalogservice:
-  en: 56bb33a764be5de3
-  zh: 7c7b0ca1be61306f
+  en: 908822ce43ff6ad7
+  zh: f86e21e2bb32636a
 /host-interfaces/web-application-and-sdk:
-  en: c4e8b4b84ddb556f
-  zh: 1c973be8adc6d502
+  en: f1b414a563ca0d50
+  zh: f1b0feb6ebfcb846
 /host-interfaces/protocols-and-pending-work:
-  en: 7117d24c6f493dfe
-  zh: de67af6c3bc0577b
+  en: 2cae01c04df79a5b
+  zh: 782aad5d4f329b5e
 /host-interfaces/shared-office-development-changes:
-  en: 7136cd051eeb2ba1
-  zh: 92d352aeded57aa9
+  en: 55617f845f99b404
+  zh: 332c2e56e606942a

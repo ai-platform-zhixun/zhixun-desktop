@@ -18,6 +18,11 @@ if not exist "%server_root%\." if exist "%~dp0.git" if not exist "%~dp0.git\HEAD
 )
 if not defined ZX_CODE_WORKBENCH_REPO if exist "%server_root%\src\server.ts" for %%I in ("%server_root%") do set "ZX_CODE_WORKBENCH_REPO=%%~fI"
 
+rem The development snapshot stays beside the shared plugin source.
+if not defined ZHIXUN_HR_DATA_DIR for %%I in ("%server_root%\..\zhixun-plugin\plugins\zx-hr-profile\data") do (
+  if exist "%%~fI\hr-profile.duckdb" set "ZHIXUN_HR_DATA_DIR=%%~fI"
+)
+
 rem Use the sibling development market only when no explicit market configuration is set.
 if defined ZHIXUN_MARKET_URL goto launch
 if defined ZHIXUN_MARKET_TOKEN goto launch
