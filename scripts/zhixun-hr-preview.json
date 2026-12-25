@@ -1,0 +1,55 @@
+{
+  "source": "80ec4ff57a2dd1e8f44330368915ab2a8f47a9f6",
+  "views": [
+    "组织概览",
+    "组织结构",
+    "人员配置",
+    "组织能力",
+    "工时投入",
+    "员工概览",
+    "基本信息",
+    "关键历练",
+    "能力素质",
+    "成就信息",
+    "工作投入"
+  ],
+  "skills": {
+    "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
+    "skills/hr-competency/references/examples.md": "b2aae1952f976e1ced89df39f2c28989ba6b77892404bd29848c2495b8195de3",
+    "skills/hr-contribution/references/examples.md": "df9ee12a7cb19673fc8224b513a1053d237525bdb72c4143cc3c261e3531da94",
+    "skills/hr-effort/references/examples.md": "67b0ba021171ae104f65c770d8ea6c7959703da030b65fa75f8438edac92e06a",
+    "skills/hr-org-capability/references/examples.md": "0102e22a8ace9d6e409f515409dfc802a2bdef7dc14de00aa0db337e3aa981a0",
+    "skills/hr-org-hours/references/examples.md": "c96a93d6db5c0dfb577047c414eef261c19822f1d09f1e2ec4d301d4195f7309",
+    "skills/hr-position/references/examples.md": "791295bb1dfec815831db1b5c12667dd4bc3ae6b635decd43fd69fbb6dc09161",
+    "skills/hr-staffing/references/examples.md": "95abcb336e6d758cdb8e8279f63a16f50d78e6630bc55b7dcdd0de7dc9fbd33d",
+    "skills/hr-structure/references/examples.md": "b840b858795c5aeed02ff9050f045f5b756a43fdc8a6a0972e974f97e62a1b90",
+    "skills/hr-career/SKILL.md": "6df174d6d9b4f53f3c1bed24818890563c387b8588d97e85405da19c859ea2d1",
+    "skills/hr-competency/SKILL.md": "658de851eb60254f1445d9449614d469d9d72d38287489218af9b3e689a0cb71",
+    "skills/hr-contribution/SKILL.md": "ffee0d4b5f1687555b94112879531305362a49c1b7049bbc469d3fa663b05291",
+    "skills/hr-effort/SKILL.md": "076f2065f3acdc1d5d3cd28dc9421d0baf0b169e9c4c903410e7c55d4f8bf1a3",
+    "skills/hr-employee/SKILL.md": "69ea0b258c0fddac39b23f916b77ca28f8c2937e27ae5bae19a170c1b2d4898a",
+    "skills/hr-org-capability/SKILL.md": "9ac3c92235aa95eaeaff7b13ea18f302bdd7314780e3d34bf419d7191fa46fed",
+    "skills/hr-org-hours/SKILL.md": "8a622fe512a3c229e2123440fdc1108a9304ee951a571b7359598fca0523d031",
+    "skills/hr-organization/SKILL.md": "f635a903a158be45b4a821440580ce0a9a582486a74f784506920867d9231e6d",
+    "skills/hr-position/SKILL.md": "7842cfaf2d934fc8f317bcccc4fc17f1c7ae653ab1a5d2b1b96c8add855e1ff0",
+    "skills/hr-staffing/SKILL.md": "da85f2a3be9ee886303ec87781beba7618d3481bcd6318262448a935386fa358",
+    "skills/hr-structure/SKILL.md": "7766a02bdeeaf2543ee8e0ab9f6e95233b3713707d5879992b8cfafd3935a065",
+    "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
+  },
+  "basic": {
+    "version": "0.1.39",
+    "sha256": "7b8b9723a1696d9d324b1660f9dc7daff0b722d12f73e31934c09a3f5adda47f",
+    "files": {
+      "dist/client.js": "59e305d79c44deef803ef5c8112595a7e6b2d2b2cbb13b27e74c362b53877031",
+      "dist/index.js": "08f234dd66440fbf0e2497d249d95569740cf50c6f8ca53fbdff9adea3f20fba"
+    }
+  },
+  "portraits": {
+    "version": "0.1.39-portraits.5",
+    "sha256": "b5d216731ed297c5b685527cdf790d17c9b8296ab91649c684c84a05888a6176",
+    "files": {
+      "dist/client.js": "9e8f3dca48419d65f864c95b8d27bcdc1f5da7a5b8e3d630257a52fb60706e4e",
+      "dist/index.js": "08f234dd66440fbf0e2497d249d95569740cf50c6f8ca53fbdff9adea3f20fba"
+    }
+  }
+}

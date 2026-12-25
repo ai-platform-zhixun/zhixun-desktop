@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for portrait-pack.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-pack.md
+/p15-windows-packaging-for-nine-hr-dimensions:
+  en: 58d02bcb9b4c3a86
+  zh: 4cb69c8ae7ac37e7
+/p15-windows-packaging-for-nine-hr-dimensions/requirements:
+  en: 1f4faec856f62a17
+  zh: 5bc5dbbb1361b023
+/p15-windows-packaging-for-nine-hr-dimensions/design:
+  en: f8ac635acdc74c5f
+  zh: 18a1acf046580e34
+/p15-windows-packaging-for-nine-hr-dimensions/implementation-and-tests:
+  en: 98a12785a9c7e30a
+  zh: e343a006188b4ef9
