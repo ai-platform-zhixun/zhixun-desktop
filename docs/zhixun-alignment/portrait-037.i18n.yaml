@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for portrait-037.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-037.md
+/p15-scope-and-skill-checks-0-1-37:
+  en: 789852f42a2a0ed5
+  zh: ceffb1da2ac26581
+/p15-scope-and-skill-checks-0-1-37/0-1-38-organization-overview-sample:
+  en: f251061a32903902
+  zh: c835ac9519e93af6
+/p15-scope-and-skill-checks-0-1-37/0-1-38-existing-canvas-and-offline-preview:
+  en: 2ee035d59d419f30
+  zh: 7dcebe20f642f1bb
+/p15-scope-and-skill-checks-0-1-37/behavior-and-upgrade:
+  en: 850d4dbee2dc9707
+  zh: bd5535fe2af31d21
+/p15-scope-and-skill-checks-0-1-37/verification:
+  en: da7861aeb22e1838
+  zh: 81e17d8bfe9b7e2d
