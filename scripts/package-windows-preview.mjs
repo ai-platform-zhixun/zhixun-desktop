@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { prepareDevelopmentPreview } from './zhixun-development-preview.mjs'
 
 const root = resolve(import.meta.dirname, '..')
@@ -90,6 +90,25 @@ export async function verifyInstaller(installer, entry) {
   }
 }
 
+
+// An optional machine setting for offline SDKs. No absolute workstation paths go into Git.
+export function localTools(env, directory = builds) {
+  const config = join(directory, 'windows-offline-tools.json')
+  if (!existsSync(config) || env.DOTNET_ROOT) return {}
+  const {offlineRoot} = JSON.parse(readFileSync(config, 'utf8'))
+  assert(typeof offlineRoot === 'string' && isAbsolute(offlineRoot), 'Expected an absolute offlineRoot')
+  const sdk = join(offlineRoot, 'dotnet')
+  const feed = join(offlineRoot, 'offline-feed')
+  assert(existsSync(join(sdk, 'dotnet.exe')) && existsSync(feed), 'Incomplete Windows offline toolchain')
+  return {
+    DOTNET_ROOT:sdk, PATH:sdk + delimiter + (env.PATH ?? env.Path ?? ''),
+    DOTNET_CLI_HOME:env.DOTNET_CLI_HOME ?? offlineRoot,
+    NUGET_PACKAGES:env.NUGET_PACKAGES ?? join(offlineRoot,'nuget'),
+    RestoreSources:env.RestoreSources ?? feed,
+    DOTNET_CLI_TELEMETRY_OPTOUT:'1', DOTNET_SKIP_FIRST_TIME_EXPERIENCE:'1',
+  }
+}
+
 async function run(args) {
   const build = env => execFileSync(process.execPath, [
     process.env.npm_execpath, '--filter', '@deepseek-ai/dsh-desktop', 'run', 'package:win:x64:pilot', ...args,
@@ -100,7 +119,7 @@ async function run(args) {
   console.log('Windows development candidate:', folder)
   const {env,entry} = await prepare(folder)
   console.log('Verified HR input:', entry.version, entry.sha256)
-  build(env)
+  build({...localTools(process.env), ...env})
   if (args.includes('--dir') || args.includes('--prepare-only')) return
   const installer = join(env.DSH_DESKTOP_PILOT_DELIVERY_DIR, 'DCE SUPER HARNESS.exe')
   const result = await verifyInstaller(installer, entry)

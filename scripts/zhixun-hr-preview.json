@@ -38,9 +38,9 @@
   },
   "basic": {
     "version": "0.1.39",
-    "sha256": "7b8b9723a1696d9d324b1660f9dc7daff0b722d12f73e31934c09a3f5adda47f",
+    "sha256": "094b3014358ff476c8f4e54807dc0d69c67e0faae6834fa354f47e249cc5e312",
     "files": {
-      "dist/client.js": "59e305d79c44deef803ef5c8112595a7e6b2d2b2cbb13b27e74c362b53877031",
+      "dist/client.js": "85f48d6d3e8569a2bd1ab4ff8048bc149a19faeff899fb06a4e6ca84ef87a4dc",
       "dist/index.js": "08f234dd66440fbf0e2497d249d95569740cf50c6f8ca53fbdff9adea3f20fba"
     }
   },
