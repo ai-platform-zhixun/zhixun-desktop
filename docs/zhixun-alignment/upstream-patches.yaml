@@ -118,6 +118,9 @@
   upstreamIssue: 智询本地需求 A04，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。逐一选择场景并取消，检查草稿和回车行为。引用相同字样不应自动选技能
   tests:
+    - packages/client/ui-theme/tests/focus-ring-styles.client.spec.ts
+    - packages/client/ui-theme/tests/radius-styles.client.spec.ts
+    - packages/client/ui-theme/tests/hover-styles.client.spec.ts
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
   paths:
     - packages/client/ui-conversation/src/client/apply.ts
@@ -313,6 +316,8 @@
   upstreamIssue: 智询本地需求 A10，未提交上游
   removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。保存、清空、离线冲突、换账号、管理员只读查看，确认不串户且有审计
   tests:
+    - packages/client/ui-theme/tests/elevation-styles.client.spec.ts
+    - packages/client/ui-theme/tests/hover-styles.client.spec.ts
     - apps/desktop-host/tests/managed-settings.spec.ts
     - apps/desktop-host/tests/personal-prompt.spec.ts
     - apps/desktop/tests/personal-settings.spec.ts

@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+2026-12-25 · Desktop main integrates RC2 with the P15 default build, the approved Office 0.30.21 archive, drawer 0.1.15, code workbench 0.7.4, typography and OpenCode Go. A04 and A10 scene and personal controls follow shared border, radius, keyboard focus and hover rules. Pre-merge checks cover 186 theme tests, the drawer, packaging, model routing and the code workbench. Build from the root pilot command, test eight plugins, model selection and 44 HR views in isolation and promote matching bytes only after acceptance. Keep local-data and retain the previous binary for rollback. Employee installation, shared Word sources, permissions and host contracts stay unchanged.
+
 P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
 
 P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.
