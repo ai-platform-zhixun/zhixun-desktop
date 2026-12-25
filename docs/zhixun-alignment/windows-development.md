@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · [Local HR profile files](portrait-local-data.md) · 2026-12-25 · The default menu runs the integrated 0.1.49-portraits.5 candidate. Archive checks covered both overviews, nine dimensions, standalone insights, and guide files. Isolated installer tests verified group, unit, department, and employee insights with zero model requests. Directory tests covered pending rotations, department selection, employee overview, and return. The Office, Excel, and Word homes had no composer. The synthetic Word document was saved and reopened. SHA256 is `fffee0b1bd4e88628eb11a503a8f1993607052f121663b886abe67187876e0b1`. The previous installer is retained locally and all 1,042 entries in the default profile matched after replacement. Business-data and Linux Web acceptance remain pending.
+
 2026-12-25 · Desktop main integrates RC2 with the P15 default build, the approved Office 0.30.21 archive, drawer 0.1.15, code workbench 0.7.4, typography and OpenCode Go. A04 and A10 scene and personal controls follow shared border, radius, keyboard focus and hover rules. Pre-merge checks cover 186 theme tests, the drawer, packaging, model routing and the code workbench. Build from the root pilot command, test eight plugins, model selection and 44 HR views in isolation and promote matching bytes only after acceptance. Keep local-data and retain the previous binary for rollback. Employee installation, shared Word sources, permissions and host contracts stay unchanged.
 
 P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
@@ -76,7 +78,7 @@ Use Windows x64, Node 24.22.3 or a compatible version, the offline toolchain, lo
 pnpm.cmd run package:desktop:win:x64:pilot
 ```
 
-F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Version 0.1.48 supplies [K200 cross-dimension insights and evidence navigation](portrait-insight.md) with refreshed build inputs and portrait digests. The guide file checks still apply. The Windows simulation verifies the H091 hr-studio-044.py connector. The integrated 0.1.48 candidate checks the canvas, peer references, and dimension evidence for three departments and three employees. Employee preinstallation stays unchanged.
 
 Compare all eight packages with the manifest. Check the Office panel digest, the Zhixun mark and all four titles. Use an isolated profile and skip sign-in. Visit Word, Excel and PPT home pages. Word must offer template search and file actions without a chat composer or an unsolicited dialog. Open the HR workbench from the drawer. Restart to verify both startup preferences. Check temporary directory cleanup. Retain the previous installer and user data. Promote only the verified bytes, checking for intervening changes first.
 

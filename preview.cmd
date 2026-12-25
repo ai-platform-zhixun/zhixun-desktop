@@ -22,6 +22,14 @@ rem The development snapshot stays beside the shared plugin source.
 if not defined ZHIXUN_HR_DATA_DIR for %%I in ("%server_root%\..\zhixun-plugin\plugins\zx-hr-profile\data") do (
   if exist "%%~fI\hr-profile.duckdb" set "ZHIXUN_HR_DATA_DIR=%%~fI"
 )
+if defined ZHIXUN_HR_DATA_DIR if not defined ZHIXUN_HR_PYTHON (
+  if exist "%ZHIXUN_HR_DATA_DIR%\python\Scripts\python.exe" set "ZHIXUN_HR_PYTHON=%ZHIXUN_HR_DATA_DIR%\python\Scripts\python.exe"
+)
+if defined ZHIXUN_HR_DATA_DIR if not defined ZHIXUN_HR_PYTHON (
+  for /f "delims=" %%P in ('where.exe python.exe 2^>nul') do (
+    if not defined ZHIXUN_HR_PYTHON set "ZHIXUN_HR_PYTHON=%%~fP"
+  )
+)
 
 rem Use the sibling development market only when no explicit market configuration is set.
 if defined ZHIXUN_MARKET_URL goto launch
