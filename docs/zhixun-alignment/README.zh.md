@@ -2,7 +2,7 @@
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。
 
-P15 · K200 · [智询洞察独立页](portrait-insight.zh.md) · 0.1.42 · 6b2af23
+P15 · K200 · [智询洞察独立页](portrait-insight.zh.md) · 0.1.43 · 29be9c9
 
 P15 · F315 · K199 · H092 · [画像专用会话](portrait-chat.zh.md) · 0.1.40 · 958dba4
 
