@@ -25,3 +25,8 @@ Explicit DSH_DESKTOP_PLUGINS_MANIFEST keeps custom and single-workbench behavior
 
 Run `node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts`. Local 7za extracts the packaged app.asar to verify the plugin identity, client, server, two overviews, nine dimensions and skill resources. The verifier removes that temporary copy. Test desktop navigation separately.
 
+Use the system SDK when available. Offline machines can configure an absolute offlineRoot in windows-offline-tools.json under the ignored apps/desktop/.desktop-build folder. Provide dotnet/dotnet.exe, nuget and offline-feed under that root. Only the integrated build child receives these settings. An existing DOTNET_ROOT takes precedence.
+
+## Windows verification
+
+2026-12-25 · Windows x64 checkout bdf6c0da6 based on desktop main f56b701f0, shared plugin 80ec4ff. The normal root command built eight plugins. All 11 gates passed. Installer SHA256 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`. Verified packaged versions, code digests, 21 resources and retired plugin exclusion. The isolated desktop passed branding, three Office home screens, both roles for both levels on two overviews and nine dimensions (44 combinations), readings, six department portraits, department hours and return to the roster. The generic avatar path passed manifest assembly for eight plugins only. Build host Node 24.22.2 emitted an engine warning. Packaged runtime 24.22.3. The active binary and data were preserved. No business data, online model or Linux checks. Unreleased.

@@ -2,6 +2,8 @@
 
 ## 桌面开发基线
 
+F304、F305 · 从根目录运行 `pnpm.cmd run package:desktop:win:x64:pilot` 默认生成含九维人力画像的独立综合候选。标准五插件包用 `pnpm.cmd run package:desktop:win:x64:pilot:standard`。详见 [装配与成品核验](docs/zhixun-alignment/portrait-pack.zh.md)。保留当前桌面程序和预览数据，验收后再切换。
+
 自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
 
 桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。

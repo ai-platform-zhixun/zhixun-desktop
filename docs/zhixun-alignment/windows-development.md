@@ -8,30 +8,13 @@ The shortcut reads the active executable at `dist/dce-super-harness/DCE SUPER HA
 
 ## Assembly and acceptance
 
-Use the local offline toolchain and Node 24 at the Windows x64 desktop root. Prepare the shared Office archive and matching comparison.json, the HR, code and visualization packages, and the registered drawer. The PowerShell block restores the process environment on exit.
+Use Windows x64, Node 24.22.3 or a compatible version, the offline toolchain, local archives and the matching Office comparison report. Run this command from the desktop repository root.
 
 ```powershell
-& {
-  $dir = Join-Path $PWD ('apps/desktop/.desktop-build/review-' + [guid]::NewGuid().ToString('N'))
-  node --import tsx scripts/zhixun-development-preview.mjs $dir
-  if ($LASTEXITCODE) { throw '预览清单生成失败' }
-  $vars = Get-Content (Join-Path $dir 'environment.json') -Raw | ConvertFrom-Json -AsHashtable
-  $saved = @{}
-  try {
-    foreach ($key in $vars.Keys) {
-      $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
-      [Environment]::SetEnvironmentVariable($key, $vars[$key], 'Process')
-    }
-    pnpm.cmd run package:desktop:win:x64:pilot
-    if ($LASTEXITCODE) { throw '候选包构建失败' }
-    Get-FileHash (Join-Path $dir 'desktop/DCE SUPER HARNESS.exe')
-  } finally {
-    foreach ($key in $saved.Keys) {
-      [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process')
-    }
-  }
-}
+pnpm.cmd run package:desktop:win:x64:pilot
 ```
+
+F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
 
 Compare all eight packages with the manifest. Check the Office panel digest, the Zhixun mark and all four titles. Use an isolated profile and skip sign-in. Visit Word, Excel and PPT home pages. Word must offer template search and file actions without a chat composer or an unsolicited dialog. Open the HR workbench from the drawer. Restart to verify both startup preferences. Check temporary directory cleanup. Retain the previous installer and user data. Promote only the verified bytes, checking for intervening changes first.
 

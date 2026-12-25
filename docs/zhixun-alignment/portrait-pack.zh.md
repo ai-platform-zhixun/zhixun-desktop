@@ -25,3 +25,8 @@ F304、F305 复用综合清单与独立交付目录。K197、K198 按已验收�
 
 自动检查用 `node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts`。使用验证过的本地 7za 提取成品 app.asar，核对插件身份、客户端、服务端、两个概览、九个维度和技能文件，检查后回收解压副本。运行时页面验收和应用包摘要检查分开记录。
 
+在已有系统 SDK 的机器上继续使用原环境。离线机器可以在忽略目录 apps/desktop/.desktop-build 下放置 windows-offline-tools.json，其中 offlineRoot 为绝对目录，内含 dotnet/dotnet.exe、nuget 与 offline-feed。设置只用于本次综合构建的子进程，已设置 DOTNET_ROOT 时优先沿用宿主环境。
+
+## Windows 验收
+
+2026-12-25 · 基于桌面 main f56b701f0 的独立 Windows x64 检出 bdf6c0da6。公共插件 80ec4ff。常规根命令生成 8 个插件的候选，11 项构建检查通过，成品 SHA256 为 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`。核验实际封装版本、程序摘要、21 份资源和退役插件禁装。启动隔离预览，核对智询标识与 Office 三个首页，组织及员工双概览和九个维度的精简及全面版各切换两个视角，共 44 种组合。解读区、6 张部门照片、部门工时比较及返回花名册通过。无照片路径另验 8 项装配清单，未重复整机打包。构建主机 Node 24.22.2 有引擎版本警告，包内运行时 24.22.3。保留桌面原程序与数据。未复核业务数据、在线模型及 Linux，未发布。

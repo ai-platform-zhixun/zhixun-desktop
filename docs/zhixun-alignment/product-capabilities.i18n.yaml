@@ -3,35 +3,35 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/product-capabilities.md
 /zhixun-feature-index:
-  en: 5e85c0ddc257779a
-  zh: a84eb4a0c858bdf8
+  en: 82f2691b1c471974
+  zh: b73d5702c6db296b
 /zhixun-feature-index/employee-access-and-chat:
-  en: ea78e3d58abf01df
-  zh: c809697d242f98f9
+  en: 0a7803c68b4d9b86
+  zh: 3a41639fd9005681
 /zhixun-feature-index/office-foundations:
-  en: 78ddcd8317de1558
-  zh: 61a25e362fbd8b9e
+  en: 8f8f500382815b61
+  zh: db2091216c341f7e
 /zhixun-feature-index/models-and-execution:
-  en: 56e48c27da4d77d6
-  zh: 8493a90836e42717
+  en: 19be175d2f9bcd4f
+  zh: 87f31cb43b5dc174
 /zhixun-feature-index/enterprise-desktop-and-delivery:
-  en: 89fae004f23dd835
-  zh: f5772b933b383398
+  en: 43be598d0479c848
+  zh: 8ad6ccfabc6adbad
 /zhixun-feature-index/workbenches-and-plugins:
-  en: 232dedf8e8e40188
-  zh: 1248a902269c7a2c
+  en: 1e1a11c96a83fd97
+  zh: 65da78bce3ddceb4
 /zhixun-feature-index/web-site-and-sdk:
-  en: d0eb804f04938943
-  zh: 7e9ef07cf2ad2dc1
+  en: 56172f378b341bd7
+  zh: 1aab286c57ca7e4c
 /zhixun-feature-index/enterprise-services:
-  en: ee47e7ef66c59f7b
-  zh: 74373d2f5a186e04
+  en: 236596d21b0330b4
+  zh: 177357e92c1d345e
 /zhixun-feature-index/engineering-support:
-  en: 0acee8b8743c74ab
-  zh: baff08474b7beb66
+  en: d39f517acce57ca7
+  zh: 28ced7ee32ee884f
 /zhixun-feature-index/parallel-changes:
-  en: c0db3cb20d9b5085
-  zh: 5ec2f006174b2875
+  en: 2d7df2e64d39ace9
+  zh: 4f02226c0c0fd489
 /zhixun-feature-index/shared-office-development-records:
   en: e007a10e89f08f11
   zh: 7c52b7725199f831

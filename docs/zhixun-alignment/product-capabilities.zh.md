@@ -1,5 +1,7 @@
 # 按功能查智询定制
 
+F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Windows pilot 默认装配九维画像，正式预装不变。
+
 [English](product-capabilities.md) | 中文
 
 **F297 · K183 · H077 · H085**  桌面 P05 已退役。后续版本不再安装记忆管理 Lite 及三个配套包。保留历史会话、既有本地数据和宿主事件校验。[验收记录](verification.zh.md)

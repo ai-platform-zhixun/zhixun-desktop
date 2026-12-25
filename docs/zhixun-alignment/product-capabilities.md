@@ -1,5 +1,7 @@
 # Zhixun feature index
 
+F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+
 English | [中文](product-capabilities.zh.md)
 
 **F297 · K183 · H077 · H085**  Desktop P05 is retired. Exclude Memory Lite and its three companions from subsequent installations. Preserve session history, existing data and host event validation. [Acceptance](verification.md)

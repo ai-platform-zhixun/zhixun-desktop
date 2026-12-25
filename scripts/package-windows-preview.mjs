@@ -128,4 +128,3 @@ async function run(args) {
 }
 
 if (import.meta.main) await run(process.argv.slice(2))
-
