@@ -1,0 +1,11 @@
+# People Insights · Standalone insights
+
+[P15 / K200](plugin-capabilities.md) · Plugin 0.1.41 · fa813ba · Windows RC2 development validation
+
+Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. Numbered summaries and two columns of findings come first, with evidence for each finding. Figures, charts, topic views and drill-down follow the visible records.
+
+The group example reviews handover, changes in working hours and the distribution of vacancies. The employee example brings together project outcomes, the annual review and 360 feedback. Complete examples are confined to verified simulated scopes. Local rules summarize the selected scope and answer preset questions. Gaps are explained in context. The new destination preserves existing overview indices and saved formats. The input reuses K199 and H092 and reads the existing data interface. Base and host contracts, permissions and recovery follow the existing records.
+
+Run `npm.cmd run typecheck` and `npm.cmd test` in the shared plugin. For Windows Electron, set `HR_LAYOUT=insight` and `HR_LIVE=0` and run `scripts/portrait-electron.mjs`. Use `scripts/desktop-test.mjs` and the artifact digest to validate the integrated installer. Production browser validation with the Linux backend is tracked separately.
+
+Windows Electron validation covered the group, headquarters, an employee, topics, evidence, stop and a narrow window in dark mode. All 163 plugin tests passed.

@@ -1,5 +1,5 @@
 {
-  "source": "958dba48050b62118e999475a4fe77619194e11e",
+  "source": "fa813ba547904457bfb6bd62d6ba0fbdb0586212",
   "views": [
     "组织概览",
     "组织结构",
@@ -11,7 +11,8 @@
     "关键历练",
     "能力素质",
     "成就信息",
-    "工作投入"
+    "工作投入",
+    "智询洞察"
   ],
   "skills": {
     "skills/hr-career/references/examples.md": "c50aa797dbd38ee56c0a7b795951fb61e3ddd4dc1ef6447db4bbf970b184feba",
@@ -37,18 +38,18 @@
     "skills/hr-workload/SKILL.md": "d37849de4bea9f5b0c4e2923d07e0a8d184181d2b54bbfed95571187dae9a3c5"
   },
   "basic": {
-    "version": "0.1.40",
-    "sha256": "9d36ac85d72218d2d1407b2112d42efab47db57ba2a75d6bf1ab9fcb63ab6f0a",
+    "version": "0.1.41",
+    "sha256": "07e7651d765b3f0c14a2a967b68484ea30c4c58459d4ccfa506cd5d4e95194bd",
     "files": {
-      "dist/client.js": "4bfa13948acc1f5217509afb219afdbbd2e9d792c68c808a35eadbcb2788da0a",
+      "dist/client.js": "77d6981aa9289be4c7f446956abfd2b36b1e59f4d47e8dbfaf8561ea97a70dab",
       "dist/index.js": "08f234dd66440fbf0e2497d249d95569740cf50c6f8ca53fbdff9adea3f20fba"
     }
   },
   "portraits": {
-    "version": "0.1.40-portraits.5",
-    "sha256": "582c3f79fdf655cdbc1b32196844e910cd4a84ea09ed90e3783231828c36ca0d",
+    "version": "0.1.41-portraits.5",
+    "sha256": "fc4f6460dd25616427f51262f0db42ce24e181a2d51066f8d1e8a1fa8e177280",
     "files": {
-      "dist/client.js": "8d0d2c986a9d6136fa0a80a79919faf51fdeb095f3da3d733982c873f0ca5b50",
+      "dist/client.js": "b6f7ada4881a668a51084315498439cd9a85ff39448d7cee94678e67412e2349",
       "dist/index.js": "08f234dd66440fbf0e2497d249d95569740cf50c6f8ca53fbdff9adea3f20fba"
     }
   }
