@@ -13,3 +13,9 @@ Windows, Node 24.22.2, isolated plugin 4e70e89 passed npm.cmd run typecheck and 
 ## Assessment and evidence
 
 Plugin 54c9c43 revises K197 briefings to distinguish staffing, development and supporting facts. src/dimension-brief.ts combines skills and practice, compares consecutive reviews and complete months and separates total hours, daily time and distribution. scripts/demo-content.js removes duplicated demo cards. Page copy only. H090 and skills unchanged. Windows workspace typecheck and 150 tests passed. Chrome covered 44 combinations and organization switching. See plugin docs/dimension-brief.md. Unreleased.
+
+## 0.1.39 · Bundled skills
+
+Shared plugin 8c293a8, desktop baseline 3735607ac. K197 retains the local opening view and single AI badge. H090 invokes nine dimension skills and three overview or supporting skills on demand. src/skill-facts.ts, src/generation.ts and 27 cases under skills select scoped anonymous evidence by role. Invalid copy is retried once and prior text remains on failure. No-action paragraphs are hidden. Upgrade the whole package. H089, H091, F303 and model permissions remain unchanged.
+
+Isolated Windows Node 24.22.2 checks passed typecheck, 157 tests, 44 skill combinations and 32 evidence checks. See plugin docs/reading-brief.md. DeepSeek V4.1 Flash through OpenCode Go and the plugin API returned 22 simulated role-specific readings plus four for another employee. Only the HR organization capability observation window changed at the end and was rerun with the delivery package. Semantic quality still needs human review. Full desktop and Linux browser checks pending. Unreleased.

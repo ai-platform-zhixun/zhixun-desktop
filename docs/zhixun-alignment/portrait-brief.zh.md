@@ -13,3 +13,9 @@ Windows、Node 24.22.2、插件 4e70e89 独立源码通过 npm.cmd run typecheck
 ## 专业判断与依据
 
 插件 54c9c43 调整 K197 汇报，区分用人、发展及相应依据。src/dimension-brief.ts 结合技能与实践，比较连续考核和完整月份，分开说明总工时、每日投入和人员分布。scripts/demo-content.js 去除与原生图卡重复的示例。仍为页面解读，未改变 H090 或技能。Windows 工作区类型检查与 150 项测试通过，Chrome 复验 44 种组合及组织切换。详见插件 docs/dimension-brief.md。未发布。
+
+## 0.1.39 · 插件技能
+
+公共插件 8c293a8，桌面基线 3735607ac。K197 沿用本地首屏与单个 AI 标记，主动生成由 H090 在当前范围读取九个维度技能与三个综合或辅助技能。src/skill-facts.ts、src/generation.ts 和 skills 下 27 个案例按角色选择匿名依据。异常重试一次，仍失败则保留原文。无须处理的关注不显示。按整包升级，H089、H091、F303 和模型权限不变。
+
+Windows Node 24.22.2 隔离源码通过类型检查、157 项测试、44 种技能组合和 32 项依据检查。见插件 docs/reading-brief.md。OpenCode Go 的 DeepSeek V4.1 Flash 通过插件接口实测，拟真快照两种视角共 22 份，另有换人 4 份。最后一次仅修订组织能力人力版的观察期输入，已在交付包单独重跑。语义质量需人工评阅。桌面整机和 Linux 浏览器未验，未发布。
