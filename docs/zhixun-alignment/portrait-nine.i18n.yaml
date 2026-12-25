@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-nine.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-nine.md
+/p15-organization-and-employee-profiles-across-nine-dimensions:
+  en: d5deabacd9ae47e2
+  zh: 2f4e6629274daf18
+/p15-organization-and-employee-profiles-across-nine-dimensions/implementation-and-inheritance:
+  en: 2eba43285622bc08
+  zh: 30a99dc6a91c1661
+/p15-organization-and-employee-profiles-across-nine-dimensions/assembly-and-verification:
+  en: 36fbcdc23e71a3d9
+  zh: f77a6ef341f7c330
