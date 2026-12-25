@@ -13,3 +13,13 @@ On Windows the plugin passed type checking, 172 tests, and `scripts/snapshot-che
 Windows Preview redirects APPDATA to its isolated profile. Run `python -B scripts/prepare-file-python.py` from the shared plugin to copy the installed DuckDB into a local interpreter under `data/python`. The launcher prefers that interpreter and honors an explicit `ZHIXUN_HR_PYTHON`. Git and the package exclude the local interpreter.
 
 The verified [Windows integrated preview](windows-development.md) is active. The installer tests covered local organization and employee insights, the directory, department navigation, and the Word home. The shortcut uses the menu. The previous installer is retained and the local profile inventory matched after replacement.
+
+## Bundled offline workspace
+
+Use `pnpm.cmd run package:desktop:win:x64:pilot --hr-local-data` from the Desktop root to build a private Windows x64 candidate. The build stages the current shared plugin `data/hr-profile.duckdb` byte for byte with relocatable Python 3.13 and DuckDB 1.5.1 from the workstation. The application reads `resources/zhixun-hr-profile/data` in its installation and uses the packaged interpreter. Its separate application identity and installation directory enter the local workspace without an employee key. The regular employee installation retains its existing account workflow.
+
+Acceptance checks the candidate with a fresh application profile and a Windows-only PATH while WeKnora and PostgreSQL are stopped. Verify the runtime origin, the snapshot digest, directory navigation, and organization and employee profiles. Repeat the installation and first launch on an independently clean Windows machine when one is available. Keep the data-bearing candidate on the workstation and back up only code and documentation.
+
+Version 0.1.50-portraits.5 passed installation and first launch in isolation on the workstation. The fresh profile used a Windows-only PATH, with no system Python available, and entered without an employee key. All seven WeKnora, PostgreSQL, and Redis containers remained stopped. Bundled Python 3.13.5 and DuckDB 1.5.1 opened the same 1,532-person simulation with a matching source-file digest. The directory, rotation filter, department and employee navigation, and both insight views passed. Model requests remained at zero and the file digest matched after the checks. The test installation was removed and the regular default preview remains in place. Independent clean-machine and production acceptance are pending.
+
+The RC2 ledger and catalog checks passed. Comparison against the legacy worktree still reports differences in catalog IDs and the default preview digest. The legacy worktree remains available for rollback.

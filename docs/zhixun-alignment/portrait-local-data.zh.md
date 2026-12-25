@@ -13,3 +13,15 @@ Windows 本机插件通过类型检查、172 项测试和 `scripts/snapshot-chec
 Windows 预览将 APPDATA 指向隔离目录，Python 的用户级 DuckDB 因此需要准备在独立的本机环境。在公共插件目录运行 `python -B scripts/prepare-file-python.py`，将已安装的 DuckDB 复制到 `data/python`，直接使用本机文件。默认启动优先选用这个解释器，也可通过 `ZHIXUN_HR_PYTHON` 指定自己的本机解释器。程序归档与 Git 排除该运行环境。
 
 [Windows 综合预览](windows-development.zh.md)已实测并启用。桌面入口读取文件后验证组织和员工洞察、花名册、部门路径及 Word 首页。默认快捷方式以菜单方式执行。旧预览程序已备份，用户数据清单核对一致。
+
+## 随包离线运行
+
+有权使用画像快照的人员在 Windows x64 上安装指定候选包后，能直接查花名册、部门与个人画像。构建时明确选择带数据的候选，使用当前插件 data 目录中的快照，保留原字节和只读查询。安装包含可移植的 Python 和同 ABI 的 DuckDB。首启不得额外安装依赖或访问 WeKnora、数据库服务和模型。缺少包内组件时提示读取失败。
+
+验收用新用户目录和系统 PATH 启动成品，核对所用解释器、数据摘要、名册搜索与返回、组织和员工九维、错误恢复及停服状态。有独立干净 Windows 环境时复验安装和首启。此候选只保存在本机，Git 备份只收录源代码和说明。
+
+在桌面仓根目录运行 `pnpm.cmd run package:desktop:win:x64:pilot --hr-local-data`。打包读取公共插件 `data/hr-profile.duckdb`，使用同目录下已准备的 Python 3.13 和 DuckDB 1.5.1。成品从 `resources/zhixun-hr-profile/data` 自动读取快照并运行包内 Python。它使用独立的应用标识和安装目录，从本机工作区进入，不申请员工 Key。正式分发继续沿用既定账户入口。未带离线数据的普通候选沿用原本机数据位置和解释器。
+
+0.1.50-portraits.5 在本机隔离验收通过。Windows 安装程序在独立目录完成安装。使用新配置目录、仅 Windows 系统目录的 PATH，启动时无系统 Python 可用，也无需填写员工 Key。WeKnora、PostgreSQL、Redis 等七个容器全程停止。包内 Python 3.13.5 和 DuckDB 1.5.1 读取同一 1,532 人拟真快照，摘要与源码 data 文件一致。花名册、待轮岗、部门与员工下钻、组织和员工洞察通过，模型请求为零，快照摘要一致。测试卸载完成，原 Windows 默认预览保留。仅本机隔离实测，未做独立 Windows 虚拟机及正式生产验收。
+
+RC2 台账及目录检查通过。旧工作树对照仍报告目录编号与默认预览摘要差异，保留旧工作树用于回滚。

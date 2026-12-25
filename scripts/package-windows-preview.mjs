@@ -64,13 +64,14 @@ export async function prepare(output) {
   }
 }
 
-export async function verifyInstaller(installer, entry) {
+export async function verifyInstaller(installer, entry, hrManifest) {
   const {readAsar} = createRequire(join(desktop, 'package.json'))('app-builder-lib/out/asar/asar.js')
   const scratch = await mkdtemp(join(builds, 'verify-people-'))
   const prefix = join('dsh','node_modules',name)
   try {
     execFileSync(join(builds,'preview-tools/win-x64/7za.exe'), [
       'x','-y','-o'+scratch,installer,'resources\\app.asar',join('resources/app.asar.unpacked',prefix,'*'),
+      ...(hrManifest ? ['resources\\zhixun-hr-profile\\*'] : []),
     ], {windowsHide:true, stdio:'pipe'})
     const asar = await readAsar(join(scratch,'resources/app.asar'))
     const get = path => asar.readFile(join(prefix,path))
@@ -84,7 +85,24 @@ export async function verifyInstaller(installer, entry) {
     }
     const labels = client.toString('utf8').replace(/\\u([a-f0-9]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex,16)))
     validate(entry, files, labels)
-    return {source:pins.source, version:pkg.version, views:pins.views, files}
+    if (hrManifest) {
+      const resource = join(scratch, 'resources', 'zhixun-hr-profile')
+      const data = join(resource, 'data', 'hr-profile.duckdb')
+      const python = join(resource, 'data', 'python', 'python.exe')
+      assert.deepEqual(JSON.parse(await readFile(join(resource, 'manifest.json'), 'utf8')), hrManifest)
+      assert.equal(digest(await readFile(data)), hrManifest.sha256)
+      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(PYTHON|PATH$)/i.test(key)))
+      env.Path = join(process.env.SystemRoot, 'System32')
+      const info = execFileSync(python, ['-IB', '-c', [
+        'import duckdb,json,pathlib,sys',
+        'assert pathlib.Path(duckdb.__file__).is_relative_to(pathlib.Path(sys.prefix))',
+        'db = duckdb.connect(sys.argv[1], read_only=True, config={"enable_external_access": False})',
+        'print(json.dumps([sys.version.split()[0],duckdb.__version__,db.execute("SELECT revision FROM snapshot_meta").fetchone()[0]]))',
+        'db.close()',
+      ].join('\n'), data], { cwd: scratch, env, windowsHide: true, encoding: 'utf8', timeout: 30000 })
+      assert.deepEqual(JSON.parse(info), [hrManifest.python, hrManifest.duckdb, hrManifest.revision])
+    }
+    return {source:pins.source, version:pkg.version, views:pins.views, files, ...(hrManifest ? { localData: hrManifest } : {})}
   } finally {
     await rm(scratch, {recursive:true,force:true,maxRetries:3})
   }
@@ -110,19 +128,37 @@ export function localTools(env, directory = builds) {
 }
 
 async function run(args) {
+  const withData = args.includes('--hr-local-data')
+  const packageArgs = args.filter(arg => arg !== '--hr-local-data')
   const build = env => execFileSync(process.execPath, [
-    process.env.npm_execpath, '--filter', '@deepseek-ai/dsh-desktop', 'run', 'package:win:x64:pilot', ...args,
+    process.env.npm_execpath, '--filter', '@deepseek-ai/dsh-desktop', 'run', 'package:win:x64:pilot', ...packageArgs,
   ], {cwd:root,env:{...process.env,...env},stdio:'inherit',windowsHide:true})
-  if (mode(process.env) === 'explicit') return build({})
+  const selected = mode(process.env)
+  assert(!withData || selected === 'integrated', '--hr-local-data belongs to the integrated Windows preview')
+  assert(process.env.DSH_DESKTOP_HR_LOCAL_PAYLOAD === undefined, 'Use --hr-local-data to select the local HR payload')
+  if (selected === 'explicit') return build({})
   await mkdir(builds,{recursive:true})
   const folder = await mkdtemp(join(builds,'integrated-'))
   console.log('Windows development candidate:', folder)
   const {env,entry} = await prepare(folder)
   console.log('Verified HR input:', entry.version, entry.sha256)
+  let hrManifest
+  if (withData) {
+    const project = resolve(process.env.ZHIXUN_PLUGIN_ROOT || join(root, '../zhixun-plugin'), 'plugins', name)
+    const python = process.env.ZHIXUN_HR_PACK_PYTHON || join(project, 'data', 'python', 'Scripts', 'python.exe')
+    assert(isAbsolute(python), 'ZHIXUN_HR_PACK_PYTHON must be absolute')
+    const resources = join(folder, 'hr-resources')
+    hrManifest = JSON.parse(execFileSync(python, ['-B', join(project, 'scripts', 'stage-windows-data.py'),
+      '--data', join(project, 'data', 'hr-profile.duckdb'), '--output', resources], {
+      cwd:project, encoding:'utf8', windowsHide:true, timeout:120000,
+    }))
+    console.log('Verified local HR input:', hrManifest.python, hrManifest.duckdb, hrManifest.sha256)
+    env.DSH_DESKTOP_HR_LOCAL_PAYLOAD = resources
+  }
   build({...localTools(process.env), ...env})
   if (args.includes('--dir') || args.includes('--prepare-only')) return
   const installer = join(env.DSH_DESKTOP_PILOT_DELIVERY_DIR, 'DCE SUPER HARNESS.exe')
-  const result = await verifyInstaller(installer, entry)
+  const result = await verifyInstaller(installer, entry, hrManifest)
   await writeFile(join(folder,'people-verified.json'), JSON.stringify(result,null,2)+'\n')
   console.log('Verified both overviews and nine dimensions:', installer)
 }

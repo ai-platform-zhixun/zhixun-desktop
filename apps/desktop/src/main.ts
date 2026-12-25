@@ -78,7 +78,7 @@ import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
-import { configureDesktopPilot, isDesktopPilotPreview } from './desktop-pilot.ts'
+import { configureDesktopPilot, isDesktopLocalHrPackage, isDesktopPilotPreview } from './desktop-pilot.ts'
 import { MARKET_POLICY_POLL_MS } from './enterprise-market/sync.ts'
 import { prepareDesktopMarket, resolveDesktopMarketOrigin } from './enterprise-market/startup.ts'
 import { EmployeeSignIn } from './enterprise-market/employee-sign-in.ts'
@@ -92,6 +92,7 @@ const researchEdition = typeof packagedManifest === 'object' && packagedManifest
   && 'dshDesktopPilot' in packagedManifest && packagedManifest.dshDesktopPilot === true
   && 'dshResearchEdition' in packagedManifest && packagedManifest.dshResearchEdition === true
 const previewSkip = researchEdition || isDesktopPilotPreview(packagedManifest, app, process.env)
+const localHrEdition = isDesktopLocalHrPackage(packagedManifest)
 const desktopProductName = configureDesktopPilot(packagedManifest, app, process.env)
 const desktopPilot = desktopProductName !== undefined
 const desktopBrand = desktopProductName === undefined ? undefined : {
@@ -475,11 +476,11 @@ async function main(): Promise<void> {
     type: 'warning', message: '无法读取 model.json，当前仅可使用本地功能。',
     detail: '请检查程序旁的 model.json，填写 baseURL、model 和 apiKey，保存后重启研发版。',
   })
-  const identityOrigin = desktopPilot && !researchEdition
+  const identityOrigin = desktopPilot && !researchEdition && !localHrEdition
     ? await resolveDesktopMarketOrigin(process.resourcesPath, deploymentDigest, process.env.ZHIXUN_MARKET_URL).catch(() => undefined) : undefined
   const identity = new EmployeeSignIn(identityOrigin, join(app.getPath('userData'), 'employee-identity.enc'), safeStorage)
   await identity.restore()
-  let workspaceAdmission: 'required' | 'verified' | 'preview' = desktopPilot ? 'required' : 'verified'
+  let workspaceAdmission: 'required' | 'verified' | 'preview' = localHrEdition ? 'preview' : desktopPilot ? 'required' : 'verified'
   const personal = new PersonalSettings(join(app.getPath('userData'), 'personal'), safeStorage)
   async function personalOwner() {
     if (!desktopPilot || savingEmployeeKey || workspaceAdmission === 'required') throw new Error('Sign in required')
@@ -505,7 +506,7 @@ async function main(): Promise<void> {
     resources: process.resourcesPath,
     deploymentDigest,
     directory: join(app.getPath('userData'), 'enterprise-market'),
-    environment: researchEdition ? {} : desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
+    environment: researchEdition || localHrEdition ? {} : desktopPilot ? { ...process.env, ZHIXUN_MARKET_TOKEN: credential } : process.env,
     onError: error => { console.warn('enterprise market configuration unavailable', error) },
   })
   let { synchronizer: enterpriseMarket, hostEnvironment: marketEnvironment } = await openMarket(undefined)
@@ -882,7 +883,7 @@ async function main(): Promise<void> {
     return checkingEmployeeIdentity
   }
   const saveEmployeeKey = async (key: string): Promise<WelcomeSaveResult> => {
-    if (researchEdition || welcomeBackend === undefined || savingEmployeeKey) return { ok: false }
+    if (researchEdition || localHrEdition || welcomeBackend === undefined || savingEmployeeKey) return { ok: false }
     savingEmployeeKey = true
     try {
       await checkingEmployeeIdentity

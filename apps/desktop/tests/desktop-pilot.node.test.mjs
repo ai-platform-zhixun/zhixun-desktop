@@ -9,7 +9,7 @@ import { load } from 'js-yaml'
 import { resolveDesktopPilotPackage } from '../scripts/desktop-pilot.mjs'
 import { readInstallerLocales, renderInstallerStrings } from '../scripts/installer-locales.mjs'
 import { desktopPilotDeliveryInstaller, desktopPilotInstallerHash, desktopPilotPreviewArchiver, publishDesktopPilotInstaller, publishDesktopPilotPreviewArchiver } from '../scripts/pilot-delivery.ts'
-import { configureDesktopPilot, isDesktopPilotPreview } from '../src/desktop-pilot.ts'
+import { configureDesktopPilot, isDesktopLocalHrPackage, isDesktopPilotPreview } from '../src/desktop-pilot.ts'
 import { serveWebDocument } from '../src/web-document.ts'
 import { makeDesktopPilotTemp } from './fixtures/desktop-pilot-temp.mjs'
 
@@ -30,6 +30,18 @@ test('pilot metadata is rejected for a signed build or a non-Windows target', ()
   const environment = { DSH_DESKTOP_PILOT: '1' }
   assert.throws(() => resolveDesktopPilotPackage(environment, 'win32', false), /unsigned Windows/)
   assert.throws(() => resolveDesktopPilotPackage(environment, 'darwin', true), /unsigned Windows/)
+})
+
+test('the packaged HR workspace gets a separate local identity and installation directory', () => {
+  const normal = resolveDesktopPilotPackage({ DSH_DESKTOP_PILOT: '1' }, 'win32', true)
+  const local = resolveDesktopPilotPackage({
+    DSH_DESKTOP_PILOT: '1', DSH_DESKTOP_HR_LOCAL_PAYLOAD: 'D:/staged-hr-resources',
+  }, 'win32', true)
+  assert.notEqual(local.defaultInstallDirectory, normal.defaultInstallDirectory)
+  assert.notEqual(local.appId, normal.appId)
+  assert.equal(isDesktopLocalHrPackage(normal.metadata), false)
+  assert.equal(isDesktopLocalHrPackage({ ...normal.metadata, dshDesktopLocalHr: true }), false)
+  assert.equal(isDesktopLocalHrPackage(local.metadata), true)
 })
 
 test('a workbench or standard pilot build cannot silently replace the active development preview', async () => {

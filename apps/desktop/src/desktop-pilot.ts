@@ -9,6 +9,14 @@ interface DesktopPilotApp {
   setAppUserModelId(id: string): void
 }
 
+/** Identify the private installer whose workspace uses local Windows file access. */
+export function isDesktopLocalHrPackage(manifest: unknown): boolean {
+  return typeof manifest === 'object' && manifest !== null
+    && 'dshDesktopPilot' in manifest && manifest.dshDesktopPilot === true
+    && 'dshDesktopLocalHr' in manifest && manifest.dshDesktopLocalHr === true
+    && 'dshDesktopAppId' in manifest && manifest.dshDesktopAppId === 'com.dceharness.desktop.offlinehr'
+}
+
 export function assertDesktopPilotDrive(path: string): void {
   if (!isAbsolute(path) || (process.platform === 'win32' && !/^[a-bd-z]:[\\/]/iu.test(normalize(path)))) {
     throw new Error('智询必须使用非 C 盘的本地绝对路径。' + path)
