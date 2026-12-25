@@ -21,3 +21,9 @@ Windows 开发环境。插件 npm.cmd run typecheck、npm.cmd test 160 项通过
 2026-12-25，RC2 基线 ca2637213，8 个插件。0.1.40-portraits.5 成品 23 项摘要通过。安装包 SHA256 37cc27c5a58e9fe8914c4cacdc3b3fb5131bbda8b9737447254d7452db9b4f89。独立预览菜单显示启动、清空后启动及取消，选择 0 正常退出。保留原有默认预览和数据。
 
 隔离启动成品确认主会话输入卡片仅一个。选择 OpenCode Go 的 DeepSeek V4.1 Flash，问“你是什么模型？”，界面显示“当前画像使用 DeepSeek V4.1 Flash（OpenCode Go）。”，无生成请求。组织工时问题调用选中模型，界面收到 4 次正文更新，保留依据和快捷问题。上翻、回底、新建、停止下一轮和员工画像历史隔离通过，测试进程已退出。工时问答里仍有偏硬的管理建议，评价文案质量不在此次会话验收范围。开发机证据在 AI_Project_Dev/outputs/hr-chat-1225，见 live.log、native-light.png、native-analysis.png。
+
+## 合入主分支并更新桌面预览
+
+2026-12-25。公共插件默认分支 feat/office-dual-host 合入 b7331e4，画像子树与 958dba4 一致。桌面 main 及 RC2 合入 c07abc682。按 main 固定清单复验上述综合包，核对 8 个插件版本及办公和画像客户端摘要后原包更新至默认桌面预览，取代此前的独立验收状态。本轮未带入并行开发的洞察版本。
+
+成品桌面测试 41 项通过，无跳过。Word、Excel、PPT 首页及智询标识通过。隔离复测 OpenCode Go 的 DeepSeek V4.1 Flash，正文记录到 10 次更新。桌面快捷方式显示原菜单，选 1 启动 RC2，运行中 8 个插件版本与清单相同。退出后临时目录释放，保留原有本地数据。证据和上一版安装程序在 AI_Project_Dev/outputs/hr-chat-1225/main。未发布到生产。
