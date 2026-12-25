@@ -10,4 +10,10 @@ src/workspace.css 沿用插件内 Word 双行样式。原维度命令、AI 可�
 
 ## 验收
 
-Windows RC2、Node 24.22.2 下运行 npm.cmd run typecheck 与 npm.cmd test，143 项通过。公共仓 plugins/zx-hr-profile/docs/special-ribbon.md 记录复验命令。HR_LAYOUT=ribbon 运行 node scripts/portrait-electron.mjs，以拟真数据检查 1366、760、360 像素、深浅主题、顺序、禁用、键盘切换、无新增请求、草稿、看板和花名册返回。通过独立 Electron 验收。整机、模型联测和 Web/Linux 待验，未更新默认预览或发布。
+Windows RC2、Node 24.22.2 下运行 npm.cmd run typecheck 与 npm.cmd test，143 项通过。公共仓 plugins/zx-hr-profile/docs/special-ribbon.md 记录复验命令。HR_LAYOUT=ribbon 运行 node scripts/portrait-electron.mjs，以拟真数据检查 1366、760、360 像素、深浅主题、顺序、禁用、键盘切换、无新增请求、草稿、看板和花名册返回。通过独立 Electron 验收。该阶段仅验独立窗口。
+
+## Windows 默认预览
+
+公共插件默认分支合入 d133cbd，桌面 main 通过 55a0a7d7b 收录功能栏记录。单独导出 5a28979 通过类型检查、142 项测试和独立 Electron 验收。早一轮工作区的 143 项包含并行测试。保留本地演示头像，用 0.1.38-portraits.4 替换 0.1.37-portraits.4。其余七个插件版本不变，素材未上传。
+
+Windows RC2 综合候选使用独立数据目录。核对八个插件、画像客户端与服务端摘要、21 份技能及案例、退役项、智询标识和 Word 首页无聊天框。从抽屉进入组织和员工画像，核对 4 项与 7 项禁用按钮、旧工具下线、草稿保留和花名册返回。保留原快捷方式和回退包，替换前后预览数据路径、大小和时间戳一致。未验证模型、Web/Linux 或员工发布。成品 SHA256 为 9a4fd8c35c97feba0dee197dce307d26a04388062c4e4b2ad6da7bce13c4e98d。

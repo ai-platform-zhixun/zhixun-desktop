@@ -10,4 +10,10 @@ The plugin reuses its Word-style two-row layout in src/workspace.css. The previo
 
 ## Verification
 
-Windows RC2 with Node 24.22.2 passed npm.cmd run typecheck and all 143 tests under npm.cmd test. See plugins/zx-hr-profile/docs/special-ribbon.md in the shared repository. Run node scripts/portrait-electron.mjs with HR_LAYOUT=ribbon. Standalone Electron passed checks with synthetic data at 1366, 760 and 360 pixels covering both themes, order, disabled state, keyboard navigation, no extra requests, draft retention, dashboard and roster return. Integrated desktop, model and Web/Linux validation remain pending. Default preview and release are unchanged.
+Windows RC2 with Node 24.22.2 passed npm.cmd run typecheck and all 143 tests under npm.cmd test. See plugins/zx-hr-profile/docs/special-ribbon.md in the shared repository. Run node scripts/portrait-electron.mjs with HR_LAYOUT=ribbon. Standalone Electron passed checks with synthetic data at 1366, 760 and 360 pixels covering both themes, order, disabled state, keyboard navigation, no extra requests, draft retention, dashboard and roster return. That round covered the standalone window only.
+
+## Default Windows preview
+
+Plugin default branch merge d133cbd and desktop main commit 55a0a7d7b record this change. The isolated 5a28979 source passed type checking, 142 tests and standalone Electron verification. The earlier workspace count of 143 included a parallel test. Local demo portraits were preserved when 0.1.38-portraits.4 replaced 0.1.37-portraits.4. The other seven plugin versions stayed unchanged. No demo assets were uploaded.
+
+An isolated Windows RC2 integrated preview verified all eight plugins, profile client and host digests, 21 skill and reference files, retired components, branding and the Word home without a chat box. The drawer opened both profiles. The four and seven commands were disabled, old controls absent, input preserved and roster return successful. The shortcut and rollback package were retained. Preview data paths, sizes and timestamps were unchanged. Model, Web/Linux and employee release remain unverified. Installer SHA256 is 9a4fd8c35c97feba0dee197dce307d26a04388062c4e4b2ad6da7bce13c4e98d.
