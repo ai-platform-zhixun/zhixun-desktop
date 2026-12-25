@@ -1,8 +1,8 @@
 # 智询 Windows 开发与交付工作区
 
-自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project/zhixun-desktop`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project_Dev/zhixun-desktop-legacy` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。自 2026-12-24 起 RC2 为主检出，旧版为关联工作树。移动前先核对 git worktree list，保留公共 .git、两版预览数据和独立依赖。
 
-本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project/zhixun-desktop`。
+本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project_Dev/zhixun-desktop-legacy`。
 
 本分支为智询桌面唯一开发基线，采用 DSH 0.3.0-rc.2。原有安装和开发记录供对照，新版环境、命令、验收与退出方式见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。
 
@@ -185,7 +185,7 @@ pwsh -NoProfile -File scripts/zhixun-workspace.ps1 -Action Debug
 
 也可在尚未打包时给调试命令传入 `-ElectronDir` 和 `-PrimaryRuntimeDir`，使用已验证的本地 Windows x64 运行时。开发调试使用独立的 `apps/desktop/.desktop-build/development/` 数据。要核对安装包内的预装插件、品牌和模型装配，启动同一份产品预览。
 
-桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
+桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。桌面只保留这一个智询桌面预览快捷方式，不创建旧版快捷方式。如需回滚对照，先退出当前预览，再手动运行旧版目录内的 `preview.cmd`。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
 桌面 P05 自 2026-12-24 退役。所有新版、预览、办公版、市场及后续升级禁止安装 dsh-mnemon、两种来源和默认三层策略，不构建或恢复其提示适配。保留用户已有数据和历史会话。复核 F297、K183、H077、H085，运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，成品验收设置 ZHIXUN_DESKTOP_TEST_RESOURCES 指向 resources 后再运行。检查新配置与原有配置的入口、聊天和重启。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
 

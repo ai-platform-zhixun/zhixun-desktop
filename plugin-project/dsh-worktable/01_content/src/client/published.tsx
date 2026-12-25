@@ -114,7 +114,11 @@ export const publishedWorktables: readonly PublishedWorktable[] = [
   {
     id: codeWorkbenchId,
     name: 'published.code.name',
-    icon: <span style={{ fontFamily: 'monospace', fontSize: '0.75em' }}>&lt;/&gt;</span>,
+    icon: <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden="true" fill="none" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{display:'block'}}>
+      <rect width="20" height="20" rx="4.5" fill="#5555D9"/>
+      <path d="M6 6.8 2.8 10 6 13.2M14 6.8l3.2 3.2-3.2 3.2" stroke="#fff"/>
+      <path d="M11.4 4.8 8.6 15.2" stroke="#82F5EB"/>
+    </svg>,
   },
   {
     id: 'zx-data-workbench',

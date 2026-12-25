@@ -411,6 +411,10 @@ function testPublishedDrawer() {
     assert(registered.length === 2, 'only the personal and code worktables should appear')
     const [launcher] = registered.filter(button => button.props.title === 'published.code.name')
     assert(launcher !== undefined, 'the code launcher depends on the visual workbench')
+    const [mark] = walk(launcher, node => node.type === 'svg')
+    assert(mark?.props['aria-hidden'] && mark.props.width === 20 && mark.props.height === 20,
+      'both drawer sizes need a fixed-size code mark independent of font metrics')
+    assert(walk(mark, node => node.type === 'path').length === 2, 'keep both code brackets and the slash')
     click(launcher)
     assert(activePanelId === codeId, 'code workbench did not open its host panel')
     click(buttons(wide).find(button => button.props.title === 'published.code.name'))

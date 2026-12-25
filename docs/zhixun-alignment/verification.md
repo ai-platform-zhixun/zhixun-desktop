@@ -1,8 +1,26 @@
 # Verification log
 
+P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
+
+P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.
+
+P15 · K198 · [Shared icons and department photos](portrait-faces.md) · 0.1.37-portraits.4 · e7b5fdb
+
+F304 / F305 · [P15 · HR packaging](portrait-pack.md) · The root Windows pilot includes all nine dimensions. Employee preinstallation stays unchanged.
+
+2026-12-24 Windows x64 local preview · Desktop 93a92e114 and plugin 1c8a5b5, Office 0.30.21. F296, K194 and K195 passed. Tested the isolated candidate before replacing the default executable. SHA256 `03225b61d3ddc1eb9b0bba1a23f3fac6930c68d30733148dfb76998abc7de821`. Retained 0.30.20 with digest `8634d5dda817a524ee9bb0104690badf1b8c3c581123d6a7ffdaa4208c0ccd0b` for rollback. Only Office changed version among the seven plugins. Verified the exact home mark, both themes, return navigation, three file type icons, four packaged page titles and the retired memory package exclusion. Preview data hashes matched. Standard preinstallation and releases are unchanged.
+
+P07–P10 K194–K195 · [Zhixun branding in Office 0.30.21](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md). Both clients share a local home mark. Recheck the digest and editor titles on upgrades. K162 and K163 remain for frozen archives. Base and host APIs are unchanged.
+
+A09 · C02 · D03 · F298–F301 · H087　[Standalone Windows research edition](research-edition.md)　Source checks, extracted ZIP evidence and open checks are separate.
+
+P07–P10 K190–K193 · [Office 0.30.20 operation permissions](../../plugin-project/zx-office/docs/verification/OFFICE-AUTHORITY.md). Read requests deny writes. Preserve native tools and per-run checks on upgrade. Verify replay and saving. Base, host API and preinstall unchanged. Production pending.
+
+P07 K188 and P08 K189 · [Office 0.30.19 development checks](../../plugin-project/zx-office/docs/verification/WORD-FONT-PICKER.md). Windows raises the native picker briefly. Explicit font requests change only the selected runs. Retest cancellation, stale ranges, tracking and reopening after upgrades. No base, host API or preinstall changes. Focused RC2 preview checks passed. Production remains open.
+
 English | [中文](verification.zh.md)
 
-**Shared register · 2026-12-24**  62 parents, 565 details and 893 links. Base F001–F297, plugins K001–K183, host H001–H085. The 512 original rows are joined by 31 RC2 and 22 shared Office additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
+**Shared register · 2026-12-24**  63 parents, 590 details and 936 links. Base F001–F305, plugins K001–K197, host H001–H088. The 512 original rows are joined by 41 RC2, 35 Office and 2 shared HR additions. Check applicability and acceptance by version. [ID migrations and checks](maintenance.md)
 
 ## Desktop launch menu and loopback on 2026-12-24
 

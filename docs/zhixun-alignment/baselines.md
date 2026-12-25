@@ -1,6 +1,76 @@
 # Web 与桌面端版本基线
 
-自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
+C02 · [OpenCode Go 开发预览](opencode-go.zh.md) · Windows RC2 981d50689，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，官方树 9b84a48b。仅桌面开发目录启用，Web 与 Linux 不变。
+
+P15 · [双概览和九维](portrait-nine.zh.md) · 公共插件 80ec4ff，桌面 e2004aedb，Web feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。未改 Web。
+
+P15、K197、H090 · [插件技能](portrait-brief.zh.md) · 0.1.39 公共插件 8c293a8，桌面 3735607ac，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。独立包接口验证，Web 未改。
+
+P15、K197、H090 · [各维度人力汇报](portrait-brief.zh.md) · 公共插件 4e70e89 + aee1a0f + 54c9c43，桌面 00d0579eb，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 本机演示，Web 未变。
+
+P15 · [组织概览样板](portrait-037.zh.md) · b24202f，桌面 a8a19f312，Web feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。本机 Windows 独立程序，未更新默认预览。
+
+P15、K198 · [男、女通用头像和部门照片](portrait-faces.zh.md) · 公共插件 e7b5fdb，桌面 aaa9233ba，Web feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。Windows 本机演示，Web 未变。
+
+P15、K197、H089 至 H091 · [组织分层与技能](portrait-037.zh.md) · 插件 8b92499，桌面 aaa9233ba，Web feat/office-history-web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 独立候选，Web 非目标分支。
+
+P15、K197、H090 · [总结、知悉、关注](portrait-sections.zh.md) · 公共插件 c4b5ab3，桌面 02f8f96b0，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 独立候选，Web 未变。
+
+P15、K197、H090 · [领导用人与人力培养](portrait-decision.zh.md) · 公共插件 1560905，桌面 5f722a483，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 独立候选，Web 未变。
+
+P15、K197、H089 至 H091 · [分层画像](portrait-036.zh.md) · 公共插件 7fa1391，桌面 34fb78565，Web fb22d56，origin/release-0.0.1 c9d271c，DSH 9c4c950c，源码树 9b84a48b。Windows 独立验证，未改 Web。
+
+P15 · [集团画像首次进入](portrait-035.zh.md) 桌面 a3e1a4e80，公共插件 d0c303c、验收脚本 e0734dd，Windows 开发预览已验。Web 检出 feat/office-history-web fb22d56，与 release-0.0.1 不同，verify-baselines 未通过。本轮没有变更 Web 或验证生产环境。
+
+P15、K197、H090 · [建议式解读](portrait-advisory.zh.md) 公共插件 1f44441，桌面 a3e1a4e80，Web fb22d56，origin/release-0.0.1 为 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 独立候选，未变更预装或 Web。
+
+P15、K197、H090 · [九维案例](portrait-034.zh.md) 公共插件 3a8e5d4，桌面 6b31a0b9a，Web fb22d56，origin/release-0.0.1 为 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 独立候选，未变更预装或 Web，未重跑 Web 验收。
+
+P15 · [组织网络与分层工时](portrait-032.zh.md) 桌面 95595487b，公共插件 0ebbb80，Windows 开发预览已验。Web 检出 feat/office-history-web fb22d56，与 release-0.0.1 不同，verify-baselines 未通过。本轮没有变更 Web 或验证生产环境。
+
+P15、K197、H090 · [解读技能复验](portrait-033.zh.md) 公共插件 f9856c8，桌面核对基线 95595487b，Web fb22d56，origin/release-0.0.1 为 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 插件，未更改 Web 或桌面预装，未重跑 Web 验收。
+
+P15、K197、H090、H091 · [九维专业解读](portrait-031.zh.md) 公共插件 2470be3，桌面 c3c7eda1a。Web feat/office-history-web 为 fb22d56，origin/release-0.0.1 为 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows 插件候选，未变更 Web 或预装，未重跑 Web 验收。
+
+A02、F171、P15、K197、F303、H091 · 桌面基线 8458e5867，公共插件 2804436。Web 现为 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows，保留并行分支，Web 检出校验未通过。[桌面字号与人力画像](portrait-029.zh.md)
+
+P15、K197、H090、H091 · [九维解读](portrait-030.zh.md) 公共插件 57e176e，Windows RC2 独立候选。Web 工作树 feat/office-history-web 为 fb22d56，origin/release-0.0.1 为 c9d271c，DSH 9c4c950c，树 9b84a48b。Web 未切分支，未验生产。
+
+P15、K197、F303、H090、H091 · 桌面基线 0a6d0e005，公共插件 963f535。Web 现为 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows，保留并行分支，Web 检出校验未通过。[员工花名册与九维缓存](portrait-027.zh.md)
+
+P15、K197、F303、H090、H091 · 桌面基线 38e9c4a11，公共插件 d362e39。Web 现为 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。仅 Windows，保留并行分支，Web 检出校验未通过。[六种看板与分析卡](portrait-026.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 fab7ec516，公共插件 a280dc5。仅 Windows，Web、DSH 子模块与官方树未变动。[洞察布局与默认提示词](portrait-025.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 7833d82a5，插件 ca458bd。仅 Windows，沿用原 Web、DSH 子模块与官方树。[数据画布与对话](portrait-024.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 c0884f9e9，插件 23382a6。仅 Windows，沿用原 Web、DSH 子模块与官方树，未做生产验收。[流式数据问答](portrait-023.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 360541110，插件 2fdeb97。仅 Windows，沿用原 Web、DSH 子模块与官方树，未做生产验收。[九维动态分析](portrait-022.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 46c5361c2，插件 25011e1。仅 Windows，沿用原 Web、DSH 子模块与官方树，未做生产验收。[工时动态分析](portrait-021.zh.md)
+
+P15、K197、H090、H091 · 桌面基线 69cf5ef89，插件 ce7612a。本轮 Windows 桌面专用，未改动 Web、DSH 子模块或官方树。[员工概览核查](portrait-017.zh.md)
+
+P15、K197、H091 · 桌面 eceaf7f67，插件 00c87b0、29fc5bc、a52b935。Web fb22d56、DSH 9c4c950c、树 9b84a48b 未改动，未进行生产验证。[桌面核查](portrait-015.zh.md)
+
+P15、K197 · 2026-12-25 · 桌面基线 6d52c1799，公共插件 eae0731。Windows 本机 WeKnora 九维工具与分区通过。[验收记录](windows-development.zh.md)。Web fb22d56，DSH 9c4c950c，树 9b84a48b。未改 release-0.0.1 或验证生产。
+
+P15、H091 · 2026-12-25 · 桌面基线 35764513a，公共插件 3a0d827。Windows 本机 WeKnora 九维 27 组通过。[验收记录](windows-development.zh.md)。Web fb22d56，DSH 9c4c950c，树 9b84a48b。未改 release-0.0.1 或验证生产。
+
+P15、H090 · 2026-12-24 · 桌面基线 ac22def98，公共插件 2d841d0。Windows 本机 WeKnora 组织十张子画布通过。[验收记录](windows-development.zh.md)。Web fb22d56，DSH 9c4c950c，树 9b84a48b。未改 release-0.0.1 或验证生产。
+
+P15、H089 · 2026-12-24 · 桌面基线 7352d975f，公共插件 9ef81ed。Windows 本机 WeKnora 组织快照接入通过。[验收记录](windows-development.zh.md)。Web fb22d56，DSH 9c4c950c，树 9b84a48b。未改 release-0.0.1 或验证生产。
+
+P15、K197 · 2026-12-24 · 桌面 17eab57b7，公共插件 188c697，人力画像 0.1.10 仅更新 Windows RC2 综合开发预览。[验收记录](windows-development.zh.md)。Web 仍为 feat/office-history-web 的 fb22d56，DSH 9c4c950c，树 9b84a48b。本轮未改主站或 release-0.0.1，未验证生产。
+
+P07–P10 K190–K193 · 0.30.20 开发验收沿用下列 Web fb22d56、DSH 9c4c950c、树 9b84a48b。Web 检出仍为 feat/office-history-web，未改主站或 release-0.0.1。桌面构建基线 1c7bdea2a，独立验收后于 2026-12-24 将同一包用于本机 RC2 默认预览。只替换程序，保留原有数据。
+
+P07 K188、P08 K189 · 0.30.19 开发验收沿用下列 Web fb22d56、DSH 9c4c950c、树 9b84a48b。Web 检出仍为 feat/office-history-web，未改主站或 release-0.0.1。桌面开发检出 6832bd093，默认预览未变。
+
+P07, P09, U01 · Single-user candidate 0.30.18. K184 through K187 and H086 cover Windows and Linux x64 engines, native programs and DSH lifecycle. Verify the archive, configure ZX_OFFICE_BUNDLE and install the matching Web package. Desktop preinstallation and base are unchanged. Web feat/office-history-web fb22d56970f87a2e3efe4ce6138ecd5c56ddefa4 · DSH 9c4c950c8036b934b7681d5f11bc38f7bd115069 · tree 9b84a48b023148cdd088045346d0829b2f43b9cd. [Deployment and acceptance](../../../../AI_Project/zhixun-plugin/plugins/zx-office/docs/architecture/SINGLE-USER-WEB.md)
+
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project/zhixun-desktop`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project_Dev/zhixun-desktop-legacy` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
 
 这是首次 Web 参照的历史记录。[当前定制版本与范围](versions.zh.md)单独登记桌面后续提交和开发增量。当前桌面开发基线为 DSH 0.3.0-rc.2。旧工作区及安装包保留。快照和纯上游树见 [机器记录](baselines.json)，下表为首次核查记录。
 

@@ -20,7 +20,7 @@ const extensions = [
 ] as const
 
 export const engines = {
-  pipeline: ['knowledge-v4', primary.id, primary.version, ts.version].join(':'),
+  pipeline: ['knowledge-v4', 'topics-v2', primary.id, primary.version, ts.version].join(':'),
   list(): EngineDescriptor[] {
     const { analyze: _analyze, ...info } = primary
     return [info, ...extensions.map(entry => ({...entry}))]

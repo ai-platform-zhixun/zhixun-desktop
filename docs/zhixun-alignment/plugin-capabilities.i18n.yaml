@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/zhixun-alignment/plugin-capabilities.md
 /plugin-capabilities:
-  en: eae395320c2537a9
-  zh: 6dda3834cf019d17
+  en: d0b5d2eda75850a4
+  zh: ca794fe5bb66cbc3
 /plugin-capabilities/workbench-access-and-packaging:
-  en: 4e72cd0a3f47cbb0
-  zh: b05a2ee95f154c1e
+  en: f6a043ceb8bd026f
+  zh: 62836603fc1011dc
 /plugin-capabilities/context-defaults:
   en: 01347b2b45bae19d
   zh: b1d9f829d53c9b80
@@ -30,8 +30,8 @@
   en: 5fc50ff0ae07006a
   zh: c15382fdc289fd66
 /plugin-capabilities/governance-and-code-work-in-progress:
-  en: cab0bf9e98643409
-  zh: 16e90b8acb14674c
+  en: 55c87722589b7355
+  zh: 6e735ef185a83ff1
 /plugin-capabilities/shared-office-development-changes:
   en: c588e780bb901c32
   zh: b3029d5e32da24fd

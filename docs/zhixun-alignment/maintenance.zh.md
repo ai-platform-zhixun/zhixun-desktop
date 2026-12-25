@@ -2,13 +2,13 @@
 
 [English](maintenance.md) | 中文
 
-**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
+**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project/zhixun-desktop` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 位于 `D:/AI_Project_Dev/zhixun-desktop-legacy`，只供回滚和对照。
 
 RC2 主台账维护当前编号。旧检出只同步台账镜像，不移植开发代码。每次替换默认包前核对 catalog.desktopDevelopment、两版 SHA256、启动入口、独立数据目录和退出清理。
 
 ## 统一编号与升级继承
 
-2026-12-23 合并后，62 个主项关联 565 条明细。主项管需求、版本和验收，三张清单的明细管实现、继承和自动化。每项只分配一个明细号，可关联多个主项。两条桌面线共用编号、明细和迁移关系，各自保留源码树、历史差异和实测结论。
+2026-12-24 合并后，63 个主项关联 590 条明细。主项管需求、版本和验收，三张清单的明细管实现、继承和自动化。每项只分配一个明细号，可关联多个主项。两条桌面线共用编号、明细和迁移关系，各自保留源码树、历史差异和实测结论。
 
 | 旧分支 feat/office-dual-host | 旧定位词 | 统一编号 | RC2 同号保留用途 |
 | --- | --- | --- | --- |
@@ -20,14 +20,14 @@ RC2 主台账维护当前编号。旧检出只同步台账镜像，不移植开�
 
 1. 按每个开关、入口、限制和修改分别写明实现机制、条件、取值及代码定位。界面隐藏和直接调用权限分开。分别注明插件装配及宿主提供方、调用方和释放路径。
 2. 升级时逐行对照原生能力。能用配置的重放配置，能由插件完成的复验独立安装，接口变动先改适配，必须保留的原生差异逐处迁移。原生已覆盖的功能在等价测试通过后登记退出。把路径和定位词的变化写回台账。
-3. 自动化列的字段、配置、定位分别代表 70 个试点字段、18 个受管设置键或调用规则、477 个源码定位。字段对部署参数和长提示只核验存在。点号后是本行需要验证的行为，括号标出相关脚本。每次改动都补充可执行断言或明确缺口和待测场景。现场验收独立按版本记录环境、命令、结果和证据。
+3. 自动化列的字段、配置、定位分别代表 70 个试点字段、18 个受管设置键或调用规则、482 个源码定位。字段对部署参数和长提示只核验存在。点号后是本行需要验证的行为，括号标出相关脚本。每次改动都补充可执行断言或明确缺口和待测场景。现场验收独立按版本记录环境、命令、结果和证据。
 
 使用 Node 24 和仓库锁定的 js-yaml，在任一桌面仓根目录查明细、主项和两份清单差异。两份检出共存时传入另一份根目录。
 
 ```powershell
 node scripts/zhixun-alignment/catalog.ts --id K180
 node scripts/zhixun-alignment/catalog.ts --id P07
-node scripts/zhixun-alignment/catalog.ts --compare 'D:/AI_Project/zhixun-desktop'
+node scripts/zhixun-alignment/catalog.ts --compare 'D:/AI_Project_Dev/zhixun-desktop-legacy'
 node --test scripts/zhixun-alignment/tests/catalog.spec.ts
 ```
 
@@ -40,7 +40,7 @@ node --test scripts/zhixun-alignment/tests/catalog.spec.ts
 在 RC2 根目录执行以下命令，同时核对两个检出的历史路径、反向引用和统一明细。历史参照分别为 652 和 607 条桌面路径。
 
 ```powershell
-node scripts/zhixun-alignment/verify-ledger.ts --compare 'D:/AI_Project/zhixun-desktop'
+node scripts/zhixun-alignment/verify-ledger.ts --compare 'D:/AI_Project_Dev/zhixun-desktop-legacy'
 ```
 
 ## 每轮交付

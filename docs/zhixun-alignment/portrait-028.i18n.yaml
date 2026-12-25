@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-028.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-028.md
+/hr-profile-0-1-28-directory-prefetch-and-loading-status:
+  en: ab4c34c1b551e8a8
+  zh: 742770949b00f25f
+/hr-profile-0-1-28-directory-prefetch-and-loading-status/requirements-and-implementation:
+  en: a5dbc1eaeebe6b8d
+  zh: de14fd51f5ea598c
+/hr-profile-0-1-28-directory-prefetch-and-loading-status/verification:
+  en: ae588668067a4c17
+  zh: efab8316bdeabeb2

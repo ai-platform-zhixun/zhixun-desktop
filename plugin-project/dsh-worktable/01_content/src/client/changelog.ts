@@ -1,6 +1,8 @@
 /** 更新公告正文；公开发布状态以 GitHub Release 为准。 */
-export const CHANGELOG_VERSION = 'v0.1.14'
-export const CHANGELOG_V030 = `更新公告 · v0.1.14
+export const CHANGELOG_VERSION = 'v0.1.15'
+export const CHANGELOG_V030 = `更新公告 · v0.1.15
+
+代码知识工作台使用新的代码图标，展开和收起侧栏时都能识别。
 
 启用人力画像插件后，左下角工作台支持查看组织画像和员工画像。
 

@@ -39,8 +39,7 @@ with tempfile.TemporaryDirectory(prefix="zx-package-check-") as temporary:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
         assert seen == allow
-    subprocess.run(["node", str(plugin/"scripts/acceptance-source.mjs"), str(sandbox)], check=True)
-    repo = sandbox/"sources/zhixun-desktop"
-    subprocess.run(["node", str(plugin / "scripts/verify-questions.mjs"), str(sandbox),
-                    str(repo), str(repo.parent / "zhixun-server")], cwd=sandbox, check=True, timeout=360)
+    subprocess.run(["node", str(plugin/"scripts/acceptance-source.mjs"), str(sandbox), "--office"], check=True)
+    subprocess.run(["node", str(plugin / "scripts/verify-questions.mjs"), str(sandbox)],
+                   cwd=sandbox, check=True, timeout=360)
 print("Verified", archive.name, sha256(archive.read_bytes()).hexdigest())

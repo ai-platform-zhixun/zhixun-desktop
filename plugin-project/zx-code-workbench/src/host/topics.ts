@@ -32,9 +32,29 @@ export const serverTopics = [
 
 const navigation = 'plugin-project/zx-visual-workbench/src/client/sessionNavigation.ts'
 const drawer = 'plugin-project/dsh-worktable/01_content/src/client/drawer-order.tsx'
-const word = 'plugin-project/zx-office/src/word-context.ts'
 const policy = 'apps/desktop/src/mandatory-update-policy.ts'
-const sessions = 'packages/client/ui-session/src/client/index.ts'
+const sessions = 'packages/client/ui-session-status/src/client/status.ts'
+
+// Office can be opened as its own authorized project or physically present in a desktop tree.
+function officeTopics(src: string) {
+  const word = src + 'word-context.ts'
+  return [
+    {
+      id: 'word-history',
+      title: 'Word 长对话如何保留上下文',
+      summary: 'editorHistory 先为已确认的任务摘要和个人偏好分配空间，再从最近一轮向前保留完整对话。放不下时，earlierContext 从更早的内容提取临时摘录。',
+      terms: ['Word', '文档工作台', '长对话', '上下文', '早期对话', '任务摘要', 'editorHistory'],
+      refs: [[word, 'editorHistory'], [word, 'earlierContext']],
+    },
+    {
+      id: 'office-search',
+      title: '办公搜索与文件名匹配',
+      summary: 'conversationHistory 调用 history-match.ts 中的 match，先匹配 Excel、PPT 标签和文件名，再检查用户与助手的可见消息。工具内容和附件路径不参与匹配。',
+      terms: ['办公搜索','搜索','文件名','Excel','PPT','全角','conversationHistory'],
+      refs: [[src + 'conversation-history.ts', 'conversationHistory'], [src + 'history-match.ts', 'match']],
+    },
+  ] as const
+}
 
 /** Each desktop topic starts at a caller and cites a definition it calls directly. */
 export const desktopTopics = [
@@ -48,16 +68,9 @@ export const desktopTopics = [
   {
     id: 'drawer',
     title: '工作台抽屉的固定入口',
-    summary: '抽屉只允许固定当前可用的办公快捷入口。pin 切换固定状态，write 更新内存顺序、尝试保存到本机，并通知其他抽屉视图。',
+    summary: '在工作台管理中将入口置顶或拖动排序。move 调整可见入口的顺序，write 更新内存、尝试保存到本机，并通知其他抽屉视图。',
     terms: ['工作台抽屉', '抽屉', '固定入口', '快捷入口', '调整顺序', '置顶', 'drawer'],
-    refs: [[drawer, 'pin'], [drawer, 'write']],
-  },
-  {
-    id: 'word-history',
-    title: 'Word 长对话如何保留上下文',
-    summary: 'editorHistory 先为已确认的任务摘要和个人偏好分配空间，再从最近一轮向前保留完整对话。放不下时，earlierContext 从更早的内容提取临时摘录。',
-    terms: ['Word', '文档工作台', '长对话', '上下文', '早期对话', '任务摘要', 'editorHistory'],
-    refs: [[word, 'editorHistory'], [word, 'earlierContext']],
+    refs: [[drawer, 'move'], [drawer, 'write']],
   },
   {
     id: 'desktop-policy',
@@ -73,15 +86,15 @@ export const desktopTopics = [
     terms: ['未读', '会话状态', '未读提醒', '待处理交互', 'publishStatus', 'completionUnread'],
     refs: [[sessions, 'publishStatus'], [sessions, 'sameSessionStatus']],
   },
-  {
-    id: 'office-search',
-    title: '办公搜索与文件名匹配',
-    summary: 'Excel 与 PPT 从 conversationHistory 进入 match。它先查编辑器标签和文件名，再查用户与助手的可见消息。若只改 Excel 文件名匹配，应限制在 sheets 的文件名分支，保留 PPT、正文和 Word 原有行为。',
-    terms: ['办公搜索','搜索','文件名','Excel','PPT','全角','conversationHistory'],
-    refs: [['plugin-project/zx-office/src/conversation-history.ts','conversationHistory'],
-      ['plugin-project/zx-office/src/conversation-history.ts','match']],
-  },
+  ...officeTopics('plugin-project/zx-office/src/'),
 ] as const
+
+const standaloneOfficeTopics = officeTopics('src/')
+
+export function topicsFor(kind: 'desktop' | 'server' | 'generic') {
+  if (kind === 'server') return serverTopics
+  return kind === 'desktop' ? desktopTopics : standaloneOfficeTopics
+}
 
 /** Starter topics are available only after their source references resolve. */
 export type TopicDefinition = (typeof serverTopics | typeof desktopTopics)[number]

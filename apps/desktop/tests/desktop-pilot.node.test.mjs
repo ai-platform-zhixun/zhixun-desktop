@@ -32,6 +32,28 @@ test('pilot metadata is rejected for a signed build or a non-Windows target', ()
   assert.throws(() => resolveDesktopPilotPackage(environment, 'darwin', true), /unsigned Windows/)
 })
 
+test('a workbench or standard pilot build cannot silently replace the active development preview', async () => {
+  const { desktopPilotCandidateInstaller } = await import('../scripts/pilot-delivery.ts')
+  const repository = join(tmpdir(), 'workspace', 'tools', 'dsh-zhixun')
+  const staging = join(tmpdir(), 'build-output', 'unsigned-artifacts')
+  const filename = 'DCE SUPER HARNESS.exe'
+  const active = desktopPilotDeliveryInstaller(repository, staging, filename, {})
+  const custom = { DSH_DESKTOP_PLUGINS_MANIFEST: join(tmpdir(), 'hr-profile', 'plugins.json') }
+  for (const env of [{}, custom]) {
+    const output = desktopPilotCandidateInstaller(staging, filename, env)
+    assert.equal(output, join(staging, filename))
+    assert.notEqual(output, active)
+    assert.equal(desktopPilotDeliveryInstaller(repository, staging, filename, env), active)
+  }
+  const target = join(tmpdir(), 'reviewed-candidate')
+  assert.equal(desktopPilotCandidateInstaller(staging, filename, {
+    ...custom, DSH_DESKTOP_PILOT_DELIVERY_DIR: target,
+  }), join(target, filename))
+  assert.throws(() => desktopPilotCandidateInstaller(staging, filename, {
+    DSH_DESKTOP_PILOT_DELIVERY_DIR: 'relative',
+  }), /absolute directory/u)
+})
+
 test('the workspace checkout and desktop worktree use one delivery path', () => {
   const root = join(tmpdir(), 'workspace')
   const repository = join(root, 'tools', 'dsh-zhixun')

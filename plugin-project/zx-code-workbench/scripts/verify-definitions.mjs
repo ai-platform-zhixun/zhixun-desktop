@@ -5,13 +5,13 @@ import { join } from 'node:path'
 // Fixed from declarations in the source trees, independently of search output.
 const desktop = 'apps/desktop/src/'
 const visual = 'plugin-project/zx-visual-workbench/src/'
-const office = 'plugin-project/zx-office/src/'
+const office = 'src/'
 const knowledge = 'plugin-project/zx-code-workbench/src/host/'
 const workspace = 'plugin-project/dsh-worktable/01_content/src/client/'
 const examples = [
   [
     [desktop, 'desktop-pilot', 'assertDesktopPilotDrive'],
-    [desktop, 'web-document', 'authenticateWebHost'],
+    [desktop, 'web-document', 'forwardWebRequest'],
     [desktop, 'single-instance', 'claimDesktopSingleInstance'],
     [desktop, 'preload-browser', 'createDesktopBrowserBridge'],
     [desktop, 'crash-report', 'crashReportFileName'],
@@ -30,11 +30,6 @@ const examples = [
     [workspace, 'sessionDetails', 'createHostSession'],
     [workspace, 'sessionCompat', 'createSessionSnapshotAdapter'],
     [workspace, 'hostTransport', 'hostPreviewUrl'],
-    [office, 'skill-request', 'askOffice'],
-    [office, 'recovery-dialog', 'askRecovery'],
-    [office, 'skill-request', 'bindWordTemplates'],
-    [office, 'office-policy', 'boundProfile'],
-    [office, 'word-evidence', 'evidenceScope'],
   ],
   [
     ['src/', 'admin-login-page', 'adminLoginPage'],
@@ -42,6 +37,15 @@ const examples = [
     ['src/', 'employee-keys', 'createEmployeeKeys'],
     ['src/', 'server', 'createMarketServer'],
     ['src/', 'resources', 'loadApprovedResources'],
+  ],
+  [
+    [office, 'skill-request', 'askOffice'],
+    [office, 'recovery-dialog', 'askRecovery'],
+    [office, 'skill-request', 'bindWordTemplates'],
+    [office, 'office-policy', 'boundProfile'],
+    [office, 'word-evidence', 'evidenceScope'],
+    [office, 'conversation-history', 'conversationHistory'],
+    [office, 'history-match', 'match'],
   ],
 ]
 
@@ -72,7 +76,7 @@ export async function verifyDefinitions(i, root, request) {
     assert.ok(scoped.answer.includes(knowledge + 'answer.ts'))
     console.log('PASS', duplicates.length, 'ambiguous definitions and module disambiguation')
   }
-  const absent = i === 0 ? ['zxqpnopqrva', 'zxqpnopqrvb'] :
+  const absent = i === 0 ? ['zxqpnopqrva', 'zxqpnopqrvb', 'authenticateWebHost'] :
     ['zxqpnopqrvc', 'projectCatalog', 'claimDesktopSingleInstance']
   for (const name of absent) {
     const {answer, candidates, topic} = await request(name)

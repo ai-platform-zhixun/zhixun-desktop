@@ -6,7 +6,7 @@ import type { ModuleView } from '../shared/workbench.ts'
 import { engines } from './engines.ts'
 import { WorkbenchError } from './errors.ts'
 import { createSymbolSearch } from './retrieval.ts'
-import { desktopTopics, serverTopics } from './topics.ts'
+import { topicsFor } from './topics.ts'
 import type { CodeSymbol } from '../shared/contracts.ts'
 import type { Site, Topic, EngineInfo } from '../shared/workbench.ts'
 
@@ -127,9 +127,8 @@ export async function cachedStructure(dir:string, sources:Map<string,string>, ge
     }
     const origins=new Map<string,Set<string>>(graph.sdkCalls.map(([id,targets]:[string,string[]])=>[id,new Set(targets)]))
     const review=new Map<string,Site[]>(graph.review)
-    const starters=kind==='desktop'?desktopTopics:kind==='server'?serverTopics:[]
     const topics:Topic[]=graph.topics
-    const topicDefinitions=starters.filter(t=>topics.some(v=>v.id===t.id))
+    const topicDefinitions=topicsFor(kind).filter(t=>topics.some(v=>v.id===t.id))
     return {generation,files:sources.size,symbols,lines,calls,topics,kind,topicDefinitions,callCount,
       engine:graph.engine as EngineInfo,origins,review,search:createSymbolSearch(searchable),cached:true}
   }catch{return}

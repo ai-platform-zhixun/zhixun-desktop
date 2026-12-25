@@ -1,6 +1,6 @@
 {
   "name": "zx-code-workbench",
-  "version": "0.7.2",
+  "version": "0.7.4",
   "description": "代码知识工作台",
   "type": "module",
   "engines": {

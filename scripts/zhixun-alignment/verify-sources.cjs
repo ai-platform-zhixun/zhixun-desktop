@@ -5,6 +5,11 @@ const {load} = require('js-yaml')
 exports.verifySources = function verifySources(ledger, source, docs = 'docs/zhixun-alignment') {
 const read = name => readFileSync(require('node:path').join(docs,name), 'utf8')
 const rootDir = require('node:path').resolve(execFileSync('git',['rev-parse','--git-common-dir'],{encoding:'utf8'}).trim(),'../..')
+// Historical locators follow the legacy worktree even when RC2 is the primary checkout.
+const legacyTree = execFileSync('git', ['worktree','list','--porcelain','-z'], {encoding:'utf8'})
+  .split('\0\0').map(record => record.split('\0'))
+  .find(fields => fields.includes('branch refs/heads/feat/office-dual-host'))
+  ?.find(field => field.startsWith('worktree '))?.slice('worktree '.length)
 const known = new Set()
 const index = read('product-capabilities.zh.md')
 const rows = ledger.entries
@@ -51,7 +56,7 @@ const unquote = value => {
 const sourceText = (repo, file) => {
   assert.ok(Object.hasOwn(ledger.scopes,repo))
   assert.ok(!/(^\/|\\|:|(^|\/)\.\.(\/|$))/.test(file))
-  const root = realpathSync(resolve(rootDir,ledger.scopes[repo]))
+  const root = realpathSync(repo === 'desktop' && legacyTree ? legacyTree : resolve(rootDir,ledger.scopes[repo]))
   const path = realpathSync(join(root,file))
   const alias = repo==='desktop' && file.startsWith('plugin-project/zx-office/')
   const allowed = alias ? [root,realpathSync(resolve(rootDir,ledger.scopes.plugin,'plugins/zx-office'))] : [root]

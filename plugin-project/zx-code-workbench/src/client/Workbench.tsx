@@ -1,4 +1,4 @@
-import { Icon } from './Icon.tsx'
+import { CodeMark, Icon } from './Icon.tsx'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import {ImpactPanel} from './ImpactPanel.tsx'
 import type { CodeSymbol, Depth, Direction } from '../shared/contracts.ts'
@@ -400,7 +400,7 @@ function Workspace({ native, exchange, onBack, onAsk, projectId, choices, select
   const title=project?'检查更新':'重新读取'
   return <>
     <header className="cx-header">
-      <button className="cx-logo" title="返回智询会话" aria-label="返回智询会话" onClick={onBack}><i>◇</i><b>智询代码</b></button>
+      <button className="cx-logo" title="返回智询会话" aria-label="返回智询会话" onClick={onBack}><CodeMark size={28}/><b>智询代码</b></button>
       <div className="cx-project"><i/><select aria-label="选择项目" value={projectId} onChange={e=>selectProject(e.target.value)}>
         {choices.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}<option value="">选择仓库</option>
       </select></div>

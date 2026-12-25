@@ -4,7 +4,7 @@
 
 **F297 · K183 · H077 · H085**  2026-12-24 桌面退役记忆管理 Lite 和三个配套包。标准预装 5 个插件，集成和冻结预览各 7 个。旧版聊天修复与插件验收仅作历史依据。[验收记录](verification.zh.md)
 
-**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
+**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project/zhixun-desktop` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 位于 `D:/AI_Project_Dev/zhixun-desktop-legacy`，只供回滚和对照。
 
 桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式并按回车返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
 

@@ -1,12 +1,56 @@
 # 智询定制目录
 
+C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。
+
+P15 · [各维度人力汇报](portrait-brief.zh.md) 0.1.39 内置技能 8c293a8 · 0.1.38 · 54c9c43 本机演示。 · 4e70e89 + aee1a0f
+
+P15 · K197 · [员工与组织专项功能栏](portrait-ribbon.zh.md) · Windows 默认预览 0.1.39-portraits.5，插件 80ec4ff 含 7977831。11 个按钮正常亮度，点击不执行操作。未发布。
+
+P15 · K198 · [男、女通用头像和部门照片](portrait-faces.zh.md) · 0.1.37-portraits.4 · e7b5fdb
+
+P15 · [分层对照与技能](portrait-037.zh.md) [0.1.39 双概览和九维](portrait-nine.zh.md) · 80ec4ff，复用 K198 头像，见 layered-check.mjs。 · 0.1.37 · 8b92499
+
+P15 · [三段式解读](portrait-sections.zh.md) 0.1.37-sections.1 独立候选。 · c4b5ab3
+
+P15 · [用人与培养](portrait-decision.zh.md) 0.1.37-decision.1 独立候选。 · 1560905
+
+P15 · [分层画像与固定快照](portrait-036.zh.md) · 0.1.36 · 7fa1391
+
+[P15 建议式解读](portrait-advisory.zh.md) · 1f44441，Windows 独立候选。
+
+[P15 首次进入与等待页 0.1.35](portrait-035.zh.md) · d0c303c
+
+[P15 人力画像九维案例 0.1.34](portrait-034.zh.md) · 3a8e5d4，Windows 独立候选。
+
+[P15 人力画像解读技能 0.1.33](portrait-033.zh.md) · f9856c8，Windows 独立候选。
+
+[P15 组织网络与管理分析卡 0.1.32](portrait-032.zh.md) · 0ebbb80
+
+[P15 人力画像 0.1.31 九维专业解读](portrait-031.zh.md) · 公共插件 2470be3，Windows 独立候选。
+
+[人力画像 0.1.30 九维解读](portrait-030.zh.md) · 公共插件 57e176e，Windows 独立候选，未替换默认预览。
+
+F304 / F305 · [P15 · 九维画像打包](portrait-pack.zh.md) · 根目录 Windows pilot 默认装配九维画像，正式预装不变。
+
+[P15 人力画像工作台](plugin-capabilities.zh.md)已进入 Windows RC2 综合预览。
+
+P07–P10 K194–K195 · [文档工作台 0.30.21 智询标识](../../plugin-project/zx-office/docs/architecture/OFFICE-BRAND.md)。双端首页共享本地图标，编辑器标题由插件构建。升级复验摘要和标题，冻结旧包保留 K162、K163。底座及宿主接口未变。
+
+A09 · C02 · D03 · F298–F301 · H087　[Windows 独立研发包](research-edition.zh.md)　跳过后显示研发版，模型由 model.json 配置。
+
+P07–P10 K190–K193 · [文档工作台 0.30.20 操作权限与结果核对](office-authority-0.30.20.zh.md)。已切换本机 RC2 默认预览，正式预装不变。
+
+P07 K188、P08 K189 · [Word 0.30.19 选区格式与 Windows 文件框增量台账](office-word-0.30.19.zh.md)。仅独立候选，正式预装不变。
+
+P07、P09、U01 · 0.30.18 单用户候选。K184 至 K187 和 H086 记录 Windows 与 Linux x64 引擎、原生程序和 DSH 托管。先校验服务归档，再配置 ZX_OFFICE_BUNDLE 并安装同版 Web 包。桌面预装和底座不变。 [部署设计与验收](../../../../AI_Project/zhixun-plugin/plugins/zx-office/docs/architecture/SINGLE-USER-WEB.md)
+
 [English](README.md) | 中文
 
-**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project_Dev/zhixun-desktop-rebuild` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 只供回滚和对照。
+**桌面开发与默认预览**　自 2026-12-23 起，在 `D:/AI_Project/zhixun-desktop` 的 `upgrade/desktop-web-rc2-20261222` 分支开发 DSH 0.3.0-rc.2。0.2.2-rc.5 位于 `D:/AI_Project_Dev/zhixun-desktop-legacy`，只供回滚和对照。
 
 桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。回滚时先完整退出，再打开 `智询 0.2.2-rc.5 回滚与对照` 并选择 1。退出后打开默认快捷方式并按回车返回 RC2。两版的 `dist/dce-super-harness/preview/local-data` 各自独立。不会自动复制旧会话、设置或员工 Key。
 
-**统一台账 · 2026-12-24**　62 个主项，565 条明细，893 个双向关联。底座 F001–F297，插件 K001–K183，宿主 H001–H085。原有 512 条、RC2 新增 31 条、公共办公新增 22 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
+**统一台账 · 2026-12-25**　63 个主项，594 条明细，940 个双向关联。底座 F001–F305，插件 K001–K198，宿主 H001–H091。原有 512 条、RC2 新增 41 条、公共办公新增 35 条、公共人力新增 6 条。不同版本的记录可以一起检索，生效范围和验收结果须按版本判断。 [编号迁移与核查](maintenance.zh.md)
 
 正式预装 0.21.8、RC2 冻结开发 0.30.0 和公共办公开发候选分别核对。 [0.30.16 双端构建](office-dual-0.30.16.zh.md) · [0.30.17 独立构建](office-independent-0.30.17.zh.md) · [验收后清理](office-retention.zh.md)
 

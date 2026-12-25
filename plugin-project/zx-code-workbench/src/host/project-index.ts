@@ -8,7 +8,7 @@ import type { Topic, Site, EngineInfo } from '../shared/workbench.ts'
 import { engines } from './engines.ts'
 import { cachedStructure } from './knowledge.ts'
 import { createSymbolSearch } from './retrieval.ts'
-import { desktopTopics, serverTopics, type TopicDefinition } from './topics.ts'
+import { topicsFor, type TopicDefinition } from './topics.ts'
 
 const indexable = /\.(?:[cm]?[jt]s|[jt]sx)$/iu
 const excludedFile = /(?:^|\.)(?:d|tests?|spec|e2e|stories|generated|bench|config|local|secrets?|credentials|min)\./iu
@@ -317,14 +317,14 @@ export async function indexServer(configuredRoot: string, storage?:string) {
   }
   const topics: Topic[] = []
   const topicDefinitions: TopicDefinition[] = []
-  const starters = kind === 'server' ? serverTopics : kind === 'desktop' ? desktopTopics : []
-  for (const topic of starters) {
+  for (const topic of topicsFor(kind)) {
+    if (!topic.refs.every(([path]) => lines.has(path))) continue
     const evidence = topic.refs.map(([path, name]) => {
       const matches = Array.from(symbols.values()).filter(item => item.relativePath === path && item.name === name)
       return matches.length === 1 ? matches[0] : undefined
     })
     if (!evidence.every(item => item !== undefined)) continue
-    if (kind === 'desktop' && !calls.get(evidence[0].uid)?.outgoing.has(evidence[1].uid)) continue
+    if (kind !== 'server' && !calls.get(evidence[0].uid)?.outgoing.has(evidence[1].uid)) continue
     topics.push({ id: topic.id, title: topic.title, summary: topic.summary, evidence })
     topicDefinitions.push(topic)
   }

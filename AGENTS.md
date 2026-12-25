@@ -2,19 +2,19 @@
 
 ## 桌面开发基线
 
-自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project_Dev/zhixun-desktop-rebuild`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project/zhixun-desktop` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。
+自 2026-12-23 起，桌面唯一开发基线为 DSH 0.3.0-rc.2，工程 `D:/AI_Project/zhixun-desktop`，分支 `upgrade/desktop-web-rc2-20261222`。所有桌面功能、修复、测试、打包、验收和主台账更新从这里开始。进入后先核对 git rev-parse --show-toplevel、git branch --show-current 与 package.json 的版本。旧工程 `D:/AI_Project_Dev/zhixun-desktop-legacy` 仅供回滚、比较和既有台账镜像核对，禁止在旧线继续开发、用其打包或覆盖旧预览及用户数据。保留并行改动。自 2026-12-24 起 RC2 为主检出，旧版为关联工作树。移动前先核对 git worktree list，保留公共 .git、两版预览数据和独立依赖。
 
-桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。`智询 0.2.2-rc.5 回滚与对照` 保留原入口。先退出当前预览，再使用另一入口。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
+桌面默认入口 `DCE SUPER HARNESS` 以正常窗口运行新版 `preview.cmd --menu`。回车或 1 启动新版 Windows Desktop，2 需输入 RESET 确认后才备份并清空预览数据再启动，0 取消。仅显式要求跳过菜单时使用 `preview.cmd --direct`。桌面只保留这一个智询桌面预览快捷方式，不创建旧版快捷方式。如需回滚对照，先退出当前预览，再手动运行旧版目录内的 `preview.cmd`。两版分别使用各自 `dist/dce-super-harness/preview/local-data`，不自动搬迁、清空或共用。候选包在独立目录验收并核实 SHA256 后，才可更新新版 `dist/dce-super-harness/DCE SUPER HARNESS.exe`。核对 F296 的开发服务定位、F158 的两种启动选项和实际进程版本，退出后复核临时目录释放。开发基线切换不改变 GitHub 默认分支、员工安装或生产版本。
 
 桌面 P05 自 2026-12-24 退役。所有新版、预览、办公版、市场及后续升级禁止安装 dsh-mnemon、两种来源和默认三层策略，不构建或恢复其提示适配。保留用户已有数据和历史会话。复核 F297、K183、H077、H085，运行 `node --import tsx scripts/zhixun-alignment/verify-mnemon.mjs`，成品验收设置 ZHIXUN_DESKTOP_TEST_RESOURCES 指向 resources 后再运行。检查新配置与原有配置的入口、聊天和重启。详见[升级前复核](docs/zhixun-alignment/upgrade-runbook.zh.md)。
 
-本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project/zhixun-desktop`。
+本机配套目录仍在 `D:/AI_Project`。先读 `D:/AI_Project/AGENTS.md`，GitHub 仅使用 Phil-Ko。公共办公源码在 `D:/AI_Project/zhixun-plugin/plugins/zx-office`，PowerShell 先设 `$env:ZHIXUN_OFFICE_SOURCE='D:/AI_Project/zhixun-plugin/plugins/zx-office'` 再运行 `node scripts/link-office.mjs`。服务端仍为 `D:/AI_Project/zhixun-server`。两份台账共存时从新版执行 `node scripts/zhixun-alignment/verify-ledger.ts --compare D:/AI_Project_Dev/zhixun-desktop-legacy`。
 
 智询客户端和插件所有新建、修改的页面均不放常驻说明、操作教程、重复副标题、身份摘要或解释性占位示例。用简短的字段名、选项名和动作表达用途。保留用户内容、当前值、必要状态、错误与恢复操作，以及授权和危险操作确认。验收时检查主界面、展开项和弹窗，深浅主题、宽窄窗口均须核对。
 
 业务本体工作台（`plugin-project/zx-data-workbench`）采用 QwenPaw-Data 服务端部署，独立选装客户端封装官方对话和 DataBridge 应用。先在原版验证数据接入、建模、图谱和持续纠正，再用相同任务验证智询。优先沿用上游界面、工具、身份委托和测试，按实测缺口适配。不把员工 Key 传给上游，不把旧开发包样本试算当成原版验收。 专家发布的业务知识供主会话和工作台分别使用。主会话由宿主接入受管问数工具，无需安装本台。插件内使用上游原生对话，不注册 MCP。两入口分别授权和验收。
 
-智询客户端及插件遵循 Superpowers 研发流程。执行者独立查证并写全方案，自行确定场景、优先级、交互细节、技术路径和验收指标。只请用户决策尚未明确的目标、重大范围、资源或授权边界，附推荐与取舍，已确认方向不重复询问。新产品、新工作台和重大功能先查员工场景与现状证据，编写或更新产品需求文档，明确范围、输入、预期结果、禁止行为、失败恢复和可测标准，参见[Word 工作台需求](plugin-project/zx-office/docs/word/WORD-PRD.md)。需求评审后比较交互与技术方案，设计评审后写实施计划并按授权执行。可测试行为先写失败用例，再实现、回归、审查和业务验收，最后备份、清理。需求变化只重审受影响部分。优化补差异，缺陷查根因并回归，文案间距微调直接验证，研究结论单列。
+智询客户端及插件按任务规模精简研发流程。仅在用户明确要求时使用 Superpowers。执行者独立查证并写全方案，自行确定场景、优先级、交互细节、技术路径和验收指标。只请用户决策尚未明确的目标、重大范围、资源或授权边界，附推荐与取舍，已确认方向不重复询问。新产品、新工作台和重大功能先查员工场景与现状证据，编写或更新产品需求文档，明确范围、输入、预期结果、禁止行为、失败恢复和可测标准，参见[Word 工作台需求](plugin-project/zx-office/docs/word/WORD-PRD.md)。需求评审后比较交互与技术方案，设计评审后写实施计划并按授权执行。可测试行为先写失败用例，再实现、回归、审查和业务验收，最后备份、清理。需求变化只重审受影响部分。优化补差异，缺陷查根因并回归，文案间距微调直接验证，研究结论单列。
 
 独立升级分支的原树、定制范围和验收状态见[升级记录](docs/zhixun-alignment/desktop-rc2.zh.md)。变更 apps、packages 或 vendor 时，在 [upstream-patches.yaml](docs/zhixun-alignment/upstream-patches.yaml) 同步具体路径、撤销条件与可执行测试。历史路径迁移登记在台账 targetMoves，新版独有编号登记在 targetOnly。组装前核对预装输入的 SHA256，运行 `node --import tsx scripts/zhixun-alignment/verify-bundles.mjs`。候选包不得写入原版目录或员工数据。涉及预装插件、工作台入口或受管技能时，按升级记录为对应清单运行带 `--browser` 的验证，检查首个会话及全部插件激活。工作台改动先在对应清单上添加 `--alone=插件名`，确认只解包侧栏、抽屉和目标工作台，业务操作通过后再去掉该参数复测联动。办公 0.21.8 验证缺少嵌入引擎时的提示、禁用及刷新。冻结开发 0.30.0 另用隔离的 DSH_OFFICE_ELECTRON 验收三种编辑器，预览进程退出后清除覆盖。Windows 整机、真实模型和生产环境分别验收。
 
@@ -45,6 +45,8 @@ RC2 桌面复验对照 F293、K163 检查最终运行时锁文件的 `pnpm peers
 智询 Windows 客户端及预装插件的端到端验收以最终交付的程序为准。从桌面快捷方式启动 `dist/dce-super-harness/` 中的正式安装包，或在该安装包安装后的客户端中验收。发现问题时修改本仓库的源码或正式装配配置，重新生成交付物并验收，核对验收与交付的安装包 SHA256 一致。
 
 并行组装 Windows 候选包时，通过 `DSH_DESKTOP_TARGET_BUILD_DIR` 指定本轮独立的绝对构建目录，可继续共用离线缓存。用 `DSH_DESKTOP_PLUGINS_MANIFEST` 指定本轮验收清单快照，避免构建期间其他任务修改工作区清单。
+
+F304、F305 · Windows 默认开发预览只用综合验收包。单工作台或标准 pilot 构建默认保存到目标目录的 unsigned-artifacts，不指定快捷方式所在目录作为交付目录。用根目录 pnpm.cmd run package:desktop:win:x64:pilot 自动生成双概览与九维的综合候选。显式设置 DSH_DESKTOP_PLUGINS_MANIFEST 时保留单项构建，原标准包改用 package:desktop:win:x64:pilot:standard。见 docs/zhixun-alignment/portrait-pack.zh.md，按 docs/zhixun-alignment/windows-development.zh.md 核对工作台版本、Word 首页无聊天框、智询标识及人力画像入口后再替换。
 
 替换默认预览包前，以该安装包在独立数据目录核对「通用设置 → 启动时打开的页面」，验证「欢迎页」及「上次的会话」在完整退出后各自生效。使用独立检出打包时，核对它已包含工作区启动页设置及 `PreferenceRow`。发布只替换快捷方式读取的安装包，运行中的预览与数据继续由当前实例管理。
 
@@ -298,6 +300,6 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 
 文档工作台的 Token 用量只由网关记录。办公模型桥丢弃用量事件，三个编辑器不累计或保存用量，保留上下文预算与输出长度限制。Word 写作不锁整页，写入前验证目标，生成中按草稿范围判断冲突，冲突时保留人工修改。桌面验收分别覆盖自然写完、主动修改草稿、最近文件和本地打开时的未保存草稿恢复。恢复确认必须在工作台内可见，取消不得清除副本。测试命令见 `plugin-project/zx-office/AGENTS.md`。
 
-先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从六个内置插件、四份办公工作流和场景技能开始，加入代码知识和数图工作台。文档工作台与抽屉沿用正式清单的同一归档。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
+仅复验旧七项预览清单时，先在技能管理器目录运行 `npm.cmd run build:office`，再由 `node scripts/zhixun-preview-manifest.mjs` 生成预览专用清单。清单从六个内置插件、四份办公工作流和场景技能开始，加入代码知识和数图工作台。文档工作台与抽屉沿用正式清单的同一归档。整合预览保留智询的模型配置，带上办公文件读取器。正式预装清单继续独立维护。禁止从旧候选的 packed 或 preview-plugins.json 组装新版本。
 
 打包使用 `pnpm run package:desktop:win:x64:pilot`，设置独立构建目录、预览清单和交付目录。运行 `node scripts/desktop-test.mjs --integrated --slides --sheets --drawer --ribbon --live` 时工作目录为 plugin-project/zx-office。用 ZX_OFFICE_TEST_DIR 指定安装包目录，ZX_OFFICE_TEST_SHA256 指定实测包哈希。发布后对同一哈希重测。

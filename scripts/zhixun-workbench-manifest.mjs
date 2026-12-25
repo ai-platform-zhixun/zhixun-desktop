@@ -9,7 +9,7 @@ const config = join(root, 'apps/desktop/config/windows-packaging')
 const json = async file => JSON.parse(await readFile(file, 'utf8'))
 const definitions = new Map([
   ['zx-hr-profile', {
-    folder: 'hr-profile', override: 'DSH_DESKTOP_HR_DRAWER', drawer: '0.1.14',
+    folder: 'hr-profile', override: 'DSH_DESKTOP_HR_DRAWER', drawer: '0.1.15',
     shared: true, files: ['README.md'],
   }],
   ['zx-governance', {
