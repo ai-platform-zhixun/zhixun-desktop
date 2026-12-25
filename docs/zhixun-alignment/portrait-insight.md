@@ -1,6 +1,6 @@
 # People Insights · Standalone insights
 
-[P15 / K200](plugin-capabilities.md) · Plugin 0.1.44 · 86ef24f · Windows RC2 development validation
+[P15 / K200](plugin-capabilities.md) · Plugin 0.1.45 · 6d1c4bf · Windows RC2 development validation
 
 Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. One canvas contains the numbered summary, strengths, changes and issues, with evidence for each finding. A brief loading state precedes the canvas. Question chips below it and in the conversation start preset follow-up flows. The demo covers the group, headquarters, companies, the first three headquarters departments and the first three employees in the default directory order. The organization structure is a core chart. Departments lead with working-time utilization.
 
@@ -13,3 +13,5 @@ Version 0.1.43 adds same-month comparisons for effective work utilization and tr
 Windows Electron validation covered the group, headquarters, an employee, topics, evidence, stop and a narrow window in dark mode. All 165 plugin tests passed.
 
 Version 0.1.44 adds internal references for education, under-40 share, rotation and utilization. Workload uses same-level medians, with the four requested units compared at group level. Employee profiles show consecutive annual reviews, department peer utilization and scripted role feedback. Historical 360 metrics remain separately visible. Validated in the Electron development preview. Integrated installer validation is separate.
+
+Version 0.1.45 reuses the shared loading indicator. Opening, switching topics, asking questions, chart drill-down and regeneration simulate waits of 1.3 to 1.65 seconds. The question-specific chart and explanation update together. Stopping restores the last completed result. Scope changes cancel pending work. The Windows development preview verified workload breakdown, unit comparisons, department drill-down, travel and 360 with zero model calls. H091 continues to use hr-studio-044.py, with the existing host and base contracts.
