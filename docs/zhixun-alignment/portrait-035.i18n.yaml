@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-035.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-035.md
+/p15-organization-startup-and-shared-loading-states-0-1-35:
+  en: de9b85b86747dcfa
+  zh: 47175ccf2bea07a6
+/p15-organization-startup-and-shared-loading-states-0-1-35/behavior-and-boundaries:
+  en: 5d7deca5c4f5e1b2
+  zh: 62b45601a2d96fec
+/p15-organization-startup-and-shared-loading-states-0-1-35/verification:
+  en: 26d526ca2e5e0f16
+  zh: 9f2159b17d4fbf12
