@@ -16,4 +16,4 @@ K197、K198。公共插件 a36ab07，主分支 feat/office-dual-host 合入 80ec
 
 Node 24.22.2 下隔离导出合入源码，npm run typecheck 和 npm test 通过 157 项测试。将 HR_FACE_PACKAGE 指向独立包，HR_LAYOUT 设为 layer-person 与 layer-org，运行 node scripts/portrait-electron.mjs。scripts/layered-check.mjs 验 22 页的双视角、图表高度、补充区块、窄窗、深浅主题样例和固定缓存。分别验证有技能和无技能员工。另验集团本部、子公司、部门的全面概览。桌面启动及装配用例 28 项通过。未复核业务数字、实时模型、Web、Linux 生产和员工权限。
 
-2026-12-25。Windows 桌面启动 211 项通过。综合候选校验 8 个插件的版本、人力画像归档和 21 份解读资源。后续已用隔离测试身份启动包内程序，验证全部 44 种页面组合并更新默认预览。原窗口仍在运行，菜单重启待验。见[技能与预览验收](portrait-brief.zh.md)。综合包 SHA256 为 `24388d026ae155a9ef8e717b4c46ebac846f0f2a56a5b3670dcb13e8c8f933df`。Web 基线核对发现本机分支 feat/office-history-web 与预期 release-0.0.1 不符，未改变 Web 检出。
+2026-12-25。Windows 桌面启动 211 项通过。综合候选校验 8 个插件的版本、人力画像归档和 21 份解读资源。后续已用隔离测试身份启动包内程序，验证全部 44 种页面组合并更新默认预览。旧预览已退出。通过桌面快捷方式运行 preview.cmd --menu，按回车正常启动，跳过员工 Key，从人力画像工作台进入组织概览。Windows UI 自动化核对解读区、四个组织维度、精简和全面开关及两个视角。运行中 app.asar 与构建记录一致，未选择清空数据。另用同一安装包经 preview-pilot.ts 和隔离预览目录复验 44 种组合、六张不同的部门照片和部门工时比较。见[技能与预览验收](portrait-brief.zh.md)。综合包 SHA256 为 `24388d026ae155a9ef8e717b4c46ebac846f0f2a56a5b3670dcb13e8c8f933df`。Web 基线核对发现本机分支 feat/office-history-web 与预期 release-0.0.1 不符，未改变 Web 检出。
