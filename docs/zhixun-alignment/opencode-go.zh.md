@@ -17,3 +17,9 @@ F314 位于 `packages/llm/llm-pi-ai/src/adapter.ts`。OpenCode Go 拒绝缺少 x
 使用项目锁定依赖和本机 Node 24。运行 `node --test apps/desktop/tests/desktop-pilot.node.test.mjs apps/desktop/tests/basic-office-overlay.node.test.mjs apps/desktop/tests/research-model.node.test.mjs` 和 `pnpm.cmd exec vitest run packages/llm/llm-pi-ai/tests/request-headers.spec.ts`。用本地模拟服务验证两次独立调用的标识不同，原会话不变、其他路由无额外头。用 `pnpm.cmd run package:desktop:win:x64:pilot` 生成独立综合候选，再从包内检查目录、聊天实际回复和工作台实际解读。验收用隔离数据和拟真统计，密钥只在进程内提供。
 
 在旧客户端加载新配置后，聊天可选且返回随机口令，人力画像首测返回 503。上游错误为 400 MissingSessionID，直接调用也能复现。修复后的模型组件在有无会话两种情况下均返回正常结束，工时投入经插件接口一次生成成功。图像请求和生产环境不在本轮验收范围。
+
+## Windows 预览验收 · 2026-12-25
+
+RC2 代码 66573ac42，预览程序 SHA256 为 0becd948515fcf9048055fac8f4d7b606aca5c3292d30b98270983ffc8adfda5。独立数据目录启动综合包，跳过登录，默认 MiMo-V2.6-Flash。模型菜单共六项，选择 OpenCode Go 下的 DeepSeek V4.1 Flash 后，聊天正确返回随机口令。新会话保留选择，随后切回 MiMo。画像单独选用 DeepSeek 后，工时投入解读请求返回 200 并显示新文字，聊天偏好仍为 MiMo。两个概览和九个维度均覆盖双视角及两种模式，44 种界面组合没有逐项调用模型。
+
+32 项版本与目录测试、196 项模型适配测试、22 项包内检查通过。切换前后已比对默认程序、回退包和原数据目录。仅更新 Windows 开发预览，未发布。
