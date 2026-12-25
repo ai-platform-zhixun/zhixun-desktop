@@ -1,6 +1,8 @@
 # Versions, coverage and open discrepancies
 
-P15 · K200 · [Insights across nine dimensions](portrait-insight.md) · 0.1.46 · undefin · Windows Electron development preview. Covers 27 dimension screens and 78 chart groups across six demo profiles. Integrated package and release validation are separate.
+P15 · K200 · [Attention and workload direction](portrait-insight.md) · 0.1.47 · 703d339 · Windows Electron development preview. Checked organization, employees and dimension chart groups in both themes.
+
+P15 · K200 · [Insights across nine dimensions](portrait-insight.md) · 0.1.46 · 6a63e4f · Windows Electron development preview. Covers 27 dimension screens and 78 chart groups across six demo profiles. Integrated package and release validation are separate.
 
 P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
 

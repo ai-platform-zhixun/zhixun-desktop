@@ -1,6 +1,8 @@
 # 版本、覆盖范围和未决差异
 
-P15 · K200 · [九维智询洞察](portrait-insight.zh.md) · 0.1.46 · undefin · Windows Electron 开发预览。覆盖六个演示对象的 27 个维度组合和 78 个图组。综合包与正式发布另行验收。
+P15 · K200 · [关注区与工时方向](portrait-insight.zh.md) · 0.1.47 · 703d339 · Windows Electron 开发预览。核对组织、员工和九维图组，覆盖深浅主题。
+
+P15 · K200 · [九维智询洞察](portrait-insight.zh.md) · 0.1.46 · 6a63e4f · Windows Electron 开发预览。覆盖六个演示对象的 27 个维度组合和 78 个图组。综合包与正式发布另行验收。
 
 P15 · K197、K198 · [双概览和九维](portrait-nine.zh.md) · 0.1.39-portraits.5 · 80ec4ff · Windows 综合预览已更新。桌面快捷方式经启动菜单进入组织概览，隔离验收通过全部 44 种页面组合。
 
