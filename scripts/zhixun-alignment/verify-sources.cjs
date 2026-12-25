@@ -143,13 +143,21 @@ function expand(key, value) {
     actual.push(key+'='+label)
   }
 }
-// F295 is the only extra RC2 overlay entry. Preserve all historical values and their order.
+// RC2 adds F295, F306–F313 and extends F054. Keep checking the rest against the legacy overlay.
 const pilot = load(targetText(overlay))
 const baseline = load(sourceText('desktop',overlay))
 const beforeAnalytics = baseline.findIndex(row => row.id === 'product-analytics')
 assert.ok(beforeAnalytics >= 0, 'Missing pilot analytics anchor')
 baseline.splice(beforeAnalytics, 0, {id: 'remote-config', disabled: true})
-assert.deepEqual(pilot, baseline, 'Unexpected target pilot overlay change beyond F295')
+const go = baseline.find(entry => entry.id === 'llm-pi-ai').config.providers
+assert.ok(!Object.hasOwn(go, 'opencode-go'), 'Review F306–F313 if the historical provider list changes')
+go['opencode-go'] = {
+  displayName: 'OpenCode Go', api: 'openai-completions', baseURL: 'https://opencode.ai/inference/go/openai/v1',
+  apiKeyEnv: 'OPENCODE_API_KEY', listModelsWithoutKey: true,
+  models: [{id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', input: ['text', 'image']}],
+}
+baseline.find(entry => entry.id === 'agent-default-model').config.managedProviders.push('opencode-go')
+assert.deepEqual(pilot, baseline, 'Unexpected target pilot overlay change beyond F295, F054 and F306–F313')
 for (const {id,...fields} of pilot) expand(id,fields)
 const documented = [...details.values()].filter(d=>d.file===overlay).map(d=>d.term)
 assert.ok(JSON.stringify(actual.sort())===JSON.stringify(documented.sort()),'Check pilot overlay fields locally')

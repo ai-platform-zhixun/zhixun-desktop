@@ -455,10 +455,13 @@
     - packages/preset/agent-preset-registry/src/session.ts
 - id: C02
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: 模型目录与受管网关。员工从获准模型中选择下一轮使用项。部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置。独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退
+  reason: 模型目录与受管网关。员工从获准模型中选择下一轮使用项。部署配置提供默认模型与偏好文件，客户端显示受管模型，网关和模型适配层校验可用配置。独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退。F306–F314 在桌面开发目录增加 OpenCode Go，独立请求使用一次性标识，聊天沿用原会话。
   upstreamIssue: 智询本地需求 C02，未提交上游
-  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值。升级复验独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退
+  removalCondition: 上游或独立扩展覆盖本项行为后，去除补丁并复验以下场景通过。切换后检查下一轮及新对话的实际模型，撤权和空目录明确报错，插件选择不改全局值。升级复验独立研发包从程序旁的 model.json 载入唯一模型，空配置不回退。上游能给无会话的 Go 请求生成独立路由标识后移除 F314，复验其他提供方请求头不变。
   tests:
+    - packages/llm/llm-pi-ai/tests/request-headers.spec.ts
+    - packages/llm/llm-pi-ai/tests/adapter.spec.ts
+    - apps/desktop/tests/desktop-pilot.node.test.mjs
     - apps/desktop/tests/research-model.node.test.mjs
     - packages/api/gateway/tests/strict-source.host.spec.ts
     - packages/client/ui-model-selection/tests/browser-plugin.client.spec.ts

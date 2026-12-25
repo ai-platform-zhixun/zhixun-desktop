@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for opencode-go.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/opencode-go.md
+/c02-opencode-go-development-preview:
+  en: 7eed9c0a9728aa7e
+  zh: aa26af431b3722e2
+/c02-opencode-go-development-preview/entry-and-scope:
+  en: ed73654b6762efdc
+  zh: dee759cce1cb8782
+/c02-opencode-go-development-preview/requests-and-upgrades:
+  en: b255a3cacf44b847
+  zh: 9f2b47b9dad84dab
+/c02-opencode-go-development-preview/verification:
+  en: 1a343b41112c884b
+  zh: 5b719e4b2b166fbf
