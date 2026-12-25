@@ -133,6 +133,19 @@
     - packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
     - packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+- id: P15
+  upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
+  reason: F315、H092 通过 conversation.scoped 提供受控输入卡片，K199 限定画像工具。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
+  upstreamIssue: 智询本地画像专用会话，未提交上游
+  removalCondition: 上游提供不绑定通用会话的受控输入后，复测模型选择、停止、独立回退及首页标题插槽，再撤销本地修改。
+  tests:
+    - packages/client/ui-conversation/tests/scoped.client.spec.tsx
+    - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
+  paths:
+    - packages/client/ui-conversation/src/client/skeleton/ComposerGlyph.tsx
+    - packages/client/ui-conversation/src/client/skeleton/ScopedConversation.tsx
+    - packages/client/ui-conversation/tests/scoped.client.spec.tsx
+    - packages/client/ui-conversation/tests/skeleton.client.spec.tsx
 - id: A05
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
   reason: 工作区和历史入口。普通对话与工作台专属会话按归属展示。工作区服务登记工作台历史提供方，主聊列表过滤工作台会话，搜索命中可用独立文件标识；默认目录兼容旧命名
