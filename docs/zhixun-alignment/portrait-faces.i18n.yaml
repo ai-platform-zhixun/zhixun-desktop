@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-faces.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-faces.md
+/p15-shared-icons-and-department-photos:
+  en: 3f870153e2bf1aa2
+  zh: 1cc22f1d8b4cacdf
+/p15-shared-icons-and-department-photos/implementation-and-upgrade:
+  en: ea3462fc92ea13e0
+  zh: 03129e932a14d634
+/p15-shared-icons-and-department-photos/verification:
+  en: 5b334ce5fdac106c
+  zh: 5f5d66f88f373ada
