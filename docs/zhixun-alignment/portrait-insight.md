@@ -1,8 +1,8 @@
 # People Insights · Standalone insights
 
-[P15 / K200](plugin-capabilities.md) · Plugin 0.1.41 · fa813ba · Windows RC2 development validation
+[P15 / K200](plugin-capabilities.md) · Plugin 0.1.42 · 6b2af23 · Windows RC2 development validation
 
-Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. Numbered summaries and two columns of findings come first, with evidence for each finding. Figures, charts, topic views and drill-down follow the visible records.
+Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. One canvas contains the numbered summary, strengths, changes and issues, with evidence for each finding. A brief loading state precedes the canvas. Question chips below it and in the conversation start preset follow-up flows. The demo covers the group, headquarters, companies, the first three headquarters departments and the first three employees in the default directory order. The organization structure is a core chart. Departments lead with working-time utilization.
 
 The group example reviews handover, changes in working hours and the distribution of vacancies. The employee example brings together project outcomes, the annual review and 360 feedback. Complete examples are confined to verified simulated scopes. Local rules summarize the selected scope and answer preset questions. Gaps are explained in context. The new destination preserves existing overview indices and saved formats. The input reuses K199 and H092 and reads the existing data interface. Base and host contracts, permissions and recovery follow the existing records.
 
