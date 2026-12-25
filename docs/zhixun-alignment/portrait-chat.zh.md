@@ -1,0 +1,23 @@
+# P15 · 画像专用会话
+
+[English](portrait-chat.md) | 中文
+
+## 使用和边界
+
+组织和员工画像各用一个会话输入框，保留快捷问题、当前对象和画像模型。主界面与画像共用输入卡片样式、嵌入式会话布局和发送、停止图形。胶囊仍按当前维度提问或操作图表。模型身份从本地目录读取，选择只影响画像。常规问答按真实分片显示。专业评价在完整校验后显示，避免部分语句被误读。
+
+短会话靠底部排列，新消息从输入框上方进入。Enter 发送，Shift+Enter 换行，输入法确认不发送。向上翻动暂停跟随，点击向下箭头回到最新消息。停止保留已经展示的片段。新建会话清空本轮对话和草稿。只保留同一挂载范围内最近 40 轮显示记录。追问沿用当前画像、卡片和图表口径。切换对象重建会话，普通会话历史、通用工具和文件上传不接入。
+
+## 实现和升级
+
+先安装公共插件 zx-hr-profile 0.1.40（958dba4），再接入 RC2。F315 在 ui-conversation 的 ScopedConversation.tsx、ComposerGlyph.tsx、InputBar.tsx 复用主界面展示。H092 由 apply.ts 和 contract/slots.ts 注册 conversation.scoped，作用域 root。K199 在插件 client.tsx、PortraitConversation.tsx、Organization.tsx、portrait-chat.ts、chat.css 使用。插件只交付消息、编辑器、工具区和发送停止回调，缺少工厂时使用内置输入框。卸载停止请求并释放观察器。H089、H090 保留画像范围校验和模型目录，未开放普通代理。F304、F305 在 scripts/zhixun-hr-preview.json 固定普通包与本机演示包校验值。升级保留插槽缺失回退和目录隔离。
+
+## 验收
+
+Windows 开发环境。插件 npm.cmd run typecheck、npm.cmd test 160 项通过。设置 HR_LAYOUT 为 conversation、HR_ELECTRON 为本机现有 Electron 后运行 node scripts/portrait-electron.mjs。模拟流验证模型身份、重复提问、分片、停止、上翻、回底、清空和胶囊。桌面执行 pnpm.cmd exec vitest run packages/client/ui-conversation/tests/scoped.client.spec.tsx packages/client/ui-conversation/tests/skeleton.client.spec.tsx packages/client/ui-conversation/tests/input-bar.client.spec.tsx，198 项通过。首页标题测试按现有品牌插槽约定渲染回退内容。综合包结果单列。Linux 后端和 Web 生产未验收，未发布。
+
+## Windows 综合包实测
+
+2026-12-25，RC2 基线 ca2637213，8 个插件。0.1.40-portraits.5 成品 23 项摘要通过。安装包 SHA256 37cc27c5a58e9fe8914c4cacdc3b3fb5131bbda8b9737447254d7452db9b4f89。独立预览菜单显示启动、清空后启动及取消，选择 0 正常退出。保留原有默认预览和数据。
+
+隔离启动成品确认主会话输入卡片仅一个。选择 OpenCode Go 的 DeepSeek V4.1 Flash，问“你是什么模型？”，界面显示“当前画像使用 DeepSeek V4.1 Flash（OpenCode Go）。”，无生成请求。组织工时问题调用选中模型，界面收到 4 次正文更新，保留依据和快捷问题。上翻、回底、新建、停止下一轮和员工画像历史隔离通过，测试进程已退出。工时问答里仍有偏硬的管理建议，评价文案质量不在此次会话验收范围。开发机证据在 AI_Project_Dev/outputs/hr-chat-1225，见 live.log、native-light.png、native-analysis.png。

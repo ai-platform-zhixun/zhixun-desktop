@@ -2,6 +2,8 @@
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-go.zh.md)　默认保留 MiMo，聊天与工作台可选择 DeepSeek V4.1 Flash。
 
+P15 · F315 · K199 · H092 · [画像专用会话](portrait-chat.zh.md) · 0.1.40 · 958dba4
+
 P15 · [各维度人力汇报](portrait-brief.zh.md) 0.1.39 内置技能 8c293a8 · 0.1.38 · 54c9c43 本机演示。 · 4e70e89 + aee1a0f
 
 P15 · K197 · [员工与组织专项功能栏](portrait-ribbon.zh.md) · Windows 默认预览 0.1.39-portraits.5，插件 80ec4ff 含 7977831。11 个按钮正常亮度，点击不执行操作。未发布。

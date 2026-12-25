@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for portrait-chat.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-chat.md
+/p15-scoped-portrait-conversation:
+  en: 7e5763599abedb89
+  zh: e85d2aa5f5a3c9ca
+/p15-scoped-portrait-conversation/interaction-and-scope:
+  en: e67567c4dc4c47a3
+  zh: 65dd4afd31eaceb1
+/p15-scoped-portrait-conversation/implementation-and-upgrades:
+  en: 2acbd5cc7b8e07c8
+  zh: 8de7a69e07e584ce
+/p15-scoped-portrait-conversation/verification:
+  en: 9d6976f9f9ac6844
+  zh: b2bd4fdb1a94fcc4
+/p15-scoped-portrait-conversation/windows-integrated-acceptance:
+  en: 1ad79605dbe84d54
+  zh: c955df5c135d53d1

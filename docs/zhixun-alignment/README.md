@@ -2,6 +2,8 @@
 
 C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](opencode-go.md)　MiMo remains the default. Chat and workbenches can select DeepSeek V4.1 Flash.
 
+P15 · F315 · K199 · H092 · [Scoped portrait conversation](portrait-chat.md) · 0.1.40 · 958dba4
+
 P15 · [HR briefings by dimension](portrait-brief.md) 0.1.39 bundled skills 8c293a8 · 0.1.38 · 54c9c43 local demo. · 4e70e89 + aee1a0f
 
 P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.

@@ -198,6 +198,8 @@ export type UseConversationViews = SnapshotSelectorHook<readonly ViewTab[]>
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
+    /** Embedded client-owned transcript. No ordinary session or tool transport. */
+    'conversation.scoped': { scope: 'root'; props: ScopedConversationInput }
     /** Parse one original text and render its business nodes through the owned keyed Slot. */
     'conversation.user.text': {
       scope: 'session'
@@ -736,6 +738,19 @@ export type ConversationSlotProps =
   PropsRuntime<'main.conversation'>
   & PropsRenderSlots<'conversation.header'>
   & PropsRenderFactories
+
+/** Caller-owned controls for a conversation with a restricted transport. */
+export interface ScopedConversationInput {
+  transcript: ReactNode
+  editor: ReactNode
+  tools: ReactNode
+  busy: boolean
+  disabled: boolean
+  sendLabel: string
+  stopLabel: string
+  send: () => void
+  stop: () => void
+}
 
 /** Inputs shared by main and embedded Conversation content occurrences. */
 export interface ConversationContentInputProps {

@@ -1,0 +1,23 @@
+# P15 · Scoped portrait conversation
+
+English | [中文](portrait-chat.zh.md)
+
+## Interaction and scope
+
+Employee and organization profiles have one composer each with context-sensitive suggestions, the current subject and a local model choice. They share the main input card styling, embedded conversation layout and send and stop icons. Suggestions can ask questions or change charts. Model identity comes from the selected catalog entry. Regular answers display streamed text. Professional assessments require full validation before display.
+
+Short exchanges align to the bottom. New turns enter above the composer. Enter sends and Shift+Enter inserts a line break. IME confirmation does not send. Scrolling up pauses automatic following. The down arrow returns to the latest message. Stopping preserves displayed fragments. A new chat clears the log and draft. Each mounted scope keeps up to 40 displayed turns. Follow-ups use the current profile and chart context. Changing subjects creates a separate conversation. Main history, generic tools and uploads stay outside the profile.
+
+## Implementation and upgrades
+
+Install shared zx-hr-profile 0.1.40 (958dba4) before RC2. F315 shares presentation through ScopedConversation.tsx, ComposerGlyph.tsx and InputBar.tsx in ui-conversation. H092 registers conversation.scoped at root through apply.ts and contract/slots.ts. K199 consumes it in client.tsx, PortraitConversation.tsx, Organization.tsx, portrait-chat.ts and chat.css. Only the transcript, editor, toolbar and send and stop callbacks cross the boundary. A missing factory selects the built-in composer. Unmount aborts requests and releases observers. H089 and H090 retain profile authorization and model selection. F304 and F305 pin ordinary and local demo packages in scripts/zhixun-hr-preview.json. Preserve the standalone fallback and model isolation during upgrades.
+
+## Verification
+
+Windows development. The plugin passed npm.cmd run typecheck and 160 tests via npm.cmd test. Run node scripts/portrait-electron.mjs with HR_LAYOUT set to conversation and HR_ELECTRON pointing to local Electron. The fixture verifies identity, repeated prompts, incremental delivery, interruption, scrolling, reset and suggestions. Desktop passed 198 tests with pnpm.cmd exec vitest run packages/client/ui-conversation/tests/scoped.client.spec.tsx packages/client/ui-conversation/tests/skeleton.client.spec.tsx packages/client/ui-conversation/tests/input-bar.client.spec.tsx. Header tests implement the current title slot fallback contract. Integrated acceptance is recorded separately. Linux and Web production remain unverified. Unreleased.
+
+## Windows integrated acceptance
+
+2026-12-25, RC2 baseline ca2637213 and eight plugins. All 23 packaged file digests for 0.1.40-portraits.5 matched. Installer SHA256 37cc27c5a58e9fe8914c4cacdc3b3fb5131bbda8b9737447254d7452db9b4f89. The separate preview offered launch, reset and cancel. Choosing 0 exited successfully. The existing default preview and data were preserved.
+
+An isolated run of the packaged client confirmed a single shared composer card. The model question displayed the selected OpenCode Go DeepSeek V4.1 Flash without a generation request. An organization hours question used that model with four visible text updates, evidence and suggestions. Scroll pause, return to bottom, new chat, stopping the next request and separate employee history passed. The process exited. The hours response still gave overly prescriptive advice. Editorial quality is outside the interaction acceptance. Local evidence under AI_Project_Dev/outputs/hr-chat-1225 includes live.log, native-light.png and native-analysis.png.

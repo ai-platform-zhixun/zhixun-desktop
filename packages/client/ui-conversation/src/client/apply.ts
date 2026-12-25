@@ -42,6 +42,7 @@ import { queueDockEntry } from './queue/QueueDock.tsx'
 import { EnterBehaviorRow } from './settings/EnterBehaviorRow.tsx'
 import type { EnterBehaviorRowInjected } from './settings/EnterBehaviorRow.tsx'
 import { ConversationRoot } from './skeleton/ConversationRoot.tsx'
+import { ScopedConversation } from './skeleton/ScopedConversation.tsx'
 import { ConversationContent } from './skeleton/ConversationContent.tsx'
 import { ConversationPanel } from './skeleton/ConversationPanel.tsx'
 import { ConversationHeader } from './skeleton/ConversationHeader.tsx'
@@ -591,6 +592,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
     }, ConversationPanel)
     yield registerConversationRoot()
     yield registerConversationContent()
+    yield slots.registerFactory({ name: 'conversation.scoped', scope: 'root' }, ScopedConversation)
     yield registerConversationSession()
     yield registerHeader()
     yield registerSessionHeader()
