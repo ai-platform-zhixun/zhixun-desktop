@@ -23,3 +23,13 @@ Acceptance checks the candidate with a fresh application profile and a Windows-o
 Version 0.1.50-portraits.5 passed installation and first launch in isolation on the workstation. The fresh profile used a Windows-only PATH, with no system Python available, and entered without an employee key. All seven WeKnora, PostgreSQL, and Redis containers remained stopped. Bundled Python 3.13.5 and DuckDB 1.5.1 opened the same 1,532-person simulation with a matching source-file digest. The directory, rotation filter, department and employee navigation, and both insight views passed. Model requests remained at zero and the file digest matched after the checks. The test installation was removed and the regular default preview remains in place. Independent clean-machine and production acceptance are pending.
 
 The RC2 ledger and catalog checks passed. Comparison against the legacy worktree still reports differences in catalog IDs and the default preview digest. The legacy worktree remains available for rollback.
+
+## 1.0.0 source version
+
+The shared plugin's `1.0.0` manifest, lockfile, and installation guide are on `main` in `zhixun-plugin`, tagged `zx-hr-profile-v1.0.0`. The RC2 build pins the standard `1.0.0` archive and the private `1.0.0-portraits.5` candidate. Their runtime digests match their respective 0.1.50 archives. The workbench entry, host interfaces, read-only snapshot schema, and query behavior carry over.
+
+Type checking, 172 plugin tests, and the local snapshot rerun passed. Repeated employee requests occasionally returned assessment rows with the same end date, source, and dimension in a different order. The rows and values matched after sorting.
+
+After the user approved public distribution, the same 1,532-person simulation was added to `plugins/zx-hr-profile/data/hr-profile.duckdb` on the shared plugin's `main` branch. The GitHub digest, size, and anonymous download endpoint were verified. The release tag identifies the original source release, and the public snapshot is available on `main`.
+
+The `1.0.0-portraits.5` installer passed isolated installation, first launch, and removal on the Windows workstation. The packaged runtime and snapshot matched their digests. The fresh profile verified the directory, rotation filters, and organization and employee insights and made zero model requests. WeKnora and PostgreSQL remained stopped. Starting WSL for the post-check activated Redis under its existing restart policy. Redis was stopped and all seven containers were checked again. The installer is stored locally and the existing default preview remains active.

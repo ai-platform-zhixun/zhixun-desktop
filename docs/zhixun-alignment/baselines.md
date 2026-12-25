@@ -131,3 +131,7 @@ node scripts/verify-personal-memory.cjs
 P15 · 0.1.49 · Windows 开发基线 a49861e8b，公共插件 6fb3c9d，独立 Electron 从本地文件读取组织与员工九维。Web 检出 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。Linux 浏览器未验。[本地数据文件](portrait-local-data.zh.md)
 
 P15 · 0.1.50 · Windows 开发基线 3fbda7aa3 加离线候选改动，公共插件 8e3161e。自包含候选完成本机隔离安装和启用，原 Windows 默认预览继续用 0.1.49。Web 检出 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。Linux 浏览器未验。[随包离线运行](portrait-local-data.zh.md)
+
+P15 · 1.0.0 · Windows 开发基线 f47bb1988，公共插件以 `main` 的 `zx-hr-profile-v1.0.0` 标签为准。RC2 固定相同运行代码的普通归档和私有头像候选。Web 检出 fb22d56，release-0.0.1 引用 c9d271c，DSH 9c4c950c，源码树 9b84a48b。Linux 浏览器未验。[源码版本与安装](portrait-local-data.zh.md#100-源码版本)
+
+本轮 Web 检出分支为 `feat/office-history-web`，与 `verify-baselines.ts` 要求的 `release-0.0.1` 不同。留存实际检出与分支引用，Web 校验未通过。
