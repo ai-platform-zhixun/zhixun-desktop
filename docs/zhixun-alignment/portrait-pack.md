@@ -1,0 +1,32 @@
+# P15 · Windows packaging for nine HR dimensions
+
+English | [中文](portrait-pack.zh.md)
+
+## Requirements
+The root pilot command on RC2 and main must build one integrated Windows candidate with both overviews and all nine dimensions without manual assembly. Preserve employee installations, preview data, local photos and explicit test manifests. Reject missing or replaced packages and allow a retry with verified inputs.
+
+## Design
+F304 and F305 reuse the combined manifest and isolated output. K197 and K198 pin the tested HR artifacts. F303 and H089 through H091 retain existing permissions and APIs. Builds make no model or data calls. Local portraits are optional. A development package never overwrites the active shortcut.
+
+## Implementation and tests
+Test the default and explicit paths, stale artifacts and missing views. Verify client, server and skills in the installer. Build from main in an isolated workspace and test both roles across all 44 combinations. Development acceptance does not imply employee release.
+
+## Build
+
+Run `pnpm.cmd run package:desktop:win:x64:pilot` at the desktop repository root with the existing offline Windows x64 toolchain. Keep the public plugin repository alongside the desktop repository or set ZHIXUN_PLUGIN_ROOT and ZHIXUN_OFFICE_SOURCE. Prepare the Office pair and report, registered drawer, code and visualization inputs as described in [Windows development](windows-development.md).
+
+scripts/package-windows-preview.mjs reads plugins/zx-hr-profile/release in the shared plugin repository. It prefers zx-hr-profile-0.1.39-portraits.5.tgz, otherwise it selects zx-hr-profile-0.1.39.tgz with generic avatars. If the archive is missing, use installed dependencies and `npm.cmd run pack:release --offline` in the shared zx-hr-profile folder. Photos, roster mappings, caches, executables and local settings stay out of Git. Packaging never refreshes snapshots or calls the model or WeKnora. A new machine still needs its data connection and fixed snapshots.
+
+The command creates input copies, plugins.json and environment.json in apps/desktop/.desktop-build/integrated-*. The candidate is desktop/DCE SUPER HARNESS.exe. Only a passing installer gets people-verified.json. Replace invalid inputs with the approved artifacts identified by scripts/zhixun-hr-preview.json. Recheck all 44 combinations and 21 interpretation resources before changing digests and the plugin revision. Retain the previous binary, running preview, shortcut and local-data. F304 promotion remains separate.
+
+## Scope
+
+Explicit DSH_DESKTOP_PLUGINS_MANIFEST keeps custom and single-workbench behavior. Use `pnpm.cmd run package:desktop:win:x64:pilot:standard` for the original five-plugin pilot. The app-level command and employee manifest stay unchanged. Never distribute a local demonstration candidate to employees. A delivery override alone fails closed. H089 to H091 retain existing API, permission, cache and recovery behavior. K197 and K198 gain no runtime dependency. F304 and F305 affect assembly and verification only. The explicit standard command needs no user data migration.
+
+Run `node --test scripts/zhixun-alignment/tests/package-windows-preview.spec.ts`. Local 7za extracts the packaged app.asar to verify the plugin identity, client, server, two overviews, nine dimensions and skill resources. The verifier removes that temporary copy. Test desktop navigation separately.
+
+Use the system SDK when available. Offline machines can configure an absolute offlineRoot in windows-offline-tools.json under the ignored apps/desktop/.desktop-build folder. Provide dotnet/dotnet.exe, nuget and offline-feed under that root. Only the integrated build child receives these settings. An existing DOTNET_ROOT takes precedence.
+
+## Windows verification
+
+2026-12-25 · Windows x64 checkout bdf6c0da6 based on desktop main f56b701f0, shared plugin 80ec4ff. The normal root command built eight plugins. All 11 gates passed. Installer SHA256 `a203c6ab5c04b1de509034946ce50bc77b5535c5723639211914554d4938d0de`. Verified packaged versions, code digests, 21 resources and retired plugin exclusion. The isolated desktop passed branding, three Office home screens, both roles for both levels on two overviews and nine dimensions (44 combinations), readings, six department portraits, department hours and return to the roster. The generic avatar path passed manifest assembly for eight plugins only. Build host Node 24.22.2 emitted an engine warning. Packaged runtime 24.22.3. The active binary and data were preserved. No business data, online model or Linux checks. Unreleased.

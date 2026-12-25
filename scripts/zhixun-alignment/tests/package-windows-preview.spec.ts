@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+void test('default Windows pilot packages the integrated workspace and keeps the explicit standard command', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'))
+  assert.match(scripts['package:desktop:win:x64:pilot'], /package-windows-preview.mjs$/)
+  assert.match(scripts['package:desktop:win:x64:pilot:standard'], /run package:win:x64:pilot$/)
+})
+
+void test('custom manifests stay isolated, incomplete delivery settings fail closed', async () => {
+  const { mode } = await import('../../package-windows-preview.mjs')
+  assert.equal(mode({}), 'integrated')
+  assert.equal(mode({DSH_DESKTOP_PLUGINS_MANIFEST:'selected.json'}), 'explicit')
+  assert.throws(() => mode({DSH_DESKTOP_PILOT_DELIVERY_DIR:'unsafe'}))
+  assert.throws(() => mode({DSH_DESKTOP_PLUGINS_MANIFEST:''}))
+})
+
+void test('both HR pins cover all nine dimensions, the overviews and all interpretation resources', async () => {
+  const { validate, pins } = await import('../../package-windows-preview.mjs')
+  assert.equal(pins.views.length, 11)
+  assert.equal(new Set(pins.views).size, 11)
+  assert.equal(Object.keys(pins.skills).length, 21)
+  for (const entry of [pins.basic, pins.portraits]) {
+    assert.doesNotThrow(() => validate(entry, {...pins.skills, ...entry.files}, pins.views))
+    assert.throws(() => validate(entry, {...pins.skills, ...entry.files}, pins.views.slice(1)))
+    assert.throws(() => validate(entry, {...pins.skills, ...entry.files, 'dist/client.js':'stale'}, pins.views))
+    assert.throws(() => validate(entry, entry.files, pins.views))
+  }
+})
+
+void test('a stale archive with an approved version cannot be passed through or quietly replaced', async () => {
+  const { stagePeople, pins } = await import('../../package-windows-preview.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'hr pilot test '))
+  try {
+    const name = 'zx-hr-profile'
+    const project = join(root, name)
+    mkdirSync(join(project, 'release'), {recursive:true})
+    writeFileSync(join(project, 'package.json'), JSON.stringify({name,version:pins.basic.version}))
+    await assert.rejects(stagePeople(project, join(root, 'missing')), /Missing HR archive/)
+    for (const pin of [pins.basic, pins.portraits]) {
+      writeFileSync(join(project, 'release', name+'-'+pin.version+'.tgz'), 'older payload')
+      await assert.rejects(stagePeople(project, join(root, pin.version)), /HR archive changed/)
+    }
+  } finally {
+    rmSync(root, {recursive:true,force:true})
+  }
+})
+
+void test('offline SDK configuration is optional, checked and local to the child build', async () => {
+  const { localTools } = await import('../../package-windows-preview.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'hr pilot SDK '))
+  try {
+    assert.deepEqual(localTools({}, root), {})
+    writeFileSync(join(root, 'windows-offline-tools.json'), JSON.stringify({offlineRoot:root}))
+    assert.throws(() => localTools({},root), /Incomplete/)
+    mkdirSync(join(root,'dotnet'))
+    mkdirSync(join(root,'offline-feed'))
+    writeFileSync(join(root,'dotnet','dotnet.exe'), '')
+    const caller = {PATH:'existing'}
+    assert.equal(localTools(caller,root).DOTNET_ROOT, join(root,'dotnet'))
+    assert.deepEqual(caller, {PATH:'existing'})
+    assert.deepEqual(localTools({DOTNET_ROOT:'custom'},root), {})
+  } finally {
+    rmSync(root, {recursive:true,force:true})
+  }
+})
