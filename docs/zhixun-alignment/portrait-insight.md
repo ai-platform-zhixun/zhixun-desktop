@@ -1,6 +1,6 @@
 # People Insights · Standalone insights
 
-[P15 / K200](plugin-capabilities.md) · Plugin 0.1.47 · 703d339 · Windows RC2 development validation
+[P15 / K200](plugin-capabilities.md) · Plugin 0.1.48 · 27408ab · Windows RC2 development validation
 
 Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. One canvas contains the numbered summary, strengths, changes and issues, with evidence for each finding. A brief loading state precedes the canvas. Question chips below it and in the conversation start preset follow-up flows. The demo covers the group, headquarters, companies, the first three headquarters departments and the first three employees in the default directory order. The organization structure is a core chart. Departments lead with working-time utilization.
 
@@ -23,3 +23,5 @@ The Windows Electron check covers 27 scoped dimension pages, 78 chart groups, ev
 Version 0.1.47 uses bold attention titles and figures, an amber background and a side rule. Evidence buttons retain their labels and add a chevron. Demo dimension and chart-group advice uses the same attention styling. Neutral arrows explain changes in comparable workload measures across consecutive complete months, with the reference month, direction and magnitude shown in text. The Windows Electron check covers both themes, organization and employee profiles, chart group emphasis and direction. The existing data, host and base contracts apply.
 
 The verified plugin source for 0.1.46 is 6a63e4f54c4e00112058b74e4773f78af597211a.
+
+Version 0.1.48 adds a cross-dimension overview for three headquarters departments and the first three directory employees. Organization readings explain the current workforce, recent changes and concerns with internal benchmarks. Employee readings synthesize role history, strengths, development feedback and workload. Each finding links to its dimension and opens evidence. Scoped questions, charts and the shared loading state remain available. The demo issues no model requests and uses the existing H091 and H092 contracts.
