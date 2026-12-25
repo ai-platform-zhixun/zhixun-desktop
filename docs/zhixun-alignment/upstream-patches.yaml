@@ -47,6 +47,11 @@
     - packages/client/ui-layout/tests/layout-store.client.spec.ts
     - packages/client/ui-layout/tests/service.client.spec.ts
     - packages/client/ui-primitives/tests/preference-row.client.spec.tsx
+    - packages/client/ui-theme/tests/apply.client.spec.ts
+    - packages/client/ui-theme/tests/boot-theme.client.spec.ts
+    - packages/client/ui-theme/tests/config.host.spec.ts
+    - packages/client/ui-theme/tests/settings-store.client.spec.ts
+    - packages/client/ui-theme/tests/theme.client.spec.ts
   paths:
     - packages/client/ui-entry-customization/README.i18n.yaml
     - packages/client/ui-entry-customization/README.md
@@ -67,6 +72,26 @@
     - packages/client/ui-shortcuts/src/client/Reference.tsx
     - packages/client/ui-theme/src/client/FontFamilyRow.tsx
     - packages/client/ui-theme/src/client/FontSizeRow.tsx
+    - apps/desktop/src/preload-menu.ts
+    - packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+    - packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css
+    - packages/client/ui-primitives/src/client/Button.module.css
+    - packages/client/ui-primitives/src/client/Checkbox.module.css
+    - packages/client/ui-primitives/src/client/Input.module.css
+    - packages/client/ui-primitives/src/client/QuotePreview.module.css
+    - packages/client/ui-session-panel/src/client/PanelDetails.module.css
+    - packages/client/ui-theme/src/client/AppearanceRow.module.css
+    - packages/client/ui-theme/src/client/FontSizeRow.module.css
+    - packages/client/ui-theme/src/styles/base.css
+    - packages/client/ui-theme/src/styles/gradient-shadow-text.css
+    - packages/client/ui-theme/src/theme-settings.ts
+    - packages/client/ui-theme/tests/apply.client.spec.ts
+    - packages/client/ui-theme/tests/boot-theme.client.spec.ts
+    - packages/client/ui-theme/tests/config.host.spec.ts
+    - packages/client/ui-theme/tests/settings-store.client.spec.ts
+    - packages/client/ui-theme/tests/theme.client.spec.ts
+    - packages/client/ui-workspace/src/client/rows/Rows.module.css
+    - packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css
 - id: A03
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
   reason: 消息、分支与轮尾。保留父会话并从指定回答继续讨论。聊天入口按消息位置创建子会话，调整运行状态、轮尾动作、链接与对话显示设置

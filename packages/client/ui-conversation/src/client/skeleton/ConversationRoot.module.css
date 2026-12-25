@@ -136,7 +136,7 @@
 .crumbSep {
   /* figma: "/" separators are 14px caption gray (75:7903), one tint lighter than crumb text. */
   color: var(--dsw-alias-label-caption);
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
 }
 
@@ -148,7 +148,7 @@
   border: none;
   border-radius: var(--dsw-radius-md);
   background: transparent;
-  font-size: 14px;
+  font-size: var(--dsh-ui-label, 13px);
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
   text-overflow: ellipsis;

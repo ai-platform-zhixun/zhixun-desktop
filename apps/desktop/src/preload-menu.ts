@@ -20,7 +20,7 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
     [role=menubar] { display: flex; gap: 2px; }
     button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px;
       background: transparent; color: var(--dsw-alias-label-secondary);
-      font: inherit; font-size: 14px; cursor: default; }
+      font: inherit; font-size: var(--dsh-ui-label, 13px); cursor: default; }
     button:hover, button[aria-expanded=true] { background: var(--dsw-alias-interactive-bg-hover);
       color: var(--dsw-alias-label-primary); }
     button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
