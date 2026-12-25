@@ -9,3 +9,7 @@ K197 uses src/Layered.tsx and src/dimension-brief.ts to show nine dimensions and
 H090 remains on demand. When a reply asks for routine data checks, the previous text stays visible. Local briefings stay outside model caches. H089 and H091 permissions and disposal remain unchanged. No F303 or switch changes. This replaces the initial summary and mandatory prompts. Audience switching needs no model or other workbench.
 
 Windows, Node 24.22.2, isolated plugin 4e70e89 passed npm.cmd run typecheck and all 145 npm.cmd test cases. Following plugin docs/canvas-038.md, node scripts/build-demo.mjs and node scripts/check-demo.mjs verified matching copy before and after the example button across eleven pages, two modes and two audiences in Chrome, 44 combinations. Simulation data and text evidence remain local. Desktop preview unchanged. Full desktop and Linux production checks pending. Unreleased.
+
+## Assessment and evidence
+
+Plugin 54c9c43 revises K197 briefings to distinguish staffing, development and supporting facts. src/dimension-brief.ts combines skills and practice, compares consecutive reviews and complete months and separates total hours, daily time and distribution. scripts/demo-content.js removes duplicated demo cards. Page copy only. H090 and skills unchanged. Windows workspace typecheck and 150 tests passed. Chrome covered 44 combinations and organization switching. See plugin docs/dimension-brief.md. Unreleased.
