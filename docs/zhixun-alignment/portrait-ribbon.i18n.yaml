@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for portrait-ribbon.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/zhixun-alignment/portrait-ribbon.md
+/p15-employee-and-organization-ribbon:
+  en: 8847c7afd9156d88
+  zh: 661ed70999ecc4b6
+/p15-employee-and-organization-ribbon/implementation-and-upgrade:
+  en: 7c0b74b433ce43e5
+  zh: 7f40657438dead10
+/p15-employee-and-organization-ribbon/verification:
+  en: 079b08e3cd4085a7
+  zh: be81d0e5c6b74a47
