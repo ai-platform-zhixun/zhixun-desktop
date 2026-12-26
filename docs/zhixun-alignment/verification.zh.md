@@ -1,5 +1,7 @@
 # 核查与验收记录
 
+P15 · F315 K199 H092 · [画像专用会话](portrait-chat.zh.md) · 1.0.0 源码 a0ea951 与 RC2。Windows 隔离 Electron 复验原生编辑器、模拟思考和正文、用量、停止、重试、切换对象及独立回退。未启用模型或更新安装包。
+
 P15 · K197、K198 · [双概览和九维](portrait-nine.zh.md) · 0.1.39-portraits.5 · 80ec4ff · Windows 综合预览已更新。桌面快捷方式经启动菜单进入组织概览，隔离验收通过全部 44 种页面组合。
 
 P15 · K197 · [员工与组织专项功能栏](portrait-ribbon.zh.md) · Windows 默认预览 0.1.39-portraits.5，插件 80ec4ff 含 7977831。11 个按钮正常亮度，点击不执行操作。未发布。

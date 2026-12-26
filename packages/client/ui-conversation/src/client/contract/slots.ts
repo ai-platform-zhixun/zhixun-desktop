@@ -741,6 +741,8 @@ export type ConversationSlotProps =
 
 /** Caller-owned controls for a conversation with a restricted transport. */
 export interface ScopedConversationInput {
+  /** Prefer the native plain editor when provided. Keep editor for older callers. */
+  draft?: { value: string; edit: (value: string) => void; label: string; placeholder: string; limit: number }
   transcript: ReactNode
   editor: ReactNode
   tools: ReactNode

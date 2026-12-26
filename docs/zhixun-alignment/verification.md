@@ -1,5 +1,7 @@
 # Verification log
 
+P15 · F315 K199 H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 source a0ea951 with RC2. Isolated Windows Electron verified native editing, simulated reasoning, streaming, usage, cancellation, retry, scope changes and standalone fallback. Models remain off. No package update.
+
 P15 · K197 and K198 · [Both overviews and nine dimensions](portrait-nine.md) · 0.1.39-portraits.5 · 80ec4ff · The Windows preview was updated. The desktop shortcut opened the organization overview through the menu. Isolated tests passed all 44 view combinations.
 
 P15 · K197 · [Employee and organization ribbon](portrait-ribbon.md) · Windows default preview 0.1.39-portraits.5, plugin 80ec4ff including 7977831. All 11 commands use full brightness and perform no action. Unreleased.

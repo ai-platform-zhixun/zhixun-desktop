@@ -2,7 +2,17 @@
 
 English | [中文](portrait-chat.zh.md)
 
-## Interaction and scope
+## Local file mode in 1.0.0
+
+P15 · F315 K199 H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 source a0ea951 with RC2. Isolated Windows Electron verified native editing, simulated reasoning, streaming, usage, cancellation, retry, scope changes and standalone fallback. Models remain off. No package update.
+
+Integrate desktop ui-conversation and ui-chat before zx-hr-profile. ScopedConversation.tsx accepts an optional draft for ScopedDraft.tsx, which uses DraftEditor with private Lexical undo history. register-node-renderers.ts registers the root conversation.chat.scoped-turn factory. ScopedTurn.tsx uses UserMessageBubble, ReasoningRow, MarkdownText, RunningStatus, MessageIconActions and TurnUsagePanel. Missing factories fall back to plugin input and messages. Suggestions and evidence remain scoped. No main session, file, tool or other workbench is required. A new conversation or object resets the editor. Unmount cancels the request. Dimensions and standalone insights remain local demos.
+
+H089/H090 still return an empty catalog and reject generation in src/index.ts. Model identity reads only the selected option. Tests supply thinking, text, usage and terminal frames. Missing reasoning or usage produces no corresponding row. Raw reasoning blocks stay outside the display protocol. The older observations below are historical.
+
+On Windows with Node 24 run `pnpm.cmd exec vitest run packages/client/ui-chat/tests/scoped-turn.client.spec.tsx packages/client/ui-conversation/tests/scoped.client.spec.tsx`. With input and reasoning regressions, 240 desktop tests passed. The plugin passed 176 tests. Follow plugin docs/streaming-insights.md for both Electron runs. Set HR_CHAT_FIXTURE to packages/client/ui-chat/tests/scoped-electron.mjs for desktop source components with a simulated factory dispatcher, then unset it for standalone fallback. The native path covered 1720 light and 1280 dark, disclosure, two text updates, usage, scrolling, cancellation, reset, retry and object isolation. Packaged desktop, Web and Linux remain unverified. Retain both factories and offline route tests on upgrade.
+
+## Historical behavior in 0.1.40
 
 Employee and organization profiles have one composer each with context-sensitive suggestions, the current subject and a local model choice. They share the main input card styling, embedded conversation layout and send and stop icons. Suggestions can ask questions or change charts. Model identity comes from the selected catalog entry. Regular answers display streamed text. Professional assessments require full validation before display.
 

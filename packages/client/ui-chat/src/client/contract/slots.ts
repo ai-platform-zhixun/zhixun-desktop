@@ -424,6 +424,25 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 
   interface SlotFactoryMap {
+    /** One caller-owned exchange, with no Session history, file or tool capabilities. */
+    'conversation.chat.scoped-turn': {
+      scope: 'root'
+      locale: 'chat'
+      inject: {
+        desktopPilot: boolean
+        hooks: { presentation: ObservableSnapshot<ChatPresentationPolicy> }
+      }
+      props: {
+        question: string
+        text: string
+        running: boolean
+        started?: number
+        ended?: number
+        reasoning?: string
+        interrupted?: boolean
+        usage?: import('./chat-nodes.ts').TurnTokenUsage
+      }
+    }
     /** Prepared user text, attachments, and references inside a caller-owned message row. */
     'conversation.chat.user.content': {
       scope: 'session'

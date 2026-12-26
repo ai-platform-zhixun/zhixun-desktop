@@ -1,8 +1,8 @@
 /** Assistant reasoning disclosure, independent of Tool-call presentation. */
 import { memo, useMemo } from 'react'
 import { DisclosureRow, IconThinkOutlineRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { ChatViewSlotProps, UseDisclosure, UsePresentation } from '../contract/slots.ts'
+import type { ReactNode } from 'react'
+import type { ChatViewSlotProps, ReasoningBodyOwnerProps, UseDisclosure, UsePresentation } from '../contract/slots.ts'
 import { reasoningText } from '../reasoning-text.ts'
 import a11yCss from './accessibility.module.css'
 import css from './ReasoningRow.module.css'
@@ -55,7 +55,8 @@ export const ReasoningRow = memo(function ReasoningRow({
   useDisclosure: UseDisclosure
   usePresentation: UsePresentation
   t: ChatViewSlotProps['t']
-} & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
+  renderSlot: (name: 'conversation.chat.reasoning.body', body: ReasoningBodyOwnerProps) => ReactNode
+}) {
   const { expanded, toggle } = useDisclosure()
   const { text, hidden } = useMemo(() => {
     const text = reasoningText(rawText)

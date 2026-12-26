@@ -10,6 +10,7 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRenderFactories, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, NS, zh } from '../src/client/locale.ts'
+import { presentationPolicyFor } from '../src/client/presentation-policy.ts'
 import { registerChatNodeRenderers } from '../src/client/chat/register-node-renderers.ts'
 import type { PerformanceUsageMode } from '../src/chat-settings.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -42,7 +43,8 @@ export async function createReasoningRenderFixture(language = 'zh') {
   const owner = await runtime.mount({
     inject: ['slots'],
     apply: (ctx) => {
-      registerChatNodeRenderers(ctx, createSnapshotStore<PerformanceUsageMode>('detailed'))
+      registerChatNodeRenderers(ctx, createSnapshotStore<PerformanceUsageMode>('detailed'),
+        createSnapshotStore(presentationPolicyFor('standard')), true)
     },
   })
   await runtime.sessions.add({ id: 'reasoning-fixture' })

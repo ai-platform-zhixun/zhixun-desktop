@@ -2,7 +2,17 @@
 
 [English](portrait-chat.md) | 中文
 
-## 使用和边界
+## 1.0.0 本地文件版 · 常规画像对话
+
+P15 · F315 K199 H092 · [画像专用会话](portrait-chat.zh.md) · 1.0.0 源码 a0ea951 与 RC2。Windows 隔离 Electron 复验原生编辑器、模拟思考和正文、用量、停止、重试、切换对象及独立回退。未启用模型或更新安装包。
+
+先接入桌面 ui-conversation 和 ui-chat，再配套 zx-hr-profile。ScopedConversation.tsx 收到 draft 才使用 ScopedDraft.tsx，复用 DraftEditor 和独立 Lexical 撤销栈。register-node-renderers.ts 注册根工厂 conversation.chat.scoped-turn。ScopedTurn.tsx 使用 UserMessageBubble、ReasoningRow、MarkdownText、RunningStatus、MessageIconActions 和 TurnUsagePanel。缺少工厂时回到插件编辑器和消息。保留问题胶囊和依据，不接入主会话、文件、工具或其他工作台。新建和切换对象重建编辑器，卸载取消请求。九维和独立洞察保持本地演示。
+
+H089/H090 仍按 src/index.ts 返回空目录并拒绝生成，模型身份只读当前选项。模拟器在测试层传入 thinking、text、usage 和终态。无思考或用量的数据不生成对应行。禁止把原始推理块透传到显示协议。旧版实测只说明历史行为。
+
+Windows Node 24。运行 `pnpm.cmd exec vitest run packages/client/ui-chat/tests/scoped-turn.client.spec.tsx packages/client/ui-conversation/tests/scoped.client.spec.tsx`。连同输入及思考回归共 240 项通过。插件 176 项通过。按公共插件 docs/streaming-insights.md 运行两次 Electron，HR_CHAT_FIXTURE 指向 packages/client/ui-chat/tests/scoped-electron.mjs 时使用桌面源码和模拟工厂分发，移除变量复测独立回退。原生路径检查 1720 浅色和 1280 深色、展开思考、两次正文更新、用量、上翻、停止、清空、失败重试和跨对象隔离。整机、Web 和 Linux 未验收。升级保留两个工厂及无模型接口测试。
+
+## 0.1.40 历史行为
 
 组织和员工画像各用一个会话输入框，保留快捷问题、当前对象和画像模型。主界面与画像共用输入卡片样式、嵌入式会话布局和发送、停止图形。胶囊仍按当前维度提问或操作图表。模型身份从本地目录读取，选择只影响画像。常规问答按真实分片显示。专业评价在完整校验后显示，避免部分语句被误读。
 
