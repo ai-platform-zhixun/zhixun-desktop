@@ -1,5 +1,7 @@
 # P15 · Local HR profile files
 
+K201 · 4f9d667 · The engine reads hr-data.duckdb and stores semantics, rules and results in a per-user hr-profile.duckdb. Portraits still use the top-level snapshot. Development version 1.0.2 uses the companion plugin backup branch backup/hr-engine-dual-20261226. Follow docs/analysis-engine.md to supply the standardized business database and the empty label template under data/engine. src/bridge.mjs selects files by operation, runtime/standard_semantics.py documents views and runtime/profile_store.py initializes the working copy. Upgrades preserve it and leave earlier SQLite definitions and results separate. Fix mismatched inputs before reloading. standard_source_test.py, tag_workflow_test.py and engine-check.mjs check database roles, 912 fields, approval, publication and existing portraits. Standalone Windows Electron, 185 Node tests and payload staging passed. The base and host interface inventories remain unchanged because this plugin keeps the same permissions, routes, host and office dependencies. No preview replacement, installer release or production verification. Earlier records follow.
+
 English | [中文](portrait-local-data.zh.md)
 
 H089 H090 · af88590 · [Scoped portrait conversation](portrait-chat.md) · The file restrictions below remain the default. Explicit host opt-in via scopedChat=true permits only P1 simulated chat. Local editions, roster and semantic inference remain blocked. The installer is unchanged.

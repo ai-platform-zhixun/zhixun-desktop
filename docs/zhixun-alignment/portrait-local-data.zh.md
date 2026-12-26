@@ -1,5 +1,7 @@
 # P15 · 人力画像本地文件
 
+K201 · 4f9d667 · 业务库 hr-data.duckdb 只读，标签库 hr-profile.duckdb 在用户目录独立保存语义、规则与结果。原画像继续读取外层快照。 开发版本 1.0.2，配套插件备份分支 backup/hr-engine-dual-20261226。升级按插件 docs/analysis-engine.md 配置 data/engine 下的组织标准化业务库和空标签模板。src/bridge.mjs 固定按操作选择来源，runtime/standard_semantics.py 补视图说明，runtime/profile_store.py 在本机建立工作副本。旧 SQLite 和结果库保留，不自动套用旧规则。业务库或模板不匹配时停止对应读取，修正文件后重新读取。standard_source_test.py、tag_workflow_test.py 和 engine-check.mjs 核对两库错放、912 项字段、人工复核、发布与原画像。 Windows 独立 Electron、185 项 Node 用例和数据装配通过。未更改宿主底座、权限、路由或办公依赖，底座与宿主接口清单无变化。未替换预览、重打安装包或验证生产环境。以下为历史记录。
+
 [English](portrait-local-data.md) | 中文
 
 H089 H090 · af88590 · [画像专用会话](portrait-chat.zh.md) · 下述文件模式禁用规则仍为默认。仅限宿主显式配置 scopedChat=true 的 P1 拟真常规问答。local 数据、制表及语义推理不可用，安装包未变。
