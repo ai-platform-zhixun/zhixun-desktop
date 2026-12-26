@@ -2,6 +2,10 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+K201 · Analysis engine development preview on the 1.0.0 baseline, shared plugin fa335c0. Home opens datasets, metrics, tags, insights and session tasks. H089 accepts only `{"op":"analysis"}` for this read. H091 returns source schemas, aggregated counts and quality checks through local Python. Only employees with one nonempty grade in each of three years qualify. Report incomplete records separately. Apply trial changes explicitly, clear tasks on exit, and clear results on error before retrying. No writes, model calls or other workbenches.
+
+Follow plugin `docs/analysis-engine.md`. Windows standalone Electron, request tests and regression checks cover thresholds, invalid input, retry, themes, narrow view and existing entries. Base, Web, integrated preview and preinstall unchanged. Full host and production unverified.
+
 Version 0.1.49 reads the roster, organization and employee profiles, all nine dimensions, dashboards, and local insights from `data/hr-profile.duckdb`. H089 keeps `POST /api/zx-hr-profile/v1`. H091 starts local Python in the Windows host and opens DuckDB read-only with external access and extension loading disabled. Scoped requests, tag intersections, department rosters, cancellation, throttling, and disposal use the existing entry points. Publish each replacement with a new revision. Missing or invalid input returns 503 and can be retried.
 
 H090 returns an empty model catalog in file mode. Generation, model-assisted roster planning, and semantic model calls return 403. K197 and K200 retain the workbench entry, charts, local statistics, and rule-based answers. The archive contains the code, guides, and data-directory instructions. Keep the database on the workstation and set `ZHIXUN_HR_DATA_DIR` for an installed Windows build. Git and the package exclude data files.

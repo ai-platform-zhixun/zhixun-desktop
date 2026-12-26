@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · [Analysis engine](portrait-local-data.md) · fa335c0 · 1.0.0 source baseline, standalone Windows checks. No change to preinstall or release.
+
 P15 · K200 · [Cross-dimension summaries and evidence](portrait-insight.md) · 0.1.48 · 27408ab · Desktop main and Windows integrated preview candidate for six demo profiles.
 
 P15 · K200 · [Attention and workload direction](portrait-insight.md) · 0.1.47 · 703d339 · Windows Electron development preview. Checked organization, employees and dimension chart groups in both themes.
