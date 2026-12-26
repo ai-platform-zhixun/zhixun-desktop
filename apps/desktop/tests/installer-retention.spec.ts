@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:f
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { desktopPilotInstallerHash } from '../scripts/pilot-delivery.ts'
-import { acceptTestInstaller } from '../scripts/installer-retention.ts'
+import { acceptDevelopmentPreview, acceptTestInstaller } from '../scripts/installer-retention.ts'
 import * as cleanup from '../scripts/pilot-cleanup.ts'
 
 let sandbox: string
@@ -121,19 +121,59 @@ it('keeps explicit pins, manifest and development versions without rotating on a
   for (const version of [2, 10, 12, 13]) expect(existsSync(office(version))).toBe(true)
 })
 
-it('does not evict the two newest versions when retesting an older candidate or missing the reference scanner', async () => {
+it('finishes an older retest without displacing the current version or keeping another rollback', async () => {
   await accept(office(11))
   await accept(office(12))
   await accept(office(1))
-  for (const version of [1, 11, 12]) expect(existsSync(office(version))).toBe(true)
+  expect(existsSync(office(1))).toBe(false)
+  for (const version of [11, 12]) expect(existsSync(office(version))).toBe(true)
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubEnv('PATH', sandbox)
   try {
     await accept(office(13))
     expect(warning).toHaveBeenCalledOnce()
-    for (const version of [1, 11, 12, 13]) expect(existsSync(office(version))).toBe(true)
+    for (const version of [11, 12, 13]) expect(existsSync(office(version))).toBe(true)
   } finally {
     vi.unstubAllEnvs()
+  }
+})
+
+it('keeps one accepted installer for each of the current and rollback versions, plus referenced variants', async () => {
+  const variant = (version: number, suffix = '') => join(dev, 'dist', `employee-word-${version}${suffix}`, exe)
+  await accept(variant(2910))
+  await accept(variant(2910, '-verified'))
+  await accept(variant(2911))
+  expect(existsSync(variant(2910))).toBe(false)
+  const pinned = variant(2911, '-verified')
+  await put(join(dev, '智询设计', 'retest.md'), 'employee-word-2911-verified/DCE SUPER HARNESS.exe')
+  await accept(pinned)
+  const current = variant(2911, '-final')
+  await accept(current)
+  for (const file of [current, variant(2910, '-verified'), pinned]) expect(existsSync(file)).toBe(true)
+  expect(existsSync(variant(2911))).toBe(false)
+})
+
+it('rotates only registered combined previews after the matching installer is promoted', async () => {
+  const installed = join(repo, 'dist/dce-super-harness', exe)
+  const combined = (name: string) => join(build, name, 'desktop', exe)
+  const finish = async (name: string) => {
+    const path = combined(name)
+    await put(path, name)
+    await put(join(build, name, 'plugins.json'), '{"edition":"integrated-preview"}')
+    const hash = await desktopPilotInstallerHash(path)
+    await expect(acceptDevelopmentPreview(repo, join(build, name), hash)).rejects.toThrow()
+    expect(existsSync(join(dirname(path), '.zhixun-accepted.json'))).toBe(false)
+    await put(installed, name)
+    await acceptDevelopmentPreview(repo, join(build, name), hash)
+  }
+  const untouched = combined('unregistered')
+  await put(untouched)
+  await finish('combined-z')
+  await finish('combined-a')
+  await finish('combined-m')
+  expect(existsSync(combined('combined-z'))).toBe(false)
+  for (const path of [installed, combined('combined-m'), combined('combined-a'), untouched]) {
+    expect(existsSync(path), path).toBe(true)
   }
 })
 

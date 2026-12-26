@@ -71,7 +71,14 @@ export async function prepareDevelopmentPreview(output) {
 }
 
 if (import.meta.main) {
-  assert(process.argv[2], 'Provide an isolated Windows candidate folder')
-  const env = await prepareDevelopmentPreview(process.argv[2])
-  console.log(env.DSH_DESKTOP_PLUGINS_MANIFEST)
+  const [command, folder, expected, ...extra] = process.argv.slice(2)
+  if (command === '--accept') {
+    assert(folder && expected && !extra.length, 'Provide the accepted candidate folder and its SHA-256')
+    const { acceptDevelopmentPreview } = await import('../apps/desktop/scripts/installer-retention.ts')
+    await acceptDevelopmentPreview(repo, folder, expected.toLowerCase())
+  } else {
+    assert(command && !folder, 'Provide an isolated Windows candidate folder')
+    const env = await prepareDevelopmentPreview(command)
+    console.log(env.DSH_DESKTOP_PLUGINS_MANIFEST)
+  }
 }

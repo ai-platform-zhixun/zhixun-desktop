@@ -21,7 +21,7 @@ function locations(repo: string) {
     { root: dev, pattern: /^office-dialog-(\d{4,})$/u, sub: '', plugin: 'zx-office' },
   ]
 }
-type Location = ReturnType<typeof locations>[number]
+type Location = ReturnType<typeof locations>[number] & { integrated?: boolean }
 
 function candidate(location: Location, name: string) {
   const version = location.pattern.exec(name)?.[1]
@@ -32,6 +32,7 @@ function candidate(location: Location, name: string) {
 }
 type Candidate = NonNullable<ReturnType<typeof candidate>>
 type Accepted = Candidate & { identity: string; hash: string }
+type Receipt = Accepted & { acceptedAt: number }
 
 async function snapshot(item: Candidate) {
   const target = await directoryIdentity(item.target)
@@ -63,7 +64,7 @@ async function readReceipt(item: Candidate) {
   const data = JSON.parse(await readFile(path, 'utf8'))
   if (data.path !== item.path || typeof data.identity !== 'string' || typeof data.hash !== 'string' ||
       !/^[a-f0-9]{64}$/u.test(data.hash)) throw Error('Unknown receipt')
-  return { ...item, identity: String(data.identity), hash: String(data.hash) }
+  return { ...item, identity: String(data.identity), hash: String(data.hash), acceptedAt: file.mtimeMs }
 }
 
 async function record(item: Accepted) {
@@ -80,7 +81,7 @@ async function record(item: Accepted) {
   }
 }
 
-async function accepted(item: Candidate): Promise<Accepted | undefined> {
+async function accepted(item: Candidate): Promise<Receipt | undefined> {
   if (!await optional(item.path)) return
   const saved = await readReceipt(item)
   if (saved && saved.identity === await snapshot(item)) return saved
@@ -91,16 +92,20 @@ async function references(repo: string, items: Accepted[]) {
   const dev = resolve(repo, '../../AI_Project_Dev')
   const sources = ['.']
   for (const path of [resolve(repo, '../AGENTS.md'), resolve(repo, '../zhixun-server/docs'),
-    join(dev, '智询设计'), join(dev, 'README.md'), join(dev, 'dist'),
+    resolve(repo, '../zhixun-plugin/plugins/zx-office/docs'), resolve(repo, '../zhixun-plugin/plugins/zx-office/.evidence'),
+    join(dev, '智询设计'), join(dev, 'README.md'), join(dev, 'dist'), join(dev, 'outputs'),
     join(repo, 'apps/desktop/.desktop-build/installer-pins.txt')]) {
     if (await optional(path)) sources.push(relative(repo, path))
   }
-  const args = ['--no-config', '--hidden', '--no-ignore', '--no-filename', '--no-heading', '-iowF',
+  const args = ['--no-config', '--hidden', '--no-ignore', '--no-filename', '--no-heading', '--pcre2', '-io',
     '-g', '*.{md,mdx,ps1,cmd,bat,sh,json,jsonc,txt,yml,yaml,mjs,cjs,js,ts,tsx,py}',
     '-g', '!**/{.git,node_modules,.desktop-build,coverage,runtime,release,out,build,local-data,user-data,userdata}/**',
     '-g', '!plugin-project/**/dist/**',
     '-g', '!**/dce-preview-acceptance-*/**', '-g', '!' + receipt]
-  for (const item of items) args.push('-e', item.name, '-e', item.hash)
+  for (const item of items) {
+    const name = item.name.replaceAll('.', '\\.').replaceAll('-', '\\-')
+    args.push('-e', `(?<![\\w.-])${name}(?![\\w-]|\\.\\w)`, '-e', `(?<![a-f0-9])${item.hash}(?![a-f0-9])`)
+  }
   try {
     const { stdout } = await promisify(execFile)('rg', [...args, '--', ...sources], {
       cwd: repo, windowsHide: true, timeout: 60000, maxBuffer: 4 * 1024 * 1024,
@@ -112,8 +117,8 @@ async function references(repo: string, items: Accepted[]) {
   }
 }
 
-async function prune(repo: string, location: Location, current: Accepted) {
-  const list: Accepted[] = []
+async function prune(repo: string, location: Location, installed?: Accepted) {
+  const list: Receipt[] = []
   for (const entry of await readdir(location.root, { withFileTypes: true })) {
     const item = candidate(location, entry.name)
     if (!item || !entry.isDirectory()) continue
@@ -125,38 +130,54 @@ async function prune(repo: string, location: Location, current: Accepted) {
     }
   }
   const compare = new Intl.Collator('en', { numeric: true })
-  list.sort((a, b) => compare.compare(b.version, a.version))
-  const versions = [...new Set(list.map(item => item.version))]
-  if (versions.length < 3) return
-  const protectedVersions = new Set(versions.slice(0, 2))
-  const manifest = JSON.parse(await readFile(join(repo, 'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'), 'utf8'))
-  const pkg = join(repo, 'plugin-project', location.plugin, 'package.json')
-  const versionsInUse = manifest.plugins.filter((p: { name: string }) => p.name === location.plugin)
-    .map((p: { version: string }) => p.version)
-  if (await optional(pkg)) versionsInUse.push(JSON.parse(await readFile(pkg, 'utf8')).version)
-  for (const version of versionsInUse) {
-    protectedVersions.add(version)
-    protectedVersions.add(version.replaceAll('.', '').replace(/^0/u, ''))
-    protectedVersions.add(version.replaceAll('.', ''))
+  list.sort((a, b) => (location.integrated ? 0 : compare.compare(b.version, a.version)) ||
+    b.acceptedAt - a.acceptedAt || compare.compare(a.name, b.name))
+  const current = installed ? list.find(item => item.hash === installed.hash) : list[0]
+  if (!current) return
+  await verify(current)
+  let rollback: Receipt | undefined
+  for (const item of list) {
+    if (item.hash === current.hash || (!location.integrated && compare.compare(item.version, current.version) >= 0)) continue
+    try {
+      await verify(item)
+      rollback = item
+      break
+    } catch {
+      console.warn('desktop cleanup: unusable rollback candidate', item.path)
+    }
   }
-  const expired = list.filter(item => item.path !== current.path && !protectedVersions.has(item.version))
+  if (!rollback) return
+
+  const protectedPaths = new Set([current.path, rollback.path])
+  if (!location.integrated) {
+    const manifest = JSON.parse(await readFile(join(repo, 'apps/desktop/config/windows-packaging/pilot-preinstalled-plugins.json'), 'utf8'))
+    const pkg = join(repo, 'plugin-project', location.plugin, 'package.json')
+    const versionsInUse = manifest.plugins.filter((p: { name: string }) => p.name === location.plugin)
+      .map((p: { version: string }) => p.version)
+    if (await optional(pkg)) versionsInUse.push(JSON.parse(await readFile(pkg, 'utf8')).version)
+    for (const version of versionsInUse) {
+      const compact = version.replaceAll('.', '')
+      const versions = [version, compact.replace(/^0/u, ''), compact]
+      if ([current, rollback].some(item => versions.includes(item.version))) continue
+      const referenced = list.find(item => versions.includes(item.version))
+      if (referenced) protectedPaths.add(referenced.path)
+    }
+  }
+  const expired = list.filter(item => !protectedPaths.has(item.path))
   if (!expired.length) return
   const pins = await references(repo, expired)
-  const anchors = versions.slice(0, 2).map(version => list.find(item => item.version === version)!)
-  for (const anchor of anchors) {
-    if (anchor.path !== current.path) await verify(anchor)
-  }
+  const anchors = installed ? [current, rollback, installed] : [current, rollback]
   for (const item of expired) {
     if (pins.has(item.name) || pins.has(item.hash)) continue
     try {
       await assertIdle(item.target)
       await verify(item)
-      for (const anchor of [...anchors, current]) {
+      for (const anchor of anchors) {
         if (await snapshot(anchor) !== anchor.identity) throw Error('Current or rollback installer changed')
       }
       const contents = await readdir(item.dir)
       if (contents.some(name => /^dce-preview-acceptance-|^\.keep$/iu.test(name)) ||
-          await optional(join(item.target, '.keep'))) continue
+          await optional(join(item.target, '.keep')) || await optional(item.path + '.keep')) continue
       const saved = await accepted(item)
       if (saved?.identity !== item.identity || saved.hash !== item.hash) continue
       await unlink(item.path)
@@ -165,6 +186,34 @@ async function prune(repo: string, location: Location, current: Accepted) {
       console.warn('desktop cleanup: retained', item.path, error instanceof Error ? error.message : String(error))
     }
   }
+}
+
+/** Register a whole-preview acceptance after promotion to the default Windows launcher. */
+export async function acceptDevelopmentPreview(repository: string, folder: string, expected: string) {
+  if (process.exitCode || !/^[a-f0-9]{64}$/u.test(expected)) throw Error('A successful preview and its SHA-256 are required')
+  const repo = resolve(repository)
+  const location: Location = {
+    root: join(repo, 'apps/desktop/.desktop-build'), pattern: /^([a-z0-9][a-z0-9_-]{0,79})$/iu,
+    sub: 'desktop', plugin: '', integrated: true,
+  }
+  const item = candidate(location, basename(folder))
+  if (!item || item.target !== resolve(folder)) throw Error('Expected a dedicated candidate under .desktop-build')
+  await directoryIdentity(item.target)
+  const marker = join(item.target, 'plugins.json')
+  const manifest = await lstat(marker)
+  if (!manifest.isFile() || manifest.nlink !== 1 || manifest.size > 1024 * 1024 ||
+      JSON.parse(await readFile(marker, 'utf8')).edition !== 'integrated-preview') {
+    throw Error('Expected an integrated preview manifest')
+  }
+  await assertIdle(item.target)
+  const dir = join(repo, 'dist/dce-super-harness')
+  const finalInstaller = { name: 'default', version: 'default', target: dir, dir, path: join(dir, exe) }
+  const installed = { ...finalInstaller, identity: await snapshot(finalInstaller), hash: expected }
+  const current = { ...item, identity: await snapshot(item), hash: expected }
+  await verify(installed)
+  await verify(current)
+  await record(current)
+  await prune(repo, location, installed)
 }
 
 /** Call only after assertions, preview exit and teardown have all succeeded. */
@@ -179,7 +228,7 @@ export async function acceptTestInstaller(repository: string, installer: string,
       const current = { ...item, hash: expected, identity: await snapshot(item) }
       await verify(current)
       await record(current)
-      await prune(repo, location, current)
+      await prune(repo, location)
     } catch (error) {
       console.warn('desktop cleanup: retention skipped', error instanceof Error ? error.message : String(error))
     }

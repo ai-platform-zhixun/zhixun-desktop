@@ -16,13 +16,13 @@ catalog:
     promotedSha256: "fffee0b1bd4e88628eb11a503a8f1993607052f121663b886abe67187876e0b1"
     rollbackDsh: "0.2.2-rc.5"
     rollbackSha256: "23ac872d277748f023dac7ea4251d400437d43ffb71ef58181bc1a30e3966c0c"
-  highWater: {F: 316, K: 200, H: 92}
+  highWater: {F: 317, K: 200, H: 92}
   migrations:
     - {branch: feat/office-dual-host, from: K162, to: K180, original: adaptOfficeBrand, moved: xlsx-windows}
     - {branch: feat/office-dual-host, from: K163, to: K181, original: adaptOfficeTitle, moved: sourceHash}
     - {branch: feat/office-dual-host, from: K164, to: K182, original: "guides/README_*.md", moved: buildLinuxSheets}
   officeIncrements: [K165, K166, K167, K168, K169, K170, K171, K172, K173, K174, K175, K176, K177, K178, K179, K180, K181, K182, H081, H082, H083, H084, K184, K185, K186, H086, K187, K188, K189, K190, K191, K192, K193, K194, K195]
-targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295, F296, F297, K183, H085, F298, F299, F300, F301, H087, F302, F303, K196, F304, F305, F306, F307, F308, F309, F310, F311, F312, F313, F314, F315, F316, H092]
+targetOnly: [F285, F286, F287, K156, H074, F288, K157, K158, K159, K160, H075, H076, H077, H078, H079, H080, K161, F289, F290, K162, F291, F292, F293, F294, K163, K164, F295, F296, F297, K183, H085, F298, F299, F300, F301, H087, F302, F303, K196, F304, F305, F306, F307, F308, F309, F310, F311, F312, F313, F314, F315, F316, H092, F317]
 targetMoves:
   F192: {"file": "packages/document/tool-document/src/index.ts"}
   F193: {"file": "packages/document/tool-document/src/index.ts"}
@@ -2130,15 +2130,15 @@ entries:
       - "plugin-project/zx-code-workbench/src/client/network.ts"
       - "plugin-project/zx-code-workbench/tests/explorer.test.mjs"
   - id: "U04"
-    details: [F244, F245, F294]
+    details: [F244, F245, F294, F317]
     title: "试点安装包保留增量"
     category: "开发增量"
     repo: "desktop"
     targetOwner: "桌面开发工作区"
-    status: "F294 更换标记后保留输出，清理与保留测试通过"
+    status: "F245、F317 Windows 本机隔离清理、回滚和引用保护通过"
     requirement: "减少过期制品同时保留可用回退点"
-    behavior: "候选包按系列、验收结果、引用及保留标记管理。影响桌面清理与多工作台测试脚本"
-    verification: "用隔离安装包验证失败不淘汰、在用包不删除、长期复测标记和回退点保留"
+    behavior: "各系列在验收后保留当前版、一个核验合格的回滚包及明确引用。综合预览切换并核对默认程序后登记"
+    verification: "隔离用例核对同版本变体、旧版复测、未切换和损坏时的保护、引用、固定标记及占用"
     disposition: "desktop-only"
     evidence: "docs/pilot-installer-retention.md"
     paths:
