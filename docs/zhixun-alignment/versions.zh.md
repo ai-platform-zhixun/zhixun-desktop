@@ -1,5 +1,7 @@
 # 版本、覆盖范围和未决差异
 
+P15 · K199 F305 · [原生画像会话](portrait-chat.zh.md) · 1.0.2-portraits.5 · a95926b · 取消输入区与计算依据的“本地演示”字样。继续本地回答，无模型开关。
+
 P15 · F315 K199 H089 H090 H092 · [原生会话与本地演示](portrait-chat.zh.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 综合预览固定本地演示，画像历史按对象隔离。无模型开关、调用或用量。未发布。
 
 P15 · K200 · [跨维度总结及依据下钻](portrait-insight.zh.md) · 0.1.48 · 27408ab · 桌面 main 与 Windows 综合预览候选，六个固定演示对象。
