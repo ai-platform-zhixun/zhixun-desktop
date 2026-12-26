@@ -1,5 +1,7 @@
 # 版本、覆盖范围和未决差异
 
+P15 · K201 · f163238 · Windows 独立预览去掉数据性质角标，版本与预装不变。
+
 P15 · K201 · [AI 分析引擎](portrait-local-data.zh.md) · fa335c0 · 1.0.0 源码基线，Windows 独立验收，预装归档和正式版本不变。
 
 P15 · K200 · [跨维度总结及依据下钻](portrait-insight.zh.md) · 0.1.48 · 27408ab · 桌面 main 与 Windows 综合预览候选，六个固定演示对象。

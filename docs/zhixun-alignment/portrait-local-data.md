@@ -2,6 +2,8 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+K201 · f163238 revises preview copy. The header retains read-only status. Source notes retain usage and limits. Profile cards lose duplicate badges and preset feedback retains its attribution. engine-check.mjs covers all five pages and source notes. Files, validation, calculations, base and host contracts unchanged.
+
 K201 · Analysis engine development preview on the 1.0.0 baseline, shared plugin fa335c0. Home opens datasets, metrics, tags, insights and session tasks. H089 accepts only `{"op":"analysis"}` for this read. H091 returns source schemas, aggregated counts and quality checks through local Python. Only employees with one nonempty grade in each of three years qualify. Report incomplete records separately. Apply trial changes explicitly, clear tasks on exit, and clear results on error before retrying. No writes, model calls or other workbenches.
 
 Follow plugin `docs/analysis-engine.md`. Windows standalone Electron, request tests and regression checks cover thresholds, invalid input, retry, themes, narrow view and existing entries. Base, Web, integrated preview and preinstall unchanged. Full host and production unverified.
