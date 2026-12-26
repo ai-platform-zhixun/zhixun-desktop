@@ -1,5 +1,7 @@
 # Versions, coverage and open discrepancies
 
+P15 · K201 · 76431be · 1.0.0 standalone development preview reduces engine navigation. Preinstall unchanged.
+
 P15 · K201 · a1d1bed · 1.0.0 source only. Tag groups, counts and inline inspection passed in standalone Windows Electron. Preinstall and release unchanged.
 
 P15 · K201 · ef1b785 · Tag management and four-step workflow verified in standalone Windows Electron on the 1.0.0 source baseline.
