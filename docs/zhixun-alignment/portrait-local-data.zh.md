@@ -1,6 +1,6 @@
 # P15 · 人力画像本地文件
 
-K201 · 6d20e40 · 1.0.3 前台与引擎统一只读 hr-data.duckdb，按批次和对象读取用户 hr-profile.duckdb 已启用的正式标签。缺失不补值，外层单库已退役。 P15、F296、H089。开发分支 backup/hr-portrait-dual-20261226。先构建普通版与头像版，再更新 scripts/zhixun-hr-preview.json。preview.cmd 检查 data/engine 下的两库，scripts/package-windows-preview.mjs 与插件 stage-windows-data.py 校验两份摘要及空模板。升级保留用户库，禁用标签重新读取后消失。未修改宿主授权和模型开关。Windows 独立 Electron 通过花名册、双主题、原生会话、27 个维度页面和 78 个图组。portrait_source_test.py、tag_workflow_test.py 验证同名部门、发布和停用。系统 PATH 离线装配通过 snapshot-check.mjs。综合安装包和 Linux 生产待验收。下文为历史版本。
+K201 · 5a056fe · 1.0.4 组织画像汇总有效的员工判定标签，区分资料不足与未覆盖。按单位、部门下钻到个人依据。保留双库、权限和接口，升级时同步 scripts/zhixun-hr-preview.json。tag_workflow_test.py、engine-check.mjs 验证 592/1509 和 23 人资料不足。 F296、F305、P15、H089。先构建插件再更新 RC2，备份分支 backup/hr-insight-preview-20261227。src/TagAnalysis.tsx 使用 runtime/profile_store.py 按批次、版本与依赖过滤的结果。停用上游后重新加载核对。统计规则按 V1.1 分离指标、标签和解读，演示阈值不作为正式考核口径。 历史记录 · K201 · 6d20e40 · 1.0.3 前台与引擎统一只读 hr-data.duckdb，按批次和对象读取用户 hr-profile.duckdb 已启用的正式标签。缺失不补值，外层单库已退役。 P15、F296、H089。开发分支 backup/hr-portrait-dual-20261226。先构建普通版与头像版，再更新 scripts/zhixun-hr-preview.json。preview.cmd 检查 data/engine 下的两库，scripts/package-windows-preview.mjs 与插件 stage-windows-data.py 校验两份摘要及空模板。升级保留用户库，禁用标签重新读取后消失。未修改宿主授权和模型开关。Windows 独立 Electron 通过花名册、双主题、原生会话、27 个维度页面和 78 个图组。portrait_source_test.py、tag_workflow_test.py 验证同名部门、发布和停用。系统 PATH 离线装配通过 snapshot-check.mjs。综合安装包和 Linux 生产待验收。下文为历史版本。
 
 [English](portrait-local-data.md) | 中文
 

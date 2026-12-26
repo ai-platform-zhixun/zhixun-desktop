@@ -1,5 +1,7 @@
 # Windows desktop development preview
 
+P15 · K201 F305 H089 · [Tag analysis](portrait-local-data.md) · 2026-12-27. RC2 integrated preview integrated-6UgP2r, 1.0.4-portraits.5, source 5a056fe, tests 21aab4b. Desktop menu launch, eight pins, brand assets, three Office home screens and retired package checks passed. An isolated tag store passed four publications, restart, deactivation, reactivation, nine dimensions and employee evidence checks. SHA-256 959a3596ace4b48ddf6f4c170d27352e4d2d02a4307a4beca064073a6d6ca82e. Employee and production releases are unchanged.
+
 P15 · K199 F305 · [Native portrait chat](portrait-chat.md) · 1.0.2-portraits.5 · a95926b · Removed the local demo label in the composer and calculation details. Responses remain local with no model switch. Windows RC2 passed checks for right-aligned Send in insights, label removal in organization and employee views, subject isolation, stop, branding, Word home and retired package exclusion. The first Word new-document check timed out waiting for the previous template to close. The same installer passed in a fresh profile. Replaced the default preview and preserved user data. Web and Linux remain untested. Unreleased. SHA256 `78a5484a7f2c3c3f6316da99c881d9276237332b26b9211eb34a5793adcc5880`.
 
 P15 · F315 K199 H089 H090 H092 · [Native chat and local demo](portrait-chat.md) · 1.0.1-portraits.5 · 4854d9a · Windows RC2 integrated preview uses a local demo with separate history per subject. No model switch, inference or usage. Unreleased.
