@@ -1,6 +1,6 @@
 # Versions, coverage and open discrepancies
 
-P15 · K201 · f163238 · Windows standalone preview removes dataset badges. Version and preinstall unchanged.
+P15 · K201 · aa2adf8 · Windows standalone preview removes badges and small print. Version and preinstall unchanged.
 
 P15 · K201 · [Analysis engine](portrait-local-data.md) · fa335c0 · 1.0.0 source baseline, standalone Windows checks. No change to preinstall or release.
 
