@@ -2,6 +2,16 @@
 
 [English](portrait-chat.md) | 中文
 
+## 原生过程与拟真模型对照
+
+P15 · F315 K199 H089 H090 H092。先部署 RC2 的 ui-chat 与 token-meter，再使用公共插件 1.0.0 源码 af88590。默认预览及安装包未更新。上轮模拟验证仍为离线回归基线。
+
+ScopedTurn.tsx 和主界面共享 AssistantMarkdown、TurnProcessControl、ProcessHeader、ReasoningRow、RunningStatus 与 TurnUsagePanel。按宿主显示策略折叠过程，完成后可展开耗时栏、已完成分析和思考。停止保留已显示正文。token-meter/src/turn-usage.ts 的 deriveScopedTokenUsage 与主会话共用 normalizeUsage 和 aggregateAttempts。每次调用取最后一份计量，校验重试纳入本轮。缺失或矛盾时隐藏用量。升级时保留客户端导出和根工厂的 turnId、historical、failed、attempts 参数。无插槽时回退插件界面。
+
+src/index.ts 的 registerProfile 在宿主显式配置 scopedChat=true 后允许 scope=portrait 目录和无 audience 的 NDJSON 常规问答。默认目录为空，生成返回 403。src/generation.ts 核对对象及 P1 simulation 快照，按本地人数算占比，真实思考事件触发状态，basis 提供模型公开的分析依据。原始推理、主会话历史、文件和工具不接入。当前对象内存保留最近 40 轮，新建清空，切换或卸载取消请求。并发三次，155 秒超时，可重试。关掉配置并重载即恢复离线。九维、独立洞察、制表和语义模型权限不变。
+
+Windows Node 24 下按插件 docs/streaming-insights.md 运行 conversation-live.mjs 对应的 Electron 检查。MiMo-V2.6-Flash 同题，桌面主界面和画像都返回在岗 80%、出差 20%，可展开过程、查看用量和停止。主界面使用现有独立预览，画像用 RC2 源码工厂测试环境和合成数据。另一次主界面调用工具超过 75 秒，未计入成功轮次。桌面 scoped-turn、chat-view、turn-usage-panel、turn-usage 和 scoped 共 251 项，插件 184 项通过。模拟检查覆盖换对象、重试、深浅色和回退。整机装配、Web、Linux 未验收，未发布。
+
 ## 1.0.0 本地文件版 · 常规画像对话
 
 P15 · F315 K199 H092 · [画像专用会话](portrait-chat.zh.md) · 1.0.0 源码 a0ea951 与 RC2。Windows 隔离 Electron 复验原生编辑器、模拟思考和正文、用量、停止、重试、切换对象及独立回退。未启用模型或更新安装包。

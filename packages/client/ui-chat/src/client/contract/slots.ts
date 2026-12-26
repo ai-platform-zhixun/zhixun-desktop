@@ -441,6 +441,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
         reasoning?: string
         interrupted?: boolean
         usage?: import('./chat-nodes.ts').TurnTokenUsage
+        /** Caller-local model exchange identifier and presentation status. */
+        turnId?: number
+        historical?: boolean
+        failed?: boolean
+        /** Complete request samples take precedence over legacy precomputed totals. */
+        attempts?: readonly import('@deepseek-ai/dsh-token-meter/client').ScopedTokenAttempt[]
       }
     }
     /** Prepared user text, attachments, and references inside a caller-owned message row. */

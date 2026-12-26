@@ -2,6 +2,8 @@
 
 [English](portrait-local-data.md) | 中文
 
+H089 H090 · af88590 · [画像专用会话](portrait-chat.zh.md) · 下述文件模式禁用规则仍为默认。仅限宿主显式配置 scopedChat=true 的 P1 拟真常规问答。local 数据、制表及语义推理不可用，安装包未变。
+
 K201 · fbb769e 首页按员工、组织筛选四类定义，新建直达定义。统一四步流程取代六类弹窗，版本引用保留。K201 engine-check.mjs 核对直接新建、对象切换、提示词保留、依据复核及手动发布。 见插件 docs/analysis-engine.md。TagAtlas.tsx 与 TagLibrary.tsx 按对象汇总。TagWizard.tsx、TagRules.tsx 和 TagViews.tsx 分栏配置及复核，AI 仍只存草稿。保留所有既有文件。独立 Windows Electron 和启动冒烟通过，工作区含并行用例共 179 项通过。底座、权限、H089/H091 及预装未变。未验收整机或生产。
 
 K201 · 047addd 按六类统计定义，先选类型再配置。固定已发布上游版本，详情可反查。AI 提取只存草稿。K201 engine-check.mjs 复验六类计数、司龄引用和组合发布。tag_workflow_test.py 验证换版、循环与越界拦截。 按插件 docs/analysis-engine.md，TagRules.tsx 配置规则，H089/H091 传递引用与对象范围，tag_workflow.py 按同批次计算。升级保留 definitions.sqlite 与 results.duckdb，旧摘要模板单列。Windows 独立 Electron、175 项测试及启动冒烟通过。底座、权限、预装未变。整机与生产未验收。

@@ -6,7 +6,7 @@ C02 · F054 · F306–F314 · H008–H009　[OpenCode Go 开发预览](opencode-
 
 P15 · K200 · [智询洞察独立页](portrait-insight.zh.md) · 0.1.48 · 27408ab
 
-P15 · F315 · K199 · H092 · [画像专用会话](portrait-chat.zh.md) · 1.0.0 · a0ea951 · 原生组件与模拟流
+P15 · F315 · K199 · H089 · H090 · H092 · [画像专用会话](portrait-chat.zh.md) · 1.0.0 · af88590 · 原生过程与 MiMo 隔离实测
 
 P15 · [各维度人力汇报](portrait-brief.zh.md) 0.1.39 内置技能 8c293a8 · 0.1.38 · 54c9c43 本机演示。 · 4e70e89 + aee1a0f
 

@@ -27,3 +27,28 @@ it('uses native Chat chrome without binding a Session, retaining an open thought
   expect(view.container.querySelector('[data-variant="think"],[aria-haspopup="dialog"]')).toBeNull()
   expect(view.container.querySelectorAll('button')).toHaveLength(2)
 })
+
+it('uses native metering for all scoped attempts and hides incomplete totals', async () => {
+  const b = await createReasoningRenderFixture('en')
+  const name = 'conversation.chat.scoped-turn'
+  const attempt = { provider: 'test', model: 'model', usage: {
+    inputTokens: 10, outputTokens: 7, cacheReadTokens: 4, cacheWriteTokens: 1, reasoningTokens: 3,
+  } }
+  const turn = { question: 'Share?', text: '80%', running: false, attempts: [attempt, attempt],
+    reasoning: 'Check counts', turnId: 4, started: 1000, ended: 4200 }
+  const view = b.render(b.renderFactorySlot(name, turn))
+  const process = view.container.querySelector('[data-turn-process="4"]')!
+  expect(process.textContent).toContain('3')
+  expect(process.getAttribute('aria-expanded')).toBe('false')
+  expect(view.container.querySelector('[data-variant="think"]')).toBeNull()
+  fireEvent.click(process)
+  const group = view.container.querySelector('[data-process-activity="thinking"]')!
+  expect(group.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(group)
+  expect(view.container.querySelector('[data-variant="think"]')).toBeTruthy()
+  fireEvent.click(view.container.querySelector('[aria-haspopup="dialog"]')!)
+  expect(view.getByRole('dialog').textContent).toContain('44')
+  expect(view.getByRole('dialog').textContent).toContain('test/model')
+  view.rerender(b.renderFactorySlot(name, { ...turn, attempts: [attempt, { ...attempt, usage: { ...attempt.usage, totalTokens: 0 } }] }))
+  expect(view.container.querySelector('[aria-haspopup="dialog"]')).toBeNull()
+})

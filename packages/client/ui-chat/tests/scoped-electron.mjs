@@ -36,10 +36,11 @@ export async function installChatFixture(page) {
           import {ScopedTurn} from './src/client/chat/ScopedTurn.tsx'
           import {ReasoningContent} from './src/client/chat/ReasoningContent.tsx'
           import {zhDesktopPilot} from './src/client/locale.ts'
+          import {zh as common} from '../locale/src/locales/zh.ts'
           import {presentationPolicyFor} from './src/client/presentation-policy.ts'
           const components = {'conversation.scoped':ScopedConversation, 'conversation.chat.scoped-turn':ScopedTurn,
             'conversation.chat.reasoning.content':ReasoningContent}
-          const t = (key,args={}) => (zhDesktopPilot[key] ?? key).replace(/[{](\\w+)[}]/g, (_,name)=>args[name])
+          const t = (key,args={}) => (zhDesktopPilot[key] ?? common[key] ?? key).replace(/[{](\\w+)[}]/g, (_,name)=>args[name])
           const renderFactorySlot = (name,props,options) => components[name]
             ? React.createElement(components[name],{...props,t,renderFactorySlot,desktopPilot:true,
               usePresentation: select => select(presentationPolicyFor('standard'))})

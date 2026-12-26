@@ -6,7 +6,7 @@ C02 · F054 · F306–F314 · H008–H009　[OpenCode Go development preview](op
 
 P15 · K200 · [Standalone insights](portrait-insight.md) · 0.1.48 · 27408ab
 
-P15 · F315 · K199 · H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 · a0ea951 · native components and simulated stream
+P15 · F315 · K199 · H089 · H090 · H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 · af88590 · native process controls and isolated MiMo checks
 
 P15 · [HR briefings by dimension](portrait-brief.md) 0.1.39 bundled skills 8c293a8 · 0.1.38 · 54c9c43 local demo. · 4e70e89 + aee1a0f
 

@@ -2,6 +2,16 @@
 
 English | [中文](portrait-chat.zh.md)
 
+## Native process controls and live checks on synthetic data
+
+P15 · F315 K199 H089 H090 H092. Install RC2 ui-chat and token-meter before plugin source af88590 at 1.0.0. Default preview and installer unchanged. Keep the prior simulation as the offline regression baseline.
+
+ScopedTurn.tsx shares AssistantMarkdown, TurnProcessControl, ProcessHeader, ReasoningRow, RunningStatus and TurnUsagePanel with main Chat. Host preferences govern folding. After completion, open duration, completed analysis and thinking. Stopping keeps visible text. In token-meter/src/turn-usage.ts, deriveScopedTokenUsage shares normalizeUsage and aggregateAttempts with Chat. Count the last sample of each attempt including validation retries. Hide missing or contradictory totals. Preserve the client export and turnId, historical, failed and attempts on the root factory during upgrades. Without the slots the plugin uses its own UI.
+
+Host opt-in via scopedChat=true enables the scope=portrait catalog and NDJSON chat without audience in registerProfile in src/index.ts. Default catalog empty and generation 403. src/generation.ts checks the object and P1 simulation snapshot, computes shares locally, signals actual thinking activity and displays the public basis field. Raw reasoning, main history, files and tools stay outside this exchange. Keep up to 40 turns in memory per object. Reset clears them. Switching or unloading cancels requests. Allow three concurrent requests, a 155-second timeout and retry. Disable the setting and reload for offline operation. Dimensions, standalone insights, roster and semantic permissions are unchanged.
+
+On Windows with Node 24, follow plugin docs/streaming-insights.md to run the Electron check using conversation-live.mjs. MiMo-V2.6-Flash answered the same question with 80% present and 20% traveling in both interfaces. Both exposed process details, usage and stop. Main Chat ran in an isolated existing preview. The portrait used an RC2 source fixture and synthetic data. A separate main Chat tool run exceeded 75 seconds. The scoped-turn, chat-view, turn-usage-panel, turn-usage and scoped suites passed 251 tests and the plugin passed 184. Offline checks covered switching objects, retry, dark and light themes and fallback. Integrated installation, Web and Linux remain unverified. Unreleased.
+
 ## Local file mode in 1.0.0
 
 P15 · F315 K199 H092 · [Scoped portrait conversation](portrait-chat.md) · 1.0.0 source a0ea951 with RC2. Isolated Windows Electron verified native editing, simulated reasoning, streaming, usage, cancellation, retry, scope changes and standalone fallback. Models remain off. No package update.

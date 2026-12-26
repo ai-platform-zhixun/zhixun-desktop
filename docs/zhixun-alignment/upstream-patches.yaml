@@ -135,9 +135,9 @@
     - packages/client/ui-conversation/tests/input-bar.client.spec.tsx
 - id: P15
   upstreamCommit: 3c8592f5417a5cb74e52832ac656260f3a3b58ee
-  reason: F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围和本地禁用模型策略。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
+  reason: F315、H092 通过 conversation.scoped 和 conversation.chat.scoped-turn 复用编辑器与消息，K199 保留单对象范围，默认关闭模型，拟真开发可选真实流。与 A04 共用 apply.ts、contract/slots.ts 和 InputBar.tsx。
   upstreamIssue: 智询本地画像专用会话，未提交上游
-  removalCondition: 上游提供独立受控编辑器与消息后，复测思考、模拟流、停止、独立回退和禁用模型策略后替换。
+  removalCondition: 上游提供独立受控编辑器与消息后，复测过程栏、思考、真实流、用量、停止、独立回退及默认模型禁用后替换。
   tests:
     - packages/client/ui-conversation/tests/scoped.client.spec.tsx
     - packages/client/ui-chat/tests/scoped-turn.client.spec.tsx
@@ -147,6 +147,12 @@
     - packages/client/ui-chat/src/client/apply.ts
     - packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
     - packages/client/ui-chat/src/client/chat/ScopedTurn.tsx
+    - packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
+    - packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx
+    - packages/client/ui-chat/src/client/chat/ProcessHeader.tsx
+    - packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
+    - packages/llm/token-meter/src/client.ts
+    - packages/llm/token-meter/src/turn-usage.ts
     - packages/client/ui-chat/src/client/chat/register-node-renderers.ts
     - packages/client/ui-chat/src/client/contract/slots.ts
     - packages/client/ui-chat/tests/scoped-turn.client.spec.tsx

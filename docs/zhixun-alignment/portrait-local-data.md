@@ -2,6 +2,8 @@
 
 English | [中文](portrait-local-data.zh.md)
 
+H089 H090 · af88590 · [Scoped portrait conversation](portrait-chat.md) · The file restrictions below remain the default. Explicit host opt-in via scopedChat=true permits only P1 simulated chat. Local editions, roster and semantic inference remain blocked. The installer is unchanged.
+
 K201 fbb769e filters four totals by employee or organization and opens the definition directly. The four-step editor replaces the six-type dialog and preserves pinned references. Use engine-check.mjs to verify audience filters, new drafts, prompt retention, evidence review and manual publication. See plugin docs/analysis-engine.md. TagAtlas.tsx and TagLibrary.tsx show counts. TagWizard.tsx, TagRules.tsx and TagViews.tsx split inputs from rules and review. AI stays draft only. Keep existing files. Standalone Windows Electron, startup and 179 local tests including concurrent work passed. Base, access, H089/H091 and preinstall unchanged. Full host and production unverified.
 
 K201 047addd counts six tag types, selects type first and pins published upstream versions with reverse lookup. AI extraction is draft only. Check counts, composition and publication in engine-check.mjs. Check cycles, scope and version changes in tag_workflow_test.py. See plugin docs/analysis-engine.md and TagRules.tsx. H089/H091 carry references and scope, tag_workflow.py evaluates one batch. Preserve definitions.sqlite and results.duckdb. Keep local templates separate. Windows standalone Electron, 175 tests and startup passed. No base, permission or preinstall changes. Full host and production unverified.
