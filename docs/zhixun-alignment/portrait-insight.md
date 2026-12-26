@@ -1,5 +1,11 @@
 # People Insights · Standalone insights
 
+P15 / K200 · K200 · f591e61 · 1.0.6 executive view with same-month comparisons, employee discussion points, presentation mode and evidence across nine dimensions.
+
+Unfiltered insights open with a monthly finding, trend, key figures and comparisons above the original report. Compare units across the group, departments within headquarters or a subsidiary, and departments with the last complete month. Employee rows use the median of other department members for each month. The seven-hour conversion is a reference only. Open a row for scope or calculation details. Model 1.3 never fabricates staffing quotas or reviewer roles. Older records follow below.
+
+Carry forward src/InsightPage.tsx, LeaderBrief.tsx, leader.ts, leader.css, Layered.tsx and cross-dimension-insight.ts in the shared plugin. Verify both archives and assets against scripts/zhixun-hr-preview.json. Run portrait-electron.mjs with HR_LAYOUT set to executive, insight and dimension-insights. Check presentation and Esc, evidence, navigation and regeneration. Overview indices, tags, standalone operation, base behavior, H089 through H092 permissions and session cleanup are unchanged. Production packaging is unchanged.
+
 [P15 / K200](plugin-capabilities.md) · Plugin 0.1.48 · 27408ab · Windows RC2 development validation
 
 Organization and employee profiles open on Insights. The original Overview is the second tab. Existing links, saved topics, full details and the traditional dashboard keep their destinations. One canvas contains the numbered summary, strengths, changes and issues, with evidence for each finding. A brief loading state precedes the canvas. Question chips below it and in the conversation start preset follow-up flows. The demo covers the group, headquarters, companies, the first three headquarters departments and the first three employees in the default directory order. The organization structure is a core chart. Departments lead with working-time utilization.

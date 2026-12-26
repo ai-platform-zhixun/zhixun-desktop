@@ -82,6 +82,10 @@ The shortcut reads the active executable at `dist/dce-super-harness/DCE SUPER HA
 
 ## Assembly and acceptance
 
+P15 · K200 F305 · [Insights](portrait-insight.md) · 2026-12-27. Standard integrated preview integrated-2Atx2f, 1.0.6-portraits.5. Plugin f591e61, entry tests c78b4b5. Verified com.dceharness.desktop, eight plugins, three Office homes, branding, retired package exclusion and People Insights from the drawer. Presentation, evidence, unit drill-down, employee review and return to chat passed. Default executable digest verified. User data retained. Unreleased. SHA-256 fe90ec52db8146b37f69a9f910bf62695ac3b8f28d8ddd271d53c0ee132fdf64
+
+Use the standard integrated build for the shortcut. The --hr-local-data package uses com.dceharness.desktop.offlinehr. It ran independently but failed the preview identity check. The earlier executable was restored before validating the standard build.
+
 Use Windows x64, Node 24.22.3 or a compatible version, the offline toolchain, local archives and the matching Office comparison report. Run this command from the desktop repository root.
 
 ```powershell

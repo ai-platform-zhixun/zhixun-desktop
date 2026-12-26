@@ -1,5 +1,11 @@
 # Verification log
 
+P15 · K200 F305 · [Insights](portrait-insight.md) · 2026-12-27. Standard integrated preview integrated-2Atx2f, 1.0.6-portraits.5. Plugin f591e61, entry tests c78b4b5. Verified com.dceharness.desktop, eight plugins, three Office homes, branding, retired package exclusion and People Insights from the drawer. Presentation, evidence, unit drill-down, employee review and return to chat passed. Default executable digest verified. User data retained. Unreleased. SHA-256 fe90ec52db8146b37f69a9f910bf62695ac3b8f28d8ddd271d53c0ee132fdf64
+
+Use the standard integrated build for the shortcut. The --hr-local-data package uses com.dceharness.desktop.offlinehr. It ran independently but failed the preview identity check. The earlier executable was restored before validating the standard build.
+
+2026-12-27 · P15 / K200 · [Insights](portrait-insight.md) · 1.0.6, f591e61. Windows standalone Electron passed for the group, seven units, three headquarters departments and four employees, both themes, 27 dimension views and 78 chart groups. 188 tests passed. No live model. Web, Linux, reading time and release remain unverified.
+
 P15 · K201 F305 H089 · [Field rules](portrait-local-data.md) · 2026-12-27. RC2 integrated preview integrated-kJc5Qy, 1.0.5-portraits.5, source 4e2c25c. The isolated candidate published three rules from both entry points and reopened their configuration and tasks. Shortcut menu checks covered 912 fields, 74 enabled, paging, search and department filtering. Verified eight pins, branding, three Office home screens and retired package exclusion. SHA-256 d6d7b0883b02d1be3192c544c8d9e882836367bc47a4ea065ab2233079e45b24. Unreleased.
 
 P15 · K201 F305 H089 · [Tag analysis](portrait-local-data.md) · 2026-12-27. RC2 integrated preview integrated-6UgP2r, 1.0.4-portraits.5, source 5a056fe, tests 21aab4b. Desktop menu launch, eight pins, brand assets, three Office home screens and retired package checks passed. An isolated tag store passed four publications, restart, deactivation, reactivation, nine dimensions and employee evidence checks. SHA-256 959a3596ace4b48ddf6f4c170d27352e4d2d02a4307a4beca064073a6d6ca82e. Employee and production releases are unchanged.

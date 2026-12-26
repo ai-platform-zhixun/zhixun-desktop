@@ -1,5 +1,11 @@
 # 核查与验收记录
 
+P15 · K200 F305 · [智询洞察](portrait-insight.zh.md) · 2026-12-27。标准综合预览 integrated-2Atx2f，1.0.6-portraits.5，插件 f591e61，入口回归 c78b4b5。实测应用标识 com.dceharness.desktop、8 项插件、办公三首页、智询标识、退役包排除及抽屉进入人力。汇报模式、依据、机构下钻、员工和返回主会话通过。快捷方式目标已核对摘要，用户数据保留，未发布。SHA-256 fe90ec52db8146b37f69a9f910bf62695ac3b8f28d8ddd271d53c0ee132fdf64
+
+入口核对须使用标准综合预览。带 --hr-local-data 的离线包使用独立标识 com.dceharness.desktop.offlinehr，单独运行通过，但不能替换快捷方式目标。本轮首次切换因标识不匹配恢复了原程序，随后用标准综合包复验。
+
+2026-12-27 · P15 / K200 · [智询洞察](portrait-insight.zh.md) · 1.0.6，f591e61。Windows 独立 Electron 通过集团、七个单位、本部三个部门、四名员工、深浅主题，九维共 27 页和 78 个图组。188 项测试通过。未调用真实模型，Web、Linux、实际阅读时间和发布待验。
+
 P15 · K201 F305 H089 · [按字段制作标签](portrait-local-data.zh.md) · 2026-12-27，RC2 综合预览 integrated-kJc5Qy，1.0.5-portraits.5，源码 4e2c25c。独立候选实测从新建和数据源入口发布三条规则、回读、查看任务。快捷方式菜单启动复核 912 项目录、74 个可计算字段、分页、检索及按部门筛选。核对八项预装、品牌、办公三首页和退役包排除。SHA-256 d6d7b0883b02d1be3192c544c8d9e882836367bc47a4ea065ab2233079e45b24。未发布。
 
 P15 · K201 F305 H089 · [标签分析](portrait-local-data.zh.md) · 2026-12-27，RC2 综合预览 integrated-6UgP2r，1.0.4-portraits.5，源码 5a056fe，测试 21aab4b。桌面菜单启动，八项预装、品牌资源、办公三首页和退役包排除通过。隔离标签库实测四次发布、重启、停用恢复、九个维度和个人依据。SHA-256 959a3596ace4b48ddf6f4c170d27352e4d2d02a4307a4beca064073a6d6ca82e。不更改员工安装与生产。
